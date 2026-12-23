@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.6.0](https://github.com/gbergara/stackforge/compare/v0.5.0...v0.6.0) (2026-12-23)
+
+### ✨ Features
+
+* **gear:** peripherals: keyboard, mouse, headset and webcam kits from 1996 to today (Microsoft Natural, Kinesis Advantage, Logitech MX, Jabra), with bars, a standard kit for new hires, and ergonomics that slow fatigue ([6ffa8ec](https://github.com/gbergara/stackforge/commit/6ffa8ec164168a16e97842605c1a823924c1f478))
+
 ## [0.5.0](https://github.com/gbergara/stackforge/compare/v0.4.0...v0.5.0) (2026-12-23)
 
 ### ✨ Features
