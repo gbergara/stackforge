@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.11.0](https://github.com/gbergara/stackforge/compare/v0.10.1...v0.11.0) (2026-12-23)
+
+### ✨ Features
+
+* **company:** a company record drawn as its founding certificate: country flag, the registry, the local legal form and founding document, notary, minimum share capital of that year in the currency of the time, activity code and a company ID with real check digits; form history and what registering in that country means ([13a68d9](https://github.com/gbergara/stackforge/commit/13a68d9f5a3ceaada5a52782c3ea5a8a9e127e93)), closes [#14](https://github.com/gbergara/stackforge/issues/14) [#17](https://github.com/gbergara/stackforge/issues/17)
+
 ## [0.10.1](https://github.com/gbergara/stackforge/compare/v0.10.0...v0.10.1) (2026-12-23)
 
 ### 🐛 Fixes
