@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.23.1](https://github.com/gbergara/stackforge/compare/v0.23.0...v0.23.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **products:** buyers have budgets, so an absurd price can't buy the ranking (fixes [#77](https://github.com/gbergara/stackforge/issues/77)) ([eed74db](https://github.com/gbergara/stackforge/commit/eed74db396af57d29fd9b55707171f336d07c595))
+
 ## [0.23.0](https://github.com/gbergara/stackforge/compare/v0.22.0...v0.23.0) (2026-12-23)
 
 ### ✨ Features
