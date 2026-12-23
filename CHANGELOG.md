@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.30.1](https://github.com/gbergara/stackforge/compare/v0.30.0...v0.30.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **life:** quit an on-site job before moving abroad; a remote one moves with you through an EOR (fixes [#92](https://github.com/gbergara/stackforge/issues/92)) ([b77397a](https://github.com/gbergara/stackforge/commit/b77397a8273cc795e7a09794bf9ce21dfd73394a))
+
 ## [0.30.0](https://github.com/gbergara/stackforge/compare/v0.29.1...v0.30.0) (2026-12-23)
 
 ### ✨ Features
