@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.17.2](https://github.com/gbergara/stackforge/compare/v0.17.1...v0.17.2) (2026-12-23)
+
+### 🐛 Fixes
+
+* **acquisitions:** suppress negative zero in growth and margins (fixes [#65](https://github.com/gbergara/stackforge/issues/65)) ([a17c080](https://github.com/gbergara/stackforge/commit/a17c080c1bcf3f8f91f50616bf4d6ecee5669827))
+* **career:** omit pay change percentages when starting from zero (fixes [#66](https://github.com/gbergara/stackforge/issues/66)) ([4f48c95](https://github.com/gbergara/stackforge/commit/4f48c9553827610c239b2b3eea5ffccaf8efa306))
+* **i18n:** translate saved feed and mail messages on display (fixes [#9](https://github.com/gbergara/stackforge/issues/9)) ([f47f909](https://github.com/gbergara/stackforge/commit/f47f90939bb88193f6f9974489e27b0fed96fdc9))
+
 ## [0.17.1](https://github.com/gbergara/stackforge/compare/v0.17.0...v0.17.1) (2026-12-23)
 
 ### 🐛 Fixes
