@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.27.0](https://github.com/gbergara/stackforge/compare/v0.26.0...v0.27.0) (2026-12-23)
+
+### ✨ Features
+
+* **company:** e-Residency any time from December 2014, with or without a company (fixes [#79](https://github.com/gbergara/stackforge/issues/79)) ([d4b7bf8](https://github.com/gbergara/stackforge/commit/d4b7bf8d207bbdb095a6d37481486183899161ec))
+
 ## [0.26.0](https://github.com/gbergara/stackforge/compare/v0.25.0...v0.26.0) (2026-12-23)
 
 ### ✨ Features
