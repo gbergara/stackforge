@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.40.2](https://github.com/gbergara/stackforge/compare/v0.40.1...v0.40.2) (2026-12-23)
+
+### 🐛 Fixes
+
+* **banks:** switching your bank leaves older mortgages with the bank that lent them (fixes [#117](https://github.com/gbergara/stackforge/issues/117)) ([65e22d5](https://github.com/gbergara/stackforge/commit/65e22d5543d9d09f105c8b79194336928146ec7e))
+* **career:** former clients hire where they are, not where you live now (fixes [#116](https://github.com/gbergara/stackforge/issues/116)) ([c8fe7ee](https://github.com/gbergara/stackforge/commit/c8fe7ee8ef35e02e0dbc59ad0c4befb5b38fc0e6))
+* **tax:** the unregistered-freelancing limit and the self-employed fee follow your country (fixes [#119](https://github.com/gbergara/stackforge/issues/119)) ([23b137d](https://github.com/gbergara/stackforge/commit/23b137d41e5d8b9e37e7e7507b7f46c590365c5f))
+
 ## [0.40.1](https://github.com/gbergara/stackforge/compare/v0.40.0...v0.40.1) (2026-12-23)
 
 ### 🐛 Fixes
