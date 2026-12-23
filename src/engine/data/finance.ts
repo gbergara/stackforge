@@ -24,9 +24,21 @@ export const REQ_LABEL: Record<ReqKey, string> = {
 
 export const FORMS = [
   { id: "sole", l: "Sole proprietor", cost: 50, note: "Cheapest and fastest, but your savings are on the line. Can't hire employees." },
-  { id: "llc", l: "Limited company (SL)", cost: 500, note: "Protects your personal assets. You can hire." },
-  { id: "corp", l: "Corporation (SA)", cost: 1800, note: "Shares and a cap table, so investors can buy in. The most paperwork." },
+  { id: "llc", l: "Limited company", cost: 500, note: "Protects your personal assets. You can hire." },
+  { id: "corp", l: "Corporation", cost: 1800, note: "Shares and a cap table, so investors can buy in. The most paperwork." },
 ] as const;
+
+/** [#23] What registering costs (registry, notary, publication, state fees), € at 2024 prices: sole trader, limited company,
+ * corporation. Sources: UK Companies House (£50 online from May 2024); Ireland CRO (€50 online); Estonia e-Business
+ * Register (€265 state fee); Germany GNotKG notary and Handelsregister fees for a GmbH/AG; France greffe + legal notice
+ * (SARL/SAS, SA); Netherlands notary + KvK (€80); Italy notary, registration tax and chamber of commerce for an SRL/SPA;
+ * Portugal "Empresa na Hora" (€360); Poland S24 online registration (PLN 250 + court fees); Delaware Division of
+ * Corporations + registered agent (US); Ukraine free state registration (since 2016) + notary; World Bank Doing Business
+ * (cost of starting a business) for the rest. Spain: FORMS above. Other countries: Spain's, scaled to local pay. */
+export const REG_FEES: Record<string, [number, number, number]> = {
+  GB: [0, 60, 600], IE: [20, 50, 400], EE: [0, 265, 1000], DE: [40, 800, 3000], FR: [0, 250, 1200], NL: [80, 500, 2500],
+  IT: [0, 2000, 4500], PT: [0, 360, 1500], PL: [0, 150, 1500], US: [30, 250, 800], UA: [0, 50, 600],
+};
 
 export const LAYOUTS = {
   home: { l: "Your apartment", cap: 1, rentPer: 0, rent: 0 },

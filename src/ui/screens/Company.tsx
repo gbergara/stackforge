@@ -1,3 +1,4 @@
+import { formLabel } from "../../engine/incorporation";
 import { PlaceSearch } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
 import { CompanyRecord, regionName } from "./Record";
@@ -151,7 +152,7 @@ function EresBox({ s }: { s: GameState }) {
 function IncorpList({ s }: { s: GameState }) {
   const p = s.incorp!; let t = p.start;
   return <div className="stack" style={{ padding: "0 0 12px 38px", gap: 8 }} aria-live="polite">
-    <b>{p.conv ? tr("Changing {{name}}'s legal form", { name: p.name }) : tr("Registering {{name}}", { name: p.name })} · {tr(FORMS.find((f) => f.id === p.form)!.l)}</b>
+    <b>{p.conv ? tr("Changing {{name}}'s legal form", { name: p.name }) : tr("Registering {{name}}", { name: p.name })} · {formLabel(s, p.form)}</b>
     <ol className="tline">{p.steps.map((st, i) => { const from = st.start ?? t, due = from + st.days; t = st.done ?? due; const cur = st.done == null && (i === 0 || p.steps[i - 1].done != null);
       return <li key={st.id}><b>{st.done != null ? `✓ ${dateStr(s, st.done)}` : cur ? tr("In progress · until {{d}}", { d: dateStr(s, due) }) : tr("Expected {{d}}", { d: dateStr(s, due) })}</b><span>{st.l}{st.fee ? ` · ${fmt$(st.fee)}` : ""}</span></li>; })}</ol>
     <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => dispatch({ t: "cancelRegister" })}>{tr("Cancel registration")}</button>
@@ -171,12 +172,12 @@ export function Company({ s, go }: Props) {
     {tab === "record" ? <CompanyRecord s={s} /> : tab === "allhands" ? <AllHands s={s} go={go} /> : tab === "lead" ? <Leadership s={s} /> : tab === "subs" ? <Subsidiaries s={s} buy /> : tab === "countries" ? <Countries s={s} /> : tab === "employment" ? <Employment s={s} /> : tab === "offices" ? <Offices s={s} /> : tab === "gear" || tab === "perks" ? <Upgrades s={s} part={tab} /> : <div className="grid g2">
       <div className="card"><h3>{tr("From freelancer to company")}</h3><div className="steps">
         <Step done={s.gigsDone > 0} title={tr("Finish your first client job")}><button className="btn sm" onClick={() => go("work")}>{tr("See offers")}</button></Step>
-        <Step done={!!s.company} title={s.company ? `${s.company.name} · ${FORMS[fi].l}` : tr("Register a business")}>
+        <Step done={!!s.company} title={s.company ? `${s.company.name} · ${formLabel(s, FORMS[fi].id)}` : tr("Register a business")}>
           <TaxBox s={s} />
           <div className="field"><label htmlFor="cname">{tr("Company name")}</label><input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} /></div>
           {regPlaces(s, "llc").length > 1 && <div className="field"><label htmlFor="ccreg">{tr("Register in")}</label><PlaceSearch allowed={regPlaces(s, "llc")} pick={cc => setWhere(cc)} /><select id="ccreg" value={where} onChange={(e) => setWhere(e.target.value)}>{regPlaces(s, "llc").map((c) => <option key={c} value={c}>{flag(c)} {regionName(c)}{c === "EE" ? ` · ${tr("e-Residency")}` : ""}</option>)}</select></div>}
           <EresBox s={s} /></Step>
-        {s.incorp ? <IncorpList s={s} /> : <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => { if (i <= fi) return null; const st = incSteps(s, f.id, f.id !== "sole" && where === "EE" ? "EE" : undefined, f.id !== "sole" && where === "EE" ? "tll" : undefined), { days, fee } = incTotal(st); return <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={registrationFunds(s) < fee} title={registrationFunds(s) < fee ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(registrationFunds(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id, cc: f.id === "sole" ? undefined : where })}><span><b>{s.company ? tr("Convert to ") : ""}{tr(f.l)}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{tr(f.note)}</span><br /><span className="small" style={{ fontWeight: 400 }}>{days ? tr("{{n}} steps · about {{d}} days", { n: st.length, d: days }) : tr("Same day")}</span></span><span className="num">{fmt$(fee)}</span></button>; })}</div>}
+        {s.incorp ? <IncorpList s={s} /> : <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => { if (i <= fi) return null; const st = incSteps(s, f.id, f.id !== "sole" && where === "EE" ? "EE" : undefined, f.id !== "sole" && where === "EE" ? "tll" : undefined), { days, fee } = incTotal(st); return <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={registrationFunds(s) < fee} title={registrationFunds(s) < fee ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(registrationFunds(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id, cc: f.id === "sole" ? undefined : where })}><span><b>{s.company ? tr("Convert to ") : ""}{formLabel(s, f.id, where)}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{tr(f.note)}</span><br /><span className="small" style={{ fontWeight: 400 }}>{days ? tr("{{n}} steps · about {{d}} days", { n: st.length, d: days }) : tr("Same day")}</span></span><span className="num">{fmt$(fee)}</span></button>; })}</div>}
         {s.company && <span className="small mute" style={{ padding: "0 0 10px 38px" }}>{tr("Social security (RETA): {{v0}}/month{{v1}}.", { v0: fmt$(cuota(s)), v1: s.regDay != null && cuota(s) < fullCuota(y0(s)) ? tr(", flat rate until {{v0}} more months", { v0: Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30) }) : "" })}</span>}
         <Step done={s.bank} title={tr("Open a business bank account")}><span className="mute small">{tr("Clients trust company invoices: gigs pay 10% more.{{v0}}", { v0: s.company && s.cash < 100 ? tr(" Your new business starts with €0: move money in from Personal → Bank account.") : "" })}</span><button className="btn sm" disabled={!s.company} onClick={() => dispatch({ t: "bank" })}>{tr("Open account")}</button></Step>
         {s.bank && <div style={{ padding: "0 0 12px 38px" }}><BankPicker s={s} who="biz" /></div>}
@@ -186,7 +187,7 @@ export function Company({ s, go }: Props) {
       </div></div>
       <div className="stack" style={{ gap: 16, alignSelf: "start" }}><GestorPicker s={s} />
       <div className="card stack"><h3>{tr("Where you stand")}</h3>
-        <div className="row between"><span className="mute">{tr("Legal form")}</span><span>{s.company ? FORMS[fi].l : tr("None (freelancer)")}</span></div>
+        <div className="row between"><span className="mute">{tr("Legal form")}</span><span>{s.company ? formLabel(s, FORMS[fi].id) : tr("None (freelancer)")}</span></div>
         <div className="row between"><span className="mute">{tr("Bank account")}</span><Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Open") : tr("No")}</Pill></div>
         <div className="row between"><span className="mute">{tr("Workplace")}</span><span>{LAYOUTS[s.layout].l}</span></div>
         <div className="row between"><span className="mute">{tr("People")}</span><span className="num">{s.people.length} / {LAYOUTS[s.layout].cap}</span></div>

@@ -57,3 +57,28 @@ describe("[#23] self-employed contributions by country", async () => {
     expect(cuota(s)).toBe(selfMonthly("DE", 2024, 4000, 0));
   });
 });
+
+describe("[#23] companies and probation by country", async () => {
+  const { regFee, formLabel, incSteps, incTotal } = await import("./incorporation");
+  const { probationDays } = await import("./people");
+  const { makePerson } = await import("./hiring");
+  it("registration fees follow the country; Spain keeps its own", () => {
+    expect(regFee("ES", "llc", 2024)).toBe(500);
+    expect(regFee("GB", "llc", 2024)).toBe(60);
+    expect(regFee("IT", "llc", 2024)).toBe(2000);
+    expect(regFee("DE", "llc", 2010)).toBeLessThan(800); // 2024 euros moved back with German pay
+    const s = newGame(4, "lon", undefined, 2024);
+    expect(incTotal(incSteps(s, "llc", "GB", "lon")).fee).toBeLessThan(incTotal(incSteps(s, "llc", "ES", "bcn")).fee);
+  });
+  it("the legal form shows its local name", () => {
+    expect(formLabel(newGame(4, "ber", undefined, 2024), "llc", "DE")).toBe("Limited company (GmbH)");
+    expect(formLabel(newGame(4, "bcn", undefined, 2024), "corp", "ES")).toMatch(/^Corporation \(.*S\.?A/);
+  });
+  it("probation lasts as long as the law where they work allows", () => {
+    const s = newGame(4, "bcn", undefined, 2024);
+    const p = makePerson(s, { name: "Ana Test", cc: "ES", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
+    expect(probationDays(s, p)).toBe(182); // Spain: 6 months for qualified technical staff (ET art. 14)
+    const n = newGame(4, "ams", undefined, 2024), q = makePerson(n, { name: "Jan Test", cc: "NL", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
+    expect(probationDays(n, q)).toBe(61); // Netherlands: 2 months
+  });
+});

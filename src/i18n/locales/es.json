@@ -4982,5 +4982,6 @@
  "You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.": "Has perdido: pagas {{v0}} por los derechos, más {{fees}} de costas.",
  "Name of {{name}}": "Nombre de {{name}}",
  "real space: website ↗": "espacio real: web ↗",
- "Approximate: Spain's tax structure, scaled to local pay.": "Aproximado: estructura fiscal española, ajustada a los sueldos locales."
+ "Approximate: Spain's tax structure, scaled to local pay.": "Aproximado: estructura fiscal española, ajustada a los sueldos locales.",
+ "{{kind}} ({{local}})": "{{kind}} ({{local}})"
 }

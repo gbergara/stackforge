@@ -1,3 +1,4 @@
+import { probation } from "./employment";
 import { officeName } from "./offices";
 import { clausesOnExit } from "./clauses";
 import { feedMsg } from "../i18n/messages";
@@ -42,7 +43,9 @@ export const TRAINING = {
   course: { l: "A training course", days: 5, cost: 1200, x: 4, away: 5 },
   conf: { l: "A conference", days: 3, cost: 1500, x: 2.5, away: 3 },
 } as const;
-export const TAU_F = 7, SUSTAIN = 45, LEARN_R = 0.12, PROBATION = 90;
+export const TAU_F = 7, SUSTAIN = 45, LEARN_R = 0.12;
+/** [#23] Probation where they work: the country's usual maximum (employment.ts, labour codes / ILO EPLex), in days. */
+export const probationDays = (s: GameState, p: Person) => Math.round(probation(workPlace(s, p).cc) * 30.4);
 
 export const dowIsWeekday = (s: GameState) => dow(s) >= 1 && dow(s) <= 5;
 export const workday = (s: GameState) => (SCHED_DAYS[s.sched.days].d as readonly number[]).includes(dow(s));
@@ -391,10 +394,10 @@ export function depart(s: GameState, id: string, why: string): string {
 function attritionTick(s: GameState) {
   // [M91] probation review: HR asks you to confirm each new hire ten days before probation ends, while letting go is still cheap
   if (deptCap(s, "people").cap) for (const p of s.people) {
-    if (p.founder || p.internUntil != null || s.day - p.hired !== PROBATION - 10) continue;
+    if (p.founder || p.internUntil != null || s.day - p.hired !== probationDays(s, p) - 10) continue;
     if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
     const pf = perfOf(s, p), note = pf ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : "Too new to compare with peers";
-    feed(s, "decision", feedMsg("Probation review: {{name}}", { name: p.name }), feedMsg("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: PROBATION - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
+    feed(s, "decision", feedMsg("Probation review: {{name}}", { name: p.name }), feedMsg("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: probationDays(s, p) - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
       [{ label: feedMsg("Confirm them"), action: { t: "noop" } }, { label: feedMsg("End it in probation"), action: { t: "letGo", id: p.id } as never }]);
   }
   for (const p of s.people.slice()) {
@@ -519,7 +522,7 @@ export function moraleAndCareers(s: GameState) {
 }
 
 export const capacity = (s: GameState) => capacityAll(s);
-export const onProbation = (s: GameState, p: Person) => !p.founder && (p.internUntil != null || s.day - p.hired < PROBATION);
+export const onProbation = (s: GameState, p: Person) => !p.founder && (p.internUntil != null || s.day - p.hired < probationDays(s, p));
 /** [M81] Cost of letting them go today, by the labour law where they work. */
 export const severanceOf = (s: GameState, p: Person) => severance(s, p, onProbation(s, p)).amt;
 export const severanceInfo = (s: GameState, p: Person) => severance(s, p, onProbation(s, p));

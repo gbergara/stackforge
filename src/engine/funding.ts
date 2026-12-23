@@ -63,7 +63,7 @@ export function profitQuarters(s: GameState) {
 export function needs(s: GameState, k: string): [string, boolean][] {
   const team = s.people.length, m = mrr(s), form = s.company?.form;
   switch (k) {
-    case "angel": return [["A limited company (SL) or corporation (SA): investors buy shares", form === "llc" || form === "corp"], ["A product in development or launched", s.products.length > 0]];
+    case "angel": return [["A limited company or a corporation: investors buy shares", form === "llc" || form === "corp"], ["A product in development or launched", s.products.length > 0]];
     // [M120] each test shows where you are now
     case "seed": return [[`€5k MRR (now ${fmtK(m)})`, m >= 5000], [`3 or more people (now ${team})`, team >= 3]];
     case "A": return [[`€50k MRR (now ${fmtK(m)})`, m >= 50_000], [`8 or more people (now ${team})`, team >= 8]];

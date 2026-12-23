@@ -8,7 +8,8 @@ import { feed, year, dateStr, fmt$ } from "./core";
 import { tr } from "../i18n/core";
 import { spend, hqCountry } from "./ledger";
 import { personal } from "./life";
-import { FORMS } from "./data/finance";
+import { FORMS, REG_FEES } from "./data/finance";
+import { idx } from "./pit";
 import { countryOf, at } from "./data/countries";
 import { worldOf } from "./data/world";
 import { homeCityOf } from "./data/offices";
@@ -24,8 +25,8 @@ export interface Incorp { name: string; form: Form; cc: string; city: string; st
 export const setupDays = (cc: string, y: number) => at((worldOf(cc) ?? countryOf(cc)).setup, y);
 /** [M145] The steps to register (or convert) a company, in order, with days and fees. */
 export function incSteps(s: GameState, form: Form, cc = hqCountry(s), city = homeCityOf(s), conv = !!s.company): IncStep[] {
-  const y = year(s), f = FORMS.find((x) => x.id === form)!, inf = regInfo(cc, form, y, city);
-  if (form === "sole") return [{ id: "tax", l: cc === "ES" ? tr("Register as self-employed: modelo 036 at the Agencia Tributaria and RETA at Social Security") : tr("Register as self-employed with the tax office"), days: 0, fee: f.cost }];
+  const y = year(s), cost = regFee(cc, form, y), inf = regInfo(cc, form, y, city);
+  if (form === "sole") return [{ id: "tax", l: cc === "ES" ? tr("Register as self-employed: modelo 036 at the Agencia Tributaria and RETA at Social Security") : tr("Register as self-employed with the tax office"), days: 0, fee: cost }];
   const total = Math.max(1, Math.round(setupDays(cc, y) * (form === "corp" ? 1.3 : 1) * (conv ? 0.6 : 1) * gestRegFactor(s)));
   const es = cc === "ES", cap = inf.capital, eurCap = cap ? cap.eur ?? (cap.cur === "EUR" ? cap.amt : 0) : 0;
   // share of the days, share of the fee
@@ -44,9 +45,20 @@ export function incSteps(s: GameState, form: Form, cc = hqCountry(s), city = hom
   let acc = 0, prev = 0;
   return raw.map(([id, l, ds, fs]) => {
     acc += ds / dsum; const end = Math.round(acc * total), days = end - prev; prev = end;
-    return { id, l, days, fee: id === "itp" ? Math.round(eurCap * 0.01) : Math.round((f.cost * fs) / fsum) + (id === "deed" && myGestor(s) ? gestFee(s, myGestor(s)!, "reg") : 0) };
+    return { id, l, days, fee: id === "itp" ? Math.round(eurCap * 0.01) : Math.round((cost * fs) / fsum) + (id === "deed" && myGestor(s) ? gestFee(s, myGestor(s)!, "reg") : 0) };
   });
 }
+/** [#23] Registration fees by country and year (data/finance.ts REG_FEES): 2024 euros moved with local pay; Spain as before. */
+export function regFee(cc: string, form: Form, y: number): number {
+  const i = form === "sole" ? 0 : form === "llc" ? 1 : 2, es = FORMS[i].cost;
+  if (cc === "ES") return es;
+  const own = REG_FEES[cc];
+  return Math.round(own ? own[i] * idx(cc, y) / idx(cc, 2024) : es * idx(cc, y) / idx("ES", y));
+}
+/** [#23] "Limited company (GmbH)": the kind of company, and its local name where you register. */
+export const formLabel = (s: GameState, form: Form, cc = s.company?.cc ?? hqCountry(s)) => form === "sole" ? tr(FORMS[0].l) : tr("{{kind}} ({{local}})", { kind: tr(FORMS[form === "llc" ? 1 : 2].l), local: shortForm(regInfo(cc, form, year(s), homeCityOf(s)).formName) });
+/** "Gesellschaft mit beschränkter Haftung (GmbH)" → "GmbH" */
+const shortForm = (n: string) => n.match(/\(([^()]+)\)$/)?.[1] ?? n;
 export const incTotal = (st: IncStep[]) => ({ days: st.reduce((a, x) => a + x.days, 0), fee: st.reduce((a, x) => a + x.fee, 0) });
 
 function pay(s: GameState, fee: number, what: string) {

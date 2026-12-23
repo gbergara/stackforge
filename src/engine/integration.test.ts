@@ -14,6 +14,7 @@ import { act, newGame as freshGame, tick, serialize, deserialize, type GameState
 import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { makePerson, genApp, acceptP } from "./hiring";
+import { probationDays } from "./people";
 import { createProduct, launch } from "./products";
 import { makeOffer, gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO } from "./ledger";
@@ -1998,7 +1999,7 @@ describe("HR reviews", () => {
   it("HR runs probation reviews and exit interviews", () => {
     const s = veteran(freshGame(80, undefined, undefined, 1998)); company(s, 900000); act(s, { t: "cowork" }); act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
     hire(s, "recruiter", "t0", [20, 20, 70, 80]);
-    const p = hire(s, "backend"); p.hired = s.day - 79;
+    const p = hire(s, "backend"); p.hired = s.day - (probationDays(s, p) - 11); // [#23] Spain: 6 months for qualified staff
     for (let d = 0; d < 3; d++) tick(s);
     expect(s.feed.some((f) => f.title === `Probation review: ${p.name}` && f.choices?.some((c) => c.action.t === "letGo"))).toBe(true);
     const q = hire(s, "frontend"); q.morale = 30; q.notice = s.day + 1;
