@@ -1,6 +1,6 @@
 import { tr } from "../i18n/core";
 import { OVERDRAFT, odLimit, DEBT_STEPS } from "./life";
-import { noComputer } from "./gear";
+import { equipmentPath, noComputer } from "./gear";
 import { atRisk, exposureOf, hrCan } from "./employment";
 import { insolv } from "./insolvency";
 import { stepDone, executor, staleJobs } from "./exec";
@@ -48,7 +48,7 @@ export function insights(s: GameState): Insight[] {
     out.push({ level: "bad", title: d ? (d.step ? tr("A debt collector is chasing you: {{v0}}", { v0: fmt$(-s.savings) }) : tr("Payments are bouncing: {{v0}} past your limit", { v0: fmt$(-s.savings - L) })) : tr("Your personal account is overdrawn: {{v0}}", { v0: fmt$(-s.savings) }),
       text: tr("{{v0}}The bank charges about {{v1}}% a year ({{v2}} a month). Pay yourself more from the company, cut costs (cheaper home, sell the car), or take a job.", { v0: d ? `${d.step ? `Pay it back within ${Math.max(0, d.since + DEBT_STEPS.insolvent - s.day)} days or you'll have to declare personal insolvency. ` : `Get within your ${fmt$(L)} limit in ${Math.max(0, d.since + DEBT_STEPS.collect - s.day)} days, or it goes to a debt collector. `}` : tr("Your bank's limit is {{v0}}. ", { v0: fmt$(L) }), v1: Math.round(OVERDRAFT * 100), v2: fmt$(Math.round(-s.savings * OVERDRAFT / 12)) }), go: "life" }); }
   // [M128] no computer yet
-  if (noComputer(s)) out.push({ level: "warn", title: tr("You don't have a computer"), text: tr("You can't code, take gigs or build a product without one. Company → Equipment: a second-hand laptop or tower costs a fraction of a new one."), go: "company:gear" });
+  if (noComputer(s)) out.push({ level: "warn", title: tr("You don't have a computer"), text: tr("You can't code, take gigs or build a product without one. {{path}}: a second-hand laptop or tower costs a fraction of a new one.", { path: equipmentPath(s) }), go: s.company ? "company:gear" : "life:gear" });
   // [M123] contractors who look like employees
   { const r = atRisk(s); if (r.length && !(s.delegate.employment && hrCan(s))) out.push({ level: "warn", title: tr("{{length}} {{v1}} at risk of a labour inspection", { length: r.length, v1: r.length === 1 ? "contractor" : "contractors" }), text: tr("Full-time, long-standing or managing people: inspectors could rule them employees (≈{{v0}} in back social security and fines). Company → Employment: give them a proper contract.", { v0: fmt$(r.reduce((a, p) => a + exposureOf(s, p), 0)) }), go: "company:employment" }); }
   // [M120] holiday requests pile up at scale: hand them to the leads
