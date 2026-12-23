@@ -59,17 +59,37 @@ Don't edit `CHANGELOG.md` by hand; the commit subject becomes its entry.
 
 <https://github.com/gbergara/stackforge/issues>
 
-- **Found a bug? Open an issue first**, even if you'll fix it right away: what happened, how to reproduce it
-  (seed, year, screen), what should have happened.
-- Labels: `bug`, `enhancement`, `accessibility`, `documentation`.
-- Look for an open issue before creating a new one.
-- Reference it in the commit that fixes it: `fix(market): delist a wound-up company (fixes #12)`.
-  GitHub closes it when the commit reaches `main`.
+### How to pick work
+
+1. **The order is set by priority labels.** `P1` = now, `P2` = next, `P3` = later, `P4` = last (after the engine
+   is complete). Pinned issue **#40 "Backlog in priority order"** lists every open issue, highest first; within
+   a label, take them in that order. Bugs found while playing jump to the top of `P1`.
+2. **Skip locked issues.** Before starting, check the labels. An issue with another agent's lock (`claude_locked`,
+   `openai_locked`, …) is being worked on: leave it alone unless the maintainer says otherwise.
+3. **Lock what you take.** Add your own lock label when you start (`gh issue edit N --add-label claude_locked`),
+   one issue or one small chain of dependent issues at a time. Remove the lock if you stop without finishing.
+4. **Finish it properly:** the checks below, every locale file updated, tests that connect engine → action →
+   state → UI, then a commit that says `fixes #N` (GitHub closes the issue when it reaches `main`).
+5. **Keep #40 current:** when you open, close or re-prioritise an issue, update its list and the `P` label.
 
 ```bash
-gh issue list -R gbergara/stackforge
-gh issue create -R gbergara/stackforge --label bug --title "…" --body "…"
+gh issue list -R gbergara/stackforge --label P1                      # what's next
+gh issue list -R gbergara/stackforge --label claude_locked           # taken by Claude
+gh issue list -R gbergara/stackforge --label openai_locked           # taken by an OpenAI agent
+gh issue view 40 -R gbergara/stackforge                              # the full order
+gh issue edit 15 -R gbergara/stackforge --add-label claude_locked    # take one
+gh issue create -R gbergara/stackforge --label bug --label P1 --title "…" --body "…"
 ```
+
+### Rules for issues
+
+- **Found a bug? Open an issue first**, even if you'll fix it right away: what happened, how to reproduce it
+  (seed, year, screen), what should have happened. Give it a `P` label.
+- Labels: type (`bug`, `enhancement`, `accessibility`, `documentation`, `tooling`), priority (`P1`–`P4`), lock
+  (`claude_locked`, `openai_locked`).
+- Look for an open issue before creating a new one.
+- Reference it in the commit that fixes it: `fix(market): delist a wound-up company (fixes #12)`.
+- One issue per commit where you can, so releases and the changelog stay readable.
 
 ## Where things are
 
