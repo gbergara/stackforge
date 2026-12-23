@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.12.0](https://github.com/gbergara/stackforge/compare/v0.11.1...v0.12.0) (2026-12-23)
+
+### ✨ Features
+
+* **company:** registering a limited company or corporation is a real process: the country's own steps (name certificate, capital deposit, deed before a notary, tax ID, Spain's 1% capital duty until 2010, registry, social security) with fees and waits by country and year, a dated checklist and the steps on the company record (fixes [#14](https://github.com/gbergara/stackforge/issues/14)) ([fadfe63](https://github.com/gbergara/stackforge/commit/fadfe633fa6bb2d71cef2d86527291968632982f))
+
+### 🐛 Fixes
+
+* **ui:** price and rent comparisons show ±0% instead of −0% and are translated ([dd6af53](https://github.com/gbergara/stackforge/commit/dd6af5345d0a3e5135c824cb05d1406b943d66dc))
+
 ## [0.11.1](https://github.com/gbergara/stackforge/compare/v0.11.0...v0.11.1) (2026-12-23)
 
 ### 🐛 Fixes
