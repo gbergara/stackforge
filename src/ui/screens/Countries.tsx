@@ -87,7 +87,12 @@ export function Countries({ s }: { s: GameState }) {
     hq = s.company ? hqCountry(s) : cityById(homeCityOf(s)).cc;
   const rows = useMemo(() => countryRows(s, y), [y, s.people.length]);
   const [view, setView] = useDeepTab<"profile" | "compare" | "all">("countries", "profile");
-  const [cc, setCc] = useState(hq);
+  // [#105] a link from elsewhere (e.g. a home abroad you can't buy yet) opens that country
+  const [cc, setCc] = useState(() => {
+    const d = sessionStorage.getItem("sf.deep.country");
+    sessionStorage.removeItem("sf.deep.country");
+    return d || hq;
+  });
   const [cmp, setCmp] = useState<string[]>(() => [...new Set([hq, "DE", "PL", "US"])].slice(0, 4));
   const open = (c: string) => {
     setCc(c);

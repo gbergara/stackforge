@@ -5472,5 +5472,10 @@
  "Immigration office": "Oficina de extranjería",
  "Government office": "Administración",
  "We've received your application: {{route}}": "Hemos recibido tu solicitud: {{route}}",
- "Your application for {{country}} is being processed. Expect a decision around {{date}}.": "Tu solicitud para {{country}} está en trámite. Espera una resolución hacia el {{date}}."
+ "Your application for {{country}} is being processed. Expect a decision around {{date}}.": "Tu solicitud para {{country}} está en trámite. Espera una resolución hacia el {{date}}.",
+ "To live in: {{why}}": "Para vivir: {{why}}",
+ "To live in: you're {{v}} short of the upfront payment": "Para vivir: te faltan {{v}} para la entrada",
+ "As an investment: {{why}}": "Como inversión: {{why}}",
+ "As an investment: you need {{v}} upfront": "Como inversión: necesitas {{v}} de entrada",
+ "Countries → {{country}}": "Países → {{country}}"
 }

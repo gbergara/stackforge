@@ -7,13 +7,14 @@ import { AgentDesk } from "../agents";
 import { CarPic, HomePic } from "../pics";
 import { StatBars, scale } from "../statbars";
 import { agencyById } from "../../engine/agents";
-import { buyCheck } from "../../engine/buyRules";
+import { buyBlock, buyCheck } from "../../engine/buyRules";
+import { moveBlock } from "../../engine/residence";
 import { PlacePicker, inPlace, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
 // [M120] Life: your money, the homes you own (like offices: buy, then live in, let or keep), the market, your car.
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
 import { homeValue } from "../../engine/valuation";
-import { useDeepTab } from "../kit";
+import { openDeep, useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
 import { BankHead, BankProducts, Statement } from "../bankAccount";
@@ -838,7 +839,56 @@ export function BuyNote({ s, city, type, price }: { s: GameState; city: string; 
     );
   return null;
 }
-function Market({ s }: { s: GameState }) {
+/** [#105] why a listing's buttons are disabled: permits (with a link to the country), money, the bank */
+function WhyNot({
+  s,
+  l,
+  m,
+  inv,
+  short,
+  saleNet,
+}: {
+  s: GameState;
+  l: { city: string; type: string; sale?: boolean };
+  m: { ok: boolean; why?: string; upfront: number } | null;
+  inv: { ok: boolean; why?: string; upfront: number } | null;
+  short: boolean;
+  saleNet: number;
+}) {
+  const cc = cityById(l.city).cc,
+    live = moveBlock(s, cc),
+    buyLive = l.sale ? buyBlock(s, l.city, l.type, true) : "",
+    buyInv = l.sale ? buyBlock(s, l.city, l.type, false) : "";
+  const permit = [...new Set([live, buyLive, buyInv].filter(Boolean))];
+  const money: string[] = [];
+  if (l.sale && m) {
+    if (!m.ok && m.why) money.push(tr("To live in: {{why}}", { why: m.why }));
+    else if (short) money.push(tr("To live in: you're {{v}} short of the upfront payment", { v: fmtK(m.upfront - s.savings - saleNet) }));
+  }
+  if (l.sale && inv) {
+    if (!inv.ok && inv.why) money.push(tr("As an investment: {{why}}", { why: inv.why }));
+    else if (s.savings < inv.upfront) money.push(tr("As an investment: you need {{v}} upfront", { v: fmt$(inv.upfront) }));
+  }
+  if (!permit.length && !money.length) return null;
+  return (
+    <div className="stack tiny" style={{ gap: 2, margin: "0 0 6px" }}>
+      {permit.map((t) => (
+        <span key={t} className="warn">
+          {t}{" "}
+          <button className="linkbtn" onClick={() => openDeep("countries", { countries: "profile", country: cc })}>
+            {tr("Countries → {{country}}", { country: tr(CNAME[cc] ?? cc) })}
+          </button>
+        </span>
+      ))}
+      {money.map((t) => (
+        <span key={t} className="mute">
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+export function Market({ s }: { s: GameState }) {
   const [mode, setMode] = useState<"sale" | "rent">("sale"),
     [pl, setPl] = useState<Place>({}),
     [mv, setMv] = useState<MarketView>("all");
@@ -1059,10 +1109,13 @@ function Market({ s }: { s: GameState }) {
                   <span className="tiny mute">{tr("agency fee one month · listed until {{v0}}", { v0: shortDate(s, l.expires) })}</span>
                 </div>
               )}
+              <WhyNot s={s} l={l} m={m} inv={inv} short={short} saleNet={saleNet} />
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 {!l.sale ? (
                   <button
                     className="btn sm primary"
+                    disabled={!!moveBlock(s, cityById(l.city).cc)}
+                    title={moveBlock(s, cityById(l.city).cc) || undefined}
                     onClick={() =>
                       own ? setAsk({ lid: l.id, buy: false }) : dispatch({ t: "moveHome", id: l.type, buy: false, lid: l.id })
                     }
@@ -1075,8 +1128,13 @@ function Market({ s }: { s: GameState }) {
                     <>
                       <button
                         className="btn sm primary"
-                        disabled={!m.ok || short}
-                        title={m.why || (short ? tr("{{v0}} short", { v0: fmtK(m.upfront - s.savings - saleNet) }) : undefined)}
+                        disabled={!m.ok || short || !!(moveBlock(s, cityById(l.city).cc) || buyBlock(s, l.city, l.type, true))}
+                        title={
+                          moveBlock(s, cityById(l.city).cc) ||
+                          buyBlock(s, l.city, l.type, true) ||
+                          m.why ||
+                          (short ? tr("{{v0}} short", { v0: fmtK(m.upfront - s.savings - saleNet) }) : undefined)
+                        }
                         onClick={() =>
                           own
                             ? setAsk({ lid: l.id, buy: true })
@@ -1087,8 +1145,9 @@ function Market({ s }: { s: GameState }) {
                       </button>
                       <button
                         className="btn sm"
-                        disabled={!inv.ok || s.savings < inv.upfront}
+                        disabled={!inv.ok || s.savings < inv.upfront || !!buyBlock(s, l.city, l.type, false)}
                         title={
+                          buyBlock(s, l.city, l.type, false) ||
                           inv.why ||
                           (s.savings < inv.upfront
                             ? tr("You need {{v0}}", { v0: fmt$(inv.upfront) })
