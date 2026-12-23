@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.5.0](https://github.com/gbergara/stackforge/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+### ✨ Features
+
+* **markets:** stock markets after the IPO: NASDAQ, IBEX 35, DAX and FTSE 100 through their real year-end closes, your shares priced from revenue, cash and the market, quarterly results against expectations, a 180-day lock-up, selling shares, buybacks, new share issues, dividends and index funds for your savings; a wound-up company is delisted ([4d9a579](https://github.com/gbergara/stackforge/commit/4d9a579bc5fb13f42fbddce894db2c3c0c0b4c08))
+
 ## [0.4.0](https://github.com/gbergara/stackforge/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 ### ✨ Features
