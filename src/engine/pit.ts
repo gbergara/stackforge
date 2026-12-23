@@ -4,9 +4,10 @@
 // scaled to local pay: an approximation, labelled as such.
 import { tr } from "../i18n/core";
 import { PIT, PIT_YEAR, type Brackets, type Pit } from "./data/pit";
+import { SELF } from "./data/selfemp";
 import { countryPath, rolePay } from "./wages";
 
-const idx = (cc: string, y: number) => rolePay("backend", y) * countryPath(cc, y);
+export const idx = (cc: string, y: number) => rolePay("backend", y) * countryPath(cc, y);
 export const hasOwnPit = (cc: string) => !!PIT[cc];
 /** The schedule in force in that country and year, and how much its 2024 amounts are scaled. */
 export function pitOf(cc: string, y: number): { pit: Pit; k: number; own: boolean } {
@@ -37,3 +38,16 @@ export function personalTax(cc: string, y: number, gross: number): TaxBreak {
 /** Monthly take-home from a monthly gross salary. */
 export const netMonthly = (cc: string, y: number, gross: number) => Math.round(personalTax(cc, y, gross * 12).net / 12);
 export const pitNote = (cc: string) => hasOwnPit(cc) ? "" : tr("Approximate: Spain's tax structure, scaled to local pay.");
+
+/** [#23] Self-employed contributions: the scheme where you live that year, on the pay you take (€/month). */
+export function selfScheme(cc: string, y: number) {
+  const list = SELF[cc]; if (!list) return null;
+  return { sch: [...list].reverse().find((x) => x.from <= y) ?? list[0], k: idx(cc, y) / idx(cc, PIT_YEAR) };
+}
+export function selfMonthly(cc: string, y: number, monthlyPay: number, monthsIn = Infinity): number | null {
+  const x = selfScheme(cc, y); if (!x) return null;
+  const { sch, k } = x;
+  if (sch.start && monthsIn < sch.start.months) return Math.round(sch.start.fee * k);
+  const yr = Math.max(0, monthlyPay) * 12, v = sch.bands.reduce((a, b) => a + Math.max(0, Math.min(yr, b.to * k) - b.from * k) * b.rate, 0) / 12;
+  return Math.round(Math.max(sch.min * k, v));
+}

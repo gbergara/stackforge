@@ -1,3 +1,4 @@
+import { personalTax, selfMonthly, selfScheme } from "./pit";
 import { feedMsg } from "../i18n/messages";
 import { hqCountry } from "./ledger";
 import { homeCc, priceLevel } from "./data/offices";
@@ -32,7 +33,11 @@ export function cuota(s: GameState): number {
   if (!s.company) return 0;
   const y = year(s), regY = s.regDay != null ? year(s, s.regDay) : 1990, pl = plana(regY);
   if (homeCc(s) === "ES" && pl && !s.noPlana && s.regDay != null && s.day - s.regDay < pl.months * 30.4) return pl.fee;
-  return Math.round(fullCuota(y) * (homeCc(s) === "ES" ? 1 : priceLevel(s))); // abroad: the local self-employed contribution, scaled by price level
+  if (homeCc(s) !== "ES") { // [#23] the local scheme, on the pay you take; no start relief after an inspection
+    const months = s.noPlana || s.regDay == null ? Infinity : (s.day - s.regDay) / 30.4, pay = s.people.find((p) => p.founder)?.salary ?? 0;
+    const v = selfMonthly(homeCc(s), y, pay, months); if (v != null) return v;
+  }
+  return Math.round(fullCuota(y) * (homeCc(s) === "ES" ? 1 : priceLevel(s))); // elsewhere: Spain's minimum, scaled by price level
 }
 
 /** Record client income earned while unregistered. */
@@ -65,13 +70,16 @@ export function taxTick(s: GameState) {
   if (lam && rng(s).chance(lam / 365)) inspection(s);
 }
 export const backBill = (s: GameState, surcharge: number, penalty: number) => {
-  const ss = Math.round(s.informal.owed * fullCuota(year(s)) * (1 + surcharge));
-  const irpf = Math.round(s.informal.untaxed * 0.2 * (1 + (penalty || surcharge)));
+  // [#23] months owed at your country's full contribution; income tax at your own rate where you live
+  const cc = homeCc(s), y = year(s), full = cc === "ES" ? fullCuota(y) : selfMonthly(cc, y, s.informal.untaxed / 12) ?? Math.round(fullCuota(y) * priceLevel(s));
+  const ss = Math.round(s.informal.owed * full * (1 + surcharge));
+  const tr0 = cc === "ES" ? 0.2 : Math.max(0.1, personalTax(cc, y, s.informal.untaxed).rate); // Spain: ≈ the first IRPF bracket on top of other income
+  const irpf = Math.round(s.informal.untaxed * tr0 * (1 + (penalty || surcharge)));
   return { ss, irpf, total: ss + irpf };
 };
 function settle(s: GameState, surcharge: number, penalty: number, why: string) {
   const b = backBill(s, surcharge, penalty);
-  if (b.ss) spend(s, "Taxes|Back social security", b.ss, `${s.informal.owed.toFixed(1)} months of RETA + ${Math.round(surcharge * 100)}% ${why}`);
+  if (b.ss) spend(s, "Taxes|Back social security", b.ss, `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : selfScheme(homeCc(s), year(s))?.sch.name ?? "self-employed contributions"} + ${Math.round(surcharge * 100)}% ${why}`);
   if (b.irpf) spend(s, "Taxes|Back income tax", b.irpf, `Tax on ${fmt$(s.informal.untaxed)} undeclared${penalty ? ` + ${Math.round(penalty * 100)}% penalty` : ` + ${Math.round(surcharge * 100)}% late surcharge`}`);
   s.informal.owed = 0; s.informal.untaxed = 0;
   return b;

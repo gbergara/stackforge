@@ -38,3 +38,22 @@ describe("[#23] personal income tax by country", () => {
     expect(DOCS.find((d) => d.id === "pit")!.ref).toMatch(/Taxing Wages/);
   });
 });
+
+describe("[#23] self-employed contributions by country", async () => {
+  const { selfMonthly } = await import("./pit");
+  const { cuota } = await import("./tax");
+  const { registerNow } = await import("./incorporation");
+  it("follow each country's scheme, its floor and start relief", () => {
+    expect(selfMonthly("DE", 2024, 1000)).toBe(230); // the health-insurance floor
+    expect(selfMonthly("DE", 2024, 4000)).toBeCloseTo(4000 * 0.197, -1);
+    expect(selfMonthly("PT", 2024, 2000, 3)).toBe(0); // first 12 months free
+    expect(selfMonthly("PT", 2024, 2000)).toBeCloseTo(2000 * 0.214 * 0.7, -1);
+    expect(selfMonthly("FR", 2008, 3000)).toBeGreaterThan(selfMonthly("FR", 2010, 3000)!); // micro-entrepreneur from 2009
+    expect(selfMonthly("BR", 2024, 3000)).toBeNull();
+  });
+  it("a founder registered in Berlin pays the German scheme, not Spain's", () => {
+    const s = newGame(9, "ber", undefined, 2024); s.savings += 5000; registerNow(s, "Testco", "sole");
+    s.people[0].salary = 4000;
+    expect(cuota(s)).toBe(selfMonthly("DE", 2024, 4000, 0));
+  });
+});
