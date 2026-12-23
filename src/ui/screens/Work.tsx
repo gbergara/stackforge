@@ -30,7 +30,7 @@ import {
 import { dayRate } from "../../engine/data/gigs";
 import { techLevel } from "../../engine/work";
 import { offerEta, autoPick, clientTeam, salesLead } from "../../engine/contracts";
-import { priceLevel, cityById } from "../../engine/data/offices";
+import { priceLevel, cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
 import { passP } from "../../engine/career";
@@ -709,6 +709,14 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
 }
 
 /** Your current job and any job offer (Client work and Personal → Jobs for you). */
+/** [#94] remote, or on site in the employer's city (older saves and local openings: where you live) */
+function WorkPlace({ s, remote, city }: { s: GameState; remote?: boolean; city?: string }) {
+  return remote ? (
+    <Pill k="info">{tr("Remote")}</Pill>
+  ) : (
+    <Pill>{tr("On site · {{city}}", { city: cityById(city ?? homeCityOf(s)).l })}</Pill>
+  );
+}
 export function MyJob({ s }: { s: GameState }) {
   const e = s.employment,
     jo = s.jobOffer;
@@ -719,7 +727,7 @@ export function MyJob({ s }: { s: GameState }) {
           <div className="row between">
             <div>
               <h3>
-                {roleLabel(e)} at {e.client}
+                {roleLabel(e)} at {e.client} <WorkPlace s={s} remote={e.remote} city={e.city} />
               </h3>
               <p className="mute small">
                 {tr("{{v0}}, {{v1}} months in. {{v2}} {{v3}}: {{v4}} No freelancing while employed.", {
@@ -878,12 +886,11 @@ export function JobsForYou({ s }: { s: GameState }) {
               {s.jobBoard.map((o) => (
                 <tr key={o.id}>
                   <td>
-                    <b>{o.company}</b>
+                    <b>{o.company}</b> <WorkPlace s={s} remote={o.remote} city={o.city} />
                     <div className="dim tiny">
-                      {tr("{{v0}}{{ctype}}{{v2}} · closes in {{v3}}d", {
+                      {tr("{{v0}}{{ctype}} · closes in {{v3}}d", {
                         v0: o.city ? `${flag(cityById(o.city).cc)} ${cityById(o.city).l} · ` : "",
                         ctype: o.ctype,
-                        v2: o.remote ? tr(" · remote") : "",
                         v3: o.expires - s.day,
                       })}
                     </div>

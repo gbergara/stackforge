@@ -4546,8 +4546,6 @@
  "{{v0}}: {{days}} day{{v2}}, back {{v3}}": "{{v0}}: {{days}} día{{v2}}, vuelve el {{v3}}",
  "Gross a year": "Bruto al año",
  "Your chance": "Tus posibilidades",
- "{{v0}}{{ctype}}{{v2}} · closes in {{v3}}d": "{{v0}}{{ctype}}{{v2}} · cierra en {{v3}} d",
- " · remote": " · en remoto",
  "knows your work": "conoce tu trabajo",
  "none, they train you": "ninguna, te forman",
  "≈ {{v0}} net/mo": "≈ {{v0}} netos/mes",
@@ -5175,5 +5173,7 @@
  "Business Innovation and Investment visa (188)": "Visado de innovación empresarial e inversión (188)",
  "Residence permit for self-employment": "Permiso de residencia por cuenta propia",
  "You work on site at {{company}}: quit the job first (Work → Quit the job), or find a remote one, before moving to {{country}}.": "Trabajas presencialmente en {{company}}: deja el trabajo primero (Trabajo → Dejar el trabajo) o busca uno en remoto antes de mudarte a {{country}}.",
- "{{company}} can't employ you in {{country}}: no employer-of-record service covers it yet. Quit the job first (Work → Quit the job).": "{{company}} no puede contratarte en {{country}}: aún no hay ningún servicio de empleador de registro (EOR) que cubra ese país. Deja el trabajo primero (Trabajo → Dejar el trabajo)."
+ "{{company}} can't employ you in {{country}}: no employer-of-record service covers it yet. Quit the job first (Work → Quit the job).": "{{company}} no puede contratarte en {{country}}: aún no hay ningún servicio de empleador de registro (EOR) que cubra ese país. Deja el trabajo primero (Trabajo → Dejar el trabajo).",
+ "{{v0}}{{ctype}} · closes in {{v3}}d": "{{v0}}{{ctype}} · cierra en {{v3}} d",
+ "On site · {{city}}": "Presencial · {{city}}"
 }
