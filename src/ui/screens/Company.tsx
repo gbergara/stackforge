@@ -6,6 +6,7 @@ import { BankPicker } from "../banks";
 import { GestorPicker } from "../gestor";
 import { incSteps, incTotal, registrationFunds, regPlaces } from "../../engine/incorporation";
 import { ADDRESS_FEE, eresFee, eresOpen, eresReady } from "../../engine/eresidency";
+import { ERES_SUB } from "../../engine/employment";
 import { dateStr } from "../../engine/core";
 import { tr, perLang } from "../../i18n";
 import { AllHands } from "./AllHands";
@@ -138,13 +139,17 @@ function TaxBox({ s }: { s: GameState }) {
 const pcM = (v: number) => Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v)));
 const pcOut = (v: number) => { const m = Math.round((Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v))) - 1) * 100); return m === 0 ? "±0%" : `${m > 0 ? "+" : "−"}${Math.abs(m)}%`; };
 /** [M148] Estonia's e-Residency: what it's for, applying, the card */
-function EresBox({ s }: { s: GameState }) {
-  if (s.company || !eresOpen(s) || hqCountry(s) === "EE") return null;
-  const ready = eresReady(s);
-  return <details className="small" style={{ marginTop: 6 }}><summary>{ready ? tr("You're an Estonian e-resident") : s.eres ? tr("e-Residency: card on its way (ready {{d}})", { d: dateStr(s, s.eres.ready) }) : tr("Register in Estonia instead? (e-Residency)")}</summary>
+export function EresBox({ s }: { s: GameState }) {
+  if (hqCountry(s) === "EE") return null;
+  // [#79] before it existed: say when it comes
+  if (!eresOpen(s)) return <p className="small mute" style={{ marginTop: 6 }}>{tr("Estonia's e-Residency opens on 1 December 2014: then you can run an Estonian company online from anywhere.")}</p>;
+  const ready = eresReady(s), co = !!s.company;
+  return <details className="small" style={{ marginTop: 6 }}><summary>{ready ? tr("You're an Estonian e-resident") : s.eres ? tr("e-Residency: card on its way (ready {{d}})", { d: dateStr(s, s.eres.ready) }) : co ? tr("Become an Estonian e-resident") : tr("Register in Estonia instead? (e-Residency)")}</summary>
     <div className="stack" style={{ gap: 6, marginTop: 6 }}>
-      <span className="mute">{tr("An Estonian digital ID lets you found and run an Estonian company (OÜ) online: EU company, online banking, digital signatures, 0% tax on profits kept in the company. But a company is taxed where it's run: from your home in {{home}} it pays {{home}}'s corporate tax, and you also pay for a contact person and legal address in Estonia (about {{v}} a year).", { home: regionName(hqCountry(s)), v: fmt$(ADDRESS_FEE) })}</span>
+      {co ? <span className="mute">{tr("An Estonian digital ID lets you open an Estonian company (OÜ) online alongside yours, in about {{days}} days for {{fee}} (state fee and a year of legal address), instead of a local setup through lawyers: then you can employ people in Estonia, or bill EU clients from an EU company. It's still taxed where it's managed from.", { days: ERES_SUB.days, fee: fmt$(ERES_SUB.fee) })}{ready ? " " + tr("Open it in Company → Employment → Your legal entities.") : ""}</span>
+        : <><span className="mute">{tr("An Estonian digital ID lets you found and run an Estonian company (OÜ) online: EU company, online banking, digital signatures, 0% tax on profits kept in the company. But a company is taxed where it's run: from your home in {{home}} it pays {{home}}'s corporate tax, and you also pay for a contact person and legal address in Estonia (about {{v}} a year).", { home: regionName(hqCountry(s)), v: fmt$(ADDRESS_FEE) })}</span>
       <span className="mute">{tr("Most useful if you'll move or run the business from Estonia, or you're outside the EU and want an EU company.")}</span>
+      </>}
       {!s.eres && <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => dispatch({ t: "applyEres" })}>{tr("Apply ({{v}} state fee)", { v: fmt$(eresFee(s)) })}</button>}
     </div></details>;
 }
@@ -176,7 +181,7 @@ export function Company({ s, go }: Props) {
           <TaxBox s={s} />
           <div className="field"><label htmlFor="cname">{tr("Company name")}</label><input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} /></div>
           {regPlaces(s, "llc").length > 1 && <div className="field"><label htmlFor="ccreg">{tr("Register in")}</label><PlaceSearch allowed={regPlaces(s, "llc")} pick={cc => setWhere(cc)} /><select id="ccreg" value={where} onChange={(e) => setWhere(e.target.value)}>{regPlaces(s, "llc").map((c) => <option key={c} value={c}>{flag(c)} {regionName(c)}{c === "EE" ? ` · ${tr("e-Residency")}` : ""}</option>)}</select></div>}
-          <EresBox s={s} /></Step>
+          {!s.company && <EresBox s={s} />}</Step>
         {s.incorp ? <IncorpList s={s} /> : <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => { if (i <= fi) return null; const st = incSteps(s, f.id, f.id !== "sole" && where === "EE" ? "EE" : undefined, f.id !== "sole" && where === "EE" ? "tll" : undefined), { days, fee } = incTotal(st); return <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={registrationFunds(s) < fee} title={registrationFunds(s) < fee ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(registrationFunds(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id, cc: f.id === "sole" ? undefined : where })}><span><b>{s.company ? tr("Convert to ") : ""}{formLabel(s, f.id, where)}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{tr(f.note)}</span><br /><span className="small" style={{ fontWeight: 400 }}>{days ? tr("{{n}} steps · about {{d}} days", { n: st.length, d: days }) : tr("Same day")}</span></span><span className="num">{fmt$(fee)}</span></button>; })}</div>}
         {s.company && <span className="small mute" style={{ padding: "0 0 10px 38px" }}>{tr("Social security (RETA): {{v0}}/month{{v1}}.", { v0: fmt$(cuota(s)), v1: s.regDay != null && cuota(s) < fullCuota(y0(s)) ? tr(", flat rate until {{v0}} more months", { v0: Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30) }) : "" })}</span>}
         <Step done={s.bank} title={tr("Open a business bank account")}><span className="mute small">{tr("Clients trust company invoices: gigs pay 10% more.{{v0}}", { v0: s.company && s.cash < 100 ? tr(" Your new business starts with €0: move money in from Personal → Bank account.") : "" })}</span><button className="btn sm" disabled={!s.company} onClick={() => dispatch({ t: "bank" })}>{tr("Open account")}</button></Step>
@@ -188,6 +193,7 @@ export function Company({ s, go }: Props) {
       <div className="stack" style={{ gap: 16, alignSelf: "start" }}><GestorPicker s={s} />
       <div className="card stack"><h3>{tr("Where you stand")}</h3>
         <div className="row between"><span className="mute">{tr("Legal form")}</span><span>{s.company ? formLabel(s, FORMS[fi].id) : tr("None (freelancer)")}</span></div>
+        {s.company && <EresBox s={s} />}
         <div className="row between"><span className="mute">{tr("Bank account")}</span><Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Open") : tr("No")}</Pill></div>
         <div className="row between"><span className="mute">{tr("Workplace")}</span><span>{LAYOUTS[s.layout].l}</span></div>
         <div className="row between"><span className="mute">{tr("People")}</span><span className="num">{s.people.length} / {LAYOUTS[s.layout].cap}</span></div>

@@ -43,9 +43,12 @@ const PROBATION: Record<string, number> = { ES: 6, FR: 4, DE: 6, IT: 6, PT: 6, G
 export const probation = (cc: string) => PROBATION[cc] ?? 3;
 const payIndex = (cc: string) => { const cs = CITIES.filter((c) => c.cc === cc); return cs.length ? Math.max(...cs.map((c) => c.pay)) : 0.5; };
 /** Registering a subsidiary: lawyers, notary, translations, payroll and tax registration (scaled to local prices). */
-export const entitySetupCost = (cc: string, s?: GameState) => Math.round(((2500 + 4000 * Math.min(3, Math.max(0.25, payIndex(cc)))) * (s ? 1 - 0.4 * legalCov(s) : 1)) / 100) * 100;
+/** [#79] An e-resident opens an Estonian OÜ online: the €265 state fee and a year of legal address, about 11 days with bank and tax. */
+const eresEE = (cc: string, s?: GameState) => cc === "EE" && !!s?.eres && s.day >= s.eres.ready && s.company?.cc !== "EE";
+export const ERES_SUB = { fee: 265 + 200, days: 11 };
+export const entitySetupCost = (cc: string, s?: GameState) => eresEE(cc, s) ? ERES_SUB.fee : Math.round(((2500 + 4000 * Math.min(3, Math.max(0.25, payIndex(cc)))) * (s ? 1 - 0.4 * legalCov(s) : 1)) / 100) * 100;
 /** Days until you can run payroll there: company registration (Doing Business) + bank, tax and social-security numbers. */
-export const entitySetupDays = (s: GameState, cc: string) => Math.round((at(countryOf(cc).setup, year(s)) + 35) * (1 - 0.3 * legalCov(s))); // [M124] in-house counsel: faster
+export const entitySetupDays = (s: GameState, cc: string) => eresEE(cc, s) ? ERES_SUB.days : Math.round((at(countryOf(cc).setup, year(s)) + 35) * (1 - 0.3 * legalCov(s))); // [M124] in-house counsel: faster
 /** Upkeep of a subsidiary a month: local accountant, registered office, filings, payroll provider. */
 export const entityMonthly = (cc: string) => Math.round((250 + 450 * Math.min(3, Math.max(0.2, payIndex(cc)))) / 10) * 10;
 export const entitiesMonthly = (s: GameState) => (s.entities ?? []).filter((e) => e.kind === "sub").reduce((a, e) => a + entityMonthly(e.cc), 0);
