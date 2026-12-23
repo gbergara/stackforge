@@ -4885,3 +4885,14 @@ describe("[M141] the company record", () => {
     expect(+r.id[8]).toBe((10 - ((even + odd) % 10)) % 10);
   });
 });
+
+describe("[M142] before a company, your gear is yours (fixes #4)", () => {
+  it("buying a computer before registering is paid from your personal account", () => {
+    const s = newGame98(4); s.savings = 5000; const me = s.people.find((p) => p.founder)!;
+    const g = gearInYear("pc", year(s)).filter((x) => x.id !== me.gear.pc).sort((a, b) => a.price - b.price)[0];
+    const before = s.savings + s.cash;
+    act(s, { t: "buyGear", who: me.id, id: g.id });
+    expect(me.gear.pc).toBe(g.id); expect(s.savings).toBeCloseTo(before - g.price); expect(s.cash).toBe(0);
+    expect(s.ptx.at(-1)?.note).toMatch(g.name);
+  });
+});

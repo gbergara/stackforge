@@ -52,7 +52,7 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
     { l: tr("Less fatigue"), v: fat / 12, txt: fat ? `−${fat}%` : "none", good: true, tip: g.stand ? tr("Sit/stand desks take another 3% off (Pronk et al. 2012)") : tr("How much slower tiredness builds up") },
     { l: tr("Vs now"), v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true }];
 }
-function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
+export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
   const [cat, setCat] = useState<GearCat>("pc");
   const [who, setWho] = useState("all");
   const [n, setN] = useState(1);
@@ -130,13 +130,15 @@ function TaxBox({ s }: { s: GameState }) {
 const pcM = (v: number) => Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v)));
 const pcOut = (v: number) => { const m = Math.round((Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v))) - 1) * 100); return m === 0 ? "±0%" : `${m > 0 ? "+" : "−"}${Math.abs(m)}%`; };
 export function Company({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "countries" | "lead" | "subs" | "allhands" | "employment">("company", s.company ? "offices" : "paper");
+  const [tab0, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "countries" | "lead" | "subs" | "allhands" | "employment">("company", s.company ? "offices" : "paper");
+  const tab = s.company ? tab0 : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
   const fi = FORMS.findIndex((f) => f.id === s.company?.form);
   const Step = ({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) => <div className="step"><span className={"dot" + (done ? " done" : "")}>{done ? "✓" : ""}</span><div className="stack" style={{ gap: 6 }}><b>{title}</b>{!done && children}</div></div>;
   return <>
     <div className="head"><div><div className="eyebrow">{s.offices.length ? tr("{{length}} {{v1}} · {{v2}} desks", { length: s.offices.length, v1: s.offices.length === 1 ? "office" : "offices", v2: capacity(s) }) : tr("Working from home")}</div><h1>{tr("Company")}</h1></div></div>
-    <Tabs tabs={[["allhands", tr("All hands")], ["offices", tr("Offices")], ["countries", tr("Countries")], ["employment", tr("Employment")], ["gear", tr("Equipment")], ["perks", tr("Perks")], ["lead", tr("Leadership")], ["subs", tr("Subsidiaries")], ["paper", tr("Paperwork")], ...(s.company ? [["record", tr("Company record")] as ["record", string]] : [])]} cur={tab} set={setTab} />
+    {!s.company && <p className="small mute">{tr("Until you register a business there's only the paperwork here. Your own computer is on Personal → Equipment.")}</p>}
+    <Tabs tabs={!s.company ? [["paper", tr("Paperwork")]] : [["allhands", tr("All hands")], ["offices", tr("Offices")], ["countries", tr("Countries")], ["employment", tr("Employment")], ["gear", tr("Equipment")], ["perks", tr("Perks")], ["lead", tr("Leadership")], ["subs", tr("Subsidiaries")], ["paper", tr("Paperwork")], ...(s.company ? [["record", tr("Company record")] as ["record", string]] : [])]} cur={tab} set={setTab} />
     {tab === "record" ? <CompanyRecord s={s} /> : tab === "allhands" ? <AllHands s={s} go={go} /> : tab === "lead" ? <Leadership s={s} /> : tab === "subs" ? <Subsidiaries s={s} buy /> : tab === "countries" ? <Countries s={s} /> : tab === "employment" ? <Employment s={s} /> : tab === "offices" ? <Offices s={s} /> : tab === "gear" || tab === "perks" ? <Upgrades s={s} part={tab} /> : <div className="grid g2">
       <div className="card"><h3>{tr("From freelancer to company")}</h3><div className="steps">
         <Step done={s.gigsDone > 0} title={tr("Finish your first client job")}><button className="btn sm" onClick={() => go("work")}>{tr("See offers")}</button></Step>

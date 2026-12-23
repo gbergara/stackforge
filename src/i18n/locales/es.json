@@ -4387,5 +4387,7 @@
  "A company is registered where you live and run it. Registering in another country (Estonia's e-Residency and others) comes later.": "Una empresa se registra donde vives y la diriges. Registrarla en otro país (la e-Residency de Estonia y otras) llegará más adelante.",
  "Registration as self-employed": "Alta como autónomo",
  "{{who}} founds {{name}}, a {{form}}, to develop, sell and support software. {{how}}": "{{who}} constituye {{name}}, {{form}}, para desarrollar, vender y mantener software. {{how}}",
- "Public shareholders": "Accionistas en bolsa"
+ "Public shareholders": "Accionistas en bolsa",
+ "Until you register a business there's only the paperwork here. Your own computer is on Personal → Equipment.": "Hasta que registres un negocio aquí solo está el papeleo. Tu propio ordenador está en Personal → Equipamiento.",
+ "Your gear is the company's now: Company → Equipment.": "Tu equipo ahora es de la empresa: Empresa → Equipamiento."
 }

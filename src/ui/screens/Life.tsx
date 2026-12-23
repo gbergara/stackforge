@@ -10,6 +10,7 @@ import { MarketViews, sortView, type MarketView } from "../marketview";
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
 import { homeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
+import { Upgrades } from "./Company";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
 import { HOMES } from "../../engine/data/life";
@@ -32,19 +33,20 @@ const title = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 const place = (c?: string) => { const x = cityById(c ?? "bcn"); return <><Flag cc={x.cc} /> {x.l}</>; };
 
 export function Life({ s }: Props) {
-  const [raw, setTab] = useDeepTab<"overview" | "account" | "homes" | "car" | "jobs" | "cv" | "home" | "prop">("life", "overview");
+  const [raw, setTab] = useDeepTab<"overview" | "account" | "homes" | "car" | "gear" | "jobs" | "cv" | "home" | "prop">("life", "overview");
   const tab = raw === "home" || raw === "prop" ? "homes" : raw; // old links
   const worth = s.savings + homeEquity(s) + carValue(s) + propEquity(s);
   const mine = lets(s);
   return <>
     <div className="head slim"><div><div className="eyebrow">{tr("Your private life · morale {{v0}}{{v1}}", { v0: lifeMorale(s) >= 0 ? "+" : "", v1: lifeMorale(s) })}</div><h1>{tr("Personal")}</h1></div>
       <span className="eyebrow">{tr("Net worth {{v0}}", { v0: fmtK(worth) })}</span></div>
-    <Tabs tabs={[["overview", tr("Overview")], ["account", tr("Bank account")], ["homes", tr("Homes{{v0}}", { v0: mine.length ? ` (${mine.length + (s.home.own ? 1 : 0)})` : "" })], ["car", tr("Car")], ["jobs", tr("Jobs for you ({{length}})", { length: s.jobBoard.length })], ["cv", tr("My CV")]]} cur={tab} set={setTab} />
+    <Tabs tabs={[["overview", tr("Overview")], ["account", tr("Bank account")], ["homes", tr("Homes{{v0}}", { v0: mine.length ? ` (${mine.length + (s.home.own ? 1 : 0)})` : "" })], ["car", tr("Car")], ...(!s.company ? [["gear", tr("Equipment")] as ["gear", string]] : []), ["jobs", tr("Jobs for you ({{length}})", { length: s.jobBoard.length })], ["cv", tr("My CV")]]} cur={tab} set={setTab} />
     <div className="stack" style={{ maxWidth: 1120, gap: 14 }}>
       {tab === "overview" && <Overview s={s} go={setTab} />}
       {tab === "account" && <Account s={s} />}
       {tab === "homes" && <Homes s={s} />}
       {tab === "car" && <Car s={s} />}
+      {tab === "gear" && (s.company ? <p className="small mute">{tr("Your gear is the company's now: Company → Equipment.")}</p> : <Upgrades s={s} part="gear" />)}
       {tab === "jobs" && <JobsForYou s={s} />}
       {tab === "cv" && <CV s={s} />}
     </div>
