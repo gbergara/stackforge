@@ -252,7 +252,8 @@ export function moveIntoProp(s: GameState, id: string): string {
   s.props = (s.props ?? []).filter((x) => x !== p);
   s.savings -= movers;
   s.home = { id: p.type, own: true, value: p.value, since: s.day, loan: p.loan, city: p.city, area: p.area, m2: p.m2, cond: p.cond, f: p.f, fr: p.fr, idio: p.idio, cyc0: p.cyc0 };
-  return `You moved into your ${HOMES.find((h) => h.id === p.type)?.l.split(",")[0].toLowerCase() ?? "home"} in ${p.area}.` + afterMove(s);
+  const home = HOMES.find((h) => h.id === p.type);
+  return tr("You moved into your {{home}} in {{area}}.{{notice}}", { home: home ? tr(home.l).split(",")[0].toLowerCase() : tr("home"), area: p.area, notice: afterMove(s) });
 }
 /** Pay off the rest of the mortgage from your account. Early-repayment fee capped at 0.25% (Ley 5/2019, variable rate). */
 export const PREPAY_FEE = 0.0025;

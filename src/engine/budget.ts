@@ -209,5 +209,7 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   if (!cap) return;
   const act = actualOf(s, last.books), over: string[] = [];
   for (const [k, v] of Object.entries(b.lines)) { const a = act[k] ?? 0; if (a > v * 1.1 && a - v > 300) over.push(`${lineLabel(s, k)} ${fmt$(a)} vs ${fmt$(v)} (+${v ? Math.round((a / v - 1) * 100) + "%" : "new"})`); }
-  if (over.length) feed(s, "bad", feedMsg("{{who}}: over budget in {{label}}", { who, label: last.label }), over.slice(0, 4).join(" · ") + (over.length > 4 ? ` · and ${over.length - 4} more` : "") + ". Finance → Budget.");
+  if (over.length) feed(s, "bad", feedMsg("{{who}}: over budget in {{label}}", { who, label: last.label }), over.length > 4
+    ? feedMsg("{{items}} · and {{more}} more. Finance → Budget.", { items: over.slice(0, 4).join(" · "), more: over.length - 4 })
+    : feedMsg("{{items}}. Finance → Budget.", { items: over.join(" · ") }));
 }

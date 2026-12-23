@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { tr } from "../i18n/core";
 import { industryEra } from "./eras";
 import { fmt$ } from "./core";
 import { bugMul } from "./research";
@@ -20,8 +21,8 @@ export const COLORS = ["#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#
 const PTS: Record<string, number> = { Design: 4, Backend: 8, Frontend: 6, Mobile: 8, QA: 3, Ops: 2 };
 const KANO_HALF = 540;
 export const THETA = 0.12; // share of waiting customers who give up each day // days until a feature's delight halves
-const STAGES = { dev: "In development", beta: "Beta", live: "Live" } as const;
-export const stageLabel = (p: Product) => STAGES[p.stage] + (p.frozen != null ? " · frozen" : "");
+const stageName = (p: Product) => p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live");
+export const stageLabel = (p: Product) => p.frozen != null ? tr("{{stage}} · frozen", { stage: stageName(p) }) : stageName(p);
 /** Roles that keep working on a frozen product (it stays live; only development stops). */
 export const FROZEN_KEEP = ["ops", "support", "sales", "marketing"];
 export const verStr = (p: Product) => (p.stage === "dev" ? "in dev" : `${p.ver[0]}.${p.ver[1]}${p.ver[2] ? "." + p.ver[2] : ""}${p.stage === "beta" ? " beta" : ""}`);

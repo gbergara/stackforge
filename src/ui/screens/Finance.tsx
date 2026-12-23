@@ -286,7 +286,7 @@ function Balance({ s }: { s: GameState }) {
   const monthsWithBal = M.filter((m) => m.cash != null);
   const daily = range === "d" || monthsWithBal.length < 2;
   const cashV = daily ? s.hist.cash : [...monthsWithBal.map((m) => m.cash!), Math.round(s.cash)];
-  const cashL: [string, string] = daily ? ["Last " + Math.round(s.hist.cash.length / 30) + " months", "today"] : [monthsWithBal[0].label, "now"];
+  const cashL: [string, string] = daily ? [tr("Last {{months}} months", { months: Math.round(s.hist.cash.length / 30) }), tr("today")] : [monthsWithBal[0].label, tr("now")];
   const cashX = (i: number) => daily ? `${shortDate(s, s.day - (s.hist.cash.length - 1 - i))} ${year(s, s.day - (s.hist.cash.length - 1 - i))}` : i < monthsWithBal.length ? tr("End of {{label}}", { label: monthsWithBal[i].label }) : tr("Today");
   const mx = (i: number) => M[i]?.label ?? "";
   const first = M.length ? M[0].label : "", lastL = M.length ? M[M.length - 1].label : "";

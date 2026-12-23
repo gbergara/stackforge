@@ -178,7 +178,10 @@ function explain(s: GameState, t: Team) {
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)).filter(Boolean) as Person[], cur = t.duties ?? [];
   const map: Record<string, Duty> = { eng: "build", design: "build", qa: "build", founder: "build", support: "support", marketing: "growth", sales: "growth", ops: "ops" };
   const off = ms.filter((p) => { const d = map[roleOf(p.role).d]; return d && !cur.includes(d) && !(d === "build" && cur.includes("clients")); });
-  return `On products, members only do ${cur.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(" and ")}; other teams' gaps stop counting this one.` + (off.length ? ` ${off.map((p) => p.name.split(" ")[0]).join(", ")} can't do any of it, so they keep doing their own job.` : "");
+  const duties = cur.map((d) => tr(DUTIES.find((x) => x.id === d)!.l).toLowerCase()).join(", ");
+  return off.length
+    ? tr("On products, members only do {{duties}}; other teams' gaps stop counting this one. {{names}} can't do any of it, so they keep doing their own job.", { duties, names: off.map((p) => p.name.split(" ")[0]).join(", ") })
+    : tr("On products, members only do {{duties}}; other teams' gaps stop counting this one.", { duties });
 }
 
 function Requests({ s, ppl, away }: { s: GameState; ppl: Person[]; away: (d: number) => number }) {

@@ -221,7 +221,9 @@ export function delegatedVacation(s: GameState, p: Person): boolean {
   const away = t ? t.members.filter((id) => { const x = person(s, id); return x && x !== p && x.vac && x.vac.from <= to && x.vac.to >= from; }).length : 0;
   const crowded = t ? away / Math.max(1, t.members.length - 1) + judgment(s, m) > 0.34 : false;
   const msg = answerVacation(s, p.id, crowded ? "move" : "ok");
-  feed(s, "", feedMsg("{{v0}} {{v1}} {{v2}}'s holiday", { v0: m.name.split(" ")[0], v1: crowded ? "moved" : "approved", v2: p.name.split(" ")[0] }), msg + (crowded ? " Too many people away at once." : ""));
+  const names = { manager: m.name.split(" ")[0], person: p.name.split(" ")[0] };
+  feed(s, "", crowded ? feedMsg("{{manager}} moved {{person}}'s holiday", names) : feedMsg("{{manager}} approved {{person}}'s holiday", names),
+    crowded ? feedMsg("{{message}} Too many people away at once.", { message: msg }) : msg);
   return true;
 }
 export function delegatedPromotion(s: GameState, p: Person): boolean {
@@ -310,7 +312,7 @@ export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, tea
   const net = mrr(s) - burn(s) - marketPay(lvl, year(s));
   // [M93] leads stay inside their team's salary budget
   const ok = (net >= 0 || s.cash / -net >= 6) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
-  if (ok) { const m = approveHeadcount(s, role, team, lvl); feed(s, "", feedMsg("{{v0}} opened a {{l}} position", { v0: lead.name.split(" ")[0], l: roleOf(role).l }), m + " Within the budget you delegated."); }
+  if (ok) { const m = approveHeadcount(s, role, team, lvl); feed(s, "", feedMsg("{{v0}} opened a {{l}} position", { v0: lead.name.split(" ")[0], l: roleOf(role).l }), feedMsg("{{message}} Within the budget you delegated.", { message: m })); }
   return ok;
 }
 

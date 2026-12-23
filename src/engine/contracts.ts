@@ -293,7 +293,7 @@ export function receivablesTick(s: GameState) {
       return false;
     }
     if (!inv.bad && s.day >= inv.pays) {
-      earn(s, "Client work|Invoices", inv.amt, inv.note + (s.day > inv.due ? ` · paid ${s.day - inv.due} days late` : ""));
+      earn(s, "Client work|Invoices", inv.amt, s.day > inv.due ? tr("{{note}} · paid {{days}} days late", { note: inv.note, days: s.day - inv.due }) : inv.note);
       if (s.day > inv.due && c) c.latePay++;
       feed(s, s.day > inv.due ? "bad" : "good", s.day > inv.due ? feedMsg("{{client}} paid {{v1}} days late", { client: inv.client, v1: s.day - inv.due }) : feedMsg("{{client}} paid their invoice", { client: inv.client }), feedMsg("{{v0}} for {{title}}.", { v0: fmt$(inv.amt), title: inv.title }));
       return false;

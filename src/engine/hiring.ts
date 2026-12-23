@@ -30,7 +30,9 @@ export function hireBlock(s: GameState, mode: "onsite" | "hybrid" | "remote" = "
   if (!s.company) return tr("Register a company first (Company screen).");
   if (s.company.form === "sole") return tr("A sole proprietor can't hire. Convert to a limited company.");
   if (!s.bank) return tr("Open a business bank account first.");
-  if (desksUsedAll(s) + deskNeed(mode) > capacity(s) + 1e-9) return mode === "remote" ? "" : !s.offices.length ? tr("There's no room at home. Hire remote, or rent coworking desks or an office (Company → Offices).") : "Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote." + (s.offices.some((o) => o.sublet) ? ` You sublet ${s.offices.reduce((n, o) => n + (o.sublet?.desks ?? 0), 0)} desks: you can end that on Team → Hiring.` : "");
+  if (desksUsedAll(s) + deskNeed(mode) > capacity(s) + 1e-9) return mode === "remote" ? "" : !s.offices.length ? tr("There's no room at home. Hire remote, or rent coworking desks or an office (Company → Offices).") : s.offices.some((o) => o.sublet)
+    ? tr("Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote. You sublet {{desks}} desks: you can end that on Team → Hiring.", { desks: s.offices.reduce((n, o) => n + (o.sublet?.desks ?? 0), 0) })
+    : tr("Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote.");
   return "";
 }
 
