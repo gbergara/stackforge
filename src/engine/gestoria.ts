@@ -12,6 +12,27 @@ import { payLevel } from "./wages";
 import { worldOf } from "./data/world";
 import { NAMES } from "./data/people";
 import { fnv } from "./rng";
+import { firmLang } from "./data/localFirms";
+/** invented online-accountant brands, one per language (no real company: the game charges fees and makes mistakes in its name) */
+const ONLINE: Record<string, string> = {
+  es: "Cuentafácil",
+  pt: "ContaFácil",
+  fr: "ComptaClair",
+  de: "SteuerKlar",
+  it: "ContoChiaro",
+  nl: "BoekhoudGemak",
+  pl: "KsięgaProsta",
+  ro: "ContaRapid",
+  et: "RaamatLihtne",
+  uk: "ПодаткиПросто",
+  ru: "НалогиПросто",
+  sv: "BokföringEnkel",
+  cs: "ÚčetnictvíSnadno",
+  hu: "KönyvelésEgyszerű",
+  tr: "MuhasebeKolay",
+  en: "TaxDesk",
+  us: "TaxDesk",
+};
 import { FINE, FIRM_KINDS, GEST_FEE, filingOf, type FirmKind } from "./data/gestorias";
 
 const cpi = (s: GameState) => Math.pow(1.025, year(s) - 1998);
@@ -36,7 +57,7 @@ export function firmsNow(s: GameState): Firm[] {
     small: `${pick(1)} · ${f.adviser}`,
     firm: `${pick(2)} & ${pick(3)}`,
     premium: `${pick(4)} ${pick(5)} Partners`,
-    online: c === "ES" ? "Cuentafácil" : "TaxDesk",
+    online: ONLINE[firmLang(c)] ?? "TaxDesk", // [#91] an online accountant named in the country's language (invented)
   };
   return FIRM_KINDS.filter((k) => year(s) >= k.from).map((k) => ({ ...k, key: k.id, n: names[k.id] }));
 }

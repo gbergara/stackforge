@@ -1,4 +1,5 @@
 import { officeName } from "./offices";
+import { DISTRICTS, genericAreas } from "./data/districts";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { WORLD_CITIES } from "./data/world";
@@ -106,12 +107,9 @@ const HOUSE_AREAS: Record<string, [string, number][]> = {
 const areasOf = (city: string, house: boolean) =>
   (house && HOUSE_AREAS[city]) ||
   AREAS[city] ||
-  WORLD_CITIES.find((c) => c.id === city)?.areas || [
-    ["Centre", 1.2],
-    ["Old town", 1.1],
-    ["Inner suburbs", 0.95],
-    ["Outskirts", 0.75],
-  ];
+  DISTRICTS[city] || // [#91]
+  WORLD_CITIES.find((c) => c.id === city)?.areas ||
+  genericAreas(cityById(city).cc);
 /** Price and rent of a city relative to Barcelona. */
 export const cityPriceF = (city: string) => cityById(city).price / cityById(HOME_CITY).price;
 export const cityRentF = (city: string) => cityById(city).rent / cityById(HOME_CITY).rent;
