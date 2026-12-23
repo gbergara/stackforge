@@ -477,6 +477,8 @@ export interface Employment {
   techs?: string[];
   /** [#90] a remote job (it moves with you), and the employer's city (older saves: on site, where you live) */ remote?: boolean;
   city?: string;
+  /** [#95] you handed in your notice: your last day */
+  leaving?: number;
 }
 /** One line of your CV: a job (with its roles over time) */
 export interface CvJob {

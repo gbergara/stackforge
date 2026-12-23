@@ -1182,6 +1182,15 @@ export const DOCS: Doc[] = [
     ref: "OECD (2024). Taxing Wages 2024. PwC Worldwide Tax Summaries (individual taxes). Spain Ley 35/2006 del IRPF. Portugal CIRS art. 68. France CGI art. 197. Germany EStG §32a; SolZG 1995. Italy TUIR arts. 11 and 13. UK HMRC Income Tax and National Insurance rates. Ireland Revenue: income tax, USC and PRSI. Netherlands Belastingdienst box 1 and heffingskortingen. Poland ustawa o PIT; Polski Ład (2022). Estonia Income Tax Act. US IRS Rev. Proc. 2023-34; Tax Cuts and Jobs Act (2017); SSA contribution and benefit base. Ukraine Tax Code art. 167; Law 1622-VII (2014) and Law 4015-IX (2024), military levy. ECB euro reference rates (2024 averages).",
   },
   {
+    id: "jobcontract",
+    grp: "Life",
+    name: "Your job as a contract",
+    drives: "Personal → My job: probation, pay and payments a year, payslip, employer cost, notice, severance",
+    f: "probation = the country's usual months (none for internships)\npayslip a month = gross − your social security − income tax withheld (the country's own tax and contribution schedules for that year)\nemployer cost = gross + employer social security (the country's rate that year)\npayments a year: 14 in Spain, Portugal, Austria and Greece; 13 in Italy, Belgium, Brazil and the Philippines; else 12 (paid here as 12, with the extras spread over the year)\nresigning: the notice your country's labour code sets (none on probation); you keep working and being paid until your last day, or leave today and the notice not worked comes off your final pay\nif they let you go: the country's severance law, as for your own staff",
+    p: [],
+    ref: "ILO EPLex (employment protection legislation database); Estatuto de los Trabajadores art. 49 and 31 (pagas extraordinarias); BGB §622; Employment Rights Act 1996 s.86; Kodeks pracy art. 36; Codul muncii art. 81; Código do Trabalho art. 400; CLT art. 487 and Lei 4.090/1962 (13º salário).",
+  },
+  {
     id: "statement",
     grp: "Life",
     name: "Your bank statement",

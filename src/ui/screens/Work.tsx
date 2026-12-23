@@ -37,7 +37,7 @@ import { passP } from "../../engine/career";
 import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
 import { LV, SKILLS, flag } from "../../engine/data/people";
 import { knowsYou, nextStep } from "../../engine/career";
-const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
+export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
 import { core } from "../../engine/people";
 import { demand } from "../../engine/macro";
@@ -717,6 +717,67 @@ function WorkPlace({ s, remote, city }: { s: GameState; remote?: boolean; city?:
     <Pill>{tr("On site · {{city}}", { city: cityById(city ?? homeCityOf(s)).l })}</Pill>
   );
 }
+/** [#95] your holidays and your evenings on your own products (the job card and the job page) */
+export function JobTime({ s }: { s: GameState }) {
+  const e = s.employment;
+  if (!e) return null;
+  return (
+    <>
+      {(() => {
+        const h = jobHolidays(s),
+          me = s.people.find((p) => p.founder)!;
+        return (
+          <div className="row small" style={{ marginTop: 10, gap: 8 }}>
+            <span className="mute">{tr("Holidays")}</span>
+            <b className="num">{tr("{{left}} of {{total}} days left", { left: h.left, total: h.total })}</b>
+            <span className="dim">{tr("· fatigue {{v0}}%", { v0: Math.round(me.fatigue) })}</span>
+            {me.vac ? (
+              <Pill k="info">
+                {tr("{{v0}}: {{days}} day{{v2}}, back {{v3}}", {
+                  v0: s.day >= me.vac.from ? tr("On holiday") : tr("Booked"),
+                  days: me.vac.days,
+                  v2: me.vac.days === 1 ? "" : "s",
+                  v3: shortDate(s, me.vac.to + 1),
+                })}
+              </Pill>
+            ) : (
+              <span className="row" style={{ gap: 4, marginLeft: "auto" }}>
+                {[
+                  [1, tr("A day off")],
+                  [5, tr("A week")],
+                  [10, tr("Two weeks")],
+                ].map(([d, l]) => (
+                  <button
+                    key={d}
+                    className="btn sm"
+                    disabled={h.left < (d as number)}
+                    onClick={() => dispatch({ t: "myVacation", days: d as number })}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+        );
+      })()}
+      <label className="row small" style={{ marginTop: 10 }}>
+        <span className="mute">{tr("Evenings on your own products")}</span>
+        <input
+          type="range"
+          min={0}
+          max={50}
+          step={5}
+          value={e.sideShare * 100}
+          onChange={(x) => dispatch({ t: "sideShare", v: +x.target.value / 100 })}
+          style={{ width: 160 }}
+        />
+        <span className="num">{(e.sideShare * 10).toFixed(1)} h/day</span>
+        <span className="dim">{tr("more hours, more fatigue")}</span>
+      </label>
+    </>
+  );
+}
 export function MyJob({ s }: { s: GameState }) {
   const e = s.employment,
     jo = s.jobOffer;
@@ -750,63 +811,19 @@ export function MyJob({ s }: { s: GameState }) {
               <button className="btn" onClick={() => dispatch({ t: "askPromotion" })}>
                 {tr("Ask for a promotion")}
               </button>
-              <button className="btn danger" onClick={() => dispatch({ t: "quitJob" })}>
-                {tr("Quit the job")}
+              <button className="btn" onClick={() => openDeep("life", { life: "job" })}>
+                {tr("Your contract")}
               </button>
+              {e.leaving != null ? (
+                <Pill k="warn">{tr("Last day {{date}}", { date: shortDate(s, e.leaving) })}</Pill>
+              ) : (
+                <button className="btn danger" onClick={() => dispatch({ t: "resign" })}>
+                  {tr("Hand in your notice")}
+                </button>
+              )}
             </div>
           </div>
-          {(() => {
-            const h = jobHolidays(s),
-              me = s.people.find((p) => p.founder)!;
-            return (
-              <div className="row small" style={{ marginTop: 10, gap: 8 }}>
-                <span className="mute">{tr("Holidays")}</span>
-                <b className="num">{tr("{{left}} of {{total}} days left", { left: h.left, total: h.total })}</b>
-                <span className="dim">{tr("· fatigue {{v0}}%", { v0: Math.round(me.fatigue) })}</span>
-                {me.vac ? (
-                  <Pill k="info">
-                    {tr("{{v0}}: {{days}} day{{v2}}, back {{v3}}", {
-                      v0: s.day >= me.vac.from ? tr("On holiday") : tr("Booked"),
-                      days: me.vac.days,
-                      v2: me.vac.days === 1 ? "" : "s",
-                      v3: shortDate(s, me.vac.to + 1),
-                    })}
-                  </Pill>
-                ) : (
-                  <span className="row" style={{ gap: 4, marginLeft: "auto" }}>
-                    {[
-                      [1, tr("A day off")],
-                      [5, tr("A week")],
-                      [10, tr("Two weeks")],
-                    ].map(([d, l]) => (
-                      <button
-                        key={d}
-                        className="btn sm"
-                        disabled={h.left < (d as number)}
-                        onClick={() => dispatch({ t: "myVacation", days: d as number })}
-                      >
-                        {l}
-                      </button>
-                    ))}
-                  </span>
-                )}
-              </div>
-            );
-          })()}
-          <label className="row small" style={{ marginTop: 10 }}>
-            <span className="mute">{tr("Evenings on your own products")}</span>
-            <input
-              type="range"
-              min={0}
-              max={50}
-              step={5}
-              value={e.sideShare * 100}
-              onChange={(x) => dispatch({ t: "sideShare", v: +x.target.value / 100 })}
-              style={{ width: 160 }}
-            />
-            <span className="num">{(e.sideShare * 10).toFixed(1)} h/day</span>
-            <span className="dim">{tr("more hours, more fatigue")}</span>
-          </label>
+          <JobTime s={s} />
         </div>
       )}
       {jo && (

@@ -100,6 +100,7 @@ import { answerVacation, founderVacation } from "./vacation";
 import { buyGear, buyPerk } from "./gear";
 import { applyJob, askPromotion } from "./career";
 import { applyResidence } from "./residence";
+import { leaveNow, resign, withdrawNotice } from "./jobContract";
 import { pushPtx, stmtBegin, stmtEnd } from "./statement";
 import { applyBuyPermit } from "./buyRules";
 import { moveHome, buyCar, sellCar, payOffMortgage, moveIntoProp } from "./life";
@@ -190,6 +191,9 @@ export type Action =
   | { t: "counterJob" }
   | { t: "declineJob" }
   | { t: "quitJob" }
+  | { t: "resign" }
+  | { t: "withdrawNotice" }
+  | { t: "leaveNow" }
   | { t: "sideShare"; v: number }
   | { t: "newProduct"; name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; team: string }
   | { t: "launch"; id: string }
@@ -700,6 +704,12 @@ function run(s: GameState, a: Action): string {
     case "quitJob":
       quitJob(s);
       return "";
+    case "resign":
+      return resign(s); // [#95] with the country's notice
+    case "withdrawNotice":
+      return withdrawNotice(s);
+    case "leaveNow":
+      return leaveNow(s);
     case "sideShare":
       if (s.employment) s.employment.sideShare = Math.max(0, Math.min(0.5, a.v));
       return "";

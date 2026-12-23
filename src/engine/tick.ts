@@ -25,6 +25,7 @@ import { fundingTick } from "./funding";
 import type { GameState } from "./types";
 import { rng, dateOf } from "./core";
 import { bookMonth, stmtBegin, stmtEnd } from "./statement";
+import { noticeTick } from "./jobContract";
 import { fatigueTick, learnTick, moraleAndCareers, depart } from "./people";
 import { allocateDay } from "./work";
 import { productDay } from "./products";
@@ -77,6 +78,7 @@ function tickDay(s: GameState) {
   fundingTick(s);
   marketDay(s);
   employmentTick(s);
+  noticeTick(s); // [#95] your last day after handing in your notice
   jobsTick(s);
   inboundTick(s);
   internTick(s);

@@ -17,6 +17,7 @@ import { useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
 import { BankHead, BankProducts, Statement } from "../bankAccount";
+import { JobPage } from "../jobPage";
 import { hostingOf } from "../../engine/ledger";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
@@ -70,7 +71,10 @@ const place = (c?: string) => {
 };
 
 export function Life({ s }: Props) {
-  const [raw, setTab] = useDeepTab<"overview" | "account" | "homes" | "car" | "gear" | "jobs" | "cv" | "home" | "prop">("life", "overview");
+  const [raw, setTab] = useDeepTab<"overview" | "account" | "homes" | "car" | "gear" | "job" | "jobs" | "cv" | "home" | "prop">(
+    "life",
+    "overview",
+  );
   const tab = raw === "home" || raw === "prop" ? "homes" : raw; // old links
   const worth = s.savings + homeEquity(s) + carValue(s) + propEquity(s);
   const mine = lets(s);
@@ -92,6 +96,7 @@ export function Life({ s }: Props) {
           ["homes", tr("Homes{{v0}}", { v0: mine.length ? ` (${mine.length + (s.home.own ? 1 : 0)})` : "" })],
           ["car", tr("Car")],
           ...(!s.company ? [["gear", tr("Equipment")] as ["gear", string]] : []),
+          ...(s.employment ? [["job", tr("My job")] as ["job", string]] : []),
           ["jobs", tr("Jobs for you ({{length}})", { length: s.jobBoard.length })],
           ["cv", tr("My CV")],
         ]}
@@ -109,6 +114,7 @@ export function Life({ s }: Props) {
           ) : (
             <Upgrades s={s} part="gear" />
           ))}
+        {tab === "job" && <JobPage s={s} />}
         {tab === "jobs" && <JobsForYou s={s} />}
         {tab === "cv" && <CV s={s} />}
       </div>
