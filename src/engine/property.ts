@@ -4,7 +4,7 @@ import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, uid, year } from "./core";
 import { HOMES } from "./data/life";
 import { homeValue } from "./valuation";
-import { annuity, income, mortRate, personal, priceOf, rentOf } from "./life";
+import { annuity, income, mortRate, personal, personalBan, priceOf, rentOf } from "./life";
 
 export interface Property {
   id: string; type: string; area: string; value: number; paid: number; since: number;
@@ -56,6 +56,7 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
   const h = HOMES.find((x) => x.id === type);
   if (!h || !h.buy) return "You can't buy that.";
   const m = letLoanFor(s, type, years, down, li?.f ?? 1, li?.fr ?? 1);
+  if (m.loan > 0 && personalBan(s)) return personalBan(s);
   if (!m.ok) return m.why;
   if (s.savings < m.upfront) return `You need ${fmt$(m.upfront)}: ${Math.round(m.down * 100)}% down plus ≈10% taxes and notary. You have ${fmt$(s.savings)}.`;
   s.props = lets(s);

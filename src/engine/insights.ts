@@ -1,4 +1,4 @@
-import { OVERDRAFT } from "./life";
+import { OVERDRAFT, odLimit, DEBT_STEPS } from "./life";
 import { noComputer } from "./gear";
 import { atRisk, exposureOf, hrCan } from "./employment";
 import { insolv } from "./insolvency";
@@ -42,7 +42,10 @@ export function insights(s: GameState): Insight[] {
   // [M118] the quarter's plan waits for you
   if (s.exec && !s.exec.held && s.exec.props.length) out.push({ level: "warn", title: `${s.exec.q} executive meeting: pick the plan`, text: `${s.exec.props.length} proposals wait. Until you pick up to three, nobody works on a plan and the execs feel unheard.`, go: "company" });
   // [M129] overdrawn
-  if (s.savings < 0) out.push({ level: "bad", title: `Your personal account is overdrawn: ${fmt$(-s.savings)}`, text: `The bank charges about ${Math.round(OVERDRAFT * 100)}% a year on it (${fmt$(Math.round(-s.savings * OVERDRAFT / 12))} a month). Pay yourself more from the company, cut costs (cheaper home, sell the car), or take a job.`, go: "life" });
+  if (s.pdebt?.plan) out.push({ level: "warn", title: `Insolvency plan: ${fmt$(s.pdebt.plan.monthly)} a month, ${s.pdebt.plan.months} months left`, text: `${fmt$(s.pdebt.plan.left)} still to pay. No bank will lend to you until it's finished.`, go: "life" });
+  else if (s.savings < 0) { const L = odLimit(s), d = s.pdebt;
+    out.push({ level: "bad", title: d ? (d.step ? `A debt collector is chasing you: ${fmt$(-s.savings)}` : `Payments are bouncing: ${fmt$(-s.savings - L)} past your limit`) : `Your personal account is overdrawn: ${fmt$(-s.savings)}`,
+      text: `${d ? `${d.step ? `Pay it back within ${Math.max(0, d.since + DEBT_STEPS.insolvent - s.day)} days or you'll have to declare personal insolvency. ` : `Get within your ${fmt$(L)} limit in ${Math.max(0, d.since + DEBT_STEPS.collect - s.day)} days, or it goes to a debt collector. `}` : `Your bank's limit is ${fmt$(L)}. `}The bank charges about ${Math.round(OVERDRAFT * 100)}% a year (${fmt$(Math.round(-s.savings * OVERDRAFT / 12))} a month). Pay yourself more from the company, cut costs (cheaper home, sell the car), or take a job.`, go: "life" }); }
   // [M128] no computer yet
   if (noComputer(s)) out.push({ level: "warn", title: "You don't have a computer", text: "You can't code, take gigs or build a product without one. Company → Equipment: a second-hand laptop or tower costs a fraction of a new one.", go: "company:gear" });
   // [M123] contractors who look like employees

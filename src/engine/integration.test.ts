@@ -1031,7 +1031,7 @@ import { lets, letLoanFor } from "./property";
 import { usedPCs, noComputer } from "./gear";
 import { gearInYear } from "./data/gear";
 import { gdpAt } from "./macro";
-import { carsNow } from "./life";
+import { carsNow, odLimit, DEBT_STEPS, personalBan } from "./life";
 import { housingCost as housingCostOf, homeEquity } from "./life";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
 const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
@@ -4731,5 +4731,41 @@ describe("[M131] the game starts in 1996", () => {
     }
     expect(s.gigsDone).toBeGreaterThan(0);
     expect(dateOf(s).getFullYear()).toBe(1997);
+  });
+});
+
+describe("[M132] an overdrawn personal account has a limit", () => {
+  it("past the limit payments bounce, then a collector, then a five-year insolvency plan that ends with a clean record", () => {
+    const s = freshGame(9, undefined, undefined, 1998);
+    const L = odLimit(s);
+    expect(L).toBeGreaterThanOrEqual(600);
+    s.savings = -L - 1000;
+    tick(s);
+    expect(s.pdebt?.step).toBe(0);
+    expect(s.feed.some((f) => f.title === "Your bank refused a payment")).toBe(true);
+    for (let i = 0; i < DEBT_STEPS.collect + 1; i++) tick(s);
+    expect(s.pdebt?.step).toBe(1);
+    expect(personalBan(s)).not.toBe("");
+    expect(act(s, { t: "moveHome", id: "studio", buy: true } as never)).toMatch(/debtors' list|lend/);
+    for (let i = 0; i < DEBT_STEPS.insolvent; i++) tick(s);
+    expect(s.pdebt?.plan).toBeTruthy();
+    const plan = s.pdebt!.plan!, owed = plan.left;
+    expect(plan.monthly * DEBT_STEPS.planMonths).toBeGreaterThanOrEqual(owed);
+    // no more interest on the frozen debt: a month on, the plan has gone down by exactly one instalment
+    const before = s.savings; s.savings = 1e6;
+    let guard = 0; while (s.pdebt?.plan && s.pdebt.plan.left === owed && guard++ < 40) tick(s);
+    expect(owed - s.pdebt!.plan!.left).toBe(plan.monthly);
+    void before;
+    // with money in the bank the plan runs to its end and the record is cleared
+    for (let i = 0; i < 365 * 5 + 40 && s.pdebt; i++) tick(s);
+    expect(s.pdebt).toBeUndefined();
+    expect(s.feed.some((f) => f.title === "Your payment plan is finished")).toBe(true);
+  });
+  it("getting back within the limit stops the chase", () => {
+    const s = freshGame(10, undefined, undefined, 1998);
+    s.savings = -odLimit(s) - 500; tick(s);
+    expect(s.pdebt).toBeTruthy();
+    s.savings = 100; tick(s);
+    expect(s.pdebt).toBeUndefined();
   });
 });

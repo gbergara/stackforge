@@ -17,6 +17,54 @@ const cpi = (s: GameState) => Math.pow(1.025, yf(s) - 1998);
 export const dailyLiving = (s: GameState) => Math.round(((isParents(s) ? 150 : 330) * cpi(s) * priceLevel(s)) / 10) * 10;
 /** Electricity, water, gas and the phone line: ≈ €40 + €0.4/m², split with flatmates in a shared flat; included at your parents'. */
 export const utilities = (s: GameState) => { const h = HOMES.find((x) => x.id === s.home.id)!; return h.parents ? 0 : Math.round(((40 + 0.4 * (s.home.m2 ?? h.m2)) * (h.share ?? 1) * cpi(s) * priceLevel(s)) / 5) * 5; };
+/** [M132] The bank's arranged overdraft: about a month of your income (a salary or your pay from the company),
+ * at least €600 in 1998 money. Spanish banks size "descubiertos" this way; their cost is capped by Ley 16/2011, art. 20.4. */
+export function odLimit(s: GameState) {
+  const pay = s.employment ? netPay(s.employment.salary) : s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) : 0;
+  return Math.round(Math.max(600 * cpi(s), pay) / 50) * 50;
+}
+/** [M132] Below the limit, step by step: refused payments → debt collection (30 days) → personal insolvency (180 days).
+ * Insolvency follows Spain's "second chance" law (Ley 25/2015, now TRLC 2020 arts. 486–502): the debt becomes a
+ * five-year payment plan with no interest, taken from what you earn each month, and banks won't lend until it's paid. */
+export const DEBT_STEPS = { collect: 30, insolvent: 180, planMonths: 60, fee: 40 } as const;
+function debtDay(s: GameState) {
+  const d = s.pdebt;
+  if (d?.plan) {
+    // the plan: a monthly instalment on the 1st; what's left is written off at the end (exoneración del pasivo)
+    if (dateOf(s).getDate() === 1) {
+      const pay = Math.min(d.plan.left, d.plan.monthly);
+      s.savings -= pay; d.plan.left -= pay; d.plan.months--;
+      if (d.plan.left <= 0.5 || d.plan.months <= 0) {
+        const off = Math.max(0, d.plan.left);
+        feed(s, "good", "Your payment plan is finished", `${off > 1 ? `The court wrote off the last ${fmt$(off)}. ` : ""}You start again with a clean record. Banks will lend to you again.`);
+        s.pdebt = undefined;
+      }
+    }
+    return;
+  }
+  const L = odLimit(s);
+  if (s.savings >= -L) { if (d) { feed(s, "good", "Your account is back within its limit", "The bank stops chasing you."); s.pdebt = undefined; } return; }
+  if (!d) {
+    s.pdebt = { since: s.day, step: 0 };
+    feed(s, "bad", "Your bank refused a payment", `You're ${fmt$(-s.savings - L)} past your ${fmt$(L)} overdraft limit. Card payments and direct debits bounce from now on. Get back within the limit in ${DEBT_STEPS.collect} days, or the bank passes the debt to a collection agency.`);
+    s.people[0].morale = Math.max(0, s.people[0].morale - 5);
+    return;
+  }
+  const age = s.day - d.since;
+  if (d.step === 0 && age >= DEBT_STEPS.collect) {
+    d.step = 1; s.savings -= DEBT_STEPS.fee * cpi(s);
+    feed(s, "bad", "A debt collector is chasing you", `Your bank sold the overdraft to a collection agency, and you're on the debtors' list (ASNEF): no mortgage or loan until it's paid. They add their fees. If it's still unpaid by day ${DEBT_STEPS.insolvent}, you'll have to declare personal insolvency.`);
+    s.people[0].morale = Math.max(0, s.people[0].morale - 8);
+  } else if (d.step === 1 && age >= DEBT_STEPS.insolvent) {
+    const debt = -s.savings;
+    d.step = 2; d.plan = { left: debt, monthly: Math.ceil(debt / DEBT_STEPS.planMonths), months: DEBT_STEPS.planMonths };
+    s.savings = 0;
+    feed(s, "bad", "You declared personal insolvency", `Under the second-chance law the court froze your ${fmt$(debt)} of debt: no more interest, and a five-year plan of ${fmt$(d.plan.monthly)} a month from what you earn. What's left after five years is written off. Until then, no bank will lend to you.`);
+    s.people[0].morale = Math.max(0, s.people[0].morale - 12);
+  } else if (d.step >= 1 && dateOf(s).getDate() === 1) s.savings -= DEBT_STEPS.fee * cpi(s);
+}
+/** [M132] Anyone with a refused payment, a debt collector or an insolvency plan can't get a mortgage or a personal loan. */
+export const personalBan = (s: GameState) => (s.pdebt && s.pdebt.step >= 1 ? (s.pdebt.plan ? "You're in a personal insolvency plan: no bank will lend to you until it's finished." : "You're on the debtors' list: no bank will lend to you until your overdraft is paid.") : "");
 /** [M129] Yearly interest on a negative personal balance. */
 export const OVERDRAFT = 0.2;
 export const baseLiving = (s: GameState) => dailyLiving(s) + utilities(s);
@@ -95,7 +143,8 @@ export function lifeTick(s: GameState) {
   if (dateOf(s).getDate() === 1) payday(s);
   // [M129] an overdrawn personal account is revolving credit: daily interest at ≈20% a year (Banco de España,
   // average rate on revolving card credit; overdrafts are capped at 2.5× the legal rate under Ley 16/2011)
-  if (s.savings < 0) { const i = -s.savings * (OVERDRAFT / 365); s.savings -= i; s.odInt = (s.odInt ?? 0) + i; }
+  if (s.savings < 0 && !s.pdebt?.plan) { const i = -s.savings * (OVERDRAFT / 365); s.savings -= i; s.odInt = (s.odInt ?? 0) + i; }
+  debtDay(s);
   propertyTick(s);
   homeMarketTick(s);
   if (s.employment) { const d = dateOf(s); s.employment.accrued = (s.employment.accrued ?? 0) + netPay(s.employment.salary) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
@@ -160,6 +209,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   const movers = stay ? 0 : Math.round(400 * Math.pow(1.025, yf(s) - 1998));
   if (buy) {
     const m = mortgageFor(s, id, years, down, f);
+    if (m.loan > 0 && personalBan(s)) return personalBan(s);
     keep = keep && s.home.own && !stay;
     const sale = s.home.own && !keep ? Math.round(s.home.value * 0.97 - (s.home.loan?.bal ?? 0)) : 0;
     if (!m.ok) return m.why;
