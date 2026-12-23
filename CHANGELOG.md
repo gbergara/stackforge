@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.40.0](https://github.com/gbergara/stackforge/compare/v0.39.1...v0.40.0) (2026-12-23)
+
+### ✨ Features
+
+* **life:** the CV says where each job was, and whether it was remote (fixes [#100](https://github.com/gbergara/stackforge/issues/100)) ([a1ed107](https://github.com/gbergara/stackforge/commit/a1ed107b5178d84a8e653c433aafce51c58d38c0))
+
+### 🐛 Fixes
+
+* **countries:** exchange rates keep each year of the 1997–2003 devaluations (fixes [#97](https://github.com/gbergara/stackforge/issues/97)) ([1a63040](https://github.com/gbergara/stackforge/commit/1a6304070266c919229a7128f20544bfbe63a2af))
+
 ## [0.39.1](https://github.com/gbergara/stackforge/compare/v0.39.0...v0.39.1) (2026-12-23)
 
 ### 🐛 Fixes
