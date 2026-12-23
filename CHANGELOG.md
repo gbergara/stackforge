@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.24.0](https://github.com/gbergara/stackforge/compare/v0.23.1...v0.24.0) (2026-12-23)
+
+### ✨ Features
+
+* **life:** personal income tax and net pay by country and year (refs [#23](https://github.com/gbergara/stackforge/issues/23)) ([d6ad711](https://github.com/gbergara/stackforge/commit/d6ad711fb1f3447e09033561ece4c493f251aaf5))
+
 ## [0.23.1](https://github.com/gbergara/stackforge/compare/v0.23.0...v0.23.1) (2026-12-23)
 
 ### 🐛 Fixes
