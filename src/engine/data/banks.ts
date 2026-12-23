@@ -2,6 +2,7 @@
 // Spanish banks with their real founding, merger and rename years; fees and rates are typical of each kind of bank
 // in its era (Banco de España, Memoria de Reclamaciones and Portal del Cliente Bancario fee surveys), not exact tariffs.
 import { perLang, tr } from "../../i18n/core";
+import { worldBanks, WORLD_BANK_COLOR } from "./banksWorld";
 export interface Bank {
   id: string;
   n: string;
@@ -307,10 +308,12 @@ export const BANKS: Bank[] = perLang(() => [
     open: 5,
     note: tr("A savings or cooperative bank: close to small firms, slower online."),
   },
+  ...worldBanks(), // [#91] the main real banks of other countries
 ]);
 export const bankById = (id?: string) => BANKS.find((b) => b.id === id);
 /** [#98] brand colours, for the bank's mark on your account (colours only: no logos) */
 export const BANK_COLOR: Record<string, string> = {
+  ...WORLD_BANK_COLOR,
   lacaixa: "#0071b8",
   caixabank: "#007eae",
   cajamadrid: "#c8102e",

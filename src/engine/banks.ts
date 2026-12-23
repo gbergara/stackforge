@@ -11,6 +11,7 @@ import { cpi, personal } from "./life";
 import { BANKS, bankById, type Bank } from "./data/banks";
 import { backOfficeLead } from "./leadership";
 import { roleOf } from "./data/people";
+import { localFirms } from "./localNames";
 import { cityById, homeCityOf } from "./data/offices";
 const homeCc = (s: GameState) => cityById(homeCityOf(s))?.cc ?? "ES";
 
@@ -19,17 +20,31 @@ const live = (b: Bank, y: number) => y >= b.from && (b.to == null || y < b.to);
 export const banksNow = (s: GameState, cc: string) => {
   const y = year(s),
     own = BANKS.filter((b) => b.cc === cc && live(b, y));
-  return [...own, ...BANKS.filter((b) => b.cc === "*" && live(b, y) && !(own.length && (b.id === "local" || b.id === "localsav")))];
+  return [
+    ...own,
+    ...BANKS.filter((b) => b.cc === "*" && live(b, y) && !(own.length && (b.id === "local" || b.id === "localsav"))).map((b) =>
+      localBank(b, cc),
+    ),
+  ];
 };
+/** [#91] where there's no list of real banks, the high-street bank gets a local name ("Banque de Lyon", "Banca di Torino") */
+export function localBank(b: Bank, cc: string): Bank {
+  if (b.id !== "local") return b;
+  const n = localFirms(cc).big.find(([t]) => t === "bank")?.[1];
+  return n ? { ...b, n } : b;
+}
 /** follow mergers and renames to the bank that holds the account in year y */
 export const resolveBank = (id: string, y: number): string => {
   let b = bankById(id);
   for (let k = 0; b && k < 6 && b.to != null && y >= b.to && b.next; k++) b = bankById(b.next);
   return b?.id ?? id;
 };
-const dflt = (s: GameState, cc: string) => (cc === "ES" ? resolveBank("lacaixa", year(s)) : "local");
-export const myBank = (s: GameState) => bankById(resolveBank(s.pbank ?? dflt(s, homeCc(s)), year(s)))!;
-export const bizBank = (s: GameState) => bankById(resolveBank(s.bbank ?? s.pbank ?? dflt(s, hqCountry(s)), year(s)))!;
+/** your first bank: la Caixa in Spain; elsewhere the country's first listed bank of that year, or the high-street bank */
+const dflt = (s: GameState, cc: string) =>
+  cc === "ES" ? resolveBank("lacaixa", year(s)) : (BANKS.find((b) => b.cc === cc && live(b, year(s)) && b.kind !== "neo")?.id ?? "local");
+export const myBank = (s: GameState) => localBank(bankById(resolveBank(s.pbank ?? dflt(s, homeCc(s)), year(s)))!, homeCc(s));
+export const bizBank = (s: GameState) =>
+  localBank(bankById(resolveBank(s.bbank ?? s.pbank ?? dflt(s, hqCountry(s)), year(s)))!, hqCountry(s));
 /** personal overdraft rate a year, set by your bank */
 export const odRate = (s: GameState) => myBank(s)?.od ?? 0.2;
 export const bankFee = (s: GameState, b: Bank, biz: boolean) => Math.round((biz ? b.biz : b.fee) * cpi(s) * 100) / 100;
