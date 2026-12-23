@@ -249,10 +249,11 @@ export function insights(s: GameState): Insight[] {
         go: "work",
       });
   }
-  if (monthlyNet < 0 && s.cash / -monthlyNet < 3)
+  const cashNow = s.company ? s.cash : s.savings; // [#93] before a company, your money is your own account
+  if (monthlyNet < 0 && cashNow / -monthlyNet < 3)
     out.push({
       level: "bad",
-      title: tr("Runway: {{v0}} months", { v0: Math.max(0, s.cash / -monthlyNet).toFixed(1) }),
+      title: tr("Runway: {{v0}} months", { v0: Math.max(0, cashNow / -monthlyNet).toFixed(1) }),
       text: tr("You spend {{v0}} more than recurring income each month. Take client work, cut costs, or look at a loan.", {
         v0: fmt$(-monthlyNet),
       }),
