@@ -5,9 +5,11 @@
 import { tr } from "../i18n/core";
 import { PIT, PIT_YEAR, type Brackets, type Pit } from "./data/pit";
 import { SELF } from "./data/selfemp";
-import { countryPath, rolePay } from "./wages";
+import { countryPath } from "./wages";
+import { marketPay } from "./data/people";
 
-export const idx = (cc: string, y: number) => rolePay("backend", y) * countryPath(cc, y);
+/** a regular developer's monthly pay in that country and year, in euros: Spain's pay by year × the country's pay path */
+export const idx = (cc: string, y: number) => marketPay(1, y) * countryPath(cc, y);
 export const hasOwnPit = (cc: string) => !!PIT[cc];
 /** The schedule in force in that country and year, and how much its 2024 amounts are scaled. */
 export function pitOf(cc: string, y: number): { pit: Pit; k: number; own: boolean } {

@@ -918,7 +918,7 @@ describe("personal and work accounts", () => {
     expect(p.amt).toBeLessThan(1500); // joined mid-month
     for (let k = 0; k < 45; k++) step(s);
     const full = s.ptx.filter((t) => /Salary from Kubo/.test(t.note)).pop()!;
-    expect(full.amt).toBe(netPay(1500)); // a full month, net of social security and tax
+    expect(full.amt).toBe(netPay(1500, s)); // a full month, net of social security and tax
     expect(full.amt).toBeLessThan(1500);
     for (let k = 0; k < 10; k++) step(s);
     act(s, { t: "quitJob" });
