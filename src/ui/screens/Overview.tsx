@@ -1,3 +1,4 @@
+import { activityLabel } from "../../engine/activity";
 import { tr } from "../../i18n";
 import { useState } from "react";
 import { fmt$, fmtK, fmtN } from "../../engine";
@@ -51,7 +52,7 @@ export function Overview({ s, go }: Props) {
         {tab === "today" && <div className="hqscroll grid g2">
           <div className="stack">{s.people.map((p) => <div key={p.id} className="who" style={{ alignItems: "flex-start" }}><Av p={p} />
             <div style={{ flex: 1 }}><div className="row between"><b>{p.founder ? tr("You") : p.name}</b><span className="dim tiny">{titleOf(p)}</span></div>
-              {p.activities.length ? <div className="stack" style={{ gap: 3, marginTop: 4 }}>{p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{a.label}</span></div>)}</div> : <div className="mute small">{statusOf(s, p)}</div>}</div></div>)}</div>
+              {p.activities.length ? <div className="stack" style={{ gap: 3, marginTop: 4 }}>{p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{activityLabel(a)}</span></div>)}</div> : <div className="mute small">{statusOf(s, p)}</div>}</div></div>)}</div>
           <div className="stack">
             <div className="eyebrow">{tr("Products")}</div>
             {s.products.length ? s.products.map((p) => <button key={p.id} className="pitem" onClick={() => { sessionStorage.setItem("sf.prod", p.id); go("products"); }}>

@@ -1,3 +1,4 @@
+import { activityLabel } from "../engine/activity";
 import { tr, perLang } from "../i18n";
 import { leaderPlace } from "../engine/placement";
 import { askBackP, canReturn } from "../engine/boomerang";
@@ -128,7 +129,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
         {techs.length ? <div className="techs">{techs.map(([k, v]) => <div key={k} className={"tech" + (v >= 80 ? " exp" : "")} title={p.tp[k] == null ? tr("Transfers from a language they know") : tr("Rises with practice on real work")}>
           <div className="row"><b>{k}</b><span className="num small">{Math.round(v)}</span></div><Bar v={v} c={v >= 80 ? "var(--acc)" : "var(--cyan)"} /><small>{p.tp[k] == null ? tr("via base language") : techRank(v)}</small></div>)}</div> : <span className="mute small">{tr("None yet.")}</span>}
         <div className="eyebrow" style={{ marginTop: 6 }}>{tr("Today")}</div>
-        {p.activities.length ? p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{a.label}</span></div>) : <span className="mute small">{statusOf(s, p)}</span>}
+        {p.activities.length ? p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{activityLabel(a)}</span></div>) : <span className="mute small">{statusOf(s, p)}</span>}
       </section>
     </div>
     <div className="grid g2" style={{ alignItems: "start" }}>

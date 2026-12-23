@@ -1,3 +1,4 @@
+import { activityLabel } from "../../engine/activity";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { tr, perLang } from "../../i18n";
 import { leaderPlace } from "../../engine/placement";
@@ -175,7 +176,7 @@ function LeadershipGroup({ s }: { s: GameState }) {
     <div className="row between"><h3>{tr("Leadership")}</h3><span className="dim small">{tr("Not a team: C-levels lead departments, set goals in the executive meeting (Company → Leadership), and don't take project work")}</span></div>
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
       {me && <button className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(me.id)}><Av p={me} /><div style={{ textAlign: "left" }}><b>{tr("You")}</b><div className="tiny mute">{seatOf(me, s)}{teamOf(s, me.id) ? tr(" · also in {{name}}", { name: teamOf(s, me.id)!.name }) : ""}</div></div></button>}
-      {cl.map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} /><div style={{ textAlign: "left" }}><b>{p.name}</b><div className="tiny mute">{titleOf(p)} · {p.activities[0]?.label ?? "leading"}{p.role !== "ceo" ? tr(" · +{{v0}}% for their department", { v0: ((deptBoost(s, s.people.find((x) => !isCLevel(x) && !x.founder && x.role === p.role) ?? p) - 1) * 100).toFixed(1) }) : ""}</div></div></button>)}
+      {cl.map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} /><div style={{ textAlign: "left" }}><b>{p.name}</b><div className="tiny mute">{titleOf(p)} · {p.activities[0] ? activityLabel(p.activities[0]) : tr("leading")}{p.role !== "ceo" ? tr(" · +{{v0}}% for their department", { v0: ((deptBoost(s, s.people.find((x) => !isCLevel(x) && !x.founder && x.role === p.role) ?? p) - 1) * 100).toFixed(1) }) : ""}</div></div></button>)}
     </div>
   </div>;
 }

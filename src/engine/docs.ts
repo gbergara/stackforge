@@ -1,3 +1,4 @@
+import { activityLabel } from "./activity";
 import { eraReadout } from "./eras";
 import { tr } from "../i18n/core";
 import { ranking, fmtRev, fmtRank, stageOf } from "./ranking";
@@ -39,7 +40,7 @@ export const DOCS: Doc[] = [
   { id: "alloc", grp: "Work", name: "Time allocation by role", drives: "Who does what. Engineers build; sales, marketing and support never write code.",
     f: "person time = Σ team allocations (product, contract, new business), normalised\nproduct time → buckets by role: features · bugs · debt · operations · support · sales · marketing\nbucket share = priority / Σ priorities of buckets the role can do",
     p: [["engineers", "features, bugs, refactoring"], ["ops", "Ops tasks, running servers"], ["sales / marketing / support", "go-to-market effort only"], ["founder", "anything, plus 8% ops and 12% support on live products"]],
-    ref: "Time-allocation (budget) model; see Becker, G. (1965). A theory of the allocation of time. Economic Journal 75.", live: (s) => founder(s).activities.map((a) => `${a.label} ${Math.round(a.share * 100)}%`).join(" · ") || "no work today" },
+    ref: "Time-allocation (budget) model; see Becker, G. (1965). A theory of the allocation of time. Economic Journal 75.", live: (s) => founder(s).activities.map((a) => `${activityLabel(a)} ${Math.round(a.share * 100)}%`).join(" · ") || "no work today" },
   { id: "hung", grp: "Work", name: "Hungarian task assignment", drives: "Which person takes which task of a feature or contract, every day",
     f: "fit = Σ wₖ·skillₖ × (1 knows the tech · 0.7 knows its language · 0.45 neither)\nminimise Σ −fit × slot factor over one-to-one assignments\n2nd and 3rd person on a task: ×0.8, ×0.6", p: [["complexity", "O(n²m)"]],
     ref: "Kuhn, H. W. (1955). Naval Research Logistics Quarterly 2. Munkres, J. (1957). J. SIAM 5(1)." },

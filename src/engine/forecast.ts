@@ -105,7 +105,7 @@ export function projection(s: GameState, months = 12): { rows: FcMonth[]; outDat
 /** [M40] Customer lifetime value (Gupta & Lehmann 2003) and acquisition cost per product. */
 export function unitEconomics(s: GameState) {
   return s.products.filter((p) => p.stage !== "dev").map((p) => {
-    const gtm = s.people.map((x) => [x, x.activities.filter((a) => a.target?.kind === "product" && a.target.id === p.id && /^(Marketing|Sales)/.test(a.label)).reduce((a, y) => a + y.share, 0)] as [Person, number]);
+    const gtm = s.people.map((x) => [x, x.activities.filter((a) => a.target?.kind === "product" && a.target.id === p.id && (a.detail?.kind === "marketing" || a.detail?.kind === "sales")).reduce((a, y) => a + y.share, 0)] as [Person, number]);
     const gtmCost = gtm.reduce((a, [x, sh]) => a + x.salary * sh, 0);
     const wk = p.hist.slice(-5);
     const newUsers = Math.max(0, wk.length > 1 ? (wk[wk.length - 1].users - wk[0].users) * (30 / ((wk.length - 1) * 7)) : 0);
