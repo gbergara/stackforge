@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.10.0](https://github.com/gbergara/stackforge/compare/v0.9.0...v0.10.0) (2026-12-23)
+
+### ✨ Features
+
+* **i18n:** the game's own messages in Spanish too (news, mail, replies, decision buttons, advice), data tables and every remaining screen text; the landing page shows the game version, linked to its GitHub release ([5169f23](https://github.com/gbergara/stackforge/commit/5169f233d56f304909c4268b1b475b2f34d81c10)), closes [#6](https://github.com/gbergara/stackforge/issues/6)
+
 ## [0.9.0](https://github.com/gbergara/stackforge/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 ### ✨ Features
