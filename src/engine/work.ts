@@ -3,7 +3,7 @@ import { legalLabel } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
 import { uid } from "./core";
-import { setHasCeo, setFounderSeat } from "./people";
+import { employerHours, setHasCeo, setFounderSeat } from "./people";
 import { mgmtBoost, deptBoost, isCLevel, clevelsOutOfTeams, founderTitle } from "./exec";
 import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
 // Daily work allocation.
@@ -113,9 +113,10 @@ export function sharesOf(s: GameState, p: Person): { target: TargetRef; share: n
   const tot = alloc.reduce((a, x) => a + x.share, 0);
   let out = tot > 0 ? alloc.map((a) => ({ target: a.target, share: a.share / tot })) : [];
   if (p.founder && s.employment) {
-    const side = p.hours > 0 ? (p.hours - Math.min(8, p.hours)) / p.hours : 0;
-    s.today.jobShare = 1 - side;
-    out = [{ target: { kind: "employer" } as TargetRef, share: 1 - side }, ...out.map((o) => ({ ...o, share: o.share * side }))];
+    const job = p.hours > 0 ? Math.min(employerHours(s), p.hours) / p.hours : 0;
+    s.today.jobShare = job;
+    if (!job) return p.hours > 0 ? out : [];
+    out = [{ target: { kind: "employer" } as TargetRef, share: job }, ...out.map((o) => ({ ...o, share: o.share * (1 - job) }))];
   }
   return out;
 }
