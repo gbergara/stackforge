@@ -14,7 +14,7 @@ import { fmtK } from "./core";
 import type { GameState, Person } from "./types";
 import { feed, fmt$, rng, year } from "./core";
 import { financing, mrr, burn, preTax } from "./ledger";
-import { clamp } from "./models";
+import { clamp, logistic } from "./models";
 import { listCompany } from "./market";
 import { hqCountry } from "./ledger";
 
@@ -79,12 +79,39 @@ const PICK: Record<string, string[]> = {
   later: ["Ironwood Ventures", "Bluefin Partners", "Cedar Street VC", "Halcyon Fund", "Meseta Capital"],
 };
 
+// Each observed signal doubles the odds (game calibration, see Engine → Angel pitches).
+// Score one product at a time so an unrelated prototype cannot supply the founder's experience.
+function angelPitch(s: GameState, cl: number) {
+  const founder = s.people.find((p) => p.founder);
+  const repeat = Object.values(s.clients).some((c) => c.gigs >= 2);
+  const candidates = s.products.map((product) => {
+    const demo = product.stage === "beta" || product.stage === "live";
+    const live = product.stage === "live";
+    const knows = Object.values(product.tech).some((tech) => tech && founder?.techs.includes(tech));
+    return { product, demo, live, knows, score: [demo, live, knows, repeat].filter(Boolean).length };
+  });
+  const best = candidates.sort((a, b) => b.score - a.score)[0];
+  const score = best?.score ?? 0;
+  const p = clamp(logistic(Math.log(0.45 / 0.55) + Math.log(cl) + score * Math.log(2)), 0.05, 0.95);
+  const hint = !best ? tr("Start a product to show investors.")
+    : !best.demo ? tr("Finish the first version of {{product}} to show a beta demo.", { product: best.product.name })
+    : !best.live ? tr("Launch {{product}} so investors can see it in use.", { product: best.product.name })
+    : !repeat ? tr("Complete two contracts for the same client to show repeat business.")
+    : !best.knows ? tr("Have the founder learn a technology used by {{product}}.", { product: best.product.name })
+    : tr("You meet all four criteria. Even a strong pitch can be turned down.");
+  const why = tr("{{product}} · {{score}}/4 angel criteria · market ×{{climate}}", {
+    product: best?.product.name ?? tr("No product"), score, climate: cl.toFixed(2),
+  });
+  return { p, cl, fit: score / 4, bar: 0, why, hint };
+}
+
 /** [M120] The chance a pitch ends in a term sheet today, and what sets it. */
-export function pitchOdds(s: GameState): { p: number; cl: number; fit: number; bar: number; why: string } | null {
+export function pitchOdds(s: GameState): { p: number; cl: number; fit: number; bar: number; why: string; hint?: string } | null {
   const r = nextRound(s); if (!r) return null;
   const [cl] = climate(s);
-  const bar = { angel: 0, seed: 5000, A: 50_000, B: 2e6 / 12, C: 1e7 / 12, ipo: 5e7 / 12 }[r.k as "seed"] || 1;
-  const fit = r.k === "angel" ? 0.6 : clamp(mrr(s) / bar - 1, 0, 1);
+  if (r.k === "angel") return angelPitch(s, cl);
+  const bar = { seed: 5000, A: 50_000, B: 2e6 / 12, C: 1e7 / 12, ipo: 5e7 / 12 }[r.k as "seed"] || 1;
+  const fit = clamp(mrr(s) / bar - 1, 0, 1);
   const p = r.k === "ipo" ? clamp(cl, 0.2, 0.95) : clamp(cl * (0.45 + 0.5 * fit), 0.05, 0.95);
   const why = r.k === "ipo" ? `the market's mood (${cl})` : `investor climate ${cl} × (0.45 + 0.5 × traction ${fit.toFixed(2)})${fit < 1 ? `: traction maxes out at MRR ${fmt$(bar * 2)} (2× the bar)` : ": traction is maxed"}`;
   return { p, cl, fit, bar, why };
@@ -100,7 +127,11 @@ export function pitch(s: GameState): string {
   const g = rng(s), [cl, mood] = climate(s), od = pitchOdds(s)!, p = od.p;
   // [M120] every pitch is logged with its odds, so a run of bad luck can be told from a bug
   s.pitches = [...(s.pitches ?? []), { day: s.day, round: r.k, p: Math.round(p * 100) / 100, ok: false }].slice(-30);
-  if (!g.chance(p)) { s.pitchAfter = s.day + 30; return tr("No term sheet this time (the odds were {{v0}}%: {{why}}). {{mood}} Try again in 30 days.", { v0: Math.round(p * 100), why: od.why, mood }); }
+  if (!g.chance(p)) {
+    s.pitchAfter = s.day + 30;
+    if (od.hint) return tr("Angels passed ({{chance}}% chance). {{hint}} Try again in 30 days.", { chance: Math.round(p * 100), hint: od.hint });
+    return tr("No term sheet this time (the odds were {{v0}}%: {{why}}). {{mood}} Try again in 30 days.", { v0: Math.round(p * 100), why: od.why, mood });
+  }
   s.pitches[s.pitches.length - 1].ok = true;
   const by = r.k === "ipo" ? "The stock exchange" : g.pick(PICK[r.k === "angel" ? "angel" : r.k === "seed" ? "seed" : "later"]);
   const inv = Math.round((r.inv * clamp(0.6 + 0.4 * cl, 0.6, 1.4) * g.range(0.85, 1.15)) / 1e4) * 1e4;

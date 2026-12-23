@@ -218,7 +218,9 @@ function Investors({ s }: { s: GameState }) {
             const luck = miss ? tries.filter((x) => !x.ok).reduce((a, x) => a * (1 - x.p), 1) : 1;
             return <div className="small" style={{ display: "grid", gap: 2 }}>
               <span><span className="mute">{tr("Chance of a term sheet per pitch:")}</span> <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({od.why})</span></span>
-              {miss > 0 && <span className="mute tiny">{tr("{{miss}} pitch{{v1}} for this round turned down so far: {{v2}} Better odds: more MRR above the bar, or a warmer year.", { miss, v1: miss === 1 ? "" : "es", v2: miss >= 3 ? tr("about a {{v0}}% run of bad luck, but each pitch is a fresh draw.", { v0: Math.max(1, Math.round(luck * 100)) }) : tr("normal at these odds.") })}</span>}
+              {od.hint && <span>{od.hint}</span>}
+              {od.hint && miss > 0 && <span className="mute tiny">{tr("Angel rejections so far: {{miss}}", { miss })}</span>}
+              {!od.hint && miss > 0 && <span className="mute tiny">{tr("{{miss}} pitch{{v1}} for this round turned down so far: {{v2}} Better odds: more MRR above the bar, or a warmer year.", { miss, v1: miss === 1 ? "" : "es", v2: miss >= 3 ? tr("about a {{v0}}% run of bad luck, but each pitch is a fresh draw.", { v0: Math.max(1, Math.round(luck * 100)) }) : tr("normal at these odds.") })}</span>}
             </div>; })()}
           <p className="dim tiny">{tr("You can also never raise. Bootstrapping keeps 100% of the company, but you grow only as fast as revenue allows.")}</p></div> : <div className="card"><h3>{tr("Public company")}</h3><p className="small mute">{tr("New money now comes from the stock market.")}</p></div>}
       <div className="card stack" style={{ gap: 6 }}><h3>{tr("Investor climate, {{v0}}", { v0: year(s) })}</h3>
