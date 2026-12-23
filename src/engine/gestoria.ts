@@ -43,11 +43,13 @@ export function pickGestor(s: GameState, id: string): string {
   const g = firmsNow(s).find((f) => f.key === id); if (!g) return tr("Unknown accountant.");
   s.gestor = g.key; return tr("{{n}} will file your returns from now on.", { n: g.n });
 }
+/** the chance you get a return wrong yourself: 25% × (1 − your finance skill) */
+export const diyErr = (s: GameState) => 0.25 * (1 - (s.people.find((p) => p.founder)?.sk[3] ?? 30) / 100);
 /** daily */
 export function gestoriaTick(s: GameState) {
   if (!s.company || s.employment) return;
   const due = dueToday(s); if (!due) return;
-  const [kind, what] = due, r = rng(s), f = filingOf(cc(s)), me = s.people.find((p) => p.founder);
+  const [kind, what] = due, r = rng(s), f = filingOf(cc(s));
   let err: number, by: string;
   if (financeRuns(s)) {
     const best = Math.max(50, ...s.people.filter((p) => !p.founder && p.role === "accountant").map((p) => p.sk[3]));
@@ -56,7 +58,7 @@ export function gestoriaTick(s: GameState) {
     const g = myGestor(s)!; spend(s, "Legal & admin|Accountant", gestFee(s, g, kind), `${g.n}: ${what}`); err = g.err; by = g.n;
   } else {
     const days = diyDays(s, kind); s.paperUntil = Math.max(s.paperUntil ?? 0, s.day + 1) + days;
-    err = 0.25 * (1 - (me?.sk[3] ?? 30) / 100); by = tr("you");
+    err = diyErr(s); by = tr("you");
     feed(s, "", feedMsg("You spent {{d}} days on paperwork", { d: days }), feedMsg("Your {{what}}, filed yourself. An accountant ({{adviser}}) would do it for a fee.", { what, adviser: f.adviser }));
   }
   if (r.chance(err)) {
