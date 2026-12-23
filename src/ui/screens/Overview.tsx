@@ -1,3 +1,6 @@
+import { firstSteps } from "../../engine/guide";
+import { dispatch } from "../store";
+import { Bar, openDeep } from "../kit";
 import { activityLabel } from "../../engine/activity";
 import { tr } from "../../i18n";
 import { useState } from "react";
@@ -75,9 +78,34 @@ export function Overview({ s, go }: Props) {
           </div></div>}
       </section>
       <section className="card hqside">
+        <FirstHour s={s} />
         <Attention s={s} go={go} items={ins} />
         <Inbox s={s} open={s.feed.filter((f) => f.choices && !f.done).length} limit={30} />
       </section>
     </div>
   </div>;
+}
+
+function FirstHour({ s }: Pick<Props, "s">) {
+  const { completed, total, hidden, next } = firstSteps(s);
+  if (hidden) return <button className="btn sm ghost" onClick={() => dispatch({ t: "guide", op: "resume" })}>{tr("Show first-hour guide")}</button>;
+  if (completed === total && !s.guide) return null;
+  return <section className="stack" style={{ gap: 6 }} aria-label={tr("First-hour guide")}>
+    <div className="row between">
+      <b className="small">{tr("First steps · {{completed}} of {{total}} done", { completed, total })}</b>
+      <button className="btn sm ghost" onClick={() => dispatch({ t: "guide", op: "hide" })}>{tr("Hide guide")}</button>
+    </div>
+    <Bar v={100 * completed / total} />
+    <div aria-live="polite">
+      <b>{next?.title ?? (completed === total ? tr("All six goals complete!") : tr("Only skipped goals remain."))}</b>
+      {next && <div className="small mute">{next.detail}</div>}
+    </div>
+    <div className="row" style={{ flexWrap: "wrap" }}>
+      {next && <>
+        <button className="btn primary sm" onClick={() => openDeep(next.screen, next.tab ? { [next.screen]: next.tab } : {}, next.id === "product" ? "new" : undefined)}>{next.button}</button>
+        <button className="btn sm" onClick={() => dispatch({ t: "guide", op: "skip", goal: next.id })}>{tr("Skip goal")}</button>
+      </>}
+      {!!s.guide?.skipped?.length && completed < total && <button className="btn sm ghost" onClick={() => dispatch({ t: "guide", op: "reset" })}>{tr("Restore skipped goals")}</button>}
+    </div>
+  </section>;
 }

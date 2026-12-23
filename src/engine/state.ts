@@ -48,7 +48,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     morale: 78, fatigue: 30, salary: 0, level: 1, track: "ic", levelSince: 0, hired: 0, readySince: null, trait: "Founder", lead: 30, care: 0, rec: {}, recSince: 0, workDays: 0, gear: { pc: "nopc", mon: "crt15", monN: 1, desk: "kitchen", chair: "kchair" }, sick: 0, hours: 0, activities: [], gains: {}, hist: [],
   };
   const s: GameState = {
-    v: 2, gameId: "g" + Date.now().toString(36) + seed.toString(36), seed, rng: new Rng(seed).s, draws: 0,
+    v: 2, guide: {}, gameId: "g" + Date.now().toString(36) + seed.toString(36), seed, rng: new Rng(seed).s, draws: 0,
     start: (startYear === 1998 ? new Date(1998, 0, 5) : new Date(startYear, 0, 8)).toISOString(), day: 0, acc: 0.375, speed: 1, sched: { days: "wk", hours: 8, ffw: true },
     cash: 0, rep: 0, company: null, bank: false, layout: "home",
     people: [me], teams: [{ id: "t0", name: "Just me", color: "#ffb547", members: ["me"], alloc: [] }], jobs: [], inbound: [], products: [],

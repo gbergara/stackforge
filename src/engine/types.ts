@@ -227,6 +227,7 @@ export interface GameState {
   termSheet?: { k: string; l: string; by: string; inv: number; pre: number; expires: number; countered: boolean };
   /** one-time save migrations already applied */
   mig?: Record<string, boolean>;
+  guide?: import("./guide").GuideState;
   v: 2; gameId: string; seed: number; rng: RngState; draws: number;
   start: string; // ISO date of day 0
   day: number; acc: number; speed: number;
