@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.30.2](https://github.com/gbergara/stackforge/compare/v0.30.1...v0.30.2) (2026-12-23)
+
+### 🐛 Fixes
+
+* **finance:** runway before a company uses your own account (fixes [#93](https://github.com/gbergara/stackforge/issues/93)) ([78d2baf](https://github.com/gbergara/stackforge/commit/78d2baf9bd9a5b3ae4153574aac62ebe248c7914))
+
 ## [0.30.1](https://github.com/gbergara/stackforge/compare/v0.30.0...v0.30.1) (2026-12-23)
 
 ### 🐛 Fixes
