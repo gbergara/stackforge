@@ -229,6 +229,12 @@ export function upgrade(raw: unknown): GameState {
   }
   for (const p of s.products ?? []) resizeHostMove(p); // [#102]
   fixLeases(s); // [#114]
+  // [#100] the job you hold now knows where it is
+  const open = s.cv[s.cv.length - 1];
+  if (open && open.to == null && open.city == null && s.employment) {
+    open.city = s.employment.city;
+    open.remote = s.employment.remote;
+  }
   s.ptx ??= [];
   // an old bug paid you from an empty work account: settle the overdraft from your personal account
   // no business, no business account: fold it into your personal account (an old bug could leave it overdrawn)
@@ -248,6 +254,8 @@ export function upgrade(raw: unknown): GameState {
       ctype: "",
       from: s.employment.since,
       roles: [{ day: s.employment.since, title: s.employment.role ?? "Web developer" }],
+      city: s.employment.city,
+      remote: s.employment.remote,
     });
   s.today = s.today || { bizdev: 0, brand: 0, jobShare: 0 };
   s.hist = s.hist || { cash: [], mrr: [], users: [] };

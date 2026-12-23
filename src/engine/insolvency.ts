@@ -106,6 +106,7 @@ export function insolvencyDay(s: GameState) {
 
 /** The company is liquidated: everyone but you leaves, the creditors take what's left. You're a freelancer again. */
 export function windUp(s: GameState): string {
+  const hqCity = s.offices.find((o) => o.id === s.hq)?.city; // [#100] for the CV
   const c = s.company;
   if (!c) return "";
   const me = s.people.find((p) => p.founder)!,
@@ -162,6 +163,7 @@ export function windUp(s: GameState): string {
     to: s.day,
     why: tr("Wound up"),
     roles: (s.myRoles?.length ? s.myRoles : [{ day: s.regDay ?? 0, title: "Founder" }]).map((r) => ({ ...r })),
+    city: hqCity,
   });
   s.myRoles = undefined;
   s.cash = 0;

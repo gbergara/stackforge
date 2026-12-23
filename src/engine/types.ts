@@ -488,6 +488,9 @@ export interface CvJob {
   to?: number;
   why?: string;
   roles: { day: number; title: string }[];
+  /** [#100] where the job was: the employer's city (or your company's headquarters), and whether you worked remotely */
+  city?: string;
+  remote?: boolean;
 }
 export interface Opening {
   /** [M122] where the employer is (default: your city) */ city?: string;

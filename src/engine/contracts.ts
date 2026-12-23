@@ -727,7 +727,7 @@ export function acceptJob(s: GameState): string {
   };
   if (o.intern) s.employment.raiseAt = s.day + 182;
   me0(s).vacUsed = 0; // a new job, a new holiday count
-  cvStart(s, o.client, o.ctype, o.role ?? "Web developer");
+  cvStart(s, o.client, o.ctype, o.role ?? "Web developer", { city: s.employment.city, remote: !!o.remote });
   s.jobOffer = null;
   s.offers = [];
   const me = founder(s),

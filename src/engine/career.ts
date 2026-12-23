@@ -293,8 +293,8 @@ function reviewTick(s: GameState) {
   }
 }
 /** Your CV writes itself: jobs, titles and dates. */
-export function cvStart(s: GameState, company: string, ctype: string, title: string) {
-  s.cv.push({ company, ctype, from: s.day, roles: [{ day: s.day, title }] });
+export function cvStart(s: GameState, company: string, ctype: string, title: string, where?: { city?: string; remote?: boolean }) {
+  s.cv.push({ company, ctype, from: s.day, roles: [{ day: s.day, title }], city: where?.city, remote: where?.remote });
 }
 export function cvRole(s: GameState, title: string) {
   const j = s.cv[s.cv.length - 1];

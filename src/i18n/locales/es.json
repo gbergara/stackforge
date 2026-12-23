@@ -5588,5 +5588,7 @@
  "Eviction takes months. Expect about {{arrears}} months without rent.": "Un desahucio tarda meses. Cuenta con unos {{arrears}} meses sin alquiler.",
  "They're already moving out.": "Ya se están yendo.",
  "The tenant wants {{v0}} to leave early; your account has {{v1}}.": "El inquilino pide {{v0}} por irse antes; tu cuenta tiene {{v1}}.",
- "Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.": "Acordado: has pagado {{v0}} y se van en 30 días. Después puedes mudarte."
+ "Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.": "Acordado: has pagado {{v0}} y se van en 30 días. Después puedes mudarte.",
+ "remote": "en remoto",
+ "on site": "presencial"
 }

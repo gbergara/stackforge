@@ -13,6 +13,7 @@ import { fmt$, isSolo, shortDate, year, type GameState, type Offer } from "../..
 import { jobHolidays } from "../../engine/vacation";
 import { netPay, salaryStr } from "../../engine/life";
 import { Flag } from "../face";
+import { CNAME } from "../../engine/data/people";
 import {
   TRAIT_GOOD,
   TRAIT_LABEL,
@@ -144,6 +145,17 @@ function AssignBox({ s, c }: { s: GameState; c: import("../../engine").Contract 
   );
 }
 
+/** [#100] where a CV job was: flag, city and country, and remote or on site */
+function CvPlace({ city, remote }: { city?: string; remote?: boolean }) {
+  if (!city) return null;
+  const c = cityById(city);
+  return (
+    <div className="tiny mute">
+      <Flag cc={c.cc} /> {c.l}, {tr(CNAME[c.cc] ?? c.cc)}
+      {remote != null && ` · ${remote ? tr("remote") : tr("on site")}`}
+    </div>
+  );
+}
 export function CV({ s }: { s: GameState }) {
   const me = s.people.find((p) => p.founder)!;
   const my = (d: number) =>
@@ -198,6 +210,7 @@ export function CV({ s }: { s: GameState }) {
                     {r.title} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
                   </div>
                 ))}
+              <CvPlace city={s.offices.find((o) => o.id === s.hq)?.city ?? homeCityOf(s)} />
               <div className="dim tiny">{tr("Your company · {{length}} people", { length: s.people.length })}</div>
             </div>
           )}
@@ -220,6 +233,7 @@ export function CV({ s }: { s: GameState }) {
                       {r.title} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
                     </div>
                   ))}
+                <CvPlace city={j.city} remote={j.remote} />
                 <div className="dim tiny">
                   {j.ctype}
                   {j.why ? ` · ${j.why}` : ""}
