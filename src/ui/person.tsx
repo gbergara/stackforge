@@ -259,12 +259,12 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
   for (let d = start; d < today; d += stepD) days.push(d);
   days.push(today);
   const rows = [...log].reverse(), shown = all ? rows : rows.slice(0, 8);
-  const ch = p.salary / Math.max(1, first) - 1;
+  const ch = first > 0 ? p.salary / first - 1 : null;
   return <section className="stack" style={{ gap: 8 }}>
     <div className="eyebrow">{tr("Career {{v0}}", { v0: p.founder ? "" : gone ? tr("with you (until they left)") : tr("with you") })}</div>
     <div className="facts">
       <div><span>{tr("Started at")}</span><b>{fmt$(first)}/mo</b></div>
-      <div><span>{gone ? tr("Last salary") : tr("Now")}</span><b>{fmt$(p.salary)}/mo{Math.abs(ch) >= 0.005 ? <span className={ch > 0 ? "good" : "bad"}> {ch > 0 ? "+" : "−"}{Math.round(Math.abs(ch) * 100)}%</span> : null}</b></div>
+      <div><span>{gone ? tr("Last salary") : tr("Now")}</span><b>{fmt$(p.salary)}/mo{ch != null && Math.abs(ch) >= 0.005 ? <span className={ch > 0 ? "good" : "bad"}> {ch > 0 ? "+" : "−"}{Math.round(Math.abs(ch) * 100)}%</span> : null}</b></div>
       {!p.founder && !gone && <div><span>{tr("Market for {{v0}}", { v0: titleOf(p).split(" ")[0] })}</span><b>{fmt$(localMarket(s, p))}/mo</b></div>}
       <div><span>{tr("Promotions")}</span><b>{promos}</b></div>
       <div><span>{tr("Paid so far")}</span><b>{fmt$(p.paid ?? 0)}</b></div>
@@ -275,7 +275,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
         <span className="num dim" style={{ width: 92, flex: "none" }}>{shortDate(s, e.d)} {year(s, e.d)}</span>
         <span className={e.k === "promo" || e.k === "mgr" || e.k === "intern" || e.k === "seat" ? "good" : e.k === "no" || e.k === "notice" ? "warn" : "dim"} style={{ width: 14, flex: "none" }}>{EV_ICON[e.k]}</span>
         <span style={{ flex: 1 }}>{e.t}</span>
-        {e.was != null && <span className="num">{fmt$(e.was)} → <b>{fmt$(e.sal)}</b> <span className={e.sal > e.was ? "good" : "bad"}>{pctCh(e.sal, e.was)}</span></span>}
+        {e.was != null && <span className="num">{fmt$(e.was)} → <b>{fmt$(e.sal)}</b>{e.was > 0 && <span className={e.sal > e.was ? "good" : "bad"}> {pctCh(e.sal, e.was)}</span>}</span>}
       </div>)}
       {(all || rows.length <= 8) && <div className="row small" style={{ gap: 8, alignItems: "baseline" }}><span className="num dim" style={{ width: 92, flex: "none" }}>{p.founder ? "" : `${shortDate(s, p.hired)} ${year(s, p.hired)}`}</span><span className="good" style={{ width: 14, flex: "none" }}>●</span><span style={{ flex: 1 }}>{p.founder ? tr("Founder") : tr("Joined as {{v0}} at {{v1}}/mo", { v0: joinedTitle(p), v1: fmt$(first) })}</span></div>}
       {rows.length > 8 && <button className="btn sm ghost" onClick={() => setAll(!all)}>{all ? tr("Show less") : tr("Show all {{length}}", { length: rows.length })}</button>}
