@@ -1,3 +1,4 @@
+import { homeCc } from "./data/offices";
 import { tr } from "../i18n/core";
 import { OVERDRAFT, odLimit, DEBT_STEPS } from "./life";
 import { equipmentPath, noComputer } from "./gear";
@@ -259,8 +260,8 @@ export function insights(s: GameState): Insight[] {
       }),
       go: "finance",
     });
-  if (!s.company && s.informal.inc > informalLimit(s.informal.yr) * 0.5) {
-    const lim = informalLimit(s.informal.yr),
+  if (!s.company && s.informal.inc > informalLimit(s.informal.yr, homeCc(s)) * 0.5) {
+    const lim = informalLimit(s.informal.yr, homeCc(s)),
       over = s.informal.inc > lim;
     out.push({
       level: over ? "bad" : "warn",

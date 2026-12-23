@@ -1,5 +1,7 @@
+import { tr } from "../i18n/core";
 import { idx, personalTax, selfMonthly, selfScheme } from "./pit";
 import { ssRate } from "./data/countries";
+import { fxRate } from "./countryInfo";
 import { feedMsg } from "../i18n/messages";
 import { hqCountry } from "./ledger";
 import { homeCc } from "./data/offices";
@@ -44,7 +46,40 @@ const SMI: Record<number, number> = {
 };
 const at = (t: Record<number, number>, y: number) => t[Math.min(2025, Math.max(1996, y))];
 /** Yearly income below which freelancing isn't "habitual" (Spanish case law, e.g. STS 29-10-1997). */
-export const informalLimit = (y: number) => Math.round(at(SMI, y) * 14);
+const spainLimit = (y: number) => Math.round(at(SMI, y) * 14);
+/** [#119] Poland's monthly minimum wage (PLN, Rada Ministrów yearly regulations), for its unregistered-activity limit */
+const PL_MIN: [number, number][] = [
+  [2018, 2100],
+  [2019, 2250],
+  [2020, 2600],
+  [2021, 2800],
+  [2022, 3010],
+  [2023, 3545],
+  [2024, 4271],
+  [2025, 4666],
+];
+/** [#119] How much you may earn freelancing a year before you must register, where you live:
+ * Spain: one year of minimum wage (case law); Poland: nothing before the Prawo przedsiębiorców of 30 April 2018, then
+ * revenue up to 50% of the monthly minimum wage a month, 75% from 2024 (225% a quarter); United Kingdom: nothing before the
+ * £1,000 trading allowance (Finance Act 2017); elsewhere Spain's rule moved to local pay (approximate). */
+export function informalLimit(y: number, cc = "ES"): number {
+  if (cc === "ES") return spainLimit(y);
+  if (cc === "PL") {
+    if (y < 2018) return 0;
+    const w = PL_MIN.reduce((v, [yr, x]) => (y >= yr ? x : v), PL_MIN[0][1]);
+    return Math.round((w * (y >= 2024 ? 0.75 : 0.5) * 12) / (fxRate("PL", y)?.rate ?? 4.3));
+  }
+  if (cc === "GB") return y < 2017 ? 0 : Math.round(1000 / (fxRate("GB", y)?.rate ?? 0.86));
+  return Math.round(spainLimit(y) * (idx(cc, y) / idx("ES", y)));
+}
+/** [#119] what you'd pay a month once registered, where you live (no start relief) */
+export function regFee(s: GameState): { name: string; v: number } {
+  const cc = homeCc(s),
+    y = year(s);
+  if (cc === "ES") return { name: "RETA", v: fullCuota(y) };
+  const pay = s.people.find((p) => p.founder)?.salary ?? 0;
+  return { name: selfScheme(cc, y)?.sch.name ?? tr("self-employed contributions"), v: selfMonthly(cc, y, pay) ?? selfFallback(cc, y, pay) };
+}
 /** Clients report each supplier paid more than this a year to Hacienda (Modelo 347). */
 export const M347 = 3005.06;
 
@@ -112,7 +147,7 @@ export function informalIncome(s: GameState, client: string, amt: number) {
   if (s.company) return;
   roll(s);
   const f = s.informal,
-    lim = informalLimit(f.yr),
+    lim = informalLimit(f.yr, homeCc(s)),
     before = f.inc;
   f.inc += amt;
   f.by[client] = (f.by[client] || 0) + amt;
@@ -162,7 +197,7 @@ export function taxTick(s: GameState) {
   if (s.company) return;
   roll(s);
   const f = s.informal;
-  if (f.inc > informalLimit(f.yr)) f.owed += 12 / 365;
+  if (f.inc > informalLimit(f.yr, homeCc(s))) f.owed += 12 / 365;
   const lam = inspectLambda(s);
   if (lam && rng(s).chance(lam / 365)) inspection(s);
 }
@@ -183,7 +218,7 @@ function settle(s: GameState, surcharge: number, penalty: number, why: string) {
       s,
       "Taxes|Back social security",
       b.ss,
-      `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : (selfScheme(homeCc(s), year(s))?.sch.name ?? "self-employed contributions")} + ${Math.round(surcharge * 100)}% ${why}`,
+      `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : (selfScheme(homeCc(s), year(s))?.sch.name ?? tr("self-employed contributions"))} + ${Math.round(surcharge * 100)}% ${why}`,
     );
   if (b.irpf)
     spend(

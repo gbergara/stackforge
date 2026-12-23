@@ -5590,5 +5590,10 @@
  "The tenant wants {{v0}} to leave early; your account has {{v1}}.": "El inquilino pide {{v0}} por irse antes; tu cuenta tiene {{v1}}.",
  "Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.": "Acordado: has pagado {{v0}} y se van en 30 días. Después puedes mudarte.",
  "remote": "en remoto",
- "on site": "presencial"
+ "on site": "presencial",
+ "In {{country}} you may freelance unregistered up to": "En {{country}} puedes trabajar por libre sin darte de alta hasta",
+ "In {{country}} any freelance work must be registered": "En {{country}} todo trabajo por cuenta propia debe darse de alta",
+ "Once registered you pay self-employed social security ({{scheme}}):": "Una vez dado de alta pagas la cotización de autónomos ({{scheme}}):",
+ "{{v}}/month": "{{v}}/mes",
+ "self-employed contributions": "cotizaciones de autónomo"
 }

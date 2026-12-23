@@ -1,3 +1,5 @@
+import { CNAME } from "../../engine/data/people";
+import { homeCc } from "../../engine/data/offices";
 import { formLabel } from "../../engine/incorporation";
 import { PlaceSearch } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
@@ -31,7 +33,7 @@ import { flag } from "../../engine/data/people";
 import { capacity } from "../../engine/people";
 /** Before you register, work things are paid from your personal account. */
 const fundsOf = (s: import("../../engine").GameState) => (s.company ? s.cash : s.savings);
-import { informalLimit, fullCuota, plana, backBill, cuota, inspectLambda, M347 } from "../../engine/tax";
+import { informalLimit, regFee, fullCuota, plana, backBill, cuota, inspectLambda, M347 } from "../../engine/tax";
 
 const CATS: [GearCat, string][] = perLang(() => [
   ["pc", tr("Computers")],
@@ -411,14 +413,26 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
 const y0 = (s: GameState) => year(s);
 function TaxBox({ s }: { s: GameState }) {
   const y = year(s),
-    lim = informalLimit(y),
+    cc = homeCc(s),
+    lim = informalLimit(y, cc),
     f = s.informal,
-    pl = s.informal.owed > 0 ? null : plana(y),
+    pl = s.informal.owed > 0 || cc !== "ES" ? null : plana(y),
+    fee = regFee(s),
     bill = backBill(s, 0.1, 0);
   return (
     <div className="stack small" style={{ gap: 6 }}>
       <span className="mute">
-        {tr("Freelancing unregistered is tolerated up to one year of minimum wage:")} <b>{fmt$(lim)}</b>{" "}
+        {cc === "ES" ? (
+          <>
+            {tr("Freelancing unregistered is tolerated up to one year of minimum wage:")} <b>{fmt$(lim)}</b>{" "}
+          </>
+        ) : lim > 0 ? (
+          <>
+            {tr("In {{country}} you may freelance unregistered up to", { country: tr(CNAME[cc] ?? cc) })} <b>{fmt$(lim)}</b>{" "}
+          </>
+        ) : (
+          <>{tr("In {{country}} any freelance work must be registered", { country: tr(CNAME[cc] ?? cc) })} </>
+        )}
         {tr("in {{y}}. Big clients only hire registered suppliers.", { y })}
       </span>
       <div className="row between">
@@ -430,7 +444,7 @@ function TaxBox({ s }: { s: GameState }) {
       <div className="bar">
         <i
           style={{
-            width: `${Math.min(100, (100 * f.inc) / lim)}%`,
+            width: `${lim > 0 ? Math.min(100, (100 * f.inc) / lim) : f.inc > 0 ? 100 : 0}%`,
             background: f.inc > lim ? "var(--bad)" : f.inc > lim * 0.75 ? "var(--warn)" : "var(--good)",
           }}
         />
@@ -455,13 +469,13 @@ function TaxBox({ s }: { s: GameState }) {
         </div>
       )}
       <span className="mute">
-        {tr("Once registered you pay self-employed social security (RETA):")}{" "}
+        {tr("Once registered you pay self-employed social security ({{scheme}}):", { scheme: fee.name })}{" "}
         {pl ? (
           <>
             <b>{fmt$(pl.fee)}/month</b> {tr("for {{months}} months (new-registrant flat rate), then", { months: pl.months })}{" "}
           </>
         ) : null}
-        <b>{fmt$(fullCuota(y))}/month</b>.
+        <b>{tr("{{v}}/month", { v: fmt$(fee.v) })}</b>.
       </span>
     </div>
   );
