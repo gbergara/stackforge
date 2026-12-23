@@ -1,6 +1,6 @@
 # Every pull request to main (from any agent or person): the same checks as a release, plus the random-play bot,
-# and a Conventional Commit title, because a squash merge turns the PR title into the commit that semantic-release
-# reads. Merging the PR is a push to main, which runs release.yml (tests again, then the release and Pages).
+# and Conventional Commit messages: PRs are rebase-merged, so every commit lands on main as it is and
+# semantic-release reads each one. Merging the PR is a push to main, which runs release.yml (tests, release, Pages).
 name: CI
 
 on:
@@ -20,15 +20,25 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - name: PR title is a Conventional Commit
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - name: PR title and every commit are Conventional Commits, with no merge commits
         env:
           TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          echo "Title: $TITLE"
-          if ! printf '%s' "$TITLE" | grep -Eq '^(feat|fix|perf|revert|docs|ci|chore|refactor|test|style|build)(\([a-z0-9-]+\))?!?: .+'; then
-            echo "::error::Use a Conventional Commit title, e.g. 'fix(market): delist a wound-up company (fixes #12)'. See AGENTS.md."
-            exit 1
+          re='^(feat|fix|perf|revert|docs|ci|chore|refactor|test|style|build)(\([a-z0-9-]+\))?!?: .+'
+          bad=0
+          printf '%s' "$TITLE" | grep -Eq "$re" || { echo "::error::PR title is not a Conventional Commit: $TITLE"; bad=1; }
+          if [ -n "$(git rev-list --merges "$BASE"..HEAD)" ]; then
+            echo "::error::The branch has merge commits. Rebase it on main instead of merging main into it."; bad=1
           fi
+          while IFS= read -r subj; do
+            printf '%s' "$subj" | grep -Eq "$re" || { echo "::error::Commit is not a Conventional Commit: $subj"; bad=1; }
+          done < <(git log --format=%s "$BASE"..HEAD)
+          [ $bad = 0 ] || { echo "See AGENTS.md: e.g. 'fix(market): delist a wound-up company (fixes #12)'."; exit 1; }
 
   checks:
     runs-on: ubuntu-latest
