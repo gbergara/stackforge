@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.36.1](https://github.com/gbergara/stackforge/compare/v0.36.0...v0.36.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **hiring:** a pop-up answered after its team was deleted posts into a live team (fixes [#108](https://github.com/gbergara/stackforge/issues/108)) ([663432e](https://github.com/gbergara/stackforge/commit/663432eb34024c2ccff999b003f2f4b884ccd9b3))
+* **homes:** the For sale and To rent counts follow the place picked (fixes [#109](https://github.com/gbergara/stackforge/issues/109)) ([d1f9adc](https://github.com/gbergara/stackforge/commit/d1f9adca7281fa63b442f838e93dd90b9fa7e4a1))
+* **wages:** every country follows the tech cycle with the same weight; a test plays a year outside Spain (fixes [#91](https://github.com/gbergara/stackforge/issues/91)) ([a303a1f](https://github.com/gbergara/stackforge/commit/a303a1f356ef7765cae5fa2ef0f0bfb161afd888))
+
 ## [0.36.0](https://github.com/gbergara/stackforge/compare/v0.35.0...v0.36.0) (2026-12-23)
 
 ### ✨ Features
