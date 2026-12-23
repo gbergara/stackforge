@@ -1,3 +1,5 @@
+import { dateLoc } from "../../engine/core";
+import { numLoc } from "../../engine/core";
 import { tr } from "../../i18n";
 // [M134] Finance → Markets: the four exchanges, your listed shares and your own index funds.
 import { useState } from "react";
@@ -11,7 +13,7 @@ import { fmt$ } from "../../engine/core";
 import { StatBars, scale } from "../statbars";
 
 const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
-const pts = (v: number) => Math.round(v).toLocaleString("en-US");
+const pts = (v: number) => Math.round(v).toLocaleString(numLoc());
 /** A share price: cents under €100. */
 const px = (v: number) => (v < 100 ? `€${v.toFixed(2)}` : fmt$(Math.round(v)));
 
@@ -41,7 +43,7 @@ export function Markets({ s }: { s: GameState }) {
         <Kpi l={tr("Fair value (ARR × multiple)")} v={px(fundamental(s))} sub={tr("the price drifts toward it")} />
       </div>
       {k.hist.length > 2 && <Chart h={150} fmt={px} lo={Math.min(...k.hist.slice(-260).map((x) => x[1])) * 0.9} series={[{ v: k.hist.slice(-260).map((x) => x[1]), c: "var(--acc)", name: k.ticker, area: true }]} />}
-      <div className="row between small"><span>{tr("Next results:")}{" "}<b>{new Date(+new Date(s.start) + k.nextEarn * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</b></span>
+      <div className="row between small"><span>{tr("Next results:")}{" "}<b>{new Date(+new Date(s.start) + k.nextEarn * 864e5).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" })}</b></span>
         {k.lastQ && <span>{tr("Last results: {{v0}} revenue vs {{v1}} expected", { v0: fmt$(k.lastQ.rev), v1: fmt$(Math.round(k.lastQ.cons)) })}{" "}<span className={k.lastQ.move >= 0 ? "good" : "bad"}>{tr("({{v0}} on the day)", { v0: pct(k.lastQ.move) })}</span></span>}</div>
       <div className="grid2" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 10 }}>
         <div className="gitem stack" style={{ gap: 6 }}><b>{tr("Sell some of your shares")}</b>

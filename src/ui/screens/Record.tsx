@@ -1,3 +1,4 @@
+import { numLoc } from "../../engine/core";
 // [M141] Company → Company record: your business as the registry has it, drawn as its founding certificate.
 import { tr } from "../../i18n";
 import type { GameState } from "../../engine";
@@ -15,9 +16,9 @@ const cityL = (_s: GameState, id: string) => cityById(id)?.l ?? id;
 
 const CUR: Record<string, string> = { ESP: "pesetas", DEM: "Deutsche Mark", FRF: "francs", ITL: "lire", PTE: "escudos", NLG: "guilders", IEP: "Irish pounds", EEK: "kroons", GBP: "pounds" };
 const money = (c: Capital) => {
-  const n = c.amt % 1 ? c.amt.toLocaleString("en-US", { minimumFractionDigits: 2 }) : c.amt.toLocaleString("en-US");
-  const main = c.cur === "EUR" ? `€${n}` : `${n} ${tr(CUR[c.cur] ?? c.cur)}`;
-  return c.eur != null ? `${main} (€${c.eur.toLocaleString("en-US", { minimumFractionDigits: 2 })})` : main;
+  const e2 = (v: number) => new Intl.NumberFormat(numLoc(), { style: "currency", currency: "EUR", minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(v);
+  const main = c.cur === "EUR" ? e2(c.amt) : `${c.amt.toLocaleString(numLoc())} ${tr(CUR[c.cur] ?? c.cur)}`;
+  return c.eur != null ? `${main} (${e2(c.eur)})` : main;
 };
 export const curLabels = () => [tr("pesetas"), tr("Deutsche Mark"), tr("francs"), tr("lire"), tr("escudos"), tr("guilders"), tr("Irish pounds"), tr("kroons"), tr("pounds")];
 

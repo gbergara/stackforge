@@ -1,3 +1,4 @@
+import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M120] Running out of money. Business cash below zero at a month's close means that month's wages went out late
 // (or in part): morale falls hard, and keeps falling while it lasts (unpaid wages are the strongest single driver of
@@ -31,7 +32,7 @@ export function insolvencyMonth(s: GameState) {
   if (v.late === 1) feed(s, "bad", staff ? tr("Wages paid late") : tr("The company is below zero"), tr("{{name}} closed the month at {{v1}}.{{v2}} Another month-end below zero and the company is insolvent: raise money, borrow, move your own money in, pay yourself less, cut costs or sell something (Finance, Personal → Bank account).", { name: s.company.name, v1: fmt$(s.cash), v2: staff ? tr(" Salaries went out late and in part: everyone's morale drops, and keeps dropping until it's fixed.") : "" }));
   else if (!v.deadline) {
     v.deadline = s.day + FILE_DAYS;
-    feed(s, "bad", tr("{{name}} is insolvent", { name: s.company.name }), tr("Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.", { v0: fmt$(s.cash), v1: new Date(new Date(s.start).getTime() + v.deadline * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), v2: s.company.form === "sole" ? tr(", and as a sole trader you answer for its debts with your own savings") : "" }));
+    feed(s, "bad", tr("{{name}} is insolvent", { name: s.company.name }), tr("Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.", { v0: fmt$(s.cash), v1: new Date(new Date(s.start).getTime() + v.deadline * 864e5).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }), v2: s.company.form === "sole" ? tr(", and as a sole trader you answer for its debts with your own savings") : "" }));
   } else feed(s, "bad", tr("Wages late again"), tr("{{v0}}. {{v1}} days left before the company is wound up.", { v0: fmt$(s.cash), v1: Math.max(0, v.deadline - s.day) }));
 }
 /** Daily: the deadline. */

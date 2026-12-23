@@ -1,3 +1,4 @@
+import { numLoc } from "../../engine/core";
 import { tr } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
 import { useState, type ReactNode } from "react";
@@ -66,7 +67,7 @@ export function AllHands({ s }: Props) {
       <Big l={tr("Recurring revenue")} v={`${fmtK(r.mrrEnd)}/mo`} d={delta(r.mrrEnd, r.mrrStart, true)} sub={tr("from {{v0}}", { v0: fmtK(r.mrrStart) })} />
       <Big l={tr("Users")} v={fmtN(r.users)} d={delta(r.users, r.usersStart)} sub={tr("from {{v0}}", { v0: fmtN(r.usersStart) })} />
       <Big l={tr("Employees")} v={r.headsEnd} d={delta(r.headsEnd, r.headsStart)} sub={tr("{{length}} joined · {{v1}} left{{v2}}", { length: r.hires.length, v1: r.leavers.length, v2: r.live && subHeads ? tr(" · group {{v0}} with you and acquired companies", { v0: r.headsEnd + 1 + subHeads }) : "" })} />
-      <Big l={tr("World ranking")} v={r.rankEnd ? `#${r.rankEnd.toLocaleString("en-US")}` : "—"} d={r.rankStart && r.rankEnd ? (r.rankEnd === r.rankStart ? <span className="ahd">±0</span> : <span className={"ahd " + (r.rankEnd < r.rankStart ? "up" : "down")}>{r.rankEnd < r.rankStart ? "▲" : "▼"} {Math.abs(r.rankStart - r.rankEnd).toLocaleString("en-US")}</span>) : null} />
+      <Big l={tr("World ranking")} v={r.rankEnd ? `#${r.rankEnd.toLocaleString(numLoc())}` : "—"} d={r.rankStart && r.rankEnd ? (r.rankEnd === r.rankStart ? <span className="ahd">±0</span> : <span className={"ahd " + (r.rankEnd < r.rankStart ? "up" : "down")}>{r.rankEnd < r.rankStart ? "▲" : "▼"} {Math.abs(r.rankStart - r.rankEnd).toLocaleString(numLoc())}</span>) : null} />
     </div>
 
     <div className="grid g2">

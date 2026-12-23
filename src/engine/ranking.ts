@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M111, M112] The world's software companies, your rank among them, and your company's stage.
 // Industry size: software + IT services worldwide by year (Gartner IT spending; OECD IT Outlook).
@@ -44,7 +45,7 @@ const MULT: [number, number][] = [[1998, 6], [1999, 11], [2000, 14], [2001, 5], 
 export const psMultiple = (yf: number) => lerp(MULT, yf);
 const valueOf = (s: GameState, rev: number, growth: number) => rev * psMultiple(yfOf(s)) * clamp(1 + 2.5 * growth, 0.5, 3);
 export const fmtRev = (v: number) => (v >= 1e9 ? `€${(v / 1e9).toFixed(v >= 1e11 ? 0 : 1)}B` : v >= 1e6 ? `€${(v / 1e6).toFixed(1)}M` : fmt$(Math.round(v)));
-export const fmtRank = (k: number) => `#${Math.round(k).toLocaleString("en-US")}`;
+export const fmtRank = (k: number) => `#${Math.round(k).toLocaleString(numLoc())}`;
 
 const A = ["Ver", "Nor", "Tal", "Quan", "Ori", "Sil", "Del", "Mar", "Cor", "Hal", "Ast", "Bel", "Cyr", "Dyn", "Eri", "Fal", "Gal", "Hel", "Ion", "Kor", "Lux", "Mer", "Nov", "Ost", "Pal", "Rho", "Sev", "Tor", "Ulm", "Vel", "Wex", "Xen", "Yor", "Zed", "Ard", "Bri", "Cal", "Dor", "Esk", "Fyn"];
 const B = ["ant", "ex", "ion", "ara", "ica", "ent", "ova", "is", "on", "ix", "ia", "um", "ora", "eon", "ys"];
@@ -171,7 +172,7 @@ export function worldMonth(s: GameState) {
   if (prev && rank < prev) {
     const tier = TIERS.find((t) => rank <= t && prev > t);
     const passed = rows.filter((x) => !x.me && x.rank < prev && x.rank >= rank && !x.synth).map((x) => x.name);
-    if (tier && !w.seen.includes(tier)) { w.seen.push(tier); feed(s, "good", tier === 1 ? tr("You are the world's #1 software company") : tier === 3 ? tr("On the world's podium: top 3") : tr("Top {{v0}} in the world", { v0: tier.toLocaleString("en-US") }), tier === 1 ? tr("Ahead of {{v0}}. Now keep it: the others are coming.", { v0: passed[0] ?? "everyone" }) : tr("{{v0}} {{y}}: {{v2}} by revenue{{v3}}. See Ranking.", { v0: MONTHS[dateOf(s).getMonth()], y, v2: fmtRank(rank), v3: passed.length ? tr(", past {{v0}}", { v0: passed.slice(0, 3).join(", ") }) : "" })); }
+    if (tier && !w.seen.includes(tier)) { w.seen.push(tier); feed(s, "good", tier === 1 ? tr("You are the world's #1 software company") : tier === 3 ? tr("On the world's podium: top 3") : tr("Top {{v0}} in the world", { v0: tier.toLocaleString(numLoc()) }), tier === 1 ? tr("Ahead of {{v0}}. Now keep it: the others are coming.", { v0: passed[0] ?? "everyone" }) : tr("{{v0}} {{y}}: {{v2}} by revenue{{v3}}. See Ranking.", { v0: MONTHS[dateOf(s).getMonth()], y, v2: fmtRank(rank), v3: passed.length ? tr(", past {{v0}}", { v0: passed.slice(0, 3).join(", ") }) : "" })); }
     else if (passed.length && rank <= 300) feed(s, "good", tr("You overtook {{v0}}{{v1}}", { v0: passed[0], v1: passed.length > 1 ? tr(" and {{v0}} more", { v0: passed.length - 1 }) : "" }), tr("Now {{v0}} in the world by revenue.", { v0: fmtRank(rank) }));
   } else if (prev === 1 && rank > 1) feed(s, "bad", tr("{{name}} took the #1 spot", { name: rows[0].name }), tr("You're {{v0}} now. Win it back.", { v0: fmtRank(rank) }));
   stageCheck(s, rows);
@@ -216,7 +217,7 @@ export const MILESTONES: [number, string][] = [[10000, "Top 10,000"], [1000, "To
 // ── Company stages ──────────────────────────────────────────────────────────────────────────────────────────────
 export interface Stage { k: number; id: string; l: string; d: string; need: (m: StageM) => [string, number, number, (v: number) => string][]; any?: boolean }
 export interface StageM { heads: number; rev: number; g3: number; value: number; countries: number; rank: number; public: boolean; company: boolean }
-const n0 = (v: number) => Math.round(v).toLocaleString("en-US"), pc = (v: number) => `${Math.round(v * 100)}%`;
+const n0 = (v: number) => Math.round(v).toLocaleString(numLoc()), pc = (v: number) => `${Math.round(v * 100)}%`;
 /** Each stage's tests: [label, value, target, format]; `any` = one of them is enough. */
 export const STAGES: Stage[] = [
   { k: 0, id: "freelancer", l: "Freelancer", d: "Working for clients on your own name.", need: () => [] },

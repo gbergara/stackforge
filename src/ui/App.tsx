@@ -10,7 +10,8 @@ import { cityById } from "../engine/data/offices";
 import { PlacePicker, placeOfCity } from "./place";
 import { Mail } from "./screens/Mail";
 import { useEffect, useMemo, useState } from "react";
-import { dateOf, fmtK, shortDate, WD, type GameState } from "../engine";
+import { dateOf, fmtK, shortDate, type GameState } from "../engine";
+import { weekday } from "../engine/core";
 import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
@@ -29,7 +30,7 @@ import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
 import { Inbox, Attention } from "./screens/Inbox";
-import { t, useLang, setLang, LANGS } from "../i18n";
+import { t, useLang, setLang, LANGS, lang } from "../i18n";
 
 /** [M133] Language: a flag for each, in the sidebar and the game menu. */
 /** [M136] Day / night / follow the system: three icon buttons, each with a name for screen readers. */
@@ -84,7 +85,7 @@ function Top({ s, openPal, openRep, openInbox, openMenu, inboxN }: { s: GameStat
       <button className="iconbtn hide-sm" onClick={openMenu} aria-label={t("Game menu")} title={t("Save, load, new game")}><Icon name="menu" size={17} /></button>
     </div>
     <div className="console" title={t("Game time")}>
-      <DayRing s={s} /><span className="date" style={{ whiteSpace: "nowrap" }}>{WD[d.getDay()]} {shortDate(s)}, {d.getFullYear()} <span className="dim" style={{ whiteSpace: "nowrap" }} title={tr("Quarter {{v0}} of {{v1}}: the leadership plan runs until {{v2}}", { v0: Math.floor(d.getMonth() / 3) + 1, v1: d.getFullYear(), v2: ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)] })}>· Q{Math.floor(d.getMonth() / 3) + 1}</span><small className={s.speed ? "on" : ""}>{String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} · {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? tr("working hours") : tr("after hours")) : "paused"}</small></span>
+      <DayRing s={s} /><span className="date" style={{ whiteSpace: "nowrap" }}>{weekday(s)} {shortDate(s)}{lang() === "en" ? "," : ""} {d.getFullYear()} <span className="dim" style={{ whiteSpace: "nowrap" }} title={tr("Quarter {{v0}} of {{v1}}: the leadership plan runs until {{v2}}", { v0: Math.floor(d.getMonth() / 3) + 1, v1: d.getFullYear(), v2: ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)] })}>· Q{Math.floor(d.getMonth() / 3) + 1}</span><small className={s.speed ? "on" : ""}>{String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} · {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? tr("working hours") : tr("after hours")) : "paused"}</small></span>
       <div className="seg" role="group" aria-label={t("Game speed")}>{SPEEDS.map(([v, l]) => <button key={v} aria-pressed={s.speed === v} onClick={() => dispatch({ t: "speed", v })} title={tr("{{l}} (key {{v1}})", { l, v1: v === 0 ? "space" : SPEEDS.findIndex((x) => x[0] === v) })}>{v === 0 ? <Icon name="pause" size={14} /> : l}</button>)}</div>
     </div>
   </header>;

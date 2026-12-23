@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import type { ProbationReview } from "./exits";
 import { craftOf } from "./people";
@@ -169,7 +170,7 @@ export function leadershipTick(s: GameState) {
         const same = gtm.filter((p) => roleOf(p.role).d === d).map((p) => p.id);
         if (same.length >= 2) feed(s, "decision", tr("{{name}} suggests a {{nm}} team", { name: lead.name, nm }), tr("“{{length}} of our people do {{d}}, not engineering. A team of their own would focus them and cut our overhead.”", { length: same.length, d }),
           [{ label: tr("Create {{nm}}", { nm }), action: { t: "createTeamFor", name: nm, people: same, from: t.id, duty: d === "support" ? "support" : "growth" } }, { label: tr("Keep as is"), action: { t: "noop" } }]);
-      } else if (n >= 8) feed(s, "decision", tr("{{name}} wants to split {{v1}}", { name: lead.name, v1: t.name }), tr("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString("en-US") }),
+      } else if (n >= 8) feed(s, "decision", tr("{{name}} wants to split {{v1}}", { name: lead.name, v1: t.name }), tr("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()) }),
         [{ label: tr("Split the team"), action: { t: "createTeamFor", name: `${t.name} 2`, people: t.members.slice(Math.ceil(n / 2)), from: t.id } }, { label: tr("Keep as is"), action: { t: "noop" } }]);
     }
   }

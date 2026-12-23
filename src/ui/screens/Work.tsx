@@ -1,3 +1,4 @@
+import { dateLoc } from "../../engine/core";
 import { tr } from "../../i18n";
 import { calDaysFor } from "../../engine/holidays";
 import { hqCountry } from "../../engine/ledger";
@@ -70,7 +71,7 @@ function AssignBox({ s, c }: { s: GameState; c: import("../../engine").Contract 
 
 export function CV({ s }: { s: GameState }) {
   const me = s.people.find((p) => p.founder)!;
-  const my = (d: number) => new Date(new Date(s.start).getTime() + d * 864e5).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+  const my = (d: number) => new Date(new Date(s.start).getTime() + d * 864e5).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" });
   const span = (a: number, b?: number) => { const m = Math.max(1, Math.round(((b ?? s.day) - a) / 30.4)); return `${m >= 12 ? `${Math.floor(m / 12)} yr${m >= 24 ? "s" : ""} ` : ""}${m % 12 ? `${m % 12} mo` : ""}`.trim(); };
   const clients = Object.values(s.clients).filter((c) => c.gigs > 0).sort((a, b) => b.gigs - a.gigs);
   const techs = Object.entries(me.tp).filter(([, v]) => v >= 5).sort((a, b) => b[1] - a[1]);

@@ -1,3 +1,4 @@
+import { dateLoc } from "../engine/core";
 import { tr, perLang } from "../i18n";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbAll, dbDelete, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
@@ -130,7 +131,7 @@ async function read(key: string): Promise<GameState | null> {
   }
 }
 export async function loadSlot(key: string): Promise<boolean> { const g = await read(key); if (!g) return false; S = g; dbForce = true; setMeta(key, { ...metaOf(g), at: Date.now() }); toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`); emit(); return true; }
-const dateLabel = (g: GameState) => new Date(new Date(g.start).getTime() + g.day * 864e5).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+const dateLabel = (g: GameState) => new Date(new Date(g.start).getTime() + g.day * 864e5).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" });
 export async function latestSave(): Promise<GameState | null> {
   const a = await read(SAVE), b = await read(AUTO);
   const ls = a && b ? (a.gameId === b.gameId ? (a.day >= b.day ? a : b) : (a.day > b.day ? a : b)) : a || b || (await read(KEEP));

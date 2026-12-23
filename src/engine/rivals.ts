@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 // [M102] Rivals: every product category is a market shared with competitors.
 //  - market shares from an attraction model (Cooper & Nakanishi 1988, "Market-Share Analysis"): share_i = A_i ÷ Σ A_j,
 //    A = e^(1.2·(rating − 3.5)) × (price ÷ market price)^(−elasticity) × brand;
@@ -96,7 +97,7 @@ export function rivalsMonth(s: GameState) {
         const big = rivalsIn(s, cat).filter((y) => y !== x).sort((a, b) => b.users - a.users)[0];
         x.gone = s.day;
         if (big && r.chance(0.5)) { x.fate = `bought by ${big.name}`; big.users += Math.round(x.users * 0.5); news(cat, "good", `${big.name} bought ${x.name}`, `One fewer rival for ${ours}, but ${big.name} is bigger now.`); }
-        else { x.fate = "shut down"; news(cat, "good", `${x.name} shut down`, `A rival to ${ours} closed. Its ${Math.round(x.users).toLocaleString("en-US")} users are looking for a new home.`); }
+        else { x.fate = "shut down"; news(cat, "good", `${x.name} shut down`, `A rival to ${ours} closed. Its ${Math.round(x.users).toLocaleString(numLoc())} users are looking for a new home.`); }
       }
     }
     // entry: Poisson, more when the category is hot and growing (Klepper 1996)
@@ -122,7 +123,7 @@ export function marketAdvice(s: GameState, p: Product): string[] {
   if (!w) return out;
   const leave = w.base + w.support + w.ads + w.rating + w.rivals, net = w.gain - leave, full = p.users / Math.max(1, w.M);
   const sh = shares(s, p.cat), me = sh.find((x) => x.id === p.id), top = sh.filter((x) => !x.mine).sort((a, b) => b.share - a.share)[0];
-  if (net < 0 && full > 0.6) out.push(`The market is nearly full: ${Math.round(full * 100)}% of the ${Math.round(w.M).toLocaleString("en-US")} people who'd use a product like this, at your share, already do. Growth now means a new product or category, not more marketing.`);
+  if (net < 0 && full > 0.6) out.push(`The market is nearly full: ${Math.round(full * 100)}% of the ${Math.round(w.M).toLocaleString(numLoc())} people who'd use a product like this, at your share, already do. Growth now means a new product or category, not more marketing.`);
   if (w.hype < 0.9) out.push(`Interest in ${CATS[p.cat].l.toLowerCase()}s is past its peak (market at ${Math.round(w.hype * 100)}% of normal). Expect the ceiling to keep falling; milk it, don't invest heavily.`);
   if (w.support > leave * 0.2) out.push(`Slow support drives ${Math.round((w.support / leave) * 100)}% of the people who leave. Another support person is the cheapest growth you can buy.`);
   if (w.ads > leave * 0.2) out.push(`The ad load drives ${Math.round((w.ads / leave) * 100)}% of leavers: your ad rate is ×${(p.price / refPrice(p)).toFixed(1)} the normal one. Each user is worth most over their stay at about ${fmt$(bestAdRate(p))} a month (×1.25): set it under Pricing and costs below.`);

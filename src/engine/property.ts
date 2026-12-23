@@ -1,3 +1,4 @@
+import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
 // a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
@@ -107,7 +108,7 @@ export function propertyTick(s: GameState) {
         feed(s, "", tr("Your tenant in {{area}} gave notice", { area: p.area }), tr("They move out in 30 days, after {{v0}} months. The rent keeps coming until then.", { v0: Math.round((s.day - t.since) / 30) }));
       }
       if (p.tenant && !t.arrears && r.chance(0.02 / 365)) { t.arrears = r.int(3, 9); feed(s, "bad", tr("Your tenant in {{area}} stopped paying", { area: p.area }), tr("Eviction takes months in Spain. Expect about {{arrears}} months without rent.", { arrears: t.arrears })); }
-      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", tr("Your tenant in {{area}} is moving out", { area: p.area }), tr("You didn't renew the lease: they leave on {{v0}}.", { v0: dateOf(s, t.out).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) })); }
+      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", tr("Your tenant in {{area}} is moving out", { area: p.area }), tr("You didn't renew the lease: they leave on {{v0}}.", { v0: dateOf(s, t.out).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }) })); }
       if (p.tenant && s.day >= t.until && t.out == null) { t.until = s.day + 365; t.rent = Math.max(t.rent, Math.round((marketRent(s, p.type) * (p.fr ?? 1)) / 5) * 5); }
     }
     if (first && s.day > 0) {
@@ -137,7 +138,7 @@ export function stopLetting(s: GameState, id: string): string {
   const p = lets(s).find((x) => x.id === id); if (!p) return "";
   if (!p.tenant) { p.use = "empty"; return tr("Off the rental market. It stays empty: you still pay its costs."); }
   p.noRenew = true;
-  return tr("The tenant can stay until their lease ends ({{v0}}): Spanish law doesn't let you end it early. It won't be renewed.", { v0: dateOf(s, p.tenant.until).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) });
+  return tr("The tenant can stay until their lease ends ({{v0}}): Spanish law doesn't let you end it early. It won't be renewed.", { v0: dateOf(s, p.tenant.until).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }) });
 }
 /** Pay off a property's mortgage from your account (0.25% early-repayment fee). */
 export function payPropLoan(s: GameState, id: string): string {

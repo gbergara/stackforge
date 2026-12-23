@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import { profitStreak } from "./ledger";
 import { marketLetRent } from "./offices";
@@ -171,7 +172,7 @@ export function measure(s: GameState, o: Okr): number {
 }
 /** Google's OKR grade: progress from where it started to the target, 0–1. */
 export const scoreOf = (s: GameState, o: Okr) => { const v = measure(s, o), span = (o.target - o.base) * o.dir; return span <= 0 ? (v * o.dir >= o.target * o.dir ? 1 : 0) : Math.max(0, Math.min(1, ((v - o.base) * o.dir) / span)); };
-export const fmtOkr = (o: Okr, v: number) => o.kind === "raise" ? (v >= 1 ? "raised" : "not yet") : (["rev", "mrr", "clientRev", "rpe"].includes(o.kind) ? fmtRev(v) : o.kind === "cover" ? `${Math.round(v * 100)}%` : o.kind === "runway" ? (v >= 99 ? "∞" : `${v.toFixed(1)} mo`) : o.kind === "rating" ? v.toFixed(1) : o.kind === "enter" ? (v ? "yes" : "no") : Math.round(v).toLocaleString("en-US"));
+export const fmtOkr = (o: Okr, v: number) => o.kind === "raise" ? (v >= 1 ? "raised" : "not yet") : (["rev", "mrr", "clientRev", "rpe"].includes(o.kind) ? fmtRev(v) : o.kind === "cover" ? `${Math.round(v * 100)}%` : o.kind === "runway" ? (v >= 99 ? "∞" : `${v.toFixed(1)} mo`) : o.kind === "rating" ? v.toFixed(1) : o.kind === "enter" ? (v ? "yes" : "no") : Math.round(v).toLocaleString(numLoc()));
 
 /** Each executive's proposals, from the company's numbers now. */
 export function proposals(s: GameState): Okr[] {
@@ -203,7 +204,7 @@ export function proposals(s: GameState): Okr[] {
         if (!buggy && !dev && k === "eng") add(x, { title: tr("Lift the main product's rating by 0.2"), why: tr("Ship the most-voted features; quality wins users."), kind: "rating", pid: live[0]?.id, base: live[0]?.rating ?? 3, target: Math.min(5, (live[0]?.rating ?? 3) + 0.2), dir: 1 });
       } else if (k === "marketing") {
         const top = [...live].sort((a, b) => b.users - a.users)[0];
-        if (top) add(x, { title: tr("Grow {{name}} from {{v1}} to {{v2}} users", { name: top.name, v1: Math.round(top.users).toLocaleString("en-US"), v2: Math.round(top.users * 1.25).toLocaleString("en-US") }), why: tr("+25% in a quarter: more campaigns and a marketing budget behind it."), kind: "users", pid: top.id, base: top.users, target: Math.round(top.users * 1.25), dir: 1 });
+        if (top) add(x, { title: tr("Grow {{name}} from {{v1}} to {{v2}} users", { name: top.name, v1: Math.round(top.users).toLocaleString(numLoc()), v2: Math.round(top.users * 1.25).toLocaleString(numLoc()) }), why: tr("+25% in a quarter: more campaigns and a marketing budget behind it."), kind: "users", pid: top.id, base: top.users, target: Math.round(top.users * 1.25), dir: 1 });
         const mine = new Set(s.products.map((p) => p.cat)), op = opportunities(s).find((o) => !mine.has(o.cat));
         if (op) add(x, { title: `Enter ${CATS[op.cat].l.toLowerCase()}`, why: tr("Market research ranks it the best opening: ≈{{v0}}/month for a good product, momentum ×{{v1}}. Start building one (Products → New product).", { v0: fmt$(Math.round(op.rev)), v1: op.momentum.toFixed(2) }), kind: "enter", cat: op.cat, base: 0, target: 1, dir: 1 });
       } else if (k === "finance") {

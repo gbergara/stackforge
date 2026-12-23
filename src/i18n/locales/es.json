@@ -3445,7 +3445,6 @@
  "Sales closed a deal for {{name}}": "Ventas cerró un acuerdo para {{name}}",
  "{{seats}} seats at a 20% volume discount: +€{{v1}}/month.": "{{seats}} licencias con un 20% de descuento por volumen: +€{{v1}}/mes.",
  "Sales sold a sponsorship on {{name}}": "Ventas vendió un patrocinio en {{name}}",
- "A one-off €{{v0}}.": "Un pago único de €{{v0}}.",
  "The bank wants all your mortgages under 35% of income plus 70% of rents: {{v0}} vs {{v1}} a month.": "El banco quiere todas tus hipotecas por debajo del 35% de los ingresos más el 70% de los alquileres: {{v0}} frente a {{v1}} al mes.",
  "You can't buy that.": "No puedes comprar eso.",
  "You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary. You have {{v2}}.": "Necesitas {{v0}}: {{v1}}% de entrada más ≈10% de impuestos y notaría. Tienes {{v2}}.",
@@ -4389,5 +4388,7 @@
  "{{who}} founds {{name}}, a {{form}}, to develop, sell and support software. {{how}}": "{{who}} constituye {{name}}, {{form}}, para desarrollar, vender y mantener software. {{how}}",
  "Public shareholders": "Accionistas en bolsa",
  "Until you register a business there's only the paperwork here. Your own computer is on Personal → Equipment.": "Hasta que registres un negocio aquí solo está el papeleo. Tu propio ordenador está en Personal → Equipamiento.",
- "Your gear is the company's now: Company → Equipment.": "Tu equipo ahora es de la empresa: Empresa → Equipamiento."
+ "Your gear is the company's now: Company → Equipment.": "Tu equipo ahora es de la empresa: Empresa → Equipamiento.",
+ "A one-off {{v0}}.": "Un pago único de {{v0}}.",
+ "est.": "est."
 }

@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
@@ -169,8 +170,8 @@ export function sellMyShares(s: GameState, pct: number): string {
   cap[0] = { ...cap[0], pct: +((100 * (mine - n)) / k.shares).toFixed(3) };
   cap[pi] = { ...cap[pi], pct: +(cap[pi].pct + (100 * n) / k.shares).toFixed(3) };
   k.price *= 1 - 0.02 * clamp((n / k.shares) * 20, 0, 1); // a big sale weighs on the price
-  personal(s, net, `Sold ${n.toLocaleString("en-US")} ${k.ticker} shares (after ${Math.round(GAIN_TAX * 100)}% tax)`);
-  feed(s, "good", tr("You sold {{v0}} of your shares", { v0: n.toLocaleString("en-US") }), tr("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }));
+  personal(s, net, `Sold ${n.toLocaleString(numLoc())} ${k.ticker} shares (after ${Math.round(GAIN_TAX * 100)}% tax)`);
+  feed(s, "good", tr("You sold {{v0}} of your shares", { v0: n.toLocaleString(numLoc()) }), tr("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }));
   return tr("Sold for {{v0}} after tax.", { v0: fmt$(net) });
 }
 /** The company buys back its own shares with cash: fewer shares, so everyone else's stake grows. */
@@ -180,10 +181,10 @@ export function buyback(s: GameState, amt: number): string {
   if (amt <= 0 || amt > s.cash) return tr("The company has {{v0}}.", { v0: fmt$(s.cash) });
   const n = Math.floor(amt / (k.price * 1.01));
   if (n < 1) return tr("Too little to buy a share.");
-  financing(s, "Financing|Buyback", -n * k.price * 1.01, `Bought back ${n.toLocaleString("en-US")} shares`);
+  financing(s, "Financing|Buyback", -n * k.price * 1.01, `Bought back ${n.toLocaleString(numLoc())} shares`);
   reshare(s, k.shares - n, "public");
   k.price *= 1.01;
-  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString("en-US"), v1: s.cap![0].pct.toFixed(2) });
+  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString(numLoc()), v1: s.cap![0].pct.toFixed(2) });
 }
 /** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. */
 export function offering(s: GameState, amt: number): string {
@@ -191,7 +192,7 @@ export function offering(s: GameState, amt: number): string {
   if (!k) return tr("Your company isn't listed.");
   if (amt <= 0 || amt > marketCap(s) * 0.25) return tr("You can raise up to a quarter of the company's value ({{v0}}).", { v0: fmt$(Math.round(marketCap(s) * 0.25)) });
   const px = k.price * 0.95, n = Math.floor(amt / px);
-  financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString("en-US")} new shares at ${fmt$(px)}`);
+  financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString(numLoc())} new shares at ${fmt$(px)}`);
   reshare(s, k.shares + n, "public");
   k.price = px;
   return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: s.cap![0].pct.toFixed(2) });

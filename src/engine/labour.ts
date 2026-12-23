@@ -1,3 +1,4 @@
+import { fmt$ } from "./core";
 import { worldOf } from "./data/world";
 // [M81] Letting someone go without cause, by the labour law of the country where they work, as it stood in that year.
 // Total = notice paid in lieu (you let them go today) + statutory severance. Simplified from each country's code; sources
@@ -42,5 +43,5 @@ export function severance(s: GameState, p: Person, probation: boolean): Severanc
     case "NG": law = "Nigerian Labour Act"; add("Notice paid in lieu", (yrs < 2 ? 0.25 : yrs < 5 ? 0.5 : 1) * m); break;
     default: { const w = worldOf(cc); if (w) { law = w.sev(yrs, m, d, y, add); break; } law = "local law"; add("One month per year worked", Math.max(1, Math.floor(yrs)) * m); }
   }
-  return { amt: Math.round(out.reduce((a, [, v]) => a + v, 0)), law, parts: out.map(([l, v]) => `${l}: €${Math.round(v).toLocaleString("en-US")}`) };
+  return { amt: Math.round(out.reduce((a, [, v]) => a + v, 0)), law, parts: out.map(([l, v]) => `${l}: ${fmt$(v)}`) };
 }

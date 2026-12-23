@@ -1,3 +1,4 @@
+import { fmt$ } from "./core";
 import { tr } from "../i18n/core";
 import { bugMul } from "./research";
 import { availability, reliabilityDay, slaMonth, slaSell } from "./reliability";
@@ -316,7 +317,7 @@ export function productDay(s: GameState, p: Product) {
       } else {
         const v = Math.round(r.lognormal(1500, 0.5) * (1 + p.users / 50000));
         earn(s, "Sponsorships|" + p.name, v, "Sponsorship deal");
-        feed(s, "good", tr("Sales sold a sponsorship on {{name}}", { name: p.name }), tr("A one-off €{{v0}}.", { v0: v.toLocaleString("en-US") }));
+        feed(s, "good", tr("Sales sold a sponsorship on {{name}}", { name: p.name }), tr("A one-off {{v0}}.", { v0: fmt$(v) }));
       }
     }
     p.bonusMrr *= 1 - cat.churn * churnMul / 30; // enterprise accounts churn too

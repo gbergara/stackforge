@@ -1,3 +1,4 @@
+import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M56] Your private finances: a personal account, a home to rent or buy, a car.
 import { dateOf } from "./core";
@@ -96,7 +97,7 @@ export const income = (s: GameState) => (s.company ? s.people.find((p) => p.foun
 export function nextPayday(s: GameState) {
   const d = dateOf(s), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
   const days = Math.round((next.getTime() - new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()) / 864e5);
-  return { days, label: next.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) };
+  return { days, label: next.toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }) };
 }
 /** No business, no business account: whatever work money there is lives in your personal account. */
 export function foldWork(s: GameState) {
@@ -242,7 +243,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
  * sell); if you rent, the lease ends. Movers paid; no agency, no notary. A tenant must be gone first. */
 export function moveIntoProp(s: GameState, id: string): string {
   const p = (s.props ?? []).find((x) => x.id === id); if (!p) return "";
-  if (p.tenant) return tr("There's a tenant until {{v0}}. Stop letting it and move in once they've left.", { v0: dateOf(s, p.tenant.out ?? p.tenant.until).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) });
+  if (p.tenant) return tr("There's a tenant until {{v0}}. Stop letting it and move in once they've left.", { v0: dateOf(s, p.tenant.out ?? p.tenant.until).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }) });
   const movers = Math.round(400 * Math.pow(1.025, yf(s) - 1998));
   if (s.savings < movers) return tr("The move costs {{v0}}. Your account has {{v1}}.", { v0: fmt$(movers), v1: fmt$(s.savings) });
   if (s.home.own) { keepAsLet(s); const k = s.props![s.props!.length - 1]; k.use = "empty"; }

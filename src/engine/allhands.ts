@@ -1,3 +1,4 @@
+import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
@@ -96,7 +97,7 @@ export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] 
   for (const x of r.rounds) h.push([100, `🎉 Raised ${fmt$(x.inv)} in the ${x.l} from ${x.by}, at ${fmt$(x.pre)} pre-money (${Math.round((x.inv / (x.pre + x.inv)) * 100)}% of the company).`]);
   for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, `${x.name} launched.`]);
   for (const x of r.launches.filter((l) => l.what === "acquired")) h.push([85, `${x.name} joined us through an acquisition.`]);
-  if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart) h.push([80, `Up ${(r.rankStart - r.rankEnd).toLocaleString("en-US")} places in the world ranking, to #${r.rankEnd.toLocaleString("en-US")}.`]);
+  if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart) h.push([80, `Up ${(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places in the world ranking, to #${r.rankEnd.toLocaleString(numLoc())}.`]);
   if (r.mrrStart > 0 && r.mrrEnd > r.mrrStart * 1.1) h.push([75, `Recurring revenue grew ${Math.round((r.mrrEnd / r.mrrStart - 1) * 100)}%, to ${fmt$(r.mrrEnd)} a month.`]);
   if (prev && prev.profit < 0 && r.profit > 0) h.push([70, "Back in profit."]);
   if (r.headsEnd - r.headsStart >= 3) h.push([60, `The team grew from ${r.headsStart} to ${r.headsEnd} people.`]);
@@ -104,7 +105,7 @@ export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] 
   if (r.gigs.n) h.push([40, `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.biggest && r.gigs.n > 1 ? `; the biggest for ${r.gigs.biggest.client}` : ""}.`]);
   if (r.promos.length) h.push([35, `${r.promos.length} promotion${r.promos.length === 1 ? "" : "s"}.`]);
   if (r.okrAvg != null) h.push([30, `The executive team delivered ${Math.round(r.okrAvg * 100)}% of the quarter's plan.`]);
-  if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart) h.push([20, `Down ${(r.rankEnd - r.rankStart).toLocaleString("en-US")} places in the world ranking.`]);
+  if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart) h.push([20, `Down ${(r.rankEnd - r.rankStart).toLocaleString(numLoc())} places in the world ranking.`]);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
   if (quits >= 3) h.push([15, `${quits} people quit or were hired away.`]);
   return h.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
@@ -228,7 +229,7 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
     if (d === "exec") {
       const st = s.exec?.strategy; if (st) lines.push(`Our focus: ${st.title.toLowerCase()}. ${st.why}`);
       lines.push(`${r.q}: ${fmt$(r.rev)} revenue${prev ? ` (${pc(r.rev, prev.rev)} on ${prev.q})` : ""}, ${r.profit >= 0 ? `${fmt$(r.profit)} profit` : `${fmt$(-r.profit)} loss`}.`);
-      if (r.rankEnd) lines.push(`We're #${r.rankEnd.toLocaleString("en-US")} in the world${r.rankStart && r.rankStart !== r.rankEnd ? `, ${r.rankEnd < r.rankStart ? "up" : "down"} ${Math.abs(r.rankStart - r.rankEnd).toLocaleString("en-US")} places` : ""}.`);
+      if (r.rankEnd) lines.push(`We're #${r.rankEnd.toLocaleString(numLoc())} in the world${r.rankStart && r.rankStart !== r.rankEnd ? `, ${r.rankEnd < r.rankStart ? "up" : "down"} ${Math.abs(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places` : ""}.`);
     } else if (d === "eng") {
       lines.push(`${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${r.launches.filter((l) => l.what === "launched").length ? ` and ${r.launches.filter((l) => l.what === "launched").map((l) => l.name).join(", ")} launched` : ""}.`);
       lines.push(`${bugs} open bugs across ${s.products.length} product${s.products.length === 1 ? "" : "s"}.`);

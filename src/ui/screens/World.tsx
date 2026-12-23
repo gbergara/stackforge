@@ -1,3 +1,4 @@
+import { numLoc } from "../../engine/core";
 import { tr, perLang } from "../../i18n";
 // [M111, M112] World ranking: your path from startup to megacorp, the league table, and the race for #1.
 import { useMemo, useState } from "react";
@@ -14,7 +15,7 @@ import { CNAME } from "../../engine/data/people";
 type Metric = "rev" | "heads" | "products" | "users" | "value" | "growth";
 const METRICS: [Metric, string][] = perLang(() => ([["rev", tr("Revenue")], ["value", tr("Market value")], ["heads", tr("Employees")], ["users", tr("Users")], ["products", tr("Products")], ["growth", tr("Growth")]]));
 type View = "near" | "top" | "giants" | "country" | "markets";
-const fmtN = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString("en-US"));
+const fmtN = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString(numLoc()));
 const fmtG = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(Math.round(g * 100))}%`;
 const cell = (m: Metric, x: RankRow) => (m === "rev" || m === "value" ? fmtRev(x[m]) : m === "growth" ? fmtG(x.growth) : fmtN(x[m]));
 const yrOf = (s0: string, d: number) => new Date(+new Date(s0) + d * 864e5).getFullYear();
@@ -23,7 +24,7 @@ function Move({ now, was }: { now: number; was?: number }) {
   if (!was) return <span className="dim tiny">–</span>;
   const d = was - now;
   if (!d) return <span className="dim tiny">–</span>;
-  return <span className={"tiny " + (d > 0 ? "good" : "bad")} title={tr("{{v0}} {{v1}} since last month", { v0: d > 0 ? tr("Up") : tr("Down"), v1: Math.abs(d).toLocaleString("en-US") })}>{d > 0 ? "▲" : "▼"}{fmtN(Math.abs(d))}</span>;
+  return <span className={"tiny " + (d > 0 ? "good" : "bad")} title={tr("{{v0}} {{v1}} since last month", { v0: d > 0 ? tr("Up") : tr("Down"), v1: Math.abs(d).toLocaleString(numLoc()) })}>{d > 0 ? "▲" : "▼"}{fmtN(Math.abs(d))}</span>;
 }
 
 /** Freelancer → Startup → Scale-up → Mid-size → Corporation → Multinational → Megacorp → World #1. */
@@ -93,7 +94,7 @@ export function World({ s, go }: Props) {
           <div style={{ fontSize: rank > 99999 ? 34 : 46, fontWeight: 800, lineHeight: 1, color: rank === 1 ? "var(--good)" : undefined }}>{fmtRank(rank)}</div>
           <div className="stack" style={{ gap: 4 }}>
             <b>{me.name} <Flag cc={myCc} /></b>
-            <div className="small mute">{tr("{{v0}} in the last 12 months · {{v1}} on the year before · {{v2}} people", { v0: fmtRev(me.rev), v1: fmtG(me.growth), v2: me.heads.toLocaleString("en-US") })}</div>
+            <div className="small mute">{tr("{{v0}} in the last 12 months · {{v1}} on the year before · {{v2}} people", { v0: fmtRev(me.rev), v1: fmtG(me.growth), v2: me.heads.toLocaleString(numLoc()) })}</div>
             <div className="row small" style={{ gap: 10, flexWrap: "wrap" }}>
               <span>{tr("Last month:")}{" "}<Move now={rank} was={lastM || undefined} /></span>
               <span>{tr("Since January:")}{" "}{y0 ? <Move now={rank} was={y0} /> : <span className="dim">–</span>}</span>
@@ -141,7 +142,7 @@ export function World({ s, go }: Props) {
       </div>
       <div className="scroll" style={{ maxHeight: 560 }}><table className="table"><thead><tr><th className="r">{tr("Rank")}</th><th></th><th>{tr("Company")}</th>{METRICS.map(([m, l]) => <th key={m} className="r" style={{ cursor: "pointer", color: m === metric ? "var(--acc)" : undefined }} onClick={() => setMetric(m)}>{l}{m === metric ? " ▾" : ""}</th>)}<th className="r">{tr("Founded")}</th></tr></thead><tbody>
         {list.map((x, i) => x == null ? <tr key={"gap" + i}><td colSpan={10} className="dim tiny" style={{ textAlign: "center" }}>⋯ {rank > 1000 ? `${fmtN(rank - 11)} companies` : ""} ⋯</td></tr> : <tr key={x.id} onClick={() => setOpen(x)} style={{ cursor: "pointer", background: x.me ? "var(--acc-soft, rgba(80,120,255,.12))" : undefined, fontWeight: x.me ? 700 : undefined, opacity: x.synth ? 0.75 : 1 }}>
-          <td className="r num">{x.rank.toLocaleString("en-US")}</td>
+          <td className="r num">{x.rank.toLocaleString(numLoc())}</td>
           <td><Move now={x.rank} was={w.lm?.[x.id]} /></td>
           <td><div className="row" style={{ gap: 6 }}>{x.cc && <Flag cc={x.cc} />}<span>{x.name}</span>{x.me && <Pill k="good">{tr("You")}</Pill>}{x.mega && <Pill k="info" title={x.mega}>giant</Pill>}{x.rival && <Pill title={tr("Competes with products in {{rival}}", { rival: x.rival })}>{x.rival}</Pill>}{fightOf(x.id) && <Pill k="bad" title={tr("Fighting back against you")}>{tr("fighting back")}</Pill>}</div></td>
           {METRICS.map(([m]) => <td key={m} className={"r num " + (m === "growth" ? (x.growth >= 0 ? "good" : "bad") : "")} style={{ opacity: m === metric ? 1 : 0.8 }}>{cell(m, x)}</td>)}

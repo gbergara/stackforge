@@ -1,4 +1,4 @@
-import { tr, en } from "../i18n/core";
+import { tr, en, lang, locale } from "../i18n/core";
 import { roleOf } from "./data/people";
 // Shared helpers: calendar, ids, feed, money. Every system imports from here.
 import type { FeedItem, FeedType, GameState, Person, Team, Product } from "./types";
@@ -18,11 +18,36 @@ export const yearFrac = (s: GameState) => {
   const d = dateOf(s);
   return d.getFullYear() + (d.getMonth() + (d.getDate() - 1) / 31) / 12;
 };
+/** [M143] Dates and numbers in the player's language (Unicode CLDR rules through Intl); English keeps "Feb 08, 2002",
+ *  "€1,234" and "€27k". Formatters are cached per locale. (fixes #8) */
+const fmts = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
+const F = <T extends Intl.DateTimeFormat | Intl.NumberFormat>(k: string, mk: () => T): T => { let f = fmts.get(k); if (!f) { f = mk(); fmts.set(k, f); } return f as T; };
+const isEn = () => { try { return !lang() || lang() === "en"; } catch { return true; } };
+const dloc = () => (isEn() ? "en-US" : locale());
+const dfmt = (o: Intl.DateTimeFormatOptions, k: string) => F("d" + k + dloc(), () => new Intl.DateTimeFormat(dloc(), { ...o, timeZone: "UTC" }));
+const utc = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 export function dateStr(s: GameState, day = s.day): string {
   const d = dateOf(s, day);
-  return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")}, ${d.getFullYear()}`;
+  if (isEn()) return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")}, ${d.getFullYear()}`;
+  return dfmt({ day: "2-digit", month: "short", year: "numeric" }, "dmy").format(utc(d));
 }
-export const shortDate = (s: GameState, day = s.day) => dateStr(s, day).slice(0, 6);
+export const shortDate = (s: GameState, day = s.day) => {
+  const d = dateOf(s, day);
+  if (isEn()) return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")}`;
+  return dfmt({ day: "2-digit", month: "short" }, "dm").format(utc(d));
+};
+/** short weekday name in the player's language */
+export const weekday = (s: GameState, day = s.day) => { const d = dateOf(s, day); return isEn() ? WD[d.getDay()] : dfmt({ weekday: "short" }, "w").format(utc(d)); };
+const nloc = () => (isEn() ? "en-US" : locale());
+/** the locale for numbers: en-US for English (1,234), the language's own otherwise (1.234) */
+export const numLoc = nloc;
+/** the locale for dates written out by hand (en-GB style "8 Feb 2002" in English) */
+export const dateLoc = () => (isEn() ? "en-GB" : locale());
+const nint = () => F("n" + nloc(), () => new Intl.NumberFormat(nloc(), { maximumFractionDigits: 0 }));
+const n1 = () => F("n1" + nloc(), () => new Intl.NumberFormat(nloc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
+/** the euro sign goes before (en: €5) or after the number (es, de, fr…: 5 €), as CLDR says for the locale */
+const eurAfter = () => { const k = "e" + nloc(); let v = fmts.get(k) as unknown as boolean | undefined; if (v === undefined) { const p = new Intl.NumberFormat(nloc(), { style: "currency", currency: "EUR" }).formatToParts(1); v = p.findIndex((x) => x.type === "currency") > p.findIndex((x) => x.type === "integer"); fmts.set(k, v as never); } return v; };
+const eur = (num: string, unit = "") => (eurAfter() ? `${num}\u00a0${unit}€` : `€${num}${unit}`);
 
 /** The game's random stream; the Rng shares its state array with s.rng. */
 const cache = new WeakMap<GameState, Rng>();
@@ -92,12 +117,12 @@ export function feed(s: GameState, type: FeedType, title: string, text: string, 
   return it;
 }
 
-export const fmt$ = (n: number) => (n < 0 ? "−" : "") + "€" + Math.round(Math.abs(n)).toLocaleString("en-US");
+export const fmt$ = (n: number) => (n < 0 ? "−" : "") + eur(nint().format(Math.round(Math.abs(n))));
 export const fmtK = (n: number) => {
   const a = Math.abs(n), sg = n < 0 ? "−" : "";
-  return a >= 1e6 ? `${sg}€${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${sg}€${Math.round(a / 1e3)}k` : fmt$(n);
+  return a >= 1e6 ? sg + eur(n1().format(a / 1e6), "M") : a >= 1e4 ? sg + eur(String(Math.round(a / 1e3)), "k") : fmt$(n);
 };
-export const fmtN = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : Math.round(n).toLocaleString("en-US"));
+export const fmtN = (n: number) => (n >= 1e6 ? n1().format(n / 1e6) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : nint().format(Math.round(n)));
 
 export const person = (s: GameState, id: string) => s.people.find((p) => p.id === id);
 export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
