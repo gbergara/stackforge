@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.34.0](https://github.com/gbergara/stackforge/compare/v0.33.0...v0.34.0) (2026-12-23)
+
+### ✨ Features
+
+* **banks:** each country's real banks by year, with their mergers and colours (refs [#91](https://github.com/gbergara/stackforge/issues/91)) ([63d5ff8](https://github.com/gbergara/stackforge/commit/63d5ff8a4a4e4045d968faffc4a8ea394411cd05))
+
 ## [0.33.0](https://github.com/gbergara/stackforge/compare/v0.32.4...v0.33.0) (2026-12-23)
 
 ### ✨ Features
