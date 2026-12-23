@@ -30,7 +30,7 @@ const pts = (v: number) => Math.round(v).toLocaleString(numLoc());
 const px = (v: number) => (v < 100 ? `€${v.toFixed(2)}` : fmt$(Math.round(v)));
 
 export function Markets({ s }: { s: GameState }) {
-  const m = s.mkt ?? ensureMarket(structuredClone(s));
+  const m = s.mkt && EXCHANGES.every((e) => s.mkt?.lvl[e.id]) ? s.mkt : ensureMarket(structuredClone(s));
   const [amt, setAmt] = useState(1000),
     [ex, setEx] = useState<ExId>("nasdaq"),
     [sell, setSell] = useState(10),
@@ -61,7 +61,7 @@ export function Markets({ s }: { s: GameState }) {
                     <span className="num" style={{ fontSize: 20 }}>
                       {pts(m.lvl[e.id])}
                     </span>
-                    <span className={"num small " + (w >= 0 ? "good" : "bad")}>{pct(w)} week</span>
+                    <span className={"num small " + (w >= 0 ? "good" : "bad")}>{tr("{{v}} week", { v: pct(w) })}</span>
                   </div>
                   {h.length > 2 && (
                     <Chart
@@ -79,10 +79,10 @@ export function Markets({ s }: { s: GameState }) {
               {!k && s.company && (
                 <button
                   className="btn sm ghost"
-                  aria-pressed={(s.ipoEx ?? homeExchange(hqCountry(s))) === e.id}
+                  aria-pressed={(s.ipoEx ?? homeExchange(hqCountry(s), year(s))) === e.id}
                   onClick={() => dispatch({ t: "ipoEx", ex: e.id })}
                 >
-                  {(s.ipoEx ?? homeExchange(hqCountry(s))) === e.id ? tr("Your IPO lists here") : tr("List here at the IPO")}
+                  {(s.ipoEx ?? homeExchange(hqCountry(s), year(s))) === e.id ? tr("Your IPO lists here") : tr("List here at the IPO")}
                 </button>
               )}
             </div>
@@ -203,7 +203,7 @@ export function Markets({ s }: { s: GameState }) {
           <p className="small mute">
             {tr(
               "Going public is the last funding round (Finance → Investors). You list on {{name}} unless you pick another exchange above. After the IPO your shares trade every day: their price follows the company's revenue, the market and each quarter's results.",
-              { name: exById(s.ipoEx ?? homeExchange(hqCountry(s))).name },
+              { name: exById(s.ipoEx ?? homeExchange(hqCountry(s), year(s))).name },
             )}
           </p>
         </div>

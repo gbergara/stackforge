@@ -23,7 +23,7 @@ import { multiple } from "./funding";
 import { clamp } from "./models";
 import { personal } from "./life";
 
-export type ExId = "nasdaq" | "ibex" | "dax" | "ftse";
+export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
 export interface Exchange {
   id: ExId;
   name: string;
@@ -204,6 +204,50 @@ export const EXCHANGES: Exchange[] = [
       2024: 8173,
     },
   },
+  {
+    id: "cac",
+    name: "Euronext Paris",
+    index: "CAC 40",
+    city: "Paris",
+    cc: "FR",
+    ccy: "€",
+    from: 1987,
+    note: tr(
+      "The Paris Bourse until 2000, when it merged with Amsterdam and Brussels into Euronext; Lisbon, Dublin, Oslo and Milan joined later.",
+    ),
+    close: {
+      1995: 1872,
+      1996: 2316,
+      1997: 2999,
+      1998: 3943,
+      1999: 5958,
+      2000: 5926,
+      2001: 4625,
+      2002: 3064,
+      2003: 3558,
+      2004: 3821,
+      2005: 4715,
+      2006: 5542,
+      2007: 5614,
+      2008: 3218,
+      2009: 3936,
+      2010: 3805,
+      2011: 3160,
+      2012: 3641,
+      2013: 4296,
+      2014: 4273,
+      2015: 4637,
+      2016: 4862,
+      2017: 5313,
+      2018: 4731,
+      2019: 5978,
+      2020: 5551,
+      2021: 7153,
+      2022: 6474,
+      2023: 7543,
+      2024: 7381,
+    },
+  },
 ];
 export const exById = (id: string) => EXCHANGES.find((e) => e.id === id) ?? EXCHANGES[0];
 const LAST_KNOWN = 2024,
@@ -264,19 +308,21 @@ export interface MarketState {
 
 /** Set up the market on a new game or an old save. */
 export function ensureMarket(s: GameState): MarketState {
-  if (s.mkt) return s.mkt;
   const y = year(s),
     d = dateOf(s),
     t = (d.getMonth() * 30.4 + d.getDate()) / 365;
-  const lvl = {} as Record<ExId, number>,
-    hist = {} as Record<ExId, [number, number][]>;
+  const lvl = s.mkt?.lvl ?? ({} as Record<ExId, number>),
+    hist = s.mkt?.hist ?? ({} as Record<ExId, [number, number][]>);
+  // [#91] an older save lacks the newer indices: start each at its level for today's date
+  if (s.mkt && EXCHANGES.every((e) => lvl[e.id])) return s.mkt;
   for (const e of EXCHANGES) {
+    if (lvl[e.id]) continue;
     const a = closeAt(e, y - 1),
       b = closeAt(e, y);
     lvl[e.id] = Math.exp(Math.log(a) + t * (Math.log(b) - Math.log(a)));
     hist[e.id] = [[s.day, Math.round(lvl[e.id])]];
   }
-  return (s.mkt = { lvl, hist, day: s.day });
+  return (s.mkt ??= { lvl, hist, day: s.day });
 }
 /** One trading day: every index takes a bridge step toward its year-end close; your shares follow. */
 export function marketDay(s: GameState) {
@@ -386,8 +432,12 @@ export function nextEarnDay(s: GameState, from: number) {
 export const DIV_TAX = 0.21,
   GAIN_TAX = 0.21;
 export const LOCKUP = 180;
-/** Where a company lists by default: its home market, or NASDAQ. */
-export const homeExchange = (cc: string): ExId => (cc === "ES" ? "ibex" : cc === "DE" ? "dax" : cc === "GB" ? "ftse" : "nasdaq");
+/** [#91] Euronext's members, and the year each joined: Paris, Amsterdam and Brussels merged in September 2000; Lisbon
+ * 2002, Dublin 2018, Oslo 2019, Milan 2021 (Euronext, "History"). */
+const EURONEXT: Record<string, number> = { FR: 0, NL: 2000, BE: 2000, PT: 2002, IE: 2018, NO: 2019, IT: 2021 };
+/** Where a company lists by default: its home market (Euronext for its members, from the year they joined), or NASDAQ. */
+export const homeExchange = (cc: string, y = 9999): ExId =>
+  cc === "ES" ? "ibex" : cc === "DE" ? "dax" : cc === "GB" ? "ftse" : (EURONEXT[cc] ?? 9999) <= y ? "cac" : "nasdaq";
 export const tickerOf = (name: string) =>
   name
     .replace(/[^A-Za-z]/g, "")
@@ -397,7 +447,7 @@ export const tickerOf = (name: string) =>
 /** The IPO: shares start at the round's post-money value ÷ 100M shares. */
 export function listCompany(s: GameState, post: number, cc: string) {
   ensureMarket(s);
-  const ex = s.ipoEx ?? homeExchange(cc),
+  const ex = s.ipoEx ?? homeExchange(cc, year(s)),
     shares = 100_000_000,
     price = +(post / shares).toFixed(2);
   s.stock = {
