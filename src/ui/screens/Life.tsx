@@ -105,6 +105,10 @@ function Account({ s }: { s: GameState }) {
   const [pay, setPay] = useState(String(me.salary)), [move, setMove] = useState("500");
   const pd = nextPayday(s), e = s.employment, net = income(s) - outgoings(s);
   const cur = HOMES.find((h) => h.id === s.home.id)!, car = s.car && carById(s.car.id);
+  const rent = lodgers(s);
+  const ownerCosts = s.home.loan
+    ? rent ? tr("Mortgage, property tax and upkeep, less {{rent}} from lodgers", { rent: fmt$(rent) }) : tr("Mortgage, property tax and upkeep")
+    : rent ? tr("Property tax and upkeep (you own it: no rent), less {{rent}} from lodgers", { rent: fmt$(rent) }) : tr("Property tax and upkeep (you own it: no rent)");
   return <><section className="card stack">
     <div className="cardh"><h3>{tr("Your personal account")}</h3>{moneyStress(s) ? <Pill k="bad">{tr("Money worries")}</Pill> : net < 0 ? <Pill k="warn">{tr("Spending savings")}</Pill> : <Pill k="good">{tr("Saving")}</Pill>}</div>
     <div className="cashbig" style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>{fmt$(s.savings)}</div>
@@ -117,7 +121,7 @@ function Account({ s }: { s: GameState }) {
       {s.receivables.filter((i) => !i.bad).slice(0, 4).map((i, k) => <div key={k} className="row between small"><span className="mute">{i.client}</span><span className="num">{fmt$(i.amt)} · {i.due > s.day ? `due ${shortDate(s, i.due)}` : <span className="warn">{tr("{{v0}} days late", { v0: s.day - i.due })}</span>}</span></div>)}
       <div className="dim tiny">{tr("Paid into this account when they pay.")}</div></div>}
     <div className="stack" style={{ gap: 4 }}>
-      {([[s.company ? tr("Pay from your business") : "", s.company ? me.salary : 0], [s.employment ? tr("Salary from {{client}} (net; {{v1}} gross a year)", { client: s.employment.client, v1: fmt$(s.employment.salary * 12) }) : tr("Salary"), s.employment ? netPay(s.employment.salary) : 0], [cur.parents ? tr("Chipping in at home, phone, going out") : tr("Food, phone, clothes, going out"), -dailyLiving(s)], ["Electricity, water, gas" + (cur.share ? " (your share)" : ""), -utilities(s)], [s.home.own ? (s.home.loan ? "Mortgage, property tax and upkeep" : "Property tax and upkeep (you own it: no rent)") + (lodgers(s) ? `, less ${fmt$(lodgers(s))} from lodgers` : "") : cur.parents ? tr("Rent (none)") : tr("Rent"), -housingCost(s)], [car ? tr("Car running costs") : tr("Metro pass"), -carCost(s)]] as [string, number][]).filter((x) => x[1] || x[0] === "Rent (none)").map(([l, v]) =>
+      {([[s.company ? tr("Pay from your business") : "", s.company ? me.salary : 0], [s.employment ? tr("Salary from {{client}} (net; {{v1}} gross a year)", { client: s.employment.client, v1: fmt$(s.employment.salary * 12) }) : tr("Salary"), s.employment ? netPay(s.employment.salary) : 0], [cur.parents ? tr("Chipping in at home, phone, going out") : tr("Food, phone, clothes, going out"), -dailyLiving(s)], [cur.share ? tr("Electricity, water, gas (your share)") : tr("Electricity, water, gas"), -utilities(s)], [s.home.own ? ownerCosts : cur.parents ? tr("Rent (none)") : tr("Rent"), -housingCost(s)], [car ? tr("Car running costs") : tr("Metro pass"), -carCost(s)]] as [string, number][]).filter((x) => x[1] || x[0] === tr("Rent (none)")).map(([l, v]) =>
         <div key={l} className="row between small"><span className="mute">{l}</span><span className="num">{sg(v)}</span></div>)}
       {lets(s).map((p) => { const m = propMonth(s, p); return <div key={p.id} className="row between small"><span className="mute">{title(label(p))}{p.tenant ? tr(" (let)") : isLet(p) ? tr(" (looking for a tenant)") : tr(" (empty)")}</span><span className="num">{sg(m.net)}</span></div>; })}
       <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><b>{tr("Every month")}</b><b className={"num " + (net >= 0 ? "good" : "bad")}>{sg(net + lets(s).reduce((a, p) => a + propMonth(s, p).net, 0))}</b></div>

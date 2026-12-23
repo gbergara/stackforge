@@ -95,7 +95,10 @@ export function buyGear(s: GameState, who: string, id: string, n = 1): string {
   if (s.cash < cost) return tr("You need {{v0}}.", { v0: fmt$(cost) });
   spend(s, "Office|Equipment", cost, `${need.length} × ${g.brand} ${g.name}${g.cat === "mon" && n > 1 ? ` (×${n})` : ""}`, true);
   for (const p of need) { if (g.cat === "mon") { p.gear.mon = id; p.gear.monN = n; } else p.gear[g.cat] = id; p.morale = clamp(p.morale + 3, 1, 100); }
-  return tr("{{v0}} the {{brand}} {{name}}.", { v0: need.length > 1 ? tr("{{length}} people get", { length: need.length }) : `${need[0].founder ? "You get" : need[0].name.split(" ")[0] + " gets"}`, brand: g.brand, name: g.name });
+  const item = { brand: g.brand, name: g.name };
+  if (need.length > 1) return tr("{{count}} people get the {{brand}} {{name}}.", { ...item, count: need.length });
+  return need[0].founder ? tr("You get the {{brand}} {{name}}.", item)
+    : tr("{{person}} gets the {{brand}} {{name}}.", { ...item, person: need[0].name.split(" ")[0] });
 }
 export function buyPerk(s: GameState, id: string): string {
   const k = PERKS.find((x) => x.id === id);

@@ -25,9 +25,12 @@ export const groupL = (g: StackGroup) => GROUP_L[g];
 const GROUP_WHAT: Record<StackGroup, string> = { backend: "the server code: business logic, data and APIs", frontend: "what users see and click in the browser", client: "the installed app: phone, desktop or game", db: "where your product keeps its data", host: "where your servers run: uptime, outages and the hosting bill" };
 /** What a technology is for, in plain words: its layer, what it's good and bad at, and which products need it. */
 export function purposeOf(t: Tech): string {
-  const o = t.o, good = [o.sp >= 8 && "fast to build with", o.pf >= 8 && "high performance", o.rl >= 8 && "very reliable", o.pool >= 8 && "easy to hire for", o.cost <= 1 && "cheap to run"].filter(Boolean), bad = [o.sp <= 4 && "slow to build with", o.rl <= 4 && "fragile", o.pool <= 3 && "hard to hire for", o.cost >= 5 && "expensive to run"].filter(Boolean);
-  const needs = (Object.entries(CATS) as [string, (typeof CATS)[keyof typeof CATS]][]).filter(([, c]) => c.need?.group === t.g && c.need.any.includes(o.v)).map(([, c]) => c.l.toLowerCase() + "s");
-  return `${GROUP_L[t.g]}: ${GROUP_WHAT[t.g]}. ${o.note}${good.length ? ` Good: ${good.join(", ")}.` : ""}${bad.length ? ` Watch out: ${bad.join(", ")}.` : ""}${needs.length ? ` Lets you build ${needs.join(" and ")}.` : ""}`;
+  const o = t.o, good = [o.sp >= 8 && tr("fast to build with"), o.pf >= 8 && tr("high performance"), o.rl >= 8 && tr("very reliable"), o.pool >= 8 && tr("easy to hire for"), o.cost <= 1 && tr("cheap to run")].filter(Boolean), bad = [o.sp <= 4 && tr("slow to build with"), o.rl <= 4 && tr("fragile"), o.pool <= 3 && tr("hard to hire for"), o.cost >= 5 && tr("expensive to run")].filter(Boolean);
+  const needs = (Object.entries(CATS) as [string, (typeof CATS)[keyof typeof CATS]][]).filter(([, c]) => c.need?.group === t.g && c.need.any.includes(o.v)).map(([, c]) => tr(c.l).toLowerCase());
+  return [tr("{{group}}: {{description}}. {{note}}", { group: tr(GROUP_L[t.g]), description: tr(GROUP_WHAT[t.g]), note: tr(o.note) }),
+    good.length && tr("Good: {{traits}}.", { traits: good.join(", ") }),
+    bad.length && tr("Watch out: {{traits}}.", { traits: bad.join(", ") }),
+    needs.length && tr("Lets you build {{products}}.", { products: needs.join(", ") })].filter(Boolean).join(" ");
 }
 export const techOf = (id: string) => TECHS.find((t) => t.id === id);
 export const isDone = (s: GameState, id: string) => !!s.research?.done.includes(id);
@@ -99,7 +102,13 @@ export function researchDay(s: GameState, p: Person, frac = 1): number {
     const nx = rdNext(s);
     const fresh = yearFrac(s) - t.o.yr < 3;
     const users = s.products.filter((p) => p.stack[t.g] === t.o.v).map((p) => p.name);
-    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), `${purposeOf(t)}\n\nWhat you get: every feature built on ${t.o.l} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it${fresh ? ". You're ahead of most companies: it's barely out" : ""}. ${users.length ? `It helps ${users.join(", ")} right away.` : "None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it)."} Pick the next technology on the Research screen.` + (nx ? `\n\nNext up: ${nx.o.l}.` : R.auto === false ? "\n\nNothing queued: pick the next one on the Research screen, or turn on automatic picks." : "\n\nNothing left to research for now."));
+    const benefit = tr("What you get: every feature built on {{tech}} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it.", { tech: t.o.l });
+    const impact = users.length ? tr("It helps {{products}} right away.", { products: users.join(", ") })
+      : tr("None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it).");
+    const queue = nx ? tr("Next up: {{tech}}.", { tech: nx.o.l }) : R.auto === false
+      ? tr("Nothing queued: pick the next one on the Research screen, or turn on automatic picks.") : tr("Nothing left to research for now.");
+    const details = [benefit, fresh && tr("You're ahead of most companies: it's barely out."), impact, tr("Pick the next technology on the Research screen.")].filter(Boolean).join(" ");
+    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), [purposeOf(t), details, queue].join("\n\n"));
   }
   return pts;
 }

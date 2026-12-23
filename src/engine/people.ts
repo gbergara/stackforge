@@ -166,7 +166,9 @@ export function learnFactors(s: GameState, p: Person): [string, number][] {
       // [M73] proximity (Emanuel, Harrington & Pallais 2023): sitting together means more feedback; remote people get half the mentoring benefit, hybrid three quarters
       const prox = p.mode === "remote" ? 0.5 : p.mode === "hybrid" ? 0.75 : 1, adj = (m: number) => 1 + (m - 1) * prox;
       const m = p.mentor ? s.people.find((x) => x.id === p.mentor) : undefined;
-      return m ? [["Mentored by " + firstName(m) + (prox < 1 ? ` (${p.mode})` : ""), adj(1.6)]] : [["Mentor on the team" + (prox < 1 && mentor ? ` (${p.mode})` : ""), mentor ? adj(1.3) : 1]];
+      const mode = (p.mode === "remote" ? tr("Remote") : tr("Hybrid")).toLowerCase();
+      if (m) return [[prox < 1 ? tr("Mentored by {{name}} ({{mode}})", { name: firstName(m), mode }) : tr("Mentored by {{name}}", { name: firstName(m) }), adj(1.6)]];
+      return [[prox < 1 && mentor ? tr("Mentor on the team ({{mode}})", { mode }) : tr("Mentor on the team"), mentor ? adj(1.3) : 1]];
     })(),
     ["Self-study", p.training?.kind === "books" && s.day <= p.training.until ? 1.25 : 1],
     ["Morale", p.morale / 80],
@@ -312,13 +314,19 @@ export function perfOf(s: GameState, p: Person): { pct: number; peers: number } 
 /** The case a person makes for their promotion, from their actual work. */
 export function promoCase(s: GameState, p: Person): string {
   const top = Object.entries(p.rec).filter(([k]) => !COUNTERS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const work = top.length ? top.map(([k, v]) => `${Math.round(v)} days of ${k.toLowerCase()}`).join(", ") : "little measurable work";
-  const cnt = [...COUNTERS].filter((k) => p.rec[k] >= 1).map((k) => `${Math.round(p.rec[k])} ${k.toLowerCase()}`).join(", ");
+  const work = top.length ? top.map(([k, v]) => tr("{{days}} days of {{work}}", { days: Math.round(v), work: tr(k).toLowerCase() })).join(", ") : tr("little measurable work");
+  const cnt = [...COUNTERS].filter((k) => p.rec[k] >= 1).map((k) => `${Math.round(p.rec[k])} ${tr(k).toLowerCase()}`).join(", ");
   const b = barFor(p, p.level + 1), pf = perfOf(s, p);
   const months = Math.round((s.day - p.recSince) / 30);
-  return `In ${months} months as ${titleOf(p)}: ${work}${cnt ? `; ${cnt}` : ""}. ${b.k} ${Math.floor(b.v)} meets the ${nextTitle(p)} bar (${b.need}).` +
-    (pf ? ` Output per day is in the top ${Math.max(1, Math.round((1 - pf.pct) * 100))}% of ${pf.peers + 1} ${roleOf(p.role).d === "eng" ? "engineers" : "peers"}.` : "") +
-    (p.refused ? ` You said no on ${dateStr(s, p.refused)}.` : "");
+  const lines = [tr("In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).", {
+    months, title: tr(titleOf(p)), record: [work, cnt].filter(Boolean).join("; "), skill: tr(b.k), score: Math.floor(b.v), next: tr(nextTitle(p)), need: b.need,
+  })];
+  if (pf) {
+    const stats = { percent: Math.max(1, Math.round((1 - pf.pct) * 100)), count: pf.peers + 1 };
+    lines.push(roleOf(p.role).d === "eng" ? tr("Output per day is in the top {{percent}}% of {{count}} engineers.", stats) : tr("Output per day is in the top {{percent}}% of {{count}} peers.", stats));
+  }
+  if (p.refused) lines.push(tr("You said no on {{date}}.", { date: dateStr(s, p.refused) }));
+  return lines.join(" ");
 }
 /** Close open messages asking about this person's promotion (a newer offer or the promotion itself supersedes them). */
 function closePromoMsgs(s: GameState, id: string) {

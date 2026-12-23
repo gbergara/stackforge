@@ -261,7 +261,9 @@ export function execQuarter(s: GameState) {
     for (const o of okrs) { const p = s.people.find((x) => x.id === o.who); if (!p || p.founder) continue;
       const w = p.role === "ceo" ? [0, 0.05, 0.45, 0.5] : roleOf(p.role).w, k = w.indexOf(Math.max(...w)), g = 0.03 * (0.5 + (o.score ?? 0)) * (100 - p.sk[k]);
       p.sk[k] = Math.min(100, p.sk[k] + g); const e = (p.gains["Quarterly reviews"] = p.gains["Quarterly reviews"] || [0, 0, 0, 0]); e[k] += g; }
-    feed(s, avg >= 0.7 ? "good" : avg >= 0.4 ? "" : "bad", feedMsg("{{q}} review: {{v1}}% of the plan done", { q: e.q, v1: Math.round(avg * 100) }), okrs.map((o) => `${o.title}: ${Math.round((o.score ?? 0) * 100)}% (${fmtOkr(o, o.end ?? 0)})`).join(" · ") + (e.strategy?.misread ? ` In hindsight the focus was off: the numbers called for "${e.strategy.misread}", not "${e.strategy.title}".` : ""));
+    const results = okrs.map((o) => `${o.title}: ${Math.round((o.score ?? 0) * 100)}% (${fmtOkr(o, o.end ?? 0)})`).join(" · ");
+    feed(s, avg >= 0.7 ? "good" : avg >= 0.4 ? "" : "bad", feedMsg("{{q}} review: {{v1}}% of the plan done", { q: e.q, v1: Math.round(avg * 100) }),
+      e.strategy?.misread ? feedMsg('{{results}} In hindsight the focus was off: the numbers called for "{{better}}", not "{{chosen}}".', { results, better: e.strategy.misread, chosen: e.strategy.title }) : results);
     if (e.strategy?.misread) e.hist[0].misread = `${e.strategy.title} → should have been ${e.strategy.misread}`;
   }
   if (e && !e.held && e.props.length) for (const x of execs(s)) x.morale = Math.max(0, x.morale - 2); // the meeting never happened: nobody heard them

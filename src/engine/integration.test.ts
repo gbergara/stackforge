@@ -2904,6 +2904,16 @@ describe("freeze development", () => {
     expect(W.sharesOf(s, dev).some((x) => x.target.kind === "product" && x.target.id === old.id)).toBe(true);
     expect(act(s, { t: "freeze", id: old.id, on: true } as never)).toBe("");
     expect(old.frozen).toBe(s.day);
+    const { stageLabel } = await import("./products");
+    const { setLang, lang } = await import("../i18n/core");
+    const previous = lang();
+    try {
+      setLang("en");
+      expect(stageLabel(old)).toBe("Live · frozen");
+      setLang("es");
+      expect(stageLabel(old)).toBe("En producción · en pausa");
+      expect(old.stage).toBe("live");
+    } finally { setLang(previous); }
     const sh = W.sharesOf(s, dev).filter((x) => x.target.kind === "product");
     expect(sh.every((x) => x.target.kind === "product" && x.target.id === nw.id)).toBe(true);
     expect(W.sharesOf(s, ops).some((x) => x.target.kind === "product" && x.target.id === old.id)).toBe(true);

@@ -83,7 +83,7 @@ function People({ s }: { s: GameState }) {
           <div className="skrow sm" title={tr("Leadership: needed to lead a team; grows by leading and mentoring")}><span>{tr("Lead")}</span><Bar v={p.lead} c="var(--acc)" /><b className="num r">{Math.round(p.lead)}</b></div></div>
         <div className="chips">{techs.map(([k, v]) => <span key={k} className={"tchip" + (v >= 80 ? " exp" : "")} title={`${k}: ${techRank(v)} (${Math.round(v)})`}>{k}<i style={{ width: `${v}%` }} /></span>)}</div>
         <div className="row" style={{ gap: 12 }}>
-          <label className="mini" title={`Morale ${Math.round(p.morale)}, heading to ${Math.round(moraleTarget(s, p))}\n` + moraleParts(s, p).filter((q) => q.k !== "Base").sort((q, r) => Math.abs(r.v) - Math.abs(q.v)).slice(0, 4).map((q) => `${q.k} ${q.v > 0 ? "+" : "−"}${Math.abs(Math.round(q.v))}`).join("\n")}><span>{tr("Morale")}</span><Bar v={p.morale} c={p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : "var(--good)"} /></label>
+          <label className="mini" title={tr("Morale {{current}}, heading to {{target}}\n{{factors}}", { current: Math.round(p.morale), target: Math.round(moraleTarget(s, p)), factors: moraleParts(s, p).filter((q) => q.k !== "Base").sort((q, r) => Math.abs(r.v) - Math.abs(q.v)).slice(0, 4).map((q) => `${tr(q.k)} ${q.v > 0 ? "+" : "−"}${Math.abs(Math.round(q.v))}`).join("\n") })}><span>{tr("Morale")}</span><Bar v={p.morale} c={p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : "var(--good)"} /></label>
           <label className="mini"><span>{tr("Fatigue")}</span><Bar v={p.fatigue} c={p.fatigue > 70 ? "var(--bad)" : p.fatigue > SUSTAIN ? "var(--warn)" : "var(--info)"} title={tr("Fatigue {{v0}}", { v0: Math.round(p.fatigue) })} /></label>
         </div>
         <div className="row" style={{ gap: 4 }}>
@@ -127,7 +127,8 @@ function OfferBox({ s, a, remote: post, base, label, onOffer, where, negotiate, 
 }
 
 /** [M118] target name, marked when the product's development is frozen */
-const fzName = (s: GameState, x: TargetRef) => targetName(s, x) + (x.kind === "product" && s.products.find((p) => p.id === x.id)?.frozen != null ? " (frozen: no development)" : "");
+const fzName = (s: GameState, x: TargetRef) => x.kind === "product" && s.products.find((p) => p.id === x.id)?.frozen != null
+  ? tr("{{name}} (frozen: no development)", { name: targetName(s, x) }) : targetName(s, x);
 function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
   const targets: TargetRef[] = [...s.products.map((p) => ({ kind: "product", id: p.id }) as TargetRef), ...s.contracts.map((c) => ({ kind: "contract", id: c.id }) as TargetRef), { kind: "bizdev" }];
   const nProd = t.alloc.filter((a) => a.target.kind === "product").length;
