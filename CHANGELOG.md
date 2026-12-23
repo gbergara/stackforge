@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.17.1](https://github.com/gbergara/stackforge/compare/v0.17.0...v0.17.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **a11y:** pass an axe WCAG 2.2 AA audit on every screen in both themes (fixes [#13](https://github.com/gbergara/stackforge/issues/13)) ([2396618](https://github.com/gbergara/stackforge/commit/23966180481ed2e755a72b201445151387c5533e))
+
 ## [0.17.0](https://github.com/gbergara/stackforge/compare/v0.16.1...v0.17.0) (2026-12-23)
 
 ### ✨ Features
