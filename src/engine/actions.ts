@@ -75,6 +75,7 @@ export type Action =
   | { t: "leaseOffice"; id: string; desks?: number } | { t: "buyOffice"; id: string; down?: number; years?: number } | { t: "leaveOffice"; id: string }
   | { t: "renovate"; id: string; k: "light" | "full" } | { t: "sublet"; office: string; who: string; desks: number; rent: number; months: number; kind?: string; flex?: boolean }
   | { t: "assignOffice"; person: string; office: string } | { t: "makeHQ"; id: string } | { t: "endSublet"; id: string } | { t: "setDesks"; id: string; n: number } | { t: "askExtension"; id: string; days: number }
+  | { t: "guide"; op: "hide" | "resume" | "reset" } | { t: "guide"; op: "skip"; goal: import("./guide").Goal }
   | { t: "speed"; v: number }
   | { t: "sched"; days?: GameState["sched"]["days"]; hours?: number; ffw?: boolean }
   | { t: "register"; name: string; form: "sole" | "llc" | "corp"; cc?: string } | { t: "applyEres" } | { t: "cancelRegister" } | { t: "pickBank"; who: "me" | "biz"; id: string } | { t: "bankAuto" } | { t: "pickGestor"; id: string }
@@ -115,7 +116,7 @@ export type Action =
   | { t: "resolve"; feed: string; choice: number };
 
 /** Actions that already work on your personal account. */
-const PERSONAL = new Set<Action["t"]>(["applyEres", "pickBank", "investIndex", "sellShares", "homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
+const PERSONAL = new Set<Action["t"]>(["guide", "applyEres", "pickBank", "investIndex", "sellShares", "homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
 setCeoAct((s, a) => act(s, a));
 setLetGoHook((s, id) => act(s, { t: "letGo", id } as never) || "");
 export function act(s: GameState, a: Action): string {
@@ -137,6 +138,15 @@ function run(s: GameState, a: Action): string {
     if (tm && isBackOffice(tm)) return tr("{{name}} is a back-office team. Give this work to a product or client team.", { name: tm.name });
   }
   switch (a.t) {
+    case "guide": {
+      const guide = s.guide ??= {};
+      if (a.op === "skip") {
+        const skipped = guide.skipped ??= [];
+        if (!skipped.includes(a.goal)) skipped.push(a.goal);
+      } else if (a.op === "reset") guide.skipped = [];
+      else guide.hidden = a.op === "hide";
+      return "";
+    }
     case "noop": return "";
     case "execPick": return execPick(s, a.ids);
     case "execMeet": return execMeet(s);
