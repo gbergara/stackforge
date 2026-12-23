@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.30.0](https://github.com/gbergara/stackforge/compare/v0.29.1...v0.30.0) (2026-12-23)
+
+### ✨ Features
+
+* **life:** moving abroad needs the right to live there, with real founder visas (fixes [#90](https://github.com/gbergara/stackforge/issues/90)) ([2b0bf39](https://github.com/gbergara/stackforge/commit/2b0bf39313fcd082f1aec6b257a035a085e1f800))
+
 ## [0.29.1](https://github.com/gbergara/stackforge/compare/v0.29.0...v0.29.1) (2026-12-23)
 
 ### 🐛 Fixes
