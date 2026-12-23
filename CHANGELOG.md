@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.18.1](https://github.com/gbergara/stackforge/compare/v0.18.0...v0.18.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **i18n:** translate concatenated game messages with placeholders (fixes [#11](https://github.com/gbergara/stackforge/issues/11)) ([835b590](https://github.com/gbergara/stackforge/commit/835b5905671f70f5496736cb7a33c14e5c4bec59))
+
 ## [0.18.0](https://github.com/gbergara/stackforge/compare/v0.17.3...v0.18.0) (2026-12-23)
 
 ### ✨ Features
