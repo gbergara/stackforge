@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.25.0](https://github.com/gbergara/stackforge/compare/v0.24.0...v0.25.0) (2026-12-23)
+
+### ✨ Features
+
+* **company:** self-employed contributions by country and year (refs [#23](https://github.com/gbergara/stackforge/issues/23)) ([e83f986](https://github.com/gbergara/stackforge/commit/e83f9864c2479049c2e4ab975ab4992321366c54))
+
 ## [0.24.0](https://github.com/gbergara/stackforge/compare/v0.23.1...v0.24.0) (2026-12-23)
 
 ### ✨ Features
