@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.7.0](https://github.com/gbergara/stackforge/compare/v0.6.0...v0.7.0) (2026-12-23)
+
+### ✨ Features
+
+* **ui:** day and night mode (automatic from your system, or picked with ☀ ☾ next to the language flags), every text colour at WCAG AA contrast in both, reduced motion and high-contrast support; e2e (bot play + every screen in headless Chrome) runs before each release; AGENTS.md with the project rules and bugs in GitHub issues ([851c2ed](https://github.com/gbergara/stackforge/commit/851c2ed7b06fc254b9176ac676b81cc9bc8ada56))
+
 ## [0.6.0](https://github.com/gbergara/stackforge/compare/v0.5.0...v0.6.0) (2026-12-23)
 
 ### ✨ Features
