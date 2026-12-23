@@ -1,7 +1,8 @@
-import { personalTax, selfMonthly, selfScheme } from "./pit";
+import { idx, personalTax, selfMonthly, selfScheme } from "./pit";
+import { ssRate } from "./data/countries";
 import { feedMsg } from "../i18n/messages";
 import { hqCountry } from "./ledger";
-import { homeCc, priceLevel } from "./data/offices";
+import { homeCc } from "./data/offices";
 // Self-employment in Spain: RETA social security, the minimum-wage "habitual activity" threshold,
 // Modelo 347 cross-checks, and what happens if you're caught (or come forward). [M55]
 import type { GameState } from "./types";
@@ -95,7 +96,15 @@ export function cuota(s: GameState): number {
     const v = selfMonthly(homeCc(s), y, pay, months);
     if (v != null) return v;
   }
-  return Math.round(fullCuota(y) * (homeCc(s) === "ES" ? 1 : priceLevel(s))); // elsewhere: Spain's minimum, scaled by price level
+  if (homeCc(s) === "ES") return fullCuota(y);
+  return selfFallback(homeCc(s), y, s.people.find((p) => p.founder)?.salary ?? 0);
+}
+/** [#91] Where we have no scheme of the country's own: its social security rate on the pay you take, with Spain's
+ * minimum contribution base moved to local pay as the floor (the minimum-base design most schemes share: OECD, The
+ * Future of Social Protection, 2019). Labelled approximate where it's shown. */
+export function selfFallback(cc: string, y: number, monthlyPay: number): number {
+  const minBase = baseMin(y) * (idx(cc, y) / idx("ES", y));
+  return Math.round(ssRate(cc, y) * Math.max(monthlyPay, minBase));
 }
 
 /** Record client income earned while unregistered. */
@@ -161,7 +170,7 @@ export const backBill = (s: GameState, surcharge: number, penalty: number) => {
   // [#23] months owed at your country's full contribution; income tax at your own rate where you live
   const cc = homeCc(s),
     y = year(s),
-    full = cc === "ES" ? fullCuota(y) : (selfMonthly(cc, y, s.informal.untaxed / 12) ?? Math.round(fullCuota(y) * priceLevel(s)));
+    full = cc === "ES" ? fullCuota(y) : (selfMonthly(cc, y, s.informal.untaxed / 12) ?? selfFallback(cc, y, s.informal.untaxed / 12));
   const ss = Math.round(s.informal.owed * full * (1 + surcharge));
   const tr0 = cc === "ES" ? 0.2 : Math.max(0.1, personalTax(cc, y, s.informal.untaxed).rate); // Spain: ≈ the first IRPF bracket on top of other income
   const irpf = Math.round(s.informal.untaxed * tr0 * (1 + (penalty || surcharge)));
