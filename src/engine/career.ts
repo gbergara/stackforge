@@ -8,6 +8,7 @@ const ABROAD = ["US", "GB", "DE", "NL", "CH", "IE", "CA", "SE", "IL", "AU", "FR"
 import type { GameState, Opening } from "./types";
 import { dateStr, feed, fmt$, isSolo, rng, uid, year } from "./core";
 import { BIG_CLIENTS } from "./data/gigs";
+import { localFirms } from "./localNames";
 import { BAND, JOB_NEED, NAMES, SKILLS, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
 import { core } from "./people";
 import { demand } from "./macro";
@@ -24,6 +25,8 @@ const MORE: [string, string][] = [
   ["media group", "Grupo Prensa Sur"],
 ];
 const COMPANIES = [...BIG_CLIENTS, ...MORE];
+/** [#89] employers where you live: Spain's originals, or local names in the local language */
+const companiesFor = (cc: string): [string, string][] => (cc === "ES" ? COMPANIES : (({ big, emp }) => [...big, ...emp])(localFirms(cc)));
 
 /** Weekly arrival of openings that fit you: Poisson with λ = (0.6, or 1.2 with no experience) × demand(year) × (1 + rep/100). */
 export function careerTick(s: GameState) {
@@ -66,7 +69,7 @@ function opening(s: GameState): Opening | null {
   const e = s.employment,
     mine = (n: string) => e?.client === n;
   const happy = Object.values(s.clients).filter((c) => c.gigs > 0 && c.sat >= 65 && !mine(c.name));
-  const others = COMPANIES.filter(([, n]) => !mine(n));
+  const others = companiesFor(cityById(homeCityOf(s)).cc).filter(([, n]) => !mine(n));
   const [ctype, company] = happy.length && r.chance(0.3) ? (([c]) => [c.type, c.name])([r.pick(happy)]) : r.pick(others);
   // interns: Spanish "becas" paid about half a junior wage
   let sal = Math.round((marketPay(lvl, year(s)) * priceLevel(s) * (intern ? 0.5 : 1) * payDraw(r, lvl)) / 50) * 50;

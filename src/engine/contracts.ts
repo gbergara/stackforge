@@ -13,6 +13,14 @@ import { dow, feed, fmt$, founder, isSolo, repAdd, rng, uid, year } from "./core
 import { adbudg, clamp, ewma, logistic } from "./models";
 import { earn, logTx } from "./ledger";
 import { fnv } from "./rng";
+import { localFirms } from "./localNames";
+/** [#89] the client lists where you work: Spain's originals, or local names in the local language */
+const lists = (s: GameState) => {
+  const cc = hqCountry(s);
+  if (cc === "ES") return { small: CLIENTS, big: BIG_CLIENTS, local: false };
+  const f = localFirms(cc);
+  return { small: f.small, big: f.big, local: true };
+};
 import { demand } from "./macro";
 import { informalIncome } from "./tax";
 import { jobTitle, marketPay, payDraw, roleOf } from "./data/people";
@@ -71,7 +79,12 @@ const cliWeight = (s: GameState, c: Client) =>
   (s.day - c.lastOffer < 14 ? 0.2 : 1);
 
 function newClientName(s: GameState): [string, string] {
-  const r = rng(s);
+  const r = rng(s),
+    L = lists(s);
+  if (L.local) {
+    const fresh = L.small.filter((c) => !s.clients[c[1]] && !s.offers.some((o) => o.client === c[1]));
+    return r.pick(fresh.length ? fresh : L.small);
+  }
   const types: [string, () => string][] = [
     ["café", () => `Café ${r.pick(NC_PLACE)}`],
     ["law firm", () => `${r.pick(NC_SUR)} & ${r.pick(NC_SUR)} Advocats`],
@@ -98,11 +111,12 @@ function pickClient(s: GameState, big: boolean, force?: string): [string, string
     const [n, c] = r.weighted(known, ([, c]) => cliWeight(s, c));
     return [c.type, n];
   }
+  const L = lists(s);
   if (big) {
-    const fresh = BIG_CLIENTS.filter((c) => !s.clients[c[1]] && !s.offers.some((o) => o.client === c[1]));
-    return fresh.length ? r.pick(fresh) : r.pick(BIG_CLIENTS);
+    const fresh = L.big.filter((c) => !s.clients[c[1]] && !s.offers.some((o) => o.client === c[1]));
+    return fresh.length ? r.pick(fresh) : r.pick(L.big);
   }
-  const fresh = CLIENTS.filter((c) => !s.clients[c[1]] && !s.offers.some((o) => o.client === c[1]));
+  const fresh = L.small.filter((c) => !s.clients[c[1]] && !s.offers.some((o) => o.client === c[1]));
   return fresh.length && r.chance(0.6) ? r.pick(fresh) : newClientName(s);
 }
 
