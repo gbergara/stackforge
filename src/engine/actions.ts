@@ -39,6 +39,7 @@ import type { Allocation, GameState, JobPost, Product, RoleId , Duty } from "./t
 import type { CategoryId, Model } from "./data/categories";
 import { startIncorp, cancelIncorp } from "./incorporation";
 import { pickBank } from "./banks";
+import { applyEres } from "./eresidency";
 import { pickGestor } from "./gestoria";
 import { dateStr, feed, fmt$, person, rng, uid, year } from "./core";
 import { spend, financing } from "./ledger";
@@ -75,7 +76,7 @@ export type Action =
   | { t: "assignOffice"; person: string; office: string } | { t: "makeHQ"; id: string } | { t: "endSublet"; id: string } | { t: "setDesks"; id: string; n: number } | { t: "askExtension"; id: string; days: number }
   | { t: "speed"; v: number }
   | { t: "sched"; days?: GameState["sched"]["days"]; hours?: number; ffw?: boolean }
-  | { t: "register"; name: string; form: "sole" | "llc" | "corp" } | { t: "cancelRegister" } | { t: "pickBank"; who: "me" | "biz"; id: string } | { t: "bankAuto" } | { t: "pickGestor"; id: string }
+  | { t: "register"; name: string; form: "sole" | "llc" | "corp"; cc?: string } | { t: "applyEres" } | { t: "cancelRegister" } | { t: "pickBank"; who: "me" | "biz"; id: string } | { t: "bankAuto" } | { t: "pickGestor"; id: string }
   | { t: "bank" } | { t: "cowork" } | { t: "office" }
   | { t: "takeOffer"; id: string; team: string; share: number }
   | { t: "negotiate"; id: string; kind: "p10" | "p25" | "t" | "dep" | "net" }
@@ -113,7 +114,7 @@ export type Action =
   | { t: "resolve"; feed: string; choice: number };
 
 /** Actions that already work on your personal account. */
-const PERSONAL = new Set<Action["t"]>(["investIndex", "sellShares", "homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
+const PERSONAL = new Set<Action["t"]>(["applyEres", "pickBank", "investIndex", "sellShares", "homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
 setCeoAct((s, a) => act(s, a));
 setLetGoHook((s, id) => act(s, { t: "letGo", id } as never) || "");
 export function act(s: GameState, a: Action): string {
@@ -181,7 +182,8 @@ function run(s: GameState, a: Action): string {
     case "letOffice": return letOffice(s, a.id, a.who, a.rent, a.years, a.kind);
     case "speed": s.speed = a.v; return "";
     case "sched": Object.assign(s.sched, Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== "t" && v !== undefined))); return "";
-    case "register": return startIncorp(s, a.name, a.form); // [M145] a process with the country's real steps
+    case "register": return startIncorp(s, a.name, a.form, a.cc);
+    case "applyEres": return applyEres(s); // [M145] a process with the country's real steps
     case "cancelRegister": return cancelIncorp(s);
     case "pickBank": return pickBank(s, a.who, a.id);
     case "pickGestor": return pickGestor(s, a.id);

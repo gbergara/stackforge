@@ -3,6 +3,8 @@ import { companyRecord } from "./registry";
 import { incSteps, incTotal } from "./incorporation";
 import { bizBank, financeRuns, myBank, odRate } from "./banks";
 import { diyDays, firmsNow } from "./gestoria";
+import { eresReady, runAbroad, taxHome } from "./eresidency";
+import { regPlaces } from "./incorporation";
 import { CITIES } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
@@ -4986,5 +4988,29 @@ describe("[M147] tax paperwork: you, an accountant, or Finance, in the country y
     expect(diyDays(s, "y")).toBeGreaterThan(diyDays(s, "p"));
     runTo(s, 4, 10);
     expect(s.feed.some((f) => /Umsatzsteuer/.test(f.text) || /Umsatzsteuer/.test(f.title))).toBe(true);
+  });
+});
+
+describe("[M148] e-Residency and an Estonian company run from Spain (fixes #17)", () => {
+  it("opens in December 2014; the card takes about five weeks", () => {
+    const s = newGame(170, undefined, undefined, 2010); s.savings = 5000;
+    expect(act(s, { t: "applyEres" })).toMatch(/1 December 2014/);
+    const s2 = newGame(171, undefined, undefined, 2015); s2.savings = 5000;
+    act(s2, { t: "applyEres" }); expect(s2.eres).toBeTruthy(); expect(eresReady(s2)).toBe(false);
+    expect(regPlaces(s2, "llc")).toEqual(["ES"]);
+    for (let i = 0; i < 40; i++) tick(s2);
+    expect(eresReady(s2)).toBe(true); expect(regPlaces(s2, "llc")).toEqual(["ES", "EE"]);
+    expect(s2.feed.some((f) => f.from?.startsWith("e-Residency"))).toBe(true);
+  });
+  it("an OÜ registered online is recorded in Estonia, but taxed in Spain where it's run", () => {
+    const s = newGame(172, undefined, undefined, 2015); s.savings = 9000; act(s, { t: "applyEres" });
+    for (let i = 0; i < 40; i++) tick(s);
+    act(s, { t: "register", name: "Baltic Bits", form: "llc", cc: "EE" });
+    expect(s.incorp?.cc).toBe("EE"); expect(s.incorp?.steps.some((x) => x.id === "address")).toBe(true);
+    for (let i = 0; i < 10 && !s.company; i++) tick(s);
+    expect(s.company?.cc).toBe("EE");
+    const r = companyRecord(s)!; expect(r.formName).toMatch(/OÜ/); expect(r.registry).toMatch(/Äriregister/);
+    expect(runAbroad(s)).toBe(true); expect(taxHome(s)).toBe("ES");
+    expect(act(s, { t: "register", name: "X", form: "sole", cc: "EE" } as never)).toBeTruthy(); // sole traders stay at home
   });
 });

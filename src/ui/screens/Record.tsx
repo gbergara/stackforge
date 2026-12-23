@@ -5,12 +5,13 @@ import type { GameState } from "../../engine";
 import { year, fmt$ } from "../../engine";
 import { dateStr } from "../../engine/core";
 import { companyRecord, type Capital } from "../../engine/registry";
+import { runAbroad, taxHome } from "../../engine/eresidency";
 import { countryOf, at } from "../../engine/data/countries";
 import { worldOf } from "../../engine/data/world";
 import { CNAME, flag } from "../../engine/data/people";
 import { locale } from "../../i18n";
 /** the country's name in the player's language (CLDR names via Intl.DisplayNames) */
-const regionName = (cc: string) => { try { return new Intl.DisplayNames([locale()], { type: "region" }).of(cc) ?? CNAME[cc] ?? cc; } catch { return CNAME[cc] ?? cc; } };
+export const regionName = (cc: string) => { try { return new Intl.DisplayNames([locale()], { type: "region" }).of(cc) ?? CNAME[cc] ?? cc; } catch { return CNAME[cc] ?? cc; } };
 import { cityById } from "../../engine/data/offices";
 const cityL = (_s: GameState, id: string) => cityById(id)?.l ?? id;
 
@@ -62,11 +63,12 @@ export function CompanyRecord({ s }: { s: GameState }) {
           <ul className="small mute">{s.company!.steps!.map((x, i) => <li key={i}>{dateStr(s, x.day)} · {x.l}{x.fee ? ` · ${fmt$(x.fee)}` : ""}</li>)}</ul></details>}</div>
       <div className="card"><h3>{tr("Registered in {{country}}", { country })}</h3>
         <dl className="kv">
-          <div><dt>{tr("Corporate tax")}</dt><dd className="num">{at(c.cit, y)}%{c.distributed?.(y) ? tr(", only on profits paid out") : ""}</dd></div>
+          <div><dt>{runAbroad(s) ? tr("Corporate tax, if run from here") : tr("Corporate tax")}</dt><dd className="num">{at(c.cit, y)}%{c.distributed?.(y) ? tr(", only on profits paid out") : ""}</dd></div>
           <div><dt>{tr("Employer social security")}</dt><dd className="num">{at(c.ss, y)}%</dd></div>
           <div><dt>{tr("Setting up took about")}</dt><dd className="num">{tr("{{d}} days", { d: at(c.setup, r.yr) })}</dd></div>
         </dl>
-        <p className="small mute">{tr("A company is registered where you live and run it. Registering in another country (Estonia's e-Residency and others) comes later.")}</p></div>
+        {runAbroad(s) ? <p className="small"><b>{tr("Taxed in {{home}}, not in {{country}}", { home: regionName(taxHome(s)), country })}</b><br /><span className="mute">{tr("You run it from {{home}}, so it's tax-resident there: a company is taxed where it's effectively managed (OECD Model Tax Convention, art. 4). Its rates are on the Countries tab. To be taxed in {{country}}, run it from there: an office and a manager on the ground.", { home: regionName(taxHome(s)), country })}</span></p>
+          : <p className="small mute">{tr("A company is taxed where it's run. With e-Residency (from December 2014) you can also register an Estonian company online from anywhere.")}</p>}</div>
     </div>
   </div>;
 }

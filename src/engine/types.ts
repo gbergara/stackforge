@@ -251,6 +251,8 @@ export interface GameState {
   pbank?: string; bbank?: string; bfin?: boolean;
   /** [M147] your outside accountant (firm kind), and the day your own paperwork ends */
   gestor?: string; paperUntil?: number;
+  /** [M148] Estonian e-Residency: applied, card ready to collect */
+  eres?: { applied: number; ready: number; told?: boolean };
   bank: boolean; layout: "home" | "cowork" | "office";
   people: Person[]; teams: Team[]; jobs: JobPost[]; inbound: Inbound[];
   products: Product[];
