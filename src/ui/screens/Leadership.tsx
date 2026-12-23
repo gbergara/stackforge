@@ -15,7 +15,7 @@ import { openPerson } from "../face";
 function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boolean; sel?: boolean; toggle?: () => void }) {
   const v = measure(s, o), sc = live ? scoreOf(s, o) : 0;
   return <div className="gitem" style={{ display: "grid", gap: 6, outline: sel ? "2px solid var(--acc)" : undefined, cursor: toggle ? "pointer" : undefined }} onClick={toggle}>
-    <div className="row between"><b>{toggle && <input type="checkbox" readOnly checked={!!sel} style={{ marginRight: 6 }} />}{o.title}</b><Pill>{o.seat}</Pill></div>
+    <div className="row between"><b>{toggle && <input type="checkbox" checked={!!sel} aria-label={o.title} onChange={toggle} onClick={(e) => e.stopPropagation()} style={{ marginRight: 6 }} />}{o.title}</b><Pill>{o.seat}</Pill></div>
     <div className="small mute">{o.why}{live && (() => { const w = okrWhere(o); return <> <a href="#" className="tiny" title={tr("Where this number is tracked: {{l}}", { l: w.l })} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openDeep(w.go, w.tabs, w.prod); }}>{tr("See it in {{l}} →", { l: w.l })}</a></>; })()}</div>
     {live && o.kind === "profit" && <div className="tiny" style={{ display: "grid", gap: 2 }}>{s.monthly.slice(-3).reverse().map((m) => { const w = monthWhy(m);
       return <div key={m.label}><span className={w.profit > 0 ? "good" : "bad"}>{w.profit > 0 ? "✓" : "✗"} {w.label}: {w.profit >= 0 ? "+" : "−"}{fmtK(Math.abs(w.profit))}</span>{w.profit <= 0 && w.oneOff > 0 && <span className="dim"> {" "}{tr("· one-offs {{v0}} (", { v0: fmtK(w.oneOff) })}{w.top.map(([l, v]) => `${l} ${fmtK(v)}`).join(", ")}){w.without > 0 ? tr(": without them it was profitable") : ""}</span>}</div>; })}

@@ -112,7 +112,7 @@ export function CardModal({ title, close, children, wide }: { title: string; clo
 export function WhoLinks({ s, f }: { s: GameState; f: import("../engine").FeedItem }) {
   const ps = peopleIn(s, f);
   if (!ps.length) return null;
-  return <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{ps.map((p) => <button key={p.id} className="btn sm ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => dispatchEvent(new CustomEvent("sf:person", { detail: p.id }))} title={tr("Open {{name}}'s card", { name: p.name })}><Av p={p} /> {" "}{tr("{{name}} · card ›", { name: p.name })}</button>)}</div>;
+  return <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{ps.map((p) => <button key={p.id} className="btn sm ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => dispatchEvent(new CustomEvent("sf:person", { detail: p.id }))} title={tr("Open {{name}}'s card", { name: p.name })}><Av p={p} plain /> {" "}{tr("{{name}} · card ›", { name: p.name })}</button>)}</div>;
 }
 
 /** Deep links: a link stores the tabs it wants (sf.deep.<key>) and announces it; screens that use useDeepTab switch to it. */
