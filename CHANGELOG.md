@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.11.1](https://github.com/gbergara/stackforge/compare/v0.11.0...v0.11.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **company:** before you register, the Company screen only offers the paperwork; your own computer and gear are on Personal → Equipment (fixes [#4](https://github.com/gbergara/stackforge/issues/4)) ([3b15a7b](https://github.com/gbergara/stackforge/commit/3b15a7be75e3bd3173799cd109357f612b6c487e))
+* **hiring:** applicants from very low-wage countries no longer ask for €0 and show 'NaN%' as their chance to accept (fixes [#41](https://github.com/gbergara/stackforge/issues/41)) ([a363eaf](https://github.com/gbergara/stackforge/commit/a363eaffa8b69ae17ccaa2f04c2cc1a0e025b662))
+* **i18n): dates, money and numbers follow the player's language (Intl, CLDR rules:** 08 feb 2002, 1.234 €, 27 k€ in Spanish; English unchanged (fixes [#8](https://github.com/gbergara/stackforge/issues/8)) ([a7b69a8](https://github.com/gbergara/stackforge/commit/a7b69a8b04fcc0fae8026571cb4f29af864ef82f))
+* **landing:** saved games show the player's name, company and game year; older saves read them from the game (fixes [#38](https://github.com/gbergara/stackforge/issues/38)) ([49b3090](https://github.com/gbergara/stackforge/commit/49b3090fdd061c23d996d6d6c3d369bc7f542d02))
+* **life:** rents before 2006 follow the Banco de España gross rental yield on the same national prices, so a 1998 buy-to-let yields about 7% gross, not 9% (fixes [#37](https://github.com/gbergara/stackforge/issues/37)) ([abbcec7](https://github.com/gbergara/stackforge/commit/abbcec755fbf5e46b60533883cd17bbb516b5471))
+
 ## [0.11.0](https://github.com/gbergara/stackforge/compare/v0.10.1...v0.11.0) (2026-12-23)
 
 ### ✨ Features
