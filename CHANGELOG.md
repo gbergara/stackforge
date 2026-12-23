@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.13.0](https://github.com/gbergara/stackforge/compare/v0.12.0...v0.13.0) (2026-12-23)
+
+### ✨ Features
+
+* **finance:** choose your bank for the personal and the business account: real Spanish banks with their founding, merger and rename years (BBV → BBVA, la Caixa → CaixaBank, Bankia, Popular → Santander), online and mobile banks from their launch, fees and overdraft rates by bank; with a Finance team, Finance runs the business banking (fixes [#15](https://github.com/gbergara/stackforge/issues/15)) ([66ff1fb](https://github.com/gbergara/stackforge/commit/66ff1fb249e954540bfa1e2696559b24cb01e4dd))
+
 ## [0.12.0](https://github.com/gbergara/stackforge/compare/v0.11.1...v0.12.0) (2026-12-23)
 
 ### ✨ Features
