@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.32.1](https://github.com/gbergara/stackforge/compare/v0.32.0...v0.32.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **products:** you or any developer can keep a product running and move its hosting, more slowly than an ops engineer (fixes [#101](https://github.com/gbergara/stackforge/issues/101)) ([a878aa8](https://github.com/gbergara/stackforge/commit/a878aa88b023f3528077b18a400db3191f8ad122))
+
 ## [0.32.0](https://github.com/gbergara/stackforge/compare/v0.31.1...v0.32.0) (2026-12-23)
 
 ### ✨ Features
