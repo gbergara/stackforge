@@ -1,10 +1,11 @@
+import { registerNow } from "../src/engine/incorporation";
 // Builds a 2021 company with staff in several countries, for screenshots of Company → Employment.
 import { writeFileSync } from "fs";
 import { act, newGame, tick, serialize } from "../src/engine/index";
 import { makePerson, genApp } from "../src/engine/hiring";
 import { veteran } from "../src/engine/state";
 const s = veteran(newGame(5, "bcn", "Ane Etxeberria"));
-s.savings += 2000; act(s, { t: "register", name: "Halfbyte Labs", form: "llc" }); s.cash = 640000; act(s, { t: "bank" }); act(s, { t: "cowork" }); act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
+s.savings += 2000; registerNow(s, "Halfbyte Labs", "llc"); s.cash = 640000; act(s, { t: "bank" }); act(s, { t: "cowork" }); act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
 s.day = 365 * 23 + 140;
 const P: [string, string, string, "employee" | "eor" | "contractor" | "freelance", string?, number?][] = [
   ["Laura Gómez", "ES", "backend", "employee"], ["Marc Puig", "ES", "designer", "employee"], ["Nerea Uribe", "ES", "recruiter", "employee"],

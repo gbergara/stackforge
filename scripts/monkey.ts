@@ -1,3 +1,4 @@
+import { registerNow } from "../src/engine/incorporation";
 import { listCompany, marketCap } from "../src/engine/market";
 import { providerById } from "../src/engine/employment";
 import { usedPCs } from "../src/engine/gear";
@@ -85,7 +86,7 @@ const dumps: string[] = [];
 for (const seed of seeds) {
   R = seed * 7919;
   const s: GameState = FRESH ? newGame(seed, process.env.CITY) : veteran(newGame(seed, process.env.CITY));
-  if (!FRESH) { s.savings += 3000; act(s, { t: "register", name: "Monkey", form: "llc" }); s.cash = 300000; act(s, { t: "bank" }); act(s, { t: "cowork" }); }
+  if (!FRESH) { s.savings += 3000; registerNow(s, "Monkey", "llc"); s.cash = 300000; act(s, { t: "bank" }); act(s, { t: "cowork" }); }
   if (!FRESH && s.offices[0]) s.offices[0].desks = Math.max(s.offices[0].desks, 8); // the setup's 6 hires need desks
   for (let i = 0; i < (FRESH ? 0 : 6); i++) { const p = makePerson(s, { name: `M${i} Y`, cc: ["ES", "PL", "EE"][i % 3], sk: [50, 40, 40, 50], techs: ["PHP", "MySQL"], trait: "Calm" }, ROLES[i] as never, 2000); p.hired = s.day - 200; s.people.push(p); s.teams[0].members.push(p.id); }
   const counts: Record<string, number> = {};

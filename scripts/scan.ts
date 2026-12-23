@@ -1,3 +1,4 @@
+import { registerNow } from "../src/engine/incorporation";
 import { ranking, worldRevenue, fmtRev, fmtRank, stageOf } from "../src/engine/ranking";
 import { shares } from "../src/engine/rivals";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
@@ -29,7 +30,7 @@ function checks(s: GameState): string[] {
 const issues = new Map<string, number>();
 for (const seed of (process.argv[2] ? process.argv[2].split(",").map(Number) : [1, 2, 3, 7, 11, 42])) {
   const s: GameState = veteran(newGame(seed));
-  s.savings += 2000; act(s, { t: "register", name: "Scan", form: "llc" }); s.cash = 250000; act(s, { t: "bank" }); act(s, { t: "cowork" }); act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
+  s.savings += 2000; registerNow(s, "Scan", "llc"); s.cash = 250000; act(s, { t: "bank" }); act(s, { t: "cowork" }); act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
   act(s, { t: "newTeam", name: "Clients" } as never);
   for (let i = 0; i < 7; i++) { const p = makePerson(s, { name: `N${i} X`, cc: i % 3 ? "ES" : "PL", sk: [40 + i * 5, 30, 30, 40], techs: ["PHP", "MySQL", "HTML/CSS", "JavaScript", "Linux"], trait: "Calm" }, ROLES[i] as never, 2200); p.hired = s.day - 200; s.people.push(p); s.teams[i < 5 ? 0 : 1].members.push(p.id); }
   if (s.teams[1]) act(s, { t: "teamFocus", team: s.teams[1].id, clients: true });

@@ -1,4 +1,6 @@
 import { CompanyRecord } from "./Record";
+import { incSteps, incTotal } from "../../engine/incorporation";
+import { dateStr } from "../../engine/core";
 import { tr, perLang } from "../../i18n";
 import { AllHands } from "./AllHands";
 import { GearPic } from "../pics";
@@ -129,6 +131,16 @@ function TaxBox({ s }: { s: GameState }) {
 /** [M44] output multiplier of a machine at relative speed v (Doherty & Thadani 1982). */
 const pcM = (v: number) => Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v)));
 const pcOut = (v: number) => { const m = Math.round((Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v))) - 1) * 100); return m === 0 ? "±0%" : `${m > 0 ? "+" : "−"}${Math.abs(m)}%`; };
+/** [M145] the registration under way, as a checklist with dates */
+function IncorpList({ s }: { s: GameState }) {
+  const p = s.incorp!; let t = p.start;
+  return <div className="stack" style={{ padding: "0 0 12px 38px", gap: 8 }} aria-live="polite">
+    <b>{p.conv ? tr("Changing {{name}}'s legal form", { name: p.name }) : tr("Registering {{name}}", { name: p.name })} · {tr(FORMS.find((f) => f.id === p.form)!.l)}</b>
+    <ol className="tline">{p.steps.map((st, i) => { const from = st.start ?? t, due = from + st.days; t = st.done ?? due; const cur = st.done == null && (i === 0 || p.steps[i - 1].done != null);
+      return <li key={st.id}><b>{st.done != null ? `✓ ${dateStr(s, st.done)}` : cur ? tr("In progress · until {{d}}", { d: dateStr(s, due) }) : tr("Expected {{d}}", { d: dateStr(s, due) })}</b><span>{st.l}{st.fee ? ` · ${fmt$(st.fee)}` : ""}</span></li>; })}</ol>
+    <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => dispatch({ t: "cancelRegister" })}>{tr("Cancel registration")}</button>
+  </div>;
+}
 export function Company({ s, go }: Props) {
   const [tab0, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "countries" | "lead" | "subs" | "allhands" | "employment">("company", s.company ? "offices" : "paper");
   const tab = s.company ? tab0 : "paper";
@@ -145,7 +157,7 @@ export function Company({ s, go }: Props) {
         <Step done={!!s.company} title={s.company ? `${s.company.name} · ${FORMS[fi].l}` : tr("Register a business")}>
           <TaxBox s={s} />
           <div className="field"><label htmlFor="cname">{tr("Company name")}</label><input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} /></div></Step>
-        <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => i <= fi ? null : <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={fundsOf(s) < f.cost} title={fundsOf(s) < f.cost ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(f.cost), v1: fmt$(fundsOf(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id })}><span><b>{s.company ? tr("Convert to ") : ""}{f.l}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{f.note}</span></span><span className="num">{fmt$(f.cost)}</span></button>)}</div>
+        {s.incorp ? <IncorpList s={s} /> : <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => { if (i <= fi) return null; const st = incSteps(s, f.id), { days, fee } = incTotal(st); return <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={fundsOf(s) < fee} title={fundsOf(s) < fee ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(fundsOf(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id })}><span><b>{s.company ? tr("Convert to ") : ""}{tr(f.l)}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{tr(f.note)}</span><br /><span className="small" style={{ fontWeight: 400 }}>{days ? tr("{{n}} steps · about {{d}} days", { n: st.length, d: days }) : tr("Same day")}</span></span><span className="num">{fmt$(fee)}</span></button>; })}</div>}
         {s.company && <span className="small mute" style={{ padding: "0 0 10px 38px" }}>{tr("Social security (RETA): {{v0}}/month{{v1}}.", { v0: fmt$(cuota(s)), v1: s.regDay != null && cuota(s) < fullCuota(y0(s)) ? tr(", flat rate until {{v0}} more months", { v0: Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30) }) : "" })}</span>}
         <Step done={s.bank} title={tr("Open a business bank account")}><span className="mute small">{tr("Clients trust company invoices: gigs pay 10% more.{{v0}}", { v0: s.company && s.cash < 100 ? tr(" Your new business starts with €0: move money in from Personal → Bank account.") : "" })}</span><button className="btn sm" disabled={!s.company} onClick={() => dispatch({ t: "bank" })}>{tr("Open account")}</button></Step>
         <Step done={s.layout !== "home"} title={tr("Rent coworking desks")}><span className="mute small">{tr("Desks by the month. See the Offices tab for listings.")}</span><button className="btn sm" disabled={!s.bank} onClick={() => dispatch({ t: "cowork" })}>{tr("Rent a desk")}</button></Step>

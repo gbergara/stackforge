@@ -2,7 +2,7 @@ import { numLoc } from "../../engine/core";
 // [M141] Company → Company record: your business as the registry has it, drawn as its founding certificate.
 import { tr } from "../../i18n";
 import type { GameState } from "../../engine";
-import { year } from "../../engine";
+import { year, fmt$ } from "../../engine";
 import { dateStr } from "../../engine/core";
 import { companyRecord, type Capital } from "../../engine/registry";
 import { countryOf, at } from "../../engine/data/countries";
@@ -57,7 +57,9 @@ export function CompanyRecord({ s }: { s: GameState }) {
     <div className="stack" style={{ gap: 16 }}>
       <div className="card"><h3>{tr("History")}</h3>
         <ol className="tline">{r.hist.map((h, i) => <li key={i}><b>{dateStr(s, h.day)}</b><span>{i === 0 ? tr("Registered as {{f}}", { f: h.formName }) : tr("Became a {{f}}", { f: h.formName })}</span></li>)}
-          {s.bank && <li><b>{tr("Business account")}</b><span>{tr("Opened")}</span></li>}</ol></div>
+          {s.bank && <li><b>{tr("Business account")}</b><span>{tr("Opened")}</span></li>}</ol>
+        {(s.company?.steps?.length ?? 0) > 1 && <details className="small" style={{ marginTop: 10 }}><summary>{tr("How it was registered: {{n}} steps, {{v}} in fees", { n: s.company!.steps!.length, v: fmt$(s.company!.steps!.reduce((a, x) => a + x.fee, 0)) })}</summary>
+          <ul className="small mute">{s.company!.steps!.map((x, i) => <li key={i}>{dateStr(s, x.day)} · {x.l}{x.fee ? ` · ${fmt$(x.fee)}` : ""}</li>)}</ul></details>}</div>
       <div className="card"><h3>{tr("Registered in {{country}}", { country })}</h3>
         <dl className="kv">
           <div><dt>{tr("Corporate tax")}</dt><dd className="num">{at(c.cit, y)}%{c.distributed?.(y) ? tr(", only on profits paid out") : ""}</dd></div>

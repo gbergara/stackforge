@@ -1,3 +1,4 @@
+import { registerNow } from "./incorporation";
 import { describe, expect, it } from "vitest";
 import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
 import { veteran } from "./state";
@@ -14,7 +15,7 @@ const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed,
 const days = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tick(s); };
 function company(s: GameState) {
   s.savings += 2000;
-  act(s, { t: "register", name: "Testco", form: "llc" });
+  registerNow(s, "Testco", "llc");
   s.cash = 200000;
   act(s, { t: "bank" });
   act(s, { t: "cowork" });

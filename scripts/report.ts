@@ -1,3 +1,4 @@
+import { registerNow } from "../src/engine/incorporation";
 // Plays the game from zero with two simple strategies over several seeds and writes the results as JSON
 // for the playthrough report page. Usage: npx vite-node scripts/report.ts [years] [seeds]
 import { writeFileSync } from "fs";
@@ -36,7 +37,7 @@ function play(seed: number, strat: "solo" | "grow" | "job"): Run {
       const r = act(s, { t: "newProduct", name: "Ledgerly", cat: "saas", model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing", "Reports"], team: "t0" } as never);
       built = s.products.length > 0; if (built) ev("product", "Started building Ledgerly, an invoicing app"); else if (d % 90 === 0) ev("note", `Couldn't start a product: ${r}`);
     }
-    if (!employed && !s.company && s.gigsDone >= 3 && s.savings > 1500) { act(s, { t: "register", name: grow ? "Growco" : "Soloco", form: "llc" }); act(s, { t: "bank" }); ev("company", "Registered a company and opened a business account"); }
+    if (!employed && !s.company && s.gigsDone >= 3 && s.savings > 1500) { registerNow(s, grow ? "Growco" : "Soloco", "llc"); act(s, { t: "bank" }); ev("company", "Registered a company and opened a business account"); }
     const p = s.products[0];
     if (p?.stage === "beta" && s.day - (p.betaDay ?? 0) > 45) { act(s, { t: "launch", id: p.id }); ev("launch", "Launched Ledgerly"); }
     if (s.jobOffer && !employed) act(s, { t: "declineJob" });

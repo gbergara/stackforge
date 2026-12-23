@@ -244,7 +244,9 @@ export interface GameState {
   /** past years: the budget you set and what was really spent, per line (monthly averages) */
   budgetHist?: { y: number; lines: Record<string, number>; actual: Record<string, number>; months: number; by?: string; method?: string }[];
   review?: { y: number; budget: number; done?: boolean; day?: number; n?: number; cost?: number };
-  company: { name: string; form: "sole" | "llc" | "corp"; founded: number; /** [M141] registered in (country, city, day) and each form change */ cc?: string; city?: string; regDay?: number; hist?: { day: number; form: "sole" | "llc" | "corp" }[] } | null;
+  company: { name: string; form: "sole" | "llc" | "corp"; founded: number; /** [M141] registered in (country, city, day) and each form change */ cc?: string; city?: string; regDay?: number; hist?: { day: number; form: "sole" | "llc" | "corp" }[]; /** [M145] the registration steps, done */ steps?: { l: string; day: number; fee: number }[] } | null;
+  /** [M145] a registration (or change of legal form) under way */
+  incorp?: import("./incorporation").Incorp;
   bank: boolean; layout: "home" | "cowork" | "office";
   people: Person[]; teams: Team[]; jobs: JobPost[]; inbound: Inbound[];
   products: Product[];

@@ -1,10 +1,11 @@
+import { registerNow } from "../src/engine/incorporation";
 // Builds a sample state with a listed company and index funds, for screenshots of Finance → Markets.
 import { writeFileSync } from "fs";
 import { act, newGame, tick, serialize } from "../src/engine";
 import { listCompany, fundamental } from "../src/engine/market";
 const s = newGame(5, undefined, "Ane", 1998);
 act(s, { t: "buyUsed", id: "beige" });
-act(s, { t: "register", name: "Halfbyte Labs", form: "corp" } as never); act(s, { t: "bank" });
+registerNow(s, "Halfbyte Labs", "corp"); act(s, { t: "bank" });
 for (let i = 0; i < 365 * 3; i++) { if (s.cash < 5000) s.cash = 20000; tick(s); } // keep this sample company alive
 s.cap = [{ n: "You", pct: 52, color: "#a98bff" }, { n: "Seedcamp", pct: 18, color: "#5ad49a" }, { n: "Public shareholders", pct: 30, color: "#ff8f6b" }];
 s.cash = 40e6; s.savings = 50000;

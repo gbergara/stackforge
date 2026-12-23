@@ -1,3 +1,4 @@
+import { registerNow } from "../src/engine/incorporation";
 // Scale test: a 300-person company for a year. Timing and invariants at the size real players reach. Bug hunting only.
 import { act, newGame, tick } from "../src/engine";
 import { veteran } from "../src/engine/state";
@@ -5,7 +6,7 @@ import { makePerson } from "../src/engine/hiring";
 import { createProduct } from "../src/engine/products";
 import { desksUsed, officeCap } from "../src/engine/offices";
 const s = veteran(newGame(+(process.argv[2] ?? 77)));
-s.savings += 3000; act(s, { t: "register", name: "Scale", form: "llc" }); s.cash = 5e7; act(s, { t: "bank" });
+s.savings += 3000; registerNow(s, "Scale", "llc"); s.cash = 5e7; act(s, { t: "bank" });
 const l = { id: "big", city: "bcn", kind: "office", name: "Big HQ", m2: 4000, desks: 400, rent: 40000, cond: 80, expires: 1e9 } as never;
 s.officeMarket.push(l); act(s, { t: "leaseOffice", id: "big" });
 const ROLES = ["backend", "frontend", "fullstack", "support", "support", "marketer", "sales", "ops", "qa", "designer", "accountant", "recruiter"] as const;

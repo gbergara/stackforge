@@ -128,3 +128,10 @@ export function recordRegistration(s: GameState) {
   (c.hist ??= []);
   if (c.hist[c.hist.length - 1]?.form !== c.form) c.hist.push({ day: s.day, form: c.form as Form });
 }
+
+/** [M145] what the incorporation steps need to know about a country's registry in a year */
+export function regInfo(cc: string, form: Form, y: number, city: string) {
+  const r = REG[cc] ?? GENERIC, cityL = cityById(city)?.l ?? city;
+  return { known: cc in REG, registry: (form === "sole" ? r.soleRegistry : r.registry).replace("{city}", cityL), deed: r.deed,
+    notary: form !== "sole" && at(r.notary, y), capital: form === "sole" ? null : at(r.cap[form], y), formName: r.forms[form] };
+}

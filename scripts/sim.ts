@@ -1,3 +1,4 @@
+import { registerNow } from "../src/engine/incorporation";
 // Headless playthrough with a simple policy, printing a yearly report. Usage: npm run sim -- [seed] [years]
 import { act, newGame, tick, fmt$, dateStr, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
@@ -16,7 +17,7 @@ for (let d = 0; d < years * 365; d++) {
     if (ok) log(`take gig ${ok.title} ${fmt$(gigPayFor(s, ok))} ${act(s, { t: "takeOffer", id: ok.id, team: "t0", share: built ? 0.7 : 1 })}`);
   }
   if (!built && (s.company ? s.cash : s.savings) > 4000) { act(s, { t: "newProduct", name: "Ledgerly", cat: "saas", model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing", "Reports"], team: "t0" }); built = true; log("start product"); }
-  if (!s.company && s.gigsDone >= 3 && s.savings > 1500) { act(s, { t: "register", name: "Simco", form: "llc" }); act(s, { t: "bank" }); log("registered"); }
+  if (!s.company && s.gigsDone >= 3 && s.savings > 1500) { registerNow(s, "Simco", "llc"); act(s, { t: "bank" }); log("registered"); }
   const p = s.products[0];
   if (p?.stage === "beta" && s.day - (p.betaDay ?? 0) > 45) { act(s, { t: "launch", id: p.id }); log("launched"); }
   if (s.jobOffer) log(`JOB OFFER from ${s.jobOffer.client} ${fmt$(s.jobOffer.salary)} → declined`), act(s, { t: "declineJob" });

@@ -1,4 +1,6 @@
+import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
+import { incSteps, incTotal } from "./incorporation";
 import { CITIES } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
@@ -23,7 +25,7 @@ const days = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tick(s);
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function company(s: GameState, cash = 300000) {
   s.savings += 2000;
-  act(s, { t: "register", name: "Testco", form: "llc" });
+  registerNow(s, "Testco", "llc");
   s.cash = cash;
   act(s, { t: "bank" });
   act(s, { t: "cowork" });
@@ -57,7 +59,7 @@ function autoplay(s: GameState) {
     const o = s.offers.filter((x) => teamMeetsBar(s, "t0", x).ok && (x.kind === "gig" || s.company)).sort((a, b) => gigPayFor(s, b) - gigPayFor(s, a))[0];
     if (o) act(s, { t: "takeOffer", id: o.id, team: "t0", share: s.products.length ? 0.6 : 1 });
   }
-  if (!s.company && s.gigsDone >= 3 && s.cash + s.savings > 1500) { act(s, { t: "register", name: "Auto", form: "llc" }); act(s, { t: "bank" }); }
+  if (!s.company && s.gigsDone >= 3 && s.cash + s.savings > 1500) { registerNow(s, "Auto", "llc"); act(s, { t: "bank" }); }
   if (s.company && s.savings > 800) act(s, { t: "invest", amt: s.savings - 500 });
   if (!s.products.length && s.cash > 4000) act(s, { t: "newProduct", name: "Auto", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" });
   const p = s.products[0];
@@ -700,7 +702,7 @@ describe("down payment", () => {
 
 import { makeListing, officeCap, rentM2, officesMonthly, subletIncome, occupants } from "./offices";
 describe("office market", () => {
-  const co = (seed: number) => { const s = newGame98(seed); s.savings += 2000; act(s, { t: "register", name: "Co", form: "llc" }); act(s, { t: "bank" }); s.cash = 500000; return s; };
+  const co = (seed: number) => { const s = newGame98(seed); s.savings += 2000; registerNow(s, "Co", "llc"); act(s, { t: "bank" }); s.cash = 500000; return s; };
   it("listings appear over time, with local prices that follow the market", () => {
     const s = co(130);
     for (let i = 0; i < 60; i++) tick(s);
@@ -1374,7 +1376,7 @@ describe("venture funding", () => {
   it("an SL with a product can pitch angels; accepting dilutes you and adds cash", () => {
     let got = 0;
     for (let k = 0; k < 20; k++) {
-      const s = newGame98(1000 + k); act(s, { t: "register", name: "Me", form: "llc" }); s.cash = 1000;
+      const s = newGame98(1000 + k); registerNow(s, "Me", "llc"); s.cash = 1000;
       createProduct(s, { name: "Vent", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
       s.day += 365; // 1999: hot market
       act(s, { t: "pitch" });
@@ -1393,7 +1395,7 @@ describe("venture funding", () => {
 describe("countries", () => {
   it("employer social security follows the office's country, and Estonia doesn't tax kept profits", async () => {
     const { employerSS, corporateTax } = await import("./ledger");
-    const s = newGame98(1100); act(s, { t: "register", name: "Me", form: "llc" });
+    const s = newGame98(1100); registerNow(s, "Me", "llc");
     const p = { ...JSON.parse(JSON.stringify(s.people[0])), id: "u1", founder: false, office: undefined };
     expect(employerSS(s, p)).toBeCloseTo(0.3);
     s.offices.push({ id: "oT", city: "tll" } as never); s.hq = "oT";
@@ -1500,7 +1502,7 @@ describe("contractors, executives and feature versions", () => {
     expect(postTitle("accountant", 5, true)).toBe("CFO");
     expect(mgrTitle("backend", 5)).toBe("CTO");
     const s = newGame98(1501); s.cash = 1e6;
-    act(s, { t: "register", name: "X", form: "llc" } as never); s.bank = true; s.cash = 1e6;
+    registerNow(s, "X", "llc"); s.bank = true; s.cash = 1e6;
     s.offices = [{ id: "a", city: "bcn", kind: "cowork", name: "A", m2: 50, desks: 10, cond: 70, own: false, rent: 100, value: 0, deposit: 0, since: 0 } as never]; s.hq = "a";
     const m = act(s, { t: "postJob", role: "accountant", lvl: 5, sal: 9000, remote: "onsite", lang: "", chan: "board", team: "", mgr: true });
     const j = s.jobs[0];
@@ -1523,7 +1525,7 @@ describe("contractors, executives and feature versions", () => {
 });
 describe("ending a product", () => {
   it("selling brings an offer that pays out and frees the team; shutting down closes it after 30 days", () => {
-    const s = newGame98(1600); act(s, { t: "register", name: "X", form: "llc" } as never); s.bank = true; s.cash = 1e5;
+    const s = newGame98(1600); registerNow(s, "X", "llc"); s.bank = true; s.cash = 1e5;
     const a = createProduct(s, { name: "Keep", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
     const b = createProduct(s, { name: "Sell", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
     const c = createProduct(s, { name: "Close", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -1557,7 +1559,7 @@ describe("housing listings and office mortgages", () => {
     expect(s.homeMarket!.some((l) => l.id === r.id)).toBe(false);
   });
   it("you can only work in the office if you live in its city", async () => {
-    const s = newGame98(1701); act(s, { t: "register", name: "X", form: "llc" } as never); s.bank = true; s.cash = 1e5;
+    const s = newGame98(1701); registerNow(s, "X", "llc"); s.bank = true; s.cash = 1e5;
     s.offices = [{ id: "a", city: "tll", kind: "cowork", name: "Hub", m2: 30, desks: 3, cond: 70, own: false, rent: 90, value: 0, deposit: 0, since: 0 } as never]; s.hq = "a";
     const me = s.people.find((p) => p.founder)!; me.mode = "remote";
     expect(act(s, { t: "workMode", id: me.id, mode: "onsite" })).toMatch(/none of your offices/);
@@ -1565,7 +1567,7 @@ describe("housing listings and office mortgages", () => {
     expect(act(s, { t: "workMode", id: me.id, mode: "onsite" })).toMatch(/every day/);
   });
   it("an office mortgage can be paid early: shorter term keeps the payment", () => {
-    const s = newGame98(1702); act(s, { t: "register", name: "X", form: "llc" } as never); s.bank = true; s.cash = 4e5;
+    const s = newGame98(1702); registerNow(s, "X", "llc"); s.bank = true; s.cash = 4e5;
     s.offices = [{ id: "a", city: "bcn", kind: "office", name: "Loft", m2: 100, desks: 10, cond: 70, own: true, rent: 0, value: 300000, deposit: 0, since: 0, loan: { bal: 200000, rate: 0.04, pay: 1212, left: 240, months: 240 } } as never]; s.hq = "a";
     const o = s.offices[0];
     act(s, { t: "payOfficeLoan", office: "a", amt: 50000, mode: "term" });
@@ -4797,7 +4799,7 @@ describe("[M134] stock markets", () => {
   });
   it("an IPO lists you on your home exchange; results move the price; the lock-up, buybacks, offerings and dividends work", () => {
     const s = newGame(22, undefined, undefined, 1998);
-    act(s, { t: "register", name: "Listco", form: "corp" } as never); act(s, { t: "bank" });
+    registerNow(s, "Listco", "corp"); act(s, { t: "bank" });
     s.cap = [{ n: "You", pct: 60, color: "#fff" }, { n: "Fund", pct: 40, color: "#000" }];
     s.termSheet = { k: "ipo", l: "IPO", by: "The stock exchange", inv: 150e6, pre: 850e6, expires: s.day + 14, countered: false };
     s.rounds = ["angel", "seed", "A", "B", "C"].map((k) => ({ k, l: k, day: 0, inv: 1, pre: 1, by: "x" }));
@@ -4864,13 +4866,13 @@ describe("[M141] the company record", () => {
     const s = newGame98(141);
     s.cash = 5000; s.savings = 5000;
     expect(companyRecord(s)).toBeNull();
-    act(s, { t: "register", name: "Testco", form: "llc" });
+    registerNow(s, "Testco", "llc");
     const r = companyRecord(s)!;
     expect(s.company?.cc).toBe("ES"); expect(s.company?.regDay).toBe(s.day);
     expect(r.formName).toMatch(/S\.L\./); expect(r.registry).toMatch(/^Registro Mercantil de /);
     expect(r.capital).toEqual({ amt: 500000, cur: "ESP", eur: 3005.06 }); // Ley 2/1995, in pesetas in 1998
     expect(r.id).toMatch(/^B\d{8}$/); expect(r.notary).toBe(true);
-    s.day += 365 * 13; s.cash = 99999; act(s, { t: "register", name: "Testco", form: "corp" });
+    s.day += 365 * 13; s.cash = 99999; registerNow(s, "Testco", "corp");
     const r2 = companyRecord(s)!;
     expect(r2.hist.map((h) => h.form)).toEqual(["llc", "corp"]);
     expect(r2.capital).toEqual({ amt: 60000, cur: "EUR" }); // Ley de Sociedades de Capital (2010)
@@ -4904,5 +4906,32 @@ describe("[M144] low-wage countries never ask for €0 (fixes #41)", () => {
     const j = s.jobs[0]; (j as { from?: string }).from = "ET";
     for (let i = 0; i < 20; i++) { const a = genApp(s, j); expect(a.ask).toBeGreaterThan(0); const p = acceptP(s, a, a.ask, j.remote); expect(Number.isFinite(p)).toBe(true); }
     const a = genApp(s, j); expect(acceptP(s, a, 0, j.remote)).toBe(0);
+  });
+});
+
+describe("[M145] registering a company is a process (fixes #14)", () => {
+  it("an S.L. in 1998 Spain takes the real steps over about 45 days; fees come out as each step starts", () => {
+    const s = newGame98(145); s.savings = 5000; const before = s.savings + s.cash;
+    const r = act(s, { t: "register", name: "Stepco", form: "llc" });
+    expect(r).toMatch(/steps/); expect(s.company).toBeNull(); expect(s.incorp?.steps.map((x) => x.id)).toEqual(["name", "bank", "deed", "tax", "itp", "registry", "ss"]);
+    const tot = incTotal(s.incorp!.steps);
+    expect(tot.days).toBe(45); expect(tot.fee).toBe(500 + 30); // FORMS cost + 1% of 500.000 pesetas (€3,005)
+    expect(act(s, { t: "register", name: "Again", form: "llc" })).toMatch(/under way/);
+    for (let i = 0; i < 60 && !s.company; i++) tick(s);
+    expect(s.company?.name).toBe("Stepco"); expect(s.incorp).toBeUndefined();
+    expect(s.company?.steps).toHaveLength(7);
+    expect(s.savings + s.cash).toBeLessThan(before - tot.fee + 1e5); // paid (and the rest of life went on)
+    expect(s.feed.some((f) => f.from?.startsWith("Registro Mercantil"))).toBe(true);
+  });
+  it("a sole trader is registered the same day; cancelling keeps the fees spent", () => {
+    const s = newGame98(146); s.savings = 3000;
+    act(s, { t: "register", name: "Solo", form: "sole" }); expect(s.company?.form).toBe("sole");
+    s.cash = 5000; act(s, { t: "register", name: "Solo", form: "llc" }); expect(s.incorp?.conv).toBe(true);
+    expect(s.incorp?.steps.map((x) => x.id)).toEqual(["deed", "registry"]);
+    expect(act(s, { t: "cancelRegister" })).toMatch(/cancelled/); expect(s.incorp).toBeUndefined(); expect(s.company?.form).toBe("sole");
+  });
+  it("Portugal's Empresa na Hora (2005) registers in a day", () => {
+    const s = newGame(147, "lis", undefined, 2006);
+    expect(incTotal(incSteps(s, "llc", "PT")).days).toBe(1);
   });
 });

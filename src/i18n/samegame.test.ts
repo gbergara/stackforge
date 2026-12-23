@@ -1,3 +1,4 @@
+import { registerNow } from "../engine/incorporation";
 // [M139] The engine's messages are translated, but the game itself must not depend on the language.
 import { describe, expect, it } from "vitest";
 import { act, newGame, tick, type GameState } from "../engine";
@@ -7,7 +8,7 @@ import { mailCat } from "../engine/core";
 function play(lang: string) {
   setLang(lang);
   const s: GameState = newGame(7);
-  s.cash = 20000; act(s, { t: "register", name: "Testco", form: "llc" });
+  s.cash = 20000; registerNow(s, "Testco", "llc");
   for (let d = 0; d < 720; d++) { tick(s); if (d % 30 === 0) for (const f of s.feed) if (f.choices?.length && !f.done) act(s, f.choices[0].action); }
   setLang("en");
   return s;
