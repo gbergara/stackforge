@@ -5309,5 +5309,7 @@
  "Before {{date}} the game only kept one-off payments: daily costs, and a product's income and hosting, are listed from then on, so earlier lines have no balance.": "Antes del {{date}} el juego solo guardaba los pagos puntuales: los gastos diarios y los ingresos y el alojamiento de un producto aparecen desde entonces, así que las líneas anteriores no tienen saldo.",
  "balance {{v}}": "saldo {{v}}",
  "Statement: {{month}}": "Extracto: {{month}}",
- "Show older months ({{n}} more)": "Ver meses anteriores ({{n}} más)"
+ "Show older months ({{n}} more)": "Ver meses anteriores ({{n}} más)",
+ "Checking it all works after the switch": "Comprobar que todo funciona tras el cambio",
+ "Copying the site and database, pointing the domain": "Copiar la web y la base de datos, apuntar el dominio"
 }

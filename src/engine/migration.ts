@@ -18,8 +18,28 @@ const KIND: Record<StackGroup, Task["kind"]> = { backend: "Backend", frontend: "
 export const shipped = (p: Product) => p.features.filter((f) => f.status === "done").length;
 /** Person-day points to move one layer. */
 export function migrationSize(p: Product, g: StackGroup) {
+  // [#102] hosting is a rehost ("lift and shift", the cheapest of the migration strategies): copy the files and the
+  // database, point the domain, then a smoke test. It grows a little with the product, not like a rewrite
+  if (g === "host") {
+    const main = Math.round((1.5 + 0.1 * shipped(p)) * 2) / 2;
+    return { main, qa: Math.max(0.5, Math.round(main * 0.3 * 2) / 2) };
+  }
   const main = Math.round((4 + 1.6 * shipped(p)) * W[g] * 2) / 2;
   return { main, qa: Math.max(1.5, Math.round(main * 0.3 * 2) / 2) };
+}
+/** [#102] a hosting move started before the rehost sizing: shrink it to today's size, keeping its progress */
+export function resizeHostMove(p: Product) {
+  const m = p.mig;
+  if (m?.g !== "host" || m.resized) return;
+  const z = migrationSize(p, "host");
+  for (const t of m.tasks) {
+    const want = t.kind === "QA" ? z.qa : z.main;
+    if (t.total > want) {
+      t.done = Math.min(want, (t.done / t.total) * want);
+      t.total = want;
+    }
+  }
+  m.resized = 1;
 }
 export function migrationOptions(s: GameState, p: Product, g: StackGroup) {
   const y = year(s),

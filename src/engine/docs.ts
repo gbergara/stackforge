@@ -730,9 +730,9 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Moving a live product to new technology",
     drives: "Product → Rating & tech: Move",
-    f: "nothing to build or move for their role on a live product: engineers answer tickets (if any wait) and run the servers; designers help marketing\none layer at a time (backend, web frontend, apps, database, hosting)\neffort = (4 + 1.6 × shipped features) × layer weight (backend 1, apps 1, frontend 0.8, database 0.6, hosting 0.4) points, + 30% QA\nengineers split their product time by the priorities: new features, fixing bugs, refactoring and the move (its own slider, default 0.5)\nat switch-over: code quality = new stack's (performance + reliability) × 5 averaged; debt × 0.55 (database × 0.85, hosting unchanged); hidden regressions += 0.5 × features × weight\nrating breakdown: each driver's stars = r̂(x) − r̂(x − term), r̂ = 1 + 4·logistic(x)",
+    f: "nothing to build or move for their role on a live product: engineers answer tickets (if any wait) and run the servers; designers help marketing\none layer at a time (backend, web frontend, apps, database, hosting)\neffort = (4 + 1.6 × shipped features) × layer weight (backend 1, apps 1, frontend 0.8, database 0.6) points, + 30% QA\nhosting is a rehost (lift and shift): 1.5 + 0.1 × shipped features points, + a smoke test (30%, at least half a day)\nengineers split their product time by the priorities: new features, fixing bugs, refactoring and the move (its own slider, default 0.5)\nat switch-over: code quality = new stack's (performance + reliability) × 5 averaged; debt × 0.55 (database × 0.85, hosting unchanged); hidden regressions += 0.5 × features × weight\nrating breakdown: each driver's stars = r̂(x) − r̂(x − term), r̂ = 1 + 4·logistic(x)",
     p: [],
-    ref: "Fowler (2004) Strangler Fig Application; Spolsky (2000) Things You Should Never Do, Part I.",
+    ref: "Fowler (2004) Strangler Fig Application; Spolsky (2000) Things You Should Never Do, Part I; Gartner (2010) the five Rs of cloud migration, and AWS (2016) the six Rs: rehost (lift and shift) is the cheapest.",
   },
   {
     id: "care",

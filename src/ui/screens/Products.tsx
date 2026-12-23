@@ -1185,7 +1185,11 @@ function Tech({ s, p }: { s: GameState; p: Product }) {
             {m.tasks.map((t) => (
               <div key={t.id} className="task small">
                 <span>
-                  {t.kind}
+                  {m.g === "host"
+                    ? t.kind === "QA"
+                      ? tr("Checking it all works after the switch")
+                      : tr("Copying the site and database, pointing the domain")
+                    : t.kind}
                   {t.tech && <span className="dim"> · {t.tech}</span>}
                 </span>
                 <Bar v={(100 * t.done) / t.total} c="var(--info)" />

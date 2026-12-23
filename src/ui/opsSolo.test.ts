@@ -9,6 +9,7 @@ import { createProduct } from "../engine/products";
 import { opsCover } from "../engine/reliability";
 import { paceOn } from "../engine/work";
 import { SIDE } from "../engine/data/people";
+import { migrationSize, resizeHostMove } from "../engine/migration";
 
 const solo = (ops?: number) => {
   const s = newGame(5, "mad", undefined, 1998);
@@ -59,5 +60,22 @@ describe("[#101] doing the operations yourself", () => {
     expect(html).toContain("Needs operations");
     expect(html).toContain("Give it more of your time");
     expect(html).not.toContain("Hire an ops engineer");
+  });
+  it("[#102] a hosting move is a rehost: small, and a move under way from an old save shrinks, keeping its progress", () => {
+    const { s, p } = solo();
+    p.features.forEach((f) => (f.status = "done"));
+    expect(migrationSize(p, "host").main).toBeLessThan(migrationSize(p, "db").main);
+    act(s, { t: "migrate", id: p.id, g: "host", to: "shared" });
+    const t = p.mig!.tasks[0];
+    t.total = 20;
+    t.done = 10;
+    delete p.mig!.resized;
+    resizeHostMove(p);
+    expect(t.total).toBe(migrationSize(p, "host").main);
+    expect(t.done / t.total).toBeCloseTo(0.5);
+    let d = 0;
+    for (; d < 60 && p.mig; d++) tick(s);
+    expect(p.stack.host).toBe("shared");
+    expect(d).toBeLessThan(30);
   });
 });

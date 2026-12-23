@@ -1,4 +1,5 @@
 import { canPay, maxPrice, refPrice } from "./products";
+import { resizeHostMove } from "./migration";
 import { messageFields } from "./feedText";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -225,6 +226,7 @@ export function upgrade(raw: unknown): GameState {
     const tot = t.alloc.reduce((x, y) => x + y.share, 0);
     if (tot > 0.001 && Math.abs(tot - 1) > 0.01) for (const y of t.alloc) y.share /= tot;
   }
+  for (const p of s.products ?? []) resizeHostMove(p); // [#102]
   s.ptx ??= [];
   // an old bug paid you from an empty work account: settle the overdraft from your personal account
   // no business, no business account: fold it into your personal account (an old bug could leave it overdrawn)
