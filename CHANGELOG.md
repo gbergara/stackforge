@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.16.0](https://github.com/gbergara/stackforge/compare/v0.15.0...v0.16.0) (2026-12-23)
+
+### ✨ Features
+
+* **ui:** make Engine a searchable read-only reference (fixes [#7](https://github.com/gbergara/stackforge/issues/7)) ([0b51c3f](https://github.com/gbergara/stackforge/commit/0b51c3f55a9de026dc975968f9416e35eec44e4c))
+
+### 🐛 Fixes
+
+* **work:** keep side project hours on weekends and holidays (fixes [#43](https://github.com/gbergara/stackforge/issues/43)) ([348913c](https://github.com/gbergara/stackforge/commit/348913cffd591dd3160aed3b95fb23e327bbeb2e))
+
 ## [0.15.0](https://github.com/gbergara/stackforge/compare/v0.14.0...v0.15.0) (2026-12-23)
 
 ### ✨ Features
