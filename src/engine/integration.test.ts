@@ -1028,7 +1028,7 @@ describe("net pay", () => {
   });
 });
 import { lets, letLoanFor } from "./property";
-import { usedPCs, noComputer } from "./gear";
+import { usedPCs, noComputer, ergo, kitFor } from "./gear";
 import { gearInYear } from "./data/gear";
 import { gdpAt } from "./macro";
 import { carsNow, odLimit, DEBT_STEPS, personalBan } from "./life";
@@ -4829,5 +4829,20 @@ describe("[M134] stock markets", () => {
     expect(s.port?.nasdaq).toBeUndefined();
     expect(s.savings - before).toBeLessThan(v);
     expect(s.savings - before).toBeGreaterThan(5000);
+  });
+});
+
+describe("[M135] peripherals", () => {
+  it("a keyboard and mouse kit adds ergonomics, old saves default to the box kit, and new hires get the standard kit", () => {
+    const s = newGame(31, undefined, undefined, 1998);
+    const me = s.people[0];
+    delete me.gear.per; // an old save
+    const e0 = ergo(me);
+    s.cash = 5000; s.savings = 5000;
+    act(s, { t: "buyGear", who: me.id, id: "msnat" });
+    expect(me.gear.per).toBe("msnat");
+    expect(ergo(me)).toBe(e0 + 1);
+    act(s, { t: "setKit", cat: "per", id: "msnat" });
+    expect(kitFor(s).per.id).toBe("msnat");
   });
 });

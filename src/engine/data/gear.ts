@@ -1,6 +1,6 @@
 // Real products, available from their launch year until roughly when they left the shops.
 // Prices are approximate launch prices in euros (pre-2002 converted from pesetas / dollars).
-export type GearCat = "pc" | "mon" | "desk" | "chair";
+export type GearCat = "pc" | "mon" | "desk" | "chair" | "per";
 export interface Gear {
   id: string; cat: GearCat; brand: string; name: string; from: number; to: number; price: number;
   /** pc: form factor and class multiplier on the year's compute index */
@@ -96,8 +96,17 @@ export const GEAR: Gear[] = [
   G({ id: "embody", cat: "chair", brand: "Herman Miller", name: "Embody", from: 2008, to: 2030, price: 1700, ergo: 3, note: "A spine-shaped back." }),
   G({ id: "gesture", cat: "chair", brand: "Steelcase", name: "Gesture", from: 2013, to: 2030, price: 1200, ergo: 3, note: "Built for phones and tablets too." }),
   G({ id: "titan", cat: "chair", brand: "Secretlab", name: "Titan", from: 2018, to: 2030, price: 450, ergo: 2, note: "Gaming chair. Comfortable, loud." }),
+  // ---------- [M135] peripherals: keyboard, mouse, and later a headset and webcam ----------
+  G({ id: "nokit", cat: "per", brand: "—", name: "Whatever came in the box", from: 1990, to: 2030, price: 0, ergo: 0, note: "A flat keyboard and a ball mouse that clogs." }),
+  G({ id: "kinesis", cat: "per", brand: "Kinesis", name: "Advantage keyboard", from: 1992, to: 2030, price: 330, ergo: 2, note: "Two scooped key wells. Weird for a week, then wrists stop aching." }),
+  G({ id: "msnat", cat: "per", brand: "Microsoft", name: "Natural Keyboard + IntelliMouse", from: 1996, to: 2002, price: 120, ergo: 1, note: "The split keyboard and the first scroll wheel." }),
+  G({ id: "mx700", cat: "per", brand: "Logitech", name: "Cordless Desktop MX", from: 2002, to: 2007, price: 110, ergo: 1, note: "No more cables. Optical mouse, no ball to clean." }),
+  G({ id: "plt", cat: "per", brand: "Plantronics", name: "Headset + Logitech QuickCam", from: 2004, to: 2012, price: 130, ergo: 1, note: "For Skype calls with clients: a proper mic and a webcam." }),
+  G({ id: "ms4000", cat: "per", brand: "Microsoft", name: "Natural Ergonomic 4000 + mouse", from: 2005, to: 2017, price: 90, ergo: 1, note: "The split keyboard every office had." }),
+  G({ id: "evolve", cat: "per", brand: "Jabra", name: "Evolve 40 + Logitech C920", from: 2013, to: 2030, price: 170, ergo: 1, note: "Noise-cancelling headset and HD webcam for remote meetings." }),
+  G({ id: "mxm", cat: "per", brand: "Logitech", name: "MX Keys + MX Master 3", from: 2019, to: 2030, price: 220, ergo: 2, note: "Quiet keys, a thumb rest and a free-spinning wheel." }),
 ];
-export const gearById = (id: string) => GEAR.find((g) => g.id === id)!;
+export const gearById = (id: string | undefined) => GEAR.find((g) => g.id === (id ?? "nokit")) ?? GEAR.find((g) => g.id === "nokit")!;
 export const gearInYear = (cat: GearCat, yr: number) => GEAR.filter((g) => g.cat === cat && g.from <= yr && g.to >= yr);
 
 export interface Perk { id: string; group: string; name: string; from: number; price: number; monthly: number; morale: number; minLayout: "home" | "cowork" | "office"; note: string }

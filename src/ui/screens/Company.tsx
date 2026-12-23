@@ -24,7 +24,7 @@ import { capacity } from "../../engine/people";
 const fundsOf = (s: import("../../engine").GameState) => (s.company ? s.cash : s.savings);
 import { informalLimit, fullCuota, plana, backBill, cuota, inspectLambda, M347 } from "../../engine/tax";
 
-const CATS: [GearCat, string][] = [["pc", "Computers"], ["mon", "Monitors"], ["desk", "Desks"], ["chair", "Chairs"]];
+const CATS: [GearCat, string][] = [["pc", "Computers"], ["mon", "Monitors"], ["desk", "Desks"], ["chair", "Chairs"], ["per", "Peripherals"]];
 /** [M130] Bars for a piece of gear: price within what's on sale, what it does, and the change against what the people picked use now. */
 function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat, pLo: number, pHi: number): Stat[] {
   const avg = (f: (p: Person) => number) => (ppl.length ? ppl.reduce((t, p) => t + f(p), 0) / ppl.length : 0);
@@ -66,14 +66,14 @@ function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
         <td><div className="who"><Av p={p} /><b>{p.founder ? "You" : p.name}</b></div></td>
         <td className="small">{c.brand} {c.name}<div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>speed {Math.round(pcSpeed(s, p.gear.pc) * 100)}% of a new machine · {pcOut(pcSpeed(s, p.gear.pc))} output</div></td>
         <td className="small">{p.gear.monN > 1 ? `${p.gear.monN} × ` : ""}{m.brand} {m.name}</td>
-        <td className="small">{gearById(p.gear.desk).name} · {gearById(p.gear.chair).name}<div className="dim tiny">ergonomics {ergo(p)}/6</div></td>
+        <td className="small">{gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}<div className="dim tiny">ergonomics {ergo(p)}/8</div></td>
         <td className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}>{gearOutput(s, p) >= 1 ? "+" : ""}{Math.round((gearOutput(s, p) - 1) * 100)}% output</td></tr>; })}
     </tbody></table></div>
     <div className="card stack">
       <div className="row between"><Tabs tabs={CATS} cur={cat} set={setCat} />
         <label className="row small"><span className="mute">Buy for</span><select value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}><option value="all">Everyone ({s.people.length})</option>{s.people.map((p) => <option key={p.id} value={p.id}>{p.founder ? "You" : p.name}</option>)}</select>
           {cat === "mon" && <select value={n} onChange={(e) => setN(+e.target.value)} style={{ width: "auto" }} aria-label="Screens per person"><option value={1}>1 screen each</option><option value={2}>2 screens each</option></select>}</label></div>
-      <div className="gear">{items.map((g) => { const owned = ppl.every((p) => (cat === "mon" ? p.gear.mon === g.id && p.gear.monN === n : p.gear[cat] === g.id)); const count = ppl.filter((p) => (cat === "mon" ? !(p.gear.mon === g.id && p.gear.monN === n) : p.gear[cat] !== g.id)).length; const cost = g.price * (cat === "mon" ? n : 1) * count;
+      <div className="gear">{items.map((g) => { const owned = ppl.every((p) => (cat === "mon" ? p.gear.mon === g.id && p.gear.monN === n : (p.gear[cat] ?? "nokit") === g.id)); const count = ppl.filter((p) => (cat === "mon" ? !(p.gear.mon === g.id && p.gear.monN === n) : p.gear[cat] !== g.id)).length; const cost = g.price * (cat === "mon" ? n : 1) * count;
         return <div key={g.id} className="gitem" aria-current={kit[cat].id === g.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <GearPic g={g} size={72} /><span className="brand2">{g.brand} · {g.from}</span><b>{g.name}</b>
           <span className="small mute gnote" title={g.note}>{g.note}{g.stand ? " Sit/stand." : ""}</span>

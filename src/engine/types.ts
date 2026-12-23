@@ -79,7 +79,7 @@ export interface Person { /** [M120] day a director last moved them */ teamDay?:
   care?: number;
   /** work record since the last promotion: output by kind of work, plus counters */
   rec: Record<string, number>; recSince: number; workDays: number;
-  gear: { pc: string; mon: string; monN: number; desk: string; chair: string };
+  gear: { pc: string; mon: string; monN: number; desk: string; chair: string; per?: string };
   /** day a promotion request was refused, and day they handed in notice */
   refused?: number; notice?: number; /** a replacement was posted while they serve their notice */ replacing?: boolean;
   /** booked holiday, pending request, working days used this year */
@@ -265,7 +265,7 @@ export interface GameState {
   /** [M123] EOR provider accounts: plan, and for annual plans the prepaid seats and renewal day */ eorAcc?: Record<string, { since: number; plan: "monthly" | "annual"; seats?: number; until?: number }>;
   delegate: { employment?: boolean; vacation: boolean; promotions: boolean; headcount: boolean; retention?: boolean; hiring?: boolean; probation?: boolean; budget?: boolean; payreview?: boolean; rebalance?: boolean };
   /** company standard kit for new hires, and office perks owned */
-  kit: { pc?: string; mon?: string; monN?: number; desk?: string; chair?: string }; perks: string[];
+  kit: { pc?: string; mon?: string; monN?: number; desk?: string; chair?: string; per?: string }; perks: string[];
   /** the founder's personal savings (outside the company) */
   savings: number;
   /** movements in your personal account (latest last) */

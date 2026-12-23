@@ -51,6 +51,16 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
       <rect x={38} y={46} width={44} height={8} rx={4} fill={col} />{e >= 1 && <><rect x={34} y={38} width={4} height={10} rx={2} fill="#475569" /><rect x={82} y={38} width={4} height={10} rx={2} fill="#475569" /></>}
       <rect x={58} y={54} width={4} height={12} fill="#94a3b8" /><path d="M60 66 L42 72 M60 66 L78 72 M60 66 L50 74 M60 66 L70 74" stroke="#94a3b8" strokeWidth={2.5} />{[42, 78, 50, 70].map((x, i) => <circle key={i} cx={x} cy={i < 2 ? 73 : 75} r={1.8} fill="#111" />)}</g></Frame>;
   }
+  if (g.cat === "per") { // [M135] keyboard, mouse, headset
+    const e = g.ergo ?? 0, col = e === 0 ? "#d6d3c4" : pick(g.id, ["#1f2937", "#334155", "#3f3f46"]), split = /Natural|Kinesis|Advantage/.test(g.name + g.brand);
+    return <Frame label={g.name} size={size}>
+      {split ? <><rect x={14} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(-8 33 55)" /><rect x={58} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(8 77 55)" /></>
+        : <rect x={14} y={46} width={80} height={20} rx={3} fill={col} />}
+      <path d={`M${split ? 20 : 18} 52 h${split ? 70 : 72} M${split ? 20 : 18} 58 h${split ? 70 : 72}`} stroke="#000" strokeOpacity={0.25} strokeWidth={2} strokeDasharray="4 2" />
+      <rect x={100} y={48} width={12} height={18} rx={6} fill={col} /><rect x={105} y={50} width={2} height={5} rx={1} fill="#94a3b8" />
+      {/Headset|Evolve/.test(g.name) && <><path d="M40 34 a20 20 0 0 1 40 0" stroke="#475569" strokeWidth={4} fill="none" /><rect x={35} y={30} width={8} height={12} rx={3} fill="#334155" /><rect x={77} y={30} width={8} height={12} rx={3} fill="#334155" /></>}
+    </Frame>;
+  }
   // desks
   const e = g.ergo ?? 0, top = g.stand ? 30 : 40, wood = e === 0 ? "#b45309" : pick(g.id, ["#d6c3a1", "#e5e7eb", "#a8a29e", "#78350f"]);
   return <Frame label={g.name} size={size}><rect x={18} y={top} width={84} height={6} rx={2} fill={wood} />

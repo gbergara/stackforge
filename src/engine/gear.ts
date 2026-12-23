@@ -28,7 +28,8 @@ export function monMult(s: GameState, p: Person) {
   return clamp(1 + 0.04 * Math.log2(a / base), 0.94, 1.1);
 }
 /** [M46] Ergonomics: chair and desk lower fatigue build-up and sick days (Amick et al. 2003; Pronk et al. 2012). */
-export const ergo = (p: Person) => (gearById(p.gear.chair).ergo ?? 0) + (gearById(p.gear.desk).ergo ?? 0);
+/** Ergonomics points: chair + desk + peripherals ([M135] a split keyboard and a good mouse count too; Rempel et al. 1999). */
+export const ergo = (p: Person) => (gearById(p.gear.chair).ergo ?? 0) + (gearById(p.gear.desk).ergo ?? 0) + (gearById(p.gear.per).ergo ?? 0);
 export const fatigueMult = (p: Person) => 1 - 0.03 * ergo(p) - (gearById(p.gear.desk).stand ? 0.03 : 0);
 export const sickMult = (p: Person) => 1 - 0.08 * ergo(p);
 /** [M47] Heat and performance (Seppänen et al. 2006): about −2% per °C above 25; July and August without AC ≈ −6%. */
@@ -73,19 +74,19 @@ export function cheapest(cat: GearCat, yr: number) { return gearInYear(cat, yr).
 /** What a new hire gets: the company's standard kit, falling back to the cheapest available. */
 export function kitFor(s: GameState) {
   const yr = year(s), pick = (cat: GearCat) => { const id = s.kit[cat]; const g = id && GEAR.find((x) => x.id === id); return g && g.from <= yr && g.to >= yr ? g : cat === "desk" ? (yr >= 2014 ? GEAR.find((x) => x.id === "bekant")! : GEAR.find((x) => x.id === "galant")!) : cat === "chair" ? GEAR.find((x) => x.id === "basic")! : cheapest(cat, yr); };
-  return { pc: pick("pc"), mon: pick("mon"), desk: pick("desk"), chair: pick("chair") };
+  return { pc: pick("pc"), mon: pick("mon"), desk: pick("desk"), chair: pick("chair"), per: pick("per") };
 }
 export function equipNewHire(s: GameState, p: Person) {
   const k = kitFor(s);
-  p.gear = { pc: k.pc.id, mon: k.mon.id, monN: s.kit.monN ?? 1, desk: k.desk.id, chair: k.chair.id };
-  const cost = k.pc.price + k.mon.price * p.gear.monN + k.desk.price + k.chair.price;
+  p.gear = { pc: k.pc.id, mon: k.mon.id, monN: s.kit.monN ?? 1, desk: k.desk.id, chair: k.chair.id, per: k.per.id };
+  const cost = k.pc.price + k.mon.price * p.gear.monN + k.desk.price + k.chair.price + k.per.price;
   if (cost) spend(s, "Office|Equipment", cost, `${k.pc.brand} ${k.pc.name} and desk setup for ${p.name}`, true);
 }
 export function buyGear(s: GameState, who: string, id: string, n = 1): string {
   const g = GEAR.find((x) => x.id === id);
   if (!g || g.from > year(s) || g.to < year(s)) return "Not in the shops this year.";
   const ppl = who === "all" ? s.people : s.people.filter((p) => p.id === who);
-  const need = ppl.filter((p) => (g.cat === "mon" ? p.gear.mon !== id || p.gear.monN !== n : p.gear[g.cat] !== id));
+  const need = ppl.filter((p) => (g.cat === "mon" ? p.gear.mon !== id || p.gear.monN !== n : (p.gear[g.cat] ?? "nokit") !== id));
   if (!need.length) return "Already have it.";
   const cost = g.price * (g.cat === "mon" ? n : 1) * need.length;
   if (s.cash < cost) return `You need ${fmt$(cost)}.`;
