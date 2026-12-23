@@ -221,6 +221,10 @@ const toDb = (v: string) => {
 export function save(key = SAVE): boolean {
   const data = serialize(S),
     seq = ++saveSeq;
+  if (landingFor === null)
+    try {
+      sessionStorage.setItem("sf.inGame", S.gameId); // [#107] a reload comes back to this game
+    } catch {}
   toFiles(data);
   const tooBig = (n: number) =>
     warn(
@@ -359,8 +363,13 @@ let landingFor: string | null = null,
   hadSave = false;
 export const onLanding = () => landingFor !== null && S?.gameId === landingFor;
 export const landingHasSave = () => hadSave;
+/** [#107] this tab is in a game: a reload (a new version, say) goes straight back to it */
+const IN_GAME = "sf.inGame";
 export function leaveLanding() {
   landingFor = null;
+  try {
+    sessionStorage.setItem(IN_GAME, S.gameId);
+  } catch {}
   emit();
 }
 /** The games you can go back to: one per game in the browser database, else whatever the slots hold. */
@@ -553,7 +562,11 @@ export function boot(onReady: () => void) {
     S = g || newGame();
     hadSave = !fresh;
     // after an update reloads the page (hot snapshot), go straight back into the game
-    if (typeof data.game !== "string" && !/[?&]debug/.test(location.search)) landingFor = S.gameId;
+    let back = false;
+    try {
+      back = !fresh && sessionStorage.getItem(IN_GAME) === S.gameId;
+    } catch {}
+    if (typeof data.game !== "string" && !/[?&]debug/.test(location.search) && !back) landingFor = S.gameId;
     addEventListener("visibilitychange", () => {
       if (document.hidden) save(AUTO);
     });
