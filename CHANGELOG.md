@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.14.0](https://github.com/gbergara/stackforge/compare/v0.13.0...v0.14.0) (2026-12-23)
+
+### ✨ Features
+
+* **finance:** tax paperwork in the country you registered in: its own periodic and yearly returns and deadlines, done by you (losing working days, from the World Bank's time-to-comply hours), by an outside accountant you choose per job (gestoría, Steuerberater, expert-comptable…; local firms, fees and error rates), or by your Finance team; mistakes are fined; an accountant also registers your company faster (fixes [#16](https://github.com/gbergara/stackforge/issues/16)) ([3b6e135](https://github.com/gbergara/stackforge/commit/3b6e135991e6c971ec9c156fb8cc80e7159f2309))
+
+### 🐛 Fixes
+
+* **ranking:** growth shows ±0% instead of −0% ([caa36d2](https://github.com/gbergara/stackforge/commit/caa36d2eafbdecb1edc8241b11f993f7e3978d1b))
+
 ## [0.13.0](https://github.com/gbergara/stackforge/compare/v0.12.0...v0.13.0) (2026-12-23)
 
 ### ✨ Features
