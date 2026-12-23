@@ -8,9 +8,10 @@ import { locale, tr } from "../../i18n/core";
 import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
 import { residenceInfo } from "../../engine/residence";
+import { buyCheck } from "../../engine/buyRules";
 import { dispatch } from "../store";
 import { flag } from "../../engine/data/people";
-import { cityById, homeCityOf } from "../../engine/data/offices";
+import { CITIES, cityById, homeCityOf } from "../../engine/data/offices";
 import type { Continent } from "../../engine/data/atlas/parse";
 import { Chart, Kpi, Pill, Tabs, useDeepTab } from "../kit";
 import { SortableTable } from "../SortableTable";
@@ -306,6 +307,95 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
     </Section>
   );
 }
+/** [#96] the rules for foreigners buying a home there, and what they mean for you */
+export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
+  const city = CITIES.find((c) => c.cc === cc)?.id;
+  if (!city) return null;
+  const rules = buyCheck(s, city, "house").rules.concat(
+      CITIES.filter((c) => c.cc === cc && c.id !== city).flatMap((c) => buyCheck(s, c.id, "house").rules.filter((r) => r.city)),
+    ),
+    who = { foreign: tr("foreigners"), nonres: tr("foreigners living abroad"), nonEea: tr("non-EU citizens") };
+  const status = (type: string, live: boolean) => {
+    const c = buyCheck(s, city, type, live);
+    if (c.ban) return <span className="bad">{tr("not allowed")}</span>;
+    if (c.permit) return c.pending ? tr("permit: waiting") : tr("needs a permit");
+    if (c.held) return <span className="good">{tr("permit held")}</span>;
+    return c.tax ? tr("+{{p}}% tax", { p: Math.round(c.tax * 100) }) : <span className="good">{tr("free to buy")}</span>;
+  };
+  const need = buyCheck(s, city, "house").permit ?? buyCheck(s, city, "house", true).permit;
+  return (
+    <Section
+      title={tr("Buying property")}
+      wide
+      note={tr(
+        "Rules for foreigners buying a home, as they stand this year. A permit to buy is valid for 12 months; fees come from your own account.",
+      )}
+    >
+      {rules.length ? (
+        rules.map((r, i) => (
+          <Row
+            key={i}
+            l={tr(r.name) + (r.city ? ` (${cityById(r.city).l})` : "")}
+            v={
+              (r.effect === "ban"
+                ? tr("banned")
+                : r.effect === "permit"
+                  ? tr("permit needed")
+                  : tr("+{{p}}% tax", { p: Math.round((r.rate ?? 0) * 100) })) +
+              " · " +
+              who[r.who] +
+              (r.what === "house" ? " · " + tr("houses with land") : "")
+            }
+          />
+        ))
+      ) : (
+        <Row l={tr("Foreign buyers")} v={tr("no restrictions")} />
+      )}
+      {cc !== residenceInfo(s, cc).citizen && (
+        <div className="scroll">
+          <table className="table">
+            <caption className="sr-only">{tr("What you can buy")}</caption>
+            <thead>
+              <tr>
+                <th>{tr("You")}</th>
+                <th>{tr("A flat")}</th>
+                <th>{tr("A house with land")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{tr("To live in")}</td>
+                <td>{status("flat", true)}</td>
+                <td>{status("house", true)}</td>
+              </tr>
+              <tr>
+                <td>{tr("To let")}</td>
+                <td>{status("flat", false)}</td>
+                <td>{status("house", false)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+      {need?.permit && !buyCheck(s, city, "house").pending && (
+        <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
+          <span>
+            {tr("{{name}}: {{fee}} · {{a}}–{{b}} days · {{p}}% refused", {
+              name: tr(need.permit.name),
+              fee: m(need.permit.fee),
+              a: need.permit.days[0],
+              b: need.permit.days[1],
+              p: Math.round(need.permit.refuse * 100),
+            })}
+          </span>
+          <button className="btn sm" onClick={() => dispatch({ t: "applyBuyPermit", cc })}>
+            {tr("Apply")}
+          </button>
+        </div>
+      )}
+    </Section>
+  );
+}
 function Row({ l, v }: { l: ReactNode; v: ReactNode }) {
   return (
     <div className="row between small">
@@ -534,6 +624,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           {!f.permits.routes.length && <Row l={tr("Routes")} v={tr("no permit needed")} />}
         </Section>
         <MoveThere s={s} cc={cc} m={m} />
+        <BuyThere s={s} cc={cc} m={m} />
       </div>
       <Section
         title={tr("Offices and pay by city")}

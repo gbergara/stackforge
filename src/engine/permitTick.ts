@@ -9,6 +9,7 @@ import { completeMove } from "./relocation";
 import { accession, ymd } from "./permits";
 import { logCareer } from "./people";
 import { decideResidence } from "./residence";
+import { decideBuyPermit } from "./buyRules";
 
 export function permitTick(s: GameState) {
   const today = ymd(s);
@@ -33,6 +34,10 @@ export function permitTick(s: GameState) {
   for (const pm of due) {
     const country = CNAME[pm.dest] ?? pm.dest,
       route = { key: pm.routeName };
+    if (pm.kind === "prop") {
+      decideBuyPermit(s, pm, r.chance(1 - pm.refuse));
+      continue;
+    }
     if (pm.kind === "stay") {
       decideResidence(s, pm, r.chance(1 - pm.refuse));
       continue;

@@ -7,6 +7,8 @@ import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, uid, year } from "./core";
 import { HOMES } from "./data/life";
 import { homeValue } from "./valuation";
+import { HOME_CITY } from "./data/offices";
+import { buyBlock, buyTax } from "./buyRules";
 import { annuity, income, mortRate, personal, personalBan, priceOf, rentOf } from "./life";
 
 export interface Property {
@@ -101,14 +103,20 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
   const h = HOMES.find((x) => x.id === type);
   if (!h || !h.buy) return tr("You can't buy that.");
   const m = letLoanFor(s, type, years, down, li?.f ?? 1, li?.fr ?? 1);
+  // [#96] rules for foreign buyers there
+  const city0 = li?.city ?? s.home.city ?? HOME_CITY,
+    blk = buyBlock(s, city0, type);
+  if (blk) return blk;
+  const ftax = buyTax(s, city0, type, m.price);
   if (m.loan > 0 && personalBan(s)) return personalBan(s);
   if (!m.ok) return m.why;
-  if (s.savings < m.upfront)
+  if (s.savings < m.upfront + ftax)
     return tr("You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary. You have {{v2}}.", {
-      v0: fmt$(m.upfront),
+      v0: fmt$(m.upfront + ftax),
       v1: Math.round(m.down * 100),
       v2: fmt$(s.savings),
     });
+  if (ftax) personal(s, -ftax, "Foreign buyer tax");
   s.props = lets(s);
   const p: Property = {
     id: uid(s, "pr"),

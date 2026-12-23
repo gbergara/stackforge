@@ -1182,6 +1182,15 @@ export const DOCS: Doc[] = [
     ref: "OECD (2024). Taxing Wages 2024. PwC Worldwide Tax Summaries (individual taxes). Spain Ley 35/2006 del IRPF. Portugal CIRS art. 68. France CGI art. 197. Germany EStG §32a; SolZG 1995. Italy TUIR arts. 11 and 13. UK HMRC Income Tax and National Insurance rates. Ireland Revenue: income tax, USC and PRSI. Netherlands Belastingdienst box 1 and heffingskortingen. Poland ustawa o PIT; Polski Ład (2022). Estonia Income Tax Act. US IRS Rev. Proc. 2023-34; Tax Cuts and Jobs Act (2017); SSA contribution and benefit base. Ukraine Tax Code art. 167; Law 1622-VII (2014) and Law 4015-IX (2024), military levy. ECB euro reference rates (2024 averages).",
   },
   {
+    id: "buyrules",
+    grp: "Life",
+    name: "Foreigners buying a home",
+    drives: "Whether you can buy a home abroad, the permit you need, and the foreign-buyer tax on the price",
+    f: "the rules in force that day in that country (and city), for a non-citizen: foreigners · foreigners living abroad (buying a home to move into counts as living there if you may live there) · non-EU citizens in the EU\nsome rules cover only houses with land; flats in a building are allowed\na ban wins; else a permit (fees, U(min, max) days, granted with probability 1 − refusal rate; valid for 12 months); foreign-buyer taxes add up, × the price\nDK permission · MT AIP · CH Lex Koller · PL, HU, HR, AT permits · RO and BG land bans with EU transitions · CA ban 2023–2027 and BC/Ontario taxes · NZ ban from 2018 · AU FIRB and the 2025–2027 ban · SG ABSD and landed homes · HK BSD · UK 2% surcharge · TH, PH, ID land · VN · IN · CN · AE before 2002",
+    p: [],
+    ref: "Erhvervelsesloven (DK); Cap. 246 (MT); Lex Koller (CH); Act of 24 March 1920 (PL); Gov. Decree 251/2014 (HU); Constitution art. 44 and Law 312/2005 (RO); Constitution art. 22 (BG); Act on Ownership art. 356 (HR); Grundverkehrsgesetze (AT); Prohibition on the Purchase of Residential Property by Non-Canadians Act; BC Property Transfer Tax Act; Ontario NRST; Overseas Investment Amendment Act 2018 (NZ); Foreign Acquisitions and Takeovers Act 1975 (AU); Stamp Duties Act and Residential Property Act 1973 (SG); Stamp Duty Ordinance (HK BSD); Finance Act 2021 (UK); Land Code 1954 (TH); Constitution art. XII (PH); Basic Agrarian Law 1960 (ID); Housing Law 2014 (VN); FEMA 1999 (IN); Circular 171 (CN); Dubai Law No. 7 of 2006.",
+  },
+  {
     id: "residence",
     grp: "Life",
     name: "Moving abroad: residence permits for founders",

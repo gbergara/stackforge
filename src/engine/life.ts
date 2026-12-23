@@ -14,6 +14,7 @@ import { homeValue } from "./valuation";
 import { cycle } from "./offices";
 import { HOME_CITY, cityById, homeCc, priceLevel } from "./data/offices";
 import { moveBlock } from "./residence";
+import { buyBlock, buyTax } from "./buyRules";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -359,6 +360,11 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   const movers = stay ? 0 : Math.round(400 * Math.pow(1.025, yf(s) - 1998));
   if (buy) {
     const m = mortgageFor(s, id, years, down, f);
+    // [#96] rules for foreign buyers there: a ban, a permit, or a surcharge
+    const city0 = li?.city ?? s.home.city ?? HOME_CITY,
+      blk = buyBlock(s, city0, id, true);
+    if (blk) return blk;
+    const ftax = buyTax(s, city0, id, m.price, true);
     if (m.loan > 0 && personalBan(s)) return personalBan(s);
     keep = keep && s.home.own && !stay;
     const sale = s.home.own && !keep ? Math.round(s.home.value * 0.97 - (s.home.loan?.bal ?? 0)) : 0;
@@ -367,9 +373,9 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
       const k = keepTest(s, m.pay);
       if (!k.ok) return k.why;
     }
-    if (s.savings + sale < m.upfront + movers)
+    if (s.savings + sale < m.upfront + movers + ftax)
       return tr("You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary, and the move. You have {{v2}}{{v3}}.", {
-        v0: fmt$(m.upfront + movers),
+        v0: fmt$(m.upfront + movers + ftax),
         v1: Math.round(m.down * 100),
         v2: fmt$(s.savings),
         v3: sale ? tr(" plus {{v0}} from selling your home", { v0: fmt$(sale) }) : "",
@@ -377,6 +383,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
     if (keep) keepAsLet(s);
     else sellCurrent(s);
     s.savings -= m.upfront + movers;
+    if (ftax) personal(s, -ftax, "Foreign buyer tax");
     s.home = {
       id,
       own: true,

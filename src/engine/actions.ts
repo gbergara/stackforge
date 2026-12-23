@@ -100,6 +100,7 @@ import { answerVacation, founderVacation } from "./vacation";
 import { buyGear, buyPerk } from "./gear";
 import { applyJob, askPromotion } from "./career";
 import { applyResidence } from "./residence";
+import { applyBuyPermit } from "./buyRules";
 import { moveHome, buyCar, sellCar, payOffMortgage, moveIntoProp } from "./life";
 import {
   setDesks,
@@ -339,6 +340,7 @@ export type Action =
   | { t: "browseListings"; cc: string; city?: string; kind?: "office" | "cowork" }
   | { t: "myName"; v: string }
   | { t: "applyResidence"; cc: string; route: string }
+  | { t: "applyBuyPermit"; cc: string }
   | { t: "moveHome"; id: string; buy: boolean; years?: number; down?: number; keep?: boolean; lid?: string }
   | { t: "payOfficeLoan"; office: string; amt?: number; mode?: "pay" | "term" }
   | { t: "payMortgage"; amt?: number; mode?: "pay" | "term" }
@@ -370,6 +372,7 @@ const PERSONAL = new Set<Action["t"]>([
   "moveIntoProp",
   "moveHome",
   "applyResidence",
+  "applyBuyPermit",
   "payMortgage",
   "buyCar",
   "sellCar",
@@ -565,6 +568,8 @@ function run(s: GameState, a: Action): string {
     case "sched":
       Object.assign(s.sched, Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== "t" && v !== undefined)));
       return "";
+    case "applyBuyPermit":
+      return applyBuyPermit(s, a.cc);
     case "applyResidence":
       return applyResidence(s, a.cc, a.route);
     case "register":

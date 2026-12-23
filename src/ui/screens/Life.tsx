@@ -7,6 +7,7 @@ import { AgentDesk } from "../agents";
 import { CarPic, HomePic } from "../pics";
 import { StatBars, scale } from "../statbars";
 import { agencyById } from "../../engine/agents";
+import { buyCheck } from "../../engine/buyRules";
 import { PlacePicker, inPlace, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
 // [M120] Life: your money, the homes you own (like offices: buy, then live in, let or keep), the market, your car.
@@ -798,6 +799,24 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
 }
 
 /** The market: homes to rent and for sale, in your city and your office cities. Financing only shows when buying. */
+/** [#96] the rules for foreign buyers on a listing: can't buy, needs a permit, or a surcharge */
+export function BuyNote({ s, city, type, price }: { s: GameState; city: string; type: string; price: number }) {
+  const live = buyCheck(s, city, type, true),
+    inv = buyCheck(s, city, type, false);
+  const c = live.ban && inv.ban ? live : live.ban ? inv : live;
+  if (c.ban) return <Pill k="bad">{tr("Not for foreign buyers: {{why}}", { why: c.ban })}</Pill>;
+  if (c.permit)
+    return (
+      <Pill k="warn">
+        {c.pending ? tr("Permit to buy: waiting") : tr("Needs a permit to buy: {{name}}", { name: tr(c.permit.permit!.name) })}
+      </Pill>
+    );
+  if (c.tax)
+    return (
+      <Pill k="warn">{tr("+{{p}}% foreign buyer tax ({{v}})", { p: Math.round(c.tax * 100), v: fmt$(Math.round(price * c.tax)) })}</Pill>
+    );
+  return null;
+}
 function Market({ s }: { s: GameState }) {
   const [mode, setMode] = useState<"sale" | "rent">("sale"),
     [pl, setPl] = useState<Place>({}),
@@ -983,6 +1002,7 @@ function Market({ s }: { s: GameState }) {
                     </b>
                     <span className="tiny mute">{l.m2 ? `${fmt$(Math.round(m.price / l.m2))}/m²` : ""}</span>
                   </div>
+                  <BuyNote s={s} city={l.city} type={l.type} price={m.price} />
                   <div className="row between small">
                     <span className="mute">
                       {tr("To live in: {{v0}}", {
