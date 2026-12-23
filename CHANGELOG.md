@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.32.0](https://github.com/gbergara/stackforge/compare/v0.31.1...v0.32.0) (2026-12-23)
+
+### ✨ Features
+
+* **life:** the personal account as a real bank statement (fixes [#98](https://github.com/gbergara/stackforge/issues/98)) ([78ce150](https://github.com/gbergara/stackforge/commit/78ce15029227007da0beb313dc04d886ecd27e2f))
+
 ## [0.31.1](https://github.com/gbergara/stackforge/compare/v0.31.0...v0.31.1) (2026-12-23)
 
 ### 🐛 Fixes
