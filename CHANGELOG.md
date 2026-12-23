@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.38.0](https://github.com/gbergara/stackforge/compare/v0.37.0...v0.38.0) (2026-12-23)
+
+### ✨ Features
+
+* **bank:** banking across borders, and a let home's rent and charges as separate statement lines (fixes [#106](https://github.com/gbergara/stackforge/issues/106), fixes [#113](https://github.com/gbergara/stackforge/issues/113)) ([c1f8ca2](https://github.com/gbergara/stackforge/commit/c1f8ca255579c194ace3a845e939ff94b502c5aa))
+
 ## [0.37.0](https://github.com/gbergara/stackforge/compare/v0.36.1...v0.37.0) (2026-12-23)
 
 ### ✨ Features
