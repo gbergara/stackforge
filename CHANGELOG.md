@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.39.0](https://github.com/gbergara/stackforge/compare/v0.38.0...v0.39.0) (2026-12-23)
+
+### ✨ Features
+
+* **countries:** owning a home in nine more countries follows their own rules, shown in Countries (fixes [#112](https://github.com/gbergara/stackforge/issues/112)) ([e231acc](https://github.com/gbergara/stackforge/commit/e231acc345a63e3791eb427f5a7d47b14d0b94b2))
+
 ## [0.38.0](https://github.com/gbergara/stackforge/compare/v0.37.0...v0.38.0) (2026-12-23)
 
 ### ✨ Features
