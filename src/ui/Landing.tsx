@@ -28,7 +28,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
         {err && <p className="bad small" role="alert">{err}</p>}
         {saves && saves.length > 0 && <section className="landsaves" aria-labelledby="landsv"><h2 id="landsv" className="small">{t("Your saved games")}</h2>
           <ul>{saves.map((r) => <li key={r.id} className="row between small">
-            <span><b>{r.name}</b> <span className="mute">· {t("day {{n}}", { n: r.day })}{r.at ? ` · ${t("saved")} ${new Date(r.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}</span></span>
+            <span><b>{r.who ?? r.name}</b>{r.who && <> · {r.name === "Freelancer" ? t("Freelancer") : r.name}</>} <span className="mute">· {r.yr ? `${r.yr} · ` : ""}{t("day {{n}}", { n: r.day })}{r.at ? ` · ${t("saved")} ${new Date(r.at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}` : ""}</span></span>
             <span className="row" style={{ gap: 6 }}>
               <button className="btn sm" onClick={() => void openSaved(r.id).then((ok) => { if (!ok) setErr(t("That game didn't load.")); })} aria-label={`${t("Load")} ${r.name}`}>{t("Load")}</button>
               <button className={"btn sm" + (del === r.id ? " danger" : " ghost")} onClick={() => { if (del === r.id) { setDel(""); void deleteSaved(r.id).then(() => savedGames().then(setSaves)); } else setDel(r.id); }} onBlur={() => setDel((d) => (d === r.id ? "" : d))} aria-label={del === r.id ? t("Click again to delete {{n}} for good", { n: r.name }) : `${t("Delete")} ${r.name}`}>{del === r.id ? t("Sure? Delete") : t("Delete")}</button>

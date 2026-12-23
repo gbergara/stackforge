@@ -56,7 +56,9 @@ for (const seed of (process.argv[2] ? process.argv[2].split(",").map(Number) : [
   for (const p of s.products) console.log("  market", p.name, p.cat, shares(s, p.cat).map((x) => `${x.name}${x.mine ? "*" : ""} ${(x.share * 100).toFixed(0)}% a${x.a.toFixed(2)} u${Math.round(x.users)}`).join(" | "), "rating", p.rating);
   { const outRep = (s.repLog ?? []).filter((e) => /outage/.test(e.why)).reduce((x, e) => x + e.d, 0), gigRep = (s.repLog ?? []).filter((e) => /Delivered/.test(e.why)).reduce((x, e) => x + e.d, 0);
     for (const p of s.products) if (p.stage !== "dev") { const inc = p.incidents ?? []; console.log(`  reliability ${p.name}: ${inc.length} incidents, ${inc.reduce((x, i) => x + i.h, 0).toFixed(1)} h down, uptime30 ${(p.uptime * 100).toFixed(2)}%, SLA misses ${p.slaMiss ?? 0}, ops ${p.gtm.ops.toFixed(2)}, rating ${p.rating}`); }
-    console.log(`  reputation ${s.rep.toFixed(1)}: outages ${outRep.toFixed(1)}, deliveries ${gigRep.toFixed(1)}`); }
+    console.log(`  reputation ${s.rep.toFixed(1)}: outages ${outRep.toFixed(1)}, deliveries ${gigRep.toFixed(1)}`);
+    const by: Record<string, number> = {}; for (const e of s.repLog ?? []) { const k = e.why.replace(/\d[\d.,]*/g, "#").slice(0, 40); by[k] = (by[k] ?? 0) + e.d; }
+    console.log("  reputation by reason:", Object.entries(by).sort((a, b) => a[1] - b[1]).slice(0, 5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(" | "), "· log total", (s.repLog ?? []).reduce((a, e) => a + e.d, 0).toFixed(1)); }
   console.log(`seed ${seed}: ${s.people.length} people, ${s.products.length} products (${s.products.map((p) => p.stage + " " + Math.round(p.users)).join(", ")}), retired ${(s.retired ?? []).length}, gigs ${s.gigsDone}, cash ${Math.round(s.cash)}`);
 }
 console.log("NON-FINITE:", [...bad.entries()].slice(0, 30));

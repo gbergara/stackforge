@@ -64,7 +64,9 @@ function loop(now: number) {
  * is gzip-compressed first (CompressionStream, RFC 1952: JSON shrinks ~10×). META keeps, per slot, which game is in it. */
 const RAW_MAX = 1_500_000, GZ = "gz1:", KEEP = "stackforge.v2.keep", META = "stackforge.v2.meta";
 export const SLOTS: [string, string][] = perLang(() => ([[AUTO, tr("Autosave")], [SAVE, tr("Saved by you")], [KEEP, tr("Set aside")]]));
-type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string };
+type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string; who?: string; yr?: number };
+/** [M142] what the saves list shows: company, player, game year */
+const metaOf = (g: GameState) => ({ gameId: g.gameId, day: g.day, name: g.company?.name ?? "Freelancer", who: g.people.find((p) => p.founder)?.name, yr: year(g) });
 const metas = (): Record<string, Meta> => { try { return JSON.parse(localStorage.getItem(META) ?? "{}"); } catch { return {}; } };
 const setMeta = (key: string, m: Meta | null) => { try { const all = metas(); if (m) all[key] = m; else delete all[key]; localStorage.setItem(META, JSON.stringify(all)); } catch { /* tiny: ignore */ } };
 /** which game a stored slot holds: from META, else read off the start of an uncompressed save */
@@ -89,7 +91,7 @@ function put(key: string, v: string): boolean {
   if (cur && (cur.broken || (cur.gameId && cur.gameId !== S.gameId && (cur.day ?? 0) > S.day))) {
     if (!setAside(key)) { warn(`Not saved: the ${key === AUTO ? "autosave" : "saved"} slot holds ${cur.name ?? "another game"} (day ${cur.day ?? "?"}), and there's no room to set it aside. Game menu → Saves in this browser.`); return false; }
   }
-  try { localStorage.setItem(key, v); setMeta(key, { gameId: S.gameId, day: S.day, name: S.company?.name ?? "Freelancer", at: Date.now() }); return true; } catch { return false; }
+  try { localStorage.setItem(key, v); setMeta(key, { ...metaOf(S), at: Date.now() }); return true; } catch { return false; }
 }
 async function gzip(t: string): Promise<string> {
   const buf = new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
@@ -104,7 +106,7 @@ async function gunzip(t: string): Promise<string> {
  *  next write may go back in time for that game; otherwise it never does. */
 let dbForce = false, dbUp = false;
 void dbOk().then((v) => { dbUp = v; });
-const toDb = (v: string) => { const f = dbForce; dbForce = false; return dbPut({ gameId: S.gameId, day: S.day, name: S.company?.name ?? "Freelancer", at: Date.now(), data: v }, f); };
+const toDb = (v: string) => { const f = dbForce; dbForce = false; return dbPut({ ...metaOf(S), at: Date.now(), data: v }, f); };
 export function save(key = SAVE): boolean {
   const data = serialize(S), seq = ++saveSeq;
   toFiles(data);
@@ -127,7 +129,7 @@ async function read(key: string): Promise<GameState | null> {
     return null;
   }
 }
-export async function loadSlot(key: string): Promise<boolean> { const g = await read(key); if (!g) return false; S = g; dbForce = true; setMeta(key, { gameId: g.gameId, day: g.day, name: g.company?.name ?? "Freelancer", at: Date.now() }); toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`); emit(); return true; }
+export async function loadSlot(key: string): Promise<boolean> { const g = await read(key); if (!g) return false; S = g; dbForce = true; setMeta(key, { ...metaOf(g), at: Date.now() }); toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`); emit(); return true; }
 const dateLabel = (g: GameState) => new Date(new Date(g.start).getTime() + g.day * 864e5).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 export async function latestSave(): Promise<GameState | null> {
   const a = await read(SAVE), b = await read(AUTO);
@@ -164,10 +166,14 @@ export const onLanding = () => landingFor !== null && S?.gameId === landingFor;
 export const landingHasSave = () => hadSave;
 export function leaveLanding() { landingFor = null; emit(); }
 /** The games you can go back to: one per game in the browser database, else whatever the slots hold. */
-export async function savedGames(): Promise<{ id: string; name: string; day: number; at: number; when: string }[]> {
+/** [M142] older saves didn't record the player's name or year: read them from the saved game itself */
+const peek = (data?: string | null): { who?: string; yr?: number } => {
+  try { const g = data ? deserialize(data) : null; return g ? { who: g.people.find((p) => p.founder)?.name, yr: year(g) } : {}; } catch { return {}; }
+};
+export async function savedGames(): Promise<{ id: string; name: string; day: number; at: number; when: string; who?: string; yr?: number }[]> {
   const all = await dbAll();
-  const rows = all.map((d) => ({ id: d.gameId, name: d.name, day: d.day, at: d.at, when: "" }));
-  for (const [k] of SLOTS) { const m = slotInfo(k); if (m?.gameId && !rows.some((r) => r.id === m.gameId)) rows.push({ id: "slot:" + k, name: m.name ?? "A game", day: m.day ?? 0, at: m.at ?? 0, when: "" }); }
+  const rows = all.map((d) => ({ id: d.gameId, name: d.name, day: d.day, at: d.at, when: "", ...(d.who ? { who: d.who, yr: d.yr } : peek(d.data)) }));
+  for (const [k] of SLOTS) { const m = slotInfo(k); if (m?.gameId && !rows.some((r) => r.id === m.gameId)) rows.push({ id: "slot:" + k, name: m.name ?? "A game", day: m.day ?? 0, at: m.at ?? 0, when: "", ...(m.who ? { who: m.who, yr: m.yr } : peek(localStorage.getItem(k))) }); }
   return rows.sort((a, b) => b.at - a.at);
 }
 export async function openSaved(id: string): Promise<boolean> {

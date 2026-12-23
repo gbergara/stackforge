@@ -1,7 +1,7 @@
 // [M127] Saves also go to IndexedDB (W3C Indexed Database API 3.0): a quota of a share of the disk instead of localStorage's ~5 MB.
 // One record per game (key = gameId), so a game never writes over another one, and nothing here is ever deleted by the game.
 // navigator.storage.persist() (WHATWG Storage Standard) asks the browser not to clear it under storage pressure.
-export interface DbSave { gameId: string; day: number; name: string; at: number; data: string }
+export interface DbSave { gameId: string; day: number; name: string; at: number; data: string; /** [M142] the player's name and the game year, for the saves list */ who?: string; yr?: number }
 const DB = "stackforge", STORE = "games";
 let dbp: Promise<IDBDatabase | null> | null = null;
 function db(): Promise<IDBDatabase | null> {
