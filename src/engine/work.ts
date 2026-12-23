@@ -355,6 +355,10 @@ export function allocateDay(s: GameState): Record<string, number> {
   for (const p of s.people) {
     p.activities = [];
     if (!p.hours) continue;
+    if (p.founder && s.paperUntil != null && s.day < s.paperUntil) { // [M147] filing the returns yourself
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], label: "Paperwork: tax returns", share: 1 });
+      continue;
+    }
     if (roleOf(p.role).d === "people") {
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], label: s.jobs.length ? `Recruiting for ${s.jobs.length} open ${s.jobs.length === 1 ? "role" : "roles"}, and HR` : "HR: onboarding, reviews, stay interviews", share: 1, output: labor(p) });
       continue;

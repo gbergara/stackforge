@@ -34,6 +34,7 @@ import { vacationTick } from "./vacation";
 import { careerTick } from "./career";
 import { incorpTick } from "./incorporation";
 import { bankTick } from "./banks";
+import { gestoriaTick } from "./gestoria";
 import { macroTick } from "./macro";
 import { personalTick } from "./people";
 import { loanPayments, loanTick } from "./finance";
@@ -74,6 +75,7 @@ export function tick(s: GameState) {
   careerTick(s);
   incorpTick(s); // [M145] registration steps
   bankTick(s); // [M146] bank fees, mergers, Finance's choice
+  gestoriaTick(s); // [M147] tax returns: Finance, your accountant, or you
   macroTick(s);
   personalTick(s);
   taxTick(s);

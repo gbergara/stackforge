@@ -249,6 +249,8 @@ export interface GameState {
   incorp?: import("./incorporation").Incorp;
   /** [M146] personal and business bank ids (default: the biggest local bank); bfin false = you chose, Finance leaves it */
   pbank?: string; bbank?: string; bfin?: boolean;
+  /** [M147] your outside accountant (firm kind), and the day your own paperwork ends */
+  gestor?: string; paperUntil?: number;
   bank: boolean; layout: "home" | "cowork" | "office";
   people: Person[]; teams: Team[]; jobs: JobPost[]; inbound: Inbound[];
   products: Product[];

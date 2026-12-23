@@ -39,6 +39,7 @@ import type { Allocation, GameState, JobPost, Product, RoleId , Duty } from "./t
 import type { CategoryId, Model } from "./data/categories";
 import { startIncorp, cancelIncorp } from "./incorporation";
 import { pickBank } from "./banks";
+import { pickGestor } from "./gestoria";
 import { dateStr, feed, fmt$, person, rng, uid, year } from "./core";
 import { spend, financing } from "./ledger";
 import { chase, askClause } from "./collections";
@@ -74,7 +75,7 @@ export type Action =
   | { t: "assignOffice"; person: string; office: string } | { t: "makeHQ"; id: string } | { t: "endSublet"; id: string } | { t: "setDesks"; id: string; n: number } | { t: "askExtension"; id: string; days: number }
   | { t: "speed"; v: number }
   | { t: "sched"; days?: GameState["sched"]["days"]; hours?: number; ffw?: boolean }
-  | { t: "register"; name: string; form: "sole" | "llc" | "corp" } | { t: "cancelRegister" } | { t: "pickBank"; who: "me" | "biz"; id: string } | { t: "bankAuto" }
+  | { t: "register"; name: string; form: "sole" | "llc" | "corp" } | { t: "cancelRegister" } | { t: "pickBank"; who: "me" | "biz"; id: string } | { t: "bankAuto" } | { t: "pickGestor"; id: string }
   | { t: "bank" } | { t: "cowork" } | { t: "office" }
   | { t: "takeOffer"; id: string; team: string; share: number }
   | { t: "negotiate"; id: string; kind: "p10" | "p25" | "t" | "dep" | "net" }
@@ -183,6 +184,7 @@ function run(s: GameState, a: Action): string {
     case "register": return startIncorp(s, a.name, a.form); // [M145] a process with the country's real steps
     case "cancelRegister": return cancelIncorp(s);
     case "pickBank": return pickBank(s, a.who, a.id);
+    case "pickGestor": return pickGestor(s, a.id);
     case "bankAuto": s.bfin = true; return tr("Finance runs the business banking again.");
     case "bank": if (!s.company) return tr("Register a business first."); s.bank = true; return tr("Business bank account opened. Gigs pay 10% more: clients trust company invoices.");
     case "cowork": { if (!s.bank) return tr("Open a bank account first."); const l = makeListing(s, hq(s)?.city ?? s.home.city ?? "bcn", "cowork"); l.desks = Math.max(l.desks, 6, s.people.length); s.officeMarket.push(l); return leaseOffice(s, l.id, Math.max(2, s.people.length + 1)); }

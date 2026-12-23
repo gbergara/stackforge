@@ -13,6 +13,7 @@ import { worldOf } from "./data/world";
 import { homeCityOf } from "./data/offices";
 import { regInfo, recordRegistration, type Form } from "./registry";
 import { onRegister } from "./tax";
+import { gestFee, gestRegFactor, myGestor } from "./gestoria";
 
 export interface IncStep { id: string; l: string; days: number; fee: number; start?: number; done?: number }
 export interface Incorp { name: string; form: Form; cc: string; city: string; start: number; steps: IncStep[]; conv?: boolean }
@@ -23,7 +24,7 @@ export const setupDays = (cc: string, y: number) => at((worldOf(cc) ?? countryOf
 export function incSteps(s: GameState, form: Form, cc = hqCountry(s), city = homeCityOf(s), conv = !!s.company): IncStep[] {
   const y = year(s), f = FORMS.find((x) => x.id === form)!, inf = regInfo(cc, form, y, city);
   if (form === "sole") return [{ id: "tax", l: cc === "ES" ? tr("Register as self-employed: modelo 036 at the Agencia Tributaria and RETA at Social Security") : tr("Register as self-employed with the tax office"), days: 0, fee: f.cost }];
-  const total = Math.max(1, Math.round(setupDays(cc, y) * (form === "corp" ? 1.3 : 1) * (conv ? 0.6 : 1)));
+  const total = Math.max(1, Math.round(setupDays(cc, y) * (form === "corp" ? 1.3 : 1) * (conv ? 0.6 : 1) * gestRegFactor(s)));
   const es = cc === "ES", cap = inf.capital, eurCap = cap ? cap.eur ?? (cap.cur === "EUR" ? cap.amt : 0) : 0;
   // share of the days, share of the fee
   const raw: [string, string, number, number][] = conv
@@ -40,7 +41,7 @@ export function incSteps(s: GameState, form: Form, cc = hqCountry(s), city = hom
   let acc = 0, prev = 0;
   return raw.map(([id, l, ds, fs]) => {
     acc += ds / dsum; const end = Math.round(acc * total), days = end - prev; prev = end;
-    return { id, l, days, fee: id === "itp" ? Math.round(eurCap * 0.01) : Math.round((f.cost * fs) / fsum) };
+    return { id, l, days, fee: id === "itp" ? Math.round(eurCap * 0.01) : Math.round((f.cost * fs) / fsum) + (id === "deed" && myGestor(s) ? gestFee(s, myGestor(s)!, "reg") : 0) };
   });
 }
 export const incTotal = (st: IncStep[]) => ({ days: st.reduce((a, x) => a + x.days, 0), fee: st.reduce((a, x) => a + x.fee, 0) });

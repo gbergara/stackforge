@@ -1,5 +1,6 @@
 import { CompanyRecord } from "./Record";
 import { BankPicker } from "../banks";
+import { GestorPicker } from "../gestor";
 import { incSteps, incTotal } from "../../engine/incorporation";
 import { dateStr } from "../../engine/core";
 import { tr, perLang } from "../../i18n";
@@ -166,6 +167,7 @@ export function Company({ s, go }: Props) {
         <Step done={s.people.length > 1} title={tr("Hire your first person")}><span className="mute small">{hireBlock(s) || tr("Post a job, or answer someone who wrote to you.")}</span><button className="btn sm" onClick={() => go("team")}>{tr("Hiring")}</button></Step>
         <Step done={s.layout === "office"} title={tr("Move into a real office")}><span className="mute small">{tr("Rent or buy one from the listings on the Offices tab.")}</span><button className="btn sm" onClick={() => setTab("offices")}>{tr("See listings")}</button></Step>
       </div></div>
+      <div className="stack" style={{ gap: 16, alignSelf: "start" }}><GestorPicker s={s} />
       <div className="card stack"><h3>{tr("Where you stand")}</h3>
         <div className="row between"><span className="mute">{tr("Legal form")}</span><span>{s.company ? FORMS[fi].l : tr("None (freelancer)")}</span></div>
         <div className="row between"><span className="mute">{tr("Bank account")}</span><Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Open") : tr("No")}</Pill></div>
@@ -173,7 +175,7 @@ export function Company({ s, go }: Props) {
         <div className="row between"><span className="mute">{tr("People")}</span><span className="num">{s.people.length} / {LAYOUTS[s.layout].cap}</span></div>
         <div className="row between"><span className="mute">{tr("Reputation")}</span><span className="num">{Math.round(s.rep)}</span></div>
         <p className="mute small">{tr("Coming next: an office market (rent or buy, branches abroad, renovations, subletting), choosing your industry, rivals, funding and research.")}</p>
-      </div>
+      </div></div>
     </div>}
   </>;
 }

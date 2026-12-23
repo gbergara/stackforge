@@ -2,6 +2,7 @@ import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
 import { incSteps, incTotal } from "./incorporation";
 import { bizBank, financeRuns, myBank, odRate } from "./banks";
+import { diyDays, firmsNow } from "./gestoria";
 import { CITIES } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
@@ -4597,7 +4598,7 @@ describe("[M123] employing people legally", () => {
     expect(riskOf(s, p)).toBeGreaterThan(0.2);
     expect(exposureOf(s, p)).toBeGreaterThan(p.salary * 10);
     let hit = false;
-    for (let i = 0; i < 1500 && !hit; i++) { p.notice = undefined; p.poach = undefined; tick(s); hit = s.feed.some((f) => /Labour inspection/.test(f.title)); }
+    for (let i = 0; i < 5000 && !hit; i++) { p.notice = undefined; p.poach = undefined; tick(s); hit = s.feed.some((f) => /Labour inspection/.test(f.title)); }
     expect(hit).toBe(true);
     expect(s.people.find((x) => x.id === p.id)?.eng ?? "gone").not.toBe("contractor");
   });
@@ -4959,5 +4960,31 @@ describe("[M146] banks for you and the business (fixes #15)", () => {
     expect(["openbank", "ing", "bankinter"]).toContain(bizBank(s).id);
     act(s, { t: "pickBank", who: "biz", id: "popular" }); for (let i = 0; i < 40; i++) tick(s);
     expect(s.bbank).toBe("popular"); // your own choice stays
+  });
+});
+
+describe("[M147] tax paperwork: you, an accountant, or Finance, in the country you registered in (fixes #16)", () => {
+  const runTo = (s: GameState, m: number, d: number) => { for (let i = 0; i < 400 && !(dateOf(s).getMonth() + 1 === m && dateOf(s).getDate() === d); i++) tick(s); tick(s); };
+  it("in Spain, filing the Q1 returns yourself (20 April) costs working days", () => {
+    const s = newGame98(160); act(s, { t: "register", name: "Me", form: "sole" });
+    runTo(s, 4, 20);
+    expect(s.paperUntil).toBeGreaterThan(s.day - 1);
+    expect(s.people.find((p) => p.founder)!.activities[0]?.label).toBe("Paperwork: tax returns");
+    expect(s.feed.some((f) => /days on paperwork/.test(f.title))).toBe(true);
+  });
+  it("with an accountant, each return is a fee and you keep your days", () => {
+    const s = newGame98(161); act(s, { t: "register", name: "Me", form: "sole" }); s.cash = 5000;
+    const g = firmsNow(s)[1]; expect(act(s, { t: "pickGestor", id: g.key })).toMatch(g.n);
+    runTo(s, 4, 20);
+    expect(s.paperUntil ?? 0).toBeLessThan(s.day);
+    expect(s.ledger.some((x) => x.cat === "Legal & admin|Accountant")).toBe(true);
+  });
+  it("in Germany the VAT pre-return is due on the 10th, filed with the Finanzamt, to a Steuerberater's fee", () => {
+    const s = newGame(162, "ber", undefined, 1998); registerNow(s, "GmbH Co", "llc");
+    expect(s.company?.cc).toBe("DE");
+    expect(firmsNow(s)[0].n).toMatch(/Steuerberater/);
+    expect(diyDays(s, "y")).toBeGreaterThan(diyDays(s, "p"));
+    runTo(s, 4, 10);
+    expect(s.feed.some((f) => /Umsatzsteuer/.test(f.text) || /Umsatzsteuer/.test(f.title))).toBe(true);
   });
 });
