@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.35.0](https://github.com/gbergara/stackforge/compare/v0.34.1...v0.35.0) (2026-12-23)
+
+### ✨ Features
+
+* **homes:** real neighbourhoods in 59 more cities, local-language areas elsewhere, and local online accountants (refs [#91](https://github.com/gbergara/stackforge/issues/91)) ([0a5a0fd](https://github.com/gbergara/stackforge/commit/0a5a0fd1d3f761c4898ac61ce13a32852bce4f87))
+
+### 🐛 Fixes
+
+* **homes:** listings say why you can't buy or rent, with a link to the country's rules (fixes [#105](https://github.com/gbergara/stackforge/issues/105)) ([56589b4](https://github.com/gbergara/stackforge/commit/56589b4051e067a85530dddc980ec24f06a25405))
+
 ## [0.34.1](https://github.com/gbergara/stackforge/compare/v0.34.0...v0.34.1) (2026-12-23)
 
 ### 🐛 Fixes
