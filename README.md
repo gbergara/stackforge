@@ -66,60 +66,110 @@ smartphones, the cloud, the 2008 crisis, COVID and the AI era.
 - Pause with **space**, change speed with **1–4**, search everything with **⌘K / Ctrl+K**.
 - **Autosave**, save files, and an Engine screen that shows the maths behind every number.
 
-## 🚀 How to play (no installing, no technical knowledge needed)
+## 🚀 How to play
 
-The whole game is **one file**. You download it once and open it in your web browser, like a document.
-It works on Windows, Mac and Linux, with Chrome, Edge, Firefox or Safari, and without an internet connection.
+There are two ways. **Option A is the recommended one**: you set it up once, then a double-click starts the game,
+and it updates itself to the latest version every time. Option B needs nothing installed, but you download a
+new file for each update.
 
-### 1️⃣ Download the game
+### 🅰️ Option A (recommended): play on your own computer, always up to date
+
+You install two free programs once, then you only ever double-click one file.
+
+**First time only (about 10 minutes):**
+
+1. **Install Node.js** (it runs the game on your computer): go to **https://nodejs.org**, click the big
+   **LTS** button, open the file it downloads and click **Next / Continue** until it finishes.
+2. **Install Git** (it fetches new versions):
+   - 🪟 **Windows:** go to **https://git-scm.com/download/win**, download it, open it and click **Next** on every
+     screen (the default choices are fine).
+   - 🍎 **Mac:** open the **Terminal** app (press ⌘ Space, type *Terminal*, press Enter), type `git --version`
+     and press Enter. If your Mac offers to install the "command line developer tools", click **Install**.
+3. **Get the game:**
+   - 🪟 **Windows:** open the **Start** menu, type *Git Bash* and open it.
+   - 🍎 **Mac:** open **Terminal** as in step 2.
+
+   Then copy this line, paste it into the window and press **Enter**:
+
+   ```sh
+   git clone https://github.com/gbergara/stackforge.git
+   ```
+
+   That creates a folder called **stackforge** in your user folder (on Windows `C:\Users\<you>\stackforge`,
+   on a Mac your home folder in Finder). You can close the window now.
+
+**Every time you want to play:**
+
+- 🪟 **Windows:** open the **stackforge** folder and double-click **`play.bat`**.
+- 🍎 **Mac:** open the **stackforge** folder and double-click **`play.command`**. The first time, macOS may say it's
+  from an unidentified developer: right-click the file, choose **Open**, then **Open** again. After that a
+  double-click works.
+
+A black window opens. It checks for a new version, gets the game ready (the first time takes a minute) and then
+opens the game in your browser at **http://localhost:4173**. **Leave the black window open while you play.**
+When you're done, close the browser tab and then the black window.
+
+That's it: each time you start it this way, you get the newest version, and your game is still there.
+
+### 🅱️ Option B: download one file (nothing to install)
+
+The whole game is also available as **one file** that opens in your web browser like a document, even offline.
 
 1. Go to the **[Releases page](https://github.com/gbergara/stackforge/releases/latest)**.
 2. Under **Assets**, near the bottom, click the file called **`stackforge-v….html`** (for example
    `stackforge-v0.3.0.html`). Your browser downloads it, usually into your **Downloads** folder.
    - Ignore the files called "Source code". You don't need them.
    - If your browser asks whether to keep the file, choose **Keep**. It's a normal web page.
+3. Open it:
+   - 🪟 **Windows:** open your **Downloads** folder and **double-click** the file. If it opens in something else,
+     right-click it, choose **Open with** and pick your browser (Chrome, Edge or Firefox).
+   - 🍎 **Mac:** open **Finder → Downloads** and **double-click** the file. To use another browser, right-click it,
+     choose **Open With** and pick one.
 
-### 2️⃣ Open it
+Tip: move the file somewhere you'll find it again, such as your Desktop, and always open it **from that place**.
 
-- 🪟 **Windows:** open your **Downloads** folder and **double-click** the file. It opens in your browser.
-  If it opens in something else, right-click it, choose **Open with** and pick your browser (Chrome, Edge or Firefox).
-- 🍎 **Mac:** open **Finder → Downloads** and **double-click** the file. It opens in Safari or your usual browser.
-  To use another browser, right-click the file, choose **Open With** and pick one.
+To update with this option, see "Updating to a new version" below.
+
+### 🎮 Playing
 
 A new game starts straight away. Press the **space bar** to pause and **1–4** to change the speed.
-The game menu is the **☰ button at the top right**. That's where you save, load and start a new game.
+The game menu is the **☰ button at the top right**: that's where you save, load, start a new game and pick
+the language (🇬🇧 English / 🇪🇸 Español). The version you're playing is shown at the bottom left.
 
-Tip: drag the file somewhere you'll find it again, such as your Desktop. Always open it **from the same place**
-(see "Your saved games" below for why).
+### 💾 Keeping your game from one day to the next
 
-### 💾 Your saved games
+- **The game saves by itself** while you play (every game month, and when you close the tab). There's nothing to
+  click. Come back tomorrow, next week or next month and carry on where you left off.
+- Your browser keeps that save for **one address in one browser**:
+  - Option A: always **http://localhost:4173**, which `play.bat` / `play.command` always uses, in the same browser.
+  - Option B: the **same file in the same place**, in the same browser.
 
-- The game **saves by itself** as you play, inside your browser. Close it whenever you like. The next time you
-  open the same file in the same browser, your game is there.
-- Your browser's copy is tied to **that file in that place, in that browser**. If you move the file, open it in
-  another browser or on another computer, or clear your browser's history and data, it won't find your game.
-- So now and then, open the **☰ menu** (top right) and click **Save to file**. This downloads a small save file you can keep
-  anywhere. To carry on from it (after an update, on another computer or in another browser), open the game
-  and use **Load from file** in the same menu.
+  Open the game another way (another browser, another computer, a moved file, a different address) and it
+  starts a new game instead. Your old one is still safe where it was.
+- ⚠️ Clearing your browser's history and site data deletes the browser's copy. So now and then (say, once a week)
+  open **☰ → Save to file**. It downloads a small save file you can keep anywhere (your Documents folder, a USB stick,
+  cloud storage). To carry on from it on another computer or browser, open the game and use **☰ → Load from file**.
+- You can keep **several games**: they're all listed in the **☰** menu, and starting a new game never deletes the old one.
 
 ### 🔄 Updating to a new version
 
-New versions appear on the [Releases page](https://github.com/gbergara/stackforge/releases), each with a list
-of what changed. To update:
-1. In the game you're playing now, click **☰ → Save to file**.
-2. Download the new `stackforge-v….html` and open it.
-3. Click **☰ → Load from file** and pick the save file from step 1.
-
-The version you're playing is shown at the bottom left of the game.
+- **Option A:** nothing to do. Every time you start the game with `play.bat` / `play.command`, it updates itself
+  and keeps your game.
+- **Option B:** new versions appear on the [Releases page](https://github.com/gbergara/stackforge/releases), with a
+  list of what changed.
+  1. In the game you're playing now, click **☰ → Save to file**.
+  2. Download the new `stackforge-v….html` and open it.
+  3. Click **☰ → Load from file** and pick the save file from step 1.
 
 ### 🆘 If something goes wrong
 
-- **The page is blank or says it can't run:** use a recent Chrome, Edge, Firefox or Safari. Very old browsers
-  can't run it.
-- **"This file can't be opened safely" or a warning:** the file is a plain web page with nothing to install.
-  Choose to keep or open it.
-- **My game is gone:** open the game from the same place and browser you used before. If you saved to a
-  file, use **Load from file**.
+- **The black window says Node.js isn't installed:** do step 1 of Option A, then double-click `play` again.
+- **The black window says the port is already in use:** the game is already running in another black window.
+  Use that one, or close it and try again.
+- **"Couldn't update":** you'll play the version you have. It usually means no internet connection right now.
+- **The page is blank or says it can't run:** use a recent Chrome, Edge, Firefox or Safari.
+- **My game is gone:** open the game the same way and in the same browser as before (see "Keeping your game"
+  above). If you saved to a file, use **☰ → Load from file**.
 
 ## 🛠️ For developers: run it from the source code
 
@@ -129,7 +179,9 @@ You need [Node.js](https://nodejs.org/) 22 or newer (CI uses 26) and git.
 git clone https://github.com/gbergara/stackforge.git
 cd stackforge
 npm install
-npm run dev        # then open the address it prints, usually http://localhost:5173
+npm run dev        # development server with live reload, usually http://localhost:5173
+npm run play       # the built game at http://localhost:4173, as players run it
+npm run update     # git pull + npm install
 ```
 
 The page reloads by itself as you edit. `npm run build` makes the single-file game in `dist/index.html`.

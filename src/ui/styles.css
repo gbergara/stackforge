@@ -477,3 +477,9 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 
 /* HUD numbers never break across lines ("11.2 / mo") */
 .tstat, .tstat b, .tstat span { white-space: nowrap; }
+
+/* [M133] language flags */
+.langpick { display: inline-flex; gap: 8px; flex-wrap: wrap; }
+.langpick button { font-size: 12px; color: var(--mute); padding: 2px 4px; border-radius: 6px; }
+.langpick button[aria-pressed="true"] { color: var(--text, inherit); background: var(--panel2); font-weight: 600; }
+.navfoot { display: flex; flex-direction: column; gap: 6px; }

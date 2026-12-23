@@ -8,11 +8,15 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "sim": "vite-node scripts/sim.ts"
+    "sim": "vite-node scripts/sim.ts",
+    "play": "npm run build && vite preview --port 4173 --strictPort --open",
+    "update": "git pull --ff-only && npm install --no-audit --no-fund"
   },
   "dependencies": {
+    "i18next": "^25.10.10",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-i18next": "^15.7.4"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

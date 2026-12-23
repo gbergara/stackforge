@@ -26,6 +26,13 @@ import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
 import { Inbox, Attention } from "./screens/Inbox";
+import { t, useLang, setLang, LANGS } from "../i18n";
+
+/** [M133] Language: a flag for each, in the sidebar and the game menu. */
+function LangPicker() {
+  const { lang } = useLang();
+  return <span className="langpick" role="group" aria-label={t("Language")}>{LANGS.map((l) => <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}><span aria-hidden="true">{l.flag}</span> {l.name}</button>)}</span>;
+}
 
 const SCREENS = [["overview", "HQ"], ["mail", "Mail"], ["work", "Client work"], ["products", "Products"], ["research", "Research"], ["team", "Team"], ["company", "Company"], ["finance", "Finance"], ["world", "Ranking"], ["life", "Personal"], ["engine", "Engine"]] as const;
 type Screen = (typeof SCREENS)[number][0];
@@ -51,25 +58,25 @@ function Top({ s, openPal, openRep, openInbox, openMenu, inboxN }: { s: GameStat
   const net = mrr(s) - burn(s);
   const prev = s.hist.cash[Math.max(0, s.hist.cash.length - 31)] ?? s.cash;
   return <header className="top">
-    <div className="brand"><div className="logo">S</div><div><b>{s.company?.name ?? "Freelancer"}</b><small>{s.employment ? `Employed at ${s.employment.client}` : s.company ? `${s.people.length} ${s.people.length === 1 ? "person" : "people"}` : "Unregistered"}</small></div></div>
+    <div className="brand"><div className="logo">S</div><div><b>{s.company?.name ?? t("Freelancer")}</b><small>{s.employment ? t("Employed at {{c}}", { c: s.employment.client }) : s.company ? t(s.people.length === 1 ? "{{n}} person" : "{{n}} people", { n: s.people.length }) : t("Unregistered")}</small></div></div>
     <div className="topstats">
-      <a className="tstat" href="#life" title={s.company ? "Your personal account (Life)" : "Your personal account: until you register a business, all your money is here"}><span>{s.company ? "Personal" : "You"}</span><b style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>{fmtK(s.savings)}</b></a>
-      {s.company && <a className="tstat" href="#finance" title={s.bank ? "Your business bank account (Finance)" : "Company cash: open a business bank account on Company → Paperwork"}><span>{s.bank ? "Business" : "Cash"}</span><b style={{ color: s.cash < 0 ? "var(--bad)" : undefined }}>{fmtK(s.cash)}</b></a>}
+      <a className="tstat" href="#life" title={s.company ? t("Your personal account (Life)") : t("Your personal account: until you register a business, all your money is here")}><span>{s.company ? t("Personal") : t("You")}</span><b style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>{fmtK(s.savings)}</b></a>
+      {s.company && <a className="tstat" href="#finance" title={s.bank ? t("Your business bank account (Finance)") : t("Company cash: open a business bank account on Company → Paperwork")}><span>{s.bank ? t("Business") : t("Cash")}</span><b style={{ color: s.cash < 0 ? "var(--bad)" : undefined }}>{fmtK(s.cash)}</b></a>}
       <div className="tstat" title={`Monthly recurring revenue from your products. ARR (MRR × 12) = ${fmtK(mrr(s) * 12)}: what investors judge funding rounds on (Finance → Investors)`} style={{ cursor: "pointer" }} onClick={() => openDeep("finance", { finance: "eq" })}><span>MRR · ARR</span><b>{fmtK(mrr(s))} <span className="dim" style={{ fontWeight: 400 }}>· {fmtK(mrr(s) * 12)}</span></b></div>
-      {s.company && <><div className="tstat"><span>Runway</span><b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>{net >= 0 ? "∞" : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}</b></div>
-      {(() => { const m = monthEnd(s); return <a className="tstat" href="#finance" title={`${m.label} is expected to close at ${m.net >= 0 ? "+" : "−"}${fmtK(Math.abs(m.net))}`}><span>{m.label.split(" ")[0]} forecast</span><b className={m.net >= 0 ? "good" : "bad"}>{m.net >= 0 ? "+" : "−"}{fmtK(Math.abs(m.net)).replace("−", "")}</b></a>; })()}
-      <div className="tstat hide-sm"><span>30 days</span><b className={s.cash - prev >= 0 ? "good" : "bad"}>{s.cash - prev >= 0 ? "+" : "−"}{fmtK(Math.abs(s.cash - prev)).replace("−", "")}</b></div></>}
-      {s.company && s.world ? <a className="tstat hide-sm" href="#world" title="Your company's stage and world rank (by revenue, last 12 months)"><span>{STAGES[Math.max(1, s.world.stage ?? 1)].l}</span><b className={s.world.rankHist.at(-1)?.[1] === 1 ? "good" : ""}>{s.world.rankHist.length ? fmtRank(s.world.rankHist[s.world.rankHist.length - 1][1]) : "–"}</b></a> : null}
-      <button className="tstat hide-sm linkbtn" onClick={openRep} title="Why reputation changed"><span>Reputation</span><b>{Math.round(s.rep)}</b></button>
+      {s.company && <><div className="tstat"><span>{t("Runway")}</span><b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>{net >= 0 ? "∞" : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}</b></div>
+      {(() => { const m = monthEnd(s); return <a className="tstat" href="#finance" title={`${m.label} is expected to close at ${m.net >= 0 ? "+" : "−"}${fmtK(Math.abs(m.net))}`}><span>{m.label.split(" ")[0]} {t("forecast")}</span><b className={m.net >= 0 ? "good" : "bad"}>{m.net >= 0 ? "+" : "−"}{fmtK(Math.abs(m.net)).replace("−", "")}</b></a>; })()}
+      <div className="tstat hide-sm"><span>{t("30 days")}</span><b className={s.cash - prev >= 0 ? "good" : "bad"}>{s.cash - prev >= 0 ? "+" : "−"}{fmtK(Math.abs(s.cash - prev)).replace("−", "")}</b></div></>}
+      {s.company && s.world ? <a className="tstat hide-sm" href="#world" title={t("Your company's stage and world rank (by revenue, last 12 months)")}><span>{STAGES[Math.max(1, s.world.stage ?? 1)].l}</span><b className={s.world.rankHist.at(-1)?.[1] === 1 ? "good" : ""}>{s.world.rankHist.length ? fmtRank(s.world.rankHist[s.world.rankHist.length - 1][1]) : "–"}</b></a> : null}
+      <button className="tstat hide-sm linkbtn" onClick={openRep} title={t("Why reputation changed")}><span>{t("Reputation")}</span><b>{Math.round(s.rep)}</b></button>
     </div>
     <div className="hudbtns">
-      <button className={"iconbtn" + (inboxN ? " hot" : "")} onClick={openInbox} aria-label={`Inbox, ${inboxN} waiting`} title="Inbox and alerts"><Icon name="inbox" size={17} />{inboxN ? <span className="dotn">{inboxN}</span> : null}</button>
-      <button className="iconbtn hide-sm" onClick={openPal} aria-label="Command palette" title="Commands (⌘K)"><Icon name="search" size={16} /></button>
-      <button className="iconbtn hide-sm" onClick={openMenu} aria-label="Game menu" title="Save, load, new game"><Icon name="menu" size={17} /></button>
+      <button className={"iconbtn" + (inboxN ? " hot" : "")} onClick={openInbox} aria-label={`Inbox, ${inboxN} waiting`} title={t("Inbox and alerts")}><Icon name="inbox" size={17} />{inboxN ? <span className="dotn">{inboxN}</span> : null}</button>
+      <button className="iconbtn hide-sm" onClick={openPal} aria-label={t("Command palette")} title={t("Commands (⌘K)")}><Icon name="search" size={16} /></button>
+      <button className="iconbtn hide-sm" onClick={openMenu} aria-label={t("Game menu")} title={t("Save, load, new game")}><Icon name="menu" size={17} /></button>
     </div>
-    <div className="console" title="Game time">
+    <div className="console" title={t("Game time")}>
       <DayRing s={s} /><span className="date" style={{ whiteSpace: "nowrap" }}>{WD[d.getDay()]} {shortDate(s)}, {d.getFullYear()} <span className="dim" style={{ whiteSpace: "nowrap" }} title={`Quarter ${Math.floor(d.getMonth() / 3) + 1} of ${d.getFullYear()}: the leadership plan runs until ${["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)]}`}>· Q{Math.floor(d.getMonth() / 3) + 1}</span><small className={s.speed ? "on" : ""}>{String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} · {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? "working hours" : "after hours") : "paused"}</small></span>
-      <div className="seg" role="group" aria-label="Game speed">{SPEEDS.map(([v, l]) => <button key={v} aria-pressed={s.speed === v} onClick={() => dispatch({ t: "speed", v })} title={`${l} (key ${v === 0 ? "space" : SPEEDS.findIndex((x) => x[0] === v)})`}>{v === 0 ? <Icon name="pause" size={14} /> : l}</button>)}</div>
+      <div className="seg" role="group" aria-label={t("Game speed")}>{SPEEDS.map(([v, l]) => <button key={v} aria-pressed={s.speed === v} onClick={() => dispatch({ t: "speed", v })} title={`${l} (key ${v === 0 ? "space" : SPEEDS.findIndex((x) => x[0] === v)})`}>{v === 0 ? <Icon name="pause" size={14} /> : l}</button>)}</div>
     </div>
   </header>;
 }
@@ -80,7 +87,7 @@ function EventPop({ s }: { s: GameState }) {
   const f = s.feed.find((x) => x.choices && !x.done && !seen.has(x.id) && s.day - x.day < 10);
   if (!f) return null;
   return <div className="eventpop" role="dialog" aria-label={f.title}>
-    <div className="row between"><span className="eyebrow">Decision · {shortDate(s, f.day)}</span><button className="btn sm ghost" aria-label="Later" onClick={() => setSeen(new Set(seen).add(f.id))}>Later</button></div>
+    <div className="row between"><span className="eyebrow">{t("Decision")} · {shortDate(s, f.day)}</span><button className="btn sm ghost" aria-label={t("Later")} onClick={() => setSeen(new Set(seen).add(f.id))}>{t("Later")}</button></div>
     <b>{f.title}</b><p style={{ whiteSpace: "pre-line" }}>{f.text}</p>
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><WhoLinks s={s} f={f} /><GoLink s={s} f={f} /></div>
     <div className="acts">{f.choices!.map((c, i) => <button key={i} className={"btn sm" + (i === 0 ? " primary" : "")} onClick={() => { const nx = afterChoice(c.action as never); dispatch({ t: "resolve", feed: f.id, choice: i }); if (nx) openDeep(nx.go, nx.tabs); }}>{c.label}</button>)}</div>
@@ -94,11 +101,11 @@ function RepModal({ s, close }: { s: GameState; close: () => void }) {
   for (const e of yearAgo) by[key(e.why)] = (by[key(e.why)] || 0) + e.d;
   const rows = Object.entries(by).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r[1])));
-  return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Reputation">
-    <div className="row between"><h2>Reputation {Math.round(s.rep)}</h2><button className="btn ghost" onClick={close}>Close</button></div>
-    <p className="mute small">Reputation brings clients, job applicants and better interview odds. Here's what moved it in the last 12 months.</p>
+  return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Reputation")}>
+    <div className="row between"><h2>{t("Reputation")} {Math.round(s.rep)}</h2><button className="btn ghost" onClick={close}>{t("Close")}</button></div>
+    <p className="mute small">{t("Reputation brings clients, job applicants and better interview odds. Here's what moved it in the last 12 months.")}</p>
     <div className="stack" style={{ gap: 6 }}>{rows.map(([k, v]) => <div key={k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 140px 50px" }}><span className="small">{k}</span><div className="bar"><i style={{ width: `${(100 * Math.abs(v)) / max}%`, background: v >= 0 ? "var(--good)" : "var(--bad)" }} /></div><span className={"num r small " + (v >= 0 ? "good" : "bad")}>{v >= 0 ? "+" : ""}{v.toFixed(1)}</span></div>)}{!rows.length && <span className="mute small">Nothing yet. Deliver client work on time to build it.</span>}</div>
-    <h3 style={{ marginTop: 12 }}>Latest changes</h3>
+    <h3 style={{ marginTop: 12 }}>{t("Latest changes")}</h3>
     <div className="stack" style={{ gap: 3, maxHeight: 220, overflow: "auto" }}>{s.repLog.slice().reverse().slice(0, 40).map((e, i) => <div key={i} className="row between small"><span><span className="dim num">{shortDate(s, e.day)}</span> {e.why}</span><span className={"num " + (e.d >= 0 ? "good" : "bad")}>{e.d >= 0 ? "+" : ""}{e.d.toFixed(1)}</span></div>)}</div>
   </div></div>;
 }
@@ -107,21 +114,21 @@ interface Cmd { l: string; hint?: string; run: () => void }
 function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: string) => void }) {
   const [q, setQ] = useState(""), [i, setI] = useState(0);
   const cmds: Cmd[] = useMemo(() => [
-    ...SCREENS.map(([k, l]) => ({ l: `Go to ${l}`, hint: "screen", run: () => go(k) })),
-    ...SPEEDS.map(([v, l]) => ({ l: v ? `Speed ${l}` : "Pause", hint: "time", run: () => dispatch({ t: "speed", v }) })),
-    { l: "Save game", hint: "file", run: () => toast(save() ? "Saved." : "This browser blocked saving.") },
-    { l: "Load latest save", hint: "file", run: loadLatest },
-    { l: "Look for clients (prospect)", hint: "action", run: () => dispatch({ t: "prospect" }) },
-    ...s.products.filter((p) => p.stage === "beta").map((p) => ({ l: `Launch ${p.name} 1.0`, hint: "action", run: () => dispatch({ t: "launch", id: p.id }) })),
-    ...s.products.map((p) => ({ l: `Open ${p.name}`, hint: "product", run: () => { sessionStorage.setItem("sf.prod", p.id); go("products"); } })),
-    ...s.people.filter((p) => !p.founder).map((p) => ({ l: `Find ${p.name}`, hint: "person", run: () => go("team") })),
+    ...SCREENS.map(([k, l]) => ({ l: t("Go to {{l}}", { l: t(l) }), hint: "screen", run: () => go(k) })),
+    ...SPEEDS.map(([v, l]) => ({ l: v ? t("Speed {{l}}", { l }) : t("Pause"), hint: "time", run: () => dispatch({ t: "speed", v }) })),
+    { l: t("Save game"), hint: "file", run: () => toast(save() ? t("Saved.") : t("This browser blocked saving.")) },
+    { l: t("Load latest save"), hint: "file", run: loadLatest },
+    { l: t("Look for clients (prospect)"), hint: "action", run: () => dispatch({ t: "prospect" }) },
+    ...s.products.filter((p) => p.stage === "beta").map((p) => ({ l: t("Launch {{n}} 1.0", { n: p.name }), hint: "action", run: () => dispatch({ t: "launch", id: p.id }) })),
+    ...s.products.map((p) => ({ l: t("Open {{n}}", { n: p.name }), hint: "product", run: () => { sessionStorage.setItem("sf.prod", p.id); go("products"); } })),
+    ...s.people.filter((p) => !p.founder).map((p) => ({ l: t("Find {{n}}", { n: p.name }), hint: "person", run: () => go("team") })),
   ], [s, go]);
   const list = cmds.filter((c) => c.l.toLowerCase().includes(q.toLowerCase())).slice(0, 12);
   const run = (c?: Cmd) => { if (c) { c.run(); close(); } };
-  return <div className="overlay" onClick={close}><div className="palette" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Command palette">
-    <input id="palq" autoFocus placeholder="Type a command or a screen…" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
+  return <div className="overlay" onClick={close}><div className="palette" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Command palette")}>
+    <input id="palq" autoFocus placeholder={t("Type a command or a screen…")} value={q} onChange={(e) => { setQ(e.target.value); setI(0); }}
       onKeyDown={(e) => { if (e.key === "ArrowDown") { setI(Math.min(list.length - 1, i + 1)); e.preventDefault(); } else if (e.key === "ArrowUp") { setI(Math.max(0, i - 1)); e.preventDefault(); } else if (e.key === "Enter") run(list[i]); else if (e.key === "Escape") close(); }} />
-    <ul role="listbox">{list.map((c, k) => <li key={c.l} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => run(c)}><span>{c.l}</span><span className="dim small">{c.hint}</span></li>)}{!list.length && <li className="mute">Nothing matches.</li>}</ul>
+    <ul role="listbox">{list.map((c, k) => <li key={c.l} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => run(c)}><span>{c.l}</span><span className="dim small">{c.hint}</span></li>)}{!list.length && <li className="mute">{t("Nothing matches.")}</li>}</ul>
   </div></div>;
 }
 
@@ -131,24 +138,24 @@ function SaveFiles({ close }: { close: () => void }) {
   useEffect(() => { let on = true; void desktop().then(async (d) => { if (!on) return; setFs(!!d?.fs); setInst((await d?.install.state().catch(() => "unavailable")) ?? "unavailable"); }); return () => { on = false; }; }, []);
   const lf = lastFileDay();
   return <div className="card stack" style={{ gap: 8 }}>
-    <b>Save files on your computer</b>
+    <b>{t("Save files on your computer")}</b>
     {hasFs ? (filesOn() ? <span className="small good">Saving automatically to {DIR}: one file per game, plus one per game year.</span>
       : <span className="row small" style={{ gap: 8 }}><span className="mute">The app can save your game to {DIR} by itself.</span><button className="btn sm primary" disabled={busy} onClick={async () => { setBusy(true); toast(await enableFiles()); setBusy(false); }}>Turn on automatic file saves</button></span>)
-      : <span className="small mute">{lf != null ? `Last file: day ${lf} (${s.day - lf} days ago).` : "No file saved for this game yet."} A browser can't write files by itself: {inst === "available" || inst === "installed" ? "install the game as an app and it saves itself to files." : "save one now and then."}</span>}
+      : <span className="small mute">{lf != null ? `Last file: day ${lf} (${s.day - lf} days ago).` : t("No file saved for this game yet.")} A browser can't write files by itself: {inst === "available" || inst === "installed" ? "install the game as an app and it saves itself to files." : "save one now and then."}</span>}
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-      <button className="btn" onClick={() => void saveToFile()}>Save to file</button>
-      <label className="btn" style={{ cursor: "pointer" }}>Load from file<input type="file" accept=".json,.txt,application/json" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files?.[0]; if (f && await importText(await f.text())) close(); }} /></label>
-      {!hasFs && inst === "available" && <button className="btn" onClick={() => void desktop().then((d) => d?.install.request())}>Install as app (saves itself)</button>}
-      {!hasFs && inst === "installed" && <button className="btn" onClick={() => void desktop().then((d) => d?.install.open?.())}>Open the app</button>}
+      <button className="btn" onClick={() => void saveToFile()}>{t("Save to file")}</button>
+      <label className="btn" style={{ cursor: "pointer" }}>{t("Load from file")}<input type="file" accept=".json,.txt,application/json" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files?.[0]; if (f && await importText(await f.text())) close(); }} /></label>
+      {!hasFs && inst === "available" && <button className="btn" onClick={() => void desktop().then((d) => d?.install.request())}>{t("Install as app (saves itself)")}</button>}
+      {!hasFs && inst === "installed" && <button className="btn" onClick={() => void desktop().then((d) => d?.install.open?.())}>{t("Open the app")}</button>}
     </div>
   </div>;
 }
 /** [M120] What this browser holds: each slot's game, day and size, with Load. */
 function BrowserSaves({ close }: { close: () => void }) {
   const rows = SLOTS.map(([k, l]) => ({ k, l, m: slotInfo(k), n: localStorage.getItem(k)?.length ?? 0 })).filter((r) => r.n);
-  return <div className="card stack" style={{ gap: 4 }}><b>Saves in this browser</b>
+  return <div className="card stack" style={{ gap: 4 }}><b>{t("Saves in this browser")}</b>
     {rows.length ? rows.map((r) => <div key={r.k} className="row between small"><span>{r.l}: {r.m?.name ?? "a game"}{r.m?.day != null ? `, day ${r.m.day}` : ""} · {(r.n / 1e6).toFixed(2)} MB{r.m?.broken ? <span className="bad"> · didn't load: {r.m.broken}</span> : null}</span>
-      <button className="btn sm" onClick={async () => { if (await loadSlot(r.k)) close(); }}>Load</button></div>) : <span className="small mute">None yet.</span>}
+      <button className="btn sm" onClick={async () => { if (await loadSlot(r.k)) close(); }}>{t("Load")}</button></div>) : <span className="small mute">{t("None yet.")}</span>}
     <DbSaves close={close} />
   </div>;
 }
@@ -156,43 +163,45 @@ function BrowserSaves({ close }: { close: () => void }) {
 function DbSaves({ close }: { close: () => void }) {
   const [list, setList] = useState<DbSave[] | null>(null), [u, setU] = useState<Awaited<ReturnType<typeof storageUsage>>>(null);
   useEffect(() => { void dbGames().then(setList); void storageUsage().then(setU); }, []);
-  return <div className="stack" style={{ gap: 4, marginTop: 6 }}><b className="small">Every game kept in the browser database</b>
-    {list == null ? <span className="small mute">Looking…</span> : list.length ? list.map((d) => <div key={d.gameId} className="row between small"><span>{d.name}, day {d.day} · {(d.data.length / 1e6).toFixed(2)} MB · saved {new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-      <button className="btn sm" onClick={async () => { if (await loadDb(d.gameId)) close(); }}>Load</button></div>) : <span className="small mute">None yet: your next save goes here too.</span>}
+  return <div className="stack" style={{ gap: 4, marginTop: 6 }}><b className="small">{t("Every game kept in the browser database")}</b>
+    {list == null ? <span className="small mute">{t("Looking…")}</span> : list.length ? list.map((d) => <div key={d.gameId} className="row between small"><span>{d.name}, day {d.day} · {(d.data.length / 1e6).toFixed(2)} MB · saved {new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+      <button className="btn sm" onClick={async () => { if (await loadDb(d.gameId)) close(); }}>{t("Load")}</button></div>) : <span className="small mute">{t("None yet: your next save goes here too.")}</span>}
     {u && <span className="tiny dim">Using {(u.used / 1e6).toFixed(1)} MB of {u.quota > 1e9 ? `${(u.quota / 1e9).toFixed(0)} GB` : `${(u.quota / 1e6).toFixed(0)} MB`} available{u.persisted ? " · the browser keeps this storage (persistent)" : " · the browser may clear it if the disk gets full: keep a file too"}</span>}
-    {u && !u.persisted && <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => void askPersist().then((ok) => { toast(ok ? "The browser will keep your saves." : "The browser said no (it decides by how much you use the site). Keep saving to a file."); void storageUsage().then(setU); })}>Ask the browser to keep my saves</button>}
+    {u && !u.persisted && <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => void askPersist().then((ok) => { toast(ok ? t("The browser will keep your saves.") : "The browser said no (it decides by how much you use the site). Keep saving to a file."); void storageUsage().then(setU); })}>{t("Ask the browser to keep my saves")}</button>}
   </div>;
 }
 /** [M120] Once a game year, in the browser: keep a file. */
 function FileReminder() {
   useGame();
   if (!fileBackupDue()) return null;
-  return <div className="alert tip" style={{ marginBottom: 12 }}><div><b>Keep a copy of your game in a file</b><p>The browser's copy can be lost if its storage is cleared. A file on your computer is safe.</p></div>
-    <span className="row" style={{ gap: 6 }}><button className="btn sm primary" onClick={() => void saveToFile()}>Save to file</button><button className="btn sm ghost" onClick={snoozeFile}>Later</button></span></div>;
+  return <div className="alert tip" style={{ marginBottom: 12 }}><div><b>{t("Keep a copy of your game in a file")}</b><p>{t("The browser's copy can be lost if its storage is cleared. A file on your computer is safe.")}</p></div>
+    <span className="row" style={{ gap: 6 }}><button className="btn sm primary" onClick={() => void saveToFile()}>{t("Save to file")}</button><button className="btn sm ghost" onClick={snoozeFile}>{t("Later")}</button></span></div>;
 }
 
 function Menu({ close }: { close: () => void }) {
   const [imp, setImp] = useState(""), [armed, setArmed] = useState(false), [city, setCity] = useState("bcn"), g = useGame(), [nm, setNm] = useState(() => { const me = g.people.find((p) => p.founder); return me && me.name !== "You" ? me.name : ""; });
-  return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Game menu">
-    <div className="row between"><h2>Game</h2><button className="btn ghost" onClick={close}>Close</button></div>
-    <p className="mute small">The game saves itself in this browser every month and when you leave. Saves stay on this device.</p>
-    <div className="row"><button className="btn" onClick={() => toast(save() ? "Saved." : "This browser blocked saving.")}>Save now</button><button className="btn" onClick={() => { loadLatest(); close(); }}>Load latest save</button>
+  return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Game menu")}>
+    <div className="row between"><h2>{t("Game")}</h2><button className="btn ghost" onClick={close}>{t("Close")}</button></div>
+    <div className="row small" style={{ gap: 8 }}><span className="mute">{t("Language")}</span><LangPicker /></div>
+    <p className="mute small">{t("The game saves itself in this browser every month and when you leave. Saves stay on this device.")}</p>
+    <div className="row"><button className="btn" onClick={() => toast(save() ? t("Saved.") : t("This browser blocked saving."))}>{t("Save now")}</button><button className="btn" onClick={() => { loadLatest(); close(); }}>{t("Load latest save")}</button>
       <span className="row" style={{ gap: 6 }}><span title="Where you grow up: prices, salaries, holidays, taxes and the first offices are local. Money is always shown in euros."><PlacePicker all={false} value={placeOfCity(city)} onChange={(p) => p.city && setCity(p.city)} /></span><span className="tiny dim">prices {Math.round(cityById(city).pay * 100)}% of Barcelona's</span>
-      <input aria-label="Your name" placeholder="Your name" value={nm} onChange={(e) => setNm(e.target.value)} style={{ width: 150 }} />
-      <button className={"btn" + (armed ? " primary" : "")} onClick={() => { if (armed) { startNew(city, nm); close(); } else setArmed(true); }}>{armed ? "Click again to start over (this game stays in your saves)" : "New game"}</button></span></div>
+      <input aria-label={t("Your name")} placeholder={t("Your name")} value={nm} onChange={(e) => setNm(e.target.value)} style={{ width: 150 }} />
+      <button className={"btn" + (armed ? " primary" : "")} onClick={() => { if (armed) { startNew(city, nm); close(); } else setArmed(true); }}>{armed ? t("Click again to start over (this game stays in your saves)") : t("New game")}</button></span></div>
     {nm.trim() && nm.trim() !== g.people.find((p) => p.founder)?.name && <button className="btn sm" onClick={() => dispatch({ t: "myName", v: nm })}>Use “{nm.trim()}” as my name in this game</button>}
     <SaveFiles close={close} />
     <BrowserSaves close={close} />
-    <div className="field"><label htmlFor="exp">Export (copy this text to keep a backup)</label><textarea id="exp" readOnly rows={3} value={exportSave()} onFocus={(e) => e.target.select()} /></div>
-    <button className="btn" onClick={() => { navigator.clipboard?.writeText(exportSave()).then(() => toast("Copied."), () => toast("Select the text and copy it.")); }}>Copy save</button>
-    <div className="field"><label htmlFor="imp">Import a save</label><textarea id="imp" rows={3} value={imp} onChange={(e) => setImp(e.target.value)} placeholder="Paste a save here" /></div>
-    <button className="btn" disabled={!imp.trim()} onClick={() => { if (importSave(imp)) close(); }}>Import</button>
+    <div className="field"><label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label><textarea id="exp" readOnly rows={3} value={exportSave()} onFocus={(e) => e.target.select()} /></div>
+    <button className="btn" onClick={() => { navigator.clipboard?.writeText(exportSave()).then(() => toast(t("Copied.")), () => toast(t("Select the text and copy it."))); }}>{t("Copy save")}</button>
+    <div className="field"><label htmlFor="imp">{t("Import a save")}</label><textarea id="imp" rows={3} value={imp} onChange={(e) => setImp(e.target.value)} placeholder={t("Paste a save here")} /></div>
+    <button className="btn" disabled={!imp.trim()} onClick={() => { if (importSave(imp)) close(); }}>{t("Import")}</button>
   </div></div>;
 }
 
 export function App() {
   const s = useGame();
-  const t = useToast();
+  useLang();
+  const tst = useToast();
   const [route, go] = useRoute();
   const [pal, setPal] = useState(false), [menu, setMenu] = useState(false), [rep, setRep] = useState(false), [drawer, setDrawer] = useState(false);
   const ins = insights(s);
@@ -213,23 +222,23 @@ export function App() {
   const body = { mail: <Mail s={s} />, overview: <Overview s={s} go={go} />, work: <Work s={s} go={go} />, products: <Products s={s} go={go} />, research: <Research s={s} go={go} />, world: <World s={s} go={go} />, team: <Team s={s} go={go} />, company: <Company s={s} go={go} />, finance: <Finance s={s} go={go} />, life: <Life s={s} go={go} />, engine: <Engine s={s} go={go} /> }[route];
   return <div className="app">
     <Top s={s} openPal={() => setPal(true)} openRep={() => setRep(true)} openInbox={() => setDrawer((x) => !x)} openMenu={() => setMenu(true)} inboxN={open + unseen(s, ins).filter((i) => i.level !== "tip").length} />
-    <nav className="nav" aria-label="Screens">
-      {SCREENS.map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{l}{badge[k] ? <span className="badge mute">{badge[k]}</span> : null}</a>)}
-      <div className="navfoot"><span className="dim tiny">Space pauses · 1–4 speed · ⌘K commands · v{__APP_VERSION__}</span></div>
+    <nav className="nav" aria-label={t("Screens")}>
+      {SCREENS.map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{t(l)}{badge[k] ? <span className="badge mute">{badge[k]}</span> : null}</a>)}
+      <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><LangPicker /></div>
     </nav>
     <main className="main" id="main"><FileReminder />{body}</main>
     {drawer && <aside className="drawer" aria-label="Inbox">
-      <div className="row between"><span className="eyebrow">Inbox & alerts</span><button className="btn sm ghost" onClick={() => setDrawer(false)}>Close</button></div>
+      <div className="row between"><span className="eyebrow">{t("Inbox & alerts")}</span><button className="btn sm ghost" onClick={() => setDrawer(false)}>{t("Close")}</button></div>
       <Attention s={s} go={(x) => { setDrawer(false); go(x); }} items={ins} />
       <Inbox s={s} open={open} />
     </aside>}
     {route !== "overview" && !drawer && <EventPop s={s} />}
-    <nav className="mobilebar" aria-label="Screens">{SCREENS.filter(([k]) => k !== "engine").map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{l.split(" ")[0]}</a>)}<a href="#overview" onClick={(e) => { e.preventDefault(); setMenu(true); }}><Icon name="engine" />Game</a></nav>
+    <nav className="mobilebar" aria-label={t("Screens")}>{SCREENS.filter(([k]) => k !== "engine").map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{t(l).split(" ")[0]}</a>)}<a href="#overview" onClick={(e) => { e.preventDefault(); setMenu(true); }}><Icon name="engine" />{t("Game")}</a></nav>
     {pal && <Palette s={s} close={() => setPal(false)} go={go} />}
     {menu && <Menu close={() => setMenu(false)} />}
     {rep && <RepModal s={s} close={() => setRep(false)} />}
     <PersonHost s={s} go={go} />
     <HiredHost s={s} />
-    {t && <div className="toast" role="status" key={t.id}>{t.text}</div>}
+    {tst && <div className="toast" role="status" key={tst.id}>{tst.text}</div>}
   </div>;
 }

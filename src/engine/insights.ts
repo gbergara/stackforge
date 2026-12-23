@@ -111,6 +111,6 @@ export function insights(s: GameState): Insight[] {
   if (lead) { const c = s.people.find((p) => lead.members.includes(p.id) && p.track === "ic" && p.level >= 2 && p.lead >= 40); if (c) out.push({ level: "tip", title: `${c.name} could lead ${lead.name}`, text: `Leadership ${Math.round(c.lead)}. A Team Lead cuts coordination overhead, lifts morale and asks you for the people the team needs.`, go: "team" }); }
   { const me = s.people.find((x) => x.founder)!; const L = livingCost(s);
     if (me.salary < L && (s.company || s.cash > L)) out.push({ level: s.savings <= 0 ? "bad" : "warn", title: "You pay yourself less than you need to live", text: `Living costs are ${fmt$(L)} a month and rising with inflation. ${s.savings <= 0 ? "With no savings left, money worries cut your focus and morale." : `Your savings (${fmt$(s.savings)}) cover the gap for now.`} Set your salary on the Team screen.`, go: "team" }); }
-  { const me = s.people.find((x) => x.founder)!; if (pcMult(s, me) < 0.92) out.push({ level: "tip", title: "Your computer is holding you back", text: `It's ${Math.round((1 - pcSpeed(s, me.gear.pc)) * 100)}% slower than a new machine. Upgrades are on the Company screen.`, go: "company" }); }
+  { const me = s.people.find((x) => x.founder)!; if (me.gear.pc !== "nopc" && pcMult(s, me) < 0.92) out.push({ level: "tip", title: "Your computer is holding you back", text: `It's ${Math.round((1 - pcSpeed(s, me.gear.pc)) * 100)}% slower than a new machine. Upgrades are on the Company screen.`, go: "company" }); }
   return out;
 }
