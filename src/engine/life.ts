@@ -1,3 +1,4 @@
+import { odRate } from "./banks";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M56] Your private finances: a personal account, a home to rent or buy, a car.
@@ -13,7 +14,7 @@ import { HOME_CITY, priceLevel } from "./data/offices";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
-const cpi = (s: GameState) => Math.pow(1.025, yf(s) - 1998);
+export const cpi = (s: GameState) => Math.pow(1.025, yf(s) - 1998);
 /** Food, transport-free day to day, phone, clothes, going out: a single adult in Spain spent ≈ €470/month outside housing in 1998
  * (INE, Encuesta de Presupuestos Familiares), ≈ €330 of it on these; at your parents' you chip in and go out: ≈ €150. CPI ≈ 2.5%/yr. */
 export const dailyLiving = (s: GameState) => Math.round(((isParents(s) ? 150 : 330) * cpi(s) * priceLevel(s)) / 10) * 10;
@@ -145,7 +146,7 @@ export function lifeTick(s: GameState) {
   if (dateOf(s).getDate() === 1) payday(s);
   // [M129] an overdrawn personal account is revolving credit: daily interest at ≈20% a year (Banco de España,
   // average rate on revolving card credit; overdrafts are capped at 2.5× the legal rate under Ley 16/2011)
-  if (s.savings < 0 && !s.pdebt?.plan) { const i = -s.savings * (OVERDRAFT / 365); s.savings -= i; s.odInt = (s.odInt ?? 0) + i; }
+  if (s.savings < 0 && !s.pdebt?.plan) { const i = -s.savings * (odRate(s) / 365); s.savings -= i; /* [M146] your bank's rate */ s.odInt = (s.odInt ?? 0) + i; }
   debtDay(s);
   propertyTick(s);
   homeMarketTick(s);

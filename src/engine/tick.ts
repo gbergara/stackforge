@@ -33,6 +33,7 @@ import { leadershipTick } from "./leadership";
 import { vacationTick } from "./vacation";
 import { careerTick } from "./career";
 import { incorpTick } from "./incorporation";
+import { bankTick } from "./banks";
 import { macroTick } from "./macro";
 import { personalTick } from "./people";
 import { loanPayments, loanTick } from "./finance";
@@ -72,6 +73,7 @@ export function tick(s: GameState) {
   vacationTick(s);
   careerTick(s);
   incorpTick(s); // [M145] registration steps
+  bankTick(s); // [M146] bank fees, mergers, Finance's choice
   macroTick(s);
   personalTick(s);
   taxTick(s);

@@ -11,6 +11,7 @@ import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
 import { homeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
+import { BankPicker } from "../banks";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
 import { HOMES } from "../../engine/data/life";
@@ -104,7 +105,7 @@ function Account({ s }: { s: GameState }) {
   const [pay, setPay] = useState(String(me.salary)), [move, setMove] = useState("500");
   const pd = nextPayday(s), e = s.employment, net = income(s) - outgoings(s);
   const cur = HOMES.find((h) => h.id === s.home.id)!, car = s.car && carById(s.car.id);
-  return <section className="card stack">
+  return <><section className="card stack">
     <div className="cardh"><h3>{tr("Your personal account")}</h3>{moneyStress(s) ? <Pill k="bad">{tr("Money worries")}</Pill> : net < 0 ? <Pill k="warn">{tr("Spending savings")}</Pill> : <Pill k="good">{tr("Saving")}</Pill>}</div>
     <div className="cashbig" style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>{fmt$(s.savings)}</div>
     <Chart h={130} series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: "Your account", area: true }]} fmt={(v) => fmtK(v)} />
@@ -129,7 +130,8 @@ function Account({ s }: { s: GameState }) {
       {s.ptx.slice(-8).reverse().map((t, i) => <div key={i} className="row between small"><span className="mute">{shortDate(s, t.day)} · {t.note}</span><span className={"num " + (t.amt >= 0 ? "good" : "")}>{sg(t.amt)}</span></div>)}
       <div className="dim tiny">{tr("Plus living costs, every day.")}</div></div>}
     <p className="mute small">{tr("{{v0}} Too little and you burn savings, then worry about money (output and learning −10%). Comfort at home and a car you like lift your morale.", { v0: s.company ? tr("Your pay is a business cost.") : tr("No business yet, so no business account: clients and employers pay you here, and work costs (equipment, hosting) come out of here too.") })}</p>
-  </section>;
+  </section>
+    <section className="card stack"><h3>{tr("Your bank")}</h3><BankPicker s={s} who="me" /></section></>;
 }
 
 /* ---------------- homes: your portfolio + the market ---------------- */

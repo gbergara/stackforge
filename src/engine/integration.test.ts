@@ -1,6 +1,7 @@
 import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
 import { incSteps, incTotal } from "./incorporation";
+import { bizBank, financeRuns, myBank, odRate } from "./banks";
 import { CITIES } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
@@ -4933,5 +4934,30 @@ describe("[M145] registering a company is a process (fixes #14)", () => {
   it("Portugal's Empresa na Hora (2005) registers in a day", () => {
     const s = newGame(147, "lis", undefined, 2006);
     expect(incTotal(incSteps(s, "llc", "PT")).days).toBe(1);
+  });
+});
+
+describe("[M146] banks for you and the business (fixes #15)", () => {
+  it("your bank charges its fee each month and its own overdraft rate; you can move", () => {
+    const s = newGame98(150); s.savings = 1000;
+    expect(myBank(s).id).toBe("lacaixa");
+    expect(act(s, { t: "pickBank", who: "me", id: "bankinter" })).toMatch(/Bankinter/);
+    while (dateOf(s).getDate() !== 1) tick(s);
+    expect(s.ptx.some((x) => /Bankinter: account fee/.test(x.note))).toBe(true);
+    expect(odRate(s)).toBe(0.19);
+    expect(act(s, { t: "pickBank", who: "me", id: "evo" })).toMatch(/doesn't open/); // EVO opened in 2012
+  });
+  it("BBV merges into BBVA in 2000 and your account moves with a letter from the new bank", () => {
+    const s = newGame98(151); act(s, { t: "pickBank", who: "me", id: "bbv" });
+    while (year(s) < 2000 || dateOf(s).getDate() !== 2) tick(s);
+    expect(s.pbank).toBe("bbva"); expect(s.feed.some((f) => f.from === "BBVA" && /BBVA/.test(f.title))).toBe(true);
+  });
+  it("with a Finance team, Finance moves the business account to a cheaper bank unless you chose one", () => {
+    const s = newGame98(152); company(s); s.bank = true; s.bbank = "santander";
+    hire(s, "accountant"); expect(financeRuns(s)).toBe(true);
+    while (dateOf(s).getDate() !== 1) tick(s); tick(s);
+    expect(["openbank", "ing", "bankinter"]).toContain(bizBank(s).id);
+    act(s, { t: "pickBank", who: "biz", id: "popular" }); for (let i = 0; i < 40; i++) tick(s);
+    expect(s.bbank).toBe("popular"); // your own choice stays
   });
 });

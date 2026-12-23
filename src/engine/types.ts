@@ -247,6 +247,8 @@ export interface GameState {
   company: { name: string; form: "sole" | "llc" | "corp"; founded: number; /** [M141] registered in (country, city, day) and each form change */ cc?: string; city?: string; regDay?: number; hist?: { day: number; form: "sole" | "llc" | "corp" }[]; /** [M145] the registration steps, done */ steps?: { l: string; day: number; fee: number }[] } | null;
   /** [M145] a registration (or change of legal form) under way */
   incorp?: import("./incorporation").Incorp;
+  /** [M146] personal and business bank ids (default: the biggest local bank); bfin false = you chose, Finance leaves it */
+  pbank?: string; bbank?: string; bfin?: boolean;
   bank: boolean; layout: "home" | "cowork" | "office";
   people: Person[]; teams: Team[]; jobs: JobPost[]; inbound: Inbound[];
   products: Product[];
