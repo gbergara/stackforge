@@ -67,7 +67,9 @@ export function genApp(s: GameState, j: JobPost): Applicant {
   const techs = roleTech(s, j.role);
   if (j.lang && !techs.includes(j.lang) && r.chance(0.7)) techs.unshift(j.lang);
   const ccPay = cc === local ? payF : payLevel(s, { cc });
-  const ask = Math.round((marketPay(j.mgr ? j.lvl : levelFor(top), year(s)) * rolePay(j.role, year(s)) * payDraw(r, levelFor(top)) * (j.remote === "remote" ? ccPay : payF)) / 50) * 50;
+  const ask0 = marketPay(j.mgr ? j.lvl : levelFor(top), year(s)) * rolePay(j.role, year(s)) * payDraw(r, levelFor(top)) * (j.remote === "remote" ? ccPay : payF);
+  // round to €50, or to €5 for low-wage countries (Ethiopia in 1996 is ≈2% of Spain), never to zero
+  const ask = ask0 >= 1000 ? Math.round(ask0 / 50) * 50 : Math.max(5, Math.round(ask0 / 5) * 5);
   const lead = clamp(Math.round(r.gauss(j.mgr ? 35 + (j.lvl - 3) * 15 : 8 + j.lvl * 12, 8)), 1, 95);
   const cmp = r.lognormal(1, 0.06) * (1 + Math.max(0, top - 60) / 200); // strong people have better alternatives
   const tp: Record<string, number> = {};
@@ -352,6 +354,8 @@ export function acceptP(s: GameState, a: Applicant, sal: number, remote: JobPost
   if (a.counter && sal >= a.counter) return 1;
   if (knowsAsk(a) && sal >= askFor(s, a, remote, true, where)) return 1;
   const { outside, other } = acceptU(s, a, remote, real, where);
+  if (!(sal > 0)) return 0;
+  if (!(outside > 0)) return 1;
   return 1 / (1 + Math.exp(-(14 * Math.log(sal / outside) + other)));
 }
 /** After a refusal they may name a number (Raiffa: the reservation price leaks in a counter). */

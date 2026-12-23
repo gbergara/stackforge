@@ -4896,3 +4896,13 @@ describe("[M142] before a company, your gear is yours (fixes #4)", () => {
     expect(s.ptx.at(-1)?.note).toMatch(g.name);
   });
 });
+
+describe("[M144] low-wage countries never ask for €0 (fixes #41)", () => {
+  it("a remote applicant from Ethiopia in 1996 asks a small, real salary and the chance is a number", () => {
+    const s = newGame(41); company(s);
+    act(s, { t: "postJob", role: "backend", lvl: 0, sal: 1500, remote: "remote", lang: "", chan: "board", team: "t0" });
+    const j = s.jobs[0]; (j as { from?: string }).from = "ET";
+    for (let i = 0; i < 20; i++) { const a = genApp(s, j); expect(a.ask).toBeGreaterThan(0); const p = acceptP(s, a, a.ask, j.remote); expect(Number.isFinite(p)).toBe(true); }
+    const a = genApp(s, j); expect(acceptP(s, a, 0, j.remote)).toBe(0);
+  });
+});
