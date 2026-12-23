@@ -4981,5 +4981,6 @@
  "You won: the court found the work was done for you. Legal costs {{fees}}.": "Has ganado: el tribunal considera que el trabajo se hizo para ti. Costas: {{fees}}.",
  "You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.": "Has perdido: pagas {{v0}} por los derechos, más {{fees}} de costas.",
  "Name of {{name}}": "Nombre de {{name}}",
- "real space: website ↗": "espacio real: web ↗"
+ "real space: website ↗": "espacio real: web ↗",
+ "Approximate: Spain's tax structure, scaled to local pay.": "Aproximado: estructura fiscal española, ajustada a los sueldos locales."
 }

@@ -1,3 +1,4 @@
+import { netMonthly, personalTax } from "./pit";
 import { feedMsg } from "../i18n/messages";
 import { odRate } from "./banks";
 import { dateLoc } from "./core";
@@ -11,7 +12,7 @@ import { propertyTick } from "./property";
 import { afterMove, homeMarketTick } from "./homes";
 import { homeValue } from "./valuation";
 import { cycle } from "./offices";
-import { HOME_CITY, priceLevel } from "./data/offices";
+import { HOME_CITY, homeCc, priceLevel } from "./data/offices";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -24,7 +25,7 @@ export const utilities = (s: GameState) => { const h = HOMES.find((x) => x.id ==
 /** [M132] The bank's arranged overdraft: about a month of your income (a salary or your pay from the company),
  * at least €600 in 1998 money. Spanish banks size "descubiertos" this way; their cost is capped by Ley 16/2011, art. 20.4. */
 export function odLimit(s: GameState) {
-  const pay = s.employment ? netPay(s.employment.salary) : s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) : 0;
+  const pay = s.employment ? netPay(s.employment.salary, s) : s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) : 0;
   return Math.round(Math.max(600 * cpi(s), pay) / 50) * 50;
 }
 /** [M132] Below the limit, step by step: refused payments → debt collection (30 days) → personal insolvency (180 days).
@@ -72,17 +73,13 @@ export const personalBan = (s: GameState) => (s.pdebt && s.pdebt.step >= 1 ? (s.
 /** [M129] Yearly interest on a negative personal balance. */
 export const OVERDRAFT = 0.2;
 export const baseLiving = (s: GameState) => dailyLiving(s) + utilities(s);
-/** [M62] Take-home pay from a gross salary: employee social security 6.35% (4.7 common + 1.55 unemployment + 0.1 training),
- * then IRPF on (gross − social security − €6,000 personal and work allowances), marginal brackets 19/24/30/37/45%
- * (simplified state + regional scale). Progressive, so a raise never lowers your net. */
-const IRPF: [number, number][] = [[12450, 0.19], [20200, 0.24], [35200, 0.3], [60000, 0.37], [Infinity, 0.45]];
-export function incomeTax(annualGross: number): number {
-  let base = Math.max(0, annualGross * (1 - 0.0635) - 6000), tax = 0, lo = 0;
-  for (const [hi, r] of IRPF) { const part = Math.min(base, hi - lo); if (part <= 0) break; tax += part * r; base -= part; lo = hi; }
-  return tax;
+/** [M62][#23] Take-home pay from a monthly gross salary where you live, that year (pit.ts: each country's income tax and
+ * employee social security). Without a game: Spain, 2024. */
+export function incomeTax(annualGross: number, s?: GameState): number {
+  const t = personalTax(s ? homeCc(s) : "ES", s ? year(s) : 2024, annualGross); return t.tax + t.levy;
 }
-export function netPay(gross: number): number {
-  return Math.round(gross * (1 - 0.0635) - incomeTax(gross * 12) / 12);
+export function netPay(gross: number, s?: GameState): number {
+  return netMonthly(s ? homeCc(s) : "ES", s ? year(s) : 2024, gross);
 }
 const isParents = (s: GameState) => !!HOMES.find((h) => h.id === s.home.id)?.parents;
 export const rentOf = (s: GameState, id: string) => { const h = HOMES.find((x) => x.id === id)!; if (h.parents) return 0; return Math.round(h.m2 * interp(RENT_M2, yf(s)) * (h.share ?? 1) / 5) * 5; };
@@ -94,7 +91,7 @@ export const annuity = (P: number, yearly: number, months: number) => { const r 
 export const LTV = 0.8, BUY_COSTS = 0.1, MAX_EFFORT = 0.35;
 
 /** Monthly money in: your company pay plus any salary from a job. */
-export const income = (s: GameState) => (s.company ? s.people.find((p) => p.founder)?.salary ?? 0 : 0) + (s.employment ? netPay(s.employment.salary) : 0);
+export const income = (s: GameState) => (s.company ? s.people.find((p) => p.founder)?.salary ?? 0 : 0) + (s.employment ? netPay(s.employment.salary, s) : 0);
 /** Days until the 1st of next month (payday), and its date. */
 export function nextPayday(s: GameState) {
   const d = dateOf(s), next = new Date(d.getFullYear(), d.getMonth() + 1, 1);
@@ -108,7 +105,7 @@ export function foldWork(s: GameState) {
   s.cash = 0;
 }
 /** How Spanish job offers are stated: gross a year, with roughly what lands in your account each month. */
-export const salaryStr = (monthly: number) => `${fmt$(monthly * 12)} gross a year (≈ ${fmt$(netPay(monthly))} net a month)`;
+export const salaryStr = (monthly: number, s?: GameState) => `${fmt$(monthly * 12)} gross a year (≈ ${fmt$(netPay(monthly, s))} net a month)`;
 /** A movement in your personal account. */
 export function personal(s: GameState, amt: number, note: string) {
   s.savings += amt;
@@ -120,7 +117,7 @@ export function payday(s: GameState, final = false) {
   const e = s.employment;
   if (!e || (!(e.accrued! > 0) && !final)) return;
   // leaving: unused holidays are paid out (finiquito)
-  const unused = final ? jobHolidays(s).left : 0, hp = Math.round((unused * netPay(e.salary)) / 22);
+  const unused = final ? jobHolidays(s).left : 0, hp = Math.round((unused * netPay(e.salary, s)) / 22);
   const v = Math.round(e.accrued!) + hp;
   e.accrued = 0;
   personal(s, v, final ? `Final pay from ${e.client}${unused ? ` (incl. ${unused} unused holiday days)` : ""}` : `Salary from ${e.client}`);
@@ -151,7 +148,7 @@ export function lifeTick(s: GameState) {
   debtDay(s);
   propertyTick(s);
   homeMarketTick(s);
-  if (s.employment) { const d = dateOf(s); s.employment.accrued = (s.employment.accrued ?? 0) + netPay(s.employment.salary) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
+  if (s.employment) { const d = dateOf(s); s.employment.accrued = (s.employment.accrued ?? 0) + netPay(s.employment.salary, s) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); }
   const h = s.home;
   if (h.own) {
     h.value = homeValue(s, { ...h, type: h.id }).value; h.cyc0 ??= drift0(s, h.city);

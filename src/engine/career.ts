@@ -105,7 +105,7 @@ function decide(s: GameState, a: GameState["applications"][number]) {
   if (s.employment?.client === o.company) return; // you joined them in the meantime
   if (!rng(s).chance(passP(s, o))) { feed(s, "", feedMsg("{{company}} said no", { company: o.company }), feedMsg("They went with another candidate for {{role}}.", { role: o.role }), undefined, o.company); return; }
   s.jobOffer = { id: uid(s, "jo"), client: o.company, ctype: o.ctype, salary: o.salary, expires: s.day + 10, sideShare: 0.2, lvl: o.lvl, role: o.role, intern: o.intern, track: o.track, techs: o.techs };
-  feed(s, "decision", feedMsg("{{company}} offers you a job", { company: o.company }), feedMsg("{{role}}, {{v1}}{{v2}}. Answer by {{v3}}.", { role: o.role, v1: salaryStr(o.salary), v2: o.remote ? feedMsg(", remote") : "", v3: dateStr(s, s.day + 10) }),
+  feed(s, "decision", feedMsg("{{company}} offers you a job", { company: o.company }), feedMsg("{{role}}, {{v1}}{{v2}}. Answer by {{v3}}.", { role: o.role, v1: salaryStr(o.salary, s), v2: o.remote ? feedMsg(", remote") : "", v3: dateStr(s, s.day + 10) }),
     [{ label: feedMsg("Accept"), action: { t: "acceptJob" } }, { label: feedMsg("Ask for 15% more"), action: { t: "counterJob" } }, { label: feedMsg("Decline"), action: { t: "declineJob" } }], o.company);
 }
 /** Annual review: promotion when your skill meets the next bar; otherwise an inflation raise. Layoffs in downturns. */
@@ -120,7 +120,7 @@ function promote(s: GameState, why: string) {
   e.salary = e.intern ? Math.max(Math.round((e.salary * 1.7) / 50) * 50, marketPay(0, year(s))) : Math.round((e.salary * BAND[n.to]) / BAND[n.to - 1] / 10) * 10;
   e.intern = false; e.lvl = n.to; e.role = n.title;
   cvRole(s, n.title);
-  feed(s, "good", feedMsg("{{client}}: you're now {{title}}", { client: e.client, title: n.title }), feedMsg("{{why}} Now {{v1}}.", { why, v1: salaryStr(e.salary) }), undefined, e.client);
+  feed(s, "good", feedMsg("{{client}}: you're now {{title}}", { client: e.client, title: n.title }), feedMsg("{{why}} Now {{v1}}.", { why, v1: salaryStr(e.salary, s) }), undefined, e.client);
 }
 /** Annual review (or at the end of a six-month internship): promotion when your skill meets the next bar. Layoffs in downturns. */
 function reviewTick(s: GameState) {
