@@ -14,6 +14,7 @@ import { flag } from "../../engine/data/people";
 import { CITIES, cityById, homeCityOf } from "../../engine/data/offices";
 import type { Continent } from "../../engine/data/atlas/parse";
 import { Chart, Kpi, Pill, Tabs, useDeepTab } from "../kit";
+import { shortDate } from "../../engine";
 import { SortableTable } from "../SortableTable";
 import { contLabels } from "../place";
 
@@ -226,6 +227,50 @@ function Section({ title, children, note, wide }: { title: string; children: Rea
   );
 }
 /** [#90] what the founder needs to go and live there: free movement, or the residence permits open to them today */
+/** [#104] your applications for this country: when, which permit, when to expect an answer, and the decision */
+export function Applications({ s, cc, kind }: { s: GameState; cc: string; kind: "stay" | "prop" }) {
+  const open = (s.permits ?? []).filter((p) => p.kind === kind && p.dest === cc),
+    done = (s.permitLog ?? []).filter((p) => p.kind === kind && p.dest === cc).reverse();
+  if (!open.length && !done.length) return null;
+  return (
+    <div className="scroll">
+      <table className="table">
+        <caption className="sr-only">{tr("Your applications")}</caption>
+        <thead>
+          <tr>
+            <th>{tr("Your applications")}</th>
+            <th>{tr("Applied")}</th>
+            <th>{tr("Answer")}</th>
+            <th>{tr("Decision")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {open.map((p) => (
+            <tr key={p.id}>
+              <td>{tr(p.routeName)}</td>
+              <td className="num">{shortDate(s, p.start)}</td>
+              <td className="num">
+                {tr("expected around {{date}}", { date: shortDate(s, p.ready) })}
+                <div className="tiny mute">{tr("in about {{d}} days", { d: Math.max(0, p.ready - s.day) })}</div>
+              </td>
+              <td>
+                <Pill k="info">{tr("Waiting")}</Pill>
+              </td>
+            </tr>
+          ))}
+          {done.map((p, i) => (
+            <tr key={"d" + i}>
+              <td>{tr(p.routeName)}</td>
+              <td className="num">{shortDate(s, p.start)}</td>
+              <td className="num">{shortDate(s, p.decided)}</td>
+              <td>{p.ok ? <Pill k="good">{tr("Granted")}</Pill> : <Pill k="bad">{tr("Refused")}</Pill>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
   const r = residenceInfo(s, cc),
     nat = cname(r.citizen, r.citizen),
@@ -304,6 +349,7 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
           </div>
         </>
       )}
+      <Applications s={s} cc={cc} kind="stay" />
     </Section>
   );
 }
@@ -393,6 +439,7 @@ export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number
           </button>
         </div>
       )}
+      <Applications s={s} cc={cc} kind="prop" />
     </Section>
   );
 }

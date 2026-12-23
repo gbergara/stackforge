@@ -5462,5 +5462,15 @@
  "A member-owned credit union: lower fees, fewer branches.": "Una cooperativa de crédito de sus socios: comisiones más bajas, menos oficinas.",
  "Skandinaviska Enskilda Banken, Stockholm.": "Skandinaviska Enskilda Banken, Estocolmo.",
  "Branch-run bank, Stockholm.": "Un banco que dirigen sus oficinas, Estocolmo.",
- "The savings banks' bank (1997).": "El banco de las cajas de ahorros (1997)."
+ "The savings banks' bank (1997).": "El banco de las cajas de ahorros (1997).",
+ "Your applications": "Tus solicitudes",
+ "Applied": "Solicitado",
+ "Answer": "Respuesta",
+ "expected around {{date}}": "prevista hacia el {{date}}",
+ "in about {{d}} days": "en unos {{d}} días",
+ "Granted": "Concedido",
+ "Immigration office": "Oficina de extranjería",
+ "Government office": "Administración",
+ "We've received your application: {{route}}": "Hemos recibido tu solicitud: {{route}}",
+ "Your application for {{country}} is being processed. Expect a decision around {{date}}.": "Tu solicitud para {{country}} está en trámite. Espera una resolución hacia el {{date}}."
 }

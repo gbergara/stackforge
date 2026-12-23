@@ -3,6 +3,7 @@
 // state's fees from your own account, show proof of means, and wait for a decision (uniform processing time in the
 // route's range, refused with the route's odds: the same Bernoulli model as staff work permits, data/permits.ts).
 // Your personal income tax follows the country you live in (life.ts incomeTax uses the home country).
+import { logPermit, permitOffice, permitReceived } from "./permitMail";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { GameState } from "./types";
@@ -96,18 +97,22 @@ export function applyResidence(s: GameState, dest: string, id: string): string {
     refuse: r.refuse,
     fee: r.fee,
   });
+  permitReceived(s, s.permits[s.permits.length - 1]); // [#104]
   return tr("Applied for the {{route}}: a decision in about {{d}} days.", { route: tr(r.name), d: days });
 }
 /** a decision is due: grant it (you may move there) or refuse it */
 export function decideResidence(s: GameState, pm: NonNullable<GameState["permits"]>[number], ok: boolean) {
   const country = CNAME[pm.dest] ?? pm.dest,
     route = { key: pm.routeName };
+  logPermit(s, pm, ok); // [#104]
   if (!ok) {
     feed(
       s,
       "bad",
       feedMsg("Your residence permit for {{country}} was refused", { country }),
       feedMsg("The {{route}} was turned down. The fees aren't refunded; you can apply again from Countries.", { route }),
+      undefined,
+      permitOffice(pm),
     );
     return;
   }
@@ -119,6 +124,8 @@ export function decideResidence(s: GameState, pm: NonNullable<GameState["permits
     pm.stay === "nomad"
       ? feedMsg("{{route}}: you can move there now and work for employers and clients abroad, but not run a company there.", { route })
       : feedMsg("{{route}}: you can move there now, freelance and register a company there.", { route }),
+    undefined,
+    permitOffice(pm),
   );
 }
 /** a move abroad: blocked without the right to live there */

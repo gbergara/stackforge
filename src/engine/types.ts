@@ -668,6 +668,8 @@ export interface GameState {
   jobClauses?: JobClauses;
   /** [#18] hires and moves waiting for a work permit */
   permits?: Permit[];
+  /** [#104] decisions on your own residence and buying-permit applications */
+  permitLog?: import("./permitMail").PermitLog[];
   /** [#96] permits to buy a home, by country: valid until this day */
   buyPermits?: Record<string, number>;
   /** [#90] residence permits the founder holds, by country */
@@ -919,6 +921,7 @@ export interface GameState {
 
 /** [#18] A work permit being processed: a hire who joins when it's granted, or an employee's move. */
 export interface Permit {
+  /* [#104] decisions on your own applications are kept in GameState.permitLog */
   id: string;
   kind: "hire" | "move" | "stay" | "prop";
   name: string;

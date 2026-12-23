@@ -1,6 +1,7 @@
 // [#96] Buying a home abroad: the rules that apply to you there (data/propertyRules.ts), a permit to buy where one is
 // needed (fees, waiting time, refusal: the same Bernoulli model as residence and work permits), and a surcharge where
 // the country taxes foreign buyers. Checked when you buy to live in it and when you buy to let.
+import { logPermit, permitOffice, permitReceived } from "./permitMail";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { GameState } from "./types";
@@ -93,17 +94,21 @@ export function applyBuyPermit(s: GameState, cc: string): string {
     refuse: pm.refuse,
     fee: pm.fee,
   });
+  permitReceived(s, s.permits[s.permits.length - 1]); // [#104]
   return tr("Applied for the {{route}}: a decision in about {{d}} days.", { route: tr(pm.name), d: days });
 }
 export function decideBuyPermit(s: GameState, pm: NonNullable<GameState["permits"]>[number], ok: boolean) {
   const country = CNAME[pm.dest] ?? pm.dest,
     route = { key: pm.routeName };
+  logPermit(s, pm, ok); // [#104]
   if (!ok) {
     feed(
       s,
       "bad",
       feedMsg("Your permit to buy in {{country}} was refused", { country }),
       feedMsg("The {{route}} was turned down. The fees aren't refunded; you can apply again from Countries.", { route }),
+      undefined,
+      permitOffice(pm),
     );
     return;
   }
@@ -113,6 +118,8 @@ export function decideBuyPermit(s: GameState, pm: NonNullable<GameState["permits
     "good",
     feedMsg("Your permit to buy in {{country}} came through", { country }),
     feedMsg("{{route}}: you can buy a home there in the next 12 months.", { route }),
+    undefined,
+    permitOffice(pm),
   );
 }
 
