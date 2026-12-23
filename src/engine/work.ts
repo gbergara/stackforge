@@ -172,16 +172,18 @@ function productBuckets(pr: Product, x: Person): [string, number][] {
     if (pr.debt > 0.5 && pr.frozen == null) b.push(["Refactor", pr.priorities.debt * 0.5]);
   } else {
     if (open.length) b.push(["F", pr.priorities.features]);
-    if (pr.mig?.tasks.some((t) => t.done < t.total && canDo(x, t.kind))) b.push(["M", pr.priorities.mig ?? 0.5]);
+    // [#101] side skills count: a full-stack developer can move the hosting, more slowly than an ops engineer
+    if (pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) b.push(["M", pr.priorities.mig ?? 0.5]);
     if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", pr.priorities.bugs]);
     if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", pr.priorities.debt]);
-    if (x.founder && live) {
-      b.push(["Run", 0.08]);
-      b.push(["Support", 0.12]);
-    }
+    // [#101] keeping it running: the share you set, for any engineer who can (founder 8% by default). Without ops
+    // skills they're slower at it (taskFit), so coverage stays lower: longer outages, more of them under load
+    const opsW = pr.priorities.ops ?? (x.founder ? 0.08 : 0);
+    if (live && opsW > 0 && paceOn(x, "Ops") > 0) b.push(["Run", opsW]);
+    if (x.founder && live) b.push(["Support", 0.12]);
     // nothing to build that they can do (backlog cleared, or no task for their role): they help keep it running,
     // answering tickets while customers wait and looking after the servers (Kanban: idle hands pull the next work)
-    if (!open.length && live && !pr.mig?.tasks.some((t) => t.done < t.total && canDo(x, t.kind))) {
+    if (!open.length && live && !pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) {
       if (pr.fx.backlog > 0.5) b.push(["Support", 0.6]);
       b.push(["Run", role.d === "design" ? 0.1 : 0.4]);
       if (role.d === "design") b.push(["Marketing", 0.5]);

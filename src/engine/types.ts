@@ -278,7 +278,7 @@ export interface Product {
   tasks: Task[] | null;
   /** a layer being moved to new technology [M66] */
   mig?: { g: StackGroup; to: string; start: number; tasks: Task[] };
-  priorities: { features: number; bugs: number; debt: number; mig?: number };
+  priorities: { features: number; bugs: number; debt: number; mig?: number /** [#101] the founder's time on running it */; ops?: number };
   autoPick: boolean;
   users: number;
   paying: number;

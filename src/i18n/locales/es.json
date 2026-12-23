@@ -5300,5 +5300,9 @@
  "Property loan payment": "Pago de préstamo del inmueble",
  "Transfer to your company": "Transferencia a tu empresa",
  "Transfer from your company": "Transferencia de tu empresa",
- "Foreign buyer tax": "Impuesto a compradores extranjeros"
+ "Foreign buyer tax": "Impuesto a compradores extranjeros",
+ "Keeping it running": "Mantenerlo en marcha",
+ "Give it more of your time": "Dedícale más tiempo",
+ "No company yet, so nobody to hire: you're the one on call. Give it more of your time (Work → Priorities: Keeping it running), or move it to more reliable hosting (Technology → Hosting → Move).": "Aún no tienes empresa, así que no puedes contratar: la guardia es tuya. Dedícale más tiempo (Trabajo → Prioridades: Mantenerlo en marcha) o múdalo a un alojamiento más fiable (Tecnología → Alojamiento → Mover).",
+ "“Keeping it running”: watching the servers and fixing outages. Engineers without ops skills do it more slowly, so outages last longer and come more often than with an ops engineer.": "«Mantenerlo en marcha»: vigilar los servidores y arreglar las caídas. Los ingenieros sin experiencia en sistemas lo hacen más despacio, así que las caídas duran más y son más frecuentes que con un ingeniero de sistemas."
 }

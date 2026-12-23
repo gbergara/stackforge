@@ -193,7 +193,7 @@ export type Action =
   | { t: "sideShare"; v: number }
   | { t: "newProduct"; name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; team: string }
   | { t: "launch"; id: string }
-  | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number }
+  | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number; ops?: number }
   | { t: "pickFeature"; id: string; feature: string }
   | { t: "autoPick"; id: string; v: boolean }
   | { t: "price"; id: string; price: number }
@@ -731,7 +731,9 @@ function run(s: GameState, a: Action): string {
       if (p)
         Object.assign(
           p.priorities,
-          Object.fromEntries(Object.entries(a).filter(([k, v]) => ["features", "bugs", "debt", "mig"].includes(k) && v !== undefined)),
+          Object.fromEntries(
+            Object.entries(a).filter(([k, v]) => ["features", "bugs", "debt", "mig", "ops"].includes(k) && v !== undefined),
+          ),
         );
       return "";
     }

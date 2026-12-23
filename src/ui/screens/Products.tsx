@@ -594,11 +594,12 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               {tr("Priorities")} <span className="mute small">{tr("how engineers split their time on {{name}}", { name: p.name })}</span>
             </h4>
             {(() => {
-              const keys = (p.mig ? ["features", "bugs", "debt", "mig"] : ["features", "bugs", "debt"]) as (
+              const keys = ["features", "bugs", "debt", ...(p.mig ? ["mig"] : []), ...(p.stage !== "dev" ? ["ops"] : [])] as (
                 | "features"
                 | "bugs"
                 | "debt"
                 | "mig"
+                | "ops"
               )[];
               // nothing to do in a bucket (no feature to build, no bugs, little debt): it gets 0% until there is
               const idle: Record<string, string | false> = {
@@ -606,14 +607,17 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 bugs: p.bugs < 0.5 && tr("no open bugs"),
                 debt: p.debt <= 0.5 && tr("no tech debt"),
                 mig: !p.mig?.tasks.some((t) => t.done < t.total) && tr("nothing to move"),
+                ops: false,
               };
-              const val = (k: string) => (k === "mig" ? (p.priorities.mig ?? 0.5) : p.priorities[k as "features"]),
+              const val = (k: string) =>
+                  k === "mig" ? (p.priorities.mig ?? 0.5) : k === "ops" ? (p.priorities.ops ?? 0.08) : p.priorities[k as "features"],
                 tot = keys.reduce((a, k) => a + (idle[k] ? 0 : val(k)), 0);
               const lbl = {
                 features: tr("New features"),
                 bugs: tr("Fixing bugs"),
                 debt: tr("Refactoring"),
                 mig: tr("Moving to {{v0}}", { v0: p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : "" }),
+                ops: tr("Keeping it running"),
               };
               return keys.map((k) => (
                 <label key={k} className="hbar">
@@ -641,6 +645,13 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 <span className="dim tiny">{tr("Nothing to build, fix or move: the engineers help with support and operations.")}</span>
               ) : null;
             })()}
+            {p.stage !== "dev" && (
+              <span className="dim tiny">
+                {tr(
+                  "“Keeping it running”: watching the servers and fixing outages. Engineers without ops skills do it more slowly, so outages last longer and come more often than with an ops engineer.",
+                )}
+              </span>
+            )}
             {p.mig && (
               <span className="dim tiny">
                 {tr(
@@ -1702,7 +1713,7 @@ function EndOf({ s, p }: { s: GameState; p: Product }) {
 }
 
 /** [M106] Reliability: availability, incidents, MTTR/MTBF, the SLA you promise and its error budget. */
-function Reliability({ s, p }: { s: GameState; p: Product }) {
+export function Reliability({ s, p }: { s: GameState; p: Product }) {
   const inc = p.incidents ?? [],
     slo = sloOf(p),
     eb = errorBudget(s, p),
@@ -1773,17 +1784,34 @@ function Reliability({ s, p }: { s: GameState; p: Product }) {
           <div style={{ width: "100%" }}>
             <div className="row between">
               <b>{tr("Needs operations")}</b>
-              <button
-                className="btn sm primary"
-                onClick={() => {
-                  sessionStorage.setItem("sf.jobpos", "ops");
-                  openDeep("team", { team: "hiring" });
-                }}
-              >
-                {tr("Hire an ops engineer")}
-              </button>
+              {s.company ? (
+                <button
+                  className="btn sm primary"
+                  onClick={() => {
+                    sessionStorage.setItem("sf.jobpos", "ops");
+                    openDeep("team", { team: "hiring" });
+                  }}
+                >
+                  {tr("Hire an ops engineer")}
+                </button>
+              ) : (
+                <button
+                  className="btn sm primary"
+                  disabled={(p.priorities.ops ?? 0.08) >= 0.5}
+                  onClick={() => dispatch({ t: "priorities", id: p.id, ops: Math.min(0.5, (p.priorities.ops ?? 0.08) + 0.15) })}
+                >
+                  {tr("Give it more of your time")}
+                </button>
+              )}
             </div>
             <p style={{ margin: 0 }}>{opsNeed(s, p)}.</p>
+            {!s.company && (
+              <p className="small mute" style={{ margin: "4px 0 0" }}>
+                {tr(
+                  "No company yet, so nobody to hire: you're the one on call. Give it more of your time (Work → Priorities: Keeping it running), or move it to more reliable hosting (Technology → Hosting → Move).",
+                )}
+              </p>
+            )}
           </div>
         </div>
       )}
