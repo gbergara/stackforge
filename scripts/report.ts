@@ -1,7 +1,7 @@
 import { registerNow } from "../src/engine/incorporation";
 // Plays the game from zero with two simple strategies over several seeds and writes the results as JSON
 // for the playthrough report page. Usage: npx vite-node scripts/report.ts [years] [seeds]
-import { writeFileSync } from "fs";
+import { writeFileSync } from "node:fs";
 import { act, newGame, tick, dateStr, type GameState } from "../src/engine";
 import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { usedPCs } from "../src/engine/gear";

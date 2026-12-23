@@ -33,11 +33,15 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
 ## Checks before every push
 
 ```bash
+npm run check                      # lint + format (Biome); `npm run format` fixes formatting
 npx tsc -p . --noEmit              # types
 npx vitest run                     # unit + integration tests
 npm run build                      # dist/index.html
 npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty ISSUES list and 0 cash mismatches
 ```
+
+Biome (`biome.json`) also enforces that `src/engine` never imports React or the UI. Accessibility rules that still
+have findings are warnings for now (#88); don't add new ones.
 
 New features come with tests that check the parts are connected (engine → action → state → what the UI reads).
 

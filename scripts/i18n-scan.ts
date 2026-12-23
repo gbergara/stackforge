@@ -1,7 +1,7 @@
 // Counts user-visible English strings not yet wrapped in t(): JSX text, text-like JSX attributes, and string /
 // template literals passed as JSX children or to text props.
 import ts from "typescript";
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
 import { globSync } from "node:fs";
 const TEXTPROPS = new Set(["title", "placeholder", "aria-label", "label", "l", "sub", "txt", "tip", "note", "hint", "alt", "name", "v", "help", "desc"]);
 const files = process.argv.slice(2).flatMap((g) => globSync(g)).filter((f) => !f.includes(".test."));

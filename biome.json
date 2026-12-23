@@ -1,0 +1,83 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": ["src/**", "scripts/**", "e2e/**/*.mjs", "*.ts", "!prototype/**", "!dist/**", "!e2e/states.js", "!src/i18n/locales/**"]
+  },
+  "assist": { "actions": { "source": { "organizeImports": "off" } } },
+  "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },
+  "javascript": { "formatter": { "quoteStyle": "double", "semicolons": "always", "trailingCommas": "all", "arrowParentheses": "always" } },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "recommended": true,
+      "correctness": {
+        "noComponentHookFactories": "warn",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error",
+        "useExhaustiveDependencies": "warn",
+        "useHookAtTopLevel": "error"
+      },
+      "nursery": { "noFloatingPromises": "error" },
+      "style": {
+        "noNonNullAssertion": "off",
+        "useTemplate": "off",
+        "useExponentiationOperator": "off",
+        "noDescendingSpecificity": "off",
+        "noRestrictedImports": "off",
+        "useNodejsImportProtocol": "error",
+        "useImportType": "error"
+      },
+      "complexity": { "noImportantStyles": "off", "noCommaOperator": "off", "useLiteralKeys": "off", "noUselessFragments": "off" },
+      "suspicious": {
+        "noAssignInExpressions": "off",
+        "noImplicitAnyLet": "off",
+        "noArrayIndexKey": "off",
+        "noFocusedTests": "off",
+        "noShadowRestrictedNames": "off",
+        "useIterableCallbackReturn": "off",
+        "noExplicitAny": "warn",
+        "noGlobalIsFinite": "warn"
+      },
+      "a11y": {
+        "useButtonType": "off",
+        "useSemanticElements": "off",
+        "useKeyWithClickEvents": "warn",
+        "noStaticElementInteractions": "warn",
+        "useValidAnchor": "warn",
+        "noAutofocus": "warn",
+        "noLabelWithoutControl": "warn",
+        "noNoninteractiveElementToInteractiveRole": "warn",
+        "useFocusableInteractive": "warn",
+        "useAriaPropsSupportedByRole": "warn",
+        "noNoninteractiveTabindex": "warn"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/engine/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react": "The engine is pure: no UI code (AGENTS.md).",
+                  "react-dom": "The engine is pure: no UI code (AGENTS.md).",
+                  "i18next": "Use tr from src/i18n/core in the engine.",
+                  "../ui": "The engine never imports the UI."
+                },
+                "patterns": [
+                  { "group": ["**/ui/**", "../i18n", "../i18n/index"], "message": "The engine never imports the UI (AGENTS.md)." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    { "includes": ["**/*.test.ts", "**/*.test.tsx", "scripts/**"], "linter": { "rules": { "style": { "noRestrictedImports": "off" } } } }
+  ]
+}

@@ -1,5 +1,5 @@
 // Health report over bot-dumped states: systemic problems the invariants don't catch. Bug hunting only.
-import { readFileSync } from "fs";
+import { readFileSync } from "node:fs";
 import { deserialize } from "../src/engine/state";
 import { moraleParts } from "../src/engine/people";
 import { tick } from "../src/engine";

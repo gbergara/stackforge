@@ -1,6 +1,6 @@
 import { registerNow } from "../src/engine/incorporation";
 // Builds a 2021 company with staff in several countries, for screenshots of Company → Employment.
-import { writeFileSync } from "fs";
+import { writeFileSync } from "node:fs";
 import { act, newGame, tick, serialize } from "../src/engine/index";
 import { makePerson, genApp } from "../src/engine/hiring";
 import { veteran } from "../src/engine/state";

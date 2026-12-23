@@ -50,6 +50,8 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      - name: Lint and format (Biome)
+        run: npm run check
       - run: npx tsc -p . --noEmit
       - run: npx vitest run
       - run: npm run build

@@ -9,7 +9,7 @@ import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type
 import { hqCountry } from "../../engine/ledger";
 import { flag } from "../../engine/data/people";
 import { cityById, homeCityOf } from "../../engine/data/offices";
-import { type Continent } from "../../engine/data/atlas/parse";
+import type { Continent } from "../../engine/data/atlas/parse";
 import { Chart, Kpi, Pill, Tabs, useDeepTab } from "../kit";
 import { SortableTable } from "../SortableTable";
 import { contLabels } from "../place";
