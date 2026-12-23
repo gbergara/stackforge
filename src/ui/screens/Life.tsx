@@ -16,6 +16,8 @@ import { homeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
+import { BankHead, BankProducts, Statement } from "../bankAccount";
+import { hostingOf } from "../../engine/ledger";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
 import { HOMES } from "../../engine/data/life";
@@ -295,6 +297,7 @@ function Account({ s }: { s: GameState }) {
   return (
     <>
       <section className="card stack">
+        <BankHead s={s} />
         <div className="cardh">
           <h3>{tr("Your personal account")}</h3>
           {moneyStress(s) ? (
@@ -397,6 +400,15 @@ function Account({ s }: { s: GameState }) {
                 <span className="num">{sg(v)}</span>
               </div>
             ))}
+          {!s.company &&
+            s.products
+              .filter((p) => p.stage !== "dev")
+              .map((p) => (
+                <div key={p.id} className="row between small">
+                  <span className="mute">{tr("{{name}}: income less hosting", { name: p.name })}</span>
+                  <span className="num">{sg(Math.round(p.mrr - hostingOf(p, s)))}</span>
+                </div>
+              ))}
           {lets(s).map((p) => {
             const m = propMonth(s, p);
             return (
@@ -441,23 +453,6 @@ function Account({ s }: { s: GameState }) {
             </div>
           </>
         )}
-        {s.ptx.length > 0 && (
-          <div className="stack" style={{ gap: 3 }}>
-            <div className="eyebrow">{tr("Recent movements")}</div>
-            {s.ptx
-              .slice(-8)
-              .reverse()
-              .map((t, i) => (
-                <div key={i} className="row between small">
-                  <span className="mute">
-                    {shortDate(s, t.day)} · {t.note}
-                  </span>
-                  <span className={"num " + (t.amt >= 0 ? "good" : "")}>{sg(t.amt)}</span>
-                </div>
-              ))}
-            <div className="dim tiny">{tr("Plus living costs, every day.")}</div>
-          </div>
-        )}
         <p className="mute small">
           {tr(
             "{{v0}} Too little and you burn savings, then worry about money (output and learning −10%). Comfort at home and a car you like lift your morale.",
@@ -471,6 +466,8 @@ function Account({ s }: { s: GameState }) {
           )}
         </p>
       </section>
+      <BankProducts s={s} />
+      <Statement s={s} />
       <section className="card stack">
         <h3>{tr("Your bank")}</h3>
         <BankPicker s={s} who="me" />

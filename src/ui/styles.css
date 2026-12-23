@@ -3204,3 +3204,33 @@ td.t-bad .atlas-loc,
 tr.sel .atlas-loc {
   color: color-mix(in srgb, var(--mute) 45%, var(--ink));
 }
+
+/* [#98] personal account: the bank's mark and colour, the statement */
+.bankmark {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  flex: none;
+}
+.bankmark.big {
+  width: 40px;
+  height: 40px;
+  font-size: 15px;
+  border-radius: 10px;
+}
+.bankhead {
+  border-top: 4px solid var(--line);
+  margin: -4px 0 2px;
+  padding-top: 8px;
+}
+.table.stmt .stmtmonth th,
+.table.stmt .stmtmonth td {
+  background: var(--panel2, transparent);
+  font-weight: 700;
+  border-top: 1px solid var(--line);
+}

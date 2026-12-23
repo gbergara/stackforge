@@ -1,0 +1,279 @@
+// [#98] Your personal account, as a bank shows it: the bank's colours and mark, your account number, the balance,
+// your products at the bank (account, mortgage, loans, overdraft), and a statement with running balance.
+import { useMemo, useState } from "react";
+import type { GameState } from "../engine";
+import { fmt$, shortDate } from "../engine";
+import { dateLoc, dateOf } from "../engine/core";
+import { tr } from "../i18n/core";
+import { bankFee, myBank, odRate } from "../engine/banks";
+import { BANK_COLOR } from "../engine/data/banks";
+import { accountNumber } from "../engine/bankAccount";
+import { homeCc } from "../engine/data/offices";
+import { pending, type Ptx } from "../engine/statement";
+import { label as propLabel, lets } from "../engine/property";
+import { HOMES } from "../engine/data/life";
+import { inkOn, Pill } from "./kit";
+
+const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") + fmt$(Math.abs(v)));
+const initials = (n: string) => (n.match(/\p{Lu}|\b\p{Ll}/gu) ?? [n[0]]).slice(0, 2).join("").toUpperCase();
+/** the colour a bank uses: its brand colour, or a steady one from its name */
+export function bankColor(b: { id: string; n: string }) {
+  if (BANK_COLOR[b.id]) return BANK_COLOR[b.id];
+  let h = 0;
+  for (const c of b.n) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 45% 38%)`;
+}
+export function BankMark({ b, big }: { b: { id: string; n: string }; big?: boolean }) {
+  const c = bankColor(b);
+  return (
+    <span className={"bankmark" + (big ? " big" : "")} style={{ background: c, color: inkOn(c) }} aria-hidden="true">
+      {initials(b.n)}
+    </span>
+  );
+}
+/** the account header: bank, holder, number, balance */
+export function BankHead({ s }: { s: GameState }) {
+  const b = myBank(s),
+    me = s.people.find((p) => p.founder)!,
+    no = accountNumber(s, homeCc(s), b);
+  return (
+    <div className="bankhead" style={{ borderTopColor: bankColor(b) }}>
+      <div className="row" style={{ gap: 10 }}>
+        <BankMark b={b} big />
+        <div className="stack" style={{ gap: 0 }}>
+          <b>{b.n}</b>
+          <span className="tiny mute">
+            {me.name} · {no.label === "IBAN" ? "IBAN" : tr("Account")} <span className="num">{no.value}</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** your products at the bank: the account, home and property loans, a repayment plan, the overdraft */
+export function BankProducts({ s }: { s: GameState }) {
+  const b = myBank(s),
+    rows: { l: string; sub: string; v: string; bad?: boolean }[] = [];
+  rows.push({
+    l: tr("Current account"),
+    sub: tr("{{fee}} a month · overdraft at {{r}}% a year", { fee: fmt$(bankFee(s, b, false)), r: (odRate(s) * 100).toFixed(1) }),
+    v: fmt$(s.savings),
+    bad: s.savings < 0,
+  });
+  const ml = s.home.loan;
+  if (ml)
+    rows.push({
+      l: tr("Mortgage · {{home}}", { home: (HOMES.find((h) => h.id === s.home.id)?.l ?? "").split(",")[0] }),
+      sub: tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
+        pay: fmt$(ml.pay),
+        r: (ml.rate * 100).toFixed(2),
+        left: ml.left,
+        all: ml.months,
+      }),
+      v: "−" + fmt$(ml.bal),
+    });
+  for (const p of lets(s))
+    if (p.loan)
+      rows.push({
+        l: tr("Buy-to-let mortgage · {{home}}", { home: propLabel(p) }),
+        sub: tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
+          pay: fmt$(p.loan.pay),
+          r: (p.loan.rate * 100).toFixed(2),
+          left: p.loan.left,
+          all: p.loan.months,
+        }),
+        v: "−" + fmt$(p.loan.bal),
+      });
+  const plan = s.pdebt?.plan;
+  if (plan)
+    rows.push({
+      l: tr("Debt repayment plan"),
+      sub: tr("{{pay}} a month · {{left}} months left", { pay: fmt$(plan.monthly), left: plan.months }),
+      v: "−" + fmt$(plan.left),
+      bad: true,
+    });
+  return (
+    <section className="card stack" style={{ gap: 6 }} aria-label={tr("Your products at {{bank}}", { bank: b.n })}>
+      <div className="cardh">
+        <h3>{tr("Your products at {{bank}}", { bank: b.n })}</h3>
+      </div>
+      {rows.map((r) => (
+        <div key={r.l} className="row between small">
+          <span className="stack" style={{ gap: 0 }}>
+            <b>{r.l}</b>
+            <span className="tiny mute">{r.sub}</span>
+          </span>
+          <span className={"num" + (r.bad ? " bad" : "")}>{r.v}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** what a statement line says */
+export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd">): string {
+  if (!e.dd) return tr(e.note);
+  const [k, name] = e.note.split("|");
+  const own = s.home.own;
+  switch (k) {
+    case "living":
+      return tr("Card payments: food, phone, going out");
+    case "utilities":
+      return tr("Direct debit: electricity, water, gas");
+    case "housing":
+      return own ? tr("Direct debit: mortgage, property tax and upkeep") : tr("Direct debit: rent");
+    case "car":
+      return s.car ? tr("Car: fuel, insurance, upkeep") : tr("Public transport pass");
+    case "pay":
+      return tr("Transfer from {{company}}: your pay", { company: s.company?.name ?? "" });
+    case "od":
+      return tr("Overdraft interest");
+    case "ads":
+      return tr("{{name}}: ad revenue", { name });
+    case "sub":
+      return tr("{{name}}: subscriptions", { name });
+    case "host":
+      return tr("{{name}}: hosting", { name });
+    default:
+      return tr("Other movements");
+  }
+}
+const monthKey = (s: GameState, day: number) => {
+  const d = dateOf(s, day);
+  return d.getFullYear() * 12 + d.getMonth();
+};
+const monthName = (s: GameState, day: number) => dateOf(s, day).toLocaleDateString(dateLoc(), { month: "long", year: "numeric" });
+
+/** the statement: pending this month, then booked lines newest first, by month, with the running balance */
+export function Statement({ s }: { s: GameState }) {
+  const [dir, setDir] = useState<"all" | "in" | "out">("all"),
+    [q, setQ] = useState(""),
+    [month, setMonth] = useState<number | "all">("all");
+  const pend = pending(s);
+  // running balance, newest first: today's balance less what's pending, then step back line by line
+  const rows = useMemo(() => {
+    let bal = s.savings - Object.values(s.stmtAcc ?? {}).reduce((a, v) => a + v, 0) - (s.stmtCarry ?? 0);
+    const from = s.stmtFrom ?? Infinity;
+    const out: { e: Ptx; bal: number | null; m: number; text: string }[] = [];
+    for (let i = s.ptx.length - 1; i >= 0; i--) {
+      const e = s.ptx[i];
+      out.push({ e, bal: e.day >= from ? bal : null, m: monthKey(s, e.day), text: lineText(s, e) });
+      bal -= e.amt;
+    }
+    return out;
+  }, [s.ptx.length, s.day, s.savings]);
+  const months = [...new Set(rows.map((r) => r.m))];
+  const shown = rows.filter(
+    (r) =>
+      (dir === "all" || (dir === "in" ? r.e.amt > 0 : r.e.amt < 0)) &&
+      (month === "all" || r.m === month) &&
+      (!q || r.text.toLowerCase().includes(q.toLowerCase())),
+  );
+  const byMonth = months.map((m) => ({ m, rows: shown.filter((r) => r.m === m) })).filter((g) => g.rows.length);
+  const csv = () => {
+    const lines = [["Date", "Description", "Amount", "Balance"].join(",")].concat(
+      shown.map((r) =>
+        [shortDate(s, r.e.day), `"${r.text.replace(/"/g, '""')}"`, r.e.amt.toFixed(2), r.bal == null ? "" : r.bal.toFixed(2)].join(","),
+      ),
+    );
+    return "data:text/csv;charset=utf-8," + encodeURIComponent(lines.join("\n"));
+  };
+  return (
+    <section className="card stack" style={{ gap: 8 }} aria-label={tr("Statement")}>
+      <div className="cardh">
+        <h3>{tr("Statement")}</h3>
+        <a className="btn sm ghost" href={csv()} download="statement.csv">
+          {tr("Download CSV")}
+        </a>
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div className="seg" role="group" aria-label={tr("Money in or out")}>
+          {(
+            [
+              ["all", tr("All")],
+              ["in", tr("Money in")],
+              ["out", tr("Money out")],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} aria-pressed={dir === k} onClick={() => setDir(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+        <select
+          aria-label={tr("Month")}
+          value={String(month)}
+          onChange={(e) => setMonth(e.target.value === "all" ? "all" : +e.target.value)}
+        >
+          <option value="all">{tr("All months")}</option>
+          {months.map((m) => (
+            <option key={m} value={m}>
+              {monthName(s, rows.find((r) => r.m === m)!.e.day)}
+            </option>
+          ))}
+        </select>
+        <input
+          type="search"
+          placeholder={tr("Search")}
+          aria-label={tr("Search the statement")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {pend.length > 0 && month === "all" && (
+        <div className="stack" style={{ gap: 2 }}>
+          <div className="eyebrow">{tr("Pending this month (booked on the last day)")}</div>
+          {pend.map(([k, v]) => (
+            <div key={k} className="row between small stmtrow">
+              <span className="mute">{lineText(s, { note: k, dd: 1 })}</span>
+              <span className={"num " + (v >= 0 ? "good" : "")}>{sg(v)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="scroll">
+        <table className="table stmt">
+          <caption className="sr-only">{tr("Statement")}</caption>
+          <thead>
+            <tr>
+              <th>{tr("Date")}</th>
+              <th>{tr("Description")}</th>
+              <th className="r">{tr("Amount")}</th>
+              <th className="r">{tr("Balance")}</th>
+            </tr>
+          </thead>
+          {byMonth.map((g) => {
+            const tin = g.rows.filter((r) => r.e.amt > 0).reduce((a, r) => a + r.e.amt, 0),
+              tout = g.rows.filter((r) => r.e.amt < 0).reduce((a, r) => a + r.e.amt, 0);
+            return (
+              <tbody key={g.m}>
+                <tr className="stmtmonth">
+                  <th colSpan={2} scope="rowgroup">
+                    {monthName(s, g.rows[0].e.day)}
+                  </th>
+                  <td colSpan={2} className="r tiny">
+                    {tr("in {{a}} · out {{b}}", { a: fmt$(tin), b: fmt$(-tout) })}
+                  </td>
+                </tr>
+                {g.rows.map((r, i) => (
+                  <tr key={i}>
+                    <td className="num tiny">{shortDate(s, r.e.day)}</td>
+                    <td>
+                      {r.text} {r.e.dd ? <Pill>{tr("monthly")}</Pill> : null}
+                    </td>
+                    <td className={"r num " + (r.e.amt >= 0 ? "good" : "")}>{sg(r.e.amt)}</td>
+                    <td className={"r num" + (r.bal != null && r.bal <= -0.5 ? " bad" : "")}>
+                      {r.bal == null ? "" : fmt$(Math.abs(r.bal) < 0.5 ? 0 : r.bal)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
+        </table>
+      </div>
+      {!shown.length && <p className="small mute">{tr("No movements match.")}</p>}
+    </section>
+  );
+}

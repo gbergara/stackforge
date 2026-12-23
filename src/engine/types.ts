@@ -809,7 +809,12 @@ export interface GameState {
   /** the founder's personal savings (outside the company) */
   savings: number;
   /** movements in your personal account (latest last) */
-  ptx: { day: number; amt: number; note: string }[];
+  /** [#98] personal account movements; dd: a monthly booking of a bucket (its note is the bucket key) */
+  ptx: { day: number; amt: number; note: string; dd?: 1 }[];
+  /** [#98] this month's small flows, booked on the 1st; the day the statement started; rounding carried */
+  stmtAcc?: Record<string, number>;
+  stmtFrom?: number;
+  stmtCarry?: number;
   /** every reputation change with its reason; small daily gains are merged per month */
   repLog: { day: number; d: number; why: string }[];
   informal: { yr: number; inc: number; by: Record<string, number>; owed: number; untaxed: number };

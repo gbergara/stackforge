@@ -7,6 +7,7 @@ import { perksMonthly } from "./gear";
 import type { Books, GameState } from "./types";
 import { dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
 import { hostBill } from "./hosting";
+import { pushPtx, stmtAdd } from "./statement";
 const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
 import { cuota, informalIncome } from "./tax";
 import { ssRate, citRate, countryOf } from "./data/countries";
@@ -30,8 +31,7 @@ export function earn(s: GameState, cat: string, amt: number, note = "") {
   // no business yet: clients pay you, into your personal account
   if (!s.company && cat.startsWith("Client work")) {
     s.savings += amt;
-    s.ptx.push({ day: s.day, amt, note: note || cat.split("|")[1] });
-    if (s.ptx.length > 80) s.ptx.shift();
+    pushPtx(s, { day: s.day, amt, note: note || cat.split("|")[1] });
     logTx(s, cat, amt, `${note} · to your personal account`, "fin");
     return;
   }
@@ -189,11 +189,18 @@ export function accrueDay(s: GameState) {
     s.books[type][cat] = (s.books[type][cat] || 0) + v * scale;
     s.cash += (type === "rev" ? 1 : -1) * v * scale;
   };
-  for (const p of s.products)
+  for (const p of s.products) {
     if (p.mrr) {
       add("rev", "Subscriptions|" + p.name, p.mrr);
       if (!s.company) informalIncome(s, "online:" + p.name, p.mrr * scale);
     }
+    // [#98] no company: it all lands in your own account, so name it on your statement
+    if (!s.company) {
+      if (p.mrr) stmtAdd(s, (p.model === "ads" ? "ads|" : "sub|") + p.name, p.mrr * scale);
+      const h = hostingOf(p, s);
+      if (h) stmtAdd(s, "host|" + p.name, -h * scale);
+    }
+  }
   // only what's there: an empty work account can't pay you
   {
     const d = Math.min(drawings(s) * scale, Math.max(0, s.cash));

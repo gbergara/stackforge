@@ -14,6 +14,7 @@ import { homeValue } from "./valuation";
 import { cycle } from "./offices";
 import { HOME_CITY, cityById, homeCc, priceLevel } from "./data/offices";
 import { moveBlock } from "./residence";
+import { pushPtx, stmtAdd } from "./statement";
 import { buyBlock, buyTax } from "./buyRules";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
@@ -176,8 +177,7 @@ export const salaryStr = (monthly: number, s?: GameState) =>
 /** A movement in your personal account. */
 export function personal(s: GameState, amt: number, note: string) {
   s.savings += amt;
-  s.ptx.push({ day: s.day, amt, note });
-  if (s.ptx.length > 80) s.ptx.shift();
+  pushPtx(s, { day: s.day, amt, note });
 }
 /** Salary from a job is paid monthly (Spanish nómina): on the 1st for the month before, and pro rata when you leave. */
 export function payday(s: GameState, final = false) {
@@ -217,7 +217,14 @@ export const lifeMorale = (s: GameState) =>
 export function lifeTick(s: GameState) {
   const day = 12 / 365;
   // your pay from the business is a daily transfer; a job's salary builds up until payday
-  s.savings += (s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) * day : (s.today.drawn ?? 0)) - outgoings(s) * day;
+  // [#98] each flow into its statement bucket
+  const pay = s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) * day : (s.today.drawn ?? 0);
+  s.savings += pay - outgoings(s) * day;
+  if (s.company) stmtAdd(s, "pay", pay);
+  stmtAdd(s, "living", -dailyLiving(s) * day);
+  stmtAdd(s, "utilities", -utilities(s) * day);
+  stmtAdd(s, "housing", -housingCost(s) * day);
+  stmtAdd(s, "car", -carCost(s) * day);
   // payday on the 1st for the month before; each day of the month earns salary / days in that month
   if (dateOf(s).getDate() === 1) payday(s);
   // [M129] an overdrawn personal account is revolving credit: daily interest at ≈20% a year (Banco de España,
@@ -225,6 +232,7 @@ export function lifeTick(s: GameState) {
   if (s.savings < 0 && !s.pdebt?.plan) {
     const i = -s.savings * (odRate(s) / 365);
     s.savings -= i; /* [M146] your bank's rate */
+    stmtAdd(s, "od", -i);
     s.odInt = (s.odInt ?? 0) + i;
   }
   debtDay(s);

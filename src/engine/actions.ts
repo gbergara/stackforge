@@ -100,6 +100,7 @@ import { answerVacation, founderVacation } from "./vacation";
 import { buyGear, buyPerk } from "./gear";
 import { applyJob, askPromotion } from "./career";
 import { applyResidence } from "./residence";
+import { pushPtx, stmtBegin, stmtEnd } from "./statement";
 import { applyBuyPermit } from "./buyRules";
 import { moveHome, buyCar, sellCar, payOffMortgage, moveIntoProp } from "./life";
 import {
@@ -384,6 +385,27 @@ setCeoAct((s, a) => act(s, a));
 setLetGoHook((s, id) => act(s, { t: "letGo", id } as never) || "");
 export function act(s: GameState, a: Action): string {
   // before you register, work costs are paid from your own account: lend it to the action, then fold back
+  stmtBegin(s);
+  try {
+    return act0(s, a);
+  } finally {
+    stmtEnd(s, ACT_LABEL[a.t] ?? "Other movements"); // [#98] whatever it changed in your account, on your statement
+  }
+}
+/** what an action's movement is called on your statement, when it doesn't book its own line */
+const ACT_LABEL: Partial<Record<Action["t"], string>> = {
+  moveHome: "Moving home",
+  moveIntoProp: "Moving home",
+  buyCar: "Car purchase",
+  sellCar: "Car sale",
+  payMortgage: "Mortgage payment",
+  buyToLet: "Property purchase",
+  sellLet: "Property sale",
+  payPropLoan: "Property loan payment",
+  invest: "Transfer to your company",
+  withdraw: "Transfer from your company",
+};
+function act0(s: GameState, a: Action): string {
   if (s.company || PERSONAL.has(a.t)) return run(s, a);
   const before = s.savings,
     n = s.ledger.length;
@@ -398,8 +420,7 @@ export function act(s: GameState, a: Action): string {
     const d = Math.round(s.savings - before),
       last = s.ledger[s.ledger.length - 1];
     if (d && s.ledger.length > n && !(s.ptx.length && s.ptx[s.ptx.length - 1].day === s.day && s.ptx[s.ptx.length - 1].amt === d)) {
-      s.ptx.push({ day: s.day, amt: d, note: last.note || last.cat.split("|")[1] });
-      if (s.ptx.length > 80) s.ptx.shift();
+      pushPtx(s, { day: s.day, amt: d, note: last.note || last.cat.split("|")[1] });
     }
   }
 }

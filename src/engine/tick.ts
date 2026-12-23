@@ -24,6 +24,7 @@ import { founderSeat } from "./relocation";
 import { fundingTick } from "./funding";
 import type { GameState } from "./types";
 import { rng, dateOf } from "./core";
+import { bookMonth, stmtBegin, stmtEnd } from "./statement";
 import { fatigueTick, learnTick, moraleAndCareers, depart } from "./people";
 import { allocateDay } from "./work";
 import { productDay } from "./products";
@@ -46,9 +47,20 @@ import { officeTick, officeMonthEnd } from "./offices";
 import { foldWork } from "./life";
 import { taxTick } from "./tax";
 
+/** [#98] a day, watched by the statement: last month's small flows are booked on the 1st, and every change to your
+ * account during the day is explained by a line or a bucket */
 export function tick(s: GameState) {
-  const r = rng(s);
   s.day++;
+  if (dateOf(s).getDate() === 1) bookMonth(s);
+  stmtBegin(s);
+  try {
+    return tickDay(s);
+  } finally {
+    stmtEnd(s);
+  }
+}
+function tickDay(s: GameState) {
+  const r = rng(s);
   fatigueTick(s, r);
   allocateDay(s);
   for (const p of s.products) productDay(s, p);

@@ -1,0 +1,63 @@
+// [#98] The personal account is a bank statement: every euro in or out has a line, the running balance adds up,
+// and product income and hosting show before you have a company. Mortgages show among your bank products.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { act, newGame } from "../engine/index";
+import { tick } from "../engine/tick";
+import { createProduct } from "../engine/products";
+import { accountNumber, isValidIban } from "../engine/bankAccount";
+import { myBank } from "../engine/banks";
+import { BankHead, BankProducts, Statement } from "./bankAccount";
+
+const setup = (y: number) => {
+  const s = newGame(5, "mad", undefined, y);
+  s.jobOffer = { id: "j", client: "Mutua", ctype: "insurer", salary: 1300, expires: s.day + 10, sideShare: 0.5, lvl: 1 } as never;
+  act(s, { t: "acceptJob" });
+  const p = createProduct(s, {
+    name: "donostin.eus",
+    cat: "website",
+    model: "ads",
+    features: ["Articles"],
+    stack: { backend: "php", frontend: "none", client: "none", db: "postgres", host: "closet" },
+  });
+  p.stage = "live";
+  p.users = 300;
+  return s;
+};
+describe("[#98] the bank statement", () => {
+  it("adds up: start balance + every line + what's pending = the balance now", () => {
+    const s = setup(1997);
+    const s0 = s.savings,
+      n0 = s.ptx.length;
+    for (let i = 0; i < 200; i++) tick(s);
+    const lines = s.ptx.slice(n0).reduce((a, e) => a + e.amt, 0);
+    const pend = Object.values(s.stmtAcc ?? {}).reduce((a, v) => a + v, 0) + (s.stmtCarry ?? 0);
+    expect(s0 + lines + pend).toBeCloseTo(s.savings, 2);
+    const notes = s.ptx.map((e) => e.note);
+    expect(notes).toContain("ads|donostin.eus");
+    expect(notes).toContain("host|donostin.eus");
+    expect(notes).toContain("living");
+  });
+  it("shows the lines, the bank and an account number; IBANs from 2003 are valid", () => {
+    const s = setup(2004);
+    for (let i = 0; i < 70; i++) tick(s);
+    const html = renderToStaticMarkup(createElement(Statement, { s }));
+    expect(html).toContain("donostin.eus: hosting");
+    expect(html).toContain("donostin.eus: ad revenue");
+    expect(html).toContain("Card payments: food, phone, going out");
+    const no = accountNumber(s, "ES", myBank(s));
+    expect(no.label).toBe("IBAN");
+    expect(isValidIban(no.value.replace(/ /g, ""))).toBe(true);
+    expect(renderToStaticMarkup(createElement(BankHead, { s }))).toContain(myBank(s).n);
+  });
+  it("lists the mortgage among your bank products", () => {
+    const s = setup(2004);
+    s.home.own = true;
+    s.home.loan = { bal: 150000, rate: 0.035, pay: 700, left: 300, months: 360 } as never;
+    const html = renderToStaticMarkup(createElement(BankProducts, { s }));
+    expect(html).toContain("Current account");
+    expect(html).toContain("Mortgage");
+    expect(html).toContain("150,000");
+  });
+});

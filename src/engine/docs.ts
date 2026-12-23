@@ -1182,6 +1182,15 @@ export const DOCS: Doc[] = [
     ref: "OECD (2024). Taxing Wages 2024. PwC Worldwide Tax Summaries (individual taxes). Spain Ley 35/2006 del IRPF. Portugal CIRS art. 68. France CGI art. 197. Germany EStG §32a; SolZG 1995. Italy TUIR arts. 11 and 13. UK HMRC Income Tax and National Insurance rates. Ireland Revenue: income tax, USC and PRSI. Netherlands Belastingdienst box 1 and heffingskortingen. Poland ustawa o PIT; Polski Ład (2022). Estonia Income Tax Act. US IRS Rev. Proc. 2023-34; Tax Cuts and Jobs Act (2017); SSA contribution and benefit base. Ukraine Tax Code art. 167; Law 1622-VII (2014) and Law 4015-IX (2024), military levy. ECB euro reference rates (2024 averages).",
   },
   {
+    id: "statement",
+    grp: "Life",
+    name: "Your bank statement",
+    drives: "The Bank account tab: account number, your products at the bank, and every movement with a running balance",
+    f: "one-off movements are booked the day they happen; daily flows (living costs, bills, rent, car, a product's income and hosting before you have a company) are added up and booked once a month, on its last day\nrunning balance: today's balance, then step back one line at a time\nwhat no line explains is booked as \"Other movements\", so the lines always add up to the balance (reconciliation)\nIBAN (from 2003): country + check digits + national number; check digits = 98 − (number with the country moved to the end, letters as 10–35) mod 97",
+    p: [],
+    ref: "ISO 13616 (IBAN) and ISO 7064 MOD 97-10 check digits; Regulation (EC) 2560/2001 (IBAN on statements); SWIFT IBAN Registry (national number lengths).",
+  },
+  {
     id: "hosting",
     grp: "Products",
     name: "Hosting bills by kind of hosting and year",

@@ -309,3 +309,27 @@ export const BANKS: Bank[] = perLang(() => [
   },
 ]);
 export const bankById = (id?: string) => BANKS.find((b) => b.id === id);
+/** [#98] brand colours, for the bank's mark on your account (colours only: no logos) */
+export const BANK_COLOR: Record<string, string> = {
+  lacaixa: "#0071b8",
+  caixabank: "#007eae",
+  cajamadrid: "#c8102e",
+  bankia: "#5a8f29",
+  bbv: "#00387a",
+  bbva: "#004481",
+  santander: "#d40000",
+  bsch: "#d40000",
+  santander2: "#d40000",
+  popular: "#b8001f",
+  bankinter: "#e85c00",
+  openbank: "#c4002b",
+  ing: "#e25e00",
+  evo: "#1f6f5c",
+  hansa: "#00508f",
+  swedbank: "#e05200",
+  lhv: "#1d1d1b",
+  n26: "#2b8a78",
+  revolut: "#191c1f",
+  local: "#4a5a70",
+  localsav: "#5d6b3a",
+};
