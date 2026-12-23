@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
@@ -184,15 +185,15 @@ export function allHandsTick(s: GameState) {
   const r = quarterReport(s, q), h = highlights(s, r);
   const medals = stars.filter((x, i) => stars.findIndex((y) => y.group === x.group) === i).slice(0, 4).map((x) => `🥇 ${x.name} (${x.group})`);
   const G = quarterGoals(s, q);
-  feed(s, "decision", `Your ${q} all-hands is ready`, `${h.slice(0, 3).join(" ") || "A quiet quarter."}${G.avg != null ? ` Leadership delivered ${Math.round(G.avg * 100)}% of its goals.` : ""}${medals.length ? `\n\nTop performers: ${medals.join(", ")}${stars.length > medals.length ? ` and ${stars.length - medals.length} more` : ""}.` : ""}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: ${fmt$(eventCost(s, "allhands").cost)}, morale up to +3 for everyone.`,
-    [{ label: "Hold the all-hands", action: { t: "holdEvent", k: "allhands" } as never }, { label: "Not this time", action: { t: "noop" } }]);
+  feed(s, "decision", tr("Your {{q}} all-hands is ready", { q }), tr("{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.", { v0: h.slice(0, 3).join(" ") || tr("A quiet quarter."), v1: G.avg != null ? tr(" Leadership delivered {{v0}}% of its goals.", { v0: Math.round(G.avg * 100) }) : "", v2: medals.length ? tr("\n\nTop performers: {{v0}}{{v1}}.", { v0: medals.join(", "), v1: stars.length > medals.length ? tr(" and {{v0}} more", { v0: stars.length - medals.length }) : "" }) : "", v3: fmt$(eventCost(s, "allhands").cost) }),
+    [{ label: tr("Hold the all-hands"), action: { t: "holdEvent", k: "allhands" } as never }, { label: tr("Not this time"), action: { t: "noop" } }]);
 }
 
 export interface GoalLine { title: string; who: string; whoId: string; seat: string; pct: number; base: string; now: string; target: string; steps: [number, number]; done: boolean; /** what the number counts, when it isn't obvious */ note?: string }
 /** [M120] Headcount goals count the group, as the world ranking does: say so, so it doesn't clash with "Employees". */
 export function groupNote(s: GameState): string {
   const emp = s.people.filter((p) => !p.founder).length, sub = (s.subs ?? []).reduce((a, x) => a + x.heads, 0);
-  return `Counts the whole group, as the world ranking does: ${emp} employees + you${sub ? ` + ${sub} at companies you acquired` : ""}.`;
+  return tr("Counts the whole group, as the world ranking does: {{emp}} employees + you{{v1}}.", { emp, v1: sub ? tr(" + {{sub}} at companies you acquired", { sub }) : "" });
 }
 /** [M120] The leadership's goals for a quarter: live progress for the current one, final scores for closed ones. */
 export function quarterGoals(s: GameState, q: string): { goals: GoalLine[]; avg: number | null; strategy?: string; why?: string; misread?: string } {

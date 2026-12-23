@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { entities, engOf } from "./ledger";
 import { backfillMedals } from "./allhands";
 import { fixHeadsPlans } from "./exec";
@@ -52,10 +53,10 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     offers: [], contracts: [], clients: {}, receivables: [], gigsDone: 0, gigHist: [], prospectUntil: 0, referral: false, jobOffer: null, employment: null, cv: [],
     ledger: [], books: newBooks(), monthly: [], retained: 0, firstRevDay: null, assets: [], loans: [], loanApps: [], creditBan: 0,
     research: { prog: {}, done: [], auto: true, time: 0.1 }, // [M121] 10% innovation time, automatic picks
-    feed: [], today: { bizdev: 0, brand: 0, jobShare: 0, finance: 0 }, delegate: { vacation: false, promotions: false, headcount: false }, kit: {}, perks: [], savings: save0, ptx: [{ day: 0, amt: save0, note: "Savings from summer jobs" }], repLog: [], informal: { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }, regDay: null, noPlana: false, offices: [], hq: "", officeMarket: [], ack: {}, home: { id: "parents", own: false, value: 0, since: 0, loan: null, ...(city !== HOME_CITY ? { city } : {}) }, car: null, jobBoard: [], applications: [], hist: { cash: [0], mrr: [0], users: [0], savings: [2400] }, nextId: 1,
+    feed: [], today: { bizdev: 0, brand: 0, jobShare: 0, finance: 0 }, delegate: { vacation: false, promotions: false, headcount: false }, kit: {}, perks: [], savings: save0, ptx: [{ day: 0, amt: save0, note: tr("Savings from summer jobs") }], repLog: [], informal: { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }, regDay: null, noPlana: false, offices: [], hq: "", officeMarket: [], ack: {}, home: { id: "parents", own: false, value: 0, since: 0, loan: null, ...(city !== HOME_CITY ? { city } : {}) }, car: null, jobBoard: [], applications: [], hist: { cash: [0], mrr: [0], users: [0], savings: [2400] }, nextId: 1,
   };
   for (let i = 0; i < 3; i++) { const o = makeOffer(s, "gig"); if (o && o.need <= 42) s.offers.push(o); }
-  feed(s, "", `January ${startYear}. Fresh out of school.`, `No experience yet: ${fmt$(save0)} saved up from summer jobs${city !== HOME_CITY ? ` in ${c0.l}` : ""}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Company → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.`);
+  feed(s, "", tr("January {{startYear}}. Fresh out of school.", { startYear }), tr("No experience yet: {{v0}} saved up from summer jobs{{v1}}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Company → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.", { v0: fmt$(save0), v1: city !== HOME_CITY ? ` in ${c0.l}` : "" }));
   allocateDay(s);
   rng(s);
   return s;
@@ -81,7 +82,7 @@ export function upgrade(raw: unknown): GameState {
       const need = Math.ceil((c.dl * left) / total / Math.max(0.2, share)) + 2, old = c.dl;
       c.dl = Math.max(c.dl, s.day - c.start + need);
       if (c.dl > old && !fixed.includes(c.id) && c.dl - old < 3) { c.dl = old; continue; }
-      if (c.dl > old) { c.ext = (c.ext ?? 0) + c.dl - old; s.feed.unshift({ id: `fx${c.id}`, day: s.day, type: "good", title: `${c.client} moved the deadline`, text: `${c.title}: ${c.dl - old} more days, since the work was stalled. It's back on your team's plan at ${Math.round(share * 100)}%.` }); }
+      if (c.dl > old) { c.ext = (c.ext ?? 0) + c.dl - old; s.feed.unshift({ id: `fx${c.id}`, day: s.day, type: "good", title: tr("{{client}} moved the deadline", { client: c.client }), text: tr("{{title}}: {{v1}} more days, since the work was stalled. It's back on your team's plan at {{v2}}%.", { title: c.title, v1: c.dl - old, v2: Math.round(share * 100) }) }); }
     }
   }
   s.mig = { ...s.mig, stall: true };
@@ -90,7 +91,7 @@ export function upgrade(raw: unknown): GameState {
   s.ptx ??= [];
   // an old bug paid you from an empty work account: settle the overdraft from your personal account
   // no business, no business account: fold it into your personal account (an old bug could leave it overdrawn)
-  if (!s.company && s.cash) { s.savings += s.cash; s.ptx.push({ day: s.day, amt: Math.round(s.cash), note: s.cash < 0 ? "Work account overdraft settled" : "Work account closed: back to you" }); s.cash = 0; s.hist.cash = s.hist.cash.map(() => 0); }
+  if (!s.company && s.cash) { s.savings += s.cash; s.ptx.push({ day: s.day, amt: Math.round(s.cash), note: s.cash < 0 ? tr("Work account overdraft settled") : tr("Work account closed: back to you") }); s.cash = 0; s.hist.cash = s.hist.cash.map(() => 0); }
   if (s.employment && !s.cv.length) s.cv.push({ company: s.employment.client, ctype: "", from: s.employment.since, roles: [{ day: s.employment.since, title: s.employment.role ?? "Web developer" }] });
   s.today = s.today || { bizdev: 0, brand: 0, jobShare: 0 };
   s.hist = s.hist || { cash: [], mrr: [], users: [] };
@@ -132,7 +133,7 @@ export function upgrade(raw: unknown): GameState {
   clevelsOutOfTeams(s);
   // [M111] the world ranking: existing games get the league table straight away
   if (s.company && s.world?.v !== 2) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one
-  if (s.offices?.length && !s.mig?.seats) { s.mig = { ...(s.mig ?? {}), seats: true }; const moved = rebalanceSeats(s); if (moved.length) feed(s, "", "Desks sorted out", `Some people had no desk, so they moved to an office with room: ${moved.join(", ")}.`); }
+  if (s.offices?.length && !s.mig?.seats) { s.mig = { ...(s.mig ?? {}), seats: true }; const moved = rebalanceSeats(s); if (moved.length) feed(s, "", tr("Desks sorted out"), tr("Some people had no desk, so they moved to an office with room: {{v0}}.", { v0: moved.join(", ") })); }
   // [M120] every departure used to cut everyone's morale by 3, whatever the company's size: give back most of it
   // [M120] medal entries say the place in the organization and what the % compares against
   if (!s.mig?.medal1) { s.mig = { ...(s.mig ?? {}), medal1: true };

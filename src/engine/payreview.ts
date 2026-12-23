@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { backOfficeLead } from "./leadership";
 import { logCareer } from "./people";
 import { person } from "./core";
@@ -29,36 +30,36 @@ export function payReviewTick(s: GameState) {
   const under = ppl.filter((p) => percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5).length;
   s.review = { y: year(s), budget: b };
   const pl = s.delegate.payreview ? backOfficeLead(s, "people") : null;
-  if (pl) { const m = applyPayReview(s, b, (id, pct) => giveRaise(s, id, pct)); feed(s, "", `${pl.name.split(" ")[0]} ran the ${year(s)} pay review`, `A ${b}% merit budget, as you delegated to the People team. ${m}`); return; }
-  feed(s, "decision", `Annual pay review ${year(s)}`, `The market is expected to move about ${(b - 1.5).toFixed(1)}% this year where your people work. A ${b}% merit budget costs ${fmt$(cost)} a month: more for strong performers and those low in their range. ${under} of ${ppl.length} are paid under their market median. Tune it in Team → Job market → Raise planner.`,
-    [{ label: `Apply the ${b}% plan`, action: { t: "payReview", budget: b } }, { label: `A lean ${Math.max(1, Math.round(b / 2 * 2) / 2)}% plan`, action: { t: "payReview", budget: Math.max(1, Math.round(b / 2 * 2) / 2) } }, { label: "Skip this year", action: { t: "payReview", budget: 0 } }]);
+  if (pl) { const m = applyPayReview(s, b, (id, pct) => giveRaise(s, id, pct)); feed(s, "", tr("{{v0}} ran the {{v1}} pay review", { v0: pl.name.split(" ")[0], v1: year(s) }), tr("A {{b}}% merit budget, as you delegated to the People team. {{m}}", { b, m })); return; }
+  feed(s, "decision", tr("Annual pay review {{v0}}", { v0: year(s) }), tr("The market is expected to move about {{v0}}% this year where your people work. A {{b}}% merit budget costs {{v2}} a month: more for strong performers and those low in their range. {{under}} of {{length}} are paid under their market median. Tune it in Team → Job market → Raise planner.", { v0: (b - 1.5).toFixed(1), b, v2: fmt$(cost), under, length: ppl.length }),
+    [{ label: tr("Apply the {{b}}% plan", { b }), action: { t: "payReview", budget: b } }, { label: tr("A lean {{v0}}% plan", { v0: Math.max(1, Math.round(b / 2 * 2) / 2) }), action: { t: "payReview", budget: Math.max(1, Math.round(b / 2 * 2) / 2) } }, { label: tr("Skip this year"), action: { t: "payReview", budget: 0 } }]);
 }
 
 /** The planner's own raises (edited by you): counts as this year's review. Once a year. */
 export function applyRaises(s: GameState, rows: { id: string; pct: number }[], budget: number, raise: (id: string, pct: number) => void): string {
   const y = year(s);
-  if (s.review?.y === y && s.review.done && s.review.day != null) return `You already ran the ${y} pay review. Off-cycle raises: from each person's card.`;
+  if (s.review?.y === y && s.review.done && s.review.day != null) return tr("You already ran the {{y}} pay review. Off-cycle raises: from each person's card.", { y });
   let n = 0, cost = 0;
   for (const r of rows) { const p = s.people.find((x) => x.id === r.id); if (!p || p.founder || r.pct <= 0) continue; const w = p.salary; raise(p.id, r.pct); cost += p.salary - w; n++; }
   s.review = { y, budget, done: true, day: s.day, n, cost };
   for (const f of s.feed) if (f.choices && !f.done && f.choices.some((c) => c.action.t === "payReview")) f.done = true;
-  return `Pay review ${y} done: ${n} raises, +${fmt$(cost)} a month.`;
+  return tr("Pay review {{y}} done: {{n}} raises, +{{v2}} a month.", { y, n, v2: fmt$(cost) });
 }
 /** Apply a merit plan (budget % of payroll); 0 = skip the review. */
 export function applyPayReview(s: GameState, budget: number, raise: (id: string, pct: number) => void): string {
-  if (s.review?.y === year(s) && s.review.day != null) return `You already ran the ${year(s)} pay review.`;
+  if (s.review?.y === year(s) && s.review.day != null) return tr("You already ran the {{v0}} pay review.", { v0: year(s) });
   s.review = { y: year(s), budget, done: true, day: s.day, n: 0, cost: 0 };
   for (const f of s.feed) if (f.choices && !f.done && f.choices.some((c) => c.action.t === "payReview")) f.done = true;
   if (budget <= 0) {
     let n = 0;
     for (const p of s.people) if (!p.founder && !p.notice && percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5) { p.morale = clamp(p.morale - 4, 1, 100); n++; }
-    return n ? `No raises this year. ${n} people paid under the market median noticed.` : "No raises this year. Nobody is under the market median, so it passed quietly.";
+    return n ? tr("No raises this year. {{n}} people paid under the market median noticed.", { n }) : tr("No raises this year. Nobody is under the market median, so it passed quietly.");
   }
   const plan = meritPlan(s, budget);
   let n = 0, cost = 0;
   for (const r of plan.rows) if (r.pct > 0) { const w = r.p.salary; raise(r.p.id, r.pct); cost += r.p.salary - w; n++; }
   s.review.n = n; s.review.cost = cost;
-  return `${n} raises applied: +${fmt$(cost)} a month.`;
+  return tr("{{n}} raises applied: +{{v1}} a month.", { n, v1: fmt$(cost) });
 }
 
 /** A raise, as from the person's card. */

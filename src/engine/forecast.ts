@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // Cash forecasting. Everyone sees the month-end estimate and a committed 12-month projection.
 // An accountant adds the uncertainty band, expected client work, collections and advice;
 // a CFO (finance manager or above) adds unit economics per product.
@@ -125,23 +126,23 @@ export function advice(s: GameState): Advice[] {
   if (!t) return [];
   const out: Advice[] = [];
   const pj = projection(s), me = monthEnd(s);
-  if (pj.outDate) out.push({ level: "bad", text: `On committed income alone, cash runs out in ${pj.outDate}. Cut costs, raise prices, take client work or borrow before then.` });
-  else if (pj.rows[11].committed > s.cash * 1.5 && s.cash > burn(s) * 6) out.push({ level: "good", text: `Cash keeps growing. You could afford about ${Math.floor((pj.rows[11].committed - burn(s) * 6) / 12 / 3200)} more hires and still keep six months of runway.` });
-  out.push({ level: me.net >= 0 ? "good" : "warn", text: `${me.label} should close at ${me.net >= 0 ? "+" : "−"}${fmt$(Math.abs(me.net))}${me.invoices ? `, counting ${fmt$(me.invoices)} of invoices expected in` : ""}.` });
+  if (pj.outDate) out.push({ level: "bad", text: tr("On committed income alone, cash runs out in {{outDate}}. Cut costs, raise prices, take client work or borrow before then.", { outDate: pj.outDate }) });
+  else if (pj.rows[11].committed > s.cash * 1.5 && s.cash > burn(s) * 6) out.push({ level: "good", text: tr("Cash keeps growing. You could afford about {{v0}} more hires and still keep six months of runway.", { v0: Math.floor((pj.rows[11].committed - burn(s) * 6) / 12 / 3200) }) });
+  out.push({ level: me.net >= 0 ? "good" : "warn", text: tr("{{label}} should close at {{v1}}{{v2}}{{v3}}.", { label: me.label, v1: me.net >= 0 ? "+" : "−", v2: fmt$(Math.abs(me.net)), v3: me.invoices ? tr(", counting {{v0}} of invoices expected in", { v0: fmt$(me.invoices) }) : "" }) });
   const late = s.receivables.filter((i) => s.day > i.due);
-  if (late.length) out.push({ level: "warn", text: `${late.length} invoice${late.length > 1 ? "s are" : " is"} overdue (${fmt$(late.reduce((a, i) => a + i.amt, 0))}). I'm chasing them; ask for deposits from ${[...new Set(late.map((i) => i.client))].slice(0, 2).join(" and ")} next time.` });
+  if (late.length) out.push({ level: "warn", text: tr("{{length}} invoice{{v1}} overdue ({{v2}}). I'm chasing them; ask for deposits from {{v3}} next time.", { length: late.length, v1: late.length > 1 ? tr("s are") : " is", v2: fmt$(late.reduce((a, i) => a + i.amt, 0)), v3: [...new Set(late.map((i) => i.client))].slice(0, 2).join(" and ") }) });
   const rev = mrr(s);
-  if (payroll(s) > 0 && rev > 0 && payroll(s) / rev > 1.2 && s.people.length > 3) out.push({ level: "warn", text: `Salaries are ${Math.round((payroll(s) / rev) * 100)}% of recurring revenue. Healthy software companies keep it under 60–70%.` });
-  if (hostingNow(s) > 0 && mrr(s) > 0 && hostingNow(s) / mrr(s) > 0.25) out.push({ level: "warn", text: `Hosting eats ${Math.round((hostingNow(s) / mrr(s)) * 100)}% of subscription revenue. An ops engineer or a better stack would help margins.` });
-  if (rentNow(s) > 0 && rentNow(s) > burn(s) * 0.3) out.push({ level: "warn", text: `Rent is ${Math.round((rentNow(s) / burn(s)) * 100)}% of costs. That's high for your size.` });
+  if (payroll(s) > 0 && rev > 0 && payroll(s) / rev > 1.2 && s.people.length > 3) out.push({ level: "warn", text: tr("Salaries are {{v0}}% of recurring revenue. Healthy software companies keep it under 60–70%.", { v0: Math.round((payroll(s) / rev) * 100) }) });
+  if (hostingNow(s) > 0 && mrr(s) > 0 && hostingNow(s) / mrr(s) > 0.25) out.push({ level: "warn", text: tr("Hosting eats {{v0}}% of subscription revenue. An ops engineer or a better stack would help margins.", { v0: Math.round((hostingNow(s) / mrr(s)) * 100) }) });
+  if (rentNow(s) > 0 && rentNow(s) > burn(s) * 0.3) out.push({ level: "warn", text: tr("Rent is {{v0}}% of costs. That's high for your size.", { v0: Math.round((rentNow(s) / burn(s)) * 100) }) });
   const hi = s.loans.filter((l) => l.apr > 12);
-  if (hi.length && s.cash > burn(s) * 6) out.push({ level: "warn", text: `${hi[0].lender} charges ${hi[0].apr.toFixed(1)}%. You have the cash to repay it early and save the interest.` });
-  if ((pj.outDate || s.cash < burn(s) * 3) && !s.loans.length) { const L = lendersNow(s).find((l) => reqs(s, l).every((r) => r.ok)); if (L) out.push({ level: "warn", text: `You qualify for ${L.n}. Apply before you need it: banks lend to companies that don't look desperate.` }); }
-  if (debtService(s) > 0) out.push({ level: debtService(s) > mrr(s) * 0.4 ? "warn" : "good", text: `Loan payments: ${fmt$(debtService(s))} a month.` });
+  if (hi.length && s.cash > burn(s) * 6) out.push({ level: "warn", text: tr("{{lender}} charges {{v1}}%. You have the cash to repay it early and save the interest.", { lender: hi[0].lender, v1: hi[0].apr.toFixed(1) }) });
+  if ((pj.outDate || s.cash < burn(s) * 3) && !s.loans.length) { const L = lendersNow(s).find((l) => reqs(s, l).every((r) => r.ok)); if (L) out.push({ level: "warn", text: tr("You qualify for {{n}}. Apply before you need it: banks lend to companies that don't look desperate.", { n: L.n }) }); }
+  if (debtService(s) > 0) out.push({ level: debtService(s) > mrr(s) * 0.4 ? "warn" : "good", text: tr("Loan payments: {{v0}} a month.", { v0: fmt$(debtService(s)) }) });
   if (t >= 2) for (const u of unitEconomics(s)) {
-    if (u.gtmCost > 0 && u.ratio > 0 && u.ratio < 1) out.push({ level: "bad", text: `${u.p.name}: each paying customer costs ${fmt$(u.cac)} to win and is worth ${fmt$(u.ltv)}. Growth loses money: raise the price or cut acquisition spend.` });
-    else if (u.ratio >= 3) out.push({ level: "good", text: `${u.p.name}: lifetime value is ${u.ratio.toFixed(1)}× acquisition cost. Spend more on marketing and sales.` });
-    if (u.p.model !== "once" && u.p.rating >= 4.2 && u.churn < 0.04) out.push({ level: "good", text: `${u.p.name} is well rated and sticky: there is room to raise the price ~10%.` });
+    if (u.gtmCost > 0 && u.ratio > 0 && u.ratio < 1) out.push({ level: "bad", text: tr("{{name}}: each paying customer costs {{v1}} to win and is worth {{v2}}. Growth loses money: raise the price or cut acquisition spend.", { name: u.p.name, v1: fmt$(u.cac), v2: fmt$(u.ltv) }) });
+    else if (u.ratio >= 3) out.push({ level: "good", text: tr("{{name}}: lifetime value is {{v1}}× acquisition cost. Spend more on marketing and sales.", { name: u.p.name, v1: u.ratio.toFixed(1) }) });
+    if (u.p.model !== "once" && u.p.rating >= 4.2 && u.churn < 0.04) out.push({ level: "good", text: tr("{{name}} is well rated and sticky: there is room to raise the price ~10%.", { name: u.p.name }) });
   }
   return out;
 }

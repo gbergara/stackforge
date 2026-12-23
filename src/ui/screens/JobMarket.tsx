@@ -141,7 +141,7 @@ function Markets({ s }: { s: GameState }) {
         <select aria-label={tr("Add a country")} value="" onChange={(e) => e.target.value && setShown([...shown, e.target.value])} style={{ width: "auto", padding: "3px 8px", minHeight: 0 }}><option value="">{tr("+ Add country…")}</option>
           {[...WAGE_COUNTRIES].filter((cc) => !shown.includes(cc)).sort((a, b) => (CNAME[a] ?? a).localeCompare(CNAME[b] ?? b)).map((cc) => <option key={cc} value={cc}>{CNAME[cc] ?? cc}</option>)}</select></div>
       <div className="grid" style={{ gridTemplateColumns: "2fr 1fr", gap: 12, alignItems: "start" }}>
-        <div><div className="lbl">{tr("History")}</div>{pts.length > 2 ? <Chart h={210} series={shown.map((cc, i) => ({ v: pts.map((d) => marketRole(s, { cc }, role, lvl, d, true)), c: COL[i % COL.length], name: CNAME[cc] ?? cc }))} fmt={(v) => fmt$(v)} lo={0} xl={(i) => `${shortDate(s, pts[i])} ${year(s, pts[i])}`} /> : <p className="mute small">Fills in month by month.</p>}</div>
+        <div><div className="lbl">{tr("History")}</div>{pts.length > 2 ? <Chart h={210} series={shown.map((cc, i) => ({ v: pts.map((d) => marketRole(s, { cc }, role, lvl, d, true)), c: COL[i % COL.length], name: CNAME[cc] ?? cc }))} fmt={(v) => fmt$(v)} lo={0} xl={(i) => `${shortDate(s, pts[i])} ${year(s, pts[i])}`} /> : <p className="mute small">{tr("Fills in month by month.")}</p>}</div>
         <div><div className="lbl">{tr("Next 12 months{{v0}}", { v0: shown[0] ? tr(" · shaded: 80% range for {{v0}}", { v0: CNAME[shown[0]] ?? shown[0] }) : "" })}</div>{shown.length ? <Chart h={210}
           series={shown.map((cc, i) => ({ v: fut.map((m) => marketRole(s, { cc }, role, lvl, s.day, true) * forecast(s, cc, m).mid), c: COL[i % COL.length], name: CNAME[cc] ?? cc, dash: true }))}
           band={{ lo: fut.map((m) => marketRole(s, { cc: shown[0] }, role, lvl, s.day, true) * forecast(s, shown[0], m).lo), hi: fut.map((m) => marketRole(s, { cc: shown[0] }, role, lvl, s.day, true) * forecast(s, shown[0], m).hi), c: COL[0] }}
@@ -157,7 +157,7 @@ function Markets({ s }: { s: GameState }) {
             return <tr key={cc}><td style={{ whiteSpace: "nowrap" }}><Flag cc={cc} /> {CNAME[cc] ?? cc}{n ? <span className="dim tiny"> {" "}{tr("· {{n}} yours", { n })}</span> : null}</td><td><Pill k={hh.k}>{hh.l}</Pill></td>
               <td className="r num"><b>{fmt$(Math.round(now / 50) * 50)}</b></td><td className="r num dim" style={{ whiteSpace: "nowrap" }}>{fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}</td>
               <td className={"r num " + (a == null ? "dim" : now >= a ? "good" : "bad")}>{a == null ? "—" : pct(now / a - 1, 1)}</td>
-              <td className={"r num " + (f.mid >= 1 ? "warn" : "good")} title={`80% range ${pct(f.lo - 1)} to ${pct(f.hi - 1)}`}>{pct(f.mid - 1, 1)}</td></tr>; })}</tbody></table>
+              <td className={"r num " + (f.mid >= 1 ? "warn" : "good")} title={tr("80% range {{v0}} to {{v1}}", { v0: pct(f.lo - 1), v1: pct(f.hi - 1) })}>{pct(f.mid - 1, 1)}</td></tr>; })}</tbody></table>
         <span className="dim tiny">{tr("Heat: how far pay sits above (hot) or below (cold) its normal level. Hot markets mean fewer applicants per post and higher asks.")}</span>
       </div>
       <div className="card stack" style={{ gap: 6 }}>
@@ -189,12 +189,12 @@ function Planner({ s }: { s: GameState }) {
         <div className="row between small"><span className="mute">{tr("Payroll")}</span><span className="num">{fmt$(plan.payroll)}/month</span></div>
         <div className="row between small"><span className="mute">{tr("This plan")}</span><b className={"num " + (cost > ((plan.payroll * budget) / 100) * 1.05 ? "warn" : "")}>{tr("+{{v0}}/month · +{{v1}}/year", { v0: fmt$(cost), v1: fmt$(cost * 12) })}</b></div>
         <div className="row between small"><span className="mute">{tr("Suggested for {{v0}}", { v0: year(s) })}</span><span><button className="linkbtn" onClick={() => { setBudget(sug); setEdit({}); }}><b className="num">{sug}%</b></button> <span className="dim tiny">{tr("market move + 1.5 for merit")}</span></span></div>
-        <div className="row between small"><span className="mute">{tr("Last review")}</span><span className="num">{s.review ? `${s.review.y}${s.review.done ? "" : " (open in the inbox)"}` : "never"}</span></div>
+        <div className="row between small"><span className="mute">{tr("Last review")}</span><span className="num">{s.review ? `${s.review.y}${s.review.done ? "" : tr(" (open in the inbox)")}` : "never"}</span></div>
         <span className="dim tiny">{tr("Typical yearly merit budgets: 2–4% in slow years, 5–8% in tech booms, more in fast-growing markets like Poland or Ukraine. The matrix spends more where performance is high and pay is low in the range.")}</span>
         {done ? <div className="stack" style={{ gap: 4, background: "var(--panel2)", borderRadius: 8, padding: 10 }}>
-            <b className="good">✓ {year(s)} pay review done on {shortDate(s, done.day!)}</b>
-            <span className="small">{done.n ? `${done.n} raises, +${fmt$(done.cost ?? 0)} a month` : "No raises this year"}. The next review opens in January {year(s) + 1}.</span>
-            <span className="dim tiny">The table below shows what next year's plan would look like at today's pay. Off-cycle raises for one person: open their card.</span></div> : <button className="btn primary" disabled={!rows.some((r) => r.pct > 0)} onClick={apply}>Run the {year(s)} pay review: {rows.filter((r) => r.pct > 0).length} raises · +{fmt$(cost)}/month</button>}
+            <b className="good">{tr("✓ {{v0}} pay review done on {{v1}}", { v0: year(s), v1: shortDate(s, done.day!) })}</b>
+            <span className="small">{tr("{{v0}}. The next review opens in January {{v1}}.", { v0: done.n ? tr("{{n}} raises, +{{v1}} a month", { n: done.n, v1: fmt$(done.cost ?? 0) }) : tr("No raises this year"), v1: year(s) + 1 })}</span>
+            <span className="dim tiny">{tr("The table below shows what next year's plan would look like at today's pay. Off-cycle raises for one person: open their card.")}</span></div> : <button className="btn primary" disabled={!rows.some((r) => r.pct > 0)} onClick={apply}>{tr("Run the {{v0}} pay review: {{length}} raises · +{{v2}}/month", { v0: year(s), length: rows.filter((r) => r.pct > 0).length, v2: fmt$(cost) })}</button>}
       </div>
       <div className="card stack" style={{ gap: 6 }}>
         <h3>{tr("Merit matrix")}</h3>

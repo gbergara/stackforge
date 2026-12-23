@@ -32,7 +32,7 @@ export function Years({ s }: { s: GameState }) {
   const cats = (side: "rev" | "exp") => [...new Set(ys.flatMap((y) => Object.keys(group(y[side]))))].sort((a, b) => ys.reduce((t, y) => t + (group(y[side])[b] ?? 0), 0) - ys.reduce((t, y) => t + (group(y[side])[a] ?? 0), 0));
   return <div className="card pad0 scroll">
     <div className="row between" style={{ padding: "12px 14px 0" }}><h3>{tr("Year by year")}</h3>
-      <div className="seg" role="group" aria-label={tr("View")}>{([["sum", "Summary"], ["in", "What came in"], ["out", "What went out"]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div></div>
+      <div className="seg" role="group" aria-label={tr("View")}>{([["sum", tr("Summary")], ["in", tr("What came in")], ["out", tr("What went out")]] as const).map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => setView(k)}>{l}</button>)}</div></div>
     <table className="table"><thead>{head}</thead><tbody>
       {view === "sum" && <>
         {row("Revenue", (y) => sumO(y.rev), "good", true)}

@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M103] Research: your engineers study a technology before you bet a product on it.
 //  - which: any stack option from 2000 on, once it exists (historical years in data/tech.ts);
 //  - cost: 20 × 1.5^era points (eras: Web 1.0, Web 2.0, Cloud, Mobile, Data, AI), as in the prototype;
@@ -97,45 +98,45 @@ export function researchDay(s: GameState, p: Person, frac = 1): number {
     const nx = rdNext(s);
     const fresh = yearFrac(s) - t.o.yr < 3;
     const users = s.products.filter((p) => p.stack[t.g] === t.o.v).map((p) => p.name);
-    feed(s, "good", `Research complete: ${t.o.l}`, `${purposeOf(t)}\n\nWhat you get: every feature built on ${t.o.l} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it${fresh ? ". You're ahead of most companies: it's barely out" : ""}. ${users.length ? `It helps ${users.join(", ")} right away.` : "None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it)."} Pick the next technology on the Research screen.` + (nx ? `\n\nNext up: ${nx.o.l}.` : R.auto === false ? "\n\nNothing queued: pick the next one on the Research screen, or turn on automatic picks." : "\n\nNothing left to research for now."));
+    feed(s, "good", tr("Research complete: {{l}}", { l: t.o.l }), `${purposeOf(t)}\n\nWhat you get: every feature built on ${t.o.l} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it${fresh ? ". You're ahead of most companies: it's barely out" : ""}. ${users.length ? `It helps ${users.join(", ")} right away.` : "None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it)."} Pick the next technology on the Research screen.` + (nx ? `\n\nNext up: ${nx.o.l}.` : R.auto === false ? "\n\nNothing queued: pick the next one on the Research screen, or turn on automatic picks." : "\n\nNothing left to research for now."));
   }
   return pts;
 }
 
 export function setResearch(s: GameState, id?: string): string {
   s.research ??= { prog: {}, done: [] };
-  if (!id) { s.research.cur = undefined; return "Research paused. Progress is kept."; }
+  if (!id) { s.research.cur = undefined; return tr("Research paused. Progress is kept."); }
   const t = techOf(id);
   if (!t) return "";
-  if (isDone(s, id)) return `${t.o.l} is already researched.`;
-  if (!canResearch(s, t)) return `${t.o.l} doesn't exist until ${t.o.yr}.`;
+  if (isDone(s, id)) return tr("{{l}} is already researched.", { l: t.o.l });
+  if (!canResearch(s, t)) return tr("{{l}} doesn't exist until {{yr}}.", { l: t.o.l, yr: t.o.yr });
   if (s.research.cur && s.research.cur !== id && !isDone(s, s.research.cur)) s.research.queue = [s.research.cur, ...(s.research.queue ?? []).filter((x) => x !== s.research!.cur)];
   s.research.cur = id; s.research.queue = (s.research.queue ?? []).filter((x) => x !== id);
-  return researchers(s).length || s.research.time ? `Researching ${t.o.l}.` : `Researching ${t.o.l}. Put an engineer on R&D to make progress.`;
+  return researchers(s).length || s.research.time ? tr("Researching {{l}}.", { l: t.o.l }) : tr("Researching {{l}}. Put an engineer on R&D to make progress.", { l: t.o.l });
 }
 /** [M121] The queue: add to the end, move to the front, or take out. */
 export function rdQueue(s: GameState, id: string, op: "add" | "top" | "remove"): string {
   const R = s.research ??= { prog: {}, done: [] }, t = techOf(id);
   if (!t) return "";
   let q = (R.queue ?? []).filter((x) => x !== id);
-  if (op === "remove") { R.queue = q; return `${t.o.l} taken off the queue.`; }
-  if (isDone(s, id)) return `${t.o.l} is already researched.`;
+  if (op === "remove") { R.queue = q; return tr("{{l}} taken off the queue.", { l: t.o.l }); }
+  if (isDone(s, id)) return tr("{{l}} is already researched.", { l: t.o.l });
   q = op === "top" ? [id, ...q] : [...q, id];
   R.queue = q;
   if (!R.cur) rdNext(s);
-  return op === "top" ? `${t.o.l} is next.` : `${t.o.l} queued (${q.length} waiting).`;
+  return op === "top" ? tr("{{l}} is next.", { l: t.o.l }) : tr("{{l}} queued ({{length}} waiting).", { l: t.o.l, length: q.length });
 }
 export function rdSettings(s: GameState, auto?: boolean, time?: number): string {
   const R = s.research ??= { prog: {}, done: [] };
   if (auto !== undefined) R.auto = auto;
   if (time !== undefined) R.time = Math.max(0, Math.min(0.2, time));
   rdNext(s);
-  return time !== undefined ? (time ? `Engineers now spend ${Math.round(time * 100)}% of their time on research.` : "Innovation time off: engineers work on products full-time.") : auto ? "Research picks the next technology by itself." : "Research waits for you to pick.";
+  return time !== undefined ? (time ? tr("Engineers now spend {{v0}}% of their time on research.", { v0: Math.round(time * 100) }) : tr("Innovation time off: engineers work on products full-time.")) : auto ? tr("Research picks the next technology by itself.") : tr("Research waits for you to pick.");
 }
 export function setRd(s: GameState, pid: string, on: boolean): string {
   const p = s.people.find((x) => x.id === pid);
   if (!p) return "";
-  if (on && !p.founder && roleOf(p.role).d !== "eng") return "Only engineers can do research.";
+  if (on && !p.founder && roleOf(p.role).d !== "eng") return tr("Only engineers can do research.");
   p.rd = on || undefined;
-  return on ? `${p.name.split(" ")[0]} now works on R&D full-time.` : `${p.name.split(" ")[0]} is back on regular work.`;
+  return on ? tr("{{v0}} now works on R&D full-time.", { v0: p.name.split(" ")[0] }) : tr("{{v0}} is back on regular work.", { v0: p.name.split(" ")[0] });
 }

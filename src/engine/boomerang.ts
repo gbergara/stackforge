@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M107] Boomerang employees: former staff who come back. About 15% of leavers return to a former employer
 // (Workplace Trends & Kronos 2015 boomerang survey); they're known quantities, productive sooner, and ask for more than
 // they used to earn (Swider, Liu, Harris & Gardner 2017, "Employees on the rebound", J. Applied Psychology).
@@ -34,17 +35,17 @@ const away = (s: GameState, e: ExitRec) => { const m = Math.round((s.day - e.d) 
 function arrive(s: GameState, e: ExitRec, how: "asked" | "own") {
   const a = asApplicant(s, e, how === "own" ? `Used to work here (${e.role}); left ${away(s, e)} ago${e.to ? ` for ${e.to}` : ""}. Would like to come back.` : `Said yes to coming back. ${e.role}, away ${away(s, e)}${e.to ? ` at ${e.to}` : ""}.`);
   s.inbound.push(a);
-  feed(s, "good", how === "own" ? `${e.name} would like to come back` : `${e.name} is open to coming back`, `${e.name.split(" ")[0]} ${e.kind === "poached" ? `left for ${e.to ?? "a rival"}` : e.kind === "let go" ? "was let go" : "resigned"} ${away(s, e)} ago. ${LV[a.lvl ?? 1] ?? ""} ${roleOf(a.role).l}, asks ${fmt$(a.ask)}/month (was ${fmt$(e.snap!.salary)}). You know their work: no interview needed. See Team → Hiring.`);
+  feed(s, "good", how === "own" ? tr("{{name}} would like to come back", { name: e.name }) : tr("{{name}} is open to coming back", { name: e.name }), tr("{{v0}} {{v1}} {{v2}} ago. {{v3}} {{l}}, asks {{v5}}/month (was {{v6}}). You know their work: no interview needed. See Team → Hiring.", { v0: e.name.split(" ")[0], v1: e.kind === "poached" ? tr("left for {{v0}}", { v0: e.to ?? tr("a rival") }) : e.kind === "let go" ? tr("was let go") : "resigned", v2: away(s, e), v3: LV[a.lvl ?? 1] ?? "", l: roleOf(a.role).l, v5: fmt$(a.ask), v6: fmt$(e.snap!.salary) }));
 }
 /** You ask a former employee back. Once every six months per person. */
 export function askBack(s: GameState, id: string): string {
   const e = (s.exits ?? []).filter((x) => x.id === id).pop();
-  if (!e || !canReturn(s, e)) return "They can't come back.";
-  if (e.asked != null && s.day - e.asked < 180) return `You asked ${Math.round((s.day - e.asked) / 30)} months ago. Give it time.`;
+  if (!e || !canReturn(s, e)) return tr("They can't come back.");
+  if (e.asked != null && s.day - e.asked < 180) return tr("You asked {{v0}} months ago. Give it time.", { v0: Math.round((s.day - e.asked) / 30) });
   e.asked = s.day;
-  if (!rng(s).chance(askBackP(s, e))) { feed(s, "", `${e.name} said not now`, `Happy where they are${e.to ? ` at ${e.to}` : ""}. You can ask again in six months.`); return `${e.name.split(" ")[0]} said not now.`; }
+  if (!rng(s).chance(askBackP(s, e))) { feed(s, "", tr("{{name}} said not now", { name: e.name }), tr("Happy where they are{{v0}}. You can ask again in six months.", { v0: e.to ? ` at ${e.to}` : "" })); return tr("{{v0}} said not now.", { v0: e.name.split(" ")[0] }); }
   arrive(s, e, "asked");
-  return `${e.name.split(" ")[0]} is open to it: their application is in Team → Hiring.`;
+  return tr("{{v0}} is open to it: their application is in Team → Hiring.", { v0: e.name.split(" ")[0] });
 }
 /** Monthly: some former employees reach out on their own. */
 export function boomerangMonth(s: GameState) {

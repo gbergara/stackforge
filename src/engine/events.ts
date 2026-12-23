@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M120] Company events and the quarterly all-hands.
 // Morale effect: team-building and social events have a moderate, positive effect on how people feel about their team
 // (Klein, DiazGranados, Salas et al. 2009, meta-analysis of team building, Small Group Research 40(2)). The lift fades
@@ -11,11 +12,11 @@ import { spend } from "./ledger";
 export type EventKind = "lunch" | "offsite" | "party" | "hackathon" | "allhands";
 export interface EventDef { k: EventKind; l: string; team: boolean; perHead: number; lift: number; days: number; what: string }
 export const EVENTS: EventDef[] = [
-  { k: "lunch", l: "Team lunch", team: true, perHead: 30, lift: 3, days: 30, what: "One team, an afternoon out. Cheap, and it shows." },
-  { k: "offsite", l: "Team offsite", team: true, perHead: 300, lift: 7, days: 60, what: "Two days away for one team: planning by day, dinner by night." },
-  { k: "party", l: "Company party", team: false, perHead: 90, lift: 4, days: 45, what: "Everyone, drinks and food. Best after a good quarter." },
-  { k: "hackathon", l: "Hackathon", team: false, perHead: 60, lift: 3, days: 45, what: "Two days to build anything. People like making things they chose." },
-  { k: "allhands", l: "Quarterly all-hands", team: false, perHead: 10, lift: 3, days: 90, what: "The quarter's numbers, products and people, shared with everyone." },
+  { k: "lunch", l: "Team lunch", team: true, perHead: 30, lift: 3, days: 30, what: tr("One team, an afternoon out. Cheap, and it shows.") },
+  { k: "offsite", l: "Team offsite", team: true, perHead: 300, lift: 7, days: 60, what: tr("Two days away for one team: planning by day, dinner by night.") },
+  { k: "party", l: "Company party", team: false, perHead: 90, lift: 4, days: 45, what: tr("Everyone, drinks and food. Best after a good quarter.") },
+  { k: "hackathon", l: "Hackathon", team: false, perHead: 60, lift: 3, days: 45, what: tr("Two days to build anything. People like making things they chose.") },
+  { k: "allhands", l: "Quarterly all-hands", team: false, perHead: 10, lift: 3, days: 90, what: tr("The quarter's numbers, products and people, shared with everyone.") },
 ];
 export interface CoEvent { id: string; day: number; k: EventKind; team?: string; n: number; cost: number; q?: string; /** who was there */ who?: string[] }
 
@@ -53,12 +54,12 @@ export function eventGlow(s: GameState, p: Person): number {
 }
 /** Why an event can't be held right now, or "". */
 export function eventBlock(s: GameState, k: EventKind, team?: string): string {
-  if (!s.company) return "Register a company first.";
+  if (!s.company) return tr("Register a company first.");
   const d = defOf(k);
-  if (d.team && !team) return "Pick a team.";
+  if (d.team && !team) return tr("Pick a team.");
   const { n, cost } = eventCost(s, k, team);
-  if (!n) return "Nobody to invite yet.";
-  if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s))) return `You already held the ${allHandsQ(s)} all-hands.`;
+  if (!n) return tr("Nobody to invite yet.");
+  if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s))) return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
   if (s.cash < cost) return `Needs ${fmt$(cost)}.`;
   return "";
 }
@@ -67,6 +68,6 @@ export function holdEvent(s: GameState, k: EventKind, team?: string): string {
   const d = defOf(k), { n, cost } = eventCost(s, k, team);
   spend(s, "Office|Perks", cost, `${d.l}${team ? `: ${s.teams.find((t) => t.id === team)?.name}` : ""} (${n} people)`, true);
   s.events = [...(s.events ?? []), { id: uid(s, "ev"), day: s.day, k, team, n, cost, q: k === "allhands" ? allHandsQ(s) : qOf(s), who: audience(s, { team }).slice() }].slice(-60);
-  feed(s, "good", `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`, `${n} people, ${fmt$(cost)}. Morale up to +${d.lift}, fading over ${d.days} days.`);
+  feed(s, "good", `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`, tr("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }));
   return "";
 }

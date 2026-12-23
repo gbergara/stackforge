@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M114] Buying companies. A rolling market of companies for sale near your size (and, once you're big, ranked firms
 // open to offers). Price = revenue × the era's software EV/Sales × a growth factor × a control premium of ≈30%
 // (Mergerstat / Damodaran: median control premiums 25–35%). The seller knows the margin, you see a range until you pay
@@ -60,29 +61,29 @@ export function dealsMonth(s: GameState) {
   const small = firms[0];
   if (small && s.cash > worth(s, small.rev, 0.1, 0.1) * 0.5 && !w.deals.some((d) => d.firm) && r.chance(0.3)) {
     const g = 0.1, margin = clamp(r.gauss(0.12, 0.08), -0.1, 0.3);
-    w.deals.push({ id: `d${s.day}-f${small.id}`, name: small.name, cc: small.cc, city: small.city, what: "a large software firm (ranked)", rev: small.rev, margin, lo: margin - 0.05, hi: margin + 0.05, g,
+    w.deals.push({ id: `d${s.day}-f${small.id}`, name: small.name, cc: small.cc, city: small.city, what: tr("a large software firm (ranked)"), rev: small.rev, margin, lo: margin - 0.05, hi: margin + 0.05, g,
       heads: Math.round(small.rev / 150000), products: 4 + Math.floor(r.next() * 6), price: Math.round(worth(s, small.rev, g, margin) * (1 + PREMIUM) / 1e5) * 1e5, expires: s.day + 60, firm: small.id });
   }
 }
 export function dueDiligence(s: GameState, id: string): string {
-  const d = s.world?.deals?.find((x) => x.id === id); if (!d) return "That deal is gone.";
+  const d = s.world?.deals?.find((x) => x.id === id); if (!d) return tr("That deal is gone.");
   if (d.dd) return "";
-  const c = ddCost(d); if (s.cash < c) return `Due diligence costs ${fmt$(c)}. You have ${fmt$(s.cash)}.`;
+  const c = ddCost(d); if (s.cash < c) return tr("Due diligence costs {{v0}}. You have {{v1}}.", { v0: fmt$(c), v1: fmt$(s.cash) });
   spend(s, "Professional services|Due diligence", c, d.name);
   d.dd = true; d.lo = d.hi = d.margin;
   return "";
 }
 export function buyCompany(s: GameState, id: string, merge = false): string {
-  const w = s.world, d = w?.deals?.find((x) => x.id === id); if (!w || !d) return "That deal is gone.";
-  if (!s.company) return "Register a business first.";
-  if (s.cash < d.price) return `It costs ${fmt$(d.price)}. Your business has ${fmt$(s.cash)}.`;
+  const w = s.world, d = w?.deals?.find((x) => x.id === id); if (!w || !d) return tr("That deal is gone.");
+  if (!s.company) return tr("Register a business first.");
+  if (s.cash < d.price) return tr("It costs {{v0}}. Your business has {{v1}}.", { v0: fmt$(d.price), v1: fmt$(s.cash) });
   spend(s, "Acquisitions|" + d.name, d.price, d.what, true);
   const a = s.assets[s.assets.length - 1]; if (a) a.life = 3650; // goodwill: 10 years
   (s.subs ??= []).push({ id: `sub${s.day}${d.id.slice(-4)}`, name: d.name, cc: d.cc, what: d.what, rev: d.rev, margin: d.margin, heads: d.heads, products: d.products, since: s.day, paid: d.price, g: d.g, earned: 0 });
   w.deals = w.deals!.filter((x) => x !== d);
   if (d.firm) { const f = w.firms.find((x) => x.id === d.firm); if (f) { f.gone = s.day; f.fate = `bought by ${s.company.name}`; } }
-  if (merge && d.heads <= MERGE_MAX) { const sub = s.subs!.at(-1)!; feed(s, "good", `You bought ${d.name}`, `${fmt$(d.price)} for ${d.what}.`); return mergeSub(s, sub.id); }
-  feed(s, "good", `You bought ${d.name}`, `${fmt$(d.price)} for ${d.what}: ${fmtRev(d.rev)} a year in revenue, ${d.heads} people, ${d.products} product${d.products === 1 ? "" : "s"}. ${d.dd ? `Margin ${Math.round(d.margin * 100)}% (checked).` : "You'll find out the real margin in the first months."} The first year carries integration costs.`);
+  if (merge && d.heads <= MERGE_MAX) { const sub = s.subs!.at(-1)!; feed(s, "good", tr("You bought {{name}}", { name: d.name }), tr("{{v0}} for {{what}}.", { v0: fmt$(d.price), what: d.what })); return mergeSub(s, sub.id); }
+  feed(s, "good", tr("You bought {{name}}", { name: d.name }), tr("{{v0}} for {{what}}: {{v2}} a year in revenue, {{heads}} people, {{products}} product{{v5}}. {{v6}} The first year carries integration costs.", { v0: fmt$(d.price), what: d.what, v2: fmtRev(d.rev), heads: d.heads, products: d.products, v5: d.products === 1 ? "" : "s", v6: d.dd ? tr("Margin {{v0}}% (checked).", { v0: Math.round(d.margin * 100) }) : tr("You'll find out the real margin in the first months.") }));
   return "";
 }
 export function sellSub(s: GameState, id: string): string {
@@ -90,7 +91,7 @@ export function sellSub(s: GameState, id: string): string {
   const v = Math.round(worth(s, x.rev, x.g, x.margin) * 0.9 / 1000) * 1000; // a buyer's discount, no control premium for you
   earn(s, "Asset sales|" + x.name, v, "sold a subsidiary");
   s.subs = s.subs!.filter((y) => y !== x);
-  feed(s, "", `You sold ${x.name}`, `${fmt$(v)} (you paid ${fmt$(x.paid)}).`);
+  feed(s, "", tr("You sold {{name}}", { name: x.name }), tr("{{v0}} (you paid {{v1}}).", { v0: fmt$(v), v1: fmt$(x.paid) }));
   return "";
 }
 export const subValue = (s: GameState, x: Sub) => worth(s, x.rev, x.g, x.margin);
@@ -128,7 +129,7 @@ const modelOf = (c: CategoryId): Model => (CATS[c].b2b ? "sub" : c === "website"
 const MIX: [RoleId, number][] = [["backend", 0.2], ["frontend", 0.14], ["fullstack", 0.12], ["mobile", 0.05], ["qa", 0.07], ["ops", 0.06], ["designer", 0.06], ["support", 0.12], ["sales", 0.08], ["marketer", 0.06], ["accountant", 0.04]];
 export function mergeSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id); if (!x) return "";
-  if (x.heads > MERGE_MAX) return `${x.name} has ${x.heads} people: too many to fold in at once (up to ${MERGE_MAX}). Keep it as a subsidiary.`;
+  if (x.heads > MERGE_MAX) return tr("{{name}} has {{heads}} people: too many to fold in at once (up to {{MERGE_MAX}}). Keep it as a subsidiary.", { name: x.name, heads: x.heads, MERGE_MAX });
   const n = Math.max(1, x.products), stack = s.products[0]?.stack ?? { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
   const prodRev = (x.rev / 12) * 0.85; // most of a software firm's revenue is its products; the rest was services that end with the deal
   const made: string[] = [];
@@ -161,6 +162,6 @@ export function mergeSub(s: GameState, id: string): string {
   }
   s.teams.push(team);
   s.subs = s.subs!.filter((v) => v !== x);
-  feed(s, "good", `${x.name} is now part of ${s.company?.name ?? "the company"}`, `${made.length} product${made.length === 1 ? "" : "s"} and ${people.length} people joined, in a new team called ${x.name} (working remotely from ${x.cc} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.`);
+  feed(s, "good", tr("{{name}} is now part of {{v1}}", { name: x.name, v1: s.company?.name ?? tr("the company") }), tr("{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.", { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name, cc: x.cc }));
   return "";
 }

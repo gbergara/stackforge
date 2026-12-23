@@ -13,6 +13,9 @@ import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { LENDERS } from "../src/engine/data/finance";
 import { HOMES } from "../src/engine/data/life";
+import { setLang } from "../src/i18n/core";
+// LANG=es plays in Spanish: the game must come out exactly the same in every language
+if (process.env.SF_LANG) setLang(process.env.SF_LANG);
 const log: string[] = [];
 let cashN = 0;
 /** run f and check cash moved exactly as much as the ledger recorded */
@@ -186,7 +189,7 @@ for (const seed of seeds) {
     if (d % 400 === 0) { try { const t = deserialize(serialize(s)); if (!t || t.day !== s.day) note("save roundtrip", `seed ${seed}`); } catch (e) { note("save crash " + (e as Error).message, ""); } }
   }
   dumps.push(serialize(s));
-  console.log(`seed ${seed}: ${s.people.length} people, ${s.teams.length} teams, ${s.offices.length} offices, ${s.products.length} products, mail ${s.feed.filter((f) => f.mail).length}, wound up ${s.pastCos?.length ?? 0} ${JSON.stringify(s.pastCos?.map((c) => c.form + ":" + c.debt) ?? [])}, insolvent now ${s.insolv?.deadline ? "yes" : "no"}`);
+  console.log(`seed ${seed}: ${s.people.length} people, ${s.teams.length} teams, ${s.offices.length} offices, ${s.products.length} products, mail ${s.feed.filter((f) => f.mail).length}, cash ${Math.round(s.cash)}, savings ${Math.round(s.savings)}, rep ${s.rep.toFixed(2)}, wound up ${s.pastCos?.length ?? 0} ${JSON.stringify(s.pastCos?.map((c) => c.form + ":" + c.debt) ?? [])}, insolvent now ${s.insolv?.deadline ? "yes" : "no"}`);
 }
 console.log("ISSUES:"); for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);

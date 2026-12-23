@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { tr, perLang } from "../i18n";
 import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
 import { afterChoice } from "./links";
@@ -43,7 +43,7 @@ function LangPicker() {
   return <span className="langpick" role="group" aria-label={t("Language")}>{LANGS.map((l) => <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}><span aria-hidden="true">{l.flag}</span> {l.name}</button>)}</span>;
 }
 
-const SCREENS = [["overview", "HQ"], ["mail", "Mail"], ["work", "Client work"], ["products", "Products"], ["research", "Research"], ["team", "Team"], ["company", "Company"], ["finance", "Finance"], ["world", "Ranking"], ["life", "Personal"], ["engine", "Engine"]] as const;
+const SCREENS = perLang(() => ([["overview", "HQ"], ["mail", tr("Mail")], ["work", tr("Client work")], ["products", tr("Products")], ["research", tr("Research")], ["team", tr("Team")], ["company", tr("Company")], ["finance", tr("Finance")], ["world", tr("Ranking")], ["life", tr("Personal")], ["engine", tr("Engine")]] as const));
 type Screen = (typeof SCREENS)[number][0];
 const isScreen = (h: string): h is Screen => SCREENS.some(([k]) => k === h);
 
@@ -55,7 +55,7 @@ function useRoute(): [Screen, (s: string) => void] {
   return [r, (x: string) => { const [sc, tab] = x.split(":"); if (tab) sessionStorage.setItem("sf.deep." + sc, tab); location.hash = sc; if (tab) dispatchEvent(new Event("sf:deep")); document.querySelector(".main")?.scrollTo(0, 0); }];
 }
 
-const SPEEDS: [number, string][] = [[0, "Pause"], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×"]];
+const SPEEDS: [number, string][] = perLang(() => ([[0, tr("Pause")], [1, "1×"], [3, "3×"], [10, "10×"], [30, "30×"]]));
 
 function DayRing({ s }: { s: GameState }) {
   const h = clockHour(), a = (h / 24) * 2 * Math.PI;
@@ -106,7 +106,7 @@ function EventPop({ s }: { s: GameState }) {
 function RepModal({ s, close }: { s: GameState; close: () => void }) {
   const yearAgo = s.repLog.filter((e) => s.day - e.day <= 365);
   const by: Record<string, number> = {};
-  const key = (w: string) => /gave .*\/10/.test(w) ? "Press reviews" : /^Delivered .* on time/.test(w) ? "Delivered on time" : /^Delivered late/.test(w) ? "Late deliveries" : /^Launched/.test(w) ? "Product launches" : /complaints/.test(w) ? "Support complaints" : /outage/.test(w) ? "Outages" : /cancelled/.test(w) ? "Cancelled jobs" : w;
+  const key = (w: string) => /gave .*\/10/.test(w) ? tr("Press reviews") : /^Delivered .* on time/.test(w) ? tr("Delivered on time") : /^Delivered late/.test(w) ? tr("Late deliveries") : /^Launched/.test(w) ? tr("Product launches") : /complaints/.test(w) ? tr("Support complaints") : /outage/.test(w) ? tr("Outages") : /cancelled/.test(w) ? tr("Cancelled jobs") : w;
   for (const e of yearAgo) by[key(e.why)] = (by[key(e.why)] || 0) + e.d;
   const rows = Object.entries(by).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r[1])));
@@ -148,7 +148,7 @@ function SaveFiles({ close }: { close: () => void }) {
   const lf = lastFileDay();
   return <div className="card stack" style={{ gap: 8 }}>
     <b>{t("Save files on your computer")}</b>
-    {hasFs ? (filesOn() ? <span className="small good">Saving automatically to {DIR}: one file per game, plus one per game year.</span> : <span className="row small" style={{ gap: 8 }}><span className="mute">The app can save your game to {DIR} by itself.</span><button className="btn sm primary" disabled={busy} onClick={async () => { setBusy(true); toast(await enableFiles()); setBusy(false); }}>Turn on automatic file saves</button></span>) : <span className="small mute">{lf != null ? `Last file: day ${lf} (${s.day - lf} days ago).` : t("No file saved for this game yet.")} A browser can't write files by itself: {inst === "available" || inst === "installed" ? "install the game as an app and it saves itself to files." : "save one now and then."}</span>}
+    {hasFs ? (filesOn() ? <span className="small good">{tr("Saving automatically to {{DIR}}: one file per game, plus one per game year.", { DIR })}</span> : <span className="row small" style={{ gap: 8 }}><span className="mute">{tr("The app can save your game to {{DIR}} by itself.", { DIR })}</span><button className="btn sm primary" disabled={busy} onClick={async () => { setBusy(true); toast(await enableFiles()); setBusy(false); }}>{tr("Turn on automatic file saves")}</button></span>) : <span className="small mute">{tr("{{v0}} A browser can't write files by itself: {{v1}}", { v0: lf != null ? tr("Last file: day {{lf}} ({{v1}} days ago).", { lf, v1: s.day - lf }) : t("No file saved for this game yet."), v1: inst === "available" || inst === "installed" ? tr("install the game as an app and it saves itself to files.") : tr("save one now and then.") })}</span>}
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
       <button className="btn" onClick={() => void saveToFile()}>{t("Save to file")}</button>
       <label className="btn" style={{ cursor: "pointer" }}>{t("Load from file")}<input type="file" accept=".json,.txt,application/json" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files?.[0]; if (f && await importText(await f.text())) close(); }} /></label>

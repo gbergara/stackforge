@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M125] Estate agents. You pick an agency (each with its own terms) and give it a brief; after a few days it
 // brings a shortlist. Models:
 //  · search: the agent screens `pool` candidates in the area (search theory, Stigler 1961: more search = better best offer)
@@ -29,17 +30,17 @@ export interface Agency {
 }
 export const AGENCIES: Agency[] = [
   { id: "barrio", name: "Barrio Fincas", tag: "BF", color: "#b7791f", from: 1990, kinds: ["home", "office"], reach: "city", buyFee: 0.03, rentFee: 1, retainer: 0, days: [10, 20], pool: 8, skill: 0.55, neg: 0.02, offMkt: 0.1, excl: 0,
-    note: "The high-street agency round the corner. Knows the neighbourhood and the owners; slow and small, but no upfront fee." },
+    note: tr("The high-street agency round the corner. Knows the neighbourhood and the owners; slow and small, but no upfront fee.") },
   { id: "cardinal", name: "Cardinal Estates", tag: "CE", color: "#7c3aed", from: 1990, kinds: ["home", "office"], reach: "country", buyFee: 0.05, rentFee: 1.5, retainer: 600, days: [7, 14], pool: 20, skill: 0.85, neg: 0.05, offMkt: 0.35, excl: 60,
-    note: "Premium buyer's agent. Off-market homes and tough negotiators. Expensive, and exclusive for 60 days." },
+    note: tr("Premium buyer's agent. Off-market homes and tough negotiators. Expensive, and exclusive for 60 days.") },
   { id: "atlas", name: "Atlas Tenant Advisors", tag: "AT", color: "#0e7490", from: 1990, kinds: ["office"], reach: "world", buyFee: 0.02, rentFee: 0, retainer: 1500, days: [14, 30], pool: 30, skill: 0.9, neg: 0.08, offMkt: 0.25, excl: 90,
-    note: "Corporate tenant representation, any country. The landlord pays their commission; you pay a retainer. Best at lease terms." },
+    note: tr("Corporate tenant representation, any country. The landlord pays their commission; you pay a retainer. Best at lease terms.") },
   { id: "relocate", name: "Relocate Global", tag: "RG", color: "#2563eb", from: 2001, kinds: ["home"], reach: "world", buyFee: 0.04, rentFee: 1, retainer: 800, days: [10, 21], pool: 15, skill: 0.75, neg: 0.03, offMkt: 0.15, excl: 0,
-    note: "Relocation specialists: a home anywhere in the world, viewings done for you. A fee up front." },
+    note: tr("Relocation specialists: a home anywhere in the world, viewings done for you. A fee up front.") },
   { id: "pisoya", name: "PisoYa", tag: "PY", color: "#e11d48", from: 2006, kinds: ["home", "office"], reach: "country", buyFee: 0, rentFee: 0, flat: 490, retainer: 0, days: [3, 7], pool: 40, skill: 0.35, neg: 0, offMkt: 0, excl: 0,
-    note: "Online agency: a flat fee if you close, and fast. Filters by numbers, so it misjudges condition and feel. No haggling." },
+    note: tr("Online agency: a flat fee if you close, and fast. Filters by numbers, so it misjudges condition and feel. No haggling.") },
   { id: "brickdata", name: "BrickData", tag: "BD", color: "#059669", from: 2022, kinds: ["home", "office"], reach: "world", buyFee: 0.015, rentFee: 0.5, retainer: 0, days: [2, 4], pool: 60, skill: 0.8, neg: 0.02, offMkt: 0.05, excl: 0,
-    note: "Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock." },
+    note: tr("Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock.") },
 ];
 export const agencyById = (id?: string) => AGENCIES.find((a) => a.id === id);
 export const agenciesNow = (s: GameState, kind?: AgKind) => AGENCIES.filter((a) => a.from <= year(s) && (!kind || a.kinds.includes(kind)));
@@ -56,8 +57,8 @@ export interface Brief {
 export function canSearch(s: GameState, ag: Agency, cc: string, city?: string) {
   if (ag.reach === "world") return "";
   const here = cityById(homeCity(s));
-  if (ag.reach === "country" && cc !== here.cc && !s.offices.some((o) => cityById(o.city).cc === cc)) return `${ag.name} only works in countries where you live or have an office.`;
-  if (ag.reach === "city" && (!city || (city !== here.id && !s.offices.some((o) => o.city === city)))) return `${ag.name} only works in a city where you live or have an office: pick one.`;
+  if (ag.reach === "country" && cc !== here.cc && !s.offices.some((o) => cityById(o.city).cc === cc)) return tr("{{name}} only works in countries where you live or have an office.", { name: ag.name });
+  if (ag.reach === "city" && (!city || (city !== here.id && !s.offices.some((o) => o.city === city)))) return tr("{{name}} only works in a city where you live or have an office: pick one.", { name: ag.name });
   return "";
 }
 
@@ -85,26 +86,26 @@ export function successFee(ag: Agency, deal: "buy" | "rent", v: number) {
 
 export function placeBrief(s: GameState, b: Omit<Brief, "id" | "at" | "due" | "until">): string {
   const ag = agencyById(b.ag);
-  if (!ag || ag.from > year(s)) return "That agency isn't around yet.";
-  if (!ag.kinds.includes(b.kind)) return `${ag.name} doesn't do ${b.kind === "home" ? "homes" : "offices"}.`;
-  if (b.kind === "office" && !s.company) return "Register a company first: offices are leased by the company.";
+  if (!ag || ag.from > year(s)) return tr("That agency isn't around yet.");
+  if (!ag.kinds.includes(b.kind)) return tr("{{name}} doesn't do {{v1}}.", { name: ag.name, v1: b.kind === "home" ? "homes" : "offices" });
+  if (b.kind === "office" && !s.company) return tr("Register a company first: offices are leased by the company.");
   const why = canSearch(s, ag, b.cc, b.city); if (why) return why;
   s.briefs ??= [];
   const ex = s.briefs.find((x) => !x.done && x.kind === b.kind && x.ag !== ag.id && agencyById(x.ag)!.excl && s.day < x.until);
-  if (ex) return `You signed an exclusive search with ${agencyById(ex.ag)!.name} until ${ex.until - s.day} days from now.`;
-  if (s.briefs.some((x) => !x.done && x.kind === b.kind && x.ag === ag.id)) return `${ag.name} is already searching for you.`;
+  if (ex) return tr("You signed an exclusive search with {{name}} until {{v1}} days from now.", { name: agencyById(ex.ag)!.name, v1: ex.until - s.day });
+  if (s.briefs.some((x) => !x.done && x.kind === b.kind && x.ag === ag.id)) return tr("{{name}} is already searching for you.", { name: ag.name });
   const pay = b.kind === "home" ? s.savings : s.cash;
-  if (pay < ag.retainer) return `${ag.name} wants a ${fmt$(ag.retainer)} retainer upfront.`;
+  if (pay < ag.retainer) return tr("{{name}} wants a {{v1}} retainer upfront.", { name: ag.name, v1: fmt$(ag.retainer) });
   if (ag.retainer) { if (b.kind === "home") personal(s, -ag.retainer, `${ag.name}: home search retainer`); else spend(s, "Office|Agent fees", ag.retainer, `${ag.name}: search retainer`); }
   const r = rng(s), due = s.day + r.int(ag.days[0], ag.days[1]);
   s.briefs.push({ ...b, id: uid(s, "br"), at: s.day, due, until: s.day + Math.max(ag.excl, due - s.day + 30) });
   const where = b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc;
-  return `${ag.name} is searching ${where} for you: a shortlist in about ${due - s.day} days.${ag.excl ? ` Exclusive for ${ag.excl} days.` : ""}`;
+  return tr("{{name}} is searching {{where}} for you: a shortlist in about {{v2}} days.{{v3}}", { name: ag.name, where, v2: due - s.day, v3: ag.excl ? tr(" Exclusive for {{excl}} days.", { excl: ag.excl }) : "" });
 }
 export function cancelBrief(s: GameState, id: string): string {
   const b = (s.briefs ?? []).find((x) => x.id === id); if (!b) return "";
   b.done = true; b.until = Math.min(b.until, s.day + (agencyById(b.ag)?.excl ? 14 : 0)); // the exclusive period runs out two weeks after you cancel
-  return `Search with ${agencyById(b.ag)?.name} cancelled.`;
+  return tr("Search with {{name}} cancelled.", { name: agencyById(b.ag)?.name });
 }
 
 /** Run one search: screen the pool, keep what meets the hard limits, score, shortlist three. */
@@ -130,8 +131,8 @@ export function runSearch(s: GameState, b: Brief) {
   }
   b.done = true; b.found = pick.map((l) => l.id);
   const where = b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc;
-  feed(s, pick.length ? "good" : "", pick.length ? `${ag.name} found ${pick.length} ${pick.length === 1 ? "match" : "matches"} in ${where}` : `${ag.name} found nothing in ${where}`,
-    pick.length ? `They screened ${cands.length} places; ${ok.length} met your limits. The shortlist is in ${b.kind === "home" ? "Personal → Home → Market" : "Company → Offices → Market"} for 30 days, marked with their name.` : `They screened ${cands.length} places and none met your limits (${ok.length} of ${cands.length}). Loosen the budget, size or condition, and try again.`);
+  feed(s, pick.length ? "good" : "", pick.length ? tr("{{name}} found {{length}} {{v2}} in {{where}}", { name: ag.name, length: pick.length, v2: pick.length === 1 ? "match" : "matches", where }) : tr("{{name}} found nothing in {{where}}", { name: ag.name, where }),
+    pick.length ? tr("They screened {{length}} places; {{v1}} met your limits. The shortlist is in {{v2}} for 30 days, marked with their name.", { length: cands.length, v1: ok.length, v2: b.kind === "home" ? tr("Personal → Home → Market") : tr("Company → Offices → Market") }) : tr("They screened {{length}} places and none met your limits ({{v1}} of {{v2}}). Loosen the budget, size or condition, and try again.", { length: cands.length, v1: ok.length, v2: cands.length }));
 }
 function discount(l: HomeListing | OfficeListing, kind: AgKind, d: number) {
   if (kind === "home") { const h = l as HomeListing; if (h.sale) h.f *= 1 - d; else h.fr *= 1 - d * 0.6; }
@@ -149,8 +150,8 @@ export function agentDeal(s: GameState, kind: AgKind, l: (HomeListing | OfficeLi
   const ag = agencyById(l.via) ?? (ex ? agencyById(ex.ag) : undefined);
   if (!ag) return "";
   const fee = successFee(ag, deal, value);
-  if (!fee) return ` ${ag.name}'s fee is paid by the landlord.`;
+  if (!fee) return tr(" {{name}}'s fee is paid by the landlord.", { name: ag.name });
   if (kind === "home") personal(s, -fee, `${ag.name}: agency fee`);
   else spend(s, "Office|Agent fees", fee, `${ag.name}: success fee`);
-  return ` ${ag.name}'s fee: ${fmt$(fee)}${!l.via && ex ? " (your exclusive agreement with them covers it, though you found it yourself)" : ""}.`;
+  return tr(" {{name}}'s fee: {{v1}}{{v2}}.", { name: ag.name, v1: fmt$(fee), v2: !l.via && ex ? tr(" (your exclusive agreement with them covers it, though you found it yourself)") : "" });
 }

@@ -19,7 +19,7 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
     {live && o.kind === "profit" && <div className="tiny" style={{ display: "grid", gap: 2 }}>{s.monthly.slice(-3).reverse().map((m) => { const w = monthWhy(m);
       return <div key={m.label}><span className={w.profit > 0 ? "good" : "bad"}>{w.profit > 0 ? "✓" : "✗"} {w.label}: {w.profit >= 0 ? "+" : "−"}{fmtK(Math.abs(w.profit))}</span>{w.profit <= 0 && w.oneOff > 0 && <span className="dim"> {" "}{tr("· one-offs {{v0}} (", { v0: fmtK(w.oneOff) })}{w.top.map(([l, v]) => `${l} ${fmtK(v)}`).join(", ")}){w.without > 0 ? tr(": without them it was profitable") : ""}</span>}</div>; })}
       <span className="dim">{tr("Counts back from the last closed month; profit before the yearly corporate tax, one-off costs included.")}</span></div>}
-    {live ? <div className="row small" style={{ gap: 10 }}><div style={{ flex: 1 }}><Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} /></div><span className="num">{fmtOkr(o, v)} / {fmtOkr(o, o.target)}</span><b className="num">{Math.round(sc * 100)}%</b></div> : <div className="small">Now {fmtOkr(o, v)} → target {fmtOkr(o, o.target)}</div>}
+    {live ? <div className="row small" style={{ gap: 10 }}><div style={{ flex: 1 }}><Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} /></div><span className="num">{fmtOkr(o, v)} / {fmtOkr(o, o.target)}</span><b className="num">{Math.round(sc * 100)}%</b></div> : <div className="small">{tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, v), v1: fmtOkr(o, o.target) })}</div>}
     {o.steps && o.steps.length > 0 && <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 6 }} onClick={(e) => e.stopPropagation()}>
       <span className="tiny mute">{tr("How we'll get there{{v0}}{{v1}}", { v0: live ? tr(" · fixed for the quarter · each leader does their own steps every month (and can fail, more often when less skilled); tick the ones you've done") : "", v1: o.steps.some((x) => x.save) ? tr(" · saves up to {{v0}}/month", { v0: fmt$(o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : x.save ?? 0), 0)) }) : "" })}</span>
       {o.steps.map((st) => { const ok = stepDone(s, st); return <div key={st.id} className="row small" style={{ gap: 6, alignItems: "flex-start" }}>
@@ -61,7 +61,7 @@ export function Leadership({ s }: { s: GameState }) {
           <span className="tiny"><b>{tr("In the game:")}</b> {info.does}</span>
           {!h.who && <span className="tiny warn"><b>{tr("Without one:")}</b> {info.lack}</span>}
           <div className="row" style={{ gap: 6, marginTop: 2 }}>
-            {!h.who || h.you ? (mine ? (d !== "exec" && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d: ceo ? null : "exec" })}>Step down</button>) : !(d === "exec" && ceo) && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d })}>Take this seat</button>) : null}
+            {!h.who || h.you ? (mine ? (d !== "exec" && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d: ceo ? null : "exec" })}>{tr("Step down")}</button>) : !(d === "exec" && ceo) && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d })}>{tr("Take this seat")}</button>) : null}
             {(!h.who || h.you) && !(d === "exec" && ceo) && <button className="btn sm" onClick={() => hire(d)}>{tr("Hire")}</button>}
           </div>
         </div>; })}</div>

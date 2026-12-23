@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M106] Reliability: incidents measured in hours, availability, SLOs and SLAs, error budgets.
 // Failures arrive as a Poisson process whose rate rises with load (M/M/1, [M28]), tech debt and recent releases
 // (change failure rate, DORA: Forsgren, Humble & Kim 2018). Time to restore (MTTR) is lognormal; its median falls with
@@ -67,7 +68,7 @@ export function reliabilityDay(s: GameState, p: Product): number {
   if (seen >= 0.05) repAdd(s, -seen, `${p.name} outage (${fmtH(h)})`);
   const cover = opsCover(p);
   suggestOps(s, p, h);
-  feed(s, "bad", `${p.name} was down for ${fmtH(h)}`, `Cause: ${cause}. ${Math.round(p.users).toLocaleString()} users affected; angry reviews came in.${cover < 0.3 ? " Nobody was on call: it took until someone noticed. An ops engineer (or a Platform team) restores service much faster." : ` The ops team restored it (coverage ${Math.round(cover * 100)}%).`}`);
+  feed(s, "bad", tr("{{name}} was down for {{v1}}", { name: p.name, v1: fmtH(h) }), tr("Cause: {{cause}}. {{v1}} users affected; angry reviews came in.{{v2}}", { cause, v1: Math.round(p.users).toLocaleString(), v2: cover < 0.3 ? tr(" Nobody was on call: it took until someone noticed. An ops engineer (or a Platform team) restores service much faster.") : tr(" The ops team restored it (coverage {{v0}}%).", { v0: Math.round(cover * 100) }) }));
   return h;
 }
 
@@ -82,14 +83,14 @@ export function slaMonth(s: GameState, p: Product) {
   spend(s, "Products|SLA service credits", credit, `${p.name}: ${MONTHS[prev.getMonth()]} availability ${(a * 100).toFixed(2)}% < ${sloL(slo)}`);
   const last = p.incidents?.[p.incidents.length - 1]; if (last) last.credit = (last.credit ?? 0) + credit;
   p.slaMiss = (p.slaMiss ?? 0) + 1;
-  feed(s, "bad", `${p.name} missed its SLA`, `${MONTHS[prev.getMonth()]}: ${(a * 100).toFixed(2)}% up against the ${sloL(slo)} you promise. Customers get ${Math.round(pct * 100)}% of the month back as service credits: ${fmt$(credit)}. Lower the promise or invest in operations.`);
+  feed(s, "bad", tr("{{name}} missed its SLA", { name: p.name }), tr("{{v0}}: {{v1}}% up against the {{v2}} you promise. Customers get {{v3}}% of the month back as service credits: {{v4}}. Lower the promise or invest in operations.", { v0: MONTHS[prev.getMonth()], v1: (a * 100).toFixed(2), v2: sloL(slo), v3: Math.round(pct * 100), v4: fmt$(credit) }));
 }
 /** B2B buyers pay for a promise: each step up the SLA ladder raises paid conversion (enterprise procurement asks for SLAs). */
 export const slaSell = (p: Product) => (CATS[p.cat].b2b ? 1 + 0.08 * Math.max(0, SLOS.indexOf(sloOf(p) as never)) - (sloOf(p) ? 0 : 0.1) : 1);
 export const fmtH = (h: number) => (h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${+h.toFixed(1)} h` : `${(h / 24).toFixed(1)} days`);
 
 /** Who speaks for engineering: the most senior engineer (a CTO or lead), else "Your engineers". */
-const engVoice = (s: GameState) => { const e = s.people.filter((p) => !p.founder && (roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops")).sort((a, b) => b.level - a.level || b.sk[2] - a.sk[2])[0]; return e && e.level >= 3 ? e.name.split(" ")[0] : "Your engineers"; };
+const engVoice = (s: GameState) => { const e = s.people.filter((p) => !p.founder && (roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops")).sort((a, b) => b.level - a.level || b.sk[2] - a.sk[2])[0]; return e && e.level >= 3 ? e.name.split(" ")[0] : tr("Your engineers"); };
 /** Is reliability hurting this product enough to need (more) ops people? Long or repeated downtime, a missed SLA, or a
  * big user base with thin on-call coverage. Returns the reason, or "". */
 export function opsNeed(s: GameState, p: Product): string {
@@ -101,10 +102,10 @@ export function opsNeed(s: GameState, p: Product): string {
   if (ops.some((x) => s.day - x.hired < 30)) return "";
   const h30 = downHours(s, p, 30), eb = errorBudget(s, p), misses = (p.incidents ?? []).filter((i) => i.credit && s.day - i.d < 90).length;
   const nums = `on-call coverage ${Math.round(cover * 100)}%: ops effort ${opsEffort(p).toFixed(2)} of ${opsNeedEffort(p).toFixed(2)} needed${ops.length && opsEffort(p) < 0.05 ? `; none of your ${ops.length} ops engineer${ops.length === 1 ? "" : "s"} works on it (put them in a team responsible for Ops on it, e.g. a Platform team)` : ""}`;
-  if (misses) return `${p.name} missed its SLA recently and paid service credits (${nums})`;
-  if (eb && eb.left < 0) return `${p.name} used its whole error budget: ${fmtH(h30)} down in 30 days (${nums})`;
-  if (h30 >= 4) return `${p.name} was down ${fmtH(h30)} in the last 30 days; it takes ≈${fmtH(mttrMedian(p))} to restore (${nums})`;
-  if (p.users > 5000 && cover < 0.4) return `${p.name} has ${Math.round(p.users / 1000)}k users (${nums})`;
+  if (misses) return tr("{{name}} missed its SLA recently and paid service credits ({{nums}})", { name: p.name, nums });
+  if (eb && eb.left < 0) return tr("{{name}} used its whole error budget: {{v1}} down in 30 days ({{nums}})", { name: p.name, v1: fmtH(h30), nums });
+  if (h30 >= 4) return tr("{{name}} was down {{v1}} in the last 30 days; it takes ≈{{v2}} to restore ({{nums}})", { name: p.name, v1: fmtH(h30), v2: fmtH(mttrMedian(p)), nums });
+  if (p.users > 5000 && cover < 0.4) return tr("{{name}} has {{v1}}k users ({{nums}})", { name: p.name, v1: Math.round(p.users / 1000), nums });
   return "";
 }
 /** After an outage that hurt (2 h or more, or thousands of users), engineering asks for an ops engineer: a decision that
@@ -116,6 +117,6 @@ function suggestOps(s: GameState, p: Product, h: number) {
   s.opsAsked = s.day;
   const platform = s.teams.find((t) => t.duties?.includes("ops")), team = platform?.id ?? s.teams.find((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id))?.id ?? s.teams[0]?.id ?? "";
   const sal = jobMarket(s, { lvl: 2, remote: "hybrid", role: "ops" }), who = engVoice(s);
-  feed(s, "decision", `${who}: we need someone on call for ${p.name}`, `${why}. An ops engineer watches the servers, restores service in minutes instead of hours and prevents outages as load grows.${platform ? ` They'd join ${platform.name}, your Platform team.` : " With two or more, a Platform team (Team → Teams, Responsible for: Ops) covers every product."} Market rate ≈ ${fmt$(sal)}/month.`,
-    [{ label: `Post a job: Ops engineer · ${fmt$(sal)}/mo`, action: { t: "postJob", role: "ops", lvl: 2, sal, remote: "hybrid", lang: "", chan: "board", team } as never }, { label: "Not now", action: { t: "noop" } }]);
+  feed(s, "decision", tr("{{who}}: we need someone on call for {{name}}", { who, name: p.name }), tr("{{why}}. An ops engineer watches the servers, restores service in minutes instead of hours and prevents outages as load grows.{{v1}} Market rate ≈ {{v2}}/month.", { why, v1: platform ? tr(" They'd join {{name}}, your Platform team.", { name: platform.name }) : tr(" With two or more, a Platform team (Team → Teams, Responsible for: Ops) covers every product."), v2: fmt$(sal) }),
+    [{ label: tr("Post a job: Ops engineer · {{v0}}/mo", { v0: fmt$(sal) }), action: { t: "postJob", role: "ops", lvl: 2, sal, remote: "hybrid", lang: "", chan: "board", team } as never }, { label: tr("Not now"), action: { t: "noop" } }]);
 }

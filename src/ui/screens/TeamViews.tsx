@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, perLang } from "../../i18n";
 import { isCLevel } from "../../engine/exec";
 import { leaderPlace } from "../../engine/placement";
 // Team → People list (sort and filter; click opens the card), Team calendar (holidays, requests, sick days, coverage)
@@ -16,7 +16,7 @@ import { Av, Pill } from "../kit";
 import { Flag, openPerson } from "../face";
 import { dispatch } from "../store";
 
-const DEPTS: [string, string][] = [["eng", "Engineering"], ["design", "Design"], ["qa", "QA"], ["ops", "Ops"], ["support", "Support"], ["marketing", "Marketing"], ["sales", "Sales"], ["finance", "Finance"], ["people", "People (HR)"]];
+const DEPTS: [string, string][] = perLang(() => ([["eng", tr("Engineering")], ["design", tr("Design")], ["qa", "QA"], ["ops", tr("Ops")], ["support", tr("Support")], ["marketing", tr("Marketing")], ["sales", tr("Sales")], ["finance", tr("Finance")], ["people", tr("People (HR)")]]));
 type Col = { k: string; l: string; v: (p: Person) => number | string; r?: boolean; tip?: string };
 
 /* ---------------- People list ---------------- */
@@ -27,30 +27,30 @@ export function PeopleList({ s }: { s: GameState }) {
   const med = (p: Person) => marketRole(s, payWhere(s, p), p.role, p.level);
   const risk = (p: Person) => (p.founder ? 0 : 1 - Math.pow(1 - quitHazard(s, p), 12));
   const cols: Col[] = [
-    { k: "name", l: "Name", v: (p) => p.name },
-    { k: "level", l: "Title", v: (p) => (p.founder ? 99 : p.level * 10 + (p.track === "mgr" ? 5 : 0)) },
-    { k: "team", l: "Team", v: (p) => teamOf(p)?.name ?? leaderPlace(s, p) ?? "~" },
-    { k: "where", l: "Works from", v: (p) => workPlace(s, p).l },
-    { k: "salary", l: "Salary", r: true, v: (p) => p.salary },
-    { k: "pos", l: "Pay pos.", r: true, tip: "Percentile in the market range for their role, level and place", v: (p) => (p.founder ? -1 : percentileIn(p.salary, med(p), p.level)) },
-    { k: "perf", l: "Output", r: true, tip: "Output percentile against peers in the same department", v: (p) => perfOf(s, p)?.pct ?? -1 },
-    { k: "morale", l: "Morale", r: true, v: (p) => p.morale },
-    { k: "fatigue", l: "Fatigue", r: true, v: (p) => p.fatigue },
-    { k: "risk", l: "Risk", r: true, tip: "Chance they resign within 12 months", v: risk },
-    { k: "vac", l: "Holiday", r: true, v: (p) => vacLeft(p, s) },
-    { k: "hired", l: "Joined", r: true, v: (p) => -(p.founder ? 1e9 : p.hired) },
+    { k: "name", l: tr("Name"), v: (p) => p.name },
+    { k: "level", l: tr("Title"), v: (p) => (p.founder ? 99 : p.level * 10 + (p.track === "mgr" ? 5 : 0)) },
+    { k: "team", l: tr("Team"), v: (p) => teamOf(p)?.name ?? leaderPlace(s, p) ?? "~" },
+    { k: "where", l: tr("Works from"), v: (p) => workPlace(s, p).l },
+    { k: "salary", l: tr("Salary"), r: true, v: (p) => p.salary },
+    { k: "pos", l: tr("Pay pos."), r: true, tip: tr("Percentile in the market range for their role, level and place"), v: (p) => (p.founder ? -1 : percentileIn(p.salary, med(p), p.level)) },
+    { k: "perf", l: tr("Output"), r: true, tip: tr("Output percentile against peers in the same department"), v: (p) => perfOf(s, p)?.pct ?? -1 },
+    { k: "morale", l: tr("Morale"), r: true, v: (p) => p.morale },
+    { k: "fatigue", l: tr("Fatigue"), r: true, v: (p) => p.fatigue },
+    { k: "risk", l: tr("Risk"), r: true, tip: tr("Chance they resign within 12 months"), v: risk },
+    { k: "vac", l: tr("Holiday"), r: true, v: (p) => vacLeft(p, s) },
+    { k: "hired", l: tr("Joined"), r: true, v: (p) => -(p.founder ? 1e9 : p.hired) },
   ];
   const ccs = [...new Set(s.people.map((p) => workPlace(s, p).cc))];
   const FLT: [string, string, (p: Person) => boolean][] = [
-    ["noteam", "No team", (p) => !teamOf(p) && !leaderPlace(s, p)],
-    ["promo", "Wants promotion", (p) => !p.founder && p.readySince != null && eligible(p)],
-    ["risk", "At risk", (p) => risk(p) > 0.2],
-    ["under", "Underpaid", (p) => !p.founder && percentileIn(p.salary, med(p), p.level) < 0.25],
-    ["tired", "Tired", (p) => p.fatigue > 60],
-    ["away", "Away", (p) => onVacation(s, p) || p.sick > 0],
-    ["hybrid", "Hybrid", (p) => p.mode === "hybrid"],
-    ["remote", "Remote", (p) => p.mode === "remote"],
-    ["leaving", "Leaving", (p) => !!p.notice],
+    ["noteam", tr("No team"), (p) => !teamOf(p) && !leaderPlace(s, p)],
+    ["promo", tr("Wants promotion"), (p) => !p.founder && p.readySince != null && eligible(p)],
+    ["risk", tr("At risk"), (p) => risk(p) > 0.2],
+    ["under", tr("Underpaid"), (p) => !p.founder && percentileIn(p.salary, med(p), p.level) < 0.25],
+    ["tired", tr("Tired"), (p) => p.fatigue > 60],
+    ["away", tr("Away"), (p) => onVacation(s, p) || p.sick > 0],
+    ["hybrid", tr("Hybrid"), (p) => p.mode === "hybrid"],
+    ["remote", tr("Remote"), (p) => p.mode === "remote"],
+    ["leaving", tr("Leaving"), (p) => !!p.notice],
   ];
   let list = s.people.filter((p) => (!q || `${p.name} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase().includes(q.toLowerCase()))
     && (!team || (team === "-" ? !teamOf(p) && !leaderPlace(s, p) : teamOf(p)?.id === team)) && (!dept || roleOf(p.role).d === dept) && (!cc || workPlace(s, p).cc === cc)
@@ -139,7 +139,7 @@ export function TeamCalendar({ s }: { s: GameState }) {
       </div></div>
       <Requests s={s} ppl={ppl} away={away} />
       <Closure s={s} />
-      <div className="row small" style={{ gap: 14 }}>{([["vac", "Holiday"], ["pub", "Public holiday where they work"], ["req", "Requested"], ["sick", "Sick"], ["gone", "After they leave"]] as const).map(([k, l]) => <span key={k} className="row" style={{ gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: C[k], display: "inline-block" }} />{l}</span>)}<span className="dim">{tr("Weekends greyed · today in orange · holiday allowance follows the law where each person works (Engine → Holidays)")}</span></div>
+      <div className="row small" style={{ gap: 14 }}>{([["vac", tr("Holiday")], ["pub", tr("Public holiday where they work")], ["req", tr("Requested")], ["sick", tr("Sick")], ["gone", tr("After they leave")]] as const).map(([k, l]) => <span key={k} className="row" style={{ gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: C[k], display: "inline-block" }} />{l}</span>)}<span className="dim">{tr("Weekends greyed · today in orange · holiday allowance follows the law where each person works (Engine → Holidays)")}</span></div>
     </div>
   </div>;
 }

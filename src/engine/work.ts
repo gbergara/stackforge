@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { legalLabel } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
@@ -193,7 +194,7 @@ function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, 
   // people who got no task still spent the time: record it so it shows as waiting
   for (const x of ppl) if (!assigned.has(x.p))
     x.p.activities.push({ target: null, label: `${label} · waiting: ${(() => { const left = [...new Set(open.map((t) => t.kind))], theirs = left.filter((k) => may(x.p, k));
-      return theirs.length ? `colleagues are on the ${theirs.join(", ")} left` : `what's left (${left.join(", ")}) isn't work their role does`; })()}`, share: x.share });
+      return theirs.length ? tr("colleagues are on the {{v0}} left", { v0: theirs.join(", ") }) : tr("what's left ({{v0}}) isn't work their role does", { v0: left.join(", ") }); })()}`, share: x.share });
   return total;
 }
 
@@ -297,7 +298,7 @@ export function workloadShares(s: GameState, t: Team) {
       const serial = open.reduce((x, k) => x + (k.total - k.done) / Math.max(0.05, ...ms.map((p) => rate(s, p, taskFit(p, k.kind, c.tech)))), 0);
       const pace = serial > 0 ? (left / serial) * Math.min(ms.length || 1, open.length || 1) * switchKeep(projectsOf(t.alloc), "eng") : pts;
       const days = Math.max(1, (c.dl - (s.day - c.start)) * 5 / 7 - 2), need = Math.min(1, (1.25 * left) / days / Math.max(0.05, pace)) * (pr >= 2 ? 1.25 : pr <= 0.5 ? 0.8 : 1);
-      out.set(a, { need: left > 0 ? Math.max(0.05, need) : 0, why: left > 0 ? `${Math.round(Math.min(1, need) * 100)}% keeps the deadline` : "done", reserve: true });
+      out.set(a, { need: left > 0 ? Math.max(0.05, need) : 0, why: left > 0 ? tr("{{v0}}% keeps the deadline", { v0: Math.round(Math.min(1, need) * 100) }) : "done", reserve: true });
     } else if (tg.kind === "product") {
       const p = s.products.find((x) => x.id === tg.id)!;
       const feat = (p.tasks ?? []).reduce((x, k) => x + Math.max(0, k.total - k.done), 0) + 6 * p.features.filter((f) => f.status === "todo").length * (p.autoPick ? 1 : 0);
@@ -313,8 +314,8 @@ export function workloadShares(s: GameState, t: Team) {
         : (does("build") ? build * fb : 0) + (does("support") ? Math.min(2, sup) * fs : 0) + (does("ops") ? ops : 0) + (does("growth") ? grow * fg : 0) + (live ? 0.05 : 0);
       const parts = [does("build") && feat > 0 && "features", does("build") && mig > 0 && "the move", does("build") && p.bugs >= 0.5 && "bugs", does("build") && p.debt > 0.5 && "debt", does("support") && sup > 0.05 && "support",
         t.duties?.length && does("ops") && ops > 0 && "servers", t.duties?.length && does("growth") && grow > 0 && "users and sales"].filter(Boolean);
-      out.set(a, { need: w * pr, why: parts.length ? parts.join(", ") : live ? "running it" : "nothing to do", reserve: false });
-    } else out.set(a, { need: (t.focus === "clients" && tg.kind === "bizdev" ? 3 : 0.3) * pr, why: tg.kind === "bizdev" ? "finding clients" : "", reserve: false });
+      out.set(a, { need: w * pr, why: parts.length ? parts.join(", ") : live ? tr("running it") : tr("nothing to do"), reserve: false });
+    } else out.set(a, { need: (t.focus === "clients" && tg.kind === "bizdev" ? 3 : 0.3) * pr, why: tg.kind === "bizdev" ? tr("finding clients") : "", reserve: false });
   }
   // [M86] a protected product share caps what client deadlines can take (when there's product work to protect)
   const prodWork = [...out.entries()].some(([a, x]) => a.target.kind === "product" && x.need > 0.05);
@@ -490,7 +491,7 @@ export function releaseContract(s: GameState, id: string) {
 export function setTeamFocus(s: GameState, id: string, clients: boolean): string {
   const t = s.teams.find((x) => x.id === id);
   if (!t) return "";
-  if (!clients) { t.focus = undefined; if (t.duties) { t.duties = t.duties.filter((d) => d !== "clients"); if (!t.duties.length) t.duties = undefined; } return `${t.name} works on anything again.`; }
+  if (!clients) { t.focus = undefined; if (t.duties) { t.duties = t.duties.filter((d) => d !== "clients"); if (!t.duties.length) t.duties = undefined; } return tr("{{name}} works on anything again.", { name: t.name }); }
   for (const o of s.teams) if (o !== t && o.focus === "clients") o.focus = undefined;
   t.focus = "clients";
   if (t.duties?.length && !t.duties.includes("clients")) t.duties.push("clients");
@@ -498,7 +499,7 @@ export function setTeamFocus(s: GameState, id: string, clients: boolean): string
   t.alloc = t.alloc.filter((a) => a.target.kind !== "product");
   if (!t.alloc.some((a) => a.target.kind === "bizdev")) t.alloc.push({ target: { kind: "bizdev" }, share: t.alloc.length ? 0 : 1 });
   repairAlloc(t); if (!t.manual) workloadShares(s, t);
-  return `${t.name} is your client team: new gigs go to it by default, and between gigs it looks for clients.${dropped ? ` It no longer works on ${dropped === 1 ? "a product" : `${dropped} products`}: give ${dropped === 1 ? "it" : "them"} another team.` : ""}`;
+  return tr("{{name}} is your client team: new gigs go to it by default, and between gigs it looks for clients.{{v1}}", { name: t.name, v1: dropped ? tr(" It no longer works on {{v0}}: give {{v1}} another team.", { v0: dropped === 1 ? tr("a product") : `${dropped} products`, v1: dropped === 1 ? "it" : "them" }) : "" });
 }
 
 /** [M67] Share of a top agent's pace someone answers tickets at: 0.3 for anyone, up to 1.0 with full support skill
@@ -512,14 +513,14 @@ export const supportQ = (p: { care?: number; sk: number[] }) => 0.3 + 0.7 * Math
  * Ownership follows the "you build it, you run it" / functional split debate (Skelton & Pais 2019, Team Topologies:
  * stream-aligned vs. platform/enabling teams). */
 export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
-  { id: "build", l: "Build", d: ["eng", "design", "qa", "founder"], tip: "Features, bugs, tech debt, migrations" },
-  { id: "support", l: "Support", d: ["support"], tip: "Answer customers' tickets" },
-  { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: "Marketing brings users, sales closes deals" },
-  { id: "ops", l: "Ops", d: ["ops"], tip: "Run the servers, keep it up" },
-  { id: "clients", l: "Client work", d: ["eng", "design", "qa", "founder"], tip: "Takes new gigs by default; finds clients between them" },
-  { id: "finance", l: "Finance", d: ["finance"], tip: "Books, budgets, collections, the property desk. Company-wide, no products" },
-  { id: "people", l: "People (HR)", d: ["people"], tip: "Recruiting, onboarding, reviews, holidays. Company-wide, no products" },
-  { id: "legal", l: "Legal", d: ["legal"], tip: "Contracts, subsidiaries, compliance, disputes. Company-wide, no products" },
+  { id: "build", l: "Build", d: ["eng", "design", "qa", "founder"], tip: tr("Features, bugs, tech debt, migrations") },
+  { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
+  { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
+  { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
+  { id: "clients", l: "Client work", d: ["eng", "design", "qa", "founder"], tip: tr("Takes new gigs by default; finds clients between them") },
+  { id: "finance", l: "Finance", d: ["finance"], tip: tr("Books, budgets, collections, the property desk. Company-wide, no products") },
+  { id: "people", l: "People (HR)", d: ["people"], tip: tr("Recruiting, onboarding, reviews, holidays. Company-wide, no products") },
+  { id: "legal", l: "Legal", d: ["legal"], tip: tr("Contracts, subsidiaries, compliance, disputes. Company-wide, no products") },
 ];
 /** Back-office duties serve the whole company, not products. */
 export const BACK_OFFICE: Duty[] = ["finance", "people", "legal"];
@@ -607,7 +608,7 @@ export function thawFrozen(s: GameState, p: Product): string {
     t.alloc.push({ target: { kind: "product", id: p.id }, share: n ? 1 / (n + 1) : 1 }); back.push(t.name);
   }
   p.thawTeams = undefined;
-  return back.length ? ` ${back.join(", ")} pick${back.length === 1 ? "s" : ""} it up again.` : "";
+  return back.length ? tr(" {{v0}} pick{{v1}} it up again.", { v0: back.join(", "), v1: back.length === 1 ? "s" : "" }) : "";
 }
 
 const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";
@@ -670,8 +671,8 @@ function greedyAssign(C: number[][]): number[] {
 export function spreadThin(s: GameState, t: Team): string | null {
   if (isBackOffice(t) || t.focus === "clients" || allProducts(t) || (t.duties?.length && !t.duties.includes("build"))) return null;
   const prods = t.alloc.filter((a) => a.target.kind === "product" && a.share > 0 && targetValid(s, a.target)).length, n = t.members.length;
-  if (n >= 2 && prods >= 2 && prods > Math.max(1, Math.ceil(n / 3))) return `${prods} products for ${n} people: each product gets little attention and nobody owns one. Team Topologies: about one product area per team.`;
-  if (n > 9 && prods >= 2) return `${n} people: past the 5–9 a team can coordinate. Split it by product.`;
+  if (n >= 2 && prods >= 2 && prods > Math.max(1, Math.ceil(n / 3))) return tr("{{prods}} products for {{n}} people: each product gets little attention and nobody owns one. Team Topologies: about one product area per team.", { prods, n });
+  if (n > 9 && prods >= 2) return tr("{{n}} people: past the 5–9 a team can coordinate. Split it by product.", { n });
   return null;
 }
 /** [M119] Split a team in two along its products: the new squad takes half the products (balanced by share) and the
@@ -679,7 +680,7 @@ export function spreadThin(s: GameState, t: Team): string | null {
 export function splitTeam(s: GameState, id: string): string {
   const t = s.teams.find((x) => x.id === id); if (!t) return "";
   const proj = t.alloc.filter((a) => isProj(a.target) && targetValid(s, a.target)).sort((a, b) => b.share - a.share);
-  if (proj.length < 2 || t.members.length < 2) return "A team needs at least 2 projects and 2 people to split.";
+  if (proj.length < 2 || t.members.length < 2) return tr("A team needs at least 2 projects and 2 people to split.");
   // greedy balance (largest first into the lighter half)
   const A: typeof proj = [], B: typeof proj = []; let wa = 0, wb = 0;
   for (const a of proj) { if (wa <= wb) { A.push(a); wa += a.share; } else { B.push(a); wb += a.share; } }
@@ -691,7 +692,7 @@ export function splitTeam(s: GameState, id: string): string {
     const pool = t.members.filter((m) => !s.people.find((p) => p.id === m)?.founder);
     movers = pool.slice(0, Math.max(1, Math.round(t.members.length * wb / (wa + wb))));
     if (!keepers().length) movers = movers.slice(1);
-    if (!movers.length) return "Nobody can move: everyone would leave the team empty.";
+    if (!movers.length) return tr("Nobody can move: everyone would leave the team empty.");
   }
   const base = t.name.replace(/ squad \d+$/, ""), k = s.teams.filter((x) => x.name.startsWith(base)).length + 1;
   const nt: Team = { id: uid(s, "tm"), name: `${base} squad ${k}`, color: COLORS[s.teams.length % COLORS.length], members: movers, duties: t.duties ? [...t.duties] : undefined,
@@ -702,7 +703,7 @@ export function splitTeam(s: GameState, id: string): string {
   s.teams.push(nt);
   { const og = orgOf(s, t); if (og) { og.teams.push(nt.id); applyOrg(s, og); } } // [M120] same organization; it re-splits
 
-  return `${nt.name} takes ${B.map((a) => targetNameOf(s, a.target)).join(", ")} with ${movers.length} ${movers.length === 1 ? "person" : "people"}; ${t.name} keeps ${A.map((a) => targetNameOf(s, a.target)).join(", ")}.`;
+  return tr("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", { name: nt.name, v1: B.map((a) => targetNameOf(s, a.target)).join(", "), length: movers.length, v3: movers.length === 1 ? "person" : "people", v4: t.name, v5: A.map((a) => targetNameOf(s, a.target)).join(", ") });
 }
 const targetNameOf = (s: GameState, t: TargetRef) => t.kind === "product" ? s.products.find((p) => p.id === t.id)?.name ?? "?" : t.kind === "contract" ? `Client: ${s.contracts.find((c) => c.id === t.id)?.client ?? "?"}` : t.kind;
 
@@ -713,3 +714,6 @@ export function leadPractice(p: Person): Sk {
   const w = p.role === "ceo" ? [0, 0.05, 0.45, 0.5] : roleOf(p.role).w;
   return w.map((x) => x * 0.6) as Sk;
 }
+/** [M139] The work-record buckets are saved in English and translated where they're shown; listed here so every language file has them. */
+export const recLabels = () => [tr("Leading the team"), tr("Account management"), tr("Client delivery"), tr("Brand marketing"), tr("New business"), tr("Bug fixing"),
+  tr("Customer support"), tr("Running servers"), tr("Sales"), tr("Marketing"), tr("Refactoring"), tr("Testing"), tr("Design"), tr("Feature work"), tr("Finance")];

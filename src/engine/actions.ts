@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { sellMyShares, buyback, offering, setDividend, investIndex, exById, type ExId } from "./market";
 import { buyUsed, noComputer } from "./gear";
 import { placeBrief, cancelBrief, agentDeal } from "./agents";
@@ -131,7 +132,7 @@ function run(s: GameState, a: Action): string {
   // back-office teams (finance, people) don't build products or client work
   if (a.t === "takeOffer" || a.t === "newProduct" || a.t === "assignContract" || (a.t === "setAlloc" && a.alloc.length)) {
     const tm = s.teams.find((x) => x.id === a.team);
-    if (tm && isBackOffice(tm)) return `${tm.name} is a back-office team. Give this work to a product or client team.`;
+    if (tm && isBackOffice(tm)) return tr("{{name}} is a back-office team. Give this work to a product or client team.", { name: tm.name });
   }
   switch (a.t) {
     case "noop": return "";
@@ -149,14 +150,14 @@ function run(s: GameState, a: Action): string {
     case "autoOrgs": return autoOrgs(s);
     case "deleteOrg": s.orgs = (s.orgs ?? []).filter((x) => x.id !== a.org); return "";
     case "prodFocus": { const p = s.products.find((x) => x.id === a.id); if (!p) return ""; p.focus = { ...(p.focus ?? {}), [a.duty]: a.v }; for (const o of s.orgs ?? []) applyOrg(s, o); return ""; }
-    case "splitTeam": { const r = splitTeam(s, a.id); if (/ takes /.test(r)) { feed(s, "good", "Team split into squads", r); return ""; } return r; }
+    case "splitTeam": { const r = splitTeam(s, a.id); if (/ takes /.test(r)) { feed(s, "good", tr("Team split into squads"), r); return ""; } return r; }
     case "newDutyTeam": return newDutyTeam(s, a.name, a.duties, a.pid);
     case "advicePlay": return advicePlay(s, a.key, () => act(s, a.act));
     case "okrMark": return markStep(s, a.okr, a.step, a.v);
     case "mergeSub": return mergeSub(s, a.id);
-    case "mySeat": { if (a.d === "exec" && ceoOf(s)) return "You've hired a CEO: you can't hold that seat too."; s.meSeat = a.d; setFounderSeat(founderTitle(s)); return ""; }
-    case "dropPerk": { if (!s.perks.includes(a.id)) return ""; s.perks = s.perks.filter((x) => x !== a.id); for (const p of s.people) p.morale = Math.max(0, p.morale - 2); return "Perk dropped."; }
-    case "execDelegate": { if (!s.exec) return "No executive team yet."; s.exec.delegate = a.v; if (a.v && !s.exec.held && s.exec.props.length && ceoOf(s)) ceoRuns(s, recommended(s.exec.props, s.exec.strategy)); return ""; }
+    case "mySeat": { if (a.d === "exec" && ceoOf(s)) return tr("You've hired a CEO: you can't hold that seat too."); s.meSeat = a.d; setFounderSeat(founderTitle(s)); return ""; }
+    case "dropPerk": { if (!s.perks.includes(a.id)) return ""; s.perks = s.perks.filter((x) => x !== a.id); for (const p of s.people) p.morale = Math.max(0, p.morale - 2); return tr("Perk dropped."); }
+    case "execDelegate": { if (!s.exec) return tr("No executive team yet."); s.exec.delegate = a.v; if (a.v && !s.exec.held && s.exec.props.length && ceoOf(s)) ceoRuns(s, recommended(s.exec.props, s.exec.strategy)); return ""; }
     case "buyCompany": return buyCompany(s, a.id, a.merge);
     case "dueDiligence": return dueDiligence(s, a.id);
     case "sellSub": return sellSub(s, a.id);
@@ -170,9 +171,9 @@ function run(s: GameState, a: Action): string {
     case "renovate": return renovate(s, a.id, a.k);
     case "sublet": return sublet(s, a.office, a.who, a.desks, a.rent, a.months, a.kind, a.flex);
     case "assignOffice": { const p = person(s, a.person), was = p?.office, r = assignOffice(s, a.person, a.office), o = s.offices.find((x) => x.id === a.office); if (p && o && p.office === o.id && was !== o.id) logCareer(s, p, "office", `Moved to ${o.name}, ${cityById(o.city).l}`); return r; }
-    case "makeHQ": { const o = s.offices.find((x) => x.id === a.id); if (!o) return ""; if (o.sublet?.whole) return `${o.name} is let to ${o.sublet.who}.`; // people without a set office sat at the old HQ: they stay there (moving the title doesn't move desks)
+    case "makeHQ": { const o = s.offices.find((x) => x.id === a.id); if (!o) return ""; if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: o.name, who: o.sublet.who }); // people without a set office sat at the old HQ: they stay there (moving the title doesn't move desks)
       for (const p of s.people) if (!p.office && s.hq && s.offices.some((x) => x.id === s.hq)) p.office = s.hq;
-      s.hq = a.id; o.letting = undefined; syncLayout(s); return "Headquarters moved."; }
+      s.hq = a.id; o.letting = undefined; syncLayout(s); return tr("Headquarters moved."); }
     case "endSublet": return endSublet(s, a.id);
     case "listForRent": { // [M120] relist: a desk tenant is ended first so the whole office goes on the market
       const o = s.offices.find((x) => x.id === a.id), pre = (a as { relist?: boolean }).relist && o?.sublet && !o.sublet.whole && !o.sublet.flex ? `${endSublet(s, a.id)} ` : "";
@@ -182,7 +183,7 @@ function run(s: GameState, a: Action): string {
     case "sched": Object.assign(s.sched, Object.fromEntries(Object.entries(a).filter(([k, v]) => k !== "t" && v !== undefined))); return "";
     case "register": {
       const f = FORMS.find((x) => x.id === a.form)!;
-      if (s.cash + Math.max(0, s.savings) < f.cost) return `Registering costs ${fmt$(f.cost)}: you have ${fmt$(Math.max(0, s.cash) + Math.max(0, s.savings))} between your accounts.`;
+      if (s.cash + Math.max(0, s.savings) < f.cost) return tr("Registering costs {{v0}}: you have {{v1}} between your accounts.", { v0: fmt$(f.cost), v1: fmt$(Math.max(0, s.cash) + Math.max(0, s.savings)) });
       // before you have a business, act() lends your personal account to the fees
       spend(s, "Legal & admin|Registration", f.cost, `Registered as ${f.l}`);
       if (!s.company) {
@@ -193,13 +194,13 @@ function run(s: GameState, a: Action): string {
         if (s.teams[0]?.name === "Just me") s.teams[0].name = "Founding team";
         void me;
       } else s.company.form = a.form;
-      feed(s, "good", `${s.company.name} is now a ${f.l}`, a.form === "sole" ? "Paperwork filed. You can invoice as a business." : "Paperwork filed. You can hire people now, once you have a bank account.");
+      feed(s, "good", tr("{{name}} is now a {{l}}", { name: s.company.name, l: f.l }), a.form === "sole" ? tr("Paperwork filed. You can invoice as a business.") : tr("Paperwork filed. You can hire people now, once you have a bank account."));
       return `${s.company.name}: ${f.l}`;
     }
-    case "bank": if (!s.company) return "Register a business first."; s.bank = true; return "Business bank account opened. Gigs pay 10% more: clients trust company invoices.";
-    case "cowork": { if (!s.bank) return "Open a bank account first."; const l = makeListing(s, hq(s)?.city ?? s.home.city ?? "bcn", "cowork"); l.desks = Math.max(l.desks, 6, s.people.length); s.officeMarket.push(l); return leaseOffice(s, l.id, Math.max(2, s.people.length + 1)); }
+    case "bank": if (!s.company) return tr("Register a business first."); s.bank = true; return tr("Business bank account opened. Gigs pay 10% more: clients trust company invoices.");
+    case "cowork": { if (!s.bank) return tr("Open a bank account first."); const l = makeListing(s, hq(s)?.city ?? s.home.city ?? "bcn", "cowork"); l.desks = Math.max(l.desks, 6, s.people.length); s.officeMarket.push(l); return leaseOffice(s, l.id, Math.max(2, s.people.length + 1)); }
     case "office": {
-      if (s.people.length < 3) return "A real office makes sense from 3 people.";
+      if (s.people.length < 3) return tr("A real office makes sense from 3 people.");
       const l = makeListing(s, hq(s)?.city ?? s.home.city ?? "bcn", "office"); s.officeMarket.push(l);
       const old = s.offices.filter((o) => o.kind === "cowork").map((o) => o.id);
       const msg = leaseOffice(s, l.id);
@@ -211,62 +212,62 @@ function run(s: GameState, a: Action): string {
         for (const p of movers) { const free = officeCap(s, n) - desksUsed(s, n); p.office = n.id; if (!p.founder && free < deskNeed(p.mode) - 1e-9) { p.mode = "remote"; logCareer(s, p, "mode", "Now works remote (no desk for them yet)"); left.push(p.name); } }
         for (const p of s.people) if (!p.office) p.office = hq0 && s.offices.some((o) => o.id === hq0) && !old.includes(hq0) ? hq0 : n.id;
         for (const id of old) leaveOffice(s, id); syncLayout(s);
-        if (left.length) feed(s, "", `${left.length} ${left.length === 1 ? "person works" : "people work"} remote for now`, `${n.name} has ${officeCap(s, n)} desks. ${left.slice(0, 6).join(", ")}${left.length > 6 ? ` and ${left.length - 6} more` : ""} work from home until there's room.`);
+        if (left.length) feed(s, "", tr("{{length}} {{v1}} remote for now", { length: left.length, v1: left.length === 1 ? tr("person works") : tr("people work") }), tr("{{name}} has {{v1}} desks. {{v2}}{{v3}} work from home until there's room.", { name: n.name, v1: officeCap(s, n), v2: left.slice(0, 6).join(", "), v3: left.length > 6 ? tr(" and {{v0}} more", { v0: left.length - 6 }) : "" }));
       }
       return msg;
     }
     case "dismissExit": markReplaced(s, a.id); return "";
-    case "autoClients": { s.autoClients = { on: false, minDay: Math.round(dayRate(year(s)) * priceLevel(s) / 10) * 10, maxJobs: 2, ...s.autoClients, ...a.v }; return s.autoClients.on ? "Sales autopilot on: your salesperson takes client work that fits the rules." : "Sales autopilot off."; }
-    case "takeOffer": if (noComputer(s)) return "You need a computer to do the work: Company → Equipment (second-hand is fine)."; return takeOffer(s, a.id, a.team, a.share) || "Contract signed. The team is on it.";
+    case "autoClients": { s.autoClients = { on: false, minDay: Math.round(dayRate(year(s)) * priceLevel(s) / 10) * 10, maxJobs: 2, ...s.autoClients, ...a.v }; return s.autoClients.on ? tr("Sales autopilot on: your salesperson takes client work that fits the rules.") : tr("Sales autopilot off."); }
+    case "takeOffer": if (noComputer(s)) return tr("You need a computer to do the work: Company → Equipment (second-hand is fine)."); return takeOffer(s, a.id, a.team, a.share) || tr("Contract signed. The team is on it.");
     case "buyUsed": return buyUsed(s, a.who ?? "", a.id);
     case "negotiate": return negotiate(s, a.id, a.kind);
     case "prospect": return prospect(s);
     case "court": return courtClient(s, a.name);
     case "acceptJob": return acceptJob(s);
     case "counterJob": return counterJob(s);
-    case "declineJob": if (s.jobOffer) { feed(s, "", `You turned down ${s.jobOffer.client}`, "Freedom has a price. So does a salary."); s.jobOffer = null; } return "";
+    case "declineJob": if (s.jobOffer) { feed(s, "", tr("You turned down {{client}}", { client: s.jobOffer.client }), tr("Freedom has a price. So does a salary.")); s.jobOffer = null; } return "";
     case "quitJob": quitJob(s); return "";
     case "sideShare": if (s.employment) s.employment.sideShare = Math.max(0, Math.min(0.5, a.v)); return "";
     case "newProduct": {
-      if (noComputer(s)) return "You need a computer to build anything: Company → Equipment (second-hand is fine).";
-      if (!a.name.trim()) return "Give the product a name.";
-      if (s.products.some((p) => p.name.toLowerCase() === a.name.trim().toLowerCase())) return "You already have a product with that name.";
-      if (!a.features.length) return "Pick at least one MVP feature.";
+      if (noComputer(s)) return tr("You need a computer to build anything: Company → Equipment (second-hand is fine).");
+      if (!a.name.trim()) return tr("Give the product a name.");
+      if (s.products.some((p) => p.name.toLowerCase() === a.name.trim().toLowerCase())) return tr("You already have a product with that name.");
+      if (!a.features.length) return tr("Pick at least one MVP feature.");
       const p = createProduct(s, { ...a, name: a.name.trim() });
       const t = s.teams.find((x) => x.id === a.team);
       if (t && t.alloc.filter((x) => x.target.kind === "product").length < maxProducts(t)) addAlloc(t, { kind: "product", id: p.id }, t.alloc.length ? 0.3 : 1);
-      feed(s, "", `${p.name} is in development`, t ? `${t.name} is building it.` : "No team is on it yet: assign one on the Teams screen.");
-      return `${p.name} is in development.`;
+      feed(s, "", tr("{{name}} is in development", { name: p.name }), t ? tr("{{name}} is building it.", { name: t.name }) : tr("No team is on it yet: assign one on the Teams screen."));
+      return tr("{{name}} is in development.", { name: p.name });
     }
     case "launch": { const p = s.products.find((x) => x.id === a.id); if (p) launch(s, p); return ""; }
     case "priorities": { const p = s.products.find((x) => x.id === a.id); if (p) Object.assign(p.priorities, Object.fromEntries(Object.entries(a).filter(([k, v]) => ["features", "bugs", "debt", "mig"].includes(k) && v !== undefined))); return ""; }
-    case "pickFeature": { const p = s.products.find((x) => x.id === a.id), f = p?.features.find((x) => x.id === a.feature); if (p && f && f.status === "todo") { startFeature(s, p, f); return `Next up: ${f.name}. Work on the previous feature is parked.`; } return ""; }
+    case "pickFeature": { const p = s.products.find((x) => x.id === a.id), f = p?.features.find((x) => x.id === a.feature); if (p && f && f.status === "todo") { startFeature(s, p, f); return tr("Next up: {{name}}. Work on the previous feature is parked.", { name: f.name }); } return ""; }
     case "autoPick": { const p = s.products.find((x) => x.id === a.id); if (p) p.autoPick = a.v; return ""; }
-    case "salesNegotiate": { const n = salesNegotiate(s, a.id, a.team); return n.length ? `Negotiated: ${n.join("; ")}.` : "Nothing left to negotiate."; }
+    case "salesNegotiate": { const n = salesNegotiate(s, a.id, a.team); return n.length ? tr("Negotiated: {{v0}}.", { v0: n.join("; ") }) : tr("Nothing left to negotiate."); }
     case "askBack": return askBack(s, a.id);
-    case "slo": { const p = s.products.find((x) => x.id === a.id); if (p) p.slo = a.v; return p ? (a.v ? `${p.name} now promises ${+(a.v * 100).toFixed(2)}% uptime.` : `${p.name} promises no uptime.`) : ""; }
+    case "slo": { const p = s.products.find((x) => x.id === a.id); if (p) p.slo = a.v; return p ? (a.v ? tr("{{name}} now promises {{v1}}% uptime.", { name: p.name, v1: +(a.v * 100).toFixed(2) }) : tr("{{name}} promises no uptime.", { name: p.name })) : ""; }
     case "price": { const p = s.products.find((x) => x.id === a.id); if (p) p.price = Math.max(0.1, a.price); return ""; }
-    case "newTeam": { if (s.teams.length >= 12) return "That's a lot of teams."; const id = uid(s, "tm"), name = a.name.trim() || "New team"; s.teams.push({ id, name, color: COLORS[s.teams.length % COLORS.length], members: [], alloc: [] });
-      const ds = dutiesFromName(name); if (ds.length && !(ds.length === 1 && ds[0] === "build")) { setTeamDuties(s, id, ds); return `${name} is responsible for ${ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ")}. Change it on the team's card.`; } return ""; }
+    case "newTeam": { if (s.teams.length >= 12) return tr("That's a lot of teams."); const id = uid(s, "tm"), name = a.name.trim() || "New team"; s.teams.push({ id, name, color: COLORS[s.teams.length % COLORS.length], members: [], alloc: [] });
+      const ds = dutiesFromName(name); if (ds.length && !(ds.length === 1 && ds[0] === "build")) { setTeamDuties(s, id, ds); return tr("{{name}} is responsible for {{v1}}. Change it on the team's card.", { name, v1: ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") }); } return ""; }
     case "renameTeam": { const t = s.teams.find((x) => x.id === a.id); if (t && a.name.trim()) { t.name = a.name.trim().slice(0, 30); t.userNamed = true; } return ""; }
-    case "deleteTeam": { const t = s.teams.find((x) => x.id === a.id); if (!t) return ""; if (t.members.length) return "Move everyone out first."; s.teams = s.teams.filter((x) => x !== t);
+    case "deleteTeam": { const t = s.teams.find((x) => x.id === a.id); if (!t) return ""; if (t.members.length) return tr("Move everyone out first."); s.teams = s.teams.filter((x) => x !== t);
       // open roles for that team go to the first team, so a new hire never lands nowhere
       for (const j of s.jobs) if (j.team === t.id) j.team = s.teams[0]?.id ?? j.team; return ""; }
-    case "moveMember": { { const q = person(s, a.person); if (q && a.team && isCLevel(q)) return `${q.name} is a C-level: they lead a department from the leadership team, not from inside a team.`; }
+    case "moveMember": { { const q = person(s, a.person); if (q && a.team && isCLevel(q)) return tr("{{name}} is a C-level: they lead a department from the leadership team, not from inside a team.", { name: q.name }); }
       const was = s.teams.find((x) => x.members.includes(a.person)); for (const t of s.teams) t.members = t.members.filter((m) => m !== a.person); const t = s.teams.find((x) => x.id === a.team); if (t) t.members.push(a.person); const p = person(s, a.person); if (p && t && t !== was) logCareer(s, p, "team", `Moved to ${t.name}${was ? ` from ${was.name}` : ""}`); return ""; }
     case "setAlloc": { const t = s.teams.find((x) => x.id === a.team); if (!t) return "";
-      { const tm = s.teams.find((x) => x.id === a.team); const mx = tm ? maxProducts(tm) : MAX_PRODUCTS_PER_TEAM, now = tm ? tm.alloc.filter((x) => x.target.kind === "product").length : 0, nw = a.alloc.filter((x) => x.target.kind === "product").length; if (nw > mx && nw > now) return `${tm?.name ?? "This team"} can look after at most ${mx} products: 2 per person. Hire more people into it to take more.`; }
+      { const tm = s.teams.find((x) => x.id === a.team); const mx = tm ? maxProducts(tm) : MAX_PRODUCTS_PER_TEAM, now = tm ? tm.alloc.filter((x) => x.target.kind === "product").length : 0, nw = a.alloc.filter((x) => x.target.kind === "product").length; if (nw > mx && nw > now) return tr("{{v0}} can look after at most {{mx}} products: 2 per person. Hire more people into it to take more.", { v0: tm?.name ?? tr("This team"), mx }); }
       t.alloc = a.alloc.filter((x) => x.share > 0.001 || !t.manual); if (!t.manual) workloadShares(s, t); return ""; }
     case "briefJob": { const j = s.jobs.find((x) => x.id === a.id); if (!j) return "";
-      if (a.minSk == null) { j.brief = undefined; return "You'll review this job's applicants yourself."; }
-      const hr = deptCap(s, "people"); if (!hr.cap) return "You need a recruiter to hand jobs over.";
+      if (a.minSk == null) { j.brief = undefined; return tr("You'll review this job's applicants yourself."); }
+      const hr = deptCap(s, "people"); if (!hr.cap) return tr("You need a recruiter to hand jobs over.");
       const modes = (a.modes ?? []).filter((m) => m === "onsite" || m === "hybrid" || m === "remote");
       if (a.office && s.offices.some((o) => o.id === a.office && !o.sublet?.whole)) j.office = a.office;
       j.brief = { minSk: Math.max(0, Math.min(100, Math.round(a.minSk))), maxSal: Math.max(j.sal, Math.round(a.maxSal ?? j.sal)), day: s.day, modes: modes.length ? modes : [j.remote] };
-      return `${hr.who.split(" ")[0]} will interview applicants weekly and hire the best with skill ${j.brief.minSk}+ for up to ${fmt$(j.brief.maxSal)}/month, ${j.brief.modes!.join(" or ")}.`; }
+      return tr("{{v0}} will interview applicants weekly and hire the best with skill {{minSk}}+ for up to {{v2}}/month, {{v3}}.", { v0: hr.who.split(" ")[0], minSk: j.brief.minSk, v2: fmt$(j.brief.maxSal), v3: j.brief.modes!.join(" or ") }); }
     case "promoRounds": { const m = [...new Set(a.months.filter((x) => Number.isInteger(x) && x >= 0 && x < 12))].sort((x, y) => x - y); s.promoRounds = m;
-      return m.length ? `Promotions are decided in ${m.map((x) => ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][x]).join(" and ")}. People wait for the round.` : "People can ask for a promotion any time they're ready."; }
-    case "founderLead": { const me = s.people.find((p) => p.founder); if (!me) return ""; if (a.v && !s.teams.some((t) => t.members.includes(me.id) && t.members.length >= 3)) return "Lead a team of at least 3: with fewer, there is nothing to lead."; me.leads = a.v; return a.v ? "You lead your team now: 30% of your time goes to leading, 70% stays hands-on." : "You're back to full-time hands-on work."; }
+      return m.length ? tr("Promotions are decided in {{v0}}. People wait for the round.", { v0: m.map((x) => ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][x]).join(" and ") }) : tr("People can ask for a promotion any time they're ready."); }
+    case "founderLead": { const me = s.people.find((p) => p.founder); if (!me) return ""; if (a.v && !s.teams.some((t) => t.members.includes(me.id) && t.members.length >= 3)) return tr("Lead a team of at least 3: with fewer, there is nothing to lead."); me.leads = a.v; return a.v ? tr("You lead your team now: 30% of your time goes to leading, 70% stays hands-on.") : tr("You're back to full-time hands-on work."); }
     case "readMail": for (const f of s.feed) if (f.mail && (a.all || f.id === a.id)) f.read = true; return "";
     case "moveEveryone": return moveEveryone(s, a.from, a.to);
     case "agentSearch": return agentSearch(s, a.cc, a.city, a.kind);
@@ -280,8 +281,8 @@ function run(s: GameState, a: Action): string {
       const errs: string[] = []; let n = 0;
       for (const x of asks) { const err = postJob(s, { role: x.role, lvl: 1, sal: jobMarket(s, { lvl: 1, remote: "hybrid", role: x.role }), remote: "hybrid", lang: "", chan: "board", team: x.team.id, count: x.n, auto: true } as never);
         if (err) errs.push(`${roleOf(x.role).l}: ${err}`); else { n += x.n; if (s.jobs[0]) s.jobs[0].src = `${x.team.name} asked: ${x.why}`; } }
-      return errs.length ? errs.join(" ") : n ? "" : "Nothing to post."; }
-    case "postJob": { const [auto, pid, cl] = a.team.split(":"); const j = auto === "auto" ? { ...a, auto: true, team: teamForRole(s, a.role, pid || undefined, cl === "1") } : a; if (auto === "auto") ensureWorksOn(s, j.team, pid || undefined); const err = postJob(s, j); if (!err && a.replaces) markReplaced(s, a.replaces); return err || "Job posted. Applicants arrive over the next days."; }
+      return errs.length ? errs.join(" ") : n ? "" : tr("Nothing to post."); }
+    case "postJob": { const [auto, pid, cl] = a.team.split(":"); const j = auto === "auto" ? { ...a, auto: true, team: teamForRole(s, a.role, pid || undefined, cl === "1") } : a; if (auto === "auto") ensureWorksOn(s, j.team, pid || undefined); const err = postJob(s, j); if (!err && a.replaces) markReplaced(s, a.replaces); return err || tr("Job posted. Applicants arrive over the next days."); }
     case "interview": { const a2 = s.jobs.find((j) => j.id === a.job)?.apps.find((x) => x.id === a.app); if (a2) { a2.iv = true; spend(s, "Recruiting|Interviews", 50, `Interview: ${a2.name}`); } return ""; }
     case "research": return setResearch(s, a.id);
     case "rdQueue": return rdQueue(s, a.id, a.op);
@@ -295,14 +296,14 @@ function run(s: GameState, a: Action): string {
     case "setCman": return setCman(s, a.id, a.provider);
     case "renewFreelance": return renewFreelance(s, a.id);
     case "pass": { const j = s.jobs.find((x) => x.id === a.job); if (j) j.apps = j.apps.filter((x) => x.id !== a.app); return ""; }
-    case "closeJob": s.jobs = s.jobs.filter((j) => j.id !== a.id); return "Position closed.";
+    case "closeJob": s.jobs = s.jobs.filter((j) => j.id !== a.id); return tr("Position closed.");
     case "workMode": { const p = person(s, a.id), was = p?.mode ?? "onsite", r = setWorkMode(s, a.id, a.mode); if (p && (p.mode ?? "onsite") !== was) logCareer(s, p, "mode", `Now works ${(p.mode ?? "onsite") === "onsite" ? "on-site" : p.mode}`); return r; }
     case "sellProduct": return sellProduct(s, a.id);
     case "shutDown": return shutDown(s, a.id);
-    case "freeze": { const p = s.products.find((x) => x.id === a.id); if (!p) return "No such product";
+    case "freeze": { const p = s.products.find((x) => x.id === a.id); if (!p) return tr("No such product");
       if (a.on === (p.frozen != null)) return "";
-      if (a.on) { p.frozen = s.day; const rel = releaseFrozen(s, p); feed(s, "", `${p.name}: development frozen`, `No more engineering or design time goes into it; ${p.stage === "dev" ? "the build pauses where it is" : "it stays live, with ops, support, sales and marketing as before"}. The team's builders move to their other work.${rel}`); }
-      else { const d = s.day - p.frozen!; p.frozen = undefined; const back = thawFrozen(s, p); feed(s, "", `${p.name}: development resumed`, `Frozen for ${d} days.${back || " Point a team at it in Team → Teams."}`); }
+      if (a.on) { p.frozen = s.day; const rel = releaseFrozen(s, p); feed(s, "", tr("{{name}}: development frozen", { name: p.name }), tr("No more engineering or design time goes into it; {{v0}}. The team's builders move to their other work.{{rel}}", { v0: p.stage === "dev" ? tr("the build pauses where it is") : tr("it stays live, with ops, support, sales and marketing as before"), rel })); }
+      else { const d = s.day - p.frozen!; p.frozen = undefined; const back = thawFrozen(s, p); feed(s, "", tr("{{name}}: development resumed", { name: p.name }), tr("Frozen for {{d}} days.{{v1}}", { d, v1: back || tr(" Point a team at it in Team → Teams.") })); }
       return ""; }
     case "acceptSale": return acceptSale(s, a.id, a.price);
     case "mentor": return setMentor(s, a.id, a.mentor);
@@ -314,20 +315,20 @@ function run(s: GameState, a: Action): string {
       if (sev) spend(s, "Salaries|Severance", sev, `Severance for ${p.name}`);
       const st = prob ? probationStats(s, p) : null; // [M120] keep the evidence
       recordExit(s, p, prob ? "probation" : "let go", { pay: p.salary / Math.max(1, localMarket(s, p)) });
-      if (st) recordReview(s, p.id, { ...st, by: "You", why: "your decision" });
+      if (st) recordReview(s, p.id, { ...st, by: "You", why: tr("your decision") });
       s.people = s.people.filter((x) => x !== p);
       expireDecisions(s);
   for (const x of s.people) if (x.mentor === p.id) x.mentor = undefined; // mentees lose their mentor
       const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
       for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
       leaverShock(s, p, prob ? 1 : 5, mates);
-      feed(s, prob ? "" : "bad", `${p.name} left the company`, prob ? "Let go during probation. No severance." : `Severance paid: ${fmt$(sev)}. The team is a little shaken.`);
-      return `${p.name.split(" ")[0]} has left.`;
+      feed(s, prob ? "" : "bad", tr("{{name}} left the company", { name: p.name }), prob ? tr("Let go during probation. No severance.") : tr("Severance paid: {{v0}}. The team is a little shaken.", { v0: fmt$(sev) }));
+      return tr("{{v0}} has left.", { v0: p.name.split(" ")[0] });
     }
     case "promote": return promote(s, a.id, a.track, a.salary);
     case "raise": { const p = person(s, a.id); if (p && !p.founder) { const w = p.salary; p.salary = Math.round((p.salary * (1 + a.pct / 100)) / 50) * 50; logCareer(s, p, "pay", `Raise of ${a.pct}%`, w); p.morale = Math.min(100, p.morale + a.pct / 2); } return ""; }
-    case "applyLoan": return applyLoan(s, a.lid, a.amt, a.term) || "Application sent. You'll hear back in the news feed.";
-    case "repayLoan": return repayLoan(s, a.id) || "Loan repaid.";
+    case "applyLoan": return applyLoan(s, a.lid, a.amt, a.term) || tr("Application sent. You'll hear back in the news feed.");
+    case "repayLoan": return repayLoan(s, a.id) || tr("Loan repaid.");
     case "interviewInbound": interviewInbound(s, a.id); return "";
     case "hireInbound": return hireInbound(s, a.id, a.team, a.salary, a.mode);
     case "dismissInbound": s.inbound = s.inbound.filter((x) => x.id !== a.id); return "";
@@ -337,16 +338,16 @@ function run(s: GameState, a: Action): string {
     case "closure": return companyClosure(s, a.from, a.days);
     case "poach": return answerPoach(s, a.id, a.sal);
     case "applyRaises": return applyRaises(s, a.rows, a.budget, (id, pct) => { act(s, { t: "raise", id, pct }); });
-    case "teamKeep": { const t = s.teams.find((x) => x.id === a.team); if (!t) return ""; t.keep = Math.max(0, Math.min(0.7, a.keep)) || undefined; if (!t.manual) workloadShares(s, t); return t.keep ? `${t.name} keeps at least ${Math.round(t.keep * 100)}% for products, even with client deadlines.` : ""; }
+    case "teamKeep": { const t = s.teams.find((x) => x.id === a.team); if (!t) return ""; t.keep = Math.max(0, Math.min(0.7, a.keep)) || undefined; if (!t.manual) workloadShares(s, t); return t.keep ? tr("{{name}} keeps at least {{v1}}% for products, even with client deadlines.", { name: t.name, v1: Math.round(t.keep * 100) }) : ""; }
     case "payReview": return applyPayReview(s, a.budget, (id, pct) => { act(s, { t: "raise", id, pct }); });
     case "delegate": {
       s.delegate[a.key] = a.v;
       // [M120] hiring: leads take their posts now (not at the next weekly round); off: their posts come back to you
-      if (a.key === "headcount" && a.v) { const n = delegatedAsks(s).length; if (n) return `Your leads opened ${n} post${n === 1 ? "" : "s"} for what their teams asked.`; }
-      if (a.key === "hiring") { if (a.v) { delegateBriefs(s); const n = s.jobs.filter((j) => j.brief?.by).length, mine = s.jobs.length - n; return `Team leads now run ${n} post${n === 1 ? "" : "s"}${mine ? `; ${mine} stay with you (no team lead)` : ""}. They interview weekly.`; } for (const j of s.jobs) if (j.brief?.by) j.brief = undefined; return "Hiring is back with you."; }
-      return a.v ? "Delegated to your managers." : "You decide again."; }
+      if (a.key === "headcount" && a.v) { const n = delegatedAsks(s).length; if (n) return tr("Your leads opened {{n}} post{{v1}} for what their teams asked.", { n, v1: n === 1 ? "" : "s" }); }
+      if (a.key === "hiring") { if (a.v) { delegateBriefs(s); const n = s.jobs.filter((j) => j.brief?.by).length, mine = s.jobs.length - n; return tr("Team leads now run {{n}} post{{v1}}{{v2}}. They interview weekly.", { n, v1: n === 1 ? "" : "s", v2: mine ? tr("; {{mine}} stay with you (no team lead)", { mine }) : "" }); } for (const j of s.jobs) if (j.brief?.by) j.brief = undefined; return tr("Hiring is back with you."); }
+      return a.v ? tr("Delegated to your managers.") : tr("You decide again."); }
     case "buyGear": return buyGear(s, a.who, a.id, a.n ?? 1);
-    case "setKit": s.kit[a.cat] = a.id; if (a.cat === "mon") s.kit.monN = a.n ?? 1; return "New hires get this from now on.";
+    case "setKit": s.kit[a.cat] = a.id; if (a.cat === "mon") s.kit.monN = a.n ?? 1; return tr("New hires get this from now on.");
     case "buyPerk": return buyPerk(s, a.id);
     case "ack": s.ack[a.key] = { day: s.day, level: a.level }; return "";
     case "moveHome": case "buyToLet": {
@@ -376,16 +377,16 @@ function run(s: GameState, a: Action): string {
     case "payMortgage": return payOffMortgage(s, a.amt, a.mode);
     case "buyCar": return buyCar(s, a.id);
     case "sellCar": return sellCar(s);
-    case "mySalary": { const f = s.people.find((x) => x.founder)!; f.salary = Math.max(0, Math.round(a.v / 50) * 50); return `You now pay yourself ${fmt$(f.salary)} a month.`; }
-    case "invest": { if (!s.company) return "No business yet: your money is all in your personal account."; const v = Math.min(Math.round(a.amt), Math.floor(s.savings)); if (v <= 0) return "No savings to put in."; personal(s, -v, s.company ? `Capital into ${s.company.name}` : "To your work account"); financing(s, "Financing|Founder capital", v, s.company ? "You put your own savings into the company" : "From your personal account"); return `${fmt$(v)} moved to the ${s.company ? "company" : "work"} account.`; }
-    case "withdraw": { if (!s.company) return "No business yet: your money is all in your personal account."; if (s.company) return "The company's money isn't yours any more: pay yourself a salary instead."; const v = Math.min(Math.round(a.amt), Math.floor(s.cash)); if (v <= 0) return "Nothing to move."; financing(s, "Financing|Owner's drawings", -v, "To your personal account"); personal(s, v, "From your work account"); return `${fmt$(v)} moved to your personal account.`; }
+    case "mySalary": { const f = s.people.find((x) => x.founder)!; f.salary = Math.max(0, Math.round(a.v / 50) * 50); return tr("You now pay yourself {{v0}} a month.", { v0: fmt$(f.salary) }); }
+    case "invest": { if (!s.company) return tr("No business yet: your money is all in your personal account."); const v = Math.min(Math.round(a.amt), Math.floor(s.savings)); if (v <= 0) return tr("No savings to put in."); personal(s, -v, s.company ? `Capital into ${s.company.name}` : "To your work account"); financing(s, "Financing|Founder capital", v, s.company ? "You put your own savings into the company" : "From your personal account"); return tr("{{v0}} moved to the {{v1}} account.", { v0: fmt$(v), v1: s.company ? "company" : "work" }); }
+    case "withdraw": { if (!s.company) return tr("No business yet: your money is all in your personal account."); if (s.company) return tr("The company's money isn't yours any more: pay yourself a salary instead."); const v = Math.min(Math.round(a.amt), Math.floor(s.cash)); if (v <= 0) return tr("Nothing to move."); financing(s, "Financing|Owner's drawings", -v, "To your personal account"); personal(s, v, "From your work account"); return tr("{{v0}} moved to your personal account.", { v0: fmt$(v) }); }
     case "applyJob": return applyJob(s, a.id);
     case "sellShares": return sellMyShares(s, a.pct);
     case "buyback": return buyback(s, a.amt);
     case "offering": return offering(s, a.amt);
     case "dividend": return setDividend(s, a.v);
     case "investIndex": return investIndex(s, a.ex as ExId, a.amt);
-    case "ipoEx": if (s.stock) return "You're already listed."; s.ipoEx = exById(a.ex).id; return `You'll list on the ${exById(a.ex).name}.`;
+    case "ipoEx": if (s.stock) return tr("You're already listed."); s.ipoEx = exById(a.ex).id; return tr("You'll list on the {{name}}.", { name: exById(a.ex).name });
     case "askPromotion": return askPromotion(s);
     case "assignContract": {
       const c = s.contracts.find((x) => x.id === a.id), t = s.teams.find((x) => x.id === a.team);
@@ -393,9 +394,9 @@ function run(s: GameState, a: Action): string {
       for (const x of s.teams) x.alloc = x.alloc.filter((y) => !(y.target.kind === "contract" && y.target.id === c.id));
       const me = s.people.find((p) => p.founder)!;
       if (!t.members.length && !s.teams.some((x) => x.members.includes(me.id))) t.members.push(me.id); // you, if you're on no team
-      if (!t.members.length) return `${t.name} has nobody in it. Move people there first.`;
+      if (!t.members.length) return tr("{{name}} has nobody in it. Move people there first.", { name: t.name });
       addAlloc(t, { kind: "contract", id: c.id }, Math.max(0.05, Math.min(1, a.share)));
-      return `${t.name} is on ${c.title}.`;
+      return tr("{{name}} is on {{title}}.", { name: t.name, title: c.title });
     }
     case "toManagement": return moveToManagement(s, a.id);
     case "refusePromo": return refusePromo(s, a.id);

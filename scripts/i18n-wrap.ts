@@ -6,11 +6,15 @@ import { readFileSync, writeFileSync, globSync } from "node:fs";
 import { relative, dirname } from "node:path";
 const TEXTPROPS = new Set(["title", "placeholder", "aria-label", "label", "l", "sub", "txt", "tip", "note", "hint", "alt", "help", "desc", "empty", "cta"]);
 const isText = (s: string) => /[A-Za-z]{2,}/.test(s) && !/^[a-z0-9_.:#/|-]+$/.test(s.trim()) && !/^(var\(|#|rgb|\d+(px|%|em)|https?:)/.test(s.trim()) && !/[{}<>]|^\s*$/.test(s) && !/^[A-Z][A-Za-z]+\|/.test(s);
+const ENGINE = process.env.ENGINE === "1";
+const ENGINE_PROPS = new Set(["title", "body", "txt", "note", "why", "hint", "tip", "msg", "text", "desc", "reason", "detail", "advice", "fix", "what", "summary", "headline", "sub"]);
+/** engine text must read like a sentence or phrase (a space between words), so ids and keys stay as they are */
+const sentence = (e: ts.Node) => / [A-Za-z(€]|[A-Za-z][.!?:]\s*$/.test(e.getText()) && !/^["'`][a-z0-9_-]+["'`]$/.test(e.getText());
 const files = process.argv.slice(2).flatMap((g) => globSync(g)).filter((f) => !f.includes(".test."));
 let total = 0;
 for (const f of files) {
   const code = readFileSync(f, "utf8");
-  const src = ts.createSourceFile(f, code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const src = ts.createSourceFile(f, code, ts.ScriptTarget.Latest, true, f.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
   const edits: [number, number, string][] = [];
   const inT = (node: ts.Node) => { for (let p = node.parent; p; p = p.parent) if (ts.isCallExpression(p) && /^(t|tr)$/.test(p.expression.getText())) return true; return false; };
   const q = (s: string) => JSON.stringify(s);
@@ -80,6 +84,22 @@ for (const f of files) {
       const e = (node as ts.JsxExpression).expression!;
       if (changed(e) && !ts.isCallExpression(e)) { edits.push([e.getStart(), e.getEnd(), wrapInner(e)]); return; }
     }
+    // [M139] engine code (.ts): feed(s, kind, title, body) arguments, sentences a function returns, and text-like fields
+    if (ENGINE) {
+      if (ts.isCallExpression(node) && /^(feed|notify|mail|toast|warn)$/.test(node.expression.getText())) {
+        node.arguments.forEach((a, i) => {
+          if (i < 2 && node.expression.getText() === "feed") return;
+          if (ts.isArrayLiteralExpression(a)) { // decision buttons: { label: "Not now", action }
+            const w = (n: ts.Node) => { if (ts.isPropertyAssignment(n) && n.name.getText() === "label" && changed(n.initializer)) edits.push([n.initializer.getStart(), n.initializer.getEnd(), wrapInner(n.initializer)]); else ts.forEachChild(n, w); };
+            w(a); return;
+          }
+          if (changed(a) && sentence(a)) edits.push([a.getStart(), a.getEnd(), wrapInner(a)]);
+        });
+        return;
+      }
+      if (ts.isReturnStatement(node) && node.expression && changed(node.expression) && sentence(node.expression)) { edits.push([node.expression.getStart(), node.expression.getEnd(), wrapInner(node.expression)]); return; }
+      if (ts.isPropertyAssignment(node) && ENGINE_PROPS.has(node.name.getText()) && changed(node.initializer) && sentence(node.initializer)) { edits.push([node.initializer.getStart(), node.initializer.getEnd(), wrapInner(node.initializer)]); return; }
+    }
     // tab / option tuples: [["id", "Label"], …] inside JSX props
     if (ts.isArrayLiteralExpression(node) && node.parent && node.elements.length >= 2 && ts.isStringLiteral(node.elements[0]) && /^[a-z0-9_-]+$/i.test(node.elements[0].text) && !isText(node.elements[0].text.replace(/[a-z]/g, "")) && (ts.isStringLiteral(node.elements[1]) || ts.isTemplateExpression(node.elements[1])) && ts.isArrayLiteralExpression(node.parent as ts.Node)) {
       let inJsx = false; for (let p = node.parent; p; p = p.parent) if (ts.isJsxAttribute(p)) { inJsx = true; break; }
@@ -92,8 +112,8 @@ for (const f of files) {
   if (!edits.length) continue;
   edits.sort((a, b) => b[0] - a[0]);
   let out = code; for (const [a, b, r] of edits) out = out.slice(0, a) + r + out.slice(b);
-  if (!/import \{[^}]*\btr\b[^}]*\} from "[./]+i18n"/.test(out)) {
-    let rel = relative(dirname(f), "src/i18n"); if (!rel.startsWith(".")) rel = "./" + rel;
+  if (!/import \{[^}]*\btr\b[^}]*\} from "[./]+i18n(\/core)?"/.test(out)) {
+    let rel = relative(dirname(f), ENGINE ? "src/i18n/core" : "src/i18n"); if (!rel.startsWith(".")) rel = "./" + rel;
     out = `import { tr } from "${rel}";\n` + out;
   }
   writeFileSync(f, out); total += edits.length; console.log(edits.length, f);

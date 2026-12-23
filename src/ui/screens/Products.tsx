@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, perLang } from "../../i18n";
 import { FocusRow } from "./Orgs";
 import { opsEffort, opsNeedEffort, opsNeed, SLOS, availability, downHours, errorBudget, failRate, fmtH, mtbfDays, mttrMedian, opsCover, sloL, sloOf } from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
@@ -19,7 +19,7 @@ import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
 import { dispatch } from "../store";
 
-const GROUPS: [StackGroup, string][] = [["backend", "Backend"], ["frontend", "Web frontend"], ["client", "Apps & platforms"], ["db", "Database"], ["host", "Hosting"]];
+const GROUPS: [StackGroup, string][] = perLang(() => ([["backend", tr("Backend")], ["frontend", tr("Web frontend")], ["client", tr("Apps & platforms")], ["db", tr("Database")], ["host", tr("Hosting")]]));
 
 function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const yr = year(s);
@@ -39,7 +39,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const need = CATS[cat].need;
   const needErr = need && !need.any.includes(stack[need.group]) ? need.msg : "";
   const host = Math.max(150, chosen.reduce((a, o) => a + o.cost, 0) * 120);
-  const bars: [string, number, string][] = [["Dev speed", avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"], ["Performance", avg("pf") * 10, "var(--violet)"], ["Reliability", avg("rl") * 10, "var(--good)"], ["Hiring pool", avg("pool") * 10, "var(--warn)"]];
+  const bars: [string, number, string][] = [[tr("Dev speed"), avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"], [tr("Performance"), avg("pf") * 10, "var(--violet)"], [tr("Reliability"), avg("rl") * 10, "var(--good)"], [tr("Hiring pool"), avg("pool") * 10, "var(--warn)"]];
   const [step, setStep] = useState<"idea" | "stack" | "model">("idea");
   const suggest = () => setName(NAME_A[Math.floor(Math.random() * NAME_A.length)] + NAME_B[Math.floor(Math.random() * NAME_B.length)]);
   return <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
@@ -89,7 +89,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
       {p.closing && <div className="alert bad" style={{ marginTop: 10 }}><div><b>{tr("Shutting down on {{v0}}", { v0: shortDate(s, p.closing) })}</b><p>{tr("Users are leaving; it goes offline then, hosting stops and the team is freed.")}</p></div></div>}
       {p.sale && <div className="alert tip" style={{ marginTop: 10 }}><div><b>{tr("For sale")}</b><p>{tr("A broker is looking for buyers. An offer should arrive by {{v0}}; you can still say no.", { v0: shortDate(s, p.sale) })}</p></div></div>}</div>
     <div className="kpis">
-      <Kpi l={tr("Users")} v={fmtN(p.users)} sub={p.stage === "dev" ? tr("not released") : `${fmtN(p.paying)} paying`} />
+      <Kpi l={tr("Users")} v={fmtN(p.users)} sub={p.stage === "dev" ? tr("not released") : tr("{{v0}} paying", { v0: fmtN(p.paying) })} />
       {p.model === "once" ? <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} /> : (() => { const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null, d = old != null ? p.mrr - old : null;
         return <Kpi l={p.model === "ads" ? tr("MRR (ads)") : tr("MRR")} v={fmt$(Math.round(p.mrr))} c={p.mrr > 0 ? "var(--good)" : undefined} sub={<>{d != null && Math.abs(d) >= 1 ? <span className={d > 0 ? "good" : "bad"}>{tr("{{v0}}{{v1}} in 4 weeks ·", { v0: d > 0 ? "+" : "−", v1: fmt$(Math.abs(Math.round(d))) })}{" "}</span> : null}{tr("ARR {{v0}} · {{v1}}", { v0: fmtK(p.mrr * 12), v1: p.model === "ads" ? "ads" : `${fmtN(p.paying)} × ${fmt$(p.price)}` })}</>} />; })()}
       <Kpi onClick={() => setTab("quality")} l={tr("Rating")} v={p.rating ? p.rating.toFixed(2) : "—"} sub={p.stage === "dev" ? tr("no reviews yet") : tr("today's reviews ≈ {{v0}}★", { v0: p.ratingNow.toFixed(1) })} c={p.rating && p.rating < 3 ? "var(--bad)" : undefined} />
@@ -102,25 +102,25 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
       const go2: Record<string, typeof tab> = { features: "backlog", quality: "quality", bugs: "now", support: "market", outages: "market" };
       return <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}><div style={{ flex: 1 }}>
         <b>{d > 0.15 ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) }) : d < -0.15 ? tr("Rating falling: today's reviews give {{v0}}★", { v0: now.toFixed(1) }) : tr("Rating steady around {{v0}}★", { v0: now.toFixed(1) })}</b>
-        <p className="small">{bad ? <>Holding it back: <span style={{ fontWeight: 600, color: "var(--text)" }}>{PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)</span>. {PART[bad.k][1]}</> : tr("Nothing is holding it back right now.")}{good ? <> {" "}{tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</> : null}</p></div>
+        <p className="small">{bad ? <>{tr("Holding it back:")}{" "}<span style={{ fontWeight: 600, color: "var(--text)" }}>{PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)</span>. {PART[bad.k][1]}</> : tr("Nothing is holding it back right now.")}{good ? <> {" "}{tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</> : null}</p></div>
         <div className="row" style={{ gap: 6 }}>{bad && go2[bad.k] !== "quality" && <button className="btn sm" onClick={() => setTab(go2[bad.k])}>{tr("Fix it")}</button>}<button className="btn sm ghost" onClick={() => setTab("quality")}>{tr("What moves the rating")}</button></div></div>; })()}
     <Tabs tabs={[["now", tr("Work")], ["backlog", tr("Backlog ({{length}})", { length: todo.length })], ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })], ["quality", p.mig ? "Rating & tech · moving" : "Rating & tech"], ["history", tr("History")]]} cur={tab} set={setTab} />
     {tab === "now" && <div className="grid g2">
       <div className="card"><div className="cardh"><h3>{wip ? tr("Building: {{name}}", { name: wip.name }) : tr("No feature in progress")}</h3>{wip && <span className="num mute">{Math.round(featurePct(p))}%</span>}</div>
-        {p.tasks ? <div className="stack" style={{ gap: 6 }}>{p.tasks.map((t) => <div key={t.id} className="task"><span>{t.kind}{t.tech && <span className="dim"> · {t.tech}</span>}</span><Bar v={(100 * t.done) / t.total} c={t.done >= t.total ? "var(--good)" : undefined} /><span className="who2">{t.done >= t.total ? <span className="dim tiny">Done</span> : t.who.length ? t.who.map((id) => { const x = s.people.find((q) => q.id === id); return x ? <Av key={id} p={x} /> : null; }) : <Pill k="warn" title="Nobody on this product's teams can do this today">Waiting</Pill>}</span></div>)}</div> : <p className="mute small">{todo.length ? "Pick the next feature in the backlog, or turn on automatic picking." : "Users will ask for more. Meanwhile the team fixes bugs and pays down debt."}</p>}
+        {p.tasks ? <div className="stack" style={{ gap: 6 }}>{p.tasks.map((t) => <div key={t.id} className="task"><span>{t.kind}{t.tech && <span className="dim"> · {t.tech}</span>}</span><Bar v={(100 * t.done) / t.total} c={t.done >= t.total ? "var(--good)" : undefined} /><span className="who2">{t.done >= t.total ? <span className="dim tiny">{tr("Done")}</span> : t.who.length ? t.who.map((id) => { const x = s.people.find((q) => q.id === id); return x ? <Av key={id} p={x} /> : null; }) : <Pill k="warn" title={tr("Nobody on this product's teams can do this today")}>{tr("Waiting")}</Pill>}</span></div>)}</div> : <p className="mute small">{todo.length ? tr("Pick the next feature in the backlog, or turn on automatic picking.") : tr("Users will ask for more. Meanwhile the team fixes bugs and pays down debt.")}</p>}
         <FocusRow s={s} pid={p.id} />
         <h4 style={{ margin: "16px 0 8px" }}>{tr("Priorities")}{" "}<span className="mute small">{tr("how engineers split their time on {{name}}", { name: p.name })}</span></h4>
         {(() => { const keys = (p.mig ? ["features", "bugs", "debt", "mig"] : ["features", "bugs", "debt"]) as ("features" | "bugs" | "debt" | "mig")[];
           // nothing to do in a bucket (no feature to build, no bugs, little debt): it gets 0% until there is
-          const idle: Record<string, string | false> = { features: !(p.tasks ?? []).some((t) => t.done < t.total) && "nothing to build", bugs: p.bugs < 0.5 && "no open bugs", debt: p.debt <= 0.5 && "no tech debt", mig: !p.mig?.tasks.some((t) => t.done < t.total) && "nothing to move" };
+          const idle: Record<string, string | false> = { features: !(p.tasks ?? []).some((t) => t.done < t.total) && tr("nothing to build"), bugs: p.bugs < 0.5 && tr("no open bugs"), debt: p.debt <= 0.5 && tr("no tech debt"), mig: !p.mig?.tasks.some((t) => t.done < t.total) && tr("nothing to move") };
           const val = (k: string) => (k === "mig" ? p.priorities.mig ?? 0.5 : p.priorities[k as "features"]), tot = keys.reduce((a, k) => a + (idle[k] ? 0 : val(k)), 0);
-          const lbl = { features: "New features", bugs: "Fixing bugs", debt: "Refactoring", mig: `Moving to ${p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : ""}` };
-          return keys.map((k) => <label key={k} className="hbar"><span className={k === "mig" ? "" : "mute"}>{lbl[k]}</span><input type="range" min={0} max={100} step={5} value={val(k) * 100} style={idle[k] ? { opacity: 0.4 } : undefined} title={idle[k] ? `0% now: ${idle[k]}. Your setting applies again when there's work.` : undefined} onChange={(e) => dispatch({ t: "priorities", id: p.id, [k]: +e.target.value / 100 })} aria-label={lbl[k]} /><span className="num r" title={idle[k] || undefined}>{idle[k] ? <span className="dim">0%</span> : `${Math.round((100 * val(k)) / Math.max(0.01, tot))}%`}</span></label>); })()}
+          const lbl = { features: tr("New features"), bugs: tr("Fixing bugs"), debt: tr("Refactoring"), mig: tr("Moving to {{v0}}", { v0: p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : "" }) };
+          return keys.map((k) => <label key={k} className="hbar"><span className={k === "mig" ? "" : "mute"}>{lbl[k]}</span><input type="range" min={0} max={100} step={5} value={val(k) * 100} style={idle[k] ? { opacity: 0.4 } : undefined} title={idle[k] ? tr("0% now: {{v0}}. Your setting applies again when there's work.", { v0: idle[k] }) : undefined} onChange={(e) => dispatch({ t: "priorities", id: p.id, [k]: +e.target.value / 100 })} aria-label={lbl[k]} /><span className="num r" title={idle[k] || undefined}>{idle[k] ? <span className="dim">0%</span> : `${Math.round((100 * val(k)) / Math.max(0.01, tot))}%`}</span></label>); })()}
         {(() => { const all = !(p.tasks ?? []).some((t) => t.done < t.total) && p.bugs < 0.5 && p.debt <= 0.5 && !p.mig; return all && p.stage !== "dev" ? <span className="dim tiny">{tr("Nothing to build, fix or move: the engineers help with support and operations.")}</span> : null; })()}
         {p.mig && <span className="dim tiny">{tr("Raise “{{v0}}” to finish the move sooner: features slow down meanwhile. Only engineers who can do the move's tasks work on it.", { v0: tr("Moving to {{short}}", { short: stackOpt(p.mig.g, p.mig.to)?.short }) })}</span>}
       </div>
       <div className="card"><div className="cardh"><h3>{tr("People on it today")}</h3><button className="btn sm ghost" onClick={() => go("team")}>{tr("Teams")}</button></div>
-        {crew.length ? <div className="stack" style={{ gap: 6 }}>{crew.map(({ p: x, a }, i) => <div key={i} className="row small" style={{ flexWrap: "nowrap" }}><Av p={x} /><span style={{ flex: 1 }}>{x.founder ? "You" : x.name}<div className="dim tiny">{a.label.replace(`: ${p.name}`, "").replace(` · ${p.name}`, "")}</div></span><span className="num dim">{Math.round(a.share * 100)}%</span></div>)}</div> : <div className="empty"><b>No one works on {p.name}</b>Point a team at it on the Team screen.</div>}
+        {crew.length ? <div className="stack" style={{ gap: 6 }}>{crew.map(({ p: x, a }, i) => <div key={i} className="row small" style={{ flexWrap: "nowrap" }}><Av p={x} /><span style={{ flex: 1 }}>{x.founder ? tr("You") : x.name}<div className="dim tiny">{a.label.replace(`: ${p.name}`, "").replace(` · ${p.name}`, "")}</div></span><span className="num dim">{Math.round(a.share * 100)}%</span></div>)}</div> : <div className="empty"><b>{tr("No one works on {{name}}", { name: p.name })}</b>{tr("Point a team at it on the Team screen.")}</div>}
       </div>
     </div>}
     {tab === "backlog" && <div className="card">
@@ -133,7 +133,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     {tab === "market" && <MarketView s={s} p={p} />}
     {tab === "market" && <div className="grid g2">
       <div className="card stack"><h3>{tr("Go-to-market today")}</h3>
-        {([["Marketing", "marketing", `new-user rate ×${p.fx.p.toFixed(2)}`], ["Sales", "sales", `paid conversion ×${p.fx.conv.toFixed(2)} · ${p.deals} ${p.deals === 1 ? "deal" : "deals"} so far · ≈ ${((p.fx.deals ?? 0) * 30).toFixed(1)} a month now${CATS[p.cat].b2b ? " (business accounts)" : " (sponsorships)"}`], ["Support", "support", `${p.stage !== "dev" && lam > 0.3 ? `needs ≈ ${Math.max(1, Math.round(sqrtStaffing(lam * 7 / 5, SUPPORT_MU) * 10) / 10)} full-time people · ` : ""}wait ${wait.toFixed(1)} days · churn ×${p.fx.churn.toFixed(2)}`], ["Operations", "ops", `uptime ${(p.uptime * 100).toFixed(1)}%`]] as const).map(([l, k, fx]) =>
+        {([[tr("Marketing"), "marketing", tr("new-user rate ×{{v0}}", { v0: p.fx.p.toFixed(2) })], [tr("Sales"), "sales", tr("paid conversion ×{{v0}} · {{deals}} {{v2}} so far · ≈ {{v3}} a month now{{v4}}", { v0: p.fx.conv.toFixed(2), deals: p.deals, v2: p.deals === 1 ? "deal" : "deals", v3: ((p.fx.deals ?? 0) * 30).toFixed(1), v4: CATS[p.cat].b2b ? " (business accounts)" : " (sponsorships)" })], [tr("Support"), "support", tr("{{v0}}wait {{v1}} days · churn ×{{v2}}", { v0: p.stage !== "dev" && lam > 0.3 ? `needs ≈ ${Math.max(1, Math.round(sqrtStaffing(lam * 7 / 5, SUPPORT_MU) * 10) / 10)} full-time people · ` : "", v1: wait.toFixed(1), v2: p.fx.churn.toFixed(2) })], [tr("Operations"), "ops", tr("uptime {{v0}}%", { v0: (p.uptime * 100).toFixed(1) })]] as const).map(([l, k, fx]) =>
           <div key={k} className="row between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}><div><b>{l}</b><div className="mute small">{fx}</div></div><div className="row" style={{ gap: 4 }}>{effort(k).length ? effort(k).map(({ p: x }, i) => <Av key={i} p={x} />) : <Pill k={p.stage === "dev" ? "" : "warn"}>{tr("Nobody")}</Pill>}</div></div>)}
         <p className="mute small">{tr("Marketing and sales people never write code: their time on this product becomes effort here. Support answers {{v0}} tickets a day; {{v1}}% of waiting customers give up each day.", { v0: Math.round(lam * 10) / 10, v1: Math.round(THETA * 100) })}</p></div>
       <div className="card stack"><h3>{tr("Pricing and costs")}</h3>
@@ -177,31 +177,31 @@ export function Products({ s, go }: Props) {
   </>;
 }
 
-const PART: Record<string, [string, string]> = {
-  features: ["Features vs what users expect", "Keep shipping: expectations rise every year, and new features stop delighting after a while."],
-  quality: ["Code quality", "Set by the technology you built on, minus technical debt. Refactor, or move a layer to better technology."],
-  bugs: ["Bugs", "Open bugs per user. Raise ‘Fixing bugs’ in Work priorities."],
-  support: ["Support wait", "Customers waiting for answers. Put someone on Support (Market tab)."],
-  outages: ["Outages", "Downtime brings angry reviews: the longer it's down, the more. Ops people on call and better hosting prevent and shorten them."],
-};
+const PART: Record<string, [string, string]> = perLang(() => ({
+  features: [tr("Features vs what users expect"), tr("Keep shipping: expectations rise every year, and new features stop delighting after a while.")],
+  quality: [tr("Code quality"), tr("Set by the technology you built on, minus technical debt. Refactor, or move a layer to better technology.")],
+  bugs: [tr("Bugs"), tr("Open bugs per user. Raise ‘Fixing bugs’ in Work priorities.")],
+  support: [tr("Support wait"), tr("Customers waiting for answers. Put someone on Support (Market tab).")],
+  outages: [tr("Outages"), tr("Downtime brings angry reviews: the longer it's down, the more. Ops people on call and better hosting prevent and shorten them.")],
+}));
 function Quality({ s, p, setTab }: { s: GameState; p: Product; go: Props["go"]; setTab: (t: "now" | "backlog" | "market" | "quality" | "history") => void }) {
   const { now, n, parts } = ratingParts(s, p);
   const worst = parts.filter((x) => x.stars < -0.05).sort((a, b) => a.stars - b.stars)[0];
   const detail: Record<string, string> = {
-    features: `${deliveredValue(s, p).toFixed(1)} delivered vs ${expectedFeatures(s, p).toFixed(1)} expected`,
-    quality: `${Math.round(n.quality)} (technology ${p.stackQuality}${Math.round(0.25 * p.debt) > 0 ? `, debt −${Math.round(0.25 * p.debt)}` : ""})`,
-    bugs: `${Math.round(p.bugs)} open · ${n.density.toFixed(1)} per 2,000 users`,
-    support: `${Math.round(n.waitPen * 100)}% of the worst`,
-    outages: p.outageDays > 0 ? "an outage right now" : `${(availability(s, p, 30) * 100).toFixed(2)}% up in 30 days`,
+    features: tr("{{v0}} delivered vs {{v1}} expected", { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) }),
+    quality: tr("{{v0}} (technology {{stackQuality}}{{v2}})", { v0: Math.round(n.quality), stackQuality: p.stackQuality, v2: Math.round(0.25 * p.debt) > 0 ? `, debt −${Math.round(0.25 * p.debt)}` : "" }),
+    bugs: tr("{{v0}} open · {{v1}} per 2,000 users", { v0: Math.round(p.bugs), v1: n.density.toFixed(1) }),
+    support: tr("{{v0}}% of the worst", { v0: Math.round(n.waitPen * 100) }),
+    outages: p.outageDays > 0 ? tr("an outage right now") : tr("{{v0}}% up in 30 days", { v0: (availability(s, p, 30) * 100).toFixed(2) }),
   };
-  const lever: Record<string, [string, () => void] | null> = { features: ["Backlog", () => setTab("backlog")], quality: null, bugs: ["Priorities", () => setTab("now")], support: ["Support", () => setTab("market")], outages: null };
+  const lever: Record<string, [string, () => void] | null> = { features: [tr("Backlog"), () => setTab("backlog")], quality: null, bugs: [tr("Priorities"), () => setTab("now")], support: [tr("Support"), () => setTab("market")], outages: null };
   return <div className="grid g2">
     <div className="card"><div className="cardh"><h3>{tr("Why {{v0}}★", { v0: p.rating ? p.rating.toFixed(1) : "—" })}</h3><span className="mute small">{tr("today's reviews ≈ {{v0}}★", { v0: now.toFixed(1) })}</span></div>
       {p.stage === "dev" && <p className="mute small">{tr("Nobody reviews it before the beta. This is what reviewers would say today.")}</p>}
       <div className="stack" style={{ gap: 8 }}>{parts.map(({ k, stars }) => <div key={k} className="row between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 6, flexWrap: "nowrap" }} title={PART[k][1]}>
         <div style={{ minWidth: 0 }}><b className="small">{PART[k][0]}</b><div className="dim tiny">{detail[k]}</div></div>
         <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className={"num " + (stars > 0.05 ? "good" : stars < -0.05 ? "bad" : "mute")}>{Math.abs(stars) < 0.05 ? "±" : stars > 0 ? "+" : "−"}{Math.abs(stars).toFixed(1)}★</span>{lever[k] && <button className="btn sm ghost" onClick={lever[k]![1]}>{lever[k]![0]}</button>}</div></div>)}</div>
-      <p className="small" style={{ marginTop: 10 }}>{worst ? <><b>Biggest drag: {PART[worst.k][0].toLowerCase()}.</b> {PART[worst.k][1]}</> : tr("Nothing is dragging the rating down right now.")}</p>
+      <p className="small" style={{ marginTop: 10 }}>{worst ? <><b>{tr("Biggest drag: {{v0}}.", { v0: PART[worst.k][0].toLowerCase() })}</b> {PART[worst.k][1]}</> : tr("Nothing is dragging the rating down right now.")}</p>
       <p className="dim tiny">{tr("The rating averages recent reviews (old ones count half after ≈6 months), so it follows today's score slowly.")}</p></div>
     <Tech s={s} p={p} />
   </div>;
@@ -235,7 +235,7 @@ function History({ s, p }: { s: GameState; p: Product }) {
   const weeks = range === "q" ? 13 : range === "y" ? 52 : Infinity;
   const H = p.hist.slice(-Math.min(p.hist.length, weeks));
   if (H.length < 2) return <div className="card empty" style={{ gridColumn: "1 / -1" }}><b>{tr("Not enough history yet")}</b>{tr("A point is recorded every week. Come back in a couple of weeks.")}</div>;
-  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => `Week of ${when(H[i].d)}`;
+  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => tr("Week of {{v0}}", { v0: when(H[i].d) });
   const labels: [string, string] = [when(H[0].d), when(H[H.length - 1].d)];
   const sub = p.model !== "once", a = H[0], b = H[H.length - 1];
   // no sign when the change rounds to zero (no "−0.00")
@@ -246,7 +246,7 @@ function History({ s, p }: { s: GameState; p: Product }) {
   return <>
     <div className="row between" style={{ gridColumn: "1 / -1" }}>
       <span className="mute small">{tr("Recorded every week since launch. Hover a chart to see a week's numbers.")}</span>
-      <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", "3 months"], ["y", "1 year"], ["all", "All"]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+      <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", tr("3 months")], ["y", tr("1 year")], ["all", tr("All")]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
     </div>
     {sub && card("MRR", <>{fmt$(b.mrr)} · {ch(a.mrr, b.mrr, fmtK)}</>, <Chart xl={xl} labels={labels} series={[{ v: col("mrr"), c: "var(--good)", name: "MRR", area: true }]} fmt={(v) => fmtK(v)} />, true)}
     {card("Users", <>{fmtN(b.users)} · {ch(a.users, b.users, fmtN)}</>, <Chart xl={xl} labels={labels} series={[{ v: col("users"), c: "var(--info)", name: "Users", area: true }, ...(sub && H.some((h) => h.paying != null) ? [{ v: col("paying"), c: "var(--good)", name: "Paying" }] : [])]} fmt={(v) => fmtN(v)} />)}
@@ -287,13 +287,13 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const n = Math.min(weeks, Math.max(2, ...withH.map((x) => x.hist.length))), last = withH.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
   const days = Array.from({ length: n }, (_, k) => last - (n - 1 - k) * 7);
   const at = (x: Product, d: number) => x.hist.find((h) => h.d === d);
-  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => `Week of ${when(days[i])}`, labels: [string, string] = [when(days[0]), when(days[n - 1])];
+  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => tr("Week of {{v0}}", { v0: when(days[i]) }), labels: [string, string] = [when(days[0]), when(days[n - 1])];
   const per = (k: "mrr" | "users" | "rating") => withH.map((x, i) => ({ v: days.map((d) => at(x, d)?.[k] ?? (k === "rating" ? NaN : 0)).filter((v) => !Number.isNaN(v)), c: PCOL[i % PCOL.length], name: x.name }));
   const total = (k: "mrr" | "users") => days.map((d) => withH.reduce((a, x) => a + (at(x, d)?.[k] ?? 0), 0));
   return <div className="stack" style={{ gap: 14, minWidth: 0 }}>
     <div className="grid g4">
       <Kpi l={tr("MRR")} v={fmt$(MRR)} sub={tr("ARR {{v0}}", { v0: fmtK(MRR * 12) })} c="var(--good)" />
-      <Kpi l={tr("Users")} v={fmtN(users)} sub={`${fmtN(paying)} paying`} />
+      <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
       <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
       <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
     </div>
@@ -308,7 +308,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
     {(s.retired ?? []).length > 0 && <div className="card"><h3>{tr("Past products")}</h3>{s.retired!.map((r, i) => <div key={i} className="row between small"><span>{r.name}</span><span className="mute">{tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}</span></div>)}</div>}
     {withH.length > 0 && <>
       <div className="row between"><span className="mute small">{tr("Weekly, all products. Hover a chart to see a week's numbers.")}</span>
-        <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", "3 months"], ["y", "1 year"], ["all", "All"]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div></div>
+        <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", tr("3 months")], ["y", tr("1 year")], ["all", tr("All")]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div></div>
       <div className="card"><h3>{tr("MRR")}</h3><Chart xl={xl} labels={labels} series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]} fmt={(v) => fmtK(v)} /></div>
       <div className="grid g2">
         <div className="card"><h3>{tr("Users")}</h3><Chart xl={xl} labels={labels} series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]} fmt={(v) => fmtN(v)} /></div>
@@ -337,8 +337,8 @@ function Reliability({ s, p }: { s: GameState; p: Product }) {
   return <div className="card stack" style={{ gap: 8, gridColumn: "1 / -1" }}>
     <div className="cardh"><h3>{tr("Reliability")}</h3><span className="mute small">{tr("{{length}} incident{{v1}} recorded", { length: inc.length, v1: inc.length === 1 ? "" : "s" })}</span></div>
     <div className="kpis">
-      <Kpi l={tr("Uptime, 30 days")} v={nines(a30)} c={slo && a30 < slo ? "var(--bad)" : "var(--good)"} sub={slo ? `promise ${sloL(slo)}` : tr("no SLA")} />
-      <Kpi l={tr("Uptime, 12 months")} v={nines(a365)} sub={`${fmtH(downHours(s, p, 365))} down`} />
+      <Kpi l={tr("Uptime, 30 days")} v={nines(a30)} c={slo && a30 < slo ? "var(--bad)" : "var(--good)"} sub={slo ? tr("promise {{v0}}", { v0: sloL(slo) }) : tr("no SLA")} />
+      <Kpi l={tr("Uptime, 12 months")} v={nines(a365)} sub={tr("{{v0}} down", { v0: fmtH(downHours(s, p, 365)) })} />
       <Kpi l={tr("Time to restore (MTTR)")} v={mttr != null ? fmtH(mttr) : "—"} sub={tr("typical now ≈ {{v0}}", { v0: fmtH(mttrMedian(p)) })} />
       <Kpi l={tr("Between incidents (MTBF)")} v={mtbf != null ? `${Math.round(mtbf)} days` : "—"} sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })} />
       <Kpi l={tr("On-call coverage")} v={`${Math.round(cover * 100)}%`} c={cover < 0.3 ? "var(--bad)" : cover < 0.7 ? "var(--warn)" : "var(--good)"} sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: opsEffort(p).toFixed(2), v1: opsNeedEffort(p).toFixed(2) })} />

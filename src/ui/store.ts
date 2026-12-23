@@ -1,3 +1,4 @@
+import { tr, perLang } from "../i18n";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbAll, dbDelete, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
 import { useSyncExternalStore } from "react";
@@ -62,7 +63,7 @@ function loop(now: number) {
  * Small games are stored as they are (written at once, so closing the tab saves them); past RAW_MAX characters the game
  * is gzip-compressed first (CompressionStream, RFC 1952: JSON shrinks ~10×). META keeps, per slot, which game is in it. */
 const RAW_MAX = 1_500_000, GZ = "gz1:", KEEP = "stackforge.v2.keep", META = "stackforge.v2.meta";
-export const SLOTS: [string, string][] = [[AUTO, "Autosave"], [SAVE, "Saved by you"], [KEEP, "Set aside"]];
+export const SLOTS: [string, string][] = perLang(() => ([[AUTO, tr("Autosave")], [SAVE, tr("Saved by you")], [KEEP, tr("Set aside")]]));
 type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string };
 const metas = (): Record<string, Meta> => { try { return JSON.parse(localStorage.getItem(META) ?? "{}"); } catch { return {}; } };
 const setMeta = (key: string, m: Meta | null) => { try { const all = metas(); if (m) all[key] = m; else delete all[key]; localStorage.setItem(META, JSON.stringify(all)); } catch { /* tiny: ignore */ } };
@@ -187,11 +188,11 @@ export async function deleteSaved(id: string) {
 }
 /** Turn on file saves (from a click: the desktop app asks the player once). */
 export async function enableFiles(): Promise<string> {
-  const d = await desktop(); if (!d?.fs) return "Automatic file saves need the desktop app.";
+  const d = await desktop(); if (!d?.fs) return tr("Automatic file saves need the desktop app.");
   filesReady = true; const y = new Date(new Date(S.start).getTime() + S.day * 864e5).getFullYear();
   const f = await fileAutosave(gameFileName(S), y, serialize(S)); emit();
-  if (!f) { filesReady = false; return "The app wasn't allowed to save files."; }
-  return `Saving automatically to ${f}`;
+  if (!f) { filesReady = false; return tr("The app wasn't allowed to save files."); }
+  return tr("Saving automatically to {{f}}", { f });
 }
 export { filesOn };
 /** [M120] Save files: the safest copy, on the player's own computer. Reminded once a game year. */

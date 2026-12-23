@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, perLang } from "../../i18n";
 import { openPerson } from "../face";
 import { shortDate, year, type GameState } from "../../engine";
 import { exitReasons, turnover } from "../../engine/exits";
@@ -6,7 +6,7 @@ import { deptCap } from "../../engine/hr";
 import { Chart, Kpi, Pill, openDeep } from "../kit";
 import { replaceExit } from "./Team";
 
-const KIND: Record<string, [string, string]> = { resigned: ["Quit", "warn"], poached: ["Hired away", "bad"], "let go": ["Let go", ""], probation: ["Failed probation", ""] };
+const KIND: Record<string, [string, string]> = perLang(() => ({ resigned: [tr("Quit"), "warn"], poached: [tr("Hired away"), "bad"], "let go": [tr("Let go"), ""], probation: [tr("Failed probation"), ""] }));
 const yrs = (d: number) => d >= 365 ? `${(d / 365).toFixed(1)} yr` : `${Math.round(d / 30)} mo`;
 
 /** Team → Leavers: who left, why, and how fast people turn over. */
@@ -25,7 +25,7 @@ export function Leavers({ s }: { s: GameState }) {
     <p className="mute small" style={{ margin: 0 }}>{tr("Software companies typically lose 13–20% of their people a year (LinkedIn Talent Insights 2018: tech had the highest turnover of any industry, ≈13%). Above 20%, knowledge walks out faster than you can hire it back.")}</p>
     <div className="grid g2" style={{ alignItems: "start" }}>
       <div className="card stack" style={{ gap: 8 }}><h3>{tr("Why they quit")}</h3>
-        {why.told ? why.reasons.map((r) => <div key={r.k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 120px 40px" }}><span className="small">{r.k}</span><span className="pbar"><i style={{ width: `${(r.n / maxN) * 100}%`, background: "var(--bad)" }} /></span><span className="num r small" title={`average morale effect ${Math.round(r.avg)}`}>{r.n}</span></div>) : <p className="mute small">{why.quits} left, but nobody held exit interviews. A recruiter or HR person asks every leaver why.</p>}
+        {why.told ? why.reasons.map((r) => <div key={r.k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 120px 40px" }}><span className="small">{r.k}</span><span className="pbar"><i style={{ width: `${(r.n / maxN) * 100}%`, background: "var(--bad)" }} /></span><span className="num r small" title={tr("average morale effect {{v0}}", { v0: Math.round(r.avg) })}>{r.n}</span></div>) : <p className="mute small">{tr("{{quits}} left, but nobody held exit interviews. A recruiter or HR person asks every leaver why.", { quits: why.quits })}</p>}
         {why.told > 0 && why.told < why.quits && <p className="dim tiny">{tr("{{v0}} left before you had HR: reasons unknown.", { v0: why.quits - why.told })}</p>}
         {why.to.length > 0 && <><h3 style={{ marginTop: 6 }}>{tr("Where they went")}</h3>{why.to.map(([c, n]) => <div key={c} className="row between small"><span>{c}</span><b className="num">{n}</b></div>)}</>}
       </div>
@@ -43,7 +43,7 @@ export function Leavers({ s }: { s: GameState }) {
             <td className="num">{shortDate(s, x.d)} {year(s, x.d)}</td>
             <td><b className="link" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => openPerson(x.id)}>{x.name}</b> <span className="dim small">{x.role}</span></td>
             {r ? <><td className="small">{r.by}</td><td className="small">{r.why}</td>
-              <td className={"r num " + (r.pct != null && r.pct < 0.1 ? "bad" : r.pct != null && r.pct >= 0.5 ? "good" : "")}>{r.pct != null ? tr("{{v0}}th of {{peers}}", { v0: Math.round(r.pct * 100), peers: r.peers }) : <span className="dim">too new</span>}</td>
+              <td className={"r num " + (r.pct != null && r.pct < 0.1 ? "bad" : r.pct != null && r.pct >= 0.5 ? "good" : "")}>{r.pct != null ? tr("{{v0}}th of {{peers}}", { v0: Math.round(r.pct * 100), peers: r.peers }) : <span className="dim">{tr("too new")}</span>}</td>
               <td className={"r num " + (r.days < r.expected * 0.25 ? "bad" : "")}>{r.days} / {r.expected}</td>
               <td className={"r num " + (r.roleWork != null && r.work < r.roleWork * 0.25 ? "bad" : "")}>{r.roleWork != null ? `${Math.round((r.work / Math.max(1e-9, r.roleWork)) * 100)}%` : <span className="dim">{tr("no peers")}</span>}</td>
               <td className="r num">{r.skill}</td>

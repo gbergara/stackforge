@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { demand } from "./macro";
 // Loans, credit scoring and lending decisions.
 import type { GameState, LoanApp } from "./types";
@@ -74,20 +75,20 @@ export const lendersNow = (s: GameState) => LENDERS.filter((L) => year(s) >= L.f
 /** Apply for a loan. Returns an error message, or "" when the application was sent. */
 export function applyLoan(s: GameState, lid: string, amt: number, term: number): string {
   const L = LENDERS.find((x) => x.id === lid);
-  if (!L) return "Unknown lender.";
-  if (s.loanApps.some((a) => a.lid === lid)) return `You already have an application pending at ${L.n}.`;
-  if (s.creditBan > s.day) return "After a default, lenders won't talk to you for a while.";
+  if (!L) return tr("Unknown lender.");
+  if (s.loanApps.some((a) => a.lid === lid)) return tr("You already have an application pending at {{n}}.", { n: L.n });
+  if (s.creditBan > s.day) return tr("After a default, lenders won't talk to you for a while.");
   const missing = reqs(s, L).filter((x) => !x.ok);
-  if (missing.length) return `${L.n} needs: ${missing.map((x) => x.label.toLowerCase()).join(", ")}.`;
-  if (!L.terms.includes(term)) return "Pick one of the terms they offer.";
+  if (missing.length) return tr("{{n}} needs: {{v1}}.", { n: L.n, v1: missing.map((x) => x.label.toLowerCase()).join(", ") });
+  if (!L.terms.includes(term)) return tr("Pick one of the terms they offer.");
   const c = credit(s), mx = Math.min(L.max, maxLoan(s, L, c, term));
-  if (mx < L.min) return `Your income doesn't support a loan from ${L.n} yet (they lend from ${fmt$(L.min)}).`;
-  if (!(amt >= L.min && amt <= mx)) return `Choose an amount between ${fmt$(L.min)} and ${fmt$(mx)}.`;
+  if (mx < L.min) return tr("Your income doesn't support a loan from {{n}} yet (they lend from {{v1}}).", { n: L.n, v1: fmt$(L.min) });
+  if (!(amt >= L.min && amt <= mx)) return tr("Choose an amount between {{v0}} and {{v1}}.", { v0: fmt$(L.min), v1: fmt$(mx) });
   const q = loanQuote(s, L, c, amt, term);
   const r = rng(s);
   const app: LoanApp = { id: uid(s, "la"), lid, amt, term, day: s.day, decide: s.day + L.days[0] + r.int(0, L.days[1] - L.days[0]), p: q.p, apr: q.apr };
   s.loanApps.push(app);
-  feed(s, "", `Loan application sent to ${L.n}`, `${fmt$(amt)} over ${term} months. They usually answer within ${L.days[1]} day${L.days[1] === 1 ? "" : "s"}.`);
+  feed(s, "", tr("Loan application sent to {{n}}", { n: L.n }), tr("{{v0}} over {{term}} months. They usually answer within {{v2}} day{{v3}}.", { v0: fmt$(amt), term, v2: L.days[1], v3: L.days[1] === 1 ? "" : "s" }));
   if (app.decide <= s.day) loanTick(s); // a card balance is decided on the spot
   return "";
 }
@@ -104,8 +105,8 @@ export function loanTick(s: GameState) {
       s.loans.push({ id: uid(s, "ln"), lid: L.id, lender: L.n, kind: L.kind, P: a.amt, bal: a.amt, apr: a.apr, term: a.term, left: a.term, grace: L.grace || 0, pmt, start: s.day, missed: 0 });
       financing(s, "Financing|Loan from " + L.n, a.amt, `${L.kind}: ${fmt$(a.amt)} at ${a.apr.toFixed(2)}% over ${a.term} months`);
       if (L.fee) spend(s, "Finance|Loan fees", Math.round(a.amt * L.fee), `${L.n}: arrangement fee ${(L.fee * 100).toFixed(1)}%`);
-      feed(s, "good", `${L.n} approved your loan`, `${fmt$(a.amt)} is in your account. Payments of about ${fmt$(pmt)} are taken on the 1st of each month.`);
-    } else feed(s, "bad", `${L.n} declined your loan`, `Their risk team said no. Your credit score (Altman Z'' ${c.z.toFixed(2)}) ${c.z < 1.1 ? "is in the distress zone" : "could be stronger"}.`);
+      feed(s, "good", tr("{{n}} approved your loan", { n: L.n }), tr("{{v0}} is in your account. Payments of about {{v1}} are taken on the 1st of each month.", { v0: fmt$(a.amt), v1: fmt$(pmt) }));
+    } else feed(s, "bad", tr("{{n}} declined your loan", { n: L.n }), tr("Their risk team said no. Your credit score (Altman Z'' {{v0}}) {{v1}}.", { v0: c.z.toFixed(2), v1: c.z < 1.1 ? tr("is in the distress zone") : tr("could be stronger") }));
   }
 }
 
@@ -128,22 +129,22 @@ export function loanPayments(s: GameState) {
       l.missed++;
       const fee = Math.round(pay * 0.05);
       spend(s, "Finance|Late fees", fee, `${l.lender}: missed payment`);
-      feed(s, "bad", `Missed a loan payment to ${l.lender}`, `Not enough cash for ${fmt$(pay)}. Late fee ${fmt$(fee)}. ${3 - l.missed > 0 ? `${3 - l.missed} more and the loan defaults.` : ""}`);
+      feed(s, "bad", tr("Missed a loan payment to {{lender}}", { lender: l.lender }), tr("Not enough cash for {{v0}}. Late fee {{v1}}. {{v2}}", { v0: fmt$(pay), v1: fmt$(fee), v2: 3 - l.missed > 0 ? tr("{{v0}} more and the loan defaults.", { v0: 3 - l.missed }) : "" }));
       if (l.missed >= 3) {
         s.creditBan = s.day + 365;
         repAdd(s, -10, `Defaulted on a loan from ${l.lender}`);
-        feed(s, "bad", `Your loan from ${l.lender} defaulted`, `They've passed it to collections. No lender will talk to you until ${dateStr(s, s.creditBan)}.`);
+        feed(s, "bad", tr("Your loan from {{lender}} defaulted", { lender: l.lender }), tr("They've passed it to collections. No lender will talk to you until {{v0}}.", { v0: dateStr(s, s.creditBan) }));
         l.missed = 0;
       }
     }
   }
-  s.loans = s.loans.filter((l) => { if (l.bal < 1) { feed(s, "good", `Loan from ${l.lender} paid off`, "One less monthly payment."); return false; } return true; });
+  s.loans = s.loans.filter((l) => { if (l.bal < 1) { feed(s, "good", tr("Loan from {{lender}} paid off", { lender: l.lender }), tr("One less monthly payment.")); return false; } return true; });
 }
 export function repayLoan(s: GameState, id: string): string {
   const l = s.loans.find((x) => x.id === id);
   if (!l) return "";
   const fee = l.lid === "card" ? 0 : Math.round(l.bal * 0.01), tot = l.bal + fee;
-  if (s.cash < tot) return `You need ${fmt$(tot)} to repay it.`;
+  if (s.cash < tot) return tr("You need {{v0}} to repay it.", { v0: fmt$(tot) });
   if (fee) spend(s, "Finance|Early repayment fees", fee, `${l.lender}: 1% early repayment fee`);
   s.cash -= l.bal;
   s.books.fin -= l.bal;

@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // The economy around you: Spain's real GDP growth by year drives demand for client work, jobs and credit,
 // and dated headlines mark the eras (dot-com, euro coins, iPhone, Lehman, COVID, ChatGPT).
 import type { GameState } from "./types";
@@ -27,5 +28,5 @@ const NEWS: [string, string, string][] = [
 export function macroTick(s: GameState) {
   const d = dateOf(s), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   for (const [day, t, x] of NEWS) if (day === k) feed(s, "", t, x);
-  if (d.getMonth() === 0 && d.getDate() === 2) { const g = gdpAt(d.getFullYear()); feed(s, g < 0 ? "bad" : "", `The economy in ${d.getFullYear()}: ${g > 0 ? "+" : ""}${g.toFixed(1)}%`, g < 0 ? "Recession. Expect fewer gigs and tougher banks." : g > 4 ? "Booming. Clients are spending." : "Steady growth."); }
+  if (d.getMonth() === 0 && d.getDate() === 2) { const g = gdpAt(d.getFullYear()); feed(s, g < 0 ? "bad" : "", tr("The economy in {{v0}}: {{v1}}{{v2}}%", { v0: d.getFullYear(), v1: g > 0 ? "+" : "", v2: g.toFixed(1) }), g < 0 ? tr("Recession. Expect fewer gigs and tougher banks.") : g > 4 ? tr("Booming. Clients are spending.") : tr("Steady growth.")); }
 }

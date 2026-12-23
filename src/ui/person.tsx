@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { tr, perLang } from "../i18n";
 import { leaderPlace } from "../engine/placement";
 import { askBackP, canReturn } from "../engine/boomerang";
 import type { ExitRec } from "../engine/exits";
@@ -28,8 +28,8 @@ import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../en
 import { marketRole } from "../engine/wages";
 
 const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)"];
-export const techRank = (v: number) => (v >= 80 ? "Expert" : v >= 55 ? "Proficient" : v >= 30 ? "Competent" : "Learning");
-const tenure = (days: number) => { const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30.4); return y ? `${y}y ${m}m` : m ? `${m} months` : `${days} days`; };
+export const techRank = (v: number) => (v >= 80 ? tr("Expert") : v >= 55 ? tr("Proficient") : v >= 30 ? tr("Competent") : tr("Learning"));
+const tenure = (days: number) => { const y = Math.floor(days / 365), m = Math.floor((days % 365) / 30.4); return y ? `${y}y ${m}m` : m ? tr("{{m}} months", { m }) : tr("{{days}} days", { days }); };
 
 /** The open card, listening for openPerson(id) from anywhere. */
 export function PersonHost({ s, go }: { s: GameState; go: (x: string) => void }) {
@@ -47,14 +47,14 @@ export function PersonHost({ s, go }: { s: GameState; go: (x: string) => void })
   const others = s.people;
   const i = others.indexOf(p);
   return <div className="overlay" onClick={() => setId(null)}>
-    <div className="modal pcard" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${p.name} card`}>
+    <div className="modal pcard" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("{{name}} card", { name: p.name })}>
       <PersonCard s={s} p={p} />
       <div className="row between"><div className="row"><button className="btn sm ghost" disabled={i <= 0} onClick={() => setId(others[i - 1].id)}>{tr("‹ Previous")}</button><button className="btn sm ghost" disabled={i >= others.length - 1} onClick={() => setId(others[i + 1].id)}>{tr("Next ›")}</button></div>
         <div className="row">{p.founder ? <button className="btn sm" onClick={() => { setId(null); go("life"); }}>{tr("Your life")}</button> : <button className="btn sm" onClick={() => { setId(null); go("team"); }}>{tr("Manage on Team")}</button>}<button className="btn sm primary" onClick={() => setId(null)}>{tr("Close")}</button></div></div>
     </div></div>;
 }
 
-const HOW: Record<string, string> = { resigned: "Resigned", poached: "Hired away", "let go": "Let go", probation: "Let go on probation" };
+const HOW: Record<string, string> = perLang(() => ({ resigned: tr("Resigned"), poached: tr("Hired away"), "let go": tr("Let go"), probation: tr("Let go on probation") }));
 /** A former employee's record, as it was on their last day: read-only. */
 function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
   const p = e.snap;
@@ -64,10 +64,10 @@ function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
       <div className="stack" style={{ gap: 4, minWidth: 0 }}>
         <h2>{p ? <Flag cc={p.cc} /> : null} {e.name}</h2>
         <div className="mute">{tr("{{v0}} · former employee", { v0: p ? titleOf(p) : e.role })}</div>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><Pill k={e.kind === "resigned" || e.kind === "poached" ? "warn" : "bad"}>{HOW[e.kind]}{e.to ? ` to ${e.to}` : ""}</Pill><Pill>{shortDate(s, e.d)} {year(s, e.d)}</Pill><Pill>stayed {yrs >= 1 ? `${yrs.toFixed(1)} years` : `${Math.round(e.days / 30)} months`}</Pill>{e.regret ? <Pill k="warn">{tr("a top performer")}</Pill> : null}{e.replaced ? <Pill k="good">replaced</Pill> : null}</div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><Pill k={e.kind === "resigned" || e.kind === "poached" ? "warn" : "bad"}>{HOW[e.kind]}{e.to ? ` to ${e.to}` : ""}</Pill><Pill>{shortDate(s, e.d)} {year(s, e.d)}</Pill><Pill>stayed {yrs >= 1 ? tr("{{v0}} years", { v0: yrs.toFixed(1) }) : tr("{{v0}} months", { v0: Math.round(e.days / 30) })}</Pill>{e.regret ? <Pill k="warn">{tr("a top performer")}</Pill> : null}{e.replaced ? <Pill k="good">replaced</Pill> : null}</div>
       </div></div>
-    {e.back ? <div className="alert tip"><div><b>Came back on {shortDate(s, e.back)} {year(s, e.back)}</b></div></div> : canReturn(s, e) ? <div className="row between small" style={{ gap: 8 }}><span className="mute">{s.inbound.some((a) => a.back === `${e.id}@${e.d}`) ? "Their application to come back is in Team → Hiring." : e.asked != null && s.day - e.asked < 180 ? `You asked ${Math.max(1, Math.round((s.day - e.asked) / 30))} month(s) ago: wait six months to ask again.` : `Would they come back? ${askBackP(s, e) > 0.3 ? "Good chance" : askBackP(s, e) > 0.12 ? "Maybe" : "Unlikely"}: they left ${e.kind === "let go" ? "because you let them go" : `with morale ${e.morale}`}, ${Math.round((s.day - e.d) / 30)} months ago.`}</span>
-        {!(e.asked != null && s.day - e.asked < 180) && !s.inbound.some((a) => a.back === `${e.id}@${e.d}`) && <button className="btn sm primary" onClick={() => dispatch({ t: "askBack", id: e.id })}>Ask them back</button>}</div> : null}
+    {e.back ? <div className="alert tip"><div><b>{tr("Came back on {{v0}} {{v1}}", { v0: shortDate(s, e.back), v1: year(s, e.back) })}</b></div></div> : canReturn(s, e) ? <div className="row between small" style={{ gap: 8 }}><span className="mute">{s.inbound.some((a) => a.back === `${e.id}@${e.d}`) ? tr("Their application to come back is in Team → Hiring.") : e.asked != null && s.day - e.asked < 180 ? tr("You asked {{v0}} month(s) ago: wait six months to ask again.", { v0: Math.max(1, Math.round((s.day - e.asked) / 30)) }) : tr("Would they come back? {{v0}}: they left {{v1}}, {{v2}} months ago.", { v0: askBackP(s, e) > 0.3 ? "Good chance" : askBackP(s, e) > 0.12 ? "Maybe" : "Unlikely", v1: e.kind === "let go" ? "because you let them go" : `with morale ${e.morale}`, v2: Math.round((s.day - e.d) / 30) })}</span>
+        {!(e.asked != null && s.day - e.asked < 180) && !s.inbound.some((a) => a.back === `${e.id}@${e.d}`) && <button className="btn sm primary" onClick={() => dispatch({ t: "askBack", id: e.id })}>{tr("Ask them back")}</button>}</div> : null}
     {e.reasons?.length ? <section className="stack" style={{ gap: 4 }}><div className="eyebrow">{tr("Exit interview{{v0}}", { v0: e.hr ? tr(" (by {{v0}})", { v0: e.hr.split(" ")[0] }) : "" })}</div>
       {e.reasons.slice(0, 5).map((r) => <div key={r.k} className="row between small"><span>{r.k}</span><span className="num mute">{r.v}%</span></div>)}</section> : null}
     {p ? <>
@@ -125,8 +125,8 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       </section>
       <section className="stack" style={{ gap: 8 }}>
         <div className="eyebrow">{tr("Languages & tools")}</div>
-        {techs.length ? <div className="techs">{techs.map(([k, v]) => <div key={k} className={"tech" + (v >= 80 ? " exp" : "")} title={p.tp[k] == null ? "Transfers from a language they know" : "Rises with practice on real work"}>
-          <div className="row"><b>{k}</b><span className="num small">{Math.round(v)}</span></div><Bar v={v} c={v >= 80 ? "var(--acc)" : "var(--cyan)"} /><small>{p.tp[k] == null ? "via base language" : techRank(v)}</small></div>)}</div> : <span className="mute small">None yet.</span>}
+        {techs.length ? <div className="techs">{techs.map(([k, v]) => <div key={k} className={"tech" + (v >= 80 ? " exp" : "")} title={p.tp[k] == null ? tr("Transfers from a language they know") : tr("Rises with practice on real work")}>
+          <div className="row"><b>{k}</b><span className="num small">{Math.round(v)}</span></div><Bar v={v} c={v >= 80 ? "var(--acc)" : "var(--cyan)"} /><small>{p.tp[k] == null ? tr("via base language") : techRank(v)}</small></div>)}</div> : <span className="mute small">{tr("None yet.")}</span>}
         <div className="eyebrow" style={{ marginTop: 6 }}>{tr("Today")}</div>
         {p.activities.length ? p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{a.label}</span></div>) : <span className="mute small">{statusOf(s, p)}</span>}
       </section>
@@ -134,7 +134,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
     <div className="grid g2" style={{ alignItems: "start" }}>
       <section className="stack" style={{ gap: 6 }}>
         <div className="eyebrow">{tr("Equipment · output ×{{v0}}", { v0: gearOutput(s, p).toFixed(2) })}</div>
-        {[["Computer", g.pc], ["Screen", g.mon], ["Desk", g.desk], ["Chair", g.chair]].map(([l, id]) => { const x = gearById(id); return <div key={l} className="row between small"><span className="mute">{l}</span><span>{x ? `${x.brand} ${x.name}` : id}{l === "Screen" && g.monN > 1 ? ` ×${g.monN}` : ""}</span></div>; })}
+        {[[tr("Computer"), g.pc], [tr("Screen"), g.mon], [tr("Desk"), g.desk], [tr("Chair"), g.chair]].map(([l, id]) => { const x = gearById(id); return <div key={l} className="row between small"><span className="mute">{l}</span><span>{x ? `${x.brand} ${x.name}` : id}{l === "Screen" && g.monN > 1 ? ` ×${g.monN}` : ""}</span></div>; })}
       </section>
       <section className="stack" style={{ gap: 6 }}>
         {p.founder ? <>
@@ -146,7 +146,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
           {s.employment && <div className="row between small"><span className="mute">{tr("Day job")}</span><span>{tr("{{client}}, {{v1}}/mo", { client: s.employment.client, v1: fmt$(s.employment.salary) })}</span></div>}
         </> : <>
           <div className="eyebrow">{tr("Work record since {{v0}}", { v0: shortDate(s, p.recSince) })}</div>
-          {rec.length ? rec.map(([k, v]) => <div key={k} className="row between small"><span className="mute">{k}</span><span className="num">{v >= 10 ? Math.round(v) : v.toFixed(1)}</span></div>) : <span className="mute small">{tr("Too early to tell.")}</span>}
+          {rec.length ? rec.map(([k, v]) => <div key={k} className="row between small"><span className="mute">{tr(k)}</span><span className="num">{v >= 10 ? Math.round(v) : v.toFixed(1)}</span></div>) : <span className="mute small">{tr("Too early to tell.")}</span>}
           <div className="row between small"><span className="mute">{tr("Risk of leaving this year")}</span><span className="num">{Math.round(100 * (1 - Math.pow(1 - quitHazard(s, p), 12)))}%</span></div>
         </>}
       </section>
@@ -174,7 +174,7 @@ function MyWork({ s, p }: { s: GameState; p: Person }) {
 }
 function Manage({ s, p }: { s: GameState; p: Person }) {
   const [armed, setArmed] = useState(false), [offer, setOffer] = useState<number | null>(null);
-  const of = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq), where = p.mode === "remote" ? (CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : "Spain";
+  const of = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq), where = p.mode === "remote" ? (CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
   const mkt = localMarket(s, p), gap = p.salary / Math.max(1, mkt) - 1;
   const next = p.level < 5 && p.internUntil == null ? barFor(p, p.level + 1) : null, sev = severanceOf(s, p), prob = onProbation(s, p);
   return <section className="card stack" style={{ gap: 10, background: "var(--panel2)" }}>
@@ -190,7 +190,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
     </div>
     <Relocate s={s} p={p} />
     <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
-      <span><span className="mute">{tr("Promotion")}</span> {p.internUntil != null ? tr("interns get an offer at the end of the internship") : !next ? tr("at the top of the ladder") : eligible(p) ? <><b className="good">ready for {nextTitle(p)}</b>{p.readySince == null && nextRound(s) !== "now" ? <span className="dim"> · next promotion round: {nextRound(s)}</span> : null}</> : <>{nextTitle(p)} needs {next.k} {next.need} (now {Math.round(next.v)}){next.mix && <span className="dim tiny"> · {next.mix}</span>}</>}</span>
+      <span><span className="mute">{tr("Promotion")}</span> {p.internUntil != null ? tr("interns get an offer at the end of the internship") : !next ? tr("at the top of the ladder") : eligible(p) ? <><b className="good">{tr("ready for {{v0}}", { v0: nextTitle(p) })}</b>{p.readySince == null && nextRound(s) !== "now" ? <span className="dim"> {" "}{tr("· next promotion round: {{v0}}", { v0: nextRound(s) })}</span> : null}</> : <>{tr("{{v0}} needs {{k}} {{need}} (now {{v3}})", { v0: nextTitle(p), k: next.k, need: next.need, v3: Math.round(next.v) })}{next.mix && <span className="dim tiny"> · {next.mix}</span>}</>}</span>
       <div className="row" style={{ gap: 4 }}>
         {next && <button className="btn sm primary" disabled={!eligible(p)} title={eligible(p) ? promoCase(s, p) : tr("Not ready yet: promoting too early hurts their output and the team's trust")} onClick={() => { setOffer(promoWant(s, p)); }}>{tr("Promote to {{v0}}…", { v0: nextTitle(p) })}</button>}
         {p.track === "ic" && p.internUntil == null && <button className="btn sm" disabled={!canLeadTrack(p)} title={canLeadTrack(p) ? tr("Moves them to the management track: Team Lead, then Manager, then Director or C-level") : tr("Team Lead needs Senior level (now {{v0}}) and leadership {{v1}} (now {{v2}}). Leadership grows with seniority, mentoring and leading.", { v0: LV[p.level], v1: LEAD_MIN[3], v2: Math.round(p.lead) })} onClick={() => dispatch({ t: "toManagement", id: p.id })}>{tr("Make Team Lead{{v0}}", { v0: canLeadTrack(p) ? "" : tr(" · needs {{v0}}", { v0: p.level < 2 ? tr("Senior") : `leadership ${LEAD_MIN[3]}` }) })}</button>}
@@ -211,7 +211,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
         <span className="dim tiny">{tr("Below what they expect, they may turn it down and name a number; accepted, a smaller raise lifts morale less. Pay far under the market makes them likelier to leave.")}</span>
       </div>; })()}
     <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
-      <span className="mute">{prob ? tr("On probation: no severance, no notice.") : <span title={severanceInfo(s, p).parts.join("\n")}>Letting them go costs {fmt$(sev)} under {severanceInfo(s, p).law}{severanceInfo(s, p).parts.length ? ` (${severanceInfo(s, p).parts.map((x) => x.split(":")[0].toLowerCase()).join(" + ")})` : ""}.</span>} {" "}{tr("The team's morale dips.")}</span>
+      <span className="mute">{prob ? tr("On probation: no severance, no notice.") : <span title={severanceInfo(s, p).parts.join("\n")}>{tr("Letting them go costs {{v0}} under {{law}}{{v2}}.", { v0: fmt$(sev), law: severanceInfo(s, p).law, v2: severanceInfo(s, p).parts.length ? ` (${severanceInfo(s, p).parts.map((x) => x.split(":")[0].toLowerCase()).join(" + ")})` : "" })}</span>} {" "}{tr("The team's morale dips.")}</span>
       <button className={"btn sm" + (armed ? " primary" : " ghost")} onClick={() => { if (armed) { dispatch({ t: "letGo", id: p.id }); setArmed(false); } else setArmed(true); }}>{armed ? tr("Confirm: let {{v0}} go{{v1}}", { v0: p.name.split(" ")[0], v1: sev ? ` · ${fmt$(sev)}` : "" }) : tr("Let go…")}</button>
     </div>
   </section>;
@@ -224,7 +224,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
   const can = s.people.filter((m) => m !== p && craft(m).v >= mine + 15 && (s.people.filter((x) => x.mentor === m.id && x !== p).length < MAX_MENTEES));
   const t = p.training && s.day <= p.training.until ? p.training : null, yr = year(s);
   const cost = (k: keyof typeof TRAINING) => Math.round(TRAINING[k].cost * (1 + Math.max(0, yr - 1998) * 0.02) / 50) * 50;
-  const skName = ["Code", "Design", "Ops", "Sales", "Support"];
+  const skName = [tr("Code"), tr("Design"), tr("Ops"), tr("Sales"), tr("Support")];
   return <>
     <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
       <span><span className="mute">{tr("Mentor")}</span> {mentor ? <b>{mentor.founder ? tr("You") : firstName(mentor)}</b> : p.founder ? "—" : "nobody"}{mentees.length ? <span className="mute"> {" "}{tr("· mentors")}{" "}{mentees.map((m) => firstName(m)).join(", ")}</span> : null}{mentor ? <span className="good"> {" "}{tr("· learns 60% faster")}</span> : null}</span>
@@ -237,7 +237,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
       <span><span className="mute">{tr("Training")}</span> {t ? <b>{tr("{{l}}: {{v1}}{{v2}} until {{v3}}", { l: TRAINING[t.kind].l, v1: skName[t.sk], v2: t.kind !== "books" ? (s.day < t.from ? tr(", from {{v0}}", { v0: shortDate(s, t.from) }) : tr(", away now")) : "", v3: shortDate(s, t.until) })}</b> : "none"}</span>
       {!t && <div className="row" style={{ gap: 4 }}>
         <select aria-label={tr("Skill to train")} value={sk} onChange={(e) => setSk(+e.target.value)} style={{ width: "auto" }}>{skName.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
-        <button className="btn sm" title="25% faster learning for 30 days, no time off" onClick={() => dispatch({ t: "train", id: p.id, kind: "books", sk })}>{yr >= 2012 ? tr("Online course") : tr("Books")} · {fmt$(cost("books"))}</button>
+        <button className="btn sm" title={tr("25% faster learning for 30 days, no time off")} onClick={() => dispatch({ t: "train", id: p.id, kind: "books", sk })}>{yr >= 2012 ? tr("Online course") : tr("Books")} · {fmt$(cost("books"))}</button>
         <button className="btn sm" title={tr("{{away}} working days away, practising {{v1}} at 4× the usual pace; starts in a week", { away: TRAINING.course.away, v1: skName[sk] })} onClick={() => dispatch({ t: "train", id: p.id, kind: "course", sk })}>{tr("Course · 5 days · {{v0}}", { v0: fmt$(cost("course")) })}</button>
         <button className="btn sm" title={tr("{{away}} working days away, {{v1}} at 2.5× pace, morale +8; starts in a week", { away: TRAINING.conf.away, v1: skName[sk] })} onClick={() => dispatch({ t: "train", id: p.id, kind: "conf", sk })}>{tr("Conference · 3 days · {{v0}}", { v0: fmt$(cost("conf")) })}</button>
       </div>}
@@ -333,7 +333,7 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
         <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 4 }}><b>{tr("Where it's heading")}</b><b className="num">{Math.round(target)}</b></div>
         {Math.abs(recent) >= 2 && <span className="tiny mute">{tr("Now {{v0}} that, from recent events ({{v1}}); it drifts back by about 1% of the gap a day.", { v0: recent > 0 ? `${Math.round(recent)} above` : `${Math.round(-recent)} below`, v1: recent > 0 ? tr("a raise, promotion, course or holiday") : tr("a refusal, a turned-down request or a colleague let go") })}</span>}
       </div>
-      <div>{mh.length > 2 ? <Chart h={120} series={[{ v: mh.map((x) => x[1]), c: "var(--acc)", name: "Morale" }, { v: mh.map((x) => x[2]), c: "var(--mute)", name: "Heading to", dash: true }]} lo={0} hi={100} fmt={(v) => String(Math.round(v))} xl={(i) => `${shortDate(s, mh[i][0])} ${year(s, mh[i][0])}`} /> : <span className="dim small">The history fills in week by week.</span>}
+      <div>{mh.length > 2 ? <Chart h={120} series={[{ v: mh.map((x) => x[1]), c: "var(--acc)", name: "Morale" }, { v: mh.map((x) => x[2]), c: "var(--mute)", name: "Heading to", dash: true }]} lo={0} hi={100} fmt={(v) => String(Math.round(v))} xl={(i) => `${shortDate(s, mh[i][0])} ${year(s, mh[i][0])}`} /> : <span className="dim small">{tr("The history fills in week by week.")}</span>}
         <span className="dim tiny">{tr("Below 45 people slow down and start looking elsewhere; above 70 they're happy. Hover a line for how it's computed.")}</span></div>
     </div>
   </section>;
@@ -353,7 +353,7 @@ export function HiredHost({ s }: { s: GameState }) {
   if (!p) return null;
   const t = teamOf(s, p.id), next = () => setQueue((q) => q.slice(1)), w = workPlace(s, p);
   return <div className="overlay" onClick={next}>
-    <div className="modal" style={{ maxWidth: 440, textAlign: "center" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${p.name} joined`}>
+    <div className="modal" style={{ maxWidth: 440, textAlign: "center" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("{{name}} joined", { name: p.name })}>
       <div className="eyebrow" style={{ color: "var(--good)" }}>{tr("✓ Offer accepted")}</div>
       <div style={{ display: "grid", placeItems: "center", margin: "10px 0" }}><Av p={p} xl shirt={t?.color} /></div>
       <h2 style={{ margin: 0 }}><Flag cc={p.cc} /> {p.name} joins {s.company?.name ?? "you"}</h2>

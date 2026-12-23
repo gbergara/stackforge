@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M89] Public holidays by country. Fixed dates, nth-weekday rules and Easter-based days. Western Easter by the
 // Anonymous Gregorian algorithm (Meeus/Jones/Butcher, 1876); Orthodox Easter by Meeus's Julian algorithm + the
 // Julian→Gregorian offset (13 days from 1900 to 2099). National holidays only (no regional ones); lunar and Islamic
@@ -99,8 +100,8 @@ export function holidayLabel(cc: string, code: string): string {
   const m = /^(O?)(GF|HT|EM|AS|WM|CC|CM|CT)/.exec(code);
   if (m) return (m[1] ? "Orthodox " : "") + MOVE[m[2]];
   if (MOVE[code]) return MOVE[code];
-  if (/^[1-5L](Mon|Tue|Wed|Thu|Fri)-\d+/.test(code)) return cc === "GB" ? "Bank holiday" : cc === "US" || cc === "CA" ? "Federal holiday" : "Public holiday";
-  return NATIONAL[cc]?.[code] || COMMON[code] || "National holiday";
+  if (/^[1-5L](Mon|Tue|Wed|Thu|Fri)-\d+/.test(code)) return cc === "GB" ? tr("Bank holiday") : cc === "US" || cc === "CA" ? tr("Federal holiday") : tr("Public holiday");
+  return NATIONAL[cc]?.[code] || COMMON[code] || tr("National holiday");
 }
 /** The name of today's public holiday where this person works, if any. */
 export function holidayName(s: GameState, p: Person, day = s.day) { const d = dateOf(s, day), cc = workPlace(s, p).cc, code = holidaysIn(cc, d.getFullYear()).get(`${d.getMonth() + 1}-${d.getDate()}`); return code ? holidayLabel(cc, code) : ""; }

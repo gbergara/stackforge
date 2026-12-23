@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M76] The end of a product: sell it to a buyer, or shut it down.
 import type { GameState, Product } from "./types";
 import { feed, fmt$, repAdd, rng } from "./core";
@@ -15,27 +16,27 @@ export function saleValue(s: GameState, p: Product) {
 export function sellProduct(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
-  if (p.stage === "dev") return "Launch it first: nobody buys a product without users.";
+  if (p.stage === "dev") return tr("Launch it first: nobody buys a product without users.");
   if (p.sale || p.closing) return "";
   p.sale = s.day + rng(s).int(21, 56);
-  return `${p.name} is for sale. A broker is looking for buyers: expect an offer in 3–8 weeks, around ${fmt$(saleValue(s, p))}.`;
+  return tr("{{name}} is for sale. A broker is looking for buyers: expect an offer in 3–8 weeks, around {{v1}}.", { name: p.name, v1: fmt$(saleValue(s, p)) });
 }
 /** Announce the shutdown: users get 30 days' notice, then it goes offline. */
 export function shutDown(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
-  if (p.stage === "dev") { remove(s, p); return `${p.name} was cancelled before launch.`; }
+  if (p.stage === "dev") { remove(s, p); return tr("{{name}} was cancelled before launch.", { name: p.name }); }
   p.closing = s.day + 30; p.sale = undefined;
   repAdd(s, -Math.min(4, 0.5 + p.users / 4000), `Shutting down ${p.name}`);
-  return `${p.name} closes in 30 days. Users have been told; most leave straight away. Hosting stops when it goes offline.`;
+  return tr("{{name}} closes in 30 days. Users have been told; most leave straight away. Hosting stops when it goes offline.", { name: p.name });
 }
 export function acceptSale(s: GameState, id: string, price: number): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
   earn(s, "Other income|Product sale", price, `Sold ${p.name}`);
   remove(s, p);
-  feed(s, "good", `You sold ${p.name}`, `${fmt$(price)} paid into the business account. Its team is free for other work.`);
-  return `Sold ${p.name} for ${fmt$(price)}.`;
+  feed(s, "good", tr("You sold {{name}}", { name: p.name }), tr("{{v0}} paid into the business account. Its team is free for other work.", { v0: fmt$(price) }));
+  return tr("Sold {{name}} for {{v1}}.", { name: p.name, v1: fmt$(price) });
 }
 function remove(s: GameState, p: Product) {
   s.retired = [...(s.retired ?? []), { name: p.name, from: p.created ?? 0, to: s.day, revenue: Math.round(p.revenue) }];
@@ -50,13 +51,13 @@ export function sunsetTick(s: GameState) {
   for (const p of [...s.products]) {
     if (p.closing) {
       p.users *= 0.95; p.paying *= 0.95; p.mrr = Math.round(p.mrr * 0.95);
-      if (s.day >= p.closing) { remove(s, p); feed(s, "", `${p.name} is offline`, "Hosting has stopped and its team is free for other work."); }
+      if (s.day >= p.closing) { remove(s, p); feed(s, "", tr("{{name}} is offline", { name: p.name }), tr("Hosting has stopped and its team is free for other work.")); }
     } else if (p.sale && s.day >= p.sale) {
       p.sale = undefined;
       const r = rng(s), price = Math.round((saleValue(s, p) * r.range(0.75, 1.2)) / 1000) * 1000;
       const buyer = r.pick(["a bigger rival", "a private equity fund", "a solo founder", "an agency", "a company in the same market"]);
-      feed(s, "decision", `Offer for ${p.name}: ${fmt$(price)}`, `${buyer[0].toUpperCase() + buyer.slice(1)} wants to buy ${p.name}, users and code, for ${fmt$(price)} (${p.mrr ? `${(price / (p.mrr * 12)).toFixed(1)}× its yearly revenue` : `${fmt$(price / Math.max(1, p.users))} a user`}).`,
-        [{ label: `Sell · ${fmt$(price)}`, action: { t: "acceptSale", id: p.id, price } }, { label: "Keep it", action: { t: "noop" } }]);
+      feed(s, "decision", tr("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }), tr("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", { v0: buyer[0].toUpperCase() + buyer.slice(1), name: p.name, v2: fmt$(price), v3: p.mrr ? tr("{{v0}}× its yearly revenue", { v0: (price / (p.mrr * 12)).toFixed(1) }) : tr("{{v0}} a user", { v0: fmt$(price / Math.max(1, p.users)) }) }),
+        [{ label: tr("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } }, { label: tr("Keep it"), action: { t: "noop" } }]);
     }
   }
 }

@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 /** [M65] Collecting unpaid invoices in Spain, and payment clauses for new jobs.
  *  Escalation ladder (dunning): reminder → formal demand by burofax → court claim or collections agency.
  *  - Late-payment interest between businesses: Ley 3/2004 (from 2005): ECB rate + 7pp (+8pp from 2013), plus €40
@@ -27,13 +28,13 @@ export function courtCost(s: GameState, inv: Receivable) {
   return inv.amt < 2000 ? 0 : 150; // monitorio: no lawyer below €2,000; a court agent above
 }
 export function canChase(s: GameState, inv: Receivable, st: Stage): string {
-  if (s.day <= inv.due) return "It isn't due yet.";
-  if (inv.stage === "court" || inv.stage === "agency") return inv.stage === "court" ? "The court claim is under way." : "The agency is on it.";
-  if (st === "letter") { if (inv.stage === "letter") return "You already sent a formal demand."; if (days(s, inv) < 7) return "Give them a week past the due date first."; }
-  if (st !== "letter" && days(s, inv) < 30) return "Usually after 30 days overdue, and after a formal demand.";
+  if (s.day <= inv.due) return tr("It isn't due yet.");
+  if (inv.stage === "court" || inv.stage === "agency") return inv.stage === "court" ? tr("The court claim is under way.") : tr("The agency is on it.");
+  if (st === "letter") { if (inv.stage === "letter") return tr("You already sent a formal demand."); if (days(s, inv) < 7) return tr("Give them a week past the due date first."); }
+  if (st !== "letter" && days(s, inv) < 30) return tr("Usually after 30 days overdue, and after a formal demand.");
   const cost = st === "letter" ? LETTER_COST : st === "court" ? courtCost(s, inv) : 0;
   const funds = s.company ? s.cash : Math.max(0, s.cash) + Math.max(0, s.savings); // before registering, act() lends your account to work actions
-  if (cost > funds) return `It costs ${fmt$(cost)}.`;
+  if (cost > funds) return tr("It costs {{v0}}.", { v0: fmt$(cost) });
   return "";
 }
 
@@ -49,7 +50,7 @@ export function chase(s: GameState, id: string, st: Stage): string {
     if (c) c.sat = Math.max(0, c.sat - 15);
     const p = (inv.bad ? 0.3 : 0.75) + (cl.late ? 0.1 : 0) + (cl.keep ? 0.1 : 0);
     inv.win = r.chance(p); inv.resolve = s.day + r.int(3, 10); inv.extra = extra;
-    return `Formal demand sent to ${inv.client} by burofax${extra ? `, claiming ${fmt$(inv.amt + extra)} with late interest` : ""}.`;
+    return tr("Formal demand sent to {{client}} by burofax{{v1}}.", { client: inv.client, v1: extra ? tr(", claiming {{v0}} with late interest", { v0: fmt$(inv.amt + extra) }) : "" });
   }
   const wasBad = inv.bad;
   if (c) { c.sat = 0; c.sued = true; }
@@ -57,17 +58,17 @@ export function chase(s: GameState, id: string, st: Stage): string {
   if (st === "agency") {
     const p = (wasBad ? 0.4 : 0.65) + (cl.keep ? 0.1 : 0);
     inv.win = r.chance(p); inv.resolve = s.day + r.int(30, 90);
-    return `A collections agency is chasing ${inv.client}. They keep ${AGENCY_FEE * 100}% of what they recover.`;
+    return tr("A collections agency is chasing {{client}}. They keep {{v1}}% of what they recover.", { client: inv.client, v1: AGENCY_FEE * 100 });
   }
   const cost = courtCost(s, inv);
   if (cost) spend(s, "Legal & admin|Collections", cost, `Court claim against ${inv.client}`);
-  if (year(s) < 2001) { inv.win = r.chance(0.7 + (cl.late ? 0.05 : 0)); inv.resolve = s.day + r.int(180, 360); return `You sued ${inv.client}. A judgment takes six months to a year.`; }
+  if (year(s) < 2001) { inv.win = r.chance(0.7 + (cl.late ? 0.05 : 0)); inv.resolve = s.day + r.int(180, 360); return tr("You sued {{client}}. A judgment takes six months to a year.", { client: inv.client }); }
   // monitorio: the debtor pays (≈45%), ignores it and gets enforced (≈35%, recovered if solvent), or objects (≈20%, goes to trial)
   const u = r.next();
   if (u < 0.45) { inv.win = true; inv.resolve = s.day + r.int(20, 40); }
   else if (u < 0.8) { inv.win = r.chance(0.65); inv.resolve = s.day + r.int(60, 180); }
   else { inv.win = r.chance(0.75 + (cl.late ? 0.05 : 0)); inv.resolve = s.day + r.int(150, 300); }
-  return `Claim filed against ${inv.client}. The court gives them 20 days to pay or object.`;
+  return tr("Claim filed against {{client}}. The court gives them 20 days to pay or object.", { client: inv.client });
 }
 
 /** Settle any collection step that has reached its date. Returns the invoices still open. */
@@ -83,9 +84,9 @@ export function collectionsTick(s: GameState) {
       if (c) c.latePay++;
       return false;
     }
-    if (st === "letter") { feed(s, "bad", `${inv.client} ignored your burofax`, "Next step: a court claim or a collections agency."); return true; }
+    if (st === "letter") { feed(s, "bad", tr("{{client}} ignored your burofax", { client: inv.client }), tr("Next step: a court claim or a collections agency.")); return true; }
     if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) spend(s, "Legal & admin|Collections", 400, "Lawyer for the trial");
-    feed(s, "bad", `${inv.client} never paid`, st === "court" ? `The court couldn't recover ${fmt$(inv.amt)}: the client has nothing to seize.` : `The agency gave up on ${fmt$(inv.amt)}.`);
+    feed(s, "bad", tr("{{client}} never paid", { client: inv.client }), st === "court" ? tr("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) }) : tr("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }));
     if (c) c.unpaid = (c.unpaid ?? 0) + 1;
     return false;
   });

@@ -16,7 +16,7 @@ import { PlacePicker, type Place } from "../place";
 
 const nm = (cc: string) => CNAME[cc] ?? cc;
 const ENG_K: Record<Eng, string> = { employee: "good", eor: "info", contractor: "warn", freelance: "" };
-const strictL = (x: number) => (x >= 0.7 ? "strict" : x >= 0.45 ? "fairly strict" : "relaxed");
+const strictL = (x: number) => (x >= 0.7 ? "strict" : x >= 0.45 ? tr("fairly strict") : "relaxed");
 
 export function Employment({ s }: { s: GameState }) {
   const y = year(s), ents = entities(s), staff = s.people.filter((p) => !p.founder);

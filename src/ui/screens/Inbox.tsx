@@ -17,7 +17,7 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
   return <section className="stack" aria-label={tr("Needs attention")}>
     <div className="railh"><h3>{tr("Needs attention")}</h3><span className={"badge" + (fresh.length ? "" : " mute")}>{fresh.length}</span></div>
     {list.length ? list.slice(0, 8).map((i) => { const seen = !fresh.includes(i); return <div key={i.title} className={"alert " + i.level} style={seen ? { opacity: 0.6 } : undefined}><div><b>{i.title}</b><p>{i.text}</p></div>
-      <div className="stack" style={{ gap: 4 }}>{i.go && <button className="btn sm" onClick={() => { ack(i); go(i.go!); }}>Open</button>}{!seen && <button className="btn sm ghost" aria-label={`Dismiss: ${i.title}`} title={`Hide for ${ACK_DAYS} days, or until it gets worse`} onClick={() => ack(i)}>✕</button>}</div></div>; }) : <p className="mute small">{hidden ? "You've seen everything." : "Nothing urgent. Keep an eye on cash and customers."}</p>}
+      <div className="stack" style={{ gap: 4 }}>{i.go && <button className="btn sm" onClick={() => { ack(i); go(i.go!); }}>{tr("Open")}</button>}{!seen && <button className="btn sm ghost" aria-label={tr("Dismiss: {{title}}", { title: i.title })} title={tr("Hide for {{ACK_DAYS}} days, or until it gets worse", { ACK_DAYS })} onClick={() => ack(i)}>✕</button>}</div></div>; }) : <p className="mute small">{hidden ? tr("You've seen everything.") : tr("Nothing urgent. Keep an eye on cash and customers.")}</p>}
     {hidden > 0 && <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => setShowAll(!showAll)}>{showAll ? tr("Hide acknowledged") : tr("{{hidden}} acknowledged, still true", { hidden })}</button>}
   </section>;
 }

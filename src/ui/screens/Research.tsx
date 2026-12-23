@@ -14,7 +14,7 @@ export function Research({ s }: Props) {
   const todo = TECHS.filter((t) => inUse.has(t.id) && canResearch(s, t) && t.id !== R.cur && !(R.queue ?? []).includes(t.id));
   const nextAuto = auto && !queue.length ? rdCandidates(s).find((t) => t.id !== R.cur) : undefined;
   const left = cur && rate > 0 ? Math.ceil((cur.cost - (R.prog[cur.id] ?? 0)) / rate) : 0;
-  const leftL = left > 730 ? `≈ ${(left / 365).toFixed(1)} years left` : `≈ ${left} days left`;
+  const leftL = left > 730 ? tr("≈ {{v0}} years left", { v0: (left / 365).toFixed(1) }) : tr("≈ {{left}} days left", { left });
   return <div className="stack" style={{ gap: 14, width: "100%" }}>
     <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", gap: 14, alignItems: "start", width: "100%" }}>
     <div className="card stack" style={{ gap: 8 }}>
@@ -31,8 +31,8 @@ export function Research({ s }: Props) {
     </div>
     <div className="card stack" style={{ gap: 6 }}>
       <div className="cardh"><h3>{tr("Up next")}</h3>{todo.length > 0 && <button className="btn sm" onClick={() => todo.forEach((t) => dispatch({ t: "rdQueue", id: t.id, op: "add" }))}>{tr("Queue all {{length}} our products use", { length: todo.length })}</button>}</div>
-      {queue.length ? queue.map((t, i) => <div key={t.id} className="row between small"><span>{i + 1}. <b>{t.o.l}</b> <span className="dim tiny">{groupL(t.g)} · {t.cost} pts{inUse.has(t.id) ? " · in use" : ""}{!canResearch(s, t) ? ` · from ${t.o.yr}` : ""}</span></span>
-        <span className="row" style={{ gap: 4 }}>{i > 0 && <button className="btn sm ghost" title="Move to the front" onClick={() => dispatch({ t: "rdQueue", id: t.id, op: "top" })}>↑</button>}<button className="btn sm ghost" title="Take off the queue" onClick={() => dispatch({ t: "rdQueue", id: t.id, op: "remove" })}>✕</button></span></div>) : <span className="small mute">{nextAuto ? <>Queue empty. Next, picked by itself: <b>{nextAuto.o.l}</b>{inUse.has(nextAuto.id) ? " (your products use it)" : ""}.</> : auto ? "Queue empty and nothing else to research right now." : "Queue empty: research stops after the current one."}</span>}
+      {queue.length ? queue.map((t, i) => <div key={t.id} className="row between small"><span>{i + 1}. <b>{t.o.l}</b> <span className="dim tiny">{tr("{{v0}} · {{cost}} pts{{v2}}{{v3}}", { v0: groupL(t.g), cost: t.cost, v2: inUse.has(t.id) ? tr(" · in use") : "", v3: !canResearch(s, t) ? tr(" · from {{yr}}", { yr: t.o.yr }) : "" })}</span></span>
+        <span className="row" style={{ gap: 4 }}>{i > 0 && <button className="btn sm ghost" title={tr("Move to the front")} onClick={() => dispatch({ t: "rdQueue", id: t.id, op: "top" })}>↑</button>}<button className="btn sm ghost" title={tr("Take off the queue")} onClick={() => dispatch({ t: "rdQueue", id: t.id, op: "remove" })}>✕</button></span></div>) : <span className="small mute">{nextAuto ? <>{tr("Queue empty. Next, picked by itself:")}{" "}<b>{nextAuto.o.l}</b>{inUse.has(nextAuto.id) ? tr(" (your products use it)") : ""}.</> : auto ? tr("Queue empty and nothing else to research right now.") : tr("Queue empty: research stops after the current one.")}</span>}
       <div className="small stack" style={{ gap: 3, marginTop: 6 }}>
         <b>{tr("What research gives you")}</b>
         <span className="mute">{tr("· Products on researched technologies are built")}{" "}<b>4% faster per researched layer</b> {" "}{tr("(up to +20%) and ship")}{" "}<b>15% fewer hidden bugs</b> {" "}{tr("per layer.")}</span>

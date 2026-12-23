@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { delegatedPoach } from "./leadership";
 // [M87] Competing offers. Good people paid low in their range get approached by recruiters, more so in hot markets.
 // Monthly hazard h = 0.012 × e^(4·heat) × (1.8 if top performer, 1.3 if strong) × (2 if under P25, 1 if under P50, 0.3 otherwise)
@@ -28,7 +29,7 @@ export function poachTick(s: GameState) {
       p.notice = s.day + 14; p.leftFor = by;
       logCareer(s, p, "notice", `Took an offer from ${by}`);
       closePoachMsgs(s, p.id);
-      feed(s, "bad", `${p.name} accepted ${by}'s offer`, `Nobody answered, so they took it. They leave in 14 days.`);
+      feed(s, "bad", tr("{{name}} accepted {{by}}'s offer", { name: p.name, by }), tr("Nobody answered, so they took it. They leave in 14 days."));
     }
   }
   if (s.day % 30 !== 21 || !s.company) return;
@@ -40,8 +41,8 @@ export function poachTick(s: GameState) {
     const by = r.pick(RIVALS), half = Math.round((p.salary + sal) / 2 / 50) * 50;
     p.poach = { sal, by, until: s.day + 7 };
     if (delegatedPoach(s, p, (x) => poachAcceptP(p, x), (x) => answerPoach(s, p.id, x))) continue;
-    feed(s, "decision", `${by} wants ${firstName(p)}`, `${titleOf(p)}. ${by} offered ${fmt$(sal)} a month (+${Math.round((sal / p.salary - 1) * 100)}%); you pay ${fmt$(p.salary)}, the market median is ${fmt$(med)}. They'll decide within 7 days. Replacing them costs about ${fmt$(p.salary * 12 * 0.2)} in hiring and lost output.`,
-      [{ label: `Match ${fmt$(sal)}`, action: { t: "poach", id: p.id, sal } }, { label: `Meet halfway ${fmt$(half)} (${Math.round(poachAcceptP(p, half) * 100)}%)`, action: { t: "poach", id: p.id, sal: half } }, { label: "Let them go", action: { t: "poach", id: p.id, sal: 0 } }]);
+    feed(s, "decision", `${by} wants ${firstName(p)}`, tr("{{v0}}. {{by}} offered {{v2}} a month (+{{v3}}%); you pay {{v4}}, the market median is {{v5}}. They'll decide within 7 days. Replacing them costs about {{v6}} in hiring and lost output.", { v0: titleOf(p), by, v2: fmt$(sal), v3: Math.round((sal / p.salary - 1) * 100), v4: fmt$(p.salary), v5: fmt$(med), v6: fmt$(p.salary * 12 * 0.2) }),
+      [{ label: tr("Match {{v0}}", { v0: fmt$(sal) }), action: { t: "poach", id: p.id, sal } }, { label: tr("Meet halfway {{v0}} ({{v1}}%)", { v0: fmt$(half), v1: Math.round(poachAcceptP(p, half) * 100) }), action: { t: "poach", id: p.id, sal: half } }, { label: tr("Let them go"), action: { t: "poach", id: p.id, sal: 0 } }]);
   }
 }
 /** Chance they stay for a counter of `sal`: logistic in the share of the gap closed, lower if morale is low. */
@@ -58,16 +59,16 @@ export function answerPoach(s: GameState, id: string, sal: number): string {
   const p = s.people.find((x) => x.id === id);
   if (!p || !p.poach) return "";
   const o = p.poach; closePoachMsgs(s, id);
-  if (sal <= 0) { p.leftFor = o.by; p.poach = undefined; p.notice = s.day + 14; logCareer(s, p, "notice", `Left for ${o.by}`); return `${firstName(p)} takes the job at ${o.by} and leaves in 14 days.`; }
+  if (sal <= 0) { p.leftFor = o.by; p.poach = undefined; p.notice = s.day + 14; logCareer(s, p, "notice", `Left for ${o.by}`); return tr("{{v0}} takes the job at {{by}} and leaves in 14 days.", { v0: firstName(p), by: o.by }); }
   const P = poachAcceptP(p, sal);
   p.poach = undefined;
   if (rng(s).chance(P)) {
     const was = p.salary; p.salary = sal;
     logCareer(s, p, "stay", `Turned down ${o.by}: stayed for ${fmt$(sal)}`, was);
     p.morale = clamp(p.morale + 6, 1, 100);
-    return `${firstName(p)} stays for ${fmt$(sal)} a month.`;
+    return tr("{{v0}} stays for {{v1}} a month.", { v0: firstName(p), v1: fmt$(sal) });
   }
   p.notice = s.day + 14; p.leftFor = o.by; logCareer(s, p, "notice", `Left for ${o.by}`);
   p.morale = clamp(p.morale - 5, 1, 100);
-  return `${firstName(p)} thanks you, but takes ${o.by}'s offer. They leave in 14 days.`;
+  return tr("{{v0}} thanks you, but takes {{by}}'s offer. They leave in 14 days.", { v0: firstName(p), by: o.by });
 }

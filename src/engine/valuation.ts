@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M99] What a property is worth today: a hedonic estimate built from multiplicative factors (Rosen 1974), each shown
 // to the player. Market index × local cycle × condition/wear × tenancy × its own drift.
 //  - wear: residential buildings lose ≈1% of value a year before maintenance (Harding, Rosenthal & Sirmans 2007,
@@ -27,23 +28,23 @@ const round = (v: number) => Math.round(v / 500) * 500;
 export function homeValue(s: GameState, h: Res, tenant?: { arrears: number } | null): Val {
   const base = priceOf(s, h.type) * (h.f ?? 1), parts: ValPart[] = [];
   const d = drift(s, h.city); h.cyc0 ??= d;
-  if (h.city && Math.abs(d / h.cyc0 - 1) > 0.001) parts.push({ l: `${cityById(h.city).l} market`, f: d / h.cyc0, why: "the city's property cycle against Spain's since you bought" });
+  if (h.city && Math.abs(d / h.cyc0 - 1) > 0.001) parts.push({ l: `${cityById(h.city).l} market`, f: d / h.cyc0, why: tr("the city's property cycle against Spain's since you bought") });
   const yrs = Math.max(0, (s.day - (h.since ?? s.day)) / 365);
-  if (yrs >= 0.5) parts.push({ l: "Wear and age", f: Math.max(0.85, 1 - 0.01 * yrs), why: `${yrs.toFixed(1)} years: ≈1% a year (Harding, Rosenthal & Sirmans 2007)` });
-  if (tenant) parts.push(tenant.arrears ? { l: "Tenant not paying", f: 0.85, why: "buyers price in a slow eviction" } : { l: "Sitting tenant", f: 0.93, why: "a buyer can't move in until the lease ends" });
-  if (h.idio) parts.push({ l: "This street", f: Math.exp(h.idio), why: "its own ups and downs around the index (Case & Shiller 1987)" });
+  if (yrs >= 0.5) parts.push({ l: "Wear and age", f: Math.max(0.85, 1 - 0.01 * yrs), why: tr("{{v0}} years: ≈1% a year (Harding, Rosenthal & Sirmans 2007)", { v0: yrs.toFixed(1) }) });
+  if (tenant) parts.push(tenant.arrears ? { l: "Tenant not paying", f: 0.85, why: tr("buyers price in a slow eviction") } : { l: "Sitting tenant", f: 0.93, why: tr("a buyer can't move in until the lease ends") });
+  if (h.idio) parts.push({ l: "This street", f: Math.exp(h.idio), why: tr("its own ups and downs around the index (Case & Shiller 1987)") });
   return { base, parts, value: round(parts.reduce((a, p) => a * p.f, base)) };
 }
 
 export function officeValue(s: GameState, o: Office & { idio?: number }): Val {
   const base = o.m2 * priceM2(s, o.city), parts: ValPart[] = [];
   const c = condOf(o.cond);
-  parts.push({ l: `Condition: ${c.l.toLowerCase()}`, f: c.f, why: `${Math.round(o.cond)}/100; wears ≈3 points a year, renovate to restore` });
+  parts.push({ l: `Condition: ${c.l.toLowerCase()}`, f: c.f, why: tr("{{v0}}/100; wears ≈3 points a year, renovate to restore", { v0: Math.round(o.cond) }) });
   if (o.sublet?.whole) {
     const inv = (o.sublet.rent * 12) / YIELD, mkt = base * c.f, f = Math.max(0.8, Math.min(1.3, 0.5 + (0.5 * inv) / mkt));
-    parts.push({ l: `Let to ${o.sublet.who}`, f, why: `investors pay for the income: ${Math.round(o.sublet.rent * 12 / 1000)}k a year at a ${YIELD * 100}% yield is worth ${Math.round(inv / 1000)}k` });
+    parts.push({ l: `Let to ${o.sublet.who}`, f, why: tr("investors pay for the income: {{v0}}k a year at a {{v1}}% yield is worth {{v2}}k", { v0: Math.round(o.sublet.rent * 12 / 1000), v1: YIELD * 100, v2: Math.round(inv / 1000) }) });
   }
-  if (o.idio) parts.push({ l: "This building", f: Math.exp(o.idio), why: "its own ups and downs around the city index (Case & Shiller 1987)" });
+  if (o.idio) parts.push({ l: "This building", f: Math.exp(o.idio), why: tr("its own ups and downs around the city index (Case & Shiller 1987)") });
   return { base, parts, value: round(parts.reduce((a, p) => a * p.f, base)) };
 }
 
@@ -70,9 +71,9 @@ export function propertyTips(s: GameState) {
     if (gain < 0.25 || !(idle || let_)) continue;
     o.tipDay = s.day;
     const first = fin.who.split(" ")[0];
-    feed(s, "decision", `${first}: ${o.name} is worth ${Math.round(gain * 100)}% more than you paid`,
-      `Estimated at ${fmt$(o.value)} against ${fmt$(o.paid)}. ${idle ? "Nobody works there." : `It's let to ${o.sublet!.who} for ${fmt$(o.sublet!.rent)} a month.`} Selling now would bring about ${fmt$(net)} after fees${o.loan ? " and the mortgage" : ""}.`,
-      [{ label: `Sell for ≈ ${fmt$(net)}`, action: { t: "leaveOffice", id: o.id } }, { label: "Keep it", action: { t: "noop" } }]);
+    feed(s, "decision", tr("{{first}}: {{name}} is worth {{v2}}% more than you paid", { first, name: o.name, v2: Math.round(gain * 100) }),
+      tr("Estimated at {{v0}} against {{v1}}. {{v2}} Selling now would bring about {{v3}} after fees{{v4}}.", { v0: fmt$(o.value), v1: fmt$(o.paid), v2: idle ? tr("Nobody works there.") : tr("It's let to {{who}} for {{v1}} a month.", { who: o.sublet!.who, v1: fmt$(o.sublet!.rent) }), v3: fmt$(net), v4: o.loan ? tr(" and the mortgage") : "" }),
+      [{ label: tr("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "leaveOffice", id: o.id } }, { label: tr("Keep it"), action: { t: "noop" } }]);
   }
   for (const p of (s.props ?? [])) {
     if (p.tipDay != null && s.day - p.tipDay < 365) continue;
@@ -81,8 +82,8 @@ export function propertyTips(s: GameState) {
     if (!rich && !poor) continue;
     p.tipDay = s.day;
     const net = Math.round(p.value * 0.97 - (p.loan?.bal ?? 0));
-    feed(s, "decision", `Estate agent: your ${label(p)}${rich ? ` is worth ${Math.round(gain * 100)}% more than you paid` : " earns less than a mortgage costs"}`,
-      `${rich ? `Valued at ${fmt$(p.value)}; you paid ${fmt$(p.paid)}.` : `Rent after costs is ${(y! * 100).toFixed(1)}% of its value a year, below today's mortgage rate of ${(rate * 100).toFixed(1)}%: paying down debt or investing elsewhere would earn more.`} Selling would leave you about ${fmt$(net)}${p.loan ? " after the mortgage" : ""}.`,
-      [{ label: `Sell for ≈ ${fmt$(net)}`, action: { t: "sellLet", id: p.id } }, { label: "Keep it", action: { t: "noop" } }]);
+    feed(s, "decision", tr("Estate agent: your {{v0}}{{v1}}", { v0: label(p), v1: rich ? tr(" is worth {{v0}}% more than you paid", { v0: Math.round(gain * 100) }) : tr(" earns less than a mortgage costs") }),
+      tr("{{v0}} Selling would leave you about {{v1}}{{v2}}.", { v0: rich ? tr("Valued at {{v0}}; you paid {{v1}}.", { v0: fmt$(p.value), v1: fmt$(p.paid) }) : tr("Rent after costs is {{v0}}% of its value a year, below today's mortgage rate of {{v1}}%: paying down debt or investing elsewhere would earn more.", { v0: (y! * 100).toFixed(1), v1: (rate * 100).toFixed(1) }), v1: fmt$(net), v2: p.loan ? tr(" after the mortgage") : "" }),
+      [{ label: tr("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "sellLet", id: p.id } }, { label: tr("Keep it"), action: { t: "noop" } }]);
   }
 }

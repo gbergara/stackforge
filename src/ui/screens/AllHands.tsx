@@ -53,7 +53,7 @@ export function AllHands({ s }: Props) {
         <button className="btn sm" disabled={pi >= qs.length - 1} onClick={() => setQ(qs[pi + 1])}>‹ {qs[pi + 1] ?? ""}</button>
         <select value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Quarter")} style={{ width: 120 }}>{qs.map((x) => <option key={x}>{x}</option>)}</select>
         <button className="btn sm" disabled={pi <= 0} onClick={() => setQ(qs[pi - 1])}>{qs[pi - 1] ?? ""} ›</button>
-        {q === allHandsQ(s) && (held ? <Pill k="good">Held on {shortDate(s, held.day)}</Pill> : <button className="btn sm pri" disabled={!!eventBlock(s, "allhands")} title={eventBlock(s, "allhands") || `Share this with everyone: ${fmt$(eventCost(s, "allhands").cost)}, morale up to +3`} onClick={() => dispatch({ t: "holdEvent", k: "allhands" } as never)}>Hold the all-hands</button>)}
+        {q === allHandsQ(s) && (held ? <Pill k="good">{tr("Held on {{v0}}", { v0: shortDate(s, held.day) })}</Pill> : <button className="btn sm pri" disabled={!!eventBlock(s, "allhands")} title={eventBlock(s, "allhands") || tr("Share this with everyone: {{v0}}, morale up to +3", { v0: fmt$(eventCost(s, "allhands").cost) })} onClick={() => dispatch({ t: "holdEvent", k: "allhands" } as never)}>{tr("Hold the all-hands")}</button>)}
       </div>
     </section>
 
@@ -61,10 +61,10 @@ export function AllHands({ s }: Props) {
       <div className="stack" style={{ gap: 2 }}><b>{tr("{{l}} closed: {{v1}} from {{by}}", { l: x.l, v1: fmt$(x.inv), by: x.by })}</b>
         <span className="small mute">{tr("{{v0}} · {{v1}} pre-money, {{v2}} post-money · investors took {{v3}}%", { v0: shortDate(s, x.day), v1: fmt$(x.pre), v2: fmt$(x.pre + x.inv), v3: Math.round((x.inv / (x.pre + x.inv)) * 100) })}</span></div></section>)}
     <div className="ahkpis">
-      <Big l={tr("Revenue")} v={fmtK(r.rev)} d={prev && delta(r.rev, prev.rev, true)} sub={prev ? `vs ${fmtK(prev.rev)}${r.live ? ` (full ${prev.q})` : ""}` : ""} />
+      <Big l={tr("Revenue")} v={fmtK(r.rev)} d={prev && delta(r.rev, prev.rev, true)} sub={prev ? `vs ${fmtK(prev.rev)}${r.live ? tr(" (full {{q}})", { q: prev.q }) : ""}` : ""} />
       <Big l={tr("Profit before tax")} v={`${r.profit < 0 ? "−" : ""}${fmtK(Math.abs(r.profit))}`} c={r.profit < 0 ? "var(--bad)" : "var(--good)"} d={prev && (r.profit === prev.profit ? null : <span className={"ahd " + (r.profit > prev.profit ? "up" : "down")}>{r.profit > prev.profit ? "+" : "−"}{fmtK(Math.abs(r.profit - prev.profit))}</span>)} sub={prev ? `vs ${prev.profit < 0 ? "−" : ""}${fmtK(Math.abs(prev.profit))}` : ""} />
-      <Big l={tr("Recurring revenue")} v={`${fmtK(r.mrrEnd)}/mo`} d={delta(r.mrrEnd, r.mrrStart, true)} sub={`from ${fmtK(r.mrrStart)}`} />
-      <Big l={tr("Users")} v={fmtN(r.users)} d={delta(r.users, r.usersStart)} sub={`from ${fmtN(r.usersStart)}`} />
+      <Big l={tr("Recurring revenue")} v={`${fmtK(r.mrrEnd)}/mo`} d={delta(r.mrrEnd, r.mrrStart, true)} sub={tr("from {{v0}}", { v0: fmtK(r.mrrStart) })} />
+      <Big l={tr("Users")} v={fmtN(r.users)} d={delta(r.users, r.usersStart)} sub={tr("from {{v0}}", { v0: fmtN(r.usersStart) })} />
       <Big l={tr("Employees")} v={r.headsEnd} d={delta(r.headsEnd, r.headsStart)} sub={tr("{{length}} joined · {{v1}} left{{v2}}", { length: r.hires.length, v1: r.leavers.length, v2: r.live && subHeads ? tr(" · group {{v0}} with you and acquired companies", { v0: r.headsEnd + 1 + subHeads }) : "" })} />
       <Big l={tr("World ranking")} v={r.rankEnd ? `#${r.rankEnd.toLocaleString("en-US")}` : "—"} d={r.rankStart && r.rankEnd ? (r.rankEnd === r.rankStart ? <span className="ahd">±0</span> : <span className={"ahd " + (r.rankEnd < r.rankStart ? "up" : "down")}>{r.rankEnd < r.rankStart ? "▲" : "▼"} {Math.abs(r.rankStart - r.rankEnd).toLocaleString("en-US")}</span>) : null} />
     </div>
@@ -95,8 +95,8 @@ export function AllHands({ s }: Props) {
         {G.goals.length ? G.goals.map((g, i) => <div key={i} className="ahgoal">
           <div className="row between small"><span><b>{g.title}</b> <span className="mute">· {g.seat} · {g.who}</span></span><b style={{ color: g.pct >= 0.7 ? "var(--good)" : g.pct >= 0.4 ? "var(--warn)" : "var(--bad)" }}>{Math.round(g.pct * 100)}%</b></div>
           <div className="bar"><i style={{ width: `${g.pct * 100}%`, background: g.pct >= 0.7 ? "var(--good)" : g.pct >= 0.4 ? "var(--warn)" : "var(--bad)" }} /></div>
-          <div className="row between small mute"><span>from {g.base} → {g.done ? "ended at" : "now"} {g.now} · target {g.target}</span>{g.steps[1] > 0 && <span>{g.steps[0]}/{g.steps[1]} steps</span>}</div>
-          {g.note && <span className="small mute">{g.note}</span>}</div>) : <span className="mute">No leadership goals for this quarter. They come with C-level seats (Company → Leadership).</span>}
+          <div className="row between small mute"><span>{tr("from {{base}} → {{v1}} {{now}} · target {{target}}", { base: g.base, v1: g.done ? tr("ended at") : "now", now: g.now, target: g.target })}</span>{g.steps[1] > 0 && <span>{tr("{{v0}}/{{v1}} steps", { v0: g.steps[0], v1: g.steps[1] })}</span>}</div>
+          {g.note && <span className="small mute">{g.note}</span>}</div>) : <span className="mute">{tr("No leadership goals for this quarter. They come with C-level seats (Company → Leadership).")}</span>}
         {G.misread && <span className="small warn">{tr("The CEO misread the numbers: {{misread}}", { misread: G.misread })}</span>}
         {G.goals.length > 0 && <span className="small mute">{tr("0.7 is a good score: goals are meant to stretch.")}</span>}
       </section>
@@ -131,7 +131,7 @@ export function AllHands({ s }: Props) {
           {r.promos.length > 8 && <small className="mute">{tr("and {{v0}} more", { v0: r.promos.length - 8 })}</small>}
           {!r.promos.length && <span className="small mute">{tr("No promotions.")}</span>}</div>
         <div className="stack" style={{ gap: 4 }}><div className="eyebrow">{tr("Moved on ({{length}})", { length: r.leavers.length })}</div>
-          {(["resigned", "poached", "let go", "probation"] as const).map((k) => { const n = r.leavers.filter((l) => l.kind === k).length;
+          {(["resigned", "poached", tr("let go"), "probation"] as const).map((k) => { const n = r.leavers.filter((l) => l.kind === k).length;
             return n ? <div key={k} className="row between small"><span className="mute">{k === "resigned" ? tr("Quit") : k === "poached" ? tr("Hired away") : k === "let go" ? tr("Let go") : tr("Didn't pass probation")}</span><b>{n}</b></div> : null; })}
           {!r.leavers.length && <span className="small mute">{tr("Nobody left.")}</span>}</div>
       </div>

@@ -21,6 +21,11 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   change text, add or update its translation in **every** locale file in the same commit.
   `npx vite-node scripts/i18n-keys.ts` lists what each language is missing, and a test fails if any key is missing.
   To add a language, add `src/i18n/locales/<code>.json` with `"_lang": { "name", "flag", "locale" }` and translate.
+  The engine translates its messages too (`tr` from `src/i18n/core`, which has no UI code). Text the game *keeps or
+  compares* stays English: ids, ledger categories, budget lines, mail folders, moods, job titles in the CV, file
+  names. Translate those where they're shown (`tr(key)`), and list the keys in a small `…Labels()` function so the
+  language files get them. Module-level UI tables of text use `perLang(() => …)` so they follow a language switch.
+  A test plays the same game in English and Spanish and checks that the numbers match.
 - **Private.** Never put personal data (names, emails) in code, issues, commits or requests to outside services.
 
 ## Checks before every push

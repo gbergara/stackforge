@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { priceLevel, cityById, CITIES, homeCityOf } from "./data/offices";
 import { CONTINENT_OF } from "./data/atlas/parse";
 /** [M122] markets that hire remote developers from abroad, biggest first */
@@ -89,22 +90,22 @@ export const techBonus = (s: GameState, o: Opening) => { const m = techMatch(s, 
 export const passP = (s: GameState, o: Opening) => logistic(mySkill(s, o.track) - o.need + s.rep / 20 + (o.intern ? 4 : 0) + knowsYou(s, o.company) + techBonus(s, o), 0.18, 0);
 export function applyJob(s: GameState, id: string): string {
   const o = s.jobBoard.find((x) => x.id === id);
-  if (!o) return "That opening has closed.";
-  if (!isSolo(s)) return "You have employees. You can't take a job and leave them.";
+  if (!o) return tr("That opening has closed.");
+  if (!isSolo(s)) return tr("You have employees. You can't take a job and leave them.");
   s.jobBoard = s.jobBoard.filter((x) => x !== o);
-  if (s.employment?.client === o.company) return `You already work at ${o.company}. Ask for a promotion instead.`;
-  if (s.applications.some((a) => a.opening.company === o.company)) return `You're already waiting to hear from ${o.company}.`;
+  if (s.employment?.client === o.company) return tr("You already work at {{company}}. Ask for a promotion instead.", { company: o.company });
+  if (s.applications.some((a) => a.opening.company === o.company)) return tr("You're already waiting to hear from {{company}}.", { company: o.company });
   s.applications.push({ id: uid(s, "ap"), opening: o, decide: s.day + rng(s).int(5, 14) });
-  return `Applied to ${o.company}. Interviews take a week or two.`;
+  return tr("Applied to {{company}}. Interviews take a week or two.", { company: o.company });
 }
 function decide(s: GameState, a: GameState["applications"][number]) {
   s.applications = s.applications.filter((x) => x !== a);
   const o = a.opening;
   if (s.employment?.client === o.company) return; // you joined them in the meantime
-  if (!rng(s).chance(passP(s, o))) { feed(s, "", `${o.company} said no`, `They went with another candidate for ${o.role}.`); return; }
+  if (!rng(s).chance(passP(s, o))) { feed(s, "", tr("{{company}} said no", { company: o.company }), tr("They went with another candidate for {{role}}.", { role: o.role })); return; }
   s.jobOffer = { id: uid(s, "jo"), client: o.company, ctype: o.ctype, salary: o.salary, expires: s.day + 10, sideShare: 0.2, lvl: o.lvl, role: o.role, intern: o.intern, track: o.track, techs: o.techs };
-  feed(s, "decision", `${o.company} offers you a job`, `${o.role}, ${salaryStr(o.salary)}${o.remote ? ", remote" : ""}. Answer by ${dateStr(s, s.day + 10)}.`,
-    [{ label: "Accept", action: { t: "acceptJob" } }, { label: "Ask for 15% more", action: { t: "counterJob" } }, { label: "Decline", action: { t: "declineJob" } }]);
+  feed(s, "decision", tr("{{company}} offers you a job", { company: o.company }), tr("{{role}}, {{v1}}{{v2}}. Answer by {{v3}}.", { role: o.role, v1: salaryStr(o.salary), v2: o.remote ? tr(", remote") : "", v3: dateStr(s, s.day + 10) }),
+    [{ label: tr("Accept"), action: { t: "acceptJob" } }, { label: tr("Ask for 15% more"), action: { t: "counterJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }]);
 }
 /** Annual review: promotion when your skill meets the next bar; otherwise an inflation raise. Layoffs in downturns. */
 /** Next step on the ladder: intern → Junior at the Junior bar, then each level's bar, in the job's own skill. */
@@ -118,7 +119,7 @@ function promote(s: GameState, why: string) {
   e.salary = e.intern ? Math.max(Math.round((e.salary * 1.7) / 50) * 50, marketPay(0, year(s))) : Math.round((e.salary * BAND[n.to]) / BAND[n.to - 1] / 10) * 10;
   e.intern = false; e.lvl = n.to; e.role = n.title;
   cvRole(s, n.title);
-  feed(s, "good", `${e.client}: you're now ${n.title}`, `${why} Now ${salaryStr(e.salary)}.`);
+  feed(s, "good", tr("{{client}}: you're now {{title}}", { client: e.client, title: n.title }), tr("{{why}} Now {{v1}}.", { why, v1: salaryStr(e.salary) }));
 }
 /** Annual review (or at the end of a six-month internship): promotion when your skill meets the next bar. Layoffs in downturns. */
 function reviewTick(s: GameState) {
@@ -130,14 +131,14 @@ function reviewTick(s: GameState) {
     const n = nextStep(s);
     e.raiseAt += e.intern ? 182 : 365;
     if (!n.top && Math.round(n.have) >= n.need) promote(s, `${e.intern ? "End of the internship" : "Annual review"}: your ${n.skill} ${Math.round(n.have)} meets the bar (${n.need}).`);
-    else if (e.intern) feed(s, "", `${e.client} extends your internship`, `${n.title} needs ${n.skill} ${n.need}; you're at ${Math.round(n.have)}. Another six months.`);
+    else if (e.intern) feed(s, "", tr("{{client}} extends your internship", { client: e.client }), tr("{{title}} needs {{skill}} {{need}}; you're at {{v3}}. Another six months.", { title: n.title, skill: n.skill, need: n.need, v3: Math.round(n.have) }));
   }
   // [M51] downturn layoffs: monthly hazard 0.4% × (2 − demand)², non-trivial only in recessions
   if (s.day % 30 === 20 && rng(s).chance(0.004 * Math.max(0, 2 - demand(s)) ** 2 * (s.day - e.since > 730 ? 0.6 : 1))) {
     payday(s, true);
     s.employment = null;
     cvEnd(s, "Laid off in a downturn");
-    feed(s, "bad", `${e.client} let you go`, `Cutbacks: the economy is bad. Two months' severance: ${fmt$(e.salary * 2)}.`);
+    feed(s, "bad", tr("{{client}} let you go", { client: e.client }), tr("Cutbacks: the economy is bad. Two months' severance: {{v0}}.", { v0: fmt$(e.salary * 2) }));
     personal(s, e.salary * 2, `Severance from ${e.client}`);
   }
 }
@@ -149,9 +150,9 @@ export function askPromotion(s: GameState): string {
   const e = s.employment;
   if (!e) return "";
   const n = nextStep(s);
-  if (n.top) return "You're at the top of the ladder.";
-  if (Math.round(n.have) < n.need) return `Your manager says not yet: ${n.title} needs ${n.skill} ${n.need} (you're at ${Math.round(n.have)}).`;
-  if (s.day - e.since < (e.intern ? 90 : 180)) return `Too soon: you joined less than ${e.intern ? "three" : "six"} months ago.`;
+  if (n.top) return tr("You're at the top of the ladder.");
+  if (Math.round(n.have) < n.need) return tr("Your manager says not yet: {{title}} needs {{skill}} {{need}} (you're at {{v3}}).", { title: n.title, skill: n.skill, need: n.need, v3: Math.round(n.have) });
+  if (s.day - e.since < (e.intern ? 90 : 180)) return tr("Too soon: you joined less than {{v0}} months ago.", { v0: e.intern ? "three" : "six" });
   promote(s, "You asked, and your work backs it up.");
   return "";
 }

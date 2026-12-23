@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
 // human-capital model of migration): they move if the gain in real pay outweighs the cost of uprooting. Real pay =
 // salary relative to the local market, so a pay cut to a cheaper city can still be a fair deal. "Roots" (family,
@@ -65,19 +66,19 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
   const p = s.people.find((x) => x.id === pid), o = s.offices.find((x) => x.id === oid);
   if (!p || !o || p.founder) return "";
   if (!needsMove(s, p, oid)) return "";
-  if (p.relocAsk && s.day - p.relocAsk < 30) return `You asked ${firstName(p)} less than a month ago.`;
-  if (o.sublet?.whole) return `${o.name} is let to ${o.sublet.who}.`;
-  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode)) return `${o.name} is full.`;
-  { const cc = cityById(o.city).cc; if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false)) return `You have no legal entity in ${CNAME[cc] ?? cc} to employ ${firstName(p)} there. Company → Employment: register one first.`; } // [M123]
+  if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
+  if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: o.name, who: o.sublet.who });
+  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode)) return tr("{{name}} is full.", { name: o.name });
+  { const cc = cityById(o.city).cc; if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false)) return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", { v0: CNAME[cc] ?? cc, v1: firstName(p) }); } // [M123]
   const cost = relocCost(s, p, oid, salary);
-  if (s.cash < cost) return `A relocation costs ${fmt$(cost)}: not enough in the business account.`;
+  if (s.cash < cost) return tr("A relocation costs {{v0}}: not enough in the business account.", { v0: fmt$(cost) });
   p.relocAsk = s.day;
   const city = cityById(o.city).l;
   if (!rng(s).chance(relocP(s, p, oid, salary))) {
     p.relocNo = s.day;
     p.morale = Math.max(1, p.morale - 2);
     logCareer(s, p, "no", `Turned down a move to ${city} for ${fmt$(salary)}`);
-    return `${firstName(p)} doesn't want to move to ${city}${salary < fairOffer(s, p, oid) ? " for that money" : ": their life is where they are"}.`;
+    return tr("{{v0}} doesn't want to move to {{city}}{{v2}}.", { v0: firstName(p), city, v2: salary < fairOffer(s, p, oid) ? tr(" for that money") : tr(": their life is where they are") });
   }
   const was = p.salary, from = livesIn(s, p);
   spend(s, "Recruiting|Relocation", cost, `${p.name} relocates to ${city}`);
@@ -86,8 +87,8 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
   if (p.mode === "remote") p.mode = "onsite";
   p.morale = Math.min(100, p.morale + 4);
   logCareer(s, p, "office", `Relocated${from ? ` from ${cityById(from).l}` : ""} to ${city}`, was);
-  feed(s, "good", `${p.name} moves to ${city}`, `New salary ${fmt$(p.salary)}/month (was ${fmt$(was)}). Relocation package: ${fmt$(cost)}.`);
-  return `${firstName(p)} said yes: moving to ${city}.`;
+  feed(s, "good", tr("{{name}} moves to {{city}}", { name: p.name, city }), tr("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }));
+  return tr("{{v0}} said yes: moving to {{city}}.", { v0: firstName(p), city });
 }
 
 /** You live where your home is: you can only sit in an office in that city. Fix it if offices or homes changed. */
@@ -100,7 +101,7 @@ export function founderSeat(s: GameState) {
   const near = s.offices.find((x) => x.city === home);
   if (near) { me.office = near.id; return; }
   me.mode = "remote"; s.meAutoRemote = true;
-  feed(s, "", "You work from home", `You live in ${cityById(home).l} and none of your offices is there. To work in an office, open one in ${cityById(home).l} or rent a home in a city where you have one (Personal → Home).`);
+  feed(s, "", tr("You work from home"), tr("You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).", { l: cityById(home).l, v1: cityById(home).l }));
 }
 
 /** Everyone at one office moves to another in the same country. Same city: they just change desks.
@@ -120,8 +121,8 @@ export function movePlan(s: GameState, from: string, to: string) {
 export function moveEveryone(s: GameState, from: string, to: string): string {
   const pl = movePlan(s, from, to);
   if (!pl) return "";
-  if (cityById(pl.a.city).cc !== cityById(pl.b.city).cc) return "Pick an office in the same country.";
-  if (pl.b.sublet?.whole) return `${pl.b.name} is let to ${pl.b.sublet.who}.`;
+  if (cityById(pl.a.city).cc !== cityById(pl.b.city).cc) return tr("Pick an office in the same country.");
+  if (pl.b.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: pl.b.name, who: pl.b.sublet.who });
   let moved = 0, yes = 0, no = 0, full = 0, broke = 0, founder = false;
   for (const r of pl.rows) {
     const p = r.p;
@@ -134,5 +135,5 @@ export function moveEveryone(s: GameState, from: string, to: string): string {
   }
   const parts = [moved && `${moved} moved desks`, yes && `${yes} agreed to relocate`, no && `${no} said no or were asked too recently and stay`, full && `${full} didn't fit (${pl.b.name} is full)`, broke && `${broke} couldn't be paid a relocation`, founder && `you'd need a home in ${cityById(pl.b.city).l} first`].filter(Boolean);
   const left = s.people.filter((p) => (p.office ?? s.hq) === from).length;
-  return `To ${pl.b.name}: ${parts.join(", ") || "nobody to move"}.${left ? "" : ` ${pl.a.name} is empty now: rent it out, sublet it or leave it.`}`;
+  return tr("To {{name}}: {{v1}}.{{v2}}", { name: pl.b.name, v1: parts.join(", ") || tr("nobody to move"), v2: left ? "" : tr(" {{name}} is empty now: rent it out, sublet it or leave it.", { name: pl.a.name }) });
 }

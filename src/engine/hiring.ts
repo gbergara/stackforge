@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
 import { ceoArrives, isCLevel } from "./exec";
@@ -24,11 +25,11 @@ import { cityById } from "./data/offices";
 import { LV_MIN } from "./data/people";
 
 export function hireBlock(s: GameState, mode: "onsite" | "hybrid" | "remote" = "onsite"): string {
-  if (s.employment) return `You work full time for ${s.employment.client}. Quit before building a team.`;
-  if (!s.company) return "Register a company first (Company screen).";
-  if (s.company.form === "sole") return "A sole proprietor can't hire. Convert to a limited company.";
-  if (!s.bank) return "Open a business bank account first.";
-  if (desksUsedAll(s) + deskNeed(mode) > capacity(s) + 1e-9) return mode === "remote" ? "" : !s.offices.length ? "There's no room at home. Hire remote, or rent coworking desks or an office (Company → Offices)." : "Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote." + (s.offices.some((o) => o.sublet) ? ` You sublet ${s.offices.reduce((n, o) => n + (o.sublet?.desks ?? 0), 0)} desks: you can end that on Team → Hiring.` : "");
+  if (s.employment) return tr("You work full time for {{client}}. Quit before building a team.", { client: s.employment.client });
+  if (!s.company) return tr("Register a company first (Company screen).");
+  if (s.company.form === "sole") return tr("A sole proprietor can't hire. Convert to a limited company.");
+  if (!s.bank) return tr("Open a business bank account first.");
+  if (desksUsedAll(s) + deskNeed(mode) > capacity(s) + 1e-9) return mode === "remote" ? "" : !s.offices.length ? tr("There's no room at home. Hire remote, or rent coworking desks or an office (Company → Offices).") : "Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote." + (s.offices.some((o) => o.sublet) ? ` You sublet ${s.offices.reduce((n, o) => n + (o.sublet?.desks ?? 0), 0)} desks: you can end that on Team → Hiring.` : "");
   return "";
 }
 
@@ -81,27 +82,27 @@ export function postJob(s: GameState, o: { /** openings (1–20) */ count?: numb
   if (why) return why;
   // one CTO, one CFO…: a top title can't be hired twice (open posts count too)
   if (o.mgr && o.lvl >= 5) { const top = mgrTitle(o.role, 5), who = s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === top);
-    if (who) return `You already have a ${top}: ${who.name}.`; if (s.jobs.some((j) => j.mgr && j.lvl >= 5 && mgrTitle(j.role, 5) === top)) return `You're already hiring a ${top}.`; }
+    if (who) return tr("You already have a {{top}}: {{name}}.", { top, name: who.name }); if (s.jobs.some((j) => j.mgr && j.lvl >= 5 && mgrTitle(j.role, 5) === top)) return tr("You're already hiring a {{top}}.", { top }); }
   const n = o.mgr && (o.lvl ?? 0) >= 5 ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CTO, one CFO…
   const ch = CHANNELS.find((c) => c[0] === o.chan);
-  if (!ch) return "Pick a channel.";
-  if (o.chan === "inhouse" && !deptCap(s, "people").cap) return "You have no recruiter to source this. Hire one, or post on a job board.";
+  if (!ch) return tr("Pick a channel.");
+  if (o.chan === "inhouse" && !deptCap(s, "people").cap) return tr("You have no recruiter to source this. Hire one, or post on a job board.");
   const floor = Math.max(50, Math.round((jobMarket(s, o) * 0.4) / 50) * 50);
-  if (!(o.sal >= floor)) return `Set a monthly salary of at least ${fmt$(floor)} (40% of the market here).`;
+  if (!(o.sal >= floor)) return tr("Set a monthly salary of at least {{v0}} (40% of the market here).", { v0: fmt$(floor) });
   if (o.from && o.remote === "onsite") o = { ...o, from: undefined };
   // [M88] on-site and hybrid posts hire for a given office (its city's people and pay); remote posts don't need one
   if (o.remote === "remote" || !s.offices.some((x) => x.id === (o.office ?? s.hq))) o = { ...o, office: o.remote === "remote" ? undefined : o.office };
-  else { const of = s.offices.find((x) => x.id === (o.office ?? s.hq))!; if (of.sublet?.whole) return `${of.name} is let to ${of.sublet.who}.`; }
+  else { const of = s.offices.find((x) => x.id === (o.office ?? s.hq))!; if (of.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: of.name, who: of.sublet.who }); }
   // [M119] an on-site or hybrid post needs a free desk in its office (people there + posts already hiring for it)
   if (o.remote !== "remote" && s.offices.length) {
     const want = s.offices.find((x) => x.id === (o.office ?? s.hq)), room = officesWithRoom(s, o.remote);
     if (!want || roomIn(s, want) < deskNeed(o.remote) * (o.auto ? 1 : n) - 1e-9) {
       if (o.auto && room.length) o = { ...o, office: room[0].id };
       else if (o.auto) o = { ...o, remote: "remote", office: undefined };
-      else return room.length ? `${want?.name ?? "That office"} is full (counting the posts already hiring for it). Pick ${room.map((x) => x.name).join(" or ")}, or post it remote.` : "No office has a free desk (counting the posts already hiring). Lease more desks, or post it remote.";
+      else return room.length ? tr("{{v0}} is full (counting the posts already hiring for it). Pick {{v1}}, or post it remote.", { v0: want?.name ?? tr("That office"), v1: room.map((x) => x.name).join(" or ") }) : tr("No office has a free desk (counting the posts already hiring). Lease more desks, or post it remote.");
     }
   }
-  if (s.cash < ch[2]) return "Not enough cash to post this.";
+  if (s.cash < ch[2]) return tr("Not enough cash to post this.");
   spend(s, "Recruiting|Job posts", ch[2], `Job post: ${postTitle(o.role, o.lvl, o.mgr)}`);
   if (!(o.mgr && o.lvl >= 3)) o = { ...o, mgr: undefined };
   const brief = o.brief && deptCap(s, "people").cap ? { minSk: clamp(Math.round(o.brief.minSk), 0, 100), maxSal: Math.max(o.sal, Math.round(o.brief.maxSal)), day: s.day, modes: o.brief.modes?.length ? [...new Set([o.remote, ...o.brief.modes])] : [o.remote] } : undefined;
@@ -177,7 +178,7 @@ export function briefTick(s: GameState) {
       if (mgr) {
         const desk = ok.mode === "remote" || freeDesks(s, j) >= deskNeed(ok.mode) - 1e-9, budget = hiringCeiling(s, j) > 0;
         if (!desk || !budget) {
-          if (!b.held) { b.held = true; feed(s, "", `${first} is holding the ${postTitle(j.role, j.lvl, j.mgr)} hire`, `${ok.a.name} fits (skill about ${Math.round(ok.est)}, ${fmt$(ok.ask)}/month), but ${!desk ? `there's no free desk at ${s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? "the office"}: lease more desks or allow remote on the post` : `${s.teams.find((t) => t.id === j.team)?.name ?? "the team"}'s salary budget is used up: raise it in Finance → Budget`}. ${first} will hire once that's sorted.`); }
+          if (!b.held) { b.held = true; feed(s, "", tr("{{first}} is holding the {{v1}} hire", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), tr("{{name}} fits (skill about {{v1}}, {{v2}}/month), but {{v3}}. {{first}} will hire once that's sorted.", { name: ok.a.name, v1: Math.round(ok.est), v2: fmt$(ok.ask), v3: !desk ? tr("there's no free desk at {{v0}}: lease more desks or allow remote on the post", { v0: s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? tr("the office") }) : tr("{{v0}}'s salary budget is used up: raise it in Finance → Budget", { v0: s.teams.find((t) => t.id === j.team)?.name ?? tr("the team") }), first })); }
           break;
         }
         b.held = undefined;
@@ -191,16 +192,16 @@ export function briefTick(s: GameState) {
       if (msg === "") hired.push(`${ok.a.name} (skill ≈ ${Math.round(ok.est)}, ${fmt$(paid)}/mo)`);
       else if (msg) feed(s, "", `${first}: ${msg}`, "");
     }
-    if (hired.length) feed(s, "good", `${first} hired ${hired.length === 1 ? hired[0].split(" (")[0] : `${hired.length} people`}`, `For the ${postTitle(j.role, j.lvl, j.mgr)} job ${mgr ? "(delegated hiring)" : "you handed over"}: ${hired.join(", ")}. Bar: ${b.minSk}, ceiling ${fmt$(b.maxSal)}/month.`);
+    if (hired.length) feed(s, "good", `${first} hired ${hired.length === 1 ? hired[0].split(" (")[0] : `${hired.length} people`}`, tr("For the {{v0}} job {{v1}}: {{v2}}. Bar: {{minSk}}, ceiling {{v4}}/month.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: mgr ? tr("(delegated hiring)") : tr("you handed over"), v2: hired.join(", "), minSk: b.minSk, v4: fmt$(b.maxSal) }));
     for (const x of fit.filter((y) => y.ask > b.maxSal && !y.a.flagged && !mgr).slice(0, 1)) { // managers stay inside the ceiling
       x.a.flagged = true;
-      feed(s, "decision", `${first} asks about ${x.a.name}`, `Strong for the ${postTitle(j.role, j.lvl, j.mgr)} job: skill about ${Math.round(x.est)} by ${first}'s read (your bar: ${b.minSk}), but wants ${fmt$(x.ask)}/month, above your maximum of ${fmt$(b.maxSal)}.`,
-        [{ label: `Offer ${fmt$(x.ask)}, ${x.mode}`, action: { t: "hire", job: j.id, app: x.a.id, salary: x.ask, mode: x.mode } }, { label: "No, stay within budget", action: { t: "noop" } }]);
+      feed(s, "decision", tr("{{first}} asks about {{name}}", { first, name: x.a.name }), tr("Strong for the {{v0}} job: skill about {{v1}} by {{first}}'s read (your bar: {{minSk}}), but wants {{v4}}/month, above your maximum of {{v5}}.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: Math.round(x.est), first, minSk: b.minSk, v4: fmt$(x.ask), v5: fmt$(b.maxSal) }),
+        [{ label: tr("Offer {{v0}}, {{mode}}", { v0: fmt$(x.ask), mode: x.mode }), action: { t: "hire", job: j.id, app: x.a.id, salary: x.ask, mode: x.mode } }, { label: tr("No, stay within budget"), action: { t: "noop" } }]);
     }
     if (!fit.length && !b.told && s.day - b.day > 45) {
       b.told = true;
       const best = seen.sort((x, y) => y.est - x.est)[0];
-      feed(s, "", `${first}: no match yet for ${postTitle(j.role, j.lvl, j.mgr)}`, `${seen.length} interviewed in ${s.day - b.day} days${best ? `; the strongest was about ${Math.round(best.est)} against your bar of ${b.minSk}` : ""}. Lower the bar, raise the salary, or wait.`);
+      feed(s, "", tr("{{first}}: no match yet for {{v1}}", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), tr("{{length}} interviewed in {{v1}} days{{v2}}. Lower the bar, raise the salary, or wait.", { length: seen.length, v1: s.day - b.day, v2: best ? tr("; the strongest was about {{v0}} against your bar of {{minSk}}", { v0: Math.round(best.est), minSk: b.minSk }) : "" }));
     }
   }
 }
@@ -251,7 +252,7 @@ export function inboundTick(s: GameState) {
       : r.pick(["Saw your products and wants to join.", "Heard about you from a client.", "Leaving a big company, wants a smaller one.", "Moving to Barcelona soon."]);
     const it: Inbound = { ...a, role, intern, exp: s.day + 21, arr: s.day, note };
     s.inbound.push(it);
-    feed(s, "", intern ? `${a.name} asked for an internship` : `${a.name} wants to work with you`, `${intern ? "Intern" : LV[lvl]} ${roleOf(role).l}, asks ${fmt$(a.ask)}/month. See Team → Hiring.`);
+    feed(s, "", intern ? tr("{{name}} asked for an internship", { name: a.name }) : tr("{{name}} wants to work with you", { name: a.name }), tr("{{v0}} {{l}}, asks {{v2}}/month. See Team → Hiring.", { v0: intern ? tr("Intern") : LV[lvl], l: roleOf(role).l, v2: fmt$(a.ask) }));
   }
 }
 export function interviewInbound(s: GameState, id: string) {
@@ -282,7 +283,7 @@ export function hireInbound(s: GameState, id: string, team: string, salary?: num
   if (t && !cl) t.members.push(p.id);
   equipNewHire(s, p);
   s.inbound = s.inbound.filter((x) => x !== a);
-  feed(s, "good", a.back ? `${a.name} is back` : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? "Six months to show what they can do. Watch how fast they learn." : `Welcome aboard.${t ? "" : " Put them on a team."}`);
+  feed(s, "good", a.back ? tr("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? tr("Six months to show what they can do. Watch how fast they learn.") : tr("Welcome aboard.{{v0}}", { v0: t ? "" : tr(" Put them on a team.") }));
   return "";
 }
 /** Internships end after six months with a decision. */
@@ -290,8 +291,8 @@ export function internTick(s: GameState) {
   for (const p of s.people) if (p.internUntil != null && s.day === p.internUntil) {
     const g = Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
     const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, (p.potential ?? 1)))) / 100) * 100;
-    feed(s, "decision", `${p.name}'s internship is over`, `They gained ${g.toFixed(1)} skill points in six months (learning speed ×${(p.potential ?? 1).toFixed(2)} from potential). Offer them a junior job at ${fmt$(offer)}/month?`,
-      [{ label: `Offer a job (${fmt$(offer)})`, action: { t: "keepIntern", id: p.id, salary: offer } }, { label: "Let them go", action: { t: "letGo", id: p.id } }]);
+    feed(s, "decision", tr("{{name}}'s internship is over", { name: p.name }), tr("They gained {{v0}} skill points in six months (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month?", { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer) }),
+      [{ label: tr("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } }, { label: tr("Let them go"), action: { t: "letGo", id: p.id } }]);
   }
 }
 export function keepIntern(s: GameState, id: string, salary: number) {
@@ -303,7 +304,7 @@ export function keepIntern(s: GameState, id: string, salary: number) {
   logCareer(s, p, "intern", "Internship turned into a permanent job", wasI);
   p.hired = s.day - 90; // no second probation
   p.morale = Math.min(100, p.morale + 15);
-  feed(s, "good", `${p.name} accepted a permanent job`, "From intern to employee.");
+  feed(s, "good", tr("{{name}} accepted a permanent job", { name: p.name }), tr("From intern to employee."));
 }
 
 export const defaultTp = (a: { techs: string[]; sk: Sk; tp?: Record<string, number> }) => a.tp ?? Object.fromEntries(a.techs.map((t, i) => [t, Math.round(Math.max(20, Math.max(...a.sk) * (i ? 0.75 : 0.95)))]));
@@ -357,10 +358,10 @@ export function acceptP(s: GameState, a: Applicant, sal: number, remote: JobPost
 function declined(a: Applicant, sal: number, drop: () => void): string {
   // a "no" to an offer at or above their number still means they want more than you offered
   const want = Math.max(Math.ceil((a.ask * (a.cmp ?? 1) * 1.04) / 100) * 100, Math.ceil((sal * 1.05) / 100) * 100);
-  if (a.iv && want > sal * 1.25) { a.counter = Math.ceil(sal * 1.1 / 50) * 50; return `${a.name.split(" ")[0]} turned down ${fmt$(sal)}, but would sign for ${fmt$(a.counter)}.`; }
-  if (!a.counter && want <= sal * 1.25) { a.counter = want; return `${a.name.split(" ")[0]} turned down ${fmt$(sal)}, but would sign for ${fmt$(want)}.`; }
+  if (a.iv && want > sal * 1.25) { a.counter = Math.ceil(sal * 1.1 / 50) * 50; return tr("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(a.counter) }); }
+  if (!a.counter && want <= sal * 1.25) { a.counter = want; return tr("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(want) }); }
   drop();
-  return `${a.name.split(" ")[0]} declined and took another job.`;
+  return tr("{{v0}} declined and took another job.", { v0: a.name.split(" ")[0] });
 }
 export function makeOfferTo(s: GameState, jobId: string, appId: string, salary?: number, mode?: JobPost["remote"], eng?: Eng, provider?: string): string {
   const r = rng(s);
@@ -372,7 +373,7 @@ export function makeOfferTo(s: GameState, jobId: string, appId: string, salary?:
   const sal = Math.round(salary ?? j.sal);
   // a floor relative to the market where they'd work (a sanity check, not a legal minimum wage): 40% of the median
   const floor = Math.max(50, Math.round((jobMarket(s, { ...j, from: j.remote === "remote" ? a.cc : j.from }) * 0.4) / 50) * 50);
-  if (!(sal >= floor)) return `Offer at least ${fmt$(floor)} a month.`;
+  if (!(sal >= floor)) return tr("Offer at least {{v0}} a month.", { v0: fmt$(floor) });
   // [M123] the legal way you take them on: employee (needs your entity there), EOR, contractor or freelancer
   const of = s.offices.find((o) => o.id === j.office) ?? s.offices.find((o) => o.id === s.hq), offCc = of ? cityById(of.city).cc : undefined;
   const opts = engOptions(s, a.cc, j.remote, sal, offCc);
@@ -397,7 +398,7 @@ export function makeOfferTo(s: GameState, jobId: string, appId: string, salary?:
   // [M119] a post for several people stays open until the last one is filled
   const left = (j0.count ?? 1) - 1;
   if (left > 0) { j0.count = left > 1 ? left : undefined; j0.apps = j0.apps.filter((x) => x !== a); } else s.jobs = s.jobs.filter((x) => x !== j0);
-  feed(s, "good", `${a.name} accepted your offer`, `${left > 0 ? `${left} more to hire on this post. ` : ""}Joining ${t ? t.name : "the company"} as ${LV[p.level]} ${roleOf(j.role).l} from ${CNAME[a.cc]}, ${MODE_L[j.remote]}${p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : ""}.${t ? "" : " Put them on a team so they have work."}`);
+  feed(s, "good", tr("{{name}} accepted your offer", { name: a.name }), tr("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? tr("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : tr("the company"), v2: LV[p.level], l: roleOf(j.role).l, v4: CNAME[a.cc], v5: MODE_L[j.remote], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : tr(" Put them on a team so they have work.") }));
   return "";
 }
 export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;

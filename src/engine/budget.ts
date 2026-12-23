@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { isCLevel } from "./exec";
 import { suggestedBudget } from "./payreview";
 import { backOfficeLead } from "./leadership";
@@ -24,8 +25,8 @@ export function budgetLines(s: GameState): string[] {
   return [...out, ...FIXED];
 }
 export function lineLabel(s: GameState, k: string) {
-  if (k.startsWith("team:")) return `${s.teams.find((t) => "team:" + t.id === k)?.name ?? "Old team"} · salaries`;
-  return k === "unassigned" ? "No team · salaries" : k === "leadership" ? "Leadership (C-levels) · salaries" : k;
+  if (k.startsWith("team:")) return tr("{{v0}} · salaries", { v0: s.teams.find((t) => "team:" + t.id === k)?.name ?? tr("Old team") });
+  return k === "unassigned" ? tr("No team · salaries") : k === "leadership" ? tr("Leadership (C-levels) · salaries") : tr(k);
 }
 /** Which line an expense category belongs to; null for what you don't budget (taxes, your living costs). */
 export function lineOfCat(s: GameState, cat: string): string | null {
@@ -136,7 +137,7 @@ export function setBudget(s: GameState, lines: Record<string, number>, by?: stri
   const y = dateOf(s).getFullYear(), prev = budgetNow(s), was = prev ? budgetTotal(prev) : 0;
   s.budget = { y, lines: clean, by, day: s.day, method: by ? budgetMethod(s).l : "set by you", log: prev?.y === y ? prev.log : [] };
   logBudget(s, "*", was, budgetTotal(s.budget), by ?? "You", why ?? (prev ? "Re-planned the whole budget" : `Adopted the ${y} budget`));
-  return `Budget set: ${fmt$(budgetTotal(s.budget))} a month.`;
+  return tr("Budget set: {{v0}} a month.", { v0: fmt$(budgetTotal(s.budget)) });
 }
 export function setBudgetLine(s: GameState, k: string, v: number, by = "You", why = "Edited by hand"): string {
   const b = budgetNow(s);
@@ -165,13 +166,13 @@ export function reviseBudget(s: GameState) {
     const k = "team:" + t.id, cur = b.lines[k]; if (cur == null) continue;
     const posts = s.jobs.filter((j) => j.team === t.id), postsCost = posts.reduce((a, j) => a + j.sal * (j.count ?? 1) * (1 + employerSS(s, { office: j.office, mode: j.remote })), 0);
     const need = Math.ceil((teamPayroll(s, t.id) + postsCost) / 50) * 50;
-    if (need > cur) want.push({ k, to: need, why: `payroll ${fmt$(teamPayroll(s, t.id))}${posts.length ? ` + ${posts.reduce((a, j) => a + (j.count ?? 1), 0)} open post${posts.length === 1 && (posts[0].count ?? 1) === 1 ? "" : "s"}` : ""} no longer fit` });
+    if (need > cur) want.push({ k, to: need, why: tr("payroll {{v0}}{{v1}} no longer fit", { v0: fmt$(teamPayroll(s, t.id)), v1: posts.length ? tr(" + {{v0}} open post{{v1}}", { v0: posts.reduce((a, j) => a + (j.count ?? 1), 0), v1: posts.length === 1 && (posts[0].count ?? 1) === 1 ? "" : "s" }) : "" }) });
   }
   if (last) for (const [k, v] of Object.entries(b.lines)) {
     if (k.startsWith("team:") || want.some((w) => w.k === k)) continue;
     const a = last[k] ?? 0;
-    if (a > v * 1.1 && a - v > 300) want.push({ k, to: Math.ceil((a * 1.05) / 50) * 50, why: `spent ${fmt$(a)} last month, ${Math.round((a / Math.max(1, v) - 1) * 100)}% over` });
-    else if (ms.length >= 3 && v > 500 && ms.every((m) => (m[k] ?? 0) < v * 0.6)) want.push({ k, to: Math.ceil((Math.max(...ms.map((m) => m[k] ?? 0)) * 1.1) / 50) * 50, why: "under 60% spent three months running: released" });
+    if (a > v * 1.1 && a - v > 300) want.push({ k, to: Math.ceil((a * 1.05) / 50) * 50, why: tr("spent {{v0}} last month, {{v1}}% over", { v0: fmt$(a), v1: Math.round((a / Math.max(1, v) - 1) * 100) }) });
+    else if (ms.length >= 3 && v > 500 && ms.every((m) => (m[k] ?? 0) < v * 0.6)) want.push({ k, to: Math.ceil((Math.max(...ms.map((m) => m[k] ?? 0)) * 1.1) / 50) * 50, why: tr("under 60% spent three months running: released") });
   }
   const up = want.filter((w) => w.to > (b.lines[w.k] ?? 0)).reduce((a, w) => a + w.to - (b.lines[w.k] ?? 0), 0);
   const net = mrr(s) - burn(s) - up, ok = net >= 0 || s.cash / -net >= 12;
@@ -182,8 +183,8 @@ export function reviseBudget(s: GameState) {
     setBudgetLine(s, w.k, w.to, who, w.why);
     done.push(`${lineLabel(s, w.k)} ${fmt$(from)} → ${fmt$(w.to)}`);
   }
-  if (done.length) feed(s, "", `${f} revised the budget`, `${done.slice(0, 5).join(" · ")}${done.length > 5 ? ` · and ${done.length - 5} more` : ""}. Each change and its reason is in Finance → Budget. You delegated the budget.`);
-  if (held.length) feed(s, "bad", `${f} held back budget increases`, `${held.slice(0, 4).join(", ")}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.`);
+  if (done.length) feed(s, "", tr("{{f}} revised the budget", { f }), tr("{{v0}}{{v1}}. Each change and its reason is in Finance → Budget. You delegated the budget.", { v0: done.slice(0, 5).join(" · "), v1: done.length > 5 ? tr(" · and {{v0}} more", { v0: done.length - 5 }) : "" }));
+  if (held.length) feed(s, "bad", tr("{{f}} held back budget increases", { f }), tr("{{v0}}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.", { v0: held.slice(0, 4).join(", ") }));
   return done;
 }
 
@@ -193,9 +194,9 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   if (!s.company || s.company.form === "sole") return;
   if (d.getMonth() === 0 && d.getDate() === 5 && !budgetNow(s)) {
     const p = proposeBudget(s), fl = s.delegate.budget ? financeLead(s) : null;
-    if (p && fl) { setBudget(s, p.lines, p.who); feed(s, "", `${fl.name.split(" ")[0]} set the ${y} budget`, `${fmt$(budgetTotal(p))} a month across ${Object.keys(p.lines).length} lines. You delegated the budget to the Finance team. Finance → Budget to change it.`); }
-    else if (p) feed(s, "decision", `${p.who} drafted the ${y} budget`, `${fmt$(budgetTotal(p))} a month across ${Object.keys(p.lines).length} lines (method: ${p.method}), from today's run rate${p.tier >= 2 ? " plus the hires you're recruiting" : ""}. Finance → Budget to adjust it.`,
-      [{ label: "Adopt it", action: { t: "setBudget", lines: p.lines, by: p.who } }, { label: "Not now", action: { t: "noop" } }]);
+    if (p && fl) { setBudget(s, p.lines, p.who); feed(s, "", tr("{{v0}} set the {{y}} budget", { v0: fl.name.split(" ")[0], y }), tr("{{v0}} a month across {{length}} lines. You delegated the budget to the Finance team. Finance → Budget to change it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length })); }
+    else if (p) feed(s, "decision", tr("{{who}} drafted the {{y}} budget", { who: p.who, y }), tr("{{v0}} a month across {{length}} lines (method: {{method}}), from today's run rate{{v3}}. Finance → Budget to adjust it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length, method: p.method, v3: p.tier >= 2 ? tr(" plus the hires you're recruiting") : "" }),
+      [{ label: tr("Adopt it"), action: { t: "setBudget", lines: p.lines, by: p.who } }, { label: tr("Not now"), action: { t: "noop" } }]);
   }
   const last = s.monthly[s.monthly.length - 1];
   // December closes on 1 January: check it against last year's budget, then file that year away
@@ -207,5 +208,5 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   if (!cap) return;
   const act = actualOf(s, last.books), over: string[] = [];
   for (const [k, v] of Object.entries(b.lines)) { const a = act[k] ?? 0; if (a > v * 1.1 && a - v > 300) over.push(`${lineLabel(s, k)} ${fmt$(a)} vs ${fmt$(v)} (+${v ? Math.round((a / v - 1) * 100) + "%" : "new"})`); }
-  if (over.length) feed(s, "bad", `${who}: over budget in ${last.label}`, over.slice(0, 4).join(" · ") + (over.length > 4 ? ` · and ${over.length - 4} more` : "") + ". Finance → Budget.");
+  if (over.length) feed(s, "bad", tr("{{who}}: over budget in {{label}}", { who, label: last.label }), over.slice(0, 4).join(" · ") + (over.length > 4 ? ` · and ${over.length - 4} more` : "") + ". Finance → Budget.");
 }

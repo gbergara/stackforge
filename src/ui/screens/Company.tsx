@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, perLang } from "../../i18n";
 import { AllHands } from "./AllHands";
 import { GearPic } from "../pics";
 import { StatBars, scale, type Stat } from "../statbars";
@@ -25,31 +25,31 @@ import { capacity } from "../../engine/people";
 const fundsOf = (s: import("../../engine").GameState) => (s.company ? s.cash : s.savings);
 import { informalLimit, fullCuota, plana, backBill, cuota, inspectLambda, M347 } from "../../engine/tax";
 
-const CATS: [GearCat, string][] = [["pc", "Computers"], ["mon", "Monitors"], ["desk", "Desks"], ["chair", "Chairs"], ["per", "Peripherals"]];
+const CATS: [GearCat, string][] = perLang(() => ([["pc", tr("Computers")], ["mon", tr("Monitors")], ["desk", tr("Desks")], ["chair", tr("Chairs")], ["per", tr("Peripherals")]]));
 /** [M130] Bars for a piece of gear: price within what's on sale, what it does, and the change against what the people picked use now. */
 function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat, pLo: number, pHi: number): Stat[] {
   const avg = (f: (p: Person) => number) => (ppl.length ? ppl.reduce((t, p) => t + f(p), 0) / ppl.length : 0);
-  const vs = (d: number, unit = "%") => (Math.round(d) === 0 ? "same as now" : `${d > 0 ? "+" : "−"}${Math.abs(Math.round(d))}${unit} vs now`);
-  const price: Stat = { l: "Price", v: scale(g.price * (cat === "mon" ? n : 1), pLo * 0.8, pHi * (cat === "mon" ? n : 1)), txt: fmt$(g.price * (cat === "mon" ? n : 1)), good: false, tip: "Each, against the others on sale this year" };
+  const vs = (d: number, unit = "%") => (Math.round(d) === 0 ? tr("same as now") : tr("{{v0}}{{v1}}{{unit}} vs now", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit }));
+  const price: Stat = { l: tr("Price"), v: scale(g.price * (cat === "mon" ? n : 1), pLo * 0.8, pHi * (cat === "mon" ? n : 1)), txt: fmt$(g.price * (cat === "mon" ? n : 1)), good: false, tip: tr("Each, against the others on sale this year") };
   if (cat === "pc") {
     const v = pcSpeed(s, g.id), d = (pcM(v) - avg((p) => pcM(pcSpeed(s, p.gear.pc)))) * 100;
     return [price,
-      { l: "Speed", v: Math.min(1, v / 1.5), txt: `${Math.round(v * 100)}%`, good: true, tip: "100% = a standard new machine bought this year. High-end models start above 100%; every machine drops by about half every 1.6–2 years." },
-      { l: "Output", v: scale(d, -12, 12), txt: vs(d), good: true, tip: "Work the people you picked would get done, against the machines they use now" },
-      { l: "Portable", v: g.form === "laptop" || g.form === "netbook" ? 1 : 0.05, txt: g.form === "laptop" ? "laptop" : g.form === "netbook" ? "netbook" : "desk only", good: true }];
+      { l: tr("Speed"), v: Math.min(1, v / 1.5), txt: `${Math.round(v * 100)}%`, good: true, tip: tr("100% = a standard new machine bought this year. High-end models start above 100%; every machine drops by about half every 1.6–2 years.") },
+      { l: tr("Output"), v: scale(d, -12, 12), txt: vs(d), good: true, tip: tr("Work the people you picked would get done, against the machines they use now") },
+      { l: tr("Portable"), v: g.form === "laptop" || g.form === "netbook" ? 1 : 0.05, txt: g.form === "laptop" ? "laptop" : g.form === "netbook" ? "netbook" : tr("desk only"), good: true }];
   }
   if (cat === "mon") {
     const m = (p: Person) => monMult(s, { ...p, gear: { ...p.gear, mon: g.id, monN: n } }), d = (avg(m) - avg((p) => monMult(s, p))) * 100;
     return [price,
-      { l: "Screen", v: scale((g.inch ?? 15) * Math.sqrt(n), 12, 48), txt: `${n > 1 ? `${n} × ` : ""}${g.inch}" ${g.panel}`, good: true, tip: "Screen space; CRTs show a little less than their size" },
-      { l: "Output", v: scale(avg(m), 0.94, 1.1), txt: `×${avg(m).toFixed(2)}`, good: true, tip: "More screen space, less window juggling (Czerwinski et al. 2003)" },
-      { l: "Vs now", v: scale(d, -8, 8), txt: vs(d), good: true }];
+      { l: tr("Screen"), v: scale((g.inch ?? 15) * Math.sqrt(n), 12, 48), txt: `${n > 1 ? `${n} × ` : ""}${g.inch}" ${g.panel}`, good: true, tip: tr("Screen space; CRTs show a little less than their size") },
+      { l: tr("Output"), v: scale(avg(m), 0.94, 1.1), txt: `×${avg(m).toFixed(2)}`, good: true, tip: tr("More screen space, less window juggling (Czerwinski et al. 2003)") },
+      { l: tr("Vs now"), v: scale(d, -8, 8), txt: vs(d), good: true }];
   }
   const e = g.ergo ?? 0, now = avg((p) => gearById(p.gear[cat]).ergo ?? 0), fat = (e + (g.stand ? 1 : 0)) * 3;
   return [price,
-    { l: "Ergonomics", v: e / 3, txt: `${e}/3`, good: true, tip: "Each point slows fatigue by 3% and cuts sick days (Amick et al. 2003)" },
-    { l: "Less fatigue", v: fat / 12, txt: fat ? `−${fat}%` : "none", good: true, tip: g.stand ? "Sit/stand desks take another 3% off (Pronk et al. 2012)" : "How much slower tiredness builds up" },
-    { l: "Vs now", v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true }];
+    { l: tr("Ergonomics"), v: e / 3, txt: `${e}/3`, good: true, tip: tr("Each point slows fatigue by 3% and cuts sick days (Amick et al. 2003)") },
+    { l: tr("Less fatigue"), v: fat / 12, txt: fat ? `−${fat}%` : "none", good: true, tip: g.stand ? tr("Sit/stand desks take another 3% off (Pronk et al. 2012)") : tr("How much slower tiredness builds up") },
+    { l: tr("Vs now"), v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true }];
 }
 function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
   const [cat, setCat] = useState<GearCat>("pc");

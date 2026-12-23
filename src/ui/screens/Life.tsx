@@ -54,7 +54,7 @@ export function Life({ s }: Props) {
 /* ---------------- overview ---------------- */
 function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car") => void }) {
   const debts = (s.home.loan?.bal ?? 0) + lets(s).reduce((a, p) => a + (p.loan?.bal ?? 0), 0);
-  const parts: [string, number, string][] = [["Bank account", Math.max(0, s.savings), "var(--violet)"], ["Your home", Math.max(0, homeEquity(s)), "var(--good)"], ["Properties", Math.max(0, propEquity(s)), "var(--cyan)"], ["Car", carValue(s), "var(--acc)"]];
+  const parts: [string, number, string][] = [[tr("Bank account"), Math.max(0, s.savings), "var(--violet)"], [tr("Your home"), Math.max(0, homeEquity(s)), "var(--good)"], [tr("Properties"), Math.max(0, propEquity(s)), "var(--cyan)"], [tr("Car"), carValue(s), "var(--acc)"]];
   const tot = Math.max(1, parts.reduce((a, x) => a + x[1], 0)), worth = s.savings + homeEquity(s) + carValue(s) + propEquity(s);
   const rents = lets(s).reduce((a, p) => a + propMonth(s, p).net, 0), net = income(s) - outgoings(s) + rents;
   const cur = HOMES.find((h) => h.id === s.home.id)!, car = s.car && carById(s.car.id), mine = lets(s);
@@ -114,7 +114,7 @@ function Account({ s }: { s: GameState }) {
       {s.receivables.filter((i) => !i.bad).slice(0, 4).map((i, k) => <div key={k} className="row between small"><span className="mute">{i.client}</span><span className="num">{fmt$(i.amt)} · {i.due > s.day ? `due ${shortDate(s, i.due)}` : <span className="warn">{tr("{{v0}} days late", { v0: s.day - i.due })}</span>}</span></div>)}
       <div className="dim tiny">{tr("Paid into this account when they pay.")}</div></div>}
     <div className="stack" style={{ gap: 4 }}>
-      {([[s.company ? "Pay from your business" : "", s.company ? me.salary : 0], [s.employment ? `Salary from ${s.employment.client} (net; ${fmt$(s.employment.salary * 12)} gross a year)` : "Salary", s.employment ? netPay(s.employment.salary) : 0], [cur.parents ? "Chipping in at home, phone, going out" : "Food, phone, clothes, going out", -dailyLiving(s)], ["Electricity, water, gas" + (cur.share ? " (your share)" : ""), -utilities(s)], [s.home.own ? (s.home.loan ? "Mortgage, property tax and upkeep" : "Property tax and upkeep (you own it: no rent)") + (lodgers(s) ? `, less ${fmt$(lodgers(s))} from lodgers` : "") : cur.parents ? "Rent (none)" : "Rent", -housingCost(s)], [car ? "Car running costs" : "Metro pass", -carCost(s)]] as [string, number][]).filter((x) => x[1] || x[0] === "Rent (none)").map(([l, v]) =>
+      {([[s.company ? tr("Pay from your business") : "", s.company ? me.salary : 0], [s.employment ? tr("Salary from {{client}} (net; {{v1}} gross a year)", { client: s.employment.client, v1: fmt$(s.employment.salary * 12) }) : tr("Salary"), s.employment ? netPay(s.employment.salary) : 0], [cur.parents ? tr("Chipping in at home, phone, going out") : tr("Food, phone, clothes, going out"), -dailyLiving(s)], ["Electricity, water, gas" + (cur.share ? " (your share)" : ""), -utilities(s)], [s.home.own ? (s.home.loan ? "Mortgage, property tax and upkeep" : "Property tax and upkeep (you own it: no rent)") + (lodgers(s) ? `, less ${fmt$(lodgers(s))} from lodgers` : "") : cur.parents ? tr("Rent (none)") : tr("Rent"), -housingCost(s)], [car ? tr("Car running costs") : tr("Metro pass"), -carCost(s)]] as [string, number][]).filter((x) => x[1] || x[0] === "Rent (none)").map(([l, v]) =>
         <div key={l} className="row between small"><span className="mute">{l}</span><span className="num">{sg(v)}</span></div>)}
       {lets(s).map((p) => { const m = propMonth(s, p); return <div key={p.id} className="row between small"><span className="mute">{title(label(p))}{p.tenant ? tr(" (let)") : isLet(p) ? tr(" (looking for a tenant)") : tr(" (empty)")}</span><span className="num">{sg(m.net)}</span></div>; })}
       <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><b>{tr("Every month")}</b><b className={"num " + (net >= 0 ? "good" : "bad")}>{sg(net + lets(s).reduce((a, p) => a + propMonth(s, p).net, 0))}</b></div>
@@ -134,7 +134,7 @@ function Account({ s }: { s: GameState }) {
 function Homes({ s }: { s: GameState }) {
   const mine = lets(s);
   return <>
-    <div className="row between"><h2 style={{ margin: 0 }}>{tr("Your homes")}</h2><span className="small mute">{s.home.own || mine.length ? `equity ${fmt$(homeEquity(s) + propEquity(s))}` : tr("You don't own a home yet")}</span></div>
+    <div className="row between"><h2 style={{ margin: 0 }}>{tr("Your homes")}</h2><span className="small mute">{s.home.own || mine.length ? tr("equity {{v0}}", { v0: fmt$(homeEquity(s) + propEquity(s)) }) : tr("You don't own a home yet")}</span></div>
     <div className="lfgrid"><MyHome s={s} />{mine.map((p) => <PropCard key={p.id} s={s} p={p} />)}</div>
     <Market s={s} />
     <AgentDesk s={s} kind="home" />
@@ -170,7 +170,7 @@ function MyHome({ s }: { s: GameState }) {
         <button className="btn sm primary" style={{ alignSelf: "flex-end" }} disabled={s.savings < L.bal * (1 + PREPAY_FEE)} onClick={() => dispatch({ t: "payMortgage" })}>{tr("All of it · {{v0}}", { v0: fmtK(L.bal * (1 + PREPAY_FEE)) })}</button></div>
       <span className="dim tiny">{tr("Early repayment fee {{v0}}% (Ley 5/2019). Lower payment keeps the end date; shorter term keeps the payment and saves more interest.", { v0: (PREPAY_FEE * 100).toFixed(2) })}</span></div>}
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-      {buyNow && <button className="btn sm" disabled={!buyNow.ok || s.savings < buyNow.upfront} title={buyNow.why || `20% down + ≈10% taxes and notary; ${fmt$(buyNow.pay)}/mo over 30 years`} onClick={() => dispatch({ t: "moveHome", id: s.home.id, buy: true, years: 30, down: 0.2 })}>{tr("Buy this place · {{v0}} upfront", { v0: fmtK(buyNow.upfront) })}</button>}
+      {buyNow && <button className="btn sm" disabled={!buyNow.ok || s.savings < buyNow.upfront} title={buyNow.why || tr("20% down + ≈10% taxes and notary; {{v0}}/mo over 30 years", { v0: fmt$(buyNow.pay) })} onClick={() => dispatch({ t: "moveHome", id: s.home.id, buy: true, years: 30, down: 0.2 })}>{tr("Buy this place · {{v0}} upfront", { v0: fmtK(buyNow.upfront) })}</button>}
       {!cur.parents && !s.home.own && <button className="btn sm ghost" onClick={() => dispatch({ t: "moveHome", id: "parents", buy: false })}>{tr("Move back to your parents'")}</button>}
       {s.home.own && <span className="tiny mute">{tr("To let it, move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.")}</span>}
       {s.home.own && <button className="btn sm ghost" style={{ marginLeft: "auto" }} onClick={() => setMore(!more)}>{more ? tr("Less") : tr("Value and history")}</button>}</div>
@@ -180,7 +180,7 @@ function MyHome({ s }: { s: GameState }) {
 function PropCard({ s, p }: { s: GameState; p: Property }) {
   const [armed, setArmed] = useState(""), [more, setMore] = useState(false);
   const m = propMonth(s, p), t = p.tenant, letOn = isLet(p);
-  const status: [string, string] = t?.arrears ? ["bad", `Tenant not paying · ${t.arrears} months to eviction`] : t?.out != null ? ["warn", `Tenant leaves ${shortDate(s, t.out)}`] : t ? ["good", `Let · ${fmt$(t.rent)}/mo`] : letOn ? ["info", `Looking for a tenant · ${s.day - p.vacantSince} days`] : ["", "Empty"];
+  const status: [string, string] = t?.arrears ? ["bad", tr("Tenant not paying · {{arrears}} months to eviction", { arrears: t.arrears })] : t?.out != null ? ["warn", tr("Tenant leaves {{v0}}", { v0: shortDate(s, t.out) })] : t ? ["good", tr("Let · {{v0}}/mo", { v0: fmt$(t.rent) })] : letOn ? ["info", tr("Looking for a tenant · {{v0}} days", { v0: s.day - p.vacantSince })] : ["", tr("Empty")];
   const sale = Math.round(p.value * 0.97 - (p.loan?.bal ?? 0)), mkt = Math.round((rentOf(s, p.type) * (p.fr ?? 1)) / 5) * 5;
   return <article className="lfcard">
     <div className="row" style={{ gap: 12, alignItems: "flex-start" }}><Art type={p.type} cond={p.cond} m2={p.m2} seed={p.id} />
@@ -247,14 +247,14 @@ function Market({ s }: { s: GameState }) {
           ]} />; })()}
         {m && inv ? <div className="lfbox stack" style={{ gap: 3 }}>
           <div className="row between"><b className="num" style={{ fontSize: 18 }}>{fmt$(m.price)}</b><span className="tiny mute">{l.m2 ? `${fmt$(Math.round(m.price / l.m2))}/m²` : ""}</span></div>
-          <div className="row between small"><span className="mute">To live in: {m.loan ? `${fmt$(m.pay)}/mo × ${years}y at ${(m.rate * 100).toFixed(1)}%` : "in cash"}</span><span className="num">{fmtK(m.upfront)} upfront</span></div>
-          <div className="row between small"><span className="mute">As an investment: {inv.loan ? `${fmt$(inv.pay)}/mo at ${(inv.rate * 100).toFixed(1)}%` : "in cash"}</span><span className="num">{fmtK(inv.upfront)} upfront</span></div>
-          <div className="row between small"><span className="mute">If let: ≈ {fmt$(inv.rent)}/mo · {(inv.gross * 100).toFixed(1)}% gross yield</span><span className={"num " + (inv.cash >= 0 ? "good" : "bad")} title="Rent − costs − mortgage, before tax">{sg(inv.cash)}/mo</span></div></div> : <div className="lfbox row between"><span>Rent <b className="num">{fmt$(rent)}</b>/mo</span><span className="tiny mute">agency fee one month · listed until {shortDate(s, l.expires)}</span></div>}
+          <div className="row between small"><span className="mute">{tr("To live in: {{v0}}", { v0: m.loan ? tr("{{v0}}/mo × {{years}}y at {{v2}}%", { v0: fmt$(m.pay), years, v2: (m.rate * 100).toFixed(1) }) : tr("in cash") })}</span><span className="num">{fmtK(m.upfront)} upfront</span></div>
+          <div className="row between small"><span className="mute">{tr("As an investment: {{v0}}", { v0: inv.loan ? tr("{{v0}}/mo at {{v1}}%", { v0: fmt$(inv.pay), v1: (inv.rate * 100).toFixed(1) }) : tr("in cash") })}</span><span className="num">{fmtK(inv.upfront)} upfront</span></div>
+          <div className="row between small"><span className="mute">{tr("If let: ≈ {{v0}}/mo · {{v1}}% gross yield", { v0: fmt$(inv.rent), v1: (inv.gross * 100).toFixed(1) })}</span><span className={"num " + (inv.cash >= 0 ? "good" : "bad")} title={tr("Rent − costs − mortgage, before tax")}>{sg(inv.cash)}/mo</span></div></div> : <div className="lfbox row between"><span>{tr("Rent")}{" "}<b className="num">{fmt$(rent)}</b>/mo</span><span className="tiny mute">{tr("agency fee one month · listed until {{v0}}", { v0: shortDate(s, l.expires) })}</span></div>}
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          {!l.sale ? <button className="btn sm primary" onClick={() => (own ? setAsk({ lid: l.id, buy: false }) : dispatch({ t: "moveHome", id: l.type, buy: false, lid: l.id }))}>Rent it and move in</button> : m && inv && <>
-              <button className="btn sm primary" disabled={!m.ok || short} title={m.why || (short ? `${fmtK(m.upfront - s.savings - saleNet)} short` : undefined)} onClick={() => (own ? setAsk({ lid: l.id, buy: true }) : dispatch({ t: "moveHome", id: l.type, buy: true, years, down: down / 100, lid: l.id }))}>Buy and move in</button>
-              <button className="btn sm" disabled={!inv.ok || s.savings < inv.upfront} title={inv.why || (s.savings < inv.upfront ? `You need ${fmt$(inv.upfront)}` : "It joins your homes, empty: let it, move in later, or keep it")} onClick={() => dispatch({ t: "buyToLet", type: l.type, years: Math.min(30, years), down: Math.max(0.3, down / 100), lid: l.id, use: "empty" })}>Buy as an investment</button>
-              {!m.ok && <span className="tiny warn">Income too low for the bank</span>}</>}</div>
+          {!l.sale ? <button className="btn sm primary" onClick={() => (own ? setAsk({ lid: l.id, buy: false }) : dispatch({ t: "moveHome", id: l.type, buy: false, lid: l.id }))}>{tr("Rent it and move in")}</button> : m && inv && <>
+              <button className="btn sm primary" disabled={!m.ok || short} title={m.why || (short ? tr("{{v0}} short", { v0: fmtK(m.upfront - s.savings - saleNet) }) : undefined)} onClick={() => (own ? setAsk({ lid: l.id, buy: true }) : dispatch({ t: "moveHome", id: l.type, buy: true, years, down: down / 100, lid: l.id }))}>{tr("Buy and move in")}</button>
+              <button className="btn sm" disabled={!inv.ok || s.savings < inv.upfront} title={inv.why || (s.savings < inv.upfront ? tr("You need {{v0}}", { v0: fmt$(inv.upfront) }) : tr("It joins your homes, empty: let it, move in later, or keep it"))} onClick={() => dispatch({ t: "buyToLet", type: l.type, years: Math.min(30, years), down: Math.max(0.3, down / 100), lid: l.id, use: "empty" })}>{tr("Buy as an investment")}</button>
+              {!m.ok && <span className="tiny warn">{tr("Income too low for the bank")}</span>}</>}</div>
         {ask?.lid === l.id && (() => {
           const mm = ask.buy ? mortgageFor(s, l.type, years, down / 100, l.f) : null, k = mm ? keepTest(s, mm.pay) : { ok: true, why: "" };
           const cost = mm ? mm.upfront : rent + Math.round(400 * Math.pow(1.025, year(s) - 1998));

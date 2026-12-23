@@ -13,7 +13,7 @@ import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/cate
 import { refPrice } from "../../engine/products";
 import { Chart, Pill } from "../kit";
 
-const rough = (x: number) => x > 0.6 ? "most of it" : x > 0.4 ? "about half" : x > 0.2 ? "about a quarter" : x > 0.08 ? "a small slice" : "very little";
+const rough = (x: number) => x > 0.6 ? tr("most of it") : x > 0.4 ? tr("about half") : x > 0.2 ? tr("about a quarter") : x > 0.08 ? tr("a small slice") : tr("very little");
 
 /** Product → Market: competition and why users come and go. Detail depends on who you have in marketing. */
 export function MarketView({ s, p }: { s: GameState; p: Product }) {
@@ -24,8 +24,8 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
   return <div className="grid g2" style={{ alignItems: "start" }}>
     <div className="card stack" style={{ gap: 8 }}>
       <div className="cardh"><h3>{tr("Competition · {{l}}", { l: CATS[p.cat].l })}</h3>{me && <Pill k={me.share > 0.4 ? "good" : me.share < 0.15 ? "bad" : ""}>{tier ? tr("{{v0}}% share", { v0: Math.round(me.share * 100) }) : rough(me.share)}</Pill>}</div>
-      {!rivalsIn(s, p.cat).length ? <p className="mute small">No rivals yet: the market is yours.</p> : <table className="table"><thead><tr><th>Product</th><th className="r">Users</th>{tier > 0 && <><th className="r">Rating</th><th className="r">Price</th><th className="r">Pull</th></>}<th className="r">Share</th></tr></thead>
-          <tbody>{sh.map((x) => { const rv = (s.rivals ?? []).find((y) => y.id === x.id); return <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}><td>{x.name}{x.mine ? " (yours)" : ""}</td>
+      {!rivalsIn(s, p.cat).length ? <p className="mute small">{tr("No rivals yet: the market is yours.")}</p> : <table className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th>{tier > 0 && <><th className="r">{tr("Rating")}</th><th className="r">{tr("Price")}</th><th className="r">{tr("Pull")}</th></>}<th className="r">{tr("Share")}</th></tr></thead>
+          <tbody>{sh.map((x) => { const rv = (s.rivals ?? []).find((y) => y.id === x.id); return <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}><td>{x.name}{x.mine ? tr(" (yours)") : ""}</td>
             <td className="r num">{tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}</td>
             {tier > 0 && <><td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td><td className="r num">×{(x.mine ? p.price / refPrice(p) : rv!.price).toFixed(2)}</td><td className="r num">{x.a.toFixed(1)}</td></>}
             <td className="r num">{tier ? `${Math.round(x.share * 100)}%` : x.mine ? rough(x.share) : "?"}</td></tr>; })}</tbody></table>}
@@ -38,10 +38,10 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
       {!w ? <p className="mute small">{tr("Numbers appear once the product is out.")}</p> : tier === 0 ? <p className="mute small">{tr("Hire a marketer to see where new users come from and why people leave.")}</p> : <>
         <div className="row between small"><span>{tr("New users")}</span><b className="num good">+{fmtN(w.gain)}</b></div>
         <div className="dim tiny">{tr("Market ceiling ≈ {{v0}} at your share ({{v1}}%), interest in the category {{v2}}% of normal. You have {{v3}}% of it; new users slow as it fills.", { v0: fmtN(w.M), v1: Math.round(w.share * 100), v2: Math.round(w.hype * 100), v3: Math.round((p.users / Math.max(1, w.M)) * 100) })}</div>
-        {([["Normal churn", w.base, `${(CATS[p.cat].churn * 100).toFixed(0)}% a month in this category, even for happy users`], ["Slow support", w.support, "waiting customers give up"], ["Ad load", w.ads, "more ads than normal"], [w.rating < 0 ? "Great rating (keeps people)" : "Low rating", w.rating, w.rating < 0 ? "above 4.0, fewer leave" : "below 3.0, more leave"], ["Switching to rivals", w.rivals, "better-liked rivals pull users"]] as [string, number, string][])
+        {([[tr("Normal churn"), w.base, tr("{{v0}}% a month in this category, even for happy users", { v0: (CATS[p.cat].churn * 100).toFixed(0) })], [tr("Slow support"), w.support, tr("waiting customers give up")], [tr("Ad load"), w.ads, tr("more ads than normal")], [w.rating < 0 ? tr("Great rating (keeps people)") : tr("Low rating"), w.rating, w.rating < 0 ? tr("above 4.0, fewer leave") : tr("below 3.0, more leave")], [tr("Switching to rivals"), w.rivals, tr("better-liked rivals pull users")]] as [string, number, string][])
           .filter(([, v]) => Math.abs(v) >= 0.5).map(([l, v, t]) => <div key={l} className="row between small" title={t}><span className="mute">{l} <span className="dim tiny">· {t}</span></span><b className={"num " + (v > 0 ? "bad" : "good")}>{v > 0 ? "−" : "+"}{fmtN(Math.abs(v))}</b></div>)}
         <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 4 }}><b>{tr("Net")}{" "}<span className="dim tiny" style={{ fontWeight: 400 }}>{tr("per month, averaged over the last 30 days: changes show gradually")}</span></b>{(() => { const n = Math.round(w.gain - leave); return <b className={"num " + (n > 0 ? "good" : n < 0 ? "bad" : "")}>{n > 0 ? "+" : n < 0 ? "−" : "±"}{fmtN(Math.abs(n))}</b>; })()}</div>
-        {(() => { const A = advise(s, p); return A ? <div className="stack" style={{ gap: 6 }}><b className="small">{A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? "marketing lead"})`} recommends <span className="tiny dim" style={{ fontWeight: 400 }}>{tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", { v0: confidence(A.skill), v1: Math.round(A.skill) })}</span></b>
+        {(() => { const A = advise(s, p); return A ? <div className="stack" style={{ gap: 6 }}><b className="small">{A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? tr("marketing lead")})`} recommends <span className="tiny dim" style={{ fontWeight: 400 }}>{tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", { v0: confidence(A.skill), v1: Math.round(A.skill) })}</span></b>
           {A.items.map((a, i) => <div key={i} className="alert tip"><div style={{ width: "100%" }}><p style={{ margin: 0 }}>{a.text}</p>{a.plays.length > 0 && <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>{a.plays.map((x) => { const d = x.act ? playDone(s, p, x) : null, cov = playCovered(s, p, x);
             if (cov) return <span key={x.l} className="tiny good" title={tr("Already true in your company now, so there's nothing to click")}>✓ {cov.text}{cov.go && <> · <a href="#" onClick={(e) => { e.preventDefault(); openDeep(cov.go![0], cov.go![1] ?? {}); }}>open</a></>}</span>;
             return d != null
@@ -91,7 +91,7 @@ export function Outlook({ s, cat }: { s: GameState; cat: CategoryId }) {
 export function StackAdvice({ s, cat, team, apply }: { s: GameState; cat: CategoryId; team: string; apply: (st: Record<string, string>) => void }) {
   const adv = stackAdvice(s, cat, team), eng = s.people.filter((p) => p.founder || roleOf(p.role).d === "eng").sort((a, b) => (b.track === "mgr" ? 100 : 0) + b.sk[0] - ((a.track === "mgr" ? 100 : 0) + a.sk[0]))[0];
   return <div className="alert tip"><div style={{ width: "100%" }}>
-    <div className="row between"><b>{eng && !eng.founder ? `${eng.name.split(" ")[0]} suggests` : tr("Suggested stack")}</b><button className="btn sm" onClick={() => apply(Object.fromEntries(adv.map((a) => [a.g, a.v])))}>{tr("Use this stack")}</button></div>
+    <div className="row between"><b>{eng && !eng.founder ? tr("{{v0}} suggests", { v0: eng.name.split(" ")[0] }) : tr("Suggested stack")}</b><button className="btn sm" onClick={() => apply(Object.fromEntries(adv.map((a) => [a.g, a.v])))}>{tr("Use this stack")}</button></div>
     <div className="stack small" style={{ gap: 2, marginTop: 4 }}>{adv.filter((a) => a.v !== "none").map((a) => <div key={a.g}><b>{a.l}</b> <span className="mute">· {a.why.join(", ")}</span></div>)}</div>
     <p className="dim tiny" style={{ margin: "4px 0 0" }}>{tr("Weighs speed, reliability, performance, hiring pool and running cost, what the team already knows, and research: researched tech ships fewer bugs, bleeding-edge tech more.")}</p>
   </div></div>;

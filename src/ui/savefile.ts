@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M120] Save files: the game written to a file on the player's computer (downloads capability: the player confirms
 // each file). Nothing is stored anywhere else.
 type Use = (name: string) => Promise<unknown>;
@@ -9,11 +10,11 @@ export async function downloadFile(name: string, text: string): Promise<string> 
   const d = u ? await Promise.race([u("downloads").catch(() => null), new Promise((r) => setTimeout(() => r(null), 8000))]) as { save(r: { filename: string; data: Blob }): Promise<unknown> } | null : null;
   const blob = new Blob([text], { type: "application/json" });
   if (d) {
-    try { await d.save({ filename: name, data: blob }); return "Saved to your computer."; }
-    catch (e) { const code = (e as { code?: string })?.code; if (code === "declined") return "Not saved."; if (code !== "unavailable" && code !== "not_granted") return `Couldn't save the file (${code ?? "error"}).`; }
+    try { await d.save({ filename: name, data: blob }); return tr("Saved to your computer."); }
+    catch (e) { const code = (e as { code?: string })?.code; if (code === "declined") return tr("Not saved."); if (code !== "unavailable" && code !== "not_granted") return tr("Couldn't save the file ({{v0}}).", { v0: code ?? "error" }); }
   }
-  try { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); return "Saved to your Downloads folder."; }
-  catch { return "This browser blocked the file: use Copy save instead."; }
+  try { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); return tr("Saved to your Downloads folder."); }
+  catch { return tr("This browser blocked the file: use Copy save instead."); }
 }
 
 /** [M120] In the installed desktop app the game saves itself to files in ~/Documents/Stackforge: latest.json (the

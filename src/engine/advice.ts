@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M118] Market advice you can act on. Your marketing lead reads why users come and go (the churn decomposition the
 // market keeps) and recommends moves, each with a button. The reading is only as good as the reader: each cause is
 // seen through multiplicative noise, σ = 0.8·(1 − skill/100), and the numbers they suggest (a price, an ad rate) are
@@ -25,7 +26,7 @@ export function advicePlay(s: GameState, key: string, run: () => string): string
   // some actions answer with a message on success too ("Job posted…"): it counts as done if the game changed
   const snap = () => JSON.stringify({ ...s, feed: undefined, adviceDone: undefined });
   const ids = new Set(s.jobs.map((j) => j.id)), before = snap(), r = run();
-  if (snap() === before) return r || "Nothing changed.";
+  if (snap() === before) return r || tr("Nothing changed.");
   for (const j of s.jobs) if (!ids.has(j.id)) j.src = `Market advice on ${s.products.find((q) => q.id === key.split(":")[0])?.name ?? "a product"}`;
   s.adviceDone ??= {}; s.adviceDone[key] = s.day;
   for (const [k, d] of Object.entries(s.adviceDone)) if (s.day - d > 120) delete s.adviceDone[k];
@@ -59,24 +60,24 @@ export function advise(s: GameState, p: Product): { who: Person; skill: number; 
   const items: Advice[] = [], pc = (v: number) => Math.round((v / Math.max(1e-9, leave)) * 100);
   if (net < 0 && full > 0.6) {
     const op = opportunities(s).find((o) => !s.products.some((q) => q.cat === o.cat));
-    items.push({ text: `The market is nearly full: ${Math.round(full * 100)}% of the people who'd use a product like this, at your share, already do. Growth now means a new product or buying one.`,
+    items.push({ text: tr("The market is nearly full: {{v0}}% of the people who'd use a product like this, at your share, already do. Growth now means a new product or buying one.", { v0: Math.round(full * 100) }),
       plays: [...(op ? [{ l: `Start a ${CATS[op.cat].l.toLowerCase()}`, go: ["products", {}] } as Play] : []), { l: "Companies for sale", go: ["world", { world: "buy" }] }] });
   }
-  if (w.hype < 0.9) items.push({ text: `Interest in ${CATS[p.cat].l.toLowerCase()}s is past its peak (${Math.round(w.hype * 100)}% of normal). Milk it: keep it running, stop investing in features.`,
+  if (w.hype < 0.9) items.push({ text: tr("Interest in {{v0}}s is past its peak ({{v1}}% of normal). Milk it: keep it running, stop investing in features.", { v0: CATS[p.cat].l.toLowerCase(), v1: Math.round(w.hype * 100) }),
     plays: [{ k: "freeze", l: `Freeze development on ${p.name}`, act: { t: "freeze", id: p.id, on: true } as never }] });
-  if (sup > leave * 0.2) items.push({ text: `Slow support drives about ${pc(sup)}% of the people who leave. Another support person is the cheapest growth you can buy.`, plays: [...hi("support", "Support"), { l: "Post a support job", act: job("support"), k: "job-support" }, { l: "Give a team the support duty", go: ["team", { team: "teams" }] }] });
-  if (ads > leave * 0.2 && p.model === "ads") { const r = Math.max(0.01, Math.round(num("ad", bestAdRate(p)) * 100) / 100); items.push({ text: `The ad load drives about ${pc(ads)}% of leavers. Each user is worth most over their stay at about ${fmt$(r)} a month.`, plays: [{ k: "adrate", l: `Set the ad rate to ${fmt$(r)}`, act: { t: "price", id: p.id, price: r } as never }] }); }
+  if (sup > leave * 0.2) items.push({ text: tr("Slow support drives about {{v0}}% of the people who leave. Another support person is the cheapest growth you can buy.", { v0: pc(sup) }), plays: [...hi("support", "Support"), { l: "Post a support job", act: job("support"), k: "job-support" }, { l: "Give a team the support duty", go: ["team", { team: "teams" }] }] });
+  if (ads > leave * 0.2 && p.model === "ads") { const r = Math.max(0.01, Math.round(num("ad", bestAdRate(p)) * 100) / 100); items.push({ text: tr("The ad load drives about {{v0}}% of leavers. Each user is worth most over their stay at about {{v1}} a month.", { v0: pc(ads), v1: fmt$(r) }), plays: [{ k: "adrate", l: `Set the ad rate to ${fmt$(r)}`, act: { t: "price", id: p.id, price: r } as never }] }); }
   if (riv > leave * 0.2 && top) {
     const rv = rivalsIn(s, p.cat).find((x) => x.id === top.id), match = Math.round(num("match", Math.min(p.price, (rv?.price ?? 1) * refPrice(p))) * 100) / 100;
-    items.push({ text: `${top.name} is pulling your users away (${Math.round(top.share * 100)}% of the market vs your ${Math.round((me?.share ?? 0) * 100)}%). Match their price, or ship what makes yours better.`,
+    items.push({ text: tr("{{name}} is pulling your users away ({{v1}}% of the market vs your {{v2}}%). Match their price, or ship what makes yours better.", { name: top.name, v1: Math.round(top.share * 100), v2: Math.round((me?.share ?? 0) * 100) }),
       plays: [...(match < p.price * 0.97 ? [{ k: "match", l: `Price ${p.name} at ${fmt$(match)}`, act: { t: "price", id: p.id, price: match } as never } as Play] : []), ...(fz ? [] : [{ k: "features", l: "Features first (70%)", act: { t: "priorities", id: p.id, features: 0.7, bugs: 0.2, debt: 0.1 } as never } as Play]), ...hi("build", "Development"), ...hi("sales", "Sales")] });
   }
-  if (rat > leave * 0.2) items.push({ text: `The rating (${(p.rating || 3).toFixed(1)}★) drives about ${pc(rat)}% of leavers. ${fz ? " Development is frozen, so bugs stay: faster support softens it, or resume development." : " Fix what annoys people before adding more."}`, plays: fz ? [...hi("support", "Support"), { k: "unfreeze", l: `Resume development on ${p.name}`, act: { t: "freeze", id: p.id, on: false } as never }] : [{ k: "bugs", l: "Bugs first (50%)", act: { t: "priorities", id: p.id, bugs: 0.5, features: 0.4, debt: 0.1 } as never }, ...hi("build", "Development"), { k: "job-qa", l: "Post a QA job", act: job("qa") }] });
+  if (rat > leave * 0.2) items.push({ text: tr("The rating ({{v0}}★) drives about {{v1}}% of leavers. {{v2}}", { v0: (p.rating || 3).toFixed(1), v1: pc(rat), v2: fz ? tr(" Development is frozen, so bugs stay: faster support softens it, or resume development.") : tr(" Fix what annoys people before adding more.") }), plays: fz ? [...hi("support", "Support"), { k: "unfreeze", l: `Resume development on ${p.name}`, act: { t: "freeze", id: p.id, on: false } as never }] : [{ k: "bugs", l: "Bugs first (50%)", act: { t: "priorities", id: p.id, bugs: 0.5, features: 0.4, debt: 0.1 } as never }, ...hi("build", "Development"), { k: "job-qa", l: "Post a QA job", act: job("qa") }] });
   const m = p.gtmAvg?.marketing ?? 0, r1 = 1 + adbudg(m, 0, 4, 1.4, 0.6), r2 = 1 + adbudg(m + 0.8, 0, 4, 1.4, 0.6);
-  if (r2 / r1 > 1.08 && full < 0.6) items.push({ text: `Marketing multiplies how many people hear of ${p.name} by ×${r1.toFixed(1)}; one more marketer would take it to ≈×${r2.toFixed(1)}.`, plays: [...hi("marketing", "Marketing"), { k: "job-marketer", l: "Post a marketer job", act: job("marketer") }] });
+  if (r2 / r1 > 1.08 && full < 0.6) items.push({ text: tr("Marketing multiplies how many people hear of {{name}} by ×{{v1}}; one more marketer would take it to ≈×{{v2}}.", { name: p.name, v1: r1.toFixed(1), v2: r2.toFixed(1) }), plays: [...hi("marketing", "Marketing"), { k: "job-marketer", l: "Post a marketer job", act: job("marketer") }] });
   const ref = refPrice(p);
-  if (p.model !== "ads" && p.price < ref * 0.75) { const to = Math.round(num("raise", ref * 0.9)); items.push({ text: `At ${fmt$(p.price)} you charge well under the market (≈${fmt$(Math.round(ref))}).`, plays: [{ k: "raise", l: `Price at ${fmt$(to)}`, act: { t: "price", id: p.id, price: to } as never }] }); }
-  if (!items.length) items.push({ text: net >= 0 ? `Healthy: about ${Math.round(w.gain)} people join a month and ${Math.round(w.base + w.support + w.ads + w.rating + w.rivals)} leave. Keep the rating up and the market grows with you.` : `Normal churn: even happy users drift away. Nothing to fix right now.`, plays: [] });
+  if (p.model !== "ads" && p.price < ref * 0.75) { const to = Math.round(num("raise", ref * 0.9)); items.push({ text: tr("At {{v0}} you charge well under the market (≈{{v1}}).", { v0: fmt$(p.price), v1: fmt$(Math.round(ref)) }), plays: [{ k: "raise", l: `Price at ${fmt$(to)}`, act: { t: "price", id: p.id, price: to } as never }] }); }
+  if (!items.length) items.push({ text: net >= 0 ? tr("Healthy: about {{v0}} people join a month and {{v1}} leave. Keep the rating up and the market grows with you.", { v0: Math.round(w.gain), v1: Math.round(w.base + w.support + w.ads + w.rating + w.rivals) }) : tr("Normal churn: even happy users drift away. Nothing to fix right now."), plays: [] });
   for (const it of items) it.plays = withTeam(it.plays);
   return { who: ad.p, skill: k, items };
 }
@@ -86,16 +87,16 @@ export function advise(s: GameState, p: Product): { who: Person; skill: number; 
 export function playCovered(s: GameState, p: Product, x: Play): { text: string; go?: [string, Record<string, string>?] } | null {
   const a = x.act as { t?: string; role?: string; price?: number; bugs?: number; features?: number } | undefined;
   if (!a) return null;
-  if (a.t === "prodFocus") { const d = x.act as unknown as { duty: "build" | "support" | "marketing" | "sales"; v: number }; if (((p.focus ?? {})[d.duty] ?? 1) >= d.v) return { text: `${p.name}: ${d.duty === "build" ? "development" : d.duty} priority is already High` }; }
-  if (a.t === "freeze" && (x.act as unknown as { on: boolean }).on && p.frozen != null) return { text: `Development on ${p.name} is frozen since ${dateStr(s, p.frozen)}` };
-  if (a.t === "price" && a.price != null && Math.abs(p.price - a.price) <= Math.max(0.01, a.price * 0.03)) return { text: `${p.name} is already at ${fmt$(p.price)}` };
-  if (a.t === "priorities" && a.bugs != null && Math.abs(p.priorities.bugs - a.bugs) < 0.05 && Math.abs(p.priorities.features - (a.features ?? 0)) < 0.05) return { text: "Those priorities are already set" };
+  if (a.t === "prodFocus") { const d = x.act as unknown as { duty: "build" | "support" | "marketing" | "sales"; v: number }; if (((p.focus ?? {})[d.duty] ?? 1) >= d.v) return { text: tr("{{name}}: {{v1}} priority is already High", { name: p.name, v1: d.duty === "build" ? "development" : d.duty }) }; }
+  if (a.t === "freeze" && (x.act as unknown as { on: boolean }).on && p.frozen != null) return { text: tr("Development on {{name}} is frozen since {{v1}}", { name: p.name, v1: dateStr(s, p.frozen) }) };
+  if (a.t === "price" && a.price != null && Math.abs(p.price - a.price) <= Math.max(0.01, a.price * 0.03)) return { text: tr("{{name}} is already at {{v1}}", { name: p.name, v1: fmt$(p.price) }) };
+  if (a.t === "priorities" && a.bugs != null && Math.abs(p.priorities.bugs - a.bugs) < 0.05 && Math.abs(p.priorities.features - (a.features ?? 0)) < 0.05) return { text: tr("Those priorities are already set") };
   if (a.t === "postJob" && a.role) {
     const role = roleOf(a.role as RoleId).l.toLowerCase();
     const open = (s.jobs ?? []).filter((j) => j.role === a.role);
-    if (open.length) { const n = open.reduce((q, j) => q + j.apps.length, 0); return { text: `${open.length === 1 ? "A" : open.length} ${role} post${open.length === 1 ? " is" : "s are"} open (${n} applicant${n === 1 ? "" : "s"}); hire from it`, go: ["team", { team: "hiring" }] }; }
+    if (open.length) { const n = open.reduce((q, j) => q + j.apps.length, 0); return { text: tr("{{v0}} {{role}} post{{v2}} open ({{n}} applicant{{v4}}); hire from it", { v0: open.length === 1 ? "A" : open.length, role, v2: open.length === 1 ? " is" : tr("s are"), n, v4: n === 1 ? "" : "s" }), go: ["team", { team: "hiring" }] }; }
     const fresh = s.people.filter((q) => q.role === a.role && s.day - q.hired < 60).sort((q, r) => r.hired - q.hired)[0];
-    if (fresh) return { text: `${fresh.name} joined as ${role} ${s.day - fresh.hired} days ago; the numbers catch up as they settle in`, go: ["team", { team: "people" }] };
+    if (fresh) return { text: tr("{{name}} joined as {{role}} {{v2}} days ago; the numbers catch up as they settle in", { name: fresh.name, role, v2: s.day - fresh.hired }), go: ["team", { team: "people" }] };
   }
   return null;
 }

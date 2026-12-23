@@ -31,10 +31,10 @@ export function BudgetView({ s }: { s: GameState }) {
       const ms = s.people.filter((p) => t?.members.includes(p.id) && !p.founder), roles = ms.map((p) => p.role), role = roles.sort((a, c) => roles.filter((r) => r === c).length - roles.filter((r) => r === a).length)[0] ?? "fullstack";
       // a Regular where this team works (its first member's office or country), with that country's employer social security
       const ref = ms[0] ?? s.people.find((p) => p.founder), hire = marketRole(s, ref ? payWhere(s, ref) : { cc: "ES" }, role, 1) * (1 + (ref && !ref.founder ? employerSS(s, ref) : 0.3));
-      return { v: free, sub: free >= hire ? `room for ~${Math.floor(free / hire)} Regular ${roleOf(role).l.toLowerCase()}${Math.floor(free / hire) > 1 ? "s" : ""} (~${fmt$(hire)}/mo each)` : free >= 0 ? "full: no room for a hire" : "over: payroll above budget", unit: "/mo" };
+      return { v: free, sub: free >= hire ? tr("room for ~{{v0}} Regular {{v1}}{{v2}} (~{{v3}}/mo each)", { v0: Math.floor(free / hire), v1: roleOf(role).l.toLowerCase(), v2: Math.floor(free / hire) > 1 ? "s" : "", v3: fmt$(hire) }) : free >= 0 ? tr("full: no room for a hire") : tr("over: payroll above budget"), unit: "/mo" };
     }
     const spentNow = nowA[k] ?? 0, yearLeft = bud * 12 - (ytd[k] ?? 0) - spentNow;
-    return { v: bud - spentNow, sub: `${fmt$(yearLeft)} left for ${y}`, unit: " this month" };
+    return { v: bud - spentNow, sub: tr("{{v0}} left for {{y}}", { v0: fmt$(yearLeft), y }), unit: " this month" };
   };
   const teamFree = keys.filter((k) => k.startsWith("team:")).reduce((a, k) => a + Math.max(0, left(k).v), 0);
   const yearLeftAll = b ? tot * 12 - ytdTot - keys.reduce((a, k) => a + (nowA[k] ?? 0), 0) : 0;
@@ -44,7 +44,7 @@ export function BudgetView({ s }: { s: GameState }) {
       <div><b>{fl ? tr("Let {{name}} run the budget", { name: fl.name }) : tr("Delegate the budget")}</b><div className="mute small">{fl ? tr("{{v0}} drafts and adopts each year's budget in January, and after every month closes revises lines: team salaries to payroll + open posts, lines running over to last month +5%, and releases lines under 60% spent for three months. Raises only while 12 months of runway remain. Every change is logged below.", { v0: fl.name.split(" ")[0] }) : tr("Hire an accountant: they can draft, adopt and revise the budget for you.")}</div></div>
       <label className="row small" style={{ gap: 6 }}><input type="checkbox" disabled={!fl} checked={!!s.delegate.budget} onChange={(e) => dispatch({ t: "delegate", key: "budget", v: e.target.checked })} /> {" "}{tr("Delegated")}</label></div>; })()}
     <div className="kpis">
-      <Kpi l={b ? `${y} budget` : tr("{{who}}'s draft for {{y}}", { who: fin.who, y })} v={`${fmt$(tot)}/mo`} sub={b ? `set ${b.by ? `with ${b.by}` : "by you"}` : tr("not adopted yet")} />
+      <Kpi l={b ? `${y} budget` : tr("{{who}}'s draft for {{y}}", { who: fin.who, y })} v={`${fmt$(tot)}/mo`} sub={b ? tr("set {{v0}}", { v0: b.by ? `with ${b.by}` : "by you" }) : tr("not adopted yet")} />
       <Kpi l={last ? tr("Spent in {{label}}", { label: last.label }) : tr("Last month")} v={last ? fmt$(lastTot) : "—"} sub={last && b ? tr("{{v0}}{{v1}}% vs budget", { v0: lastTot > tot ? "+" : "", v1: Math.round((lastTot / Math.max(1, tot) - 1) * 100) }) : ""} c={last && b ? (lastTot > tot * 1.05 ? "var(--bad)" : "var(--good)") : undefined} />
       {b && <Kpi l={tr("Left to spend")} v={fmt$(yearLeftAll)} sub={tr("in {{y}} · {{v1}}/mo free in team salaries for hiring", { y, v1: fmt$(teamFree) })} c={yearLeftAll < 0 ? "var(--bad)" : "var(--good)"} />}
       <Kpi l={tr("{{y}} so far", { y })} v={months.length ? fmt$(ytdTot) : "—"} sub={b && months.length ? tr("budget {{v0}} · {{v1}} by {{v2}}", { v0: fmt$(ytdBud), v1: ytdTot > ytdBud ? "over" : "under", v2: fmt$(Math.abs(ytdTot - ytdBud)) }) : tr("{{length}} months closed", { length: months.length })} c={b && months.length ? (ytdTot > ytdBud ? "var(--bad)" : "var(--good)") : undefined} />
@@ -85,20 +85,20 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
   const c = deptCap(s, d), n = s.people.filter((p) => p.role === (d === "finance" ? "accountant" : "recruiter")).length;
   const tier = financeTier(s);
   const rows: [string, string, boolean][] = d === "finance" ? [
-    ["Chases late invoices", `${s.receivables.filter((r) => r.due < s.day).length} overdue now; clients pay sooner with someone on it`, true],
-    ["Forecast range and advice", "The likely range of your cash and tips: Finance → Forecast", true],
-    ["Yearly budget", budgetNow(s) ? `${year(s)} budget set; warns when a line goes 10% over` : `Drafts one on 5 January (Finance → Budget)`, true],
-    ["Property deals", `Finds offices for sale below market, about ${Math.round(Math.min(0.45, 0.1 * c.cap) * 52)} leads a year at this capacity`, true],
-    ["Empty offices and rents", `Flags offices empty for a month and suggests the rent to ask (${s.offices.filter((o) => o.idleSince != null).length} empty now)`, true],
-    ["Unit economics (CFO)", tier >= 2 ? "Lifetime value vs acquisition cost per product" : "Promote an accountant to Finance Manager", tier >= 2],
-    ["Hiring plan in the budget (CFO)", tier >= 2 ? "Open roles are booked in the budget" : "Needs a CFO", tier >= 2],
+    [tr("Chases late invoices"), tr("{{length}} overdue now; clients pay sooner with someone on it", { length: s.receivables.filter((r) => r.due < s.day).length }), true],
+    [tr("Forecast range and advice"), tr("The likely range of your cash and tips: Finance → Forecast"), true],
+    [tr("Yearly budget"), budgetNow(s) ? tr("{{v0}} budget set; warns when a line goes 10% over", { v0: year(s) }) : tr("Drafts one on 5 January (Finance → Budget)"), true],
+    [tr("Property deals"), tr("Finds offices for sale below market, about {{v0}} leads a year at this capacity", { v0: Math.round(Math.min(0.45, 0.1 * c.cap) * 52) }), true],
+    [tr("Empty offices and rents"), tr("Flags offices empty for a month and suggests the rent to ask ({{length}} empty now)", { length: s.offices.filter((o) => o.idleSince != null).length }), true],
+    [tr("Unit economics (CFO)"), tier >= 2 ? tr("Lifetime value vs acquisition cost per product") : tr("Promote an accountant to Finance Manager"), tier >= 2],
+    [tr("Hiring plan in the budget (CFO)"), tier >= 2 ? tr("Open roles are booked in the budget") : tr("Needs a CFO"), tier >= 2],
   ] : [
-    ["Sourcing", `${Math.round(recruitCov(s) * 100)}% coverage of ${s.jobs.reduce((q, j) => q + (j.count ?? 1), 0)} open roles: up to +80% applicants`, true],
-    ["Screening", "Meets two candidates and sends you the stronger (✓ screened)", true],
-    ["Retention", `HR covers ${Math.round(hrCov(s) * 100)}% of staff: quits ×${hrRetention(s).toFixed(2)}`, true],
-    ["Probation reviews", "10 days before probation ends, with output and the cost of letting go", true],
-    ["Exit interviews", "Tells you the real reasons when someone resigns", true],
-    ["Holidays and pay review", "With a People team and a Team Lead, delegate them (Team → Teams)", true],
+    [tr("Sourcing"), tr("{{v0}}% coverage of {{v1}} open roles: up to +80% applicants", { v0: Math.round(recruitCov(s) * 100), v1: s.jobs.reduce((q, j) => q + (j.count ?? 1), 0) }), true],
+    [tr("Screening"), tr("Meets two candidates and sends you the stronger (✓ screened)"), true],
+    [tr("Retention"), tr("HR covers {{v0}}% of staff: quits ×{{v1}}", { v0: Math.round(hrCov(s) * 100), v1: hrRetention(s).toFixed(2) }), true],
+    [tr("Probation reviews"), tr("10 days before probation ends, with output and the cost of letting go"), true],
+    [tr("Exit interviews"), tr("Tells you the real reasons when someone resigns"), true],
+    [tr("Holidays and pay review"), tr("With a People team and a Team Lead, delegate them (Team → Teams)"), true],
   ];
   return <div className="card stack" style={{ gap: 8 }}>
     <div className="cardh"><h3>{d === "finance" ? (n ? tr("What your {{v0}}", { v0: n > 1 ? tr("accountants do") : tr("accountant does") }) : tr("What an accountant would do")) : n ? tr("What your {{v0}}", { v0: n > 1 ? tr("recruiters do") : tr("recruiter does") }) : tr("What a recruiter (HR) would do")}</h3>
@@ -111,7 +111,7 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
 function Method({ s }: { s: GameState }) {
   const fin = deptCap(s, "finance"), m = budgetMethod(s), eq = equipmentPlan(s);
   if (!fin.cap) return null;
-  const tip = m.k === "naive" ? "Copies last month: a big purchase or a quiet month throws the whole year off. A more skilled accountant (or a Finance Manager) averages and plans." : m.k === "avg" ? "Averages the last three months: steadier, but misses what's coming. A strong accountant or a Finance Manager also books planned hires, kit and replacements." : "Plans ahead: commitments on top of the average.";
+  const tip = m.k === "naive" ? tr("Copies last month: a big purchase or a quiet month throws the whole year off. A more skilled accountant (or a Finance Manager) averages and plans.") : m.k === "avg" ? tr("Averages the last three months: steadier, but misses what's coming. A strong accountant or a Finance Manager also books planned hires, kit and replacements.") : tr("Plans ahead: commitments on top of the average.");
   return <div className="card small stack" style={{ gap: 4 }}>
     <div><b>{tr("How {{who}} drafts", { who: fin.who })}</b> <span className="mute">{tr("· skill {{v0}} · method: {{l}} · estimates usually within ±{{v2}}%", { v0: Math.round(fin.best * 100), l: m.l, v2: Math.round(m.sd * 50) })}</span></div>
     <div className="dim">{tip}</div>

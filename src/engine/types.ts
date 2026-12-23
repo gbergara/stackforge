@@ -209,7 +209,7 @@ export interface JobPost { /** [M120] the recruiter running its brief */ rec?: s
   mgr?: boolean }
 
 export type FeedType = "" | "good" | "bad" | "decision";
-export interface FeedItem { id: string; day: number; type: FeedType; title: string; text: string; choices?: { label: string; action: import("./actions").Action }[]; done?: boolean; /** important: also an email in Mail */ mail?: boolean; from?: string; read?: boolean; expired?: boolean }
+export interface FeedItem { id: string; day: number; type: FeedType; title: string; text: string; choices?: { label: string; action: import("./actions").Action }[]; done?: boolean; /** important: also an email in Mail */ mail?: boolean; from?: string; read?: boolean; expired?: boolean; /** [M139] the English title, when shown in another language */ en?: string; /** the sender in English (folders sort by it) */ fromEn?: string }
 
 export interface FundingRound { k: string; l: string; day: number; inv: number; pre: number; by: string }
 export interface GameState {

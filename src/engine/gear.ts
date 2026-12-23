@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // Equipment and office perks. Effects are small, compounding and cited.
 import type { GameState, Person } from "./types";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat } from "./data/gear";
@@ -52,13 +53,13 @@ export function usedPCs(s: GameState) {
     .sort((a, b) => a.price - b.price);
 }
 export function buyUsed(s: GameState, who: string, id: string): string {
-  const u = usedPCs(s).find((x) => x.g.id === id); if (!u) return "Nobody is selling one of those right now.";
+  const u = usedPCs(s).find((x) => x.g.id === id); if (!u) return tr("Nobody is selling one of those right now.");
   const p = s.people.find((x) => x.id === who) ?? s.people.find((x) => x.founder)!;
-  if (p.gear.pc === id) return "Already have it.";
-  if (s.cash < u.price) return `You need ${fmt$(u.price)}.`;
+  if (p.gear.pc === id) return tr("Already have it.");
+  if (s.cash < u.price) return tr("You need {{v0}}.", { v0: fmt$(u.price) });
   spend(s, "Office|Equipment", u.price, `Second-hand ${u.g.brand} ${u.g.name}`, true);
   p.gear.pc = id; p.morale = clamp(p.morale + 2, 1, 100);
-  return `${p.founder ? "You get" : `${p.name.split(" ")[0]} gets`} a second-hand ${u.g.brand} ${u.g.name} (${u.age} ${u.age === 1 ? "year" : "years"} old).`;
+  return tr("{{v0}} a second-hand {{brand}} {{name}} ({{age}} {{v4}} old).", { v0: p.founder ? tr("You get") : `${p.name.split(" ")[0]} gets`, brand: u.g.brand, name: u.g.name, age: u.age, v4: u.age === 1 ? "year" : "years" });
 }
 export const perkMorale = (s: GameState) => {
   const best: Record<string, number> = {};
@@ -84,25 +85,25 @@ export function equipNewHire(s: GameState, p: Person) {
 }
 export function buyGear(s: GameState, who: string, id: string, n = 1): string {
   const g = GEAR.find((x) => x.id === id);
-  if (!g || g.from > year(s) || g.to < year(s)) return "Not in the shops this year.";
+  if (!g || g.from > year(s) || g.to < year(s)) return tr("Not in the shops this year.");
   const ppl = who === "all" ? s.people : s.people.filter((p) => p.id === who);
   const need = ppl.filter((p) => (g.cat === "mon" ? p.gear.mon !== id || p.gear.monN !== n : (p.gear[g.cat] ?? "nokit") !== id));
-  if (!need.length) return "Already have it.";
+  if (!need.length) return tr("Already have it.");
   const cost = g.price * (g.cat === "mon" ? n : 1) * need.length;
-  if (s.cash < cost) return `You need ${fmt$(cost)}.`;
+  if (s.cash < cost) return tr("You need {{v0}}.", { v0: fmt$(cost) });
   spend(s, "Office|Equipment", cost, `${need.length} × ${g.brand} ${g.name}${g.cat === "mon" && n > 1 ? ` (×${n})` : ""}`, true);
   for (const p of need) { if (g.cat === "mon") { p.gear.mon = id; p.gear.monN = n; } else p.gear[g.cat] = id; p.morale = clamp(p.morale + 3, 1, 100); }
-  return `${need.length > 1 ? `${need.length} people get` : `${need[0].founder ? "You get" : need[0].name.split(" ")[0] + " gets"}`} the ${g.brand} ${g.name}.`;
+  return tr("{{v0}} the {{brand}} {{name}}.", { v0: need.length > 1 ? tr("{{length}} people get", { length: need.length }) : `${need[0].founder ? "You get" : need[0].name.split(" ")[0] + " gets"}`, brand: g.brand, name: g.name });
 }
 export function buyPerk(s: GameState, id: string): string {
   const k = PERKS.find((x) => x.id === id);
-  if (!k || k.from > year(s)) return "Not available yet.";
-  if (LAYOUT_ORDER[s.layout] < LAYOUT_ORDER[k.minLayout]) return `Needs ${k.minLayout === "office" ? "a real office" : "a coworking space"}.`;
-  if (s.perks.includes(id)) return "You already have it.";
-  if (s.cash < k.price) return `You need ${fmt$(k.price)}.`;
+  if (!k || k.from > year(s)) return tr("Not available yet.");
+  if (LAYOUT_ORDER[s.layout] < LAYOUT_ORDER[k.minLayout]) return tr("Needs {{v0}}.", { v0: k.minLayout === "office" ? tr("a real office") : tr("a coworking space") });
+  if (s.perks.includes(id)) return tr("You already have it.");
+  if (s.cash < k.price) return tr("You need {{v0}}.", { v0: fmt$(k.price) });
   spend(s, "Office|Perks", k.price, k.name, true);
   s.perks = s.perks.filter((x) => PERKS.find((y) => y.id === x)?.group !== k.group || k.group === "plants");
   s.perks.push(id);
-  feed(s, "good", `New in the office: ${k.name}`, k.note);
+  feed(s, "good", tr("New in the office: {{name}}", { name: k.name }), k.note);
   return "";
 }

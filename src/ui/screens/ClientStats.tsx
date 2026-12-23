@@ -33,7 +33,7 @@ export function ClientStats({ s }: { s: GameState }) {
   const autoN = H.filter((h) => h.auto).length;
   return <div className="stack" style={{ gap: 14 }}>
     <div className="kpis">
-      <Kpi l={tr("Earned from clients")} v={fmt$(Math.round(earned))} sub={`since ${ms[0]?.l ?? "—"}${bad ? ` · ${fmt$(Math.round(bad))} never paid` : ""}`} c="var(--good)" />
+      <Kpi l={tr("Earned from clients")} v={fmt$(Math.round(earned))} sub={tr("since {{v0}}{{v1}}", { v0: ms[0]?.l ?? "—", v1: bad ? ` · ${fmt$(Math.round(bad))} never paid` : "" })} c="var(--good)" />
       <Kpi l={tr("Jobs delivered")} v={String(s.gigsDone)} sub={tr("{{length}} in progress", { length: s.contracts.length })} />
       <Kpi l={tr("On time")} v={pct(onT, onT + late)} sub={tr("{{onT}} on time, {{late}} late", { onT, late })} c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined} />
       <Kpi l={tr("Average job")} v={H.length ? fmt$(Math.round(H.reduce((a, h) => a + h.pay, 0) / H.length)) : "—"} sub={perDay ? tr("{{v0}} a person-day", { v0: fmt$(Math.round(perDay)) }) : tr("per job")} />
@@ -48,7 +48,7 @@ export function ClientStats({ s }: { s: GameState }) {
         <tbody>{ys.map(([y, e]) => <tr key={y}><td>{y}{y === year(s) ? <span className="dim tiny"> {" "}{tr("so far")}</span> : ""}</td><td className="r num good">{fmt$(Math.round(e.rev))}</td><td className="r num">{e.jobs}</td><td className="r num">{e.jobs ? fmt$(Math.round(e.pay / e.jobs)) : "—"}</td><td className="r num">{e.pd ? fmt$(Math.round(e.pdPay / e.pd)) : "—"}</td><td className="r num">{pct(e.jobs - e.late, e.jobs)}</td>{autoN > 0 && <td className="r num">{e.auto}</td>}</tr>)}</tbody></table></div>
     <div className="grid g2" style={{ alignItems: "start" }}>
       <div className="card pad0 scroll"><div className="row between" style={{ padding: "12px 14px 0" }}><h3>{tr("Top clients")}</h3>
-        <div className="seg" role="group" aria-label={tr("Sort clients")}>{([["paid", "Earned"], ["gigs", "Jobs"], ["sat", "Happiest"]] as const).map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div></div>
+        <div className="seg" role="group" aria-label={tr("Sort clients")}>{([["paid", tr("Earned")], ["gigs", tr("Jobs")], ["sat", tr("Happiest")]] as const).map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div></div>
         <table className="table small"><thead><tr><th>{tr("Client")}</th><th className="r">{tr("Jobs")}</th><th className="r">{tr("Earned")}</th><th className="r">{tr("Late")}</th><th className="r">{tr("Happy")}</th></tr></thead>
           <tbody>{top.map((c) => <tr key={c.name}><td>{c.name}{c.big ? <span className="dim tiny"> {" "}{tr("· big")}</span> : ""}<div className="dim tiny">{c.type}</div></td><td className="r num">{c.gigs}</td><td className="r num">{fmt$(Math.round(c.paid))}</td><td className={"r num " + (c.late ? "bad" : "")}>{c.late}</td><td className={"r num " + (c.sat >= 70 ? "good" : c.sat < 40 ? "bad" : "")}>{Math.round(c.sat)}</td></tr>)}</tbody></table></div>
       <div className="stack" style={{ gap: 14 }}>

@@ -6,11 +6,13 @@ import { CONTINENT_OF, type Continent } from "../engine/data/atlas/parse";
 
 export interface Place { cont?: Continent; cc?: string; city?: string }
 const CONTS: Continent[] = ["Europe", "Middle East", "Asia", "Africa", "North America", "Central America & Caribbean", "South America", "Oceania"];
+/** continent names, for the language files */
+export const contLabels = () => [tr("Europe"), tr("Middle East"), tr("Asia"), tr("Africa"), tr("North America"), tr("Central America & Caribbean"), tr("South America"), tr("Oceania")];
 const nm = (cc: string) => CNAME[cc] ?? cc;
 export const contOf = (cc: string): Continent => CONTINENT_OF[cc] ?? "Europe";
 /** does a city fall within a place */
 export const inPlace = (p: Place, city: string) => { const c = cityById(city); return !!c && (!p.city || p.city === city) && (!p.cc || p.cc === c.cc) && (!p.cont || contOf(c.cc) === p.cont); };
-export const placeLabel = (p: Place) => (p.city ? cityById(p.city).l : p.cc ? nm(p.cc) : p.cont ?? "the whole world");
+export const placeLabel = (p: Place) => (p.city ? cityById(p.city).l : p.cc ? nm(p.cc) : p.cont ?? tr("the whole world"));
 /** A place from a city id (all three levels set). */
 export const placeOfCity = (city: string): Place => { const c = cityById(city); return { cont: contOf(c.cc), cc: c.cc, city }; };
 
@@ -22,9 +24,9 @@ export function PlacePicker({ value, onChange, all = true, count }: { value: Pla
   const pickCc = (cc: string) => { if (!cc) return onChange({ cont: value.cont }); const cs = CITIES.filter((c) => c.cc === cc); onChange({ cont: contOf(cc), cc, city: all ? undefined : cs[0].id }); };
   return <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
     <select aria-label={tr("Continent")} value={value.cont ?? ""} onChange={(e) => { const c = (e.target.value || undefined) as Continent | undefined; if (all || !c) onChange({ cont: c }); else { const cc = [...new Set(CITIES.map((x) => x.cc))].filter((x) => contOf(x) === c).sort((a, b) => nm(a).localeCompare(nm(b)))[0]; onChange({ cont: c, cc, city: CITIES.find((x) => x.cc === cc)!.id }); } }} style={{ width: "auto" }}>
-      {all && <option value="">{tr("🌍 All continents{{v0}}", { v0: n({}) })}</option>}{CONTS.map((c) => <option key={c} value={c}>{c}{n({ cont: c })}</option>)}</select>
+      {all && <option value="">{tr("🌍 All continents{{v0}}", { v0: n({}) })}</option>}{CONTS.map((c) => <option key={c} value={c}>{tr(c)}{n({ cont: c })}</option>)}</select>
     <select aria-label={tr("Country")} value={value.cc ?? ""} onChange={(e) => pickCc(e.target.value)} style={{ width: "auto", maxWidth: 220 }}>
-      {all && <option value="">{tr("All countries{{v0}}", { v0: value.cont ? ` in ${value.cont}` : "" })}</option>}{ccs.map((cc) => <option key={cc} value={cc}>{flag(cc)} {nm(cc)}{n({ cc })}</option>)}</select>
+      {all && <option value="">{tr("All countries{{v0}}", { v0: value.cont ? tr(" in {{cont}}", { cont: tr(value.cont) }) : "" })}</option>}{ccs.map((cc) => <option key={cc} value={cc}>{flag(cc)} {nm(cc)}{n({ cc })}</option>)}</select>
     {value.cc && (cities.length > 1 || !all) && <select aria-label={tr("City")} value={value.city ?? ""} onChange={(e) => onChange({ ...value, city: e.target.value || undefined })} style={{ width: "auto" }}>
       {all && <option value="">{tr("All cities")}</option>}{cities.map((c) => <option key={c.id} value={c.id}>{c.l}{n({ city: c.id })}</option>)}</select>}
   </span>;

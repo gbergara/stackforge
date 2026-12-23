@@ -22,26 +22,25 @@ export function Mail({ s }: { s: GameState }) {
   const unread = all.filter((x) => !x.read).length, pend = all.filter(decide).length;
   return <>
     <div className="head slim"><div><div className="eyebrow">{tr("{{unread}} unread · {{pend}} waiting for your decision", { unread, pend })}</div><h1>{tr("Mail")}</h1></div>
-      <div className="row" style={{ gap: 8 }}><div className="seg" role="group" aria-label={tr("Filter")}>{([["all", `All (${all.length})`], ["unread", `Unread (${unread})`], ["decide", `To decide (${pend})`]] as const).map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
+      <div className="row" style={{ gap: 8 }}><div className="seg" role="group" aria-label={tr("Filter")}>{([["all", tr("All ({{length}})", { length: all.length })], ["unread", tr("Unread ({{unread}})", { unread })], ["decide", tr("To decide ({{pend}})", { pend })]] as const).map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
         <button className="btn sm ghost" disabled={!unread} onClick={() => cat ? list.filter((x) => !x.read && !decide(x)).forEach((x) => dispatch({ t: "readMail", id: x.id })) : dispatch({ t: "readMail", id: "", all: true })}>{cat ? tr("Mark {{cat}} read", { cat }) : tr("Mark all read")}</button></div></div>
-    {!all.length ? <div className="empty"><b>No mail yet</b>Decisions, money matters and news about your people arrive here: the pay review, budgets, resignations, offers, the bank and the tax office.</div> : <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
+    {!all.length ? <div className="empty"><b>{tr("No mail yet")}</b>{tr("Decisions, money matters and news about your people arrive here: the pay review, budgets, resignations, offers, the bank and the tax office.")}</div> : <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
       <div className="stack" style={{ gap: 8 }}>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label="Category">
-        <button className={"btn sm" + (!cat ? " primary" : " ghost")} onClick={() => setCat("")}>Everything ({byF.length})</button>
-        {cats.map(({ c, n, un }) => <button key={c} className={"btn sm" + (cat === c ? " primary" : " ghost")} onClick={() => setCat(cat === c ? "" : c)} title={un ? `${un} unread` : undefined}>{c} ({n}){un ? <b style={{ color: cat === c ? undefined : "var(--acc)" }}> ·{un}</b> : null}</button>)}</div>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label={tr("Category")}>
+        <button className={"btn sm" + (!cat ? " primary" : " ghost")} onClick={() => setCat("")}>{tr("Everything ({{length}})", { length: byF.length })}</button>
+        {cats.map(({ c, n, un }) => <button key={c} className={"btn sm" + (cat === c ? " primary" : " ghost")} onClick={() => setCat(cat === c ? "" : c)} title={un ? tr("{{un}} unread", { un }) : undefined}>{tr(c)} ({n}){un ? <b style={{ color: cat === c ? undefined : "var(--acc)" }}> ·{un}</b> : null}</button>)}</div>
       <div className="card pad0" style={{ maxHeight: "70vh", overflow: "auto" }}>{list.map((x) => <button key={x.id} onClick={() => open(x.id)} className="mailrow" aria-current={cur?.id === x.id}
         style={{ display: "grid", gap: 2, width: "100%", textAlign: "left", padding: "10px 12px", border: 0, borderBottom: "1px solid var(--line)", background: cur?.id === x.id ? "var(--panel2)" : "transparent", color: "inherit", cursor: "pointer" }}>
-        <span className="row between small"><span style={{ fontWeight: x.read ? 400 : 700 }}>{!x.read && <span style={{ color: "var(--acc)" }}>● </span>}{x.from ?? "Stackforge"}</span><span className="dim tiny">{shortDate(s, x.day)}{year(s, x.day) !== year(s) ? ` ${year(s, x.day)}` : ""}</span></span>
+        <span className="row between small"><span style={{ fontWeight: x.read ? 400 : 700 }}>{!x.read && <span style={{ color: "var(--acc)" }}>● </span>}{x.from ?? tr("Stackforge")}</span><span className="dim tiny">{shortDate(s, x.day)}{year(s, x.day) !== year(s) ? ` ${year(s, x.day)}` : ""}</span></span>
         <span className="small ell" style={{ fontWeight: x.read ? 400 : 600 }}>{x.title}</span>
-        <span className="dim tiny ell">{!cat && <span className="mute">{mailCat(x)} · </span>}{decide(x) ? "⚑ Needs your decision · " : x.expired ? "Expired · " : x.choices?.length ? "✓ Answered · " : ""}{x.text}</span></button>)}
-        {!list.length && <p className="mute small" style={{ padding: 12 }}>Nothing here.</p>}</div></div>
+        <span className="dim tiny ell">{!cat && <span className="mute">{tr(mailCat(x))} · </span>}{decide(x) ? tr("⚑ Needs your decision · ") : x.expired ? tr("Expired · ") : x.choices?.length ? tr("✓ Answered · ") : ""}{x.text}</span></button>)}
+        {!list.length && <p className="mute small" style={{ padding: 12 }}>{tr("Nothing here.")}</p>}</div></div>
       {cur && <article className="card stack" style={{ gap: 10 }}>
-        <div className="row between"><span className="small"><span className="mute">From</span> <b>{cur.from ?? "Stackforge"}</b></span><span className="dim small">{shortDate(s, cur.day)} {year(s, cur.day)}</span></div>
+        <div className="row between"><span className="small"><span className="mute">{tr("From")}</span> <b>{cur.from ?? tr("Stackforge")}</b></span><span className="dim small">{shortDate(s, cur.day)} {year(s, cur.day)}</span></div>
         <h2 style={{ margin: 0 }}>{cur.title}</h2>
         <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{cur.text}</p>
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}><WhoLinks s={s} f={cur} /><GoLink s={s} f={cur} /></div>
-        {decide(cur) ? <div className="row" style={{ gap: 6 }}>{cur.choices!.map((c, i) => <button key={i} className={"btn" + (i === 0 ? " primary" : "")} onClick={() => { const nx = afterChoice(c.action as never); dispatch({ t: "resolve", feed: cur.id, choice: i }); if (nx) openDeep(nx.go, nx.tabs); }}>{c.label}</button>)}</div>
-          : cur.expired ? <span className="dim small">Expired: nobody answered in time</span> : cur.choices?.length ? <span className="dim small">✓ Answered</span> : null}
+        {decide(cur) ? <div className="row" style={{ gap: 6 }}>{cur.choices!.map((c, i) => <button key={i} className={"btn" + (i === 0 ? " primary" : "")} onClick={() => { const nx = afterChoice(c.action as never); dispatch({ t: "resolve", feed: cur.id, choice: i }); if (nx) openDeep(nx.go, nx.tabs); }}>{c.label}</button>)}</div> : cur.expired ? <span className="dim small">{tr("Expired: nobody answered in time")}</span> : cur.choices?.length ? <span className="dim small">{tr("✓ Answered")}</span> : null}
       </article>}
     </div>}
   </>;

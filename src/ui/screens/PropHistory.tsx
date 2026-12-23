@@ -12,7 +12,7 @@ export function PropHistory({ s, id, open: start = false }: { s: GameState; id: 
   const r = s.propHist?.[id], [open, setOpen] = useState(start);
   if (!r) return null;
   const owned = r.kind === "office" ? !!r.snap?.own : r.kind !== "cowork";
-  const unit = r.kind === "cowork" ? "desks a month" : r.kind === "office" && !r.snap?.own ? "rent a month" : "value";
+  const unit = r.kind === "cowork" ? tr("desks a month") : r.kind === "office" && !r.snap?.own ? tr("rent a month") : "value";
   const vals = r.vals, first = vals[0]?.[1] ?? 0, last = vals[vals.length - 1]?.[1] ?? 0, ch = first ? last / first - 1 : 0;
   if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>{tr("History ({{length}})", { length: r.ev.length })}</button>;
   return <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
@@ -72,14 +72,14 @@ function Result({ s, r, owned }: { s: GameState; r: PropRec; owned: boolean }) {
   const loanBal = (o?.loan?.bal ?? pr?.loan?.bal ?? 0), worth = !closed && owned && !cf.part ? (o?.value ?? pr?.value ?? 0) - loanBal : 0;
   const net = cf.inc + cf.back + worth - cf.up - cf.reno - cf.run;
   const rows: [string, number, string?][] = [
-    [owned ? "Paid upfront (down payment, taxes and notary)" : "Deposit paid", -cf.up],
-    ["Renovations", -cf.reno],
-    [owned ? (r.kind === "rental" ? "Mortgage, owner costs and tax on the rent" : "Mortgage payments and upkeep") : r.kind === "cowork" ? "Desk fees" : "Rent paid", -cf.run],
-    [r.kind === "rental" ? "Rent from tenants" : "Rent from tenants and sublets", cf.inc],
-    [owned ? "Sale, after repaying the mortgage" : "Deposit back", cf.back],
+    [owned ? tr("Paid upfront (down payment, taxes and notary)") : tr("Deposit paid"), -cf.up],
+    [tr("Renovations"), -cf.reno],
+    [owned ? (r.kind === "rental" ? tr("Mortgage, owner costs and tax on the rent") : tr("Mortgage payments and upkeep")) : r.kind === "cowork" ? tr("Desk fees") : tr("Rent paid"), -cf.run],
+    [r.kind === "rental" ? tr("Rent from tenants") : tr("Rent from tenants and sublets"), cf.inc],
+    [owned ? tr("Sale, after repaying the mortgage") : tr("Deposit back"), cf.back],
   ];
   if (worth) rows.push(["Worth today, minus the mortgage left (if you sold now, before fees)", worth, "est."]);
-  const verdict = cf.part ? `Net cash since ${shortDate(s, cf.from)} ${year(s, cf.from)}: ${net >= 0 ? "+" : "−"}${fmt$(Math.abs(net))}` : !owned && !cf.inc ? `Cost of having it: ${fmt$(-net)}` : `${net >= 0 ? "Profit" : "Loss"}${closed ? "" : " so far"}: ${net >= 0 ? "+" : "−"}${fmt$(Math.abs(net))}`;
+  const verdict = cf.part ? tr("Net cash since {{v0}} {{v1}}: {{v2}}{{v3}}", { v0: shortDate(s, cf.from), v1: year(s, cf.from), v2: net >= 0 ? "+" : "−", v3: fmt$(Math.abs(net)) }) : !owned && !cf.inc ? tr("Cost of having it: {{v0}}", { v0: fmt$(-net) }) : `${net >= 0 ? tr("Profit") : tr("Loss")}${closed ? "" : tr(" so far")}: ${net >= 0 ? "+" : "−"}${fmt$(Math.abs(net))}`;
   return <div className="stack small" style={{ gap: 2, background: "var(--panel2)", borderRadius: 8, padding: "8px 10px" }}>
     <div className="row between"><b>{closed ? tr("Result") : tr("Result so far")}</b><b className={"num " + (!owned && !cf.inc ? "" : net >= 0 ? "good" : "bad")}>{verdict}</b></div>
     {rows.filter(([, v]) => Math.round(v)).map(([l, v, n]) => <div key={l} className="row between"><span className="mute">{l}{n ? <span className="dim"> ({n})</span> : null}</span><span className={"num " + (v >= 0 ? "good" : "")}>{v >= 0 ? "+" : "−"}{fmt$(Math.abs(Math.round(v)))}</span></div>)}

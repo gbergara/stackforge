@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
 //  - Index paths: each index passes through its real year-end close (approximate, from the exchanges' published
@@ -23,13 +24,13 @@ import { personal } from "./life";
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse";
 export interface Exchange { id: ExId; name: string; index: string; city: string; cc: string; ccy: string; from: number; note: string; close: Record<number, number> }
 export const EXCHANGES: Exchange[] = [
-  { id: "nasdaq", name: "NASDAQ", index: "NASDAQ Composite", city: "New York", cc: "US", ccy: "$", from: 1971, note: "Where tech companies list: Microsoft, Apple, Amazon, Google…",
+  { id: "nasdaq", name: "NASDAQ", index: "NASDAQ Composite", city: "New York", cc: "US", ccy: "$", from: 1971, note: tr("Where tech companies list: Microsoft, Apple, Amazon, Google…"),
     close: { 1995: 1052, 1996: 1291, 1997: 1570, 1998: 2193, 1999: 4069, 2000: 2471, 2001: 1950, 2002: 1336, 2003: 2003, 2004: 2175, 2005: 2205, 2006: 2415, 2007: 2652, 2008: 1577, 2009: 2269, 2010: 2653, 2011: 2605, 2012: 3020, 2013: 4177, 2014: 4736, 2015: 5007, 2016: 5383, 2017: 6903, 2018: 6635, 2019: 8973, 2020: 12888, 2021: 15645, 2022: 10466, 2023: 15011, 2024: 19311 } },
-  { id: "ibex", name: "Bolsa de Madrid", index: "IBEX 35", city: "Madrid", cc: "ES", ccy: "€", from: 1992, note: "Spain's main market. Tech firms listed on its Nuevo Mercado in 2000–2007.",
+  { id: "ibex", name: "Bolsa de Madrid", index: "IBEX 35", city: "Madrid", cc: "ES", ccy: "€", from: 1992, note: tr("Spain's main market. Tech firms listed on its Nuevo Mercado in 2000–2007."),
     close: { 1995: 3631, 1996: 4558, 1997: 7255, 1998: 9837, 1999: 11641, 2000: 9110, 2001: 8398, 2002: 6037, 2003: 7737, 2004: 9081, 2005: 10734, 2006: 14147, 2007: 15182, 2008: 9196, 2009: 11940, 2010: 9859, 2011: 8566, 2012: 8168, 2013: 9917, 2014: 10280, 2015: 9544, 2016: 9352, 2017: 10044, 2018: 8540, 2019: 9549, 2020: 8074, 2021: 8714, 2022: 8229, 2023: 10102, 2024: 11595 } },
-  { id: "dax", name: "Frankfurt Stock Exchange", index: "DAX", city: "Frankfurt", cc: "DE", ccy: "€", from: 1988, note: "Germany's market; its Neuer Markt was Europe's tech board in 1997–2003.",
+  { id: "dax", name: "Frankfurt Stock Exchange", index: "DAX", city: "Frankfurt", cc: "DE", ccy: "€", from: 1988, note: tr("Germany's market; its Neuer Markt was Europe's tech board in 1997–2003."),
     close: { 1995: 2254, 1996: 2889, 1997: 4250, 1998: 5002, 1999: 6958, 2000: 6434, 2001: 5160, 2002: 2893, 2003: 3965, 2004: 4256, 2005: 5408, 2006: 6597, 2007: 8067, 2008: 4810, 2009: 5957, 2010: 6914, 2011: 5898, 2012: 7612, 2013: 9552, 2014: 9806, 2015: 10743, 2016: 11481, 2017: 12918, 2018: 10559, 2019: 13249, 2020: 13719, 2021: 15885, 2022: 13924, 2023: 16752, 2024: 19909 } },
-  { id: "ftse", name: "London Stock Exchange", index: "FTSE 100", city: "London", cc: "GB", ccy: "£", from: 1984, note: "Europe's biggest exchange by value for most of these years.",
+  { id: "ftse", name: "London Stock Exchange", index: "FTSE 100", city: "London", cc: "GB", ccy: "£", from: 1984, note: tr("Europe's biggest exchange by value for most of these years."),
     close: { 1995: 3689, 1996: 4119, 1997: 5136, 1998: 5883, 1999: 6930, 2000: 6223, 2001: 5217, 2002: 3940, 2003: 4477, 2004: 4814, 2005: 5619, 2006: 6221, 2007: 6457, 2008: 4434, 2009: 5413, 2010: 5900, 2011: 5572, 2012: 5898, 2013: 6749, 2014: 6566, 2015: 6242, 2016: 7143, 2017: 7688, 2018: 6728, 2019: 7542, 2020: 6461, 2021: 7385, 2022: 7452, 2023: 7733, 2024: 8173 } },
 ];
 export const exById = (id: string) => EXCHANGES.find((e) => e.id === id) ?? EXCHANGES[0];
@@ -110,7 +111,7 @@ function earnings(s: GameState): number {
   const profit = qProfit(s);
   k.lastQ = { day: s.day, rev, cons, move: Math.exp(jump) - 1, profit };
   k.prevQRev = rev;
-  feed(s, jump >= 0 ? "good" : "bad", `Results: revenue ${surprise >= 0 ? "beat" : "missed"} expectations`, `${fmt$(rev)} for the quarter against ${fmt$(Math.round(cons))} expected (${surprise >= 0 ? "+" : ""}${Math.round(surprise * 100)}%). The shares ${jump >= 0 ? "rose" : "fell"} ${Math.abs(Math.round((Math.exp(jump) - 1) * 100))}% on the day.`);
+  feed(s, jump >= 0 ? "good" : "bad", tr("Results: revenue {{v0}} expectations", { v0: surprise >= 0 ? "beat" : "missed" }), tr("{{v0}} for the quarter against {{v1}} expected ({{v2}}{{v3}}%). The shares {{v4}} {{v5}}% on the day.", { v0: fmt$(rev), v1: fmt$(Math.round(cons)), v2: surprise >= 0 ? "+" : "", v3: Math.round(surprise * 100), v4: jump >= 0 ? "rose" : "fell", v5: Math.abs(Math.round((Math.exp(jump) - 1) * 100)) }));
   if (k.div > 0 && profit > 0) {
     const pay = Math.round(profit * k.div);
     if (pay > 0 && s.cash > pay) {
@@ -142,7 +143,7 @@ export function listCompany(s: GameState, post: number, cc: string) {
   const ex = s.ipoEx ?? homeExchange(cc), shares = 100_000_000, price = +(post / shares).toFixed(2);
   s.stock = { ex, ticker: tickerOf(s.company?.name ?? "SFG"), shares, price, ipoDay: s.day, ipoPrice: price, lockUntil: s.day + LOCKUP, hist: [[s.day, price]], div: 0, nextEarn: nextEarnDay(s, s.day + 30), prevQRev: qRev(s) };
   const e = exById(ex);
-  feed(s, "good", `${s.stock.ticker} starts trading on the ${e.name}`, `${fmt$(price)} a share, a market value of ${fmt$(post)}. You can't sell your own shares for ${LOCKUP} days (the lock-up). Finance → Markets.`);
+  feed(s, "good", tr("{{ticker}} starts trading on the {{name}}", { ticker: s.stock.ticker, name: e.name }), tr("{{v0}} a share, a market value of {{v1}}. You can't sell your own shares for {{LOCKUP}} days (the lock-up). Finance → Markets.", { v0: fmt$(price), v1: fmt$(post), LOCKUP }));
 }
 export const marketCap = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : 0);
 export const myStakeValue = (s: GameState) => marketCap(s) * (s.cap?.[0]?.pct ?? 0) / 100;
@@ -158,10 +159,10 @@ function reshare(s: GameState, newShares: number, who: "you" | "public") {
 /** Sell part of your own stake on the market (after the lock-up): a block sells at 3% under the price. */
 export function sellMyShares(s: GameState, pct: number): string {
   const k = s.stock;
-  if (!k) return "Your company isn't listed.";
-  if (s.day < k.lockUntil) return `Your shares are locked up until day ${k.lockUntil} (${k.lockUntil - s.day} days).`;
+  if (!k) return tr("Your company isn't listed.");
+  if (s.day < k.lockUntil) return tr("Your shares are locked up until day {{lockUntil}} ({{v1}} days).", { lockUntil: k.lockUntil, v1: k.lockUntil - s.day });
   const mine = (s.cap![0].pct / 100) * k.shares, n = Math.floor(mine * clamp(pct, 0, 1));
-  if (n < 1) return "Nothing to sell.";
+  if (n < 1) return tr("Nothing to sell.");
   const gross = n * k.price * 0.97, tax = gross * GAIN_TAX, net = Math.round(gross - tax);
   const cap = s.cap!, pub = cap.findIndex((x) => x.n === "Public shareholders");
   const pi = pub >= 0 ? pub : cap.push({ n: "Public shareholders", pct: 0, color: "#5ad49a" }) - 1;
@@ -169,59 +170,59 @@ export function sellMyShares(s: GameState, pct: number): string {
   cap[pi] = { ...cap[pi], pct: +(cap[pi].pct + (100 * n) / k.shares).toFixed(3) };
   k.price *= 1 - 0.02 * clamp((n / k.shares) * 20, 0, 1); // a big sale weighs on the price
   personal(s, net, `Sold ${n.toLocaleString("en-US")} ${k.ticker} shares (after ${Math.round(GAIN_TAX * 100)}% tax)`);
-  feed(s, "good", `You sold ${n.toLocaleString("en-US")} of your shares`, `${fmt$(net)} after tax into your personal account. You now own ${s.cap![0].pct.toFixed(1)}%.`);
-  return `Sold for ${fmt$(net)} after tax.`;
+  feed(s, "good", tr("You sold {{v0}} of your shares", { v0: n.toLocaleString("en-US") }), tr("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }));
+  return tr("Sold for {{v0}} after tax.", { v0: fmt$(net) });
 }
 /** The company buys back its own shares with cash: fewer shares, so everyone else's stake grows. */
 export function buyback(s: GameState, amt: number): string {
   const k = s.stock;
-  if (!k) return "Your company isn't listed.";
-  if (amt <= 0 || amt > s.cash) return `The company has ${fmt$(s.cash)}.`;
+  if (!k) return tr("Your company isn't listed.");
+  if (amt <= 0 || amt > s.cash) return tr("The company has {{v0}}.", { v0: fmt$(s.cash) });
   const n = Math.floor(amt / (k.price * 1.01));
-  if (n < 1) return "Too little to buy a share.";
+  if (n < 1) return tr("Too little to buy a share.");
   financing(s, "Financing|Buyback", -n * k.price * 1.01, `Bought back ${n.toLocaleString("en-US")} shares`);
   reshare(s, k.shares - n, "public");
   k.price *= 1.01;
-  return `Bought back ${n.toLocaleString("en-US")} shares. You now own ${s.cap![0].pct.toFixed(2)}%.`;
+  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString("en-US"), v1: s.cap![0].pct.toFixed(2) });
 }
 /** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. */
 export function offering(s: GameState, amt: number): string {
   const k = s.stock;
-  if (!k) return "Your company isn't listed.";
-  if (amt <= 0 || amt > marketCap(s) * 0.25) return `You can raise up to a quarter of the company's value (${fmt$(Math.round(marketCap(s) * 0.25))}).`;
+  if (!k) return tr("Your company isn't listed.");
+  if (amt <= 0 || amt > marketCap(s) * 0.25) return tr("You can raise up to a quarter of the company's value ({{v0}}).", { v0: fmt$(Math.round(marketCap(s) * 0.25)) });
   const px = k.price * 0.95, n = Math.floor(amt / px);
   financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString("en-US")} new shares at ${fmt$(px)}`);
   reshare(s, k.shares + n, "public");
   k.price = px;
-  return `Raised ${fmt$(Math.round(n * px))}. You now own ${s.cap![0].pct.toFixed(2)}%.`;
+  return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: s.cap![0].pct.toFixed(2) });
 }
 export function setDividend(s: GameState, share: number): string {
-  if (!s.stock) return "Your company isn't listed.";
+  if (!s.stock) return tr("Your company isn't listed.");
   s.stock.div = clamp(share, 0, 0.8);
-  return s.stock.div ? `From the next results, ${Math.round(s.stock.div * 100)}% of each profitable quarter goes to shareholders.` : "No more dividends.";
+  return s.stock.div ? tr("From the next results, {{v0}}% of each profitable quarter goes to shareholders.", { v0: Math.round(s.stock.div * 100) }) : tr("No more dividends.");
 }
 /** [M134] Your own money in index funds: units bought and sold at the day's index level (a 0.5% fee each way). */
 export function investIndex(s: GameState, ex: ExId, amt: number): string {
   const m = ensureMarket(s), e = exById(ex);
-  if (year(s) < e.from) return `${e.index} doesn't exist yet.`;
-  if (Math.abs(amt) < 1) return "Enter an amount.";
+  if (year(s) < e.from) return tr("{{index}} doesn't exist yet.", { index: e.index });
+  if (Math.abs(amt) < 1) return tr("Enter an amount.");
   s.port ??= {};
   const p = (s.port[ex] ??= { units: 0, cost: 0 });
   if (amt > 0) {
-    if (amt > s.savings) return `Your account has ${fmt$(s.savings)}.`;
+    if (amt > s.savings) return tr("Your account has {{v0}}.", { v0: fmt$(s.savings) });
     const units = (amt * 0.995) / m.lvl[ex];
     p.units += units; p.cost += amt;
     personal(s, -amt, `Bought an ${e.index} index fund`);
-    return `Invested ${fmt$(amt)} in the ${e.index}.`;
+    return tr("Invested {{v0}} in the {{index}}.", { v0: fmt$(amt), index: e.index });
   }
   const want = -amt, value = p.units * m.lvl[ex];
-  if (value <= 0) return "You have nothing in that fund.";
+  if (value <= 0) return tr("You have nothing in that fund.");
   const sell = Math.min(want, value), part = sell / value, cost = p.cost * part, gain = Math.max(0, sell - cost);
   const net = Math.round(sell * 0.995 - gain * GAIN_TAX);
   p.units -= p.units * part; p.cost -= cost;
   if (p.units < 1e-9) delete s.port[ex];
   personal(s, net, `Sold ${e.index} fund units${gain > 0 ? ` (after tax on ${fmt$(Math.round(gain))} gain)` : ""}`);
-  return `Sold ${fmt$(Math.round(sell))} of the ${e.index} fund: ${fmt$(net)} after fees and tax.`;
+  return tr("Sold {{v0}} of the {{index}} fund: {{v2}} after fees and tax.", { v0: fmt$(Math.round(sell)), index: e.index, v2: fmt$(net) });
 }
 export const portValue = (s: GameState) => Object.entries(s.port ?? {}).reduce((a, [ex, p]) => a + p.units * (s.mkt?.lvl[ex as ExId] ?? 0), 0);
 /** Change over the last n trading weeks, from the weekly history. */

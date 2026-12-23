@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { WORLD_CITIES } from "./data/world";
 // [M77] The housing market: listings in named neighbourhoods of your city and of the cities where you have offices.
 // A listing's price and rent are the market price per m² (INE/MITMA, Spain) × its size, × the neighbourhood (hedonic
@@ -67,8 +68,8 @@ export function afterMove(s: GameState) {
   const me = s.people.find((p) => p.founder);
   if (!me || !s.offices.length) return "";
   const o = officeNearHome(s);
-  if (!o) { if (me.mode !== "remote") { me.mode = "remote"; s.meAutoRemote = true; feed(s, "", "You work remotely now", `There's no office of yours in ${cityById(homeCity(s)).l}, so you work from home.`); } return ""; }
+  if (!o) { if (me.mode !== "remote") { me.mode = "remote"; s.meAutoRemote = true; feed(s, "", tr("You work remotely now"), tr("There's no office of yours in {{l}}, so you work from home.", { l: cityById(homeCity(s)).l })); } return ""; }
   me.office = o.id;
-  if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) { me.mode = "onsite"; s.meAutoRemote = false; return ` You work at ${o.name} again.`; }
-  return me.mode === "remote" ? ` ${o.name} is close: you can work there again (your card → Manage → On-site).` : "";
+  if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) { me.mode = "onsite"; s.meAutoRemote = false; return tr(" You work at {{name}} again.", { name: o.name }); }
+  return me.mode === "remote" ? tr(" {{name}} is close: you can work there again (your card → Manage → On-site).", { name: o.name }) : "";
 }

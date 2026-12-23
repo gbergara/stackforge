@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, perLang } from "../../i18n";
 // [M111, M112] World ranking: your path from startup to megacorp, the league table, and the race for #1.
 import { useMemo, useState } from "react";
 import { dateOf, type GameState } from "../../engine";
@@ -12,7 +12,7 @@ import { Flag } from "../face";
 import { CNAME } from "../../engine/data/people";
 
 type Metric = "rev" | "heads" | "products" | "users" | "value" | "growth";
-const METRICS: [Metric, string][] = [["rev", "Revenue"], ["value", "Market value"], ["heads", "Employees"], ["users", "Users"], ["products", "Products"], ["growth", "Growth"]];
+const METRICS: [Metric, string][] = perLang(() => ([["rev", tr("Revenue")], ["value", tr("Market value")], ["heads", tr("Employees")], ["users", tr("Users")], ["products", tr("Products")], ["growth", tr("Growth")]]));
 type View = "near" | "top" | "giants" | "country" | "markets";
 const fmtN = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString("en-US"));
 const fmtG = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(Math.round(g * 100))}%`;

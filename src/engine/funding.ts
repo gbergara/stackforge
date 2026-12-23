@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { fmtK } from "./core";
 /** [M70] Venture funding: rounds, term sheets, valuation and dilution, in the investor climate of each year.
  *  - Valuation: ARR × the revenue multiple investors paid that year (bubble 1999–2000, crash 2001–02, 2008–09,
@@ -85,34 +86,34 @@ export function pitchOdds(s: GameState): { p: number; cl: number; fit: number; b
 }
 export function pitch(s: GameState): string {
   const r = nextRound(s);
-  if (!s.company) return "Register a company first.";
-  if (!r) return "You're already public.";
-  if (s.termSheet) return "You already have a term sheet on the table.";
+  if (!s.company) return tr("Register a company first.");
+  if (!r) return tr("You're already public.");
+  if (s.termSheet) return tr("You already have a term sheet on the table.");
   const miss = needs(s, r.k).filter((x) => !x[1]);
-  if (miss.length) return `Investors want: ${miss.map((x) => x[0]).join(", ")}.`;
-  if ((s.pitchAfter ?? 0) > s.day) return `Investors remember your last pitch. Try again in ${s.pitchAfter! - s.day} days.`;
+  if (miss.length) return tr("Investors want: {{v0}}.", { v0: miss.map((x) => x[0]).join(", ") });
+  if ((s.pitchAfter ?? 0) > s.day) return tr("Investors remember your last pitch. Try again in {{v0}} days.", { v0: s.pitchAfter! - s.day });
   const g = rng(s), [cl, mood] = climate(s), od = pitchOdds(s)!, p = od.p;
   // [M120] every pitch is logged with its odds, so a run of bad luck can be told from a bug
   s.pitches = [...(s.pitches ?? []), { day: s.day, round: r.k, p: Math.round(p * 100) / 100, ok: false }].slice(-30);
-  if (!g.chance(p)) { s.pitchAfter = s.day + 30; return `No term sheet this time (the odds were ${Math.round(p * 100)}%: ${od.why}). ${mood} Try again in 30 days.`; }
+  if (!g.chance(p)) { s.pitchAfter = s.day + 30; return tr("No term sheet this time (the odds were {{v0}}%: {{why}}). {{mood}} Try again in 30 days.", { v0: Math.round(p * 100), why: od.why, mood }); }
   s.pitches[s.pitches.length - 1].ok = true;
   const by = r.k === "ipo" ? "The stock exchange" : g.pick(PICK[r.k === "angel" ? "angel" : r.k === "seed" ? "seed" : "later"]);
   const inv = Math.round((r.inv * clamp(0.6 + 0.4 * cl, 0.6, 1.4) * g.range(0.85, 1.15)) / 1e4) * 1e4;
   const pre = Math.round((Math.max(r.floor * clamp(cl, 0.4, 1.5), arr(s) * multiple(s)) * clamp(g.gauss(1, 0.12), 0.7, 1.4)) / 1e4) * 1e4;
   s.termSheet = { k: r.k, l: r.l, by, inv, pre, expires: s.day + 14, countered: false };
-  feed(s, "decision", `${by} sent a term sheet`, `${r.l}: ${fmt$(inv)} at ${fmt$(pre)} pre-money, for ${Math.round((100 * inv) / (pre + inv))}% of the company. It expires in 14 days: Finance → Investors.`);
-  return `${by} sent a term sheet.`;
+  feed(s, "decision", tr("{{by}} sent a term sheet", { by }), tr("{{l}}: {{v1}} at {{v2}} pre-money, for {{v3}}% of the company. It expires in 14 days: Finance → Investors.", { l: r.l, v1: fmt$(inv), v2: fmt$(pre), v3: Math.round((100 * inv) / (pre + inv)) }));
+  return tr("{{by}} sent a term sheet.", { by });
 }
 const COLORS = ["#a98bff", "#5ad49a", "#ff8f6b", "#f2c94c", "#ff6b9e", "#8fb3ff", "#5fd3e6"];
 export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): string {
   const o = s.termSheet;
   if (!o) return "";
-  if (a === "walk") { s.termSheet = undefined; s.pitchAfter = s.day + 30; return `You walked away. ${o.by} may fund a rival instead.`; }
+  if (a === "walk") { s.termSheet = undefined; s.pitchAfter = s.day + 30; return tr("You walked away. {{by}} may fund a rival instead.", { by: o.by }); }
   if (a === "counter") {
     if (o.countered) return "";
     o.countered = true;
-    if (rng(s).chance(0.3)) { o.pre = Math.round((o.pre * 4) / 3 / 1e4) * 1e4; return `${o.by} agreed to ${fmt$(o.pre)} pre-money.`; }
-    return `${o.by} declined. The original offer stands.`;
+    if (rng(s).chance(0.3)) { o.pre = Math.round((o.pre * 4) / 3 / 1e4) * 1e4; return tr("{{by}} agreed to {{v1}} pre-money.", { by: o.by, v1: fmt$(o.pre) }); }
+    return tr("{{by}} declined. The original offer stands.", { by: o.by });
   }
   const post = o.pre + o.inv, f = o.pre / post;
   s.cap = (s.cap ?? [{ n: "You", pct: 100, color: COLORS[0] }]).map((x) => ({ ...x, pct: +(x.pct * f).toFixed(2) }));
@@ -122,12 +123,12 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
   financing(s, `Financing|${o.l}`, o.inv, `${o.by}: ${fmt$(o.inv)} at ${fmt$(o.pre)} pre-money`);
   s.termSheet = undefined;
   if (o.k === "ipo") listCompany(s, post, hqCountry(s));
-  feed(s, "good", `${o.l} closed`, `+${fmt$(o.inv)} from ${o.by}. They now own ${((100 * o.inv) / post).toFixed(1)}% of the company; you keep ${(s.cap[0].pct).toFixed(1)}%.`);
-  return `${o.l} closed: +${fmt$(o.inv)}.`;
+  feed(s, "good", `${o.l} closed`, tr("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", { v0: fmt$(o.inv), by: o.by, v2: ((100 * o.inv) / post).toFixed(1), v3: (s.cap[0].pct).toFixed(1) }));
+  return tr("{{l}} closed: +{{v1}}.", { l: o.l, v1: fmt$(o.inv) });
 }
 /** Term sheets expire. */
 export function fundingTick(s: GameState) {
-  if (s.termSheet && s.day >= s.termSheet.expires) { feed(s, "bad", `${s.termSheet.by}'s term sheet expired`, "You can pitch again in 30 days."); s.termSheet = undefined; s.pitchAfter = s.day + 30; }
+  if (s.termSheet && s.day >= s.termSheet.expires) { feed(s, "bad", tr("{{by}}'s term sheet expired", { by: s.termSheet.by }), tr("You can pitch again in 30 days.")); s.termSheet = undefined; s.pitchAfter = s.day + 30; }
 }
 
 /** [M120] Months until MRR reaches a target at the recent growth rate (compound, from the last 6 closed months). */
@@ -153,14 +154,13 @@ export function fundingAdvice(s: GameState): { who: Person; title: string; text:
   const name = `${who.name.split(" ")[0]} (${who === ceo ? "CEO" : "CFO"})`;
   if (ok) {
     const raise = seen >= 0.6 || run < 12;
-    return { who, raise, level: raise ? "good" : "tip", title: raise ? `${name} recommends raising the ${r.l} now` : `${name} suggests waiting before the ${r.l}`,
-      text: raise ? `You qualify. ${run < 12 ? `With ${run.toFixed(1)} months of runway, money first.` : `Investors are ${seen >= 1 ? "keen" : "open"} this year.`} Roughly ${fmtK(r.inv)} at a valuation near ${fmtK(Math.max(r.floor * Math.min(1.5, Math.max(0.4, cl)), valuation(s)))}. About ${Math.round((pitchOdds(s)?.p ?? 0) * 100)}% of pitches get a term sheet: expect to try more than once. Pitch in Finance → Investors.`
-        : `You qualify, but the market for funding looks cold this year and you have ${run >= 99 ? "no money worries" : `${run.toFixed(0)} months of runway`}. A better climate means a better price and less of the company given away.` };
+    return { who, raise, level: raise ? "good" : "tip", title: raise ? tr("{{name}} recommends raising the {{l}} now", { name, l: r.l }) : tr("{{name}} suggests waiting before the {{l}}", { name, l: r.l }),
+      text: raise ? tr("You qualify. {{v0}} Roughly {{v1}} at a valuation near {{v2}}. About {{v3}}% of pitches get a term sheet: expect to try more than once. Pitch in Finance → Investors.", { v0: run < 12 ? tr("With {{v0}} months of runway, money first.", { v0: run.toFixed(1) }) : tr("Investors are {{v0}} this year.", { v0: seen >= 1 ? "keen" : "open" }), v1: fmtK(r.inv), v2: fmtK(Math.max(r.floor * Math.min(1.5, Math.max(0.4, cl)), valuation(s))), v3: Math.round((pitchOdds(s)?.p ?? 0) * 100) }) : tr("You qualify, but the market for funding looks cold this year and you have {{v0}}. A better climate means a better price and less of the company given away.", { v0: run >= 99 ? tr("no money worries") : tr("{{v0}} months of runway", { v0: run.toFixed(0) }) }) };
   }
   const miss = needs(s, r.k).filter((x) => !x[1]).map((x) => x[0]);
   const arrNeed = r.k === "B" ? 2e6 / 12 : r.k === "C" ? 1e7 / 12 : r.k === "ipo" ? 5e7 / 12 : r.k === "A" ? 50_000 : r.k === "seed" ? 5000 : 0;
   const t = arrNeed ? monthsTo(s, arrNeed) : null;
-  return { who, raise: false, level: "tip", title: `${name} on the ${r.l}: not yet`, text: `Still missing: ${miss.join("; ")}.${t != null && t > 0 ? ` At the recent growth, revenue gets there in about ${t} month${t === 1 ? "" : "s"}.` : arrNeed ? " Recurring revenue isn't growing fast enough to get there on its own: grow it first." : ""}` };
+  return { who, raise: false, level: "tip", title: tr("{{name}} on the {{l}}: not yet", { name, l: r.l }), text: tr("Still missing: {{v0}}.{{v1}}", { v0: miss.join("; "), v1: t != null && t > 0 ? tr(" At the recent growth, revenue gets there in about {{t}} month{{v1}}.", { t, v1: t === 1 ? "" : "s" }) : arrNeed ? tr(" Recurring revenue isn't growing fast enough to get there on its own: grow it first.") : "" }) };
 }
 const hashG = (k: string) => { let h = 2166136261; for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619); const u = ((h >>> 0) % 1e6 + 0.5) / 1e6, v = ((Math.imul(h, 2654435761) >>> 0) % 1e6 + 0.5) / 1e6; return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 

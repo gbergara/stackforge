@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { migrationF } from "./research";
 /** [M66] Moving a live product to new technology, one layer at a time: the strangler fig pattern (Fowler 2004),
  *  not a big-bang rewrite (Spolsky 2000, "Things You Should Never Do"). The layer is rebuilt behind the running
@@ -29,21 +30,21 @@ export function qualityWith(p: Product, g: StackGroup, v: string) { return stack
 export function startMigration(s: GameState, id: string, g: StackGroup, v: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
-  if (p.mig) return `${p.name} is already moving its ${p.mig.g} to ${stackOpt(p.mig.g, p.mig.to)?.short}.`;
+  if (p.mig) return tr("{{name}} is already moving its {{g}} to {{short}}.", { name: p.name, g: p.mig.g, short: stackOpt(p.mig.g, p.mig.to)?.short });
   const o = stackOpt(g, v);
-  if (!o || !migrationOptions(s, p, g).some((x) => x.v === v)) return "That technology isn't available.";
+  if (!o || !migrationOptions(s, p, g).some((x) => x.v === v)) return tr("That technology isn't available.");
   const z0 = migrationSize(p, g), mf = migrationF(s, g, v), z = { main: z0.main * mf, qa: z0.qa * mf }, tech = o.skill; // [M121] researched target: a quarter less
   p.mig = { g, to: v, start: s.day, tasks: [
     { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [] },
     { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] }] };
-  return `${p.name}: moving the ${g} to ${o.l}. About ${Math.round(z.main + z.qa)} person-days, alongside feature work.`;
+  return tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", { name: p.name, g, l: o.l, v3: Math.round(z.main + z.qa) });
 }
 export function cancelMigration(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p?.mig) return "";
   const o = stackOpt(p.mig.g, p.mig.to);
   p.mig = undefined;
-  return `Move to ${o?.short} abandoned. The work done is lost.`;
+  return tr("Move to {{short}} abandoned. The work done is lost.", { short: o?.short });
 }
 /** Called after a day of work: switch over when the rebuilt layer is done. */
 export function migrationTick(s: GameState, p: Product) {
@@ -57,5 +58,5 @@ export function migrationTick(s: GameState, p: Product) {
   const qaDone = m.tasks.find((t) => t.kind === "QA")!;
   p.latent += n * 0.5 * W[m.g] * (qaDone.total >= 1.5 ? 1 : 2);
   p.mig = undefined;
-  feed(s, "good", `${p.name} now runs on ${o.l}`, `Code quality ${before} → ${p.stackQuality}.${m.g !== "host" ? " The rewritten code shed much of the debt." : ""} Expect a few regressions over the next weeks.`);
+  feed(s, "good", tr("{{name}} now runs on {{l}}", { name: p.name, l: o.l }), tr("Code quality {{before}} → {{stackQuality}}.{{v2}} Expect a few regressions over the next weeks.", { before, stackQuality: p.stackQuality, v2: m.g !== "host" ? tr(" The rewritten code shed much of the debt.") : "" }));
 }

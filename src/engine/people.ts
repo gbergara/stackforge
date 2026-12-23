@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { recognitionMorale } from "./allhands";
 import { lateWagesMorale } from "./insolvency";
 import { eventGlow } from "./events";
@@ -68,7 +69,7 @@ export const setFounderSeat = (v: string | null) => { founderSeat = v; };
 export function mgrTitle(role: string, level: number): string {
   if (role === "ceo") return "CEO";
   const d = roleOf(role as never).d;
-  if (level < 4) return `Team Lead · ${roleOf(role as never).l}`;
+  if (level < 4) return tr("Team Lead · {{l}}", { l: roleOf(role as never).l });
   const T: Record<string, [string, string]> = { eng: ["Engineering Manager", "CTO"], ops: ["Head of Infrastructure", "CTO"], qa: ["QA Manager", "Head of Quality"], design: ["Design Manager", "Head of Design"],
     sales: ["Sales Manager", "VP of Sales"], marketing: ["Marketing Manager", "CMO"], support: ["Support Manager", "Head of Customer Success"], finance: ["Finance Manager", "CFO"], people: ["People Manager", "Head of People"], legal: ["Head of Legal", "General Counsel"] };
   const t = T[d] ?? ["Manager", "Director"];
@@ -130,7 +131,7 @@ export function fatigueTick(s: GameState, r: import("./rng").Rng) {
     if (p.sick > 0) p.sick--;
     else if (p.hours > 0 && r.chance((Math.max(0, p.fatigue - 60) / 10) * 0.02 * sickMult(p))) {
       p.sick = 1 + r.int(0, 3);
-      feed(s, "bad", `${p.founder ? "You" : p.name} called in sick`, `Exhausted after weeks of long hours. Out for ${p.sick} day${p.sick > 1 ? "s" : ""}.`);
+      feed(s, "bad", tr("{{v0}} called in sick", { v0: p.founder ? tr("You") : p.name }), tr("Exhausted after weeks of long hours. Out for {{sick}} day{{v1}}.", { sick: p.sick, v1: p.sick > 1 ? "s" : "" }));
     }
   }
 }
@@ -177,7 +178,7 @@ export const learnSpeed = (s: GameState, p: Person) => learnFactors(s, p).reduce
 /** [M25] Learning by doing: Δs = r·m·min(1.5, h/8)·Σ share·w·(100 − s)/100 (exponential learning curve). */
 export function learnTick(s: GameState) {
   for (const p of s.people) {
-    if (p.training && s.day > p.training.until) { const t = p.training; p.training = undefined; logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`); feed(s, "good", `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`, `${["Code", "Design", "Ops", "Sales", "Support"][t.sk]} is now ${Math.round(t.sk === 4 ? p.care ?? 0 : p.sk[t.sk])}${t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : ""}.`); }
+    if (p.training && s.day > p.training.until) { const t = p.training; p.training = undefined; logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`); feed(s, "good", `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`, tr("{{v0}} is now {{v1}}{{v2}}.", { v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk], v1: Math.round(t.sk === 4 ? p.care ?? 0 : p.sk[t.sk]), v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "" })); }
     // [M74] a course or conference: the whole day is deliberate practice on one skill, ×TRAIN_X the usual pace
     if (p.training && p.training.kind !== "books" && s.day >= p.training.from && workday(s)) {
       const t = p.training, r = LEARN_R * learnSpeed(s, p) * TRAINING[t.kind].x;
@@ -285,7 +286,7 @@ export const canPromote = (s: GameState, p: Person) => eligible(p) && tenureLeft
 export function seatTaken(s: GameState, p: Person): string {
   if (p.track !== "mgr" || p.level + 1 < 5) return "";
   const t = mgrTitle(p.role, 5), who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= 5 && mgrTitle(x.role, 5) === t);
-  return who ? `${who.name} is already ${t}.` : "";
+  return who ? tr("{{name}} is already {{t}}.", { name: who.name, t }) : "";
 }
 export const nextTitle = (p: Person, track = p.track) => (track === "mgr" && p.level + 1 >= 3 ? (p.role === "accountant" && p.level + 1 >= 4 ? (p.level + 1 >= 5 ? "CFO" : "Finance Manager") : MG[p.level + 1]) : LV[p.level + 1]);
 
@@ -326,7 +327,7 @@ export function refusePromo(s: GameState, id: string): string {
   logCareer(s, p, "no", `You said no to a promotion to ${nextTitle(p)}`);
   p.readySince = s.day; // they wait again, and waiting hurts
   p.morale = clamp(p.morale - (pf && pf.pct > 0.7 ? 14 : 7), 1, 100);
-  return `${firstName(p)} is disappointed.`;
+  return tr("{{v0}} is disappointed.", { v0: firstName(p) });
 }
 /** [M38] Voluntary turnover as a discrete-time hazard (Allison 1982) driven by morale, pay and refused promotions. */
 export function quitHazard(s: GameState, p: Person): number {
@@ -348,9 +349,9 @@ export function retain(s: GameState, id: string, pct: number): string {
     logCareer(s, p, "stay", `Was leaving; stayed for a ${pct}% raise`, was0);
     p.notice = undefined;
     p.morale = clamp(p.morale + 15, 1, 100);
-    return `${firstName(p)} stays, for ${fmt$(p.salary)} a month.`;
+    return tr("{{v0}} stays, for {{v1}} a month.", { v0: firstName(p), v1: fmt$(p.salary) });
   }
-  return `${firstName(p)} thanks you, but is leaving anyway.`;
+  return tr("{{v0}} thanks you, but is leaving anyway.", { v0: firstName(p) });
 }
 export function depart(s: GameState, id: string, why: string): string {
   const p = s.people.find((x) => x.id === id);
@@ -367,8 +368,8 @@ export function depart(s: GameState, id: string, why: string): string {
   const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
   for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
   leaverShock(s, p, 3, mates);
-  feed(s, "bad", `${p.name} ${why === "resigned" ? "has left" : "left"}`, `${titleOf(p)}. Their work is now on the rest of the team.${exit}`);
-  return `${firstName(p)} has left.`;
+  feed(s, "bad", `${p.name} ${why === "resigned" ? "has left" : "left"}`, tr("{{v0}}. Their work is now on the rest of the team.{{exit}}", { v0: titleOf(p), exit }));
+  return tr("{{v0}} has left.", { v0: firstName(p) });
 }
 function attritionTick(s: GameState) {
   // [M91] probation review: HR asks you to confirm each new hire ten days before probation ends, while letting go is still cheap
@@ -376,8 +377,8 @@ function attritionTick(s: GameState) {
     if (p.founder || p.internUntil != null || s.day - p.hired !== PROBATION - 10) continue;
     if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
     const pf = perfOf(s, p), note = pf ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : "Too new to compare with peers";
-    feed(s, "decision", `Probation review: ${p.name}`, `${titleOf(p)}, ${PROBATION - 10} days in. ${note}; morale ${Math.round(p.morale)}. Probation ends in 10 days: after that, letting them go costs ${fmt$(severance(s, p, false).amt)} instead of ${fmt$(severance(s, p, true).amt)}.`,
-      [{ label: "Confirm them", action: { t: "noop" } }, { label: "End it in probation", action: { t: "letGo", id: p.id } as never }]);
+    feed(s, "decision", tr("Probation review: {{name}}", { name: p.name }), tr("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: PROBATION - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
+      [{ label: tr("Confirm them"), action: { t: "noop" } }, { label: tr("End it in probation"), action: { t: "letGo", id: p.id } as never }]);
   }
   for (const p of s.people.slice()) {
     if (p.notice && s.day >= p.notice) { depart(s, p.id, "resigned"); continue; }
@@ -387,8 +388,8 @@ function attritionTick(s: GameState) {
     logCareer(s, p, "notice", "Handed in their notice: another offer");
     if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) continue;
     const why = p.refused && s.day - p.refused < 180 ? "You turned down their promotion." : p.salary < 0.9 * localMarket(s, p) ? `They're paid below market (${fmt$(localMarket(s, p))}).` : p.fatigue > 60 ? "They're burned out." : "Morale has been low.";
-    feed(s, "decision", `${p.name} hands in their notice`, `${titleOf(p)} has another offer and leaves in 14 days. ${why}`,
-      [{ label: "Counter-offer +15%", action: { t: "retain", id: p.id, pct: 15 } }, ...(eligible(p) ? [{ label: `Promote to ${nextTitle(p)}`, action: { t: "promote", id: p.id } } as const] : []), { label: "Let them go", action: { t: "acceptResignation", id: p.id } }]);
+    feed(s, "decision", tr("{{name}} hands in their notice", { name: p.name }), tr("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
+      [{ label: tr("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } }, ...(eligible(p) ? [{ label: tr("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []), { label: tr("Let them go"), action: { t: "acceptResignation", id: p.id } }]);
   }
 }
 /** [M120] A colleague leaving hurts the people who worked with them (turnover contagion: Felps et al. 2009, AMJ 52(3)):
@@ -404,7 +405,7 @@ export const leadShare = (p: Person) => (p.founder ? (p.leads ? 0.3 : 0) : p.tra
 export const canLeadTrack = (p: Person) => !p.founder && p.track === "ic" && p.level >= 2 && p.lead >= LEAD_MIN[3];
 export function moveToManagement(s: GameState, id: string): string {
   const p = s.people.find((x) => x.id === id);
-  if (!p || !canLeadTrack(p)) return `They need Senior level and leadership ${LEAD_MIN[3]} first.`;
+  if (!p || !canLeadTrack(p)) return tr("They need Senior level and leadership {{v0}} first.", { v0: LEAD_MIN[3] });
   p.track = "mgr";
   const wasM = p.salary;
   if (p.level < 3) { p.level = 3; p.salary = Math.round((p.salary * BAND[3]) / BAND[2] / 100) * 100; }
@@ -412,7 +413,7 @@ export function moveToManagement(s: GameState, id: string): string {
   p.readySince = null;
   p.morale = clamp(p.morale + 10, 0, 100);
   logCareer(s, p, "mgr", `Moved to management as ${titleOf(p)}`, wasM);
-  feed(s, "good", `${p.name} is now ${titleOf(p)}`, "They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs.");
+  feed(s, "good", tr("{{name}} is now {{v1}}", { name: p.name, v1: titleOf(p) }), tr("They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs."));
   return "";
 }
 
@@ -432,16 +433,16 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   if (track === "mgr" && p.track === "ic" && p.level === 2) { moveToManagement(s, id); return ""; }
   const taken = seatTaken(s, p); if (taken) return taken;
   const want = Math.round(promoWant(s, p) / 50) * 50, sal = Math.round((salary ?? want) / 50) * 50;
-  if (sal < p.salary) return "A promotion can't come with a pay cut.";
+  if (sal < p.salary) return tr("A promotion can't come with a pay cut.");
   const pa = promoAcceptP(s, p, sal);
   if (salary != null && pa < 1 && !rng(s).chance(pa)) {
     closePromoMsgs(s, p.id);
     if (p.counter == null) logCareer(s, p, "no", `Turned down ${fmt$(sal)} for ${nextTitle(p)}: wanted ${fmt$(want)}`);
     p.counter = want;
-    feed(s, "decision", `${p.name} wants more for the new role`, `${fmt$(sal)} for ${nextTitle(p)} isn't enough: they'd take it for ${fmt$(want)} (now ${fmt$(p.salary)}).`, [
-      { label: `Promote at ${fmt$(want)}`, action: { t: "promote", id: p.id, track, salary: want } },
-      { label: "Not now", action: { t: "refusePromo", id: p.id } }]);
-    return `${p.name.split(" ")[0]} turned it down: they want ${fmt$(want)}.`;
+    feed(s, "decision", tr("{{name}} wants more for the new role", { name: p.name }), tr("{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).", { v0: fmt$(sal), v1: nextTitle(p), v2: fmt$(want), v3: fmt$(p.salary) }), [
+      { label: tr("Promote at {{v0}}", { v0: fmt$(want) }), action: { t: "promote", id: p.id, track, salary: want } },
+      { label: tr("Not now"), action: { t: "refusePromo", id: p.id } }]);
+    return tr("{{v0}} turned it down: they want {{v1}}.", { v0: p.name.split(" ")[0], v1: fmt$(want) });
   }
   const before = p.salary;
   closePromoMsgs(s, p.id);
@@ -460,7 +461,7 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   p.recSince = s.day;
   p.workDays = 0;
   const pct = Math.round((sal / before - 1) * 100);
-  feed(s, "good", `${p.name} promoted to ${titleOf(p)}`, `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`);
+  feed(s, "good", tr("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }), `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`);
   return "";
 }
 
@@ -492,10 +493,10 @@ export function moraleAndCareers(s: GameState) {
       p.readySince = s.day; if (round != null) p.askedRound = round;
       if (!(p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3]) && delegatedPromotion(s, p)) continue;
       const fork = p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3];
-      feed(s, "decision", `${p.name} asks for a promotion`, promoCase(s, p),
-        [...(fork ? [{ label: `Promote: ${LV[3]}`, action: { t: "promote", id: p.id, track: "ic" } } as const, { label: "Promote: Team Lead", action: { t: "promote", id: p.id, track: "mgr" } } as const]
-          : [{ label: `Promote to ${nextTitle(p)}`, action: { t: "promote", id: p.id } } as const]),
-         { label: "Raise 5% instead", action: { t: "raise", id: p.id, pct: 5 } }, { label: "Not now", action: { t: "refusePromo", id: p.id } }]);
+      feed(s, "decision", tr("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p),
+        [...(fork ? [{ label: tr("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const, { label: tr("Promote: Team Lead"), action: { t: "promote", id: p.id, track: "mgr" } } as const]
+          : [{ label: tr("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]),
+         { label: tr("Raise 5% instead"), action: { t: "raise", id: p.id, pct: 5 } }, { label: tr("Not now"), action: { t: "refusePromo", id: p.id } }]);
     }
   }
 }
@@ -508,19 +509,19 @@ export const severanceInfo = (s: GameState, p: Person) => severance(s, p, onProb
 
 /** Human-readable status for the team table. */
 export function statusOf(s: GameState, p: Person): string {
-  if (p.poach) return `Weighing an offer from ${p.poach.by}`;
-  if (p.sick) return "Sick";
-  if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return `On holiday until ${dateStr(s, p.vac.to)}`;
+  if (p.poach) return tr("Weighing an offer from {{by}}", { by: p.poach.by });
+  if (p.sick) return tr("Sick");
+  if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return tr("On holiday until {{v0}}", { v0: dateStr(s, p.vac.to) });
   // today's hours, worked out now: a stored value lags for someone hired today (it fills in at the next day's start)
   if (hoursToday(s, p) === 0) {
-    if (!workday(s)) return "Weekend";
-    if (p.training && p.training.kind !== "books" && s.day >= p.training.from) return "On a course";
+    if (!workday(s)) return tr("Weekend");
+    if (p.training && p.training.kind !== "books" && s.day >= p.training.from) return tr("On a course");
     const h = !p.founder && onHoliday(s, p) ? holidayName(s, p) : "";
-    return h ? `Public holiday: ${h}` : "Day off";
+    return h ? tr("Public holiday: {{h}}", { h }) : tr("Day off");
   }
-  if (s.day - p.hired < 15 && !p.founder) return "Onboarding";
+  if (s.day - p.hired < 15 && !p.founder) return tr("Onboarding");
   const main = p.activities.slice().sort((a, b) => b.share - a.share)[0];
-  if (!main || !main.target) return p.activities.length ? main?.label || "Idle" : "Idle · no assignment";
+  if (!main || !main.target) return p.activities.length ? main?.label || tr("Idle") : tr("Idle · no assignment");
   return main.label;
 }
 export { firstName };
@@ -529,30 +530,30 @@ export { firstName };
 export function setMentor(s: GameState, id: string, mentor: string): string {
   const p = s.people.find((x) => x.id === id);
   if (!p) return "";
-  if (!mentor) { const was = s.people.find((x) => x.id === p.mentor); p.mentor = undefined; return was ? `${firstName(was)} no longer mentors ${firstName(p)}.` : ""; }
+  if (!mentor) { const was = s.people.find((x) => x.id === p.mentor); p.mentor = undefined; return was ? tr("{{v0}} no longer mentors {{v1}}.", { v0: firstName(was), v1: firstName(p) }) : ""; }
   const m = s.people.find((x) => x.id === mentor);
   if (!m || m === p) return "";
-  if (craft(m).v < craft(p).v + 15) return `${firstName(m)} isn't far enough ahead to mentor ${firstName(p)}.`;
-  if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES) return `${m.founder ? "You" : firstName(m)} already mentor${m.founder ? "" : "s"} ${MAX_MENTEES} people.`;
+  if (craft(m).v < craft(p).v + 15) return tr("{{v0}} isn't far enough ahead to mentor {{v1}}.", { v0: firstName(m), v1: firstName(p) });
+  if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES) return tr("{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.", { v0: m.founder ? tr("You") : firstName(m), v1: m.founder ? "" : "s", MAX_MENTEES });
   p.mentor = m.id;
   p.morale = clamp(p.morale + 3, 1, 100);
   logCareer(s, p, "mentor", `${m.founder ? "You" : m.name} started mentoring them`);
-  return `${m.founder ? "You" : firstName(m)} now mentor${m.founder ? "" : "s"} ${firstName(p)}: they learn 60% faster, and ${m.founder ? "you give" : "gives"} 10% of ${m.founder ? "your" : "their"} time.`;
+  return tr("{{v0}} now mentor{{v1}} {{v2}}: they learn 60% faster, and {{v3}} 10% of {{v4}} time.", { v0: m.founder ? tr("You") : firstName(m), v1: m.founder ? "" : "s", v2: firstName(p), v3: m.founder ? tr("you give") : "gives", v4: m.founder ? "your" : "their" });
 }
 /** [M74] Send someone on training. Courses and conferences take them off work; conferences lift morale. */
 export function train(s: GameState, id: string, kind: keyof typeof TRAINING, sk: number, tech?: string): string {
   const p = s.people.find((x) => x.id === id), T = TRAINING[kind];
   if (!p || !T) return "";
-  if (p.training && s.day <= p.training.until) return `${firstName(p)} is already training.`;
+  if (p.training && s.day <= p.training.until) return tr("{{v0}} is already training.", { v0: firstName(p) });
   const cost = Math.round(T.cost * (1 + Math.max(0, year(s) - 1998) * 0.02) / 50) * 50;
   const pay = p.founder && !s.company ? s.savings : s.cash;
-  if (pay < cost) return `${T.l} costs ${fmt$(cost)}. Not enough money.`;
+  if (pay < cost) return tr("{{l}} costs {{v1}}. Not enough money.", { l: T.l, v1: fmt$(cost) });
   if (p.founder && !s.company) s.savings -= cost; else spendT(s, "Training|Courses", cost, `${T.l} for ${p.founder ? "you" : p.name}`);
   const from = s.day + (kind === "books" ? 0 : 7);
   p.training = { kind, sk, from, until: from + (kind === "books" ? T.days : Math.ceil((T.away * 7) / 5) - 1), tech };
   if (kind === "conf") p.morale = clamp(p.morale + 8, 1, 100);
   else if (kind === "course") p.morale = clamp(p.morale + 3, 1, 100);
-  return kind === "books" ? `Bought books and tutorials for ${p.founder ? "you" : firstName(p)}: 25% faster learning for a month.` : `${p.founder ? "You" : firstName(p)} will be away at ${T.l.toLowerCase()} from ${dateStr(s, from)}, ${T.away} working days.`;
+  return kind === "books" ? tr("Bought books and tutorials for {{v0}}: 25% faster learning for a month.", { v0: p.founder ? "you" : firstName(p) }) : tr("{{v0}} will be away at {{v1}} from {{v2}}, {{away}} working days.", { v0: p.founder ? tr("You") : firstName(p), v1: T.l.toLowerCase(), v2: dateStr(s, from), away: T.away });
 }
 
 /** Add a line to someone's career history (and note the salary, so later pay changes are picked up). */

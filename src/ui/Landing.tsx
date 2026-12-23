@@ -44,5 +44,10 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
         <div className="row" style={{ gap: 8 }}><button type="button" className="btn" onClick={() => setStep("home")}>{t("Back")}</button><button type="submit" className="btn primary big" style={{ flex: 1 }}>{t("Start")}</button></div>
       </form>}
     </div>
+    <footer className="landfoot small mute">
+      <a href={`https://github.com/gbergara/stackforge/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noopener noreferrer">{t("Version {{v}}", { v: __APP_VERSION__ })}</a>
+      {" · "}<a href="https://github.com/gbergara/stackforge/releases" target="_blank" rel="noopener noreferrer">{t("What's new")}</a>
+      {" · "}<a href="https://github.com/gbergara/stackforge/issues" target="_blank" rel="noopener noreferrer">{t("Report a bug")}</a>
+    </footer>
   </main>;
 }

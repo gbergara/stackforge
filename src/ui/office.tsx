@@ -16,6 +16,8 @@ const SHIRTS = ["#3b6ea5", "#6b4fa0", "#2f8f6b", "#a55b3b", "#4a5568", "#b0892f"
 const looks = (n: string) => { const h = fnv(n); return { skin: SKIN[h % 6], hair: HAIRC[(h >>> 3) % 7], style: (h >>> 6) % 6, shirt: SHIRTS[(h >>> 13) % 6] }; };
 const EMOTE: Record<string, string> = { Flow: "⚡", Stuck: "?", "Burnout risk": "!", "Interviewing elsewhere": "✉", "Wants promotion": "↑", Onboarding: "✦" };
 const stateColor = (st: string) => (st === "Burnout risk" || st === "Interviewing elsewhere" ? "#ff6b6b" : st === "Stuck" || st === "Wants promotion" ? "#ffb547" : st === "Flow" ? "#5ad49a" : "#5fd3e6");
+/** the mood is a key (colours and emotes); show it with tr() */
+export const moodLabels = () => [tr("Interviewing elsewhere"), tr("Burnout risk"), tr("Stuck"), tr("Wants promotion"), tr("Onboarding"), tr("Flow")];
 export function moodOf(s: GameState, p: Person): string {
   if (p.notice) return "Interviewing elsewhere";
   if (p.fatigue > 70) return "Burnout risk";
@@ -173,7 +175,7 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       D.sort((a, b) => a[0] - b[0]).forEach((d) => d[1]());
       const dk = darkness(); if (dk > 0) { cx.save(); cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.fillStyle = `rgba(8,12,34,${dk})`; cx.fillRect(0, 0, 960, 540); cx.restore(); }
       if (!working) { cx.save(); cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.fillStyle = "rgba(230,233,242,.85)"; cx.font = "600 14px IBM Plex Sans, sans-serif"; cx.textAlign = "center"; const [a] = workWindow(S.sched.hours); cx.fillText(workday(S) ? (hour() < a ? `Nobody in yet. Work starts at ${a}:00.` : "Everyone has gone home.") : `${WD[dow(S)]}: the office is closed.`, 480, 520); cx.restore(); }
-      if (hover && people.includes(hover) && hover.hx != null) { const q = hover, label = `${q.p.founder ? "You" : q.p.name} · ${titleOf(q.p)}${moodOf(S, q.p) ? " · " + moodOf(S, q.p) : ""}`; cx.font = "600 12px IBM Plex Sans, sans-serif"; const w = cx.measureText(label).width + 16;
+      if (hover && people.includes(hover) && hover.hx != null) { const q = hover, label = `${q.p.founder ? tr("You") : q.p.name} · ${titleOf(q.p)}${moodOf(S, q.p) ? " · " + tr(moodOf(S, q.p)) : ""}`; cx.font = "600 12px IBM Plex Sans, sans-serif"; const w = cx.measureText(label).width + 16;
         cx.fillStyle = "rgba(13,18,32,.92)"; rrect(q.hx! - w / 2, q.hy! - 46, w, 22, 11); cx.fill(); cx.strokeStyle = stateColor(moodOf(S, q.p)); cx.lineWidth = 1; cx.stroke(); cx.fillStyle = "#e6e9f2"; cx.textAlign = "center"; cx.fillText(label, q.hx!, q.hy! - 31); cx.textAlign = "left"; }
       raf = requestAnimationFrame(loop);
     }

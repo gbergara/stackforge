@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
 // a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
 import type { GameState } from "./types";
@@ -46,25 +47,25 @@ export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LE
   const ok = !loan || paying <= cap;
   const rent = Math.round((marketRent(s, type) * fr) / 5) * 5, costs = ownerCosts(s, { type, value: price });
   return { price, loan, rate, pay, upfront, years, down, rent, costs, gross: (rent * 12) / price, cash: rent - costs - pay, ok,
-    why: ok ? "" : `The bank wants all your mortgages under 35% of income plus 70% of rents: ${fmt$(paying)} vs ${fmt$(Math.round(cap))} a month.` };
+    why: ok ? "" : tr("The bank wants all your mortgages under 35% of income plus 70% of rents: {{v0}} vs {{v1}} a month.", { v0: fmt$(paying), v1: fmt$(Math.round(cap)) }) };
 }
 export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_LTV, lid?: string, use: "let" | "empty" = "empty"): string {
   const li = lid ? (s.homeMarket ?? []).find((x) => x.id === lid) : undefined;
-  if (lid && !li) return "That listing is gone.";
-  if (li && !li.sale) return "That one is to rent, not for sale.";
+  if (lid && !li) return tr("That listing is gone.");
+  if (li && !li.sale) return tr("That one is to rent, not for sale.");
   if (li) type = li.type;
   const h = HOMES.find((x) => x.id === type);
-  if (!h || !h.buy) return "You can't buy that.";
+  if (!h || !h.buy) return tr("You can't buy that.");
   const m = letLoanFor(s, type, years, down, li?.f ?? 1, li?.fr ?? 1);
   if (m.loan > 0 && personalBan(s)) return personalBan(s);
   if (!m.ok) return m.why;
-  if (s.savings < m.upfront) return `You need ${fmt$(m.upfront)}: ${Math.round(m.down * 100)}% down plus ≈10% taxes and notary. You have ${fmt$(s.savings)}.`;
+  if (s.savings < m.upfront) return tr("You need {{v0}}: {{v1}}% down plus ≈10% taxes and notary. You have {{v2}}.", { v0: fmt$(m.upfront), v1: Math.round(m.down * 100), v2: fmt$(s.savings) });
   s.props = lets(s);
   const p: Property = { id: uid(s, "pr"), type, area: li?.area ?? "the city", city: li?.city, m2: li?.m2, f: li?.f, fr: li?.fr, cond: li?.cond, use, value: m.price, paid: m.price, since: s.day, loan: m.loan ? { bal: m.loan, rate: m.rate, pay: m.pay, left: years * 12, months: years * 12 } : null, tenant: null, vacantSince: s.day };
   s.props.push(p);
   if (li) s.homeMarket = (s.homeMarket ?? []).filter((x) => x !== li);
   personal(s, -m.upfront, `Bought ${label(p)}${m.loan ? ` (${fmt$(m.loan)} mortgage)` : ""}`);
-  return use === "let" ? "It's yours. Finding a tenant usually takes a few weeks." : "It's yours. Let it, move in, or keep it empty: Personal → Homes.";
+  return use === "let" ? tr("It's yours. Finding a tenant usually takes a few weeks.") : tr("It's yours. Let it, move in, or keep it empty: Personal → Homes.");
 }
 export const label = (p: Property) => `${(HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat").toLowerCase()}${p.m2 && p.type !== "room" ? `, ${p.m2} m²` : ""} in ${p.area}`;
 export function sellLet(s: GameState, id: string): string {
@@ -74,7 +75,7 @@ export function sellLet(s: GameState, id: string): string {
   const net = gross - (p.loan?.bal ?? 0) - cgt;
   s.props = lets(s).filter((x) => x !== p);
   personal(s, net, `Sold ${label(p)}${cgt ? ` (${fmt$(cgt)} capital gains tax)` : ""}`);
-  return `Sold for ${fmt$(gross)} after fees${p.loan ? `, mortgage repaid` : ""}${cgt ? `, ${fmt$(cgt)} tax on the gain` : ""}: ${fmt$(net)} to you.`;
+  return tr("Sold for {{v0}} after fees{{v1}}{{v2}}: {{v3}} to you.", { v0: fmt$(gross), v1: p.loan ? tr(", mortgage repaid") : "", v2: cgt ? tr(", {{v0}} tax on the gain", { v0: fmt$(cgt) }) : "", v3: fmt$(net) });
 }
 /** Monthly result of one property (rent − costs − mortgage − tax), what lands in your account. */
 export function propMonth(s: GameState, p: Property) {
@@ -95,27 +96,27 @@ export function propertyTick(s: GameState) {
       if (r.chance(1 / 25)) {
         const rent = Math.round(marketRent(s, p.type) * (p.fr ?? 1) * r.lognormal(1, 0.06) / 5) * 5;
         p.tenant = { rent, until: s.day + 365 * leaseYears(s), arrears: 0, since: s.day };
-        feed(s, "good", `New tenant in your ${label(p)}`, `${fmt$(rent)} a month, after ${s.day - p.vacantSince} days empty. They can stay up to ${leaseYears(s)} years.`);
+        feed(s, "good", tr("New tenant in your {{v0}}", { v0: label(p) }), tr("{{v0}} a month, after {{v1}} days empty. They can stay up to {{v2}} years.", { v0: fmt$(rent), v1: s.day - p.vacantSince, v2: leaseYears(s) }));
       }
     } else {
       // tenants leave ≈ every 3 years on average; ≈2%/yr stop paying (impago) for a few months.
       // [M120] LAU 29/1994 art. 11 (2013 text): a tenant may leave only after 6 months, giving 30 days' notice
-      if (t.out != null) { if (s.day >= t.out && !t.arrears) { p.tenant = null; p.vacantSince = s.day; if (p.noRenew) { p.use = "empty"; p.noRenew = false; } feed(s, "", `Your tenant in ${p.area} moved out`, `The ${label(p)} is empty after ${Math.round((s.day - t.since) / 30)} months. Finding the next tenant usually takes 3–5 weeks.`); } }
+      if (t.out != null) { if (s.day >= t.out && !t.arrears) { p.tenant = null; p.vacantSince = s.day; if (p.noRenew) { p.use = "empty"; p.noRenew = false; } feed(s, "", tr("Your tenant in {{area}} moved out", { area: p.area }), tr("The {{v0}} is empty after {{v1}} months. Finding the next tenant usually takes 3–5 weeks.", { v0: label(p), v1: Math.round((s.day - t.since) / 30) })); } }
       else if (s.day - t.since >= 180 && (s.day >= t.until ? r.chance(0.5) : r.chance(1 / (3 * 365)))) {
         t.out = s.day + 30;
-        feed(s, "", `Your tenant in ${p.area} gave notice`, `They move out in 30 days, after ${Math.round((s.day - t.since) / 30)} months. The rent keeps coming until then.`);
+        feed(s, "", tr("Your tenant in {{area}} gave notice", { area: p.area }), tr("They move out in 30 days, after {{v0}} months. The rent keeps coming until then.", { v0: Math.round((s.day - t.since) / 30) }));
       }
-      if (p.tenant && !t.arrears && r.chance(0.02 / 365)) { t.arrears = r.int(3, 9); feed(s, "bad", `Your tenant in ${p.area} stopped paying`, `Eviction takes months in Spain. Expect about ${t.arrears} months without rent.`); }
-      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", `Your tenant in ${p.area} is moving out`, `You didn't renew the lease: they leave on ${dateOf(s, t.out).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}.`); }
+      if (p.tenant && !t.arrears && r.chance(0.02 / 365)) { t.arrears = r.int(3, 9); feed(s, "bad", tr("Your tenant in {{area}} stopped paying", { area: p.area }), tr("Eviction takes months in Spain. Expect about {{arrears}} months without rent.", { arrears: t.arrears })); }
+      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", tr("Your tenant in {{area}} is moving out", { area: p.area }), tr("You didn't renew the lease: they leave on {{v0}}.", { v0: dateOf(s, t.out).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) })); }
       if (p.tenant && s.day >= t.until && t.out == null) { t.until = s.day + 365; t.rent = Math.max(t.rent, Math.round((marketRent(s, p.type) * (p.fr ?? 1)) / 5) * 5); }
     }
     if (first && s.day > 0) {
       const m = propMonth(s, p);
-      if (p.tenant?.arrears) { p.tenant.arrears--; if (!p.tenant.arrears) { p.tenant = null; p.vacantSince = s.day; feed(s, "", `${p.area}: the eviction went through`, "The flat is empty again. The unpaid rent is gone."); } }
+      if (p.tenant?.arrears) { p.tenant.arrears--; if (!p.tenant.arrears) { p.tenant = null; p.vacantSince = s.day; feed(s, "", tr("{{area}}: the eviction went through", { area: p.area }), tr("The flat is empty again. The unpaid rent is gone.")); } }
       if (p.loan) {
         const L = p.loan, i = (L.bal * L.rate) / 12;
         L.left--; L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i));
-        if (L.bal <= 0) { p.loan = null; feed(s, "good", `${p.area}: mortgage paid off`, "Every euro of rent is yours now (after costs and tax)."); }
+        if (L.bal <= 0) { p.loan = null; feed(s, "good", tr("{{area}}: mortgage paid off", { area: p.area }), tr("Every euro of rent is yours now (after costs and tax).")); }
       }
       personal(s, m.net, `${label(p)}: rent ${fmt$(m.rent)} − costs ${fmt$(m.costs)}${m.pay ? ` − mortgage ${fmt$(m.pay)}` : ""}${m.tax ? ` − tax ${fmt$(m.tax)}` : ""}`);
     }
@@ -126,24 +127,24 @@ export function propertyTick(s: GameState) {
 /** Start letting a home you own: it goes on the market, and a tenant usually comes within weeks. */
 export function letProp(s: GameState, id: string): string {
   const p = lets(s).find((x) => x.id === id); if (!p) return "";
-  if (isLet(p) && !p.noRenew) return "It's already let.";
+  if (isLet(p) && !p.noRenew) return tr("It's already let.");
   p.use = "let"; p.noRenew = false; if (!p.tenant) p.vacantSince = s.day;
-  return p.tenant ? "The lease will be renewed." : `Your ${label(p)} is on the rental market. A tenant usually comes within a few weeks.`;
+  return p.tenant ? tr("The lease will be renewed.") : tr("Your {{v0}} is on the rental market. A tenant usually comes within a few weeks.", { v0: label(p) });
 }
 /** Stop letting: an empty home comes off the market now; a tenant stays to the end of their lease (LAU 29/1994 arts. 9–10:
  * the landlord can't end a lease early), and it's not renewed. */
 export function stopLetting(s: GameState, id: string): string {
   const p = lets(s).find((x) => x.id === id); if (!p) return "";
-  if (!p.tenant) { p.use = "empty"; return "Off the rental market. It stays empty: you still pay its costs."; }
+  if (!p.tenant) { p.use = "empty"; return tr("Off the rental market. It stays empty: you still pay its costs."); }
   p.noRenew = true;
-  return `The tenant can stay until their lease ends (${dateOf(s, p.tenant.until).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}): Spanish law doesn't let you end it early. It won't be renewed.`;
+  return tr("The tenant can stay until their lease ends ({{v0}}): Spanish law doesn't let you end it early. It won't be renewed.", { v0: dateOf(s, p.tenant.until).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) });
 }
 /** Pay off a property's mortgage from your account (0.25% early-repayment fee). */
 export function payPropLoan(s: GameState, id: string): string {
   const p = lets(s).find((x) => x.id === id); if (!p?.loan) return "";
   const cost = Math.round(p.loan.bal * 1.0025);
-  if (s.savings < cost) return `You need ${fmt$(cost)} (the balance plus a 0.25% fee).`;
+  if (s.savings < cost) return tr("You need {{v0}} (the balance plus a 0.25% fee).", { v0: fmt$(cost) });
   personal(s, -cost, `Paid off the mortgage on your ${label(p)}`);
   p.loan = null;
-  return `Mortgage paid off: ${fmt$(cost)}.`;
+  return tr("Mortgage paid off: {{v0}}.", { v0: fmt$(cost) });
 }
