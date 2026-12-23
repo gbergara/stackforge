@@ -116,7 +116,7 @@ export function AllHands({ s }: Props) {
       {groups.length ? <div className="ahstars">{groups.map((g) => <div key={g} className="ahgroup"><div className="eyebrow">{g}</div>
         {stars.filter((x) => x.group === g).map((x, i) => { const p = person(x.id);
           return <button key={x.id} type="button" className="ahstar" onClick={() => p && openPerson(x.id)} disabled={!p}>
-            <span className="ahmedal">{MEDAL[i]}</span>{p ? <Av p={p} /> : <Av p={{ name: x.name, founder: false }} />}
+            <span className="ahmedal">{MEDAL[i]}</span>{p ? <Av p={p} plain /> : <Av p={{ name: x.name, founder: false }} plain />}
             <span className="stack" style={{ gap: 0, textAlign: "left" }}><b>{x.name}</b><small className="mute" title={tr("Top {{v0}}% of the {{peers}} in their department by output per day", { v0: topPct(x), peers: x.peers })}>{medalLabel(i, g)} · {x.role}{p ? "" : tr(" · has left")}</small></span></button>; })}
       </div>)}</div> : <span className="mute">{r.live ? tr("Nobody stands out yet: top performers need a few months of work and peers to compare with.") : tr("Not recorded for this quarter (they're kept from now on, at each quarter's close).")}</span>}
     </section>

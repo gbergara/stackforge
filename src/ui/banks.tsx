@@ -19,7 +19,7 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
       <tbody>{banksNow(s, cc).map((b) => <tr key={b.id} aria-current={b.id === cur.id ? "true" : undefined}>
         <td><b>{b.n}</b></td><td className="small">{K[b.kind]}</td><td className="r num">{fmt$(bankFee(s, b, biz))}</td>
         {!biz && <td className="r num">{Math.round(b.od * 100)}%</td>}{biz && <td className="r num">{tr("{{d}} days", { d: b.open })}</td>}<td className="r num">{b.web}</td>
-        <td className="r">{b.id === cur.id ? <span className="small">✓ {tr("Yours")}</span> : <button className="btn sm" disabled={runs} title={runs ? tr("Finance runs the business banking") : undefined} onClick={() => dispatch({ t: "pickBank", who, id: b.id })} aria-label={tr("Move to {{n}}", { n: b.n })}>{tr("Move here")}</button>}</td></tr>)}</tbody></table></div>
+        <td className="r">{b.id === cur.id ? <span className="small">✓ {tr("Yours")}</span> : <button className="btn sm" disabled={runs} title={runs ? tr("Finance runs the business banking") : undefined} onClick={() => dispatch({ t: "pickBank", who, id: b.id })} aria-label={tr("Move here: {{n}}", { n: b.n })}>{tr("Move here")}</button>}</td></tr>)}</tbody></table></div>
     <p className="tiny mute">{tr("Fees and rates are typical for each kind of bank in its time, not the bank's exact tariff. Mergers move your account by themselves.")}</p>
   </div>;
 }

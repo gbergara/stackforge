@@ -103,7 +103,7 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
   return <div className="card stack" style={{ gap: 8 }}>
     <div className="cardh"><h3>{d === "finance" ? (n ? tr("What your {{v0}}", { v0: n > 1 ? tr("accountants do") : tr("accountant does") }) : tr("What an accountant would do")) : n ? tr("What your {{v0}}", { v0: n > 1 ? tr("recruiters do") : tr("recruiter does") }) : tr("What a recruiter (HR) would do")}</h3>
       <span className="mute small">{n ? tr("{{who}}{{v1}} · capacity {{v2}} · skill shapes how well", { who: c.who, v1: n > 1 ? tr(" and {{v0}} more", { v0: n - 1 }) : "", v2: c.cap.toFixed(1) }) : tr("Hire one: Team → Hiring → Back office")}</span></div>
-    <div className="stack" style={{ gap: 4 }}>{rows.map(([l, v, on]) => <div key={l} className="row between small" style={{ opacity: n && on ? 1 : 0.55 }}><b>{n && on ? "✓ " : ""}{l}</b><span className="mute r" style={{ maxWidth: "62%" }}>{v}</span></div>)}</div>
+    <div className="stack" style={{ gap: 4 }}>{rows.map(([l, v, on]) => <div key={l} className={"row between small" + (n && on ? "" : " faded")}><b>{n && on ? "✓ " : ""}{l}</b><span className="mute r" style={{ maxWidth: "62%" }}>{v}</span></div>)}</div>
   </div>;
 }
 

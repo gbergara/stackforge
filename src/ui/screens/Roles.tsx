@@ -83,7 +83,7 @@ export function Roles({ s }: { s: GameState }) {
           <button onClick={() => setOpen(on ? "" : r.id)} aria-expanded={on} style={{ display: "grid", gridTemplateColumns: "minmax(160px, 220px) 1fr auto", gap: 12, width: "100%", textAlign: "left", padding: "10px 14px", background: "transparent", border: 0, color: "inherit", cursor: "pointer", alignItems: "center" }}>
             <span><b>{r.l}</b><div className="dim tiny">{r.verb}</div></span>
             <span className="small mute">{i?.does[0]}</span>
-            <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>{n.length ? <span className="row" style={{ gap: 2 }}>{n.slice(0, 5).map((p) => <Av key={p.id} p={p} />)}{n.length > 5 && <span className="dim small">+{n.length - 5}</span>}</span> : <span className="dim small">{tr("none yet")}</span>}{jobs > 0 && <Pill k="info">{jobs} open</Pill>}<span className="num small">{fmt$(base * rolePay(r.id, y))}</span></span>
+            <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>{n.length ? <span className="row" style={{ gap: 2 }}>{n.slice(0, 5).map((p) => <Av key={p.id} p={p} plain />)}{n.length > 5 && <span className="dim small">+{n.length - 5}</span>}</span> : <span className="dim small">{tr("none yet")}</span>}{jobs > 0 && <Pill k="info">{jobs} open</Pill>}<span className="num small">{fmt$(base * rolePay(r.id, y))}</span></span>
           </button>
           {on && i && <div className="grid g2" style={{ gap: 14, padding: "0 14px 14px" }}>
             <div className="stack small" style={{ gap: 6 }}>

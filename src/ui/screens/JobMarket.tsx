@@ -90,7 +90,7 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
 }
 function Scatter({ rows }: { rows: Row[] }) {
   const W = 100, H = 60, x = (c: number) => ((Math.max(0.5, Math.min(1.5, c)) - 0.5) / 1) * W, y = (r: number) => H - Math.min(1, r / 0.5) * H;
-  return <svg viewBox={`-8 -4 ${W + 14} ${H + 14}`} style={{ width: "100%", height: 230 }}>
+  return <svg viewBox={`-8 -4 ${W + 14} ${H + 14}`} style={{ width: "100%", height: 230 }} role="img" aria-label={tr("Scatter chart: one dot per person, pay against the market median (across) and how likely they are to leave (up). Everyone is also listed above, in their pay range.")}>
     <rect x={x(0.5)} y={0} width={x(0.9) - x(0.5)} height={H} fill="var(--bad)" opacity={0.07} />
     <line x1={x(1)} x2={x(1)} y1={0} y2={H} stroke="var(--mute)" strokeDasharray="1 1" strokeWidth={0.3} />
     <line x1={0} x2={W} y1={y(0.2)} y2={y(0.2)} stroke="var(--bad)" strokeDasharray="1 1" strokeWidth={0.3} />

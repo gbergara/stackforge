@@ -34,8 +34,8 @@ function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
     <div className="row between"><h3>{tr("Your path")}</h3><div className="row" style={{ gap: 6 }}>{BADGES(m).map(([l, ok, t]) => <Pill key={l} k={ok ? "good" : ""} title={t}>{ok ? "★ " : ""}{l}</Pill>)}</div></div>
     <div style={{ display: "grid", gridTemplateColumns: `repeat(${STAGES.length}, minmax(0, 1fr))`, gap: 4 }}>
       {STAGES.map((st) => { const done = st.k <= cur.k, here = st.k === cur.k;
-        return <div key={st.id} title={st.d} style={{ padding: "8px 6px", borderRadius: 8, textAlign: "center", border: "1px solid var(--line)", background: here ? "var(--acc)" : done ? "var(--good-soft)" : "transparent", color: here ? "#fff" : done ? "var(--good)" : "var(--mute)", fontWeight: here ? 700 : 500, fontSize: 12.5 }}>
-          <div style={{ fontSize: 10.5, opacity: 0.8 }}>{st.k}</div>{st.l}{st.k <= peak && !done ? <div className="tiny">{tr("reached before")}</div> : null}</div>; })}
+        return <div key={st.id} title={st.d} style={{ padding: "8px 6px", borderRadius: 8, textAlign: "center", border: "1px solid var(--line)", background: here ? "var(--acc)" : done ? "var(--good-soft)" : "transparent", color: here ? "var(--acc-ink)" : done ? "var(--good)" : "var(--mute)", fontWeight: here ? 700 : 500, fontSize: 12.5 }}>
+          <div style={{ fontSize: 10.5 }}>{st.k}</div>{st.l}{st.k <= peak && !done ? <div className="tiny">{tr("reached before")}</div> : null}</div>; })}
     </div>
     <div className="small"><b>{cur.l}</b>: {cur.d}</div>
     {next && <div className="stack" style={{ gap: 6 }}>
@@ -140,7 +140,7 @@ export function World({ s, go }: Props) {
         <Seg label={tr("Show")} cur={view} set={setView} opts={[["near", tr("Top & around you")], ["top", tr("Top 100")], ["giants", tr("Giants")], ["country", `${CNAME[myCc] ?? myCc}`], ["markets", tr("Your markets")]]} />
         <Seg label={tr("Sort by")} cur={metric} set={setMetric} opts={METRICS} />
       </div>
-      <div className="scroll" style={{ maxHeight: 560 }}><table className="table"><thead><tr><th className="r">{tr("Rank")}</th><th></th><th>{tr("Company")}</th>{METRICS.map(([m, l]) => <th key={m} className="r" style={{ cursor: "pointer", color: m === metric ? "var(--acc)" : undefined }} onClick={() => setMetric(m)}>{l}{m === metric ? " ▾" : ""}</th>)}<th className="r">{tr("Founded")}</th></tr></thead><tbody>
+      <div className="scroll" style={{ maxHeight: 560 }} tabIndex={0} role="region" aria-label={tr("Company ranking")}><table className="table"><thead><tr><th className="r">{tr("Rank")}</th><th></th><th>{tr("Company")}</th>{METRICS.map(([m, l]) => <th key={m} className="r" style={{ cursor: "pointer", color: m === metric ? "var(--acc)" : undefined }} onClick={() => setMetric(m)}>{l}{m === metric ? " ▾" : ""}</th>)}<th className="r">{tr("Founded")}</th></tr></thead><tbody>
         {list.map((x, i) => x == null ? <tr key={"gap" + i}><td colSpan={10} className="dim tiny" style={{ textAlign: "center" }}>⋯ {rank > 1000 ? `${fmtN(rank - 11)} companies` : ""} ⋯</td></tr> : <tr key={x.id} onClick={() => setOpen(x)} style={{ cursor: "pointer", background: x.me ? "var(--acc-soft, rgba(80,120,255,.12))" : undefined, fontWeight: x.me ? 700 : undefined, opacity: x.synth ? 0.75 : 1 }}>
           <td className="r num">{x.rank.toLocaleString(numLoc())}</td>
           <td><Move now={x.rank} was={w.lm?.[x.id]} /></td>

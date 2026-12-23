@@ -194,6 +194,7 @@ for (const seed of seeds) {
 }
 console.log("ISSUES:"); for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);
-if (process.env.DUMP) { const fs = await import("fs"); fs.writeFileSync(process.env.DUMP, "window.STATES = " + JSON.stringify(dumps) + ";"); }
+if (process.env.DUMP) { const fs = await import("fs"); // + a fresh game outside Spain: the pre-company screens (registration, Paperwork, Personal → Equipment) for the UI and axe sweeps
+  fs.writeFileSync(process.env.DUMP, "window.STATES = " + JSON.stringify([serialize(newGame(7, "lis")), ...dumps]) + ";"); }
 // STRICT=1 (CI): fail the run on any issue or cash mismatch
 if (process.env.STRICT && (issues.size || cashN)) process.exit(1);

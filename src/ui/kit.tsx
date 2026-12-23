@@ -29,12 +29,19 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
 }
 
 const AVC = ["#ffb547", "#a78bfa", "#3fb6e8", "#ff8f6b", "#2fcf7f", "#f2c94c", "#ff6b9e", "#8fb3ff"];
-export function Av({ p, lg, xl, shirt }: { p: Pick<Person, "name" | "founder"> & { id?: string; morale?: number }; lg?: boolean; xl?: boolean; shirt?: string }) {
+/** `plain`: a picture only, for use inside another button or link (no nested controls, WCAG 4.1.2). */
+/** Black or white text on a background colour (#rrggbb), whichever has the higher WCAG 2 contrast ratio. */
+export function inkOn(bg: string) {
+  const ch = (i: number) => { const c = parseInt(bg.slice(1 + 2 * i, 3 + 2 * i), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const L = 0.2126 * ch(0) + 0.7152 * ch(1) + 0.0722 * ch(2);
+  return (L + 0.05) / 0.05 >= 1.05 / (L + 0.05) ? "#000" : "#fff";
+}
+export function Av({ p, lg, xl, shirt, plain }: { p: Pick<Person, "name" | "founder"> & { id?: string; morale?: number }; lg?: boolean; xl?: boolean; shirt?: string; plain?: boolean }) {
   const bg = p.founder ? "var(--acc)" : AVC[fnv(p.name) % AVC.length];
   const cls = "av face" + (lg ? " lg" : "") + (xl ? " xl" : "") + (p.id ? " click" : "");
   const inner = <Face name={p.name} morale={p.morale} shirt={shirt} />;
-  return p.id && p.morale != null ? <button type="button" className={cls} style={{ background: bg }} title={tr("{{v0}}: open card", { v0: p.founder ? tr("You") : p.name })} onClick={(e) => { e.stopPropagation(); openPerson(p.id!); }}>{inner}</button>
-    : <span className={cls} style={{ background: bg }} title={p.name}>{inner}</span>;
+  return p.id && p.morale != null && !plain ? <button type="button" className={cls} style={{ background: bg }} title={tr("{{v0}}: open card", { v0: p.founder ? tr("You") : p.name })} onClick={(e) => { e.stopPropagation(); openPerson(p.id!); }}>{inner}</button>
+    : <span className={cls} style={{ background: bg }} title={plain ? undefined : p.name} aria-hidden={plain || undefined}>{inner}</span>;
 }
 
 export const Pill = ({ k = "", children, title }: { k?: string; children: ReactNode; title?: string }) => <span className={"pill " + k} title={title}>{children}</span>;
@@ -57,7 +64,7 @@ export function Seg<T extends string | number>({ opts, cur, set, label }: { opts
 }
 
 /** Responsive line/area chart drawn at its own width. */
-export function Chart({ series, h = 160, fmt = (v: number) => String(Math.round(v)), labels, band, zero, lo, hi, xl }: { series: { v: number[]; c: string; name: string; area?: boolean; dash?: boolean }[]; h?: number; fmt?: (v: number) => string; labels?: [string, string]; band?: { lo: number[]; hi: number[]; c: string }; zero?: boolean; lo?: number; hi?: number; xl?: (i: number) => string }) {
+export function Chart({ label, series, h = 160, fmt = (v: number) => String(Math.round(v)), labels, band, zero, lo, hi, xl }: { label?: string; series: { v: number[]; c: string; name: string; area?: boolean; dash?: boolean }[]; h?: number; fmt?: (v: number) => string; labels?: [string, string]; band?: { lo: number[]; hi: number[]; c: string }; zero?: boolean; lo?: number; hi?: number; xl?: (i: number) => string }) {
   const [hov, setHov] = useState<number | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(600);
@@ -70,7 +77,7 @@ export function Chart({ series, h = 160, fmt = (v: number) => String(Math.round(
   const y = (v: number) => T + (h - T - B) * (1 - (v - min) / (max - min || 1));
   const ticks = [min, (min + max) / 2, max];
   return <div ref={ref}>
-    <svg className="chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" onMouseLeave={() => setHov(null)} onMouseMove={(e) => { if (!xl) return; const r = e.currentTarget.getBoundingClientRect(), i = Math.round(((e.clientX - r.left - L) / Math.max(1, w - L - 6)) * (n - 1)); setHov(i >= 0 && i < n ? i : null); }}>
+    <svg className="chart" width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={label ?? tr("Chart: {{series}}", { series: series.filter((x) => x.v.length).map((x) => tr("{{name}}, latest {{value}}", { name: x.name, value: fmt(x.v[x.v.length - 1]) })).join("; ") })} onMouseLeave={() => setHov(null)} onMouseMove={(e) => { if (!xl) return; const r = e.currentTarget.getBoundingClientRect(), i = Math.round(((e.clientX - r.left - L) / Math.max(1, w - L - 6)) * (n - 1)); setHov(i >= 0 && i < n ? i : null); }}>
       {ticks.map((t, i) => <g key={i}><line x1={L} x2={w - 6} y1={y(t)} y2={y(t)} stroke="var(--line)" /><text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="var(--dim)" fontFamily="var(--fm)">{fmt(t)}</text></g>)}
       {band && band.lo.length > 1 && <path d={band.hi.map((v, i) => `${i ? "L" : "M"}${x(i + n - band.hi.length).toFixed(1)} ${y(v).toFixed(1)}`).join(" ") + " " + band.lo.map((v, i) => [i, v] as const).reverse().map(([i, v]) => `L${x(i + n - band.lo.length).toFixed(1)} ${y(v).toFixed(1)}`).join(" ") + " Z"} fill={band.c} opacity={0.14} />}
       {zero && min < 0 && <line x1={L} x2={w - 6} y1={y(0)} y2={y(0)} stroke="var(--bad)" strokeDasharray="3 3" />}

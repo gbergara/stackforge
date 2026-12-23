@@ -69,7 +69,7 @@ export function Markets({ s }: { s: GameState }) {
           <StatBars compact stats={[{ l: "Value", v: scale(v, 0, Math.max(v, p.cost) * 1.2), txt: fmt$(Math.round(v)), good: true }, { l: "Gain", v: scale(g, -0.5, 0.5), txt: pct(g), good: true, tip: `You put in ${fmt$(Math.round(p.cost))}` }]} />
           <button className="btn sm ghost" onClick={() => dispatch({ t: "investIndex", ex: id, amt: -1e12 })}>{tr("Sell all")}</button></div>; })}
       <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        <select value={ex} onChange={(e) => setEx(e.target.value as ExId)} style={{ width: "auto" }}>{EXCHANGES.filter((e) => yr >= e.from).map((e) => <option key={e.id} value={e.id}>{e.index}</option>)}</select>
+        <select aria-label={tr("Index fund")} value={ex} onChange={(e) => setEx(e.target.value as ExId)} style={{ width: "auto" }}>{EXCHANGES.filter((e) => yr >= e.from).map((e) => <option key={e.id} value={e.id}>{e.index}</option>)}</select>
         <input type="number" min={0} step={100} value={amt} onChange={(e) => setAmt(+e.target.value)} style={{ width: 120 }} aria-label={tr("Amount")} />
         <button className="btn sm primary" disabled={amt <= 0 || amt > s.savings} onClick={() => dispatch({ t: "investIndex", ex, amt })}>{tr("Invest {{v0}}", { v0: fmt$(amt) })}</button>
         {s.port?.[ex] && <button className="btn sm" onClick={() => dispatch({ t: "investIndex", ex, amt: -amt })}>{tr("Sell {{v0}}", { v0: fmt$(amt) })}</button>}

@@ -1,3 +1,4 @@
+import { inkOn } from "./kit";
 import { tr, perLang } from "../i18n";
 // [M125] Estate agents: pick an agency, give it a brief, get a shortlist.
 import { useState } from "react";
@@ -45,11 +46,11 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
   return <section className="card stack" style={{ gap: 10 }}>
     <div className="cardh"><h3>{tr("Estate agents")}</h3><span className="mute small">{tr("tell an agency what you want; it brings you a shortlist")}</span></div>
     {open.length > 0 && <div className="stack" style={{ gap: 4 }}>{open.map((b) => { const x = agencyById(b.ag)!;
-      return <div key={b.id} className="row between small lfbox"><span><span className="eorlogo sm" style={{ background: x.color }}>{x.tag}</span> <b>{x.name}</b> {" "}{tr("is looking {{v0}} in {{v1}}{{v2}} · shortlist in {{v3}} days", { v0: b.deal === "buy" ? tr("to buy") : tr("to rent"), v1: b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc, v2: b.max ? tr(" up to {{v0}}", { v0: fmt$(b.max) }) : "", v3: Math.max(0, b.due - s.day) })}</span>
+      return <div key={b.id} className="row between small lfbox"><span><span className="eorlogo sm" style={{ background: x.color, color: inkOn(x.color) }}>{x.tag}</span> <b>{x.name}</b> {" "}{tr("is looking {{v0}} in {{v1}}{{v2}} · shortlist in {{v3}} days", { v0: b.deal === "buy" ? tr("to buy") : tr("to rent"), v1: b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc, v2: b.max ? tr(" up to {{v0}}", { v0: fmt$(b.max) }) : "", v3: Math.max(0, b.due - s.day) })}</span>
         <button className="btn sm ghost" onClick={() => dispatch({ t: "cancelBrief", id: b.id })}>{tr("Cancel")}</button></div>; })}</div>}
     <div className="agrid">{AGENCIES.filter((x) => x.kinds.includes(kind)).map((x) => { const on = ags.includes(x);
       return <button key={x.id} className={"agcard" + (ag === x.id ? " on" : "")} disabled={!on} onClick={() => setAg(x.id)} aria-pressed={ag === x.id} title={x.note}>
-        <span className="row" style={{ gap: 8 }}><span className="eorlogo" style={{ background: x.color }}>{x.tag}</span><span className="stack" style={{ gap: 0, alignItems: "flex-start" }}><b>{x.name}</b><span className="tiny mute">{on ? REACH[x.reach] : tr("opens in {{from}}", { from: x.from })}</span></span></span>
+        <span className="row" style={{ gap: 8 }}><span className="eorlogo" style={{ background: x.color, color: inkOn(x.color) }}>{x.tag}</span><span className="stack" style={{ gap: 0, alignItems: "flex-start" }}><b>{x.name}</b><span className="tiny mute">{on ? REACH[x.reach] : tr("opens in {{from}}", { from: x.from })}</span></span></span>
         <span className="tiny mute" style={{ textAlign: "left" }}>{x.note.split(". ")[0]}.</span>
         {on && <StatBars compact stats={stats(x, kind, AGENCIES.filter((y) => y.kinds.includes(kind)))} />}
       </button>; })}</div>

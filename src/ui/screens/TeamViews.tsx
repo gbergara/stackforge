@@ -147,7 +147,7 @@ export function TeamCalendar({ s }: { s: GameState }) {
 function PRow({ s, p, days, state, wk, C }: { s: GameState; p: Person; days: number[]; state: (p: Person, d: number) => string; wk: (d: number) => boolean; C: Record<string, string> }) {
   const al = vacAllow(s, p), used = p.vacUsed ?? 0, booked = (p.vac?.days ?? 0) + (p.vacReq?.days ?? 0), left = vacLeft(p, s);
   return <>
-    <button className="linkbtn row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }} onClick={() => openPerson(p.id)}><Av p={p} /><span className="ell small">{p.founder ? tr("You") : p.name}</span></button>
+    <button className="linkbtn row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }} onClick={() => openPerson(p.id)}><Av p={p} plain /><span className="ell small">{p.founder ? tr("You") : p.name}</span></button>
     {days.map((d) => { const st = state(p, d); return <span key={d} title={`${shortDate(s, d)}${st ? `: ${{ vac: "on holiday", req: "requested", sick: "sick", gone: "gone", pub: `${holidayName(s, p, d)} (${CNAME[workPlace(s, p).cc] ?? ""})` }[st]}` : ""}`}
       style={{ height: 18, borderRadius: 2, background: st ? C[st] : wk(d) ? "var(--panel2)" : "rgba(255,255,255,.03)", opacity: st === "req" ? 0.75 : 1, outline: d === s.day ? "1px solid var(--acc)" : undefined }} />; })}
     <div className="row" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "flex-end" }}>

@@ -4568,7 +4568,6 @@
  "Overdraft": "Descubierto",
  "Opening": "Apertura",
  "Online since": "Online desde",
- "Move to {{n}}": "Cambiar a {{n}}",
  "Move here": "Cambiar aquí",
  "Fees and rates are typical for each kind of bank in its time, not the bank's exact tariff. Mergers move your account by themselves.": "Las comisiones y los tipos son los habituales de cada clase de banco en su época, no la tarifa exacta del banco. Las fusiones mueven tu cuenta solas.",
  "Finance runs the business banking again.": "Finanzas vuelve a llevar la banca de la empresa.",
@@ -4675,5 +4674,11 @@
  "You can't register there yet.": "Todavía no puedes registrarla allí.",
  "Estonia's biggest bank, an early internet-banking leader; renamed Swedbank in 2009.": "El mayor banco de Estonia, pionero de la banca por internet; pasó a llamarse Swedbank en 2009.",
  "Hansapank's new name from 2009. Strict with e-resident companies.": "El nuevo nombre de Hansapank desde 2009. Exigente con las empresas de residentes electrónicos.",
- "An Estonian bank from a brokerage (bank licence 2009); opens accounts for many e-resident companies.": "Un banco estonio nacido de una correduría (licencia bancaria en 2009); abre cuentas a muchas empresas de residentes electrónicos."
+ "An Estonian bank from a brokerage (bank licence 2009); opens accounts for many e-resident companies.": "Un banco estonio nacido de una correduría (licencia bancaria en 2009); abre cuentas a muchas empresas de residentes electrónicos.",
+ "Move here: {{n}}": "Cambiar aquí: {{n}}",
+ "Chart: {{series}}": "Gráfico: {{series}}",
+ "{{name}}, latest {{value}}": "{{name}}, último valor {{value}}",
+ "Scatter chart: one dot per person, pay against the market median (across) and how likely they are to leave (up). Everyone is also listed above, in their pay range.": "Gráfico de dispersión: un punto por persona, sueldo frente a la mediana del mercado (en horizontal) y probabilidad de que se vaya (en vertical). Todos aparecen también arriba, en su banda salarial.",
+ "Index fund": "Fondo indexado",
+ "Company ranking": "Clasificación de empresas"
 }

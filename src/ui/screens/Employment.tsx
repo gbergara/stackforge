@@ -10,7 +10,7 @@ import { ssRate } from "../../engine/data/countries";
 import { CNAME, flag } from "../../engine/data/people";
 import { CITIES } from "../../engine/data/offices";
 import { dispatch } from "../store";
-import { Pill } from "../kit";
+import { Pill, inkOn } from "../kit";
 import { StatBars, scale } from "../statbars";
 import { PlacePicker, type Place } from "../place";
 
@@ -66,8 +66,8 @@ export function Employment({ s }: { s: GameState }) {
       <section className="card stack" style={{ gap: 8 }}>
         <div className="cardh"><h3>{tr("Employer of Record providers")}</h3><span className="mute small">{tr("they employ people for you, anywhere they cover")}</span></div>
         {PROVIDERS.map((pv) => { const on = pv.from <= y, acc = s.eorAcc?.[pv.id], n = eorHeads(s, pv.id), cov = CITIES.length ? [...new Set(CITIES.map((c) => c.cc))].filter((c) => covers(s, pv, c)).length : 0;
-          return <div key={pv.id} className="eorrow" style={{ opacity: on ? 1 : 0.45 }} title={pv.note}>
-            <span className="eorlogo" style={{ background: pv.color }}>{pv.tag}</span>
+          return <div key={pv.id} className={"eorrow" + (on ? "" : " faded")} title={pv.note}>
+            <span className="eorlogo" style={{ background: pv.color, color: inkOn(pv.color) }}>{pv.tag}</span>
             <div className="stack" style={{ gap: 1, flex: 1, minWidth: 0 }}>
               <div className="row between" style={{ gap: 6 }}><span><b>{pv.name}</b> <span className="tiny mute">{pv.note.split(". ")[0].replace(/\.$/, "")}</span></span>{on ? acc ? <Pill k="good">{acc.plan === "annual" ? tr("Annual · {{v0}} seats", { v0: Math.max(n, acc.seats ?? 0) }) : tr("Pay as you go")}</Pill> : null : <Pill>from {pv.from}</Pill>}</div>
               {on && <StatBars compact stats={[

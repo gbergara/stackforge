@@ -14,7 +14,9 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
 - **Old saves must keep loading.** Every new field in the game state is optional or gets a default when loaded.
   Never delete or overwrite a player's saves.
 - **Accessible.** Text meets WCAG 2.2 AA contrast (4.5:1) in both day and night themes. Every control has a
-  name, works with the keyboard and doesn't rely on colour alone.
+  name, works with the keyboard and doesn't rely on colour alone. `npm run e2e` runs axe-core (`e2e/a11y.html`) on every
+  screen and tab in both themes and fails on any WCAG 2.2 A/AA violation. Don't dim text with `opacity`: use the
+  `faded` class. A button or link holding an avatar uses `<Av plain />`, and a `Chart` gets a `label` when its series names aren't enough.
 - **Every change updates every language.** All user-facing text (screens, buttons, tooltips, feed messages, tips)
   goes through `t()` / `tr()`, with the English text as the key and values as `{{placeholders}}`, never glued
   together from pieces. Each language is a JSON file in `src/i18n/locales/` (`es.json`, …): whenever you add or

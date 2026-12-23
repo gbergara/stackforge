@@ -43,7 +43,7 @@ export function Leadership({ s }: { s: GameState }) {
     <div className="card stack" style={{ gap: 10 }}>
       <div className="row between"><h3>{tr("The executive team")}</h3><span className="small mute">{tr("Every quarter they meet, propose goals with measurable targets, and you pick up to three (OKRs)")}</span></div>
       <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        {[me, ...team].map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} /><div style={{ textAlign: "left" }}><b>{p.founder ? tr("You") : p.name}</b><div className="tiny mute">{tr("{{v0}}{{v1}} · morale {{v2}}", { v0: seatOf(p, s), v1: p.founder && p.role !== "founder" ? tr(" (and your own role)") : "", v2: Math.round(p.morale) })}</div></div></button>)}
+        {[me, ...team].map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} plain /><div style={{ textAlign: "left" }}><b>{p.founder ? tr("You") : p.name}</b><div className="tiny mute">{tr("{{v0}}{{v1}} · morale {{v2}}", { v0: seatOf(p, s), v1: p.founder && p.role !== "founder" ? tr(" (and your own role)") : "", v2: Math.round(p.morale) })}</div></div></button>)}
       </div>
       {missing.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="small mute">{tr("Seats a company of {{length}} usually has, and you don't yet:", { length: s.people.length })}</span>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{missing.map((m) => <button key={m.d} className="btn sm" onClick={() => hire(m.d)} title={m.why}>{tr("Hire a {{seat}}", { seat: m.seat })}</button>)}</div>

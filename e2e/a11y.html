@@ -1,0 +1,47 @@
+<!-- Accessibility sweep (#13): loads bot-played games from states.js, opens every screen and tab in the day and night
+     themes and runs axe-core (WCAG 2.0, 2.1 and 2.2, levels A and AA) inside the game's iframe. Lists each violated rule
+     once, with the first screens and elements it was found on. Run: npm run e2e -->
+<!doctype html><body style="margin:0"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="f" src="../dist/index.html?fresh&debug#overview" style="width:1288px;height:900px;border:0"></iframe>
+<script>
+const f = document.getElementById("f"), out = document.getElementById("out");
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const found = new Map(); // rule id → { help, impact, where: Set }
+const MAX = Number(new URLSearchParams(location.search).get("max") || 8), TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+f.onload = async () => {
+  const W = f.contentWindow, sf = W.__sf;
+  await new Promise((ok, no) => { const sc = W.document.createElement("script"); sc.src = "../node_modules/axe-core/axe.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("axe-core not found")); W.document.head.appendChild(sc); });
+  // measure the settled page: a fade-in caught half-way is not what anyone reads (and reduced motion turns it off)
+  { const st = W.document.createElement("style"); st.textContent = "*,*::before,*::after{animation:none!important;transition:none!important}"; W.document.head.appendChild(st); }
+  const check = async (where) => {
+    const r = await W.axe.run(W.document.getElementById("root"), { runOnly: { type: "tag", values: TAGS }, resultTypes: ["violations"] });
+    for (const v of r.violations) {
+      const e = found.get(v.id) ?? { help: v.help, impact: v.impact, where: new Set() }; found.set(v.id, e);
+      for (const n of v.nodes.slice(0, 3)) if (e.where.size < MAX) e.where.add(`${where} → ${n.target.join(" ")}${n.any?.[0]?.message ? " (" + n.any[0].message.slice(0, 140) + ")" : ""}`);
+    }
+  };
+  try {
+    const states = window.STATES.slice(0, Number(new URLSearchParams(location.search).get("n") || 99));
+    await check("landing page");
+    for (const theme of ["dark", "light"]) {
+      W.localStorage.setItem("sf.theme", theme); W.document.documentElement.dataset.theme = theme;
+      for (const json of states) {
+        sf.load(json); await wait(150);
+        for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "engine"]) {
+          W.location.hash = "#" + sc; await wait(200); await check(`${theme} ${sc}`);
+          const k = W.document.querySelectorAll('[role="tab"]').length;
+          for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); await check(`${theme} ${sc} › ${tabs[i].textContent.trim().slice(0, 30)}`); }
+        }
+        // a person card and the new-product designer (modals)
+        const p = sf.S().people[0]; if (p) { W.dispatchEvent(new W.CustomEvent("sf:person", { detail: p.id })); await wait(100); await check(`${theme} person card`); W.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Escape" })); }
+        W.location.hash = "#products"; await wait(150);
+        const nb = [...W.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "New product"); if (nb) { nb.click(); await wait(200); await check(`${theme} designer`); }
+      }
+      // the landing page
+      W.location.hash = "#overview"; sf.load(states[0]); await wait(100);
+    }
+    const rules = [...found.entries()];
+    out.textContent = (rules.length ? rules.map(([id, e]) => `${id} [${e.impact}] ${e.help}\n  ${[...e.where].join("\n  ")}`).join("\n") : "NO ERRORS");
+  } catch (e) { out.textContent = "HARNESS " + e.message + " " + (e.stack || "").split("\n")[1]; }
+};
+</script></body>

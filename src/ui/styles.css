@@ -115,7 +115,7 @@ a { color: var(--info); }
 .pill.bad { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
 .pill.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 .pill.info { background: var(--info-soft); color: var(--info); border-color: transparent; }
-.pill.acc { background: var(--acc-soft); color: var(--acc); border-color: transparent; }
+.pill.acc { background: var(--acc-soft); color: color-mix(in srgb, var(--acc) 80%, var(--ink)); border-color: transparent; } /* [#13] AA on any panel, both themes */
 
 .kpis { --min: 150px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .kpi { background: var(--panel); padding: 12px 14px; display: grid; gap: 2px; }
@@ -152,6 +152,7 @@ input[type="checkbox"] { accent-color: var(--acc); width: 18px; height: 18px; }
 .chip[aria-pressed="true"] { border-color: var(--acc); background: var(--acc-soft); color: var(--ink); }
 .chip:disabled { opacity: .45; cursor: not-allowed; }
 .chip .yr { font: 11px var(--fm); color: var(--dim); }
+.chip[aria-pressed="true"] .yr { color: var(--ink); } /* [#13] AA on the highlighted chip */
 
 .av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 700 12px var(--fd); color: #0e1013; flex: none; }
 .av.lg { width: 44px; height: 44px; font-size: 16px; }
@@ -557,3 +558,7 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 .place-results [role="option"] { display: block; padding: 6px; cursor: pointer; }
 .place-results [role="option"]:hover { background: var(--panel2); }
 .place-results [aria-selected="true"] { outline: 2px solid currentColor; outline-offset: -2px; font-weight: bold; }
+
+/* [#13] unavailable or switched-off items: a dashed outline, and text that keeps AA contrast (no opacity) */
+.faded { outline: 1px dashed var(--line2); outline-offset: -1px; }
+.faded, .faded b, .faded h3, .faded h4 { color: var(--mute); }

@@ -45,7 +45,7 @@ export function Research({ s }: Props) {
       return <div key={era} className="card stack" style={{ gap: 6 }}>
         <div className="cardh"><h3>{era}</h3><span className="mute small">{tr("from {{y}} · {{cost}} points each", { y, cost: TECHS.find((t) => t.era === i)!.cost })}</span></div>
         <div className="grid g3" style={{ gap: 8 }}>{ts.sort((a, b) => a.o.yr - b.o.yr).map((t) => { const done = isDone(s, t.id), can = canResearch(s, t), fresh = now - t.o.yr < 3 && now >= t.o.yr, p = R.prog[t.id] ?? 0;
-          return <div key={t.id} className="gitem stack" style={{ gap: 4, opacity: !done && !can ? 0.55 : 1 }}>
+          return <div key={t.id} className={"gitem stack" + (!done && !can ? " faded" : "")} style={{ gap: 4 }}>
             <div className="row between"><b className="small">{t.o.l}</b>{done ? <Pill k="good">researched</Pill> : R.cur === t.id ? <Pill k="info">researching</Pill> : !can ? <Pill>from {t.o.yr}</Pill> : fresh ? <Pill k="warn">{tr("bleeding edge")}</Pill> : null}</div>
             <div className="dim tiny">{groupL(t.g)} · {t.o.yr}{inUse.has(t.id) ? tr(" · used by your products") : ""}</div>
             <div className="mute tiny">{purposeOf(t)}</div>
