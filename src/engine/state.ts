@@ -7,7 +7,7 @@ import { setHasCeo, setFounderSeat } from "./people";
 import { founderTitle, refreshPlans } from "./exec";
 import { rehomeJobs } from "./leadership";
 import { seedWorld } from "./ranking";
-import { dateOf } from "./core";
+import { dateOf, year } from "./core";
 import { archiveBudget } from "./budget";
 import { mailOf } from "./core";
 import { FEMALE, fullName } from "./data/people";
@@ -27,6 +27,8 @@ import { defaultTp } from "./hiring";
 import { allocateDay } from "./work";
 
 export const SAVE_VERSION = 2;
+/** [M131] A new game starts on the first Monday after Epiphany, 1996: the web is a year old in Spain (Infovía opened Dec 1995). */
+export const START_YEAR = 1996;
 
 /** A founder with a few years behind them (tests, sims, and a possible "experienced" start). */
 export function veteran(s: GameState): GameState {
@@ -36,7 +38,7 @@ export function veteran(s: GameState): GameState {
   me.sk = [42, 20, 15, 25]; me.techs = ["PHP", "HTML/CSS", "MySQL", "JavaScript", "Linux"]; me.tp = { PHP: 50, "HTML/CSS": 60, MySQL: 40, JavaScript: 30, Linux: 25 };
   return s;
 }
-export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY, name?: string): GameState {
+export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY, name?: string, startYear = START_YEAR): GameState {
   const c0 = cityById(city), lvl = c0.pay, save0 = Math.round(2400 * lvl / 100) * 100;
   const me: Person = {
     id: "me", name: name?.trim().slice(0, 40) || "You", cc: c0.cc, role: "founder", founder: true, sk: [0, 0, 0, 0], techs: [], tp: {},
@@ -44,7 +46,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
   };
   const s: GameState = {
     v: 2, gameId: "g" + Date.now().toString(36) + seed.toString(36), seed, rng: new Rng(seed).s, draws: 0,
-    start: new Date(1998, 0, 5).toISOString(), day: 0, acc: 0.375, speed: 1, sched: { days: "wk", hours: 8, ffw: true },
+    start: (startYear === 1998 ? new Date(1998, 0, 5) : new Date(startYear, 0, 8)).toISOString(), day: 0, acc: 0.375, speed: 1, sched: { days: "wk", hours: 8, ffw: true },
     cash: 0, rep: 0, company: null, bank: false, layout: "home",
     people: [me], teams: [{ id: "t0", name: "Just me", color: "#ffb547", members: ["me"], alloc: [] }], jobs: [], inbound: [], products: [],
     offers: [], contracts: [], clients: {}, receivables: [], gigsDone: 0, gigHist: [], prospectUntil: 0, referral: false, jobOffer: null, employment: null, cv: [],
@@ -53,7 +55,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     feed: [], today: { bizdev: 0, brand: 0, jobShare: 0, finance: 0 }, delegate: { vacation: false, promotions: false, headcount: false }, kit: {}, perks: [], savings: save0, ptx: [{ day: 0, amt: save0, note: "Savings from summer jobs" }], repLog: [], informal: { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }, regDay: null, noPlana: false, offices: [], hq: "", officeMarket: [], ack: {}, home: { id: "parents", own: false, value: 0, since: 0, loan: null, ...(city !== HOME_CITY ? { city } : {}) }, car: null, jobBoard: [], applications: [], hist: { cash: [0], mrr: [0], users: [0], savings: [2400] }, nextId: 1,
   };
   for (let i = 0; i < 3; i++) { const o = makeOffer(s, "gig"); if (o && o.need <= 42) s.offers.push(o); }
-  feed(s, "", "January 1998. Fresh out of school.", `No experience yet: ${fmt$(save0)} saved up from summer jobs${city !== HOME_CITY ? ` in ${c0.l}` : ""}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Company → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.`);
+  feed(s, "", `January ${startYear}. Fresh out of school.`, `No experience yet: ${fmt$(save0)} saved up from summer jobs${city !== HOME_CITY ? ` in ${c0.l}` : ""}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Company → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.`);
   allocateDay(s);
   rng(s);
   return s;
@@ -97,7 +99,7 @@ export function upgrade(raw: unknown): GameState {
   for (const p of s.people) { p.care ??= careStart(p.role, p.level, p.sk[3]); p.lead ??= p.founder ? 30 : 10 + p.level * 8; p.rec ||= {}; p.recSince ??= p.levelSince; p.workDays ??= 0; }
   s.today.finance ??= 0;
   s.delegate ||= { vacation: false, promotions: false, headcount: false };
-  s.kit ||= {}; s.perks ||= []; s.savings ??= 0; s.repLog ||= []; s.informal ||= { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }; s.regDay ??= s.company ? s.day : null; s.noPlana ??= false;
+  s.kit ||= {}; s.perks ||= []; s.savings ??= 0; s.repLog ||= []; s.informal ||= { yr: year(s), inc: 0, by: {}, owed: 0, untaxed: 0 }; s.regDay ??= s.company ? s.day : null; s.noPlana ??= false;
   if (!s.offices) {
     s.offices = []; s.officeMarket = []; s.hq = "";
     if (s.layout === "cowork") s.offices.push({ id: "of0", city: "bcn", kind: "cowork", name: "The Hive Poblenou", m2: 36, desks: 6, cond: 65, own: false, rent: 300, value: 0, deposit: 0, since: s.day, loan: null });

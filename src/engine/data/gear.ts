@@ -15,9 +15,16 @@ export const GEAR: Gear[] = [
   // ---------- computers ----------
   // [M128] a new game starts without one: you can't code until you buy one (new or second-hand)
   G({ id: "nopc", cat: "pc", brand: "", name: "No computer", from: 1990, to: 1990, price: 0, form: "desktop", cls: 0.01, note: "Buy one (second-hand is fine) before you can write code." }),
+  G({ id: "pb486", cat: "pc", brand: "Packard Bell", name: "Legend 486", from: 1993, to: 1994, price: 1600, form: "desktop", cls: 0.8, note: "A 486 with a turbo button. Sold in hypermarkets." }),
+  G({ id: "contura", cat: "pc", brand: "Compaq", name: "Contura 4/25", from: 1993, to: 1994, price: 2800, form: "laptop", cls: 0.6, note: "A 486 laptop with a mono screen and a trackball." }),
+  G({ id: "pbp75", cat: "pc", brand: "Packard Bell", name: "Legend Pentium 75", from: 1995, to: 1995, price: 1800, form: "desktop", cls: 0.85, note: "Windows 95 came on 13 floppies, or a CD." }),
+  G({ id: "t2130", cat: "pc", brand: "Toshiba", name: "Satellite T2130CS", from: 1995, to: 1995, price: 2600, form: "laptop", cls: 0.6, note: "486 laptop with a colour passive-matrix screen." }),
   G({ id: "sat110", cat: "pc", brand: "Toshiba", name: "Satellite 110CT", from: 1996, to: 1997, price: 2400, form: "laptop", cls: 0.5, note: "A Pentium 100 laptop with a dim screen. Second-hand only by now." }),
   G({ id: "armada", cat: "pc", brand: "Compaq", name: "Armada 1500", from: 1997, to: 1997, price: 2200, form: "laptop", cls: 0.6, note: "Last year's business laptop, off-lease and cheap." }),
-  G({ id: "beige", cat: "pc", brand: "Generic", name: "Beige Pentium 166 tower", from: 1996, to: 1997, price: 500, form: "desktop", cls: 0.6, note: "The old PC you already own. Windows 95, a hard drive that clicks.", look: 1 }),
+  G({ id: "beige", cat: "pc", brand: "Generic", name: "Beige Pentium 166 tower", from: 1996, to: 1997, price: 500, form: "desktop", cls: 0.6, note: "A no-name clone from the shop round the corner. Windows 95, a hard drive that clicks.", look: 1 }),
+  G({ id: "pres4110", cat: "pc", brand: "Compaq", name: "Presario 4110", from: 1996, to: 1997, price: 1700, form: "desktop", cls: 0.9, note: "Pentium 133, 16 MB, a 28.8k modem built in. The family PC of 1996.", look: 1 }),
+  G({ id: "pm7600", cat: "pc", brand: "Apple", name: "Power Macintosh 7600", from: 1996, to: 1997, price: 2600, form: "desktop", cls: 1.05, note: "PowerPC 604, the designers' machine.", look: 1 }),
+  G({ id: "tp560", cat: "pc", brand: "IBM", name: "ThinkPad 560", from: 1996, to: 1997, price: 3600, form: "laptop", cls: 0.8, note: "Thin and light for 1996, and very expensive." }),
   G({ id: "presario", cat: "pc", brand: "Compaq", name: "Presario 5000", from: 1998, to: 2000, price: 1200, form: "desktop", cls: 0.9, note: "Pentium II, 64 MB of RAM. Solid home-office machine.", look: 1 }),
   G({ id: "dimxps", cat: "pc", brand: "Dell", name: "Dimension XPS R400", from: 1998, to: 2000, price: 2000, form: "desktop", cls: 1.25, note: "Pentium II 400 MHz. Top of the range for 1998.", look: 1 }),
   G({ id: "imacg3", cat: "pc", brand: "Apple", name: "iMac G3 (Bondi Blue)", from: 1998, to: 2001, price: 1300, form: "desktop", cls: 1, note: "All-in-one, USB only, no floppy. Turns heads.", look: 1 }),

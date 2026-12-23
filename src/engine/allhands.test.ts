@@ -3,8 +3,10 @@ import { newGame } from "./state";
 import { deserialize, serialize } from "./state";
 import * as A from "./allhands";
 import * as E from "./events";
+/** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
+const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
 it("edge: no company, empty history, old save", () => {
-  const s = newGame(9);
+  const s = newGame98(9);
   const q = A.quarters(s);
   expect(q.length).toBe(1);
   const r = A.quarterReport(s, q[0]);
@@ -21,7 +23,7 @@ it("edge: no company, empty history, old save", () => {
 
 it("each C-level's note lists their own goals (matched by owner, not title)", async () => {
   const { company } = { company: (s: any) => { s.company = { name: "X", form: "llc", founded: 1998 }; s.bank = true; } };
-  const s = newGame(11) as any; company(s); s.day = 40;
+  const s = newGame98(11) as any; company(s); s.day = 40;
   const base = s.people[0];
   const cfo = { ...JSON.parse(JSON.stringify(base)), id: "cfo1", founder: false, name: "Ana Pérez", role: "accountant", track: "mgr", level: 5, lead: 70 };
   s.people.push(cfo);

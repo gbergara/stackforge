@@ -23,6 +23,11 @@ export const HOMES: Home[] = [
 
 export interface Car { id: string; brand: string; name: string; from: number; to: number; price: number; mor: number; ev?: boolean }
 export const CARS: Car[] = [
+  { id: "ibiza1", brand: "SEAT", name: "Ibiza 1.4 (6K)", from: 1993, to: 1997, price: 9500, mor: 1 },
+  { id: "clio1", brand: "Renault", name: "Clio 1.2", from: 1990, to: 1997, price: 8500, mor: 1 },
+  { id: "golf3", brand: "Volkswagen", name: "Golf III TDI", from: 1993, to: 1997, price: 16000, mor: 2 },
+  { id: "e36", brand: "BMW", name: "318i (E36)", from: 1991, to: 1997, price: 26000, mor: 4 },
+  { id: "993", brand: "Porsche", name: "911 Carrera (993)", from: 1994, to: 1997, price: 78000, mor: 6 },
   { id: "ibiza2", brand: "SEAT", name: "Ibiza 1.4", from: 1998, to: 2002, price: 10500, mor: 1 },
   { id: "clio2", brand: "Renault", name: "Clio II", from: 1998, to: 2005, price: 11000, mor: 1 },
   { id: "golf4", brand: "Volkswagen", name: "Golf IV TDI", from: 1998, to: 2003, price: 17000, mor: 2 },

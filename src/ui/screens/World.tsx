@@ -16,7 +16,7 @@ type View = "near" | "top" | "giants" | "country" | "markets";
 const fmtN = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString("en-US"));
 const fmtG = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(Math.round(g * 100))}%`;
 const cell = (m: Metric, x: RankRow) => (m === "rev" || m === "value" ? fmtRev(x[m]) : m === "growth" ? fmtG(x.growth) : fmtN(x[m]));
-const yrOf = (d: number) => new Date(+new Date(1998, 0, 1) + d * 864e5).getFullYear();
+const yrOf = (s0: string, d: number) => new Date(+new Date(s0) + d * 864e5).getFullYear();
 
 function Move({ now, was }: { now: number; was?: number }) {
   if (!was) return <span className="dim tiny">–</span>;
@@ -126,10 +126,10 @@ export function World({ s, go }: Props) {
 
     <div className="grid g2" style={{ marginBottom: 14 }}>
       <div className="card"><h3>Your rank over time</h3>
-        {rh.length > 1 ? <Chart h={140} fmt={(v) => fmtRank(Math.pow(10, -v))} series={[{ v: rh.map((x) => -Math.log10(Math.max(1, x[1]))), c: "var(--acc)", name: "Rank" }]} xl={(i) => String(yrOf(rh[i]?.[0] ?? 0))} /> : <p className="small mute">Updates at each month end.</p>}
+        {rh.length > 1 ? <Chart h={140} fmt={(v) => fmtRank(Math.pow(10, -v))} series={[{ v: rh.map((x) => -Math.log10(Math.max(1, x[1]))), c: "var(--acc)", name: "Rank" }]} xl={(i) => String(yrOf(s.start, rh[i]?.[0] ?? 0))} /> : <p className="small mute">Updates at each month end.</p>}
         <p className="tiny dim">Log scale: from #100,000 to #10,000 is as far as from #100 to #10.</p></div>
       <div className="card"><h3>Revenue: you vs the #1</h3>
-        {tp.length > 1 ? <Chart h={140} fmt={(v) => fmtRev(Math.pow(10, v))} series={[{ v: tp.map((x) => Math.log10(Math.max(1, x[2]))), c: "var(--warn)", name: "#1", dash: true }, { v: tp.map((x) => Math.log10(Math.max(1, x[1]))), c: "var(--good)", name: me.name, area: true }]} xl={(i) => String(yrOf(tp[i]?.[0] ?? 0))} /> : <p className="small mute">Comes after a couple of month ends.</p>}
+        {tp.length > 1 ? <Chart h={140} fmt={(v) => fmtRev(Math.pow(10, v))} series={[{ v: tp.map((x) => Math.log10(Math.max(1, x[2]))), c: "var(--warn)", name: "#1", dash: true }, { v: tp.map((x) => Math.log10(Math.max(1, x[1]))), c: "var(--good)", name: me.name, area: true }]} xl={(i) => String(yrOf(s.start, tp[i]?.[0] ?? 0))} /> : <p className="small mute">Comes after a couple of month ends.</p>}
         <p className="tiny dim">Log scale (each step ×10). Now: you {fmtRev(me.rev)} · #1 {fmtRev(rows[0].rev)}.</p></div>
     </div>
 

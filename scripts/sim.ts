@@ -6,7 +6,7 @@ import { insights } from "../src/engine/insights";
 
 const seed = +(process.argv[2] || 1), years = +(process.argv[3] || 4);
 const s: GameState = process.argv[4] === "fresh" ? newGame(seed) : veteran(newGame(seed));
-if (s.people[0].gear.pc === "nopc") act(s, { t: "buyUsed", id: "sat110" }); // [M128] first buy a (used) computer
+if (s.people[0].gear.pc === "nopc") act(s, { t: "buyUsed", id: "pbp75" }); // [M128] first buy a (used) computer
 const log = (m: string) => console.log(`${dateStr(s)}  ${m}`);
 let built = false;
 for (let d = 0; d < years * 365; d++) {

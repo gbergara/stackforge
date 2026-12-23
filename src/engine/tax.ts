@@ -7,8 +7,8 @@ import { feed, fmt$, rng, year, dateOf } from "./core";
 import { spend } from "./ledger";
 
 /** Spanish minimum wage (SMI), € per month, paid 14 times a year (BOE royal decrees). */
-const SMI: Record<number, number> = { 1998: 408.93, 1999: 416.32, 2000: 424.8, 2001: 433.45, 2002: 442.2, 2003: 451.2, 2004: 460.5, 2005: 513, 2006: 540.9, 2007: 570.6, 2008: 600, 2009: 624, 2010: 633.3, 2011: 641.4, 2012: 641.4, 2013: 645.3, 2014: 645.3, 2015: 648.6, 2016: 655.2, 2017: 707.7, 2018: 735.9, 2019: 900, 2020: 950, 2021: 965, 2022: 1000, 2023: 1080, 2024: 1134, 2025: 1184 };
-const at = (t: Record<number, number>, y: number) => t[Math.min(2025, Math.max(1998, y))];
+const SMI: Record<number, number> = { 1996: 390.18, 1997: 400.45, 1998: 408.93, 1999: 416.32, 2000: 424.8, 2001: 433.45, 2002: 442.2, 2003: 451.2, 2004: 460.5, 2005: 513, 2006: 540.9, 2007: 570.6, 2008: 600, 2009: 624, 2010: 633.3, 2011: 641.4, 2012: 641.4, 2013: 645.3, 2014: 645.3, 2015: 648.6, 2016: 655.2, 2017: 707.7, 2018: 735.9, 2019: 900, 2020: 950, 2021: 965, 2022: 1000, 2023: 1080, 2024: 1134, 2025: 1184 };
+const at = (t: Record<number, number>, y: number) => t[Math.min(2025, Math.max(1996, y))];
 /** Yearly income below which freelancing isn't "habitual" (Spanish case law, e.g. STS 29-10-1997). */
 export const informalLimit = (y: number) => Math.round(at(SMI, y) * 14);
 /** Clients report each supplier paid more than this a year to Hacienda (Modelo 347). */

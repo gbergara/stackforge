@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
 import { veteran } from "./state";
-const newGame = (seed?: number) => veteran(freshGame(seed));
+const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { hungarian, annuity, bisect } from "./models";
 import { makePerson } from "./hiring";
 import { createProduct, launch } from "./products";
 import { makeOffer } from "./contracts";
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
+/** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
+const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
 
 const days = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tick(s); };
 function company(s: GameState) {
@@ -41,7 +43,7 @@ describe("models", () => {
 
 describe("determinism and saves", () => {
   it("same seed gives the same game, and a save continues the same stream", () => {
-    const a = newGame(42), b = newGame(42);
+    const a = newGame98(42), b = newGame98(42);
     days(a, 60); days(b, 30);
     const c = deserialize(serialize(b));
     days(c, 30);
@@ -52,7 +54,7 @@ describe("determinism and saves", () => {
 
 describe("fix 1: loans", () => {
   it("a card application is decided and pays out", () => {
-    const s = newGame(1);
+    const s = newGame98(1);
     const before = s.cash + s.savings;
     const msg = act(s, { t: "applyLoan", lid: "card", amt: 2000, term: 12 });
     expect(msg).toMatch(/Application sent/);
@@ -63,14 +65,14 @@ describe("fix 1: loans", () => {
     if (got) expect(s.cash + s.savings).toBeGreaterThan(before - 200);
   });
   it("explains why an application can't be sent", () => {
-    const s = newGame(1);
+    const s = newGame98(1);
     expect(act(s, { t: "applyLoan", lid: "med", amt: 20000, term: 24 })).toMatch(/needs/);
   });
 });
 
 describe("fix 2: roles do their own work", () => {
   it("sales, marketing and support never take coding tasks", () => {
-    const s = newGame(7);
+    const s = newGame98(7);
     company(s); s.cash = 1e7; // [M120] not about going broke
     const p = createProduct(s, { name: "Ledger", cat: "saas", model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing"] });
     act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
@@ -99,7 +101,7 @@ describe("fix 2: roles do their own work", () => {
 
 describe("fix 3: products keep evolving after launch", () => {
   it("live products get bugs, requests, new versions and a moving rating", () => {
-    const s = newGame(3);
+    const s = newGame98(3);
     company(s);
     const p = createProduct(s, { name: "Pics", cat: "community", model: "ads", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Profiles"] });
     act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
@@ -120,7 +122,7 @@ describe("fix 3: products keep evolving after launch", () => {
 
 describe("fix 4: any team can do client work", () => {
   it("a team of engineers delivers a multi-discipline project", () => {
-    const s = newGame(11);
+    const s = newGame98(11);
     company(s);
     act(s, { t: "newTeam", name: "Agency" });
     const tid = s.teams[1].id;
@@ -146,7 +148,7 @@ describe("fix 5: clients can hire you full time", () => {
   it("a happy repeat client eventually offers a job, and accepting pays a salary", () => {
     let offered: GameState | null = null;
     for (let seed = 1; seed < 400 && !offered; seed++) {
-      const s = newGame(seed);
+      const s = newGame98(seed);
       s.clients.X = { name: "X", type: "bank", big: true, gigs: 5, paid: 1, days: 1, onTime: 5, late: 0, latePay: 0, sat: 95, since: 0, last: -99, lastOffer: 0, asked: -999, courted: -1 };
       act(s, { t: "register", name: "Me", form: "sole" }); // big clients need a proper invoice
       const o = makeOffer(s, "gig", "X")!;

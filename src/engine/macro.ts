@@ -4,10 +4,10 @@ import type { GameState } from "./types";
 import { dateOf, feed, year } from "./core";
 
 /** Real GDP growth, Spain, % (INE / World Bank). */
-export const GDP: Record<number, number> = { 1998: 4.5, 1999: 4.7, 2000: 5.1, 2001: 4.0, 2002: 2.9, 2003: 3.2, 2004: 3.2, 2005: 3.7, 2006: 4.1, 2007: 3.6, 2008: 0.9, 2009: -3.8, 2010: 0.2, 2011: -0.8, 2012: -3.0, 2013: -1.4, 2014: 1.4, 2015: 3.8, 2016: 3.0, 2017: 3.0, 2018: 2.3, 2019: 2.0, 2020: -11.2, 2021: 6.4, 2022: 6.2, 2023: 2.7, 2024: 3.2, 2025: 2.8 };
+export const GDP: Record<number, number> = { 1996: 2.7, 1997: 3.7, 1998: 4.5, 1999: 4.7, 2000: 5.1, 2001: 4.0, 2002: 2.9, 2003: 3.2, 2004: 3.2, 2005: 3.7, 2006: 4.1, 2007: 3.6, 2008: 0.9, 2009: -3.8, 2010: 0.2, 2011: -0.8, 2012: -3.0, 2013: -1.4, 2014: 1.4, 2015: 3.8, 2016: 3.0, 2017: 3.0, 2018: 2.3, 2019: 2.0, 2020: -11.2, 2021: 6.4, 2022: 6.2, 2023: 2.7, 2024: 3.2, 2025: 2.8 };
 /** Tech-sector sentiment on top of GDP: the dot-com bust hit software harder than the economy. */
 const TECH: Record<number, number> = { 1999: 0.15, 2000: 0.2, 2001: -0.3, 2002: -0.25, 2003: -0.1, 2020: 0.25, 2021: 0.2, 2022: -0.1, 2023: -0.1 };
-export const gdpAt = (y: number) => GDP[Math.max(1998, Math.min(2025, y))];
+export const gdpAt = (y: number) => GDP[Math.max(1996, Math.min(2025, y))];
 /** [M52] demand index = e^(0.06·(g − 2.5)) × (1 + tech sentiment). An elasticity of business spending to growth (Okun 1962). */
 export const demand = (s: GameState) => { const y = year(s); return Math.exp(0.06 * (gdpAt(y) - 2.5)) * (1 + (TECH[y] ?? 0)); };
 
