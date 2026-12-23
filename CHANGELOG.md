@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.36.0](https://github.com/gbergara/stackforge/compare/v0.35.0...v0.36.0) (2026-12-23)
+
+### ✨ Features
+
+* **markets:** Euronext Paris and the CAC 40; Euronext members list there by default (refs [#91](https://github.com/gbergara/stackforge/issues/91)) ([93cd633](https://github.com/gbergara/stackforge/commit/93cd6331fe96aa2a697989b97080ebca9dd2e708))
+
+### 🐛 Fixes
+
+* **tax:** self-employed contributions use the country's own rate where it has no scheme of its own (refs [#91](https://github.com/gbergara/stackforge/issues/91)) ([d92bb99](https://github.com/gbergara/stackforge/commit/d92bb99996fad3a05c1057d16b0f573274427d3c))
+* **ui:** a reload goes straight back to your game (fixes [#107](https://github.com/gbergara/stackforge/issues/107)) ([63b8faf](https://github.com/gbergara/stackforge/commit/63b8faf58329501f13c0da240585c05d1faf4440))
+
 ## [0.35.0](https://github.com/gbergara/stackforge/compare/v0.34.1...v0.35.0) (2026-12-23)
 
 ### ✨ Features
