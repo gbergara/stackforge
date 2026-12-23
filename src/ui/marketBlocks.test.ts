@@ -34,3 +34,16 @@ describe("[#105] buying abroad without the right permits", () => {
     expect(html).not.toContain("residence permit");
   });
 });
+
+describe("[#109] the For sale / To rent counts follow the place picked", () => {
+  it("counts every city with All cities", () => {
+    const s = newGame(9, "noi", undefined, 1998);
+    s.homeMarket = [makeHomeListing(s, "noi"), makeHomeListing(s, "noi"), makeHomeListing(s, "krk")];
+    s.homeMarket[0].sale = true;
+    s.homeMarket[1].sale = false;
+    s.homeMarket[2].sale = true;
+    const html = renderToStaticMarkup(createElement(Market, { s }));
+    expect(html).toContain("For sale (2)");
+    expect(html).toContain("To rent (1)");
+  });
+});

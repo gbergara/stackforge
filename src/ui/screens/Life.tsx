@@ -933,10 +933,10 @@ export function Market({ s }: { s: GameState }) {
         <div className="row" style={{ gap: 8 }}>
           <div className="seg" role="group" aria-label={tr("Buy or rent")}>
             <button aria-pressed={mode === "sale"} onClick={() => setMode("sale")}>
-              {tr("For sale ({{length}})", { length: mk.filter((l) => l.sale).length })}
+              {tr("For sale ({{length}})", { length: mk.filter((l) => l.sale && inPlace(pl, l.city)).length })}
             </button>
             <button aria-pressed={mode === "rent"} onClick={() => setMode("rent")}>
-              {tr("To rent ({{length}})", { length: mk.filter((l) => !l.sale).length })}
+              {tr("To rent ({{length}})", { length: mk.filter((l) => !l.sale && inPlace(pl, l.city)).length })}
             </button>
           </div>
           <PlacePicker value={pl} onChange={pick} count={count} />
