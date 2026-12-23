@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { fmtK } from "../../engine/core";
 import { monthWhy } from "../../engine/ledger";
@@ -91,8 +92,8 @@ export function Leadership({ s }: { s: GameState }) {
       <div className="grid g2">{e.props.filter((o) => e.picked.includes(o.id)).map((o) => <OkrCard key={o.id} s={s} o={o} live />)}</div>
     </div>}
 
-    {e && e.hist.length > 0 && <div className="card pad0"><div style={{ padding: "10px 12px" }}><h3>{tr("Past quarters")}</h3></div><table className="table"><thead><tr><th>{tr("Quarter")}</th><th>{tr("Goals")}</th><th className="r">{tr("Score")}</th></tr></thead><tbody>
+    {e && e.hist.length > 0 && <div className="card pad0"><div style={{ padding: "10px 12px" }}><h3>{tr("Past quarters")}</h3></div><SortableTable className="table"><thead><tr><th>{tr("Quarter")}</th><th>{tr("Goals")}</th><th className="r">{tr("Score")}</th></tr></thead><tbody>
       {e.hist.map((h) => <tr key={h.q}><td className="num">{h.q}</td><td className="small">{h.okrs.map((o) => <div key={o.id}>{o.seat}: {o.title} · <span className={(o.score ?? 0) >= 0.7 ? "good" : (o.score ?? 0) < 0.3 ? "bad" : "warn"}>{Math.round((o.score ?? 0) * 100)}%</span> <span className="dim">({fmtOkr(o, o.end ?? 0)})</span></div>)}</td><td className={"r num " + (h.avg >= 0.7 ? "good" : h.avg < 0.4 ? "bad" : "")}><b>{Math.round(h.avg * 100)}%</b>{h.misread && <div className="tiny warn" style={{ fontWeight: 400 }}>{tr("focus off: {{misread}}", { misread: h.misread })}</div>}</td></tr>)}
-    </tbody></table></div>}
+    </tbody></SortableTable></div>}
   </div>;
 }

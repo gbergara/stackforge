@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { dateLoc } from "../../engine/core";
 import { tr } from "../../i18n";
 import { calDaysFor } from "../../engine/holidays";
@@ -220,9 +221,9 @@ export function JobsForYou({ s }: { s: GameState }) {
       <MyJob s={s} />
       <p className="mute small">{tr("Companies hiring someone like you. The economy matters: demand is ×{{v0}} this year. Your skill {{v1}}, reputation {{v2}}.{{v3}}", { v0: demand(s).toFixed(2), v1: Math.round(me), v2: Math.round(s.rep), v3: s.employment ? tr(" You can apply while employed: accepting an offer means resigning.") : !isSolo(s) ? tr(" You have employees, so you can't take a job.") : "" })}</p>
       {s.applications.map((a) => <div key={a.id} className="alert tip"><div><b>{tr("Applied to {{company}}", { company: a.opening.company })}</b><p>{tr("{{v0}}. They'll answer by day {{v1}}.", { v0: roleLabel(a.opening), v1: a.decide - s.day > 0 ? tr("{{v0}} from now", { v0: a.decide - s.day }) : "today" })}</p></div></div>)}
-      {s.jobBoard.length ? <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Company")}</th><th>{tr("Role")}</th><th className="r">{tr("Gross a year")}</th><th className="r">{tr("Your chance")}</th><th></th></tr></thead><tbody>
+      {s.jobBoard.length ? <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Company")}</th><th>{tr("Role")}</th><th className="r">{tr("Gross a year")}</th><th className="r">{tr("Your chance")}</th><th></th></tr></thead><tbody>
         {s.jobBoard.map((o) => <tr key={o.id}><td><b>{o.company}</b><div className="dim tiny">{tr("{{v0}}{{ctype}}{{v2}} · closes in {{v3}}d", { v0: o.city ? `${flag(cityById(o.city).cc)} ${cityById(o.city).l} · ` : "", ctype: o.ctype, v2: o.remote ? tr(" · remote") : "", v3: o.expires - s.day })}</div></td><td>{roleLabel(o)}{knowsYou(s, o.company) > 0 && <> <Pill k="good">{tr("knows your work")}</Pill></>}{o.techs?.length ? <div className="chips" style={{ marginTop: 3 }}>{o.techs.map((t) => { const v = techLevel(s.people.find((p) => p.founder)!, t); return <span key={t} className={"tchip " + (v >= 35 ? "good" : v >= 5 ? "warn" : "mute")} title={tr("You: {{v0}}/100", { v0: Math.round(v) })}>{t}{v >= 5 ? ` · ${Math.round(v)}` : ""}</span>; })}</div> : null}<div className="dim tiny">bar: {o.intern ? tr("none, they train you") : `${SKILLS[o.track ?? 0]} ${o.need}`}</div></td><td className="r num">{fmt$(o.salary * 12)}<div className="dim tiny">{tr("≈ {{v0}} net/mo", { v0: fmt$(netPay(o.salary)) })}</div></td>
-          <td className="r num">{Math.round(passP(s, o) * 100)}%</td><td className="r"><button className="btn sm primary" disabled={!isSolo(s) || s.applications.some((a) => a.opening.company === o.company)} onClick={() => dispatch({ t: "applyJob", id: o.id })}>{tr("Apply")}</button></td></tr>)}</tbody></table></div> : <div className="empty"><b>{tr("No openings right now")}</b>{tr("New ones appear every week, more in good years.")}</div>}
+          <td className="r num">{Math.round(passP(s, o) * 100)}%</td><td className="r"><button className="btn sm primary" disabled={!isSolo(s) || s.applications.some((a) => a.opening.company === o.company)} onClick={() => dispatch({ t: "applyJob", id: o.id })}>{tr("Apply")}</button></td></tr>)}</tbody></SortableTable></div> : <div className="empty"><b>{tr("No openings right now")}</b>{tr("New ones appear every week, more in good years.")}</div>}
     </div>;
 }
 
@@ -263,13 +264,13 @@ export function Work({ s }: Props) {
         {!team && <AssignBox s={s} c={c} />}</div>; })}</div> : <div className="empty"><b>{tr("Nothing in progress")}</b>{tr("Take an offer to start.")}</div>)}
     {tab === "stats" && <ClientStats s={s} />}
     {tab === "clients" && <div className="grid g2">
-      <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Client")}</th><th className="r">{tr("Jobs")}</th><th className="r">{tr("Paid")}</th><th>{tr("Satisfaction")}</th><th></th></tr></thead><tbody>
-        {Object.values(s.clients).sort((a, b) => b.paid - a.paid).map((c) => <tr key={c.name}><td><b>{c.name}</b><div className="dim tiny">{c.type}{c.latePay ? tr(" · paid late {{latePay}}×", { latePay: c.latePay }) : ""}</div></td><td className="r num">{c.gigs}</td><td className="r num">{fmt$(c.paid)}</td><td style={{ width: 110 }}><Bar v={c.sat} c={c.sat < 50 ? "var(--bad)" : c.sat < 70 ? "var(--warn)" : "var(--good)"} /></td>
+      <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Client")}</th><th className="r">{tr("Jobs")}</th><th className="r">{tr("Paid")}</th><th>{tr("Satisfaction")}</th><th></th></tr></thead><tbody>
+        {Object.values(s.clients).sort((a, b) => b.paid - a.paid).map((c) => <tr key={c.name}><td><b>{c.name}</b><div className="dim tiny">{c.type}{c.latePay ? tr(" · paid late {{latePay}}×", { latePay: c.latePay }) : ""}</div></td><td className="r num">{c.gigs}</td><td data-sort={c.paid} className="r num">{fmt$(c.paid)}</td><td data-sort={c.sat} style={{ width: 110 }}><Bar v={c.sat} c={c.sat < 50 ? "var(--bad)" : c.sat < 70 ? "var(--warn)" : "var(--good)"} /></td>
           <td><button className="btn sm" disabled={s.day - c.asked < 60 || c.sat < 50 || !!e} onClick={() => dispatch({ t: "court", name: c.name })}>{s.day - c.asked < 60 ? tr("Asked") : tr("Ask for work")}</button></td></tr>)}
-        {!Object.keys(s.clients).length && <tr><td colSpan={5} className="mute">{tr("No clients yet.")}</td></tr>}</tbody></table></div>
-      <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Invoice")}</th><th className="r">{tr("Amount")}</th><th className="r">{tr("Due")}</th></tr></thead><tbody>
-        {s.receivables.map((r) => <tr key={r.id}><td>{r.client}<div className="dim tiny">{r.title}</div></td><td className="r num">{fmt$(r.amt)}</td><td className={"r num " + (s.day > r.due ? "bad" : "")}>{s.day > r.due ? tr("{{v0}}d late", { v0: s.day - r.due }) : r.due === s.day ? "today" : tr("in {{v0}}d", { v0: r.due - s.day })}</td></tr>)}
-        {!s.receivables.length && <tr><td colSpan={3} className="mute">{tr("Nobody owes you money.")}</td></tr>}</tbody></table></div>
+        {!Object.keys(s.clients).length && <tr><td colSpan={5} className="mute">{tr("No clients yet.")}</td></tr>}</tbody></SortableTable></div>
+      <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Invoice")}</th><th className="r">{tr("Amount")}</th><th className="r">{tr("Due")}</th></tr></thead><tbody>
+        {s.receivables.map((r) => <tr key={r.id}><td>{r.client}<div className="dim tiny">{r.title}</div></td><td data-sort={r.amt} className="r num">{fmt$(r.amt)}</td><td data-sort={r.due} className={"r num " + (s.day > r.due ? "bad" : "")}>{s.day > r.due ? tr("{{v0}}d late", { v0: s.day - r.due }) : r.due === s.day ? "today" : tr("in {{v0}}d", { v0: r.due - s.day })}</td></tr>)}
+        {!s.receivables.length && <tr><td colSpan={3} className="mute">{tr("Nobody owes you money.")}</td></tr>}</tbody></SortableTable></div>
     </div>}
   </>;
 }

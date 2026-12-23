@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { openPerson } from "../face";
 import { AgentDesk } from "../agents";
@@ -125,9 +126,9 @@ export function Offices({ s }: { s: GameState }) {
       {list.length ? <div className="gear">{list.map((l) => <Listing key={l.id} s={s} l={l} down={down} years={years} />)}</div> : <div className="empty"><b>{tr("Nothing on the market here right now")}</b>{cc !== "all" ? tr("Search the listings here, ask an agent, or wait: new listings arrive every week.") : tr("Pick a country to search its listings, or wait: new listings arrive every week.")}</div>}
       <AgentDesk s={s} kind="office" place={cc !== "all" ? pl : undefined} />
     </>}
-    {tab === "prices" && <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("City")}</th><th className="r">{tr("Office rent €/m²/mo")}</th><th className="r">{tr("Buy €/m²")}</th><th className="r">{tr("Coworking desk")}</th><th className="r">{tr("Salaries vs Spain")}</th></tr></thead><tbody>
-      {CITIES.map((c) => <tr key={c.id}><td>{flagOf(c.id)} {c.l}</td><td className="r num">{rentM2(s, c.id).toFixed(1)}</td><td className="r num">{fmt$(Math.round(c.price * (rentM2(s, c.id) / c.rent)))}</td><td className="r num">{fmt$(deskRent(s, c.id))}</td><td className="r num">{Math.round(c.pay * 100)}%</td></tr>)}
-    </tbody></table><p className="dim tiny" style={{ padding: "8px 12px" }}>{tr("Typical B-grade office space, scaled through the years by each market's cycle (Spain's 2007 peak and crash, Berlin and Lisbon's later boom).")}</p></div>}
+    {tab === "prices" && <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("City")}</th><th className="r">{tr("Office rent €/m²/mo")}</th><th className="r">{tr("Buy €/m²")}</th><th className="r">{tr("Coworking desk")}</th><th className="r">{tr("Salaries vs Spain")}</th></tr></thead><tbody>
+      {CITIES.map((c) => <tr key={c.id}><td data-sort={c.l}>{flagOf(c.id)} {c.l}</td><td className="r num">{rentM2(s, c.id).toFixed(1)}</td><td className="r num">{fmt$(Math.round(c.price * (rentM2(s, c.id) / c.rent)))}</td><td className="r num">{fmt$(deskRent(s, c.id))}</td><td className="r num">{Math.round(c.pay * 100)}%</td></tr>)}
+    </tbody></SortableTable><p className="dim tiny" style={{ padding: "8px 12px" }}>{tr("Typical B-grade office space, scaled through the years by each market's cycle (Spain's 2007 peak and crash, Berlin and Lisbon's later boom).")}</p></div>}
   </div>;
 }
 
@@ -176,7 +177,7 @@ function OfficeList({ s }: { s: GameState }) {
   const [open, setOpen] = useState("");
   const o = s.offices.find((x) => x.id === open);
   return <>
-    <div className="card pad0 scroll"><table className="table">
+    <div className="card pad0 scroll"><SortableTable className="table">
       <thead><tr><th>{tr("Office")}</th><th>{tr("Type")}</th><th className="r" title={tr("Hybrid people use half a desk, remote people none")}>{tr("Desks used")}</th><th className="r">{tr("People")}</th><th>{tr("Condition")}</th><th className="r">{tr("Per month")}</th><th>{tr("Status")}</th></tr></thead>
       <tbody>{s.offices.map((x) => { const cap = officeCap(s, x), used = desksUsed(s, x), ppl = occupants(s, x), net = officeMonthly(s, x) - (x.sublet?.rent ?? 0);
         const st = x.sublet?.whole ? <Pill k="good">{tr("Let to {{who}}", { who: x.sublet.who })}</Pill> : x.letting ? <Pill k="info">{tr("For rent · {{v0}}", { v0: fmt$(x.letting.ask) })}</Pill> : x.renoUntil && s.day < x.renoUntil ? <Pill k="warn">{tr("Renovating")}</Pill> : x.sublet ? <Pill>{tr("{{desks}} desks sublet to {{who}}", { desks: x.sublet.desks, who: x.sublet.who })}</Pill> : used > cap ? <Pill k="bad">{tr("Over capacity")}</Pill> : null;
@@ -188,7 +189,7 @@ function OfficeList({ s }: { s: GameState }) {
           <td className="small">{x.kind === "cowork" ? <span className="dim">—</span> : <>{condOf(x.cond).l} <span className="dim">{Math.round(x.cond)}</span></>}</td>
           <td className={"r num " + (net < 0 ? "good" : "")}>{net < 0 ? "+" : ""}{fmt$(Math.abs(net))}</td>
           <td className="small">{st ?? <span className="dim">—</span>}</td>
-        </tr>; })}</tbody></table><p className="dim tiny" style={{ padding: "6px 12px", margin: 0 }}>{tr("Desks used: on-site people take a desk, hybrid people half a desk (they share), remote people none. So 9 on-site and 1 hybrid show as 9.5.")}</p></div>
+        </tr>; })}</tbody></SortableTable><p className="dim tiny" style={{ padding: "6px 12px", margin: 0 }}>{tr("Desks used: on-site people take a desk, hybrid people half a desk (they share), remote people none. So 9 on-site and 1 hybrid show as 9.5.")}</p></div>
     {o && <CardModal title={o.name} close={() => setOpen("")}><Mine s={s} o={o} /></CardModal>}
   </>;
 }

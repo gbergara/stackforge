@@ -1,4 +1,5 @@
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { useDeepTab } from "../kit";
 // Team → Job market: pay ranges by role, level and country; where the market is going; a merit-based raise planner;
@@ -153,19 +154,19 @@ function Markets({ s }: { s: GameState }) {
     <div className="grid" style={{ gridTemplateColumns: "3fr 2fr", gap: 12, alignItems: "start" }}>
       <div className="card stack" style={{ gap: 6 }}>
         <div className="row between"><h3>{tr("Countries · {{v0}} {{v1}}", { v0: LV[lvl], v1: roleOf(role as never).l.toLowerCase() })}</h3><div className="seg"><button aria-pressed={!all} onClick={() => setAll(false)}>{tr("Yours & charted")}</button><button aria-pressed={all} onClick={() => setAll(true)}>{tr("All {{length}}", { length: WAGE_COUNTRIES.length })}</button></div></div>
-        <table className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("Market")}</th><th className="r">{tr("Median")}</th><th className="r">P25–P75</th><th className="r">{tr("Last 12 mo")}</th><th className="r">{tr("Next 12 mo")}</th></tr></thead>
+        <SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("Market")}</th><th className="r">{tr("Median")}</th><th className="r">P25–P75</th><th className="r">{tr("Last 12 mo")}</th><th className="r">{tr("Next 12 mo")}</th></tr></thead>
           <tbody>{tableCcs.map((cc) => { const now = marketRole(s, { cc }, role, lvl, s.day, true), a = ago(cc), f = forecast(s, cc, 12), hh = heat(s, cc), b = bandOf(now, lvl), n = staff.filter((p) => workPlace(s, p).cc === cc).length;
             return <tr key={cc}><td style={{ whiteSpace: "nowrap" }}><Flag cc={cc} /> {CNAME[cc] ?? cc}{n ? <span className="dim tiny"> {" "}{tr("· {{n}} yours", { n })}</span> : null}</td><td><Pill k={hh.k}>{hh.l}</Pill></td>
               <td className="r num"><b>{fmt$(Math.round(now / 50) * 50)}</b></td><td className="r num dim" style={{ whiteSpace: "nowrap" }}>{fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}</td>
               <td className={"r num " + (a == null ? "dim" : now >= a ? "good" : "bad")}>{a == null ? "—" : pct(now / a - 1, 1)}</td>
-              <td className={"r num " + (f.mid >= 1 ? "warn" : "good")} title={tr("80% range {{v0}} to {{v1}}", { v0: pct(f.lo - 1), v1: pct(f.hi - 1) })}>{pct(f.mid - 1, 1)}</td></tr>; })}</tbody></table>
+              <td className={"r num " + (f.mid >= 1 ? "warn" : "good")} title={tr("80% range {{v0}} to {{v1}}", { v0: pct(f.lo - 1), v1: pct(f.hi - 1) })}>{pct(f.mid - 1, 1)}</td></tr>; })}</tbody></SortableTable>
         <span className="dim tiny">{tr("Heat: how far pay sits above (hot) or below (cold) its normal level. Hot markets mean fewer applicants per post and higher asks.")}</span>
       </div>
       <div className="card stack" style={{ gap: 6 }}>
         <h3>{tr("Roles · {{v0}} in {{v1}}", { v0: LV[lvl], v1: CNAME[shown[0] ?? "ES"] ?? tr("Spain") })}</h3>
-        <table className="table"><thead><tr><th>{tr("Role")}</th><th className="r">{tr("Median")}</th><th className="r">P25–P75</th><th className="r">{tr("vs backend")}</th></tr></thead>
+        <SortableTable className="table"><thead><tr><th>{tr("Role")}</th><th className="r">{tr("Median")}</th><th className="r">P25–P75</th><th className="r">{tr("vs backend")}</th></tr></thead>
           <tbody>{roles.map((r) => { const cc = shown[0] ?? "ES", m = marketRole(s, { cc }, r.id, lvl, s.day, true), be = marketRole(s, { cc }, "backend", lvl, s.day, true), b = bandOf(m, lvl);
-            return <tr key={r.id} className={r.id === role ? "sel" : ""} style={{ cursor: "pointer" }} onClick={() => setRole(r.id)}><td>{r.l}</td><td className="r num"><b>{fmt$(Math.round(m / 50) * 50)}</b></td><td className="r num dim" style={{ whiteSpace: "nowrap" }}>{fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}</td><td className={"r num " + (m < be * 0.97 ? "dim" : m > be * 1.03 ? "good" : "")}>{pct(m / be - 1)}</td></tr>; })}</tbody></table>
+            return <tr key={r.id} className={r.id === role ? "sel" : ""} style={{ cursor: "pointer" }} onClick={() => setRole(r.id)}><td>{r.l}</td><td className="r num"><b>{fmt$(Math.round(m / 50) * 50)}</b></td><td className="r num dim" style={{ whiteSpace: "nowrap" }}>{fmt$(Math.round(b.p25 / 50) * 50)}–{fmt$(Math.round(b.p75 / 50) * 50)}</td><td className={"r num " + (m < be * 0.97 ? "dim" : m > be * 1.03 ? "good" : "")}>{pct(m / be - 1)}</td></tr>; })}</tbody></SortableTable>
         <span className="dim tiny">{tr("From European salary guides (Hays, Michael Page, Robert Walters) and the Stack Overflow survey. Click a role to chart it.")}</span>
       </div>
     </div>
@@ -199,21 +200,21 @@ function Planner({ s }: { s: GameState }) {
       </div>
       <div className="card stack" style={{ gap: 6 }}>
         <h3>{tr("Merit matrix")}</h3>
-        <table className="table"><thead><tr><th>{tr("Performance ↓ · position →")}</th>{MERIT.comp.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
-          <tbody>{[...MERIT.perf].reverse().map((pf, ri) => { const i = MERIT.perf.length - 1 - ri; return <tr key={pf}><td>{pf}</td>{MERIT.grid[i].map((v, j) => <td key={j} className="r num">{(Math.round(v * plan.scale * 2) / 2).toFixed(1)}%<span className="dim tiny"> ({rows.filter((r) => r.perf === i && r.comp === j).length})</span></td>)}</tr>; })}</tbody></table>
+        <SortableTable className="table"><thead><tr><th>{tr("Performance ↓ · position →")}</th>{MERIT.comp.map((c) => <th key={c} className="r">{c}</th>)}</tr></thead>
+          <tbody>{[...MERIT.perf].reverse().map((pf, ri) => { const i = MERIT.perf.length - 1 - ri; return <tr key={pf}><td>{pf}</td>{MERIT.grid[i].map((v, j) => <td key={j} className="r num">{(Math.round(v * plan.scale * 2) / 2).toFixed(1)}%<span className="dim tiny"> ({rows.filter((r) => r.perf === i && r.comp === j).length})</span></td>)}</tr>; })}</tbody></SortableTable>
         {plan.across > 0.05 && <span className="small warn">{tr("The matrix can only use part of a {{budget}}% budget ({{v1}}): the other {{v2}}% goes to everyone but low performers, as a general increase.", { budget, v1: plan.scale >= 3 ? tr("it's capped at ×3") : tr("most people are already high in their range"), v2: plan.across.toFixed(1) })}</span>}
         <span className="dim tiny">{tr("Base grid (WorldatWork practice) scaled ×{{v0}} to fit the budget. Performance = output against peers in the same department (with fewer than 3 peers: \"Solid\"). Position = percentile in their market range. In brackets: people in each cell.", { v0: plan.scale.toFixed(2) })}</span>
       </div>
     </div>
     <div className="card stack" style={{ gap: 6 }}>
       <h3>{tr("Proposed raises")}</h3>
-      <table className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Performance")}</th><th className="r">{tr("Now")}</th><th className="r">{tr("Position")}</th><th className="r">{tr("Raise")}</th><th className="r">{tr("New salary")}</th><th className="r">{tr("New position")}</th><th className="r">{tr("Cost/mo")}</th></tr></thead>
+      <SortableTable className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Performance")}</th><th className="r">{tr("Now")}</th><th className="r">{tr("Position")}</th><th className="r">{tr("Raise")}</th><th className="r">{tr("New salary")}</th><th className="r">{tr("New position")}</th><th className="r">{tr("Cost/mo")}</th></tr></thead>
         <tbody>{rows.map((r) => { const ns = Math.round((r.p.salary * (1 + r.pct / 100)) / 50) * 50, npc = percentileIn(ns, r.med, r.p.level);
           return <tr key={r.p.id}><td><button className="linkbtn" onClick={() => openPerson(r.p.id)}><Flag cc={r.p.cc} /> {r.p.name}</button><div className="dim tiny">{titleOf(r.p)}</div></td>
             <td><Pill k={r.perf >= 3 ? "good" : r.perf === 0 ? "warn" : ""}>{MERIT.perf[r.perf]}</Pill></td>
-            <td className="r num">{fmt$(r.p.salary)}</td><td className="r num">{P(r.pc)}</td>
+            <td data-sort={r.p.salary} className="r num">{fmt$(r.p.salary)}</td><td className="r num">{P(r.pc)}</td>
             <td className="r"><input type="number" step={0.5} min={0} max={40} value={r.pct} onChange={(e) => setEdit({ ...edit, [r.p.id]: Math.max(0, +e.target.value) })} style={{ width: 64 }} aria-label={tr("Raise for {{name}}, %", { name: r.p.name })} />%</td>
-            <td className="r num">{fmt$(ns)}</td><td className={"r num " + (npc < 0.25 ? "warn" : "")}>{P(npc)}</td><td className="r num">+{fmt$(ns - r.p.salary)}</td></tr>; })}</tbody></table>
+            <td data-sort={ns} className="r num">{fmt$(ns)}</td><td className={"r num " + (npc < 0.25 ? "warn" : "")}>{P(npc)}</td><td className="r num">+{fmt$(ns - r.p.salary)}</td></tr>; })}</tbody></SortableTable>
     </div>
   </div>;
 }
@@ -227,11 +228,11 @@ export function Where({ s }: { s: GameState }) {
     <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}><h3>{tr("Monthly cost of a {{v0}} {{v1}}", { v0: LV[lvl].toLowerCase(), v1: roleOf(role as never).l.toLowerCase() })}</h3>
       <div className="row" style={{ gap: 6 }}><select aria-label={tr("Role")} value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>{ROLE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{r.l}</option>)}</select>
         <div className="seg" role="group" aria-label={tr("Level")}>{LV.slice(0, 5).map((l, i) => <button key={l} aria-pressed={lvl === i} onClick={() => setLvl(i)}>{l}</button>)}</div></div></div>
-    <table className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("As")}</th><th>{tr("Market")}</th><th className="r">{tr("Salary")}</th><th className="r">{tr("Employer costs")}</th><th style={{ width: "28%" }}>{tr("Total")}</th><th className="r">{tr("vs {{country}}", { country: countryLabel(home) })}</th></tr></thead>
+    <SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("As")}</th><th>{tr("Market")}</th><th className="r">{tr("Salary")}</th><th className="r">{tr("Employer costs")}</th><th style={{ width: "28%" }}>{tr("Total")}</th><th className="r">{tr("vs {{country}}", { country: countryLabel(home) })}</th></tr></thead>
       <tbody>{list.map((x) => <tr key={x.cc}><td><Flag cc={x.cc} /> {CNAME[x.cc] ?? x.cc}</td><td className="small mute">{x.how}</td><td><Pill k={x.heat.k}>{x.heat.l}</Pill></td>
-        <td className="r num">{fmt$(x.pay)}</td><td className="r num dim">{x.ss ? `+${Math.round(x.ss * 100)}%` : "none"}</td>
+        <td data-sort={x.pay} className="r num">{fmt$(x.pay)}</td><td className="r num dim">{x.ss ? `+${Math.round(x.ss * 100)}%` : "none"}</td>
         <td><div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><div style={{ flex: 1, height: 8, background: "var(--line)", borderRadius: 4 }}><i style={{ display: "block", height: 8, width: `${(x.total / max) * 100}%`, background: x.cc === home ? "var(--acc)" : "var(--info)", borderRadius: 4 }} /></div><b className="num">{fmt$(x.total)}</b></div></td>
-        <td className={"r num " + (x.total < es.total ? "good" : "bad")}>{pct(x.total / es.total - 1)}</td></tr>)}</tbody></table>
+        <td className={"r num " + (x.total < es.total ? "good" : "bad")}>{pct(x.total / es.total - 1)}</td></tr>)}</tbody></SortableTable>
     <span className="dim tiny">{tr("Employer costs = social security where they'd be your employee (an office of yours in that country, or {{home}}). Remote people abroad work as contractors and invoice you, so none. Cheaper isn't free: remote people learn less from mentors, and hot markets bring fewer applicants.", { home: countryLabel(home) })}</span>
   </div>;
 }

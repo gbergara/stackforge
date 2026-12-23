@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
 import { openDeep } from "../kit";
 // [M120] Organizations: teams grouped by duty; each splits its work among its teams automatically.
@@ -154,17 +155,17 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
   const val = (p: (typeof ps)[number]) => (k === "name" ? 0 : k === "lead" ? p.lead ?? 0 : k === "morale" ? p.morale : k === "job" ? craft(p).v : skOf(p)[k]);
   const sg = d === -1 ? 1 : -1, rows = [...ps].sort((a, b) => (k === "name" ? a.name.localeCompare(b.name) * sg : (val(b) - val(a)) * sg));
   const avg = [0, 1, 2, 3, 4].map((i) => ps.reduce((a, p) => a + skOf(p)[i], 0) / Math.max(1, ps.length));
-  const head = (key: typeof k, l: ReactNode, w?: number) => <th style={{ cursor: "pointer", width: w, whiteSpace: "nowrap", textAlign: "left" }} onClick={() => { if (k === key) setD(d === 1 ? -1 : 1); else { setK(key); setD(-1); } }}>{l}{k === key ? (d === -1 ? " ▼" : " ▲") : ""}</th>;
+  const head = (key: typeof k, l: ReactNode, w?: number) => <th aria-sort={k !== key ? "none" : (key === "name" ? d === -1 : d === 1) ? "ascending" : "descending"} style={{ cursor: "pointer", width: w, whiteSpace: "nowrap", textAlign: "left" }} onClick={() => { if (k === key) setD(d === 1 ? -1 : 1); else { setK(key); setD(-1); } }}>{l}</th>;
   // the number first, in the bar's colour, then the bar: each value reads as its own column's
   const bar = (v: number, c: string) => <div className="row" style={{ gap: 6, flexWrap: "nowrap", paddingRight: 14 }}><b className="num tiny" style={{ width: 20, textAlign: "right", color: c }}>{Math.round(v)}</b><div style={{ flex: 1, minWidth: 40, height: 7, background: "var(--line)", borderRadius: 4 }}><div style={{ width: `${Math.min(100, v)}%`, height: 7, borderRadius: 4, background: c }} /></div></div>;
   return <div className="stack" style={{ gap: 10 }}>
     <div className="row" style={{ gap: 14, flexWrap: "wrap" }}><span className="small mute">{tr("Team profile (average):")}</span>{SK5.map((l, i) => <div key={l} style={{ width: 140 }}><div className="tiny" style={{ color: SK_C[i] }}>{l}</div>{bar(avg[i], SK_C[i])}</div>)}</div>
     <div style={{ maxHeight: 420, overflowY: "auto" }}>
-      <table className="tbl small" style={{ width: "100%" }}><thead><tr><th></th>{head("name", "Name")}{head("job", <span title={tr("The skill their role is judged on: their role's mix (full-stack = 80% Code + 20% Design); Support for support staff")}>{tr("Job skill")}</span>, 96)}{SK5.map((l, i) => head(i, <span style={{ color: SK_C[i] }}>{l}</span>, 92))}{head("lead", <span style={{ color: LEAD_C }}>{tr("Leadership")}</span>, 100)}{head("morale", "Morale", 64)}</tr></thead>
+      <SortableTable className="tbl small" style={{ width: "100%" }}><thead><tr><th></th>{head("name", "Name")}{head("job", <span title={tr("The skill their role is judged on: their role's mix (full-stack = 80% Code + 20% Design); Support for support staff")}>{tr("Job skill")}</span>, 96)}{SK5.map((l, i) => head(i, <span style={{ color: SK_C[i] }}>{l}</span>, 92))}{head("lead", <span style={{ color: LEAD_C }}>{tr("Leadership")}</span>, 100)}{head("morale", "Morale", 64)}</tr></thead>
         <tbody>{rows.map((p) => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => { close(); openPerson(p.id); }} title={tr("Open their card")}>
           <td><Av p={p} /></td><td style={{ maxWidth: 190, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b>{p.founder ? tr("You") : p.name}</b><div className="tiny mute" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{p.founder ? tr("Founder") : titleOf(p)}</div></td>
           <td title={craft(p).mix ?? craft(p).k}>{bar(craft(p).v, JOB_C)}<div className="tiny dim" style={{ marginTop: -2 }}>{craft(p).k}</div></td>{skOf(p).map((v, i) => <td key={i}>{bar(v, SK_C[i])}</td>)}<td>{bar(p.lead ?? 0, LEAD_C)}</td>
-          <td className="num" style={{ paddingLeft: 10, color: p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : undefined }}>{Math.round(p.morale)}</td></tr>)}</tbody></table></div>
+          <td className="num" style={{ paddingLeft: 10, color: p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : undefined }}>{Math.round(p.morale)}</td></tr>)}</tbody></SortableTable></div>
     <p className="tiny dim" style={{ margin: 0 }}>{tr("Click a column to sort, a person to open their card.")}</p>
   </div>;
 }

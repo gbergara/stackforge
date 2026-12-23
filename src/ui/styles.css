@@ -562,3 +562,5 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 /* [#13] unavailable or switched-off items: a dashed outline, and text that keeps AA contrast (no opacity) */
 .faded { outline: 1px dashed var(--line2); outline-offset: -1px; }
 .faded, .faded b, .faded h3, .faded h4 { color: var(--mute); }
+.sort-heading { display: block; width: 100%; min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
+.sort-heading:hover, .sort-heading:focus-visible { text-decoration: underline; }
