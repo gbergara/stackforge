@@ -1,3 +1,4 @@
+import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
 import { tr, perLang } from "../i18n";
 import { leaderPlace } from "../engine/placement";
@@ -93,14 +94,14 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       <Av p={p} xl shirt={t?.color} />
       <div className="stack" style={{ gap: 4, minWidth: 0 }}>
         <h2><Flag cc={p.cc} /> {p.founder ? tr("You") : p.name}</h2>
-        <div className="mute">{titleOf(p)}{t ? ` · ${t.name}` : leaderPlace(s, p) ? ` · ${leaderPlace(s, p)}` : tr(" · no team")}{p.track === "mgr" ? tr(" · management track") : ""}</div>
+        <div className="mute">{titleOf(p)}{t ? ` · ${teamLabel(t)}` : leaderPlace(s, p) ? ` · ${leaderPlace(s, p)}` : tr(" · no team")}{p.track === "mgr" ? tr(" · management track") : ""}</div>
         <div className="row" style={{ gap: 6 }}><Pill>{statusOf(s, p)}</Pill><Pill k="info">{p.trait}</Pill>{p.notice != null && <><Pill k="bad">{tr("Leaving in {{v0}} days", { v0: Math.max(0, p.notice - s.day) })}</Pill>{p.replacing ? <Pill>{tr("Replacement posted")}</Pill> : <button className="btn sm" onClick={() => { const e = toReplace(s).find((x) => x.id === p.id); if (e) { replaceExit(e); openDeep("team", { team: "hiring" }); window.dispatchEvent(new CustomEvent("sf:person", { detail: "" })); } }}>{tr("Replace {{v0}}", { v0: p.name.split(" ")[0] })}</button>}</>}{!p.founder && eligible(p) && <Pill k="warn">{tr("Ready for {{v0}}", { v0: nextTitle(p) })}</Pill>}{p.internUntil != null && <Pill k="violet">{tr("Intern")}</Pill>}</div>
       </div>
     </div>
     {!p.founder && <Manage s={s} p={p} />}
     {p.founder && <MyWork s={s} p={p} />}
     {p.founder && s.company && (() => { const t = teamOf(s, p.id), n = t?.members.length ?? 0; return <div className="card stack" style={{ gap: 6 }}>
-      <div className="row between"><b>{tr("Lead your team{{v0}}", { v0: t ? `: ${t.name}` : "" })}</b><button className={"btn sm" + (p.leads ? "" : " primary")} disabled={!p.leads && n < 3} onClick={() => dispatch({ t: "founderLead", v: !p.leads })}>{p.leads ? tr("Stop leading") : tr("Lead it")}</button></div>
+      <div className="row between"><b>{tr("Lead your team{{v0}}", { v0: t ? `: ${teamLabel(t)}` : "" })}</b><button className={"btn sm" + (p.leads ? "" : " primary")} disabled={!p.leads && n < 3} onClick={() => dispatch({ t: "founderLead", v: !p.leads })}>{p.leads ? tr("Stop leading") : tr("Lead it")}</button></div>
       <span className="small mute">{p.leads ? tr("You spend 30% of your time leading: the team loses less to coordination and everyone on it gets a morale boost, growing with your leadership (now {{v0}}). The rest of your time stays hands-on.", { v0: Math.round(p.lead) }) : n < 3 ? tr("Once your team has 3 or more people you can lead it yourself: 30% of your time on leading, 70% still hands-on.") : tr("Spend 30% of your time leading {{name}}: less coordination overhead, better morale, and your leadership (now {{v1}}) grows faster. You decide as always; delegation needs a hired lead.", { name: t?.name, v1: Math.round(p.lead) })}</span>
     </div>; })()}
     {(p.role === "accountant" || p.role === "recruiter") && <BackOfficeCard s={s} d={p.role === "accountant" ? "finance" : "people"} />}
@@ -363,7 +364,7 @@ export function HiredHost({ s }: { s: GameState }) {
       <div className="eyebrow" style={{ color: "var(--good)" }}>{tr("✓ Offer accepted")}</div>
       <div style={{ display: "grid", placeItems: "center", margin: "10px 0" }}><Av p={p} xl shirt={t?.color} /></div>
       <h2 style={{ margin: 0 }}><Flag cc={p.cc} /> {p.name} joins {s.company?.name ?? "you"}</h2>
-      <p className="mute">{tr("{{v0}}{{v1}} · {{v2}}/month · works from {{l}}{{v4}}", { v0: titleOf(p), v1: t ? tr(" · {{name}} team", { name: t.name }) : "", v2: fmt$(p.salary), l: w.l, v4: p.mode === "remote" ? tr(" (remote)") : p.mode === "hybrid" ? tr(" (hybrid)") : "" })}</p>
+      <p className="mute">{tr("{{v0}}{{v1}} · {{v2}}/month · works from {{l}}{{v4}}", { v0: titleOf(p), v1: t ? tr(" · {{name}} team", { name: teamLabel(t) }) : "", v2: fmt$(p.salary), l: w.l, v4: p.mode === "remote" ? tr(" (remote)") : p.mode === "hybrid" ? tr(" (hybrid)") : "" })}</p>
       <p className="small dim">{tr("{{trait}} · starts today{{v1}}", { trait: p.trait, v1: queue.length > 1 ? tr(" · {{v0}} more joined", { v0: queue.length - 1 }) : "" })}</p>
       <div className="row" style={{ justifyContent: "center", gap: 8 }}><button className="btn primary" onClick={next}>{queue.length > 1 ? tr("Next") : tr("Great")}</button>
         <button className="btn" onClick={() => { next(); dispatchEvent(new CustomEvent("sf:person", { detail: p.id })); }}>{tr("Open their card")}</button></div>

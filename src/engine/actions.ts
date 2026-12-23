@@ -1,3 +1,4 @@
+import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { sellMyShares, buyback, offering, setDividend, investIndex, exById, type ExId } from "./market";
@@ -238,7 +239,7 @@ function run(s: GameState, a: Action): string {
       const p = createProduct(s, { ...a, name: a.name.trim() });
       const t = s.teams.find((x) => x.id === a.team);
       if (t && t.alloc.filter((x) => x.target.kind === "product").length < maxProducts(t)) addAlloc(t, { kind: "product", id: p.id }, t.alloc.length ? 0.3 : 1);
-      feed(s, "", feedMsg("{{name}} is in development", { name: p.name }), t ? feedMsg("{{name}} is building it.", { name: t.name }) : feedMsg("No team is on it yet: assign one on the Teams screen."));
+      feed(s, "", feedMsg("{{name}} is in development", { name: p.name }), t ? feedMsg("{{name}} is building it.", { name: teamMsg(t) }) : feedMsg("No team is on it yet: assign one on the Teams screen."));
       return tr("{{name}} is in development.", { name: p.name });
     }
     case "launch": { const p = s.products.find((x) => x.id === a.id); if (p) launch(s, p); return ""; }

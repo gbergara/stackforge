@@ -1,3 +1,4 @@
+import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 /**
@@ -112,7 +113,7 @@ export function orgsTick(s: GameState) {
     const o = (s.orgs ?? []).find((x) => x.director && orgFits(x, t)); if (!o) continue;
     o.teams.push(t.id); applyOrg(s, o);
     const d = s.people.find((p) => p.id === o.director);
-    feed(s, "", feedMsg("{{v0}} brought {{name}} into {{v2}}", { v0: d?.name.split(" ")[0] ?? feedMsg("The director"), name: t.name, v2: o.name }), feedMsg("It was outside any organization. {{name}} now shares its work with the other teams. To keep a team out, remove it from the organization in Team → Organization.", { name: o.name }));
+    feed(s, "", feedMsg("{{v0}} brought {{name}} into {{v2}}", { v0: d?.name.split(" ")[0] ?? feedMsg("The director"), name: teamMsg(t), v2: o.name }), feedMsg("It was outside any organization. {{name}} now shares its work with the other teams. To keep a team out, remove it from the organization in Team → Organization.", { name: o.name }));
   }
   for (const o of s.orgs ?? []) {
     o.teams = o.teams.filter((id) => s.teams.some((t) => t.id === id));

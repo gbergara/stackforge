@@ -1,3 +1,4 @@
+import { teamLabel } from "../../engine/teamNames";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
@@ -31,7 +32,7 @@ export function PeopleList({ s }: { s: GameState }) {
   const cols: Col[] = [
     { k: "name", l: tr("Name"), v: (p) => p.name },
     { k: "level", l: tr("Title"), v: (p) => (p.founder ? 99 : p.level * 10 + (p.track === "mgr" ? 5 : 0)) },
-    { k: "team", l: tr("Team"), v: (p) => teamOf(p)?.name ?? leaderPlace(s, p) ?? "~" },
+    { k: "team", l: tr("Team"), v: (p) => { const t = teamOf(p); return t ? teamLabel(t) : leaderPlace(s, p) ?? "~"; } },
     { k: "where", l: tr("Works from"), v: (p) => workPlace(s, p).l },
     { k: "salary", l: tr("Salary"), r: true, v: (p) => p.salary },
     { k: "pos", l: tr("Pay pos."), r: true, tip: tr("Percentile in the market range for their role, level and place"), v: (p) => (p.founder ? -1 : percentileIn(p.salary, med(p), p.level)) },
@@ -63,7 +64,7 @@ export function PeopleList({ s }: { s: GameState }) {
   return <div className="stack" style={{ gap: 10 }}>
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
       <input type="search" placeholder={tr("Search name, title or tech…")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} aria-label={tr("Search people")} />
-      <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All teams")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
+      <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All teams")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}<option value="-">{tr("No team")}</option></select>
       <select aria-label={tr("Department")} value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All departments")}</option>{DEPTS.filter(([d]) => s.people.some((p) => roleOf(p.role).d === d)).map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select>
       <PlaceSearch allowed={ccs} pick={cc => setCc(cc)} /><select aria-label={tr("Country")} value={cc} onChange={(e) => setCc(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All countries")}</option>{ccs.map((c) => <option key={c} value={c}>{countryLabel(c)}</option>)}</select>
       <div className="row" style={{ gap: 4 }}>{FLT.map(([k, l, f]) => { const n = s.people.filter(f).length; return n ? <button key={k} className={"pill" + (flt === k ? " info" : "")} onClick={() => setFlt(flt === k ? "" : k)}>{l} {n}</button> : null; })}</div>
@@ -72,7 +73,7 @@ export function PeopleList({ s }: { s: GameState }) {
     {sel.length > 0 && <div className="row small" style={{ gap: 8, background: "var(--panel2)", borderRadius: 8, padding: "6px 10px" }}>
       <b>{sel.length} selected</b>
       <select aria-label={tr("Move selected to team")} value="" onChange={(e) => { for (const id of sel) if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: e.target.value === "-" ? "" : e.target.value }); setSel([]); }} style={{ width: "auto" }}>
-        <option value="">{tr("Move to team…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
+        <option value="">{tr("Move to team…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}<option value="-">{tr("No team")}</option></select>
       <button className="btn sm ghost" onClick={() => setSel([])}>{tr("Clear")}</button></div>}
     <div className="card pad0 scroll"><SortableTable className="table">
       <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label={tr("Select all shown")} checked={list.length > 0 && list.every((p) => sel.includes(p.id))} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} /></th>{cols.map((c) => <th key={c.k} className={c.r ? "r" : ""} title={c.tip} style={{ cursor: "pointer", whiteSpace: "nowrap" }} aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
@@ -128,7 +129,7 @@ export function TeamCalendar({ s }: { s: GameState }) {
     <div className="card stack" style={{ gap: 8 }}>
       <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}><h3>{tr("Team calendar")}</h3>
         <div className="row" style={{ gap: 6 }}>
-          <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("Everyone")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("Everyone")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}</select>
           <div className="seg"><button onClick={() => setOff(off - 4)} aria-label={tr("Earlier")}>←</button><button aria-pressed={off === 0} onClick={() => setOff(0)}>{tr("Today")}</button><button onClick={() => setOff(off + 4)} aria-label={tr("Later")}>→</button></div></div></div>
       <div className="scroll"><div style={{ display: "grid", gridTemplateColumns: `180px repeat(${days.length}, minmax(11px, 1fr)) 150px`, gap: 1, alignItems: "center", fontSize: 11, minWidth: 900 }}>
         <span />
@@ -219,7 +220,7 @@ export function Unassigned({ s }: { s: GameState }) {
     <div className="row between"><h3>{tr("Without a team ({{length}})", { length: free.length })}</h3><span className="dim small">{tr("People without a team sit idle: nobody points them at work.")}</span></div>
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>{free.map((p) => <div key={p.id} className="row small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 999, padding: "3px 6px 3px 3px" }}>
       <Av p={p} /><button className="linkbtn" onClick={() => openPerson(p.id)}><b>{p.founder ? tr("You") : p.name.split(" ")[0]}</b> <span className="dim">{p.founder ? tr("Founder") : titleOf(p)}</span></button>
-      <select aria-label={tr("Team for {{name}}", { name: p.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}><option value="">{tr("Add to…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>)}</div>
+      <select aria-label={tr("Team for {{name}}", { name: p.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}><option value="">{tr("Add to…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}</select></div>)}</div>
   </div>;
 }
 /** On a team card: add anyone from another team or from nowhere. */
@@ -227,7 +228,7 @@ export function AddMember({ s, t }: { s: GameState; t: Team }) {
   const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(p));
   if (!others.length) return null;
   const teamName = (p: Person) => s.teams.find((x) => x.members.includes(p.id))?.name;
-  return <select aria-label={tr("Add someone to {{name}}", { name: t.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: e.target.value, team: t.id })} style={{ padding: "4px 8px", minHeight: 0 }}>
-    <option value="">{tr("+ Add person to {{name}}…", { name: t.name })}</option>
+  return <select aria-label={tr("Add someone to {{name}}", { name: teamLabel(t) })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: e.target.value, team: t.id })} style={{ padding: "4px 8px", minHeight: 0 }}>
+    <option value="">{tr("+ Add person to {{name}}…", { name: teamLabel(t) })}</option>
     {others.sort((a, b) => (teamName(a) ? 1 : 0) - (teamName(b) ? 1 : 0)).map((p) => <option key={p.id} value={p.id}>{p.founder ? tr("You") : p.name} · {p.founder ? tr("Founder") : titleOf(p)} · {teamName(p) ? `from ${teamName(p)}` : tr("no team")}</option>)}</select>;
 }

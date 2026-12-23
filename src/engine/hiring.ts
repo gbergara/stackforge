@@ -1,3 +1,4 @@
+import { teamMsg } from "./teamNames";
 import { hireNeed, startPermit, type RouteOffer } from "./permits";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -424,7 +425,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
   if (t && !isCLevel(p)) t.members.push(p.id);
   equipNewHire(s, p);
   if (h.src === "inbound") feed(s, "good", a.back ? feedMsg("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? feedMsg("Six months to show what they can do. Watch how fast they learn.") : feedMsg("Welcome aboard.{{v0}}", { v0: t ? "" : feedMsg(" Put them on a team.") }));
-  else feed(s, "good", feedMsg("{{name}} accepted your offer", { name: a.name }), feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : feedMsg("the company"), v2: LV[p.level], l: roleOf(h.role).l, v4: CNAME[a.cc], v5: MODE_L[h.mode], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : feedMsg(" Put them on a team so they have work.") }));
+  else feed(s, "good", feedMsg("{{name}} accepted your offer", { name: a.name }), feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "", v1: t ? teamMsg(t) : feedMsg("the company"), v2: LV[p.level], l: roleOf(h.role).l, v4: CNAME[a.cc], v5: MODE_L[h.mode], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : feedMsg(" Put them on a team so they have work.") }));
   return p;
 }
 export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;

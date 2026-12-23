@@ -4937,5 +4937,18 @@
  "Global Talent Stream": "Global Talent Stream",
  "Intra-company transferee permit": "Permiso de traslado intraempresarial",
  "{{v0}} is already waiting for a work permit.": "{{v0}} ya está esperando un permiso de trabajo.",
- "{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.": "{{v0}} ha dicho que sí. Necesita un permiso ({{route}}) para trabajar en {{country}}: unos {{days}} días."
+ "{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.": "{{v0}} ha dicho que sí. Necesita un permiso ({{route}}) para trabajar en {{country}}: unos {{days}} días.",
+ "{{name}} {{n}}": "{{name}} {{n}}",
+ "Just me": "Solo yo",
+ "Founding team": "Equipo fundador",
+ "Platform": "Plataforma",
+ "{{base}} squad": "Equipo {{base}}",
+ "{{base}} support": "Soporte {{base}}",
+ "{{base}} growth": "Crecimiento {{base}}",
+ "{{base}} platform": "Plataforma {{base}}",
+ "{{base}} client delivery": "Entrega a clientes {{base}}",
+ "{{base}} finance": "Finanzas {{base}}",
+ "{{base}} people": "Personas {{base}}",
+ "{{base}} legal": "Legal {{base}}",
+ "{{base}} reserve": "Reserva {{base}}"
 }

@@ -1,3 +1,4 @@
+import { teamLabel } from "../../engine/teamNames";
 import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
@@ -65,7 +66,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
     <div className="card stack" style={{ position: "sticky", top: 0 }}>
       <h3>{tr("Your product")}</h3>
       <div className="field"><label htmlFor="pname">{tr("Name")}</label><div className="row" style={{ flexWrap: "nowrap" }}><input id="pname" type="text" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={tr("Name it")} /><button className="btn" onClick={suggest}>{tr("Suggest")}</button></div></div>
-      <div className="field"><label htmlFor="pteam">{tr("Built by")}</label><select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">{tr("Nobody yet")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.members.length})</option>)}</select></div>
+      <div className="field"><label htmlFor="pteam">{tr("Built by")}</label><select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">{tr("Nobody yet")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)} ({t.members.length})</option>)}</select></div>
       {bars.map(([l, v, c]) => <div key={l} className="hbar"><span className="mute">{l}</span><Bar v={v} c={c} /><span className="num r">{Math.round(Math.max(0, Math.min(100, v)))}</span></div>)}
       <div className="small"><span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span> {" "}{tr("+ more as users grow")}</div>
       {gaps.length > 0 && <div className="small warn">{tr("Nobody on the team knows")}{" "}{gaps.map((g) => g.skill).join(", ")}{tr(": work on it is slower until they learn.")}</div>}

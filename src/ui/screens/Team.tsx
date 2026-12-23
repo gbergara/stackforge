@@ -1,3 +1,4 @@
+import { teamLabel } from "../../engine/teamNames";
 import { activityLabel } from "../../engine/activity";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
@@ -170,7 +171,7 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
     {(() => { const w = spreadThin(s, t); return w ? <div className="alert tip"><div style={{ width: "100%" }}><p style={{ margin: 0 }} className="small">{w}</p><button className="btn sm" style={{ marginTop: 6 }} title={tr("The new squad takes half the products (balanced by workload) and the people mostly working on them")} onClick={() => dispatch({ t: "splitTeam", id: t.id })}>{tr("Split into squads")}</button></div></div> : null; })()}
     {maxProducts(t) < Infinity && <span className="tiny dim">{tr("Can take up to {{v0}} products: 2 per person{{v1}}", { v0: maxProducts(t), v1: nProd >= maxProducts(t) ? tr(". Full: hire into this team to take more.") : "." })}</span>}
     {!t.alloc.length && <span className="warn small">{tr("Not pointed at anything: {{v0}}", { v0: t.members.length ? tr("these people sit idle.") : tr("add people first.") })}</span>}
-    {free.length > 0 && <select aria-label={tr("Add work for this team")} value="" onChange={(e) => { const x = free[+e.target.value]; if (x) set([...t.alloc, { target: x, share: t.alloc.length ? 0.3 : 1 }]); }}><option value="">{tr("+ Add work for {{name}}…", { name: t.name })}</option>{free.map((x, i) => <option key={i} value={i}>{fzName(s, x)}</option>)}</select>}
+    {free.length > 0 && <select aria-label={tr("Add work for this team")} value="" onChange={(e) => { const x = free[+e.target.value]; if (x) set([...t.alloc, { target: x, share: t.alloc.length ? 0.3 : 1 }]); }}><option value="">{tr("+ Add work for {{name}}…", { name: teamLabel(t) })}</option>{free.map((x, i) => <option key={i} value={i}>{fzName(s, x)}</option>)}</select>}
   </div>;
 }
 
@@ -276,7 +277,7 @@ function JobForm({ s, close }: { s: GameState; close: () => void }) {
         <span className="tiny dim">{tr("Free desks count the people there and the posts already hiring for it. Full offices can't take on-site or hybrid hires.")}</span></div>}
       {f.remote !== "remote" && s.offices.length > 0 && !officesWithRoom(s, f.remote).length && <p className="warn small">{tr("No office has a free desk for a{{v0}} hire. Lease more desks (Company → Offices), or post it remote.", { v0: f.remote === "onsite" ? tr("n on-site") : " hybrid" })}</p>}
       <div className="field"><label htmlFor="jc">{tr("Channel")}</label><select id="jc" value={f.chan} onChange={(e) => setF({ ...f, chan: e.target.value })}>{CHANNELS.map((c) => <option key={c[0]} value={c[0]} disabled={c[0] === "inhouse" && !hr.cap}>{c[1]}{c[2] ? ` · ${fmt$(c[2])}` : ""}</option>)}</select></div>
-      <div className="field"><label htmlFor="jt">{tr("Team")}</label><select id="jt" value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })}><option value="">{tr("No team")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>
+      <div className="field"><label htmlFor="jt">{tr("Team")}</label><select id="jt" value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })}><option value="">{tr("No team")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}</select></div>
       <div className="field"><label htmlFor="jg">{tr("Must know")}</label><select id="jg" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}><option value="">{tr("Anything")}</option>{techInYear(yr).sort().map((t) => <option key={t}>{t}</option>)}</select></div>
     </div>
     <WorkModes cur={f.remote} yr={yr} pick={(m) => setF({ ...f, remote: m })} />
@@ -344,7 +345,7 @@ function Hiring({ s }: { s: GameState }) {
           <div className="mute small">{a.note} {roleOf(a.role).l} · {a.counter ? <>{tr("would sign for")}{" "}<b>{fmt$(a.counter)}</b>/mo</> : knowsAsk(a) ? <>asks <b>{fmt$(askFor(s, a, "onsite", true))}</b>/mo</> : <span title={tr("Interview them to learn their real number: other offers, and how they feel about the work mode")}>{tr("would likely sign for ~{{v0}}/mo", { v0: fmt$(askFor(s, a, "onsite")) })}</span>} {" "}{tr("· answer within {{v0}} days", { v0: a.exp - s.day })}</div>
           <div className="small">{a.iv && a.pref ? <span title={tr("Where they want to work from")}>{tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}</span> : null}{a.iv ? <>{tr("Skill {{v0}} · potential reading", { v0: Math.round(core(a)) })}{" "}<b className="num">×{a.signal!.toFixed(2)}</b> <span className="dim">{tr("(interviews are ±0.25)")}</span></> : <>{tr("Skill ~{{v0}}–{{v1}} · potential unknown", { v0: Math.max(1, Math.round(core(a)) - 12), v1: Math.round(core(a)) + 12 })}</>}{a.techs.length ? <span className="dim"> · {a.techs.join(", ")}</span> : null}</div></div></div>
         <div className="row" style={{ gap: 6 }}>{!a.iv && <button className="btn sm" onClick={() => dispatch({ t: "interviewInbound", id: a.id })}>{tr("Interview · €50")}</button>}{!why && <OfferBox s={s} a={a} remote="onsite" base={a.counter ?? askFor(s, a, "onsite", knowsAsk(a))} label={a.intern ? tr("Offer internship") : tr("Make offer")} negotiate role={a.role} onOffer={(sal, mode) => dispatch({ t: "hireInbound", id: a.id, team, salary: sal, mode })} />}<button className="btn sm ghost" onClick={() => dispatch({ t: "dismissInbound", id: a.id })}>{tr("Pass")}</button></div></div>)}
-        <label className="row small"><span className="mute">{tr("New people join")}</span><select value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div> : <p className="mute small">{s.company && s.company.form !== "sole" ? tr("Nobody yet. A better reputation brings more people to your door.") : tr("Once you have a limited company, people will start asking you for jobs and internships.")}</p>}
+        <label className="row small"><span className="mute">{tr("New people join")}</span><select value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)}</option>)}</select></label></div> : <p className="mute small">{s.company && s.company.form !== "sole" ? tr("Nobody yet. A better reputation brings more people to your door.") : tr("Once you have a limited company, people will start asking you for jobs and internships.")}</p>}
     </div>
     {!form && <ReplaceList s={s} open={() => { setForm(false); setTimeout(() => setForm(true)); }} />}
     {form ? <JobForm s={s} close={() => setForm(false)} /> : <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!!why} onClick={() => setForm(true)}>{tr("Post a job")}</button>
@@ -443,7 +444,7 @@ function TeamSkills({ ms }: { ms: Person[] }) {
 export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean);
   return <div className="card stack" style={{ boxShadow: "none", border: 0, padding: 0 }}>
-        <div className="row between"><input key={t.id + ":" + t.name} type="text" aria-label={tr("Team name")} defaultValue={t.name} onBlur={(e) => dispatch({ t: "renameTeam", id: t.id, name: e.target.value })} style={{ fontWeight: 700, maxWidth: 220, borderColor: "transparent", background: "none", paddingLeft: 0 }} />
+        <div className="row between"><input key={t.id + ":" + t.name} type="text" aria-label={tr("Team name")} defaultValue={teamLabel(t)} onBlur={(e) => { if (e.target.value.trim() !== teamLabel(t)) dispatch({ t: "renameTeam", id: t.id, name: e.target.value }); }} style={{ fontWeight: 700, maxWidth: 220, borderColor: "transparent", background: "none", paddingLeft: 0 }} />
           <span className="dim tiny">{ms.length ? tr("overhead ×{{v0}}", { v0: teamOverhead(s, ms[0].id).toFixed(2) }) : ""}</span></div>
         {!t.manual && t.alloc.length > 0 && !isBackOffice(t) && <span className="dim tiny" title={tr("How often the split of work is re-tuned to what's waiting. New or finished work is split at once.")}>{tr("Work balanced by {{l}}", { l: balancer(s, t).l })}</span>}
         <div className="row" style={{ gap: 6 }}>{ms.map((p) => <span key={p.id} className="pill" style={{ paddingLeft: 3 }}><Av p={p} />{p.founder ? tr("You") : p.name.split(" ")[0]} · {p.founder ? tr("Founder") : titleOf(p)}</span>)}{!ms.length && <span className="mute small">{tr("No members. Move people here from People.")}</span>}</div>
@@ -473,7 +474,7 @@ function TeamList({ s }: { s: GameState }) {
           <td className="r small mute">{x.manual ? tr("Fixed %") : tr("Workload")}{x.keep ? tr(" · keeps {{v0}}%", { v0: Math.round(x.keep * 100) }) : ""}</td>
           <td className="small">{nd.length ? <span className="warn">{nd.slice(0, 2).map((n) => roleOf(n.role).l).join(", ")}</span> : <span className="dim">—</span>}</td>
         </tr>; })}</tbody></SortableTable></div>
-    {t && <CardModal title={t.name} close={() => setOpen("")}><TeamCard s={s} t={t} /></CardModal>}
+    {t && <CardModal title={teamLabel(t)} close={() => setOpen("")}><TeamCard s={s} t={t} /></CardModal>}
   </>;
 }
 
@@ -488,12 +489,12 @@ function TeamAsks({ s }: { s: GameState }) {
     <div className="cardh"><div><h3>{tr("Your teams ask for {{total}} {{v1}}", { total, v1: total === 1 ? "person" : "people" })}</h3><span className="small mute">{tr("Not posted yet. Posts go up at the market salary, hybrid (remote if no office has a desk).{{v0}}", { v0: s.delegate.headcount ? tr(" Team leads post their team's asks every week; the rest is yours.") : tr(" Delegate headcount requests (Team → Teams) and team leads post these weekly.") })}</span></div>
       <button className="btn primary sm" onClick={() => go({})}>{tr("Post all ({{total}})", { total })}</button></div>
     {[...byTeam.values()].map((xs) => <div key={xs[0].team.id} className="gitem stack" style={{ gap: 4 }}>
-      <div className="row between small"><b>{xs[0].team.name}</b>{xs.length > 1 && <button className="btn sm ghost" onClick={() => go({ team: xs[0].team.id })}>{tr("Post this team's ({{v0}})", { v0: xs.reduce((a, x) => a + x.n, 0) })}</button>}</div>
+      <div className="row between small"><b>{teamLabel(xs[0].team)}</b>{xs.length > 1 && <button className="btn sm ghost" onClick={() => go({ team: xs[0].team.id })}>{tr("Post this team's ({{v0}})", { v0: xs.reduce((a, x) => a + x.n, 0) })}</button>}</div>
       {!teamLead(s, xs[0].team) && (() => { const t = xs[0].team, open = s.jobs.find((j) => j.team === t.id && j.mgr);
         // the lead to hire: the team's most common role, as a Team Lead (level 3)
         const cnt = new Map<string, number>(); for (const id of t.members) { const p = s.people.find((x) => x.id === id); if (p && !p.founder) cnt.set(p.role, (cnt.get(p.role) ?? 0) + 1); }
         const role = ([...cnt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? xs[0].role) as RoleId;
-        return <div className="alert warn" style={{ padding: "6px 10px" }}><div className="small"><b>{tr("{{name}} doesn't have a team lead.", { name: t.name })}</b> {open ? tr("A {{l}} Team Lead post is open ({{length}} applicant{{v2}}); until it's filled, these requests are yours.", { l: roleOf(open.role).l, length: open.apps.length, v2: open.apps.length === 1 ? "" : "s" }) : tr("Hire or promote one so the team posts and fills its own jobs; until then you handle them.")}</div>
+        return <div className="alert warn" style={{ padding: "6px 10px" }}><div className="small"><b>{tr("{{name}} doesn't have a team lead.", { name: teamLabel(t) })}</b> {open ? tr("A {{l}} Team Lead post is open ({{length}} applicant{{v2}}); until it's filled, these requests are yours.", { l: roleOf(open.role).l, length: open.apps.length, v2: open.apps.length === 1 ? "" : "s" }) : tr("Hire or promote one so the team posts and fills its own jobs; until then you handle them.")}</div>
           {!open && <button className="btn sm" onClick={() => setMsg(dispatch({ t: "postJob", role, lvl: 3, mgr: true, sal: jobMarket(s, { lvl: 3, remote: "hybrid", role }), remote: "hybrid", lang: "", chan: "board", team: t.id } as never) || `Team Lead post opened for ${t.name}.`)}>{tr("Post a {{l}} Team Lead job", { l: roleOf(role).l })}</button>}</div>; })()}
       {xs.map((x) => <div key={x.role} className="row between small" style={{ gap: 8 }}><span><b>{x.n} × {roleOf(x.role).l}</b> <span className="mute">· {x.why}</span>{s.delegate.headcount && (() => { const h = askHold(s, x); return <div className={"tiny " + (h ? "warn" : "good")}>{h || tr("{{v0}} posts it at the next weekly round", { v0: teamLead(s, x.team)?.name.split(" ")[0] })}</div>; })()}</span><button className="btn sm" onClick={() => go({ team: x.team.id, role: x.role })}>{tr("Post")}</button></div>)}
     </div>)}

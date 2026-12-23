@@ -1,3 +1,4 @@
+import { teamMsg } from "./teamNames";
 import { feedMsg, renderMessage } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
@@ -98,7 +99,7 @@ export function rebalanceTeams(s: GameState) {
       if (!mover || same.length < 2) continue;
       o.members = o.members.filter((id) => id !== mover.id); t.members.push(mover.id);
       logCareer(s, mover, "team", `Moved to ${t.name} from ${o.name} by ${m.name}`);
-      feed(s, "", feedMsg("{{v0}} moved {{name}} to {{v2}}", { v0: m.name.split(" ")[0], name: mover.name, v2: t.name }), feedMsg("From {{name}}, which has {{length}} {{v2}}s and doesn't need them all: {{why}}. You delegated rebalancing teams.", { name: o.name, length: same.length, v2: roleOf(need.role).l.toLowerCase(), why: need.why }));
+      feed(s, "", feedMsg("{{v0}} moved {{name}} to {{v2}}", { v0: m.name.split(" ")[0], name: mover.name, v2: teamMsg(t) }), feedMsg("From {{name}}, which has {{length}} {{v2}}s and doesn't need them all: {{why}}. You delegated rebalancing teams.", { name: o.name, length: same.length, v2: roleOf(need.role).l.toLowerCase(), why: need.why }));
       return;
     }
   }
@@ -160,7 +161,7 @@ export function leadershipTick(s: GameState) {
       lead.lastAsk = s.day;
       if (delegatedHeadcount(s, lead, need.role, t.id, lead.lead > 60 ? 2 : 1)) continue;
       const lvl = lead.lead > 60 ? 2 : 1; // better leaders know when to ask for seniority
-      feed(s, "decision", feedMsg("{{name}} asks for a {{l}}", { name: lead.name, l: roleOf(need.role).l }), feedMsg("{{v0}} of {{name}}: “We need a {{v2}} {{v3}}: {{why}}.” About {{v5}}/month.{{v6}}", { v0: titleOf(lead), name: t.name, v2: LV[lvl].toLowerCase(), v3: roleOf(need.role).l.toLowerCase(), why: need.why, v5: fmt$(marketPay(lvl, year(s))), v6: teamHeadroom(s, t.id) < marketPay(lvl, year(s)) * 1.25 ? feedMsg(" It doesn't fit {{name}}'s salary budget ({{v1}} a month left).", { name: t.name, v1: fmt$(Math.max(0, teamHeadroom(s, t.id))) }) : "" }),
+      feed(s, "decision", feedMsg("{{name}} asks for a {{l}}", { name: lead.name, l: roleOf(need.role).l }), feedMsg("{{v0}} of {{name}}: “We need a {{v2}} {{v3}}: {{why}}.” About {{v5}}/month.{{v6}}", { v0: titleOf(lead), name: teamMsg(t), v2: LV[lvl].toLowerCase(), v3: roleOf(need.role).l.toLowerCase(), why: need.why, v5: fmt$(marketPay(lvl, year(s))), v6: teamHeadroom(s, t.id) < marketPay(lvl, year(s)) * 1.25 ? feedMsg(" It doesn't fit {{name}}'s salary budget ({{v1}} a month left).", { name: teamMsg(t), v1: fmt$(Math.max(0, teamHeadroom(s, t.id))) }) : "" }),
         [{ label: feedMsg("Approve: post the job"), action: { t: "approveHeadcount", role: need.role, team: t.id, lvl } }, { label: feedMsg("Not now"), action: { t: "noop" } }]);
     }
     // directors: span of control and team shape
@@ -172,7 +173,7 @@ export function leadershipTick(s: GameState) {
         const same = gtm.filter((p) => roleOf(p.role).d === d).map((p) => p.id);
         if (same.length >= 2) feed(s, "decision", feedMsg("{{name}} suggests a {{nm}} team", { name: lead.name, nm }), feedMsg("“{{length}} of our people do {{d}}, not engineering. A team of their own would focus them and cut our overhead.”", { length: same.length, d }),
           [{ label: feedMsg("Create {{nm}}", { nm }), action: { t: "createTeamFor", name: nm, people: same, from: t.id, duty: d === "support" ? "support" : "growth" } }, { label: feedMsg("Keep as is"), action: { t: "noop" } }]);
-      } else if (n >= 8) feed(s, "decision", feedMsg("{{name}} wants to split {{v1}}", { name: lead.name, v1: t.name }), feedMsg("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()) }),
+      } else if (n >= 8) feed(s, "decision", feedMsg("{{name}} wants to split {{v1}}", { name: lead.name, v1: teamMsg(t) }), feedMsg("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()) }),
         [{ label: feedMsg("Split the team"), action: { t: "createTeamFor", name: `${t.name} 2`, people: t.members.slice(Math.ceil(n / 2)), from: t.id } }, { label: feedMsg("Keep as is"), action: { t: "noop" } }]);
     }
   }
@@ -358,7 +359,7 @@ export function newDutyTeam(s: GameState, name: string, duties: Duty[], pid?: st
   s.teams.push(t);
   const og = (s.orgs ?? []).find((o) => duties.includes(o.duty)); if (og) { og.teams.push(t.id); applyOrg(s, og); } // [M120]
   const moved = rehomeJobs(s);
-  feed(s, "", feedMsg("New team: {{name}}", { name }), feedMsg("It's empty: new hires for its work go there, or move people in (Team → Teams).{{v0}}", { v0: moved ? feedMsg(" {{moved}} open position{{v1}} moved to it.", { moved, v1: moved === 1 ? "" : "s" }) : "" }));
+  feed(s, "", feedMsg("New team: {{name}}", { name: teamMsg({ name }) }), feedMsg("It's empty: new hires for its work go there, or move people in (Team → Teams).{{v0}}", { v0: moved ? feedMsg(" {{moved}} open position{{v1}} moved to it.", { moved, v1: moved === 1 ? "" : "s" }) : "" }));
   return "";
 }
 

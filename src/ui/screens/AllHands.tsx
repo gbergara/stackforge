@@ -1,3 +1,4 @@
+import { teamLabel } from "../../engine/teamNames";
 import { numLoc } from "../../engine/core";
 import { tr } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
@@ -143,7 +144,7 @@ export function AllHands({ s }: Props) {
       <div className="grid g3">{EVENTS.filter((e) => e.k !== "allhands").map((e) => { const tm = e.team ? team : undefined, why = eventBlock(s, e.k as EventKind, tm), c = eventCost(s, e.k as EventKind, tm);
         return <div key={e.k} className="ahev stack"><div className="row between"><b>{e.l}</b><Pill k="acc">+{e.lift}</Pill></div>
           <span className="small mute">{e.what}</span>
-          {e.team && <select value={team} onChange={(x) => setTeam(x.target.value)} aria-label={tr("Team")}>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.members.length})</option>)}</select>}
+          {e.team && <select value={team} onChange={(x) => setTeam(x.target.value)} aria-label={tr("Team")}>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)} ({t.members.length})</option>)}</select>}
           <div className="row between"><span className="small">{tr("{{n}} people · {{v1}}", { n: c.n, v1: fmt$(c.cost) })}</span>
             <button className="btn sm" disabled={!!why} title={why} onClick={() => dispatch({ t: "holdEvent", k: e.k, team: tm } as never)}>{tr("Hold")}</button></div></div>; })}</div>
       {recent.length > 0 && <div className="stack" style={{ gap: 3 }}><div className="eyebrow">{tr("Recent")}</div>{recent.map((e) => <div key={e.id} className="row between small">
