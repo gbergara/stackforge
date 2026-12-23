@@ -1,6 +1,8 @@
 // Your private life: homes and cars across the years, at Spanish market prices.
-/** Average rent, € per m² a month (Spain; idealista / INE rental index anchors, interpolated). */
-export const RENT_M2: [number, number][] = [[1998, 5.5], [2003, 7.8], [2007, 11.5], [2014, 7.2], [2019, 10.5], [2022, 11.3], [2025, 14]];
+/** Average rent, € per m² a month (Spain). From 2007: idealista national asking rents. Before idealista's series
+ *  (2006) the anchors are price × the Banco de España gross rental yield ÷ 12: ≈7% in 1998 (6.5% in early 2000, falling),
+ *  ≈6% in 2003, so a 1998 buy-to-let yields ≈7% gross, not 9% (fixes #37). */
+export const RENT_M2: [number, number][] = [[1998, 4.1], [2003, 6.0], [2007, 11.5], [2014, 7.2], [2019, 10.5], [2022, 11.3], [2025, 14]];
 /** Average price of free-market housing, € per m² (Ministerio de Vivienda / MITMA series anchors). */
 export const PRICE_M2: [number, number][] = [[1998, 700], [2003, 1200], [2007, 2085], [2013, 1460], [2019, 1630], [2022, 1750], [2025, 2050]];
 /** Typical new mortgage rate in Spain (Banco de España, average new-loan rates). */
