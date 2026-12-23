@@ -5173,5 +5173,7 @@
  "Destination Thailand Visa": "Destination Thailand Visa",
  "EntrePass": "EntrePass",
  "Business Innovation and Investment visa (188)": "Visado de innovación empresarial e inversión (188)",
- "Residence permit for self-employment": "Permiso de residencia por cuenta propia"
+ "Residence permit for self-employment": "Permiso de residencia por cuenta propia",
+ "You work on site at {{company}}: quit the job first (Work → Quit the job), or find a remote one, before moving to {{country}}.": "Trabajas presencialmente en {{company}}: deja el trabajo primero (Trabajo → Dejar el trabajo) o busca uno en remoto antes de mudarte a {{country}}.",
+ "{{company}} can't employ you in {{country}}: no employer-of-record service covers it yet. Quit the job first (Work → Quit the job).": "{{company}} no puede contratarte en {{country}}: aún no hay ningún servicio de empleador de registro (EOR) que cubra ese país. Deja el trabajo primero (Trabajo → Dejar el trabajo)."
 }

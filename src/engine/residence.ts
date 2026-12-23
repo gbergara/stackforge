@@ -8,10 +8,11 @@ import { tr } from "../i18n/core";
 import type { GameState } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { CNAME } from "./data/people";
-import { homeCc } from "./data/offices";
+import { cityById, homeCc, homeCityOf } from "./data/offices";
 import { GENERIC_SELF, RES_ROUTES, type ResRoute, type Stay } from "./data/residence";
 import { freeToWork, inEea, ymd } from "./permits";
 import { idx } from "./pit";
+import { covers, providersNow } from "./employment";
 import { personal } from "./life";
 
 /** the founder's citizenship: the country they started in */
@@ -122,7 +123,27 @@ export function decideResidence(s: GameState, pm: NonNullable<GameState["permits
 }
 /** a move abroad: blocked without the right to live there */
 export function moveBlock(s: GameState, dest: string): string {
-  if (dest === homeCc(s) || mayLive(s, dest)) return "";
+  if (dest === homeCc(s)) return "";
+  // an office job doesn't cross borders: resign first (a remote job moves with you)
+  const e = s.employment;
+  if (e && !e.remote && cityById(e.city ?? homeCityOf(s)).cc !== dest)
+    return tr(
+      "You work on site at {{company}}: quit the job first (Work → Quit the job), or find a remote one, before moving to {{country}}.",
+      {
+        company: e.client,
+        country: tr(CNAME[dest] ?? dest),
+      },
+    );
+  // a remote job abroad: your employer keeps you on through an employer of record, if one covers that country yet
+  if (e?.remote && cityById(e.city ?? homeCityOf(s)).cc !== dest && !providersNow(s).some((pv) => covers(s, pv, dest)))
+    return tr(
+      "{{company}} can't employ you in {{country}}: no employer-of-record service covers it yet. Quit the job first (Work → Quit the job).",
+      {
+        company: e.client,
+        country: tr(CNAME[dest] ?? dest),
+      },
+    );
+  if (mayLive(s, dest)) return "";
   const country = tr(CNAME[dest] ?? dest);
   return resPending(s, dest)
     ? tr("Your residence permit for {{country}} hasn't come through yet.", { country })

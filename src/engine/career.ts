@@ -191,6 +191,8 @@ function decide(s: GameState, a: GameState["applications"][number]) {
     intern: o.intern,
     track: o.track,
     techs: o.techs,
+    remote: o.remote,
+    city: o.city ?? homeCityOf(s),
   };
   feed(
     s,

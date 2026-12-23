@@ -9,6 +9,7 @@ import { lookHomes } from "../engine/homes";
 import { permitTick } from "../engine/permitTick";
 import { freeToSettle, residenceInfo } from "../engine/residence";
 import { homeCc } from "../engine/data/offices";
+import { careerTick } from "../engine/career";
 import { MoveThere } from "./screens/Countries";
 
 const rentIn = (s: ReturnType<typeof newGame>, city: string) => {
@@ -76,5 +77,55 @@ describe("[#90] moving abroad", () => {
     expect(freeToSettle(s, "RO")).toBe(false);
     s.home.city = "buh";
     expect(act(s, { t: "register", name: "Nomadco", form: "llc" })).toMatch(/digital nomad visa/);
+  });
+  it("[#92] an on-site job must be quit before moving abroad; a remote job moves with you", () => {
+    const s = newGame(9, "mad", undefined, 2020);
+    s.savings = 20000;
+    s.jobOffer = { id: "j", client: "Pixel Norte", ctype: "games studio", salary: 1800, expires: s.day + 10, sideShare: 0.2, lvl: 1 };
+    act(s, { t: "acceptJob" });
+    expect(s.employment?.city).toBe("mad");
+    expect(s.employment?.remote).toBeFalsy();
+    const l = rentIn(s, "buh");
+    expect(act(s, { t: "moveHome", id: l.type, buy: false, lid: l.id })).toMatch(/quit the job first/);
+    expect(homeCc(s)).toBe("ES");
+    s.employment!.remote = true;
+    const l2 = rentIn(s, "buh");
+    act(s, { t: "moveHome", id: l2.type, buy: false, lid: l2.id });
+    expect(homeCc(s)).toBe("RO");
+    expect(s.employment?.client).toBe("Pixel Norte");
+    // in 1997 no EOR covers Romania yet: the remote job can't follow you there
+    const t = newGame(9, "mad", undefined, 1997);
+    t.savings = 200000;
+    t.employment = { ...s.employment!, city: "mad", remote: true };
+    t.residence = { RO: { name: "Long-stay visa for business", kind: "invest", since: 0 } };
+    const l3 = rentIn(t, "buh");
+    expect(act(t, { t: "moveHome", id: l3.type, buy: false, lid: l3.id })).toMatch(/employer-of-record/);
+  });
+  it("[#92] a remote opening becomes a remote job", () => {
+    const s = newGame(10, "mad", undefined, 2010);
+    s.applications.push({
+      id: "a",
+      opening: {
+        id: "o",
+        company: "Remote Co",
+        ctype: "startup",
+        role: "Web developer",
+        lvl: 0,
+        salary: 1500,
+        need: -99,
+        expires: 999,
+        remote: true,
+        city: "lon",
+      },
+      decide: s.day,
+    });
+    s.rep = 100;
+    for (let i = 0; i < 3 && !s.jobOffer; i++) {
+      s.applications[0] && (s.applications[0].decide = s.day);
+      careerTick(s);
+    }
+    expect(s.jobOffer).toBeTruthy();
+    act(s, { t: "acceptJob" });
+    expect(s.employment).toMatchObject({ remote: true, city: "lon" });
   });
 });

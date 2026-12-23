@@ -453,6 +453,8 @@ export interface JobOffer {
   intern?: boolean;
   track?: number;
   techs?: string[];
+  /** [#90] a remote job, and the employer's city */ remote?: boolean;
+  city?: string;
 }
 export interface Employment {
   client: string;
@@ -467,6 +469,8 @@ export interface Employment {
   track?: number;
   accrued?: number;
   techs?: string[];
+  /** [#90] a remote job (it moves with you), and the employer's city (older saves: on site, where you live) */ remote?: boolean;
+  city?: string;
 }
 /** One line of your CV: a job (with its roles over time) */
 export interface CvJob {

@@ -2,7 +2,7 @@ import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { calDaysFor } from "./holidays";
 import { hqCountry } from "./ledger";
-import { priceLevel } from "./data/offices";
+import { homeCityOf, priceLevel } from "./data/offices";
 // Client work. Offers arrive on a market (gigs for anyone, bigger projects for companies with a
 // team). Any team can take a contract and split its time with products. Finished work becomes an
 // invoice; satisfied clients come back, and very rarely one offers you a full-time job.
@@ -722,6 +722,8 @@ export function acceptJob(s: GameState): string {
     intern: o.intern,
     track: o.track ?? 0,
     techs: o.techs,
+    remote: o.remote,
+    city: o.city ?? homeCityOf(s),
   };
   if (o.intern) s.employment.raiseAt = s.day + 182;
   me0(s).vacUsed = 0; // a new job, a new holiday count
