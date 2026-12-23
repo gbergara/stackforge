@@ -7,6 +7,8 @@ import { fmt$, year } from "../../engine/core";
 import { locale, tr } from "../../i18n/core";
 import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
+import { residenceInfo } from "../../engine/residence";
+import { dispatch } from "../store";
 import { flag } from "../../engine/data/people";
 import { cityById, homeCityOf } from "../../engine/data/offices";
 import type { Continent } from "../../engine/data/atlas/parse";
@@ -220,6 +222,88 @@ function Section({ title, children, note, wide }: { title: string; children: Rea
         </p>
       )}
     </section>
+  );
+}
+/** [#90] what the founder needs to go and live there: free movement, or the residence permits open to them today */
+export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
+  const r = residenceInfo(s, cc),
+    nat = cname(r.citizen, r.citizen),
+    days = r.pending ? Math.max(0, r.pending.ready - s.day) : 0;
+  const what = (k: string) =>
+    k === "nomad" ? tr("remote work for employers and clients abroad only") : tr("freelance and register a company");
+  return (
+    <Section
+      title={tr("Moving there")}
+      wide
+      note={tr(
+        "Your income tax follows where you live: moving makes you a tax resident there. Fees are paid from your own account; proof of means is your savings (plus your company's cash for a company route). Permits are renewed as long as you live there.",
+      )}
+    >
+      {r.here ? (
+        <Row l={tr("You")} v={tr("live here")} />
+      ) : r.free ? (
+        <>
+          <Row l={tr("As a citizen of {{country}}", { country: nat })} v={tr("free to live, work and found a company here")} />
+          {r.eea && (
+            <p className="tiny" style={{ margin: 0 }}>
+              {tr("EU free movement (Directive 2004/38/EC): just register as a resident within three months of moving.")}
+            </p>
+          )}
+        </>
+      ) : r.held ? (
+        <Row l={tr(r.held.name)} v={tr("yours: {{what}}", { what: what(r.held.kind) })} />
+      ) : (
+        <>
+          <p className="small" style={{ margin: 0 }}>
+            {tr("As a citizen of {{country}}, you need a residence permit to live here.", { country: nat })}
+            {r.pending && " " + tr("Your {{route}} application: a decision in about {{d}} days.", { route: tr(r.pending.name), d: days })}
+          </p>
+          <div className="scroll">
+            <table className="table">
+              <caption className="sr-only">{tr("Residence permits")}</caption>
+              <thead>
+                <tr>
+                  <th>{tr("Permit")}</th>
+                  <th>{tr("Lets you")}</th>
+                  <th className="r">{tr("Means to show")}</th>
+                  <th className="r">{tr("Fees")}</th>
+                  <th className="r">{tr("Wait")}</th>
+                  <th className="r">{tr("Refused")}</th>
+                  <th>
+                    <span className="sr-only">{tr("Apply")}</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.routes.map((x) => (
+                  <tr key={x.id + x.name}>
+                    <td>{tr(x.name)}</td>
+                    <td className="small">{what(x.kind)}</td>
+                    <td className={cls("r num", x.means >= x.funds ? "t-good" : "t-bad")}>
+                      {m(x.funds)}
+                      <div className="tiny">{x.means >= x.funds ? tr("✓ you have it") : tr("✗ you have {{v}}", { v: fmt$(x.means) })}</div>
+                    </td>
+                    <td className="r num">{m(x.fee)}</td>
+                    <td className="r num">{tr("{{a}}–{{b}} days", { a: x.days[0], b: x.days[1] })}</td>
+                    <td className="r num">{Math.round(x.refuse * 100)}%</td>
+                    <td>
+                      <button
+                        className="btn sm"
+                        disabled={!!x.why}
+                        title={x.why || undefined}
+                        onClick={() => dispatch({ t: "applyResidence", cc, route: x.id })}
+                      >
+                        {tr("Apply")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Section>
   );
 }
 function Row({ l, v }: { l: ReactNode; v: ReactNode }) {
@@ -449,6 +533,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           ))}
           {!f.permits.routes.length && <Row l={tr("Routes")} v={tr("no permit needed")} />}
         </Section>
+        <MoveThere s={s} cc={cc} m={m} />
       </div>
       <Section
         title={tr("Offices and pay by city")}

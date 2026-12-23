@@ -656,6 +656,8 @@ export interface GameState {
   jobClauses?: JobClauses;
   /** [#18] hires and moves waiting for a work permit */
   permits?: Permit[];
+  /** [#90] residence permits the founder holds, by country */
+  residence?: Record<string, { name: string; kind: import("./data/residence").Stay; since: number }>;
   v: 2;
   gameId: string;
   seed: number;
@@ -899,7 +901,7 @@ export interface GameState {
 /** [#18] A work permit being processed: a hire who joins when it's granted, or an employee's move. */
 export interface Permit {
   id: string;
-  kind: "hire" | "move";
+  kind: "hire" | "move" | "stay";
   name: string;
   cc: string;
   dest: string;
@@ -913,6 +915,7 @@ export interface Permit {
   /** a move: who, to which office, at what pay */ pid?: string;
   office?: string;
   salary?: number;
+  /** [#90] a founder's residence permit: what it allows */ stay?: import("./data/residence").Stay;
 }
 /** [#19] Employment contract clauses: non-compete months (0 = none), IP assignment, confidentiality. */
 export interface JobClauses {

@@ -15,6 +15,8 @@ import { worldOf } from "./data/world";
 import { homeCityOf } from "./data/offices";
 import { regInfo, recordRegistration, type Form } from "./registry";
 import { onRegister } from "./tax";
+import { freeToSettle } from "./residence";
+import { CNAME } from "./data/people";
 import { eresReady } from "./eresidency";
 import { gestFee, gestRegFactor, myGestor } from "./gestoria";
 
@@ -141,6 +143,11 @@ export function startIncorp(s: GameState, name: string, form: Form, where?: stri
   if (s.incorp) return tr("Your registration is already under way.");
   const cc = where && regPlaces(s, form).includes(where) ? where : hqCountry(s);
   if (where && where !== cc) return tr("You can't register there yet.");
+  if (!s.company && s.residence?.[cc]?.kind === "nomad" && !freeToSettle(s, cc))
+    return tr(
+      "Your digital nomad visa doesn't let you run a company in {{country}}: apply for a self-employment or start-up permit there.",
+      { country: tr(CNAME[cc] ?? cc) },
+    );
   const city = cc === hqCountry(s) ? homeCityOf(s) : cc === "EE" ? "tll" : homeCityOf(s),
     steps = incSteps(s, form, cc, city),
     { fee } = incTotal(steps);

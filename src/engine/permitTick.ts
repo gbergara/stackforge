@@ -8,6 +8,7 @@ import { admitHire } from "./hiring";
 import { completeMove } from "./relocation";
 import { accession, ymd } from "./permits";
 import { logCareer } from "./people";
+import { decideResidence } from "./residence";
 
 export function permitTick(s: GameState) {
   const today = ymd(s);
@@ -32,6 +33,10 @@ export function permitTick(s: GameState) {
   for (const pm of due) {
     const country = CNAME[pm.dest] ?? pm.dest,
       route = { key: pm.routeName };
+    if (pm.kind === "stay") {
+      decideResidence(s, pm, r.chance(1 - pm.refuse));
+      continue;
+    }
     if (pm.kind === "move") {
       const p = s.people.find((x) => x.id === pm.pid),
         o = s.offices.find((x) => x.id === pm.office);

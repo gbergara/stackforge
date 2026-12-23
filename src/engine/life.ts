@@ -12,7 +12,8 @@ import { propertyTick } from "./property";
 import { afterMove, homeMarketTick } from "./homes";
 import { homeValue } from "./valuation";
 import { cycle } from "./offices";
-import { HOME_CITY, homeCc, priceLevel } from "./data/offices";
+import { HOME_CITY, cityById, homeCc, priceLevel } from "./data/offices";
+import { moveBlock } from "./residence";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -341,6 +342,8 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   const home = HOMES.find((h) => h.id === id);
   if (!home) return "";
   if (!li && id === s.home.id && buy === s.home.own) return tr("You already live there.");
+  const block = li ? moveBlock(s, cityById(li.city).cc) : ""; // [#90] abroad: free movement or a residence permit
+  if (block) return block;
   const where = li
     ? { city: li.city, area: li.area, m2: li.m2, cond: li.cond, f: li.f, fr: li.fr }
     : !home.parents && id === s.home.id
@@ -439,6 +442,8 @@ export function moveIntoProp(s: GameState, id: string): string {
     return tr("There's a tenant until {{v0}}. Stop letting it and move in once they've left.", {
       v0: dateOf(s, p.tenant.out ?? p.tenant.until).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }),
     });
+  const block = p.city ? moveBlock(s, cityById(p.city).cc) : "";
+  if (block) return block;
   const movers = Math.round(400 * Math.pow(1.025, yf(s) - 1998));
   if (s.savings < movers) return tr("The move costs {{v0}}. Your account has {{v1}}.", { v0: fmt$(movers), v1: fmt$(s.savings) });
   if (s.home.own) {

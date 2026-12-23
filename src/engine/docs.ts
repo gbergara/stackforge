@@ -1182,6 +1182,16 @@ export const DOCS: Doc[] = [
     ref: "OECD (2024). Taxing Wages 2024. PwC Worldwide Tax Summaries (individual taxes). Spain Ley 35/2006 del IRPF. Portugal CIRS art. 68. France CGI art. 197. Germany EStG §32a; SolZG 1995. Italy TUIR arts. 11 and 13. UK HMRC Income Tax and National Insurance rates. Ireland Revenue: income tax, USC and PRSI. Netherlands Belastingdienst box 1 and heffingskortingen. Poland ustawa o PIT; Polski Ład (2022). Estonia Income Tax Act. US IRS Rev. Proc. 2023-34; Tax Cuts and Jobs Act (2017); SSA contribution and benefit base. Ukraine Tax Code art. 167; Law 1622-VII (2014) and Law 4015-IX (2024), military levy. ECB euro reference rates (2024 averages).",
   },
   {
+    id: "residence",
+    grp: "Life",
+    name: "Moving abroad: residence permits for founders",
+    drives:
+      "Whether you can move home to another country, the permits you can apply for there, and whether you can register a company there",
+    f: "free to settle: your own country · EU/EEA citizens anywhere in it (freedom of establishment, Directive 2004/38/EC) · Nordic union · UK–Ireland Common Travel Area · Switzerland–EU from 2002\nelse a residence permit, each route open between its real dates: self-employment and investor permits and start-up visas (you may freelance and register a company), digital nomad visas (work for employers and clients abroad only)\napply if your means ≥ the route's proof of funds (savings, plus company cash for a company route) and you can pay the state's fees\ndecision after U(min, max) days; granted with probability 1 − refusal rate (Bernoulli, as for staff work permits)\ncountries without a modelled route: a self-employment permit with a year of a regular developer's pay there as proof of means\nyour income tax follows the country you live in",
+    p: [],
+    ref: "Directive 2004/38/EC; TFEU art. 49; UK Immigration Rules (Tier 1 Entrepreneur, Start-up, Innovator, Innovator Founder); US INA §101(a)(15)(E); Ireland INIS STEP; IND (NL self-employment, start-up visa, DAFT); AufenthG §21 (DE); CESEDA (FR talent passport, French Tech Visa); Ley 14/2013, Ley 28/2022 (ES); Lei 23/2007, Lei 18/2022 (PT); Estonian Aliens Act; IRCC Start-up Visa; Romania Law 22/2022; Croatian Aliens Act; Greek Law 4825/2021; Italia Startup Visa; Residency Malta; Dubai Remote Work; Remotely from Georgia; Brazil RN CNIg 45/2021; Ley de Migración (MX); Ley 10008 (CR); Japan ISA; Korea F-1-D, D-8-4; Thailand LTR, DTV; Singapore EntrePass; Australia subclass 188.",
+  },
+  {
     id: "fx",
     grp: "Money",
     name: "Local currencies on the Countries page",
