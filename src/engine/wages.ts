@@ -164,8 +164,10 @@ function perfQ(s: GameState, p: Person) {
   if (!pf) return 1;
   return pf.pct >= 0.85 ? 3 : pf.pct >= 0.55 ? 2 : pf.pct >= 0.2 ? 1 : 0;
 }
-let perfOfLazy: (s: GameState, p: Person) => { pct: number } | null = () => null;
-export const setPerf = (f: typeof perfOfLazy) => { perfOfLazy = f; };
+type PerfFn = (s: GameState, p: Person) => { pct: number } | null;
+/** people.ts hands its perfOf over here (they import each other). A hoisted function keeps the hand-off safe whichever module loads first. */
+export function setPerf(f: PerfFn) { (setPerf as unknown as { f?: PerfFn }).f = f; }
+const perfOfLazy: PerfFn = (s, p) => (setPerf as unknown as { f?: PerfFn }).f?.(s, p) ?? null;
 
 /** Monthly cost of a hire in each country: median pay for the role + employer social security; abroad as a remote
  * contractor (no social security) if you have no office there. */

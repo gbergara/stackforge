@@ -38,9 +38,8 @@ const STRICT: Record<string, [number, number][]> = {
   CN: [[1998, 0.5]], JP: [[1998, 0.45]], KR: [[1998, 0.5]], SG: [[1998, 0.3]], AE: [[1998, 0.3]], ZA: [[1998, 0.5]], RU: [[1998, 0.35]], BY: [[1998, 0.2]], GE: [[1998, 0.15]], AM: [[1998, 0.15]],
 };
 export const strictness = (cc: string, y: number) => (STRICT[cc] ? at(STRICT[cc], y) : 0.35);
-/** Usual probation, in months (labour codes; ILO EPLex). */
-const PROBATION: Record<string, number> = { ES: 6, FR: 4, DE: 6, IT: 6, PT: 6, GB: 6, US: 3, NL: 2, PL: 3, UA: 3, IN: 6, BR: 3, MX: 1, AR: 6 };
-export const probation = (cc: string) => PROBATION[cc] ?? 3;
+import { probation } from "./data/probation";
+export { probation };
 const payIndex = (cc: string) => { const cs = CITIES.filter((c) => c.cc === cc); return cs.length ? Math.max(...cs.map((c) => c.pay)) : 0.5; };
 /** Registering a subsidiary: lawyers, notary, translations, payroll and tax registration (scaled to local prices). */
 /** [#79] An e-resident opens an Estonian OÜ online: the €265 state fee and a year of legal address, about 11 days with bank and tax. */

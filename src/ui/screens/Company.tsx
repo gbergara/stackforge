@@ -26,10 +26,8 @@ import { usedPCs, gearOutput, kitFor, monMult, pcMult, pcSpeed, ergo, perkMorale
 import { year, type GameState, type Person } from "../../engine";
 import { dispatch } from "../store";
 import { Offices } from "./Offices";
-import { COUNTRIES, at, countryOf } from "../../engine/data/countries";
-import { CITIES, cityById } from "../../engine/data/offices";
 import { hqCountry } from "../../engine/ledger";
-import { flag, marketPay } from "../../engine/data/people";
+import { flag } from "../../engine/data/people";
 import { capacity } from "../../engine/people";
 /** Before you register, work things are paid from your personal account. */
 const fundsOf = (s: import("../../engine").GameState) => (s.company ? s.cash : s.savings);
@@ -164,7 +162,7 @@ function IncorpList({ s }: { s: GameState }) {
   </div>;
 }
 export function Company({ s, go }: Props) {
-  const [tab0, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "countries" | "lead" | "subs" | "allhands" | "employment">("company", s.company ? "offices" : "paper");
+  const [tab0, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "allhands" | "employment">("company", s.company ? "offices" : "paper");
   const tab = s.company ? tab0 : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
   const [where, setWhere] = useState(hqCountry(s));
@@ -173,8 +171,8 @@ export function Company({ s, go }: Props) {
   return <>
     <div className="head"><div><div className="eyebrow">{s.offices.length ? tr("{{length}} {{v1}} · {{v2}} desks", { length: s.offices.length, v1: s.offices.length === 1 ? "office" : "offices", v2: capacity(s) }) : tr("Working from home")}</div><h1>{tr("Company")}</h1></div></div>
     {!s.company && <p className="small mute">{tr("Until you register a business there's only the paperwork here. Your own computer is on Personal → Equipment.")}</p>}
-    <Tabs tabs={!s.company ? [["paper", tr("Paperwork")]] : [["allhands", tr("All hands")], ["offices", tr("Offices")], ["countries", tr("Countries")], ["employment", tr("Employment")], ["gear", tr("Equipment")], ["perks", tr("Perks")], ["lead", tr("Leadership")], ["subs", tr("Subsidiaries")], ["paper", tr("Paperwork")], ...(s.company ? [["record", tr("Company record")] as ["record", string]] : [])]} cur={tab} set={setTab} />
-    {tab === "record" ? <CompanyRecord s={s} /> : tab === "allhands" ? <AllHands s={s} go={go} /> : tab === "lead" ? <Leadership s={s} /> : tab === "subs" ? <Subsidiaries s={s} buy /> : tab === "countries" ? <Countries s={s} /> : tab === "employment" ? <Employment s={s} /> : tab === "offices" ? <Offices s={s} /> : tab === "gear" || tab === "perks" ? <Upgrades s={s} part={tab} /> : <div className="grid g2">
+    <Tabs tabs={!s.company ? [["paper", tr("Paperwork")]] : [["allhands", tr("All hands")], ["offices", tr("Offices")], ["employment", tr("Employment")], ["gear", tr("Equipment")], ["perks", tr("Perks")], ["lead", tr("Leadership")], ["subs", tr("Subsidiaries")], ["paper", tr("Paperwork")], ...(s.company ? [["record", tr("Company record")] as ["record", string]] : [])]} cur={tab} set={setTab} />
+    {tab === "record" ? <CompanyRecord s={s} /> : tab === "allhands" ? <AllHands s={s} go={go} /> : tab === "lead" ? <Leadership s={s} /> : tab === "subs" ? <Subsidiaries s={s} buy /> : tab === "employment" ? <Employment s={s} /> : tab === "offices" ? <Offices s={s} /> : tab === "gear" || tab === "perks" ? <Upgrades s={s} part={tab} /> : <div className="grid g2">
       <div className="card"><h3>{tr("From freelancer to company")}</h3><div className="steps">
         <Step done={s.gigsDone > 0} title={tr("Finish your first client job")}><button className="btn sm" onClick={() => go("work")}>{tr("See offers")}</button></Step>
         <Step done={!!s.company} title={s.company ? `${s.company.name} · ${formLabel(s, FORMS[fi].id)}` : tr("Register a business")}>
@@ -205,22 +203,3 @@ export function Company({ s, go }: Props) {
 }
 
 /** [M71] Compare countries before you open an office there. */
-function Countries({ s }: { s: GameState }) {
-  const y = year(s), hq = hqCountry(s), mine = new Set(s.offices.map((o) => cityById(o.city).cc));
-  const dev = marketPay(1, y);
-  const rows = Object.values(COUNTRIES).map((c) => { const cities = CITIES.filter((x) => x.cc === c.cc), pay = cities.length ? Math.min(...cities.map((x) => x.pay)) : 0.7, rent = cities.length ? Math.min(...cities.map((x) => x.rent)) : 0;
-    const sal = Math.round((dev * pay) / 50) * 50, ss = at(c.ss, y), cost = Math.round(sal * (1 + ss / 100));
-    return { c, cities, sal, ss, cost, rent, cit: c.distributed?.(y) ? 0 : at(c.cit, y), setup: at(c.setup, y), notes: c.notes(y).filter(Boolean) }; }).sort((a, b) => a.cost - b.cost);
-  return <div className="stack" style={{ gap: 10 }}>
-    <p className="small mute">{tr("The rules of {{y}}. Corporate tax applies where your headquarters is (now {{l}}); employer social security where each person works. A Regular developer's pay, at the cheapest city of each country.", { y, l: countryOf(hq).l })}</p>
-    <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th className="r">{tr("Corporate tax")}</th><th className="r">{tr("Employer social security")}</th><th className="r">{tr("Regular dev")}</th><th className="r">{tr("Cost to you")}</th><th className="r">{tr("Office €/m²")}</th><th className="r">{tr("Set up")}</th><th>{tr("Worth knowing")}</th></tr></thead><tbody>
-      {rows.map((r) => <tr key={r.c.cc} className={r.c.cc === hq ? "sel" : undefined}>
-        <td data-sort={r.c.l}><b>{flag(r.c.cc)} {r.c.l}</b>{r.c.cc === hq ? <Pill k="acc">{tr("HQ")}</Pill> : mine.has(r.c.cc) ? <Pill k="info">office</Pill> : null}<div className="dim tiny">{r.cities.map((x) => x.l).join(", ") || tr("remote hires only")}</div></td>
-        <td className="r num">{r.c.distributed?.(y) ? <span className="good" title={tr("{{v0}}% only when profits are paid out", { v0: at(r.c.cit, y) })}>0% kept</span> : `${r.cit}%`}</td>
-        <td className="r num">{r.ss}%</td><td data-sort={r.sal} className="r num">{fmt$(r.sal)}</td><td data-sort={r.cost} className="r num"><b>{fmt$(r.cost)}</b></td>
-        <td className="r num">{r.rent ? `€${r.rent}` : "—"}</td><td data-sort={r.setup} className="r num">{r.setup <= 1 ? tr("a day") : `${r.setup} days`}</td>
-        <td className="small" style={{ maxWidth: 360 }}>{r.notes.join(" · ")}</td></tr>)}
-    </tbody></SortableTable></div>
-    <p className="dim tiny">{tr("Headline rates from the OECD Tax Database and KPMG's rate tables, by year. Offices in these cities are on the Offices tab; to hire remotely from a country, choose it in the job post.")}</p>
-  </div>;
-}

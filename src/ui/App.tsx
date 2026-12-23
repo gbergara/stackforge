@@ -27,6 +27,7 @@ import { Products } from "./screens/Products";
 import { Team } from "./screens/Team";
 import { Company } from "./screens/Company";
 import { Finance } from "./screens/Finance";
+import { Countries } from "./screens/Countries";
 import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
@@ -45,7 +46,7 @@ function LangPicker() {
   return <span className="langpick" role="group" aria-label={t("Language")}>{LANGS.map((l) => <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}><span aria-hidden="true">{l.flag}</span> {l.name}</button>)}</span>;
 }
 
-const SCREENS = perLang(() => ([["overview", "HQ"], ["mail", tr("Mail")], ["work", tr("Client work")], ["products", tr("Products")], ["research", tr("Research")], ["team", tr("Team")], ["company", tr("Company")], ["finance", tr("Finance")], ["world", tr("Ranking")], ["life", tr("Personal")], ["engine", tr("Engine")]] as const));
+const SCREENS = perLang(() => ([["overview", "HQ"], ["mail", tr("Mail")], ["work", tr("Client work")], ["products", tr("Products")], ["research", tr("Research")], ["team", tr("Team")], ["company", tr("Company")], ["finance", tr("Finance")], ["world", tr("Ranking")], ["life", tr("Personal")], ["countries", tr("Countries")], ["engine", tr("Engine")]] as const));
 type Screen = (typeof SCREENS)[number][0];
 const isScreen = (h: string): h is Screen => SCREENS.some(([k]) => k === h);
 
@@ -230,7 +231,7 @@ export function App() {
     return () => removeEventListener("keydown", k);
   }, [s.speed]);
   const badge: Record<string, number> = { mail: s.feed.filter((f) => f.mail && !f.read && !f.done).length, work: s.offers.length, team: s.inbound.length + s.jobs.reduce((a, j) => a + j.apps.length, 0) };
-  const body = { mail: <Mail s={s} />, overview: <Overview s={s} go={go} />, work: <Work s={s} go={go} />, products: <Products s={s} go={go} />, research: <Research s={s} go={go} />, world: <World s={s} go={go} />, team: <Team s={s} go={go} />, company: <Company s={s} go={go} />, finance: <Finance s={s} go={go} />, life: <Life s={s} go={go} />, engine: <Engine s={s} go={go} /> }[route];
+  const body = { mail: <Mail s={s} />, overview: <Overview s={s} go={go} />, work: <Work s={s} go={go} />, products: <Products s={s} go={go} />, research: <Research s={s} go={go} />, world: <World s={s} go={go} />, team: <Team s={s} go={go} />, company: <Company s={s} go={go} />, finance: <Finance s={s} go={go} />, life: <Life s={s} go={go} />, countries: <Countries s={s} />, engine: <Engine s={s} go={go} /> }[route];
   if (onLanding()) return <Landing pickers={<><LangPicker /><ThemePicker /></>} />;
   return <div className="app">
     <Top s={s} openPal={() => setPal(true)} openRep={() => setRep(true)} openInbox={() => setDrawer((x) => !x)} openMenu={() => setMenu(true)} inboxN={open + unseen(s, ins).filter((i) => i.level !== "tip").length} />

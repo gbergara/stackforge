@@ -1,4 +1,4 @@
-import { probation } from "./employment";
+import { probation } from "./data/probation";
 import { officeName } from "./offices";
 import { clausesOnExit } from "./clauses";
 import { feedMsg } from "../i18n/messages";

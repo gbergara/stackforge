@@ -27,7 +27,7 @@ f.onload = async () => {
       W.localStorage.setItem("sf.theme", theme); W.document.documentElement.dataset.theme = theme;
       for (const json of states) {
         sf.load(json); await wait(150);
-        for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "engine"]) {
+        for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "engine"]) {
           W.location.hash = "#" + sc; await wait(200); await check(`${theme} ${sc}`);
           const k = W.document.querySelectorAll('[role="tab"]').length;
           for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); await check(`${theme} ${sc} › ${tabs[i].textContent.trim().slice(0, 30)}`); }
