@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.26.0](https://github.com/gbergara/stackforge/compare/v0.25.0...v0.26.0) (2026-12-23)
+
+### ✨ Features
+
+* **company:** registration fees, local form names and probation by country (fixes [#23](https://github.com/gbergara/stackforge/issues/23)) ([e0fd365](https://github.com/gbergara/stackforge/commit/e0fd365c4270161c6b82de12a520199cd7f9810f))
+
 ## [0.25.0](https://github.com/gbergara/stackforge/compare/v0.24.0...v0.25.0) (2026-12-23)
 
 ### ✨ Features
