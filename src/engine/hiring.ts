@@ -181,6 +181,11 @@ export function postJob(
     brief?: { minSk: number; maxSal: number; modes?: JobPost["remote"][] };
   },
 ): string {
+  // [#108] a pop-up answered after its team was deleted: the post goes to the first team instead
+  if (!s.teams.some((t) => t.id === o.team)) {
+    if (!s.teams[0]) return tr("You have no team to hire into.");
+    o = { ...o, team: s.teams[0].id };
+  }
   // a leader's or advice's post with no desk anywhere hires remote instead of failing
   if (o.auto && o.remote !== "remote" && hireBlock(s, o.remote) && !hireBlock(s, "remote"))
     o = { ...o, remote: "remote", office: undefined };
