@@ -1,6 +1,13 @@
 {
  "Company → Equipment": "Empresa → Equipamiento",
  "Personal → Equipment": "Personal → Equipamiento",
+ "Web demand follows the dot-com cycle in 1999–2002. The 2008–09 crisis affects all products. Cloud hosting, mobile clients and FastAPI use the strongest matching business app, mobile or AI hype pulse. Only live products influence funding.": "La demanda web sigue el ciclo puntocom de 1999 a 2002. La crisis de 2008–09 afecta a todos los productos. El alojamiento en la nube, los clientes móviles y FastAPI usan el mayor auge aplicable entre aplicaciones empresariales, móviles e IA. Solo los productos lanzados influyen en la financiación.",
+ "Strongest live platform · investor interest ×{{factor}}": "Plataforma lanzada con más tirón · interés inversor ×{{factor}}",
+ "{{label}} · adoption ×{{rate}} · investor interest after launch ×{{interest}}": "{{label}} · adopción ×{{rate}} · interés inversor tras el lanzamiento ×{{interest}}",
+ "AI": "IA",
+ "Mobile": "Móvil",
+ "Cloud": "Nube",
+ "Industry demand": "Demanda del sector",
  "How the simulation works": "Cómo funciona la simulación",
  "This is a read-only guide. Each day, the game updates your team, products and finances. The same starting seed and decisions produce the same results.": "Esta guía es solo de consulta. Cada día, el juego actualiza tu equipo, tus productos y tus finanzas. La misma semilla inicial y las mismas decisiones producen los mismos resultados.",
  "Choose a topic or search across all models. Open a formula to see its inputs, then follow the sources to explore the method.": "Elige un tema o busca entre todos los modelos. Abre una fórmula para ver sus parámetros y consulta las fuentes para conocer el método.",

@@ -1,3 +1,4 @@
+import { investorInterest } from "../../engine/eras";
 import { tr } from "../../i18n";
 import { Years } from "./Years";
 import { useDeepTab } from "../kit";
@@ -222,6 +223,7 @@ function Investors({ s }: { s: GameState }) {
       <div className="card stack" style={{ gap: 6 }}><h3>{tr("Investor climate, {{v0}}", { v0: year(s) })}</h3>
         <div className="row between small"><span className="mute">{tr("Mood")}</span><b className={cl >= 1 ? "good" : cl < 0.5 ? "bad" : "warn"}>{cl >= 1.2 ? tr("Euphoric") : cl >= 0.9 ? tr("Hot") : cl >= 0.6 ? tr("Normal") : cl >= 0.4 ? tr("Cautious") : tr("Frozen")}</b></div>
         <p className="small">{mood}</p>
+        <p className="small">{tr("Strongest live platform · investor interest ×{{factor}}", { factor: investorInterest(s).toFixed(2) })}</p>
         <div className="row between small"><span className="mute">{tr("Valuation multiple")}</span><span className="num">{tr("{{v0}}× ARR", { v0: multiple(s) })}</span></div>
         <div className="row between small"><span className="mute">{tr("Your company, roughly")}</span><b className="num">{fmt$(val)}</b></div></div>
     </div>

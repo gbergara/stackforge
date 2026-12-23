@@ -1,3 +1,4 @@
+import { investorInterest } from "./eras";
 import { tr } from "../i18n/core";
 import { fmtK } from "./core";
 /** [M70] Venture funding: rounds, term sheets, valuation and dilution, in the investor climate of each year.
@@ -38,7 +39,10 @@ const CLIMATE: Record<number, [number, string]> = {
 };
 const MULT: Record<number, number> = { 1998: 8, 1999: 15, 2000: 20, 2001: 3, 2002: 2, 2003: 3, 2004: 4, 2005: 5, 2006: 5, 2007: 6, 2008: 4, 2009: 3, 2010: 4, 2011: 5, 2012: 4, 2013: 5, 2014: 7, 2015: 8, 2016: 6, 2017: 7, 2018: 8, 2019: 9, 2020: 12, 2021: 18, 2022: 7, 2023: 6, 2024: 6, 2025: 6 };
 const yr = (s: GameState) => clamp(year(s), 1998, 2025);
-export const climate = (s: GameState) => CLIMATE[yr(s)];
+export function climate(s: GameState): [number, string] {
+  const [base, mood] = CLIMATE[yr(s)];
+  return [base * investorInterest(s), mood];
+}
 export const multiple = (s: GameState) => MULT[yr(s)];
 export const arr = (s: GameState) => mrr(s) * 12;
 /** What investors would say the company is worth today. */

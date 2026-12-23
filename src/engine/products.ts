@@ -1,3 +1,4 @@
+import { industryEra } from "./eras";
 import { fmt$ } from "./core";
 import { tr } from "../i18n/core";
 import { bugMul } from "./research";
@@ -243,7 +244,7 @@ export function productDay(s: GameState, p: Product) {
   // [M6] Bass diffusion minus churn
   const R = p.rating || 3;
   const reach = MODEL_HOW[p.model].reach;
-  const gain = bassStep(p.users, M, cat.p * h * p.fx.p * reach, reach * cat.q * h * (R / 4), 1 / 365);
+  const gain = industryEra(s, p.stack).adoption * bassStep(p.users, M, cat.p * h * p.fx.p * reach, reach * cat.q * h * (R / 4), 1 / 365);
   // rating: below 3 people leave faster; above 4 they stay longer, up to −15% at 5.0 (Reichheld 2003: loyalty follows satisfaction)
   const rMul = R < 3 ? 1 + (3 - R) * 0.5 : R > 4 ? 1 - 0.15 * (R - 4) : 1;
   const monthlyChurn = Math.min(0.9, cat.churn * churnMul * adChurn(p) * rMul + rp.churn);

@@ -1,3 +1,5 @@
+import { eraReadout } from "./eras";
+import { tr } from "../i18n/core";
 import { ranking, fmtRev, fmtRank, stageOf } from "./ranking";
 import { budgetNow, budgetTotal } from "./budget";
 import { deptCap, hrCov, hrRetention, recruitCov, valuationSd } from "./hr";
@@ -384,6 +386,11 @@ export const DOCS: Doc[] = [
     ref: "Akerlof, G. (1970). The market for lemons. QJE 84. Christensen, C., Alton, R., Rising, C., Waldeck, A. (2011). The new M&A playbook. HBR. Damodaran, A. (2005). The value of control. Mergerstat control premium studies. Spain: Real Decreto 602/2016 (goodwill amortised over 10 years).",
     p: [], links: [["Acqui-hiring", "https://en.wikipedia.org/wiki/Acqui-hiring"], ["Market for lemons", "https://en.wikipedia.org/wiki/The_Market_for_Lemons"], ["Control premium", "https://en.wikipedia.org/wiki/Control_premium"], ["Due diligence", "https://en.wikipedia.org/wiki/Due_diligence"]],
     live: (s) => `${(s.world?.deals ?? []).length} for sale · you own ${(s.subs ?? []).length}${s.subs?.length ? ` (${fmtRev(s.subs.reduce((a, x) => a + x.rev, 0))} a year)` : ""}` },
+  { id: "industry", grp: "Products", get name() { return tr("Industry demand"); },
+    get drives() { return tr("Web demand follows the dot-com cycle in 1999–2002. The 2008–09 crisis affects all products. Cloud hosting, mobile clients and FastAPI use the strongest matching business app, mobile or AI hype pulse. Only live products influence funding."); },
+    f: "x(t) = cycle × max(1 + A/100 · exp(−(t − peak)²/(2σ²)))\nΔN = x(t) × Bass · Δt",
+    p: [], ref: "Bass, Krishnan & Jain (1994), Marketing Science 13(3), 203–223. M29, M52, M70.",
+    live: s => s.products.map(p => eraReadout(s, p.stack)).join(" · ") },
   { id: "hype", grp: "Products", name: "Hype cycle", drives: "Market size and diffusion speed per category, by real year",
     f: "H(t) = A·e^(−(t − t_peak)²/2s²) + B·σ(k(t − t₀));  h = 0.5 + H/100", p: [], ref: "Fenn, J. (1995). The hype cycle (Gartner). Verhulst, P.-F. (1838).", live: (s) => (Object.keys(CATS) as (keyof typeof CATS)[]).slice(0, 5).map((c) => `${CATS[c].l} ×${f2(hypeFactor(s, c))}`).join(" · ") },
 
@@ -766,6 +773,12 @@ const LINKS: Record<string, [string, string][]> = {
    "M/M/1 queue",
    "https://en.wikipedia.org/wiki/M/M/1_queue"
   ]
+ ],
+ "industry": [
+  ["Generalized Bass", "https://doi.org/10.1287/mksc.13.3.203"],
+  ["Amazon EC2", "https://aws.amazon.com/blogs/aws/amazon_ec2_beta/"],
+  ["iPhone", "https://www.apple.com/newsroom/2007/06/28iPhone-Premieres-This-Friday-Night-at-Apple-Retail-Stores/"],
+  ["ChatGPT", "https://openai.com/index/chatgpt/"]
  ],
  "hype": [
   [
