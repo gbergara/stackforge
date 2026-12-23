@@ -914,7 +914,7 @@ function Market({ s }: { s: GameState }) {
                     {l.via ? (
                       <>
                         {" "}
-                        <Pill k="info">via {agencyById(l.via)?.name}</Pill>
+                        <Pill k="info">via {agencyById(l.via, cityById(l.city).cc, year(s))?.name}</Pill>
                       </>
                     ) : null}
                     {l.hot ? (

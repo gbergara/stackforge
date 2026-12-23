@@ -3,8 +3,8 @@ import { tr, perLang } from "../i18n";
 // [M125] Estate agents: pick an agency, give it a brief, get a shortlist.
 import { useState } from "react";
 import type { GameState } from "../engine";
-import { fmt$ } from "../engine";
-import { agenciesNow, agencyById, canSearch, AGENCIES, type AgKind, type BriefW } from "../engine/agents";
+import { fmt$, year } from "../engine";
+import { agenciesNow, agencyById, canSearch, localAgency, AGENCIES, type AgKind, type BriefW } from "../engine/agents";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
 import { CNAME } from "../engine/data/people";
@@ -120,15 +120,18 @@ function stats(a: (typeof AGENCIES)[number], kind: AgKind, all: (typeof AGENCIES
 }
 
 export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; place?: Place }) {
-  const ags = agenciesNow(s, kind);
+  const [pl, setPl] = useState<Place>(place?.cc ? place : { cc: cityById(homeCity(s)).cc, city: homeCity(s) });
+  const cc = pl.cc ?? cityById(homeCity(s)).cc,
+    y = year(s),
+    ags = agenciesNow(s, kind, cc),
+    all = AGENCIES.filter((x) => x.kinds.includes(kind)).map((x) => localAgency(x, cc, y));
   const [ag, setAg] = useState(ags[0]?.id ?? ""),
     [deal, setDeal] = useState<"buy" | "rent">("rent");
-  const [pl, setPl] = useState<Place>(place?.cc ? place : { cc: cityById(homeCity(s)).cc, city: homeCity(s) });
   const [max, setMax] = useState(0),
     [minSize, setMinSize] = useState(0),
     [minCond, setMinCond] = useState(0);
   const [w, setW] = useState<BriefW>({ price: 2, morale: 1, cond: 1, size: 1 });
-  const a = agencyById(ag),
+  const a = agencyById(ag, cc, y),
     open = (s.briefs ?? []).filter((b) => b.kind === kind && !b.done);
   const why = a && pl.cc ? canSearch(s, a, pl.cc, pl.city) : tr("Pick a country.");
   const money = kind === "home" ? s.savings : s.cash;
@@ -141,7 +144,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
       {open.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>
           {open.map((b) => {
-            const x = agencyById(b.ag)!;
+            const x = agencyById(b.ag, b.cc, y)!;
             return (
               <div key={b.id} className="row between small lfbox">
                 <span>
@@ -165,8 +168,8 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
         </div>
       )}
       <div className="agrid">
-        {AGENCIES.filter((x) => x.kinds.includes(kind)).map((x) => {
-          const on = ags.includes(x);
+        {all.map((x) => {
+          const on = ags.some((g) => g.id === x.id);
           return (
             <button
               key={x.id}
@@ -188,16 +191,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
               <span className="tiny mute" style={{ textAlign: "left" }}>
                 {x.note.split(". ")[0]}.
               </span>
-              {on && (
-                <StatBars
-                  compact
-                  stats={stats(
-                    x,
-                    kind,
-                    AGENCIES.filter((y) => y.kinds.includes(kind)),
-                  )}
-                />
-              )}
+              {on && <StatBars compact stats={stats(x, kind, all)} />}
             </button>
           );
         })}

@@ -7,7 +7,7 @@ import { tr } from "../i18n/core";
 //    U = Σ wᵢ·uᵢ(x), each uᵢ min–max scaled across the candidates
 //  · the agent judges with noise: Û = U + N(0, σ), σ = 0.3·(1 − skill) (Thurstone 1927, case V)
 //  · negotiation: price × (1 − neg·U(0.5,1.5)); off-market stock comes in at a forced-sale discount (Campbell, Giglio & Pathak 2011)
-//  · fees: Spanish/European norms: buyer's agent 2–5% of the price, renter one month's rent; commercial tenant reps are
+//  · fees: European norms (flat fees and retainers move with each country's pay, see localAgency): buyer's agent 2–5% of the price, renter one month's rent; commercial tenant reps are
 //    paid by the landlord, so they charge you a retainer. Exclusive agreements: if you close anything of that kind in the
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
@@ -19,6 +19,9 @@ import { personal, priceOf, rentOf } from "./life";
 import { homeCity, makeHomeListing, type HomeListing } from "./homes";
 import { makeListing } from "./offices";
 import { spend } from "./ledger";
+import { idx } from "./pit";
+import { localFirms } from "./localNames";
+import { firmLang } from "./data/localFirms";
 import type { OfficeListing } from "./types";
 
 export type AgKind = "home" | "office";
@@ -160,8 +163,52 @@ export const AGENCIES: Agency[] = [
     note: tr("Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock."),
   },
 ];
-export const agencyById = (id?: string) => AGENCIES.find((a) => a.id === id);
-export const agenciesNow = (s: GameState, kind?: AgKind) => AGENCIES.filter((a) => a.from <= year(s) && (!kind || a.kinds.includes(kind)));
+/** [#91] online agencies by language: a made-up brand in the local words for "home" and "now" */
+const ONLINE: Record<string, string> = {
+  en: "MoveDirect",
+  us: "HomeNow",
+  es: "PisoYa",
+  pt: "CasaJá",
+  fr: "LogisVite",
+  de: "WohnDirekt",
+  it: "CasaSubito",
+  nl: "HuisNu",
+  pl: "DomTeraz",
+  ro: "CasaAcum",
+  et: "KoduKohe",
+  uk: "DomZaraz",
+  ru: "DomSeichas",
+  sv: "BostadNu",
+  cs: "BytHned",
+  hu: "LakásMost",
+  tr: "EvHemen",
+};
+const initials = (n: string) => (n.match(/\p{Lu}/gu) ?? [n[0]]).slice(0, 2).join("");
+/** [#91] An agency as it is in that country: local agencies (the high-street one and the online one) take local names;
+ * flat fees and retainers move with the country's pay (the pay index used for every other local amount, pit.ts idx);
+ * percentage fees stay as they are. Spain keeps the originals. */
+export function localAgency(ag: Agency, cc: string, y: number): Agency {
+  if (cc === "ES") return ag;
+  const k = idx(cc, y) / idx("ES", y),
+    money = (v: number) => (v ? Math.max(50, Math.round((v * k) / 10) * 10) : 0);
+  let name = ag.name;
+  if (ag.id === "barrio") name = localFirms(cc).small.find(([t]) => t === "real-estate agency")?.[1] ?? name;
+  else if (ag.id === "pisoya") name = ONLINE[firmLang(cc)] ?? name;
+  return {
+    ...ag,
+    name,
+    tag: name === ag.name ? ag.tag : initials(name),
+    flat: ag.flat ? money(ag.flat) : ag.flat,
+    retainer: money(ag.retainer),
+  };
+}
+/** an agency; with a country, as it is there */
+export const agencyById = (id?: string, cc?: string, y = 2024) => {
+  const a = AGENCIES.find((x) => x.id === id);
+  return a && cc ? localAgency(a, cc, y) : a;
+};
+export const agenciesNow = (s: GameState, kind?: AgKind, cc?: string) =>
+  AGENCIES.filter((a) => a.from <= year(s) && (!kind || a.kinds.includes(kind))).map((a) => (cc ? localAgency(a, cc, year(s)) : a));
 
 export interface BriefW {
   price: number;
@@ -242,7 +289,7 @@ export function successFee(ag: Agency, deal: "buy" | "rent", v: number) {
 }
 
 export function placeBrief(s: GameState, b: Omit<Brief, "id" | "at" | "due" | "until">): string {
-  const ag = agencyById(b.ag);
+  const ag = agencyById(b.ag, b.cc, year(s));
   if (!ag || ag.from > year(s)) return tr("That agency isn't around yet.");
   if (!ag.kinds.includes(b.kind)) return tr("{{name}} doesn't do {{v1}}.", { name: ag.name, v1: b.kind === "home" ? "homes" : "offices" });
   if (b.kind === "office" && !s.company) return tr("Register a company first: offices are leased by the company.");
@@ -252,7 +299,7 @@ export function placeBrief(s: GameState, b: Omit<Brief, "id" | "at" | "due" | "u
   const ex = s.briefs.find((x) => !x.done && x.kind === b.kind && x.ag !== ag.id && agencyById(x.ag)!.excl && s.day < x.until);
   if (ex)
     return tr("You signed an exclusive search with {{name}} until {{v1}} days from now.", {
-      name: agencyById(ex.ag)!.name,
+      name: agencyById(ex.ag, ex.cc, year(s))!.name,
       v1: ex.until - s.day,
     });
   if (s.briefs.some((x) => !x.done && x.kind === b.kind && x.ag === ag.id))
@@ -279,12 +326,12 @@ export function cancelBrief(s: GameState, id: string): string {
   if (!b) return "";
   b.done = true;
   b.until = Math.min(b.until, s.day + (agencyById(b.ag)?.excl ? 14 : 0)); // the exclusive period runs out two weeks after you cancel
-  return tr("Search with {{name}} cancelled.", { name: agencyById(b.ag)?.name });
+  return tr("Search with {{name}} cancelled.", { name: agencyById(b.ag, b.cc, year(s))?.name });
 }
 
 /** Run one search: screen the pool, keep what meets the hard limits, score, shortlist three. */
 export function runSearch(s: GameState, b: Brief) {
-  const ag = agencyById(b.ag)!,
+  const ag = agencyById(b.ag, b.cc, year(s))!,
     r = rng(s);
   const cities = b.city ? [b.city] : CITIES.filter((c) => c.cc === b.cc).map((c) => c.id);
   const cands: (HomeListing | OfficeListing)[] = [];
@@ -385,7 +432,7 @@ export function agentDeal(
 ): string {
   const cc = cityById(l.city).cc;
   const ex = (s.briefs ?? []).find((b) => b.kind === kind && agencyById(b.ag)!.excl && s.day < b.until && b.cc === cc && b.ag !== l.via);
-  const ag = agencyById(l.via) ?? (ex ? agencyById(ex.ag) : undefined);
+  const ag = agencyById(l.via, cc, year(s)) ?? (ex ? agencyById(ex.ag, cc, year(s)) : undefined);
   if (!ag) return "";
   const fee = successFee(ag, deal, value);
   if (!fee) return tr(" {{name}}'s fee is paid by the landlord.", { name: ag.name });

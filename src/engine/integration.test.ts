@@ -7078,7 +7078,7 @@ describe("[M125] estate agents", () => {
     expect(A.successFee(A.agencyById("pisoya")!, "buy", 300000)).toBe(490);
     expect(A.successFee(A.agencyById("cardinal")!, "buy", 300000)).toBe(15000);
   });
-  it("offices: a tenant rep searches abroad for the company; local agencies only where you are", () => {
+  it("offices: a tenant rep searches abroad for the company; local agencies only where you are", async () => {
     const s = newGame98(82);
     company(s, 300000);
     s.day = 365 * 10;
@@ -7087,7 +7087,9 @@ describe("[M125] estate agents", () => {
     expect(act(s, { t: "officeBrief", ag: "atlas", deal: "rent", cc: "DE", minSize: 8, w: W })).toMatch(
       /Atlas Tenant Advisors is searching Germany/,
     );
-    expect(c0 - s.cash).toBe(1500);
+    const A = await import("./agents");
+    expect(c0 - s.cash).toBe(A.agencyById("atlas", "DE", year(s))!.retainer); // [#91] the retainer follows German pay
+    expect(c0 - s.cash).toBeGreaterThan(1500);
     days(s, 32);
     const found = s.officeMarket.filter((l) => l.via === "atlas");
     expect(found.length).toBeGreaterThan(0);
