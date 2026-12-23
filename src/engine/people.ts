@@ -107,6 +107,10 @@ export function personalTick(s: GameState) {
   lifeTick(s);
 }
 
+export function employerHours(s: GameState): number {
+  return [1, 2, 3, 4, 5].includes(dow(s)) && !isHoliday(homeCc(s), dateOf(s)) ? 8 : 0;
+}
+
 /** Working hours today, including evenings on your own projects while employed. */
 export function hoursToday(s: GameState, p: Person): number {
   if (p.sick > 0) return 0;
@@ -116,7 +120,7 @@ export function hoursToday(s: GameState, p: Person): number {
   const mentees = p.founder && s.employment ? 0 : s.people.filter((x) => x.mentor === p.id).length;
   if (mentees && workday(s)) return s.sched.hours * (1 - MENTOR_TIME * mentees); // [M74] time spent mentoring
   if (p.founder && s.employment) {
-    const job = [1, 2, 3, 4, 5].includes(dow(s)) && !isHoliday(homeCc(s), dateOf(s)) ? 8 : 0;
+    const job = employerHours(s);
     return job + 10 * s.employment.sideShare * (job ? 1 : 0.8);
   }
   return workday(s) ? s.sched.hours : 0;
