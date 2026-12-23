@@ -1,3 +1,4 @@
+import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { tr } from "../../i18n";
 import { useDeepTab } from "../kit";
 // Team → Job market: pay ranges by role, level and country; where the market is going; a merit-based raise planner;
@@ -138,8 +139,8 @@ function Markets({ s }: { s: GameState }) {
           <div className="seg" role="group" aria-label={tr("Level")}>{LV.slice(0, 5).map((l, i) => <button key={l} aria-pressed={lvl === i} onClick={() => setLvl(i)}>{l}</button>)}</div>
           <div className="seg" role="group" aria-label={tr("Range")}>{(["2y", "5y", "all"] as const).map((r) => <button key={r} aria-pressed={range === r} onClick={() => setRange(r)}>{r === "all" ? tr("All") : r}</button>)}</div></div></div>
       <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>{shown.map((cc, i) => <button key={cc} className="pill info" style={{ borderColor: COL[i % COL.length] }} title={tr("Remove from the chart")} onClick={() => setShown(shown.filter((x) => x !== cc))}><Flag cc={cc} /> {CNAME[cc] ?? cc}{mine.includes(cc) ? " ●" : ""} ×</button>)}
-        <select aria-label={tr("Add a country")} value="" onChange={(e) => e.target.value && setShown([...shown, e.target.value])} style={{ width: "auto", padding: "3px 8px", minHeight: 0 }}><option value="">{tr("+ Add country…")}</option>
-          {[...WAGE_COUNTRIES].filter((cc) => !shown.includes(cc)).sort((a, b) => (CNAME[a] ?? a).localeCompare(CNAME[b] ?? b)).map((cc) => <option key={cc} value={cc}>{CNAME[cc] ?? cc}</option>)}</select></div>
+        <PlaceSearch allowed={WAGE_COUNTRIES.filter(c => !shown.includes(c))} pick={cc => setShown([...shown, cc])} /><select aria-label={tr("Add a country")} value="" onChange={(e) => e.target.value && setShown([...shown, e.target.value])} style={{ width: "auto", padding: "3px 8px", minHeight: 0 }}><option value="">{tr("+ Add country…")}</option>
+          {[...WAGE_COUNTRIES].filter((cc) => !shown.includes(cc)).sort((a, b) => (countryLabel(a)).localeCompare(countryLabel(b))).map((cc) => <option key={cc} value={cc}>{countryLabel(cc)}</option>)}</select></div>
       <div className="grid" style={{ gridTemplateColumns: "2fr 1fr", gap: 12, alignItems: "start" }}>
         <div><div className="lbl">{tr("History")}</div>{pts.length > 2 ? <Chart h={210} series={shown.map((cc, i) => ({ v: pts.map((d) => marketRole(s, { cc }, role, lvl, d, true)), c: COL[i % COL.length], name: CNAME[cc] ?? cc }))} fmt={(v) => fmt$(v)} lo={0} xl={(i) => `${shortDate(s, pts[i])} ${year(s, pts[i])}`} /> : <p className="mute small">{tr("Fills in month by month.")}</p>}</div>
         <div><div className="lbl">{tr("Next 12 months{{v0}}", { v0: shown[0] ? tr(" · shaded: 80% range for {{v0}}", { v0: CNAME[shown[0]] ?? shown[0] }) : "" })}</div>{shown.length ? <Chart h={210}
