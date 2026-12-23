@@ -55,6 +55,13 @@ Each push to `main` runs `.github/workflows/release.yml`: tests, then semantic-r
 GitHub Release with the built game), then the game is published to https://gbergara.github.io/stackforge/.
 Don't edit `CHANGELOG.md` by hand; the commit subject becomes its entry.
 
+**Pull requests** (agents working in parallel may use them instead of pushing): branch from `main`, open a PR to
+`main` with a Conventional Commit **title** (`fix(market): … (fixes #12)`), because the PR is **squash-merged** and its
+title becomes the commit semantic-release reads. `.github/workflows/ci.yml` runs on every PR: the title check, types,
+tests, build, the random-play bot and e2e. Merging is a push to `main`, so `release.yml` then tests again, releases
+and publishes. Keep a PR to one issue, rebase on `main` before merging, and never merge your own PR unless the
+maintainer asked you to.
+
 ## Bugs and tasks live in GitHub issues
 
 <https://github.com/gbergara/stackforge/issues>

@@ -1,0 +1,52 @@
+# Every pull request to main (from any agent or person): the same checks as a release, plus the random-play bot,
+# and a Conventional Commit title, because a squash merge turns the PR title into the commit that semantic-release
+# reads. Merging the PR is a push to main, which runs release.yml (tests again, then the release and Pages).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: PR title is a Conventional Commit
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          echo "Title: $TITLE"
+          if ! printf '%s' "$TITLE" | grep -Eq '^(feat|fix|perf|revert|docs|ci|chore|refactor|test|style|build)(\([a-z0-9-]+\))?!?: .+'; then
+            echo "::error::Use a Conventional Commit title, e.g. 'fix(market): delist a wound-up company (fixes #12)'. See AGENTS.md."
+            exit 1
+          fi
+
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -p . --noEmit
+      - run: npx vitest run
+      - run: npm run build
+      - name: Random-play bot (must print an empty ISSUES list and 0 cash mismatches)
+        run: |
+          npx vite-node scripts/monkey.ts 1,2,3 4 | tee monkey.log
+          # clean = the line right after "ISSUES:" is "cash mismatches: 0"
+          grep -A1 '^ISSUES:' monkey.log | tail -1 | grep -qx 'cash mismatches: 0' || { echo "::error::the bot found issues or cash mismatches"; exit 1; }
+      - name: e2e (bot play + UI sweep)
+        run: npm run e2e
