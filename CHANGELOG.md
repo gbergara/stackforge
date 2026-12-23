@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.16.1](https://github.com/gbergara/stackforge/compare/v0.16.0...v0.16.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **company:** require company cash for conversion fees (fixes [#48](https://github.com/gbergara/stackforge/issues/48)) ([efdd550](https://github.com/gbergara/stackforge/commit/efdd55001732195726da36fd5d6b4cdd2233fcc3))
+* **i18n:** direct founders to the correct equipment tab (fixes [#45](https://github.com/gbergara/stackforge/issues/45)) ([29d3b88](https://github.com/gbergara/stackforge/commit/29d3b88cd21c3a69f30f06c3e9ee5033e8b7ed27))
+* **life:** start savings history at the city’s opening balance (fixes [#44](https://github.com/gbergara/stackforge/issues/44)) ([dc34cde](https://github.com/gbergara/stackforge/commit/dc34cdeb6dc47ed5db8686f051571bf28c87ec53))
+
 ## [0.16.0](https://github.com/gbergara/stackforge/compare/v0.15.0...v0.16.0) (2026-12-23)
 
 ### ✨ Features
