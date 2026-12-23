@@ -13,7 +13,10 @@ export type Lang = (typeof LANGS)[number]["id"];
 const KEY = "sf.lang";
 function initial(): Lang {
   try { const v = localStorage.getItem(KEY); if (v === "en" || v === "es") return v; } catch { /* storage blocked */ }
-  return typeof navigator !== "undefined" && /^es\b/i.test(navigator.language) ? "es" : "en";
+  // the first of your system's preferred languages that the game speaks (navigator.languages, BCP 47 tags)
+  const pref = typeof navigator !== "undefined" ? [...(navigator.languages ?? []), navigator.language] : [];
+  for (const l of pref) { const b = l?.slice(0, 2).toLowerCase(); if (b === "es" || b === "en") return b; }
+  return "en";
 }
 void i18next.use(initReactI18next).init({
   lng: initial(), fallbackLng: "en",

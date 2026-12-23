@@ -2,7 +2,7 @@
 export const ES: Record<string, string> = {
  "HQ": "Sede",
  "Mail": "Correo",
- "Client work": "Trabajo para clientes",
+ "Client work": "Encargos",
  "Products": "Productos",
  "Research": "I+D",
  "Team": "Equipo",
@@ -88,4 +88,14 @@ export const ES: Record<string, string> = {
  "Employed at {{c}}": "Empleado en {{c}}",
  "Nothing matches.": "No hay coincidencias.",
   "Theme": "Tema", "Automatic (follows your system)": "Automático (como tu sistema)", "Day mode": "Modo día", "Night mode": "Modo noche",
+  "Start a software company in {{y}} and make it the biggest in the world.": "Monta una empresa de software en {{y}} y conviértela en la mayor del mundo.",
+  "Load a saved game": "Cargar una partida guardada", "That file isn't a Stackforge save.": "Ese archivo no es una partida de Stackforge.",
+  "Your game saves itself in this browser. You can also keep a copy in a file from the game menu.": "La partida se guarda sola en este navegador. También puedes guardar una copia en un archivo desde el menú.",
+  "Where you grow up": "Dónde creces",
+  "{{city}}: salaries and prices about {{p}}% of Spain's. Holidays, taxes, banks and your first offices are local; money is shown in euros.": "{{city}}: sueldos y precios en torno al {{p}}% de los de España. Festivos, impuestos, bancos y tus primeras oficinas son locales; el dinero se muestra en euros.",
+  "January {{y}}. You've just finished school, with no computer and no money. First find a way to earn some.": "Enero de {{y}}. Acabas de terminar los estudios, sin ordenador y sin dinero. Primero busca cómo ganar algo.",
+  "Back": "Atrás", "Start": "Empezar",
+  "Continue": "Continuar", "Your saved games": "Tus partidas guardadas", "day {{n}}": "día {{n}}", "saved": "guardada el",
+  "Delete": "Borrar", "Sure? Delete": "¿Seguro? Borrar", "Click again to delete {{n}} for good": "Pulsa otra vez para borrar {{n}} para siempre",
+  "That game didn't load.": "Esa partida no se ha podido cargar.",
 };

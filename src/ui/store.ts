@@ -1,5 +1,5 @@
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
-import { dbAll, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
+import { dbAll, dbDelete, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
 import { useSyncExternalStore } from "react";
 import { act as engineAct, deserialize, newGame, year, serialize, tick, type Action, type GameState } from "../engine";
 import { dow } from "../engine/core";
@@ -43,7 +43,7 @@ let last = performance.now();
 function loop(now: number) {
   const dt = Math.min(1000, now - last);
   last = now;
-  if (S && S.speed > 0) {
+  if (S && S.speed > 0 && !onLanding()) {
     const ff = S.sched.ffw && !inWorkHours(S) ? 4 : 1;
     S.acc += (dt * S.speed * ff) / DAY_MS;
     let n = 0;
@@ -156,6 +156,35 @@ function toFiles(data: string) {
   const wait = 20000 - (Date.now() - lastFile); if (wait <= 0) go(); else fileTimer = setTimeout(go, wait);
 }
 let filesReady = false, fresh = false;
+/** [M137] The landing page shows each time the game opens (not after an update reloads it) until you continue,
+ *  start or load a game: any other gameId hides it, and the clock doesn't run behind it. */
+let landingFor: string | null = null, hadSave = false;
+export const onLanding = () => landingFor !== null && S?.gameId === landingFor;
+export const landingHasSave = () => hadSave;
+export function leaveLanding() { landingFor = null; emit(); }
+/** The games you can go back to: one per game in the browser database, else whatever the slots hold. */
+export async function savedGames(): Promise<{ id: string; name: string; day: number; at: number; when: string }[]> {
+  const all = await dbAll();
+  const rows = all.map((d) => ({ id: d.gameId, name: d.name, day: d.day, at: d.at, when: "" }));
+  for (const [k] of SLOTS) { const m = slotInfo(k); if (m?.gameId && !rows.some((r) => r.id === m.gameId)) rows.push({ id: "slot:" + k, name: m.name ?? "A game", day: m.day ?? 0, at: m.at ?? 0, when: "" }); }
+  return rows.sort((a, b) => b.at - a.at);
+}
+export async function openSaved(id: string): Promise<boolean> {
+  const ok = id.startsWith("slot:") ? await loadSlot(id.slice(5)) : await loadDb(id);
+  if (ok) leaveLanding();
+  return ok;
+}
+/** Delete a game everywhere in this browser, at the player's request. If it's the game in memory, a blank one replaces
+ *  it so the next autosave can't bring it back. */
+export async function deleteSaved(id: string) {
+  const gid = id.startsWith("slot:") ? slotInfo(id.slice(5))?.gameId : id;
+  if (!id.startsWith("slot:")) await dbDelete(id);
+  for (const [k] of SLOTS) { const m = slotInfo(k); if ((id.startsWith("slot:") && k === id.slice(5)) || (gid && m?.gameId === gid)) { localStorage.removeItem(k); setMeta(k, null); } }
+  if (gid && S.gameId === gid) { S = newGame(); landingFor = S.gameId; }
+  hadSave = (await savedGames()).length > 0;
+  toast("Game deleted.");
+  emit();
+}
 /** Turn on file saves (from a click: the desktop app asks the player once). */
 export async function enableFiles(): Promise<string> {
   const d = await desktop(); if (!d?.fs) return "Automatic file saves need the desktop app.";
@@ -199,6 +228,9 @@ export function boot(onReady: () => void) {
     if (!g && !/[?&]fresh/.test(location.search)) g = await latestSave();
     fresh = !g;
     S = g || newGame();
+    hadSave = !fresh;
+    // after an update reloads the page (hot snapshot), go straight back into the game
+    if (typeof data.game !== "string" && !/[?&]debug/.test(location.search)) landingFor = S.gameId;
     addEventListener("visibilitychange", () => { if (document.hidden) save(AUTO); });
     void persist(); // [M127] ask the browser to keep this site's storage
     addEventListener("pagehide", () => save(AUTO));

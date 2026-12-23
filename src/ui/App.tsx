@@ -1,3 +1,4 @@
+import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
 import { afterChoice } from "./links";
 import { openDeep } from "./kit";
@@ -14,7 +15,7 @@ import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist } from "./store";
 import type { DbSave } from "./idb";
-import { clockHour, dispatch, exportSave, importSave, loadLatest, save, startNew, toast, useGame, useToast, saveToFile, importText, fileBackupDue, snoozeFile, lastFileDay, enableFiles, filesOn, slotInfo, loadSlot, SLOTS } from "./store";
+import { onLanding, clockHour, dispatch, exportSave, importSave, loadLatest, save, startNew, toast, useGame, useToast, saveToFile, importText, fileBackupDue, snoozeFile, lastFileDay, enableFiles, filesOn, slotInfo, loadSlot, SLOTS } from "./store";
 import { desktop, DIR } from "./savefile";
 import { GoLink, Icon, WhoLinks } from "./kit";
 import { Overview } from "./screens/Overview";
@@ -228,11 +229,12 @@ export function App() {
   }, [s.speed]);
   const badge: Record<string, number> = { mail: s.feed.filter((f) => f.mail && !f.read && !f.done).length, work: s.offers.length, team: s.inbound.length + s.jobs.reduce((a, j) => a + j.apps.length, 0) };
   const body = { mail: <Mail s={s} />, overview: <Overview s={s} go={go} />, work: <Work s={s} go={go} />, products: <Products s={s} go={go} />, research: <Research s={s} go={go} />, world: <World s={s} go={go} />, team: <Team s={s} go={go} />, company: <Company s={s} go={go} />, finance: <Finance s={s} go={go} />, life: <Life s={s} go={go} />, engine: <Engine s={s} go={go} /> }[route];
+  if (onLanding()) return <Landing pickers={<><LangPicker /><ThemePicker /></>} />;
   return <div className="app">
     <Top s={s} openPal={() => setPal(true)} openRep={() => setRep(true)} openInbox={() => setDrawer((x) => !x)} openMenu={() => setMenu(true)} inboxN={open + unseen(s, ins).filter((i) => i.level !== "tip").length} />
     <nav className="nav" aria-label={t("Screens")}>
       {SCREENS.map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{t(l)}{badge[k] ? <span className="badge mute">{badge[k]}</span> : null}</a>)}
-      <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><LangPicker /><ThemePicker /></div>
+      <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}><LangPicker /><ThemePicker /></div></div>
     </nav>
     <main className="main" id="main"><FileReminder />{body}</main>
     {drawer && <aside className="drawer" aria-label="Inbox">

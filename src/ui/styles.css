@@ -27,7 +27,7 @@
 /* Respect "reduce motion" (WCAG 2.3.3) and Windows high-contrast mode (forced colors) */
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 @media (forced-colors: active) { .btn, .seg button, [role="tab"] { border: 1px solid ButtonText; } :focus-visible { outline: 2px solid Highlight; } }
-.themepick { align-self: flex-start; } .themepick button { min-width: 34px; font-size: 15px; }
+.themepick { align-self: flex-start; } .themepick button { min-width: 30px; min-height: 30px; padding: 4px 6px; font-size: 14px; }
 .themepick button[aria-pressed="true"] { background: var(--acc); color: var(--acc-ink); }
 :root[data-theme="light"] .office, :root[data-theme="light"] .hqoffice { background: #dfe6f0; }
 :root[data-theme="light"] .office .legend2 { color: var(--ink); }
@@ -131,7 +131,7 @@ a { color: var(--info); }
 
 .field { display: grid; gap: 5px; }
 .field label, .lbl { font-size: 12.5px; color: var(--mute); font-weight: 500; }
-input[type="text"], input[type="number"], select, textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; min-height: 38px; font-size: 16px; width: 100%; }
+input[type="text"], input[type="number"], input:not([type]), select, textarea { background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; padding: 8px 10px; min-height: 38px; font-size: 16px; width: 100%; }
 @media (min-width: 900px) { input[type="text"], input[type="number"], select { font-size: 14px; } }
 input[type="range"] { width: 100%; accent-color: var(--acc); min-height: 28px; }
 input[type="checkbox"] { accent-color: var(--acc); width: 18px; height: 18px; }
@@ -503,3 +503,16 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 .langpick button { font-size: 12px; color: var(--mute); padding: 2px 4px; border-radius: 6px; }
 .langpick button[aria-pressed="true"] { color: var(--text, inherit); background: var(--panel2); font-weight: 600; }
 .navfoot { display: flex; flex-direction: column; gap: 6px; }
+
+/* [M137] landing page */
+.landing { min-height: 100%; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 0%, var(--acc-soft), transparent 60%), var(--bg); overflow: auto; }
+.landtop { position: fixed; top: 14px; right: 16px; display: flex; gap: 10px; align-items: center; }
+.landcard { width: min(460px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 32px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 16px; }
+.landlogo { width: 56px; height: 56px; border-radius: 14px; background: linear-gradient(135deg, var(--acc), #ff7a45); color: #1a1206; display: grid; place-items: center; font: 700 28px var(--fd); }
+.landing h1 { font-size: 40px; }
+.landtag { color: var(--mute); font-size: 16px; }
+.btn.big { min-height: 46px; font-size: 16px; justify-content: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.landsaves ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 240px; overflow: auto; }
+.landsaves li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel2); }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on); }

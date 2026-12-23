@@ -31,6 +31,8 @@ export async function dbPut(s: DbSave, force = false): Promise<boolean> {
   return (await tx("readwrite", (st) => st.put(s))) !== null;
 }
 export const dbAll = async (): Promise<DbSave[]> => ((await tx<DbSave[]>("readonly", (st) => st.getAll())) ?? []).sort((a, b) => b.at - a.at);
+/** [M137] Only when the player deletes a game themselves, from the landing page (with a confirm click). */
+export const dbDelete = (id: string) => tx("readwrite", (st) => st.delete(id)).then((x) => x !== null);
 export const dbGet = (id: string) => tx<DbSave | undefined>("readonly", (st) => st.get(id)).then((x) => x ?? null);
 export const dbOk = async () => !!(await within(db(), 2000, null));
 
