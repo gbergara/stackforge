@@ -1,6 +1,6 @@
 import { tr } from "../i18n/core";
 import { sellMyShares, buyback, offering, setDividend, investIndex, exById, type ExId } from "./market";
-import { buyUsed, noComputer } from "./gear";
+import { buyUsed, equipmentPath, noComputer } from "./gear";
 import { placeBrief, cancelBrief, agentDeal } from "./agents";
 import { priceOf, rentOf } from "./life";
 import { openEntity, closeEntity, eorPlan, setEng, setCman, renewFreelance } from "./employment";
@@ -209,7 +209,7 @@ function run(s: GameState, a: Action): string {
     }
     case "dismissExit": markReplaced(s, a.id); return "";
     case "autoClients": { s.autoClients = { on: false, minDay: Math.round(dayRate(year(s)) * priceLevel(s) / 10) * 10, maxJobs: 2, ...s.autoClients, ...a.v }; return s.autoClients.on ? tr("Sales autopilot on: your salesperson takes client work that fits the rules.") : tr("Sales autopilot off."); }
-    case "takeOffer": if (noComputer(s)) return tr("You need a computer to do the work: Company → Equipment (second-hand is fine)."); return takeOffer(s, a.id, a.team, a.share) || tr("Contract signed. The team is on it.");
+    case "takeOffer": if (noComputer(s)) return tr("You need a computer to do the work: {{path}} (second-hand is fine).", { path: equipmentPath(s) }); return takeOffer(s, a.id, a.team, a.share) || tr("Contract signed. The team is on it.");
     case "buyUsed": return buyUsed(s, a.who ?? "", a.id);
     case "negotiate": return negotiate(s, a.id, a.kind);
     case "prospect": return prospect(s);
@@ -220,7 +220,7 @@ function run(s: GameState, a: Action): string {
     case "quitJob": quitJob(s); return "";
     case "sideShare": if (s.employment) s.employment.sideShare = Math.max(0, Math.min(0.5, a.v)); return "";
     case "newProduct": {
-      if (noComputer(s)) return tr("You need a computer to build anything: Company → Equipment (second-hand is fine).");
+      if (noComputer(s)) return tr("You need a computer to build anything: {{path}} (second-hand is fine).", { path: equipmentPath(s) });
       if (!a.name.trim()) return tr("Give the product a name.");
       if (s.products.some((p) => p.name.toLowerCase() === a.name.trim().toLowerCase())) return tr("You already have a product with that name.");
       if (!a.features.length) return tr("Pick at least one MVP feature.");
