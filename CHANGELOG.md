@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.21.1](https://github.com/gbergara/stackforge/compare/v0.21.0...v0.21.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **i18n:** show the team names the game creates in the player's language (fixes [#12](https://github.com/gbergara/stackforge/issues/12)) ([26ac8c8](https://github.com/gbergara/stackforge/commit/26ac8c85469075fa9216d042f92c13eaf1f3cd91))
+
 ## [0.21.0](https://github.com/gbergara/stackforge/compare/v0.20.0...v0.21.0) (2026-12-23)
 
 ### ✨ Features
