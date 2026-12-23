@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.19.0](https://github.com/gbergara/stackforge/compare/v0.18.1...v0.19.0) (2026-12-23)
+
+### ✨ Features
+
+* **funding:** reward product progress and founder experience in angel pitches (fixes [#47](https://github.com/gbergara/stackforge/issues/47)) ([7ac8c12](https://github.com/gbergara/stackforge/commit/7ac8c12c60f5b2d70af1a899756128279dd46d4b))
+
 ## [0.18.1](https://github.com/gbergara/stackforge/compare/v0.18.0...v0.18.1) (2026-12-23)
 
 ### 🐛 Fixes
