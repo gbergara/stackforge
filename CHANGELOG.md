@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.40.1](https://github.com/gbergara/stackforge/compare/v0.40.0...v0.40.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **homes:** the early-repayment fee follows the lender's country (fixes [#115](https://github.com/gbergara/stackforge/issues/115)) ([5c4d402](https://github.com/gbergara/stackforge/commit/5c4d402f603c8428b18d5ce499a2b07de321f127))
+
 ## [0.40.0](https://github.com/gbergara/stackforge/compare/v0.39.1...v0.40.0) (2026-12-23)
 
 ### ✨ Features
