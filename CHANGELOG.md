@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.17.0](https://github.com/gbergara/stackforge/compare/v0.16.1...v0.17.0) (2026-12-23)
+
+### ✨ Features
+
+* **products:** connect industry eras to adoption and investor interest (fixes [#24](https://github.com/gbergara/stackforge/issues/24)) ([bd30f36](https://github.com/gbergara/stackforge/commit/bd30f361d468c3bd0983e38ef1d152036f15dca7))
+* **ui:** search country and city pickers in the current language (fixes [#2](https://github.com/gbergara/stackforge/issues/2)) ([657a42f](https://github.com/gbergara/stackforge/commit/657a42f0cd69bbd5fabde25f3b3b372ad22cca23))
+
+### 🐛 Fixes
+
+* **hiring:** use the player's home country instead of Spain (fixes [#63](https://github.com/gbergara/stackforge/issues/63)) ([57fff3b](https://github.com/gbergara/stackforge/commit/57fff3bd358e2a3fd0fcd40a3fe1631de10e535d))
+
 ## [0.16.1](https://github.com/gbergara/stackforge/compare/v0.16.0...v0.16.1) (2026-12-23)
 
 ### 🐛 Fixes
