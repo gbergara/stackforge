@@ -1,3 +1,4 @@
+import { canPay, maxPrice, refPrice } from "./products";
 import { messageFields } from "./feedText";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -69,6 +70,14 @@ export function upgrade(raw: unknown): GameState {
   const s = raw as GameState;
   if (!s || s.v !== 2) throw new Error("Not a Stackforge v2 save");
   s.cv ??= [];
+  // [#77] prices used to have no upper limit: bring a runaway price back into range, and cap enterprise MRR booked at it
+  // (at most every user on a 25×-reference seat), so the game goes on from a sane state. Past revenue stays as booked.
+  for (const p of s.products ?? []) {
+    if (!Number.isFinite(p.price)) p.price = refPrice(p);
+    if (p.price > maxPrice(p)) { p.price = maxPrice(p); p.paying = (p.paying ?? 0) * canPay(p); } // customers who couldn't pay are gone
+    const cap = Math.max(0, p.users) * refPrice(p) * 25;
+    if (!Number.isFinite(p.bonusMrr) || p.bonusMrr > cap) p.bonusMrr = cap;
+  }
   // an old bug left running gigs at 0% of the team when a new one was taken at 100%: give them back their share,
   // and the time they lost: the deadline moves so the work left fits at the new pace (as originally planned)
   for (const t of s.teams ?? []) {

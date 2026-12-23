@@ -121,3 +121,10 @@ export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, 
 
 /** [M20] Altman Z''-score for private non-manufacturing firms (Altman 1983/2000). */
 export const altmanZ2 = (x1: number, x2: number, x3: number, x4: number) => 6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4;
+
+/** Standard normal CDF Φ(z), Abramowitz & Stegun (1964) 7.1.26 (|error| < 1.5e-7). */
+export function normCdf(z: number): number {
+  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
+}

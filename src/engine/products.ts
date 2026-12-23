@@ -14,7 +14,7 @@ import type { StackGroup } from "./data/tech";
 import { CATS, MODELS, MODEL_HOW, ELASTICITY, type CategoryId, type Model } from "./data/categories";
 import { STACKS } from "./data/tech";
 import { dateOf, feed, repAdd, rng, uid, year, yearFrac } from "./core";
-import { adbudg, bassStep, bayesAvg, clamp, goelOkumotoFound, kanoDelight, logistic } from "./models";
+import { adbudg, bassStep, bayesAvg, clamp, goelOkumotoFound, kanoDelight, logistic, normCdf } from "./models";
 import { earn } from "./ledger";
 
 export const COLORS = ["#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#f2c94c", "#ff6b9e", "#8fb3ff"];
@@ -309,7 +309,8 @@ export function productDay(s: GameState, p: Product) {
     // a full-time account executive closes ≈2 business deals a month (SMB SaaS; Bridge Group AE metrics), ≈1 sponsorship for consumer products
     const pDeal = Math.min(0.5, (cat.b2b ? 0.12 : 0.06) * p.gtm.sales * (R / 4)); // only on days someone sells
     p.fx.deals = (p.fx.deals ?? 0) * (29 / 30) + pDeal / 30; // daily chance, a month's moving average
-    if (p.gtm.sales > 0 && r.chance(pDeal)) {
+    // [#77] a business buys only if the price fits its budget (the same reservation prices)
+    if (p.gtm.sales > 0 && r.chance(pDeal) && (!cat.b2b || r.chance(canPay(p)))) {
       p.deals++;
       if (cat.b2b) {
         const seats = Math.round(r.lognormal(25, 0.6));
@@ -335,7 +336,15 @@ export function productDay(s: GameState, p: Product) {
 
 /** The price the market expects for this model and category. */
 export const refPrice = (p: Product) => MODELS[p.model].price * (CATS[p.cat].b2b && p.model !== "ads" ? 1.5 : 1);
-export const priceEffect = (p: Product) => p.model === "ads" ? 1 : clamp(Math.pow(refPrice(p) / Math.max(0.1, p.price), CATS[p.cat].b2b ? ELASTICITY.b2b : ELASTICITY.consumer), 0.02, 3);
+export const priceEffect = (p: Product) => p.model === "ads" ? 1 : clamp(Math.pow(refPrice(p) / Math.max(0.1, p.price), CATS[p.cat].b2b ? ELASTICITY.b2b : ELASTICITY.consumer), 0, 3) * canPay(p);
+/** [#77] Reservation prices: each buyer's most they'd pay is log-normal, median WTP_MED × the reference price, spread
+ * WTP_SD (Jedidi & Zhang 2002). The share who can pay at your price, relative to the reference price, at most 1: a
+ * premium costs a few buyers, a price far above any budget loses them all, so revenue (price × buyers) stays bounded. */
+export const WTP_MED = 3, WTP_SD = 0.8;
+const wtpShare = (ratio: number) => 1 - normCdf(Math.log(Math.max(1e-9, ratio) / WTP_MED) / WTP_SD);
+export const canPay = (p: Product) => p.model === "ads" ? 1 : Math.min(1, wtpShare(p.price / refPrice(p)) / wtpShare(1));
+/** [#77] The highest price the engine accepts: far past where anyone buys. */
+export const maxPrice = (p: Product) => refPrice(p) * 1000;
 /** Ad load: charging more per user means more ads, and more churn, each extra ad hurting more than the last:
  * churn × e^(0.8·(rate/normal − 1)), capped at ×8 (Huang, Reiley & Riabov 2018: randomized ad load at Pandora,
  * listening falls with every added ad). Revenue over a user's stay ∝ rate ÷ churn peaks at rate = normal ÷ 0.8. */

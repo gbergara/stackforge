@@ -54,7 +54,8 @@ import { remindInvoice, acceptJob, counterJob, courtClient, negotiate, prospect,
 import { applyLoan, repayLoan } from "./finance";
 import { makeOfferTo, postJob, hireBlock, interviewInbound, hireInbound, keepIntern, jobMarket } from "./hiring";
 import { roleOf } from "./data/people";
-import { createProduct, launch, startFeature } from "./products";
+import { canPay, createProduct, launch, maxPrice, startFeature } from "./products";
+import { clamp } from "./models";
 import { logCareer, onProbation, promote, severanceOf, moveToManagement, refusePromo, retain, depart , setMentor, train, localMarket, setFounderSeat } from "./people";
 import { probationStats, recordReview, delegatedAsks } from "./leadership";
 import { approveHeadcount, createTeamFor, teamForRole, newDutyTeam, ensureWorksOn, closeDuplicateJobs, teamAsks } from "./leadership";
@@ -253,7 +254,11 @@ function run(s: GameState, a: Action): string {
     case "salesNegotiate": { const n = salesNegotiate(s, a.id, a.team); return n.length ? tr("Negotiated: {{v0}}.", { v0: n.join("; ") }) : tr("Nothing left to negotiate."); }
     case "askBack": return askBack(s, a.id);
     case "slo": { const p = s.products.find((x) => x.id === a.id); if (p) p.slo = a.v; return p ? (a.v ? tr("{{name}} now promises {{v1}}% uptime.", { name: p.name, v1: +(a.v * 100).toFixed(2) }) : tr("{{name}} promises no uptime.", { name: p.name })) : ""; }
-    case "price": { const p = s.products.find((x) => x.id === a.id); if (p) p.price = Math.max(0.1, a.price); return ""; }
+    case "price": { // [#77] finite and capped; customers whose budget the new price passes cancel at once
+      const p = s.products.find((x) => x.id === a.id); if (!p || !Number.isFinite(a.price)) return "";
+      const before = canPay(p); p.price = clamp(a.price, 0.1, maxPrice(p));
+      if (before > 0) p.paying *= Math.min(1, canPay(p) / before);
+      return ""; }
     case "newTeam": { if (s.teams.length >= 12) return tr("That's a lot of teams."); const id = uid(s, "tm"), name = a.name.trim() || "New team"; s.teams.push({ id, name, color: COLORS[s.teams.length % COLORS.length], members: [], alloc: [] });
       const ds = dutiesFromName(name); if (ds.length && !(ds.length === 1 && ds[0] === "build")) { setTeamDuties(s, id, ds); return tr("{{name}} is responsible for {{v1}}. Change it on the team's card.", { name, v1: ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") }); } return ""; }
     case "setClauses": return setClauses(s, a);
