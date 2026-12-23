@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.31.0](https://github.com/gbergara/stackforge/compare/v0.30.3...v0.31.0) (2026-12-23)
+
+### ✨ Features
+
+* **homes:** rules for foreigners buying property, shown and enforced (fixes [#96](https://github.com/gbergara/stackforge/issues/96)) ([c8da99e](https://github.com/gbergara/stackforge/commit/c8da99ef250c4f72f9ae255b337153c12e52d725))
+
 ## [0.30.3](https://github.com/gbergara/stackforge/compare/v0.30.2...v0.30.3) (2026-12-23)
 
 ### 🐛 Fixes
