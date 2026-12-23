@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.29.0](https://github.com/gbergara/stackforge/compare/v0.28.0...v0.29.0) (2026-12-23)
+
+### ✨ Features
+
+* **ui:** a favicon, so the game's tab stands out (fixes [#85](https://github.com/gbergara/stackforge/issues/85)) ([4db230b](https://github.com/gbergara/stackforge/commit/4db230bcfcaf118b2958a171ad08bca21b62053e))
+
 ## [0.28.0](https://github.com/gbergara/stackforge/compare/v0.27.2...v0.28.0) (2026-12-23)
 
 ### ✨ Features
