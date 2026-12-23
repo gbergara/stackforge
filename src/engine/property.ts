@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
@@ -97,27 +98,27 @@ export function propertyTick(s: GameState) {
       if (r.chance(1 / 25)) {
         const rent = Math.round(marketRent(s, p.type) * (p.fr ?? 1) * r.lognormal(1, 0.06) / 5) * 5;
         p.tenant = { rent, until: s.day + 365 * leaseYears(s), arrears: 0, since: s.day };
-        feed(s, "good", tr("New tenant in your {{v0}}", { v0: label(p) }), tr("{{v0}} a month, after {{v1}} days empty. They can stay up to {{v2}} years.", { v0: fmt$(rent), v1: s.day - p.vacantSince, v2: leaseYears(s) }));
+        feed(s, "good", feedMsg("New tenant in your {{v0}}", { v0: label(p) }), feedMsg("{{v0}} a month, after {{v1}} days empty. They can stay up to {{v2}} years.", { v0: fmt$(rent), v1: s.day - p.vacantSince, v2: leaseYears(s) }));
       }
     } else {
       // tenants leave ≈ every 3 years on average; ≈2%/yr stop paying (impago) for a few months.
       // [M120] LAU 29/1994 art. 11 (2013 text): a tenant may leave only after 6 months, giving 30 days' notice
-      if (t.out != null) { if (s.day >= t.out && !t.arrears) { p.tenant = null; p.vacantSince = s.day; if (p.noRenew) { p.use = "empty"; p.noRenew = false; } feed(s, "", tr("Your tenant in {{area}} moved out", { area: p.area }), tr("The {{v0}} is empty after {{v1}} months. Finding the next tenant usually takes 3–5 weeks.", { v0: label(p), v1: Math.round((s.day - t.since) / 30) })); } }
+      if (t.out != null) { if (s.day >= t.out && !t.arrears) { p.tenant = null; p.vacantSince = s.day; if (p.noRenew) { p.use = "empty"; p.noRenew = false; } feed(s, "", feedMsg("Your tenant in {{area}} moved out", { area: p.area }), feedMsg("The {{v0}} is empty after {{v1}} months. Finding the next tenant usually takes 3–5 weeks.", { v0: label(p), v1: Math.round((s.day - t.since) / 30) })); } }
       else if (s.day - t.since >= 180 && (s.day >= t.until ? r.chance(0.5) : r.chance(1 / (3 * 365)))) {
         t.out = s.day + 30;
-        feed(s, "", tr("Your tenant in {{area}} gave notice", { area: p.area }), tr("They move out in 30 days, after {{v0}} months. The rent keeps coming until then.", { v0: Math.round((s.day - t.since) / 30) }));
+        feed(s, "", feedMsg("Your tenant in {{area}} gave notice", { area: p.area }), feedMsg("They move out in 30 days, after {{v0}} months. The rent keeps coming until then.", { v0: Math.round((s.day - t.since) / 30) }));
       }
-      if (p.tenant && !t.arrears && r.chance(0.02 / 365)) { t.arrears = r.int(3, 9); feed(s, "bad", tr("Your tenant in {{area}} stopped paying", { area: p.area }), tr("Eviction takes months in Spain. Expect about {{arrears}} months without rent.", { arrears: t.arrears })); }
-      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", tr("Your tenant in {{area}} is moving out", { area: p.area }), tr("You didn't renew the lease: they leave on {{v0}}.", { v0: dateOf(s, t.out).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }) })); }
+      if (p.tenant && !t.arrears && r.chance(0.02 / 365)) { t.arrears = r.int(3, 9); feed(s, "bad", feedMsg("Your tenant in {{area}} stopped paying", { area: p.area }), feedMsg("Eviction takes months in Spain. Expect about {{arrears}} months without rent.", { arrears: t.arrears })); }
+      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) { t.out = Math.max(s.day, t.until); feed(s, "", feedMsg("Your tenant in {{area}} is moving out", { area: p.area }), feedMsg("You didn't renew the lease: they leave on {{v0}}.", { v0: dateOf(s, t.out).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }) })); }
       if (p.tenant && s.day >= t.until && t.out == null) { t.until = s.day + 365; t.rent = Math.max(t.rent, Math.round((marketRent(s, p.type) * (p.fr ?? 1)) / 5) * 5); }
     }
     if (first && s.day > 0) {
       const m = propMonth(s, p);
-      if (p.tenant?.arrears) { p.tenant.arrears--; if (!p.tenant.arrears) { p.tenant = null; p.vacantSince = s.day; feed(s, "", tr("{{area}}: the eviction went through", { area: p.area }), tr("The flat is empty again. The unpaid rent is gone.")); } }
+      if (p.tenant?.arrears) { p.tenant.arrears--; if (!p.tenant.arrears) { p.tenant = null; p.vacantSince = s.day; feed(s, "", feedMsg("{{area}}: the eviction went through", { area: p.area }), feedMsg("The flat is empty again. The unpaid rent is gone.")); } }
       if (p.loan) {
         const L = p.loan, i = (L.bal * L.rate) / 12;
         L.left--; L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i));
-        if (L.bal <= 0) { p.loan = null; feed(s, "good", tr("{{area}}: mortgage paid off", { area: p.area }), tr("Every euro of rent is yours now (after costs and tax).")); }
+        if (L.bal <= 0) { p.loan = null; feed(s, "good", feedMsg("{{area}}: mortgage paid off", { area: p.area }), feedMsg("Every euro of rent is yours now (after costs and tax).")); }
       }
       personal(s, m.net, `${label(p)}: rent ${fmt$(m.rent)} − costs ${fmt$(m.costs)}${m.pay ? ` − mortgage ${fmt$(m.pay)}` : ""}${m.tax ? ` − tax ${fmt$(m.tax)}` : ""}`);
     }

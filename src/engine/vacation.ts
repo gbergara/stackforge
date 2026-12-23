@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { worldOf } from "./data/world";
 // Paid holidays: 30 calendar days a year in Spain (Estatuto de los Trabajadores, art. 38) ≈ 22 working days.
@@ -39,10 +40,10 @@ export function vacLambda(s: GameState, p: Person) {
 export function vacationTick(s: GameState) {
   const d = dateOf(s);
   if (d.getMonth() === 0 && d.getDate() === 1) {
-    if (s.employment) { const lost = jobHolidaysAt(s, -1); if (lost > 0) feed(s, "bad", tr("You lost {{lost}} day{{v1}} of holiday", { lost, v1: lost === 1 ? "" : "s" }), tr("You didn't take them in {{v0}}. This year you get {{VAC_DAYS}} again: book some early.", { v0: d.getFullYear() - 1, VAC_DAYS })); }
+    if (s.employment) { const lost = jobHolidaysAt(s, -1); if (lost > 0) feed(s, "bad", feedMsg("You lost {{lost}} day{{v1}} of holiday", { lost, v1: lost === 1 ? "" : "s" }), feedMsg("You didn't take them in {{v0}}. This year you get {{VAC_DAYS}} again: book some early.", { v0: d.getFullYear() - 1, VAC_DAYS })); }
     for (const p of s.people) {
       const unused = vacAllow(s, p) - (p.vacUsed ?? 0);
-      if (!p.founder && unused > 6) { p.morale = clamp(p.morale - 5, 1, 100); feed(s, "bad", tr("{{v0}} never took {{unused}} days of holiday", { v0: firstName(p), unused }), tr("People who don't rest burn out. Encourage them to book time off.")); }
+      if (!p.founder && unused > 6) { p.morale = clamp(p.morale - 5, 1, 100); feed(s, "bad", feedMsg("{{v0}} never took {{unused}} days of holiday", { v0: firstName(p), unused }), feedMsg("People who don't rest burn out. Encourage them to book time off.")); }
       p.vacUsed = 0;
     }
   }
@@ -59,7 +60,7 @@ export function vacationTick(s: GameState) {
       p.vacReq = undefined;
       p.morale = clamp(p.morale - 3, 1, 100);
       closeVacMsgs(s, p.id);
-      feed(s, "bad", tr("{{v0}}'s holiday request lapsed", { v0: firstName(p) }), tr("Nobody answered before the start date, so they stayed at work. Answer requests or delegate them to team leads."));
+      feed(s, "bad", feedMsg("{{v0}}'s holiday request lapsed", { v0: firstName(p) }), feedMsg("Nobody answered before the start date, so they stayed at work. Answer requests or delegate them to team leads."));
     }
     if (!dowIsWeekday(s) || !r.chance(vacLambda(s, p))) continue;
     const days = Math.min(vacLeft(p, s), r.chance(0.55) ? 5 : 10);
@@ -68,8 +69,8 @@ export function vacationTick(s: GameState) {
     if (delegatedVacation(s, p)) continue;
     const t = teamOf(s, p.id);
     const away = t ? t.members.filter((id) => { const x = s.people.find((q) => q.id === id); return x && x !== p && x.vac && x.vac.from <= from + calDays(days) && x.vac.to >= from; }).length : 0;
-    feed(s, "decision", tr("{{v0}} asks for {{days}} days off", { v0: firstName(p), days }), tr("From {{v0}}{{v1}}. {{v2}} days of holiday left this year.{{v3}}", { v0: dateStr(s, from), v1: d.getMonth() >= 5 && d.getMonth() <= 7 ? tr(" for the summer") : "", v2: vacLeft(p, s) + days, v3: away ? tr(" {{away}} other{{v1}} on {{name}} will be away then too.", { away, v1: away > 1 ? "s" : "", name: t!.name }) : "" }),
-      [{ label: tr("Approve"), action: { t: "vacation", id: p.id, choice: "ok" } }, { label: tr("Ask for two weeks later"), action: { t: "vacation", id: p.id, choice: "move" } }, { label: tr("Refuse"), action: { t: "vacation", id: p.id, choice: "no" } }]);
+    feed(s, "decision", feedMsg("{{v0}} asks for {{days}} days off", { v0: firstName(p), days }), feedMsg("From {{v0}}{{v1}}. {{v2}} days of holiday left this year.{{v3}}", { v0: dateStr(s, from), v1: d.getMonth() >= 5 && d.getMonth() <= 7 ? feedMsg(" for the summer") : "", v2: vacLeft(p, s) + days, v3: away ? feedMsg(" {{away}} other{{v1}} on {{name}} will be away then too.", { away, v1: away > 1 ? "s" : "", name: t!.name }) : "" }),
+      [{ label: feedMsg("Approve"), action: { t: "vacation", id: p.id, choice: "ok" } }, { label: feedMsg("Ask for two weeks later"), action: { t: "vacation", id: p.id, choice: "move" } }, { label: feedMsg("Refuse"), action: { t: "vacation", id: p.id, choice: "no" } }]);
   }
 }
 

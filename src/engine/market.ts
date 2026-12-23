@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
@@ -112,7 +113,7 @@ function earnings(s: GameState): number {
   const profit = qProfit(s);
   k.lastQ = { day: s.day, rev, cons, move: Math.exp(jump) - 1, profit };
   k.prevQRev = rev;
-  feed(s, jump >= 0 ? "good" : "bad", tr("Results: revenue {{v0}} expectations", { v0: surprise >= 0 ? "beat" : "missed" }), tr("{{v0}} for the quarter against {{v1}} expected ({{v2}}{{v3}}%). The shares {{v4}} {{v5}}% on the day.", { v0: fmt$(rev), v1: fmt$(Math.round(cons)), v2: surprise >= 0 ? "+" : "", v3: Math.round(surprise * 100), v4: jump >= 0 ? "rose" : "fell", v5: Math.abs(Math.round((Math.exp(jump) - 1) * 100)) }));
+  feed(s, jump >= 0 ? "good" : "bad", feedMsg("Results: revenue {{v0}} expectations", { v0: surprise >= 0 ? "beat" : "missed" }), feedMsg("{{v0}} for the quarter against {{v1}} expected ({{v2}}{{v3}}%). The shares {{v4}} {{v5}}% on the day.", { v0: fmt$(rev), v1: fmt$(Math.round(cons)), v2: surprise >= 0 ? "+" : "", v3: Math.round(surprise * 100), v4: jump >= 0 ? "rose" : "fell", v5: Math.abs(Math.round((Math.exp(jump) - 1) * 100)) }));
   if (k.div > 0 && profit > 0) {
     const pay = Math.round(profit * k.div);
     if (pay > 0 && s.cash > pay) {
@@ -144,7 +145,7 @@ export function listCompany(s: GameState, post: number, cc: string) {
   const ex = s.ipoEx ?? homeExchange(cc), shares = 100_000_000, price = +(post / shares).toFixed(2);
   s.stock = { ex, ticker: tickerOf(s.company?.name ?? "SFG"), shares, price, ipoDay: s.day, ipoPrice: price, lockUntil: s.day + LOCKUP, hist: [[s.day, price]], div: 0, nextEarn: nextEarnDay(s, s.day + 30), prevQRev: qRev(s) };
   const e = exById(ex);
-  feed(s, "good", tr("{{ticker}} starts trading on the {{name}}", { ticker: s.stock.ticker, name: e.name }), tr("{{v0}} a share, a market value of {{v1}}. You can't sell your own shares for {{LOCKUP}} days (the lock-up). Finance → Markets.", { v0: fmt$(price), v1: fmt$(post), LOCKUP }));
+  feed(s, "good", feedMsg("{{ticker}} starts trading on the {{name}}", { ticker: s.stock.ticker, name: e.name }), feedMsg("{{v0}} a share, a market value of {{v1}}. You can't sell your own shares for {{LOCKUP}} days (the lock-up). Finance → Markets.", { v0: fmt$(price), v1: fmt$(post), LOCKUP }));
 }
 export const marketCap = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : 0);
 export const myStakeValue = (s: GameState) => marketCap(s) * (s.cap?.[0]?.pct ?? 0) / 100;
@@ -171,7 +172,7 @@ export function sellMyShares(s: GameState, pct: number): string {
   cap[pi] = { ...cap[pi], pct: +(cap[pi].pct + (100 * n) / k.shares).toFixed(3) };
   k.price *= 1 - 0.02 * clamp((n / k.shares) * 20, 0, 1); // a big sale weighs on the price
   personal(s, net, `Sold ${n.toLocaleString(numLoc())} ${k.ticker} shares (after ${Math.round(GAIN_TAX * 100)}% tax)`);
-  feed(s, "good", tr("You sold {{v0}} of your shares", { v0: n.toLocaleString(numLoc()) }), tr("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }));
+  feed(s, "good", feedMsg("You sold {{v0}} of your shares", { v0: n.toLocaleString(numLoc()) }), feedMsg("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }));
   return tr("Sold for {{v0}} after tax.", { v0: fmt$(net) });
 }
 /** The company buys back its own shares with cash: fewer shares, so everyone else's stake grows. */

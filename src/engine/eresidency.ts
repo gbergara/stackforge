@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 // [M148] Estonia's e-Residency (fixes #17): a digital ID for non-residents, from 1 December 2014, that lets you found
 // and run an Estonian company (OÜ) online. Fees: the state fee (€50 at launch, €100 from 2017, €120 from 2021, €150
 // from 2024), about 30 days to process, then the card is collected at an Estonian embassy. An e-resident company needs
@@ -35,7 +36,7 @@ export function applyEres(s: GameState): string {
 export function eresTick(s: GameState) {
   if (s.eres && !s.eres.told && s.day >= s.eres.ready) {
     s.eres.told = true;
-    feed(s, "good", tr("Your e-Residency card is ready"), tr("You collected the digital ID card at the Estonian embassy. You can now register an Estonian company (OÜ) online, sign documents and bank remotely."), undefined, "e-Residency (Republic of Estonia)");
+    feed(s, "good", feedMsg("Your e-Residency card is ready"), feedMsg("You collected the digital ID card at the Estonian embassy. You can now register an Estonian company (OÜ) online, sign documents and bank remotely."), undefined, "e-Residency (Republic of Estonia)");
   }
   const c = s.company;
   if (c?.cc === "EE" && hqCountry(s) !== "EE" && c.regDay != null && s.day > c.regDay && (s.day - c.regDay) % 365 === 0)

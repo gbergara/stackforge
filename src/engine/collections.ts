@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 /** [M65] Collecting unpaid invoices in Spain, and payment clauses for new jobs.
  *  Escalation ladder (dunning): reminder → formal demand by burofax → court claim or collections agency.
@@ -84,9 +85,9 @@ export function collectionsTick(s: GameState) {
       if (c) c.latePay++;
       return false;
     }
-    if (st === "letter") { feed(s, "bad", tr("{{client}} ignored your burofax", { client: inv.client }), tr("Next step: a court claim or a collections agency.")); return true; }
+    if (st === "letter") { feed(s, "bad", feedMsg("{{client}} ignored your burofax", { client: inv.client }), feedMsg("Next step: a court claim or a collections agency.")); return true; }
     if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) spend(s, "Legal & admin|Collections", 400, "Lawyer for the trial");
-    feed(s, "bad", tr("{{client}} never paid", { client: inv.client }), st === "court" ? tr("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) }) : tr("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }));
+    feed(s, "bad", feedMsg("{{client}} never paid", { client: inv.client }), st === "court" ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) }) : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }));
     if (c) c.unpaid = (c.unpaid ?? 0) + 1;
     return false;
   });

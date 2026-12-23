@@ -1,5 +1,5 @@
+import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
-import { tr } from "../i18n/core";
 // [M111, M112] The world's software companies, your rank among them, and your company's stage.
 // Industry size: software + IT services worldwide by year (Gartner IT spending; OECD IT Outlook).
 // The giants: fictional megacorps on the revenue arcs of real archetypes (data/megacorps.ts), with noise and momentum.
@@ -141,14 +141,14 @@ export function worldMonth(s: GameState) {
   for (const m of MEGAS) {
     const st = (w.mega[m.id] ??= { f: r.gauss(0, 0.05) });
     st.f = 0.97 * st.f + r.gauss(0, 0.012) + (st.fight != null && s.day < st.fight ? 0.008 : 0);
-    if (meRev > megaRev(s, m) * 0.85 && meRev < megaRev(s, m) && st.fight == null && megaTrend(m, yf) > 0) { st.fight = s.day + 365; feed(s, "bad", tr("{{name}} is fighting back", { name: m.name }), tr("You're closing in on them ({{v0}} vs {{v1}} a year). Expect price cuts, bundling and aggressive hiring.", { v0: fmtRev(meRev), v1: fmtRev(megaRev(s, m)) })); }
+    if (meRev > megaRev(s, m) * 0.85 && meRev < megaRev(s, m) && st.fight == null && megaTrend(m, yf) > 0) { st.fight = s.day + 365; feed(s, "bad", feedMsg("{{name}} is fighting back", { name: m.name }), feedMsg("You're closing in on them ({{v0}} vs {{v1}} a year). Expect price cuts, bundling and aggressive hiring.", { v0: fmtRev(meRev), v1: fmtRev(megaRev(s, m)) })); }
   }
   const live = w.firms.filter((f) => f.gone == null).sort((a, b) => a.lk - b.lk);
   live.forEach((f, i) => {
     f.drift = 0.9 * f.drift + r.gauss(0, 0.006);
     const size = Math.exp(-ALPHA * f.lk), sigma = 0.045 * Math.pow(size / Math.exp(-ALPHA * Math.log(3)), -0.08); // Stanley: smaller firms swing more
     const young = y - f.founded < 8 ? 0.004 : 0, fight = f.fight != null && s.day < f.fight ? 0.01 : 0;
-    if (meRev > f.rev * 0.85 && meRev < f.rev && f.fight == null && r.chance(0.1)) { f.fight = s.day + 365; feed(s, "bad", tr("{{name}} is fighting back", { name: f.name }), tr("You're closing in on them ({{v0}} vs {{v1}} a year). They're cutting prices and spending on marketing to stay ahead.", { v0: fmtRev(meRev), v1: fmtRev(f.rev) })); }
+    if (meRev > f.rev * 0.85 && meRev < f.rev && f.fight == null && r.chance(0.1)) { f.fight = s.day + 365; feed(s, "bad", feedMsg("{{name}} is fighting back", { name: f.name }), feedMsg("You're closing in on them ({{v0}} vs {{v1}} a year). They're cutting prices and spending on marketing to stay ahead.", { v0: fmtRev(meRev), v1: fmtRev(f.rev) })); }
     f.lk += -(f.drift + young + fight) + r.gauss(0, sigma / ALPHA) + 0.01 * (Math.log(3 + i * 1.5) - f.lk); // Gibrat + momentum + pull to the curve
     f.rev = revAtRank(s, Math.exp(f.lk));
     (f.hist ??= []).push(Math.round(f.rev / 1000) * 1000); if (f.hist.length > 13) f.hist.shift();
@@ -167,14 +167,14 @@ export function worldMonth(s: GameState) {
   w.rankHist.push([s.day, rank]); if (w.rankHist.length > 480) w.rankHist.shift();
   if (!w.best || rank < w.best) w.best = rank;
   if (rank === 1) { w.at1 += 30; w.m1 = (w.m1 ?? 0) + 1; w.at1Best = Math.max(w.at1Best, w.at1);
-    for (const [yrs, l] of [[1, "a year"], [3, "three years"], [5, "five years"], [10, "ten years"]] as const) if (w.at1 === yrs * 360 && !w.seen.includes(-yrs)) { w.seen.push(-yrs); feed(s, "good", `#1 for ${l}`, tr("The world's biggest software company for {{l}} running.", { l })); }
+    for (const [yrs, l] of [[1, "a year"], [3, "three years"], [5, "five years"], [10, "ten years"]] as const) if (w.at1 === yrs * 360 && !w.seen.includes(-yrs)) { w.seen.push(-yrs); feed(s, "good", `#1 for ${l}`, feedMsg("The world's biggest software company for {{l}} running.", { l })); }
   } else w.at1 = 0;
   if (prev && rank < prev) {
     const tier = TIERS.find((t) => rank <= t && prev > t);
     const passed = rows.filter((x) => !x.me && x.rank < prev && x.rank >= rank && !x.synth).map((x) => x.name);
-    if (tier && !w.seen.includes(tier)) { w.seen.push(tier); feed(s, "good", tier === 1 ? tr("You are the world's #1 software company") : tier === 3 ? tr("On the world's podium: top 3") : tr("Top {{v0}} in the world", { v0: tier.toLocaleString(numLoc()) }), tier === 1 ? tr("Ahead of {{v0}}. Now keep it: the others are coming.", { v0: passed[0] ?? "everyone" }) : tr("{{v0}} {{y}}: {{v2}} by revenue{{v3}}. See Ranking.", { v0: MONTHS[dateOf(s).getMonth()], y, v2: fmtRank(rank), v3: passed.length ? tr(", past {{v0}}", { v0: passed.slice(0, 3).join(", ") }) : "" })); }
-    else if (passed.length && rank <= 300) feed(s, "good", tr("You overtook {{v0}}{{v1}}", { v0: passed[0], v1: passed.length > 1 ? tr(" and {{v0}} more", { v0: passed.length - 1 }) : "" }), tr("Now {{v0}} in the world by revenue.", { v0: fmtRank(rank) }));
-  } else if (prev === 1 && rank > 1) feed(s, "bad", tr("{{name}} took the #1 spot", { name: rows[0].name }), tr("You're {{v0}} now. Win it back.", { v0: fmtRank(rank) }));
+    if (tier && !w.seen.includes(tier)) { w.seen.push(tier); feed(s, "good", tier === 1 ? feedMsg("You are the world's #1 software company") : tier === 3 ? feedMsg("On the world's podium: top 3") : feedMsg("Top {{v0}} in the world", { v0: tier.toLocaleString(numLoc()) }), tier === 1 ? feedMsg("Ahead of {{v0}}. Now keep it: the others are coming.", { v0: passed[0] ?? "everyone" }) : feedMsg("{{v0}} {{y}}: {{v2}} by revenue{{v3}}. See Ranking.", { v0: MONTHS[dateOf(s).getMonth()], y, v2: fmtRank(rank), v3: passed.length ? feedMsg(", past {{v0}}", { v0: passed.slice(0, 3).join(", ") }) : "" })); }
+    else if (passed.length && rank <= 300) feed(s, "good", feedMsg("You overtook {{v0}}{{v1}}", { v0: passed[0], v1: passed.length > 1 ? feedMsg(" and {{v0}} more", { v0: passed.length - 1 }) : "" }), feedMsg("Now {{v0}} in the world by revenue.", { v0: fmtRank(rank) }));
+  } else if (prev === 1 && rank > 1) feed(s, "bad", feedMsg("{{name}} took the #1 spot", { name: rows[0].name }), feedMsg("You're {{v0}} now. Win it back.", { v0: fmtRank(rank) }));
   stageCheck(s, rows);
 }
 const TIERS = [1, 3, 10, 50, 100, 500, 1000, 10000];
@@ -196,7 +196,7 @@ export function megaEntries(s: GameState) {
     x.rating = Math.round(clamp(x.rating + 0.2, 3.4, 4.6) * 10) / 10;
     x.users = Math.round(x.users * (yf - at < 1 ? 0.25 : 1)); // a fresh entry starts small and grows on its brand
     s.rivals!.push(x);
-    if (mine.has(cat as CategoryId)) feed(s, "bad", `${m.name} enters ${CATS[cat as CategoryId].l.toLowerCase()}`, tr("{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.", { name: x.name, v1: m.name, v2: fmtRev(megaRev(s, m)) }));
+    if (mine.has(cat as CategoryId)) feed(s, "bad", `${m.name} enters ${CATS[cat as CategoryId].l.toLowerCase()}`, feedMsg("{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.", { name: x.name, v1: m.name, v2: fmtRev(megaRev(s, m)) }));
   }
 }
 
@@ -243,5 +243,5 @@ const passes = (st: Stage, m: StageM) => { const t = st.need(m); return !t.lengt
 export function stageOf(s: GameState, m = stageMetrics(s)): Stage { if (!m.company) return STAGES[0]; let cur = STAGES[1]; for (const st of STAGES.slice(2)) if (passes(st, m)) cur = st; return cur; }
 function stageCheck(s: GameState, rows: RankRow[]) {
   const w = s.world!, st = stageOf(s, stageMetrics(s, rows));
-  if (st.k > (w.stage ?? 0)) { w.stage = st.k; if (st.k >= 2) feed(s, "good", tr("{{v0}}: now a {{v1}}", { v0: s.company?.name ?? tr("You"), v1: st.l.toLowerCase() }), tr("{{d}} Next: {{v1}}. See Ranking → Your path.", { d: st.d, v1: STAGES[st.k + 1]?.l ?? tr("stay on top") })); }
+  if (st.k > (w.stage ?? 0)) { w.stage = st.k; if (st.k >= 2) feed(s, "good", feedMsg("{{v0}}: now a {{v1}}", { v0: s.company?.name ?? feedMsg("You"), v1: st.l.toLowerCase() }), feedMsg("{{d}} Next: {{v1}}. See Ranking → Your path.", { d: st.d, v1: STAGES[st.k + 1]?.l ?? feedMsg("stay on top") })); }
 }

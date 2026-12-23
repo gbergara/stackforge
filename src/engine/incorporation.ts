@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 // [M145] Registering a company is a process (fixes #14): the real steps of the country you register in, each with
 // its fee and its wait, run one after the other. The total time follows the World Bank's Doing Business "days to
 // start a business" for that country and year (data/countries setup), split over the steps; fees add up to the
@@ -106,5 +107,5 @@ function complete(s: GameState, name: string, form: Form, steps: IncStep[], cc?:
   recordRegistration(s); // [M141] the company record
   s.company.steps = steps.map((x) => ({ l: x.l, day: x.done ?? s.day, fee: x.fee }));
   const inf = regInfo(s.company.cc ?? hqCountry(s), form, year(s), s.company.city ?? homeCityOf(s));
-  feed(s, "good", tr("{{name}} is now a {{l}}", { name: s.company.name, l: tr(f.l) }), form === "sole" ? tr("Paperwork filed. You can invoice as a business.") : tr("Registered on {{d}}. You can hire people now, once you have a bank account.", { d: dateStr(s) }), undefined, form === "sole" ? undefined : inf.registry);
+  feed(s, "good", feedMsg("{{name}} is now a {{l}}", { name: s.company.name, l: feedMsg(f.l) }), form === "sole" ? feedMsg("Paperwork filed. You can invoice as a business.") : feedMsg("Registered on {{d}}. You can hire people now, once you have a bank account.", { d: dateStr(s) }), undefined, form === "sole" ? undefined : inf.registry);
 }

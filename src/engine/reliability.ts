@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M106] Reliability: incidents measured in hours, availability, SLOs and SLAs, error budgets.
 // Failures arrive as a Poisson process whose rate rises with load (M/M/1, [M28]), tech debt and recent releases
@@ -68,7 +69,7 @@ export function reliabilityDay(s: GameState, p: Product): number {
   if (seen >= 0.05) repAdd(s, -seen, `${p.name} outage (${fmtH(h)})`);
   const cover = opsCover(p);
   suggestOps(s, p, h);
-  feed(s, "bad", tr("{{name}} was down for {{v1}}", { name: p.name, v1: fmtH(h) }), tr("Cause: {{cause}}. {{v1}} users affected; angry reviews came in.{{v2}}", { cause, v1: Math.round(p.users).toLocaleString(), v2: cover < 0.3 ? tr(" Nobody was on call: it took until someone noticed. An ops engineer (or a Platform team) restores service much faster.") : tr(" The ops team restored it (coverage {{v0}}%).", { v0: Math.round(cover * 100) }) }));
+  feed(s, "bad", feedMsg("{{name}} was down for {{v1}}", { name: p.name, v1: fmtH(h) }), feedMsg("Cause: {{cause}}. {{v1}} users affected; angry reviews came in.{{v2}}", { cause, v1: Math.round(p.users).toLocaleString(), v2: cover < 0.3 ? feedMsg(" Nobody was on call: it took until someone noticed. An ops engineer (or a Platform team) restores service much faster.") : feedMsg(" The ops team restored it (coverage {{v0}}%).", { v0: Math.round(cover * 100) }) }));
   return h;
 }
 
@@ -83,7 +84,7 @@ export function slaMonth(s: GameState, p: Product) {
   spend(s, "Products|SLA service credits", credit, `${p.name}: ${MONTHS[prev.getMonth()]} availability ${(a * 100).toFixed(2)}% < ${sloL(slo)}`);
   const last = p.incidents?.[p.incidents.length - 1]; if (last) last.credit = (last.credit ?? 0) + credit;
   p.slaMiss = (p.slaMiss ?? 0) + 1;
-  feed(s, "bad", tr("{{name}} missed its SLA", { name: p.name }), tr("{{v0}}: {{v1}}% up against the {{v2}} you promise. Customers get {{v3}}% of the month back as service credits: {{v4}}. Lower the promise or invest in operations.", { v0: MONTHS[prev.getMonth()], v1: (a * 100).toFixed(2), v2: sloL(slo), v3: Math.round(pct * 100), v4: fmt$(credit) }));
+  feed(s, "bad", feedMsg("{{name}} missed its SLA", { name: p.name }), feedMsg("{{v0}}: {{v1}}% up against the {{v2}} you promise. Customers get {{v3}}% of the month back as service credits: {{v4}}. Lower the promise or invest in operations.", { v0: MONTHS[prev.getMonth()], v1: (a * 100).toFixed(2), v2: sloL(slo), v3: Math.round(pct * 100), v4: fmt$(credit) }));
 }
 /** B2B buyers pay for a promise: each step up the SLA ladder raises paid conversion (enterprise procurement asks for SLAs). */
 export const slaSell = (p: Product) => (CATS[p.cat].b2b ? 1 + 0.08 * Math.max(0, SLOS.indexOf(sloOf(p) as never)) - (sloOf(p) ? 0 : 0.1) : 1);
@@ -117,6 +118,6 @@ function suggestOps(s: GameState, p: Product, h: number) {
   s.opsAsked = s.day;
   const platform = s.teams.find((t) => t.duties?.includes("ops")), team = platform?.id ?? s.teams.find((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id))?.id ?? s.teams[0]?.id ?? "";
   const sal = jobMarket(s, { lvl: 2, remote: "hybrid", role: "ops" }), who = engVoice(s);
-  feed(s, "decision", tr("{{who}}: we need someone on call for {{name}}", { who, name: p.name }), tr("{{why}}. An ops engineer watches the servers, restores service in minutes instead of hours and prevents outages as load grows.{{v1}} Market rate ≈ {{v2}}/month.", { why, v1: platform ? tr(" They'd join {{name}}, your Platform team.", { name: platform.name }) : tr(" With two or more, a Platform team (Team → Teams, Responsible for: Ops) covers every product."), v2: fmt$(sal) }),
-    [{ label: tr("Post a job: Ops engineer · {{v0}}/mo", { v0: fmt$(sal) }), action: { t: "postJob", role: "ops", lvl: 2, sal, remote: "hybrid", lang: "", chan: "board", team } as never }, { label: tr("Not now"), action: { t: "noop" } }]);
+  feed(s, "decision", feedMsg("{{who}}: we need someone on call for {{name}}", { who, name: p.name }), feedMsg("{{why}}. An ops engineer watches the servers, restores service in minutes instead of hours and prevents outages as load grows.{{v1}} Market rate ≈ {{v2}}/month.", { why, v1: platform ? feedMsg(" They'd join {{name}}, your Platform team.", { name: platform.name }) : feedMsg(" With two or more, a Platform team (Team → Teams, Responsible for: Ops) covers every product."), v2: fmt$(sal) }),
+    [{ label: feedMsg("Post a job: Ops engineer · {{v0}}/mo", { v0: fmt$(sal) }), action: { t: "postJob", role: "ops", lvl: 2, sal, remote: "hybrid", lang: "", chan: "board", team } as never }, { label: feedMsg("Not now"), action: { t: "noop" } }]);
 }

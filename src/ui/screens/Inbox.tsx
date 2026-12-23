@@ -1,3 +1,4 @@
+import { displayFeed } from "../../engine/feedText";
 import { tr } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
@@ -23,7 +24,7 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
 }
 
 export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; limit?: number }) {
-  const items = [...s.feed.filter((f) => f.choices && !f.done), ...s.feed.filter((f) => !(f.choices && !f.done))].slice(0, limit);
+  const items = [...s.feed.filter((f) => f.choices && !f.done), ...s.feed.filter((f) => !(f.choices && !f.done))].slice(0, limit).map(displayFeed);
   return <section className="stack" aria-label={tr("News")}>
     <div className="railh"><h3>{tr("Inbox")}</h3>{open ? <span className="badge">{tr("{{open}} to decide", { open })}</span> : null}</div>
     <div className="feed">{items.map((f) => <article key={f.id} className={"news " + (f.choices && !f.done ? "decision" : f.type)}>

@@ -1,3 +1,4 @@
+import { displayFeed } from "../../engine/feedText";
 import { tr } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
@@ -12,7 +13,7 @@ export function Mail({ s }: { s: GameState }) {
   const [f, setF] = useState<"all" | "unread" | "decide">("all"), [sel, setSel] = useState("");
   // [M120] folders: one category at a time, combined with All / Unread / To decide
   const [cat, setCat] = useState<MailCat | "">("");
-  const all = s.feed.filter((x) => x.mail).map((x) => (x.done && !x.read ? { ...x, read: true } : x));
+  const all = s.feed.filter((x) => x.mail).map(displayFeed).map((x) => (x.done && !x.read ? { ...x, read: true } : x));
   const decide = (x: (typeof all)[number]) => !!x.choices?.length && !x.done;
   const byF = all.filter((x) => f === "all" || (f === "unread" ? !x.read : decide(x)));
   const list = byF.filter((x) => !cat || mailCat(x) === cat);

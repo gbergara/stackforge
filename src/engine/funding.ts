@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { investorInterest } from "./eras";
 import { tr } from "../i18n/core";
 import { fmtK } from "./core";
@@ -105,7 +106,7 @@ export function pitch(s: GameState): string {
   const inv = Math.round((r.inv * clamp(0.6 + 0.4 * cl, 0.6, 1.4) * g.range(0.85, 1.15)) / 1e4) * 1e4;
   const pre = Math.round((Math.max(r.floor * clamp(cl, 0.4, 1.5), arr(s) * multiple(s)) * clamp(g.gauss(1, 0.12), 0.7, 1.4)) / 1e4) * 1e4;
   s.termSheet = { k: r.k, l: r.l, by, inv, pre, expires: s.day + 14, countered: false };
-  feed(s, "decision", tr("{{by}} sent a term sheet", { by }), tr("{{l}}: {{v1}} at {{v2}} pre-money, for {{v3}}% of the company. It expires in 14 days: Finance → Investors.", { l: r.l, v1: fmt$(inv), v2: fmt$(pre), v3: Math.round((100 * inv) / (pre + inv)) }));
+  feed(s, "decision", feedMsg("{{by}} sent a term sheet", { by }), feedMsg("{{l}}: {{v1}} at {{v2}} pre-money, for {{v3}}% of the company. It expires in 14 days: Finance → Investors.", { l: r.l, v1: fmt$(inv), v2: fmt$(pre), v3: Math.round((100 * inv) / (pre + inv)) }));
   return tr("{{by}} sent a term sheet.", { by });
 }
 const COLORS = ["#a98bff", "#5ad49a", "#ff8f6b", "#f2c94c", "#ff6b9e", "#8fb3ff", "#5fd3e6"];
@@ -127,12 +128,12 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
   financing(s, `Financing|${o.l}`, o.inv, `${o.by}: ${fmt$(o.inv)} at ${fmt$(o.pre)} pre-money`);
   s.termSheet = undefined;
   if (o.k === "ipo") listCompany(s, post, hqCountry(s));
-  feed(s, "good", `${o.l} closed`, tr("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", { v0: fmt$(o.inv), by: o.by, v2: ((100 * o.inv) / post).toFixed(1), v3: (s.cap[0].pct).toFixed(1) }));
+  feed(s, "good", `${o.l} closed`, feedMsg("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", { v0: fmt$(o.inv), by: o.by, v2: ((100 * o.inv) / post).toFixed(1), v3: (s.cap[0].pct).toFixed(1) }));
   return tr("{{l}} closed: +{{v1}}.", { l: o.l, v1: fmt$(o.inv) });
 }
 /** Term sheets expire. */
 export function fundingTick(s: GameState) {
-  if (s.termSheet && s.day >= s.termSheet.expires) { feed(s, "bad", tr("{{by}}'s term sheet expired", { by: s.termSheet.by }), tr("You can pitch again in 30 days.")); s.termSheet = undefined; s.pitchAfter = s.day + 30; }
+  if (s.termSheet && s.day >= s.termSheet.expires) { feed(s, "bad", feedMsg("{{by}}'s term sheet expired", { by: s.termSheet.by }), feedMsg("You can pitch again in 30 days.")); s.termSheet = undefined; s.pitchAfter = s.day + 30; }
 }
 
 /** [M120] Months until MRR reaches a target at the recent growth rate (compound, from the last 6 closed months). */

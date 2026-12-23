@@ -1,4 +1,4 @@
-import { tr } from "../i18n/core";
+import { feedMsg } from "../i18n/messages";
 import { isCLevel } from "./exec";
 import { logCareer } from "./people";
 import { perksMonthly } from "./gear";
@@ -151,13 +151,13 @@ export function corporateTax(s: GameState, yr: number) {
   if (profit <= 0) { s.taxLoss = -profit; return; }
   s.taxLoss = 0;
   const cc = hqCountry(s), c = countryOf(cc);
-  if (c.distributed?.(yr)) { feed(s, "", tr("No corporate tax in {{l}}", { l: c.l }), tr("{{v0}} profit in {{yr}}, kept in the company: Estonia taxes profits only when they're paid out.", { v0: fmt$(profit), yr })); return; }
+  if (c.distributed?.(yr)) { feed(s, "", feedMsg("No corporate tax in {{l}}", { l: c.l }), feedMsg("{{v0}} profit in {{yr}}, kept in the company: Estonia taxes profits only when they're paid out.", { v0: fmt$(profit), yr })); return; }
   let rate = citRate(cc, yr);
   if (cc === "ES" && yr >= 2013 && (s.profitYears ?? 0) < 2) rate = 0.15;
   s.profitYears = (s.profitYears ?? 0) + 1;
   const tax = Math.round(profit * rate);
   spend(s, "Taxes|Corporate tax", tax, `Corporate tax ${yr} (${c.l}, ${Math.round(rate * 100)}% of ${fmt$(profit)})`);
-  feed(s, "bad", tr("Corporate tax for {{yr}}: {{v1}}", { yr, v1: fmt$(tax) }), tr("{{v0}}% of {{v1}} profit, in {{l}}.", { v0: Math.round(rate * 100), v1: fmt$(profit), l: c.l }));
+  feed(s, "bad", feedMsg("Corporate tax for {{yr}}: {{v1}}", { yr, v1: fmt$(tax) }), feedMsg("{{v0}}% of {{v1}} profit, in {{l}}.", { v0: Math.round(rate * 100), v1: fmt$(profit), l: c.l }));
 }
 export function closeMonth(s: GameState): boolean {
   const d = dateOf(s);

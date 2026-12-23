@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
@@ -180,7 +181,7 @@ export function briefTick(s: GameState) {
       if (mgr) {
         const desk = ok.mode === "remote" || freeDesks(s, j) >= deskNeed(ok.mode) - 1e-9, budget = hiringCeiling(s, j) > 0;
         if (!desk || !budget) {
-          if (!b.held) { b.held = true; feed(s, "", tr("{{first}} is holding the {{v1}} hire", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), tr("{{name}} fits (skill about {{v1}}, {{v2}}/month), but {{v3}}. {{first}} will hire once that's sorted.", { name: ok.a.name, v1: Math.round(ok.est), v2: fmt$(ok.ask), v3: !desk ? tr("there's no free desk at {{v0}}: lease more desks or allow remote on the post", { v0: s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? tr("the office") }) : tr("{{v0}}'s salary budget is used up: raise it in Finance → Budget", { v0: s.teams.find((t) => t.id === j.team)?.name ?? tr("the team") }), first })); }
+          if (!b.held) { b.held = true; feed(s, "", feedMsg("{{first}} is holding the {{v1}} hire", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), feedMsg("{{name}} fits (skill about {{v1}}, {{v2}}/month), but {{v3}}. {{first}} will hire once that's sorted.", { name: ok.a.name, v1: Math.round(ok.est), v2: fmt$(ok.ask), v3: !desk ? feedMsg("there's no free desk at {{v0}}: lease more desks or allow remote on the post", { v0: s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? feedMsg("the office") }) : feedMsg("{{v0}}'s salary budget is used up: raise it in Finance → Budget", { v0: s.teams.find((t) => t.id === j.team)?.name ?? feedMsg("the team") }), first })); }
           break;
         }
         b.held = undefined;
@@ -194,16 +195,16 @@ export function briefTick(s: GameState) {
       if (msg === "") hired.push(`${ok.a.name} (skill ≈ ${Math.round(ok.est)}, ${fmt$(paid)}/mo)`);
       else if (msg) feed(s, "", `${first}: ${msg}`, "");
     }
-    if (hired.length) feed(s, "good", `${first} hired ${hired.length === 1 ? hired[0].split(" (")[0] : `${hired.length} people`}`, tr("For the {{v0}} job {{v1}}: {{v2}}. Bar: {{minSk}}, ceiling {{v4}}/month.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: mgr ? tr("(delegated hiring)") : tr("you handed over"), v2: hired.join(", "), minSk: b.minSk, v4: fmt$(b.maxSal) }));
+    if (hired.length) feed(s, "good", `${first} hired ${hired.length === 1 ? hired[0].split(" (")[0] : `${hired.length} people`}`, feedMsg("For the {{v0}} job {{v1}}: {{v2}}. Bar: {{minSk}}, ceiling {{v4}}/month.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: mgr ? feedMsg("(delegated hiring)") : feedMsg("you handed over"), v2: hired.join(", "), minSk: b.minSk, v4: fmt$(b.maxSal) }));
     for (const x of fit.filter((y) => y.ask > b.maxSal && !y.a.flagged && !mgr).slice(0, 1)) { // managers stay inside the ceiling
       x.a.flagged = true;
-      feed(s, "decision", tr("{{first}} asks about {{name}}", { first, name: x.a.name }), tr("Strong for the {{v0}} job: skill about {{v1}} by {{first}}'s read (your bar: {{minSk}}), but wants {{v4}}/month, above your maximum of {{v5}}.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: Math.round(x.est), first, minSk: b.minSk, v4: fmt$(x.ask), v5: fmt$(b.maxSal) }),
-        [{ label: tr("Offer {{v0}}, {{mode}}", { v0: fmt$(x.ask), mode: x.mode }), action: { t: "hire", job: j.id, app: x.a.id, salary: x.ask, mode: x.mode } }, { label: tr("No, stay within budget"), action: { t: "noop" } }]);
+      feed(s, "decision", feedMsg("{{first}} asks about {{name}}", { first, name: x.a.name }), feedMsg("Strong for the {{v0}} job: skill about {{v1}} by {{first}}'s read (your bar: {{minSk}}), but wants {{v4}}/month, above your maximum of {{v5}}.", { v0: postTitle(j.role, j.lvl, j.mgr), v1: Math.round(x.est), first, minSk: b.minSk, v4: fmt$(x.ask), v5: fmt$(b.maxSal) }),
+        [{ label: feedMsg("Offer {{v0}}, {{mode}}", { v0: fmt$(x.ask), mode: x.mode }), action: { t: "hire", job: j.id, app: x.a.id, salary: x.ask, mode: x.mode } }, { label: feedMsg("No, stay within budget"), action: { t: "noop" } }]);
     }
     if (!fit.length && !b.told && s.day - b.day > 45) {
       b.told = true;
       const best = seen.sort((x, y) => y.est - x.est)[0];
-      feed(s, "", tr("{{first}}: no match yet for {{v1}}", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), tr("{{length}} interviewed in {{v1}} days{{v2}}. Lower the bar, raise the salary, or wait.", { length: seen.length, v1: s.day - b.day, v2: best ? tr("; the strongest was about {{v0}} against your bar of {{minSk}}", { v0: Math.round(best.est), minSk: b.minSk }) : "" }));
+      feed(s, "", feedMsg("{{first}}: no match yet for {{v1}}", { first, v1: postTitle(j.role, j.lvl, j.mgr) }), feedMsg("{{length}} interviewed in {{v1}} days{{v2}}. Lower the bar, raise the salary, or wait.", { length: seen.length, v1: s.day - b.day, v2: best ? feedMsg("; the strongest was about {{v0}} against your bar of {{minSk}}", { v0: Math.round(best.est), minSk: b.minSk }) : "" }));
     }
   }
 }
@@ -254,7 +255,7 @@ export function inboundTick(s: GameState) {
       : r.pick(["Saw your products and wants to join.", "Heard about you from a client.", "Leaving a big company, wants a smaller one.", "Moving to Barcelona soon."]);
     const it: Inbound = { ...a, role, intern, exp: s.day + 21, arr: s.day, note };
     s.inbound.push(it);
-    feed(s, "", intern ? tr("{{name}} asked for an internship", { name: a.name }) : tr("{{name}} wants to work with you", { name: a.name }), tr("{{v0}} {{l}}, asks {{v2}}/month. See Team → Hiring.", { v0: intern ? tr("Intern") : LV[lvl], l: roleOf(role).l, v2: fmt$(a.ask) }));
+    feed(s, "", intern ? feedMsg("{{name}} asked for an internship", { name: a.name }) : feedMsg("{{name}} wants to work with you", { name: a.name }), feedMsg("{{v0}} {{l}}, asks {{v2}}/month. See Team → Hiring.", { v0: intern ? feedMsg("Intern") : LV[lvl], l: roleOf(role).l, v2: fmt$(a.ask) }));
   }
 }
 export function interviewInbound(s: GameState, id: string) {
@@ -285,7 +286,7 @@ export function hireInbound(s: GameState, id: string, team: string, salary?: num
   if (t && !cl) t.members.push(p.id);
   equipNewHire(s, p);
   s.inbound = s.inbound.filter((x) => x !== a);
-  feed(s, "good", a.back ? tr("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? tr("Six months to show what they can do. Watch how fast they learn.") : tr("Welcome aboard.{{v0}}", { v0: t ? "" : tr(" Put them on a team.") }));
+  feed(s, "good", a.back ? feedMsg("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? feedMsg("Six months to show what they can do. Watch how fast they learn.") : feedMsg("Welcome aboard.{{v0}}", { v0: t ? "" : feedMsg(" Put them on a team.") }));
   return "";
 }
 /** Internships end after six months with a decision. */
@@ -293,8 +294,8 @@ export function internTick(s: GameState) {
   for (const p of s.people) if (p.internUntil != null && s.day === p.internUntil) {
     const g = Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
     const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, (p.potential ?? 1)))) / 100) * 100;
-    feed(s, "decision", tr("{{name}}'s internship is over", { name: p.name }), tr("They gained {{v0}} skill points in six months (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month?", { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer) }),
-      [{ label: tr("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } }, { label: tr("Let them go"), action: { t: "letGo", id: p.id } }]);
+    feed(s, "decision", feedMsg("{{name}}'s internship is over", { name: p.name }), feedMsg("They gained {{v0}} skill points in six months (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month?", { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer) }),
+      [{ label: feedMsg("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } }, { label: feedMsg("Let them go"), action: { t: "letGo", id: p.id } }]);
   }
 }
 export function keepIntern(s: GameState, id: string, salary: number) {
@@ -306,7 +307,7 @@ export function keepIntern(s: GameState, id: string, salary: number) {
   logCareer(s, p, "intern", "Internship turned into a permanent job", wasI);
   p.hired = s.day - 90; // no second probation
   p.morale = Math.min(100, p.morale + 15);
-  feed(s, "good", tr("{{name}} accepted a permanent job", { name: p.name }), tr("From intern to employee."));
+  feed(s, "good", feedMsg("{{name}} accepted a permanent job", { name: p.name }), feedMsg("From intern to employee."));
 }
 
 export const defaultTp = (a: { techs: string[]; sk: Sk; tp?: Record<string, number> }) => a.tp ?? Object.fromEntries(a.techs.map((t, i) => [t, Math.round(Math.max(20, Math.max(...a.sk) * (i ? 0.75 : 0.95)))]));
@@ -402,7 +403,7 @@ export function makeOfferTo(s: GameState, jobId: string, appId: string, salary?:
   // [M119] a post for several people stays open until the last one is filled
   const left = (j0.count ?? 1) - 1;
   if (left > 0) { j0.count = left > 1 ? left : undefined; j0.apps = j0.apps.filter((x) => x !== a); } else s.jobs = s.jobs.filter((x) => x !== j0);
-  feed(s, "good", tr("{{name}} accepted your offer", { name: a.name }), tr("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? tr("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : tr("the company"), v2: LV[p.level], l: roleOf(j.role).l, v4: CNAME[a.cc], v5: MODE_L[j.remote], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : tr(" Put them on a team so they have work.") }));
+  feed(s, "good", feedMsg("{{name}} accepted your offer", { name: a.name }), feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : feedMsg("the company"), v2: LV[p.level], l: roleOf(j.role).l, v4: CNAME[a.cc], v5: MODE_L[j.remote], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : feedMsg(" Put them on a team so they have work.") }));
   return "";
 }
 export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;

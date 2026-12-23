@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { calDaysFor } from "./holidays";
 import { hqCountry } from "./ledger";
@@ -108,7 +109,7 @@ export function offerMarket(s: GameState) {
   for (let k = r.poisson(gigLambda(s) * f); k > 0 && s.offers.filter((o) => o.kind === "gig").length < 6; k--) { const o = makeOffer(s, "gig"); if (o) s.offers.push(o); }
   for (let k = r.poisson(projectLambda(s) * f); k > 0 && s.offers.filter((o) => o.kind === "project").length < 3; k--) {
     const o = makeOffer(s, "project");
-    if (o) { s.offers.push(o); feed(s, "", tr("{{client}} sent a request for proposal", { client: o.client }), tr("{{title}}: about {{d}} person-days, {{v2}}. See Client work.", { title: o.title, d: o.d, v2: fmt$(o.pay) })); }
+    if (o) { s.offers.push(o); feed(s, "", feedMsg("{{client}} sent a request for proposal", { client: o.client }), feedMsg("{{title}}: about {{d}} person-days, {{v2}}. See Client work.", { title: o.title, d: o.d, v2: fmt$(o.pay) })); }
   }
   // brand marketing slowly builds reputation, with diminishing returns
   if (s.today.brand > 0) repAdd(s, 0.04 * s.today.brand * (1 - s.rep / 120), "Brand marketing");
@@ -242,13 +243,13 @@ export function contractsTick(s: GameState) {
     if (c.tech) for (const t of c.tasks) for (const pid of new Set(t.who)) { const p = s.people.find((x) => x.id === pid); if (p && !p.techs.includes(c.tech) && r.chance(0.5)) p.techs.push(c.tech); }
     s.contracts = s.contracts.filter((x) => x !== c);
     releaseContract(s, c.id);
-    feed(s, "good", `Delivered: ${c.title}`, tr("{{client}} will pay {{v1}}{{v2}}{{v3}}.", { client: c.client, v1: fmt$(pay), v2: late ? tr(" ({{daysLate}} days late: −{{v1}}% penalty)", { daysLate, v1: Math.round(penPct * 100) }) : tr(" ({{took}} of {{dl}} days)", { took, dl: c.dl }), v3: c.net ? tr(", Net {{net}}", { net: c.net }) : "" }));
+    feed(s, "good", `Delivered: ${c.title}`, feedMsg("{{client}} will pay {{v1}}{{v2}}{{v3}}.", { client: c.client, v1: fmt$(pay), v2: late ? feedMsg(" ({{daysLate}} days late: −{{v1}}% penalty)", { daysLate, v1: Math.round(penPct * 100) }) : feedMsg(" ({{took}} of {{dl}} days)", { took, dl: c.dl }), v3: c.net ? feedMsg(", Net {{net}}", { net: c.net }) : "" }));
     maybeJobOffer(s, cl);
   }
   // overdue contracts: the client gets impatient
   for (const c of s.contracts.slice()) {
     const over = s.day - c.start - c.dl;
-    if (over === 1) feed(s, "bad", tr("{{title}} is late", { title: c.title }), tr("{{client}} expected it by now. The penalty clause costs {{v1}}% of the fee per day, up to {{v2}}%.", { client: c.client, v1: Math.round(penRate(c) * 100), v2: Math.round(PEN_CAP * 100) }));
+    if (over === 1) feed(s, "bad", feedMsg("{{title}} is late", { title: c.title }), feedMsg("{{client}} expected it by now. The penalty clause costs {{v1}}% of the fee per day, up to {{v2}}%.", { client: c.client, v1: Math.round(penRate(c) * 100), v2: Math.round(PEN_CAP * 100) }));
     // very late: the client walks away and pays half of what's been done
     if (over > Math.max(10, c.dl * 0.5)) {
       const pct = contractPct(c) / 100, pay = Math.round(c.pay * pct * 0.5);
@@ -257,7 +258,7 @@ export function contractsTick(s: GameState) {
       if (pay > c.paidDep) s.receivables.push({ id: uid(s, "inv"), client: c.client, title: c.title, amt: pay - c.paidDep, issued: s.day, due: s.day + 30, pays: s.day + 45, bad: false, note: tr("{{title}} · cancelled, partial payment", { title: c.title }) });
       const cl = s.clients[c.client]; if (cl) { cl.sat = Math.max(0, cl.sat - 40); cl.late++; }
       repAdd(s, -3, `${c.client} cancelled a late job`);
-      feed(s, "bad", `${c.client} cancelled ${c.title}`, tr("{{over}} days past the deadline. They'll pay half of the {{v1}}% that was done{{v2}}.", { over, v1: Math.round(pct * 100), v2: c.paidDep ? tr(", minus the deposit") : "" }));
+      feed(s, "bad", `${c.client} cancelled ${c.title}`, feedMsg("{{over}} days past the deadline. They'll pay half of the {{v1}}% that was done{{v2}}.", { over, v1: Math.round(pct * 100), v2: c.paidDep ? feedMsg(", minus the deposit") : "" }));
     }
   }
 }
@@ -288,18 +289,18 @@ export function receivablesTick(s: GameState) {
     if (inv.bad && over >= 120) {
       logTx(s, "Client work|Bad debts", 0, `Written off: ${inv.client} never paid ${fmt$(inv.amt)}`);
       if (c) { c.latePay++; c.sat = Math.max(0, c.sat - 20); }
-      feed(s, "bad", tr("{{client}} never paid", { client: inv.client }), tr("{{v0}} written off after 120 days. Next time, ask for money upfront.", { v0: fmt$(inv.amt) }));
+      feed(s, "bad", feedMsg("{{client}} never paid", { client: inv.client }), feedMsg("{{v0}} written off after 120 days. Next time, ask for money upfront.", { v0: fmt$(inv.amt) }));
       return false;
     }
     if (!inv.bad && s.day >= inv.pays) {
       earn(s, "Client work|Invoices", inv.amt, inv.note + (s.day > inv.due ? ` · paid ${s.day - inv.due} days late` : ""));
       if (s.day > inv.due && c) c.latePay++;
-      feed(s, s.day > inv.due ? "bad" : "good", s.day > inv.due ? tr("{{client}} paid {{v1}} days late", { client: inv.client, v1: s.day - inv.due }) : tr("{{client}} paid their invoice", { client: inv.client }), tr("{{v0}} for {{title}}.", { v0: fmt$(inv.amt), title: inv.title }));
+      feed(s, s.day > inv.due ? "bad" : "good", s.day > inv.due ? feedMsg("{{client}} paid {{v1}} days late", { client: inv.client, v1: s.day - inv.due }) : feedMsg("{{client}} paid their invoice", { client: inv.client }), feedMsg("{{v0}} for {{title}}.", { v0: fmt$(inv.amt), title: inv.title }));
       return false;
     }
     // collections: someone in finance chasing an overdue invoice brings payment forward
     if (over > 0 && !inv.bad && s.today.finance > 0 && rng(s).chance(Math.min(0.5, 0.12 * s.today.finance))) inv.pays = Math.min(inv.pays, s.day + 1);
-    if (over === 1) feed(s, "bad", tr("{{client}}'s invoice is overdue", { client: inv.client }), tr("{{v0}} was due yesterday.", { v0: fmt$(inv.amt) }));
+    if (over === 1) feed(s, "bad", feedMsg("{{client}}'s invoice is overdue", { client: inv.client }), feedMsg("{{v0}} was due yesterday.", { v0: fmt$(inv.amt) }));
     return true;
   });
 }
@@ -318,8 +319,8 @@ function maybeJobOffer(s: GameState, c: Client) {
   const me = founder(s), track = me.sk.indexOf(core(me)), raw = Math.min(4, levelIn(me.sk[track])), intern = raw < 0, lvl = Math.max(0, raw);
   const salary = Math.round((marketPay(lvl, year(s)) * priceLevel(s) * (intern ? 0.5 : 1) * payDraw(r, lvl) * (c.big ? 1.1 : 1)) / 50) * 50;
   s.jobOffer = { id: uid(s, "jo"), client: c.name, ctype: c.type, salary, expires: s.day + 10, sideShare: 0.15, lvl, intern, track, role: jobTitle(track, lvl, intern, year(s)) };
-  feed(s, "decision", tr("{{name}} wants to hire you full time", { name: c.name }), tr("They loved your work and offer a permanent job: {{v0}}, steady, no invoices to chase. You'd stop freelancing; your own products only get your evenings.", { v0: salaryStr(salary) }), [
-    { label: tr("Accept ({{v0}}/yr)", { v0: fmt$(salary * 12) }), action: { t: "acceptJob" } }, { label: tr("Ask for 15% more"), action: { t: "counterJob" } }, { label: tr("Decline"), action: { t: "declineJob" } },
+  feed(s, "decision", feedMsg("{{name}} wants to hire you full time", { name: c.name }), feedMsg("They loved your work and offer a permanent job: {{v0}}, steady, no invoices to chase. You'd stop freelancing; your own products only get your evenings.", { v0: salaryStr(salary) }), [
+    { label: feedMsg("Accept ({{v0}}/yr)", { v0: fmt$(salary * 12) }), action: { t: "acceptJob" } }, { label: feedMsg("Ask for 15% more"), action: { t: "counterJob" } }, { label: feedMsg("Decline"), action: { t: "declineJob" } },
   ], c.name);
 }
 const me0 = (s: GameState) => s.people.find((p) => p.founder)!;
@@ -336,7 +337,7 @@ export function acceptJob(s: GameState): string {
   s.jobOffer = null;
   s.offers = [];
   const me = founder(s), was = me.salary; me.salary = 0;
-  feed(s, "good", tr("You joined {{client}}", { client: o.client }), tr("Full time, {{v0}}, paid into your own account monthly. You stopped paying yourself from the business (was {{v1}}); change it on the Life screen. Your products get your evenings ({{v2}}% of your time). Quit any time from the Client work screen.", { v0: salaryStr(o.salary), v1: fmt$(was), v2: Math.round(o.sideShare * 100) }), undefined, o.client);
+  feed(s, "good", feedMsg("You joined {{client}}", { client: o.client }), feedMsg("Full time, {{v0}}, paid into your own account monthly. You stopped paying yourself from the business (was {{v1}}); change it on the Life screen. Your products get your evenings ({{v2}}% of your time). Quit any time from the Client work screen.", { v0: salaryStr(o.salary), v1: fmt$(was), v2: Math.round(o.sideShare * 100) }), undefined, o.client);
   return "";
 }
 export function counterJob(s: GameState): string {
@@ -344,9 +345,9 @@ export function counterJob(s: GameState): string {
   if (!o) return "";
   const r = rng(s);
   const c = s.clients[o.client];
-  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0))) { o.salary = Math.round((o.salary * 1.15) / 50) * 50; feed(s, "decision", tr("{{client}} agreed to {{v1}} a year", { client: o.client, v1: fmt$(o.salary * 12) }), tr("The offer stands for a few more days."), [{ label: tr("Accept ({{v0}}/mo)", { v0: fmt$(o.salary) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }], o.client); return tr("{{client}} agreed to {{v1}}.", { client: o.client, v1: fmt$(o.salary) }); }
+  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0))) { o.salary = Math.round((o.salary * 1.15) / 50) * 50; feed(s, "decision", feedMsg("{{client}} agreed to {{v1}} a year", { client: o.client, v1: fmt$(o.salary * 12) }), feedMsg("The offer stands for a few more days."), [{ label: feedMsg("Accept ({{v0}}/mo)", { v0: fmt$(o.salary) }), action: { t: "acceptJob" } }, { label: feedMsg("Decline"), action: { t: "declineJob" } }], o.client); return tr("{{client}} agreed to {{v1}}.", { client: o.client, v1: fmt$(o.salary) }); }
   if (r.chance(0.3)) { s.jobOffer = null; return tr("{{client}} withdrew the offer. They hired someone else.", { client: o.client }); }
-  feed(s, "decision", tr("{{client}} can't go higher", { client: o.client }), tr("{{v0}} is their best offer.", { v0: salaryStr(o.salary) }), [{ label: tr("Accept ({{v0}}/yr)", { v0: fmt$(o.salary * 12) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }], o.client);
+  feed(s, "decision", feedMsg("{{client}} can't go higher", { client: o.client }), feedMsg("{{v0}} is their best offer.", { v0: salaryStr(o.salary) }), [{ label: feedMsg("Accept ({{v0}}/yr)", { v0: fmt$(o.salary * 12) }), action: { t: "acceptJob" } }, { label: feedMsg("Decline"), action: { t: "declineJob" } }], o.client);
   return tr("{{client}} can't go higher.", { client: o.client });
 }
 export function quitJob(s: GameState) {
@@ -357,7 +358,7 @@ export function quitJob(s: GameState) {
   payday(s, true);
   s.employment = null;
   cvEnd(s, "Resigned");
-  feed(s, "", tr("You left {{client}}", { client: e.client }), tr("Back to being your own boss after {{v0}} months. Clients will start calling again.", { v0: Math.round((s.day - e.since) / 30) }), undefined, e.client);
+  feed(s, "", feedMsg("You left {{client}}", { client: e.client }), feedMsg("Back to being your own boss after {{v0}} months. Clients will start calling again.", { v0: Math.round((s.day - e.since) / 30) }), undefined, e.client);
 }
 export function employmentTick(s: GameState) {
   const e = s.employment;
@@ -365,9 +366,9 @@ export function employmentTick(s: GameState) {
     e.raiseAt += 365;
     e.reviews = (e.reviews ?? 0) + 1;
     e.salary = Math.round((e.salary * 1.03) / 10) * 10;
-    feed(s, "good", tr("{{client}} gave you a raise", { client: e.client }), `Now ${salaryStr(e.salary)}.`, undefined, e.client);
+    feed(s, "good", feedMsg("{{client}} gave you a raise", { client: e.client }), `Now ${salaryStr(e.salary)}.`, undefined, e.client);
   }
-  if (s.jobOffer && s.day > s.jobOffer.expires) { feed(s, "", tr("{{client}}'s job offer expired", { client: s.jobOffer.client }), tr("They found someone else."), undefined, s.jobOffer.client); s.jobOffer = null; }
+  if (s.jobOffer && s.day > s.jobOffer.expires) { feed(s, "", feedMsg("{{client}}'s job offer expired", { client: s.jobOffer.client }), feedMsg("They found someone else."), undefined, s.jobOffer.client); s.jobOffer = null; }
 }
 
 export function prospect(s: GameState): string {
@@ -504,12 +505,12 @@ export function autoClientsTick(s: GameState) {
   if (!pick.o) return;
   const o = pick.o, sp = salesLead(s)!, t = s.teams.find((x) => x.id === pick.team) ?? clientTeam(s)!;
   const notes = salesNegotiate(s, o.id, t.id, s.autoClients!.neg);
-  if (!s.offers.includes(o)) { feed(s, "", tr("{{client}} walked away", { client: o.client }), tr("{{v0}} pushed the price too far on {{title}}.", { v0: sp.name.split(" ")[0], title: o.title })); return; }
+  if (!s.offers.includes(o)) { feed(s, "", feedMsg("{{client}} walked away", { client: o.client }), feedMsg("{{v0}} pushed the price too far on {{title}}.", { v0: sp.name.split(" ")[0], title: o.title })); return; }
   // after negotiating: does it still fit the rules?
   const mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length, share = 1 / (mine + 1);
   if (gigPayFor(s, o) / Math.max(1, o.d) < s.autoClients!.minDay || offerEta(s, o, t.id, share) > o.dl) { o.skip = true; return; }
   const pay = gigPayFor(s, o);
   if (takeOffer(s, o.id, t.id, 1)) return;
   const c = s.contracts[s.contracts.length - 1]; if (c) c.auto = true;
-  feed(s, "good", `${sp.name.split(" ")[0]} signed ${o.client}`, tr("{{title}}: {{v1}} for about {{d}} person-days ({{v3}} a day), due in {{dl}} days. {{name}} is on it.{{v6}}\n\nThe sales autopilot took it: it fits your rules (at least {{v7}} a day, up to {{maxJobs}} jobs at once, on time without delaying other work). Change the rules on Client work.", { title: o.title, v1: fmt$(pay), d: o.d, v3: fmt$(Math.round(pay / o.d)), dl: o.dl, name: t.name, v6: notes.length ? tr("\n\nNegotiated: {{v0}}.", { v0: notes.join("; ") }) : "", v7: fmt$(s.autoClients!.minDay), maxJobs: s.autoClients!.maxJobs }));
+  feed(s, "good", `${sp.name.split(" ")[0]} signed ${o.client}`, feedMsg("{{title}}: {{v1}} for about {{d}} person-days ({{v3}} a day), due in {{dl}} days. {{name}} is on it.{{v6}}\n\nThe sales autopilot took it: it fits your rules (at least {{v7}} a day, up to {{maxJobs}} jobs at once, on time without delaying other work). Change the rules on Client work.", { title: o.title, v1: fmt$(pay), d: o.d, v3: fmt$(Math.round(pay / o.d)), dl: o.dl, name: t.name, v6: notes.length ? feedMsg("\n\nNegotiated: {{v0}}.", { v0: notes.join("; ") }) : "", v7: fmt$(s.autoClients!.minDay), maxJobs: s.autoClients!.maxJobs }));
 }

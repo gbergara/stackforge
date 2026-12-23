@@ -1,3 +1,4 @@
+import { displayFeed } from "../engine/feedText";
 import { tr, perLang } from "../i18n";
 import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
@@ -94,8 +95,9 @@ function Top({ s, openPal, openRep, openInbox, openMenu, inboxN }: { s: GameStat
 /** A decision that just arrived pops up like a game event, wherever you are. */
 function EventPop({ s }: { s: GameState }) {
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
-  const f = s.feed.find((x) => x.choices && !x.done && !seen.has(x.id) && s.day - x.day < 10);
-  if (!f) return null;
+  const item = s.feed.find((x) => x.choices && !x.done && !seen.has(x.id) && s.day - x.day < 10);
+  if (!item) return null;
+  const f = displayFeed(item);
   return <div className="eventpop" role="dialog" aria-label={f.title}>
     <div className="row between"><span className="eyebrow">{t("Decision")} · {shortDate(s, f.day)}</span><button className="btn sm ghost" aria-label={t("Later")} onClick={() => setSeen(new Set(seen).add(f.id))}>{t("Later")}</button></div>
     <b>{f.title}</b><p style={{ whiteSpace: "pre-line" }}>{f.text}</p>

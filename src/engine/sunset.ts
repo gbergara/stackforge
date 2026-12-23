@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M76] The end of a product: sell it to a buyer, or shut it down.
 import type { GameState, Product } from "./types";
@@ -35,7 +36,7 @@ export function acceptSale(s: GameState, id: string, price: number): string {
   if (!p) return "";
   earn(s, "Other income|Product sale", price, `Sold ${p.name}`);
   remove(s, p);
-  feed(s, "good", tr("You sold {{name}}", { name: p.name }), tr("{{v0}} paid into the business account. Its team is free for other work.", { v0: fmt$(price) }));
+  feed(s, "good", feedMsg("You sold {{name}}", { name: p.name }), feedMsg("{{v0}} paid into the business account. Its team is free for other work.", { v0: fmt$(price) }));
   return tr("Sold {{name}} for {{v1}}.", { name: p.name, v1: fmt$(price) });
 }
 function remove(s: GameState, p: Product) {
@@ -51,13 +52,13 @@ export function sunsetTick(s: GameState) {
   for (const p of [...s.products]) {
     if (p.closing) {
       p.users *= 0.95; p.paying *= 0.95; p.mrr = Math.round(p.mrr * 0.95);
-      if (s.day >= p.closing) { remove(s, p); feed(s, "", tr("{{name}} is offline", { name: p.name }), tr("Hosting has stopped and its team is free for other work.")); }
+      if (s.day >= p.closing) { remove(s, p); feed(s, "", feedMsg("{{name}} is offline", { name: p.name }), feedMsg("Hosting has stopped and its team is free for other work.")); }
     } else if (p.sale && s.day >= p.sale) {
       p.sale = undefined;
       const r = rng(s), price = Math.round((saleValue(s, p) * r.range(0.75, 1.2)) / 1000) * 1000;
       const buyer = r.pick(["a bigger rival", "a private equity fund", "a solo founder", "an agency", "a company in the same market"]);
-      feed(s, "decision", tr("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }), tr("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", { v0: buyer[0].toUpperCase() + buyer.slice(1), name: p.name, v2: fmt$(price), v3: p.mrr ? tr("{{v0}}× its yearly revenue", { v0: (price / (p.mrr * 12)).toFixed(1) }) : tr("{{v0}} a user", { v0: fmt$(price / Math.max(1, p.users)) }) }),
-        [{ label: tr("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } }, { label: tr("Keep it"), action: { t: "noop" } }]);
+      feed(s, "decision", feedMsg("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }), feedMsg("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", { v0: buyer[0].toUpperCase() + buyer.slice(1), name: p.name, v2: fmt$(price), v3: p.mrr ? feedMsg("{{v0}}× its yearly revenue", { v0: (price / (p.mrr * 12)).toFixed(1) }) : feedMsg("{{v0}} a user", { v0: fmt$(price / Math.max(1, p.users)) }) }),
+        [{ label: feedMsg("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } }, { label: feedMsg("Keep it"), action: { t: "noop" } }]);
     }
   }
 }

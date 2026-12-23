@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M114] Buying companies. A rolling market of companies for sale near your size (and, once you're big, ranked firms
 // open to offers). Price = revenue × the era's software EV/Sales × a growth factor × a control premium of ≈30%
@@ -82,8 +83,8 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
   (s.subs ??= []).push({ id: `sub${s.day}${d.id.slice(-4)}`, name: d.name, cc: d.cc, what: d.what, rev: d.rev, margin: d.margin, heads: d.heads, products: d.products, since: s.day, paid: d.price, g: d.g, earned: 0 });
   w.deals = w.deals!.filter((x) => x !== d);
   if (d.firm) { const f = w.firms.find((x) => x.id === d.firm); if (f) { f.gone = s.day; f.fate = `bought by ${s.company.name}`; } }
-  if (merge && d.heads <= MERGE_MAX) { const sub = s.subs!.at(-1)!; feed(s, "good", tr("You bought {{name}}", { name: d.name }), tr("{{v0}} for {{what}}.", { v0: fmt$(d.price), what: d.what })); return mergeSub(s, sub.id); }
-  feed(s, "good", tr("You bought {{name}}", { name: d.name }), tr("{{v0}} for {{what}}: {{v2}} a year in revenue, {{heads}} people, {{products}} product{{v5}}. {{v6}} The first year carries integration costs.", { v0: fmt$(d.price), what: d.what, v2: fmtRev(d.rev), heads: d.heads, products: d.products, v5: d.products === 1 ? "" : "s", v6: d.dd ? tr("Margin {{v0}}% (checked).", { v0: Math.round(d.margin * 100) }) : tr("You'll find out the real margin in the first months.") }));
+  if (merge && d.heads <= MERGE_MAX) { const sub = s.subs!.at(-1)!; feed(s, "good", feedMsg("You bought {{name}}", { name: d.name }), feedMsg("{{v0}} for {{what}}.", { v0: fmt$(d.price), what: d.what })); return mergeSub(s, sub.id); }
+  feed(s, "good", feedMsg("You bought {{name}}", { name: d.name }), feedMsg("{{v0}} for {{what}}: {{v2}} a year in revenue, {{heads}} people, {{products}} product{{v5}}. {{v6}} The first year carries integration costs.", { v0: fmt$(d.price), what: d.what, v2: fmtRev(d.rev), heads: d.heads, products: d.products, v5: d.products === 1 ? "" : "s", v6: d.dd ? feedMsg("Margin {{v0}}% (checked).", { v0: Math.round(d.margin * 100) }) : feedMsg("You'll find out the real margin in the first months.") }));
   return "";
 }
 export function sellSub(s: GameState, id: string): string {
@@ -91,7 +92,7 @@ export function sellSub(s: GameState, id: string): string {
   const v = Math.round(worth(s, x.rev, x.g, x.margin) * 0.9 / 1000) * 1000; // a buyer's discount, no control premium for you
   earn(s, "Asset sales|" + x.name, v, "sold a subsidiary");
   s.subs = s.subs!.filter((y) => y !== x);
-  feed(s, "", tr("You sold {{name}}", { name: x.name }), tr("{{v0}} (you paid {{v1}}).", { v0: fmt$(v), v1: fmt$(x.paid) }));
+  feed(s, "", feedMsg("You sold {{name}}", { name: x.name }), feedMsg("{{v0}} (you paid {{v1}}).", { v0: fmt$(v), v1: fmt$(x.paid) }));
   return "";
 }
 export const subValue = (s: GameState, x: Sub) => worth(s, x.rev, x.g, x.margin);
@@ -162,6 +163,6 @@ export function mergeSub(s: GameState, id: string): string {
   }
   s.teams.push(team);
   s.subs = s.subs!.filter((v) => v !== x);
-  feed(s, "good", tr("{{name}} is now part of {{v1}}", { name: x.name, v1: s.company?.name ?? tr("the company") }), tr("{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.", { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name, cc: x.cc }));
+  feed(s, "good", feedMsg("{{name}} is now part of {{v1}}", { name: x.name, v1: s.company?.name ?? feedMsg("the company") }), feedMsg("{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.", { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name, cc: x.cc }));
   return "";
 }

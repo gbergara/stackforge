@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import { profitStreak } from "./ledger";
@@ -260,18 +261,18 @@ export function execQuarter(s: GameState) {
     for (const o of okrs) { const p = s.people.find((x) => x.id === o.who); if (!p || p.founder) continue;
       const w = p.role === "ceo" ? [0, 0.05, 0.45, 0.5] : roleOf(p.role).w, k = w.indexOf(Math.max(...w)), g = 0.03 * (0.5 + (o.score ?? 0)) * (100 - p.sk[k]);
       p.sk[k] = Math.min(100, p.sk[k] + g); const e = (p.gains["Quarterly reviews"] = p.gains["Quarterly reviews"] || [0, 0, 0, 0]); e[k] += g; }
-    feed(s, avg >= 0.7 ? "good" : avg >= 0.4 ? "" : "bad", tr("{{q}} review: {{v1}}% of the plan done", { q: e.q, v1: Math.round(avg * 100) }), okrs.map((o) => `${o.title}: ${Math.round((o.score ?? 0) * 100)}% (${fmtOkr(o, o.end ?? 0)})`).join(" · ") + (e.strategy?.misread ? ` In hindsight the focus was off: the numbers called for "${e.strategy.misread}", not "${e.strategy.title}".` : ""));
+    feed(s, avg >= 0.7 ? "good" : avg >= 0.4 ? "" : "bad", feedMsg("{{q}} review: {{v1}}% of the plan done", { q: e.q, v1: Math.round(avg * 100) }), okrs.map((o) => `${o.title}: ${Math.round((o.score ?? 0) * 100)}% (${fmtOkr(o, o.end ?? 0)})`).join(" · ") + (e.strategy?.misread ? ` In hindsight the focus was off: the numbers called for "${e.strategy.misread}", not "${e.strategy.title}".` : ""));
     if (e.strategy?.misread) e.hist[0].misread = `${e.strategy.title} → should have been ${e.strategy.misread}`;
   }
   if (e && !e.held && e.props.length) for (const x of execs(s)) x.morale = Math.max(0, x.morale - 2); // the meeting never happened: nobody heard them
   if (!hasExecTeam(s)) { s.exec = e ? { ...e, props: [], picked: [], held: false, q: qOf(s), day: s.day } : undefined; return; }
   const props = proposals(s), ceo = ceoOf(s), strategy = ceo ? strategyOf(s) : e?.strategy;
-  if (ceo && e?.strategy && strategy && e.strategy.focus !== strategy.focus) feed(s, "", tr("{{v0}} (CEO): new focus, {{v1}}", { v0: ceo.name.split(" ")[0], v1: strategy.title.toLowerCase() }), strategy.why);
+  if (ceo && e?.strategy && strategy && e.strategy.focus !== strategy.focus) feed(s, "", feedMsg("{{v0}} (CEO): new focus, {{v1}}", { v0: ceo.name.split(" ")[0], v1: strategy.title.toLowerCase() }), strategy.why);
   s.exec = { q: qOf(s), day: s.day, props, picked: [], held: false, hist: e?.hist ?? [], strategy: ceo ? strategy : undefined, delegate: e?.delegate };
   const rec = recommended(props, s.exec.strategy);
   if (ceo && s.exec.delegate) { ceoRuns(s, rec); return; }
-  feed(s, "decision", tr("{{v0}} executive meeting", { v0: qOf(s) }), tr("{{v0}} bring {{length}} proposals. Pick up to three for the quarter (Company → Leadership). Recommended:\n\n{{v2}}", { v0: [...execs(s).map((x) => `${x.name.split(" ")[0]} (${seatOf(x)})`), ...(mySeat(s) && mySeat(s) !== "exec" ? ["you"] : [])].join(", "), length: props.length, v2: planText(s, rec) }),
-    [{ label: tr("Approve the top three: {{v0}}", { v0: rec.map((o) => o.title).join("; ") }), action: { t: "execPick", ids: rec.map((o) => o.id) } as never }, { label: tr("I'll choose myself"), action: { t: "noop" } as never }]);
+  feed(s, "decision", feedMsg("{{v0}} executive meeting", { v0: qOf(s) }), feedMsg("{{v0}} bring {{length}} proposals. Pick up to three for the quarter (Company → Leadership). Recommended:\n\n{{v2}}", { v0: [...execs(s).map((x) => `${x.name.split(" ")[0]} (${seatOf(x)})`), ...(mySeat(s) && mySeat(s) !== "exec" ? ["you"] : [])].join(", "), length: props.length, v2: planText(s, rec) }),
+    [{ label: feedMsg("Approve the top three: {{v0}}", { v0: rec.map((o) => o.title).join("; ") }), action: { t: "execPick", ids: rec.map((o) => o.id) } as never }, { label: feedMsg("I'll choose myself"), action: { t: "noop" } as never }]);
 }
 /** One per executive first, the CEO's last: three in all. */
 export function recommended(props: Okr[], st?: Strategy) {
@@ -307,8 +308,8 @@ export function ceoRuns(s: GameState, rec: Okr[]) {
   execPick(s, rec.map((o) => o.id));
   void 0;
   const { done, failed } = ceoWork(s, rec);
-  feed(s, "decision", tr("{{q}} plan approved by {{v1}} (CEO)", { q: s.exec.q, v1: ceo.name.split(" ")[0] }), tr("Focus: {{v0}}.\n\n{{v1}}{{v2}}{{v3}}", { v0: s.exec.strategy?.title ?? "growth", v1: planText(s, rec), v2: done.length ? tr("\n\nDone already: {{v0}}.", { v0: done.join(", ") }) : "", v3: failed.length ? tr("\nDidn't get done: {{v0}} (still on the plan; you can do it yourself).", { v0: failed.join(", ") }) : "" }),
-    [{ label: tr("Got it"), action: { t: "noop" } as never }]);
+  feed(s, "decision", feedMsg("{{q}} plan approved by {{v1}} (CEO)", { q: s.exec.q, v1: ceo.name.split(" ")[0] }), feedMsg("Focus: {{v0}}.\n\n{{v1}}{{v2}}{{v3}}", { v0: s.exec.strategy?.title ?? "growth", v1: planText(s, rec), v2: done.length ? feedMsg("\n\nDone already: {{v0}}.", { v0: done.join(", ") }) : "", v3: failed.length ? feedMsg("\nDidn't get done: {{v0}} (still on the plan; you can do it yourself).", { v0: failed.join(", ") }) : "" }),
+    [{ label: feedMsg("Got it"), action: { t: "noop" } as never }]);
 }
 /** [M117] The CEO works through the plan's steps it may take on its own; some fail (skill). */
 /** [M118] The plan as mail text: each goal, its steps, and who does each one. */
@@ -407,7 +408,7 @@ export function reconcileGoals(s: GameState): string[] {
 export function replan(s: GameState): string {
   const e = s.exec; if (!e || !e.props.length) return tr("No goals to plan yet.");
   const changed = reconcileGoals(s);
-  if (changed.length) feed(s, "", tr("Plan re-checked against today's numbers"), changed.join(". ") + ".");
+  if (changed.length) feed(s, "", feedMsg("Plan re-checked against today's numbers"), changed.join(". ") + ".");
   for (const o of e.props) {
     if (o.end != null) continue;
     const old = new Map((o.steps ?? []).map((x) => [x.key, x])), fresh = planFor(s, o);
@@ -424,7 +425,7 @@ export function execMonth(s: GameState) {
   refreshPlans(s);
   if (!e.held || e.day === s.day) return;
   const { by, failed } = leadersWork(s, e.props.filter((o) => e.picked.includes(o.id)));
-  if (by.size || failed.length) feed(s, by.size ? "good" : "", tr("The executive team worked on the plan"), `${[...by.entries()].map(([w, l]) => `${w}: ${l.join(", ")}.`).join(" ")}${failed.length ? ` Didn't get done: ${failed.join(", ")} (still on the plan; you can do it yourself).` : ""}`);
+  if (by.size || failed.length) feed(s, by.size ? "good" : "", feedMsg("The executive team worked on the plan"), `${[...by.entries()].map(([w, l]) => `${w}: ${l.join(", ")}.`).join(" ")}${failed.length ? ` Didn't get done: ${failed.join(", ")} (still on the plan; you can do it yourself).` : ""}`);
 }
 const FAILS = ["got stuck waiting on someone's sign-off", "slipped behind other fires this week", "was started, then dropped", "was handed to someone who never followed up"];
 /** Inverse of the standard normal CDF (Acklam's rational approximation). */
@@ -442,7 +443,7 @@ export const setCeoAct = (f: (s: GameState, a: Action) => string) => { ceoAct = 
 export function ceoArrives(s: GameState) {
   const ceo = ceoOf(s); if (!ceo) return;
   s.exec ??= { q: qOf(s), day: s.day, props: [], picked: [], held: false, hist: [] };
-  if (!s.exec.strategy) { s.exec.strategy = strategyOf(s); feed(s, "", tr("{{v0}} (CEO): the strategy", { v0: ceo.name.split(" ")[0] }), tr("{{title}}. {{why}} The executive meeting is ready (Company → Leadership).", { title: s.exec.strategy.title, why: s.exec.strategy.why })); }
+  if (!s.exec.strategy) { s.exec.strategy = strategyOf(s); feed(s, "", feedMsg("{{v0}} (CEO): the strategy", { v0: ceo.name.split(" ")[0] }), feedMsg("{{title}}. {{why}} The executive meeting is ready (Company → Leadership).", { title: s.exec.strategy.title, why: s.exec.strategy.why })); }
   if (!s.exec.held) { s.exec.q = qOf(s); s.exec.day = s.day; s.exec.props = proposals(s); s.exec.picked = []; if (s.exec.delegate) ceoRuns(s, recommended(s.exec.props, s.exec.strategy)); }
 }
 
@@ -733,7 +734,7 @@ export function fixHeadsPlans(s: GameState) {
     { const cur = s.exec.props.filter((o) => s.exec!.picked.includes(o.id)).map((o) => o.title), before = s.jobs.length;
       s.jobs = s.jobs.filter((j) => !j.src?.startsWith("Grow the team to") || cur.some((t) => j.src!.startsWith(t)));
       if (s.jobs.length < before) ch.push(`closed ${before - s.jobs.length} posts left over from earlier quarters' headcount goals`); }
-    if (ch.length) { feed(s, "", tr("Plan re-checked against today's numbers"), ch.join(". ") + "."); for (const o of s.exec.props) if (o.end == null && (o.kind === "heads" || !(o.steps ?? []).length)) o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)]; }
+    if (ch.length) { feed(s, "", feedMsg("Plan re-checked against today's numbers"), ch.join(". ") + "."); for (const o of s.exec.props) if (o.end == null && (o.kind === "heads" || !(o.steps ?? []).length)) o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)]; }
     return;
   }
   for (const o of s.exec?.props ?? []) {

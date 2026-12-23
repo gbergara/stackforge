@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M125] Estate agents. You pick an agency (each with its own terms) and give it a brief; after a few days it
 // brings a shortlist. Models:
@@ -131,8 +132,8 @@ export function runSearch(s: GameState, b: Brief) {
   }
   b.done = true; b.found = pick.map((l) => l.id);
   const where = b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc;
-  feed(s, pick.length ? "good" : "", pick.length ? tr("{{name}} found {{length}} {{v2}} in {{where}}", { name: ag.name, length: pick.length, v2: pick.length === 1 ? "match" : "matches", where }) : tr("{{name}} found nothing in {{where}}", { name: ag.name, where }),
-    pick.length ? tr("They screened {{length}} places; {{v1}} met your limits. The shortlist is in {{v2}} for 30 days, marked with their name.", { length: cands.length, v1: ok.length, v2: b.kind === "home" ? tr("Personal → Home → Market") : tr("Company → Offices → Market") }) : tr("They screened {{length}} places and none met your limits ({{v1}} of {{v2}}). Loosen the budget, size or condition, and try again.", { length: cands.length, v1: ok.length, v2: cands.length }));
+  feed(s, pick.length ? "good" : "", pick.length ? feedMsg("{{name}} found {{length}} {{v2}} in {{where}}", { name: ag.name, length: pick.length, v2: pick.length === 1 ? "match" : "matches", where }) : feedMsg("{{name}} found nothing in {{where}}", { name: ag.name, where }),
+    pick.length ? feedMsg("They screened {{length}} places; {{v1}} met your limits. The shortlist is in {{v2}} for 30 days, marked with their name.", { length: cands.length, v1: ok.length, v2: b.kind === "home" ? feedMsg("Personal → Home → Market") : feedMsg("Company → Offices → Market") }) : feedMsg("They screened {{length}} places and none met your limits ({{v1}} of {{v2}}). Loosen the budget, size or condition, and try again.", { length: cands.length, v1: ok.length, v2: cands.length }));
 }
 function discount(l: HomeListing | OfficeListing, kind: AgKind, d: number) {
   if (kind === "home") { const h = l as HomeListing; if (h.sale) h.f *= 1 - d; else h.fr *= 1 - d * 0.6; }

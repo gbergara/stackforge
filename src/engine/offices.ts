@@ -1,3 +1,4 @@
+import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { hasEntity } from "./ledger";
 import { CNAME } from "./data/people";
@@ -53,7 +54,7 @@ export function moveInFirst(s: GameState, o: Office) {
     if (p.founder || officeCap(s, o) - desksUsed(s, o) >= -1e-9) continue;
     p.mode = "remote"; (p.log ??= []).push({ d: s.day, k: "mode", t: "Now works remote (no desk for them yet)", sal: p.salary }); left.push(p.name);
   }
-  if (left.length) feed(s, "", tr("{{length}} {{v1}} working from home", { length: left.length, v1: left.length === 1 ? tr("person keeps") : tr("people keep") }), tr("{{name}} has room for {{v1}}. {{v2}}{{v3}} work remote until you have desks for them (their card → Works).", { name: o.name, v1: officeCap(s, o), v2: left.slice(0, 6).join(", "), v3: left.length > 6 ? tr(" and {{v0}} more", { v0: left.length - 6 }) : "" }));
+  if (left.length) feed(s, "", feedMsg("{{length}} {{v1}} working from home", { length: left.length, v1: left.length === 1 ? feedMsg("person keeps") : feedMsg("people keep") }), feedMsg("{{name}} has room for {{v1}}. {{v2}}{{v3}} work remote until you have desks for them (their card → Works).", { name: o.name, v1: officeCap(s, o), v2: left.slice(0, 6).join(", "), v3: left.length > 6 ? feedMsg(" and {{v0}} more", { v0: left.length - 6 }) : "" }));
 }
 /** The office for a new hire: the one asked for if it has room, then HQ, then any office with room. */
 export function seatFor(s: GameState, mode: string | undefined, want?: string): string | undefined {
@@ -130,13 +131,13 @@ export function officeTick(s: GameState) {
       const rentY = marketLetRent(s, l as unknown as Office) * 12;
       l.deal = { est: d.est, who: d.who, yield: rentY / Math.max(1, l.price * 1.1) };
       s.officeMarket.push(l);
-      feed(s, "good", tr("{{who}} found a property deal in {{l}}", { who: d.who, l: cityById(l.city).l }), tr("{{name}}: {{v1}}, about {{v2}}% under market by {{who}}'s estimate (an estate or forced sale). Let out, it would yield ≈{{v4}}% a year gross. Company → Offices → Listings.", { name: l.name, v1: fmt$(l.price), v2: Math.round(d.est * 100), who: d.who, v4: (l.deal.yield * 100).toFixed(1) }));
+      feed(s, "good", feedMsg("{{who}} found a property deal in {{l}}", { who: d.who, l: cityById(l.city).l }), feedMsg("{{name}}: {{v1}}, about {{v2}}% under market by {{who}}'s estimate (an estate or forced sale). Let out, it would yield ≈{{v4}}% a year gross. Company → Offices → Listings.", { name: l.name, v1: fmt$(l.price), v2: Math.round(d.est * 100), who: d.who, v4: (l.deal.yield * 100).toFixed(1) }));
     }
   }
   for (const o of s.offices) {
-    if (o.renoUntil && s.day === o.renoUntil) { feed(s, "good", tr("{{name}}: renovation finished", { name: o.name }), tr("Condition {{v0}}/100 ({{l}}). The team has its office back.", { v0: Math.round(o.cond), l: condOf(o.cond).l })); }
+    if (o.renoUntil && s.day === o.renoUntil) { feed(s, "good", feedMsg("{{name}}: renovation finished", { name: o.name }), feedMsg("Condition {{v0}}/100 ({{l}}). The team has its office back.", { v0: Math.round(o.cond), l: condOf(o.cond).l })); }
     if (s.day % 30 === 0) o.cond = Math.max(10, o.cond - 0.25); // wear: ≈3 points a year
-    if (o.sublet && s.day >= o.sublet.until) { feed(s, "", tr("{{who}} moved out", { who: o.sublet.who }), o.sublet.whole ? tr("{{name}} is empty again: move people in, re-let it, or sell.", { name: o.name }) : tr("{{desks}} desks at {{name}} are free again.", { desks: o.sublet.desks, name: o.name })); o.sublet = undefined; }
+    if (o.sublet && s.day >= o.sublet.until) { feed(s, "", feedMsg("{{who}} moved out", { who: o.sublet.who }), o.sublet.whole ? feedMsg("{{name}} is empty again: move people in, re-let it, or sell.", { name: o.name }) : feedMsg("{{desks}} desks at {{name}} are free again.", { desks: o.sublet.desks, name: o.name })); o.sublet = undefined; }
     if (o.letting && whyCantLet(s, o)) o.letting = undefined; // someone moved in or it became HQ
     // [M90] a whole office listed for rent: tenants arrive with a weekly hazard that falls steeply when you ask above market
     if (o.letting && (!o.sublet || o.sublet.flex) && s.day % 7 === 5 && !s.feed.some((f) => f.choices && !f.done && f.choices.some((c) => c.action.t === "letOffice" && (c.action as { id: string }).id === o.id))) {
@@ -144,8 +145,8 @@ export function officeTick(s: GameState) {
       if (r.chance(1 / letWaitWeeks(s, o, o.letting.ask))) {
         const rent = Math.round((o.letting.ask * r.range(0.9, 1)) / 50) * 50, years = o.own ? r.pick([3, 3, 5, 5, 10]) : r.pick([1, 2, 2, 3]);
         const tn = tenantFor(r, cityById(o.city).cc, true), who = tn.name;
-        feed(s, "decision", tr("{{who}} wants to rent {{name}}", { who, name: o.name }), tr("{{name}} ({{kind}}) offers {{v2}} a month (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.", { name: tn.name, kind: tn.kind, v2: fmt$(rent), v3: fmt$(o.letting.ask), v4: fmt$(mk), years, v6: o.own ? "lease" : tr("sublease (your landlord agrees)"), v7: o.own ? tr("You keep paying the mortgage, property tax and upkeep.") : tr("You keep paying your own rent of {{v0}}.", { v0: fmt$(o.rent) }), v8: Math.round((s.day - o.letting.since) / 7) }),
-          [{ label: tr("Sign · {{v0}}/mo for {{years}} years", { v0: fmt$(rent), years }), action: { t: "letOffice", id: o.id, who, rent, years, kind: tn.kind } }, { label: tr("Keep looking"), action: { t: "noop" } }]);
+        feed(s, "decision", feedMsg("{{who}} wants to rent {{name}}", { who, name: o.name }), feedMsg("{{name}} ({{kind}}) offers {{v2}} a month (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.", { name: tn.name, kind: tn.kind, v2: fmt$(rent), v3: fmt$(o.letting.ask), v4: fmt$(mk), years, v6: o.own ? "lease" : feedMsg("sublease (your landlord agrees)"), v7: o.own ? feedMsg("You keep paying the mortgage, property tax and upkeep.") : feedMsg("You keep paying your own rent of {{v0}}.", { v0: fmt$(o.rent) }), v8: Math.round((s.day - o.letting.since) / 7) }),
+          [{ label: feedMsg("Sign · {{v0}}/mo for {{years}} years", { v0: fmt$(rent), years }), action: { t: "letOffice", id: o.id, who, rent, years, kind: tn.kind } }, { label: feedMsg("Keep looking"), action: { t: "noop" } }]);
       }
     }
     // the accountant watches empty offices: after a month they bring it up, then every quarter
@@ -156,8 +157,8 @@ export function officeTick(s: GameState) {
       if (cap) {
         o.idleAsked = s.day;
         const mk = marketLetRent(s, o), adv = suggestAsk(s, o, mk, (x) => letWaitWeeks(s, o, x))!, cost = officeMonthly(s, o), wk = Math.round(letWaitWeeks(s, o, adv.ask));
-        feed(s, "decision", tr("{{who}}: {{name}} has been empty for {{v2}} weeks", { who, name: o.name, v2: Math.round((s.day - o.idleSince) / 7) }), tr("It costs {{v0}} a month and nobody works there. {{who}} suggests letting it {{v2}}at {{v3}} a month (market ≈ {{v4}}; a tenant in ≈{{wk}} weeks){{v6}}.", { v0: fmt$(cost), who, v2: o.own ? "" : tr("as a sublease "), v3: fmt$(adv.ask), v4: fmt$(mk), wk, v6: o.own ? tr(", or selling it for about {{v0}} after the mortgage", { v0: fmt$(Math.round(o.value * 0.95 - (o.loan?.bal ?? 0))) }) : tr(", or giving it up") }),
-          [{ label: tr("List it at {{v0}}", { v0: fmt$(adv.ask) }), action: { t: "listForRent", id: o.id, ask: adv.ask } }, { label: o.own ? tr("Sell it") : tr("Give it up"), action: { t: "leaveOffice", id: o.id } as never }, { label: tr("Keep it empty"), action: { t: "noop" } }]);
+        feed(s, "decision", feedMsg("{{who}}: {{name}} has been empty for {{v2}} weeks", { who, name: o.name, v2: Math.round((s.day - o.idleSince) / 7) }), feedMsg("It costs {{v0}} a month and nobody works there. {{who}} suggests letting it {{v2}}at {{v3}} a month (market ≈ {{v4}}; a tenant in ≈{{wk}} weeks){{v6}}.", { v0: fmt$(cost), who, v2: o.own ? "" : feedMsg("as a sublease "), v3: fmt$(adv.ask), v4: fmt$(mk), wk, v6: o.own ? feedMsg(", or selling it for about {{v0}} after the mortgage", { v0: fmt$(Math.round(o.value * 0.95 - (o.loan?.bal ?? 0))) }) : feedMsg(", or giving it up") }),
+          [{ label: feedMsg("List it at {{v0}}", { v0: fmt$(adv.ask) }), action: { t: "listForRent", id: o.id, ask: adv.ask } }, { label: o.own ? feedMsg("Sell it") : feedMsg("Give it up"), action: { t: "leaveOffice", id: o.id } as never }, { label: feedMsg("Keep it empty"), action: { t: "noop" } }]);
       }
     }
     // [M58] tenants: Poisson arrivals, more when you have spare desks in a decent office
@@ -167,8 +168,8 @@ export function officeTick(s: GameState) {
       const flex = !!o.letting; // listed for a long-term tenant: desks only month to month, a little cheaper
       const rent = Math.round((desks * deskRent(s, o.city) * r.range(0.55, 0.85) * (flex ? 0.85 : 1)) / 10) * 10, months = flex ? 36 : r.pick([6, 12, 24]);
       const tn = tenantFor(r, cityById(o.city).cc, false), who = tn.name;
-      feed(s, "decision", tr("{{who}} wants to sublet {{desks}} desks", { who, desks }), flex ? tr("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.", { who, kind: tn.kind, v2: fmt$(rent), desks, name: o.name }) : tr("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, for {{months}} months.", { who, kind: tn.kind, v2: fmt$(rent), desks, name: o.name, months }),
-        [{ label: tr("Accept · {{v0}}/mo{{v1}}", { v0: fmt$(rent), v1: flex ? tr(", month to month") : "" }), action: { t: "sublet", office: o.id, who, desks, rent, months, kind: tn.kind, flex } }, { label: tr("No thanks"), action: { t: "noop" } }]);
+      feed(s, "decision", feedMsg("{{who}} wants to sublet {{desks}} desks", { who, desks }), flex ? feedMsg("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.", { who, kind: tn.kind, v2: fmt$(rent), desks, name: o.name }) : feedMsg("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, for {{months}} months.", { who, kind: tn.kind, v2: fmt$(rent), desks, name: o.name, months }),
+        [{ label: feedMsg("Accept · {{v0}}/mo{{v1}}", { v0: fmt$(rent), v1: flex ? feedMsg(", month to month") : "" }), action: { t: "sublet", office: o.id, who, desks, rent, months, kind: tn.kind, flex } }, { label: feedMsg("No thanks"), action: { t: "noop" } }]);
     }
   }
 }
@@ -212,9 +213,11 @@ export function listForRent(s: GameState, id: string, ask: number): string {
   return tr("{{name}} listed at {{v1}} a month (market ≈ {{v2}}). {{v3}}", { name: o.name, v1: fmt$(o.letting.ask), v2: fmt$(mk), v3: r > 1.15 ? tr("That's well above market: expect a long wait.") : r < 0.9 ? tr("Below market: it should go quickly.") : tr("Typically a tenant within 2–3 months.") });
 }
 /** Once an office has a tenant, every other pending offer for it (whole office or desks) is declined at once. */
-export function declineOfficeOffers(s: GameState, id: string, why: string) {
+export function declineOfficeOffers(s: GameState, id: string, why: FeedText) {
   for (const f of s.feed) if (f.choices && !f.done && f.choices.some((c) => (c.action.t === "letOffice" && (c.action as { id: string }).id === id) || (c.action.t === "sublet" && (c.action as { office: string }).office === id))) {
-    f.done = true; f.expired = true; f.read = true; f.text += ` — Declined: ${why}.`;
+    f.done = true; f.expired = true; f.read = true;
+    f.textMsg = feedMsg("{{message}} — Declined: {{why}}.", { message: f.textMsg ?? f.text, why });
+    f.text = renderMessage(f.textMsg);
   }
 }
 export function letOffice(s: GameState, id: string, who: string, rent: number, years: number, kind?: string): string {
@@ -226,8 +229,8 @@ export function letOffice(s: GameState, id: string, who: string, rent: number, y
   o.letting = undefined;
   const flex = o.sublet?.flex ? o.sublet : undefined; // month-to-month desk tenants leave, as agreed
   o.sublet = { who, desks: o.desks, rent, until: s.day + Math.round(years * 365), whole: true, kind, since: s.day };
-  if (flex) feed(s, "", tr("{{who}} moved out", { who: flex.who }), tr("They rented desks at {{name}} month to month while you looked for a tenant. {{who}} takes the whole office now.", { name: o.name, who }));
-  declineOfficeOffers(s, id, `${o.name} is let whole to ${who}`);
+  if (flex) feed(s, "", feedMsg("{{who}} moved out", { who: flex.who }), feedMsg("They rented desks at {{name}} month to month while you looked for a tenant. {{who}} takes the whole office now.", { name: o.name, who }));
+  declineOfficeOffers(s, id, feedMsg("{{office}} is let whole to {{who}}", { office: o.name, who }));
   return tr("{{who}} rents {{name}}: +{{v2}} a month for {{years}} years.", { who, name: o.name, v2: fmt$(rent), years });
 }
 /** End a sublet. Breaking a whole-office lease early costs three months' rent. */
@@ -288,7 +291,7 @@ export function buyOffice(s: GameState, id: string, down = 0.4, years = 15): str
   s.officeMarket = s.officeMarket.filter((x) => x !== l);
   if (s.offices.length === 1) { s.hq = o.id; moveInFirst(s, o); }
   syncLayout(s);
-  feed(s, "good", tr("You bought {{name}}", { name: o.name }), m.loan ? tr("{{v0}}: {{v1}}% down and a {{v2}} loan at {{v3}}% over {{years}} years, {{v5}} a month.", { v0: fmt$(l.price), v1: Math.round(m.down * 100), v2: fmt$(m.loan), v3: (m.rate * 100).toFixed(1), years, v5: fmt$(m.pay) }) : tr("{{v0}}, paid in cash.", { v0: fmt$(l.price) }));
+  feed(s, "good", feedMsg("You bought {{name}}", { name: o.name }), m.loan ? feedMsg("{{v0}}: {{v1}}% down and a {{v2}} loan at {{v3}}% over {{years}} years, {{v5}} a month.", { v0: fmt$(l.price), v1: Math.round(m.down * 100), v2: fmt$(m.loan), v3: (m.rate * 100).toFixed(1), years, v5: fmt$(m.pay) }) : feedMsg("{{v0}}, paid in cash.", { v0: fmt$(l.price) }));
   return tr("{{name}} is the company's.{{v1}}", { name: o.name, v1: ensureEntity(s, cityById(o.city).cc) });
 }
 /** Month end: office mortgages amortise; property values follow the market. */
@@ -299,7 +302,7 @@ export function officeMonthEnd(s: GameState) {
     if (!o.own) continue;
     o.value = officeValue(s, o).value;
     const L = o.loan;
-    if (L) { const i = (L.bal * L.rate) / 12; L.left--; L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i)); if (L.bal <= 0) { o.loan = null; feed(s, "good", tr("{{name}} is paid off", { name: o.name }), tr("No more office mortgage.")); } }
+    if (L) { const i = (L.bal * L.rate) / 12; L.left--; L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i)); if (L.bal <= 0) { o.loan = null; feed(s, "good", feedMsg("{{name}} is paid off", { name: o.name }), feedMsg("No more office mortgage.")); } }
   }
 }
 export function leaveOffice(s: GameState, id: string): string {
@@ -353,7 +356,7 @@ export function sublet(s: GameState, id: string, who: string, desks: number, ren
   if (o.sublet) return tr("{{name}} already has a tenant ({{who}}).", { name: o.name, who: o.sublet.who });
   if (officeCap(s, o) - desksUsed(s, o) < desks) return tr("You no longer have that many spare desks.");
   o.sublet = { who, desks, rent, until: s.day + Math.round(months * 30.4), kind, since: s.day, flex: flex || undefined };
-  if (!flex) declineOfficeOffers(s, id, `${who} took the spare desks`);
+  if (!flex) declineOfficeOffers(s, id, feedMsg("{{who}} took the spare desks", { who }));
   return tr("{{who}} moves in: +{{v1}} a month.{{v2}}", { who, v1: fmt$(rent), v2: flex ? tr(" Month to month: they leave when a long-term tenant signs, and the search goes on.") : "" });
 }
 /** Coworking: rent more or fewer desks, month to month. */

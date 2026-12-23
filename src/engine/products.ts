@@ -1,6 +1,6 @@
+import { feedMsg } from "../i18n/messages";
 import { industryEra } from "./eras";
 import { fmt$ } from "./core";
-import { tr } from "../i18n/core";
 import { bugMul } from "./research";
 import { availability, reliabilityDay, slaMonth, slaSell } from "./reliability";
 import { rivalPressure, seedRivals } from "./rivals";
@@ -121,8 +121,8 @@ function shipFeature(s: GameState, p: Product, pts: number) {
     p.rsum = 3.5 * 20;
     p.votes = 20;
     p.rating = 3.5;
-    feed(s, "good", tr("{{name}} is in public beta", { name: p.name }), tr("The MVP is done. Early users are trying it for free. Launch 1.0 from the Products screen when you're ready to charge."));
-  } else feed(s, "good", `${p.name} shipped ${f.name}`, p.stage === "dev" ? tr("One step closer to the beta.") : tr("Now {{v0}}. Users notice new features; tech debt rose a little.", { v0: verStr(p) }));
+    feed(s, "good", feedMsg("{{name}} is in public beta", { name: p.name }), feedMsg("The MVP is done. Early users are trying it for free. Launch 1.0 from the Products screen when you're ready to charge."));
+  } else feed(s, "good", `${p.name} shipped ${f.name}`, p.stage === "dev" ? feedMsg("One step closer to the beta.") : feedMsg("Now {{v0}}. Users notice new features; tech debt rose a little.", { v0: verStr(p) }));
   const nx = nextFeature(p);
   if (nx) startFeature(s, p, nx);
   else p.tasks = null;
@@ -135,7 +135,7 @@ export function launch(s: GameState, p: Product) {
   p.ver = [1, 0, 0];
   p.users = Math.round(p.users * 1.3);
   repAdd(s, 2, `Launched ${p.name} 1.0`);
-  feed(s, "good", tr("{{name}} 1.0 is live", { name: p.name }), tr("Paying users from today. {{note}}", { note: MODELS[p.model].note }));
+  feed(s, "good", feedMsg("{{name}} 1.0 is live", { name: p.name }), feedMsg("Paying users from today. {{note}}", { note: MODELS[p.model].note }));
   pressReview(s, p);
 }
 
@@ -153,7 +153,7 @@ export function pressReview(s: GameState, p: Product) {
   p.press = { day: s.day, outlet, score, boost: (score - 5.5) * 0.12, quote };
   if (score < 5) { p.rsum += 2 * 10; p.votes += 10; } // a few angry one-star readers
   repAdd(s, (score - 6) * 0.8, `${outlet} gave ${p.name} ${score}/10`);
-  feed(s, score >= 6.5 ? "good" : score < 5 ? "bad" : "", tr("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }), `“${quote}”`);
+  feed(s, score >= 6.5 ? "good" : score < 5 ? "bad" : "", feedMsg("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }), `“${quote}”`);
 }
 export const pressBoost = (s: GameState, p: Product) => (p.press ? 1 + p.press.boost * Math.max(0, 1 - (s.day - p.press.day) / 30) : 1);
 
@@ -226,7 +226,7 @@ export function productDay(s: GameState, p: Product) {
     p.lastNews = s.day;
     const q = r.pick(["“I've been waiting a week for an answer. Cancelling.”", "“Does anyone at this company read email?”", "“Great product, zero support.”", "“Reported a bug a month ago. Nothing.”"]);
     repAdd(s, -0.5, `Public complaints about ${p.name} support`);
-    feed(s, "bad", tr("Customers of {{name}} are complaining", { name: p.name }), tr("{{q}} About {{v1}} tickets are unanswered (about {{v2}} days' wait). Churn is up and the rating is slipping. Hire support, or give someone time for it.", { q, v1: Math.round(p.fx.backlog), v2: Math.round(W) }));
+    feed(s, "bad", feedMsg("Customers of {{name}} are complaining", { name: p.name }), feedMsg("{{q}} About {{v1}} tickets are unanswered (about {{v2}} days' wait). Churn is up and the rating is slipping. Hire support, or give someone time for it.", { q, v1: Math.round(p.fx.backlog), v2: Math.round(W) }));
   }
 
   // [M23] latent defects surface with usage (Goel–Okumoto)
@@ -270,7 +270,7 @@ export function productDay(s: GameState, p: Product) {
     const existing = p.features.filter((f) => f.status === "todo");
     if (pool.length && r.chance(0.6)) {
       p.features.push({ id: uid(s, "ft"), name: r.pick(pool), status: "todo", origin: "request", votes: Math.round(5 + p.users * 0.01) });
-      if (p.features.filter((f) => f.origin === "request").length === 1) feed(s, "", tr("Users of {{name}} want more", { name: p.name }), tr("The first feature request came in. Requests pile up in the backlog; the most-wanted one is built next unless you choose."));
+      if (p.features.filter((f) => f.origin === "request").length === 1) feed(s, "", feedMsg("Users of {{name}} want more", { name: p.name }), feedMsg("The first feature request came in. Requests pile up in the backlog; the most-wanted one is built next unless you choose."));
     } else if (!pool.length && existing.length < 3) {
       // [M75] the list of obvious requests runs out, but users always want existing features better: a new version of one.
       // Diminishing returns (Lehman's laws of software evolution: continuing growth, at a declining rate): arrivals slow as versions pile up.
@@ -314,11 +314,11 @@ export function productDay(s: GameState, p: Product) {
         const seats = Math.round(r.lognormal(25, 0.6));
         p.bonusMrr += seats * p.price * 0.8;
         p.users += seats;
-        feed(s, "good", tr("Sales closed a deal for {{name}}", { name: p.name }), tr("{{seats}} seats at a 20% volume discount: +€{{v1}}/month.", { seats, v1: Math.round(seats * p.price * 0.8) }));
+        feed(s, "good", feedMsg("Sales closed a deal for {{name}}", { name: p.name }), feedMsg("{{seats}} seats at a 20% volume discount: +€{{v1}}/month.", { seats, v1: Math.round(seats * p.price * 0.8) }));
       } else {
         const v = Math.round(r.lognormal(1500, 0.5) * (1 + p.users / 50000));
         earn(s, "Sponsorships|" + p.name, v, "Sponsorship deal");
-        feed(s, "good", tr("Sales sold a sponsorship on {{name}}", { name: p.name }), tr("A one-off {{v0}}.", { v0: fmt$(v) }));
+        feed(s, "good", feedMsg("Sales sold a sponsorship on {{name}}", { name: p.name }), feedMsg("A one-off {{v0}}.", { v0: fmt$(v) }));
       }
     }
     p.bonusMrr *= 1 - cat.churn * churnMul / 30; // enterprise accounts churn too

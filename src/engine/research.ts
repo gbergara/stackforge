@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M103] Research: your engineers study a technology before you bet a product on it.
 //  - which: any stack option from 2000 on, once it exists (historical years in data/tech.ts);
@@ -98,7 +99,7 @@ export function researchDay(s: GameState, p: Person, frac = 1): number {
     const nx = rdNext(s);
     const fresh = yearFrac(s) - t.o.yr < 3;
     const users = s.products.filter((p) => p.stack[t.g] === t.o.v).map((p) => p.name);
-    feed(s, "good", tr("Research complete: {{l}}", { l: t.o.l }), `${purposeOf(t)}\n\nWhat you get: every feature built on ${t.o.l} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it${fresh ? ". You're ahead of most companies: it's barely out" : ""}. ${users.length ? `It helps ${users.join(", ")} right away.` : "None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it)."} Pick the next technology on the Research screen.` + (nx ? `\n\nNext up: ${nx.o.l}.` : R.auto === false ? "\n\nNothing queued: pick the next one on the Research screen, or turn on automatic picks." : "\n\nNothing left to research for now."));
+    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), `${purposeOf(t)}\n\nWhat you get: every feature built on ${t.o.l} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it${fresh ? ". You're ahead of most companies: it's barely out" : ""}. ${users.length ? `It helps ${users.join(", ")} right away.` : "None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it)."} Pick the next technology on the Research screen.` + (nx ? `\n\nNext up: ${nx.o.l}.` : R.auto === false ? "\n\nNothing queued: pick the next one on the Research screen, or turn on automatic picks." : "\n\nNothing left to research for now."));
   }
   return pts;
 }

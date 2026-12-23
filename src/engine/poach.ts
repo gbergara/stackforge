@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { delegatedPoach } from "./leadership";
 // [M87] Competing offers. Good people paid low in their range get approached by recruiters, more so in hot markets.
@@ -29,7 +30,7 @@ export function poachTick(s: GameState) {
       p.notice = s.day + 14; p.leftFor = by;
       logCareer(s, p, "notice", `Took an offer from ${by}`);
       closePoachMsgs(s, p.id);
-      feed(s, "bad", tr("{{name}} accepted {{by}}'s offer", { name: p.name, by }), tr("Nobody answered, so they took it. They leave in 14 days."));
+      feed(s, "bad", feedMsg("{{name}} accepted {{by}}'s offer", { name: p.name, by }), feedMsg("Nobody answered, so they took it. They leave in 14 days."));
     }
   }
   if (s.day % 30 !== 21 || !s.company) return;
@@ -41,8 +42,8 @@ export function poachTick(s: GameState) {
     const by = r.pick(RIVALS), half = Math.round((p.salary + sal) / 2 / 50) * 50;
     p.poach = { sal, by, until: s.day + 7 };
     if (delegatedPoach(s, p, (x) => poachAcceptP(p, x), (x) => answerPoach(s, p.id, x))) continue;
-    feed(s, "decision", `${by} wants ${firstName(p)}`, tr("{{v0}}. {{by}} offered {{v2}} a month (+{{v3}}%); you pay {{v4}}, the market median is {{v5}}. They'll decide within 7 days. Replacing them costs about {{v6}} in hiring and lost output.", { v0: titleOf(p), by, v2: fmt$(sal), v3: Math.round((sal / p.salary - 1) * 100), v4: fmt$(p.salary), v5: fmt$(med), v6: fmt$(p.salary * 12 * 0.2) }),
-      [{ label: tr("Match {{v0}}", { v0: fmt$(sal) }), action: { t: "poach", id: p.id, sal } }, { label: tr("Meet halfway {{v0}} ({{v1}}%)", { v0: fmt$(half), v1: Math.round(poachAcceptP(p, half) * 100) }), action: { t: "poach", id: p.id, sal: half } }, { label: tr("Let them go"), action: { t: "poach", id: p.id, sal: 0 } }]);
+    feed(s, "decision", `${by} wants ${firstName(p)}`, feedMsg("{{v0}}. {{by}} offered {{v2}} a month (+{{v3}}%); you pay {{v4}}, the market median is {{v5}}. They'll decide within 7 days. Replacing them costs about {{v6}} in hiring and lost output.", { v0: titleOf(p), by, v2: fmt$(sal), v3: Math.round((sal / p.salary - 1) * 100), v4: fmt$(p.salary), v5: fmt$(med), v6: fmt$(p.salary * 12 * 0.2) }),
+      [{ label: feedMsg("Match {{v0}}", { v0: fmt$(sal) }), action: { t: "poach", id: p.id, sal } }, { label: feedMsg("Meet halfway {{v0}} ({{v1}}%)", { v0: fmt$(half), v1: Math.round(poachAcceptP(p, half) * 100) }), action: { t: "poach", id: p.id, sal: half } }, { label: feedMsg("Let them go"), action: { t: "poach", id: p.id, sal: 0 } }]);
   }
 }
 /** Chance they stay for a counter of `sal`: logistic in the share of the gap closed, lower if morale is low. */

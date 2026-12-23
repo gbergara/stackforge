@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 /**
  * [M120] Organizations: groups of teams that share one duty (Engineering builds, Support answers, Growth sells and
@@ -111,7 +112,7 @@ export function orgsTick(s: GameState) {
     const o = (s.orgs ?? []).find((x) => x.director && orgFits(x, t)); if (!o) continue;
     o.teams.push(t.id); applyOrg(s, o);
     const d = s.people.find((p) => p.id === o.director);
-    feed(s, "", tr("{{v0}} brought {{name}} into {{v2}}", { v0: d?.name.split(" ")[0] ?? tr("The director"), name: t.name, v2: o.name }), tr("It was outside any organization. {{name}} now shares its work with the other teams. To keep a team out, remove it from the organization in Team → Organization.", { name: o.name }));
+    feed(s, "", feedMsg("{{v0}} brought {{name}} into {{v2}}", { v0: d?.name.split(" ")[0] ?? feedMsg("The director"), name: t.name, v2: o.name }), feedMsg("It was outside any organization. {{name}} now shares its work with the other teams. To keep a team out, remove it from the organization in Team → Organization.", { name: o.name }));
   }
   for (const o of s.orgs ?? []) {
     o.teams = o.teams.filter((id) => s.teams.some((t) => t.id === id));
@@ -120,7 +121,7 @@ export function orgsTick(s: GameState) {
     if (!o.director && o.teams.length >= 2 && s.day % 7 === 0) {
       const busy = new Set((s.orgs ?? []).map((x) => x.director).filter(Boolean));
       const d = directorsFor(s, o).filter((p) => !busy.has(p.id)).sort((a, b) => (a.role === "ceo" ? 1 : 0) - (b.role === "ceo" ? 1 : 0) || (b.lead ?? 0) - (a.lead ?? 0))[0];
-      if (d) { o.director = d.id; feed(s, "good", tr("{{name}} now directs {{v1}}", { name: d.name, v1: o.name }), tr("They share out the work weekly, move people where it's needed monthly and name the teams. Change it in Team → Teams.")); }
+      if (d) { o.director = d.id; feed(s, "good", feedMsg("{{name}} now directs {{v1}}", { name: d.name, v1: o.name }), feedMsg("They share out the work weekly, move people where it's needed monthly and name the teams. Change it in Team → Teams.")); }
     }
     const every = o.director ? 7 : 30;
     if (o.sig !== sigOf(s, o) || s.day - (o.day ?? -999) >= every) applyOrg(s, o);
@@ -158,7 +159,7 @@ export function staffOrg(s: GameState, o: Org): string[] {
     logCareer(s, p, "team", `Moved to ${hi.name} from ${lo.name} by ${dir?.name ?? "the director"}`);
     out.push(`${p.name} → ${hi.name}`); hi.assign = undefined; lo.assign = undefined;
   }
-  if (out.length) { applyOrg(s, o); feed(s, "", tr("{{name}}: {{v1}} moved people where the work is", { name: o.name, v1: dir?.name.split(" ")[0] ?? tr("the director") }), tr("{{v0}}. Each team's headcount follows its share of the work.", { v0: out.join(", ") })); }
+  if (out.length) { applyOrg(s, o); feed(s, "", feedMsg("{{name}}: {{v1}} moved people where the work is", { name: o.name, v1: dir?.name.split(" ")[0] ?? feedMsg("the director") }), feedMsg("{{v0}}. Each team's headcount follows its share of the work.", { v0: out.join(", ") })); }
   return out;
 }
 
@@ -206,7 +207,7 @@ export function autoOrgs(s: GameState): string {
     if (!o.director) { const busy = new Set((s.orgs ?? []).map((x) => x.director).filter(Boolean)); const d = directorsFor(s, o).filter((p) => !busy.has(p.id)).sort((a, b) => (a.role === "ceo" ? 1 : 0) - (b.role === "ceo" ? 1 : 0) || (b.lead ?? 0) - (a.lead ?? 0))[0]; if (d) o.director = d.id; }
     applyOrg(s, o); made.push(`${o.name}: ${ts.map((t) => t.name).join(", ")}${o.director ? ` (director ${s.people.find((p) => p.id === o.director)?.name})` : ""}`);
   }
-  if (made.length) feed(s, "good", tr("Organizations set up"), tr("{{v0}}. Each splits its work among its teams by workload; you no longer add products to these teams by hand.", { v0: made.join(". ") }));
+  if (made.length) feed(s, "good", feedMsg("Organizations set up"), feedMsg("{{v0}}. Each splits its work among its teams by workload; you no longer add products to these teams by hand.", { v0: made.join(". ") }));
   return made.length ? "" : tr("No teams left to group.");
 }
 
@@ -222,7 +223,7 @@ export function nameTeams(s: GameState, o: Org): string[] {
     base = base.slice(0, 30); let n = base, i = 2; while (used.has(n)) n = `${base.slice(0, 27)} ${i++}`;
     used.add(n); if (t.name !== n) { done.push(`${t.name} → ${n}`); t.name = n; }
   }
-  if (done.length) feed(s, "", tr("{{name}}: teams renamed after their work", { name: o.name }), tr("{{v0}}. Rename one yourself and it keeps your name.", { v0: done.join(", ") }));
+  if (done.length) feed(s, "", feedMsg("{{name}}: teams renamed after their work", { name: o.name }), feedMsg("{{v0}}. Rename one yourself and it keeps your name.", { v0: done.join(", ") }));
   return done;
 }
 

@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { demand } from "./macro";
 // Loans, credit scoring and lending decisions.
@@ -88,7 +89,7 @@ export function applyLoan(s: GameState, lid: string, amt: number, term: number):
   const r = rng(s);
   const app: LoanApp = { id: uid(s, "la"), lid, amt, term, day: s.day, decide: s.day + L.days[0] + r.int(0, L.days[1] - L.days[0]), p: q.p, apr: q.apr };
   s.loanApps.push(app);
-  feed(s, "", tr("Loan application sent to {{n}}", { n: L.n }), tr("{{v0}} over {{term}} months. They usually answer within {{v2}} day{{v3}}.", { v0: fmt$(amt), term, v2: L.days[1], v3: L.days[1] === 1 ? "" : "s" }));
+  feed(s, "", feedMsg("Loan application sent to {{n}}", { n: L.n }), feedMsg("{{v0}} over {{term}} months. They usually answer within {{v2}} day{{v3}}.", { v0: fmt$(amt), term, v2: L.days[1], v3: L.days[1] === 1 ? "" : "s" }));
   if (app.decide <= s.day) loanTick(s); // a card balance is decided on the spot
   return "";
 }
@@ -105,8 +106,8 @@ export function loanTick(s: GameState) {
       s.loans.push({ id: uid(s, "ln"), lid: L.id, lender: L.n, kind: L.kind, P: a.amt, bal: a.amt, apr: a.apr, term: a.term, left: a.term, grace: L.grace || 0, pmt, start: s.day, missed: 0 });
       financing(s, "Financing|Loan from " + L.n, a.amt, `${L.kind}: ${fmt$(a.amt)} at ${a.apr.toFixed(2)}% over ${a.term} months`);
       if (L.fee) spend(s, "Finance|Loan fees", Math.round(a.amt * L.fee), `${L.n}: arrangement fee ${(L.fee * 100).toFixed(1)}%`);
-      feed(s, "good", tr("{{n}} approved your loan", { n: L.n }), tr("{{v0}} is in your account. Payments of about {{v1}} are taken on the 1st of each month.", { v0: fmt$(a.amt), v1: fmt$(pmt) }));
-    } else feed(s, "bad", tr("{{n}} declined your loan", { n: L.n }), tr("Their risk team said no. Your credit score (Altman Z'' {{v0}}) {{v1}}.", { v0: c.z.toFixed(2), v1: c.z < 1.1 ? tr("is in the distress zone") : tr("could be stronger") }));
+      feed(s, "good", feedMsg("{{n}} approved your loan", { n: L.n }), feedMsg("{{v0}} is in your account. Payments of about {{v1}} are taken on the 1st of each month.", { v0: fmt$(a.amt), v1: fmt$(pmt) }));
+    } else feed(s, "bad", feedMsg("{{n}} declined your loan", { n: L.n }), feedMsg("Their risk team said no. Your credit score (Altman Z'' {{v0}}) {{v1}}.", { v0: c.z.toFixed(2), v1: c.z < 1.1 ? feedMsg("is in the distress zone") : feedMsg("could be stronger") }));
   }
 }
 
@@ -129,16 +130,16 @@ export function loanPayments(s: GameState) {
       l.missed++;
       const fee = Math.round(pay * 0.05);
       spend(s, "Finance|Late fees", fee, `${l.lender}: missed payment`);
-      feed(s, "bad", tr("Missed a loan payment to {{lender}}", { lender: l.lender }), tr("Not enough cash for {{v0}}. Late fee {{v1}}. {{v2}}", { v0: fmt$(pay), v1: fmt$(fee), v2: 3 - l.missed > 0 ? tr("{{v0}} more and the loan defaults.", { v0: 3 - l.missed }) : "" }));
+      feed(s, "bad", feedMsg("Missed a loan payment to {{lender}}", { lender: l.lender }), feedMsg("Not enough cash for {{v0}}. Late fee {{v1}}. {{v2}}", { v0: fmt$(pay), v1: fmt$(fee), v2: 3 - l.missed > 0 ? feedMsg("{{v0}} more and the loan defaults.", { v0: 3 - l.missed }) : "" }));
       if (l.missed >= 3) {
         s.creditBan = s.day + 365;
         repAdd(s, -10, `Defaulted on a loan from ${l.lender}`);
-        feed(s, "bad", tr("Your loan from {{lender}} defaulted", { lender: l.lender }), tr("They've passed it to collections. No lender will talk to you until {{v0}}.", { v0: dateStr(s, s.creditBan) }));
+        feed(s, "bad", feedMsg("Your loan from {{lender}} defaulted", { lender: l.lender }), feedMsg("They've passed it to collections. No lender will talk to you until {{v0}}.", { v0: dateStr(s, s.creditBan) }));
         l.missed = 0;
       }
     }
   }
-  s.loans = s.loans.filter((l) => { if (l.bal < 1) { feed(s, "good", tr("Loan from {{lender}} paid off", { lender: l.lender }), tr("One less monthly payment.")); return false; } return true; });
+  s.loans = s.loans.filter((l) => { if (l.bal < 1) { feed(s, "good", feedMsg("Loan from {{lender}} paid off", { lender: l.lender }), feedMsg("One less monthly payment.")); return false; } return true; });
 }
 export function repayLoan(s: GameState, id: string): string {
   const l = s.loans.find((x) => x.id === id);
