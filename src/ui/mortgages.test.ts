@@ -27,7 +27,10 @@ const flat = (city: string, bank?: string): Property =>
 describe("[#111] mortgages", () => {
   it("part of a Kraków mortgage can be repaid, with Poland's 3% fee in the first three years", () => {
     const s = newGame(9, "noi", undefined, 1999);
+    // [#115] the loan's law is the lender's: a Spanish bank's loan on a Kraków flat pays Spain's 0.25%
     s.props = [flat("krk")] as never;
+    expect(myMortgages(s)[0].fee).toBe(0.0025);
+    s.props = [flat("krk", lenderFor(s, "PL"))] as never;
     s.savings = 10000;
     expect(myMortgages(s)[0].fee).toBe(0.03);
     act(s, { t: "payPropLoan", id: "p1", amt: 5000, mode: "term" });
