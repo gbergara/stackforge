@@ -120,7 +120,7 @@ import {
 } from "./offices";
 import { askExtension } from "./extensions";
 import { personal } from "./life";
-import { buyToLet, sellLet, letProp, stopLetting, payPropLoan } from "./property";
+import { buyToLet, sellLet, letProp, stopLetting, payPropLoan, endLeaseEarly } from "./property";
 import { COLORS } from "./products";
 
 export type Action =
@@ -335,6 +335,7 @@ export type Action =
   | { t: "letProp"; id: string }
   | { t: "stopLetting"; id: string }
   | { t: "payPropLoan"; id: string; amt?: number; mode?: "pay" | "term" }
+  | { t: "endLeaseEarly"; id: string }
   | { t: "moveIntoProp"; id: string }
   | { t: "sellLet"; id: string }
   | { t: "applyJob"; id: string }
@@ -374,6 +375,7 @@ const PERSONAL = new Set<Action["t"]>([
   "letProp",
   "stopLetting",
   "payPropLoan",
+  "endLeaseEarly",
   "moveIntoProp",
   "moveHome",
   "applyResidence",
@@ -406,6 +408,7 @@ const ACT_LABEL: Partial<Record<Action["t"], string>> = {
   buyToLet: "Property purchase",
   sellLet: "Property sale",
   payPropLoan: "Property loan payment",
+  endLeaseEarly: "Paid a tenant to leave",
   invest: "Transfer to your company",
   withdraw: "Transfer from your company",
 };
@@ -1223,6 +1226,8 @@ function run(s: GameState, a: Action): string {
       return letProp(s, a.id);
     case "stopLetting":
       return stopLetting(s, a.id);
+    case "endLeaseEarly":
+      return endLeaseEarly(s, a.id);
     case "payPropLoan":
       return payPropLoan(s, a.id, a.amt, a.mode);
     case "moveIntoProp":

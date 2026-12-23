@@ -5579,5 +5579,14 @@
  "Owners' association (VvE), OZB, upkeep": "Comunidad de propietarios (VvE), OZB, mantenimiento",
  "Management fees, Local Property Tax, upkeep": "Gastos de gestión, Local Property Tax, mantenimiento",
  "Association fees, building tax, upkeep": "Cuotas de la asociación, impuesto sobre edificios, mantenimiento",
- "HOA fees, property tax, upkeep": "Cuotas de la HOA, property tax, mantenimiento"
+ "HOA fees, property tax, upkeep": "Cuotas de la HOA, property tax, mantenimiento",
+ "Agree with the tenant to leave within 30 days: one month's rent per year left on the lease, at least two": "Acuerda con el inquilino que se vaya en 30 días: un mes de alquiler por año que le quede de contrato, al menos dos",
+ "Confirm: pay {{v0}} to end the lease": "Confirmar: pagar {{v0}} para terminar el contrato",
+ "Offer to end the lease · {{v0}}": "Ofrecer terminar el contrato · {{v0}}",
+ "Moving out on {{v0}} {{v1}}: then you can move in.": "Se va el {{v0}} {{v1}}: después puedes mudarte.",
+ "To move in, the tenant has to leave first: at the end of the lease ({{v0}} {{v1}}), or earlier if you agree it with them.": "Para mudarte, el inquilino tiene que irse antes: al final del contrato ({{v0}} {{v1}}), o antes si lo acordáis.",
+ "Eviction takes months. Expect about {{arrears}} months without rent.": "Un desahucio tarda meses. Cuenta con unos {{arrears}} meses sin alquiler.",
+ "They're already moving out.": "Ya se están yendo.",
+ "The tenant wants {{v0}} to leave early; your account has {{v1}}.": "El inquilino pide {{v0}} por irse antes; tu cuenta tiene {{v1}}.",
+ "Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.": "Acordado: has pagado {{v0}} y se van en 30 días. Después puedes mudarte."
 }

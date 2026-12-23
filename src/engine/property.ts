@@ -248,7 +248,7 @@ export function propertyTick(s: GameState) {
           s,
           "bad",
           feedMsg("Your tenant in {{area}} stopped paying", { area: p.area }),
-          feedMsg("Eviction takes months in Spain. Expect about {{arrears}} months without rent.", { arrears: t.arrears }),
+          feedMsg("Eviction takes months. Expect about {{arrears}} months without rent.", { arrears: t.arrears }),
         );
       }
       if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) {
@@ -311,6 +311,35 @@ export function propertyTick(s: GameState) {
         }
     }
   }
+}
+
+/** [#114] a lease set under another country's rules (before #110): cut back to the length the home's country allows,
+ * renewed in steps of it since the tenant moved in */
+export function fixLeases(s: GameState) {
+  for (const p of lets(s)) {
+    const t = p.tenant;
+    if (!t || !p.city) continue;
+    const step = 365 * rulesOf(p).lease(year(s, t.since));
+    if (t.until - t.since <= step + 5) continue;
+    t.until = t.since + step * Math.max(1, Math.ceil((s.day - t.since) / step));
+  }
+}
+/** [#114] what it costs to end a lease early by agreement: by analogy with the compensation a tenant owes for leaving
+ * early (LAU art. 11: one month's rent per year left), one month's rent per year left, at least two */
+export const buyoutCost = (s: GameState, p: Property) =>
+  p.tenant ? p.tenant.rent * Math.max(2, Math.ceil((p.tenant.until - s.day) / 365)) : 0;
+export function endLeaseEarly(s: GameState, id: string): string {
+  const p = lets(s).find((x) => x.id === id),
+    t = p?.tenant;
+  if (!p || !t) return "";
+  if (t.out != null) return tr("They're already moving out.");
+  const cost = buyoutCost(s, p);
+  if (s.savings < cost)
+    return tr("The tenant wants {{v0}} to leave early; your account has {{v1}}.", { v0: fmt$(cost), v1: fmt$(s.savings) });
+  personal(s, -cost, `Paid the tenant to leave the ${label(p)}`);
+  t.out = s.day + 30;
+  p.noRenew = true;
+  return tr("Agreed: you paid {{v0}} and they move out in 30 days. Then you can move in.", { v0: fmt$(cost) });
 }
 
 // ---------- [M120] your portfolio: like offices, you buy, then choose what each home is for ----------

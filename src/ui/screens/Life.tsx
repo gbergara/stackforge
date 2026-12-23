@@ -51,7 +51,7 @@ import {
   rentOf,
 } from "../../engine/life";
 import { carById } from "../../engine/data/life";
-import { isLet, label, letLoanFor, lets, propEquity, propMonth, rulesOf, type Property } from "../../engine/property";
+import { buyoutCost, isLet, label, letLoanFor, lets, propEquity, propMonth, rulesOf, type Property } from "../../engine/property";
 import type { GameState } from "../../engine";
 import { moneyStress } from "../../engine/people";
 import { Chart, Pill, Tabs, type Props } from "../kit";
@@ -654,7 +654,8 @@ function MyHome({ s }: { s: GameState }) {
 function PropCard({ s, p }: { s: GameState; p: Property }) {
   const [armed, setArmed] = useState(""),
     [more, setMore] = useState(false),
-    [repay, setRepay] = useState(false);
+    [repay, setRepay] = useState(false),
+    [endArmed, setEndArmed] = useState(false);
   const m = propMonth(s, p),
     t = p.tenant,
     letOn = isLet(p);
@@ -752,6 +753,23 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
         >
           {tr("Move in")}
         </button>
+        {t && t.out == null && (
+          <button
+            className={"btn sm" + (endArmed ? " primary" : " ghost")}
+            disabled={s.savings < buyoutCost(s, p)}
+            title={tr("Agree with the tenant to leave within 30 days: one month's rent per year left on the lease, at least two")}
+            onClick={() => {
+              if (endArmed) {
+                dispatch({ t: "endLeaseEarly", id: p.id });
+                setEndArmed(false);
+              } else setEndArmed(true);
+            }}
+          >
+            {endArmed
+              ? tr("Confirm: pay {{v0}} to end the lease", { v0: fmt$(buyoutCost(s, p)) })
+              : tr("Offer to end the lease · {{v0}}", { v0: fmtK(buyoutCost(s, p)) })}
+          </button>
+        )}
         {p.loan && (
           <button className="btn sm ghost" aria-expanded={repay} onClick={() => setRepay((x) => !x)}>
             {tr("Repay early")}
@@ -772,6 +790,19 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           {more ? tr("Less") : tr("Value and history")}
         </button>
       </div>
+      {t && (
+        <span className="tiny mute">
+          {t.out != null
+            ? tr("Moving out on {{v0}} {{v1}}: then you can move in.", { v0: shortDate(s, t.out), v1: year(s, t.out) })
+            : tr(
+                "To move in, the tenant has to leave first: at the end of the lease ({{v0}} {{v1}}), or earlier if you agree it with them.",
+                {
+                  v0: shortDate(s, t.until),
+                  v1: year(s, t.until),
+                },
+              )}
+        </span>
+      )}
       {repay && p.loan && myMortgages(s).find((x) => x.id === p.id) && <MortgagePay s={s} m={myMortgages(s).find((x) => x.id === p.id)!} />}
       {more && (
         <>
