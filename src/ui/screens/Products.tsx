@@ -1182,19 +1182,29 @@ function Tech({ s, p }: { s: GameState; p: Product }) {
         <div className="alert tip" style={{ marginBottom: 10 }}>
           <div style={{ flex: 1 }}>
             <b>{tr("Moving the {{v0}} to {{l}}", { v0: GROUPS.find(([x]) => x === m.g)?.[1].toLowerCase(), l: stackOpt(m.g, m.to)?.l })}</b>
-            {m.tasks.map((t) => (
-              <div key={t.id} className="task small">
-                <span>
-                  {m.g === "host"
-                    ? t.kind === "QA"
-                      ? tr("Checking it all works after the switch")
-                      : tr("Copying the site and database, pointing the domain")
-                    : t.kind}
-                  {t.tech && <span className="dim"> · {t.tech}</span>}
-                </span>
-                <Bar v={(100 * t.done) / t.total} c="var(--info)" />
-              </div>
-            ))}
+            {m.tasks.map((t) => {
+              const pct = Math.min(100, Math.round((100 * t.done) / Math.max(0.01, t.total)));
+              return (
+                <div key={t.id} className="stack small" style={{ gap: 3, marginTop: 6 }}>
+                  <div className="row between" style={{ gap: 8 }}>
+                    <span>
+                      {m.g === "host"
+                        ? t.kind === "QA"
+                          ? tr("Checking it all works after the switch")
+                          : tr("Copying the site and database, pointing the domain")
+                        : t.kind}
+                      {t.tech && <span className="dim"> · {t.tech}</span>}
+                    </span>
+                    <b className="num">{pct === 100 ? tr("done") : `${pct}%`}</b>
+                  </div>
+                  <Bar
+                    v={pct}
+                    c="var(--info)"
+                    title={tr("{{a}} of {{b}} person-days", { a: (Math.round(t.done * 10) / 10).toString(), b: t.total.toString() })}
+                  />
+                </div>
+              );
+            })}
             <p className="small mute">
               {tr(
                 "Built alongside feature work by the engineers on {{name}}; its share is set in Work → Priorities. Switches over when done.",

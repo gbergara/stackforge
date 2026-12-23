@@ -5311,5 +5311,7 @@
  "Statement: {{month}}": "Extracto: {{month}}",
  "Show older months ({{n}} more)": "Ver meses anteriores ({{n}} más)",
  "Checking it all works after the switch": "Comprobar que todo funciona tras el cambio",
- "Copying the site and database, pointing the domain": "Copiar la web y la base de datos, apuntar el dominio"
+ "Copying the site and database, pointing the domain": "Copiar la web y la base de datos, apuntar el dominio",
+ "done": "hecho",
+ "{{a}} of {{b}} person-days": "{{a}} de {{b}} días-persona"
 }

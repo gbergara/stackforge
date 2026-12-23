@@ -277,7 +277,13 @@ export interface Product {
   /** tasks of the feature in progress (current = the wip feature) */
   tasks: Task[] | null;
   /** a layer being moved to new technology [M66] */
-  mig?: { g: StackGroup; to: string; start: number; tasks: Task[] /** [#102] resized to a rehost */; resized?: 1 };
+  mig?: {
+    g: StackGroup;
+    to: string;
+    start: number;
+    tasks: Task[] /** [#102] resized to a rehost (2: the smaller size) */;
+    resized?: number;
+  };
   priorities: { features: number; bugs: number; debt: number; mig?: number /** [#101] the founder's time on running it */; ops?: number };
   autoPick: boolean;
   users: number;

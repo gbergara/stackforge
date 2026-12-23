@@ -21,8 +21,9 @@ export function migrationSize(p: Product, g: StackGroup) {
   // [#102] hosting is a rehost ("lift and shift", the cheapest of the migration strategies): copy the files and the
   // database, point the domain, then a smoke test. It grows a little with the product, not like a rewrite
   if (g === "host") {
-    const main = Math.round((1.5 + 0.1 * shipped(p)) * 2) / 2;
-    return { main, qa: Math.max(0.5, Math.round(main * 0.3 * 2) / 2) };
+    // a small site is an evening or two (a person-day is 8 hours): half a day, plus a little per shipped feature
+    const main = Math.round((0.5 + 0.05 * shipped(p)) * 4) / 4;
+    return { main, qa: Math.max(0.25, Math.round(main * 0.3 * 4) / 4) };
   }
   const main = Math.round((4 + 1.6 * shipped(p)) * W[g] * 2) / 2;
   return { main, qa: Math.max(1.5, Math.round(main * 0.3 * 2) / 2) };
@@ -30,7 +31,7 @@ export function migrationSize(p: Product, g: StackGroup) {
 /** [#102] a hosting move started before the rehost sizing: shrink it to today's size, keeping its progress */
 export function resizeHostMove(p: Product) {
   const m = p.mig;
-  if (m?.g !== "host" || m.resized) return;
+  if (m?.g !== "host" || (m.resized ?? 0) >= 2) return;
   const z = migrationSize(p, "host");
   for (const t of m.tasks) {
     const want = t.kind === "QA" ? z.qa : z.main;
@@ -39,7 +40,7 @@ export function resizeHostMove(p: Product) {
       t.total = want;
     }
   }
-  m.resized = 1;
+  m.resized = 2;
 }
 export function migrationOptions(s: GameState, p: Product, g: StackGroup) {
   const y = year(s),
