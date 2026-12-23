@@ -1182,6 +1182,15 @@ export const DOCS: Doc[] = [
     ref: "OECD (2024). Taxing Wages 2024. PwC Worldwide Tax Summaries (individual taxes). Spain Ley 35/2006 del IRPF. Portugal CIRS art. 68. France CGI art. 197. Germany EStG §32a; SolZG 1995. Italy TUIR arts. 11 and 13. UK HMRC Income Tax and National Insurance rates. Ireland Revenue: income tax, USC and PRSI. Netherlands Belastingdienst box 1 and heffingskortingen. Poland ustawa o PIT; Polski Ład (2022). Estonia Income Tax Act. US IRS Rev. Proc. 2023-34; Tax Cuts and Jobs Act (2017); SSA contribution and benefit base. Ukraine Tax Code art. 167; Law 1622-VII (2014) and Law 4015-IX (2024), military levy. ECB euro reference rates (2024 averages).",
   },
   {
+    id: "hosting",
+    grp: "Products",
+    name: "Hosting bills by kind of hosting and year",
+    drives: "Each product's hosting cost a month, the hosting comparison when you move it, and the ads break-even",
+    f: "bill = servers × base(hosting, year) + GB × price per GB(hosting, year) + licences + AI inference + serverless requests\nGB a month = active users × pages a month (by kind of product) × median page weight(year) ÷ 1024\nservers = ⌈users ÷ capacity⌉, capacity = 5,000 × 2^((year − 1995) ÷ 3) (Moore's law); an office server also needs ⌈GB ÷ the line's capacity⌉ lines\nprices between anchor years: geometric interpolation\noffice: a 64 kbit/s leased line until ADSL (1999), then ADSL, then fibre, plus power · shared hosting · rented dedicated server (1997) · colocation (1998) · VPS (2004) · PaaS (2009) · cloud VMs (2006) · serverless (2014)\nlicences: Oracle per processor plus 22% support over three years; Windows Server for ASP and .NET",
+    p: [],
+    ref: "Telefónica tariffs for leased lines and ADSL (1999); OECD Communications Outlook (broadband and leased-line prices); TeleGeography IP transit price surveys; HTTP Archive State of the Web (median page weight, 2010 on); AWS EC2, S3 and data-transfer price history (2006 on); AWS Lambda pricing (2014); Heroku pricing (2009 on); Linode and DigitalOcean price announcements; Oracle Technology Global Price List; Microsoft Windows Server licensing.",
+  },
+  {
     id: "buyrules",
     grp: "Life",
     name: "Foreigners buying a home",

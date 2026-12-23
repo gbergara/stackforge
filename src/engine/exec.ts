@@ -1862,13 +1862,13 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
       });
   }
   for (const p of s.products)
-    if (p.stage !== "dev" && p.mrr < hostingOf(p) * 0.8 && p.users < 2000)
+    if (p.stage !== "dev" && p.mrr < hostingOf(p, s) * 0.8 && p.users < 2000)
       out.push({
         l: `Shut down ${p.name}`,
-        why: tr("It earns {{v0}} a month and its servers cost {{v1}}.", { v0: fmt$(Math.round(p.mrr)), v1: fmt$(hostingOf(p)) }),
+        why: tr("It earns {{v0}} a month and its servers cost {{v1}}.", { v0: fmt$(Math.round(p.mrr)), v1: fmt$(hostingOf(p, s)) }),
         key: `nav:shut:${p.id}`,
         go: ["products", {}],
-        save: Math.round(hostingOf(p) - p.mrr),
+        save: Math.round(hostingOf(p, s) - p.mrr),
       });
   for (const p of s.products)
     if (p.frozen == null && p.stage !== "dev" && p.mrr < 200 && s.products.length > 1)

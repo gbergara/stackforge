@@ -6,6 +6,8 @@ import { perksMonthly } from "./gear";
 // month's books by category; the books close on the 1st.
 import type { Books, GameState } from "./types";
 import { dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
+import { hostBill } from "./hosting";
+const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
 import { cuota, informalIncome } from "./tax";
 import { ssRate, citRate, countryOf } from "./data/countries";
 import { cityById, HOME_CITY } from "./data/offices";
@@ -95,8 +97,9 @@ export function financing(s: GameState, cat: string, amt: number, note: string) 
 }
 
 export const rentNow = (s: GameState) => officesMonthly(s);
-export const hostingOf = (p: GameState["products"][number]) => (p.stage === "dev" ? 0 : Math.round(p.hostBase * (1 + p.users / 20000)));
-export const hostingNow = (s: GameState) => s.products.reduce((a, p) => a + hostingOf(p), 0);
+/** [#99] a product's hosting bill this month: its hosting's price that year, its traffic and licences (hosting.ts) */
+export const hostingOf = (p: GameState["products"][number], s: GameState) => (p.stage === "dev" ? 0 : hostBill(p, yf(s)).total);
+export const hostingNow = (s: GameState) => s.products.reduce((a, p) => a + hostingOf(p, s), 0);
 /** Monthly cost of people: gross salaries plus employer social security for employees (founders pay RETA instead). */
 /** [M71] The country the company is registered in: where its headquarters office is (home city before that). */
 export function hqCountry(s: GameState) {

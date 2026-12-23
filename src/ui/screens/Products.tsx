@@ -25,6 +25,7 @@ import { openDeep, useDeepTab } from "../kit";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useState } from "react";
 import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
+import { dateOf } from "../../engine/core";
 import { employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
@@ -44,6 +45,7 @@ import {
   hypeFactor,
 } from "../../engine/products";
 import { hostingOf } from "../../engine/ledger";
+import { hostBill, perUserCost } from "../../engine/hosting";
 import { sqrtStaffing, SUPPORT_MU } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
@@ -858,19 +860,22 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
             )}
             <div className="row between small">
               <span className="mute">{tr("Hosting")}</span>
-              <span className="num">{fmt$(hostingOf(p))}/mo</span>
+              <span className="num">{fmt$(hostingOf(p, s))}/mo</span>
             </div>
             {p.model === "ads" &&
               (() => {
-                const per = p.price - p.hostBase / 20000,
-                  cost = teamCostOf(s, p.id) + p.hostBase,
+                const yr = year(s) + dateOf(s).getMonth() / 12,
+                  pu = perUserCost(p, yr),
+                  fixed = hostBill({ ...p, users: 0 }, yr).total,
+                  per = p.price - pu,
+                  cost = teamCostOf(s, p.id) + fixed,
                   be = per > 0 ? cost / per : Infinity;
                 return (
                   <div
                     className="row between small"
                     title={tr(
                       "Each active user brings {{v0}} a month and costs about {{v1}} in hosting; the team on this product and the base hosting cost {{v2}} a month. Sponsorships sold by sales come on top.",
-                      { v0: fmt$2(p.price), v1: fmt$2(p.hostBase / 20000), v2: fmt$(cost) },
+                      { v0: fmt$2(p.price), v1: fmt$2(pu), v2: fmt$(cost) },
                     )}
                   >
                     <span className="mute">{tr("Break-even")}</span>
@@ -923,6 +928,63 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
 }
 
 const fmt$2 = (v: number) => "€" + v.toFixed(2);
+/** [#99] hosting side by side: this month's bill at your traffic, expected outages, and the effort to move */
+export function HostPicker({
+  s,
+  p,
+  opts,
+  to,
+  setTo,
+}: {
+  s: GameState;
+  p: Product;
+  opts: { v: string; l: string; rl: number }[];
+  to: string;
+  setTo: (v: string) => void;
+}) {
+  const yr = year(s) + dateOf(s).getMonth() / 12;
+  const rows = [{ v: p.stack.host ?? "", l: stackOpt("host", p.stack.host ?? "")?.l ?? "", rl: 0 }, ...opts].map((o) => ({
+    ...o,
+    bill: hostBill(p, yr, o.v).total,
+    out: failRate(s, { ...p, stack: { ...p.stack, host: o.v } }) * 30,
+    cur: o.v === p.stack.host,
+  }));
+  return (
+    <div className="scroll">
+      <table className="table">
+        <caption className="sr-only">{tr("Hosting options")}</caption>
+        <thead>
+          <tr>
+            <th>{tr("Hosting")}</th>
+            <th className="r">{tr("Bill a month")}</th>
+            <th className="r">{tr("Outages a month")}</th>
+            <th>
+              <span className="sr-only">{tr("Pick")}</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((o) => (
+            <tr key={o.v}>
+              <td>
+                {o.l} {o.cur && <Pill k="info">{tr("now")}</Pill>}
+              </td>
+              <td className="r num">{fmt$(o.bill)}</td>
+              <td className="r num">{o.out.toFixed(2)}</td>
+              <td>
+                {!o.cur && (
+                  <button className="btn sm" aria-pressed={to === o.v} onClick={() => setTo(o.v)}>
+                    {to === o.v ? tr("Picked") : tr("Pick")}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 export function Products({ s, go }: Props) {
   const [sel, setSel] = useState<string>(() => sessionStorage.getItem("sf.prod") || s.products[0]?.id || "new");
   useEffect(() => {
@@ -1154,6 +1216,7 @@ function Tech({ s, p }: { s: GameState; p: Product }) {
       </div>
       {g && !m && (
         <div className="stack" style={{ gap: 8, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+          {g === "host" && <HostPicker s={s} p={p} opts={opts} to={to} setTo={setTo} />}
           <select aria-label={tr("New technology")} value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">{tr("Move the {{v0}} to…", { v0: GROUPS.find(([x]) => x === g)?.[1].toLowerCase() })}</option>
             {opts.map((o) => (
@@ -1424,7 +1487,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const tickets = live.reduce((a, x) => a + (x.users / 400) * (1 + x.bugs / 25), 0),
     bugs = P.reduce((a, x) => a + x.bugs, 0);
   const rows = P.map((x) => {
-    const host = hostingOf(x),
+    const host = hostingOf(x, s),
       team = teamCostOf(s, x.id),
       rev = x.model === "once" ? (x.hist.length > 4 ? 0 : 0) : x.mrr;
     return { x, host, team, rev, net: rev - host - team };

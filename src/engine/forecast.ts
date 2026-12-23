@@ -185,7 +185,7 @@ export function unitEconomics(s: GameState) {
       const conv = p.users ? p.paying / p.users : 0;
       const arpu = p.paying ? p.mrr / p.paying : 0;
       const churn = CATS[p.cat].churn;
-      const margin = p.mrr ? Math.max(0, 1 - hostingOf(p) / p.mrr) : 0;
+      const margin = p.mrr ? Math.max(0, 1 - hostingOf(p, s) / p.mrr) : 0;
       const ltv = churn ? (arpu * margin) / churn : 0;
       const cac = gtmCost / Math.max(1, newUsers * Math.max(conv, 0.02));
       return {
