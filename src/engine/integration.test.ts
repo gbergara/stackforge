@@ -450,6 +450,17 @@ describe("your career", () => {
     expect(s.employment?.client).toBe(o.company);
     expect(s.employment?.lvl).toBe(o.lvl);
   });
+  it("[M140] every answer from an employer arrives by mail, from that company (fixes #39)", () => {
+    const s = newGame98(84);
+    s.rep = 40;
+    for (let i = 0; i < 60 && !s.jobBoard.length; i++) tick(s);
+    const o = s.jobBoard[0];
+    act(s, { t: "applyJob", id: o.id });
+    for (let i = 0; i < 20 && !s.feed.some((f) => f.from === o.company); i++) tick(s);
+    const ans = s.feed.find((f) => f.title.startsWith(o.company));
+    expect(ans?.mail).toBe(true);
+    expect(ans?.from).toBe(o.company);
+  });
   it("recessions cut demand", () => {
     const s = newGame98(85);
     const boom = demand(s);

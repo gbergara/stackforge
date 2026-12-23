@@ -320,7 +320,7 @@ function maybeJobOffer(s: GameState, c: Client) {
   s.jobOffer = { id: uid(s, "jo"), client: c.name, ctype: c.type, salary, expires: s.day + 10, sideShare: 0.15, lvl, intern, track, role: jobTitle(track, lvl, intern, year(s)) };
   feed(s, "decision", tr("{{name}} wants to hire you full time", { name: c.name }), tr("They loved your work and offer a permanent job: {{v0}}, steady, no invoices to chase. You'd stop freelancing; your own products only get your evenings.", { v0: salaryStr(salary) }), [
     { label: tr("Accept ({{v0}}/yr)", { v0: fmt$(salary * 12) }), action: { t: "acceptJob" } }, { label: tr("Ask for 15% more"), action: { t: "counterJob" } }, { label: tr("Decline"), action: { t: "declineJob" } },
-  ]);
+  ], c.name);
 }
 const me0 = (s: GameState) => s.people.find((p) => p.founder)!;
 export function acceptJob(s: GameState): string {
@@ -336,7 +336,7 @@ export function acceptJob(s: GameState): string {
   s.jobOffer = null;
   s.offers = [];
   const me = founder(s), was = me.salary; me.salary = 0;
-  feed(s, "good", tr("You joined {{client}}", { client: o.client }), tr("Full time, {{v0}}, paid into your own account monthly. You stopped paying yourself from the business (was {{v1}}); change it on the Life screen. Your products get your evenings ({{v2}}% of your time). Quit any time from the Client work screen.", { v0: salaryStr(o.salary), v1: fmt$(was), v2: Math.round(o.sideShare * 100) }));
+  feed(s, "good", tr("You joined {{client}}", { client: o.client }), tr("Full time, {{v0}}, paid into your own account monthly. You stopped paying yourself from the business (was {{v1}}); change it on the Life screen. Your products get your evenings ({{v2}}% of your time). Quit any time from the Client work screen.", { v0: salaryStr(o.salary), v1: fmt$(was), v2: Math.round(o.sideShare * 100) }), undefined, o.client);
   return "";
 }
 export function counterJob(s: GameState): string {
@@ -344,9 +344,9 @@ export function counterJob(s: GameState): string {
   if (!o) return "";
   const r = rng(s);
   const c = s.clients[o.client];
-  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0))) { o.salary = Math.round((o.salary * 1.15) / 50) * 50; feed(s, "decision", tr("{{client}} agreed to {{v1}} a year", { client: o.client, v1: fmt$(o.salary * 12) }), tr("The offer stands for a few more days."), [{ label: tr("Accept ({{v0}}/mo)", { v0: fmt$(o.salary) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }]); return tr("{{client}} agreed to {{v1}}.", { client: o.client, v1: fmt$(o.salary) }); }
+  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0))) { o.salary = Math.round((o.salary * 1.15) / 50) * 50; feed(s, "decision", tr("{{client}} agreed to {{v1}} a year", { client: o.client, v1: fmt$(o.salary * 12) }), tr("The offer stands for a few more days."), [{ label: tr("Accept ({{v0}}/mo)", { v0: fmt$(o.salary) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }], o.client); return tr("{{client}} agreed to {{v1}}.", { client: o.client, v1: fmt$(o.salary) }); }
   if (r.chance(0.3)) { s.jobOffer = null; return tr("{{client}} withdrew the offer. They hired someone else.", { client: o.client }); }
-  feed(s, "decision", tr("{{client}} can't go higher", { client: o.client }), tr("{{v0}} is their best offer.", { v0: salaryStr(o.salary) }), [{ label: tr("Accept ({{v0}}/yr)", { v0: fmt$(o.salary * 12) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }]);
+  feed(s, "decision", tr("{{client}} can't go higher", { client: o.client }), tr("{{v0}} is their best offer.", { v0: salaryStr(o.salary) }), [{ label: tr("Accept ({{v0}}/yr)", { v0: fmt$(o.salary * 12) }), action: { t: "acceptJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }], o.client);
   return tr("{{client}} can't go higher.", { client: o.client });
 }
 export function quitJob(s: GameState) {
@@ -357,7 +357,7 @@ export function quitJob(s: GameState) {
   payday(s, true);
   s.employment = null;
   cvEnd(s, "Resigned");
-  feed(s, "", tr("You left {{client}}", { client: e.client }), tr("Back to being your own boss after {{v0}} months. Clients will start calling again.", { v0: Math.round((s.day - e.since) / 30) }));
+  feed(s, "", tr("You left {{client}}", { client: e.client }), tr("Back to being your own boss after {{v0}} months. Clients will start calling again.", { v0: Math.round((s.day - e.since) / 30) }), undefined, e.client);
 }
 export function employmentTick(s: GameState) {
   const e = s.employment;
@@ -365,9 +365,9 @@ export function employmentTick(s: GameState) {
     e.raiseAt += 365;
     e.reviews = (e.reviews ?? 0) + 1;
     e.salary = Math.round((e.salary * 1.03) / 10) * 10;
-    feed(s, "good", tr("{{client}} gave you a raise", { client: e.client }), `Now ${salaryStr(e.salary)}.`);
+    feed(s, "good", tr("{{client}} gave you a raise", { client: e.client }), `Now ${salaryStr(e.salary)}.`, undefined, e.client);
   }
-  if (s.jobOffer && s.day > s.jobOffer.expires) { feed(s, "", tr("{{client}}'s job offer expired", { client: s.jobOffer.client }), tr("They found someone else.")); s.jobOffer = null; }
+  if (s.jobOffer && s.day > s.jobOffer.expires) { feed(s, "", tr("{{client}}'s job offer expired", { client: s.jobOffer.client }), tr("They found someone else."), undefined, s.jobOffer.client); s.jobOffer = null; }
 }
 
 export function prospect(s: GameState): string {

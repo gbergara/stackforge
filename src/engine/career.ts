@@ -102,10 +102,10 @@ function decide(s: GameState, a: GameState["applications"][number]) {
   s.applications = s.applications.filter((x) => x !== a);
   const o = a.opening;
   if (s.employment?.client === o.company) return; // you joined them in the meantime
-  if (!rng(s).chance(passP(s, o))) { feed(s, "", tr("{{company}} said no", { company: o.company }), tr("They went with another candidate for {{role}}.", { role: o.role })); return; }
+  if (!rng(s).chance(passP(s, o))) { feed(s, "", tr("{{company}} said no", { company: o.company }), tr("They went with another candidate for {{role}}.", { role: o.role }), undefined, o.company); return; }
   s.jobOffer = { id: uid(s, "jo"), client: o.company, ctype: o.ctype, salary: o.salary, expires: s.day + 10, sideShare: 0.2, lvl: o.lvl, role: o.role, intern: o.intern, track: o.track, techs: o.techs };
   feed(s, "decision", tr("{{company}} offers you a job", { company: o.company }), tr("{{role}}, {{v1}}{{v2}}. Answer by {{v3}}.", { role: o.role, v1: salaryStr(o.salary), v2: o.remote ? tr(", remote") : "", v3: dateStr(s, s.day + 10) }),
-    [{ label: tr("Accept"), action: { t: "acceptJob" } }, { label: tr("Ask for 15% more"), action: { t: "counterJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }]);
+    [{ label: tr("Accept"), action: { t: "acceptJob" } }, { label: tr("Ask for 15% more"), action: { t: "counterJob" } }, { label: tr("Decline"), action: { t: "declineJob" } }], o.company);
 }
 /** Annual review: promotion when your skill meets the next bar; otherwise an inflation raise. Layoffs in downturns. */
 /** Next step on the ladder: intern → Junior at the Junior bar, then each level's bar, in the job's own skill. */
@@ -119,7 +119,7 @@ function promote(s: GameState, why: string) {
   e.salary = e.intern ? Math.max(Math.round((e.salary * 1.7) / 50) * 50, marketPay(0, year(s))) : Math.round((e.salary * BAND[n.to]) / BAND[n.to - 1] / 10) * 10;
   e.intern = false; e.lvl = n.to; e.role = n.title;
   cvRole(s, n.title);
-  feed(s, "good", tr("{{client}}: you're now {{title}}", { client: e.client, title: n.title }), tr("{{why}} Now {{v1}}.", { why, v1: salaryStr(e.salary) }));
+  feed(s, "good", tr("{{client}}: you're now {{title}}", { client: e.client, title: n.title }), tr("{{why}} Now {{v1}}.", { why, v1: salaryStr(e.salary) }), undefined, e.client);
 }
 /** Annual review (or at the end of a six-month internship): promotion when your skill meets the next bar. Layoffs in downturns. */
 function reviewTick(s: GameState) {
@@ -131,14 +131,14 @@ function reviewTick(s: GameState) {
     const n = nextStep(s);
     e.raiseAt += e.intern ? 182 : 365;
     if (!n.top && Math.round(n.have) >= n.need) promote(s, `${e.intern ? "End of the internship" : "Annual review"}: your ${n.skill} ${Math.round(n.have)} meets the bar (${n.need}).`);
-    else if (e.intern) feed(s, "", tr("{{client}} extends your internship", { client: e.client }), tr("{{title}} needs {{skill}} {{need}}; you're at {{v3}}. Another six months.", { title: n.title, skill: n.skill, need: n.need, v3: Math.round(n.have) }));
+    else if (e.intern) feed(s, "", tr("{{client}} extends your internship", { client: e.client }), tr("{{title}} needs {{skill}} {{need}}; you're at {{v3}}. Another six months.", { title: n.title, skill: n.skill, need: n.need, v3: Math.round(n.have) }), undefined, e.client);
   }
   // [M51] downturn layoffs: monthly hazard 0.4% × (2 − demand)², non-trivial only in recessions
   if (s.day % 30 === 20 && rng(s).chance(0.004 * Math.max(0, 2 - demand(s)) ** 2 * (s.day - e.since > 730 ? 0.6 : 1))) {
     payday(s, true);
     s.employment = null;
     cvEnd(s, "Laid off in a downturn");
-    feed(s, "bad", tr("{{client}} let you go", { client: e.client }), tr("Cutbacks: the economy is bad. Two months' severance: {{v0}}.", { v0: fmt$(e.salary * 2) }));
+    feed(s, "bad", tr("{{client}} let you go", { client: e.client }), tr("Cutbacks: the economy is bad. Two months' severance: {{v0}}.", { v0: fmt$(e.salary * 2) }), undefined, e.client);
     personal(s, e.salary * 2, `Severance from ${e.client}`);
   }
 }

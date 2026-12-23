@@ -78,10 +78,11 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
   if (/budget|cash|loan|tax|revenue|payroll/i.test(t)) return "Money";
   return "Company";
 }
-export function feed(s: GameState, type: FeedType, title: string, text: string, choices?: FeedItem["choices"]): FeedItem {
+/** [M140] `from`: who sends it. Given, the news is always an email from them (an employer's answer, for example). */
+export function feed(s: GameState, type: FeedType, title: string, text: string, choices?: FeedItem["choices"], from?: string): FeedItem {
   const it: FeedItem = { id: uid(s, "f"), day: s.day, type, title, text, choices };
   const e = en(title); if (e !== title) it.en = e; // [M139] sorted by its English wording, shown in yours
-  const m = mailOf(s, it); if (m) { it.mail = true; it.from = m; const fe = en(m); if (fe !== m) it.fromEn = fe; }
+  const m = from || mailOf(s, it); if (m) { it.mail = true; it.from = m; const fe = en(m); if (fe !== m) it.fromEn = fe; }
   s.feed.unshift(it);
   // keep unresolved decisions and the last 150 emails, trim old news
   if (s.feed.length > 60) {
