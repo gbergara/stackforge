@@ -1,3 +1,4 @@
+import { companyRecord } from "./registry";
 import { CITIES } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
@@ -4855,5 +4856,32 @@ describe("[M135] peripherals", () => {
     expect(ergo(me)).toBe(e0 + 1);
     act(s, { t: "setKit", cat: "per", id: "msnat" });
     expect(kitFor(s).per.id).toBe("msnat");
+  });
+});
+
+describe("[M141] the company record", () => {
+  it("registering records the country, city, form and history; the record reads them by year", () => {
+    const s = newGame98(141);
+    s.cash = 5000; s.savings = 5000;
+    expect(companyRecord(s)).toBeNull();
+    act(s, { t: "register", name: "Testco", form: "llc" });
+    const r = companyRecord(s)!;
+    expect(s.company?.cc).toBe("ES"); expect(s.company?.regDay).toBe(s.day);
+    expect(r.formName).toMatch(/S\.L\./); expect(r.registry).toMatch(/^Registro Mercantil de /);
+    expect(r.capital).toEqual({ amt: 500000, cur: "ESP", eur: 3005.06 }); // Ley 2/1995, in pesetas in 1998
+    expect(r.id).toMatch(/^B\d{8}$/); expect(r.notary).toBe(true);
+    s.day += 365 * 13; s.cash = 99999; act(s, { t: "register", name: "Testco", form: "corp" });
+    const r2 = companyRecord(s)!;
+    expect(r2.hist.map((h) => h.form)).toEqual(["llc", "corp"]);
+    expect(r2.capital).toEqual({ amt: 60000, cur: "EUR" }); // Ley de Sociedades de Capital (2010)
+    expect(r2.id).toMatch(/^A\d{8}$/);
+  });
+  it("a Spanish CIF has a valid control digit; old saves get a record from what they have", () => {
+    const s = newGame98(142); s.company = { name: "Old", form: "llc", founded: 1998 }; s.regDay = 10;
+    const r = companyRecord(s)!;
+    expect(r.cc).toBe("ES"); expect(r.day).toBe(10); expect(r.hist).toHaveLength(1);
+    const n = r.id.slice(1, 8); let even = 0, odd = 0;
+    for (let i = 0; i < 7; i++) { const x = +n[i]; if (i % 2) even += x; else { const y = x * 2; odd += Math.floor(y / 10) + (y % 10); } }
+    expect(+r.id[8]).toBe((10 - ((even + odd) % 10)) % 10);
   });
 });

@@ -518,3 +518,36 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 .btn.danger { background: var(--bad); border-color: var(--bad); color: var(--on); }
 .landfoot { position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; }
 .landfoot a { color: var(--mute); }
+
+/* [M141] the company record, drawn as a founding certificate: paper colours in both themes (text ≥ 7:1 on the paper) */
+.deed { --paper: #fbf6e9; --ink: #1f1b14; --ink2: #5a4e3a; --rule: #d9cdb2; --sealc: #9c2f1f;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule); border-radius: 6px; padding: 28px 32px 24px;
+  box-shadow: 0 1px 0 #fff inset, 0 10px 30px rgba(0,0,0,.18); position: relative; outline: 6px double var(--rule); outline-offset: -14px;
+  font-family: Georgia, "Times New Roman", serif; }
+.deedhead { display: flex; gap: 14px; align-items: center; border-bottom: 2px solid var(--ink); padding-bottom: 12px; }
+.deedflag { font-size: 44px; line-height: 1; }
+.deedcountry { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--ink2); }
+.deedreg { font-size: 16px; font-weight: 700; }
+.deedtitle { margin: 18px 0 4px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.deedtitle i { font-size: 22px; }
+.deedtitle span { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.deedname { text-align: center; font-size: 34px; margin: 6px 0 18px; font-family: inherit; color: var(--ink); }
+.deedrows { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 22px; margin: 0; }
+.deedrows div { border-bottom: 1px dotted var(--rule); padding-bottom: 6px; min-width: 0; }
+.deedrows dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+.deedrows dd { margin: 2px 0 0; font-size: 15px; overflow-wrap: anywhere; }
+.deedtext { font-size: 14px; line-height: 1.6; margin: 18px 0; color: var(--ink); }
+.deedfoot { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
+.deedsign { display: flex; flex-direction: column; border-top: 1px solid var(--ink); padding-top: 4px; min-width: 200px; color: var(--ink2); }
+.deedsign .sig { font-family: "Brush Script MT", "Segoe Script", cursive; font-size: 26px; color: #1b2f6b; margin-top: -30px; }
+.seal { width: 96px; height: 96px; border-radius: 50%; border: 3px double var(--sealc); color: var(--sealc); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; transform: rotate(-12deg); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; }
+.seal b { font-size: 22px; letter-spacing: 0; }
+.tline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.tline li { display: flex; flex-direction: column; position: relative; }
+.tline li::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); }
+.kv { margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.kv div { display: flex; justify-content: space-between; gap: 12px; }
+.kv dd { margin: 0; }
+@media (max-width: 900px) { .deedrows { grid-template-columns: 1fr; } }
+@media (forced-colors: active) { .deed { outline-color: CanvasText; } .seal { border-color: CanvasText; color: CanvasText; } }

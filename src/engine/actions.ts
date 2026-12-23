@@ -39,6 +39,7 @@ import { splitTeam, releaseFrozen, thawFrozen, addAlloc, DUTIES, dutiesFromName,
 import type { Allocation, GameState, JobPost, Product, RoleId , Duty } from "./types";
 import type { CategoryId, Model } from "./data/categories";
 import { FORMS } from "./data/finance";
+import { recordRegistration } from "./registry";
 import { dateStr, feed, fmt$, founder, person, rng, uid, year } from "./core";
 import { spend, financing } from "./ledger";
 import { chase, askClause } from "./collections";
@@ -194,6 +195,7 @@ function run(s: GameState, a: Action): string {
         if (s.teams[0]?.name === "Just me") s.teams[0].name = "Founding team";
         void me;
       } else s.company.form = a.form;
+      recordRegistration(s); // [M141] the company record
       feed(s, "good", tr("{{name}} is now a {{l}}", { name: s.company.name, l: f.l }), a.form === "sole" ? tr("Paperwork filed. You can invoice as a business.") : tr("Paperwork filed. You can hire people now, once you have a bank account."));
       return `${s.company.name}: ${f.l}`;
     }
