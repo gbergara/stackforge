@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.18.0](https://github.com/gbergara/stackforge/compare/v0.17.3...v0.18.0) (2026-12-23)
+
+### ✨ Features
+
+* **ui:** sort data tables by column with keyboard controls (fixes [#3](https://github.com/gbergara/stackforge/issues/3)) ([4701e3b](https://github.com/gbergara/stackforge/commit/4701e3b1069aac2f8ba7e2a9e7ebf37b7e0ce5ee))
+
 ## [0.17.3](https://github.com/gbergara/stackforge/compare/v0.17.2...v0.17.3) (2026-12-23)
 
 ### 🐛 Fixes
