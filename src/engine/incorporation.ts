@@ -55,12 +55,15 @@ function pay(s: GameState, fee: number, what: string) {
 /** Start registering (inside act(): before a company the fees come from your personal account through act's loan). */
 /** where you may register: where you live, or Estonia once you're an e-resident (a company, not a sole trader) */
 export const regPlaces = (s: GameState, form: Form) => [hqCountry(s), ...(eresReady(s) && form !== "sole" && hqCountry(s) !== "EE" && !s.company ? ["EE"] : [])];
+// Before registration act temporarily moves savings into cash. Conversions use company cash alone.
+export const registrationFunds = (s: GameState) => s.company ? s.cash : s.cash + s.savings;
 export function startIncorp(s: GameState, name: string, form: Form, where?: string): string {
   if (s.incorp) return tr("Your registration is already under way.");
   const cc = where && regPlaces(s, form).includes(where) ? where : hqCountry(s);
   if (where && where !== cc) return tr("You can't register there yet.");
   const city = cc === hqCountry(s) ? homeCityOf(s) : cc === "EE" ? "tll" : homeCityOf(s), steps = incSteps(s, form, cc, city), { fee } = incTotal(steps);
-  if (s.cash + Math.max(0, s.savings) < fee) return tr("Registering costs {{v0}}: you have {{v1}} between your accounts.", { v0: fmt$(fee), v1: fmt$(Math.max(0, s.cash) + Math.max(0, s.savings)) });
+  const available = registrationFunds(s);
+  if (available < fee) return tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(available) });
   const nm = s.company?.name ?? (name.trim().slice(0, 28) || "Halfbyte Labs");
   if (form === "sole" && !s.company) { spend(s, "Legal & admin|Registration", fee, `Registered as ${FORMS[0].l}`); complete(s, nm, form, steps.map((x) => ({ ...x, start: s.day, done: s.day }))); return `${nm}: ${tr(FORMS[0].l)}`; }
   s.incorp = { name: nm, form, cc, city, start: s.day, steps, conv: !!s.company };
