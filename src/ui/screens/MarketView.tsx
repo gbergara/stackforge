@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { advise, confidence, playDone, playKey, playCovered, ADVICE_DAYS } from "../../engine/advice";
 import { seatOf } from "../../engine/exec";
@@ -24,11 +25,11 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
   return <div className="grid g2" style={{ alignItems: "start" }}>
     <div className="card stack" style={{ gap: 8 }}>
       <div className="cardh"><h3>{tr("Competition · {{l}}", { l: CATS[p.cat].l })}</h3>{me && <Pill k={me.share > 0.4 ? "good" : me.share < 0.15 ? "bad" : ""}>{tier ? tr("{{v0}}% share", { v0: Math.round(me.share * 100) }) : rough(me.share)}</Pill>}</div>
-      {!rivalsIn(s, p.cat).length ? <p className="mute small">{tr("No rivals yet: the market is yours.")}</p> : <table className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th>{tier > 0 && <><th className="r">{tr("Rating")}</th><th className="r">{tr("Price")}</th><th className="r">{tr("Pull")}</th></>}<th className="r">{tr("Share")}</th></tr></thead>
+      {!rivalsIn(s, p.cat).length ? <p className="mute small">{tr("No rivals yet: the market is yours.")}</p> : <SortableTable className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th>{tier > 0 && <><th className="r">{tr("Rating")}</th><th className="r">{tr("Price")}</th><th className="r">{tr("Pull")}</th></>}<th className="r">{tr("Share")}</th></tr></thead>
           <tbody>{sh.map((x) => { const rv = (s.rivals ?? []).find((y) => y.id === x.id); return <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}><td>{x.name}{x.mine ? tr(" (yours)") : ""}</td>
-            <td className="r num">{tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}</td>
+            <td data-sort={tier || x.mine ? x.users : undefined} className="r num">{tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}</td>
             {tier > 0 && <><td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td><td className="r num">×{(x.mine ? p.price / refPrice(p) : rv!.price).toFixed(2)}</td><td className="r num">{x.a.toFixed(1)}</td></>}
-            <td className="r num">{tier ? `${Math.round(x.share * 100)}%` : x.mine ? rough(x.share) : "?"}</td></tr>; })}</tbody></table>}
+            <td className="r num">{tier ? `${Math.round(x.share * 100)}%` : x.mine ? rough(x.share) : "?"}</td></tr>; })}</tbody></SortableTable>}
       {tier === 0 && <div className="row small" style={{ gap: 8, alignItems: "center" }}><span className="mute">{tr("Hire a marketer to analyse the competition: exact shares, their ratings and prices, and why your users come and go.")}</span><button className="btn sm" onClick={() => hireMarketing(false)}>{tr("Hire a marketer")}</button></div>}
       {tier > 0 && <p className="dim tiny">{tr("Share = each product's pull (rating, price against the market, brand and marketing) ÷ everyone's. Price ×1.00 is the market price. Your share sets how much of the market you can reach.")}</p>}
       {gone.length > 0 && <p className="dim tiny">{tr("Gone:")}{" "}{gone.map((x) => `${x.name} (${x.fate})`).join(", ")}.</p>}
@@ -63,12 +64,12 @@ export function MarketResearch({ s, cat, pick }: { s: GameState; cat: string; pi
     {tier === 2 && top && <div className="alert tip"><div><b>{tr("{{first}} recommends: {{l}}, {{v2}}", { first, l: CATS[top.cat].l, v2: MODEL_L[top.model].l.toLowerCase() })}</b><p style={{ margin: 0 }}>
       {tr("About {{v0}} potential {{v1}}, {{v2}}. {{rivals}} {{v4}}{{v5}}; a good newcomer could take ≈{{v6}}%. Launch at the market price{{v7}}. Worth ≈{{v8}}/month once it's established.", { v0: fmtN(top.size), v1: CATS[top.cat].b2b ? "businesses" : "users", v2: top.momentum > 1.1 ? tr("and growing") : top.momentum < 0.9 ? tr("though interest is fading") : "steady", rivals: top.rivals, v4: top.rivals === 1 ? "rival" : "rivals", v5: top.guessed ? tr(" (estimated)") : "", v6: Math.round(top.share * 100), v7: top.rivals >= 3 ? tr(", or 10% under it to win early users from crowded incumbents") : "", v8: fmt$(Math.round(top.rev / 100) * 100) })}</p></div></div>}
     <Outlook s={s} cat={cat as CategoryId} />
-    <table className="table small"><thead><tr><th>{tr("Category")}</th><th className="r">{tr("Market")}</th><th>{tr("Momentum")}</th><th className="r">{tr("Rivals")}</th><th className="r">{tr("Your share")}</th><th className="r">{tr("Could earn")}</th><th /></tr></thead>
+    <SortableTable className="table small"><thead><tr><th>{tr("Category")}</th><th className="r">{tr("Market")}</th><th>{tr("Momentum")}</th><th className="r">{tr("Rivals")}</th><th className="r">{tr("Your share")}</th><th className="r">{tr("Could earn")}</th><th /></tr></thead>
       <tbody>{ops.map((o) => <tr key={o.cat} style={o.cat === cat ? { background: "var(--panel2)" } : undefined}><td>{CATS[o.cat].l} <span className="dim tiny">{CATS[o.cat].b2b ? "B2B" : "consumer"}</span></td>
-        <td className="r num">{fmtN(o.size)}</td><td className={o.momentum > 1.1 ? "good" : o.momentum < 0.9 ? "bad" : "mute"}>{o.momentum > 1.1 ? tr("▲ growing") : o.momentum < 0.9 ? tr("▼ fading") : "steady"}</td>
+        <td data-sort={o.size} className="r num">{fmtN(o.size)}</td><td data-sort={o.momentum} className={o.momentum > 1.1 ? "good" : o.momentum < 0.9 ? "bad" : "mute"}>{o.momentum > 1.1 ? tr("▲ growing") : o.momentum < 0.9 ? tr("▼ fading") : "steady"}</td>
         <td className="r num">{o.rivals}{o.guessed ? "?" : ""}</td><td className="r num">≈{Math.round(o.share * 100)}%</td>
-        <td className="r"><span className="pbar" style={{ width: 60, display: "inline-block", verticalAlign: "middle" }}><i style={{ width: `${(o.rev / maxR) * 100}%`, background: "var(--good)" }} /></span> <span className="num">{fmt$(Math.round(o.rev / 100) * 100)}</span></td>
-        <td><button className="btn sm ghost" onClick={() => pick(o.cat, o.model)}>{tr("Pick")}</button></td></tr>)}</tbody></table>
+        <td data-sort={o.rev} className="r"><span className="pbar" style={{ width: 60, display: "inline-block", verticalAlign: "middle" }}><i style={{ width: `${(o.rev / maxR) * 100}%`, background: "var(--good)" }} /></span> <span className="num">{fmt$(Math.round(o.rev / 100) * 100)}</span></td>
+        <td><button className="btn sm ghost" onClick={() => pick(o.cat, o.model)}>{tr("Pick")}</button></td></tr>)}</tbody></SortableTable>
     <p className="dim tiny" style={{ margin: 0 }}>{tr("Market = people or businesses who'd use it now; momentum = interest in two years against today. \"Could earn\" = a newcomer rated 3.8 at the market price, half its reachable share adopted, with the best business model ({{v0}}). \"?\" = rivals estimated: you'll see them once you launch.", { v0: tier === 2 ? tr("shown in the recommendation") : tr("a manager tells you which") })}</p>
   </div>;
 }

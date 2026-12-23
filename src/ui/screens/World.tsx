@@ -1,3 +1,4 @@
+import { SortableTable, type TableSort } from "../SortableTable";
 import { numLoc } from "../../engine/core";
 import { tr, perLang } from "../../i18n";
 // [M111, M112] World ranking: your path from startup to megacorp, the league table, and the race for #1.
@@ -47,6 +48,7 @@ function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
 
 export function World({ s, go }: Props) {
   const w = s.world;
+  const [order, setOrder] = useState<TableSort>();
   const [metric, setMetric] = useState<Metric>("rev");
   const [view, setView] = useState<View>("near");
   const [open, setOpen] = useState<RankRow | null>(null);
@@ -138,17 +140,21 @@ export function World({ s, go }: Props) {
     <div className="card pad0">
       <div className="row between" style={{ padding: "10px 12px", flexWrap: "wrap", gap: 8 }}>
         <Seg label={tr("Show")} cur={view} set={setView} opts={[["near", tr("Top & around you")], ["top", tr("Top 100")], ["giants", tr("Giants")], ["country", `${CNAME[myCc] ?? myCc}`], ["markets", tr("Your markets")]]} />
-        <Seg label={tr("Sort by")} cur={metric} set={setMetric} opts={METRICS} />
+        <Seg label={tr("Sort by")} cur={metric} set={m => { setMetric(m); setOrder(undefined); }} opts={METRICS} />
       </div>
-      <div className="scroll" style={{ maxHeight: 560 }} tabIndex={0} role="region" aria-label={tr("Company ranking")}><table className="table"><thead><tr><th className="r">{tr("Rank")}</th><th></th><th>{tr("Company")}</th>{METRICS.map(([m, l]) => <th key={m} className="r" style={{ cursor: "pointer", color: m === metric ? "var(--acc)" : undefined }} onClick={() => setMetric(m)}>{l}{m === metric ? " ▾" : ""}</th>)}<th className="r">{tr("Founded")}</th></tr></thead><tbody>
+      <div className="scroll" style={{ maxHeight: 560 }} tabIndex={0} role="region" aria-label={tr("Company ranking")}><SortableTable className="table" order={order} onOrder={next => {
+        setOrder(next);
+        const selected = METRICS[next.column - 3];
+        if (selected) setMetric(selected[0]);
+      }}><thead><tr><th className="r">{tr("Rank")}</th><th></th><th>{tr("Company")}</th>{METRICS.map(([m, l]) => <th key={m} className="r" style={{ cursor: "pointer", color: m === metric ? "var(--acc)" : undefined }}>{l}</th>)}<th className="r">{tr("Founded")}</th></tr></thead><tbody>
         {list.map((x, i) => x == null ? <tr key={"gap" + i}><td colSpan={10} className="dim tiny" style={{ textAlign: "center" }}>⋯ {rank > 1000 ? `${fmtN(rank - 11)} companies` : ""} ⋯</td></tr> : <tr key={x.id} onClick={() => setOpen(x)} style={{ cursor: "pointer", background: x.me ? "var(--acc-soft, rgba(80,120,255,.12))" : undefined, fontWeight: x.me ? 700 : undefined, opacity: x.synth ? 0.75 : 1 }}>
-          <td className="r num">{x.rank.toLocaleString(numLoc())}</td>
+          <td data-sort={x.rank} className="r num">{x.rank.toLocaleString(numLoc())}</td>
           <td><Move now={x.rank} was={w.lm?.[x.id]} /></td>
-          <td><div className="row" style={{ gap: 6 }}>{x.cc && <Flag cc={x.cc} />}<span>{x.name}</span>{x.me && <Pill k="good">{tr("You")}</Pill>}{x.mega && <Pill k="info" title={x.mega}>giant</Pill>}{x.rival && <Pill title={tr("Competes with products in {{rival}}", { rival: x.rival })}>{x.rival}</Pill>}{fightOf(x.id) && <Pill k="bad" title={tr("Fighting back against you")}>{tr("fighting back")}</Pill>}</div></td>
-          {METRICS.map(([m]) => <td key={m} className={"r num " + (m === "growth" ? (x.growth >= 0 ? "good" : "bad") : "")} style={{ opacity: m === metric ? 1 : 0.8 }}>{cell(m, x)}</td>)}
+          <td data-sort={x.name}><div className="row" style={{ gap: 6 }}>{x.cc && <Flag cc={x.cc} />}<span>{x.name}</span>{x.me && <Pill k="good">{tr("You")}</Pill>}{x.mega && <Pill k="info" title={x.mega}>giant</Pill>}{x.rival && <Pill title={tr("Competes with products in {{rival}}", { rival: x.rival })}>{x.rival}</Pill>}{fightOf(x.id) && <Pill k="bad" title={tr("Fighting back against you")}>{tr("fighting back")}</Pill>}</div></td>
+          {METRICS.map(([m]) => <td key={m} data-sort={x[m]} className={"r num " + (m === "growth" ? (x.growth >= 0 ? "good" : "bad") : "")} style={{ opacity: m === metric ? 1 : 0.8 }}>{cell(m, x)}</td>)}
           <td className="r num dim">{x.founded}</td></tr>)}
         {!list.length && <tr><td colSpan={10} className="mute small">{tr("No companies here yet.")}</td></tr>}
-      </tbody></table></div>
+      </tbody></SortableTable></div>
     </div>
     <p className="tiny dim" style={{ marginTop: 8 }}>{tr("The giants follow the revenue arcs of real industry archetypes (names invented); a few hundred large firms grow by Gibrat's law; below them, hundreds of thousands of small firms follow Zipf's law, so your rank is exact for your revenue. Your market rivals are in the table at their real size; giants' products count toward the giant. Market value = revenue × the era's software multiple, higher with growth. Formulas: Engine → World ranking.")}</p>
     {open && <FirmCard s={s} x={open} rows={rows} close={() => setOpen(null)} />}

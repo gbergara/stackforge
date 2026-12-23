@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 // [M114] Buying companies: the deal market, due diligence, and the companies you own.
 import { dispatch } from "../store";
@@ -64,14 +65,14 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
     {buy && <div className="card row between"><span className="small">{subs.length ? <>{tr("{{length}} subsidiar{{v1}} ·", { length: subs.length, v1: subs.length === 1 ? "y" : "ies" })}{" "}<b>{fmtRev(total)}</b> {" "}{tr("revenue a year ·")}{" "}<b className={profit >= 0 ? "good" : "bad"}>{fmt$(Math.round(profit / 12))}</b> {" "}{tr("profit a month")}</> : tr("Companies you buy and keep running on their own show up here. Each can be merged in or sold at any time.")}</span>
       <button className="btn sm" onClick={() => openDeep("world", { world: "buy" })}>{tr("Companies for sale")}</button></div>}
     <div className="card pad0"><div style={{ padding: "10px 12px" }} className="row between"><h3>{tr("Your companies")}</h3><span className="small mute">{tr("Their revenue, staff and products count toward your rank and stage · merge one in or sell it whenever you like")}</span></div>
-      {!subs.length ? <p className="small mute" style={{ padding: "0 12px 12px" }}>{tr("None yet.")}</p> : <table className="table"><thead><tr><th>{tr("Company")}</th><th className="r">{tr("Revenue/yr")}</th><th className="r">{tr("Growth")}</th><th className="r">{tr("Margin")}</th><th className="r">{tr("People")}</th><th className="r">{tr("Profit so far")}</th><th className="r">{tr("Paid")}</th><th className="r">{tr("Worth now")}</th><th></th></tr></thead><tbody>
+      {!subs.length ? <p className="small mute" style={{ padding: "0 12px 12px" }}>{tr("None yet.")}</p> : <SortableTable className="table"><thead><tr><th>{tr("Company")}</th><th className="r">{tr("Revenue/yr")}</th><th className="r">{tr("Growth")}</th><th className="r">{tr("Margin")}</th><th className="r">{tr("People")}</th><th className="r">{tr("Profit so far")}</th><th className="r">{tr("Paid")}</th><th className="r">{tr("Worth now")}</th><th></th></tr></thead><tbody>
         {subs.map((x) => { const v = subValue(s, x), young = s.day - x.since < 365; return <tr key={x.id}>
           <td><b>{x.cc && <Flag cc={x.cc} />} {x.name}</b><div className="tiny mute">{tr("{{what}} · since {{v1}}{{v2}}", { what: x.what, v1: shortDate(s, x.since), v2: young ? tr(" · integrating (−6 pts margin)") : "" })}</div></td>
           <td className="r num">{fmtRev(x.rev)}</td><td className={"r num " + (x.g >= 0 ? "good" : "bad")}>{pc(x.g)}</td><td className={"r num " + (x.margin - (young ? 0.06 : 0) >= 0 ? "" : "bad")}>{pc(x.margin - (young ? 0.06 : 0))}</td>
-          <td className="r num">{x.heads}</td><td className={"r num " + ((x.earned ?? 0) >= 0 ? "good" : "bad")}>{fmt$(Math.round(x.earned ?? 0))}</td><td className="r num">{fmt$(x.paid)}</td>
+          <td className="r num">{x.heads}</td><td className={"r num " + ((x.earned ?? 0) >= 0 ? "good" : "bad")}>{fmt$(Math.round(x.earned ?? 0))}</td><td data-sort={x.paid} className="r num">{fmt$(x.paid)}</td>
           <td className={"r num " + (v >= x.paid ? "good" : "bad")}>{fmt$(Math.round(v))}</td>
           <td className="row" style={{ gap: 4 }}>{x.heads <= MERGE_MAX && <button className="btn sm" onClick={() => dispatch({ t: "mergeSub", id: x.id })} title={tr("Its products become yours and its people join you (they leave twice as often in the first two years)")}>{tr("Merge in")}</button>}<button className="btn sm ghost" onClick={() => dispatch({ t: "sellSub", id: x.id })} title={tr("Buyers pay ≈90% of what it's worth")}>{tr("Sell · {{v0}}", { v0: fmt$(Math.round(v * 0.9)) })}</button></td></tr>; })}
-      </tbody></table>}
+      </tbody></SortableTable>}
     </div>
   </div>;
 }

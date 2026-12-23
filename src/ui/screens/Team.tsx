@@ -1,5 +1,6 @@
 import { activityLabel } from "../../engine/activity";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
+import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
 import { leaderPlace } from "../../engine/placement";
 import { engOptions, b2bPremium, ENG_L, type Eng } from "../../engine/employment";
@@ -356,8 +357,8 @@ function Schedule({ s }: { s: GameState }) {
       <div className="lbl">{tr("Your holidays")}</div>
       <div className="row">{s.people[0].vac ? <span className="small">{tr("Booked: {{days}} working days", { days: s.people[0].vac.days })}</span> : <><button className="btn sm" onClick={() => dispatch({ t: "myVacation", days: 5 })}>{tr("Take a week off")}</button><button className="btn sm" onClick={() => dispatch({ t: "myVacation", days: 10 })}>{tr("Take two weeks off")}</button></>}<span className="dim small">{tr("Fatigue {{v0}} · rest brings it down fast", { v0: Math.round(s.people[0].fatigue) })}</span></div>
       <p className="mute small">{tr("Past a sustainable load (fatigue {{SUSTAIN}}), every hour produces less, people get sick, and morale drops.", { SUSTAIN })}</p></div>
-    <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Schedule")}</th><th className="r">h/week</th><th className="r">{tr("Fatigue")}</th><th className="r">{tr("Efficiency")}</th><th className="r">{tr("Output")}</th></tr></thead><tbody>
-      {rows.map((r) => <tr key={r.dk + r.h} style={r.dk === s.sched.days && r.h === s.sched.hours ? { background: "var(--panel2)" } : undefined}><td className="small">{SCHED_DAYS[r.dk].l} · {r.h} h</td><td className="r num">{SCHED_DAYS[r.dk].d.length * r.h}</td><td className={"r num " + (r.F > 70 ? "bad" : r.F > SUSTAIN ? "warn" : "")}>{r.F.toFixed(0)}</td><td className="r num">{Math.round(r.e * 100)}%</td><td className="r num">{Math.round(r.out * 100)}%</td></tr>)}</tbody></table></div>
+    <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Schedule")}</th><th className="r">h/week</th><th className="r">{tr("Fatigue")}</th><th className="r">{tr("Efficiency")}</th><th className="r">{tr("Output")}</th></tr></thead><tbody>
+      {rows.map((r) => <tr key={r.dk + r.h} style={r.dk === s.sched.days && r.h === s.sched.hours ? { background: "var(--panel2)" } : undefined}><td className="small">{SCHED_DAYS[r.dk].l} · {r.h} h</td><td className="r num">{SCHED_DAYS[r.dk].d.length * r.h}</td><td className={"r num " + (r.F > 70 ? "bad" : r.F > SUSTAIN ? "warn" : "")}>{r.F.toFixed(0)}</td><td className="r num">{Math.round(r.e * 100)}%</td><td className="r num">{Math.round(r.out * 100)}%</td></tr>)}</tbody></SortableTable></div>
   </div>;
 }
 
@@ -395,8 +396,8 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
     [tr("Office morale"), tr("Full bonus from a good office"), tr("Half"), tr("None")],
   ];
   const col = (m: JobPost["remote"]) => ({ background: cur === m ? "color-mix(in srgb, var(--accent) 12%, transparent)" : undefined, cursor: "pointer" });
-  return <table className="table small" style={{ margin: 0 }}><thead><tr><th></th>{(["onsite", "hybrid", "remote"] as const).map((m) => <th key={m} style={col(m)} onClick={() => pick(m)}>{{ onsite: "On-site", hybrid: "Hybrid", remote: "Remote" }[m]}{cur === m ? " ✓" : ""}</th>)}</tr></thead>
-    <tbody>{rows.map(([l, a, b, c]) => <tr key={l}><td className="mute">{l}</td><td style={col("onsite")} onClick={() => pick("onsite")}>{a}</td><td style={col("hybrid")} onClick={() => pick("hybrid")}>{b}</td><td style={col("remote")} onClick={() => pick("remote")}>{c}</td></tr>)}</tbody></table>;
+  return <SortableTable className="table small" style={{ margin: 0 }}><thead><tr><th>{tr("Feature")}</th>{(["onsite", "hybrid", "remote"] as const).map((m) => <th key={m} style={col(m)}>{{ onsite: tr("On-site"), hybrid: tr("Hybrid"), remote: tr("Remote") }[m]}{cur === m ? " ✓" : ""}</th>)}</tr></thead>
+    <tbody><tr data-fixed><td>{tr("Mode")}</td>{(["onsite", "hybrid", "remote"] as const).map(m => <td key={m}><button type="button" className="btn sm" aria-pressed={cur === m} onClick={() => pick(m)}>{{ onsite: tr("On-site"), hybrid: tr("Hybrid"), remote: tr("Remote") }[m]}</button></td>)}</tr>{rows.map(([l, a, b, c]) => <tr key={l}><td className="mute">{l}</td><td style={col("onsite")} onClick={() => pick("onsite")}>{a}</td><td style={col("hybrid")} onClick={() => pick("hybrid")}>{b}</td><td style={col("remote")} onClick={() => pick("remote")}>{c}</td></tr>)}</tbody></SortableTable>;
 }
 
 const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)", "var(--acc)", "var(--violet)"];
@@ -404,20 +405,20 @@ const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)", "var(
 function TeamSkills({ ms }: { ms: Person[] }) {
   const cols = [...SKILLS.map((l, k) => [l, (p: Person) => p.sk[k]] as const), [tr("Lead"), (p: Person) => p.lead] as const, [tr("Support"), (p: Person) => p.care ?? 0] as const];
   const best = cols.map(([, f]) => Math.max(...ms.map(f)));
-  const cell = (v: number, c: string, top: boolean) => <td style={{ padding: "2px 4px" }} title={String(Math.round(v))}>
+  const cell = (v: number, c: string, top: boolean) => <td data-sort={v} style={{ padding: "2px 4px" }} title={String(Math.round(v))}>
     <div style={{ position: "relative", height: 16, background: "var(--line)", borderRadius: 3, overflow: "hidden" }}><i style={{ position: "absolute", inset: 0, width: `${v}%`, background: c, opacity: top ? 0.75 : 0.4 }} />
       <span className="num" style={{ position: "relative", fontSize: 11, paddingLeft: 4, fontWeight: top ? 700 : 400 }}>{Math.round(v)}</span></div></td>;
   return <details open={ms.length <= 6}>
     <summary className="lbl" style={{ cursor: "pointer" }}>{tr("Skills compared")}</summary>
-    <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: 4 }}>
-      <thead><tr><th style={{ width: "22%" }} /><th className="dim tiny" style={{ width: "13%", fontWeight: 500, textAlign: "left" }}>{tr("Level")}</th>{cols.map(([l]) => <th key={l} className="dim tiny" style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}>{l}</th>)}</tr></thead>
+    <SortableTable style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: 4 }}>
+      <thead><tr><th style={{ width: "22%" }}>{tr("Person")}</th><th className="dim tiny" style={{ width: "13%", fontWeight: 500, textAlign: "left" }}>{tr("Level")}</th>{cols.map(([l]) => <th key={l} className="dim tiny" style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}>{l}</th>)}</tr></thead>
       <tbody>
         {ms.map((p) => <tr key={p.id}><td className="small" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><button className="linkish" style={{ background: "none", border: 0, padding: 0, color: "inherit", cursor: "pointer" }} onClick={() => openPerson(p.id)}>{p.founder ? tr("You") : p.name.split(" ")[0]}</button></td>
           <td className="tiny" title={p.founder ? tr("Founder") : titleOf(p)}><span className={"pill " + (p.level >= 3 ? "info" : p.level >= 2 ? "good" : "")} style={{ padding: "0 6px" }}>{p.founder ? tr("Founder") : p.internUntil != null ? tr("Intern") : p.track === "mgr" && p.level >= 3 ? (p.level >= 5 ? tr("Exec") : p.level >= 4 ? tr("Mgr") : tr("Lead")) : LV[p.level]}</span></td>
           {cols.map(([l, f], i) => <Fragment key={l}>{cell(f(p), SKC[i], ms.length > 1 && f(p) === best[i])}</Fragment>)}</tr>)}
-        {ms.length > 1 && <tr style={{ borderTop: "1px solid var(--line)" }}><td className="small mute">{tr("Average")}</td><td />{cols.map(([l, f], i) => <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, SKC[i], false)}</Fragment>)}</tr>}
+        {ms.length > 1 && <tr data-fixed style={{ borderTop: "1px solid var(--line)" }}><td className="small mute">{tr("Average")}</td><td />{cols.map(([l, f], i) => <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, SKC[i], false)}</Fragment>)}</tr>}
       </tbody>
-    </table>
+    </SortableTable>
     <span className="dim tiny">{tr("Bold: the team's best at it. A column that's low for everyone is a gap to hire or train for.")}</span>
   </details>;
 }
@@ -444,7 +445,7 @@ function TeamList({ s }: { s: GameState }) {
   const [open, setOpen] = useState("");
   const t = s.teams.find((x) => x.id === open);
   return <>
-    <div className="card pad0 scroll"><table className="table">
+    <div className="card pad0 scroll"><SortableTable className="table">
       <thead><tr><th>{tr("Team")}</th><th>{tr("People")}</th><th>{tr("Responsible for")}</th><th>{tr("Works on")}</th><th className="r">{tr("Mode")}</th><th>{tr("Gaps")}</th></tr></thead>
       <tbody>{s.teams.map((x) => { const ms = x.members.map((id) => s.people.find((p) => p.id === id)).filter(Boolean) as Person[], tot = x.alloc.reduce((a, q) => a + q.share, 0) || 1, nd = teamNeeds(s, x);
         return <tr key={x.id} style={{ cursor: "pointer" }} tabIndex={0} onClick={() => setOpen(x.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(x.id)}>
@@ -454,7 +455,7 @@ function TeamList({ s }: { s: GameState }) {
           <td className="small">{isBackOffice(x) ? <span className="mute">{tr("The whole company")}</span> : x.alloc.length ? x.alloc.slice().sort((a, b) => b.share - a.share).slice(0, 3).map((a) => `${targetName(s, a.target)}${a.target.kind === "product" && s.products.find((p) => p.id === (a.target as { id: string }).id)?.frozen != null ? " ❄" : ""} ${Math.round((a.share / tot) * 100)}%`).join(" · ") + (x.alloc.length > 3 ? ` +${x.alloc.length - 3}` : "") : <span className="warn">{tr("nothing: idle")}</span>}</td>
           <td className="r small mute">{x.manual ? tr("Fixed %") : tr("Workload")}{x.keep ? tr(" · keeps {{v0}}%", { v0: Math.round(x.keep * 100) }) : ""}</td>
           <td className="small">{nd.length ? <span className="warn">{nd.slice(0, 2).map((n) => roleOf(n.role).l).join(", ")}</span> : <span className="dim">—</span>}</td>
-        </tr>; })}</tbody></table></div>
+        </tr>; })}</tbody></SortableTable></div>
     {t && <CardModal title={t.name} close={() => setOpen("")}><TeamCard s={s} t={t} /></CardModal>}
   </>;
 }

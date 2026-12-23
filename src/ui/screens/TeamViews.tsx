@@ -1,4 +1,5 @@
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
+import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
 import { isCLevel } from "../../engine/exec";
 import { leaderPlace } from "../../engine/placement";
@@ -73,9 +74,9 @@ export function PeopleList({ s }: { s: GameState }) {
       <select aria-label={tr("Move selected to team")} value="" onChange={(e) => { for (const id of sel) if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: e.target.value === "-" ? "" : e.target.value }); setSel([]); }} style={{ width: "auto" }}>
         <option value="">{tr("Move to team…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
       <button className="btn sm ghost" onClick={() => setSel([])}>{tr("Clear")}</button></div>}
-    <div className="card pad0 scroll"><table className="table">
+    <div className="card pad0 scroll"><SortableTable className="table">
       <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label={tr("Select all shown")} checked={list.length > 0 && list.every((p) => sel.includes(p.id))} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} /></th>{cols.map((c) => <th key={c.k} className={c.r ? "r" : ""} title={c.tip} style={{ cursor: "pointer", whiteSpace: "nowrap" }} aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
-        onClick={() => setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 })}>{c.l}{sort.k === c.k ? (sort.d > 0 ? " ↑" : " ↓") : ""}</th>)}</tr></thead>
+        onClick={() => setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 })}>{c.l}</th>)}</tr></thead>
       <tbody>{list.map((p) => { const t = teamOf(p), w = workPlace(s, p), pos = p.founder ? -1 : percentileIn(p.salary, med(p), p.level), pf = perfOf(s, p)?.pct ?? -1, rk = risk(p), st = statusOf(s, p);
         return <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => openPerson(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openPerson(p.id)}>
           <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={tr("Select {{name}}", { name: p.name })} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></td>
@@ -84,7 +85,7 @@ export function PeopleList({ s }: { s: GameState }) {
           <td className="small" onClick={(e) => e.stopPropagation()}>{!t && leaderPlace(s, p) && !p.founder ? <Pill k="info" title={tr("Leads from above the teams")}>{leaderPlace(s, p)}</Pill> : <select aria-label={tr("Team of {{name}}", { name: p.name })} value={t?.id ?? ""} onChange={(e) => dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", maxWidth: 140, padding: "3px 6px", minHeight: 0, borderLeft: `3px solid ${t?.color ?? "var(--warn)"}`, color: t ? undefined : "var(--warn)" }}>
             <option value="">{!t && leaderPlace(s, p) ? leaderPlace(s, p) : tr("No team")}</option>{s.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</td>
           <td className="small" style={{ whiteSpace: "nowrap" }}><Flag cc={w.cc} /> {w.l.replace(/^.*, /, "")}</td>
-          <td className="r num">{fmt$(p.salary)}</td>
+          <td data-sort={p.salary} className="r num">{fmt$(p.salary)}</td>
           <td className={"r num " + (pos < 0 ? "dim" : pos < 0.25 ? "bad" : pos < 0.45 ? "warn" : "")}>{pc(pos)}</td>
           <td className={"r num " + (pf < 0 ? "dim" : pf > 0.75 ? "good" : pf < 0.25 ? "warn" : "")}>{pc(pf)}</td>
           <td className={"r num " + (p.morale < 45 ? "bad" : p.morale < 65 ? "warn" : "good")}>{Math.round(p.morale)}</td>
@@ -92,7 +93,7 @@ export function PeopleList({ s }: { s: GameState }) {
           <td className={"r num " + (rk > 0.2 ? "bad" : rk > 0.1 ? "warn" : "dim")}>{p.founder ? "—" : `${Math.round(rk * 100)}%`}</td>
           <td className="r num">{vacLeft(p, s)}<span className="dim tiny">/{vacAllow(s, p)}</span></td>
           <td className="r num dim small" style={{ whiteSpace: "nowrap" }} title={p.founder ? "" : `${shortDate(s, p.hired)} ${year(s, p.hired)}`}>{p.founder ? "—" : year(s, p.hired)}</td>
-        </tr>; })}</tbody></table>
+        </tr>; })}</tbody></SortableTable>
       {!list.length && <p className="mute small" style={{ padding: 12 }}>{tr("Nobody matches.")}</p>}</div>
   </div>;
 }

@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, shortDate, type GameState } from "../../engine";
@@ -50,19 +51,19 @@ export function BudgetView({ s }: { s: GameState }) {
       <Kpi l={tr("{{y}} so far", { y })} v={months.length ? fmt$(ytdTot) : "—"} sub={b && months.length ? tr("budget {{v0}} · {{v1}} by {{v2}}", { v0: fmt$(ytdBud), v1: ytdTot > ytdBud ? "over" : "under", v2: fmt$(Math.abs(ytdTot - ytdBud)) }) : tr("{{length}} months closed", { length: months.length })} c={b && months.length ? (ytdTot > ytdBud ? "var(--bad)" : "var(--good)") : undefined} />
     </div>
     {!b && prop && <div className="alert tip"><div><b>{tr("{{who}} drafted a {{y}} budget", { who: fin.who, y })}</b><p>{tr("Payroll, rent and hosting as they are today; the rest by {{method}}. Taxes and your own living costs aren't budgeted.", { method: prop.method })}</p></div><button className="btn primary" onClick={() => dispatch({ t: "setBudget", lines: prop.lines, by: prop.who })}>{tr("Adopt it")}</button></div>}
-    <div className="card pad0 scroll"><table className="table">
+    <div className="card pad0 scroll"><SortableTable className="table">
       <thead><tr><th>{tr("Line")}</th><th className="r">{tr("Budget / month")}</th><th className="r">{last ? last.label : tr("Last month")}</th><th style={{ width: 140 }}>{tr("This month's pace")}</th><th className="r">{tr("Year so far")}</th><th className="r">{tr("vs budget")}</th><th className="r" title={tr("Team salaries: the monthly payroll room left for new hires or raises. Other lines: what's left this month, and for the rest of the year.")}>{tr("Left")}</th></tr></thead>
       <tbody>{keys.filter((k) => (lines[k] ?? 0) > 0 || (lastA[k] ?? 0) > 0 || (nowA[k] ?? 0) > 0).map((k) => {
         const bud = lines[k] ?? 0, la = lastA[k] ?? 0, pace = ((nowA[k] ?? 0) / days) * 30.4, yt = ytd[k] ?? 0, yb = bud * months.length, v = yb ? yt / yb - 1 : 0;
         return <tr key={k}>
           <td><b>{lineLabel(s, k)}</b></td>
-          <td className="r">{b ? <input type="number" step={50} style={{ width: 100, textAlign: "right" }} aria-label={tr("Budget for {{v0}}", { v0: lineLabel(s, k) })} value={edit[k] ?? String(bud)} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} onBlur={() => save(k)} onKeyDown={(e) => e.key === "Enter" && save(k)} /> : <span className="num dim">{fmt$(bud)}</span>}</td>
-          <td className={"r num " + (b && la > bud * 1.1 && la - bud > 300 ? "bad" : "")}>{fmt$(la)}</td>
-          <td><Bar v={bud ? (pace / bud) * 66 : pace ? 100 : 0} c={bud && pace > bud * 1.1 ? "var(--bad)" : "var(--good)"} title={tr("{{v0}} a month at this pace{{v1}}", { v0: fmt$(pace), v1: bud ? tr(" ({{v0}}% of budget)", { v0: Math.round((pace / bud) * 100) }) : "" })} /></td>
+          <td data-sort={bud} className="r">{b ? <input type="number" step={50} style={{ width: 100, textAlign: "right" }} aria-label={tr("Budget for {{v0}}", { v0: lineLabel(s, k) })} value={edit[k] ?? String(bud)} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} onBlur={() => save(k)} onKeyDown={(e) => e.key === "Enter" && save(k)} /> : <span className="num dim">{fmt$(bud)}</span>}</td>
+          <td data-sort={la} className={"r num " + (b && la > bud * 1.1 && la - bud > 300 ? "bad" : "")}>{fmt$(la)}</td>
+          <td data-sort={pace}><Bar v={bud ? (pace / bud) * 66 : pace ? 100 : 0} c={bud && pace > bud * 1.1 ? "var(--bad)" : "var(--good)"} title={tr("{{v0}} a month at this pace{{v1}}", { v0: fmt$(pace), v1: bud ? tr(" ({{v0}}% of budget)", { v0: Math.round((pace / bud) * 100) }) : "" })} /></td>
           <td className="r num">{months.length ? fmt$(yt) : "—"}</td>
           <td className={"r num " + (b && months.length ? (v > 0.1 ? "bad" : v < -0.1 ? "good" : "") : "dim")}>{b && months.length && yb ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` : "—"}</td>
           <td className="r">{(() => { const l = left(k); return bud ? <><b className={"num " + (l.v < 0 ? "bad" : "good")}>{fmt$(l.v)}{l.unit === "/mo" ? "/mo" : ""}</b><div className="dim tiny">{l.sub}</div></> : <span className="dim">—</span>; })()}</td>
-        </tr>; })}</tbody></table></div>
+        </tr>; })}</tbody></SortableTable></div>
     {b && prop && <div className="row" style={{ gap: 8 }}><button className="btn sm ghost" onClick={() => dispatch({ t: "setBudget", lines: prop.lines, by: prop.who })}>{tr("Re-plan with {{who}}'s numbers ({{v1}}/mo)", { who: prop.who, v1: fmt$(budgetTotal(prop)) })}</button><span className="dim tiny">{tr("The bar is this month's spending pace; the full bar is 150% of budget. {{who}}'s estimates are within ±{{v1}}%.", { who: fin.who, v1: Math.round((0.04 + 0.14 * (1 - fin.best)) * 50) })}</span></div>}
     <Changes s={s} />
     <Method s={s} />
@@ -76,8 +77,8 @@ function Changes({ s }: { s: GameState }) {
   const b = budgetNow(s), [all, setAll] = useState(false); if (!b?.log?.length) return null;
   const log = b.log.slice().reverse(), shown = all ? log : log.slice(0, 8);
   return <div className="card pad0 scroll"><div className="cardh" style={{ padding: "12px 14px 0" }}><h3>{tr("Changes in {{y}} ({{length}})", { y: b.y, length: log.length })}</h3><span className="mute small">{tr("who changed what, and why")}</span></div>
-    <table className="table"><thead><tr><th>{tr("When")}</th><th>{tr("Line")}</th><th className="r">{tr("From")}</th><th className="r">{tr("To")}</th><th>{tr("By")}</th><th>{tr("Why")}</th></tr></thead>
-      <tbody>{shown.map((x, i) => <tr key={i}><td className="num">{shortDate(s, x.day)}</td><td>{x.k === "*" ? <b>{tr("Whole budget")}</b> : lineLabel(s, x.k)}</td><td className="r num">{fmt$(x.from)}</td><td className={"r num " + (x.to > x.from ? "bad" : "good")}>{fmt$(x.to)}</td><td className="small">{x.by}</td><td className="small mute">{x.why}</td></tr>)}</tbody></table>
+    <SortableTable className="table"><thead><tr><th>{tr("When")}</th><th>{tr("Line")}</th><th className="r">{tr("From")}</th><th className="r">{tr("To")}</th><th>{tr("By")}</th><th>{tr("Why")}</th></tr></thead>
+      <tbody>{shown.map((x, i) => <tr key={i}><td data-sort={x.day} className="num">{shortDate(s, x.day)}</td><td>{x.k === "*" ? <b>{tr("Whole budget")}</b> : lineLabel(s, x.k)}</td><td data-sort={x.from} className="r num">{fmt$(x.from)}</td><td data-sort={x.to} className={"r num " + (x.to > x.from ? "bad" : "good")}>{fmt$(x.to)}</td><td className="small">{x.by}</td><td className="small mute">{x.why}</td></tr>)}</tbody></SortableTable>
     {log.length > 8 && <div style={{ padding: "6px 14px 12px" }}><button className="btn sm ghost" onClick={() => setAll(!all)}>{all ? tr("Show fewer") : tr("Show all {{length}}", { length: log.length })}</button></div>}</div>;
 }
 /** What your accountants or recruiters do for you, with today's numbers. Without them: what you'd get. */
@@ -142,13 +143,13 @@ function History({ s }: { s: GameState }) {
   return <div className="card stack" style={{ gap: 10 }}>
     <div className="cardh"><h3>{tr("Past budgets")}</h3><span className="mute small">{tr("monthly average per year")}</span></div>
     {h.length > 1 && <Chart series={[{ v: ta, c: "var(--acc)", name: "Spent", area: true }, { v: tb, c: "var(--info)", name: "Budget", dash: true }]} fmt={fmt$} xl={(i) => String(h[i]?.y ?? "")} zero />}
-    <table className="table"><thead><tr><th>{tr("Year")}</th><th className="r">{tr("Budget / mo")}</th><th className="r">{tr("Spent / mo")}</th><th className="r">{tr("Off by")}</th><th>{tr("Drafted by")}</th><th /></tr></thead>
+    <SortableTable className="table"><thead><tr><th>{tr("Year")}</th><th className="r">{tr("Budget / mo")}</th><th className="r">{tr("Spent / mo")}</th><th className="r">{tr("Off by")}</th><th>{tr("Drafted by")}</th><th /></tr></thead>
       <tbody>{h.slice().reverse().map((x) => { const b = budgetTotal(x), a = Object.values(x.actual).reduce((t, v) => t + v, 0), v = b ? a / b - 1 : 0;
-        return <tr key={x.y}><td><b>{x.y}</b>{x.months < 12 ? <span className="dim tiny"> {" "}{tr("· {{months}} months", { months: x.months })}</span> : null}</td><td className="r num">{fmt$(b)}</td><td className="r num">{fmt$(a)}</td>
+        return <tr key={x.y}><td><b>{x.y}</b>{x.months < 12 ? <span className="dim tiny"> {" "}{tr("· {{months}} months", { months: x.months })}</span> : null}</td><td data-sort={b} className="r num">{fmt$(b)}</td><td data-sort={a} className="r num">{fmt$(a)}</td>
           <td className={"r num " + (Math.abs(v) <= 0.05 ? "good" : v > 0 ? "bad" : "")}>{v > 0 ? "+" : ""}{Math.round(v * 100)}%</td><td className="small mute">{x.by ?? "you"}{x.method ? ` · ${x.method}` : ""}</td>
-          <td><button className="btn sm ghost" onClick={() => setOpen(open === x.y ? null : x.y)}>{open === x.y ? tr("Hide") : tr("Lines")}</button></td></tr>; })}</tbody></table>
-    {sel && <table className="table"><thead><tr><th>{sel.y} line</th><th className="r">{tr("Budget / mo")}</th><th className="r">{tr("Spent / mo")}</th><th className="r">{tr("Off by")}</th></tr></thead>
+          <td><button className="btn sm ghost" onClick={() => setOpen(open === x.y ? null : x.y)}>{open === x.y ? tr("Hide") : tr("Lines")}</button></td></tr>; })}</tbody></SortableTable>
+    {sel && <SortableTable className="table"><thead><tr><th>{sel.y} line</th><th className="r">{tr("Budget / mo")}</th><th className="r">{tr("Spent / mo")}</th><th className="r">{tr("Off by")}</th></tr></thead>
       <tbody>{[...new Set([...Object.keys(sel.lines), ...Object.keys(sel.actual)])].filter((k) => (sel.lines[k] ?? 0) > 0 || (sel.actual[k] ?? 0) > 1).map((k) => { const b = sel.lines[k] ?? 0, a = sel.actual[k] ?? 0, v = b ? a / b - 1 : 0;
-        return <tr key={k}><td>{lineLabel(s, k)}</td><td className="r num">{fmt$(b)}</td><td className="r num">{fmt$(a)}</td><td className={"r num " + (!b ? "dim" : Math.abs(v) <= 0.05 ? "good" : v > 0 ? "bad" : "")}>{b ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` : tr("not budgeted")}</td></tr>; })}</tbody></table>}
+        return <tr key={k}><td>{lineLabel(s, k)}</td><td data-sort={b} className="r num">{fmt$(b)}</td><td data-sort={a} className="r num">{fmt$(a)}</td><td className={"r num " + (!b ? "dim" : Math.abs(v) <= 0.05 ? "good" : v > 0 ? "bad" : "")}>{b ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` : tr("not budgeted")}</td></tr>; })}</tbody></SortableTable>}
   </div>;
 }

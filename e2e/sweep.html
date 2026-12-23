@@ -38,6 +38,19 @@ f.onload = async () => {
       { const b = [...W.document.querySelectorAll("button")].find((x) => /^Check the books/.test(x.textContent)); if (b) { b.click(); await wait(120); scan("due diligence"); } }
       W.sessionStorage.setItem("sf.deep.world", "league"); W.location.hash = "#overview"; await wait(60);
       W.location.hash = "#world"; await wait(200);
+      // Exercise the real league table, including its non-data gap row.
+      for (const direction of ["ascending", "descending"]) {
+        const table = W.document.querySelector("table.table");
+        if (!table) break; // no league table before you have a company
+        const header = table.querySelector("th");
+        const button = header?.querySelector("button.sort-heading");
+        if (!button) { errs.push("ranking: missing rank sort button"); break; }
+        button.focus(); button.click(); await wait(100);
+        const ranks = [...table.querySelectorAll("tbody tr td:first-child[data-sort]")].map(td => Number(td.dataset.sort));
+        if (header.getAttribute("aria-sort") !== direction || ranks.length < 2 ||
+            ranks.some((v, i) => i && (direction === "ascending" ? v < ranks[i - 1] : v > ranks[i - 1])))
+          errs.push("ranking: incorrect " + direction + " sort");
+      }
       for (const b of [...W.document.querySelectorAll(".seg button")]) { b.click(); await wait(80); scan("ranking " + b.textContent); }
       { const row = W.document.querySelector("table.table tbody tr"); if (row) { row.click(); await wait(120); scan("firm card"); W.document.querySelector(".modal button, [aria-label=Close]")?.click(); await wait(60); } }
       // the new-product designer: research panel, outlook, stack advice, each step

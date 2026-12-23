@@ -1,3 +1,4 @@
+import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 // [M123] Company → Employment: where you're a legal employer, how each person is engaged, the risks, and EOR providers.
 import { useState } from "react";
@@ -38,12 +39,12 @@ export function Employment({ s }: { s: GameState }) {
     <div className="grid g2" style={{ gap: 14, alignItems: "start" }}>
       <section className="card stack" style={{ gap: 8 }}>
         <div className="cardh"><h3>{tr("Your legal entities")}</h3><span className="mute small">{tr("where you can employ people yourself")}</span></div>
-        <table className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("Entity")}</th><th className="r">{tr("Employees")}</th><th className="r">{tr("Upkeep")}</th><th></th></tr></thead><tbody>
+        <SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("Entity")}</th><th className="r">{tr("Employees")}</th><th className="r">{tr("Upkeep")}</th><th></th></tr></thead><tbody>
           {ents.map((e) => { const n = staff.filter((p) => engOf(s, p) === "employee" && workCountry(s, p) === e.cc).length, ready = e.ready <= s.day;
             return <tr key={e.cc}><td>{flag(e.cc)} {nm(e.cc)}</td><td>{e.kind === "hq" ? <Pill k="good">{tr("Headquarters")}</Pill> : ready ? <Pill k="info">{tr("Subsidiary")}</Pill> : <Pill k="warn">{tr("Setting up · {{v0}} days", { v0: e.ready - s.day })}</Pill>}</td>
               <td className="r num">{n}</td><td className="r num">{e.kind === "hq" ? "—" : fmt$(entityMonthly(e.cc))}</td>
               <td className="r">{e.kind === "sub" && <button className="btn sm ghost" onClick={() => dispatch({ t: "closeEntity", cc: e.cc })}>{tr("Wind up")}</button>}</td></tr>; })}
-        </tbody></table>
+        </tbody></SortableTable>
         <div className="stack small" style={{ gap: 6 }}>
           <b>{tr("Register a subsidiary")}</b>
           <PlacePicker value={pl} onChange={(p) => setPl({ cont: p.cont, cc: p.cc })} />
@@ -89,7 +90,7 @@ export function Employment({ s }: { s: GameState }) {
 
     <section className="card pad0 scroll">
       <div className="cardh" style={{ padding: "10px 12px 0" }}><h3>{tr("Your people")}</h3><span className="mute small">{tr("change how anyone is engaged: a new contract")}</span></div>
-      {staff.length ? <table className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Lives in")}</th><th>{tr("Works")}</th><th>{tr("Engaged as")}</th><th className="r">{tr("Cost/mo")}</th><th className="r">{tr("Inspection risk")}</th><th></th></tr></thead><tbody>
+      {staff.length ? <SortableTable className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Lives in")}</th><th>{tr("Works")}</th><th>{tr("Engaged as")}</th><th className="r">{tr("Cost/mo")}</th><th className="r">{tr("Inspection risk")}</th><th></th></tr></thead><tbody>
         {staff.map((p) => { const e = engOf(s, p), wc = workCountry(s, p), rk = riskOf(s, p), base = e === "contractor" || e === "freelance" ? p.salary : p.salary * (1 + ssRate(wc, y)), fee = e === "eor" ? feeOf(s, providerById(p.eor)!) : 0;
           const cc0 = p.mode === "remote" ? p.cc : wc;
           return <tr key={p.id}><td><b>{p.name}</b></td><td className="nowrap">{flag(p.cc)} {nm(p.cc)}</td><td className="small nowrap">{p.mode ?? "onsite"}{p.mode !== "remote" ? ` · ${nm(wc)}` : ""}</td>
@@ -108,7 +109,7 @@ export function Employment({ s }: { s: GameState }) {
               {e === "contractor" && providersNow(s).some((pv) => pv.cm) && <select aria-label={tr("Contractor paperwork")} value={p.cman ?? ""} onChange={(ev) => dispatch({ t: "setCman", id: p.id, provider: ev.target.value || undefined })} className="selsm" title={tr("Compliant contracts and invoicing through a provider: lower inspection risk")}>
                 <option value="">{tr("Own contract")}</option>{providersNow(s).filter((pv) => pv.cm).map((pv) => <option key={pv.id} value={pv.id}>{tr("{{name}} ({{v1}}/mo)", { name: pv.name, v1: fmt$(pv.cm) })}</option>)}</select>}
             </span></td></tr>; })}
-      </tbody></table> : <div className="empty"><b>{tr("No staff yet")}</b>{tr("When you hire, you choose how: employee where you have an entity, or EOR, contractor or freelancer anywhere else.")}</div>}
+      </tbody></SortableTable> : <div className="empty"><b>{tr("No staff yet")}</b>{tr("When you hire, you choose how: employee where you have an entity, or EOR, contractor or freelancer anywhere else.")}</div>}
     </section>
   </div>;
 }

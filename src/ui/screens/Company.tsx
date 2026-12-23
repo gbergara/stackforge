@@ -1,4 +1,5 @@
 import { PlaceSearch } from "../PlaceSearch";
+import { SortableTable } from "../SortableTable";
 import { CompanyRecord, regionName } from "./Record";
 import { BankPicker } from "../banks";
 import { GestorPicker } from "../gestor";
@@ -69,14 +70,14 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
   const kit = kitFor(s);
   const pLo = Math.min(...items.map((g) => g.price)), pHi = Math.max(...items.map((g) => g.price));
   return <div className="stack" style={{ gap: 14 }}>
-    {part === "gear" && <><div className="card pad0 scroll" style={{ maxHeight: 250 }}><table className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Computer")}</th><th>{tr("Screen")}</th><th>{tr("Desk · chair")}</th><th className="r">{tr("Gear effect")}</th></tr></thead><tbody>
+    {part === "gear" && <><div className="card pad0 scroll" style={{ maxHeight: 250 }}><SortableTable className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Computer")}</th><th>{tr("Screen")}</th><th>{tr("Desk · chair")}</th><th className="r">{tr("Gear effect")}</th></tr></thead><tbody>
       {s.people.map((p) => { const c = gearById(p.gear.pc), m = gearById(p.gear.mon); return <tr key={p.id}>
         <td><div className="who"><Av p={p} /><b>{p.founder ? tr("You") : p.name}</b></div></td>
         <td className="small">{c.brand} {c.name}<div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>{tr("speed {{v0}}% of a new machine · {{v1}} output", { v0: Math.round(pcSpeed(s, p.gear.pc) * 100), v1: pcOut(pcSpeed(s, p.gear.pc)) })}</div></td>
         <td className="small">{p.gear.monN > 1 ? `${p.gear.monN} × ` : ""}{m.brand} {m.name}</td>
         <td className="small">{gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}<div className="dim tiny">{tr("ergonomics {{v0}}/8", { v0: ergo(p) })}</div></td>
-        <td className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}>{tr("{{v0}}{{v1}}% output", { v0: gearOutput(s, p) >= 1 ? "+" : "", v1: Math.round((gearOutput(s, p) - 1) * 100) })}</td></tr>; })}
-    </tbody></table></div>
+        <td data-sort={gearOutput(s, p)} className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}>{tr("{{v0}}{{v1}}% output", { v0: gearOutput(s, p) >= 1 ? "+" : "", v1: Math.round((gearOutput(s, p) - 1) * 100) })}</td></tr>; })}
+    </tbody></SortableTable></div>
     <div className="card stack">
       <div className="row between"><Tabs tabs={CATS} cur={cat} set={setCat} />
         <label className="row small"><span className="mute">{tr("Buy for")}</span><select value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}><option value="all">{tr("Everyone ({{length}})", { length: s.people.length })}</option>{s.people.map((p) => <option key={p.id} value={p.id}>{p.founder ? tr("You") : p.name}</option>)}</select>
@@ -205,14 +206,14 @@ function Countries({ s }: { s: GameState }) {
     return { c, cities, sal, ss, cost, rent, cit: c.distributed?.(y) ? 0 : at(c.cit, y), setup: at(c.setup, y), notes: c.notes(y).filter(Boolean) }; }).sort((a, b) => a.cost - b.cost);
   return <div className="stack" style={{ gap: 10 }}>
     <p className="small mute">{tr("The rules of {{y}}. Corporate tax applies where your headquarters is (now {{l}}); employer social security where each person works. A Regular developer's pay, at the cheapest city of each country.", { y, l: countryOf(hq).l })}</p>
-    <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Country")}</th><th className="r">{tr("Corporate tax")}</th><th className="r">{tr("Employer social security")}</th><th className="r">{tr("Regular dev")}</th><th className="r">{tr("Cost to you")}</th><th className="r">{tr("Office €/m²")}</th><th className="r">{tr("Set up")}</th><th>{tr("Worth knowing")}</th></tr></thead><tbody>
+    <div className="card pad0 scroll"><SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th className="r">{tr("Corporate tax")}</th><th className="r">{tr("Employer social security")}</th><th className="r">{tr("Regular dev")}</th><th className="r">{tr("Cost to you")}</th><th className="r">{tr("Office €/m²")}</th><th className="r">{tr("Set up")}</th><th>{tr("Worth knowing")}</th></tr></thead><tbody>
       {rows.map((r) => <tr key={r.c.cc} className={r.c.cc === hq ? "sel" : undefined}>
-        <td><b>{flag(r.c.cc)} {r.c.l}</b>{r.c.cc === hq ? <Pill k="acc">{tr("HQ")}</Pill> : mine.has(r.c.cc) ? <Pill k="info">office</Pill> : null}<div className="dim tiny">{r.cities.map((x) => x.l).join(", ") || tr("remote hires only")}</div></td>
+        <td data-sort={r.c.l}><b>{flag(r.c.cc)} {r.c.l}</b>{r.c.cc === hq ? <Pill k="acc">{tr("HQ")}</Pill> : mine.has(r.c.cc) ? <Pill k="info">office</Pill> : null}<div className="dim tiny">{r.cities.map((x) => x.l).join(", ") || tr("remote hires only")}</div></td>
         <td className="r num">{r.c.distributed?.(y) ? <span className="good" title={tr("{{v0}}% only when profits are paid out", { v0: at(r.c.cit, y) })}>0% kept</span> : `${r.cit}%`}</td>
-        <td className="r num">{r.ss}%</td><td className="r num">{fmt$(r.sal)}</td><td className="r num"><b>{fmt$(r.cost)}</b></td>
-        <td className="r num">{r.rent ? `€${r.rent}` : "—"}</td><td className="r num">{r.setup <= 1 ? tr("a day") : `${r.setup} days`}</td>
+        <td className="r num">{r.ss}%</td><td data-sort={r.sal} className="r num">{fmt$(r.sal)}</td><td data-sort={r.cost} className="r num"><b>{fmt$(r.cost)}</b></td>
+        <td className="r num">{r.rent ? `€${r.rent}` : "—"}</td><td data-sort={r.setup} className="r num">{r.setup <= 1 ? tr("a day") : `${r.setup} days`}</td>
         <td className="small" style={{ maxWidth: 360 }}>{r.notes.join(" · ")}</td></tr>)}
-    </tbody></table></div>
+    </tbody></SortableTable></div>
     <p className="dim tiny">{tr("Headline rates from the OECD Tax Database and KPMG's rate tables, by year. Offices in these cities are on the Offices tab; to hire remotely from a country, choose it in the job post.")}</p>
   </div>;
 }

@@ -1,5 +1,6 @@
 import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
+import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
 import { FocusRow } from "./Orgs";
 import { opsEffort, opsNeedEffort, opsNeed, SLOS, availability, downHours, errorBudget, failRate, fmtH, mtbfDays, mttrMedian, opsCover, sloL, sloOf } from "../../engine/reliability";
@@ -58,8 +59,8 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
         <div className="grid g2" style={{ marginTop: 10 }}><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{MODEL_HOW[model].how.map((h) => <li key={h}>{h}</li>)}</ul>
           <div className="stack small" style={{ gap: 6 }}><span><b className="good">{tr("Good:")}</b> {MODEL_HOW[model].good}</span><span><b className="bad">{tr("Watch out:")}</b> {MODEL_HOW[model].bad}</span>
             <span className="mute">{tr("Starting price {{v0}}{{v1}} · growth reach ×{{reach}}", { v0: fmt$(MODELS[model].price * (CATS[cat].b2b && model !== "ads" ? 1.5 : 1)), v1: model === "ads" ? tr(" per user a month") : model === "once" ? tr(" per licence") : tr(" a month"), reach: MODEL_HOW[model].reach })}</span></div></div>
-        <table className="table small" style={{ marginTop: 10 }}><thead><tr><th>{tr("Model")}</th><th className="r">{tr("Who pays")}</th><th className="r">{tr("Growth")}</th><th>{tr("Revenue")}</th></tr></thead><tbody>
-          {(Object.keys(MODELS) as Model[]).map((m) => <tr key={m} style={m === model ? { background: "var(--panel2)" } : undefined}><td>{MODELS[m].l}</td><td className="r num">{m === "ads" ? tr("everyone (ads)") : `${Math.round(MODELS[m].conv * 100)}%`}</td><td className="r num">×{MODEL_HOW[m].reach}</td><td className="mute">{m === "once" ? tr("once per buyer") : tr("every month")}</td></tr>)}</tbody></table></div></>}
+        <SortableTable className="table small" style={{ marginTop: 10 }}><thead><tr><th>{tr("Model")}</th><th className="r">{tr("Who pays")}</th><th className="r">{tr("Growth")}</th><th>{tr("Revenue")}</th></tr></thead><tbody>
+          {(Object.keys(MODELS) as Model[]).map((m) => <tr key={m} style={m === model ? { background: "var(--panel2)" } : undefined}><td>{MODELS[m].l}</td><td className="r num">{m === "ads" ? tr("everyone (ads)") : `${Math.round(MODELS[m].conv * 100)}%`}</td><td className="r num">×{MODEL_HOW[m].reach}</td><td className="mute">{m === "once" ? tr("once per buyer") : tr("every month")}</td></tr>)}</tbody></SortableTable></div></>}
     </div>
     <div className="card stack" style={{ position: "sticky", top: 0 }}>
       <h3>{tr("Your product")}</h3>
@@ -127,10 +128,10 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     </div>}
     {tab === "backlog" && <div className="card">
       <div className="cardh"><h3>{tr("Backlog")}</h3><label className="row small"><input type="checkbox" checked={p.autoPick} onChange={(e) => dispatch({ t: "autoPick", id: p.id, v: e.target.checked })} />{tr("Build the most-wanted next")}</label></div>
-      <div className="scroll"><table className="table"><thead><tr><th>{tr("Feature")}</th><th>{tr("Source")}</th><th className="r">{tr("Votes")}</th><th></th></tr></thead><tbody>
+      <div className="scroll"><SortableTable className="table"><thead><tr><th>{tr("Feature")}</th><th>{tr("Source")}</th><th className="r">{tr("Votes")}</th><th></th></tr></thead><tbody>
         {wip && <tr><td><b>{wip.name}</b></td><td><Pill k="info">{tr("In progress")}</Pill></td><td className="r num">{wip.votes}</td><td></td></tr>}
         {todo.map((f) => <tr key={f.id}><td>{f.name}</td><td>{f.origin === "request" ? <Pill k="acc">{tr("User request")}</Pill> : f.origin === "mvp" ? <Pill>{tr("MVP")}</Pill> : <Pill>{tr("Planned")}</Pill>}</td><td className="r num">{f.votes}</td><td className="r"><button className="btn sm" onClick={() => dispatch({ t: "pickFeature", id: p.id, feature: f.id })}>{tr("Build next")}</button></td></tr>)}
-      </tbody></table></div>
+      </tbody></SortableTable></div>
       <p className="mute small" style={{ marginTop: 10 }}>{tr("Value delivered {{v0}} vs. what the market expects {{v1}}. Expectations rise every year and new features stop delighting over time, so a product that stops shipping loses its rating.", { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) })}</p></div>}
     {tab === "market" && <MarketView s={s} p={p} />}
     {tab === "market" && <div className="grid g2">
@@ -301,12 +302,12 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
       <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
     </div>
     <div className="card"><div className="cardh"><h3>{tr("Each product, per month")}</h3><span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span></div>
-      <table className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th><th className="r">{tr("MRR")}</th><th className="r">{tr("Share")}</th><th className="r">{tr("Rating")}</th><th className="r">{tr("Hosting")}</th><th className="r">{tr("Team")}</th><th className="r">{tr("Profit")}</th></tr></thead>
+      <SortableTable className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th><th className="r">{tr("MRR")}</th><th className="r">{tr("Share")}</th><th className="r">{tr("Rating")}</th><th className="r">{tr("Hosting")}</th><th className="r">{tr("Team")}</th><th className="r">{tr("Profit")}</th></tr></thead>
         <tbody>{rows.sort((a, b) => b.rev - a.rev).map((r) => <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
-          <td><b>{r.x.name}</b><div className="dim tiny">{stageLabel(r.x)} · {CATS[r.x.cat].l}</div></td><td className="r num">{fmtN(r.x.users)}</td><td className="r num">{r.x.model === "once" ? "licences" : fmt$(r.rev)}</td>
-          <td className="r" style={{ minWidth: 90 }}><Bar v={MRR ? (100 * r.rev) / MRR : 0} /><span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span></td>
-          <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td><td className="r num">−{fmt$(r.host)}</td><td className="r num">−{fmt$(r.team)}</td><td className={"r num " + (r.net >= 0 ? "good" : "bad")}><b>{r.net >= 0 ? "+" : "−"}{fmt$(Math.abs(r.net))}</b>{r.net < 0 && r.x.stage === "live" && <div className="tiny">{tr("losing money")}</div>}</td></tr>)}
-          <tr><td><b>{tr("Total")}</b></td><td className="r num">{fmtN(users)}</td><td className="r num"><b>{fmt$(MRR)}</b></td><td></td><td></td><td className="r num">−{fmt$(hostT)}</td><td className="r num">−{fmt$(teamT)}</td><td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}><b>{MRR - hostT - teamT >= 0 ? "+" : "−"}{fmt$(Math.abs(MRR - hostT - teamT))}</b></td></tr></tbody></table>
+          <td><b>{r.x.name}</b><div className="dim tiny">{stageLabel(r.x)} · {CATS[r.x.cat].l}</div></td><td data-sort={r.x.users} className="r num">{fmtN(r.x.users)}</td><td data-sort={r.rev} className="r num">{r.x.model === "once" ? "licences" : fmt$(r.rev)}</td>
+          <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}><Bar v={MRR ? (100 * r.rev) / MRR : 0} /><span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span></td>
+          <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td><td className="r num">−{fmt$(r.host)}</td><td className="r num">−{fmt$(r.team)}</td><td data-sort={r.net} className={"r num " + (r.net >= 0 ? "good" : "bad")}><b>{r.net >= 0 ? "+" : "−"}{fmt$(Math.abs(r.net))}</b>{r.net < 0 && r.x.stage === "live" && <div className="tiny">{tr("losing money")}</div>}</td></tr>)}
+          <tr data-fixed><td><b>{tr("Total")}</b></td><td data-sort={users} className="r num">{fmtN(users)}</td><td data-sort={MRR} className="r num"><b>{fmt$(MRR)}</b></td><td></td><td></td><td className="r num">−{fmt$(hostT)}</td><td className="r num">−{fmt$(teamT)}</td><td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}><b>{MRR - hostT - teamT >= 0 ? "+" : "−"}{fmt$(Math.abs(MRR - hostT - teamT))}</b></td></tr></tbody></SortableTable>
       <p className="dim tiny" style={{ marginBottom: 0 }}>{tr("Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.")}</p></div>
     {(s.retired ?? []).length > 0 && <div className="card"><h3>{tr("Past products")}</h3>{s.retired!.map((r, i) => <div key={i} className="row between small"><span>{r.name}</span><span className="mute">{tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}</span></div>)}</div>}
     {withH.length > 0 && <>
@@ -354,7 +355,7 @@ function Reliability({ s, p }: { s: GameState; p: Product }) {
     <div className="row small" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}><span className="mute">{tr("Uptime you promise customers (SLA):")}</span>
       <div className="seg" role="group" aria-label={tr("SLA")}>{SLOS.map((v) => <button key={v} aria-pressed={slo === v} onClick={() => dispatch({ t: "slo", id: p.id, v })}>{sloL(v)}</button>)}</div></div>
     <p className="dim tiny" style={{ margin: 0 }}>{tr("{{v0}} Outages come more often with load, tech debt and fresh releases; ops people on call cut the time to restore from hours to minutes. A Platform team (Team → Teams, Responsible for: Ops) covers every product.", { v0: b2b ? tr("Businesses buy promises: a higher SLA closes more paid deals (+8% conversion per step; none at all costs 10%). Miss it in a month and customers get service credits: 10% of that month's revenue, 25% under 99%, 50% under 95%.") : tr("Consumers don't read SLAs: a promise here only sets your error budget. What they notice are the outages: angry reviews and some leave, more the longer it's down.") })}</p>
-    {inc.length > 0 && <table className="table small"><thead><tr><th>{tr("When")}</th><th>{tr("Down for")}</th><th>{tr("Cause")}</th><th className="r">{tr("Users hit")}</th><th className="r">{tr("Credits")}</th></tr></thead>
-      <tbody>{inc.slice().reverse().slice(0, 8).map((i, k) => <tr key={k}><td className="num dim">{shortDate(s, i.d)} {year(s, i.d)}</td><td className={i.h >= 4 ? "bad" : ""}>{fmtH(i.h)}</td><td>{i.cause}</td><td className="r num">{i.users.toLocaleString()}</td><td className="r num">{i.credit ? fmt$(i.credit) : "—"}</td></tr>)}</tbody></table>}
+    {inc.length > 0 && <SortableTable className="table small"><thead><tr><th>{tr("When")}</th><th>{tr("Down for")}</th><th>{tr("Cause")}</th><th className="r">{tr("Users hit")}</th><th className="r">{tr("Credits")}</th></tr></thead>
+      <tbody>{inc.slice().reverse().slice(0, 8).map((i, k) => <tr key={k}><td data-sort={i.d} className="num dim">{shortDate(s, i.d)} {year(s, i.d)}</td><td data-sort={i.h} className={i.h >= 4 ? "bad" : ""}>{fmtH(i.h)}</td><td>{i.cause}</td><td data-sort={i.users} className="r num">{i.users.toLocaleString()}</td><td className="r num">{i.credit ? fmt$(i.credit) : "—"}</td></tr>)}</tbody></SortableTable>}
   </div>;
 }
