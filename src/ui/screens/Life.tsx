@@ -242,7 +242,7 @@ function Market({ s }: { s: GameState }) {
             {s.offices.length > 0 && <span className={"tiny " + (off ? "good" : "warn")}>{off ? tr("{{name}} is here: on-site or hybrid", { name: off.name }) : tr("No office of yours here: you'd work remote")}</span>}</div></div>
         {(() => { const base = l.sale ? priceOf(s, l.type) * (l.m2 / (h.m2 || 1)) * cityPriceF(l.city) : rentOf(s, l.type) * (l.m2 / (h.m2 || 1)) * cityRentF(l.city), cur = l.sale ? (m?.price ?? 0) : rent, r = cur / Math.max(1, base);
           return <StatBars compact stats={[
-            { l: l.sale ? "Price" : "Rent", v: scale(r, 0.6, 1.6), txt: `${r < 1 ? "−" : "+"}${Math.abs(Math.round((r - 1) * 100))}% vs city`, good: false, tip: "Against the city average for this size (neighbourhood and condition explain the rest)" },
+            { l: l.sale ? tr("Price") : tr("Rent"), v: scale(r, 0.6, 1.6), txt: (() => { const k = Math.round((r - 1) * 100); return tr("{{p}} vs city", { p: k === 0 ? "±0%" : `${k < 0 ? "−" : "+"}${Math.abs(k)}%` }); })(), good: false, tip: tr("Against the city average for this size (neighbourhood and condition explain the rest)") },
             { l: "Morale", v: scale(mor, -4, 8), txt: `${mor >= 0 ? "+" : ""}${mor}`, good: true, tip: "What living there does to your morale" },
             { l: "Condition", v: l.cond / 100, txt: condLabel(l.cond), good: true },
             { l: "Size", v: scale(l.m2, 30, 200), txt: `${l.m2} m²`, good: true },
