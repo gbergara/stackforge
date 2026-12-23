@@ -16,7 +16,7 @@ type Metric = "rev" | "heads" | "products" | "users" | "value" | "growth";
 const METRICS: [Metric, string][] = perLang(() => ([["rev", tr("Revenue")], ["value", tr("Market value")], ["heads", tr("Employees")], ["users", tr("Users")], ["products", tr("Products")], ["growth", tr("Growth")]]));
 type View = "near" | "top" | "giants" | "country" | "markets";
 const fmtN = (v: number) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1000)}k` : Math.round(v).toLocaleString(numLoc()));
-const fmtG = (g: number) => `${g >= 0 ? "+" : "−"}${Math.abs(Math.round(g * 100))}%`;
+const fmtG = (g: number) => { const k = Math.round(g * 100); return k === 0 ? "±0%" : `${k > 0 ? "+" : "−"}${Math.abs(k)}%`; };
 const cell = (m: Metric, x: RankRow) => (m === "rev" || m === "value" ? fmtRev(x[m]) : m === "growth" ? fmtG(x.growth) : fmtN(x[m]));
 const yrOf = (s0: string, d: number) => new Date(+new Date(s0) + d * 864e5).getFullYear();
 
