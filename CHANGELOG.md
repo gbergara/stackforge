@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.21.0](https://github.com/gbergara/stackforge/compare/v0.20.0...v0.21.0) (2026-12-23)
+
+### ✨ Features
+
+* **legal:** work permits and EU free movement for hires and moves abroad (fixes [#18](https://github.com/gbergara/stackforge/issues/18)) ([150a16a](https://github.com/gbergara/stackforge/commit/150a16aaf158a1c43cd7d4c42fcfb21e8f294c76))
+
+### 🐛 Fixes
+
+* **a11y:** plain avatars in buttons, a labelled OKR checkbox, skill labels in text colours (fixes [#74](https://github.com/gbergara/stackforge/issues/74)) ([54b1e1c](https://github.com/gbergara/stackforge/commit/54b1e1c980419c9801dab963d04f9f71fb0d68cc))
+
 ## [0.20.0](https://github.com/gbergara/stackforge/compare/v0.19.0...v0.20.0) (2026-12-23)
 
 ### ✨ Features
