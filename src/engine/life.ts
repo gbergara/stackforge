@@ -504,7 +504,8 @@ export function moveIntoProp(s: GameState, id: string): string {
 /** Pay off the rest of the mortgage from your account. Early-repayment fee capped at 0.25% (Ley 5/2019, variable rate). */
 export const PREPAY_FEE = 0.0025;
 /** [#111] the early-repayment fee where the home is, as a share of what you repay */
-export const prepayFee = (s: GameState, L: { left: number; months: number }, cc: string) => propRules(cc).prepay(yf(s), L.months - L.left);
+export const prepayFee = (s: GameState, L: { left: number; months: number; rate?: number }, cc: string) =>
+  propRules(cc).prepay(yf(s), L.months - L.left, L.rate);
 export function payOffMortgage(s: GameState, amt?: number, mode: "pay" | "term" = "pay"): string {
   const L = s.home.loan;
   if (!L) return tr("No mortgage.");

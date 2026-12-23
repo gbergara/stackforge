@@ -182,7 +182,7 @@ export function propMonth(s: GameState, p: Property) {
   const rent = p.tenant && !p.tenant.arrears ? p.tenant.rent : 0,
     costs = ownerCosts(s, p);
   const interest = p.loan ? (p.loan.bal * p.loan.rate) / 12 : 0;
-  const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s)));
+  const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s), p.value - (p.loan?.bal ?? 0)));
   return { rent, costs, pay: p.loan?.pay ?? 0, tax, net: rent - costs - (p.loan?.pay ?? 0) - tax };
 }
 export function propertyTick(s: GameState) {

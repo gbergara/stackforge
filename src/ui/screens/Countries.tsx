@@ -15,6 +15,7 @@ import { CITIES, cityById, homeCityOf } from "../../engine/data/offices";
 import type { Continent } from "../../engine/data/atlas/parse";
 import { Chart, Kpi, Pill, Tabs, useDeepTab } from "../kit";
 import { shortDate } from "../../engine";
+import { propRules } from "../../engine/data/propRules";
 import { SortableTable } from "../SortableTable";
 import { contLabels } from "../place";
 
@@ -358,6 +359,27 @@ export function MoveThere({ s, cc, m }: { s: GameState; cc: string; m: (v: numbe
     </Section>
   );
 }
+/** [#112] owning a home there: the rules the game applies to homes in that country, this year */
+export function OwningThere({ s, cc }: { s: GameState; cc: string }) {
+  const r = propRules(cc),
+    i = r.info(year(s));
+  return (
+    <Section
+      title={tr("Owning a home")}
+      wide
+      note={
+        r.own
+          ? tr("These are the rules the game applies to homes you own there. Rent is taxed in the country where the home is.")
+          : tr("Approximate: this country doesn't have its own rules in the game yet. Rent is taxed in the country where the home is.")
+      }
+    >
+      <Row l={tr("Property tax")} v={i.tax} />
+      <Row l={tr("Tax on rent")} v={i.rent} />
+      <Row l={tr("Shortest lease")} v={i.lease} />
+      <Row l={tr("Early mortgage repayment")} v={i.prepay} />
+    </Section>
+  );
+}
 /** [#96] the rules for foreigners buying a home there, and what they mean for you */
 export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number) => string }) {
   const city = CITIES.find((c) => c.cc === cc)?.id;
@@ -677,6 +699,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
         </Section>
         <MoveThere s={s} cc={cc} m={m} />
         <BuyThere s={s} cc={cc} m={m} />
+        <OwningThere s={s} cc={cc} />
       </div>
       <Section
         title={tr("Offices and pay by city")}

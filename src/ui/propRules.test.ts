@@ -45,3 +45,26 @@ describe("[#110] property rules by country", () => {
     expect(html).not.toContain("Community, IBI, upkeep");
   });
 });
+
+describe("[#112] each country's rules, in the game and in Countries", () => {
+  it("Italy's flat 21% from 2011, Germany's open-ended leases, the UK tenant's council tax, Dutch box 3", () => {
+    expect(propRules("IT").rentTax(1000, 600, 2015)).toBe(210);
+    expect(propRules("DE").lease(2010)).toBe(10);
+    expect(propRules("GB").tax(200000, 70, 2010)).toBe(0);
+    expect(propRules("NL").rentTax(1000, 600, 2010, 120000)).toBeCloseTo(120);
+    expect(propRules("FR").prepay(2010, 12, 0.04)).toBeCloseTo(0.02);
+    expect(propRules("JP").own).toBe(false);
+  });
+  it("Countries shows the rules the game uses, and flags approximations", async () => {
+    const { OwningThere } = await import("./screens/Countries");
+    const s = newGame(9, "noi", undefined, 2015);
+    expect(renderToStaticMarkup(createElement(OwningThere, { s, cc: "IT" }))).toContain("Cedolare secca");
+    expect(renderToStaticMarkup(createElement(OwningThere, { s, cc: "JP" }))).toContain("Approximate");
+  });
+  it("a home in Lisbon pays Portugal's 28% on its rent", () => {
+    const s = newGame(9, "noi", undefined, 2015);
+    const p = { ...flat("lis"), loan: null } as never;
+    const m = propMonth(s, p);
+    expect(m.tax).toBe(Math.round(Math.max(0, m.rent - m.costs) * 0.28));
+  });
+});
