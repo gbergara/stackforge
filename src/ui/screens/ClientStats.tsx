@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 // Client work → Stats: what client work has earned, how many jobs, how reliably, for whom, by year and month.
 import { useState } from "react";
 import { fmt$, fmtK, year, type GameState } from "../../engine";
@@ -16,7 +17,7 @@ export function ClientStats({ s }: { s: GameState }) {
   const H = s.gigHist, cl = Object.values(s.clients), onT = cl.reduce((a, c) => a + c.onTime, 0), late = cl.reduce((a, c) => a + c.late, 0);
   const withPd = H.filter((h) => h.pd), perDay = withPd.length ? withPd.reduce((a, h) => a + h.pay, 0) / withPd.reduce((a, h) => a + h.pd!, 0) : 0;
   const repeat = cl.filter((c) => c.gigs >= 2).length, done = cl.filter((c) => c.gigs > 0);
-  if (!s.gigsDone && !earned) return <div className="empty"><b>No client work delivered yet</b>Take an offer: stats appear here once jobs are done and paid.</div>;
+  if (!s.gigsDone && !earned) return <div className="empty"><b>{tr("No client work delivered yet")}</b>{tr("Take an offer: stats appear here once jobs are done and paid.")}</div>;
   // jobs per month, aligned with the revenue months
   const jobsBy = new Map<string, number>(); for (const h of H) jobsBy.set(mkey(s, h.day), (jobsBy.get(mkey(s, h.day)) ?? 0) + 1);
   const ma = ms.map((_, i) => { const w = ms.slice(Math.max(0, i - 11), i + 1); return w.reduce((a, m) => a + m.rev, 0) / w.length; });
@@ -32,33 +33,33 @@ export function ClientStats({ s }: { s: GameState }) {
   const autoN = H.filter((h) => h.auto).length;
   return <div className="stack" style={{ gap: 14 }}>
     <div className="kpis">
-      <Kpi l="Earned from clients" v={fmt$(Math.round(earned))} sub={`since ${ms[0]?.l ?? "—"}${bad ? ` · ${fmt$(Math.round(bad))} never paid` : ""}`} c="var(--good)" />
-      <Kpi l="Jobs delivered" v={String(s.gigsDone)} sub={`${s.contracts.length} in progress`} />
-      <Kpi l="On time" v={pct(onT, onT + late)} sub={`${onT} on time, ${late} late`} c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined} />
-      <Kpi l="Average job" v={H.length ? fmt$(Math.round(H.reduce((a, h) => a + h.pay, 0) / H.length)) : "—"} sub={perDay ? `${fmt$(Math.round(perDay))} a person-day` : "per job"} />
-      <Kpi l="Clients" v={String(done.length)} sub={`${repeat} came back (${pct(repeat, done.length)})`} />
+      <Kpi l={tr("Earned from clients")} v={fmt$(Math.round(earned))} sub={`since ${ms[0]?.l ?? "—"}${bad ? ` · ${fmt$(Math.round(bad))} never paid` : ""}`} c="var(--good)" />
+      <Kpi l={tr("Jobs delivered")} v={String(s.gigsDone)} sub={tr("{{length}} in progress", { length: s.contracts.length })} />
+      <Kpi l={tr("On time")} v={pct(onT, onT + late)} sub={tr("{{onT}} on time, {{late}} late", { onT, late })} c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined} />
+      <Kpi l={tr("Average job")} v={H.length ? fmt$(Math.round(H.reduce((a, h) => a + h.pay, 0) / H.length)) : "—"} sub={perDay ? tr("{{v0}} a person-day", { v0: fmt$(Math.round(perDay)) }) : tr("per job")} />
+      <Kpi l={tr("Clients")} v={String(done.length)} sub={tr("{{repeat}} came back ({{v1}})", { repeat, v1: pct(repeat, done.length) })} />
     </div>
-    {ms.length > 1 && <div className="card"><h3>Earned per month <span className="mute small">invoices and deposits paid; dashed = 12-month average</span></h3>
+    {ms.length > 1 && <div className="card"><h3>{tr("Earned per month")}{" "}<span className="mute small">{tr("invoices and deposits paid; dashed = 12-month average")}</span></h3>
       <Chart h={160} fmt={fmtK} zero series={[{ v: ms.map((m) => m.rev), c: "var(--good)", name: "Earned", area: true }, { v: ma, c: "var(--info)", name: "12-month average", dash: true }]} xl={(i) => ms[i]?.l ?? ""} /></div>}
-    {ms.length > 1 && <div className="card"><h3>Jobs delivered per month</h3>
+    {ms.length > 1 && <div className="card"><h3>{tr("Jobs delivered per month")}</h3>
       <Chart h={110} zero series={[{ v: ms.map((m) => jobsBy.get(m.l) ?? 0), c: "var(--acc)", name: "Jobs", area: true }]} xl={(i) => ms[i]?.l ?? ""} /></div>}
-    <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>By year</h3></div>
-      <table className="table"><thead><tr><th>Year</th><th className="r">Earned</th><th className="r">Jobs</th><th className="r">Average job</th><th className="r">Per person-day</th><th className="r">On time</th>{autoN > 0 && <th className="r">By autopilot</th>}</tr></thead>
-        <tbody>{ys.map(([y, e]) => <tr key={y}><td>{y}{y === year(s) ? <span className="dim tiny"> so far</span> : ""}</td><td className="r num good">{fmt$(Math.round(e.rev))}</td><td className="r num">{e.jobs}</td><td className="r num">{e.jobs ? fmt$(Math.round(e.pay / e.jobs)) : "—"}</td><td className="r num">{e.pd ? fmt$(Math.round(e.pdPay / e.pd)) : "—"}</td><td className="r num">{pct(e.jobs - e.late, e.jobs)}</td>{autoN > 0 && <td className="r num">{e.auto}</td>}</tr>)}</tbody></table></div>
+    <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>{tr("By year")}</h3></div>
+      <table className="table"><thead><tr><th>{tr("Year")}</th><th className="r">{tr("Earned")}</th><th className="r">{tr("Jobs")}</th><th className="r">{tr("Average job")}</th><th className="r">{tr("Per person-day")}</th><th className="r">{tr("On time")}</th>{autoN > 0 && <th className="r">{tr("By autopilot")}</th>}</tr></thead>
+        <tbody>{ys.map(([y, e]) => <tr key={y}><td>{y}{y === year(s) ? <span className="dim tiny"> {" "}{tr("so far")}</span> : ""}</td><td className="r num good">{fmt$(Math.round(e.rev))}</td><td className="r num">{e.jobs}</td><td className="r num">{e.jobs ? fmt$(Math.round(e.pay / e.jobs)) : "—"}</td><td className="r num">{e.pd ? fmt$(Math.round(e.pdPay / e.pd)) : "—"}</td><td className="r num">{pct(e.jobs - e.late, e.jobs)}</td>{autoN > 0 && <td className="r num">{e.auto}</td>}</tr>)}</tbody></table></div>
     <div className="grid g2" style={{ alignItems: "start" }}>
-      <div className="card pad0 scroll"><div className="row between" style={{ padding: "12px 14px 0" }}><h3>Top clients</h3>
-        <div className="seg" role="group" aria-label="Sort clients">{([["paid", "Earned"], ["gigs", "Jobs"], ["sat", "Happiest"]] as const).map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div></div>
-        <table className="table small"><thead><tr><th>Client</th><th className="r">Jobs</th><th className="r">Earned</th><th className="r">Late</th><th className="r">Happy</th></tr></thead>
-          <tbody>{top.map((c) => <tr key={c.name}><td>{c.name}{c.big ? <span className="dim tiny"> · big</span> : ""}<div className="dim tiny">{c.type}</div></td><td className="r num">{c.gigs}</td><td className="r num">{fmt$(Math.round(c.paid))}</td><td className={"r num " + (c.late ? "bad" : "")}>{c.late}</td><td className={"r num " + (c.sat >= 70 ? "good" : c.sat < 40 ? "bad" : "")}>{Math.round(c.sat)}</td></tr>)}</tbody></table></div>
+      <div className="card pad0 scroll"><div className="row between" style={{ padding: "12px 14px 0" }}><h3>{tr("Top clients")}</h3>
+        <div className="seg" role="group" aria-label={tr("Sort clients")}>{([["paid", "Earned"], ["gigs", "Jobs"], ["sat", "Happiest"]] as const).map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div></div>
+        <table className="table small"><thead><tr><th>{tr("Client")}</th><th className="r">{tr("Jobs")}</th><th className="r">{tr("Earned")}</th><th className="r">{tr("Late")}</th><th className="r">{tr("Happy")}</th></tr></thead>
+          <tbody>{top.map((c) => <tr key={c.name}><td>{c.name}{c.big ? <span className="dim tiny"> {" "}{tr("· big")}</span> : ""}<div className="dim tiny">{c.type}</div></td><td className="r num">{c.gigs}</td><td className="r num">{fmt$(Math.round(c.paid))}</td><td className={"r num " + (c.late ? "bad" : "")}>{c.late}</td><td className={"r num " + (c.sat >= 70 ? "good" : c.sat < 40 ? "bad" : "")}>{Math.round(c.sat)}</td></tr>)}</tbody></table></div>
       <div className="stack" style={{ gap: 14 }}>
-        {byType.length > 0 && <div className="card stack" style={{ gap: 5 }}><h3>By kind of client <span className="mute small">last {H.length} jobs</span></h3>
+        {byType.length > 0 && <div className="card stack" style={{ gap: 5 }}><h3>{tr("By kind of client")}{" "}<span className="mute small">{tr("last {{length}} jobs", { length: H.length })}</span></h3>
           {byType.map(([k, v]) => <div key={k} className="hbar"><span className="mute">{k}</span><span className="pbar"><i style={{ width: `${(v.pay / maxT) * 100}%`, background: "var(--good)" }} /></span><span className="num r">{fmtK(v.pay)} · {v.n}</span></div>)}</div>}
-        {byTeam.length > 1 && <div className="card stack" style={{ gap: 4 }}><h3>By team</h3>
-          {byTeam.map(([k, v]) => <div key={k} className="row between small"><span>{k}</span><span className="num">{v.n} jobs · {fmt$(Math.round(v.pay))}</span></div>)}</div>}
-        <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>Latest jobs</h3></div>
-          <table className="table small"><tbody>{H.slice().reverse().slice(0, 10).map((h, i) => <tr key={i}><td className="dim num">{mkey(s, h.day)}</td><td>{h.title}<div className="dim tiny">{h.client}{h.team ? ` · ${h.team}` : ""}{h.auto ? " · autopilot" : ""}</div></td><td className="r num">{fmt$(h.pay)}</td><td className={h.late ? "bad" : "good"}>{h.late ? "late" : "on time"}</td></tr>)}</tbody></table></div>
+        {byTeam.length > 1 && <div className="card stack" style={{ gap: 4 }}><h3>{tr("By team")}</h3>
+          {byTeam.map(([k, v]) => <div key={k} className="row between small"><span>{k}</span><span className="num">{tr("{{n}} jobs · {{v1}}", { n: v.n, v1: fmt$(Math.round(v.pay)) })}</span></div>)}</div>}
+        <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>{tr("Latest jobs")}</h3></div>
+          <table className="table small"><tbody>{H.slice().reverse().slice(0, 10).map((h, i) => <tr key={i}><td className="dim num">{mkey(s, h.day)}</td><td>{h.title}<div className="dim tiny">{h.client}{h.team ? ` · ${h.team}` : ""}{h.auto ? tr(" · autopilot") : ""}</div></td><td className="r num">{fmt$(h.pay)}</td><td className={h.late ? "bad" : "good"}>{h.late ? "late" : tr("on time")}</td></tr>)}</tbody></table></div>
       </div>
     </div>
-    <p className="dim tiny" style={{ margin: 0 }}>Earned = client money that reached your account (deposits and paid invoices), by month. Jobs, averages and per-kind figures use the last {H.length} delivered jobs{s.gigsDone > H.length ? ` (of ${s.gigsDone}; older ones weren't kept)` : ""}. Per person-day counts only jobs delivered since this was tracked.</p>
+    <p className="dim tiny" style={{ margin: 0 }}>{tr("Earned = client money that reached your account (deposits and paid invoices), by month. Jobs, averages and per-kind figures use the last {{length}} delivered jobs{{v1}}. Per person-day counts only jobs delivered since this was tracked.", { length: H.length, v1: s.gigsDone > H.length ? tr(" (of {{gigsDone}}; older ones weren't kept)", { gigsDone: s.gigsDone }) : "" })}</p>
   </div>;
 }

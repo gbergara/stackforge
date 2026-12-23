@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { fmt$, fmtK, fmtN } from "../../engine";
 import { burn, mrr, payroll, rentNow, hostingNow } from "../../engine/ledger";
@@ -35,44 +36,41 @@ export function Overview({ s, go }: Props) {
   const morale = Math.round((staff.length ? staff : s.people).reduce((a, p) => a + p.morale, 0) / Math.max(1, (staff.length ? staff : s.people).length));
   const bugs = Math.round(s.products.reduce((a, p) => a + p.bugs, 0));
   return <div className="hqwrap">
-    <div className="head slim"><div><div className="eyebrow">{STAGE(s)} · {LAYOUTS[s.layout].l}</div><h1>{s.layout === "home" ? "Your home office" : s.layout === "cowork" ? "Your coworking desks" : "Headquarters"}</h1></div>
-      <div className="row"><span className="eyebrow">{s.company ? `${s.company.name} · since ${s.company.founded}` : "no company yet"}{s.employment ? ` · employed at ${s.employment.client}` : ""}</span></div></div>
+    <div className="head slim"><div><div className="eyebrow">{STAGE(s)} · {LAYOUTS[s.layout].l}</div><h1>{s.layout === "home" ? tr("Your home office") : s.layout === "cowork" ? tr("Your coworking desks") : tr("Headquarters")}</h1></div>
+      <div className="row"><span className="eyebrow">{s.company ? tr("{{name}} · since {{founded}}", { name: s.company.name, founded: s.company.founded }) : tr("no company yet")}{s.employment ? tr(" · employed at {{client}}", { client: s.employment.client }) : ""}</span></div></div>
     <div className="hq">
       <section className="card hqmain">
-        <Tabs tabs={[["office", "Office"], ["today", "Today"], ["money", "Money"]]} cur={tab} set={setTab} />
+        <Tabs tabs={[["office", tr("Office")], ["today", tr("Today")], ["money", tr("Money")]]} cur={tab} set={setTab} />
         {tab === "office" && <><div className="hqoffice"><Office onPerson={openPerson} /></div>
           <div className="ktiles">
-            <Tile l="Cash" v={fmtK(s.cash)} c="var(--acc)" data={s.hist.cash} sub={runway != null ? (runway > 120 ? "10+ years of runway" : `${runway.toFixed(1)} months runway`) : "covered"} />
-            <Tile l="MRR" v={fmtK(mrr(s))} c="var(--good)" data={s.hist.mrr} sub={`${s.products.filter((p) => p.stage === "live").length} live`} />
-            <Tile l="Users" v={fmtN(s.products.reduce((a, p) => a + p.users, 0))} c="var(--cyan)" data={s.hist.users} sub={`${bugs} open bugs`} />
-            <Tile l={staff.length ? "Team morale" : "Your morale"} v={`${morale}%`} c={morale < 45 ? "var(--bad)" : "var(--violet)"} data={[morale, morale]} sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`} />
+            <Tile l={tr("Cash")} v={fmtK(s.cash)} c="var(--acc)" data={s.hist.cash} sub={runway != null ? (runway > 120 ? tr("10+ years of runway") : tr("{{v0}} months runway", { v0: runway.toFixed(1) })) : "covered"} />
+            <Tile l={tr("MRR")} v={fmtK(mrr(s))} c="var(--good)" data={s.hist.mrr} sub={`${s.products.filter((p) => p.stage === "live").length} live`} />
+            <Tile l={tr("Users")} v={fmtN(s.products.reduce((a, p) => a + p.users, 0))} c="var(--cyan)" data={s.hist.users} sub={tr("{{bugs}} open bugs", { bugs })} />
+            <Tile l={staff.length ? tr("Team morale") : tr("Your morale")} v={`${morale}%`} c={morale < 45 ? "var(--bad)" : "var(--violet)"} data={[morale, morale]} sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`} />
           </div></>}
         {tab === "today" && <div className="hqscroll grid g2">
           <div className="stack">{s.people.map((p) => <div key={p.id} className="who" style={{ alignItems: "flex-start" }}><Av p={p} />
-            <div style={{ flex: 1 }}><div className="row between"><b>{p.founder ? "You" : p.name}</b><span className="dim tiny">{titleOf(p)}</span></div>
-              {p.activities.length ? <div className="stack" style={{ gap: 3, marginTop: 4 }}>{p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{a.label}</span></div>)}</div>
-                : <div className="mute small">{statusOf(s, p)}</div>}</div></div>)}</div>
+            <div style={{ flex: 1 }}><div className="row between"><b>{p.founder ? tr("You") : p.name}</b><span className="dim tiny">{titleOf(p)}</span></div>
+              {p.activities.length ? <div className="stack" style={{ gap: 3, marginTop: 4 }}>{p.activities.slice(0, 4).map((a, i) => <div key={i} className="row small" style={{ gap: 8 }}><span className="num dim" style={{ width: 36 }}>{Math.round(a.share * 100)}%</span><span className={a.target ? "" : "warn"}>{a.label}</span></div>)}</div> : <div className="mute small">{statusOf(s, p)}</div>}</div></div>)}</div>
           <div className="stack">
-            <div className="eyebrow">Products</div>
+            <div className="eyebrow">{tr("Products")}</div>
             {s.products.length ? s.products.map((p) => <button key={p.id} className="pitem" onClick={() => { sessionStorage.setItem("sf.prod", p.id); go("products"); }}>
               <div className="row between"><b>{p.name} <span className="dim num small">{verStr(p)}</span></b><Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill></div>
-              <div className="row small mute" style={{ gap: 14 }}><span>{fmtN(p.users)} users</span><span>{fmtK(p.mrr)}/mo</span><Stars r={p.rating} /></div></button>)
-              : <button className="btn primary" onClick={() => go("products")}>Design your first product</button>}
-            <div className="eyebrow" style={{ marginTop: 8 }}>Client work</div>
-            {s.contracts.length ? s.contracts.map((c) => <div key={c.id} className="stack" style={{ gap: 4 }}><div className="row between small"><span>{c.title}</span><span className="num mute">day {s.day - c.start}/{c.dl}</span></div><div className="bar"><i style={{ width: `${contractPct(c)}%` }} /></div></div>)
-              : <button className="btn" onClick={() => go("work")}>Find a gig</button>}
+              <div className="row small mute" style={{ gap: 14 }}><span>{fmtN(p.users)} users</span><span>{fmtK(p.mrr)}/mo</span><Stars r={p.rating} /></div></button>) : <button className="btn primary" onClick={() => go("products")}>Design your first product</button>}
+            <div className="eyebrow" style={{ marginTop: 8 }}>{tr("Client work")}</div>
+            {s.contracts.length ? s.contracts.map((c) => <div key={c.id} className="stack" style={{ gap: 4 }}><div className="row between small"><span>{c.title}</span><span className="num mute">day {s.day - c.start}/{c.dl}</span></div><div className="bar"><i style={{ width: `${contractPct(c)}%` }} /></div></div>) : <button className="btn" onClick={() => go("work")}>Find a gig</button>}
           </div></div>}
         {tab === "money" && <div className="hqscroll grid g2">
-          {(() => { const own = !s.company, v = own ? s.savings : s.cash, h = own ? s.hist.savings : s.hist.cash; return <div><div className="row between"><span className="eyebrow">{own ? "Your account" : "Cash"}, last {h.length} days</span></div>
+          {(() => { const own = !s.company, v = own ? s.savings : s.cash, h = own ? s.hist.savings : s.hist.cash; return <div><div className="row between"><span className="eyebrow">{tr("{{v0}}, last {{length}} days", { v0: own ? tr("Your account") : tr("Cash"), length: h.length })}</span></div>
             <div className="cashbig" style={{ color: v < 0 ? "var(--bad)" : undefined, margin: "6px 0 10px" }}>{fmt$(v)}</div>
             <Chart h={150} series={[{ v: h.length ? h : [v], c: own ? "var(--violet)" : "var(--acc)", name: own ? "Your account" : "Cash", area: true }]} fmt={(x) => fmtK(x)} /></div>; })()}
           <div className="stack">
-            <div className="eyebrow">Every month</div>
+            <div className="eyebrow">{tr("Every month")}</div>
             {[["Subscriptions", mrr(s)], [s.people.length > 1 ? "Salaries (incl. yours)" : "Your pay", -payroll(s)], ["Social security (RETA)", -cuota(s)], ["Rent", -rentNow(s)], ["Hosting", -hostingNow(s)]].filter((x) => x[1]).map(([l, v]) =>
               <div key={l as string} className="row between"><span className="mute">{l}</span><span className="num">{(v as number) >= 0 ? "+" : "−"}{fmt$(Math.abs(v as number)).replace("−", "")}</span></div>)}
-            <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>Recurring net</b><b className={"num " + (net >= 0 ? "good" : "bad")}>{net >= 0 ? "+" : "−"}{fmt$(Math.abs(net)).replace("−", "")}</b></div>
-            <p className="mute small">{runway != null ? `Without client work, cash lasts ${runway.toFixed(1)} months.` : "Recurring income covers recurring costs."} {owedTotal(s) ? `Clients owe you ${fmt$(owedTotal(s))}.` : ""}</p>
-            <button className="btn sm" onClick={() => go("finance")}>Open finance</button>
+            <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>{tr("Recurring net")}</b><b className={"num " + (net >= 0 ? "good" : "bad")}>{net >= 0 ? "+" : "−"}{fmt$(Math.abs(net)).replace("−", "")}</b></div>
+            <p className="mute small">{runway != null ? tr("Without client work, cash lasts {{v0}} months.", { v0: runway.toFixed(1) }) : tr("Recurring income covers recurring costs.")} {owedTotal(s) ? tr("Clients owe you {{v0}}.", { v0: fmt$(owedTotal(s)) }) : ""}</p>
+            <button className="btn sm" onClick={() => go("finance")}>{tr("Open finance")}</button>
           </div></div>}
       </section>
       <section className="card hqside">

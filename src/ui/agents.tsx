@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M125] Estate agents: pick an agency, give it a brief, get a shortlist.
 import { useState } from "react";
 import type { GameState } from "../engine";
@@ -42,33 +43,33 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
   const why = a && pl.cc ? canSearch(s, a, pl.cc, pl.city) : "Pick a country.";
   const money = kind === "home" ? s.savings : s.cash;
   return <section className="card stack" style={{ gap: 10 }}>
-    <div className="cardh"><h3>Estate agents</h3><span className="mute small">tell an agency what you want; it brings you a shortlist</span></div>
+    <div className="cardh"><h3>{tr("Estate agents")}</h3><span className="mute small">{tr("tell an agency what you want; it brings you a shortlist")}</span></div>
     {open.length > 0 && <div className="stack" style={{ gap: 4 }}>{open.map((b) => { const x = agencyById(b.ag)!;
-      return <div key={b.id} className="row between small lfbox"><span><span className="eorlogo sm" style={{ background: x.color }}>{x.tag}</span> <b>{x.name}</b> is looking {b.deal === "buy" ? "to buy" : "to rent"} in {b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc}{b.max ? ` up to ${fmt$(b.max)}` : ""} · shortlist in {Math.max(0, b.due - s.day)} days</span>
-        <button className="btn sm ghost" onClick={() => dispatch({ t: "cancelBrief", id: b.id })}>Cancel</button></div>; })}</div>}
+      return <div key={b.id} className="row between small lfbox"><span><span className="eorlogo sm" style={{ background: x.color }}>{x.tag}</span> <b>{x.name}</b> {" "}{tr("is looking {{v0}} in {{v1}}{{v2}} · shortlist in {{v3}} days", { v0: b.deal === "buy" ? tr("to buy") : tr("to rent"), v1: b.city ? cityById(b.city).l : CNAME[b.cc] ?? b.cc, v2: b.max ? tr(" up to {{v0}}", { v0: fmt$(b.max) }) : "", v3: Math.max(0, b.due - s.day) })}</span>
+        <button className="btn sm ghost" onClick={() => dispatch({ t: "cancelBrief", id: b.id })}>{tr("Cancel")}</button></div>; })}</div>}
     <div className="agrid">{AGENCIES.filter((x) => x.kinds.includes(kind)).map((x) => { const on = ags.includes(x);
       return <button key={x.id} className={"agcard" + (ag === x.id ? " on" : "")} disabled={!on} onClick={() => setAg(x.id)} aria-pressed={ag === x.id} title={x.note}>
-        <span className="row" style={{ gap: 8 }}><span className="eorlogo" style={{ background: x.color }}>{x.tag}</span><span className="stack" style={{ gap: 0, alignItems: "flex-start" }}><b>{x.name}</b><span className="tiny mute">{on ? REACH[x.reach] : `opens in ${x.from}`}</span></span></span>
+        <span className="row" style={{ gap: 8 }}><span className="eorlogo" style={{ background: x.color }}>{x.tag}</span><span className="stack" style={{ gap: 0, alignItems: "flex-start" }}><b>{x.name}</b><span className="tiny mute">{on ? REACH[x.reach] : tr("opens in {{from}}", { from: x.from })}</span></span></span>
         <span className="tiny mute" style={{ textAlign: "left" }}>{x.note.split(". ")[0]}.</span>
         {on && <StatBars compact stats={stats(x, kind, AGENCIES.filter((y) => y.kinds.includes(kind)))} />}
       </button>; })}</div>
     {a && <div className="lfbox stack" style={{ gap: 8 }}>
-      <b>Your brief for {a.name}</b>
+      <b>{tr("Your brief for {{name}}", { name: a.name })}</b>
       <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        <div className="seg" role="group" aria-label="Buy or rent"><button aria-pressed={deal === "rent"} onClick={() => setDeal("rent")}>Rent</button><button aria-pressed={deal === "buy"} onClick={() => setDeal("buy")}>Buy</button></div>
+        <div className="seg" role="group" aria-label={tr("Buy or rent")}><button aria-pressed={deal === "rent"} onClick={() => setDeal("rent")}>{tr("Rent")}</button><button aria-pressed={deal === "buy"} onClick={() => setDeal("buy")}>{tr("Buy")}</button></div>
         <PlacePicker value={pl} onChange={setPl} />
       </div>
       <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
-        <label className="row" style={{ gap: 6 }}><span className="mute">At most</span><input type="number" step={deal === "buy" ? 10000 : 50} min={0} value={max || ""} placeholder="any" onChange={(e) => setMax(+e.target.value)} style={{ width: 110 }} />{deal === "rent" ? "/mo" : ""}</label>
-        <label className="row" style={{ gap: 6 }}><span className="mute">At least</span><input type="number" min={0} value={minSize || ""} placeholder="any" onChange={(e) => setMinSize(+e.target.value)} style={{ width: 70 }} />{kind === "home" ? "m²" : "desks"}</label>
-        <label className="row" style={{ gap: 6 }}><span className="mute">Condition from</span><input type="range" min={0} max={90} step={10} value={minCond} onChange={(e) => setMinCond(+e.target.value)} style={{ width: 100 }} /><b className="num">{minCond || "any"}</b></label>
+        <label className="row" style={{ gap: 6 }}><span className="mute">{tr("At most")}</span><input type="number" step={deal === "buy" ? 10000 : 50} min={0} value={max || ""} placeholder="any" onChange={(e) => setMax(+e.target.value)} style={{ width: 110 }} />{deal === "rent" ? "/mo" : ""}</label>
+        <label className="row" style={{ gap: 6 }}><span className="mute">{tr("At least")}</span><input type="number" min={0} value={minSize || ""} placeholder="any" onChange={(e) => setMinSize(+e.target.value)} style={{ width: 70 }} />{kind === "home" ? "m²" : "desks"}</label>
+        <label className="row" style={{ gap: 6 }}><span className="mute">{tr("Condition from")}</span><input type="range" min={0} max={90} step={10} value={minCond} onChange={(e) => setMinCond(+e.target.value)} style={{ width: 100 }} /><b className="num">{minCond || "any"}</b></label>
       </div>
-      <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}><span className="mute">What matters most</span>
+      <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}><span className="mute">{tr("What matters most")}</span>
         {W_L.map(([k, l]) => <label key={k} className="row" style={{ gap: 4 }}>{l}<div className="seg" role="group" aria-label={`${l} weight`}>{[0, 1, 2, 3].map((v) => <button key={v} aria-pressed={w[k] === v} onClick={() => setW({ ...w, [k]: v })}>{["Off", "Low", "Mid", "High"][v]}</button>)}</div></label>)}</div>
       <div className="row" style={{ gap: 10 }}>
         <button className="btn primary sm" disabled={!!why || money < a.retainer || (kind === "office" && !s.company)} onClick={() => dispatch({ t: kind === "home" ? "homeBrief" : "officeBrief", ag: a.id, deal, cc: pl.cc!, city: pl.city, max: max || undefined, minSize: minSize || undefined, minCond: minCond || undefined, w })}>
-          Hire {a.name}{a.retainer ? ` · ${fmt$(a.retainer)}` : ""}</button>
-        <span className="tiny dim">{why || (kind === "office" && !s.company ? "Register a company first." : money < a.retainer ? `You need ${fmt$(a.retainer)} ${kind === "home" ? "of your own" : "in the business account"}.` : "They screen places, drop what breaks your limits, and rank the rest by what matters to you.")}</span>
+          {tr("Hire {{name}}{{v1}}", { name: a.name, v1: a.retainer ? ` · ${fmt$(a.retainer)}` : "" })}</button>
+        <span className="tiny dim">{why || (kind === "office" && !s.company ? tr("Register a company first.") : money < a.retainer ? tr("You need {{v0}} {{v1}}.", { v0: fmt$(a.retainer), v1: kind === "home" ? tr("of your own") : tr("in the business account") }) : tr("They screen places, drop what breaks your limits, and rank the rest by what matters to you."))}</span>
       </div>
     </div>}
   </section>;

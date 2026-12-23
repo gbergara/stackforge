@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { AllHands } from "./AllHands";
 import { GearPic } from "../pics";
 import { StatBars, scale, type Stat } from "../statbars";
@@ -61,44 +62,44 @@ function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
   const kit = kitFor(s);
   const pLo = Math.min(...items.map((g) => g.price)), pHi = Math.max(...items.map((g) => g.price));
   return <div className="stack" style={{ gap: 14 }}>
-    {part === "gear" && <><div className="card pad0 scroll" style={{ maxHeight: 250 }}><table className="table"><thead><tr><th>Person</th><th>Computer</th><th>Screen</th><th>Desk · chair</th><th className="r">Gear effect</th></tr></thead><tbody>
+    {part === "gear" && <><div className="card pad0 scroll" style={{ maxHeight: 250 }}><table className="table"><thead><tr><th>{tr("Person")}</th><th>{tr("Computer")}</th><th>{tr("Screen")}</th><th>{tr("Desk · chair")}</th><th className="r">{tr("Gear effect")}</th></tr></thead><tbody>
       {s.people.map((p) => { const c = gearById(p.gear.pc), m = gearById(p.gear.mon); return <tr key={p.id}>
-        <td><div className="who"><Av p={p} /><b>{p.founder ? "You" : p.name}</b></div></td>
-        <td className="small">{c.brand} {c.name}<div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>speed {Math.round(pcSpeed(s, p.gear.pc) * 100)}% of a new machine · {pcOut(pcSpeed(s, p.gear.pc))} output</div></td>
+        <td><div className="who"><Av p={p} /><b>{p.founder ? tr("You") : p.name}</b></div></td>
+        <td className="small">{c.brand} {c.name}<div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>{tr("speed {{v0}}% of a new machine · {{v1}} output", { v0: Math.round(pcSpeed(s, p.gear.pc) * 100), v1: pcOut(pcSpeed(s, p.gear.pc)) })}</div></td>
         <td className="small">{p.gear.monN > 1 ? `${p.gear.monN} × ` : ""}{m.brand} {m.name}</td>
-        <td className="small">{gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}<div className="dim tiny">ergonomics {ergo(p)}/8</div></td>
-        <td className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}>{gearOutput(s, p) >= 1 ? "+" : ""}{Math.round((gearOutput(s, p) - 1) * 100)}% output</td></tr>; })}
+        <td className="small">{gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}<div className="dim tiny">{tr("ergonomics {{v0}}/8", { v0: ergo(p) })}</div></td>
+        <td className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}>{tr("{{v0}}{{v1}}% output", { v0: gearOutput(s, p) >= 1 ? "+" : "", v1: Math.round((gearOutput(s, p) - 1) * 100) })}</td></tr>; })}
     </tbody></table></div>
     <div className="card stack">
       <div className="row between"><Tabs tabs={CATS} cur={cat} set={setCat} />
-        <label className="row small"><span className="mute">Buy for</span><select value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}><option value="all">Everyone ({s.people.length})</option>{s.people.map((p) => <option key={p.id} value={p.id}>{p.founder ? "You" : p.name}</option>)}</select>
-          {cat === "mon" && <select value={n} onChange={(e) => setN(+e.target.value)} style={{ width: "auto" }} aria-label="Screens per person"><option value={1}>1 screen each</option><option value={2}>2 screens each</option></select>}</label></div>
+        <label className="row small"><span className="mute">{tr("Buy for")}</span><select value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}><option value="all">{tr("Everyone ({{length}})", { length: s.people.length })}</option>{s.people.map((p) => <option key={p.id} value={p.id}>{p.founder ? tr("You") : p.name}</option>)}</select>
+          {cat === "mon" && <select value={n} onChange={(e) => setN(+e.target.value)} style={{ width: "auto" }} aria-label={tr("Screens per person")}><option value={1}>{tr("1 screen each")}</option><option value={2}>{tr("2 screens each")}</option></select>}</label></div>
       <div className="gear">{items.map((g) => { const owned = ppl.every((p) => (cat === "mon" ? p.gear.mon === g.id && p.gear.monN === n : (p.gear[cat] ?? "nokit") === g.id)); const count = ppl.filter((p) => (cat === "mon" ? !(p.gear.mon === g.id && p.gear.monN === n) : p.gear[cat] !== g.id)).length; const cost = g.price * (cat === "mon" ? n : 1) * count;
         return <div key={g.id} className="gitem" aria-current={kit[cat].id === g.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
           <GearPic g={g} size={72} /><span className="brand2">{g.brand} · {g.from}</span><b>{g.name}</b>
-          <span className="small mute gnote" title={g.note}>{g.note}{g.stand ? " Sit/stand." : ""}</span>
+          <span className="small mute gnote" title={g.note}>{g.note}{g.stand ? tr(" Sit/stand.") : ""}</span>
           <StatBars compact stats={gearStats(s, g, ppl, n, cat, pLo, pHi)} />
-          <div className="gact"><button className="btn sm primary" disabled={owned || fundsOf(s) < cost} onClick={() => dispatch({ t: "buyGear", who, id: g.id, n })}>{owned ? "Owned" : `Buy${count > 1 ? ` ×${count}` : ""} · ${fmt$(cost)}`}</button>
-            <div className="gslot">{kit[cat].id === g.id ? <Pill k="acc">standard kit for new hires</Pill> : <button className="btn sm ghost" onClick={() => dispatch({ t: "setKit", cat, id: g.id, n })} title="New hires get this">Make standard</button>}</div></div>
+          <div className="gact"><button className="btn sm primary" disabled={owned || fundsOf(s) < cost} onClick={() => dispatch({ t: "buyGear", who, id: g.id, n })}>{owned ? tr("Owned") : tr("Buy{{v0}} · {{v1}}", { v0: count > 1 ? ` ×${count}` : "", v1: fmt$(cost) })}</button>
+            <div className="gslot">{kit[cat].id === g.id ? <Pill k="acc">{tr("standard kit for new hires")}</Pill> : <button className="btn sm ghost" onClick={() => dispatch({ t: "setKit", cat, id: g.id, n })} title={tr("New hires get this")}>{tr("Make standard")}</button>}</div></div>
         </div>; })}</div>
       {cat === "pc" && usedPCs(s).length > 0 && <div className="stack" style={{ gap: 8 }}>
-        <div className="cardh"><h3>Second-hand</h3><span className="mute small">older models, much cheaper: as fast as the year they came out</span></div>
+        <div className="cardh"><h3>{tr("Second-hand")}</h3><span className="mute small">{tr("older models, much cheaper: as fast as the year they came out")}</span></div>
         <div className="gear">{usedPCs(s).map(({ g, price, age }) => { const v = pcSpeed(s, g.id), tgt = who === "all" ? s.people.find((p) => p.founder)! : s.people.find((p) => p.id === who)!;
           return <div key={g.id} className="gitem" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <GearPic g={g} size={64} /><span className="brand2">{g.brand} · {g.from} · used</span><b>{g.name}</b>
+            <GearPic g={g} size={64} /><span className="brand2">{tr("{{brand}} · {{from}} · used", { brand: g.brand, from: g.from })}</span><b>{g.name}</b>
             <StatBars compact stats={[
               { l: "Price", v: scale(price, 0, g.price), txt: `${fmt$(price)}`, good: false, tip: `New it cost ${fmt$(g.price)}` },
               { l: "Speed", v: Math.min(1, v), txt: `${Math.round(v * 100)}%`, good: true, tip: "Against a standard new machine this year" },
               { l: "Age", v: scale(age, 0, 6), txt: `${age} ${age === 1 ? "year" : "years"}`, good: false },
             ]} />
-            <span className="dim tiny">{g.form === "laptop" ? "Laptop" : g.form === "netbook" ? "Netbook" : "Desktop"} · for {tgt.founder ? "you" : tgt.name.split(" ")[0]}</span>
-            <button className="btn sm primary" disabled={tgt.gear.pc === g.id || fundsOf(s) < price} onClick={() => dispatch({ t: "buyUsed", id: g.id, who: tgt.id })}>Buy used · {fmt$(price)}</button>
+            <span className="dim tiny">{tr("{{v0}} · for {{v1}}", { v0: g.form === "laptop" ? tr("Laptop") : g.form === "netbook" ? tr("Netbook") : tr("Desktop"), v1: tgt.founder ? "you" : tgt.name.split(" ")[0] })}</span>
+            <button className="btn sm primary" disabled={tgt.gear.pc === g.id || fundsOf(s) < price} onClick={() => dispatch({ t: "buyUsed", id: g.id, who: tgt.id })}>{tr("Buy used · {{v0}}", { v0: fmt$(price) })}</button>
           </div>; })}</div></div>}
-      {soon.length > 0 && <p className="dim small">Coming later: {soon.map((g) => `${g.brand} ${g.name} (${g.from})`).join(" · ")}</p>}
-      <p className="mute small">{cat === "pc" ? "Speed is measured against a standard new machine bought this year (100%), so every computer slowly drops: in the early 2000s by half every 1.6 years. Each halving of speed costs about 6% of a person's output (waiting on builds, tools and the network), down to −18% at most. Work output compares a machine with what the people you picked use now. Gear effect, in the table, adds up computer, screen, desk and chair." : cat === "mon" ? `More screen space means less window juggling: up to +10% output. You're at ×${monMult(s, s.people[0]).toFixed(2)}.` : "Better chairs and desks slow the build-up of fatigue and cut sick days."} Your machine: ×{pcMult(s, s.people[0]).toFixed(2)}.</p>
+      {soon.length > 0 && <p className="dim small">{tr("Coming later:")}{" "}{soon.map((g) => `${g.brand} ${g.name} (${g.from})`).join(" · ")}</p>}
+      <p className="mute small">{tr("{{v0}} Your machine: ×{{v1}}.", { v0: cat === "pc" ? tr("Speed is measured against a standard new machine bought this year (100%), so every computer slowly drops: in the early 2000s by half every 1.6 years. Each halving of speed costs about 6% of a person's output (waiting on builds, tools and the network), down to −18% at most. Work output compares a machine with what the people you picked use now. Gear effect, in the table, adds up computer, screen, desk and chair.") : cat === "mon" ? tr("More screen space means less window juggling: up to +10% output. You're at ×{{v0}}.", { v0: monMult(s, s.people[0]).toFixed(2) }) : tr("Better chairs and desks slow the build-up of fatigue and cut sick days."), v1: pcMult(s, s.people[0]).toFixed(2) })}</p>
     </div>
     </>}
-    {part === "perks" && <div className="card stack"><div className="cardh"><h3>Office perks</h3><span className="mute small">morale +{perkMorale(s)} · {fmt$(perksMonthly(s))}/month running costs</span></div>
+    {part === "perks" && <div className="card stack"><div className="cardh"><h3>{tr("Office perks")}</h3><span className="mute small">{tr("morale +{{v0}} · {{v1}}/month running costs", { v0: perkMorale(s), v1: fmt$(perksMonthly(s)) })}</span></div>
       <div className="gear">{PERKS.filter((k) => k.from <= yr).map((k) => { const ownd = s.perks.includes(k.id), lock = LAYOUT_ORDER[s.layout] < LAYOUT_ORDER[k.minLayout];
         return <div key={k.id} className="gitem" aria-current={ownd}><span className="brand2">{k.group}</span><b>{k.name}</b><span className="small mute gnote" title={k.note}>{k.note}</span>
           <StatBars compact stats={[
@@ -106,7 +107,7 @@ function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
             { l: "Monthly", v: scale(k.monthly ?? 0, 0, Math.max(1, ...PERKS.filter((x) => x.from <= yr).map((x) => x.monthly ?? 0))), txt: k.monthly ? `${fmt$(k.monthly)}/mo` : "none", good: false, tip: "Running costs" },
             { l: "Morale", v: scale(k.morale, 0, Math.max(...PERKS.map((x) => x.morale))), txt: `+${k.morale}`, good: true },
           ]} />
-          <button className="btn sm" disabled={ownd || lock || fundsOf(s) < k.price} onClick={() => dispatch({ t: "buyPerk", id: k.id })}>{ownd ? "Owned" : lock ? (k.minLayout === "office" ? "Needs an office" : "Needs coworking") : `Buy · ${fmt$(k.price)}`}</button></div>; })}</div></div>
+          <button className="btn sm" disabled={ownd || lock || fundsOf(s) < k.price} onClick={() => dispatch({ t: "buyPerk", id: k.id })}>{ownd ? tr("Owned") : lock ? (k.minLayout === "office" ? tr("Needs an office") : tr("Needs coworking")) : tr("Buy · {{v0}}", { v0: fmt$(k.price) })}</button></div>; })}</div></div>
     }
   </div>;
 }
@@ -115,11 +116,11 @@ const y0 = (s: GameState) => year(s);
 function TaxBox({ s }: { s: GameState }) {
   const y = year(s), lim = informalLimit(y), f = s.informal, pl = s.informal.owed > 0 ? null : plana(y), bill = backBill(s, 0.1, 0);
   return <div className="stack small" style={{ gap: 6 }}>
-    <span className="mute">Freelancing unregistered is tolerated up to one year of minimum wage: <b>{fmt$(lim)}</b> in {y}. Big clients only hire registered suppliers.</span>
-    <div className="row between"><span>Unregistered income this year</span><span className={"num " + (f.inc > lim ? "bad" : "")}>{fmt$(f.inc)} / {fmt$(lim)}</span></div>
+    <span className="mute">{tr("Freelancing unregistered is tolerated up to one year of minimum wage:")}{" "}<b>{fmt$(lim)}</b> {" "}{tr("in {{y}}. Big clients only hire registered suppliers.", { y })}</span>
+    <div className="row between"><span>{tr("Unregistered income this year")}</span><span className={"num " + (f.inc > lim ? "bad" : "")}>{fmt$(f.inc)} / {fmt$(lim)}</span></div>
     <div className="bar"><i style={{ width: `${Math.min(100, (100 * f.inc) / lim)}%`, background: f.inc > lim ? "var(--bad)" : f.inc > lim * 0.75 ? "var(--warn)" : "var(--good)" }} /></div>
-    {bill.total > 0 && <div className="alert bad"><div><b>You owe {fmt$(bill.total)} if you register now</b><p>{f.owed.toFixed(1)} months of social security plus tax on {fmt$(f.untaxed)}, with a 10% surcharge. {Object.values(f.by).filter((v) => v > M347).length} clients have paid you over {fmt$(M347)} and will report it to Hacienda: inspection risk ≈{Math.round(100 * (1 - Math.exp(-inspectLambda(s))))}% a year. If caught: 20% surcharge and a 50% tax penalty.</p></div></div>}
-    <span className="mute">Once registered you pay self-employed social security (RETA): {pl ? <><b>{fmt$(pl.fee)}/month</b> for {pl.months} months (new-registrant flat rate), then </> : null}<b>{fmt$(fullCuota(y))}/month</b>.</span>
+    {bill.total > 0 && <div className="alert bad"><div><b>{tr("You owe {{v0}} if you register now", { v0: fmt$(bill.total) })}</b><p>{tr("{{v0}} months of social security plus tax on {{v1}}, with a 10% surcharge. {{length}} clients have paid you over {{v3}} and will report it to Hacienda: inspection risk ≈{{v4}}% a year. If caught: 20% surcharge and a 50% tax penalty.", { v0: f.owed.toFixed(1), v1: fmt$(f.untaxed), length: Object.values(f.by).filter((v) => v > M347).length, v3: fmt$(M347), v4: Math.round(100 * (1 - Math.exp(-inspectLambda(s)))) })}</p></div></div>}
+    <span className="mute">{tr("Once registered you pay self-employed social security (RETA):")}{" "}{pl ? <><b>{fmt$(pl.fee)}/month</b> {" "}{tr("for {{months}} months (new-registrant flat rate), then", { months: pl.months })}{" "}</> : null}<b>{fmt$(fullCuota(y))}/month</b>.</span>
   </div>;
 }
 
@@ -133,28 +134,28 @@ export function Company({ s, go }: Props) {
   const fi = FORMS.findIndex((f) => f.id === s.company?.form);
   const Step = ({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) => <div className="step"><span className={"dot" + (done ? " done" : "")}>{done ? "✓" : ""}</span><div className="stack" style={{ gap: 6 }}><b>{title}</b>{!done && children}</div></div>;
   return <>
-    <div className="head"><div><div className="eyebrow">{s.offices.length ? `${s.offices.length} ${s.offices.length === 1 ? "office" : "offices"} · ${capacity(s)} desks` : "Working from home"}</div><h1>Company</h1></div></div>
-    <Tabs tabs={[["allhands", "All hands"], ["offices", "Offices"], ["countries", "Countries"], ["employment", "Employment"], ["gear", "Equipment"], ["perks", "Perks"], ["lead", "Leadership"], ["subs", "Subsidiaries"], ["paper", "Paperwork"]]} cur={tab} set={setTab} />
+    <div className="head"><div><div className="eyebrow">{s.offices.length ? tr("{{length}} {{v1}} · {{v2}} desks", { length: s.offices.length, v1: s.offices.length === 1 ? "office" : "offices", v2: capacity(s) }) : tr("Working from home")}</div><h1>{tr("Company")}</h1></div></div>
+    <Tabs tabs={[["allhands", tr("All hands")], ["offices", tr("Offices")], ["countries", tr("Countries")], ["employment", tr("Employment")], ["gear", tr("Equipment")], ["perks", tr("Perks")], ["lead", tr("Leadership")], ["subs", tr("Subsidiaries")], ["paper", tr("Paperwork")]]} cur={tab} set={setTab} />
     {tab === "allhands" ? <AllHands s={s} go={go} /> : tab === "lead" ? <Leadership s={s} /> : tab === "subs" ? <Subsidiaries s={s} buy /> : tab === "countries" ? <Countries s={s} /> : tab === "employment" ? <Employment s={s} /> : tab === "offices" ? <Offices s={s} /> : tab === "gear" || tab === "perks" ? <Upgrades s={s} part={tab} /> : <div className="grid g2">
-      <div className="card"><h3>From freelancer to company</h3><div className="steps">
-        <Step done={s.gigsDone > 0} title="Finish your first client job"><button className="btn sm" onClick={() => go("work")}>See offers</button></Step>
-        <Step done={!!s.company} title={s.company ? `${s.company.name} · ${FORMS[fi].l}` : "Register a business"}>
+      <div className="card"><h3>{tr("From freelancer to company")}</h3><div className="steps">
+        <Step done={s.gigsDone > 0} title={tr("Finish your first client job")}><button className="btn sm" onClick={() => go("work")}>{tr("See offers")}</button></Step>
+        <Step done={!!s.company} title={s.company ? `${s.company.name} · ${FORMS[fi].l}` : tr("Register a business")}>
           <TaxBox s={s} />
-          <div className="field"><label htmlFor="cname">Company name</label><input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} /></div></Step>
-        <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => i <= fi ? null : <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={fundsOf(s) < f.cost} title={fundsOf(s) < f.cost ? `You need ${fmt$(f.cost)}; you have ${fmt$(fundsOf(s))}` : undefined} onClick={() => dispatch({ t: "register", name, form: f.id })}><span><b>{s.company ? "Convert to " : ""}{f.l}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{f.note}</span></span><span className="num">{fmt$(f.cost)}</span></button>)}</div>
-        {s.company && <span className="small mute" style={{ padding: "0 0 10px 38px" }}>Social security (RETA): {fmt$(cuota(s))}/month{s.regDay != null && cuota(s) < fullCuota(y0(s)) ? `, flat rate until ${Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30)} more months` : ""}.</span>}
-        <Step done={s.bank} title="Open a business bank account"><span className="mute small">Clients trust company invoices: gigs pay 10% more.{s.company && s.cash < 100 ? " Your new business starts with €0: move money in from Personal → Bank account." : ""}</span><button className="btn sm" disabled={!s.company} onClick={() => dispatch({ t: "bank" })}>Open account</button></Step>
-        <Step done={s.layout !== "home"} title="Rent coworking desks"><span className="mute small">Desks by the month. See the Offices tab for listings.</span><button className="btn sm" disabled={!s.bank} onClick={() => dispatch({ t: "cowork" })}>Rent a desk</button></Step>
-        <Step done={s.people.length > 1} title="Hire your first person"><span className="mute small">{hireBlock(s) || "Post a job, or answer someone who wrote to you."}</span><button className="btn sm" onClick={() => go("team")}>Hiring</button></Step>
-        <Step done={s.layout === "office"} title="Move into a real office"><span className="mute small">Rent or buy one from the listings on the Offices tab.</span><button className="btn sm" onClick={() => setTab("offices")}>See listings</button></Step>
+          <div className="field"><label htmlFor="cname">{tr("Company name")}</label><input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} /></div></Step>
+        <div className="stack" style={{ padding: "0 0 12px 38px" }}>{FORMS.map((f, i) => i <= fi ? null : <button key={f.id} className="btn" style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }} disabled={fundsOf(s) < f.cost} title={fundsOf(s) < f.cost ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(f.cost), v1: fmt$(fundsOf(s)) }) : undefined} onClick={() => dispatch({ t: "register", name, form: f.id })}><span><b>{s.company ? tr("Convert to ") : ""}{f.l}</b><br /><span className="mute small" style={{ fontWeight: 400 }}>{f.note}</span></span><span className="num">{fmt$(f.cost)}</span></button>)}</div>
+        {s.company && <span className="small mute" style={{ padding: "0 0 10px 38px" }}>{tr("Social security (RETA): {{v0}}/month{{v1}}.", { v0: fmt$(cuota(s)), v1: s.regDay != null && cuota(s) < fullCuota(y0(s)) ? tr(", flat rate until {{v0}} more months", { v0: Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30) }) : "" })}</span>}
+        <Step done={s.bank} title={tr("Open a business bank account")}><span className="mute small">{tr("Clients trust company invoices: gigs pay 10% more.{{v0}}", { v0: s.company && s.cash < 100 ? tr(" Your new business starts with €0: move money in from Personal → Bank account.") : "" })}</span><button className="btn sm" disabled={!s.company} onClick={() => dispatch({ t: "bank" })}>{tr("Open account")}</button></Step>
+        <Step done={s.layout !== "home"} title={tr("Rent coworking desks")}><span className="mute small">{tr("Desks by the month. See the Offices tab for listings.")}</span><button className="btn sm" disabled={!s.bank} onClick={() => dispatch({ t: "cowork" })}>{tr("Rent a desk")}</button></Step>
+        <Step done={s.people.length > 1} title={tr("Hire your first person")}><span className="mute small">{hireBlock(s) || tr("Post a job, or answer someone who wrote to you.")}</span><button className="btn sm" onClick={() => go("team")}>{tr("Hiring")}</button></Step>
+        <Step done={s.layout === "office"} title={tr("Move into a real office")}><span className="mute small">{tr("Rent or buy one from the listings on the Offices tab.")}</span><button className="btn sm" onClick={() => setTab("offices")}>{tr("See listings")}</button></Step>
       </div></div>
-      <div className="card stack"><h3>Where you stand</h3>
-        <div className="row between"><span className="mute">Legal form</span><span>{s.company ? FORMS[fi].l : "None (freelancer)"}</span></div>
-        <div className="row between"><span className="mute">Bank account</span><Pill k={s.bank ? "good" : ""}>{s.bank ? "Open" : "No"}</Pill></div>
-        <div className="row between"><span className="mute">Workplace</span><span>{LAYOUTS[s.layout].l}</span></div>
-        <div className="row between"><span className="mute">People</span><span className="num">{s.people.length} / {LAYOUTS[s.layout].cap}</span></div>
-        <div className="row between"><span className="mute">Reputation</span><span className="num">{Math.round(s.rep)}</span></div>
-        <p className="mute small">Coming next: an office market (rent or buy, branches abroad, renovations, subletting), choosing your industry, rivals, funding and research.</p>
+      <div className="card stack"><h3>{tr("Where you stand")}</h3>
+        <div className="row between"><span className="mute">{tr("Legal form")}</span><span>{s.company ? FORMS[fi].l : tr("None (freelancer)")}</span></div>
+        <div className="row between"><span className="mute">{tr("Bank account")}</span><Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Open") : tr("No")}</Pill></div>
+        <div className="row between"><span className="mute">{tr("Workplace")}</span><span>{LAYOUTS[s.layout].l}</span></div>
+        <div className="row between"><span className="mute">{tr("People")}</span><span className="num">{s.people.length} / {LAYOUTS[s.layout].cap}</span></div>
+        <div className="row between"><span className="mute">{tr("Reputation")}</span><span className="num">{Math.round(s.rep)}</span></div>
+        <p className="mute small">{tr("Coming next: an office market (rent or buy, branches abroad, renovations, subletting), choosing your industry, rivals, funding and research.")}</p>
       </div>
     </div>}
   </>;
@@ -168,15 +169,15 @@ function Countries({ s }: { s: GameState }) {
     const sal = Math.round((dev * pay) / 50) * 50, ss = at(c.ss, y), cost = Math.round(sal * (1 + ss / 100));
     return { c, cities, sal, ss, cost, rent, cit: c.distributed?.(y) ? 0 : at(c.cit, y), setup: at(c.setup, y), notes: c.notes(y).filter(Boolean) }; }).sort((a, b) => a.cost - b.cost);
   return <div className="stack" style={{ gap: 10 }}>
-    <p className="small mute">The rules of {y}. Corporate tax applies where your headquarters is (now {countryOf(hq).l}); employer social security where each person works. A Regular developer's pay, at the cheapest city of each country.</p>
-    <div className="card pad0 scroll"><table className="table"><thead><tr><th>Country</th><th className="r">Corporate tax</th><th className="r">Employer social security</th><th className="r">Regular dev</th><th className="r">Cost to you</th><th className="r">Office €/m²</th><th className="r">Set up</th><th>Worth knowing</th></tr></thead><tbody>
+    <p className="small mute">{tr("The rules of {{y}}. Corporate tax applies where your headquarters is (now {{l}}); employer social security where each person works. A Regular developer's pay, at the cheapest city of each country.", { y, l: countryOf(hq).l })}</p>
+    <div className="card pad0 scroll"><table className="table"><thead><tr><th>{tr("Country")}</th><th className="r">{tr("Corporate tax")}</th><th className="r">{tr("Employer social security")}</th><th className="r">{tr("Regular dev")}</th><th className="r">{tr("Cost to you")}</th><th className="r">{tr("Office €/m²")}</th><th className="r">{tr("Set up")}</th><th>{tr("Worth knowing")}</th></tr></thead><tbody>
       {rows.map((r) => <tr key={r.c.cc} className={r.c.cc === hq ? "sel" : undefined}>
-        <td><b>{flag(r.c.cc)} {r.c.l}</b>{r.c.cc === hq ? <Pill k="acc">HQ</Pill> : mine.has(r.c.cc) ? <Pill k="info">office</Pill> : null}<div className="dim tiny">{r.cities.map((x) => x.l).join(", ") || "remote hires only"}</div></td>
-        <td className="r num">{r.c.distributed?.(y) ? <span className="good" title={`${at(r.c.cit, y)}% only when profits are paid out`}>0% kept</span> : `${r.cit}%`}</td>
+        <td><b>{flag(r.c.cc)} {r.c.l}</b>{r.c.cc === hq ? <Pill k="acc">{tr("HQ")}</Pill> : mine.has(r.c.cc) ? <Pill k="info">office</Pill> : null}<div className="dim tiny">{r.cities.map((x) => x.l).join(", ") || tr("remote hires only")}</div></td>
+        <td className="r num">{r.c.distributed?.(y) ? <span className="good" title={tr("{{v0}}% only when profits are paid out", { v0: at(r.c.cit, y) })}>0% kept</span> : `${r.cit}%`}</td>
         <td className="r num">{r.ss}%</td><td className="r num">{fmt$(r.sal)}</td><td className="r num"><b>{fmt$(r.cost)}</b></td>
-        <td className="r num">{r.rent ? `€${r.rent}` : "—"}</td><td className="r num">{r.setup <= 1 ? "a day" : `${r.setup} days`}</td>
+        <td className="r num">{r.rent ? `€${r.rent}` : "—"}</td><td className="r num">{r.setup <= 1 ? tr("a day") : `${r.setup} days`}</td>
         <td className="small" style={{ maxWidth: 360 }}>{r.notes.join(" · ")}</td></tr>)}
     </tbody></table></div>
-    <p className="dim tiny">Headline rates from the OECD Tax Database and KPMG's rate tables, by year. Offices in these cities are on the Offices tab; to hire remotely from a country, choose it in the job post.</p>
+    <p className="dim tiny">{tr("Headline rates from the OECD Tax Database and KPMG's rate tables, by year. Offices in these cities are on the Offices tab; to hire remotely from a country, choose it in the job post.")}</p>
   </div>;
 }

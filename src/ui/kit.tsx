@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { linkOf } from "./links";
 import { peopleIn } from "../engine/core";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -32,20 +33,20 @@ export function Av({ p, lg, xl, shirt }: { p: Pick<Person, "name" | "founder"> &
   const bg = p.founder ? "var(--acc)" : AVC[fnv(p.name) % AVC.length];
   const cls = "av face" + (lg ? " lg" : "") + (xl ? " xl" : "") + (p.id ? " click" : "");
   const inner = <Face name={p.name} morale={p.morale} shirt={shirt} />;
-  return p.id && p.morale != null ? <button type="button" className={cls} style={{ background: bg }} title={`${p.founder ? "You" : p.name}: open card`} onClick={(e) => { e.stopPropagation(); openPerson(p.id!); }}>{inner}</button>
+  return p.id && p.morale != null ? <button type="button" className={cls} style={{ background: bg }} title={tr("{{v0}}: open card", { v0: p.founder ? tr("You") : p.name })} onClick={(e) => { e.stopPropagation(); openPerson(p.id!); }}>{inner}</button>
     : <span className={cls} style={{ background: bg }} title={p.name}>{inner}</span>;
 }
 
 export const Pill = ({ k = "", children, title }: { k?: string; children: ReactNode; title?: string }) => <span className={"pill " + k} title={title}>{children}</span>;
 export const Bar = ({ v, c, title }: { v: number; c?: string; title?: string }) => <div className="bar" title={title}><i style={{ width: `${Math.max(0, Math.min(100, v))}%`, background: c }} /></div>;
-export const Kpi = ({ l, v, sub, c, onClick }: { l: string; v: ReactNode; sub?: ReactNode; c?: string; onClick?: () => void }) => <div className={"kpi" + (onClick ? " click" : "")} onClick={onClick} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} title={onClick ? "See what moves it" : undefined}><span>{l}</span><b style={{ color: c }}>{v}</b>{sub != null && <small>{sub}{onClick ? " ›" : ""}</small>}</div>;
+export const Kpi = ({ l, v, sub, c, onClick }: { l: string; v: ReactNode; sub?: ReactNode; c?: string; onClick?: () => void }) => <div className={"kpi" + (onClick ? " click" : "")} onClick={onClick} role={onClick ? "button" : undefined} tabIndex={onClick ? 0 : undefined} title={onClick ? tr("See what moves it") : undefined}><span>{l}</span><b style={{ color: c }}>{v}</b>{sub != null && <small>{sub}{onClick ? " ›" : ""}</small>}</div>;
 export function SkillBars({ sk }: { sk: number[] }) {
   const c = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)"];
-  return <span className="mbars" title={`Code ${sk[0].toFixed(0)} · Design ${sk[1].toFixed(0)} · Ops ${sk[2].toFixed(0)} · Sales ${sk[3].toFixed(0)}`}>{sk.map((v, i) => <i key={i} style={{ ["--w" as string]: `${v}%`, ["--c" as string]: c[i] }} />)}</span>;
+  return <span className="mbars" title={tr("Code {{v0}} · Design {{v1}} · Ops {{v2}} · Sales {{v3}}", { v0: sk[0].toFixed(0), v1: sk[1].toFixed(0), v2: sk[2].toFixed(0), v3: sk[3].toFixed(0) })}>{sk.map((v, i) => <i key={i} style={{ ["--w" as string]: `${v}%`, ["--c" as string]: c[i] }} />)}</span>;
 }
 export function Stars({ r }: { r: number }) {
-  if (!r) return <span className="dim">no ratings</span>;
-  return <span title={`${r.toFixed(2)} out of 5`}><span className="stars">{"★".repeat(Math.round(r))}<span className="dim">{"★".repeat(5 - Math.round(r))}</span></span> <span className="num">{r.toFixed(1)}</span></span>;
+  if (!r) return <span className="dim">{tr("no ratings")}</span>;
+  return <span title={tr("{{v0}} out of 5", { v0: r.toFixed(2) })}><span className="stars">{"★".repeat(Math.round(r))}<span className="dim">{"★".repeat(5 - Math.round(r))}</span></span> <span className="num">{r.toFixed(1)}</span></span>;
 }
 
 export function Tabs<T extends string>({ tabs, cur, set }: { tabs: [T, ReactNode][]; cur: T; set: (t: T) => void }) {
@@ -95,7 +96,7 @@ export type Props = { s: GameState; go: Go };
 export function CardModal({ title, close, children, wide }: { title: string; close: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === "Escape" && close(); window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [close]);
   return <div className="overlay" onClick={close} style={{ paddingTop: "6vh" }}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title} style={{ width: wide ? "min(1120px, 96vw)" : "min(760px, 96vw)", maxHeight: "88vh" }}>
-    <div className="row between"><span className="dim tiny">{title}</span><button className="btn sm ghost" aria-label="Close" onClick={close}>✕</button></div>
+    <div className="row between"><span className="dim tiny">{title}</span><button className="btn sm ghost" aria-label={tr("Close")} onClick={close}>✕</button></div>
     {children}
   </div></div>;
 }
@@ -104,7 +105,7 @@ export function CardModal({ title, close, children, wide }: { title: string; clo
 export function WhoLinks({ s, f }: { s: GameState; f: import("../engine").FeedItem }) {
   const ps = peopleIn(s, f);
   if (!ps.length) return null;
-  return <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{ps.map((p) => <button key={p.id} className="btn sm ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => dispatchEvent(new CustomEvent("sf:person", { detail: p.id }))} title={`Open ${p.name}'s card`}><Av p={p} /> {p.name} · card ›</button>)}</div>;
+  return <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{ps.map((p) => <button key={p.id} className="btn sm ghost" style={{ display: "inline-flex", alignItems: "center", gap: 6 }} onClick={() => dispatchEvent(new CustomEvent("sf:person", { detail: p.id }))} title={tr("Open {{name}}'s card", { name: p.name })}><Av p={p} /> {" "}{tr("{{name}} · card ›", { name: p.name })}</button>)}</div>;
 }
 
 /** Deep links: a link stores the tabs it wants (sf.deep.<key>) and announces it; screens that use useDeepTab switch to it. */

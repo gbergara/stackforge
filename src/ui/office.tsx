@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // Isometric office view, ported from the prototype. It reads the live game every frame and draws
 // people at their desks with their real computer, screens and chair, the office perks, the sky and night.
 import { useEffect, useRef } from "react";
@@ -185,6 +186,6 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
     loop();
     return () => { cancelAnimationFrame(raf); cv.removeEventListener("mousemove", mm); cv.removeEventListener("mouseleave", ml); cv.removeEventListener("click", cl); };
   }, [onPerson]);
-  return <div className="office"><canvas ref={ref} aria-label="Isometric view of your workplace: people at their desks with their equipment. Screens glow green in flow, amber when stuck, red when burning out. Hover a person to see who it is." />
-    <div className="legend2"><span><i style={{ background: "#5ad49a" }} />in flow</span><span><i style={{ background: "#ffb547" }} />stuck or waiting</span><span><i style={{ background: "#ff6b6b" }} />burning out or leaving</span></div></div>;
+  return <div className="office"><canvas ref={ref} aria-label={tr("Isometric view of your workplace: people at their desks with their equipment. Screens glow green in flow, amber when stuck, red when burning out. Hover a person to see who it is.")} />
+    <div className="legend2"><span><i style={{ background: "#5ad49a" }} />{tr("in flow")}</span><span><i style={{ background: "#ffb547" }} />{tr("stuck or waiting")}</span><span><i style={{ background: "#ff6b6b" }} />{tr("burning out or leaving")}</span></div></div>;
 }

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { fmtK } from "../../engine/core";
 import { monthWhy } from "../../engine/ledger";
 // [M113] Leadership: your C-levels, the quarterly executive meeting, the quarter's OKRs and past reviews.
@@ -14,21 +15,20 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
   const v = measure(s, o), sc = live ? scoreOf(s, o) : 0;
   return <div className="gitem" style={{ display: "grid", gap: 6, outline: sel ? "2px solid var(--acc)" : undefined, cursor: toggle ? "pointer" : undefined }} onClick={toggle}>
     <div className="row between"><b>{toggle && <input type="checkbox" readOnly checked={!!sel} style={{ marginRight: 6 }} />}{o.title}</b><Pill>{o.seat}</Pill></div>
-    <div className="small mute">{o.why}{live && (() => { const w = okrWhere(o); return <> <a href="#" className="tiny" title={`Where this number is tracked: ${w.l}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openDeep(w.go, w.tabs, w.prod); }}>See it in {w.l} →</a></>; })()}</div>
+    <div className="small mute">{o.why}{live && (() => { const w = okrWhere(o); return <> <a href="#" className="tiny" title={tr("Where this number is tracked: {{l}}", { l: w.l })} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openDeep(w.go, w.tabs, w.prod); }}>{tr("See it in {{l}} →", { l: w.l })}</a></>; })()}</div>
     {live && o.kind === "profit" && <div className="tiny" style={{ display: "grid", gap: 2 }}>{s.monthly.slice(-3).reverse().map((m) => { const w = monthWhy(m);
-      return <div key={m.label}><span className={w.profit > 0 ? "good" : "bad"}>{w.profit > 0 ? "✓" : "✗"} {w.label}: {w.profit >= 0 ? "+" : "−"}{fmtK(Math.abs(w.profit))}</span>{w.profit <= 0 && w.oneOff > 0 && <span className="dim"> · one-offs {fmtK(w.oneOff)} ({w.top.map(([l, v]) => `${l} ${fmtK(v)}`).join(", ")}){w.without > 0 ? ": without them it was profitable" : ""}</span>}</div>; })}
-      <span className="dim">Counts back from the last closed month; profit before the yearly corporate tax, one-off costs included.</span></div>}
-    {live ? <div className="row small" style={{ gap: 10 }}><div style={{ flex: 1 }}><Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} /></div><span className="num">{fmtOkr(o, v)} / {fmtOkr(o, o.target)}</span><b className="num">{Math.round(sc * 100)}%</b></div>
-      : <div className="small">Now {fmtOkr(o, v)} → target {fmtOkr(o, o.target)}</div>}
+      return <div key={m.label}><span className={w.profit > 0 ? "good" : "bad"}>{w.profit > 0 ? "✓" : "✗"} {w.label}: {w.profit >= 0 ? "+" : "−"}{fmtK(Math.abs(w.profit))}</span>{w.profit <= 0 && w.oneOff > 0 && <span className="dim"> {" "}{tr("· one-offs {{v0}} (", { v0: fmtK(w.oneOff) })}{w.top.map(([l, v]) => `${l} ${fmtK(v)}`).join(", ")}){w.without > 0 ? tr(": without them it was profitable") : ""}</span>}</div>; })}
+      <span className="dim">{tr("Counts back from the last closed month; profit before the yearly corporate tax, one-off costs included.")}</span></div>}
+    {live ? <div className="row small" style={{ gap: 10 }}><div style={{ flex: 1 }}><Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} /></div><span className="num">{fmtOkr(o, v)} / {fmtOkr(o, o.target)}</span><b className="num">{Math.round(sc * 100)}%</b></div> : <div className="small">Now {fmtOkr(o, v)} → target {fmtOkr(o, o.target)}</div>}
     {o.steps && o.steps.length > 0 && <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 6 }} onClick={(e) => e.stopPropagation()}>
-      <span className="tiny mute">How we'll get there{live ? " · fixed for the quarter · each leader does their own steps every month (and can fail, more often when less skilled); tick the ones you've done" : ""}{o.steps.some((x) => x.save) ? ` · saves up to ${fmt$(o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : x.save ?? 0), 0))}/month` : ""}</span>
+      <span className="tiny mute">{tr("How we'll get there{{v0}}{{v1}}", { v0: live ? tr(" · fixed for the quarter · each leader does their own steps every month (and can fail, more often when less skilled); tick the ones you've done") : "", v1: o.steps.some((x) => x.save) ? tr(" · saves up to {{v0}}/month", { v0: fmt$(o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : x.save ?? 0), 0)) }) : "" })}</span>
       {o.steps.map((st) => { const ok = stepDone(s, st); return <div key={st.id} className="row small" style={{ gap: 6, alignItems: "flex-start" }}>
-        <input type="checkbox" checked={ok} title={ok ? "Untick" : "Mark as done"} style={{ marginTop: 3 }} onChange={(x) => dispatch({ t: "okrMark", okr: o.id, step: st.id, v: x.target.checked })} />
-        <div style={{ flex: 1 }}><span style={{ textDecoration: ok ? "line-through" : undefined, opacity: ok ? 0.6 : 1 }}>{st.l}</span>{st.key.startsWith("jobs:") && (() => { const [, r, n] = st.key.split(":"), g = jobsProgress(s, r); return <span className="tiny dim"> · {g.hired} hired, {g.open} posted of {n}</span>; })()}{st.save ? <span className="good tiny"> −{fmt$(st.save)}/mo</span> : null}
-          {!ok && live && (() => { const ex = executor(s, st); return <span className="tiny" title={ex ? `Gets ≈${Math.round((1 - failChance(leaderSkill(ex))) * 100)}% of what they try done` : "Needs your decision"} style={{ marginLeft: 6, padding: "0 5px", borderRadius: 4, border: "1px solid var(--line)", color: ex ? "var(--good)" : "var(--warn)" }}>{ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s)}` : "you"}</span>; })()}{ok && st.by && <span className="tiny dim"> · done by {st.by}</span>}<div className="tiny dim">{st.why}</div>{st.fail && !ok && <div className="tiny warn">Tried: {st.fail}.</div>}</div>
-        {!ok && (st.act ? <button className="btn sm" onClick={() => dispatch({ t: "okrStep", okr: o.id, step: st.id })}>Do it</button> : st.go ? <button className="btn sm ghost" onClick={() => { openDeep(st.go![0], st.go![1] ?? {}); }}>Open</button> : null)}
+        <input type="checkbox" checked={ok} title={ok ? tr("Untick") : tr("Mark as done")} style={{ marginTop: 3 }} onChange={(x) => dispatch({ t: "okrMark", okr: o.id, step: st.id, v: x.target.checked })} />
+        <div style={{ flex: 1 }}><span style={{ textDecoration: ok ? "line-through" : undefined, opacity: ok ? 0.6 : 1 }}>{st.l}</span>{st.key.startsWith("jobs:") && (() => { const [, r, n] = st.key.split(":"), g = jobsProgress(s, r); return <span className="tiny dim"> {" "}{tr("· {{hired}} hired, {{open}} posted of {{n}}", { hired: g.hired, open: g.open, n })}</span>; })()}{st.save ? <span className="good tiny"> {" "}{tr("−{{v0}}/mo", { v0: fmt$(st.save) })}</span> : null}
+          {!ok && live && (() => { const ex = executor(s, st); return <span className="tiny" title={ex ? tr("Gets ≈{{v0}}% of what they try done", { v0: Math.round((1 - failChance(leaderSkill(ex))) * 100) }) : tr("Needs your decision")} style={{ marginLeft: 6, padding: "0 5px", borderRadius: 4, border: "1px solid var(--line)", color: ex ? "var(--good)" : "var(--warn)" }}>{ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s)}` : "you"}</span>; })()}{ok && st.by && <span className="tiny dim"> {" "}{tr("· done by {{by}}", { by: st.by })}</span>}<div className="tiny dim">{st.why}</div>{st.fail && !ok && <div className="tiny warn">{tr("Tried: {{fail}}.", { fail: st.fail })}</div>}</div>
+        {!ok && (st.act ? <button className="btn sm" onClick={() => dispatch({ t: "okrStep", okr: o.id, step: st.id })}>{tr("Do it")}</button> : st.go ? <button className="btn sm ghost" onClick={() => { openDeep(st.go![0], st.go![1] ?? {}); }}>{tr("Open")}</button> : null)}
       </div>; })}
-      {live && (o.extra ?? 0) > 0 && <span className="tiny" style={{ color: "var(--acc)" }}>{o.extra} new idea{o.extra === 1 ? "" : "s"} since this plan was set (things changed). The plan stays as agreed; press Re-plan above to add them.</span>}
+      {live && (o.extra ?? 0) > 0 && <span className="tiny" style={{ color: "var(--acc)" }}>{tr("{{extra}} new idea{{v1}} since this plan was set (things changed). The plan stays as agreed; press Re-plan above to add them.", { extra: o.extra, v1: o.extra === 1 ? "" : "s" })}</span>}
     </div>}
   </div>;
 }
@@ -41,59 +41,58 @@ export function Leadership({ s }: { s: GameState }) {
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id]));
   return <div className="stack" style={{ gap: 14 }}>
     <div className="card stack" style={{ gap: 10 }}>
-      <div className="row between"><h3>The executive team</h3><span className="small mute">Every quarter they meet, propose goals with measurable targets, and you pick up to three (OKRs)</span></div>
+      <div className="row between"><h3>{tr("The executive team")}</h3><span className="small mute">{tr("Every quarter they meet, propose goals with measurable targets, and you pick up to three (OKRs)")}</span></div>
       <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-        {[me, ...team].map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} /><div style={{ textAlign: "left" }}><b>{p.founder ? "You" : p.name}</b><div className="tiny mute">{seatOf(p, s)}{p.founder && p.role !== "founder" ? " (and your own role)" : ""} · morale {Math.round(p.morale)}</div></div></button>)}
+        {[me, ...team].map((p) => <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}><Av p={p} /><div style={{ textAlign: "left" }}><b>{p.founder ? tr("You") : p.name}</b><div className="tiny mute">{tr("{{v0}}{{v1}} · morale {{v2}}", { v0: seatOf(p, s), v1: p.founder && p.role !== "founder" ? tr(" (and your own role)") : "", v2: Math.round(p.morale) })}</div></div></button>)}
       </div>
-      {missing.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="small mute">Seats a company of {s.people.length} usually has, and you don't yet:</span>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{missing.map((m) => <button key={m.d} className="btn sm" onClick={() => hire(m.d)} title={m.why}>Hire a {m.seat}</button>)}</div>
-        {ceo && <span className="tiny dim">Until then, {ceo.name.split(" ")[0]} covers {missing.map((m) => m.seat).join(", ")} goals in the meetings.</span>}</div>}
-      {!ceo && <div className="row small" style={{ gap: 8 }}><span className="mute">You're the CEO. A hired CEO sets the strategy, chairs these meetings, covers missing seats, and can run the plan for you; you become Founder &amp; Chair and keep your own role.</span><button className="btn sm" onClick={() => hire("exec")}>Hire a CEO</button></div>}
-      {!hasExecTeam(s) && <div className="alert tip"><div /><div><b>No C-levels yet</b><p>Executive meetings need at least one. Hire one, promote a manager to level 5, or take a seat yourself below (CTO, CMO, CFO…).</p></div></div>}
+      {missing.length > 0 && <div className="stack" style={{ gap: 6 }}><span className="small mute">{tr("Seats a company of {{length}} usually has, and you don't yet:", { length: s.people.length })}</span>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>{missing.map((m) => <button key={m.d} className="btn sm" onClick={() => hire(m.d)} title={m.why}>{tr("Hire a {{seat}}", { seat: m.seat })}</button>)}</div>
+        {ceo && <span className="tiny dim">{tr("Until then, {{v0}} covers", { v0: ceo.name.split(" ")[0] })}{" "}{missing.map((m) => m.seat).join(", ")} {" "}{tr("goals in the meetings.")}</span>}</div>}
+      {!ceo && <div className="row small" style={{ gap: 8 }}><span className="mute">{tr("You're the CEO. A hired CEO sets the strategy, chairs these meetings, covers missing seats, and can run the plan for you; you become Founder &amp; Chair and keep your own role.")}</span><button className="btn sm" onClick={() => hire("exec")}>{tr("Hire a CEO")}</button></div>}
+      {!hasExecTeam(s) && <div className="alert tip"><div /><div><b>{tr("No C-levels yet")}</b><p>{tr("Executive meetings need at least one. Hire one, promote a manager to level 5, or take a seat yourself below (CTO, CMO, CFO…).")}</p></div></div>}
     </div>
 
     <div className="card stack" style={{ gap: 8 }}>
-      <div className="row between"><h3>The C-suite seats</h3><span className="small mute">You can hold any seat yourself; a hire in that seat takes it over</span></div>
+      <div className="row between"><h3>{tr("The C-suite seats")}</h3><span className="small mute">{tr("You can hold any seat yourself; a hire in that seat takes it over")}</span></div>
       <div className="grid g3">{SEATS.map(([d, seat, from]) => { const h = seatHolder(s, d), info = SEAT_INFO[d], mine = mySeat(s) === d, need = s.people.length >= from;
         return <div key={d} className="gitem stack" style={{ gap: 4, borderColor: mine ? "var(--accent)" : undefined }}>
-          <div className="row between"><b>{seat}</b><span className={"tiny " + (h.who ? "good" : need ? "warn" : "mute")}>{h.you ? (mine ? "you" : "you (acting)") : h.who ? h.who.name : need ? "vacant" : `vacant · usual from ${from} staff`}</span></div>
+          <div className="row between"><b>{seat}</b><span className={"tiny " + (h.who ? "good" : need ? "warn" : "mute")}>{h.you ? (mine ? "you" : tr("you (acting)")) : h.who ? h.who.name : need ? "vacant" : tr("vacant · usual from {{from}} staff", { from })}</span></div>
           <span className="tiny mute">{info.name}. {info.is}</span>
-          <span className="tiny"><b>In the game:</b> {info.does}</span>
-          {!h.who && <span className="tiny warn"><b>Without one:</b> {info.lack}</span>}
+          <span className="tiny"><b>{tr("In the game:")}</b> {info.does}</span>
+          {!h.who && <span className="tiny warn"><b>{tr("Without one:")}</b> {info.lack}</span>}
           <div className="row" style={{ gap: 6, marginTop: 2 }}>
-            {!h.who || h.you ? (mine ? (d !== "exec" && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d: ceo ? null : "exec" })}>Step down</button>)
-              : !(d === "exec" && ceo) && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d })}>Take this seat</button>) : null}
-            {(!h.who || h.you) && !(d === "exec" && ceo) && <button className="btn sm" onClick={() => hire(d)}>Hire</button>}
+            {!h.who || h.you ? (mine ? (d !== "exec" && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d: ceo ? null : "exec" })}>Step down</button>) : !(d === "exec" && ceo) && <button className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d })}>Take this seat</button>) : null}
+            {(!h.who || h.you) && !(d === "exec" && ceo) && <button className="btn sm" onClick={() => hire(d)}>{tr("Hire")}</button>}
           </div>
         </div>; })}</div>
-      <span className="tiny dim">You hold one seat at a time. As CEO you set the goals yourself. In another seat you propose that domain's goals, and your leadership skill lifts that department like a hired C-level would ({Math.round(me.lead ?? 0)}/100). Taking a non-CEO seat makes you "Founder &amp; CTO" (or whichever) and opens the quarterly meeting even with no hires.</span>
+      <span className="tiny dim">{tr("You hold one seat at a time. As CEO you set the goals yourself. In another seat you propose that domain's goals, and your leadership skill lifts that department like a hired C-level would ({{v0}}/100). Taking a non-CEO seat makes you \"Founder &amp; CTO\" (or whichever) and opens the quarterly meeting even with no hires.", { v0: Math.round(me.lead ?? 0) })}</span>
     </div>
 
     {ceo && e?.strategy && <div className="card stack" style={{ gap: 8 }}>
-      <div className="row between"><h3>Strategy: {e.strategy.title}</h3><span className="small mute">set by {ceo.name} (CEO, management skill {Math.round(ceoSkill(ceo))})</span></div>
+      <div className="row between"><h3>{tr("Strategy: {{title}}", { title: e.strategy.title })}</h3><span className="small mute">{tr("set by {{name}} (CEO, management skill {{v1}})", { name: ceo.name, v1: Math.round(ceoSkill(ceo)) })}</span></div>
       <p className="small">{e.strategy.why}</p>
       <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
-        <span title="A weaker CEO misreads the numbers more often and drops more of the work">Judgement: <b>{ceoSkill(ceo) >= 80 ? "sharp" : ceoSkill(ceo) >= 60 ? "solid" : ceoSkill(ceo) >= 40 ? "patchy" : "shaky"}</b> · gets ≈{Math.round(100 - (5 + 30 * (1 - ceoSkill(ceo) / 100)))}% of planned steps done</span>
-        <span>Effect on everyone's output: <b className="good">+{((mgmtBoost(s) - 1) * 100).toFixed(1)}%</b> <span className="dim">{e.held ? "(strategy + an approved plan)" : "(half until a plan is approved)"}</span></span>
-        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!e.delegate} onChange={(x) => dispatch({ t: "execDelegate", v: x.target.checked })} /> Let {ceo.name.split(" ")[0]} approve and run each quarter's plan</label>
+        <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>{tr("Judgement:")}{" "}<b>{ceoSkill(ceo) >= 80 ? "sharp" : ceoSkill(ceo) >= 60 ? "solid" : ceoSkill(ceo) >= 40 ? "patchy" : "shaky"}</b> {" "}{tr("· gets ≈{{v0}}% of planned steps done", { v0: Math.round(100 - (5 + 30 * (1 - ceoSkill(ceo) / 100))) })}</span>
+        <span>{tr("Effect on everyone's output:")}{" "}<b className="good">+{((mgmtBoost(s) - 1) * 100).toFixed(1)}%</b> <span className="dim">{e.held ? tr("(strategy + an approved plan)") : tr("(half until a plan is approved)")}</span></span>
+        <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={!!e.delegate} onChange={(x) => dispatch({ t: "execDelegate", v: x.target.checked })} /> {" "}{tr("Let {{v0}} approve and run each quarter's plan", { v0: ceo.name.split(" ")[0] })}</label>
       </div>
     </div>}
 
-    {hasExecTeam(s) && (!e || !e.props.length) && <div className="card row between"><span className="small">No meeting yet this quarter.</span><button className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>Call the executive meeting</button></div>}
+    {hasExecTeam(s) && (!e || !e.props.length) && <div className="card row between"><span className="small">{tr("No meeting yet this quarter.")}</span><button className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>{tr("Call the executive meeting")}</button></div>}
 
     {e && e.props.length > 0 && !e.held && <div className="card stack" style={{ gap: 10 }}>
-      <div className="row between"><h3>{e.q} executive meeting</h3><span className="small mute">{pick.length}/3 picked{e.strategy ? ` · pre-picked to fit "${e.strategy.title}"` : ""} · focus beats doing everything</span></div>
+      <div className="row between"><h3>{tr("{{q}} executive meeting", { q: e.q })}</h3><span className="small mute">{tr("{{length}}/3 picked{{v1}} · focus beats doing everything", { length: pick.length, v1: e.strategy ? tr(" · pre-picked to fit \"{{title}}\"", { title: e.strategy.title }) : "" })}</span></div>
       <div className="grid g2">{e.props.map((o) => <OkrCard key={o.id} s={s} o={o} sel={pick.includes(o.id)} toggle={() => toggle(o.id)} />)}</div>
-      <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!pick.length} onClick={() => dispatch({ t: "execPick", ids: pick })}>Approve the plan ({pick.length})</button><span className="tiny dim">Execs whose goals you skip every quarter feel unheard; goals hit (≥70%) lift their morale.</span></div>
+      <div className="row" style={{ gap: 8 }}><button className="btn primary" disabled={!pick.length} onClick={() => dispatch({ t: "execPick", ids: pick })}>{tr("Approve the plan ({{length}})", { length: pick.length })}</button><span className="tiny dim">{tr("Execs whose goals you skip every quarter feel unheard; goals hit (≥70%) lift their morale.")}</span></div>
     </div>}
 
     {e && e.held && <div className="card stack" style={{ gap: 10 }}>
-      <div className="row between"><h3>{e.q} plan</h3><div className="row" style={{ gap: 10 }}><span className="small mute">Reviewed on the first day of next quarter · 70% is a good score</span><button className="btn sm" title="Rebuild each goal's steps from today's numbers (finished steps stay ticked)" onClick={() => dispatch({ t: "execReplan" })}>Re-plan</button></div></div>
+      <div className="row between"><h3>{e.q} plan</h3><div className="row" style={{ gap: 10 }}><span className="small mute">{tr("Reviewed on the first day of next quarter · 70% is a good score")}</span><button className="btn sm" title={tr("Rebuild each goal's steps from today's numbers (finished steps stay ticked)")} onClick={() => dispatch({ t: "execReplan" })}>{tr("Re-plan")}</button></div></div>
       <div className="grid g2">{e.props.filter((o) => e.picked.includes(o.id)).map((o) => <OkrCard key={o.id} s={s} o={o} live />)}</div>
     </div>}
 
-    {e && e.hist.length > 0 && <div className="card pad0"><div style={{ padding: "10px 12px" }}><h3>Past quarters</h3></div><table className="table"><thead><tr><th>Quarter</th><th>Goals</th><th className="r">Score</th></tr></thead><tbody>
-      {e.hist.map((h) => <tr key={h.q}><td className="num">{h.q}</td><td className="small">{h.okrs.map((o) => <div key={o.id}>{o.seat}: {o.title} · <span className={(o.score ?? 0) >= 0.7 ? "good" : (o.score ?? 0) < 0.3 ? "bad" : "warn"}>{Math.round((o.score ?? 0) * 100)}%</span> <span className="dim">({fmtOkr(o, o.end ?? 0)})</span></div>)}</td><td className={"r num " + (h.avg >= 0.7 ? "good" : h.avg < 0.4 ? "bad" : "")}><b>{Math.round(h.avg * 100)}%</b>{h.misread && <div className="tiny warn" style={{ fontWeight: 400 }}>focus off: {h.misread}</div>}</td></tr>)}
+    {e && e.hist.length > 0 && <div className="card pad0"><div style={{ padding: "10px 12px" }}><h3>{tr("Past quarters")}</h3></div><table className="table"><thead><tr><th>{tr("Quarter")}</th><th>{tr("Goals")}</th><th className="r">{tr("Score")}</th></tr></thead><tbody>
+      {e.hist.map((h) => <tr key={h.q}><td className="num">{h.q}</td><td className="small">{h.okrs.map((o) => <div key={o.id}>{o.seat}: {o.title} · <span className={(o.score ?? 0) >= 0.7 ? "good" : (o.score ?? 0) < 0.3 ? "bad" : "warn"}>{Math.round((o.score ?? 0) * 100)}%</span> <span className="dim">({fmtOkr(o, o.end ?? 0)})</span></div>)}</td><td className={"r num " + (h.avg >= 0.7 ? "good" : h.avg < 0.4 ? "bad" : "")}><b>{Math.round(h.avg * 100)}%</b>{h.misread && <div className="tiny warn" style={{ fontWeight: 400 }}>{tr("focus off: {{misread}}", { misread: h.misread })}</div>}</td></tr>)}
     </tbody></table></div>}
   </div>;
 }

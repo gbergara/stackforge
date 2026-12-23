@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
 import { GoLink, WhoLinks } from "../kit";
@@ -20,11 +21,10 @@ export function Mail({ s }: { s: GameState }) {
   const open = (id: string) => { setSel(id); const m = all.find((x) => x.id === id); if (m && !m.read && !decide(m)) dispatch({ t: "readMail", id }); };
   const unread = all.filter((x) => !x.read).length, pend = all.filter(decide).length;
   return <>
-    <div className="head slim"><div><div className="eyebrow">{unread} unread · {pend} waiting for your decision</div><h1>Mail</h1></div>
-      <div className="row" style={{ gap: 8 }}><div className="seg" role="group" aria-label="Filter">{([["all", `All (${all.length})`], ["unread", `Unread (${unread})`], ["decide", `To decide (${pend})`]] as const).map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
-        <button className="btn sm ghost" disabled={!unread} onClick={() => cat ? list.filter((x) => !x.read && !decide(x)).forEach((x) => dispatch({ t: "readMail", id: x.id })) : dispatch({ t: "readMail", id: "", all: true })}>{cat ? `Mark ${cat} read` : "Mark all read"}</button></div></div>
-    {!all.length ? <div className="empty"><b>No mail yet</b>Decisions, money matters and news about your people arrive here: the pay review, budgets, resignations, offers, the bank and the tax office.</div>
-    : <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
+    <div className="head slim"><div><div className="eyebrow">{tr("{{unread}} unread · {{pend}} waiting for your decision", { unread, pend })}</div><h1>{tr("Mail")}</h1></div>
+      <div className="row" style={{ gap: 8 }}><div className="seg" role="group" aria-label={tr("Filter")}>{([["all", `All (${all.length})`], ["unread", `Unread (${unread})`], ["decide", `To decide (${pend})`]] as const).map(([k, l]) => <button key={k} aria-pressed={f === k} onClick={() => setF(k)}>{l}</button>)}</div>
+        <button className="btn sm ghost" disabled={!unread} onClick={() => cat ? list.filter((x) => !x.read && !decide(x)).forEach((x) => dispatch({ t: "readMail", id: x.id })) : dispatch({ t: "readMail", id: "", all: true })}>{cat ? tr("Mark {{cat}} read", { cat }) : tr("Mark all read")}</button></div></div>
+    {!all.length ? <div className="empty"><b>No mail yet</b>Decisions, money matters and news about your people arrive here: the pay review, budgets, resignations, offers, the bank and the tax office.</div> : <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
       <div className="stack" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label="Category">
         <button className={"btn sm" + (!cat ? " primary" : " ghost")} onClick={() => setCat("")}>Everything ({byF.length})</button>

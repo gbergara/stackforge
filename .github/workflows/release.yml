@@ -85,7 +85,7 @@ jobs:
 
   # The game itself, always the latest main, at https://gbergara.github.io/stackforge/
   pages:
-    needs: release
+    needs: [test, release] # the page is only built when the tests, bot play and UI sweep pass
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

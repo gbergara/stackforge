@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M122] Pick a place: continent → country → city. Used wherever you choose where to live, open an office or look at listings.
 import { CITIES, cityById } from "../engine/data/offices";
 import { CNAME, flag } from "../engine/data/people";
@@ -20,11 +21,11 @@ export function PlacePicker({ value, onChange, all = true, count }: { value: Pla
   const n = (p: Place) => { const k = count?.(p); return k ? ` (${k})` : ""; };
   const pickCc = (cc: string) => { if (!cc) return onChange({ cont: value.cont }); const cs = CITIES.filter((c) => c.cc === cc); onChange({ cont: contOf(cc), cc, city: all ? undefined : cs[0].id }); };
   return <span className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-    <select aria-label="Continent" value={value.cont ?? ""} onChange={(e) => { const c = (e.target.value || undefined) as Continent | undefined; if (all || !c) onChange({ cont: c }); else { const cc = [...new Set(CITIES.map((x) => x.cc))].filter((x) => contOf(x) === c).sort((a, b) => nm(a).localeCompare(nm(b)))[0]; onChange({ cont: c, cc, city: CITIES.find((x) => x.cc === cc)!.id }); } }} style={{ width: "auto" }}>
-      {all && <option value="">🌍 All continents{n({})}</option>}{CONTS.map((c) => <option key={c} value={c}>{c}{n({ cont: c })}</option>)}</select>
-    <select aria-label="Country" value={value.cc ?? ""} onChange={(e) => pickCc(e.target.value)} style={{ width: "auto", maxWidth: 220 }}>
-      {all && <option value="">All countries{value.cont ? ` in ${value.cont}` : ""}</option>}{ccs.map((cc) => <option key={cc} value={cc}>{flag(cc)} {nm(cc)}{n({ cc })}</option>)}</select>
-    {value.cc && (cities.length > 1 || !all) && <select aria-label="City" value={value.city ?? ""} onChange={(e) => onChange({ ...value, city: e.target.value || undefined })} style={{ width: "auto" }}>
-      {all && <option value="">All cities</option>}{cities.map((c) => <option key={c.id} value={c.id}>{c.l}{n({ city: c.id })}</option>)}</select>}
+    <select aria-label={tr("Continent")} value={value.cont ?? ""} onChange={(e) => { const c = (e.target.value || undefined) as Continent | undefined; if (all || !c) onChange({ cont: c }); else { const cc = [...new Set(CITIES.map((x) => x.cc))].filter((x) => contOf(x) === c).sort((a, b) => nm(a).localeCompare(nm(b)))[0]; onChange({ cont: c, cc, city: CITIES.find((x) => x.cc === cc)!.id }); } }} style={{ width: "auto" }}>
+      {all && <option value="">{tr("🌍 All continents{{v0}}", { v0: n({}) })}</option>}{CONTS.map((c) => <option key={c} value={c}>{c}{n({ cont: c })}</option>)}</select>
+    <select aria-label={tr("Country")} value={value.cc ?? ""} onChange={(e) => pickCc(e.target.value)} style={{ width: "auto", maxWidth: 220 }}>
+      {all && <option value="">{tr("All countries{{v0}}", { v0: value.cont ? ` in ${value.cont}` : "" })}</option>}{ccs.map((cc) => <option key={cc} value={cc}>{flag(cc)} {nm(cc)}{n({ cc })}</option>)}</select>
+    {value.cc && (cities.length > 1 || !all) && <select aria-label={tr("City")} value={value.city ?? ""} onChange={(e) => onChange({ ...value, city: e.target.value || undefined })} style={{ width: "auto" }}>
+      {all && <option value="">{tr("All cities")}</option>}{cities.map((c) => <option key={c.id} value={c.id}>{c.l}{n({ city: c.id })}</option>)}</select>}
   </span>;
 }

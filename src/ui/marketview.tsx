@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M122] Ways to look at any market of listings (offices, homes, investments).
 export type MarketView = "all" | "hot" | "value" | "yield" | "cheap" | "big" | "new" | "ends";
 const VIEWS: [MarketView, string, string][] = [
@@ -5,7 +6,7 @@ const VIEWS: [MarketView, string, string][] = [
   ["value", "Best value", "Cheapest against the going rate of their own city"], ["yield", "Best yield", "Highest rent for the price, if you let it out"], ["cheap", "Cheapest", "Lowest price or rent"],
   ["big", "Biggest", "Most space"], ["new", "Newest", "Just listed"], ["ends", "Ending soon", "Gone in a few days"]];
 export function MarketViews({ cur, set, hot, only }: { cur: MarketView; set: (v: MarketView) => void; hot?: number; only?: MarketView[] }) {
-  return <div className="seg" role="group" aria-label="Market view" style={{ flexWrap: "wrap" }}>{VIEWS.filter(([k]) => !only || only.includes(k)).map(([k, l, t]) => <button key={k} title={t} aria-pressed={cur === k} onClick={() => set(k)}>{l}{k === "hot" && hot ? ` (${hot})` : ""}</button>)}</div>;
+  return <div className="seg" role="group" aria-label={tr("Market view")} style={{ flexWrap: "wrap" }}>{VIEWS.filter(([k]) => !only || only.includes(k)).map(([k, l, t]) => <button key={k} title={t} aria-pressed={cur === k} onClick={() => set(k)}>{l}{k === "hot" && hot ? ` (${hot})` : ""}</button>)}</div>;
 }
 /** Filter and sort a list for a view; the accessors say how to read each listing. */
 export function sortView<T>(xs: T[], v: MarketView, a: { hot: (x: T) => number; value: (x: T) => number; price: (x: T) => number; size: (x: T) => number; yld?: (x: T) => number; since: (x: T) => number; ends: (x: T) => number }): T[] {

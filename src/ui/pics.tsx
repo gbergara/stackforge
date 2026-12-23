@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M126] Pictures drawn from each item's specs (SVG, generic shapes, no brand logos): the look follows the year,
 // form factor, size, condition and price, and a seeded hash (FNV-1a) picks stable colours for the same item.
 import { fnv } from "../engine/rng";
@@ -54,8 +55,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
   if (g.cat === "per") { // [M135] keyboard, mouse, headset
     const e = g.ergo ?? 0, col = e === 0 ? "#d6d3c4" : pick(g.id, ["#1f2937", "#334155", "#3f3f46"]), split = /Natural|Kinesis|Advantage/.test(g.name + g.brand);
     return <Frame label={g.name} size={size}>
-      {split ? <><rect x={14} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(-8 33 55)" /><rect x={58} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(8 77 55)" /></>
-        : <rect x={14} y={46} width={80} height={20} rx={3} fill={col} />}
+      {split ? <><rect x={14} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(-8 33 55)" /><rect x={58} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(8 77 55)" /></> : <rect x={14} y={46} width={80} height={20} rx={3} fill={col} />}
       <path d={`M${split ? 20 : 18} 52 h${split ? 70 : 72} M${split ? 20 : 18} 58 h${split ? 70 : 72}`} stroke="#000" strokeOpacity={0.25} strokeWidth={2} strokeDasharray="4 2" />
       <rect x={100} y={48} width={12} height={18} rx={6} fill={col} /><rect x={105} y={50} width={2} height={5} rx={1} fill="#94a3b8" />
       {/Headset|Evolve/.test(g.name) && <><path d="M40 34 a20 20 0 0 1 40 0" stroke="#475569" strokeWidth={4} fill="none" /><rect x={35} y={30} width={8} height={12} rx={3} fill="#334155" /><rect x={77} y={30} width={8} height={12} rx={3} fill="#334155" /></>}
@@ -64,8 +64,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
   // desks
   const e = g.ergo ?? 0, top = g.stand ? 30 : 40, wood = e === 0 ? "#b45309" : pick(g.id, ["#d6c3a1", "#e5e7eb", "#a8a29e", "#78350f"]);
   return <Frame label={g.name} size={size}><rect x={18} y={top} width={84} height={6} rx={2} fill={wood} />
-    {g.stand ? <><rect x={28} y={top + 6} width={5} height={70 - top} fill="#64748b" /><rect x={87} y={top + 6} width={5} height={70 - top} fill="#64748b" /><rect x={22} y={70} width={17} height={3} fill="#64748b" /><rect x={81} y={70} width={17} height={3} fill="#64748b" /><rect x={92} y={top + 1} width={6} height={3} rx={1} fill="#22c55e" /></>
-      : <><rect x={22} y={top + 6} width={4} height={28} fill={e === 0 ? "#78350f" : "#475569"} /><rect x={94} y={top + 6} width={4} height={28} fill={e === 0 ? "#78350f" : "#475569"} />{e >= 1 && <rect x={70} y={top + 6} width={24} height={16} rx={1} fill="#475569" />}</>}
+    {g.stand ? <><rect x={28} y={top + 6} width={5} height={70 - top} fill="#64748b" /><rect x={87} y={top + 6} width={5} height={70 - top} fill="#64748b" /><rect x={22} y={70} width={17} height={3} fill="#64748b" /><rect x={81} y={70} width={17} height={3} fill="#64748b" /><rect x={92} y={top + 1} width={6} height={3} rx={1} fill="#22c55e" /></> : <><rect x={22} y={top + 6} width={4} height={28} fill={e === 0 ? "#78350f" : "#475569"} /><rect x={94} y={top + 6} width={4} height={28} fill={e === 0 ? "#78350f" : "#475569"} />{e >= 1 && <rect x={70} y={top + 6} width={24} height={16} rx={1} fill="#475569" />}</>}
     <rect x={48} y={top - 14} width={24} height={14} rx={1} fill="#22262d" /><rect x={50} y={top - 12} width={20} height={10} fill="#1e3a5f" /></Frame>;
 }
 
@@ -92,7 +91,7 @@ export function HomePic({ type, cond = 70, m2 = 70, seed = type, size = 56 }: { 
   const win = (x: number, y: number, k: number) => <rect key={k} x={x} y={y} width={7} height={8} rx={1} fill={cond < 40 && k % 3 === 0 ? "#3f3f46" : "#fde68a"} opacity={0.85} />;
   if (type === "house" || type === "parents") {
     const W = type === "house" ? Math.min(76, 50 + m2 / 8) : 54, x0 = 60 - W / 2;
-    return <Frame label="House" size={size} bg="#16302a"><rect x={0} y={62} width={120} height={18} fill="#166534" opacity={0.8} />
+    return <Frame label={tr("House")} size={size} bg="#16302a"><rect x={0} y={62} width={120} height={18} fill="#166534" opacity={0.8} />
       <g opacity={fade}><rect x={x0} y={34} width={W} height={30} fill={wall} /><path d={`M${x0 - 5} 36 L60 12 L${x0 + W + 5} 36Z`} fill="#9a3412" /></g>
       {[x0 + 6, x0 + W - 13].map((x, i) => win(x, 40, i))}<rect x={56} y={48} width={9} height={16} fill="#78350f" />
       <circle cx={x0 - 8} cy={52} r={8} fill="#15803d" /><rect x={x0 - 9} y={58} width={2} height={6} fill="#713f12" />
@@ -101,7 +100,7 @@ export function HomePic({ type, cond = 70, m2 = 70, seed = type, size = 56 }: { 
   }
   // blocks of flats; the penthouse has a terrace with plants; a room shows a shared doorbell panel
   const floors = type === "attic" ? 5 : type === "room" ? 4 : type === "studio" ? 4 : 5, fh = 10, H = floors * fh, x0 = 34, W = 52, top = 70 - H;
-  return <Frame label="Flat" size={size}><g opacity={fade}><rect x={x0} y={top} width={W} height={H} fill={wall} /></g>
+  return <Frame label={tr("Flat")} size={size}><g opacity={fade}><rect x={x0} y={top} width={W} height={H} fill={wall} /></g>
     {Array.from({ length: floors }, (_, f) => [0, 1, 2, 3].map((c) => win(x0 + 4 + c * 12, top + 2 + f * fh, f * 4 + c)))}
     {type === "attic" && <><rect x={x0 + 10} y={top - 9} width={32} height={9} fill={wall} /><rect x={x0 - 2} y={top - 1} width={W + 4} height={2} fill="#64748b" /><circle cx={x0 + 6} cy={top - 4} r={4} fill="#16a34a" /><circle cx={x0 + W - 5} cy={top - 4} r={4} fill="#16a34a" /></>}
     {(type === "studio" || type === "room" || type === "flat") && <rect x={x0 + (type === "studio" ? 16 : type === "room" ? 28 : 4)} y={top + 2 + fh * 2} width={7} height={8} rx={1} fill="#f59e0b" stroke="#fff" strokeWidth={1} />}
@@ -112,11 +111,11 @@ export function HomePic({ type, cond = 70, m2 = 70, seed = type, size = 56 }: { 
 /** Offices: coworking storefront, or a building whose height grows with the desks. */
 export function OfficePic({ kind, desks, cond = 70, seed = "o", size = 56 }: { kind: "cowork" | "office"; desks: number; cond?: number; seed?: string; size?: number }) {
   const glass = pick(seed, ["#7dd3fc", "#93c5fd", "#a5b4fc", "#99f6e4"]);
-  if (kind === "cowork") return <Frame label="Coworking" size={size}><rect x={18} y={26} width={84} height={44} rx={2} fill="#334155" /><rect x={22} y={32} width={76} height={30} fill={glass} opacity={0.35} />
+  if (kind === "cowork") return <Frame label={tr("Coworking")} size={size}><rect x={18} y={26} width={84} height={44} rx={2} fill="#334155" /><rect x={22} y={32} width={76} height={30} fill={glass} opacity={0.35} />
     {Array.from({ length: Math.min(8, desks) }, (_, i) => <g key={i}><rect x={26 + (i % 4) * 18} y={i < 4 ? 40 : 52} width={12} height={3} fill="#e5e7eb" /><rect x={30 + (i % 4) * 18} y={i < 4 ? 35 : 47} width={4} height={5} fill="#1e293b" /></g>)}
     <rect x={18} y={20} width={84} height={7} fill="#f59e0b" /><circle cx={98} cy={64} r={5} fill="#16a34a" /><Wear cond={cond} x={18} y={26} w={84} h={44} /></Frame>;
   const floors = Math.min(7, 2 + Math.ceil(desks / 12)), fh = 8, H = floors * fh, W = Math.min(70, 34 + desks / 2), x0 = 60 - W / 2, top = 72 - H;
-  return <Frame label="Office" size={size}><rect x={x0} y={top} width={W} height={H} fill="#475569" />
+  return <Frame label={tr("Office")} size={size}><rect x={x0} y={top} width={W} height={H} fill="#475569" />
     {Array.from({ length: floors }, (_, f) => <rect key={f} x={x0 + 3} y={top + 2 + f * fh} width={W - 6} height={fh - 3} fill={glass} opacity={cond < 45 ? 0.35 : 0.7} />)}
     <rect x={56} y={64} width={8} height={8} fill="#1e293b" /><Wear cond={cond} x={x0} y={top} w={W} h={H} /></Frame>;
 }

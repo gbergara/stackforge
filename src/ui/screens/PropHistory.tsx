@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState } from "../../engine";
 import type { PropRec } from "../../engine/prophist";
@@ -13,9 +14,9 @@ export function PropHistory({ s, id, open: start = false }: { s: GameState; id: 
   const owned = r.kind === "office" ? !!r.snap?.own : r.kind !== "cowork";
   const unit = r.kind === "cowork" ? "desks a month" : r.kind === "office" && !r.snap?.own ? "rent a month" : "value";
   const vals = r.vals, first = vals[0]?.[1] ?? 0, last = vals[vals.length - 1]?.[1] ?? 0, ch = first ? last / first - 1 : 0;
-  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>History ({r.ev.length})</button>;
+  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>{tr("History ({{length}})", { length: r.ev.length })}</button>;
   return <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-    <div className="row between small"><b>History{r.closed != null ? " (closed)" : ""}</b><span className="mute">{vals.length > 1 ? `${unit}: ${fmt$(first)} → ${fmt$(last)} (${pct(ch)})` : ""}<button className="btn sm ghost" onClick={() => setOpen(false)}>Hide</button></span></div>
+    <div className="row between small"><b>{tr("History{{v0}}", { v0: r.closed != null ? tr(" (closed)") : "" })}</b><span className="mute">{vals.length > 1 ? `${unit}: ${fmt$(first)} → ${fmt$(last)} (${pct(ch)})` : ""}<button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Hide")}</button></span></div>
     <Result s={s} r={r} owned={owned} />
     {vals.length > 2 && <Chart h={110} series={[{ v: vals.map((x) => x[1]), c: owned ? "var(--good)" : "var(--info)", name: unit, area: true }]} fmt={fmt$} xl={(i) => vals[i] ? `${shortDate(s, vals[i][0])} ${year(s, vals[i][0])}` : ""} />}
     <ol className="small" style={{ margin: 0, paddingLeft: 0, listStyle: "none", display: "grid", gap: 3 }}>{r.ev.slice().reverse().map((e, i) => <li key={i} className="row" style={{ gap: 10 }}><span className="dim num" style={{ minWidth: 92 }}>{shortDate(s, e.d)} {year(s, e.d)}</span><span>{e.t}</span></li>)}</ol>
@@ -28,10 +29,10 @@ export function PropArchive({ s, kinds }: { s: GameState; kinds: PropRec["kind"]
   const [sel, setSel] = useState("");
   if (!gone.length) return null;
   return <div className="card stack" style={{ gap: 6 }}>
-    <div className="cardh"><h3>Past {kinds.includes("office") ? "offices" : "homes and rentals"}</h3><span className="mute small">{gone.length}</span></div>
+    <div className="cardh"><h3>{tr("Past {{v0}}", { v0: kinds.includes("office") ? "offices" : tr("homes and rentals") })}</h3><span className="mute small">{gone.length}</span></div>
     {gone.map((r) => <div key={r.id} className="stack" style={{ gap: 4 }}>
       <div className="row between small"><span><b>{r.name}</b> <span className="dim">· {shortDate(s, r.ev[0]?.d ?? 0)} {year(s, r.ev[0]?.d ?? 0)} – {shortDate(s, r.closed!)} {year(s, r.closed!)}</span></span>
-        <button className="btn sm ghost" onClick={() => setSel(sel === r.id ? "" : r.id)}>{sel === r.id ? "Hide" : "History"}</button></div>
+        <button className="btn sm ghost" onClick={() => setSel(sel === r.id ? "" : r.id)}>{sel === r.id ? tr("Hide") : tr("History")}</button></div>
       {sel === r.id && <PropHistory s={s} id={r.id} open />}
     </div>)}
   </div>;
@@ -42,9 +43,9 @@ export function ValueBox({ val, paid }: { val: Val; paid?: number }) {
   const [open, setOpen] = useState(false);
   const ch = paid ? val.value / paid - 1 : 0;
   return <div className="stack" style={{ gap: 4 }}>
-    <div className="row between small"><span className="mute">Estimated value</span><span><b className="num">{fmt$(val.value)}</b>{paid ? <span className={"num " + (ch >= 0 ? "good" : "bad")}> {pct(ch)} vs paid</span> : null} <button className="btn sm ghost" onClick={() => setOpen(!open)}>{open ? "Hide" : "Why"}</button></span></div>
+    <div className="row between small"><span className="mute">{tr("Estimated value")}</span><span><b className="num">{fmt$(val.value)}</b>{paid ? <span className={"num " + (ch >= 0 ? "good" : "bad")}> {" "}{tr("{{v0}} vs paid", { v0: pct(ch) })}</span> : null} <button className="btn sm ghost" onClick={() => setOpen(!open)}>{open ? tr("Hide") : tr("Why")}</button></span></div>
     {open && <div className="stack tiny" style={{ gap: 2 }}>
-      <div className="row between"><span className="mute">Market price for its size and area</span><span className="num">{fmt$(val.base)}</span></div>
+      <div className="row between"><span className="mute">{tr("Market price for its size and area")}</span><span className="num">{fmt$(val.base)}</span></div>
       {val.parts.map((p) => <div key={p.l} className="row between" title={p.why}><span className="mute">{p.l} <span className="dim">· {p.why}</span></span><span className={"num " + (p.f >= 1 ? "good" : "bad")}>×{p.f.toFixed(2)}</span></div>)}
     </div>}
   </div>;
@@ -61,11 +62,11 @@ function Result({ s, r, owned }: { s: GameState; r: PropRec; owned: boolean }) {
     const be = r.ev.find((e) => /^Bought/.test(e.t))!, mort = +(be.t.match(/mortgage (?:of )?€([\d,]+)/)?.[1]?.replace(/,/g, "") ?? 0), back = r.ev.find((e) => /^Sold/.test(e.t))?.v;
     if (closed && back != null && r.kind === "office") { const put = bought - mort + bought * 0.1, n = back - put;
       return <div className="stack small" style={{ gap: 2, background: "var(--panel2)", borderRadius: 8, padding: "8px 10px" }}>
-        <div className="row between"><b>Cash in, cash out</b><b className={"num " + (n >= 0 ? "good" : "bad")}>{n >= 0 ? "+" : "−"}{fmt$(Math.abs(Math.round(n)))}</b></div>
-        <div className="row between"><span className="mute">Put in: {fmt$(bought - mort)} down payment + ≈{fmt$(Math.round(bought * 0.1))} taxes and notary</span><span className="num">−{fmt$(Math.round(put))}</span></div>
-        <div className="row between"><span className="mute">Got back: sale {fmt$(end)} − 5% agency and notary − {fmt$(Math.max(0, Math.round(end * 0.95 - back)))} mortgage still owed</span><span className="num good">+{fmt$(back)}</span></div>
-        <span className="dim tiny">Not included (not recorded before this update): the monthly mortgage payments and upkeep, and any rent tenants paid you. Each mortgage payment also paid down the loan, which is why less was owed at the sale.</span></div>; }
-    return <div className="small mute">Price {fmt$(bought)} → {fmt$(end)} (<span className={end >= bought ? "good" : "bad"}>{end >= bought ? "+" : "−"}{fmt$(Math.abs(end - bought))}</span>). The full result (taxes, mortgage, upkeep, rent received) isn't known: this place {closed ? "closed" : "was bought"} before the game tracked money per property.</div>;
+        <div className="row between"><b>{tr("Cash in, cash out")}</b><b className={"num " + (n >= 0 ? "good" : "bad")}>{n >= 0 ? "+" : "−"}{fmt$(Math.abs(Math.round(n)))}</b></div>
+        <div className="row between"><span className="mute">{tr("Put in: {{v0}} down payment + ≈{{v1}} taxes and notary", { v0: fmt$(bought - mort), v1: fmt$(Math.round(bought * 0.1)) })}</span><span className="num">−{fmt$(Math.round(put))}</span></div>
+        <div className="row between"><span className="mute">{tr("Got back: sale {{v0}} − 5% agency and notary − {{v1}} mortgage still owed", { v0: fmt$(end), v1: fmt$(Math.max(0, Math.round(end * 0.95 - back))) })}</span><span className="num good">+{fmt$(back)}</span></div>
+        <span className="dim tiny">{tr("Not included (not recorded before this update): the monthly mortgage payments and upkeep, and any rent tenants paid you. Each mortgage payment also paid down the loan, which is why less was owed at the sale.")}</span></div>; }
+    return <div className="small mute">{tr("Price {{v0}} → {{v1}} (", { v0: fmt$(bought), v1: fmt$(end) })}<span className={end >= bought ? "good" : "bad"}>{end >= bought ? "+" : "−"}{fmt$(Math.abs(end - bought))}</span>{tr("). The full result (taxes, mortgage, upkeep, rent received) isn't known: this place {{v0}} before the game tracked money per property.", { v0: closed ? "closed" : tr("was bought") })}</div>;
   }
   const o = r.kind === "office" || r.kind === "cowork" ? s.offices.find((x) => "o:" + x.id === r.id) : undefined, pr = r.kind === "rental" ? (s.props ?? []).find((x) => "p:" + x.id === r.id) : undefined;
   const loanBal = (o?.loan?.bal ?? pr?.loan?.bal ?? 0), worth = !closed && owned && !cf.part ? (o?.value ?? pr?.value ?? 0) - loanBal : 0;
@@ -80,8 +81,8 @@ function Result({ s, r, owned }: { s: GameState; r: PropRec; owned: boolean }) {
   if (worth) rows.push(["Worth today, minus the mortgage left (if you sold now, before fees)", worth, "est."]);
   const verdict = cf.part ? `Net cash since ${shortDate(s, cf.from)} ${year(s, cf.from)}: ${net >= 0 ? "+" : "−"}${fmt$(Math.abs(net))}` : !owned && !cf.inc ? `Cost of having it: ${fmt$(-net)}` : `${net >= 0 ? "Profit" : "Loss"}${closed ? "" : " so far"}: ${net >= 0 ? "+" : "−"}${fmt$(Math.abs(net))}`;
   return <div className="stack small" style={{ gap: 2, background: "var(--panel2)", borderRadius: 8, padding: "8px 10px" }}>
-    <div className="row between"><b>{closed ? "Result" : "Result so far"}</b><b className={"num " + (!owned && !cf.inc ? "" : net >= 0 ? "good" : "bad")}>{verdict}</b></div>
+    <div className="row between"><b>{closed ? tr("Result") : tr("Result so far")}</b><b className={"num " + (!owned && !cf.inc ? "" : net >= 0 ? "good" : "bad")}>{verdict}</b></div>
     {rows.filter(([, v]) => Math.round(v)).map(([l, v, n]) => <div key={l} className="row between"><span className="mute">{l}{n ? <span className="dim"> ({n})</span> : null}</span><span className={"num " + (v >= 0 ? "good" : "")}>{v >= 0 ? "+" : "−"}{fmt$(Math.abs(Math.round(v)))}</span></div>)}
-    {cf.part && <span className="dim tiny">This place was {owned ? "bought" : "taken"} before the game tracked money per property: the purchase and earlier months aren't included, so this isn't the full profit.</span>}
+    {cf.part && <span className="dim tiny">{tr("This place was {{v0}} before the game tracked money per property: the purchase and earlier months aren't included, so this isn't the full profit.", { v0: owned ? "bought" : "taken" })}</span>}
   </div>;
 }

@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 // [M137] The first screen on a first visit: the title, New game (your name and where you grow up) or load a save.
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
@@ -17,7 +18,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
     <div className="landtop">{pickers}</div>
     <div className="landcard" role="region" aria-labelledby="landh">
       <div className="landlogo" aria-hidden="true">S</div>
-      <h1 id="landh">Stackforge</h1>
+      <h1 id="landh">{tr("Stackforge")}</h1>
       <p className="landtag">{t("Start a software company in {{y}} and make it the biggest in the world.", { y: START_YEAR })}</p>
       {step === "home" ? <div className="stack" style={{ gap: 10 }}>
         {has && <button className="btn primary big" autoFocus onClick={leaveLanding}>{t("Continue")}: {cur} · {when(g.day)}</button>}

@@ -15,7 +15,12 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   Never delete or overwrite a player's saves.
 - **Accessible.** Text meets WCAG 2.2 AA contrast (4.5:1) in both day and night themes. Every control has a
   name, works with the keyboard and doesn't rely on colour alone.
-- **Translated.** User-facing text goes through `t()` (English text is the key). Spanish is in `src/i18n/es.ts`.
+- **Every change updates every language.** All user-facing text (screens, buttons, tooltips, feed messages, tips)
+  goes through `t()` / `tr()`, with the English text as the key and values as `{{placeholders}}`, never glued
+  together from pieces. Each language is a JSON file in `src/i18n/locales/` (`es.json`, …): whenever you add or
+  change text, add or update its translation in **every** locale file in the same commit.
+  `npx vite-node scripts/i18n-keys.ts` lists what each language is missing, and a test fails if any key is missing.
+  To add a language, add `src/i18n/locales/<code>.json` with `"_lang": { "name", "flag", "locale" }` and translate.
 - **Private.** Never put personal data (names, emails) in code, issues, commits or requests to outside services.
 
 ## Checks before every push
@@ -69,6 +74,6 @@ gh issue create -R gbergara/stackforge --label bug --title "…" --body "…"
 | `src/engine/data/` | game data: countries, cities, names, equipment, cars, companies |
 | `src/engine/docs.ts` | the formula reference shown in the game |
 | `src/ui/` | React screens and components; `styles.css` has both themes |
-| `src/i18n/` | languages |
+| `src/i18n/` | the translation setup; `locales/*.json` holds one file per language |
 | `scripts/` | bots (`monkey.ts`, `sim.ts`, `report.ts`) and helpers |
 | `prototype/` | the original prototype: keep it unchanged |

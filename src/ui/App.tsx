@@ -1,3 +1,4 @@
+import { tr } from "../i18n";
 import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
 import { afterChoice } from "./links";
@@ -70,21 +71,21 @@ function Top({ s, openPal, openRep, openInbox, openMenu, inboxN }: { s: GameStat
     <div className="topstats">
       <a className="tstat" href="#life" title={s.company ? t("Your personal account (Life)") : t("Your personal account: until you register a business, all your money is here")}><span>{s.company ? t("Personal") : t("You")}</span><b style={{ color: s.savings < 0 ? "var(--bad)" : undefined }}>{fmtK(s.savings)}</b></a>
       {s.company && <a className="tstat" href="#finance" title={s.bank ? t("Your business bank account (Finance)") : t("Company cash: open a business bank account on Company → Paperwork")}><span>{s.bank ? t("Business") : t("Cash")}</span><b style={{ color: s.cash < 0 ? "var(--bad)" : undefined }}>{fmtK(s.cash)}</b></a>}
-      <div className="tstat" title={`Monthly recurring revenue from your products. ARR (MRR × 12) = ${fmtK(mrr(s) * 12)}: what investors judge funding rounds on (Finance → Investors)`} style={{ cursor: "pointer" }} onClick={() => openDeep("finance", { finance: "eq" })}><span>MRR · ARR</span><b>{fmtK(mrr(s))} <span className="dim" style={{ fontWeight: 400 }}>· {fmtK(mrr(s) * 12)}</span></b></div>
-      {s.company && <><div className="tstat"><span>{t("Runway")}</span><b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>{net >= 0 ? "∞" : s.cash / -net > 120 ? "10+ yrs" : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}</b></div>
-      {(() => { const m = monthEnd(s); return <a className="tstat" href="#finance" title={`${m.label} is expected to close at ${m.net >= 0 ? "+" : "−"}${fmtK(Math.abs(m.net))}`}><span>{m.label.split(" ")[0]} {t("forecast")}</span><b className={m.net >= 0 ? "good" : "bad"}>{m.net >= 0 ? "+" : "−"}{fmtK(Math.abs(m.net)).replace("−", "")}</b></a>; })()}
+      <div className="tstat" title={tr("Monthly recurring revenue from your products. ARR (MRR × 12) = {{v0}}: what investors judge funding rounds on (Finance → Investors)", { v0: fmtK(mrr(s) * 12) })} style={{ cursor: "pointer" }} onClick={() => openDeep("finance", { finance: "eq" })}><span>{tr("MRR · ARR")}</span><b>{fmtK(mrr(s))} <span className="dim" style={{ fontWeight: 400 }}>· {fmtK(mrr(s) * 12)}</span></b></div>
+      {s.company && <><div className="tstat"><span>{t("Runway")}</span><b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>{net >= 0 ? "∞" : s.cash / -net > 120 ? tr("10+ yrs") : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}</b></div>
+      {(() => { const m = monthEnd(s); return <a className="tstat" href="#finance" title={tr("{{label}} is expected to close at {{v1}}{{v2}}", { label: m.label, v1: m.net >= 0 ? "+" : "−", v2: fmtK(Math.abs(m.net)) })}><span>{m.label.split(" ")[0]} {t("forecast")}</span><b className={m.net >= 0 ? "good" : "bad"}>{m.net >= 0 ? "+" : "−"}{fmtK(Math.abs(m.net)).replace("−", "")}</b></a>; })()}
       <div className="tstat hide-sm"><span>{t("30 days")}</span><b className={s.cash - prev >= 0 ? "good" : "bad"}>{s.cash - prev >= 0 ? "+" : "−"}{fmtK(Math.abs(s.cash - prev)).replace("−", "")}</b></div></>}
       {s.company && s.world ? <a className="tstat hide-sm" href="#world" title={t("Your company's stage and world rank (by revenue, last 12 months)")}><span>{STAGES[Math.max(1, s.world.stage ?? 1)].l}</span><b className={s.world.rankHist.at(-1)?.[1] === 1 ? "good" : ""}>{s.world.rankHist.length ? fmtRank(s.world.rankHist[s.world.rankHist.length - 1][1]) : "–"}</b></a> : null}
       <button className="tstat hide-sm linkbtn" onClick={openRep} title={t("Why reputation changed")}><span>{t("Reputation")}</span><b>{Math.round(s.rep)}</b></button>
     </div>
     <div className="hudbtns">
-      <button className={"iconbtn" + (inboxN ? " hot" : "")} onClick={openInbox} aria-label={`Inbox, ${inboxN} waiting`} title={t("Inbox and alerts")}><Icon name="inbox" size={17} />{inboxN ? <span className="dotn">{inboxN}</span> : null}</button>
+      <button className={"iconbtn" + (inboxN ? " hot" : "")} onClick={openInbox} aria-label={tr("Inbox, {{inboxN}} waiting", { inboxN })} title={t("Inbox and alerts")}><Icon name="inbox" size={17} />{inboxN ? <span className="dotn">{inboxN}</span> : null}</button>
       <button className="iconbtn hide-sm" onClick={openPal} aria-label={t("Command palette")} title={t("Commands (⌘K)")}><Icon name="search" size={16} /></button>
       <button className="iconbtn hide-sm" onClick={openMenu} aria-label={t("Game menu")} title={t("Save, load, new game")}><Icon name="menu" size={17} /></button>
     </div>
     <div className="console" title={t("Game time")}>
-      <DayRing s={s} /><span className="date" style={{ whiteSpace: "nowrap" }}>{WD[d.getDay()]} {shortDate(s)}, {d.getFullYear()} <span className="dim" style={{ whiteSpace: "nowrap" }} title={`Quarter ${Math.floor(d.getMonth() / 3) + 1} of ${d.getFullYear()}: the leadership plan runs until ${["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)]}`}>· Q{Math.floor(d.getMonth() / 3) + 1}</span><small className={s.speed ? "on" : ""}>{String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} · {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? "working hours" : "after hours") : "paused"}</small></span>
-      <div className="seg" role="group" aria-label={t("Game speed")}>{SPEEDS.map(([v, l]) => <button key={v} aria-pressed={s.speed === v} onClick={() => dispatch({ t: "speed", v })} title={`${l} (key ${v === 0 ? "space" : SPEEDS.findIndex((x) => x[0] === v)})`}>{v === 0 ? <Icon name="pause" size={14} /> : l}</button>)}</div>
+      <DayRing s={s} /><span className="date" style={{ whiteSpace: "nowrap" }}>{WD[d.getDay()]} {shortDate(s)}, {d.getFullYear()} <span className="dim" style={{ whiteSpace: "nowrap" }} title={tr("Quarter {{v0}} of {{v1}}: the leadership plan runs until {{v2}}", { v0: Math.floor(d.getMonth() / 3) + 1, v1: d.getFullYear(), v2: ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)] })}>· Q{Math.floor(d.getMonth() / 3) + 1}</span><small className={s.speed ? "on" : ""}>{String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} · {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? tr("working hours") : tr("after hours")) : "paused"}</small></span>
+      <div className="seg" role="group" aria-label={t("Game speed")}>{SPEEDS.map(([v, l]) => <button key={v} aria-pressed={s.speed === v} onClick={() => dispatch({ t: "speed", v })} title={tr("{{l}} (key {{v1}})", { l, v1: v === 0 ? "space" : SPEEDS.findIndex((x) => x[0] === v) })}>{v === 0 ? <Icon name="pause" size={14} /> : l}</button>)}</div>
     </div>
   </header>;
 }
@@ -112,7 +113,7 @@ function RepModal({ s, close }: { s: GameState; close: () => void }) {
   return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Reputation")}>
     <div className="row between"><h2>{t("Reputation")} {Math.round(s.rep)}</h2><button className="btn ghost" onClick={close}>{t("Close")}</button></div>
     <p className="mute small">{t("Reputation brings clients, job applicants and better interview odds. Here's what moved it in the last 12 months.")}</p>
-    <div className="stack" style={{ gap: 6 }}>{rows.map(([k, v]) => <div key={k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 140px 50px" }}><span className="small">{k}</span><div className="bar"><i style={{ width: `${(100 * Math.abs(v)) / max}%`, background: v >= 0 ? "var(--good)" : "var(--bad)" }} /></div><span className={"num r small " + (v >= 0 ? "good" : "bad")}>{v >= 0 ? "+" : ""}{v.toFixed(1)}</span></div>)}{!rows.length && <span className="mute small">Nothing yet. Deliver client work on time to build it.</span>}</div>
+    <div className="stack" style={{ gap: 6 }}>{rows.map(([k, v]) => <div key={k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 140px 50px" }}><span className="small">{k}</span><div className="bar"><i style={{ width: `${(100 * Math.abs(v)) / max}%`, background: v >= 0 ? "var(--good)" : "var(--bad)" }} /></div><span className={"num r small " + (v >= 0 ? "good" : "bad")}>{v >= 0 ? "+" : ""}{v.toFixed(1)}</span></div>)}{!rows.length && <span className="mute small">{tr("Nothing yet. Deliver client work on time to build it.")}</span>}</div>
     <h3 style={{ marginTop: 12 }}>{t("Latest changes")}</h3>
     <div className="stack" style={{ gap: 3, maxHeight: 220, overflow: "auto" }}>{s.repLog.slice().reverse().slice(0, 40).map((e, i) => <div key={i} className="row between small"><span><span className="dim num">{shortDate(s, e.day)}</span> {e.why}</span><span className={"num " + (e.d >= 0 ? "good" : "bad")}>{e.d >= 0 ? "+" : ""}{e.d.toFixed(1)}</span></div>)}</div>
   </div></div>;
@@ -147,9 +148,7 @@ function SaveFiles({ close }: { close: () => void }) {
   const lf = lastFileDay();
   return <div className="card stack" style={{ gap: 8 }}>
     <b>{t("Save files on your computer")}</b>
-    {hasFs ? (filesOn() ? <span className="small good">Saving automatically to {DIR}: one file per game, plus one per game year.</span>
-      : <span className="row small" style={{ gap: 8 }}><span className="mute">The app can save your game to {DIR} by itself.</span><button className="btn sm primary" disabled={busy} onClick={async () => { setBusy(true); toast(await enableFiles()); setBusy(false); }}>Turn on automatic file saves</button></span>)
-      : <span className="small mute">{lf != null ? `Last file: day ${lf} (${s.day - lf} days ago).` : t("No file saved for this game yet.")} A browser can't write files by itself: {inst === "available" || inst === "installed" ? "install the game as an app and it saves itself to files." : "save one now and then."}</span>}
+    {hasFs ? (filesOn() ? <span className="small good">Saving automatically to {DIR}: one file per game, plus one per game year.</span> : <span className="row small" style={{ gap: 8 }}><span className="mute">The app can save your game to {DIR} by itself.</span><button className="btn sm primary" disabled={busy} onClick={async () => { setBusy(true); toast(await enableFiles()); setBusy(false); }}>Turn on automatic file saves</button></span>) : <span className="small mute">{lf != null ? `Last file: day ${lf} (${s.day - lf} days ago).` : t("No file saved for this game yet.")} A browser can't write files by itself: {inst === "available" || inst === "installed" ? "install the game as an app and it saves itself to files." : "save one now and then."}</span>}
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
       <button className="btn" onClick={() => void saveToFile()}>{t("Save to file")}</button>
       <label className="btn" style={{ cursor: "pointer" }}>{t("Load from file")}<input type="file" accept=".json,.txt,application/json" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files?.[0]; if (f && await importText(await f.text())) close(); }} /></label>
@@ -162,7 +161,7 @@ function SaveFiles({ close }: { close: () => void }) {
 function BrowserSaves({ close }: { close: () => void }) {
   const rows = SLOTS.map(([k, l]) => ({ k, l, m: slotInfo(k), n: localStorage.getItem(k)?.length ?? 0 })).filter((r) => r.n);
   return <div className="card stack" style={{ gap: 4 }}><b>{t("Saves in this browser")}</b>
-    {rows.length ? rows.map((r) => <div key={r.k} className="row between small"><span>{r.l}: {r.m?.name ?? "a game"}{r.m?.day != null ? `, day ${r.m.day}` : ""} · {(r.n / 1e6).toFixed(2)} MB{r.m?.broken ? <span className="bad"> · didn't load: {r.m.broken}</span> : null}</span>
+    {rows.length ? rows.map((r) => <div key={r.k} className="row between small"><span>{tr("{{l}}: {{v1}}{{v2}} · {{v3}} MB", { l: r.l, v1: r.m?.name ?? tr("a game"), v2: r.m?.day != null ? tr(", day {{day}}", { day: r.m.day }) : "", v3: (r.n / 1e6).toFixed(2) })}{r.m?.broken ? <span className="bad"> {" "}{tr("· didn't load: {{broken}}", { broken: r.m.broken })}</span> : null}</span>
       <button className="btn sm" onClick={async () => { if (await loadSlot(r.k)) close(); }}>{t("Load")}</button></div>) : <span className="small mute">{t("None yet.")}</span>}
     <DbSaves close={close} />
   </div>;
@@ -172,9 +171,9 @@ function DbSaves({ close }: { close: () => void }) {
   const [list, setList] = useState<DbSave[] | null>(null), [u, setU] = useState<Awaited<ReturnType<typeof storageUsage>>>(null);
   useEffect(() => { void dbGames().then(setList); void storageUsage().then(setU); }, []);
   return <div className="stack" style={{ gap: 4, marginTop: 6 }}><b className="small">{t("Every game kept in the browser database")}</b>
-    {list == null ? <span className="small mute">{t("Looking…")}</span> : list.length ? list.map((d) => <div key={d.gameId} className="row between small"><span>{d.name}, day {d.day} · {(d.data.length / 1e6).toFixed(2)} MB · saved {new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+    {list == null ? <span className="small mute">{t("Looking…")}</span> : list.length ? list.map((d) => <div key={d.gameId} className="row between small"><span>{tr("{{name}}, day {{day}} · {{v2}} MB · saved {{v3}}", { name: d.name, day: d.day, v2: (d.data.length / 1e6).toFixed(2), v3: new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) })}</span>
       <button className="btn sm" onClick={async () => { if (await loadDb(d.gameId)) close(); }}>{t("Load")}</button></div>) : <span className="small mute">{t("None yet: your next save goes here too.")}</span>}
-    {u && <span className="tiny dim">Using {(u.used / 1e6).toFixed(1)} MB of {u.quota > 1e9 ? `${(u.quota / 1e9).toFixed(0)} GB` : `${(u.quota / 1e6).toFixed(0)} MB`} available{u.persisted ? " · the browser keeps this storage (persistent)" : " · the browser may clear it if the disk gets full: keep a file too"}</span>}
+    {u && <span className="tiny dim">{tr("Using {{v0}} MB of {{v1}} available{{v2}}", { v0: (u.used / 1e6).toFixed(1), v1: u.quota > 1e9 ? tr("{{v0}} GB", { v0: (u.quota / 1e9).toFixed(0) }) : tr("{{v0}} MB", { v0: (u.quota / 1e6).toFixed(0) }), v2: u.persisted ? tr(" · the browser keeps this storage (persistent)") : tr(" · the browser may clear it if the disk gets full: keep a file too") })}</span>}
     {u && !u.persisted && <button className="btn sm ghost" style={{ alignSelf: "flex-start" }} onClick={() => void askPersist().then((ok) => { toast(ok ? t("The browser will keep your saves.") : "The browser said no (it decides by how much you use the site). Keep saving to a file."); void storageUsage().then(setU); })}>{t("Ask the browser to keep my saves")}</button>}
   </div>;
 }
@@ -194,10 +193,10 @@ function Menu({ close }: { close: () => void }) {
     <div className="row small" style={{ gap: 8 }}><span className="mute">{t("Theme")}</span><ThemePicker /></div>
     <p className="mute small">{t("The game saves itself in this browser every month and when you leave. Saves stay on this device.")}</p>
     <div className="row"><button className="btn" onClick={() => toast(save() ? t("Saved.") : t("This browser blocked saving."))}>{t("Save now")}</button><button className="btn" onClick={() => { loadLatest(); close(); }}>{t("Load latest save")}</button>
-      <span className="row" style={{ gap: 6 }}><span title="Where you grow up: prices, salaries, holidays, taxes and the first offices are local. Money is always shown in euros."><PlacePicker all={false} value={placeOfCity(city)} onChange={(p) => p.city && setCity(p.city)} /></span><span className="tiny dim">prices {Math.round(cityById(city).pay * 100)}% of Barcelona's</span>
+      <span className="row" style={{ gap: 6 }}><span title={tr("Where you grow up: prices, salaries, holidays, taxes and the first offices are local. Money is always shown in euros.")}><PlacePicker all={false} value={placeOfCity(city)} onChange={(p) => p.city && setCity(p.city)} /></span><span className="tiny dim">{tr("prices {{v0}}% of Barcelona's", { v0: Math.round(cityById(city).pay * 100) })}</span>
       <input aria-label={t("Your name")} placeholder={t("Your name")} value={nm} onChange={(e) => setNm(e.target.value)} style={{ width: 150 }} />
       <button className={"btn" + (armed ? " primary" : "")} onClick={() => { if (armed) { startNew(city, nm); close(); } else setArmed(true); }}>{armed ? t("Click again to start over (this game stays in your saves)") : t("New game")}</button></span></div>
-    {nm.trim() && nm.trim() !== g.people.find((p) => p.founder)?.name && <button className="btn sm" onClick={() => dispatch({ t: "myName", v: nm })}>Use “{nm.trim()}” as my name in this game</button>}
+    {nm.trim() && nm.trim() !== g.people.find((p) => p.founder)?.name && <button className="btn sm" onClick={() => dispatch({ t: "myName", v: nm })}>{tr("Use “{{v0}}” as my name in this game", { v0: nm.trim() })}</button>}
     <SaveFiles close={close} />
     <BrowserSaves close={close} />
     <div className="field"><label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label><textarea id="exp" readOnly rows={3} value={exportSave()} onFocus={(e) => e.target.select()} /></div>
@@ -237,7 +236,7 @@ export function App() {
       <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}><LangPicker /><ThemePicker /></div></div>
     </nav>
     <main className="main" id="main"><FileReminder />{body}</main>
-    {drawer && <aside className="drawer" aria-label="Inbox">
+    {drawer && <aside className="drawer" aria-label={tr("Inbox")}>
       <div className="row between"><span className="eyebrow">{t("Inbox & alerts")}</span><button className="btn sm ghost" onClick={() => setDrawer(false)}>{t("Close")}</button></div>
       <Attention s={s} go={(x) => { setDrawer(false); go(x); }} items={ins} />
       <Inbox s={s} open={open} />

@@ -1,3 +1,4 @@
+import { tr } from "../../i18n";
 import { isCLevel } from "../../engine/exec";
 import { leaderPlace } from "../../engine/placement";
 // Team → People list (sort and filter; click opens the card), Team calendar (holidays, requests, sick days, coverage)
@@ -59,28 +60,28 @@ export function PeopleList({ s }: { s: GameState }) {
   const pc = (v: number) => (v < 0 ? "—" : `P${Math.max(1, Math.min(99, Math.round(v * 100)))}`);
   return <div className="stack" style={{ gap: 10 }}>
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-      <input type="search" placeholder="Search name, title or tech…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} aria-label="Search people" />
-      <select aria-label="Team" value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">All teams</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">No team</option></select>
-      <select aria-label="Department" value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: "auto" }}><option value="">All departments</option>{DEPTS.filter(([d]) => s.people.some((p) => roleOf(p.role).d === d)).map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select>
-      <select aria-label="Country" value={cc} onChange={(e) => setCc(e.target.value)} style={{ width: "auto" }}><option value="">All countries</option>{ccs.map((c) => <option key={c} value={c}>{CNAME[c] ?? c}</option>)}</select>
+      <input type="search" placeholder={tr("Search name, title or tech…")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} aria-label={tr("Search people")} />
+      <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All teams")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
+      <select aria-label={tr("Department")} value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All departments")}</option>{DEPTS.filter(([d]) => s.people.some((p) => roleOf(p.role).d === d)).map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select>
+      <select aria-label={tr("Country")} value={cc} onChange={(e) => setCc(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All countries")}</option>{ccs.map((c) => <option key={c} value={c}>{CNAME[c] ?? c}</option>)}</select>
       <div className="row" style={{ gap: 4 }}>{FLT.map(([k, l, f]) => { const n = s.people.filter(f).length; return n ? <button key={k} className={"pill" + (flt === k ? " info" : "")} onClick={() => setFlt(flt === k ? "" : k)}>{l} {n}</button> : null; })}</div>
       <span className="dim small" style={{ marginLeft: "auto" }}>{list.length} of {s.people.length}</span>
     </div>
     {sel.length > 0 && <div className="row small" style={{ gap: 8, background: "var(--panel2)", borderRadius: 8, padding: "6px 10px" }}>
       <b>{sel.length} selected</b>
-      <select aria-label="Move selected to team" value="" onChange={(e) => { for (const id of sel) if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: e.target.value === "-" ? "" : e.target.value }); setSel([]); }} style={{ width: "auto" }}>
-        <option value="">Move to team…</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">No team</option></select>
-      <button className="btn sm ghost" onClick={() => setSel([])}>Clear</button></div>}
+      <select aria-label={tr("Move selected to team")} value="" onChange={(e) => { for (const id of sel) if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: e.target.value === "-" ? "" : e.target.value }); setSel([]); }} style={{ width: "auto" }}>
+        <option value="">{tr("Move to team…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
+      <button className="btn sm ghost" onClick={() => setSel([])}>{tr("Clear")}</button></div>}
     <div className="card pad0 scroll"><table className="table">
-      <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label="Select all shown" checked={list.length > 0 && list.every((p) => sel.includes(p.id))} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} /></th>{cols.map((c) => <th key={c.k} className={c.r ? "r" : ""} title={c.tip} style={{ cursor: "pointer", whiteSpace: "nowrap" }} aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
+      <thead><tr><th style={{ width: 28 }}><input type="checkbox" aria-label={tr("Select all shown")} checked={list.length > 0 && list.every((p) => sel.includes(p.id))} onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])} /></th>{cols.map((c) => <th key={c.k} className={c.r ? "r" : ""} title={c.tip} style={{ cursor: "pointer", whiteSpace: "nowrap" }} aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
         onClick={() => setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 })}>{c.l}{sort.k === c.k ? (sort.d > 0 ? " ↑" : " ↓") : ""}</th>)}</tr></thead>
       <tbody>{list.map((p) => { const t = teamOf(p), w = workPlace(s, p), pos = p.founder ? -1 : percentileIn(p.salary, med(p), p.level), pf = perfOf(s, p)?.pct ?? -1, rk = risk(p), st = statusOf(s, p);
         return <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => openPerson(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openPerson(p.id)}>
-          <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`Select ${p.name}`} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></td>
-          <td style={{ whiteSpace: "nowrap" }}><div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Av p={p} shirt={t?.color} /><div><b><Flag cc={p.cc} /> {p.founder ? "You" : p.name}</b><div className="dim tiny ell" style={{ maxWidth: 170 }}>{st}</div></div></div></td>
-          <td className="small">{p.founder ? "Founder" : titleOf(p)}{p.notice ? <> <Pill k="bad">Leaving</Pill></> : !p.founder && p.readySince != null && eligible(p) ? <> <Pill k="acc">Promo</Pill></> : null}</td>
-          <td className="small" onClick={(e) => e.stopPropagation()}>{!t && leaderPlace(s, p) && !p.founder ? <Pill k="info" title="Leads from above the teams">{leaderPlace(s, p)}</Pill> : <select aria-label={`Team of ${p.name}`} value={t?.id ?? ""} onChange={(e) => dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", maxWidth: 140, padding: "3px 6px", minHeight: 0, borderLeft: `3px solid ${t?.color ?? "var(--warn)"}`, color: t ? undefined : "var(--warn)" }}>
-            <option value="">{!t && leaderPlace(s, p) ? leaderPlace(s, p) : "No team"}</option>{s.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</td>
+          <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={tr("Select {{name}}", { name: p.name })} checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} /></td>
+          <td style={{ whiteSpace: "nowrap" }}><div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><Av p={p} shirt={t?.color} /><div><b><Flag cc={p.cc} /> {p.founder ? tr("You") : p.name}</b><div className="dim tiny ell" style={{ maxWidth: 170 }}>{st}</div></div></div></td>
+          <td className="small">{p.founder ? tr("Founder") : titleOf(p)}{p.notice ? <> <Pill k="bad">{tr("Leaving")}</Pill></> : !p.founder && p.readySince != null && eligible(p) ? <> <Pill k="acc">{tr("Promo")}</Pill></> : null}</td>
+          <td className="small" onClick={(e) => e.stopPropagation()}>{!t && leaderPlace(s, p) && !p.founder ? <Pill k="info" title={tr("Leads from above the teams")}>{leaderPlace(s, p)}</Pill> : <select aria-label={tr("Team of {{name}}", { name: p.name })} value={t?.id ?? ""} onChange={(e) => dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", maxWidth: 140, padding: "3px 6px", minHeight: 0, borderLeft: `3px solid ${t?.color ?? "var(--warn)"}`, color: t ? undefined : "var(--warn)" }}>
+            <option value="">{!t && leaderPlace(s, p) ? leaderPlace(s, p) : tr("No team")}</option>{s.teams.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</td>
           <td className="small" style={{ whiteSpace: "nowrap" }}><Flag cc={w.cc} /> {w.l.replace(/^.*, /, "")}</td>
           <td className="r num">{fmt$(p.salary)}</td>
           <td className={"r num " + (pos < 0 ? "dim" : pos < 0.25 ? "bad" : pos < 0.45 ? "warn" : "")}>{pc(pos)}</td>
@@ -91,7 +92,7 @@ export function PeopleList({ s }: { s: GameState }) {
           <td className="r num">{vacLeft(p, s)}<span className="dim tiny">/{vacAllow(s, p)}</span></td>
           <td className="r num dim small" style={{ whiteSpace: "nowrap" }} title={p.founder ? "" : `${shortDate(s, p.hired)} ${year(s, p.hired)}`}>{p.founder ? "—" : year(s, p.hired)}</td>
         </tr>; })}</tbody></table>
-      {!list.length && <p className="mute small" style={{ padding: 12 }}>Nobody matches.</p>}</div>
+      {!list.length && <p className="mute small" style={{ padding: 12 }}>{tr("Nobody matches.")}</p>}</div>
   </div>;
 }
 
@@ -117,39 +118,39 @@ export function TeamCalendar({ s }: { s: GameState }) {
   const unbooked = ppl.filter((p) => !p.founder && vacLeft(p, s) > 10 && month >= 8);
   return <div className="stack" style={{ gap: 12 }}>
     <div className="grid g4">
-      <div className="card"><div className="lbl">Away today</div><b className="big num">{away(s.day)}</b><div className="dim tiny">of {ppl.length} people{ppl.filter((p) => onVacation(s, p)).length ? ` · ${ppl.filter((p) => onVacation(s, p)).map((p) => p.name.split(" ")[0]).join(", ")}` : ""}</div></div>
-      <div className="card"><div className="lbl">Most away at once (next weeks)</div><b className={"big num " + (peak / Math.max(1, ppl.length) > 0.4 ? "warn" : "")}>{peak}</b><div className="dim tiny">{peak / Math.max(1, ppl.length) > 0.4 ? "under 60% of the team present: deadlines slip" : "coverage is fine"}</div></div>
-      <div className="card"><div className="lbl">Requests waiting</div><b className={"big num " + (ppl.some((p) => p.vacReq) ? "warn" : "")}>{ppl.filter((p) => p.vacReq).length}</b><div className="dim tiny">answer below, in the inbox, or delegate to leads</div></div>
-      <div className="card"><div className="lbl">Holiday days left this year</div><b className="big num">{left}</b><div className="dim tiny">{unbooked.length ? `${unbooked.map((p) => p.name.split(" ")[0]).slice(0, 4).join(", ")} still ${unbooked.length === 1 ? "has" : "have"} 10+ days: unused days hurt morale in January` : "across the team"}</div></div>
+      <div className="card"><div className="lbl">{tr("Away today")}</div><b className="big num">{away(s.day)}</b><div className="dim tiny">{tr("of {{length}} people{{v1}}", { length: ppl.length, v1: ppl.filter((p) => onVacation(s, p)).length ? ` · ${ppl.filter((p) => onVacation(s, p)).map((p) => p.name.split(" ")[0]).join(", ")}` : "" })}</div></div>
+      <div className="card"><div className="lbl">{tr("Most away at once (next weeks)")}</div><b className={"big num " + (peak / Math.max(1, ppl.length) > 0.4 ? "warn" : "")}>{peak}</b><div className="dim tiny">{peak / Math.max(1, ppl.length) > 0.4 ? tr("under 60% of the team present: deadlines slip") : tr("coverage is fine")}</div></div>
+      <div className="card"><div className="lbl">{tr("Requests waiting")}</div><b className={"big num " + (ppl.some((p) => p.vacReq) ? "warn" : "")}>{ppl.filter((p) => p.vacReq).length}</b><div className="dim tiny">{tr("answer below, in the inbox, or delegate to leads")}</div></div>
+      <div className="card"><div className="lbl">{tr("Holiday days left this year")}</div><b className="big num">{left}</b><div className="dim tiny">{unbooked.length ? tr("{{v0}} still {{v1}} 10+ days: unused days hurt morale in January", { v0: unbooked.map((p) => p.name.split(" ")[0]).slice(0, 4).join(", "), v1: unbooked.length === 1 ? "has" : "have" }) : tr("across the team")}</div></div>
     </div>
     <div className="card stack" style={{ gap: 8 }}>
-      <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}><h3>Team calendar</h3>
+      <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}><h3>{tr("Team calendar")}</h3>
         <div className="row" style={{ gap: 6 }}>
-          <select aria-label="Team" value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">Everyone</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-          <div className="seg"><button onClick={() => setOff(off - 4)} aria-label="Earlier">←</button><button aria-pressed={off === 0} onClick={() => setOff(0)}>Today</button><button onClick={() => setOff(off + 4)} aria-label="Later">→</button></div></div></div>
+          <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("Everyone")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+          <div className="seg"><button onClick={() => setOff(off - 4)} aria-label={tr("Earlier")}>←</button><button aria-pressed={off === 0} onClick={() => setOff(0)}>{tr("Today")}</button><button onClick={() => setOff(off + 4)} aria-label={tr("Later")}>→</button></div></div></div>
       <div className="scroll"><div style={{ display: "grid", gridTemplateColumns: `180px repeat(${days.length}, minmax(11px, 1fr)) 150px`, gap: 1, alignItems: "center", fontSize: 11, minWidth: 900 }}>
         <span />
         {days.map((d) => { const dt = dateOf(s, d); return <span key={d} className="dim" style={{ textAlign: "center", fontWeight: d === s.day ? 800 : 400, color: d === s.day ? "var(--acc)" : undefined }}>{dt.getDate() === 1 || d === days[0] ? shortDate(s, d).split(" ")[0] : dow(d) === 1 ? dt.getDate() : ""}</span>; })}
-        <span className="dim r" style={{ textAlign: "right" }}>days left</span>
+        <span className="dim r" style={{ textAlign: "right" }}>{tr("days left")}</span>
         {ppl.map((p) => <PRow key={p.id} s={s} p={p} days={days} state={state} wk={wk} C={C} />)}
-        <span className="dim">Away</span>
-        {days.map((d) => { const n = away(d), f = n / Math.max(1, ppl.length); return <span key={d} title={`${shortDate(s, d)}: ${n} away`} style={{ height: 14, borderRadius: 2, background: wk(d) ? "transparent" : f > 0.4 ? "var(--bad)" : f > 0.2 ? "var(--warn)" : n ? "var(--info)" : "var(--panel2)", opacity: wk(d) ? 0 : 0.3 + f }} />; })}
+        <span className="dim">{tr("Away")}</span>
+        {days.map((d) => { const n = away(d), f = n / Math.max(1, ppl.length); return <span key={d} title={tr("{{v0}}: {{n}} away", { v0: shortDate(s, d), n })} style={{ height: 14, borderRadius: 2, background: wk(d) ? "transparent" : f > 0.4 ? "var(--bad)" : f > 0.2 ? "var(--warn)" : n ? "var(--info)" : "var(--panel2)", opacity: wk(d) ? 0 : 0.3 + f }} />; })}
         <span />
       </div></div>
       <Requests s={s} ppl={ppl} away={away} />
       <Closure s={s} />
-      <div className="row small" style={{ gap: 14 }}>{([["vac", "Holiday"], ["pub", "Public holiday where they work"], ["req", "Requested"], ["sick", "Sick"], ["gone", "After they leave"]] as const).map(([k, l]) => <span key={k} className="row" style={{ gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: C[k], display: "inline-block" }} />{l}</span>)}<span className="dim">Weekends greyed · today in orange · holiday allowance follows the law where each person works (Engine → Holidays)</span></div>
+      <div className="row small" style={{ gap: 14 }}>{([["vac", "Holiday"], ["pub", "Public holiday where they work"], ["req", "Requested"], ["sick", "Sick"], ["gone", "After they leave"]] as const).map(([k, l]) => <span key={k} className="row" style={{ gap: 5 }}><i style={{ width: 12, height: 12, borderRadius: 3, background: C[k], display: "inline-block" }} />{l}</span>)}<span className="dim">{tr("Weekends greyed · today in orange · holiday allowance follows the law where each person works (Engine → Holidays)")}</span></div>
     </div>
   </div>;
 }
 function PRow({ s, p, days, state, wk, C }: { s: GameState; p: Person; days: number[]; state: (p: Person, d: number) => string; wk: (d: number) => boolean; C: Record<string, string> }) {
   const al = vacAllow(s, p), used = p.vacUsed ?? 0, booked = (p.vac?.days ?? 0) + (p.vacReq?.days ?? 0), left = vacLeft(p, s);
   return <>
-    <button className="linkbtn row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }} onClick={() => openPerson(p.id)}><Av p={p} /><span className="ell small">{p.founder ? "You" : p.name}</span></button>
+    <button className="linkbtn row" style={{ gap: 6, flexWrap: "nowrap", minWidth: 0 }} onClick={() => openPerson(p.id)}><Av p={p} /><span className="ell small">{p.founder ? tr("You") : p.name}</span></button>
     {days.map((d) => { const st = state(p, d); return <span key={d} title={`${shortDate(s, d)}${st ? `: ${{ vac: "on holiday", req: "requested", sick: "sick", gone: "gone", pub: `${holidayName(s, p, d)} (${CNAME[workPlace(s, p).cc] ?? ""})` }[st]}` : ""}`}
       style={{ height: 18, borderRadius: 2, background: st ? C[st] : wk(d) ? "var(--panel2)" : "rgba(255,255,255,.03)", opacity: st === "req" ? 0.75 : 1, outline: d === s.day ? "1px solid var(--acc)" : undefined }} />; })}
     <div className="row" style={{ gap: 6, flexWrap: "nowrap", justifyContent: "flex-end" }}>
-      <div style={{ width: 60, height: 6, background: "var(--line)", borderRadius: 3, display: "flex", overflow: "hidden" }} title={`${used} used, ${booked} booked or requested, ${left} left of ${al}`}>
+      <div style={{ width: 60, height: 6, background: "var(--line)", borderRadius: 3, display: "flex", overflow: "hidden" }} title={tr("{{used}} used, {{booked}} booked or requested, {{left}} left of {{al}}", { used, booked, left, al })}>
         <i style={{ width: `${(used / al) * 100}%`, background: "var(--mute)" }} /><i style={{ width: `${(booked / al) * 100}%`, background: "var(--info)" }} /></div>
       <b className={"num small " + (left > 10 && dateOf(s).getMonth() >= 8 ? "warn" : "")}>{left}</b><span className="dim tiny">/{al}</span></div>
   </>;
@@ -162,12 +163,12 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
   const all = allProducts(t);
   const funcOnly = cur.length > 0 && !cur.includes("build") && !cur.includes("clients") && cur.some((d) => d === "support" || d === "growth" || d === "ops");
   return <div className="stack" style={{ gap: 6 }}>
-    <div className="row between small"><span className="lbl" style={{ margin: 0 }}>Responsible for</span><span className="dim tiny">{cur.length ? "pick any mix" : "everything (a general squad)"}</span></div>
+    <div className="row between small"><span className="lbl" style={{ margin: 0 }}>{tr("Responsible for")}</span><span className="dim tiny">{cur.length ? tr("pick any mix") : tr("everything (a general squad)")}</span></div>
     <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
-      <button className={"pill" + (!cur.length ? " info" : "")} onClick={() => set([])} title="Each person does what their role allows on the team's products">Everything</button>
+      <button className={"pill" + (!cur.length ? " info" : "")} onClick={() => set([])} title={tr("Each person does what their role allows on the team's products")}>{tr("Everything")}</button>
       {DUTIES.map((d) => { const on = cur.includes(d.id); return <button key={d.id} className={"pill" + (on ? " info" : "")} title={d.tip} aria-pressed={on} onClick={() => set(on ? cur.filter((x) => x !== d.id) : [...cur, d.id])}>{on ? "✓ " : ""}{d.l}</button>; })}
     </div>
-    {funcOnly && <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={all} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />Covers every live product (new launches join automatically)</label>}
+    {funcOnly && <label className="row small" style={{ gap: 6 }}><input type="checkbox" checked={all} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />{tr("Covers every live product (new launches join automatically)")}</label>}
     {cur.length > 0 && <span className="dim tiny">{explain(s, t)}</span>}
   </div>;
 }
@@ -181,27 +182,27 @@ function explain(s: GameState, t: Team) {
 function Requests({ s, ppl, away }: { s: GameState; ppl: Person[]; away: (d: number) => number }) {
   const req = ppl.filter((p) => p.vacReq).sort((a, b) => a.vacReq!.from - b.vacReq!.from);
   if (!req.length) return null;
-  return <div className="stack" style={{ gap: 6 }}><div className="lbl">Waiting for your answer</div>
+  return <div className="stack" style={{ gap: 6 }}><div className="lbl">{tr("Waiting for your answer")}</div>
     {req.map((p) => { const q = p.vacReq!, to = q.from + calDays(q.days) - 1, peak = Math.max(...Array.from({ length: to - q.from + 1 }, (_, i) => away(q.from + i))), t = s.teams.find((x) => x.members.includes(p.id));
       const clash = t ? t.members.filter((id) => { const x = s.people.find((y) => y.id === id); return x && x !== p && x.vac && x.vac.from <= to && x.vac.to >= q.from; }).length : 0;
       return <div key={p.id} className="row between small" style={{ gap: 8, background: "var(--panel2)", borderRadius: 8, padding: "6px 10px" }}>
-        <span className="row" style={{ gap: 8 }}><Av p={p} /><b>{p.name}</b> {q.days} days · {shortDate(s, q.from)} – {shortDate(s, to)} <span className="dim">· starts in {q.from - s.day}d · {vacLeft(p, s) + q.days} left before this</span>{clash ? <Pill k="warn">{clash} of {t!.name} away then</Pill> : peak ? <span className="dim">· {peak} others away</span> : null}</span>
-        <span className="row" style={{ gap: 4 }}><button className="btn sm primary" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "ok" })}>Approve</button><button className="btn sm" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "move" })} title="Morale −2">Two weeks later</button><button className="btn sm ghost" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "no" })} title="Morale −6">Refuse</button></span>
+        <span className="row" style={{ gap: 8 }}><Av p={p} /><b>{p.name}</b> {" "}{tr("{{days}} days · {{v1}} – {{v2}}", { days: q.days, v1: shortDate(s, q.from), v2: shortDate(s, to) })}{" "}<span className="dim">{tr("· starts in {{v0}}d · {{v1}} left before this", { v0: q.from - s.day, v1: vacLeft(p, s) + q.days })}</span>{clash ? <Pill k="warn">{tr("{{clash}} of {{name}} away then", { clash, name: t!.name })}</Pill> : peak ? <span className="dim">{tr("· {{peak}} others away", { peak })}</span> : null}</span>
+        <span className="row" style={{ gap: 4 }}><button className="btn sm primary" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "ok" })}>{tr("Approve")}</button><button className="btn sm" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "move" })} title={tr("Morale −2")}>{tr("Two weeks later")}</button><button className="btn sm ghost" onClick={() => dispatch({ t: "vacation", id: p.id, choice: "no" })} title={tr("Morale −6")}>{tr("Refuse")}</button></span>
       </div>; })}
-    <span className="dim tiny">Unanswered requests lapse on their start date (morale −3). Leads can answer for you: Teams → Delegate.</span></div>;
+    <span className="dim tiny">{tr("Unanswered requests lapse on their start date (morale −3). Leads can answer for you: Teams → Delegate.")}</span></div>;
 }
 function Closure({ s }: { s: GameState }) {
   const [open, setOpen] = useState(false), [wk, setWk] = useState(4), [days, setDays] = useState(5);
   const mon = s.day + ((8 - dateOf(s).getDay()) % 7 || 7);
   const opts = Array.from({ length: 40 }, (_, i) => mon + i * 7);
-  if (!open) return <div className="row"><button className="btn sm" onClick={() => setOpen(true)} title="Everyone takes the same days off from their allowance">Plan a company closure…</button><span className="dim tiny" style={{ marginLeft: 8 }}>Like August or Christmas week in Spain, Italy and France</span></div>;
+  if (!open) return <div className="row"><button className="btn sm" onClick={() => setOpen(true)} title={tr("Everyone takes the same days off from their allowance")}>{tr("Plan a company closure…")}</button><span className="dim tiny" style={{ marginLeft: 8 }}>{tr("Like August or Christmas week in Spain, Italy and France")}</span></div>;
   const from = opts[Math.min(wk, opts.length - 1)];
   return <div className="row small" style={{ gap: 8, background: "var(--panel2)", borderRadius: 8, padding: "8px 10px", flexWrap: "wrap" }}>
-    <b>Company closure</b>
-    <select aria-label="Starting week" value={wk} onChange={(e) => setWk(+e.target.value)} style={{ width: "auto" }}>{opts.map((d, i) => <option key={d} value={i}>from Mon {shortDate(s, d)} {year(s, d)}</option>)}</select>
-    <div className="seg">{[3, 5, 10, 15].map((n) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n === 5 ? "1 week" : n === 10 ? "2 weeks" : n === 15 ? "3 weeks" : `${n} days`}</button>)}</div>
-    <span className="dim">{s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length ? `${s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length} people have fewer days left` : "everyone has the days"} · client deadlines keep running</span>
-    <button className="btn sm primary" onClick={() => { dispatch({ t: "closure", from, days }); setOpen(false); }}>Close the company</button><button className="btn sm ghost" onClick={() => setOpen(false)}>Cancel</button>
+    <b>{tr("Company closure")}</b>
+    <select aria-label={tr("Starting week")} value={wk} onChange={(e) => setWk(+e.target.value)} style={{ width: "auto" }}>{opts.map((d, i) => <option key={d} value={i}>{tr("from Mon {{v0}} {{v1}}", { v0: shortDate(s, d), v1: year(s, d) })}</option>)}</select>
+    <div className="seg">{[3, 5, 10, 15].map((n) => <button key={n} aria-pressed={days === n} onClick={() => setDays(n)}>{n === 5 ? tr("1 week") : n === 10 ? tr("2 weeks") : n === 15 ? tr("3 weeks") : `${n} days`}</button>)}</div>
+    <span className="dim">{tr("{{v0}} · client deadlines keep running", { v0: s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length ? tr("{{length}} people have fewer days left", { length: s.people.filter((p) => !p.founder && vacLeft(p, s) < days).length }) : tr("everyone has the days") })}</span>
+    <button className="btn sm primary" onClick={() => { dispatch({ t: "closure", from, days }); setOpen(false); }}>{tr("Close the company")}</button><button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Cancel")}</button>
   </div>;
 }
 
@@ -210,10 +211,10 @@ export function Unassigned({ s }: { s: GameState }) {
   const free = s.people.filter((p) => !leaderPlace(s, p) && !s.teams.some((t) => t.members.includes(p.id)));
   if (!free.length) return null;
   return <div className="card stack" style={{ gap: 8, borderColor: "var(--warn)" }}>
-    <div className="row between"><h3>Without a team ({free.length})</h3><span className="dim small">People without a team sit idle: nobody points them at work.</span></div>
+    <div className="row between"><h3>{tr("Without a team ({{length}})", { length: free.length })}</h3><span className="dim small">{tr("People without a team sit idle: nobody points them at work.")}</span></div>
     <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>{free.map((p) => <div key={p.id} className="row small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 999, padding: "3px 6px 3px 3px" }}>
-      <Av p={p} /><button className="linkbtn" onClick={() => openPerson(p.id)}><b>{p.founder ? "You" : p.name.split(" ")[0]}</b> <span className="dim">{p.founder ? "Founder" : titleOf(p)}</span></button>
-      <select aria-label={`Team for ${p.name}`} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}><option value="">Add to…</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>)}</div>
+      <Av p={p} /><button className="linkbtn" onClick={() => openPerson(p.id)}><b>{p.founder ? tr("You") : p.name.split(" ")[0]}</b> <span className="dim">{p.founder ? tr("Founder") : titleOf(p)}</span></button>
+      <select aria-label={tr("Team for {{name}}", { name: p.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: p.id, team: e.target.value })} style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}><option value="">{tr("Add to…")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>)}</div>
   </div>;
 }
 /** On a team card: add anyone from another team or from nowhere. */
@@ -221,7 +222,7 @@ export function AddMember({ s, t }: { s: GameState; t: Team }) {
   const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(p));
   if (!others.length) return null;
   const teamName = (p: Person) => s.teams.find((x) => x.members.includes(p.id))?.name;
-  return <select aria-label={`Add someone to ${t.name}`} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: e.target.value, team: t.id })} style={{ padding: "4px 8px", minHeight: 0 }}>
-    <option value="">+ Add person to {t.name}…</option>
-    {others.sort((a, b) => (teamName(a) ? 1 : 0) - (teamName(b) ? 1 : 0)).map((p) => <option key={p.id} value={p.id}>{p.founder ? "You" : p.name} · {p.founder ? "Founder" : titleOf(p)} · {teamName(p) ? `from ${teamName(p)}` : "no team"}</option>)}</select>;
+  return <select aria-label={tr("Add someone to {{name}}", { name: t.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: e.target.value, team: t.id })} style={{ padding: "4px 8px", minHeight: 0 }}>
+    <option value="">{tr("+ Add person to {{name}}…", { name: t.name })}</option>
+    {others.sort((a, b) => (teamName(a) ? 1 : 0) - (teamName(b) ? 1 : 0)).map((p) => <option key={p.id} value={p.id}>{p.founder ? tr("You") : p.name} · {p.founder ? tr("Founder") : titleOf(p)} · {teamName(p) ? `from ${teamName(p)}` : tr("no team")}</option>)}</select>;
 }
