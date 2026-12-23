@@ -4979,5 +4979,6 @@
  "{{v0}} had no confidentiality clause and took what they knew of {{product}} to {{rival}}. Some users try the copy: −{{lost}}.": "{{v0}} no tenía cláusula de confidencialidad y se llevó lo que sabía de {{product}} a {{rival}}. Algunos usuarios prueban la copia: −{{lost}}.",
  "{{name}} signs the code over to you for {{amt}}.": "{{name}} te cede el código por {{amt}}.",
  "You won: the court found the work was done for you. Legal costs {{fees}}.": "Has ganado: el tribunal considera que el trabajo se hizo para ti. Costas: {{fees}}.",
- "You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.": "Has perdido: pagas {{v0}} por los derechos, más {{fees}} de costas."
+ "You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.": "Has perdido: pagas {{v0}} por los derechos, más {{fees}} de costas.",
+ "real space: website ↗": "espacio real: web ↗"
 }

@@ -47,3 +47,11 @@ export const CONDITION = [
   { min: 92, l: "Prime", f: 1.35 },
 ];
 export const condOf = (c: number) => [...CONDITION].reverse().find((x) => c >= x.min)!;
+
+/** [#76] Real coworking spaces: they turn up in their city's office market from the year they opened, under their own
+ * name, priced by the city's desk rate (Noia's is set from O Coworking's own: Resident €181.50/month with VAT = €150 in
+ * 2025, https://ocoworking.gal). Opening year: the site calls it new, © 2026; we assume 2025. Desks: 6 (from the space itself; the site does not list them). */
+export interface RealSpace { city: string; name: string; from: number; desks: number; cond: number; url: string }
+export const REAL_SPACES: RealSpace[] = [
+  { city: "noi", name: "O Coworking", from: 2025, desks: 6, cond: 90, url: "https://ocoworking.gal" },
+];

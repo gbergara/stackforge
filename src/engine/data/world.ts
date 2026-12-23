@@ -272,7 +272,7 @@ export const WORLD_CITIES: WorldCity[] = [
   // [M120] more cities. Office rents, prices and desks: CBRE / Colliers / Cushman & Wakefield city reports 2019; Spanish
   // towns from idealista 2019 housing reports (San Sebastián: Spain's dearest housing; Noia: a small Galician town)
   { id: "eas", l: "San Sebastián", cc: "ES", rent: 15, price: 3900, desk: 200, pay: 0.97, cycle: "SPAIN", areas: [["Centro", 1.4], ["Ondarreta", 1.4], ["Gros", 1.25], ["Parte Vieja", 1.2], ["Amara", 1.05], ["Egia", 0.95], ["Intxaurrondo", 0.9], ["Altza", 0.75]] },
-  { id: "noi", l: "Noia", cc: "ES", rent: 6, price: 1100, desk: 110, pay: 0.8, cycle: "SPAIN", areas: [["Casco histórico", 1.15], ["Centro", 1.1], ["Boa", 0.95], ["Obre", 0.9], ["Barro", 0.85], ["Roo", 0.8]] },
+  { id: "noi", l: "Noia", cc: "ES", rent: 6, price: 1100, /* [#76] O Coworking: €150 a desk in 2025 ÷ 1.15 */ desk: 130, pay: 0.8, cycle: "SPAIN", areas: [["Casco histórico", 1.15], ["Centro", 1.1], ["Boa", 0.95], ["Obre", 0.9], ["Barro", 0.85], ["Roo", 0.8]] },
   { id: "ods", l: "Odesa", cc: "UA", rent: 9, price: 1100, desk: 90, pay: 0.3, cycle: "UA", areas: [["Arkadia", 1.35], ["Center", 1.25], ["Fontan", 1.1], ["Tairove", 0.9], ["Cheryomushki", 0.85], ["Peresyp", 0.7]] },
   { id: "dnk", l: "Dnipro", cc: "UA", rent: 8, price: 900, desk: 80, pay: 0.3, cycle: "UA", areas: [["Center", 1.25], ["Naberezhna", 1.2], ["Tsentralnyi", 1.1], ["Pobeda", 1.0], ["Sobornyi", 0.95], ["Livoberezhnyi", 0.75]] },
   { id: "wro", l: "Wrocław", cc: "PL", rent: 15, price: 2300, desk: 170, pay: 0.68, cycle: "BOOM", areas: [["Stare Miasto", 1.3], ["Krzyki", 1.1], ["Śródmieście", 1.1], ["Psie Pole", 0.85], ["Fabryczna", 0.9]] },

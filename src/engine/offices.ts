@@ -10,7 +10,7 @@ import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
 import type { GameState, Office, OfficeListing } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
-import { CITIES, HOME_CITY, M2_PER_DESK, cityById, condOf } from "./data/offices";
+import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
 import { PREPAY_FEE, annuity, prepay } from "./life";
 import { homeCity, officeNearHome } from "./homes";
@@ -94,6 +94,12 @@ const weightedCity = (r: ReturnType<typeof rng>, not: string) => {
   const cs = CITIES.filter((x) => x.id !== not), w = cs.map((c) => (POOL[c.cc] ?? 0.3) / CITIES.filter((x) => x.cc === c.cc).length), tot = w.reduce((a, b) => a + b, 0);
   let x = r.next() * tot; for (let i = 0; i < cs.length; i++) { x -= w[i]; if (x <= 0) return cs[i].id; } return cs[0].id;
 };
+/** [#76] Real coworking spaces in the cities you live or work in, once they exist, unless already listed or yours. */
+export function realListings(s: GameState): OfficeListing[] {
+  const y = year(s), near = new Set([hq(s)?.city ?? s.home?.city ?? HOME_CITY, s.home?.city, ...s.offices.map((o) => o.city)]);
+  return REAL_SPACES.filter((x) => y >= x.from && near.has(x.city) && !s.officeMarket.some((l) => l.name === x.name) && !s.offices.some((o) => o.name === x.name))
+    .map((x) => ({ id: uid(s, "ol"), city: x.city, kind: "cowork" as const, name: x.name, m2: x.desks * 6, desks: x.desks, cond: x.cond, rent: Math.round(deskRent(s, x.city) / 5) * 5, price: 0, expires: s.day + 35, url: x.url }));
+}
 export function makeListing(s: GameState, city?: string, kind?: "cowork" | "office"): OfficeListing {
   const l = makeListing0(s, city, kind), r = rng(s);
   l.since = s.day;
@@ -121,6 +127,7 @@ export function officeTick(s: GameState) {
   s.officeMarket = s.officeMarket.filter((l) => l.expires > s.day);
   const r = rng(s);
   if (s.day % 7 === 0) { const n = r.poisson(1.5); for (let i = 0; i < n && s.officeMarket.length < 10; i++) s.officeMarket.push(makeListing(s)); }
+  if (s.day % 7 === 0) for (const l of realListings(s)) s.officeMarket.push(l);
   // [M92] your accountant's property desk turns up off-market offices (estate and forced sales)
   if (s.day % 7 === 2 && !s.officeMarket.some((l) => l.deal)) {
     const d = dealFind(s, r);

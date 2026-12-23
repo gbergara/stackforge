@@ -74,7 +74,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
   return <article className="gitem" style={{ display: "grid", gap: 6 }}>
     <OfficePic kind={l.kind} desks={l.desks} cond={l.cond} seed={l.id} size={58} />
     <div className="row between"><span className="brand2">{flagOf(l.city)} {c.l} · {l.kind === "cowork" ? "coworking" : "office"}</span><span className="dim tiny">{tr("{{v0}}d left", { v0: l.expires - s.day })}</span></div>
-    <b>{l.name}</b>
+    <b>{l.name}</b>{l.url && <> <a className="tiny" href={l.url} target="_blank" rel="noopener noreferrer">{tr("real space: website ↗")}</a></>}
     {l.via && <div className="small"><Pill k="info">{tr("Found for you by {{name}}", { name: agencyById(l.via)?.name })}</Pill></div>}
     {l.hot && !l.deal && <div className="alert warn" style={{ padding: "6px 10px" }}><div className="small"><b>{tr("🔥 Hot deal · {{v0}}% under market", { v0: Math.round(l.hot * 100) })}</b><p className="tiny">{tr("A motivated seller{{v0}}. Gone in {{v1}} days.", { v0: l.kind === "cowork" ? tr(": cheap desks") : "", v1: Math.max(1, l.expires - s.day) })}</p></div></div>}
     {l.deal && <div className="alert tip" style={{ padding: "6px 10px" }}><div className="small"><b>{tr("Deal · ≈{{v0}}% under market", { v0: Math.round(l.deal.est * 100) })}</b><p className="tiny">{tr("{{who}}'s estimate, from an estate or forced sale. Let out ≈{{v1}}% gross a year. Estimates can be wrong: a weaker accountant misjudges more.", { who: l.deal.who, v1: (l.deal.yield * 100).toFixed(1) })}</p></div></div>}

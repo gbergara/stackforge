@@ -27,7 +27,7 @@ export interface Office { idleSince?: number; idleAsked?: number; id: string; ci
   /** [M90] listed for rent as a whole: asking rent and since when */
   letting?: { ask: number; since: number };
   /** [M99] own value drift (log); price paid; last tip */ idio?: number; paid?: number; tipDay?: number }
-export interface OfficeListing { /** [M122] motivated seller: share under market */ hot?: number; /** [M122] day listed */ since?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; cond: number; rent: number; price: number; expires: number; deal?: { est: number; who: string; yield: number }; agent?: boolean; /** [M125] found by this agency, for this brief */ via?: string; brief?: string }
+export interface OfficeListing { /** [#76] a real space's website */ url?: string; /** [M122] motivated seller: share under market */ hot?: number; /** [M122] day listed */ since?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; cond: number; rent: number; price: number; expires: number; deal?: { est: number; who: string; yield: number }; agent?: boolean; /** [M125] found by this agency, for this brief */ via?: string; brief?: string }
 /** One line of someone's career with you; sal = monthly salary after it, was = before (pay changes only). */
 export interface CareerEv { d: number; k: "pay" | "promo" | "mgr" | "no" | "team" | "office" | "mode" | "train" | "mentor" | "intern" | "notice" | "stay" | "star" | "seat"; t: string; sal: number; was?: number }
 export interface Person { /** [M120] day a director last moved them */ teamDay?: number;
