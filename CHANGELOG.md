@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.22.0](https://github.com/gbergara/stackforge/compare/v0.21.1...v0.22.0) (2026-12-23)
+
+### ✨ Features
+
+* **legal:** non-compete, IP-assignment and confidentiality clauses (fixes [#19](https://github.com/gbergara/stackforge/issues/19)) ([0d06fbb](https://github.com/gbergara/stackforge/commit/0d06fbb271d7f3f612d172e0314af093477a460f))
+
 ## [0.21.1](https://github.com/gbergara/stackforge/compare/v0.21.0...v0.21.1) (2026-12-23)
 
 ### 🐛 Fixes
