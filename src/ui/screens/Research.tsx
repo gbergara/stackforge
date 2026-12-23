@@ -7,7 +7,7 @@ import { Pill, type Props } from "../kit";
 
 /** Research: study a technology before you build on it. */
 export function Research({ s }: Props) {
-  const R = s.research ?? { prog: {}, done: [] }, now = yearFrac(s), who = researchers(s), act = s.people.flatMap((p) => p.activities.filter((x) => /^(Research|Innovation time):/.test(x.label))), rate = act.length ? act.reduce((a, x) => a + (x.output ?? 0), 0) : rdRateAll(s) * (s.products.length ? 1 : 0);
+  const R = s.research ?? { prog: {}, done: [] }, now = yearFrac(s), who = researchers(s), act = s.people.flatMap((p) => p.activities.filter((x) => x.detail?.kind === "research" || x.detail?.kind === "innovation")), rate = act.length ? act.reduce((a, x) => a + (x.output ?? 0), 0) : rdRateAll(s) * (s.products.length ? 1 : 0);
   const cur = R.cur ? TECHS.find((t) => t.id === R.cur) : undefined, auto = R.auto !== false, time = R.time ?? 0, queue = (R.queue ?? []).map(techOf).filter((t) => !!t);
   const engs = s.people.filter((p) => p.founder || roleOf(p.role).d === "eng");
   const inUse = new Set(s.products.flatMap((p) => Object.entries(p.stack).map(([g, v]) => `${g}:${v}`)));

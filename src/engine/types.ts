@@ -20,7 +20,7 @@ export interface Allocation { target: TargetRef; share: number;
   prio?: number; why?: string }
 
 /** One slice of a person's working day, recomputed every tick. */
-export interface Activity { target: TargetRef | null; label: string; task?: TaskKind; tech?: string | null; share: number; output?: number; w?: Sk }
+export interface Activity { detail?: import("./activity").ActivityDetail; target: TargetRef | null; label: string; task?: TaskKind; tech?: string | null; share: number; output?: number; w?: Sk }
 
 export interface Office { idleSince?: number; idleAsked?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; maxDesks?: number; cond: number; own: boolean; rent: number; value: number; deposit: number; since: number;
   loan: { bal: number; rate: number; pay: number; left: number; months: number } | null; renoUntil?: number; sublet?: { who: string; desks: number; rent: number; until: number; whole?: boolean; kind?: string; since?: number; /** [M110] month to month while the office is listed: leaves when a long-term tenant signs */ flex?: boolean };

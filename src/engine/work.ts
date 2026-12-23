@@ -1,5 +1,6 @@
+import { activity, type ProductWork, type TaskContext } from "./activity";
 import { tr } from "../i18n/core";
-import { legalLabel } from "./employment";
+import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
 import { uid } from "./core";
@@ -158,7 +159,7 @@ function productBuckets(pr: Product, x: Person): [string, number][] {
 }
 
 /** Assign people to the open tasks of one job and advance them. Returns points done. */
-function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, label: string, debtF: number, onPoints?: (t: Task, w: number) => void): number {
+function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, context: TaskContext, debtF: number, onPoints?: (t: Task, w: number) => void): number {
   const r = rng(s);
   for (const t of tasks) t.who = [];
   const open = tasks.filter((t) => t.done < t.total);
@@ -190,12 +191,15 @@ function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, 
     t.done = Math.min(t.total, t.done + w);
     total += w;
     onPoints?.(t, w);
-    x.p.activities.push({ target, label: `${label} · ${t.kind}${t.tech ? ` (${t.tech})` : ""}${canDo(x.p, t.kind) || x.p.founder ? "" : ` · side skill, ${Math.round(pace(x.p, t.kind) * 100)}% pace`}`, task: t.kind, tech: t.tech, share: x.share, output: w });
+    x.p.activities.push({ target, ...activity({ kind: "task", context, task: t.kind, tech: t.tech,
+      pace: canDo(x.p, t.kind) || x.p.founder ? undefined : Math.round(pace(x.p, t.kind) * 100) }), task: t.kind, tech: t.tech, share: x.share, output: w });
   });
   // people who got no task still spent the time: record it so it shows as waiting
-  for (const x of ppl) if (!assigned.has(x.p))
-    x.p.activities.push({ target: null, label: `${label} · waiting: ${(() => { const left = [...new Set(open.map((t) => t.kind))], theirs = left.filter((k) => may(x.p, k));
-      return theirs.length ? tr("colleagues are on the {{v0}} left", { v0: theirs.join(", ") }) : tr("what's left ({{v0}}) isn't work their role does", { v0: left.join(", ") }); })()}`, share: x.share });
+  for (const x of ppl) if (!assigned.has(x.p)) {
+    const left = [...new Set(open.map(t => t.kind))], theirs = left.filter(k => may(x.p, k));
+    x.p.activities.push({ target: null, ...activity({ kind: "waiting", context, busy: !!theirs.length,
+      tasks: theirs.length ? theirs : left }), share: x.share });
+  }
   return total;
 }
 
@@ -213,11 +217,11 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
       if (b === "M") { M.push({ p: x.p, share }); continue; }
       const sk = x.p.sk;
       const eff = labor(x.p) * share * Math.min(1.15, x.p.morale / 75);
-      const act = (label: string, task?: TaskKind, output?: number) => x.p.activities.push({ target, label: `${label}: ${pr.name}`, task, tech: task === "Run" ? pr.tech.host : task === "Bugfix" || task === "Refactor" ? pr.tech.backend : null, share, output });
-      if (b === "Sales") { const e = eff * (0.3 + sk[3] / 100); pr.gtm.sales += e; act("Sales", undefined, e); }
-      else if (b === "Marketing") { const e = eff * (0.3 + (0.6 * sk[3] + 0.4 * sk[1]) / 100); pr.gtm.marketing += e; act("Marketing", undefined, e); }
-      else if (b === "Support") { const e = eff * supportQ(x.p); /* [M67] */ pr.gtm.support += e; act("Support", undefined, e); }
-      else if (b === "Run") { const e = rate(s, x.p, taskFit(x.p, "Run", pr.tech.host)) * share; pr.gtm.ops += e; act("Operations", "Run", e); }
+      const act = (kind: ProductWork, task?: TaskKind, output?: number) => x.p.activities.push({ target, ...activity({ kind, product: pr.name }), task, tech: task === "Run" ? pr.tech.host : task === "Bugfix" || task === "Refactor" ? pr.tech.backend : null, share, output });
+      if (b === "Sales") { const e = eff * (0.3 + sk[3] / 100); pr.gtm.sales += e; act("sales", undefined, e); }
+      else if (b === "Marketing") { const e = eff * (0.3 + (0.6 * sk[3] + 0.4 * sk[1]) / 100); pr.gtm.marketing += e; act("marketing", undefined, e); }
+      else if (b === "Support") { const e = eff * supportQ(x.p); /* [M67] */ pr.gtm.support += e; act("support", undefined, e); }
+      else if (b === "Run") { const e = rate(s, x.p, taskFit(x.p, "Run", pr.tech.host)) * share; pr.gtm.ops += e; act("ops", "Run", e); }
       else if (b === "Bugfix") {
         const w = rate(s, x.p, taskFit(x.p, "Bugfix", pr.tech.backend)) * share * debtF;
         const fixed = Math.min(pr.bugs, w / (0.35 * (1 + pr.debt / 100)));
@@ -226,23 +230,23 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         pr.bugsFixed += fixed;
         pr.debt = Math.min(100, pr.debt + fixed * 0.05); // quick fixes add a little debt
         pts += w;
-        act("Fixing bugs", "Bugfix", w);
+        act("bugs", "Bugfix", w);
       } else if (b === "Refactor") {
         const w = rate(s, x.p, taskFit(x.p, "Refactor", pr.tech.backend)) * share;
         pr.debt = Math.max(0, pr.debt - w * 1.2);
         pts += w;
-        act("Refactoring", "Refactor", w);
+        act("refactor", "Refactor", w);
       }
     }
   }
   if (pr.mig) {
     const o = stackOpt(pr.mig.g, pr.mig.to);
-    pts += runTasks(s, pr.mig.tasks, M, target, `Moving ${pr.name} to ${o?.short ?? "new tech"}`, debtF);
+    pts += runTasks(s, pr.mig.tasks, M, target, { product: pr.name, migration: o?.short ?? "" }, debtF);
     migrationTick(s, pr);
   }
   if (pr.tasks) {
-    const label = (pr.features.find((f) => f.status === "wip")?.name ?? "Feature") + ` · ${pr.name}`;
-    pts += runTasks(s, pr.tasks, F, target, label, debtF, (t, w) => {
+    const feature = pr.features.find((f) => f.status === "wip")?.name;
+    pts += runTasks(s, pr.tasks, F, target, { product: pr.name, feature }, debtF, (t, w) => {
       if (t.kind === "QA") { pr.latent = Math.max(0, pr.latent - w * 0.6); pr.bugs = Math.max(0, pr.bugs - w * 0.3); }
     });
   }
@@ -258,24 +262,29 @@ function workContract(s: GameState, c: Contract, pool: Pool[]): number {
       // go-to-market people on a client account look after the client: account management
       const e = labor(x.p) * x.share * (0.3 + x.p.sk[3] / 100);
       s.today.bizdev += e * 0.5;
-      x.p.activities.push({ target, label: `Account management: ${c.client}`, share: x.share, output: e });
+      x.p.activities.push({ target, ...activity({ kind: "account", client: c.client }), share: x.share, output: e });
     }
   }
-  return runTasks(s, c.tasks, delivery, target, c.client, 1);
+  return runTasks(s, c.tasks, delivery, target, { client: c.client }, 1);
 }
 
 /** Run the whole day's allocation. Returns points by product id (feature work), for defects. */
 /** Bucket for the work record: what kind of contribution an activity was. */
-export function recKey(a: { target: TargetRef | null; label: string; task?: TaskKind }): string {
-  if (!a.target) return "";
+export function recKey(a: Pick<Activity, "target" | "detail" | "task">): string {
+  if (!a.target || a.target.kind === "employer") return "";
+  const kind = a.detail?.kind;
   if (a.target.kind === "lead") return "Leading the team";
-  if (a.target.kind === "employer") return "";
-  if (a.target.kind === "contract") return a.label.startsWith("Account") ? "Account management" : "Client delivery";
-  if (a.label.startsWith("Finance")) return "Finance";
-  if (a.target.kind === "bizdev") return a.label.startsWith("Marketing") ? "Brand marketing" : "New business";
-  const k = a.label.split(":")[0];
-  if (["Sales", "Marketing", "Support", "Operations", "Refactoring"].includes(k)) return k === "Support" ? "Customer support" : k === "Operations" ? "Running servers" : k;
-  if (k === "Fixing bugs") return "Bug fixing";
+  if (a.target.kind === "contract") return kind === "account" ? "Account management" : "Client delivery";
+  if (kind === "finance") return "Finance";
+  if (a.target.kind === "bizdev") return kind === "brand" ? "Brand marketing" : "New business";
+  switch (kind) {
+    case "sales": return "Sales";
+    case "marketing": return "Marketing";
+    case "support": return "Customer support";
+    case "ops": return "Running servers";
+    case "refactor": return "Refactoring";
+    case "bugs": return "Bug fixing";
+  }
   return a.task === "QA" ? "Testing" : a.task === "Design" ? "Design" : "Feature work";
 }
 
@@ -357,38 +366,38 @@ export function allocateDay(s: GameState): Record<string, number> {
     p.activities = [];
     if (!p.hours) continue;
     if (p.founder && s.paperUntil != null && s.day < s.paperUntil) { // [M147] filing the returns yourself
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], label: "Paperwork: tax returns", share: 1 });
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "paperwork" }), share: 1 });
       continue;
     }
     if (roleOf(p.role).d === "people") {
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], label: s.jobs.length ? `Recruiting for ${s.jobs.length} open ${s.jobs.length === 1 ? "role" : "roles"}, and HR` : "HR: onboarding, reviews, stay interviews", share: 1, output: labor(p) });
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "hr", openings: s.jobs.length }), share: 1, output: labor(p) });
       continue;
     }
     if (p.rd && s.research?.cur) { // [M103] full-time R&D
       const t = techOf(s.research.cur)!, e = researchDay(s, p);
-      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], label: `Research: ${t ? t.o.l : "done"}`, share: 1, output: e });
+      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], ...activity({ kind: "research", topic: t?.o.l }), share: 1, output: e });
       continue;
     }
     if (roleOf(p.role).d === "exec") { // [M115] the CEO: strategy, the executive team, the plan
       const st = s.exec?.strategy;
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0.1, 0.3, 0.6], label: st ? `Strategy: ${st.title}` : "Setting the company's strategy", share: 1 });
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0.1, 0.3, 0.6], ...activity({ kind: "strategy", title: st?.title }), share: 1 });
       continue;
     }
     if (roleOf(p.role).d === "legal") { // [M124] legal is company-wide: contracts, entities, compliance
       const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.6 * p.sk[3] + 0.4 * p.sk[2]) / 100);
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.4, 0.6], label: legalLabel(s), share: 1, output: e });
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.4, 0.6], ...activity(legalActivity(s)), share: 1, output: e });
       continue;
     }
     if (roleOf(p.role).d === "finance") {
       // finance is a company-wide function: books, forecasts, chasing invoices
       const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100);
       s.today.finance += e;
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], label: "Finance: books, forecasts and collections", share: 1, output: e });
+      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "finance" }), share: 1, output: e });
       continue;
     }
     if (isCLevel(p)) { // [M116] department heads run their department: no team, no project work
       const d = roleOf(p.role).d, n = s.people.filter((x) => x !== p && !x.founder && (["eng", "ops", "qa"].includes(d) ? ["eng", "ops", "qa"].includes(roleOf(x.role).d) : roleOf(x.role).d === d)).length;
-      p.activities.push({ target: { kind: "lead" }, label: `Leading ${({ eng: "engineering", ops: "infrastructure", qa: "quality", design: "design", sales: "sales", marketing: "marketing", support: "customer success" } as Record<string, string>)[d] ?? d} (${n} ${n === 1 ? "person" : "people"})`, share: 1, w: leadPractice(p) });
+      p.activities.push({ target: { kind: "lead" }, ...activity({ kind: "department", count: n, department: ({ eng: "engineering", ops: "infrastructure", qa: "quality", design: "design", sales: "sales", marketing: "marketing", support: "customer success" } as Record<string, string>)[d] ?? d }), share: 1, w: leadPractice(p) });
       continue;
     }
     let shares = sharesOf(s, p);
@@ -397,11 +406,11 @@ export function allocateDay(s: GameState): Record<string, number> {
     if (keep < 1) {
       shares = shares.map((x) => (x.target.kind === "product" || x.target.kind === "contract" ? { ...x, share: x.share * keep } : x));
       const lost = shares.filter((x) => x.target.kind === "product" || x.target.kind === "contract").reduce((a, x) => a + x.share, 0) * (1 / keep - 1);
-      p.activities.push({ target: null, label: `Switching between ${n} projects`, share: lost });
+      p.activities.push({ target: null, ...activity({ kind: "switch", count: n }), share: lost });
     }
     const ls = leadShare(p);
     if (ls > 0 && teamOf(s, p.id)) {
-      p.activities.push({ target: { kind: "lead" }, label: `Leading ${teamOf(s, p.id)!.name}`, share: ls });
+      p.activities.push({ target: { kind: "lead" }, ...activity({ kind: "lead", team: teamOf(s, p.id)!.name }), share: ls });
       shares = shares.map((x) => ({ ...x, share: x.share * (1 - ls) }));
       if (!shares.length) continue;
     }
@@ -409,7 +418,7 @@ export function allocateDay(s: GameState): Record<string, number> {
     if (it > 0 && shares.length) {
       const t = techOf(s.research!.cur!), e = researchDay(s, p, it);
       for (const x of p.activities) x.share *= 1 - it;
-      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], label: `Innovation time: ${t ? t.o.l : "research"}`, share: it, output: e });
+      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], ...activity({ kind: "innovation", topic: t?.o.l }), share: it, output: e });
       shares = shares.map((x) => ({ ...x, share: x.share * (1 - it) }));
     }
     if (!shares.length) {
@@ -417,20 +426,20 @@ export function allocateDay(s: GameState): Record<string, number> {
         // a founder with nothing assigned goes looking for work
         const e = labor(p) * (0.3 + p.sk[3] / 100);
         s.today.bizdev += e;
-        p.activities.push({ target: { kind: "bizdev" }, label: "Business development: looking for clients", share: 1, output: e });
+        p.activities.push({ target: { kind: "bizdev" }, ...activity({ kind: "prospecting" }), share: 1, output: e });
       }
       continue;
     }
     for (const sh of shares) {
       if (sh.target.kind === "employer") {
-        p.activities.push({ target: sh.target, label: `Day job: ${s.employment!.client}`, share: sh.share, w: JOB_W[s.employment!.track ?? 0].map((x) => x * (s.employment!.intern ? 1.25 : 1)) as Sk, tech: s.employment!.techs?.length ? s.employment!.techs[s.day % s.employment!.techs.length] : jobTech(s.employment!.track ?? 0, year(s), s.employment!.client) });
+        p.activities.push({ target: sh.target, ...activity({ kind: "employer", client: s.employment!.client }), share: sh.share, w: JOB_W[s.employment!.track ?? 0].map((x) => x * (s.employment!.intern ? 1.25 : 1)) as Sk, tech: s.employment!.techs?.length ? s.employment!.techs[s.day % s.employment!.techs.length] : jobTech(s.employment!.track ?? 0, year(s), s.employment!.client) });
         continue;
       }
       if (sh.target.kind === "bizdev") {
         const d = roleOf(p.role).d;
         const e = labor(p) * sh.share * Math.min(1.15, p.morale / 75);
-        if (d === "marketing") { s.today.brand += e * (0.3 + p.sk[3] / 100); p.activities.push({ target: sh.target, label: "Marketing: company brand", share: sh.share, output: e }); }
-        else { const x = e * (0.3 + p.sk[3] / 100) * (d === "sales" || d === "founder" ? 1 : 0.3); s.today.bizdev += x; p.activities.push({ target: sh.target, label: "Business development: finding clients", share: sh.share, output: x }); }
+        if (d === "marketing") { s.today.brand += e * (0.3 + p.sk[3] / 100); p.activities.push({ target: sh.target, ...activity({ kind: "brand" }), share: sh.share, output: e }); }
+        else { const x = e * (0.3 + p.sk[3] / 100) * (d === "sales" || d === "founder" ? 1 : 0.3); s.today.bizdev += x; p.activities.push({ target: sh.target, ...activity({ kind: "bizdev" }), share: sh.share, output: x }); }
         continue;
       }
       const k = targetKey(sh.target);

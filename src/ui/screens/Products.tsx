@@ -1,3 +1,4 @@
+import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
 import { tr, perLang } from "../../i18n";
 import { FocusRow } from "./Orgs";
@@ -81,7 +82,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const wip = p.features.find((f) => f.status === "wip");
   const todo = p.features.filter((f) => f.status === "todo").sort((a, b) => b.votes - a.votes);
   const done = p.features.filter((f) => f.status === "done").sort((a, b) => (b.shipped ?? 0) - (a.shipped ?? 0));
-  const effort = (k: "marketing" | "sales" | "support" | "ops") => crew.filter((c) => c.a.label.startsWith({ marketing: "Marketing", sales: "Sales", support: "Support", ops: "Operations" }[k]));
+  const effort = (k: "marketing" | "sales" | "support" | "ops") => crew.filter((c) => c.a.detail?.kind === k);
   return <div className="stack" style={{ gap: 14 }}>
     <div className="card"><div className="row between">
       <div className="who"><div className="picon" style={{ background: p.color + "33", color: p.color }}>{p.name[0]}</div><div><h2>{p.name} <span className="num mute small">{verStr(p)}</span></h2><p className="mute small">{CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}</p></div></div>
@@ -121,7 +122,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         {p.mig && <span className="dim tiny">{tr("Raise “{{v0}}” to finish the move sooner: features slow down meanwhile. Only engineers who can do the move's tasks work on it.", { v0: tr("Moving to {{short}}", { short: stackOpt(p.mig.g, p.mig.to)?.short }) })}</span>}
       </div>
       <div className="card"><div className="cardh"><h3>{tr("People on it today")}</h3><button className="btn sm ghost" onClick={() => go("team")}>{tr("Teams")}</button></div>
-        {crew.length ? <div className="stack" style={{ gap: 6 }}>{crew.map(({ p: x, a }, i) => <div key={i} className="row small" style={{ flexWrap: "nowrap" }}><Av p={x} /><span style={{ flex: 1 }}>{x.founder ? tr("You") : x.name}<div className="dim tiny">{a.label.replace(`: ${p.name}`, "").replace(` · ${p.name}`, "")}</div></span><span className="num dim">{Math.round(a.share * 100)}%</span></div>)}</div> : <div className="empty"><b>{tr("No one works on {{name}}", { name: p.name })}</b>{tr("Point a team at it on the Team screen.")}</div>}
+        {crew.length ? <div className="stack" style={{ gap: 6 }}>{crew.map(({ p: x, a }, i) => <div key={i} className="row small" style={{ flexWrap: "nowrap" }}><Av p={x} /><span style={{ flex: 1 }}>{x.founder ? tr("You") : x.name}<div className="dim tiny">{activityLabel(a, true)}</div></span><span className="num dim">{Math.round(a.share * 100)}%</span></div>)}</div> : <div className="empty"><b>{tr("No one works on {{name}}", { name: p.name })}</b>{tr("Point a team at it on the Team screen.")}</div>}
       </div>
     </div>}
     {tab === "backlog" && <div className="card">
@@ -345,7 +346,7 @@ function Reliability({ s, p }: { s: GameState; p: Product }) {
       <Kpi l={tr("Between incidents (MTBF)")} v={mtbf != null ? `${Math.round(mtbf)} days` : "—"} sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })} />
       <Kpi l={tr("On-call coverage")} v={`${Math.round(cover * 100)}%`} c={cover < 0.3 ? "var(--bad)" : cover < 0.7 ? "var(--warn)" : "var(--good)"} sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: opsEffort(p).toFixed(2), v1: opsNeedEffort(p).toFixed(2) })} />
     </div>
-    {(() => { const on = [...new Map(peopleOn(s, { kind: "product", id: p.id }).filter((x) => x.a.task === "Run" || /Operations/.test(x.a.label)).map((x) => [x.p.id, x.p])).values()];
+    {(() => { const on = [...new Map(peopleOn(s, { kind: "product", id: p.id }).filter((x) => x.a.task === "Run" || x.a.detail?.kind === "ops").map((x) => [x.p.id, x.p])).values()];
       return <div className="small mute">{tr("On call today: {{v0}}{{v1}}. Coverage is the ops effort on this product (averaged over working days; new hires ramp up over their first weeks) against what an on-call rota needs at {{v2}} users.", { v0: on.length ? on.map((x) => x.name.split(" ")[0]).join(", ") : "nobody", v1: platform ? tr(" · {{name}} covers ops", { name: platform.name }) : "", v2: Math.round(p.users).toLocaleString() })}</div>; })()}
     {opsNeed(s, p) && <div className="alert warn"><div style={{ width: "100%" }}><div className="row between"><b>{tr("Needs operations")}</b><button className="btn sm primary" onClick={() => { sessionStorage.setItem("sf.jobpos", "ops"); openDeep("team", { team: "hiring" }); }}>{tr("Hire an ops engineer")}</button></div><p style={{ margin: 0 }}>{opsNeed(s, p)}.</p></div></div>}
     {eb && <div className="stack" style={{ gap: 3 }}><div className="row between small"><span>{tr("Error budget this month:")}{" "}<b>{fmtH(Math.max(0, eb.left))}</b> {" "}{tr("left of {{v0}}", { v0: fmtH(eb.budget) })}</span><span className={eb.left < 0 ? "bad" : "mute"}>{eb.left < 0 ? tr("spent: credits are likely, ship carefully") : tr("{{v0}}% used", { v0: Math.round((eb.used / eb.budget) * 100) })}</span></div>

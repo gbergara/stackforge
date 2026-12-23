@@ -223,9 +223,9 @@ export function legalCov(s: GameState) {
 /** Who can handle employment paperwork: HR (a recruiter) or Legal. */
 export const hrCan = (s: GameState) => s.people.some((p) => p.role === "recruiter" || p.role === "lawyer");
 /** What the legal team is doing today (their activity line). */
-export function legalLabel(s: GameState) {
+export function legalActivity(s: GameState) {
   const b2b = s.people.filter((p) => isB2B(s, p)).length, pend = (s.entities ?? []).filter((e) => e.ready > s.day).length;
-  return pend ? tr("Legal: registering {{v0}}", { v0: pend === 1 ? tr("a subsidiary") : `${pend} subsidiaries` }) : b2b ? tr("Legal: reviewing {{b2b}} contractor agreements", { b2b }) : tr("Legal: contracts, compliance and IP");
+  return { kind: "legal", pending: pend, contractors: b2b } as const;
 }
 
 // ---------- monthly ----------

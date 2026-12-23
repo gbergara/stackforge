@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { activity, activityLabel } from "./activity";
 import { tr } from "../i18n/core";
 import { recognitionMorale } from "./allhands";
 import { lateWagesMorale } from "./insolvency";
@@ -147,11 +148,11 @@ export function careStart(role: string, level: number, sales: number) { return M
 export function activityW(a: Activity): Sk {
   if (a.w) return a.w;
   if (a.task) return TASK_W[a.task];
-  switch (a.label.split(":")[0]) {
-    case "Sales": case "Business development": return [0, 0, 0, 1];
-    case "Marketing": return [0, 0.4, 0, 0.6];
-    case "Support": return [0.15, 0, 0.15, 0.25];
-    case "Day job": return [0.8, 0, 0.1, 0.15];
+  switch (a.detail?.kind) {
+    case "sales": case "prospecting": case "bizdev": return [0, 0, 0, 1];
+    case "marketing": case "brand": return [0, 0.4, 0, 0.6];
+    case "support": return [0.15, 0, 0.15, 0.25];
+    case "employer": return [0.8, 0, 0.1, 0.15];
     default: return [0, 0, 0, 0];
   }
 }
@@ -197,7 +198,7 @@ export function learnTick(s: GameState) {
     if (p.founder && !s.employment && p.activities.every((a) => !a.share || a.target?.kind === "bizdev")) {
       // between clients: most of the day goes on tutorials, books and magazines, the rest on finding work
       for (const a of p.activities) a.share *= 0.3;
-      p.activities.push({ target: null, label: "Teaching yourself", share: 1 - p.activities.reduce((x, a) => x + a.share, 0), w: [0.5, 0.2, 0.2, 0.05], tech: year(s) < 2005 ? "HTML/CSS" : "JavaScript" });
+      p.activities.push({ target: null, ...activity({ kind: "teaching" }), share: 1 - p.activities.reduce((x, a) => x + a.share, 0), w: [0.5, 0.2, 0.2, 0.05], tech: year(s) < 2005 ? "HTML/CSS" : "JavaScript" });
     }
     const r = LEARN_R * learnSpeed(s, p) * Math.min(1.5, p.hours / 8);
     for (const a of p.activities) {
@@ -225,7 +226,7 @@ export function learnTick(s: GameState) {
     const mentees = s.people.filter((x) => x.mentor === p.id).length;
     if (mentees) p.lead = Math.min(100, p.lead + r * 0.15 * mentees * (100 - p.lead) / 100);
     // [M67] support skill: same curve, fast while answering customers, a little from any customer-facing work
-    const supporting = p.activities.filter((a) => a.label.startsWith("Support") || a.label.startsWith("Account management")).reduce((a, x) => a + x.share, 0);
+    const supporting = p.activities.filter((a) => a.detail?.kind === "support" || a.detail?.kind === "account").reduce((a, x) => a + x.share, 0);
     p.care = Math.min(100, (p.care ?? 0) + r * (supporting + (p.activities.some((a) => a.target?.kind === "contract") ? 0.02 : 0)) * (100 - (p.care ?? 0)) / 100);
     if (gl > 0) { const e = (p.gains["Leading people"] = p.gains["Leading people"] || [0, 0, 0, 0]); e[3] += 0; }
     if (s.day % 7 === 0) {
@@ -526,8 +527,8 @@ export function statusOf(s: GameState, p: Person): string {
   }
   if (s.day - p.hired < 15 && !p.founder) return tr("Onboarding");
   const main = p.activities.slice().sort((a, b) => b.share - a.share)[0];
-  if (!main || !main.target) return p.activities.length ? main?.label || tr("Idle") : tr("Idle · no assignment");
-  return main.label;
+  if (!main || !main.target) return p.activities.length ? (main && activityLabel(main)) || tr("Idle") : tr("Idle · no assignment");
+  return activityLabel(main);
 }
 export { firstName };
 
