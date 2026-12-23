@@ -65,6 +65,10 @@ export function pickBank(s: GameState, who: "me" | "biz", id: string): string {
   const cc = who === "me" ? homeCc(s) : hqCountry(s);
   if (!banksNow(s, cc).includes(b)) return tr("{{n}} doesn't open accounts there this year.", { n: b.n });
   if (who === "me") {
+    // [#117] mortgages stay with the bank that lent them: an older loan without a recorded lender keeps your old bank
+    const old = myBank(s).id;
+    for (const L of [s.home.loan, ...(s.props ?? []).map((p) => (p as { loan?: { bank?: string } | null }).loan)])
+      if (L && !L.bank) L.bank = old;
     s.pbank = b.id;
     return tr("Your personal account moves to {{n}}.", { n: b.n });
   }

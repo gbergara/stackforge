@@ -52,3 +52,16 @@ describe("[#111] mortgages", () => {
     expect(renderToStaticMarkup(createElement(BankProducts, { s }))).not.toContain("Buy-to-let mortgage");
   });
 });
+
+describe("[#117] switching your bank leaves mortgages where they are", () => {
+  it("an older mortgage keeps the old bank after you switch", async () => {
+    const { pickBank, banksNow } = await import("../engine/banks");
+    const s = newGame(9, "noi", undefined, 2005);
+    s.props = [flat("noi")] as never;
+    const before = myBank(s).id;
+    const other = banksNow(s, "ES").find((b) => b.id !== before)!;
+    pickBank(s, "me", other.id);
+    expect(myBank(s).id).toBe(other.id);
+    expect(myMortgages(s)[0].bank.id).toBe(before);
+  });
+});
