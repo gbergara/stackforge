@@ -60,4 +60,12 @@ describe("[#98] the bank statement", () => {
     expect(html).toContain("Mortgage");
     expect(html).toContain("150,000");
   });
+  it("shows the newest month open and six months at a time", () => {
+    const s = setup(2004);
+    for (let i = 0; i < 300; i++) tick(s);
+    const html = renderToStaticMarkup(createElement(Statement, { s }));
+    expect((html.match(/<details/g) ?? []).length).toBe(6);
+    expect((html.match(/<details[^>]* open/g) ?? []).length).toBe(1);
+    expect(html).toContain("Show older months");
+  });
 });

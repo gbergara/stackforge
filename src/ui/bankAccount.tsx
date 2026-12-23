@@ -14,6 +14,7 @@ import { label as propLabel, lets } from "../engine/property";
 import { HOMES } from "../engine/data/life";
 import { inkOn, Pill } from "./kit";
 
+const PAGE = 6;
 const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") + fmt$(Math.abs(v)));
 const initials = (n: string) => (n.match(/\p{Lu}|\b\p{Ll}/gu) ?? [n[0]]).slice(0, 2).join("").toUpperCase();
 /** the colour a bank uses: its brand colour, or a steady one from its name */
@@ -149,7 +150,8 @@ const monthName = (s: GameState, day: number) => dateOf(s, day).toLocaleDateStri
 export function Statement({ s }: { s: GameState }) {
   const [dir, setDir] = useState<"all" | "in" | "out">("all"),
     [q, setQ] = useState(""),
-    [month, setMonth] = useState<number | "all">("all");
+    [month, setMonth] = useState<number | "all">("all"),
+    [pages, setPages] = useState(1);
   const pend = pending(s);
   // running balance, newest first: today's balance less what's pending, then step back line by line
   const rows = useMemo(() => {
@@ -171,6 +173,9 @@ export function Statement({ s }: { s: GameState }) {
       (!q || r.text.toLowerCase().includes(q.toLowerCase())),
   );
   const byMonth = months.map((m) => ({ m, rows: shown.filter((r) => r.m === m) })).filter((g) => g.rows.length);
+  // like a banking app: newest month open, six months at a time, older ones on request
+  const filtering = !!q || dir !== "all" || month !== "all",
+    visible = filtering ? byMonth : byMonth.slice(0, pages * PAGE);
   const csv = () => {
     const lines = [["Date", "Description", "Amount", "Balance"].join(",")].concat(
       shown.map((r) =>
@@ -232,48 +237,64 @@ export function Statement({ s }: { s: GameState }) {
           ))}
         </div>
       )}
-      <div className="scroll">
-        <table className="table stmt">
-          <caption className="sr-only">{tr("Statement")}</caption>
-          <thead>
-            <tr>
-              <th>{tr("Date")}</th>
-              <th>{tr("Description")}</th>
-              <th className="r">{tr("Amount")}</th>
-              <th className="r">{tr("Balance")}</th>
-            </tr>
-          </thead>
-          {byMonth.map((g) => {
-            const tin = g.rows.filter((r) => r.e.amt > 0).reduce((a, r) => a + r.e.amt, 0),
-              tout = g.rows.filter((r) => r.e.amt < 0).reduce((a, r) => a + r.e.amt, 0);
-            return (
-              <tbody key={g.m}>
-                <tr className="stmtmonth">
-                  <th colSpan={2} scope="rowgroup">
-                    {monthName(s, g.rows[0].e.day)}
-                  </th>
-                  <td colSpan={2} className="r tiny">
-                    {tr("in {{a}} · out {{b}}", { a: fmt$(tin), b: fmt$(-tout) })}
-                  </td>
-                </tr>
-                {g.rows.map((r, i) => (
-                  <tr key={i}>
-                    <td className="num tiny">{shortDate(s, r.e.day)}</td>
-                    <td>
-                      {r.text} {r.e.dd ? <Pill>{tr("monthly")}</Pill> : null}
-                    </td>
-                    <td className={"r num " + (r.e.amt >= 0 ? "good" : "")}>{sg(r.e.amt)}</td>
-                    <td className={"r num" + (r.bal != null && r.bal <= -0.5 ? " bad" : "")}>
-                      {r.bal == null ? "" : fmt$(Math.abs(r.bal) < 0.5 ? 0 : r.bal)}
-                    </td>
+      {visible.map((g, k) => {
+        const tin = g.rows.filter((r) => r.e.amt > 0).reduce((a, r) => a + r.e.amt, 0),
+          tout = g.rows.filter((r) => r.e.amt < 0).reduce((a, r) => a + r.e.amt, 0),
+          close = g.rows[0].bal,
+          name = monthName(s, g.rows[0].e.day);
+        return (
+          <details key={g.m} className="stmtmonth" open={k === 0 || filtering}>
+            <summary>
+              <b>{name}</b>
+              <span className="tiny mute">
+                {tr("in {{a}} · out {{b}}", { a: fmt$(tin), b: fmt$(-tout) })}
+                {close != null && <> · {tr("balance {{v}}", { v: fmt$(Math.abs(close) < 0.5 ? 0 : close) })}</>}
+              </span>
+            </summary>
+            <div className="scroll">
+              <table className="table stmt">
+                <caption className="sr-only">{tr("Statement: {{month}}", { month: name })}</caption>
+                <thead>
+                  <tr>
+                    <th>{tr("Date")}</th>
+                    <th>{tr("Description")}</th>
+                    <th className="r">{tr("Amount")}</th>
+                    <th className="r">{tr("Balance")}</th>
                   </tr>
-                ))}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
+                </thead>
+                <tbody>
+                  {g.rows.map((r, i) => (
+                    <tr key={i}>
+                      <td className="num tiny">{shortDate(s, r.e.day)}</td>
+                      <td>
+                        {r.text} {r.e.dd ? <Pill>{tr("monthly")}</Pill> : null}
+                      </td>
+                      <td className={"r num " + (r.e.amt >= 0 ? "good" : "")}>{sg(r.e.amt)}</td>
+                      <td className={"r num" + (r.bal != null && r.bal <= -0.5 ? " bad" : "")}>
+                        {r.bal == null ? "" : fmt$(Math.abs(r.bal) < 0.5 ? 0 : r.bal)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        );
+      })}
+      {visible.length < byMonth.length && (
+        <button className="btn sm ghost" onClick={() => setPages(pages + 1)}>
+          {tr("Show older months ({{n}} more)", { n: byMonth.length - visible.length })}
+        </button>
+      )}
       {!shown.length && <p className="small mute">{tr("No movements match.")}</p>}
+      {s.stmtFrom != null && s.ptx.some((e) => e.day < s.stmtFrom!) && (
+        <p className="tiny mute">
+          {tr(
+            "Before {{date}} the game only kept one-off payments: daily costs, and a product's income and hosting, are listed from then on, so earlier lines have no balance.",
+            { date: shortDate(s, s.stmtFrom) },
+          )}
+        </p>
+      )}
     </section>
   );
 }

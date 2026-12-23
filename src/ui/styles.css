@@ -649,6 +649,7 @@ a {
 }
 input[type="text"],
 input[type="number"],
+input[type="search"],
 input:not([type]),
 select,
 textarea {
@@ -663,6 +664,7 @@ textarea {
 @media (min-width: 900px) {
   input[type="text"],
   input[type="number"],
+  input[type="search"],
   select {
     font-size: 14px;
   }
@@ -3228,9 +3230,29 @@ tr.sel .atlas-loc {
   margin: -4px 0 2px;
   padding-top: 8px;
 }
-.table.stmt .stmtmonth th,
-.table.stmt .stmtmonth td {
-  background: var(--panel2, transparent);
-  font-weight: 700;
+details.stmtmonth {
   border-top: 1px solid var(--line);
+  padding: 6px 0;
+}
+details.stmtmonth > summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  padding: 4px 0;
+  list-style: none;
+}
+details.stmtmonth > summary::-webkit-details-marker {
+  display: none;
+}
+details.stmtmonth > summary::before {
+  content: "▸";
+  color: var(--mute);
+}
+details.stmtmonth[open] > summary::before {
+  content: "▾";
+}
+details.stmtmonth > summary > b {
+  margin-right: auto;
 }

@@ -5304,5 +5304,10 @@
  "Keeping it running": "Mantenerlo en marcha",
  "Give it more of your time": "Dedícale más tiempo",
  "No company yet, so nobody to hire: you're the one on call. Give it more of your time (Work → Priorities: Keeping it running), or move it to more reliable hosting (Technology → Hosting → Move).": "Aún no tienes empresa, así que no puedes contratar: la guardia es tuya. Dedícale más tiempo (Trabajo → Prioridades: Mantenerlo en marcha) o múdalo a un alojamiento más fiable (Tecnología → Alojamiento → Mover).",
- "“Keeping it running”: watching the servers and fixing outages. Engineers without ops skills do it more slowly, so outages last longer and come more often than with an ops engineer.": "«Mantenerlo en marcha»: vigilar los servidores y arreglar las caídas. Los ingenieros sin experiencia en sistemas lo hacen más despacio, así que las caídas duran más y son más frecuentes que con un ingeniero de sistemas."
+ "“Keeping it running”: watching the servers and fixing outages. Engineers without ops skills do it more slowly, so outages last longer and come more often than with an ops engineer.": "«Mantenerlo en marcha»: vigilar los servidores y arreglar las caídas. Los ingenieros sin experiencia en sistemas lo hacen más despacio, así que las caídas duran más y son más frecuentes que con un ingeniero de sistemas.",
+ "Change bank": "Cambiar de banco",
+ "Before {{date}} the game only kept one-off payments: daily costs, and a product's income and hosting, are listed from then on, so earlier lines have no balance.": "Antes del {{date}} el juego solo guardaba los pagos puntuales: los gastos diarios y los ingresos y el alojamiento de un producto aparecen desde entonces, así que las líneas anteriores no tienen saldo.",
+ "balance {{v}}": "saldo {{v}}",
+ "Statement: {{month}}": "Extracto: {{month}}",
+ "Show older months ({{n}} more)": "Ver meses anteriores ({{n}} más)"
 }

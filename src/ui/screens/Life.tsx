@@ -294,8 +294,30 @@ function Account({ s }: { s: GameState }) {
     : rent
       ? tr("Property tax and upkeep (you own it: no rent), less {{rent}} from lodgers", { rent: fmt$(rent) })
       : tr("Property tax and upkeep (you own it: no rent)");
+  const [view, setView] = useState<"account" | "switch">("account");
+  const views = (
+    <div className="seg" role="group" aria-label={tr("Bank account")}>
+      <button aria-pressed={view === "account"} onClick={() => setView("account")}>
+        {tr("Your account")}
+      </button>
+      <button aria-pressed={view === "switch"} onClick={() => setView("switch")}>
+        {tr("Change bank")}
+      </button>
+    </div>
+  );
+  if (view === "switch")
+    return (
+      <>
+        {views}
+        <section className="card stack">
+          <h3>{tr("Your bank")}</h3>
+          <BankPicker s={s} who="me" />
+        </section>
+      </>
+    );
   return (
     <>
+      {views}
       <section className="card stack">
         <BankHead s={s} />
         <div className="cardh">
@@ -468,10 +490,6 @@ function Account({ s }: { s: GameState }) {
       </section>
       <BankProducts s={s} />
       <Statement s={s} />
-      <section className="card stack">
-        <h3>{tr("Your bank")}</h3>
-        <BankPicker s={s} who="me" />
-      </section>
     </>
   );
 }
