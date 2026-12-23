@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.32.3](https://github.com/gbergara/stackforge/compare/v0.32.2...v0.32.3) (2026-12-23)
+
+### 🐛 Fixes
+
+* **products:** moving the hosting is a rehost, not a rewrite: smaller, with a labelled smoke test (fixes [#102](https://github.com/gbergara/stackforge/issues/102)) ([4cb069a](https://github.com/gbergara/stackforge/commit/4cb069ad57b39cfdf0a604c09442f71bf13b6a63))
+
 ## [0.32.2](https://github.com/gbergara/stackforge/compare/v0.32.1...v0.32.2) (2026-12-23)
 
 ### 🐛 Fixes
