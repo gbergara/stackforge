@@ -15,7 +15,7 @@ import { suggestAsk } from "../../engine/hr";
 import { payLevel } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState, type Office, type OfficeListing } from "../../engine";
-import { CITIES, cityById, condOf } from "../../engine/data/offices";
+import { CITIES, cityById, condOf, homeCityOf } from "../../engine/data/offices";
 import { homeCity } from "../../engine/homes";
 import { RENO, deskRent, letWaitWeeks, marketLetRent, whyCantLet, desksUsed, hq, occupants, officeCap, officeLoanFor, officeMonthly, officeMorale, renoCost, rentM2 } from "../../engine/offices";
 import { Av, Bar, CardModal, Pill, Tabs } from "../kit";
@@ -85,7 +85,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
         { l: "Desks", v: scale(l.desks, 0, 60), txt: l.kind === "cowork" ? `up to ${l.desks}` : `${l.desks} · ${l.m2} m²`, good: true },
       ]} />; })()}
     <div className="row between small"><span>{tr("Rent")}{" "}<b className="num">{fmt$(monthly)}</b>{l.kind === "cowork" ? "/desk" : ""}/mo</span>{l.kind === "office" && <span>{tr("Buy")}{" "}<b className="num">{fmtK(l.price)}</b></span>}</div>
-    {c.cc !== "ES" && <span className="dim tiny">{tr("Salaries here ≈ {{v0}}% of Barcelona's today. Hiring for this office brings mostly local candidates.", { v0: Math.round(payLevel(s, { city: c.id }) * 100) })}</span>}
+    {c.id !== homeCityOf(s) && <span className="dim tiny">{tr("Salaries here ≈ {{v0}}% of {{city}}'s today. Hiring for this office brings mostly local candidates.", { v0: Math.round(payLevel(s, { city: c.id }) / payLevel(s, { city: homeCityOf(s) }) * 100), city: tr(cityById(homeCityOf(s)).l) })}</span>}
     <div className="row" style={{ gap: 6 }}>
       <button className="btn sm" disabled={!s.bank || s.cash < (l.kind === "cowork" ? l.rent * 2 : l.rent * 3)} onClick={() => dispatch({ t: "leaseOffice", id: l.id, desks: l.kind === "cowork" ? Math.min(l.desks, Math.max(2, s.people.length + 1)) : undefined })}>{tr("Rent{{v0}}", { v0: l.kind === "office" ? tr(" · {{v0}} to start", { v0: fmtK(l.rent * 3) }) : "" })}</button>
       {m && <button className="btn sm primary" disabled={(m.loan > 0 && !m.ok) || s.cash < m.upfront || !s.company || s.company.form === "sole"} title={m.why || tr("{{down}}% down + ≈10% taxes: {{v1}}{{v2}}", { down, v1: fmt$(m.upfront), v2: m.loan ? tr("; then {{v0}}/mo for {{years}} years", { v0: fmt$(m.pay), years }) : "" })} onClick={() => dispatch({ t: "buyOffice", id: l.id, down: down / 100, years })}>{tr("Buy · {{v0}} upfront{{v1}}", { v0: fmtK(m.upfront), v1: m.loan ? tr(" + {{v0}}/mo", { v0: fmt$(m.pay) }) : "" })}</button>}

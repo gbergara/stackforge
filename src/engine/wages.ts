@@ -169,9 +169,10 @@ export const setPerf = (f: typeof perfOfLazy) => { perfOfLazy = f; };
 /** Monthly cost of a hire in each country: median pay for the role + employer social security; abroad as a remote
  * contractor (no social security) if you have no office there. */
 export function hireCost(s: GameState, role: string, lvl: number, ssOf: (cc: string, onsite: boolean) => number) {
+  const home = homeCc(s); // [#63] your own country, wherever you start (every start city's country has a wage path)
   return WAGE_COUNTRIES.map((cc) => {
     const office = s.offices.find((o) => cityById(o.city).cc === cc), where = office ? { city: office.city } : { cc };
-    const pay = marketRole(s, where, role, lvl), ss = ssOf(cc, !!office || cc === "ES");
-    return { cc, pay, ss, total: Math.round(pay * (1 + ss)), how: office ? `employee at ${office.name}` : cc === "ES" && !s.offices.length ? "employee" : "remote contractor", heat: heat(s, cc) };
+    const pay = marketRole(s, where, role, lvl), ss = ssOf(cc, !!office || cc === home);
+    return { cc, pay, ss, total: Math.round(pay * (1 + ss)), how: office ? `employee at ${office.name}` : cc === home && !s.offices.length ? "employee" : "remote contractor", heat: heat(s, cc) };
   }).sort((a, b) => a.total - b.total);
 }

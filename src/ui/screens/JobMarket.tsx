@@ -6,7 +6,7 @@ import { useDeepTab } from "../kit";
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState, type Person } from "../../engine";
 import { CNAME, LV, roleOf } from "../../engine/data/people";
-import { cityById } from "../../engine/data/offices";
+import { cityById, homeCc } from "../../engine/data/offices";
 import { ssRate } from "../../engine/data/countries";
 import { ROLE_OPTIONS } from "../../engine/hiring";
 import { moraleParts, quitHazard, titleOf, workPlace } from "../../engine/people";
@@ -219,19 +219,19 @@ function Planner({ s }: { s: GameState }) {
 }
 
 /* ---------------- Where to hire ---------------- */
-function Where({ s }: { s: GameState }) {
+export function Where({ s }: { s: GameState }) {
   const [role, setRole] = useState("backend"), [lvl, setLvl] = useState(1);
   const y = year(s), list = hireCost(s, role, lvl, (cc, emp) => (emp ? ssRate(cc, y) : 0));
-  const es = list.find((x) => x.cc === "ES")!, max = Math.max(...list.map((x) => x.total));
+  const home = homeCc(s), es = list.find((x) => x.cc === home)!, max = Math.max(...list.map((x) => x.total));
   return <div className="card stack" style={{ gap: 8 }}>
     <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}><h3>{tr("Monthly cost of a {{v0}} {{v1}}", { v0: LV[lvl].toLowerCase(), v1: roleOf(role as never).l.toLowerCase() })}</h3>
       <div className="row" style={{ gap: 6 }}><select aria-label={tr("Role")} value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>{ROLE_OPTIONS.map((r) => <option key={r.id} value={r.id}>{r.l}</option>)}</select>
         <div className="seg" role="group" aria-label={tr("Level")}>{LV.slice(0, 5).map((l, i) => <button key={l} aria-pressed={lvl === i} onClick={() => setLvl(i)}>{l}</button>)}</div></div></div>
-    <table className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("As")}</th><th>{tr("Market")}</th><th className="r">{tr("Salary")}</th><th className="r">{tr("Employer costs")}</th><th style={{ width: "28%" }}>{tr("Total")}</th><th className="r">{tr("vs Spain")}</th></tr></thead>
+    <table className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("As")}</th><th>{tr("Market")}</th><th className="r">{tr("Salary")}</th><th className="r">{tr("Employer costs")}</th><th style={{ width: "28%" }}>{tr("Total")}</th><th className="r">{tr("vs {{country}}", { country: countryLabel(home) })}</th></tr></thead>
       <tbody>{list.map((x) => <tr key={x.cc}><td><Flag cc={x.cc} /> {CNAME[x.cc] ?? x.cc}</td><td className="small mute">{x.how}</td><td><Pill k={x.heat.k}>{x.heat.l}</Pill></td>
         <td className="r num">{fmt$(x.pay)}</td><td className="r num dim">{x.ss ? `+${Math.round(x.ss * 100)}%` : "none"}</td>
-        <td><div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><div style={{ flex: 1, height: 8, background: "var(--line)", borderRadius: 4 }}><i style={{ display: "block", height: 8, width: `${(x.total / max) * 100}%`, background: x.cc === "ES" ? "var(--acc)" : "var(--info)", borderRadius: 4 }} /></div><b className="num">{fmt$(x.total)}</b></div></td>
+        <td><div className="row" style={{ gap: 6, flexWrap: "nowrap" }}><div style={{ flex: 1, height: 8, background: "var(--line)", borderRadius: 4 }}><i style={{ display: "block", height: 8, width: `${(x.total / max) * 100}%`, background: x.cc === home ? "var(--acc)" : "var(--info)", borderRadius: 4 }} /></div><b className="num">{fmt$(x.total)}</b></div></td>
         <td className={"r num " + (x.total < es.total ? "good" : "bad")}>{pct(x.total / es.total - 1)}</td></tr>)}</tbody></table>
-    <span className="dim tiny">{tr("Employer costs = social security where they'd be your employee (an office of yours in that country, or Spain). Remote people abroad work as contractors and invoice you, so none. Cheaper isn't free: remote people learn less from mentors, and hot markets bring fewer applicants.")}</span>
+    <span className="dim tiny">{tr("Employer costs = social security where they'd be your employee (an office of yours in that country, or {{home}}). Remote people abroad work as contractors and invoice you, so none. Cheaper isn't free: remote people learn less from mentors, and hot markets bring fewer applicants.", { home: countryLabel(home) })}</span>
   </div>;
 }
