@@ -402,6 +402,9 @@ export interface Contract {
   auto?: boolean;
 }
 export interface Client {
+  /** [#116] where the client is: your country and city when you first worked for them */
+  cc?: string;
+  city?: string;
   name: string;
   type: string;
   big: boolean;

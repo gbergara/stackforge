@@ -1,0 +1,43 @@
+// [#116] A former client keeps its place: living in Kraków, a Spanish client's opening is in Spain (on site there, or
+// remote), never "on site · Kraków".
+import { describe, expect, it } from "vitest";
+import { newGame } from "./index";
+import { careerTick, clientPlace } from "./career";
+import { cityById } from "./data/offices";
+import { CLIENTS } from "./data/gigs";
+
+describe("[#116] former clients hire where they are", () => {
+  it("an old save's Spanish client is placed in Spain", () => {
+    const s = newGame(3, "krk", undefined, 1999);
+    expect(clientPlace(s, { name: CLIENTS[0][1] }).cc).toBe("ES");
+  });
+  it("living in Kraków, a happy Spanish client's openings are in Spain", () => {
+    const s = newGame(3, "krk", undefined, 1999);
+    const name = CLIENTS[0][1];
+    s.clients[name] = {
+      name,
+      type: CLIENTS[0][0],
+      big: false,
+      gigs: 3,
+      paid: 3000,
+      days: 30,
+      onTime: 3,
+      late: 0,
+      latePay: 0,
+      sat: 90,
+      since: 0,
+      last: 0,
+      lastOffer: 0,
+      asked: 0,
+      courted: 0,
+    } as never;
+    s.rep = 80;
+    for (let i = 0; i < 2000 && !s.jobBoard.some((o) => o.company === name); i++) {
+      s.day++;
+      careerTick(s);
+    }
+    const o = s.jobBoard.find((x) => x.company === name);
+    expect(o).toBeTruthy();
+    expect(cityById(o!.city!).cc).toBe("ES");
+  });
+});

@@ -7,7 +7,7 @@ const ABROAD = ["US", "GB", "DE", "NL", "CH", "IE", "CA", "SE", "IL", "AU", "FR"
 // The job market for you: openings at companies, applications, interviews, annual reviews and promotions.
 import type { GameState, Opening } from "./types";
 import { dateStr, feed, fmt$, isSolo, rng, uid, year } from "./core";
-import { BIG_CLIENTS } from "./data/gigs";
+import { BIG_CLIENTS, CLIENTS } from "./data/gigs";
 import { localFirms } from "./localNames";
 import { BAND, JOB_NEED, NAMES, SKILLS, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
 import { core } from "./people";
@@ -52,6 +52,17 @@ export function trackOdds(s: GameState): number[] {
   return w.map((x) => x / t);
 }
 export const levelIn = (v: number) => JOB_NEED.reduce((a, m, i) => (v >= m ? i : a), -1);
+/** [#116] where a client is; older saves: a name from Spain's client lists is Spanish, in the Spanish city where you own a
+ * home, else Spain's first city; any other client is where you live */
+export function clientPlace(s: GameState, c: { cc?: string; city?: string; name: string }): { cc: string; city: string } {
+  if (c.cc && c.city) return { cc: c.cc, city: c.city };
+  if ([...CLIENTS, ...BIG_CLIENTS].some(([, n]) => n === c.name)) {
+    const own = (s.props ?? []).map((p) => (p as { city?: string }).city).find((x) => x && cityById(x).cc === "ES");
+    return { cc: "ES", city: own ?? (cityById(homeCityOf(s)).cc === "ES" ? homeCityOf(s) : CITIES.find((x) => x.cc === "ES")!.id) };
+  }
+  const h = homeCityOf(s);
+  return { cc: cityById(h).cc, city: h };
+}
 function opening(s: GameState): Opening | null {
   const r = rng(s),
     me = s.people.find((p) => p.founder)!;
@@ -70,7 +81,8 @@ function opening(s: GameState): Opening | null {
     mine = (n: string) => e?.client === n;
   const happy = Object.values(s.clients).filter((c) => c.gigs > 0 && c.sat >= 65 && !mine(c.name));
   const others = companiesFor(cityById(homeCityOf(s)).cc).filter(([, n]) => !mine(n));
-  const [ctype, company] = happy.length && r.chance(0.3) ? (([c]) => [c.type, c.name])([r.pick(happy)]) : r.pick(others);
+  const fan = happy.length && r.chance(0.3) ? r.pick(happy) : null;
+  const [ctype, company] = fan ? [fan.type, fan.name] : r.pick(others);
   // interns: Spanish "becas" paid about half a junior wage
   let sal = Math.round((marketPay(lvl, year(s)) * priceLevel(s) * (intern ? 0.5 : 1) * payDraw(r, lvl)) / 50) * 50;
   if (e) {
@@ -103,9 +115,21 @@ function opening(s: GameState): Opening | null {
       remote = true;
     }
   }
+  // [#116] a former client in another country hires where it is: on site there, or remote as often as remote roles appear
+  if (fan) {
+    const at = clientPlace(s, fan);
+    if (at.cc !== home.cc) {
+      city = at.city;
+      remote = r.chance(remoteP);
+      // their market's pay (×0.8 remote, as for other roles abroad); a recruiter still beats your current salary
+      const there =
+        Math.round((marketPay(lvl, y) * cityById(at.city).pay * (intern ? 0.5 : 1) * (remote ? 0.8 : 1) * payDraw(r, lvl)) / 50) * 50;
+      sal = e ? Math.max(there, Math.round((e.salary * 1.1) / 50) * 50) : there;
+    }
+  }
   const [main, extra] = jobStack(track, year(s)),
     want = main.length ? [r.pick(main), ...extra.filter(() => r.chance(0.35)).slice(0, 2)] : [];
-  const foreign = city && cityById(city).cc !== home.cc ? cityById(city).cc : undefined;
+  const foreign = !fan && city && cityById(city).cc !== home.cc ? cityById(city).cc : undefined;
   const sur = foreign ? (NAMES[foreign]?.[1] ?? ["Global"]) : [];
   const [ctype2, company2] = foreign
     ? [

@@ -409,6 +409,8 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
   addAlloc(t, { kind: "contract", id: c.id }, share);
   if (!s.clients[o.client])
     s.clients[o.client] = {
+      cc: hqCountry(s),
+      city: homeCityOf(s),
       name: o.client,
       type: o.ctype,
       big: o.big,
