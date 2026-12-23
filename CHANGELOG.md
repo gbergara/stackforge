@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.8.0](https://github.com/gbergara/stackforge/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+### ✨ Features
+
+* **ui:** a landing page each time the game opens: continue your latest game, load or delete any saved game, start a new game with your name and where you grow up, or load a file; language (detected from your system) and day/night pickers on it ([953db0e](https://github.com/gbergara/stackforge/commit/953db0e3ddb580cae2e9b677cfae7e46b4d2e75e))
+
 ## [0.7.0](https://github.com/gbergara/stackforge/compare/v0.6.0...v0.7.0) (2026-12-23)
 
 ### ✨ Features
