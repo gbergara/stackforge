@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { backOfficeLead } from "./leadership";
 import { logCareer } from "./people";
@@ -30,9 +31,9 @@ export function payReviewTick(s: GameState) {
   const under = ppl.filter((p) => percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5).length;
   s.review = { y: year(s), budget: b };
   const pl = s.delegate.payreview ? backOfficeLead(s, "people") : null;
-  if (pl) { const m = applyPayReview(s, b, (id, pct) => giveRaise(s, id, pct)); feed(s, "", tr("{{v0}} ran the {{v1}} pay review", { v0: pl.name.split(" ")[0], v1: year(s) }), tr("A {{b}}% merit budget, as you delegated to the People team. {{m}}", { b, m })); return; }
-  feed(s, "decision", tr("Annual pay review {{v0}}", { v0: year(s) }), tr("The market is expected to move about {{v0}}% this year where your people work. A {{b}}% merit budget costs {{v2}} a month: more for strong performers and those low in their range. {{under}} of {{length}} are paid under their market median. Tune it in Team → Job market → Raise planner.", { v0: (b - 1.5).toFixed(1), b, v2: fmt$(cost), under, length: ppl.length }),
-    [{ label: tr("Apply the {{b}}% plan", { b }), action: { t: "payReview", budget: b } }, { label: tr("A lean {{v0}}% plan", { v0: Math.max(1, Math.round(b / 2 * 2) / 2) }), action: { t: "payReview", budget: Math.max(1, Math.round(b / 2 * 2) / 2) } }, { label: tr("Skip this year"), action: { t: "payReview", budget: 0 } }]);
+  if (pl) { const m = applyPayReview(s, b, (id, pct) => giveRaise(s, id, pct)); feed(s, "", feedMsg("{{v0}} ran the {{v1}} pay review", { v0: pl.name.split(" ")[0], v1: year(s) }), feedMsg("A {{b}}% merit budget, as you delegated to the People team. {{m}}", { b, m })); return; }
+  feed(s, "decision", feedMsg("Annual pay review {{v0}}", { v0: year(s) }), feedMsg("The market is expected to move about {{v0}}% this year where your people work. A {{b}}% merit budget costs {{v2}} a month: more for strong performers and those low in their range. {{under}} of {{length}} are paid under their market median. Tune it in Team → Job market → Raise planner.", { v0: (b - 1.5).toFixed(1), b, v2: fmt$(cost), under, length: ppl.length }),
+    [{ label: feedMsg("Apply the {{b}}% plan", { b }), action: { t: "payReview", budget: b } }, { label: feedMsg("A lean {{v0}}% plan", { v0: Math.max(1, Math.round(b / 2 * 2) / 2) }), action: { t: "payReview", budget: Math.max(1, Math.round(b / 2 * 2) / 2) } }, { label: feedMsg("Skip this year"), action: { t: "payReview", budget: 0 } }]);
 }
 
 /** The planner's own raises (edited by you): counts as this year's review. Once a year. */

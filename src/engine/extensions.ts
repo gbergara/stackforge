@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M59] Asking a client for more time. Binary logit (McFadden), like job offers: the client says yes when
 // their goodwill and flexibility outweigh the inconvenience of the delay.
@@ -38,17 +39,17 @@ export function askExtension(s: GameState, id: string, days: number): string {
   const roll = r.next();
   if (roll < p) {
     k.dl += days; k.ext = (k.ext ?? 0) + days; c.sat = Math.max(0, c.sat - (late ? 4 : 2));
-    feed(s, "good", tr("{{client}} gave you {{days}} more days", { client: k.client, days }), tr("{{title}}: new deadline in {{v1}} days.", { title: k.title, v1: k.dl - (s.day - k.start) }));
+    feed(s, "good", feedMsg("{{client}} gave you {{days}} more days", { client: k.client, days }), feedMsg("{{title}}: new deadline in {{v1}} days.", { title: k.title, v1: k.dl - (s.day - k.start) }));
     return tr("Granted: +{{days}} days.", { days });
   }
   if (roll < p + (1 - p) * 0.4 && days >= 4) {
     const half = Math.round(days / 2);
     k.dl += half; k.ext = (k.ext ?? 0) + half; c.sat = Math.max(0, c.sat - (late ? 6 : 4));
-    feed(s, "", tr("{{client}} met you halfway", { client: k.client }), tr("{{half}} more days for {{title}}, not {{days}}.", { half, title: k.title, days }));
+    feed(s, "", feedMsg("{{client}} met you halfway", { client: k.client }), feedMsg("{{half}} more days for {{title}}, not {{days}}.", { half, title: k.title, days }));
     return tr("They offer {{half}} days instead of {{days}}.", { half, days });
   }
   c.sat = Math.max(0, c.sat - (late ? 12 : 7));
   if (late) repAdd(s, -0.5, `${k.client} refused more time`);
-  feed(s, "bad", tr("{{client}} said no", { client: k.client }), tr("{{title}} stays due {{v1}}. They're a little less happy with you.", { title: k.title, v1: late ? "now" : tr("in {{v0}} days", { v0: k.dl - (s.day - k.start) }) }));
+  feed(s, "bad", feedMsg("{{client}} said no", { client: k.client }), feedMsg("{{title}} stays due {{v1}}. They're a little less happy with you.", { title: k.title, v1: late ? "now" : feedMsg("in {{v0}} days", { v0: k.dl - (s.day - k.start) }) }));
   return tr("They said no.");
 }

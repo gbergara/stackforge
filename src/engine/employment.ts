@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M123] Employing people legally, country by country.
 //  - You can employ people yourself only where you have a legal entity: your company's own country (the headquarters)
@@ -237,31 +238,31 @@ export function employmentMonth(s: GameState, leave: (p: Person, why: string) =>
     if (p.founder || engOf(s, p) !== "employee") continue;
     const cc = workCountry(s, p); if (hasEntity(s, cc, false)) continue;
     const reg = ensureEntity(s, cc);
-    if (reg) { feed(s, "", tr("Registered a {{v0}} subsidiary", { v0: CNAME[cc] ?? cc }), tr("{{name}} works there now and needs a local employer.{{reg}}", { name: p.name, reg })); continue; }
+    if (reg) { feed(s, "", feedMsg("Registered a {{v0}} subsidiary", { v0: CNAME[cc] ?? cc }), feedMsg("{{name}} works there now and needs a local employer.{{reg}}", { name: p.name, reg })); continue; }
     const pv = providersNow(s).filter((x) => covers(s, x, cc)).sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
     if (pv) { p.eng = "eor"; p.eor = pv.id; s.eorAcc ??= {}; s.eorAcc[pv.id] ??= { since: s.day, plan: "monthly" }; }
     else p.eng = "contractor";
-    feed(s, "bad", tr("{{name}} now works in {{v1}}, where you have no entity", { name: p.name, v1: CNAME[cc] ?? cc }), pv ? tr("Employed through {{name}} from now on ({{v1}} a month). Register a subsidiary there to employ them directly.", { name: pv.name, v1: fmt$(feeOf(s, pv)) }) : tr("Moved to a contractor agreement: no EOR provider covers that country yet."));
+    feed(s, "bad", feedMsg("{{name}} now works in {{v1}}, where you have no entity", { name: p.name, v1: CNAME[cc] ?? cc }), pv ? feedMsg("Employed through {{name}} from now on ({{v1}} a month). Register a subsidiary there to employ them directly.", { name: pv.name, v1: fmt$(feeOf(s, pv)) }) : feedMsg("Moved to a contractor agreement: no EOR provider covers that country yet."));
   }
   for (const p of [...s.people]) {
     if (p.founder) continue;
     const e = engOf(s, p);
-    if (e === "eor") { const pv = providerById(p.eor); if (pv && !r.chance(Math.pow(pv.q, 1 / 3))) { p.morale = Math.max(1, p.morale - 6); feed(s, "bad", tr("{{name}} got {{v1}}'s pay wrong", { name: pv.name, v1: firstName(p) }), tr("A payroll mistake: {{v0}} was paid late or short this month. {{name}} is fixing it, but it hurt (morale −6).", { v0: firstName(p), name: pv.name })); } }
+    if (e === "eor") { const pv = providerById(p.eor); if (pv && !r.chance(Math.pow(pv.q, 1 / 3))) { p.morale = Math.max(1, p.morale - 6); feed(s, "bad", feedMsg("{{name}} got {{v1}}'s pay wrong", { name: pv.name, v1: firstName(p) }), feedMsg("A payroll mistake: {{v0}} was paid late or short this month. {{name}} is fixing it, but it hurt (morale −6).", { v0: firstName(p), name: pv.name })); } }
     if (e === "contractor" || e === "freelance") {
       if (r.chance(riskOf(s, p) / 12)) {
         const cost = exposureOf(s, p), cc = workCountry(s, p);
         spend(s, "Taxes|Labour inspection", cost, `Disguised employment: ${p.name}`);
         const to: Eng | null = hasEntity(s, cc) ? "employee" : providersNow(s).some((x) => covers(s, x, cc)) ? "eor" : null;
         if (to) setEng(s, p.id, to);
-        feed(s, "bad", tr("Labour inspection: {{v0}} was a disguised employee", { v0: firstName(p) }), tr("{{v0}}'s inspectors ruled that {{name}} works for you like an employee. You pay {{v2}}: back social security and a fine. {{v3}}", { v0: CNAME[cc] ?? cc, name: p.name, v2: fmt$(cost), v3: to ? tr("They're now {{v0}}.", { v0: ENG_L[to].toLowerCase() }) : tr("With no way to employ them there, the contract ends.") }));
+        feed(s, "bad", feedMsg("Labour inspection: {{v0}} was a disguised employee", { v0: firstName(p) }), feedMsg("{{v0}}'s inspectors ruled that {{name}} works for you like an employee. You pay {{v2}}: back social security and a fine. {{v3}}", { v0: CNAME[cc] ?? cc, name: p.name, v2: fmt$(cost), v3: to ? feedMsg("They're now {{v0}}.", { v0: ENG_L[to].toLowerCase() }) : feedMsg("With no way to employ them there, the contract ends.") }));
         if (!to) leave(p, "contract ended");
         continue;
       }
     }
     if (e === "freelance" && p.until != null) {
       if (s.delegate.employment && hrCan(s) && p.until - s.day < 31) { p.until += 182; continue; }
-      if (s.day >= p.until) { feed(s, "", tr("{{v0}}'s freelance contract ended", { v0: firstName(p) }), tr("{{name}} has moved on. Renew contracts before they end (Company → Employment).", { name: p.name })); leave(p, "contract ended"); }
-      else if (p.until - s.day < 31) feed(s, "", tr("{{v0}}'s contract ends in {{v1}} days", { v0: firstName(p), v1: p.until - s.day }), tr("Renew it on Company → Employment, or they leave."));
+      if (s.day >= p.until) { feed(s, "", feedMsg("{{v0}}'s freelance contract ended", { v0: firstName(p) }), feedMsg("{{name}} has moved on. Renew contracts before they end (Company → Employment).", { name: p.name })); leave(p, "contract ended"); }
+      else if (p.until - s.day < 31) feed(s, "", feedMsg("{{v0}}'s contract ends in {{v1}} days", { v0: firstName(p), v1: p.until - s.day }), feedMsg("Renew it on Company → Employment, or they leave."));
     }
   }
   // HR runs it: risky contractors get a proper contract; EOR staff move to your own entity once you have one
@@ -280,7 +281,7 @@ export function employmentMonth(s: GameState, leave: (p: Person, why: string) =>
       const ppl = s.people.filter((p) => engOf(s, p) === "eor" && p.cc === cc), fees = ppl.reduce((a, p) => a + feeOf(s, providerById(p.eor)!), 0);
       if (ppl.length >= 4 && fees > 1.5 * entityMonthly(cc) && s.cash > 3 * entitySetupCost(cc, s) && !hasEntity(s, cc, false)) { openEntity(s, cc); fixed.push(`a ${CNAME[cc] ?? cc} subsidiary for ${ppl.length} people`); }
     }
-    if (fixed.length) feed(s, "", tr("{{v0}} sorted out employment contracts", { v0: legalCov(s) > 0 ? tr("Legal") : tr("HR") }), fixed.join("; ") + ".");
+    if (fixed.length) feed(s, "", feedMsg("{{v0}} sorted out employment contracts", { v0: legalCov(s) > 0 ? feedMsg("Legal") : feedMsg("HR") }), fixed.join("; ") + ".");
   }
   void y;
 }

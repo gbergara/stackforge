@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
 // human-capital model of migration): they move if the gain in real pay outweighs the cost of uprooting. Real pay =
@@ -87,7 +88,7 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
   if (p.mode === "remote") p.mode = "onsite";
   p.morale = Math.min(100, p.morale + 4);
   logCareer(s, p, "office", `Relocated${from ? ` from ${cityById(from).l}` : ""} to ${city}`, was);
-  feed(s, "good", tr("{{name}} moves to {{city}}", { name: p.name, city }), tr("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }));
+  feed(s, "good", feedMsg("{{name}} moves to {{city}}", { name: p.name, city }), feedMsg("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }));
   return tr("{{v0}} said yes: moving to {{city}}.", { v0: firstName(p), city });
 }
 
@@ -101,7 +102,7 @@ export function founderSeat(s: GameState) {
   const near = s.offices.find((x) => x.city === home);
   if (near) { me.office = near.id; return; }
   me.mode = "remote"; s.meAutoRemote = true;
-  feed(s, "", tr("You work from home"), tr("You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).", { l: cityById(home).l, v1: cityById(home).l }));
+  feed(s, "", feedMsg("You work from home"), feedMsg("You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).", { l: cityById(home).l, v1: cityById(home).l }));
 }
 
 /** Everyone at one office moves to another in the same country. Same city: they just change desks.

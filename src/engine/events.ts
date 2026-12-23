@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M120] Company events and the quarterly all-hands.
 // Morale effect: team-building and social events have a moderate, positive effect on how people feel about their team
@@ -68,6 +69,6 @@ export function holdEvent(s: GameState, k: EventKind, team?: string): string {
   const d = defOf(k), { n, cost } = eventCost(s, k, team);
   spend(s, "Office|Perks", cost, `${d.l}${team ? `: ${s.teams.find((t) => t.id === team)?.name}` : ""} (${n} people)`, true);
   s.events = [...(s.events ?? []), { id: uid(s, "ev"), day: s.day, k, team, n, cost, q: k === "allhands" ? allHandsQ(s) : qOf(s), who: audience(s, { team }).slice() }].slice(-60);
-  feed(s, "good", `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`, tr("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }));
+  feed(s, "good", `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`, feedMsg("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }));
   return "";
 }

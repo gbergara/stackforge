@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { odRate } from "./banks";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
@@ -39,30 +40,30 @@ function debtDay(s: GameState) {
       s.savings -= pay; d.plan.left -= pay; d.plan.months--;
       if (d.plan.left <= 0.5 || d.plan.months <= 0) {
         const off = Math.max(0, d.plan.left);
-        feed(s, "good", tr("Your payment plan is finished"), tr("{{v0}}You start again with a clean record. Banks will lend to you again.", { v0: off > 1 ? tr("The court wrote off the last {{v0}}. ", { v0: fmt$(off) }) : "" }));
+        feed(s, "good", feedMsg("Your payment plan is finished"), feedMsg("{{v0}}You start again with a clean record. Banks will lend to you again.", { v0: off > 1 ? feedMsg("The court wrote off the last {{v0}}. ", { v0: fmt$(off) }) : "" }));
         s.pdebt = undefined;
       }
     }
     return;
   }
   const L = odLimit(s);
-  if (s.savings >= -L) { if (d) { feed(s, "good", tr("Your account is back within its limit"), tr("The bank stops chasing you.")); s.pdebt = undefined; } return; }
+  if (s.savings >= -L) { if (d) { feed(s, "good", feedMsg("Your account is back within its limit"), feedMsg("The bank stops chasing you.")); s.pdebt = undefined; } return; }
   if (!d) {
     s.pdebt = { since: s.day, step: 0 };
-    feed(s, "bad", tr("Your bank refused a payment"), tr("You're {{v0}} past your {{v1}} overdraft limit. Card payments and direct debits bounce from now on. Get back within the limit in {{collect}} days, or the bank passes the debt to a collection agency.", { v0: fmt$(-s.savings - L), v1: fmt$(L), collect: DEBT_STEPS.collect }));
+    feed(s, "bad", feedMsg("Your bank refused a payment"), feedMsg("You're {{v0}} past your {{v1}} overdraft limit. Card payments and direct debits bounce from now on. Get back within the limit in {{collect}} days, or the bank passes the debt to a collection agency.", { v0: fmt$(-s.savings - L), v1: fmt$(L), collect: DEBT_STEPS.collect }));
     s.people[0].morale = Math.max(0, s.people[0].morale - 5);
     return;
   }
   const age = s.day - d.since;
   if (d.step === 0 && age >= DEBT_STEPS.collect) {
     d.step = 1; s.savings -= DEBT_STEPS.fee * cpi(s);
-    feed(s, "bad", tr("A debt collector is chasing you"), tr("Your bank sold the overdraft to a collection agency, and you're on the debtors' list (ASNEF): no mortgage or loan until it's paid. They add their fees. If it's still unpaid by day {{insolvent}}, you'll have to declare personal insolvency.", { insolvent: DEBT_STEPS.insolvent }));
+    feed(s, "bad", feedMsg("A debt collector is chasing you"), feedMsg("Your bank sold the overdraft to a collection agency, and you're on the debtors' list (ASNEF): no mortgage or loan until it's paid. They add their fees. If it's still unpaid by day {{insolvent}}, you'll have to declare personal insolvency.", { insolvent: DEBT_STEPS.insolvent }));
     s.people[0].morale = Math.max(0, s.people[0].morale - 8);
   } else if (d.step === 1 && age >= DEBT_STEPS.insolvent) {
     const debt = -s.savings;
     d.step = 2; d.plan = { left: debt, monthly: Math.ceil(debt / DEBT_STEPS.planMonths), months: DEBT_STEPS.planMonths };
     s.savings = 0;
-    feed(s, "bad", tr("You declared personal insolvency"), tr("Under the second-chance law the court froze your {{v0}} of debt: no more interest, and a five-year plan of {{v1}} a month from what you earn. What's left after five years is written off. Until then, no bank will lend to you.", { v0: fmt$(debt), v1: fmt$(d.plan.monthly) }));
+    feed(s, "bad", feedMsg("You declared personal insolvency"), feedMsg("Under the second-chance law the court froze your {{v0}} of debt: no more interest, and a five-year plan of {{v1}} a month from what you earn. What's left after five years is written off. Until then, no bank will lend to you.", { v0: fmt$(debt), v1: fmt$(d.plan.monthly) }));
     s.people[0].morale = Math.max(0, s.people[0].morale - 12);
   } else if (d.step >= 1 && dateOf(s).getDate() === 1) s.savings -= DEBT_STEPS.fee * cpi(s);
 }
@@ -158,7 +159,7 @@ export function lifeTick(s: GameState) {
       const L = h.loan, interest = (L.bal * L.rate) / 12;
       L.left--;
       L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - interest));
-      if (L.bal <= 0) { h.loan = null; feed(s, "good", tr("Mortgage paid off"), tr("{{months}} payments later, the {{v1}} is all yours. No more monthly payment.", { months: L.months, v1: HOMES.find((x) => x.id === h.id)?.l.toLowerCase() })); }
+      if (L.bal <= 0) { h.loan = null; feed(s, "good", feedMsg("Mortgage paid off"), feedMsg("{{months}} payments later, the {{v1}} is all yours. No more monthly payment.", { months: L.months, v1: HOMES.find((x) => x.id === h.id)?.l.toLowerCase() })); }
     }
   }
   s.hist.savings.push(Math.round(s.savings));
@@ -221,7 +222,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
     if (keep) keepAsLet(s); else sellCurrent(s);
     s.savings -= m.upfront + movers;
     s.home = { id, own: true, value: m.price, since: s.day, loan: m.loan > 0 ? { bal: m.loan, rate: m.rate, pay: m.pay, left: years * 12, months: years * 12 } : null, ...where };
-    feed(s, "good", tr("You bought a {{v0}}", { v0: home.l.toLowerCase() }), m.loan ? tr("{{v0}}: {{v1}}% down, and a {{v2}} mortgage at {{v3}}% over {{years}} years: {{v5}} a month.", { v0: fmt$(m.price), v1: Math.round(m.down * 100), v2: fmt$(m.loan), v3: (m.rate * 100).toFixed(1), years, v5: fmt$(m.pay) }) : tr("{{v0}}, paid in cash. No mortgage.", { v0: fmt$(m.price) }));
+    feed(s, "good", feedMsg("You bought a {{v0}}", { v0: home.l.toLowerCase() }), m.loan ? feedMsg("{{v0}}: {{v1}}% down, and a {{v2}} mortgage at {{v3}}% over {{years}} years: {{v5}} a month.", { v0: fmt$(m.price), v1: Math.round(m.down * 100), v2: fmt$(m.loan), v3: (m.rate * 100).toFixed(1), years, v5: fmt$(m.pay) }) : feedMsg("{{v0}}, paid in cash. No mortgage.", { v0: fmt$(m.price) }));
     if (stay) return tr("You bought the place you were renting.{{v0}}", { v0: m.loan ? tr(" Mortgage {{v0}}/month.", { v0: fmt$(m.pay) }) : tr(" Paid in full.") });
     return done(m.loan ? `Welcome home. Mortgage ${fmt$(m.pay)}/month.` : "Welcome home. Paid in full.");
   }

@@ -1,4 +1,4 @@
-import { tr } from "../i18n/core";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
 // The economy around you: Spain's real GDP growth by year drives demand for client work, jobs and credit,
 // and dated headlines mark the eras (dot-com, euro coins, iPhone, Lehman, COVID, ChatGPT).
 import type { GameState } from "./types";
@@ -12,21 +12,21 @@ export const gdpAt = (y: number) => GDP[Math.max(1996, Math.min(2025, y))];
 /** [M52] demand index = e^(0.06·(g − 2.5)) × (1 + tech sentiment). An elasticity of business spending to growth (Okun 1962). */
 export const demand = (s: GameState) => { const y = year(s); return Math.exp(0.06 * (gdpAt(y) - 2.5)) * (1 + (TECH[y] ?? 0)); };
 
-const NEWS: [string, string, string][] = [
-  ["1999-01-01", "The euro is born", "Prices are still in pesetas, but banks now count in euros. Coins arrive in 2002."],
-  ["2000-03-10", "The Nasdaq peaks above 5,000", "Investors throw money at anything ending in .com. It won't last."],
-  ["2001-04-01", "The dot-com bubble has burst", "Clients cut budgets: fewer gigs for a couple of years."],
-  ["2002-01-01", "Euro coins and notes arrive", "Goodbye, peseta."],
-  ["2004-02-04", "A social network launches at Harvard", "Community sites are about to get very popular."],
-  ["2007-06-29", "Apple releases the iPhone", "The web just moved into everyone's pocket."],
-  ["2008-07-10", "The App Store opens", "Mobile apps are now a market."],
-  ["2008-09-15", "Lehman Brothers collapses", "Credit freezes. Banks lend less, clients spend less."],
-  ["2012-07-26", "\"Whatever it takes\"", "The ECB steps in. Spain's recession is near its bottom."],
-  ["2020-03-14", "Spain goes into lockdown", "Everyone works from home. Consumer apps boom; many clients freeze spending."],
-  ["2022-11-30", "ChatGPT is released", "AI products are suddenly what everyone wants."],
+const NEWS: [string, FeedMessage, FeedMessage][] = [
+  ["1999-01-01", feedMsg("The euro is born"), feedMsg("Prices are still in pesetas, but banks now count in euros. Coins arrive in 2002.")],
+  ["2000-03-10", feedMsg("The Nasdaq peaks above 5,000"), feedMsg("Investors throw money at anything ending in .com. It won't last.")],
+  ["2001-04-01", feedMsg("The dot-com bubble has burst"), feedMsg("Clients cut budgets: fewer gigs for a couple of years.")],
+  ["2002-01-01", feedMsg("Euro coins and notes arrive"), feedMsg("Goodbye, peseta.")],
+  ["2004-02-04", feedMsg("A social network launches at Harvard"), feedMsg("Community sites are about to get very popular.")],
+  ["2007-06-29", feedMsg("Apple releases the iPhone"), feedMsg("The web just moved into everyone's pocket.")],
+  ["2008-07-10", feedMsg("The App Store opens"), feedMsg("Mobile apps are now a market.")],
+  ["2008-09-15", feedMsg("Lehman Brothers collapses"), feedMsg("Credit freezes. Banks lend less, clients spend less.")],
+  ["2012-07-26", feedMsg("\"Whatever it takes\""), feedMsg("The ECB steps in. Spain's recession is near its bottom.")],
+  ["2020-03-14", feedMsg("Spain goes into lockdown"), feedMsg("Everyone works from home. Consumer apps boom; many clients freeze spending.")],
+  ["2022-11-30", feedMsg("ChatGPT is released"), feedMsg("AI products are suddenly what everyone wants.")],
 ];
 export function macroTick(s: GameState) {
   const d = dateOf(s), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   for (const [day, t, x] of NEWS) if (day === k) feed(s, "", t, x);
-  if (d.getMonth() === 0 && d.getDate() === 2) { const g = gdpAt(d.getFullYear()); feed(s, g < 0 ? "bad" : "", tr("The economy in {{v0}}: {{v1}}{{v2}}%", { v0: d.getFullYear(), v1: g > 0 ? "+" : "", v2: g.toFixed(1) }), g < 0 ? tr("Recession. Expect fewer gigs and tougher banks.") : g > 4 ? tr("Booming. Clients are spending.") : tr("Steady growth.")); }
+  if (d.getMonth() === 0 && d.getDate() === 2) { const g = gdpAt(d.getFullYear()); feed(s, g < 0 ? "bad" : "", feedMsg("The economy in {{v0}}: {{v1}}{{v2}}%", { v0: d.getFullYear(), v1: g > 0 ? "+" : "", v2: g.toFixed(1) }), g < 0 ? feedMsg("Recession. Expect fewer gigs and tougher banks.") : g > 4 ? feedMsg("Booming. Clients are spending.") : feedMsg("Steady growth.")); }
 }

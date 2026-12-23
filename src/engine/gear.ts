@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // Equipment and office perks. Effects are small, compounding and cited.
 import type { GameState, Person } from "./types";
@@ -105,6 +106,6 @@ export function buyPerk(s: GameState, id: string): string {
   spend(s, "Office|Perks", k.price, k.name, true);
   s.perks = s.perks.filter((x) => PERKS.find((y) => y.id === x)?.group !== k.group || k.group === "plants");
   s.perks.push(id);
-  feed(s, "good", tr("New in the office: {{name}}", { name: k.name }), k.note);
+  feed(s, "good", feedMsg("New in the office: {{name}}", { name: k.name }), k.note);
   return "";
 }

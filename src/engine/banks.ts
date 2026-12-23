@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 // [M146] Your banks (fixes #15): one for your personal account and one for the business account, each with its own
 // fees, overdraft rate and online banking; mergers and renames move your accounts by themselves (BBV + Argentaria →
 // BBVA, la Caixa → CaixaBank, Bankia → CaixaBank, Popular → Santander). With a Finance team, Finance runs the
@@ -47,7 +48,7 @@ export function bankTick(s: GameState) {
     const id = s[k]; if (!id) continue;
     const nx = resolveBank(id, y);
     if (nx !== id) { const a = bankById(id)!, b = bankById(nx)!; s[k] = nx;
-      feed(s, "", tr("Your {{w}} account is now with {{n}}", { w: k === "pbank" ? tr("personal") : tr("business"), n: b.n }), tr("{{a}} is now part of {{n}}. Same money, new name on the card.", { a: a.n, n: b.n }), undefined, b.n); }
+      feed(s, "", feedMsg("Your {{w}} account is now with {{n}}", { w: k === "pbank" ? feedMsg("personal") : feedMsg("business"), n: b.n }), feedMsg("{{a}} is now part of {{n}}. Same money, new name on the card.", { a: a.n, n: b.n }), undefined, b.n); }
   }
   const p = myBank(s), pf = bankFee(s, p, false);
   if (pf > 0) personal(s, -pf, `${p.n}: account fee`);
@@ -57,7 +58,7 @@ export function bankTick(s: GameState) {
     const best = banksNow(s, hqCountry(s)).slice().sort((a, b) => a.biz - b.biz || a.od - b.od)[0], cur = bizBank(s);
     if (best && cur && best.id !== cur.id && bankFee(s, cur, true) - bankFee(s, best, true) >= 3) {
       s.bbank = best.id;
-      feed(s, "", tr("Finance moved the business account to {{n}}", { n: best.n }), tr("{{cur}} charged {{a}} a month; {{n}} charges {{b}}.", { cur: cur.n, a: fmt$(bankFee(s, cur, true)), n: best.n, b: fmt$(bankFee(s, best, true)) }), undefined, backOfficeLead(s, "finance")?.name);
+      feed(s, "", feedMsg("Finance moved the business account to {{n}}", { n: best.n }), feedMsg("{{cur}} charged {{a}} a month; {{n}} charges {{b}}.", { cur: cur.n, a: fmt$(bankFee(s, cur, true)), n: best.n, b: fmt$(bankFee(s, best, true)) }), undefined, backOfficeLead(s, "finance")?.name);
     }
   }
   const b = bizBank(s), bf = bankFee(s, b, true);

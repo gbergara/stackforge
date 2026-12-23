@@ -1,4 +1,4 @@
-import { tr } from "../i18n/core";
+import { feedMsg } from "../i18n/messages";
 import { hqCountry } from "./ledger";
 import { homeCc, priceLevel } from "./data/offices";
 // Self-employment in Spain: RETA social security, the minimum-wage "habitual activity" threshold,
@@ -42,8 +42,8 @@ export function informalIncome(s: GameState, client: string, amt: number) {
   const f = s.informal, lim = informalLimit(f.yr), before = f.inc;
   f.inc += amt; f.by[client] = (f.by[client] || 0) + amt;
   if (f.inc > lim) f.untaxed += f.inc - Math.max(lim, before);
-  if (before <= lim * 0.75 && f.inc > lim * 0.75 && f.inc <= lim) feed(s, "", tr("Nearly a habitual freelancer"), tr("You've invoiced {{v0}} unregistered this year. Above {{v1}} (the yearly minimum wage) the law says you must register as self-employed.", { v0: fmt$(f.inc), v1: fmt$(lim) }));
-  if (before <= lim && f.inc > lim) feed(s, "bad", tr("You should be registered now"), tr("{{v0}} this year is over the {{v1}} limit. Every month unregistered builds up social security you owe. Register in Company. Coming forward costs a 10% surcharge; getting caught costs far more.", { v0: fmt$(f.inc), v1: fmt$(lim) }));
+  if (before <= lim * 0.75 && f.inc > lim * 0.75 && f.inc <= lim) feed(s, "", feedMsg("Nearly a habitual freelancer"), feedMsg("You've invoiced {{v0}} unregistered this year. Above {{v1}} (the yearly minimum wage) the law says you must register as self-employed.", { v0: fmt$(f.inc), v1: fmt$(lim) }));
+  if (before <= lim && f.inc > lim) feed(s, "bad", feedMsg("You should be registered now"), feedMsg("{{v0}} this year is over the {{v1}} limit. Every month unregistered builds up social security you owe. Register in Company. Coming forward costs a 10% surcharge; getting caught costs far more.", { v0: fmt$(f.inc), v1: fmt$(lim) }));
 }
 function roll(s: GameState) {
   const y = year(s);
@@ -83,7 +83,7 @@ function inspection(s: GameState) {
   s.entities ??= [{ cc: hqCountry(s), kind: "hq", opened: s.day, ready: s.day }]; // [M123]
   s.regDay = s.day; s.noPlana = true;
   if (s.teams[0]?.name === "Just me") s.teams[0].name = "Founding team";
-  feed(s, "bad", tr("Labour inspection"), tr("Your clients' tax returns showed payments to you. You've been registered as self-employed ex officio and must pay {{v0}}: back social security with a 20% surcharge, and the income tax you skipped plus a 50% penalty. No new-registrant discount for you.", { v0: fmt$(b.total) }));
+  feed(s, "bad", feedMsg("Labour inspection"), feedMsg("Your clients' tax returns showed payments to you. You've been registered as self-employed ex officio and must pay {{v0}}: back social security with a 20% surcharge, and the income tax you skipped plus a 50% penalty. No new-registrant discount for you.", { v0: fmt$(b.total) }));
 }
 /** Called when you register: come forward voluntarily if you owe anything. */
 export function onRegister(s: GameState) {
@@ -91,7 +91,7 @@ export function onRegister(s: GameState) {
   if (s.informal.owed > 0 || s.informal.untaxed > 0) {
     s.noPlana = true;
     const b = settle(s, 0.1, 0, "late-registration surcharge");
-    feed(s, "", tr("Back payments settled"), tr("You registered late, so you paid {{v0}} of back social security and tax with a 10% surcharge. No penalty for coming forward, but no new-registrant discount either.", { v0: fmt$(b.total) }));
+    feed(s, "", feedMsg("Back payments settled"), feedMsg("You registered late, so you paid {{v0}} of back social security and tax with a 10% surcharge. No penalty for coming forward, but no new-registrant discount either.", { v0: fmt$(b.total) }));
   }
   void dateOf;
 }

@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { recognitionMorale } from "./allhands";
 import { lateWagesMorale } from "./insolvency";
@@ -135,7 +136,7 @@ export function fatigueTick(s: GameState, r: import("./rng").Rng) {
     if (p.sick > 0) p.sick--;
     else if (p.hours > 0 && r.chance((Math.max(0, p.fatigue - 60) / 10) * 0.02 * sickMult(p))) {
       p.sick = 1 + r.int(0, 3);
-      feed(s, "bad", tr("{{v0}} called in sick", { v0: p.founder ? tr("You") : p.name }), tr("Exhausted after weeks of long hours. Out for {{sick}} day{{v1}}.", { sick: p.sick, v1: p.sick > 1 ? "s" : "" }));
+      feed(s, "bad", feedMsg("{{v0}} called in sick", { v0: p.founder ? feedMsg("You") : p.name }), feedMsg("Exhausted after weeks of long hours. Out for {{sick}} day{{v1}}.", { sick: p.sick, v1: p.sick > 1 ? "s" : "" }));
     }
   }
 }
@@ -182,7 +183,7 @@ export const learnSpeed = (s: GameState, p: Person) => learnFactors(s, p).reduce
 /** [M25] Learning by doing: Δs = r·m·min(1.5, h/8)·Σ share·w·(100 − s)/100 (exponential learning curve). */
 export function learnTick(s: GameState) {
   for (const p of s.people) {
-    if (p.training && s.day > p.training.until) { const t = p.training; p.training = undefined; logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`); feed(s, "good", `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`, tr("{{v0}} is now {{v1}}{{v2}}.", { v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk], v1: Math.round(t.sk === 4 ? p.care ?? 0 : p.sk[t.sk]), v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "" })); }
+    if (p.training && s.day > p.training.until) { const t = p.training; p.training = undefined; logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`); feed(s, "good", `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`, feedMsg("{{v0}} is now {{v1}}{{v2}}.", { v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk], v1: Math.round(t.sk === 4 ? p.care ?? 0 : p.sk[t.sk]), v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "" })); }
     // [M74] a course or conference: the whole day is deliberate practice on one skill, ×TRAIN_X the usual pace
     if (p.training && p.training.kind !== "books" && s.day >= p.training.from && workday(s)) {
       const t = p.training, r = LEARN_R * learnSpeed(s, p) * TRAINING[t.kind].x;
@@ -372,7 +373,7 @@ export function depart(s: GameState, id: string, why: string): string {
   const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
   for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
   leaverShock(s, p, 3, mates);
-  feed(s, "bad", `${p.name} ${why === "resigned" ? "has left" : "left"}`, tr("{{v0}}. Their work is now on the rest of the team.{{exit}}", { v0: titleOf(p), exit }));
+  feed(s, "bad", `${p.name} ${why === "resigned" ? "has left" : "left"}`, feedMsg("{{v0}}. Their work is now on the rest of the team.{{exit}}", { v0: titleOf(p), exit }));
   return tr("{{v0}} has left.", { v0: firstName(p) });
 }
 function attritionTick(s: GameState) {
@@ -381,8 +382,8 @@ function attritionTick(s: GameState) {
     if (p.founder || p.internUntil != null || s.day - p.hired !== PROBATION - 10) continue;
     if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
     const pf = perfOf(s, p), note = pf ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : "Too new to compare with peers";
-    feed(s, "decision", tr("Probation review: {{name}}", { name: p.name }), tr("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: PROBATION - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
-      [{ label: tr("Confirm them"), action: { t: "noop" } }, { label: tr("End it in probation"), action: { t: "letGo", id: p.id } as never }]);
+    feed(s, "decision", feedMsg("Probation review: {{name}}", { name: p.name }), feedMsg("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: PROBATION - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
+      [{ label: feedMsg("Confirm them"), action: { t: "noop" } }, { label: feedMsg("End it in probation"), action: { t: "letGo", id: p.id } as never }]);
   }
   for (const p of s.people.slice()) {
     if (p.notice && s.day >= p.notice) { depart(s, p.id, "resigned"); continue; }
@@ -392,8 +393,8 @@ function attritionTick(s: GameState) {
     logCareer(s, p, "notice", "Handed in their notice: another offer");
     if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) continue;
     const why = p.refused && s.day - p.refused < 180 ? "You turned down their promotion." : p.salary < 0.9 * localMarket(s, p) ? `They're paid below market (${fmt$(localMarket(s, p))}).` : p.fatigue > 60 ? "They're burned out." : "Morale has been low.";
-    feed(s, "decision", tr("{{name}} hands in their notice", { name: p.name }), tr("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
-      [{ label: tr("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } }, ...(eligible(p) ? [{ label: tr("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []), { label: tr("Let them go"), action: { t: "acceptResignation", id: p.id } }]);
+    feed(s, "decision", feedMsg("{{name}} hands in their notice", { name: p.name }), feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
+      [{ label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } }, ...(eligible(p) ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []), { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } }]);
   }
 }
 /** [M120] A colleague leaving hurts the people who worked with them (turnover contagion: Felps et al. 2009, AMJ 52(3)):
@@ -417,7 +418,7 @@ export function moveToManagement(s: GameState, id: string): string {
   p.readySince = null;
   p.morale = clamp(p.morale + 10, 0, 100);
   logCareer(s, p, "mgr", `Moved to management as ${titleOf(p)}`, wasM);
-  feed(s, "good", tr("{{name}} is now {{v1}}", { name: p.name, v1: titleOf(p) }), tr("They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs."));
+  feed(s, "good", feedMsg("{{name}} is now {{v1}}", { name: p.name, v1: titleOf(p) }), feedMsg("They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs."));
   return "";
 }
 
@@ -443,9 +444,9 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
     closePromoMsgs(s, p.id);
     if (p.counter == null) logCareer(s, p, "no", `Turned down ${fmt$(sal)} for ${nextTitle(p)}: wanted ${fmt$(want)}`);
     p.counter = want;
-    feed(s, "decision", tr("{{name}} wants more for the new role", { name: p.name }), tr("{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).", { v0: fmt$(sal), v1: nextTitle(p), v2: fmt$(want), v3: fmt$(p.salary) }), [
-      { label: tr("Promote at {{v0}}", { v0: fmt$(want) }), action: { t: "promote", id: p.id, track, salary: want } },
-      { label: tr("Not now"), action: { t: "refusePromo", id: p.id } }]);
+    feed(s, "decision", feedMsg("{{name}} wants more for the new role", { name: p.name }), feedMsg("{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).", { v0: fmt$(sal), v1: nextTitle(p), v2: fmt$(want), v3: fmt$(p.salary) }), [
+      { label: feedMsg("Promote at {{v0}}", { v0: fmt$(want) }), action: { t: "promote", id: p.id, track, salary: want } },
+      { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } }]);
     return tr("{{v0}} turned it down: they want {{v1}}.", { v0: p.name.split(" ")[0], v1: fmt$(want) });
   }
   const before = p.salary;
@@ -465,7 +466,7 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   p.recSince = s.day;
   p.workDays = 0;
   const pct = Math.round((sal / before - 1) * 100);
-  feed(s, "good", tr("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }), `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`);
+  feed(s, "good", feedMsg("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }), `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`);
   return "";
 }
 
@@ -497,10 +498,10 @@ export function moraleAndCareers(s: GameState) {
       p.readySince = s.day; if (round != null) p.askedRound = round;
       if (!(p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3]) && delegatedPromotion(s, p)) continue;
       const fork = p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3];
-      feed(s, "decision", tr("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p),
-        [...(fork ? [{ label: tr("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const, { label: tr("Promote: Team Lead"), action: { t: "promote", id: p.id, track: "mgr" } } as const]
-          : [{ label: tr("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]),
-         { label: tr("Raise 5% instead"), action: { t: "raise", id: p.id, pct: 5 } }, { label: tr("Not now"), action: { t: "refusePromo", id: p.id } }]);
+      feed(s, "decision", feedMsg("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p),
+        [...(fork ? [{ label: feedMsg("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const, { label: feedMsg("Promote: Team Lead"), action: { t: "promote", id: p.id, track: "mgr" } } as const]
+          : [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]),
+         { label: feedMsg("Raise 5% instead"), action: { t: "raise", id: p.id, pct: 5 } }, { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } }]);
     }
   }
 }

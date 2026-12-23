@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { migrationF } from "./research";
 /** [M66] Moving a live product to new technology, one layer at a time: the strangler fig pattern (Fowler 2004),
@@ -58,5 +59,5 @@ export function migrationTick(s: GameState, p: Product) {
   const qaDone = m.tasks.find((t) => t.kind === "QA")!;
   p.latent += n * 0.5 * W[m.g] * (qaDone.total >= 1.5 ? 1 : 2);
   p.mig = undefined;
-  feed(s, "good", tr("{{name}} now runs on {{l}}", { name: p.name, l: o.l }), tr("Code quality {{before}} → {{stackQuality}}.{{v2}} Expect a few regressions over the next weeks.", { before, stackQuality: p.stackQuality, v2: m.g !== "host" ? tr(" The rewritten code shed much of the debt.") : "" }));
+  feed(s, "good", feedMsg("{{name}} now runs on {{l}}", { name: p.name, l: o.l }), feedMsg("Code quality {{before}} → {{stackQuality}}.{{v2}} Expect a few regressions over the next weeks.", { before, stackQuality: p.stackQuality, v2: m.g !== "host" ? feedMsg(" The rewritten code shed much of the debt.") : "" }));
 }

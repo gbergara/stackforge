@@ -1,0 +1,21 @@
+import { t, tr } from "./core";
+
+/** A JSON-safe translation, with values captured on the day of the event. */
+export interface FeedMessage {
+  key: string;
+  params?: Record<string, string | number | boolean | FeedMessage | null | undefined>;
+}
+export type FeedText = string | FeedMessage;
+
+export function feedMsg(key: string, params?: FeedMessage["params"]): FeedMessage {
+  return params ? { key, params } : { key };
+}
+
+export function renderMessage(message: FeedText, english = false): string {
+  if (typeof message === "string") return message;
+  if (!message.params) return english ? message.key : tr(message.key);
+  const values = Object.entries(message.params).map(([k, v]) =>
+    [k, v && typeof v === "object" ? renderMessage(v, english) : v]);
+  const params = Object.fromEntries(values);
+  return english ? t(message.key, { ...params, lng: "en" }) : tr(message.key, params);
+}

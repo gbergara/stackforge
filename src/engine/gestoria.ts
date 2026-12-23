@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 // [M147] Tax paperwork for a registered business (fixes #16), by the country you're registered in: its periodic
 // returns and yearly return on its own calendar. Who files: your Finance staff, else your accountant for a fee per
 // job, else you, losing working days (World Bank "time to comply" hours: 60% periodic, 40% yearly; a sole trader ≈35%).
@@ -56,12 +57,12 @@ export function gestoriaTick(s: GameState) {
   } else {
     const days = diyDays(s, kind); s.paperUntil = Math.max(s.paperUntil ?? 0, s.day + 1) + days;
     err = 0.25 * (1 - (me?.sk[3] ?? 30) / 100); by = tr("you");
-    feed(s, "", tr("You spent {{d}} days on paperwork", { d: days }), tr("Your {{what}}, filed yourself. An accountant ({{adviser}}) would do it for a fee.", { what, adviser: f.adviser }));
+    feed(s, "", feedMsg("You spent {{d}} days on paperwork", { d: days }), feedMsg("Your {{what}}, filed yourself. An accountant ({{adviser}}) would do it for a fee.", { what, adviser: f.adviser }));
   }
   if (r.chance(err)) {
     const fine = Math.round(FINE * cpi(s));
     spend(s, "Taxes|Penalties", fine, `${what}: mistake`);
-    feed(s, "bad", tr("A mistake in a tax return"), tr("Your {{what}}, filed by {{by}}, had a mistake. The fine for a wrong or late return: {{v}}.", { what, by, v: fmt$(fine) }), undefined, f.office);
+    feed(s, "bad", feedMsg("A mistake in a tax return"), feedMsg("Your {{what}}, filed by {{by}}, had a mistake. The fine for a wrong or late return: {{v}}.", { what, by, v: fmt$(fine) }), undefined, f.office);
   }
 }
 /** registering through an accountant is faster (incorporation uses this) */

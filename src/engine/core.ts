@@ -1,3 +1,5 @@
+import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
+import { messageFields } from "./feedText";
 import { tr, en, lang, locale } from "../i18n/core";
 import { roleOf } from "./data/people";
 // Shared helpers: calendar, ids, feed, money. Every system imports from here.
@@ -65,24 +67,27 @@ export const uid = (s: GameState, prefix: string) => prefix + (s.nextId++).toStr
 /** Important news arrives as an email too: decisions, money, people leaving, the yearly rituals. Returns the sender, or "". */
 const MAIL_RE = /^New tenant in|^Your tenant in|eviction went through|executive meeting$| review: \d+% of the plan|is fighting back|^Top [\d,]+ in the world|^You are the world|: now a |enters |^Research complete|^New rival|cut its prices|raised money|pay review| hired |no match yet|budget|has left|accepted .* offer|hands in their notice|wants (you|\w+)\b|tax|loan|bank|mortgage|investor|term sheet|valuation|IPO|acquisition|property deal|has been empty|wants to rent|moved out|out of money|runway|lawsuit|court|invoice|bought|sold|paid off|you're|probation review|promotion|asks for|layoff|recession|closure|registered|is now a/i;
 export function mailOf(s: GameState, f: FeedItem): string {
+  return renderMessage(mailSender(s, f));
+}
+function mailSender(s: GameState, f: FeedItem): FeedText {
   // routine traffic stays in the news feed and pop-ups: applications, holiday requests and approvals
   const t = f.en ?? f.title; // [M139] match the English wording
   if (/wants to work with you|asked for an internship|asks for \d+ days off|(approved|moved) \S+'s holiday|sent a request for proposal/.test(t)) return "";
   if (!f.choices?.length && !MAIL_RE.test(t)) return "";
-  if (/^Estate agent/.test(t)) return tr("Estate agent");
-  if (/^New tenant in|^Your tenant in|eviction went through/.test(t)) return tr("Letting agent"); // [M120] your buy-to-let
-  if (/^Research complete/.test(t)) return tr("R&D team");
-  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t)) return tr("Executive team");
-  if (/is fighting back|^Top [\d,]+ in the world|^You are the world|world.s podium|enters /.test(t)) return tr("Industry news");
-  if (/^New rival|cut its prices|raised money|shipped a big release/.test(t)) return tr("Market watch");
-  if (/tax|social security/i.test(t)) return tr("Tax office");
-  if (/loan|bank|mortgage|credit/i.test(t)) return tr("Your bank");
-  if (/investor|term sheet|valuation|IPO|round/i.test(t)) return "Investors";
+  if (/^Estate agent/.test(t)) return feedMsg("Estate agent");
+  if (/^New tenant in|^Your tenant in|eviction went through/.test(t)) return feedMsg("Letting agent"); // [M120] your buy-to-let
+  if (/^Research complete/.test(t)) return feedMsg("R&D team");
+  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t)) return feedMsg("Executive team");
+  if (/is fighting back|^Top [\d,]+ in the world|^You are the world|world.s podium|enters /.test(t)) return feedMsg("Industry news");
+  if (/^New rival|cut its prices|raised money|shipped a big release/.test(t)) return feedMsg("Market watch");
+  if (/tax|social security/i.test(t)) return feedMsg("Tax office");
+  if (/loan|bank|mortgage|credit/i.test(t)) return feedMsg("Your bank");
+  if (/investor|term sheet|valuation|IPO|round/i.test(t)) return feedMsg("Investors");
   const first = t.split(/[ :]/)[0], p = s.people.find((x) => !x.founder && (x.name.split(" ")[0] === first || t.startsWith(x.name)));
   if (p) { const r = roleOf(p.role); return `${p.name} · ${p.track === "mgr" && p.level >= 3 ? "Manager" : r.l}`; }
-  if (/pay review|probation|has left|notice|holiday|promotion/i.test(t)) return tr("People team");
-  if (/budget|invoice|deal|empty|rent/i.test(t)) return "Finance";
-  if (/wants|offer|proposal/i.test(t)) return "External";
+  if (/pay review|probation|has left|notice|holiday|promotion/i.test(t)) return feedMsg("People team");
+  if (/budget|invoice|deal|empty|rent/i.test(t)) return feedMsg("Finance");
+  if (/wants|offer|proposal/i.test(t)) return feedMsg("External");
   return "Stackforge";
 }
 /** [M120] Mail folders, from the sender and subject (rule-based, like a mail client's filters). */
@@ -104,10 +109,21 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
   return "Company";
 }
 /** [M140] `from`: who sends it. Given, the news is always an email from them (an employer's answer, for example). */
-export function feed(s: GameState, type: FeedType, title: string, text: string, choices?: FeedItem["choices"], from?: string): FeedItem {
-  const it: FeedItem = { id: uid(s, "f"), day: s.day, type, title, text, choices };
-  const e = en(title); if (e !== title) it.en = e; // [M139] sorted by its English wording, shown in yours
-  const m = from || mailOf(s, it); if (m) { it.mail = true; it.from = m; const fe = en(m); if (fe !== m) it.fromEn = fe; }
+type FeedChoice = Omit<NonNullable<FeedItem["choices"]>[number], "label"> & { label: FeedText };
+export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedText, choices?: FeedChoice[], from?: FeedText): FeedItem {
+  const it: FeedItem = {
+    id: uid(s, "f"), day: s.day, type, ...messageFields(title, text),
+    choices: choices?.map(c => typeof c.label === "string" ? { ...c, label: c.label }
+      : { ...c, label: renderMessage(c.label), labelMsg: c.label }),
+  };
+  const e = it.titleMsg ? renderMessage(it.titleMsg, true) : en(it.title); if (e !== it.title) it.en = e;
+  const sender = from || mailSender(s, it);
+  const m = renderMessage(sender);
+  if (m) {
+    it.mail = true; it.from = m;
+    const fe = typeof sender === "object" ? renderMessage(sender, true) : en(m); if (fe !== m) it.fromEn = fe;
+    if (typeof sender === "object") it.fromMsg = sender;
+  }
   s.feed.unshift(it);
   // keep unresolved decisions and the last 150 emails, trim old news
   if (s.feed.length > 60) {

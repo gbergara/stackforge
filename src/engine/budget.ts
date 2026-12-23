@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { isCLevel } from "./exec";
 import { suggestedBudget } from "./payreview";
@@ -183,8 +184,8 @@ export function reviseBudget(s: GameState) {
     setBudgetLine(s, w.k, w.to, who, w.why);
     done.push(`${lineLabel(s, w.k)} ${fmt$(from)} → ${fmt$(w.to)}`);
   }
-  if (done.length) feed(s, "", tr("{{f}} revised the budget", { f }), tr("{{v0}}{{v1}}. Each change and its reason is in Finance → Budget. You delegated the budget.", { v0: done.slice(0, 5).join(" · "), v1: done.length > 5 ? tr(" · and {{v0}} more", { v0: done.length - 5 }) : "" }));
-  if (held.length) feed(s, "bad", tr("{{f}} held back budget increases", { f }), tr("{{v0}}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.", { v0: held.slice(0, 4).join(", ") }));
+  if (done.length) feed(s, "", feedMsg("{{f}} revised the budget", { f }), feedMsg("{{v0}}{{v1}}. Each change and its reason is in Finance → Budget. You delegated the budget.", { v0: done.slice(0, 5).join(" · "), v1: done.length > 5 ? feedMsg(" · and {{v0}} more", { v0: done.length - 5 }) : "" }));
+  if (held.length) feed(s, "bad", feedMsg("{{f}} held back budget increases", { f }), feedMsg("{{v0}}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.", { v0: held.slice(0, 4).join(", ") }));
   return done;
 }
 
@@ -194,9 +195,9 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   if (!s.company || s.company.form === "sole") return;
   if (d.getMonth() === 0 && d.getDate() === 5 && !budgetNow(s)) {
     const p = proposeBudget(s), fl = s.delegate.budget ? financeLead(s) : null;
-    if (p && fl) { setBudget(s, p.lines, p.who); feed(s, "", tr("{{v0}} set the {{y}} budget", { v0: fl.name.split(" ")[0], y }), tr("{{v0}} a month across {{length}} lines. You delegated the budget to the Finance team. Finance → Budget to change it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length })); }
-    else if (p) feed(s, "decision", tr("{{who}} drafted the {{y}} budget", { who: p.who, y }), tr("{{v0}} a month across {{length}} lines (method: {{method}}), from today's run rate{{v3}}. Finance → Budget to adjust it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length, method: p.method, v3: p.tier >= 2 ? tr(" plus the hires you're recruiting") : "" }),
-      [{ label: tr("Adopt it"), action: { t: "setBudget", lines: p.lines, by: p.who } }, { label: tr("Not now"), action: { t: "noop" } }]);
+    if (p && fl) { setBudget(s, p.lines, p.who); feed(s, "", feedMsg("{{v0}} set the {{y}} budget", { v0: fl.name.split(" ")[0], y }), feedMsg("{{v0}} a month across {{length}} lines. You delegated the budget to the Finance team. Finance → Budget to change it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length })); }
+    else if (p) feed(s, "decision", feedMsg("{{who}} drafted the {{y}} budget", { who: p.who, y }), feedMsg("{{v0}} a month across {{length}} lines (method: {{method}}), from today's run rate{{v3}}. Finance → Budget to adjust it.", { v0: fmt$(budgetTotal(p)), length: Object.keys(p.lines).length, method: p.method, v3: p.tier >= 2 ? feedMsg(" plus the hires you're recruiting") : "" }),
+      [{ label: feedMsg("Adopt it"), action: { t: "setBudget", lines: p.lines, by: p.who } }, { label: feedMsg("Not now"), action: { t: "noop" } }]);
   }
   const last = s.monthly[s.monthly.length - 1];
   // December closes on 1 January: check it against last year's budget, then file that year away
@@ -208,5 +209,5 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   if (!cap) return;
   const act = actualOf(s, last.books), over: string[] = [];
   for (const [k, v] of Object.entries(b.lines)) { const a = act[k] ?? 0; if (a > v * 1.1 && a - v > 300) over.push(`${lineLabel(s, k)} ${fmt$(a)} vs ${fmt$(v)} (+${v ? Math.round((a / v - 1) * 100) + "%" : "new"})`); }
-  if (over.length) feed(s, "bad", tr("{{who}}: over budget in {{label}}", { who, label: last.label }), over.slice(0, 4).join(" · ") + (over.length > 4 ? ` · and ${over.length - 4} more` : "") + ". Finance → Budget.");
+  if (over.length) feed(s, "bad", feedMsg("{{who}}: over budget in {{label}}", { who, label: last.label }), over.slice(0, 4).join(" · ") + (over.length > 4 ? ` · and ${over.length - 4} more` : "") + ". Finance → Budget.");
 }

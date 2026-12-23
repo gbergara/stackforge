@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M99] What a property is worth today: a hedonic estimate built from multiplicative factors (Rosen 1974), each shown
 // to the player. Market index × local cycle × condition/wear × tenancy × its own drift.
@@ -71,9 +72,9 @@ export function propertyTips(s: GameState) {
     if (gain < 0.25 || !(idle || let_)) continue;
     o.tipDay = s.day;
     const first = fin.who.split(" ")[0];
-    feed(s, "decision", tr("{{first}}: {{name}} is worth {{v2}}% more than you paid", { first, name: o.name, v2: Math.round(gain * 100) }),
-      tr("Estimated at {{v0}} against {{v1}}. {{v2}} Selling now would bring about {{v3}} after fees{{v4}}.", { v0: fmt$(o.value), v1: fmt$(o.paid), v2: idle ? tr("Nobody works there.") : tr("It's let to {{who}} for {{v1}} a month.", { who: o.sublet!.who, v1: fmt$(o.sublet!.rent) }), v3: fmt$(net), v4: o.loan ? tr(" and the mortgage") : "" }),
-      [{ label: tr("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "leaveOffice", id: o.id } }, { label: tr("Keep it"), action: { t: "noop" } }]);
+    feed(s, "decision", feedMsg("{{first}}: {{name}} is worth {{v2}}% more than you paid", { first, name: o.name, v2: Math.round(gain * 100) }),
+      feedMsg("Estimated at {{v0}} against {{v1}}. {{v2}} Selling now would bring about {{v3}} after fees{{v4}}.", { v0: fmt$(o.value), v1: fmt$(o.paid), v2: idle ? feedMsg("Nobody works there.") : feedMsg("It's let to {{who}} for {{v1}} a month.", { who: o.sublet!.who, v1: fmt$(o.sublet!.rent) }), v3: fmt$(net), v4: o.loan ? feedMsg(" and the mortgage") : "" }),
+      [{ label: feedMsg("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "leaveOffice", id: o.id } }, { label: feedMsg("Keep it"), action: { t: "noop" } }]);
   }
   for (const p of (s.props ?? [])) {
     if (p.tipDay != null && s.day - p.tipDay < 365) continue;
@@ -82,8 +83,8 @@ export function propertyTips(s: GameState) {
     if (!rich && !poor) continue;
     p.tipDay = s.day;
     const net = Math.round(p.value * 0.97 - (p.loan?.bal ?? 0));
-    feed(s, "decision", tr("Estate agent: your {{v0}}{{v1}}", { v0: label(p), v1: rich ? tr(" is worth {{v0}}% more than you paid", { v0: Math.round(gain * 100) }) : tr(" earns less than a mortgage costs") }),
-      tr("{{v0}} Selling would leave you about {{v1}}{{v2}}.", { v0: rich ? tr("Valued at {{v0}}; you paid {{v1}}.", { v0: fmt$(p.value), v1: fmt$(p.paid) }) : tr("Rent after costs is {{v0}}% of its value a year, below today's mortgage rate of {{v1}}%: paying down debt or investing elsewhere would earn more.", { v0: (y! * 100).toFixed(1), v1: (rate * 100).toFixed(1) }), v1: fmt$(net), v2: p.loan ? tr(" after the mortgage") : "" }),
-      [{ label: tr("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "sellLet", id: p.id } }, { label: tr("Keep it"), action: { t: "noop" } }]);
+    feed(s, "decision", feedMsg("Estate agent: your {{v0}}{{v1}}", { v0: label(p), v1: rich ? feedMsg(" is worth {{v0}}% more than you paid", { v0: Math.round(gain * 100) }) : feedMsg(" earns less than a mortgage costs") }),
+      feedMsg("{{v0}} Selling would leave you about {{v1}}{{v2}}.", { v0: rich ? feedMsg("Valued at {{v0}}; you paid {{v1}}.", { v0: fmt$(p.value), v1: fmt$(p.paid) }) : feedMsg("Rent after costs is {{v0}}% of its value a year, below today's mortgage rate of {{v1}}%: paying down debt or investing elsewhere would earn more.", { v0: (y! * 100).toFixed(1), v1: (rate * 100).toFixed(1) }), v1: fmt$(net), v2: p.loan ? feedMsg(" after the mortgage") : "" }),
+      [{ label: feedMsg("Sell for ≈ {{v0}}", { v0: fmt$(net) }), action: { t: "sellLet", id: p.id } }, { label: feedMsg("Keep it"), action: { t: "noop" } }]);
   }
 }

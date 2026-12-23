@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { sellMyShares, buyback, offering, setDividend, investIndex, exById, type ExId } from "./market";
 import { buyUsed, equipmentPath, noComputer } from "./gear";
@@ -151,7 +152,7 @@ function run(s: GameState, a: Action): string {
     case "autoOrgs": return autoOrgs(s);
     case "deleteOrg": s.orgs = (s.orgs ?? []).filter((x) => x.id !== a.org); return "";
     case "prodFocus": { const p = s.products.find((x) => x.id === a.id); if (!p) return ""; p.focus = { ...(p.focus ?? {}), [a.duty]: a.v }; for (const o of s.orgs ?? []) applyOrg(s, o); return ""; }
-    case "splitTeam": { const r = splitTeam(s, a.id); if (/ takes /.test(r)) { feed(s, "good", tr("Team split into squads"), r); return ""; } return r; }
+    case "splitTeam": { const r = splitTeam(s, a.id); if (/ takes /.test(r)) { feed(s, "good", feedMsg("Team split into squads"), r); return ""; } return r; }
     case "newDutyTeam": return newDutyTeam(s, a.name, a.duties, a.pid);
     case "advicePlay": return advicePlay(s, a.key, () => act(s, a.act));
     case "okrMark": return markStep(s, a.okr, a.step, a.v);
@@ -203,7 +204,7 @@ function run(s: GameState, a: Action): string {
         for (const p of movers) { const free = officeCap(s, n) - desksUsed(s, n); p.office = n.id; if (!p.founder && free < deskNeed(p.mode) - 1e-9) { p.mode = "remote"; logCareer(s, p, "mode", "Now works remote (no desk for them yet)"); left.push(p.name); } }
         for (const p of s.people) if (!p.office) p.office = hq0 && s.offices.some((o) => o.id === hq0) && !old.includes(hq0) ? hq0 : n.id;
         for (const id of old) leaveOffice(s, id); syncLayout(s);
-        if (left.length) feed(s, "", tr("{{length}} {{v1}} remote for now", { length: left.length, v1: left.length === 1 ? tr("person works") : tr("people work") }), tr("{{name}} has {{v1}} desks. {{v2}}{{v3}} work from home until there's room.", { name: n.name, v1: officeCap(s, n), v2: left.slice(0, 6).join(", "), v3: left.length > 6 ? tr(" and {{v0}} more", { v0: left.length - 6 }) : "" }));
+        if (left.length) feed(s, "", feedMsg("{{length}} {{v1}} remote for now", { length: left.length, v1: left.length === 1 ? feedMsg("person works") : feedMsg("people work") }), feedMsg("{{name}} has {{v1}} desks. {{v2}}{{v3}} work from home until there's room.", { name: n.name, v1: officeCap(s, n), v2: left.slice(0, 6).join(", "), v3: left.length > 6 ? feedMsg(" and {{v0}} more", { v0: left.length - 6 }) : "" }));
       }
       return msg;
     }
@@ -216,7 +217,7 @@ function run(s: GameState, a: Action): string {
     case "court": return courtClient(s, a.name);
     case "acceptJob": return acceptJob(s);
     case "counterJob": return counterJob(s);
-    case "declineJob": if (s.jobOffer) { feed(s, "", tr("You turned down {{client}}", { client: s.jobOffer.client }), tr("Freedom has a price. So does a salary.")); s.jobOffer = null; } return "";
+    case "declineJob": if (s.jobOffer) { feed(s, "", feedMsg("You turned down {{client}}", { client: s.jobOffer.client }), feedMsg("Freedom has a price. So does a salary.")); s.jobOffer = null; } return "";
     case "quitJob": quitJob(s); return "";
     case "sideShare": if (s.employment) s.employment.sideShare = Math.max(0, Math.min(0.5, a.v)); return "";
     case "newProduct": {
@@ -227,7 +228,7 @@ function run(s: GameState, a: Action): string {
       const p = createProduct(s, { ...a, name: a.name.trim() });
       const t = s.teams.find((x) => x.id === a.team);
       if (t && t.alloc.filter((x) => x.target.kind === "product").length < maxProducts(t)) addAlloc(t, { kind: "product", id: p.id }, t.alloc.length ? 0.3 : 1);
-      feed(s, "", tr("{{name}} is in development", { name: p.name }), t ? tr("{{name}} is building it.", { name: t.name }) : tr("No team is on it yet: assign one on the Teams screen."));
+      feed(s, "", feedMsg("{{name}} is in development", { name: p.name }), t ? feedMsg("{{name}} is building it.", { name: t.name }) : feedMsg("No team is on it yet: assign one on the Teams screen."));
       return tr("{{name}} is in development.", { name: p.name });
     }
     case "launch": { const p = s.products.find((x) => x.id === a.id); if (p) launch(s, p); return ""; }
@@ -293,8 +294,8 @@ function run(s: GameState, a: Action): string {
     case "shutDown": return shutDown(s, a.id);
     case "freeze": { const p = s.products.find((x) => x.id === a.id); if (!p) return tr("No such product");
       if (a.on === (p.frozen != null)) return "";
-      if (a.on) { p.frozen = s.day; const rel = releaseFrozen(s, p); feed(s, "", tr("{{name}}: development frozen", { name: p.name }), tr("No more engineering or design time goes into it; {{v0}}. The team's builders move to their other work.{{rel}}", { v0: p.stage === "dev" ? tr("the build pauses where it is") : tr("it stays live, with ops, support, sales and marketing as before"), rel })); }
-      else { const d = s.day - p.frozen!; p.frozen = undefined; const back = thawFrozen(s, p); feed(s, "", tr("{{name}}: development resumed", { name: p.name }), tr("Frozen for {{d}} days.{{v1}}", { d, v1: back || tr(" Point a team at it in Team → Teams.") })); }
+      if (a.on) { p.frozen = s.day; const rel = releaseFrozen(s, p); feed(s, "", feedMsg("{{name}}: development frozen", { name: p.name }), feedMsg("No more engineering or design time goes into it; {{v0}}. The team's builders move to their other work.{{rel}}", { v0: p.stage === "dev" ? feedMsg("the build pauses where it is") : feedMsg("it stays live, with ops, support, sales and marketing as before"), rel })); }
+      else { const d = s.day - p.frozen!; p.frozen = undefined; const back = thawFrozen(s, p); feed(s, "", feedMsg("{{name}}: development resumed", { name: p.name }), feedMsg("Frozen for {{d}} days.{{v1}}", { d, v1: back || feedMsg(" Point a team at it in Team → Teams.") })); }
       return ""; }
     case "acceptSale": return acceptSale(s, a.id, a.price);
     case "mentor": return setMentor(s, a.id, a.mentor);
@@ -313,7 +314,7 @@ function run(s: GameState, a: Action): string {
       const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
       for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
       leaverShock(s, p, prob ? 1 : 5, mates);
-      feed(s, prob ? "" : "bad", tr("{{name}} left the company", { name: p.name }), prob ? tr("Let go during probation. No severance.") : tr("Severance paid: {{v0}}. The team is a little shaken.", { v0: fmt$(sev) }));
+      feed(s, prob ? "" : "bad", feedMsg("{{name}} left the company", { name: p.name }), prob ? feedMsg("Let go during probation. No severance.") : feedMsg("Severance paid: {{v0}}. The team is a little shaken.", { v0: fmt$(sev) }));
       return tr("{{v0}} has left.", { v0: p.name.split(" ")[0] });
     }
     case "promote": return promote(s, a.id, a.track, a.salary);

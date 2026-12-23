@@ -1,3 +1,4 @@
+import { feedMsg } from "../i18n/messages";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M120] Running out of money. Business cash below zero at a month's close means that month's wages went out late
@@ -24,21 +25,21 @@ export function insolvencyMonth(s: GameState) {
   if (!s.company) { s.insolv = undefined; return; }
   const staff = s.people.filter((p) => !p.founder).length;
   if (s.cash >= 0) {
-    if (insolv(s)) feed(s, "good", tr("Back above zero"), s.insolv!.deadline ? tr("The company can pay its debts again: no insolvency filing. Wages go out on time.") : tr("Wages went out on time this month."));
+    if (insolv(s)) feed(s, "good", feedMsg("Back above zero"), s.insolv!.deadline ? feedMsg("The company can pay its debts again: no insolvency filing. Wages go out on time.") : feedMsg("Wages went out on time this month."));
     s.insolv = undefined; return;
   }
   const v: Insolv = s.insolv ?? { late: 0 };
   v.late++; v.since ??= s.day; s.insolv = v;
-  if (v.late === 1) feed(s, "bad", staff ? tr("Wages paid late") : tr("The company is below zero"), tr("{{name}} closed the month at {{v1}}.{{v2}} Another month-end below zero and the company is insolvent: raise money, borrow, move your own money in, pay yourself less, cut costs or sell something (Finance, Personal → Bank account).", { name: s.company.name, v1: fmt$(s.cash), v2: staff ? tr(" Salaries went out late and in part: everyone's morale drops, and keeps dropping until it's fixed.") : "" }));
+  if (v.late === 1) feed(s, "bad", staff ? feedMsg("Wages paid late") : feedMsg("The company is below zero"), feedMsg("{{name}} closed the month at {{v1}}.{{v2}} Another month-end below zero and the company is insolvent: raise money, borrow, move your own money in, pay yourself less, cut costs or sell something (Finance, Personal → Bank account).", { name: s.company.name, v1: fmt$(s.cash), v2: staff ? feedMsg(" Salaries went out late and in part: everyone's morale drops, and keeps dropping until it's fixed.") : "" }));
   else if (!v.deadline) {
     v.deadline = s.day + FILE_DAYS;
-    feed(s, "bad", tr("{{name}} is insolvent", { name: s.company.name }), tr("Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.", { v0: fmt$(s.cash), v1: new Date(new Date(s.start).getTime() + v.deadline * 864e5).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }), v2: s.company.form === "sole" ? tr(", and as a sole trader you answer for its debts with your own savings") : "" }));
-  } else feed(s, "bad", tr("Wages late again"), tr("{{v0}}. {{v1}} days left before the company is wound up.", { v0: fmt$(s.cash), v1: Math.max(0, v.deadline - s.day) }));
+    feed(s, "bad", feedMsg("{{name}} is insolvent", { name: s.company.name }), feedMsg("Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.", { v0: fmt$(s.cash), v1: new Date(new Date(s.start).getTime() + v.deadline * 864e5).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }), v2: s.company.form === "sole" ? feedMsg(", and as a sole trader you answer for its debts with your own savings") : "" }));
+  } else feed(s, "bad", feedMsg("Wages late again"), feedMsg("{{v0}}. {{v1}} days left before the company is wound up.", { v0: fmt$(s.cash), v1: Math.max(0, v.deadline - s.day) }));
 }
 /** Daily: the deadline. */
 export function insolvencyDay(s: GameState) {
   const v = s.insolv; if (!v?.deadline || !s.company || s.day < v.deadline) return;
-  if (s.cash >= 0) { s.insolv = undefined; feed(s, "good", tr("Insolvency avoided"), tr("Cash is above zero: no filing.")); return; }
+  if (s.cash >= 0) { s.insolv = undefined; feed(s, "good", feedMsg("Insolvency avoided"), feedMsg("Cash is above zero: no filing.")); return; }
   windUp(s);
 }
 
@@ -64,8 +65,8 @@ export function windUp(s: GameState): string {
   s.cash = 0; s.company = null; s.bank = false; s.insolv = undefined;
   expireDecisions(s); // questions about people and things that are gone
   // [M134] a listed company is delisted: its shares are worthless, and the cap table goes with it
-  if (s.stock) { feed(s, "bad", tr("{{ticker}} is delisted", { ticker: s.stock.ticker }), tr("Trading in the shares stopped. Shareholders get nothing back.")); s.stock = undefined; }
+  if (s.stock) { feed(s, "bad", feedMsg("{{ticker}} is delisted", { ticker: s.stock.ticker }), feedMsg("Trading in the shares stopped. Shareholders get nothing back.")); s.stock = undefined; }
   s.cap = undefined; s.rounds = undefined; s.lastPost = undefined;
-  feed(s, "bad", tr("{{name}} was wound up", { name: c.name }), tr("An administrator closed the company in {{v0}}. {{v1}}{{v2}}{{v3}} You can start again: take client work, then register a new company.", { v0: year(s), v1: staff.length ? tr("{{length}} people lost their jobs (the wage guarantee fund pays what they were owed). ", { length: staff.length }) : "", v2: s.retired.length ? tr("The products and offices went to the creditors. ") : "", v3: sole ? tr("As a sole trader you answer for the debts: {{v0}} came out of your savings.", { v0: fmt$(debt) }) : tr("It was a limited company: its {{v0}} of debts died with it. Your savings are yours.", { v0: fmt$(debt) }) }));
+  feed(s, "bad", feedMsg("{{name}} was wound up", { name: c.name }), feedMsg("An administrator closed the company in {{v0}}. {{v1}}{{v2}}{{v3}} You can start again: take client work, then register a new company.", { v0: year(s), v1: staff.length ? feedMsg("{{length}} people lost their jobs (the wage guarantee fund pays what they were owed). ", { length: staff.length }) : "", v2: s.retired.length ? feedMsg("The products and offices went to the creditors. ") : "", v3: sole ? feedMsg("As a sole trader you answer for the debts: {{v0}} came out of your savings.", { v0: fmt$(debt) }) : feedMsg("It was a limited company: its {{v0}} of debts died with it. Your savings are yours.", { v0: fmt$(debt) }) }));
   return tr("{{name}} was wound up.", { name: c.name });
 }

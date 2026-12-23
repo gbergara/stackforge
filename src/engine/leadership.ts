@@ -1,3 +1,4 @@
+import { feedMsg, renderMessage } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import type { ProbationReview } from "./exits";
@@ -97,7 +98,7 @@ export function rebalanceTeams(s: GameState) {
       if (!mover || same.length < 2) continue;
       o.members = o.members.filter((id) => id !== mover.id); t.members.push(mover.id);
       logCareer(s, mover, "team", `Moved to ${t.name} from ${o.name} by ${m.name}`);
-      feed(s, "", tr("{{v0}} moved {{name}} to {{v2}}", { v0: m.name.split(" ")[0], name: mover.name, v2: t.name }), tr("From {{name}}, which has {{length}} {{v2}}s and doesn't need them all: {{why}}. You delegated rebalancing teams.", { name: o.name, length: same.length, v2: roleOf(need.role).l.toLowerCase(), why: need.why }));
+      feed(s, "", feedMsg("{{v0}} moved {{name}} to {{v2}}", { v0: m.name.split(" ")[0], name: mover.name, v2: t.name }), feedMsg("From {{name}}, which has {{length}} {{v2}}s and doesn't need them all: {{why}}. You delegated rebalancing teams.", { name: o.name, length: same.length, v2: roleOf(need.role).l.toLowerCase(), why: need.why }));
       return;
     }
   }
@@ -110,7 +111,8 @@ export function closeCoveredAsks(s: GameState) {
     const a = f.choices.find((c) => c.action.t === "approveHeadcount")?.action as { role: RoleId; team: string } | undefined;
     if (!a || asks.some((x) => x.team.id === a.team && x.role === a.role)) continue;
     f.done = true; f.expired = true; f.read = true;
-    f.text += "\n\nNo longer needed: open posts or new hires cover it.";
+    f.textMsg = feedMsg("{{message}}\n\nNo longer needed: open posts or new hires cover it.", { message: f.textMsg ?? f.text });
+    f.text = renderMessage(f.textMsg);
   }
 }
 /** [M120] A team's own lead (a manager in the team), if any. */
@@ -142,7 +144,7 @@ export function delegatedAsks(s: GameState): string[] {
     if (s.jobs[0]) s.jobs[0].src = `${x.team.name} asked: ${x.why}`;
     out.push(`${lead.name.split(" ")[0]} (${x.team.name}): ${x.n} × ${roleOf(x.role).l}`);
   }
-  if (out.length) feed(s, "", tr("Your leads opened {{length}} post{{v1}}", { length: out.length, v1: out.length === 1 ? "" : "s" }), tr("{{v0}}. What their teams asked for, net of posts already open. You delegated headcount requests.", { v0: out.join(" · ") }));
+  if (out.length) feed(s, "", feedMsg("Your leads opened {{length}} post{{v1}}", { length: out.length, v1: out.length === 1 ? "" : "s" }), feedMsg("{{v0}}. What their teams asked for, net of posts already open. You delegated headcount requests.", { v0: out.join(" · ") }));
   return out;
 }
 export function leadershipTick(s: GameState) {
@@ -158,8 +160,8 @@ export function leadershipTick(s: GameState) {
       lead.lastAsk = s.day;
       if (delegatedHeadcount(s, lead, need.role, t.id, lead.lead > 60 ? 2 : 1)) continue;
       const lvl = lead.lead > 60 ? 2 : 1; // better leaders know when to ask for seniority
-      feed(s, "decision", tr("{{name}} asks for a {{l}}", { name: lead.name, l: roleOf(need.role).l }), tr("{{v0}} of {{name}}: “We need a {{v2}} {{v3}}: {{why}}.” About {{v5}}/month.{{v6}}", { v0: titleOf(lead), name: t.name, v2: LV[lvl].toLowerCase(), v3: roleOf(need.role).l.toLowerCase(), why: need.why, v5: fmt$(marketPay(lvl, year(s))), v6: teamHeadroom(s, t.id) < marketPay(lvl, year(s)) * 1.25 ? tr(" It doesn't fit {{name}}'s salary budget ({{v1}} a month left).", { name: t.name, v1: fmt$(Math.max(0, teamHeadroom(s, t.id))) }) : "" }),
-        [{ label: tr("Approve: post the job"), action: { t: "approveHeadcount", role: need.role, team: t.id, lvl } }, { label: tr("Not now"), action: { t: "noop" } }]);
+      feed(s, "decision", feedMsg("{{name}} asks for a {{l}}", { name: lead.name, l: roleOf(need.role).l }), feedMsg("{{v0}} of {{name}}: “We need a {{v2}} {{v3}}: {{why}}.” About {{v5}}/month.{{v6}}", { v0: titleOf(lead), name: t.name, v2: LV[lvl].toLowerCase(), v3: roleOf(need.role).l.toLowerCase(), why: need.why, v5: fmt$(marketPay(lvl, year(s))), v6: teamHeadroom(s, t.id) < marketPay(lvl, year(s)) * 1.25 ? feedMsg(" It doesn't fit {{name}}'s salary budget ({{v1}} a month left).", { name: t.name, v1: fmt$(Math.max(0, teamHeadroom(s, t.id))) }) : "" }),
+        [{ label: feedMsg("Approve: post the job"), action: { t: "approveHeadcount", role: need.role, team: t.id, lvl } }, { label: feedMsg("Not now"), action: { t: "noop" } }]);
     }
     // directors: span of control and team shape
     if (lead.level >= 5 || (lead.level >= 4 && lead.lead >= 65)) {
@@ -168,10 +170,10 @@ export function leadershipTick(s: GameState) {
       if (gtm.length >= 2 && gtm.length < n - 1) {
         const d = roleOf(gtm[0].role).d, nm = d === "support" ? "Customer Support" : d === "sales" ? "Sales" : "Growth";
         const same = gtm.filter((p) => roleOf(p.role).d === d).map((p) => p.id);
-        if (same.length >= 2) feed(s, "decision", tr("{{name}} suggests a {{nm}} team", { name: lead.name, nm }), tr("“{{length}} of our people do {{d}}, not engineering. A team of their own would focus them and cut our overhead.”", { length: same.length, d }),
-          [{ label: tr("Create {{nm}}", { nm }), action: { t: "createTeamFor", name: nm, people: same, from: t.id, duty: d === "support" ? "support" : "growth" } }, { label: tr("Keep as is"), action: { t: "noop" } }]);
-      } else if (n >= 8) feed(s, "decision", tr("{{name}} wants to split {{v1}}", { name: lead.name, v1: t.name }), tr("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()) }),
-        [{ label: tr("Split the team"), action: { t: "createTeamFor", name: `${t.name} 2`, people: t.members.slice(Math.ceil(n / 2)), from: t.id } }, { label: tr("Keep as is"), action: { t: "noop" } }]);
+        if (same.length >= 2) feed(s, "decision", feedMsg("{{name}} suggests a {{nm}} team", { name: lead.name, nm }), feedMsg("“{{length}} of our people do {{d}}, not engineering. A team of their own would focus them and cut our overhead.”", { length: same.length, d }),
+          [{ label: feedMsg("Create {{nm}}", { nm }), action: { t: "createTeamFor", name: nm, people: same, from: t.id, duty: d === "support" ? "support" : "growth" } }, { label: feedMsg("Keep as is"), action: { t: "noop" } }]);
+      } else if (n >= 8) feed(s, "decision", feedMsg("{{name}} wants to split {{v1}}", { name: lead.name, v1: t.name }), feedMsg("“With {{n}} people a lead juggles {{v1}} relationships (Graicunas). Two teams would move faster.”", { n, v1: graicunas(Math.min(n, 12)).toLocaleString(numLoc()) }),
+        [{ label: feedMsg("Split the team"), action: { t: "createTeamFor", name: `${t.name} 2`, people: t.members.slice(Math.ceil(n / 2)), from: t.id } }, { label: feedMsg("Keep as is"), action: { t: "noop" } }]);
     }
   }
 }
@@ -219,7 +221,7 @@ export function delegatedVacation(s: GameState, p: Person): boolean {
   const away = t ? t.members.filter((id) => { const x = person(s, id); return x && x !== p && x.vac && x.vac.from <= to && x.vac.to >= from; }).length : 0;
   const crowded = t ? away / Math.max(1, t.members.length - 1) + judgment(s, m) > 0.34 : false;
   const msg = answerVacation(s, p.id, crowded ? "move" : "ok");
-  feed(s, "", tr("{{v0}} {{v1}} {{v2}}'s holiday", { v0: m.name.split(" ")[0], v1: crowded ? "moved" : "approved", v2: p.name.split(" ")[0] }), msg + (crowded ? " Too many people away at once." : ""));
+  feed(s, "", feedMsg("{{v0}} {{v1}} {{v2}}'s holiday", { v0: m.name.split(" ")[0], v1: crowded ? "moved" : "approved", v2: p.name.split(" ")[0] }), msg + (crowded ? " Too many people away at once." : ""));
   return true;
 }
 export function delegatedPromotion(s: GameState, p: Person): boolean {
@@ -227,8 +229,8 @@ export function delegatedPromotion(s: GameState, p: Person): boolean {
   if (!m) return false;
   const pf = perfOf(s, p);
   const title = nextTitle(p);
-  if ((pf?.pct ?? 0.55) + judgment(s, m) > 0.5) { promote(s, p.id); feed(s, "", `${m.name.split(" ")[0]} promoted ${p.name.split(" ")[0]}`, tr("To {{title}}{{v1}}.", { title, v1: pf ? tr(", output in the top {{v0}}% of peers", { v0: Math.max(1, Math.round((1 - pf.pct) * 100)) }) : "" })); }
-  else { refusePromo(s, p.id); feed(s, "", tr("{{v0}} turned down {{v1}}'s promotion", { v0: m.name.split(" ")[0], v1: p.name.split(" ")[0] }), tr("“Not yet: their output is below the team's.” They'll ask again in 120 days.")); }
+  if ((pf?.pct ?? 0.55) + judgment(s, m) > 0.5) { promote(s, p.id); feed(s, "", `${m.name.split(" ")[0]} promoted ${p.name.split(" ")[0]}`, feedMsg("To {{title}}{{v1}}.", { title, v1: pf ? feedMsg(", output in the top {{v0}}% of peers", { v0: Math.max(1, Math.round((1 - pf.pct) * 100)) }) : "" })); }
+  else { refusePromo(s, p.id); feed(s, "", feedMsg("{{v0}} turned down {{v1}}'s promotion", { v0: m.name.split(" ")[0], v1: p.name.split(" ")[0] }), feedMsg("“Not yet: their output is below the team's.” They'll ask again in 120 days.")); }
   return true;
 }
 /** [M120] Who answers resignations and outside offers when you delegate them: the person's manager, else the People lead. */
@@ -248,11 +250,11 @@ export function keepValue(s: GameState, p: Person): number {
 export function delegatedNotice(s: GameState, p: Person, pStay: number): boolean {
   const m = retentionDecider(s, p); if (!m) return false;
   const pf = perfOf(s, p), f = m.name.split(" ")[0], n = p.name.split(" ")[0], keep = keepValue(s, p), j = judgment(s, m) * keep;
-  if (eligibleFor(p) && (pf?.pct ?? 0.5) + judgment(s, m) > 0.5) { promote(s, p.id); feed(s, "", tr("{{f}} kept {{n}} with a promotion", { f, n }), tr("{{n}} had handed in their notice; {{f}} promoted them to {{v2}} instead. Delegated: resignations and offers.", { n, f, v2: titleOf(p) })); return true; }
+  if (eligibleFor(p) && (pf?.pct ?? 0.5) + judgment(s, m) > 0.5) { promote(s, p.id); feed(s, "", feedMsg("{{f}} kept {{n}} with a promotion", { f, n }), feedMsg("{{n}} had handed in their notice; {{f}} promoted them to {{v2}} instead. Delegated: resignations and offers.", { n, f, v2: titleOf(p) })); return true; }
   const ev = pStay * (keep - p.salary * 0.15 * 12) + j;
-  if (ev > 0) { const r = retain(s, p.id, 15); feed(s, r.includes("stays") ? "good" : "bad", tr("{{f}} made {{n}} a counter-offer", { f, n }), tr("{{r}} Worth trying: replacing them costs about {{v1}}. Delegated: resignations and offers.", { r, v1: fmt$(keep) })); return true; }
+  if (ev > 0) { const r = retain(s, p.id, 15); feed(s, r.includes("stays") ? "good" : "bad", feedMsg("{{f}} made {{n}} a counter-offer", { f, n }), feedMsg("{{r}} Worth trying: replacing them costs about {{v1}}. Delegated: resignations and offers.", { r, v1: fmt$(keep) })); return true; }
   const r = depart(s, p.id, "resigned");
-  feed(s, "", tr("{{f}} accepted {{n}}'s resignation", { f, n }), tr("{{r}} A counter-offer wasn't worth it: replacing them costs about {{v1}}, the raise more. Delegated: resignations and offers.", { r, v1: fmt$(keep) }));
+  feed(s, "", feedMsg("{{f}} accepted {{n}}'s resignation", { f, n }), feedMsg("{{r}} A counter-offer wasn't worth it: replacing them costs about {{v1}}, the raise more. Delegated: resignations and offers.", { r, v1: fmt$(keep) }));
   return true;
 }
 /** [M120] An outside offer, delegated: match, meet halfway or let go, whichever has the best expected value
@@ -263,7 +265,7 @@ export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) =>
   const best = [o.sal, half].map((sal) => ({ sal, ev: accept(sal) * (keep - (sal - p.salary) * 12) })).sort((a, b) => b.ev - a.ev)[0];
   const sal = best.ev + j > 0 ? best.sal : 0, f = m.name.split(" ")[0];
   const r = answer(sal);
-  feed(s, sal && /stays/.test(r) ? "good" : "", tr("{{f}} answered {{by}}'s offer to {{v2}}", { f, by: o.by, v2: p.name.split(" ")[0] }), tr("{{v0}}{{r}} Replacing them costs about {{v2}}. Delegated: resignations and offers.", { v0: sal ? tr("Countered with {{v0}}{{v1}}. ", { v0: fmt$(sal), v1: sal === o.sal ? tr(" (matched)") : tr(" (halfway)") }) : tr("Let them go: matching wasn't worth it. "), r, v2: fmt$(keep) }));
+  feed(s, sal && /stays/.test(r) ? "good" : "", feedMsg("{{f}} answered {{by}}'s offer to {{v2}}", { f, by: o.by, v2: p.name.split(" ")[0] }), feedMsg("{{v0}}{{r}} Replacing them costs about {{v2}}. Delegated: resignations and offers.", { v0: sal ? feedMsg("Countered with {{v0}}{{v1}}. ", { v0: fmt$(sal), v1: sal === o.sal ? feedMsg(" (matched)") : feedMsg(" (halfway)") }) : feedMsg("Let them go: matching wasn't worth it. "), r, v2: fmt$(keep) }));
   return true;
 }
 /** [M120] A probation review, delegated to the manager (else the People lead). Confirm by default; end it only when
@@ -298,8 +300,8 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
   const idle = p.workDays < 0.25 * (s.day - p.hired) * 5 / 7 || (sum(p) <= 0 && s.people.some((x) => x !== p && x.role === p.role && sum(x) > 0));
   const why = idle ? "did next to no work in probation" : pf && pf.pct + judgment(s, m) < 0.1 ? `output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : pf && pay > 1.3 && pf.pct < 0.2 ? `paid ${Math.round((pay - 1) * 100)}% over market with output in the bottom fifth` : "";
   const note = pf ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : "Too new to compare with peers";
-  if (why) { const id = p.id, r = letGo(); recordReview(s, id, { ...st, by: m.name, why }); feed(s, "", tr("{{f}} ended {{n}}'s probation", { f, n }), tr("{{n}} {{why}}. {{r}} The evidence is in Team → Leavers. Delegated: probation reviews.", { n, why, r })); }
-  else feed(s, "", tr("{{f}} confirmed {{n}} after probation", { f, n }), tr("{{note}}; paid {{v1}}% of market. Delegated: probation reviews.", { note, v1: Math.round(pay * 100) }));
+  if (why) { const id = p.id, r = letGo(); recordReview(s, id, { ...st, by: m.name, why }); feed(s, "", feedMsg("{{f}} ended {{n}}'s probation", { f, n }), feedMsg("{{n}} {{why}}. {{r}} The evidence is in Team → Leavers. Delegated: probation reviews.", { n, why, r })); }
+  else feed(s, "", feedMsg("{{f}} confirmed {{n}} after probation", { f, n }), feedMsg("{{note}}; paid {{v1}}% of market. Delegated: probation reviews.", { note, v1: Math.round(pay * 100) }));
   return true;
 }
 /** Headcount: auto-approve when six months of runway survive the extra salary. */
@@ -308,7 +310,7 @@ export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, tea
   const net = mrr(s) - burn(s) - marketPay(lvl, year(s));
   // [M93] leads stay inside their team's salary budget
   const ok = (net >= 0 || s.cash / -net >= 6) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
-  if (ok) { const m = approveHeadcount(s, role, team, lvl); feed(s, "", tr("{{v0}} opened a {{l}} position", { v0: lead.name.split(" ")[0], l: roleOf(role).l }), m + " Within the budget you delegated."); }
+  if (ok) { const m = approveHeadcount(s, role, team, lvl); feed(s, "", feedMsg("{{v0}} opened a {{l}} position", { v0: lead.name.split(" ")[0], l: roleOf(role).l }), m + " Within the budget you delegated."); }
   return ok;
 }
 
@@ -354,7 +356,7 @@ export function newDutyTeam(s: GameState, name: string, duties: Duty[], pid?: st
   s.teams.push(t);
   const og = (s.orgs ?? []).find((o) => duties.includes(o.duty)); if (og) { og.teams.push(t.id); applyOrg(s, og); } // [M120]
   const moved = rehomeJobs(s);
-  feed(s, "", tr("New team: {{name}}", { name }), tr("It's empty: new hires for its work go there, or move people in (Team → Teams).{{v0}}", { v0: moved ? tr(" {{moved}} open position{{v1}} moved to it.", { moved, v1: moved === 1 ? "" : "s" }) : "" }));
+  feed(s, "", feedMsg("New team: {{name}}", { name }), feedMsg("It's empty: new hires for its work go there, or move people in (Team → Teams).{{v0}}", { v0: moved ? feedMsg(" {{moved}} open position{{v1}} moved to it.", { moved, v1: moved === 1 ? "" : "s" }) : "" }));
   return "";
 }
 
