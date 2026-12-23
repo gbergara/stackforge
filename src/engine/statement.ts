@@ -53,6 +53,7 @@ export const pending = (s: GameState) => Object.entries(s.stmtAcc ?? {}).filter(
 /** names of the movements actions book, for the language files */
 export const stmtLabels = () => [
   tr("Moving home"),
+  tr("Currency conversion fees"),
   tr("Car purchase"),
   tr("Car sale"),
   tr("Mortgage payment"),

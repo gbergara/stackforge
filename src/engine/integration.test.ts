@@ -1431,7 +1431,7 @@ describe("property", () => {
     for (let i = 0; i < 200 && !p.tenant; i++) step(s);
     expect(p.tenant).toBeTruthy();
     for (let i = 0; i < 40; i++) step(s);
-    expect(s.ptx.some((t) => /studio flat in .*: rent/.test(t.note))).toBe(true);
+    expect(s.ptx.some((t) => t.k === "rent" && /studio flat in /.test(t.note))).toBe(true);
     const sav = s.savings;
     act(s, { t: "sellLet", id: p.id });
     expect(lets(s)).toHaveLength(0);

@@ -13,6 +13,7 @@ import { pending, type Ptx } from "../engine/statement";
 import { inkOn, Pill } from "./kit";
 import { myMortgages, type MyMortgage } from "../engine/mortgages";
 import { MortgagePay } from "./mortgagePay";
+import { abroadCosts, FX_MARKUP } from "../engine/abroad";
 
 const PAGE = 6;
 const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") + fmt$(Math.abs(v)));
@@ -135,17 +136,57 @@ export function OtherLenders({ s }: { s: GameState }) {
             <BankMark b={ms[0].bank} />
             <h3>{tr("Your products at {{bank}}", { bank: ms[0].bank.n })}</h3>
           </div>
+          <div className="row between small">
+            <span className="stack" style={{ gap: 0 }}>
+              <b>{tr("Current account · for the repayments")}</b>
+              <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(bankFee(s, ms[0].bank, false)) })}</span>
+            </span>
+          </div>
           {ms.map((m) => (
             <MortgageRow key={m.id} s={s} m={m} />
           ))}
         </section>
       ))}
+      <AbroadCard s={s} />
     </>
+  );
+}
+/** [#106] what living or owning abroad costs you at the bank each month */
+function AbroadCard({ s }: { s: GameState }) {
+  const c = abroadCosts(s);
+  if (!c.living && !c.repay) return null;
+  return (
+    <section className="card stack" style={{ gap: 6 }} aria-label={tr("Across borders")}>
+      <div className="cardh">
+        <h3>{tr("Across borders")}</h3>
+      </div>
+      {c.living > 0 && (
+        <div className="row between small">
+          <span className="mute">{tr("Card payments in another currency ({{p}}% markup)", { p: FX_MARKUP * 100 })}</span>
+          <span className="num">−{fmt$(c.living)}</span>
+        </div>
+      )}
+      {c.repay > 0 && (
+        <div className="row between small">
+          <span className="mute">{tr("Mortgage repayments in another currency ({{p}}% markup)", { p: FX_MARKUP * 100 })}</span>
+          <span className="num">−{fmt$(c.repay)}</span>
+        </div>
+      )}
+      <span className="tiny mute">
+        {tr(
+          "Banks convert at their own rate. A local account where you live, or a neobank that converts at the interbank rate, avoids it (Change bank).",
+        )}
+      </span>
+    </section>
   );
 }
 
 /** what a statement line says */
-export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd">): string {
+export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd" | "k">): string {
+  if (e.k === "rent") return tr("Rent from your tenant · {{home}}", { home: e.note });
+  if (e.k === "pcost") return tr("Direct debit: fees, property tax, upkeep · {{home}}", { home: e.note });
+  if (e.k === "pmort") return tr("Direct debit: mortgage · {{home}}", { home: e.note });
+  if (e.k === "ptax") return tr("Tax on the rent · {{home}}", { home: e.note });
   if (!e.dd) return tr(e.note);
   const [k, name] = e.note.split("|");
   const own = s.home.own;

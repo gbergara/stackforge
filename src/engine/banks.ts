@@ -8,6 +8,7 @@ import { dateOf, feed, fmt$, year } from "./core";
 import { tr } from "../i18n/core";
 import { spend, hqCountry } from "./ledger";
 import { cpi, personal } from "./life";
+import { abroadMonth } from "./abroad";
 import { BANKS, bankById, type Bank } from "./data/banks";
 import { backOfficeLead } from "./leadership";
 import { roleOf } from "./data/people";
@@ -97,6 +98,7 @@ export function bankTick(s: GameState) {
   const p = myBank(s),
     pf = bankFee(s, p, false);
   if (pf > 0) personal(s, -pf, `${p.n}: account fee`);
+  abroadMonth(s, personal); // [#106]
   if (!s.company || !s.bank) return;
   // Finance runs the banking: the cheapest business account (fee, then overdraft rate) unless you chose one yourself
   if (financeRuns(s) && s.bfin !== false) {

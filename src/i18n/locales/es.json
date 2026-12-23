@@ -5485,5 +5485,18 @@
  "Early repayment fee {{v0}}% at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Comisión por amortización anticipada del {{v0}}% en {{bank}}. Reducir cuota mantiene la fecha final; reducir plazo mantiene la cuota y ahorra más intereses.",
  "No early repayment fee at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Sin comisión por amortización anticipada en {{bank}}. Reducir cuota mantiene la fecha final; reducir plazo mantiene la cuota y ahorra más intereses.",
  "Housing association fees, property tax, upkeep": "Cuotas de la comunidad o cooperativa, impuesto sobre bienes inmuebles, mantenimiento",
- "Community fees, property tax, upkeep": "Comunidad, impuesto sobre la propiedad, mantenimiento"
+ "Community fees, property tax, upkeep": "Comunidad, impuesto sobre la propiedad, mantenimiento",
+ "Current account · for the repayments": "Cuenta corriente · para las cuotas",
+ "{{fee}} a month": "{{fee}} al mes",
+ "Across borders": "Entre países",
+ "Card payments in another currency ({{p}}% markup)": "Pagos con tarjeta en otra moneda (recargo del {{p}}%)",
+ "Mortgage repayments in another currency ({{p}}% markup)": "Cuotas de hipoteca en otra moneda (recargo del {{p}}%)",
+ "Banks convert at their own rate. A local account where you live, or a neobank that converts at the interbank rate, avoids it (Change bank).": "Los bancos convierten a su propio cambio. Una cuenta local donde vives, o un neobanco que convierte al tipo interbancario, lo evita (Cambiar de banco).",
+ "Paying in another currency costs you {{v}} a month": "Pagar en otra moneda te cuesta {{v}} al mes",
+ "Your card is from {{bank}}, so payments where you live now are converted with a {{p}}% markup. A local account (Bank account → Change bank) avoids it.": "Tu tarjeta es de {{bank}}, así que los pagos donde vives ahora se convierten con un recargo del {{p}}%. Una cuenta local (Cuenta bancaria → Cambiar de banco) lo evita.",
+ "Currency conversion fees": "Comisiones de cambio de divisa",
+ "Rent from your tenant · {{home}}": "Alquiler de tu inquilino · {{home}}",
+ "Direct debit: fees, property tax, upkeep · {{home}}": "Recibo: cuotas, impuesto sobre la propiedad, mantenimiento · {{home}}",
+ "Direct debit: mortgage · {{home}}": "Recibo: hipoteca · {{home}}",
+ "Tax on the rent · {{home}}": "Impuesto sobre el alquiler · {{home}}"
 }

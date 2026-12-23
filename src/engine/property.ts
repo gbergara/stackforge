@@ -9,6 +9,7 @@ import { HOMES } from "./data/life";
 import { homeValue } from "./valuation";
 import { HOME_CITY, cityById } from "./data/offices";
 import { propRules } from "./data/propRules";
+import { pushPtx } from "./statement";
 import { lenderFor } from "./banks";
 import { buyBlock, buyTax } from "./buyRules";
 import { annuity, income, mortRate, personal, personalBan, prepay, prepayFee, priceOf, rentOf } from "./life";
@@ -296,11 +297,18 @@ export function propertyTick(s: GameState) {
           );
         }
       }
-      personal(
-        s,
-        m.net,
-        `${label(p)}: rent ${fmt$(m.rent)} − costs ${fmt$(m.costs)}${m.pay ? ` − mortgage ${fmt$(m.pay)}` : ""}${m.tax ? ` − tax ${fmt$(m.tax)}` : ""}`,
-      );
+      // [#113] like a real statement: the tenant's rent in, then each charge on its own line
+      const home = label(p);
+      for (const [k, v] of [
+        ["rent", m.rent],
+        ["pcost", -m.costs],
+        ["pmort", -m.pay],
+        ["ptax", -m.tax],
+      ] as const)
+        if (v) {
+          s.savings += v;
+          pushPtx(s, { day: s.day, amt: v, note: home, k });
+        }
     }
   }
 }

@@ -670,6 +670,8 @@ export interface GameState {
   permits?: Permit[];
   /** [#104] decisions on your own residence and buying-permit applications */
   permitLog?: import("./permitMail").PermitLog[];
+  /** [#106] the country where your bank last told you about conversion fees */
+  fxNotice?: string;
   /** [#96] permits to buy a home, by country: valid until this day */
   buyPermits?: Record<string, number>;
   /** [#90] residence permits the founder holds, by country */
@@ -820,7 +822,13 @@ export interface GameState {
   savings: number;
   /** movements in your personal account (latest last) */
   /** [#98] personal account movements; dd: a monthly booking of a bucket (its note is the bucket key) */
-  ptx: { day: number; amt: number; note: string; dd?: 1 }[];
+  ptx: {
+    day: number;
+    amt: number;
+    note: string;
+    dd?: 1 /** [#113] a home's line: note is the home */;
+    k?: "rent" | "pcost" | "pmort" | "ptax";
+  }[];
   /** [#98] this month's small flows, booked on the 1st; the day the statement started; rounding carried */
   stmtAcc?: Record<string, number>;
   stmtFrom?: number;

@@ -69,3 +69,33 @@ describe("[#98] the bank statement", () => {
     expect(html).toContain("Show older months");
   });
 });
+
+describe("[#113] a let home's month on the statement", () => {
+  it("rent in, then each charge on its own line", async () => {
+    const { newGame } = await import("../engine/index");
+    const { tick } = await import("../engine/tick");
+    const { lineText } = await import("./bankAccount");
+    const s = newGame(9, "noi", undefined, 1998);
+    s.props = [
+      {
+        id: "p1",
+        type: "flat",
+        area: "Krowodrza",
+        value: 33000,
+        paid: 10000,
+        since: 0,
+        loan: { bal: 23000, rate: 0.05, pay: 125, left: 359, months: 360 },
+        tenant: { rent: 260, until: 99999, arrears: 0, since: 0 },
+        vacantSince: 0,
+        city: "krk",
+        m2: 71,
+        use: "let",
+      },
+    ] as never;
+    for (let i = 0; i < 40; i++) tick(s);
+    const lines = s.ptx.filter((e) => e.k).map((e) => lineText(s, e));
+    expect(lines.some((x) => x.startsWith("Rent from your tenant"))).toBe(true);
+    expect(lines.some((x) => x.startsWith("Direct debit: mortgage"))).toBe(true);
+    expect(s.ptx.find((e) => e.k === "rent")!.amt).toBe(260);
+  });
+});

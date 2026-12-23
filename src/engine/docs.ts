@@ -1237,6 +1237,15 @@ export const DOCS: Doc[] = [
     ref: "European Central Bank, euro foreign exchange reference rates (annual averages, 1999–2024); Eurostat ECU rates before 1999; Council Regulations (EC) 2866/98, 1478/2000, 1086/2006, 1135/2007, 694/2008, 1290/2010, 870/2013 and (EU) 2015/119, 2022/1208 (euro conversion rates); BCEAO/BEAC (CFA franc peg); central bank peg announcements (UAE, Saudi Arabia, Qatar, Bahrain, Oman, Jordan, Hong Kong).",
   },
   {
+    id: "abroad",
+    grp: "Life",
+    name: "Banking across borders",
+    drives: "What living, or having a mortgage, in another currency costs at your bank",
+    f: "card payments where you live, from a bank in another currency: 2% markup × (living costs + car + rent), monthly\nrepayments to a lender in another currency: 2% × the payment\nthe euro counts from each country's cash changeover (2002 for the first members); neobanks convert at the interbank rate (no markup)\na mortgage from a bank abroad: a current account there for the repayments, with its monthly fee\nolder mortgages (from before lenders were recorded) stay with your bank",
+    p: [],
+    ref: "European Commission (2018), impact assessment for Regulation (EU) 2019/518 on cross-border payments and currency conversion charges (bank markups typically 1–3%); Regulation (EC) 2560/2001 (cross-border euro payments at domestic prices).",
+  },
+  {
     id: "selfemp",
     grp: "Company",
     name: "Self-employed contributions by country",
