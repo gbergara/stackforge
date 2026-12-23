@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.34.1](https://github.com/gbergara/stackforge/compare/v0.34.0...v0.34.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **life:** permit applications send emails and show in Countries (fixes [#104](https://github.com/gbergara/stackforge/issues/104)) ([6efde80](https://github.com/gbergara/stackforge/commit/6efde80f880e44c9c8eb9eb73d9978ed0d5d9316))
+
 ## [0.34.0](https://github.com/gbergara/stackforge/compare/v0.33.0...v0.34.0) (2026-12-23)
 
 ### ✨ Features
