@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.9.0](https://github.com/gbergara/stackforge/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+### ✨ Features
+
+* **i18n:** every screen in Spanish: 2,360 texts translated as whole sentences with placeholders; each language is one JSON file in src/i18n/locales, found automatically; a test fails if any language misses a text; the page declares its language ([c756de3](https://github.com/gbergara/stackforge/commit/c756de36c257b612d0cf4f053efd74b7ec24ae1d)), closes [#6](https://github.com/gbergara/stackforge/issues/6)
+
 ## [0.8.0](https://github.com/gbergara/stackforge/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 ### ✨ Features
