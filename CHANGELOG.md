@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.30.3](https://github.com/gbergara/stackforge/compare/v0.30.2...v0.30.3) (2026-12-23)
+
+### 🐛 Fixes
+
+* **career:** show whether a job is remote or on site (fixes [#94](https://github.com/gbergara/stackforge/issues/94)) ([a142c2d](https://github.com/gbergara/stackforge/commit/a142c2da37d2d99a6e6b8e4d67cc3241bb6b950c))
+* **homes:** local estate agents in every country (refs [#91](https://github.com/gbergara/stackforge/issues/91)) ([2c175b1](https://github.com/gbergara/stackforge/commit/2c175b109596a3e484351126b64c8104aeb528e2))
+
 ## [0.30.2](https://github.com/gbergara/stackforge/compare/v0.30.1...v0.30.2) (2026-12-23)
 
 ### 🐛 Fixes
