@@ -1,4 +1,10 @@
 {
+ "How the simulation works": "Cómo funciona la simulación",
+ "This is a read-only guide. Each day, the game updates your team, products and finances. The same starting seed and decisions produce the same results.": "Esta guía es solo de consulta. Cada día, el juego actualiza tu equipo, tus productos y tus finanzas. La misma semilla inicial y las mismas decisiones producen los mismos resultados.",
+ "Choose a topic or search across all models. Open a formula to see its inputs, then follow the sources to explore the method.": "Elige un tema o busca entre todos los modelos. Abre una fórmula para ver sus parámetros y consulta las fuentes para conocer el método.",
+ "Formula and inputs": "Fórmula y parámetros",
+ "Clear search": "Borrar búsqueda",
+ "No matching models. Try another term.": "No hay modelos que coincidan. Prueba con otro término.",
  "_lang": {
   "name": "Español",
   "flag": "🇪🇸",
