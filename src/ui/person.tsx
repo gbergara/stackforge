@@ -1,3 +1,4 @@
+import { officeName } from "../engine/offices";
 import { NO_CLAUSES, clauseText, ncCost } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
@@ -173,7 +174,7 @@ function MyWork({ s, p }: { s: GameState; p: Person }) {
       <span><span className="mute">{tr("You work")}</span> {{ onsite: "on-site, a desk of your own", hybrid: "hybrid, a shared desk", remote: "remote, from home" }[p.mode ?? "onsite"]}{p.mode !== "remote" && s.offices.find((o) => o.id === p.office) ? ` at ${s.offices.find((o) => o.id === p.office)!.name}` : ""}</span>
       <div className="seg" role="group" aria-label={tr("How you work")}>{(["onsite", "hybrid", "remote"] as const).map((m) => <button key={m} aria-pressed={(p.mode ?? "onsite") === m} disabled={m !== "remote" && !near.length && s.offices.length > 0} onClick={() => dispatch({ t: "workMode", id: p.id, mode: m })}>{{ onsite: "On-site", hybrid: "Hybrid", remote: "Remote" }[m]}</button>)}</div>
     </div>
-    {near.length > 1 && <label className="row small" style={{ gap: 8 }}><span className="mute">{tr("Office")}</span><select value={p.office ?? ""} onChange={(e) => dispatch({ t: "assignOffice", person: p.id, office: e.target.value })} style={{ width: "auto" }}>{near.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>}
+    {near.length > 1 && <label className="row small" style={{ gap: 8 }}><span className="mute">{tr("Office")}</span><select value={p.office ?? ""} onChange={(e) => dispatch({ t: "assignOffice", person: p.id, office: e.target.value })} style={{ width: "auto" }}>{near.map((o) => <option key={o.id} value={o.id}>{officeName(o)}</option>)}</select></label>}
     {s.offices.length > 0 && !near.length && <span className="small warn">{tr("You live in {{l}} and none of your offices is there: to come in, open an office there (Company → Offices) or move to a city with one (Personal → Home).", { l: cityById(home).l })}</span>}
   </section>;
 }
@@ -309,7 +310,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
     <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
       <span><span className="mute">{tr("Lives in")}</span> {home ? <><Flag cc={cityById(home).cc} /> {cityById(home).l}</> : <><Flag cc={p.cc} /> {CNAME[p.cc] ?? p.cc}</>}</span>
       <select aria-label={tr("Relocate to")} value={oid} onChange={(e) => { setOid(e.target.value); setSal(0); }} style={{ width: "auto" }}>
-        <option value="">{tr("Relocate to…")}</option>{targets.map((t) => <option key={t.id} value={t.id}>{tr("{{name}}, {{l}} · {{v2}} free", { name: t.name, l: cityById(t.city).l, v2: Math.floor(officeCap(s, t) - desksUsed(s, t)) })}</option>)}</select>{hidden > 0 && <span className="dim tiny" title={tr("Offices let to a tenant or with no free desk aren't listed")}>{tr("{{hidden}} full or let, not listed", { hidden })}</span>}</div>
+        <option value="">{tr("Relocate to…")}</option>{targets.map((t) => <option key={t.id} value={t.id}>{tr("{{name}}, {{l}} · {{v2}} free", { name: officeName(t), l: cityById(t.city).l, v2: Math.floor(officeCap(s, t) - desksUsed(s, t)) })}</option>)}</select>{hidden > 0 && <span className="dim tiny" title={tr("Offices let to a tenant or with no free desk aren't listed")}>{tr("{{hidden}} full or let, not listed", { hidden })}</span>}</div>
     {o && <div className="gitem" style={{ display: "grid", gap: 6 }}>
       <div className="row between"><span>{tr("Market for their level in {{l}}:", { l: cityById(o.city).l })}{" "}<b className="num">{fmt$(there)}</b> <span className="dim">{tr("(where they are now: {{v0}})", { v0: fmt$(localMarket(s, p)) })}</span></span><span className="dim tiny">{tr("same position vs market: {{v0}}", { v0: fmt$(fair) })}</span></div>
       <div className="row" style={{ gap: 8 }}>

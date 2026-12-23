@@ -1,3 +1,4 @@
+import { nameOffice, officeName } from "./offices";
 import { ipClaim, setClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
@@ -89,6 +90,7 @@ export type Action =
   | { t: "newProduct"; name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; team: string }
   | { t: "launch"; id: string } | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number } | { t: "pickFeature"; id: string; feature: string } | { t: "autoPick"; id: string; v: boolean } | { t: "price"; id: string; price: number }
   | { t: "setClauses"; nc: number; ip: boolean; conf: boolean } | { t: "ipClaim"; name: string; amt: number; fight: boolean }
+  | { t: "nameOffice"; id: string; name: string }
   | { t: "newTeam"; name: string } | { t: "renameTeam"; id: string; name: string } | { t: "deleteTeam"; id: string }
   | { t: "moveMember"; person: string; team: string } | { t: "setAlloc"; team: string; alloc: Allocation[] }
   | { t: "readMail"; id: string; all?: boolean }
@@ -185,8 +187,8 @@ function run(s: GameState, a: Action): string {
     case "askExtension": return askExtension(s, a.id, a.days);
     case "renovate": return renovate(s, a.id, a.k);
     case "sublet": return sublet(s, a.office, a.who, a.desks, a.rent, a.months, a.kind, a.flex);
-    case "assignOffice": { const p = person(s, a.person), was = p?.office, r = assignOffice(s, a.person, a.office), o = s.offices.find((x) => x.id === a.office); if (p && o && p.office === o.id && was !== o.id) logCareer(s, p, "office", `Moved to ${o.name}, ${cityById(o.city).l}`); return r; }
-    case "makeHQ": { const o = s.offices.find((x) => x.id === a.id); if (!o) return ""; if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: o.name, who: o.sublet.who }); // people without a set office sat at the old HQ: they stay there (moving the title doesn't move desks)
+    case "assignOffice": { const p = person(s, a.person), was = p?.office, r = assignOffice(s, a.person, a.office), o = s.offices.find((x) => x.id === a.office); if (p && o && p.office === o.id && was !== o.id) logCareer(s, p, "office", `Moved to ${officeName(o)}, ${cityById(o.city).l}`); return r; }
+    case "makeHQ": { const o = s.offices.find((x) => x.id === a.id); if (!o) return ""; if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who }); // people without a set office sat at the old HQ: they stay there (moving the title doesn't move desks)
       for (const p of s.people) if (!p.office && s.hq && s.offices.some((x) => x.id === s.hq)) p.office = s.hq;
       s.hq = a.id; o.letting = undefined; syncLayout(s); return tr("Headquarters moved."); }
     case "endSublet": return endSublet(s, a.id);
@@ -256,6 +258,7 @@ function run(s: GameState, a: Action): string {
       const ds = dutiesFromName(name); if (ds.length && !(ds.length === 1 && ds[0] === "build")) { setTeamDuties(s, id, ds); return tr("{{name}} is responsible for {{v1}}. Change it on the team's card.", { name, v1: ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") }); } return ""; }
     case "setClauses": return setClauses(s, a);
     case "ipClaim": return ipClaim(s, a.name, a.amt, a.fight);
+    case "nameOffice": return nameOffice(s, a.id, a.name);
     case "renameTeam": { const t = s.teams.find((x) => x.id === a.id); if (t && a.name.trim()) { t.name = a.name.trim().slice(0, 30); t.userNamed = true; } return ""; }
     case "deleteTeam": { const t = s.teams.find((x) => x.id === a.id); if (!t) return ""; if (t.members.length) return tr("Move everyone out first."); s.teams = s.teams.filter((x) => x !== t);
       // open roles for that team go to the first team, so a new hire never lands nowhere

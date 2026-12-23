@@ -1,3 +1,4 @@
+import { officeName } from "../../engine/offices";
 import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { openPerson } from "../face";
@@ -25,13 +26,15 @@ import { dispatch } from "../store";
 
 const flagOf = (city: string) => <Flag cc={cityById(city).cc} />;
 
-function Mine({ s, o }: { s: GameState; o: Office }) {
+export function Mine({ s, o }: { s: GameState; o: Office }) {
   const [armed, setArmed] = useState(false);
   const ppl = occupants(s, o), cap = officeCap(s, o), used = desksUsed(s, o), nH = ppl.filter((p) => p.mode === "hybrid").length, nR = ppl.filter((p) => p.mode === "remote").length, reno = o.renoUntil && s.day < o.renoUntil;
   const others = s.people.filter((p) => !ppl.includes(p));
   return <article className="card stack" style={{ gap: 10 }}>
     <div className="row between" style={{ alignItems: "flex-start" }}>
-      <div className="row" style={{ gap: 12, alignItems: "flex-start" }}><OfficePic kind={o.kind} desks={o.desks} cond={o.cond} seed={o.id} size={58} /><div><div className="eyebrow">{flagOf(o.city)} {cityById(o.city).l} · {o.kind === "cowork" ? "coworking" : o.own ? "owned" : "rented"}{s.hq === o.id ? tr(" · HQ") : ""}</div><h3>{o.name}</h3></div></div>
+      <div className="row" style={{ gap: 12, alignItems: "flex-start" }}><OfficePic kind={o.kind} desks={o.desks} cond={o.cond} seed={o.id} size={58} /><div><div className="eyebrow">{flagOf(o.city)} {cityById(o.city).l} · {o.kind === "cowork" ? "coworking" : o.own ? "owned" : "rented"}{s.hq === o.id ? tr(" · HQ") : ""}</div>
+        <h3><input key={o.id + ":" + (o.label ?? "")} type="text" aria-label={tr("Name of {{name}}", { name: o.name })} defaultValue={officeName(o)} placeholder={o.name} maxLength={40} onBlur={(e) => { if (e.target.value.trim() !== officeName(o)) dispatch({ t: "nameOffice", id: o.id, name: e.target.value }); }} style={{ font: "inherit", fontWeight: 700, borderColor: "transparent", background: "none", padding: 0, width: "100%", maxWidth: 320 }} /></h3>
+        {o.label && <div className="tiny mute">{o.name}</div>}</div></div>
       <div className="stack" style={{ gap: 2, alignItems: "flex-end" }}><b className="num">{fmt$(officeMonthly(s, o) - (o.sublet?.rent ?? 0))}/mo</b><span className="dim tiny">total{ppl.length ? tr(" · {{v0}} per person", { v0: fmt$((officeMonthly(s, o) - (o.sublet?.rent ?? 0)) / ppl.length) }) : ""}</span></div>
     </div>
     <div className="row" style={{ gap: 6 }}>
@@ -62,7 +65,7 @@ function Mine({ s, o }: { s: GameState; o: Office }) {
       {o.kind === "cowork" && <><button className="btn sm" onClick={() => dispatch({ t: "setDesks", id: o.id, n: o.desks - 1 })} disabled={o.desks <= Math.max(1, Math.ceil(used))}>{tr("− desk")}</button><button className="btn sm" onClick={() => dispatch({ t: "setDesks", id: o.id, n: o.desks + 1 })} disabled={o.desks >= (o.maxDesks ?? 12)} title={tr("{{v0}} desks: {{v1}} a month", { v0: o.desks + 1, v1: fmt$((o.desks + 1) * o.rent) })}>{tr("+ desk · {{v0}} → {{v1}}/mo", { v0: fmt$(o.rent), v1: fmt$((o.desks + 1) * o.rent) })}</button></>}
       {o.kind === "office" && (Object.keys(RENO) as (keyof typeof RENO)[]).map((k) => <button key={k} className="btn sm" disabled={!!reno || o.cond >= RENO[k].to || s.cash < renoCost(s, o, k) || (!o.own && k === "full")} title={tr("{{l}}. {{days}} days with half the desks.{{v2}}", { l: RENO[k].l, days: RENO[k].days, v2: !o.own && k === "full" ? tr(" Needs the landlord: only for owned offices.") : "" })} onClick={() => dispatch({ t: "renovate", id: o.id, k })}>{k === "light" ? tr("Refresh") : tr("Renovate")} · {fmtK(renoCost(s, o, k))}</button>)}
       {s.hq !== o.id && <button className="btn sm" onClick={() => dispatch({ t: "makeHQ", id: o.id })}>{tr("Make HQ")}</button>}
-      {others.length > 0 && used < cap && <select aria-label={tr("Move someone to {{name}}", { name: o.name })} value="" onChange={(e) => e.target.value && dispatch({ t: "assignOffice", person: e.target.value, office: o.id })} style={{ width: "auto" }}><option value="">{tr("Move someone here…")}</option>{others.map((p) => { const away = p.founder && o.city !== homeCity(s); return <option key={p.id} value={p.id} disabled={away}>{p.founder ? (away ? tr("You: you live in {{l}}; get a home in {{v1}} first (Personal → Home)", { l: cityById(homeCity(s)).l, v1: cityById(o.city).l }) : tr("You")) : p.name}</option>; })}</select>}
+      {others.length > 0 && used < cap && <select aria-label={tr("Move someone to {{name}}", { name: officeName(o) })} value="" onChange={(e) => e.target.value && dispatch({ t: "assignOffice", person: e.target.value, office: o.id })} style={{ width: "auto" }}><option value="">{tr("Move someone here…")}</option>{others.map((p) => { const away = p.founder && o.city !== homeCity(s); return <option key={p.id} value={p.id} disabled={away}>{p.founder ? (away ? tr("You: you live in {{l}}; get a home in {{v1}} first (Personal → Home)", { l: cityById(homeCity(s)).l, v1: cityById(o.city).l }) : tr("You")) : p.name}</option>; })}</select>}
       <button className={"btn sm" + (armed ? " primary" : " ghost")} onClick={() => { if (armed) { dispatch({ t: "leaveOffice", id: o.id }); setArmed(false); } else setArmed(true); }}>{armed ? (o.own ? tr("Sell · {{v0}} net", { v0: fmtK(o.value * 0.95 - (o.loan?.bal ?? 0)) }) : tr("Confirm{{v0}}", { v0: o.deposit ? tr(" · {{v0}} back", { v0: fmt$(o.deposit) }) : "" })) : o.own ? tr("Sell") : tr("Leave")}</button>
     </div>
   </article>;
@@ -119,7 +122,7 @@ export function Offices({ s }: { s: GameState }) {
         <div className="seg" role="group" aria-label={tr("Type")}>{([["all", tr("All")], ["office", tr("Offices")], ["cowork", tr("Coworking")]] as const).map(([k, l]) => <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
         <label className="row small" style={{ gap: 6 }}><span className="mute">{tr("Buying: down")}</span><input type="range" min={40} max={100} step={10} value={down} onChange={(e) => setDown(+e.target.value)} style={{ width: 110 }} /><b className="num">{down}%</b></label>
         <div className="seg" role="group" aria-label={tr("Loan term")} style={down >= 100 ? { opacity: 0.4 } : undefined}>{[5, 10, 15, 20].map((y) => <button key={y} aria-pressed={years === y} onClick={() => setYears(y)}>{y}y</button>)}</div>
-        <span className="dim tiny">{tr("{{v0}} · banks lend up to 60% for commercial property", { v0: h ? tr("HQ: {{name}}", { name: h.name }) : tr("No office yet") })}</span>
+        <span className="dim tiny">{tr("{{v0}} · banks lend up to 60% for commercial property", { v0: h ? tr("HQ: {{name}}", { name: officeName(h) }) : tr("No office yet") })}</span>
       </div>
       <MarketViews cur={mv} set={setMv} hot={hotN} />
       {cc !== "all" && <div className="row small" style={{ gap: 8 }}><button className="btn sm" onClick={() => dispatch({ t: "browseListings", cc, city: city !== "all" ? city : undefined, kind: kind !== "all" ? kind : undefined })}>{tr("Search the listings in {{v0}} (free)", { v0: placeLabel(pl) })}</button><span className="dim tiny">{tr("Or hire an estate agent below to search to your brief.")}</span></div>}
@@ -159,7 +162,7 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
   const a = ask || mk, wk = letWaitWeeks(s, o, a), cost = officeMonthly(s, o), adv = suggestAsk(s, o, mk, (x) => letWaitWeeks(s, o, x));
   if (!open) return <div className="row small" style={{ gap: 8 }}><button className="btn sm" onClick={() => setOpen(true)}>{tr("Rent it out…")}</button><span className="dim tiny">{why || tr("Market rent ≈ {{v0}}/month for {{m2}} m² ({{v2}})", { v0: fmt$(mk), m2: o.m2, v2: condOf(o.cond).l.toLowerCase() })}</span></div>;
   return <div className="stack small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 8, padding: 10 }}>
-    <div className="row between"><b>{tr("Rent out {{name}}", { name: o.name })}</b><button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Close")}</button></div>
+    <div className="row between"><b>{tr("Rent out {{name}}", { name: officeName(o) })}</b><button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Close")}</button></div>
     {why ? <span className="warn">{why}</span> : <>
       <div className="row" style={{ gap: 8 }}><span className="mute">{tr("Asking rent")}</span><input type="number" step={50} value={a} onChange={(e) => setAsk(+e.target.value)} style={{ width: 110 }} aria-label={tr("Asking rent per month")} />
         <span className="dim">{tr("market ≈ {{v0}} · {{v1}} · expect ≈ {{v2}} weeks", { v0: fmt$(mk), v1: a > mk * 1.1 ? tr("above market") : a < mk * 0.92 ? tr("below market") : tr("at market"), v2: wk < 2 ? "1–2" : Math.round(wk) })}</span></div>
@@ -182,7 +185,7 @@ function OfficeList({ s }: { s: GameState }) {
       <tbody>{s.offices.map((x) => { const cap = officeCap(s, x), used = desksUsed(s, x), ppl = occupants(s, x), net = officeMonthly(s, x) - (x.sublet?.rent ?? 0);
         const st = x.sublet?.whole ? <Pill k="good">{tr("Let to {{who}}", { who: x.sublet.who })}</Pill> : x.letting ? <Pill k="info">{tr("For rent · {{v0}}", { v0: fmt$(x.letting.ask) })}</Pill> : x.renoUntil && s.day < x.renoUntil ? <Pill k="warn">{tr("Renovating")}</Pill> : x.sublet ? <Pill>{tr("{{desks}} desks sublet to {{who}}", { desks: x.sublet.desks, who: x.sublet.who })}</Pill> : used > cap ? <Pill k="bad">{tr("Over capacity")}</Pill> : null;
         return <tr key={x.id} style={{ cursor: "pointer" }} tabIndex={0} onClick={() => setOpen(x.id)} onKeyDown={(e) => e.key === "Enter" && setOpen(x.id)}>
-          <td><b>{x.name}</b><div className="dim tiny"><Flag cc={cityById(x.city).cc} /> {cityById(x.city).l}{s.hq === x.id ? tr(" · HQ") : ""}</div></td>
+          <td><b>{officeName(x)}</b><div className="dim tiny">{x.label ? <>{x.name} · </> : null}<Flag cc={cityById(x.city).cc} /> {cityById(x.city).l}{s.hq === x.id ? tr(" · HQ") : ""}</div></td>
           <td className="small">{x.kind === "cowork" ? tr("Coworking") : x.own ? tr("Owned") : tr("Rented")}{x.loan ? tr(" · mortgage") : ""}</td>
           <td className={"r num " + (used > cap ? "bad" : "")} title={tr("{{length}} on-site × 1 + {{v1}} hybrid × ½", { length: ppl.filter((p) => (p.mode ?? "onsite") === "onsite").length, v1: ppl.filter((p) => p.mode === "hybrid").length })}>{x.sublet?.whole ? <span className="dim">let</span> : `${+used.toFixed(1)}/${cap}`}</td>
           <td className="r"><div className="row" style={{ gap: 2, justifyContent: "flex-end", flexWrap: "nowrap" }}>{ppl.slice(0, 6).map((p) => <Av key={p.id} p={p} />)}{ppl.length > 6 && <span className="dim small">+{ppl.length - 6}</span>}{!ppl.length && <span className="dim">—</span>}</div></td>
@@ -190,7 +193,7 @@ function OfficeList({ s }: { s: GameState }) {
           <td className={"r num " + (net < 0 ? "good" : "")}>{net < 0 ? "+" : ""}{fmt$(Math.abs(net))}</td>
           <td className="small">{st ?? <span className="dim">—</span>}</td>
         </tr>; })}</tbody></SortableTable><p className="dim tiny" style={{ padding: "6px 12px", margin: 0 }}>{tr("Desks used: on-site people take a desk, hybrid people half a desk (they share), remote people none. So 9 on-site and 1 hybrid show as 9.5.")}</p></div>
-    {o && <CardModal title={o.name} close={() => setOpen("")}><Mine s={s} o={o} /></CardModal>}
+    {o && <CardModal title={officeName(o)} close={() => setOpen("")}><Mine s={s} o={o} /></CardModal>}
   </>;
 }
 
@@ -203,8 +206,8 @@ function MoveAll({ s, o }: { s: GameState; o: Office }) {
   if (!open) return <div className="row small" style={{ gap: 8 }}><button className="btn sm" onClick={() => { setOpen(true); setTo(others[0].id); }}>{tr("Move everyone to another office…")}</button><span className="dim tiny">{tr("{{n}} {{v1}} here · {{length}} other office{{v3}} in {{v4}}", { n, v1: n === 1 ? "person" : "people", length: others.length, v3: others.length > 1 ? "s" : "", v4: CNAME[cc] ?? cc })}</span></div>;
   const pl = movePlan(s, o.id, to), mv = pl?.rows.filter((r) => r.kind === "move") ?? [], cost = mv.reduce((t, r) => t + r.cost, 0), raise = mv.reduce((t, r) => t + r.sal - r.p.salary, 0);
   return <div className="stack small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 8, padding: 10 }}>
-    <div className="row between"><b>{tr("Move everyone from {{name}}", { name: o.name })}</b><button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Close")}</button></div>
-    <div className="row" style={{ gap: 8 }}><span className="mute">{tr("To")}</span><select value={to} onChange={(e) => setTo(e.target.value)} aria-label={tr("Target office")} style={{ width: "auto" }}>{others.map((x) => <option key={x.id} value={x.id}>{tr("{{name}} · {{l}} · {{v2}} desks free", { name: x.name, l: cityById(x.city).l, v2: Math.max(0, Math.floor(officeCap(s, x) - desksUsed(s, x))) })}</option>)}</select></div>
+    <div className="row between"><b>{tr("Move everyone from {{name}}", { name: officeName(o) })}</b><button className="btn sm ghost" onClick={() => setOpen(false)}>{tr("Close")}</button></div>
+    <div className="row" style={{ gap: 8 }}><span className="mute">{tr("To")}</span><select value={to} onChange={(e) => setTo(e.target.value)} aria-label={tr("Target office")} style={{ width: "auto" }}>{others.map((x) => <option key={x.id} value={x.id}>{tr("{{name}} · {{l}} · {{v2}} desks free", { name: officeName(x), l: cityById(x.city).l, v2: Math.max(0, Math.floor(officeCap(s, x) - desksUsed(s, x))) })}</option>)}</select></div>
     {pl && <>
       <span>{tr("{{length}} change desks{{v1}}{{v2}}{{v3}}.", { length: pl.rows.filter((r) => r.kind === "desk").length, v1: pl.b.city === o.city ? tr(" (same city)") : "", v2: mv.length ? tr(" · {{length}} must relocate to {{l}}: each gets an offer at their fair moving salary and may say no", { length: mv.length, l: cityById(pl.b.city).l }) : "", v3: pl.rows.some((r) => r.kind === "founder") ? tr(" · you need a home in {{l}} to come too", { l: cityById(pl.b.city).l }) : "" })}</span>
       {mv.length > 0 && <span className="mute">{tr("Relocation packages ≈ {{v0}} upfront{{v1}}.", { v0: fmt$(cost), v1: raise > 0 ? tr(", salaries +{{v0}}/month for those who accept", { v0: fmt$(raise) }) : "" })}</span>}

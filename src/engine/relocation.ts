@@ -1,3 +1,4 @@
+import { officeName } from "./offices";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
@@ -70,8 +71,8 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
   if (!needsMove(s, p, oid)) return "";
   if (permitFor(s, p.id)) return tr("{{v0}} is already waiting for a work permit.", { v0: firstName(p) });
   if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
-  if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: o.name, who: o.sublet.who });
-  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode)) return tr("{{name}} is full.", { name: o.name });
+  if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who });
+  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode)) return tr("{{name}} is full.", { name: officeName(o) });
   { const cc = cityById(o.city).cc; if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false)) return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", { v0: CNAME[cc] ?? cc, v1: firstName(p) }); } // [M123]
   const cost = relocCost(s, p, oid, salary);
   if (s.cash < cost) return tr("A relocation costs {{v0}}: not enough in the business account.", { v0: fmt$(cost) });

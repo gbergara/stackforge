@@ -1,3 +1,4 @@
+import { officeName } from "./offices";
 import { homeCc } from "./data/offices";
 import { WORLD } from "./data/world";
 // [M79] The job market for software people, by country. Two parts:
@@ -173,6 +174,6 @@ export function hireCost(s: GameState, role: string, lvl: number, ssOf: (cc: str
   return WAGE_COUNTRIES.map((cc) => {
     const office = s.offices.find((o) => cityById(o.city).cc === cc), where = office ? { city: office.city } : { cc };
     const pay = marketRole(s, where, role, lvl), ss = ssOf(cc, !!office || cc === home);
-    return { cc, pay, ss, total: Math.round(pay * (1 + ss)), how: office ? `employee at ${office.name}` : cc === home && !s.offices.length ? "employee" : "remote contractor", heat: heat(s, cc) };
+    return { cc, pay, ss, total: Math.round(pay * (1 + ss)), how: office ? `employee at ${officeName(office)}` : cc === home && !s.offices.length ? "employee" : "remote contractor", heat: heat(s, cc) };
   }).sort((a, b) => a.total - b.total);
 }

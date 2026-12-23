@@ -1,3 +1,4 @@
+import { officeName } from "./offices";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { WORLD_CITIES } from "./data/world";
@@ -71,6 +72,6 @@ export function afterMove(s: GameState) {
   const o = officeNearHome(s);
   if (!o) { if (me.mode !== "remote") { me.mode = "remote"; s.meAutoRemote = true; feed(s, "", feedMsg("You work remotely now"), feedMsg("There's no office of yours in {{l}}, so you work from home.", { l: cityById(homeCity(s)).l })); } return ""; }
   me.office = o.id;
-  if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) { me.mode = "onsite"; s.meAutoRemote = false; return tr(" You work at {{name}} again.", { name: o.name }); }
-  return me.mode === "remote" ? tr(" {{name}} is close: you can work there again (your card → Manage → On-site).", { name: o.name }) : "";
+  if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) { me.mode = "onsite"; s.meAutoRemote = false; return tr(" You work at {{name}} again.", { name: officeName(o) }); }
+  return me.mode === "remote" ? tr(" {{name}} is close: you can work there again (your card → Manage → On-site).", { name: officeName(o) }) : "";
 }

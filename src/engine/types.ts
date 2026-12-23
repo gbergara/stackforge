@@ -22,7 +22,7 @@ export interface Allocation { target: TargetRef; share: number;
 /** One slice of a person's working day, recomputed every tick. */
 export interface Activity { detail?: import("./activity").ActivityDetail; target: TargetRef | null; label: string; task?: TaskKind; tech?: string | null; share: number; output?: number; w?: Sk }
 
-export interface Office { idleSince?: number; idleAsked?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; maxDesks?: number; cond: number; own: boolean; rent: number; value: number; deposit: number; since: number;
+export interface Office { /** [#75] the player's own name for it ("Acme HQ Kraków"); unset = the listing name */ label?: string; idleSince?: number; idleAsked?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; maxDesks?: number; cond: number; own: boolean; rent: number; value: number; deposit: number; since: number;
   loan: { bal: number; rate: number; pay: number; left: number; months: number } | null; renoUntil?: number; sublet?: { who: string; desks: number; rent: number; until: number; whole?: boolean; kind?: string; since?: number; /** [M110] month to month while the office is listed: leaves when a long-term tenant signs */ flex?: boolean };
   /** [M90] listed for rent as a whole: asking rent and since when */
   letting?: { ask: number; since: number };

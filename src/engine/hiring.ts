@@ -1,3 +1,4 @@
+import { officeName } from "./offices";
 import { ncPenalty, signClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { hireNeed, startPermit, type RouteOffer } from "./permits";
@@ -100,7 +101,7 @@ export function postJob(s: GameState, o: { /** openings (1–20) */ count?: numb
   if (o.from && o.remote === "onsite") o = { ...o, from: undefined };
   // [M88] on-site and hybrid posts hire for a given office (its city's people and pay); remote posts don't need one
   if (o.remote === "remote" || !s.offices.some((x) => x.id === (o.office ?? s.hq))) o = { ...o, office: o.remote === "remote" ? undefined : o.office };
-  else { const of = s.offices.find((x) => x.id === (o.office ?? s.hq))!; if (of.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: of.name, who: of.sublet.who }); }
+  else { const of = s.offices.find((x) => x.id === (o.office ?? s.hq))!; if (of.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(of), who: of.sublet.who }); }
   // [M119] an on-site or hybrid post needs a free desk in its office (people there + posts already hiring for it)
   if (o.remote !== "remote" && s.offices.length) {
     const want = s.offices.find((x) => x.id === (o.office ?? s.hq)), room = officesWithRoom(s, o.remote);

@@ -1,3 +1,4 @@
+import { officeName } from "./offices";
 import { clausesOnExit } from "./clauses";
 import { feedMsg } from "../i18n/messages";
 import { activity, activityLabel } from "./activity";
@@ -590,7 +591,7 @@ export function workPlace(s: GameState, p: Person): { cc: string; l: string; mod
   }
   const o = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq)!;
   const c = cityById(o.city);
-  return { cc: c.cc, l: `${mode === "hybrid" ? "Hybrid · " : ""}${o.name}, ${c.l}`, mode };
+  return { cc: c.cc, l: `${mode === "hybrid" ? "Hybrid · " : ""}${officeName(o)}, ${c.l}`, mode };
 }
 
 setPerf(perfOf);

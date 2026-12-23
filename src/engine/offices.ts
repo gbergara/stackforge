@@ -62,6 +62,15 @@ export function seatFor(s: GameState, mode: string | undefined, want?: string): 
   const pref = [s.offices.find((o) => o.id === want), hq(s), ...s.offices].filter((o): o is Office => !!o);
   return (pref.find(fits) ?? pref[0])?.id;
 }
+/** [#75] An office's name: the player's own if they gave one, else the listing's ("150 m² office floor, Stare Miasto"). */
+export const officeName = (o: { name: string; label?: string }) => o.label || o.name;
+/** [#75] Name an office; an empty name goes back to the listing's. */
+export function nameOffice(s: GameState, id: string, label: string): string {
+  const o = s.offices.find((x) => x.id === id); if (!o) return "";
+  const v = label.trim().slice(0, 40);
+  o.label = v && v !== o.name ? v : undefined;
+  return "";
+}
 export const hq = (s: GameState) => s.offices.find((o) => o.id === s.hq) ?? s.offices[0];
 /** Founder works from home until there's an office. */
 export const capacityAll = (s: GameState) => (s.offices.length ? s.offices.reduce((a, o) => a + officeCap(s, o), 0) : 1);

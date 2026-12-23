@@ -1,3 +1,4 @@
+import { officeName } from "../../engine/offices";
 import { tr } from "../../i18n";
 import { CV, JobsForYou } from "./Work";
 import { AgentDesk } from "../agents";
@@ -245,7 +246,7 @@ function Market({ s }: { s: GameState }) {
         <div className="row" style={{ gap: 12, alignItems: "flex-start" }}><Art type={l.type} small cond={l.cond} m2={l.m2} seed={l.id} />
           <div className="stack" style={{ gap: 2, flex: 1 }}><b>{title(listingLabel(l))}{l.via ? <> <Pill k="info">via {agencyById(l.via)?.name}</Pill></> : null}{l.hot ? <> <Pill k="warn">{tr("🔥 {{v0}}% under market · {{v1}}d left", { v0: Math.round(l.hot * 100), v1: Math.max(1, l.expires - s.day) })}</Pill></> : null}</b>
             <span className="small mute">{place(l.city)} · <Pill k={l.cond >= 75 ? "good" : l.cond < 50 ? "warn" : ""}>{condLabel(l.cond)}</Pill> {" "}{tr("· morale {{v0}}{{mor}} if you live there", { v0: mor >= 0 ? "+" : "", mor })}</span>
-            {s.offices.length > 0 && <span className={"tiny " + (off ? "good" : "warn")}>{off ? tr("{{name}} is here: on-site or hybrid", { name: off.name }) : tr("No office of yours here: you'd work remote")}</span>}</div></div>
+            {s.offices.length > 0 && <span className={"tiny " + (off ? "good" : "warn")}>{off ? tr("{{name}} is here: on-site or hybrid", { name: officeName(off) }) : tr("No office of yours here: you'd work remote")}</span>}</div></div>
         {(() => { const base = l.sale ? priceOf(s, l.type) * (l.m2 / (h.m2 || 1)) * cityPriceF(l.city) : rentOf(s, l.type) * (l.m2 / (h.m2 || 1)) * cityRentF(l.city), cur = l.sale ? (m?.price ?? 0) : rent, r = cur / Math.max(1, base);
           return <StatBars compact stats={[
             { l: l.sale ? tr("Price") : tr("Rent"), v: scale(r, 0.6, 1.6), txt: (() => { const k = Math.round((r - 1) * 100); return tr("{{p}} vs city", { p: k === 0 ? "±0%" : `${k < 0 ? "−" : "+"}${Math.abs(k)}%` }); })(), good: false, tip: tr("Against the city average for this size (neighbourhood and condition explain the rest)") },
