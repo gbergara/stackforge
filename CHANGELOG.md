@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.28.0](https://github.com/gbergara/stackforge/compare/v0.27.2...v0.28.0) (2026-12-23)
+
+### ✨ Features
+
+* **countries:** a Countries screen with every country's rules, prices and pay (fixes [#78](https://github.com/gbergara/stackforge/issues/78)) ([507ab97](https://github.com/gbergara/stackforge/commit/507ab97fc60808a173fb4e6ff80beff6e8cb8ae6))
+
 ## [0.27.2](https://github.com/gbergara/stackforge/compare/v0.27.1...v0.27.2) (2026-12-23)
 
 ### 🐛 Fixes
