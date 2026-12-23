@@ -187,8 +187,8 @@ export function wageTick(s: GameState) {
     dt = 7 / 365,
     d = Math.log(Math.max(0.3, demand(s)));
   for (const cc of WAGE_COUNTRIES) {
-    // tighter tech labour markets in richer, more open ones follow the global tech cycle more closely
-    const target = WAGE_OU.kappa * d * (cc === "ES" ? 1 : 0.8),
+    // [#91] every country loads on the same global tech cycle (no Spain-only weight)
+    const target = WAGE_OU.kappa * d,
       x = w.x[cc] ?? target;
     w.x[cc] = x + WAGE_OU.theta * (target - x) * dt + WAGE_OU.sigma * Math.sqrt(dt) * r.gauss();
   }
@@ -263,7 +263,7 @@ function erf(x: number) {
 export function forecast(s: GameState, cc: string, months: number) {
   const t = months / 12,
     w = s.wages?.x[cc] ?? 0,
-    tg = WAGE_OU.kappa * Math.log(Math.max(0.3, demand(s))) * (cc === "ES" ? 1 : 0.8);
+    tg = WAGE_OU.kappa * Math.log(Math.max(0.3, demand(s)));
   const m = tg + (w - tg) * Math.exp(-WAGE_OU.theta * t),
     v = (WAGE_OU.sigma ** 2 * (1 - Math.exp(-2 * WAGE_OU.theta * t))) / (2 * WAGE_OU.theta);
   const dt = dateOf(s),
@@ -275,7 +275,7 @@ export function forecast(s: GameState, cc: string, months: number) {
 }
 /** How tight the market is now: the cycle above (hot) or below (cool) its normal level. */
 export function heat(s: GameState, cc: string): { v: number; l: string; k: "bad" | "warn" | "good" | "" } {
-  const tg = WAGE_OU.kappa * Math.log(Math.max(0.3, demand(s))) * (cc === "ES" ? 1 : 0.8),
+  const tg = WAGE_OU.kappa * Math.log(Math.max(0.3, demand(s))),
     x = s.wages?.x[cc] ?? tg,
     v = x; // log level vs normal (0)
   return v > 0.05

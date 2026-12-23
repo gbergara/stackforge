@@ -804,7 +804,7 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "Job market by country",
     drives: "Market pay everywhere: asking salaries, pay vs market, morale, resignations",
-    f: "market pay = Spanish pay for the level and year × country path × city factor × cycle\ncountry path: dev pay relative to Spain, interpolated between yearly anchors (convergence in Poland, Estonia, Romania; currency crashes: Argentina 2002, the pound 2008 and 2016, the zloty 2009, the hryvnia 2014–15, the real 2015)\ncycle (log): Ornstein–Uhlenbeck, weekly: dx = θ·(target − x)·dt + σ·√dt·ε, θ = 1.2/yr, σ = 0.05/√yr\ntarget = 0.18 × ln(tech demand) (0.8× outside Spain): booms raise pay, busts lower it\nyour position: compa-ratio = salary ÷ local market; morale moves 4 points per 10% over or under",
+    f: "market pay = Spanish pay for the level and year × country path × city factor × cycle\ncountry path: dev pay relative to Spain, interpolated between yearly anchors (convergence in Poland, Estonia, Romania; currency crashes: Argentina 2002, the pound 2008 and 2016, the zloty 2009, the hryvnia 2014–15, the real 2015)\ncycle (log): Ornstein–Uhlenbeck, weekly: dx = θ·(target − x)·dt + σ·√dt·ε, θ = 1.2/yr, σ = 0.05/√yr\ntarget = 0.18 × ln(tech demand), the same in every country (#91): booms raise pay, busts lower it\nyour position: compa-ratio = salary ÷ local market; morale moves 4 points per 10% over or under",
     p: [],
     ref: "Uhlenbeck, G. E. & Ornstein, L. S. (1930). On the theory of the Brownian motion. Phys. Rev. 36. Blanchflower, D. & Oswald, A. (1994). The Wage Curve. MIT Press. Anchors approximate Eurostat/OECD ICT earnings at ECB exchange rates.",
   },
