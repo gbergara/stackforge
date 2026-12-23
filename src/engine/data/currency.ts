@@ -6,7 +6,8 @@
 // changeover, so a country shows its old currency until then. Pegs: CFA francs (655.957 per euro), Comoros (491.96),
 // Cape Verde (110.265), Bulgaria's lev (1.95583 since its 1997 currency board), Bosnia's mark (1.95583), Denmark (ERM II),
 // Gulf and Hong Kong dollar pegs to the US dollar. Rates between anchor years are interpolated geometrically, so years
-// without an anchor are approximate. Countries not listed show euros only. Redenominated currencies (Romania 2005,
+// without an anchor are approximate; the devaluations of 1997–2003 (Romania, Turkey, Russia, Ukraine) have a yearly anchor
+// each (#97), from the IMF's yearly average dollar rates × the ECU's or euro's dollar rate. Countries not listed show euros only. Redenominated currencies (Romania 2005,
 // Turkey 2005, Russia 1998, Ghana 2007) are shown in the new unit throughout.
 import { flatEurozone } from "./currencyEuro";
 
@@ -104,7 +105,7 @@ export const CURRENCIES: Record<string, Cur> = {
     sym: "lei",
     after: true,
     rate: r(
-      "1996:0.4 1999:1.63 2000:1.99 2002:3.13 2004:4.05 2005:3.62 2007:3.34 2009:4.24 2012:4.46 2015:4.45 2018:4.65 2020:4.84 2024:4.97",
+      "1996:0.392 1997:0.813 1998:0.995 1999:1.63 2000:1.99 2001:2.6 2002:3.13 2003:3.76 2004:4.05 2005:3.62 2007:3.34 2009:4.24 2012:4.46 2015:4.45 2018:4.65 2020:4.84 2024:4.97",
     ),
   },
   BG: { code: "BGN", sym: "лв", after: true, rate: r("1996:0.2 1997:1.95583") },
@@ -118,7 +119,7 @@ export const CURRENCIES: Record<string, Cur> = {
     sym: "₴",
     after: true,
     rate: r(
-      "1996:2.3 1999:4.5 2000:5.0 2003:6.0 2005:6.4 2008:7.7 2009:11.2 2012:10.3 2013:10.8 2014:15.7 2015:24.2 2016:28.3 2018:32.1 2020:30.8 2021:32.3 2022:33.98 2023:39.6 2024:43.5",
+      "1996:2.32 1997:2.11 1998:2.75 1999:4.4 2000:5.0 2003:6.0 2005:6.4 2008:7.7 2009:11.2 2012:10.3 2013:10.8 2014:15.7 2015:24.2 2016:28.3 2018:32.1 2020:30.8 2021:32.3 2022:33.98 2023:39.6 2024:43.5",
     ),
   },
   RU: {
@@ -126,14 +127,14 @@ export const CURRENCIES: Record<string, Cur> = {
     sym: "₽",
     after: true,
     rate: r(
-      "1996:6.5 1998:10.3 1999:26.3 2000:25.9 2005:35.2 2008:36.4 2009:44.1 2012:39.9 2014:51 2015:68 2018:74 2020:82.7 2022:72.5 2023:92.4 2024:100.3",
+      "1996:6.5 1997:6.56 1998:10.3 1999:26.3 2000:25.9 2002:29.7 2003:34.7 2005:35.2 2008:36.4 2009:44.1 2012:39.9 2014:51 2015:68 2018:74 2020:82.7 2022:72.5 2023:92.4 2024:100.3",
     ),
   },
   TR: {
     code: "TRY",
     sym: "₺",
     rate: r(
-      "1996:0.1 1999:0.45 2001:1.1 2003:1.69 2005:1.67 2008:1.91 2010:2.0 2013:2.53 2015:3.03 2018:5.71 2020:8.05 2021:10.5 2022:17.4 2023:25.8 2024:35.6",
+      "1996:0.103 1997:0.172 1998:0.292 1999:0.447 2000:0.578 2001:1.1 2002:1.43 2003:1.69 2004:1.78 2005:1.67 2008:1.91 2010:2.0 2013:2.53 2015:3.03 2018:5.71 2020:8.05 2021:10.5 2022:17.4 2023:25.8 2024:35.6",
     ),
   },
   IL: {
