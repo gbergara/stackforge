@@ -2686,22 +2686,25 @@ select.selsm {
 
 /* [M137] landing page */
 .landing {
-  min-height: 100%;
+  height: 100%;
+  box-sizing: border-box;
   display: grid;
-  place-items: center;
-  padding: 24px;
+  /* [#87] pickers, card, footer in the page flow: on a short window the page scrolls instead of overlapping */
+  grid-template-rows: auto 1fr auto;
+  justify-items: center;
+  gap: 16px;
+  padding: 14px 16px;
   background: radial-gradient(ellipse at 50% 0%, var(--acc-soft), transparent 60%), var(--bg);
   overflow: auto;
 }
 .landtop {
-  position: fixed;
-  top: 14px;
-  right: 16px;
+  justify-self: end;
   display: flex;
   gap: 10px;
   align-items: center;
 }
 .landcard {
+  align-self: center;
   width: min(460px, 100%);
   background: var(--panel);
   border: 1px solid var(--line);
@@ -2764,10 +2767,6 @@ select.selsm {
   color: var(--on);
 }
 .landfoot {
-  position: fixed;
-  bottom: 14px;
-  left: 0;
-  right: 0;
   text-align: center;
 }
 .landfoot a {
