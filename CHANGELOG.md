@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.17.3](https://github.com/gbergara/stackforge/compare/v0.17.2...v0.17.3) (2026-12-23)
+
+### 🐛 Fixes
+
+* **i18n:** translate activities and track work by kind (fixes [#10](https://github.com/gbergara/stackforge/issues/10)) ([d3a436a](https://github.com/gbergara/stackforge/commit/d3a436aa6945bae8a33652edecc3d4124e08199b))
+
 ## [0.17.2](https://github.com/gbergara/stackforge/compare/v0.17.1...v0.17.2) (2026-12-23)
 
 ### 🐛 Fixes
