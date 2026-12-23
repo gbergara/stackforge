@@ -7,7 +7,10 @@ import { fmtRev, rankAtRev, myRevenue, fmtRank } from "../../engine/ranking";
 import { Pill, openDeep } from "../kit";
 import { Flag } from "../face";
 
-const pc = (v: number) => `${v >= 0 ? "" : "−"}${Math.abs(Math.round(v * 100))}%`;
+function pc(v: number) {
+  const rounded = Math.round(v * 100);
+  return `${rounded < 0 ? "−" : ""}${Math.abs(rounded)}%`;
+}
 
 export function Acquire({ s }: { s: GameState }) {
   const deals = s.world?.deals ?? [], my = myRevenue(s).ttm;
