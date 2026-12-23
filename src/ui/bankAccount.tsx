@@ -10,9 +10,9 @@ import { BANK_COLOR } from "../engine/data/banks";
 import { accountNumber } from "../engine/bankAccount";
 import { homeCc } from "../engine/data/offices";
 import { pending, type Ptx } from "../engine/statement";
-import { label as propLabel, lets } from "../engine/property";
-import { HOMES } from "../engine/data/life";
 import { inkOn, Pill } from "./kit";
+import { myMortgages, type MyMortgage } from "../engine/mortgages";
+import { MortgagePay } from "./mortgagePay";
 
 const PAGE = 6;
 const sg = (v: number) => (Math.abs(v) < 0.5 ? fmt$(0) : (v >= 0 ? "+" : "−") + fmt$(Math.abs(v)));
@@ -55,6 +55,7 @@ export function BankHead({ s }: { s: GameState }) {
 /** your products at the bank: the account, home and property loans, a repayment plan, the overdraft */
 export function BankProducts({ s }: { s: GameState }) {
   const b = myBank(s),
+    mine = myMortgages(s).filter((m) => m.bank.id === b.id),
     rows: { l: string; sub: string; v: string; bad?: boolean }[] = [];
   rows.push({
     l: tr("Current account"),
@@ -62,30 +63,6 @@ export function BankProducts({ s }: { s: GameState }) {
     v: fmt$(s.savings),
     bad: s.savings < 0,
   });
-  const ml = s.home.loan;
-  if (ml)
-    rows.push({
-      l: tr("Mortgage · {{home}}", { home: (HOMES.find((h) => h.id === s.home.id)?.l ?? "").split(",")[0] }),
-      sub: tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
-        pay: fmt$(ml.pay),
-        r: (ml.rate * 100).toFixed(2),
-        left: ml.left,
-        all: ml.months,
-      }),
-      v: "−" + fmt$(ml.bal),
-    });
-  for (const p of lets(s))
-    if (p.loan)
-      rows.push({
-        l: tr("Buy-to-let mortgage · {{home}}", { home: propLabel(p) }),
-        sub: tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
-          pay: fmt$(p.loan.pay),
-          r: (p.loan.rate * 100).toFixed(2),
-          left: p.loan.left,
-          all: p.loan.months,
-        }),
-        v: "−" + fmt$(p.loan.bal),
-      });
   const plan = s.pdebt?.plan;
   if (plan)
     rows.push({
@@ -108,7 +85,62 @@ export function BankProducts({ s }: { s: GameState }) {
           <span className={"num" + (r.bad ? " bad" : "")}>{r.v}</span>
         </div>
       ))}
+      {mine.map((m) => (
+        <MortgageRow key={m.id} s={s} m={m} />
+      ))}
     </section>
+  );
+}
+/** [#111] a mortgage at its lender: what's left, and early repayment */
+function MortgageRow({ s, m }: { s: GameState; m: MyMortgage }) {
+  const L = m.loan;
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <div className="row between small">
+        <span className="stack" style={{ gap: 0 }}>
+          <b>{m.let ? tr("Buy-to-let mortgage · {{home}}", { home: tr(m.home) }) : tr("Mortgage · {{home}}", { home: tr(m.home) })}</b>
+          <span className="tiny mute">
+            {tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
+              pay: fmt$(L.pay),
+              r: (L.rate * 100).toFixed(2),
+              left: L.left,
+              all: L.months,
+            })}
+          </span>
+        </span>
+        <span className="num">−{fmt$(L.bal)}</span>
+      </div>
+      <details>
+        <summary className="small">{tr("Repay early")}</summary>
+        <MortgagePay s={s} m={m} />
+      </details>
+    </div>
+  );
+}
+/** [#111] mortgages at banks other than yours: one card per lender */
+export function OtherLenders({ s }: { s: GameState }) {
+  const mine = myBank(s).id,
+    by = new Map<string, MyMortgage[]>();
+  for (const m of myMortgages(s)) if (m.bank.id !== mine) by.set(m.bank.id, [...(by.get(m.bank.id) ?? []), m]);
+  return (
+    <>
+      {[...by.values()].map((ms) => (
+        <section
+          key={ms[0].bank.id}
+          className="card stack"
+          style={{ gap: 6 }}
+          aria-label={tr("Your products at {{bank}}", { bank: ms[0].bank.n })}
+        >
+          <div className="cardh row" style={{ gap: 8 }}>
+            <BankMark b={ms[0].bank} />
+            <h3>{tr("Your products at {{bank}}", { bank: ms[0].bank.n })}</h3>
+          </div>
+          {ms.map((m) => (
+            <MortgageRow key={m.id} s={s} m={m} />
+          ))}
+        </section>
+      ))}
+    </>
   );
 }
 

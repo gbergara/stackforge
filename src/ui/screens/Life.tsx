@@ -8,6 +8,8 @@ import { CarPic, HomePic } from "../pics";
 import { StatBars, scale } from "../statbars";
 import { agencyById } from "../../engine/agents";
 import { buyBlock, buyCheck } from "../../engine/buyRules";
+import { myMortgages } from "../../engine/mortgages";
+import { MortgagePay } from "../mortgagePay";
 import { moveBlock } from "../../engine/residence";
 import { PlacePicker, inPlace, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
@@ -17,7 +19,7 @@ import { homeValue } from "../../engine/valuation";
 import { openDeep, useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
-import { BankHead, BankProducts, Statement } from "../bankAccount";
+import { BankHead, BankProducts, OtherLenders, Statement } from "../bankAccount";
 import { JobPage } from "../jobPage";
 import { hostingOf } from "../../engine/ledger";
 import { useState, type ReactNode } from "react";
@@ -37,7 +39,6 @@ import {
   utilities,
   nextPayday,
   TERMS,
-  PREPAY_FEE,
   carCost,
   carValue,
   carsNow,
@@ -50,7 +51,7 @@ import {
   rentOf,
 } from "../../engine/life";
 import { carById } from "../../engine/data/life";
-import { isLet, label, letLoanFor, lets, propEquity, propMonth, type Property } from "../../engine/property";
+import { isLet, label, letLoanFor, lets, propEquity, propMonth, rulesOf, type Property } from "../../engine/property";
 import type { GameState } from "../../engine";
 import { moneyStress } from "../../engine/people";
 import { Chart, Pill, Tabs, type Props } from "../kit";
@@ -496,13 +497,14 @@ function Account({ s }: { s: GameState }) {
         </p>
       </section>
       <BankProducts s={s} />
+      <OtherLenders s={s} />
       <Statement s={s} />
     </>
   );
 }
 
 /* ---------------- homes: your portfolio + the market ---------------- */
-function Homes({ s }: { s: GameState }) {
+export function Homes({ s }: { s: GameState }) {
   const mine = lets(s);
   return (
     <>
@@ -560,8 +562,6 @@ function Equity({ value, owed, paid }: { value: number; owed: number; paid?: num
 }
 function MyHome({ s }: { s: GameState }) {
   const [more, setMore] = useState(false);
-  const [amort, setAmort] = useState("5000"),
-    [amode, setAmode] = useState<"pay" | "term">("term");
   const cur = HOMES.find((h) => h.id === s.home.id)!,
     L = s.home.loan;
   const buyNow = !s.home.own && cur.buy ? mortgageFor(s, s.home.id, 30, 0.2, s.home.f ?? 1) : null;
@@ -612,42 +612,7 @@ function MyHome({ s }: { s: GameState }) {
           <div className="bar">
             <i style={{ width: `${(1 - L.left / L.months) * 100}%`, background: "var(--good)" }} />
           </div>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <label className="field" style={{ width: 120 }}>
-              <span className="lbl">{tr("Pay off (€)")}</span>
-              <input type="number" min={0} step={1000} value={amort} onChange={(x) => setAmort(x.target.value)} />
-            </label>
-            <div className="seg" role="group" aria-label={tr("What to reduce")} style={{ alignSelf: "flex-end" }}>
-              <button aria-pressed={amode === "pay"} onClick={() => setAmode("pay")}>
-                {tr("Lower payment")}
-              </button>
-              <button aria-pressed={amode === "term"} onClick={() => setAmode("term")}>
-                {tr("Shorter term")}
-              </button>
-            </div>
-            <button
-              className="btn sm"
-              style={{ alignSelf: "flex-end" }}
-              disabled={!(+amort > 0) || s.savings < Math.min(+amort, L.bal) * (1 + PREPAY_FEE)}
-              onClick={() => dispatch({ t: "payMortgage", amt: Math.min(+amort, L.bal), mode: amode })}
-            >
-              {tr("Pay {{v0}}", { v0: fmtK(Math.min(+amort || 0, L.bal)) })}
-            </button>
-            <button
-              className="btn sm primary"
-              style={{ alignSelf: "flex-end" }}
-              disabled={s.savings < L.bal * (1 + PREPAY_FEE)}
-              onClick={() => dispatch({ t: "payMortgage" })}
-            >
-              {tr("All of it · {{v0}}", { v0: fmtK(L.bal * (1 + PREPAY_FEE)) })}
-            </button>
-          </div>
-          <span className="dim tiny">
-            {tr(
-              "Early repayment fee {{v0}}% (Ley 5/2019). Lower payment keeps the end date; shorter term keeps the payment and saves more interest.",
-              { v0: (PREPAY_FEE * 100).toFixed(2) },
-            )}
-          </span>
+          {myMortgages(s).find((x) => x.id === "home") && <MortgagePay s={s} m={myMortgages(s).find((x) => x.id === "home")!} />}
         </div>
       )}
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -688,7 +653,8 @@ function MyHome({ s }: { s: GameState }) {
 }
 function PropCard({ s, p }: { s: GameState; p: Property }) {
   const [armed, setArmed] = useState(""),
-    [more, setMore] = useState(false);
+    [more, setMore] = useState(false),
+    [repay, setRepay] = useState(false);
   const m = propMonth(s, p),
     t = p.tenant,
     letOn = isLet(p);
@@ -726,7 +692,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           <span className="num">{t ? fmt$(m.rent) : `≈ ${fmt$(mkt)}`}</span>
         </div>
         <div className="row between small">
-          <span className="mute">{tr("Community, IBI, upkeep")}</span>
+          <span className="mute">{tr(rulesOf(p).costsLabel)}</span>
           <span className="num">−{fmt$(m.costs)}</span>
         </div>
         {m.pay > 0 && (
@@ -787,12 +753,8 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           {tr("Move in")}
         </button>
         {p.loan && (
-          <button
-            className="btn sm ghost"
-            disabled={s.savings < p.loan.bal * 1.0025}
-            onClick={() => dispatch({ t: "payPropLoan", id: p.id })}
-          >
-            {tr("Pay off · {{v0}}", { v0: fmtK(p.loan.bal * 1.0025) })}
+          <button className="btn sm ghost" aria-expanded={repay} onClick={() => setRepay((x) => !x)}>
+            {tr("Repay early")}
           </button>
         )}
         <button
@@ -810,6 +772,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           {more ? tr("Less") : tr("Value and history")}
         </button>
       </div>
+      {repay && p.loan && myMortgages(s).find((x) => x.id === p.id) && <MortgagePay s={s} m={myMortgages(s).find((x) => x.id === p.id)!} />}
       {more && (
         <>
           <ValueBox val={homeValue(s, p, p.tenant)} paid={p.paid || undefined} />
@@ -907,7 +870,7 @@ export function Market({ s }: { s: GameState }) {
     .map((l) => ({
       l,
       m: l.sale ? mortgageFor(s, l.type, years, down / 100, l.f) : null,
-      inv: l.sale ? letLoanFor(s, l.type, Math.min(30, years), Math.max(0.3, down / 100), l.f, l.fr) : null,
+      inv: l.sale ? letLoanFor(s, l.type, Math.min(30, years), Math.max(0.3, down / 100), l.f, l.fr, l.city) : null,
       rent: rentOfL(l),
     }));
   const all = sortView(all0, mv, {

@@ -63,7 +63,7 @@ export interface Office {
   value: number;
   deposit: number;
   since: number;
-  loan: { bal: number; rate: number; pay: number; left: number; months: number } | null;
+  loan: { bal: number; rate: number; pay: number; left: number; months: number /** [#111] the lending bank */; bank?: string } | null;
   renoUntil?: number;
   sublet?: {
     who: string;
@@ -889,7 +889,7 @@ export interface GameState {
     own: boolean;
     value: number;
     since: number;
-    loan: { bal: number; rate: number; pay: number; left: number; months: number } | null;
+    loan: { bal: number; rate: number; pay: number; left: number; months: number /** [#111] the lending bank */; bank?: string } | null;
     /** [M77] from a listing: city, neighbourhood, size, condition, price factor f and rent factor fr against the standard home */
     city?: string;
     area?: string;

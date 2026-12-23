@@ -42,6 +42,12 @@ export const resolveBank = (id: string, y: number): string => {
 /** your first bank: la Caixa in Spain; elsewhere the country's first listed bank of that year, or the high-street bank */
 const dflt = (s: GameState, cc: string) =>
   cc === "ES" ? resolveBank("lacaixa", year(s)) : (BANKS.find((b) => b.cc === cc && live(b, year(s)) && b.kind !== "neo")?.id ?? "local");
+/** [#111] who lent a mortgage: the bank recorded on it; a loan from before banks were recorded stays with your own bank */
+export const lenderOf = (s: GameState, loan: { bank?: string }, cc: string) =>
+  loan.bank ? localBank(bankById(resolveBank(loan.bank, year(s)))!, cc) : myBank(s);
+/** the bank a new mortgage comes from: yours for a home in your country, the country's main bank for a home abroad
+ * (banks lend on homes in their own market) */
+export const lenderFor = (s: GameState, cc: string) => (cc === homeCc(s) ? myBank(s).id : (dflt(s, cc) ?? "local"));
 export const myBank = (s: GameState) => localBank(bankById(resolveBank(s.pbank ?? dflt(s, homeCc(s)), year(s)))!, homeCc(s));
 export const bizBank = (s: GameState) =>
   localBank(bankById(resolveBank(s.bbank ?? s.pbank ?? dflt(s, hqCountry(s)), year(s)))!, hqCountry(s));

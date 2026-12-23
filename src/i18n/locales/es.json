@@ -5480,5 +5480,10 @@
  "Countries → {{country}}": "Países → {{country}}",
  "{{v}} week": "{{v}} en la semana",
  "The Paris Bourse until 2000, when it merged with Amsterdam and Brussels into Euronext; Lisbon, Dublin, Oslo and Milan joined later.": "La Bolsa de París hasta 2000, cuando se fusionó con Ámsterdam y Bruselas en Euronext; Lisboa, Dublín, Oslo y Milán se unieron después.",
- "You have no team to hire into.": "No tienes ningún equipo en el que contratar."
+ "You have no team to hire into.": "No tienes ningún equipo en el que contratar.",
+ "Repay early (€)": "Amortizar (€)",
+ "Early repayment fee {{v0}}% at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Comisión por amortización anticipada del {{v0}}% en {{bank}}. Reducir cuota mantiene la fecha final; reducir plazo mantiene la cuota y ahorra más intereses.",
+ "No early repayment fee at {{bank}}. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Sin comisión por amortización anticipada en {{bank}}. Reducir cuota mantiene la fecha final; reducir plazo mantiene la cuota y ahorra más intereses.",
+ "Housing association fees, property tax, upkeep": "Cuotas de la comunidad o cooperativa, impuesto sobre bienes inmuebles, mantenimiento",
+ "Community fees, property tax, upkeep": "Comunidad, impuesto sobre la propiedad, mantenimiento"
 }

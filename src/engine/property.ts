@@ -7,9 +7,11 @@ import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, uid, year } from "./core";
 import { HOMES } from "./data/life";
 import { homeValue } from "./valuation";
-import { HOME_CITY } from "./data/offices";
+import { HOME_CITY, cityById } from "./data/offices";
+import { propRules } from "./data/propRules";
+import { lenderFor } from "./banks";
 import { buyBlock, buyTax } from "./buyRules";
-import { annuity, income, mortRate, personal, personalBan, priceOf, rentOf } from "./life";
+import { annuity, income, mortRate, personal, personalBan, prepay, prepayFee, priceOf, rentOf } from "./life";
 
 export interface Property {
   id: string;
@@ -18,7 +20,7 @@ export interface Property {
   value: number;
   paid: number;
   since: number;
-  loan: { bal: number; rate: number; pay: number; left: number; months: number } | null;
+  loan: { bal: number; rate: number; pay: number; left: number; months: number /** [#111] the lending bank */; bank?: string } | null;
   tenant: {
     rent: number;
     until: number;
@@ -50,18 +52,23 @@ const cpi = (s: GameState) => Math.pow(1.025, yf(s) - 1998);
 const m2Of = (type: string) => HOMES.find((h) => h.id === type)!.m2;
 /** Market rent for the whole place. */
 export const marketRent = (s: GameState, type: string) => rentOf(s, type);
-/** Owner's monthly costs: community fees (€25 + €0.25/m²), IBI ≈ 0.4%/yr and upkeep ≈ 0.5%/yr of value. */
-export const ownerCosts = (s: GameState, p: { type: string; value: number }) =>
-  Math.round((25 + 0.25 * m2Of(p.type)) * cpi(s) + (p.value * 0.009) / 12);
-/** Share of net rent that's taxed: housing rentals get a reduction (50% from 2003, 60% from 2007). */
-export const taxedShare = (s: GameState) => (year(s) >= 2007 ? 0.4 : year(s) >= 2003 ? 0.5 : 1);
-/** Legal minimum lease the tenant can stay for (LAU 29/1994: 5 years; Ley 4/2013: 3; RDL 7/2019: 5). */
-export const leaseYears = (s: GameState) => (year(s) >= 2019 || year(s) < 2013 ? 5 : 3);
+/** [#110] the rules of the country a home stands in */
+export const rulesOf = (p: { city?: string }) => propRules(cityById(p.city ?? HOME_CITY).cc);
+/** Owner's monthly costs: community or association fees (€25 + €0.25/m², moved to local pay outside Spain), the local
+ * property tax (Spain's IBI ≈ 0.4%/yr) and upkeep ≈ 0.5%/yr of value. */
+export const ownerCosts = (s: GameState, p: { type: string; value: number; city?: string; m2?: number }) => {
+  const cc = cityById(p.city ?? HOME_CITY).cc,
+    m2 = p.m2 ?? m2Of(p.type),
+    local = cc === "ES" ? 1 : cityById(p.city ?? HOME_CITY).pay / cityById(HOME_CITY).pay;
+  return Math.round((25 + 0.25 * m2Of(p.type)) * cpi(s) * local + (rulesOf(p).tax(p.value, m2, year(s)) + p.value * 0.005) / 12);
+};
+/** Legal minimum lease the tenant can stay for, where the home is (Spain: LAU 29/1994 5 years; Ley 4/2013 3; RDL 7/2019 5). */
+export const leaseYears = (s: GameState, p: { city?: string } = {}) => rulesOf(p).lease(year(s));
 
 export const lets = (s: GameState) => (s.props ?? []) as Property[];
 export const propEquity = (s: GameState) => lets(s).reduce((a, p) => a + p.value - (p.loan?.bal ?? 0), 0);
 /** The bank's test: all mortgage payments under 35% of income, counting 70% of the expected rents. */
-export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LET_LTV, f = 1, fr = 1) {
+export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LET_LTV, f = 1, fr = 1, city?: string) {
   down = Math.max(1 - LET_LTV, Math.min(1, down));
   const price = Math.round((priceOf(s, type) * f) / 500) * 500,
     loan = Math.round(price * (1 - down)),
@@ -73,7 +80,7 @@ export function letLoanFor(s: GameState, type: string, years = 25, down = 1 - LE
   const cap = (income(s) + 0.7 * rents) * MAX_EFFORT;
   const ok = !loan || paying <= cap;
   const rent = Math.round((marketRent(s, type) * fr) / 5) * 5,
-    costs = ownerCosts(s, { type, value: price });
+    costs = ownerCosts(s, { type, value: price, city });
   return {
     price,
     loan,
@@ -131,7 +138,16 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
     value: m.price,
     paid: m.price,
     since: s.day,
-    loan: m.loan ? { bal: m.loan, rate: m.rate, pay: m.pay, left: years * 12, months: years * 12 } : null,
+    loan: m.loan
+      ? {
+          bal: m.loan,
+          rate: m.rate,
+          pay: m.pay,
+          left: years * 12,
+          months: years * 12,
+          bank: lenderFor(s, cityById(li?.city ?? HOME_CITY).cc),
+        }
+      : null,
     tenant: null,
     vacantSince: s.day,
   };
@@ -165,7 +181,7 @@ export function propMonth(s: GameState, p: Property) {
   const rent = p.tenant && !p.tenant.arrears ? p.tenant.rent : 0,
     costs = ownerCosts(s, p);
   const interest = p.loan ? (p.loan.bal * p.loan.rate) / 12 : 0;
-  const tax = Math.round(Math.max(0, rent - costs - interest) * taxedShare(s) * 0.24);
+  const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s)));
   return { rent, costs, pay: p.loan?.pay ?? 0, tax, net: rent - costs - (p.loan?.pay ?? 0) - tax };
 }
 export function propertyTick(s: GameState) {
@@ -181,7 +197,7 @@ export function propertyTick(s: GameState) {
       // a tenant every ~25 days on average (Poisson), faster when rents are low relative to the market
       if (r.chance(1 / 25)) {
         const rent = Math.round((marketRent(s, p.type) * (p.fr ?? 1) * r.lognormal(1, 0.06)) / 5) * 5;
-        p.tenant = { rent, until: s.day + 365 * leaseYears(s), arrears: 0, since: s.day };
+        p.tenant = { rent, until: s.day + 365 * leaseYears(s, p), arrears: 0, since: s.day };
         feed(
           s,
           "good",
@@ -189,7 +205,7 @@ export function propertyTick(s: GameState) {
           feedMsg("{{v0}} a month, after {{v1}} days empty. They can stay up to {{v2}} years.", {
             v0: fmt$(rent),
             v1: s.day - p.vacantSince,
-            v2: leaseYears(s),
+            v2: leaseYears(s, p),
           }),
         );
       }
@@ -317,12 +333,18 @@ export function stopLetting(s: GameState, id: string): string {
   });
 }
 /** Pay off a property's mortgage from your account (0.25% early-repayment fee). */
-export function payPropLoan(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id);
-  if (!p?.loan) return "";
-  const cost = Math.round(p.loan.bal * 1.0025);
-  if (s.savings < cost) return tr("You need {{v0}} (the balance plus a 0.25% fee).", { v0: fmt$(cost) });
-  personal(s, -cost, `Paid off the mortgage on your ${label(p)}`);
-  p.loan = null;
-  return tr("Mortgage paid off: {{v0}}.", { v0: fmt$(cost) });
+export function payPropLoan(s: GameState, id: string, amt?: number, mode: "pay" | "term" = "term"): string {
+  const p = lets(s).find((x) => x.id === id),
+    L = p?.loan;
+  if (!p || !L) return "";
+  // [#111] part or all of it, with the early-repayment fee of the country the home is in
+  const part = Math.min(L.bal, Math.max(0, Math.round(amt ?? L.bal))),
+    fee = Math.round(part * prepayFee(s, L, cityById(p.city ?? HOME_CITY).cc));
+  if (part <= 0) return "";
+  if (s.savings < part + fee)
+    return tr("You need {{v0}} in your account (including a {{v1}} fee).", { v0: fmt$(part + fee), v1: fmt$(fee) });
+  personal(s, -(part + fee), `Early repayment on the mortgage on your ${label(p)}`);
+  const msg = prepay(L, part, fee, mode);
+  if (L.bal <= 1) p.loan = null;
+  return msg;
 }

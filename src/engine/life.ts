@@ -1,6 +1,7 @@
 import { netMonthly, personalTax } from "./pit";
 import { feedMsg } from "../i18n/messages";
-import { odRate } from "./banks";
+import { lenderFor, odRate } from "./banks";
+import { propRules } from "./data/propRules";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M56] Your private finances: a personal account, a home to rent or buy, a car.
@@ -397,7 +398,17 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
       own: true,
       value: m.price,
       since: s.day,
-      loan: m.loan > 0 ? { bal: m.loan, rate: m.rate, pay: m.pay, left: years * 12, months: years * 12 } : null,
+      loan:
+        m.loan > 0
+          ? {
+              bal: m.loan,
+              rate: m.rate,
+              pay: m.pay,
+              left: years * 12,
+              months: years * 12,
+              bank: lenderFor(s, cityById((where as { city?: string }).city ?? HOME_CITY).cc),
+            }
+          : null,
       ...where,
     };
     feed(
@@ -492,11 +503,13 @@ export function moveIntoProp(s: GameState, id: string): string {
 }
 /** Pay off the rest of the mortgage from your account. Early-repayment fee capped at 0.25% (Ley 5/2019, variable rate). */
 export const PREPAY_FEE = 0.0025;
+/** [#111] the early-repayment fee where the home is, as a share of what you repay */
+export const prepayFee = (s: GameState, L: { left: number; months: number }, cc: string) => propRules(cc).prepay(yf(s), L.months - L.left);
 export function payOffMortgage(s: GameState, amt?: number, mode: "pay" | "term" = "pay"): string {
   const L = s.home.loan;
   if (!L) return tr("No mortgage.");
   const part = Math.min(L.bal, Math.max(0, Math.round(amt ?? L.bal))),
-    fee = Math.round(part * PREPAY_FEE);
+    fee = Math.round(part * prepayFee(s, L, cityById(s.home.city ?? HOME_CITY).cc));
   if (part <= 0) return "";
   if (s.savings < part + fee)
     return tr("You need {{v0}} in your account (including a {{v1}} fee).", { v0: fmt$(part + fee), v1: fmt$(fee) });

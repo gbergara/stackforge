@@ -334,7 +334,7 @@ export type Action =
   | { t: "buyToLet"; type: string; years?: number; down?: number; lid?: string; use?: "let" | "empty" }
   | { t: "letProp"; id: string }
   | { t: "stopLetting"; id: string }
-  | { t: "payPropLoan"; id: string }
+  | { t: "payPropLoan"; id: string; amt?: number; mode?: "pay" | "term" }
   | { t: "moveIntoProp"; id: string }
   | { t: "sellLet"; id: string }
   | { t: "applyJob"; id: string }
@@ -1224,7 +1224,7 @@ function run(s: GameState, a: Action): string {
     case "stopLetting":
       return stopLetting(s, a.id);
     case "payPropLoan":
-      return payPropLoan(s, a.id);
+      return payPropLoan(s, a.id, a.amt, a.mode);
     case "moveIntoProp":
       return moveIntoProp(s, a.id);
     case "sellLet":
