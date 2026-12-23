@@ -4837,5 +4837,18 @@
  "what users see and click in the browser": "lo que los usuarios ven y pulsan en el navegador",
  "the installed app: phone, desktop or game": "la aplicación instalada en el móvil o el ordenador, o el juego",
  "where your product keeps its data": "donde tu producto guarda sus datos",
- "where your servers run: uptime, outages and the hosting bill": "donde funcionan tus servidores, con su disponibilidad, cortes y factura de alojamiento"
+ "where your servers run: uptime, outages and the hosting bill": "donde funcionan tus servidores, con su disponibilidad, cortes y factura de alojamiento",
+ "Angel rejections so far: {{miss}}": "Rechazos de inversores ángel hasta ahora: {{miss}}",
+ "Angel pitches": "Presentaciones a inversores ángel",
+ "Finance → Investors": "Finanzas → Inversores",
+ "Logistic model: odds = (0.45 / 0.55) × market climate × 2ⁿ. Chance = odds / (1 + odds), limited to 5–95%. Each of four signals counts once: a beta demo, a launch, two completed contracts for one client, and a founder who knows at least one technology in the product. A launch includes the demo. Investors score the strongest single product. The starting chance and weights are game settings.": "Modelo logístico: razón de probabilidades = (0,45 / 0,55) × clima inversor × 2ⁿ. Probabilidad = razón / (1 + razón), limitada al 5–95 %. Cada señal cuenta una vez: una demo en beta, un lanzamiento, dos contratos completados para un mismo cliente y que quien fundó la empresa conozca al menos una tecnología del producto. El lanzamiento incluye la demo. Se evalúa el producto con mayor puntuación. La probabilidad inicial y los pesos son parámetros del juego.",
+ "Start a product to show investors.": "Empieza un producto para enseñárselo a los inversores.",
+ "Finish the first version of {{product}} to show a beta demo.": "Termina la primera versión de {{product}} para mostrar una demo en beta.",
+ "Launch {{product}} so investors can see it in use.": "Lanza {{product}} para que los inversores puedan verlo en uso.",
+ "Complete two contracts for the same client to show repeat business.": "Completa dos contratos para el mismo cliente para demostrar que repite.",
+ "Have the founder learn a technology used by {{product}}.": "Haz que quien fundó la empresa aprenda una tecnología de {{product}}.",
+ "You meet all four criteria. Even a strong pitch can be turned down.": "Cumples los cuatro criterios. Incluso una buena propuesta puede recibir un rechazo.",
+ "{{product}} · {{score}}/4 angel criteria · market ×{{climate}}": "{{product}} · {{score}}/4 criterios de inversión ángel · mercado ×{{climate}}",
+ "No product": "Sin producto",
+ "Angels passed ({{chance}}% chance). {{hint}} Try again in 30 days.": "Los inversores ángel rechazaron la propuesta ({{chance}} % de probabilidad de éxito). {{hint}} Vuelve a intentarlo en 30 días."
 }
