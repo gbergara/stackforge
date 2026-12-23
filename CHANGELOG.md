@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.32.4](https://github.com/gbergara/stackforge/compare/v0.32.3...v0.32.4) (2026-12-23)
+
+### 🐛 Fixes
+
+* **ui:** start screen footer no longer covers the Start button on short windows (fixes [#87](https://github.com/gbergara/stackforge/issues/87)) ([6fb5102](https://github.com/gbergara/stackforge/commit/6fb5102fce400ec31618e117b4d794cbc89d1c5a))
+
 ## [0.32.3](https://github.com/gbergara/stackforge/compare/v0.32.2...v0.32.3) (2026-12-23)
 
 ### 🐛 Fixes
