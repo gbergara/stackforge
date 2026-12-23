@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.27.1](https://github.com/gbergara/stackforge/compare/v0.27.0...v0.27.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **company:** a company you bought abroad counts as a legal entity there (fixes [#82](https://github.com/gbergara/stackforge/issues/82)) ([895584f](https://github.com/gbergara/stackforge/commit/895584fa532c6c3a25233aed247a0b7d11c4578c))
+
 ## [0.27.0](https://github.com/gbergara/stackforge/compare/v0.26.0...v0.27.0) (2026-12-23)
 
 ### ✨ Features
