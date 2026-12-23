@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.10.1](https://github.com/gbergara/stackforge/compare/v0.10.0...v0.10.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **career:** every answer from an employer (no, offer, raise, layoff, internship) arrives by mail from that company (fixes [#39](https://github.com/gbergara/stackforge/issues/39)) ([78dede0](https://github.com/gbergara/stackforge/commit/78dede04cf83957b21b1874eefe63ba59b069331))
+
 ## [0.10.0](https://github.com/gbergara/stackforge/compare/v0.9.0...v0.10.0) (2026-12-23)
 
 ### ✨ Features
