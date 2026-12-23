@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.39.1](https://github.com/gbergara/stackforge/compare/v0.39.0...v0.39.1) (2026-12-23)
+
+### 🐛 Fixes
+
+* **homes:** leases abroad follow the home's country, and you can pay a tenant to leave early (fixes [#114](https://github.com/gbergara/stackforge/issues/114)) ([6cf7f76](https://github.com/gbergara/stackforge/commit/6cf7f763105ea3d5574f31c9169e875219bfe314))
+
 ## [0.39.0](https://github.com/gbergara/stackforge/compare/v0.38.0...v0.39.0) (2026-12-23)
 
 ### ✨ Features
