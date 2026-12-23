@@ -551,3 +551,9 @@ select.selsm { width: auto; min-width: 0; max-width: 220px; padding: 4px 26px 4p
 .kv dd { margin: 0; }
 @media (max-width: 900px) { .deedrows { grid-template-columns: 1fr; } }
 @media (forced-colors: active) { .deed { outline-color: CanvasText; } .seal { border-color: CanvasText; color: CanvasText; } }
+
+.place-search { display: inline-flex; flex-direction: column; width: min(100%, 16rem); min-width: 0; }
+.place-results { display: block; max-height: 9rem; overflow: auto; background: var(--panel); border: 1px solid var(--line2); border-radius: 6px; padding: 4px; }
+.place-results [role="option"] { display: block; padding: 6px; cursor: pointer; }
+.place-results [role="option"]:hover { background: var(--panel2); }
+.place-results [aria-selected="true"] { outline: 2px solid currentColor; outline-offset: -2px; font-weight: bold; }

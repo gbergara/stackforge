@@ -1,3 +1,4 @@
+import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { tr, perLang } from "../../i18n";
 import { isCLevel } from "../../engine/exec";
 import { leaderPlace } from "../../engine/placement";
@@ -63,7 +64,7 @@ export function PeopleList({ s }: { s: GameState }) {
       <input type="search" placeholder={tr("Search name, title or tech…")} value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 230 }} aria-label={tr("Search people")} />
       <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All teams")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}<option value="-">{tr("No team")}</option></select>
       <select aria-label={tr("Department")} value={dept} onChange={(e) => setDept(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All departments")}</option>{DEPTS.filter(([d]) => s.people.some((p) => roleOf(p.role).d === d)).map(([d, l]) => <option key={d} value={d}>{l}</option>)}</select>
-      <select aria-label={tr("Country")} value={cc} onChange={(e) => setCc(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All countries")}</option>{ccs.map((c) => <option key={c} value={c}>{CNAME[c] ?? c}</option>)}</select>
+      <PlaceSearch allowed={ccs} pick={cc => setCc(cc)} /><select aria-label={tr("Country")} value={cc} onChange={(e) => setCc(e.target.value)} style={{ width: "auto" }}><option value="">{tr("All countries")}</option>{ccs.map((c) => <option key={c} value={c}>{countryLabel(c)}</option>)}</select>
       <div className="row" style={{ gap: 4 }}>{FLT.map(([k, l, f]) => { const n = s.people.filter(f).length; return n ? <button key={k} className={"pill" + (flt === k ? " info" : "")} onClick={() => setFlt(flt === k ? "" : k)}>{l} {n}</button> : null; })}</div>
       <span className="dim small" style={{ marginLeft: "auto" }}>{list.length} of {s.people.length}</span>
     </div>
