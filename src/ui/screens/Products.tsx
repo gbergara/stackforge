@@ -1737,7 +1737,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
     mttr = inc.length ? inc.reduce((x, i) => x + i.h, 0) / inc.length : null,
     mtbf = mtbfDays(p),
     cover = opsCover(p);
-  const nines = (a: number) => `${(a * 100).toFixed(a > 0.999 ? 3 : 2)}%`;
+  const nines = (a: number) => (a >= 0.999995 ? "100%" : `${(a * 100).toFixed(a > 0.999 ? 3 : 2)}%`);
   const platform = s.teams.find((t) => t.duties?.includes("ops"));
   return (
     <div className="card stack" style={{ gap: 8, gridColumn: "1 / -1" }}>
