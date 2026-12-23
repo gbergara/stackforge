@@ -1,3 +1,4 @@
+import { ncShield } from "./clauses";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { delegatedPoach } from "./leadership";
@@ -20,7 +21,7 @@ export function poachHazard(s: GameState, p: Person) {
   if (p.founder || p.notice || p.poach || p.internUntil != null || s.day - p.hired < 180) return 0;
   const med = marketRole(s, payWhere(s, p), p.role, p.level), pc = percentileIn(p.salary, med, p.level), pf = perfOf(s, p)?.pct ?? 0.5;
   const h = heat(s, workPlace(s, p).cc).v;
-  return Math.min(0.15, 0.012 * Math.exp(4 * h) * (pf >= 0.85 ? 1.8 : pf >= 0.55 ? 1.3 : 0.8) * (pc < 0.25 ? 2 : pc < 0.5 ? 1 : 0.3) * (p.level >= 2 ? 1.5 : 1));
+  return ncShield(s, p) * Math.min(0.15, 0.012 * Math.exp(4 * h) * (pf >= 0.85 ? 1.8 : pf >= 0.55 ? 1.3 : 0.8) * (pc < 0.25 ? 2 : pc < 0.5 ? 1 : 0.3) * (p.level >= 2 ? 1.5 : 1));
 }
 
 export function poachTick(s: GameState) {

@@ -1,3 +1,4 @@
+import { ipClaim, setClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -87,6 +88,7 @@ export type Action =
   | { t: "acceptJob" } | { t: "counterJob" } | { t: "declineJob" } | { t: "quitJob" } | { t: "sideShare"; v: number }
   | { t: "newProduct"; name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; team: string }
   | { t: "launch"; id: string } | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number } | { t: "pickFeature"; id: string; feature: string } | { t: "autoPick"; id: string; v: boolean } | { t: "price"; id: string; price: number }
+  | { t: "setClauses"; nc: number; ip: boolean; conf: boolean } | { t: "ipClaim"; name: string; amt: number; fight: boolean }
   | { t: "newTeam"; name: string } | { t: "renameTeam"; id: string; name: string } | { t: "deleteTeam"; id: string }
   | { t: "moveMember"; person: string; team: string } | { t: "setAlloc"; team: string; alloc: Allocation[] }
   | { t: "readMail"; id: string; all?: boolean }
@@ -252,6 +254,8 @@ function run(s: GameState, a: Action): string {
     case "price": { const p = s.products.find((x) => x.id === a.id); if (p) p.price = Math.max(0.1, a.price); return ""; }
     case "newTeam": { if (s.teams.length >= 12) return tr("That's a lot of teams."); const id = uid(s, "tm"), name = a.name.trim() || "New team"; s.teams.push({ id, name, color: COLORS[s.teams.length % COLORS.length], members: [], alloc: [] });
       const ds = dutiesFromName(name); if (ds.length && !(ds.length === 1 && ds[0] === "build")) { setTeamDuties(s, id, ds); return tr("{{name}} is responsible for {{v1}}. Change it on the team's card.", { name, v1: ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") }); } return ""; }
+    case "setClauses": return setClauses(s, a);
+    case "ipClaim": return ipClaim(s, a.name, a.amt, a.fight);
     case "renameTeam": { const t = s.teams.find((x) => x.id === a.id); if (t && a.name.trim()) { t.name = a.name.trim().slice(0, 30); t.userNamed = true; } return ""; }
     case "deleteTeam": { const t = s.teams.find((x) => x.id === a.id); if (!t) return ""; if (t.members.length) return tr("Move everyone out first."); s.teams = s.teams.filter((x) => x !== t);
       // open roles for that team go to the first team, so a new hire never lands nowhere

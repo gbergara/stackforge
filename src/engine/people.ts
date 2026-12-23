@@ -1,3 +1,4 @@
+import { clausesOnExit } from "./clauses";
 import { feedMsg } from "../i18n/messages";
 import { activity, activityLabel } from "./activity";
 import { tr } from "../i18n/core";
@@ -376,6 +377,7 @@ export function depart(s: GameState, id: string, why: string): string {
   const exit = real.length ? ` Exit interview with ${hr!.who}: ${real.map((x) => `${x.k.toLowerCase()} (${Math.round(x.v)})`).join(" and ")}${p.salary < 0.9 * localMarket(s, p) ? `; pay was ${Math.round((1 - p.salary / localMarket(s, p)) * 100)}% under market` : ""}.` : "";
   { const all = why === "resigned" ? moraleParts(s, p).filter((x) => x.v < 0 && x.k !== "Base").sort((a, b) => a.v - b.v).slice(0, 2) : [], pf = perfOf(s, p);
     recordExit(s, p, p.leftFor ? "poached" : "resigned", { reasons: hr?.cap ? all.map((x) => ({ k: x.k, v: Math.round(x.v) })) : undefined, hr: hr?.cap ? hr.who : undefined, pay: p.salary / Math.max(1, localMarket(s, p)), regret: !!pf && pf.pct >= 0.67 }); }
+  clausesOnExit(s, p, p.leftFor); // [#19]
   s.people = s.people.filter((x) => x !== p);
   expireDecisions(s);
   for (const x of s.people) if (x.mentor === p.id) x.mentor = undefined; // mentees lose their mentor // their open questions close at once

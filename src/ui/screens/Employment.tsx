@@ -2,6 +2,11 @@ import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 // [M123] Company → Employment: where you're a legal employer, how each person is engaged, the risks, and EOR providers.
 import { useState } from "react";
+import { template } from "../../engine/clauses";
+import { ncLaw } from "../../engine/data/clauses";
+import { hqCountry } from "../../engine/ledger";
+import { countryLabel } from "../PlaceSearch";
+import type { JobClauses } from "../../engine/types";
 import type { GameState } from "../../engine";
 import { fmt$, year } from "../../engine";
 import { dateStr } from "../../engine/core";
@@ -19,6 +24,25 @@ const nm = (cc: string) => CNAME[cc] ?? cc;
 const ENG_K: Record<Eng, string> = { employee: "good", eor: "info", contractor: "warn", freelance: "" };
 const strictL = (x: number) => (x >= 0.7 ? "strict" : x >= 0.45 ? tr("fairly strict") : "relaxed");
 
+/** [#19] The clauses new hires sign, and what the law where you're based says about them. */
+export function ClausesCard({ s }: { s: GameState }) {
+  const c = template(s), home = hqCountry(s), law = ncLaw(home);
+  const set = (x: Partial<JobClauses>) => dispatch({ t: "setClauses", ...c, ...x });
+  const months = [0, 6, 12, 18, 24, 36].filter((m) => m <= law.max);
+  const signed = s.people.filter((p) => !p.founder && p.clauses).length, staff = s.people.filter((p) => !p.founder).length;
+  return <section className="card stack" style={{ gap: 8 }}>
+    <div className="cardh"><h3>{tr("Contract clauses")}</h3><span className="mute small">{tr("what new hires sign; people already here keep their contract ({{signed}} of {{staff}} have clauses)", { signed, staff })}</span></div>
+    <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
+      <label className="row" style={{ gap: 6 }}>{tr("Non-compete")}<select value={c.nc} onChange={(e) => set({ nc: +e.target.value })} style={{ width: "auto" }}>{months.map((m) => <option key={m} value={m}>{m ? tr("{{n}} months", { n: m }) : tr("None")}</option>)}</select></label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={c.ip} onChange={(e) => set({ ip: e.target.checked })} />{tr("IP assignment")}</label>
+      <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={c.conf} onChange={(e) => set({ conf: e.target.checked })} />{tr("Confidentiality")}</label>
+    </div>
+    <span className="tiny mute">{law.pay ? tr("In {{country}} a non-compete is valid for up to {{max}} months and you must pay {{pct}}% of their salary for each month of it when they leave. Courts uphold about {{enf}}% of them.", { country: countryLabel(home), max: law.max, pct: Math.round(law.pay * 100), enf: Math.round(law.enforce * 100) })
+      : tr("In {{country}} a non-compete can last up to {{max}} months with no pay required, but courts only uphold it if it's reasonable: about {{enf}}% of the time.", { country: countryLabel(home), max: law.max, enf: Math.round(law.enforce * 100) })}{" "}
+      {tr("It keeps recruiters away from your people, but candidates see it as a pay cut of about {{pen}}% for each year it lasts.", { pen: law.pay ? 3 : 6 })}</span>
+    <span className="tiny mute">{tr("Employees' code belongs to the company by law; a contractor's doesn't unless they sign an IP assignment. Without confidentiality, people who join a rival can take what they know.")}</span>
+  </section>;
+}
 export function Employment({ s }: { s: GameState }) {
   const y = year(s), ents = entities(s), staff = s.people.filter((p) => !p.founder);
   const [pl, setPl] = useState<Place>({});
@@ -36,6 +60,7 @@ export function Employment({ s }: { s: GameState }) {
       <input type="checkbox" disabled={!hrCan(s)} checked={!!s.delegate.employment} onChange={(e) => dispatch({ t: "delegate", key: "employment", v: e.target.checked })} />
       {tr("HR handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off")}</label>
 
+    <ClausesCard s={s} />
     <div className="grid g2" style={{ gap: 14, alignItems: "start" }}>
       <section className="card stack" style={{ gap: 8 }}>
         <div className="cardh"><h3>{tr("Your legal entities")}</h3><span className="mute small">{tr("where you can employ people yourself")}</span></div>

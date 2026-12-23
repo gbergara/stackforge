@@ -1,3 +1,4 @@
+import { NO_CLAUSES, clauseText, ncCost } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
 import { tr, perLang } from "../i18n";
@@ -95,6 +96,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       <div className="stack" style={{ gap: 4, minWidth: 0 }}>
         <h2><Flag cc={p.cc} /> {p.founder ? tr("You") : p.name}</h2>
         <div className="mute">{titleOf(p)}{t ? ` · ${teamLabel(t)}` : leaderPlace(s, p) ? ` · ${leaderPlace(s, p)}` : tr(" · no team")}{p.track === "mgr" ? tr(" · management track") : ""}</div>
+        {!p.founder && <div className="tiny mute">{tr("Contract: {{v0}}", { v0: clauseText(p.clauses ?? NO_CLAUSES) })}{ncCost(s, p) ? tr(" · leaving costs {{v0}} in non-compete pay", { v0: fmt$(ncCost(s, p)) }) : ""}</div>}
         <div className="row" style={{ gap: 6 }}><Pill>{statusOf(s, p)}</Pill><Pill k="info">{p.trait}</Pill>{p.notice != null && <><Pill k="bad">{tr("Leaving in {{v0}} days", { v0: Math.max(0, p.notice - s.day) })}</Pill>{p.replacing ? <Pill>{tr("Replacement posted")}</Pill> : <button className="btn sm" onClick={() => { const e = toReplace(s).find((x) => x.id === p.id); if (e) { replaceExit(e); openDeep("team", { team: "hiring" }); window.dispatchEvent(new CustomEvent("sf:person", { detail: "" })); } }}>{tr("Replace {{v0}}", { v0: p.name.split(" ")[0] })}</button>}</>}{!p.founder && eligible(p) && <Pill k="warn">{tr("Ready for {{v0}}", { v0: nextTitle(p) })}</Pill>}{p.internUntil != null && <Pill k="violet">{tr("Intern")}</Pill>}</div>
       </div>
     </div>

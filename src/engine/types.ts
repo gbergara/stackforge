@@ -38,6 +38,7 @@ export interface Person { /** [M120] day a director last moved them */ teamDay?:
   city?: string; relocAsk?: number; relocNo?: number;
   /** [M87] an outside offer they're weighing: salary, who, answer by */
   poach?: { sal: number; by: string; until: number; asked?: number };
+  /** [#19] the clauses in their contract (unset = none) */ clauses?: JobClauses;
   /** weekly [day, morale, morale target] */
   mh?: number[][];
   /** career history with you (newest last) */
@@ -228,6 +229,8 @@ export interface GameState {
   /** one-time save migrations already applied */
   mig?: Record<string, boolean>;
   guide?: import("./guide").GuideState;
+  /** [#19] the clauses new hires sign */
+  jobClauses?: JobClauses;
   /** [#18] hires and moves waiting for a work permit */
   permits?: Permit[];
   v: 2; gameId: string; seed: number; rng: RngState; draws: number;
@@ -341,3 +344,5 @@ export interface Permit { id: string; kind: "hire" | "move"; name: string; cc: s
   start: number; ready: number; refuse: number; fee: number;
   /** a hire: everything needed to take them on when the permit comes */ hire?: import("./hiring").PendingHire;
   /** a move: who, to which office, at what pay */ pid?: string; office?: string; salary?: number }
+/** [#19] Employment contract clauses: non-compete months (0 = none), IP assignment, confidentiality. */
+export interface JobClauses { nc: number; ip: boolean; conf: boolean }

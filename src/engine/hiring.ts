@@ -1,3 +1,4 @@
+import { ncPenalty, signClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { hireNeed, startPermit, type RouteOffer } from "./permits";
 import { feedMsg } from "../i18n/messages";
@@ -352,7 +353,9 @@ export function acceptP(s: GameState, a: Applicant, sal: number, remote: JobPost
   const { outside, other } = acceptU(s, a, remote, real, where);
   if (!(sal > 0)) return 0;
   if (!(outside > 0)) return 1;
-  return 1 / (1 + Math.exp(-(14 * Math.log(sal / outside) + other)));
+  // [#19] a non-compete in the contract feels like a pay cut
+  const feel = sal / (1 + ncPenalty(s, where ?? hqCountry(s)));
+  return 1 / (1 + Math.exp(-(14 * Math.log(feel / outside) + other)));
 }
 /** After a refusal they may name a number (Raiffa: the reservation price leaks in a counter). */
 function declined(a: Applicant, sal: number, drop: () => void): string {
@@ -419,6 +422,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     if (h.mgr && (h.lvl ?? 0) >= 3) { p.track = "mgr"; p.level = Math.max(p.level, h.lvl!); p.levelSince = s.day; }
     p.office = seatFor(s, h.mode, h.office);
   }
+  signClauses(s, p);
   s.people.push(p);
   if (p.role === "ceo") ceoArrives(s);
   const t = s.teams.find((x) => x.id === h.team) ?? s.teams[0];
