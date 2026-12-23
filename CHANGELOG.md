@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.20.0](https://github.com/gbergara/stackforge/compare/v0.19.0...v0.20.0) (2026-12-23)
+
+### ✨ Features
+
+* **hq:** guide new founders through their first six goals (fixes [#25](https://github.com/gbergara/stackforge/issues/25)) ([45e8ce1](https://github.com/gbergara/stackforge/commit/45e8ce1862ee10bece7b6e1478be012a699458fb))
+
 ## [0.19.0](https://github.com/gbergara/stackforge/compare/v0.18.1...v0.19.0) (2026-12-23)
 
 ### ✨ Features
