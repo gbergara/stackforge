@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.33.0](https://github.com/gbergara/stackforge/compare/v0.32.4...v0.33.0) (2026-12-23)
+
+### ✨ Features
+
+* **life:** your job as a contract, with payslip, notice and resigning (fixes [#95](https://github.com/gbergara/stackforge/issues/95)) ([634f24a](https://github.com/gbergara/stackforge/commit/634f24ad12639c92b4f91bfceb80efbcaccc6b53))
+
+### 🐛 Fixes
+
+* **products:** a hosting move is an evening or two, and its progress shows as a readable bar with a percentage (refs [#102](https://github.com/gbergara/stackforge/issues/102)) ([eebb7bc](https://github.com/gbergara/stackforge/commit/eebb7bccb96e212c0a3e8079eed6dbd27ef341e2))
+* **products:** a month with no outages shows 100% uptime, not 100.000% (fixes [#103](https://github.com/gbergara/stackforge/issues/103)) ([795b617](https://github.com/gbergara/stackforge/commit/795b6172555bd26b6d5442c1e7685e12131fd3bb))
+
 ## [0.32.4](https://github.com/gbergara/stackforge/compare/v0.32.3...v0.32.4) (2026-12-23)
 
 ### 🐛 Fixes
