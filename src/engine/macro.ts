@@ -18,11 +18,15 @@ const NEWS: [string, FeedMessage, FeedMessage][] = [
   ["2001-04-01", feedMsg("The dot-com bubble has burst"), feedMsg("Clients cut budgets: fewer gigs for a couple of years.")],
   ["2002-01-01", feedMsg("Euro coins and notes arrive"), feedMsg("Goodbye, peseta.")],
   ["2004-02-04", feedMsg("A social network launches at Harvard"), feedMsg("Community sites are about to get very popular.")],
+  ["2004-05-01", feedMsg("Ten countries join the EU"), feedMsg("Poland, the Czech Republic, Hungary, Slovakia, Slovenia, Estonia, Latvia, Lithuania, Cyprus and Malta. Most members keep work permits for the eight Central European ones for a few years: the UK, Ireland and Sweden open straight away, Spain in 2006, Germany and Austria in 2011.")],
+  ["2007-01-01", feedMsg("Bulgaria and Romania join the EU"), feedMsg("Their citizens still need work permits in much of the EU for now: Spain lifts the requirement in 2009, Germany, France and the UK in 2014.")],
   ["2007-06-29", feedMsg("Apple releases the iPhone"), feedMsg("The web just moved into everyone's pocket.")],
   ["2008-07-10", feedMsg("The App Store opens"), feedMsg("Mobile apps are now a market.")],
   ["2008-09-15", feedMsg("Lehman Brothers collapses"), feedMsg("Credit freezes. Banks lend less, clients spend less.")],
+  ["2013-07-01", feedMsg("Croatia joins the EU"), feedMsg("Most members let Croatians work without a permit at once; Spain, Germany and France from 2015, Austria from 2020.")],
   ["2012-07-26", feedMsg("\"Whatever it takes\""), feedMsg("The ECB steps in. Spain's recession is near its bottom.")],
   ["2020-03-14", feedMsg("Spain goes into lockdown"), feedMsg("Everyone works from home. Consumer apps boom; many clients freeze spending.")],
+  ["2020-01-31", feedMsg("The UK leaves the EU"), feedMsg("Free movement goes on until the end of the year. From 1 January 2021 EU citizens need a Skilled Worker visa to work in the UK, and Britons need permits in the EU (Ireland stays open both ways).")],
   ["2022-11-30", feedMsg("ChatGPT is released"), feedMsg("AI products are suddenly what everyone wants.")],
 ];
 export function macroTick(s: GameState) {

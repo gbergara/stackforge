@@ -228,6 +228,8 @@ export interface GameState {
   /** one-time save migrations already applied */
   mig?: Record<string, boolean>;
   guide?: import("./guide").GuideState;
+  /** [#18] hires and moves waiting for a work permit */
+  permits?: Permit[];
   v: 2; gameId: string; seed: number; rng: RngState; draws: number;
   start: string; // ISO date of day 0
   day: number; acc: number; speed: number;
@@ -333,3 +335,9 @@ export interface GameState {
   hist: { cash: number[]; mrr: number[]; users: number[]; savings: number[] };
   nextId: number;
 }
+
+/** [#18] A work permit being processed: a hire who joins when it's granted, or an employee's move. */
+export interface Permit { id: string; kind: "hire" | "move"; name: string; cc: string; dest: string; route: string; routeName: string;
+  start: number; ready: number; refuse: number; fee: number;
+  /** a hire: everything needed to take them on when the permit comes */ hire?: import("./hiring").PendingHire;
+  /** a move: who, to which office, at what pay */ pid?: string; office?: string; salary?: number }

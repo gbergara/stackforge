@@ -1,0 +1,155 @@
+// [#18] Work permits: EU free movement by real dates, transitional periods, future accessions, and the hire/move flows.
+import { describe, expect, it } from "vitest";
+import { registerNow } from "./incorporation";
+import { act, newGame, tick, serialize, deserialize, type GameState } from "./index";
+import { makePerson, genApp } from "./hiring";
+import { accession, freeToWork, hireNeed, inEea, moveNeed, permitLine, permitNeed, blueMin } from "./permits";
+import { CANDIDATES } from "./data/permits";
+import { DOCS } from "./docs";
+import { setLang, tr } from "../i18n/core";
+
+function company(s: GameState, cash = 900000) {
+  s.savings += 2000;
+  registerNow(s, "Testco", "llc");
+  s.cash = cash;
+  act(s, { t: "bank" });
+  act(s, { t: "cowork" });
+  act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
+}
+const at = (s: GameState, y: number) => { s.day = Math.round((Date.UTC(y, 0, 1) - new Date(s.start).getTime()) / 864e5); };
+
+describe("[#18] who may work where", () => {
+  const s = newGame(7);
+  it("follows the EU's real membership and free-movement dates", () => {
+    expect(freeToWork(s, "FR", "ES", 19900101)).toBe(false); // Spain joined in 1986; workers free from 1992
+    expect(freeToWork(s, "FR", "ES", 19960101)).toBe(true);
+    expect(freeToWork(s, "NO", "SE", 19700101)).toBe(true); // Nordic passport union
+    expect(freeToWork(s, "IE", "GB", 20250101)).toBe(true); // Common Travel Area
+    expect(inEea(s, "PL", 20030101)).toBe(false);
+    expect(inEea(s, "PL", 20040501)).toBe(true);
+  });
+  it("applies each member's transitional period to the 2004, 2007 and 2013 enlargements", () => {
+    expect(freeToWork(s, "PL", "GB", 20040601)).toBe(true);
+    expect(freeToWork(s, "PL", "ES", 20050601)).toBe(false);
+    expect(freeToWork(s, "PL", "ES", 20060601)).toBe(true);
+    expect(freeToWork(s, "PL", "DE", 20100101)).toBe(false);
+    expect(freeToWork(s, "PL", "DE", 20110601)).toBe(true);
+    expect(freeToWork(s, "RO", "ES", 20100101)).toBe(true);
+    expect(freeToWork(s, "RO", "ES", 20120101)).toBe(false); // Spain re-imposed permits for Romanians 2011–2013
+    expect(freeToWork(s, "BG", "ES", 20120101)).toBe(true);
+    expect(freeToWork(s, "HR", "DE", 20140101)).toBe(false);
+    expect(freeToWork(s, "HR", "DE", 20160101)).toBe(true);
+  });
+  it("ends free movement with the UK in 2021 and opens Switzerland in steps", () => {
+    expect(freeToWork(s, "ES", "GB", 20201201)).toBe(true);
+    expect(freeToWork(s, "ES", "GB", 20210201)).toBe(false);
+    expect(freeToWork(s, "GB", "ES", 20210201)).toBe(false);
+    expect(freeToWork(s, "DE", "CH", 20000101)).toBe(false);
+    expect(freeToWork(s, "DE", "CH", 20080101)).toBe(true);
+    expect(freeToWork(s, "PL", "CH", 20080101)).toBe(false);
+  });
+  it("future accessions come after 2026, differ by game, never include Russia, and repeat for the same seed", () => {
+    expect(accession(s, "RU")).toBeNull();
+    expect(CANDIDATES.some(([c]) => c === "RU")).toBe(false);
+    const dates = (seed: number) => CANDIDATES.map(([c]) => accession(newGame(seed), c));
+    for (const d of dates(7)) if (d != null) expect(d).toBeGreaterThan(20270000);
+    expect(dates(7)).toEqual(dates(7));
+    expect(dates(7)).not.toEqual(dates(8));
+    // once a new member joins, its workers are free in Spain after 2 years and in Germany after 7
+    const acc = accession(s, "ME")!;
+    expect(freeToWork(s, "ME", "ES", acc - 1)).toBe(false);
+    expect(freeToWork(s, "ES", "ME", acc)).toBe(true);
+    expect(freeToWork(s, "ME", "ES", acc + 10000)).toBe(false);
+    expect(freeToWork(s, "ME", "ES", acc + 20000)).toBe(true);
+    expect(freeToWork(s, "ME", "DE", acc + 50000)).toBe(false);
+    expect(freeToWork(s, "ME", "DE", acc + 70000)).toBe(true);
+  });
+  it("picks the best route open that year and tests salary and job", () => {
+    const dev = (salary: number) => ({ cc: "IN", role: "backend", salary });
+    expect(permitNeed(s, dev(3000), "ES", false, 20050101)!.route.id).toBe("national");
+    expect(permitNeed(s, dev(3500), "ES", false, 20140101)!.route.id).toBe("hqp"); // Ley 14/2013, above the Blue Card line
+    expect(permitNeed(s, dev(1500), "ES", false, 20140101)!.route.id).toBe("national");
+    expect(permitNeed(s, dev(2500), "DE", false, 20010101)!.route.id).toBe("greencard");
+    expect(permitNeed(s, { cc: "IN", role: "sales", salary: 2500 }, "DE", false, 20010101)!.route.id).toBe("national");
+    expect(permitNeed(s, dev(6000), "US", false, 20230501)!.route.id).toBe("h1b");
+    expect(permitNeed(s, dev(6000), "US", false, 20230501)!.refuse).toBeCloseTo(0.71, 2); // 2024 lottery
+    expect(blueMin(s, "DE", 2015)).toBe(48400);
+    expect(blueMin(s, "ES", 2015)).toBeLessThan(48400); // scaled by pay level
+  });
+  it("has an Engine entry with its references", () => {
+    const d = DOCS.find((x) => x.id === "permits")!;
+    expect(d.ref).toMatch(/2009\/50\/EC/);
+    expect(d.ref).toMatch(/14\/2013/);
+  });
+});
+
+describe("[#18] hires and moves wait for their permit", () => {
+  it("an on-site hire from outside the EU joins when the permit is granted; the fee is paid up front", () => {
+    const s = newGame(31, "bcn", undefined, 2005); company(s); at(s, 2005);
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
+    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "IN"; a.name = "Ravi Kumar"; j.apps.push(a);
+    expect(hireNeed(s, a, "backend", 4000, "onsite", "ES")).not.toBeNull();
+    expect(hireNeed(s, a, "backend", 4000, "remote", "ES")).toBeNull();
+    const n = s.people.length, cash = s.cash;
+    let msg = "";
+    for (let i = 0; i < 20 && !s.permits?.length; i++) msg = act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 }) || msg;
+    expect(s.permits).toHaveLength(1);
+    expect(msg).toMatch(/need a/);
+    expect(s.people.length).toBe(n);
+    expect(cash - s.cash).toBeGreaterThanOrEqual(190);
+    const pm = s.permits![0]; pm.refuse = 0;
+    while (s.day < pm.ready) tick(s);
+    expect(s.permits).toHaveLength(0);
+    expect(s.people.some((p) => p.name === "Ravi Kumar")).toBe(true);
+  });
+  it("a refused permit means they don't join, and the news says why", () => {
+    const s = newGame(32, "bcn", undefined, 2005); company(s); at(s, 2005);
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
+    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "BR"; a.name = "Ana Souza"; j.apps.push(a);
+    for (let i = 0; i < 20 && !s.permits?.length; i++) act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 });
+    const pm = s.permits![0]; pm.refuse = 1;
+    while (s.day < pm.ready) tick(s);
+    expect(s.people.some((p) => p.name === "Ana Souza")).toBe(false);
+    expect(s.feed.some((f) => /refused/.test(f.title))).toBe(true);
+  });
+  it("EU citizens and remote hires join at once", () => {
+    const s = newGame(33, "bcn", undefined, 2005); company(s); at(s, 2005);
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
+    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "FR"; a.name = "Luc Martin"; j.apps.push(a);
+    for (let i = 0; i < 20 && !s.people.some((p) => p.name === "Luc Martin"); i++) act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 });
+    expect(s.permits ?? []).toHaveLength(0);
+    expect(s.people.some((p) => p.name === "Luc Martin")).toBe(true);
+  });
+  it("an employee moving abroad needs a permit only across a border, and moves when it's granted", () => {
+    const s = newGame(34, "bcn", undefined, 2018); company(s); at(s, 2018);
+    const p = makePerson(s, { name: "Wei Chen", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+    p.hired = s.day - 400; s.people.push(p); s.teams[0].members.push(p.id);
+    p.office = s.offices[0].id;
+    expect(moveNeed(s, p, "ES")).toBeNull(); // already works in Spain
+    const need = moveNeed(s, p, "DE");
+    expect(need).not.toBeNull();
+    expect(need!.route.id).toBe("ict"); // their own employee for over a year: an intra-corporate transfer
+    s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
+    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", sublet: undefined }; s.offices.push(o);
+    let msg = "";
+    for (let i = 0; i < 30 && !s.permits?.length; i++) { p.relocAsk = undefined; p.relocNo = undefined; msg = act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 }); }
+    expect(msg).toMatch(/need a/);
+    expect(p.office).toBe(s.offices[0].id);
+    expect(act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 })).toMatch(/already waiting/);
+    const pm = s.permits![0]; pm.refuse = 0;
+    while (s.day < pm.ready) tick(s);
+    expect(p.office).toBe("oBer");
+    expect(p.city).toBe("ber");
+  });
+  it("old saves without a permits list still load and tick", () => {
+    const s = newGame(35); company(s);
+    const raw = JSON.parse(serialize(s)); delete raw.permits;
+    const t = deserialize(JSON.stringify(raw));
+    expect(() => { for (let i = 0; i < 5; i++) tick(t); }).not.toThrow();
+  });
+  it("route names and the permit line are translated", () => {
+    const s = newGame(36), o = permitNeed(s, { cc: "IN", role: "backend", salary: 3000 }, "ES", false, 20050101)!;
+    setLang("es");
+    try { expect(tr("EU Blue Card")).toBe("Tarjeta azul UE"); expect(permitLine(o, "España")).toMatch(/^Necesita permiso de trabajo en España: Autorización de residencia/); } finally { setLang("en"); }
+  });
+});

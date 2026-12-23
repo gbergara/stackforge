@@ -1,3 +1,4 @@
+import { hireNeed, startPermit, type RouteOffer } from "./permits";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
@@ -275,20 +276,11 @@ export function hireInbound(s: GameState, id: string, team: string, salary?: num
   const sal = Math.round(salary ?? a.ask);
   // they came to you, so they want the job: a smaller outside option
   if (!rng(s).chance(Math.min(0.99, acceptP(s, a, sal, mode, true) + 0.15))) return declined(a, sal, () => { s.inbound = s.inbound.filter((x) => x !== a); });
-  const p = makePerson(s, a, a.role, sal);
-  p.mode = mode === "onsite" ? undefined : mode;
-  p.office = seatFor(s, mode);
-  p.potential = a.potential;
-  if (a.intern) { p.internUntil = s.day + 182; p.level = 0; }
-  if (a.back) welcomeBack(s, a, p);
-  s.people.push(p);
-  if (p.role === "ceo") ceoArrives(s);
-  const cl = isCLevel(p);
-  const t = s.teams.find((x) => x.id === team) ?? s.teams[0];
-  if (t && !cl) t.members.push(p.id);
-  equipNewHire(s, p);
   s.inbound = s.inbound.filter((x) => x !== a);
-  feed(s, "good", a.back ? feedMsg("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? feedMsg("Six months to show what they can do. Watch how fast they learn.") : feedMsg("Welcome aboard.{{v0}}", { v0: t ? "" : feedMsg(" Put them on a team.") }));
+  const h: PendingHire = { src: "inbound", a, role: a.role, sal, mode, team };
+  // [#18] people who'd move here from a country without free movement join when their permit is granted
+  { const dest = workCc(s), need = hireNeed(s, a, a.role, sal, mode, dest); if (need) return waitForPermit(s, h, dest, need); }
+  admitHire(s, h);
   return "";
 }
 /** Internships end after six months with a decision. */
@@ -390,23 +382,50 @@ export function makeOfferTo(s: GameState, jobId: string, appId: string, salary?:
   const wcc = j.remote === "remote" ? a.cc : offCc ?? hqCountry(s);
   // contractors' rates include their own social security: they weigh the rate net of it
   if (!r.chance(acceptP(s, a, sal / b2bPremium(wcc, year(s), e), j.remote, true, jobCountry(s, j)))) return declined(a, sal, () => { j0.apps = j0.apps.filter((x) => x !== a); });
-  const p = makePerson(s, a, j.role, sal);
-  p.eng = e; if (e === "eor") { p.eor = provider ?? opt.provider; s.eorAcc ??= {}; s.eorAcc[p.eor!] ??= { since: s.day, plan: "monthly" }; } if (e === "freelance") p.until = s.day + 182;
-  p.mode = j.remote === "onsite" ? undefined : j.remote;
-  if (j.mgr && j.lvl >= 3) { p.track = "mgr"; p.level = Math.max(p.level, j.lvl); p.levelSince = s.day; }
-  p.office = seatFor(s, j.remote, j.office);
-  s.people.push(p);
-  if (p.role === "ceo") ceoArrives(s);
-  const cl = isCLevel(p);
-  const t = s.teams.find((x) => x.id === j.team) ?? s.teams[0];
-  if (t && !cl) t.members.push(p.id);
   if (j.chan === "recruiter") spend(s, "Recruiting|Recruiter fees", Math.round(j.sal * 12 * 0.15), `Recruiter fee for hiring ${a.name}`);
-  equipNewHire(s, p);
   // [M119] a post for several people stays open until the last one is filled
   const left = (j0.count ?? 1) - 1;
   if (left > 0) { j0.count = left > 1 ? left : undefined; j0.apps = j0.apps.filter((x) => x !== a); } else s.jobs = s.jobs.filter((x) => x !== j0);
-  feed(s, "good", feedMsg("{{name}} accepted your offer", { name: a.name }), feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : feedMsg("the company"), v2: LV[p.level], l: roleOf(j.role).l, v4: CNAME[a.cc], v5: MODE_L[j.remote], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : feedMsg(" Put them on a team so they have work.") }));
+  const h: PendingHire = { src: "offer", a, role: j.role, sal, eng: e, provider: e === "eor" ? provider ?? opt.provider : undefined, mode: j.remote, mgr: j.mgr, lvl: j.lvl, office: j.office, team: j.team };
+  // [#18] coming to live and work here from a country without free movement: they join when the permit is granted
+  { const dest = workCc(s, j.office), need = hireNeed(s, a, j.role, sal, j.remote, dest); if (need) return waitForPermit(s, h, dest, need, left); }
+  admitHire(s, h, left);
   return "";
+}
+/** [#18] The country an on-site or hybrid hire would live in: the job's office, else headquarters. */
+export const workCc = (s: GameState, office?: string) => { const o = s.offices.find((x) => x.id === office) ?? s.offices.find((x) => x.id === s.hq); return o ? cityById(o.city).cc : hqCountry(s); };
+/** [#18] A hire who said yes, waiting to be taken on (now, or when their work permit comes). */
+export interface PendingHire { src: "offer" | "inbound"; a: Applicant | Inbound; role: RoleId; sal: number; eng?: Eng; provider?: string; mode: JobPost["remote"]; mgr?: boolean; lvl?: number; office?: string; team: string }
+function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOffer, left = 0): string {
+  const pm = startPermit(s, { kind: "hire", name: h.a.name, cc: h.a.cc, dest, hire: h }, need);
+  const v = { name: h.a.name, route: tr(pm.routeName), days: pm.ready - s.day, country: CNAME[dest] ?? dest };
+  feed(s, "good", feedMsg("{{name}} accepted: waiting for a work permit", { name: h.a.name }), feedMsg("{{v0}}{{name}} needs a {{route}} to work in {{country}}. The decision takes about {{days}} days; they join the day it's granted. Team → Hiring shows it.", { ...v, route: { key: pm.routeName }, country: CNAME[dest] ?? dest, v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "" }));
+  return tr("{{name}} said yes. They need a {{route}}: about {{days}} days.", v);
+}
+/** Take someone on: their card, desk, team, equipment, and the news. */
+export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
+  const a = h.a as Inbound, p = makePerson(s, a, h.role, h.sal);
+  if (h.src === "inbound") {
+    p.mode = h.mode === "onsite" ? undefined : h.mode;
+    p.office = seatFor(s, h.mode);
+    p.potential = a.potential;
+    if (a.intern) { p.internUntil = s.day + 182; p.level = 0; }
+    if (a.back) welcomeBack(s, a, p);
+  } else {
+    const e = h.eng ?? "employee";
+    p.eng = e; if (e === "eor") { p.eor = h.provider; s.eorAcc ??= {}; s.eorAcc[p.eor!] ??= { since: s.day, plan: "monthly" }; } if (e === "freelance") p.until = s.day + 182;
+    p.mode = h.mode === "onsite" ? undefined : h.mode;
+    if (h.mgr && (h.lvl ?? 0) >= 3) { p.track = "mgr"; p.level = Math.max(p.level, h.lvl!); p.levelSince = s.day; }
+    p.office = seatFor(s, h.mode, h.office);
+  }
+  s.people.push(p);
+  if (p.role === "ceo") ceoArrives(s);
+  const t = s.teams.find((x) => x.id === h.team) ?? s.teams[0];
+  if (t && !isCLevel(p)) t.members.push(p.id);
+  equipNewHire(s, p);
+  if (h.src === "inbound") feed(s, "good", a.back ? feedMsg("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`, a.intern ? feedMsg("Six months to show what they can do. Watch how fast they learn.") : feedMsg("Welcome aboard.{{v0}}", { v0: t ? "" : feedMsg(" Put them on a team.") }));
+  else feed(s, "good", feedMsg("{{name}} accepted your offer", { name: a.name }), feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", { v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "", v1: t ? t.name : feedMsg("the company"), v2: LV[p.level], l: roleOf(h.role).l, v4: CNAME[a.cc], v5: MODE_L[h.mode], v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "", v7: t ? "" : feedMsg(" Put them on a team so they have work.") }));
+  return p;
 }
 export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;
 export const ROLE_OPTIONS = ROLES.filter((r) => r.id !== "founder");

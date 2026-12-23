@@ -25,6 +25,7 @@ import { Flag } from "./face";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
 import { deskNeed, desksUsed, officeCap } from "../engine/offices";
+import { moveNeed, permitFor, permitLine } from "../engine/permits";
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
 import { marketRole } from "../engine/wages";
 
@@ -298,6 +299,9 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
   const o = s.offices.find((x) => x.id === oid), fair = o ? fairOffer(s, p, o.id) : 0, offer = sal || fair;
   const P = o ? relocP(s, p, o.id, offer) : 0, cost = o ? relocCost(s, p, o.id, offer) : 0, there = o ? marketRole(s, { city: o.city }, p.role, p.level) : 0, tie = o ? homeTie(s, p, o.city) : 0;
   const home = livesIn(s, p), c = P > 0.6 ? "var(--good)" : P > 0.35 ? "var(--warn)" : "var(--bad)";
+  // [#18] a move abroad may need a work permit: the move happens when it's granted
+  const dest = o ? cityById(o.city).cc : "", permit = o ? moveNeed(s, p, dest, offer) : null, waiting = permitFor(s, p.id);
+  if (waiting) return <p className="small warn">{tr("{{v0}} agreed to move and is waiting for a {{route}}: decision on {{date}}.", { v0: firstName(p), route: tr(waiting.routeName), date: shortDate(s, waiting.ready) })}</p>;
   return <div className="stack small" style={{ gap: 6 }}>
     <div className="row between" style={{ flexWrap: "wrap", gap: 8 }}>
       <span><span className="mute">{tr("Lives in")}</span> {home ? <><Flag cc={cityById(home).cc} /> {cityById(home).l}</> : <><Flag cc={p.cc} /> {CNAME[p.cc] ?? p.cc}</>}</span>
@@ -309,6 +313,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
         <label className="mute">{tr("New salary")}</label><input type="number" step={50} value={offer} onChange={(e) => setSal(+e.target.value)} style={{ width: 100 }} aria-label={tr("Salary after the move")} />
         <span><span className="pbar"><i style={{ width: `${P * 100}%`, background: c }} /></span> <b className="num" style={{ color: c }}>{Math.round(P * 100)}%</b> <span className="mute">{tr("they say yes")}</span></span>
         <button className="btn sm primary" disabled={s.cash < cost} onClick={() => { const r = dispatch({ t: "relocate", id: p.id, office: o.id, salary: offer }); void r; setOid(""); }}>{tr("Offer the move · {{v0}}", { v0: fmt$(cost) })}</button></div>
+      {permit && <span className="small warn">{permitLine(permit, CNAME[dest] ?? dest)} {tr("If they say yes, they move when it's granted.")}</span>}
       {tie !== 0 && <span className={"small " + (tie > 0 ? "good" : "warn")}>{tie > 0 ? tr("Going home to {{v0}}: much easier to say yes.", { v0: CNAME[p.cc] ?? p.cc }) : tr("Leaving {{v0}}, their own country: harder to say yes.", { v0: CNAME[p.cc] ?? p.cc })}</span>}
       <span className="dim tiny">{tr("The company pays a relocation package ({{v0}}: about a month's pay + moving{{v1}}). People weigh real pay (salary against the local market), how much richer the new place is, and their roots: family and years where they live. If they say no, they won't like being asked again soon.", { v0: fmt$(cost), v1: cityById(o.city).cc !== (home ? cityById(home).cc : p.cc) ? tr(" + papers abroad") : "" })}</span>
     </div>}

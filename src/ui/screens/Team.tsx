@@ -5,6 +5,7 @@ import { tr, perLang } from "../../i18n";
 import { leaderPlace } from "../../engine/placement";
 import { engOptions, b2bPremium, ENG_L, type Eng } from "../../engine/employment";
 import { hqCountry } from "../../engine/ledger";
+import { hireNeed, permitLine } from "../../engine/permits";
 const offCcOf = (s: GameState, office?: string) => { const of = s.offices.find((o) => o.id === office) ?? s.offices.find((o) => o.id === s.hq); return of ? cityById(of.city).cc : undefined; };
 import { financeLead } from "../../engine/budget";
 import { openDeep } from "../kit";
@@ -25,7 +26,7 @@ import { teamOf, fmt$, shortDate, year, type Allocation, type Applicant, type Ga
 import { CHANNELS, CNAME, LV, NAMES, flag, roleOf, SKILLS } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { techInYear } from "../../engine/data/tech";
-import { acceptP, askFor, hireBlock, jobMarket, knowsAsk, ROLE_OPTIONS , jobCountry, hiringManager, hireBar } from "../../engine/hiring";
+import { acceptP, askFor, hireBlock, jobMarket, knowsAsk, ROLE_OPTIONS , jobCountry, hiringManager, hireBar, workCc } from "../../engine/hiring";
 import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace , nextRound, promoRounds } from "../../engine/people";
 import { backOfficeLead, teamNeeds, duplicateJobs , teamAsks, askHold, teamLead } from "../../engine/leadership";
 import { teamFreeIn } from "../../engine/contracts";
@@ -105,7 +106,7 @@ function People({ s }: { s: GameState }) {
 
 /** Salary input with the live chance they accept. */
 const MODES = perLang(() => ([["onsite", "On-site"], ["hybrid", tr("Hybrid")], ["remote", tr("Remote")]] as const));
-function OfferBox({ s, a, remote: post, base, label, onOffer, where, negotiate, offCc }: { s: GameState; a: Applicant; remote: JobPost["remote"]; base: number; label: string; onOffer: (sal: number, mode: JobPost["remote"], eng?: Eng, provider?: string) => void; where?: string; negotiate?: boolean; offCc?: string }) {
+function OfferBox({ s, a, remote: post, base, label, onOffer, where, negotiate, offCc, role, office }: { s: GameState; a: Applicant & { intern?: boolean }; remote: JobPost["remote"]; base: number; label: string; onOffer: (sal: number, mode: JobPost["remote"], eng?: Eng, provider?: string) => void; where?: string; negotiate?: boolean; offCc?: string; role?: RoleId; office?: string }) {
   const [sal, setSal] = useState(a.counter ?? base), [remote, setRemote] = useState<JobPost["remote"]>(post), [eng0, setEng] = useState<Eng | "">("");
   // [M123] the legal ways to take them on, for where they'd work
   const opts = offCc !== undefined || negotiate ? engOptions(s, a.cc, remote, sal, offCc) : [];
@@ -113,6 +114,8 @@ function OfferBox({ s, a, remote: post, base, label, onOffer, where, negotiate, 
   const wcc = remote === "remote" ? a.cc : offCc ?? hqCountry(s);
   const p = acceptP(s, a, eng ? sal / b2bPremium(wcc, year(s), eng) : sal, remote, false, where);
   const c = p > 0.7 ? "var(--good)" : p > 0.4 ? "var(--warn)" : "var(--bad)";
+  // [#18] coming to live here from a country without free movement: a work permit first
+  const dest = workCc(s, office), need = role ? hireNeed(s, a, role, sal, remote, dest) : null;
   return <div className="offerbox">
     <label className="small mute" htmlFor={`o-${a.id}`}>{tr("Offer")}</label>
     <input id={`o-${a.id}`} type="number" step={50} value={sal} onChange={(e) => setSal(+e.target.value)} aria-label={tr("Monthly salary for {{name}}", { name: a.name })} />
@@ -122,6 +125,7 @@ function OfferBox({ s, a, remote: post, base, label, onOffer, where, negotiate, 
       <div className="seg" role="group" aria-label={tr("How to employ {{name}}", { name: a.name })}>{opts.map((o) => <button key={o.eng} disabled={!o.ok} aria-pressed={eng === o.eng} title={o.ok ? o.note : o.why} onClick={() => setEng(o.eng)}>{ENG_L[o.eng].replace("Through an ", "")}</button>)}</div>
       {opt && <span className="tiny mute" title={opt.note}>{tr("costs you")}{" "}<b className="num">{fmt$(opt.cost)}</b>/mo{opt.eng === "contractor" || opt.eng === "freelance" ? tr(" (their rate includes their own social security)") : ""}</span>}
       {opts[0] && !opts[0].ok && <span className="tiny dim">{opts[0].why}</span>}</div>}
+    {need && <span className="tiny warn" style={{ flexBasis: "100%" }}>{permitLine(need, countryLabel(dest))} {tr("If they say yes, they join when it's granted.")}</span>}
     <button className="btn sm primary" onClick={() => onOffer(sal, remote, eng, opt?.provider)}>{label}</button>
   </div>;
 }
@@ -311,6 +315,17 @@ function SubletDesks({ s }: { s: GameState }) {
         <button className="btn sm" disabled={fee > s.cash} title={fee > s.cash ? tr("Needs {{v0}}", { v0: fmt$(fee) }) : ""} onClick={() => dispatch({ t: "endSublet", id: o.id })}>{tr("End the sublet")}</button></div>; })}
   </div></div>;
 }
+/** [#18] Hires and moves waiting for a work permit. */
+export function Permits({ s }: { s: GameState }) {
+  const ps = s.permits ?? [];
+  if (!ps.length) return null;
+  return <div className="card stack" style={{ gap: 6 }}><h3>{tr("Waiting for work permits ({{n}})", { n: ps.length })}</h3>
+    {ps.map((x) => <div key={x.id} className="row between small" style={{ flexWrap: "wrap", gap: 6 }}>
+      <span><b>{x.name}</b> · {x.kind === "hire" ? tr("new hire") : tr("relocation")} · <Flag cc={x.cc} /> {countryLabel(x.cc)} → {countryLabel(x.dest)}</span>
+      <span className="mute">{tr(x.routeName)} · {tr("decision {{date}}", { date: shortDate(s, x.ready) })} · {tr("{{p}}% refused", { p: Math.round(x.refuse * 100) })}</span>
+    </div>)}
+  </div>;
+}
 function Hiring({ s }: { s: GameState }) {
   const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
@@ -319,6 +334,7 @@ function Hiring({ s }: { s: GameState }) {
   const [inOpen, setInOpen] = useState(() => localStorage.getItem("sf.inboundOpen") !== "0");
   return <div className="stack" style={{ gap: 16 }}>
     <TeamAsks s={s} />
+    <Permits s={s} />
     {why && <div className="alert warn"><div><b>{tr("You can't hire yet")}</b><p>{why}</p></div></div>}
     <SubletDesks s={s} />
     {s.company && <BackOfficeCard s={s} d="people" />}
@@ -327,7 +343,7 @@ function Hiring({ s }: { s: GameState }) {
         <div className="who" style={{ alignItems: "flex-start" }}><Av p={a.back ? { ...a, id: a.back.split("@")[0] } : a} /><div><b>{flag(a.cc)} {a.name}</b> {a.intern ? <Pill k="acc">{tr("Internship")}</Pill> : <Pill>{roleOf(a.role).l}</Pill>}{a.back && <> <Pill k="good">{tr("Former employee")}</Pill></>}
           <div className="mute small">{a.note} {roleOf(a.role).l} · {a.counter ? <>{tr("would sign for")}{" "}<b>{fmt$(a.counter)}</b>/mo</> : knowsAsk(a) ? <>asks <b>{fmt$(askFor(s, a, "onsite", true))}</b>/mo</> : <span title={tr("Interview them to learn their real number: other offers, and how they feel about the work mode")}>{tr("would likely sign for ~{{v0}}/mo", { v0: fmt$(askFor(s, a, "onsite")) })}</span>} {" "}{tr("· answer within {{v0}} days", { v0: a.exp - s.day })}</div>
           <div className="small">{a.iv && a.pref ? <span title={tr("Where they want to work from")}>{tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}</span> : null}{a.iv ? <>{tr("Skill {{v0}} · potential reading", { v0: Math.round(core(a)) })}{" "}<b className="num">×{a.signal!.toFixed(2)}</b> <span className="dim">{tr("(interviews are ±0.25)")}</span></> : <>{tr("Skill ~{{v0}}–{{v1}} · potential unknown", { v0: Math.max(1, Math.round(core(a)) - 12), v1: Math.round(core(a)) + 12 })}</>}{a.techs.length ? <span className="dim"> · {a.techs.join(", ")}</span> : null}</div></div></div>
-        <div className="row" style={{ gap: 6 }}>{!a.iv && <button className="btn sm" onClick={() => dispatch({ t: "interviewInbound", id: a.id })}>{tr("Interview · €50")}</button>}{!why && <OfferBox s={s} a={a} remote="onsite" base={a.counter ?? askFor(s, a, "onsite", knowsAsk(a))} label={a.intern ? tr("Offer internship") : tr("Make offer")} negotiate onOffer={(sal, mode) => dispatch({ t: "hireInbound", id: a.id, team, salary: sal, mode })} />}<button className="btn sm ghost" onClick={() => dispatch({ t: "dismissInbound", id: a.id })}>{tr("Pass")}</button></div></div>)}
+        <div className="row" style={{ gap: 6 }}>{!a.iv && <button className="btn sm" onClick={() => dispatch({ t: "interviewInbound", id: a.id })}>{tr("Interview · €50")}</button>}{!why && <OfferBox s={s} a={a} remote="onsite" base={a.counter ?? askFor(s, a, "onsite", knowsAsk(a))} label={a.intern ? tr("Offer internship") : tr("Make offer")} negotiate role={a.role} onOffer={(sal, mode) => dispatch({ t: "hireInbound", id: a.id, team, salary: sal, mode })} />}<button className="btn sm ghost" onClick={() => dispatch({ t: "dismissInbound", id: a.id })}>{tr("Pass")}</button></div></div>)}
         <label className="row small"><span className="mute">{tr("New people join")}</span><select value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>{s.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label></div> : <p className="mute small">{s.company && s.company.form !== "sole" ? tr("Nobody yet. A better reputation brings more people to your door.") : tr("Once you have a limited company, people will start asking you for jobs and internships.")}</p>}
     </div>
     {!form && <ReplaceList s={s} open={() => { setForm(false); setTimeout(() => setForm(true)); }} />}
@@ -343,7 +359,7 @@ function Hiring({ s }: { s: GameState }) {
           return mine.length ? <div className="alert warn" style={{ gridColumn: "1 / -1" }}><div><b>{tr("{{length}} post{{v1}} still with you", { length: mine.length, v1: mine.length === 1 ? "" : "s" })}</b><p>{tr("No team lead to hire for")}{" "}{ts.join(", ")}{tr(". Pick the applicants yourself, hand the post to a recruiter, or promote a lead (Team → Top performers or the org chart's suggested leads).")}</p></div></div> : null; })()}
         {js.map((j) => <div key={j.id} className="card"><div className="cardh"><div><h3>{postTitle(j.role, j.lvl, j.mgr)}{(j.count ?? 1) > 1 && <span className="mute"> ×{j.count}</span>} <Pill k="info">{j.apps.length} applicants</Pill>{(j.count ?? 1) > 1 && <span className="tiny dim"> {" "}{tr("· {{count}} still to hire", { count: j.count })}</span>}</h3><p className="mute small">{tr("{{v0}}/mo · {{remote}}{{v2}} · {{v3}} · posted {{v4}} days ago", { v0: fmt$(j.sal), remote: j.remote, v2: j.remote !== "remote" && s.offices.length > 1 ? ` at ${s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? "HQ"}` : "", v3: s.teams.find((t) => t.id === j.team)?.name ?? tr("no team"), v4: s.day - j.posted })}</p>{staleJobs(s).some((x) => x.id === j.id) ? <p className="tiny warn" style={{ margin: "2px 0 0" }}>{tr("{{v0}}The {{q}} plan doesn't ask for this role: hire only if you still want it.", { v0: j.src ? tr("Asked for by an earlier plan ({{src}}). ", { src: j.src }) : tr("Posted before this quarter's plan. "), q: s.exec?.q })}</p> : j.src ? <p className="tiny good" style={{ margin: "2px 0 0" }} title={tr("What asked for this post")}>{tr("Asked for by: {{src}}", { src: j.src })}</p> : (() => { const g = jobGoal(s, j.role); return g ? <p className="tiny good" style={{ margin: "2px 0 0" }}>{tr("For the quarter's plan: {{title}} ({{seat}})", { title: g.title, seat: g.seat })}</p> : s.exec?.held ? <p className="tiny dim" style={{ margin: "2px 0 0" }}>{tr("Not part of this quarter's plan")}</p> : null; })()}<BriefLine s={s} j={j} /></div><button className="btn sm ghost" onClick={() => dispatch({ t: "closeJob", id: j.id })}>{tr("Close")}</button></div>
       {j.apps.length ? <div className="stack">{j.apps.map((a) => <div key={a.id} className="row between"><div className="who"><Av p={a} /><div><b>{flag(a.cc)} {a.name}</b>{a.screened && <span className="good tiny" title={tr("Your recruiter met two candidates and sent you the stronger one")}> {" "}{tr("✓ screened")}</span>}<small>{CNAME[a.cc]} · {a.trait} · {a.iv && a.pref ? <span className={a.pref === j.remote ? "good" : "warn"} title={tr("Where they want to work from. Offering it makes them cheaper to sign; the opposite end costs you")}>{tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}</span> : null}{a.iv ? `${SKILLS[a.sk.indexOf(core(a))]} ${core(a)}` : tr("skill ~{{v0}}–{{v1}}", { v0: Math.max(1, core(a) - 12), v1: core(a) + 12 })} · {a.counter ? <>{tr("would sign for")}{" "}<b>{fmt$(a.counter)}</b></> : knowsAsk(a) ? <>asks <b>{fmt$(askFor(s, a, j.remote, true, jobCountry(s, j)))}</b></> : <span title={tr("Interview them to learn their real number: other offers, and how they feel about the work mode")}>{tr("would likely sign for ~{{v0}}", { v0: fmt$(askFor(s, a, j.remote, false, jobCountry(s, j))) })}</span>}</small></div></div>
-        <div className="row" style={{ gap: 6 }}>{!a.iv && <button className="btn sm" onClick={() => dispatch({ t: "interview", job: j.id, app: a.id })}>{tr("Interview")}</button>}<OfferBox s={s} a={a} remote={j.remote} where={jobCountry(s, j)} base={a.counter ?? askFor(s, a, j.remote, knowsAsk(a), jobCountry(s, j))} label={tr("Make offer")} negotiate offCc={offCcOf(s, j.office)} onOffer={(sal, mode, eng, provider) => dispatch({ t: "hire", job: j.id, app: a.id, salary: sal, mode, eng, provider })} /><button className="btn sm ghost" onClick={() => dispatch({ t: "pass", job: j.id, app: a.id })}>{tr("Pass")}</button></div></div>)}</div> : <p className="mute small">{tr("No applicants yet. They arrive over the next days.")}</p>}</div>)}
+        <div className="row" style={{ gap: 6 }}>{!a.iv && <button className="btn sm" onClick={() => dispatch({ t: "interview", job: j.id, app: a.id })}>{tr("Interview")}</button>}<OfferBox s={s} a={a} remote={j.remote} where={jobCountry(s, j)} base={a.counter ?? askFor(s, a, j.remote, knowsAsk(a), jobCountry(s, j))} label={tr("Make offer")} negotiate offCc={offCcOf(s, j.office)} role={j.role} office={j.office} onOffer={(sal, mode, eng, provider) => dispatch({ t: "hire", job: j.id, app: a.id, salary: sal, mode, eng, provider })} /><button className="btn sm ghost" onClick={() => dispatch({ t: "pass", job: j.id, app: a.id })}>{tr("Pass")}</button></div></div>)}</div> : <p className="mute small">{tr("No applicants yet. They arrive over the next days.")}</p>}</div>)}
       </div>; })}
   </div>;
 }

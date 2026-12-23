@@ -133,6 +133,7 @@ describe("hiring offers", () => {
       expected += acceptP(s, x, x.ask, j.remote, true);
       const n = s.people.length;
       act(s, { t: "hire", job: j.id, app: x.id, salary: x.ask });
+      if (s.permits?.length) { yes++; s.permits = []; s.jobs.push(j); continue; } // [#18] a yes that waits for a work permit
       if (s.people.length > n) { yes++; s.people.pop(); for (const t of s.teams) t.members = t.members.filter((m) => s.people.some((p) => p.id === m)); s.jobs.push(j); }
     }
     expect(Math.abs(yes - expected) / 400).toBeLessThan(0.07);

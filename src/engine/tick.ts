@@ -36,6 +36,7 @@ import { incorpTick } from "./incorporation";
 import { bankTick } from "./banks";
 import { gestoriaTick } from "./gestoria";
 import { eresTick } from "./eresidency";
+import { permitTick } from "./permitTick";
 import { macroTick } from "./macro";
 import { personalTick } from "./people";
 import { loanPayments, loanTick } from "./finance";
@@ -78,6 +79,7 @@ export function tick(s: GameState) {
   bankTick(s); // [M146] bank fees, mergers, Finance's choice
   gestoriaTick(s); // [M147] tax returns: Finance, your accountant, or you
   eresTick(s); // [M148] e-Residency card, the yearly legal address
+  permitTick(s); // [#18] work permits decided today, EU accessions
   macroTick(s);
   personalTick(s);
   taxTick(s);
