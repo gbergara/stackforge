@@ -42,7 +42,7 @@ export function Overview({ s, go }: Props) {
         <Tabs tabs={[["office", "Office"], ["today", "Today"], ["money", "Money"]]} cur={tab} set={setTab} />
         {tab === "office" && <><div className="hqoffice"><Office onPerson={openPerson} /></div>
           <div className="ktiles">
-            <Tile l="Cash" v={fmtK(s.cash)} c="var(--acc)" data={s.hist.cash} sub={runway != null ? `${runway.toFixed(1)} months runway` : "covered"} />
+            <Tile l="Cash" v={fmtK(s.cash)} c="var(--acc)" data={s.hist.cash} sub={runway != null ? (runway > 120 ? "10+ years of runway" : `${runway.toFixed(1)} months runway`) : "covered"} />
             <Tile l="MRR" v={fmtK(mrr(s))} c="var(--good)" data={s.hist.mrr} sub={`${s.products.filter((p) => p.stage === "live").length} live`} />
             <Tile l="Users" v={fmtN(s.products.reduce((a, p) => a + p.users, 0))} c="var(--cyan)" data={s.hist.users} sub={`${bugs} open bugs`} />
             <Tile l={staff.length ? "Team morale" : "Your morale"} v={`${morale}%`} c={morale < 45 ? "var(--bad)" : "var(--violet)"} data={[morale, morale]} sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`} />

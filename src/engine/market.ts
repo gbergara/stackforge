@@ -204,6 +204,7 @@ export function setDividend(s: GameState, share: number): string {
 export function investIndex(s: GameState, ex: ExId, amt: number): string {
   const m = ensureMarket(s), e = exById(ex);
   if (year(s) < e.from) return `${e.index} doesn't exist yet.`;
+  if (Math.abs(amt) < 1) return "Enter an amount.";
   s.port ??= {};
   const p = (s.port[ex] ??= { units: 0, cost: 0 });
   if (amt > 0) {

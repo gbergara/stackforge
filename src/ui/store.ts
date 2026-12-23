@@ -1,7 +1,7 @@
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbAll, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
 import { useSyncExternalStore } from "react";
-import { act as engineAct, deserialize, newGame, serialize, tick, type Action, type GameState } from "../engine";
+import { act as engineAct, deserialize, newGame, year, serialize, tick, type Action, type GameState } from "../engine";
 import { dow } from "../engine/core";
 import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
@@ -188,7 +188,7 @@ export async function importText(text: string): Promise<boolean> {
   catch (e) { toast(`That file didn't load (${String((e as Error)?.message ?? e).slice(0, 80)}).`); return false; }
 }
 export async function loadLatest() { const g = await latestSave(); if (!g) { toast("No saved game in this browser yet."); return; } S = g; toast(`Loaded your game: ${g.company?.name ?? "freelancer"}, day ${g.day}.`); emit(); }
-export function startNew(city?: string, name?: string) { setAside(AUTO); S = newGame(undefined, city, name); dbForce = true; save(AUTO); toast("New game: January 1998. Good luck."); emit(); }
+export function startNew(city?: string, name?: string) { setAside(AUTO); S = newGame(undefined, city, name); dbForce = true; save(AUTO); toast(`New game: January ${year(S)}. Good luck.`); emit(); }
 export function exportSave() { return serialize(S); }
 export function importSave(json: string): boolean { try { S = deserialize(json.trim()); dbForce = true; save(AUTO); emit(); toast("Save imported."); return true; } catch { toast("That doesn't look like a Stackforge save."); return false; } }
 

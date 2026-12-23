@@ -32,6 +32,10 @@ jobs:
       - run: npx tsc -p . --noEmit
       - run: npx vitest run
       - run: npm run build
+      # End to end: a bot plays two games for three years (must find no issues and lose no money), then headless
+      # Chrome opens every screen and tab of those games and fails on any error or broken text
+      - name: e2e (bot play + UI sweep)
+        run: npm run e2e
 
   release:
     needs: test

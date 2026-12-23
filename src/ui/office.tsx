@@ -131,8 +131,9 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       if (people.length !== S.people.length || people.some((q, i) => q.p.id !== S.people[i]?.id) || people[0]?.lay !== S.layout) sync();
       else people.forEach((q, i) => (q.p = S.people[i]));
       cx.setTransform(DPR, 0, 0, DPR, 0, 0);
-      const g = cx.createLinearGradient(0, 0, 0, 540); g.addColorStop(0, "#0b1224"); g.addColorStop(1, "#141c33"); cx.fillStyle = g; cx.fillRect(0, 0, 960, 540);
-      STARS.forEach(([x, y, r], i) => { cx.fillStyle = `rgba(255,255,255,${0.3 + 0.3 * Math.sin(frame / 40 + i)})`; cx.fillRect(x, y, r, r); });
+      const day = document.documentElement.dataset.theme === "light"; // [M136] day mode: a pale backdrop, no stars
+      const g = cx.createLinearGradient(0, 0, 0, 540); g.addColorStop(0, day ? "#e8edf5" : "#0b1224"); g.addColorStop(1, day ? "#d5dde9" : "#141c33"); cx.fillStyle = g; cx.fillRect(0, 0, 960, 540);
+      if (!day) STARS.forEach(([x, y, r], i) => { cx.fillStyle = `rgba(255,255,255,${0.3 + 0.3 * Math.sin(frame / 40 + i)})`; cx.fillRect(x, y, r, r); });
       const n = L.gw + L.gh, wW = (n * TW) / 2, wH = (n * TH) / 2 + WH + 12, k = Math.min(1.7, 920 / wW, 520 / wH); VIEW = { k, tx: (960 - wW * k) / 2, ty: (540 - wH * k) / 2 + 8 };
       cx.setTransform(DPR * k, 0, 0, DPR * k, DPR * VIEW.tx, DPR * VIEW.ty);
       poly([P(0, 0, 0), P(0, L.gh, 0), P(0, L.gh, WH), P(0, 0, WH)], "#e6dccb"); poly([P(0, 0, 0), P(L.gw, 0, 0), P(L.gw, 0, WH), P(0, 0, WH)], "#d6cab5");

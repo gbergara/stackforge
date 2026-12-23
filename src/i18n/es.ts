@@ -86,5 +86,6 @@ export const ES: Record<string, string> = {
  "{{n}} person": "{{n}} persona",
  "{{n}} people": "{{n}} personas",
  "Employed at {{c}}": "Empleado en {{c}}",
- "Nothing matches.": "No hay coincidencias."
+ "Nothing matches.": "No hay coincidencias.",
+  "Theme": "Tema", "Automatic (follows your system)": "Automático (como tu sistema)", "Day mode": "Modo día", "Night mode": "Modo noche",
 };

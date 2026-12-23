@@ -191,3 +191,5 @@ for (const seed of seeds) {
 console.log("ISSUES:"); for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);
 if (process.env.DUMP) { const fs = await import("fs"); fs.writeFileSync(process.env.DUMP, "window.STATES = " + JSON.stringify(dumps) + ";"); }
+// STRICT=1 (CI): fail the run on any issue or cash mismatch
+if (process.env.STRICT && (issues.size || cashN)) process.exit(1);

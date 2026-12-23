@@ -61,7 +61,7 @@ export function Markets({ s }: { s: GameState }) {
 
     <div className="card stack" style={{ gap: 10 }}>
       <div className="cardh"><h3>Your own investments</h3><span className="mute small">index funds from your personal account · worth {fmt$(Math.round(portValue(s)))}</span></div>
-      {Object.entries(s.port ?? {}).map(([id, p]) => { const v = p.units * m.lvl[id as ExId], g = v / p.cost - 1;
+      {Object.entries(s.port ?? {}).map(([id, p]) => { const v = p.units * m.lvl[id as ExId], g = p.cost > 0 ? v / p.cost - 1 : 0;
         return <div key={id} className="row between small"><span>{exById(id).index} fund</span>
           <StatBars compact stats={[{ l: "Value", v: scale(v, 0, Math.max(v, p.cost) * 1.2), txt: fmt$(Math.round(v)), good: true }, { l: "Gain", v: scale(g, -0.5, 0.5), txt: pct(g), good: true, tip: `You put in ${fmt$(Math.round(p.cost))}` }]} />
           <button className="btn sm ghost" onClick={() => dispatch({ t: "investIndex", ex: id, amt: -1e12 })}>Sell all</button></div>; })}

@@ -1,3 +1,4 @@
+import { useTheme, setTheme, type ThemePref } from "./theme";
 import { afterChoice } from "./links";
 import { openDeep } from "./kit";
 import { World } from "./screens/World";
@@ -29,6 +30,12 @@ import { Inbox, Attention } from "./screens/Inbox";
 import { t, useLang, setLang, LANGS } from "../i18n";
 
 /** [M133] Language: a flag for each, in the sidebar and the game menu. */
+/** [M136] Day / night / follow the system: three icon buttons, each with a name for screen readers. */
+function ThemePicker() {
+  const cur = useTheme();
+  const opts: [ThemePref, string, string][] = [["auto", "◐", t("Automatic (follows your system)")], ["light", "☀", t("Day mode")], ["dark", "☾", t("Night mode")]];
+  return <div className="seg themepick" role="group" aria-label={t("Theme")}>{opts.map(([v, ic, l]) => <button key={v} aria-pressed={cur === v} aria-label={l} title={l} onClick={() => setTheme(v)}><span aria-hidden="true">{ic}</span></button>)}</div>;
+}
 function LangPicker() {
   const { lang } = useLang();
   return <span className="langpick" role="group" aria-label={t("Language")}>{LANGS.map((l) => <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}><span aria-hidden="true">{l.flag}</span> {l.name}</button>)}</span>;
@@ -183,6 +190,7 @@ function Menu({ close }: { close: () => void }) {
   return <div className="overlay" onClick={close}><div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Game menu")}>
     <div className="row between"><h2>{t("Game")}</h2><button className="btn ghost" onClick={close}>{t("Close")}</button></div>
     <div className="row small" style={{ gap: 8 }}><span className="mute">{t("Language")}</span><LangPicker /></div>
+    <div className="row small" style={{ gap: 8 }}><span className="mute">{t("Theme")}</span><ThemePicker /></div>
     <p className="mute small">{t("The game saves itself in this browser every month and when you leave. Saves stay on this device.")}</p>
     <div className="row"><button className="btn" onClick={() => toast(save() ? t("Saved.") : t("This browser blocked saving."))}>{t("Save now")}</button><button className="btn" onClick={() => { loadLatest(); close(); }}>{t("Load latest save")}</button>
       <span className="row" style={{ gap: 6 }}><span title="Where you grow up: prices, salaries, holidays, taxes and the first offices are local. Money is always shown in euros."><PlacePicker all={false} value={placeOfCity(city)} onChange={(p) => p.city && setCity(p.city)} /></span><span className="tiny dim">prices {Math.round(cityById(city).pay * 100)}% of Barcelona's</span>
@@ -224,7 +232,7 @@ export function App() {
     <Top s={s} openPal={() => setPal(true)} openRep={() => setRep(true)} openInbox={() => setDrawer((x) => !x)} openMenu={() => setMenu(true)} inboxN={open + unseen(s, ins).filter((i) => i.level !== "tip").length} />
     <nav className="nav" aria-label={t("Screens")}>
       {SCREENS.map(([k, l]) => <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}><Icon name={k} />{t(l)}{badge[k] ? <span className="badge mute">{badge[k]}</span> : null}</a>)}
-      <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><LangPicker /></div>
+      <div className="navfoot"><span className="dim tiny">{t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}</span><LangPicker /><ThemePicker /></div>
     </nav>
     <main className="main" id="main"><FileReminder />{body}</main>
     {drawer && <aside className="drawer" aria-label="Inbox">
