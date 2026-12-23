@@ -1,42 +1,81 @@
 # Stackforge
 
-A browser tycoon game: you start alone in January 1998 with a little money and no computer, and try to grow a
+A browser tycoon game: you start alone in January 1996 with a little money and no computer, and try to grow a
 software company into the world's number one. Money is in euros and you start in Spain by default, but any city
 in the world works. History plays out as it happened: the dot-com crash, smartphones, cloud and more.
 
 Every formula in the simulation is a known, cited model (search theory, depreciation, labour-market and
 queueing models, and so on). You can see them all in the game, on the **Engine** screen, with links to the sources.
 
-## Run it locally
+## How to play (no installing, no technical knowledge needed)
 
-You need [Node.js](https://nodejs.org/) 22 or newer (CI uses 26).
+The whole game is **one file**. You download it once and open it in your web browser, like a document.
+It works on Windows, Mac and Linux, with Chrome, Edge, Firefox or Safari, and without an internet connection.
+
+### 1. Download the game
+
+1. Go to the **[Releases page](https://github.com/gbergara/stackforge/releases/latest)**.
+2. Under **Assets**, near the bottom, click the file called **`stackforge-v….html`** (for example
+   `stackforge-v0.3.0.html`). Your browser downloads it, usually into your **Downloads** folder.
+   - Ignore the files called "Source code". You don't need them.
+   - If your browser asks whether to keep the file, choose **Keep**. It's a normal web page.
+
+### 2. Open it
+
+- **Windows:** open your **Downloads** folder and **double-click** the file. It opens in your browser.
+  If it opens in something else, right-click it, choose **Open with** and pick your browser (Chrome, Edge or Firefox).
+- **Mac:** open **Finder → Downloads** and **double-click** the file. It opens in Safari or your usual browser.
+  To use another browser, right-click the file, choose **Open With** and pick one.
+
+A new game starts straight away. Press the **space bar** to pause and **1–4** to change the speed.
+The game menu is the **☰ button at the top right**. That's where you save, load and start a new game.
+
+Tip: drag the file somewhere you'll find it again, such as your Desktop. Always open it **from the same place**
+(see "Your saved games" below for why).
+
+### 3. Your saved games
+
+- The game **saves by itself** as you play, inside your browser. Close it whenever you like. The next time you
+  open the same file in the same browser, your game is there.
+- Your browser's copy is tied to **that file in that place, in that browser**. If you move the file, open it in
+  another browser or on another computer, or clear your browser's history and data, it won't find your game.
+- So now and then, open the **☰ menu** (top right) and click **Save to file**. This downloads a small save file you can keep
+  anywhere. To carry on from it (after an update, on another computer or in another browser), open the game
+  and use **Load from file** in the same menu.
+
+### 4. Updating to a new version
+
+New versions appear on the [Releases page](https://github.com/gbergara/stackforge/releases), each with a list
+of what changed. To update:
+1. In the game you're playing now, click **☰ → Save to file**.
+2. Download the new `stackforge-v….html` and open it.
+3. Click **☰ → Load from file** and pick the save file from step 1.
+
+The version you're playing is shown at the bottom left of the game.
+
+### If something goes wrong
+
+- **The page is blank or says it can't run:** use a recent Chrome, Edge, Firefox or Safari. Very old browsers
+  can't run it.
+- **"This file can't be opened safely" or a warning:** the file is a plain web page with nothing to install.
+  Choose to keep or open it.
+- **My game is gone:** open the game from the same place and browser you used before. If you saved to a
+  file, use **Load from file**.
+
+## For developers: run it from the source code
+
+You need [Node.js](https://nodejs.org/) 22 or newer (CI uses 26) and git.
 
 ```sh
 git clone https://github.com/gbergara/stackforge.git
 cd stackforge
 npm install
-npm run dev
+npm run dev        # then open the address it prints, usually http://localhost:5173
 ```
 
-Then open the address it prints (usually http://localhost:5173). The page reloads by itself as you change the code.
-
-To play without a dev server, build the game once:
-
-```sh
-npm run build
-```
-
-This makes a single file, `dist/index.html`, with everything inside it. Open it in any browser (double-click it)
-and play offline. Each [release](https://github.com/gbergara/stackforge/releases) also has this file attached
-as `stackforge-vX.Y.Z.html`, so you can download a version and play it without installing anything.
-
-### Saves
-
-The game saves in your browser's storage (IndexedDB, with a copy in localStorage), and that storage
-belongs to the page's address. So a game saved at `localhost:5173` isn't visible from `dist/index.html`
-or from the online version, and the other way round. To move a game, use **Save to file** in the game and then
-**Load from file** where you want to continue. Saving to a file now and then is a good idea anyway: clearing
-browser data deletes the browser's copy.
+The page reloads by itself as you edit. `npm run build` makes the single-file game in `dist/index.html`.
+A game saved at `localhost:5173` lives in that address's storage, so it isn't visible from `dist/index.html` or
+a downloaded release. Use Save to file and Load from file to move it.
 
 ## Checks
 
