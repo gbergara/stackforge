@@ -9,14 +9,16 @@ import { feedMsg } from "../i18n/messages";
 import { Inbox } from "./screens/Inbox";
 import { Mail } from "./screens/Mail";
 
-afterEach(() => { setLang("en"); });
+afterEach(() => {
+  setLang("en");
+});
 
 it("renders saved news and decisions in either language without rewriting the save", () => {
   setLang("en");
   const s = newGame(7);
-  const event = feed(s, "decision", feedMsg("Your bank refused a payment"),
-    feedMsg("Annual pay review {{v0}}", { v0: 1996 }),
-    [{ label: feedMsg("Approve"), action: { t: "noop" } }]);
+  const event = feed(s, "decision", feedMsg("Your bank refused a payment"), feedMsg("Annual pay review {{v0}}", { v0: 1996 }), [
+    { label: feedMsg("Approve"), action: { t: "noop" } },
+  ]);
   setLang("es");
   const loaded = deserialize(serialize(s));
   const before = serialize(loaded);
@@ -33,27 +35,34 @@ it("renders saved news and decisions in either language without rewriting the sa
   setLang("en");
   expect(mail()).toContain("Annual pay review 1996");
   act(loaded, { t: "resolve", feed: event.id, choice: 0 });
-  expect(loaded.feed.find(f => f.id === event.id)?.done).toBe(true);
+  expect(loaded.feed.find((f) => f.id === event.id)?.done).toBe(true);
 });
 
 it("retains nested translation keys from Spanish and leaves legacy strings intact", () => {
   setLang("es");
   const s = newGame(7);
-  const item = feed(s, "", feedMsg("Your {{w}} account is now with {{n}}", {
-    w: feedMsg("personal"), n: "Test Bank",
-  }), "literal text");
+  const item = feed(
+    s,
+    "",
+    feedMsg("Your {{w}} account is now with {{n}}", {
+      w: feedMsg("personal"),
+      n: "Test Bank",
+    }),
+    "literal text",
+  );
   const old = feed(s, "", "Legacy title", "Legacy body");
   setLang("en");
   const loaded = deserialize(serialize(s)).feed.map(displayFeed);
-  expect(loaded.find(f => f.id === item.id)?.title).toBe("Your personal account is now with Test Bank");
-  expect(loaded.find(f => f.id === old.id)).toMatchObject({ title: "Legacy title", text: "Legacy body" });
+  expect(loaded.find((f) => f.id === item.id)?.title).toBe("Your personal account is now with Test Bank");
+  expect(loaded.find((f) => f.id === old.id)).toMatchObject({ title: "Legacy title", text: "Legacy body" });
 });
 
 it("keeps a follow-up when an offer expires before the language switch", async () => {
   const { declineOfficeOffers } = await import("../engine/offices");
   const s = newGame(7);
-  const event = feed(s, "decision", feedMsg("Your bank"), feedMsg("Annual pay review {{v0}}", { v0: 1996 }),
-    [{ label: feedMsg("Approve"), action: { t: "letOffice", id: "office", who: "Tenant", rent: 100, years: 1 } }]);
+  const event = feed(s, "decision", feedMsg("Your bank"), feedMsg("Annual pay review {{v0}}", { v0: 1996 }), [
+    { label: feedMsg("Approve"), action: { t: "letOffice", id: "office", who: "Tenant", rent: 100, years: 1 } },
+  ]);
   declineOfficeOffers(s, "office", feedMsg("{{who}} took the spare desks", { who: "Tenant" }));
   setLang("es");
   expect(displayFeed(event).text).toBe("Revisión salarial anual 1996 — Oferta rechazada: Tenant se ha quedado con los puestos libres.");

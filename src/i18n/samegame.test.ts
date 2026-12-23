@@ -8,18 +8,32 @@ import { mailCat } from "../engine/core";
 function play(lang: string) {
   setLang(lang);
   const s: GameState = newGame(7);
-  s.cash = 20000; registerNow(s, "Testco", "llc");
-  for (let d = 0; d < 720; d++) { tick(s); if (d % 30 === 0) for (const f of s.feed) if (f.choices?.length && !f.done) act(s, f.choices[0].action); }
+  s.cash = 20000;
+  registerNow(s, "Testco", "llc");
+  for (let d = 0; d < 720; d++) {
+    tick(s);
+    if (d % 30 === 0) for (const f of s.feed) if (f.choices?.length && !f.done) act(s, f.choices[0].action);
+  }
   setLang("en");
   return s;
 }
 describe("[M139] the same game in every language", () => {
   it("two years in Spanish match two years in English, and the news reads in Spanish", () => {
-    const en = play("en"), es = play("es");
-    const fp = (s: GameState) => [s.day, Math.round(s.cash), Math.round(s.savings), s.rep.toFixed(3), s.people.length, s.products.length, s.feed.length, s.feed.filter((f) => f.mail).length];
+    const en = play("en"),
+      es = play("es");
+    const fp = (s: GameState) => [
+      s.day,
+      Math.round(s.cash),
+      Math.round(s.savings),
+      s.rep.toFixed(3),
+      s.people.length,
+      s.products.length,
+      s.feed.length,
+      s.feed.filter((f) => f.mail).length,
+    ];
     expect(fp(es)).toEqual(fp(en));
     expect(es.feed.map((f) => mailCat(f))).toEqual(en.feed.map((f) => mailCat(f)));
-    expect(es.feed.map((f) => f.from ? "m" : "")).toEqual(en.feed.map((f) => f.from ? "m" : ""));
+    expect(es.feed.map((f) => (f.from ? "m" : ""))).toEqual(en.feed.map((f) => (f.from ? "m" : "")));
     const changed = es.feed.filter((f, i) => f.title !== en.feed[i].title).length;
     expect(changed).toBeGreaterThan(0);
   });

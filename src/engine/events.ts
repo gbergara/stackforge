@@ -11,42 +11,100 @@ import { feed, fmt$, uid, dateOf } from "./core";
 import { spend } from "./ledger";
 
 export type EventKind = "lunch" | "offsite" | "party" | "hackathon" | "allhands";
-export interface EventDef { k: EventKind; l: string; team: boolean; perHead: number; lift: number; days: number; what: string }
+export interface EventDef {
+  k: EventKind;
+  l: string;
+  team: boolean;
+  perHead: number;
+  lift: number;
+  days: number;
+  what: string;
+}
 export const EVENTS: EventDef[] = [
   { k: "lunch", l: "Team lunch", team: true, perHead: 30, lift: 3, days: 30, what: tr("One team, an afternoon out. Cheap, and it shows.") },
-  { k: "offsite", l: "Team offsite", team: true, perHead: 300, lift: 7, days: 60, what: tr("Two days away for one team: planning by day, dinner by night.") },
-  { k: "party", l: "Company party", team: false, perHead: 90, lift: 4, days: 45, what: tr("Everyone, drinks and food. Best after a good quarter.") },
-  { k: "hackathon", l: "Hackathon", team: false, perHead: 60, lift: 3, days: 45, what: tr("Two days to build anything. People like making things they chose.") },
-  { k: "allhands", l: "Quarterly all-hands", team: false, perHead: 10, lift: 3, days: 90, what: tr("The quarter's numbers, products and people, shared with everyone.") },
+  {
+    k: "offsite",
+    l: "Team offsite",
+    team: true,
+    perHead: 300,
+    lift: 7,
+    days: 60,
+    what: tr("Two days away for one team: planning by day, dinner by night."),
+  },
+  {
+    k: "party",
+    l: "Company party",
+    team: false,
+    perHead: 90,
+    lift: 4,
+    days: 45,
+    what: tr("Everyone, drinks and food. Best after a good quarter."),
+  },
+  {
+    k: "hackathon",
+    l: "Hackathon",
+    team: false,
+    perHead: 60,
+    lift: 3,
+    days: 45,
+    what: tr("Two days to build anything. People like making things they chose."),
+  },
+  {
+    k: "allhands",
+    l: "Quarterly all-hands",
+    team: false,
+    perHead: 10,
+    lift: 3,
+    days: 90,
+    what: tr("The quarter's numbers, products and people, shared with everyone."),
+  },
 ];
-export interface CoEvent { id: string; day: number; k: EventKind; team?: string; n: number; cost: number; q?: string; /** who was there */ who?: string[] }
+export interface CoEvent {
+  id: string;
+  day: number;
+  k: EventKind;
+  team?: string;
+  n: number;
+  cost: number;
+  q?: string /** who was there */;
+  who?: string[];
+}
 
 /** prices follow 2.5% a year from 1998, as elsewhere */
 const cpi = (s: GameState) => Math.pow(1.025, dateOf(s).getFullYear() - 1998);
-const qOf = (s: GameState, day = s.day) => { const d = dateOf(s, day); return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`; };
+const qOf = (s: GameState, day = s.day) => {
+  const d = dateOf(s, day);
+  return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
+};
 export const quarterLabel = qOf;
 /** [M120] The quarter an all-hands is about: the one that just closed (the first 45 days of a quarter), else the current one. */
 export function allHandsQ(s: GameState): string {
-  const d = dateOf(s), q0 = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
+  const d = dateOf(s),
+    q0 = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
   const into = Math.round((d.getTime() - q0.getTime()) / 86400000);
   return into < 45 && s.day > into ? qOf(s, s.day - into - 1) : qOf(s);
 }
-const audience = (s: GameState, e: { team?: string }) => e.team ? (s.teams.find((t) => t.id === e.team)?.members ?? []) : s.people.filter((p) => !p.founder).map((p) => p.id);
+const audience = (s: GameState, e: { team?: string }) =>
+  e.team ? (s.teams.find((t) => t.id === e.team)?.members ?? []) : s.people.filter((p) => !p.founder).map((p) => p.id);
 const defOf = (k: EventKind) => EVENTS.find((x) => x.k === k)!;
 
 /** Cost today: per head × CPI (prices follow inflation). */
 export function eventCost(s: GameState, k: EventKind, team?: string) {
   const n = audience(s, { team }).length;
-  return { n, cost: Math.round(defOf(k).perHead * cpi(s) * n / 10) * 10 };
+  return { n, cost: Math.round((defOf(k).perHead * cpi(s) * n) / 10) * 10 };
 }
 /** Morale from recent events for one person: lift × (1 − age/days), halved when the same kind reached them in the
  * 90 days before it (habituation); at most +10 in all. */
 export function eventGlow(s: GameState, p: Person): number {
   let v = 0;
   // the people who were there (older events: the team as it is now)
-  const mine = (s.events ?? []).filter((e) => e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false));
+  const mine = (s.events ?? []).filter((e) =>
+    e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false),
+  );
   for (const e of mine) {
-    const d = defOf(e.k), age = s.day - e.day; if (age < 0 || age >= d.days) continue;
+    const d = defOf(e.k),
+      age = s.day - e.day;
+    if (age < 0 || age >= d.days) continue;
     if (p.hired > e.day) continue;
     const again = mine.some((x) => x !== e && x.k === e.k && x.day < e.day && e.day - x.day < 90);
     v += d.lift * (1 - age / d.days) * (again ? 0.5 : 1);
@@ -60,15 +118,26 @@ export function eventBlock(s: GameState, k: EventKind, team?: string): string {
   if (d.team && !team) return tr("Pick a team.");
   const { n, cost } = eventCost(s, k, team);
   if (!n) return tr("Nobody to invite yet.");
-  if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s))) return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
+  if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s)))
+    return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
   if (s.cash < cost) return `Needs ${fmt$(cost)}.`;
   return "";
 }
 export function holdEvent(s: GameState, k: EventKind, team?: string): string {
-  const why = eventBlock(s, k, team); if (why) return why;
-  const d = defOf(k), { n, cost } = eventCost(s, k, team);
+  const why = eventBlock(s, k, team);
+  if (why) return why;
+  const d = defOf(k),
+    { n, cost } = eventCost(s, k, team);
   spend(s, "Office|Perks", cost, `${d.l}${team ? `: ${s.teams.find((t) => t.id === team)?.name}` : ""} (${n} people)`, true);
-  s.events = [...(s.events ?? []), { id: uid(s, "ev"), day: s.day, k, team, n, cost, q: k === "allhands" ? allHandsQ(s) : qOf(s), who: audience(s, { team }).slice() }].slice(-60);
-  feed(s, "good", `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`, feedMsg("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }));
+  s.events = [
+    ...(s.events ?? []),
+    { id: uid(s, "ev"), day: s.day, k, team, n, cost, q: k === "allhands" ? allHandsQ(s) : qOf(s), who: audience(s, { team }).slice() },
+  ].slice(-60);
+  feed(
+    s,
+    "good",
+    `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`,
+    feedMsg("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }),
+  );
   return "";
 }

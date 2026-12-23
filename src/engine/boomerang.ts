@@ -13,38 +13,108 @@ import { year } from "./core";
 
 const key = (e: ExitRec) => `${e.id}@${e.d}`;
 /** Could they come back at all? Those let go on probation, or already back, no. */
-export const canReturn = (s: GameState, e: ExitRec) => !!e.snap && e.kind !== "probation" && !e.back && !s.people.some((p) => p.id === e.id) && !s.inbound.some((a) => a.back === key(e));
+export const canReturn = (s: GameState, e: ExitRec) =>
+  !!e.snap && e.kind !== "probation" && !e.back && !s.people.some((p) => p.id === e.id) && !s.inbound.some((a) => a.back === key(e));
 /** Chance they say yes when you ask: good terms, recent, not fired. */
 export function askBackP(s: GameState, e: ExitRec) {
-  const months = (s.day - e.d) / 30, terms = clamp(e.morale / 70, 0.3, 1.3), fired = e.kind === "let go" ? 0.3 : 1;
+  const months = (s.day - e.d) / 30,
+    terms = clamp(e.morale / 70, 0.3, 1.3),
+    fired = e.kind === "let go" ? 0.3 : 1;
   const settling = months < 3 ? 0.4 : 1; // just started somewhere new
   return clamp(0.45 * terms * fired * settling * Math.exp(-months / 48), 0.02, 0.8);
 }
 /** What they bring back: their skills on the last day plus what they learned elsewhere, and what they'd ask. */
 function asApplicant(s: GameState, e: ExitRec, note: string): Inbound {
-  const p = e.snap!, r = rng(s), months = (s.day - e.d) / 30;
+  const p = e.snap!,
+    r = rng(s),
+    months = (s.day - e.d) / 30;
   const grow = Math.min(10, months * 0.35);
-  const sk = p.sk.map((v, i) => Math.round(clamp(v + (v === Math.max(...p.sk) || i === p.sk.indexOf(Math.max(...p.sk)) ? grow : grow * 0.3), 1, 100))) as Sk;
+  const sk = p.sk.map((v, i) =>
+    Math.round(clamp(v + (v === Math.max(...p.sk) || i === p.sk.indexOf(Math.max(...p.sk)) ? grow : grow * 0.3), 1, 100)),
+  ) as Sk;
   const promoted = months > 14 && r.chance(0.35);
   const lvl = Math.min(5, p.level + (promoted ? 1 : 0));
-  const market = marketPay(lvl, year(s)), payReason = (e.reasons ?? []).some((x) => /pay|salary|money/i.test(x.k) && x.v >= 25);
+  const market = marketPay(lvl, year(s)),
+    payReason = (e.reasons ?? []).some((x) => /pay|salary|money/i.test(x.k) && x.v >= 25);
   const ask = Math.round(Math.max(market, p.salary * (1.08 + (payReason ? 0.1 : 0) + (promoted ? 0.12 : 0))) / 50) * 50;
-  return { id: uid(s, "a"), name: p.name, cc: p.cc, sk, techs: p.techs.slice(), tp: { ...p.tp }, ask, trait: p.trait, iv: true, potential: p.potential, signal: p.potential, lead: p.lead, cmp: 1.02, pref: p.mode ?? "onsite",
-    role: p.role, intern: false, exp: s.day + 30, arr: s.day, note, back: key(e), lvl };
+  return {
+    id: uid(s, "a"),
+    name: p.name,
+    cc: p.cc,
+    sk,
+    techs: p.techs.slice(),
+    tp: { ...p.tp },
+    ask,
+    trait: p.trait,
+    iv: true,
+    potential: p.potential,
+    signal: p.potential,
+    lead: p.lead,
+    cmp: 1.02,
+    pref: p.mode ?? "onsite",
+    role: p.role,
+    intern: false,
+    exp: s.day + 30,
+    arr: s.day,
+    note,
+    back: key(e),
+    lvl,
+  };
 }
-const away = (s: GameState, e: ExitRec) => { const m = Math.round((s.day - e.d) / 30); return m >= 18 ? `${(m / 12).toFixed(1)} years` : `${m} months`; };
+const away = (s: GameState, e: ExitRec) => {
+  const m = Math.round((s.day - e.d) / 30);
+  return m >= 18 ? `${(m / 12).toFixed(1)} years` : `${m} months`;
+};
 function arrive(s: GameState, e: ExitRec, how: "asked" | "own") {
-  const a = asApplicant(s, e, how === "own" ? `Used to work here (${e.role}); left ${away(s, e)} ago${e.to ? ` for ${e.to}` : ""}. Would like to come back.` : `Said yes to coming back. ${e.role}, away ${away(s, e)}${e.to ? ` at ${e.to}` : ""}.`);
+  const a = asApplicant(
+    s,
+    e,
+    how === "own"
+      ? `Used to work here (${e.role}); left ${away(s, e)} ago${e.to ? ` for ${e.to}` : ""}. Would like to come back.`
+      : `Said yes to coming back. ${e.role}, away ${away(s, e)}${e.to ? ` at ${e.to}` : ""}.`,
+  );
   s.inbound.push(a);
-  feed(s, "good", how === "own" ? feedMsg("{{name}} would like to come back", { name: e.name }) : feedMsg("{{name}} is open to coming back", { name: e.name }), feedMsg("{{v0}} {{v1}} {{v2}} ago. {{v3}} {{l}}, asks {{v5}}/month (was {{v6}}). You know their work: no interview needed. See Team → Hiring.", { v0: e.name.split(" ")[0], v1: e.kind === "poached" ? feedMsg("left for {{v0}}", { v0: e.to ?? feedMsg("a rival") }) : e.kind === "let go" ? feedMsg("was let go") : "resigned", v2: away(s, e), v3: LV[a.lvl ?? 1] ?? "", l: roleOf(a.role).l, v5: fmt$(a.ask), v6: fmt$(e.snap!.salary) }));
+  feed(
+    s,
+    "good",
+    how === "own"
+      ? feedMsg("{{name}} would like to come back", { name: e.name })
+      : feedMsg("{{name}} is open to coming back", { name: e.name }),
+    feedMsg(
+      "{{v0}} {{v1}} {{v2}} ago. {{v3}} {{l}}, asks {{v5}}/month (was {{v6}}). You know their work: no interview needed. See Team → Hiring.",
+      {
+        v0: e.name.split(" ")[0],
+        v1:
+          e.kind === "poached"
+            ? feedMsg("left for {{v0}}", { v0: e.to ?? feedMsg("a rival") })
+            : e.kind === "let go"
+              ? feedMsg("was let go")
+              : "resigned",
+        v2: away(s, e),
+        v3: LV[a.lvl ?? 1] ?? "",
+        l: roleOf(a.role).l,
+        v5: fmt$(a.ask),
+        v6: fmt$(e.snap!.salary),
+      },
+    ),
+  );
 }
 /** You ask a former employee back. Once every six months per person. */
 export function askBack(s: GameState, id: string): string {
   const e = (s.exits ?? []).filter((x) => x.id === id).pop();
   if (!e || !canReturn(s, e)) return tr("They can't come back.");
-  if (e.asked != null && s.day - e.asked < 180) return tr("You asked {{v0}} months ago. Give it time.", { v0: Math.round((s.day - e.asked) / 30) });
+  if (e.asked != null && s.day - e.asked < 180)
+    return tr("You asked {{v0}} months ago. Give it time.", { v0: Math.round((s.day - e.asked) / 30) });
   e.asked = s.day;
-  if (!rng(s).chance(askBackP(s, e))) { feed(s, "", feedMsg("{{name}} said not now", { name: e.name }), feedMsg("Happy where they are{{v0}}. You can ask again in six months.", { v0: e.to ? ` at ${e.to}` : "" })); return tr("{{v0}} said not now.", { v0: e.name.split(" ")[0] }); }
+  if (!rng(s).chance(askBackP(s, e))) {
+    feed(
+      s,
+      "",
+      feedMsg("{{name}} said not now", { name: e.name }),
+      feedMsg("Happy where they are{{v0}}. You can ask again in six months.", { v0: e.to ? ` at ${e.to}` : "" }),
+    );
+    return tr("{{v0}} said not now.", { v0: e.name.split(" ")[0] });
+  }
   arrive(s, e, "asked");
   return tr("{{v0}} is open to it: their application is in Team → Hiring.", { v0: e.name.split(" ")[0] });
 }
@@ -63,8 +133,12 @@ export function welcomeBack(s: GameState, a: Inbound, p: import("./types").Perso
   if (!e?.snap) return;
   e.back = s.day;
   p.id = e.id; // same person: their face, history and record
-  p.log = [...(e.snap.log ?? []), { d: s.day, k: "stay", t: `Came back after ${away(s, e)}${e.to ? ` at ${e.to}` : ""}`, sal: p.salary, was: e.snap.salary }];
-  p.paid = e.snap.paid; p.potential = e.snap.potential;
+  p.log = [
+    ...(e.snap.log ?? []),
+    { d: s.day, k: "stay", t: `Came back after ${away(s, e)}${e.to ? ` at ${e.to}` : ""}`, sal: p.salary, was: e.snap.salary },
+  ];
+  p.paid = e.snap.paid;
+  p.potential = e.snap.potential;
   if (a.lvl != null) p.level = a.lvl;
   p.morale = 88;
 }

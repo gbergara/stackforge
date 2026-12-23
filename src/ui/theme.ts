@@ -4,7 +4,14 @@ export type ThemePref = "auto" | "light" | "dark";
 const KEY = "sf.theme";
 const subs = new Set<() => void>();
 const mq = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: light)") : null;
-export function themePref(): ThemePref { try { const v = localStorage.getItem(KEY); return v === "light" || v === "dark" ? v : "auto"; } catch { return "auto"; } }
+export function themePref(): ThemePref {
+  try {
+    const v = localStorage.getItem(KEY);
+    return v === "light" || v === "dark" ? v : "auto";
+  } catch {
+    return "auto";
+  }
+}
 export const resolved = (p = themePref()): "light" | "dark" => (p === "auto" ? (mq?.matches ? "light" : "dark") : p);
 export function applyTheme() {
   const t = resolved();
@@ -12,6 +19,19 @@ export function applyTheme() {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f5f9" : "#0d1220");
   subs.forEach((f) => f());
 }
-export function setTheme(p: ThemePref) { try { localStorage.setItem(KEY, p); } catch { /* private mode */ } applyTheme(); }
-mq?.addEventListener?.("change", () => { if (themePref() === "auto") applyTheme(); });
-export const useTheme = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, themePref);
+export function setTheme(p: ThemePref) {
+  try {
+    localStorage.setItem(KEY, p);
+  } catch {
+    /* private mode */
+  }
+  applyTheme();
+}
+mq?.addEventListener?.("change", () => {
+  if (themePref() === "auto") applyTheme();
+});
+export const useTheme = () =>
+  useSyncExternalStore((f) => {
+    subs.add(f);
+    return () => subs.delete(f);
+  }, themePref);

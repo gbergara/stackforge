@@ -9,12 +9,24 @@
 // trade, enforceable only if reasonable (Herbert Morris v Saxelby, 1916). US: state law (California voids them, B&P §16600;
 // most states enforce reasonable ones); the FTC's 2024 ban was set aside in Aug 2024. Canada: Shafron v KRG (2009 SCC 6);
 // Ontario banned them on 25 Oct 2021.
-export interface NcLaw { max: number; pay: number; enforce: number }
+export interface NcLaw {
+  max: number;
+  pay: number;
+  enforce: number;
+}
 export const NC_LAW: Record<string, NcLaw> = {
-  ES: { max: 24, pay: 0.4, enforce: 0.8 }, DE: { max: 24, pay: 0.5, enforce: 0.9 }, FR: { max: 24, pay: 0.3, enforce: 0.8 },
-  IT: { max: 36, pay: 0.3, enforce: 0.75 }, PT: { max: 24, pay: 0.4, enforce: 0.7 }, NL: { max: 12, pay: 0, enforce: 0.6 },
-  BE: { max: 12, pay: 0.5, enforce: 0.7 }, DK: { max: 12, pay: 0.4, enforce: 0.7 }, AT: { max: 12, pay: 0, enforce: 0.6 },
-  GB: { max: 12, pay: 0, enforce: 0.5 }, IE: { max: 12, pay: 0, enforce: 0.4 }, US: { max: 12, pay: 0, enforce: 0.55 },
+  ES: { max: 24, pay: 0.4, enforce: 0.8 },
+  DE: { max: 24, pay: 0.5, enforce: 0.9 },
+  FR: { max: 24, pay: 0.3, enforce: 0.8 },
+  IT: { max: 36, pay: 0.3, enforce: 0.75 },
+  PT: { max: 24, pay: 0.4, enforce: 0.7 },
+  NL: { max: 12, pay: 0, enforce: 0.6 },
+  BE: { max: 12, pay: 0.5, enforce: 0.7 },
+  DK: { max: 12, pay: 0.4, enforce: 0.7 },
+  AT: { max: 12, pay: 0, enforce: 0.6 },
+  GB: { max: 12, pay: 0, enforce: 0.5 },
+  IE: { max: 12, pay: 0, enforce: 0.4 },
+  US: { max: 12, pay: 0, enforce: 0.55 },
   CA: { max: 12, pay: 0, enforce: 0.3 },
 };
 export const NC_DEFAULT: NcLaw = { max: 12, pay: 0.5, enforce: 0.5 };

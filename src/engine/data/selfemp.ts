@@ -10,7 +10,8 @@
 import type { SsBand } from "./pit";
 
 export interface SelfEmp {
-  from: number; name: string;
+  from: number;
+  name: string;
   /** contribution bands on the yearly pay you take */ bands: SsBand[];
   /** floor, €/month */ min: number;
   /** cheaper start for new registrants: months at a fixed fee (€/month) */ start?: { months: number; fee: number };

@@ -2,28 +2,95 @@
 /** Average rent, € per m² a month (Spain). From 2007: idealista national asking rents. Before idealista's series
  *  (2006) the anchors are price × the Banco de España gross rental yield ÷ 12: ≈7% in 1998 (6.5% in early 2000, falling),
  *  ≈6% in 2003, so a 1998 buy-to-let yields ≈7% gross, not 9% (fixes #37). */
-export const RENT_M2: [number, number][] = [[1998, 4.1], [2003, 6.0], [2007, 11.5], [2014, 7.2], [2019, 10.5], [2022, 11.3], [2025, 14]];
+export const RENT_M2: [number, number][] = [
+  [1998, 4.1],
+  [2003, 6.0],
+  [2007, 11.5],
+  [2014, 7.2],
+  [2019, 10.5],
+  [2022, 11.3],
+  [2025, 14],
+];
 /** Average price of free-market housing, € per m² (Ministerio de Vivienda / MITMA series anchors). */
-export const PRICE_M2: [number, number][] = [[1998, 700], [2003, 1200], [2007, 2085], [2013, 1460], [2019, 1630], [2022, 1750], [2025, 2050]];
+export const PRICE_M2: [number, number][] = [
+  [1998, 700],
+  [2003, 1200],
+  [2007, 2085],
+  [2013, 1460],
+  [2019, 1630],
+  [2022, 1750],
+  [2025, 2050],
+];
 /** Typical new mortgage rate in Spain (Banco de España, average new-loan rates). */
-export const MORT_RATE: [number, number][] = [[1998, 5.5], [1999, 4.7], [2000, 5.8], [2003, 3.6], [2006, 4.5], [2008, 5.8], [2009, 2.8], [2013, 3.2], [2016, 2.0], [2021, 1.5], [2023, 3.8], [2025, 3.0]];
+export const MORT_RATE: [number, number][] = [
+  [1998, 5.5],
+  [1999, 4.7],
+  [2000, 5.8],
+  [2003, 3.6],
+  [2006, 4.5],
+  [2008, 5.8],
+  [2009, 2.8],
+  [2013, 3.2],
+  [2016, 2.0],
+  [2021, 1.5],
+  [2023, 3.8],
+  [2025, 3.0],
+];
 export const interp = (t: [number, number][], y: number) => {
   if (y <= t[0][0]) return t[0][1];
-  for (let i = 1; i < t.length; i++) { const [y0, v0] = t[i - 1], [y1, v1] = t[i]; if (y <= y1) return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0); }
+  for (let i = 1; i < t.length; i++) {
+    const [y0, v0] = t[i - 1],
+      [y1, v1] = t[i];
+    if (y <= y1) return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0);
+  }
   return t[t.length - 1][1];
 };
 
-export interface Home { id: string; l: string; m2: number; mor: number; buy: boolean; share?: number; parents?: boolean; note: string }
+export interface Home {
+  id: string;
+  l: string;
+  m2: number;
+  mor: number;
+  buy: boolean;
+  share?: number;
+  parents?: boolean;
+  note: string;
+}
 export const HOMES: Home[] = [
-  { id: "parents", l: "Your parents' place", m2: 0, mor: -4, buy: false, parents: true, note: "No rent, home cooking. You chip in for groceries. Your mother knocks before coming in. Usually." },
-  { id: "room", l: "Room in a shared flat", m2: 55, share: 0.4, mor: -3, buy: false, note: "Cheap. Flatmates, a shared fridge, and your desk next to the bed." },
+  {
+    id: "parents",
+    l: "Your parents' place",
+    m2: 0,
+    mor: -4,
+    buy: false,
+    parents: true,
+    note: "No rent, home cooking. You chip in for groceries. Your mother knocks before coming in. Usually.",
+  },
+  {
+    id: "room",
+    l: "Room in a shared flat",
+    m2: 55,
+    share: 0.4,
+    mor: -3,
+    buy: false,
+    note: "Cheap. Flatmates, a shared fridge, and your desk next to the bed.",
+  },
   { id: "studio", l: "Studio flat, 40 m²", m2: 40, mor: 0, buy: true, note: "Your own place. The desk is the dining table." },
   { id: "flat", l: "Two-bedroom flat, 75 m²", m2: 75, mor: 3, buy: true, note: "A real home office in the second bedroom." },
   { id: "attic", l: "Penthouse with terrace, 110 m²", m2: 110, mor: 5, buy: true, note: "Light, a terrace for calls, room for guests." },
   { id: "house", l: "House with a garden, 160 m²", m2: 160, mor: 6, buy: true, note: "Space and quiet. Further from the centre." },
 ];
 
-export interface Car { id: string; brand: string; name: string; from: number; to: number; price: number; mor: number; ev?: boolean }
+export interface Car {
+  id: string;
+  brand: string;
+  name: string;
+  from: number;
+  to: number;
+  price: number;
+  mor: number;
+  ev?: boolean;
+}
 export const CARS: Car[] = [
   { id: "ibiza1", brand: "SEAT", name: "Ibiza 1.4 (6K)", from: 1993, to: 1997, price: 9500, mor: 1 },
   { id: "clio1", brand: "Renault", name: "Clio 1.2", from: 1990, to: 1997, price: 8500, mor: 1 },

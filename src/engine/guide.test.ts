@@ -17,8 +17,15 @@ it("advances on purchase and actual learning, not on opening a screen", () => {
   expect(firstSteps(s).next?.id).toBe("register");
   registerNow(s, "Demo", "llc");
   expect(firstSteps(s).next?.id).toBe("product");
-  act(s, { t: "newProduct", name: "Ledger", cat: "saas", model: "sub", features: ["Invoicing"], team: "t0",
-    stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" } });
+  act(s, {
+    t: "newProduct",
+    name: "Ledger",
+    cat: "saas",
+    model: "sub",
+    features: ["Invoicing"],
+    team: "t0",
+    stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+  });
   s.bank = false;
   expect(firstSteps(s).next).toMatchObject({ id: "hire", screen: "company", tab: "paper" });
   s.bank = true;

@@ -9,7 +9,10 @@ export function leaderPlace(s: GameState, p: Person): string | null {
   if (isCLevel(p)) return tr("Leadership · {{v0}}", { v0: seatOf(p, s) ?? tr("C-level") });
   if (s.teams.some((t) => t.members.includes(p.id))) return null;
   // [M120] you, outside the teams, sit in the leadership too: in the seat you hold (or as chair, with a hired CEO)
-  if (p.founder && s.company) { const m = mySeat(s); return tr("Leadership · {{v0}}", { v0: m ? SEATS.find((x) => x[0] === m)?.[1] ?? tr("C-level") : tr("Founder & Chair") }); }
+  if (p.founder && s.company) {
+    const m = mySeat(s);
+    return tr("Leadership · {{v0}}", { v0: m ? (SEATS.find((x) => x[0] === m)?.[1] ?? tr("C-level")) : tr("Founder & Chair") });
+  }
   const o = (s.orgs ?? []).find((x) => x.director === p.id);
   return o ? tr("Directs {{name}}", { name: o.name }) : null;
 }

@@ -17,11 +17,16 @@ const homeCc = (s: GameState) => cityById(homeCityOf(s))?.cc ?? "ES";
 const live = (b: Bank, y: number) => y >= b.from && (b.to == null || y < b.to);
 /** banks you can open an account with in a country this year */
 export const banksNow = (s: GameState, cc: string) => {
-  const y = year(s), own = BANKS.filter((b) => b.cc === cc && live(b, y));
+  const y = year(s),
+    own = BANKS.filter((b) => b.cc === cc && live(b, y));
   return [...own, ...BANKS.filter((b) => b.cc === "*" && live(b, y) && !(own.length && (b.id === "local" || b.id === "localsav")))];
 };
 /** follow mergers and renames to the bank that holds the account in year y */
-export const resolveBank = (id: string, y: number): string => { let b = bankById(id); for (let k = 0; b && k < 6 && b.to != null && y >= b.to && b.next; k++) b = bankById(b.next); return b?.id ?? id; };
+export const resolveBank = (id: string, y: number): string => {
+  let b = bankById(id);
+  for (let k = 0; b && k < 6 && b.to != null && y >= b.to && b.next; k++) b = bankById(b.next);
+  return b?.id ?? id;
+};
 const dflt = (s: GameState, cc: string) => (cc === "ES" ? resolveBank("lacaixa", year(s)) : "local");
 export const myBank = (s: GameState) => bankById(resolveBank(s.pbank ?? dflt(s, homeCc(s)), year(s)))!;
 export const bizBank = (s: GameState) => bankById(resolveBank(s.bbank ?? s.pbank ?? dflt(s, hqCountry(s)), year(s)))!;
@@ -29,15 +34,21 @@ export const bizBank = (s: GameState) => bankById(resolveBank(s.bbank ?? s.pbank
 export const odRate = (s: GameState) => myBank(s)?.od ?? 0.2;
 export const bankFee = (s: GameState, b: Bank, biz: boolean) => Math.round((biz ? b.biz : b.fee) * cpi(s) * 100) / 100;
 /** does the company have someone to run its banking? */
-export const financeRuns = (s: GameState) => !!backOfficeLead(s, "finance") || s.people.some((p) => !p.founder && roleOf(p.role).d === "finance");
+export const financeRuns = (s: GameState) =>
+  !!backOfficeLead(s, "finance") || s.people.some((p) => !p.founder && roleOf(p.role).d === "finance");
 
 export function pickBank(s: GameState, who: "me" | "biz", id: string): string {
-  const b = bankById(id); if (!b) return tr("Unknown bank.");
+  const b = bankById(id);
+  if (!b) return tr("Unknown bank.");
   const cc = who === "me" ? homeCc(s) : hqCountry(s);
   if (!banksNow(s, cc).includes(b)) return tr("{{n}} doesn't open accounts there this year.", { n: b.n });
-  if (who === "me") { s.pbank = b.id; return tr("Your personal account moves to {{n}}.", { n: b.n }); }
+  if (who === "me") {
+    s.pbank = b.id;
+    return tr("Your personal account moves to {{n}}.", { n: b.n });
+  }
   if (!s.company) return tr("Register a business first.");
-  s.bbank = b.id; s.bfin = false;
+  s.bbank = b.id;
+  s.bfin = false;
   return tr("The business account moves to {{n}}.", { n: b.n });
 }
 /** Monthly, on the 1st: mergers, fees, and Finance's choice of business bank. */
@@ -45,22 +56,51 @@ export function bankTick(s: GameState) {
   if (dateOf(s).getDate() !== 1) return;
   const y = year(s);
   for (const k of ["pbank", "bbank"] as const) {
-    const id = s[k]; if (!id) continue;
+    const id = s[k];
+    if (!id) continue;
     const nx = resolveBank(id, y);
-    if (nx !== id) { const a = bankById(id)!, b = bankById(nx)!; s[k] = nx;
-      feed(s, "", feedMsg("Your {{w}} account is now with {{n}}", { w: k === "pbank" ? feedMsg("personal") : feedMsg("business"), n: b.n }), feedMsg("{{a}} is now part of {{n}}. Same money, new name on the card.", { a: a.n, n: b.n }), undefined, b.n); }
+    if (nx !== id) {
+      const a = bankById(id)!,
+        b = bankById(nx)!;
+      s[k] = nx;
+      feed(
+        s,
+        "",
+        feedMsg("Your {{w}} account is now with {{n}}", { w: k === "pbank" ? feedMsg("personal") : feedMsg("business"), n: b.n }),
+        feedMsg("{{a}} is now part of {{n}}. Same money, new name on the card.", { a: a.n, n: b.n }),
+        undefined,
+        b.n,
+      );
+    }
   }
-  const p = myBank(s), pf = bankFee(s, p, false);
+  const p = myBank(s),
+    pf = bankFee(s, p, false);
   if (pf > 0) personal(s, -pf, `${p.n}: account fee`);
   if (!s.company || !s.bank) return;
   // Finance runs the banking: the cheapest business account (fee, then overdraft rate) unless you chose one yourself
   if (financeRuns(s) && s.bfin !== false) {
-    const best = banksNow(s, hqCountry(s)).slice().sort((a, b) => a.biz - b.biz || a.od - b.od)[0], cur = bizBank(s);
+    const best = banksNow(s, hqCountry(s))
+        .slice()
+        .sort((a, b) => a.biz - b.biz || a.od - b.od)[0],
+      cur = bizBank(s);
     if (best && cur && best.id !== cur.id && bankFee(s, cur, true) - bankFee(s, best, true) >= 3) {
       s.bbank = best.id;
-      feed(s, "", feedMsg("Finance moved the business account to {{n}}", { n: best.n }), feedMsg("{{cur}} charged {{a}} a month; {{n}} charges {{b}}.", { cur: cur.n, a: fmt$(bankFee(s, cur, true)), n: best.n, b: fmt$(bankFee(s, best, true)) }), undefined, backOfficeLead(s, "finance")?.name);
+      feed(
+        s,
+        "",
+        feedMsg("Finance moved the business account to {{n}}", { n: best.n }),
+        feedMsg("{{cur}} charged {{a}} a month; {{n}} charges {{b}}.", {
+          cur: cur.n,
+          a: fmt$(bankFee(s, cur, true)),
+          n: best.n,
+          b: fmt$(bankFee(s, best, true)),
+        }),
+        undefined,
+        backOfficeLead(s, "finance")?.name,
+      );
     }
   }
-  const b = bizBank(s), bf = bankFee(s, b, true);
+  const b = bizBank(s),
+    bf = bankFee(s, b, true);
   if (bf > 0) spend(s, "Finance|Bank fees", bf, `${b.n}: account fee`);
 }

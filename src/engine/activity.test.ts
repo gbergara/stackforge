@@ -7,19 +7,21 @@ import { recKey } from "./work";
 import { DOCS } from "./docs";
 import type { Activity } from "./types";
 
-afterEach(() => { setLang("en"); });
+afterEach(() => {
+  setLang("en");
+});
 
 it("translates the founder's work after a save and language switch", () => {
   const s = newGame(7);
   act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "bizdev" }, share: 1 }] });
   tick(s);
   const loaded = deserialize(serialize(s));
-  const me = loaded.people.find(p => p.founder)!;
-  const study = me.activities.find(a => a.detail?.kind === "teaching")!;
+  const me = loaded.people.find((p) => p.founder)!;
+  const study = me.activities.find((a) => a.detail?.kind === "teaching")!;
   expect(activityLabel(study)).toBe("Teaching yourself");
   setLang("es");
   expect(activityLabel(study)).toBe("Aprendiendo por tu cuenta");
-  expect(DOCS.find(d => d.id === "alloc")!.live!(loaded)).toContain("Aprendiendo por tu cuenta");
+  expect(DOCS.find((d) => d.id === "alloc")!.live!(loaded)).toContain("Aprendiendo por tu cuenta");
   expect(me.gains["Teaching yourself"]).toBeDefined();
   expect(study.label).toBe("Teaching yourself");
 });
@@ -27,8 +29,12 @@ it("translates the founder's work after a save and language switch", () => {
 it("credits support by kind, even with misleading English text", () => {
   const s = newGame(7);
   const p = s.people[0];
-  const a: Activity = { ...activity({ kind: "support", product: "Sales: Demo" }),
-    target: { kind: "product", id: "p" }, share: 1, label: "Marketing: Demo" };
+  const a: Activity = {
+    ...activity({ kind: "support", product: "Sales: Demo" }),
+    target: { kind: "product", id: "p" },
+    share: 1,
+    label: "Marketing: Demo",
+  };
   p.activities = [a];
   p.hours = 8;
   p.care = 0;

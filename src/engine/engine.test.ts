@@ -12,7 +12,9 @@ import type { RoleId } from "./types";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
 const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
 
-const days = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tick(s); };
+const days = (s: GameState, n: number) => {
+  for (let i = 0; i < n; i++) tick(s);
+};
 function company(s: GameState) {
   s.savings += 2000;
   registerNow(s, "Testco", "llc");
@@ -22,7 +24,12 @@ function company(s: GameState) {
   act(s, { t: "setDesks", id: s.offices[0].id, n: 12 }); // room to hire
 }
 function hire(s: GameState, role: RoleId, team = "t0", sk: [number, number, number, number] = [60, 40, 40, 60]) {
-  const p = makePerson(s, { name: "P" + s.people.length + " " + role, cc: "ES", sk, techs: ["PHP", "MySQL", "HTML/CSS", "JavaScript", "Linux"], trait: "Calm" }, role, 3000);
+  const p = makePerson(
+    s,
+    { name: "P" + s.people.length + " " + role, cc: "ES", sk, techs: ["PHP", "MySQL", "HTML/CSS", "JavaScript", "Linux"], trait: "Calm" },
+    role,
+    3000,
+  );
   p.hired = s.day - 100;
   s.people.push(p);
   s.teams.find((t) => t.id === team)!.members.push(p.id);
@@ -31,7 +38,13 @@ function hire(s: GameState, role: RoleId, team = "t0", sk: [number, number, numb
 
 describe("models", () => {
   it("hungarian finds the minimum-cost assignment", () => {
-    expect(hungarian([[4, 1, 3], [2, 0, 5], [3, 2, 2]])).toEqual([1, 0, 2]);
+    expect(
+      hungarian([
+        [4, 1, 3],
+        [2, 0, 5],
+        [3, 2, 2],
+      ]),
+    ).toEqual([1, 0, 2]);
   });
   it("annuity repays the principal", () => {
     const pmt = annuity(10000, 0.005, 24);
@@ -44,8 +57,10 @@ describe("models", () => {
 
 describe("determinism and saves", () => {
   it("same seed gives the same game, and a save continues the same stream", () => {
-    const a = newGame98(42), b = newGame98(42);
-    days(a, 60); days(b, 30);
+    const a = newGame98(42),
+      b = newGame98(42);
+    days(a, 60);
+    days(b, 30);
     const c = deserialize(serialize(b));
     days(c, 30);
     expect(Math.round(c.cash)).toBe(Math.round(a.cash));
@@ -74,11 +89,20 @@ describe("fix 1: loans", () => {
 describe("fix 2: roles do their own work", () => {
   it("sales, marketing and support never take coding tasks", () => {
     const s = newGame98(7);
-    company(s); s.cash = 1e7; // [M120] not about going broke
-    const p = createProduct(s, { name: "Ledger", cat: "saas", model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing"] });
+    company(s);
+    s.cash = 1e7; // [M120] not about going broke
+    const p = createProduct(s, {
+      name: "Ledger",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+    });
     act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
     const dev = hire(s, "backend");
-    const sales = hire(s, "sales"), mkt = hire(s, "marketer"), sup = hire(s, "support");
+    const sales = hire(s, "sales"),
+      mkt = hire(s, "marketer"),
+      sup = hire(s, "support");
     for (const x of [dev, sales, mkt, sup]) x.salary = 6000; // well paid: nobody quits during the test
     days(s, 400);
     launch(s, p);
@@ -88,7 +112,10 @@ describe("fix 2: roles do their own work", () => {
       expect(acts.every((a) => !a.task)).toBe(true);
     }
     const seen: Record<string, string> = {};
-    for (let i = 0; i < 7; i++) { tick(s); for (const q of s.people) seen[q.id] = (seen[q.id] || "") + q.activities.map((a) => a.label).join(); }
+    for (let i = 0; i < 7; i++) {
+      tick(s);
+      for (const q of s.people) seen[q.id] = (seen[q.id] || "") + q.activities.map((a) => a.label).join();
+    }
     const labels = (id: string) => seen[id];
     // anyone still here does their own job (a rival may poach someone over 460 days)
     const here = (x: { id: string }) => s.people.some((q) => q.id === x.id);
@@ -104,15 +131,26 @@ describe("fix 3: products keep evolving after launch", () => {
   it("live products get bugs, requests, new versions and a moving rating", () => {
     const s = newGame98(3);
     company(s);
-    const p = createProduct(s, { name: "Pics", cat: "community", model: "ads", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Profiles"] });
+    const p = createProduct(s, {
+      name: "Pics",
+      cat: "community",
+      model: "ads",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Profiles"],
+    });
     act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
-    hire(s, "fullstack"); hire(s, "marketer");
+    hire(s, "fullstack");
+    hire(s, "marketer");
     days(s, 200);
     expect(p.stage).not.toBe("dev");
     launch(s, p);
-    const ver0 = p.ver.join("."), rating0 = p.rating;
+    const ver0 = p.ver.join("."),
+      rating0 = p.rating;
     let bugsSeen = 0;
-    for (let i = 0; i < 500; i++) { tick(s); bugsSeen = Math.max(bugsSeen, p.bugs); }
+    for (let i = 0; i < 500; i++) {
+      tick(s);
+      bugsSeen = Math.max(bugsSeen, p.bugs);
+    }
     expect(p.features.some((f) => f.origin === "request")).toBe(true);
     expect(bugsSeen).toBeGreaterThan(0);
     expect(p.ver.join(".")).not.toBe(ver0);
@@ -150,7 +188,23 @@ describe("fix 5: clients can hire you full time", () => {
     let offered: GameState | null = null;
     for (let seed = 1; seed < 400 && !offered; seed++) {
       const s = newGame98(seed);
-      s.clients.X = { name: "X", type: "bank", big: true, gigs: 5, paid: 1, days: 1, onTime: 5, late: 0, latePay: 0, sat: 95, since: 0, last: -99, lastOffer: 0, asked: -999, courted: -1 };
+      s.clients.X = {
+        name: "X",
+        type: "bank",
+        big: true,
+        gigs: 5,
+        paid: 1,
+        days: 1,
+        onTime: 5,
+        late: 0,
+        latePay: 0,
+        sat: 95,
+        since: 0,
+        last: -99,
+        lastOffer: 0,
+        asked: -999,
+        courted: -1,
+      };
       act(s, { t: "register", name: "Me", form: "sole" }); // big clients need a proper invoice
       const o = makeOffer(s, "gig", "X")!;
       o.need = 0;

@@ -2,24 +2,84 @@
 
 export type StackGroup = "backend" | "frontend" | "client" | "db" | "host";
 export interface StackOption {
-  v: string; l: string; short: string; yr: number;
+  v: string;
+  l: string;
+  short: string;
+  yr: number;
   /** 1–10: dev speed, performance, reliability, hiring pool, hosting cost weight */
-  sp: number; pf: number; rl: number; pool: number; cost: number;
-  lang: string | null; note: string; skill: string;
+  sp: number;
+  pf: number;
+  rl: number;
+  pool: number;
+  cost: number;
+  lang: string | null;
+  note: string;
+  skill: string;
 }
-const O = (v: string, l: string, short: string, yr: number, sp: number, pf: number, rl: number, pool: number, cost: number, lang: string | null, note: string, skill: string): StackOption =>
-  ({ v, l, short, yr, sp, pf, rl, pool, cost, lang, note, skill });
+const O = (
+  v: string,
+  l: string,
+  short: string,
+  yr: number,
+  sp: number,
+  pf: number,
+  rl: number,
+  pool: number,
+  cost: number,
+  lang: string | null,
+  note: string,
+  skill: string,
+): StackOption => ({ v, l, short, yr, sp, pf, rl, pool, cost, lang, note, skill });
 
 export const STACKS: Record<StackGroup, StackOption[]> = {
   backend: [
-    O("php", "PHP (plain)", "PHP", 1995, 8, 4, 3, 10, 1, "PHP", "Runs on any cheap host. Without a framework, the code turns to spaghetti.", "PHP"),
+    O(
+      "php",
+      "PHP (plain)",
+      "PHP",
+      1995,
+      8,
+      4,
+      3,
+      10,
+      1,
+      "PHP",
+      "Runs on any cheap host. Without a framework, the code turns to spaghetti.",
+      "PHP",
+    ),
     O("laravel", "PHP · Laravel", "Laravel", 2011, 9, 5, 6, 9, 2, "PHP", "Huge hiring pool and cheap hosting.", "Laravel"),
     O("perl", "Perl CGI", "Perl", 1995, 6, 4, 4, 6, 1, "Perl", "The duct tape of the early web. Write-only code.", "Perl"),
     O("asp", "Classic ASP", "ASP", 1997, 7, 4, 4, 7, 3, "VBScript", "Microsoft's web pages. Ties you to Windows servers.", "ASP"),
     O("django", "Python · Django", "Django", 2005, 8, 5, 7, 8, 3, "Python", "Batteries included: admin panel, auth and ORM.", "Django"),
-    O("fastapi", "Python · FastAPI", "FastAPI", 2018, 8, 6, 7, 8, 3, "Python", "Modern async Python. The natural home for AI work.", "FastAPI"),
+    O(
+      "fastapi",
+      "Python · FastAPI",
+      "FastAPI",
+      2018,
+      8,
+      6,
+      7,
+      8,
+      3,
+      "Python",
+      "Modern async Python. The natural home for AI work.",
+      "FastAPI",
+    ),
     O("rails", "Ruby on Rails", "Rails", 2004, 10, 4, 6, 6, 4, "Ruby", "The fastest way to an MVP. Scaling it takes effort.", "Rails"),
-    O("express", "Node.js · Express", "Express", 2010, 8, 6, 5, 9, 3, "JavaScript", "Same language as the frontend. Flexible, with footguns.", "Node.js"),
+    O(
+      "express",
+      "Node.js · Express",
+      "Express",
+      2010,
+      8,
+      6,
+      5,
+      9,
+      3,
+      "JavaScript",
+      "Same language as the frontend. Flexible, with footguns.",
+      "Node.js",
+    ),
     O("go", "Go", "Go", 2009, 6, 9, 8, 5, 1, "Go", "Simple, fast and cheap to run.", "Go"),
     O("j2ee", "Java · J2EE", "J2EE", 1999, 4, 8, 8, 8, 5, "Java", "Enterprise buyers trust it. Mountains of XML.", "J2EE"),
     O("spring", "Java · Spring", "Spring", 2004, 5, 8, 8, 8, 5, "Java", "Rock solid once running.", "Spring"),
@@ -43,7 +103,20 @@ export const STACKS: Record<StackGroup, StackOption[]> = {
     O("android", "Android (native)", "Android", 2008, 4, 9, 8, 5, 0, "Java", "The largest global reach.", "Android"),
     O("rn", "React Native", "RN", 2015, 7, 6, 6, 7, 0, "JavaScript", "One codebase for iOS and Android.", "React Native"),
     O("flutter", "Flutter", "Flutter", 2018, 7, 7, 7, 5, 0, "Dart", "Pixel-perfect UI on every platform.", "Flutter"),
-    O("electron", "Electron desktop", "Electron", 2013, 8, 4, 6, 8, 0, "JavaScript", "Desktop apps with web tech. Heavy on memory.", "Electron"),
+    O(
+      "electron",
+      "Electron desktop",
+      "Electron",
+      2013,
+      8,
+      4,
+      6,
+      8,
+      0,
+      "JavaScript",
+      "Desktop apps with web tech. Heavy on memory.",
+      "Electron",
+    ),
     O("unity", "Unity · C#", "Unity", 2005, 7, 7, 6, 6, 0, "C#", "The go-to engine for indie games.", "Unity"),
   ],
   db: [
@@ -64,9 +137,24 @@ export const STACKS: Record<StackGroup, StackOption[]> = {
 
 /** Year each skill/technology appeared, and its base language. */
 export const TECH: Record<string, { y: number; lang?: string }> = {
-  PHP: { y: 1995 }, Python: { y: 1991 }, Ruby: { y: 1995 }, JavaScript: { y: 1995 }, Java: { y: 1995 }, "C#": { y: 2000 },
-  "C++": { y: 1985 }, Go: { y: 2009 }, Perl: { y: 1987 }, SQL: { y: 1974 }, Linux: { y: 1991 }, "HTML/CSS": { y: 1995 },
-  "Objective-C": { y: 1984 }, Dart: { y: 2011 }, Elixir: { y: 2012 }, Rust: { y: 2015 }, VBScript: { y: 1996 }, ActionScript: { y: 1998 },
+  PHP: { y: 1995 },
+  Python: { y: 1991 },
+  Ruby: { y: 1995 },
+  JavaScript: { y: 1995 },
+  Java: { y: 1995 },
+  "C#": { y: 2000 },
+  "C++": { y: 1985 },
+  Go: { y: 2009 },
+  Perl: { y: 1987 },
+  SQL: { y: 1974 },
+  Linux: { y: 1991 },
+  "HTML/CSS": { y: 1995 },
+  "Objective-C": { y: 1984 },
+  Dart: { y: 2011 },
+  Elixir: { y: 2012 },
+  Rust: { y: 2015 },
+  VBScript: { y: 1996 },
+  ActionScript: { y: 1998 },
 };
 for (const opts of Object.values(STACKS))
   for (const o of opts) if (o.skill && !TECH[o.skill]) TECH[o.skill] = { y: o.yr, lang: o.lang ?? undefined };

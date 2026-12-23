@@ -1,16 +1,76 @@
 import { WORLD_CITIES } from "./world";
 // Office markets. Figures are typical B-grade office space around 2019 (agency market reports:
 // CBRE, JLL, Cushman & Wakefield), scaled through the years by the local cycle.
-export interface City { id: string; l: string; cc: string; rent: number; price: number; desk: number; pay: number; cycle: [number, number][] }
+export interface City {
+  id: string;
+  l: string;
+  cc: string;
+  rent: number;
+  price: number;
+  desk: number;
+  pay: number;
+  cycle: [number, number][];
+}
 /** rent €/m²/month, price €/m², coworking desk €/month (2019); pay = local salaries vs Spain */
-const SPAIN: [number, number][] = [[1998, 0.6], [2007, 1.15], [2013, 0.7], [2019, 1], [2025, 1.15]];
-const STEADY: [number, number][] = [[1998, 0.65], [2008, 0.85], [2013, 0.85], [2019, 1], [2025, 1.15]];
-const BOOM: [number, number][] = [[1998, 0.55], [2008, 0.75], [2014, 0.8], [2019, 1], [2025, 1.3]];
+const SPAIN: [number, number][] = [
+  [1998, 0.6],
+  [2007, 1.15],
+  [2013, 0.7],
+  [2019, 1],
+  [2025, 1.15],
+];
+const STEADY: [number, number][] = [
+  [1998, 0.65],
+  [2008, 0.85],
+  [2013, 0.85],
+  [2019, 1],
+  [2025, 1.15],
+];
+const BOOM: [number, number][] = [
+  [1998, 0.55],
+  [2008, 0.75],
+  [2014, 0.8],
+  [2019, 1],
+  [2025, 1.3],
+];
 // Ukraine: the 2008–09 crash and hryvnia devaluation, the 2014–15 devaluation and war in the east, then the 2022 invasion
 // (Colliers and CBRE Ukraine office market reports); Kharkiv, 30 km from the border, fell furthest, Lviv took in relocated firms.
-const UA: [number, number][] = [[1998, 0.45], [2008, 1.25], [2010, 0.7], [2013, 0.85], [2015, 0.55], [2019, 1], [2021, 1.1], [2022.1, 1.1], [2022.5, 0.6], [2025, 0.75]];
-const UA_WEST: [number, number][] = [[1998, 0.45], [2008, 1.15], [2010, 0.7], [2013, 0.85], [2015, 0.6], [2019, 1], [2021, 1.1], [2022.1, 1.1], [2022.5, 1.15], [2025, 1.1]];
-const UA_EAST: [number, number][] = [[1998, 0.45], [2008, 1.2], [2010, 0.7], [2013, 0.85], [2015, 0.5], [2019, 1], [2021, 1.05], [2022.1, 1.05], [2022.4, 0.35], [2025, 0.45]];
+const UA: [number, number][] = [
+  [1998, 0.45],
+  [2008, 1.25],
+  [2010, 0.7],
+  [2013, 0.85],
+  [2015, 0.55],
+  [2019, 1],
+  [2021, 1.1],
+  [2022.1, 1.1],
+  [2022.5, 0.6],
+  [2025, 0.75],
+];
+const UA_WEST: [number, number][] = [
+  [1998, 0.45],
+  [2008, 1.15],
+  [2010, 0.7],
+  [2013, 0.85],
+  [2015, 0.6],
+  [2019, 1],
+  [2021, 1.1],
+  [2022.1, 1.1],
+  [2022.5, 1.15],
+  [2025, 1.1],
+];
+const UA_EAST: [number, number][] = [
+  [1998, 0.45],
+  [2008, 1.2],
+  [2010, 0.7],
+  [2013, 0.85],
+  [2015, 0.5],
+  [2019, 1],
+  [2021, 1.05],
+  [2022.1, 1.05],
+  [2022.4, 0.35],
+  [2025, 0.45],
+];
 export const CITIES: City[] = [
   { id: "bcn", l: "Barcelona", cc: "ES", rent: 18, price: 3500, desk: 250, pay: 1, cycle: SPAIN },
   { id: "mad", l: "Madrid", cc: "ES", rent: 20, price: 3800, desk: 260, pay: 1.05, cycle: SPAIN },
@@ -28,10 +88,22 @@ export const CITIES: City[] = [
   { id: "mex", l: "Mexico City", cc: "MX", rent: 18, price: 1800, desk: 200, pay: 0.45, cycle: STEADY },
   { id: "bue", l: "Buenos Aires", cc: "AR", rent: 15, price: 2000, desk: 160, pay: 0.4, cycle: STEADY },
 ];
-CITIES.push(...WORLD_CITIES.map((c) => ({ id: c.id, l: c.l, cc: c.cc, rent: c.rent, price: c.price, desk: c.desk, pay: c.pay, cycle: { SPAIN, STEADY, BOOM, UA, UA_WEST, UA_EAST }[c.cycle] })));
+CITIES.push(
+  ...WORLD_CITIES.map((c) => ({
+    id: c.id,
+    l: c.l,
+    cc: c.cc,
+    rent: c.rent,
+    price: c.price,
+    desk: c.desk,
+    pay: c.pay,
+    cycle: { SPAIN, STEADY, BOOM, UA, UA_WEST, UA_EAST }[c.cycle],
+  })),
+);
 export const cityById = (id: string) => CITIES.find((c) => c.id === id)!;
 /** [M120] Cities sorted by country, then name (for pickers). */
-export const citiesByCountry = (cname: (cc: string) => string = (c) => c) => [...CITIES].sort((a, b) => cname(a.cc).localeCompare(cname(b.cc)) || a.l.localeCompare(b.l));
+export const citiesByCountry = (cname: (cc: string) => string = (c) => c) =>
+  [...CITIES].sort((a, b) => cname(a.cc).localeCompare(cname(b.cc)) || a.l.localeCompare(b.l));
 export const HOME_CITY = "bcn";
 /** [M101] where you live (your home town at the start): its city and country, and its price level against Barcelona's
  * (the city pay index doubles as a price-level index, as Eurostat's comparative price levels track wages closely). */
@@ -51,7 +123,14 @@ export const condOf = (c: number) => [...CONDITION].reverse().find((x) => c >= x
 /** [#76] Real coworking spaces: they turn up in their city's office market from the year they opened, under their own
  * name, priced by the city's desk rate (Noia's is set from O Coworking's own: Resident €181.50/month with VAT = €150 in
  * 2025, https://ocoworking.gal). Opening year: the site calls it new, © 2026; we assume 2025. Desks: 6 (from the space itself; the site does not list them). */
-export interface RealSpace { city: string; name: string; from: number; desks: number; cond: number; url: string }
+export interface RealSpace {
+  city: string;
+  name: string;
+  from: number;
+  desks: number;
+  cond: number;
+  url: string;
+}
 export const REAL_SPACES: RealSpace[] = [
   { city: "noi", name: "O Coworking", from: 2025, desks: 6, cond: 90, url: "https://ocoworking.gal" },
 ];

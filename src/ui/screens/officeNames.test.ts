@@ -9,9 +9,14 @@ import { workPlace } from "../../engine/people";
 import { Mine, Offices } from "./Offices";
 
 it("names an office, shows it with the listing name under it, and clears back to the listing name", () => {
-  const s = newGame(71); s.savings += 2000; registerNow(s, "Testco", "llc"); s.cash = 100000;
-  act(s, { t: "bank" }); act(s, { t: "cowork" });
-  const o = s.offices[0], listing = o.name;
+  const s = newGame(71);
+  s.savings += 2000;
+  registerNow(s, "Testco", "llc");
+  s.cash = 100000;
+  act(s, { t: "bank" });
+  act(s, { t: "cowork" });
+  const o = s.offices[0],
+    listing = o.name;
   act(s, { t: "nameOffice", id: o.id, name: "  Testco HQ Barcelona  " });
   expect(o.label).toBe("Testco HQ Barcelona");
   expect(o.name).toBe(listing);

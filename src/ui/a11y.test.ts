@@ -5,7 +5,9 @@ import { setLang } from "../i18n/core";
 import { Av, Chart, inkOn } from "./kit";
 
 // [#13] pieces the axe sweep (e2e/a11y.html) relies on
-afterEach(() => { setLang("en"); });
+afterEach(() => {
+  setLang("en");
+});
 
 it("picks the text colour with the higher WCAG contrast on a logo colour", () => {
   expect(inkOn("#ffffff")).toBe("#000");

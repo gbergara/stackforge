@@ -14,8 +14,7 @@ export function feedMsg(key: string, params?: FeedMessage["params"]): FeedMessag
 export function renderMessage(message: FeedText, english = false): string {
   if (typeof message === "string") return message;
   if (!message.params) return english ? message.key : tr(message.key);
-  const values = Object.entries(message.params).map(([k, v]) =>
-    [k, v && typeof v === "object" ? renderMessage(v, english) : v]);
+  const values = Object.entries(message.params).map(([k, v]) => [k, v && typeof v === "object" ? renderMessage(v, english) : v]);
   const params = Object.fromEntries(values);
   return english ? t(message.key, { ...params, lng: "en" }) : tr(message.key, params);
 }

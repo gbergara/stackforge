@@ -7,14 +7,20 @@ import type { GameState, Product } from "./types";
 // Generalized Bass external influence. The dates gate existing category hype
 // pulses, whose heights are game assumptions, not measured adoption premiums.
 export function industryEra(s: GameState, stack: Product["stack"]) {
-  const d = dateOf(s), y = d.getFullYear(), date = y * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  const d = dateOf(s),
+    y = d.getFullYear(),
+    date = y * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   const web = stack.client === "none" || !stack.client;
   const cycle = (web && y >= 1999 && y <= 2002) || y === 2008 || y === 2009 ? demand(s) : 1;
-  let platform = 1, label = tr("Industry demand");
+  let platform = 1,
+    label = tr("Industry demand");
   function consider(cat: "saas" | "mobile" | "ai", name: string) {
     const [amplitude, peak, width] = CATS[cat].hype;
-    const pulse = 1 + amplitude / 100 * Math.exp(-((yearFrac(s) - peak) ** 2) / (2 * width ** 2));
-    if (pulse > platform) { platform = pulse; label = name; }
+    const pulse = 1 + (amplitude / 100) * Math.exp(-((yearFrac(s) - peak) ** 2) / (2 * width ** 2));
+    if (pulse > platform) {
+      platform = pulse;
+      label = name;
+    }
   }
   if (date >= 20060824 && (stack.host === "cloud" || stack.host === "serverless")) consider("saas", tr("Cloud"));
   // Before the App Store, the iPhone supported web apps, but not Flash.
@@ -36,6 +42,8 @@ export function investorInterest(s: GameState) {
 export function eraReadout(s: GameState, stack: Product["stack"]) {
   const era = industryEra(s, stack);
   return tr("{{label}} · adoption ×{{rate}} · investor interest after launch ×{{interest}}", {
-    label: era.label, rate: era.adoption.toFixed(2), interest: era.platform.toFixed(2),
+    label: era.label,
+    rate: era.adoption.toFixed(2),
+    interest: era.platform.toFixed(2),
   });
 }

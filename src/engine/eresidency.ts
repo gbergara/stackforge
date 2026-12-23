@@ -12,7 +12,12 @@ import { spend, hqCountry } from "./ledger";
 import { personal } from "./life";
 
 const LAUNCH = new Date(Date.UTC(2014, 11, 1));
-const FEE: [number, number][] = [[2014, 50], [2017, 100], [2021, 120], [2024, 150]];
+const FEE: [number, number][] = [
+  [2014, 50],
+  [2017, 100],
+  [2021, 120],
+  [2024, 150],
+];
 export const eresFee = (s: GameState) => FEE.reduce((v, [y, f]) => (year(s) >= y ? f : v), FEE[0][1]);
 /** contact person + legal address service, € a year (typical service-provider packages) */
 export const ADDRESS_FEE = 200;
@@ -36,9 +41,23 @@ export function applyEres(s: GameState): string {
 export function eresTick(s: GameState) {
   if (s.eres && !s.eres.told && s.day >= s.eres.ready) {
     s.eres.told = true;
-    feed(s, "good", feedMsg("Your e-Residency card is ready"), feedMsg("You collected the digital ID card at the Estonian embassy. You can now register an Estonian company (OÜ) online, sign documents and bank remotely."), undefined, "e-Residency (Republic of Estonia)");
+    feed(
+      s,
+      "good",
+      feedMsg("Your e-Residency card is ready"),
+      feedMsg(
+        "You collected the digital ID card at the Estonian embassy. You can now register an Estonian company (OÜ) online, sign documents and bank remotely.",
+      ),
+      undefined,
+      "e-Residency (Republic of Estonia)",
+    );
   }
   const c = s.company;
   if (c?.cc === "EE" && hqCountry(s) !== "EE" && c.regDay != null && s.day > c.regDay && (s.day - c.regDay) % 365 === 0)
-    spend(s, "Legal & admin|Legal address", Math.round(ADDRESS_FEE * Math.pow(1.025, year(s) - 2015)), "Contact person and legal address in Estonia");
+    spend(
+      s,
+      "Legal & admin|Legal address",
+      Math.round(ADDRESS_FEE * Math.pow(1.025, year(s) - 2015)),
+      "Contact person and legal address in Estonia",
+    );
 }

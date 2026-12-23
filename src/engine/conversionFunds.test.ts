@@ -7,7 +7,8 @@ it("requires company funds for the full conversion fee before starting paperwork
   expect(registrationFunds(s)).toBe(s.savings);
   act(s, { t: "register", name: "Testco", form: "sole" });
   expect(s.company?.form).toBe("sole");
-  const steps = incSteps(s, "llc"), { fee } = incTotal(steps);
+  const steps = incSteps(s, "llc"),
+    { fee } = incTotal(steps);
   const convert = () => act(s, { t: "register", name: "Testco", form: "llc" });
   expect(s.savings).toBeGreaterThan(fee);
   for (const cash of [0, fee - 1]) {

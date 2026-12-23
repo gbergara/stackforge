@@ -10,7 +10,8 @@ import { multiple } from "./funding";
  * pay for a fast-growing startup in the same year, adjusted for the rating (Damodaran, revenue multiples; micro-SaaS
  * deals typically 2–6× ARR). Free products sell for their audience: about €1 a user. */
 export function saleValue(s: GameState, p: Product) {
-  const arr = p.mrr * 12, m = Math.max(1, multiple(s) * 0.5) * (0.6 + 0.1 * p.rating);
+  const arr = p.mrr * 12,
+    m = Math.max(1, multiple(s) * 0.5) * (0.6 + 0.1 * p.rating);
   return Math.round(Math.max(arr * m, p.users * 1) / 1000) * 1000;
 }
 /** Put a product up for sale: a buyer's offer arrives in 3–8 weeks. */
@@ -20,23 +21,37 @@ export function sellProduct(s: GameState, id: string): string {
   if (p.stage === "dev") return tr("Launch it first: nobody buys a product without users.");
   if (p.sale || p.closing) return "";
   p.sale = s.day + rng(s).int(21, 56);
-  return tr("{{name}} is for sale. A broker is looking for buyers: expect an offer in 3–8 weeks, around {{v1}}.", { name: p.name, v1: fmt$(saleValue(s, p)) });
+  return tr("{{name}} is for sale. A broker is looking for buyers: expect an offer in 3–8 weeks, around {{v1}}.", {
+    name: p.name,
+    v1: fmt$(saleValue(s, p)),
+  });
 }
 /** Announce the shutdown: users get 30 days' notice, then it goes offline. */
 export function shutDown(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
-  if (p.stage === "dev") { remove(s, p); return tr("{{name}} was cancelled before launch.", { name: p.name }); }
-  p.closing = s.day + 30; p.sale = undefined;
+  if (p.stage === "dev") {
+    remove(s, p);
+    return tr("{{name}} was cancelled before launch.", { name: p.name });
+  }
+  p.closing = s.day + 30;
+  p.sale = undefined;
   repAdd(s, -Math.min(4, 0.5 + p.users / 4000), `Shutting down ${p.name}`);
-  return tr("{{name}} closes in 30 days. Users have been told; most leave straight away. Hosting stops when it goes offline.", { name: p.name });
+  return tr("{{name}} closes in 30 days. Users have been told; most leave straight away. Hosting stops when it goes offline.", {
+    name: p.name,
+  });
 }
 export function acceptSale(s: GameState, id: string, price: number): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
   earn(s, "Other income|Product sale", price, `Sold ${p.name}`);
   remove(s, p);
-  feed(s, "good", feedMsg("You sold {{name}}", { name: p.name }), feedMsg("{{v0}} paid into the business account. Its team is free for other work.", { v0: fmt$(price) }));
+  feed(
+    s,
+    "good",
+    feedMsg("You sold {{name}}", { name: p.name }),
+    feedMsg("{{v0}} paid into the business account. Its team is free for other work.", { v0: fmt$(price) }),
+  );
   return tr("Sold {{name}} for {{v1}}.", { name: p.name, v1: fmt$(price) });
 }
 function remove(s: GameState, p: Product) {
@@ -45,20 +60,45 @@ function remove(s: GameState, p: Product) {
   for (const t of s.teams) {
     const had = t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id);
     t.alloc = t.alloc.filter((a) => !(a.target.kind === "product" && a.target.id === p.id));
-    if (had) { const tot = t.alloc.reduce((a, x) => a + x.share, 0); if (tot > 0) for (const a of t.alloc) a.share /= tot; else if (t.alloc.length) for (const a of t.alloc) a.share = 1 / t.alloc.length; }
+    if (had) {
+      const tot = t.alloc.reduce((a, x) => a + x.share, 0);
+      if (tot > 0) for (const a of t.alloc) a.share /= tot;
+      else if (t.alloc.length) for (const a of t.alloc) a.share = 1 / t.alloc.length;
+    }
   }
 }
 export function sunsetTick(s: GameState) {
   for (const p of [...s.products]) {
     if (p.closing) {
-      p.users *= 0.95; p.paying *= 0.95; p.mrr = Math.round(p.mrr * 0.95);
-      if (s.day >= p.closing) { remove(s, p); feed(s, "", feedMsg("{{name}} is offline", { name: p.name }), feedMsg("Hosting has stopped and its team is free for other work.")); }
+      p.users *= 0.95;
+      p.paying *= 0.95;
+      p.mrr = Math.round(p.mrr * 0.95);
+      if (s.day >= p.closing) {
+        remove(s, p);
+        feed(s, "", feedMsg("{{name}} is offline", { name: p.name }), feedMsg("Hosting has stopped and its team is free for other work."));
+      }
     } else if (p.sale && s.day >= p.sale) {
       p.sale = undefined;
-      const r = rng(s), price = Math.round((saleValue(s, p) * r.range(0.75, 1.2)) / 1000) * 1000;
+      const r = rng(s),
+        price = Math.round((saleValue(s, p) * r.range(0.75, 1.2)) / 1000) * 1000;
       const buyer = r.pick(["a bigger rival", "a private equity fund", "a solo founder", "an agency", "a company in the same market"]);
-      feed(s, "decision", feedMsg("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }), feedMsg("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", { v0: buyer[0].toUpperCase() + buyer.slice(1), name: p.name, v2: fmt$(price), v3: p.mrr ? feedMsg("{{v0}}× its yearly revenue", { v0: (price / (p.mrr * 12)).toFixed(1) }) : feedMsg("{{v0}} a user", { v0: fmt$(price / Math.max(1, p.users)) }) }),
-        [{ label: feedMsg("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } }, { label: feedMsg("Keep it"), action: { t: "noop" } }]);
+      feed(
+        s,
+        "decision",
+        feedMsg("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }),
+        feedMsg("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", {
+          v0: buyer[0].toUpperCase() + buyer.slice(1),
+          name: p.name,
+          v2: fmt$(price),
+          v3: p.mrr
+            ? feedMsg("{{v0}}× its yearly revenue", { v0: (price / (p.mrr * 12)).toFixed(1) })
+            : feedMsg("{{v0}} a user", { v0: fmt$(price / Math.max(1, p.users)) }),
+        }),
+        [
+          { label: feedMsg("Sell · {{v0}}", { v0: fmt$(price) }), action: { t: "acceptSale", id: p.id, price } },
+          { label: feedMsg("Keep it"), action: { t: "noop" } },
+        ],
+      );
     }
   }
 }

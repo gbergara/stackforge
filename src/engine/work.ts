@@ -29,7 +29,8 @@ export const DEBT_L = 0.008;
 /** [M57] Effective proficiency: what they know of this tech, or of its base language (transfer), or nothing. */
 export function techLevel(p: Person, tech: string): number {
   const own = p.tp?.[tech] ?? (p.techs.includes(tech) ? 60 : 0);
-  const lang = TECH[tech]?.lang, base = lang ? p.tp?.[lang] ?? (p.techs.includes(lang) ? 60 : 0) : 0;
+  const lang = TECH[tech]?.lang,
+    base = lang ? (p.tp?.[lang] ?? (p.techs.includes(lang) ? 60 : 0)) : 0;
   return Math.max(own, base * 0.5);
 }
 /** Output multiplier: 0.45 knowing nothing, ≈0.95 at 60, 1.1 for a true expert (concave, power law of practice). */
@@ -49,7 +50,7 @@ export function taskFit(p: Person, kind: TaskKind, tech: string | null): number 
 }
 export const canDo = (p: Person, kind: TaskKind) => roleOf(p.role).tasks.includes(kind);
 /** [M120] Pace on a kind of task: 1 for their own work, a side-skill share for nearby work (SIDE), else 0. */
-export const paceOn = (p: Person, kind: TaskKind) => (p.founder || canDo(p, kind) ? 1 : SIDE[p.role]?.[kind] ?? 0);
+export const paceOn = (p: Person, kind: TaskKind) => (p.founder || canDo(p, kind) ? 1 : (SIDE[p.role]?.[kind] ?? 0));
 
 /** [M10]+[M26] Brooks/Ringelmann overhead for a team of n: max(0.45, 1 − κ·C(n)/n). */
 export function teamOverhead(s: GameState, pid: string): number {
@@ -57,12 +58,19 @@ export function teamOverhead(s: GameState, pid: string): number {
   if (!t) return 1;
   // [M119] Brooks's channels among the people you actually share projects with; the rest of the team still meets
   // now and then (standups, reviews), counted at a quarter
-  const mine = t.assign?.map[pid], N = t.members.length;
+  const mine = t.assign?.map[pid],
+    N = t.members.length;
   const near = mine ? t.members.filter((id) => id === pid || (t.assign!.map[id] ?? []).some((k) => mine.includes(k))).length : N;
   const n = near + 0.25 * (N - near);
-  let lead = 0; { const mem = new Set(t.members); for (const p of s.people) if (p.lead > lead && mem.has(p.id) && leadShare(p) > 0) lead = p.lead; }
+  let lead = 0;
+  {
+    const mem = new Set(t.members);
+    for (const p of s.people) if (p.lead > lead && mem.has(p.id) && leadShare(p) > 0) lead = p.lead;
+  }
   // [M120] an organization's director coordinates too (at 70% of a team lead's effect: one step removed)
-  const og = orgOf(s, t), dir = og?.director ? person(s, og.director) : undefined, lead2 = Math.max(lead, dir ? dir.lead * 0.7 : 0);
+  const og = orgOf(s, t),
+    dir = og?.director ? person(s, og.director) : undefined,
+    lead2 = Math.max(lead, dir ? dir.lead * 0.7 : 0);
   const kappa = 0.1 - 0.06 * (lead2 / 100); // a good lead absorbs coordination
   return Math.max(0.45, 1 - (kappa * channels(n)) / Math.max(1, n));
 }
@@ -70,7 +78,17 @@ const onboarding = (s: GameState, p: Person) => (p.founder ? 1 : Math.min(1, 0.5
 
 /** Person-days of output today for one share of time on a task kind (before task specifics). */
 export function rate(s: GameState, p: Person, fit: number): number {
-  return mgmtBoost(s) * deptBoost(s, p) * (0.3 + fit / 100) * Math.min(1.15, p.morale / 75) * labor(p) * teamOverhead(s, p.id) * onboarding(s, p) * gearOutput(s, p) * stressMult(s, p);
+  return (
+    mgmtBoost(s) *
+    deptBoost(s, p) *
+    (0.3 + fit / 100) *
+    Math.min(1.15, p.morale / 75) *
+    labor(p) *
+    teamOverhead(s, p.id) *
+    onboarding(s, p) *
+    gearOutput(s, p) *
+    stressMult(s, p)
+  );
 }
 
 export const targetKey = (t: TargetRef) => (t.kind === "product" || t.kind === "contract" ? `${t.kind}:${t.id}` : t.kind);
@@ -92,7 +110,8 @@ export const PER_PERSON = 2;
 export const maxProducts = (t: Team) => (allProducts(t) ? Infinity : Math.max(PER_PERSON, PER_PERSON * t.members.length));
 /** @deprecated kept for old callers: the smallest team's cap */
 export const MAX_PRODUCTS_PER_TEAM = PER_PERSON * 2;
-export const projectsOf = (shares: { target: TargetRef; share: number }[]) => shares.filter((x) => (x.target.kind === "product" || x.target.kind === "contract") && x.share > 0.02).length;
+export const projectsOf = (shares: { target: TargetRef; share: number }[]) =>
+  shares.filter((x) => (x.target.kind === "product" || x.target.kind === "contract") && x.share > 0.02).length;
 export function switchKeep(n: number, d: string) {
   const w = WEINBERG[Math.min(5, n)];
   return d === "ops" ? 1 - (1 - w) / 4 : ["support", "sales", "marketing"].includes(d) ? 1 - (1 - w) / 2 : w;
@@ -105,12 +124,22 @@ export function sharesOf(s: GameState, p: Person): { target: TargetRef; share: n
   const builder = p.founder || !FROZEN_KEEP.includes(roleOf(p.role).d);
   let alloc = (t?.alloc || []).filter((a) => a.share > 0 && targetValid(s, a.target) && !(builder && isFrozen(s, a.target)));
   // [M119] with more than 2 projects, each person takes only the 1–2 the team assigned them
-  if (t) { const mine = assignmentOf(s, t)[p.id]; if (mine) {
-    const proj = alloc.filter((a) => isProj(a.target)), projTot = proj.reduce((q, a) => q + a.share, 0);
-    const slots = new Map<string, number>(); for (const k of mine) slots.set(k, (slots.get(k) ?? 0) + 1);
-    const kept = proj.filter((a) => slots.has(targetKey(a.target))), n = mine.filter((k) => kept.some((a) => targetKey(a.target) === k)).length;
-    if (kept.length && n) alloc = [...alloc.filter((a) => !isProj(a.target)), ...kept.map((a) => ({ ...a, share: projTot * slots.get(targetKey(a.target))! / n }))];
-  } }
+  if (t) {
+    const mine = assignmentOf(s, t)[p.id];
+    if (mine) {
+      const proj = alloc.filter((a) => isProj(a.target)),
+        projTot = proj.reduce((q, a) => q + a.share, 0);
+      const slots = new Map<string, number>();
+      for (const k of mine) slots.set(k, (slots.get(k) ?? 0) + 1);
+      const kept = proj.filter((a) => slots.has(targetKey(a.target))),
+        n = mine.filter((k) => kept.some((a) => targetKey(a.target) === k)).length;
+      if (kept.length && n)
+        alloc = [
+          ...alloc.filter((a) => !isProj(a.target)),
+          ...kept.map((a) => ({ ...a, share: (projTot * slots.get(targetKey(a.target))!) / n })),
+        ];
+    }
+  }
   const tot = alloc.reduce((a, x) => a + x.share, 0);
   let out = tot > 0 ? alloc.map((a) => ({ target: a.target, share: a.share / tot })) : [];
   if (p.founder && s.employment) {
@@ -122,7 +151,11 @@ export function sharesOf(s: GameState, p: Person): { target: TargetRef; share: n
   return out;
 }
 
-interface Pool { p: Person; share: number; duties?: Duty[] }
+interface Pool {
+  p: Person;
+  share: number;
+  duties?: Duty[];
+}
 
 /** Split a person's product time into buckets according to priorities and what their role can do. */
 function productBuckets(pr: Product, x: Person): [string, number][] {
@@ -159,7 +192,15 @@ function productBuckets(pr: Product, x: Person): [string, number][] {
 }
 
 /** Assign people to the open tasks of one job and advance them. Returns points done. */
-function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, context: TaskContext, debtF: number, onPoints?: (t: Task, w: number) => void): number {
+function runTasks(
+  s: GameState,
+  tasks: Task[],
+  pool: Pool[],
+  target: TargetRef,
+  context: TaskContext,
+  debtF: number,
+  onPoints?: (t: Task, w: number) => void,
+): number {
   const r = rng(s);
   for (const t of tasks) t.who = [];
   const open = tasks.filter((t) => t.done < t.total);
@@ -191,15 +232,32 @@ function runTasks(s: GameState, tasks: Task[], pool: Pool[], target: TargetRef, 
     t.done = Math.min(t.total, t.done + w);
     total += w;
     onPoints?.(t, w);
-    x.p.activities.push({ target, ...activity({ kind: "task", context, task: t.kind, tech: t.tech,
-      pace: canDo(x.p, t.kind) || x.p.founder ? undefined : Math.round(pace(x.p, t.kind) * 100) }), task: t.kind, tech: t.tech, share: x.share, output: w });
+    x.p.activities.push({
+      target,
+      ...activity({
+        kind: "task",
+        context,
+        task: t.kind,
+        tech: t.tech,
+        pace: canDo(x.p, t.kind) || x.p.founder ? undefined : Math.round(pace(x.p, t.kind) * 100),
+      }),
+      task: t.kind,
+      tech: t.tech,
+      share: x.share,
+      output: w,
+    });
   });
   // people who got no task still spent the time: record it so it shows as waiting
-  for (const x of ppl) if (!assigned.has(x.p)) {
-    const left = [...new Set(open.map(t => t.kind))], theirs = left.filter(k => may(x.p, k));
-    x.p.activities.push({ target: null, ...activity({ kind: "waiting", context, busy: !!theirs.length,
-      tasks: theirs.length ? theirs : left }), share: x.share });
-  }
+  for (const x of ppl)
+    if (!assigned.has(x.p)) {
+      const left = [...new Set(open.map((t) => t.kind))],
+        theirs = left.filter((k) => may(x.p, k));
+      x.p.activities.push({
+        target: null,
+        ...activity({ kind: "waiting", context, busy: !!theirs.length, tasks: theirs.length ? theirs : left }),
+        share: x.share,
+      });
+    }
   return total;
 }
 
@@ -208,21 +266,48 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
   const target: TargetRef = { kind: "product", id: pr.id };
   pr.gtm = { marketing: 0, sales: 0, support: 0, ops: 0 };
   const debtF = Math.exp(-DEBT_L * pr.debt) * rdSpeed(s, pr); // [M121] researched stack: faster
-  const F: Pool[] = [], M: Pool[] = [];
+  const F: Pool[] = [],
+    M: Pool[] = [];
   let pts = 0;
   for (const x of pool) {
     for (const [b, w] of dutyBuckets(productBuckets(pr, x.p), x.duties)) {
       const share = x.share * w;
-      if (b === "F") { F.push({ p: x.p, share }); continue; }
-      if (b === "M") { M.push({ p: x.p, share }); continue; }
+      if (b === "F") {
+        F.push({ p: x.p, share });
+        continue;
+      }
+      if (b === "M") {
+        M.push({ p: x.p, share });
+        continue;
+      }
       const sk = x.p.sk;
       const eff = labor(x.p) * share * Math.min(1.15, x.p.morale / 75);
-      const act = (kind: ProductWork, task?: TaskKind, output?: number) => x.p.activities.push({ target, ...activity({ kind, product: pr.name }), task, tech: task === "Run" ? pr.tech.host : task === "Bugfix" || task === "Refactor" ? pr.tech.backend : null, share, output });
-      if (b === "Sales") { const e = eff * (0.3 + sk[3] / 100); pr.gtm.sales += e; act("sales", undefined, e); }
-      else if (b === "Marketing") { const e = eff * (0.3 + (0.6 * sk[3] + 0.4 * sk[1]) / 100); pr.gtm.marketing += e; act("marketing", undefined, e); }
-      else if (b === "Support") { const e = eff * supportQ(x.p); /* [M67] */ pr.gtm.support += e; act("support", undefined, e); }
-      else if (b === "Run") { const e = rate(s, x.p, taskFit(x.p, "Run", pr.tech.host)) * share; pr.gtm.ops += e; act("ops", "Run", e); }
-      else if (b === "Bugfix") {
+      const act = (kind: ProductWork, task?: TaskKind, output?: number) =>
+        x.p.activities.push({
+          target,
+          ...activity({ kind, product: pr.name }),
+          task,
+          tech: task === "Run" ? pr.tech.host : task === "Bugfix" || task === "Refactor" ? pr.tech.backend : null,
+          share,
+          output,
+        });
+      if (b === "Sales") {
+        const e = eff * (0.3 + sk[3] / 100);
+        pr.gtm.sales += e;
+        act("sales", undefined, e);
+      } else if (b === "Marketing") {
+        const e = eff * (0.3 + (0.6 * sk[3] + 0.4 * sk[1]) / 100);
+        pr.gtm.marketing += e;
+        act("marketing", undefined, e);
+      } else if (b === "Support") {
+        const e = eff * supportQ(x.p); /* [M67] */
+        pr.gtm.support += e;
+        act("support", undefined, e);
+      } else if (b === "Run") {
+        const e = rate(s, x.p, taskFit(x.p, "Run", pr.tech.host)) * share;
+        pr.gtm.ops += e;
+        act("ops", "Run", e);
+      } else if (b === "Bugfix") {
         const w = rate(s, x.p, taskFit(x.p, "Bugfix", pr.tech.backend)) * share * debtF;
         const fixed = Math.min(pr.bugs, w / (0.35 * (1 + pr.debt / 100)));
         pr.bugs -= fixed;
@@ -247,7 +332,10 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
   if (pr.tasks) {
     const feature = pr.features.find((f) => f.status === "wip")?.name;
     pts += runTasks(s, pr.tasks, F, target, { product: pr.name, feature }, debtF, (t, w) => {
-      if (t.kind === "QA") { pr.latent = Math.max(0, pr.latent - w * 0.6); pr.bugs = Math.max(0, pr.bugs - w * 0.3); }
+      if (t.kind === "QA") {
+        pr.latent = Math.max(0, pr.latent - w * 0.6);
+        pr.bugs = Math.max(0, pr.bugs - w * 0.3);
+      }
     });
   }
   return pts;
@@ -278,12 +366,18 @@ export function recKey(a: Pick<Activity, "target" | "detail" | "task">): string 
   if (kind === "finance") return "Finance";
   if (a.target.kind === "bizdev") return kind === "brand" ? "Brand marketing" : "New business";
   switch (kind) {
-    case "sales": return "Sales";
-    case "marketing": return "Marketing";
-    case "support": return "Customer support";
-    case "ops": return "Running servers";
-    case "refactor": return "Refactoring";
-    case "bugs": return "Bug fixing";
+    case "sales":
+      return "Sales";
+    case "marketing":
+      return "Marketing";
+    case "support":
+      return "Customer support";
+    case "ops":
+      return "Running servers";
+    case "refactor":
+      return "Refactoring";
+    case "bugs":
+      return "Bug fixing";
   }
   return a.task === "QA" ? "Testing" : a.task === "Design" ? "Design" : "Feature work";
 }
@@ -295,42 +389,84 @@ export function recKey(a: Pick<Activity, "target" | "detail" | "task">): string 
  * Work with nothing to do gets nothing, so the time flows to where it's needed. */
 export function workloadShares(s: GameState, t: Team) {
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
-  const pts = Math.max(0.3, ms.reduce((a, p) => a + rate(s, p, 50), 0)); // team points per working day
+  const pts = Math.max(
+    0.3,
+    ms.reduce((a, p) => a + rate(s, p, 50), 0),
+  ); // team points per working day
   const items = t.alloc.filter((a) => targetValid(s, a.target));
   const out = new Map<Allocation, { need: number; why: string; reserve: boolean }>();
   for (const a of items) {
-    const pr = a.prio ?? 1, tg = a.target;
+    const pr = a.prio ?? 1,
+      tg = a.target;
     if (tg.kind === "contract") {
-      const c = s.contracts.find((x) => x.id === tg.id)!, left = c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0);
+      const c = s.contracts.find((x) => x.id === tg.id)!,
+        left = c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0);
       // pace at full time from the people actually on it: each open task at its best person's rate, run in parallel up to the
       // number of people, minus the time lost switching between projects (Weinberg). 1.2 = safety margin (Parkinson / student syndrome).
       const open = c.tasks.filter((k) => k.total - k.done > 0.01);
-      const serial = open.reduce((x, k) => x + (k.total - k.done) / Math.max(0.05, ...ms.map((p) => rate(s, p, taskFit(p, k.kind, c.tech)))), 0);
+      const serial = open.reduce(
+        (x, k) => x + (k.total - k.done) / Math.max(0.05, ...ms.map((p) => rate(s, p, taskFit(p, k.kind, c.tech)))),
+        0,
+      );
       const pace = serial > 0 ? (left / serial) * Math.min(ms.length || 1, open.length || 1) * switchKeep(projectsOf(t.alloc), "eng") : pts;
-      const days = Math.max(1, (c.dl - (s.day - c.start)) * 5 / 7 - 2), need = Math.min(1, (1.25 * left) / days / Math.max(0.05, pace)) * (pr >= 2 ? 1.25 : pr <= 0.5 ? 0.8 : 1);
-      out.set(a, { need: left > 0 ? Math.max(0.05, need) : 0, why: left > 0 ? tr("{{v0}}% keeps the deadline", { v0: Math.round(Math.min(1, need) * 100) }) : "done", reserve: true });
+      const days = Math.max(1, ((c.dl - (s.day - c.start)) * 5) / 7 - 2),
+        need = Math.min(1, (1.25 * left) / days / Math.max(0.05, pace)) * (pr >= 2 ? 1.25 : pr <= 0.5 ? 0.8 : 1);
+      out.set(a, {
+        need: left > 0 ? Math.max(0.05, need) : 0,
+        why: left > 0 ? tr("{{v0}}% keeps the deadline", { v0: Math.round(Math.min(1, need) * 100) }) : "done",
+        reserve: true,
+      });
     } else if (tg.kind === "product") {
       const p = s.products.find((x) => x.id === tg.id)!;
-      const feat = (p.tasks ?? []).reduce((x, k) => x + Math.max(0, k.total - k.done), 0) + 6 * p.features.filter((f) => f.status === "todo").length * (p.autoPick ? 1 : 0);
+      const feat =
+        (p.tasks ?? []).reduce((x, k) => x + Math.max(0, k.total - k.done), 0) +
+        6 * p.features.filter((f) => f.status === "todo").length * (p.autoPick ? 1 : 0);
       const mig = (p.mig?.tasks ?? []).reduce((x, k) => x + Math.max(0, k.total - k.done), 0);
-      const live = p.stage !== "dev", sup = live ? ticketRate(p) / 22.5 : 0;
+      const live = p.stage !== "dev",
+        sup = live ? ticketRate(p) / 22.5 : 0;
       const does = (d: Duty) => covers(t, d);
-      const build = Math.min(4, feat / 20) + Math.min(2, mig / 20) + Math.min(1, p.bugs / 15) + (p.debt > 0.5 ? Math.min(0.6, p.debt / 40) : 0);
-      const ops = live ? Math.min(1.5, 0.1 + p.users / 20000) : 0, grow = p.stage === "live" ? 0.5 + Math.min(1, p.users / 10000) : 0;
+      const build =
+        Math.min(4, feat / 20) + Math.min(2, mig / 20) + Math.min(1, p.bugs / 15) + (p.debt > 0.5 ? Math.min(0.6, p.debt / 40) : 0);
+      const ops = live ? Math.min(1.5, 0.1 + p.users / 20000) : 0,
+        grow = p.stage === "live" ? 0.5 + Math.min(1, p.users / 10000) : 0;
       // a general team (no duties) keeps the classic weights; a team with duties weighs only what it's responsible for
       // [M120] the product's priority for each kind of work (Products → settings) scales that part
-      const fb = focusOf(p, "build"), fs = focusOf(p, "support"), fg = focusOf(p, "growth");
-      const w = !t.duties?.length ? build * fb + Math.min(2, sup) * fs + (live ? 0.1 : 0)
-        : (does("build") ? build * fb : 0) + (does("support") ? Math.min(2, sup) * fs : 0) + (does("ops") ? ops : 0) + (does("growth") ? grow * fg : 0) + (live ? 0.05 : 0);
-      const parts = [does("build") && feat > 0 && "features", does("build") && mig > 0 && "the move", does("build") && p.bugs >= 0.5 && "bugs", does("build") && p.debt > 0.5 && "debt", does("support") && sup > 0.05 && "support",
-        t.duties?.length && does("ops") && ops > 0 && "servers", t.duties?.length && does("growth") && grow > 0 && "users and sales"].filter(Boolean);
+      const fb = focusOf(p, "build"),
+        fs = focusOf(p, "support"),
+        fg = focusOf(p, "growth");
+      const w = !t.duties?.length
+        ? build * fb + Math.min(2, sup) * fs + (live ? 0.1 : 0)
+        : (does("build") ? build * fb : 0) +
+          (does("support") ? Math.min(2, sup) * fs : 0) +
+          (does("ops") ? ops : 0) +
+          (does("growth") ? grow * fg : 0) +
+          (live ? 0.05 : 0);
+      const parts = [
+        does("build") && feat > 0 && "features",
+        does("build") && mig > 0 && "the move",
+        does("build") && p.bugs >= 0.5 && "bugs",
+        does("build") && p.debt > 0.5 && "debt",
+        does("support") && sup > 0.05 && "support",
+        t.duties?.length && does("ops") && ops > 0 && "servers",
+        t.duties?.length && does("growth") && grow > 0 && "users and sales",
+      ].filter(Boolean);
       out.set(a, { need: w * pr, why: parts.length ? parts.join(", ") : live ? tr("running it") : tr("nothing to do"), reserve: false });
-    } else out.set(a, { need: (t.focus === "clients" && tg.kind === "bizdev" ? 3 : 0.3) * pr, why: tg.kind === "bizdev" ? tr("finding clients") : "", reserve: false });
+    } else
+      out.set(a, {
+        need: (t.focus === "clients" && tg.kind === "bizdev" ? 3 : 0.3) * pr,
+        why: tg.kind === "bizdev" ? tr("finding clients") : "",
+        reserve: false,
+      });
   }
   // [M86] a protected product share caps what client deadlines can take (when there's product work to protect)
   const prodWork = [...out.entries()].some(([a, x]) => a.target.kind === "product" && x.need > 0.05);
-  const reserved = Math.min(prodWork ? 1 - (t.keep ?? 0) : 0.9, 0.9, [...out.values()].filter((x) => x.reserve).reduce((a, x) => a + x.need, 0));
-  const rest = [...out.values()].filter((x) => !x.reserve), W = rest.reduce((a, x) => a + x.need, 0);
+  const reserved = Math.min(
+    prodWork ? 1 - (t.keep ?? 0) : 0.9,
+    0.9,
+    [...out.values()].filter((x) => x.reserve).reduce((a, x) => a + x.need, 0),
+  );
+  const rest = [...out.values()].filter((x) => !x.reserve),
+    W = rest.reduce((a, x) => a + x.need, 0);
   const resTot = [...out.values()].filter((x) => x.reserve).reduce((a, x) => a + x.need, 0) || 1;
   for (const [a, x] of out) {
     a.share = x.reserve ? (x.need / resTot) * reserved : W > 0 ? ((1 - reserved) * x.need) / W : 0;
@@ -347,43 +483,74 @@ export function balancer(s: GameState, t: Team): { who: Person | null; every: nu
   const lead = ms.filter((p) => !p.founder && leadShare(p) > 0).sort((a, b) => b.lead - a.lead)[0];
   const me = ms.find((p) => p.founder);
   if (me && (!lead || me.lead >= lead.lead)) return { who: me, every: 1, l: "you, daily" };
-  if (lead) { const every = Math.max(1, Math.round(14 * (1 - lead.lead / 100))); return { who: lead, every, l: `${lead.name.split(" ")[0]}, ${every === 1 ? "daily" : `every ${every} days`}` }; }
+  if (lead) {
+    const every = Math.max(1, Math.round(14 * (1 - lead.lead / 100)));
+    return { who: lead, every, l: `${lead.name.split(" ")[0]}, ${every === 1 ? "daily" : `every ${every} days`}` };
+  }
   return { who: null, every: 14, l: "the team itself, every two weeks (no lead)" };
 }
 export function allocateDay(s: GameState): Record<string, number> {
   s.today = { bizdev: 0, brand: 0, jobShare: 0, finance: 0 };
   for (const t of s.teams) syncScope(s, t);
-  for (const t of s.teams) if (!t.manual && t.alloc.length) {
-    // new or finished work is split at once; otherwise the split is re-tuned at the balancer's pace
-    if (t.balN !== t.alloc.length || s.day - (t.balanced ?? -999) >= balancer(s, t).every) { workloadShares(s, t); t.balanced = s.day; t.balN = t.alloc.length; }
-  }
+  for (const t of s.teams)
+    if (!t.manual && t.alloc.length) {
+      // new or finished work is split at once; otherwise the split is re-tuned at the balancer's pace
+      if (t.balN !== t.alloc.length || s.day - (t.balanced ?? -999) >= balancer(s, t).every) {
+        workloadShares(s, t);
+        t.balanced = s.day;
+        t.balN = t.alloc.length;
+      }
+    }
   setHasCeo(s.people.some((p) => p.role === "ceo"));
   setFounderSeat(founderTitle(s));
   clevelsOutOfTeams(s);
   const pools = new Map<string, Pool[]>();
-  if (s.research?.cur || s.research?.queue?.length || s.research?.auto !== false && (s.research?.time || s.people.some((p) => p.rd))) rdNext(s); // [M121]
+  if (s.research?.cur || s.research?.queue?.length || (s.research?.auto !== false && (s.research?.time || s.people.some((p) => p.rd))))
+    rdNext(s); // [M121]
   for (const p of s.people) {
     p.activities = [];
     if (!p.hours) continue;
-    if (p.founder && s.paperUntil != null && s.day < s.paperUntil) { // [M147] filing the returns yourself
+    if (p.founder && s.paperUntil != null && s.day < s.paperUntil) {
+      // [M147] filing the returns yourself
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "paperwork" }), share: 1 });
       continue;
     }
     if (roleOf(p.role).d === "people") {
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "hr", openings: s.jobs.length }), share: 1, output: labor(p) });
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: [0, 0, 0.3, 0.7],
+        ...activity({ kind: "hr", openings: s.jobs.length }),
+        share: 1,
+        output: labor(p),
+      });
       continue;
     }
-    if (p.rd && s.research?.cur) { // [M103] full-time R&D
-      const t = techOf(s.research.cur)!, e = researchDay(s, p);
-      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], ...activity({ kind: "research", topic: t?.o.l }), share: 1, output: e });
+    if (p.rd && s.research?.cur) {
+      // [M103] full-time R&D
+      const t = techOf(s.research.cur)!,
+        e = researchDay(s, p);
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: [1, 0, 0, 0],
+        ...activity({ kind: "research", topic: t?.o.l }),
+        share: 1,
+        output: e,
+      });
       continue;
     }
-    if (roleOf(p.role).d === "exec") { // [M115] the CEO: strategy, the executive team, the plan
+    if (roleOf(p.role).d === "exec") {
+      // [M115] the CEO: strategy, the executive team, the plan
       const st = s.exec?.strategy;
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0.1, 0.3, 0.6], ...activity({ kind: "strategy", title: st?.title }), share: 1 });
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: [0, 0.1, 0.3, 0.6],
+        ...activity({ kind: "strategy", title: st?.title }),
+        share: 1,
+      });
       continue;
     }
-    if (roleOf(p.role).d === "legal") { // [M124] legal is company-wide: contracts, entities, compliance
+    if (roleOf(p.role).d === "legal") {
+      // [M124] legal is company-wide: contracts, entities, compliance
       const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.6 * p.sk[3] + 0.4 * p.sk[2]) / 100);
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.4, 0.6], ...activity(legalActivity(s)), share: 1, output: e });
       continue;
@@ -395,17 +562,46 @@ export function allocateDay(s: GameState): Record<string, number> {
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "finance" }), share: 1, output: e });
       continue;
     }
-    if (isCLevel(p)) { // [M116] department heads run their department: no team, no project work
-      const d = roleOf(p.role).d, n = s.people.filter((x) => x !== p && !x.founder && (["eng", "ops", "qa"].includes(d) ? ["eng", "ops", "qa"].includes(roleOf(x.role).d) : roleOf(x.role).d === d)).length;
-      p.activities.push({ target: { kind: "lead" }, ...activity({ kind: "department", count: n, department: ({ eng: "engineering", ops: "infrastructure", qa: "quality", design: "design", sales: "sales", marketing: "marketing", support: "customer success" } as Record<string, string>)[d] ?? d }), share: 1, w: leadPractice(p) });
+    if (isCLevel(p)) {
+      // [M116] department heads run their department: no team, no project work
+      const d = roleOf(p.role).d,
+        n = s.people.filter(
+          (x) =>
+            x !== p &&
+            !x.founder &&
+            (["eng", "ops", "qa"].includes(d) ? ["eng", "ops", "qa"].includes(roleOf(x.role).d) : roleOf(x.role).d === d),
+        ).length;
+      p.activities.push({
+        target: { kind: "lead" },
+        ...activity({
+          kind: "department",
+          count: n,
+          department:
+            (
+              {
+                eng: "engineering",
+                ops: "infrastructure",
+                qa: "quality",
+                design: "design",
+                sales: "sales",
+                marketing: "marketing",
+                support: "customer success",
+              } as Record<string, string>
+            )[d] ?? d,
+        }),
+        share: 1,
+        w: leadPractice(p),
+      });
       continue;
     }
     let shares = sharesOf(s, p);
     // [M69] context switching (Weinberg 1992): juggling projects eats time; support and sales pool their queues and lose half as much
-    const n = projectsOf(shares), keep = switchKeep(n, roleOf(p.role).d);
+    const n = projectsOf(shares),
+      keep = switchKeep(n, roleOf(p.role).d);
     if (keep < 1) {
       shares = shares.map((x) => (x.target.kind === "product" || x.target.kind === "contract" ? { ...x, share: x.share * keep } : x));
-      const lost = shares.filter((x) => x.target.kind === "product" || x.target.kind === "contract").reduce((a, x) => a + x.share, 0) * (1 / keep - 1);
+      const lost =
+        shares.filter((x) => x.target.kind === "product" || x.target.kind === "contract").reduce((a, x) => a + x.share, 0) * (1 / keep - 1);
       p.activities.push({ target: null, ...activity({ kind: "switch", count: n }), share: lost });
     }
     const ls = leadShare(p);
@@ -416,9 +612,16 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     const it = innovTime(s, p); // [M121] innovation time
     if (it > 0 && shares.length) {
-      const t = techOf(s.research!.cur!), e = researchDay(s, p, it);
+      const t = techOf(s.research!.cur!),
+        e = researchDay(s, p, it);
       for (const x of p.activities) x.share *= 1 - it;
-      p.activities.push({ target: { kind: "bizdev" }, w: [1, 0, 0, 0], ...activity({ kind: "innovation", topic: t?.o.l }), share: it, output: e });
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: [1, 0, 0, 0],
+        ...activity({ kind: "innovation", topic: t?.o.l }),
+        share: it,
+        output: e,
+      });
       shares = shares.map((x) => ({ ...x, share: x.share * (1 - it) }));
     }
     if (!shares.length) {
@@ -432,14 +635,28 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     for (const sh of shares) {
       if (sh.target.kind === "employer") {
-        p.activities.push({ target: sh.target, ...activity({ kind: "employer", client: s.employment!.client }), share: sh.share, w: JOB_W[s.employment!.track ?? 0].map((x) => x * (s.employment!.intern ? 1.25 : 1)) as Sk, tech: s.employment!.techs?.length ? s.employment!.techs[s.day % s.employment!.techs.length] : jobTech(s.employment!.track ?? 0, year(s), s.employment!.client) });
+        p.activities.push({
+          target: sh.target,
+          ...activity({ kind: "employer", client: s.employment!.client }),
+          share: sh.share,
+          w: JOB_W[s.employment!.track ?? 0].map((x) => x * (s.employment!.intern ? 1.25 : 1)) as Sk,
+          tech: s.employment!.techs?.length
+            ? s.employment!.techs[s.day % s.employment!.techs.length]
+            : jobTech(s.employment!.track ?? 0, year(s), s.employment!.client),
+        });
         continue;
       }
       if (sh.target.kind === "bizdev") {
         const d = roleOf(p.role).d;
         const e = labor(p) * sh.share * Math.min(1.15, p.morale / 75);
-        if (d === "marketing") { s.today.brand += e * (0.3 + p.sk[3] / 100); p.activities.push({ target: sh.target, ...activity({ kind: "brand" }), share: sh.share, output: e }); }
-        else { const x = e * (0.3 + p.sk[3] / 100) * (d === "sales" || d === "founder" ? 1 : 0.3); s.today.bizdev += x; p.activities.push({ target: sh.target, ...activity({ kind: "bizdev" }), share: sh.share, output: x }); }
+        if (d === "marketing") {
+          s.today.brand += e * (0.3 + p.sk[3] / 100);
+          p.activities.push({ target: sh.target, ...activity({ kind: "brand" }), share: sh.share, output: e });
+        } else {
+          const x = e * (0.3 + p.sk[3] / 100) * (d === "sales" || d === "founder" ? 1 : 0.3);
+          s.today.bizdev += x;
+          p.activities.push({ target: sh.target, ...activity({ kind: "bizdev" }), share: sh.share, output: x });
+        }
         continue;
       }
       const k = targetKey(sh.target);
@@ -450,7 +667,14 @@ export function allocateDay(s: GameState): Record<string, number> {
   const pts: Record<string, number> = {};
   for (const pr of s.products) pts[pr.id] = workProduct(s, pr, pools.get(`product:${pr.id}`) || []);
   for (const c of s.contracts) workContract(s, c, pools.get(`contract:${c.id}`) || []);
-  for (const p of s.people) if (p.hours) { p.workDays++; for (const a of p.activities) { const k = recKey(a); if (k) p.rec[k] = (p.rec[k] || 0) + (a.output ?? a.share); } }
+  for (const p of s.people)
+    if (p.hours) {
+      p.workDays++;
+      for (const a of p.activities) {
+        const k = recKey(a);
+        if (k) p.rec[k] = (p.rec[k] || 0) + (a.output ?? a.share);
+      }
+    }
   return pts;
 }
 
@@ -466,7 +690,10 @@ export function peopleOn(s: GameState, t: TargetRef): { p: Person; a: Activity }
  * starving what's already there; a partial share scales the rest down to make room. */
 export function addAlloc(t: { alloc: { target: TargetRef; share: number }[] }, target: TargetRef, share: number) {
   const others = t.alloc.filter((a) => JSON.stringify(a.target) !== JSON.stringify(target));
-  if (!others.length) { t.alloc = [{ target, share: 1 }]; return; }
+  if (!others.length) {
+    t.alloc = [{ target, share: 1 }];
+    return;
+  }
   if (share >= 0.999) share = 1 / (others.length + 1);
   const tot = others.reduce((x, a) => x + a.share, 0);
   // the rest had no time (all at 0%): the new work gets all of it, not a fraction of a team that then sits idle
@@ -475,9 +702,12 @@ export function addAlloc(t: { alloc: { target: TargetRef; share: number }[] }, t
 }
 /** Work left at 0% by older versions gets an equal share back. */
 export function repairAlloc(t: { alloc: { target: TargetRef; share: number }[] }): TargetRef[] {
-  const n = t.alloc.length, zero = t.alloc.filter((a) => a.share < 0.01);
+  const n = t.alloc.length,
+    zero = t.alloc.filter((a) => a.share < 0.01);
   if (!n || !zero.length) return [];
-  const rest = t.alloc.filter((a) => a.share >= 0.01), tot = rest.reduce((x, a) => x + a.share, 0), left = 1 - zero.length / n;
+  const rest = t.alloc.filter((a) => a.share >= 0.01),
+    tot = rest.reduce((x, a) => x + a.share, 0),
+    left = 1 - zero.length / n;
   for (const a of rest) a.share = (a.share / tot) * left;
   for (const a of zero) a.share = 1 / n;
   return zero.map((a) => a.target);
@@ -490,13 +720,17 @@ export function releaseContract(s: GameState, id: string) {
     const had = t.alloc.some((a) => a.target.kind === "contract" && a.target.id === id);
     if (!had) continue;
     t.alloc = t.alloc.filter((a) => !(a.target.kind === "contract" && a.target.id === id) && targetValid(s, a.target));
-    if ((t as Team).focus === "clients" && !t.alloc.some((a) => a.target.kind === "bizdev")) t.alloc.push({ target: { kind: "bizdev" }, share: 0 });
+    if ((t as Team).focus === "clients" && !t.alloc.some((a) => a.target.kind === "bizdev"))
+      t.alloc.push({ target: { kind: "bizdev" }, share: 0 });
     if (!t.alloc.length) {
       const live = s.products;
-      t.alloc = live.length ? live.map((p) => ({ target: { kind: "product", id: p.id } as TargetRef, share: 1 / live.length })) : [{ target: { kind: "bizdev" } as TargetRef, share: 1 }];
+      t.alloc = live.length
+        ? live.map((p) => ({ target: { kind: "product", id: p.id } as TargetRef, share: 1 / live.length }))
+        : [{ target: { kind: "bizdev" } as TargetRef, share: 1 }];
     }
     const tot = t.alloc.reduce((a, x) => a + x.share, 0);
-    if (tot > 0) for (const a of t.alloc) a.share /= tot; else for (const a of t.alloc) a.share = 1 / t.alloc.length;
+    if (tot > 0) for (const a of t.alloc) a.share /= tot;
+    else for (const a of t.alloc) a.share = 1 / t.alloc.length;
     if (!(t as Team).manual) workloadShares(s, t as Team);
   }
 }
@@ -505,21 +739,38 @@ export function releaseContract(s: GameState, id: string) {
 export function setTeamFocus(s: GameState, id: string, clients: boolean): string {
   const t = s.teams.find((x) => x.id === id);
   if (!t) return "";
-  if (!clients) { t.focus = undefined; if (t.duties) { t.duties = t.duties.filter((d) => d !== "clients"); if (!t.duties.length) t.duties = undefined; } return tr("{{name}} works on anything again.", { name: t.name }); }
+  if (!clients) {
+    t.focus = undefined;
+    if (t.duties) {
+      t.duties = t.duties.filter((d) => d !== "clients");
+      if (!t.duties.length) t.duties = undefined;
+    }
+    return tr("{{name}} works on anything again.", { name: t.name });
+  }
   for (const o of s.teams) if (o !== t && o.focus === "clients") o.focus = undefined;
   t.focus = "clients";
   if (t.duties?.length && !t.duties.includes("clients")) t.duties.push("clients");
   const dropped = t.alloc.filter((a) => a.target.kind === "product").length;
   t.alloc = t.alloc.filter((a) => a.target.kind !== "product");
   if (!t.alloc.some((a) => a.target.kind === "bizdev")) t.alloc.push({ target: { kind: "bizdev" }, share: t.alloc.length ? 0 : 1 });
-  repairAlloc(t); if (!t.manual) workloadShares(s, t);
-  return tr("{{name}} is your client team: new gigs go to it by default, and between gigs it looks for clients.{{v1}}", { name: t.name, v1: dropped ? tr(" It no longer works on {{v0}}: give {{v1}} another team.", { v0: dropped === 1 ? tr("a product") : `${dropped} products`, v1: dropped === 1 ? "it" : "them" }) : "" });
+  repairAlloc(t);
+  if (!t.manual) workloadShares(s, t);
+  return tr("{{name}} is your client team: new gigs go to it by default, and between gigs it looks for clients.{{v1}}", {
+    name: t.name,
+    v1: dropped
+      ? tr(" It no longer works on {{v0}}: give {{v1}} another team.", {
+          v0: dropped === 1 ? tr("a product") : `${dropped} products`,
+          v1: dropped === 1 ? "it" : "them",
+        })
+      : "",
+  });
 }
 
 /** [M67] Share of a top agent's pace someone answers tickets at: 0.3 for anyone, up to 1.0 with full support skill
  * (support 70%, sales 15%, code and ops 7.5% each). A top specialist answers 40 tickets a day (TICKETS_PER_DAY). */
 export const TICKETS_PER_DAY = 40;
-export const supportQ = (p: { care?: number; sk: number[] }) => 0.3 + 0.7 * Math.min(1, (0.7 * (p.care ?? 0) + 0.15 * p.sk[3] + 0.075 * p.sk[0] + 0.075 * p.sk[2]) / 100);
+export const supportQ = (p: { care?: number; sk: number[] }) =>
+  0.3 + 0.7 * Math.min(1, (0.7 * (p.care ?? 0) + 0.15 * p.sk[3] + 0.075 * p.sk[0] + 0.075 * p.sk[2]) / 100);
 
 /** [M83] Team duties. A team covers any mix of: building (features, bugs, debt), support (tickets), growth (marketing
  * and sales), ops (servers) and client work. No duties = a general squad that does everything on its products.
@@ -531,7 +782,12 @@ export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
   { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
   { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
   { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
-  { id: "clients", l: "Client work", d: ["eng", "design", "qa", "founder"], tip: tr("Takes new gigs by default; finds clients between them") },
+  {
+    id: "clients",
+    l: "Client work",
+    d: ["eng", "design", "qa", "founder"],
+    tip: tr("Takes new gigs by default; finds clients between them"),
+  },
   { id: "finance", l: "Finance", d: ["finance"], tip: tr("Books, budgets, collections, the property desk. Company-wide, no products") },
   { id: "people", l: "People (HR)", d: ["people"], tip: tr("Recruiting, onboarding, reviews, holidays. Company-wide, no products") },
   { id: "legal", l: "Legal", d: ["legal"], tip: tr("Contracts, subsidiaries, compliance, disputes. Company-wide, no products") },
@@ -541,7 +797,8 @@ export const BACK_OFFICE: Duty[] = ["finance", "people", "legal"];
 export const isBackOffice = (t: Team) => !!t.duties?.length && t.duties.every((d) => BACK_OFFICE.includes(d));
 /** [M83] Duties guessed from a team's name, so "Support" doesn't end up covering everything. */
 export function dutiesFromName(name: string): Duty[] {
-  const n = name.toLowerCase(), out: Duty[] = [];
+  const n = name.toLowerCase(),
+    out: Duty[] = [];
   if (/support|help ?desk|customer|success/.test(n)) out.push("support");
   if (/sales|marketing|growth|gtm|go.to.market|commercial|brand/.test(n)) out.push("growth");
   if (/\bops\b|devops|infra|sre|operations/.test(n)) out.push("ops");
@@ -552,13 +809,19 @@ export function dutiesFromName(name: string): Duty[] {
   return out;
 }
 export const covers = (t: Team, d: Duty) => !t.duties?.length || t.duties.includes(d);
-export const allProducts = (t: Team) => !isBackOffice(t) && (t.scope === "all" || (t.scope == null && !!t.duties?.length && !t.duties.includes("build") && !t.duties.includes("clients")));
+export const allProducts = (t: Team) =>
+  !isBackOffice(t) &&
+  (t.scope === "all" || (t.scope == null && !!t.duties?.length && !t.duties.includes("build") && !t.duties.includes("clients")));
 /** Teams covering every product follow the product list: new launches are added, sold ones dropped. */
 export function syncScope(s: GameState, t: Team) {
   if (!allProducts(t) || orgOf(s, t)) return; // [M120] an organization decides what its teams cover
   const live = s.products.filter((p) => (p.stage !== "dev" || covers(t, "build")) && !(p.frozen != null && buildsOnly(s, t)));
   let changed = false;
-  for (const p of live) if (!t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) { t.alloc.push({ target: { kind: "product", id: p.id }, share: 0 }); changed = true; }
+  for (const p of live)
+    if (!t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) {
+      t.alloc.push({ target: { kind: "product", id: p.id }, share: 0 });
+      changed = true;
+    }
   if (changed && t.manual) repairAlloc(t);
 }
 export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: "all" | "chosen"): string {
@@ -567,18 +830,30 @@ export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: 
   t.duties = duties.length ? [...new Set(duties)] : undefined;
   if (scope !== undefined) t.scope = scope;
   const clients = !!t.duties?.includes("clients");
-  if (clients && t.focus !== "clients") { setTeamFocus(s, id, true); t.duties = duties.length ? [...new Set(duties)] : undefined; }
-  else if (!clients && t.focus === "clients") t.focus = undefined;
+  if (clients && t.focus !== "clients") {
+    setTeamFocus(s, id, true);
+    t.duties = duties.length ? [...new Set(duties)] : undefined;
+  } else if (!clients && t.focus === "clients") t.focus = undefined;
   // a team that no longer builds and doesn't cover everything keeps its chosen products; one that covers everything syncs
   syncScope(s, t);
   if (isBackOffice(t)) t.alloc = [];
   else if (!t.alloc.length) t.alloc = [{ target: { kind: "bizdev" }, share: 1 }];
-  repairAlloc(t); if (!t.manual) workloadShares(s, t);
+  repairAlloc(t);
+  if (!t.manual) workloadShares(s, t);
   const what = t.duties?.length ? t.duties.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") : "everything";
   return `${t.name}: ${what}${allProducts(t) ? ", on every product" : ""}.`;
 }
 
-const BUCKET_DUTY: Record<string, Duty> = { F: "build", M: "build", Bugfix: "build", Refactor: "build", Support: "support", Sales: "growth", Marketing: "growth", Run: "ops" };
+const BUCKET_DUTY: Record<string, Duty> = {
+  F: "build",
+  M: "build",
+  Bugfix: "build",
+  Refactor: "build",
+  Support: "support",
+  Sales: "growth",
+  Marketing: "growth",
+  Run: "ops",
+};
 /** [M83] On a product, a member of a team with duties spends their time only on what the team covers (re-weighted).
  * Someone whose role can't do any of it still does their own job: better than sitting idle. */
 export function dutyBuckets(b: [string, number][], duties?: Duty[]): [string, number][] {
@@ -598,17 +873,28 @@ export function buildsOnly(s: GameState, t: Team): boolean {
 /** [M118] Freezing a product takes it off development teams' lists. A team left with nothing picks the unfrozen product
  * with the fewest builders on it. Returns a sentence for the feed. */
 export function releaseFrozen(s: GameState, p: Product): string {
-  const out: string[] = []; p.thawTeams = [];
-  const builders = (pid: string) => s.teams.filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid)).reduce((n, t) => n + t.members.length, 0);
+  const out: string[] = [];
+  p.thawTeams = [];
+  const builders = (pid: string) =>
+    s.teams
+      .filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid))
+      .reduce((n, t) => n + t.members.length, 0);
   for (const t of s.teams) {
     const i = t.alloc.findIndex((a) => a.target.kind === "product" && a.target.id === p.id);
     if (i < 0 || !buildsOnly(s, t)) continue;
-    t.alloc.splice(i, 1); p.thawTeams.push(t.id);
+    t.alloc.splice(i, 1);
+    p.thawTeams.push(t.id);
     const tot = t.alloc.reduce((a, x) => a + x.share, 0);
-    if (tot > 0) { for (const a of t.alloc) a.share /= tot; out.push(`${t.name} drops it`); continue; }
+    if (tot > 0) {
+      for (const a of t.alloc) a.share /= tot;
+      out.push(`${t.name} drops it`);
+      continue;
+    }
     const next = s.products.filter((x) => x.id !== p.id && x.frozen == null).sort((a, b) => builders(a.id) - builders(b.id))[0];
-    if (next) { t.alloc = [{ target: { kind: "product", id: next.id }, share: 1 }]; out.push(`${t.name} moves to ${next.name}`); }
-    else out.push(`${t.name} has nothing left to build`);
+    if (next) {
+      t.alloc = [{ target: { kind: "product", id: next.id }, share: 1 }];
+      out.push(`${t.name} moves to ${next.name}`);
+    } else out.push(`${t.name} has nothing left to build`);
   }
   return out.length ? ` ${out.join("; ")}.` : "";
 }
@@ -618,8 +904,10 @@ export function thawFrozen(s: GameState, p: Product): string {
   for (const id of p.thawTeams ?? []) {
     const t = s.teams.find((x) => x.id === id);
     if (!t || t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) continue;
-    const n = t.alloc.length; for (const a of t.alloc) a.share = a.share * n / (n + 1);
-    t.alloc.push({ target: { kind: "product", id: p.id }, share: n ? 1 / (n + 1) : 1 }); back.push(t.name);
+    const n = t.alloc.length;
+    for (const a of t.alloc) a.share = (a.share * n) / (n + 1);
+    t.alloc.push({ target: { kind: "product", id: p.id }, share: n ? 1 / (n + 1) : 1 });
+    back.push(t.name);
   }
   p.thawTeams = undefined;
   return back.length ? tr(" {{v0}} pick{{v1}} it up again.", { v0: back.join(", "), v1: back.length === 1 ? "s" : "" }) : "";
@@ -633,30 +921,57 @@ const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";
  * Re-solved weekly, or at once when the team's people or projects change. Returns personId → target keys (1–2). */
 export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
   const proj = t.alloc.filter((a) => a.share > 0 && isProj(a.target) && targetValid(s, a.target));
-  if (proj.length <= PER_PERSON) { t.assign = undefined; return {}; }
+  if (proj.length <= PER_PERSON) {
+    t.assign = undefined;
+    return {};
+  }
   const ms = t.members.filter((id) => s.people.some((p) => p.id === id));
   // more projects than slots (a team that follows every product, too small for them): everyone juggles all, as before
-  if (proj.length > PER_PERSON * ms.length) { t.assign = undefined; return {}; }
+  if (proj.length > PER_PERSON * ms.length) {
+    t.assign = undefined;
+    return {};
+  }
   const sig = `${ms.join(",")}|${proj.map((a) => targetKey(a.target)).join(",")}`;
   if (t.assign && t.assign.sig === sig && s.day - t.assign.day < 7) return t.assign.map;
   const old = t.assign?.map ?? {};
   // capacities: 2 slots per person, split over projects by share (largest remainder), each at least 1
-  const S = PER_PERSON * ms.length, tot = proj.reduce((q, a) => q + a.share, 0) || 1;
-  const raw = proj.map((a) => Math.max(1, (a.share / tot) * S)), cap = raw.map((x) => Math.floor(x));
+  const S = PER_PERSON * ms.length,
+    tot = proj.reduce((q, a) => q + a.share, 0) || 1;
+  const raw = proj.map((a) => Math.max(1, (a.share / tot) * S)),
+    cap = raw.map((x) => Math.floor(x));
   let left = S - cap.reduce((q, x) => q + x, 0);
   const order = raw.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0]);
   for (let k = 0; left > 0; k = (k + 1) % order.length, left--) cap[order[k][1]]++;
-  while (left < 0) { const i = cap.indexOf(Math.max(...cap)); if (cap[i] <= 1) break; cap[i]--; left++; }
-  const cols: number[] = []; cap.forEach((c, j) => { for (let k = 0; k < c; k++) cols.push(j); });
-  const rows: string[] = []; for (const id of ms) for (let k = 0; k < PER_PERSON; k++) rows.push(id);
+  while (left < 0) {
+    const i = cap.indexOf(Math.max(...cap));
+    if (cap[i] <= 1) break;
+    cap[i]--;
+    left++;
+  }
+  const cols: number[] = [];
+  cap.forEach((c, j) => {
+    for (let k = 0; k < c; k++) cols.push(j);
+  });
+  const rows: string[] = [];
+  for (const id of ms) for (let k = 0; k < PER_PERSON; k++) rows.push(id);
   const byId = new Map(s.people.map((x) => [x.id, x]));
   const fit = (id: string, j: number) => {
-    const p = byId.get(id)!, tg = proj[j].target, key = targetKey(tg);
+    const p = byId.get(id)!,
+      tg = proj[j].target,
+      key = targetKey(tg);
     let f = (old[id] ?? []).includes(key) ? 3 : 0;
     // builders can't work on a frozen product: keep them off it
-    if (tg.kind === "product" && s.products.find((x) => x.id === tg.id)?.frozen != null && (p.founder || !FROZEN_KEEP.includes(roleOf(p.role).d))) f -= 10;
-    if (tg.kind === "product") { const pr = s.products.find((x) => x.id === tg.id); const st = pr ? Object.values(pr.stack).filter(Boolean) as string[] : [];
-      if (st.length) f += 1.5 * st.filter((x) => p.techs.includes(x)).length / st.length; }
+    if (
+      tg.kind === "product" &&
+      s.products.find((x) => x.id === tg.id)?.frozen != null &&
+      (p.founder || !FROZEN_KEEP.includes(roleOf(p.role).d))
+    )
+      f -= 10;
+    if (tg.kind === "product") {
+      const pr = s.products.find((x) => x.id === tg.id);
+      const st = pr ? (Object.values(pr.stack).filter(Boolean) as string[]) : [];
+      if (st.length) f += (1.5 * st.filter((x) => p.techs.includes(x)).length) / st.length;
+    }
     return f;
   };
   const C = rows.map((id) => cols.map((j) => -fit(id, j)));
@@ -664,18 +979,29 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
   // within a few % of optimal here: fits are 0–4.5 and capacities are loose) so a huge team doesn't stall the day
   const pick = !C.length || !cols.length ? [] : rows.length <= 80 ? hungarian(C) : greedyAssign(C);
   const map: Record<string, string[]> = {};
-  rows.forEach((id, r) => { const c = pick[r]; if (c == null || c < 0 || c >= cols.length) return; (map[id] ??= []).push(targetKey(proj[cols[c]].target)); });
+  rows.forEach((id, r) => {
+    const c = pick[r];
+    if (c == null || c < 0 || c >= cols.length) return;
+    (map[id] ??= []).push(targetKey(proj[cols[c]].target));
+  });
   t.assign = { sig, day: s.day, map };
   return map;
 }
 
 /** Greedy assignment: every (row, column) pair by cost, cheapest first, each row and column used once. */
 function greedyAssign(C: number[][]): number[] {
-  const n = C.length, m = C[0].length, pairs: [number, number, number][] = [];
+  const n = C.length,
+    m = C[0].length,
+    pairs: [number, number, number][] = [];
   for (let r = 0; r < n; r++) for (let c = 0; c < m; c++) pairs.push([C[r][c], r, c]);
   pairs.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-  const out = new Array<number>(n).fill(-1), used = new Uint8Array(m);
-  for (const [, r, c] of pairs) if (out[r] < 0 && !used[c]) { out[r] = c; used[c] = 1; }
+  const out = new Array<number>(n).fill(-1),
+    used = new Uint8Array(m);
+  for (const [, r, c] of pairs)
+    if (out[r] < 0 && !used[c]) {
+      out[r] = c;
+      used[c] = 1;
+    }
   return out;
 }
 
@@ -684,42 +1010,92 @@ function greedyAssign(C: number[][]): number[] {
  * grows past 9 people (the upper end of their 5–9 team size). Returns why, or null. */
 export function spreadThin(s: GameState, t: Team): string | null {
   if (isBackOffice(t) || t.focus === "clients" || allProducts(t) || (t.duties?.length && !t.duties.includes("build"))) return null;
-  const prods = t.alloc.filter((a) => a.target.kind === "product" && a.share > 0 && targetValid(s, a.target)).length, n = t.members.length;
-  if (n >= 2 && prods >= 2 && prods > Math.max(1, Math.ceil(n / 3))) return tr("{{prods}} products for {{n}} people: each product gets little attention and nobody owns one. Team Topologies: about one product area per team.", { prods, n });
+  const prods = t.alloc.filter((a) => a.target.kind === "product" && a.share > 0 && targetValid(s, a.target)).length,
+    n = t.members.length;
+  if (n >= 2 && prods >= 2 && prods > Math.max(1, Math.ceil(n / 3)))
+    return tr(
+      "{{prods}} products for {{n}} people: each product gets little attention and nobody owns one. Team Topologies: about one product area per team.",
+      { prods, n },
+    );
   if (n > 9 && prods >= 2) return tr("{{n}} people: past the 5–9 a team can coordinate. Split it by product.", { n });
   return null;
 }
 /** [M119] Split a team in two along its products: the new squad takes half the products (balanced by share) and the
  * people mostly assigned to them. */
 export function splitTeam(s: GameState, id: string): string {
-  const t = s.teams.find((x) => x.id === id); if (!t) return "";
+  const t = s.teams.find((x) => x.id === id);
+  if (!t) return "";
   const proj = t.alloc.filter((a) => isProj(a.target) && targetValid(s, a.target)).sort((a, b) => b.share - a.share);
   if (proj.length < 2 || t.members.length < 2) return tr("A team needs at least 2 projects and 2 people to split.");
   // greedy balance (largest first into the lighter half)
-  const A: typeof proj = [], B: typeof proj = []; let wa = 0, wb = 0;
-  for (const a of proj) { if (wa <= wb) { A.push(a); wa += a.share; } else { B.push(a); wb += a.share; } }
+  const A: typeof proj = [],
+    B: typeof proj = [];
+  let wa = 0,
+    wb = 0;
+  for (const a of proj) {
+    if (wa <= wb) {
+      A.push(a);
+      wa += a.share;
+    } else {
+      B.push(a);
+      wb += a.share;
+    }
+  }
   const bKeys = new Set(B.map((a) => targetKey(a.target)));
   const map = t.assign?.map ?? {};
-  let movers = t.members.filter((m) => { const ks = map[m]; if (!ks?.length) return false; const inB = ks.filter((k) => bKeys.has(k)).length; return inB * 2 > ks.length; });
+  let movers = t.members.filter((m) => {
+    const ks = map[m];
+    if (!ks?.length) return false;
+    const inB = ks.filter((k) => bKeys.has(k)).length;
+    return inB * 2 > ks.length;
+  });
   const keepers = () => t.members.filter((m) => !movers.includes(m));
-  if (!movers.length || !keepers().length) { // no assignment yet: split people by count, founders stay
+  if (!movers.length || !keepers().length) {
+    // no assignment yet: split people by count, founders stay
     const pool = t.members.filter((m) => !s.people.find((p) => p.id === m)?.founder);
-    movers = pool.slice(0, Math.max(1, Math.round(t.members.length * wb / (wa + wb))));
+    movers = pool.slice(0, Math.max(1, Math.round((t.members.length * wb) / (wa + wb))));
     if (!keepers().length) movers = movers.slice(1);
     if (!movers.length) return tr("Nobody can move: everyone would leave the team empty.");
   }
-  const base = t.name.replace(/ squad \d+$/, ""), k = s.teams.filter((x) => x.name.startsWith(base)).length + 1;
-  const nt: Team = { id: uid(s, "tm"), name: `${base} squad ${k}`, color: COLORS[s.teams.length % COLORS.length], members: movers, duties: t.duties ? [...t.duties] : undefined,
-    alloc: B.map((a) => ({ ...a, share: a.share / (wb || 1) })), manual: t.manual, scope: t.scope } as Team;
+  const base = t.name.replace(/ squad \d+$/, ""),
+    k = s.teams.filter((x) => x.name.startsWith(base)).length + 1;
+  const nt: Team = {
+    id: uid(s, "tm"),
+    name: `${base} squad ${k}`,
+    color: COLORS[s.teams.length % COLORS.length],
+    members: movers,
+    duties: t.duties ? [...t.duties] : undefined,
+    alloc: B.map((a) => ({ ...a, share: a.share / (wb || 1) })),
+    manual: t.manual,
+    scope: t.scope,
+  } as Team;
   t.members = keepers();
   t.alloc = [...t.alloc.filter((a) => !isProj(a.target)), ...A.map((a) => ({ ...a, share: a.share / (wa || 1) }))];
   t.assign = undefined;
   s.teams.push(nt);
-  { const og = orgOf(s, t); if (og) { og.teams.push(nt.id); applyOrg(s, og); } } // [M120] same organization; it re-splits
+  {
+    const og = orgOf(s, t);
+    if (og) {
+      og.teams.push(nt.id);
+      applyOrg(s, og);
+    }
+  } // [M120] same organization; it re-splits
 
-  return tr("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", { name: nt.name, v1: B.map((a) => targetNameOf(s, a.target)).join(", "), length: movers.length, v3: movers.length === 1 ? "person" : "people", v4: t.name, v5: A.map((a) => targetNameOf(s, a.target)).join(", ") });
+  return tr("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", {
+    name: nt.name,
+    v1: B.map((a) => targetNameOf(s, a.target)).join(", "),
+    length: movers.length,
+    v3: movers.length === 1 ? "person" : "people",
+    v4: t.name,
+    v5: A.map((a) => targetNameOf(s, a.target)).join(", "),
+  });
 }
-const targetNameOf = (s: GameState, t: TargetRef) => t.kind === "product" ? s.products.find((p) => p.id === t.id)?.name ?? "?" : t.kind === "contract" ? `Client: ${s.contracts.find((c) => c.id === t.id)?.client ?? "?"}` : t.kind;
+const targetNameOf = (s: GameState, t: TargetRef) =>
+  t.kind === "product"
+    ? (s.products.find((p) => p.id === t.id)?.name ?? "?")
+    : t.kind === "contract"
+      ? `Client: ${s.contracts.find((c) => c.id === t.id)?.client ?? "?"}`
+      : t.kind;
 
 /** [M120] What leading a department practises: the department's own skills, at 60% of doing the work by hand
  * (deliberate practice, Ericsson et al. 1993: leaders practise judgement, not the craft itself). A CEO practises
@@ -729,5 +1105,20 @@ export function leadPractice(p: Person): Sk {
   return w.map((x) => x * 0.6) as Sk;
 }
 /** [M139] The work-record buckets are saved in English and translated where they're shown; listed here so every language file has them. */
-export const recLabels = () => [tr("Leading the team"), tr("Account management"), tr("Client delivery"), tr("Brand marketing"), tr("New business"), tr("Bug fixing"),
-  tr("Customer support"), tr("Running servers"), tr("Sales"), tr("Marketing"), tr("Refactoring"), tr("Testing"), tr("Design"), tr("Feature work"), tr("Finance")];
+export const recLabels = () => [
+  tr("Leading the team"),
+  tr("Account management"),
+  tr("Client delivery"),
+  tr("Brand marketing"),
+  tr("New business"),
+  tr("Bug fixing"),
+  tr("Customer support"),
+  tr("Running servers"),
+  tr("Sales"),
+  tr("Marketing"),
+  tr("Refactoring"),
+  tr("Testing"),
+  tr("Design"),
+  tr("Feature work"),
+  tr("Finance"),
+];

@@ -12,7 +12,8 @@ describe("[#23] personal income tax by country", () => {
   });
   it("is progressive: a raise never lowers take-home pay", () => {
     for (const cc of ["ES", "PT", "FR", "DE", "IT", "GB", "IE", "NL", "PL", "EE", "US", "UA", "BR"])
-      for (let g = 500; g < 20000; g += 250) expect(netMonthly(cc, 2024, g + 250), `${cc} ${g}`).toBeGreaterThanOrEqual(netMonthly(cc, 2024, g));
+      for (let g = 500; g < 20000; g += 250)
+        expect(netMonthly(cc, 2024, g + 250), `${cc} ${g}`).toBeGreaterThanOrEqual(netMonthly(cc, 2024, g));
   });
   it("carries real rate changes: Ukraine's military levy, Estonia's flat rate, UK National Insurance", () => {
     expect(personalTax("UA", 2013, 30000).levy).toBe(0);
@@ -31,7 +32,8 @@ describe("[#23] personal income tax by country", () => {
     expect(personalTax("ES", 2024, 36000).own).toBe(true);
   });
   it("your payslip uses where you live and the year you're in", () => {
-    const es = newGame(1, "bcn", undefined, 2024), uk = newGame(1, "lon", undefined, 2024);
+    const es = newGame(1, "bcn", undefined, 2024),
+      uk = newGame(1, "lon", undefined, 2024);
     expect(netPay(3000, es)).toBe(netMonthly("ES", 2024, 3000));
     expect(netPay(3000, uk)).toBe(netMonthly("GB", 2024, 3000));
     expect(netPay(3000, uk)).toBeGreaterThan(netPay(3000, es));
@@ -52,7 +54,9 @@ describe("[#23] self-employed contributions by country", async () => {
     expect(selfMonthly("BR", 2024, 3000)).toBeNull();
   });
   it("a founder registered in Berlin pays the German scheme, not Spain's", () => {
-    const s = newGame(9, "ber", undefined, 2024); s.savings += 5000; registerNow(s, "Testco", "sole");
+    const s = newGame(9, "ber", undefined, 2024);
+    s.savings += 5000;
+    registerNow(s, "Testco", "sole");
     s.people[0].salary = 4000;
     expect(cuota(s)).toBe(selfMonthly("DE", 2024, 4000, 0));
   });
@@ -78,7 +82,8 @@ describe("[#23] companies and probation by country", async () => {
     const s = newGame(4, "bcn", undefined, 2024);
     const p = makePerson(s, { name: "Ana Test", cc: "ES", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
     expect(probationDays(s, p)).toBe(182); // Spain: 6 months for qualified technical staff (ET art. 14)
-    const n = newGame(4, "ams", undefined, 2024), q = makePerson(n, { name: "Jan Test", cc: "NL", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
+    const n = newGame(4, "ams", undefined, 2024),
+      q = makePerson(n, { name: "Jan Test", cc: "NL", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
     expect(probationDays(n, q)).toBe(61); // Netherlands: 2 months
   });
 });

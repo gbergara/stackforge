@@ -14,10 +14,21 @@ import { roleOf } from "./data/people";
 import { preTax } from "./ledger";
 
 export interface QReport {
-  q: string; from: number; to: number; live: boolean; months: string[];
-  rev: number; cost: number; profit: number; monthly: { l: string; rev: number; cost: number }[];
-  mrrStart: number; mrrEnd: number; users: number; usersStart: number;
-  headsStart: number; headsEnd: number;
+  q: string;
+  from: number;
+  to: number;
+  live: boolean;
+  months: string[];
+  rev: number;
+  cost: number;
+  profit: number;
+  monthly: { l: string; rev: number; cost: number }[];
+  mrrStart: number;
+  mrrEnd: number;
+  users: number;
+  usersStart: number;
+  headsStart: number;
+  headsEnd: number;
   hires: { id: string; name: string; role: string; day: number }[];
   promos: { id: string; name: string; to: string; day: number }[];
   leavers: { id: string; name: string; kind: string; day: number }[];
@@ -25,8 +36,10 @@ export interface QReport {
   shipped: { product: string; feature: string; day: number }[];
   gigs: { n: number; pay: number; late: number; biggest?: { client: string; pay: number } };
   rounds: { l: string; inv: number; pre: number; by: string; day: number }[];
-  rankStart?: number; rankEnd?: number;
-  okrs?: { title: string; score: number }[]; okrAvg?: number;
+  rankStart?: number;
+  rankEnd?: number;
+  okrs?: { title: string; score: number }[];
+  okrAvg?: number;
   cash: number;
 }
 
@@ -37,34 +50,71 @@ const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct
 
 /** Quarters with any history, newest first (the current one included). */
 export function quarters(s: GameState): string[] {
-  const out: string[] = [], d0 = dateOf(s, 0), d1 = dateOf(s);
-  for (let y = d1.getFullYear(), qi = Math.floor(d1.getMonth() / 3); y > d0.getFullYear() || (y === d0.getFullYear() && qi >= Math.floor(d0.getMonth() / 3)); qi--) {
-    if (qi < 0) { qi = 3; y--; }
+  const out: string[] = [],
+    d0 = dateOf(s, 0),
+    d1 = dateOf(s);
+  for (
+    let y = d1.getFullYear(), qi = Math.floor(d1.getMonth() / 3);
+    y > d0.getFullYear() || (y === d0.getFullYear() && qi >= Math.floor(d0.getMonth() / 3));
+    qi--
+  ) {
+    if (qi < 0) {
+      qi = 3;
+      y--;
+    }
     out.push(qName(y, qi));
     if (out.length > 120) break;
   }
   return out;
 }
-const mrrAt = (s: GameState, day: number) => s.products.reduce((a, p) => { const h = [...(p.hist ?? [])].reverse().find((x) => x.d <= day); return a + (h?.mrr ?? 0); }, 0);
-const usersAt = (s: GameState, day: number) => s.products.reduce((a, p) => { const h = [...(p.hist ?? [])].reverse().find((x) => x.d <= day); return a + (h?.users ?? 0); }, 0);
+const mrrAt = (s: GameState, day: number) =>
+  s.products.reduce((a, p) => {
+    const h = [...(p.hist ?? [])].reverse().find((x) => x.d <= day);
+    return a + (h?.mrr ?? 0);
+  }, 0);
+const usersAt = (s: GameState, day: number) =>
+  s.products.reduce((a, p) => {
+    const h = [...(p.hist ?? [])].reverse().find((x) => x.d <= day);
+    return a + (h?.users ?? 0);
+  }, 0);
 
 export function quarterReport(s: GameState, q: string): QReport {
-  const [ys, qs] = q.split(" Q"), y = +ys, qi = +qs - 1;
-  const from = Math.max(0, dayOfDate(s, new Date(y, qi * 3, 1))), end = dayOfDate(s, new Date(y, qi * 3 + 3, 1)) - 1, to = Math.min(end, s.day), live = s.day <= end;
+  const [ys, qs] = q.split(" Q"),
+    y = +ys,
+    qi = +qs - 1;
+  const from = Math.max(0, dayOfDate(s, new Date(y, qi * 3, 1))),
+    end = dayOfDate(s, new Date(y, qi * 3 + 3, 1)) - 1,
+    to = Math.min(end, s.day),
+    live = s.day <= end;
   const in_ = (d?: number) => d != null && d >= from && d <= to;
   const months = [0, 1, 2].map((i) => `${MON[qi * 3 + i]} ${y}`);
-  const ms: { label: string; rev: number; cost: number; books: GameState["books"]; heads?: number }[] = s.monthly.filter((m) => months.includes(m.label));
+  const ms: { label: string; rev: number; cost: number; books: GameState["books"]; heads?: number }[] = s.monthly.filter((m) =>
+    months.includes(m.label),
+  );
   // the month still open counts too (so far), from the running books
-  const curL = `${MON[dateOf(s).getMonth()]} ${dateOf(s).getFullYear()}`, sumO = (o: Record<string, number>) => Object.values(o ?? {}).reduce((x, v) => x + v, 0);
-  if (live && months.includes(curL) && !ms.some((m) => m.label === curL) && s.books) ms.push({ label: curL, rev: sumO(s.books.rev), cost: sumO(s.books.exp), books: s.books });
-  const rev = ms.reduce((a, m) => a + m.rev, 0), cost = ms.reduce((a, m) => a + m.cost, 0), profit = ms.reduce((a, m) => a + preTax(m as GameState["monthly"][number]), 0);
+  const curL = `${MON[dateOf(s).getMonth()]} ${dateOf(s).getFullYear()}`,
+    sumO = (o: Record<string, number>) => Object.values(o ?? {}).reduce((x, v) => x + v, 0);
+  if (live && months.includes(curL) && !ms.some((m) => m.label === curL) && s.books)
+    ms.push({ label: curL, rev: sumO(s.books.rev), cost: sumO(s.books.exp), books: s.books });
+  const rev = ms.reduce((a, m) => a + m.rev, 0),
+    cost = ms.reduce((a, m) => a + m.cost, 0),
+    profit = ms.reduce((a, m) => a + preTax(m as GameState["monthly"][number]), 0);
   const prevM = s.monthly[s.monthly.findIndex((m) => m.label === months[0]) - 1];
   const staffN = s.people.filter((p) => !p.founder).length; // employees, as the monthly books count them
-  const headsStart = prevM?.heads ?? ms[0]?.heads ?? staffN, headsEnd = live ? staffN : ms[ms.length - 1]?.heads ?? staffN;
+  const headsStart = prevM?.heads ?? ms[0]?.heads ?? staffN,
+    headsEnd = live ? staffN : (ms[ms.length - 1]?.heads ?? staffN);
   const exits = s.exits ?? [];
-  const hires = [...s.people.filter((p) => !p.founder && in_(p.hired)).map((p) => ({ id: p.id, name: p.name, role: p.role, day: p.hired })),
-    ...exits.filter((x) => in_(x.d - x.days)).map((x) => ({ id: x.id, name: x.name, role: x.role, day: x.d - x.days }))].sort((a, b) => a.day - b.day);
-  const promos = s.people.flatMap((p) => (p.log ?? []).filter((e) => e.k === "promo" && in_(e.d)).map((e) => ({ id: p.id, name: p.name, to: e.t.replace(/^Promoted to /, ""), day: e.d }))).sort((a, b) => a.day - b.day);
+  const hires = [
+    ...s.people.filter((p) => !p.founder && in_(p.hired)).map((p) => ({ id: p.id, name: p.name, role: p.role, day: p.hired })),
+    ...exits.filter((x) => in_(x.d - x.days)).map((x) => ({ id: x.id, name: x.name, role: x.role, day: x.d - x.days })),
+  ].sort((a, b) => a.day - b.day);
+  const promos = s.people
+    .flatMap((p) =>
+      (p.log ?? [])
+        .filter((e) => e.k === "promo" && in_(e.d))
+        .map((e) => ({ id: p.id, name: p.name, to: e.t.replace(/^Promoted to /, ""), day: e.d })),
+    )
+    .sort((a, b) => a.day - b.day);
   const leavers = exits.filter((x) => in_(x.d)).map((x) => ({ id: x.id, name: x.name, kind: x.kind, day: x.d }));
   const launches: QReport["launches"] = [];
   for (const p of s.products) {
@@ -73,20 +123,51 @@ export function quarterReport(s: GameState, q: string): QReport {
     if (in_(p.betaDay)) launches.push({ name: p.name, what: "beta", day: p.betaDay! });
     if (in_(p.launchDay)) launches.push({ name: p.name, what: "launched", day: p.launchDay! });
   }
-  const shipped = s.products.flatMap((p) => p.features.filter((f) => f.status === "done" && in_(f.shipped)).map((f) => ({ product: p.name, feature: f.name, day: f.shipped! })));
-  const gh = s.gigHist.filter((g) => in_(g.day)), big = gh.slice().sort((a, b) => b.pay - a.pay)[0];
-  const rh = s.world?.rankHist ?? [], rb = rh.filter(([d]) => d <= from).pop() ?? rh.find(([d]) => d >= from), re = rh.filter(([d]) => d <= to).pop();
+  const shipped = s.products.flatMap((p) =>
+    p.features.filter((f) => f.status === "done" && in_(f.shipped)).map((f) => ({ product: p.name, feature: f.name, day: f.shipped! })),
+  );
+  const gh = s.gigHist.filter((g) => in_(g.day)),
+    big = gh.slice().sort((a, b) => b.pay - a.pay)[0];
+  const rh = s.world?.rankHist ?? [],
+    rb = rh.filter(([d]) => d <= from).pop() ?? rh.find(([d]) => d >= from),
+    re = rh.filter(([d]) => d <= to).pop();
   const okrQ = (s.exec?.hist ?? []).find((h) => h.q === q);
   const cur = live && s.exec?.q === q ? (s.exec.props ?? []).filter((o) => s.exec!.picked.includes(o.id)) : null;
   return {
-    q, from, to, live, months, rev, cost, profit, monthly: ms.map((m) => ({ l: m.label.split(" ")[0], rev: m.rev, cost: m.cost })),
-    mrrStart: mrrAt(s, from - 1), mrrEnd: live ? s.products.reduce((a, p) => a + p.mrr, 0) : mrrAt(s, to),
-    users: live ? s.products.reduce((a, p) => a + p.users, 0) : usersAt(s, to), usersStart: usersAt(s, from - 1),
-    headsStart, headsEnd, hires, promos, leavers, launches: launches.sort((a, b) => a.day - b.day), shipped,
-    gigs: { n: gh.length, pay: gh.reduce((a, g) => a + g.pay, 0), late: gh.filter((g) => g.late).length, biggest: big ? { client: big.client, pay: big.pay } : undefined },
+    q,
+    from,
+    to,
+    live,
+    months,
+    rev,
+    cost,
+    profit,
+    monthly: ms.map((m) => ({ l: m.label.split(" ")[0], rev: m.rev, cost: m.cost })),
+    mrrStart: mrrAt(s, from - 1),
+    mrrEnd: live ? s.products.reduce((a, p) => a + p.mrr, 0) : mrrAt(s, to),
+    users: live ? s.products.reduce((a, p) => a + p.users, 0) : usersAt(s, to),
+    usersStart: usersAt(s, from - 1),
+    headsStart,
+    headsEnd,
+    hires,
+    promos,
+    leavers,
+    launches: launches.sort((a, b) => a.day - b.day),
+    shipped,
+    gigs: {
+      n: gh.length,
+      pay: gh.reduce((a, g) => a + g.pay, 0),
+      late: gh.filter((g) => g.late).length,
+      biggest: big ? { client: big.client, pay: big.pay } : undefined,
+    },
     rounds: (s.rounds ?? []).filter((r) => in_(r.day)).map((r) => ({ l: r.l, inv: r.inv, pre: r.pre, by: r.by, day: r.day })),
-    rankStart: rb?.[1], rankEnd: re?.[1],
-    okrs: okrQ ? okrQ.okrs.map((o) => ({ title: o.title, score: o.score ?? 0 })) : cur ? cur.map((o) => ({ title: o.title, score: -1 })) : undefined,
+    rankStart: rb?.[1],
+    rankEnd: re?.[1],
+    okrs: okrQ
+      ? okrQ.okrs.map((o) => ({ title: o.title, score: o.score ?? 0 }))
+      : cur
+        ? cur.map((o) => ({ title: o.title, score: -1 }))
+        : undefined,
     okrAvg: okrQ?.avg,
     cash: s.cash,
   };
@@ -95,46 +176,99 @@ export function quarterReport(s: GameState, q: string): QReport {
 /** The quarter's headlines, most important first. */
 export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] {
   const h: [number, string][] = [];
-  for (const x of r.rounds) h.push([100, `🎉 Raised ${fmt$(x.inv)} in the ${x.l} from ${x.by}, at ${fmt$(x.pre)} pre-money (${Math.round((x.inv / (x.pre + x.inv)) * 100)}% of the company).`]);
+  for (const x of r.rounds)
+    h.push([
+      100,
+      `🎉 Raised ${fmt$(x.inv)} in the ${x.l} from ${x.by}, at ${fmt$(x.pre)} pre-money (${Math.round((x.inv / (x.pre + x.inv)) * 100)}% of the company).`,
+    ]);
   for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, `${x.name} launched.`]);
   for (const x of r.launches.filter((l) => l.what === "acquired")) h.push([85, `${x.name} joined us through an acquisition.`]);
-  if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart) h.push([80, `Up ${(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places in the world ranking, to #${r.rankEnd.toLocaleString(numLoc())}.`]);
-  if (r.mrrStart > 0 && r.mrrEnd > r.mrrStart * 1.1) h.push([75, `Recurring revenue grew ${Math.round((r.mrrEnd / r.mrrStart - 1) * 100)}%, to ${fmt$(r.mrrEnd)} a month.`]);
+  if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart)
+    h.push([
+      80,
+      `Up ${(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places in the world ranking, to #${r.rankEnd.toLocaleString(numLoc())}.`,
+    ]);
+  if (r.mrrStart > 0 && r.mrrEnd > r.mrrStart * 1.1)
+    h.push([75, `Recurring revenue grew ${Math.round((r.mrrEnd / r.mrrStart - 1) * 100)}%, to ${fmt$(r.mrrEnd)} a month.`]);
   if (prev && prev.profit < 0 && r.profit > 0) h.push([70, "Back in profit."]);
   if (r.headsEnd - r.headsStart >= 3) h.push([60, `The team grew from ${r.headsStart} to ${r.headsEnd} people.`]);
-  if (r.shipped.length) h.push([50, `${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${r.shipped.length <= 3 ? `: ${r.shipped.map((f) => `${f.feature} (${f.product})`).join(", ")}` : ""}.`]);
-  if (r.gigs.n) h.push([40, `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.biggest && r.gigs.n > 1 ? `; the biggest for ${r.gigs.biggest.client}` : ""}.`]);
+  if (r.shipped.length)
+    h.push([
+      50,
+      `${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${r.shipped.length <= 3 ? `: ${r.shipped.map((f) => `${f.feature} (${f.product})`).join(", ")}` : ""}.`,
+    ]);
+  if (r.gigs.n)
+    h.push([
+      40,
+      `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.biggest && r.gigs.n > 1 ? `; the biggest for ${r.gigs.biggest.client}` : ""}.`,
+    ]);
   if (r.promos.length) h.push([35, `${r.promos.length} promotion${r.promos.length === 1 ? "" : "s"}.`]);
   if (r.okrAvg != null) h.push([30, `The executive team delivered ${Math.round(r.okrAvg * 100)}% of the quarter's plan.`]);
-  if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart) h.push([20, `Down ${(r.rankEnd - r.rankStart).toLocaleString(numLoc())} places in the world ranking.`]);
+  if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart)
+    h.push([20, `Down ${(r.rankEnd - r.rankStart).toLocaleString(numLoc())} places in the world ranking.`]);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
   if (quits >= 3) h.push([15, `${quits} people quit or were hired away.`]);
   return h.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 }
 
-export interface QStar { id: string; name: string; role: string; group: string; pct: number; peers: number; why: string }
+export interface QStar {
+  id: string;
+  name: string;
+  role: string;
+  group: string;
+  pct: number;
+  peers: number;
+  why: string;
+}
 /** Everyone's standing in their department (output per day against the others: the same as perfOf), in one pass. */
 export function deptScores(s: GameState): Map<string, { pct: number; peers: number }> {
-  const by = new Map<string, Person[]>(), out = new Map<string, { pct: number; peers: number }>();
-  for (const p of s.people) if (!p.founder && p.workDays >= 20) { const d = roleOf(p.role).d; (by.get(d) ?? by.set(d, []).get(d)!).push(p); }
+  const by = new Map<string, Person[]>(),
+    out = new Map<string, { pct: number; peers: number }>();
+  for (const p of s.people)
+    if (!p.founder && p.workDays >= 20) {
+      const d = roleOf(p.role).d;
+      (by.get(d) ?? by.set(d, []).get(d)!).push(p);
+    }
   for (const ps of by.values()) {
     if (ps.length < 3) continue; // you need 2 peers to compare with
-    const xs = ps.map(outputRate), S1 = xs.reduce((a, b) => a + b, 0), S2 = xs.reduce((a, b) => a + b * b, 0), n = ps.length - 1;
-    ps.forEach((p, i) => { const m = (S1 - xs[i]) / n, sd = Math.sqrt(Math.max(0, (S2 - xs[i] ** 2) / n - m * m)) || m * 0.2 || 1; out.set(p.id, { pct: phi((xs[i] - m) / sd), peers: n }); });
+    const xs = ps.map(outputRate),
+      S1 = xs.reduce((a, b) => a + b, 0),
+      S2 = xs.reduce((a, b) => a + b * b, 0),
+      n = ps.length - 1;
+    ps.forEach((p, i) => {
+      const m = (S1 - xs[i]) / n,
+        sd = Math.sqrt(Math.max(0, (S2 - xs[i] ** 2) / n - m * m)) || m * 0.2 || 1;
+      out.set(p.id, { pct: phi((xs[i] - m) / sd), peers: n });
+    });
   }
   return out;
 }
 /** [M120] Top performers: the best 3 of each organization (teams outside one: by department), ranked by how far each
  * stands out in their own department (output per day, as Team → Top performers measures it). */
 export function starsByGroup(s: GameState): QStar[] {
-  const out: QStar[] = [], sc = deptScores(s);
+  const out: QStar[] = [],
+    sc = deptScores(s);
   for (const p of s.people) {
-    const x = sc.get(p.id); if (!x) continue;
-    const t = s.teams.find((tt) => tt.members.includes(p.id)), o = t ? (s.orgs ?? []).find((oo) => oo.teams.includes(t.id)) : undefined;
-    out.push({ id: p.id, name: p.name, role: p.role, group: o?.name ?? DEPT_L[roleOf(p.role).d] ?? "Other", pct: x.pct, peers: x.peers, why: "" });
+    const x = sc.get(p.id);
+    if (!x) continue;
+    const t = s.teams.find((tt) => tt.members.includes(p.id)),
+      o = t ? (s.orgs ?? []).find((oo) => oo.teams.includes(t.id)) : undefined;
+    out.push({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      group: o?.name ?? DEPT_L[roleOf(p.role).d] ?? "Other",
+      pct: x.pct,
+      peers: x.peers,
+      why: "",
+    });
   }
   const by = new Map<string, QStar[]>();
-  for (const x of out.sort((a, b) => b.pct - a.pct)) { const g = by.get(x.group) ?? []; if (g.length < 3) g.push(x); by.set(x.group, g); }
+  for (const x of out.sort((a, b) => b.pct - a.pct)) {
+    const g = by.get(x.group) ?? [];
+    if (g.length < 3) g.push(x);
+    by.set(x.group, g);
+  }
   return [...by.values()].flat();
 }
 /** Medals rank people within their organization (top 3 each): the same words on the all-hands page and in the person's
@@ -146,24 +280,42 @@ export const medalLabel = (i: number, group: string) => `Top ${i + 1} in ${group
 export const MEDAL_MORALE = [6, 5, 4];
 export function recognitionMorale(s: GameState, p: Person): number {
   let best = 0;
-  for (const e of p.log ?? []) if (e.k === "star" && s.day - e.d < 91) { const i = MEDAL.findIndex((m) => e.t.startsWith(m)); if (i >= 0) best = Math.max(best, MEDAL_MORALE[i] * (1 - (s.day - e.d) / 91)); }
+  for (const e of p.log ?? [])
+    if (e.k === "star" && s.day - e.d < 91) {
+      const i = MEDAL.findIndex((m) => e.t.startsWith(m));
+      if (i >= 0) best = Math.max(best, MEDAL_MORALE[i] * (1 - (s.day - e.d) / 91));
+    }
   return best;
 }
 export const topPct = (x: QStar) => Math.max(1, Math.round((1 - x.pct) * 100));
-const DEPT_L: Record<string, string> = { eng: "Engineering", qa: "Engineering", design: "Design", support: "Support", marketing: "Marketing", sales: "Sales", ops: "Operations", finance: "Finance", people: "People" };
+const DEPT_L: Record<string, string> = {
+  eng: "Engineering",
+  qa: "Engineering",
+  design: "Design",
+  support: "Support",
+  marketing: "Marketing",
+  sales: "Sales",
+  ops: "Operations",
+  finance: "Finance",
+  people: "People",
+};
 /** [M120] Medals saved for a closed quarter that never reached someone's history (quarters closed before the history
  * kept them): written in now, on the day the quarter closed. Returns how many. */
 export function backfillMedals(s: GameState): number {
   let n = 0;
   for (const [q, stars] of Object.entries(s.qStars ?? {})) {
-    const [ys, qs] = q.split(" Q"), day = dayOfDate(s, new Date(+ys, (+qs - 1) * 3 + 3, 1));
+    const [ys, qs] = q.split(" Q"),
+      day = dayOfDate(s, new Date(+ys, (+qs - 1) * 3 + 3, 1));
     for (const x of stars) {
-      const p = s.people.find((pp) => pp.id === x.id); if (!p) continue;
+      const p = s.people.find((pp) => pp.id === x.id);
+      if (!p) continue;
       if ((p.log ?? []).some((e) => e.k === "star" && e.t.includes(q))) continue;
       const i = stars.filter((y) => y.group === x.group).indexOf(x);
       const e = { d: day, k: "star" as const, t: `${MEDAL[i] ?? "★"} ${medalLabel(i, x.group)} · ${q} all-hands`, sal: p.salary };
-      const log = (p.log ??= []), at = log.findIndex((z) => z.d > day);
-      if (at < 0) log.push(e); else log.splice(at, 0, e);
+      const log = (p.log ??= []),
+        at = log.findIndex((z) => z.d > day);
+      if (at < 0) log.push(e);
+      else log.splice(at, 0, e);
       n++;
     }
   }
@@ -171,81 +323,172 @@ export function backfillMedals(s: GameState): number {
 }
 /** [M120] Daily: on the first day of a quarter, keep the closing quarter's top performers and send the all-hands mail. */
 export function allHandsTick(s: GameState) {
-  const d = dateOf(s); if (d.getDate() !== 1 || d.getMonth() % 3 !== 0 || !s.company || s.day < 2) return;
-  const prev = dateOf(s, s.day - 1), q = `${prev.getFullYear()} Q${Math.floor(prev.getMonth() / 3) + 1}`;
+  const d = dateOf(s);
+  if (d.getDate() !== 1 || d.getMonth() % 3 !== 0 || !s.company || s.day < 2) return;
+  const prev = dateOf(s, s.day - 1),
+    q = `${prev.getFullYear()} Q${Math.floor(prev.getMonth() / 3) + 1}`;
   if (s.qStars?.[q]) return;
   const stars = starsByGroup(s);
   s.qStars = { ...(s.qStars ?? {}), [q]: stars };
   // [M120] each medal goes in the person's career history
   for (const x of stars) {
-    const p = s.people.find((pp) => pp.id === x.id); if (!p) continue;
+    const p = s.people.find((pp) => pp.id === x.id);
+    if (!p) continue;
     const i = stars.filter((y) => y.group === x.group).indexOf(x);
     logCareer(s, p, "star", `${MEDAL[i] ?? "★"} ${medalLabel(i, x.group)} · ${q} all-hands`);
   }
-  const ks = Object.keys(s.qStars); if (ks.length > 40) delete s.qStars[ks.sort()[0]];
+  const ks = Object.keys(s.qStars);
+  if (ks.length > 40) delete s.qStars[ks.sort()[0]];
   if (!s.people.some((p) => !p.founder)) return; // nobody to tell yet (the stars are kept anyway)
-  const r = quarterReport(s, q), h = highlights(s, r);
-  const medals = stars.filter((x, i) => stars.findIndex((y) => y.group === x.group) === i).slice(0, 4).map((x) => `🥇 ${x.name} (${x.group})`);
+  const r = quarterReport(s, q),
+    h = highlights(s, r);
+  const medals = stars
+    .filter((x, i) => stars.findIndex((y) => y.group === x.group) === i)
+    .slice(0, 4)
+    .map((x) => `🥇 ${x.name} (${x.group})`);
   const G = quarterGoals(s, q);
-  feed(s, "decision", feedMsg("Your {{q}} all-hands is ready", { q }), feedMsg("{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.", { v0: h.slice(0, 3).join(" ") || feedMsg("A quiet quarter."), v1: G.avg != null ? feedMsg(" Leadership delivered {{v0}}% of its goals.", { v0: Math.round(G.avg * 100) }) : "", v2: medals.length ? feedMsg("\n\nTop performers: {{v0}}{{v1}}.", { v0: medals.join(", "), v1: stars.length > medals.length ? feedMsg(" and {{v0}} more", { v0: stars.length - medals.length }) : "" }) : "", v3: fmt$(eventCost(s, "allhands").cost) }),
-    [{ label: feedMsg("Hold the all-hands"), action: { t: "holdEvent", k: "allhands" } as never }, { label: feedMsg("Not this time"), action: { t: "noop" } }]);
+  feed(
+    s,
+    "decision",
+    feedMsg("Your {{q}} all-hands is ready", { q }),
+    feedMsg(
+      "{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.",
+      {
+        v0: h.slice(0, 3).join(" ") || feedMsg("A quiet quarter."),
+        v1: G.avg != null ? feedMsg(" Leadership delivered {{v0}}% of its goals.", { v0: Math.round(G.avg * 100) }) : "",
+        v2: medals.length
+          ? feedMsg("\n\nTop performers: {{v0}}{{v1}}.", {
+              v0: medals.join(", "),
+              v1: stars.length > medals.length ? feedMsg(" and {{v0}} more", { v0: stars.length - medals.length }) : "",
+            })
+          : "",
+        v3: fmt$(eventCost(s, "allhands").cost),
+      },
+    ),
+    [
+      { label: feedMsg("Hold the all-hands"), action: { t: "holdEvent", k: "allhands" } as never },
+      { label: feedMsg("Not this time"), action: { t: "noop" } },
+    ],
+  );
 }
 
-export interface GoalLine { title: string; who: string; whoId: string; seat: string; pct: number; base: string; now: string; target: string; steps: [number, number]; done: boolean; /** what the number counts, when it isn't obvious */ note?: string }
+export interface GoalLine {
+  title: string;
+  who: string;
+  whoId: string;
+  seat: string;
+  pct: number;
+  base: string;
+  now: string;
+  target: string;
+  steps: [number, number];
+  done: boolean /** what the number counts, when it isn't obvious */;
+  note?: string;
+}
 /** [M120] Headcount goals count the group, as the world ranking does: say so, so it doesn't clash with "Employees". */
 export function groupNote(s: GameState): string {
-  const emp = s.people.filter((p) => !p.founder).length, sub = (s.subs ?? []).reduce((a, x) => a + x.heads, 0);
-  return tr("Counts the whole group, as the world ranking does: {{emp}} employees + you{{v1}}.", { emp, v1: sub ? tr(" + {{sub}} at companies you acquired", { sub }) : "" });
+  const emp = s.people.filter((p) => !p.founder).length,
+    sub = (s.subs ?? []).reduce((a, x) => a + x.heads, 0);
+  return tr("Counts the whole group, as the world ranking does: {{emp}} employees + you{{v1}}.", {
+    emp,
+    v1: sub ? tr(" + {{sub}} at companies you acquired", { sub }) : "",
+  });
 }
 /** [M120] The leadership's goals for a quarter: live progress for the current one, final scores for closed ones. */
-export function quarterGoals(s: GameState, q: string): { goals: GoalLine[]; avg: number | null; strategy?: string; why?: string; misread?: string } {
-  const e = s.exec; if (!e) return { goals: [], avg: null };
-  const h = e.hist.find((x) => x.q === q), live = !h && e.q === q;
+export function quarterGoals(
+  s: GameState,
+  q: string,
+): { goals: GoalLine[]; avg: number | null; strategy?: string; why?: string; misread?: string } {
+  const e = s.exec;
+  if (!e) return { goals: [], avg: null };
+  const h = e.hist.find((x) => x.q === q),
+    live = !h && e.q === q;
   const okrs = h ? h.okrs : live ? e.props.filter((o) => e.picked.includes(o.id)) : [];
   const goals = okrs.map((o) => {
-    const v = h ? o.end ?? o.base : measure(s, o), sc = h ? o.score ?? 0 : scoreOf(s, o);
+    const v = h ? (o.end ?? o.base) : measure(s, o),
+      sc = h ? (o.score ?? 0) : scoreOf(s, o);
     const who = s.people.find((p) => p.id === o.who);
-    return { title: o.title, whoId: o.who, who: who ? (who.founder ? "You" : who.name) : "Former colleague", seat: o.seat, pct: sc, base: fmtOkr(o, o.base), now: fmtOkr(o, v), target: fmtOkr(o, o.target),
-      steps: [(o.steps ?? []).filter((x) => x.done).length, (o.steps ?? []).length] as [number, number], done: !live,
-      note: o.kind === "heads" ? groupNote(s) : undefined };
+    return {
+      title: o.title,
+      whoId: o.who,
+      who: who ? (who.founder ? "You" : who.name) : "Former colleague",
+      seat: o.seat,
+      pct: sc,
+      base: fmtOkr(o, o.base),
+      now: fmtOkr(o, v),
+      target: fmtOkr(o, o.target),
+      steps: [(o.steps ?? []).filter((x) => x.done).length, (o.steps ?? []).length] as [number, number],
+      done: !live,
+      note: o.kind === "heads" ? groupNote(s) : undefined,
+    };
   });
   const avg = goals.length ? goals.reduce((a, g) => a + g.pct, 0) / goals.length : null;
   const st = live ? e.strategy : undefined;
   return { goals, avg, strategy: st?.title, why: st?.why, misread: h?.misread };
 }
 
-export interface ExecNote { d: string; seat: string; who: Person | null; you: boolean; scope: string; lines: string[]; lack?: string }
+export interface ExecNote {
+  d: string;
+  seat: string;
+  who: Person | null;
+  you: boolean;
+  scope: string;
+  lines: string[];
+  lack?: string;
+}
 /** [M120] A short note from each executive about their scope, built from the quarter's real numbers. */
 export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] {
-  const pc = (a: number, b: number) => b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round((a / b - 1) * 100))}%` : "";
+  const pc = (a: number, b: number) => (b ? `${a >= b ? "+" : "−"}${Math.abs(Math.round((a / b - 1) * 100))}%` : "");
   const allGoals = quarterGoals(s, r.q).goals;
   const bugs = Math.round(s.products.reduce((a, p) => a + p.bugs, 0));
-  const staff = s.people.filter((p) => !p.founder), morale = staff.length ? Math.round(staff.reduce((a, p) => a + p.morale, 0) / staff.length) : 0;
-  const net = mrr(s) - burn(s), run = net >= 0 ? null : s.cash / -net;
+  const staff = s.people.filter((p) => !p.founder),
+    morale = staff.length ? Math.round(staff.reduce((a, p) => a + p.morale, 0) / staff.length) : 0;
+  const net = mrr(s) - burn(s),
+    run = net >= 0 ? null : s.cash / -net;
   const out: ExecNote[] = [];
   for (const [d, seat, from] of SEATS) {
-    const h = seatHolder(s, d), info = SEAT_INFO[d];
+    const h = seatHolder(s, d),
+      info = SEAT_INFO[d];
     if (!h.who && s.people.length < from) continue;
     const lines: string[] = [];
     if (d === "exec") {
-      const st = s.exec?.strategy; if (st) lines.push(`Our focus: ${st.title.toLowerCase()}. ${st.why}`);
-      lines.push(`${r.q}: ${fmt$(r.rev)} revenue${prev ? ` (${pc(r.rev, prev.rev)} on ${prev.q})` : ""}, ${r.profit >= 0 ? `${fmt$(r.profit)} profit` : `${fmt$(-r.profit)} loss`}.`);
-      if (r.rankEnd) lines.push(`We're #${r.rankEnd.toLocaleString(numLoc())} in the world${r.rankStart && r.rankStart !== r.rankEnd ? `, ${r.rankEnd < r.rankStart ? "up" : "down"} ${Math.abs(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places` : ""}.`);
+      const st = s.exec?.strategy;
+      if (st) lines.push(`Our focus: ${st.title.toLowerCase()}. ${st.why}`);
+      lines.push(
+        `${r.q}: ${fmt$(r.rev)} revenue${prev ? ` (${pc(r.rev, prev.rev)} on ${prev.q})` : ""}, ${r.profit >= 0 ? `${fmt$(r.profit)} profit` : `${fmt$(-r.profit)} loss`}.`,
+      );
+      if (r.rankEnd)
+        lines.push(
+          `We're #${r.rankEnd.toLocaleString(numLoc())} in the world${r.rankStart && r.rankStart !== r.rankEnd ? `, ${r.rankEnd < r.rankStart ? "up" : "down"} ${Math.abs(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places` : ""}.`,
+        );
     } else if (d === "eng") {
-      lines.push(`${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${r.launches.filter((l) => l.what === "launched").length ? ` and ${r.launches.filter((l) => l.what === "launched").map((l) => l.name).join(", ")} launched` : ""}.`);
+      lines.push(
+        `${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${
+          r.launches.filter((l) => l.what === "launched").length
+            ? ` and ${r.launches
+                .filter((l) => l.what === "launched")
+                .map((l) => l.name)
+                .join(", ")} launched`
+            : ""
+        }.`,
+      );
       lines.push(`${bugs} open bugs across ${s.products.length} product${s.products.length === 1 ? "" : "s"}.`);
     } else if (d === "marketing") {
       lines.push(`Users ${fmtN(r.usersStart)} → ${fmtN(r.users)}${r.usersStart ? ` (${pc(r.users, r.usersStart)})` : ""}.`);
       lines.push(`Recurring revenue ${fmt$(r.mrrStart)} → ${fmt$(r.mrrEnd)} a month.`);
     } else if (d === "sales") {
-      lines.push(`${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.late ? `, ${r.gigs.late} late` : ", all on time"}.`);
+      lines.push(
+        `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.late ? `, ${r.gigs.late} late` : ", all on time"}.`,
+      );
       if (r.gigs.biggest) lines.push(`Biggest: ${r.gigs.biggest.client}, ${fmt$(r.gigs.biggest.pay)}.`);
     } else if (d === "finance") {
       lines.push(`Costs ${fmt$(r.cost)} against ${fmt$(r.rev)} revenue; cash today ${fmt$(s.cash)}.`);
       lines.push(run == null ? "We cover our costs every month." : `Runway: ${run.toFixed(1)} months at today's burn.`);
       for (const x of r.rounds) lines.push(`We closed the ${x.l}: ${fmt$(x.inv)} from ${x.by}.`);
     } else if (d === "people") {
-      lines.push(`${r.headsStart} → ${r.headsEnd} people: ${r.hires.length} joined, ${r.leavers.length} left, ${r.promos.length} promoted.`);
+      lines.push(
+        `${r.headsStart} → ${r.headsEnd} people: ${r.hires.length} joined, ${r.leavers.length} left, ${r.promos.length} promoted.`,
+      );
       lines.push(`Average morale ${morale}%.${morale < 45 ? " That's my top worry: pay against market and workload first." : ""}`);
     }
     const gs = h.who ? allGoals.filter((g) => g.whoId === h.who!.id) : [];

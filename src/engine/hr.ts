@@ -10,18 +10,25 @@ export const officeSkill = (p: Person) => (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100;
 const working = (s: GameState, p: Person) => !p.notice || p.notice > s.day;
 /** Capacity of a department in "good full-timers": skill and morale scale each person. */
 export function deptCap(s: GameState, d: "people" | "finance" | "legal") {
-  let cap = 0, best = 0, who = "";
+  let cap = 0,
+    best = 0,
+    who = "";
   for (const p of s.people) {
     if (roleOf(p.role).d !== d || !working(s, p)) continue;
     const q = officeSkill(p);
     cap += (0.3 + 0.7 * q) * Math.min(1.15, p.morale / 75);
-    if (q > best) { best = q; who = p.name.split(" ")[0]; }
+    if (q > best) {
+      best = q;
+      who = p.name.split(" ")[0];
+    }
   }
   return { cap, best, who };
 }
 
 /** HR capacity not counting someone (a recruiter doesn't run their own exit interview). */
-export function deptCapWithout(s: GameState, x: Person) { return deptCap({ ...s, people: s.people.filter((p) => p !== x) }, "people"); }
+export function deptCapWithout(s: GameState, x: Person) {
+  return deptCap({ ...s, people: s.people.filter((p) => p !== x) }, "people");
+}
 /** [M91] Recruiting coverage, 0–1: a recruiter runs about a dozen open roles at a time (SHRM/Bersin talent-acquisition benchmarks). */
 export function recruitCov(s: GameState) {
   const open = s.jobs.length;
@@ -44,7 +51,11 @@ export const hrScreen = (s: GameState) => 0.6 * recruitCov(s);
 /** [M92] Property desk: how sure your best accountant is about a price. Appraisal error ≈ ±10–15% (Crosby, Lavers & Murdoch 1998); skill narrows it. */
 export const valuationSd = (best: number) => 0.04 + 0.14 * (1 - best);
 /** Deterministic per-office noise so the advice doesn't flicker day to day. */
-const hashN = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h >>> 0) / 4294967296) * 2 - 1; };
+const hashN = (id: string) => {
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return ((h >>> 0) / 4294967296) * 2 - 1;
+};
 /**
  * [M92] The rent your accountant suggests asking: the ask that maximises expected income per year,
  *   income(a) = a · L / (L + W(a)/52), with L ≈ 5 years of lease and W(a) the weeks to find a tenant [M90].
@@ -53,17 +64,35 @@ const hashN = (id: string) => { let h = 2166136261; for (const c of id) h = Math
 export function suggestAsk(s: GameState, o: Office, mk: number, waitWeeks: (a: number) => number) {
   const { best, who, cap } = deptCap(s, "finance");
   if (!cap) return null;
-  let top = mk, val = -1;
-  for (let f = 0.8; f <= 1.35; f += 0.01) { const a = mk * f, w = waitWeeks(a), v = (a * 5) / (5 + w / 52); if (v > val) { val = v; top = a; } }
+  let top = mk,
+    val = -1;
+  for (let f = 0.8; f <= 1.35; f += 0.01) {
+    const a = mk * f,
+      w = waitWeeks(a),
+      v = (a * 5) / (5 + w / 52);
+    if (v > val) {
+      val = v;
+      top = a;
+    }
+  }
   const ask = Math.round((top * (1 + hashN(o.id) * valuationSd(best) * 0.6)) / 50) * 50;
   return { ask, who };
 }
 
 /** [M92] An off-market deal: forced and estate sales go below market (Campbell, Giglio & Pathak 2011). The accountant sees it through their own error. */
-export function dealFind(s: GameState, r: { next: () => number; gauss: (m: number, sd: number) => number; range: (a: number, b: number) => number; chance: (p: number) => boolean }) {
+export function dealFind(
+  s: GameState,
+  r: {
+    next: () => number;
+    gauss: (m: number, sd: number) => number;
+    range: (a: number, b: number) => number;
+    chance: (p: number) => boolean;
+  },
+) {
   const { cap, best, who } = deptCap(s, "finance");
   if (!cap || !s.company || s.company.form === "sole" || !r.chance(Math.min(0.45, 0.1 * cap))) return null;
-  const disc = r.range(-0.08, 0.3), est = disc + r.gauss(0, valuationSd(best));
+  const disc = r.range(-0.08, 0.3),
+    est = disc + r.gauss(0, valuationSd(best));
   return est >= 0.08 ? { disc, est: clamp(est, 0.08, 0.45), who } : null;
 }
 export type Deal = NonNullable<OfficeListing["deal"]>;
@@ -74,7 +103,8 @@ export type Deal = NonNullable<OfficeListing["deal"]>;
 export function recruiterFor(s: GameState, j: { rec?: string; id?: string }): Person | null {
   const recs = s.people.filter((p) => roleOf(p.role).d === "people" && working(s, p));
   if (!recs.length) return null;
-  const cur = recs.find((p) => p.id === j.rec); if (cur) return cur;
+  const cur = recs.find((p) => p.id === j.rec);
+  if (cur) return cur;
   const load = (p: Person) => s.jobs.filter((x) => x.brief && x.rec === p.id && x !== j).length / ((0.3 + 0.7 * officeSkill(p)) * 12);
   const pick = recs.sort((a, b) => load(a) - load(b) || officeSkill(b) - officeSkill(a))[0];
   if (j.id) j.rec = pick.id;
@@ -85,21 +115,41 @@ export function recruiterFor(s: GameState, j: { rec?: string; id?: string }): Pe
  * Risk = 1 − (1 − monthly quit hazard)^12; the hazard rises with low morale (exponential), pay under 90% of market,
  * a promotion waited for over 60 days, a refused promotion, and the first two years after an acquisition (see quitHazard).
  * Replacing someone costs about half a year's pay (SHRM; Boushey & Glynn 2012: ~21% of salary for most roles, more for senior). */
-export interface CareItem { p: Person; risk: number; why: string[]; fixes: { l: string; act?: Action; open?: boolean }[] }
+export interface CareItem {
+  p: Person;
+  risk: number;
+  why: string[];
+  fixes: { l: string; act?: Action; open?: boolean }[];
+}
 export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]; leavers: number; cost: number; morale: number } {
   const staff = s.people.filter((p) => !p.founder);
-  const by = s.people.filter((p) => roleOf(p.role).d === "people" && p.track === "mgr").sort((a, b) => b.level - a.level)[0] ?? s.people.filter((p) => roleOf(p.role).d === "people").sort((a, b) => b.level - a.level)[0] ?? null;
+  const by =
+    s.people.filter((p) => roleOf(p.role).d === "people" && p.track === "mgr").sort((a, b) => b.level - a.level)[0] ??
+    s.people.filter((p) => roleOf(p.role).d === "people").sort((a, b) => b.level - a.level)[0] ??
+    null;
   const items: CareItem[] = [];
   for (const p of staff) {
     const risk = 1 - Math.pow(1 - quitHazard(s, p), 12);
     if (risk < 0.2 && p.morale >= 55) continue;
-    const why: string[] = [], fixes: CareItem["fixes"] = [], pay = p.salary / localMarket(s, p);
-    if (pay < 0.9) { const pct = Math.min(50, Math.ceil((1 / pay - 1) * 100) + 1); why.push(`paid ${Math.round((1 - pay) * 100)}% under market`); fixes.push({ l: `Raise ${pct}% to market`, act: { t: "raise", id: p.id, pct } as never }); }
-    if (p.readySince != null && s.day - p.readySince > 60) { why.push(`ready for promotion for ${s.day - p.readySince} days`); fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never }); }
+    const why: string[] = [],
+      fixes: CareItem["fixes"] = [],
+      pay = p.salary / localMarket(s, p);
+    if (pay < 0.9) {
+      const pct = Math.min(50, Math.ceil((1 / pay - 1) * 100) + 1);
+      why.push(`paid ${Math.round((1 - pay) * 100)}% under market`);
+      fixes.push({ l: `Raise ${pct}% to market`, act: { t: "raise", id: p.id, pct } as never });
+    }
+    if (p.readySince != null && s.day - p.readySince > 60) {
+      why.push(`ready for promotion for ${s.day - p.readySince} days`);
+      fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never });
+    }
     if (p.refused && s.day - p.refused < 180) why.push("you turned down their promotion");
     if (p.acquired != null && s.day - p.acquired < 730) why.push("joined through an acquisition (they leave twice as often at first)");
     if (p.fatigue > 60) why.push(`exhausted (fatigue ${Math.round(p.fatigue)})`);
-    if ((p.mode ?? "onsite") === "onsite" && p.morale < 60) { why.push("works on-site every day"); fixes.push({ l: "Offer hybrid", act: { t: "workMode", id: p.id, mode: "hybrid" } as never }); }
+    if ((p.mode ?? "onsite") === "onsite" && p.morale < 60) {
+      why.push("works on-site every day");
+      fixes.push({ l: "Offer hybrid", act: { t: "workMode", id: p.id, mode: "hybrid" } as never });
+    }
     if (p.morale < 55) why.unshift(`low morale (${Math.round(p.morale)})`);
     if (p.morale < 55 && fixes.length === 0) fixes.push({ l: "Perks", act: undefined, open: false, go: true } as never);
     fixes.push({ l: "Open their card", open: true });
@@ -114,16 +164,39 @@ export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]
 /** [M120] Top performers: output percentile against peers in the same department (z-score of work done per day,
  * normal CDF; see perfOf). Listed from the 80th percentile. Flags what would lose them: pay under market (top
  * performers get the most outside offers), an overdue promotion, quit risk; with the matching one-click fix. */
-export interface StarItem { p: Person; pct: number; peers: number; pay: number; risk: number; promo: boolean; why: string; flags: string[]; fixes: { l: string; act: Action }[] }
+export interface StarItem {
+  p: Person;
+  pct: number;
+  peers: number;
+  pay: number;
+  risk: number;
+  promo: boolean;
+  why: string;
+  flags: string[];
+  fixes: { l: string; act: Action }[];
+}
 export function topPerformers(s: GameState, min = 0.8): StarItem[] {
   const out: StarItem[] = [];
   for (const p of s.people) {
     if (p.founder) continue;
-    const pf = perfOf(s, p); if (!pf || pf.pct < min) continue;
-    const pay = p.salary / localMarket(s, p), risk = 1 - Math.pow(1 - quitHazard(s, p), 12), promo = canPromote(s, p);
-    const flags: string[] = [], fixes: StarItem["fixes"] = [];
-    if (pay < 1) { flags.push(`paid ${Math.round((1 - pay) * 100)}% under market`); fixes.push({ l: `Raise to market +5% (${Math.min(50, Math.ceil((1.05 / pay - 1) * 100))}%)`, act: { t: "raise", id: p.id, pct: Math.min(50, Math.ceil((1.05 / pay - 1) * 100)) } as never }); }
-    if (promo) { flags.push(p.readySince != null ? `ready for promotion for ${s.day - p.readySince} days` : "ready for promotion"); fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never }); }
+    const pf = perfOf(s, p);
+    if (!pf || pf.pct < min) continue;
+    const pay = p.salary / localMarket(s, p),
+      risk = 1 - Math.pow(1 - quitHazard(s, p), 12),
+      promo = canPromote(s, p);
+    const flags: string[] = [],
+      fixes: StarItem["fixes"] = [];
+    if (pay < 1) {
+      flags.push(`paid ${Math.round((1 - pay) * 100)}% under market`);
+      fixes.push({
+        l: `Raise to market +5% (${Math.min(50, Math.ceil((1.05 / pay - 1) * 100))}%)`,
+        act: { t: "raise", id: p.id, pct: Math.min(50, Math.ceil((1.05 / pay - 1) * 100)) } as never,
+      });
+    }
+    if (promo) {
+      flags.push(p.readySince != null ? `ready for promotion for ${s.day - p.readySince} days` : "ready for promotion");
+      fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never });
+    }
     if (risk >= 0.2) flags.push(`${Math.round(risk * 100)}% risk of leaving this year`);
     out.push({ p, pct: pf.pct, peers: pf.peers, pay, risk, promo, why: promoCase(s, p), flags, fixes });
   }

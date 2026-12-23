@@ -7,8 +7,7 @@ export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a
 export const logistic = (x: number, k = 1, x0 = 0) => 1 / (1 + Math.exp(-k * (x - x0)));
 
 /** [M6] Bass diffusion (Bass 1969): one forward-Euler step of dN/dt = (p + q·N/M)(M − N). */
-export const bassStep = (N: number, M: number, p: number, q: number, dt: number) =>
-  N >= M ? 0 : (p + (q * N) / M) * (M - N) * dt;
+export const bassStep = (N: number, M: number, p: number, q: number, dt: number) => (N >= M ? 0 : (p + (q * N) / M) * (M - N) * dt);
 
 /** [M7] Multinomial logit shares (McFadden 1974), log-sum-exp for stability. */
 export function logitShares(U: number[]): number[] {
@@ -124,7 +123,8 @@ export const altmanZ2 = (x1: number, x2: number, x3: number, x4: number) => 6.56
 
 /** Standard normal CDF Φ(z), Abramowitz & Stegun (1964) 7.1.26 (|error| < 1.5e-7). */
 export function normCdf(z: number): number {
-  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
-  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  const x = Math.abs(z) / Math.SQRT2,
+    t = 1 / (1 + 0.3275911 * x);
+  const erf = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
   return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }

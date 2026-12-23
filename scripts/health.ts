@@ -15,8 +15,16 @@ for (const j of states) {
   const avg = (a: number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
   const mor = avg(staff.map((p) => p.morale));
   const ex = (s.exits ?? []).filter((x) => x.d > s.day - 365);
-  const kinds: Record<string, number> = {}; for (const x of ex) kinds[x.kind] = (kinds[x.kind] ?? 0) + 1;
+  const kinds: Record<string, number> = {};
+  for (const x of ex) kinds[x.kind] = (kinds[x.kind] ?? 0) + 1;
   const stale = s.jobs.filter((jb) => s.day - jb.posted > 120).length;
-  console.log(`day ${s.day} · ${staff.length} staff · morale ${mor.toFixed(0)} · exits/yr ${ex.length} ${JSON.stringify(kinds)} · jobs ${s.jobs.length} (stale ${stale}) · cash ${Math.round(s.cash)}`);
-  console.log("  morale parts (avg, share affected):", Object.entries(parts).map(([k, v]) => `${k} ${avg(v).toFixed(1)} (${Math.round((v.length / staff.length) * 100)}%)`).join(" | "));
+  console.log(
+    `day ${s.day} · ${staff.length} staff · morale ${mor.toFixed(0)} · exits/yr ${ex.length} ${JSON.stringify(kinds)} · jobs ${s.jobs.length} (stale ${stale}) · cash ${Math.round(s.cash)}`,
+  );
+  console.log(
+    "  morale parts (avg, share affected):",
+    Object.entries(parts)
+      .map(([k, v]) => `${k} ${avg(v).toFixed(1)} (${Math.round((v.length / staff.length) * 100)}%)`)
+      .join(" | "),
+  );
 }

@@ -26,7 +26,9 @@ describe("[#12] team names", () => {
     expect(teamLabel({ name: "AtlasBase squad 3" })).toBe("AtlasBase squad 3");
   });
   it("the founding team shows in Spanish on Team → People, while the state keeps its English name", () => {
-    const s = newGame(5); s.savings += 2000; registerNow(s, "Testco", "llc");
+    const s = newGame(5);
+    s.savings += 2000;
+    registerNow(s, "Testco", "llc");
     expect(s.teams[0].name).toBe("Founding team");
     setLang("es");
     const html = renderToStaticMarkup(createElement(PeopleList, { s } as never));

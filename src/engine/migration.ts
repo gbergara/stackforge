@@ -22,23 +22,45 @@ export function migrationSize(p: Product, g: StackGroup) {
   return { main, qa: Math.max(1.5, Math.round(main * 0.3 * 2) / 2) };
 }
 export function migrationOptions(s: GameState, p: Product, g: StackGroup) {
-  const y = year(s), cur = p.stack[g];
+  const y = year(s),
+    cur = p.stack[g];
   return STACKS[g].filter((o) => o.yr <= y && o.v !== cur && o.v !== "none" && !(cur === "none" || cur == null));
 }
 /** What the product's code quality would be with one layer swapped. */
-export function qualityWith(p: Product, g: StackGroup, v: string) { return stackQuality({ ...p.stack, [g]: v }); }
+export function qualityWith(p: Product, g: StackGroup, v: string) {
+  return stackQuality({ ...p.stack, [g]: v });
+}
 
 export function startMigration(s: GameState, id: string, g: StackGroup, v: string): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
-  if (p.mig) return tr("{{name}} is already moving its {{g}} to {{short}}.", { name: p.name, g: p.mig.g, short: stackOpt(p.mig.g, p.mig.to)?.short });
+  if (p.mig)
+    return tr("{{name}} is already moving its {{g}} to {{short}}.", {
+      name: p.name,
+      g: p.mig.g,
+      short: stackOpt(p.mig.g, p.mig.to)?.short,
+    });
   const o = stackOpt(g, v);
   if (!o || !migrationOptions(s, p, g).some((x) => x.v === v)) return tr("That technology isn't available.");
-  const z0 = migrationSize(p, g), mf = migrationF(s, g, v), z = { main: z0.main * mf, qa: z0.qa * mf }, tech = o.skill; // [M121] researched target: a quarter less
-  p.mig = { g, to: v, start: s.day, tasks: [
-    { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [] },
-    { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] }] };
-  return tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", { name: p.name, g, l: o.l, v3: Math.round(z.main + z.qa) });
+  const z0 = migrationSize(p, g),
+    mf = migrationF(s, g, v),
+    z = { main: z0.main * mf, qa: z0.qa * mf },
+    tech = o.skill; // [M121] researched target: a quarter less
+  p.mig = {
+    g,
+    to: v,
+    start: s.day,
+    tasks: [
+      { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [] },
+      { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] },
+    ],
+  };
+  return tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", {
+    name: p.name,
+    g,
+    l: o.l,
+    v3: Math.round(z.main + z.qa),
+  });
 }
 export function cancelMigration(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);
@@ -51,7 +73,9 @@ export function cancelMigration(s: GameState, id: string): string {
 export function migrationTick(s: GameState, p: Product) {
   const m = p.mig;
   if (!m || m.tasks.some((t) => t.done < t.total)) return;
-  const o = stackOpt(m.g, m.to)!, before = p.stackQuality, n = shipped(p);
+  const o = stackOpt(m.g, m.to)!,
+    before = p.stackQuality,
+    n = shipped(p);
   p.stack = { ...p.stack, [m.g]: m.to };
   p.tech = { ...p.tech, [m.g]: o.skill };
   p.stackQuality = stackQuality(p.stack);
@@ -59,5 +83,14 @@ export function migrationTick(s: GameState, p: Product) {
   const qaDone = m.tasks.find((t) => t.kind === "QA")!;
   p.latent += n * 0.5 * W[m.g] * (qaDone.total >= 1.5 ? 1 : 2);
   p.mig = undefined;
-  feed(s, "good", feedMsg("{{name}} now runs on {{l}}", { name: p.name, l: o.l }), feedMsg("Code quality {{before}} → {{stackQuality}}.{{v2}} Expect a few regressions over the next weeks.", { before, stackQuality: p.stackQuality, v2: m.g !== "host" ? feedMsg(" The rewritten code shed much of the debt.") : "" }));
+  feed(
+    s,
+    "good",
+    feedMsg("{{name}} now runs on {{l}}", { name: p.name, l: o.l }),
+    feedMsg("Code quality {{before}} → {{stackQuality}}.{{v2}} Expect a few regressions over the next weeks.", {
+      before,
+      stackQuality: p.stackQuality,
+      v2: m.g !== "host" ? feedMsg(" The rewritten code shed much of the debt.") : "",
+    }),
+  );
 }

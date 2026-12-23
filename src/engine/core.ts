@@ -23,10 +23,24 @@ export const yearFrac = (s: GameState) => {
 /** [M143] Dates and numbers in the player's language (Unicode CLDR rules through Intl); English keeps "Feb 08, 2002",
  *  "€1,234" and "€27k". Formatters are cached per locale. (fixes #8) */
 const fmts = new Map<string, Intl.DateTimeFormat | Intl.NumberFormat>();
-const F = <T extends Intl.DateTimeFormat | Intl.NumberFormat>(k: string, mk: () => T): T => { let f = fmts.get(k); if (!f) { f = mk(); fmts.set(k, f); } return f as T; };
-const isEn = () => { try { return !lang() || lang() === "en"; } catch { return true; } };
+const F = <T extends Intl.DateTimeFormat | Intl.NumberFormat>(k: string, mk: () => T): T => {
+  let f = fmts.get(k);
+  if (!f) {
+    f = mk();
+    fmts.set(k, f);
+  }
+  return f as T;
+};
+const isEn = () => {
+  try {
+    return !lang() || lang() === "en";
+  } catch {
+    return true;
+  }
+};
 const dloc = () => (isEn() ? "en-US" : locale());
-const dfmt = (o: Intl.DateTimeFormatOptions, k: string) => F("d" + k + dloc(), () => new Intl.DateTimeFormat(dloc(), { ...o, timeZone: "UTC" }));
+const dfmt = (o: Intl.DateTimeFormatOptions, k: string) =>
+  F("d" + k + dloc(), () => new Intl.DateTimeFormat(dloc(), { ...o, timeZone: "UTC" }));
 const utc = (d: Date) => new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 export function dateStr(s: GameState, day = s.day): string {
   const d = dateOf(s, day);
@@ -39,7 +53,10 @@ export const shortDate = (s: GameState, day = s.day) => {
   return dfmt({ day: "2-digit", month: "short" }, "dm").format(utc(d));
 };
 /** short weekday name in the player's language */
-export const weekday = (s: GameState, day = s.day) => { const d = dateOf(s, day); return isEn() ? WD[d.getDay()] : dfmt({ weekday: "short" }, "w").format(utc(d)); };
+export const weekday = (s: GameState, day = s.day) => {
+  const d = dateOf(s, day);
+  return isEn() ? WD[d.getDay()] : dfmt({ weekday: "short" }, "w").format(utc(d));
+};
 const nloc = () => (isEn() ? "en-US" : locale());
 /** the locale for numbers: en-US for English (1,234), the language's own otherwise (1.234) */
 export const numLoc = nloc;
@@ -48,7 +65,16 @@ export const dateLoc = () => (isEn() ? "en-GB" : locale());
 const nint = () => F("n" + nloc(), () => new Intl.NumberFormat(nloc(), { maximumFractionDigits: 0 }));
 const n1 = () => F("n1" + nloc(), () => new Intl.NumberFormat(nloc(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
 /** the euro sign goes before (en: €5) or after the number (es, de, fr…: 5 €), as CLDR says for the locale */
-const eurAfter = () => { const k = "e" + nloc(); let v = fmts.get(k) as unknown as boolean | undefined; if (v === undefined) { const p = new Intl.NumberFormat(nloc(), { style: "currency", currency: "EUR" }).formatToParts(1); v = p.findIndex((x) => x.type === "currency") > p.findIndex((x) => x.type === "integer"); fmts.set(k, v as never); } return v; };
+const eurAfter = () => {
+  const k = "e" + nloc();
+  let v = fmts.get(k) as unknown as boolean | undefined;
+  if (v === undefined) {
+    const p = new Intl.NumberFormat(nloc(), { style: "currency", currency: "EUR" }).formatToParts(1);
+    v = p.findIndex((x) => x.type === "currency") > p.findIndex((x) => x.type === "integer");
+    fmts.set(k, v as never);
+  }
+  return v;
+};
 const eur = (num: string, unit = "") => (eurAfter() ? `${num}\u00a0${unit}€` : `€${num}${unit}`);
 
 /** The game's random stream; the Rng shares its state array with s.rng. */
@@ -65,26 +91,37 @@ export function rng(s: GameState): Rng {
 export const uid = (s: GameState, prefix: string) => prefix + (s.nextId++).toString(36);
 
 /** Important news arrives as an email too: decisions, money, people leaving, the yearly rituals. Returns the sender, or "". */
-const MAIL_RE = /^New tenant in|^Your tenant in|eviction went through|executive meeting$| review: \d+% of the plan|is fighting back|^Top [\d,]+ in the world|^You are the world|: now a |enters |^Research complete|^New rival|cut its prices|raised money|pay review| hired |no match yet|budget|has left|accepted .* offer|hands in their notice|wants (you|\w+)\b|tax|loan|bank|mortgage|investor|term sheet|valuation|IPO|acquisition|property deal|has been empty|wants to rent|moved out|out of money|runway|lawsuit|court|invoice|bought|sold|paid off|you're|probation review|promotion|asks for|layoff|recession|closure|registered|is now a/i;
+const MAIL_RE =
+  /^New tenant in|^Your tenant in|eviction went through|executive meeting$| review: \d+% of the plan|is fighting back|^Top [\d,]+ in the world|^You are the world|: now a |enters |^Research complete|^New rival|cut its prices|raised money|pay review| hired |no match yet|budget|has left|accepted .* offer|hands in their notice|wants (you|\w+)\b|tax|loan|bank|mortgage|investor|term sheet|valuation|IPO|acquisition|property deal|has been empty|wants to rent|moved out|out of money|runway|lawsuit|court|invoice|bought|sold|paid off|you're|probation review|promotion|asks for|layoff|recession|closure|registered|is now a/i;
 export function mailOf(s: GameState, f: FeedItem): string {
   return renderMessage(mailSender(s, f));
 }
 function mailSender(s: GameState, f: FeedItem): FeedText {
   // routine traffic stays in the news feed and pop-ups: applications, holiday requests and approvals
   const t = f.en ?? f.title; // [M139] match the English wording
-  if (/wants to work with you|asked for an internship|asks for \d+ days off|(approved|moved) \S+'s holiday|sent a request for proposal/.test(t)) return "";
+  if (
+    /wants to work with you|asked for an internship|asks for \d+ days off|(approved|moved) \S+'s holiday|sent a request for proposal/.test(
+      t,
+    )
+  )
+    return "";
   if (!f.choices?.length && !MAIL_RE.test(t)) return "";
   if (/^Estate agent/.test(t)) return feedMsg("Estate agent");
   if (/^New tenant in|^Your tenant in|eviction went through/.test(t)) return feedMsg("Letting agent"); // [M120] your buy-to-let
   if (/^Research complete/.test(t)) return feedMsg("R&D team");
-  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t)) return feedMsg("Executive team");
+  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t))
+    return feedMsg("Executive team");
   if (/is fighting back|^Top [\d,]+ in the world|^You are the world|world.s podium|enters /.test(t)) return feedMsg("Industry news");
   if (/^New rival|cut its prices|raised money|shipped a big release/.test(t)) return feedMsg("Market watch");
   if (/tax|social security/i.test(t)) return feedMsg("Tax office");
   if (/loan|bank|mortgage|credit/i.test(t)) return feedMsg("Your bank");
   if (/investor|term sheet|valuation|IPO|round/i.test(t)) return feedMsg("Investors");
-  const first = t.split(/[ :]/)[0], p = s.people.find((x) => !x.founder && (x.name.split(" ")[0] === first || t.startsWith(x.name)));
-  if (p) { const r = roleOf(p.role); return `${p.name} · ${p.track === "mgr" && p.level >= 3 ? "Manager" : r.l}`; }
+  const first = t.split(/[ :]/)[0],
+    p = s.people.find((x) => !x.founder && (x.name.split(" ")[0] === first || t.startsWith(x.name)));
+  if (p) {
+    const r = roleOf(p.role);
+    return `${p.name} · ${p.track === "mgr" && p.level >= 3 ? "Manager" : r.l}`;
+  }
   if (/pay review|probation|has left|notice|holiday|promotion/i.test(t)) return feedMsg("People team");
   if (/budget|invoice|deal|empty|rent/i.test(t)) return feedMsg("Finance");
   if (/wants|offer|proposal/i.test(t)) return feedMsg("External");
@@ -94,9 +131,19 @@ function mailSender(s: GameState, f: FeedItem): FeedText {
 export const MAIL_CATS = ["People", "Money", "Clients", "Products", "Leadership", "Market", "Offices", "Company"] as const;
 export type MailCat = (typeof MAIL_CATS)[number];
 /** folder names, for the language files (the folders themselves are keys) */
-export const mailCatLabels = () => [tr("People"), tr("Money"), tr("Clients"), tr("Products"), tr("Leadership"), tr("Market"), tr("Offices"), tr("Company")];
+export const mailCatLabels = () => [
+  tr("People"),
+  tr("Money"),
+  tr("Clients"),
+  tr("Products"),
+  tr("Leadership"),
+  tr("Market"),
+  tr("Offices"),
+  tr("Company"),
+];
 export function mailCat(f: { from?: string; title: string; en?: string; fromEn?: string }): MailCat {
-  const fr = f.fromEn ?? f.from ?? "", t = f.en ?? f.title;
+  const fr = f.fromEn ?? f.from ?? "",
+    t = f.en ?? f.title;
   if (fr === "Letting agent") return "Money";
   if (fr === "Estate agent" || /office|desks|sublet|lease|rent\b|property|has been empt|renovat/i.test(t)) return "Offices";
   if (fr === "Executive team") return "Leadership";
@@ -104,7 +151,8 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
   if (/on call|outage|incident|release|launch|rating|bugs?\b|downtime|users/i.test(t)) return "Products";
   if (/^(Tax office|Your bank|Investors|Finance)$/.test(fr)) return "Money";
   if (/^(Industry news|Market watch|R&D team)$/.test(fr)) return "Market";
-  if (fr === "People team" || fr.includes(" · ") || /hired|notice|has left|offer|pay review|promotion|probation|morale|quit/i.test(t)) return "People";
+  if (fr === "People team" || fr.includes(" · ") || /hired|notice|has left|offer|pay review|promotion|probation|morale|quit/i.test(t))
+    return "People";
   if (/budget|cash|loan|tax|revenue|payroll/i.test(t)) return "Money";
   return "Company";
 }
@@ -112,16 +160,23 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
 type FeedChoice = Omit<NonNullable<FeedItem["choices"]>[number], "label"> & { label: FeedText };
 export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedText, choices?: FeedChoice[], from?: FeedText): FeedItem {
   const it: FeedItem = {
-    id: uid(s, "f"), day: s.day, type, ...messageFields(title, text),
-    choices: choices?.map(c => typeof c.label === "string" ? { ...c, label: c.label }
-      : { ...c, label: renderMessage(c.label), labelMsg: c.label }),
+    id: uid(s, "f"),
+    day: s.day,
+    type,
+    ...messageFields(title, text),
+    choices: choices?.map((c) =>
+      typeof c.label === "string" ? { ...c, label: c.label } : { ...c, label: renderMessage(c.label), labelMsg: c.label },
+    ),
   };
-  const e = it.titleMsg ? renderMessage(it.titleMsg, true) : en(it.title); if (e !== it.title) it.en = e;
+  const e = it.titleMsg ? renderMessage(it.titleMsg, true) : en(it.title);
+  if (e !== it.title) it.en = e;
   const sender = from || mailSender(s, it);
   const m = renderMessage(sender);
   if (m) {
-    it.mail = true; it.from = m;
-    const fe = typeof sender === "object" ? renderMessage(sender, true) : en(m); if (fe !== m) it.fromEn = fe;
+    it.mail = true;
+    it.from = m;
+    const fe = typeof sender === "object" ? renderMessage(sender, true) : en(m);
+    if (fe !== m) it.fromEn = fe;
     if (typeof sender === "object") it.fromMsg = sender;
   }
   s.feed.unshift(it);
@@ -135,10 +190,12 @@ export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedTe
 
 export const fmt$ = (n: number) => (n < 0 ? "−" : "") + eur(nint().format(Math.round(Math.abs(n))));
 export const fmtK = (n: number) => {
-  const a = Math.abs(n), sg = n < 0 ? "−" : "";
+  const a = Math.abs(n),
+    sg = n < 0 ? "−" : "";
   return a >= 1e6 ? sg + eur(n1().format(a / 1e6), "M") : a >= 1e4 ? sg + eur(String(Math.round(a / 1e3)), "k") : fmt$(n);
 };
-export const fmtN = (n: number) => (n >= 1e6 ? n1().format(n / 1e6) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : nint().format(Math.round(n)));
+export const fmtN = (n: number) =>
+  n >= 1e6 ? n1().format(n / 1e6) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : nint().format(Math.round(n));
 
 export const person = (s: GameState, id: string) => s.people.find((p) => p.id === id);
 export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
@@ -154,26 +211,58 @@ export function repAdd(s: GameState, d: number, why: string) {
   s.rep = Math.max(0, Math.min(100, s.rep + d));
   const real = s.rep - before;
   const last = s.repLog.find((e) => e.why === why && s.day - e.day < 30);
-  if (last) last.d += real; else { s.repLog.push({ day: s.day, d: real, why }); if (s.repLog.length > 300) s.repLog.shift(); }
+  if (last) last.d += real;
+  else {
+    s.repLog.push({ day: s.day, d: real, why });
+    if (s.repLog.length > 300) s.repLog.shift();
+  }
 }
 
 /** Unanswered decisions don't wait forever: after 45 days, at the end of the year for the pay review, or at once
  * when the person they're about has left. They close as "expired" (nothing happens). */
-const PERSON_ACTS = new Set(["retain", "promote", "acceptResignation", "poach", "letGo", "vacation", "refusePromo", "keepIntern", "raise", "relocate"]);
+const PERSON_ACTS = new Set([
+  "retain",
+  "promote",
+  "acceptResignation",
+  "poach",
+  "letGo",
+  "vacation",
+  "refusePromo",
+  "keepIntern",
+  "raise",
+  "relocate",
+]);
 export function expireDecisions(s: GameState) {
   const y = dateOf(s).getFullYear();
   for (const f of s.feed) {
     if (!f.choices?.length || f.done) continue;
-    const ids = f.choices.filter((c) => PERSON_ACTS.has(c.action.t)).map((c) => (c.action as { id?: string }).id).filter((x): x is string => !!x);
+    const ids = f.choices
+      .filter((c) => PERSON_ACTS.has(c.action.t))
+      .map((c) => (c.action as { id?: string }).id)
+      .filter((x): x is string => !!x);
     const gone = ids.length > 0 && ids.every((id) => !s.people.some((p) => p.id === id));
     const review = /^Annual pay review (\d+)/.exec(f.title);
-    if (gone || s.day - f.day > 45 || (review && +review[1] < y)) { f.done = true; f.expired = true; f.read = true; }
+    if (gone || s.day - f.day > 45 || (review && +review[1] < y)) {
+      f.done = true;
+      f.expired = true;
+      f.read = true;
+    }
   }
 }
 
 /** The people a message is about: anyone its buttons act on, or named in its title. */
 export function peopleIn(s: GameState, f: FeedItem): Person[] {
   const ids = new Set<string>();
-  for (const c of f.choices ?? []) { const a = c.action as { id?: string; person?: string; who?: string }; for (const x of [a.id, a.person, a.who]) if (x) ids.add(x); }
-  return s.people.filter((p) => !p.founder && (ids.has(p.id) || f.title.includes(p.name) || new RegExp(`^${p.name.split(" ")[0]}\\b`).test(f.title) && s.people.filter((q) => q.name.split(" ")[0] === p.name.split(" ")[0]).length === 1));
+  for (const c of f.choices ?? []) {
+    const a = c.action as { id?: string; person?: string; who?: string };
+    for (const x of [a.id, a.person, a.who]) if (x) ids.add(x);
+  }
+  return s.people.filter(
+    (p) =>
+      !p.founder &&
+      (ids.has(p.id) ||
+        f.title.includes(p.name) ||
+        (new RegExp(`^${p.name.split(" ")[0]}\\b`).test(f.title) &&
+          s.people.filter((q) => q.name.split(" ")[0] === p.name.split(" ")[0]).length === 1)),
+  );
 }

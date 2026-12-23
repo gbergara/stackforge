@@ -6,7 +6,9 @@ import { newGame } from "../engine";
 import { PlacePicker, placeOfCity } from "./place";
 import { searchPlaces } from "./PlaceSearch";
 
-afterEach(() => { setLang("en"); });
+afterEach(() => {
+  setLang("en");
+});
 
 it("searches globally and keeps eligibility restrictions in country-only pickers", () => {
   expect(searchPlaces("  SAO PAULO ")[0].cc).toBe("BR");

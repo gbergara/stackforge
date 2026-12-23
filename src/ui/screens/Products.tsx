@@ -4,7 +4,22 @@ import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
 import { FocusRow } from "./Orgs";
-import { opsEffort, opsNeedEffort, opsNeed, SLOS, availability, downHours, errorBudget, failRate, fmtH, mtbfDays, mttrMedian, opsCover, sloL, sloOf } from "../../engine/reliability";
+import {
+  opsEffort,
+  opsNeedEffort,
+  opsNeed,
+  SLOS,
+  availability,
+  downHours,
+  errorBudget,
+  failRate,
+  fmtH,
+  mtbfDays,
+  mttrMedian,
+  opsCover,
+  sloL,
+  sloOf,
+} from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
 import { openDeep, useDeepTab } from "../kit";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
@@ -16,221 +31,1189 @@ import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engi
 import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, ratingParts, stackOpt } from "../../engine/products";
 import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
 import { STACKS, type StackGroup } from "../../engine/data/tech";
-import { NAME_A, NAME_B, THETA, deliveredValue, expectedFeatures, featurePct, stageLabel, ticketRate, verStr, hypeFactor } from "../../engine/products";
+import {
+  NAME_A,
+  NAME_B,
+  THETA,
+  deliveredValue,
+  expectedFeatures,
+  featurePct,
+  stageLabel,
+  ticketRate,
+  verStr,
+  hypeFactor,
+} from "../../engine/products";
 import { hostingOf } from "../../engine/ledger";
 import { sqrtStaffing, SUPPORT_MU } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
 import { dispatch } from "../store";
 
-const GROUPS: [StackGroup, string][] = perLang(() => ([["backend", tr("Backend")], ["frontend", tr("Web frontend")], ["client", tr("Apps & platforms")], ["db", tr("Database")], ["host", tr("Hosting")]]));
+const GROUPS: [StackGroup, string][] = perLang(() => [
+  ["backend", tr("Backend")],
+  ["frontend", tr("Web frontend")],
+  ["client", tr("Apps & platforms")],
+  ["db", tr("Database")],
+  ["host", tr("Hosting")],
+]);
 
 function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const yr = year(s);
   const cats = (Object.keys(CATS) as CategoryId[]).filter((c) => CATS[c].from <= yr);
   const [cat, setCat] = useState<CategoryId>("saas");
   const [model, setModel] = useState<Model>("sub");
-  const pick0 = (g: StackGroup) => (STACKS[g].find((o) => o.yr <= yr && (o.v === "php" || o.v === "ssr" || o.v === "none" || o.v === "mysql" || o.v === "closet")) ?? STACKS[g].find((o) => o.yr <= yr))!.v;
-  const [stack, setStack] = useState<Record<StackGroup, string>>({ backend: pick0("backend"), frontend: pick0("frontend"), client: pick0("client"), db: pick0("db"), host: pick0("host") });
+  const pick0 = (g: StackGroup) =>
+    (STACKS[g].find((o) => o.yr <= yr && (o.v === "php" || o.v === "ssr" || o.v === "none" || o.v === "mysql" || o.v === "closet")) ??
+      STACKS[g].find((o) => o.yr <= yr))!.v;
+  const [stack, setStack] = useState<Record<StackGroup, string>>({
+    backend: pick0("backend"),
+    frontend: pick0("frontend"),
+    client: pick0("client"),
+    db: pick0("db"),
+    host: pick0("host"),
+  });
   const [feats, setFeats] = useState<string[]>(CATS.saas.features.slice(0, 2));
   const [name, setName] = useState("");
   const [team, setTeam] = useState(s.teams[0]?.id ?? "");
-  useEffect(() => { setFeats(CATS[cat].features.slice(0, 2)); }, [cat]);
+  useEffect(() => {
+    setFeats(CATS[cat].features.slice(0, 2));
+  }, [cat]);
   const chosen = GROUPS.map(([g]) => STACKS[g].find((o) => o.v === stack[g])!).filter((o) => o && o.v !== "none");
   const avg = (k: "sp" | "pf" | "rl" | "pool") => chosen.reduce((a, o) => a + o[k], 0) / Math.max(1, chosen.length);
-  const crew = s.teams.find((t) => t.id === team)?.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean) ?? [];
+  const crew =
+    s.teams
+      .find((t) => t.id === team)
+      ?.members.map((id) => s.people.find((p) => p.id === id)!)
+      .filter(Boolean) ?? [];
   const gaps = chosen.filter((o) => !crew.some((p) => p.techs.includes(o.skill)));
   const need = CATS[cat].need;
   const needErr = need && !need.any.includes(stack[need.group]) ? need.msg : "";
   const host = Math.max(150, chosen.reduce((a, o) => a + o.cost, 0) * 120);
-  const bars: [string, number, string][] = [[tr("Dev speed"), avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"], [tr("Performance"), avg("pf") * 10, "var(--violet)"], [tr("Reliability"), avg("rl") * 10, "var(--good)"], [tr("Hiring pool"), avg("pool") * 10, "var(--warn)"]];
+  const bars: [string, number, string][] = [
+    [tr("Dev speed"), avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"],
+    [tr("Performance"), avg("pf") * 10, "var(--violet)"],
+    [tr("Reliability"), avg("rl") * 10, "var(--good)"],
+    [tr("Hiring pool"), avg("pool") * 10, "var(--warn)"],
+  ];
   const [step, setStep] = useState<"idea" | "stack" | "model">("idea");
   const suggest = () => setName(NAME_A[Math.floor(Math.random() * NAME_A.length)] + NAME_B[Math.floor(Math.random() * NAME_B.length)]);
-  return <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
-    <div className="stack" style={{ gap: 12 }}>
-      <Tabs tabs={[["idea", tr("1 · Idea & features")], ["stack", tr("2 · Tech stack")], ["model", tr("3 · Business model")]]} cur={step} set={setStep} />
-      {step === "idea" && <><MarketResearch s={s} cat={cat} pick={(c, m) => { setCat(c); setModel(m); }} /><div className="card"><h3>{tr("What are you building?")}</h3><div className="row">{cats.map((c) => <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>{CATS[c].l}<span className="yr">{CATS[c].b2b ? "B2B" : "consumers"}</span></button>)}</div>
-        <p className="mute small" style={{ marginTop: 8 }}>{tr("Market of about {{v0}} {{v1}} · churn {{v2}}%/month · hype now ×{{v3}}", { v0: fmtN(CATS[cat].M), v1: CATS[cat].b2b ? "businesses" : "people", v2: Math.round(CATS[cat].churn * 100), v3: hypeFactor(s, cat).toFixed(2) })}</p></div>
-      <div className="card"><h3>{tr("MVP features")}{" "}<span className="mute small">{tr("pick up to 3: every feature delays the beta")}</span></h3><div className="row">{CATS[cat].features.map((f) => <button key={f} className="chip" aria-pressed={feats.includes(f)} onClick={() => setFeats(feats.includes(f) ? feats.filter((x) => x !== f) : feats.length < 3 ? [...feats, f] : feats)}>{f}</button>)}</div></div>
-      <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" onClick={() => setStep("stack")}>{tr("Next: tech stack ›")}</button></div></>}
-      {step === "stack" && <><StackAdvice s={s} cat={cat} team={team} apply={(st) => setStack({ ...stack, ...st } as typeof stack)} /><div className="card"><h3>{tr("Tech stack")}{" "}<span className="mute small">{tr("only what exists in {{yr}}", { yr })}</span></h3><p className="small">{eraReadout(s, stack)}</p><div className="stack">{GROUPS.map(([g, l]) => <div key={g}><div className="lbl" style={{ marginBottom: 6 }}>{l}</div><div className="row" style={{ gap: 6 }}>{STACKS[g].map((o) => { const lock = o.yr > yr; return <button key={o.v} className="chip" disabled={lock} aria-pressed={stack[g] === o.v} title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : o.note} onClick={() => setStack({ ...stack, [g]: o.v })}>{o.l}{o.yr ? <span className="yr">{o.yr}</span> : null}</button>; })}</div></div>)}</div>
-        <div className="stack small mute" style={{ marginTop: 10, gap: 3 }}>{chosen.map((o) => <div key={o.v}><b style={{ color: "var(--ink)" }}>{o.l}.</b> {o.note}</div>)}</div></div>
-      <div className="row" style={{ justifyContent: "flex-end" }}><button className="btn" onClick={() => setStep("model")}>{tr("Next: business model ›")}</button></div></>}
-      {step === "model" && <><div className="card"><h3>{tr("Business model")}</h3><div className="row">{(Object.keys(MODELS) as Model[]).map((m) => <button key={m} className="chip" aria-pressed={model === m} onClick={() => setModel(m)}>{MODELS[m].l}</button>)}</div><p className="mute small" style={{ marginTop: 8 }}>{MODELS[model].note}</p>
-        <div className="grid g2" style={{ marginTop: 10 }}><ul className="small" style={{ margin: 0, paddingLeft: 18 }}>{MODEL_HOW[model].how.map((h) => <li key={h}>{h}</li>)}</ul>
-          <div className="stack small" style={{ gap: 6 }}><span><b className="good">{tr("Good:")}</b> {MODEL_HOW[model].good}</span><span><b className="bad">{tr("Watch out:")}</b> {MODEL_HOW[model].bad}</span>
-            <span className="mute">{tr("Starting price {{v0}}{{v1}} · growth reach ×{{reach}}", { v0: fmt$(MODELS[model].price * (CATS[cat].b2b && model !== "ads" ? 1.5 : 1)), v1: model === "ads" ? tr(" per user a month") : model === "once" ? tr(" per licence") : tr(" a month"), reach: MODEL_HOW[model].reach })}</span></div></div>
-        <SortableTable className="table small" style={{ marginTop: 10 }}><thead><tr><th>{tr("Model")}</th><th className="r">{tr("Who pays")}</th><th className="r">{tr("Growth")}</th><th>{tr("Revenue")}</th></tr></thead><tbody>
-          {(Object.keys(MODELS) as Model[]).map((m) => <tr key={m} style={m === model ? { background: "var(--panel2)" } : undefined}><td>{MODELS[m].l}</td><td className="r num">{m === "ads" ? tr("everyone (ads)") : `${Math.round(MODELS[m].conv * 100)}%`}</td><td className="r num">×{MODEL_HOW[m].reach}</td><td className="mute">{m === "once" ? tr("once per buyer") : tr("every month")}</td></tr>)}</tbody></SortableTable></div></>}
+  return (
+    <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
+      <div className="stack" style={{ gap: 12 }}>
+        <Tabs
+          tabs={[
+            ["idea", tr("1 · Idea & features")],
+            ["stack", tr("2 · Tech stack")],
+            ["model", tr("3 · Business model")],
+          ]}
+          cur={step}
+          set={setStep}
+        />
+        {step === "idea" && (
+          <>
+            <MarketResearch
+              s={s}
+              cat={cat}
+              pick={(c, m) => {
+                setCat(c);
+                setModel(m);
+              }}
+            />
+            <div className="card">
+              <h3>{tr("What are you building?")}</h3>
+              <div className="row">
+                {cats.map((c) => (
+                  <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
+                    {CATS[c].l}
+                    <span className="yr">{CATS[c].b2b ? "B2B" : "consumers"}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="mute small" style={{ marginTop: 8 }}>
+                {tr("Market of about {{v0}} {{v1}} · churn {{v2}}%/month · hype now ×{{v3}}", {
+                  v0: fmtN(CATS[cat].M),
+                  v1: CATS[cat].b2b ? "businesses" : "people",
+                  v2: Math.round(CATS[cat].churn * 100),
+                  v3: hypeFactor(s, cat).toFixed(2),
+                })}
+              </p>
+            </div>
+            <div className="card">
+              <h3>
+                {tr("MVP features")} <span className="mute small">{tr("pick up to 3: every feature delays the beta")}</span>
+              </h3>
+              <div className="row">
+                {CATS[cat].features.map((f) => (
+                  <button
+                    key={f}
+                    className="chip"
+                    aria-pressed={feats.includes(f)}
+                    onClick={() => setFeats(feats.includes(f) ? feats.filter((x) => x !== f) : feats.length < 3 ? [...feats, f] : feats)}
+                  >
+                    {f}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button className="btn" onClick={() => setStep("stack")}>
+                {tr("Next: tech stack ›")}
+              </button>
+            </div>
+          </>
+        )}
+        {step === "stack" && (
+          <>
+            <StackAdvice s={s} cat={cat} team={team} apply={(st) => setStack({ ...stack, ...st } as typeof stack)} />
+            <div className="card">
+              <h3>
+                {tr("Tech stack")} <span className="mute small">{tr("only what exists in {{yr}}", { yr })}</span>
+              </h3>
+              <p className="small">{eraReadout(s, stack)}</p>
+              <div className="stack">
+                {GROUPS.map(([g, l]) => (
+                  <div key={g}>
+                    <div className="lbl" style={{ marginBottom: 6 }}>
+                      {l}
+                    </div>
+                    <div className="row" style={{ gap: 6 }}>
+                      {STACKS[g].map((o) => {
+                        const lock = o.yr > yr;
+                        return (
+                          <button
+                            key={o.v}
+                            className="chip"
+                            disabled={lock}
+                            aria-pressed={stack[g] === o.v}
+                            title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : o.note}
+                            onClick={() => setStack({ ...stack, [g]: o.v })}
+                          >
+                            {o.l}
+                            {o.yr ? <span className="yr">{o.yr}</span> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="stack small mute" style={{ marginTop: 10, gap: 3 }}>
+                {chosen.map((o) => (
+                  <div key={o.v}>
+                    <b style={{ color: "var(--ink)" }}>{o.l}.</b> {o.note}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="row" style={{ justifyContent: "flex-end" }}>
+              <button className="btn" onClick={() => setStep("model")}>
+                {tr("Next: business model ›")}
+              </button>
+            </div>
+          </>
+        )}
+        {step === "model" && (
+          <>
+            <div className="card">
+              <h3>{tr("Business model")}</h3>
+              <div className="row">
+                {(Object.keys(MODELS) as Model[]).map((m) => (
+                  <button key={m} className="chip" aria-pressed={model === m} onClick={() => setModel(m)}>
+                    {MODELS[m].l}
+                  </button>
+                ))}
+              </div>
+              <p className="mute small" style={{ marginTop: 8 }}>
+                {MODELS[model].note}
+              </p>
+              <div className="grid g2" style={{ marginTop: 10 }}>
+                <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                  {MODEL_HOW[model].how.map((h) => (
+                    <li key={h}>{h}</li>
+                  ))}
+                </ul>
+                <div className="stack small" style={{ gap: 6 }}>
+                  <span>
+                    <b className="good">{tr("Good:")}</b> {MODEL_HOW[model].good}
+                  </span>
+                  <span>
+                    <b className="bad">{tr("Watch out:")}</b> {MODEL_HOW[model].bad}
+                  </span>
+                  <span className="mute">
+                    {tr("Starting price {{v0}}{{v1}} · growth reach ×{{reach}}", {
+                      v0: fmt$(MODELS[model].price * (CATS[cat].b2b && model !== "ads" ? 1.5 : 1)),
+                      v1: model === "ads" ? tr(" per user a month") : model === "once" ? tr(" per licence") : tr(" a month"),
+                      reach: MODEL_HOW[model].reach,
+                    })}
+                  </span>
+                </div>
+              </div>
+              <SortableTable className="table small" style={{ marginTop: 10 }}>
+                <thead>
+                  <tr>
+                    <th>{tr("Model")}</th>
+                    <th className="r">{tr("Who pays")}</th>
+                    <th className="r">{tr("Growth")}</th>
+                    <th>{tr("Revenue")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(Object.keys(MODELS) as Model[]).map((m) => (
+                    <tr key={m} style={m === model ? { background: "var(--panel2)" } : undefined}>
+                      <td>{MODELS[m].l}</td>
+                      <td className="r num">{m === "ads" ? tr("everyone (ads)") : `${Math.round(MODELS[m].conv * 100)}%`}</td>
+                      <td className="r num">×{MODEL_HOW[m].reach}</td>
+                      <td className="mute">{m === "once" ? tr("once per buyer") : tr("every month")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="card stack" style={{ position: "sticky", top: 0 }}>
+        <h3>{tr("Your product")}</h3>
+        <div className="field">
+          <label htmlFor="pname">{tr("Name")}</label>
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <input
+              id="pname"
+              type="text"
+              value={name}
+              maxLength={24}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={tr("Name it")}
+            />
+            <button className="btn" onClick={suggest}>
+              {tr("Suggest")}
+            </button>
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="pteam">{tr("Built by")}</label>
+          <select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}>
+            <option value="">{tr("Nobody yet")}</option>
+            {s.teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {teamLabel(t)} ({t.members.length})
+              </option>
+            ))}
+          </select>
+        </div>
+        {bars.map(([l, v, c]) => (
+          <div key={l} className="hbar">
+            <span className="mute">{l}</span>
+            <Bar v={v} c={c} />
+            <span className="num r">{Math.round(Math.max(0, Math.min(100, v)))}</span>
+          </div>
+        ))}
+        <div className="small">
+          <span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span> {tr("+ more as users grow")}
+        </div>
+        {gaps.length > 0 && (
+          <div className="small warn">
+            {tr("Nobody on the team knows")} {gaps.map((g) => g.skill).join(", ")}
+            {tr(": work on it is slower until they learn.")}
+          </div>
+        )}
+        {needErr && <div className="small bad">{needErr}</div>}
+        <button
+          className="btn primary"
+          disabled={!!needErr || !name.trim() || !feats.length}
+          onClick={() => {
+            const before = s.products.length;
+            dispatch({ t: "newProduct", name, cat, model, stack, features: feats, team });
+            if (s.products.length > before) done(s.products[s.products.length - 1].id);
+          }}
+        >
+          {tr("Start building")}
+        </button>
+        <button className="btn ghost" onClick={() => done()}>
+          {tr("Cancel")}
+        </button>
+      </div>
     </div>
-    <div className="card stack" style={{ position: "sticky", top: 0 }}>
-      <h3>{tr("Your product")}</h3>
-      <div className="field"><label htmlFor="pname">{tr("Name")}</label><div className="row" style={{ flexWrap: "nowrap" }}><input id="pname" type="text" value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={tr("Name it")} /><button className="btn" onClick={suggest}>{tr("Suggest")}</button></div></div>
-      <div className="field"><label htmlFor="pteam">{tr("Built by")}</label><select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}><option value="">{tr("Nobody yet")}</option>{s.teams.map((t) => <option key={t.id} value={t.id}>{teamLabel(t)} ({t.members.length})</option>)}</select></div>
-      {bars.map(([l, v, c]) => <div key={l} className="hbar"><span className="mute">{l}</span><Bar v={v} c={c} /><span className="num r">{Math.round(Math.max(0, Math.min(100, v)))}</span></div>)}
-      <div className="small"><span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span> {" "}{tr("+ more as users grow")}</div>
-      {gaps.length > 0 && <div className="small warn">{tr("Nobody on the team knows")}{" "}{gaps.map((g) => g.skill).join(", ")}{tr(": work on it is slower until they learn.")}</div>}
-      {needErr && <div className="small bad">{needErr}</div>}
-      <button className="btn primary" disabled={!!needErr || !name.trim() || !feats.length} onClick={() => { const before = s.products.length; dispatch({ t: "newProduct", name, cat, model, stack, features: feats, team }); if (s.products.length > before) done(s.products[s.products.length - 1].id); }}>{tr("Start building")}</button>
-      <button className="btn ghost" onClick={() => done()}>{tr("Cancel")}</button>
-    </div>
-  </div>;
+  );
 }
 
 function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const [tab, setTab] = useDeepTab<"now" | "backlog" | "market" | "quality" | "history">("prodtab", "now");
-  const lam = ticketRate(p), wait = p.fx.backlog / Math.max(0.1, lam);
+  const lam = ticketRate(p),
+    wait = p.fx.backlog / Math.max(0.1, lam);
   const crew = peopleOn(s, { kind: "product", id: p.id });
   const wip = p.features.find((f) => f.status === "wip");
   const todo = p.features.filter((f) => f.status === "todo").sort((a, b) => b.votes - a.votes);
   const done = p.features.filter((f) => f.status === "done").sort((a, b) => (b.shipped ?? 0) - (a.shipped ?? 0));
   const effort = (k: "marketing" | "sales" | "support" | "ops") => crew.filter((c) => c.a.detail?.kind === k);
-  return <div className="stack" style={{ gap: 14 }}>
-    <div className="card"><div className="row between">
-      <div className="who"><div className="picon" style={{ background: p.color + "33", color: p.color }}>{p.name[0]}</div><div><h2>{p.name} <span className="num mute small">{verStr(p)}</span></h2><p className="mute small">{CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}</p></div></div>
-      <div className="row"><Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>{p.stage === "beta" && p.frozen == null && <button className="btn primary" onClick={() => dispatch({ t: "launch", id: p.id })}>{tr("Launch 1.0")}</button>}{!p.closing && <button className="btn sm ghost" onClick={() => dispatch({ t: "freeze", id: p.id, on: p.frozen == null })} title={p.frozen == null ? tr("Stop all engineering and design work on it; it stays live") : tr("Let the team develop it again")}>{p.frozen == null ? tr("❄ Freeze development") : tr("Unfreeze")}</button>}<EndOf s={s} p={p} /></div></div>
-      {p.frozen != null && <div className="alert tip" style={{ marginTop: 10 }}><div /><div><b>{tr("❄ Development frozen since {{v0}}", { v0: shortDate(s, p.frozen) })}</b><p>{tr("No engineering or design time goes into it: no new features, bug fixes or refactoring, so bugs pile up and rivals may pull ahead. {{v0}}", { v0: p.stage === "dev" ? tr("The build is paused.") : tr("It stays live: ops keep it running, support answers tickets, sales and marketing go on.") })}</p></div><button className="btn sm" onClick={() => dispatch({ t: "freeze", id: p.id, on: false })}>{tr("Unfreeze")}</button></div>}
-      {p.closing && <div className="alert bad" style={{ marginTop: 10 }}><div><b>{tr("Shutting down on {{v0}}", { v0: shortDate(s, p.closing) })}</b><p>{tr("Users are leaving; it goes offline then, hosting stops and the team is freed.")}</p></div></div>}
-      {p.sale && <div className="alert tip" style={{ marginTop: 10 }}><div><b>{tr("For sale")}</b><p>{tr("A broker is looking for buyers. An offer should arrive by {{v0}}; you can still say no.", { v0: shortDate(s, p.sale) })}</p></div></div>}</div>
-    <div className="kpis">
-      <Kpi l={tr("Users")} v={fmtN(p.users)} sub={p.stage === "dev" ? tr("not released") : tr("{{v0}} paying", { v0: fmtN(p.paying) })} />
-      {p.model === "once" ? <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} /> : (() => { const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null, d = old != null ? p.mrr - old : null;
-        return <Kpi l={p.model === "ads" ? tr("MRR (ads)") : tr("MRR")} v={fmt$(Math.round(p.mrr))} c={p.mrr > 0 ? "var(--good)" : undefined} sub={<>{d != null && Math.abs(d) >= 1 ? <span className={d > 0 ? "good" : "bad"}>{tr("{{v0}}{{v1}} in 4 weeks ·", { v0: d > 0 ? "+" : "−", v1: fmt$(Math.abs(Math.round(d))) })}{" "}</span> : null}{tr("ARR {{v0}} · {{v1}}", { v0: fmtK(p.mrr * 12), v1: p.model === "ads" ? "ads" : `${fmtN(p.paying)} × ${fmt$(p.price)}` })}</>} />; })()}
-      <Kpi onClick={() => setTab("quality")} l={tr("Rating")} v={p.rating ? p.rating.toFixed(2) : "—"} sub={p.stage === "dev" ? tr("no reviews yet") : tr("today's reviews ≈ {{v0}}★", { v0: p.ratingNow.toFixed(1) })} c={p.rating && p.rating < 3 ? "var(--bad)" : undefined} />
-      <Kpi l={tr("Open bugs")} v={Math.round(p.bugs)} sub={tr("{{v0}} not found yet", { v0: Math.round(p.latent) })} c={p.bugs > 20 ? "var(--bad)" : undefined} />
-      <Kpi l={tr("Support wait")} v={p.stage === "dev" ? "—" : `${wait.toFixed(1)} d`} sub={tr("{{v0}} tickets/day in · {{v1}} answered", { v0: lam.toFixed(1), v1: (p.fx.ans ?? 0).toFixed(1) })} c={wait > 5 ? "var(--bad)" : wait > 2 ? "var(--warn)" : undefined} />
-      <Kpi l={tr("Tech debt")} v={`${Math.round(p.debt)}%`} sub={tr("work {{v0}}% slower", { v0: Math.round((1 - Math.exp(-0.008 * p.debt)) * 100) })} c={p.debt > 45 ? "var(--warn)" : undefined} />
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      <div className="card">
+        <div className="row between">
+          <div className="who">
+            <div className="picon" style={{ background: p.color + "33", color: p.color }}>
+              {p.name[0]}
+            </div>
+            <div>
+              <h2>
+                {p.name} <span className="num mute small">{verStr(p)}</span>
+              </h2>
+              <p className="mute small">
+                {CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          </div>
+          <div className="row">
+            <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
+            {p.stage === "beta" && p.frozen == null && (
+              <button className="btn primary" onClick={() => dispatch({ t: "launch", id: p.id })}>
+                {tr("Launch 1.0")}
+              </button>
+            )}
+            {!p.closing && (
+              <button
+                className="btn sm ghost"
+                onClick={() => dispatch({ t: "freeze", id: p.id, on: p.frozen == null })}
+                title={
+                  p.frozen == null ? tr("Stop all engineering and design work on it; it stays live") : tr("Let the team develop it again")
+                }
+              >
+                {p.frozen == null ? tr("❄ Freeze development") : tr("Unfreeze")}
+              </button>
+            )}
+            <EndOf s={s} p={p} />
+          </div>
+        </div>
+        {p.frozen != null && (
+          <div className="alert tip" style={{ marginTop: 10 }}>
+            <div />
+            <div>
+              <b>{tr("❄ Development frozen since {{v0}}", { v0: shortDate(s, p.frozen) })}</b>
+              <p>
+                {tr(
+                  "No engineering or design time goes into it: no new features, bug fixes or refactoring, so bugs pile up and rivals may pull ahead. {{v0}}",
+                  {
+                    v0:
+                      p.stage === "dev"
+                        ? tr("The build is paused.")
+                        : tr("It stays live: ops keep it running, support answers tickets, sales and marketing go on."),
+                  },
+                )}
+              </p>
+            </div>
+            <button className="btn sm" onClick={() => dispatch({ t: "freeze", id: p.id, on: false })}>
+              {tr("Unfreeze")}
+            </button>
+          </div>
+        )}
+        {p.closing && (
+          <div className="alert bad" style={{ marginTop: 10 }}>
+            <div>
+              <b>{tr("Shutting down on {{v0}}", { v0: shortDate(s, p.closing) })}</b>
+              <p>{tr("Users are leaving; it goes offline then, hosting stops and the team is freed.")}</p>
+            </div>
+          </div>
+        )}
+        {p.sale && (
+          <div className="alert tip" style={{ marginTop: 10 }}>
+            <div>
+              <b>{tr("For sale")}</b>
+              <p>
+                {tr("A broker is looking for buyers. An offer should arrive by {{v0}}; you can still say no.", {
+                  v0: shortDate(s, p.sale),
+                })}
+              </p>
+            </div>
+          </div>
+        )}
+      </div>
+      <div className="kpis">
+        <Kpi l={tr("Users")} v={fmtN(p.users)} sub={p.stage === "dev" ? tr("not released") : tr("{{v0}} paying", { v0: fmtN(p.paying) })} />
+        {p.model === "once" ? (
+          <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} />
+        ) : (
+          (() => {
+            const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null,
+              d = old != null ? p.mrr - old : null;
+            return (
+              <Kpi
+                l={p.model === "ads" ? tr("MRR (ads)") : tr("MRR")}
+                v={fmt$(Math.round(p.mrr))}
+                c={p.mrr > 0 ? "var(--good)" : undefined}
+                sub={
+                  <>
+                    {d != null && Math.abs(d) >= 1 ? (
+                      <span className={d > 0 ? "good" : "bad"}>
+                        {tr("{{v0}}{{v1}} in 4 weeks ·", { v0: d > 0 ? "+" : "−", v1: fmt$(Math.abs(Math.round(d))) })}{" "}
+                      </span>
+                    ) : null}
+                    {tr("ARR {{v0}} · {{v1}}", {
+                      v0: fmtK(p.mrr * 12),
+                      v1: p.model === "ads" ? "ads" : `${fmtN(p.paying)} × ${fmt$(p.price)}`,
+                    })}
+                  </>
+                }
+              />
+            );
+          })()
+        )}
+        <Kpi
+          onClick={() => setTab("quality")}
+          l={tr("Rating")}
+          v={p.rating ? p.rating.toFixed(2) : "—"}
+          sub={p.stage === "dev" ? tr("no reviews yet") : tr("today's reviews ≈ {{v0}}★", { v0: p.ratingNow.toFixed(1) })}
+          c={p.rating && p.rating < 3 ? "var(--bad)" : undefined}
+        />
+        <Kpi
+          l={tr("Open bugs")}
+          v={Math.round(p.bugs)}
+          sub={tr("{{v0}} not found yet", { v0: Math.round(p.latent) })}
+          c={p.bugs > 20 ? "var(--bad)" : undefined}
+        />
+        <Kpi
+          l={tr("Support wait")}
+          v={p.stage === "dev" ? "—" : `${wait.toFixed(1)} d`}
+          sub={tr("{{v0}} tickets/day in · {{v1}} answered", { v0: lam.toFixed(1), v1: (p.fx.ans ?? 0).toFixed(1) })}
+          c={wait > 5 ? "var(--bad)" : wait > 2 ? "var(--warn)" : undefined}
+        />
+        <Kpi
+          l={tr("Tech debt")}
+          v={`${Math.round(p.debt)}%`}
+          sub={tr("work {{v0}}% slower", { v0: Math.round((1 - Math.exp(-0.008 * p.debt)) * 100) })}
+          c={p.debt > 45 ? "var(--warn)" : undefined}
+        />
+      </div>
+      {p.stage !== "dev" &&
+        (() => {
+          const { now, parts } = ratingParts(s, p),
+            d = now - (p.rating || now);
+          const bad = parts.filter((x) => x.stars < -0.05).sort((x, y) => x.stars - y.stars)[0],
+            good = parts.filter((x) => x.stars > 0.05).sort((x, y) => y.stars - x.stars)[0];
+          const go2: Record<string, typeof tab> = {
+            features: "backlog",
+            quality: "quality",
+            bugs: "now",
+            support: "market",
+            outages: "market",
+          };
+          return (
+            <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}>
+              <div style={{ flex: 1 }}>
+                <b>
+                  {d > 0.15
+                    ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
+                    : d < -0.15
+                      ? tr("Rating falling: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
+                      : tr("Rating steady around {{v0}}★", { v0: now.toFixed(1) })}
+                </b>
+                <p className="small">
+                  {bad ? (
+                    <>
+                      {tr("Holding it back:")}{" "}
+                      <span style={{ fontWeight: 600, color: "var(--text)" }}>
+                        {PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)
+                      </span>
+                      . {PART[bad.k][1]}
+                    </>
+                  ) : (
+                    tr("Nothing is holding it back right now.")
+                  )}
+                  {good ? (
+                    <> {tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</>
+                  ) : null}
+                </p>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                {bad && go2[bad.k] !== "quality" && (
+                  <button className="btn sm" onClick={() => setTab(go2[bad.k])}>
+                    {tr("Fix it")}
+                  </button>
+                )}
+                <button className="btn sm ghost" onClick={() => setTab("quality")}>
+                  {tr("What moves the rating")}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      <Tabs
+        tabs={[
+          ["now", tr("Work")],
+          ["backlog", tr("Backlog ({{length}})", { length: todo.length })],
+          ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })],
+          ["quality", p.mig ? "Rating & tech · moving" : "Rating & tech"],
+          ["history", tr("History")],
+        ]}
+        cur={tab}
+        set={setTab}
+      />
+      {tab === "now" && (
+        <div className="grid g2">
+          <div className="card">
+            <div className="cardh">
+              <h3>{wip ? tr("Building: {{name}}", { name: wip.name }) : tr("No feature in progress")}</h3>
+              {wip && <span className="num mute">{Math.round(featurePct(p))}%</span>}
+            </div>
+            {p.tasks ? (
+              <div className="stack" style={{ gap: 6 }}>
+                {p.tasks.map((t) => (
+                  <div key={t.id} className="task">
+                    <span>
+                      {t.kind}
+                      {t.tech && <span className="dim"> · {t.tech}</span>}
+                    </span>
+                    <Bar v={(100 * t.done) / t.total} c={t.done >= t.total ? "var(--good)" : undefined} />
+                    <span className="who2">
+                      {t.done >= t.total ? (
+                        <span className="dim tiny">{tr("Done")}</span>
+                      ) : t.who.length ? (
+                        t.who.map((id) => {
+                          const x = s.people.find((q) => q.id === id);
+                          return x ? <Av key={id} p={x} /> : null;
+                        })
+                      ) : (
+                        <Pill k="warn" title={tr("Nobody on this product's teams can do this today")}>
+                          {tr("Waiting")}
+                        </Pill>
+                      )}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mute small">
+                {todo.length
+                  ? tr("Pick the next feature in the backlog, or turn on automatic picking.")
+                  : tr("Users will ask for more. Meanwhile the team fixes bugs and pays down debt.")}
+              </p>
+            )}
+            <FocusRow s={s} pid={p.id} />
+            <h4 style={{ margin: "16px 0 8px" }}>
+              {tr("Priorities")} <span className="mute small">{tr("how engineers split their time on {{name}}", { name: p.name })}</span>
+            </h4>
+            {(() => {
+              const keys = (p.mig ? ["features", "bugs", "debt", "mig"] : ["features", "bugs", "debt"]) as (
+                | "features"
+                | "bugs"
+                | "debt"
+                | "mig"
+              )[];
+              // nothing to do in a bucket (no feature to build, no bugs, little debt): it gets 0% until there is
+              const idle: Record<string, string | false> = {
+                features: !(p.tasks ?? []).some((t) => t.done < t.total) && tr("nothing to build"),
+                bugs: p.bugs < 0.5 && tr("no open bugs"),
+                debt: p.debt <= 0.5 && tr("no tech debt"),
+                mig: !p.mig?.tasks.some((t) => t.done < t.total) && tr("nothing to move"),
+              };
+              const val = (k: string) => (k === "mig" ? (p.priorities.mig ?? 0.5) : p.priorities[k as "features"]),
+                tot = keys.reduce((a, k) => a + (idle[k] ? 0 : val(k)), 0);
+              const lbl = {
+                features: tr("New features"),
+                bugs: tr("Fixing bugs"),
+                debt: tr("Refactoring"),
+                mig: tr("Moving to {{v0}}", { v0: p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : "" }),
+              };
+              return keys.map((k) => (
+                <label key={k} className="hbar">
+                  <span className={k === "mig" ? "" : "mute"}>{lbl[k]}</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    value={val(k) * 100}
+                    style={idle[k] ? { opacity: 0.4 } : undefined}
+                    title={idle[k] ? tr("0% now: {{v0}}. Your setting applies again when there's work.", { v0: idle[k] }) : undefined}
+                    onChange={(e) => dispatch({ t: "priorities", id: p.id, [k]: +e.target.value / 100 })}
+                    aria-label={lbl[k]}
+                  />
+                  <span className="num r" title={idle[k] || undefined}>
+                    {idle[k] ? <span className="dim">0%</span> : `${Math.round((100 * val(k)) / Math.max(0.01, tot))}%`}
+                  </span>
+                </label>
+              ));
+            })()}
+            {(() => {
+              const all = !(p.tasks ?? []).some((t) => t.done < t.total) && p.bugs < 0.5 && p.debt <= 0.5 && !p.mig;
+              return all && p.stage !== "dev" ? (
+                <span className="dim tiny">{tr("Nothing to build, fix or move: the engineers help with support and operations.")}</span>
+              ) : null;
+            })()}
+            {p.mig && (
+              <span className="dim tiny">
+                {tr(
+                  "Raise “{{v0}}” to finish the move sooner: features slow down meanwhile. Only engineers who can do the move's tasks work on it.",
+                  { v0: tr("Moving to {{short}}", { short: stackOpt(p.mig.g, p.mig.to)?.short }) },
+                )}
+              </span>
+            )}
+          </div>
+          <div className="card">
+            <div className="cardh">
+              <h3>{tr("People on it today")}</h3>
+              <button className="btn sm ghost" onClick={() => go("team")}>
+                {tr("Teams")}
+              </button>
+            </div>
+            {crew.length ? (
+              <div className="stack" style={{ gap: 6 }}>
+                {crew.map(({ p: x, a }, i) => (
+                  <div key={i} className="row small" style={{ flexWrap: "nowrap" }}>
+                    <Av p={x} />
+                    <span style={{ flex: 1 }}>
+                      {x.founder ? tr("You") : x.name}
+                      <div className="dim tiny">{activityLabel(a, true)}</div>
+                    </span>
+                    <span className="num dim">{Math.round(a.share * 100)}%</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty">
+                <b>{tr("No one works on {{name}}", { name: p.name })}</b>
+                {tr("Point a team at it on the Team screen.")}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      {tab === "backlog" && (
+        <div className="card">
+          <div className="cardh">
+            <h3>{tr("Backlog")}</h3>
+            <label className="row small">
+              <input type="checkbox" checked={p.autoPick} onChange={(e) => dispatch({ t: "autoPick", id: p.id, v: e.target.checked })} />
+              {tr("Build the most-wanted next")}
+            </label>
+          </div>
+          <div className="scroll">
+            <SortableTable className="table">
+              <thead>
+                <tr>
+                  <th>{tr("Feature")}</th>
+                  <th>{tr("Source")}</th>
+                  <th className="r">{tr("Votes")}</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {wip && (
+                  <tr>
+                    <td>
+                      <b>{wip.name}</b>
+                    </td>
+                    <td>
+                      <Pill k="info">{tr("In progress")}</Pill>
+                    </td>
+                    <td className="r num">{wip.votes}</td>
+                    <td></td>
+                  </tr>
+                )}
+                {todo.map((f) => (
+                  <tr key={f.id}>
+                    <td>{f.name}</td>
+                    <td>
+                      {f.origin === "request" ? (
+                        <Pill k="acc">{tr("User request")}</Pill>
+                      ) : f.origin === "mvp" ? (
+                        <Pill>{tr("MVP")}</Pill>
+                      ) : (
+                        <Pill>{tr("Planned")}</Pill>
+                      )}
+                    </td>
+                    <td className="r num">{f.votes}</td>
+                    <td className="r">
+                      <button className="btn sm" onClick={() => dispatch({ t: "pickFeature", id: p.id, feature: f.id })}>
+                        {tr("Build next")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </SortableTable>
+          </div>
+          <p className="mute small" style={{ marginTop: 10 }}>
+            {tr(
+              "Value delivered {{v0}} vs. what the market expects {{v1}}. Expectations rise every year and new features stop delighting over time, so a product that stops shipping loses its rating.",
+              { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) },
+            )}
+          </p>
+        </div>
+      )}
+      {tab === "market" && <MarketView s={s} p={p} />}
+      {tab === "market" && (
+        <div className="grid g2">
+          <div className="card stack">
+            <h3>{tr("Go-to-market today")}</h3>
+            {(
+              [
+                [tr("Marketing"), "marketing", tr("new-user rate ×{{v0}}", { v0: p.fx.p.toFixed(2) })],
+                [
+                  tr("Sales"),
+                  "sales",
+                  tr("paid conversion ×{{v0}} · {{deals}} {{v2}} so far · ≈ {{v3}} a month now{{v4}}", {
+                    v0: p.fx.conv.toFixed(2),
+                    deals: p.deals,
+                    v2: p.deals === 1 ? "deal" : "deals",
+                    v3: ((p.fx.deals ?? 0) * 30).toFixed(1),
+                    v4: CATS[p.cat].b2b ? " (business accounts)" : " (sponsorships)",
+                  }),
+                ],
+                [
+                  tr("Support"),
+                  "support",
+                  tr("{{v0}}wait {{v1}} days · churn ×{{v2}}", {
+                    v0:
+                      p.stage !== "dev" && lam > 0.3
+                        ? `needs ≈ ${Math.max(1, Math.round(sqrtStaffing((lam * 7) / 5, SUPPORT_MU) * 10) / 10)} full-time people · `
+                        : "",
+                    v1: wait.toFixed(1),
+                    v2: p.fx.churn.toFixed(2),
+                  }),
+                ],
+                [tr("Operations"), "ops", tr("uptime {{v0}}%", { v0: (p.uptime * 100).toFixed(1) })],
+              ] as const
+            ).map(([l, k, fx]) => (
+              <div key={k} className="row between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
+                <div>
+                  <b>{l}</b>
+                  <div className="mute small">{fx}</div>
+                </div>
+                <div className="row" style={{ gap: 4 }}>
+                  {effort(k).length ? (
+                    effort(k).map(({ p: x }, i) => <Av key={i} p={x} />)
+                  ) : (
+                    <Pill k={p.stage === "dev" ? "" : "warn"}>{tr("Nobody")}</Pill>
+                  )}
+                </div>
+              </div>
+            ))}
+            <p className="mute small">
+              {tr(
+                "Marketing and sales people never write code: their time on this product becomes effort here. Support answers {{v0}} tickets a day; {{v1}}% of waiting customers give up each day.",
+                { v0: Math.round(lam * 10) / 10, v1: Math.round(THETA * 100) },
+              )}
+            </p>
+          </div>
+          <div className="card stack">
+            <h3>{tr("Pricing and costs")}</h3>
+            {p.press && (
+              <div className={"alert " + (p.press.score >= 6.5 ? "tip" : p.press.score < 5 ? "bad" : "warn")}>
+                <div>
+                  <b>
+                    {p.press.outlet}: {p.press.score}/10
+                  </b>
+                  <p>
+                    “{p.press.quote}”{" "}
+                    {s.day - p.press.day < 30
+                      ? tr("New users ×{{v0}} for another {{v1}} days.", {
+                          v0: (1 + p.press.boost * (1 - (s.day - p.press.day) / 30)).toFixed(2),
+                          v1: 30 - (s.day - p.press.day),
+                        })
+                      : ""}
+                  </p>
+                </div>
+              </div>
+            )}
+            <label className="field">
+              <span className="lbl">
+                {tr("Price per {{v0}}", {
+                  v0: p.model === "once" ? "licence" : p.model === "ads" ? tr("user per month (ad revenue)") : "month",
+                })}
+              </span>
+              <input
+                key={p.id + ":" + p.price}
+                type="number"
+                min={0.1}
+                max={maxPrice(p)}
+                step={p.model === "ads" ? 0.05 : 0.5}
+                defaultValue={p.price}
+                onBlur={(e) => dispatch({ t: "price", id: p.id, price: +e.target.value })}
+              />
+            </label>
+            <div className="row between small">
+              <span className="mute">{p.model === "ads" ? tr("Ad load vs normal") : tr("Price vs market")}</span>
+              <span className="num">
+                {p.model === "ads"
+                  ? tr("normal rate {{v0}}/user · yours ×{{v1}} · churn ×{{v2}}", {
+                      v0: fmt$2(refPrice(p)),
+                      v1: (p.price / refPrice(p)).toFixed(2),
+                      v2: adChurn(p).toFixed(2),
+                    })
+                  : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$(refPrice(p)), v1: priceEffect(p).toFixed(2) })}
+              </span>
+            </div>
+            {p.model === "ads" && Math.abs(p.price - bestAdRate(p)) > 0.01 && (
+              <div className="row between small">
+                <span className="mute">
+                  {tr("Best long-run ad rate ≈")} <b className="num">{fmt$2(bestAdRate(p))}</b>/user
+                  {p.price > bestAdRate(p)
+                    ? tr(": fewer ads, users stay longer, more earned over their stay")
+                    : tr(": more ads would earn more per user")}
+                </span>
+                <button className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: bestAdRate(p) })}>
+                  {tr("Set {{v0}}", { v0: fmt$2(bestAdRate(p)) })}
+                </button>
+              </div>
+            )}
+            <div className="row between small">
+              <span className="mute">{tr("Hosting")}</span>
+              <span className="num">{fmt$(hostingOf(p))}/mo</span>
+            </div>
+            {p.model === "ads" &&
+              (() => {
+                const per = p.price - p.hostBase / 20000,
+                  cost = teamCostOf(s, p.id) + p.hostBase,
+                  be = per > 0 ? cost / per : Infinity;
+                return (
+                  <div
+                    className="row between small"
+                    title={tr(
+                      "Each active user brings {{v0}} a month and costs about {{v1}} in hosting; the team on this product and the base hosting cost {{v2}} a month. Sponsorships sold by sales come on top.",
+                      { v0: fmt$2(p.price), v1: fmt$2(p.hostBase / 20000), v2: fmt$(cost) },
+                    )}
+                  >
+                    <span className="mute">{tr("Break-even")}</span>
+                    <span className={"num " + (p.users >= be ? "good" : "warn")}>
+                      {tr("≈ {{v0}} active users · now {{v1}}", { v0: Number.isFinite(be) ? fmtN(be) : "never", v1: fmtN(p.users) })}
+                    </span>
+                  </div>
+                );
+              })()}
+            <div className="row between small">
+              <span className="mute">{tr("Enterprise contracts")}</span>
+              <span className="num">{fmt$(p.bonusMrr)}/mo</span>
+            </div>
+            <div className="small">{eraReadout(s, p.stack)}</div>
+            <div className="row between small">
+              <span className="mute">{tr("Market potential")}</span>
+              <span className="num">{fmtN(CATS[p.cat].M * hypeFactor(s, p.cat))}</span>
+            </div>
+          </div>
+        </div>
+      )}
+      {tab === "quality" && <Quality s={s} p={p} go={go} setTab={setTab} />}
+      {tab === "quality" && p.stage !== "dev" && (
+        <div style={{ marginTop: 14 }}>
+          <Reliability s={s} p={p} />
+        </div>
+      )}
+      {tab === "history" && (
+        <div className="grid g2">
+          <History s={s} p={p} />
+          <div className="card" style={{ gridColumn: "1 / -1" }}>
+            <h3>{tr("Changelog")}</h3>
+            <div className="stack" style={{ gap: 4, marginTop: 8 }}>
+              {done.map((f) => (
+                <div key={f.id} className="row small">
+                  <span className="num dim" style={{ width: 70 }}>
+                    {f.ver ?? "pre-1.0"}
+                  </span>
+                  <span>{f.name}</span>
+                  {f.origin === "request" && <Pill k="acc">requested</Pill>}
+                </div>
+              ))}
+              {!done.length && <span className="mute small">{tr("Nothing shipped yet.")}</span>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
-    {p.stage !== "dev" && (() => { const { now, parts } = ratingParts(s, p), d = now - (p.rating || now);
-      const bad = parts.filter((x) => x.stars < -0.05).sort((x, y) => x.stars - y.stars)[0], good = parts.filter((x) => x.stars > 0.05).sort((x, y) => y.stars - x.stars)[0];
-      const go2: Record<string, typeof tab> = { features: "backlog", quality: "quality", bugs: "now", support: "market", outages: "market" };
-      return <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}><div style={{ flex: 1 }}>
-        <b>{d > 0.15 ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) }) : d < -0.15 ? tr("Rating falling: today's reviews give {{v0}}★", { v0: now.toFixed(1) }) : tr("Rating steady around {{v0}}★", { v0: now.toFixed(1) })}</b>
-        <p className="small">{bad ? <>{tr("Holding it back:")}{" "}<span style={{ fontWeight: 600, color: "var(--text)" }}>{PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)</span>. {PART[bad.k][1]}</> : tr("Nothing is holding it back right now.")}{good ? <> {" "}{tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</> : null}</p></div>
-        <div className="row" style={{ gap: 6 }}>{bad && go2[bad.k] !== "quality" && <button className="btn sm" onClick={() => setTab(go2[bad.k])}>{tr("Fix it")}</button>}<button className="btn sm ghost" onClick={() => setTab("quality")}>{tr("What moves the rating")}</button></div></div>; })()}
-    <Tabs tabs={[["now", tr("Work")], ["backlog", tr("Backlog ({{length}})", { length: todo.length })], ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })], ["quality", p.mig ? "Rating & tech · moving" : "Rating & tech"], ["history", tr("History")]]} cur={tab} set={setTab} />
-    {tab === "now" && <div className="grid g2">
-      <div className="card"><div className="cardh"><h3>{wip ? tr("Building: {{name}}", { name: wip.name }) : tr("No feature in progress")}</h3>{wip && <span className="num mute">{Math.round(featurePct(p))}%</span>}</div>
-        {p.tasks ? <div className="stack" style={{ gap: 6 }}>{p.tasks.map((t) => <div key={t.id} className="task"><span>{t.kind}{t.tech && <span className="dim"> · {t.tech}</span>}</span><Bar v={(100 * t.done) / t.total} c={t.done >= t.total ? "var(--good)" : undefined} /><span className="who2">{t.done >= t.total ? <span className="dim tiny">{tr("Done")}</span> : t.who.length ? t.who.map((id) => { const x = s.people.find((q) => q.id === id); return x ? <Av key={id} p={x} /> : null; }) : <Pill k="warn" title={tr("Nobody on this product's teams can do this today")}>{tr("Waiting")}</Pill>}</span></div>)}</div> : <p className="mute small">{todo.length ? tr("Pick the next feature in the backlog, or turn on automatic picking.") : tr("Users will ask for more. Meanwhile the team fixes bugs and pays down debt.")}</p>}
-        <FocusRow s={s} pid={p.id} />
-        <h4 style={{ margin: "16px 0 8px" }}>{tr("Priorities")}{" "}<span className="mute small">{tr("how engineers split their time on {{name}}", { name: p.name })}</span></h4>
-        {(() => { const keys = (p.mig ? ["features", "bugs", "debt", "mig"] : ["features", "bugs", "debt"]) as ("features" | "bugs" | "debt" | "mig")[];
-          // nothing to do in a bucket (no feature to build, no bugs, little debt): it gets 0% until there is
-          const idle: Record<string, string | false> = { features: !(p.tasks ?? []).some((t) => t.done < t.total) && tr("nothing to build"), bugs: p.bugs < 0.5 && tr("no open bugs"), debt: p.debt <= 0.5 && tr("no tech debt"), mig: !p.mig?.tasks.some((t) => t.done < t.total) && tr("nothing to move") };
-          const val = (k: string) => (k === "mig" ? p.priorities.mig ?? 0.5 : p.priorities[k as "features"]), tot = keys.reduce((a, k) => a + (idle[k] ? 0 : val(k)), 0);
-          const lbl = { features: tr("New features"), bugs: tr("Fixing bugs"), debt: tr("Refactoring"), mig: tr("Moving to {{v0}}", { v0: p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : "" }) };
-          return keys.map((k) => <label key={k} className="hbar"><span className={k === "mig" ? "" : "mute"}>{lbl[k]}</span><input type="range" min={0} max={100} step={5} value={val(k) * 100} style={idle[k] ? { opacity: 0.4 } : undefined} title={idle[k] ? tr("0% now: {{v0}}. Your setting applies again when there's work.", { v0: idle[k] }) : undefined} onChange={(e) => dispatch({ t: "priorities", id: p.id, [k]: +e.target.value / 100 })} aria-label={lbl[k]} /><span className="num r" title={idle[k] || undefined}>{idle[k] ? <span className="dim">0%</span> : `${Math.round((100 * val(k)) / Math.max(0.01, tot))}%`}</span></label>); })()}
-        {(() => { const all = !(p.tasks ?? []).some((t) => t.done < t.total) && p.bugs < 0.5 && p.debt <= 0.5 && !p.mig; return all && p.stage !== "dev" ? <span className="dim tiny">{tr("Nothing to build, fix or move: the engineers help with support and operations.")}</span> : null; })()}
-        {p.mig && <span className="dim tiny">{tr("Raise “{{v0}}” to finish the move sooner: features slow down meanwhile. Only engineers who can do the move's tasks work on it.", { v0: tr("Moving to {{short}}", { short: stackOpt(p.mig.g, p.mig.to)?.short }) })}</span>}
-      </div>
-      <div className="card"><div className="cardh"><h3>{tr("People on it today")}</h3><button className="btn sm ghost" onClick={() => go("team")}>{tr("Teams")}</button></div>
-        {crew.length ? <div className="stack" style={{ gap: 6 }}>{crew.map(({ p: x, a }, i) => <div key={i} className="row small" style={{ flexWrap: "nowrap" }}><Av p={x} /><span style={{ flex: 1 }}>{x.founder ? tr("You") : x.name}<div className="dim tiny">{activityLabel(a, true)}</div></span><span className="num dim">{Math.round(a.share * 100)}%</span></div>)}</div> : <div className="empty"><b>{tr("No one works on {{name}}", { name: p.name })}</b>{tr("Point a team at it on the Team screen.")}</div>}
-      </div>
-    </div>}
-    {tab === "backlog" && <div className="card">
-      <div className="cardh"><h3>{tr("Backlog")}</h3><label className="row small"><input type="checkbox" checked={p.autoPick} onChange={(e) => dispatch({ t: "autoPick", id: p.id, v: e.target.checked })} />{tr("Build the most-wanted next")}</label></div>
-      <div className="scroll"><SortableTable className="table"><thead><tr><th>{tr("Feature")}</th><th>{tr("Source")}</th><th className="r">{tr("Votes")}</th><th></th></tr></thead><tbody>
-        {wip && <tr><td><b>{wip.name}</b></td><td><Pill k="info">{tr("In progress")}</Pill></td><td className="r num">{wip.votes}</td><td></td></tr>}
-        {todo.map((f) => <tr key={f.id}><td>{f.name}</td><td>{f.origin === "request" ? <Pill k="acc">{tr("User request")}</Pill> : f.origin === "mvp" ? <Pill>{tr("MVP")}</Pill> : <Pill>{tr("Planned")}</Pill>}</td><td className="r num">{f.votes}</td><td className="r"><button className="btn sm" onClick={() => dispatch({ t: "pickFeature", id: p.id, feature: f.id })}>{tr("Build next")}</button></td></tr>)}
-      </tbody></SortableTable></div>
-      <p className="mute small" style={{ marginTop: 10 }}>{tr("Value delivered {{v0}} vs. what the market expects {{v1}}. Expectations rise every year and new features stop delighting over time, so a product that stops shipping loses its rating.", { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) })}</p></div>}
-    {tab === "market" && <MarketView s={s} p={p} />}
-    {tab === "market" && <div className="grid g2">
-      <div className="card stack"><h3>{tr("Go-to-market today")}</h3>
-        {([[tr("Marketing"), "marketing", tr("new-user rate ×{{v0}}", { v0: p.fx.p.toFixed(2) })], [tr("Sales"), "sales", tr("paid conversion ×{{v0}} · {{deals}} {{v2}} so far · ≈ {{v3}} a month now{{v4}}", { v0: p.fx.conv.toFixed(2), deals: p.deals, v2: p.deals === 1 ? "deal" : "deals", v3: ((p.fx.deals ?? 0) * 30).toFixed(1), v4: CATS[p.cat].b2b ? " (business accounts)" : " (sponsorships)" })], [tr("Support"), "support", tr("{{v0}}wait {{v1}} days · churn ×{{v2}}", { v0: p.stage !== "dev" && lam > 0.3 ? `needs ≈ ${Math.max(1, Math.round(sqrtStaffing(lam * 7 / 5, SUPPORT_MU) * 10) / 10)} full-time people · ` : "", v1: wait.toFixed(1), v2: p.fx.churn.toFixed(2) })], [tr("Operations"), "ops", tr("uptime {{v0}}%", { v0: (p.uptime * 100).toFixed(1) })]] as const).map(([l, k, fx]) =>
-          <div key={k} className="row between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}><div><b>{l}</b><div className="mute small">{fx}</div></div><div className="row" style={{ gap: 4 }}>{effort(k).length ? effort(k).map(({ p: x }, i) => <Av key={i} p={x} />) : <Pill k={p.stage === "dev" ? "" : "warn"}>{tr("Nobody")}</Pill>}</div></div>)}
-        <p className="mute small">{tr("Marketing and sales people never write code: their time on this product becomes effort here. Support answers {{v0}} tickets a day; {{v1}}% of waiting customers give up each day.", { v0: Math.round(lam * 10) / 10, v1: Math.round(THETA * 100) })}</p></div>
-      <div className="card stack"><h3>{tr("Pricing and costs")}</h3>
-        {p.press && <div className={"alert " + (p.press.score >= 6.5 ? "tip" : p.press.score < 5 ? "bad" : "warn")}><div><b>{p.press.outlet}: {p.press.score}/10</b><p>“{p.press.quote}” {s.day - p.press.day < 30 ? tr("New users ×{{v0}} for another {{v1}} days.", { v0: (1 + p.press.boost * (1 - (s.day - p.press.day) / 30)).toFixed(2), v1: 30 - (s.day - p.press.day) }) : ""}</p></div></div>}
-        <label className="field"><span className="lbl">{tr("Price per {{v0}}", { v0: p.model === "once" ? "licence" : p.model === "ads" ? tr("user per month (ad revenue)") : "month" })}</span><input key={p.id + ":" + p.price} type="number" min={0.1} max={maxPrice(p)} step={p.model === "ads" ? 0.05 : 0.5} defaultValue={p.price} onBlur={(e) => dispatch({ t: "price", id: p.id, price: +e.target.value })} /></label>
-        <div className="row between small"><span className="mute">{p.model === "ads" ? tr("Ad load vs normal") : tr("Price vs market")}</span><span className="num">{p.model === "ads" ? tr("normal rate {{v0}}/user · yours ×{{v1}} · churn ×{{v2}}", { v0: fmt$2(refPrice(p)), v1: (p.price / refPrice(p)).toFixed(2), v2: adChurn(p).toFixed(2) }) : tr("market expects {{v0}} · buyers ×{{v1}}", { v0: fmt$(refPrice(p)), v1: priceEffect(p).toFixed(2) })}</span></div>
-        {p.model === "ads" && Math.abs(p.price - bestAdRate(p)) > 0.01 && <div className="row between small"><span className="mute">{tr("Best long-run ad rate ≈")}{" "}<b className="num">{fmt$2(bestAdRate(p))}</b>/user{p.price > bestAdRate(p) ? tr(": fewer ads, users stay longer, more earned over their stay") : tr(": more ads would earn more per user")}</span><button className="btn sm" onClick={() => dispatch({ t: "price", id: p.id, price: bestAdRate(p) })}>{tr("Set {{v0}}", { v0: fmt$2(bestAdRate(p)) })}</button></div>}
-        <div className="row between small"><span className="mute">{tr("Hosting")}</span><span className="num">{fmt$(hostingOf(p))}/mo</span></div>
-        {p.model === "ads" && (() => { const per = p.price - p.hostBase / 20000, cost = teamCostOf(s, p.id) + p.hostBase, be = per > 0 ? cost / per : Infinity;
-          return <div className="row between small" title={tr("Each active user brings {{v0}} a month and costs about {{v1}} in hosting; the team on this product and the base hosting cost {{v2}} a month. Sponsorships sold by sales come on top.", { v0: fmt$2(p.price), v1: fmt$2(p.hostBase / 20000), v2: fmt$(cost) })}><span className="mute">{tr("Break-even")}</span><span className={"num " + (p.users >= be ? "good" : "warn")}>{tr("≈ {{v0}} active users · now {{v1}}", { v0: Number.isFinite(be) ? fmtN(be) : "never", v1: fmtN(p.users) })}</span></div>; })()}
-        <div className="row between small"><span className="mute">{tr("Enterprise contracts")}</span><span className="num">{fmt$(p.bonusMrr)}/mo</span></div>
-        <div className="small">{eraReadout(s, p.stack)}</div>
-        <div className="row between small"><span className="mute">{tr("Market potential")}</span><span className="num">{fmtN(CATS[p.cat].M * hypeFactor(s, p.cat))}</span></div>
-      </div></div>}
-    {tab === "quality" && <Quality s={s} p={p} go={go} setTab={setTab} />}
-    {tab === "quality" && p.stage !== "dev" && <div style={{ marginTop: 14 }}><Reliability s={s} p={p} /></div>}
-    {tab === "history" && <div className="grid g2">
-      <History s={s} p={p} />
-      <div className="card" style={{ gridColumn: "1 / -1" }}><h3>{tr("Changelog")}</h3><div className="stack" style={{ gap: 4, marginTop: 8 }}>{done.map((f) => <div key={f.id} className="row small"><span className="num dim" style={{ width: 70 }}>{f.ver ?? "pre-1.0"}</span><span>{f.name}</span>{f.origin === "request" && <Pill k="acc">requested</Pill>}</div>)}{!done.length && <span className="mute small">{tr("Nothing shipped yet.")}</span>}</div></div>
-    </div>}
-  </div>;
+  );
 }
 
 const fmt$2 = (v: number) => "€" + v.toFixed(2);
 export function Products({ s, go }: Props) {
   const [sel, setSel] = useState<string>(() => sessionStorage.getItem("sf.prod") || s.products[0]?.id || "new");
-  useEffect(() => { sessionStorage.removeItem("sf.prod"); }, []);
+  useEffect(() => {
+    sessionStorage.removeItem("sf.prod");
+  }, []);
   const p = s.products.find((x) => x.id === sel);
-  if (!s.products.length || sel === "new") return <><div className="head"><div><h1>{tr("Design a product")}</h1><p>{tr("Category, features, stack and model shape how fast you build, how buggy it is, what it costs to run and who buys it.")}</p></div></div><Designer s={s} done={(id) => setSel(id ?? s.products[0]?.id ?? "new")} /></>;
-  return <>
-    <div className="head"><div><h1>{tr("Products")}</h1><p>{tr("Products never stand still: users ask for features, bugs surface with use, and the market expects more every year.")}</p></div><button className="btn primary" onClick={() => setSel("new")}>{tr("New product")}</button></div>
-    <div className="split">
-      <div className="plist">{s.products.length > 1 && <button className="pitem" aria-current={sel === "all"} onClick={() => setSel("all")}>
-        <div className="row between"><b>{tr("All products")}</b><Pill k="info">{s.products.length}</Pill></div>
-        <div className="row small mute" style={{ gap: 10 }}><span>{fmtN(s.products.reduce((a, x) => a + x.users, 0))} users</span><span className="good num">{fmtK(s.products.reduce((a, x) => a + x.mrr, 0))}/mo</span></div></button>}
-        {s.products.map((x) => <button key={x.id} className="pitem" aria-current={x.id === sel} onClick={() => setSel(x.id)}>
-        <div className="row between"><b>{x.name}</b><Pill k={x.stage === "live" ? "good" : x.stage === "beta" ? "info" : ""}>{stageLabel(x)}</Pill></div>
-        <div className="row small mute" style={{ gap: 10 }}><span>{fmtN(x.users)} users</span>{x.model !== "once" && x.mrr > 0 && <span className="good num">{fmtK(x.mrr)}/mo</span>}<Stars r={x.rating} /></div>
-        {x.tasks && <Bar v={featurePct(x)} />}</button>)}</div>
-      {sel === "all" && s.products.length > 1 ? <Portfolio s={s} pick={setSel} /> : p ? <Detail s={s} p={p} go={go} /> : <div className="empty">{tr("Pick a product.")}</div>}
-    </div>
-  </>;
+  if (!s.products.length || sel === "new")
+    return (
+      <>
+        <div className="head">
+          <div>
+            <h1>{tr("Design a product")}</h1>
+            <p>
+              {tr("Category, features, stack and model shape how fast you build, how buggy it is, what it costs to run and who buys it.")}
+            </p>
+          </div>
+        </div>
+        <Designer s={s} done={(id) => setSel(id ?? s.products[0]?.id ?? "new")} />
+      </>
+    );
+  return (
+    <>
+      <div className="head">
+        <div>
+          <h1>{tr("Products")}</h1>
+          <p>{tr("Products never stand still: users ask for features, bugs surface with use, and the market expects more every year.")}</p>
+        </div>
+        <button className="btn primary" onClick={() => setSel("new")}>
+          {tr("New product")}
+        </button>
+      </div>
+      <div className="split">
+        <div className="plist">
+          {s.products.length > 1 && (
+            <button className="pitem" aria-current={sel === "all"} onClick={() => setSel("all")}>
+              <div className="row between">
+                <b>{tr("All products")}</b>
+                <Pill k="info">{s.products.length}</Pill>
+              </div>
+              <div className="row small mute" style={{ gap: 10 }}>
+                <span>{fmtN(s.products.reduce((a, x) => a + x.users, 0))} users</span>
+                <span className="good num">{fmtK(s.products.reduce((a, x) => a + x.mrr, 0))}/mo</span>
+              </div>
+            </button>
+          )}
+          {s.products.map((x) => (
+            <button key={x.id} className="pitem" aria-current={x.id === sel} onClick={() => setSel(x.id)}>
+              <div className="row between">
+                <b>{x.name}</b>
+                <Pill k={x.stage === "live" ? "good" : x.stage === "beta" ? "info" : ""}>{stageLabel(x)}</Pill>
+              </div>
+              <div className="row small mute" style={{ gap: 10 }}>
+                <span>{fmtN(x.users)} users</span>
+                {x.model !== "once" && x.mrr > 0 && <span className="good num">{fmtK(x.mrr)}/mo</span>}
+                <Stars r={x.rating} />
+              </div>
+              {x.tasks && <Bar v={featurePct(x)} />}
+            </button>
+          ))}
+        </div>
+        {sel === "all" && s.products.length > 1 ? (
+          <Portfolio s={s} pick={setSel} />
+        ) : p ? (
+          <Detail s={s} p={p} go={go} />
+        ) : (
+          <div className="empty">{tr("Pick a product.")}</div>
+        )}
+      </div>
+    </>
+  );
 }
 
 const PART: Record<string, [string, string]> = perLang(() => ({
-  features: [tr("Features vs what users expect"), tr("Keep shipping: expectations rise every year, and new features stop delighting after a while.")],
-  quality: [tr("Code quality"), tr("Set by the technology you built on, minus technical debt. Refactor, or move a layer to better technology.")],
+  features: [
+    tr("Features vs what users expect"),
+    tr("Keep shipping: expectations rise every year, and new features stop delighting after a while."),
+  ],
+  quality: [
+    tr("Code quality"),
+    tr("Set by the technology you built on, minus technical debt. Refactor, or move a layer to better technology."),
+  ],
   bugs: [tr("Bugs"), tr("Open bugs per user. Raise ‘Fixing bugs’ in Work priorities.")],
   support: [tr("Support wait"), tr("Customers waiting for answers. Put someone on Support (Market tab).")],
-  outages: [tr("Outages"), tr("Downtime brings angry reviews: the longer it's down, the more. Ops people on call and better hosting prevent and shorten them.")],
+  outages: [
+    tr("Outages"),
+    tr("Downtime brings angry reviews: the longer it's down, the more. Ops people on call and better hosting prevent and shorten them."),
+  ],
 }));
-function Quality({ s, p, setTab }: { s: GameState; p: Product; go: Props["go"]; setTab: (t: "now" | "backlog" | "market" | "quality" | "history") => void }) {
+function Quality({
+  s,
+  p,
+  setTab,
+}: {
+  s: GameState;
+  p: Product;
+  go: Props["go"];
+  setTab: (t: "now" | "backlog" | "market" | "quality" | "history") => void;
+}) {
   const { now, n, parts } = ratingParts(s, p);
   const worst = parts.filter((x) => x.stars < -0.05).sort((a, b) => a.stars - b.stars)[0];
   const detail: Record<string, string> = {
     features: tr("{{v0}} delivered vs {{v1}} expected", { v0: deliveredValue(s, p).toFixed(1), v1: expectedFeatures(s, p).toFixed(1) }),
-    quality: tr("{{v0}} (technology {{stackQuality}}{{v2}})", { v0: Math.round(n.quality), stackQuality: p.stackQuality, v2: Math.round(0.25 * p.debt) > 0 ? `, debt −${Math.round(0.25 * p.debt)}` : "" }),
+    quality: tr("{{v0}} (technology {{stackQuality}}{{v2}})", {
+      v0: Math.round(n.quality),
+      stackQuality: p.stackQuality,
+      v2: Math.round(0.25 * p.debt) > 0 ? `, debt −${Math.round(0.25 * p.debt)}` : "",
+    }),
     bugs: tr("{{v0}} open · {{v1}} per 2,000 users", { v0: Math.round(p.bugs), v1: n.density.toFixed(1) }),
     support: tr("{{v0}}% of the worst", { v0: Math.round(n.waitPen * 100) }),
     outages: p.outageDays > 0 ? tr("an outage right now") : tr("{{v0}}% up in 30 days", { v0: (availability(s, p, 30) * 100).toFixed(2) }),
   };
-  const lever: Record<string, [string, () => void] | null> = { features: [tr("Backlog"), () => setTab("backlog")], quality: null, bugs: [tr("Priorities"), () => setTab("now")], support: [tr("Support"), () => setTab("market")], outages: null };
-  return <div className="grid g2">
-    <div className="card"><div className="cardh"><h3>{tr("Why {{v0}}★", { v0: p.rating ? p.rating.toFixed(1) : "—" })}</h3><span className="mute small">{tr("today's reviews ≈ {{v0}}★", { v0: now.toFixed(1) })}</span></div>
-      {p.stage === "dev" && <p className="mute small">{tr("Nobody reviews it before the beta. This is what reviewers would say today.")}</p>}
-      <div className="stack" style={{ gap: 8 }}>{parts.map(({ k, stars }) => <div key={k} className="row between" style={{ borderBottom: "1px solid var(--line)", paddingBottom: 6, flexWrap: "nowrap" }} title={PART[k][1]}>
-        <div style={{ minWidth: 0 }}><b className="small">{PART[k][0]}</b><div className="dim tiny">{detail[k]}</div></div>
-        <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}><span className={"num " + (stars > 0.05 ? "good" : stars < -0.05 ? "bad" : "mute")}>{Math.abs(stars) < 0.05 ? "±" : stars > 0 ? "+" : "−"}{Math.abs(stars).toFixed(1)}★</span>{lever[k] && <button className="btn sm ghost" onClick={lever[k]![1]}>{lever[k]![0]}</button>}</div></div>)}</div>
-      <p className="small" style={{ marginTop: 10 }}>{worst ? <><b>{tr("Biggest drag: {{v0}}.", { v0: PART[worst.k][0].toLowerCase() })}</b> {PART[worst.k][1]}</> : tr("Nothing is dragging the rating down right now.")}</p>
-      <p className="dim tiny">{tr("The rating averages recent reviews (old ones count half after ≈6 months), so it follows today's score slowly.")}</p></div>
-    <Tech s={s} p={p} />
-  </div>;
+  const lever: Record<string, [string, () => void] | null> = {
+    features: [tr("Backlog"), () => setTab("backlog")],
+    quality: null,
+    bugs: [tr("Priorities"), () => setTab("now")],
+    support: [tr("Support"), () => setTab("market")],
+    outages: null,
+  };
+  return (
+    <div className="grid g2">
+      <div className="card">
+        <div className="cardh">
+          <h3>{tr("Why {{v0}}★", { v0: p.rating ? p.rating.toFixed(1) : "—" })}</h3>
+          <span className="mute small">{tr("today's reviews ≈ {{v0}}★", { v0: now.toFixed(1) })}</span>
+        </div>
+        {p.stage === "dev" && (
+          <p className="mute small">{tr("Nobody reviews it before the beta. This is what reviewers would say today.")}</p>
+        )}
+        <div className="stack" style={{ gap: 8 }}>
+          {parts.map(({ k, stars }) => (
+            <div
+              key={k}
+              className="row between"
+              style={{ borderBottom: "1px solid var(--line)", paddingBottom: 6, flexWrap: "nowrap" }}
+              title={PART[k][1]}
+            >
+              <div style={{ minWidth: 0 }}>
+                <b className="small">{PART[k][0]}</b>
+                <div className="dim tiny">{detail[k]}</div>
+              </div>
+              <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+                <span className={"num " + (stars > 0.05 ? "good" : stars < -0.05 ? "bad" : "mute")}>
+                  {Math.abs(stars) < 0.05 ? "±" : stars > 0 ? "+" : "−"}
+                  {Math.abs(stars).toFixed(1)}★
+                </span>
+                {lever[k] && (
+                  <button className="btn sm ghost" onClick={lever[k]![1]}>
+                    {lever[k]![0]}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+        <p className="small" style={{ marginTop: 10 }}>
+          {worst ? (
+            <>
+              <b>{tr("Biggest drag: {{v0}}.", { v0: PART[worst.k][0].toLowerCase() })}</b> {PART[worst.k][1]}
+            </>
+          ) : (
+            tr("Nothing is dragging the rating down right now.")
+          )}
+        </p>
+        <p className="dim tiny">
+          {tr("The rating averages recent reviews (old ones count half after ≈6 months), so it follows today's score slowly.")}
+        </p>
+      </div>
+      <Tech s={s} p={p} />
+    </div>
+  );
 }
 function Tech({ s, p }: { s: GameState; p: Product }) {
-  const [g, setG] = useState<StackGroup | null>(null), [to, setTo] = useState("");
-  const m = p.mig, opts = g ? migrationOptions(s, p, g) : [];
-  return <div className="card"><div className="cardh"><h3>{tr("Technology")}</h3><span className="mute small">{tr("code quality {{stackQuality}}", { stackQuality: p.stackQuality })}</span></div>
-    {m && <div className="alert tip" style={{ marginBottom: 10 }}><div style={{ flex: 1 }}><b>{tr("Moving the {{v0}} to {{l}}", { v0: GROUPS.find(([x]) => x === m.g)?.[1].toLowerCase(), l: stackOpt(m.g, m.to)?.l })}</b>
-      {m.tasks.map((t) => <div key={t.id} className="task small"><span>{t.kind}{t.tech && <span className="dim"> · {t.tech}</span>}</span><Bar v={(100 * t.done) / t.total} c="var(--info)" /></div>)}
-      <p className="small mute">{tr("Built alongside feature work by the engineers on {{name}}; its share is set in Work → Priorities. Switches over when done.", { name: p.name })}</p></div>
-      <button className="btn sm ghost" onClick={() => dispatch({ t: "cancelMigration", id: p.id })}>{tr("Abandon")}</button></div>}
-    <div className="stack" style={{ gap: 6 }}>{GROUPS.filter(([x]) => p.stack[x] && p.stack[x] !== "none").map(([x, l]) => { const o = stackOpt(x, p.stack[x]); return <div key={x} className="row between small" style={{ flexWrap: "nowrap" }}>
-      <span><span className="mute">{l}</span> · <b>{o?.l}</b> <span className="dim tiny">since {o?.yr}</span></span>
-      <button className="btn sm" disabled={!!m || !migrationOptions(s, p, x).length} onClick={() => { setG(x); setTo(""); }}>{g === x ? tr("Choosing…") : tr("Move")}</button></div>; })}</div>
-    {g && !m && <div className="stack" style={{ gap: 8, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
-      <select aria-label={tr("New technology")} value={to} onChange={(e) => setTo(e.target.value)}><option value="">{tr("Move the {{v0}} to…", { v0: GROUPS.find(([x]) => x === g)?.[1].toLowerCase() })}</option>{opts.map((o) => <option key={o.v} value={o.v}>{tr("{{l}} ({{yr}}) · quality {{v2}}", { l: o.l, yr: o.yr, v2: qualityWith(p, g, o.v) })}</option>)}</select>
-      {to && (() => { const o = stackOpt(g, to)!, z = migrationSize(p, g), q = qualityWith(p, g, to), know = s.people.some((x) => x.techs.includes(o.skill));
-        return <><p className="small">{o.note}</p>
-          <p className="small">{tr("Code quality")}{" "}<b>{p.stackQuality} → <span className={q > p.stackQuality ? "good" : q < p.stackQuality ? "bad" : ""}>{q}</span></b> · ≈ <b>{Math.round(z.main + z.qa)} person-days</b> {" "}{tr("for {{v0}} shipped features{{v1}} · a few regressions after the switch.", { v0: shipped(p), v1: g !== "host" ? tr(" · sheds much of the debt") : "" })}{!know && <span className="warn"> {" "}{tr("Nobody on the team knows {{skill}} yet: slower until they learn.", { skill: o.skill })}</span>}</p>
-          <div className="row"><button className="btn primary sm" onClick={() => { dispatch({ t: "migrate", id: p.id, g, to }); setG(null); }}>{tr("Start moving")}</button><button className="btn sm ghost" onClick={() => setG(null)}>{tr("Cancel")}</button></div></>; })()}
-    </div>}
-    <p className="dim tiny" style={{ marginTop: 10 }}>{tr("One layer at a time, while the product keeps running (the \"strangler fig\" pattern), rather than a risky rewrite from scratch.")}</p>
-  </div>;
+  const [g, setG] = useState<StackGroup | null>(null),
+    [to, setTo] = useState("");
+  const m = p.mig,
+    opts = g ? migrationOptions(s, p, g) : [];
+  return (
+    <div className="card">
+      <div className="cardh">
+        <h3>{tr("Technology")}</h3>
+        <span className="mute small">{tr("code quality {{stackQuality}}", { stackQuality: p.stackQuality })}</span>
+      </div>
+      {m && (
+        <div className="alert tip" style={{ marginBottom: 10 }}>
+          <div style={{ flex: 1 }}>
+            <b>{tr("Moving the {{v0}} to {{l}}", { v0: GROUPS.find(([x]) => x === m.g)?.[1].toLowerCase(), l: stackOpt(m.g, m.to)?.l })}</b>
+            {m.tasks.map((t) => (
+              <div key={t.id} className="task small">
+                <span>
+                  {t.kind}
+                  {t.tech && <span className="dim"> · {t.tech}</span>}
+                </span>
+                <Bar v={(100 * t.done) / t.total} c="var(--info)" />
+              </div>
+            ))}
+            <p className="small mute">
+              {tr(
+                "Built alongside feature work by the engineers on {{name}}; its share is set in Work → Priorities. Switches over when done.",
+                { name: p.name },
+              )}
+            </p>
+          </div>
+          <button className="btn sm ghost" onClick={() => dispatch({ t: "cancelMigration", id: p.id })}>
+            {tr("Abandon")}
+          </button>
+        </div>
+      )}
+      <div className="stack" style={{ gap: 6 }}>
+        {GROUPS.filter(([x]) => p.stack[x] && p.stack[x] !== "none").map(([x, l]) => {
+          const o = stackOpt(x, p.stack[x]);
+          return (
+            <div key={x} className="row between small" style={{ flexWrap: "nowrap" }}>
+              <span>
+                <span className="mute">{l}</span> · <b>{o?.l}</b> <span className="dim tiny">since {o?.yr}</span>
+              </span>
+              <button
+                className="btn sm"
+                disabled={!!m || !migrationOptions(s, p, x).length}
+                onClick={() => {
+                  setG(x);
+                  setTo("");
+                }}
+              >
+                {g === x ? tr("Choosing…") : tr("Move")}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {g && !m && (
+        <div className="stack" style={{ gap: 8, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+          <select aria-label={tr("New technology")} value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="">{tr("Move the {{v0}} to…", { v0: GROUPS.find(([x]) => x === g)?.[1].toLowerCase() })}</option>
+            {opts.map((o) => (
+              <option key={o.v} value={o.v}>
+                {tr("{{l}} ({{yr}}) · quality {{v2}}", { l: o.l, yr: o.yr, v2: qualityWith(p, g, o.v) })}
+              </option>
+            ))}
+          </select>
+          {to &&
+            (() => {
+              const o = stackOpt(g, to)!,
+                z = migrationSize(p, g),
+                q = qualityWith(p, g, to),
+                know = s.people.some((x) => x.techs.includes(o.skill));
+              return (
+                <>
+                  <p className="small">{o.note}</p>
+                  <p className="small">
+                    {tr("Code quality")}{" "}
+                    <b>
+                      {p.stackQuality} → <span className={q > p.stackQuality ? "good" : q < p.stackQuality ? "bad" : ""}>{q}</span>
+                    </b>{" "}
+                    · ≈ <b>{Math.round(z.main + z.qa)} person-days</b>{" "}
+                    {tr("for {{v0}} shipped features{{v1}} · a few regressions after the switch.", {
+                      v0: shipped(p),
+                      v1: g !== "host" ? tr(" · sheds much of the debt") : "",
+                    })}
+                    {!know && (
+                      <span className="warn">
+                        {" "}
+                        {tr("Nobody on the team knows {{skill}} yet: slower until they learn.", { skill: o.skill })}
+                      </span>
+                    )}
+                  </p>
+                  <div className="row">
+                    <button
+                      className="btn primary sm"
+                      onClick={() => {
+                        dispatch({ t: "migrate", id: p.id, g, to });
+                        setG(null);
+                      }}
+                    >
+                      {tr("Start moving")}
+                    </button>
+                    <button className="btn sm ghost" onClick={() => setG(null)}>
+                      {tr("Cancel")}
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
+        </div>
+      )}
+      <p className="dim tiny" style={{ marginTop: 10 }}>
+        {tr(
+          'One layer at a time, while the product keeps running (the "strangler fig" pattern), rather than a risky rewrite from scratch.',
+        )}
+      </p>
+    </div>
+  );
 }
 
 const PCOL = ["var(--good)", "var(--info)", "var(--warn)", "var(--purple, #a78bfa)", "var(--cyan, #67e8f9)", "var(--bad)"];
@@ -239,31 +1222,173 @@ function History({ s, p }: { s: GameState; p: Product }) {
   const [range, setRange] = useState<"q" | "y" | "all">("y");
   const weeks = range === "q" ? 13 : range === "y" ? 52 : Infinity;
   const H = p.hist.slice(-Math.min(p.hist.length, weeks));
-  if (H.length < 2) return <div className="card empty" style={{ gridColumn: "1 / -1" }}><b>{tr("Not enough history yet")}</b>{tr("A point is recorded every week. Come back in a couple of weeks.")}</div>;
-  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => tr("Week of {{v0}}", { v0: when(H[i].d) });
+  if (H.length < 2)
+    return (
+      <div className="card empty" style={{ gridColumn: "1 / -1" }}>
+        <b>{tr("Not enough history yet")}</b>
+        {tr("A point is recorded every week. Come back in a couple of weeks.")}
+      </div>
+    );
+  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`,
+    xl = (i: number) => tr("Week of {{v0}}", { v0: when(H[i].d) });
   const labels: [string, string] = [when(H[0].d), when(H[H.length - 1].d)];
-  const sub = p.model !== "once", a = H[0], b = H[H.length - 1];
+  const sub = p.model !== "once",
+    a = H[0],
+    b = H[H.length - 1];
   // no sign when the change rounds to zero (no "−0.00")
-  const ch = (x: number, y: number, f: (v: number) => string, good = 1) => { const d = y - x, z = f(Math.abs(d)) === f(0); return <span className={z ? "mute" : d * good > 0 ? "good" : "bad"}>{z ? "" : d >= 0 ? "+" : "−"}{f(Math.abs(d))}</span>; };
+  const ch = (x: number, y: number, f: (v: number) => string, good = 1) => {
+    const d = y - x,
+      z = f(Math.abs(d)) === f(0);
+    return (
+      <span className={z ? "mute" : d * good > 0 ? "good" : "bad"}>
+        {z ? "" : d >= 0 ? "+" : "−"}
+        {f(Math.abs(d))}
+      </span>
+    );
+  };
   const col = (k: string) => H.map((h) => (h as unknown as Record<string, number | undefined>)[k] ?? 0);
   const others = s.products.filter((x) => x.stage !== "dev" && x.hist.length > 1);
-  const card = (title: string, head: React.ReactNode, chart: React.ReactNode, wide = false) => <div className="card" style={wide ? { gridColumn: "1 / -1" } : undefined}><div className="row between"><h3>{title}</h3><span className="small">{head}</span></div>{chart}</div>;
-  return <>
-    <div className="row between" style={{ gridColumn: "1 / -1" }}>
-      <span className="mute small">{tr("Recorded every week since launch. Hover a chart to see a week's numbers.")}</span>
-      <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", tr("3 months")], ["y", tr("1 year")], ["all", tr("All")]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div>
+  const card = (title: string, head: React.ReactNode, chart: React.ReactNode, wide = false) => (
+    <div className="card" style={wide ? { gridColumn: "1 / -1" } : undefined}>
+      <div className="row between">
+        <h3>{title}</h3>
+        <span className="small">{head}</span>
+      </div>
+      {chart}
     </div>
-    {sub && card("MRR", <>{fmt$(b.mrr)} · {ch(a.mrr, b.mrr, fmtK)}</>, <Chart xl={xl} labels={labels} series={[{ v: col("mrr"), c: "var(--good)", name: "MRR", area: true }]} fmt={(v) => fmtK(v)} />, true)}
-    {card("Users", <>{fmtN(b.users)} · {ch(a.users, b.users, fmtN)}</>, <Chart xl={xl} labels={labels} series={[{ v: col("users"), c: "var(--info)", name: "Users", area: true }, ...(sub && H.some((h) => h.paying != null) ? [{ v: col("paying"), c: "var(--good)", name: "Paying" }] : [])]} fmt={(v) => fmtN(v)} />)}
-    {card("Rating", <>{b.rating.toFixed(2)}★ · {ch(a.rating, b.rating, (v) => v.toFixed(2))}</>, <Chart xl={xl} labels={labels} lo={1} hi={5} series={[{ v: col("rating"), c: "var(--warn)", name: "Rating" }]} fmt={(v) => v.toFixed(1) + "★"} />)}
-    {card("Support", <>{tr("{{v0}} d wait · {{v1}} tickets/day", { v0: (b.wait ?? 0).toFixed(1), v1: (b.tickets ?? 0).toFixed(1) })}</>, <Chart xl={xl} labels={labels} series={[{ v: col("wait"), c: "var(--bad)", name: "Wait (days)" }, { v: col("tickets"), c: "var(--info)", name: "Tickets/day", dash: true }]} fmt={(v) => v.toFixed(1)} />)}
-    {card("Bugs and tech debt", <>{b.bugs} {b.bugs === 1 ? "bug" : "bugs"} · {ch(a.bugs, b.bugs, (v) => String(Math.round(v)), -1)}</>, <Chart xl={xl} labels={labels} series={[{ v: col("bugs"), c: "var(--bad)", name: "Open bugs" }, { v: col("debt"), c: "var(--warn)", name: "Tech debt %", dash: true }]} fmt={(v) => v.toFixed(0)} />)}
-    {sub && card("Churn", <>{tr("{{v0}}% a month", { v0: (b.churn ?? 0).toFixed(1) })}</>, <Chart xl={xl} labels={labels} series={[{ v: col("churn"), c: "var(--bad)", name: "Churn %/month", area: true }]} fmt={(v) => v.toFixed(1) + "%"} />)}
-    {card("Team effort on growth", <span className="mute">{tr("10-day average")}</span>, <Chart xl={xl} labels={labels} series={[{ v: col("mkt"), c: "var(--info)", name: "Marketing" }, { v: col("sales"), c: "var(--good)", name: "Sales" }]} fmt={(v) => v.toFixed(2)} />)}
-    {others.length > 1 && sub && (() => { const n = Math.min(weeks, Math.max(...others.map((x) => x.hist.length))), last = others.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
-      const days = Array.from({ length: n }, (_, k) => last - (n - 1 - k) * 7);
-      return card("MRR, all products", <span className="mute">{others.length} products</span>, <Chart xl={(i) => `Week of ${when(days[i])}`} labels={[when(days[0]), when(days[n - 1])]} series={others.map((x, k) => ({ v: days.map((d) => x.hist.find((h) => h.d === d)?.mrr ?? 0), c: PCOL[k % PCOL.length], name: x.name + (x.id === p.id ? " (this)" : "") }))} fmt={(v) => fmtK(v)} />, true); })()}
-  </>;
+  );
+  return (
+    <>
+      <div className="row between" style={{ gridColumn: "1 / -1" }}>
+        <span className="mute small">{tr("Recorded every week since launch. Hover a chart to see a week's numbers.")}</span>
+        <div className="seg" role="group" aria-label={tr("Time range")}>
+          {(
+            [
+              ["q", tr("3 months")],
+              ["y", tr("1 year")],
+              ["all", tr("All")],
+            ] as const
+          ).map(([k, l]) => (
+            <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>
+              {l}
+            </button>
+          ))}
+        </div>
+      </div>
+      {sub &&
+        card(
+          "MRR",
+          <>
+            {fmt$(b.mrr)} · {ch(a.mrr, b.mrr, fmtK)}
+          </>,
+          <Chart xl={xl} labels={labels} series={[{ v: col("mrr"), c: "var(--good)", name: "MRR", area: true }]} fmt={(v) => fmtK(v)} />,
+          true,
+        )}
+      {card(
+        "Users",
+        <>
+          {fmtN(b.users)} · {ch(a.users, b.users, fmtN)}
+        </>,
+        <Chart
+          xl={xl}
+          labels={labels}
+          series={[
+            { v: col("users"), c: "var(--info)", name: "Users", area: true },
+            ...(sub && H.some((h) => h.paying != null) ? [{ v: col("paying"), c: "var(--good)", name: "Paying" }] : []),
+          ]}
+          fmt={(v) => fmtN(v)}
+        />,
+      )}
+      {card(
+        "Rating",
+        <>
+          {b.rating.toFixed(2)}★ · {ch(a.rating, b.rating, (v) => v.toFixed(2))}
+        </>,
+        <Chart
+          xl={xl}
+          labels={labels}
+          lo={1}
+          hi={5}
+          series={[{ v: col("rating"), c: "var(--warn)", name: "Rating" }]}
+          fmt={(v) => v.toFixed(1) + "★"}
+        />,
+      )}
+      {card(
+        "Support",
+        <>{tr("{{v0}} d wait · {{v1}} tickets/day", { v0: (b.wait ?? 0).toFixed(1), v1: (b.tickets ?? 0).toFixed(1) })}</>,
+        <Chart
+          xl={xl}
+          labels={labels}
+          series={[
+            { v: col("wait"), c: "var(--bad)", name: "Wait (days)" },
+            { v: col("tickets"), c: "var(--info)", name: "Tickets/day", dash: true },
+          ]}
+          fmt={(v) => v.toFixed(1)}
+        />,
+      )}
+      {card(
+        "Bugs and tech debt",
+        <>
+          {b.bugs} {b.bugs === 1 ? "bug" : "bugs"} · {ch(a.bugs, b.bugs, (v) => String(Math.round(v)), -1)}
+        </>,
+        <Chart
+          xl={xl}
+          labels={labels}
+          series={[
+            { v: col("bugs"), c: "var(--bad)", name: "Open bugs" },
+            { v: col("debt"), c: "var(--warn)", name: "Tech debt %", dash: true },
+          ]}
+          fmt={(v) => v.toFixed(0)}
+        />,
+      )}
+      {sub &&
+        card(
+          "Churn",
+          <>{tr("{{v0}}% a month", { v0: (b.churn ?? 0).toFixed(1) })}</>,
+          <Chart
+            xl={xl}
+            labels={labels}
+            series={[{ v: col("churn"), c: "var(--bad)", name: "Churn %/month", area: true }]}
+            fmt={(v) => v.toFixed(1) + "%"}
+          />,
+        )}
+      {card(
+        "Team effort on growth",
+        <span className="mute">{tr("10-day average")}</span>,
+        <Chart
+          xl={xl}
+          labels={labels}
+          series={[
+            { v: col("mkt"), c: "var(--info)", name: "Marketing" },
+            { v: col("sales"), c: "var(--good)", name: "Sales" },
+          ]}
+          fmt={(v) => v.toFixed(2)}
+        />,
+      )}
+      {others.length > 1 &&
+        sub &&
+        (() => {
+          const n = Math.min(weeks, Math.max(...others.map((x) => x.hist.length))),
+            last = others.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
+          const days = Array.from({ length: n }, (_, k) => last - (n - 1 - k) * 7);
+          return card(
+            "MRR, all products",
+            <span className="mute">{others.length} products</span>,
+            <Chart
+              xl={(i) => `Week of ${when(days[i])}`}
+              labels={[when(days[0]), when(days[n - 1])]}
+              series={others.map((x, k) => ({
+                v: days.map((d) => x.hist.find((h) => h.d === d)?.mrr ?? 0),
+                c: PCOL[k % PCOL.length],
+                name: x.name + (x.id === p.id ? " (this)" : ""),
+              }))}
+              fmt={(v) => fmtK(v)}
+            />,
+            true,
+          );
+        })()}
+    </>
+  );
 }
 
 /** Monthly people cost each product carries: every team's payroll (with employer tax) split by its time shares. */
@@ -273,7 +1398,10 @@ function teamCostOf(s: GameState, pid: string) {
     const a = t.alloc.find((x) => x.target.kind === "product" && x.target.id === pid);
     if (!a) continue;
     const tot = t.alloc.reduce((q, x) => q + x.share, 0) || 1;
-    const pay = t.members.reduce((q, id) => { const m = s.people.find((x) => x.id === id); return q + (!m || (m.founder && !s.company) ? 0 : m.salary * (m.founder ? 1 : 1 + employerSS(s, m))); }, 0);
+    const pay = t.members.reduce((q, id) => {
+      const m = s.people.find((x) => x.id === id);
+      return q + (!m || (m.founder && !s.company) ? 0 : m.salary * (m.founder ? 1 : 1 + employerSS(s, m)));
+    }, 0);
     c += (pay * a.share) / tot;
   }
   return c;
@@ -281,82 +1409,401 @@ function teamCostOf(s: GameState, pid: string) {
 /** All products together: totals, a breakdown per product and combined charts. */
 function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const [range, setRange] = useState<"q" | "y" | "all">("y");
-  const P = s.products, live = P.filter((x) => x.stage !== "dev");
-  const users = P.reduce((a, x) => a + x.users, 0), paying = P.reduce((a, x) => a + (x.model === "once" ? 0 : x.paying), 0), MRR = P.reduce((a, x) => a + x.mrr, 0);
-  const rating = users ? live.reduce((a, x) => a + x.rating * x.users, 0) / Math.max(1, live.reduce((a, x) => a + x.users, 0)) : 0;
-  const tickets = live.reduce((a, x) => a + (x.users / 400) * (1 + x.bugs / 25), 0), bugs = P.reduce((a, x) => a + x.bugs, 0);
-  const rows = P.map((x) => { const host = hostingOf(x), team = teamCostOf(s, x.id), rev = x.model === "once" ? (x.hist.length > 4 ? 0 : 0) : x.mrr; return { x, host, team, rev, net: rev - host - team }; });
-  const hostT = rows.reduce((a, r) => a + r.host, 0), teamT = rows.reduce((a, r) => a + r.team, 0);
+  const P = s.products,
+    live = P.filter((x) => x.stage !== "dev");
+  const users = P.reduce((a, x) => a + x.users, 0),
+    paying = P.reduce((a, x) => a + (x.model === "once" ? 0 : x.paying), 0),
+    MRR = P.reduce((a, x) => a + x.mrr, 0);
+  const rating = users
+    ? live.reduce((a, x) => a + x.rating * x.users, 0) /
+      Math.max(
+        1,
+        live.reduce((a, x) => a + x.users, 0),
+      )
+    : 0;
+  const tickets = live.reduce((a, x) => a + (x.users / 400) * (1 + x.bugs / 25), 0),
+    bugs = P.reduce((a, x) => a + x.bugs, 0);
+  const rows = P.map((x) => {
+    const host = hostingOf(x),
+      team = teamCostOf(s, x.id),
+      rev = x.model === "once" ? (x.hist.length > 4 ? 0 : 0) : x.mrr;
+    return { x, host, team, rev, net: rev - host - team };
+  });
+  const hostT = rows.reduce((a, r) => a + r.host, 0),
+    teamT = rows.reduce((a, r) => a + r.team, 0);
   const weeks = range === "q" ? 13 : range === "y" ? 52 : Infinity;
   const withH = P.filter((x) => x.hist.length > 1);
-  const n = Math.min(weeks, Math.max(2, ...withH.map((x) => x.hist.length))), last = withH.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
+  const n = Math.min(weeks, Math.max(2, ...withH.map((x) => x.hist.length))),
+    last = withH.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
   const days = Array.from({ length: n }, (_, k) => last - (n - 1 - k) * 7);
   const at = (x: Product, d: number) => x.hist.find((h) => h.d === d);
-  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`, xl = (i: number) => tr("Week of {{v0}}", { v0: when(days[i]) }), labels: [string, string] = [when(days[0]), when(days[n - 1])];
-  const per = (k: "mrr" | "users" | "rating") => withH.map((x, i) => ({ v: days.map((d) => at(x, d)?.[k] ?? (k === "rating" ? NaN : 0)).filter((v) => !Number.isNaN(v)), c: PCOL[i % PCOL.length], name: x.name }));
+  const when = (d: number) => `${shortDate(s, d)} ${year(s, d)}`,
+    xl = (i: number) => tr("Week of {{v0}}", { v0: when(days[i]) }),
+    labels: [string, string] = [when(days[0]), when(days[n - 1])];
+  const per = (k: "mrr" | "users" | "rating") =>
+    withH.map((x, i) => ({
+      v: days.map((d) => at(x, d)?.[k] ?? (k === "rating" ? NaN : 0)).filter((v) => !Number.isNaN(v)),
+      c: PCOL[i % PCOL.length],
+      name: x.name,
+    }));
   const total = (k: "mrr" | "users") => days.map((d) => withH.reduce((a, x) => a + (at(x, d)?.[k] ?? 0), 0));
-  return <div className="stack" style={{ gap: 14, minWidth: 0 }}>
-    <div className="grid g4">
-      <Kpi l={tr("MRR")} v={fmt$(MRR)} sub={tr("ARR {{v0}}", { v0: fmtK(MRR * 12) })} c="var(--good)" />
-      <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
-      <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
-      <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
+  return (
+    <div className="stack" style={{ gap: 14, minWidth: 0 }}>
+      <div className="grid g4">
+        <Kpi l={tr("MRR")} v={fmt$(MRR)} sub={tr("ARR {{v0}}", { v0: fmtK(MRR * 12) })} c="var(--good)" />
+        <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
+        <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
+        <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
+      </div>
+      <div className="card">
+        <div className="cardh">
+          <h3>{tr("Each product, per month")}</h3>
+          <span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span>
+        </div>
+        <SortableTable className="table">
+          <thead>
+            <tr>
+              <th>{tr("Product")}</th>
+              <th className="r">{tr("Users")}</th>
+              <th className="r">{tr("MRR")}</th>
+              <th className="r">{tr("Share")}</th>
+              <th className="r">{tr("Rating")}</th>
+              <th className="r">{tr("Hosting")}</th>
+              <th className="r">{tr("Team")}</th>
+              <th className="r">{tr("Profit")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows
+              .sort((a, b) => b.rev - a.rev)
+              .map((r) => (
+                <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
+                  <td>
+                    <b>{r.x.name}</b>
+                    <div className="dim tiny">
+                      {stageLabel(r.x)} · {CATS[r.x.cat].l}
+                    </div>
+                  </td>
+                  <td data-sort={r.x.users} className="r num">
+                    {fmtN(r.x.users)}
+                  </td>
+                  <td data-sort={r.rev} className="r num">
+                    {r.x.model === "once" ? "licences" : fmt$(r.rev)}
+                  </td>
+                  <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}>
+                    <Bar v={MRR ? (100 * r.rev) / MRR : 0} />
+                    <span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span>
+                  </td>
+                  <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td>
+                  <td className="r num">−{fmt$(r.host)}</td>
+                  <td className="r num">−{fmt$(r.team)}</td>
+                  <td data-sort={r.net} className={"r num " + (r.net >= 0 ? "good" : "bad")}>
+                    <b>
+                      {r.net >= 0 ? "+" : "−"}
+                      {fmt$(Math.abs(r.net))}
+                    </b>
+                    {r.net < 0 && r.x.stage === "live" && <div className="tiny">{tr("losing money")}</div>}
+                  </td>
+                </tr>
+              ))}
+            <tr data-fixed>
+              <td>
+                <b>{tr("Total")}</b>
+              </td>
+              <td data-sort={users} className="r num">
+                {fmtN(users)}
+              </td>
+              <td data-sort={MRR} className="r num">
+                <b>{fmt$(MRR)}</b>
+              </td>
+              <td></td>
+              <td></td>
+              <td className="r num">−{fmt$(hostT)}</td>
+              <td className="r num">−{fmt$(teamT)}</td>
+              <td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}>
+                <b>
+                  {MRR - hostT - teamT >= 0 ? "+" : "−"}
+                  {fmt$(Math.abs(MRR - hostT - teamT))}
+                </b>
+              </td>
+            </tr>
+          </tbody>
+        </SortableTable>
+        <p className="dim tiny" style={{ marginBottom: 0 }}>
+          {tr(
+            "Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.",
+          )}
+        </p>
+      </div>
+      {(s.retired ?? []).length > 0 && (
+        <div className="card">
+          <h3>{tr("Past products")}</h3>
+          {s.retired!.map((r, i) => (
+            <div key={i} className="row between small">
+              <span>{r.name}</span>
+              <span className="mute">
+                {tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {withH.length > 0 && (
+        <>
+          <div className="row between">
+            <span className="mute small">{tr("Weekly, all products. Hover a chart to see a week's numbers.")}</span>
+            <div className="seg" role="group" aria-label={tr("Time range")}>
+              {(
+                [
+                  ["q", tr("3 months")],
+                  ["y", tr("1 year")],
+                  ["all", tr("All")],
+                ] as const
+              ).map(([k, l]) => (
+                <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="card">
+            <h3>{tr("MRR")}</h3>
+            <Chart
+              xl={xl}
+              labels={labels}
+              series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]}
+              fmt={(v) => fmtK(v)}
+            />
+          </div>
+          <div className="grid g2">
+            <div className="card">
+              <h3>{tr("Users")}</h3>
+              <Chart
+                xl={xl}
+                labels={labels}
+                series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]}
+                fmt={(v) => fmtN(v)}
+              />
+            </div>
+            <div className="card">
+              <h3>{tr("Rating")}</h3>
+              <Chart xl={xl} labels={labels} lo={1} hi={5} series={per("rating")} fmt={(v) => v.toFixed(1) + "★"} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
-    <div className="card"><div className="cardh"><h3>{tr("Each product, per month")}</h3><span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span></div>
-      <SortableTable className="table"><thead><tr><th>{tr("Product")}</th><th className="r">{tr("Users")}</th><th className="r">{tr("MRR")}</th><th className="r">{tr("Share")}</th><th className="r">{tr("Rating")}</th><th className="r">{tr("Hosting")}</th><th className="r">{tr("Team")}</th><th className="r">{tr("Profit")}</th></tr></thead>
-        <tbody>{rows.sort((a, b) => b.rev - a.rev).map((r) => <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
-          <td><b>{r.x.name}</b><div className="dim tiny">{stageLabel(r.x)} · {CATS[r.x.cat].l}</div></td><td data-sort={r.x.users} className="r num">{fmtN(r.x.users)}</td><td data-sort={r.rev} className="r num">{r.x.model === "once" ? "licences" : fmt$(r.rev)}</td>
-          <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}><Bar v={MRR ? (100 * r.rev) / MRR : 0} /><span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span></td>
-          <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td><td className="r num">−{fmt$(r.host)}</td><td className="r num">−{fmt$(r.team)}</td><td data-sort={r.net} className={"r num " + (r.net >= 0 ? "good" : "bad")}><b>{r.net >= 0 ? "+" : "−"}{fmt$(Math.abs(r.net))}</b>{r.net < 0 && r.x.stage === "live" && <div className="tiny">{tr("losing money")}</div>}</td></tr>)}
-          <tr data-fixed><td><b>{tr("Total")}</b></td><td data-sort={users} className="r num">{fmtN(users)}</td><td data-sort={MRR} className="r num"><b>{fmt$(MRR)}</b></td><td></td><td></td><td className="r num">−{fmt$(hostT)}</td><td className="r num">−{fmt$(teamT)}</td><td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}><b>{MRR - hostT - teamT >= 0 ? "+" : "−"}{fmt$(Math.abs(MRR - hostT - teamT))}</b></td></tr></tbody></SortableTable>
-      <p className="dim tiny" style={{ marginBottom: 0 }}>{tr("Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.")}</p></div>
-    {(s.retired ?? []).length > 0 && <div className="card"><h3>{tr("Past products")}</h3>{s.retired!.map((r, i) => <div key={i} className="row between small"><span>{r.name}</span><span className="mute">{tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}</span></div>)}</div>}
-    {withH.length > 0 && <>
-      <div className="row between"><span className="mute small">{tr("Weekly, all products. Hover a chart to see a week's numbers.")}</span>
-        <div className="seg" role="group" aria-label={tr("Time range")}>{([["q", tr("3 months")], ["y", tr("1 year")], ["all", tr("All")]] as const).map(([k, l]) => <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>{l}</button>)}</div></div>
-      <div className="card"><h3>{tr("MRR")}</h3><Chart xl={xl} labels={labels} series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]} fmt={(v) => fmtK(v)} /></div>
-      <div className="grid g2">
-        <div className="card"><h3>{tr("Users")}</h3><Chart xl={xl} labels={labels} series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]} fmt={(v) => fmtN(v)} /></div>
-        <div className="card"><h3>{tr("Rating")}</h3><Chart xl={xl} labels={labels} lo={1} hi={5} series={per("rating")} fmt={(v) => v.toFixed(1) + "★"} /></div>
-      </div></>}
-  </div>;
+  );
 }
 
 /** Sell or shut down, each behind a confirmation. */
 function EndOf({ s, p }: { s: GameState; p: Product }) {
   const [ask, setAsk] = useState<"" | "sell" | "shut">("");
   if (p.closing || p.sale) return null;
-  if (ask) return <div className="row" style={{ gap: 6 }}>
-    <span className="small mute">{ask === "sell" ? tr("Find a buyer? Offers around {{v0}}.", { v0: fmt$(saleValue(s, p)) }) : p.stage === "dev" ? tr("Cancel it?") : tr("Shut it down? {{v0}} users lose it; reputation takes a hit.", { v0: fmtN(p.users) })}</span>
-    <button className={"btn sm " + (ask === "shut" ? "danger" : "primary")} onClick={() => { dispatch({ t: ask === "sell" ? "sellProduct" : "shutDown", id: p.id }); setAsk(""); }}>{ask === "sell" ? tr("Put it up for sale") : tr("Shut it down")}</button>
-    <button className="btn sm ghost" onClick={() => setAsk("")}>{tr("Cancel")}</button></div>;
-  return <div className="row" style={{ gap: 4 }}>{p.stage !== "dev" && <button className="btn sm ghost" onClick={() => setAsk("sell")}>{tr("Sell…")}</button>}<button className="btn sm ghost" onClick={() => setAsk("shut")}>{p.stage === "dev" ? tr("Cancel…") : tr("Shut down…")}</button></div>;
+  if (ask)
+    return (
+      <div className="row" style={{ gap: 6 }}>
+        <span className="small mute">
+          {ask === "sell"
+            ? tr("Find a buyer? Offers around {{v0}}.", { v0: fmt$(saleValue(s, p)) })
+            : p.stage === "dev"
+              ? tr("Cancel it?")
+              : tr("Shut it down? {{v0}} users lose it; reputation takes a hit.", { v0: fmtN(p.users) })}
+        </span>
+        <button
+          className={"btn sm " + (ask === "shut" ? "danger" : "primary")}
+          onClick={() => {
+            dispatch({ t: ask === "sell" ? "sellProduct" : "shutDown", id: p.id });
+            setAsk("");
+          }}
+        >
+          {ask === "sell" ? tr("Put it up for sale") : tr("Shut it down")}
+        </button>
+        <button className="btn sm ghost" onClick={() => setAsk("")}>
+          {tr("Cancel")}
+        </button>
+      </div>
+    );
+  return (
+    <div className="row" style={{ gap: 4 }}>
+      {p.stage !== "dev" && (
+        <button className="btn sm ghost" onClick={() => setAsk("sell")}>
+          {tr("Sell…")}
+        </button>
+      )}
+      <button className="btn sm ghost" onClick={() => setAsk("shut")}>
+        {p.stage === "dev" ? tr("Cancel…") : tr("Shut down…")}
+      </button>
+    </div>
+  );
 }
 
 /** [M106] Reliability: availability, incidents, MTTR/MTBF, the SLA you promise and its error budget. */
 function Reliability({ s, p }: { s: GameState; p: Product }) {
-  const inc = p.incidents ?? [], slo = sloOf(p), eb = errorBudget(s, p), b2b = CATS[p.cat].b2b;
-  const a30 = availability(s, p, 30), a365 = availability(s, p, 365), mttr = inc.length ? inc.reduce((x, i) => x + i.h, 0) / inc.length : null, mtbf = mtbfDays(p), cover = opsCover(p);
+  const inc = p.incidents ?? [],
+    slo = sloOf(p),
+    eb = errorBudget(s, p),
+    b2b = CATS[p.cat].b2b;
+  const a30 = availability(s, p, 30),
+    a365 = availability(s, p, 365),
+    mttr = inc.length ? inc.reduce((x, i) => x + i.h, 0) / inc.length : null,
+    mtbf = mtbfDays(p),
+    cover = opsCover(p);
   const nines = (a: number) => `${(a * 100).toFixed(a > 0.999 ? 3 : 2)}%`;
   const platform = s.teams.find((t) => t.duties?.includes("ops"));
-  return <div className="card stack" style={{ gap: 8, gridColumn: "1 / -1" }}>
-    <div className="cardh"><h3>{tr("Reliability")}</h3><span className="mute small">{tr("{{length}} incident{{v1}} recorded", { length: inc.length, v1: inc.length === 1 ? "" : "s" })}</span></div>
-    <div className="kpis">
-      <Kpi l={tr("Uptime, 30 days")} v={nines(a30)} c={slo && a30 < slo ? "var(--bad)" : "var(--good)"} sub={slo ? tr("promise {{v0}}", { v0: sloL(slo) }) : tr("no SLA")} />
-      <Kpi l={tr("Uptime, 12 months")} v={nines(a365)} sub={tr("{{v0}} down", { v0: fmtH(downHours(s, p, 365)) })} />
-      <Kpi l={tr("Time to restore (MTTR)")} v={mttr != null ? fmtH(mttr) : "—"} sub={tr("typical now ≈ {{v0}}", { v0: fmtH(mttrMedian(p)) })} />
-      <Kpi l={tr("Between incidents (MTBF)")} v={mtbf != null ? `${Math.round(mtbf)} days` : "—"} sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })} />
-      <Kpi l={tr("On-call coverage")} v={`${Math.round(cover * 100)}%`} c={cover < 0.3 ? "var(--bad)" : cover < 0.7 ? "var(--warn)" : "var(--good)"} sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: opsEffort(p).toFixed(2), v1: opsNeedEffort(p).toFixed(2) })} />
+  return (
+    <div className="card stack" style={{ gap: 8, gridColumn: "1 / -1" }}>
+      <div className="cardh">
+        <h3>{tr("Reliability")}</h3>
+        <span className="mute small">
+          {tr("{{length}} incident{{v1}} recorded", { length: inc.length, v1: inc.length === 1 ? "" : "s" })}
+        </span>
+      </div>
+      <div className="kpis">
+        <Kpi
+          l={tr("Uptime, 30 days")}
+          v={nines(a30)}
+          c={slo && a30 < slo ? "var(--bad)" : "var(--good)"}
+          sub={slo ? tr("promise {{v0}}", { v0: sloL(slo) }) : tr("no SLA")}
+        />
+        <Kpi l={tr("Uptime, 12 months")} v={nines(a365)} sub={tr("{{v0}} down", { v0: fmtH(downHours(s, p, 365)) })} />
+        <Kpi
+          l={tr("Time to restore (MTTR)")}
+          v={mttr != null ? fmtH(mttr) : "—"}
+          sub={tr("typical now ≈ {{v0}}", { v0: fmtH(mttrMedian(p)) })}
+        />
+        <Kpi
+          l={tr("Between incidents (MTBF)")}
+          v={mtbf != null ? `${Math.round(mtbf)} days` : "—"}
+          sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })}
+        />
+        <Kpi
+          l={tr("On-call coverage")}
+          v={`${Math.round(cover * 100)}%`}
+          c={cover < 0.3 ? "var(--bad)" : cover < 0.7 ? "var(--warn)" : "var(--good)"}
+          sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: opsEffort(p).toFixed(2), v1: opsNeedEffort(p).toFixed(2) })}
+        />
+      </div>
+      {(() => {
+        const on = [
+          ...new Map(
+            peopleOn(s, { kind: "product", id: p.id })
+              .filter((x) => x.a.task === "Run" || x.a.detail?.kind === "ops")
+              .map((x) => [x.p.id, x.p]),
+          ).values(),
+        ];
+        return (
+          <div className="small mute">
+            {tr(
+              "On call today: {{v0}}{{v1}}. Coverage is the ops effort on this product (averaged over working days; new hires ramp up over their first weeks) against what an on-call rota needs at {{v2}} users.",
+              {
+                v0: on.length ? on.map((x) => x.name.split(" ")[0]).join(", ") : "nobody",
+                v1: platform ? tr(" · {{name}} covers ops", { name: platform.name }) : "",
+                v2: Math.round(p.users).toLocaleString(),
+              },
+            )}
+          </div>
+        );
+      })()}
+      {opsNeed(s, p) && (
+        <div className="alert warn">
+          <div style={{ width: "100%" }}>
+            <div className="row between">
+              <b>{tr("Needs operations")}</b>
+              <button
+                className="btn sm primary"
+                onClick={() => {
+                  sessionStorage.setItem("sf.jobpos", "ops");
+                  openDeep("team", { team: "hiring" });
+                }}
+              >
+                {tr("Hire an ops engineer")}
+              </button>
+            </div>
+            <p style={{ margin: 0 }}>{opsNeed(s, p)}.</p>
+          </div>
+        </div>
+      )}
+      {eb && (
+        <div className="stack" style={{ gap: 3 }}>
+          <div className="row between small">
+            <span>
+              {tr("Error budget this month:")} <b>{fmtH(Math.max(0, eb.left))}</b> {tr("left of {{v0}}", { v0: fmtH(eb.budget) })}
+            </span>
+            <span className={eb.left < 0 ? "bad" : "mute"}>
+              {eb.left < 0
+                ? tr("spent: credits are likely, ship carefully")
+                : tr("{{v0}}% used", { v0: Math.round((eb.used / eb.budget) * 100) })}
+            </span>
+          </div>
+          <div className="pbar">
+            <i
+              style={{
+                width: `${Math.min(100, (eb.used / eb.budget) * 100)}%`,
+                background: eb.left < 0 ? "var(--bad)" : eb.used / eb.budget > 0.7 ? "var(--warn)" : "var(--good)",
+              }}
+            />
+          </div>
+        </div>
+      )}
+      <div className="row small" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+        <span className="mute">{tr("Uptime you promise customers (SLA):")}</span>
+        <div className="seg" role="group" aria-label={tr("SLA")}>
+          {SLOS.map((v) => (
+            <button key={v} aria-pressed={slo === v} onClick={() => dispatch({ t: "slo", id: p.id, v })}>
+              {sloL(v)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="dim tiny" style={{ margin: 0 }}>
+        {tr(
+          "{{v0}} Outages come more often with load, tech debt and fresh releases; ops people on call cut the time to restore from hours to minutes. A Platform team (Team → Teams, Responsible for: Ops) covers every product.",
+          {
+            v0: b2b
+              ? tr(
+                  "Businesses buy promises: a higher SLA closes more paid deals (+8% conversion per step; none at all costs 10%). Miss it in a month and customers get service credits: 10% of that month's revenue, 25% under 99%, 50% under 95%.",
+                )
+              : tr(
+                  "Consumers don't read SLAs: a promise here only sets your error budget. What they notice are the outages: angry reviews and some leave, more the longer it's down.",
+                ),
+          },
+        )}
+      </p>
+      {inc.length > 0 && (
+        <SortableTable className="table small">
+          <thead>
+            <tr>
+              <th>{tr("When")}</th>
+              <th>{tr("Down for")}</th>
+              <th>{tr("Cause")}</th>
+              <th className="r">{tr("Users hit")}</th>
+              <th className="r">{tr("Credits")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {inc
+              .slice()
+              .reverse()
+              .slice(0, 8)
+              .map((i, k) => (
+                <tr key={k}>
+                  <td data-sort={i.d} className="num dim">
+                    {shortDate(s, i.d)} {year(s, i.d)}
+                  </td>
+                  <td data-sort={i.h} className={i.h >= 4 ? "bad" : ""}>
+                    {fmtH(i.h)}
+                  </td>
+                  <td>{i.cause}</td>
+                  <td data-sort={i.users} className="r num">
+                    {i.users.toLocaleString()}
+                  </td>
+                  <td className="r num">{i.credit ? fmt$(i.credit) : "—"}</td>
+                </tr>
+              ))}
+          </tbody>
+        </SortableTable>
+      )}
     </div>
-    {(() => { const on = [...new Map(peopleOn(s, { kind: "product", id: p.id }).filter((x) => x.a.task === "Run" || x.a.detail?.kind === "ops").map((x) => [x.p.id, x.p])).values()];
-      return <div className="small mute">{tr("On call today: {{v0}}{{v1}}. Coverage is the ops effort on this product (averaged over working days; new hires ramp up over their first weeks) against what an on-call rota needs at {{v2}} users.", { v0: on.length ? on.map((x) => x.name.split(" ")[0]).join(", ") : "nobody", v1: platform ? tr(" · {{name}} covers ops", { name: platform.name }) : "", v2: Math.round(p.users).toLocaleString() })}</div>; })()}
-    {opsNeed(s, p) && <div className="alert warn"><div style={{ width: "100%" }}><div className="row between"><b>{tr("Needs operations")}</b><button className="btn sm primary" onClick={() => { sessionStorage.setItem("sf.jobpos", "ops"); openDeep("team", { team: "hiring" }); }}>{tr("Hire an ops engineer")}</button></div><p style={{ margin: 0 }}>{opsNeed(s, p)}.</p></div></div>}
-    {eb && <div className="stack" style={{ gap: 3 }}><div className="row between small"><span>{tr("Error budget this month:")}{" "}<b>{fmtH(Math.max(0, eb.left))}</b> {" "}{tr("left of {{v0}}", { v0: fmtH(eb.budget) })}</span><span className={eb.left < 0 ? "bad" : "mute"}>{eb.left < 0 ? tr("spent: credits are likely, ship carefully") : tr("{{v0}}% used", { v0: Math.round((eb.used / eb.budget) * 100) })}</span></div>
-      <div className="pbar"><i style={{ width: `${Math.min(100, (eb.used / eb.budget) * 100)}%`, background: eb.left < 0 ? "var(--bad)" : eb.used / eb.budget > 0.7 ? "var(--warn)" : "var(--good)" }} /></div></div>}
-    <div className="row small" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}><span className="mute">{tr("Uptime you promise customers (SLA):")}</span>
-      <div className="seg" role="group" aria-label={tr("SLA")}>{SLOS.map((v) => <button key={v} aria-pressed={slo === v} onClick={() => dispatch({ t: "slo", id: p.id, v })}>{sloL(v)}</button>)}</div></div>
-    <p className="dim tiny" style={{ margin: 0 }}>{tr("{{v0}} Outages come more often with load, tech debt and fresh releases; ops people on call cut the time to restore from hours to minutes. A Platform team (Team → Teams, Responsible for: Ops) covers every product.", { v0: b2b ? tr("Businesses buy promises: a higher SLA closes more paid deals (+8% conversion per step; none at all costs 10%). Miss it in a month and customers get service credits: 10% of that month's revenue, 25% under 99%, 50% under 95%.") : tr("Consumers don't read SLAs: a promise here only sets your error budget. What they notice are the outages: angry reviews and some leave, more the longer it's down.") })}</p>
-    {inc.length > 0 && <SortableTable className="table small"><thead><tr><th>{tr("When")}</th><th>{tr("Down for")}</th><th>{tr("Cause")}</th><th className="r">{tr("Users hit")}</th><th className="r">{tr("Credits")}</th></tr></thead>
-      <tbody>{inc.slice().reverse().slice(0, 8).map((i, k) => <tr key={k}><td data-sort={i.d} className="num dim">{shortDate(s, i.d)} {year(s, i.d)}</td><td data-sort={i.h} className={i.h >= 4 ? "bad" : ""}>{fmtH(i.h)}</td><td>{i.cause}</td><td data-sort={i.users} className="r num">{i.users.toLocaleString()}</td><td className="r num">{i.credit ? fmt$(i.credit) : "—"}</td></tr>)}</tbody></SortableTable>}
-  </div>;
+  );
 }

@@ -21,15 +21,17 @@ export const COLORS = ["#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#
 const PTS: Record<string, number> = { Design: 4, Backend: 8, Frontend: 6, Mobile: 8, QA: 3, Ops: 2 };
 const KANO_HALF = 540;
 export const THETA = 0.12; // share of waiting customers who give up each day // days until a feature's delight halves
-const stageName = (p: Product) => p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live");
-export const stageLabel = (p: Product) => p.frozen != null ? tr("{{stage}} · frozen", { stage: stageName(p) }) : stageName(p);
+const stageName = (p: Product) => (p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live"));
+export const stageLabel = (p: Product) => (p.frozen != null ? tr("{{stage}} · frozen", { stage: stageName(p) }) : stageName(p));
 /** Roles that keep working on a frozen product (it stays live; only development stops). */
 export const FROZEN_KEEP = ["ops", "support", "sales", "marketing"];
-export const verStr = (p: Product) => (p.stage === "dev" ? "in dev" : `${p.ver[0]}.${p.ver[1]}${p.ver[2] ? "." + p.ver[2] : ""}${p.stage === "beta" ? " beta" : ""}`);
+export const verStr = (p: Product) =>
+  p.stage === "dev" ? "in dev" : `${p.ver[0]}.${p.ver[1]}${p.ver[2] ? "." + p.ver[2] : ""}${p.stage === "beta" ? " beta" : ""}`;
 export const stackOpt = (g: StackGroup, v: string | null) => (v ? STACKS[g].find((o) => o.v === v) : undefined);
 
 /** [M29] hype cycle: H(t) = A·N(t; t_peak, sd) + B·σ(k(t − t₀)); factor h = 0.5 + H/100. */
-export const hypeAt = ([A, tp, sd, B, k, t0]: number[], t: number) => A * Math.exp(-((t - tp) ** 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
+export const hypeAt = ([A, tp, sd, B, k, t0]: number[], t: number) =>
+  A * Math.exp(-((t - tp) ** 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
 export const hypeFactor = (s: GameState, cat: CategoryId) => 0.5 + hypeAt(CATS[cat].hype, yearFrac(s)) / 100;
 
 export function makeTasks(s: GameState, p: Product, f: Feature): Task[] {
@@ -42,7 +44,8 @@ export function makeTasks(s: GameState, p: Product, f: Feature): Task[] {
   const size = f.origin === "mvp" ? 1.2 : f.origin === "request" ? 0.9 : 1;
   return kinds.map((k) => {
     const total = Math.max(1.5, Math.round(r.gauss(PTS[k] * size, PTS[k] * 0.2) * 2) / 2);
-    const g: StackGroup | null = k === "Backend" ? "backend" : k === "Frontend" ? "frontend" : k === "Mobile" ? "client" : k === "Ops" ? "host" : null;
+    const g: StackGroup | null =
+      k === "Backend" ? "backend" : k === "Frontend" ? "frontend" : k === "Mobile" ? "client" : k === "Ops" ? "host" : null;
     return { id: uid(s, "t"), kind: k as Task["kind"], tech: g ? p.tech[g] : null, total, done: 0, who: [] };
   });
 }
@@ -52,24 +55,62 @@ export function stackQuality(stack: Product["stack"]): number {
   return Math.round(ch.reduce((a, o) => a + (o!.pf + o!.rl) * 5, 0) / Math.max(1, ch.length));
 }
 
-export function createProduct(s: GameState, o: { name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[] }): Product {
-  const skill = (g: StackGroup) => { const x = stackOpt(g, o.stack[g]); return x && x.v !== "none" ? x.skill : null; };
+export function createProduct(
+  s: GameState,
+  o: { name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[] },
+): Product {
+  const skill = (g: StackGroup) => {
+    const x = stackOpt(g, o.stack[g]);
+    return x && x.v !== "none" ? x.skill : null;
+  };
   const tech = { backend: skill("backend"), frontend: skill("frontend"), client: skill("client"), db: skill("db"), host: skill("host") };
   const cost = (Object.keys(o.stack) as StackGroup[]).reduce((a, g) => a + (stackOpt(g, o.stack[g])?.cost || 0), 0);
   const m = MODELS[o.model];
   const cat = CATS[o.cat];
   const p: Product = {
-    id: uid(s, "p"), name: o.name, cat: o.cat, model: o.model, price: m.price * (cat.b2b && o.model !== "ads" ? 1.5 : 1), conv: m.conv, color: COLORS[s.products.length % COLORS.length],
-    stack: o.stack, tech, stage: "dev", created: s.day, ver: [0, 1, 0],
+    id: uid(s, "p"),
+    name: o.name,
+    cat: o.cat,
+    model: o.model,
+    price: m.price * (cat.b2b && o.model !== "ads" ? 1.5 : 1),
+    conv: m.conv,
+    color: COLORS[s.products.length % COLORS.length],
+    stack: o.stack,
+    tech,
+    stage: "dev",
+    created: s.day,
+    ver: [0, 1, 0],
     features: [
       ...o.features.map((n, i): Feature => ({ id: uid(s, "ft"), name: n, status: i ? "todo" : "wip", origin: "mvp", votes: 0 })),
-      ...cat.features.filter((n) => !o.features.includes(n)).map((n): Feature => ({ id: uid(s, "ft"), name: n, status: "todo", origin: "category", votes: 0 })),
+      ...cat.features
+        .filter((n) => !o.features.includes(n))
+        .map((n): Feature => ({ id: uid(s, "ft"), name: n, status: "todo", origin: "category", votes: 0 })),
     ],
-    tasks: null, priorities: { features: 0.7, bugs: 0.5, debt: 0.2 }, autoPick: true,
-    users: 0, paying: 0, mrr: 0, revenue: 0, bugs: 0, latent: 0, debt: 0, stackQuality: stackQuality(o.stack),
-    rating: 0, votes: 0, rsum: 0, ratingNow: 0, uptime: 1, outageDays: 0,
-    gtm: { marketing: 0, sales: 0, support: 0, ops: 0 }, fx: { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 },
-    hostBase: Math.max(150, cost * 120), bugsFixed: 0, lastNews: -99, deals: 0, bonusMrr: 0, hist: [],
+    tasks: null,
+    priorities: { features: 0.7, bugs: 0.5, debt: 0.2 },
+    autoPick: true,
+    users: 0,
+    paying: 0,
+    mrr: 0,
+    revenue: 0,
+    bugs: 0,
+    latent: 0,
+    debt: 0,
+    stackQuality: stackQuality(o.stack),
+    rating: 0,
+    votes: 0,
+    rsum: 0,
+    ratingNow: 0,
+    uptime: 1,
+    outageDays: 0,
+    gtm: { marketing: 0, sales: 0, support: 0, ops: 0 },
+    fx: { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 },
+    hostBase: Math.max(150, cost * 120),
+    bugsFixed: 0,
+    lastNews: -99,
+    deals: 0,
+    bonusMrr: 0,
+    hist: [],
   };
   p.tasks = makeTasks(s, p, p.features[0]);
   s.products.push(p);
@@ -79,7 +120,8 @@ export function createProduct(s: GameState, o: { name: string; cat: CategoryId; 
 export const mvpDone = (p: Product) => p.features.filter((f) => f.origin === "mvp").every((f) => f.status === "done");
 export const featurePct = (p: Product) => {
   if (!p.tasks) return 0;
-  const T = p.tasks.reduce((a, t) => a + t.total, 0), D = p.tasks.reduce((a, t) => a + t.done, 0);
+  const T = p.tasks.reduce((a, t) => a + t.total, 0),
+    D = p.tasks.reduce((a, t) => a + t.done, 0);
   return T ? (100 * D) / T : 0;
 };
 
@@ -98,10 +140,19 @@ export function startFeature(s: GameState, p: Product, f: Feature) {
 }
 
 function shipFeature(s: GameState, p: Product, pts: number) {
-  for (const x of s.people) if (x.activities.some((a) => a.target?.kind === "product" && a.target.id === p.id && a.task && !["Bugfix", "Refactor", "Run"].includes(a.task))) x.rec["Features shipped"] = (x.rec["Features shipped"] || 0) + 1;
+  for (const x of s.people)
+    if (
+      x.activities.some(
+        (a) => a.target?.kind === "product" && a.target.id === p.id && a.task && !["Bugfix", "Refactor", "Run"].includes(a.task),
+      )
+    )
+      x.rec["Features shipped"] = (x.rec["Features shipped"] || 0) + 1;
   const r = rng(s);
   const f = p.features.find((x) => x.status === "wip");
-  if (!f) { p.tasks = null; return; }
+  if (!f) {
+    p.tasks = null;
+    return;
+  }
   f.status = "done";
   f.shipped = s.day;
   const qaShare = (p.tasks || []).filter((t) => t.kind === "QA").reduce((a, t) => a + t.total, 0) / Math.max(1, pts);
@@ -122,8 +173,21 @@ function shipFeature(s: GameState, p: Product, pts: number) {
     p.rsum = 3.5 * 20;
     p.votes = 20;
     p.rating = 3.5;
-    feed(s, "good", feedMsg("{{name}} is in public beta", { name: p.name }), feedMsg("The MVP is done. Early users are trying it for free. Launch 1.0 from the Products screen when you're ready to charge."));
-  } else feed(s, "good", `${p.name} shipped ${f.name}`, p.stage === "dev" ? feedMsg("One step closer to the beta.") : feedMsg("Now {{v0}}. Users notice new features; tech debt rose a little.", { v0: verStr(p) }));
+    feed(
+      s,
+      "good",
+      feedMsg("{{name}} is in public beta", { name: p.name }),
+      feedMsg("The MVP is done. Early users are trying it for free. Launch 1.0 from the Products screen when you're ready to charge."),
+    );
+  } else
+    feed(
+      s,
+      "good",
+      `${p.name} shipped ${f.name}`,
+      p.stage === "dev"
+        ? feedMsg("One step closer to the beta.")
+        : feedMsg("Now {{v0}}. Users notice new features; tech debt rose a little.", { v0: verStr(p) }),
+    );
   const nx = nextFeature(p);
   if (nx) startFeature(s, p, nx);
   else p.tasks = null;
@@ -136,25 +200,53 @@ export function launch(s: GameState, p: Product) {
   p.ver = [1, 0, 0];
   p.users = Math.round(p.users * 1.3);
   repAdd(s, 2, `Launched ${p.name} 1.0`);
-  feed(s, "good", feedMsg("{{name}} 1.0 is live", { name: p.name }), feedMsg("Paying users from today. {{note}}", { note: MODELS[p.model].note }));
+  feed(
+    s,
+    "good",
+    feedMsg("{{name}} 1.0 is live", { name: p.name }),
+    feedMsg("Paying users from today. {{note}}", { note: MODELS[p.model].note }),
+  );
   pressReview(s, p);
 }
 
 /** Review outlets by era (fictional). */
-const OUTLETS: [number, string][] = [[1990, "PC Semana magazine"], [1998, "Byte Ibérica"], [2004, "the Bitácora Tech blog"], [2008, "Startup Digest"], [2012, "the Frontpage newsletter"], [2018, "the Stack Weekly podcast"]];
+const OUTLETS: [number, string][] = [
+  [1990, "PC Semana magazine"],
+  [1998, "Byte Ibérica"],
+  [2004, "the Bitácora Tech blog"],
+  [2008, "Startup Digest"],
+  [2012, "the Frontpage newsletter"],
+  [2018, "the Stack Weekly podcast"],
+];
 /** [M53] Reviews and sales (Chevalier & Mayzlin 2006): a review's score shifts new-user arrivals for about a month,
  * boost = (score − 5.5) × 0.12 on the Bass innovation rate, decaying over 30 days. Bad reviews also dent the rating. */
 export function pressReview(s: GameState, p: Product) {
-  const r = rng(s), yr = year(s);
+  const r = rng(s),
+    yr = year(s);
   const outlets = OUTLETS.filter(([y]) => y <= yr).map((o) => o[1]);
   const outlet = r.pick(outlets.slice(-3));
   const value = deliveredValue(s, p) / Math.max(1, expectedFeatures(s, p));
   const score = clamp(Math.round((2 * ratingNow(s, p).r + 2.5 * Math.min(1.3, value) + r.gauss(0, 0.9)) * 10) / 10, 1, 10);
-  const quote = score >= 8 ? "A must-try. Polished, fast and genuinely useful." : score >= 6.5 ? "Solid, with a few rough edges." : score >= 5 ? "Promising, but not there yet." : "Buggy and thin. Wait for the next version.";
+  const quote =
+    score >= 8
+      ? "A must-try. Polished, fast and genuinely useful."
+      : score >= 6.5
+        ? "Solid, with a few rough edges."
+        : score >= 5
+          ? "Promising, but not there yet."
+          : "Buggy and thin. Wait for the next version.";
   p.press = { day: s.day, outlet, score, boost: (score - 5.5) * 0.12, quote };
-  if (score < 5) { p.rsum += 2 * 10; p.votes += 10; } // a few angry one-star readers
+  if (score < 5) {
+    p.rsum += 2 * 10;
+    p.votes += 10;
+  } // a few angry one-star readers
   repAdd(s, (score - 6) * 0.8, `${outlet} gave ${p.name} ${score}/10`);
-  feed(s, score >= 6.5 ? "good" : score < 5 ? "bad" : "", feedMsg("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }), `“${quote}”`);
+  feed(
+    s,
+    score >= 6.5 ? "good" : score < 5 ? "bad" : "",
+    feedMsg("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }),
+    `“${quote}”`,
+  );
 }
 export const pressBoost = (s: GameState, p: Product) => (p.press ? 1 + p.press.boost * Math.max(0, 1 - (s.day - p.press.day) / 30) : 1);
 
@@ -166,7 +258,9 @@ export function expectedFeatures(s: GameState, p: Product): number {
 }
 /** Delivered value: each shipped feature is worth 1, plus fading delight (Kano). */
 export function deliveredValue(s: GameState, p: Product): number {
-  return p.features.filter((f) => f.status === "done").reduce((a, f) => a + 1 + 0.8 * kanoDelight(s.day - (f.shipped ?? s.day), KANO_HALF), 0);
+  return p.features
+    .filter((f) => f.status === "done")
+    .reduce((a, f) => a + 1 + 0.8 * kanoDelight(s.day - (f.shipped ?? s.day), KANO_HALF), 0);
 }
 /** Instant rating r̂ from value vs expectations, code quality, bug density, support wait and outages. */
 export function ratingNow(s: GameState, p: Product) {
@@ -179,9 +273,15 @@ export function ratingNow(s: GameState, p: Product) {
 }
 /** The rating's drivers, each as stars gained or lost: today's review score minus the score without that term. */
 export function ratingParts(s: GameState, p: Product) {
-  const n = ratingNow(s, p), R = (x: number) => 1 + 4 * logistic(x, 1, -0.4);
+  const n = ratingNow(s, p),
+    R = (x: number) => 1 + 4 * logistic(x, 1, -0.4);
   const terms: [key: "features" | "quality" | "bugs" | "support" | "outages", v: number][] = [
-    ["features", 0.35 * n.gap], ["quality", 0.04 * (n.quality - 55)], ["bugs", -0.12 * n.density], ["support", -1.2 * n.waitPen], ["outages", p.outageDays > 0 ? -1.5 : 0]];
+    ["features", 0.35 * n.gap],
+    ["quality", 0.04 * (n.quality - 55)],
+    ["bugs", -0.12 * n.density],
+    ["support", -1.2 * n.waitPen],
+    ["outages", p.outageDays > 0 ? -1.5 : 0],
+  ];
   const x = terms.reduce((a, [, v]) => a + v, 0);
   return { now: n.r, n, parts: terms.map(([k, v]) => ({ k, stars: R(x) - R(x - v) })) };
 }
@@ -192,7 +292,12 @@ export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);
 export function productDay(s: GameState, p: Product) {
   if (p.stage !== "dev" && !(s.rivals ?? []).some((x) => x.cat === p.cat)) seedRivals(s, p.cat);
   const r = rng(s);
-  if (p.tasks && p.tasks.every((t) => t.done >= t.total)) shipFeature(s, p, p.tasks.reduce((a, t) => a + t.total, 0));
+  if (p.tasks && p.tasks.every((t) => t.done >= t.total))
+    shipFeature(
+      s,
+      p,
+      p.tasks.reduce((a, t) => a + t.total, 0),
+    );
   if (!p.tasks) {
     const nx = nextFeature(p);
     if (nx) startFeature(s, p, nx);
@@ -209,25 +314,44 @@ export function productDay(s: GameState, p: Product) {
   const worked = s.people.some((x) => x.hours > 0);
   if (!p.gtmAvg && worked) p.gtmAvg = { marketing: p.gtm.marketing, sales: p.gtm.sales };
   const avg = p.gtmAvg ?? { marketing: p.gtm.marketing, sales: p.gtm.sales };
-  if (p.gtmAvg && worked) { avg.marketing += (p.gtm.marketing - avg.marketing) / 10; avg.sales += (p.gtm.sales - avg.sales) / 10; }
+  if (p.gtmAvg && worked) {
+    avg.marketing += (p.gtm.marketing - avg.marketing) / 10;
+    avg.sales += (p.gtm.sales - avg.sales) / 10;
+  }
   const pMul = 1 + adbudg(avg.marketing, 0, 4, 1.4, 0.6);
   const convMul = (1 + adbudg(avg.sales, 0, cat.b2b ? 1.5 : 0.4, 1.2, 0.8)) * slaSell(p);
   // [M27] support queue with abandonment (Erlang-A, Palm 1943): tickets arrive at λ, agents answer
   // up to μ a day, and waiting customers give up at rate θ. Wait time from Little's law: W = L/λ.
-  const lam = ticketRate(p), mu = p.gtm.support * TICKETS_PER_DAY;
+  const lam = ticketRate(p),
+    mu = p.gtm.support * TICKETS_PER_DAY;
   const served = Math.min(p.fx.backlog + lam, mu);
   const abandoned = (p.fx.backlog + lam - served) * THETA;
   p.fx.ans = (p.fx.ans ?? served) * (6 / 7) + served / 7; // answered per calendar day, a week's moving average
   p.fx.backlog = Math.max(0, p.fx.backlog + lam - served - abandoned);
   const W = p.fx.backlog / Math.max(0.1, lam);
-  const churnMul = 0.75 + 0.6 * (1 - Math.exp(-W / 5)) + Math.min(0.5, abandoned / Math.max(1, p.users) * 300);
-  p.fx.p = pMul * pressBoost(s, p); p.fx.conv = convMul; p.fx.churn = churnMul;
+  const churnMul = 0.75 + 0.6 * (1 - Math.exp(-W / 5)) + Math.min(0.5, (abandoned / Math.max(1, p.users)) * 300);
+  p.fx.p = pMul * pressBoost(s, p);
+  p.fx.conv = convMul;
+  p.fx.churn = churnMul;
   // unanswered customers complain in public
   if (W > 4 && lam > 0.5 && s.day - p.lastNews > 25 && r.chance(0.08)) {
     p.lastNews = s.day;
-    const q = r.pick(["“I've been waiting a week for an answer. Cancelling.”", "“Does anyone at this company read email?”", "“Great product, zero support.”", "“Reported a bug a month ago. Nothing.”"]);
+    const q = r.pick([
+      "“I've been waiting a week for an answer. Cancelling.”",
+      "“Does anyone at this company read email?”",
+      "“Great product, zero support.”",
+      "“Reported a bug a month ago. Nothing.”",
+    ]);
     repAdd(s, -0.5, `Public complaints about ${p.name} support`);
-    feed(s, "bad", feedMsg("Customers of {{name}} are complaining", { name: p.name }), feedMsg("{{q}} About {{v1}} tickets are unanswered (about {{v2}} days' wait). Churn is up and the rating is slipping. Hire support, or give someone time for it.", { q, v1: Math.round(p.fx.backlog), v2: Math.round(W) }));
+    feed(
+      s,
+      "bad",
+      feedMsg("Customers of {{name}} are complaining", { name: p.name }),
+      feedMsg(
+        "{{q}} About {{v1}} tickets are unanswered (about {{v2}} days' wait). Churn is up and the rating is slipping. Hire support, or give someone time for it.",
+        { q, v1: Math.round(p.fx.backlog), v2: Math.round(W) },
+      ),
+    );
   }
 
   // [M23] latent defects surface with usage (Goel–Okumoto)
@@ -250,10 +374,30 @@ export function productDay(s: GameState, p: Product) {
   const rMul = R < 3 ? 1 + (3 - R) * 0.5 : R > 4 ? 1 - 0.15 * (R - 4) : 1;
   const monthlyChurn = Math.min(0.9, cat.churn * churnMul * adChurn(p) * rMul + rp.churn);
   const lost = p.users * (1 - Math.pow(1 - monthlyChurn, 1 / 30));
-  { // [M102] the breakdown shown on the product: each cause's share of the leavers, users a month (30-day moving average)
-    const b = cat.churn, sup = b * (churnMul - 1), ad = b * churnMul * (adChurn(p) - 1), rt = b * churnMul * adChurn(p) * (rMul - 1), tot = Math.max(1e-9, b + sup + ad + rt + rp.churn), L = lost * 30;
-    const now = { gain: gain * 30, M, share: rp.mShare, hype: h, base: (L * b) / tot, support: (L * sup) / tot, ads: (L * ad) / tot, rating: (L * rt) / tot, rivals: (L * rp.churn) / tot };
-    const w = p.fx.why; p.fx.why = w ? Object.fromEntries(Object.entries(now).map(([k, v]) => [k, (w as Record<string, number>)[k] * (29 / 30) + v / 30])) as typeof now : now; }
+  {
+    // [M102] the breakdown shown on the product: each cause's share of the leavers, users a month (30-day moving average)
+    const b = cat.churn,
+      sup = b * (churnMul - 1),
+      ad = b * churnMul * (adChurn(p) - 1),
+      rt = b * churnMul * adChurn(p) * (rMul - 1),
+      tot = Math.max(1e-9, b + sup + ad + rt + rp.churn),
+      L = lost * 30;
+    const now = {
+      gain: gain * 30,
+      M,
+      share: rp.mShare,
+      hype: h,
+      base: (L * b) / tot,
+      support: (L * sup) / tot,
+      ads: (L * ad) / tot,
+      rating: (L * rt) / tot,
+      rivals: (L * rp.churn) / tot,
+    };
+    const w = p.fx.why;
+    p.fx.why = w
+      ? (Object.fromEntries(Object.entries(now).map(([k, v]) => [k, (w as Record<string, number>)[k] * (29 / 30) + v / 30])) as typeof now)
+      : now;
+  }
   p.users = Math.max(0, p.users + gain - lost);
 
   // [M8] rating: Bayesian average over recent reviews (votes decay with a 180-day half-life)
@@ -271,7 +415,15 @@ export function productDay(s: GameState, p: Product) {
     const existing = p.features.filter((f) => f.status === "todo");
     if (pool.length && r.chance(0.6)) {
       p.features.push({ id: uid(s, "ft"), name: r.pick(pool), status: "todo", origin: "request", votes: Math.round(5 + p.users * 0.01) });
-      if (p.features.filter((f) => f.origin === "request").length === 1) feed(s, "", feedMsg("Users of {{name}} want more", { name: p.name }), feedMsg("The first feature request came in. Requests pile up in the backlog; the most-wanted one is built next unless you choose."));
+      if (p.features.filter((f) => f.origin === "request").length === 1)
+        feed(
+          s,
+          "",
+          feedMsg("Users of {{name}} want more", { name: p.name }),
+          feedMsg(
+            "The first feature request came in. Requests pile up in the backlog; the most-wanted one is built next unless you choose.",
+          ),
+        );
     } else if (!pool.length && existing.length < 3) {
       // [M75] the list of obvious requests runs out, but users always want existing features better: a new version of one.
       // Diminishing returns (Lehman's laws of software evolution: continuing growth, at a declining rate): arrivals slow as versions pile up.
@@ -279,8 +431,15 @@ export function productDay(s: GameState, p: Product) {
       const ups = p.features.filter((f) => / \d+\.0$/.test(f.name)).length;
       const done = p.features.filter((f) => f.status === "done" && !existing.some((e) => base(e.name) === base(f.name)));
       if (done.length && r.chance(1 / (1 + ups / 6))) {
-        const b = base(r.pick(done).name), v = p.features.filter((f) => base(f.name) === b).length + 1;
-        p.features.push({ id: uid(s, "ft"), name: `${b} ${v}.0`, status: "todo", origin: "request", votes: Math.round(3 + p.users * 0.006) });
+        const b = base(r.pick(done).name),
+          v = p.features.filter((f) => base(f.name) === b).length + 1;
+        p.features.push({
+          id: uid(s, "ft"),
+          name: `${b} ${v}.0`,
+          status: "todo",
+          origin: "request",
+          votes: Math.round(3 + p.users * 0.006),
+        });
       }
     } else if (existing.length) r.pick(existing).votes += Math.round(3 + p.users * 0.005);
   }
@@ -297,13 +456,17 @@ export function productDay(s: GameState, p: Product) {
       const buyers = gain * p.conv * convMul * priceEffect(p);
       p.paying += buyers;
       p.mrr = 0;
-      if (buyers > 0) { const v = buyers * p.price; p.revenue += v; earn(s, "Licence sales|" + p.name, v, ""); }
+      if (buyers > 0) {
+        const v = buyers * p.price;
+        p.revenue += v;
+        earn(s, "Licence sales|" + p.name, v, "");
+      }
     } else {
       // customers convert and cancel over time: paying moves a tenth of the way to its target each day
       const target = p.users * p.conv * (p.model === "ads" ? 1 : convMul * priceEffect(p));
       p.paying = p.paying > 0 && p.gtmAvg ? p.paying + (target - p.paying) / 10 : p.gtmAvg ? target : p.paying || target;
       p.mrr = Math.round(p.paying * p.price + p.bonusMrr);
-      p.revenue += p.mrr * 12 / 365;
+      p.revenue += (p.mrr * 12) / 365;
     }
     // [M3] sales deals: enterprise contracts for B2B, sponsorships for consumer products
     // a full-time account executive closes ≈2 business deals a month (SMB SaaS; Bridge Group AE metrics), ≈1 sponsorship for consumer products
@@ -316,19 +479,36 @@ export function productDay(s: GameState, p: Product) {
         const seats = Math.round(r.lognormal(25, 0.6));
         p.bonusMrr += seats * p.price * 0.8;
         p.users += seats;
-        feed(s, "good", feedMsg("Sales closed a deal for {{name}}", { name: p.name }), feedMsg("{{seats}} seats at a 20% volume discount: +€{{v1}}/month.", { seats, v1: Math.round(seats * p.price * 0.8) }));
+        feed(
+          s,
+          "good",
+          feedMsg("Sales closed a deal for {{name}}", { name: p.name }),
+          feedMsg("{{seats}} seats at a 20% volume discount: +€{{v1}}/month.", { seats, v1: Math.round(seats * p.price * 0.8) }),
+        );
       } else {
         const v = Math.round(r.lognormal(1500, 0.5) * (1 + p.users / 50000));
         earn(s, "Sponsorships|" + p.name, v, "Sponsorship deal");
         feed(s, "good", feedMsg("Sales sold a sponsorship on {{name}}", { name: p.name }), feedMsg("A one-off {{v0}}.", { v0: fmt$(v) }));
       }
     }
-    p.bonusMrr *= 1 - cat.churn * churnMul / 30; // enterprise accounts churn too
+    p.bonusMrr *= 1 - (cat.churn * churnMul) / 30; // enterprise accounts churn too
   }
   if (s.day % 7 === 0) {
     const lamW = ticketRate(p);
-    p.hist.push({ d: s.day, users: Math.round(p.users), mrr: p.mrr, rating: p.rating, bugs: Math.round(p.bugs), paying: Math.round(p.paying), wait: lamW > 0 ? Math.round((p.fx.backlog / lamW) * 10) / 10 : 0,
-      debt: Math.round(p.debt * 10) / 10, churn: Math.round(cat.churn * p.fx.churn * 1000) / 10, tickets: Math.round(lamW * 10) / 10, mkt: Math.round((p.gtmAvg?.marketing ?? 0) * 100) / 100, sales: Math.round((p.gtmAvg?.sales ?? 0) * 100) / 100 });
+    p.hist.push({
+      d: s.day,
+      users: Math.round(p.users),
+      mrr: p.mrr,
+      rating: p.rating,
+      bugs: Math.round(p.bugs),
+      paying: Math.round(p.paying),
+      wait: lamW > 0 ? Math.round((p.fx.backlog / lamW) * 10) / 10 : 0,
+      debt: Math.round(p.debt * 10) / 10,
+      churn: Math.round(cat.churn * p.fx.churn * 1000) / 10,
+      tickets: Math.round(lamW * 10) / 10,
+      mkt: Math.round((p.gtmAvg?.marketing ?? 0) * 100) / 100,
+      sales: Math.round((p.gtmAvg?.sales ?? 0) * 100) / 100,
+    });
     if (p.hist.length > 520) p.hist.shift(); // ten years of weeks
   }
   p.users = clamp(p.users, 0, cat.M * 2);
@@ -336,13 +516,17 @@ export function productDay(s: GameState, p: Product) {
 
 /** The price the market expects for this model and category. */
 export const refPrice = (p: Product) => MODELS[p.model].price * (CATS[p.cat].b2b && p.model !== "ads" ? 1.5 : 1);
-export const priceEffect = (p: Product) => p.model === "ads" ? 1 : clamp(Math.pow(refPrice(p) / Math.max(0.1, p.price), CATS[p.cat].b2b ? ELASTICITY.b2b : ELASTICITY.consumer), 0, 3) * canPay(p);
+export const priceEffect = (p: Product) =>
+  p.model === "ads"
+    ? 1
+    : clamp(Math.pow(refPrice(p) / Math.max(0.1, p.price), CATS[p.cat].b2b ? ELASTICITY.b2b : ELASTICITY.consumer), 0, 3) * canPay(p);
 /** [#77] Reservation prices: each buyer's most they'd pay is log-normal, median WTP_MED × the reference price, spread
  * WTP_SD (Jedidi & Zhang 2002). The share who can pay at your price, relative to the reference price, at most 1: a
  * premium costs a few buyers, a price far above any budget loses them all, so revenue (price × buyers) stays bounded. */
-export const WTP_MED = 3, WTP_SD = 0.8;
+export const WTP_MED = 3,
+  WTP_SD = 0.8;
 const wtpShare = (ratio: number) => 1 - normCdf(Math.log(Math.max(1e-9, ratio) / WTP_MED) / WTP_SD);
-export const canPay = (p: Product) => p.model === "ads" ? 1 : Math.min(1, wtpShare(p.price / refPrice(p)) / wtpShare(1));
+export const canPay = (p: Product) => (p.model === "ads" ? 1 : Math.min(1, wtpShare(p.price / refPrice(p)) / wtpShare(1)));
 /** [#77] The highest price the engine accepts: far past where anyone buys. */
 export const maxPrice = (p: Product) => refPrice(p) * 1000;
 /** Ad load: charging more per user means more ads, and more churn, each extra ad hurting more than the last:
@@ -352,5 +536,22 @@ export const AD_K = 0.8;
 export const adChurn = (p: Product) => (p.model === "ads" ? clamp(Math.exp(AD_K * (p.price / refPrice(p) - 1)), 0.6, 8) : 1);
 /** The ad rate that earns the most from each user over their stay. */
 export const bestAdRate = (p: Product) => Math.round((refPrice(p) / AD_K) * 100) / 100;
-export const NAME_A = ["Nimbus", "Kite", "Ember", "Lumen", "Atlas", "Pulse", "Orbit", "Forge", "Drift", "Beacon", "Quill", "Vault", "Harbor", "Sprout", "Tandem", "Relay"];
+export const NAME_A = [
+  "Nimbus",
+  "Kite",
+  "Ember",
+  "Lumen",
+  "Atlas",
+  "Pulse",
+  "Orbit",
+  "Forge",
+  "Drift",
+  "Beacon",
+  "Quill",
+  "Vault",
+  "Harbor",
+  "Sprout",
+  "Tandem",
+  "Relay",
+];
 export const NAME_B = ["", "ly", "io", "Hub", "Kit", "Flow", "Desk", "Base", "Works"];

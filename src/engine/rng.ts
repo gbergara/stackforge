@@ -25,7 +25,6 @@ export class Rng {
       const sm = splitmix32(seedOrState);
       this.s = [sm(), sm(), sm(), sm()];
     } else this.s = seedOrState; // shares the array: the game state's rng field stays in sync
-
   }
   /** Uniform in [0, 1). */
   next(): number {

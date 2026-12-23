@@ -32,7 +32,23 @@ it("distinguishes product progress, relevant founder skills and repeat work duri
   founder.techs = [product.tech.backend!];
   const experienced = odds();
   expect(experienced).toBeGreaterThan(live);
-  s.clients.test = { name: "Test", type: "test", big: false, gigs: 1, paid: 100, days: 1, onTime: 1, late: 0, latePay: 0, sat: 1, since: 0, last: 0, lastOffer: 0, asked: 0, courted: 0 };
+  s.clients.test = {
+    name: "Test",
+    type: "test",
+    big: false,
+    gigs: 1,
+    paid: 100,
+    days: 1,
+    onTime: 1,
+    late: 0,
+    latePay: 0,
+    sat: 1,
+    since: 0,
+    last: 0,
+    lastOffer: 0,
+    asked: 0,
+    courted: 0,
+  };
   expect(odds()).toBe(experienced);
   s.clients.test.gigs++;
   expect(odds()).toBeGreaterThan(experienced);

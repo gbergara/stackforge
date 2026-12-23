@@ -8,11 +8,18 @@ import { setLang } from "../../i18n/core";
 import { Where } from "./JobMarket";
 
 // [#63] "home" is wherever you start, not Spain.
-afterEach(() => { setLang("en"); });
+afterEach(() => {
+  setLang("en");
+});
 const cost = (city: string) => hireCost(newGame(7, city), "backend", 1, (_cc, emp) => (emp ? 0.3 : 0));
 
-it.each([["lis", "PT", "Portugal"], ["bcn", "ES", "Spain"]] as const)("treats the home country as home when starting in %s", (city, home, name) => {
-  const list = cost(city), mine = list.find((x) => x.cc === home)!, other = list.find((x) => x.cc === (home === "ES" ? "PT" : "ES"))!;
+it.each([
+  ["lis", "PT", "Portugal"],
+  ["bcn", "ES", "Spain"],
+] as const)("treats the home country as home when starting in %s", (city, home, name) => {
+  const list = cost(city),
+    mine = list.find((x) => x.cc === home)!,
+    other = list.find((x) => x.cc === (home === "ES" ? "PT" : "ES"))!;
   expect(mine).toMatchObject({ how: "employee", ss: 0.3 });
   expect(other).toMatchObject({ how: "remote contractor", ss: 0 });
   const html = renderToStaticMarkup(createElement(Where, { s: newGame(7, city) }));

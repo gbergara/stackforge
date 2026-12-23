@@ -16,7 +16,9 @@ function company(s: GameState, cash = 900000) {
   act(s, { t: "cowork" });
   act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
 }
-const at = (s: GameState, y: number) => { s.day = Math.round((Date.UTC(y, 0, 1) - new Date(s.start).getTime()) / 864e5); };
+const at = (s: GameState, y: number) => {
+  s.day = Math.round((Date.UTC(y, 0, 1) - new Date(s.start).getTime()) / 864e5);
+};
 
 describe("[#18] who may work where", () => {
   const s = newGame(7);
@@ -85,71 +87,113 @@ describe("[#18] who may work where", () => {
 
 describe("[#18] hires and moves wait for their permit", () => {
   it("an on-site hire from outside the EU joins when the permit is granted; the fee is paid up front", () => {
-    const s = newGame(31, "bcn", undefined, 2005); company(s); at(s, 2005);
+    const s = newGame(31, "bcn", undefined, 2005);
+    company(s);
+    at(s, 2005);
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
-    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "IN"; a.name = "Ravi Kumar"; j.apps.push(a);
+    const j = s.jobs[s.jobs.length - 1],
+      a = genApp(s, j);
+    a.cc = "IN";
+    a.name = "Ravi Kumar";
+    j.apps.push(a);
     expect(hireNeed(s, a, "backend", 4000, "onsite", "ES")).not.toBeNull();
     expect(hireNeed(s, a, "backend", 4000, "remote", "ES")).toBeNull();
-    const n = s.people.length, cash = s.cash;
+    const n = s.people.length,
+      cash = s.cash;
     let msg = "";
     for (let i = 0; i < 20 && !s.permits?.length; i++) msg = act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 }) || msg;
     expect(s.permits).toHaveLength(1);
     expect(msg).toMatch(/need a/);
     expect(s.people.length).toBe(n);
     expect(cash - s.cash).toBeGreaterThanOrEqual(190);
-    const pm = s.permits![0]; pm.refuse = 0;
+    const pm = s.permits![0];
+    pm.refuse = 0;
     while (s.day < pm.ready) tick(s);
     expect(s.permits).toHaveLength(0);
     expect(s.people.some((p) => p.name === "Ravi Kumar")).toBe(true);
   });
   it("a refused permit means they don't join, and the news says why", () => {
-    const s = newGame(32, "bcn", undefined, 2005); company(s); at(s, 2005);
+    const s = newGame(32, "bcn", undefined, 2005);
+    company(s);
+    at(s, 2005);
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
-    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "BR"; a.name = "Ana Souza"; j.apps.push(a);
+    const j = s.jobs[s.jobs.length - 1],
+      a = genApp(s, j);
+    a.cc = "BR";
+    a.name = "Ana Souza";
+    j.apps.push(a);
     for (let i = 0; i < 20 && !s.permits?.length; i++) act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 });
-    const pm = s.permits![0]; pm.refuse = 1;
+    const pm = s.permits![0];
+    pm.refuse = 1;
     while (s.day < pm.ready) tick(s);
     expect(s.people.some((p) => p.name === "Ana Souza")).toBe(false);
     expect(s.feed.some((f) => /refused/.test(f.title))).toBe(true);
   });
   it("EU citizens and remote hires join at once", () => {
-    const s = newGame(33, "bcn", undefined, 2005); company(s); at(s, 2005);
+    const s = newGame(33, "bcn", undefined, 2005);
+    company(s);
+    at(s, 2005);
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "onsite", lang: "", chan: "board", team: "t0" });
-    const j = s.jobs[s.jobs.length - 1], a = genApp(s, j); a.cc = "FR"; a.name = "Luc Martin"; j.apps.push(a);
-    for (let i = 0; i < 20 && !s.people.some((p) => p.name === "Luc Martin"); i++) act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 });
+    const j = s.jobs[s.jobs.length - 1],
+      a = genApp(s, j);
+    a.cc = "FR";
+    a.name = "Luc Martin";
+    j.apps.push(a);
+    for (let i = 0; i < 20 && !s.people.some((p) => p.name === "Luc Martin"); i++)
+      act(s, { t: "hire", job: j.id, app: a.id, salary: 9000 });
     expect(s.permits ?? []).toHaveLength(0);
     expect(s.people.some((p) => p.name === "Luc Martin")).toBe(true);
   });
   it("an employee moving abroad needs a permit only across a border, and moves when it's granted", () => {
-    const s = newGame(34, "bcn", undefined, 2018); company(s); at(s, 2018);
+    const s = newGame(34, "bcn", undefined, 2018);
+    company(s);
+    at(s, 2018);
     const p = makePerson(s, { name: "Wei Chen", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
-    p.hired = s.day - 400; s.people.push(p); s.teams[0].members.push(p.id);
+    p.hired = s.day - 400;
+    s.people.push(p);
+    s.teams[0].members.push(p.id);
     p.office = s.offices[0].id;
     expect(moveNeed(s, p, "ES")).toBeNull(); // already works in Spain
     const need = moveNeed(s, p, "DE");
     expect(need).not.toBeNull();
     expect(need!.route.id).toBe("ict"); // their own employee for over a year: an intra-corporate transfer
     s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
-    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", sublet: undefined }; s.offices.push(o);
+    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", sublet: undefined };
+    s.offices.push(o);
     let msg = "";
-    for (let i = 0; i < 30 && !s.permits?.length; i++) { p.relocAsk = undefined; p.relocNo = undefined; msg = act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 }); }
+    for (let i = 0; i < 30 && !s.permits?.length; i++) {
+      p.relocAsk = undefined;
+      p.relocNo = undefined;
+      msg = act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 });
+    }
     expect(msg).toMatch(/need a/);
     expect(p.office).toBe(s.offices[0].id);
     expect(act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 })).toMatch(/already waiting/);
-    const pm = s.permits![0]; pm.refuse = 0;
+    const pm = s.permits![0];
+    pm.refuse = 0;
     while (s.day < pm.ready) tick(s);
     expect(p.office).toBe("oBer");
     expect(p.city).toBe("ber");
   });
   it("old saves without a permits list still load and tick", () => {
-    const s = newGame(35); company(s);
-    const raw = JSON.parse(serialize(s)); delete raw.permits;
+    const s = newGame(35);
+    company(s);
+    const raw = JSON.parse(serialize(s));
+    delete raw.permits;
     const t = deserialize(JSON.stringify(raw));
-    expect(() => { for (let i = 0; i < 5; i++) tick(t); }).not.toThrow();
+    expect(() => {
+      for (let i = 0; i < 5; i++) tick(t);
+    }).not.toThrow();
   });
   it("route names and the permit line are translated", () => {
-    const s = newGame(36), o = permitNeed(s, { cc: "IN", role: "backend", salary: 3000 }, "ES", false, 20050101)!;
+    const s = newGame(36),
+      o = permitNeed(s, { cc: "IN", role: "backend", salary: 3000 }, "ES", false, 20050101)!;
     setLang("es");
-    try { expect(tr("EU Blue Card")).toBe("Tarjeta azul UE"); expect(permitLine(o, "España")).toMatch(/^Necesita permiso de trabajo en España: Autorización de residencia/); } finally { setLang("en"); }
+    try {
+      expect(tr("EU Blue Card")).toBe("Tarjeta azul UE");
+      expect(permitLine(o, "España")).toMatch(/^Necesita permiso de trabajo en España: Autorización de residencia/);
+    } finally {
+      setLang("en");
+    }
   });
 });

@@ -8,7 +8,7 @@ import { Career } from "./person";
 it("shows pay amounts without a percentage from zero, then shows later raises", () => {
   const s = newGame(2);
   act(s, { t: "register", name: "Testco", form: "sole" });
-  const p = s.people.find(person => person.founder)!;
+  const p = s.people.find((person) => person.founder)!;
   const pay = (v: number) => {
     act(s, { t: "mySalary", v });
     accrueDay(s);

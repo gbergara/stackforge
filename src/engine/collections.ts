@@ -14,13 +14,15 @@ import { earn, spend } from "./ledger";
 import { baseRate } from "./data/finance";
 
 export type Stage = "letter" | "court" | "agency";
-const LETTER_COST = 25, AGENCY_FEE = 0.2;
+const LETTER_COST = 25,
+  AGENCY_FEE = 0.2;
 const days = (s: GameState, inv: Receivable) => Math.max(0, s.day - inv.due);
 
 /** What you can add to the claim: late interest, and €40 compensation from 2013. Only a registered business claims it. */
 export function lateExtra(s: GameState, inv: Receivable) {
   if (!s.company) return 0;
-  const y = year(s), rate = y < 2005 ? 4.25 : baseRate(y) + (y >= 2013 ? 8 : 7);
+  const y = year(s),
+    rate = y < 2005 ? 4.25 : baseRate(y) + (y >= 2013 ? 8 : 7);
   return Math.round(inv.amt * (rate / 100) * (days(s, inv) / 365) + (y >= 2013 ? 40 : 0));
 }
 export const courtName = (s: GameState) => (year(s) < 2001 ? "Take them to court" : "Court claim (proceso monitorio)");
@@ -30,8 +32,12 @@ export function courtCost(s: GameState, inv: Receivable) {
 }
 export function canChase(s: GameState, inv: Receivable, st: Stage): string {
   if (s.day <= inv.due) return tr("It isn't due yet.");
-  if (inv.stage === "court" || inv.stage === "agency") return inv.stage === "court" ? tr("The court claim is under way.") : tr("The agency is on it.");
-  if (st === "letter") { if (inv.stage === "letter") return tr("You already sent a formal demand."); if (days(s, inv) < 7) return tr("Give them a week past the due date first."); }
+  if (inv.stage === "court" || inv.stage === "agency")
+    return inv.stage === "court" ? tr("The court claim is under way.") : tr("The agency is on it.");
+  if (st === "letter") {
+    if (inv.stage === "letter") return tr("You already sent a formal demand.");
+    if (days(s, inv) < 7) return tr("Give them a week past the due date first.");
+  }
   if (st !== "letter" && days(s, inv) < 30) return tr("Usually after 30 days overdue, and after a formal demand.");
   const cost = st === "letter" ? LETTER_COST : st === "court" ? courtCost(s, inv) : 0;
   const funds = s.company ? s.cash : Math.max(0, s.cash) + Math.max(0, s.savings); // before registering, act() lends your account to work actions
@@ -44,31 +50,60 @@ export function chase(s: GameState, id: string, st: Stage): string {
   if (!inv) return "";
   const why = canChase(s, inv, st);
   if (why) return why;
-  const r = rng(s), c = s.clients[inv.client], cl = inv.cl ?? {}, extra = lateExtra(s, inv);
-  inv.stage = st; inv.stageDay = s.day;
+  const r = rng(s),
+    c = s.clients[inv.client],
+    cl = inv.cl ?? {},
+    extra = lateExtra(s, inv);
+  inv.stage = st;
+  inv.stageDay = s.day;
   if (st === "letter") {
     spend(s, "Legal & admin|Collections", LETTER_COST, `Burofax to ${inv.client}`);
     if (c) c.sat = Math.max(0, c.sat - 15);
     const p = (inv.bad ? 0.3 : 0.75) + (cl.late ? 0.1 : 0) + (cl.keep ? 0.1 : 0);
-    inv.win = r.chance(p); inv.resolve = s.day + r.int(3, 10); inv.extra = extra;
-    return tr("Formal demand sent to {{client}} by burofax{{v1}}.", { client: inv.client, v1: extra ? tr(", claiming {{v0}} with late interest", { v0: fmt$(inv.amt + extra) }) : "" });
+    inv.win = r.chance(p);
+    inv.resolve = s.day + r.int(3, 10);
+    inv.extra = extra;
+    return tr("Formal demand sent to {{client}} by burofax{{v1}}.", {
+      client: inv.client,
+      v1: extra ? tr(", claiming {{v0}} with late interest", { v0: fmt$(inv.amt + extra) }) : "",
+    });
   }
   const wasBad = inv.bad;
-  if (c) { c.sat = 0; c.sued = true; }
-  inv.pays = 1e9; inv.bad = false; inv.extra = extra;
+  if (c) {
+    c.sat = 0;
+    c.sued = true;
+  }
+  inv.pays = 1e9;
+  inv.bad = false;
+  inv.extra = extra;
   if (st === "agency") {
     const p = (wasBad ? 0.4 : 0.65) + (cl.keep ? 0.1 : 0);
-    inv.win = r.chance(p); inv.resolve = s.day + r.int(30, 90);
-    return tr("A collections agency is chasing {{client}}. They keep {{v1}}% of what they recover.", { client: inv.client, v1: AGENCY_FEE * 100 });
+    inv.win = r.chance(p);
+    inv.resolve = s.day + r.int(30, 90);
+    return tr("A collections agency is chasing {{client}}. They keep {{v1}}% of what they recover.", {
+      client: inv.client,
+      v1: AGENCY_FEE * 100,
+    });
   }
   const cost = courtCost(s, inv);
   if (cost) spend(s, "Legal & admin|Collections", cost, `Court claim against ${inv.client}`);
-  if (year(s) < 2001) { inv.win = r.chance(0.7 + (cl.late ? 0.05 : 0)); inv.resolve = s.day + r.int(180, 360); return tr("You sued {{client}}. A judgment takes six months to a year.", { client: inv.client }); }
+  if (year(s) < 2001) {
+    inv.win = r.chance(0.7 + (cl.late ? 0.05 : 0));
+    inv.resolve = s.day + r.int(180, 360);
+    return tr("You sued {{client}}. A judgment takes six months to a year.", { client: inv.client });
+  }
   // monitorio: the debtor pays (≈45%), ignores it and gets enforced (≈35%, recovered if solvent), or objects (≈20%, goes to trial)
   const u = r.next();
-  if (u < 0.45) { inv.win = true; inv.resolve = s.day + r.int(20, 40); }
-  else if (u < 0.8) { inv.win = r.chance(0.65); inv.resolve = s.day + r.int(60, 180); }
-  else { inv.win = r.chance(0.75 + (cl.late ? 0.05 : 0)); inv.resolve = s.day + r.int(150, 300); }
+  if (u < 0.45) {
+    inv.win = true;
+    inv.resolve = s.day + r.int(20, 40);
+  } else if (u < 0.8) {
+    inv.win = r.chance(0.65);
+    inv.resolve = s.day + r.int(60, 180);
+  } else {
+    inv.win = r.chance(0.75 + (cl.late ? 0.05 : 0));
+    inv.resolve = s.day + r.int(150, 300);
+  }
   return tr("Claim filed against {{client}}. The court gives them 20 days to pay or object.", { client: inv.client });
 }
 
@@ -76,18 +111,46 @@ export function chase(s: GameState, id: string, st: Stage): string {
 export function collectionsTick(s: GameState) {
   s.receivables = s.receivables.filter((inv) => {
     if (inv.resolve == null || s.day < inv.resolve) return true;
-    const st = inv.stage!, extra = inv.extra ?? 0, total = inv.amt + extra, c = s.clients[inv.client];
+    const st = inv.stage!,
+      extra = inv.extra ?? 0,
+      total = inv.amt + extra,
+      c = s.clients[inv.client];
     inv.resolve = undefined;
     if (inv.win) {
-      earn(s, "Client work|Invoices", total, `${inv.note || inv.title} · recovered${st === "court" ? " through the court" : st === "agency" ? " by the agency" : " after a burofax"}`);
+      earn(
+        s,
+        "Client work|Invoices",
+        total,
+        `${inv.note || inv.title} · recovered${st === "court" ? " through the court" : st === "agency" ? " by the agency" : " after a burofax"}`,
+      );
       if (st === "agency") spend(s, "Legal & admin|Collections", Math.round(total * AGENCY_FEE), `Agency fee (${AGENCY_FEE * 100}%)`);
-      feed(s, "good", `${inv.client} paid`, `${fmt$(total)}${extra ? ` including ${fmt$(extra)} of late interest` : ""}${st === "agency" ? `, minus the agency's ${fmt$(Math.round(total * AGENCY_FEE))}` : ""}.`);
+      feed(
+        s,
+        "good",
+        `${inv.client} paid`,
+        `${fmt$(total)}${extra ? ` including ${fmt$(extra)} of late interest` : ""}${st === "agency" ? `, minus the agency's ${fmt$(Math.round(total * AGENCY_FEE))}` : ""}.`,
+      );
       if (c) c.latePay++;
       return false;
     }
-    if (st === "letter") { feed(s, "bad", feedMsg("{{client}} ignored your burofax", { client: inv.client }), feedMsg("Next step: a court claim or a collections agency.")); return true; }
+    if (st === "letter") {
+      feed(
+        s,
+        "bad",
+        feedMsg("{{client}} ignored your burofax", { client: inv.client }),
+        feedMsg("Next step: a court claim or a collections agency."),
+      );
+      return true;
+    }
     if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) spend(s, "Legal & admin|Collections", 400, "Lawyer for the trial");
-    feed(s, "bad", feedMsg("{{client}} never paid", { client: inv.client }), st === "court" ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) }) : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }));
+    feed(
+      s,
+      "bad",
+      feedMsg("{{client}} never paid", { client: inv.client }),
+      st === "court"
+        ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) })
+        : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }),
+    );
     if (c) c.unpaid = (c.unpaid ?? 0) + 1;
     return false;
   });
@@ -95,25 +158,39 @@ export function collectionsTick(s: GameState) {
 
 /** Payment clauses for a new job: late fees written in, or you keep the code until you're paid. A client who owes you
  * money accepts more readily, and can be asked to settle the old invoice first. */
-export function owedBy(s: GameState, client: string) { return s.receivables.filter((i) => i.client === client && s.day > i.due && i.stage !== "court" && i.stage !== "agency"); }
+export function owedBy(s: GameState, client: string) {
+  return s.receivables.filter((i) => i.client === client && s.day > i.due && i.stage !== "court" && i.stage !== "agency");
+}
 export function askClause(s: GameState, offerId: string, kind: "late" | "keep" | "settle"): string {
   const g = s.offers.find((x) => x.id === offerId);
   if (!g) return "";
-  g.cl ??= {}; g.neg.c ??= {};
+  g.cl ??= {};
+  g.neg.c ??= {};
   if (g.neg.c[kind]) return "";
   g.neg.c[kind] = true;
-  const r = rng(s), owes = owedBy(s, g.client), c = s.clients[g.client], weak = owes.length > 0 || (c?.unpaid ?? 0) > 0;
-  const say = (m: string) => { g.replies.push(m); return m; };
+  const r = rng(s),
+    owes = owedBy(s, g.client),
+    c = s.clients[g.client],
+    weak = owes.length > 0 || (c?.unpaid ?? 0) > 0;
+  const say = (m: string) => {
+    g.replies.push(m);
+    return m;
+  };
   if (kind === "settle") {
     if (!owes.length) return "";
     const p = owes.some((i) => i.bad) ? 0.4 : 0.75;
     if (!r.chance(p)) return say("“We'll sort that out, but separately.”");
-    for (const inv of owes) { earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`); }
+    for (const inv of owes) {
+      earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`);
+    }
     s.receivables = s.receivables.filter((i) => !owes.includes(i));
     return say(`“Fair enough. We've just paid the ${fmt$(owes.reduce((a, i) => a + i.amt, 0))} we owed you.”`);
   }
   const p = kind === "late" ? (weak ? 0.9 : 0.65) : (weak ? 0.75 : 0.4) - (g.big ? 0.2 : 0);
-  if (!r.chance(p)) { g.patience = Math.max(0, g.patience - 0.1); return say(kind === "late" ? "“We don't sign that kind of clause.”" : "“We need the code when it's delivered, not later.”"); }
+  if (!r.chance(p)) {
+    g.patience = Math.max(0, g.patience - 0.1);
+    return say(kind === "late" ? "“We don't sign that kind of clause.”" : "“We need the code when it's delivered, not later.”");
+  }
   g.cl[kind] = true;
   return say(kind === "late" ? "“OK, late fees in the contract.”" : "“Fine: you hand over the code once we've paid.”");
 }

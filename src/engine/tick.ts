@@ -88,15 +88,42 @@ export function tick(s: GameState) {
   accrueDay(s);
   const closed = closeMonth(s);
   latchSteps(s);
-  if (closed) { loanPayments(s); officeMonthEnd(s); rivalsMonth(s); subsMonth(s); worldMonth(s); dealsMonth(s); execQuarter(s); execMonth(s); allHandsTick(s); insolvencyMonth(s); employmentMonth(s, (p, why) => depart(s, p.id, why)); }
+  if (closed) {
+    loanPayments(s);
+    officeMonthEnd(s);
+    rivalsMonth(s);
+    subsMonth(s);
+    worldMonth(s);
+    dealsMonth(s);
+    execQuarter(s);
+    execMonth(s);
+    allHandsTick(s);
+    insolvencyMonth(s);
+    employmentMonth(s, (p, why) => depart(s, p.id, why));
+  }
   insolvencyDay(s);
   agentsDay(s); // [M125]
-  for (const e of s.entities ?? []) if (e.kind === "sub" && e.ready === s.day) feed(s, "good", feedMsg("Your {{v0}} subsidiary is ready", { v0: CNAME[e.cc] ?? e.cc }), feedMsg("You can now employ people there directly, with local contracts. Company → Employment: move EOR staff or contractors there to save fees and risk.")); // [M123]
+  for (const e of s.entities ?? [])
+    if (e.kind === "sub" && e.ready === s.day)
+      feed(
+        s,
+        "good",
+        feedMsg("Your {{v0}} subsidiary is ready", { v0: CNAME[e.cc] ?? e.cc }),
+        feedMsg(
+          "You can now employ people there directly, with local contracts. Company → Employment: move EOR staff or contractors there to save fees and risk.",
+        ),
+      ); // [M123]
   founderRoleTick(s);
   budgetTick(s, closed);
   if (s.day % 7 === 0) expireDecisions(s);
   foldWork(s);
-  if (s.cash < 0 && s.hist.cash[s.hist.cash.length - 1] >= 0) feed(s, "bad", feedMsg("You're out of money"), s.company ? feedMsg("Cut costs, take client work, or borrow to stay alive.") : feedMsg("Take a freelance gig fast."));
+  if (s.cash < 0 && s.hist.cash[s.hist.cash.length - 1] >= 0)
+    feed(
+      s,
+      "bad",
+      feedMsg("You're out of money"),
+      s.company ? feedMsg("Cut costs, take client work, or borrow to stay alive.") : feedMsg("Take a freelance gig fast."),
+    );
   s.hist.cash.push(Math.round(s.cash));
   s.hist.mrr.push(mrr(s));
   s.hist.users.push(Math.round(s.products.reduce((a, p) => a + p.users, 0)));

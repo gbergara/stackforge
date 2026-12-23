@@ -35,30 +35,36 @@ export function needsMove(s: GameState, p: Person, oid: string) {
   return home ? home !== o.city : cityById(o.city).cc !== p.cc;
 }
 /** Personal attachment to where they live, 0–1: a fixed share of who they are, plus time in the place. */
-export const roots = (s: GameState, p: Person) => Math.min(1, ((fnv(p.id + "roots" + s.seed) % 1000) / 1000) * 0.7 + Math.min(0.3, (s.day - p.hired) / 365 / 20));
+export const roots = (s: GameState, p: Person) =>
+  Math.min(1, ((fnv(p.id + "roots" + s.seed) % 1000) / 1000) * 0.7 + Math.min(0.3, (s.day - p.hired) / 365 / 20));
 /** One-off cost to the company: a relocation allowance (≈ a month's new pay) + moving + €1,500 more across borders. */
 export const relocCost = (s: GameState, p: Person, oid: string, salary: number) => {
-  const o = s.offices.find((x) => x.id === oid)!, from = livesIn(s, p), intl = from ? cityById(from).cc !== cityById(o.city).cc : p.cc !== cityById(o.city).cc;
+  const o = s.offices.find((x) => x.id === oid)!,
+    from = livesIn(s, p),
+    intl = from ? cityById(from).cc !== cityById(o.city).cc : p.cc !== cityById(o.city).cc;
   return Math.round(salary + 2500 + (intl ? 1500 : 0));
 };
 /** Their pay where they'd go if their position against the market stayed the same. */
 export function fairOffer(s: GameState, p: Person, oid: string) {
   const o = s.offices.find((x) => x.id === oid)!;
-  const now = localMarket(s, p), there = marketRole(s, { city: o.city }, p.role, p.level);
+  const now = localMarket(s, p),
+    there = marketRole(s, { city: o.city }, p.role, p.level);
   return Math.max(200, Math.round((p.salary * there) / Math.max(1, now) / 50) * 50);
 }
 /** P(they say yes): logistic in the change of real pay, the pull of a richer place, roots and personality. */
 /** Moving back to their own country is the easiest move to accept; leaving it for a foreign one the hardest
  * (return migration and home bias: DaVanzo 1983, Repeat migration in the United States; Dustmann 2003). */
 export function homeTie(s: GameState, p: Person, city: string) {
-  const to = cityById(city).cc, from = workPlace(s, p).cc;
+  const to = cityById(city).cc,
+    from = workPlace(s, p).cc;
   return to === p.cc && from !== p.cc ? 2 : from === p.cc && to !== p.cc ? -0.6 : 0;
 }
 export function relocP(s: GameState, p: Person, oid: string, salary: number) {
   const o = s.offices.find((x) => x.id === oid);
   if (!o) return 0;
-  const now = localMarket(s, p), there = marketRole(s, { city: o.city }, p.role, p.level);
-  const real = (salary / Math.max(1, there)) / (p.salary / Math.max(1, now));
+  const now = localMarket(s, p),
+    there = marketRole(s, { city: o.city }, p.role, p.level);
+  const real = salary / Math.max(1, there) / (p.salary / Math.max(1, now));
   const pull = Math.log(payLevel(s, { city: o.city }) / Math.max(0.05, payLevel(s, payWhere(s, p))));
   const trait = p.trait === "Ambitious" ? 0.6 : p.trait === "Calm" ? -0.3 : 0;
   const recent = p.relocNo && s.day - p.relocNo < 180 ? -1 : 0;
@@ -66,14 +72,23 @@ export function relocP(s: GameState, p: Person, oid: string, salary: number) {
 }
 
 export function relocate(s: GameState, pid: string, oid: string, salary: number): string {
-  const p = s.people.find((x) => x.id === pid), o = s.offices.find((x) => x.id === oid);
+  const p = s.people.find((x) => x.id === pid),
+    o = s.offices.find((x) => x.id === oid);
   if (!p || !o || p.founder) return "";
   if (!needsMove(s, p, oid)) return "";
   if (permitFor(s, p.id)) return tr("{{v0}} is already waiting for a work permit.", { v0: firstName(p) });
   if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
   if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who });
-  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode)) return tr("{{name}} is full.", { name: officeName(o) });
-  { const cc = cityById(o.city).cc; if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false)) return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", { v0: CNAME[cc] ?? cc, v1: firstName(p) }); } // [M123]
+  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode))
+    return tr("{{name}} is full.", { name: officeName(o) });
+  {
+    const cc = cityById(o.city).cc;
+    if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false))
+      return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", {
+        v0: CNAME[cc] ?? cc,
+        v1: firstName(p),
+      });
+  } // [M123]
   const cost = relocCost(s, p, oid, salary);
   if (s.cash < cost) return tr("A relocation costs {{v0}}: not enough in the business account.", { v0: fmt$(cost) });
   p.relocAsk = s.day;
@@ -82,29 +97,50 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
     p.relocNo = s.day;
     p.morale = Math.max(1, p.morale - 2);
     logCareer(s, p, "no", `Turned down a move to ${city} for ${fmt$(salary)}`);
-    return tr("{{v0}} doesn't want to move to {{city}}{{v2}}.", { v0: firstName(p), city, v2: salary < fairOffer(s, p, oid) ? tr(" for that money") : tr(": their life is where they are") });
+    return tr("{{v0}} doesn't want to move to {{city}}{{v2}}.", {
+      v0: firstName(p),
+      city,
+      v2: salary < fairOffer(s, p, oid) ? tr(" for that money") : tr(": their life is where they are"),
+    });
   }
   // [#18] moving to a country where they can't work without a permit: the move waits for it
-  { const dest = cityById(o.city).cc, need = moveNeed(s, p, dest, salary);
+  {
+    const dest = cityById(o.city).cc,
+      need = moveNeed(s, p, dest, salary);
     if (need) {
       const pm = startPermit(s, { kind: "move", name: p.name, cc: p.cc, dest, pid: p.id, office: o.id, salary }, need);
       logCareer(s, p, "office", `Agreed to move to ${city}: waiting for a ${pm.routeName}`);
-      return tr("{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.", { v0: firstName(p), route: tr(pm.routeName), country: CNAME[dest] ?? dest, days: pm.ready - s.day });
-    } }
+      return tr("{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.", {
+        v0: firstName(p),
+        route: tr(pm.routeName),
+        country: CNAME[dest] ?? dest,
+        days: pm.ready - s.day,
+      });
+    }
+  }
   completeMove(s, p, o.id, salary);
   return tr("{{v0}} said yes: moving to {{city}}.", { v0: firstName(p), city });
 }
 /** The move itself: the package, new pay, desk and city. */
 export function completeMove(s: GameState, p: Person, oid: string, salary: number) {
-  const o = s.offices.find((x) => x.id === oid)!, city = cityById(o.city).l, cost = relocCost(s, p, oid, salary);
-  const was = p.salary, from = livesIn(s, p);
+  const o = s.offices.find((x) => x.id === oid)!,
+    city = cityById(o.city).l,
+    cost = relocCost(s, p, oid, salary);
+  const was = p.salary,
+    from = livesIn(s, p);
   spend(s, "Recruiting|Relocation", cost, `${p.name} relocates to ${city}`);
   p.salary = Math.round(salary / 50) * 50;
-  p.office = o.id; p.city = o.city;
+  p.office = o.id;
+  p.city = o.city;
   if (p.mode === "remote") p.mode = "onsite";
   p.morale = Math.min(100, p.morale + 4);
   logCareer(s, p, "office", `Relocated${from ? ` from ${cityById(from).l}` : ""} to ${city}`, was);
-  feed(s, "good", feedMsg("{{name}} moves to {{city}}", { name: p.name, city }), feedMsg("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }));
+  feed(
+    s,
+    "good",
+    feedMsg("{{name}} moves to {{city}}", { name: p.name, city }),
+    feedMsg("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }),
+  );
 }
 
 /** You live where your home is: you can only sit in an office in that city. Fix it if offices or homes changed. */
@@ -113,17 +149,33 @@ export function founderSeat(s: GameState) {
   if (!me || me.mode === "remote" || !s.offices.length) return;
   const o = s.offices.find((x) => x.id === me.office) ?? s.offices.find((x) => x.id === s.hq);
   const home = homeCity(s);
-  if (o && o.city === home) { me.office = o.id; return; }
+  if (o && o.city === home) {
+    me.office = o.id;
+    return;
+  }
   const near = s.offices.find((x) => x.city === home);
-  if (near) { me.office = near.id; return; }
-  me.mode = "remote"; s.meAutoRemote = true;
-  feed(s, "", feedMsg("You work from home"), feedMsg("You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).", { l: cityById(home).l, v1: cityById(home).l }));
+  if (near) {
+    me.office = near.id;
+    return;
+  }
+  me.mode = "remote";
+  s.meAutoRemote = true;
+  feed(
+    s,
+    "",
+    feedMsg("You work from home"),
+    feedMsg(
+      "You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).",
+      { l: cityById(home).l, v1: cityById(home).l },
+    ),
+  );
 }
 
 /** Everyone at one office moves to another in the same country. Same city: they just change desks.
  * Another city: each who'd have to move gets a relocation offer at their fair moving salary (they may say no and stay). */
 export function movePlan(s: GameState, from: string, to: string) {
-  const a = s.offices.find((x) => x.id === from), b = s.offices.find((x) => x.id === to);
+  const a = s.offices.find((x) => x.id === from),
+    b = s.offices.find((x) => x.id === to);
   if (!a || !b) return null;
   const ppl = s.people.filter((p) => (p.office ?? s.hq) === from);
   const rows = ppl.map((p) => {
@@ -132,24 +184,64 @@ export function movePlan(s: GameState, from: string, to: string) {
     const sal = Math.max(p.salary, fairOffer(s, p, to));
     return { p, kind: "move", cost: relocCost(s, p, to, sal), sal };
   });
-  return { a, b, rows, free: officeCap(s, b) - desksUsed(s, b), need: rows.filter((r) => r.kind !== "founder").reduce((t, r) => t + deskNeed(r.p.mode), 0) };
+  return {
+    a,
+    b,
+    rows,
+    free: officeCap(s, b) - desksUsed(s, b),
+    need: rows.filter((r) => r.kind !== "founder").reduce((t, r) => t + deskNeed(r.p.mode), 0),
+  };
 }
 export function moveEveryone(s: GameState, from: string, to: string): string {
   const pl = movePlan(s, from, to);
   if (!pl) return "";
   if (cityById(pl.a.city).cc !== cityById(pl.b.city).cc) return tr("Pick an office in the same country.");
   if (pl.b.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: pl.b.name, who: pl.b.sublet.who });
-  let moved = 0, yes = 0, no = 0, full = 0, broke = 0, founder = false;
+  let moved = 0,
+    yes = 0,
+    no = 0,
+    full = 0,
+    broke = 0,
+    founder = false;
   for (const r of pl.rows) {
     const p = r.p;
-    if (r.kind === "founder") { founder = true; continue; }
-    if (officeCap(s, pl.b) - desksUsed(s, pl.b) < deskNeed(p.mode === "remote" ? "remote" : p.mode) - 1e-9) { full++; continue; }
-    if (r.kind === "desk") { const was = p.office; p.office = to; if (was !== to) { logCareer(s, p, "office", `Moved to ${pl.b.name}`); moved++; } continue; }
-    if (s.cash < r.cost) { broke++; continue; }
+    if (r.kind === "founder") {
+      founder = true;
+      continue;
+    }
+    if (officeCap(s, pl.b) - desksUsed(s, pl.b) < deskNeed(p.mode === "remote" ? "remote" : p.mode) - 1e-9) {
+      full++;
+      continue;
+    }
+    if (r.kind === "desk") {
+      const was = p.office;
+      p.office = to;
+      if (was !== to) {
+        logCareer(s, p, "office", `Moved to ${pl.b.name}`);
+        moved++;
+      }
+      continue;
+    }
+    if (s.cash < r.cost) {
+      broke++;
+      continue;
+    }
     const m = relocate(s, p.id, to, r.sal);
-    if (/said yes/.test(m)) yes++; else no++;
+    if (/said yes/.test(m)) yes++;
+    else no++;
   }
-  const parts = [moved && `${moved} moved desks`, yes && `${yes} agreed to relocate`, no && `${no} said no or were asked too recently and stay`, full && `${full} didn't fit (${pl.b.name} is full)`, broke && `${broke} couldn't be paid a relocation`, founder && `you'd need a home in ${cityById(pl.b.city).l} first`].filter(Boolean);
+  const parts = [
+    moved && `${moved} moved desks`,
+    yes && `${yes} agreed to relocate`,
+    no && `${no} said no or were asked too recently and stay`,
+    full && `${full} didn't fit (${pl.b.name} is full)`,
+    broke && `${broke} couldn't be paid a relocation`,
+    founder && `you'd need a home in ${cityById(pl.b.city).l} first`,
+  ].filter(Boolean);
   const left = s.people.filter((p) => (p.office ?? s.hq) === from).length;
-  return tr("To {{name}}: {{v1}}.{{v2}}", { name: pl.b.name, v1: parts.join(", ") || tr("nobody to move"), v2: left ? "" : tr(" {{name}} is empty now: rent it out, sublet it or leave it.", { name: pl.a.name }) });
+  return tr("To {{name}}: {{v1}}.{{v2}}", {
+    name: pl.b.name,
+    v1: parts.join(", ") || tr("nobody to move"),
+    v2: left ? "" : tr(" {{name}} is empty now: rent it out, sublet it or leave it.", { name: pl.a.name }),
+  });
 }

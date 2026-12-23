@@ -7,6 +7,7 @@ describe("[#85] favicon", () => {
     const m = html.match(/<link rel="icon" type="image\/svg\+xml" href="data:image\/svg\+xml,([^"]+)"/);
     expect(m).toBeTruthy();
     const svg = decodeURIComponent(m![1]);
-    expect(svg).toContain("<svg"); expect(svg).toContain("viewBox=");
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("viewBox=");
   });
 });

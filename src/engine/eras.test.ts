@@ -50,6 +50,7 @@ it("changes the acquisition breakdown and avoids stacking overlapping platform b
     return p.fx.why!.gain;
   }
   expect(simulate("cloud")).toBeGreaterThan(simulate("closet"));
-  const s = at("2010-07-01"), mobile = { ...web, client: "ios" };
+  const s = at("2010-07-01"),
+    mobile = { ...web, client: "ios" };
   expect(industryEra(s, { ...mobile, host: "cloud" })).toEqual(industryEra(s, mobile));
 });

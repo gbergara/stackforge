@@ -12,7 +12,7 @@ import { recordExit } from "./exits";
 import { expireDecisions } from "./core";
 import { deptCap, deptCapWithout } from "./hr";
 import { hrRetention } from "./hr";
-import { isHoliday, onHoliday , holidayName } from "./holidays";
+import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, year } from "./core";
@@ -30,12 +30,19 @@ import { holidayGlow } from "./vacation";
 import { delegatedPromotion, delegatedNotice, delegatedProbation } from "./leadership";
 /** [M120] set by actions.ts (avoids an import cycle): let someone go, as the "letGo" action does */
 export let letGoHook: (s: GameState, id: string) => string = () => "";
-export const setLetGoHook = (f: typeof letGoHook) => { letGoHook = f; };
+export const setLetGoHook = (f: typeof letGoHook) => {
+  letGoHook = f;
+};
 import { spend as spendT } from "./ledger";
 
-export const SCHED_DAYS = { wk: { l: "Monday–Friday", d: [1, 2, 3, 4, 5] }, six: { l: "Monday–Saturday", d: [1, 2, 3, 4, 5, 6] }, all: { l: "Every day", d: [0, 1, 2, 3, 4, 5, 6] } } as const;
+export const SCHED_DAYS = {
+  wk: { l: "Monday–Friday", d: [1, 2, 3, 4, 5] },
+  six: { l: "Monday–Saturday", d: [1, 2, 3, 4, 5, 6] },
+  all: { l: "Every day", d: [0, 1, 2, 3, 4, 5, 6] },
+} as const;
 /** [M74] Mentoring (Allen et al. 2004 meta-analysis; Kram 1985): the mentee learns ×1.6, the mentor gives 10% of their time per mentee, at most 2. */
-export const MENTOR_TIME = 0.1, MAX_MENTEES = 2;
+export const MENTOR_TIME = 0.1,
+  MAX_MENTEES = 2;
 /** [M74] Formal training (Arthur et al. 2003, meta-analysis d ≈ 0.6; Ericsson et al. 1993, deliberate practice).
  * x = learning pace on the trained skill while away; books speed up all learning ×1.25 for 30 days without time off. */
 export const TRAINING = {
@@ -43,7 +50,9 @@ export const TRAINING = {
   course: { l: "A training course", days: 5, cost: 1200, x: 4, away: 5 },
   conf: { l: "A conference", days: 3, cost: 1500, x: 2.5, away: 3 },
 } as const;
-export const TAU_F = 7, SUSTAIN = 45, LEARN_R = 0.12;
+export const TAU_F = 7,
+  SUSTAIN = 45,
+  LEARN_R = 0.12;
 /** [#23] Probation where they work: the country's usual maximum (employment.ts, labour codes / ILO EPLex), in days. */
 export const probationDays = (s: GameState, p: Person) => Math.round(probation(workPlace(s, p).cc) * 30.4);
 
@@ -58,10 +67,15 @@ export function craftOf(role: string, sk: Sk, care = 0): { k: string; v: number;
   const r = roleOf(role as never);
   if (r.d === "support") return { k: "Support", v: care };
   if (r.d === "founder") return { k: ["Code", "Design", "Ops", "Sales"][sk.indexOf(Math.max(...sk))], v: Math.max(...sk) };
-  const w = r.w, tot = w.reduce((a, x) => a + x, 0) || 1, v = sk.reduce((a, x, i) => a + x * w[i], 0) / tot;
+  const w = r.w,
+    tot = w.reduce((a, x) => a + x, 0) || 1,
+    v = sk.reduce((a, x, i) => a + x * w[i], 0) / tot;
   const parts = w.map((x, i) => [x / tot, i] as const).filter(([x]) => x > 0.001);
   if (parts.length === 1) return { k: ["Code", "Design", "Ops", "Sales"][parts[0][1]], v };
-  const mix = parts.sort((a, b) => b[0] - a[0]).map(([x, i]) => `${Math.round(x * 100)}% ${["Code", "Design", "Ops", "Sales"][i]} ${Math.round(sk[i])}`).join(" + ");
+  const mix = parts
+    .sort((a, b) => b[0] - a[0])
+    .map(([x, i]) => `${Math.round(x * 100)}% ${["Code", "Design", "Ops", "Sales"][i]} ${Math.round(sk[i])}`)
+    .join(" + ");
   return { k: `${r.l.replace(/ (dev|engineer|specialist)$/i, "")} skill`, v, mix };
 }
 export const craft = (p: { role: string; sk: Sk; care?: number }) => craftOf(p.role, p.sk, p.care ?? 0);
@@ -69,27 +83,60 @@ export const levelFor = (x: number) => LV_MIN.reduce((a, m, i) => (x >= m ? i : 
 /** Management titles: Team Lead (3), then a manager (4) and a director or C-level executive (5) by department. */
 /** set each day by work.ts: a hired CEO exists (the founder then chairs) */
 export let hasCeo = false;
-export const setHasCeo = (v: boolean) => { hasCeo = v; };
+export const setHasCeo = (v: boolean) => {
+  hasCeo = v;
+};
 /** [M117] the founder's C-level title ("Founder & CTO"…), set daily from s.meSeat (avoids an import cycle with exec.ts) */
 export let founderSeat: string | null = null;
-export const setFounderSeat = (v: string | null) => { founderSeat = v; };
+export const setFounderSeat = (v: string | null) => {
+  founderSeat = v;
+};
 export function mgrTitle(role: string, level: number): string {
   if (role === "ceo") return "CEO";
   const d = roleOf(role as never).d;
   if (level < 4) return tr("Team Lead · {{l}}", { l: roleOf(role as never).l });
-  const T: Record<string, [string, string]> = { eng: ["Engineering Manager", "CTO"], ops: ["Head of Infrastructure", "CTO"], qa: ["QA Manager", "Head of Quality"], design: ["Design Manager", "Head of Design"],
-    sales: ["Sales Manager", "VP of Sales"], marketing: ["Marketing Manager", "CMO"], support: ["Support Manager", "Head of Customer Success"], finance: ["Finance Manager", "CFO"], people: ["People Manager", "Head of People"], legal: ["Head of Legal", "General Counsel"] };
+  const T: Record<string, [string, string]> = {
+    eng: ["Engineering Manager", "CTO"],
+    ops: ["Head of Infrastructure", "CTO"],
+    qa: ["QA Manager", "Head of Quality"],
+    design: ["Design Manager", "Head of Design"],
+    sales: ["Sales Manager", "VP of Sales"],
+    marketing: ["Marketing Manager", "CMO"],
+    support: ["Support Manager", "Head of Customer Success"],
+    finance: ["Finance Manager", "CFO"],
+    people: ["People Manager", "Head of People"],
+    legal: ["Head of Legal", "General Counsel"],
+  };
   const t = T[d] ?? ["Manager", "Director"];
   return level >= 5 ? t[1] : t[0];
 }
 /** The title a job post advertises. */
-export const postTitle = (role: string, lvl: number, mgr?: boolean) => (mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[lvl]} ${roleOf(role as never).l}`);
-export const titleOf = (p: Person) => (p.role === "ceo" ? "CEO" : p.founder && founderSeat ? founderSeat : p.founder && hasCeo ? `Founder & Chair${p.role !== "founder" ? ` · ${roleOf(p.role).l}` : ""}` : p.track === "mgr" && p.level >= 4 && !p.founder ? mgrTitle(p.role, p.level) : p.founder ? (p.role === "founder" ? "Founder" : roleOf(p.role).l) : p.internUntil != null ? `Intern · ${roleOf(p.role).l}` : p.track === "mgr" && p.level >= 3 ? `${MG[p.level]} · ${roleOf(p.role).l}` : `${LV[p.level]} ${roleOf(p.role).l}`);
+export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
+  mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[lvl]} ${roleOf(role as never).l}`;
+export const titleOf = (p: Person) =>
+  p.role === "ceo"
+    ? "CEO"
+    : p.founder && founderSeat
+      ? founderSeat
+      : p.founder && hasCeo
+        ? `Founder & Chair${p.role !== "founder" ? ` · ${roleOf(p.role).l}` : ""}`
+        : p.track === "mgr" && p.level >= 4 && !p.founder
+          ? mgrTitle(p.role, p.level)
+          : p.founder
+            ? p.role === "founder"
+              ? "Founder"
+              : roleOf(p.role).l
+            : p.internUntil != null
+              ? `Intern · ${roleOf(p.role).l}`
+              : p.track === "mgr" && p.level >= 3
+                ? `${MG[p.level]} · ${roleOf(p.role).l}`
+                : `${LV[p.level]} ${roleOf(p.role).l}`;
 /** [M120] The title someone joined with: stored at hire; for people hired before that, worked back from the
  * promotions in their log (one level each; a move to management came later, so they joined as an individual contributor). */
 export const joinedTitle = (p: Person): string => {
   if (p.joinedAs) return p.joinedAs;
-  const promos = (p.log ?? []).filter((e) => e.k === "promo").length, mgr = (p.log ?? []).some((e) => e.k === "mgr");
+  const promos = (p.log ?? []).filter((e) => e.k === "promo").length,
+    mgr = (p.log ?? []).some((e) => e.k === "mgr");
   return titleOf({ ...p, level: Math.max(1, p.level - promos), track: mgr ? "ic" : p.track });
 };
 /** [M17] efficiency falls past a sustainable load (Pencavel 2014) */
@@ -100,7 +147,10 @@ export const steadyF = (hpd: number, daysPerWeek: number) => (hpd * daysPerWeek)
 export const livingCost = (s: GameState) => outgoings(s);
 /** [M48] Scarcity and cognition (Mani, Mullainathan, Shafir & Zhao 2013): money worries tax attention.
  * Paying yourself under living costs with no savings to cover it: output and learning × 0.9; morale −8. */
-export const moneyStress = (s: GameState) => { const f = s.people.find((x) => x.founder); return !!f && income(s) < livingCost(s) && s.savings <= 0; };
+export const moneyStress = (s: GameState) => {
+  const f = s.people.find((x) => x.founder);
+  return !!f && income(s) < livingCost(s) && s.savings <= 0;
+};
 export const stressMult = (s: GameState, p: Person) => (p.founder && moneyStress(s) ? 0.9 : 1);
 export function founderPayMorale(s: GameState) {
   const L = livingCost(s);
@@ -142,62 +192,117 @@ export function fatigueTick(s: GameState, r: import("./rng").Rng) {
     if (p.sick > 0) p.sick--;
     else if (p.hours > 0 && r.chance((Math.max(0, p.fatigue - 60) / 10) * 0.02 * sickMult(p))) {
       p.sick = 1 + r.int(0, 3);
-      feed(s, "bad", feedMsg("{{v0}} called in sick", { v0: p.founder ? feedMsg("You") : p.name }), feedMsg("Exhausted after weeks of long hours. Out for {{sick}} day{{v1}}.", { sick: p.sick, v1: p.sick > 1 ? "s" : "" }));
+      feed(
+        s,
+        "bad",
+        feedMsg("{{v0}} called in sick", { v0: p.founder ? feedMsg("You") : p.name }),
+        feedMsg("Exhausted after weeks of long hours. Out for {{sick}} day{{v1}}.", { sick: p.sick, v1: p.sick > 1 ? "s" : "" }),
+      );
     }
   }
 }
 
 /** Skill weights an activity trains. */
 /** Starting support skill: support staff come with it (more with seniority); others pick some up from sales work. */
-export function careStart(role: string, level: number, sales: number) { return Math.round(role === "support" ? 25 + level * 12 : 4 + sales * 0.25); }
+export function careStart(role: string, level: number, sales: number) {
+  return Math.round(role === "support" ? 25 + level * 12 : 4 + sales * 0.25);
+}
 export function activityW(a: Activity): Sk {
   if (a.w) return a.w;
   if (a.task) return TASK_W[a.task];
   switch (a.detail?.kind) {
-    case "sales": case "prospecting": case "bizdev": return [0, 0, 0, 1];
-    case "marketing": case "brand": return [0, 0.4, 0, 0.6];
-    case "support": return [0.15, 0, 0.15, 0.25];
-    case "employer": return [0.8, 0, 0.1, 0.15];
-    default: return [0, 0, 0, 0];
+    case "sales":
+    case "prospecting":
+    case "bizdev":
+      return [0, 0, 0, 1];
+    case "marketing":
+    case "brand":
+      return [0, 0.4, 0, 0.6];
+    case "support":
+      return [0.15, 0, 0.15, 0.25];
+    case "employer":
+      return [0.8, 0, 0.1, 0.15];
+    default:
+      return [0, 0, 0, 0];
   }
 }
 
 export function learnFactors(s: GameState, p: Person): [string, number][] {
   const t = teamOf(s, p.id);
-  const mentor = !!t && t.members.some((id) => { const m = s.people.find((x) => x.id === id); return m && m !== p && craft(m).v > craft(p).v + 15; });
-  return ([
-    ["Fast learner", /Fast learner|Eager/.test(p.trait) ? 1.4 : 1],
-    ...((): [string, number][] => {
-      // [M73] proximity (Emanuel, Harrington & Pallais 2023): sitting together means more feedback; remote people get half the mentoring benefit, hybrid three quarters
-      const prox = p.mode === "remote" ? 0.5 : p.mode === "hybrid" ? 0.75 : 1, adj = (m: number) => 1 + (m - 1) * prox;
-      const m = p.mentor ? s.people.find((x) => x.id === p.mentor) : undefined;
-      const mode = (p.mode === "remote" ? tr("Remote") : tr("Hybrid")).toLowerCase();
-      if (m) return [[prox < 1 ? tr("Mentored by {{name}} ({{mode}})", { name: firstName(m), mode }) : tr("Mentored by {{name}}", { name: firstName(m) }), adj(1.6)]];
-      return [[prox < 1 && mentor ? tr("Mentor on the team ({{mode}})", { mode }) : tr("Mentor on the team"), mentor ? adj(1.3) : 1]];
-    })(),
-    ["Self-study", p.training?.kind === "books" && s.day <= p.training.until ? 1.25 : 1],
-    ["Morale", p.morale / 80],
-    ["Manager (less hands-on)", p.track === "mgr" && !p.founder ? 0.5 : 1],
-    ["Potential", p.potential ?? 1],
-    ["Doing everything yourself", p.founder && s.people.length <= 2 ? 1.5 : 1],
-    ["Tech library", learnPerk(s)],
-    ["Money worries", stressMult(s, p)],
-    // [M49] human capital investment (Becker 1964): a salary well above living costs buys books, courses and conferences
-    ["Books and courses you can afford", p.founder && p.salary >= 1.5 * livingCost(s) ? 1.1 : 1],
-  ] as [string, number][]).filter((f) => Math.abs(f[1] - 1) > 0.005);
+  const mentor =
+    !!t &&
+    t.members.some((id) => {
+      const m = s.people.find((x) => x.id === id);
+      return m && m !== p && craft(m).v > craft(p).v + 15;
+    });
+  return (
+    [
+      ["Fast learner", /Fast learner|Eager/.test(p.trait) ? 1.4 : 1],
+      ...((): [string, number][] => {
+        // [M73] proximity (Emanuel, Harrington & Pallais 2023): sitting together means more feedback; remote people get half the mentoring benefit, hybrid three quarters
+        const prox = p.mode === "remote" ? 0.5 : p.mode === "hybrid" ? 0.75 : 1,
+          adj = (m: number) => 1 + (m - 1) * prox;
+        const m = p.mentor ? s.people.find((x) => x.id === p.mentor) : undefined;
+        const mode = (p.mode === "remote" ? tr("Remote") : tr("Hybrid")).toLowerCase();
+        if (m)
+          return [
+            [
+              prox < 1
+                ? tr("Mentored by {{name}} ({{mode}})", { name: firstName(m), mode })
+                : tr("Mentored by {{name}}", { name: firstName(m) }),
+              adj(1.6),
+            ],
+          ];
+        return [[prox < 1 && mentor ? tr("Mentor on the team ({{mode}})", { mode }) : tr("Mentor on the team"), mentor ? adj(1.3) : 1]];
+      })(),
+      ["Self-study", p.training?.kind === "books" && s.day <= p.training.until ? 1.25 : 1],
+      ["Morale", p.morale / 80],
+      ["Manager (less hands-on)", p.track === "mgr" && !p.founder ? 0.5 : 1],
+      ["Potential", p.potential ?? 1],
+      ["Doing everything yourself", p.founder && s.people.length <= 2 ? 1.5 : 1],
+      ["Tech library", learnPerk(s)],
+      ["Money worries", stressMult(s, p)],
+      // [M49] human capital investment (Becker 1964): a salary well above living costs buys books, courses and conferences
+      ["Books and courses you can afford", p.founder && p.salary >= 1.5 * livingCost(s) ? 1.1 : 1],
+    ] as [string, number][]
+  ).filter((f) => Math.abs(f[1] - 1) > 0.005);
 }
 export const learnSpeed = (s: GameState, p: Person) => learnFactors(s, p).reduce((a, f) => a * f[1], 1);
 
 /** [M25] Learning by doing: Δs = r·m·min(1.5, h/8)·Σ share·w·(100 − s)/100 (exponential learning curve). */
 export function learnTick(s: GameState) {
   for (const p of s.people) {
-    if (p.training && s.day > p.training.until) { const t = p.training; p.training = undefined; logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`); feed(s, "good", `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`, feedMsg("{{v0}} is now {{v1}}{{v2}}.", { v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk], v1: Math.round(t.sk === 4 ? p.care ?? 0 : p.sk[t.sk]), v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "" })); }
+    if (p.training && s.day > p.training.until) {
+      const t = p.training;
+      p.training = undefined;
+      logCareer(s, p, "train", `Finished ${TRAINING[t.kind].l.toLowerCase()}`);
+      feed(
+        s,
+        "good",
+        `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`,
+        feedMsg("{{v0}} is now {{v1}}{{v2}}.", {
+          v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk],
+          v1: Math.round(t.sk === 4 ? (p.care ?? 0) : p.sk[t.sk]),
+          v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "",
+        }),
+      );
+    }
     // [M74] a course or conference: the whole day is deliberate practice on one skill, ×TRAIN_X the usual pace
     if (p.training && p.training.kind !== "books" && s.day >= p.training.from && workday(s)) {
-      const t = p.training, r = LEARN_R * learnSpeed(s, p) * TRAINING[t.kind].x;
-      if (t.sk === 4) p.care = Math.min(100, (p.care ?? 0) + r * (100 - (p.care ?? 0)) / 100);
-      else { const g = r * (100 - p.sk[t.sk]) / 100; p.sk[t.sk] = Math.min(100, p.sk[t.sk] + g); const e = (p.gains[TRAINING[t.kind].l] = p.gains[TRAINING[t.kind].l] || [0, 0, 0, 0]); e[t.sk] += g; }
-      if (t.tech) { const cur = p.tp[t.tech] ?? 0; p.tp[t.tech] = Math.min(100, cur + TECH_K * 4 * (100 - cur)); if (!p.techs.includes(t.tech) && p.tp[t.tech] >= 5) p.techs.push(t.tech); }
+      const t = p.training,
+        r = LEARN_R * learnSpeed(s, p) * TRAINING[t.kind].x;
+      if (t.sk === 4) p.care = Math.min(100, (p.care ?? 0) + (r * (100 - (p.care ?? 0))) / 100);
+      else {
+        const g = (r * (100 - p.sk[t.sk])) / 100;
+        p.sk[t.sk] = Math.min(100, p.sk[t.sk] + g);
+        const e = (p.gains[TRAINING[t.kind].l] = p.gains[TRAINING[t.kind].l] || [0, 0, 0, 0]);
+        e[t.sk] += g;
+      }
+      if (t.tech) {
+        const cur = p.tp[t.tech] ?? 0;
+        p.tp[t.tech] = Math.min(100, cur + TECH_K * 4 * (100 - cur));
+        if (!p.techs.includes(t.tech) && p.tp[t.tech] >= 5) p.techs.push(t.tech);
+      }
       continue;
     }
     if (!p.hours) continue;
@@ -205,12 +310,18 @@ export function learnTick(s: GameState) {
     if (p.founder && !s.employment && p.activities.every((a) => !a.share || a.target?.kind === "bizdev")) {
       // between clients: most of the day goes on tutorials, books and magazines, the rest on finding work
       for (const a of p.activities) a.share *= 0.3;
-      p.activities.push({ target: null, ...activity({ kind: "teaching" }), share: 1 - p.activities.reduce((x, a) => x + a.share, 0), w: [0.5, 0.2, 0.2, 0.05], tech: year(s) < 2005 ? "HTML/CSS" : "JavaScript" });
+      p.activities.push({
+        target: null,
+        ...activity({ kind: "teaching" }),
+        share: 1 - p.activities.reduce((x, a) => x + a.share, 0),
+        w: [0.5, 0.2, 0.2, 0.05],
+        tech: year(s) < 2005 ? "HTML/CSS" : "JavaScript",
+      });
     }
     const r = LEARN_R * learnSpeed(s, p) * Math.min(1.5, p.hours / 8);
     for (const a of p.activities) {
       const w = activityW(a);
-      const g = p.sk.map((v, k) => r * a.share * w[k] * (100 - v) / 100) as Sk;
+      const g = p.sk.map((v, k) => (r * a.share * w[k] * (100 - v)) / 100) as Sk;
       if (!g.some((x) => x > 0)) continue;
       p.sk = p.sk.map((v, k) => Math.min(100, v + g[k])) as Sk;
       const src = a.label;
@@ -227,15 +338,24 @@ export function learnTick(s: GameState) {
     // [M33] leadership grows on the same curve: fast while leading, slowly from seniority (informal mentoring)
     const leading = p.activities.filter((a) => a.target?.kind === "lead").reduce((a, x) => a + x.share, 0);
     const informal = p.level >= 2 || p.founder ? 0.08 + (p.founder ? 0.04 * Math.min(10, s.people.length - 1) : 0) : 0.02;
-    const gl = r * (leading + informal) * (100 - p.lead) / 100;
+    const gl = (r * (leading + informal) * (100 - p.lead)) / 100;
     p.lead = Math.min(100, p.lead + gl);
     // [M74] mentors grow as leaders too: teaching is leading on a small scale
     const mentees = s.people.filter((x) => x.mentor === p.id).length;
-    if (mentees) p.lead = Math.min(100, p.lead + r * 0.15 * mentees * (100 - p.lead) / 100);
+    if (mentees) p.lead = Math.min(100, p.lead + (r * 0.15 * mentees * (100 - p.lead)) / 100);
     // [M67] support skill: same curve, fast while answering customers, a little from any customer-facing work
-    const supporting = p.activities.filter((a) => a.detail?.kind === "support" || a.detail?.kind === "account").reduce((a, x) => a + x.share, 0);
-    p.care = Math.min(100, (p.care ?? 0) + r * (supporting + (p.activities.some((a) => a.target?.kind === "contract") ? 0.02 : 0)) * (100 - (p.care ?? 0)) / 100);
-    if (gl > 0) { const e = (p.gains["Leading people"] = p.gains["Leading people"] || [0, 0, 0, 0]); e[3] += 0; }
+    const supporting = p.activities
+      .filter((a) => a.detail?.kind === "support" || a.detail?.kind === "account")
+      .reduce((a, x) => a + x.share, 0);
+    p.care = Math.min(
+      100,
+      (p.care ?? 0) +
+        (r * (supporting + (p.activities.some((a) => a.target?.kind === "contract") ? 0.02 : 0)) * (100 - (p.care ?? 0))) / 100,
+    );
+    if (gl > 0) {
+      const e = (p.gains["Leading people"] = p.gains["Leading people"] || [0, 0, 0, 0]);
+      e[3] += 0;
+    }
     if (s.day % 7 === 0) {
       (p.mh ??= []).push([s.day, Math.round(p.morale), Math.round(moraleTarget(s, p))]);
       if (p.mh.length > 260) p.mh.shift();
@@ -249,93 +369,177 @@ export function learnTick(s: GameState) {
 export function moraleParts(s: GameState, p: Person, tips = true): { k: string; v: number; tip: string }[] {
   const out: { k: string; v: number; tip: string }[] = [];
   // tips are only built for the UI: the daily tick asks for the sum alone (300 people × every day adds up)
-  const add = (k: string, v: number, tip: string | (() => string)) => { if (Math.abs(v) >= 0.05) out.push({ k, v, tip: !tips ? "" : typeof tip === "function" ? tip() : tip }); };
-  const lay = officeMorale(s, p.id), tired = 0.6 * Math.max(0, p.fatigue - 50), hol = holidayGlow(s, p);
+  const add = (k: string, v: number, tip: string | (() => string)) => {
+    if (Math.abs(v) >= 0.05) out.push({ k, v, tip: !tips ? "" : typeof tip === "function" ? tip() : tip });
+  };
+  const lay = officeMorale(s, p.id),
+    tired = 0.6 * Math.max(0, p.fatigue - 50),
+    hol = holidayGlow(s, p);
   if (p.founder) {
     add("Base", 75, "Your own company: you start motivated");
     add("Your income and life", founderPayMorale(s), "What you take home against living costs, your home and your car");
     if (s.employment) add("A day job on the side", -6, "Working for someone else as well");
   } else {
     add("Base", 70, "Anyone at a decent job");
-    const mk = localMarket(s, p), gap = p.salary / Math.max(1, mk) - 1;
-    add("Pay vs market", 40 * gap, () => `${fmt$(p.salary)} vs ${fmt$(mk)} for their level where they work: each 10% over or under moves morale by 4`);
+    const mk = localMarket(s, p),
+      gap = p.salary / Math.max(1, mk) - 1;
+    add(
+      "Pay vs market",
+      40 * gap,
+      () => `${fmt$(p.salary)} vs ${fmt$(mk)} for their level where they work: each 10% over or under moves morale by 4`,
+    );
     // [M85] pay expectations: after 18 months without a raise or promotion, each further 6 months costs 2 (max −8);
     // less if they're already paid above the market (Adams 1963, equity theory)
-    const lastPay = Math.max(p.hired, p.log?.length ? -1e9 : s.day - 365 /* saves from before the career log */, ...(p.log ?? []).filter((e) => (e.k === "pay" && e.sal > (e.was ?? 0)) || e.k === "promo").map((e) => e.d));
+    const lastPay = Math.max(
+      p.hired,
+      p.log?.length ? -1e9 : s.day - 365 /* saves from before the career log */,
+      ...(p.log ?? []).filter((e) => (e.k === "pay" && e.sal > (e.was ?? 0)) || e.k === "promo").map((e) => e.d),
+    );
     const stale = (s.day - lastPay) / 30.4;
-    if (stale > 18) add("No raise in a while", -Math.min(8, 2 * Math.ceil((stale - 18) / 6)) * (gap > 0.1 ? 0.5 : 1), `Last raise or promotion ${Math.round(stale)} months ago. A yearly review keeps this away.`);
+    if (stale > 18)
+      add(
+        "No raise in a while",
+        -Math.min(8, 2 * Math.ceil((stale - 18) / 6)) * (gap > 0.1 ? 0.5 : 1),
+        `Last raise or promotion ${Math.round(stale)} months ago. A yearly review keeps this away.`,
+      );
     const t = teamOf(s, p.id);
     let best = 0;
-    if (t) { const mem = new Set(t.members); for (const x of s.people) if (x !== p && mem.has(x.id) && x.lead > best && leadShare(x) > 0) best = x.lead; }
+    if (t) {
+      const mem = new Set(t.members);
+      for (const x of s.people) if (x !== p && mem.has(x.id) && x.lead > best && leadShare(x) > 0) best = x.lead;
+    }
     add("A good lead", best ? 2 + 6 * (best / 100) : 0, "Someone on their team leads it; better leadership, more");
     const wait = p.readySince != null ? s.day - p.readySince : 0;
     if (wait > 30) add("Waiting for a promotion", -20, `Ready for ${nextTitle(p)} for ${wait} days`);
     const idle = p.activities.every((a) => !a.target || a.target.kind === "lead") && p.hours > 0 && leadShare(p) < 0.9;
     if (idle) add("Nothing to do", -12, "Their team isn't pointed at any work they can do");
   }
-  add(p.mode === "remote" ? "Office (remote: none)" : "Office", lay, "Coworking +2, own office +4, ±1 per 10 points of condition, −3 during renovation; half for hybrid");
+  add(
+    p.mode === "remote" ? "Office (remote: none)" : "Office",
+    lay,
+    "Coworking +2, own office +4, ±1 per 10 points of condition, −3 during renovation; half for hybrid",
+  );
   add("Equipment", gearMorale(s, p), "A fast computer, good chair and desk, a second screen");
   add("Perks", perkMorale(s), "Company perks: best one of each kind");
   add("Fatigue", -tired, `Fatigue ${Math.round(p.fatigue)}: every point over 50 costs 0.6`);
   add("Holidays", hol, "On holiday, or recently back");
-  if (!p.founder) add("Wages paid late", lateWagesMorale(s), `The company closed ${s.insolv?.late ?? 0} month${(s.insolv?.late ?? 0) === 1 ? "" : "s"} in a row below zero: salaries went out late and in part`);
-  if (!p.founder) add("Recognition", recognitionMorale(s, p), "A top-performer medal at the all-hands: gold +6, silver +5, bronze +4, fading over the quarter");
-  if (!p.founder) add("Events", eventGlow(s, p), "Team lunches, offsites, parties, hackathons and the all-hands: fading over weeks, half as much when repeated soon (max +10)");
+  if (!p.founder)
+    add(
+      "Wages paid late",
+      lateWagesMorale(s),
+      `The company closed ${s.insolv?.late ?? 0} month${(s.insolv?.late ?? 0) === 1 ? "" : "s"} in a row below zero: salaries went out late and in part`,
+    );
+  if (!p.founder)
+    add(
+      "Recognition",
+      recognitionMorale(s, p),
+      "A top-performer medal at the all-hands: gold +6, silver +5, bronze +4, fading over the quarter",
+    );
+  if (!p.founder)
+    add(
+      "Events",
+      eventGlow(s, p),
+      "Team lunches, offsites, parties, hackathons and the all-hands: fading over weeks, half as much when repeated soon (max +10)",
+    );
   return out;
 }
 export function moraleTarget(s: GameState, p: Person): number {
-  return clamp(moraleParts(s, p, false).reduce((a, x) => a + x.v, 0), 5, 95);
+  return clamp(
+    moraleParts(s, p, false).reduce((a, x) => a + x.v, 0),
+    5,
+    95,
+  );
 }
 
 const tenureLeft = (s: GameState, p: Person) => (p.level >= 5 ? Infinity : Math.max(0, TENURE[p.level] - (s.day - p.levelSince)));
 /** Management levels (Team Lead 3, Manager 4, Director 5) need leadership instead of craft skill. */
 export const LEAD_MIN = [0, 0, 0, 40, 60, 75];
-export const barFor = (p: Person, lvl: number): { k: string; v: number; need: number; mix?: string } => (p.track === "mgr" && lvl >= 3 ? { k: "Leadership", v: p.lead, need: LEAD_MIN[lvl] } : { ...craft(p), need: LV_MIN[lvl] });
+export const barFor = (p: Person, lvl: number): { k: string; v: number; need: number; mix?: string } =>
+  p.track === "mgr" && lvl >= 3 ? { k: "Leadership", v: p.lead, need: LEAD_MIN[lvl] } : { ...craft(p), need: LV_MIN[lvl] };
 /** Meets the skill (or leadership) bar for the next level: you may promote them now. */
-export const eligible = (p: Person) => !p.founder && p.internUntil == null && p.level < 5 && barFor(p, p.level + 1).v >= barFor(p, p.level + 1).need;
+export const eligible = (p: Person) =>
+  !p.founder && p.internUntil == null && p.level < 5 && barFor(p, p.level + 1).v >= barFor(p, p.level + 1).need;
 /** Eligible and has served the usual time at this level: they will ask. */
 export const canPromote = (s: GameState, p: Person) => eligible(p) && tenureLeft(s, p) === 0 && !seatTaken(s, p);
 /** A company has one CTO, one CFO, one Head of People…: the top seat of a department can't be doubled. */
 export function seatTaken(s: GameState, p: Person): string {
   if (p.track !== "mgr" || p.level + 1 < 5) return "";
-  const t = mgrTitle(p.role, 5), who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= 5 && mgrTitle(x.role, 5) === t);
+  const t = mgrTitle(p.role, 5),
+    who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= 5 && mgrTitle(x.role, 5) === t);
   return who ? tr("{{name}} is already {{t}}.", { name: who.name, t }) : "";
 }
-export const nextTitle = (p: Person, track = p.track) => (track === "mgr" && p.level + 1 >= 3 ? (p.role === "accountant" && p.level + 1 >= 4 ? (p.level + 1 >= 5 ? "CFO" : "Finance Manager") : MG[p.level + 1]) : LV[p.level + 1]);
+export const nextTitle = (p: Person, track = p.track) =>
+  track === "mgr" && p.level + 1 >= 3
+    ? p.role === "accountant" && p.level + 1 >= 4
+      ? p.level + 1 >= 5
+        ? "CFO"
+        : "Finance Manager"
+      : MG[p.level + 1]
+    : LV[p.level + 1];
 
 const COUNTERS = new Set(["Bugs fixed", "Features shipped", "Contracts delivered"]);
 /** Output per working day since the last promotion. */
-export const outputRate = (p: Person) => Object.entries(p.rec).filter(([k]) => !COUNTERS.has(k)).reduce((a, [, v]) => a + v, 0) / Math.max(20, p.workDays);
+export const outputRate = (p: Person) =>
+  Object.entries(p.rec)
+    .filter(([k]) => !COUNTERS.has(k))
+    .reduce((a, [, v]) => a + v, 0) / Math.max(20, p.workDays);
 export const phi = (z: number) => 1 / (1 + Math.exp(-1.702 * z)); // logistic approximation of the normal CDF (Bowling et al. 2009)
 /** [M37] Calibration: z-score of output per day against peers in the same discipline. */
 export function perfOf(s: GameState, p: Person): { pct: number; peers: number } | null {
   const d = roleOf(p.role).d;
   const peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
   if (peers.length < 2 || p.workDays < 20) return null;
-  const xs = peers.map(outputRate), m = xs.reduce((a, b) => a + b, 0) / xs.length;
+  const xs = peers.map(outputRate),
+    m = xs.reduce((a, b) => a + b, 0) / xs.length;
   const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || m * 0.2 || 1;
   return { pct: phi((outputRate(p) - m) / sd), peers: peers.length };
 }
 /** The case a person makes for their promotion, from their actual work. */
 export function promoCase(s: GameState, p: Person): string {
-  const top = Object.entries(p.rec).filter(([k]) => !COUNTERS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  const work = top.length ? top.map(([k, v]) => tr("{{days}} days of {{work}}", { days: Math.round(v), work: tr(k).toLowerCase() })).join(", ") : tr("little measurable work");
-  const cnt = [...COUNTERS].filter((k) => p.rec[k] >= 1).map((k) => `${Math.round(p.rec[k])} ${tr(k).toLowerCase()}`).join(", ");
-  const b = barFor(p, p.level + 1), pf = perfOf(s, p);
+  const top = Object.entries(p.rec)
+    .filter(([k]) => !COUNTERS.has(k))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  const work = top.length
+    ? top.map(([k, v]) => tr("{{days}} days of {{work}}", { days: Math.round(v), work: tr(k).toLowerCase() })).join(", ")
+    : tr("little measurable work");
+  const cnt = [...COUNTERS]
+    .filter((k) => p.rec[k] >= 1)
+    .map((k) => `${Math.round(p.rec[k])} ${tr(k).toLowerCase()}`)
+    .join(", ");
+  const b = barFor(p, p.level + 1),
+    pf = perfOf(s, p);
   const months = Math.round((s.day - p.recSince) / 30);
-  const lines = [tr("In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).", {
-    months, title: tr(titleOf(p)), record: [work, cnt].filter(Boolean).join("; "), skill: tr(b.k), score: Math.floor(b.v), next: tr(nextTitle(p)), need: b.need,
-  })];
+  const lines = [
+    tr("In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).", {
+      months,
+      title: tr(titleOf(p)),
+      record: [work, cnt].filter(Boolean).join("; "),
+      skill: tr(b.k),
+      score: Math.floor(b.v),
+      next: tr(nextTitle(p)),
+      need: b.need,
+    }),
+  ];
   if (pf) {
     const stats = { percent: Math.max(1, Math.round((1 - pf.pct) * 100)), count: pf.peers + 1 };
-    lines.push(roleOf(p.role).d === "eng" ? tr("Output per day is in the top {{percent}}% of {{count}} engineers.", stats) : tr("Output per day is in the top {{percent}}% of {{count}} peers.", stats));
+    lines.push(
+      roleOf(p.role).d === "eng"
+        ? tr("Output per day is in the top {{percent}}% of {{count}} engineers.", stats)
+        : tr("Output per day is in the top {{percent}}% of {{count}} peers.", stats),
+    );
   }
   if (p.refused) lines.push(tr("You said no on {{date}}.", { date: dateStr(s, p.refused) }));
   return lines.join(" ");
 }
 /** Close open messages asking about this person's promotion (a newer offer or the promotion itself supersedes them). */
 function closePromoMsgs(s: GameState, id: string) {
-  for (const f of s.feed) if (!f.done && f.choices?.some((c) => (c.action.t === "promote" || c.action.t === "refusePromo") && (c.action as { id?: string }).id === id)) f.done = true;
+  for (const f of s.feed)
+    if (
+      !f.done &&
+      f.choices?.some((c) => (c.action.t === "promote" || c.action.t === "refusePromo") && (c.action as { id?: string }).id === id)
+    )
+      f.done = true;
 }
 export function refusePromo(s: GameState, id: string): string {
   const p = s.people.find((x) => x.id === id);
@@ -356,7 +560,18 @@ export function quitHazard(s: GameState, p: Person): number {
   const wfh = p.mode === "hybrid" || p.mode === "remote" ? 0.67 : 1;
   // [M118] acquired staff leave about twice as often in their first two years (Ranft & Lord 2000; Kapoor & Lim 2007)
   const acq = p.acquired != null && s.day - p.acquired < 730 ? 2 : 1;
-  return acq * hrRetention(s) * wfh * Math.min(0.35, 0.004 * Math.exp((60 - p.morale) / 9) + (p.refused && s.day - p.refused < 180 ? 0.03 : 0) + (pay < 0.9 ? 0.02 : 0) + (p.readySince != null && s.day - p.readySince > 60 ? 0.02 : 0));
+  return (
+    acq *
+    hrRetention(s) *
+    wfh *
+    Math.min(
+      0.35,
+      0.004 * Math.exp((60 - p.morale) / 9) +
+        (p.refused && s.day - p.refused < 180 ? 0.03 : 0) +
+        (pay < 0.9 ? 0.02 : 0) +
+        (p.readySince != null && s.day - p.readySince > 60 ? 0.02 : 0),
+    )
+  );
 }
 export function retain(s: GameState, id: string, pct: number): string {
   const p = s.people.find((x) => x.id === id);
@@ -377,10 +592,31 @@ export function depart(s: GameState, id: string, why: string): string {
   if (!p || p.founder) return "";
   // [M91] exit interview: with HR you learn what really drove them out (Lee & Mitchell 1994: most quits follow a "shock" or a slow build-up)
   const hr = why === "resigned" ? deptCapWithout(s, p) : null;
-  const real = hr?.cap ? moraleParts(s, p).filter((x) => x.v < 0 && x.k !== "Base").sort((a, b) => a.v - b.v).slice(0, 2) : [];
-  const exit = real.length ? ` Exit interview with ${hr!.who}: ${real.map((x) => `${x.k.toLowerCase()} (${Math.round(x.v)})`).join(" and ")}${p.salary < 0.9 * localMarket(s, p) ? `; pay was ${Math.round((1 - p.salary / localMarket(s, p)) * 100)}% under market` : ""}.` : "";
-  { const all = why === "resigned" ? moraleParts(s, p).filter((x) => x.v < 0 && x.k !== "Base").sort((a, b) => a.v - b.v).slice(0, 2) : [], pf = perfOf(s, p);
-    recordExit(s, p, p.leftFor ? "poached" : "resigned", { reasons: hr?.cap ? all.map((x) => ({ k: x.k, v: Math.round(x.v) })) : undefined, hr: hr?.cap ? hr.who : undefined, pay: p.salary / Math.max(1, localMarket(s, p)), regret: !!pf && pf.pct >= 0.67 }); }
+  const real = hr?.cap
+    ? moraleParts(s, p)
+        .filter((x) => x.v < 0 && x.k !== "Base")
+        .sort((a, b) => a.v - b.v)
+        .slice(0, 2)
+    : [];
+  const exit = real.length
+    ? ` Exit interview with ${hr!.who}: ${real.map((x) => `${x.k.toLowerCase()} (${Math.round(x.v)})`).join(" and ")}${p.salary < 0.9 * localMarket(s, p) ? `; pay was ${Math.round((1 - p.salary / localMarket(s, p)) * 100)}% under market` : ""}.`
+    : "";
+  {
+    const all =
+        why === "resigned"
+          ? moraleParts(s, p)
+              .filter((x) => x.v < 0 && x.k !== "Base")
+              .sort((a, b) => a.v - b.v)
+              .slice(0, 2)
+          : [],
+      pf = perfOf(s, p);
+    recordExit(s, p, p.leftFor ? "poached" : "resigned", {
+      reasons: hr?.cap ? all.map((x) => ({ k: x.k, v: Math.round(x.v) })) : undefined,
+      hr: hr?.cap ? hr.who : undefined,
+      pay: p.salary / Math.max(1, localMarket(s, p)),
+      regret: !!pf && pf.pct >= 0.67,
+    });
+  }
   clausesOnExit(s, p, p.leftFor); // [#19]
   s.people = s.people.filter((x) => x !== p);
   expireDecisions(s);
@@ -388,52 +624,112 @@ export function depart(s: GameState, id: string, why: string): string {
   const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
   for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
   leaverShock(s, p, 3, mates);
-  feed(s, "bad", `${p.name} ${why === "resigned" ? "has left" : "left"}`, feedMsg("{{v0}}. Their work is now on the rest of the team.{{exit}}", { v0: titleOf(p), exit }));
+  feed(
+    s,
+    "bad",
+    `${p.name} ${why === "resigned" ? "has left" : "left"}`,
+    feedMsg("{{v0}}. Their work is now on the rest of the team.{{exit}}", { v0: titleOf(p), exit }),
+  );
   return tr("{{v0}} has left.", { v0: firstName(p) });
 }
 function attritionTick(s: GameState) {
   // [M91] probation review: HR asks you to confirm each new hire ten days before probation ends, while letting go is still cheap
-  if (deptCap(s, "people").cap) for (const p of s.people) {
-    if (p.founder || p.internUntil != null || s.day - p.hired !== probationDays(s, p) - 10) continue;
-    if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
-    const pf = perfOf(s, p), note = pf ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department` : "Too new to compare with peers";
-    feed(s, "decision", feedMsg("Probation review: {{name}}", { name: p.name }), feedMsg("{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.", { v0: titleOf(p), v1: probationDays(s, p) - 10, note, v3: Math.round(p.morale), v4: fmt$(severance(s, p, false).amt), v5: fmt$(severance(s, p, true).amt) }),
-      [{ label: feedMsg("Confirm them"), action: { t: "noop" } }, { label: feedMsg("End it in probation"), action: { t: "letGo", id: p.id } as never }]);
-  }
+  if (deptCap(s, "people").cap)
+    for (const p of s.people) {
+      if (p.founder || p.internUntil != null || s.day - p.hired !== probationDays(s, p) - 10) continue;
+      if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
+      const pf = perfOf(s, p),
+        note = pf
+          ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department`
+          : "Too new to compare with peers";
+      feed(
+        s,
+        "decision",
+        feedMsg("Probation review: {{name}}", { name: p.name }),
+        feedMsg(
+          "{{v0}}, {{v1}} days in. {{note}}; morale {{v3}}. Probation ends in 10 days: after that, letting them go costs {{v4}} instead of {{v5}}.",
+          {
+            v0: titleOf(p),
+            v1: probationDays(s, p) - 10,
+            note,
+            v3: Math.round(p.morale),
+            v4: fmt$(severance(s, p, false).amt),
+            v5: fmt$(severance(s, p, true).amt),
+          },
+        ),
+        [
+          { label: feedMsg("Confirm them"), action: { t: "noop" } },
+          { label: feedMsg("End it in probation"), action: { t: "letGo", id: p.id } as never },
+        ],
+      );
+    }
   for (const p of s.people.slice()) {
-    if (p.notice && s.day >= p.notice) { depart(s, p.id, "resigned"); continue; }
+    if (p.notice && s.day >= p.notice) {
+      depart(s, p.id, "resigned");
+      continue;
+    }
     if (s.day % 30 !== 7) continue;
     if (!rng(s).chance(quitHazard(s, p))) continue;
     p.notice = s.day + 14;
     logCareer(s, p, "notice", "Handed in their notice: another offer");
     if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) continue;
-    const why = p.refused && s.day - p.refused < 180 ? "You turned down their promotion." : p.salary < 0.9 * localMarket(s, p) ? `They're paid below market (${fmt$(localMarket(s, p))}).` : p.fatigue > 60 ? "They're burned out." : "Morale has been low.";
-    feed(s, "decision", feedMsg("{{name}} hands in their notice", { name: p.name }), feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
-      [{ label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } }, ...(eligible(p) ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []), { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } }]);
+    const why =
+      p.refused && s.day - p.refused < 180
+        ? "You turned down their promotion."
+        : p.salary < 0.9 * localMarket(s, p)
+          ? `They're paid below market (${fmt$(localMarket(s, p))}).`
+          : p.fatigue > 60
+            ? "They're burned out."
+            : "Morale has been low.";
+    feed(
+      s,
+      "decision",
+      feedMsg("{{name}} hands in their notice", { name: p.name }),
+      feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
+      [
+        { label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } },
+        ...(eligible(p)
+          ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]
+          : []),
+        { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } },
+      ],
+    );
   }
 }
 /** [M120] A colleague leaving hurts the people who worked with them (turnover contagion: Felps et al. 2009, AMJ 52(3)):
  * their own team takes the full hit; everyone else a share that shrinks with company size (5 / headcount). */
 export function leaverShock(s: GameState, leaver: { id: string }, hit: number, teamIds?: string[]) {
   const mates = new Set(teamIds ?? s.teams.find((t) => t.members.includes(leaver.id))?.members ?? []);
-  const n = Math.max(5, s.people.filter((x) => !x.founder).length), far = hit * 5 / n;
+  const n = Math.max(5, s.people.filter((x) => !x.founder).length),
+    far = (hit * 5) / n;
   for (const x of s.people) if (!x.founder && x.id !== leaver.id) x.morale = Math.max(1, x.morale - (mates.has(x.id) ? hit : far));
 }
 /** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Director 90%. */
 // the founder can lead their own team too (Team Lead time), but never decides "for you" (see leadership.ts)
-export const leadShare = (p: Person) => (p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? [0, 0, 0, 0.3, 0.7, 0.9][p.level] : 0);
+export const leadShare = (p: Person) =>
+  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? [0, 0, 0, 0.3, 0.7, 0.9][p.level] : 0;
 export const canLeadTrack = (p: Person) => !p.founder && p.track === "ic" && p.level >= 2 && p.lead >= LEAD_MIN[3];
 export function moveToManagement(s: GameState, id: string): string {
   const p = s.people.find((x) => x.id === id);
   if (!p || !canLeadTrack(p)) return tr("They need Senior level and leadership {{v0}} first.", { v0: LEAD_MIN[3] });
   p.track = "mgr";
   const wasM = p.salary;
-  if (p.level < 3) { p.level = 3; p.salary = Math.round((p.salary * BAND[3]) / BAND[2] / 100) * 100; }
+  if (p.level < 3) {
+    p.level = 3;
+    p.salary = Math.round((p.salary * BAND[3]) / BAND[2] / 100) * 100;
+  }
   p.levelSince = s.day;
   p.readySince = null;
   p.morale = clamp(p.morale + 10, 0, 100);
   logCareer(s, p, "mgr", `Moved to management as ${titleOf(p)}`, wasM);
-  feed(s, "good", feedMsg("{{name}} is now {{v1}}", { name: p.name, v1: titleOf(p) }), feedMsg("They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs."));
+  feed(
+    s,
+    "good",
+    feedMsg("{{name}} is now {{v1}}", { name: p.name, v1: titleOf(p) }),
+    feedMsg(
+      "They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs.",
+    ),
+  );
   return "";
 }
 
@@ -446,22 +742,44 @@ export function promoWant(s: GameState, p: Person) {
   return Math.round(Math.min(want, p.salary * 1.4) / 50) * 50;
 }
 /** Binary logit on the offer vs. what they expect ([M36] form): ≈88% at their number, ≈60% at 10% under. */
-export const promoAcceptP = (s: GameState, p: Person, sal: number) => (sal < p.salary ? 0 : sal >= Math.round(promoWant(s, p) / 50) * 50 || (p.counter != null && sal >= p.counter) ? 1 : 1 / (1 + Math.exp(-(14 * Math.log(sal / Math.max(1, promoWant(s, p))) + 2))));
+export const promoAcceptP = (s: GameState, p: Person, sal: number) =>
+  sal < p.salary
+    ? 0
+    : sal >= Math.round(promoWant(s, p) / 50) * 50 || (p.counter != null && sal >= p.counter)
+      ? 1
+      : 1 / (1 + Math.exp(-(14 * Math.log(sal / Math.max(1, promoWant(s, p))) + 2)));
 export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?: number): string {
   const p = s.people.find((x) => x.id === id);
   if (!p || !eligible(p)) return "";
-  if (track === "mgr" && p.track === "ic" && p.level === 2) { moveToManagement(s, id); return ""; }
-  const taken = seatTaken(s, p); if (taken) return taken;
-  const want = Math.round(promoWant(s, p) / 50) * 50, sal = Math.round((salary ?? want) / 50) * 50;
+  if (track === "mgr" && p.track === "ic" && p.level === 2) {
+    moveToManagement(s, id);
+    return "";
+  }
+  const taken = seatTaken(s, p);
+  if (taken) return taken;
+  const want = Math.round(promoWant(s, p) / 50) * 50,
+    sal = Math.round((salary ?? want) / 50) * 50;
   if (sal < p.salary) return tr("A promotion can't come with a pay cut.");
   const pa = promoAcceptP(s, p, sal);
   if (salary != null && pa < 1 && !rng(s).chance(pa)) {
     closePromoMsgs(s, p.id);
     if (p.counter == null) logCareer(s, p, "no", `Turned down ${fmt$(sal)} for ${nextTitle(p)}: wanted ${fmt$(want)}`);
     p.counter = want;
-    feed(s, "decision", feedMsg("{{name}} wants more for the new role", { name: p.name }), feedMsg("{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).", { v0: fmt$(sal), v1: nextTitle(p), v2: fmt$(want), v3: fmt$(p.salary) }), [
-      { label: feedMsg("Promote at {{v0}}", { v0: fmt$(want) }), action: { t: "promote", id: p.id, track, salary: want } },
-      { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } }]);
+    feed(
+      s,
+      "decision",
+      feedMsg("{{name}} wants more for the new role", { name: p.name }),
+      feedMsg("{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).", {
+        v0: fmt$(sal),
+        v1: nextTitle(p),
+        v2: fmt$(want),
+        v3: fmt$(p.salary),
+      }),
+      [
+        { label: feedMsg("Promote at {{v0}}", { v0: fmt$(want) }), action: { t: "promote", id: p.id, track, salary: want } },
+        { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } },
+      ],
+    );
     return tr("{{v0}} turned it down: they want {{v1}}.", { v0: p.name.split(" ")[0], v1: fmt$(want) });
   }
   const before = p.salary;
@@ -481,7 +799,12 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   p.recSince = s.day;
   p.workDays = 0;
   const pct = Math.round((sal / before - 1) * 100);
-  feed(s, "good", feedMsg("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }), `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`);
+  feed(
+    s,
+    "good",
+    feedMsg("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }),
+    `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`,
+  );
   return "";
 }
 
@@ -490,14 +813,20 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
  * month, once per round; between rounds nobody asks and waiting doesn't hurt. [] = any time (asks the day they're ready). */
 export const promoRounds = (s: GameState) => s.promoRounds ?? [2, 8];
 export function roundNow(s: GameState): number | null {
-  const r = promoRounds(s), d = dateOf(s);
+  const r = promoRounds(s),
+    d = dateOf(s);
   return !r.length ? null : r.includes(d.getMonth()) ? d.getFullYear() * 12 + d.getMonth() : -1;
 }
 /** The next month promotions open, as a label ("now", "Sep 2002"…). */
 export function nextRound(s: GameState): string {
-  const r = promoRounds(s), d = dateOf(s);
+  const r = promoRounds(s),
+    d = dateOf(s);
   if (!r.length || r.includes(d.getMonth())) return "now";
-  for (let k = 1; k <= 12; k++) { const m = (d.getMonth() + k) % 12; if (r.includes(m)) return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m]} ${d.getFullYear() + (d.getMonth() + k >= 12 ? 1 : 0)}`; }
+  for (let k = 1; k <= 12; k++) {
+    const m = (d.getMonth() + k) % 12;
+    if (r.includes(m))
+      return `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m]} ${d.getFullYear() + (d.getMonth() + k >= 12 ? 1 : 0)}`;
+  }
   return "now";
 }
 export function moraleAndCareers(s: GameState) {
@@ -507,16 +836,25 @@ export function moraleAndCareers(s: GameState) {
     p.morale = clamp(ewma(p.morale, moraleTarget(s, p), 0.01), 1, 100);
     if (p.founder) continue;
     // they ask when ready, and ask again 120 days after a refusal
-    const may = round == null ? p.readySince == null || (p.refused != null && s.day - p.refused === 120)
-      : round >= 0 && p.askedRound !== round && (p.readySince == null || p.refused != null);
+    const may =
+      round == null
+        ? p.readySince == null || (p.refused != null && s.day - p.refused === 120)
+        : round >= 0 && p.askedRound !== round && (p.readySince == null || p.refused != null);
     if (canPromote(s, p) && !p.notice && p.workDays >= 40 && may) {
-      p.readySince = s.day; if (round != null) p.askedRound = round;
+      p.readySince = s.day;
+      if (round != null) p.askedRound = round;
       if (!(p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3]) && delegatedPromotion(s, p)) continue;
       const fork = p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3];
-      feed(s, "decision", feedMsg("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p),
-        [...(fork ? [{ label: feedMsg("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const, { label: feedMsg("Promote: Team Lead"), action: { t: "promote", id: p.id, track: "mgr" } } as const]
+      feed(s, "decision", feedMsg("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p), [
+        ...(fork
+          ? [
+              { label: feedMsg("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const,
+              { label: feedMsg("Promote: Team Lead"), action: { t: "promote", id: p.id, track: "mgr" } } as const,
+            ]
           : [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]),
-         { label: feedMsg("Raise 5% instead"), action: { t: "raise", id: p.id, pct: 5 } }, { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } }]);
+        { label: feedMsg("Raise 5% instead"), action: { t: "raise", id: p.id, pct: 5 } },
+        { label: feedMsg("Not now"), action: { t: "refusePromo", id: p.id } },
+      ]);
     }
   }
 }
@@ -550,30 +888,54 @@ export { firstName };
 export function setMentor(s: GameState, id: string, mentor: string): string {
   const p = s.people.find((x) => x.id === id);
   if (!p) return "";
-  if (!mentor) { const was = s.people.find((x) => x.id === p.mentor); p.mentor = undefined; return was ? tr("{{v0}} no longer mentors {{v1}}.", { v0: firstName(was), v1: firstName(p) }) : ""; }
+  if (!mentor) {
+    const was = s.people.find((x) => x.id === p.mentor);
+    p.mentor = undefined;
+    return was ? tr("{{v0}} no longer mentors {{v1}}.", { v0: firstName(was), v1: firstName(p) }) : "";
+  }
   const m = s.people.find((x) => x.id === mentor);
   if (!m || m === p) return "";
   if (craft(m).v < craft(p).v + 15) return tr("{{v0}} isn't far enough ahead to mentor {{v1}}.", { v0: firstName(m), v1: firstName(p) });
-  if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES) return tr("{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.", { v0: m.founder ? tr("You") : firstName(m), v1: m.founder ? "" : "s", MAX_MENTEES });
+  if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES)
+    return tr("{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.", {
+      v0: m.founder ? tr("You") : firstName(m),
+      v1: m.founder ? "" : "s",
+      MAX_MENTEES,
+    });
   p.mentor = m.id;
   p.morale = clamp(p.morale + 3, 1, 100);
   logCareer(s, p, "mentor", `${m.founder ? "You" : m.name} started mentoring them`);
-  return tr("{{v0}} now mentor{{v1}} {{v2}}: they learn 60% faster, and {{v3}} 10% of {{v4}} time.", { v0: m.founder ? tr("You") : firstName(m), v1: m.founder ? "" : "s", v2: firstName(p), v3: m.founder ? tr("you give") : "gives", v4: m.founder ? "your" : "their" });
+  return tr("{{v0}} now mentor{{v1}} {{v2}}: they learn 60% faster, and {{v3}} 10% of {{v4}} time.", {
+    v0: m.founder ? tr("You") : firstName(m),
+    v1: m.founder ? "" : "s",
+    v2: firstName(p),
+    v3: m.founder ? tr("you give") : "gives",
+    v4: m.founder ? "your" : "their",
+  });
 }
 /** [M74] Send someone on training. Courses and conferences take them off work; conferences lift morale. */
 export function train(s: GameState, id: string, kind: keyof typeof TRAINING, sk: number, tech?: string): string {
-  const p = s.people.find((x) => x.id === id), T = TRAINING[kind];
+  const p = s.people.find((x) => x.id === id),
+    T = TRAINING[kind];
   if (!p || !T) return "";
   if (p.training && s.day <= p.training.until) return tr("{{v0}} is already training.", { v0: firstName(p) });
-  const cost = Math.round(T.cost * (1 + Math.max(0, year(s) - 1998) * 0.02) / 50) * 50;
+  const cost = Math.round((T.cost * (1 + Math.max(0, year(s) - 1998) * 0.02)) / 50) * 50;
   const pay = p.founder && !s.company ? s.savings : s.cash;
   if (pay < cost) return tr("{{l}} costs {{v1}}. Not enough money.", { l: T.l, v1: fmt$(cost) });
-  if (p.founder && !s.company) s.savings -= cost; else spendT(s, "Training|Courses", cost, `${T.l} for ${p.founder ? "you" : p.name}`);
+  if (p.founder && !s.company) s.savings -= cost;
+  else spendT(s, "Training|Courses", cost, `${T.l} for ${p.founder ? "you" : p.name}`);
   const from = s.day + (kind === "books" ? 0 : 7);
   p.training = { kind, sk, from, until: from + (kind === "books" ? T.days : Math.ceil((T.away * 7) / 5) - 1), tech };
   if (kind === "conf") p.morale = clamp(p.morale + 8, 1, 100);
   else if (kind === "course") p.morale = clamp(p.morale + 3, 1, 100);
-  return kind === "books" ? tr("Bought books and tutorials for {{v0}}: 25% faster learning for a month.", { v0: p.founder ? "you" : firstName(p) }) : tr("{{v0}} will be away at {{v1}} from {{v2}}, {{away}} working days.", { v0: p.founder ? tr("You") : firstName(p), v1: T.l.toLowerCase(), v2: dateStr(s, from), away: T.away });
+  return kind === "books"
+    ? tr("Bought books and tutorials for {{v0}}: 25% faster learning for a month.", { v0: p.founder ? "you" : firstName(p) })
+    : tr("{{v0}} will be away at {{v1}} from {{v2}}, {{away}} working days.", {
+        v0: p.founder ? tr("You") : firstName(p),
+        v1: T.l.toLowerCase(),
+        v2: dateStr(s, from),
+        away: T.away,
+      });
 }
 
 /** Add a line to someone's career history (and note the salary, so later pay changes are picked up). */
@@ -589,7 +951,10 @@ export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day)
 export function workPlace(s: GameState, p: Person): { cc: string; l: string; mode: "onsite" | "hybrid" | "remote" } {
   const mode = p.mode ?? "onsite";
   if (mode === "remote" || !s.offices.length) {
-    if (p.founder) { const c = cityById(homeCity(s)); return { cc: c.cc, l: `Home · ${c.l}`, mode }; }
+    if (p.founder) {
+      const c = cityById(homeCity(s));
+      return { cc: c.cc, l: `Home · ${c.l}`, mode };
+    }
     return { cc: p.cc, l: `Remote · ${CNAME[p.cc] ?? p.cc}`, mode };
   }
   const o = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq)!;

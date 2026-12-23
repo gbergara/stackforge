@@ -4,7 +4,20 @@ import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
 
 /** Default names: the first team, empty teams, and duty teams (leadership.ts DUTY_TEAM, orgs.ts). */
-const EXACT = ["Just me", "Founding team", "New team", "Client delivery", "Product", "Support", "Growth", "Platform", "Client work", "Finance", "People", "Legal"];
+const EXACT = [
+  "Just me",
+  "Founding team",
+  "New team",
+  "Client delivery",
+  "Product",
+  "Support",
+  "Growth",
+  "Platform",
+  "Client work",
+  "Finance",
+  "People",
+  "Legal",
+];
 /** "<products> squad", "<product> support"…: what an org's director calls its teams (orgs.ts nameTeams). */
 const SUF = ["squad", "support", "growth", "platform", "client delivery", "finance", "people", "legal", "reserve"];
 const SUF_RE = new RegExp(`^(.+) (${SUF.join("|")})(?: (\\d+))?$`);
@@ -20,8 +33,32 @@ export function teamMsg(t: { name: string; userNamed?: boolean }): FeedMessage |
   return t.name;
 }
 /** The team's name in the player's language. */
-export const teamLabel = (t: { name: string; userNamed?: boolean }) => { const m = teamMsg(t); return typeof m === "string" ? m : renderMessage(m); };
+export const teamLabel = (t: { name: string; userNamed?: boolean }) => {
+  const m = teamMsg(t);
+  return typeof m === "string" ? m : renderMessage(m);
+};
 /** for the language files */
-export const teamNameLabels = () => [tr("Just me"), tr("Founding team"), tr("New team"), tr("Client delivery"), tr("Product"), tr("Support"), tr("Growth"), tr("Platform"),
-  tr("Client work"), tr("Finance"), tr("People"), tr("Legal"), tr("{{name}} {{n}}"), tr("{{base}} squad"), tr("{{base}} support"), tr("{{base}} growth"), tr("{{base}} platform"),
-  tr("{{base}} client delivery"), tr("{{base}} finance"), tr("{{base}} people"), tr("{{base}} legal"), tr("{{base}} reserve")];
+export const teamNameLabels = () => [
+  tr("Just me"),
+  tr("Founding team"),
+  tr("New team"),
+  tr("Client delivery"),
+  tr("Product"),
+  tr("Support"),
+  tr("Growth"),
+  tr("Platform"),
+  tr("Client work"),
+  tr("Finance"),
+  tr("People"),
+  tr("Legal"),
+  tr("{{name}} {{n}}"),
+  tr("{{base}} squad"),
+  tr("{{base}} support"),
+  tr("{{base}} growth"),
+  tr("{{base}} platform"),
+  tr("{{base}} client delivery"),
+  tr("{{base}} finance"),
+  tr("{{base}} people"),
+  tr("{{base}} legal"),
+  tr("{{base}} reserve"),
+];

@@ -6,4 +6,7 @@ import { balanceGrids } from "./ui/balance";
 import { applyTheme } from "./ui/theme";
 applyTheme(); // before the first paint, so day mode never flashes dark
 
-boot(() => { createRoot(document.getElementById("root")!).render(<App />); balanceGrids(); });
+boot(() => {
+  createRoot(document.getElementById("root")!).render(<App />);
+  balanceGrids();
+});

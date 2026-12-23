@@ -16,12 +16,19 @@ const col = (s: Stat) => {
   return g >= 0.66 ? "var(--good)" : g >= 0.33 ? "var(--warn)" : "var(--bad)";
 };
 export function StatBars({ stats, compact }: { stats: Stat[]; compact?: boolean }) {
-  return <div className={"sbars" + (compact ? " compact" : "")}>{stats.map((s) =>
-    <div key={s.l} className="sbar" title={s.tip ?? `${s.l}: ${s.txt}`}>
-      <span className="sbl">{s.l}</span>
-      <span className="sbt"><i style={{ width: `${Math.max(3, Math.min(1, s.v) * 100)}%`, background: col(s) }} /></span>
-      <span className="sbv num">{s.txt}</span>
-    </div>)}</div>;
+  return (
+    <div className={"sbars" + (compact ? " compact" : "")}>
+      {stats.map((s) => (
+        <div key={s.l} className="sbar" title={s.tip ?? `${s.l}: ${s.txt}`}>
+          <span className="sbl">{s.l}</span>
+          <span className="sbt">
+            <i style={{ width: `${Math.max(3, Math.min(1, s.v) * 100)}%`, background: col(s) }} />
+          </span>
+          <span className="sbv num">{s.txt}</span>
+        </div>
+      ))}
+    </div>
+  );
 }
 /** Scale x between lo and hi to 0..1. */
 export const scale = (x: number, lo: number, hi: number) => (hi === lo ? 0.5 : Math.max(0, Math.min(1, (x - lo) / (hi - lo))));
