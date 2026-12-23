@@ -68,10 +68,19 @@ export function hqCountry(s: GameState) { const o = s.offices?.find((x) => x.id 
 type PLike = { office?: string; mode?: string; cc?: string; founder?: boolean; eng?: string };
 const officeCountry = (s: GameState, p: { office?: string }) => { const o = p.office ? s.offices?.find((x) => x.id === p.office) : undefined; return o ? cityById(o.city).cc : hqCountry(s); };
 /** [M123] Your legal entities (old saves: the headquarters' country and every office country). */
-export function entities(s: GameState) {
+type Ent = { cc: string; kind: "hq" | "sub"; opened: number; ready: number; acq?: string };
+/** The entities you set up yourself (what the save stores). */
+export function baseEntities(s: GameState): Ent[] {
   if (s.entities) return s.entities;
   const ccs = [...new Set([...(s.company ? [hqCountry(s)] : []), ...(s.offices ?? []).map((o) => cityById(o.city).cc)])];
   return ccs.map((cc, i) => ({ cc, kind: (i === 0 ? "hq" : "sub") as "hq" | "sub", opened: 0, ready: 0 }));
+}
+/** Every company you have, including the ones you bought. */
+export function entities(s: GameState): Ent[] {
+  const base = baseEntities(s);
+  // [#82] a company you bought is a registered company in its own country: you can employ people there through it
+  const acq = (s.subs ?? []).filter((x) => x.cc && !base.some((e) => e.cc === x.cc)).map((x) => ({ cc: x.cc!, kind: "sub" as const, opened: x.since, ready: x.since, acq: x.name }));
+  return acq.length ? [...base, ...acq.filter((x, i) => acq.findIndex((y) => y.cc === x.cc) === i)] : base;
 }
 export const hasEntity = (s: GameState, cc: string, ready = true) => entities(s).some((e) => e.cc === cc && (!ready || e.ready <= s.day));
 /** [M123] How someone is engaged (old saves: remote abroad = contractor). */

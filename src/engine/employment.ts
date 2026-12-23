@@ -18,7 +18,7 @@ import { feed, fmt$, firstName, rng, year } from "./core";
 import { at, countryOf, ssRate } from "./data/countries";
 import { CNAME, POOL } from "./data/people";
 import { CITIES } from "./data/offices";
-import { engOf, entities, hasEntity, hqCountry, spend, workCountry } from "./ledger";
+import { baseEntities, engOf, hasEntity, hqCountry, spend, workCountry } from "./ledger";
 import { managerOf } from "./leadership";
 import { deptCap } from "./hr";
 import { clamp } from "./models";
@@ -144,7 +144,7 @@ export function exposureOf(s: GameState, p: Person) {
 export function openEntity(s: GameState, cc: string): string {
   if (!s.company) return tr("Register your company first.");
   if (!countryOf(cc) || !CITIES.some((c) => c.cc === cc)) return "";
-  s.entities ??= entities(s).map((e) => ({ ...e }));
+  s.entities ??= baseEntities(s).map((e) => ({ ...e }));
   if (s.entities.some((e) => e.cc === cc)) return tr("You already have an entity in {{v0}}.", { v0: CNAME[cc] ?? cc });
   const cost = entitySetupCost(cc, s);
   if (s.cash < cost) return tr("Setting up in {{v0}} costs {{v1}}.", { v0: CNAME[cc] ?? cc, v1: fmt$(cost) });
@@ -155,7 +155,7 @@ export function openEntity(s: GameState, cc: string): string {
   return tr("Registering your {{v0}} subsidiary: about {{days}} days, then {{v2}} a month to keep it.", { v0: CNAME[cc] ?? cc, days, v2: fmt$(entityMonthly(cc)) });
 }
 export function closeEntity(s: GameState, cc: string): string {
-  s.entities ??= entities(s).map((e) => ({ ...e }));
+  s.entities ??= baseEntities(s).map((e) => ({ ...e }));
   const e = s.entities.find((x) => x.cc === cc);
   if (!e || e.kind === "hq") return "";
   const staff = s.people.filter((p) => !p.founder && engOf(s, p) === "employee" && workCountry(s, p) === cc).length;
@@ -169,7 +169,7 @@ export function closeEntity(s: GameState, cc: string): string {
 /** Make sure there's an entity in a country you're opening an office in (registered on the spot, if you can afford it). */
 export function ensureEntity(s: GameState, cc: string) {
   if (!s.company || hasEntity(s, cc, false)) return "";
-  if (!s.entities) s.entities = entities(s).map((e) => ({ ...e }));
+  if (!s.entities) s.entities = baseEntities(s).map((e) => ({ ...e }));
   if (hasEntity(s, cc, false)) return "";
   const cost = entitySetupCost(cc, s);
   if (s.cash < cost) return "";

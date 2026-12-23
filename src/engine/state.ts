@@ -2,7 +2,7 @@ import { canPay, maxPrice, refPrice } from "./products";
 import { messageFields } from "./feedText";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
-import { entities, engOf } from "./ledger";
+import { baseEntities, engOf } from "./ledger";
 import { backfillMedals } from "./allhands";
 import { fixHeadsPlans } from "./exec";
 import { releaseFrozen } from "./work";
@@ -151,7 +151,7 @@ export function upgrade(raw: unknown): GameState {
     const P: Record<string, number> = { "🥇": 1, "🥈": 2, "🥉": 3 };
     for (const p of [...(s.people ?? []), ...((s.exits ?? []).map((x) => x.snap).filter(Boolean) as Person[])]) for (const e of p.log ?? []) if (e.k === "star") e.t = e.t.replace(/^(🥇|🥈|🥉) Top performer of (.+?) in (.+): top (\d+)% of (\d+)$/u, (_m, md, q, g) => `${md} Top ${P[md]} in ${g} · ${q} all-hands`); }
   if (!s.mig?.medal2) { s.mig = { ...(s.mig ?? {}), medal2: true }; backfillMedals(s); }
-  if (!s.mig?.emp1) { s.mig = { ...(s.mig ?? {}), emp1: true }; if (s.company) s.entities ??= entities(s).map((e) => ({ ...e })); for (const p of s.people ?? []) if (!p.founder && !p.eng) p.eng = engOf(s, p); } // [M123]
+  if (!s.mig?.emp1) { s.mig = { ...(s.mig ?? {}), emp1: true }; if (s.company) s.entities ??= baseEntities(s).map((e) => ({ ...e })); for (const p of s.people ?? []) if (!p.founder && !p.eng) p.eng = engOf(s, p); } // [M123]
   if (!s.mig?.morale1) { s.mig = { ...(s.mig ?? {}), morale1: true }; for (const p of s.people ?? []) if (!p.founder) { const t = moraleTarget(s, p); if (t > p.morale) p.morale = p.morale + 0.6 * (t - p.morale); } }
   return s;
 }

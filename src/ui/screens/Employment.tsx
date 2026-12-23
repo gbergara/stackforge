@@ -66,9 +66,9 @@ export function Employment({ s }: { s: GameState }) {
         <div className="cardh"><h3>{tr("Your legal entities")}</h3><span className="mute small">{tr("where you can employ people yourself")}</span></div>
         <SortableTable className="table"><thead><tr><th>{tr("Country")}</th><th>{tr("Entity")}</th><th className="r">{tr("Employees")}</th><th className="r">{tr("Upkeep")}</th><th></th></tr></thead><tbody>
           {ents.map((e) => { const n = staff.filter((p) => engOf(s, p) === "employee" && workCountry(s, p) === e.cc).length, ready = e.ready <= s.day;
-            return <tr key={e.cc}><td>{flag(e.cc)} {nm(e.cc)}</td><td>{e.kind === "hq" ? <Pill k="good">{tr("Headquarters")}</Pill> : ready ? <Pill k="info">{tr("Subsidiary")}</Pill> : <Pill k="warn">{tr("Setting up · {{v0}} days", { v0: e.ready - s.day })}</Pill>}</td>
-              <td className="r num">{n}</td><td className="r num">{e.kind === "hq" ? "—" : fmt$(entityMonthly(e.cc))}</td>
-              <td className="r">{e.kind === "sub" && <button className="btn sm ghost" onClick={() => dispatch({ t: "closeEntity", cc: e.cc })}>{tr("Wind up")}</button>}</td></tr>; })}
+            return <tr key={e.cc}><td>{flag(e.cc)} {nm(e.cc)}</td><td>{e.kind === "hq" ? <Pill k="good">{tr("Headquarters")}</Pill> : e.acq ? <Pill k="info">{tr("Bought: {{name}}", { name: e.acq })}</Pill> : ready ? <Pill k="info">{tr("Subsidiary")}</Pill> : <Pill k="warn">{tr("Setting up · {{v0}} days", { v0: e.ready - s.day })}</Pill>}</td>
+              <td className="r num">{n}</td><td className="r num" title={e.acq ? tr("Its running costs are in its own results") : undefined}>{e.kind === "hq" || e.acq ? "—" : fmt$(entityMonthly(e.cc))}</td>
+              <td className="r">{e.kind === "sub" && !e.acq && <button className="btn sm ghost" onClick={() => dispatch({ t: "closeEntity", cc: e.cc })}>{tr("Wind up")}</button>}</td></tr>; })}
         </tbody></SortableTable>
         <div className="stack small" style={{ gap: 6 }}>
           <b>{tr("Register a subsidiary")}</b>
