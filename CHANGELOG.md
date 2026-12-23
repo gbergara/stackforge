@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.32.2](https://github.com/gbergara/stackforge/compare/v0.32.1...v0.32.2) (2026-12-23)
+
+### 🐛 Fixes
+
+* **life:** statement months fold and page like a banking app; changing bank in its own view (refs [#98](https://github.com/gbergara/stackforge/issues/98)) ([4f6d62b](https://github.com/gbergara/stackforge/commit/4f6d62be186fb9a709f325b8b0029469c7a17b57))
+
 ## [0.32.1](https://github.com/gbergara/stackforge/compare/v0.32.0...v0.32.1) (2026-12-23)
 
 ### 🐛 Fixes
