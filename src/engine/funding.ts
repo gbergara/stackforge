@@ -12,6 +12,8 @@ import type { GameState, Person } from "./types";
 import { feed, fmt$, rng, year } from "./core";
 import { financing, mrr, burn, preTax } from "./ledger";
 import { clamp } from "./models";
+import { listCompany } from "./market";
+import { hqCountry } from "./ledger";
 
 export interface RoundDef { k: string; l: string; inv: number; floor: number }
 export const ROUNDS: RoundDef[] = [
@@ -119,6 +121,7 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
   s.lastPost = post;
   financing(s, `Financing|${o.l}`, o.inv, `${o.by}: ${fmt$(o.inv)} at ${fmt$(o.pre)} pre-money`);
   s.termSheet = undefined;
+  if (o.k === "ipo") listCompany(s, post, hqCountry(s));
   feed(s, "good", `${o.l} closed`, `+${fmt$(o.inv)} from ${o.by}. They now own ${((100 * o.inv) / post).toFixed(1)}% of the company; you keep ${(s.cap[0].pct).toFixed(1)}%.`);
   return `${o.l} closed: +${fmt$(o.inv)}.`;
 }

@@ -17,6 +17,7 @@ import { CITIES } from "../../engine/data/offices";
 import { Flag } from "../face";
 import { titleOf } from "../../engine/people";
 import { Chart, Kpi, Pill, Tabs, type Props } from "../kit";
+import { Markets } from "./Markets";
 import { expectPay } from "../../engine/forecast";
 import { myRevenue } from "../../engine/ranking";
 import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
@@ -121,7 +122,7 @@ export function Finance(props: Props) {
   return <FinanceBody {...props} />;
 }
 function FinanceBody({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud">("finance", "fc");
+  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud" | "mkt">("finance", "fc");
   const c = credit(s);
   const last = s.monthly[s.monthly.length - 1];
   return <>
@@ -133,7 +134,7 @@ function FinanceBody({ s, go }: Props) {
         <div className="tstat" title="Revenue minus costs booked so far this month"><span>This month</span><b className={sumO(s.books.rev) - sumO(s.books.exp) >= 0 ? "good" : "bad"}>{fmt$(sumO(s.books.rev) - sumO(s.books.exp))}</b></div>
         <button className="btn sm" onClick={() => go("life")} title="Move money between you and the company">Move money</button>
       </div></div>
-    <Tabs tabs={[["fc", "Forecast"], ["bal", "Balance & history"], ["pnl", "Profit & loss"], ["bud", "Budget"], ["inv", `Invoices${s.receivables.length ? ` (${s.receivables.length})` : ""}`], ["tx", "Transactions"], ["pay", "Payroll & taxes"], ["eq", s.termSheet ? "Investors · term sheet!" : "Investors"], ["loans", `Loans & credit${s.loanApps.length ? ` (${s.loanApps.length} pending)` : ""}`]]} cur={tab} set={setTab} />
+    <Tabs tabs={[["fc", "Forecast"], ["bal", "Balance & history"], ["pnl", "Profit & loss"], ["bud", "Budget"], ["inv", `Invoices${s.receivables.length ? ` (${s.receivables.length})` : ""}`], ["tx", "Transactions"], ["pay", "Payroll & taxes"], ["eq", s.termSheet ? "Investors · term sheet!" : "Investors"], ["loans", `Loans & credit${s.loanApps.length ? ` (${s.loanApps.length} pending)` : ""}`], ["mkt", s.stock ? `Markets · ${s.stock.ticker}` : "Markets"]]} cur={tab} set={setTab} />
     {tab === "fc" && s.company && <BackOfficeCard s={s} d="finance" />}
     {tab === "fc" && <Forecast s={s} go={go} />}
     {tab === "pnl" && <div className="stack" style={{ gap: 14 }}>
@@ -141,6 +142,7 @@ function FinanceBody({ s, go }: Props) {
       {s.monthly.length > 1 && <div className="card"><h3>Revenue and costs by month</h3><Chart series={[{ v: s.monthly.map((m) => m.rev), c: "var(--good)", name: "Revenue" }, { v: s.monthly.map((m) => m.cost), c: "var(--bad)", name: "Costs" }]} fmt={fmtK} labels={[s.monthly[0].label, last.label]} /></div>}
       <div className="grid g2"><Books b={s.books} label={`This month so far (${Math.round(s.books.days)} days)`} />{last ? <Books b={last.books} label={`Last closed month: ${last.label}`} /> : <div className="empty"><b>No month has closed yet</b>The books close on the 1st.</div>}</div></div>}
     {tab === "inv" && <Invoices s={s} />}
+    {tab === "mkt" && <Markets s={s} />}
     {tab === "eq" && <Investors s={s} />}
     {tab === "tx" && <div className="card pad0 scroll"><table className="table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th className="r">Amount</th></tr></thead><tbody>
       {s.ledger.slice().reverse().slice(0, 150).map((t, i) => <tr key={i}><td className="num dim">{shortDate(s, t.day)}</td><td>{t.cat.replace("|", " · ")}</td><td className="mute small">{t.note}</td><td className={"r num " + (t.amt >= 0 ? "good" : "")}>{t.amt >= 0 ? "+" : ""}{fmt$(t.amt)}</td></tr>)}

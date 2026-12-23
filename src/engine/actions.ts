@@ -1,3 +1,4 @@
+import { sellMyShares, buyback, offering, setDividend, investIndex, exById, type ExId } from "./market";
 import { buyUsed, noComputer } from "./gear";
 import { placeBrief, cancelBrief, agentDeal } from "./agents";
 import { priceOf, rentOf } from "./life";
@@ -102,6 +103,7 @@ export type Action =
   | { t: "vacation"; id: string; choice: "ok" | "move" | "no" } | { t: "myVacation"; days: number } | { t: "closure"; from: number; days: number } | { t: "teamKeep"; team: string; keep: number } | { t: "poach"; id: string; sal: number } | { t: "payReview"; budget: number } | { t: "listForRent"; id: string; ask: number } | { t: "letOffice"; id: string; who: string; rent: number; years: number; kind?: string } | { t: "applyRaises"; rows: { id: string; pct: number }[]; budget: number }
   | { t: "delegate"; key: "vacation" | "promotions" | "headcount" | "retention" | "hiring" | "probation" | "budget" | "payreview" | "rebalance" | "employment"; v: boolean }
   | { t: "buyGear"; who: string; id: string; n?: number } | { t: "setKit"; cat: "pc" | "mon" | "desk" | "chair"; id: string; n?: number } | { t: "buyPerk"; id: string }
+  | { t: "sellShares"; pct: number } | { t: "buyback"; amt: number } | { t: "offering"; amt: number } | { t: "dividend"; v: number } | { t: "investIndex"; ex: string; amt: number } | { t: "ipoEx"; ex: string }
   | { t: "mySalary"; v: number } | { t: "invest"; amt: number } | { t: "withdraw"; amt: number } | { t: "remindInvoice"; id: string } | { t: "teamMode"; team: string; manual: boolean } | { t: "teamDuties"; team: string; duties: Duty[]; scope?: "all" | "chosen" } | { t: "teamFocus"; team: string; clients: boolean } | { t: "relocate"; id: string; office: string; salary: number } | { t: "pitch" } | { t: "termSheet"; a: "accept" | "counter" | "walk" } | { t: "migrate"; id: string; g: import("./data/tech").StackGroup; to: string } | { t: "cancelMigration"; id: string } | { t: "chase"; id: string; stage: "letter" | "court" | "agency" } | { t: "clause"; id: string; kind: "late" | "keep" | "settle" } | { t: "buyToLet"; type: string; years?: number; down?: number; lid?: string; use?: "let" | "empty" } | { t: "letProp"; id: string } | { t: "stopLetting"; id: string } | { t: "payPropLoan"; id: string } | { t: "moveIntoProp"; id: string } | { t: "sellLet"; id: string } | { t: "applyJob"; id: string } | { t: "askPromotion" }
   | { t: "assignContract"; id: string; team: string; share: number }
   | { t: "ack"; key: string; level: "bad" | "warn" | "tip" }
@@ -110,7 +112,7 @@ export type Action =
   | { t: "resolve"; feed: string; choice: number };
 
 /** Actions that already work on your personal account. */
-const PERSONAL = new Set<Action["t"]>(["homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
+const PERSONAL = new Set<Action["t"]>(["investIndex", "sellShares", "homeBrief", "cancelBrief", "lookHomes", "buyToLet", "sellLet", "letProp", "stopLetting", "payPropLoan", "moveIntoProp", "moveHome", "payMortgage", "buyCar", "sellCar", "invest", "withdraw", "mySalary"]);
 setCeoAct((s, a) => act(s, a));
 setLetGoHook((s, id) => act(s, { t: "letGo", id } as never) || "");
 export function act(s: GameState, a: Action): string {
@@ -378,6 +380,12 @@ function run(s: GameState, a: Action): string {
     case "invest": { if (!s.company) return "No business yet: your money is all in your personal account."; const v = Math.min(Math.round(a.amt), Math.floor(s.savings)); if (v <= 0) return "No savings to put in."; personal(s, -v, s.company ? `Capital into ${s.company.name}` : "To your work account"); financing(s, "Financing|Founder capital", v, s.company ? "You put your own savings into the company" : "From your personal account"); return `${fmt$(v)} moved to the ${s.company ? "company" : "work"} account.`; }
     case "withdraw": { if (!s.company) return "No business yet: your money is all in your personal account."; if (s.company) return "The company's money isn't yours any more: pay yourself a salary instead."; const v = Math.min(Math.round(a.amt), Math.floor(s.cash)); if (v <= 0) return "Nothing to move."; financing(s, "Financing|Owner's drawings", -v, "To your personal account"); personal(s, v, "From your work account"); return `${fmt$(v)} moved to your personal account.`; }
     case "applyJob": return applyJob(s, a.id);
+    case "sellShares": return sellMyShares(s, a.pct);
+    case "buyback": return buyback(s, a.amt);
+    case "offering": return offering(s, a.amt);
+    case "dividend": return setDividend(s, a.v);
+    case "investIndex": return investIndex(s, a.ex as ExId, a.amt);
+    case "ipoEx": if (s.stock) return "You're already listed."; s.ipoEx = exById(a.ex).id; return `You'll list on the ${exById(a.ex).name}.`;
     case "askPromotion": return askPromotion(s);
     case "assignContract": {
       const c = s.contracts.find((x) => x.id === a.id), t = s.teams.find((x) => x.id === a.team);

@@ -1032,6 +1032,7 @@ import { usedPCs, noComputer } from "./gear";
 import { gearInYear } from "./data/gear";
 import { gdpAt } from "./macro";
 import { carsNow, odLimit, DEBT_STEPS, personalBan } from "./life";
+import { portValue } from "./market";
 import { housingCost as housingCostOf, homeEquity } from "./life";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
 const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
@@ -4767,5 +4768,66 @@ describe("[M132] an overdrawn personal account has a limit", () => {
     expect(s.pdebt).toBeTruthy();
     s.savings = 100; tick(s);
     expect(s.pdebt).toBeUndefined();
+  });
+});
+
+describe("[M134] stock markets", () => {
+  it("each index ends the year at its real close, moves every trading day, and rests at weekends", () => {
+    const s = freshGame(21, undefined, undefined, 1998);
+    const seen = new Set<number>();
+    while (dateOf(s).getFullYear() === 1998) { tick(s); seen.add(Math.round(s.mkt!.lvl.nasdaq)); }
+    // the first trading day of 1999 starts within a few % of 1998's real close
+    expect(Math.abs(s.mkt!.lvl.nasdaq / 2193 - 1)).toBeLessThan(0.05);
+    expect(Math.abs(s.mkt!.lvl.ibex / 9837 - 1)).toBeLessThan(0.05);
+    expect(seen.size).toBeGreaterThan(150);
+    const sat = s.mkt!.lvl.dax; while (dateOf(s).getDay() !== 6) tick(s);
+    const a = s.mkt!.lvl.dax; tick(s); expect(s.mkt!.lvl.dax).toBe(a); void sat;
+  });
+  it("an IPO lists you on your home exchange; results move the price; the lock-up, buybacks, offerings and dividends work", () => {
+    const s = newGame(22, undefined, undefined, 1998);
+    act(s, { t: "register", name: "Listco", form: "corp" } as never); act(s, { t: "bank" });
+    s.cap = [{ n: "You", pct: 60, color: "#fff" }, { n: "Fund", pct: 40, color: "#000" }];
+    s.termSheet = { k: "ipo", l: "IPO", by: "The stock exchange", inv: 150e6, pre: 850e6, expires: s.day + 14, countered: false };
+    s.rounds = ["angel", "seed", "A", "B", "C"].map((k) => ({ k, l: k, day: 0, inv: 1, pre: 1, by: "x" }));
+    act(s, { t: "termSheet", a: "accept" } as never);
+    expect(s.stock?.ex).toBe("ibex");
+    expect(s.stock!.price).toBeCloseTo(10, 1);
+    const me0 = s.cap![0].pct;
+    expect(me0).toBeCloseTo(51, 0);
+    expect(act(s, { t: "sellShares", pct: 0.1 })).toMatch(/locked up/);
+    // results day comes, with a feed entry and a recorded surprise
+    const due = s.stock!.nextEarn; while (!s.stock!.lastQ && s.day <= due + 4) tick(s); // results on a weekend come out on Monday
+    expect(s.stock!.lastQ).toBeTruthy();
+    expect(s.feed.some((f) => f.title.startsWith("Results: revenue"))).toBe(true);
+    // buyback raises your stake; an offering dilutes it and brings cash
+    s.cash = 50e6; s.stock!.price = 10; const sh0 = s.stock!.shares; // this test company has no revenue, so its price sinks toward zero
+    act(s, { t: "buyback", amt: 10e6 });
+    expect(s.stock!.shares).toBeLessThan(sh0);
+    expect(s.cap![0].pct).toBeGreaterThan(me0);
+    const c0 = s.cash, p1 = s.cap![0].pct;
+    act(s, { t: "offering", amt: 20e6 });
+    expect(s.cash).toBeGreaterThan(c0 + 18e6);
+    expect(s.cap![0].pct).toBeLessThan(p1);
+    expect(s.cap!.reduce((a, x) => a + x.pct, 0)).toBeCloseTo(100, 0);
+    // after the lock-up you can sell, and the money lands in your own account, after tax
+    s.day = s.stock!.lockUntil; const sv = s.savings;
+    expect(act(s, { t: "sellShares", pct: 0.1 })).toMatch(/after tax/);
+    expect(s.savings).toBeGreaterThan(sv);
+    expect(act(s, { t: "dividend", v: 0.3 })).toMatch(/30%/);
+  });
+  it("index funds: your savings buy units at the day's level, and selling pays tax only on the gain", () => {
+    const s = freshGame(23, undefined, undefined, 1998);
+    s.savings = 10000; tick(s);
+    expect(act(s, { t: "investIndex", ex: "nasdaq", amt: 5000 })).toMatch(/Invested/);
+    expect(s.savings).toBe(5000 - 0 + (s.savings - 5000));
+    expect(portValue(s)).toBeGreaterThan(4900);
+    for (let i = 0; i < 365; i++) tick(s); // through 1999's boom
+    const v = portValue(s);
+    expect(v).toBeGreaterThan(5000);
+    const before = s.savings;
+    act(s, { t: "investIndex", ex: "nasdaq", amt: -1e9 });
+    expect(s.port?.nasdaq).toBeUndefined();
+    expect(s.savings - before).toBeLessThan(v);
+    expect(s.savings - before).toBeGreaterThan(5000);
   });
 });

@@ -1,3 +1,4 @@
+import { listCompany, marketCap } from "../src/engine/market";
 import { providerById } from "../src/engine/employment";
 import { usedPCs } from "../src/engine/gear";
 import { hasEntity, workCountry } from "../src/engine/ledger";
@@ -40,6 +41,8 @@ function bad(o: unknown, path: string, out: string[]) {
 }
 function checks(s: GameState): string[] {
   const out: string[] = [];
+  if (s.stock) { const tot = (s.cap ?? []).reduce((a, x) => a + x.pct, 0); if (Math.abs(tot - 100) > 0.5) out.push(`cap table adds up to ${tot.toFixed(2)}% after a share change`); if (!(s.stock.price > 0) || !isFinite(s.stock.price)) out.push(`share price ${s.stock.price}`); }
+  for (const [ex, v] of Object.entries(s.mkt?.lvl ?? {})) if (!(v > 0) || !isFinite(v)) out.push(`${ex} index at ${v}`);
   const ids = new Set(s.people.map((p) => p.id)), offs = new Set(s.offices.map((o) => o.id));
   for (const t of s.teams) { for (const m of t.members) if (!ids.has(m)) out.push(`team has missing member`);
     const tot = t.alloc.reduce((a, x) => a + x.share, 0); if (t.alloc.length && tot > 0.001 && Math.abs(tot - 1) > 0.02) out.push(`team alloc sums ${tot.toFixed(2)}`);
@@ -92,6 +95,11 @@ for (const seed of seeds) {
       () => { const t = pick(s.teams); if (t) act(s, { t: "postJob", role: pick([...ROLES])!, lvl: Math.floor(rnd() * 4), sal: 800 + rnd() * 3000, remote: pick(["onsite", "hybrid", "remote"] as const)!, lang: "en", chan: "board", team: t.id, office: pick(s.offices)?.id } as never); },
       () => { const j = pick(s.jobs), a = j && pick(j.apps); if (j && a) act(s, { t: rnd() < 0.5 ? "interview" : "hire", job: j.id, app: a.id, salary: a.ask * (0.8 + rnd() * 0.6), eng: rnd() < 0.5 ? undefined : pick(["employee", "eor", "contractor", "freelance"] as const) } as never); },
       // [M128] second-hand computers
+      // [M134] markets: index funds, picking an exchange, and (once listed, or forced listed now and then) trading
+      () => act(s, { t: "investIndex", ex: pick(["nasdaq", "ibex", "dax", "ftse"])!, amt: rnd() < 0.6 ? Math.round(rnd() * 3000) : -Math.round(rnd() * 3000) }),
+      () => act(s, { t: "ipoEx", ex: pick(["nasdaq", "ibex", "dax", "ftse"])! }),
+      () => { if (s.company && !s.stock && rnd() < 0.05) { s.cap ??= [{ n: "You", pct: 100, color: "#fff" }]; if (!s.cap.some((x) => x.n === "Public shareholders")) { s.cap = s.cap.map((x) => ({ ...x, pct: x.pct * 0.85 })); s.cap.push({ n: "Public shareholders", pct: 15, color: "#5ad49a" }); } listCompany(s, 2e8, "ES"); } },
+      () => { if (s.stock) { const r = rnd(); if (r < 0.25) act(s, { t: "sellShares", pct: rnd() * 0.2 }); else if (r < 0.5) act(s, { t: "buyback", amt: Math.round(s.cash * rnd() * 0.2) }); else if (r < 0.75) act(s, { t: "offering", amt: Math.round(marketCap(s) * rnd() * 0.2) }); else act(s, { t: "dividend", v: pick([0, 0.1, 0.25])! }); } },
       () => { const u = usedPCs(s); if (u.length) act(s, { t: "buyUsed", id: u[Math.floor(rnd() * u.length)].g.id, who: pick(s.people)?.id }); },
       // [M125] estate agents
       () => act(s, { t: rnd() < 0.5 ? "homeBrief" : "officeBrief", ag: pick(["barrio", "cardinal", "atlas", "relocate", "pisoya", "brickdata"])!, deal: pick(["buy", "rent"] as const)!, cc: pick(["ES", "DE", "PL"])!, city: pick([undefined, "bcn", "ber"]), max: pick([undefined, 900, 2500, 300000]), minSize: pick([undefined, 8, 60]), minCond: pick([undefined, 50]), w: { price: 2, morale: 1, cond: 1, size: 1 } }),

@@ -61,6 +61,9 @@ export function windUp(s: GameState): string {
   s.myRoles = undefined;
   s.cash = 0; s.company = null; s.bank = false; s.insolv = undefined;
   expireDecisions(s); // questions about people and things that are gone
+  // [M134] a listed company is delisted: its shares are worthless, and the cap table goes with it
+  if (s.stock) { feed(s, "bad", `${s.stock.ticker} is delisted`, "Trading in the shares stopped. Shareholders get nothing back."); s.stock = undefined; }
+  s.cap = undefined; s.rounds = undefined; s.lastPost = undefined;
   feed(s, "bad", `${c.name} was wound up`, `An administrator closed the company in ${year(s)}. ${staff.length ? `${staff.length} people lost their jobs (the wage guarantee fund pays what they were owed). ` : ""}${s.retired.length ? "The products and offices went to the creditors. " : ""}${sole ? `As a sole trader you answer for the debts: ${fmt$(debt)} came out of your savings.` : `It was a limited company: its ${fmt$(debt)} of debts died with it. Your savings are yours.`} You can start again: take client work, then register a new company.`);
   return `${c.name} was wound up.`;
 }

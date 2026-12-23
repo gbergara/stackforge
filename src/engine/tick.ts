@@ -1,3 +1,4 @@
+import { marketDay } from "./market";
 import { agentsDay } from "./agents";
 import { CNAME } from "./data/people";
 import { founderRoleTick } from "./exec";
@@ -56,6 +57,7 @@ export function tick(s: GameState) {
   boomerangMonth(s);
   receivablesTick(s);
   fundingTick(s);
+  marketDay(s);
   employmentTick(s);
   jobsTick(s);
   inboundTick(s);

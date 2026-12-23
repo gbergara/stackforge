@@ -10,7 +10,7 @@ export function balancedCols(n: number, width: number, min = MIN, gap = GAP) {
   return rows === 1 ? max : Math.ceil(n / rows);
 }
 /** Every grid that wraps cards; each sets its smallest card width in --min (styles.css). */
-export const SEL = ".gear,.gauto,.kpis,.rec,.techs,.ptiles,.ahkpis,.ahstars,.ahnotes,.lfgrid,.agrid,.bal";
+export const SEL = ".gear,.gauto,.rec,.techs,.ptiles,.ahstars,.ahnotes,.lfgrid,.agrid,.bal"; // .kpis rows stretch to fill (auto-fit), so they stay as they are
 function apply(el: HTMLElement) {
   const n = el.children.length, w = el.clientWidth;
   if (!w) return;

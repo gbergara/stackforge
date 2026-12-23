@@ -68,11 +68,16 @@ smartphones, the cloud, the 2008 crisis, COVID and the AI era.
 
 ## 🚀 How to play
 
-There are two ways. **Option A is the recommended one**: you set it up once, then a double-click starts the game,
-and it updates itself to the latest version every time. Option B needs nothing installed, but you download a
-new file for each update.
+### 🌐 The easiest way: play online
 
-### 🅰️ Option A (recommended): play on your own computer, always up to date
+**👉 https://gbergara.github.io/stackforge/**
+
+Open that link in Chrome, Edge, Firefox or Safari and play. Nothing to install, it's always the latest version
+and your game is saved in your browser, so it's still there when you come back. Bookmark it.
+
+If you'd rather play offline, there are two more ways:
+
+### 🅰️ Option A: play on your own computer, always up to date
 
 You install two free programs once, then you only ever double-click one file.
 
@@ -141,6 +146,7 @@ the language (🇬🇧 English / 🇪🇸 Español). The version you're playing 
 - **The game saves by itself** while you play (every game month, and when you close the tab). There's nothing to
   click. Come back tomorrow, next week or next month and carry on where you left off.
 - Your browser keeps that save for **one address in one browser**:
+  - Online: always **https://gbergara.github.io/stackforge/**, in the same browser.
   - Option A: always **http://localhost:4173**, which `play.bat` / `play.command` always uses, in the same browser.
   - Option B: the **same file in the same place**, in the same browser.
 
@@ -153,6 +159,7 @@ the language (🇬🇧 English / 🇪🇸 Español). The version you're playing 
 
 ### 🔄 Updating to a new version
 
+- **Online:** nothing to do. A new version appears there a few minutes after it's released; reload the page.
 - **Option A:** nothing to do. Every time you start the game with `play.bat` / `play.command`, it updates itself
   and keeps your game.
 - **Option B:** new versions appear on the [Releases page](https://github.com/gbergara/stackforge/releases), with a
@@ -232,6 +239,8 @@ config in `.releaserc.json`):
 3. It writes that version to `package.json`, adds the release notes to `CHANGELOG.md` and commits both as
    `chore(release): vX.Y.Z [skip ci]`.
 4. It tags the version and publishes a GitHub Release with the built game attached.
+5. It publishes the game to GitHub Pages: https://gbergara.github.io/stackforge/ (Settings → Pages → Source must be
+   **GitHub Actions**, set once).
 
 So pull before you push again (`git pull --ff-only`). Never edit `CHANGELOG.md` by hand: write a clear commit
 subject instead, since it becomes the entry. The game shows its version at the bottom of the sidebar.

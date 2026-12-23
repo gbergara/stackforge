@@ -308,6 +308,8 @@ export interface GameState {
     /** [M77] from a listing: city, neighbourhood, size, condition, price factor f and rent factor fr against the standard home */
     city?: string; area?: string; m2?: number; cond?: number; f?: number; fr?: number; idio?: number; cyc0?: number };
   homeMarket?: import("./homes").HomeListing[];
+  /** [M134] stock markets, your listed shares, index funds you own and where you'd list */
+  mkt?: import("./market").MarketState; stock?: import("./market").StockState; port?: Record<string, { units: number; cost: number }>; ipoEx?: import("./market").ExId;
   /** [M132] past the overdraft limit: when it started, the step (0 refused, 1 collection, 2 insolvency) and the court's payment plan */
   pdebt?: { since: number; step: number; plan?: { left: number; monthly: number; months: number } };
   /** [M129] overdraft interest paid so far */
