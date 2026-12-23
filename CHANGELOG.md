@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.37.0](https://github.com/gbergara/stackforge/compare/v0.36.1...v0.37.0) (2026-12-23)
+
+### ✨ Features
+
+* **homes:** homes follow their country's rules; repay any mortgage early, from the bank that lent it (fixes [#110](https://github.com/gbergara/stackforge/issues/110), fixes [#111](https://github.com/gbergara/stackforge/issues/111)) ([7c108c6](https://github.com/gbergara/stackforge/commit/7c108c63240c3d2221fcb9568681fc43689d7aa5))
+
 ## [0.36.1](https://github.com/gbergara/stackforge/compare/v0.36.0...v0.36.1) (2026-12-23)
 
 ### 🐛 Fixes
