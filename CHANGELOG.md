@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.15.0](https://github.com/gbergara/stackforge/compare/v0.14.0...v0.15.0) (2026-12-23)
+
+### ✨ Features
+
+* **company): Estonia's e-Residency (from Dec 2014:** apply, collect the card, register an OÜ online with a contact person and legal address; the record and the tax follow where the company is really run, so an OÜ run from Spain pays Spanish corporate tax; Estonian banks (fixes [#17](https://github.com/gbergara/stackforge/issues/17)) ([9a101b7](https://github.com/gbergara/stackforge/commit/9a101b7ea0c5f0bb8570761aece52bb0e0756ae5))
+
 ## [0.14.0](https://github.com/gbergara/stackforge/compare/v0.13.0...v0.14.0) (2026-12-23)
 
 ### ✨ Features
