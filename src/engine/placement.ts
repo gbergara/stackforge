@@ -1,0 +1,14 @@
+// [M120] Where a leader sits when they're not in a team: C-levels lead departments from the leadership team and are never
+// team members; an organization's director may be in a team (if they're also its manager) or direct from above it.
+import type { GameState, Person } from "./types";
+import { isCLevel, seatOf, mySeat, SEATS } from "./exec";
+
+/** "Leadership · CTO", "Directs Engineering", or null for everyone else. */
+export function leaderPlace(s: GameState, p: Person): string | null {
+  if (isCLevel(p)) return `Leadership · ${seatOf(p, s) ?? "C-level"}`;
+  if (s.teams.some((t) => t.members.includes(p.id))) return null;
+  // [M120] you, outside the teams, sit in the leadership too: in the seat you hold (or as chair, with a hired CEO)
+  if (p.founder && s.company) { const m = mySeat(s); return `Leadership · ${m ? SEATS.find((x) => x[0] === m)?.[1] ?? "C-level" : "Founder & Chair"}`; }
+  const o = (s.orgs ?? []).find((x) => x.director === p.id);
+  return o ? `Directs ${o.name}` : null;
+}

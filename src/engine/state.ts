@@ -1,0 +1,145 @@
+import { entities, engOf } from "./ledger";
+import { backfillMedals } from "./allhands";
+import { fixHeadsPlans } from "./exec";
+import { releaseFrozen } from "./work";
+import { clevelsOutOfTeams } from "./exec";
+import { setHasCeo, setFounderSeat } from "./people";
+import { founderTitle, refreshPlans } from "./exec";
+import { rehomeJobs } from "./leadership";
+import { seedWorld } from "./ranking";
+import { dateOf } from "./core";
+import { archiveBudget } from "./budget";
+import { mailOf } from "./core";
+import { FEMALE, fullName } from "./data/people";
+import { dutiesFromName, setTeamDuties } from "./work";
+// Creating, saving and restoring a game. A save is the whole state as JSON, including the RNG
+// state, so a loaded game continues exactly where it left off.
+import { careStart, moraleTarget } from "./people";
+import { rebalanceSeats } from "./offices";
+import { repairAlloc, targetValid } from "./work";
+import type { GameState, Person } from "./types";
+import { Rng } from "./rng";
+import { feed, fmt$, rng } from "./core";
+import { HOME_CITY, cityById } from "./data/offices";
+import { newBooks } from "./ledger";
+import { makeOffer } from "./contracts";
+import { defaultTp } from "./hiring";
+import { allocateDay } from "./work";
+
+export const SAVE_VERSION = 2;
+
+/** A founder with a few years behind them (tests, sims, and a possible "experienced" start). */
+export function veteran(s: GameState): GameState {
+  const me = s.people.find((p) => p.founder)!;
+  s.cash = 2400; s.savings = 0; me.salary = 1200; s.hist.cash = [2400]; s.hist.savings = [0];
+  me.gear.pc = "beige"; // a veteran already owns a computer
+  me.sk = [42, 20, 15, 25]; me.techs = ["PHP", "HTML/CSS", "MySQL", "JavaScript", "Linux"]; me.tp = { PHP: 50, "HTML/CSS": 60, MySQL: 40, JavaScript: 30, Linux: 25 };
+  return s;
+}
+export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY, name?: string): GameState {
+  const c0 = cityById(city), lvl = c0.pay, save0 = Math.round(2400 * lvl / 100) * 100;
+  const me: Person = {
+    id: "me", name: name?.trim().slice(0, 40) || "You", cc: c0.cc, role: "founder", founder: true, sk: [0, 0, 0, 0], techs: [], tp: {},
+    morale: 78, fatigue: 30, salary: 0, level: 1, track: "ic", levelSince: 0, hired: 0, readySince: null, trait: "Founder", lead: 30, care: 0, rec: {}, recSince: 0, workDays: 0, gear: { pc: "nopc", mon: "crt15", monN: 1, desk: "kitchen", chair: "kchair" }, sick: 0, hours: 0, activities: [], gains: {}, hist: [],
+  };
+  const s: GameState = {
+    v: 2, gameId: "g" + Date.now().toString(36) + seed.toString(36), seed, rng: new Rng(seed).s, draws: 0,
+    start: new Date(1998, 0, 5).toISOString(), day: 0, acc: 0.375, speed: 1, sched: { days: "wk", hours: 8, ffw: true },
+    cash: 0, rep: 0, company: null, bank: false, layout: "home",
+    people: [me], teams: [{ id: "t0", name: "Just me", color: "#ffb547", members: ["me"], alloc: [] }], jobs: [], inbound: [], products: [],
+    offers: [], contracts: [], clients: {}, receivables: [], gigsDone: 0, gigHist: [], prospectUntil: 0, referral: false, jobOffer: null, employment: null, cv: [],
+    ledger: [], books: newBooks(), monthly: [], retained: 0, firstRevDay: null, assets: [], loans: [], loanApps: [], creditBan: 0,
+    research: { prog: {}, done: [], auto: true, time: 0.1 }, // [M121] 10% innovation time, automatic picks
+    feed: [], today: { bizdev: 0, brand: 0, jobShare: 0, finance: 0 }, delegate: { vacation: false, promotions: false, headcount: false }, kit: {}, perks: [], savings: save0, ptx: [{ day: 0, amt: save0, note: "Savings from summer jobs" }], repLog: [], informal: { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }, regDay: null, noPlana: false, offices: [], hq: "", officeMarket: [], ack: {}, home: { id: "parents", own: false, value: 0, since: 0, loan: null, ...(city !== HOME_CITY ? { city } : {}) }, car: null, jobBoard: [], applications: [], hist: { cash: [0], mrr: [0], users: [0], savings: [2400] }, nextId: 1,
+  };
+  for (let i = 0; i < 3; i++) { const o = makeOffer(s, "gig"); if (o && o.need <= 42) s.offers.push(o); }
+  feed(s, "", "January 1998. Fresh out of school.", `No experience yet: ${fmt$(save0)} saved up from summer jobs${city !== HOME_CITY ? ` in ${c0.l}` : ""}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Company → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.`);
+  allocateDay(s);
+  rng(s);
+  return s;
+}
+
+/** Fill in fields that older v2 saves may lack, so they still load. */
+export function upgrade(raw: unknown): GameState {
+  const s = raw as GameState;
+  if (!s || s.v !== 2) throw new Error("Not a Stackforge v2 save");
+  s.cv ??= [];
+  // an old bug left running gigs at 0% of the team when a new one was taken at 100%: give them back their share,
+  // and the time they lost: the deadline moves so the work left fits at the new pace (as originally planned)
+  for (const t of s.teams ?? []) {
+    t.alloc = (t.alloc ?? []).filter((a) => targetValid(s, a.target));
+    const fixed = t.manual ? repairAlloc(t).map((r) => ("id" in r ? r.id : "")) : [];
+    // saves that loaded the first fix (shares back, no extra days): one pass over every running gig
+    const once = !s.mig?.stall;
+    for (const r of t.alloc.map((x) => x.target)) {
+      const c = r.kind === "contract" ? s.contracts.find((x) => x.id === r.id) : null;
+      if (!c || (!fixed.includes(c.id) && !once)) continue;
+      const share = t.alloc.find((a) => a.target.kind === "contract" && a.target.id === c.id)!.share;
+      const total = c.tasks.reduce((a, k) => a + k.total, 0) || 1, left = c.tasks.reduce((a, k) => a + Math.max(0, k.total - k.done), 0);
+      const need = Math.ceil((c.dl * left) / total / Math.max(0.2, share)) + 2, old = c.dl;
+      c.dl = Math.max(c.dl, s.day - c.start + need);
+      if (c.dl > old && !fixed.includes(c.id) && c.dl - old < 3) { c.dl = old; continue; }
+      if (c.dl > old) { c.ext = (c.ext ?? 0) + c.dl - old; s.feed.unshift({ id: `fx${c.id}`, day: s.day, type: "good", title: `${c.client} moved the deadline`, text: `${c.title}: ${c.dl - old} more days, since the work was stalled. It's back on your team's plan at ${Math.round(share * 100)}%.` }); }
+    }
+  }
+  s.mig = { ...s.mig, stall: true };
+  // saves where a finished gig left the rest of the team's time below 100%: scale it back up
+  for (const t of s.teams ?? []) { const tot = t.alloc.reduce((x, y) => x + y.share, 0); if (tot > 0.001 && Math.abs(tot - 1) > 0.01) for (const y of t.alloc) y.share /= tot; }
+  s.ptx ??= [];
+  // an old bug paid you from an empty work account: settle the overdraft from your personal account
+  // no business, no business account: fold it into your personal account (an old bug could leave it overdrawn)
+  if (!s.company && s.cash) { s.savings += s.cash; s.ptx.push({ day: s.day, amt: Math.round(s.cash), note: s.cash < 0 ? "Work account overdraft settled" : "Work account closed: back to you" }); s.cash = 0; s.hist.cash = s.hist.cash.map(() => 0); }
+  if (s.employment && !s.cv.length) s.cv.push({ company: s.employment.client, ctype: "", from: s.employment.since, roles: [{ day: s.employment.since, title: s.employment.role ?? "Web developer" }] });
+  s.today = s.today || { bizdev: 0, brand: 0, jobShare: 0 };
+  s.hist = s.hist || { cash: [], mrr: [], users: [] };
+  for (const p of s.products) { p.lastNews ??= -99; p.fx ??= { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 }; p.rsum ??= p.rating * p.votes; }
+  s.loanApps ||= []; s.loans ||= []; s.receivables ||= []; s.inbound ||= [];
+  for (const p of s.people) { p.care ??= careStart(p.role, p.level, p.sk[3]); p.lead ??= p.founder ? 30 : 10 + p.level * 8; p.rec ||= {}; p.recSince ??= p.levelSince; p.workDays ??= 0; }
+  s.today.finance ??= 0;
+  s.delegate ||= { vacation: false, promotions: false, headcount: false };
+  s.kit ||= {}; s.perks ||= []; s.savings ??= 0; s.repLog ||= []; s.informal ||= { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 }; s.regDay ??= s.company ? s.day : null; s.noPlana ??= false;
+  if (!s.offices) {
+    s.offices = []; s.officeMarket = []; s.hq = "";
+    if (s.layout === "cowork") s.offices.push({ id: "of0", city: "bcn", kind: "cowork", name: "The Hive Poblenou", m2: 36, desks: 6, cond: 65, own: false, rent: 300, value: 0, deposit: 0, since: s.day, loan: null });
+    if (s.layout === "office") s.offices.push({ id: "of0", city: "bcn", kind: "office", name: "190 m² office floor, Poblenou", m2: 190, desks: 19, cond: 65, own: false, rent: 9000, value: 0, deposit: 0, since: s.day, loan: null });
+    if (s.offices.length) s.hq = "of0";
+  } for (const p of s.people) p.tp ||= defaultTp(p); s.ack ||= {}; s.home ||= { id: "studio", own: false, value: 0, since: s.day, loan: null };
+  if (s.home.loan && s.home.loan.left == null) { const L = s.home.loan as { left: number; months: number; bal: number; rate: number; pay: number }; const r = L.rate / 12; L.left = Math.max(1, Math.ceil(-Math.log(1 - (L.bal * r) / L.pay) / Math.log(1 + r))); L.months = 360; } s.car ??= null; s.hist.savings ||= []; s.jobBoard ||= []; s.applications ||= [];
+  for (const p of s.people) p.gear ||= p.founder ? { pc: "beige", mon: "crt15", monN: 1, desk: "kitchen", chair: "kchair" } : { pc: "presario", mon: "crt15", monN: 1, desk: "galant", chair: "basic" }; s.gigHist ||= []; s.jobs ||= [];
+  // saves where the sales/marketing average started on a weekend at zero: start it again on the next working day
+  // teams named "Support", "Sales"… that never had duties covered everything: give them the duties their name says
+  // women's surnames in Polish, Czech, Lithuanian… agree with gender (Kasia Kamińska, not Kamiński)
+  // Mail: sort the news already received (answered or old news counts as read)
+  // mentors who left (firing didn't clear it), and jobs for deleted teams or offices
+  for (const x of s.people ?? []) if (x.mentor && !s.people.some((q) => q.id === x.mentor)) x.mentor = undefined;
+  for (const j of s.jobs ?? []) { if (!s.teams.some((t) => t.id === j.team)) j.team = s.teams[0]?.id ?? j.team; if (j.office && !s.offices.some((o) => o.id === j.office)) j.office = s.hq || undefined; }
+  // budgets: file any past year that wasn't archived
+  if (s.budget && s.budget.y < dateOf(s).getFullYear()) archiveBudget(s, s.budget.y);
+  for (const p of s.people ?? []) for (const e of p.log ?? []) if (e.t === "Now works undefined") e.t = "Now works on-site";
+  if (!s.mig?.mail1) { s.mig = { ...(s.mig ?? {}), mail1: true }; for (const f of s.feed ?? []) { const m = mailOf(s, f); if (m) { f.mail = true; f.from = m; f.read = f.done || !f.choices?.length; } } }
+  if (!s.mig?.fem1) { s.mig = { ...(s.mig ?? {}), fem1: true }; const fix = (x: { name: string; cc?: string }) => { const [f, ...rest] = x.name.split(" "); if (x.cc && rest.length && FEMALE.has(f)) x.name = fullName(x.cc, f, rest.join(" ")); };
+    for (const p of s.people ?? []) if (!p.founder) fix(p); for (const j of s.jobs ?? []) for (const a of j.apps) fix(a); for (const a of s.inbound ?? []) fix(a); }
+  if (!s.mig?.duties1) { s.mig = { ...(s.mig ?? {}), duties1: true }; for (const t of s.teams ?? []) if (!t.duties?.length) { const ds = dutiesFromName(t.name); if (ds.length && !ds.includes("build")) setTeamDuties(s, t.id, ds); } }
+  if (!s.mig?.gtm0) { s.mig = { ...(s.mig ?? {}), gtm0: true }; for (const p of s.products) if (p.gtmAvg && p.gtmAvg.sales + p.gtmAvg.marketing < 0.02) p.gtmAvg = undefined; }
+  setHasCeo((s.people ?? []).some((p) => p.role === "ceo"));
+  if (s.company) setFounderSeat(founderTitle(s));
+  for (const p of s.products) if (p.frozen != null && p.thawTeams == null) releaseFrozen(s, p); // [M118] frozen products leave development teams
+  fixHeadsPlans(s); // [M119] hiring goals: one counted step per role for the whole gap
+  rehomeJobs(s); // [M118] open positions in a team that doesn't do that work move to one that does
+  if (s.exec) refreshPlans(s); // [M117] goals approved before plans existed get their steps
+  clevelsOutOfTeams(s);
+  // [M111] the world ranking: existing games get the league table straight away
+  if (s.company && s.world?.v !== 2) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one
+  if (s.offices?.length && !s.mig?.seats) { s.mig = { ...(s.mig ?? {}), seats: true }; const moved = rebalanceSeats(s); if (moved.length) feed(s, "", "Desks sorted out", `Some people had no desk, so they moved to an office with room: ${moved.join(", ")}.`); }
+  // [M120] every departure used to cut everyone's morale by 3, whatever the company's size: give back most of it
+  // [M120] medal entries say the place in the organization and what the % compares against
+  if (!s.mig?.medal1) { s.mig = { ...(s.mig ?? {}), medal1: true };
+    const P: Record<string, number> = { "🥇": 1, "🥈": 2, "🥉": 3 };
+    for (const p of [...(s.people ?? []), ...((s.exits ?? []).map((x) => x.snap).filter(Boolean) as Person[])]) for (const e of p.log ?? []) if (e.k === "star") e.t = e.t.replace(/^(🥇|🥈|🥉) Top performer of (.+?) in (.+): top (\d+)% of (\d+)$/u, (_m, md, q, g) => `${md} Top ${P[md]} in ${g} · ${q} all-hands`); }
+  if (!s.mig?.medal2) { s.mig = { ...(s.mig ?? {}), medal2: true }; backfillMedals(s); }
+  if (!s.mig?.emp1) { s.mig = { ...(s.mig ?? {}), emp1: true }; if (s.company) s.entities ??= entities(s).map((e) => ({ ...e })); for (const p of s.people ?? []) if (!p.founder && !p.eng) p.eng = engOf(s, p); } // [M123]
+  if (!s.mig?.morale1) { s.mig = { ...(s.mig ?? {}), morale1: true }; for (const p of s.people ?? []) if (!p.founder) { const t = moraleTarget(s, p); if (t > p.morale) p.morale = p.morale + 0.6 * (t - p.morale); } }
+  return s;
+}
+export const serialize = (s: GameState) => JSON.stringify(s);
+export const deserialize = (json: string) => upgrade(JSON.parse(json));

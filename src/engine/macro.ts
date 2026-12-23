@@ -1,0 +1,31 @@
+// The economy around you: Spain's real GDP growth by year drives demand for client work, jobs and credit,
+// and dated headlines mark the eras (dot-com, euro coins, iPhone, Lehman, COVID, ChatGPT).
+import type { GameState } from "./types";
+import { dateOf, feed, year } from "./core";
+
+/** Real GDP growth, Spain, % (INE / World Bank). */
+export const GDP: Record<number, number> = { 1998: 4.5, 1999: 4.7, 2000: 5.1, 2001: 4.0, 2002: 2.9, 2003: 3.2, 2004: 3.2, 2005: 3.7, 2006: 4.1, 2007: 3.6, 2008: 0.9, 2009: -3.8, 2010: 0.2, 2011: -0.8, 2012: -3.0, 2013: -1.4, 2014: 1.4, 2015: 3.8, 2016: 3.0, 2017: 3.0, 2018: 2.3, 2019: 2.0, 2020: -11.2, 2021: 6.4, 2022: 6.2, 2023: 2.7, 2024: 3.2, 2025: 2.8 };
+/** Tech-sector sentiment on top of GDP: the dot-com bust hit software harder than the economy. */
+const TECH: Record<number, number> = { 1999: 0.15, 2000: 0.2, 2001: -0.3, 2002: -0.25, 2003: -0.1, 2020: 0.25, 2021: 0.2, 2022: -0.1, 2023: -0.1 };
+export const gdpAt = (y: number) => GDP[Math.max(1998, Math.min(2025, y))];
+/** [M52] demand index = e^(0.06·(g − 2.5)) × (1 + tech sentiment). An elasticity of business spending to growth (Okun 1962). */
+export const demand = (s: GameState) => { const y = year(s); return Math.exp(0.06 * (gdpAt(y) - 2.5)) * (1 + (TECH[y] ?? 0)); };
+
+const NEWS: [string, string, string][] = [
+  ["1999-01-01", "The euro is born", "Prices are still in pesetas, but banks now count in euros. Coins arrive in 2002."],
+  ["2000-03-10", "The Nasdaq peaks above 5,000", "Investors throw money at anything ending in .com. It won't last."],
+  ["2001-04-01", "The dot-com bubble has burst", "Clients cut budgets: fewer gigs for a couple of years."],
+  ["2002-01-01", "Euro coins and notes arrive", "Goodbye, peseta."],
+  ["2004-02-04", "A social network launches at Harvard", "Community sites are about to get very popular."],
+  ["2007-06-29", "Apple releases the iPhone", "The web just moved into everyone's pocket."],
+  ["2008-07-10", "The App Store opens", "Mobile apps are now a market."],
+  ["2008-09-15", "Lehman Brothers collapses", "Credit freezes. Banks lend less, clients spend less."],
+  ["2012-07-26", "\"Whatever it takes\"", "The ECB steps in. Spain's recession is near its bottom."],
+  ["2020-03-14", "Spain goes into lockdown", "Everyone works from home. Consumer apps boom; many clients freeze spending."],
+  ["2022-11-30", "ChatGPT is released", "AI products are suddenly what everyone wants."],
+];
+export function macroTick(s: GameState) {
+  const d = dateOf(s), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  for (const [day, t, x] of NEWS) if (day === k) feed(s, "", t, x);
+  if (d.getMonth() === 0 && d.getDate() === 2) { const g = gdpAt(d.getFullYear()); feed(s, g < 0 ? "bad" : "", `The economy in ${d.getFullYear()}: ${g > 0 ? "+" : ""}${g.toFixed(1)}%`, g < 0 ? "Recession. Expect fewer gigs and tougher banks." : g > 4 ? "Booming. Clients are spending." : "Steady growth."); }
+}

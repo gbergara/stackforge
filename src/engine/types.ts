@@ -1,0 +1,319 @@
+import type { CategoryId, Model } from "./data/categories";
+import type { StackGroup } from "./data/tech";
+import type { RngState } from "./rng";
+import type { Org } from "./orgs";
+
+export type Sk = [number, number, number, number]; // code, design, ops, sales
+export type TaskKind = "Design" | "Backend" | "Frontend" | "Mobile" | "QA" | "Ops" | "Bugfix" | "Refactor" | "Run";
+export type RoleId = "backend" | "frontend" | "fullstack" | "mobile" | "ops" | "qa" | "designer" | "sales" | "marketer" | "support" | "accountant" | "recruiter" | "lawyer" | "ceo" | "founder";
+
+/** What a team (or a share of its time) is pointed at. */
+export type TargetRef =
+  | { kind: "product"; id: string }
+  | { kind: "contract"; id: string }
+  | { kind: "bizdev" }
+  | { kind: "employer" }
+  | { kind: "lead" };
+export interface Allocation { target: TargetRef; share: number;
+  /** priority when the team splits by workload: 0.5 low, 1 normal, 2 high */
+  prio?: number; why?: string }
+
+/** One slice of a person's working day, recomputed every tick. */
+export interface Activity { target: TargetRef | null; label: string; task?: TaskKind; tech?: string | null; share: number; output?: number; w?: Sk }
+
+export interface Office { idleSince?: number; idleAsked?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; maxDesks?: number; cond: number; own: boolean; rent: number; value: number; deposit: number; since: number;
+  loan: { bal: number; rate: number; pay: number; left: number; months: number } | null; renoUntil?: number; sublet?: { who: string; desks: number; rent: number; until: number; whole?: boolean; kind?: string; since?: number; /** [M110] month to month while the office is listed: leaves when a long-term tenant signs */ flex?: boolean };
+  /** [M90] listed for rent as a whole: asking rent and since when */
+  letting?: { ask: number; since: number };
+  /** [M99] own value drift (log); price paid; last tip */ idio?: number; paid?: number; tipDay?: number }
+export interface OfficeListing { /** [M122] motivated seller: share under market */ hot?: number; /** [M122] day listed */ since?: number; id: string; city: string; kind: "cowork" | "office"; name: string; m2: number; desks: number; cond: number; rent: number; price: number; expires: number; deal?: { est: number; who: string; yield: number }; agent?: boolean; /** [M125] found by this agency, for this brief */ via?: string; brief?: string }
+/** One line of someone's career with you; sal = monthly salary after it, was = before (pay changes only). */
+export interface CareerEv { d: number; k: "pay" | "promo" | "mgr" | "no" | "team" | "office" | "mode" | "train" | "mentor" | "intern" | "notice" | "stay" | "star" | "seat"; t: string; sal: number; was?: number }
+export interface Person { /** [M120] day a director last moved them */ teamDay?: number;
+  /** [M120] the title they joined with */ joinedAs?: string;
+  /** [M103] works on research full-time */ rd?: boolean;
+  /** [M100] the company that hired them away (set when they accept an offer) */ leftFor?: string;
+  /** [M80] city they live in after a relocation; when you last asked them to move, and when they said no */
+  city?: string; relocAsk?: number; relocNo?: number;
+  /** [M87] an outside offer they're weighing: salary, who, answer by */
+  poach?: { sal: number; by: string; until: number; asked?: number };
+  /** weekly [day, morale, morale target] */
+  mh?: number[][];
+  /** career history with you (newest last) */
+  log?: CareerEv[];
+  /** total salary paid so far */
+  paid?: number;
+  /** salary the career log last saw: a change outside the logged actions is picked up as a pay change */
+  logSal?: number;
+  id: string; name: string; cc: string; role: RoleId; founder?: boolean;
+  sk: Sk; techs: string[];
+  /** proficiency 0–100 in each language, framework or tool they know */
+  tp: Record<string, number>;
+  /** office they work from (default: HQ) */
+  office?: string;
+  /** [M123] how they're engaged: employee of your entity, contractor (B2B), freelancer (fixed term) or through an EOR provider.
+   *  Unset = the old rule (remote abroad = contractor, else employee). */ eng?: "employee" | "contractor" | "freelance" | "eor";
+  /** [M123] the EOR provider employing them for you */ eor?: string;
+  /** [M123] a freelancer's contract ends on this day */ until?: number;
+  /** [M123] contractor paperwork run through a provider (compliant contracts: lower misclassification risk) */ cman?: string;
+  /** [M73] how they work: on-site (a desk of their own), hybrid (shares a desk), remote (no desk). Unset = on-site. */
+  mode?: "onsite" | "hybrid" | "remote";
+  /** [M74] their mentor's id */
+  mentor?: string;
+  /** the founder chose to lead their team (30% of their time) */
+  leads?: boolean;
+  /** the promotion round (year×12+month) they last asked in */
+  askedRound?: number;
+  /** [M74] a course, conference or self-study in progress; sk = skill index trained */
+  training?: { kind: "books" | "course" | "conf"; sk: number; from: number; until: number; tech?: string };
+  morale: number; fatigue: number; salary: number;
+  level: number; track: "ic" | "mgr"; levelSince: number; hired: number; readySince: number | null;
+  trait: string; sick: number; hours: number;
+  /** hidden learning multiplier (true score); interns can have a lot of it */
+  potential?: number; internUntil?: number;
+  /** leadership 1–100: grows with seniority, much faster while leading a team */
+  lead: number; lastAsk?: number; /** [M118] day they joined through an acquisition */ acquired?: number;
+  /** the salary they asked for after turning down a promotion offer */
+  counter?: number;
+  /** customer support skill, 0–100: grows by answering customers [M67] */
+  care?: number;
+  /** work record since the last promotion: output by kind of work, plus counters */
+  rec: Record<string, number>; recSince: number; workDays: number;
+  gear: { pc: string; mon: string; monN: number; desk: string; chair: string };
+  /** day a promotion request was refused, and day they handed in notice */
+  refused?: number; notice?: number; /** a replacement was posted while they serve their notice */ replacing?: boolean;
+  /** booked holiday, pending request, working days used this year */
+  vac?: { from: number; to: number; days: number }; vacReq?: { from: number; days: number }; vacUsed?: number; vacEnd?: number;
+  activities: Activity[];
+  /** learning credit: source label → skill points gained */
+  gains: Record<string, Sk>;
+  hist: number[][]; // weekly [day, code, design, ops, sales]
+}
+
+export interface Team { id: string; name: string; color: string; members: string[]; alloc: Allocation[];
+  /** [M120] renamed by the player: directors keep the name */ noOrg?: boolean; userNamed?: boolean;
+  /** [M119] who works on which projects (more than 2): personId → target keys; re-solved weekly */
+  assign?: { sig: string; day: number; map: Record<string, string[]> };
+  /** [M96] last day the work split was re-tuned, and how many pieces of work it had then */
+  balanced?: number; balN?: number;
+  /** [M72] split time by workload (default) instead of fixed percentages */
+  manual?: boolean;
+  /** a team dedicated to client work: takes new gigs, finds clients between them, no products */
+  focus?: "clients";
+  /** what this team is responsible for (any mix); none = everything on the products it works on */
+  duties?: Duty[];
+  /** which products: every live one (default for teams that don't build) or the ones you choose */
+  scope?: "all" | "chosen";
+  /** by workload: share of time always kept for products, however many client deadlines there are (0–0.7) */
+  keep?: number }
+export type Duty = "build" | "support" | "growth" | "ops" | "clients" | "finance" | "people" | "legal";
+
+export interface Task { id: string; kind: TaskKind; tech: string | null; total: number; done: number; who: string[] }
+
+export interface Feature {
+  id: string; name: string; status: "todo" | "wip" | "done"; origin: "mvp" | "request" | "category";
+  votes: number; shipped?: number; ver?: string;
+}
+
+export interface Product {
+  /** [M120] how much each kind of work matters on this product: 0.5 low, 1 normal, 2 high (organizations weigh their split by it) */ focus?: { build?: number; support?: number; marketing?: number; sales?: number };
+  /** [M118] teams that dropped it when it froze, to pick it up again on resume */ thawTeams?: string[];
+  /** day development was frozen: no engineering or design time; ops, support, sales and marketing go on */ frozen?: number;
+  /** [M76] day it goes offline after a shutdown notice */
+  closing?: number;
+  /** [M76] day a buyer's offer arrives */
+  sale?: number;
+  /** moving average of marketing and sales effort (working days) */
+  gtmAvg?: { marketing: number; sales: number };
+  /** latest press review: score 1–10 and a temporary boost to new-user arrivals */
+  press?: { day: number; outlet: string; score: number; boost: number; quote: string };
+  id: string; name: string; cat: CategoryId; model: Model; price: number; conv: number; color: string;
+  stack: Record<StackGroup, string | null>; tech: Record<StackGroup, string | null>;
+  stage: "dev" | "beta" | "live"; created: number; betaDay?: number; launchDay?: number; /** [M118] day it came with an acquisition */ acquired?: number;
+  ver: [number, number, number];
+  features: Feature[];
+  /** tasks of the feature in progress (current = the wip feature) */
+  tasks: Task[] | null;
+  /** a layer being moved to new technology [M66] */
+  mig?: { g: StackGroup; to: string; start: number; tasks: Task[] };
+  priorities: { features: number; bugs: number; debt: number; mig?: number };
+  autoPick: boolean;
+  users: number; paying: number; mrr: number; revenue: number;
+  bugs: number; latent: number; debt: number; stackQuality: number;
+  rating: number; votes: number; rsum: number; ratingNow: number;
+  uptime: number; outageDays: number;
+  /** [M106] incidents (hours down), the availability promised (SLO/SLA; 0 = none), SLA months missed */
+  incidents?: import("./reliability").Incident[]; slo?: number; slaMiss?: number; /** ops effort averaged over working days */ opsAvg?: number;
+  /** today's go-to-market effort (person-days, skill-weighted) */
+  gtm: { marketing: number; sales: number; support: number; ops: number };
+  /** what the go-to-market effort does today, for display */
+  fx: { p: number; conv: number; churn: number; deals: number; backlog: number; ans?: number;
+    /** [M102] why users change, a month's moving average of users a month: arrivals, ceiling, and leavers by cause */
+    why?: { gain: number; M: number; share: number; hype: number; base: number; support: number; ads: number; rating: number; rivals: number } };
+  hostBase: number; bugsFixed: number; lastNews: number; deals: number; bonusMrr: number;
+  hist: { d: number; users: number; mrr: number; rating: number; bugs: number; paying?: number; wait?: number; debt?: number; churn?: number; tickets?: number; mkt?: number; sales?: number }[];
+}
+
+export interface Offer {
+  id: string; key: string; client: string; ctype: string; big: boolean; kind: "gig" | "project";
+  title: string; desc: string; d: number; need: number; tech: string | null; mix: Partial<Record<TaskKind, number>>;
+  pay: number; res: number; patience: number; exp: number; dl: number; dep: number; net: number; rep: number;
+  arr: number; replies: string[]; neg: { p?: boolean; t?: boolean; d?: boolean; n?: boolean; c?: Record<string, boolean> };
+  /** [M108] the sales autopilot negotiated it and it still didn't fit the rules */ skip?: boolean;
+  /** payment clauses agreed: late fees written in, code kept until paid */
+  cl?: Clauses;
+}
+export interface Contract {
+  id: string; key: string; client: string; ctype: string; kind: "gig" | "project"; title: string; tech: string | null; big?: boolean;
+  pay: number; tasks: Task[]; start: number; dl: number; dep: number; paidDep: number; net: number; rep: number;
+  /** deadline extension requests made, and days granted */
+  asks?: number; ext?: number; cl?: Clauses; /** [M109] the deadline as agreed, in working days (dl = the calendar days it spans) */ wdl?: number; /** taken by the sales autopilot [M105] */ auto?: boolean;
+}
+export interface Client {
+  name: string; type: string; big: boolean; gigs: number; paid: number; days: number; onTime: number; late: number; latePay: number;
+  sat: number; since: number; last: number; lastOffer: number; asked: number; courted: number; offeredJob?: number;
+  /** how readily they move deadlines, 0–1; you learn it by working with them */
+  flex?: number; flexKnown?: boolean;
+  /** invoices never paid, and whether you took them to court or an agency (they stop offering work) */
+  unpaid?: number; sued?: boolean;
+}
+export interface Receivable { id: string; client: string; title: string; amt: number; issued: number; due: number; pays: number; bad: boolean; note: string; reminded?: number;
+  cl?: Clauses; stage?: "letter" | "court" | "agency"; stageDay?: number; resolve?: number; win?: boolean; extra?: number }
+export interface Clauses { late?: boolean; keep?: boolean }
+export interface JobOffer { id: string; client: string; ctype: string; salary: number; expires: number; sideShare: number; lvl?: number; role?: string; intern?: boolean; track?: number; techs?: string[] }
+export interface Employment { client: string; salary: number; since: number; sideShare: number; raiseAt: number; lvl?: number; role?: string; reviews?: number; intern?: boolean; track?: number; accrued?: number; techs?: string[] }
+/** One line of your CV: a job (with its roles over time) */
+export interface CvJob { company: string; ctype: string; from: number; to?: number; why?: string; roles: { day: number; title: string }[] }
+export interface Opening { /** [M122] where the employer is (default: your city) */ city?: string; id: string; company: string; ctype: string; role: string; lvl: number; salary: number; need: number; expires: number; remote: boolean; intern?: boolean; track?: number; techs?: string[] }
+
+export interface Tx { day: number; cat: string; amt: number; note: string; kind: "" | "capex" | "fin" | "recurring" }
+export interface Books { rev: Record<string, number>; exp: Record<string, number>; capex: number; fin: number; days: number; /** capex by category (older months: missing) */ capexBy?: Record<string, number> }
+export interface MonthClose { label: string; rev: number; cost: number; books: Books; /** employees at month end [M100] */ heads?: number;
+  /** month-end balances: business cash, personal savings, MRR, loans and mortgages owed */
+  cash?: number; savings?: number; mrr?: number; debt?: number; day?: number }
+export interface Loan { id: string; lid: string; lender: string; kind: string; P: number; bal: number; apr: number; term: number; left: number; grace: number; pmt: number; start: number; missed: number }
+export interface LoanApp { id: string; lid: string; amt: number; term: number; day: number; decide: number; p: number; apr: number }
+
+export interface Applicant { screened?: boolean; id: string; name: string; cc: string; sk: Sk; techs: string[]; tp?: Record<string, number>; ask: number; trait: string; iv: boolean; potential?: number; signal?: number; lead?: number;
+  /** hidden: their best outside option as a multiple of the ask; counter is revealed after a refusal */
+  cmp?: number; counter?: number; /** your recruiter already asked you about them */ flagged?: boolean;
+  /** [M98] where they want to work from (hidden until interviewed) */ pref?: "onsite" | "hybrid" | "remote" }
+export interface Inbound extends Applicant { role: RoleId; intern: boolean; exp: number; arr: number; note: string;
+  /** [M107] a former employee coming back: their exit record key, and their level now */ back?: string; lvl?: number }
+export interface JobPost { /** [M120] the recruiter running its brief */ rec?: string; /** [M119] openings left on this post (default 1): it closes when the last one is filled */ count?: number; /** [M118] what asked for it: a plan step or market advice */ src?: string; id: string; role: RoleId; lvl: number; sal: number; remote: "onsite" | "hybrid" | "remote"; lang: string; chan: string; team: string; office?: string; posted: number; apps: Applicant[];
+  /** handed to your recruiters: they interview and hire within it (minimum role skill, maximum monthly salary) */
+  brief?: { minSk: number; maxSal: number; day: number; told?: boolean; /** [M120] a manager runs it (delegated hiring), not a recruiter */ by?: string; /** [M120] waiting for a desk or budget (told you once) */ held?: boolean; /** work modes the recruiter may offer (default: the post's) */ modes?: ("onsite" | "hybrid" | "remote")[] };
+  /** remote or hybrid posts aimed at one country's candidates */
+  from?: string;
+  /** a management post: Team Lead (3), Manager / Head (4), Director / C-level (5) */
+  mgr?: boolean }
+
+export type FeedType = "" | "good" | "bad" | "decision";
+export interface FeedItem { id: string; day: number; type: FeedType; title: string; text: string; choices?: { label: string; action: import("./actions").Action }[]; done?: boolean; /** important: also an email in Mail */ mail?: boolean; from?: string; read?: boolean; expired?: boolean }
+
+export interface FundingRound { k: string; l: string; day: number; inv: number; pre: number; by: string }
+export interface GameState {
+  /** products sold or shut down */
+  retired?: { name: string; from: number; to: number; revenue: number }[];
+  /** [M79] job market: cyclical log-multiplier by country (x) and monthly history (h), with your average pay ÷ market (compa) */
+  wages?: { x: Record<string, number>; h: { d: number; x: Record<string, number>; compa?: number }[] };
+  /** [M70] venture funding */
+  /** [M71] corporate tax: losses carried forward, profitable years so far */
+  taxLoss?: number; profitYears?: number;
+  rounds?: FundingRound[]; cap?: { n: string; pct: number; color: string }[]; lastPost?: number; pitchAfter?: number;
+  termSheet?: { k: string; l: string; by: string; inv: number; pre: number; expires: number; countered: boolean };
+  /** one-time save migrations already applied */
+  mig?: Record<string, boolean>;
+  v: 2; gameId: string; seed: number; rng: RngState; draws: number;
+  start: string; // ISO date of day 0
+  day: number; acc: number; speed: number;
+  sched: { days: "wk" | "six" | "all"; hours: number; ffw: boolean };
+  cash: number; rep: number;
+  /** months (0–11) when promotions are decided; [] = any time; missing = March and September */
+  promoRounds?: number[];
+  /** [M103] research: the technology being studied, points so far, what is done */
+  research?: { cur?: string; prog: Record<string, number>; done: string[]; /** [M121] up next, in order */ queue?: string[]; /** [M121] pick the next one by itself when the queue is empty (default on) */ auto?: boolean; /** [M121] share of every engineer's week on research (0, 0.1, 0.2) */ time?: number; /** [M121] told you there was nothing left */ idle?: boolean };
+  /** [M102] competitors in each product category */
+  rivals?: import("./rivals").Rival[];
+  /** [M100] everyone who has left, for the retention report */
+  exits?: import("./exits").ExitRec[];
+  /** [M97] history of every office, home and rental (see prophist.ts) */
+  propHist?: Record<string, import("./prophist").PropRec>;
+  /** [M85] last yearly pay review */
+  budget?: { y: number; lines: Record<string, number>; by?: string; day: number; method?: string; /** [M120] every change: line ("*" = the whole budget), from → to, by whom, why */ log?: { day: number; k: string; from: number; to: number; by: string; why: string }[]; /** [M120] last month the finance lead revised it */ rev?: number };
+  /** past years: the budget you set and what was really spent, per line (monthly averages) */
+  budgetHist?: { y: number; lines: Record<string, number>; actual: Record<string, number>; months: number; by?: string; method?: string }[];
+  review?: { y: number; budget: number; done?: boolean; day?: number; n?: number; cost?: number };
+  company: { name: string; form: "sole" | "llc" | "corp"; founded: number } | null;
+  bank: boolean; layout: "home" | "cowork" | "office";
+  people: Person[]; teams: Team[]; jobs: JobPost[]; inbound: Inbound[];
+  products: Product[];
+  offers: Offer[]; contracts: Contract[]; clients: Record<string, Client>; receivables: Receivable[];
+  gigsDone: number; gigHist: { title: string; client: string; pay: number; late: boolean; day: number; team: string;
+    /** added later (older entries lack them): gig or project, client type, big client, calendar days taken, person-days, taken by the sales autopilot, technology */
+    kind?: "gig" | "project"; ctype?: string; big?: boolean; took?: number; pd?: number; auto?: boolean; tech?: string }[];
+  prospectUntil: number; referral: boolean;
+  jobOffer: JobOffer | null; employment: Employment | null; cv: CvJob[];
+  ledger: Tx[]; books: Books; monthly: MonthClose[]; retained: number; firstRevDay: number | null;
+  assets: { cost: number; day: number; life: number }[];
+  loans: Loan[]; loanApps: LoanApp[]; creditBan: number;
+  feed: FeedItem[];
+  /** effort computed by today's work allocation (not a stock) */
+  today: { bizdev: number; brand: number; jobShare: number; finance: number; drawn?: number };
+  /** decisions handed to managers */
+  /** [M123] legal entities: where you can employ people yourself */ entities?: { cc: string; kind: "hq" | "sub"; opened: number; ready: number }[];
+  /** [M123] EOR provider accounts: plan, and for annual plans the prepaid seats and renewal day */ eorAcc?: Record<string, { since: number; plan: "monthly" | "annual"; seats?: number; until?: number }>;
+  delegate: { employment?: boolean; vacation: boolean; promotions: boolean; headcount: boolean; retention?: boolean; hiring?: boolean; probation?: boolean; budget?: boolean; payreview?: boolean; rebalance?: boolean };
+  /** company standard kit for new hires, and office perks owned */
+  kit: { pc?: string; mon?: string; monN?: number; desk?: string; chair?: string }; perks: string[];
+  /** the founder's personal savings (outside the company) */
+  savings: number;
+  /** movements in your personal account (latest last) */
+  ptx: { day: number; amt: number; note: string }[];
+  /** every reputation change with its reason; small daily gains are merged per month */
+  repLog: { day: number; d: number; why: string }[];
+  informal: { yr: number; inc: number; by: Record<string, number>; owed: number; untaxed: number };
+  regDay: number | null; noPlana: boolean;
+  /** [M120] organizations: teams grouped by duty, splitting their work automatically */ orgs?: Org[];
+  /** [M120] wages late / insolvency (see insolvency.ts), and companies you closed */ insolv?: import("./insolvency").Insolv; pastCos?: { name: string; founded: number; closed: number; staff: number; products: number; debt: number; form?: string }[];
+  /** [M120] the titles you held in your own company, for your CV */ myRoles?: { day: number; title: string }[];
+  /** [M120] other cities you look at for homes (newest last) */ homeLook?: string[];
+  /** [M120] company events (lunches, offsites, parties, all-hands) */ events?: import("./events").CoEvent[];
+  /** [M120] each closed quarter's top performers, by organization */ qStars?: Record<string, import("./allhands").QStar[]>;
+  /** [M120] funding pitches: day, round, chance, whether it got a term sheet */ pitches?: { day: number; round: string; p: number; ok: boolean }[];
+  offices: Office[]; hq: string; officeMarket: OfficeListing[];
+  /** [M106] last time engineering asked for an ops hire */ opsAsked?: number;
+  /** [M111] the world's software companies and your rank over time (monthly [day, rank]), best rank, days at #1 now and at best, tiers announced */
+  /** the game made you remote (no office in your city), so moving next to one brings you back */
+  meAutoRemote?: boolean;
+  /** [M117] the C-level seat you hold yourself: exec (CEO), eng (CTO), marketing (CMO), sales, finance, people; null = chair only */
+  meSeat?: string | null;
+  /** [M118] market-advice actions you took: key → day (re-evaluated after ADVICE_DAYS) */
+  adviceDone?: Record<string, number>;
+  world?: { v?: number; firms: import("./ranking").Firm[]; next: number; rankHist: [number, number][]; best: number; at1: number; at1Best: number; seen: number[]; T?: number;
+    /** ranks a month and a year ago, by id */ lm?: Record<string, number>; ly?: Record<string, number>; /** monthly [day, your revenue, #1's revenue, #1's id] */ top?: [number, number, number, string][]; /** total months at #1 */ m1?: number;
+    /** its own random stream, so the league never shifts the game's */ rng?: [number, number, number, number];
+    /** [M112] giants' noise and fight-back */ mega?: Record<string, { f: number; fight?: number }>; /** "megaId:cat" entries done */ entered?: string[]; /** highest company stage reached */ stage?: number;
+    /** [M114] companies for sale, and the deal market's random stream */ deals?: import("./acquisitions").Deal[]; drng?: [number, number, number, number] };
+  /** [M113] quarterly executive meetings and OKRs */
+  exec?: import("./exec").ExecState;
+  /** [M112] companies you bought: revenue, margin, staff and products count toward your size */
+  subs?: import("./acquisitions").Sub[];
+  /** [M105] sales autopilot rules for client work */
+  autoClients?: { on: boolean; minDay: number; maxJobs: number; neg?: { price?: boolean; time?: boolean; pay?: boolean } };
+  ack: Record<string, { day: number; level: "bad" | "warn" | "tip" }>;
+  /** homes you let out (see property.ts) */
+  props?: import("./property").Property[];
+  home: { id: string; own: boolean; value: number; since: number; loan: { bal: number; rate: number; pay: number; left: number; months: number } | null;
+    /** [M77] from a listing: city, neighbourhood, size, condition, price factor f and rent factor fr against the standard home */
+    city?: string; area?: string; m2?: number; cond?: number; f?: number; fr?: number; idio?: number; cyc0?: number };
+  homeMarket?: import("./homes").HomeListing[];
+  /** [M129] overdraft interest paid so far */
+  odInt?: number;
+  /** [M125] searches you gave to estate agents */
+  briefs?: import("./agents").Brief[];
+  car: { id: string; price: number; day: number } | null;
+  jobBoard: Opening[]; applications: { id: string; opening: Opening; decide: number }[];
+  hist: { cash: number[]; mrr: number[]; users: number[]; savings: number[] };
+  nextId: number;
+}

@@ -1,0 +1,133 @@
+import { roleOf } from "./data/people";
+// Shared helpers: calendar, ids, feed, money. Every system imports from here.
+import type { FeedItem, FeedType, GameState, Person, Team, Product } from "./types";
+import { Rng } from "./rng";
+
+export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+export const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function dateOf(s: GameState, day = s.day): Date {
+  const d = new Date(s.start);
+  d.setDate(d.getDate() + day);
+  return d;
+}
+export const year = (s: GameState, day = s.day) => dateOf(s, day).getFullYear();
+export const dow = (s: GameState, day = s.day) => dateOf(s, day).getDay();
+export const yearFrac = (s: GameState) => {
+  const d = dateOf(s);
+  return d.getFullYear() + (d.getMonth() + (d.getDate() - 1) / 31) / 12;
+};
+export function dateStr(s: GameState, day = s.day): string {
+  const d = dateOf(s, day);
+  return `${MONTHS[d.getMonth()]} ${String(d.getDate()).padStart(2, "0")}, ${d.getFullYear()}`;
+}
+export const shortDate = (s: GameState, day = s.day) => dateStr(s, day).slice(0, 6);
+
+/** The game's random stream; the Rng shares its state array with s.rng. */
+const cache = new WeakMap<GameState, Rng>();
+export function rng(s: GameState): Rng {
+  let r = cache.get(s);
+  if (!r || r.s !== s.rng) {
+    r = new Rng(s.rng);
+    r.draws = s.draws;
+    cache.set(s, r);
+  }
+  return r;
+}
+export const uid = (s: GameState, prefix: string) => prefix + (s.nextId++).toString(36);
+
+/** Important news arrives as an email too: decisions, money, people leaving, the yearly rituals. Returns the sender, or "". */
+const MAIL_RE = /^New tenant in|^Your tenant in|eviction went through|executive meeting$| review: \d+% of the plan|is fighting back|^Top [\d,]+ in the world|^You are the world|: now a |enters |^Research complete|^New rival|cut its prices|raised money|pay review| hired |no match yet|budget|has left|accepted .* offer|hands in their notice|wants (you|\w+)\b|tax|loan|bank|mortgage|investor|term sheet|valuation|IPO|acquisition|property deal|has been empty|wants to rent|moved out|out of money|runway|lawsuit|court|invoice|bought|sold|paid off|you're|probation review|promotion|asks for|layoff|recession|closure|registered|is now a/i;
+export function mailOf(s: GameState, f: FeedItem): string {
+  // routine traffic stays in the news feed and pop-ups: applications, holiday requests and approvals
+  if (/wants to work with you|asked for an internship|asks for \d+ days off|(approved|moved) \S+'s holiday|sent a request for proposal/.test(f.title)) return "";
+  if (!f.choices?.length && !MAIL_RE.test(f.title)) return "";
+  const t = f.title;
+  if (/^Estate agent/.test(t)) return "Estate agent";
+  if (/^New tenant in|^Your tenant in|eviction went through/.test(t)) return "Letting agent"; // [M120] your buy-to-let
+  if (/^Research complete/.test(t)) return "R&D team";
+  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t)) return "Executive team";
+  if (/is fighting back|^Top [\d,]+ in the world|^You are the world|world.s podium|enters /.test(t)) return "Industry news";
+  if (/^New rival|cut its prices|raised money|shipped a big release/.test(t)) return "Market watch";
+  if (/tax|social security/i.test(t)) return "Tax office";
+  if (/loan|bank|mortgage|credit/i.test(t)) return "Your bank";
+  if (/investor|term sheet|valuation|IPO|round/i.test(t)) return "Investors";
+  const first = t.split(/[ :]/)[0], p = s.people.find((x) => !x.founder && (x.name.split(" ")[0] === first || t.startsWith(x.name)));
+  if (p) { const r = roleOf(p.role); return `${p.name} · ${p.track === "mgr" && p.level >= 3 ? "Manager" : r.l}`; }
+  if (/pay review|probation|has left|notice|holiday|promotion/i.test(t)) return "People team";
+  if (/budget|invoice|deal|empty|rent/i.test(t)) return "Finance";
+  if (/wants|offer|proposal/i.test(t)) return "External";
+  return "Stackforge";
+}
+/** [M120] Mail folders, from the sender and subject (rule-based, like a mail client's filters). */
+export const MAIL_CATS = ["People", "Money", "Clients", "Products", "Leadership", "Market", "Offices", "Company"] as const;
+export type MailCat = (typeof MAIL_CATS)[number];
+export function mailCat(f: { from?: string; title: string }): MailCat {
+  const fr = f.from ?? "", t = f.title;
+  if (fr === "Letting agent") return "Money";
+  if (fr === "Estate agent" || /office|desks|sublet|lease|rent\b|property|has been empt|renovat/i.test(t)) return "Offices";
+  if (fr === "Executive team") return "Leadership";
+  if (/paid their invoice|^Delivered:|client|contract|proposal|tender|signed /i.test(t)) return "Clients";
+  if (/on call|outage|incident|release|launch|rating|bugs?\b|downtime|users/i.test(t)) return "Products";
+  if (/^(Tax office|Your bank|Investors|Finance)$/.test(fr)) return "Money";
+  if (/^(Industry news|Market watch|R&D team)$/.test(fr)) return "Market";
+  if (fr === "People team" || fr.includes(" · ") || /hired|notice|has left|offer|pay review|promotion|probation|morale|quit/i.test(t)) return "People";
+  if (/budget|cash|loan|tax|revenue|payroll/i.test(t)) return "Money";
+  return "Company";
+}
+export function feed(s: GameState, type: FeedType, title: string, text: string, choices?: FeedItem["choices"]): FeedItem {
+  const it: FeedItem = { id: uid(s, "f"), day: s.day, type, title, text, choices };
+  const m = mailOf(s, it); if (m) { it.mail = true; it.from = m; }
+  s.feed.unshift(it);
+  // keep unresolved decisions and the last 150 emails, trim old news
+  if (s.feed.length > 60) {
+    let mails = 0;
+    s.feed = s.feed.filter((f, i) => i < 40 || (f.choices && !f.done) || (f.mail && ++mails <= 150));
+  }
+  return it;
+}
+
+export const fmt$ = (n: number) => (n < 0 ? "−" : "") + "€" + Math.round(Math.abs(n)).toLocaleString("en-US");
+export const fmtK = (n: number) => {
+  const a = Math.abs(n), sg = n < 0 ? "−" : "";
+  return a >= 1e6 ? `${sg}€${(a / 1e6).toFixed(1)}M` : a >= 1e4 ? `${sg}€${Math.round(a / 1e3)}k` : fmt$(n);
+};
+export const fmtN = (n: number) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : Math.round(n).toLocaleString("en-US"));
+
+export const person = (s: GameState, id: string) => s.people.find((p) => p.id === id);
+export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
+export const teamOf = (s: GameState, pid: string): Team | undefined => s.teams.find((t) => t.members.includes(pid));
+export const product = (s: GameState, id: string): Product | undefined => s.products.find((p) => p.id === id);
+export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
+export const isSolo = (s: GameState) => s.people.length === 1;
+
+/** Change reputation and record why. Repeated reasons within 30 days are merged into one line. */
+export function repAdd(s: GameState, d: number, why: string) {
+  if (!d) return;
+  const before = s.rep;
+  s.rep = Math.max(0, Math.min(100, s.rep + d));
+  const real = s.rep - before;
+  const last = s.repLog.find((e) => e.why === why && s.day - e.day < 30);
+  if (last) last.d += real; else { s.repLog.push({ day: s.day, d: real, why }); if (s.repLog.length > 300) s.repLog.shift(); }
+}
+
+/** Unanswered decisions don't wait forever: after 45 days, at the end of the year for the pay review, or at once
+ * when the person they're about has left. They close as "expired" (nothing happens). */
+const PERSON_ACTS = new Set(["retain", "promote", "acceptResignation", "poach", "letGo", "vacation", "refusePromo", "keepIntern", "raise", "relocate"]);
+export function expireDecisions(s: GameState) {
+  const y = dateOf(s).getFullYear();
+  for (const f of s.feed) {
+    if (!f.choices?.length || f.done) continue;
+    const ids = f.choices.filter((c) => PERSON_ACTS.has(c.action.t)).map((c) => (c.action as { id?: string }).id).filter((x): x is string => !!x);
+    const gone = ids.length > 0 && ids.every((id) => !s.people.some((p) => p.id === id));
+    const review = /^Annual pay review (\d+)/.exec(f.title);
+    if (gone || s.day - f.day > 45 || (review && +review[1] < y)) { f.done = true; f.expired = true; f.read = true; }
+  }
+}
+
+/** The people a message is about: anyone its buttons act on, or named in its title. */
+export function peopleIn(s: GameState, f: FeedItem): Person[] {
+  const ids = new Set<string>();
+  for (const c of f.choices ?? []) { const a = c.action as { id?: string; person?: string; who?: string }; for (const x of [a.id, a.person, a.who]) if (x) ids.add(x); }
+  return s.people.filter((p) => !p.founder && (ids.has(p.id) || f.title.includes(p.name) || new RegExp(`^${p.name.split(" ")[0]}\\b`).test(f.title) && s.people.filter((q) => q.name.split(" ")[0] === p.name.split(" ")[0]).length === 1));
+}

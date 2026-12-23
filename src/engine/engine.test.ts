@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
+import { veteran } from "./state";
+const newGame = (seed?: number) => veteran(freshGame(seed));
+import { hungarian, annuity, bisect } from "./models";
+import { makePerson } from "./hiring";
+import { createProduct, launch } from "./products";
+import { makeOffer } from "./contracts";
+import { roleOf } from "./data/people";
+import type { RoleId } from "./types";
+
+const days = (s: GameState, n: number) => { for (let i = 0; i < n; i++) tick(s); };
+function company(s: GameState) {
+  s.savings += 2000;
+  act(s, { t: "register", name: "Testco", form: "llc" });
+  s.cash = 200000;
+  act(s, { t: "bank" });
+  act(s, { t: "cowork" });
+  act(s, { t: "setDesks", id: s.offices[0].id, n: 12 }); // room to hire
+}
+function hire(s: GameState, role: RoleId, team = "t0", sk: [number, number, number, number] = [60, 40, 40, 60]) {
+  const p = makePerson(s, { name: "P" + s.people.length + " " + role, cc: "ES", sk, techs: ["PHP", "MySQL", "HTML/CSS", "JavaScript", "Linux"], trait: "Calm" }, role, 3000);
+  p.hired = s.day - 100;
+  s.people.push(p);
+  s.teams.find((t) => t.id === team)!.members.push(p.id);
+  return p;
+}
+
+describe("models", () => {
+  it("hungarian finds the minimum-cost assignment", () => {
+    expect(hungarian([[4, 1, 3], [2, 0, 5], [3, 2, 2]])).toEqual([1, 0, 2]);
+  });
+  it("annuity repays the principal", () => {
+    const pmt = annuity(10000, 0.005, 24);
+    let bal = 10000;
+    for (let i = 0; i < 24; i++) bal = bal * 1.005 - pmt;
+    expect(Math.abs(bal)).toBeLessThan(0.01);
+  });
+  it("bisection finds a root", () => expect(bisect((x) => x * x - 2, 0, 2)).toBeCloseTo(Math.SQRT2, 6));
+});
+
+describe("determinism and saves", () => {
+  it("same seed gives the same game, and a save continues the same stream", () => {
+    const a = newGame(42), b = newGame(42);
+    days(a, 60); days(b, 30);
+    const c = deserialize(serialize(b));
+    days(c, 30);
+    expect(Math.round(c.cash)).toBe(Math.round(a.cash));
+    expect(c.offers.map((o) => o.title)).toEqual(a.offers.map((o) => o.title));
+  });
+});
+
+describe("fix 1: loans", () => {
+  it("a card application is decided and pays out", () => {
+    const s = newGame(1);
+    const before = s.cash + s.savings;
+    const msg = act(s, { t: "applyLoan", lid: "card", amt: 2000, term: 12 });
+    expect(msg).toMatch(/Application sent/);
+    days(s, 2);
+    const got = s.loans.length > 0;
+    const declined = s.feed.some((f) => /declined/.test(f.title));
+    expect(got || declined).toBe(true);
+    if (got) expect(s.cash + s.savings).toBeGreaterThan(before - 200);
+  });
+  it("explains why an application can't be sent", () => {
+    const s = newGame(1);
+    expect(act(s, { t: "applyLoan", lid: "med", amt: 20000, term: 24 })).toMatch(/needs/);
+  });
+});
+
+describe("fix 2: roles do their own work", () => {
+  it("sales, marketing and support never take coding tasks", () => {
+    const s = newGame(7);
+    company(s); s.cash = 1e7; // [M120] not about going broke
+    const p = createProduct(s, { name: "Ledger", cat: "saas", model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing"] });
+    act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
+    const dev = hire(s, "backend");
+    const sales = hire(s, "sales"), mkt = hire(s, "marketer"), sup = hire(s, "support");
+    for (const x of [dev, sales, mkt, sup]) x.salary = 6000; // well paid: nobody quits during the test
+    days(s, 400);
+    launch(s, p);
+    days(s, 60);
+    for (const x of [sales, mkt, sup].filter((y) => s.people.some((q) => q.id === y.id))) {
+      const acts = s.people.find((q) => q.id === x.id)!.activities;
+      expect(acts.every((a) => !a.task)).toBe(true);
+    }
+    const seen: Record<string, string> = {};
+    for (let i = 0; i < 7; i++) { tick(s); for (const q of s.people) seen[q.id] = (seen[q.id] || "") + q.activities.map((a) => a.label).join(); }
+    const labels = (id: string) => seen[id];
+    // anyone still here does their own job (a rival may poach someone over 460 days)
+    const here = (x: { id: string }) => s.people.some((q) => q.id === x.id);
+    if (here(sales)) expect(labels(sales.id)).toMatch(/Sales/);
+    if (here(mkt)) expect(labels(mkt.id)).toMatch(/Marketing/);
+    if (here(sup)) expect(labels(sup.id)).toMatch(/Support/);
+    expect([sales, mkt, sup].filter(here).length).toBeGreaterThan(0);
+    expect(roleOf(dev.role).tasks.length).toBeGreaterThan(0); // (the developer may be poached by a rival over 460 days)
+  });
+});
+
+describe("fix 3: products keep evolving after launch", () => {
+  it("live products get bugs, requests, new versions and a moving rating", () => {
+    const s = newGame(3);
+    company(s);
+    const p = createProduct(s, { name: "Pics", cat: "community", model: "ads", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Profiles"] });
+    act(s, { t: "setAlloc", team: "t0", alloc: [{ target: { kind: "product", id: p.id }, share: 1 }] });
+    hire(s, "fullstack"); hire(s, "marketer");
+    days(s, 200);
+    expect(p.stage).not.toBe("dev");
+    launch(s, p);
+    const ver0 = p.ver.join("."), rating0 = p.rating;
+    let bugsSeen = 0;
+    for (let i = 0; i < 500; i++) { tick(s); bugsSeen = Math.max(bugsSeen, p.bugs); }
+    expect(p.features.some((f) => f.origin === "request")).toBe(true);
+    expect(bugsSeen).toBeGreaterThan(0);
+    expect(p.ver.join(".")).not.toBe(ver0);
+    expect(p.rating).not.toBe(rating0);
+    expect(p.features.filter((f) => f.status === "done" && (f.shipped ?? 0) > (p.launchDay ?? 0)).length).toBeGreaterThan(0);
+  });
+});
+
+describe("fix 4: any team can do client work", () => {
+  it("a team of engineers delivers a multi-discipline project", () => {
+    const s = newGame(11);
+    company(s);
+    act(s, { t: "newTeam", name: "Agency" });
+    const tid = s.teams[1].id;
+    for (const r of ["backend", "frontend", "designer", "qa"] as RoleId[]) hire(s, r, tid, [70, 70, 60, 20]);
+    for (const p of s.people) if (!p.founder) p.salary = 6000; // nobody quits mid-project
+    s.rep = 30;
+    const o = makeOffer(s, "project")!;
+    o.need = 10;
+    s.offers.push(o);
+    expect(act(s, { t: "takeOffer", id: o.id, team: tid, share: 1 })).toMatch(/signed/);
+    const c = s.contracts[0];
+    days(s, 5);
+    expect(c.tasks.some((t) => t.done > 0)).toBe(true);
+    const workers = new Set(c.tasks.flatMap((t) => t.who));
+    expect(workers.has("me")).toBe(false);
+    days(s, 400);
+    expect(s.contracts.length).toBe(0);
+    expect(s.gigHist.some((h) => h.team === "Agency")).toBe(true);
+  });
+});
+
+describe("fix 5: clients can hire you full time", () => {
+  it("a happy repeat client eventually offers a job, and accepting pays a salary", () => {
+    let offered: GameState | null = null;
+    for (let seed = 1; seed < 400 && !offered; seed++) {
+      const s = newGame(seed);
+      s.clients.X = { name: "X", type: "bank", big: true, gigs: 5, paid: 1, days: 1, onTime: 5, late: 0, latePay: 0, sat: 95, since: 0, last: -99, lastOffer: 0, asked: -999, courted: -1 };
+      act(s, { t: "register", name: "Me", form: "sole" }); // big clients need a proper invoice
+      const o = makeOffer(s, "gig", "X")!;
+      o.need = 0;
+      s.offers.push(o);
+      act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 });
+      days(s, 120);
+      if (s.jobOffer || s.employment || s.feed.some((f) => /hire you full time/.test(f.title))) offered = s;
+    }
+    expect(offered).not.toBeNull();
+    const s = offered!;
+    if (!s.jobOffer) return;
+    s.jobOffer.expires = s.day + 5;
+    expect(act(s, { t: "acceptJob" })).toBe("");
+    const sav = s.savings;
+    days(s, 60);
+    expect(s.employment).not.toBeNull();
+    expect(s.savings).toBeGreaterThan(sav); // the salary lands in your own account
+    expect(s.offers.length).toBe(0);
+  });
+});

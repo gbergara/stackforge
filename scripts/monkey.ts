@@ -1,0 +1,185 @@
+import { providerById } from "../src/engine/employment";
+import { usedPCs } from "../src/engine/gear";
+import { hasEntity, workCountry } from "../src/engine/ledger";
+import { windUp } from "../src/engine/insolvency";
+import { TECHS } from "../src/engine/research";
+// Monkey test: random valid actions every day + invariant checks. Bug hunting only.
+import { act, newGame, tick, type GameState } from "../src/engine";
+import { veteran } from "../src/engine/state";
+import { makePerson } from "../src/engine/hiring";
+import { serialize, deserialize } from "../src/engine/state";
+import { desksUsed, officeCap } from "../src/engine/offices";
+import { GEAR, PERKS } from "../src/engine/data/gear";
+import { LENDERS } from "../src/engine/data/finance";
+import { HOMES } from "../src/engine/data/life";
+const log: string[] = [];
+let cashN = 0;
+/** run f and check cash moved exactly as much as the ledger recorded */
+const net = (s: GameState) => { const b = s.books, v = (o: Record<string, number>) => Object.values(o).reduce((a, x) => a + x, 0); return v(b.rev) - v(b.exp) + (b.exp["Depreciation|Equipment"] ?? 0) + Object.entries(b.exp).filter(([k]) => /Depreciation|Accrued|Provision/.test(k) && k !== "Depreciation|Equipment").reduce((a, [, x]) => a + x, 0) + b.fin; };
+/** run f and check cash moved exactly as the books did (revenue − costs + financing) */
+function audited(s: GameState, what: string, seed: number, f: () => unknown) {
+  const c0 = s.cash, sv0 = s.savings, b0 = s.books, n0 = net(s), cap0 = s.books.capex;
+  const r = f();
+  if (!s.company || s.books !== b0) return r; // month closed: new books
+  const dc = s.cash - c0, db = net(s) - n0, dcap = s.books.capex - cap0;
+  const ok = [db, db - dcap].some((x) => Math.abs(dc - x) < 0.5) || Math.abs(s.cash + s.savings - c0 - sv0 - db) < 0.5;
+  if (!ok) { cashN++; const k = `CASH≠BOOKS after ${what}`; if (!issues.has(k)) note(k, `seed ${seed} day ${s.day}: cash ${dc.toFixed(2)}, books ${db.toFixed(2)}, capex ${dcap.toFixed(2)}`); }
+  return r;
+}
+const ROLES = ["backend", "frontend", "support", "marketer", "sales", "ops", "designer", "fullstack", "accountant", "recruiter", "lawyer", "qa"] as const;
+const issues = new Map<string, string>();
+const note = (k: string, d: string) => { if (!issues.has(k)) issues.set(k, d + "\n      last: " + log.slice(-6).join(" | ")); };
+let R = 1;
+const rnd = () => ((R = (R * 1103515245 + 12345) % 2147483648) / 2147483648);
+const pick = <T,>(a: T[]): T | undefined => a.length ? a[Math.floor(rnd() * a.length)] : undefined;
+function bad(o: unknown, path: string, out: string[]) {
+  if (typeof o === "number") { if (!Number.isFinite(o)) out.push("non-finite " + path.replace(/\[\d+\]/g, "[]")); return; }
+  if (!o || typeof o !== "object") return;
+  if (Array.isArray(o)) { o.forEach((v, i) => bad(v, `${path}[${i}]`, out)); return; }
+  for (const [k, v] of Object.entries(o)) bad(v, `${path}.${k}`, out);
+}
+function checks(s: GameState): string[] {
+  const out: string[] = [];
+  const ids = new Set(s.people.map((p) => p.id)), offs = new Set(s.offices.map((o) => o.id));
+  for (const t of s.teams) { for (const m of t.members) if (!ids.has(m)) out.push(`team has missing member`);
+    const tot = t.alloc.reduce((a, x) => a + x.share, 0); if (t.alloc.length && tot > 0.001 && Math.abs(tot - 1) > 0.02) out.push(`team alloc sums ${tot.toFixed(2)}`);
+  }
+  // [M123] employment invariants
+  for (const p of s.people) { if (p.founder) continue;
+    if (p.eng === "eor" && !providerById(p.eor)) out.push("EOR person without a provider");
+    if (p.eng !== "eor" && p.eor) out.push("non-EOR person keeps a provider");
+    if (p.eng === "freelance" && p.until == null) out.push("freelancer without an end date");
+    if (p.eng === "employee" && s.entities && !hasEntity(s, workCountry(s, p), false)) out.push(`employee in ${workCountry(s, p)} with no entity`);
+  }
+  if (s.entities && new Set(s.entities.map((e) => e.cc)).size !== s.entities.length) out.push("duplicate entity");
+  if (s.company && s.entities && !s.entities.some((e) => e.kind === "hq")) out.push("no HQ entity");
+  const inTeams = s.teams.flatMap((t) => t.members); if (new Set(inTeams).size !== inTeams.length) out.push("person in two teams");
+  for (const p of s.people) { if (!inTeams.includes(p.id) && !(p.role === "ceo" || (p.track === "mgr" && p.level >= 5))) out.push("person in no team"); // C-levels lead departments, outside teams if (p.office && !offs.has(p.office)) out.push("person in missing office"); if (p.salary < 0) out.push("salary<0"); for (const k of ["mentor", "mgr", "manager"] as const) { const v = (p as unknown as Record<string, unknown>)[k]; if (typeof v === "string" && v && !ids.has(v)) out.push(`person.${k} points to someone gone`); }
+    if (p.morale < 0 || p.morale > 100) out.push("morale range"); }
+  if (s.offices.length && !offs.has(s.hq)) out.push("hq missing");
+  for (const o of s.offices) { const n = desksUsed(s, o), c = officeCap(s, o); if (n > c + 0.01) out.push(`office over capacity (${o.kind}${o.renoUntil && s.day < o.renoUntil ? ", renovating" : ""}${o.sublet ? ", sublet" : ""})`);
+    if (o.sublet && o.sublet.desks > o.desks) out.push("sublet more than desks"); }
+  for (const j of s.jobs) { if (j.team && !s.teams.some((t) => t.id === j.team)) out.push("job for missing team"); if (j.office && !offs.has(j.office)) out.push("job for missing office"); }
+  for (const f of s.feed) if (f.choices && !f.done) for (const c of f.choices) { const a = c.action as { id?: string; t: string }; if (["retain", "acceptResignation", "promote", "letGo", "keepIntern"].includes(a.t) && a.id && !ids.has(a.id) && s.day - f.day > 8) out.push("open decision about gone person " + a.t); }
+  if (s.budget) for (const k of Object.keys(s.budget.lines)) if (k.startsWith("team:") && !s.teams.some((t) => "team:" + t.name === k || "team:" + t.id === k)) { /* renamed teams */ }
+  for (const pr of s.products) { if (pr.users < 0) out.push("users<0"); if ((pr.paying ?? 0) > pr.users + 1) out.push("paying>users"); if (pr.bugs < 0) out.push("bugs<0"); }
+  if (new Set(s.feed.map((f) => f.id)).size !== s.feed.length) out.push("duplicate feed id");
+  bad(s, "s", out);
+  return out;
+}
+/** more on an invariant failure, to reproduce it */
+function detail(s: GameState, i: string): string {
+  const inTeams = new Set(s.teams.flatMap((t) => t.members));
+  if (i.includes("over capacity")) return " " + s.offices.filter((o) => desksUsed(s, o) > officeCap(s, o) + 0.01).map((o) => `${o.name} [${o.kind}] desks ${o.desks} cap ${officeCap(s, o)} used ${desksUsed(s, o)} reno ${o.renoUntil ?? "-"} sublet ${o.sublet?.desks ?? 0} people ${s.people.filter((p) => p.office === o.id).map((p) => (p.founder ? "F" : "") + (p.mode ?? "onsite")[0]).join("")}`).join("; ");
+  if (i.includes("no team")) return " " + s.people.filter((p) => !inTeams.has(p.id)).map((p) => `${p.name} ${p.role} L${p.level} ${p.track} hired ${p.hired} rd ${p.rd ?? ""} founder ${!!p.founder} notice ${p.notice ?? ""}`).join("; ") + " | log " + log.slice(-12).join(" | ");
+  return "";
+}
+const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number), years = +(process.argv[3] ?? 6), FRESH = process.argv[4] === "fresh";
+const dumps: string[] = [];
+for (const seed of seeds) {
+  R = seed * 7919;
+  const s: GameState = FRESH ? newGame(seed, process.env.CITY) : veteran(newGame(seed, process.env.CITY));
+  if (!FRESH) { s.savings += 3000; act(s, { t: "register", name: "Monkey", form: "llc" }); s.cash = 300000; act(s, { t: "bank" }); act(s, { t: "cowork" }); }
+  if (!FRESH && s.offices[0]) s.offices[0].desks = Math.max(s.offices[0].desks, 8); // the setup's 6 hires need desks
+  for (let i = 0; i < (FRESH ? 0 : 6); i++) { const p = makePerson(s, { name: `M${i} Y`, cc: ["ES", "PL", "EE"][i % 3], sk: [50, 40, 40, 50], techs: ["PHP", "MySQL"], trait: "Calm" }, ROLES[i] as never, 2000); p.hired = s.day - 200; s.people.push(p); s.teams[0].members.push(p.id); }
+  const counts: Record<string, number> = {};
+  for (let d = 0; d < years * 365; d++) {
+    const A: (() => unknown)[] = [
+      () => act(s, { t: "newTeam", name: pick(["Finance", "People", "Growth", "Support", "Platform", "Core"])! }),
+      () => { const t = pick(s.teams.slice(1)); if (t) act(s, { t: "deleteTeam", id: t.id }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)), t = pick(s.teams); if (p && t) act(s, { t: "moveMember", person: p.id, team: t.id }); },
+      () => { const t = pick(s.teams); if (t) act(s, { t: "renameTeam", id: t.id, name: pick(["Alpha", "Finance", "Ops crew", "People"])! }); },
+      () => { const t = pick(s.teams); if (t) act(s, { t: "postJob", role: pick([...ROLES])!, lvl: Math.floor(rnd() * 4), sal: 800 + rnd() * 3000, remote: pick(["onsite", "hybrid", "remote"] as const)!, lang: "en", chan: "board", team: t.id, office: pick(s.offices)?.id } as never); },
+      () => { const j = pick(s.jobs), a = j && pick(j.apps); if (j && a) act(s, { t: rnd() < 0.5 ? "interview" : "hire", job: j.id, app: a.id, salary: a.ask * (0.8 + rnd() * 0.6), eng: rnd() < 0.5 ? undefined : pick(["employee", "eor", "contractor", "freelance"] as const) } as never); },
+      // [M128] second-hand computers
+      () => { const u = usedPCs(s); if (u.length) act(s, { t: "buyUsed", id: u[Math.floor(rnd() * u.length)].g.id, who: pick(s.people)?.id }); },
+      // [M125] estate agents
+      () => act(s, { t: rnd() < 0.5 ? "homeBrief" : "officeBrief", ag: pick(["barrio", "cardinal", "atlas", "relocate", "pisoya", "brickdata"])!, deal: pick(["buy", "rent"] as const)!, cc: pick(["ES", "DE", "PL"])!, city: pick([undefined, "bcn", "ber"]), max: pick([undefined, 900, 2500, 300000]), minSize: pick([undefined, 8, 60]), minCond: pick([undefined, 50]), w: { price: 2, morale: 1, cond: 1, size: 1 } }),
+      () => { const b = pick((s.briefs ?? []).filter((x) => !x.done)); if (b) act(s, { t: "cancelBrief", id: b.id }); },
+      () => { const l = pick((s.homeMarket ?? []).filter((x) => x.via)); if (l) act(s, { t: "moveHome", id: l.type, buy: l.sale, lid: l.id }); },
+      () => { const l = pick(s.officeMarket.filter((x) => x.via)); if (l) act(s, { t: "leaseOffice", id: l.id }); },
+      // [M123] employment: entities, EOR plans, contract changes
+      () => act(s, { t: "openEntity", cc: pick(["DE", "PL", "FR", "US", "PT", "RO"])! }),
+      () => { const e = pick((s.entities ?? []).filter((x) => x.kind === "sub")); if (e) act(s, { t: "closeEntity", cc: e.cc }); },
+      () => act(s, { t: "eorPlan", id: pick(["meridian", "globehire", "borderless", "anywhere", "lowfee"])!, plan: pick(["monthly", "annual", "close"] as const)! }),
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "setEng", id: p.id, eng: pick(["employee", "eor", "contractor", "freelance"] as const)! }); },
+      () => { const p = pick(s.people.filter((x) => x.eng === "freelance")); if (p) act(s, { t: "renewFreelance", id: p.id }); },
+      () => { const p = pick(s.people.filter((x) => x.eng === "contractor")); if (p) act(s, { t: "setCman", id: p.id, provider: pick([undefined, "borderless", "anywhere"]) }); },
+      () => { const j = pick(s.jobs); if (j) act(s, { t: "closeJob", id: j.id }); },
+      () => { const a = pick(s.inbound), t = pick(s.teams); if (a && t) act(s, { t: "hireInbound", id: a.id, team: t.id, salary: a.ask * 1.2 } as never); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p && s.people.length > 9 && rnd() < 0.3) act(s, { t: "letGo", id: p.id }); },
+      () => { const pr = pick((s.props ?? []) as { id: string }[]); if (pr) act(s, { t: pick(["letProp", "stopLetting", "moveIntoProp", "payPropLoan"] as const)!, id: pr.id } as never); },
+      () => { const l = pick((s.homeMarket ?? []).filter((x) => x.sale)); if (l) act(s, { t: "buyToLet", type: l.type, down: 0.3 + rnd() * 0.7, years: 25, lid: l.id, use: rnd() < 0.5 ? "let" : "empty" } as never); },
+      () => { const l = pick(s.officeMarket ?? []); if (l) act(s, { t: rnd() < 0.6 ? "leaseOffice" : "buyOffice", id: l.id, desks: 6 } as never); },
+      () => { const o = pick(s.offices.filter((x) => x.id !== s.hq)); if (o) act(s, { t: "leaveOffice", id: o.id }); },
+      () => { const o = pick(s.offices); if (o) act(s, { t: "makeHQ", id: o.id }); },
+      () => { const p = pick(s.people), o = pick(s.offices); if (p && o) act(s, { t: "assignOffice", person: p.id, office: o.id }); },
+      () => { const a = pick(s.offices), b = pick(s.offices); if (a && b && a !== b) act(s, { t: "moveEveryone", from: a.id, to: b.id }); },
+      () => { const o = pick(s.offices); if (o) act(s, { t: "sublet", office: o.id, who: "X", desks: 2, rent: 500, months: 12 } as never); },
+      () => { const o = pick(s.offices.filter((x) => x.sublet)); if (o) act(s, { t: "endSublet", id: o.id }); },
+      () => { const o = pick(s.offices); if (o) act(s, { t: "setDesks", id: o.id, n: Math.floor(rnd() * 20) }); },
+      () => act(s, { t: "agentSearch", cc: pick(["ES", "PL", "EE", "UA", "DE"])! }),
+      () => { const k = pick(Object.keys(s.budget?.lines ?? {})); if (k) act(s, { t: "budgetLine", k, v: rnd() * 20000 }); },
+      () => act(s, { t: "delegate", key: pick(["vacation", "promotions", "headcount", "budget", "payreview", "retention", "hiring", "probation", "employment"] as const)!, v: rnd() < 0.7 }),
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "workMode", id: p.id, mode: pick(["onsite", "hybrid", "remote"] as const)! }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "promote", id: p.id, salary: p.salary * 1.1 } as never); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "toManagement", id: p.id }); },
+      () => { const t = pick(s.teams); if (t) act(s, { t: "teamDuties", team: t.id, duties: [pick(["build", "support", "growth", "ops", "finance", "people"])!] } as never); },
+      () => { const f = pick(s.feed.filter((x) => x.choices && !x.done)); if (f) act(s, { t: "resolve", feed: f.id, choice: Math.floor(rnd() * f.choices!.length) }); },
+      () => { const f = pick(s.feed.filter((x) => x.mail)); if (f) act(s, { t: "readMail", id: f.id }); },
+      () => { if (s.products.length < 3) act(s, { t: "newProduct", name: "P" + d, cat: pick(["saas", "community", "shop"] as const)!, model: "sub", stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" }, features: ["Invoicing"], team: s.teams[0].id } as never); },
+      () => { const p = pick(s.products.filter((x) => x.stage === "beta")); if (p) act(s, { t: "launch", id: p.id }); },
+      () => { const o = pick(s.offers), t = pick(s.teams); if (o && t && s.contracts.length < 3) act(s, { t: "takeOffer", id: o.id, team: t.id, share: 0.5 }); },
+      () => { const p = pick(s.products); if (p && rnd() < 0.1) act(s, { t: "shutDown", id: p.id }); },
+      () => { const t = pick(s.teams), pr = pick(s.products); if (t && pr) act(s, { t: "setAlloc", team: t.id, alloc: [{ target: { kind: "product", id: pr.id }, share: 1 }] } as never); },
+      () => { const t = pick(s.teams); if (t) act(s, { t: "teamMode", team: t.id, manual: rnd() < 0.5 }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "raise", id: p.id, pct: Math.round(rnd() * 15) }); },
+      () => { const L = pick(LENDERS); if (L) act(s, { t: "applyLoan", lid: L.id, amt: L.min + rnd() * (L.max - L.min) * 0.3, term: L.terms[0] }); },
+      () => { const l = pick(s.loans); if (l) act(s, { t: "repayLoan", id: l.id }); },
+      () => { const p = pick(s.people), g = pick(GEAR); if (p && g) act(s, { t: "buyGear", who: p.id, id: g.id }); },
+      () => { const g = pick(PERKS); if (g) act(s, { t: "buyPerk", id: g.id }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "train", id: p.id, kind: pick(["books", "course", "conf"] as const)!, sk: Math.floor(rnd() * 4) }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)), o = pick(s.offices); if (p && o) act(s, { t: "relocate", id: p.id, office: o.id, salary: p.salary * (0.8 + rnd() * 0.5) }); },
+      () => { const p = pick(s.people.filter((x) => x.notice != null)); if (p) act(s, { t: "retain", id: p.id, pct: 10 + rnd() * 20 }); },
+      () => act(s, { t: "closure", from: s.day + 10, days: 5 + Math.floor(rnd() * 10) }),
+      () => act(s, { t: "myVacation", days: 5 }),
+      () => act(s, { t: "mySalary", v: Math.round(rnd() * 4000) }),
+      () => act(s, { t: rnd() < 0.5 ? "invest" : "withdraw", amt: rnd() * 5000 }),
+      () => { const r = pick(s.receivables); if (r) act(s, { t: "remindInvoice", id: (r as { id: string }).id }); },
+      () => { const p = pick(s.products); if (p) act(s, { t: "priorities", id: p.id, features: rnd(), bugs: rnd(), debt: rnd() }); },
+      () => { const p = pick(s.products.filter((x) => x.stage === "live")); if (p && rnd() < 0.1) act(s, { t: "sellProduct", id: p.id }); },
+      () => { const o = pick(s.offices); if (o) act(s, { t: "renovate", id: o.id, k: pick(["light", "full"] as const)! }); },
+      () => act(s, { t: "founderLead", v: rnd() < 0.6 }),
+      () => act(s, { t: "promoRounds", months: pick([[], [2], [2, 8], [0, 3, 6, 9]])! }),
+      () => { const t = pick(TECHS); if (t) act(s, { t: "research", id: t.id }); },
+      () => { const p = pick(s.people); if (p) act(s, { t: "setRd", id: p.id, on: Math.random() < 0.6 }); },
+      () => act(s, { t: "payReview", budget: Math.round(rnd() * 8) }),
+      () => { const h = pick(HOMES); if (h) act(s, { t: "moveHome", id: h.id, buy: rnd() < 0.3, years: 25, down: 0.2 } as never); },
+      () => act(s, { t: "sched", days: pick(["wk", "six", "all"] as const), hours: 6 + Math.floor(rnd() * 5) }),
+      () => act(s, { t: "prospect" }),
+      () => act(s, { t: "register", name: "Fresh Co", form: pick(["sole", "llc"] as const)! }),
+      () => act(s, { t: "bank" }), () => act(s, { t: "cowork" }), () => act(s, { t: "office" }),
+      () => act(s, { t: pick(["acceptJob", "counterJob", "declineJob", "quitJob"] as const)! }),
+      () => { const o = pick(s.jobBoard ?? []); if (o) act(s, { t: "applyJob", id: (o as { id: string }).id } as never); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)); if (p) act(s, { t: "poach", id: p.id, sal: p.salary * 1.2 }); },
+      () => { const p = pick(s.people.filter((x) => !x.founder)), m = pick(s.people); if (p && m && p !== m) act(s, { t: "mentor", id: p.id, mentor: m.id } as never); },
+    ];
+    const n = rnd() < 0.3 ? 1 + Math.floor(rnd() * 3) : 0;
+    for (let i = 0; i < n; i++) { const k = Math.floor(rnd() * A.length); counts[k] = (counts[k] ?? 0) + 1; try { const pre = new Set(checks(s)); const r = audited(s, "action #" + k, seed, () => A[k]()); for (const i of checks(s)) if (!pre.has(i)) note("AFTER ACTION #" + k + ": " + i, `seed ${seed} day ${s.day} → ${String(r ?? "")}${detail(s, i)} | hq ${s.hq} offices ${s.offices.map((o) => o.id + ":" + o.kind + ":" + officeCap(s, o)).join(",")} | in it: ${s.people.filter((p) => p.office === s.offices.at(-1)?.id).length} explicit, ${s.people.filter((p) => !p.office).length} unset`); log.push(`d${s.day}#${k}:${String(r ?? "").slice(0, 40)}`); if (log.length > 50) log.shift(); } catch (e) { note("ACTION CRASH #" + k + " " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n")[1]}`); } }
+    if (s.company && s.cash < 30000) s.cash += 100000;
+    if (!s.company && s.savings < 500 && d % 60 === 0) s.savings += 3000;
+    if (process.env.BROKE && d === 300 && s.company) { s.cash -= 5e6; windUp(s); } // force a wind-up, to test the game after it
+    if (!s.company && Math.abs(s.cash) > 0.01) note("pre-company cash not 0", `seed ${seed} day ${s.day}: ${s.cash}`);
+    if (s.savings < -0.01 && !s.company && !s.pastCos?.length) /* a sole trader answers for a wound-up company's debts */ note("savings went negative before a company", `seed ${seed} day ${s.day}: ${s.savings.toFixed(0)}`);
+    try { audited(s, "tick", seed, () => tick(s)); } catch (e) { note("TICK CRASH " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n").slice(1, 3).join(" ")}`); break; }
+    if (d === 0) for (const p of s.people) if (p.office) p.mode = "remote";
+    { const pre = d % 15 === 0 ? new Set<string>() : null; void pre; }
+    if (d % 15 === 0) for (const i of checks(s)) note(i, `seed ${seed} day ${s.day}${detail(s, i)}`);
+    if (d % 400 === 0) { try { const t = deserialize(serialize(s)); if (!t || t.day !== s.day) note("save roundtrip", `seed ${seed}`); } catch (e) { note("save crash " + (e as Error).message, ""); } }
+  }
+  dumps.push(serialize(s));
+  console.log(`seed ${seed}: ${s.people.length} people, ${s.teams.length} teams, ${s.offices.length} offices, ${s.products.length} products, mail ${s.feed.filter((f) => f.mail).length}, wound up ${s.pastCos?.length ?? 0} ${JSON.stringify(s.pastCos?.map((c) => c.form + ":" + c.debt) ?? [])}, insolvent now ${s.insolv?.deadline ? "yes" : "no"}`);
+}
+console.log("ISSUES:"); for (const [k, v] of issues) console.log(" ", k, "→", v);
+console.log("cash mismatches:", cashN);
+if (process.env.DUMP) { const fs = await import("fs"); fs.writeFileSync(process.env.DUMP, "window.STATES = " + JSON.stringify(dumps) + ";"); }

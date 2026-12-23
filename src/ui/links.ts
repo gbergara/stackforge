@@ -1,0 +1,35 @@
+import type { FeedItem, GameState } from "../engine";
+
+/** Where a message points: a screen, the tabs to open there, and for products which one. */
+export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs?: Record<string, string>; prod?: string } | null {
+  const t = f.title, acts = (f.choices ?? []).map((c) => c.action.t);
+  const prod = s.products.find((p) => t.includes(p.name));
+  const office = s.offices.find((o) => t.includes(o.name)) ?? (acts.includes("letOffice") || acts.includes("sublet") ? s.offices[0] : undefined);
+  if (/all-hands/.test(t)) return { l: "Open the all-hands", go: "company", tabs: { company: "allhands" } };
+  if (/property deal/.test(t)) return { l: "See the listing", go: "company", tabs: { company: "offices", offices: "market" } };
+  if (/^Estate agent|your tenant|Your tenant|New tenant in your|eviction|mortgage paid off|You bought a /.test(t)) return { l: "Open your properties", go: "life", tabs: { life: "homes" } };
+  if (office || /sublet|wants to rent|has been empty|renovation finished|You bought |moved out/.test(t)) return { l: "Open Offices", go: "company", tabs: { company: "offices", offices: "mine" } };
+  if (/pay review/.test(t)) return { l: "Open the raise planner", go: "team", tabs: { team: "market", jobmarket: "planner" } };
+  if (/budget/.test(t)) return { l: "Open the budget", go: "finance", tabs: { finance: "bud" } };
+  if (/tax/i.test(t)) return { l: "Open payroll & taxes", go: "finance", tabs: { finance: "pay" } };
+  if (/loan|Loan/.test(t)) return { l: "Open loans", go: "finance", tabs: { finance: "loans" } };
+  if (/term sheet|investor/i.test(t)) return { l: "Open investors", go: "finance", tabs: { finance: "eq" } };
+  if (/invoice|never paid|burofax| paid$/.test(t)) return { l: "Open invoices", go: "finance", tabs: { finance: "inv" } };
+  if (/wants to hire you|offers you a job|job offer|You joined|You left|let you go|gave you a raise|internship|accepted a permanent job|you're now/.test(t) && !s.people.some((p) => !p.founder && t.includes(p.name))) return { l: "Open your job", go: "life", tabs: { life: "jobs" } };
+  if (/request for proposal|Delivered|is late|cancelled|more days|said no|met you halfway/.test(t)) return { l: "Open client work", go: "work", tabs: { work: /request/.test(t) ? "offers" : "active" } };
+  if (/^Research complete/.test(t)) return { l: "Open Research", go: "research" };
+  if (/^New rival|cut its prices|shipped a big release| raised money| bought | shut down$/.test(t)) { const pr = s.products.find((p) => f.text.includes(p.name)); if (pr) return { l: `See the market for ${pr.name}`, go: "products", prod: pr.id, tabs: { prodtab: "market" } }; }
+  if (prod) return { l: `Open ${prod.name}`, go: "products", prod: prod.id };
+  if (/asks for a |opened a .* position|hired|wants to work with you|asks about|no match yet|accepted your offer|joined/.test(t)) return { l: "Open hiring", go: "team", tabs: { team: "hiring" } };
+  if (/suggests a .* team|wants to split/.test(t)) return { l: "Open teams", go: "team", tabs: { team: "teams" } };
+  if (/days off|holiday/.test(t)) return { l: "Open the calendar", go: "team", tabs: { team: "calendar" } };
+  if (/ has left$| left$/.test(t)) return { l: "Open leavers", go: "team", tabs: { team: "leavers" } };
+  if (/promot|notice|probation|has left|left the company|wants .* more/.test(t)) return { l: "Open the team", go: "team", tabs: { team: "people" } };
+  return null;
+}
+
+/** [M120] Some choices take you somewhere after they run: holding the all-hands opens it. */
+export function afterChoice(a: { t: string; k?: string }): { go: string; tabs?: Record<string, string> } | null {
+  if (a.t === "holdEvent" && a.k === "allhands") return { go: "company", tabs: { company: "allhands" } };
+  return null;
+}

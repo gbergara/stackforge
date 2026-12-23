@@ -1,0 +1,334 @@
+import { Years } from "./Years";
+import { useDeepTab } from "../kit";
+import { BackOfficeCard, BudgetView } from "./Budget";
+import { marketAt } from "../../engine/wages";
+import { useState } from "react";
+import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
+import { sumO, profitStreak } from "../../engine/ledger";
+import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
+import { baseRate, type Lender } from "../../engine/data/finance";
+import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
+import { perksMonthly } from "../../engine/gear";
+import { cuota } from "../../engine/tax";
+import { subletIncome } from "../../engine/offices";
+import { burn, citEstimate, employerSS, hostingNow, isContractor, mrr, payroll, rentNow, workCountry } from "../../engine/ledger";
+import { countryOf } from "../../engine/data/countries";
+import { CITIES } from "../../engine/data/offices";
+import { Flag } from "../face";
+import { titleOf } from "../../engine/people";
+import { Chart, Kpi, Pill, Tabs, type Props } from "../kit";
+import { expectPay } from "../../engine/forecast";
+import { myRevenue } from "../../engine/ranking";
+import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
+import { canChase, courtCost, courtName } from "../../engine/collections";
+import { dispatch } from "../store";
+
+function Books({ b, label }: { b: { rev: Record<string, number>; exp: Record<string, number> }; label: string }) {
+  const grp = (o: Record<string, number>) => { const g: Record<string, [string, number][]> = {}; for (const [k, v] of Object.entries(o)) { const [a, c] = k.split("|"); (g[a] ||= []).push([c, v]); } return Object.entries(g).sort((x, y) => sumO(Object.fromEntries(y[1])) - sumO(Object.fromEntries(x[1]))); };
+  const R = sumO(b.rev), E = sumO(b.exp);
+  const rows = (o: Record<string, number>) => grp(o).map(([a, items]) => <tbody key={a}><tr><td><b>{a}</b></td><td className="r num"><b>{fmt$(items.reduce((x, i) => x + i[1], 0))}</b></td></tr>{items.map(([c, v]) => <tr key={c}><td className="mute" style={{ paddingLeft: 22 }}>{c}</td><td className="r num mute">{fmt$(v)}</td></tr>)}</tbody>);
+  return <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }} className="mute small">{label}</div><table className="table">
+    <tbody><tr><td><h3>Revenue</h3></td><td className="r num"><h3>{fmt$(R)}</h3></td></tr></tbody>{rows(b.rev)}
+    <tbody><tr><td><h3>Expenses</h3></td><td className="r num"><h3>{fmt$(E)}</h3></td></tr></tbody>{rows(b.exp)}
+    <tbody><tr><td><h3>{R - E >= 0 ? "Profit" : "Loss"}</h3></td><td className={"r num " + (R - E >= 0 ? "good" : "bad")}><h3>{fmt$(R - E)}</h3></td></tr></tbody></table></div>;
+}
+
+/** One lender. The form keeps its own state, so the Apply click is never lost to a re-render (the prototype's bug). */
+function LenderCard({ s, L }: { s: GameState; L: Lender }) {
+  const c = credit(s);
+  const [term, setTerm] = useState(L.terms[0]);
+  const cap = Math.min(L.max, maxLoan(s, L, c, term));
+  const [amt, setAmt] = useState(L.min);
+  const q = loanQuote(s, L, c, Math.max(L.min, amt), term);
+  const rq = reqs(s, L), ok = rq.every((x) => x.ok) && cap >= L.min;
+  const pending = s.loanApps.find((a) => a.lid === L.id);
+  return <div className="card stack">
+    <div className="row between"><div><b>{L.n}</b><div className="mute small">{L.kind}</div></div><Pill k={pending ? "info" : ok ? "good" : ""}>{pending ? `Pending · answer by ${shortDate(s, pending.decide)}` : ok ? "You qualify" : "Not yet"}</Pill></div>
+    <div className="reqs">{rq.map((r) => <Pill key={r.label} k={r.ok ? "good" : "bad"}>{r.ok ? "✓" : "✗"} {r.label}</Pill>)}{L.dscr && <Pill k={cap >= L.min ? "good" : "bad"}>Income covers payments 1.25× (up to {fmt$(Math.max(0, cap))})</Pill>}</div>
+    <div className="grid g2">
+      <div className="field"><label htmlFor={`amt-${L.id}`}>Amount ({fmt$(L.min)}–{fmt$(Math.max(L.min, cap))})</label><input id={`amt-${L.id}`} type="number" step={500} min={L.min} max={Math.max(L.min, cap)} value={amt} onChange={(e) => setAmt(+e.target.value)} /></div>
+      <div className="field"><label htmlFor={`term-${L.id}`}>Term</label><select id={`term-${L.id}`} value={term} onChange={(e) => setTerm(+e.target.value)}>{L.terms.map((t) => <option key={t} value={t}>{t} months{L.grace ? ` (${L.grace} interest-only)` : ""}</option>)}</select></div>
+    </div>
+    <div className="row small" style={{ gap: 16 }}><span><span className="mute">Rate</span> <b className="num">{q.apr.toFixed(2)}%</b></span><span><span className="mute">Effective</span> <b className="num">{q.eff.toFixed(2)}%</b></span><span><span className="mute">Monthly</span> <b className="num">{fmt$(q.later)}</b></span><span><span className="mute">Total cost</span> <b className="num">{fmt$(q.totalCost)}</b></span><span><span className="mute">Approval</span> <b className="num">{Math.round(q.p * 100)}%</b></span></div>
+    <div className="row between"><span className="dim tiny">{L.guar} · decides in {L.days[0]}–{L.days[1]} days</span><button className="btn primary" disabled={!!pending} onClick={() => dispatch({ t: "applyLoan", lid: L.id, amt: Math.round(amt), term })}>{pending ? "Waiting for an answer" : "Apply"}</button></div>
+  </div>;
+}
+
+const sg = (n: number) => (Math.round(n) === 0 ? "±" : n > 0 ? "+" : "−") + fmt$(Math.abs(Math.round(n))).replace("−", "");
+
+function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
+  const tier = financeTier(s), me = monthEnd(s), pj = projection(s), adv = advice(s);
+  const last = pj.rows[pj.rows.length - 1];
+  const ue = tier >= 2 ? unitEconomics(s) : [];
+  return <div className="stack" style={{ gap: 14 }}>
+    <div className="grid g2">
+      <div className="card stack">
+        <div className="row between"><h3>{me.label}: expected result</h3><span className="mute small">{me.left} days left</span></div>
+        <div className="cashbig" style={{ color: me.net >= 0 ? "var(--good)" : "var(--bad)" }}>{sg(me.net)}</div>
+        <div className="row between small"><span className="mute">Revenue so far + expected</span><span className="num">{fmt$(me.rev)}</span></div>
+        <div className="row between small"><span className="mute">Costs so far + expected</span><span className="num">{fmt$(me.exp)}</span></div>
+        {me.invoices > 0 && <div className="row between small"><span className="mute">…including invoices expected to be paid</span><span className="num">{fmt$(me.invoices)}</span></div>}
+        {(() => { const one = Object.entries(s.books.exp).filter(([k, v]) => v > 0 && !k.includes("(non-cash)") && !/^(Salaries\||Living costs\|)/.test(k) && !["Office|Rent", "Infrastructure|Hosting", "Taxes|Social security (RETA)"].includes(k)).sort((x, y) => y[1] - x[1]);
+          if (!one.length) return null; const tot = one.reduce((x, [, v]) => x + v, 0);
+          return <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+            <div className="row between small"><b>One-off costs this month</b><span className="num bad">−{fmt$(tot)}</span></div>
+            {one.slice(0, 5).map(([k, v]) => <div key={k} className="row between small"><span className="mute">{k.replace("|", " · ")}</span><span className="num">−{fmt$(v)}</span></div>)}
+            <span className="dim tiny">These don't repeat: without them this month would be {sg(me.net + tot)}.</span></div>; })()}
+      </div>
+      <div className="card stack">
+        <h3>Every month from now on</h3>
+        {([["Subscriptions", mrr(s)], ["Salaries and employer tax", -payroll(s)], ["Rent", -rentNow(s)], ["Hosting", -hostingNow(s)], ["Perks", -perksMonthly(s)], ["Your own social security", -cuota(s)], ["Sublet income", subletIncome(s)], ["Loan payments", -s.loans.reduce((a, l) => a + l.pmt, 0)]] as [string, number][]).filter((x) => Math.round(x[1])).map(([l, v]) => <div key={l} className="row between small"><span className="mute">{l}{l === "Subscriptions" && s.hist.mrr.length > 30 ? (() => { const d = mrr(s) - s.hist.mrr[s.hist.mrr.length - 31]; return Math.abs(d) >= 1 ? <span className={d >= 0 ? "good" : "bad"}> · {d >= 0 ? "+" : "−"}{fmt$(Math.abs(d))} in 30 days</span> : null; })() : null}</span><span className="num">{sg(v)}</span></div>)}
+        <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}><b>Recurring result</b><b className={"num " + (mrr(s) - burn(s) >= 0 ? "good" : "bad")}>{sg(mrr(s) - burn(s) - s.loans.reduce((a, l) => a + l.pmt, 0))}</b></div>
+        <p className="mute small">{pj.outDate ? <span className="bad">Without new client work, cash runs out in {pj.outDate}.</span> : `In 12 months: about ${fmt$(last.committed)} on committed income${tier ? `, ${fmt$(last.expected)} with usual client work` : ""}.`}</p>
+      </div>
+    </div>
+    <div className="card"><div className="cardh"><h3>Cash, next 12 months</h3><span className="mute small">subscriptions trend {sg(pj.trend)}/month (Holt smoothing)</span></div>
+      <Chart h={200} zero fmt={fmtK} labels={["now", pj.rows[pj.rows.length - 1].label]}
+        series={[{ v: [s.cash, ...pj.rows.map((r) => r.committed)], c: "var(--acc)", name: "Committed: recurring, invoices, contracts" }, ...(tier ? [{ v: [s.cash, ...pj.rows.map((r) => r.expected)], c: "var(--info)", name: "Expected, with usual client work", dash: true }] : [])]}
+        band={tier ? { lo: [s.cash, ...pj.rows.map((r) => r.lo)], hi: [s.cash, ...pj.rows.map((r) => r.hi)], c: "var(--info)" } : undefined} />
+      {!tier && <div className="locked" style={{ marginTop: 10 }}>An accountant adds the likely range (80% band), expected client work, a month-by-month table, invoice chasing and advice. <button className="btn sm" onClick={() => go("team")}>Hire an accountant</button></div>}
+    </div>
+    {tier > 0 && (() => { const own = s.offices.filter((o) => o.own), mort = own.reduce((a, o) => a + (o.loan?.pay ?? 0), 0), upkeep = own.reduce((a, o) => a + Math.round((o.value * 0.006) / 12), 0), rent = rentNow(s) - mort - upkeep;
+      return <p className="mute small" style={{ margin: 0 }}>Out each month: people {fmt$(payroll(s))} · rent {fmt$(rent)}{own.length ? ` · owned offices ${fmt$(mort + upkeep)} (mortgage ${fmt$(mort)}, upkeep ${fmt$(upkeep)})` : ""} · hosting {fmt$(hostingNow(s))} · perks {fmt$(perksMonthly(s))}{cuota(s) ? ` · RETA ${fmt$(cuota(s))}` : ""}{subletIncome(s) ? ` − tenants ${fmt$(subletIncome(s))}` : ""}{s.loans.length ? ` · loans ${fmt$(s.loans.reduce((a, l) => a + l.pmt, 0))}` : ""}. This is the company account: homes and rentals you own personally go through your own account (Life).</p>; })()}
+    {tier > 0 && <div className="grid g2">
+      <div className="card"><h3>{tier >= 2 ? "Your CFO says" : "Your accountant says"}</h3><div className="stack" style={{ gap: 8, marginTop: 8 }}>{adv.map((a, i) => <div key={i} className={"alert " + (a.level === "good" ? "tip" : a.level)}><div><p style={{ margin: 0 }}>{a.text}</p></div></div>)}</div></div>
+      <div className="card pad0 scroll"><table className="table"><thead><tr><th>Month</th><th className="r">In</th><th className="r">Out</th><th className="r">Cash (likely range)</th></tr></thead><tbody>
+        {pj.rows.map((r) => <tr key={r.label}><td>{r.label}</td><td className="r num good">{fmtK(r.rev)}</td><td className="r num" title={r.tax ? `Includes corporate tax on last year's profit: ${fmt$(r.tax)}` : undefined}>{fmtK(r.cost)}{r.tax ? <div className="dim tiny">incl. tax {fmtK(r.tax)}</div> : null}</td><td className={"r num " + (r.expected < 0 ? "bad" : "")}>{fmtK(r.expected)} <span className="dim tiny">{fmtK(r.lo)}…{fmtK(r.hi)}</span></td></tr>)}</tbody></table></div>
+    </div>}
+    {tier >= 2 ? ue.length > 0 && <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>Unit economics</h3></div><table className="table"><thead><tr><th>Product</th><th className="r">ARPU</th><th className="r">Churn</th><th className="r">Margin</th><th className="r">LTV</th><th className="r">CAC</th><th className="r">LTV/CAC</th><th className="r">Payback</th></tr></thead><tbody>
+      {ue.map((u) => <tr key={u.p.id}><td>{u.p.name}</td><td className="r num">{fmt$(u.arpu)}</td><td className="r num">{(u.churn * 100).toFixed(1)}%</td><td className="r num">{Math.round(u.margin * 100)}%</td><td className="r num">{fmt$(u.ltv)}</td><td className="r num">{u.gtmCost ? fmt$(u.cac) : "—"}</td><td className={"r num " + (u.ratio && u.ratio < 1 ? "bad" : u.ratio >= 3 ? "good" : "")}>{u.gtmCost ? u.ratio.toFixed(1) + "×" : "—"}</td><td className="r num">{isFinite(u.payback) && u.gtmCost ? `${u.payback.toFixed(1)} mo` : "—"}</td></tr>)}</tbody></table></div>
+      : tier === 1 && <div className="locked">A CFO (promote your accountant to Finance Manager) adds unit economics per product: lifetime value, acquisition cost, payback, and pricing advice.</div>}
+  </div>;
+}
+
+export function Finance(props: Props) {
+  const { s, go } = props;
+  if (!s.company) {
+    const inc = s.ptx.filter((t) => t.day > s.day - 365 && t.amt > 0 && !/^(From your work|Savings from)/.test(t.note));
+    return <>
+      <div className="head slim"><div><div className="eyebrow">No business yet</div><h1>Finance</h1></div></div>
+      <div className="card stack" style={{ maxWidth: 720 }}>
+        <h3>Nothing to account for yet</h3>
+        <p className="mute">Until you register a business, money is just yours: clients and employers pay into your personal account, and work costs come out of it. Forecasts, P&amp;L, loans and books start the day you register.</p>
+        <div className="row" style={{ gap: 24 }}>
+          <div className="tstat"><span>Personal account</span><b>{fmt$(s.savings)}</b></div>
+          <div className="tstat"><span>Earned, last 12 months</span><b>{fmt$(inc.reduce((a, t) => a + t.amt, 0))}</b></div>
+        </div>
+        <div className="row"><button className="btn primary" onClick={() => go("life")}>Your bank account</button><button className="btn" onClick={() => go("company")}>Register a business</button></div>
+      </div>
+    </>;
+  }
+  return <FinanceBody {...props} />;
+}
+function FinanceBody({ s, go }: Props) {
+  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud">("finance", "fc");
+  const c = credit(s);
+  const last = s.monthly[s.monthly.length - 1];
+  return <>
+    <div className="head slim"><div><div className="eyebrow">Books close on the 1st of each month</div><h1>Finance</h1></div>
+      <div className="row" style={{ gap: 18 }}>
+        <div className="tstat" title={s.bank ? "Your business bank account" : "No business bank account yet: open one on Company → Paperwork"}><span>{s.bank ? "Business account" : "Company cash"}</span><b style={{ color: s.cash < 0 ? "var(--bad)" : undefined }}>{fmt$(s.cash)}</b></div>
+        <button className="tstat linkbtn" onClick={() => setTab("inv")} title="Who owes you"><span>Owed to you</span><b>{fmt$(s.receivables.filter((i) => !i.bad).reduce((x, i) => x + i.amt, 0))}</b></button>
+        <div className="tstat"><span>Loans</span><b>{fmt$(s.loans.reduce((x, l) => x + l.bal, 0))}</b></div>
+        <div className="tstat" title="Revenue minus costs booked so far this month"><span>This month</span><b className={sumO(s.books.rev) - sumO(s.books.exp) >= 0 ? "good" : "bad"}>{fmt$(sumO(s.books.rev) - sumO(s.books.exp))}</b></div>
+        <button className="btn sm" onClick={() => go("life")} title="Move money between you and the company">Move money</button>
+      </div></div>
+    <Tabs tabs={[["fc", "Forecast"], ["bal", "Balance & history"], ["pnl", "Profit & loss"], ["bud", "Budget"], ["inv", `Invoices${s.receivables.length ? ` (${s.receivables.length})` : ""}`], ["tx", "Transactions"], ["pay", "Payroll & taxes"], ["eq", s.termSheet ? "Investors · term sheet!" : "Investors"], ["loans", `Loans & credit${s.loanApps.length ? ` (${s.loanApps.length} pending)` : ""}`]]} cur={tab} set={setTab} />
+    {tab === "fc" && s.company && <BackOfficeCard s={s} d="finance" />}
+    {tab === "fc" && <Forecast s={s} go={go} />}
+    {tab === "pnl" && <div className="stack" style={{ gap: 14 }}>
+      <Years s={s} />
+      {s.monthly.length > 1 && <div className="card"><h3>Revenue and costs by month</h3><Chart series={[{ v: s.monthly.map((m) => m.rev), c: "var(--good)", name: "Revenue" }, { v: s.monthly.map((m) => m.cost), c: "var(--bad)", name: "Costs" }]} fmt={fmtK} labels={[s.monthly[0].label, last.label]} /></div>}
+      <div className="grid g2"><Books b={s.books} label={`This month so far (${Math.round(s.books.days)} days)`} />{last ? <Books b={last.books} label={`Last closed month: ${last.label}`} /> : <div className="empty"><b>No month has closed yet</b>The books close on the 1st.</div>}</div></div>}
+    {tab === "inv" && <Invoices s={s} />}
+    {tab === "eq" && <Investors s={s} />}
+    {tab === "tx" && <div className="card pad0 scroll"><table className="table"><thead><tr><th>Date</th><th>Category</th><th>Note</th><th className="r">Amount</th></tr></thead><tbody>
+      {s.ledger.slice().reverse().slice(0, 150).map((t, i) => <tr key={i}><td className="num dim">{shortDate(s, t.day)}</td><td>{t.cat.replace("|", " · ")}</td><td className="mute small">{t.note}</td><td className={"r num " + (t.amt >= 0 ? "good" : "")}>{t.amt >= 0 ? "+" : ""}{fmt$(t.amt)}</td></tr>)}
+      {!s.ledger.length && <tr><td colSpan={4} className="mute">No transactions yet.</td></tr>}</tbody></table></div>}
+    {tab === "pay" && <Payroll s={s} />}
+    {tab === "bud" && <BudgetView s={s} />}
+    {tab === "bal" && <Balance s={s} />}
+    {tab === "loans" && <div className="stack" style={{ gap: 14 }}>
+      <div className="kpis"><Kpi l="Credit score (Altman Z'')" v={c.z.toFixed(2)} sub={c.zone} c={c.z > 2.6 ? "var(--good)" : c.z > 1.1 ? "var(--warn)" : "var(--bad)"} /><Kpi l="Base rate" v={`${baseRate(year(s)).toFixed(2)}%`} sub={`central bank, ${year(s)}`} /><Kpi l="Debt" v={fmt$(debt(s))} sub={`${fmt$(debtService(s))}/month`} /><Kpi l="Operating income" v={fmt$(c.noi)} sub="per month, last 12 months" /></div>
+      {s.loans.length > 0 && <div className="card pad0 scroll"><table className="table"><thead><tr><th>Lender</th><th className="r">Borrowed</th><th className="r">Owed</th><th className="r">APR</th><th className="r">Monthly</th><th className="r">Months left</th><th></th></tr></thead><tbody>
+        {s.loans.map((l) => <tr key={l.id}><td><b>{l.lender}</b><div className="dim tiny">{l.kind}</div></td><td className="r num">{fmt$(l.P)}</td><td className="r num">{fmt$(l.bal)}</td><td className="r num">{l.apr.toFixed(2)}%</td><td className="r num">{fmt$(l.pmt)}</td><td className="r num">{l.left}</td><td className="r"><button className="btn sm" onClick={() => dispatch({ t: "repayLoan", id: l.id })}>Repay early</button></td></tr>)}</tbody></table></div>}
+      <div className="grid g2">{lendersNow(s).map((L) => <LenderCard key={L.id} s={s} L={L} />)}</div>
+    </div>}
+  </>;
+}
+
+function Invoices({ s }: { s: GameState }) {
+  const list = s.receivables.slice().sort((a, b) => a.due - b.due);
+  const late = list.filter((i) => s.day > i.due);
+  return <div className="stack" style={{ gap: 10 }}>
+    <div className="row small" style={{ gap: 18 }}><span className="mute">{list.length} unpaid · {fmt$(list.reduce((a, i) => a + i.amt, 0))}</span>{late.length > 0 && <span className="bad">{late.length} overdue · {fmt$(late.reduce((a, i) => a + i.amt, 0))}</span>}</div>
+    <div className="card pad0 scroll"><table className="table"><thead><tr><th>Client</th><th>For</th><th className="r">Amount</th><th className="r">Sent</th><th className="r">Due</th><th className="r">Expect it</th><th></th></tr></thead><tbody>
+      {list.map((i) => { const c = s.clients[i.client], over = s.day - i.due, exp = Math.round(expectPay(s, i));
+        return <tr key={i.id}><td><b>{i.client}</b><div className="dim tiny">{c ? `${c.gigs} job${c.gigs === 1 ? "" : "s"} · paid late ${c.latePay}×` : ""}</div></td><td className="small">{i.title}</td>
+          <td className="r num">{fmt$(i.amt)}</td><td className="r num dim">{shortDate(s, i.issued)}</td>
+          <td className={"r num " + (over > 0 ? "bad" : "")}>{over > 0 ? `${over}d late` : over === 0 ? "today" : shortDate(s, i.due)}</td>
+          <td className="r small">{i.stage && i.resolve != null ? <span className="info">{i.stage === "letter" ? "Burofax sent: reply by " : i.stage === "court" ? "In court: ruling ≈ " : "Agency on it: ≈ "}{shortDate(s, i.resolve)}</span> : i.bad ? <span className="bad">At risk: may never pay</span> : exp <= s.day ? "any day" : `≈ ${shortDate(s, exp)}`}
+            {(i.cl?.late || i.cl?.keep) && <div className="dim tiny">{[i.cl.late && "late fees agreed", i.cl.keep && "code held until paid"].filter(Boolean).join(" · ")}</div>}</td>
+          <td className="r"><Chase s={s} i={i} /></td></tr>; })}
+      {!list.length && <tr><td colSpan={7} className="mute">Nobody owes you money.</td></tr>}
+    </tbody></table></div>
+    <p className="dim tiny">Escalate step by step: reminder, then a formal demand by burofax ({fmt$(25)}), then after 30 days a {courtName(s).toLowerCase()} or a collections agency (keeps 20%). Going to court or an agency ends the relationship. {s.company ? "As a business you can add late-payment interest" + (year(s) >= 2013 ? " and €40 per invoice" : "") + " to the claim." : "Registered businesses can also claim late-payment interest."} At-risk invoices are written off 120 days after the due date.</p>
+  </div>;
+}
+
+function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) {
+  const over = s.day - i.due, rem = i.reminded != null && s.day - i.reminded < 14;
+  if (over <= 0) return <span className="dim tiny">not due</span>;
+  if (i.stage === "court" || i.stage === "agency" || (i.stage === "letter" && i.resolve != null)) return <span className="dim tiny">waiting</span>;
+  const steps: [string, string, Parameters<typeof canChase>[2] | null, string][] = [
+    ["Remind", rem ? "You reminded them recently" : "A polite reminder: often works with late payers; costs a little goodwill", null, ""],
+    ["Burofax", canChase(s, i, "letter") || "Formal demand with proof of delivery (€25). Works far better than a reminder; costs goodwill.", "letter", "letter"],
+    ["Court", canChase(s, i, "court") || `${courtName(s)}: ${courtCost(s, i) ? fmt$(courtCost(s, i)) : "no fees below €2,000"}. Takes months; you'll never work with them again.`, "court", "court"],
+    ["Agency", canChase(s, i, "agency") || "A collections agency works on success, keeping 20%. You'll never work with them again.", "agency", "agency"]];
+  return <div className="row" style={{ gap: 4, justifyContent: "flex-end" }}>{steps.map(([l, tip, st]) => {
+    const dis = st ? !!canChase(s, i, st) : rem || i.stage === "letter";
+    if (st && st !== "letter" && over < 30 && !i.stage) return null;
+    if (st === "letter" && i.stage === "letter") return null;
+    return <button key={l} className="btn sm" disabled={dis} title={tip} onClick={() => dispatch(st ? { t: "chase", id: i.id, stage: st } : { t: "remindInvoice", id: i.id })}>{!st && rem ? "Reminded" : l}</button>; })}</div>;
+}
+
+function Investors({ s }: { s: GameState }) {
+  const r = nextRound(s), o = s.termSheet, [cl, mood] = climate(s), cap = s.cap ?? [{ n: "You", pct: 100, color: "#a98bff" }];
+  const val = valuation(s), wait = (s.pitchAfter ?? 0) - s.day;
+  return <div className="grid g2" style={{ alignItems: "start" }}>
+    <div className="stack" style={{ gap: 14 }}>
+      {o ? <div className="card stack" style={{ gap: 8 }}><div className="cardh"><h3>Term sheet: {o.l}</h3><Pill k="warn">Expires in {Math.max(0, o.expires - s.day)} days</Pill></div>
+        <p className="small">{o.by} {o.k === "ipo" ? "is ready for your listing" : `offers to lead your ${o.l.toLowerCase()}`}.</p>
+        {([["Investment", fmt$(o.inv)], ["Pre-money valuation", fmt$(o.pre)], ["Post-money valuation", fmt$(o.pre + o.inv)], ["You give away", `${((100 * o.inv) / (o.pre + o.inv)).toFixed(1)}%`], ["You'd keep", `${(cap[0].pct * o.pre / (o.pre + o.inv)).toFixed(1)}%`]] as [string, string][]).map(([k, v]) => <div key={k} className="row between small"><span className="mute">{k}</span><b className="num">{v}</b></div>)}
+        <div className="row" style={{ gap: 6 }}><button className="btn primary sm" onClick={() => dispatch({ t: "termSheet", a: "accept" })}>Accept</button>
+          {!o.countered && <button className="btn sm" title="They agree about 30% of the time" onClick={() => dispatch({ t: "termSheet", a: "counter" })}>Counter at {fmtK((o.pre * 4) / 3)} pre</button>}
+          <button className="btn sm ghost" onClick={() => dispatch({ t: "termSheet", a: "walk" })}>Walk away</button></div></div>
+      : r ? <div className="card stack" style={{ gap: 8 }}>{(() => { const fa = fundingAdvice(s); return fa ? <div className={`alert ${fa.raise ? "good" : "tip"}`}><div><b>{fa.title}</b><p className="small" style={{ margin: "2px 0 0" }}>{fa.text}</p></div></div> : <p className="tiny dim" style={{ margin: 0 }}>Hire a CFO (Finance Manager or above) or a CEO to get advice on when to raise.</p>; })()}<div className="cardh"><h3>Next round: {r.l}</h3>{(() => { const ok = needs(s, r.k).every((x) => x[1]); return <Pill k={ok ? "good" : "info"}>{ok ? "Ready to pitch" : "Not ready yet"}</Pill>; })()}</div>
+          {(() => { const pr = roundProgress(s, r.k); return pr.length ? <div className="stack" style={{ gap: 6 }}>{pr.map((x) => { const f = Math.min(1, x.now / x.need), v = (n: number) => (x.money ? fmtK(n) : String(n));
+            return <div key={x.l}><div className="row between small"><b>{x.l}</b><span className="num">{v(x.now)} / {v(x.need)} {f >= 1 ? <span className="good">✓</span> : <span className="mute">({Math.round(f * 100)}%)</span>}</span></div>
+              <div style={{ height: 8, background: "var(--line)", borderRadius: 4 }}><div style={{ width: `${f * 100}%`, height: 8, borderRadius: 4, background: f >= 1 ? "var(--good)" : "var(--warn)" }} /></div></div>; })}
+            {pr.some((x) => x.now < x.need) && <p className="small warn" style={{ margin: 0 }}>Why you can't pitch the {r.l} yet: {pr.filter((x) => x.now < x.need).map((x) => `${x.l} ${x.money ? fmtK(x.now) : x.now} of ${x.money ? fmtK(x.need) : x.need}`).join(", ")}.</p>}</div> : null; })()}
+          <p className="small mute">A typical {r.l.toLowerCase()} raises about {fmtK(r.inv)}. Before taking a meeting, investors want:</p>
+          {needs(s, r.k).map(([l, ok]) => <div key={l} className="row small" style={{ gap: 6 }}><span className={ok ? "good" : "mute"}>{ok ? "✓" : "○"}</span><span className={ok ? "" : "mute"}>{l}</span></div>)}
+          <button className="btn primary sm" disabled={!needs(s, r.k).every((x) => x[1]) || wait > 0} onClick={() => dispatch({ t: "pitch" })}>{wait > 0 ? `Pitch again in ${wait} days` : "Pitch investors"}</button>
+          {needs(s, r.k).every((x) => x[1]) && (() => { const od = pitchOdds(s); if (!od) return null; const tries = (s.pitches ?? []).filter((x) => x.round === r.k), miss = tries.filter((x) => !x.ok).length;
+            const luck = miss ? tries.filter((x) => !x.ok).reduce((a, x) => a * (1 - x.p), 1) : 1;
+            return <div className="small" style={{ display: "grid", gap: 2 }}>
+              <span><span className="mute">Chance of a term sheet per pitch:</span> <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({od.why})</span></span>
+              {miss > 0 && <span className="mute tiny">{miss} pitch{miss === 1 ? "" : "es"} for this round turned down so far: {miss >= 3 ? `about a ${Math.max(1, Math.round(luck * 100))}% run of bad luck, but each pitch is a fresh draw.` : "normal at these odds."} Better odds: more MRR above the bar, or a warmer year.</span>}
+            </div>; })()}
+          <p className="dim tiny">You can also never raise. Bootstrapping keeps 100% of the company, but you grow only as fast as revenue allows.</p></div>
+      : <div className="card"><h3>Public company</h3><p className="small mute">New money now comes from the stock market.</p></div>}
+      <div className="card stack" style={{ gap: 6 }}><h3>Investor climate, {year(s)}</h3>
+        <div className="row between small"><span className="mute">Mood</span><b className={cl >= 1 ? "good" : cl < 0.5 ? "bad" : "warn"}>{cl >= 1.2 ? "Euphoric" : cl >= 0.9 ? "Hot" : cl >= 0.6 ? "Normal" : cl >= 0.4 ? "Cautious" : "Frozen"}</b></div>
+        <p className="small">{mood}</p>
+        <div className="row between small"><span className="mute">Valuation multiple</span><span className="num">{multiple(s)}× ARR</span></div>
+        <div className="row between small"><span className="mute">Your company, roughly</span><b className="num">{fmt$(val)}</b></div></div>
+    </div>
+    <div className="stack" style={{ gap: 14 }}>
+      <div className="card stack" style={{ gap: 8 }}><h3>Who owns the company</h3>
+        <div style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden" }}>{cap.map((c) => <div key={c.n} title={`${c.n}: ${c.pct.toFixed(1)}%`} style={{ width: `${c.pct}%`, background: c.color }} />)}</div>
+        {cap.map((c) => <div key={c.n} className="row between small"><span><span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c.color, marginRight: 6 }} />{c.n}</span><span className="num">{c.pct.toFixed(1)}%{val ? <span className="dim"> · {fmtK((val * c.pct) / 100)}</span> : null}</span></div>)}</div>
+      <div className="card stack" style={{ gap: 6 }}><h3>Rounds</h3>
+        {(s.rounds ?? []).length ? s.rounds!.map((x) => <div key={x.k} className="row between small"><span><b>{x.l}</b> <span className="dim">{shortDate(s, x.day)} {year(s, x.day)} · {x.by}</span></span><span className="num">{fmtK(x.inv)} at {fmtK(x.pre)}</span></div>) : <span className="mute small">None yet: you own it all.</span>}</div>
+    </div>
+  </div>;
+}
+
+/** Payroll and taxes by country. More detail with an accountant (each person) and a CFO (tax estimate, where to hire). */
+function Payroll({ s }: { s: GameState }) {
+  const tier = financeTier(s);
+  const staff = s.people.filter((p) => !(p.founder && !s.company));
+  const rows = staff.map((p) => { const con = isContractor(s, p), cc = con ? p.cc : workCountry(s, p), ss = p.founder ? 0 : employerSS(s, p); return { p, con, cc, ss, ssEur: p.salary * ss, tot: p.salary * (1 + ss) }; });
+  const by = new Map<string, { n: number; gross: number; ss: number; rate: number }>();
+  for (const r of rows) { const k = r.con ? "contractors" : r.cc; const e = by.get(k) ?? { n: 0, gross: 0, ss: 0, rate: r.con ? 0 : r.p.founder ? employerSS(s, { office: r.p.office }) : r.ss }; e.n++; e.gross += r.p.salary; e.ss += r.ssEur; by.set(k, e); }
+  const gross = rows.reduce((a, r) => a + r.p.salary, 0), ssT = rows.reduce((a, r) => a + r.ssEur, 0);
+  const founderNote = s.people.some((p) => p.founder) && s.company ? "Your own salary pays no employer social security: founders pay their own (RETA in Spain)." : "";
+  return <div className="stack" style={{ gap: 14 }}>
+    <div className="grid g4"><Kpi l="Gross salaries" v={fmt$(gross)} sub="a month" /><Kpi l="Employer social security" v={fmt$(ssT)} sub={`${gross ? Math.round((ssT / gross) * 100) : 0}% on top of salaries`} /><Kpi l="People cost" v={fmt$(gross + ssT)} sub={`${fmt$((gross + ssT) * 12)} a year`} /><Kpi l="Contractors abroad" v={String(rows.filter((r) => r.con).length)} sub="remote, invoicing you: no employer tax" /></div>
+    <div className="card"><div className="cardh"><h3>By country</h3><span className="mute small">Employer social security follows where each person works: their office's country. Remote people abroad are contractors.</span></div>
+      <table className="table"><thead><tr><th>Where</th><th className="r">People</th><th className="r">Salaries</th><th className="r">Employer tax rate</th><th className="r">Employer tax</th><th className="r">Total</th></tr></thead>
+        <tbody>{[...by.entries()].sort((a, b) => b[1].gross - a[1].gross).map(([k, e]) => <tr key={k}><td>{k === "contractors" ? "Contractors abroad (remote)" : <><Flag cc={k} /> {countryOf(k).l}</>}</td><td className="r num">{e.n}</td><td className="r num">{fmt$(e.gross)}</td><td className="r num">{k === "contractors" ? "—" : `${Math.round(e.rate * 1000) / 10}%`}</td><td className="r num">{fmt$(e.ss)}</td><td className="r num"><b>{fmt$(e.gross + e.ss)}</b></td></tr>)}</tbody></table>
+      {founderNote && <p className="dim tiny" style={{ marginBottom: 0 }}>{founderNote}</p>}
+    </div>
+    {tier === 0 ? <div className="alert tip"><div><b>More detail with an accountant</b><p>An accountant shows what each person costs and why. A CFO (an accountant promoted to Finance Manager, or hired as one) adds this year's corporate tax estimate and where your next hire is cheapest.</p></div></div>
+    : <div className="card"><div className="cardh"><h3>Each person</h3><span className="mute small">Prepared by your accountant</span></div>
+      <table className="table small"><thead><tr><th>Person</th><th>Works</th><th>Employed in</th><th className="r">Salary</th><th className="r">Employer tax</th><th className="r">Cost to you</th></tr></thead>
+        <tbody>{rows.sort((a, b) => b.tot - a.tot).map((r) => <tr key={r.p.id}><td>{r.p.founder ? "You" : r.p.name}<div className="dim tiny">{titleOf(r.p)}</div></td><td>{{ onsite: "On-site", hybrid: "Hybrid", remote: "Remote" }[r.p.mode ?? "onsite"]}</td><td><Flag cc={r.cc} /> {r.con ? `contractor in ${countryOf(r.cc).l}` : countryOf(r.cc).l}</td><td className="r num">{fmt$(r.p.salary)}</td><td className="r num">{r.p.founder ? "own" : r.con ? "—" : `${fmt$(r.ssEur)} · ${Math.round(r.ss * 100)}%`}</td><td className="r num"><b>{fmt$(r.tot)}</b></td></tr>)}</tbody></table></div>}
+    {tier === 2 && (() => { const c = citEstimate(s), offs = [...new Set(s.offices.map((o) => o.city))];
+      const opts = offs.map((city) => { const ci = CITIES.find((x) => x.id === city)!; const pay = marketAt(s, { city }, 1), ss = employerSS(s, { office: s.offices.find((o) => o.city === city)!.id }); return { ci, pay, ss, tot: pay * (1 + ss) }; }).sort((a, b) => a.tot - b.tot);
+      return <div className="grid g2">
+        <div className="card stack"><div className="cardh"><h3>Corporate tax {c.yr}, so far</h3><Pill k="info">CFO</Pill></div>
+          <div className="row between small"><span className="mute">Profit this year</span><span className="num">{fmt$(c.profit + c.loss)}</span></div>
+          {c.loss > 0 && <div className="row between small"><span className="mute">Losses carried from past years</span><span className="num">−{fmt$(c.loss)}</span></div>}
+          <div className="row between small"><span className="mute">Rate in {c.country}</span><span className="num">{c.kept ? "0% while profits stay in the company" : `${Math.round(c.rate * 100)}%`}</span></div>
+          <div className="row between"><b>Due next January if the year ended today</b><b className="num">{fmt$(c.tax)}</b></div>
+          <p className="dim tiny" style={{ margin: 0 }}>Keep this much aside. Paid on 1 January on the whole year's profit.</p></div>
+        <div className="card stack"><div className="cardh"><h3>Where your next hire is cheapest</h3><Pill k="info">CFO</Pill></div>
+          {opts.map((o) => <div key={o.ci.id} className="row between small"><span><Flag cc={o.ci.cc} /> {o.ci.l}</span><span className="num">{fmt$(o.pay)} + {Math.round(o.ss * 100)}% = <b>{fmt$(o.tot)}</b></span></div>)}
+          <p className="dim tiny" style={{ margin: 0 }}>A Regular developer on-site in each of your office cities. Remote people abroad cost their local rate with no employer tax. Compare more countries in Company → Countries.</p></div>
+      </div>; })()}
+  </div>;
+}
+
+/** Balance sheet today and how money moved over time. */
+function Balance({ s }: { s: GameState }) {
+  const [range, setRange] = useState<"d" | "all">("all");
+  const M = s.monthly, yr = year(s);
+  const recv = s.receivables.filter((i) => !i.bad).reduce((a, i) => a + i.amt, 0);
+  const owned = s.offices.filter((o) => o.own).reduce((a, o) => a + o.value, 0);
+  const gear = s.assets.reduce((a, x) => a + Math.max(0, x.cost * (1 - (s.day - x.day) / x.life)), 0);
+  const loans = s.loans.reduce((a, l) => a + l.bal, 0), morts = s.offices.reduce((a, o) => a + (o.loan?.bal ?? 0), 0), tax = s.company ? citEstimate(s).tax : 0;
+  const A = s.cash + recv + owned + gear, L = loans + morts + tax, E = A - L;
+  const line = (l: string, v: number, hint?: string) => <div className="row between small"><span className="mute">{l}{hint && <span className="dim"> · {hint}</span>}</span><span className="num">{fmt$(v)}</span></div>;
+  const monthsWithBal = M.filter((m) => m.cash != null);
+  const daily = range === "d" || monthsWithBal.length < 2;
+  const cashV = daily ? s.hist.cash : [...monthsWithBal.map((m) => m.cash!), Math.round(s.cash)];
+  const cashL: [string, string] = daily ? ["Last " + Math.round(s.hist.cash.length / 30) + " months", "today"] : [monthsWithBal[0].label, "now"];
+  const cashX = (i: number) => daily ? `${shortDate(s, s.day - (s.hist.cash.length - 1 - i))} ${year(s, s.day - (s.hist.cash.length - 1 - i))}` : i < monthsWithBal.length ? `End of ${monthsWithBal[i].label}` : "Today";
+  const mx = (i: number) => M[i]?.label ?? "";
+  const first = M.length ? M[0].label : "", lastL = M.length ? M[M.length - 1].label : "";
+  const profitY = M.filter((m) => m.label.endsWith(" " + yr)).reduce((a, m) => a + m.rev - m.cost, 0) + sumO(s.books.rev) - sumO(s.books.exp);
+  return <div className="stack" style={{ gap: 14 }}>
+    <div className="grid g4">
+      <Kpi l="Business cash" v={fmt$(s.cash)} sub={s.hist.cash.length > 30 ? `${s.cash - s.hist.cash[s.hist.cash.length - 31] >= 0 ? "+" : "−"}${fmt$(Math.abs(s.cash - s.hist.cash[s.hist.cash.length - 31]))} in 30 days` : ""} />
+      <Kpi l={`Profit ${yr} so far`} v={(profitY >= 0 ? "+" : "−") + fmt$(Math.abs(profitY))} c={profitY >= 0 ? "var(--good)" : "var(--bad)"} sub="before corporate tax" />
+      <Kpi l="Net worth of the business" v={fmt$(E)} sub="what it owns minus what it owes" c={E >= 0 ? undefined : "var(--bad)"} />
+      <Kpi l="Your savings" v={fmt$(s.savings)} sub="personal account" />
+    </div>
+    {/* [M118] the numbers the leadership goals are measured on */}
+    {(() => { const m = mrr(s), net = m - burn(s), byP = s.products.filter((p) => p.mrr > 0).sort((a, b) => b.mrr - a.mrr), ttm = myRevenue(s).ttm, prof = profitStreak(s);
+      return <div className="grid g4">
+        <Kpi l="Recurring revenue (MRR)" v={fmt$(m)} sub={byP.length ? byP.slice(0, 3).map((p) => `${p.name} ${fmtK(p.mrr)}`).join(" · ") : "no paying users yet"} />
+        <Kpi l="Revenue, last 12 months" v={fmt$(ttm)} sub="all income in the last 12 closed months; the ranking uses this" />
+        <Kpi l="Runway" v={net >= 0 ? "∞" : `${Math.max(0, s.cash / -net).toFixed(1)} mo`} sub={`MRR ${net >= 0 ? "covers" : "misses"} the burn by ${fmt$(Math.abs(net))}/mo`} c={net >= 0 ? "var(--good)" : undefined} />
+        <Kpi l="Profitable months in a row" v={`${prof} of 3`} sub="closed months in a row in profit (before the yearly corporate tax)" />
+      </div>; })()}
+    <div className="grid g2">
+      <div className="card stack" style={{ gap: 6 }}><h3>Balance sheet today</h3>
+        <b className="small">What the business owns</b>
+        {line("Cash in the bank", s.cash)}{recv > 0 && line("Invoices owed to you", recv)}{owned > 0 && line("Offices you own", owned, "market value")}{gear > 0 && line("Equipment", gear, "after depreciation")}
+        <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><b>Total</b><b className="num">{fmt$(A)}</b></div>
+        <b className="small" style={{ marginTop: 6 }}>What it owes</b>
+        {loans > 0 && line("Loans", loans)}{morts > 0 && line("Office mortgages", morts)}{tax > 0 && line("Corporate tax so far this year", tax, "due in January")}{L === 0 && <span className="mute small">Nothing.</span>}
+        <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}><b>Total</b><b className="num">{fmt$(L)}</b></div>
+        <div className="row between" style={{ marginTop: 6 }}><b>Net worth (equity)</b><b className={"num " + (E >= 0 ? "good" : "bad")}>{fmt$(E)}</b></div>
+      </div>
+      <div className="card"><div className="row between"><h3>Business cash</h3>
+        <div className="seg" role="group" aria-label="Cash range"><button aria-pressed={range === "d"} onClick={() => setRange("d")}>Daily, 6 months</button><button aria-pressed={range === "all"} onClick={() => setRange("all")} disabled={monthsWithBal.length < 2}>Monthly, all</button></div></div>
+        <Chart h={220} xl={cashX} labels={cashL} zero series={[{ v: cashV, c: "var(--info)", name: "Cash", area: true }]} fmt={(v) => fmtK(v)} />
+        {monthsWithBal.length < 2 && <p className="dim tiny" style={{ margin: 0 }}>Month-end balances are kept from now on; the monthly view fills in as months close.</p>}</div>
+    </div>
+    {M.length >= 2 ? <>
+      <div className="card"><h3>Revenue, costs and profit by month</h3><Chart h={200} xl={mx} labels={[first, lastL]} zero series={[{ v: M.map((m) => m.rev), c: "var(--good)", name: "Revenue" }, { v: M.map((m) => m.cost), c: "var(--bad)", name: "Costs" }, { v: M.map((m) => m.rev - m.cost), c: "var(--warn)", name: "Profit", dash: true }]} fmt={(v) => fmtK(v)} /></div>
+      <div className="grid g2">
+        <div className="card"><h3>Where revenue came from</h3><Chart xl={mx} labels={[first, lastL]} series={(() => { const keys = [...new Set(M.flatMap((m) => Object.keys(m.books.rev).map((k) => k.split("|")[0])))]; const C = ["var(--good)", "var(--info)", "var(--warn)", "var(--purple, #a78bfa)", "var(--cyan, #67e8f9)"]; return keys.slice(0, 5).map((k, i) => ({ v: M.map((m) => Object.entries(m.books.rev).filter(([x]) => x.split("|")[0] === k).reduce((a, [, v]) => a + v, 0)), c: C[i], name: k })); })()} fmt={(v) => fmtK(v)} /></div>
+        <div className="card"><h3>Where money went</h3><Chart xl={mx} labels={[first, lastL]} series={(() => { const tot = new Map<string, number>(); for (const m of M) for (const [k, v] of Object.entries(m.books.exp)) if (!k.includes("(non-cash)")) tot.set(k.split("|")[0], (tot.get(k.split("|")[0]) ?? 0) + v); const keys = [...tot.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k]) => k); const C = ["var(--bad)", "var(--warn)", "var(--info)", "var(--purple, #a78bfa)", "var(--cyan, #67e8f9)"]; return keys.map((k, i) => ({ v: M.map((m) => Object.entries(m.books.exp).filter(([x]) => x.split("|")[0] === k && !x.includes("(non-cash)")).reduce((a, [, v]) => a + v, 0)), c: C[i], name: k })); })()} fmt={(v) => fmtK(v)} /></div>
+      </div>
+      {monthsWithBal.length >= 2 && <div className="grid g2">
+        <div className="card"><h3>MRR and debt</h3><Chart xl={(i) => monthsWithBal[i]?.label ?? ""} labels={[monthsWithBal[0].label, monthsWithBal[monthsWithBal.length - 1].label]} series={[{ v: monthsWithBal.map((m) => m.mrr ?? 0), c: "var(--good)", name: "MRR" }, { v: monthsWithBal.map((m) => m.debt ?? 0), c: "var(--bad)", name: "Owed (loans, mortgages)", dash: true }]} fmt={(v) => fmtK(v)} /></div>
+        <div className="card"><h3>Your savings</h3><Chart xl={(i) => monthsWithBal[i]?.label ?? ""} labels={[monthsWithBal[0].label, monthsWithBal[monthsWithBal.length - 1].label]} series={[{ v: monthsWithBal.map((m) => m.savings ?? 0), c: "var(--info)", name: "Savings", area: true }]} fmt={(v) => fmtK(v)} /></div>
+      </div>}
+    </> : <div className="empty">Monthly charts appear after the first month closes (books close on the 1st).</div>}
+  </div>;
+}

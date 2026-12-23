@@ -1,0 +1,288 @@
+// [M123] Employing people legally, country by country.
+//  - You can employ people yourself only where you have a legal entity: your company's own country (the headquarters)
+//    and countries where you register a subsidiary (set-up days from World Bank Doing Business plus payroll and tax
+//    registration; fees and monthly upkeep scaled to the country's price level).
+//  - Elsewhere you have three ways: a contractor (B2B: they invoice you), a freelancer (a fixed-term contract), or an
+//    Employer of Record (EOR): a provider employs them for you under local law, for a monthly fee per person.
+//  - Contractors who are really employees (full time, long tenure, managing people, working in your office) risk a
+//    labour inspection: back social security (up to four years) and a fine, then a proper contract. How strict each
+//    country is follows its law and enforcement (ILO Recommendation 198 (2006) on the employment relationship; Spain's
+//    "falsos autónomos" and the Ley Rider 2021; UK IR35 (2000, private sector 2021); California AB5 (2019, the ABC test);
+//    Germany's Scheinselbstständigkeit, §7 SGB IV; Brazil's "pejotização"; the EU Platform Work Directive 2024).
+//  - EOR providers are invented, modelled on how the industry grew: payroll-partner networks in the 1990s and 2000s,
+//    global platforms from the 2010s, and a 2019–2021 boom with cheaper entrants (Staffing Industry Analysts EOR reports).
+import type { GameState, Person } from "./types";
+import { feed, fmt$, firstName, rng, year } from "./core";
+import { at, countryOf, ssRate } from "./data/countries";
+import { CNAME, POOL } from "./data/people";
+import { CITIES } from "./data/offices";
+import { engOf, entities, hasEntity, hqCountry, spend, workCountry } from "./ledger";
+import { managerOf } from "./leadership";
+import { deptCap } from "./hr";
+import { clamp } from "./models";
+
+export type Eng = "employee" | "contractor" | "freelance" | "eor";
+export const ENG_L: Record<Eng, string> = { employee: "Employee", contractor: "Contractor", freelance: "Freelancer", eor: "Through an EOR" };
+
+// ---------- countries ----------
+/** How hard a country comes down on disguised employment (0 lenient … 1 strict), by year. */
+const STRICT: Record<string, [number, number][]> = {
+  ES: [[1998, 0.6], [2018, 0.75], [2021, 0.9]], FR: [[1998, 0.85]], DE: [[1998, 0.8]], IT: [[1998, 0.7]], PT: [[1998, 0.6], [2023, 0.8]], NL: [[1998, 0.5], [2016, 0.6], [2025, 0.8]],
+  BE: [[1998, 0.6]], AT: [[1998, 0.7]], CH: [[1998, 0.6]], SE: [[1998, 0.5]], DK: [[1998, 0.45]], NO: [[1998, 0.55]], FI: [[1998, 0.5]], IE: [[1998, 0.5]],
+  GB: [[1998, 0.25], [2000, 0.35], [2017, 0.45], [2021, 0.65]], US: [[1998, 0.3], [2019, 0.55]], CA: [[1998, 0.4]], AU: [[1998, 0.45]], NZ: [[1998, 0.4]],
+  PL: [[1998, 0.2]], UA: [[1998, 0.1]], RO: [[1998, 0.3]], BG: [[1998, 0.3]], EE: [[1998, 0.3]], LV: [[1998, 0.3]], LT: [[1998, 0.35]], CZ: [[1998, 0.35]], SK: [[1998, 0.35]],
+  HU: [[1998, 0.35]], RS: [[1998, 0.2], [2020, 0.4]], HR: [[1998, 0.4]], GR: [[1998, 0.5]], TR: [[1998, 0.4]], IL: [[1998, 0.5]],
+  BR: [[1998, 0.75]], AR: [[1998, 0.75]], MX: [[1998, 0.5], [2021, 0.7]], CO: [[1998, 0.55]], CL: [[1998, 0.55]], IN: [[1998, 0.25]], PH: [[1998, 0.25]], VN: [[1998, 0.3]],
+  CN: [[1998, 0.5]], JP: [[1998, 0.45]], KR: [[1998, 0.5]], SG: [[1998, 0.3]], AE: [[1998, 0.3]], ZA: [[1998, 0.5]], RU: [[1998, 0.35]], BY: [[1998, 0.2]], GE: [[1998, 0.15]], AM: [[1998, 0.15]],
+};
+export const strictness = (cc: string, y: number) => (STRICT[cc] ? at(STRICT[cc], y) : 0.35);
+/** Usual probation, in months (labour codes; ILO EPLex). */
+const PROBATION: Record<string, number> = { ES: 6, FR: 4, DE: 6, IT: 6, PT: 6, GB: 6, US: 3, NL: 2, PL: 3, UA: 3, IN: 6, BR: 3, MX: 1, AR: 6 };
+export const probation = (cc: string) => PROBATION[cc] ?? 3;
+const payIndex = (cc: string) => { const cs = CITIES.filter((c) => c.cc === cc); return cs.length ? Math.max(...cs.map((c) => c.pay)) : 0.5; };
+/** Registering a subsidiary: lawyers, notary, translations, payroll and tax registration (scaled to local prices). */
+export const entitySetupCost = (cc: string, s?: GameState) => Math.round(((2500 + 4000 * Math.min(3, Math.max(0.25, payIndex(cc)))) * (s ? 1 - 0.4 * legalCov(s) : 1)) / 100) * 100;
+/** Days until you can run payroll there: company registration (Doing Business) + bank, tax and social-security numbers. */
+export const entitySetupDays = (s: GameState, cc: string) => Math.round((at(countryOf(cc).setup, year(s)) + 35) * (1 - 0.3 * legalCov(s))); // [M124] in-house counsel: faster
+/** Upkeep of a subsidiary a month: local accountant, registered office, filings, payroll provider. */
+export const entityMonthly = (cc: string) => Math.round((250 + 450 * Math.min(3, Math.max(0.2, payIndex(cc)))) / 10) * 10;
+export const entitiesMonthly = (s: GameState) => (s.entities ?? []).filter((e) => e.kind === "sub").reduce((a, e) => a + entityMonthly(e.cc), 0);
+
+// ---------- EOR providers (invented) ----------
+export interface Provider {
+  id: string; name: string; from: number; tag: string; color: string;
+  /** monthly fee per employed person, € (in the year it starts; falls ~2%/year as the market matures) */ fee: number;
+  /** countries covered: the n biggest talent pools */ n: number;
+  /** payroll quality: chance a month goes smoothly */ q: number;
+  /** contractor management, € per contractor a month (0 = not offered) */ cm: number;
+  /** owns its entities (not a partner network): it takes on the legal risk */ own: boolean; note: string;
+}
+export const PROVIDERS: Provider[] = [
+  { id: "meridian", name: "Meridian Payroll Partners", from: 1998, tag: "MP", color: "#7c8db5", fee: 950, n: 25, q: 0.93, cm: 0, own: false, note: "The old way: a network of local payroll firms. Expensive and slow to answer, but it covers the main markets." },
+  { id: "globehire", name: "Globehire", from: 2012, tag: "GH", color: "#3aa6a0", fee: 650, n: 110, q: 0.97, cm: 0, own: true, note: "The first global platform with its own entities. Reliable; enterprise prices." },
+  { id: "borderless", name: "Borderless HQ", from: 2019, tag: "BH", color: "#6c5ce7", fee: 549, n: 150, q: 0.95, cm: 39, own: false, note: "Huge coverage and a slick app; contractor management too. Some countries through partners." },
+  { id: "anywhere", name: "Anywhere Employ", from: 2019, tag: "AE", color: "#00b894", fee: 599, n: 85, q: 0.985, cm: 29, own: true, note: "Owns every entity it uses: the safest choice, with fewer countries." },
+  { id: "lowfee", name: "LowFee EOR", from: 2021, tag: "LF", color: "#e17055", fee: 349, n: 45, q: 0.88, cm: 0, own: false, note: "Cheapest per head. Payroll mistakes are more common." },
+];
+const SANCTIONED = (cc: string, y: number) => ["KP", "IR", "SY", "CU"].includes(cc) || (y >= 2022 && ["RU", "BY"].includes(cc)) || (y >= 2021 && cc === "AF");
+const RANKED = () => Object.keys(POOL).sort((a, b) => (POOL[b] ?? 0) - (POOL[a] ?? 0));
+export const providerById = (id?: string) => PROVIDERS.find((p) => p.id === id);
+export const providersNow = (s: GameState) => PROVIDERS.filter((p) => p.from <= year(s));
+export function covers(s: GameState, pv: Provider, cc: string) {
+  const y = year(s); if (SANCTIONED(cc, y) || pv.from > y) return false;
+  const n = Math.round(pv.n * (pv.from < 2012 ? Math.min(1.6, 1 + (y - pv.from) / 25) : 1)); // older networks grow slowly
+  return RANKED().slice(0, n).includes(cc);
+}
+/** People employed through a provider (and contractors it manages). */
+export const eorHeads = (s: GameState, id: string) => s.people.filter((p) => engOf(s, p) === "eor" && p.eor === id).length;
+/** Fee a head a month: the list price, falling with time; volume discounts (10+: −10%, 50+: −20%); annual plan −15%. */
+export function feeOf(s: GameState, pv: Provider, heads = eorHeads(s, pv.id)) {
+  const acc = s.eorAcc?.[pv.id];
+  const t = Math.pow(0.98, Math.max(0, year(s) - pv.from)), vol = heads >= 50 ? 0.8 : heads >= 10 ? 0.9 : 1, plan = acc?.plan === "annual" ? 0.85 : 1;
+  return Math.round(pv.fee * t * vol * plan);
+}
+/** All provider fees this month: EOR heads (an annual plan bills its prepaid seats) and managed contractors. */
+export function eorMonthly(s: GameState) {
+  let v = 0;
+  for (const pv of PROVIDERS) {
+    const heads = eorHeads(s, pv.id), acc = s.eorAcc?.[pv.id];
+    if (acc?.plan === "annual") v += feeOf(s, pv, heads) * Math.max(heads, acc.seats ?? 0);
+    else v += feeOf(s, pv, heads) * heads;
+    v += s.people.filter((p) => p.cman === pv.id && isB2B(s, p)).length * pv.cm;
+  }
+  return v;
+}
+const isB2B = (s: GameState, p: Person) => ["contractor", "freelance"].includes(engOf(s, p));
+
+// ---------- options for one hire ----------
+export interface EngOption { eng: Eng; ok: boolean; why: string; cost: number; provider?: string; note: string }
+/** Contractors and freelancers pay their own social security and holidays, so they ask more: half the local employer
+ *  rate on top (freelancers +15% more for the short term). */
+export const b2bPremium = (cc: string, y: number, eng: Eng) => (eng === "contractor" ? 1 + 0.5 * ssRate(cc, y) : eng === "freelance" ? (1 + 0.5 * ssRate(cc, y)) * 1.15 : 1);
+/** Every legal way to take on someone living in `cc` who'll work `mode`, with the monthly cost of a salary of `sal`. */
+export function engOptions(s: GameState, cc: string, mode: "onsite" | "hybrid" | "remote", sal: number, officeCc?: string): EngOption[] {
+  const y = year(s), wcc = mode === "remote" ? cc : officeCc ?? hqCountry(s), out: EngOption[] = [];
+  const ent = hasEntity(s, wcc), pending = !ent && hasEntity(s, wcc, false);
+  out.push({ eng: "employee", ok: ent, cost: Math.round(sal * (1 + ssRate(wcc, y))), why: ent ? "" : pending ? `Your ${CNAME[wcc] ?? wcc} entity isn't ready yet` : `No entity in ${CNAME[wcc] ?? wcc}: register one (Company → Employment), or use an EOR`,
+    note: `Employed by your ${CNAME[wcc] ?? wcc} company: ${Math.round(ssRate(wcc, y) * 100)}% employer social security, ${probation(wcc)}-month probation, local notice and severance.` });
+  const best = providersNow(s).filter((p) => covers(s, p, wcc)).sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
+  out.push({ eng: "eor", ok: !!best && !ent, provider: best?.id, cost: best ? Math.round(sal * (1 + ssRate(wcc, y)) + feeOf(s, best)) : 0,
+    why: ent ? "You have your own entity there: employ them directly" : best ? "" : y < 1998 ? "" : `No provider covers ${CNAME[wcc] ?? wcc} ${PROVIDERS.some((p) => p.from <= y) ? "yet" : ""}`,
+    note: best ? `${best.name} employs them under ${CNAME[wcc] ?? wcc} law for ${fmt$(feeOf(s, best))}/month on top of pay and social security. No legal risk for you.` : "" });
+  const sx = strictness(wcc, y);
+  out.push({ eng: "contractor", ok: true, cost: Math.round(sal * b2bPremium(wcc, y, "contractor")), why: "",
+    note: `They invoice you; no social security, a month's notice, no severance. ${mode !== "remote" ? "Working in your office like staff: high risk of being ruled a disguised employee. " : ""}${CNAME[wcc] ?? wcc} is ${sx >= 0.7 ? "strict" : sx >= 0.45 ? "fairly strict" : "relaxed"} about disguised employment.` });
+  out.push({ eng: "freelance", ok: true, cost: Math.round(sal * b2bPremium(wcc, y, "freelance")), why: "",
+    note: "A fixed six-month contract (renewable): low legal risk while it stays short, but they leave when it ends unless you renew." });
+  return out;
+}
+
+// ---------- risk ----------
+/** Yearly chance a contractor is ruled a disguised employee. */
+export function riskOf(s: GameState, p: Person) {
+  if (!isB2B(s, p)) return 0;
+  const cc = workCountry(s, p), y = year(s), tenure = (s.day - p.hired) / 365;
+  const manages = p.track === "mgr" || s.people.some((x) => x !== p && managerOf(s, x) === p);
+  let r = 0.1 * strictness(cc, y) * (tenure > 1 ? 1.5 : 1) * (tenure > 3 ? 1.4 : 1) * (manages ? 2 : 1) * (p.mode !== "remote" ? 2.2 : 1);
+  if (engOf(s, p) === "freelance" && tenure < 1) r *= 0.2;
+  if (p.cman) r *= 0.6;
+  r *= 1 - 0.5 * legalCov(s); // [M124] counsel keeps contracts and practice clean
+  return Math.min(0.6, r);
+}
+/** What a finding would cost: back social security (up to four years) plus a 30% fine. */
+export function exposureOf(s: GameState, p: Person) {
+  const cc = workCountry(s, p), months = Math.min(48, Math.max(1, (s.day - p.hired) / 30.4));
+  return Math.round(p.salary * ssRate(cc, year(s)) * months * (1.3 - 0.25 * legalCov(s))); // counsel negotiates the fine down
+}
+
+// ---------- actions ----------
+export function openEntity(s: GameState, cc: string): string {
+  if (!s.company) return "Register your company first.";
+  if (!countryOf(cc) || !CITIES.some((c) => c.cc === cc)) return "";
+  s.entities ??= entities(s).map((e) => ({ ...e }));
+  if (s.entities.some((e) => e.cc === cc)) return `You already have an entity in ${CNAME[cc] ?? cc}.`;
+  const cost = entitySetupCost(cc, s);
+  if (s.cash < cost) return `Setting up in ${CNAME[cc] ?? cc} costs ${fmt$(cost)}.`;
+  if (SANCTIONED(cc, year(s))) return `Sanctions: you can't set up a company in ${CNAME[cc] ?? cc}.`;
+  spend(s, "Admin|Entity set-up", cost, `Registering a subsidiary in ${CNAME[cc] ?? cc}`);
+  const days = entitySetupDays(s, cc);
+  s.entities.push({ cc, kind: "sub", opened: s.day, ready: s.day + days });
+  return `Registering your ${CNAME[cc] ?? cc} subsidiary: about ${days} days, then ${fmt$(entityMonthly(cc))} a month to keep it.`;
+}
+export function closeEntity(s: GameState, cc: string): string {
+  s.entities ??= entities(s).map((e) => ({ ...e }));
+  const e = s.entities.find((x) => x.cc === cc);
+  if (!e || e.kind === "hq") return "";
+  const staff = s.people.filter((p) => !p.founder && engOf(s, p) === "employee" && workCountry(s, p) === cc).length;
+  if (staff) return `${staff} ${staff === 1 ? "person is" : "people are"} employed there: move them first.`;
+  if (s.offices.some((o) => CITIES.find((c) => c.id === o.city)?.cc === cc)) return "You still have an office there.";
+  const cost = Math.round(entitySetupCost(cc, s) * 0.6);
+  spend(s, "Admin|Entity set-up", cost, `Winding up the ${CNAME[cc] ?? cc} subsidiary`);
+  s.entities = s.entities.filter((x) => x !== e);
+  return `${CNAME[cc] ?? cc} subsidiary wound up (${fmt$(cost)}).`;
+}
+/** Make sure there's an entity in a country you're opening an office in (registered on the spot, if you can afford it). */
+export function ensureEntity(s: GameState, cc: string) {
+  if (!s.company || hasEntity(s, cc, false)) return "";
+  if (!s.entities) s.entities = entities(s).map((e) => ({ ...e }));
+  if (hasEntity(s, cc, false)) return "";
+  const cost = entitySetupCost(cc, s);
+  if (s.cash < cost) return "";
+  return " " + openEntity(s, cc);
+}
+export function eorPlan(s: GameState, id: string, plan: "monthly" | "annual" | "close"): string {
+  const pv = providerById(id); if (!pv || pv.from > year(s)) return "";
+  s.eorAcc ??= {};
+  if (plan === "close") { if (eorHeads(s, id)) return `${eorHeads(s, id)} people are employed through ${pv.name}.`; delete s.eorAcc[id]; return `${pv.name} account closed.`; }
+  const seats = Math.max(3, eorHeads(s, id));
+  s.eorAcc[id] = { since: s.eorAcc[id]?.since ?? s.day, plan, seats: plan === "annual" ? seats : undefined, until: plan === "annual" ? s.day + 365 : undefined };
+  return plan === "annual" ? `${pv.name}: annual plan for ${seats} seats at ${fmt$(feeOf(s, pv, seats))} each a month (−15%), for a year.` : `${pv.name}: pay as you go, ${fmt$(feeOf(s, pv))} a person a month.`;
+}
+/** Change how someone is engaged (a new contract). */
+export function setEng(s: GameState, pid: string, eng: Eng, provider?: string): string {
+  const p = s.people.find((x) => x.id === pid);
+  if (!p || p.founder) return "";
+  const cc = p.mode === "remote" ? p.cc : workCountry(s, { office: p.office });
+  const was = engOf(s, p);
+  if (eng === "employee" && !hasEntity(s, cc)) return `You need an entity in ${CNAME[cc] ?? cc} to employ ${firstName(p)} directly.`;
+  if (eng === "eor") {
+    const pv = providerById(provider) ?? providersNow(s).filter((x) => covers(s, x, cc)).sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
+    if (!pv || !covers(s, pv, cc)) return `No provider covers ${CNAME[cc] ?? cc}.`;
+    s.eorAcc ??= {}; s.eorAcc[pv.id] ??= { since: s.day, plan: "monthly" };
+    p.eor = pv.id;
+  } else p.eor = undefined;
+  // B2B rates include their own social security: moving to a payroll contract converts it back (and the reverse)
+  const y = year(s);
+  if (["contractor", "freelance"].includes(was) && (eng === "employee" || eng === "eor")) p.salary = Math.round(p.salary / b2bPremium(cc, y, was as Eng) / 50) * 50;
+  if ((was === "employee" || was === "eor") && (eng === "contractor" || eng === "freelance")) p.salary = Math.round(p.salary * b2bPremium(cc, y, eng) / 50) * 50;
+  p.eng = eng; p.until = eng === "freelance" ? s.day + 182 : undefined;
+  if (eng !== "contractor" && eng !== "freelance") p.cman = undefined;
+  return `${firstName(p)}: now ${ENG_L[eng].toLowerCase()}${eng === "eor" ? ` (${providerById(p.eor)!.name})` : ""}, ${fmt$(p.salary)} a month.`;
+}
+export function setCman(s: GameState, pid: string, provider?: string): string {
+  const p = s.people.find((x) => x.id === pid), pv = providerById(provider);
+  if (!p) return "";
+  if (provider && (!pv || !pv.cm || pv.from > year(s))) return "";
+  p.cman = pv?.id;
+  return pv ? `${firstName(p)}'s contract now runs through ${pv.name} (${fmt$(pv.cm)}/month): compliant paperwork, lower risk.` : `${firstName(p)}: back to your own contract.`;
+}
+export function renewFreelance(s: GameState, pid: string): string {
+  const p = s.people.find((x) => x.id === pid);
+  if (!p || engOf(s, p) !== "freelance") return "";
+  p.until = Math.max(p.until ?? s.day, s.day) + 182;
+  return `${firstName(p)}'s contract renewed for six months.`;
+}
+
+/** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms). */
+export function legalCov(s: GameState) {
+  const n = s.people.filter((p) => !p.founder).length, cap = deptCap(s, "legal").cap;
+  return cap ? clamp((cap * 150) / Math.max(10, n), 0, 1) : 0;
+}
+/** Who can handle employment paperwork: HR (a recruiter) or Legal. */
+export const hrCan = (s: GameState) => s.people.some((p) => p.role === "recruiter" || p.role === "lawyer");
+/** What the legal team is doing today (their activity line). */
+export function legalLabel(s: GameState) {
+  const b2b = s.people.filter((p) => isB2B(s, p)).length, pend = (s.entities ?? []).filter((e) => e.ready > s.day).length;
+  return pend ? `Legal: registering ${pend === 1 ? "a subsidiary" : `${pend} subsidiaries`}` : b2b ? `Legal: reviewing ${b2b} contractor agreements` : "Legal: contracts, compliance and IP";
+}
+
+// ---------- monthly ----------
+/** On the 1st: annual plans renew, inspections, payroll hiccups at weaker providers, freelance contracts ending, and HR's own fixes. */
+export function employmentMonth(s: GameState, leave: (p: Person, why: string) => void) {
+  const r = rng(s), y = year(s);
+  for (const [id, acc] of Object.entries(s.eorAcc ?? {})) if (acc.plan === "annual" && acc.until != null && s.day >= acc.until) { acc.until = s.day + 365; acc.seats = Math.max(3, eorHeads(s, id)); }
+  // a move (office closed, relocation, merger) can leave an employee working where you have no entity: put it right
+  if (s.entities) for (const p of s.people) {
+    if (p.founder || engOf(s, p) !== "employee") continue;
+    const cc = workCountry(s, p); if (hasEntity(s, cc, false)) continue;
+    const reg = ensureEntity(s, cc);
+    if (reg) { feed(s, "", `Registered a ${CNAME[cc] ?? cc} subsidiary`, `${p.name} works there now and needs a local employer.${reg}`); continue; }
+    const pv = providersNow(s).filter((x) => covers(s, x, cc)).sort((a, b) => feeOf(s, a) - feeOf(s, b))[0];
+    if (pv) { p.eng = "eor"; p.eor = pv.id; s.eorAcc ??= {}; s.eorAcc[pv.id] ??= { since: s.day, plan: "monthly" }; }
+    else p.eng = "contractor";
+    feed(s, "bad", `${p.name} now works in ${CNAME[cc] ?? cc}, where you have no entity`, pv ? `Employed through ${pv.name} from now on (${fmt$(feeOf(s, pv))} a month). Register a subsidiary there to employ them directly.` : "Moved to a contractor agreement: no EOR provider covers that country yet.");
+  }
+  for (const p of [...s.people]) {
+    if (p.founder) continue;
+    const e = engOf(s, p);
+    if (e === "eor") { const pv = providerById(p.eor); if (pv && !r.chance(Math.pow(pv.q, 1 / 3))) { p.morale = Math.max(1, p.morale - 6); feed(s, "bad", `${pv.name} got ${firstName(p)}'s pay wrong`, `A payroll mistake: ${firstName(p)} was paid late or short this month. ${pv.name} is fixing it, but it hurt (morale −6).`); } }
+    if (e === "contractor" || e === "freelance") {
+      if (r.chance(riskOf(s, p) / 12)) {
+        const cost = exposureOf(s, p), cc = workCountry(s, p);
+        spend(s, "Taxes|Labour inspection", cost, `Disguised employment: ${p.name}`);
+        const to: Eng | null = hasEntity(s, cc) ? "employee" : providersNow(s).some((x) => covers(s, x, cc)) ? "eor" : null;
+        if (to) setEng(s, p.id, to);
+        feed(s, "bad", `Labour inspection: ${firstName(p)} was a disguised employee`, `${CNAME[cc] ?? cc}'s inspectors ruled that ${p.name} works for you like an employee. You pay ${fmt$(cost)}: back social security and a fine. ${to ? `They're now ${ENG_L[to].toLowerCase()}.` : "With no way to employ them there, the contract ends."}`);
+        if (!to) leave(p, "contract ended");
+        continue;
+      }
+    }
+    if (e === "freelance" && p.until != null) {
+      if (s.delegate.employment && hrCan(s) && p.until - s.day < 31) { p.until += 182; continue; }
+      if (s.day >= p.until) { feed(s, "", `${firstName(p)}'s freelance contract ended`, `${p.name} has moved on. Renew contracts before they end (Company → Employment).`); leave(p, "contract ended"); }
+      else if (p.until - s.day < 31) feed(s, "", `${firstName(p)}'s contract ends in ${p.until - s.day} days`, "Renew it on Company → Employment, or they leave.");
+    }
+  }
+  // HR runs it: risky contractors get a proper contract; EOR staff move to your own entity once you have one
+  if (s.delegate.employment && hrCan(s)) {
+    const fixed: string[] = [];
+    for (const p of s.people) {
+      if (p.founder) continue;
+      const e = engOf(s, p), cc = p.mode === "remote" ? p.cc : workCountry(s, { office: p.office });
+      if ((e === "contractor") && riskOf(s, p) >= 0.08) { const to: Eng | null = hasEntity(s, cc) ? "employee" : providersNow(s).some((x) => covers(s, x, cc)) ? "eor" : null; if (to) { setEng(s, p.id, to); fixed.push(`${firstName(p)} → ${ENG_L[to].toLowerCase()}`); } }
+      else if (e === "eor" && hasEntity(s, cc)) { setEng(s, p.id, "employee"); fixed.push(`${firstName(p)} → your ${CNAME[cc] ?? cc} entity`); }
+    }
+    // an annual plan pays off from 3 heads at one provider
+    for (const pv of PROVIDERS) { const n = eorHeads(s, pv.id); if (n >= 3 && s.eorAcc?.[pv.id]?.plan === "monthly") { eorPlan(s, pv.id, "annual"); fixed.push(`${pv.name}: annual plan`); } }
+    // [M124] Legal registers a subsidiary where EOR fees clearly outweigh running your own company
+    if (legalCov(s) > 0) for (const cc of [...new Set(s.people.filter((p) => engOf(s, p) === "eor").map((p) => p.cc))]) {
+      const ppl = s.people.filter((p) => engOf(s, p) === "eor" && p.cc === cc), fees = ppl.reduce((a, p) => a + feeOf(s, providerById(p.eor)!), 0);
+      if (ppl.length >= 4 && fees > 1.5 * entityMonthly(cc) && s.cash > 3 * entitySetupCost(cc, s) && !hasEntity(s, cc, false)) { openEntity(s, cc); fixed.push(`a ${CNAME[cc] ?? cc} subsidiary for ${ppl.length} people`); }
+    }
+    if (fixed.length) feed(s, "", `${legalCov(s) > 0 ? "Legal" : "HR"} sorted out employment contracts`, fixed.join("; ") + ".");
+  }
+  void y;
+}
+
+/** Contractors at real risk, for alerts. */
+export const atRisk = (s: GameState) => s.people.filter((p) => !p.founder && riskOf(s, p) >= 0.08);

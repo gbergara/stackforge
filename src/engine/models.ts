@@ -1,0 +1,123 @@
+// Pure mathematical models used by the simulation. Each one is a published algorithm or
+// model; docs.ts documents them with formula, parameters, source and a live readout.
+
+export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
+
+/** [M5] Logistic function (Verhulst 1838). */
+export const logistic = (x: number, k = 1, x0 = 0) => 1 / (1 + Math.exp(-k * (x - x0)));
+
+/** [M6] Bass diffusion (Bass 1969): one forward-Euler step of dN/dt = (p + q·N/M)(M − N). */
+export const bassStep = (N: number, M: number, p: number, q: number, dt: number) =>
+  N >= M ? 0 : (p + (q * N) / M) * (M - N) * dt;
+
+/** [M7] Multinomial logit shares (McFadden 1974), log-sum-exp for stability. */
+export function logitShares(U: number[]): number[] {
+  const m = Math.max(...U);
+  const e = U.map((u) => Math.exp(u - m));
+  const s = e.reduce((a, b) => a + b, 0);
+  return e.map((x) => x / s);
+}
+
+/** [M8] Bayesian average: shrink the observed mean R (v votes) toward a prior C with weight m. */
+export const bayesAvg = (R: number, v: number, C: number, m: number) => (v * R + m * C) / (v + m);
+
+/** [M9] Exponentially weighted moving average step. */
+export const ewma = (x: number, target: number, alpha: number) => x + alpha * (target - x);
+
+/** [M10] Brooks's law: communication channels in a group of n people. */
+export const channels = (n: number) => (n * (n - 1)) / 2;
+
+/** [M12] Bisection root finding on [a, b]. */
+export function bisect(f: (x: number) => number, a: number, b: number, it = 60): number {
+  let fa = f(a);
+  for (let i = 0; i < it; i++) {
+    const m = (a + b) / 2,
+      fm = f(m);
+    if (fm < 0 === fa < 0) {
+      a = m;
+      fa = fm;
+    } else b = m;
+  }
+  return (a + b) / 2;
+}
+
+/**
+ * [M13] Hungarian algorithm (Kuhn 1955, Munkres 1957), O(n²m).
+ * Minimum-cost assignment of n rows to m ≥ n columns. Returns the column for each row.
+ */
+export function hungarian(C: number[][]): number[] {
+  const n = C.length;
+  if (!n) return [];
+  const m = C[0].length,
+    INF = 1e18;
+  const u = Array(n + 1).fill(0),
+    v = Array(m + 1).fill(0),
+    p = Array(m + 1).fill(0),
+    way = Array(m + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const minv = Array(m + 1).fill(INF),
+      used = Array(m + 1).fill(false);
+    do {
+      used[j0] = true;
+      const i0 = p[j0];
+      let d = INF,
+        j1 = 0;
+      for (let j = 1; j <= m; j++)
+        if (!used[j]) {
+          const cur = C[i0 - 1][j - 1] - u[i0] - v[j];
+          if (cur < minv[j]) {
+            minv[j] = cur;
+            way[j] = j0;
+          }
+          if (minv[j] < d) {
+            d = minv[j];
+            j1 = j;
+          }
+        }
+      for (let j = 0; j <= m; j++) {
+        if (used[j]) {
+          u[p[j]] += d;
+          v[j] -= d;
+        } else minv[j] -= d;
+      }
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do {
+      const j1 = way[j0];
+      p[j0] = p[j1];
+      j0 = j1;
+    } while (j0);
+  }
+  const a = Array(n).fill(-1);
+  for (let j = 1; j <= m; j++) if (p[j]) a[p[j] - 1] = j - 1;
+  return a;
+}
+
+/** [M19] Annuity: fixed payment that repays P over n periods at rate r per period. */
+export const annuity = (P: number, r: number, n: number) => (n <= 0 ? P : r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
+/** Present value of an annuity of `pmt` for n periods at rate r. */
+export const pvAnnuity = (pmt: number, r: number, n: number) => (r > 0 ? (pmt * (1 - Math.pow(1 + r, -n))) / r : pmt * n);
+
+/**
+ * [M22] ADBUDG response curve (Little 1970): response to effort x with diminishing returns.
+ * R(x) = lo + (hi − lo) · x^c / (d + x^c). c > 1 gives an S-shape, c ≤ 1 a concave curve.
+ */
+export const adbudg = (x: number, lo: number, hi: number, c: number, d: number) =>
+  lo + ((hi - lo) * Math.pow(Math.max(0, x), c)) / (d + Math.pow(Math.max(0, x), c));
+
+/**
+ * [M23] Goel–Okumoto NHPP (1979): expected share of a product's latent defects found in a
+ * period of exposure t at detection rate b is 1 − e^(−b·t).
+ */
+export const goelOkumotoFound = (latent: number, b: number, t: number) => latent * (1 - Math.exp(-b * t));
+
+/** [M17] Banister impulse–response fatigue: F ← F·e^(−1/τ) + load. */
+export const banister = (F: number, load: number, tau: number) => F * Math.exp(-1 / tau) + load;
+
+/** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
+export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);
+
+/** [M20] Altman Z''-score for private non-manufacturing firms (Altman 1983/2000). */
+export const altmanZ2 = (x1: number, x2: number, x3: number, x4: number) => 6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4;

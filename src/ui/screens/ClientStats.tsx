@@ -1,0 +1,64 @@
+// Client work → Stats: what client work has earned, how many jobs, how reliably, for whom, by year and month.
+import { useState } from "react";
+import { fmt$, fmtK, year, type GameState } from "../../engine";
+import { MONTHS, dateOf } from "../../engine/core";
+import { Chart, Kpi } from "../kit";
+
+const cw = (rev: Record<string, number>) => Object.entries(rev).filter(([k]) => k.startsWith("Client work")).reduce((a, [, v]) => a + v, 0);
+const mkey = (s: GameState, d: number) => { const x = dateOf(s, d); return `${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "—");
+
+export function ClientStats({ s }: { s: GameState }) {
+  const [sort, setSort] = useState<"paid" | "gigs" | "sat">("paid");
+  const months = [...s.monthly.map((m) => ({ l: m.label, rev: cw(m.books.rev), bad: m.books.exp["Client work|Bad debts"] ?? 0 })), { l: mkey(s, s.day), rev: cw(s.books.rev), bad: s.books.exp["Client work|Bad debts"] ?? 0 }];
+  const firstI = months.findIndex((m) => m.rev > 0), ms = firstI < 0 ? [] : months.slice(firstI);
+  const earned = ms.reduce((a, m) => a + m.rev, 0), bad = ms.reduce((a, m) => a + m.bad, 0);
+  const H = s.gigHist, cl = Object.values(s.clients), onT = cl.reduce((a, c) => a + c.onTime, 0), late = cl.reduce((a, c) => a + c.late, 0);
+  const withPd = H.filter((h) => h.pd), perDay = withPd.length ? withPd.reduce((a, h) => a + h.pay, 0) / withPd.reduce((a, h) => a + h.pd!, 0) : 0;
+  const repeat = cl.filter((c) => c.gigs >= 2).length, done = cl.filter((c) => c.gigs > 0);
+  if (!s.gigsDone && !earned) return <div className="empty"><b>No client work delivered yet</b>Take an offer: stats appear here once jobs are done and paid.</div>;
+  // jobs per month, aligned with the revenue months
+  const jobsBy = new Map<string, number>(); for (const h of H) jobsBy.set(mkey(s, h.day), (jobsBy.get(mkey(s, h.day)) ?? 0) + 1);
+  const ma = ms.map((_, i) => { const w = ms.slice(Math.max(0, i - 11), i + 1); return w.reduce((a, m) => a + m.rev, 0) / w.length; });
+  // by year
+  const yrs = new Map<number, { rev: number; jobs: number; late: number; pay: number; pd: number; pdPay: number; auto: number }>();
+  for (const m of ms) { const y = +m.l.slice(-4), e = yrs.get(y) ?? { rev: 0, jobs: 0, late: 0, pay: 0, pd: 0, pdPay: 0, auto: 0 }; e.rev += m.rev; yrs.set(y, e); }
+  for (const h of H) { const y = year(s, h.day), e = yrs.get(y) ?? { rev: 0, jobs: 0, late: 0, pay: 0, pd: 0, pdPay: 0, auto: 0 }; e.jobs++; e.pay += h.pay; if (h.late) e.late++; if (h.pd) { e.pd += h.pd; e.pdPay += h.pay; } if (h.auto) e.auto++; yrs.set(y, e); }
+  const ys = [...yrs.entries()].sort((a, b) => b[0] - a[0]);
+  // by client type and by team
+  const group = (f: (h: (typeof H)[number]) => string | undefined) => { const g = new Map<string, { n: number; pay: number }>(); for (const h of H) { const k = f(h); if (!k) continue; const e = g.get(k) ?? { n: 0, pay: 0 }; e.n++; e.pay += h.pay; g.set(k, e); } return [...g.entries()].sort((a, b) => b[1].pay - a[1].pay); };
+  const byType = group((h) => h.ctype ?? s.clients[h.client]?.type), byTeam = group((h) => h.team || undefined), maxT = Math.max(1, ...byType.map(([, v]) => v.pay));
+  const top = [...done].sort((a, b) => (sort === "paid" ? b.paid - a.paid : sort === "gigs" ? b.gigs - a.gigs : b.sat - a.sat)).slice(0, 12);
+  const autoN = H.filter((h) => h.auto).length;
+  return <div className="stack" style={{ gap: 14 }}>
+    <div className="kpis">
+      <Kpi l="Earned from clients" v={fmt$(Math.round(earned))} sub={`since ${ms[0]?.l ?? "—"}${bad ? ` · ${fmt$(Math.round(bad))} never paid` : ""}`} c="var(--good)" />
+      <Kpi l="Jobs delivered" v={String(s.gigsDone)} sub={`${s.contracts.length} in progress`} />
+      <Kpi l="On time" v={pct(onT, onT + late)} sub={`${onT} on time, ${late} late`} c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined} />
+      <Kpi l="Average job" v={H.length ? fmt$(Math.round(H.reduce((a, h) => a + h.pay, 0) / H.length)) : "—"} sub={perDay ? `${fmt$(Math.round(perDay))} a person-day` : "per job"} />
+      <Kpi l="Clients" v={String(done.length)} sub={`${repeat} came back (${pct(repeat, done.length)})`} />
+    </div>
+    {ms.length > 1 && <div className="card"><h3>Earned per month <span className="mute small">invoices and deposits paid; dashed = 12-month average</span></h3>
+      <Chart h={160} fmt={fmtK} zero series={[{ v: ms.map((m) => m.rev), c: "var(--good)", name: "Earned", area: true }, { v: ma, c: "var(--info)", name: "12-month average", dash: true }]} xl={(i) => ms[i]?.l ?? ""} /></div>}
+    {ms.length > 1 && <div className="card"><h3>Jobs delivered per month</h3>
+      <Chart h={110} zero series={[{ v: ms.map((m) => jobsBy.get(m.l) ?? 0), c: "var(--acc)", name: "Jobs", area: true }]} xl={(i) => ms[i]?.l ?? ""} /></div>}
+    <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>By year</h3></div>
+      <table className="table"><thead><tr><th>Year</th><th className="r">Earned</th><th className="r">Jobs</th><th className="r">Average job</th><th className="r">Per person-day</th><th className="r">On time</th>{autoN > 0 && <th className="r">By autopilot</th>}</tr></thead>
+        <tbody>{ys.map(([y, e]) => <tr key={y}><td>{y}{y === year(s) ? <span className="dim tiny"> so far</span> : ""}</td><td className="r num good">{fmt$(Math.round(e.rev))}</td><td className="r num">{e.jobs}</td><td className="r num">{e.jobs ? fmt$(Math.round(e.pay / e.jobs)) : "—"}</td><td className="r num">{e.pd ? fmt$(Math.round(e.pdPay / e.pd)) : "—"}</td><td className="r num">{pct(e.jobs - e.late, e.jobs)}</td>{autoN > 0 && <td className="r num">{e.auto}</td>}</tr>)}</tbody></table></div>
+    <div className="grid g2" style={{ alignItems: "start" }}>
+      <div className="card pad0 scroll"><div className="row between" style={{ padding: "12px 14px 0" }}><h3>Top clients</h3>
+        <div className="seg" role="group" aria-label="Sort clients">{([["paid", "Earned"], ["gigs", "Jobs"], ["sat", "Happiest"]] as const).map(([k, l]) => <button key={k} aria-pressed={sort === k} onClick={() => setSort(k)}>{l}</button>)}</div></div>
+        <table className="table small"><thead><tr><th>Client</th><th className="r">Jobs</th><th className="r">Earned</th><th className="r">Late</th><th className="r">Happy</th></tr></thead>
+          <tbody>{top.map((c) => <tr key={c.name}><td>{c.name}{c.big ? <span className="dim tiny"> · big</span> : ""}<div className="dim tiny">{c.type}</div></td><td className="r num">{c.gigs}</td><td className="r num">{fmt$(Math.round(c.paid))}</td><td className={"r num " + (c.late ? "bad" : "")}>{c.late}</td><td className={"r num " + (c.sat >= 70 ? "good" : c.sat < 40 ? "bad" : "")}>{Math.round(c.sat)}</td></tr>)}</tbody></table></div>
+      <div className="stack" style={{ gap: 14 }}>
+        {byType.length > 0 && <div className="card stack" style={{ gap: 5 }}><h3>By kind of client <span className="mute small">last {H.length} jobs</span></h3>
+          {byType.map(([k, v]) => <div key={k} className="hbar"><span className="mute">{k}</span><span className="pbar"><i style={{ width: `${(v.pay / maxT) * 100}%`, background: "var(--good)" }} /></span><span className="num r">{fmtK(v.pay)} · {v.n}</span></div>)}</div>}
+        {byTeam.length > 1 && <div className="card stack" style={{ gap: 4 }}><h3>By team</h3>
+          {byTeam.map(([k, v]) => <div key={k} className="row between small"><span>{k}</span><span className="num">{v.n} jobs · {fmt$(Math.round(v.pay))}</span></div>)}</div>}
+        <div className="card pad0 scroll"><div style={{ padding: "12px 14px 0" }}><h3>Latest jobs</h3></div>
+          <table className="table small"><tbody>{H.slice().reverse().slice(0, 10).map((h, i) => <tr key={i}><td className="dim num">{mkey(s, h.day)}</td><td>{h.title}<div className="dim tiny">{h.client}{h.team ? ` · ${h.team}` : ""}{h.auto ? " · autopilot" : ""}</div></td><td className="r num">{fmt$(h.pay)}</td><td className={h.late ? "bad" : "good"}>{h.late ? "late" : "on time"}</td></tr>)}</tbody></table></div>
+      </div>
+    </div>
+    <p className="dim tiny" style={{ margin: 0 }}>Earned = client money that reached your account (deposits and paid invoices), by month. Jobs, averages and per-kind figures use the last {H.length} delivered jobs{s.gigsDone > H.length ? ` (of ${s.gigsDone}; older ones weren't kept)` : ""}. Per person-day counts only jobs delivered since this was tracked.</p>
+  </div>;
+}

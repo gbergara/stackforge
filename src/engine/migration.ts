@@ -1,0 +1,61 @@
+import { migrationF } from "./research";
+/** [M66] Moving a live product to new technology, one layer at a time: the strangler fig pattern (Fowler 2004),
+ *  not a big-bang rewrite (Spolsky 2000, "Things You Should Never Do"). The layer is rebuilt behind the running
+ *  product: effort grows with the features already shipped; feature work keeps going alongside, slower.
+ *  When it switches over, code quality follows the new stack, rewritten code sheds part of the debt, and some
+ *  regressions slip in (bugs not found yet), more without QA. Hosting cost follows the new stack from then on. */
+import type { GameState, Product, Task } from "./types";
+import type { StackGroup } from "./data/tech";
+import { feed, uid, year } from "./core";
+import { STACKS } from "./data/tech";
+import { stackOpt, stackQuality } from "./products";
+
+const W: Record<StackGroup, number> = { backend: 1, frontend: 0.8, client: 1, db: 0.6, host: 0.4 };
+const KIND: Record<StackGroup, Task["kind"]> = { backend: "Backend", frontend: "Frontend", client: "Mobile", db: "Backend", host: "Ops" };
+
+export const shipped = (p: Product) => p.features.filter((f) => f.status === "done").length;
+/** Person-day points to move one layer. */
+export function migrationSize(p: Product, g: StackGroup) {
+  const main = Math.round((4 + 1.6 * shipped(p)) * W[g] * 2) / 2;
+  return { main, qa: Math.max(1.5, Math.round(main * 0.3 * 2) / 2) };
+}
+export function migrationOptions(s: GameState, p: Product, g: StackGroup) {
+  const y = year(s), cur = p.stack[g];
+  return STACKS[g].filter((o) => o.yr <= y && o.v !== cur && o.v !== "none" && !(cur === "none" || cur == null));
+}
+/** What the product's code quality would be with one layer swapped. */
+export function qualityWith(p: Product, g: StackGroup, v: string) { return stackQuality({ ...p.stack, [g]: v }); }
+
+export function startMigration(s: GameState, id: string, g: StackGroup, v: string): string {
+  const p = s.products.find((x) => x.id === id);
+  if (!p) return "";
+  if (p.mig) return `${p.name} is already moving its ${p.mig.g} to ${stackOpt(p.mig.g, p.mig.to)?.short}.`;
+  const o = stackOpt(g, v);
+  if (!o || !migrationOptions(s, p, g).some((x) => x.v === v)) return "That technology isn't available.";
+  const z0 = migrationSize(p, g), mf = migrationF(s, g, v), z = { main: z0.main * mf, qa: z0.qa * mf }, tech = o.skill; // [M121] researched target: a quarter less
+  p.mig = { g, to: v, start: s.day, tasks: [
+    { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [] },
+    { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] }] };
+  return `${p.name}: moving the ${g} to ${o.l}. About ${Math.round(z.main + z.qa)} person-days, alongside feature work.`;
+}
+export function cancelMigration(s: GameState, id: string): string {
+  const p = s.products.find((x) => x.id === id);
+  if (!p?.mig) return "";
+  const o = stackOpt(p.mig.g, p.mig.to);
+  p.mig = undefined;
+  return `Move to ${o?.short} abandoned. The work done is lost.`;
+}
+/** Called after a day of work: switch over when the rebuilt layer is done. */
+export function migrationTick(s: GameState, p: Product) {
+  const m = p.mig;
+  if (!m || m.tasks.some((t) => t.done < t.total)) return;
+  const o = stackOpt(m.g, m.to)!, before = p.stackQuality, n = shipped(p);
+  p.stack = { ...p.stack, [m.g]: m.to };
+  p.tech = { ...p.tech, [m.g]: o.skill };
+  p.stackQuality = stackQuality(p.stack);
+  if (m.g !== "host") p.debt = Math.round(p.debt * (m.g === "db" ? 0.85 : 0.55));
+  const qaDone = m.tasks.find((t) => t.kind === "QA")!;
+  p.latent += n * 0.5 * W[m.g] * (qaDone.total >= 1.5 ? 1 : 2);
+  p.mig = undefined;
+  feed(s, "good", `${p.name} now runs on ${o.l}`, `Code quality ${before} → ${p.stackQuality}.${m.g !== "host" ? " The rewritten code shed much of the debt." : ""} Expect a few regressions over the next weeks.`);
+}

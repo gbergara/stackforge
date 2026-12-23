@@ -1,0 +1,33 @@
+{
+  "branches": ["main"],
+  "tagFormat": "v${version}",
+  "plugins": [
+    ["@semantic-release/commit-analyzer", { "preset": "conventionalcommits" }],
+    ["@semantic-release/release-notes-generator", {
+      "preset": "conventionalcommits",
+      "presetConfig": {
+        "types": [
+          { "type": "feat", "section": "✨ Features" },
+          { "type": "fix", "section": "🐛 Fixes" },
+          { "type": "perf", "section": "⚡ Performance" },
+          { "type": "revert", "section": "⏪ Reverts" },
+          { "type": "docs", "section": "📝 Docs", "hidden": true },
+          { "type": "ci", "hidden": true },
+          { "type": "chore", "hidden": true },
+          { "type": "refactor", "hidden": true },
+          { "type": "test", "hidden": true }
+        ]
+      }
+    }],
+    ["@semantic-release/changelog", {
+      "changelogFile": "CHANGELOG.md",
+      "changelogTitle": "# Changelog\n\nWhat changed in each release of Stackforge, newest first. Written automatically from the\ncommit messages on each push to `main` (see \"Commits and releases\" in `README.md`)."
+    }],
+    ["@semantic-release/exec", { "prepareCmd": "npm pkg set version=${nextRelease.version} && npm install --package-lock-only --ignore-scripts --no-audit --no-fund" }],
+    ["@semantic-release/git", {
+      "assets": ["CHANGELOG.md", "package.json", "package-lock.json"],
+      "message": "chore(release): ${nextRelease.gitTag} [skip ci]"
+    }],
+    ["@semantic-release/github", { "successComment": false, "failComment": false, "releasedLabels": false }]
+  ]
+}

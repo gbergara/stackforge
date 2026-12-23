@@ -1,0 +1,219 @@
+// The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
+import { dbAll, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
+import { useSyncExternalStore } from "react";
+import { act as engineAct, deserialize, newGame, serialize, tick, type Action, type GameState } from "../engine";
+import { dow } from "../engine/core";
+import { SCHED_DAYS } from "../engine/people";
+import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
+
+const AUTO = "stackforge.v2.autosave", SAVE = "stackforge.v2.save";
+const DAY_MS = 14400; // one game day at 1× = 14.4 s (0.6 s per game hour)
+
+declare global { interface Window { claude?: { hot?: { snapshot?: (f: () => unknown) => void; ready?: (f: (d: Record<string, unknown>) => void) => void; data?: Record<string, unknown> } } } }
+
+let S: GameState = null as unknown as GameState;
+let version = 0;
+let toastMsg: { text: string; id: number } | null = null;
+const subs = new Set<() => void>();
+const emit = () => { version++; subs.forEach((f) => f()); };
+export const subscribe = (f: () => void) => { subs.add(f); return () => subs.delete(f); };
+export function useGame(): GameState { useSyncExternalStore(subscribe, () => version); return S; }
+export const game = () => S;
+export function useToast() { useSyncExternalStore(subscribe, () => version); return toastMsg; }
+export function toast(text: string) { if (!text) return; toastMsg = { text, id: Date.now() }; emit(); setTimeout(() => { if (toastMsg && Date.now() - toastMsg.id >= 3400) { toastMsg = null; emit(); } }, 3500); }
+
+export function dispatch(a: Action): string {
+  const msg = engineAct(S, a);
+  if (msg) toast(msg);
+  emit();
+  queueSave();
+  return msg;
+}
+
+function hourOf(s: GameState) { return s.acc * 24; }
+export const clockHour = () => hourOf(S);
+export function workWindow(h: number): [number, number] { return h >= 12 ? [8, 21] : h >= 10 ? [9, 20] : h >= 8 ? [9, 18] : [9, 15]; }
+export function inWorkHours(s: GameState) {
+  const wd = (SCHED_DAYS[s.sched.days].d as readonly number[]).includes(dow(s));
+  const [a, b] = workWindow(s.sched.hours), h = hourOf(s);
+  return wd && h >= a && h < b;
+}
+
+let last = performance.now();
+function loop(now: number) {
+  const dt = Math.min(1000, now - last);
+  last = now;
+  if (S && S.speed > 0) {
+    const ff = S.sched.ffw && !inWorkHours(S) ? 4 : 1;
+    S.acc += (dt * S.speed * ff) / DAY_MS;
+    let n = 0;
+    while (S.acc >= 1 && n < 30) { S.acc -= 1; tick(S); n++; if (S.feed[0]?.day === S.day && S.feed[0].choices && !S.feed[0].done && S.speed > 3) S.speed = 1; }
+    if (S.acc > 1) S.acc = 0.99;
+    if (n && S.day % 30 === 0) save(AUTO);
+    emit();
+  }
+  requestAnimationFrame(loop);
+}
+
+/** [M120] Saves. Rules, after a save was lost:
+ *  1. nothing is ever deleted to make room;
+ *  2. a save that doesn't load is set aside (KEEP), never written over, and you're told why;
+ *  3. a different game never overwrites one that got further: that one moves to KEEP first.
+ * Small games are stored as they are (written at once, so closing the tab saves them); past RAW_MAX characters the game
+ * is gzip-compressed first (CompressionStream, RFC 1952: JSON shrinks ~10×). META keeps, per slot, which game is in it. */
+const RAW_MAX = 1_500_000, GZ = "gz1:", KEEP = "stackforge.v2.keep", META = "stackforge.v2.meta";
+export const SLOTS: [string, string][] = [[AUTO, "Autosave"], [SAVE, "Saved by you"], [KEEP, "Set aside"]];
+type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string };
+const metas = (): Record<string, Meta> => { try { return JSON.parse(localStorage.getItem(META) ?? "{}"); } catch { return {}; } };
+const setMeta = (key: string, m: Meta | null) => { try { const all = metas(); if (m) all[key] = m; else delete all[key]; localStorage.setItem(META, JSON.stringify(all)); } catch { /* tiny: ignore */ } };
+/** which game a stored slot holds: from META, else read off the start of an uncompressed save */
+export function slotInfo(key: string): Meta | null {
+  const raw = localStorage.getItem(key); if (!raw) return null;
+  const m = metas()[key]; if (m?.gameId) return m;
+  if (raw.startsWith(GZ)) return m ?? {};
+  const h = raw.slice(0, 4000), g = /"gameId":"([^"]+)"/.exec(h), d = /"start":"[^"]*","day":(\d+)/.exec(h);
+  return { ...(m ?? {}), gameId: g?.[1], day: d ? +d[1] : undefined };
+}
+let warned = "", saveSeq = 0;
+const warn = (t: string) => { if (warned !== t) { warned = t; toast(t); } };
+/** Move what's in a slot to KEEP, unless KEEP already holds a game that got further. */
+function setAside(key: string): boolean {
+  const raw = localStorage.getItem(key); if (!raw) return true;
+  const m = slotInfo(key) ?? {}, k = slotInfo(KEEP);
+  if (k && (k.day ?? 0) >= (m.day ?? 0) && k.gameId !== m.gameId) return false; // KEEP is taken by something more valuable
+  try { localStorage.setItem(KEEP, raw); setMeta(KEEP, m); return true; } catch { return false; }
+}
+function put(key: string, v: string): boolean {
+  const cur = slotInfo(key);
+  if (cur && (cur.broken || (cur.gameId && cur.gameId !== S.gameId && (cur.day ?? 0) > S.day))) {
+    if (!setAside(key)) { warn(`Not saved: the ${key === AUTO ? "autosave" : "saved"} slot holds ${cur.name ?? "another game"} (day ${cur.day ?? "?"}), and there's no room to set it aside. Game menu → Saves in this browser.`); return false; }
+  }
+  try { localStorage.setItem(key, v); setMeta(key, { gameId: S.gameId, day: S.day, name: S.company?.name ?? "Freelancer", at: Date.now() }); return true; } catch { return false; }
+}
+async function gzip(t: string): Promise<string> {
+  const buf = new Uint8Array(await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return GZ + btoa(bin);
+}
+async function gunzip(t: string): Promise<string> {
+  const bin = atob(t.slice(GZ.length)), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  return await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+/** [M127] the browser database copy (one record per game; see idb.ts). After you load or start a game on purpose, the
+ *  next write may go back in time for that game; otherwise it never does. */
+let dbForce = false, dbUp = false;
+void dbOk().then((v) => { dbUp = v; });
+const toDb = (v: string) => { const f = dbForce; dbForce = false; return dbPut({ gameId: S.gameId, day: S.day, name: S.company?.name ?? "Freelancer", at: Date.now(), data: v }, f); };
+export function save(key = SAVE): boolean {
+  const data = serialize(S), seq = ++saveSeq;
+  toFiles(data);
+  const tooBig = (n: number) => warn(`Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`);
+  const inDb = (n: number, v: string) => void toDb(v).then((ok) => { if (!ok) tooBig(n); }); // localStorage full: the database copy is the safety net
+  if (data.length <= RAW_MAX || typeof CompressionStream === "undefined") { const ok = put(key, data); inDb(data.length, data); return ok || dbUp; }
+  gzip(data).then((z) => { if (seq !== saveSeq && key === AUTO) return; /* a newer save is on its way */ put(key, z); inDb(z.length, z); }, () => inDb(data.length, data));
+  return true;
+}
+let q: ReturnType<typeof setTimeout> | undefined;
+function queueSave() { clearTimeout(q); q = setTimeout(() => save(AUTO), 500); }
+/** The text of a slot (uncompressed JSON), or null. */
+export async function slotText(key: string): Promise<string | null> { const t = localStorage.getItem(key); return t == null ? null : t.startsWith(GZ) ? await gunzip(t) : t; }
+async function read(key: string): Promise<GameState | null> {
+  let t: string | null = null;
+  try { t = await slotText(key); if (t == null) return null; return deserialize(t); }
+  catch (e) { // keep it: mark it so nothing writes over it, and say why
+    if (localStorage.getItem(key) != null) setMeta(key, { ...(slotInfo(key) ?? {}), broken: String((e as Error)?.message ?? e).slice(0, 200) });
+    warn(`A saved game in this browser didn't load (${String((e as Error)?.message ?? e).slice(0, 80)}). It's kept, not overwritten: Game menu → Saves in this browser.`);
+    return null;
+  }
+}
+export async function loadSlot(key: string): Promise<boolean> { const g = await read(key); if (!g) return false; S = g; dbForce = true; setMeta(key, { gameId: g.gameId, day: g.day, name: g.company?.name ?? "Freelancer", at: Date.now() }); toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`); emit(); return true; }
+const dateLabel = (g: GameState) => new Date(new Date(g.start).getTime() + g.day * 864e5).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+export async function latestSave(): Promise<GameState | null> {
+  const a = await read(SAVE), b = await read(AUTO);
+  const ls = a && b ? (a.gameId === b.gameId ? (a.day >= b.day ? a : b) : (a.day > b.day ? a : b)) : a || b || (await read(KEEP));
+  // [M127] the database copy wins if it's the same game further along, or if this browser's small storage lost it
+  try {
+    const all = await dbAll(), d = ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0];
+    if (d) { const g = await fromDb(d); if (g) return g; }
+  } catch { /* the database is optional */ }
+  return ls;
+}
+async function fromDb(d: DbSave): Promise<GameState | null> { try { return deserialize(d.data.startsWith(GZ) ? await gunzip(d.data) : d.data); } catch { return null; } }
+/** [M127] Games kept in the browser database, newest first. */
+export const dbGames = dbAll;
+export async function loadDb(id: string): Promise<boolean> {
+  const d = await dbGet(id), g = d && (await fromDb(d)); if (!g) { toast("That game didn't load."); return false; }
+  setAside(AUTO); S = g; dbForce = true; save(AUTO); toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`); emit(); return true;
+}
+export { usage as storageUsage, persist as askPersist };
+/** [M120] In the desktop app, every save also goes to files (at most every 20 s). */
+let lastFile = 0, fileTimer: ReturnType<typeof setTimeout> | undefined;
+export const gameFileName = (g: GameState) => `${(g.company?.name ?? "Freelancer").replace(/[^A-Za-z0-9 _-]+/g, "").trim() || "Game"} (${g.gameId.slice(-6)})`;
+function toFiles(data: string) {
+  if (!filesReady) return;
+  const go = () => { lastFile = Date.now(); const y = new Date(new Date(S.start).getTime() + S.day * 864e5).getFullYear(); void fileAutosave(gameFileName(S), y, data).then((f) => { if (f) { try { localStorage.setItem(FILEK, JSON.stringify({ gameId: S.gameId, day: S.day, auto: true })); } catch { /* */ } } emit(); }); };
+  clearTimeout(fileTimer);
+  const wait = 20000 - (Date.now() - lastFile); if (wait <= 0) go(); else fileTimer = setTimeout(go, wait);
+}
+let filesReady = false, fresh = false;
+/** Turn on file saves (from a click: the desktop app asks the player once). */
+export async function enableFiles(): Promise<string> {
+  const d = await desktop(); if (!d?.fs) return "Automatic file saves need the desktop app.";
+  filesReady = true; const y = new Date(new Date(S.start).getTime() + S.day * 864e5).getFullYear();
+  const f = await fileAutosave(gameFileName(S), y, serialize(S)); emit();
+  if (!f) { filesReady = false; return "The app wasn't allowed to save files."; }
+  return `Saving automatically to ${f}`;
+}
+export { filesOn };
+/** [M120] Save files: the safest copy, on the player's own computer. Reminded once a game year. */
+const FILEK = "stackforge.v2.file";
+const fileInfo = (): { gameId?: string; day?: number; snooze?: number } => { try { return JSON.parse(localStorage.getItem(FILEK) ?? "{}"); } catch { return {}; } };
+export function fileBackupDue(): boolean {
+  if (!S || S.day < 60 || filesOn()) return false;
+  const f = fileInfo();
+  if (f.gameId === S.gameId && f.snooze != null && S.day < f.snooze) return false;
+  return f.gameId !== S.gameId || S.day - (f.day ?? 0) >= 365 || !!warned;
+}
+export function lastFileDay(): number | null { const f = fileInfo(); return f.gameId === S.gameId && f.day != null ? f.day : null; }
+export function snoozeFile() { try { localStorage.setItem(FILEK, JSON.stringify({ ...fileInfo(), gameId: S.gameId, snooze: S.day + 90, day: fileInfo().gameId === S.gameId ? fileInfo().day : undefined })); } catch { /* */ } emit(); }
+export async function saveToFile(): Promise<void> {
+  const d = new Date(new Date(S.start).getTime() + S.day * 864e5), name = `stackforge-${(S.company?.name ?? "freelancer").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.json`;
+  const msg = await downloadFile(name, serialize(S));
+  if (/^Saved/.test(msg)) { try { localStorage.setItem(FILEK, JSON.stringify({ gameId: S.gameId, day: S.day })); } catch { /* */ } warned = ""; }
+  toast(msg); emit();
+}
+/** Load a game from a save file's text (plain or compressed). */
+export async function importText(text: string): Promise<boolean> {
+  try { const t = text.trim(); S = deserialize(t.startsWith(GZ) ? await gunzip(t) : t); dbForce = true; save(AUTO); emit(); toast(`Loaded ${S.company?.name ?? "your game"} from the file.`); return true; }
+  catch (e) { toast(`That file didn't load (${String((e as Error)?.message ?? e).slice(0, 80)}).`); return false; }
+}
+export async function loadLatest() { const g = await latestSave(); if (!g) { toast("No saved game in this browser yet."); return; } S = g; toast(`Loaded your game: ${g.company?.name ?? "freelancer"}, day ${g.day}.`); emit(); }
+export function startNew(city?: string, name?: string) { setAside(AUTO); S = newGame(undefined, city, name); dbForce = true; save(AUTO); toast("New game: January 1998. Good luck."); emit(); }
+export function exportSave() { return serialize(S); }
+export function importSave(json: string): boolean { try { S = deserialize(json.trim()); dbForce = true; save(AUTO); emit(); toast("Save imported."); return true; } catch { toast("That doesn't look like a Stackforge save."); return false; } }
+
+export function boot(onReady: () => void) {
+  const start = async (data: Record<string, unknown> = {}) => {
+    let g: GameState | null = null;
+    if (typeof data.game === "string") try { g = deserialize(data.game); } catch { g = null; }
+    if (!g && !/[?&]fresh/.test(location.search)) g = await latestSave();
+    fresh = !g;
+    S = g || newGame();
+    addEventListener("visibilitychange", () => { if (document.hidden) save(AUTO); });
+    void persist(); // [M127] ask the browser to keep this site's storage
+    addEventListener("pagehide", () => save(AUTO));
+    window.claude?.hot?.snapshot?.(() => ({ game: serialize(S) }));
+    if (/[?&]debug/.test(location.search)) Object.assign(window, { __sf: { S: () => S, days: (n: number) => { for (let i = 0; i < n; i++) tick(S); emit(); }, act: dispatch, load: (json: string) => { S = deserialize(json); emit(); }, save: () => save(AUTO), latest: latestSave, raw: () => localStorage.getItem(AUTO) } });
+    requestAnimationFrame(loop);
+    onReady();
+    if (!/[?&]fresh/.test(location.search)) void (async () => { // [M120] the desktop app: files on, and the newest file wins
+      const d = await desktop(); if (!d?.fs) return;
+      const st = await d.permissions?.state("full-access").catch(() => "prompt"); if (st !== "granted") return; // asks only from a click (Game menu)
+      filesReady = true;
+      const t = await fileLatest(); if (!t) { save(AUTO); return; }
+      try { const g = deserialize(t); if ((g.gameId === S.gameId && g.day > S.day) || (fresh && g.day > S.day)) { S = g; emit(); toast(`Loaded ${g.company?.name ?? "your game"} from your save files.`); } } catch { /* a broken file: keep playing what loaded */ }
+      save(AUTO);
+    })();
+  };
+  if (window.claude?.hot?.ready) window.claude.hot.ready((d) => { void start(d); }); else void start(window.claude?.hot?.data ?? {});
+}

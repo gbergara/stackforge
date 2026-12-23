@@ -1,0 +1,169 @@
+import { openDeep } from "../kit";
+// [M120] Organizations: teams grouped by duty; each splits its work among its teams automatically.
+import type { Duty, GameState } from "../../engine";
+import { dispatch } from "../store";
+import { ORG_PRESETS, directorsFor, planOrg, orgItems, directorTitles, teamLoads, leadSuggestions } from "../../engine/orgs";
+import type { ReactNode } from "react";
+import { Av, CardModal } from "../kit";
+import { openPerson } from "../face";
+import { useState } from "react";
+import { targetKey } from "../../engine/work";
+import { titleOf, craft } from "../../engine/people";
+import { SKILLS } from "../../engine/data/people";
+import { seatOf } from "../../engine/exec";
+
+const DUTY_L: Partial<Record<Duty, string>> = { build: "builds the products", support: "answers users", growth: "markets and sells", ops: "runs the servers", clients: "delivers client work", finance: "books, payroll and taxes for the whole company", people: "hiring, HR and people care for the whole company" };
+
+export function Orgs({ s }: { s: GameState }) {
+  const orgs = s.orgs ?? [], free = s.teams.filter((t) => !orgs.some((o) => o.teams.includes(t.id)) && t.members.length);
+  const nameOf = (k: string) => { const [kind, id] = k.split(":"); return kind === "product" ? s.products.find((p) => p.id === id)?.name ?? "?" : `Client: ${s.contracts.find((c) => c.id === id)?.client ?? "?"}`; };
+  return <div className="card stack" style={{ gap: 10 }}>
+    <div className="row between"><div><h3 style={{ margin: 0 }}>Organizations</h3><p className="small mute" style={{ margin: 0 }}>Group teams by what they do. Each organization covers every product (or the ones you pick) and splits them among its teams by workload and each product's priorities. No more adding products to teams by hand.</p></div>
+      {free.length > 0 && <button className="btn primary sm" onClick={() => dispatch({ t: "autoOrgs" })} title="An organization per duty, with the teams that do it">Group my teams</button>}</div>
+    {orgs.map((o) => {
+      const plan = planOrg(s, o), items = orgItems(s, o), dirs = directorsFor(s, o), dir = s.people.find((p) => p.id === o.director);
+      return <div key={o.id} className="gitem stack" style={{ gap: 6 }}>
+        <div className="row between"><b>{o.name} <span className="mute small">· {DUTY_L[o.duty]}</span></b>
+          <div className="row" style={{ gap: 6 }}>
+            {o.duty !== "clients" && <select aria-label="What it covers" value={o.scope === "all" ? "all" : "some"} onChange={(e) => dispatch({ t: "orgScope", org: o.id, scope: e.target.value === "all" ? "all" : s.products.map((p) => p.id) })} style={{ width: "auto" }}><option value="all">Everything</option><option value="some">Chosen products</option></select>}
+            <select aria-label="Director" value={o.director ?? ""} onChange={(e) => dispatch({ t: "orgDirector", org: o.id, who: e.target.value || undefined })} style={{ width: "auto" }} title="A director (a manager at level 4+ from this department) re-balances weekly instead of monthly, moves work less often, and helps teams coordinate">
+              <option value="">{dirs.length ? "No director" : "No director (needs a level-4 manager)"}</option>{dirs.map((p) => <option key={p.id} value={p.id}>{p.name} · {titleOf(p)}</option>)}</select>
+            {!dir && (() => { const ts = directorTitles(o); return <span className="tiny dim" style={{ flexBasis: "100%" }}>Can direct it: {ts.map((x) => `${x.mgr} or ${x.exec}`).join(", ")}, or your CEO. {!dirs.length && <a href="#" onClick={(e) => { e.preventDefault(); sessionStorage.setItem("sf.jobpos", `${ts[0].role}:4`); openDeep("team", { team: "hiring" }); }}>Hire a {ts[0].mgr} →</a>}{dirs.length > 0 && <> Pick one in the list.</>}</span>; })()}
+            <button className="btn sm" onClick={() => dispatch({ t: "orgBalance", org: o.id })}>Re-balance now</button>
+            <button className="btn sm ghost" onClick={() => dispatch({ t: "deleteOrg", org: o.id })} title="Teams keep what they have now and go back to being set by hand">Remove</button></div></div>
+        {o.scope !== "all" && <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>{s.products.map((p) => <label key={p.id} className="row" style={{ gap: 4 }}><input type="checkbox" checked={(o.scope as string[]).includes(p.id)} onChange={(e) => dispatch({ t: "orgScope", org: o.id, scope: e.target.checked ? [...(o.scope as string[]), p.id] : (o.scope as string[]).filter((x) => x !== p.id) })} />{p.name}</label>)}</div>}
+        <div className="row small" style={{ gap: 6, flexWrap: "wrap" }}><span className="mute">Teams:</span>
+          {o.teams.map((id) => { const t = s.teams.find((x) => x.id === id); return t ? <span key={id} className="pill">{t.name} ({t.members.length}) <a href="#" aria-label={`Take ${t.name} out`} onClick={(e) => { e.preventDefault(); dispatch({ t: "orgTeam", org: o.id, team: id, on: false }); }}>×</a></span> : null; })}
+          {free.length > 0 && <select aria-label="Add a team" value="" onChange={(e) => e.target.value && dispatch({ t: "orgTeam", org: o.id, team: e.target.value, on: true })} style={{ width: "auto" }}><option value="">+ Add a team…</option>{free.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>}</div>
+        {o.teams.length > 0 && items.length > 0 && <div className="small" title="Longest Processing Time first (Graham 1969): busiest work first, each to the team with the most spare capacity; work stays with its team unless moving it helps by 20% (10% with a director)">
+          {o.teams.map((id) => { const t = s.teams.find((x) => x.id === id); if (!t) return null; const mine = [...plan.entries()].filter(([, ts]) => ts.includes(id)).map(([k]) => k);
+            return <div key={id}><b>{t.name}</b>: {mine.length ? mine.map((k) => `${nameOf(k)}${(plan.get(k)?.length ?? 1) > 1 ? " (shared)" : ""}`).join(", ") : <span className="mute">nothing yet</span>}
+              <span className="dim tiny"> · load {mine.reduce((a, k) => a + (items.find((i) => targetKey(i.target) === k)?.load ?? 0), 0).toFixed(1)}</span></div>; })}
+          {dir && <div className="tiny dim">Directed by {dir.name}: re-balanced weekly.</div>}</div>}
+        {!o.teams.length && <span className="small warn">No teams yet: add one above.</span>}
+      </div>; })}
+    {ORG_PRESETS.filter(([d]) => !orgs.some((o) => o.duty === d)).length > 0 && <div className="row small" style={{ gap: 6, flexWrap: "wrap" }}><span className="mute">New organization:</span>
+      {ORG_PRESETS.filter(([d]) => !orgs.some((o) => o.duty === d)).map(([d, l]) => <button key={d} className="btn sm ghost" onClick={() => dispatch({ t: "newOrg", duty: d })}>{l}</button>)}</div>}
+  </div>;
+}
+
+/** [M120] A product's priorities per kind of work (organizations and teams weigh their time by them). */
+export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
+  const p = s.products.find((x) => x.id === pid); if (!p) return null;
+  const rows: ["build" | "support" | "marketing" | "sales", string][] = [["build", "Development"], ["support", "Support"], ["marketing", "Marketing"], ["sales", "Sales"]];
+  return <div className="stack" style={{ gap: 4 }}>
+    <h4 style={{ margin: "16px 0 4px" }}>Company priorities <span className="mute small">how much of each kind of work {p.name} gets, against your other products</span></h4>
+    {p.frozen != null && <span className="tiny dim">Development is frozen, so its priority doesn't count until you resume it.</span>}
+    {rows.filter(([k]) => !(k === "build" && p.frozen != null)).map(([k, l]) => <div key={k} className="row between small"><span className="mute">{l}</span>
+      <div className="seg" role="group" aria-label={`${l} priority`}>{([[0.5, "Low"], [1, "Normal"], [2, "High"]] as const).map(([v, t]) => <button key={t} aria-pressed={((p.focus ?? {})[k] ?? 1) === v} onClick={() => dispatch({ t: "prodFocus", id: p.id, duty: k, v })}>{t}</button>)}</div></div>)}
+  </div>;
+}
+
+/** [M120] The company as a tree: you and the CEO, each organization with its director, each team with its lead,
+ * people and how much work per person it carries against the organization's average. */
+export function OrgChart({ s }: { s: GameState }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const orgs = s.orgs ?? [], me = s.people.find((p) => p.founder);
+  const free = s.teams.filter((t) => t.members.length && !orgs.some((o) => o.teams.includes(t.id)));
+  // [M120] a team's lead: its own manager, not the org's director who happens to sit in it (they lead only if nobody else does)
+  const leadOf = (t: GameState["teams"][number]) => { const dir = (s.orgs ?? []).find((o) => o.teams.includes(t.id))?.director;
+    const ms = t.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p && p.track === "mgr" && p.level >= 3);
+    return ms.filter((p) => p.id !== dir).sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ?? ms[0]; };
+  const prods = (t: GameState["teams"][number]) => t.alloc.filter((a) => a.target.kind === "product").map((a) => s.products.find((p) => p.id === (a.target as { id: string }).id)?.name).filter(Boolean) as string[];
+  const tone = (r: number) => (r > 1.4 ? "var(--bad)" : r > 1.15 ? "var(--warn)" : r < 0.6 ? "var(--info, #6aa9ff)" : "var(--good)");
+  const Node = ({ children, w = 220, accent, onClick }: { children: ReactNode; w?: number; accent?: string; onClick?: () => void }) => <div className="gitem" onClick={onClick} title={onClick ? "Click to see the people" : undefined} style={{ width: w, flex: "0 0 auto", boxSizing: "border-box", overflow: "hidden", overflowWrap: "anywhere", padding: "8px 10px", borderTop: `3px solid ${accent ?? "var(--line)"}`, cursor: onClick ? "pointer" : undefined }}>{children}</div>;
+  const TeamNode = ({ t, r }: { t: GameState["teams"][number]; r?: { ratio: number } }) => { const l = leadOf(t), ps = prods(t);
+    return <Node w={190} accent={r ? tone(r.ratio) : undefined} onClick={() => setOpen(t.id)}><div className="row between small"><b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name}</b><span className="num mute">{t.members.length} 👤</span></div>
+      <div className="tiny mute">{l ? `Lead: ${l.name}` : (() => { const g = leadSuggestions(s).find((x) => x.team.id === t.id); return g?.pick ? `No lead · suggested: ${g.pick.name.split(" ")[0]}` : "No lead"; })()}{t.members.length > 12 && <span style={{ color: "var(--warn)" }} title="Communication paths grow as n(n−1)/2 (Brooks): big teams slow down. Split it into squads in Team → Teams."> · too big to run well</span>}</div>
+      {ps.length > 0 && <div className="tiny dim" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={ps.join(", ")}>{ps.join(", ")}</div>}
+      {r && <div className="tiny" style={{ color: tone(r.ratio) }} title="Work per person against the organization's average (1.0×)">{r.ratio > 1.4 ? "overloaded" : r.ratio > 1.15 ? "busy" : r.ratio < 0.6 ? "spare hands" : "balanced"} · {r.ratio.toFixed(2)}×</div>}
+    </Node>; };
+  const Branch = ({ head, kids }: { head: ReactNode; kids: ReactNode[] }) => <div className="stack" style={{ gap: 8, alignItems: "flex-start", flex: "0 0 auto" }}>{head}
+    {kids.length > 0 && <div className="stack" style={{ gap: 8, marginLeft: 18, paddingLeft: 14, borderLeft: "2px solid var(--line)", flex: "0 0 auto" }}>{kids.map((k, i) => <div key={i} style={{ position: "relative" }}><span style={{ position: "absolute", left: -14, top: 18, width: 12, borderTop: "2px solid var(--line)" }} />{k}</div>)}</div>}</div>;
+  const orgBranch = (o: (typeof orgs)[number]) => { const d = s.people.find((p) => p.id === o.director), loads = teamLoads(s, o), ppl = o.teams.reduce((a, id) => a + (s.teams.find((t) => t.id === id)?.members.length ?? 0), 0);
+    const worst = Math.max(0, ...[...loads.values()].map((x) => x.ratio)), best = Math.min(9, ...[...loads.values()].map((x) => x.ratio));
+    return <Branch key={o.id} head={<Node w={210} accent="var(--info, #6aa9ff)"><div className="row" style={{ gap: 8 }}>{d && <Av p={d} />}<div><b>{o.name}</b><div className="tiny mute">{d ? `Director: ${d.name}` : "No director"} · {ppl} people</div>
+      {loads.size > 1 && <div className="tiny" style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>{worst / Math.max(0.01, best) > 1.5 ? `uneven: ${best.toFixed(1)}×–${worst.toFixed(1)}×${d ? ", the director moves people monthly" : ""}` : "work evenly spread"}</div>}</div></div></Node>}
+      kids={o.teams.map((id) => s.teams.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t).map((t) => <TeamNode key={t.id} t={t} r={loads.get(t.id)} />)} />; };
+  // [M120] the C-suite under the company; each organization reports to the executive whose area it is (else the CEO)
+  const AREA: [RegExp, Duty[]][] = [[/CTO|Head of Infrastructure/, ["build", "ops"]], [/CMO/, ["growth"]], [/VP of Sales/, ["clients", "growth"]], [/CFO/, ["finance"]], [/Head of People/, ["people"]], [/Customer Success/, ["support"]]];
+  const execs = s.people.filter((p) => p.role === "ceo" || (p.track === "mgr" && p.level >= 5) || (p.founder && !/Chair/.test(seatOf(p, s) ?? ""))).map((p) => ({ p, title: (seatOf(p, s) ?? "").replace(/^Founder & /, "") }));
+  if (!execs.some((x) => /CEO/.test(x.title))) { const f = s.people.find((p) => p.founder); if (f && !execs.some((x) => x.p === f)) execs.unshift({ p: f, title: "CEO" }); }
+  execs.sort((a, b) => (/CEO/.test(b.title) ? 1 : 0) - (/CEO/.test(a.title) ? 1 : 0));
+  const claimed = new Set<string>();
+  const execCols = execs.map((x) => { const duties = AREA.find(([r]) => r.test(x.title))?.[1] ?? [];
+    const mine = orgs.filter((o) => !claimed.has(o.id) && duties.includes(o.duty)); mine.forEach((o) => claimed.add(o.id)); return { ...x, mine }; });
+  const boss = execCols.find((x) => /CEO/.test(x.title)) ?? execCols[0];
+  if (boss) boss.mine.push(...orgs.filter((o) => !claimed.has(o.id)));
+  const total = s.people.length;
+  // root centred on top, organizations as columns joined by a bar, teams hanging under each
+  const Tree = ({ root, cols }: { root: ReactNode; cols: ReactNode[] }) => <div className="stack" style={{ gap: 0, alignItems: "flex-start", width: "max-content", paddingBottom: 6 }}>
+    {root}<span style={{ height: 14, marginLeft: 24, borderLeft: "2px solid var(--line)" }} />
+    <div className="row" style={{ gap: 24, alignItems: "flex-start", flexWrap: "nowrap", position: "relative", paddingTop: 14, width: "max-content" }}>
+      
+      {cols.map((c, i) => <div key={i} style={{ position: "relative", flex: "0 0 auto" }}>{cols.length > 1 && <span style={{ position: "absolute", top: -14, left: i === 0 ? 24 : -12, ...(i === cols.length - 1 ? { width: 36 + (i === 0 ? -24 : 0) } : { right: -12 }), borderTop: "2px solid var(--line)" }} />}<span style={{ position: "absolute", top: -14, left: 24, height: 14, borderLeft: "2px solid var(--line)" }} />{c}</div>)}</div></div>;
+  return <div className="card stack" style={{ gap: 12, overflowX: "auto" }}>
+    {open && (() => { const t = s.teams.find((x) => x.id === open); if (!t) return null;
+      return <CardModal wide title={`${t.name} · ${t.members.length} people`} close={() => setOpen(null)}><TeamPeople s={s} ids={t.members} close={() => setOpen(null)} /></CardModal>; })()}
+    <div className="cardh"><h3>Org chart</h3><span className="mute small">{total} people · {orgs.length} organizations · {s.teams.filter((t) => t.members.length).length} teams</span></div>
+    <Tree root={<Node w={260} accent="var(--accent, #f5b942)"><div className="row" style={{ gap: 8 }}>{me && <Av p={me} />}<div><b>{s.company?.name ?? "Your company"}</b><div className="tiny mute">{total} people{me && /Chair/.test(seatOf(me, s) ?? "") ? ` · ${me.name}, Founder & Chair` : ""}</div></div></div></Node>}
+      cols={[...execCols.map(({ p, title, mine }) => <Branch key={p.id} head={<Node w={230} accent="var(--accent, #f5b942)"><div className="row" style={{ gap: 8, alignItems: "flex-start" }}><Av p={p} /><div style={{ minWidth: 0 }}><b>{title}</b><div className="tiny mute">{p.founder ? "You" : p.name}</div></div></div></Node>} kids={mine.map(orgBranch)} />),
+        ...(free.length ? [<Branch key="free" head={<Node w={210}><b>Not in an organization</b><div className="tiny mute">{free.length} teams you steer by hand</div></Node>} kids={free.map((t) => <TeamNode key={t.id} t={t} />)} />] : [])]} />
+    <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}><span className="mute">Team colour, work per person against its organization:</span>{([["var(--good)", "balanced"], ["var(--warn)", "busy (> 1.15×)"], ["var(--bad)", "overloaded (> 1.4×)"], ["var(--info, #6aa9ff)", "spare hands (< 0.6×)"]] as const).map(([c, l]) => <span key={l} className="row tiny" style={{ gap: 4 }}><i style={{ width: 10, height: 10, background: c, borderRadius: 2, display: "inline-block" }} />{l}</span>)}</div>
+  </div>;
+}
+
+/** [M120] How organizations work, with the methods behind them. */
+export function OrgHow() {
+  const rows: [string, string][] = [
+    ["Work split", "Longest Processing Time first (Graham 1969): the busiest product goes to the team with the most spare capacity; work stays put unless moving it helps by 10–20%."],
+    ["Who works on what", "Inside a team, the Hungarian algorithm (Kuhn 1955) gives each person the 1–2 projects that fit their skills best."],
+    ["Re-staffing", "Monthly, a director sets each team's fair headcount by its share of the work (Hamilton's largest remainders) and moves 1–3 people from the most over- to the most under-staffed team."],
+    ["Stability", "Nobody is moved twice within 60 days, managers and founders stay (Tuckman: teams need time to form)."],
+    ["Team size", "Communication paths grow as n(n−1)/2 (Brooks): past ~9 people the team is split into squads (Team Topologies)."],
+    ["Priorities", "Each product's Development / Support / Marketing / Sales priority (Low ½×, Normal 1×, High 2×) weighs its share of the work."],
+  ];
+  return <div className="card stack" style={{ gap: 6 }}><div className="cardh"><h3>How it works</h3><a href="#" className="tiny" onClick={(e) => { e.preventDefault(); openDeep("engine"); }}>All formulas on the Engine screen →</a></div>
+    {rows.map(([k, v]) => <div key={k} className="row small" style={{ gap: 10, alignItems: "flex-start" }}><b style={{ minWidth: 120 }}>{k}</b><span className="mute">{v}</span></div>)}</div>;
+}
+
+/** [M120] Teams without a lead: who the director suggests, with one click to promote or to post a Team Lead job. */
+export function LeadSuggestions({ s }: { s: GameState }) {
+  const all = leadSuggestions(s), [more, setMore] = useState(false), xs = more ? all : all.slice(0, 4);
+  if (!all.length) return null;
+  const hireLead = (t: string, role: string) => { sessionStorage.setItem("sf.jobpos", JSON.stringify({ role, lvl: 3, mgr: true, team: t })); openDeep("team", { team: "hiring" }); };
+  return <div className="card stack" style={{ gap: 8 }}>
+    <div className="cardh"><div><h3>{all.length} {all.length === 1 ? "team has" : "teams have"} no lead</h3><span className="small mute">A lead takes overhead off the team, keeps morale up and tells you who the team needs. Suggestions from each team's director (or the CEO).</span></div></div>
+    {xs.map((x) => <div key={x.team.id} className="row between small" style={{ gap: 10, padding: "6px 0", borderTop: "1px solid var(--line)", flexWrap: "nowrap" }}>
+      <div style={{ minWidth: 0 }}><b>{x.team.name}</b> <span className="mute">· {x.team.members.length} people</span>
+        <span className="tiny mute"> · {x.by ? `${x.by.name.split(" ")[0]} suggests: ` : "Suggestion: "}{x.pick ? `${x.pick.name} (leadership ${Math.round(x.pick.lead ?? 0)}, ${titleOf(x.pick)})` : x.near ? `nobody is ready; closest is ${x.near.name} (leadership ${Math.round(x.near.lead ?? 0)} of ${x.need} needed${x.near.level < 2 ? ", and Senior level" : ""}). Hire a lead.` : "hire a lead."}</span></div>
+      <div className="row" style={{ gap: 6, flex: "0 0 auto" }}>{x.pick && <button className="btn primary sm" onClick={() => dispatch({ t: "toManagement", id: x.pick!.id })}>Make {x.pick.name.split(" ")[0]} lead</button>}
+        <button className="btn sm" onClick={() => hireLead(x.team.id, x.role)}>Hire a Team Lead</button></div>
+    </div>)}
+    {all.length > 4 && <button className="btn sm ghost" onClick={() => setMore(!more)}>{more ? "Show fewer" : `Show ${all.length - 4} more`}</button>}
+  </div>;
+}
+
+const SK_C = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)", "#f0a35e"], LEAD_C = "#f07fa8", JOB_C = "#e8e8e8";
+const SK5 = [...SKILLS, "Support"] as const, skOf = (p: { sk: number[]; care?: number }) => [...p.sk, p.care ?? 0];
+/** [M120] A team's people with their four skills as bars, leadership and morale; click a header to sort. */
+function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () => void }) {
+  const [k, setK] = useState<number | "lead" | "morale" | "name" | "job">("job"), [d, setD] = useState<1 | -1>(-1);
+  const ps = ids.map((id) => s.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
+  const val = (p: (typeof ps)[number]) => (k === "name" ? 0 : k === "lead" ? p.lead ?? 0 : k === "morale" ? p.morale : k === "job" ? craft(p).v : skOf(p)[k]);
+  const sg = d === -1 ? 1 : -1, rows = [...ps].sort((a, b) => (k === "name" ? a.name.localeCompare(b.name) * sg : (val(b) - val(a)) * sg));
+  const avg = [0, 1, 2, 3, 4].map((i) => ps.reduce((a, p) => a + skOf(p)[i], 0) / Math.max(1, ps.length));
+  const head = (key: typeof k, l: ReactNode, w?: number) => <th style={{ cursor: "pointer", width: w, whiteSpace: "nowrap", textAlign: "left" }} onClick={() => { if (k === key) setD(d === 1 ? -1 : 1); else { setK(key); setD(-1); } }}>{l}{k === key ? (d === -1 ? " ▼" : " ▲") : ""}</th>;
+  // the number first, in the bar's colour, then the bar: each value reads as its own column's
+  const bar = (v: number, c: string) => <div className="row" style={{ gap: 6, flexWrap: "nowrap", paddingRight: 14 }}><b className="num tiny" style={{ width: 20, textAlign: "right", color: c }}>{Math.round(v)}</b><div style={{ flex: 1, minWidth: 40, height: 7, background: "var(--line)", borderRadius: 4 }}><div style={{ width: `${Math.min(100, v)}%`, height: 7, borderRadius: 4, background: c }} /></div></div>;
+  return <div className="stack" style={{ gap: 10 }}>
+    <div className="row" style={{ gap: 14, flexWrap: "wrap" }}><span className="small mute">Team profile (average):</span>{SK5.map((l, i) => <div key={l} style={{ width: 140 }}><div className="tiny" style={{ color: SK_C[i] }}>{l}</div>{bar(avg[i], SK_C[i])}</div>)}</div>
+    <div style={{ maxHeight: 420, overflowY: "auto" }}>
+      <table className="tbl small" style={{ width: "100%" }}><thead><tr><th></th>{head("name", "Name")}{head("job", <span title="The skill their role is judged on: their role's mix (full-stack = 80% Code + 20% Design); Support for support staff">Job skill</span>, 96)}{SK5.map((l, i) => head(i, <span style={{ color: SK_C[i] }}>{l}</span>, 92))}{head("lead", <span style={{ color: LEAD_C }}>Leadership</span>, 100)}{head("morale", "Morale", 64)}</tr></thead>
+        <tbody>{rows.map((p) => <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => { close(); openPerson(p.id); }} title="Open their card">
+          <td><Av p={p} /></td><td style={{ maxWidth: 190, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}><b>{p.founder ? "You" : p.name}</b><div className="tiny mute" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{p.founder ? "Founder" : titleOf(p)}</div></td>
+          <td title={craft(p).mix ?? craft(p).k}>{bar(craft(p).v, JOB_C)}<div className="tiny dim" style={{ marginTop: -2 }}>{craft(p).k}</div></td>{skOf(p).map((v, i) => <td key={i}>{bar(v, SK_C[i])}</td>)}<td>{bar(p.lead ?? 0, LEAD_C)}</td>
+          <td className="num" style={{ paddingLeft: 10, color: p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : undefined }}>{Math.round(p.morale)}</td></tr>)}</tbody></table></div>
+    <p className="tiny dim" style={{ margin: 0 }}>Click a column to sort, a person to open their card.</p>
+  </div>;
+}
