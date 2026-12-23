@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.23.0](https://github.com/gbergara/stackforge/compare/v0.22.0...v0.23.0) (2026-12-23)
+
+### ✨ Features
+
+* **offices:** let the player name their offices (fixes [#75](https://github.com/gbergara/stackforge/issues/75)) ([e7e3a1a](https://github.com/gbergara/stackforge/commit/e7e3a1a613ac4d5147ca5fc529ad5af5aee29b39))
+* **offices:** O Coworking, Noia's real coworking space (fixes [#76](https://github.com/gbergara/stackforge/issues/76)) ([2b7e49c](https://github.com/gbergara/stackforge/commit/2b7e49c8ec4e2aae66ce3edc680277884cb28f6a))
+
 ## [0.22.0](https://github.com/gbergara/stackforge/compare/v0.21.1...v0.22.0) (2026-12-23)
 
 ### ✨ Features
