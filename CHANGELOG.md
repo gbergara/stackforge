@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.27.2](https://github.com/gbergara/stackforge/compare/v0.27.1...v0.27.2) (2026-12-23)
+
+### 🐛 Fixes
+
+* **company:** show that you file your own returns and your chance of a mistake (fixes [#84](https://github.com/gbergara/stackforge/issues/84)) ([e1de807](https://github.com/gbergara/stackforge/commit/e1de8078f09432d96497a3a1bd7b0b27f81e998f))
+* **tax:** move 2024 tax bands and fees to other years with wage growth (fixes [#83](https://github.com/gbergara/stackforge/issues/83)) ([1c63e3f](https://github.com/gbergara/stackforge/commit/1c63e3f36f07ca4d5f65a9a9215481c94615d9c9))
+
 ## [0.27.1](https://github.com/gbergara/stackforge/compare/v0.27.0...v0.27.1) (2026-12-23)
 
 ### 🐛 Fixes
