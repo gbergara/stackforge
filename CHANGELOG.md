@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.67.1](https://github.com/gbergara/stackforge/compare/v0.67.0...v0.67.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **i18n:** office kind and condition, product categories and office words are translated (fixes [#145](https://github.com/gbergara/stackforge/issues/145)) ([b54784a](https://github.com/gbergara/stackforge/commit/b54784a570319a0596603b4fd875e314732e4a79))
+
 ## [0.67.0](https://github.com/gbergara/stackforge/compare/v0.66.0...v0.67.0) (2026-12-24)
 
 ### ✨ Features
