@@ -850,7 +850,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
 function Grow({ s, p }: { s: GameState; p: Person }) {
   const [sk, setSk] = useState(() => {
     const r = craft(p);
-    return Math.max(0, ["Code", "Design", "Ops", "Sales", "Support"].indexOf(r.k.split(" & ")[0]));
+    return Math.max(0, ["Programming", "Design", "Operations", "Sales", "Customer service"].indexOf(r.k.split(" & ")[0]));
   });
   const mine = craft(p).v,
     mentor = s.people.find((x) => x.id === p.mentor),
@@ -861,7 +861,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
   const t = p.training && s.day <= p.training.until ? p.training : null,
     yr = year(s);
   const cost = (k: keyof typeof TRAINING) => Math.round((TRAINING[k].cost * (1 + Math.max(0, yr - 1998) * 0.02)) / 50) * 50;
-  const skName = [tr("Code"), tr("Design"), tr("Ops"), tr("Sales"), tr("Support")];
+  const skName = [tr("Programming"), tr("Design"), tr("Operations"), tr("Sales"), tr("Customer service")];
   return (
     <>
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>

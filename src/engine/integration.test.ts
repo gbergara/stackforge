@@ -1807,7 +1807,7 @@ describe("promotion bars follow the role", () => {
     >[0];
     const b = barFor(p, 2);
     expect(b.k).toBe("Full-stack skill");
-    expect(b.mix).toMatch(/80% Code .* \+ 20% Design/);
+    expect(b.mix).toMatch(/80% Programming .* \+ 20% Design/);
     expect(b.v).toBeCloseTo(0.8 * 13 + 0.2 * 9, 5);
   });
 });

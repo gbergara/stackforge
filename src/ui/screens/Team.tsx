@@ -2886,8 +2886,12 @@ function TopPerformers({ s }: { s: GameState }) {
                   <div className="tiny mute">{tr("Top {{v0}}%", { v0: Math.max(1, Math.round((1 - x.pct) * 100)) })}</div>
                   <Bar v={x.pct * 100} c="var(--good)" />
                 </div>
-                <div className="row tiny" style={{ gap: 8, flexWrap: "nowrap" }} title={tr("Skills: Code, Design, Ops, Sales, Support")}>
-                  {(["Code", "Design", "Ops", "Sales", "Support"] as const).map((l, i) => (
+                <div
+                  className="row tiny"
+                  style={{ gap: 8, flexWrap: "nowrap" }}
+                  title={tr("Skills: Programming, Design, Operations, Sales, Customer service")}
+                >
+                  {(["Programming", "Design", "Operations", "Sales", "Customer service"] as const).map((l, i) => (
                     <span key={l}>
                       {tr(l)} <b className="num">{Math.round([...x.p.sk, x.p.care ?? 0][i])}</b>
                     </span>

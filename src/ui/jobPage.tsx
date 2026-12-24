@@ -184,7 +184,7 @@ export function JobPage({ s }: { s: GameState }) {
               <Bar v={Math.min(100, (100 * n.have) / JOB_NEED[l])} c={n.have >= JOB_NEED[l] ? "var(--good)" : "var(--info)"} />
             </span>
             <span className="num tiny" style={{ width: 150, textAlign: "right" }}>
-              {l === lvl ? tr("you are here") : tr("{{skill}} {{need}}", { skill: TRACK_SKILLS[track], need: JOB_NEED[l] })}
+              {l === lvl ? tr("you are here") : tr("{{skill}} {{need}}", { skill: tx(TRACK_SKILLS[track]), need: JOB_NEED[l] })}
             </span>
           </div>
         ))}

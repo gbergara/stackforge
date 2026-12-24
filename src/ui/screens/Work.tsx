@@ -820,20 +820,40 @@ export function MyJob({ s }: { s: GameState }) {
                 {roleLabel(e)} at {e.client} <WorkPlace s={s} remote={e.remote} city={e.city} />
               </h3>
               <p className="mute small">
-                {tr("{{v0}}, {{v1}} months in. {{v2}} {{v3}}: {{v4}} No freelancing while employed.", {
-                  v0: salaryStr(e.salary, s),
-                  v1: Math.round((s.day - e.since) / 30),
-                  v2: e.intern ? tr("Internship review") : tr("Next review"),
-                  v3: s.day < e.raiseAt ? tr("in {{v0}} days", { v0: e.raiseAt - s.day }) : "soon",
-                  v4: (() => {
-                    const n = nextStep(s);
-                    return n.top
-                      ? "top of the ladder."
+                {(() => {
+                  // whole sentences, so each language can word them its own way
+                  const months = Math.round((s.day - e.since) / 30),
+                    n = nextStep(s),
+                    days = e.raiseAt - s.day,
+                    when =
+                      days > 0
+                        ? e.intern
+                          ? tr("Internship review in {{days}} days", { days })
+                          : tr("Next review in {{days}} days", { days })
+                        : e.intern
+                          ? tr("Internship review soon")
+                          : tr("Next review soon"),
+                    step = n.top
+                      ? tr("You're at the top of the ladder.")
                       : Math.round(n.have) >= n.need
-                        ? `your ${n.skill} ${Math.round(n.have)} already meets the ${tx(n.title)} bar.`
-                        : `${tx(n.title)} needs ${n.skill} ${n.need} (you: ${Math.round(n.have)}).`;
-                  })(),
-                })}
+                        ? tr("Your {{skill}} {{have}} already meets the {{title}} bar.", {
+                            skill: tx(n.skill),
+                            have: Math.round(n.have),
+                            title: tx(n.title),
+                          })
+                        : tr("{{title}} needs {{skill}} {{need}} (you: {{have}}).", {
+                            title: tx(n.title),
+                            skill: tx(n.skill),
+                            need: n.need,
+                            have: Math.round(n.have),
+                          });
+                  return tr("{{pay}}, {{time}} in. {{when}}: {{step}} No freelancing while employed.", {
+                    pay: salaryStr(e.salary, s),
+                    time: months === 1 ? tr("1 month") : tr("{{count}} months", { count: months }),
+                    when,
+                    step,
+                  });
+                })()}
               </p>
             </div>
             <div className="row">
@@ -966,7 +986,11 @@ export function JobsForYou({ s }: { s: GameState }) {
                         })}
                       </div>
                     ) : null}
-                    <div className="dim tiny">bar: {o.intern ? tr("none, they train you") : `${TRACK_SKILLS[o.track ?? 0]} ${o.need}`}</div>
+                    <div className="dim tiny">
+                      {o.intern
+                        ? tr("bar: none, they train you")
+                        : tr("bar: {{skill}} {{need}}", { skill: tx(TRACK_SKILLS[o.track ?? 0]), need: o.need })}
+                    </div>
                   </td>
                   <td className="r num">
                     {fmt$(o.salary * 12)}

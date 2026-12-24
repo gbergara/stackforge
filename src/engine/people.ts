@@ -71,15 +71,15 @@ export const core = (p: { sk: Sk }) => Math.max(...p.sk);
 export function craftOf(role: string, sk: Sk, care = 0): { k: string; v: number; mix?: string } {
   const r = roleOf(role as never);
   if (r.d === "support") return { k: "Support", v: care };
-  if (r.d === "founder") return { k: ["Code", "Design", "Ops", "Sales"][sk.indexOf(Math.max(...sk))], v: Math.max(...sk) };
+  if (r.d === "founder") return { k: ["Programming", "Design", "Operations", "Sales"][sk.indexOf(Math.max(...sk))], v: Math.max(...sk) };
   const w = r.w,
     tot = w.reduce((a, x) => a + x, 0) || 1,
     v = sk.reduce((a, x, i) => a + x * w[i], 0) / tot;
   const parts = w.map((x, i) => [x / tot, i] as const).filter(([x]) => x > 0.001);
-  if (parts.length === 1) return { k: ["Code", "Design", "Ops", "Sales"][parts[0][1]], v };
+  if (parts.length === 1) return { k: ["Programming", "Design", "Operations", "Sales"][parts[0][1]], v };
   const mix = parts
     .sort((a, b) => b[0] - a[0])
-    .map(([x, i]) => `${Math.round(x * 100)}% ${["Code", "Design", "Ops", "Sales"][i]} ${Math.round(sk[i])}`)
+    .map(([x, i]) => `${Math.round(x * 100)}% ${["Programming", "Design", "Operations", "Sales"][i]} ${Math.round(sk[i])}`)
     .join(" + ");
   return { k: `${r.l.replace(/ (dev|engineer|specialist)$/i, "")} skill`, v, mix };
 }
@@ -330,7 +330,7 @@ export function learnTick(s: GameState) {
         "good",
         `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`,
         feedMsg("{{v0}} is now {{v1}}{{v2}}.", {
-          v0: ["Code", "Design", "Ops", "Sales", "Support"][t.sk],
+          v0: ["Programming", "Design", "Operations", "Sales", "Customer service"][t.sk],
           v1: Math.round(t.sk === 4 ? (p.care ?? 0) : p.sk[t.sk]),
           v2: t.tech ? `; ${t.tech} ${Math.round(p.tp[t.tech] ?? 0)}` : "",
         }),

@@ -751,7 +751,7 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
                 "job",
                 <span
                   title={tr(
-                    "The skill their role is judged on: their role's mix (full-stack = 80% Code + 20% Design); Support for support staff",
+                    "The skill their role is judged on: their role's mix (full-stack = 80% Programming + 20% Design); Customer service for support staff",
                   )}
                 >
                   {tr("Job skill")}

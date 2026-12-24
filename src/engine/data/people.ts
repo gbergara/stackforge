@@ -92,7 +92,7 @@ export const TASK_W: Record<TaskKind, [number, number, number, number]> = {
   Refactor: [1, 0, 0, 0],
   Run: [0.1, 0, 0.9, 0],
 };
-export const SKILLS = ["Code", "Design", "Ops", "Sales"] as const;
+export const SKILLS = ["Programming", "Design", "Operations", "Sales"] as const;
 
 export const LV = ["Junior", "Regular", "Senior", "Staff", "Principal", "Distinguished"];
 export const MG = ["", "", "", "Team Lead", "Manager", "Director"];
@@ -218,7 +218,7 @@ export const JOB_W: [number, number, number, number][] = [
   [0.3, 0, 0.7, 0],
 ];
 /** [#131] the skill each job family is judged on: the four core skills, then reliability, security, database */
-export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Database"] as const;
+export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Databases"] as const;
 /** [#131] a person's level in a family's skill */
 export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: number }, track: number) =>
   track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
