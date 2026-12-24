@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.63.0](https://github.com/gbergara/stackforge/compare/v0.62.1...v0.63.0) (2026-12-24)
+
+### ✨ Features
+
+* **roles:** a role map and a pace table where specialists beat generalists (fixes [#132](https://github.com/gbergara/stackforge/issues/132)) ([ef02dea](https://github.com/gbergara/stackforge/commit/ef02dea32887b2e278ab6c5c5ac9dc8b66c9c6e8))
+
+### 🐛 Fixes
+
+* **offices:** a new hire never gets a desk that is full or let to a tenant (fixes [#136](https://github.com/gbergara/stackforge/issues/136)) ([d7ade8c](https://github.com/gbergara/stackforge/commit/d7ade8c8882c27d4a37a6d42f531fbc69259d182))
+
 ## [0.62.1](https://github.com/gbergara/stackforge/compare/v0.62.0...v0.62.1) (2026-12-24)
 
 ### 🐛 Fixes
