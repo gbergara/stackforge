@@ -192,6 +192,12 @@ const dumps: string[] = [];
 for (const seed of seeds) {
   R = seed * 7919;
   const s: GameState = FRESH ? newGame(seed, process.env.CITY) : veteran(newGame(seed, process.env.CITY));
+  // [bot] a player takes more space only when the desks run short (or now and then, to keep leasing tested)
+  const needDesks = () => {
+    const cap = s.offices.reduce((a, o) => a + officeCap(s, o), 0),
+      used = s.offices.reduce((a, o) => a + desksUsed(s, o), 0);
+    return !s.offices.length || cap - used < 3 || rnd() < 0.03;
+  };
   if (!FRESH) {
     s.savings += 3000;
     registerNow(s, "Monkey", "llc");
@@ -214,7 +220,10 @@ for (const seed of seeds) {
   const counts: Record<string, number> = {};
   for (let d = 0; d < years * 365; d++) {
     const A: (() => unknown)[] = [
-      () => act(s, { t: "newTeam", name: pick(["Finance", "People", "Growth", "Support", "Platform", "Core"])! }),
+      // a new team once the others average three people or more (or now and then, to keep it tested)
+      () =>
+        (s.people.length >= 3 * s.teams.length || rnd() < 0.05) &&
+        act(s, { t: "newTeam", name: pick(["Finance", "People", "Growth", "Support", "Platform", "Core"])! }),
       () => {
         const t = pick(s.teams.slice(1));
         if (t) act(s, { t: "deleteTeam", id: t.id });
@@ -310,7 +319,7 @@ for (const seed of seeds) {
       },
       () => {
         const l = pick(s.officeMarket.filter((x) => x.via));
-        if (l) act(s, { t: "leaseOffice", id: l.id });
+        if (l && needDesks()) act(s, { t: "leaseOffice", id: l.id });
       },
       // [M123] employment: entities, EOR plans, contract changes
       () => act(s, { t: "openEntity", cc: pick(["DE", "PL", "FR", "US", "PT", "RO"])! }),
@@ -396,10 +405,13 @@ for (const seed of seeds) {
       },
       () => {
         const l = pick(s.officeMarket ?? []);
-        if (l) act(s, { t: rnd() < 0.6 ? "leaseOffice" : "buyOffice", id: l.id, desks: 6 } as never);
+        if (l && needDesks()) act(s, { t: rnd() < 0.6 ? "leaseOffice" : "buyOffice", id: l.id, desks: 6 } as never);
       },
       () => {
-        const o = pick(s.offices.filter((x) => x.id !== s.hq));
+        // like a player: give up an office nobody sits in before one people use
+        const rest = s.offices.filter((x) => x.id !== s.hq),
+          empty = rest.filter((x) => !desksUsed(s, x));
+        const o = pick(empty.length ? empty : rest);
         if (o) act(s, { t: "leaveOffice", id: o.id });
       },
       () => {
@@ -581,8 +593,8 @@ for (const seed of seeds) {
       () => act(s, { t: "prospect" }),
       () => act(s, { t: "register", name: "Fresh Co", form: pick(["sole", "llc"] as const)! }),
       () => act(s, { t: "bank" }),
-      () => act(s, { t: "cowork" }),
-      () => act(s, { t: "office" }),
+      () => needDesks() && act(s, { t: "cowork" }),
+      () => needDesks() && act(s, { t: "office" }),
       () => act(s, { t: pick(["acceptJob", "counterJob", "declineJob", "quitJob"] as const)! }),
       () => {
         const o = pick(s.jobBoard ?? []);
