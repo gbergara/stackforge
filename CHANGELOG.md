@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.45.0](https://github.com/gbergara/stackforge/compare/v0.44.0...v0.45.0) (2026-12-24)
+
+### ✨ Features
+
+* **funding:** a board of directors after a priced round (fixes [#27](https://github.com/gbergara/stackforge/issues/27)) ([b4174c3](https://github.com/gbergara/stackforge/commit/b4174c3d0389bd2fd2ed51b6271dd31d47f518a7))
+
 ## [0.44.0](https://github.com/gbergara/stackforge/compare/v0.43.0...v0.44.0) (2026-12-24)
 
 ### ✨ Features
