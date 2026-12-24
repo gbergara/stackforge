@@ -24,7 +24,7 @@ import { MEGAS } from "../../engine/data/megacorps";
 import { CATS } from "../../engine/data/categories";
 import { Bar, Chart, Kpi, Pill, Seg, CardModal, Tabs, useDeepTab, type Props } from "../kit";
 import { Acquire } from "./Acquire";
-import { Flag } from "../face";
+import { Flag, Flags } from "../face";
 import { CNAME } from "../../engine/data/people";
 
 type Metric = "rev" | "heads" | "products" | "users" | "value" | "growth";
@@ -574,6 +574,11 @@ function FirmCard({ s, x, rows, close }: { s: GameState; x: RankRow; rows: RankR
           {x.me && <Pill k="good">{tr("You")}</Pill>}
           {mg && <Pill k="info">giant</Pill>}
         </div>
+        {(x.offices?.length ?? 0) > 1 && (
+          <p className="small">
+            {tr("Offices in {{n}} countries", { n: x.offices!.length })}: <Flags list={x.offices!} max={12} />
+          </p>
+        )}
         {mg && <p className="small">{mg.what}.</p>}
         {kids.length > 0 && (
           <p className="small">

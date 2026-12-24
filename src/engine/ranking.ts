@@ -1,4 +1,6 @@
 import { feedMsg } from "../i18n/messages";
+import { officesOf } from "./expansion";
+import { rivalOffices } from "./founders";
 import { numLoc } from "./core";
 // [M111, M112] The world's software companies, your rank among them, and your company's stage.
 // Industry size: software + IT services worldwide by year (Gartner IT spending; OECD IT Outlook).
@@ -52,6 +54,8 @@ export interface RankRow {
   rival?: string;
   mega?: string;
   synth?: boolean;
+  /** [#123] countries with an office, home first */
+  offices?: string[];
 }
 
 /** The world software and IT-services industry, € billions a year (Gartner IT spending: software + IT services;
@@ -304,7 +308,7 @@ export function growth3(s: GameState) {
     then = m.slice(-12 * (n + 1), -12 * n).reduce((a, x) => a + x.rev, 0);
   return then > 0 ? Math.pow(now / then, 1 / n) - 1 : 0;
 }
-const rivalRev = (x: NonNullable<GameState["rivals"]>[number]) =>
+export const rivalRev = (x: NonNullable<GameState["rivals"]>[number]) =>
   x.users * x.price * (x.model === "ads" ? 1 : x.model === "once" ? 0.08 * 0.15 : x.model === "freemium" ? 0.03 : 0.05) * 12;
 
 /** The league table: giants, large firms, independent market rivals and you, each with a world rank. */
@@ -331,6 +335,7 @@ export function ranking(s: GameState): RankRow[] {
       value: valueOf(s, rev, g),
       growth: g,
       mega: m.what,
+      offices: officesOf(m.cc, megaTrend(m, yf - 1), y),
     });
   }
   for (const f of s.world?.firms ?? [])
@@ -349,6 +354,7 @@ export function ranking(s: GameState): RankRow[] {
         users: Math.round(f.rev / 40),
         value: valueOf(s, f.rev, g),
         growth: g,
+        offices: officesOf(f.cc, f.hist?.[0] ?? f.rev, y),
       });
     }
   for (const x of (s.rivals ?? []).filter((v) => v.gone == null && !v.parent)) {
@@ -359,7 +365,7 @@ export function ranking(s: GameState): RankRow[] {
       id: x.id,
       rank: 0,
       name: x.name,
-      cc: "",
+      cc: x.founder?.cc ?? "",
       city: "",
       founded: year(s, x.since),
       rev,
@@ -369,6 +375,7 @@ export function ranking(s: GameState): RankRow[] {
       value: valueOf(s, rev, g),
       growth: g,
       rival: CATS[x.cat].l,
+      offices: rivalOffices(s, x),
     });
   }
   if (s.company) {
@@ -388,6 +395,7 @@ export function ranking(s: GameState): RankRow[] {
       value: valueOf(s, ttm, growth),
       growth,
       me: true,
+      offices: [...new Set(s.offices.map((o) => cityById(o.city).cc))],
     });
   }
   rows.sort((a, b) => b.rev - a.rev);

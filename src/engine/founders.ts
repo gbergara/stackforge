@@ -24,6 +24,17 @@ import { NAMES, fullName } from "./data/people";
 import { refPrice } from "./products";
 import { saleValue } from "./sunset";
 import { rivalsIn, type Rival } from "./rivals";
+import { officesOf, originFor } from "./expansion";
+import { rivalRev } from "./ranking";
+
+/** [#123] The countries where a rival has offices: home first; from its users a year ago (Uppsala: step by step). */
+export function rivalOffices(s: GameState, x: Rival): string[] {
+  const cc = x.founder?.cc;
+  if (!cc) return [];
+  const h = x.hist ?? [],
+    old = h.find((e) => e[0] >= s.day - 365)?.[1] ?? x.users;
+  return officesOf(cc, rivalRev({ ...x, users: old }), year(s));
+}
 
 export type Style = "prospector" | "analyzer" | "defender" | "reactor";
 export const STYLES: Style[] = ["prospector", "analyzer", "defender", "reactor"];
@@ -64,10 +75,11 @@ export interface Suit {
 const infl = (s: GameState) => Math.pow(1.025, year(s) - 1998);
 const round = (v: number, to = 1000) => Math.round(v / to) * to;
 
-/** A founder for a rival: mostly from the country you compete in, some from the US. */
+/** [#123] A founder for a rival: from the company's home country, drawn by gravity from the market where you compete. */
 export function makeFounder(s: GameState, r = rng(s)): Founder {
   const cc0 = s.company ? hqCountry(s) : (s.people.find((p) => p.founder)?.cc ?? "ES");
-  const cc = r.chance(0.7) && NAMES[cc0] ? cc0 : NAMES.US ? "US" : "ES";
+  const o = originFor(cc0, year(s), r.next()),
+    cc = NAMES[o] ? o : cc0 in NAMES ? cc0 : "ES";
   const [first, last] = NAMES[cc];
   return { name: fullName(cc, r.pick(first), r.pick(last)), cc, style: r.pick(STYLES) };
 }
@@ -226,7 +238,9 @@ export function poacher(s: GameState, r: ReturnType<typeof rng>): Rival | null {
   const cats = new Set(s.products.filter((p) => p.stage !== "dev").map((p) => p.cat));
   const list = [...cats].flatMap((c) => rivalsIn(s, c));
   if (!list.length) return null;
-  const w = list.map((x) => (founderOf(s, x).style === "prospector" ? 3 : 1)),
+  // [#123] a rival with an office in your country recruits there; one without recruits from abroad, less often
+  const here = s.company ? hqCountry(s) : "";
+  const w = list.map((x) => (founderOf(s, x).style === "prospector" ? 3 : 1) * (rivalOffices(s, x).includes(here) ? 1 : 0.3)),
     tot = w.reduce((a, b) => a + b, 0);
   let u = r.range(0, tot);
   for (let i = 0; i < list.length; i++) if ((u -= w[i]) <= 0) return list[i];

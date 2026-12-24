@@ -1009,6 +1009,26 @@ export const DOCS: Doc[] = [
     live: (s) => `${(s.rivals ?? []).filter((x) => x.gone == null).length} rivals active`,
   },
   {
+    id: "expansion",
+    grp: "Products",
+    name: "Where companies come from and where they have offices",
+    drives: "Rivals' home countries, their offices abroad and the world ranking's offices; who can poach you locally (#123)",
+    f: "pull of market m from country c: A = GDP_m ÷ distance^0.9 (great-circle between capitals; within a country 0.67·√(area/π))\na rival in your market comes from country c with probability ∝ A(your country → c)\na company from c with revenue R has an office in m when R × A(c → m) ÷ (10 × A(c → c)) ≥ €1M a year (1998 money, +2.5%/yr): markets are entered in order of pull, bigger firms reach further\nexpansion follows revenue a year ago (step by step)\na rival without an office in your country poaches 70% less often",
+    ref: "Tinbergen, J. (1962). Shaping the World Economy. Disdier, A.-C. & Head, K. (2008). The Puzzling Persistence of the Distance Effect on Bilateral Trade. Review of Economics and Statistics 90(1). Head, K. & Mayer, T. (2002). Illusory Border Effects: Distance Mismeasurement Inflates Estimates of Home Bias in Trade. CEPII WP 2002-01. Anderson, J. E. & van Wincoop, E. (2003). Gravity with Gravitas. American Economic Review 93(1). McCallum, J. (1995). National Borders Matter. AER 85(3). Melitz, M. J. (2003). The Impact of Trade on Intra-Industry Reallocations. Econometrica 71(6). Eaton, J., Kortum, S. & Kramarz, F. (2011). An Anatomy of International Trade: Evidence from French Firms. Econometrica 79(5). Johanson, J. & Vahlne, J.-E. (1977). The Internationalization Process of the Firm. Journal of International Business Studies 8(1). Data: World Bank, GDP (NY.GDP.MKTP.CD), land area (AG.LND.TOTL.K2), capitals' coordinates.",
+    p: [
+      ["distance elasticity θ", "0.9"],
+      ["border effect", "10×"],
+      ["office cost", "€1M/yr (1998)"],
+    ],
+    links: [
+      ["Disdier & Head (2008)", "https://doi.org/10.1162/rest.90.1.37"],
+      ["Anderson & van Wincoop (2003)", "https://doi.org/10.1257/000282803321455214"],
+      ["Eaton, Kortum & Kramarz (2011)", "https://doi.org/10.3982/ECTA8318"],
+      ["Johanson & Vahlne (1977)", "https://doi.org/10.1057/palgrave.jibs.8490676"],
+      ["World Bank country API", "https://api.worldbank.org/v2/country?format=json"],
+    ],
+  },
+  {
     id: "founders",
     grp: "Products",
     name: "Rival founders and their strategies",

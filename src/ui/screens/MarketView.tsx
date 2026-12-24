@@ -16,8 +16,8 @@ import { roleOf } from "../../engine/data/people";
 import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/categories";
 import { refPrice } from "../../engine/products";
 import { Chart, Pill } from "../kit";
-import { Flag } from "../face";
-import { costsCap, styleLabels, styleWhat } from "../../engine/founders";
+import { Flag, Flags } from "../face";
+import { costsCap, rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
 
 const rough = (x: number) =>
   x > 0.6
@@ -123,6 +123,13 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                       {rv?.founder && (
                         <div className="tiny faded" title={styleWhat()[rv.founder.style]}>
                           <Flag cc={rv.founder.cc} /> {rv.founder.name} · {styleLabels()[rv.founder.style]}
+                          {rivalOffices(s, rv).length > 1 && (
+                            <>
+                              {" · "}
+                              {tr("offices in {{n}} countries", { n: rivalOffices(s, rv).length })}{" "}
+                              <Flags list={rivalOffices(s, rv)} max={5} />
+                            </>
+                          )}
                         </div>
                       )}
                     </td>

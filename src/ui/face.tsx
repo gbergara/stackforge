@@ -1,5 +1,6 @@
 // Cartoon faces and flags, ported from the prototype. Looks come from a hash of the name, so they never change.
 import { fnv } from "../engine/rng";
+import { tr } from "../i18n";
 import { CNAME, FEMALE } from "../engine/data/people";
 
 const SKIN = ["#ffdcb8", "#f3c48c", "#e0ac69", "#c68642", "#8d5524", "#5e3b22"],
@@ -70,3 +71,21 @@ export const Flag = ({ cc }: { cc?: string }) =>
 
 /** Open anyone's card from anywhere. */
 export const openPerson = (id: string) => dispatchEvent(new CustomEvent("sf:person", { detail: id }));
+
+/** [#123] A company's office countries as flags, the first few shown and the rest counted; every name in the label. */
+export function Flags({ list, max = 8 }: { list: string[]; max?: number }) {
+  if (!list.length) return null;
+  const names = list.map((cc) => CNAME[cc] || cc).join(", ");
+  return (
+    <span className="flags" title={names}>
+      <span className="sr-only">{tr("Offices in {{n}} countries: {{names}}", { n: list.length, names })}</span>
+      <span aria-hidden="true">
+        {list
+          .slice(0, max)
+          .map((cc) => emoji(cc))
+          .join(" ")}
+        {list.length > max ? ` +${list.length - max}` : ""}
+      </span>
+    </span>
+  );
+}

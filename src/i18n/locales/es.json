@@ -5684,5 +5684,8 @@
  "You lost the case against {{rival}}": "Has perdido el juicio contra {{rival}}",
  "The court found for them: {{v0}} in damages and {{v1}} of their costs.": "El juzgado les da la razón: {{v0}} en daños y {{v1}} de sus costas.",
  "You won the case against {{rival}}": "Has ganado el juicio contra {{rival}}",
- "The court dismissed the claim, and {{rival}} pays {{v0}} of your costs.": "El juzgado desestima la demanda y {{rival}} paga {{v0}} de tus costas."
+ "The court dismissed the claim, and {{rival}} pays {{v0}} of your costs.": "El juzgado desestima la demanda y {{rival}} paga {{v0}} de tus costas.",
+ "Offices in {{n}} countries: {{names}}": "Oficinas en {{n}} países: {{names}}",
+ "offices in {{n}} countries": "oficinas en {{n}} países",
+ "Offices in {{n}} countries": "Oficinas en {{n}} países"
 }
