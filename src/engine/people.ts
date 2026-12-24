@@ -211,6 +211,12 @@ export function fatigueTick(s: GameState, r: import("./rng").Rng) {
 export function careStart(role: string, level: number, sales: number) {
   return Math.round(role === "support" ? 25 + level * 12 : 4 + sales * 0.25);
 }
+/** [#129] Starting reliability skill: ops engineers come with it (more with seniority); developers have a little from
+ *  their ops skill; others none. Learned on the job like support skill (exponential learning curve, [M25]). */
+export function relStart(role: string, level: number, ops: number) {
+  const d = roleOf(role as never)?.d;
+  return Math.round(d === "ops" ? 20 + level * 10 : d === "eng" || d === "qa" || d === "founder" ? 0.2 * ops : 0);
+}
 export function activityW(a: Activity): Sk {
   if (a.w) return a.w;
   if (a.task) return TASK_W[a.task];
@@ -356,6 +362,12 @@ export function learnTick(s: GameState) {
       (p.care ?? 0) +
         (r * (supporting + (p.activities.some((a) => a.target?.kind === "contract") ? 0.02 : 0)) * (100 - (p.care ?? 0))) / 100,
     );
+    // [#129] reliability skill: fast while doing reliability work, half as fast from running servers
+    const reliable = p.activities.reduce(
+      (a, x) => a + (x.detail?.kind === "sre" ? x.share : x.detail?.kind === "ops" ? x.share / 2 : 0),
+      0,
+    );
+    if (reliable > 0) p.rel = Math.min(100, (p.rel ?? 0) + (r * reliable * (100 - (p.rel ?? 0))) / 100);
     if (gl > 0) {
       const e = (p.gains["Leading people"] = p.gains["Leading people"] || [0, 0, 0, 0]);
       e[3] += 0;

@@ -186,6 +186,8 @@ export interface Person {
   counter?: number;
   /** customer support skill, 0–100: grows by answering customers [M67] */
   care?: number;
+  /** [#129] reliability (SRE) skill, 0–100: learned by keeping products running and making them more reliable */
+  rel?: number;
   /** work record since the last promotion: output by kind of work, plus counters */
   rec: Record<string, number>;
   recSince: number;
@@ -230,7 +232,7 @@ export interface Team {
   /** by workload: share of time always kept for products, however many client deadlines there are (0–0.7) */
   keep?: number;
 }
-export type Duty = "build" | "support" | "growth" | "ops" | "clients" | "finance" | "people" | "legal";
+export type Duty = "build" | "support" | "growth" | "ops" | "sre" | "clients" | "finance" | "people" | "legal";
 
 export interface Task {
   id: string;
@@ -330,7 +332,9 @@ export interface Product {
   slaMiss?: number /** ops effort averaged over working days */;
   opsAvg?: number;
   /** today's go-to-market effort (person-days, skill-weighted) */
-  gtm: { marketing: number; sales: number; support: number; ops: number };
+  gtm: { marketing: number; sales: number; support: number; ops: number; sre?: number };
+  /** [#129] reliability engineering effort, averaged over working days */
+  sreAvg?: number;
   /** what the go-to-market effort does today, for display */
   fx: {
     p: number;

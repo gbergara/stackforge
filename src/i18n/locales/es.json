@@ -5960,5 +5960,13 @@
  "Tech": "Tecnología",
  "Security": "Seguridad",
  "Sales & marketing": "Ventas y marketing",
- "Nothing to show until it's in beta: no users, no incidents, no data to protect yet.": "Nada que mostrar hasta la beta: aún no hay usuarios, ni incidencias, ni datos que proteger."
+ "Nothing to show until it's in beta: no users, no incidents, no data to protect yet.": "Nada que mostrar hasta la beta: aún no hay usuarios, ni incidencias, ni datos que proteger.",
+ "Reliability (SRE): grows by keeping products running and making them reliable; sets the pace of SRE work": "Fiabilidad (SRE): crece manteniendo los productos en marcha y haciéndolos fiables; marca el ritmo del trabajo de SRE",
+ "SRE maturity {{v0}}%: about {{v1}}% of releases cause trouble (DORA: about half with no reliability engineering, 7.5% at the best). Doing SRE work: {{v2}}. An SRE team (Team → duties) does it on every live product.": "Madurez de SRE {{v0}}%: alrededor del {{v1}}% de los lanzamientos dan problemas (DORA: cerca de la mitad sin ingeniería de fiabilidad, el 7,5% en los mejores). Haciendo trabajo de SRE: {{v2}}. Un equipo de SRE (Equipo → funciones) lo hace en todos los productos en marcha.",
+ "nobody": "nadie",
+ "Reliability (SRE): the pace of reliability work; grows by doing it": "Fiabilidad (SRE): el ritmo del trabajo de fiabilidad; crece haciéndolo",
+ "Reliability engineering": "Ingeniería de fiabilidad",
+ "Reliability engineering: {{product}}": "Ingeniería de fiabilidad: {{product}}",
+ "Reliability engineering: fewer failed releases, every live product": "Ingeniería de fiabilidad: menos lanzamientos fallidos, en todos los productos en marcha",
+ "SRE": "SRE"
 }

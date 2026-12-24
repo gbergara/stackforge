@@ -108,7 +108,7 @@ export function createProduct(
     ratingNow: 0,
     uptime: 1,
     outageDays: 0,
-    gtm: { marketing: 0, sales: 0, support: 0, ops: 0 },
+    gtm: { marketing: 0, sales: 0, support: 0, ops: 0, sre: 0 },
     fx: { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 },
     hostBase: Math.max(150, cost * 120),
     bugsFixed: 0,

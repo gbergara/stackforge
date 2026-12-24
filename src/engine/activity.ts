@@ -1,7 +1,7 @@
 import { t as translate, tr } from "../i18n/core";
 import type { Activity, TaskKind } from "./types";
 
-export type ProductWork = "sales" | "marketing" | "support" | "ops" | "bugs" | "refactor";
+export type ProductWork = "sales" | "marketing" | "support" | "ops" | "sre" | "bugs" | "refactor";
 export type TaskContext = { client: string } | { product: string; feature?: string } | { product: string; migration: string };
 
 export type ActivityDetail =
@@ -29,6 +29,8 @@ function format(detail: ActivityDetail, t: typeof tr, compact = false): string {
       return compact ? t("Support") : t("Support: {{product}}", d);
     case "ops":
       return compact ? t("Operations") : t("Operations: {{product}}", d);
+    case "sre":
+      return compact ? t("Reliability engineering") : t("Reliability engineering: {{product}}", d);
     case "bugs":
       return compact ? t("Fixing bugs") : t("Fixing bugs: {{product}}", d);
     case "refactor":

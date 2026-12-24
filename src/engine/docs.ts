@@ -782,6 +782,27 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "sre",
+    grp: "Products",
+    name: "SRE: reliability skill, SRE teams and failed releases",
+    drives: "Team → duties → SRE; Products → Reliability (SRE maturity); the person card's Reliability skill (#129)",
+    f: "reliability skill at hire: ops 20 + 10 × level; developers, QA and founders 0.2 × ops skill; others 0\nlearning: the exponential learning curve of [M25], at the full rate while doing SRE work and half while running servers\nSRE work runs at rate(reliability skill): a developer at 8 works at 0.38 of the base pace, an ops engineer at 40 at 0.70\nan SRE team (duty SRE) does SRE work on every product it covers; a spent error budget sends developers to it too\nSRE maturity m = SRE effort (averaged over working days) ÷ the on-call need of the product, ≤ 1\nchange failure rate = 53% − (53% − 7.5%) × m; a release's extra incident risk = 0.5 × CFR ÷ 53% (was a flat +50%)",
+    ref: "Forsgren, N., Humble, J. & Kim, G. (2018). Accelerate: The Science of Lean Software and DevOps. IT Revolution; DORA, Accelerate State of DevOps Report 2018 and 2019 (change failure rate: low performers 46–60%, elite 0–15%). Beyer, B. et al. (2016). Site Reliability Engineering, O'Reilly. Skelton, M. & Pais, M. (2019). Team Topologies (SRE as a team of its own or within a platform).",
+    p: [
+      ["change failure, no SRE", "53%"],
+      ["change failure, mature SRE", "7.5%"],
+    ],
+    links: [
+      ["DORA research", "https://dora.dev/research/"],
+      ["Site Reliability Engineering (book)", "https://sre.google/sre-book/table-of-contents/"],
+    ],
+    live: (s) =>
+      s.products
+        .filter((p) => p.stage !== "dev")
+        .map((p) => `${p.name}: SRE ${Math.round(Math.min(1, (p.sreAvg ?? 0) / (0.2 + 0.15 * Math.log10(1 + p.users / 2000))) * 100)}%`)
+        .join(" · ") || "no live products",
+  },
+  {
     id: "ebpolicy",
     grp: "Products",
     name: "Error-budget policy and on-call fatigue",

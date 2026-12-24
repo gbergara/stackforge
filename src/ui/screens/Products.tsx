@@ -23,6 +23,8 @@ import {
   sloL,
   sloOf,
   ebPolicyOn,
+  cfrOf,
+  sreLevel,
   pages,
   ROTA_MIN,
   rota,
@@ -1942,6 +1944,13 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
 
 /** [#36] The error-budget policy, and how the on-call rota is holding up. */
 function OnCall({ s, p }: { s: GameState; p: Product }) {
+  const sre = [
+    ...new Set(
+      s.people
+        .filter((x) => x.activities.some((a) => a.target?.kind === "product" && a.target.id === p.id && a.detail?.kind === "sre"))
+        .map((x) => x.name.split(" ")[0]),
+    ),
+  ];
   const r = rota(s, p),
     pg = pages(s, p),
     n = [...pg.values()].reduce((a, x) => a + x, 0),
@@ -1963,6 +1972,14 @@ function OnCall({ s, p }: { s: GameState; p: Product }) {
           <input type="checkbox" checked={ebPolicyOn(p)} onChange={(e) => dispatch({ t: "ebPolicy", id: p.id, on: e.target.checked })} />
           {tr("Error-budget policy: stop feature releases while the budget is spent")}
         </label>
+      )}
+      {p.stage !== "dev" && (
+        <span>
+          {tr(
+            "SRE maturity {{v0}}%: about {{v1}}% of releases cause trouble (DORA: about half with no reliability engineering, 7.5% at the best). Doing SRE work: {{v2}}. An SRE team (Team → duties) does it on every live product.",
+            { v0: Math.round(sreLevel(p) * 100), v1: Math.round(cfrOf(p) * 100), v2: sre.length ? sre.join(", ") : tr("nobody") },
+          )}
+        </span>
       )}
       {p.stage !== "dev" && (
         <span className={r.length && r.length < ROTA_MIN && n ? "warn" : "mute"}>

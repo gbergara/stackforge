@@ -22,7 +22,7 @@ import { FEMALE, fullName } from "./data/people";
 import { dutiesFromName, setTeamDuties } from "./work";
 // Creating, saving and restoring a game. A save is the whole state as JSON, including the RNG
 // state, so a loaded game continues exactly where it left off.
-import { careStart, moraleTarget } from "./people";
+import { careStart, moraleTarget, relStart } from "./people";
 import { rebalanceSeats } from "./offices";
 import { repairAlloc, targetValid } from "./work";
 import type { GameState, Person } from "./types";
@@ -274,6 +274,7 @@ export function upgrade(raw: unknown): GameState {
   s.inbound ||= [];
   for (const p of s.people) {
     p.care ??= careStart(p.role, p.level, p.sk[3]);
+    p.rel ??= relStart(p.role, p.level, p.sk[2]);
     p.lead ??= p.founder ? 30 : 10 + p.level * 8;
     p.rec ||= {};
     p.recSince ??= p.levelSince;

@@ -45,7 +45,8 @@ export function failRate(s: GameState, p: Product) {
   const hostRl = STACKS.host.find((o) => o.v === p.stack.host)?.rl ?? 5;
   const rho = Math.min(0.95, (p.users / 15000 + 0.05) / (0.25 + p.gtm.ops + hostRl / 20));
   const recent = p.features.some((f) => f.status === "done" && f.shipped != null && s.day - f.shipped <= 3);
-  return 0.002 * (1 + rho / (1 - rho)) * (1 + p.debt / 200) * (recent ? 1.5 : 1);
+  // [#129] a release's extra risk falls with SRE maturity, as change failure rates do across DORA's bands
+  return 0.002 * (1 + rho / (1 - rho)) * (1 + p.debt / 200) * (recent ? 1 + (0.5 * cfrOf(p)) / CFR_LOW : 1);
 }
 /** Downtime hours in the last `days`. */
 export const downHours = (s: GameState, p: Product, days: number) =>
@@ -72,7 +73,10 @@ export function reliabilityDay(s: GameState, p: Product): number {
   ebPolicyDay(s, p);
   const r = rng(s),
     wd = dateOf(s).getDay();
-  if (wd !== 0 && wd !== 6) p.opsAvg = p.opsAvg == null ? p.gtm.ops : p.opsAvg * 0.85 + p.gtm.ops * 0.15; // ≈ two working weeks
+  if (wd !== 0 && wd !== 6) {
+    p.opsAvg = p.opsAvg == null ? p.gtm.ops : p.opsAvg * 0.85 + p.gtm.ops * 0.15; // ≈ two working weeks
+    p.sreAvg = (p.sreAvg ?? 0) * 0.85 + (p.gtm.sre ?? 0) * 0.15;
+  }
   if (p.outageDays > 0) p.outageDays--;
   if (!r.chance(failRate(s, p))) return 0;
   const h = Math.min(72, Math.max(0.1, r.lognormal(mttrMedian(p), 0.8)));
@@ -295,3 +299,14 @@ export function pages(s: GameState, p: Product, days = 30) {
   for (const i of p.incidents ?? []) if (i.night && s.day - i.d < days) n.set(i.night, (n.get(i.night) ?? 0) + 1);
   return n;
 }
+
+// ---------- [#129] SRE ----------
+/** Change failure rate by DORA performance band (Forsgren, Humble & Kim 2018, Accelerate; State of DevOps 2018–19):
+ *  low performers 46–60% of changes fail, elite 0–15% (midpoints 53% and 7.5%). */
+export const CFR_LOW = 0.53,
+  CFR_ELITE = 0.075;
+/** SRE maturity, 0–1: reliability-engineering effort on the product (averaged over working days, at each person's
+ *  reliability skill) against the same need as its on-call rota. */
+export const sreLevel = (p: Product) => Math.min(1, (p.sreAvg ?? 0) / opsNeedEffort(p));
+/** the share of releases that fail, from low (no SRE) to elite (full SRE) */
+export const cfrOf = (p: Product) => CFR_LOW - (CFR_LOW - CFR_ELITE) * sreLevel(p);

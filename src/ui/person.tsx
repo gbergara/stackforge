@@ -441,6 +441,14 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             <Bar v={p.care ?? 0} c="var(--violet)" />
             <b className="num r">{Math.round(p.care ?? 0)}</b>
           </div>
+          <div
+            className="skrow"
+            title={tr("Reliability (SRE): grows by keeping products running and making them reliable; sets the pace of SRE work")}
+          >
+            <span>{tr("Reliability")}</span>
+            <Bar v={p.rel ?? 0} c="var(--good)" />
+            <b className="num r">{Math.round(p.rel ?? 0)}</b>
+          </div>
           {histDays.length > 2 && (
             <Chart
               h={80}

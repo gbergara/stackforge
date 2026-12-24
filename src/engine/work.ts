@@ -171,6 +171,7 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
   if (role.d === "ops") {
     if (open.length && pr.frozen == null && !halt) b.push(["F", 0.6]);
     if (live) b.push(["Run", 1]);
+    if (halt && live) b.push(["SRE", 0.5]);
     if (pr.debt > 0.5 && pr.frozen == null) b.push(["Refactor", pr.priorities.debt * 0.5]);
   } else {
     if (open.length && !halt) b.push(["F", pr.priorities.features]);
@@ -178,7 +179,7 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
     if (pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) b.push(["M", pr.priorities.mig ?? 0.5]);
     if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", halt ? Math.max(1, pr.priorities.bugs) : pr.priorities.bugs]);
     if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", halt ? Math.max(1, pr.priorities.debt) : pr.priorities.debt]);
-    if (halt && live && paceOn(x, "Ops") > 0) b.push(["Run", 0.5]);
+    if (halt && live) b.push(["SRE", 0.5]);
     // [#101] keeping it running: the share you set, for any engineer who can (founder 8% by default). Without ops
     // skills they're slower at it (taskFit), so coverage stays lower: longer outages, more of them under load
     const opsW = pr.priorities.ops ?? (x.founder ? 0.08 : 0);
@@ -269,7 +270,7 @@ function runTasks(
 /** Daily output for one product: features, bugs, debt, ops, and go-to-market effort. */
 function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
   const target: TargetRef = { kind: "product", id: pr.id };
-  pr.gtm = { marketing: 0, sales: 0, support: 0, ops: 0 };
+  pr.gtm = { marketing: 0, sales: 0, support: 0, ops: 0, sre: 0 };
   const debtF = Math.exp(-DEBT_L * pr.debt) * rdSpeed(s, pr); // [M121] researched stack: faster
   const F: Pool[] = [],
     M: Pool[] = [];
@@ -308,6 +309,11 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         const e = eff * supportQ(x.p); /* [M67] */
         pr.gtm.support += e;
         act("support", undefined, e);
+      } else if (b === "SRE") {
+        // [#129] at the pace of their reliability skill: developers start slow and learn
+        const e = rate(s, x.p, x.p.rel ?? 0) * share;
+        pr.gtm.sre = (pr.gtm.sre ?? 0) + e;
+        act("sre", undefined, e);
       } else if (b === "Run") {
         const e = rate(s, x.p, taskFit(x.p, "Run", pr.tech.host)) * share;
         pr.gtm.ops += e;
@@ -379,6 +385,8 @@ export function recKey(a: Pick<Activity, "target" | "detail" | "task">): string 
       return "Customer support";
     case "ops":
       return "Running servers";
+    case "sre":
+      return "Reliability engineering";
     case "refactor":
       return "Refactoring";
     case "bugs":
@@ -787,6 +795,7 @@ export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
   { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
   { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
   { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
+  { id: "sre", l: "SRE", d: ["ops", "eng"], tip: tr("Reliability engineering: fewer failed releases, every live product") },
   {
     id: "clients",
     l: "Client work",
@@ -858,11 +867,14 @@ const BUCKET_DUTY: Record<string, Duty> = {
   Sales: "growth",
   Marketing: "growth",
   Run: "ops",
+  SRE: "sre",
 };
 /** [M83] On a product, a member of a team with duties spends their time only on what the team covers (re-weighted).
  * Someone whose role can't do any of it still does their own job: better than sitting idle. */
 export function dutyBuckets(b: [string, number][], duties?: Duty[]): [string, number][] {
   if (!duties?.length) return b;
+  // [#129] an SRE team does reliability work on every product it covers, whatever else is waiting
+  if (duties.includes("sre") && !b.some(([k]) => k === "SRE")) b = [...b, ["SRE", 1]];
   const ok = b.filter(([k]) => duties.includes(BUCKET_DUTY[k] ?? "build"));
   const tot = ok.reduce((a, [, w]) => a + w, 0);
   return ok.length && tot > 0 ? ok.map(([k, w]) => [k, w / tot]) : b;
