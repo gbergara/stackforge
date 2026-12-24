@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.0](https://github.com/gbergara/stackforge/compare/v0.72.4...v0.73.0) (2026-12-24)
+
+### ✨ Features
+
+* **industries:** media and publishing, administrative services, real estate, personal services, energy and utilities, from Eurostat (fixes [#208](https://github.com/gbergara/stackforge/issues/208)) ([ee2d89e](https://github.com/gbergara/stackforge/commit/ee2d89ef454abc951bc95f3fef7e5d9a1b692455))
+
+### 🐛 Fixes
+
+* findings from the v0.72.3 stability run (fixes [#206](https://github.com/gbergara/stackforge/issues/206), fixes [#207](https://github.com/gbergara/stackforge/issues/207)) ([8073fc4](https://github.com/gbergara/stackforge/commit/8073fc4f6b40f1f023b15e9b8e1440ab946c6fd1))
+
 ## [0.72.4](https://github.com/gbergara/stackforge/compare/v0.72.3...v0.72.4) (2026-12-24)
 
 ### 🐛 Fixes
