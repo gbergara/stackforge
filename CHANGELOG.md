@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.1](https://github.com/gbergara/stackforge/compare/v0.73.0...v0.73.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **life:** an owner can sell, let or keep their home empty and move back to their parents, in their hometown; an on-site job elsewhere blocks it (fixes [#209](https://github.com/gbergara/stackforge/issues/209)) ([67a0296](https://github.com/gbergara/stackforge/commit/67a0296d16117b314598fb26b2b26ecdf4f5a57c))
+
 ## [0.73.0](https://github.com/gbergara/stackforge/compare/v0.72.4...v0.73.0) (2026-12-24)
 
 ### ✨ Features
