@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.42.1](https://github.com/gbergara/stackforge/compare/v0.42.0...v0.42.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **a11y:** clear the accessibility lint warnings and make those rules errors (fixes [#88](https://github.com/gbergara/stackforge/issues/88)) ([54bb165](https://github.com/gbergara/stackforge/commit/54bb1650a464d197ad0b74b587bce3849f1a4e8c))
+
 ## [0.42.0](https://github.com/gbergara/stackforge/compare/v0.41.1...v0.42.0) (2026-12-24)
 
 ### ✨ Features
