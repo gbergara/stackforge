@@ -183,10 +183,11 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
     if (ok) A(s, { t: "takeOffer", id: ok.id, team, share: 1 } as never);
   }
   if (d % 30) return;
-  // a product whose team emptied (people left) gets an engineer from the biggest team; teams left empty are closed
+  // a product whose team has no engineer left (people left, or only sales and support remain) gets one from the biggest team; teams left empty are closed
   for (const p of s.products.filter((x) => !x.closing)) {
     const ts = s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id));
-    if (ts.length && ts.every((t) => !t.members.length)) {
+    const isEng = (id: string) => ["backend", "frontend", "fullstack"].includes(s.people.find((q) => q.id === id)?.role ?? "");
+    if (ts.length && ts.every((t) => !t.members.some(isEng))) {
       const donor = [...s.teams]
           .filter((t) => t.members.length > 2 && t.name !== "Client work")
           .sort((x, y) => y.members.length - x.members.length)[0],
