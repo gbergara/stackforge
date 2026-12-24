@@ -3,6 +3,15 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.67.2](https://github.com/gbergara/stackforge/compare/v0.67.1...v0.67.2) (2026-12-24)
+
+### 🐛 Fixes
+
+* **acquisitions:** merging a bought company keeps an entity in its country, so its people stay employed (fixes [#149](https://github.com/gbergara/stackforge/issues/149)) ([94f845f](https://github.com/gbergara/stackforge/commit/94f845f3b6d6c56c74e08715b55ddedbe0b5af86))
+* **i18n:** morale factors, where people work, the team picker and the pay advice are translated ([1e6686b](https://github.com/gbergara/stackforge/commit/1e6686b2a340c89c2ede7ff6377a7400157156be)), closes [#146](https://github.com/gbergara/stackforge/issues/146)
+* **i18n:** the Engine screen's topic tabs are translated ([b4d7ee4](https://github.com/gbergara/stackforge/commit/b4d7ee43731b13807d3e05cbc5cf72f58de2e859)), closes [#146](https://github.com/gbergara/stackforge/issues/146)
+* **teams:** a team split from a proposal rescales its copied work to 100% (fixes [#148](https://github.com/gbergara/stackforge/issues/148)) ([0a17b53](https://github.com/gbergara/stackforge/commit/0a17b53d82814b2a2393b974d02c56fdc74de2d1))
+
 ## [0.67.1](https://github.com/gbergara/stackforge/compare/v0.67.0...v0.67.1) (2026-12-24)
 
 ### 🐛 Fixes
