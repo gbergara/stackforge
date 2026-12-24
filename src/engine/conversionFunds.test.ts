@@ -4,6 +4,7 @@ import { incSteps, incTotal, registrationFunds } from "./incorporation";
 
 it("requires company funds for the full conversion fee before starting paperwork", () => {
   const s = newGame(7, "bcn");
+  s.age0 = 30; // an adult founder (#30)
   expect(registrationFunds(s)).toBe(s.savings);
   act(s, { t: "register", name: "Testco", form: "sole" });
   expect(s.company?.form).toBe("sole");

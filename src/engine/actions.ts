@@ -1,4 +1,6 @@
 import { nameOffice, officeName } from "./offices";
+import { minorBlock } from "./age";
+import { hqCountry } from "./ledger";
 import { accreditIT, joinDiia } from "./war";
 import { endGame, exploreSale } from "./ending";
 import { answerSuit } from "./founders";
@@ -627,6 +629,7 @@ function run(s: GameState, a: Action): string {
     case "applyResidence":
       return applyResidence(s, a.cc, a.route);
     case "register":
+      if (a.form !== "sole" && minorBlock(s, "director", a.cc ?? hqCountry(s))) return minorBlock(s, "director", a.cc ?? hqCountry(s));
       return startIncorp(s, a.name, a.form, a.cc);
     case "applyEres":
       return applyEres(s); // [M145] a process with the country's real steps
@@ -1135,6 +1138,7 @@ function run(s: GameState, a: Action): string {
       return "";
     }
     case "applyLoan":
+      if (minorBlock(s, "loan")) return minorBlock(s, "loan");
       return applyLoan(s, a.lid, a.amt, a.term) || tr("Application sent. You'll hear back in the news feed.");
     case "repayLoan":
       return repayLoan(s, a.id) || tr("Loan repaid.");
@@ -1210,6 +1214,10 @@ function run(s: GameState, a: Action): string {
       return "";
     case "moveHome":
     case "buyToLet": {
+      if (a.t === "buyToLet" || a.id !== "parents") {
+        const m = minorBlock(s, "lease"); // [#30]
+        if (m) return m;
+      }
       const l = (s.homeMarket ?? []).find((x) => x.id === a.lid),
         r =
           a.t === "moveHome"
@@ -1283,7 +1291,7 @@ function run(s: GameState, a: Action): string {
     case "payMortgage":
       return payOffMortgage(s, a.amt, a.mode);
     case "buyCar":
-      return buyCar(s, a.id);
+      return minorBlock(s, "car") || buyCar(s, a.id);
     case "sellCar":
       return sellCar(s);
     case "mySalary": {

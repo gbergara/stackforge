@@ -2,7 +2,7 @@
 // right people. Candidates come at the real share of women among a country's ICT specialists: Eurostat
 // isoc_sks_itsps from 2011 (the ISCO-08 series; earlier years hold the 2011 figure, because the ISCO-88 years count a
 // broader group of jobs), Ukraine from DOU's December 2023 salary survey (24%), elsewhere the EU-27 series.
-// It isn't shown in the game except where a rule uses it, and it never filters hiring.
+// It shows on the employee card (where a rule may depend on it) and never filters hiring.
 import type { Person } from "./types";
 import { ICT_WOMEN } from "./data/ictWomen";
 import { FEMALE } from "./data/people";

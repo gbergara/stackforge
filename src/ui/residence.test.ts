@@ -22,6 +22,7 @@ const html = (s: ReturnType<typeof newGame>, cc: string) =>
 describe("[#90] moving abroad", () => {
   it("a Spaniard needs a permit for Romania in 1996, applies, waits, and can then move", () => {
     const s = newGame(5, "mad", undefined, 1996);
+    s.age0 = 30; // an adult founder (#30)
     expect(freeToSettle(s, "RO")).toBe(false);
     const l = rentIn(s, "buh");
     expect(l).toBeTruthy();
@@ -51,6 +52,7 @@ describe("[#90] moving abroad", () => {
   });
   it("after Romania joins the EU, a Spaniard just moves", () => {
     const s = newGame(6, "mad", undefined, 2010);
+    s.age0 = 30; // an adult founder (#30)
     expect(freeToSettle(s, "RO")).toBe(true);
     expect(residenceInfo(s, "RO").eea).toBe(true);
     expect(html(s, "RO")).toContain("Directive 2004/38/EC");
@@ -61,6 +63,7 @@ describe("[#90] moving abroad", () => {
   });
   it("routes follow history: after Brexit, the UK's founder visas by year", () => {
     const s = newGame(7, "mad", undefined, 2022);
+    s.age0 = 30; // an adult founder (#30)
     expect(freeToSettle(s, "GB")).toBe(false);
     const ids = residenceInfo(s, "GB").routes.map((r) => r.id);
     expect(ids).toContain("su");
@@ -70,6 +73,7 @@ describe("[#90] moving abroad", () => {
   });
   it("a digital nomad visa doesn't let you register a company there", () => {
     const s = newGame(8, "mad", undefined, 2024);
+    s.age0 = 30; // an adult founder (#30)
     s.residence = { RO: { name: "Digital nomad visa", kind: "nomad", since: 0 } };
     s.savings = 50000;
     // Spain–Romania is free movement in 2024, so the visa doesn't limit a Spaniard; take a US founder instead
@@ -80,6 +84,7 @@ describe("[#90] moving abroad", () => {
   });
   it("[#92] an on-site job must be quit before moving abroad; a remote job moves with you", () => {
     const s = newGame(9, "mad", undefined, 2020);
+    s.age0 = 30; // an adult founder (#30)
     s.savings = 20000;
     s.jobOffer = { id: "j", client: "Pixel Norte", ctype: "games studio", salary: 1800, expires: s.day + 10, sideShare: 0.2, lvl: 1 };
     act(s, { t: "acceptJob" });
@@ -95,6 +100,7 @@ describe("[#90] moving abroad", () => {
     expect(s.employment?.client).toBe("Pixel Norte");
     // in 1997 no EOR covers Romania yet: the remote job can't follow you there
     const t = newGame(9, "mad", undefined, 1997);
+    t.age0 = 30; // an adult founder (#30)
     t.savings = 200000;
     t.employment = { ...s.employment!, city: "mad", remote: true };
     t.residence = { RO: { name: "Long-stay visa for business", kind: "invest", since: 0 } };
@@ -103,6 +109,7 @@ describe("[#90] moving abroad", () => {
   });
   it("[#92] a remote opening becomes a remote job", () => {
     const s = newGame(10, "mad", undefined, 2010);
+    s.age0 = 30; // an adult founder (#30)
     s.applications.push({
       id: "a",
       opening: {

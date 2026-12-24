@@ -22,6 +22,7 @@ const html = (s: S, cc: string) => renderToStaticMarkup(createElement(BuyThere, 
 describe("[#96] foreign buyers", () => {
   it("Romania before 2007: no land for foreigners, flats are fine", () => {
     const s = newGame(21, "mad", undefined, 1998);
+    s.age0 = 30; // an adult founder (#30)
     s.savings = 500000;
     const h = forSale(s, "buh", "house");
     expect(act(s, { t: "buyToLet", type: h.type, lid: h.id, down: 1 })).toMatch(/Foreigners can't buy/);
@@ -31,6 +32,7 @@ describe("[#96] foreign buyers", () => {
   });
   it("Switzerland: Lex Koller keeps out buyers living abroad", () => {
     const s = newGame(22, "mad", undefined, 2010);
+    s.age0 = 30; // an adult founder (#30)
     s.savings = 2000000;
     const f = forSale(s, "zrh", "flat");
     expect(act(s, { t: "buyToLet", type: f.type, lid: f.id, down: 1 })).toMatch(/Lex Koller/);
@@ -38,6 +40,7 @@ describe("[#96] foreign buyers", () => {
   });
   it("Singapore: foreigners pay the Additional Buyer's Stamp Duty", () => {
     const s = newGame(23, "mad", undefined, 2024);
+    s.age0 = 30; // an adult founder (#30)
     s.savings = 5000000;
     const f = forSale(s, "sin", "flat");
     const c = buyCheck(s, "sin", "flat");
@@ -49,6 +52,7 @@ describe("[#96] foreign buyers", () => {
   });
   it("Denmark: a permit to buy, applied for, granted, then the purchase goes through", () => {
     const s = newGame(24, "mad", undefined, 2010);
+    s.age0 = 30; // an adult founder (#30)
     s.savings = 2000000;
     const f = forSale(s, "cph", "flat");
     expect(act(s, { t: "buyToLet", type: f.type, lid: f.id, down: 1 })).toMatch(/You need a permit to buy/);
@@ -65,6 +69,7 @@ describe("[#96] foreign buyers", () => {
   });
   it("a citizen buys freely at home", () => {
     const s = newGame(25, "mad", undefined, 2010);
+    s.age0 = 30; // an adult founder (#30)
     expect(buyCheck(s, "mad", "house").ban).toBeUndefined();
     expect(buyCheck(s, "mad", "house").permit).toBeUndefined();
   });

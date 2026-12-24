@@ -49,6 +49,7 @@ import { HOMES, carById } from "../engine/data/life";
 import { income, outgoings } from "../engine/life";
 import { Av, Backdrop, Bar, Chart, Pill } from "./kit";
 import { Flag } from "./face";
+import { sexOf } from "../engine/sex";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
 import { deskNeed, desksUsed, officeCap } from "../engine/offices";
@@ -370,6 +371,12 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             <Flag cc={p.cc} /> {CNAME[p.cc] ?? p.cc}
           </b>
         </div>
+        {!p.founder && (
+          <div>
+            <span>{tr("Sex")}</span>
+            <b>{sexOf(p) === "f" ? tr("Woman") : tr("Man")}</b>
+          </div>
+        )}
         {(() => {
           const w = workPlace(s, p);
           return (

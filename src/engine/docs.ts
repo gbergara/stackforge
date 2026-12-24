@@ -782,6 +782,24 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "age",
+    grp: "Life",
+    name: "Your age and coming of age",
+    drives: "Life (your age); leases, cars, loans and company registration before 18 (#30)",
+    f: "age = 17 + days played ÷ 365.25\nuntil 18: no lease or property, no driving licence (so no car), no loan, no limited company as director (the UK: 16); a sole-trader registration is open at 16+ with your parents' consent",
+    ref: "Spain: Código Civil arts. 315 (majority at 18) and 1263 (minors' contracts); RD 818/2009 Reglamento General de Conductores art. 4 (B licence at 18); Ley de Sociedades de Capital art. 213 (directors); Ley 20/2007 del Estatuto del Trabajo Autónomo art. 9 (self-employment from 16). UK: Companies Act 2006 s.157 (directors from 16).",
+    p: [
+      ["start age", "17"],
+      ["age of majority", "18"],
+    ],
+    links: [
+      ["Código Civil (BOE)", "https://www.boe.es/buscar/act.php?id=BOE-A-1889-4763"],
+      ["Ley de Sociedades de Capital, art. 213 (BOE)", "https://www.boe.es/buscar/act.php?id=BOE-A-2010-10544"],
+      ["Companies Act 2006 s.157", "https://www.legislation.gov.uk/ukpga/2006/46/section/157"],
+    ],
+    live: (s) => `age ${Math.floor((s.age0 ?? 17) + s.day / 365.25)}`,
+  },
+  {
     id: "sex",
     grp: "People",
     name: "Women among candidates",

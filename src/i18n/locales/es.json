@@ -5802,5 +5802,15 @@
  "IT accreditation granted.": "Acreditación de TI concedida.",
  "{{v0}} has emigrated": "{{v0}} ha emigrado",
  "Like many developers in Russia in 2022, {{v0}} has left the country and quit.": "Como muchos desarrolladores en Rusia en 2022, {{v0}} se ha ido del país y deja la empresa.",
- "{{v0}} is called up in the partial mobilisation. His job is kept for him while he serves and he can't be dismissed. Accredited IT companies' staff are deferred.": "{{v0}} ha sido llamado en la movilización parcial. Conserva su puesto mientras sirve y no se le puede despedir. La plantilla de las empresas de TI acreditadas queda exenta."
+ "{{v0}} is called up in the partial mobilisation. His job is kept for him while he serves and he can't be dismissed. Accredited IT companies' staff are deferred.": "{{v0}} ha sido llamado en la movilización parcial. Conserva su puesto mientras sirve y no se le puede despedir. La plantilla de las empresas de TI acreditadas queda exenta.",
+ "Sex": "Sexo",
+ "Woman": "Mujer",
+ "Man": "Hombre",
+ "You're under 18: you can't sign a lease or buy a home on your own yet.": "Tienes menos de 18 años: todavía no puedes firmar un alquiler ni comprar una vivienda por tu cuenta.",
+ "You're under 18: you can't get a driving licence yet.": "Tienes menos de 18 años: todavía no puedes sacarte el carné de conducir.",
+ "You're under 18: banks don't lend to minors.": "Tienes menos de 18 años: los bancos no prestan a menores.",
+ "You're under 18: you can't be a company's director yet. You can register as a sole trader with your parents' consent.": "Tienes menos de 18 años: todavía no puedes ser administrador de una sociedad. Puedes darte de alta como autónomo con el consentimiento de tus padres.",
+ "Age {{v0}}": "{{v0}} años",
+ "Under 18: leases, loans, a car and running a company wait until you come of age.": "Menor de 18: el alquiler, los préstamos, el coche y dirigir una sociedad esperan a tu mayoría de edad.",
+ "You're under 18: register as a sole trader now (with your parents' consent); a limited company waits until you come of age.": "Tienes menos de 18 años: date de alta como autónomo (con el consentimiento de tus padres); la sociedad limitada espera a tu mayoría de edad."
 }

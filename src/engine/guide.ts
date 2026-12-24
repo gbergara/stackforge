@@ -1,4 +1,5 @@
 import type { GameState } from "./types";
+import { isMinor } from "./age";
 import { tr } from "../i18n/core";
 
 export type Goal = "computer" | "learn" | "gig" | "register" | "product" | "hire";
@@ -61,7 +62,11 @@ export function firstSteps(s: GameState) {
       title: tr("Register your business"),
       detail: s.incorp
         ? tr("Finish the remaining paperwork to complete registration.")
-        : tr("Compare setup costs and monthly expenses. Choose a limited company if you plan to hire."),
+        : isMinor(s)
+          ? tr(
+              "You're under 18: register as a sole trader now (with your parents' consent); a limited company waits until you come of age.",
+            )
+          : tr("Compare setup costs and monthly expenses. Choose a limited company if you plan to hire."),
       button: tr("Open paperwork"),
       screen: "company",
       tab: "paper",

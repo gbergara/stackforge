@@ -41,6 +41,7 @@ export const START_YEAR = 1996;
 /** A founder with a few years behind them (tests, sims, and a possible "experienced" start). */
 export function veteran(s: GameState): GameState {
   const me = s.people.find((p) => p.founder)!;
+  s.age0 = 30; // [#30] an experienced founder is an adult
   s.cash = 2400;
   s.savings = 0;
   me.salary = 1200;

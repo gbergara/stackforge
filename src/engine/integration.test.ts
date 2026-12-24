@@ -7161,6 +7161,7 @@ describe("[M131] the game starts in 1996", () => {
 describe("[M132] an overdrawn personal account has a limit", () => {
   it("past the limit payments bounce, then a collector, then a five-year insolvency plan that ends with a clean record", () => {
     const s = freshGame(9, undefined, undefined, 1998);
+    s.age0 = 30; // an adult founder (#30)
     const L = odLimit(s);
     expect(L).toBeGreaterThanOrEqual(600);
     s.savings = -L - 1000;
