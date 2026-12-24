@@ -280,7 +280,9 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                 <div className="gear">
                   {usedPCs(s).map(({ g, price, age }) => {
                     const v = pcSpeed(s, g.id),
-                      tgt = who === "all" ? s.people.find((p) => p.founder)! : s.people.find((p) => p.id === who)!;
+                      tgt = who === "all" ? s.people.find((p) => p.founder)! : s.people.find((p) => p.id === who)!,
+                      // the same Output as a new machine's card, for the one person it's for
+                      d = (pcM(v) - pcM(pcSpeed(s, tgt.gear.pc))) * 100;
                     return (
                       <div key={g.id} className="gitem" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <GearPic g={g} size={64} />
@@ -290,26 +292,43 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                           compact
                           stats={[
                             {
-                              l: "Price",
+                              l: tr("Price"),
                               v: scale(price, 0, g.price),
                               txt: `${fmt$(price)}`,
                               good: false,
-                              tip: `New it cost ${fmt$(g.price)}`,
+                              tip: tr("New it cost {{v0}}", { v0: fmt$(g.price) }),
                             },
                             {
-                              l: "Speed",
+                              l: tr("Speed"),
                               v: Math.min(1, v),
                               txt: `${Math.round(v * 100)}%`,
                               good: true,
-                              tip: "Against a standard new machine this year",
+                              tip: tr("Against a standard new machine this year"),
                             },
-                            { l: "Age", v: scale(age, 0, 6), txt: `${age} ${age === 1 ? "year" : "years"}`, good: false },
+                            {
+                              l: tr("Output"),
+                              v: scale(d, -12, 12),
+                              txt:
+                                Math.round(d) === 0
+                                  ? tr("same as now")
+                                  : tr("{{v0}}{{v1}}{{unit}} vs now", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit: "%" }),
+                              good: true,
+                              tip: tgt.founder
+                                ? tr("Work you would get done, against the machine you use now")
+                                : tr("Work {{name}} would get done, against the machine they use now", { name: tgt.name.split(" ")[0] }),
+                            },
+                            {
+                              l: tr("Age"),
+                              v: scale(age, 0, 6),
+                              txt: age === 1 ? tr("1 year") : tr("{{n}} years", { n: age }),
+                              good: false,
+                            },
                           ]}
                         />
                         <span className="dim tiny">
                           {tr("{{v0}} · for {{v1}}", {
                             v0: g.form === "laptop" ? tr("Laptop") : g.form === "netbook" ? tr("Netbook") : tr("Desktop"),
-                            v1: tgt.founder ? "you" : tgt.name.split(" ")[0],
+                            v1: tgt.founder ? tr("you") : tgt.name.split(" ")[0],
                           })}
                         </span>
                         <button

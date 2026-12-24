@@ -6270,5 +6270,11 @@
  "Or move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.": "O múdate a otro sitio (alquila o compra abajo): elegirás quedártela y alquilarla, o venderla.",
  "Back to your old room. Your home stays empty on Properties: you keep paying its mortgage and costs.": "De vuelta a tu antigua habitación. Tu casa queda vacía en Inmuebles: sigues pagando su hipoteca y sus gastos.",
  "Your parents live in {{town}}, and your job at {{client}} is on site in {{city}}. Leave the job first, or take a remote one, then move back.": "Tus padres viven en {{town}} y tu trabajo en {{client}} es presencial en {{city}}. Deja antes el trabajo o busca uno en remoto, y luego vuelve.",
- "Your home goes to Properties, empty: you keep paying its mortgage, community fees and property tax": "Tu casa pasa a Inmuebles, vacía: sigues pagando su hipoteca, la comunidad y el impuesto sobre bienes inmuebles"
+ "Your home goes to Properties, empty: you keep paying its mortgage, community fees and property tax": "Tu casa pasa a Inmuebles, vacía: sigues pagando su hipoteca, la comunidad y el impuesto sobre bienes inmuebles",
+ "{{n}} years": "{{n}} años",
+ "New it cost {{v0}}": "Nuevo costaba {{v0}}",
+ "Against a standard new machine this year": "Frente a un equipo nuevo estándar de este año",
+ "Age": "Antigüedad",
+ "Work you would get done, against the machine you use now": "El trabajo que harías, frente al equipo que usas ahora",
+ "Work {{name}} would get done, against the machine they use now": "El trabajo que haría {{name}}, frente al equipo que usa ahora"
 }
