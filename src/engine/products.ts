@@ -1,3 +1,4 @@
+import { legacyBugs, legacyDay } from "./oldVersion";
 import { feedMsg } from "../i18n/messages";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { ensureCompliance, indMarket, indValue } from "./industry";
@@ -387,7 +388,8 @@ export function productDay(s: GameState, p: Product) {
   const found = goelOkumotoFound(p.latent, b, 1);
   const n = Math.min(Math.round(p.latent), r.poisson(found));
   p.latent -= n;
-  p.bugs += n;
+  p.bugs += n + legacyBugs(s, p, found); // [#125] the old version's codebase
+  legacyDay(s, p);
 
   // [M28]+[M106] outages: Poisson failures (rate rising with load, debt and releases), hours to restore by ops coverage
   reliabilityDay(s, p);

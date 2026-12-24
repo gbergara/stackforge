@@ -315,6 +315,8 @@ export interface Product {
     tasks: Task[] /** [#102] resized to a rehost (2: the smaller size) */;
     resized?: number;
   };
+  /** [#125] the old version of an installed client after a rewrite: the share of users still on it; off = the day it's switched off */
+  legacy?: { from: string; start: number; share: number; off?: number };
   priorities: { features: number; bugs: number; debt: number; mig?: number /** [#101] the founder's time on running it */; ops?: number };
   autoPick: boolean;
   users: number;

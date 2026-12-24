@@ -448,6 +448,20 @@ export const DOCS: Doc[] = [
     ref: "Thorndike, E. L. & Woodworth, R. S. (1901). The influence of improvement in one mental function upon the efficiency of other functions. Psychological Review 8.",
   },
   {
+    id: "oldversion",
+    grp: "Products",
+    name: "Old versions after an app rewrite",
+    drives: "Users still on the old app, its extra bugs, switching it off",
+    f: "after the client layer of an installed app is rebuilt, everyone starts on the old version (web apps have none: a deploy updates everyone)\nold share falls each day by: phone apps 1 − 0.5^(1/7) (half in a week), desktop 1 − 0.912^(1/548) (91.2% still on it after 18 months)\nbugs from the old codebase = Poisson(today's bugs × 0.356 × old share): fixing and adapting it, no new features\nswitch off: 90 days' notice, then 11.3% of the users still on it leave and the rest upgrade",
+    p: [
+      ["phone half-life", "7 days"],
+      ["second codebase", "35.6% of maintenance"],
+      ["forced-move churn", "+11.3 points"],
+    ],
+    ref: "Möller, A. et al. (2012). Update behavior in app markets and security implications: a case study in Google Play. CEI working paper 2012-2, Hitotsubashi University (an Office version on 8.8% of corporate machines 18 months after release). Lientz, B. P. & Swanson, E. B. (1980). Software Maintenance Management (corrective 17.4% + adaptive 18.2% of maintenance). Dikareva-Brugman, A., Guyt, J. Y., Konuș, U. & Verhoef, P. C. (2024). The impact of forced and reinforced channel migration strategies on churn. Journal of Interactive Marketing. Applying a channel-migration study to a software version is an estimate.",
+    links: [["Forced migration and churn (JIM 2024)", "https://journals.sagepub.com/doi/abs/10.1177/10949968231173885"]],
+  },
+  {
     id: "reputation",
     grp: "Products",
     name: "Reputation: being good and being known",

@@ -28,10 +28,19 @@ smartphones, the cloud, the 2008 crisis, COVID and the AI era.
 - Run betas, launch, ship new versions, fix bugs, keep servers up, answer support, set prices.
 - Watch users arrive (Bass diffusion), churn, rate you and review you in the press. Rivals compete for your market.
 - Do **research** and market research, follow the **hype cycle**, sell or shut down products, **buy other companies**.
+- Build business software for one **industry** (retail, health, finance…) with its own market size, prices and laws
+  (PCI DSS, GDPR, DORA…); the Industries screen compares them and shows what selling to each means.
+- **Rewrite** a layer onto new technology as the market moves to phones. Users of an installed app move to the new
+  version over time; keep the old one running or switch it off with notice, and some users leave.
+- Your **reputation** follows what users think of your products and how many use them, plus launches, reviews and outages.
 
 ### 👥 Grow a team
 - Post jobs, use recruiters, interview, negotiate salaries and **hire** around the world: as employees, contractors
   or through an employer-of-record, with **legal entities** in each country.
+- Hire across **specialist roles**: backend, front-end, full-stack and mobile developers, QA, designers, ops,
+  SREs, DBAs, security engineers, product managers, support… Team → Roles maps who does what, and how fast.
+- Everyone has skills that grow as they work: code, design, ops, sales, leadership, support, reliability, security
+  and database.
 - Organise **teams and departments**: engineering, design, QA, sales, marketing, support, ops, finance, HR, legal…
 - Team leads, managers and an **executive team** (CTO, CFO, General Counsel…) with OKRs and executive meetings.
 - **Delegate** hiring, budgets, holidays, promotions and probation reviews, or do it all yourself.
@@ -64,6 +73,8 @@ smartphones, the cloud, the 2008 crisis, COVID and the AI era.
 ### 🎮 Game feel
 - One screen per topic, a HUD with your key numbers, events that pop up and ask you to decide.
 - Pause with **space**, change speed with **1–4**, search everything with **⌘K / Ctrl+K**.
+- Every screen and tab is in the address, so a reload or a shared link opens the same place.
+- **English and Spanish**, day and night themes, and accessible to WCAG 2.2 AA (checked on every screen).
 - **Autosave**, save files, and an Engine screen that shows the maths behind every number.
 
 ## 🚀 How to play
@@ -198,10 +209,18 @@ a downloaded release. Use Save to file and Load from file to move it.
 ## ✅ Checks
 
 ```sh
+npm run check            # lint and format (Biome)
 npm run typecheck        # TypeScript, strict
 npm test                 # unit and integration tests (vitest)
 npm run build            # the single-file game in dist/
+npm run e2e              # every screen and tab in a real browser, plus accessibility (axe-core) in both themes
 ```
+
+**Stability:** the *Stability* workflow (Actions tab, run by hand) tests a release the way game studios test a build:
+all the checks above, the random-play bot on ten worlds for 80 years, determinism and save-and-resume
+(`scripts/stability.ts`), a 300-person company against a time budget per game day, and a long playthrough. If you
+tick *Mark the release stable* and everything passes, the release gets a `stable/vX.Y.Z` tag and "✅ stable" on its
+GitHub Release and in `CHANGELOG.md`. A failed soak keeps the bot's action log and the game state to download.
 
 Bots that play the game, for finding bugs and checking balance:
 
@@ -216,7 +235,8 @@ npx vite-node scripts/report.ts 10 11,12,13  # three strategies × three worlds 
 - `src/engine/`: the simulation. Pure TypeScript with no browser code. The UI only calls `act(state, action)` and
   `tick(state)`. `docs.ts` holds the Engine screen's description of every formula.
 - `src/engine/data/`: historical data (gear and prices by year, cities, countries, roles).
-- `src/ui/`: the React interface.
+- `src/ui/`: the React interface (`kit.tsx` and `skills.tsx` hold shared pieces).
+- `src/i18n/`: translations; `locales/*.json` holds one file per language.
 - `scripts/`: bots and tools.
 - `prototype/`: the first single-file prototype, kept as the reference for how the game should feel.
 

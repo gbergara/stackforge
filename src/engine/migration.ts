@@ -1,3 +1,4 @@
+import { startLegacy } from "./oldVersion";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { migrationF } from "./research";
@@ -96,8 +97,10 @@ export function migrationTick(s: GameState, p: Product) {
   if (!m || m.tasks.some((t) => t.done < t.total)) return;
   const o = stackOpt(m.g, m.to)!,
     before = p.stackQuality,
-    n = shipped(p);
+    n = shipped(p),
+    from = p.stack[m.g];
   p.stack = { ...p.stack, [m.g]: m.to };
+  if (m.g === "client") startLegacy(s, p, from); // [#125]
   p.tech = { ...p.tech, [m.g]: o.skill };
   p.stackQuality = stackQuality(p.stack);
   if (m.g !== "host") p.debt = Math.round(p.debt * (m.g === "db" ? 0.85 : 0.55));

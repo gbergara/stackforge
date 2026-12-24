@@ -1,3 +1,4 @@
+import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
 import { IndustryLine, IndustryPick } from "../industryPick";
 import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
@@ -1206,7 +1207,48 @@ function Quality({ s, p, setTab }: { s: GameState; p: Product; go: Props["go"]; 
     </div>
   );
 }
-function Tech({ s, p }: { s: GameState; p: Product }) {
+/** [#125] the old version of the app after a client rewrite: who's still on it, what it costs, and switching it off */
+function LegacyPanel({ s, p }: { s: GameState; p: Product }) {
+  const l = p.legacy!,
+    o = stackOpt("client", l.from),
+    users = legacyUsers(p);
+  return (
+    <div className="alert" style={{ marginBottom: 10 }}>
+      <div style={{ flex: 1 }} className="stack small">
+        <b>{tr("The old {{v0}} app is still running", { v0: o?.short ?? l.from })}</b>
+        <div className="row" style={{ gap: 8, alignItems: "center" }}>
+          <span className="num" style={{ minWidth: 54 }}>{`${Math.round(l.share * 100)}%`}</span>
+          <div style={{ flex: 1 }}>
+            <Bar v={l.share * 100} c="var(--warn)" title={tr("{{v0}} users on the old version", { v0: users })} />
+          </div>
+        </div>
+        <span>
+          {tr("{{v0}} users haven't moved to the new version yet. Fixing two codebases means {{v1}}% more bugs from them.", {
+            v0: users,
+            v1: Math.round(LEGACY_MAINT * 100),
+          })}
+        </span>
+        <span className="mute">
+          {l.off != null
+            ? tr("Switching off in {{v0}} days: then about {{v1}}% of those still on it leave rather than upgrade.", {
+                v0: Math.max(0, l.off - s.day),
+                v1: Math.round(LEGACY_CHURN * 100),
+              })
+            : tr("You can switch it off with {{v0}} days' notice; about {{v1}}% of those still on it then leave rather than upgrade.", {
+                v0: LEGACY_NOTICE,
+                v1: Math.round(LEGACY_CHURN * 100),
+              })}
+        </span>
+      </div>
+      {l.off == null && (
+        <button type="button" className="btn sm" onClick={() => dispatch({ t: "sunsetLegacy", id: p.id })}>
+          {tr("Switch it off")}
+        </button>
+      )}
+    </div>
+  );
+}
+export function Tech({ s, p }: { s: GameState; p: Product }) {
   const [g, setG] = useState<StackGroup | null>(null),
     [to, setTo] = useState("");
   const m = p.mig,
@@ -1256,6 +1298,7 @@ function Tech({ s, p }: { s: GameState; p: Product }) {
           </button>
         </div>
       )}
+      {p.legacy && <LegacyPanel s={s} p={p} />}
       <div className="stack" style={{ gap: 6 }}>
         {GROUPS.filter(([x]) => p.stack[x] && p.stack[x] !== "none").map(([x, l]) => {
           const o = stackOpt(x, p.stack[x]);

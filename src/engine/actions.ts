@@ -1,3 +1,4 @@
+import { sunsetLegacy } from "./oldVersion";
 import { ensureCompliance } from "./industry";
 import type { IndustryId } from "./data/industries";
 import { nameOffice, officeName } from "./offices";
@@ -357,6 +358,7 @@ export type Action =
   | { t: "termSheet"; a: "accept" | "counter" | "walk" }
   | { t: "migrate"; id: string; g: import("./data/tech").StackGroup; to: string }
   | { t: "cancelMigration"; id: string }
+  | { t: "sunsetLegacy"; id: string }
   | { t: "chase"; id: string; stage: "letter" | "court" | "agency" }
   | { t: "clause"; id: string; kind: "late" | "keep" | "settle" }
   | { t: "buyToLet"; type: string; years?: number; down?: number; lid?: string; use?: "let" | "empty" }
@@ -1299,6 +1301,8 @@ function run(s: GameState, a: Action): string {
       return startMigration(s, a.id, a.g, a.to);
     case "cancelMigration":
       return cancelMigration(s, a.id);
+    case "sunsetLegacy":
+      return sunsetLegacy(s, a.id);
     case "chase":
       return chase(s, a.id, a.stage);
     case "clause":
