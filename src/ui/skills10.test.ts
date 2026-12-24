@@ -82,8 +82,8 @@ describe("[#183] step 3: work uses and trains the named skills", () => {
       code0 = p.sk[0];
     const g = train(p, TASK_SK.QA, 0.05);
     expect(p.skills!.test! - t0).toBeGreaterThan(p.skills!.prog! - p0);
-    // old rule: Code += rate × 0.6 × (100 − Code)/100
-    expect(g[0]).toBeCloseTo((0.05 * 0.6 * (100 - code0)) / 100, 9);
+    // old rule: Code += rate × 0.5 × (100 − Code)/100
+    expect(g[0]).toBeCloseTo((0.05 * 0.5 * (100 - code0)) / 100, 9);
     expect(familyOf(p.skills as never, "qa", 0)).toBeCloseTo(p.sk[0], 9);
   });
   it("task speed reads the stored skills; a duty reads its own skill; the lead salesperson is the best at sales", () => {
@@ -94,11 +94,23 @@ describe("[#183] step 3: work uses and trains the named skills", () => {
     p.skills!.design = Math.min(100, p.skills!.design! + 30);
     p.sk[1] = familyOf(p.skills as never, p.role, 1);
     expect(taskFit(p, "Design", null)).toBeGreaterThan(before);
-    expect(DUTY_SK.legal.law).toBe(1);
+    expect(DUTY_SK.legal.law).toBe(0.6);
     const a = { ...p, id: "a", role: "sales", sk: [10, 10, 10, 30], skills: undefined },
       b = { ...p, id: "b", role: "sales", sk: [10, 10, 10, 70], skills: undefined };
     s.people.push(a as never, b as never);
     expect(salesLead(s)?.id).toBe("b");
+  });
+});
+
+describe("[#183] balance", () => {
+  it("every task trains each family with the same weight as the four-family table it replaced", async () => {
+    const { TASK_W } = await import("../engine/data/people");
+    const { SKILL_DEF } = await import("../engine/data/skills");
+    for (const [kind, w] of Object.entries(TASK_SK)) {
+      const fam = [0, 0, 0, 0];
+      for (const [k, x] of Object.entries(w)) fam[SKILL_DEF[k as keyof typeof SKILL_DEF].fam] += x as number;
+      fam.forEach((x, f) => expect(x, `${kind} family ${f}`).toBeCloseTo(TASK_W[kind as never][f], 9));
+    }
   });
 });
 

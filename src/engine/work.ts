@@ -608,7 +608,7 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     if (roleOf(p.role).d === "legal") {
       // [M124] legal is company-wide: contracts, entities, compliance
-      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + sv(p, "law") / 100);
+      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + skillMix(p, DUTY_SK.legal) / 100);
       p.activities.push({
         target: { kind: "bizdev" },
         w: [0, 0, 0.4, 0.6],

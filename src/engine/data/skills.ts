@@ -157,28 +157,28 @@ export function syncSkills(p: Person) {
 
 // ── step 3: work uses and trains the named skills ──
 /** [#183] Skills each kind of task uses (and trains), weights summing to 1. They keep the four-family weights the game
- *  was balanced with (QA: half code, half ops), pointed at the skill the work really is. */
+ *  was balanced with, exactly per family (QA: half code, half ops), pointed at the skill the work really is. */
 export const TASK_SK: Record<import("../types").TaskKind, Partial<Skills>> = {
   Design: { design: 1 },
   Backend: { prog: 1 },
   Frontend: { prog: 0.6, design: 0.4 },
   Mobile: { prog: 1 },
-  QA: { test: 0.6, ops: 0.4 },
+  QA: { test: 0.5, ops: 0.5 },
   Ops: { ops: 0.8, prog: 0.2 },
-  Bugfix: { prog: 0.8, test: 0.2 },
+  Bugfix: { prog: 0.7, test: 0.15, ops: 0.15 },
   Refactor: { prog: 1 },
   Run: { ops: 0.9, prog: 0.1 },
 };
-/** Skills each duty uses and trains. Strategy is weighted as O*NET rates chief executives (people and financial
- *  management, persuasion). */
+/** Skills each duty uses and trains, with the same weight per family as before #183 (balance). Strategy's business
+ *  share is split as O*NET rates chief executives (people and financial management 4.25 each, persuasion 3.12). */
 export const DUTY_SK: Record<string, Partial<Skills>> = {
   sales: { sales: 1 },
   prospecting: { sales: 1 },
   bizdev: { sales: 1 },
   marketing: { mkt: 0.6, design: 0.4 },
   brand: { mkt: 0.6, design: 0.4 },
-  strategy: { mgmt: 0.36, fin: 0.36, sales: 0.28 },
-  legal: { law: 1 },
+  strategy: { mgmt: 0.22, fin: 0.22, sales: 0.16, ops: 0.3, design: 0.1 },
+  legal: { law: 0.6, ops: 0.4 },
 };
 /** A weighted skill: Σ wₖ·skillₖ. */
 /** A person's skills brought in step with their older values first (anything may have changed those today). */
