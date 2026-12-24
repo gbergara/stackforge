@@ -24,6 +24,7 @@ import { MEGAS } from "../../engine/data/megacorps";
 import { CATS } from "../../engine/data/categories";
 import { Bar, Chart, Kpi, Pill, Seg, CardModal, Tabs, useDeepTab, type Props } from "../kit";
 import { Acquire } from "./Acquire";
+import { Legacy } from "../legacy";
 import { Flag, Flags } from "../face";
 import { CNAME } from "../../engine/data/people";
 
@@ -144,7 +145,7 @@ export function World({ s, go }: Props) {
   const [metric, setMetric] = useState<Metric>("rev");
   const [view, setView] = useState<View>("near");
   const [open, setOpen] = useState<RankRow | null>(null);
-  const [tab, setTab] = useDeepTab<"league" | "buy">("world", "league");
+  const [tab, setTab] = useDeepTab<"league" | "buy" | "legacy">("world", "league");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; the day, the firms and the months closed
   const rows = useMemo(() => ranking(s), [s.day, s.world?.firms.length, s.monthly.length]);
   if (!s.company || !w)
@@ -231,11 +232,14 @@ export function World({ s, go }: Props) {
         tabs={[
           ["league", tr("World league")],
           ["buy", tr("Buy companies{{v0}}", { v0: (w.deals?.length ?? 0) ? ` (${w.deals!.length})` : "" })],
+          ["legacy", s.saleCo ? tr("Your legacy · offer!") : tr("Your legacy")],
         ]}
         cur={tab}
         set={setTab}
       />
-      {tab === "buy" ? (
+      {tab === "legacy" ? (
+        <Legacy s={s} />
+      ) : tab === "buy" ? (
         <Acquire s={s} />
       ) : (
         <>

@@ -782,6 +782,17 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "ending",
+    grp: "Money",
+    name: "Endings, the legacy score and the Top 100",
+    drives: "Ranking → Your legacy; the yearly Top 100 feature (#29)",
+    f: "endings: step down after the IPO (listed), retire at the top (a year as world #1), sell the company (a buyer's offer), retire (any time); you may play on\nsale: a banker finds a buyer in 3–6 months; price = company value (market value once listed) × (1.2–1.5); you get your share; the board votes if there is one\nlegacy score = (personal net worth + your share × company value) ÷ 1.025^(years since you started)\nTop 100: every 15 January, the year's largest software companies by revenue and your place",
+    ref: "Andrade, G., Mitchell, M. & Stafford, E. (2001). New Evidence and Perspectives on Mergers. Journal of Economic Perspectives 15(2) (takeover premiums). The price index follows the game's 2.5% a year (ECB's medium-term target of 2% plus Spain's late-1990s inflation).",
+    p: [["takeover premium", "20–50%"]],
+    links: [["Andrade, Mitchell & Stafford (2001), JEP", "https://www.aeaweb.org/articles?id=10.1257/jep.15.2.103"]],
+    live: (s) => (s.ended ? `ended: ${s.ended.k}, score ${Math.round(s.ended.score)}` : "still playing"),
+  },
+  {
     id: "board",
     grp: "Money",
     name: "The board of directors",

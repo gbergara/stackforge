@@ -1,4 +1,5 @@
 import { nameOffice, officeName } from "./offices";
+import { endGame, exploreSale } from "./ending";
 import { answerSuit } from "./founders";
 import { ipClaim, setClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
@@ -128,6 +129,8 @@ import { COLORS } from "./products";
 export type Action =
   | { t: "noop" }
   | { t: "suit"; id: string; a: "settle" | "fight" }
+  | { t: "exploreSale" }
+  | { t: "endGame"; k: import("./ending").EndingKind }
   | { t: "holdEvent"; k: import("./events").EventKind; team?: string }
   | { t: "postAsks"; team?: string; role?: RoleId }
   | { t: "execPick"; ids: string[] }
@@ -1077,6 +1080,10 @@ function run(s: GameState, a: Action): string {
       return acceptSale(s, a.id, a.price);
     case "suit":
       return answerSuit(s, a.id, a.a);
+    case "exploreSale":
+      return exploreSale(s);
+    case "endGame":
+      return endGame(s, a.k);
     case "mentor":
       return setMentor(s, a.id, a.mentor);
     case "train":

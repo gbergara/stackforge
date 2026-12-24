@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { endingTick } from "./ending";
 import { boardMonth } from "./board";
 import { marketDay } from "./market";
 import { agentsDay } from "./agents";
@@ -69,6 +70,7 @@ function tickDay(s: GameState) {
   for (const p of s.products) productDay(s, p);
   sunsetTick(s);
   suitsTick(s);
+  endingTick(s);
   wageTick(s);
   payReviewTick(s);
   poachTick(s);

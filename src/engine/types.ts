@@ -720,6 +720,11 @@ export interface GameState {
   suits?: import("./founders").Suit[];
   /** [#27] the board of directors, after the first priced round */
   board?: import("./board").Board;
+  /** [#29] how the story ended (you may play on); a banker's search for a buyer; the buyer's offer; the last Top 100 year */
+  ended?: import("./ending").Ending;
+  saleCoAt?: number;
+  saleCo?: { price: number; by: string; until: number };
+  top100?: number;
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
   /** [M97] history of every office, home and rental (see prophist.ts) */
