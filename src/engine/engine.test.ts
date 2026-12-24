@@ -9,7 +9,8 @@ import { createProduct, launch } from "./products";
 import { contractsTick, makeOffer } from "./contracts";
 import { windUp } from "./insolvency";
 import { breachCost } from "./privacy";
-import { startMigration } from "./migration";
+import { stallMonth, startMigration } from "./migration";
+import { receivablesTick } from "./contracts";
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
@@ -294,6 +295,43 @@ describe("bot findings, seed 5", () => {
       if (main.done < main.total) expect(qa.done).toBe(0); // nothing to test until the rebuild is done
       days(s, 1);
     }
+  });
+  it("[#174] an invoice written off comes off the client's paid total", () => {
+    const s = newGame98(11);
+    company(s);
+    s.clients.Acme = { gigs: 1, paid: 1000, days: 5, onTime: 1, late: 0, latePay: 0, sat: 80 } as never;
+    s.receivables.push({ id: "i1", client: "Acme", title: "Site", amt: 400, issued: 0, due: 10, pays: 9999, bad: true, note: "" });
+    s.day = 200;
+    receivablesTick(s);
+    expect(s.receivables.length).toBe(0);
+    expect(s.clients.Acme.paid).toBe(600);
+  });
+  it("[#175] a product in development that nobody builds, and a stalled migration, are flagged", () => {
+    const s = newGame98(11);
+    company(s);
+    const p = createProduct(s, {
+      name: "Idle",
+      cat: "website",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: [],
+    });
+    for (const t of s.teams) t.alloc = t.alloc.filter((a) => !(a.target.kind === "product" && a.target.id === p.id));
+    s.day = p.created + 40;
+    stallMonth(s);
+    expect(s.feed.some((f) => /Nobody is building Idle/.test(JSON.stringify(f)))).toBe(true);
+    p.stage = "live";
+    p.mig = {
+      g: "db",
+      to: "oracle",
+      start: s.day - 30,
+      tasks: [{ id: "x", kind: "QA", tech: null, total: 8, done: 1.5, who: [] }],
+    } as never;
+    stallMonth(s);
+    expect(s.feed.some((f) => /has stalled/.test(JSON.stringify(f)))).toBe(true);
+    const n = s.feed.length;
+    stallMonth(s); // not again for three months
+    expect(s.feed.length).toBe(n);
   });
   it("[#172] a breach's cost grows slower than its size (Verizon DBIR 2015)", () => {
     const y = 2015,

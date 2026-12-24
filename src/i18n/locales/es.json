@@ -6184,6 +6184,8 @@
  " · {{v1}} {{v0}}": " · {{v1}} {{v0}}",
  "{{onT}} on time, {{late}} late, {{n}} cancelled for being late": "{{onT}} a tiempo, {{late}} tarde, {{n}} cancelados por retraso",
  "{{name}}: moving the {{g}} to {{l}}. About a person-day, alongside feature work.": "{{name}}: pasando el {{g}} a {{l}}. Una persona-día, más o menos, junto al trabajo en funciones.",
- "{{name}}'s move to {{l}} hasn't started": "La migración de {{name}} a {{l}} no ha empezado",
- "Nobody working on {{name}} has done any of the {{kind}} work in three weeks. Put an engineer on its team, or cancel the move in the product's Technology section.": "En tres semanas, nadie de {{name}} ha hecho nada del trabajo de {{kind}}. Pon a un ingeniero en su equipo o cancela la migración en la sección Tecnología del producto."
+ "{{name}}'s move to {{l}} has stalled": "La migración de {{name}} a {{l}} está parada",
+ "Nothing has moved on it for {{d}} days: nobody working on {{name}} can do the {{kind}} work left. Put someone who can on its team, or cancel the move in the product's Technology section.": "No ha avanzado en {{d}} días: nadie de {{name}} puede hacer el trabajo de {{kind}} que queda. Pon en su equipo a alguien que pueda, o cancela la migración en la sección Tecnología del producto.",
+ "Nobody is building {{name}}": "Nadie está desarrollando {{name}}",
+ "{{name}} is still in development, but no team with people in it works on it. Give it a team on Team → Teams, or shelve it.": "{{name}} sigue en desarrollo, pero ningún equipo con gente trabaja en él. Asígnale un equipo en Equipo → Equipos, o apárcalo."
 }

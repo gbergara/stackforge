@@ -1,3 +1,4 @@
+import { stallMonth } from "./migration";
 import { reputationDay } from "./reputation";
 import { feedMsg } from "../i18n/messages";
 import { familyTick } from "./family";
@@ -124,6 +125,7 @@ function tickDay(s: GameState) {
     foundersMonth(s);
     warMonth(s, (p) => workCountry(s, p) === "UA");
     privacyMonth(s);
+    stallMonth(s);
     subsMonth(s);
     worldMonth(s);
     dealsMonth(s);

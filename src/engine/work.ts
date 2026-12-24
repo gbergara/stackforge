@@ -375,7 +375,9 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
     const built = pr.mig.tasks.every((t) => t.kind === "QA" || t.done >= t.total),
       now = pr.mig.tasks.filter((t) => built || t.kind !== "QA");
     for (const t of pr.mig.tasks) if (!now.includes(t)) t.who = [];
-    pts += runTasks(s, now, M, target, { product: pr.name, migration: o?.short ?? "" }, debtF);
+    const w = runTasks(s, now, M, target, { product: pr.name, migration: o?.short ?? "" }, debtF);
+    if (w > 0) pr.mig.moved = s.day;
+    pts += w;
     migrationTick(s, pr);
   }
   if (pr.tasks) {

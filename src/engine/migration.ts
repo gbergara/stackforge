@@ -93,18 +93,6 @@ export function cancelMigration(s: GameState, id: string): string {
 export function migrationTick(s: GameState, p: Product) {
   const m = p.mig;
   if (!m) return;
-  // [#171] three weeks in and the rebuild hasn't started: nobody on the product can do that work
-  const main = m.tasks.find((t) => t.kind !== "QA");
-  if (main && main.done === 0 && s.day - m.start === 21)
-    feed(
-      s,
-      "bad",
-      feedMsg("{{name}}'s move to {{l}} hasn't started", { name: p.name, l: stackOpt(m.g, m.to)?.l ?? m.to }),
-      feedMsg(
-        "Nobody working on {{name}} has done any of the {{kind}} work in three weeks. Put an engineer on its team, or cancel the move in the product's Technology section.",
-        { name: p.name, kind: tr(main.kind) },
-      ),
-    );
   if (m.tasks.some((t) => t.done < t.total)) return;
   const o = stackOpt(m.g, m.to)!,
     before = p.stackQuality,
@@ -128,4 +116,39 @@ export function migrationTick(s: GameState, p: Product) {
       v2: m.g !== "host" ? feedMsg(" The rewritten code shed much of the debt.") : "",
     }),
   );
+}
+
+/** [#171, #175] Monthly: a migration that hasn't moved in three weeks, or a product in development nobody is building,
+ *  is flagged (at most every three months), with what is missing. */
+export function stallMonth(s: GameState) {
+  for (const p of s.products) {
+    const m = p.mig;
+    if (m && s.day - (m.moved ?? m.start) >= 21 && s.day - (m.warned ?? -1e9) >= 90) {
+      m.warned = s.day;
+      const left = m.tasks.find((t) => t.done < t.total);
+      feed(
+        s,
+        "bad",
+        feedMsg("{{name}}'s move to {{l}} has stalled", { name: p.name, l: stackOpt(m.g, m.to)?.l ?? m.to }),
+        feedMsg(
+          "Nothing has moved on it for {{d}} days: nobody working on {{name}} can do the {{kind}} work left. Put someone who can on its team, or cancel the move in the product's Technology section.",
+          { name: p.name, d: s.day - (m.moved ?? m.start), kind: tr(left?.kind ?? "QA") },
+        ),
+      );
+    }
+    if (p.stage !== "dev" || s.day - (p.created ?? s.day) < 30 || s.day - (p.idleWarn ?? -1e9) < 90) continue;
+    const on = s.teams.filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) && t.members.length);
+    if (!on.length) {
+      p.idleWarn = s.day;
+      feed(
+        s,
+        "bad",
+        feedMsg("Nobody is building {{name}}", { name: p.name }),
+        feedMsg(
+          "{{name}} is still in development, but no team with people in it works on it. Give it a team on Team → Teams, or shelve it.",
+          { name: p.name },
+        ),
+      );
+    }
+  }
 }

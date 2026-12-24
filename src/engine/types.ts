@@ -314,7 +314,12 @@ export interface Product {
     start: number;
     tasks: Task[] /** [#102] resized to a rehost (2: the smaller size) */;
     resized?: number;
+    /** [#175] the last day any of it moved, and the last day you were told it stalled */
+    moved?: number;
+    warned?: number;
   };
+  /** [#175] the last day you were told nobody is building this product */
+  idleWarn?: number;
   /** [#125] the old version of an installed client after a rewrite: the share of users still on it; off = the day it's switched off */
   legacy?: { from: string; start: number; share: number; off?: number };
   priorities: { features: number; bugs: number; debt: number; mig?: number /** [#101] the founder's time on running it */; ops?: number };
