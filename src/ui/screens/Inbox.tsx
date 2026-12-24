@@ -70,15 +70,29 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
 }
 
 export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; limit?: number }) {
-  const items = [...s.feed.filter((f) => f.choices && !f.done), ...s.feed.filter((f) => !(f.choices && !f.done))]
+  const items = [...s.feed.filter((f) => f.choices && !f.done), ...s.feed.filter((f) => !(f.choices && !f.done) && !f.quiet)]
     .slice(0, limit)
     .map(displayFeed);
+  // [#31] routine news from the last week, grouped
+  const quiet = s.feed.filter((f) => f.quiet && s.day - f.day < 7).map(displayFeed);
   return (
     <section className="stack" aria-label={tr("News")}>
       <div className="railh">
         <h3>{tr("Inbox")}</h3>
         {open ? <span className="badge">{tr("{{open}} to decide", { open })}</span> : null}
       </div>
+      {quiet.length > 0 && (
+        <details className="card small">
+          <summary>{tr("{{n}} routine updates this week", { n: quiet.length })}</summary>
+          <ul className="stack" style={{ gap: 2, margin: "6px 0 0", paddingLeft: 18 }}>
+            {quiet.map((f) => (
+              <li key={f.id}>
+                <span className="dim">{shortDate(s, f.day)}</span> {f.title}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <div className="feed">
         {items.map((f) => (
           <article key={f.id} className={"news " + (f.choices && !f.done ? "decision" : f.type)}>

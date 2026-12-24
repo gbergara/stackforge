@@ -158,6 +158,24 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
 }
 /** [M140] `from`: who sends it. Given, the news is always an email from them (an employer's answer, for example). */
 type FeedChoice = Omit<NonNullable<FeedItem["choices"]>[number], "label"> & { label: FeedText };
+/** [#31] From this many people, routine news is grouped instead of listed one by one. */
+export const DIGEST_AT = 25;
+/** Routine news: frequent, informative, nothing to decide (English titles). */
+const ROUTINE = [
+  /holiday request lapsed$/,
+  / wants to work with you$/,
+  / asked for an internship$/,
+  / is in public beta$/,
+  / shipped /,
+  /^Users of .* want more$/,
+  / never took \d+ days of holiday$/,
+];
+export function isRoutine(s: GameState, it: FeedItem) {
+  if (it.choices || it.mail || s.people.length < DIGEST_AT) return false;
+  const t = it.en ?? it.title;
+  return ROUTINE.some((r) => r.test(t));
+}
+
 export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedText, choices?: FeedChoice[], from?: FeedText): FeedItem {
   const it: FeedItem = {
     id: uid(s, "f"),
@@ -179,11 +197,15 @@ export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedTe
     if (fe !== m) it.fromEn = fe;
     if (typeof sender === "object") it.fromMsg = sender;
   }
+  if (isRoutine(s, it)) it.quiet = true;
   s.feed.unshift(it);
-  // keep unresolved decisions and the last 150 emails, trim old news
+  // keep unresolved decisions, the last 150 emails, 40 news items and 60 routine ones (#31: routine news in a big
+  // company doesn't push the rest out)
   if (s.feed.length > 60) {
-    let mails = 0;
-    s.feed = s.feed.filter((f, i) => i < 40 || (f.choices && !f.done) || (f.mail && ++mails <= 150));
+    let mails = 0,
+      news = 0,
+      quiet = 0;
+    s.feed = s.feed.filter((f) => (f.choices && !f.done) || (f.mail && ++mails <= 150) || (f.quiet ? ++quiet <= 60 : ++news <= 40));
   }
   return it;
 }

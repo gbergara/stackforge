@@ -649,6 +649,8 @@ export interface FeedItem {
   from?: string;
   read?: boolean;
   expired?: boolean /** [M139] the English title, when shown in another language */;
+  /** [#31] routine news in a big company: grouped in the Inbox, never pushes other news out */
+  quiet?: boolean;
   en?: string /** the sender in English (folders sort by it) */;
   fromEn?: string;
 }
@@ -725,6 +727,8 @@ export interface GameState {
   saleCoAt?: number;
   saleCo?: { price: number; by: string; until: number };
   top100?: number;
+  /** [#31] the tip to delegate holiday requests was shown */
+  vacNudged?: boolean;
   /** [#20] data breaches: day, product, records, response cost, fine, the law then */
   breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string }[];
   /** [M100] everyone who has left, for the retention report */

@@ -4,7 +4,7 @@ import { worldOf } from "./data/world";
 // Paid holidays: 30 calendar days a year in Spain (Estatuto de los Trabajadores, art. 38) ≈ 22 working days.
 // Requests arrive as a non-homogeneous Poisson process with a seasonal intensity (peaks in August and at Christmas).
 import type { GameState, Person } from "./types";
-import { MONTHS, dateOf, dateStr, feed, firstName, rng, teamOf, year } from "./core";
+import { MONTHS, dateOf, dateStr, feed, firstName, rng, teamOf, year, DIGEST_AT } from "./core";
 import { clamp } from "./models";
 import { dowIsWeekday, workPlace } from "./people";
 import { delegatedVacation } from "./leadership";
@@ -136,6 +136,19 @@ export function vacationTick(s: GameState) {
         { label: feedMsg("Refuse"), action: { t: "vacation", id: p.id, choice: "no" } },
       ],
     );
+    // [#31] in a big company, holiday requests pile up: suggest handing them to the team leads, once
+    if (!s.vacNudged && s.people.length >= DIGEST_AT && s.people.filter((x) => x.vacReq).length >= 4) {
+      s.vacNudged = true;
+      feed(
+        s,
+        "",
+        feedMsg("Holiday requests are piling up"),
+        feedMsg(
+          "{{n}} people are waiting for an answer. Team leads can answer holiday requests for you: Team → Organization → Delegate to managers.",
+          { n: s.people.filter((x) => x.vacReq).length },
+        ),
+      );
+    }
   }
 }
 
