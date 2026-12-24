@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.67.0](https://github.com/gbergara/stackforge/compare/v0.66.0...v0.67.0) (2026-12-24)
+
+### ✨ Features
+
+* **products:** old versions after an app rewrite: users who stay behind, and switching it off (fixes [#125](https://github.com/gbergara/stackforge/issues/125)) ([2655fc0](https://github.com/gbergara/stackforge/commit/2655fc06bcf9a44a1b1342bec792d2e6673d9a33))
+* **ui:** each source on the Engine screen is a bullet with a link, and helper texts are bullet lists ([0e9b82e](https://github.com/gbergara/stackforge/commit/0e9b82e1b6e26d5fda9cfae7c32b719919d070c4))
+
 ## [0.66.0](https://github.com/gbergara/stackforge/compare/v0.65.0...v0.66.0) (2026-12-24)
 
 ### ✨ Features
