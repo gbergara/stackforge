@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.4](https://github.com/gbergara/stackforge/compare/v0.68.3...v0.68.4) (2026-12-24)
+
+### 🐛 Fixes
+
+* **finance:** the forecast names the founder's social security by country, not RETA everywhere (fixes [#163](https://github.com/gbergara/stackforge/issues/163)) ([cb9e03e](https://github.com/gbergara/stackforge/commit/cb9e03e68acf8c1e51bcbae0e4caa1910c64e78c))
+* **products:** an outage's message counts the same users as the incident history (fixes [#162](https://github.com/gbergara/stackforge/issues/162)) ([252414f](https://github.com/gbergara/stackforge/commit/252414f87e44068fcb5feac1dc9a86a1540dbc43))
+
 ## [0.68.3](https://github.com/gbergara/stackforge/compare/v0.68.2...v0.68.3) (2026-12-24)
 
 ### 🐛 Fixes
