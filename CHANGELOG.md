@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.49.0](https://github.com/gbergara/stackforge/compare/v0.48.0...v0.49.0) (2026-12-24)
+
+### ✨ Features
+
+* **inbox:** less noise at scale: routine news grouped from 25 people (fixes [#31](https://github.com/gbergara/stackforge/issues/31)) ([5421c18](https://github.com/gbergara/stackforge/commit/5421c187a02721c9dcacf2fe61aa3dc9b2e8fd13))
+
 ## [0.48.0](https://github.com/gbergara/stackforge/compare/v0.47.0...v0.48.0) (2026-12-24)
 
 ### ✨ Features
