@@ -318,10 +318,10 @@ export function Leadership({ s }: { s: GameState }) {
           <div className="alert tip">
             <div />
             <div>
-              <b>{tr("No C-levels yet")}</b>
+              <b>{tr("No other executives yet")}</b>
               <p>
                 {tr(
-                  "Executive meetings need at least one. Hire one, promote a manager to level 5, or take a seat yourself below (CTO, CMO, CFO…).",
+                  "You're the CEO. Executive meetings need one more executive: hire one, promote a manager to level 5, or take another seat yourself below (CTO, CMO, CFO…).",
                 )}
               </p>
             </div>

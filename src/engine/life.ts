@@ -508,7 +508,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
     mv = home.parents ? 0 : movers; // agency fee: one month
   if (keep && s.home.own && !home.parents) {
     // moving out to rent, keeping your flat and letting it
-    if (s.savings < fee + mv)
+    if (fee + mv > 0 && s.savings < fee + mv)
       return tr("Moving costs {{v0}} (agency fee and movers). Your account has {{v1}}.", { v0: fmt$(fee + mv), v1: fmt$(s.savings) });
     keepAsLet(s);
     s.savings -= fee + mv;
@@ -518,7 +518,8 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
     );
   }
   const sale = sellCurrent(s);
-  if (s.savings < fee + mv) {
+  // [Run 0.72.3] a free move (back to your parents) needs no money: an overdrawn account mustn't trap you in rent
+  if (fee + mv > 0 && s.savings < fee + mv) {
     s.savings -= sale;
     return tr("Moving costs {{v0}} (agency fee and movers). Your account has {{v1}}.", { v0: fmt$(fee + mv), v1: fmt$(s.savings) });
   }

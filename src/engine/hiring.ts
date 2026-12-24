@@ -813,7 +813,7 @@ function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOf
     "good",
     feedMsg("{{name}} accepted: waiting for a work permit", { name: h.a.name }),
     feedMsg(
-      "{{v0}}{{name}} needs a {{route}} to work in {{country}}. The decision takes about {{days}} days; they join the day it's granted. Team → Hiring shows it.",
+      "{{v0}}{{name}} needs a permit to work in {{country}}: {{route}}. The decision takes about {{days}} days; they join the day it's granted. Team → Hiring shows it.",
       {
         ...v,
         route: { key: pm.routeName },
