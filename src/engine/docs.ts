@@ -2419,3 +2419,18 @@ const LINKS: Record<string, [string, string][]> = {
   dscr: [["Debt service coverage ratio", "https://en.wikipedia.org/wiki/Debt_service_coverage_ratio"]],
 };
 for (const d of DOCS) d.links = LINKS[d.id];
+
+/** The topic names (kept English: the address uses them; shown with tr(grp)), listed so the language files get them. */
+export const docGroupLabels = () => [
+  tr("Foundations"),
+  tr("Work"),
+  tr("Company"),
+  tr("People"),
+  tr("Leadership"),
+  tr("Money"),
+  tr("Life"),
+  tr("Products"),
+  tr("Office & gear"),
+  tr("Clients"),
+  tr("Property"),
+];

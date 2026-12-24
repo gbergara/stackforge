@@ -48,7 +48,13 @@ export function Engine({ s }: Props) {
           {tr("Clear search")}
         </button>
       ) : (
-        <Tabs tabs={groups.map((g) => [g, `${g} (${DOCS.filter((d) => d.grp === g).length})`] as [string, string])} cur={g0} set={setG} />
+        <Tabs
+          tabs={groups.map(
+            (g) => [g, tr("{{v0}} ({{v1}})", { v0: tr(g), v1: DOCS.filter((d) => d.grp === g).length })] as [string, string],
+          )}
+          cur={g0}
+          set={setG}
+        />
       )}
       {!matches.length && <p role="status">{tr("No matching models. Try another term.")}</p>}
       <div className="stack" style={{ gap: 22, marginTop: 12 }}>
@@ -57,7 +63,7 @@ export function Engine({ s }: Props) {
           if (!models.length) return null;
           return (
             <section key={g} className="stack">
-              {query && <h2>{g}</h2>}
+              {query && <h2>{tr(g)}</h2>}
               <div className="docs">
                 {models.map((d) => (
                   <article key={d.id} className="card doc">

@@ -6148,5 +6148,10 @@
  "Team lunches, offsites, parties, hackathons and the all-hands: fading over weeks, half as much when repeated soon (max +10)": "Comidas de equipo, salidas, fiestas, hackathons y la reunión general: se va apagando en semanas, la mitad si se repite pronto (máx. +10)",
  "Home · {{v0}}": "Casa · {{v0}}",
  "Remote · {{v0}}": "En remoto · {{v0}}",
- "{{v0}} of {{v1}}": "{{v0}} de {{v1}}"
+ "{{v0}} of {{v1}}": "{{v0}} de {{v1}}",
+ "Foundations": "Fundamentos",
+ "Life": "Vida",
+ "Office & gear": "Oficina y equipo",
+ "Property": "Inmuebles",
+ "{{v0}} ({{v1}})": "{{v0}} ({{v1}})"
 }
