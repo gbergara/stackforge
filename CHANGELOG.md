@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.2](https://github.com/gbergara/stackforge/compare/v0.68.1...v0.68.2) (2026-12-24)
+
+### 🐛 Fixes
+
+* **finance:** before registering a business you can still chase a client who doesn't pay (fixes [#158](https://github.com/gbergara/stackforge/issues/158)) ([e20782f](https://github.com/gbergara/stackforge/commit/e20782f5e81930d80850f8bef711f98241c13cca))
+
 ## [0.68.1](https://github.com/gbergara/stackforge/compare/v0.68.0...v0.68.1) (2026-12-24)
 
 ### 🐛 Fixes
