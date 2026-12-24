@@ -172,10 +172,20 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   }
   // an empty client-work team (made before there were engineers, or after they left) gets two
   if (ct && !ct.members.length) {
-    for (const p of s.people.filter((x) => !x.founder && ["backend", "frontend", "fullstack"].includes(x.role)).slice(0, 2))
+    const spare = (x: { id: string }) => {
+      const t = s.teams.find((k) => k.members.includes(x.id));
+      return (
+        !t?.alloc.some((a) => a.target.kind === "product") ||
+        t.members
+          .filter((m) => m !== x.id)
+          .some((m) => ["backend", "frontend", "fullstack"].includes(s.people.find((q) => q.id === m)?.role ?? ""))
+      );
+    };
+    for (const p of s.people.filter((x) => !x.founder && ["backend", "frontend", "fullstack"].includes(x.role) && spare(x)).slice(0, 2))
       if (ct) A(s, { t: "moveMember", person: p.id, team: ct.id } as never);
   }
-  if (ct?.members.length && !s.contracts.some((c) => (c as { team?: string }).team === ct!.id)) {
+  // with the sales autopilot on, it alone takes jobs (it checks the team's limit and other work's deadlines)
+  if (!s.autoClients?.on && ct?.members.length && !s.contracts.some((c) => (c as { team?: string }).team === ct!.id)) {
     const team = ct.id,
       ok = s.offers
         .filter((o) => teamMeetsBar(s, team, o).ok && offerEta(s, o, team, 1) <= o.dl)
@@ -216,8 +226,17 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
 /** The candidate decisions this month, as actions (an empty list = do nothing). */
 function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
   const out: { l: string; a: object[] }[] = [{ l: "nothing", a: [] }];
+  // staffing by bottleneck: engineers build everything, so other roles are capped by how many engineers there are
+  // (at most one salesperson per three engineers, one marketer or support person per two), and a new engineer
+  // joins the product team that has none, else the client-work team
+  const n = (r: string) => s.people.filter((p) => p.role === r).length,
+    eng = n("fullstack") + n("backend") + n("frontend"),
+    cap: Record<string, number> = { sales: Math.max(1, eng / 3), marketer: Math.max(1, eng / 2), support: Math.max(1, eng / 2) },
+    isEng = (id: string) => ["backend", "frontend", "fullstack"].includes(s.people.find((q) => q.id === id)?.role ?? ""),
+    starved = s.teams.find((t) => t.alloc.some((x) => x.target.kind === "product") && !t.members.some(isEng) && t.name !== "Client work"),
+    engTeam = (starved ?? s.teams.find((t) => t.name === "Client work") ?? s.teams[0]).id;
   if (s.jobs.length < 2)
-    for (const role of [...new Set([s.people.some((p) => p.role === "sales") ? "fullstack" : "sales", "fullstack", "support", "marketer"])])
+    for (const role of ["fullstack", "sales", "support", "marketer"].filter((r) => r === "fullstack" || n(r) < cap[r]))
       out.push({
         l: "hire " + role,
         a: [
@@ -229,7 +248,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
             remote: "hybrid",
             lang: "en",
             chan: "board",
-            team: s.teams[0].id,
+            team: role === "fullstack" ? engTeam : s.teams[0].id,
             office: s.hq,
           },
         ],
