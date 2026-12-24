@@ -171,6 +171,7 @@ export type Action =
   | { t: "sellSub"; id: string }
   | { t: "dismissExit"; id: string }
   | { t: "slo"; id: string; v: number }
+  | { t: "ebPolicy"; id: string; on: boolean }
   | { t: "askBack"; id: string }
   | { t: "salesNegotiate"; id: string; team?: string }
   | {
@@ -824,6 +825,13 @@ function run(s: GameState, a: Action): string {
     }
     case "askBack":
       return askBack(s, a.id);
+    case "ebPolicy": {
+      const p = s.products.find((x) => x.id === a.id);
+      if (!p) return "";
+      p.ebPolicy = a.on;
+      if (!a.on) delete p.ebHalt;
+      return "";
+    }
     case "slo": {
       const p = s.products.find((x) => x.id === a.id);
       if (p) p.slo = a.v;

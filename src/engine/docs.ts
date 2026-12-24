@@ -782,6 +782,24 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "ebpolicy",
+    grp: "Products",
+    name: "Error-budget policy and on-call fatigue",
+    drives: "Quality → Reliability: feature releases stop while the error budget is spent; night pages tire the on-call engineer (#36)",
+    f: "policy (on unless turned off): error budget spent over the last 30 days (down hours > (1 − SLA) × 720 h) → no feature work on the product; its people fix bugs and pay down debt (weight ≥ 1 each) and keep it running (+0.5 for anyone who can do ops); lifted when it's back within budget\nout of hours = 128 of 168 hours a week: an incident (Poisson, uniform in time) falls there with p = 0.76\non call: the week's person in the product's rota (people keeping it running), in turn by week\nnight page: the restore time (≤ 12 h) adds to that person's Banister fatigue as hours worked\nrota guide: ≥ 8 people (one-week shifts, ≤ 25% of the time on call)",
+    ref: "Beyer, B., Murphy, N.R., Rensin, D.K., Kawahara, K. & Thorne, S. (2018). The Site Reliability Workbook, O'Reilly: appendix B, Example Error Budget Policy. Beyer, B., Jones, C., Petoff, J. & Murphy, N.R. (2016). Site Reliability Engineering, O'Reilly: ch. 11, Being On-Call (at most 25% of time on call; eight engineers for a single-site rota).",
+    p: [
+      ["out-of-hours share", "76%"],
+      ["rota guide", "8 people"],
+      ["night page cap", "12 h"],
+    ],
+    links: [
+      ["SRE Workbook: Example Error Budget Policy", "https://sre.google/workbook/error-budget-policy/"],
+      ["SRE book ch. 11: Being On-Call", "https://sre.google/sre-book/being-on-call/"],
+    ],
+    live: (s) => `${s.products.filter((p) => p.ebHalt != null).length} products with releases stopped`,
+  },
+  {
     id: "discovery",
     grp: "Products",
     name: "Product managers: testing ideas before building them",

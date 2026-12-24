@@ -22,6 +22,10 @@ import {
   opsCover,
   sloL,
   sloOf,
+  ebPolicyOn,
+  pages,
+  ROTA_MIN,
+  rota,
 } from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
 import { openDeep, useDeepTab } from "../kit";
@@ -1872,6 +1876,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
           </div>
         </div>
       )}
+      <OnCall s={s} p={p} />
       <div className="row small" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <span className="mute">{tr("Uptime you promise customers (SLA):")}</span>
         <div className="seg" role="group" aria-label={tr("SLA")}>
@@ -1929,6 +1934,49 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
               ))}
           </tbody>
         </SortableTable>
+      )}
+    </div>
+  );
+}
+
+/** [#36] The error-budget policy, and how the on-call rota is holding up. */
+function OnCall({ s, p }: { s: GameState; p: Product }) {
+  const r = rota(s, p),
+    pg = pages(s, p),
+    n = [...pg.values()].reduce((a, x) => a + x, 0),
+    eb = errorBudget(s, p);
+  return (
+    <div className="stack small" style={{ gap: 4 }}>
+      {p.ebHalt != null && (
+        <div className="alert bad">
+          {tr(
+            "Feature releases stopped {{v0}} days ago: the team works on bugs, debt and keeping it running until the error budget recovers.",
+            {
+              v0: s.day - p.ebHalt,
+            },
+          )}
+        </div>
+      )}
+      {eb && (
+        <label className="row" style={{ gap: 6 }}>
+          <input type="checkbox" checked={ebPolicyOn(p)} onChange={(e) => dispatch({ t: "ebPolicy", id: p.id, on: e.target.checked })} />
+          {tr("Error-budget policy: stop feature releases while the budget is spent")}
+        </label>
+      )}
+      {p.stage !== "dev" && (
+        <span className={r.length && r.length < ROTA_MIN && n ? "warn" : "mute"}>
+          {tr(
+            "People on call: {{v0}} · night pages in 30 days: {{v1}}{{v2}}. About 3 in 4 incidents happen out of hours; Google's SRE book wants at least {{v3}} people in a rota so nobody is on call more than a week in four.",
+            {
+              v0: r.length,
+              v1: n,
+              v2: n
+                ? ` (${[...pg.entries()].map(([id, k]) => `${s.people.find((x) => x.id === id)?.name.split(" ")[0] ?? "?"} ${k}`).join(", ")})`
+                : "",
+              v3: ROTA_MIN,
+            },
+          )}
+        </span>
       )}
     </div>
   );

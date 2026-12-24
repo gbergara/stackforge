@@ -323,6 +323,10 @@ export interface Product {
   /** [M106] incidents (hours down), the availability promised (SLO/SLA; 0 = none), SLA months missed */
   incidents?: import("./reliability").Incident[];
   slo?: number;
+  /** [#36] stop feature work while the error budget is spent (Google SRE Workbook policy); unset = on */
+  ebPolicy?: boolean;
+  /** [#36] feature releases halted by that policy since this day */
+  ebHalt?: number;
   slaMiss?: number /** ops effort averaged over working days */;
   opsAvg?: number;
   /** today's go-to-market effort (person-days, skill-weighted) */

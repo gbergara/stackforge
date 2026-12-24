@@ -158,7 +158,7 @@ interface Pool {
 }
 
 /** Split a person's product time into buckets according to priorities and what their role can do. */
-function productBuckets(pr: Product, x: Person): [string, number][] {
+export function productBuckets(pr: Product, x: Person): [string, number][] {
   const role = roleOf(x.role);
   if (role.d === "sales") return [["Sales", 1]];
   if (role.d === "marketing") return [["Marketing", 1]];
@@ -166,16 +166,19 @@ function productBuckets(pr: Product, x: Person): [string, number][] {
   const open = (pr.tasks || []).filter((t) => t.done < t.total && paceOn(x, t.kind) > 0);
   const live = pr.stage !== "dev";
   const b: [string, number][] = [];
+  // [#36] error budget spent: no feature work, reliability first (bugs, debt, keeping it running)
+  const halt = pr.ebHalt != null;
   if (role.d === "ops") {
-    if (open.length && pr.frozen == null) b.push(["F", 0.6]);
+    if (open.length && pr.frozen == null && !halt) b.push(["F", 0.6]);
     if (live) b.push(["Run", 1]);
     if (pr.debt > 0.5 && pr.frozen == null) b.push(["Refactor", pr.priorities.debt * 0.5]);
   } else {
-    if (open.length) b.push(["F", pr.priorities.features]);
+    if (open.length && !halt) b.push(["F", pr.priorities.features]);
     // [#101] side skills count: a full-stack developer can move the hosting, more slowly than an ops engineer
     if (pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) b.push(["M", pr.priorities.mig ?? 0.5]);
-    if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", pr.priorities.bugs]);
-    if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", pr.priorities.debt]);
+    if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", halt ? Math.max(1, pr.priorities.bugs) : pr.priorities.bugs]);
+    if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", halt ? Math.max(1, pr.priorities.debt) : pr.priorities.debt]);
+    if (halt && live && paceOn(x, "Ops") > 0) b.push(["Run", 0.5]);
     // [#101] keeping it running: the share you set, for any engineer who can (founder 8% by default). Without ops
     // skills they're slower at it (taskFit), so coverage stays lower: longer outages, more of them under load
     const opsW = pr.priorities.ops ?? (x.founder ? 0.08 : 0);
@@ -183,7 +186,7 @@ function productBuckets(pr: Product, x: Person): [string, number][] {
     if (x.founder && live) b.push(["Support", 0.12]);
     // nothing to build that they can do (backlog cleared, or no task for their role): they help keep it running,
     // answering tickets while customers wait and looking after the servers (Kanban: idle hands pull the next work)
-    if (!open.length && live && !pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) {
+    if ((!open.length || halt) && live && !pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) {
       if (pr.fx.backlog > 0.5) b.push(["Support", 0.6]);
       b.push(["Run", role.d === "design" ? 0.1 : 0.4]);
       if (role.d === "design") b.push(["Marketing", 0.5]);

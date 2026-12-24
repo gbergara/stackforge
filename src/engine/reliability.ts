@@ -6,7 +6,8 @@ import { tr } from "../i18n/core";
 // on-call ops coverage. Availability = 1 − downtime ÷ time. An SLO sets an error budget = (1 − SLO) × time
 // (Beyer et al. 2016, Site Reliability Engineering, ch. 3); a B2B SLA pays service credits when missed
 // (tiers like the big clouds': under the SLA 10% of the month's fee, under 99% 25%, under 95% 50%).
-import type { GameState, Product } from "./types";
+import type { GameState, Person, Product } from "./types";
+import { fnv } from "./rng";
 import { CATS } from "./data/categories";
 import { STACKS } from "./data/tech";
 import { dateOf, feed, fmt$, repAdd, rng, MONTHS } from "./core";
@@ -20,6 +21,8 @@ export interface Incident {
   users: number;
   cause: string;
   credit?: number;
+  /** [#36] outside working hours: who was woken up */
+  night?: string;
 }
 export const SLOS = [0, 0.99, 0.995, 0.999, 0.9995] as const;
 export const sloL = (v: number) => (v ? `${+(v * 100).toFixed(2)}%` : "none");
@@ -66,6 +69,7 @@ export const mtbfDays = (p: Product) => {
 
 /** One day: maybe an incident. Returns hours down today (0 if none). */
 export function reliabilityDay(s: GameState, p: Product): number {
+  ebPolicyDay(s, p);
   const r = rng(s),
     wd = dateOf(s).getDay();
   if (wd !== 0 && wd !== 6) p.opsAvg = p.opsAvg == null ? p.gtm.ops : p.opsAvg * 0.85 + p.gtm.ops * 0.15; // ≈ two working weeks
@@ -81,6 +85,8 @@ export function reliabilityDay(s: GameState, p: Product): number {
   (p.incidents ??= []).push(inc);
   if (p.incidents.length > 80) p.incidents.shift();
   p.outageDays = Math.ceil(h / 24);
+  const paged = pageAtNight(s, p, h);
+  if (paged) inc.night = paged.id;
   // users: a few leave, more the longer it lasts
   p.users *= 1 - Math.min(0.05, 0.002 * h);
   // reviews: a burst of angry ones, proportional to users hit and hours down
@@ -104,7 +110,12 @@ export function reliabilityDay(s: GameState, p: Product): number {
           ? feedMsg(
               " Nobody was on call: it took until someone noticed. An ops engineer (or a Platform team) restores service much faster.",
             )
-          : feedMsg(" The ops team restored it (coverage {{v0}}%).", { v0: Math.round(cover * 100) }),
+          : paged
+            ? feedMsg(" It happened out of hours: {{who}} was paged and fixed it at night (coverage {{v0}}%).", {
+                who: paged.name.split(" ")[0],
+                v0: Math.round(cover * 100),
+              })
+            : feedMsg(" The ops team restored it (coverage {{v0}}%).", { v0: Math.round(cover * 100) }),
     }),
   );
   return h;
@@ -222,4 +233,65 @@ function suggestOps(s: GameState, p: Product, h: number) {
       { label: feedMsg("Not now"), action: { t: "noop" } },
     ],
   );
+}
+
+// ---------- [#36] Error-budget policy and on-call fatigue ----------
+/** Google's example error-budget policy (Beyer et al. 2018, The Site Reliability Workbook, appendix B): when a service
+ *  has spent its error budget over the last four weeks, feature releases stop and the team works on reliability (bugs,
+ *  tech debt, keeping it running) until it's back within its SLO. On unless you turn it off. */
+export const ebPolicyOn = (p: Product) => p.ebPolicy !== false;
+export function ebPolicyDay(s: GameState, p: Product) {
+  const eb = errorBudget(s, p);
+  const halt = ebPolicyOn(p) && p.stage !== "dev" && !!eb && eb.left < 0;
+  if (halt && p.ebHalt == null) {
+    p.ebHalt = s.day;
+    feed(
+      s,
+      "bad",
+      feedMsg("{{name}}: feature releases stop", { name: p.name }),
+      feedMsg(
+        "It has used its whole error budget ({{v0}} down in 30 days, {{v1}} allowed). Under the error-budget policy the team fixes bugs, pays down debt and keeps it running until it's back within its SLA. Turn the policy off under Products → Rating & tech → Reliability.",
+        { v0: fmtH(eb!.used), v1: fmtH(eb!.budget) },
+      ),
+    );
+  } else if (!halt && p.ebHalt != null) {
+    const days = s.day - p.ebHalt;
+    delete p.ebHalt;
+    feed(
+      s,
+      "good",
+      feedMsg("{{name}}: back within its error budget", { name: p.name }),
+      feedMsg("After {{v0}} days of reliability work, feature releases start again.", { v0: days }),
+    );
+  }
+}
+/** Working hours are 40 of the week's 168: an incident (a Poisson arrival, uniform in time) falls outside them with
+ *  probability 128/168 (deterministic draw per product and day, no game RNG). */
+export const OFF_HOURS = 128 / 168;
+/** The ops people on call for a product: those keeping it running (in its team, or a Platform team covering it). */
+export function rota(s: GameState, p: Product): Person[] {
+  return s.people
+    .filter((x) =>
+      x.activities.some((a) => a.target?.kind === "product" && a.target.id === p.id && (a.task === "Run" || a.detail?.kind === "ops")),
+    )
+    .sort((a, b) => (a.id < b.id ? -1 : 1));
+}
+/** Google SRE (Beyer et al. 2016, ch. 11): one-week shifts, at most a quarter of the time on call, so a single-site rota
+ *  needs at least eight people; with fewer, each is on call more often. */
+export const ROTA_MIN = 8;
+/** An out-of-hours incident wakes the week's on-call engineer: the hours it takes count as hours worked (Banister
+ *  fatigue). */
+export function pageAtNight(s: GameState, p: Product, h: number): Person | null {
+  if ((fnv(`${p.id}:${s.day}:night`) >>> 0) / 2 ** 32 >= OFF_HOURS) return null;
+  const r = rota(s, p);
+  if (!r.length) return null;
+  const who = r[Math.floor(s.day / 7) % r.length];
+  who.fatigue += Math.min(12, h);
+  return who;
+}
+/** Night pages in the last `days`, and how many hit each person. */
+export function pages(s: GameState, p: Product, days = 30) {
+  const n = new Map<string, number>();
+  for (const i of p.incidents ?? []) if (i.night && s.day - i.d < days) n.set(i.night, (n.get(i.night) ?? 0) + 1);
+  return n;
 }
