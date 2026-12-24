@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.40.3](https://github.com/gbergara/stackforge/compare/v0.40.2...v0.40.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* **homes:** one move a day, and the Move in button shows the movers' cost (fixes [#120](https://github.com/gbergara/stackforge/issues/120)) ([3114eb1](https://github.com/gbergara/stackforge/commit/3114eb182ecc087b28f70f632139fd4737445b4d))
+
 ## [0.40.2](https://github.com/gbergara/stackforge/compare/v0.40.1...v0.40.2) (2026-12-23)
 
 ### 🐛 Fixes
