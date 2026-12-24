@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.63.1](https://github.com/gbergara/stackforge/compare/v0.63.0...v0.63.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **relocation:** someone who moves to another office takes a desk only if one is free (fixes [#138](https://github.com/gbergara/stackforge/issues/138)) ([3740d61](https://github.com/gbergara/stackforge/commit/3740d61308c2c7f1e06f37306f7d850b14d4ecae)), closes [#136](https://github.com/gbergara/stackforge/issues/136)
+
 ## [0.63.0](https://github.com/gbergara/stackforge/compare/v0.62.1...v0.63.0) (2026-12-24)
 
 ### ✨ Features
