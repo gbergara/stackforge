@@ -117,6 +117,14 @@ export function Backdrop({ close, style, children }: { close: () => void; style?
     </div>
   );
 }
+/** Helper text with several separate points: one bullet each, not a line joined by dots. */
+export const Hints = ({ items, className = "dim tiny" }: { items: string[]; className?: string }) => (
+  <ul className={`hints ${className}`}>
+    {items.map((x) => (
+      <li key={x}>{x}</li>
+    ))}
+  </ul>
+);
 export const Bar = ({ v, c, title }: { v: number; c?: string; title?: string }) => (
   <div className="bar" title={title}>
     <i style={{ width: `${Math.max(0, Math.min(100, v))}%`, background: c }} />

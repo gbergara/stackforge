@@ -1,3 +1,4 @@
+import { Hints } from "../kit";
 import { teamLabel } from "../../engine/teamNames";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
@@ -508,9 +509,14 @@ export function TeamCalendar({ s }: { s: GameState }) {
               {l}
             </span>
           ))}
-          <span className="dim">
-            {tr("Weekends greyed · today in orange · holiday allowance follows the law where each person works (Engine → Holidays)")}
-          </span>
+          <Hints
+            className="dim"
+            items={[
+              tr("Weekends are grey"),
+              tr("Today is orange"),
+              tr("Holiday allowance follows the law where each person works (Engine → Holidays)"),
+            ]}
+          />
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { Hints } from "./kit";
 import { displayFeed } from "../engine/feedText";
 import { tr, perLang } from "../i18n";
 import { Landing } from "./Landing";
@@ -945,9 +946,7 @@ export function App() {
           </a>
         ))}
         <div className="navfoot">
-          <span className="dim tiny">
-            {t("Space pauses · 1–4 speed · ⌘K commands")} · v{__APP_VERSION__}
-          </span>
+          <Hints items={[t("Space pauses"), t("1–4 change the speed"), t("⌘K opens commands"), `v${__APP_VERSION__}`]} />
           <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
             <LangPicker />
             <ThemePicker />

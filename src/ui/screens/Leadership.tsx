@@ -1,3 +1,4 @@
+import { Hints } from "../kit";
 import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { fmtK } from "../../engine/core";
@@ -130,18 +131,22 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
         // biome-ignore lint/a11y/noStaticElementInteractions: stops a click on the steps from ticking the card; nothing to do from the keyboard
         // biome-ignore lint/a11y/useKeyWithClickEvents: as above
         <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 6 }} onClick={(e) => e.stopPropagation()}>
-          <span className="tiny mute">
-            {tr("How we'll get there{{v0}}{{v1}}", {
-              v0: live
-                ? tr(
-                    " · fixed for the quarter · each leader does their own steps every month (and can fail, more often when less skilled); tick the ones you've done",
-                  )
-                : "",
-              v1: o.steps.some((x) => x.save)
-                ? tr(" · saves up to {{v0}}/month", { v0: fmt$(o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : (x.save ?? 0)), 0)) })
-                : "",
-            })}
-          </span>
+          <span className="tiny mute">{tr("How we'll get there")}</span>
+          <Hints
+            className="tiny mute"
+            items={[
+              ...(live
+                ? [
+                    tr("Fixed for the quarter"),
+                    tr("Each leader does their own steps every month, and can fail (more often when less skilled)"),
+                    tr("Tick the ones you've done"),
+                  ]
+                : []),
+              ...(o.steps.some((x) => x.save)
+                ? [tr("Saves up to {{v0}}/month", { v0: fmt$(o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : (x.save ?? 0)), 0)) })]
+                : []),
+            ]}
+          />
           {o.steps.map((st) => {
             const ok = stepDone(s, st);
             return (

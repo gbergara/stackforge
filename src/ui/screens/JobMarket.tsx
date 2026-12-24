@@ -1,3 +1,4 @@
+import { Hints } from "../kit";
 import { rolesIn } from "../../engine/data/people";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
@@ -125,9 +126,14 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
       <div className="card stack" style={{ gap: 6 }}>
         <div className="row between">
           <h3>{tr("Where each person sits in their pay range")}</h3>
-          <span className="dim tiny">
-            {tr("bar: P10–P90 for their role, level and place · darker: P25–P75 · line: median · dot: their salary")}
-          </span>
+          <Hints
+            items={[
+              tr("Bar: P10–P90 for their role, level and place"),
+              tr("Darker: P25–P75"),
+              tr("Line: the median"),
+              tr("Dot: their salary"),
+            ]}
+          />
         </div>
         {sorted.map((r) => (
           <BandRow key={r.p.id} s={s} r={r} />

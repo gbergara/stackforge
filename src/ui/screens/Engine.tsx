@@ -1,3 +1,4 @@
+import { refLink, splitRefs } from "../refs";
 import { useDeepTab } from "../kit";
 import { tr } from "../../i18n";
 import { DOCS } from "../../engine/docs";
@@ -64,7 +65,24 @@ export function Engine({ s }: Props) {
                       <h3>{d.name}</h3>
                       <p className="small">{d.drives}</p>
                       {d.live && <span className="live">{d.live(s)}</span>}
-                      <p className="mute small">{d.ref}</p>
+                      <ul className="mute small refs">
+                        {splitRefs(d.ref).map((r) => {
+                          const u = refLink(r);
+                          return (
+                            <li key={r}>
+                              {r}
+                              {u && (
+                                <>
+                                  {" "}
+                                  <a href={u} target="_blank" rel="noreferrer">
+                                    {u.includes("scholar.google") ? tr("find it ↗") : tr("open ↗")}
+                                  </a>
+                                </>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
                       {d.links && (
                         <div className="row small" style={{ gap: 10, flexWrap: "wrap" }}>
                           <span className="mute">{tr("Learn more:")}</span>

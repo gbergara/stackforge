@@ -3445,3 +3445,20 @@ details.stmtmonth > summary > b {
     grid-template-columns: minmax(0, 1fr) !important;
   }
 }
+
+/* Engine screen: one bullet per source */
+.refs {
+  margin: 0;
+  padding-left: 18px;
+}
+.refs li + li {
+  margin-top: 2px;
+}
+/* helper text with several points: one bullet each */
+.hints {
+  margin: 0;
+  padding-left: 16px;
+}
+.hints:empty {
+  display: none;
+}
