@@ -193,6 +193,19 @@ export function afterMove(s: GameState) {
     }
     return "";
   }
+  // [#211] the office near your new home may be full: then you work from home until a desk is free
+  if (me.office !== o.id && me.mode !== "remote" && officeCap(s, o) - desksUsed(s, o) < deskNeed(me.mode)) {
+    me.office = o.id;
+    me.mode = "remote";
+    s.meAutoRemote = true;
+    feed(
+      s,
+      "",
+      feedMsg("You work remotely now"),
+      feedMsg("{{name}} has no free desk, so you work from home until one frees up.", { name: officeName(o) }),
+    );
+    return "";
+  }
   me.office = o.id;
   if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) {
     me.mode = "onsite";

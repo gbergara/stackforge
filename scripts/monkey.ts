@@ -887,7 +887,7 @@ for (const seed of seeds) {
       },
       () => {
         const p = pick(s.people);
-        if (p) act(s, { t: "setRd", id: p.id, on: Math.random() < 0.6 });
+        if (p) act(s, { t: "setRd", id: p.id, on: rnd() < 0.6 });
       },
       () => act(s, { t: "payReview", budget: Math.round(rnd() * 8) }),
       () => {

@@ -1,3 +1,4 @@
+import { dropRefs } from "./people";
 // [#27] A board of directors after a priced round.
 //  - seats: the founders keep up to two common seats; the lead investor of each priced round (seed onwards) takes one;
 //    an independent director joins from Series B and a second from Series C. That is the usual shape: a 3-person board
@@ -252,7 +253,10 @@ function ceoVote(s: GameState) {
 export function replaceCeo(s: GameState, v: { yes: number; no: number }) {
   const b = s.board!;
   const old = ceoOf(s);
-  if (old) s.people = s.people.filter((p) => p !== old);
+  if (old) {
+    s.people = s.people.filter((p) => p !== old);
+    dropRefs(s, old.id); // [#212]
+  }
   const team = s.teams[0]?.id ?? "";
   const job = {
     id: "board",

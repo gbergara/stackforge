@@ -20,7 +20,7 @@ import { openEntity, closeEntity, eorPlan, setEng, setCman, renewFreelance } fro
 import { lookHomes } from "./homes";
 import { isCLevel } from "./exec";
 import { holdEvent } from "./events";
-import { setLetGoHook, leaverShock } from "./people";
+import { setLetGoHook, leaverShock, dropRefs } from "./people";
 import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
@@ -1149,9 +1149,8 @@ function run(s: GameState, a: Action): string {
       if (st) recordReview(s, p.id, { ...st, by: "You", why: tr("your decision") });
       s.people = s.people.filter((x) => x !== p);
       expireDecisions(s);
-      for (const x of s.people) if (x.mentor === p.id) x.mentor = undefined; // mentees lose their mentor
-      const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
-      for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
+      const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
+      dropRefs(s, p.id); // mentees lose their mentor; the teams drop them
       leaverShock(s, p, prob ? 1 : 5, mates);
       feed(
         s,

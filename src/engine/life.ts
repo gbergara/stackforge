@@ -453,7 +453,9 @@ export function moveHome(
         : { city: town }
       : id === s.home.id
         ? { city: s.home.city, area: s.home.area, m2: s.home.m2, cond: s.home.cond, f: s.home.f, fr: s.home.fr }
-        : {};
+        : s.home.city
+          ? { city: s.home.city } // [#211] a home found without a listing is in the city you live in
+          : {};
   const f = where.f ?? 1;
   const done = (msg: string) => {
     if (li) s.homeMarket = (s.homeMarket ?? []).filter((x) => x !== li);

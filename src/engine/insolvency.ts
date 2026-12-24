@@ -1,3 +1,4 @@
+import { dropRefs } from "./people";
 import { feedMsg } from "../i18n/messages";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
@@ -115,6 +116,7 @@ export function windUp(s: GameState): string {
     sole = c.form === "sole";
   for (const p of staff) recordExit(s, p, "let go", { pay: 1, reasons: [{ k: "The company was wound up", v: 0 }] });
   s.people = [me];
+  for (const p of staff) dropRefs(s, p.id); // [#212]
   s.retired = [
     ...(s.retired ?? []),
     ...s.products.map((p) => ({ name: p.name, from: p.created, to: s.day, revenue: Math.round(p.revenue) })), // what each earned stays on record

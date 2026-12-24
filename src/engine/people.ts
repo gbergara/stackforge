@@ -730,10 +730,9 @@ export function depart(s: GameState, id: string, why: string): string {
   }
   clausesOnExit(s, p, p.leftFor); // [#19]
   s.people = s.people.filter((x) => x !== p);
-  expireDecisions(s);
-  for (const x of s.people) if (x.mentor === p.id) x.mentor = undefined; // mentees lose their mentor // their open questions close at once
-  const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? [];
-  for (const t of s.teams) t.members = t.members.filter((m) => m !== p.id);
+  expireDecisions(s); // their open questions close at once
+  const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
+  dropRefs(s, p.id); // mentees lose their mentor; the teams drop them
   leaverShock(s, p, 3, mates);
   feed(
     s,
@@ -1110,3 +1109,9 @@ export function workPlace(s: GameState, p: Person): { cc: string; l: string; mod
 }
 
 setPerf(perfOf);
+
+/** [#212] Whoever leaves, by any road: their mentees lose their mentor and the teams drop them. */
+export function dropRefs(s: GameState, id: string) {
+  for (const x of s.people) if (x.mentor === id) x.mentor = undefined;
+  for (const t of s.teams) t.members = t.members.filter((m) => m !== id);
+}

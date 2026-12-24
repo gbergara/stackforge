@@ -1351,8 +1351,6 @@
  "The market": "El mercado",
  "For sale ({{length}})": "En venta ({{length}})",
  "To rent ({{length}})": "En alquiler ({{length}})",
- "Your markets:": "Tus mercados:",
- ". Pick any city in the world to see its homes.": ". Elige cualquier ciudad del mundo para ver sus viviendas.",
  "Down payment": "Entrada",
  "Down payment percent": "Porcentaje de entrada",
  "Mortgage term": "Plazo de la hipoteca",
@@ -6276,5 +6274,7 @@
  "Against a standard new machine this year": "Frente a un equipo nuevo estándar de este año",
  "Age": "Antigüedad",
  "Work you would get done, against the machine you use now": "El trabajo que harías, frente al equipo que usas ahora",
- "Work {{name}} would get done, against the machine they use now": "El trabajo que haría {{name}}, frente al equipo que usa ahora"
+ "Work {{name}} would get done, against the machine they use now": "El trabajo que haría {{name}}, frente al equipo que usa ahora",
+ "{{name}} has no free desk, so you work from home until one frees up.": "{{name}} no tiene ningún puesto libre, así que trabajas desde casa hasta que quede uno.",
+ "Your markets: {{cities}}. Pick any city in the world to see its homes.": "Tus mercados: {{cities}}. Elige cualquier ciudad del mundo para ver sus viviendas."
 }
