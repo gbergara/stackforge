@@ -802,7 +802,6 @@
  "Company name": "Nombre de la empresa",
  "You need {{v0}}; you have {{v1}}": "Necesitas {{v0}}; tienes {{v1}}",
  "Convert to ": "Convertir en ",
- "Social security (RETA): {{v0}}/month{{v1}}.": "Cotización de autónomos (RETA): {{v0}}/mes{{v1}}.",
  ", flat rate until {{v0}} more months": ", tarifa plana durante {{v0}} meses más",
  "Open a business bank account": "Abrir una cuenta bancaria de empresa",
  "Clients trust company invoices: gigs pay 10% more.{{v0}}": "Los clientes se fían de las facturas de empresa: los encargos pagan un 10% más.{{v0}}",
@@ -6178,5 +6177,9 @@
  "No raises this year. The one person paid under the market median noticed.": "Este año no hay subidas. La única persona que cobra por debajo de la mediana del mercado lo ha notado.",
  "{{name}}, {{yr}} (day {{day}}) · {{v2}} MB · saved {{v3}}": "{{name}}, {{yr}} (día {{day}}) · {{v2}} MB · guardada {{v3}}",
  "playing now": "jugando ahora",
- "Main menu (title screen)": "Menú principal (pantalla de inicio)"
+ "Main menu (title screen)": "Menú principal (pantalla de inicio)",
+ "{{v0}} already turned that down: they'd sign for {{v1}}.": "{{v0}} ya rechazó eso: firmaría por {{v1}}.",
+ "{{v2}}: {{v0}}/month{{v1}}.": "{{v2}}: {{v0}}/mes{{v1}}.",
+ "free, funded by ads": "gratis, se financia con anuncios",
+ "Self-employed social security": "Seguridad social de autónomo"
 }

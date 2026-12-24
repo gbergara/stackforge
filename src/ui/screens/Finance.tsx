@@ -8,7 +8,7 @@ import { BackOfficeCard, BudgetView } from "./Budget";
 import { marketAt } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
-import { sumO, profitStreak } from "../../engine/ledger";
+import { sumO, profitStreak, bookLabel } from "../../engine/ledger";
 import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
 import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
@@ -28,7 +28,7 @@ import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundPro
 import { canChase, courtCost, courtName } from "../../engine/collections";
 import { dispatch } from "../store";
 
-function Books({ b, label }: { b: { rev: Record<string, number>; exp: Record<string, number> }; label: string }) {
+function Books({ s, b, label }: { s: GameState; b: { rev: Record<string, number>; exp: Record<string, number> }; label: string }) {
   const grp = (o: Record<string, number>) => {
     const g: Record<string, [string, number][]> = {};
     for (const [k, v] of Object.entries(o)) {
@@ -53,7 +53,7 @@ function Books({ b, label }: { b: { rev: Record<string, number>; exp: Record<str
         {items.map(([c, v]) => (
           <tr key={c}>
             <td className="mute" style={{ paddingLeft: 22 }}>
-              {c}
+              {bookLabel(s, c)}
             </td>
             <td data-sort={v} className="r num mute">
               {fmt$(v)}
@@ -266,7 +266,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
           <h3>{tr("Every month from now on")}</h3>
           {(
             [
-              [tr("Subscriptions"), mrr(s)],
+              [tr("Recurring revenue"), mrr(s)],
               [tr("Salaries and employer tax"), -payroll(s)],
               [tr("Rent"), -rentNow(s)],
               [tr("Hosting"), -hostingNow(s)],
@@ -281,7 +281,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
               <div key={l} className="row between small">
                 <span className="mute">
                   {l}
-                  {l === "Subscriptions" && s.hist.mrr.length > 30
+                  {l === tr("Recurring revenue") && s.hist.mrr.length > 30
                     ? (() => {
                         const d = mrr(s) - s.hist.mrr[s.hist.mrr.length - 31];
                         return Math.abs(d) >= 1 ? (
@@ -596,9 +596,9 @@ function FinanceBody({ s, go }: Props) {
             </div>
           )}
           <div className="grid g2">
-            <Books b={s.books} label={tr("This month so far ({{v0}} days)", { v0: Math.round(s.books.days) })} />
+            <Books s={s} b={s.books} label={tr("This month so far ({{v0}} days)", { v0: Math.round(s.books.days) })} />
             {last ? (
-              <Books b={last.books} label={tr("Last closed month: {{label}}", { label: last.label })} />
+              <Books s={s} b={last.books} label={tr("Last closed month: {{label}}", { label: last.label })} />
             ) : (
               <div className="empty">
                 <b>{tr("No month has closed yet")}</b>

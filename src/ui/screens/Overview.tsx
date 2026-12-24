@@ -4,7 +4,7 @@ import { Bar, openDeep, useDeepTab } from "../kit";
 import { activityLabel } from "../../engine/activity";
 import { tr } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
-import { burn, mrr, payroll, rentNow, hostingNow } from "../../engine/ledger";
+import { burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
 import { owedTotal, contractPct } from "../../engine/contracts";
 import { statusOf, titleOf } from "../../engine/people";
@@ -244,9 +244,9 @@ export function Overview({ s, go }: Props) {
               <div className="stack">
                 <div className="eyebrow">{tr("Every month")}</div>
                 {[
-                  [tr("Subscriptions"), mrr(s)],
+                  [tr("Recurring revenue"), mrr(s)],
                   [s.people.length > 1 ? tr("Salaries (incl. yours)") : tr("Your pay"), -payroll(s)],
-                  [tr("Social security (RETA)"), -cuota(s)],
+                  [ssLabel(s), -cuota(s)],
                   [tr("Rent"), -rentNow(s)],
                   [tr("Hosting"), -hostingNow(s)],
                 ]

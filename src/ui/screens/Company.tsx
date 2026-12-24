@@ -28,7 +28,7 @@ import { usedPCs, gearOutput, kitFor, monMult, pcMult, pcSpeed, ergo, perkMorale
 import { year, type GameState, type Person } from "../../engine";
 import { dispatch } from "../store";
 import { Offices } from "./Offices";
-import { hqCountry } from "../../engine/ledger";
+import { hqCountry, ssLabel } from "../../engine/ledger";
 import { flag } from "../../engine/data/people";
 import { capacity } from "../../engine/people";
 /** Before you register, work things are paid from your personal account. */
@@ -734,7 +734,8 @@ export function Company({ s, go }: Props) {
               )}
               {s.company && (
                 <span className="small mute" style={{ padding: "0 0 10px 38px" }}>
-                  {tr("Social security (RETA): {{v0}}/month{{v1}}.", {
+                  {tr("{{v2}}: {{v0}}/month{{v1}}.", {
+                    v2: ssLabel(s),
                     v0: fmt$(cuota(s)),
                     v1:
                       s.regDay != null && cuota(s) < fullCuota(y0(s))

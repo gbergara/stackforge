@@ -449,7 +449,17 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         )}
       </div>
       <div className="kpis">
-        <Kpi l={tr("Users")} v={fmtN(p.users)} sub={p.stage === "dev" ? tr("not released") : tr("{{v0}} paying", { v0: fmtN(p.paying) })} />
+        <Kpi
+          l={tr("Users")}
+          v={fmtN(p.users)}
+          sub={
+            p.stage === "dev"
+              ? tr("not released")
+              : p.model === "ads"
+                ? tr("free, funded by ads")
+                : tr("{{v0}} paying", { v0: fmtN(p.paying) })
+          }
+        />
         {p.model === "once" ? (
           <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} />
         ) : (

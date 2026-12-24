@@ -1,3 +1,4 @@
+import { tr } from "../i18n/core";
 import { feedMsg } from "../i18n/messages";
 import { diiaSS, RU_IT_SS, ruItCit } from "./war";
 import { isCLevel } from "./exec";
@@ -181,6 +182,11 @@ export const payroll = (s: GameState) =>
 export const drawings = (s: GameState) => (s.company ? 0 : (s.people.find((p) => p.founder)?.salary ?? 0));
 export const mrr = (s: GameState) => s.products.reduce((a, p) => a + p.mrr, 0);
 /** recurring monthly costs */
+/** [bot finding] The founder's own social security is booked under one key in every country ("Taxes|Social security
+ * (RETA)", kept for old saves); shown as RETA only in Spain, where that is its name. */
+export const SS_KEY = "Social security (RETA)";
+export const ssLabel = (s: GameState) => (hqCountry(s) === "ES" ? tr("Social security (RETA)") : tr("Self-employed social security"));
+export const bookLabel = (s: GameState, c: string) => (c === SS_KEY ? ssLabel(s) : tr(c));
 export const burn = (s: GameState) => payroll(s) + rentNow(s) + hostingNow(s) + perksMonthly(s) + cuota(s) - subletIncome(s);
 export const deprMonthly = (s: GameState) => s.assets.reduce((a, x) => a + (s.day - x.day < x.life ? (x.cost / x.life) * 30 : 0), 0);
 
@@ -201,7 +207,7 @@ export function accrueDay(s: GameState) {
   };
   for (const p of s.products) {
     if (p.mrr) {
-      add("rev", "Subscriptions|" + p.name, p.mrr);
+      add("rev", (p.model === "ads" ? "Advertising|" : "Subscriptions|") + p.name, p.mrr); // ads aren't subscriptions
       if (!s.company) informalIncome(s, "online:" + p.name, p.mrr * scale);
     }
     // [#98] no company: it all lands in your own account, so name it on your statement
