@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.5](https://github.com/gbergara/stackforge/compare/v0.68.4...v0.68.5) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** a job cancelled for being late counts as cancelled, not as another late delivery (fixes [#167](https://github.com/gbergara/stackforge/issues/167)) ([dd5d210](https://github.com/gbergara/stackforge/commit/dd5d210c4b206a8fb53d9a48acd4850c8ff7e9f6))
+* **company:** a liquidated company's products keep their lifetime revenue on record (fixes [#168](https://github.com/gbergara/stackforge/issues/168)) ([1e42061](https://github.com/gbergara/stackforge/commit/1e42061d101e848697e5fdfdb4729c97a851ac1b))
+
 ## [0.68.4](https://github.com/gbergara/stackforge/compare/v0.68.3...v0.68.4) (2026-12-24)
 
 ### 🐛 Fixes
