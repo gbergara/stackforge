@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.54.0](https://github.com/gbergara/stackforge/compare/v0.53.0...v0.54.0) (2026-12-24)
+
+### ✨ Features
+
+* **life:** partner and children as your choices, at sourced chances (refs [#30](https://github.com/gbergara/stackforge/issues/30)) ([da1314d](https://github.com/gbergara/stackforge/commit/da1314da3a1a3be51076f9827755660b955b8255))
+
 ## [0.53.0](https://github.com/gbergara/stackforge/compare/v0.52.0...v0.53.0) (2026-12-24)
 
 ### ✨ Features
