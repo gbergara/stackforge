@@ -62,6 +62,14 @@ Each push to `main` runs `.github/workflows/release.yml`: tests, then semantic-r
 GitHub Release with the built game), then the game is published to https://gbergara.github.io/stackforge/.
 Don't edit `CHANGELOG.md` by hand; the commit subject becomes its entry.
 
+**Stable releases.** The *Stability* workflow (`.github/workflows/stability.yml`, run by hand from the Actions tab)
+tests one release (default: the latest) the way game studios test a build: lint, types, tests, build, e2e; the
+random-play bot on several seeds for decades (80 years by default); determinism and save-and-resume
+(`scripts/stability.ts`); a 300-person company within a time budget per game day; the bug sweep; and a long simulated
+playthrough. If everything passes it marks that release stable: a tag `stable/vX.Y.Z`, "✅ stable" on its GitHub Release
+and on its heading in `CHANGELOG.md` (the one automated edit to it). Run `scripts/stability.ts` locally after changes
+to the save format or anything random.
+
 **Pull requests** (agents working in parallel may use them instead of pushing): branch from `main` and open a PR to
 `main`. PRs are **rebase-merged**: every commit lands on `main` unchanged and semantic-release reads each one, so
 **every commit message** (and the PR title) must be a Conventional Commit (`fix(market): … (fixes #12)`). Keep the

@@ -1,0 +1,187 @@
+# Stability run, started by hand (Actions → Stability → Run workflow). It tests one release the way game studios test
+# a build before calling it stable, and if every part passes it marks that release stable:
+#   - quality: lint, types, unit and integration tests, the build, e2e (bot play + every screen in both themes + axe)
+#   - soak: the random-play bot on each seed for many years (no invariant broken, no euro lost), plus
+#     determinism (the same seed twice ends the same) and save-and-resume (saving halfway changes nothing)
+#   - scale: a 300-person company for a year within the time budget, long headless games checked for NaN and
+#     broken references, and a simulated playthrough over the whole span
+# Marking a release stable: a tag stable/vX.Y.Z on the release's commit, "✅ stable" on its GitHub Release (with a
+# link to the run) and on its heading in CHANGELOG.md. The tag isn't in semantic-release's v${version} format, so
+# version numbers are unaffected.
+name: Stability
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release to test (e.g. v0.62.0); empty = the latest release"
+        required: false
+        default: ""
+      years:
+        description: "Years each soak game plays (1996 + years)"
+        required: false
+        default: "80"
+      seeds:
+        description: "Comma-separated seeds for the soak games"
+        required: false
+        default: "1,2,3,4,5,6,7,8,9,10"
+      budget:
+        description: "Slowest game day allowed, in milliseconds"
+        required: false
+        default: "250"
+
+concurrency:
+  group: stability
+  cancel-in-progress: false
+
+permissions:
+  contents: write # the stable tag, the release notes and the CHANGELOG mark; nothing else
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.t.outputs.tag }}
+      seeds: ${{ steps.t.outputs.seeds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: t
+        env:
+          WANT: ${{ inputs.version }}
+          SEEDS: ${{ inputs.seeds }}
+        run: |
+          tag="${WANT:-$(git tag --list 'v*' --sort=-v:refname | head -1)}"
+          git rev-parse -q --verify "refs/tags/$tag" >/dev/null || { echo "No tag $tag"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "seeds=$(echo "$SEEDS" | tr -d ' ' | jq -Rc 'split(",") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+          echo "Testing $tag"
+
+  quality:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Lint and format (Biome)
+        run: npm run check
+      - run: npx tsc -p . --noEmit
+      - run: npx vitest run
+      - run: npm run build
+      - name: e2e (bot play + UI sweep + accessibility)
+        run: npm run e2e
+
+  soak:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 350 # GitHub's limit for one job is 6 hours
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: ${{ fromJSON(needs.resolve.outputs.seeds) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: Random-play bot for ${{ inputs.years }} years
+        run: STRICT=1 npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
+      - name: Determinism, save and resume, time budget
+        run: |
+          if [ -f scripts/stability.ts ]; then
+            npx vite-node scripts/stability.ts ${{ matrix.seed }} ${{ inputs.years }} ${{ inputs.budget }}
+          else
+            echo "This release predates scripts/stability.ts"
+          fi
+
+  scale:
+    needs: resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - run: npm ci
+      - name: A 300-person company for a year
+        env:
+          BUDGET: ${{ inputs.budget }}
+        run: |
+          npx vite-node scripts/scale.ts | tee scale.log
+          grep -q "issues: none" scale.log || { echo "::error::scale test found issues"; exit 1; }
+          worst=$(sed -n 's/.*worst day \([0-9]*\)ms.*/\1/p' scale.log)
+          [ "${worst:-0}" -le "$BUDGET" ] || { echo "::error::a day took ${worst}ms (budget ${BUDGET}ms)"; exit 1; }
+      - name: Bug sweep (NaN, negatives, broken references)
+        run: |
+          npx vite-node scripts/scan.ts | tee scan.log
+          grep -q "^NON-FINITE: \[\]" scan.log && grep -q "^ISSUES: \[\]" scan.log || { echo "::error::bug sweep found problems"; exit 1; }
+      - name: Simulated playthrough over ${{ inputs.years }} years
+        run: npx vite-node scripts/sim.ts 5 ${{ inputs.years }} | tail -30
+
+  mark-stable:
+    needs: [resolve, quality, soak, scale]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ needs.resolve.outputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      YEARS: ${{ inputs.years }}
+      SEEDS: ${{ inputs.seeds }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Tag stable/${{ needs.resolve.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "stable/$TAG" "$TAG^{commit}"
+          git push -f origin "refs/tags/stable/$TAG"
+      - name: Mark the GitHub Release
+        run: |
+          body=$(gh release view "$TAG" --json body -q .body)
+          case "$body" in
+            "✅ **Stable**"*) ;;
+            *) body="✅ **Stable**: passed the [stability run]($RUN_URL) ($YEARS-year soak on seeds $SEEDS, e2e, scale and bug sweep).
+
+          $body" ;;
+          esac
+          gh release edit "$TAG" --title "$TAG ✅ stable" --notes "$body"
+      - name: Mark it in CHANGELOG.md
+        run: |
+          v="${TAG#v}"
+          python3 - "$v" <<'EOF'
+          import re, sys
+          v = sys.argv[1]
+          p = "CHANGELOG.md"
+          s = open(p, encoding="utf-8").read()
+          pat = re.compile(r"^(##? \[" + re.escape(v) + r"\]\([^)]*\) \([^)]*\))(?! ✅ stable)$", re.M)
+          s2 = pat.sub(r"\1 ✅ stable", s, count=1)
+          if s2 != s:
+              open(p, "w", encoding="utf-8").write(s2)
+              print("marked", v)
+          else:
+              print("already marked or not found:", v)
+          EOF
+          if ! git diff --quiet; then
+            git commit -am "docs(changelog): $TAG passed the stability run [skip ci]"
+            for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
+          fi
