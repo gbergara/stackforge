@@ -5,9 +5,10 @@
 #     determinism (the same seed twice ends the same) and save-and-resume (saving halfway changes nothing)
 #   - scale: a 300-person company for a year within the time budget, long headless games checked for NaN and
 #     broken references, and a simulated playthrough over the whole span
-# Marking a release stable: a tag stable/vX.Y.Z on the release's commit, "✅ stable" on its GitHub Release (with a
+# Marking a release stable (only when the "mark" box is ticked): a tag stable/vX.Y.Z on the release's commit, "✅ stable" on its GitHub Release (with a
 # link to the run) and on its heading in CHANGELOG.md. The tag isn't in semantic-release's v${version} format, so
-# version numbers are unaffected.
+# version numbers are unaffected. To take a mark back: delete the tag (git push --delete origin stable/vX.Y.Z), edit
+# the release title and notes, and remove "✅ stable" from its CHANGELOG heading.
 name: Stability
 
 on:
@@ -29,6 +30,11 @@ on:
         description: "Slowest game day allowed, in milliseconds"
         required: false
         default: "250"
+      mark:
+        description: "Mark the release stable if it passes (tag, release notes, CHANGELOG)"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: stability
@@ -136,6 +142,7 @@ jobs:
 
   mark-stable:
     needs: [resolve, quality, soak, scale]
+    if: ${{ inputs.mark }} # off by default: a run only tests unless you tick the box
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
