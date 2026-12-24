@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.64.1](https://github.com/gbergara/stackforge/compare/v0.64.0...v0.64.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **teams:** accepting an old proposal for a new team only takes people still at the company (fixes [#139](https://github.com/gbergara/stackforge/issues/139)) ([b9f9504](https://github.com/gbergara/stackforge/commit/b9f9504fb97c2ec2224149735dbdb773932b3e1b))
+
 ## [0.64.0](https://github.com/gbergara/stackforge/compare/v0.63.1...v0.64.0) (2026-12-24)
 
 ### ✨ Features
