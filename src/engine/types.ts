@@ -453,7 +453,10 @@ export interface Client {
   paid: number;
   days: number;
   onTime: number;
+  /** delivered late */
   late: number;
+  /** jobs the client cancelled for being very late (not delivered; older saves counted them in late) */
+  cancelled?: number;
   latePay: number;
   sat: number;
   since: number;

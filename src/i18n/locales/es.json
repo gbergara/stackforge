@@ -6181,5 +6181,7 @@
  "{{v2}}: {{v0}}/month{{v1}}.": "{{v2}}: {{v0}}/mes{{v1}}.",
  "free, funded by ads": "gratis, se financia con anuncios",
  "Self-employed social security": "Seguridad social de autónomo",
- " · {{v1}} {{v0}}": " · {{v1}} {{v0}}"
+ " · {{v1}} {{v0}}": " · {{v1}} {{v0}}",
+ "{{onT}} on time, {{late}} late, {{n}} cancelled for being late": "{{onT}} a tiempo, {{late}} tarde, {{n}} cancelados por retraso",
+ "{{name}}: moving the {{g}} to {{l}}. About a person-day, alongside feature work.": "{{name}}: pasando el {{g}} a {{l}}. Una persona-día, más o menos, junto al trabajo en funciones."
 }

@@ -77,12 +77,10 @@ export function startMigration(s: GameState, id: string, g: StackGroup, v: strin
       { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] },
     ],
   };
-  return tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", {
-    name: p.name,
-    g,
-    l: o.l,
-    v3: Math.round(z.main + z.qa),
-  });
+  const pd = Math.max(1, Math.round(z.main + z.qa));
+  return pd === 1
+    ? tr("{{name}}: moving the {{g}} to {{l}}. About a person-day, alongside feature work.", { name: p.name, g, l: o.l })
+    : tr("{{name}}: moving the {{g}} to {{l}}. About {{v3}} person-days, alongside feature work.", { name: p.name, g, l: o.l, v3: pd });
 }
 export function cancelMigration(s: GameState, id: string): string {
   const p = s.products.find((x) => x.id === id);

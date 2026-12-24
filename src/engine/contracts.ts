@@ -563,7 +563,7 @@ export function contractsTick(s: GameState) {
       const cl = s.clients[c.client];
       if (cl) {
         cl.sat = Math.max(0, cl.sat - 40);
-        cl.late++;
+        cl.cancelled = (cl.cancelled ?? 0) + 1; // not delivered: it isn't a late delivery too
       }
       repAdd(s, -3, `${c.client} cancelled a late job`);
       feed(

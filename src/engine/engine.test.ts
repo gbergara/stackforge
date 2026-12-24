@@ -6,7 +6,8 @@ const newGame = (seed?: number, city?: string, name?: string, y?: number) => vet
 import { hungarian, annuity, bisect } from "./models";
 import { makePerson } from "./hiring";
 import { createProduct, launch } from "./products";
-import { makeOffer } from "./contracts";
+import { contractsTick, makeOffer } from "./contracts";
+import { windUp } from "./insolvency";
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
@@ -223,5 +224,38 @@ describe("fix 5: clients can hire you full time", () => {
     expect(s.employment).not.toBeNull();
     expect(s.savings).toBeGreaterThan(sav); // the salary lands in your own account
     expect(s.offers.length).toBe(0);
+  });
+});
+
+describe("bot findings, seed 5", () => {
+  it("a job the client cancels for being late counts as cancelled, not as a late delivery", () => {
+    const s = newGame98(11);
+    company(s);
+    s.rep = 30;
+    const o = makeOffer(s, "project")!;
+    o.need = 0;
+    s.offers.push(o);
+    act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 });
+    const c = s.contracts[0];
+    s.day = c.start + c.dl + Math.max(10, c.dl * 0.5) + 1;
+    contractsTick(s);
+    const cl = s.clients[c.client];
+    expect(s.contracts.includes(c)).toBe(false);
+    expect(cl.cancelled).toBe(1);
+    expect(cl.late).toBe(0);
+  });
+  it("a liquidated company's products keep what they earned on record", () => {
+    const s = newGame98(11);
+    company(s);
+    const p = createProduct(s, {
+      name: "Shop",
+      cat: "website",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: [],
+    });
+    p.revenue = 1_093_888;
+    windUp(s);
+    expect(s.retired?.find((r) => r.name === "Shop")?.revenue).toBe(1_093_888);
   });
 });

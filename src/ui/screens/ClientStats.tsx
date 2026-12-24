@@ -29,7 +29,8 @@ export function ClientStats({ s }: { s: GameState }) {
   const H = s.gigHist,
     cl = Object.values(s.clients),
     onT = cl.reduce((a, c) => a + c.onTime, 0),
-    late = cl.reduce((a, c) => a + c.late, 0);
+    late = cl.reduce((a, c) => a + c.late, 0),
+    cancelled = cl.reduce((a, c) => a + (c.cancelled ?? 0), 0);
   const withPd = H.filter((h) => h.pd),
     perDay = withPd.length ? withPd.reduce((a, h) => a + h.pay, 0) / withPd.reduce((a, h) => a + h.pd!, 0) : 0;
   const repeat = cl.filter((c) => c.gigs >= 2).length,
@@ -103,7 +104,11 @@ export function ClientStats({ s }: { s: GameState }) {
         <Kpi
           l={tr("On time")}
           v={pct(onT, onT + late)}
-          sub={tr("{{onT}} on time, {{late}} late", { onT, late })}
+          sub={
+            cancelled
+              ? tr("{{onT}} on time, {{late}} late, {{n}} cancelled for being late", { onT, late, n: cancelled })
+              : tr("{{onT}} on time, {{late}} late", { onT, late })
+          }
           c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined}
         />
         <Kpi
