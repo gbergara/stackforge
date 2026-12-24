@@ -4,7 +4,20 @@ import { tr } from "../../i18n/core";
 // without public administration and membership organisations). share = the section's enterprises ÷ all; value =
 // its value added per enterprise ÷ the average (€312k). The rules are the ones a software supplier meets there.
 export type IndustryId =
-  "retail" | "pro" | "construction" | "health" | "manufacturing" | "hospitality" | "transport" | "education" | "finance";
+  | "retail"
+  | "pro"
+  | "construction"
+  | "health"
+  | "manufacturing"
+  | "hospitality"
+  | "admin"
+  | "personal"
+  | "realestate"
+  | "transport"
+  | "education"
+  | "finance"
+  | "media"
+  | "utilities";
 export interface Rule {
   from: number;
   l: string;
@@ -53,6 +66,31 @@ export const INDUSTRIES: Industry[] = [
   },
   { id: "manufacturing", nace: "C", icon: "🏭", l: "Manufacturing", share: 0.067, value: 3.6, rules: [] },
   { id: "hospitality", nace: "I", icon: "🍽️", l: "Hotels and restaurants", share: 0.061, value: 0.46, rules: [] },
+  // [Media] the same table, year and measures (sbs_ovw_act, EU-27, 2022): enterprises ÷ 32,255,105; value added per
+  // enterprise ÷ €311,965. N: 1,828,408 firms, €580,813M. S95–S96: 1,762,355, €68,672M. L: 1,561,900, €275,133M.
+  {
+    id: "admin",
+    nace: "N",
+    icon: "📋",
+    l: "Administrative and support services",
+    share: 0.057,
+    value: 1.02,
+    rules: [
+      { from: 2011, l: "Temporary agency workers get the same basic conditions as staff (Directive 2008/104, from 5 December 2011)" },
+    ],
+  },
+  { id: "personal", nace: "S95–S96", icon: "💇", l: "Repairs and personal services", share: 0.055, value: 0.12, rules: [] },
+  {
+    id: "realestate",
+    nace: "L",
+    icon: "🏠",
+    l: "Real estate",
+    share: 0.048,
+    value: 0.56,
+    rules: [
+      { from: 2017, l: "Estate agents must check who their clients are (4th Anti-Money Laundering Directive 2015/849, from 26 June 2017)" },
+    ],
+  },
   { id: "transport", nace: "H", icon: "🚚", l: "Transport and logistics", share: 0.044, value: 1.45, rules: [] },
   {
     id: "education",
@@ -75,6 +113,34 @@ export const INDUSTRIES: Industry[] = [
       { from: 2025, l: "Banks' software suppliers: DORA (Regulation 2022/2554, from 17 January 2025)", f: "DORA resilience testing" },
     ],
   },
+  // J58–J60: 295,616 firms (publishing 105,168, film/TV/music 181,633, broadcasting 8,815); publishing's value added is
+  // confidential, so value is J59–J60's: €42,665M ÷ 190,448 firms. D + E: 269,110 firms, €397,105M.
+  {
+    id: "media",
+    nace: "J58–J60",
+    icon: "📰",
+    l: "Media and publishing",
+    share: 0.0092,
+    value: 0.72,
+    rules: [
+      { from: 2021, l: "Showing news content needs the publisher's licence (Copyright Directive 2019/790 art. 15, from 7 June 2021)" },
+    ],
+  },
+  {
+    id: "utilities",
+    nace: "D–E",
+    icon: "⚡",
+    l: "Energy and utilities",
+    share: 0.0083,
+    value: 4.73,
+    rules: [
+      {
+        from: 2024,
+        l: "Suppliers to energy and water companies: NIS2 supply-chain security (Directive 2022/2555, from 18 October 2024)",
+        f: "NIS2 security measures",
+      },
+    ],
+  },
 ];
 for (const i of INDUSTRIES) INDUSTRY[i.id] = i;
 
@@ -93,6 +159,16 @@ export const industryLabels = () => [
   tr("GDPR special-category safeguards"),
   tr("Parental consent"),
   tr("DORA resilience testing"),
+  tr("Administrative and support services"),
+  tr("Temporary agency workers get the same basic conditions as staff (Directive 2008/104, from 5 December 2011)"),
+  tr("Repairs and personal services"),
+  tr("Real estate"),
+  tr("Estate agents must check who their clients are (4th Anti-Money Laundering Directive 2015/849, from 26 June 2017)"),
+  tr("Media and publishing"),
+  tr("Showing news content needs the publisher's licence (Copyright Directive 2019/790 art. 15, from 7 June 2021)"),
+  tr("Energy and utilities"),
+  tr("Suppliers to energy and water companies: NIS2 supply-chain security (Directive 2022/2555, from 18 October 2024)"),
+  tr("NIS2 security measures"),
   tr("Hotels and restaurants"),
   tr("Transport and logistics"),
   tr("Education"),
