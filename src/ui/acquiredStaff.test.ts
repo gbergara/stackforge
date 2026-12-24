@@ -3,6 +3,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { engOf, hasEntity, workCountry } from "../engine/ledger";
 import { newGame } from "../engine/index";
 import { act } from "../engine/actions";
 import { onProbation, severanceOf } from "../engine/people";
@@ -76,6 +77,17 @@ describe("[#81] acquisitions: people and offices", () => {
     html = renderToStaticMarkup(createElement(Subsidiaries, { s }));
     expect(html).not.toContain(them[1].name);
     expect(html).not.toContain(them[2].name);
+  });
+  it("[#149] merging keeps a registered entity in the bought company's country, so its people stay employed there", () => {
+    const s = owner();
+    s.entities = [{ cc: "ES", kind: "hq", opened: 0, ready: 0 }];
+    expect(hasEntity(s, "PT")).toBe(true); // the subsidiary itself is the Portuguese entity
+    act(s, { t: "mergeSub", id: "sub1" });
+    expect((s.subs ?? []).some((x) => x.id === "sub1")).toBe(false);
+    expect(hasEntity(s, "PT", false)).toBe(true);
+    const them = s.people.filter((p) => p.acquired === s.day && engOf(s, p) === "employee");
+    expect(them.length).toBeGreaterThan(0);
+    for (const p of them) expect(hasEntity(s, workCountry(s, p), false)).toBe(true);
   });
   it("leaving the office before its lease ends costs three months' rent", () => {
     const s = owner();

@@ -11,7 +11,7 @@ import { tr } from "../i18n/core";
 import type { GameState, JobPost, Office, Person, RoleId, Team } from "./types";
 import { severance } from "./labour";
 import { rentM2 } from "./offices";
-import { baseEntities, hasEntity } from "./ledger";
+import { baseEntities } from "./ledger";
 import { createProduct, refPrice, COLORS } from "./products";
 import { genApp, makePerson } from "./hiring";
 import { equipNewHire } from "./gear";
@@ -452,7 +452,8 @@ export function mergeSub(s: GameState, id: string): string {
     if (!s.hq) s.hq = o.id;
     // the company you bought is a local entity: no set-up to pay
     const cc = CITIES.find((c) => c.id === city)!.cc;
-    if (s.company && !hasEntity(s, cc, false)) {
+    // [#149] not hasEntity(): it counts the very subsidiary being merged, which is about to go
+    if (s.company) {
       s.entities ??= baseEntities(s).map((e) => ({ ...e }));
       if (!s.entities.some((e) => e.cc === cc)) s.entities.push({ cc, kind: "sub", opened: s.day, ready: s.day });
     }
