@@ -167,7 +167,9 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
   );
   allocateDay(s);
   rng(s);
-  return s;
+  // [#134] a new game goes through the same upgrade as a loaded save, so it starts exactly as it would after saving
+  // and loading (every default filled in, every one-off save fix marked as done)
+  return deserialize(serialize(s));
 }
 
 /** Fill in fields that older v2 saves may lack, so they still load. */

@@ -1648,6 +1648,7 @@ describe("loading a save with a stalled gig", () => {
     s.teams[0].alloc.find((x) => x.target.kind === "contract" && x.target.id === c.id)!.share = 0;
     s.day += c.dl - 2;
     const dl = c.dl;
+    delete s.mig; // a save from before the fix: no fix marked as done
     const t = upgrade(JSON.parse(JSON.stringify(s)));
     const c2 = t.contracts.find((x) => x.id === c.id)!;
     expect(c2.dl).toBeGreaterThan(dl);
@@ -6978,6 +6979,7 @@ describe("[M123] employing people legally", () => {
     p.mode = "remote";
     p.cc = "PL";
     delete p.eng;
+    delete s.mig; // a save from before the fix
     const t = deserialize(serialize(s));
     expect(t.entities?.some((e) => e.cc === "ES")).toBe(true);
     expect(t.people.find((x) => x.id === p.id)!.eng).toBe("contractor");
