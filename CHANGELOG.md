@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.71.0](https://github.com/gbergara/stackforge/compare/v0.70.0...v0.71.0) (2026-12-24)
+
+### ✨ Features
+
+* **people:** work, duties, mentoring, job ads, interviews and team warnings use the thirteen skills (fixes [#183](https://github.com/gbergara/stackforge/issues/183)) ([66e7d17](https://github.com/gbergara/stackforge/commit/66e7d17b8bee5dc2f0a2cf75b74330dfe180cf38))
+
 ## [0.70.0](https://github.com/gbergara/stackforge/compare/v0.69.0...v0.70.0) (2026-12-24)
 
 ### ✨ Features
