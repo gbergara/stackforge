@@ -142,13 +142,11 @@ describe("invariants over long autoplayed games", () => {
         expect(Number.isFinite(s.cash)).toBe(true);
       }
       // the game actually progressed through its phases
-      expect(s.gigsDone).toBeGreaterThan(3);
+      // [#169] a wound-up company keeps its gig count in its archive
+      expect(s.gigsDone + (s.pastCos ?? []).reduce((a, c) => a + (c.gigsDone ?? 0), 0)).toBeGreaterThan(3);
+      // [M120] a naive player can go broke and be wound up (possibly in the last days): the game goes on
+      if (s.pastCos?.length) return;
       expect(s.company).not.toBeNull();
-      // [M120] a naive player can go broke and be wound up: then the game goes on with a new company
-      if (s.pastCos?.length) {
-        expect(s.products.length).toBeGreaterThan(0);
-        return;
-      }
       // a product started in the last year may still be in development (slow seeds save up for it late)
       expect(s.products[0]).toBeDefined();
       if (s.day - s.products[0].created > 365) {

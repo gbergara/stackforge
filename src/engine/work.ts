@@ -523,13 +523,33 @@ export function workloadShares(s: GameState, t: Team) {
   );
   const rest = [...out.values()].filter((x) => !x.reserve),
     W = rest.reduce((a, x) => a + x.need, 0);
-  const resTot = [...out.values()].filter((x) => x.reserve).reduce((a, x) => a + x.need, 0) || 1;
+  // [#176] when the jobs need more than the team has, earliest deadline first (Liu & Layland 1973): the soonest gets
+  // all it needs, then the next, so as few as possible are late, instead of all of them a little
+  const left = (a: Allocation) => {
+    const tg = a.target,
+      c = tg.kind === "contract" ? s.contracts.find((x) => x.id === tg.id) : undefined;
+    return c ? c.dl - (s.day - c.start) : 1e9;
+  };
+  let room = reserved;
+  const got = new Map<Allocation, number>();
+  for (const [a, x] of [...out.entries()].filter(([, x]) => x.reserve).sort((p, q) => left(p[0]) - left(q[0]))) {
+    const g = Math.min(x.need, room);
+    got.set(a, g);
+    room -= g;
+  }
   for (const [a, x] of out) {
-    a.share = x.reserve ? (x.need / resTot) * reserved : W > 0 ? ((1 - reserved) * x.need) / W : 0;
+    a.share = x.reserve ? (got.get(a) ?? 0) : W > 0 ? ((1 - reserved) * x.need) / W : 0;
     a.why = x.why;
   }
   const tot = items.reduce((a, x) => a + x.share, 0);
   if (tot > 0) for (const a of items) a.share /= tot;
+  // [#176] the explanation follows the share it really gets
+  for (const [a, x] of out)
+    if (x.reserve && x.need > 0 && a.share < Math.min(1, x.need) - 0.005)
+      a.why = tr("needs {{need}}% to keep the deadline, gets {{got}}%: it will be late", {
+        need: Math.round(Math.min(1, x.need) * 100),
+        got: Math.round(a.share * 100),
+      });
 }
 /** [M96] Who re-tunes a team's split of work, and every how many days. You do it daily in your own team; a lead does it
  * more often the better they lead (every 14·(1 − leadership/100) days, at least daily); a team with no lead adjusts at its

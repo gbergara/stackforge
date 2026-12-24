@@ -447,6 +447,8 @@ export interface Contract {
   /** deadline extension requests made, and days granted */
   asks?: number;
   ext?: number;
+  /** [#164] the day the player was told it was heading for a late delivery */
+  lateWarned?: number;
   cl?: Clauses /** [M109] the deadline as agreed, in working days (dl = the calendar days it spans) */;
   wdl?: number /** taken by the sales autopilot [M105] */;
   auto?: boolean;

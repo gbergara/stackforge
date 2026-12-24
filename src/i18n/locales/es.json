@@ -6201,5 +6201,11 @@
  "Databases": "Bases de datos",
  "Asks for: {{skills}}": "Pide: {{skills}}",
  "Nobody on {{name}} is good at {{skill}}": "Nadie en {{name}} domina {{skill}}",
- "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.": "El trabajo de {{kind}} en {{name}} necesita {{skill}}, y quien mejor lo hace en sus equipos tiene {{v}}. Irá muy despacio: contrata a alguien que lo domine o manda a alguien a un curso."
+ "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.": "El trabajo de {{kind}} en {{name}} necesita {{skill}}, y quien mejor lo hace en sus equipos tiene {{v}}. Irá muy despacio: contrata a alguien que lo domine o manda a alguien a un curso.",
+ "Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days past its deadline": "Frena {{title}}: ≈{{now}} d → ≈{{after}} d, {{d}} días después de su plazo",
+ "Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days to spare": "Frena {{title}}: ≈{{now}} d → ≈{{after}} d, sobran {{d}} días",
+ "Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)": "Frena {{title}}: {{left}} días para su plazo (todavía no hay avance suficiente para estimarlo)",
+ "needs {{need}}% to keep the deadline, gets {{got}}%: it will be late": "necesita un {{need}} % para cumplir el plazo y recibe un {{got}} %: llegará tarde",
+ "{{title}} is heading for a late delivery": "{{title}} va camino de entregarse tarde",
+ "At its current pace {{title}} for {{client}} needs about {{eta}} more days, and its deadline is in {{left}}. Give it more of its team's time (high priority), put more people on it, or ask the client for more time.": "Al ritmo actual, {{title}} para {{client}} necesita unos {{eta}} días más y su plazo vence en {{left}}. Dale más tiempo de su equipo (prioridad alta), pon a más gente o pide más tiempo al cliente."
 }

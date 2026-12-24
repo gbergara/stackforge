@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { vacAllow } from "./vacation";
 import { sv } from "./data/skills";
 import { tr } from "../i18n/core";
 import { calDaysFor } from "./holidays";
@@ -7,7 +8,7 @@ import { homeCityOf, priceLevel } from "./data/offices";
 // Client work. Offers arrive on a market (gigs for anyone, bigger projects for companies with a
 // team). Any team can take a contract and split its time with products. Finished work becomes an
 // invoice; satisfied clients come back, and very rarely one offers you a full-time job.
-import type { Client, Contract, GameState, Offer, Task, TaskKind } from "./types";
+import type { Client, Contract, GameState, Offer, Person, Task, TaskKind } from "./types";
 import { BIG_CLIENTS, BIG_TYPES, CLIENTS, GIG_KINDS, NC_FIRST, NC_PLACE, NC_SUR, PROJECT_KINDS, dayRate, type GigKind } from "./data/gigs";
 import { STACKS, TECH } from "./data/tech";
 import { dow, feed, fmt$, founder, isSolo, repAdd, rng, uid, year } from "./core";
@@ -442,7 +443,10 @@ export const contractPct = (c: Contract) =>
 export function contractsTick(s: GameState) {
   const r = rng(s);
   for (const c of s.contracts.slice()) {
-    if (!c.tasks.every((t) => t.done >= t.total)) continue;
+    if (!c.tasks.every((t) => t.done >= t.total)) {
+      lateAhead(s, c);
+      continue;
+    }
     const took = s.day - c.start,
       late = took > c.dl,
       daysLate = Math.max(0, took - c.dl),
@@ -871,6 +875,24 @@ export function etaAt(s: GameState, c: Contract, share: number): number | null {
   const perShare = done / el / Math.max(0.05, cur.share);
   return Math.ceil(workLeft(c) / Math.max(1e-3, perShare * share));
 }
+/** [#164] Once per job: at today's pace it will miss its deadline, while there's still time to do something about it. */
+function lateAhead(s: GameState, c: Contract) {
+  if (c.lateWarned || s.day % 7 !== 0) return;
+  const cur = contractShare(s, c),
+    left = c.dl - (s.day - c.start),
+    eta = cur ? etaAt(s, c, cur.share) : null;
+  if (eta == null || left < 5 || eta <= left) return;
+  c.lateWarned = s.day;
+  feed(
+    s,
+    "bad",
+    feedMsg("{{title}} is heading for a late delivery", { title: c.title }),
+    feedMsg(
+      "At its current pace {{title}} for {{client}} needs about {{eta}} more days, and its deadline is in {{left}}. Give it more of its team's time (high priority), put more people on it, or ask the client for more time.",
+      { title: c.title, client: c.client, eta, left },
+    ),
+  );
+}
 /** What happens to a team's other contracts if a new job takes `share` of its time. */
 export function slowdown(s: GameState, teamId: string, share: number) {
   return s.contracts
@@ -917,8 +939,14 @@ export function offerEta(s: GameState, o: Offer, teamId: string, share: number) 
     projectsOf(t.alloc) > 0 && !t.manual
       ? Math.min(share, 0.9, t.alloc.some((a) => a.target.kind === "product") ? 1 - (t.keep ?? 0) : 1)
       : share;
-  return Math.ceil(o.d / Math.max(0.02, pace * sh)); // working days, like the deadline [M109]
+  // [#164] employees take their paid leave during the job; the founder only takes the holidays you book
+  const avail = ppl.reduce((a, p) => a + availability(s, p), 0) / ppl.length;
+  return Math.ceil(o.d / Math.max(0.02, pace * sh * avail)); // working days, like the deadline [M109]
 }
+/** [#164] Share of working days someone is at work: an employee is away for their yearly paid leave (vacAllow, the
+ *  country's statutory minimum or your policy) out of ~252 working days; public holidays are already left out of the
+ *  deadline's working days, and the founder takes holidays only when booked. */
+export const availability = (s: GameState, p: Person) => (p.founder ? 1 : Math.max(0.75, 1 - vacAllow(s, p) / 252));
 
 /** [M108] Your salesperson negotiates an offer. They read the client: an estimate of the hidden top price with error
  * σ = 30% × (1 − sales skill/100), and they only push to 95% of that estimate (never past +25%), so good sellers rarely

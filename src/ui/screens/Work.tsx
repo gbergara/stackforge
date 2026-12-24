@@ -717,13 +717,16 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         !blocked &&
         slowdown(s, team, share).map(({ c, left, now, after }) => (
           <span key={c.id} className={"tiny " + (after != null && after > left ? "warn" : "mute")}>
-            {tr("Slows {{title}}: {{v1}}", {
-              title: c.title,
-              v1:
-                now != null && after != null
-                  ? `≈${now}d → ≈${after}d, ${after > left ? `${after - left} days past its deadline` : `${left - after} days to spare`}`
-                  : tr("{{left}} days to its deadline (not enough progress yet to estimate)", { left }),
-            })}
+            {now != null && after != null
+              ? after > left
+                ? tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days past its deadline", {
+                    title: c.title,
+                    now,
+                    after,
+                    d: after - left,
+                  })
+                : tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days to spare", { title: c.title, now, after, d: left - after })
+              : tr("Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)", { title: c.title, left })}
           </span>
         ))}
     </article>
