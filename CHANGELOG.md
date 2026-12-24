@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.9](https://github.com/gbergara/stackforge/compare/v0.68.8...v0.68.9) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** the client count says it counts clients with a job delivered, and how many only had one cancelled (fixes [#185](https://github.com/gbergara/stackforge/issues/185)) ([f94964a](https://github.com/gbergara/stackforge/commit/f94964a2f8e0c95c2f76f6fc6ce874a3de692cc2))
+* **finance:** 'Owed to you' counts every open invoice on Finance, as on Client work (fixes [#184](https://github.com/gbergara/stackforge/issues/184)) ([4d21e0c](https://github.com/gbergara/stackforge/commit/4d21e0c85844458d248b3f8b0d11e3203e1b37ca))
+
 ## [0.68.8](https://github.com/gbergara/stackforge/compare/v0.68.7...v0.68.8) (2026-12-24)
 
 ### 🐛 Fixes
