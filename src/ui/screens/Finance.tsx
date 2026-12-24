@@ -517,6 +517,8 @@ export function Finance(props: Props) {
             </button>
           </div>
         </div>
+        {/* [#158] a freelancer's clients can be late too: remind, send a formal demand, claim in court or use an agency */}
+        {s.receivables.length > 0 && <Invoices s={s} />}
       </>
     );
   }
