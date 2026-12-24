@@ -50,6 +50,7 @@ import { Team } from "./screens/Team";
 import { Company } from "./screens/Company";
 import { Finance } from "./screens/Finance";
 import { Countries } from "./screens/Countries";
+import { Industries } from "./screens/Industries";
 import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
@@ -102,6 +103,7 @@ const SCREENS = perLang(
       ["world", tr("Ranking")],
       ["life", tr("Personal")],
       ["countries", tr("Countries")],
+      ["industries", tr("Industries")],
       ["engine", tr("Engine")],
     ] as const,
 );
@@ -910,6 +912,7 @@ export function App() {
     finance: <Finance s={s} go={go} />,
     life: <Life s={s} go={go} />,
     countries: <Countries s={s} />,
+    industries: <Industries s={s} />,
     engine: <Engine s={s} go={go} />,
   }[route];
   if (onLanding())

@@ -15,7 +15,7 @@ f.onload = async () => {
     let n = 0;
     for (const json of window.STATES) {
       n++; sf.load(json); await wait(150);
-      for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "engine"]) {
+      for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "industries", "engine"]) {
         W.location.hash = "#" + sc; await wait(200); scan(sc);
         const k = W.document.querySelectorAll('[role="tab"]').length;
         for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); scan(`${sc} tab ${tabs[i].textContent}`);
