@@ -1,6 +1,8 @@
 import { officeName } from "./offices";
 import { homeCc } from "./data/offices";
 import { WORLD } from "./data/world";
+import { GNI, GNI_YEARS } from "./data/gni";
+import { CURRENCIES } from "./data/currency";
 // [M79] The job market for software people, by country. Two parts:
 //  1. A slow structural path: each country's developer pay relative to Spain, in euros, since 1998. It follows real
 //     convergence (Poland, Estonia, Romania after EU entry) and currency shocks (Argentina 2002, the pound 2008 and 2016,
@@ -126,7 +128,11 @@ const PATH: Record<string, [number, number][]> = {
     [2024, 0.25],
   ],
 };
+/** Countries whose path comes from pay surveys (above); the rest come from the atlas. */
+export const SURVEYED = Object.keys(PATH);
 for (const w of WORLD) PATH[w.cc] ??= w.path;
+/** The paths before the floor below: cities' pay indexes are relative to these. */
+const BASE: Record<string, [number, number][]> = { ...PATH };
 export const WAGE_COUNTRIES = Object.keys(PATH);
 const interp = (pts: [number, number][], y: number) => {
   if (y <= pts[0][0]) return pts[0][1];
@@ -138,13 +144,60 @@ const interp = (pts: [number, number][], y: number) => {
     }
   return pts[pts.length - 1][1];
 };
+
+// [#86] A floor for the atlas countries from national income. Occupational pay across countries rises with income per
+// head with an elasticity below one, so skilled jobs earn a larger multiple of the average in poor countries (Freeman &
+// Oostendorp 2000, Occupational Wages around the World). We fit ln(a regular developer's yearly pay, €) =
+// α + β·ln(GNI per capita, €) by least squares on the surveyed countries (β ≈ 0.58, R² ≈ 0.86), and an atlas country's
+// path may not fall below its fitted pay, exp(α + β·ln GNI): the hand-estimated atlas paths were mostly below it.
+/** GNI per capita in euros (World Bank, Atlas method, US$ at the year's dollar rate), or null without data. */
+export function gniEur(cc: string, y: number) {
+  const g = GNI[cc];
+  if (!g) return null;
+  return (
+    interp(
+      GNI_YEARS.map((yy, i) => [yy, g[i]] as [number, number]),
+      y,
+    ) / interp(CURRENCIES.US.rate!, y)
+  );
+}
+const devYear = (cc: string, y: number) => marketPay(1, y) * 12 * interp(BASE[cc], y);
+/** The least-squares fit of ln(developer pay) on ln(GNI per capita) over the surveyed countries. */
+export const PAY_FIT = (() => {
+  const pts: [number, number][] = [];
+  for (const cc of SURVEYED)
+    for (const y of GNI_YEARS) {
+      const g = gniEur(cc, y);
+      if (g) pts.push([Math.log(g), Math.log(devYear(cc, y))]);
+    }
+  const n = pts.length,
+    mx = pts.reduce((a, p) => a + p[0], 0) / n,
+    my = pts.reduce((a, p) => a + p[1], 0) / n;
+  const b = pts.reduce((a, p) => a + (p[0] - mx) * (p[1] - my), 0) / pts.reduce((a, p) => a + (p[0] - mx) ** 2, 0),
+    a = my - b * mx;
+  const sse = pts.reduce((t, p) => t + (p[1] - a - b * p[0]) ** 2, 0),
+    r2 = 1 - sse / pts.reduce((t, p) => t + (p[1] - my) ** 2, 0);
+  return { a, b, sd: Math.sqrt(sse / (n - 2)), r2, n };
+})();
+/** The floor on a country's path relative to Spain in a year, or 0 without data. */
+export function payFloor(cc: string, y: number) {
+  const g = gniEur(cc, y);
+  if (!g) return 0;
+  const { a, b } = PAY_FIT;
+  return Math.exp(a + b * Math.log(g)) / (marketPay(1, y) * 12);
+}
+for (const w of WORLD) {
+  if (SURVEYED.includes(w.cc) || !GNI[w.cc]) continue;
+  const ys = [...new Set([...w.path.map((p) => p[0]), ...GNI_YEARS])].sort((x, y) => x - y);
+  PATH[w.cc] = ys.map((y) => [y, Math.max(interp(w.path, y), payFloor(w.cc, y))]);
+}
 /** Structural pay level of a country relative to Spain, at a (fractional) year. */
 export const countryPath = (cc: string, y: number) => interp(PATH[cc] ?? [[1998, 0.7]], y);
 /** Today's level of a city inside its country (Madrid pays a bit more than Valencia). */
 const cityRel = (cityId: string) => {
   const c = cityById(cityId),
     first = CITIES.find((x) => x.cc === c.cc)!;
-  const anchor = PATH[c.cc];
+  const anchor = BASE[c.cc];
   return anchor ? c.pay / interp(anchor, 2024) : c.pay / first.pay;
 };
 

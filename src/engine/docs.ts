@@ -804,9 +804,13 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "Job market by country",
     drives: "Market pay everywhere: asking salaries, pay vs market, morale, resignations",
-    f: "market pay = Spanish pay for the level and year × country path × city factor × cycle\ncountry path: dev pay relative to Spain, interpolated between yearly anchors (convergence in Poland, Estonia, Romania; currency crashes: Argentina 2002, the pound 2008 and 2016, the zloty 2009, the hryvnia 2014–15, the real 2015)\ncycle (log): Ornstein–Uhlenbeck, weekly: dx = θ·(target − x)·dt + σ·√dt·ε, θ = 1.2/yr, σ = 0.05/√yr\ntarget = 0.18 × ln(tech demand), the same in every country (#91): booms raise pay, busts lower it\nyour position: compa-ratio = salary ÷ local market; morale moves 4 points per 10% over or under",
+    f: "market pay = Spanish pay for the level and year × country path × city factor × cycle\ncountry path: dev pay relative to Spain, interpolated between yearly anchors (convergence in Poland, Estonia, Romania; currency crashes: Argentina 2002, the pound 2008 and 2016, the zloty 2009, the hryvnia 2014–15, the real 2015)\ncycle (log): Ornstein–Uhlenbeck, weekly: dx = θ·(target − x)·dt + σ·√dt·ε, θ = 1.2/yr, σ = 0.05/√yr\ntarget = 0.18 × ln(tech demand), the same in every country (#91): booms raise pay, busts lower it\nyour position: compa-ratio = salary ÷ local market; morale moves 4 points per 10% over or under\n[#86] countries without a surveyed path: a floor from national income, fitted by least squares on the 15 surveyed countries: ln(developer pay, € a year) = α + β·ln(GNI per capita, €), β ≈ 0.58 (R² ≈ 0.86); pay is never below the fitted value, so a developer in a poor country earns several times the average income",
     p: [],
-    ref: "Uhlenbeck, G. E. & Ornstein, L. S. (1930). On the theory of the Brownian motion. Phys. Rev. 36. Blanchflower, D. & Oswald, A. (1994). The Wage Curve. MIT Press. Anchors approximate Eurostat/OECD ICT earnings at ECB exchange rates.",
+    ref: "Uhlenbeck, G. E. & Ornstein, L. S. (1930). On the theory of the Brownian motion. Phys. Rev. 36. Blanchflower, D. & Oswald, A. (1994). The Wage Curve. MIT Press. Anchors approximate Eurostat/OECD ICT earnings at ECB exchange rates. Freeman, R. B. & Oostendorp, R. H. (2000). Wages Around the World: Pay Across Occupations and Countries. NBER Working Paper 8058 (skilled pay rises with income per head with an elasticity below one). World Bank, World Development Indicators: GNI per capita, Atlas method (current US$), NY.GNP.PCAP.CD.",
+    links: [
+      ["Freeman & Oostendorp (2000), NBER WP 8058", "https://www.nber.org/papers/w8058"],
+      ["World Bank: GNI per capita, Atlas method", "https://data.worldbank.org/indicator/NY.GNP.PCAP.CD"],
+    ],
   },
   {
     id: "payrange",

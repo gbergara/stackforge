@@ -6,6 +6,8 @@
 // holidays (lunar and Islamic holidays are not modelled), common first names and surnames (national statistics and
 // civil registries), offices: CBRE / JLL / Cushman & Wakefield / Knight Frank city reports 2019 (smaller cities
 // estimated from national price levels, World Bank ICP 2017). Figures for the smallest economies are approximate.
+// [#86] The pay path here is a minimum estimate: wages.ts raises it to the pay predicted from the country's GNI per capita
+// (World Bank NY.GNP.PCAP.CD, data/gni.ts) by a fit on the surveyed countries; see the "wages" entry in docs.ts.
 import type { WorldCountry, WorldCity } from "../world";
 
 /** Continents for grouping places. */
