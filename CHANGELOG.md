@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.3](https://github.com/gbergara/stackforge/compare/v0.68.2...v0.68.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* **products:** a product sold once or funded by ads is valued on what it earned in the last year ([49acfd4](https://github.com/gbergara/stackforge/commit/49acfd411bbb45502f08661487e10c2c9474a49c))
+
 ## [0.68.2](https://github.com/gbergara/stackforge/compare/v0.68.1...v0.68.2) (2026-12-24)
 
 ### 🐛 Fixes
