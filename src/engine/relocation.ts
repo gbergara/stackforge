@@ -136,9 +136,15 @@ export function completeMove(s: GameState, p: Person, oid: string, salary: numbe
     from = livesIn(s, p);
   spend(s, "Recruiting|Relocation", cost, `${p.name} relocates to ${city}`);
   p.salary = Math.round(salary / 50) * 50;
-  p.office = o.id;
   p.city = o.city;
+  // [#138] the desk is checked when the move is offered, but it completes later: take one only if it's still free
   if (p.mode === "remote") p.mode = "onsite";
+  p.office = o.id;
+  const free = officeCap(s, o) - (desksUsed(s, o) - deskNeed(p.mode));
+  if (free < deskNeed(p.mode) - 1e-9) {
+    p.mode = free >= 0.5 - 1e-9 ? "hybrid" : "remote";
+    (p.log ??= []).push({ d: s.day, k: "mode", t: `Now works ${p.mode} (no free desk in ${city} yet)`, sal: p.salary });
+  }
   p.morale = Math.min(100, p.morale + 4);
   logCareer(s, p, "office", `Relocated${from ? ` from ${cityById(from).l}` : ""} to ${city}`, was);
   feed(
