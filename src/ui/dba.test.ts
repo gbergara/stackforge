@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { newGame, tick } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson, ROLE_OPTIONS } from "../engine/hiring";
-import { createProduct } from "../engine/products";
+import { createProduct, productDay } from "../engine/products";
 import { dbStart, relStart } from "../engine/people";
 import { startMigration } from "../engine/migration";
 import { dbFix } from "../engine/reliability";
@@ -94,5 +94,25 @@ describe("[#131] databases, DBAs and SREs", () => {
     expect(o[6]).toBeGreaterThan(0);
     expect(o[4]).toBe(0);
     expect(o.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
+  });
+});
+
+describe("[#133] paying customers", () => {
+  it("a licence product never has more paying customers than users", () => {
+    const s = newGame(13, undefined, undefined, 2001);
+    s.savings += 2000;
+    registerNow(s, "Testco", "llc");
+    const p = createProduct(s, {
+      name: "Boxed",
+      cat: "saas",
+      model: "once",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+    });
+    p.stage = "live";
+    p.users = 100;
+    p.paying = 500;
+    productDay(s, p);
+    expect(p.paying).toBeLessThanOrEqual(p.users);
   });
 });

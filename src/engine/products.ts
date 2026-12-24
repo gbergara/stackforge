@@ -496,6 +496,8 @@ export function productDay(s: GameState, p: Product) {
       p.mrr = Math.round(p.paying * p.price + p.bonusMrr);
       p.revenue += (p.mrr * 12) / 365;
     }
+    // [#133] licence owners who stop using it aren't customers any more: never more paying than users
+    p.paying = Math.min(p.paying, p.users);
     // [M3] sales deals: enterprise contracts for B2B, sponsorships for consumer products
     // a full-time account executive closes ≈2 business deals a month (SMB SaaS; Bridge Group AE metrics), ≈1 sponsorship for consumer products
     const pDeal = Math.min(0.5, (cat.b2b ? 0.12 : 0.06) * p.gtm.sales * (R / 4)); // only on days someone sells
