@@ -1,5 +1,6 @@
 import { feedMsg } from "../i18n/messages";
 import { familyTick } from "./family";
+import { discoveryTick } from "./discovery";
 import { workCountry } from "./ledger";
 import { warMonth, warRussia } from "./war";
 import { privacyMonth } from "./privacy";
@@ -76,6 +77,7 @@ function tickDay(s: GameState) {
   suitsTick(s);
   endingTick(s);
   familyTick(s);
+  discoveryTick(s);
   warRussia(s, (p) => workCountry(s, p) === "RU");
   wageTick(s);
   payReviewTick(s);

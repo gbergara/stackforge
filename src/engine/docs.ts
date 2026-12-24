@@ -782,6 +782,25 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "discovery",
+    grp: "Products",
+    name: "Product managers: testing ideas before building them",
+    drives: "Team → Product manager; Products → Backlog → Tested; what each shipped feature adds to the rating (#34)",
+    f: "a new idea's worth = 2 (hit), 1 (average) or 0 (unused), a third each (mean 1); MVP and compliance work = 1\nA/B test: n = 2 × 16·p(1−p) ÷ δ², p = the model's conversion (≤ 0.5), δ = 10% of p; days = max(14, 14 × n ÷ users); exact\notherwise 20 customer interviews in 28 days, right 90% of the time\none test per PM at a time, the most-voted untested idea of their team's products\nbacklog with a PM: tested hits first, duds skipped",
+    ref: "Kohavi, R., Crook, T. & Longbotham, R. (2009). Online Experimentation at Microsoft. Third Workshop on Data Mining Case Studies (a third of ideas improve their metric, a third flat, a third negative). Kohavi, R., Tang, D. & Xu, Y. (2020). Trustworthy Online Controlled Experiments, Cambridge University Press (sample size rule of thumb after van Belle 2008; run at least a week, ideally two). Griffin, A. & Hauser, J.R. (1993). The Voice of the Customer. Marketing Science 12(1):1–27 (20–30 interviews find 90–95% of needs).",
+    p: [
+      ["ideas that help", "1/3"],
+      ["A/B test, subscription", "60,800 users"],
+      ["interviews", "28 days, 90%"],
+    ],
+    links: [
+      ["Kohavi et al. 2009 (Microsoft Research)", "https://exp-platform.com/Documents/ExPThinkWeek.pdf"],
+      ["Trustworthy Online Controlled Experiments", "https://experimentguide.com/"],
+      ["Griffin & Hauser 1993 (Marketing Science)", "https://doi.org/10.1287/mksc.12.1.1"],
+    ],
+    live: (s) => `${s.people.filter((p) => p.role === "pm").length} product managers`,
+  },
+  {
     id: "industry",
     grp: "Products",
     name: "Industries a business product is built for",

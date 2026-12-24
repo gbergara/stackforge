@@ -90,6 +90,16 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
     when: tr("About 6 people, a loan, or several unpaid invoices"),
     duty: "finance",
   },
+  pm: {
+    does: [
+      tr("Tests the backlog before it's built: an A/B test on products with enough users, customer interviews otherwise"),
+      tr("Finds the hits (about a third of ideas) and the features nobody would use (another third)"),
+      tr("With a PM on the team, the backlog builds tested hits first and skips the duds"),
+    ],
+    drives: tr("What each feature adds to the rating"),
+    when: tr("The backlog has more ideas than the team can build"),
+    duty: "build",
+  },
   lawyer: {
     does: [
       tr("Contractor agreements: halves the risk of a labour inspection (and talks fines down)"),
@@ -160,6 +170,7 @@ function Leadership({ s }: { s: GameState }) {
     ["ops", tr("Infrastructure")],
     ["qa", tr("Quality")],
     ["designer", tr("Design")],
+    ["pm", tr("Product")],
     ["sales", tr("Sales")],
     ["marketer", tr("Marketing")],
     ["support", tr("Customer support")],

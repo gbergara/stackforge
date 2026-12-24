@@ -3,7 +3,7 @@ import { WORLD } from "./world";
 import type { RoleId, TaskKind } from "../types";
 
 export type Discipline =
-  "eng" | "design" | "qa" | "ops" | "sales" | "marketing" | "support" | "finance" | "people" | "legal" | "exec" | "founder";
+  "eng" | "design" | "product" | "qa" | "ops" | "sales" | "marketing" | "support" | "finance" | "people" | "legal" | "exec" | "founder";
 export const GTM: Discipline[] = ["sales", "marketing", "support"];
 
 export interface Role {
@@ -45,6 +45,7 @@ export const ROLES: Role[] = [
     tasks: ["Backend", "Frontend", "Mobile", "Design", "QA", "Ops", "Bugfix", "Refactor", "Run"],
     verb: "Doing everything",
   },
+  { id: "pm", l: "Product manager", d: "product", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Testing what users want" },
 ];
 export const roleOf = (id: RoleId) => ROLES.find((r) => r.id === id)!;
 

@@ -1,6 +1,7 @@
 import { feedMsg } from "../i18n/messages";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { ensureCompliance, indMarket, indValue } from "./industry";
+import { fitOf } from "./discovery";
 import { platformReach } from "./platforms";
 import { tr } from "../i18n/core";
 import { industryEra } from "./eras";
@@ -139,7 +140,10 @@ export function nextFeature(p: Product): Feature | undefined {
   const mvp = todo.find((f) => f.origin === "mvp") ?? todo.find((f) => f.origin === "compliance");
   if (mvp) return mvp;
   if (!p.autoPick) return undefined;
-  return todo.sort((a, b) => b.votes - a.votes || (a.origin === "request" ? -1 : 1))[0];
+  // [#34] tested hits first, tested duds never (you can still pick one)
+  return todo
+    .filter((f) => f.seen !== 0)
+    .sort((a, b) => (b.seen === 2 ? 1 : 0) - (a.seen === 2 ? 1 : 0) || b.votes - a.votes || (a.origin === "request" ? -1 : 1))[0];
 }
 export function startFeature(s: GameState, p: Product, f: Feature) {
   for (const x of p.features) if (x.status === "wip") x.status = "todo";
@@ -268,7 +272,7 @@ export function expectedFeatures(s: GameState, p: Product): number {
 export function deliveredValue(s: GameState, p: Product): number {
   return p.features
     .filter((f) => f.status === "done")
-    .reduce((a, f) => a + 1 + 0.8 * kanoDelight(s.day - (f.shipped ?? s.day), KANO_HALF), 0);
+    .reduce((a, f) => a + fitOf(p, f) * (1 + 0.8 * kanoDelight(s.day - (f.shipped ?? s.day), KANO_HALF)), 0);
 }
 /** Instant rating r̂ from value vs expectations, code quality, bug density, support wait and outages. */
 export function ratingNow(s: GameState, p: Product) {

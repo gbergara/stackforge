@@ -5888,5 +5888,21 @@
  "High-level data security": "Seguridad de datos de nivel alto",
  "GDPR special-category safeguards": "Garantías del RGPD para categorías especiales",
  "Parental consent": "Consentimiento parental",
- "DORA resilience testing": "Pruebas de resiliencia DORA"
+ "DORA resilience testing": "Pruebas de resiliencia DORA",
+ "An A/B test with real users": "Un test A/B con usuarios reales",
+ "Customer interviews (right about 9 times in 10)": "Entrevistas con clientes (aciertan unas 9 de cada 10 veces)",
+ "Testing · {{v0}} days left": "En prueba · quedan {{v0}} días",
+ "A hit": "Un éxito",
+ "Nobody would use it": "Nadie lo usaría",
+ "Not tested": "Sin probar",
+ "Tested": "Probado",
+ "Tests the backlog before it's built: an A/B test on products with enough users, customer interviews otherwise": "Prueba lo pendiente antes de construirlo: un test A/B en productos con usuarios suficientes y, si no, entrevistas con clientes",
+ "Finds the hits (about a third of ideas) and the features nobody would use (another third)": "Encuentra los éxitos (alrededor de un tercio de las ideas) y las funciones que nadie usaría (otro tercio)",
+ "With a PM on the team, the backlog builds tested hits first and skips the duds": "Con un PM en el equipo, primero se construyen los éxitos probados y se saltan los fiascos",
+ "What each feature adds to the rating": "Lo que cada función aporta a la valoración",
+ "The backlog has more ideas than the team can build": "Hay más ideas pendientes de las que el equipo puede construir",
+ "{{name}}: “{{f}}” tested well": "{{name}}: «{{f}}» ha salido bien en la prueba",
+ "{{name}}: users wouldn't use “{{f}}”": "{{name}}: los usuarios no usarían «{{f}}»",
+ "{{pm}}'s test says it's worth about twice an average feature. It goes to the top of the backlog.": "La prueba de {{pm}} dice que vale el doble que una función media. Pasa a lo primero de pendientes.",
+ "{{pm}}'s test says it wouldn't be used. It stays in the backlog, but the team won't build it unless you pick it.": "La prueba de {{pm}} dice que no se usaría. Sigue en pendientes, pero el equipo no la construirá salvo que la elijas."
 }

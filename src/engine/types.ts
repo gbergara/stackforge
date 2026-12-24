@@ -20,6 +20,7 @@ export type RoleId =
   | "accountant"
   | "recruiter"
   | "lawyer"
+  | "pm"
   | "ceo"
   | "founder";
 
@@ -247,6 +248,10 @@ export interface Feature {
   votes: number;
   shipped?: number;
   ver?: string;
+  /** [#34] a product manager's verdict on its worth (2 hit, 1 average, 0 unused) */
+  seen?: 0 | 1 | 2;
+  /** [#34] a test running on it */
+  test?: { from: number; days: number; how: "ab" | "talk"; by: string };
 }
 
 export interface Product {

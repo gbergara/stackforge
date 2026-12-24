@@ -101,6 +101,7 @@ export function mgrTitle(role: string, level: number): string {
     ops: ["Head of Infrastructure", "CTO"],
     qa: ["QA Manager", "Head of Quality"],
     design: ["Design Manager", "Head of Design"],
+    product: ["Head of Product", "Chief Product Officer"],
     sales: ["Sales Manager", "VP of Sales"],
     marketing: ["Marketing Manager", "CMO"],
     support: ["Support Manager", "Head of Customer Success"],

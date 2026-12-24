@@ -1,3 +1,4 @@
+import { TestPill } from "../testPill";
 import { IndustryLine, IndustryPick } from "../industryPick";
 import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
 import { teamLabel } from "../../engine/teamNames";
@@ -716,6 +717,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   <th>{tr("Feature")}</th>
                   <th>{tr("Source")}</th>
                   <th className="r">{tr("Votes")}</th>
+                  <th>{tr("Tested")}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -729,6 +731,9 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                       <Pill k="info">{tr("In progress")}</Pill>
                     </td>
                     <td className="r num">{wip.votes}</td>
+                    <td>
+                      <TestPill s={s} f={wip} />
+                    </td>
                     <td></td>
                   </tr>
                 )}
@@ -747,6 +752,9 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                       )}
                     </td>
                     <td className="r num">{f.votes}</td>
+                    <td>
+                      <TestPill s={s} f={f} />
+                    </td>
                     <td className="r">
                       <button className="btn sm" onClick={() => dispatch({ t: "pickFeature", id: p.id, feature: f.id })}>
                         {tr("Build next")}
