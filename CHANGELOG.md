@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.48.0](https://github.com/gbergara/stackforge/compare/v0.47.0...v0.48.0) (2026-12-24)
+
+### ✨ Features
+
+* **legal:** data breaches and data protection law: LOPD, then the GDPR (fixes [#20](https://github.com/gbergara/stackforge/issues/20)) ([7f88925](https://github.com/gbergara/stackforge/commit/7f88925bd1df465fada477325e9d13db87ba42ea))
+
 ## [0.47.0](https://github.com/gbergara/stackforge/compare/v0.46.0...v0.47.0) (2026-12-24)
 
 ### ✨ Features
