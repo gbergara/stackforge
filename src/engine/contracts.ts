@@ -564,6 +564,7 @@ export function contractsTick(s: GameState) {
       if (cl) {
         cl.sat = Math.max(0, cl.sat - 40);
         cl.cancelled = (cl.cancelled ?? 0) + 1; // not delivered: it isn't a late delivery too
+        cl.paid += Math.max(pay, c.paidDep); // [#170] the deposit kept, or the partial payment billed
       }
       repAdd(s, -3, `${c.client} cancelled a late job`);
       feed(
