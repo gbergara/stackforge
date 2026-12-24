@@ -782,6 +782,29 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "family",
+    grp: "Life",
+    name: "Partner and children",
+    drives: "Personal → Family: meeting someone, moving in, children, their cost and your leave (#30)",
+    f: "meeting someone while you look: h = 2 × (1 − ((1 − 0.518) ÷ (1 − 0.024))^(1/192)) ≈ 0.73% a month (share in a couple 2.4% at 18–24 → 51.8% at 25–49, Spain 2019; half of singles aren't looking)\nmoving in: your partner pays half the home\nconceiving a month = 13.5% × fecundability ratio (1 at 21–24, 0.91, 0.88, 0.87, 0.82, 0.60, 0.40 at 40–45); birth 280 days later\nchild = €587/month 2018, €672 2022, €758 2024 (halved with a partner at home), ±2.5% a year outside\nleave (Spain): birth parent 16 weeks; other parent 2 days → 15 days (24 Mar 2007) → 4 weeks (2017) → 5 (5 Jul 2018) → 8 (1 Apr 2019) → 12 (2020) → 16 (2021); taken = no work",
+    ref: "Eurostat LFS lfst_hhindws (persons by household composition, Spain 2019). Pew Research Center (2020), Nearly half of U.S. adults say dating has gotten harder (half of singles not looking). Wesselink, A.K. et al. (2017). Age and fecundability in a North American preconception cohort study. AJOG 217(6):667.e1–8. Save the Children España, El coste de la crianza (2018, 2022, 2024). Estatuto de los Trabajadores art. 48; Ley Orgánica 3/2007; Real Decreto-ley 6/2019.",
+    p: [
+      ["meeting someone a month", "0.73%"],
+      ["conceiving a month at 21–24", "13.5%"],
+      ["child a month (2024)", "€758"],
+    ],
+    links: [
+      ["Eurostat lfst_hhindws", "https://ec.europa.eu/eurostat/databrowser/view/lfst_hhindws/default/table"],
+      ["Wesselink et al. 2017 (PubMed Central)", "https://pmc.ncbi.nlm.nih.gov/articles/PMC5712257/"],
+      [
+        "Save the Children: El coste de la crianza 2024",
+        "https://savethechildren.es/sites/default/files/2024-12/El_coste_de_la_crianza_2024_ok.pdf",
+      ],
+      ["Real Decreto-ley 6/2019 (BOE)", "https://www.boe.es/buscar/act.php?id=BOE-A-2019-3244"],
+    ],
+    live: (s) => (s.family ? `${s.family.partner ? "partner" : "single"} · ${s.family.kids.length} children` : "single"),
+  },
+  {
     id: "age",
     grp: "Life",
     name: "Your age and coming of age",

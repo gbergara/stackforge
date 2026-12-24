@@ -1,4 +1,5 @@
 import { homeCc } from "../../engine/data/offices";
+import { FamilyCard } from "../familyCard";
 import { ageOf, isMinor } from "../../engine/age";
 import { pitNote } from "../../engine/pit";
 import { officeName } from "../../engine/offices";
@@ -210,6 +211,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
           )}
         </div>
       </section>
+      <FamilyCard s={s} />
       <div className="grid g3">
         <button type="button" className="lftile" onClick={() => go("homes")}>
           <Art type={s.home.id} cond={s.home.cond} m2={s.home.m2} seed={(s.home.area ?? "") + s.home.id} />

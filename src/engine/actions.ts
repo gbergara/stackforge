@@ -1,4 +1,5 @@
 import { nameOffice, officeName } from "./offices";
+import { familyAct } from "./family";
 import { minorBlock } from "./age";
 import { hqCountry } from "./ledger";
 import { accreditIT, joinDiia } from "./war";
@@ -136,6 +137,7 @@ export type Action =
   | { t: "endGame"; k: import("./ending").EndingKind }
   | { t: "joinDiia" }
   | { t: "accreditIT" }
+  | { t: "family"; a: import("./family").FamilyAct }
   | { t: "holdEvent"; k: import("./events").EventKind; team?: string }
   | { t: "postAsks"; team?: string; role?: RoleId }
   | { t: "execPick"; ids: string[] }
@@ -1094,6 +1096,8 @@ function run(s: GameState, a: Action): string {
       return joinDiia(s);
     case "accreditIT":
       return accreditIT(s);
+    case "family":
+      return familyAct(s, a.a);
     case "mentor":
       return setMentor(s, a.id, a.mentor);
     case "train":

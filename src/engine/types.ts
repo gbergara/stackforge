@@ -737,6 +737,8 @@ export interface GameState {
   vacNudged?: boolean;
   /** [#30] your age when the game started (17 if missing) */
   age0?: number;
+  /** [#30] partner and children */
+  family?: import("./family").Family;
   /** [#80] joined Diia City on this day */
   diia?: number;
   /** [#80] Russian IT accreditation on this day */

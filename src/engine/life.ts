@@ -1,4 +1,5 @@
 import { acctFlow, acctTx, routed } from "./accounts";
+import { kidsCost, partnerShare } from "./family";
 import { netMonthly, personalTax } from "./pit";
 import { feedMsg } from "../i18n/messages";
 import { lenderFor, lenderOf, odRate } from "./banks";
@@ -208,7 +209,7 @@ export const carCost = (s: GameState) => {
     ? Math.round((c.ev ? 70 : 140) * Math.pow(1.02, yf(s) - 1998) + c.price * 0.002)
     : Math.round(30 * Math.pow(1.025, yf(s) - 1998));
 };
-export const outgoings = (s: GameState) => baseLiving(s) + housingCost(s) + carCost(s);
+export const outgoings = (s: GameState) => baseLiving(s) + housingCost(s) + carCost(s) + kidsCost(s) - partnerShare(s, housingCost(s)); // [#30]
 /** Cars lose about 15% of their value a year (declining balance). */
 export const carValue = (s: GameState) => (s.car ? Math.round(s.car.price * Math.pow(0.85, (s.day - s.car.day) / 365)) : 0);
 export const homeEquity = (s: GameState) => (s.home.own ? Math.round(s.home.value - (s.home.loan?.bal ?? 0)) : 0);
@@ -237,6 +238,8 @@ export function lifeTick(s: GameState) {
     ["utilities", utilities(s)],
     ["housing", housingCost(s)],
     ["car", carCost(s)],
+    ["kids", kidsCost(s)],
+    ["partner", -partnerShare(s, housingCost(s))],
   ] as const)
     if (paid) acctFlow(paid, k, -v * day);
     else stmtAdd(s, k, -v * day);

@@ -1,4 +1,5 @@
 import { probation } from "./data/probation";
+import { onLeave } from "./family";
 import { officeName } from "./offices";
 import { clausesOnExit } from "./clauses";
 import { feedMsg } from "../i18n/messages";
@@ -171,6 +172,7 @@ export function employerHours(s: GameState): number {
 /** Working hours today, including evenings on your own projects while employed. */
 export function hoursToday(s: GameState, p: Person): number {
   if (p.sick > 0 || p.service != null) return 0;
+  if (p.founder && onLeave(s)) return 0; // [#30] parental leave
   if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return 0;
   if (p.training && p.training.kind !== "books" && s.day >= p.training.from && s.day <= p.training.until) return 0; // away on a course
   if (!p.founder && workday(s) && onHoliday(s, p)) return 0; // [M89] public holiday where they work

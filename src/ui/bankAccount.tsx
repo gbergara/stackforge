@@ -202,6 +202,10 @@ export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd" | "k">): strin
       return own ? tr("Direct debit: mortgage, property tax and upkeep") : tr("Direct debit: rent");
     case "car":
       return s.car ? tr("Car: fuel, insurance, upkeep") : tr("Public transport pass");
+    case "kids":
+      return tr("Your children: food, clothes, school, childcare");
+    case "partner":
+      return tr("Transfer from your partner: half the home");
     case "pay":
       return tr("Transfer from {{company}}: your pay", { company: s.company?.name ?? "" });
     case "od":
