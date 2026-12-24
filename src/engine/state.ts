@@ -1,4 +1,5 @@
 import { canPay, maxPrice, refPrice } from "./products";
+import { sexOfName } from "./sex";
 import { resizeHostMove } from "./migration";
 import { fixLeases } from "./property";
 import { fixOpenings } from "./career";
@@ -377,6 +378,8 @@ export function upgrade(raw: unknown): GameState {
     for (const j of s.jobs ?? []) for (const a of j.apps) fix(a);
     for (const a of s.inbound ?? []) fix(a);
   }
+  // [#126] record each person's sex from their first name
+  for (const p of s.people ?? []) p.sex ??= sexOfName(p.name);
   if (!s.mig?.duties1) {
     s.mig = { ...(s.mig ?? {}), duties1: true };
     for (const t of s.teams ?? [])

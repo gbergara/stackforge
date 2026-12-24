@@ -6269,7 +6269,7 @@ describe("delegated hiring pace (M120)", () => {
       { careStart } = await import("./people");
     expect(H.hireBar("support", 1)).toBeLessThanOrEqual(careStart("support", 1, 0));
     expect(H.hireBar("support", 2)).toBeLessThanOrEqual(careStart("support", 2, 0));
-    const s = newGame98(423);
+    const s = newGame98(424);
     company(s, 5_000_000);
     hire(s, "support", "t0", [30, 30, 40, 50], { track: "mgr", level: 3, lead: 95 });
     s.jobs.unshift({

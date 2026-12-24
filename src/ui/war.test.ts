@@ -26,10 +26,11 @@ function game() {
   for (let i = 0; i < 400; i++) {
     const p = makePerson(
       s,
-      { name: `Taras ${i}`, cc: "UA", sk: [50, 40, 40, 40], techs: ["PHP"], trait: "Calm" },
+      { name: i % 4 === 0 ? `Olena ${i}` : `Taras ${i}`, cc: "UA", sk: [50, 40, 40, 40], techs: ["PHP"], trait: "Calm" },
       "backend" as never,
       3000,
     );
+    p.sex = i % 4 === 0 ? "f" : "m";
     p.eng = "employee";
     p.mode = "remote";
     s.people.push(p);
@@ -40,12 +41,13 @@ function game() {
 describe("[#80] Ukraine at war", () => {
   it("shares follow the sources and the exit ban starts on 24 Feb 2022", () => {
     const s = game();
-    const men = s.people.filter(isMan).length / 400,
-      li = s.people.filter(liable).length / 400;
-    expect(men).toBeGreaterThan(0.68);
-    expect(men).toBeLessThan(0.84);
-    expect(li).toBeGreaterThan(0.41);
-    expect(li).toBeLessThan(0.57);
+    const staff = s.people.filter((p) => !p.founder),
+      men = staff.filter(isMan).length / 400,
+      li = staff.filter(liable).length / 400;
+    expect(men).toBe(0.75); // the recorded sex (#126): every fourth is a woman here
+    expect(li / men).toBeGreaterThan(0.55);
+    expect(li / men).toBeLessThan(0.74);
+    expect(s.people.filter((p) => p.sex === "f").every((p) => !isMan(p) && !liable(p))).toBe(true);
     const m = s.people.find(isMan)!;
     expect(exitBan(s, m, "UA", "PL")).toBe("");
     to(s, 20220224);

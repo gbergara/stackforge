@@ -1,8 +1,7 @@
 // [#80] The war from 24 February 2022, for companies with staff in Ukraine or Russia.
 // UKRAINE: martial law, mobilisation and Diia City.
-//  - who it touches: staff working in Ukraine. The game keeps no sex for its characters, so each person is a man with
-//    the probability of men in Ukrainian IT, 76% (DOU salary survey, December 2023: women 24% of respondents), drawn
-//    once from their id.
+//  - who it touches: staff working in Ukraine, by the sex recorded for each person (#126); of the men, 0.49 ÷ 0.76 are
+//    liable for service, drawn once from their id (men 76% of Ukrainian IT: DOU salary survey, December 2023).
 //  - martial law (Presidential Decree 64/2022, from 24 Feb 2022): men 18–60 may not leave the country (State Border
 //    Guard Service rules), so a man working in Ukraine can't be relocated abroad.
 //  - mobilisation: about 5,000 IT specialists were serving by 14 November 2023, 1.72 years into the war (IT Ukraine
@@ -70,10 +69,10 @@ function draw(p: Person) {
   h ^= h >>> 16;
   return (h >>> 0) / 2 ** 32;
 }
-/** A man aged 18–60 (the exit ban). */
-export const isMan = (p: Person) => draw(p) < MEN_IN_IT;
-/** Liable for military service (a subset of the men). */
-export const liable = (p: Person) => draw(p) < LIABLE;
+/** A man (the exit ban): the recorded sex (#126); the DOU share only for someone without one. */
+export const isMan = (p: Person) => (p.sex ? p.sex === "m" : draw(p) < MEN_IN_IT);
+/** Liable for military service: men, of whom LIABLE ÷ MEN_IN_IT are liable (age, health and other exemptions). */
+export const liable = (p: Person) => isMan(p) && draw(p) < LIABLE / MEN_IN_IT;
 export const serving = (p: Person) => p.service != null;
 
 /** A move abroad from Ukraine under martial law: the reason it's blocked, or "". */

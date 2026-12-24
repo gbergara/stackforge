@@ -1,4 +1,5 @@
 import { officeName } from "./offices";
+import { firstNameFor, sexOfName, womenShare } from "./sex";
 import { ncPenalty, signClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { hireNeed, startPermit, type RouteOffer } from "./permits";
@@ -123,8 +124,13 @@ export function genApp(s: GameState, j: JobPost): Applicant {
             : pickCc()
           : pickCc();
   let name = "";
+  const sex: "f" | "m" = r.chance(womenShare(cc, year(s))) ? "f" : "m"; // [#126]
   for (let k = 0; k < 20; k++) {
-    name = fullName(cc, r.pick(NAMES[cc][0]), r.pick(NAMES[cc][1]));
+    name = fullName(
+      cc,
+      firstNameFor(NAMES[cc][0], sex, (xs) => r.pick(xs)),
+      r.pick(NAMES[cc][1]),
+    );
     if (!s.people.some((p) => p.name === name) && !j.apps.some((a) => a.name === name)) break;
   }
   const w = roleOf(j.role).w,
@@ -150,6 +156,7 @@ export function genApp(s: GameState, j: JobPost): Applicant {
   return {
     id: uid(s, "a"),
     name,
+    sex: sexOfName(name),
     cc,
     sk,
     techs,
@@ -585,6 +592,7 @@ export function makePerson(
   const p: Person = {
     id: uid(s, "h"),
     name: a.name,
+    sex: (a as { sex?: "f" | "m" }).sex ?? sexOfName(a.name),
     cc: a.cc,
     role,
     sk: a.sk.slice() as Sk,

@@ -782,11 +782,28 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "sex",
+    grp: "People",
+    name: "Women among candidates",
+    drives: "Who applies for your jobs; the laws that depend on sex (#126, #80)",
+    f: "P(candidate is a woman) = share of women among the country's employed ICT specialists that year\nEurostat isoc_sks_itsps from 2011 (ISCO-08), interpolated; before 2011 the 2011 value (the ISCO-88 years count a broader group); after the last year, the last value\nUkraine: 24% (DOU salary survey, Dec 2023); countries Eurostat doesn't cover: the EU-27 series\nthe first name is drawn from that sex's names; old saves take the sex from the first name",
+    ref: "Eurostat, Employed ICT specialists by sex (isoc_sks_itsps). DOU, salary survey of Ukrainian IT, December 2023.",
+    p: [
+      ["Spain 2024", "19.6%"],
+      ["EU-27 2024", "19.5%"],
+    ],
+    links: [["Eurostat isoc_sks_itsps", "https://ec.europa.eu/eurostat/databrowser/view/isoc_sks_itsps/default/table"]],
+    live: (s) => {
+      const st = s.people.filter((p) => !p.founder);
+      return st.length ? `${Math.round((100 * st.filter((p) => p.sex === "f").length) / st.length)}% women on your staff` : "no staff yet";
+    },
+  },
+  {
     id: "war",
     grp: "People",
     name: "The war from 2022: Ukraine and Russia",
     drives: "Company → Employment → Ukraine: Diia City; relocations out of Ukraine; staff called up (#80)",
-    f: "each person: a man with p = 0.76 (DOU, Dec 2023: women 24% of IT), liable for service with p = 150k ÷ 307k = 0.49 (IT Ukraine Association, May 2023), drawn once from their id\nfrom 24 Feb 2022: a man working in Ukraine can't relocate abroad (martial law)\ncall-up hazard = 5,000 serving ÷ 150,000 liable ÷ 1.72 years ≈ 1.9% a year per liable person (halved for Diia City residents from 27 Jan 2023: up to half reserved); called up = away, unpaid, can't be dismissed\nDiia City (from 8 Feb 2022): employer contribution = 22% × minimum wage (6,500 UAH 2022, 6,700 Oct 2022, 7,100 2024, 8,000 Apr 2024, 8,647 2026) instead of 22% × salary\nRussia: partial mobilisation on 1 Oct 2022 = 300,000 ÷ 25 million = 1.2% per liable man, none at accredited IT companies; emigration = 10% of IT staff abroad × 20% who stopped working for Russian firms = 2% quit, half on 24 Mar and half on 1 Oct 2022; IT accreditation (from 10 Oct 2022): profit tax 0% 2022–24, 5% from 2025, employer contributions 7.6%",
+    f: "each person: their recorded sex (#126); of the men, 0.49 ÷ 0.76 are liable for service (150k ÷ 307k liable, IT Ukraine Association, May 2023; men 76% of IT, DOU Dec 2023), drawn once from their id\nfrom 24 Feb 2022: a man working in Ukraine can't relocate abroad (martial law)\ncall-up hazard = 5,000 serving ÷ 150,000 liable ÷ 1.72 years ≈ 1.9% a year per liable person (halved for Diia City residents from 27 Jan 2023: up to half reserved); called up = away, unpaid, can't be dismissed\nDiia City (from 8 Feb 2022): employer contribution = 22% × minimum wage (6,500 UAH 2022, 6,700 Oct 2022, 7,100 2024, 8,000 Apr 2024, 8,647 2026) instead of 22% × salary\nRussia: partial mobilisation on 1 Oct 2022 = 300,000 ÷ 25 million = 1.2% per liable man, none at accredited IT companies; emigration = 10% of IT staff abroad × 20% who stopped working for Russian firms = 2% quit, half on 24 Mar and half on 1 Oct 2022; IT accreditation (from 10 Oct 2022): profit tax 0% 2022–24, 5% from 2025, employer contributions 7.6%",
     ref: "Russia: Decree 647 (21 Sep 2022); Defence Minister Shoigu (21 Sep and 28 Oct 2022); Ministry of Digital Development (23 Sep 2022); Minister Shadayev to the State Duma (20 Dec 2022); Tax Code arts. 284 §1.15 and 427 §2.2. Ukraine: Presidential Decree 64/2022 (martial law). Labour Code of Ukraine arts. 40 and 119; Law 2352-IX (1 July 2022). Law 1667-IX on stimulating the digital economy (Diia City). Cabinet Resolution 76 (27 Jan 2023, reservation). IT Ukraine Association figures via DOU (14 Nov 2023); DOU salary survey (Dec 2023). Laws on the State Budget (minimum wage).",
     p: [
       ["men in IT", "76%"],

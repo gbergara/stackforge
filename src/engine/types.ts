@@ -166,6 +166,8 @@ export interface Person {
   readySince: number | null;
   trait: string;
   sick: number;
+  /** [#126] recorded for laws that depend on it; never shown or used for hiring */
+  sex?: "f" | "m";
   /** [#80] mobilised into Ukraine's armed forces on this day: away, unpaid, job kept */
   service?: number;
   hours: number;
@@ -577,6 +579,8 @@ export interface LoanApp {
 
 export interface Applicant {
   screened?: boolean;
+  /** [#126] */
+  sex?: "f" | "m";
   id: string;
   name: string;
   cc: string;
