@@ -130,7 +130,10 @@ export function collectionsTick(s: GameState) {
         `${inv.client} paid`,
         `${fmt$(total)}${extra ? ` including ${fmt$(extra)} of late interest` : ""}${st === "agency" ? `, minus the agency's ${fmt$(Math.round(total * AGENCY_FEE))}` : ""}.`,
       );
-      if (c) c.latePay++;
+      if (c) {
+        c.latePay++;
+        c.paid += total; // [#178] cash received, with any late interest
+      }
       return false;
     }
     if (st === "letter") {
@@ -151,10 +154,7 @@ export function collectionsTick(s: GameState) {
         ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) })
         : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }),
     );
-    if (c) {
-      c.unpaid = (c.unpaid ?? 0) + 1;
-      c.paid = Math.max(0, c.paid - inv.amt); // [#174] counted when billed, never paid
-    }
+    if (c) c.unpaid = (c.unpaid ?? 0) + 1;
     return false;
   });
 }
@@ -185,6 +185,7 @@ export function askClause(s: GameState, offerId: string, kind: "late" | "keep" |
     if (!r.chance(p)) return say("“We'll sort that out, but separately.”");
     for (const inv of owes) {
       earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`);
+      if (s.clients[inv.client]) s.clients[inv.client].paid += inv.amt; // [#178]
     }
     s.receivables = s.receivables.filter((i) => !owes.includes(i));
     return say(`“Fair enough. We've just paid the ${fmt$(owes.reduce((a, i) => a + i.amt, 0))} we owed you.”`);

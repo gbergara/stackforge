@@ -296,15 +296,19 @@ describe("bot findings, seed 5", () => {
       days(s, 1);
     }
   });
-  it("[#174] an invoice written off comes off the client's paid total", () => {
+  it("[#174, #178] a client's paid total is the cash received: an invoice counts when paid, never when written off", () => {
     const s = newGame98(11);
     company(s);
     s.clients.Acme = { gigs: 1, paid: 1000, days: 5, onTime: 1, late: 0, latePay: 0, sat: 80 } as never;
     s.receivables.push({ id: "i1", client: "Acme", title: "Site", amt: 400, issued: 0, due: 10, pays: 9999, bad: true, note: "" });
+    s.receivables.push({ id: "i2", client: "Acme", title: "App", amt: 250, issued: 0, due: 150, pays: 190, bad: false, note: "" });
+    s.day = 180;
+    receivablesTick(s);
+    expect(s.clients.Acme.paid).toBe(1000); // [#178] an invoice not yet paid isn't counted
     s.day = 200;
     receivablesTick(s);
     expect(s.receivables.length).toBe(0);
-    expect(s.clients.Acme.paid).toBe(600);
+    expect(s.clients.Acme.paid).toBe(1250); // the paid one is counted once; the written-off one never was
   });
   it("[#175] a product in development that nobody builds, and a stalled migration, are flagged", () => {
     const s = newGame98(11);
@@ -332,6 +336,22 @@ describe("bot findings, seed 5", () => {
     const n = s.feed.length;
     stallMonth(s); // not again for three months
     expect(s.feed.length).toBe(n);
+  });
+  it("[#180] a live product whose team emptied is flagged", () => {
+    const s = newGame98(11);
+    company(s);
+    const p = createProduct(s, {
+      name: "Orphan",
+      cat: "website",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: [],
+    });
+    p.stage = "live";
+    for (const t of s.teams) t.alloc = t.alloc.filter((a) => !(a.target.kind === "product" && a.target.id === p.id));
+    s.day = p.created + 40;
+    stallMonth(s);
+    expect(s.feed.some((f) => /Nobody looks after Orphan/.test(JSON.stringify(f)))).toBe(true);
   });
   it("[#172] a breach's cost grows slower than its size (Verizon DBIR 2015)", () => {
     const y = 2015,
