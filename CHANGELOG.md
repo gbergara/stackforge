@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.0](https://github.com/gbergara/stackforge/compare/v0.67.4...v0.68.0) (2026-12-24)
+
+### ✨ Features
+
+* **saves:** delete saved games and go back to the title screen from the game menu; each save shows who, company and year ([63d903a](https://github.com/gbergara/stackforge/commit/63d903a576a9f3927502dfea64a7f51f146d5ed0))
+
 ## [0.67.4](https://github.com/gbergara/stackforge/compare/v0.67.3...v0.67.4) (2026-12-24)
 
 ### 🐛 Fixes
