@@ -130,7 +130,7 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
   ];
 }
 export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
-  const [cat, setCat] = useState<GearCat>("pc");
+  const [cat, setCat] = useDeepTab<GearCat>("gear", "pc");
   const [who, setWho] = useState("all");
   const [n, setN] = useState(1);
   const yr = year(s);

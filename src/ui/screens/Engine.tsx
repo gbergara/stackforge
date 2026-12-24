@@ -1,3 +1,4 @@
+import { useDeepTab } from "../kit";
 import { tr } from "../../i18n";
 import { DOCS } from "../../engine/docs";
 import { useState } from "react";
@@ -6,7 +7,7 @@ import type { Props } from "../kit";
 
 export function Engine({ s }: Props) {
   const groups = [...new Set(DOCS.map((d) => d.grp))];
-  const [g0, setG] = useState(groups[0]),
+  const [g0, setG] = useDeepTab<string>("group", groups[0]),
     [q, setQ] = useState("");
   const query = q.trim().toLowerCase();
   const matches = DOCS.filter((d) =>

@@ -1,9 +1,8 @@
 import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
-import { Bar, openDeep } from "../kit";
+import { Bar, openDeep, useDeepTab } from "../kit";
 import { activityLabel } from "../../engine/activity";
 import { tr } from "../../i18n";
-import { useState } from "react";
 import { fmt$, fmtK, fmtN } from "../../engine";
 import { burn, mrr, payroll, rentNow, hostingNow } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
@@ -55,7 +54,7 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 }
 
 export function Overview({ s, go }: Props) {
-  const [tab, setTab] = useState<"office" | "today" | "money">("office");
+  const [tab, setTab] = useDeepTab<"office" | "today" | "money">("hq", "office");
   const net = mrr(s) - burn(s);
   const runway = net < 0 ? s.cash / -net : null;
   const ins = insights(s);

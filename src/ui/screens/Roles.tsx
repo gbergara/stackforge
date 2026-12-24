@@ -674,7 +674,10 @@ function RoleMatrix({ s }: { s: GameState }) {
             ))}
           </div>
           <p className="tiny faded" style={{ margin: 0 }}>
-            {tr("Skill-paced work: what a Regular starts with; everyone gets faster as they learn. Arrow keys move through the map.")}
+            {tr("Skill-paced work: what a Regular starts with; everyone gets faster as they learn. Arrow keys move through the map.")}{" "}
+            {tr(
+              "Leadership shows the roles hired as executives (CEO, COO). The other C-levels (CTO, CMO, CFO, CPO, CISO, Head of People…) are level-5 managers of each role holding a seat: see Leadership above.",
+            )}
           </p>
         </>
       )}

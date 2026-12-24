@@ -111,7 +111,7 @@ type Screen = (typeof SCREENS)[number][0];
 const isScreen = (h: string): h is Screen => SCREENS.some(([k]) => k === h);
 
 const routeNow = (): Screen => {
-  const h = location.hash.slice(1);
+  const h = location.hash.slice(1).split("?")[0];
   return isScreen(h) ? h : "overview";
 };
 function useRoute(): [Screen, (s: string) => void] {

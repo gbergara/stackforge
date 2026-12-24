@@ -30,7 +30,7 @@ import {
   rota,
 } from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
-import { openDeep, useDeepTab } from "../kit";
+import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useState } from "react";
@@ -1040,9 +1040,15 @@ export function HostPicker({
   );
 }
 export function Products({ s, go }: Props) {
-  const [sel, setSel] = useState<string>(() => sessionStorage.getItem("sf.prod") || s.products[0]?.id || "new");
+  const [sel, setSel0] = useState<string>(() => sessionStorage.getItem("sf.prod") || hashParam("prod") || s.products[0]?.id || "new");
+  const setSel = (v: string) => {
+    setSel0(v);
+    setHashParam("prod", v);
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, to put the product in the address
   useEffect(() => {
     sessionStorage.removeItem("sf.prod");
+    if (sel !== "new") setHashParam("prod", sel);
   }, []);
   const p = s.products.find((x) => x.id === sel);
   if (!s.products.length || sel === "new")

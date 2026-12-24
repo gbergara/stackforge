@@ -417,6 +417,20 @@ export function WhoLinks({ s, f }: { s: GameState; f: import("../engine").FeedIt
   );
 }
 
+/** Linkable tabs: the address keeps the screen and its open tabs (#team?tab=roles, #products?prod=p1&prodtab=security),
+ * so a reload or a shared link opens the same place. replaceState: switching tabs doesn't fill the history. */
+const noPage = typeof location === "undefined"; // rendered outside a browser (tests)
+export const hashScreen = () => (noPage ? "" : location.hash.slice(1).split("?")[0]);
+export const hashParam = (key: string) => (noPage ? null : new URLSearchParams(location.hash.split("?")[1] ?? "").get(key));
+export function setHashParam(key: string, v: string | null) {
+  if (noPage) return;
+  const [sc, q] = location.hash.slice(1).split("?");
+  const p = new URLSearchParams(q ?? "");
+  if (v == null) p.delete(key);
+  else p.set(key, v);
+  const qs = p.toString();
+  history.replaceState(history.state, "", `#${sc}${qs ? `?${qs}` : ""}`);
+}
 /** Deep links: a link stores the tabs it wants (sf.deep.<key>) and announces it; screens that use useDeepTab switch to it. */
 const takeDeep = (key: string) => {
   const v = sessionStorage.getItem("sf.deep." + key);
@@ -424,21 +438,27 @@ const takeDeep = (key: string) => {
   return v;
 };
 export function useDeepTab<T extends string>(key: string, def: T): [T, (v: T) => void] {
-  const [tab, setTab] = useState<T>(() => (takeDeep(key) as T | null) ?? def);
+  const [tab, setTab0] = useState<T>(() => (takeDeep(key) as T | null) ?? (hashParam(key) as T | null) ?? def);
+  const setTab = (v: T) => {
+    setTab0(v);
+    setHashParam(key, v === def ? null : v);
+  };
   useEffect(() => {
     const f = () => {
       const v = takeDeep(key);
-      if (v) setTab(v as T);
+      if (!v) return;
+      setTab0(v as T);
+      setHashParam(key, v === def ? null : v);
     };
     addEventListener("sf:deep", f);
     return () => removeEventListener("sf:deep", f);
-  }, [key]);
+  }, [key, def]);
   return [tab, setTab];
 }
 export function openDeep(go: string, tabs: Record<string, string> = {}, prod?: string) {
   for (const [k, v] of Object.entries(tabs)) sessionStorage.setItem("sf.deep." + k, v);
   if (prod) sessionStorage.setItem("sf.prod", prod);
-  if (location.hash.slice(1) !== go) location.hash = go;
+  if (hashScreen() !== go) location.hash = go;
   setTimeout(() => dispatchEvent(new Event("sf:deep")), 0);
 }
 /** The button that takes you from a message to the place it's about. */
