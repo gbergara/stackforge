@@ -15,6 +15,8 @@ export interface Industry {
   id: IndustryId;
   nace: string;
   l: string;
+  /** [#135] a picture for the industry, shown beside its name (decorative) */
+  icon: string;
   share: number;
   value: number;
   rules: Rule[];
@@ -24,16 +26,18 @@ export const INDUSTRIES: Industry[] = [
   {
     id: "retail",
     nace: "G",
+    icon: "🛒",
     l: "Retail and wholesale",
     share: 0.181,
     value: 0.87,
     rules: [{ from: 2004, l: "Card payments: PCI DSS (from December 2004)" }],
   },
-  { id: "pro", nace: "M", l: "Professional services", share: 0.156, value: 0.46, rules: [] },
-  { id: "construction", nace: "F", l: "Construction", share: 0.121, value: 0.55, rules: [] },
+  { id: "pro", nace: "M", icon: "💼", l: "Professional services", share: 0.156, value: 0.46, rules: [] },
+  { id: "construction", nace: "F", icon: "🏗️", l: "Construction", share: 0.121, value: 0.55, rules: [] },
   {
     id: "health",
     nace: "Q",
+    icon: "🏥",
     l: "Health and social care",
     share: 0.073,
     value: 0.81,
@@ -47,12 +51,13 @@ export const INDUSTRIES: Industry[] = [
       { from: 2021, l: "Software used for diagnosis or treatment is a medical device (EU MDR 2017/745, from 26 May 2021)" },
     ],
   },
-  { id: "manufacturing", nace: "C", l: "Manufacturing", share: 0.067, value: 3.6, rules: [] },
-  { id: "hospitality", nace: "I", l: "Hotels and restaurants", share: 0.061, value: 0.46, rules: [] },
-  { id: "transport", nace: "H", l: "Transport and logistics", share: 0.044, value: 1.45, rules: [] },
+  { id: "manufacturing", nace: "C", icon: "🏭", l: "Manufacturing", share: 0.067, value: 3.6, rules: [] },
+  { id: "hospitality", nace: "I", icon: "🍽️", l: "Hotels and restaurants", share: 0.061, value: 0.46, rules: [] },
+  { id: "transport", nace: "H", icon: "🚚", l: "Transport and logistics", share: 0.044, value: 1.45, rules: [] },
   {
     id: "education",
     nace: "P",
+    icon: "🎓",
     l: "Education",
     share: 0.029,
     value: 0.24,
@@ -61,6 +66,7 @@ export const INDUSTRIES: Industry[] = [
   {
     id: "finance",
     nace: "K",
+    icon: "🏦",
     l: "Finance and insurance",
     share: 0.027,
     value: 3.34,

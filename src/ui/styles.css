@@ -3,6 +3,11 @@
   --bg: #0d1220;
   --bg2: #0f1526;
   --panel: #141b2d;
+  /* chart series, in this order (validated for colour-blind separation on the panel) */
+  --s1: #338ced;
+  --s2: #e76624;
+  --s3: #00a888;
+  --s4: #d28e05;
   --panel2: #1b2439;
   --line: #27324c;
   --line2: #34405e;
@@ -39,6 +44,10 @@
   --bg: #f3f5f9;
   --bg2: #ffffff;
   --panel: #ffffff;
+  --s1: #257de0;
+  --s2: #f47230;
+  --s3: #00b894;
+  --s4: #f2a600;
   --panel2: #eceff5;
   --line: #d3d9e4;
   --line2: #b9c1d1;
@@ -3424,4 +3433,15 @@ details.stmtmonth > summary > b {
   padding: 2px 6px;
   border-radius: 4px;
   font-family: var(--fm);
+}
+
+/* [#135] Industries: the selected row, and one column on narrow screens */
+.ind-sel th,
+.ind-sel td {
+  background: var(--h1);
+}
+@media (max-width: 900px) {
+  .ind-body {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
 }
