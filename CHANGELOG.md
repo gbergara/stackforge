@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.56.0](https://github.com/gbergara/stackforge/compare/v0.55.0...v0.56.0) (2026-12-24)
+
+### ✨ Features
+
+* **products:** build a business product for one industry (fixes [#33](https://github.com/gbergara/stackforge/issues/33)) ([cfaec6f](https://github.com/gbergara/stackforge/commit/cfaec6f80601b51cea74c91b709faad0546d7a00))
+
 ## [0.55.0](https://github.com/gbergara/stackforge/compare/v0.54.0...v0.55.0) (2026-12-24)
 
 ### ✨ Features
