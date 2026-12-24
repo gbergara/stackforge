@@ -305,7 +305,7 @@ const lvlWord = (v: number) =>
 function Needs({ s, o }: { s: GameState; o: Offer }) {
   const rows = jobNeeds(s, o);
   return (
-    <div className="needs" aria-label={tr("What the job is made of")}>
+    <div className="needs" role="group" aria-label={tr("What the job is made of")}>
       {rows.map((r) => (
         <div key={r.kind} className="need">
           <span className="nk">{r.kind}</span>
@@ -1128,7 +1128,7 @@ export function Work({ s }: Props) {
                       e = sh ? etaAt(s, c, sh.share) : null,
                       el = s.day - c.start,
                       end = Math.max(c.dl, el + (e ?? c.dl - el)),
-                      W = (x: number) => `${Math.min(100, (100 * x) / end)}%`;
+                      pctOf = (x: number) => `${Math.min(100, (100 * x) / end)}%`;
                     return (
                       <div
                         title={tr("Timeline: elapsed, projected finish, deadline")}
@@ -1141,21 +1141,21 @@ export function Work({ s }: Props) {
                           overflow: "hidden",
                         }}
                       >
-                        <i style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: W(el), background: "var(--line2)" }} />
+                        <i style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: pctOf(el), background: "var(--line2)" }} />
                         {e != null && (
                           <i
                             style={{
                               position: "absolute",
-                              left: W(el),
+                              left: pctOf(el),
                               top: 4,
                               height: 6,
-                              width: `calc(${W(el + e)} - ${W(el)})`,
+                              width: `calc(${pctOf(el + e)} - ${pctOf(el)})`,
                               background: el + e > c.dl ? "var(--bad)" : "var(--good)",
                               borderRadius: 3,
                             }}
                           />
                         )}
-                        <i style={{ position: "absolute", left: W(c.dl), top: 0, bottom: 0, width: 2, background: "var(--acc)" }} />
+                        <i style={{ position: "absolute", left: pctOf(c.dl), top: 0, bottom: 0, width: 2, background: "var(--acc)" }} />
                       </div>
                     );
                   })()}

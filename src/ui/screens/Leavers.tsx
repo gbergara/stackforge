@@ -180,9 +180,9 @@ export function Leavers({ s }: { s: GameState }) {
                         {shortDate(s, x.d)} {year(s, x.d)}
                       </td>
                       <td>
-                        <b className="link" role="button" tabIndex={0} style={{ cursor: "pointer" }} onClick={() => openPerson(x.id)}>
-                          {x.name}
-                        </b>{" "}
+                        <button className="linkbtn" onClick={() => openPerson(x.id)}>
+                          <b>{x.name}</b>
+                        </button>{" "}
                         <span className="dim small">{x.role}</span>
                       </td>
                       {r ? (
@@ -242,16 +242,13 @@ export function Leavers({ s }: { s: GameState }) {
                   {shortDate(s, x.d)} {year(s, x.d)}
                 </td>
                 <td>
-                  <b
-                    className="link"
-                    role="button"
-                    tabIndex={0}
-                    style={{ cursor: "pointer" }}
+                  <button
+                    className="linkbtn"
                     title={x.snap ? tr("Open their record") : tr("Summary only (left before records were kept)")}
                     onClick={() => openPerson(x.id)}
                   >
-                    {x.name}
-                  </b>{" "}
+                    <b>{x.name}</b>
+                  </button>{" "}
                   <span className="dim small">{x.role}</span>
                   {!x.replaced && x.kind !== "probation" ? (
                     <>

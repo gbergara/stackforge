@@ -274,7 +274,7 @@ export function ratingNow(s: GameState, p: Product) {
 /** The rating's drivers, each as stars gained or lost: today's review score minus the score without that term. */
 export function ratingParts(s: GameState, p: Product) {
   const n = ratingNow(s, p),
-    R = (x: number) => 1 + 4 * logistic(x, 1, -0.4);
+    stars = (x: number) => 1 + 4 * logistic(x, 1, -0.4);
   const terms: [key: "features" | "quality" | "bugs" | "support" | "outages", v: number][] = [
     ["features", 0.35 * n.gap],
     ["quality", 0.04 * (n.quality - 55)],
@@ -283,7 +283,7 @@ export function ratingParts(s: GameState, p: Product) {
     ["outages", p.outageDays > 0 ? -1.5 : 0],
   ];
   const x = terms.reduce((a, [, v]) => a + v, 0);
-  return { now: n.r, n, parts: terms.map(([k, v]) => ({ k, stars: R(x) - R(x - v) })) };
+  return { now: n.r, n, parts: terms.map(([k, v]) => ({ k, stars: stars(x) - stars(x - v) })) };
 }
 /** support tickets per day: from users, more when buggy */
 export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);

@@ -12,7 +12,7 @@
     "rules": {
       "recommended": true,
       "correctness": {
-        "noComponentHookFactories": "warn",
+        "noComponentHookFactories": "error",
         "noUnusedVariables": "error",
         "noUnusedImports": "error",
         "useExhaustiveDependencies": "warn",
@@ -42,15 +42,15 @@
       "a11y": {
         "useButtonType": "off",
         "useSemanticElements": "off",
-        "useKeyWithClickEvents": "warn",
-        "noStaticElementInteractions": "warn",
-        "useValidAnchor": "warn",
-        "noAutofocus": "warn",
-        "noLabelWithoutControl": "warn",
-        "noNoninteractiveElementToInteractiveRole": "warn",
-        "useFocusableInteractive": "warn",
-        "useAriaPropsSupportedByRole": "warn",
-        "noNoninteractiveTabindex": "warn"
+        "useKeyWithClickEvents": "error",
+        "noStaticElementInteractions": "error",
+        "useValidAnchor": "error",
+        "noAutofocus": "error",
+        "noLabelWithoutControl": "error",
+        "noNoninteractiveElementToInteractiveRole": "error",
+        "useFocusableInteractive": "error",
+        "useAriaPropsSupportedByRole": "error",
+        "noNoninteractiveTabindex": "error"
       }
     }
   },

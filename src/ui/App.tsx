@@ -42,7 +42,7 @@ import {
   SLOTS,
 } from "./store";
 import { desktop, DIR } from "./savefile";
-import { GoLink, Icon, WhoLinks } from "./kit";
+import { Backdrop, GoLink, Icon, WhoLinks } from "./kit";
 import { Overview } from "./screens/Overview";
 import { Work } from "./screens/Work";
 import { Products } from "./screens/Products";
@@ -215,13 +215,13 @@ function Top({
             <b style={{ color: s.cash < 0 ? "var(--bad)" : undefined }}>{fmtK(s.cash)}</b>
           </a>
         )}
-        <div
+        <button
+          type="button"
           className="tstat"
           title={tr(
             "Monthly recurring revenue from your products. ARR (MRR × 12) = {{v0}}: what investors judge funding rounds on (Finance → Investors)",
             { v0: fmtK(mrr(s) * 12) },
           )}
-          style={{ cursor: "pointer" }}
           onClick={() => openDeep("finance", { finance: "eq" })}
         >
           <span>{tr("MRR · ARR")}</span>
@@ -231,7 +231,7 @@ function Top({
               · {fmtK(mrr(s) * 12)}
             </span>
           </b>
-        </div>
+        </button>
         {s.company && (
           <>
             <div className="tstat">
@@ -403,8 +403,8 @@ function RepModal({ s, close }: { s: GameState; close: () => void }) {
   const rows = Object.entries(by).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r[1])));
   return (
-    <div className="overlay" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Reputation")}>
+    <Backdrop close={close}>
+      <div className="modal" role="dialog" aria-label={t("Reputation")}>
         <div className="row between">
           <h2>
             {t("Reputation")} {Math.round(s.rep)}
@@ -450,7 +450,7 @@ function RepModal({ s, close }: { s: GameState; close: () => void }) {
             ))}
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }
 
@@ -492,11 +492,16 @@ function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: st
     }
   };
   return (
-    <div className="overlay" onClick={close}>
-      <div className="palette" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Command palette")}>
+    <Backdrop close={close}>
+      <div className="palette" role="dialog" aria-label={t("Command palette")}>
         <input
           id="palq"
-          autoFocus
+          ref={(el) => el?.focus() /* the palette opened: type straight away */}
+          role="combobox"
+          aria-expanded={list.length > 0}
+          aria-controls="pallist"
+          aria-activedescendant={list.length ? `palopt${i}` : undefined}
+          aria-label={t("Command palette")}
           placeholder={t("Type a command or a screen…")}
           value={q}
           onChange={(e) => {
@@ -514,9 +519,20 @@ function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: st
             else if (e.key === "Escape") close();
           }}
         />
-        <ul role="listbox">
+        {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an ARIA combobox: focus stays in the input above (aria-activedescendant); arrows and Enter pick */}
+        <ul id="pallist" role="listbox">
           {list.map((c, k) => (
-            <li key={c.l} role="option" aria-selected={k === i} onMouseEnter={() => setI(k)} onClick={() => run(c)}>
+            // biome-ignore lint/a11y/useKeyWithClickEvents: the options are chosen from the input with the arrow keys and Enter; a click is the mouse way
+            // biome-ignore lint/a11y/useFocusableInteractive: focus stays in the combobox input (aria-activedescendant)
+            <li
+              key={c.l}
+              id={`palopt${k}`}
+              // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: an option of the combobox's listbox
+              role="option"
+              aria-selected={k === i}
+              onMouseEnter={() => setI(k)}
+              onClick={() => run(c)}
+            >
               <span>{c.l}</span>
               <span className="dim small">{c.hint}</span>
             </li>
@@ -524,7 +540,7 @@ function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: st
           {!list.length && <li className="mute">{t("Nothing matches.")}</li>}
         </ul>
       </div>
-    </div>
+    </Backdrop>
   );
 }
 
@@ -745,8 +761,8 @@ function Menu({ close }: { close: () => void }) {
       return me && me.name !== "You" ? me.name : "";
     });
   return (
-    <div className="overlay" onClick={close}>
-      <div className="modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={t("Game menu")}>
+    <Backdrop close={close}>
+      <div className="modal" role="dialog" aria-label={t("Game menu")}>
         <div className="row between">
           <h2>{t("Game")}</h2>
           <button className="btn ghost" onClick={close}>
@@ -842,7 +858,7 @@ function Menu({ close }: { close: () => void }) {
           {t("Import")}
         </button>
       </div>
-    </div>
+    </Backdrop>
   );
 }
 
@@ -965,16 +981,10 @@ export function App() {
             {t(l).split(" ")[0]}
           </a>
         ))}
-        <a
-          href="#overview"
-          onClick={(e) => {
-            e.preventDefault();
-            setMenu(true);
-          }}
-        >
+        <button type="button" className="mbtn" onClick={() => setMenu(true)}>
           <Icon name="engine" />
           {t("Game")}
-        </a>
+        </button>
       </nav>
       {pal && <Palette s={s} close={() => setPal(false)} go={go} />}
       {menu && <Menu close={() => setMenu(false)} />}

@@ -104,16 +104,16 @@ export function Orgs({ s }: { s: GameState }) {
                         {tr("Can direct it:")} {ts.map((x) => `${x.mgr} or ${x.exec}`).join(", ")}
                         {tr(", or your CEO.")}{" "}
                         {!dirs.length && (
-                          <a
-                            href="#"
-                            onClick={(e) => {
-                              e.preventDefault();
+                          <button
+                            type="button"
+                            className="alink"
+                            onClick={() => {
                               sessionStorage.setItem("sf.jobpos", `${ts[0].role}:4`);
                               openDeep("team", { team: "hiring" });
                             }}
                           >
                             {tr("Hire a {{mgr}} →", { mgr: ts[0].mgr })}
-                          </a>
+                          </button>
                         )}
                         {dirs.length > 0 && <> {tr("Pick one in the list.")}</>}
                       </span>
@@ -158,16 +158,16 @@ export function Orgs({ s }: { s: GameState }) {
                 return t ? (
                   <span key={id} className="pill">
                     {teamLabel(t)} ({t.members.length}){" "}
-                    <a
-                      href="#"
+                    <button
+                      type="button"
+                      className="alink"
                       aria-label={tr("Take {{name}} out", { name: teamLabel(t) })}
-                      onClick={(e) => {
-                        e.preventDefault();
+                      onClick={() => {
                         dispatch({ t: "orgTeam", org: o.id, team: id, on: false });
                       }}
                     >
                       ×
-                    </a>
+                    </button>
                   </span>
                 ) : null;
               })}
@@ -287,6 +287,71 @@ export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
 
 /** [M120] The company as a tree: you and the CEO, each organization with its director, each team with its lead,
  * people and how much work per person it carries against the organization's average. */
+// [#88] the org chart's pieces live outside the component, so they aren't remounted on every render
+const OrgNode = ({ children, w = 220, accent, onClick }: { children: ReactNode; w?: number; accent?: string; onClick?: () => void }) => (
+  // biome-ignore lint/a11y/noStaticElementInteractions: when clickable it's a button (role, tabIndex, Enter and Space); otherwise a box
+  // biome-ignore lint/a11y/useKeyWithClickEvents: it has onKeyDown when clickable
+  <div
+    className="gitem"
+    onClick={onClick}
+    title={onClick ? tr("Click to see the people") : undefined}
+    style={{
+      width: w,
+      flex: "0 0 auto",
+      boxSizing: "border-box",
+      overflow: "hidden",
+      overflowWrap: "anywhere",
+      padding: "8px 10px",
+      borderTop: `3px solid ${accent ?? "var(--line)"}`,
+      cursor: onClick ? "pointer" : undefined,
+    }}
+  >
+    {children}
+  </div>
+);
+const OrgBranch = ({ head, kids }: { head: ReactNode; kids: ReactNode[] }) => (
+  <div className="stack" style={{ gap: 8, alignItems: "flex-start", flex: "0 0 auto" }}>
+    {head}
+    {kids.length > 0 && (
+      <div className="stack" style={{ gap: 8, marginLeft: 18, paddingLeft: 14, borderLeft: "2px solid var(--line)", flex: "0 0 auto" }}>
+        {kids.map((k, i) => (
+          <div key={i} style={{ position: "relative" }}>
+            <span style={{ position: "absolute", left: -14, top: 18, width: 12, borderTop: "2px solid var(--line)" }} />
+            {k}
+          </div>
+        ))}
+      </div>
+    )}
+  </div>
+);
+const OrgTree = ({ root, cols }: { root: ReactNode; cols: ReactNode[] }) => (
+  <div className="stack" style={{ gap: 0, alignItems: "flex-start", width: "max-content", paddingBottom: 6 }}>
+    {root}
+    <span style={{ height: 14, marginLeft: 24, borderLeft: "2px solid var(--line)" }} />
+    <div
+      className="row"
+      style={{ gap: 24, alignItems: "flex-start", flexWrap: "nowrap", position: "relative", paddingTop: 14, width: "max-content" }}
+    >
+      {cols.map((c, i) => (
+        <div key={i} style={{ position: "relative", flex: "0 0 auto" }}>
+          {cols.length > 1 && (
+            <span
+              style={{
+                position: "absolute",
+                top: -14,
+                left: i === 0 ? 24 : -12,
+                ...(i === cols.length - 1 ? { width: 36 + (i === 0 ? -24 : 0) } : { right: -12 }),
+                borderTop: "2px solid var(--line)",
+              }}
+            />
+          )}
+          <span style={{ position: "absolute", top: -14, left: 24, height: 14, borderLeft: "2px solid var(--line)" }} />
+          {c}
+        </div>
+      ))}
+    </div>
+  </div>
+);
 export function OrgChart({ s }: { s: GameState }) {
   const [open, setOpen] = useState<string | null>(null);
   const orgs = s.orgs ?? [],
@@ -306,30 +371,11 @@ export function OrgChart({ s }: { s: GameState }) {
       .map((a) => s.products.find((p) => p.id === (a.target as { id: string }).id)?.name)
       .filter(Boolean) as string[];
   const tone = (r: number) => (r > 1.4 ? "var(--bad)" : r > 1.15 ? "var(--warn)" : r < 0.6 ? "var(--info, #6aa9ff)" : "var(--good)");
-  const Node = ({ children, w = 220, accent, onClick }: { children: ReactNode; w?: number; accent?: string; onClick?: () => void }) => (
-    <div
-      className="gitem"
-      onClick={onClick}
-      title={onClick ? tr("Click to see the people") : undefined}
-      style={{
-        width: w,
-        flex: "0 0 auto",
-        boxSizing: "border-box",
-        overflow: "hidden",
-        overflowWrap: "anywhere",
-        padding: "8px 10px",
-        borderTop: `3px solid ${accent ?? "var(--line)"}`,
-        cursor: onClick ? "pointer" : undefined,
-      }}
-    >
-      {children}
-    </div>
-  );
-  const TeamNode = ({ t, r }: { t: GameState["teams"][number]; r?: { ratio: number } }) => {
+  const teamNode = (t: GameState["teams"][number], r?: { ratio: number }) => {
     const l = leadOf(t),
       ps = prods(t);
     return (
-      <Node w={190} accent={r ? tone(r.ratio) : undefined} onClick={() => setOpen(t.id)}>
+      <OrgNode key={t.id} w={190} accent={r ? tone(r.ratio) : undefined} onClick={() => setOpen(t.id)}>
         <div className="row between small">
           <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{teamLabel(t)}</b>
           <span className="num mute">{t.members.length} 👤</span>
@@ -362,24 +408,9 @@ export function OrgChart({ s }: { s: GameState }) {
             ×
           </div>
         )}
-      </Node>
+      </OrgNode>
     );
   };
-  const Branch = ({ head, kids }: { head: ReactNode; kids: ReactNode[] }) => (
-    <div className="stack" style={{ gap: 8, alignItems: "flex-start", flex: "0 0 auto" }}>
-      {head}
-      {kids.length > 0 && (
-        <div className="stack" style={{ gap: 8, marginLeft: 18, paddingLeft: 14, borderLeft: "2px solid var(--line)", flex: "0 0 auto" }}>
-          {kids.map((k, i) => (
-            <div key={i} style={{ position: "relative" }}>
-              <span style={{ position: "absolute", left: -14, top: 18, width: 12, borderTop: "2px solid var(--line)" }} />
-              {k}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
   const orgBranch = (o: (typeof orgs)[number]) => {
     const d = s.people.find((p) => p.id === o.director),
       loads = teamLoads(s, o),
@@ -387,10 +418,10 @@ export function OrgChart({ s }: { s: GameState }) {
     const worst = Math.max(0, ...[...loads.values()].map((x) => x.ratio)),
       best = Math.min(9, ...[...loads.values()].map((x) => x.ratio));
     return (
-      <Branch
+      <OrgBranch
         key={o.id}
         head={
-          <Node w={210} accent="var(--info, #6aa9ff)">
+          <OrgNode w={210} accent="var(--info, #6aa9ff)">
             <div className="row" style={{ gap: 8 }}>
               {d && <Av p={d} />}
               <div>
@@ -411,12 +442,12 @@ export function OrgChart({ s }: { s: GameState }) {
                 )}
               </div>
             </div>
-          </Node>
+          </OrgNode>
         }
         kids={o.teams
           .map((id) => s.teams.find((t) => t.id === id))
           .filter((t): t is NonNullable<typeof t> => !!t)
-          .map((t) => <TeamNode key={t.id} t={t} r={loads.get(t.id)} />)}
+          .map((t) => teamNode(t, loads.get(t.id)))}
       />
     );
   };
@@ -448,34 +479,6 @@ export function OrgChart({ s }: { s: GameState }) {
   if (boss) boss.mine.push(...orgs.filter((o) => !claimed.has(o.id)));
   const total = s.people.length;
   // root centred on top, organizations as columns joined by a bar, teams hanging under each
-  const Tree = ({ root, cols }: { root: ReactNode; cols: ReactNode[] }) => (
-    <div className="stack" style={{ gap: 0, alignItems: "flex-start", width: "max-content", paddingBottom: 6 }}>
-      {root}
-      <span style={{ height: 14, marginLeft: 24, borderLeft: "2px solid var(--line)" }} />
-      <div
-        className="row"
-        style={{ gap: 24, alignItems: "flex-start", flexWrap: "nowrap", position: "relative", paddingTop: 14, width: "max-content" }}
-      >
-        {cols.map((c, i) => (
-          <div key={i} style={{ position: "relative", flex: "0 0 auto" }}>
-            {cols.length > 1 && (
-              <span
-                style={{
-                  position: "absolute",
-                  top: -14,
-                  left: i === 0 ? 24 : -12,
-                  ...(i === cols.length - 1 ? { width: 36 + (i === 0 ? -24 : 0) } : { right: -12 }),
-                  borderTop: "2px solid var(--line)",
-                }}
-              />
-            )}
-            <span style={{ position: "absolute", top: -14, left: 24, height: 14, borderLeft: "2px solid var(--line)" }} />
-            {c}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
   return (
     <div className="card stack" style={{ gap: 12, overflowX: "auto" }}>
       {open &&
@@ -502,9 +505,9 @@ export function OrgChart({ s }: { s: GameState }) {
           })}
         </span>
       </div>
-      <Tree
+      <OrgTree
         root={
-          <Node w={260} accent="var(--accent, #f5b942)">
+          <OrgNode w={260} accent="var(--accent, #f5b942)">
             <div className="row" style={{ gap: 8 }}>
               {me && <Av p={me} />}
               <div>
@@ -514,14 +517,14 @@ export function OrgChart({ s }: { s: GameState }) {
                 </div>
               </div>
             </div>
-          </Node>
+          </OrgNode>
         }
         cols={[
           ...execCols.map(({ p, title, mine }) => (
-            <Branch
+            <OrgBranch
               key={p.id}
               head={
-                <Node w={230} accent="var(--accent, #f5b942)">
+                <OrgNode w={230} accent="var(--accent, #f5b942)">
                   <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
                     <Av p={p} />
                     <div style={{ minWidth: 0 }}>
@@ -529,22 +532,22 @@ export function OrgChart({ s }: { s: GameState }) {
                       <div className="tiny mute">{p.founder ? tr("You") : p.name}</div>
                     </div>
                   </div>
-                </Node>
+                </OrgNode>
               }
               kids={mine.map(orgBranch)}
             />
           )),
           ...(free.length
             ? [
-                <Branch
+                <OrgBranch
                   key="free"
                   head={
-                    <Node w={210}>
+                    <OrgNode w={210}>
                       <b>{tr("Not in an organization")}</b>
                       <div className="tiny mute">{tr("{{length}} teams you steer by hand", { length: free.length })}</div>
-                    </Node>
+                    </OrgNode>
                   }
-                  kids={free.map((t) => <TeamNode key={t.id} t={t} />)}
+                  kids={free.map((t) => teamNode(t))}
                 />,
               ]
             : []),
@@ -600,16 +603,15 @@ export function OrgHow() {
     <div className="card stack" style={{ gap: 6 }}>
       <div className="cardh">
         <h3>{tr("How it works")}</h3>
-        <a
-          href="#"
-          className="tiny"
-          onClick={(e) => {
-            e.preventDefault();
+        <button
+          type="button"
+          className="alink tiny"
+          onClick={() => {
             openDeep("engine");
           }}
         >
           {tr("All formulas on the Engine screen →")}
-        </a>
+        </button>
       </div>
       {rows.map(([k, v]) => (
         <div key={k} className="row small" style={{ gap: 10, alignItems: "flex-start" }}>

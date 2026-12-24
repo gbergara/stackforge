@@ -304,6 +304,14 @@ a {
   margin-left: auto;
   align-items: center;
 }
+button.tstat {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
 .tstat {
   display: grid;
   line-height: 1.15;
@@ -1220,7 +1228,8 @@ input[type="checkbox"] {
     z-index: 20;
     overflow-x: auto;
   }
-  .mobilebar a {
+  .mobilebar a,
+  .mobilebar .mbtn {
     flex: 1 0 64px;
     display: grid;
     place-items: center;
@@ -1229,6 +1238,13 @@ input[type="checkbox"] {
     color: var(--mute);
     text-decoration: none;
     padding: 6px 2px;
+  }
+  .mobilebar .mbtn {
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
   }
   .mobilebar a[aria-current="page"] {
     color: var(--acc);
@@ -1394,6 +1410,16 @@ input[type="checkbox"] {
 .gitem b {
   font-family: var(--fd);
   font-size: 15px;
+}
+/* [#88] a button that does a link's job (opens a screen, removes a tag): looks like a link */
+.alink {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--info);
+  text-decoration: underline;
+  cursor: pointer;
 }
 .linkbtn {
   background: none;

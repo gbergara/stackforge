@@ -97,6 +97,8 @@ export function PlaceSearch({ allowed, pick }: { allowed?: readonly string[]; pi
       {results.length > 0 ? (
         <span className="place-results" role="listbox" id={id} ref={list} aria-label={label}>
           {results.map((m, i) => (
+            // biome-ignore lint/a11y/useKeyWithClickEvents: an ARIA combobox: focus stays in the input (aria-activedescendant); arrows and Enter pick
+            // biome-ignore lint/a11y/useFocusableInteractive: as above, the option isn't focused itself
             <span
               key={m.cc + (m.city ?? "")}
               role="option"

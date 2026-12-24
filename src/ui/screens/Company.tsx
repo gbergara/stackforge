@@ -581,6 +581,16 @@ function IncorpList({ s }: { s: GameState }) {
     </div>
   );
 }
+/** [#88] a step of the paperwork checklist (outside the screen so it isn't remounted every render) */
+const Step = ({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) => (
+  <div className="step">
+    <span className={"dot" + (done ? " done" : "")}>{done ? "✓" : ""}</span>
+    <div className="stack" style={{ gap: 6 }}>
+      <b>{title}</b>
+      {!done && children}
+    </div>
+  </div>
+);
 export function Company({ s, go }: Props) {
   const [tab0, setTab] = useDeepTab<"offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "allhands" | "employment">(
     "company",
@@ -590,15 +600,6 @@ export function Company({ s, go }: Props) {
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
   const [where, setWhere] = useState(hqCountry(s));
   const fi = FORMS.findIndex((f) => f.id === s.company?.form);
-  const Step = ({ done, title, children }: { done: boolean; title: string; children?: React.ReactNode }) => (
-    <div className="step">
-      <span className={"dot" + (done ? " done" : "")}>{done ? "✓" : ""}</span>
-      <div className="stack" style={{ gap: 6 }}>
-        <b>{title}</b>
-        {!done && children}
-      </div>
-    </div>
-  );
   return (
     <>
       <div className="head">

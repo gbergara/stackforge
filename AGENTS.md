@@ -40,8 +40,9 @@ npm run build                      # dist/index.html
 npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty ISSUES list and 0 cash mismatches
 ```
 
-Biome (`biome.json`) also enforces that `src/engine` never imports React or the UI. Accessibility rules that still
-have findings are warnings for now (#88); don't add new ones.
+Biome (`biome.json`) also enforces that `src/engine` never imports React or the UI. Its accessibility rules are errors:
+use a real `<button>` (`alink` looks like a link, `linkbtn` like text), a dialog's `Backdrop` from `kit.tsx`, and a
+`biome-ignore` with a reason only where a mouse shortcut has a keyboard way next to it (a combobox's options, a chart dot).
 
 New features come with tests that check the parts are connected (engine → action → state → what the UI reads).
 

@@ -247,7 +247,7 @@ function People({ s }: { s: GameState }) {
               ))}
             </div>
             <div className="row" style={{ gap: 12 }}>
-              <label
+              <div
                 className="mini"
                 title={tr("Morale {{current}}, heading to {{target}}\n{{factors}}", {
                   current: Math.round(p.morale),
@@ -262,15 +262,15 @@ function People({ s }: { s: GameState }) {
               >
                 <span>{tr("Morale")}</span>
                 <Bar v={p.morale} c={p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : "var(--good)"} />
-              </label>
-              <label className="mini">
+              </div>
+              <div className="mini">
                 <span>{tr("Fatigue")}</span>
                 <Bar
                   v={p.fatigue}
                   c={p.fatigue > 70 ? "var(--bad)" : p.fatigue > SUSTAIN ? "var(--warn)" : "var(--info)"}
                   title={tr("Fatigue {{v0}}", { v0: Math.round(p.fatigue) })}
                 />
-              </label>
+              </div>
             </div>
             <div className="row" style={{ gap: 4 }}>
               <button className="btn sm" onClick={() => openPerson(p.id)}>
@@ -748,15 +748,15 @@ function Teams({ s }: { s: GameState }) {
       {(s.orgs ?? []).length > 0 && (
         <p className="small mute" style={{ margin: 0 }}>
           {tr("Organizations, directors and the org chart:")}{" "}
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
+          <button
+            type="button"
+            className="alink"
+            onClick={() => {
               openDeep("team", { team: "orgs" });
             }}
           >
             {tr("Organization tab →")}
-          </a>
+          </button>
         </p>
       )}
       <PromoRounds s={s} />
@@ -1647,18 +1647,21 @@ function Hiring({ s }: { s: GameState }) {
       <SubletDesks s={s} />
       {s.company && <BackOfficeCard s={s} d="people" />}
       <div className="card">
-        <div
-          className="cardh"
-          style={{ cursor: "pointer" }}
-          onClick={() => {
-            const v = !inOpen;
-            setInOpen(v);
-            localStorage.setItem("sf.inboundOpen", v ? "1" : "0");
-          }}
-          title={inOpen ? tr("Collapse") : tr("Expand")}
-        >
+        <div className="cardh">
           <h3>
-            {tr("{{v0}} People who wrote to you{{v1}}", { v0: inOpen ? "▾" : "▸", v1: s.inbound.length ? ` (${s.inbound.length})` : "" })}
+            <button
+              type="button"
+              className="linkbtn"
+              aria-expanded={inOpen}
+              title={inOpen ? tr("Collapse") : tr("Expand")}
+              onClick={() => {
+                const v = !inOpen;
+                setInOpen(v);
+                localStorage.setItem("sf.inboundOpen", v ? "1" : "0");
+              }}
+            >
+              {tr("{{v0}} People who wrote to you{{v1}}", { v0: inOpen ? "▾" : "▸", v1: s.inbound.length ? ` (${s.inbound.length})` : "" })}
+            </button>
           </h3>
           <span className="mute small">{tr("Job requests and internships arrive as your reputation grows")}</span>
         </div>
@@ -2207,12 +2210,15 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
         {rows.map(([l, a, b, c]) => (
           <tr key={l}>
             <td className="mute">{l}</td>
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: a click on a column picks it; the Mode buttons above are the keyboard way */}
             <td style={col("onsite")} onClick={() => pick("onsite")}>
               {a}
             </td>
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
             <td style={col("hybrid")} onClick={() => pick("hybrid")}>
               {b}
             </td>
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: as above */}
             <td style={col("remote")} onClick={() => pick("remote")}>
               {c}
             </td>

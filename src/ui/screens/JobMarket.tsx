@@ -290,6 +290,7 @@ function Scatter({ rows }: { rows: Row[] }) {
       {rows.map((r) => {
         const c = r.p.morale < 45 ? "var(--bad)" : r.p.morale < 65 ? "var(--warn)" : "var(--good)";
         return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: a mouse shortcut on a chart dot; everyone is listed above, with keyboard links
           <g key={r.p.id} style={{ cursor: "pointer" }} onClick={() => openPerson(r.p.id)}>
             <circle cx={x(r.p.salary / r.med)} cy={y(r.risk)} r={1.8} fill={c} opacity={0.9}>
               <title>

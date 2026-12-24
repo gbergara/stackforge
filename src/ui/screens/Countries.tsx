@@ -487,7 +487,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
     f = useMemo(() => countryFacts(s, cc, y), [cc, y]),
     hist = useMemo(() => countrySeries(cc, y), [cc, y]);
   const m = (v: number) => money(cc, y, v),
-    M = (v: number) => <Mo cc={cc} y={y} v={v} />,
+    mo = (v: number) => <Mo cc={cc} y={y} v={v} />,
     t = f.taxes,
     reg = f.dev.regular,
     cost = Math.round(reg * (1 + t.ss / 100));
@@ -525,8 +525,8 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
           sub={t.kept ? tr("{{v}} when paid out", { v: pctS(t.cit) }) : undefined}
         />
         <Kpi l={tr("Employer social security")} v={pctS(t.ss)} sub={tr("on top of gross pay")} />
-        <Kpi l={tr("Regular developer")} v={M(reg)} sub={tr("gross a month · {{v}} net", { v: m(t.pay[1].net) })} />
-        <Kpi l={tr("Cost to employ")} v={M(cost)} sub={tr("a month, with social security")} />
+        <Kpi l={tr("Regular developer")} v={mo(reg)} sub={tr("gross a month · {{v}} net", { v: m(t.pay[1].net) })} />
+        <Kpi l={tr("Cost to employ")} v={mo(cost)} sub={tr("a month, with social security")} />
         <Kpi l={tr("Set up a company")} v={f.company.setup <= 1 ? tr("a day") : tr("{{n}} days", { n: f.company.setup })} />
         <Kpi l={tr("Paid holiday")} v={tr("{{n}} days", { n: f.employment.vac })} sub={tr("working days a year")} />
       </div>
@@ -556,16 +556,16 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                 {t.pay.map((p) => (
                   <tr key={p.gross}>
                     <td data-sort={p.gross} className="num">
-                      {M(p.gross)}
+                      {mo(p.gross)}
                     </td>
                     <td data-sort={p.ss} className="r num">
-                      {M(p.ss)}
+                      {mo(p.ss)}
                     </td>
                     <td data-sort={p.tax} className="r num">
-                      {M(p.tax)}
+                      {mo(p.tax)}
                     </td>
                     <td data-sort={p.net} className="r num t-good">
-                      <b>{M(p.net)}</b>
+                      <b>{mo(p.net)}</b>
                     </td>
                     <td data-sort={p.rate} className={cls("r num", p.rate >= 0.35 ? "t-bad" : p.rate <= 0.15 ? "t-good" : "")}>
                       {Math.round(p.rate * 100)}%
@@ -641,14 +641,14 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                       ),
                     )}
                   >
-                    {M(x.fee)}
+                    {mo(x.fee)}
                   </td>
                   <td data-sort={x.capital ? (x.capital.eur ?? (x.capital.cur === "EUR" ? x.capital.amt : 0)) : 0} className="r num">
                     {x.form === "sole" ? (
                       "—"
                     ) : x.capital ? (
                       x.capital.eur != null || x.capital.cur === "EUR" ? (
-                        M(x.capital.eur ?? x.capital.amt)
+                        mo(x.capital.eur ?? x.capital.amt)
                       ) : (
                         `${x.capital.amt.toLocaleString(locale())} ${x.capital.cur}`
                       )
@@ -672,7 +672,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
               l={x.yrs === 1 ? tr("Letting go after a year") : tr("Letting go after {{n}} years", { n: x.yrs })}
               v={
                 <>
-                  {M(x.amt)} <span className="tiny mute">({months(x.months)})</span>
+                  {mo(x.amt)} <span className="tiny mute">({months(x.months)})</span>
                 </>
               }
             />
@@ -736,7 +736,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                           ),
                         )}
                       >
-                        {M(c.rent)}
+                        {mo(c.rent)}
                       </td>
                       <td
                         data-sort={c.price}
@@ -748,7 +748,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                           ),
                         )}
                       >
-                        {M(c.price)}
+                        {mo(c.price)}
                       </td>
                       <td
                         data-sort={c.desk}
@@ -760,7 +760,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                           ),
                         )}
                       >
-                        {M(c.desk)}
+                        {mo(c.desk)}
                       </td>
                       <td
                         data-sort={c.pay}
@@ -772,7 +772,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
                           ),
                         )}
                       >
-                        {M(c.pay)}
+                        {mo(c.pay)}
                       </td>
                     </tr>
                   ))}

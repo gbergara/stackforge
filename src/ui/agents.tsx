@@ -253,7 +253,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
           <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
             <span className="mute">{tr("What matters most")}</span>
             {W_L.map(([k, l]) => (
-              <label key={k} className="row" style={{ gap: 4 }}>
+              <div key={k} className="row" style={{ gap: 4 }}>
                 {l}
                 <div className="seg" role="group" aria-label={tr("{{l}} weight", { l })}>
                   {[0, 1, 2, 3].map((v) => (
@@ -262,7 +262,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
                     </button>
                   ))}
                 </div>
-              </label>
+              </div>
             ))}
           </div>
           <div className="row" style={{ gap: 10 }}>

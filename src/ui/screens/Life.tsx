@@ -1233,14 +1233,14 @@ export function Market({ s }: { s: GameState }) {
 }
 
 /* ---------------- car ---------------- */
+const Stat = ({ l, v }: { l: string; v: ReactNode }) => (
+  <div className="stack" style={{ gap: 0 }}>
+    <span className="tiny mute">{l}</span>
+    <b className="num">{v}</b>
+  </div>
+);
 function Car({ s }: { s: GameState }) {
   const car = s.car && carById(s.car.id);
-  const Stat = ({ l, v }: { l: string; v: ReactNode }) => (
-    <div className="stack" style={{ gap: 0 }}>
-      <span className="tiny mute">{l}</span>
-      <b className="num">{v}</b>
-    </div>
-  );
   return (
     <>
       <section className="lfhero">

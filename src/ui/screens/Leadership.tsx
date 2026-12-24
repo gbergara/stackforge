@@ -39,6 +39,8 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
   const v = measure(s, o),
     sc = live ? scoreOf(s, o) : 0;
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a click anywhere on the card ticks it; the checkbox inside is the keyboard way
+    // biome-ignore lint/a11y/useKeyWithClickEvents: as above
     <div
       className="gitem"
       style={{ display: "grid", gap: 6, outline: sel ? "2px solid var(--acc)" : undefined, cursor: toggle ? "pointer" : undefined }}
@@ -68,18 +70,17 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
             return (
               <>
                 {" "}
-                <a
-                  href="#"
-                  className="tiny"
+                <button
+                  type="button"
+                  className="alink tiny"
                   title={tr("Where this number is tracked: {{l}}", { l: w.l })}
                   onClick={(e) => {
-                    e.preventDefault();
                     e.stopPropagation();
                     openDeep(w.go, w.tabs, w.prod);
                   }}
                 >
                   {tr("See it in {{l}} →", { l: w.l })}
-                </a>
+                </button>
               </>
             );
           })()}
@@ -126,6 +127,8 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
         <div className="small">{tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, v), v1: fmtOkr(o, o.target) })}</div>
       )}
       {o.steps && o.steps.length > 0 && (
+        // biome-ignore lint/a11y/noStaticElementInteractions: stops a click on the steps from ticking the card; nothing to do from the keyboard
+        // biome-ignore lint/a11y/useKeyWithClickEvents: as above
         <div className="stack" style={{ gap: 4, borderTop: "1px solid var(--line)", paddingTop: 6 }} onClick={(e) => e.stopPropagation()}>
           <span className="tiny mute">
             {tr("How we'll get there{{v0}}{{v1}}", {

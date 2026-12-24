@@ -444,6 +444,7 @@ export function World({ s, go }: Props) {
                 opts={METRICS}
               />
             </div>
+            {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must take focus so keyboard users can scroll it (WCAG 2.1.1; axe scrollable-region-focusable) */}
             <div className="scroll" style={{ maxHeight: 560 }} tabIndex={0} role="region" aria-label={tr("Company ranking")}>
               <SortableTable
                 className="table"

@@ -1,7 +1,7 @@
 import { tr } from "../i18n";
 import { linkOf } from "./links";
 import { peopleIn } from "../engine/core";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { GameState, Person } from "../engine";
 import { Face, openPerson } from "./face";
 import { fnv } from "../engine/rng";
@@ -103,15 +103,31 @@ export const Pill = ({ k = "", children, title }: { k?: string; children: ReactN
     {children}
   </span>
 );
+/** [#88] A dialog's backdrop: a click outside the dialog closes it, and Escape closes it from the keyboard. */
+export function Backdrop({ close, style, children }: { close: () => void; style?: CSSProperties; children: ReactNode }) {
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: a mouse shortcut on the backdrop; the dialog inside has its own close button and Escape
+    <div
+      className="overlay"
+      style={style}
+      onClick={(e) => e.target === e.currentTarget && close()}
+      onKeyDown={(e) => e.key === "Escape" && close()}
+    >
+      {children}
+    </div>
+  );
+}
 export const Bar = ({ v, c, title }: { v: number; c?: string; title?: string }) => (
   <div className="bar" title={title}>
     <i style={{ width: `${Math.max(0, Math.min(100, v))}%`, background: c }} />
   </div>
 );
 export const Kpi = ({ l, v, sub, c, onClick }: { l: string; v: ReactNode; sub?: ReactNode; c?: string; onClick?: () => void }) => (
+  // biome-ignore lint/a11y/noStaticElementInteractions: when clickable it's a button (role, tabIndex, Enter and Space); otherwise plain text
   <div
     className={"kpi" + (onClick ? " click" : "")}
     onClick={onClick}
+    onKeyDown={onClick ? (e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick()) : undefined}
     role={onClick ? "button" : undefined}
     tabIndex={onClick ? 0 : undefined}
     title={onClick ? tr("See what moves it") : undefined}
@@ -361,10 +377,9 @@ export function CardModal({ title, close, children, wide }: { title: string; clo
     return () => window.removeEventListener("keydown", k);
   }, [close]);
   return (
-    <div className="overlay" onClick={close} style={{ paddingTop: "6vh" }}>
+    <Backdrop close={close} style={{ paddingTop: "6vh" }}>
       <div
         className="modal"
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={title}
         style={{ width: wide ? "min(1120px, 96vw)" : "min(760px, 96vw)", maxHeight: "88vh" }}
@@ -377,7 +392,7 @@ export function CardModal({ title, close, children, wide }: { title: string; clo
         </div>
         {children}
       </div>
-    </div>
+    </Backdrop>
   );
 }
 

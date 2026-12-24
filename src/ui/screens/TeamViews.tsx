@@ -226,6 +226,7 @@ export function PeopleList({ s }: { s: GameState }) {
                   tabIndex={0}
                   onKeyDown={(e) => e.key === "Enter" && openPerson(p.id)}
                 >
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops a click on the checkbox from opening the person; the checkbox has its own keys */}
                   <td onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
@@ -261,6 +262,7 @@ export function PeopleList({ s }: { s: GameState }) {
                       </>
                     ) : null}
                   </td>
+                  {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops a click on the controls in this cell from opening the person */}
                   <td className="small" onClick={(e) => e.stopPropagation()}>
                     {!t && leaderPlace(s, p) && !p.founder ? (
                       <Pill k="info" title={tr("Leads from above the teams")}>

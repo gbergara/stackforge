@@ -47,7 +47,7 @@ import { gearById } from "../engine/data/gear";
 import { gearOutput } from "../engine/gear";
 import { HOMES, carById } from "../engine/data/life";
 import { income, outgoings } from "../engine/life";
-import { Av, Bar, Chart, Pill } from "./kit";
+import { Av, Backdrop, Bar, Chart, Pill } from "./kit";
 import { Flag } from "./face";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
@@ -81,13 +81,8 @@ export function PersonHost({ s, go }: { s: GameState; go: (x: string) => void })
   const ex = !p && id ? (s.exits ?? []).filter((e) => e.id === id).pop() : undefined;
   if (!p && ex)
     return (
-      <div className="overlay" onClick={() => setId(null)}>
-        <div
-          className="modal pcard"
-          onClick={(e) => e.stopPropagation()}
-          role="dialog"
-          aria-label={tr("{{name}}, former employee", { name: ex.name })}
-        >
+      <Backdrop close={() => setId(null)}>
+        <div className="modal pcard" role="dialog" aria-label={tr("{{name}}, former employee", { name: ex.name })}>
           <FormerCard s={s} e={ex} />
           <div className="row" style={{ justifyContent: "flex-end" }}>
             <button className="btn sm primary" onClick={() => setId(null)}>
@@ -95,14 +90,14 @@ export function PersonHost({ s, go }: { s: GameState; go: (x: string) => void })
             </button>
           </div>
         </div>
-      </div>
+      </Backdrop>
     );
   if (!p) return null;
   const others = s.people;
   const i = others.indexOf(p);
   return (
-    <div className="overlay" onClick={() => setId(null)}>
-      <div className="modal pcard" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("{{name}} card", { name: p.name })}>
+    <Backdrop close={() => setId(null)}>
+      <div className="modal pcard" role="dialog" aria-label={tr("{{name}} card", { name: p.name })}>
         <PersonCard s={s} p={p} />
         <div className="row between">
           <div className="row">
@@ -141,7 +136,7 @@ export function PersonHost({ s, go }: { s: GameState; go: (x: string) => void })
           </div>
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }
 
@@ -1214,8 +1209,11 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
             <span className="dim tiny">{tr("same position vs market: {{v0}}", { v0: fmt$(fair) })}</span>
           </div>
           <div className="row" style={{ gap: 8 }}>
-            <label className="mute">{tr("New salary")}</label>
+            <label className="mute" htmlFor="relosal">
+              {tr("New salary")}
+            </label>
             <input
+              id="relosal"
               type="number"
               step={50}
               value={offer}
@@ -1371,11 +1369,10 @@ export function HiredHost({ s }: { s: GameState }) {
     next = () => setQueue((q) => q.slice(1)),
     w = workPlace(s, p);
   return (
-    <div className="overlay" onClick={next}>
+    <Backdrop close={next}>
       <div
         className="modal"
         style={{ maxWidth: 440, textAlign: "center" }}
-        onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={tr("{{name}} joined", { name: p.name })}
       >
@@ -1418,6 +1415,6 @@ export function HiredHost({ s }: { s: GameState }) {
           </button>
         </div>
       </div>
-    </div>
+    </Backdrop>
   );
 }

@@ -37,11 +37,11 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
         {step === "home" ? (
           <div className="stack" style={{ gap: 10 }}>
             {has && (
-              <button className="btn primary big" autoFocus onClick={leaveLanding}>
+              <button className="btn primary big" onClick={leaveLanding}>
                 {t("Continue")}: {cur} · {when(g.day)}
               </button>
             )}
-            <button className={"btn big" + (has ? "" : " primary")} autoFocus={!has} onClick={() => setStep("new")}>
+            <button className={"btn big" + (has ? "" : " primary")} onClick={() => setStep("new")}>
               {t("New game")}
             </button>
             <label className="btn big" style={{ cursor: "pointer" }}>
@@ -127,7 +127,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
             <label className="stack" style={{ gap: 4 }}>
               <span className="small">{t("Your name")}</span>
               <input
-                autoFocus
+                ref={(el) => el?.focus({ preventScroll: true }) /* you chose New game: the first field takes focus */}
                 value={name}
                 maxLength={40}
                 onChange={(e) => setName(e.target.value)}

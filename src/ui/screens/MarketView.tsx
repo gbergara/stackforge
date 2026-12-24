@@ -222,15 +222,15 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                       <>
                                         {" "}
                                         ·{" "}
-                                        <a
-                                          href="#"
-                                          onClick={(e) => {
-                                            e.preventDefault();
+                                        <button
+                                          type="button"
+                                          className="alink"
+                                          onClick={() => {
                                             openDeep(cov.go![0], cov.go![1] ?? {});
                                           }}
                                         >
                                           open
-                                        </a>
+                                        </button>
                                       </>
                                     )}
                                   </span>
