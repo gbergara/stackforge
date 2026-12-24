@@ -183,6 +183,22 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
     if (ok) A(s, { t: "takeOffer", id: ok.id, team, share: 1 } as never);
   }
   if (d % 30) return;
+  // a product whose team emptied (people left) gets an engineer from the biggest team; teams left empty are closed
+  for (const p of s.products.filter((x) => !x.closing)) {
+    const ts = s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id));
+    if (ts.length && ts.every((t) => !t.members.length)) {
+      const donor = [...s.teams]
+          .filter((t) => t.members.length > 2 && t.name !== "Client work")
+          .sort((x, y) => y.members.length - x.members.length)[0],
+        eng =
+          donor &&
+          s.people.find((q) => donor.members.includes(q.id) && !q.founder && ["backend", "frontend", "fullstack"].includes(q.role));
+      if (eng) A(s, { t: "moveMember", person: eng.id, team: ts[0].id } as never);
+    }
+  }
+  for (const t of s.teams.filter((x) => !x.members.length && x.name !== "Client work" && s.teams.length > 1))
+    if (!t.alloc.some((x) => s.products.some((p) => p.id === (x.target as { id?: string }).id)))
+      A(s, { t: "deleteTeam", id: t.id } as never);
   if (!s.autoClients?.on) A(s, { t: "autoClients", v: { on: true } } as never);
   for (const p of s.products.filter((x) => !x.autoPick)) A(s, { t: "autoPick", id: p.id, v: true } as never);
   if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
