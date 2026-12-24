@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.71.3](https://github.com/gbergara/stackforge/compare/v0.71.2...v0.71.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* **i18n:** engine labels, notes, country and city names, ledger lines and mail senders show in Spanish; e2e sweeps every screen in Spanish (fixes [#146](https://github.com/gbergara/stackforge/issues/146)) ([7e00728](https://github.com/gbergara/stackforge/commit/7e0072877ad1bf42aeb5cae287f71cbdce31efeb))
+* **life:** with an on-site job you can't move home to another city; leave the job or work remotely first (fixes [#159](https://github.com/gbergara/stackforge/issues/159)) ([95e61fa](https://github.com/gbergara/stackforge/commit/95e61fac6531491fc64e83ea3babac3fedfd84d4))
+
 ## [0.71.2](https://github.com/gbergara/stackforge/compare/v0.71.1...v0.71.2) (2026-12-24)
 
 ### 🐛 Fixes
