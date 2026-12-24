@@ -400,6 +400,9 @@ export function createTeamFor(s: GameState, name: string, people0: string[], fro
     members: [],
     alloc: src ? src.alloc.filter((a) => a.target.kind === "product").map((a) => ({ ...a })) : [],
   };
+  // [#148] only the product work is copied: rescale it so the split still adds up to 100%
+  const tot = t.alloc.reduce((a, x) => a + x.share, 0);
+  if (tot > 0) for (const x of t.alloc) x.share /= tot;
   // [M120] a split does the same work as its source; a duty team does its duty
   if (duty) t.duties = [duty];
   else if (src) {

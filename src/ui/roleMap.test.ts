@@ -72,3 +72,20 @@ describe("[#139] an old team-split proposal", () => {
     expect(s.teams.some((x) => x.name === "Empty")).toBe(false);
   });
 });
+
+describe("[#148] a team split from a proposal", () => {
+  it("rescales the copied product work to 100%", () => {
+    const s = newGame(5, undefined, undefined, 2005);
+    s.savings += 3000;
+    registerNow(s, "Testco", "llc");
+    const a = makePerson(s, { name: "Ana Dos", cc: "ES", sk: [50, 10, 10, 10], techs: [], trait: "Calm" }, "backend", 2000);
+    s.people.push(a);
+    s.teams[0].alloc = [
+      { target: { kind: "product", id: "p1" }, share: 0.6 },
+      { target: { kind: "bizdev" }, share: 0.4 },
+    ] as never;
+    createTeamFor(s, "Split", [a.id], s.teams[0].id);
+    const t = s.teams.find((x) => x.name === "Split")!;
+    expect(t.alloc.reduce((x, y) => x + y.share, 0)).toBeCloseTo(1, 6);
+  });
+});
