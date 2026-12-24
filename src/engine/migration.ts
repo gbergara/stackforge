@@ -72,7 +72,7 @@ export function startMigration(s: GameState, id: string, g: StackGroup, v: strin
     to: v,
     start: s.day,
     tasks: [
-      { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [] },
+      { id: uid(s, "t"), kind: KIND[g], tech, total: z.main, done: 0, who: [], ...(g === "db" ? { db: true } : {}) },
       { id: uid(s, "t"), kind: "QA", tech: null, total: z.qa, done: 0, who: [] },
     ],
   };

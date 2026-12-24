@@ -782,6 +782,26 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "database",
+    grp: "People",
+    name: "Database skill, DBAs and SREs; specialist jobs for you",
+    drives: "Database moves, database outages, the person card's Database skill, Roles, your job offers (#131)",
+    f: "database skill at hire: DBAs 30 + 10 × level; developers, ops, QA and founders 0.25 × (code + ops); others 0; learned by doing database work ([M25] curve)\ndatabase work (moving the database) has fit = database skill × tech familiarity × (1 for a DBA, ½ for anyone else: side work [M120]); pace = rate(fit) = 0.3 + fit/100\na database overload's length × min(1, (0.3 + 0.15) ÷ (0.3 + best database skill on call ÷ 100)): a DBA fixes it up to ~3× faster, never slower\nDBAs take backend tasks at 80% and learn coding by doing them; SREs (from 2003) are hired with reliability 40 + 10 × level and do SRE work\nyour job families: Code, Design, Ops, Sales by (skill + 5)²; Reliability (from 2003), Security and Database by skill², so they only come once you have the skill",
+    ref: "Beyer, Jones, Petoff & Murphy (2016), Site Reliability Engineering, O'Reilly (the SRE role at Google from 2003). Campbell & Majors (2017), Database Reliability Engineering, O'Reilly (DBA to DBRE). Learning curve: Newell & Rosenbloom (1981).",
+    p: [
+      ["DBA on database work vs a developer", "≈ 2–3×"],
+      ["DBA on backend tasks", "80%"],
+    ],
+    links: [
+      ["Google: Site Reliability Engineering (the book, free online)", "https://sre.google/sre-book/introduction/"],
+      [
+        "O'Reilly: Database Reliability Engineering",
+        "https://www.oreilly.com/library/view/database-reliability-engineering/9781491925935/",
+      ],
+    ],
+    live: (s) => `${s.people.filter((p) => p.role === "dba").length} DBAs, ${s.people.filter((p) => p.role === "sre").length} SREs`,
+  },
+  {
     id: "security",
     grp: "Products",
     name: "Security: skill, security engineers and teams, the CISO",

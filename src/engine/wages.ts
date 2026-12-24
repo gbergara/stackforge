@@ -282,6 +282,8 @@ export function rolePay(role: string, y: number): number {
     pm: 1,
     coo: 1.35,
     security: 1.1,
+    sre: 1.1,
+    dba: 1,
     ceo: 1.5,
     founder: 1,
   };

@@ -1,3 +1,4 @@
+import { TRACK_SKILLS } from "../engine/data/people";
 // [#95] Personal → My job: your job as an employment contract. What you signed, this month's payslip, what you cost
 // your employer, holidays and evenings, the notice to resign and what they'd owe you if they let you go, and the ladder.
 import type { GameState } from "../engine";
@@ -5,7 +6,7 @@ import { fmt$, shortDate, year } from "../engine";
 import { tr } from "../i18n/core";
 import { jobContract } from "../engine/jobContract";
 import { nextStep } from "../engine/career";
-import { JOB_NEED, jobTitle, SKILLS } from "../engine/data/people";
+import { JOB_NEED, jobTitle } from "../engine/data/people";
 import { CNAME } from "../engine/data/people";
 import { pitNote } from "../engine/pit";
 import { Bar, Pill } from "./kit";
@@ -183,7 +184,7 @@ export function JobPage({ s }: { s: GameState }) {
               <Bar v={Math.min(100, (100 * n.have) / JOB_NEED[l])} c={n.have >= JOB_NEED[l] ? "var(--good)" : "var(--info)"} />
             </span>
             <span className="num tiny" style={{ width: 150, textAlign: "right" }}>
-              {l === lvl ? tr("you are here") : tr("{{skill}} {{need}}", { skill: SKILLS[track], need: JOB_NEED[l] })}
+              {l === lvl ? tr("you are here") : tr("{{skill}} {{need}}", { skill: TRACK_SKILLS[track], need: JOB_NEED[l] })}
             </span>
           </div>
         ))}

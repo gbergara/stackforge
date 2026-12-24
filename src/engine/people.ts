@@ -1,3 +1,4 @@
+import { STACKS } from "./data/tech";
 import { probation } from "./data/probation";
 import { onLeave } from "./family";
 import { officeName } from "./offices";
@@ -214,9 +215,17 @@ export function careStart(role: string, level: number, sales: number) {
 }
 /** [#129] Starting reliability skill: ops engineers come with it (more with seniority); developers have a little from
  *  their ops skill; others none. Learned on the job like support skill (exponential learning curve, [M25]). */
+/** [#131] technologies of database work: the database products and SQL */
+export const DB_TECHS = new Set([...STACKS.db.map((o) => o.skill), "SQL"]);
 export function relStart(role: string, level: number, ops: number) {
   const d = roleOf(role as never)?.d;
+  if (role === "sre") return 40 + level * 10;
   return Math.round(d === "ops" ? 20 + level * 10 : d === "eng" || d === "qa" || d === "founder" ? 0.2 * ops : 0);
+}
+/** [#131] Starting database skill: DBAs come with it (more with seniority); engineers and ops know some SQL. */
+export function dbStart(role: string, level: number, code: number, ops: number) {
+  const d = roleOf(role as never)?.d;
+  return Math.round(role === "dba" ? 30 + level * 10 : ["eng", "ops", "qa", "founder"].includes(d ?? "") ? 0.25 * (code + ops) : 0);
 }
 /** [#130] Starting security skill: security engineers come with it (more with seniority); engineers and ops have a little. */
 export function secStart(role: string, level: number, code: number, ops: number) {
@@ -369,11 +378,14 @@ export function learnTick(s: GameState) {
         (r * (supporting + (p.activities.some((a) => a.target?.kind === "contract") ? 0.02 : 0)) * (100 - (p.care ?? 0))) / 100,
     );
     // [#129] reliability skill: fast while doing reliability work, half as fast from running servers
-    const reliable = p.activities.reduce(
-      (a, x) => a + (x.detail?.kind === "sre" ? x.share : x.detail?.kind === "ops" ? x.share / 2 : 0),
-      0,
-    );
-    const securing = p.activities.reduce((a, x) => a + (x.detail?.kind === "sec" ? x.share : 0), 0);
+    // [#131] a day job in reliability or security trains that skill
+    const job = (k: number) =>
+      p.founder && s.employment?.track === k ? p.activities.reduce((a, x) => a + (x.target?.kind === "employer" ? x.share : 0), 0) : 0;
+    const reliable =
+      p.activities.reduce((a, x) => a + (x.detail?.kind === "sre" ? x.share : x.detail?.kind === "ops" ? x.share / 2 : 0), 0) + job(4);
+    const securing = p.activities.reduce((a, x) => a + (x.detail?.kind === "sec" ? x.share : 0), 0) + job(5);
+    const dbWork = p.activities.reduce((a, x) => a + (x.tech && DB_TECHS.has(x.tech) ? x.share : 0), 0);
+    if (dbWork > 0) p.db = Math.min(100, (p.db ?? 0) + (r * dbWork * (100 - (p.db ?? 0))) / 100);
     if (securing > 0) p.sec = Math.min(100, (p.sec ?? 0) + (r * securing * (100 - (p.sec ?? 0))) / 100);
     if (reliable > 0) p.rel = Math.min(100, (p.rel ?? 0) + (r * reliable * (100 - (p.rel ?? 0))) / 100);
     if (gl > 0) {

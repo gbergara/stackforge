@@ -99,6 +99,24 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
     when: tr("A product has 10,000 users or more: the breach risk starts there"),
     duty: "security",
   },
+  sre: {
+    does: [
+      tr("Engineering for reliability on their products: fewer releases that break things, and on call like ops"),
+      tr("Hired with a high reliability skill; the job exists from 2003 (Google)"),
+    ],
+    drives: tr("Change failure rate, outages and how long they last"),
+    when: tr("Outages cost you users, or the error budget keeps running out"),
+    duty: "sre",
+  },
+  dba: {
+    does: [
+      tr("Database work at the pace of their database skill, far faster than developers: moving a database, database outages"),
+      tr("Takes ordinary backend tasks at 80% pace and learns coding by doing them; on call like ops"),
+    ],
+    drives: tr("How fast a database move goes, and how long a database overload keeps a product down"),
+    when: tr("You are moving a database, or database overloads take your products down"),
+    duty: "ops",
+  },
   pm: {
     does: [
       tr("Tests the backlog before it's built: an A/B test on products with enough users, customer interviews otherwise"),
@@ -181,6 +199,8 @@ function Leadership({ s }: { s: GameState }) {
     ["designer", tr("Design")],
     ["pm", tr("Product")],
     ["security", tr("Security")],
+    ["sre", tr("Reliability")],
+    ["dba", tr("Database")],
     ["sales", tr("Sales")],
     ["marketer", tr("Marketing")],
     ["support", tr("Customer support")],

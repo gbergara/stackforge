@@ -164,6 +164,7 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
   if (role.d === "marketing") return [["Marketing", 1]];
   if (role.d === "support") return pr.stage === "dev" ? [["Marketing", 1]] : [["Support", 1]];
   if (role.d === "security") return [["Sec", 1]];
+  if (role.id === "sre" && pr.stage !== "dev") return [["SRE", 1]];
   const open = (pr.tasks || []).filter((t) => t.done < t.total && paceOn(x, t.kind) > 0);
   const live = pr.stage !== "dev";
   const b: [string, number][] = [];
@@ -171,13 +172,16 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
   const halt = pr.ebHalt != null;
   if (role.d === "ops") {
     if (open.length && pr.frozen == null && !halt) b.push(["F", 0.6]);
+    // [#131] a DBA's first job is the database: a database move comes before keeping things running
+    if (x.role === "dba" && pr.mig?.tasks.some((t) => t.db && t.done < t.total)) b.push(["M", 2]);
     if (live) b.push(["Run", 1]);
     if (halt && live) b.push(["SRE", 0.5]);
     if (pr.debt > 0.5 && pr.frozen == null) b.push(["Refactor", pr.priorities.debt * 0.5]);
   } else {
     if (open.length && !halt) b.push(["F", pr.priorities.features]);
     // [#101] side skills count: a full-stack developer can move the hosting, more slowly than an ops engineer
-    if (pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) b.push(["M", pr.priorities.mig ?? 0.5]);
+    if (pr.mig?.tasks.some((t) => t.done < t.total && (paceOn(x, t.kind) > 0 || (t.db && x.role === "dba"))))
+      b.push(["M", pr.priorities.mig ?? 0.5]);
     if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", halt ? Math.max(1, pr.priorities.bugs) : pr.priorities.bugs]);
     if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", halt ? Math.max(1, pr.priorities.debt) : pr.priorities.debt]);
     if (halt && live) b.push(["SRE", 0.5]);
@@ -221,10 +225,14 @@ function runTasks(
   // a task nobody here is hired for (design on a team of developers, QA with no tester) would block the job forever:
   // the engineers do it themselves, at half the pace (generalists in small teams; Brooks: specialists are faster, not required)
   const orphan = new Set(open.filter((t) => !ppl.some((x) => canDo(x.p, t.kind))).map((t) => t.kind));
-  const may = (p: Person, k: TaskKind) => paceOn(p, k) > 0 || (orphan.has(k) && (p.founder || roleOf(p.role).d === "eng"));
+  const may0 = (p: Person, k: TaskKind) => paceOn(p, k) > 0 || (orphan.has(k) && (p.founder || roleOf(p.role).d === "eng"));
   const pace = (p: Person, k: TaskKind) => paceOn(p, k) || 0.5;
-  const fitOf = (p: Person, t: Task) => taskFit(p, t.kind, t.tech) * pace(p, t.kind);
-  const C = ppl.map((x) => slots.map(([t, f]) => (may(x.p, t.kind) ? -fitOf(x.p, t) * f : 0)).concat(ppl.map(() => 0)));
+  // [#131] database work runs at the database skill: a DBA at full pace, anyone else at a side-skill half pace [M120]
+  const fitOf = (p: Person, t: Task) =>
+    t.db ? (p.db ?? 0) * techMult(p, t.tech) * (p.role === "dba" ? 1 : 0.5) : taskFit(p, t.kind, t.tech) * pace(p, t.kind);
+  const mayT = (p: Person, t: Task) => may0(p, t.kind) || (!!t.db && p.role === "dba");
+  const may = may0;
+  const C = ppl.map((x) => slots.map(([t, f]) => (mayT(x.p, t) ? -fitOf(x.p, t) * f : 0)).concat(ppl.map(() => 0)));
   let total = 0;
   const assigned = new Set<Person>();
   hungarian(C).forEach((j, i) => {
@@ -232,7 +240,7 @@ function runTasks(
     const [t, f] = slots[j];
     const x = ppl[i];
     const fit = fitOf(x.p, t);
-    if (!may(x.p, t.kind) || fit < (canDo(x.p, t.kind) ? 4 : 1)) return;
+    if (!mayT(x.p, t) || fit < (canDo(x.p, t.kind) && !t.db ? 4 : 1)) return;
     const w = rate(s, x.p, fit) * x.share * f * debtF * Math.max(0, r.gauss(1, 0.2));
     t.who.push(x.p.id);
     assigned.add(x.p);

@@ -9,7 +9,7 @@ import type { GameState, Opening } from "./types";
 import { dateStr, feed, fmt$, isSolo, rng, uid, year } from "./core";
 import { BIG_CLIENTS, CLIENTS } from "./data/gigs";
 import { localFirms } from "./localNames";
-import { BAND, JOB_NEED, NAMES, SKILLS, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
+import { BAND, JOB_NEED, NAMES, TRACK_SKILLS, trackSkill, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
 import { core } from "./people";
 import { demand } from "./macro";
 import { salaryStr, payday, personal } from "./life";
@@ -47,7 +47,8 @@ export function careerTick(s: GameState) {
  * level in that skill ± 1. With no experience (skill under the Junior bar) most openings are internships. */
 export function trackOdds(s: GameState): number[] {
   const me = s.people.find((p) => p.founder)!,
-    w = me.sk.map((v) => (v + 5) ** 2),
+    // [#131] specialist families only once you have that skill (skill², no head start), SRE jobs from 2003
+    w = [...me.sk.map((v) => (v + 5) ** 2), ...[4, 5, 6].map((k) => (k === 4 && year(s) < 2003 ? 0 : trackSkill(me, k) ** 2))],
     t = w.reduce((a, x) => a + x, 0);
   return w.map((x) => x / t);
 }
@@ -75,11 +76,12 @@ function opening(s: GameState): Opening | null {
   const odds = trackOdds(s);
   let u = r.next(),
     track = 0;
-  while (track < 3 && u > odds[track]) {
+  while (track < odds.length - 1 && u > odds[track]) {
     u -= odds[track];
     track++;
   }
-  const raw = clamp(Math.round(r.gauss(levelIn(me.sk[track]), 0.6)), -1, 4),
+  while (track > 0 && !odds[track]) track--;
+  const raw = clamp(Math.round(r.gauss(levelIn(trackSkill(me, track)), 0.6)), -1, 4),
     intern = raw < 0,
     lvl = Math.max(0, raw);
   // happy clients you've freelanced for post openings too, and think of you first
@@ -162,7 +164,7 @@ function opening(s: GameState): Opening | null {
 /** [M50] Interview success: logistic in (your skill − the level's bar), plus reputation and, for past clients, what they know of your work. */
 const mySkill = (s: GameState, track?: number) => {
   const me = s.people.find((p) => p.founder)!;
-  return track == null ? core(me) : me.sk[track];
+  return track == null ? core(me) : trackSkill(me, track);
 };
 /** Referral bonus (in skill points) from a client who knows your work: satisfaction above 50, plus up to three jobs together. */
 export const knowsYou = (s: GameState, company: string) => {
@@ -253,7 +255,7 @@ export function nextStep(s: GameState) {
     to,
     need: JOB_NEED[Math.min(5, to)],
     have: mySkill(s, track),
-    skill: SKILLS[track],
+    skill: TRACK_SKILLS[track],
     title: jobTitle(track, to, false, year(s)),
     top: !e.intern && lvl >= 5,
   };

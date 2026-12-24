@@ -16,10 +16,10 @@ import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } 
 // Hiring: job posts attract applicants (Poisson), interviews reveal skill, offers are accepted
 import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
-import { careStart, relStart, secStart, craftOf, postTitle, logCareer, titleOf } from "./people";
+import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, titleOf } from "./people";
 import { deskNeed, desksUsedAll, seatFor, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk } from "./types";
-import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName } from "./data/people";
+import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { clamp } from "./models";
@@ -484,7 +484,7 @@ export function inboundTick(s: GameState) {
   const lam = inboundLambda(s);
   for (const intern of [false, true]) {
     if (!r.chance(intern ? lam.intern : lam.job)) continue;
-    const role = intern ? r.pick(INTERN_ROLES) : r.pick(ROLE_OPTIONS).id;
+    const role = intern ? r.pick(INTERN_ROLES) : r.pick(rolesIn(ROLE_OPTIONS, year(s))).id;
     const lvl = intern ? 0 : Math.min(4, r.poisson(1.2));
     const a = genApp(s, { id: "", role, lvl, sal: 0, remote: "hybrid", lang: "", chan: "board", team: "", posted: s.day, apps: [] });
     if (intern) {
@@ -611,6 +611,7 @@ export function makePerson(
     care: careStart(role, levelFor(core(a)), a.sk[3]),
     rel: relStart(role, levelFor(core(a)), a.sk[2]),
     sec: secStart(role, levelFor(core(a)), a.sk[0], a.sk[2]),
+    db: dbStart(role, levelFor(core(a)), a.sk[0], a.sk[2]),
     rec: {},
     recSince: s.day,
     workDays: 0,

@@ -1,3 +1,4 @@
+import { rolesIn } from "../../engine/data/people";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
@@ -370,7 +371,7 @@ function Markets({ s }: { s: GameState }) {
   const pts = [...h.filter((e) => e.d >= from).map((e) => e.d), s.day];
   const fut = Array.from({ length: 13 }, (_, i) => i);
   const ago = (cc: string) => (s.day > 365 && h.length ? marketRole(s, { cc }, role, lvl, s.day - 365, true) : null);
-  const roles = ROLE_OPTIONS;
+  const roles = rolesIn(ROLE_OPTIONS, year(s));
   const [all, setAll] = useState(false);
   const tableCcs = (all ? WAGE_COUNTRIES : [...new Set([...mine, ...shown])])
     .slice()
@@ -822,7 +823,7 @@ export function Where({ s }: { s: GameState }) {
         <h3>{tr("Monthly cost of a {{v0}} {{v1}}", { v0: LV[lvl].toLowerCase(), v1: roleOf(role as never).l.toLowerCase() })}</h3>
         <div className="row" style={{ gap: 6 }}>
           <select aria-label={tr("Role")} value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>
-            {ROLE_OPTIONS.map((r) => (
+            {rolesIn(ROLE_OPTIONS, year(s)).map((r) => (
               <option key={r.id} value={r.id}>
                 {r.l}
               </option>

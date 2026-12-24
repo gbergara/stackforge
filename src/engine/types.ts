@@ -23,6 +23,8 @@ export type RoleId =
   | "pm"
   | "coo"
   | "security"
+  | "sre"
+  | "dba"
   | "ceo"
   | "founder";
 
@@ -191,6 +193,8 @@ export interface Person {
   rel?: number;
   /** [#130] security skill, 0–100: learned by doing security work */
   sec?: number;
+  /** [#131] database skill, 0–100: the pace of database work */
+  db?: number;
   /** work record since the last promotion: output by kind of work, plus counters */
   rec: Record<string, number>;
   recSince: number;
@@ -244,6 +248,8 @@ export interface Task {
   total: number;
   done: number;
   who: string[];
+  /** [#131] database work (moving the database): done at each person's database skill */
+  db?: boolean;
 }
 
 export interface Feature {

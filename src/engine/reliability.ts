@@ -80,12 +80,15 @@ export function reliabilityDay(s: GameState, p: Product): number {
   }
   if (p.outageDays > 0) p.outageDays--;
   if (!r.chance(failRate(s, p))) return 0;
-  const h = Math.min(72, Math.max(0.1, r.lognormal(mttrMedian(p), 0.8)));
+  let h = Math.min(72, Math.max(0.1, r.lognormal(mttrMedian(p), 0.8)));
   const cause = r.pick(
     p.debt > 40
       ? ["a database overload", "a bad deploy", "a memory leak in old code", "a full disk"]
       : ["a bad deploy", "a traffic spike", "the hosting provider", "an expired certificate", "a database overload"],
   );
+  // [#131] fixing a database overload is database work: it goes at the best database skill on the rota, against the
+  // typical engineer's (rate [M25]: 0.3 + skill/100); a DBA fixes it up to about three times faster, never slower
+  if (cause === "a database overload") h = Math.max(0.1, h * dbFix(s, p));
   const inc: Incident = { d: s.day, h: +h.toFixed(1), users: Math.round(p.users), cause };
   (p.incidents ??= []).push(inc);
   if (p.incidents.length > 80) p.incidents.shift();
@@ -274,6 +277,11 @@ export function ebPolicyDay(s: GameState, p: Product) {
  *  probability 128/168 (deterministic draw per product and day, no game RNG). */
 export const OFF_HOURS = 128 / 168;
 /** The ops people on call for a product: those keeping it running (in its team, or a Platform team covering it). */
+/** [#131] how much of a database outage's usual length is left, given the best database skill on call */
+export function dbFix(s: GameState, p: Product) {
+  const best = Math.max(0, ...rota(s, p).map((x) => x.db ?? 0));
+  return Math.min(1, (0.3 + 0.15) / (0.3 + best / 100));
+}
 export function rota(s: GameState, p: Product): Person[] {
   return s.people
     .filter((x) =>

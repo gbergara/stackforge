@@ -26,6 +26,8 @@ export interface Role {
   w: [number, number, number, number];
   tasks: TaskKind[];
   verb: string;
+  /** [#131] first year the job exists (default: always) */
+  from?: number;
 }
 // w: which skills [code, design, ops, sales] this role is hired for. tasks: delivery tasks this role can take.
 export const ROLES: Role[] = [
@@ -61,7 +63,21 @@ export const ROLES: Role[] = [
   { id: "pm", l: "Product manager", d: "product", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Testing what users want" },
   { id: "coo", l: "Chief operating officer (COO)", d: "exec", w: [0, 0, 0.6, 0.4], tasks: [], verb: "Running operations" },
   { id: "security", l: "Security engineer", d: "security", w: [0.5, 0, 0.5, 0], tasks: [], verb: "Securing the products" },
+  // [#131] SRE: the job Google named in 2003 (Treynor; Beyer et al. 2016). DBA: database administrator, renamed database
+  // reliability engineer in the 2010s (Campbell & Majors 2017).
+  {
+    id: "sre",
+    l: "Site reliability engineer",
+    d: "ops",
+    w: [0.4, 0, 0.6, 0],
+    tasks: ["Ops", "Run", "Refactor"],
+    verb: "Keeping products up",
+    from: 2003,
+  },
+  { id: "dba", l: "Database administrator (DBA)", d: "ops", w: [0.3, 0, 0.7, 0], tasks: ["Ops", "Run"], verb: "Running the databases" },
 ];
+/** [#131] the jobs that exist in a year */
+export const rolesIn = <T extends { from?: number }>(rs: T[], y: number) => rs.filter((r) => !r.from || y >= r.from);
 export const roleOf = (id: RoleId) => ROLES.find((r) => r.id === id)!;
 
 /** Skill weights of each task kind over [code, design, ops, sales]. */
@@ -99,7 +115,16 @@ export const TENURE = [180, 365, 540, 730, 1095];
 export const JOB_NEED = [15, 40, 60, 80, 90, 97];
 /** Job families by your strongest skills: Code, Design, Ops, Sales. Titles by level, with names of the time. */
 export function jobTitle(track: number, lvl: number, intern: boolean, yr: number): string {
-  if (intern) return ["Intern developer", "Design intern", "IT support intern", "Sales intern"][track];
+  if (intern)
+    return [
+      "Intern developer",
+      "Design intern",
+      "IT support intern",
+      "Sales intern",
+      "IT support intern",
+      "Security intern",
+      "Database intern",
+    ][track];
   const T = [
     [
       "Junior web developer",
@@ -126,6 +151,17 @@ export function jobTitle(track: number, lvl: number, intern: boolean, yr: number
       "CTO",
     ],
     ["Sales assistant", "Account executive", "Senior account manager", "Sales lead", "Sales director", "VP of sales"],
+    // [#131] jobs by the three specialist skills: reliability, security, databases
+    ["Operations engineer", "Site reliability engineer", "Senior SRE", "Staff SRE", "SRE manager", "Head of reliability"],
+    ["Security analyst", "Security engineer", "Senior security engineer", "Security architect", "Security manager", "CISO"],
+    [
+      "Junior DBA",
+      yr >= 2016 ? "Database reliability engineer" : "Database administrator",
+      yr >= 2016 ? "Senior database reliability engineer" : "Senior DBA",
+      "Lead DBA",
+      "Head of data platform",
+      "Director of data infrastructure",
+    ],
   ];
   return T[track][Math.min(5, lvl)];
 }
@@ -147,7 +183,9 @@ export function jobStack(track: number, yr: number): [string[], string[]] {
             ["SQL", "HTML/CSS", "Linux", "Cloud VMs"],
           ];
   if (track === 1) return [["HTML/CSS"], yr < 2010 ? ["ActionScript", "JavaScript"] : ["JavaScript"]];
-  if (track === 2) return [["Linux"], yr >= 2008 ? ["SQL", "Cloud VMs"] : ["SQL", "Perl"]];
+  if (track === 2 || track === 4) return [["Linux"], yr >= 2008 ? ["SQL", "Cloud VMs"] : ["SQL", "Perl"]];
+  if (track === 5) return [["Linux"], ["SQL"]];
+  if (track === 6) return [yr >= 2012 ? ["PostgreSQL", "MySQL", "Oracle", "MongoDB"] : ["Oracle", "MySQL", "PostgreSQL"], ["SQL", "Linux"]];
   return [[], []];
 }
 /** What a day job trains, by family (Code, Design, Ops, Sales). */
@@ -164,6 +202,9 @@ export function jobTech(track: number, yr: number, company: string): string | nu
     ["HTML/CSS"],
     ["Linux"],
     [],
+    ["Linux"],
+    ["Linux"],
+    yr < 2012 ? ["Oracle", "MySQL"] : ["PostgreSQL", "MySQL", "Oracle"],
   ][track];
   return opts.length ? opts[h % opts.length] : null;
 }
@@ -172,7 +213,15 @@ export const JOB_W: [number, number, number, number][] = [
   [0.1, 0.85, 0, 0.1],
   [0.15, 0, 0.85, 0.05],
   [0, 0.1, 0, 0.9],
+  [0.3, 0, 0.7, 0],
+  [0.5, 0, 0.5, 0],
+  [0.3, 0, 0.7, 0],
 ];
+/** [#131] the skill each job family is judged on: the four core skills, then reliability, security, database */
+export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Database"] as const;
+/** [#131] a person's level in a family's skill */
+export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: number }, track: number) =>
+  track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
 export const marketPay = (lvl: number, yr: number) => Math.round((950 * BAND[lvl] * Math.pow(1.018, yr - 1998)) / 50) * 50;
 /** What the company pays on top of gross salaries: Spanish employer social security, ≈30% (contingencias comunes 23.6%, desempleo 5.5%, FOGASA, formación). */
 export const EMPLOYER_SS = 0.3;
@@ -397,4 +446,6 @@ export const SIDE: Partial<Record<string, Partial<Record<TaskKind, number>>>> = 
   mobile: { QA: 0.6, Backend: 0.5, Ops: 0.4 },
   ops: { Backend: 0.5, QA: 0.5, Bugfix: 0.6 },
   qa: { Backend: 0.4, Frontend: 0.4, Ops: 0.5 },
+  dba: { Backend: 0.8, Bugfix: 0.6 },
+  sre: { Backend: 0.5, Bugfix: 0.6, QA: 0.5 },
 };

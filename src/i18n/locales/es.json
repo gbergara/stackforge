@@ -5987,5 +5987,14 @@
  "The least secure product is at {{v0}}%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).": "El producto menos seguro está al {{v0}}%. Una seguridad madura hace una brecha un 40% más barata y 108 días más corta (IBM 2023).",
  "Hire a security engineer": "Contratar a un ingeniero de seguridad",
  "They secure the products of the team they join; a team with the Security duty covers every product.": "Protege los productos del equipo al que se une; un equipo con la función de Seguridad cubre todos los productos.",
- "Security work on every product it covers: cheaper, shorter breaches": "Trabajo de seguridad en todos los productos que cubre: brechas más baratas y más cortas"
+ "Security work on every product it covers: cheaper, shorter breaches": "Trabajo de seguridad en todos los productos que cubre: brechas más baratas y más cortas",
+ "Database: the pace of database work (moving a database, database outages); grows by doing it": "Bases de datos: el ritmo del trabajo con bases de datos (migrar una base de datos, caídas de la base de datos); crece haciéndolo",
+ "Engineering for reliability on their products: fewer releases that break things, and on call like ops": "Ingeniería de fiabilidad en sus productos: menos versiones que rompen cosas, y guardias como operaciones",
+ "Hired with a high reliability skill; the job exists from 2003 (Google)": "Se contrata con una habilidad de fiabilidad alta; el puesto existe desde 2003 (Google)",
+ "Change failure rate, outages and how long they last": "La tasa de cambios fallidos, las caídas y cuánto duran",
+ "Outages cost you users, or the error budget keeps running out": "Las caídas te cuestan usuarios, o el presupuesto de errores se agota una y otra vez",
+ "Database work at the pace of their database skill, far faster than developers: moving a database, database outages": "Trabajo con bases de datos al ritmo de su habilidad de bases de datos, mucho más rápido que los desarrolladores: migrar una base de datos, caídas de la base de datos",
+ "Takes ordinary backend tasks at 80% pace and learns coding by doing them; on call like ops": "Hace tareas normales de backend al 80% de ritmo y aprende a programar haciéndolas; guardias como operaciones",
+ "How fast a database move goes, and how long a database overload keeps a product down": "Lo rápido que va una migración de base de datos y cuánto tiempo deja caído un producto una sobrecarga de la base de datos",
+ "You are moving a database, or database overloads take your products down": "Estás migrando una base de datos, o las sobrecargas de la base de datos tiran tus productos"
 }

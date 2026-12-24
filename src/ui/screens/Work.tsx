@@ -1,3 +1,4 @@
+import { TRACK_SKILLS } from "../../engine/data/people";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
 import { dateLoc } from "../../engine/core";
@@ -951,7 +952,7 @@ export function JobsForYou({ s }: { s: GameState }) {
                         })}
                       </div>
                     ) : null}
-                    <div className="dim tiny">bar: {o.intern ? tr("none, they train you") : `${SKILLS[o.track ?? 0]} ${o.need}`}</div>
+                    <div className="dim tiny">bar: {o.intern ? tr("none, they train you") : `${TRACK_SKILLS[o.track ?? 0]} ${o.need}`}</div>
                   </td>
                   <td className="r num">
                     {fmt$(o.salary * 12)}
