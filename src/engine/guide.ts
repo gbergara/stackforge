@@ -47,7 +47,7 @@ export function firstSteps(s: GameState) {
     },
     {
       id: "gig",
-      done: s.gigsDone > 0,
+      done: s.gigsDone > 0 || !!s.pastCos?.some((c) => (c.gigsDone ?? 0) > 0),
       title: tr("Deliver your first gig"),
       detail: active
         ? tr("Watch the deadline and let your team finish the work. Delivery counts even before payment arrives.")

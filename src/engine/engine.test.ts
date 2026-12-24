@@ -8,6 +8,8 @@ import { makePerson } from "./hiring";
 import { createProduct, launch } from "./products";
 import { contractsTick, makeOffer } from "./contracts";
 import { windUp } from "./insolvency";
+import { breachCost } from "./privacy";
+import { startMigration } from "./migration";
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
@@ -180,7 +182,8 @@ describe("fix 4: any team can do client work", () => {
     expect(workers.has("me")).toBe(false);
     days(s, 400);
     expect(s.contracts.length).toBe(0);
-    expect(s.gigHist.some((h) => h.team === "Agency")).toBe(true);
+    // [#169] if the company was wound up meanwhile, its job history went to its archive record
+    expect([...s.gigHist, ...(s.pastCos ?? []).flatMap((c) => c.gigHist ?? [])].some((h) => h.team === "Agency")).toBe(true);
   });
 });
 
@@ -243,6 +246,60 @@ describe("bot findings, seed 5", () => {
     expect(s.contracts.includes(c)).toBe(false);
     expect(cl.cancelled).toBe(1);
     expect(cl.late).toBe(0);
+  });
+  it("[#169] a new company after a liquidation starts with its own statements, job counts and client tallies", () => {
+    const s = newGame98(11);
+    company(s);
+    s.rep = 30;
+    const o = makeOffer(s, "project")!;
+    o.need = 0;
+    s.offers.push(o);
+    act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 });
+    const c = s.contracts[0];
+    s.day = c.start + c.dl + Math.max(10, c.dl * 0.5) + 1;
+    contractsTick(s);
+    const cl = s.clients[c.client];
+    expect(cl.paid).toBeGreaterThanOrEqual(c.paidDep); // [#170] the deposit kept counts toward what they paid
+    s.monthly.push({ label: "Jan 1998", rev: 100, cost: 50, books: { rev: {}, exp: {} } } as never);
+    s.gigsDone = 3;
+    windUp(s);
+    const past = s.pastCos!.at(-1)!;
+    expect(past.monthly?.length).toBe(1);
+    expect(past.gigsDone).toBe(3);
+    expect(past.clientWork?.cancelled).toBe(1);
+    expect(s.monthly).toEqual([]);
+    expect(s.gigsDone).toBe(0);
+    expect(s.clients[c.client].cancelled).toBe(0);
+    expect(s.clients[c.client].sat).toBe(cl.sat); // they still remember you
+  });
+  it("[#171] a migration's QA waits for the rebuild it tests", () => {
+    const s = newGame98(11);
+    company(s);
+    hire(s, "qa", "t0", [10, 10, 10, 80]);
+    const p = createProduct(s, {
+      name: "Shop",
+      cat: "website",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: [],
+    });
+    p.stage = "live";
+    s.teams[0].alloc = [{ target: { kind: "product", id: p.id }, share: 1 } as never];
+    for (const x of s.people) if (x.founder) s.teams[0].members = s.teams[0].members.filter((m) => m !== x.id);
+    const opt = ["oracle", "postgres", "mssql"].find((v) => startMigration(s, p.id, "db", v) === "" || p.mig);
+    expect(opt && p.mig).toBeTruthy();
+    for (let i = 0; i < 60 && p.mig; i++) {
+      const main = p.mig.tasks.find((t) => t.kind !== "QA")!,
+        qa = p.mig.tasks.find((t) => t.kind === "QA")!;
+      if (main.done < main.total) expect(qa.done).toBe(0); // nothing to test until the rebuild is done
+      days(s, 1);
+    }
+  });
+  it("[#172] a breach's cost grows slower than its size (Verizon DBIR 2015)", () => {
+    const y = 2015,
+      k = (r: number) => breachCost(r, y) * (breachCost(100, y) > 0 ? 1 : 0);
+    expect(Math.round((k(1000) / k(100)) * 100) / 100).toBeCloseTo(2.65, 1);
+    expect(k(100_000) / 100_000).toBeLessThan(k(1000) / 1000);
   });
   it("a liquidated company's products keep what they earned on record", () => {
     const s = newGame98(11);

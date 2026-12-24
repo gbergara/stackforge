@@ -129,8 +129,27 @@ export function windUp(s: GameState): string {
       products: s.products.length,
       debt: Math.round(debt),
       form: c.form,
+      // [#169] the company's own history goes with it: the next company starts with clean statements and job counts
+      monthly: s.monthly,
+      gigHist: s.gigHist,
+      gigsDone: s.gigsDone,
+      clientWork: Object.values(s.clients).reduce(
+        (a, k) => ({
+          paid: a.paid + k.paid,
+          gigs: a.gigs + k.gigs,
+          onTime: a.onTime + k.onTime,
+          late: a.late + k.late,
+          cancelled: a.cancelled + (k.cancelled ?? 0),
+        }),
+        { paid: 0, gigs: 0, onTime: 0, late: 0, cancelled: 0 },
+      ),
     },
   ];
+  s.monthly = [];
+  s.gigHist = [];
+  s.gigsDone = 0;
+  // clients remember you (satisfaction, when you last worked together), but the tallies belong to the old company
+  for (const k of Object.values(s.clients)) Object.assign(k, { gigs: 0, paid: 0, days: 0, onTime: 0, late: 0, cancelled: 0, latePay: 0 });
   s.products = [];
   s.offices = [];
   s.hq = "";

@@ -116,10 +116,13 @@ describe("invariants over long autoplayed games", () => {
         const cash0 = s.cash,
           f0 = flow(s.books),
           m0 = s.monthly.length,
-          last0 = s.monthly[s.monthly.length - 1];
+          last0 = s.monthly[s.monthly.length - 1],
+          pc0 = s.pastCos?.length ?? 0;
         tick(s);
-        const closed = s.monthly.length !== m0 || s.monthly[s.monthly.length - 1] !== last0;
-        const moved = closed ? flow(s.monthly[s.monthly.length - 1].books) - f0 + flow(s.books) : flow(s.books) - f0;
+        // [#169] a wind-up moves the company's months to its archive record
+        const ms = (s.pastCos?.length ?? 0) !== pc0 ? (s.pastCos!.at(-1)!.monthly ?? []) : s.monthly;
+        const closed = ms.length !== m0 || ms[ms.length - 1] !== last0;
+        const moved = closed && ms.length ? flow(ms[ms.length - 1].books) - f0 + flow(s.books) : flow(s.books) - f0;
         expect(s.cash - cash0).toBeCloseTo(moved, 4);
         for (const p of s.people) {
           expect(Number.isFinite(p.morale) && p.morale >= 0 && p.morale <= 100).toBe(true);

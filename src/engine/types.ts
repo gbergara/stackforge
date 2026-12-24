@@ -921,7 +921,20 @@ export interface GameState {
   noPlana: boolean;
   /** [M120] organizations: teams grouped by duty, splitting their work automatically */ orgs?: Org[];
   /** [M120] wages late / insolvency (see insolvency.ts), and companies you closed */ insolv?: import("./insolvency").Insolv;
-  pastCos?: { name: string; founded: number; closed: number; staff: number; products: number; debt: number; form?: string }[];
+  pastCos?: {
+    name: string;
+    founded: number;
+    closed: number;
+    staff: number;
+    products: number;
+    debt: number;
+    form?: string;
+    /** [#169] its monthly statements, client jobs and totals, kept apart from the next company's */
+    monthly?: GameState["monthly"];
+    gigHist?: GameState["gigHist"];
+    gigsDone?: number;
+    clientWork?: { paid: number; gigs: number; onTime: number; late: number; cancelled: number };
+  }[];
   /** [M120] the titles you held in your own company, for your CV */ myRoles?: { day: number; title: string }[];
   /** [M120] other cities you look at for homes (newest last) */ homeLook?: string[];
   /** [M120] company events (lunches, offsites, parties, all-hands) */ events?: import("./events").CoEvent[];
