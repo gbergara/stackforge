@@ -354,10 +354,21 @@ export function marketDay(s: GameState) {
   }
   stockDay(s, ret[s.stock?.ex ?? "nasdaq"] ?? 0);
 }
-/** What the market should pay per share: enterprise value (ARR × the year's software revenue multiple) plus net cash
- * (cash − loans), the standard bridge from enterprise value to equity value (Damodaran, Investment Valuation). */
+/** [#152] What it costs to keep losing money: the last 12 months' loss, assumed to go on through a five-year explicit
+ * forecast period, discounted at 10% a year (an annuity: L × (1 − 1.1⁻⁵) ÷ 0.1 ≈ 3.79 L). Nothing when profitable. */
+export const LOSS_YEARS = 5,
+  LOSS_RATE = 0.1;
+export function lossDrag(s: GameState) {
+  const yr = s.monthly.slice(-12).reduce((a, x) => a + preTax(x), 0);
+  return yr < 0 ? (-yr * (1 - (1 + LOSS_RATE) ** -LOSS_YEARS)) / LOSS_RATE : 0;
+}
+/** What the market should pay per share: enterprise value (ARR × the year's software revenue multiple, minus the
+ * present value of the losses still to come) plus net cash (cash − loans), the standard bridge from enterprise value to
+ * equity value (Damodaran, Investment Valuation, ch. 2 and 12: discounted cash flow over an explicit forecast period). */
 export const fundamental = (s: GameState) =>
-  s.stock ? Math.max(0.01, (mrr(s) * 12 * multiple(s) + s.cash - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares) : 0;
+  s.stock
+    ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + s.cash - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
+    : 0;
 const BETA = 1.3,
   KAPPA = 2,
   IDIO = 0.35,
@@ -544,8 +555,10 @@ export function offerRoom(s: GameState) {
     shares = Math.max(0, Math.floor(0.2 * (k.shares - used) - used));
   return { shares, cash: Math.round(Math.min(shares * k.price * 0.95, marketCap(s) * 0.25)) };
 }
-/** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. The price settles at the
- * discount (seasoned offerings fall about 3% on announcement: Asquith & Mullins 1986). */
+/** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. Then the price falls with the
+ * size of the issue: seasoned offerings fall about 3% on announcement, more the larger they are (Asquith & Mullins 1986,
+ * for issues averaging about a tenth of the company), here 0.3 × the new shares as a share of those before. */
+export const ISSUE_DROP = 0.3;
 export function offering(s: GameState, amt: number): string {
   const k = s.stock;
   if (!k) return tr("Your company isn't listed.");
@@ -556,8 +569,9 @@ export function offering(s: GameState, amt: number): string {
     n = Math.floor(amt / px);
   k.issued = [...(k.issued ?? []).filter(([d]) => d > s.day - 365), [s.day, n]];
   financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString(numLoc())} new shares at ${fmt$(px)}`);
+  const frac = n / k.shares;
   reshare(s, k.shares + n, "public");
-  k.price = px;
+  k.price = Math.max(0.01, px * (1 - ISSUE_DROP * frac));
   return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: s.cap![0].pct.toFixed(2) });
 }
 export function setDividend(s: GameState, share: number): string {

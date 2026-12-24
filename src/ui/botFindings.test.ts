@@ -7,7 +7,7 @@ import { veteran } from "../engine/state";
 import { createProduct } from "../engine/products";
 import { act } from "../engine/actions";
 import { registerNow } from "../engine/incorporation";
-import { listCompany, offerRoom } from "../engine/market";
+import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market";
 import { outsideControl } from "../engine/board";
 import { sunsetTick } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
@@ -53,6 +53,18 @@ describe("bot findings", () => {
     s.day += 366;
     expect(offerRoom(s).cash).toBeGreaterThan(0);
     expect(renderToStaticMarkup(createElement(Markets, { s }))).toContain("under 20% more shares a year");
+  });
+  it("[#152] the market prices in future losses, and a bigger offering pushes the price further down", () => {
+    const s = listed();
+    const before = fundamental(s);
+    s.monthly = Array.from({ length: 12 }, () => ({ rev: 10_000, cost: 1_000_000 }) as never);
+    expect(lossDrag(s)).toBeCloseTo(990_000 * 12 * 3.79, -5);
+    expect(fundamental(s)).toBeLessThan(before);
+    const p0 = s.stock!.price,
+      room = offerRoom(s).cash;
+    act(s, { t: "offering", amt: room });
+    // 5% discount, then 0.3 × the share of new shares (up to 20%): below 0.95 of the old price
+    expect(s.stock!.price).toBeLessThan(p0 * 0.95 * 0.96);
   });
   it("[#153] coworking desks can't be sublet, and a tenant never pays more than the going rate", () => {
     const s = veteran(newGame(5, "mad"));
