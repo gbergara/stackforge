@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.67.3](https://github.com/gbergara/stackforge/compare/v0.67.2...v0.67.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* **engine:** what an 80-year random game found: listed companies stay corporations, offerings are capped, no coworking sublets, no €0 offers, a board on listing (fixes [#151](https://github.com/gbergara/stackforge/issues/151), fixes [#152](https://github.com/gbergara/stackforge/issues/152), fixes [#153](https://github.com/gbergara/stackforge/issues/153), fixes [#154](https://github.com/gbergara/stackforge/issues/154), fixes [#155](https://github.com/gbergara/stackforge/issues/155)) ([48a49b7](https://github.com/gbergara/stackforge/commit/48a49b7f79eb95a691fd0b7b2f55e532b75a1182))
+* **i18n:** messages read right for one person, desk, step or day (fixes [#157](https://github.com/gbergara/stackforge/issues/157)) ([11f12cb](https://github.com/gbergara/stackforge/commit/11f12cb2a031cca49c68051e6057af0e867e0652))
+* **i18n:** no glued plurals in acquisition messages ('1 people'), and 'You aren't far enough ahead' for the founder; the bot log lists the issues found ([791898f](https://github.com/gbergara/stackforge/commit/791898f69d247c1c5594f61976eeffb8384c86cb))
+
 ## [0.67.2](https://github.com/gbergara/stackforge/compare/v0.67.1...v0.67.2) (2026-12-24)
 
 ### 🐛 Fixes
