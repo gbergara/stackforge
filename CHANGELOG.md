@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.72.0](https://github.com/gbergara/stackforge/compare/v0.71.3...v0.72.0) (2026-12-24)
+
+### ✨ Features
+
+* **life:** Personal shows your name, age and birth year, and the CV your date of birth ([94aaa30](https://github.com/gbergara/stackforge/commit/94aaa3038298bba4cb447eddf2f2dd50e5bc9e1e))
+
 ## [0.71.3](https://github.com/gbergara/stackforge/compare/v0.71.2...v0.71.3) (2026-12-24)
 
 ### 🐛 Fixes
