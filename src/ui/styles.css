@@ -3475,3 +3475,9 @@ details.stmtmonth > summary > b {
 .hints:empty {
   display: none;
 }
+
+/* Personal: your name, age and birth year above your net worth */
+.lfage {
+  font: 600 18px / 1.2 var(--fd);
+  color: var(--ink);
+}

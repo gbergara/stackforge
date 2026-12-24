@@ -1,6 +1,6 @@
 import { homeCc } from "../../engine/data/offices";
 import { FamilyCard } from "../familyCard";
-import { ageOf, isMinor } from "../../engine/age";
+import { ageOf, birthYear, isMinor } from "../../engine/age";
 import { pitNote } from "../../engine/pit";
 import { officeName } from "../../engine/offices";
 import { tr, tx } from "../../i18n";
@@ -153,9 +153,15 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
     <>
       <section className="lfhero">
         <div className="stack" style={{ gap: 6, flex: 1.4 }}>
-          <span className="eyebrow">
-            {tr("Age {{v0}}", { v0: Math.floor(ageOf(s)) })} · {tr("Net worth")}
+          {/* your age, at a glance: name, age and birth year */}
+          <span className="lfage">
+            {tr("{{name}}, {{age}} years old · born {{year}}", {
+              name: s.people.find((p) => p.founder)?.name ?? tr("You"),
+              age: Math.floor(ageOf(s)),
+              year: birthYear(s),
+            })}
           </span>
+          <span className="eyebrow">{tr("Net worth")}</span>
           {isMinor(s) && (
             <span className="small mute">{tr("Under 18: leases, loans, a car and running a company wait until you come of age.")}</span>
           )}

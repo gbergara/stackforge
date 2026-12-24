@@ -13,6 +13,9 @@ export const START_AGE = 17;
 export const ADULT = 18;
 /** Your age in years today. */
 export const ageOf = (s: GameState) => (s.age0 ?? START_AGE) + s.day / 365.25;
+/** [Personal] Your birth date: day 0 minus your age then, in the same 365.25-day years as ageOf, so the two always agree. */
+export const birthDate = (s: GameState) => new Date(new Date(s.start).getTime() - (s.age0 ?? START_AGE) * 365.25 * 864e5);
+export const birthYear = (s: GameState) => birthDate(s).getFullYear();
 export const isMinor = (s: GameState) => ageOf(s) < ADULT;
 export type MinorAct = "lease" | "car" | "loan" | "director";
 /** The reason an adult-only step is closed to you now, or "". */

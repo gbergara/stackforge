@@ -1,3 +1,4 @@
+import { ageOf, birthDate } from "../../engine/age";
 import { TRACK_SKILLS } from "../../engine/data/people";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
@@ -191,6 +192,11 @@ export function CV({ s }: { s: GameState }) {
           </div>
         </div>
         <div style={{ marginLeft: "auto", textAlign: "right" }} className="small">
+          <div className="mute">{tr("Date of birth")}</div>
+          <b className="num">{birthDate(s).toLocaleDateString(dateLoc(), { day: "numeric", month: "long", year: "numeric" })}</b>
+          <div className="mute">{tr("{{age}} years old", { age: Math.floor(ageOf(s)) })}</div>
+        </div>
+        <div style={{ textAlign: "right" }} className="small">
           <div className="mute">{tr("Reputation")}</div>
           <b className="num">{Math.round(s.rep)}</b>
         </div>

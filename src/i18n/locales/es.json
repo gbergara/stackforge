@@ -6222,5 +6222,8 @@
  "1 job": "1 encargo",
  "{{count}} jobs": "{{count}} encargos",
  "giant": "gigante",
- "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.": "Tu trabajo en {{client}} es presencial en {{city}}: tendrías que ir desde {{to}} cada día. Deja antes el trabajo (Personal → Ofertas para ti) o busca uno en remoto, y luego múdate."
+ "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.": "Tu trabajo en {{client}} es presencial en {{city}}: tendrías que ir desde {{to}} cada día. Deja antes el trabajo (Personal → Ofertas para ti) o busca uno en remoto, y luego múdate.",
+ "{{name}}, {{age}} years old · born {{year}}": "{{name}}, {{age}} años · año de nacimiento: {{year}}",
+ "Date of birth": "Fecha de nacimiento",
+ "{{age}} years old": "{{age}} años"
 }
