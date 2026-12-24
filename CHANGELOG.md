@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.60.0](https://github.com/gbergara/stackforge/compare/v0.59.0...v0.60.0) (2026-12-24)
+
+### ✨ Features
+
+* **products:** one tab per job on the product screen (fixes [#128](https://github.com/gbergara/stackforge/issues/128)) ([8e798b2](https://github.com/gbergara/stackforge/commit/8e798b2cfb03623373180d3a5884f76ab2bb3c1e))
+
 ## [0.59.0](https://github.com/gbergara/stackforge/compare/v0.58.0...v0.59.0) (2026-12-24)
 
 ### ✨ Features
