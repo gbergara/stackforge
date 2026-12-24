@@ -828,6 +828,10 @@ export interface GameState {
   savings: number;
   /** [#120] the day you last moved into a home you own */
   movedDay?: number;
+  /** [#118] your other personal accounts: bank, country, balance, statement, this month's daily flows */
+  paccts?: { id: string; bank: string; cc: string; bal: number; tx: GameState["ptx"]; acc?: Record<string, number> }[];
+  /** [#118] which account receives your pay, pays living costs and your home, and each let home's bills (absent: main) */
+  route?: { pay?: string; living?: string; props?: Record<string, string> };
   /** movements in your personal account (latest last) */
   /** [#98] personal account movements; dd: a monthly booking of a bucket (its note is the bucket key) */
   ptx: {
@@ -835,7 +839,7 @@ export interface GameState {
     amt: number;
     note: string;
     dd?: 1 /** [#113] a home's line: note is the home */;
-    k?: "rent" | "pcost" | "pmort" | "ptax";
+    k?: "rent" | "pcost" | "pmort" | "ptax" | "xto" | "xfrom" | "xfee";
   }[];
   /** [#98] this month's small flows, booked on the 1st; the day the statement started; rounding carried */
   stmtAcc?: Record<string, number>;

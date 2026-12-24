@@ -187,6 +187,9 @@ export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd" | "k">): strin
   if (e.k === "pcost") return tr("Direct debit: fees, property tax, upkeep · {{home}}", { home: e.note });
   if (e.k === "pmort") return tr("Direct debit: mortgage · {{home}}", { home: e.note });
   if (e.k === "ptax") return tr("Tax on the rent · {{home}}", { home: e.note });
+  if (e.k === "xto") return tr("Transfer to {{n}}", { n: e.note }); // [#118]
+  if (e.k === "xfrom") return tr("Transfer from {{n}}", { n: e.note });
+  if (e.k === "xfee") return tr("{{n}}: transfer fee", { n: e.note });
   if (!e.dd) return tr(e.note);
   const [k, name] = e.note.split("|");
   const own = s.home.own;

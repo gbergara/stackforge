@@ -121,6 +121,7 @@ import {
 import { askExtension } from "./extensions";
 import { personal } from "./life";
 import { buyToLet, sellLet, letProp, stopLetting, payPropLoan, endLeaseEarly } from "./property";
+import { closeAcct, openAcct, setRoute, transfer } from "./accounts";
 import { COLORS } from "./products";
 
 export type Action =
@@ -336,6 +337,10 @@ export type Action =
   | { t: "stopLetting"; id: string }
   | { t: "payPropLoan"; id: string; amt?: number; mode?: "pay" | "term" }
   | { t: "endLeaseEarly"; id: string }
+  | { t: "openAcct"; bank: string; cc?: string }
+  | { t: "closeAcct"; id: string }
+  | { t: "transfer"; from: string; to: string; amt: number }
+  | { t: "setRoute"; what: string; id: string }
   | { t: "moveIntoProp"; id: string }
   | { t: "sellLet"; id: string }
   | { t: "applyJob"; id: string }
@@ -376,6 +381,10 @@ const PERSONAL = new Set<Action["t"]>([
   "stopLetting",
   "payPropLoan",
   "endLeaseEarly",
+  "openAcct",
+  "closeAcct",
+  "transfer",
+  "setRoute",
   "moveIntoProp",
   "moveHome",
   "applyResidence",
@@ -1228,6 +1237,14 @@ function run(s: GameState, a: Action): string {
       return stopLetting(s, a.id);
     case "endLeaseEarly":
       return endLeaseEarly(s, a.id);
+    case "openAcct": // [#118]
+      return openAcct(s, a.bank, a.cc);
+    case "closeAcct":
+      return closeAcct(s, a.id);
+    case "transfer":
+      return transfer(s, a.from, a.to, a.amt);
+    case "setRoute":
+      return setRoute(s, a.what, a.id);
     case "payPropLoan":
       return payPropLoan(s, a.id, a.amt, a.mode);
     case "moveIntoProp":

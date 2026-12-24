@@ -1,3 +1,4 @@
+import { acctMonth } from "./accounts";
 import { feedMsg } from "../i18n/messages";
 // [M146] Your banks (fixes #15): one for your personal account and one for the business account, each with its own
 // fees, overdraft rate and online banking; mergers and renames move your accounts by themselves (BBV + Argentaria →
@@ -103,6 +104,7 @@ export function bankTick(s: GameState) {
     pf = bankFee(s, p, false);
   if (pf > 0) personal(s, -pf, `${p.n}: account fee`);
   abroadMonth(s, personal); // [#106]
+  acctMonth(s); // [#118]
   if (!s.company || !s.bank) return;
   // Finance runs the banking: the cheapest business account (fee, then overdraft rate) unless you chose one yourself
   if (financeRuns(s) && s.bfin !== false) {

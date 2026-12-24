@@ -5,6 +5,7 @@ import { usedPCs } from "../src/engine/gear";
 import { hasEntity, workCountry } from "../src/engine/ledger";
 import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
+import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
@@ -346,6 +347,24 @@ for (const seed of seeds) {
       () => {
         const p = pick(s.people.filter((x) => !x.founder));
         if (p && s.people.length > 9 && rnd() < 0.3) act(s, { t: "letGo", id: p.id });
+      },
+      () => {
+        // [#118] other accounts: open, transfer, choose what they pay, close
+        const ac = s.paccts ?? [],
+          ids = ["main", ...ac.map((x) => x.id)],
+          r = rnd();
+        if (r < 0.25) {
+          const c = pick(openable(s));
+          const b = c && pick(c.banks);
+          if (c && b) act(s, { t: "openAcct", bank: b.id, cc: c.cc });
+        } else if (r < 0.6 && ac.length) act(s, { t: "transfer", from: pick(ids)!, to: pick(ids)!, amt: Math.round(rnd() * 3000) });
+        else if (r < 0.9 && ac.length)
+          act(s, {
+            t: "setRoute",
+            what: pick(["pay", "living", ...((s.props ?? []) as { id: string }[]).map((p) => p.id)])!,
+            id: pick(ids)!,
+          });
+        else if (ac.length) act(s, { t: "closeAcct", id: pick(ac)!.id });
       },
       () => {
         const pr = pick((s.props ?? []) as { id: string }[]);

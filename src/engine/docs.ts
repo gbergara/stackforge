@@ -1246,6 +1246,19 @@ export const DOCS: Doc[] = [
     ref: "European Commission (2018), impact assessment for Regulation (EU) 2019/518 on cross-border payments and currency conversion charges (bank markups typically 1–3%); Regulation (EC) 2560/2001 (cross-border euro payments at domestic prices).",
   },
   {
+    id: "accounts",
+    grp: "Life",
+    name: "More than one personal account",
+    drives: "Extra accounts, transfers between them, and which account pays what (#118)",
+    f: "up to 3 more accounts, at banks where you live, where you own a home, or in your own country; each with its own monthly fee\nwhat each pays: your pay, living costs and your home, each let home's rent and bills; a debit it can't cover comes from the main account\ntransfer cost = conversion (2% if the currencies differ; none from a neobank) + cross-border charge (€24 between countries; none for euro transfers from 1 July 2003, or from a neobank)\nliving costs paid from an account in the local currency pay no conversion markup",
+    p: [],
+    ref: "European Commission (2001), survey of cross-border credit transfer charges (average ≈ €24 on a €100 transfer); Regulation (EC) 2560/2001, art. 3(2) (euro credit transfers within the EU at domestic prices from 1 July 2003); European Commission (2018), impact assessment for Regulation (EU) 2019/518 (conversion markups 1–3%).",
+    links: [
+      ["Regulation (EC) 2560/2001", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32001R2560"],
+      ["Regulation (EU) 2019/518", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32019R0518"],
+    ],
+  },
+  {
     id: "selfemp",
     grp: "Company",
     name: "Self-employed contributions by country",

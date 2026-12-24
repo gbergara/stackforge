@@ -1,3 +1,4 @@
+import { acctTx, routed } from "./accounts";
 import { feedMsg } from "../i18n/messages";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
@@ -306,8 +307,13 @@ export function propertyTick(s: GameState) {
         ["ptax", -m.tax],
       ] as const)
         if (v) {
-          s.savings += v;
-          pushPtx(s, { day: s.day, amt: v, note: home, k });
+          // [#118] the account you chose for this home, unless it can't cover a charge
+          const A = routed(s, p.id);
+          if (A && (v > 0 || A.bal >= -v)) acctTx(s, A, v, home, k);
+          else {
+            s.savings += v;
+            pushPtx(s, { day: s.day, amt: v, note: home, k });
+          }
         }
     }
   }

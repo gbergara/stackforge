@@ -20,6 +20,8 @@ import { openDeep, useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
 import { BankHead, BankProducts, OtherLenders, Statement } from "../bankAccount";
+import { AccountsCard } from "../accountsCard";
+import { extraBalance } from "../../engine/accounts";
 import { JobPage } from "../jobPage";
 import { hostingOf } from "../../engine/ledger";
 import { useState, type ReactNode } from "react";
@@ -79,7 +81,7 @@ export function Life({ s }: Props) {
     "overview",
   );
   const tab = raw === "home" || raw === "prop" ? "homes" : raw; // old links
-  const worth = s.savings + homeEquity(s) + carValue(s) + propEquity(s);
+  const worth = s.savings + extraBalance(s) + homeEquity(s) + carValue(s) + propEquity(s);
   const mine = lets(s);
   return (
     <>
@@ -138,7 +140,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
       1,
       parts.reduce((a, x) => a + x[1], 0),
     ),
-    worth = s.savings + homeEquity(s) + carValue(s) + propEquity(s);
+    worth = s.savings + extraBalance(s) + homeEquity(s) + carValue(s) + propEquity(s);
   const rents = lets(s).reduce((a, p) => a + propMonth(s, p).net, 0),
     net = income(s) - outgoings(s) + rents;
   const cur = HOMES.find((h) => h.id === s.home.id)!,
@@ -498,6 +500,7 @@ function Account({ s }: { s: GameState }) {
         </p>
       </section>
       <BankProducts s={s} />
+      <AccountsCard s={s} />
       <OtherLenders s={s} />
       <Statement s={s} />
     </>

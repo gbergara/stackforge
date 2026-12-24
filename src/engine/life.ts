@@ -1,3 +1,4 @@
+import { acctFlow, acctTx, routed } from "./accounts";
 import { netMonthly, personalTax } from "./pit";
 import { feedMsg } from "../i18n/messages";
 import { lenderFor, lenderOf, odRate } from "./banks";
@@ -189,7 +190,10 @@ export function payday(s: GameState, final = false) {
     hp = Math.round((unused * netPay(e.salary, s)) / 22);
   const v = Math.round(e.accrued!) + hp;
   e.accrued = 0;
-  personal(s, v, final ? `Final pay from ${e.client}${unused ? ` (incl. ${unused} unused holiday days)` : ""}` : `Salary from ${e.client}`);
+  const note = final ? `Final pay from ${e.client}${unused ? ` (incl. ${unused} unused holiday days)` : ""}` : `Salary from ${e.client}`,
+    P = routed(s, "pay"); // [#118]
+  if (P) acctTx(s, P, v, note);
+  else personal(s, v, note);
 }
 /** Saves from a short-lived version could own a shared flat: its two flatmates still pay you. */
 export const lodgers = (s: GameState) => (s.home.own && s.home.id === "room" ? 2 * rentOf(s, "room") : 0);
@@ -220,12 +224,22 @@ export function lifeTick(s: GameState) {
   // your pay from the business is a daily transfer; a job's salary builds up until payday
   // [#98] each flow into its statement bucket
   const pay = s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) * day : (s.today.drawn ?? 0);
-  s.savings += pay - outgoings(s) * day;
-  if (s.company) stmtAdd(s, "pay", pay);
-  stmtAdd(s, "living", -dailyLiving(s) * day);
-  stmtAdd(s, "utilities", -utilities(s) * day);
-  stmtAdd(s, "housing", -housingCost(s) * day);
-  stmtAdd(s, "car", -carCost(s) * day);
+  // [#118] your pay into the account you chose; living costs from the account you chose, while it can cover them
+  const P = s.company ? routed(s, "pay") : undefined,
+    out = outgoings(s) * day,
+    L = routed(s, "living"),
+    paid = L && L.bal >= out ? L : undefined;
+  s.savings += (P ? 0 : pay) - (paid ? 0 : out);
+  if (P) acctFlow(P, "pay", pay);
+  else if (s.company) stmtAdd(s, "pay", pay);
+  for (const [k, v] of [
+    ["living", dailyLiving(s)],
+    ["utilities", utilities(s)],
+    ["housing", housingCost(s)],
+    ["car", carCost(s)],
+  ] as const)
+    if (paid) acctFlow(paid, k, -v * day);
+    else stmtAdd(s, k, -v * day);
   // payday on the 1st for the month before; each day of the month earns salary / days in that month
   if (dateOf(s).getDate() === 1) payday(s);
   // [M129] an overdrawn personal account is revolving credit: daily interest at ≈20% a year (Banco de España,
