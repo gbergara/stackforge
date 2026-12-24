@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.58.0](https://github.com/gbergara/stackforge/compare/v0.57.0...v0.58.0) (2026-12-24)
+
+### ✨ Features
+
+* **leadership:** Chief Product Officer and COO seats; exec skill shapes proposals (fixes [#35](https://github.com/gbergara/stackforge/issues/35)) ([4070c89](https://github.com/gbergara/stackforge/commit/4070c898f0d0a80a6b92a787923f7b3ad4661a46))
+
 ## [0.57.0](https://github.com/gbergara/stackforge/compare/v0.56.0...v0.57.0) (2026-12-24)
 
 ### ✨ Features
