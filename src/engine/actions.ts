@@ -1,4 +1,5 @@
 import { nameOffice, officeName } from "./offices";
+import { joinDiia } from "./war";
 import { endGame, exploreSale } from "./ending";
 import { answerSuit } from "./founders";
 import { ipClaim, setClauses } from "./clauses";
@@ -131,6 +132,7 @@ export type Action =
   | { t: "suit"; id: string; a: "settle" | "fight" }
   | { t: "exploreSale" }
   | { t: "endGame"; k: import("./ending").EndingKind }
+  | { t: "joinDiia" }
   | { t: "holdEvent"; k: import("./events").EventKind; team?: string }
   | { t: "postAsks"; team?: string; role?: RoleId }
   | { t: "execPick"; ids: string[] }
@@ -1084,6 +1086,8 @@ function run(s: GameState, a: Action): string {
       return exploreSale(s);
     case "endGame":
       return endGame(s, a.k);
+    case "joinDiia":
+      return joinDiia(s);
     case "mentor":
       return setMentor(s, a.id, a.mentor);
     case "train":
@@ -1091,6 +1095,8 @@ function run(s: GameState, a: Action): string {
     case "letGo": {
       const p = person(s, a.id);
       if (!p || p.founder) return "";
+      if (p.service != null)
+        return tr("{{v0}} is serving in the armed forces: by law he can't be dismissed.", { v0: p.name.split(" ")[0] });
       const sev = severanceOf(s, p),
         prob = onProbation(s, p);
       if (sev) spend(s, "Salaries|Severance", sev, `Severance for ${p.name}`);

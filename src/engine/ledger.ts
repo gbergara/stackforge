@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { diiaSS } from "./war";
 import { isCLevel } from "./exec";
 import { logCareer } from "./people";
 import { perksMonthly } from "./gear";
@@ -106,7 +107,7 @@ export function hqCountry(s: GameState) {
   const o = s.offices?.find((x) => x.id === s.hq);
   return cityById(o?.city ?? s.home?.city ?? HOME_CITY).cc;
 }
-type PLike = { office?: string; mode?: string; cc?: string; founder?: boolean; eng?: string };
+type PLike = { office?: string; mode?: string; cc?: string; founder?: boolean; eng?: string; salary?: number };
 const officeCountry = (s: GameState, p: { office?: string }) => {
   const o = p.office ? s.offices?.find((x) => x.id === p.office) : undefined;
   return o ? cityById(o.city).cc : hqCountry(s);
@@ -142,7 +143,12 @@ export function workCountry(s: GameState, p: PLike) {
 }
 /** [M73][M123] Contractors and freelancers invoice you: no employer social security (they pay their own). */
 export const isContractor = (s: GameState, p: PLike) => !p.founder && ["contractor", "freelance"].includes(engOf(s, p));
-export const employerSS = (s: GameState, p: PLike) => (isContractor(s, p) ? 0 : ssRate(workCountry(s, p), dateOf(s).getFullYear()));
+export const employerSS = (s: GameState, p: PLike) => {
+  if (isContractor(s, p)) return 0;
+  const cc = workCountry(s, p),
+    r = ssRate(cc, dateOf(s).getFullYear());
+  return s.diia != null && cc === "UA" ? diiaSS(s, p.salary ?? 0, r) : r; // [#80]
+};
 /** [M71] Corporate tax so far this year, if the year ended today (with losses carried forward). */
 export function citEstimate(s: GameState) {
   const yr = dateOf(s).getFullYear(),
@@ -164,7 +170,10 @@ export function citEstimate(s: GameState) {
   };
 }
 export const payroll = (s: GameState) =>
-  s.people.reduce((a, p) => a + (p.founder && !s.company ? 0 : p.salary * (p.founder ? 1 : 1 + employerSS(s, p))), 0) +
+  s.people.reduce(
+    (a, p) => a + ((p.founder && !s.company) || p.service != null ? 0 : p.salary * (p.founder ? 1 : 1 + employerSS(s, p))),
+    0,
+  ) +
   eorMonthly(s) +
   entitiesMonthly(s);
 /** Without a business, what you move from your work account to your personal one is a transfer, not a cost. */
@@ -216,7 +225,7 @@ export function accrueDay(s: GameState) {
       const w = p.logSal;
       logCareer(s, p, "pay", p.salary > w ? "Pay rise" : "Pay cut", w);
     }
-    if (p.founder && !s.company) continue;
+    if ((p.founder && !s.company) || p.service != null) continue; // [#80] serving in the armed forces: unpaid
     p.paid = (p.paid ?? 0) + p.salary * scale;
     add("exp", salaryCat(s, p.id, !!p.founder), p.salary);
     if (!p.founder) add("exp", "Salaries|Employer social security", p.salary * employerSS(s, p));

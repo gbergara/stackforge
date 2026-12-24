@@ -5774,5 +5774,21 @@
  "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. No data protection fine applies to your company yet.": "Se han filtrado los datos personales de {{v0}} usuarios. La respuesta, las cartas a los usuarios y los clientes que se van cuestan {{v1}}. Aún no se aplica ninguna multa de protección de datos a tu empresa.",
  "{{n}} routine updates this week": "{{n}} novedades rutinarias esta semana",
  "Holiday requests are piling up": "Se acumulan las solicitudes de vacaciones",
- "{{n}} people are waiting for an answer. Team leads can answer holiday requests for you: Team → Organization → Delegate to managers.": "{{n}} personas esperan respuesta. Los jefes de equipo pueden contestar las solicitudes de vacaciones por ti: Equipo → Organización → Delegar en los mánagers."
+ "{{n}} people are waiting for an answer. Team leads can answer holiday requests for you: Team → Organization → Delegate to managers.": "{{n}} personas esperan respuesta. Los jefes de equipo pueden contestar las solicitudes de vacaciones por ti: Equipo → Organización → Delegar en los mánagers.",
+ "Ukraine: Diia City": "Ucrania: Diia City",
+ "A special regime for IT companies: the employer's 22% social contribution is paid on the minimum wage ({{v0}} a month) instead of on each salary.": "Un régimen especial para empresas de TI: la cotización del 22% a cargo de la empresa se paga sobre el salario mínimo ({{v0}} al mes) en vez de sobre cada sueldo.",
+ "Resident since {{v0}}.": "Residente desde el {{v0}}.",
+ "Join Diia City": "Entrar en Diia City",
+ "Martial law: men aged 18–60 can't leave Ukraine, and staff may be called up. Residents may reserve up to half of their liable staff.": "Ley marcial: los hombres de 18 a 60 años no pueden salir de Ucrania y la plantilla puede ser movilizada. Los residentes pueden reservar hasta la mitad de su personal movilizable.",
+ "{{name}}: serving in the armed forces since {{v0}}, job kept, unpaid.": "{{name}}: en las fuerzas armadas desde el {{v0}}, con el puesto reservado y sin sueldo.",
+ "{{v0}} is serving in the armed forces: by law he can't be dismissed.": "{{v0}} está en las fuerzas armadas: por ley no se le puede despedir.",
+ "Serving in the armed forces": "En las fuerzas armadas",
+ "Under martial law, men aged 18–60 can't leave Ukraine: {{v0}} can't move abroad.": "Con la ley marcial, los hombres de 18 a 60 años no pueden salir de Ucrania: {{v0}} no puede trasladarse al extranjero.",
+ "Diia City opens on 8 February 2022.": "Diia City abre el 8 de febrero de 2022.",
+ "You need a company or entity in Ukraine to join Diia City.": "Necesitas una empresa o sociedad en Ucrania para entrar en Diia City.",
+ "Joined Diia City": "Ya estás en Diia City",
+ "Your Ukrainian staff now cost 22% of the minimum wage in social contribution instead of 22% of their pay.": "Tu plantilla en Ucrania cotiza ahora el 22% del salario mínimo en vez del 22% de su sueldo.",
+ "Joined Diia City.": "Has entrado en Diia City.",
+ "{{v0}} has been called up": "{{v0}} ha sido movilizado",
+ "{{v0}} is mobilised into the armed forces. By law his job is kept for him while he serves, unpaid, and he can't be dismissed. His team works without him.": "{{v0}} ha sido movilizado en las fuerzas armadas. Por ley conserva su puesto mientras sirve, sin sueldo, y no se le puede despedir. Su equipo trabaja sin él."
 }

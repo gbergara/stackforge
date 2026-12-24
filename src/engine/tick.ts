@@ -1,4 +1,6 @@
 import { feedMsg } from "../i18n/messages";
+import { workCountry } from "./ledger";
+import { warMonth } from "./war";
 import { privacyMonth } from "./privacy";
 import { endingTick } from "./ending";
 import { boardMonth } from "./board";
@@ -113,6 +115,7 @@ function tickDay(s: GameState) {
     officeMonthEnd(s);
     rivalsMonth(s);
     foundersMonth(s);
+    warMonth(s, (p) => workCountry(s, p) === "UA");
     privacyMonth(s);
     subsMonth(s);
     worldMonth(s);

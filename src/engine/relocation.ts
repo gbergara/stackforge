@@ -1,4 +1,6 @@
 import { officeName } from "./offices";
+import { workCountry } from "./ledger";
+import { exitBan } from "./war";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
@@ -76,6 +78,10 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
     o = s.offices.find((x) => x.id === oid);
   if (!p || !o || p.founder) return "";
   if (!needsMove(s, p, oid)) return "";
+  {
+    const ban = exitBan(s, p, workCountry(s, p), cityById(o.city).cc); // [#80]
+    if (ban) return ban;
+  }
   if (permitFor(s, p.id)) return tr("{{v0}} is already waiting for a work permit.", { v0: firstName(p) });
   if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
   if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who });

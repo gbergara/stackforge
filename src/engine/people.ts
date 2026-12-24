@@ -170,7 +170,7 @@ export function employerHours(s: GameState): number {
 
 /** Working hours today, including evenings on your own projects while employed. */
 export function hoursToday(s: GameState, p: Person): number {
-  if (p.sick > 0) return 0;
+  if (p.sick > 0 || p.service != null) return 0;
   if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return 0;
   if (p.training && p.training.kind !== "books" && s.day >= p.training.from && s.day <= p.training.until) return 0; // away on a course
   if (!p.founder && workday(s) && onHoliday(s, p)) return 0; // [M89] public holiday where they work
@@ -869,6 +869,7 @@ export const severanceInfo = (s: GameState, p: Person) => severance(s, p, onProb
 export function statusOf(s: GameState, p: Person): string {
   if (p.poach) return tr("Weighing an offer from {{by}}", { by: p.poach.by });
   if (p.sick) return tr("Sick");
+  if (p.service != null) return tr("Serving in the armed forces");
   if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return tr("On holiday until {{v0}}", { v0: dateStr(s, p.vac.to) });
   // today's hours, worked out now: a stored value lags for someone hired today (it fills in at the next day's start)
   if (hoursToday(s, p) === 0) {

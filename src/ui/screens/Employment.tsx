@@ -2,6 +2,7 @@ import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 // [M123] Company → Employment: where you're a legal employer, how each person is engaged, the risks, and EOR providers.
 import { useState } from "react";
+import { DiiaCard } from "../diiaCard";
 import { template } from "../../engine/clauses";
 import { ncLaw } from "../../engine/data/clauses";
 import { hqCountry } from "../../engine/ledger";
@@ -114,6 +115,7 @@ export function Employment({ s }: { s: GameState }) {
   const cc = pl.cc;
   return (
     <div className="stack" style={{ gap: 14 }}>
+      <DiiaCard s={s} />
       <div className="grid g4" style={{ gap: 10 }}>
         {(Object.keys(by) as Eng[]).map((k) => (
           <div key={k} className="card stack" style={{ gap: 2 }}>

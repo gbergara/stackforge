@@ -782,6 +782,25 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "war",
+    grp: "People",
+    name: "Ukraine from 2022: martial law, mobilisation and Diia City",
+    drives: "Company → Employment → Ukraine: Diia City; relocations out of Ukraine; staff called up (#80)",
+    f: "each person: a man with p = 0.76 (DOU, Dec 2023: women 24% of IT), liable for service with p = 150k ÷ 307k = 0.49 (IT Ukraine Association, May 2023), drawn once from their id\nfrom 24 Feb 2022: a man working in Ukraine can't relocate abroad (martial law)\ncall-up hazard = 5,000 serving ÷ 150,000 liable ÷ 1.72 years ≈ 1.9% a year per liable person (halved for Diia City residents from 27 Jan 2023: up to half reserved); called up = away, unpaid, can't be dismissed\nDiia City (from 8 Feb 2022): employer contribution = 22% × minimum wage (6,500 UAH 2022, 6,700 Oct 2022, 7,100 2024, 8,000 Apr 2024, 8,647 2026) instead of 22% × salary",
+    ref: "Presidential Decree 64/2022 (martial law). Labour Code of Ukraine arts. 40 and 119; Law 2352-IX (1 July 2022). Law 1667-IX on stimulating the digital economy (Diia City). Cabinet Resolution 76 (27 Jan 2023, reservation). IT Ukraine Association figures via DOU (14 Nov 2023); DOU salary survey (Dec 2023). Laws on the State Budget (minimum wage).",
+    p: [
+      ["men in IT", "76%"],
+      ["liable for service", "49%"],
+      ["call-up a year", "1.9%"],
+    ],
+    links: [
+      ["DOU: about 5,000 IT specialists serving (Nov 2023)", "https://dou.ua/goto/KavY"],
+      ["Minfin: Ukraine minimum wage", "https://index.minfin.com.ua/en/labour/salary/min/"],
+      ["KPMG: Diia City (2022)", "https://assets.kpmg.com/content/dam/kpmg/ua/pdf/2022/02/Diia-City-en.pdf"],
+    ],
+    live: (s) => `${s.people.filter((p) => p.service != null).length} serving${s.diia != null ? " · Diia City" : ""}`,
+  },
+  {
     id: "privacy",
     grp: "Money",
     name: "Data breaches and data protection law",
