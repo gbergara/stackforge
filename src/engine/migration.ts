@@ -136,9 +136,21 @@ export function stallMonth(s: GameState) {
         ),
       );
     }
-    if (p.stage !== "dev" || s.day - (p.created ?? s.day) < 30 || s.day - (p.idleWarn ?? -1e9) < 90) continue;
+    if (p.closing || s.day - (p.created ?? s.day) < 30 || s.day - (p.idleWarn ?? -1e9) < 90) continue;
     const on = s.teams.filter((t) => t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) && t.members.length);
-    if (!on.length) {
+    if (!on.length && p.stage === "live") {
+      // [#180] a live product whose team emptied (someone left): bugs and tickets pile up with nobody on them
+      p.idleWarn = s.day;
+      feed(
+        s,
+        "bad",
+        feedMsg("Nobody looks after {{name}}", { name: p.name }),
+        feedMsg(
+          "No team with people in it works on {{name}}: bugs and support tickets wait. Give it a team on Team → Teams, or sell or shut it down.",
+          { name: p.name },
+        ),
+      );
+    } else if (!on.length && p.stage === "dev") {
       p.idleWarn = s.day;
       feed(
         s,
