@@ -5760,5 +5760,16 @@
  "The case brought by {{rival}} closes": "Se cierra la demanda de {{rival}}",
  "Best world rank: {{rank}}": "Mejor puesto mundial: {{rank}}",
  "A buyer offers {{v0}} ({{v1}}% over its value). Your {{v2}}% would bring you {{v3}}. Accepting ends your story with the company; the offer stands for 30 days: Ranking → Your legacy.": "Un comprador ofrece {{v0}} (un {{v1}}% por encima de su valor). Tu {{v2}}% te daría {{v3}}. Aceptar pone fin a tu historia con la empresa; la oferta vale 30 días: Ranking → Tu legado.",
- "Your legacy score is {{v0}} in {{y}} euros. You can keep playing: Ranking → Your legacy shows your story.": "Tu puntuación de legado es {{v0}} en euros de {{y}}. Puedes seguir jugando: Ranking → Tu legado muestra tu historia."
+ "Your legacy score is {{v0}} in {{y}} euros. You can keep playing: Ranking → Your legacy shows your story.": "Tu puntuación de legado es {{v0}} en euros de {{y}}. Puedes seguir jugando: Ranking → Tu legado muestra tu historia.",
+ "GDPR: a breach must be reported to the AEPD within 72 hours; fines up to 2% of turnover (4% for the worst cases).": "RGPD: una brecha debe notificarse a la AEPD en 72 horas; multas de hasta el 2% de la facturación (el 4% en los casos más graves).",
+ "Spain's LOPD: keeping personal data without proper security is a serious infringement, fined from {{v0}}.": "LOPD: guardar datos personales sin la seguridad debida es una infracción grave, con multas desde {{v0}}.",
+ "Data protection": "Protección de datos",
+ "With 10,000 users or more, a breach has about a {{v0}}% chance each month.": "Con 10.000 usuarios o más, hay alrededor de un {{v0}}% de probabilidad de brecha cada mes.",
+ "The breach risk counts from 10,000 users on one product (the study's threshold); none of yours is there yet.": "El riesgo de brecha cuenta a partir de 10.000 usuarios en un producto (el umbral del estudio); ninguno de los tuyos llega aún.",
+ "{{name}}: {{v0}} records": "{{name}}: {{v0}} registros",
+ "Data breach at {{name}}": "Brecha de datos en {{name}}",
+ "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. Under the GDPR you notified the AEPD within 72 hours; its fine: {{v2}}.": "Se han filtrado los datos personales de {{v0}} usuarios. La respuesta, las cartas a los usuarios y los clientes que se van cuestan {{v1}}. Según el RGPD lo notificaste a la AEPD en 72 horas; su multa: {{v2}}.",
+ "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. Under the LOPD, data kept without proper security is a serious infringement: the AEPD fines you {{v2}}.": "Se han filtrado los datos personales de {{v0}} usuarios. La respuesta, las cartas a los usuarios y los clientes que se van cuestan {{v1}}. Según la LOPD, guardar datos sin la seguridad debida es una infracción grave: la AEPD te multa con {{v2}}.",
+ "No data protection fine applies to your company yet: a breach costs the response and lost customers, but no fine.": "Aún no se aplica ninguna multa de protección de datos a tu empresa: una brecha cuesta la respuesta y los clientes perdidos, pero no hay multa.",
+ "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. No data protection fine applies to your company yet.": "Se han filtrado los datos personales de {{v0}} usuarios. La respuesta, las cartas a los usuarios y los clientes que se van cuestan {{v1}}. Aún no se aplica ninguna multa de protección de datos a tu empresa."
 }

@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { privacyMonth } from "./privacy";
 import { endingTick } from "./ending";
 import { boardMonth } from "./board";
 import { marketDay } from "./market";
@@ -112,6 +113,7 @@ function tickDay(s: GameState) {
     officeMonthEnd(s);
     rivalsMonth(s);
     foundersMonth(s);
+    privacyMonth(s);
     subsMonth(s);
     worldMonth(s);
     dealsMonth(s);

@@ -725,6 +725,8 @@ export interface GameState {
   saleCoAt?: number;
   saleCo?: { price: number; by: string; until: number };
   top100?: number;
+  /** [#20] data breaches: day, product, records, response cost, fine, the law then */
+  breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string }[];
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
   /** [M97] history of every office, home and rental (see prophist.ts) */

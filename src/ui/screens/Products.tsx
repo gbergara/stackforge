@@ -22,6 +22,7 @@ import {
 } from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
 import { openDeep, useDeepTab } from "../kit";
+import { PrivacyCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useState } from "react";
 import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
@@ -909,6 +910,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         </div>
       )}
       {tab === "quality" && <Quality s={s} p={p} go={go} setTab={setTab} />}
+      {tab === "quality" && p.stage !== "dev" && <PrivacyCard s={s} />}
       {tab === "quality" && p.stage !== "dev" && (
         <div style={{ marginTop: 14 }}>
           <Reliability s={s} p={p} />
