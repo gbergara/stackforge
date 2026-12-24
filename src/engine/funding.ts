@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { boardAfterRound, vote } from "./board";
 import { investorInterest } from "./eras";
 import { tr } from "../i18n/core";
 import { fmtK } from "./core";
@@ -270,6 +271,18 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
     }
     return tr("{{by}} declined. The original offer stands.", { by: o.by });
   }
+  // [#27] listing needs the board's approval
+  if (o.k === "ipo" && s.board) {
+    const v = vote(s, s.board.conf / 100);
+    if (!v.pass) {
+      s.termSheet = undefined;
+      s.pitchAfter = s.day + 90;
+      return tr("The board voted {{v0}}–{{v1}} against listing now. Raise their confidence and try again in 90 days.", {
+        v0: v.no,
+        v1: v.yes,
+      });
+    }
+  }
   const post = o.pre + o.inv,
     f = o.pre / post;
   s.cap = (s.cap ?? [{ n: "You", pct: 100, color: COLORS[0] }]).map((x) => ({ ...x, pct: +(x.pct * f).toFixed(2) }));
@@ -280,6 +293,7 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
   });
   (s.rounds ??= []).push({ k: o.k, l: o.l, day: s.day, inv: o.inv, pre: o.pre, by: o.by });
   s.lastPost = post;
+  boardAfterRound(s, o.k, o.by);
   financing(s, `Financing|${o.l}`, o.inv, `${o.by}: ${fmt$(o.inv)} at ${fmt$(o.pre)} pre-money`);
   s.termSheet = undefined;
   if (o.k === "ipo") listCompany(s, post, hqCountry(s));

@@ -782,6 +782,26 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "board",
+    grp: "Money",
+    name: "The board of directors",
+    drives: "Finance → Investors: board seats, quarterly targets, votes on budgets, the CEO, big sales and the IPO (#27)",
+    f: "seats: founders up to 2; each priced round's lead investor 1; an independent from Series B and another from Series C\ntarget each quarter: MRR × g^(1/4), g = 3 in the first two years after the first priced round, then 2 (T2D3)\nconfidence c ← 0.6·c + 0.4·score, score = 100 × min(1, MRR ÷ target), halved with under 6 months of runway; starts at 70\nvote: founders for; each other director for with probability c/100 (a sale: + premium over the broker's value); ties to the chair\nbudget: needs a vote if it leaves under 12 months of runway\nCEO: investors and independents in the majority and c < 45 → warning; c < 35 → vote on an outside CEO, search fee = ⅓ of a year's salary\nsale of a product ≥ 25% of the company's value, or the only live product, and the IPO need the board's vote",
+    ref: "Feld, B. & Mendelson, J. (2011). Venture Deals. Wiley. Kaplan, S. N. & Strömberg, P. (2003). Financial Contracting Theory Meets the Real World: An Empirical Analysis of Venture Capital Contracts. Review of Economic Studies 70(2). Agrawal, N. (2015). The SaaS Adventure (T2D3). TechCrunch. Brown, R. G. (1956). Exponential smoothing for predicting demand. Wasserman, N. (2003). Founder-CEO Succession and the Paradox of Entrepreneurial Success. Organization Science 14(2). Ley de Sociedades de Capital, art. 160(f); Delaware General Corporation Law §271.",
+    p: [
+      ["confidence weight", "0.4"],
+      ["runway floor", "12 months"],
+      ["replacement below", "35"],
+    ],
+    links: [
+      ["Kaplan & Strömberg (2003)", "https://doi.org/10.1111/1467-937X.00245"],
+      ["Agrawal (2015), T2D3", "https://techcrunch.com/2015/02/01/the-saas-travel-adventure/"],
+      ["Wasserman (2003)", "https://doi.org/10.1287/orsc.14.2.149.14995"],
+      ["LSC art. 160", "https://www.boe.es/buscar/act.php?id=BOE-A-2010-10544"],
+    ],
+    live: (s) => (s.board ? `confidence ${s.board.conf}/100, ${s.board.seats.length} seats` : "no board yet"),
+  },
+  {
     id: "funding",
     grp: "Money",
     name: "Venture funding: rounds, valuation, dilution",

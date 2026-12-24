@@ -716,6 +716,8 @@ export interface GameState {
   rivals?: import("./rivals").Rival[];
   /** [#26] lawsuits brought by rivals */
   suits?: import("./founders").Suit[];
+  /** [#27] the board of directors, after the first priced round */
+  board?: import("./board").Board;
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
   /** [M97] history of every office, home and rental (see prophist.ts) */

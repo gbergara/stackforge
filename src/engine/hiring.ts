@@ -796,6 +796,18 @@ function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOf
   return tr("{{name}} said yes. They need a {{route}}: about {{days}} days.", v);
 }
 /** Take someone on: their card, desk, team, equipment, and the news. */
+/** [#27] Seat someone hired outside the hiring flow (the board's CEO): a manager at a level, at the headquarters. */
+export function admitDirect(s: GameState, p: Person, lvl: number) {
+  p.eng = "employee";
+  p.track = "mgr";
+  p.level = Math.max(p.level, lvl);
+  p.levelSince = s.day;
+  p.office = seatFor(s, "onsite", s.hq);
+  signClauses(s, p);
+  s.people.push(p);
+  if (p.role === "ceo") ceoArrives(s);
+  equipNewHire(s, p);
+}
 export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
   const a = h.a as Inbound,
     p = makePerson(s, a, h.role, h.sal);

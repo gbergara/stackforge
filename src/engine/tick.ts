@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { boardMonth } from "./board";
 import { marketDay } from "./market";
 import { agentsDay } from "./agents";
 import { CNAME } from "./data/people";
@@ -113,6 +114,7 @@ function tickDay(s: GameState) {
     worldMonth(s);
     dealsMonth(s);
     execQuarter(s);
+    boardMonth(s);
     execMonth(s);
     allHandsTick(s);
     insolvencyMonth(s);

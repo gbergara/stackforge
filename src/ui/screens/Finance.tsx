@@ -3,6 +3,7 @@ import { SortableTable } from "../SortableTable";
 import { tr } from "../../i18n";
 import { Years } from "./Years";
 import { useDeepTab } from "../kit";
+import { kindLabels, outsideControl } from "../../engine/board";
 import { BackOfficeCard, BudgetView } from "./Budget";
 import { marketAt } from "../../engine/wages";
 import { useState } from "react";
@@ -1130,6 +1131,7 @@ function Investors({ s }: { s: GameState }) {
             <span className="mute small">{tr("None yet: you own it all.")}</span>
           )}
         </div>
+        <BoardCard s={s} />
       </div>
     </div>
   );
@@ -1609,6 +1611,60 @@ function Balance({ s }: { s: GameState }) {
       ) : (
         <div className="empty">{tr("Monthly charts appear after the first month closes (books close on the 1st).")}</div>
       )}
+    </div>
+  );
+}
+
+/** [#27] The board of directors: who sits on it, its confidence, this quarter's target and its meetings. */
+export function BoardCard({ s }: { s: GameState }) {
+  const b = s.board;
+  if (!b) return null;
+  const K = kindLabels(),
+    now = mrr(s);
+  return (
+    <div className="card stack" style={{ gap: 6 }}>
+      <div className="cardh">
+        <h3>{tr("Board of directors")}</h3>
+        <Pill k={b.conf >= 60 ? "good" : b.conf >= 40 ? "warn" : "bad"}>{tr("Confidence {{v0}}/100", { v0: b.conf })}</Pill>
+      </div>
+      {b.seats.map((x, i) => (
+        <div key={`${x.n}-${i}`} className="row between small">
+          <span>{x.n}</span>
+          <span className="mute">{x.firm ? `${K[x.k]} · ${x.firm}` : K[x.k]}</span>
+        </div>
+      ))}
+      {b.target && (
+        <p className="small">
+          {tr("This quarter's target: MRR {{v0}} (now {{v1}}).", { v0: fmt$(b.target.mrr), v1: fmt$(Math.round(now)) })}
+        </p>
+      )}
+      {outsideControl(b) && (
+        <p className="small warn">{tr("Investors and independents hold most seats: below 35 confidence they can replace the CEO.")}</p>
+      )}
+      {b.hist.length > 0 && (
+        <div className="stack" style={{ gap: 2 }}>
+          {b.hist
+            .slice(-4)
+            .reverse()
+            .map((h) => (
+              <div key={h.d} className="row between tiny">
+                <span className="dim">{shortDate(s, h.d)}</span>
+                <span className="num">
+                  {tr("MRR {{v0}} / target {{v1}} · {{st}}", {
+                    v0: fmt$(h.mrr),
+                    v1: fmt$(h.target),
+                    st: h.mrr >= h.target ? tr("met") : tr("missed"),
+                  })}
+                </span>
+              </div>
+            ))}
+        </div>
+      )}
+      <p className="dim tiny">
+        {tr(
+          "It meets every quarter, sets an MRR target from the growth investors expect (×3 a year for two years, then ×2) and votes on budgets that leave under 12 months of runway, on the CEO, and on any big sale or IPO.",
+        )}
+      </p>
     </div>
   );
 }

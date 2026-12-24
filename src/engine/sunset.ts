@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { saleNeedsBoard, saleVote } from "./board";
 import { tr } from "../i18n/core";
 // [M76] The end of a product: sell it to a buyer, or shut it down.
 import type { GameState, Product } from "./types";
@@ -44,6 +45,19 @@ export function shutDown(s: GameState, id: string): string {
 export function acceptSale(s: GameState, id: string, price: number): string {
   const p = s.products.find((x) => x.id === id);
   if (!p) return "";
+  // [#27] a big sale needs the board
+  if (saleNeedsBoard(s, id, price)) {
+    const v = saleVote(s, price, saleValue(s, p));
+    if (!v.pass) {
+      s.board!.conf = Math.max(0, s.board!.conf - 3);
+      return tr("The board voted {{v0}}–{{v1}} against selling {{name}} for {{v2}}.", {
+        v0: v.no,
+        v1: v.yes,
+        name: p.name,
+        v2: fmt$(price),
+      });
+    }
+  }
   earn(s, "Other income|Product sale", price, `Sold ${p.name}`);
   remove(s, p);
   feed(
