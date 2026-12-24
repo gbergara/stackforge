@@ -381,7 +381,7 @@ export type Action =
   | { t: "myName"; v: string }
   | { t: "applyResidence"; cc: string; route: string }
   | { t: "applyBuyPermit"; cc: string }
-  | { t: "moveHome"; id: string; buy: boolean; years?: number; down?: number; keep?: boolean; lid?: string }
+  | { t: "moveHome"; id: string; buy: boolean; years?: number; down?: number; keep?: boolean; lid?: string; empty?: boolean }
   | { t: "payOfficeLoan"; office: string; amt?: number; mode?: "pay" | "term" }
   | { t: "payMortgage"; amt?: number; mode?: "pay" | "term" }
   | { t: "buyCar"; id: string }
@@ -1259,7 +1259,7 @@ function run(s: GameState, a: Action): string {
       const l = (s.homeMarket ?? []).find((x) => x.id === a.lid),
         r =
           a.t === "moveHome"
-            ? moveHome(s, a.id, a.buy, a.years, a.down, a.keep, a.lid)
+            ? moveHome(s, a.id, a.buy, a.years, a.down, a.keep, a.lid, a.empty)
             : buyToLet(s, a.type, a.years, a.down, a.lid, a.use ?? "let");
       if (l && !(s.homeMarket ?? []).includes(l))
         return r + agentDeal(s, "home", l, l.sale ? "buy" : "rent", l.sale ? priceOf(s, l.type) * l.f : rentOf(s, l.type) * l.fr);

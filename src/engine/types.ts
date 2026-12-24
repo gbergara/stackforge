@@ -1013,6 +1013,8 @@ export interface GameState {
     idio?: number;
     cyc0?: number;
   };
+  /** [parents] the city your parents live in (where the game started): moving back to them takes you there */
+  hometown?: string;
   homeMarket?: import("./homes").HomeListing[];
   /** [M134] stock markets, your listed shares, index funds you own and where you'd list */
   mkt?: import("./market").MarketState;

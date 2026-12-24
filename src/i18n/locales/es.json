@@ -1326,7 +1326,6 @@
  "Early repayment fee {{v0}}% (Ley 5/2019). Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Comisión por amortización anticipada del {{v0}}% (Ley 5/2019). Cuota más baja mantiene la fecha final; plazo más corto mantiene la cuota y ahorra más intereses.",
  "Buy this place · {{v0}} upfront": "Comprar esta vivienda · {{v0}} de entrada",
  "Move back to your parents'": "Volver a casa de tus padres",
- "To let it, move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.": "Para alquilarla, múdate a otro sitio (alquila o compra abajo): elegirás quedártela y alquilarla, o venderla.",
  "Less": "Menos",
  "Value and history": "Valor e historia",
  "not renewing": "no se renueva",
@@ -6257,5 +6256,19 @@
  "Showing news content needs the publisher's licence (Copyright Directive 2019/790 art. 15, from 7 June 2021)": "Mostrar contenido de noticias requiere licencia del editor (Directiva de derechos de autor 2019/790, art. 15, desde el 7 de junio de 2021)",
  "Energy and utilities": "Energía, agua y residuos",
  "Suppliers to energy and water companies: NIS2 supply-chain security (Directive 2022/2555, from 18 October 2024)": "Proveedores de energéticas y empresas de agua: seguridad de la cadena de suministro NIS2 (Directiva 2022/2555, desde el 18 de octubre de 2024)",
- "NIS2 security measures": "Medidas de seguridad NIS2"
+ "NIS2 security measures": "Medidas de seguridad NIS2",
+ "Back to your old room. Your home is now on Properties, looking for a tenant.": "De vuelta a tu antigua habitación. Tu casa está ahora en Inmuebles, buscando inquilino.",
+ "Back to your old room. Your home sold for {{v0}} after the mortgage.": "De vuelta a tu antigua habitación. Tu casa se vendió por {{v0}} después de la hipoteca.",
+ "Back to your old room. Your parents are delighted. Mostly.": "De vuelta a tu antigua habitación. Tus padres están encantados. Casi siempre.",
+ "Sold at its value less about 3% agency and notary costs; the mortgage is repaid from it": "Se vende a su valor menos un 3% aprox. de agencia y notaría; la hipoteca se cancela con lo obtenido",
+ "Your home goes to Properties and looks for a tenant; the rent pays its mortgage": "Tu casa pasa a Inmuebles y busca inquilino; el alquiler paga su hipoteca",
+ "Move back to your parents' in {{town}}": "Volver con tus padres a {{town}}",
+ "Moving back to your parents' in {{town}}: sell this home, let it, or keep it empty and keep paying its costs.": "Volver con tus padres a {{town}}: vende esta casa, alquílala o déjala vacía y sigue pagando sus gastos.",
+ "Sell it and move back": "Venderla y volver",
+ "Let it and move back": "Alquilarla y volver",
+ "Keep it empty and move back": "Dejarla vacía y volver",
+ "Or move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.": "O múdate a otro sitio (alquila o compra abajo): elegirás quedártela y alquilarla, o venderla.",
+ "Back to your old room. Your home stays empty on Properties: you keep paying its mortgage and costs.": "De vuelta a tu antigua habitación. Tu casa queda vacía en Inmuebles: sigues pagando su hipoteca y sus gastos.",
+ "Your parents live in {{town}}, and your job at {{client}} is on site in {{city}}. Leave the job first, or take a remote one, then move back.": "Tus padres viven en {{town}} y tu trabajo en {{client}} es presencial en {{city}}. Deja antes el trabajo o busca uno en remoto, y luego vuelve.",
+ "Your home goes to Properties, empty: you keep paying its mortgage, community fees and property tax": "Tu casa pasa a Inmuebles, vacía: sigues pagando su hipoteca, la comunidad y el impuesto sobre bienes inmuebles"
 }

@@ -29,6 +29,7 @@ import { hostingOf } from "../../engine/ledger";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
 import { HOMES } from "../../engine/data/life";
+import { HOME_CITY } from "../../engine/data/offices";
 import { condLabel, homeCities, homeCity, listingLabel, cityPriceF, cityRentF } from "../../engine/homes";
 import { Flag } from "../face";
 import { CNAME } from "../../engine/data/people";
@@ -646,12 +647,43 @@ function MyHome({ s }: { s: GameState }) {
         )}
         {!cur.parents && !s.home.own && (
           <button className="btn sm ghost" onClick={() => dispatch({ t: "moveHome", id: "parents", buy: false })}>
-            {tr("Move back to your parents'")}
+            {tr("Move back to your parents' in {{town}}", { town: tx(cityById(s.hometown ?? HOME_CITY).l) })}
           </button>
+        )}
+        {/* an owner can go back to their parents too: sell the home, let it, or keep it empty */}
+        {s.home.own && !cur.parents && (
+          <>
+            <span className="tiny mute">
+              {tr("Moving back to your parents' in {{town}}: sell this home, let it, or keep it empty and keep paying its costs.", {
+                town: tx(cityById(s.hometown ?? HOME_CITY).l),
+              })}
+            </span>
+            <button
+              className="btn sm ghost"
+              title={tr("Sold at its value less about 3% agency and notary costs; the mortgage is repaid from it")}
+              onClick={() => dispatch({ t: "moveHome", id: "parents", buy: false })}
+            >
+              {tr("Sell it and move back")}
+            </button>
+            <button
+              className="btn sm ghost"
+              title={tr("Your home goes to Properties and looks for a tenant; the rent pays its mortgage")}
+              onClick={() => dispatch({ t: "moveHome", id: "parents", buy: false, keep: true })}
+            >
+              {tr("Let it and move back")}
+            </button>
+            <button
+              className="btn sm ghost"
+              title={tr("Your home goes to Properties, empty: you keep paying its mortgage, community fees and property tax")}
+              onClick={() => dispatch({ t: "moveHome", id: "parents", buy: false, keep: true, empty: true })}
+            >
+              {tr("Keep it empty and move back")}
+            </button>
+          </>
         )}
         {s.home.own && (
           <span className="tiny mute">
-            {tr("To let it, move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.")}
+            {tr("Or move somewhere else (rent or buy below): you'll choose to keep it and let it, or sell.")}
           </span>
         )}
         {s.home.own && (

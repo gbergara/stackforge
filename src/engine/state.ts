@@ -149,6 +149,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     officeMarket: [],
     ack: {},
     home: { id: "parents", own: false, value: 0, since: 0, loan: null, ...(city !== HOME_CITY ? { city } : {}) },
+    hometown: city,
     car: null,
     jobBoard: [],
     applications: [],
@@ -289,6 +290,11 @@ export function upgrade(raw: unknown): GameState {
     p.workDays ??= 0;
   }
   oneTopSeat(s); // older saves may hold two CTOs
+  // [parents] older saves: the city of the parents' place in the home history, else the current one if you live there
+  if (!s.hometown) {
+    const rec = Object.values(s.propHist ?? {}).find((r) => r.id.startsWith("h:parents:"));
+    s.hometown = rec ? (rec.city ?? HOME_CITY) : s.home.id === "parents" ? (s.home.city ?? HOME_CITY) : HOME_CITY;
+  }
   uniqueTeamNames(s); // [Run4] older saves may hold two teams with one name, sharing a payroll line
   s.today.finance ??= 0;
   s.delegate ||= { vacation: false, promotions: false, headcount: false };

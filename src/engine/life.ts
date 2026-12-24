@@ -378,10 +378,11 @@ export function keepTest(s: GameState, newPay: number) {
     }),
   };
 }
-function keepAsLet(s: GameState) {
+function keepAsLet(s: GameState, empty = false) {
   const h = s.home;
   s.props = s.props ?? [];
   s.props.push({
+    ...(empty ? { use: "empty" as const } : {}),
     id: uid(s, "pr"),
     type: h.id,
     area: h.area ?? "your old street",
@@ -405,7 +406,16 @@ function sellCurrent(s: GameState): number {
   return net;
 }
 
-export function moveHome(s: GameState, id: string, buy: boolean, years = 30, down = 1 - LTV, keep = false, lid?: string): string {
+export function moveHome(
+  s: GameState,
+  id: string,
+  buy: boolean,
+  years = 30,
+  down = 1 - LTV,
+  keep = false,
+  lid?: string,
+  empty = false,
+): string {
   const li = lid ? (s.homeMarket ?? []).find((x) => x.id === lid) : undefined;
   if (lid && !li) return tr("That listing is gone.");
   if (li) {
@@ -425,11 +435,25 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
       "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.",
       { client: job!.client, city: tr(cityById(jobCity).l), to: tr(cityById(li.city).l) },
     );
+  // [parents] your parents live in your hometown: an on-site job elsewhere means you can't go back to them
+  const town = s.hometown ?? HOME_CITY;
+  if (home.parents && s.employment && !s.employment.remote) {
+    const jc = s.employment.city ?? s.home.city ?? HOME_CITY;
+    if (jc !== town)
+      return tr(
+        "Your parents live in {{town}}, and your job at {{client}} is on site in {{city}}. Leave the job first, or take a remote one, then move back.",
+        { town: tr(cityById(town).l), client: s.employment.client, city: tr(cityById(jc).l) },
+      );
+  }
   const where = li
     ? { city: li.city, area: li.area, m2: li.m2, cond: li.cond, f: li.f, fr: li.fr }
-    : !home.parents && id === s.home.id
-      ? { city: s.home.city, area: s.home.area, m2: s.home.m2, cond: s.home.cond, f: s.home.f, fr: s.home.fr }
-      : {};
+    : home.parents
+      ? town === HOME_CITY
+        ? {}
+        : { city: town }
+      : id === s.home.id
+        ? { city: s.home.city, area: s.home.area, m2: s.home.m2, cond: s.home.cond, f: s.home.f, fr: s.home.fr }
+        : {};
   const f = where.f ?? 1;
   const done = (msg: string) => {
     if (li) s.homeMarket = (s.homeMarket ?? []).filter((x) => x !== li);
@@ -506,13 +530,20 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   const rentNew = Math.round((rentOf(s, id) * (where.fr ?? 1)) / 5) * 5,
     fee = rentNew,
     mv = home.parents ? 0 : movers; // agency fee: one month
-  if (keep && s.home.own && !home.parents) {
-    // moving out to rent, keeping your flat and letting it
+  if (keep && s.home.own) {
+    // moving out (to rent, or back to your parents), keeping your flat and letting it
     if (fee + mv > 0 && s.savings < fee + mv)
       return tr("Moving costs {{v0}} (agency fee and movers). Your account has {{v1}}.", { v0: fmt$(fee + mv), v1: fmt$(s.savings) });
-    keepAsLet(s);
+    keepAsLet(s, empty);
     s.savings -= fee + mv;
     s.home = { id, own: false, value: 0, since: s.day, loan: null, ...where };
+    // [owners] back to your parents, letting your home (the rent pays its mortgage) or keeping it empty (you pay its costs)
+    if (home.parents)
+      return done(
+        empty
+          ? tr("Back to your old room. Your home stays empty on Properties: you keep paying its mortgage and costs.")
+          : tr("Back to your old room. Your home is now on Properties, looking for a tenant."),
+      );
     return done(
       `You moved into a ${home.l.toLowerCase()}${li ? ` in ${li.area}` : ""}. Rent ${fmt$(rentNew)}/month. Your old home is now on Properties, looking for a tenant.`,
     );
@@ -525,7 +556,12 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   }
   s.savings -= fee + mv;
   s.home = { id, own: false, value: 0, since: s.day, loan: null, ...where };
-  if (home.parents) return done("Back to your old room. Your parents are delighted. Mostly.");
+  if (home.parents)
+    return done(
+      sale
+        ? tr("Back to your old room. Your home sold for {{v0}} after the mortgage.", { v0: fmt$(sale) })
+        : tr("Back to your old room. Your parents are delighted. Mostly."),
+    );
   return done(
     `You moved into a ${home.l.toLowerCase()}${li ? ` in ${li.area}` : ""}. Rent ${fmt$(rentNew)}/month.${sale ? ` Your old home sold for ${fmt$(sale)} after the mortgage.` : ""}`,
   );
