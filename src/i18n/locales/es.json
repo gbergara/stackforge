@@ -5713,5 +5713,11 @@
  "{{name}} is your new CEO, replacing {{old}}. You stay on as a founder in your own role. The search firm charged {{v2}}.": "{{name}} es tu nuevo CEO y sustituye a {{old}}. Sigues como fundador en tu puesto. La firma de búsqueda cobró {{v2}}.",
  "{{name}} is your new CEO. You stay on as a founder in your own role. The search firm charged {{v2}}.": "{{name}} es tu nuevo CEO. Sigues como fundador en tu puesto. La firma de búsqueda cobró {{v2}}.",
  "The board voted {{v0}}–{{v1}} against listing now. Raise their confidence and try again in 90 days.": "El consejo votó {{v0}}–{{v1}} en contra de salir a bolsa ahora. Recupera su confianza e inténtalo en 90 días.",
- "The board voted {{v0}}–{{v1}} against selling {{name}} for {{v2}}.": "El consejo votó {{v0}}–{{v1}} en contra de vender {{name}} por {{v2}}."
+ "The board voted {{v0}}–{{v1}} against selling {{name}} for {{v2}}.": "El consejo votó {{v0}}–{{v1}} en contra de vender {{name}} por {{v2}}.",
+ "{{name}} is missing the people on phones": "{{name}} se está perdiendo a la gente del móvil",
+ "Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market: on phones only through the browser.": "Dispositivos: {{v0}}% ordenador, {{v1}}% móviles y tabletas. {{name}} llega al {{v2}}% del mercado: en el móvil, solo a través del navegador.",
+ "Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market.": "Dispositivos: {{v0}}% ordenador, {{v1}}% móviles y tabletas. {{name}} llega al {{v2}}% del mercado.",
+ "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Rating & tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.": "El {{v0}}% de sus usuarios navega ya en móviles y tabletas, y {{name}} solo llega al {{v1}}% del mercado. Reescríbelo para móvil (Productos → Valoración y tecnología → Apps y plataformas: pasa a React Native, Flutter, iOS o Android) para recuperarlos.",
+ "Rating & tech": "Valoración y tecnología",
+ "Rating & tech · moving": "Valoración y tecnología · en migración"
 }

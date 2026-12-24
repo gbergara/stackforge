@@ -17,6 +17,8 @@ import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/cate
 import { refPrice } from "../../engine/products";
 import { Chart, Pill } from "../kit";
 import { Flag, Flags } from "../face";
+import { platformReach, shiftApplies } from "../../engine/platforms";
+import { yearFrac } from "../../engine/core";
 import { costsCap, rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
 
 const rough = (x: number) =>
@@ -29,6 +31,24 @@ const rough = (x: number) =>
         : x > 0.08
           ? tr("a small slice")
           : tr("very little");
+
+/** [#28] How much of the market the product's platforms reach, once people move to phones. */
+function PlatformLine({ s, p }: { s: GameState; p: Product }) {
+  if (!shiftApplies(p.cat)) return null;
+  const pr = platformReach(p, yearFrac(s));
+  if (pr.d.mobile < 0.02) return null;
+  const v = { v0: Math.round(pr.d.desktop * 100), v1: Math.round(pr.d.mobile * 100), name: p.name, v2: Math.round(pr.reach * 100) };
+  return (
+    <p className={`small ${pr.reach < 0.8 ? "warn" : "mute"}`}>
+      {pr.phone < 0.5
+        ? tr(
+            "Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market: on phones only through the browser.",
+            v,
+          )
+        : tr("Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market.", v)}
+    </p>
+  );
+}
 
 /** [#26] Lawsuits brought by rivals: open ones can still be answered here. */
 function Suits({ s }: { s: GameState }) {
@@ -94,6 +114,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
             </Pill>
           )}
         </div>
+        <PlatformLine s={s} p={p} />
         {!rivalsIn(s, p.cat).length ? (
           <p className="mute small">{tr("No rivals yet: the market is yours.")}</p>
         ) : (

@@ -260,6 +260,8 @@ export interface Product {
   sale?: number;
   /** [#26] the day a rival last bid for it */
   bid?: number;
+  /** [#28] the day you were told it misses people on phones */
+  reachWarned?: number;
   /** moving average of marketing and sales effort (working days) */
   gtmAvg?: { marketing: number; sales: number };
   /** latest press review: score 1–10 and a temporary boost to new-user arrivals */

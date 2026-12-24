@@ -543,7 +543,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           ["now", tr("Work")],
           ["backlog", tr("Backlog ({{length}})", { length: todo.length })],
           ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })],
-          ["quality", p.mig ? "Rating & tech · moving" : "Rating & tech"],
+          ["quality", p.mig ? tr("Rating & tech · moving") : tr("Rating & tech")],
           ["history", tr("History")],
         ]}
         cur={tab}

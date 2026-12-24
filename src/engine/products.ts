@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { platformReach } from "./platforms";
 import { tr } from "../i18n/core";
 import { industryEra } from "./eras";
 import { fmt$ } from "./core";
@@ -306,7 +307,21 @@ export function productDay(s: GameState, p: Product) {
   const cat = CATS[p.cat];
   const h = hypeFactor(s, p.cat);
   const rp = rivalPressure(s, p); // [M102] rivals share the market and pull users away
-  const M = cat.M * h * rp.mShare * (p.stage === "beta" ? 0.25 : 1);
+  // [#28] only the people on the devices it runs on
+  const pr = platformReach(p, yearFrac(s));
+  const M = cat.M * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
+  if (pr.reach < 0.8 && !p.reachWarned && p.stage === "live") {
+    p.reachWarned = s.day;
+    feed(
+      s,
+      "bad",
+      feedMsg("{{name}} is missing the people on phones", { name: p.name }),
+      feedMsg(
+        "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Rating & tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.",
+        { v0: Math.round(pr.d.mobile * 100), name: p.name, v1: Math.round(pr.reach * 100) },
+      ),
+    );
+  }
 
   // [M22] go-to-market response curves
   // effort works through a carry-over (adstock, Broadbent 1979): a 10-working-day moving average, so weekends don't reset it

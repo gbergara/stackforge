@@ -1015,6 +1015,19 @@ export const DOCS: Doc[] = [
     live: (s) => `home: ${s.home.city ?? "bcn"}`,
   },
   {
+    id: "platforms",
+    grp: "Products",
+    name: "Platform shifts: desktop to phones",
+    drives: "A consumer product's market ceiling and the Market screen's device line (#28)",
+    f: "reach = desktop share × (has a web front end or a desktop app) + phone & tablet share × phone fit\nphone fit: React Native or Flutter = iOS + Android share; iOS or Android alone = that system's share; web only = 0.14 (time in the browser)\nmarket ceiling × reach; content sites, communities, mobile apps and AI assistants only (business software and games keep their audience)\nbelow 80% reach once: a warning to rewrite the client for phones (the existing layer migration)",
+    ref: "StatCounter Global Stats (2009–2025), platform market share and mobile OS market share, worldwide, yearly. Flurry Analytics (2015): apps take 86% of time on phones, browsers 14%. Christensen, C. M. (1997). The Innovator's Dilemma. Cusumano, M. (2010). Staying Power: Six Enduring Principles for Managing Strategy and Innovation in an Uncertain World.",
+    p: [["web time on phones", "14%"]],
+    links: [
+      ["StatCounter: desktop vs mobile vs tablet", "https://gs.statcounter.com/platform-market-share/desktop-mobile-tablet/worldwide"],
+      ["StatCounter: mobile OS", "https://gs.statcounter.com/os-market-share/mobile/worldwide"],
+    ],
+  },
+  {
     id: "rivals",
     grp: "Products",
     name: "Rivals and market share",
