@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.72.3](https://github.com/gbergara/stackforge/compare/v0.72.2...v0.72.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* findings from the v0.72.2 stability run (fixes [#200](https://github.com/gbergara/stackforge/issues/200), fixes [#201](https://github.com/gbergara/stackforge/issues/201), fixes [#202](https://github.com/gbergara/stackforge/issues/202), fixes [#203](https://github.com/gbergara/stackforge/issues/203)) ([a9dc3b4](https://github.com/gbergara/stackforge/commit/a9dc3b47368eebf280fb339f81a901e8bd43f714))
+
 ## [0.72.2](https://github.com/gbergara/stackforge/compare/v0.72.1...v0.72.2) (2026-12-24)
 
 ### 🐛 Fixes
