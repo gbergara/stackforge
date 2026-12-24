@@ -1,4 +1,5 @@
 import { startLegacy } from "./oldVersion";
+import { SKILL_DEF, type SkillId, sv, TASK_SK } from "./data/skills";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { migrationF } from "./research";
@@ -120,6 +121,8 @@ export function migrationTick(s: GameState, p: Product) {
 
 /** [#171, #175] Monthly: a migration that hasn't moved in three weeks, or a product in development nobody is building,
  *  is flagged (at most every three months), with what is missing. */
+/** [#183] below this, a skill barely moves the work (a beginner's level) */
+export const MIN_SKILL = 15;
 export function stallMonth(s: GameState) {
   for (const p of s.products) {
     const m = p.mig;
@@ -161,6 +164,26 @@ export function stallMonth(s: GameState) {
           { name: p.name },
         ),
       );
+    } else if (on.length) {
+      // [#183] its team is there, but nobody on it has the skill the work left needs (by name)
+      const open = (p.tasks ?? []).filter((t) => t.done < t.total);
+      const ppl = on.flatMap((t) => t.members.map((id) => s.people.find((x) => x.id === id)).filter((x) => !!x));
+      for (const t of open) {
+        const need = (Object.entries(TASK_SK[t.kind]) as [SkillId, number][]).sort((a, b) => b[1] - a[1])[0][0],
+          best = Math.max(0, ...ppl.map((x) => sv(x, need)));
+        if (best >= MIN_SKILL) continue;
+        p.idleWarn = s.day;
+        feed(
+          s,
+          "bad",
+          feedMsg("Nobody on {{name}} is good at {{skill}}", { name: p.name, skill: tr(SKILL_DEF[need].l) }),
+          feedMsg(
+            "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.",
+            { name: p.name, kind: tr(t.kind), skill: tr(SKILL_DEF[need].l), v: Math.round(best) },
+          ),
+        );
+        break;
+      }
     }
   }
 }

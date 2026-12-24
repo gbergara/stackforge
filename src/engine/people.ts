@@ -1,4 +1,7 @@
 import { STACKS } from "./data/tech";
+import { adSkills, DUTY_SK, sv, TASK_SK, toSkills, train as trainSkills } from "./data/skills";
+/** the gains tally line for what a mentor taught */
+const MENTORING = "Mentoring";
 import { probation } from "./data/probation";
 import { onLeave } from "./family";
 import { officeName } from "./offices";
@@ -232,6 +235,19 @@ export function secStart(role: string, level: number, code: number, ops: number)
   const d = roleOf(role as never)?.d;
   return Math.round(d === "security" ? 20 + level * 10 : ["eng", "ops", "qa", "founder"].includes(d ?? "") ? 0.1 * (code + ops) : 0);
 }
+/** [#183] An applicant's thirteen skills (what they'd bring on their first day). */
+export function applicantSkills(role: string, sk: Sk, lead = 10) {
+  const lv = levelFor(Math.max(...sk));
+  return toSkills({
+    role: role as never,
+    sk,
+    lead,
+    care: careStart(role, lv, sk[3]),
+    rel: relStart(role, lv, sk[2]),
+    sec: secStart(role, lv, sk[0], sk[2]),
+    db: dbStart(role, lv, sk[0], sk[2]),
+  });
+}
 export function activityW(a: Activity): Sk {
   if (a.w) return a.w;
   if (a.task) return TASK_W[a.task];
@@ -345,6 +361,15 @@ export function learnTick(s: GameState) {
     }
     const r = LEARN_R * learnSpeed(s, p) * Math.min(1.5, p.hours / 8);
     for (const a of p.activities) {
+      // [#183] work on named skills trains those skills; the rest (courses, teaching, support…) the four families
+      const named = a.sk ?? (a.task ? TASK_SK[a.task] : a.w ? undefined : DUTY_SK[a.detail?.kind ?? ""]);
+      if (named) {
+        const g = trainSkills(p, named, r * a.share);
+        if (!g.some((x) => x > 0)) continue;
+        const e = (p.gains[a.label] = p.gains[a.label] || [0, 0, 0, 0]);
+        for (let k = 0; k < 4; k++) e[k] += g[k];
+        continue;
+      }
       const w = activityW(a);
       const g = p.sk.map((v, k) => (r * a.share * w[k] * (100 - v)) / 100) as Sk;
       if (!g.some((x) => x > 0)) continue;
@@ -359,6 +384,18 @@ export function learnTick(s: GameState) {
       const cur = p.tp[a.tech] ?? 0;
       p.tp[a.tech] = Math.min(100, cur + TECH_K * learnSpeed(s, p) * a.share * Math.min(1.5, p.hours / 8) * (100 - cur));
       if (!p.techs.includes(a.tech) && p.tp[a.tech] >= 5) p.techs.push(a.tech);
+    }
+    // [#183] a mentor passes on the skill of the mentee's job where they're furthest ahead, in the tenth of a day
+    // they give each mentee (MENTOR_TIME; Allen et al. 2004)
+    const mt = p.mentor ? s.people.find((x) => x.id === p.mentor) : undefined;
+    if (mt) {
+      const ks = adSkills(p.role, roleOf(p.role).w).map((k) => [k, sv(mt, k) - sv(p, k)] as const),
+        [k, gap] = ks.sort((a, b) => b[1] - a[1])[0] ?? ["prog", 0];
+      if (gap > 0) {
+        const g = trainSkills(p, { [k]: 1 }, r * MENTOR_TIME);
+        const e = (p.gains[MENTORING] = p.gains[MENTORING] || [0, 0, 0, 0]);
+        for (let i = 0; i < 4; i++) e[i] += g[i];
+      }
     }
     // [M33] leadership grows on the same curve: fast while leading, slowly from seniority (informal mentoring)
     const leading = p.activities.filter((a) => a.target?.kind === "lead").reduce((a, x) => a + x.share, 0);

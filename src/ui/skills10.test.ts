@@ -4,7 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize, tick } from "../engine/index";
-import { familyOf, ROLE_OCC, SKILL_IDS, syncSkills, toSkills } from "../engine/data/skills";
+import { DUTY_SK, familyOf, ROLE_OCC, SKILL_IDS, syncSkills, TASK_SK, toSkills, train } from "../engine/data/skills";
+import { taskFit } from "../engine/work";
+import { salesLead } from "../engine/contracts";
 import { ROLES } from "../engine/data/people";
 import { CV } from "./screens/Work";
 import { skillsOf as listOf } from "./skills";
@@ -64,5 +66,70 @@ describe("[#183] thirteen stored skills", () => {
     const rows = listOf(me);
     expect(rows.length).toBe(13);
     expect(rows.find((x) => x.k === "serv")!.v).toBe(me.care ?? 0);
+  });
+});
+
+describe("[#183] step 3: work uses and trains the named skills", () => {
+  it("QA work trains testing most; the family still grows as fast as before (transfer to siblings)", () => {
+    const s = newGame(4, "mad"),
+      p = s.people[0];
+    p.role = "qa" as never;
+    p.sk = [40, 20, 30, 10];
+    delete p.skills;
+    syncSkills(p);
+    const t0 = p.skills!.test!,
+      p0 = p.skills!.prog!,
+      code0 = p.sk[0];
+    const g = train(p, TASK_SK.QA, 0.05);
+    expect(p.skills!.test! - t0).toBeGreaterThan(p.skills!.prog! - p0);
+    // old rule: Code += rate × 0.6 × (100 − Code)/100
+    expect(g[0]).toBeCloseTo((0.05 * 0.6 * (100 - code0)) / 100, 9);
+    expect(familyOf(p.skills as never, "qa", 0)).toBeCloseTo(p.sk[0], 9);
+  });
+  it("task speed reads the stored skills; a duty reads its own skill; the lead salesperson is the best at sales", () => {
+    const s = newGame(4, "mad"),
+      p = s.people[0];
+    syncSkills(p);
+    const before = taskFit(p, "Design", null);
+    p.skills!.design = Math.min(100, p.skills!.design! + 30);
+    p.sk[1] = familyOf(p.skills as never, p.role, 1);
+    expect(taskFit(p, "Design", null)).toBeGreaterThan(before);
+    expect(DUTY_SK.legal.law).toBe(1);
+    const a = { ...p, id: "a", role: "sales", sk: [10, 10, 10, 30], skills: undefined },
+      b = { ...p, id: "b", role: "sales", sk: [10, 10, 10, 70], skills: undefined };
+    s.people.push(a as never, b as never);
+    expect(salesLead(s)?.id).toBe("b");
+  });
+});
+
+describe("[#183] step 4: hiring, teams and mentoring use the named skills", () => {
+  it("a job ad asks for three skills of the role's own work; a specialist's signature comes first", async () => {
+    const { adSkills } = await import("../engine/data/skills");
+    const { roleOf } = await import("../engine/data/people");
+    expect(adSkills("backend", roleOf("backend").w)[0]).toBe("prog");
+    expect(adSkills("sre", roleOf("sre").w)[0]).toBe("rel");
+    expect(adSkills("support", roleOf("support").w)[0]).toBe("serv");
+    expect(adSkills("designer", roleOf("designer").w)[0]).toBe("design");
+    for (const r of ROLES) expect(adSkills(r.id, r.w).length, r.id).toBeGreaterThan(0);
+  });
+  it("an interviewed applicant shows the ad's skills, from the skills they'd bring", async () => {
+    const { applicantSkills } = await import("../engine/people");
+    const sx = applicantSkills("qa", [60, 10, 40, 10]);
+    expect(familyOf(sx, "qa", 0)).toBeCloseTo(60, 9);
+    expect(sx.test).toBeGreaterThan(0);
+  });
+  it("a product whose team has nobody with the skill its work needs gets a warning naming the skill", async () => {
+    const { stallMonth, MIN_SKILL } = await import("../engine/migration");
+    const s = newGame(4, "mad"),
+      me = s.people[0];
+    const p = { id: "px", name: "Widget", stage: "dev", created: s.day - 100, tasks: [{ kind: "Design", done: 0, total: 10 }] };
+    s.products.push(p as never);
+    s.teams[0].alloc = [{ target: { kind: "product", id: "px" }, share: 1 }] as never;
+    if (!s.teams[0].members.includes(me.id)) s.teams[0].members.push(me.id);
+    me.sk[1] = MIN_SKILL - 10;
+    stallMonth(s);
+    const msgs = JSON.stringify(s.feed.filter((f) => f.title.startsWith("Nobody on")));
+    expect(msgs).toContain("Design");
+    expect(msgs).toContain("Widget");
   });
 });

@@ -1,4 +1,5 @@
 import { activity, type ProductWork, type TaskContext } from "./activity";
+import { DUTY_SK, TASK_SK, skillMix, sv } from "./data/skills";
 import { tr } from "../i18n/core";
 import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
@@ -18,7 +19,7 @@ import { stackOpt, ticketRate, FROZEN_KEEP } from "./products";
 import type { Duty, Activity, Allocation, Contract, GameState, Person, Product, Sk, Task, Team, TaskKind, TargetRef } from "./types";
 import { person, rng, teamOf, year } from "./core";
 import { channels, hungarian } from "./models";
-import { TASK_W, roleOf, SIDE } from "./data/people";
+import { roleOf, SIDE } from "./data/people";
 import { TECH } from "./data/tech";
 import { labor, leadShare, stressMult } from "./people";
 import { JOB_W, jobTech } from "./data/people";
@@ -42,8 +43,8 @@ export function techMult(p: Person, tech: string | null): number {
 export const TECH_K = 0.0115;
 /** fit(person, task) = Σ wₖ·skillₖ × tech familiarity; a founder counts as ≥ 75% of their main skill. */
 export function taskFit(p: Person, kind: TaskKind, tech: string | null): number {
-  const w = TASK_W[kind];
-  let base = p.sk.reduce((a, v, i) => a + v * w[i], 0);
+  // [#183] the task's named skills (TASK_SK)
+  let base = skillMix(p, TASK_SK[kind]);
   if (p.founder) base = Math.max(base, 0.75 * Math.max(...p.sk));
   // founders muddle through anything, slowly: never below 5, even with no skill and an unknown tool
   return p.founder ? Math.max(5, base * techMult(p, tech)) : base * techMult(p, tech);
@@ -599,6 +600,7 @@ export function allocateDay(s: GameState): Record<string, number> {
       p.activities.push({
         target: { kind: "bizdev" },
         w: [0, 0.1, 0.3, 0.6],
+        sk: DUTY_SK.strategy,
         ...activity({ kind: "strategy", title: st?.title }),
         share: 1,
       });
@@ -606,8 +608,15 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     if (roleOf(p.role).d === "legal") {
       // [M124] legal is company-wide: contracts, entities, compliance
-      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.6 * p.sk[3] + 0.4 * p.sk[2]) / 100);
-      p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.4, 0.6], ...activity(legalActivity(s)), share: 1, output: e });
+      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + sv(p, "law") / 100);
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: [0, 0, 0.4, 0.6],
+        sk: DUTY_SK.legal,
+        ...activity(legalActivity(s)),
+        share: 1,
+        output: e,
+      });
       continue;
     }
     if (roleOf(p.role).d === "finance") {
@@ -682,7 +691,7 @@ export function allocateDay(s: GameState): Record<string, number> {
     if (!shares.length) {
       if (p.founder && !s.employment) {
         // a founder with nothing assigned goes looking for work
-        const e = labor(p) * (0.3 + p.sk[3] / 100);
+        const e = labor(p) * (0.3 + sv(p, "sales") / 100);
         s.today.bizdev += e;
         p.activities.push({ target: { kind: "bizdev" }, ...activity({ kind: "prospecting" }), share: 1, output: e });
       }
@@ -705,10 +714,10 @@ export function allocateDay(s: GameState): Record<string, number> {
         const d = roleOf(p.role).d;
         const e = labor(p) * sh.share * Math.min(1.15, p.morale / 75);
         if (d === "marketing") {
-          s.today.brand += e * (0.3 + p.sk[3] / 100);
+          s.today.brand += e * (0.3 + skillMix(p, DUTY_SK.marketing) / 100);
           p.activities.push({ target: sh.target, ...activity({ kind: "brand" }), share: sh.share, output: e });
         } else {
-          const x = e * (0.3 + p.sk[3] / 100) * (d === "sales" || d === "founder" ? 1 : 0.3);
+          const x = e * (0.3 + sv(p, "sales") / 100) * (d === "sales" || d === "founder" ? 1 : 0.3);
           s.today.bizdev += x;
           p.activities.push({ target: sh.target, ...activity({ kind: "bizdev" }), share: sh.share, output: x });
         }

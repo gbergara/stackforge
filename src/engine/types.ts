@@ -49,6 +49,8 @@ export interface Activity {
   share: number;
   output?: number;
   w?: Sk;
+  /** [#183] the named skills this work uses and trains (else from its task or duty, else the four families w) */
+  sk?: Partial<Record<import("./data/skills").SkillId, number>>;
 }
 
 export interface Office {

@@ -43,7 +43,7 @@ import {
   type Team as TeamT,
   type TargetRef,
 } from "../../engine";
-import { CHANNELS, CNAME, LV, NAMES, flag, roleOf, SKILLS } from "../../engine/data/people";
+import { CHANNELS, CNAME, LV, NAMES, flag, roleOf } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { techInYear } from "../../engine/data/tech";
 import {
@@ -62,7 +62,8 @@ import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, p
 import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead } from "../../engine/leadership";
 import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
-import { leadShare, relStart, secStart, dbStart, levelFor } from "../../engine/people";
+import { applicantSkills, leadShare } from "../../engine/people";
+import { adSkills, SKILL_DEF } from "../../engine/data/skills";
 import {
   core,
   effOf,
@@ -1843,6 +1844,13 @@ function Hiring({ s }: { s: GameState }) {
                       {(j.count ?? 1) > 1 && <span className="mute"> ×{j.count}</span>} <Pill k="info">{j.apps.length} applicants</Pill>
                       {(j.count ?? 1) > 1 && <span className="tiny dim"> {tr("· {{count}} still to hire", { count: j.count })}</span>}
                     </h3>
+                    <p className="small">
+                      {tr("Asks for: {{skills}}", {
+                        skills: adSkills(j.role, roleOf(j.role).w)
+                          .map((k) => tr(SKILL_DEF[k].l))
+                          .join(", "),
+                      })}
+                    </p>
                     <p className="mute small">
                       {tr("{{v0}}/mo · {{remote}}{{v2}} · {{v3}} · posted {{v4}} days ago", {
                         v0: fmt$(j.sal),
@@ -1916,10 +1924,16 @@ function Hiring({ s }: { s: GameState }) {
                                   {tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}
                                 </span>
                               ) : null}
+                              {/* [#183] an interview shows the three skills the ad asks for */}
                               {a.iv
-                                ? `${SKILLS[a.sk.indexOf(core(a))]} ${core(a)}`
+                                ? (() => {
+                                    const sx = applicantSkills(j.role, a.sk, a.lead);
+                                    return adSkills(j.role, roleOf(j.role).w)
+                                      .map((k) => `${tr(SKILL_DEF[k].l)} ${Math.round(sx[k])}`)
+                                      .join(" · ");
+                                  })()
                                 : tr("skill ~{{v0}}–{{v1}}", { v0: Math.max(1, core(a) - 12), v1: core(a) + 12 })}{" "}
-                              {a.iv && <SpecSkill role={j.role} sk={a.sk} />}·{" "}
+                              ·{" "}
                               {a.counter ? (
                                 <>
                                   {tr("would sign for")} <b>{fmt$(a.counter)}</b>
@@ -2899,12 +2913,3 @@ function TopPerformers({ s }: { s: GameState }) {
 }
 
 /** [#131] after an interview: the specialist skill an applicant would bring to this job (reliability, security, database) */
-function SpecSkill({ role, sk }: { role: string; sk: number[] }) {
-  const lv = levelFor(core({ sk } as never));
-  const x = [
-    [tr("Reliability"), relStart(role, lv, sk[2])],
-    [tr("Security"), secStart(role, lv, sk[0], sk[2])],
-    [tr("Database"), dbStart(role, lv, sk[0], sk[2])],
-  ].filter(([, v]) => (v as number) >= 20) as [string, number][];
-  return x.length ? <>{x.map(([l, v]) => `· ${l} ${v} `).join("")}</> : null;
-}

@@ -98,9 +98,15 @@ export const ROLE_OCC: Record<string, string> = {
   dba: "15-1242.00",
 };
 /** A role's importance of each skill (O*NET 30.2, 1–5). */
+const IMC = new Map<string, Skills>();
 export const importance = (role: string): Skills => {
-  const im = IM[ROLE_OCC[role] ?? "15-1252.00"];
-  return Object.fromEntries(SKILL_IDS.map((k, i) => [k, im[i]])) as Skills;
+  let v = IMC.get(role);
+  if (!v) {
+    const im = IM[ROLE_OCC[role] ?? "15-1252.00"];
+    v = Object.freeze(Object.fromEntries(SKILL_IDS.map((k, i) => [k, im[i]]))) as Skills;
+    IMC.set(role, v);
+  }
+  return v;
 };
 const CONV = (f: number) => SKILL_IDS.filter((k) => SKILL_DEF[k].fam === f && !SKILL_DEF[k].keep);
 const topOf = (im: Skills, f: number) => Math.max(...CONV(f).map((k) => im[k]));
@@ -144,7 +150,100 @@ export function syncSkills(p: Person) {
     const want = p.sk[f] ?? 0,
       now = familyOf(sx, p.role, f);
     if (Math.abs(now - want) < 1e-9) continue;
-    const fresh = toSkills(p);
-    for (const k of CONV(f)) sx[k] = now > 0 ? Math.min(100, (sx[k] * want) / now) : fresh[k];
+    const base = toSkills(p);
+    for (const k of CONV(f)) sx[k] = now > 0 ? Math.min(100, (sx[k] * want) / now) : base[k];
   }
+}
+
+// ── step 3: work uses and trains the named skills ──
+/** [#183] Skills each kind of task uses (and trains), weights summing to 1. They keep the four-family weights the game
+ *  was balanced with (QA: half code, half ops), pointed at the skill the work really is. */
+export const TASK_SK: Record<import("../types").TaskKind, Partial<Skills>> = {
+  Design: { design: 1 },
+  Backend: { prog: 1 },
+  Frontend: { prog: 0.6, design: 0.4 },
+  Mobile: { prog: 1 },
+  QA: { test: 0.6, ops: 0.4 },
+  Ops: { ops: 0.8, prog: 0.2 },
+  Bugfix: { prog: 0.8, test: 0.2 },
+  Refactor: { prog: 1 },
+  Run: { ops: 0.9, prog: 0.1 },
+};
+/** Skills each duty uses and trains. Strategy is weighted as O*NET rates chief executives (people and financial
+ *  management, persuasion). */
+export const DUTY_SK: Record<string, Partial<Skills>> = {
+  sales: { sales: 1 },
+  prospecting: { sales: 1 },
+  bizdev: { sales: 1 },
+  marketing: { mkt: 0.6, design: 0.4 },
+  brand: { mkt: 0.6, design: 0.4 },
+  strategy: { mgmt: 0.36, fin: 0.36, sales: 0.28 },
+  legal: { law: 1 },
+};
+/** A weighted skill: Σ wₖ·skillₖ. */
+/** A person's skills brought in step with their older values first (anything may have changed those today). */
+const fresh = (p: Src): Skills => {
+  if ("id" in p && p.skills) syncSkills(p as Person);
+  return skillsOf(p);
+};
+export const skillMix = (p: Src, w: Partial<Skills>) => {
+  const sx = fresh(p);
+  let v = 0;
+  for (const k in w) v += sx[k as SkillId] * (w[k as SkillId] ?? 0);
+  return v;
+};
+/** One skill's value. */
+export const sv = (p: Src, k: SkillId) => fresh(p)[k];
+/** Practice on named skills: each grows by rate × weight × (100 − skill)/100 (the same exponential approach to mastery
+ *  as before, Newell & Rosenbloom 1981). Kept skills write their older value; families become their summaries again.
+ *  Returns how much each family moved (for the "where it came from" tallies). */
+export function train(p: Person, w: Partial<Skills>, rate: number): [number, number, number, number] {
+  syncSkills(p);
+  const sx = p.skills as Skills,
+    before = [0, 1, 2, 3].map((f) => p.sk[f]);
+  const fams = new Set<number>();
+  for (const k in w) {
+    const id = k as SkillId,
+      wt = w[id] ?? 0;
+    if (!wt) continue;
+    sx[id] = Math.min(100, sx[id] + (rate * wt * (100 - sx[id])) / 100);
+    const d = SKILL_DEF[id];
+    if (d.keep) (p as unknown as Record<string, number>)[d.keep] = sx[id];
+    else fams.add(d.fam);
+  }
+  // transfer of learning (Thorndike & Woodworth 1901; Singley & Anderson 1989): practice on one skill also improves
+  // its neighbours in the family, so the family grows as fast as before, rate × W_f × (100 − family)/100 with W_f
+  // the work's weight in that family; the skill practised gets its full gain, the untrained siblings the rest
+  const im = importance(p.role);
+  for (const f of fams) {
+    const W = Object.entries(w).reduce(
+        (a, [k, x]) => a + (SKILL_DEF[k as SkillId].fam === f && !SKILL_DEF[k as SkillId].keep ? (x ?? 0) : 0),
+        0,
+      ),
+      want = Math.min(100, before[f] + (rate * W * (100 - before[f])) / 100),
+      now = familyOf(sx, p.role, f),
+      rest = CONV(f).filter((k) => !w[k]),
+      sumIm = rest.reduce((a, k) => a + im[k], 0);
+    if (want > now && sumIm > 0) {
+      const D = CONV(f).reduce((a, k) => a + (im[k] * im[k]) / topOf(im, f), 0),
+        d = ((want - now) * D) / sumIm;
+      for (const k of rest) sx[k] = Math.min(100, sx[k] + d);
+    }
+    p.sk[f] = Math.min(100, familyOf(sx, p.role, f));
+  }
+  return before.map((b, f) => p.sk[f] - b) as [number, number, number, number];
+}
+
+// ── step 4: hiring ──
+/** The skill a specialist role is hired for, kept from its own track (#130, #131, support). */
+const SIGNATURE: Record<string, SkillId> = { support: "serv", sre: "rel", dba: "db", security: "sec" };
+/** [#183] The three skills a role's job ad asks for: its signature skill, then the skills of the families the role is
+ *  judged on (role weights w), most important first by O*NET. */
+export function adSkills(role: string, w: readonly number[]): SkillId[] {
+  const im = importance(role),
+    sig = SIGNATURE[role];
+  const rest = SKILL_IDS.filter((k) => k !== sig && !SKILL_DEF[k].keep && (w[SKILL_DEF[k].fam] ?? 0) > 0).sort(
+    (a, b) => im[b] * (w[SKILL_DEF[b].fam] ?? 0) - im[a] * (w[SKILL_DEF[a].fam] ?? 0) || im[b] - im[a],
+  );
+  return [...(sig ? [sig] : []), ...rest].slice(0, 3);
 }

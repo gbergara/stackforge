@@ -1,4 +1,5 @@
 import { feedMsg } from "../i18n/messages";
+import { sv } from "./data/skills";
 import { tr } from "../i18n/core";
 import { calDaysFor } from "./holidays";
 import { hqCountry } from "./ledger";
@@ -935,7 +936,7 @@ export function salesNegotiate(
     sp = salesLead(s);
   if (!g || !sp) return [];
   const r = rng(s),
-    skill = sp.sk[3] / 100,
+    skill = sv(sp, "sales") / 100,
     notes: string[] = [],
     who = sp.name.split(" ")[0];
   const t = teamId ?? clientTeam(s)?.id ?? s.teams[0]?.id;
@@ -994,7 +995,8 @@ export interface AutoClients {
   maxJobs: number;
   neg?: { price?: boolean; time?: boolean; pay?: boolean };
 }
-export const salesLead = (s: GameState) => s.people.filter((p) => roleOf(p.role).d === "sales").sort((a, b) => b.sk[3] - a.sk[3])[0];
+export const salesLead = (s: GameState) =>
+  s.people.filter((p) => roleOf(p.role).d === "sales").sort((a, b) => sv(b, "sales") - sv(a, "sales"))[0];
 export const clientTeam = (s: GameState) => s.teams.find((t) => t.focus === "clients");
 /** [M120] Every team doing client work (an organization can have several). */
 export const clientTeams = (s: GameState) => s.teams.filter((t) => t.focus === "clients" && t.members.length);

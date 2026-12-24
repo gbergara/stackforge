@@ -6198,5 +6198,8 @@
  "Customer service": "Atención al cliente",
  "People management": "Gestión de personas",
  "Financial management": "Gestión financiera",
- "Databases": "Bases de datos"
+ "Databases": "Bases de datos",
+ "Asks for: {{skills}}": "Pide: {{skills}}",
+ "Nobody on {{name}} is good at {{skill}}": "Nadie en {{name}} domina {{skill}}",
+ "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.": "El trabajo de {{kind}} en {{name}} necesita {{skill}}, y quien mejor lo hace en sus equipos tiene {{v}}. Irá muy despacio: contrata a alguien que lo domine o manda a alguien a un curso."
 }
