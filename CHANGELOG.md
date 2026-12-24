@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.59.0](https://github.com/gbergara/stackforge/compare/v0.58.0...v0.59.0) (2026-12-24)
+
+### ✨ Features
+
+* **reliability:** error-budget policy and on-call fatigue (fixes [#36](https://github.com/gbergara/stackforge/issues/36)) ([7104fed](https://github.com/gbergara/stackforge/commit/7104fedbc4c2a67de1217fb4561bdaaac2b588ed))
+
 ## [0.58.0](https://github.com/gbergara/stackforge/compare/v0.57.0...v0.58.0) (2026-12-24)
 
 ### ✨ Features
