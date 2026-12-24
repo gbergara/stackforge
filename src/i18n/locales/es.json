@@ -6175,5 +6175,8 @@
  "less than a day": "menos de un día",
  "about a day": "un día, más o menos",
  "about {{d}} days": "unos {{d}} días",
- "No raises this year. The one person paid under the market median noticed.": "Este año no hay subidas. La única persona que cobra por debajo de la mediana del mercado lo ha notado."
+ "No raises this year. The one person paid under the market median noticed.": "Este año no hay subidas. La única persona que cobra por debajo de la mediana del mercado lo ha notado.",
+ "{{name}}, {{yr}} (day {{day}}) · {{v2}} MB · saved {{v3}}": "{{name}}, {{yr}} (día {{day}}) · {{v2}} MB · guardada {{v3}}",
+ "playing now": "jugando ahora",
+ "Main menu (title screen)": "Menú principal (pantalla de inicio)"
 }

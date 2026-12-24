@@ -17,7 +17,7 @@ import { weekday } from "../engine/core";
 import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
-import { dbGames, loadDb, storageUsage, askPersist } from "./store";
+import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, toLanding, currentGameId } from "./store";
 import type { DbSave } from "./idb";
 import {
   onLanding,
@@ -667,6 +667,7 @@ function BrowserSaves({ close }: { close: () => void }) {
 /** [M127] Every game kept in the browser database (one per game, never deleted by the game), and how much room there is. */
 function DbSaves({ close }: { close: () => void }) {
   const [list, setList] = useState<DbSave[] | null>(null),
+    [del, setDel] = useState(""),
     [u, setU] = useState<Awaited<ReturnType<typeof storageUsage>>>(null);
   useEffect(() => {
     void dbGames().then(setList);
@@ -681,21 +682,48 @@ function DbSaves({ close }: { close: () => void }) {
         list.map((d) => (
           <div key={d.gameId} className="row between small">
             <span>
-              {tr("{{name}}, day {{day}} · {{v2}} MB · saved {{v3}}", {
-                name: d.name,
+              {d.who && <b>{d.who} · </b>}
+              {tr("{{name}}, {{yr}} (day {{day}}) · {{v2}} MB · saved {{v3}}", {
+                name: d.name === "Freelancer" ? tr("Freelancer") : d.name,
+                yr: d.yr ?? "",
                 day: d.day,
                 v2: (d.data.length / 1e6).toFixed(2),
-                v3: new Date(d.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
+                v3: new Date(d.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
               })}
+              {d.gameId === currentGameId() && <span className="good"> · {t("playing now")}</span>}
             </span>
-            <button
-              className="btn sm"
-              onClick={async () => {
-                if (await loadDb(d.gameId)) close();
-              }}
-            >
-              {t("Load")}
-            </button>
+            <span className="row" style={{ gap: 6 }}>
+              {d.gameId !== currentGameId() && (
+                <button
+                  className="btn sm"
+                  onClick={async () => {
+                    if (await loadDb(d.gameId)) close();
+                  }}
+                  aria-label={`${t("Load")} ${d.who ?? d.name}`}
+                >
+                  {t("Load")}
+                </button>
+              )}
+              {d.gameId !== currentGameId() && (
+                <button
+                  className={"btn sm" + (del === d.gameId ? " danger" : " ghost")}
+                  onClick={() => {
+                    if (del === d.gameId) {
+                      setDel("");
+                      void deleteSaved(d.gameId).then(() => dbGames().then(setList));
+                    } else setDel(d.gameId);
+                  }}
+                  onBlur={() => setDel((x) => (x === d.gameId ? "" : x))}
+                  aria-label={
+                    del === d.gameId
+                      ? t("Click again to delete {{n}} for good", { n: d.who ?? d.name })
+                      : `${t("Delete")} ${d.who ?? d.name}`
+                  }
+                >
+                  {del === d.gameId ? t("Sure? Delete") : t("Delete")}
+                </button>
+              )}
+            </span>
           </div>
         ))
       ) : (
@@ -833,6 +861,16 @@ function Menu({ close }: { close: () => void }) {
         )}
         <SaveFiles close={close} />
         <BrowserSaves close={close} />
+        <button
+          className="btn"
+          style={{ alignSelf: "flex-start" }}
+          onClick={() => {
+            toLanding();
+            close();
+          }}
+        >
+          {t("Main menu (title screen)")}
+        </button>
         <div className="field">
           <label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label>
           <textarea id="exp" readOnly rows={3} value={exportSave()} onFocus={(e) => e.target.select()} />

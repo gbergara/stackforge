@@ -365,6 +365,18 @@ export const onLanding = () => landingFor !== null && S?.gameId === landingFor;
 export const landingHasSave = () => hadSave;
 /** [#107] this tab is in a game: a reload (a new version, say) goes straight back to it */
 const IN_GAME = "sf.inGame";
+/** Back to the title screen (saves first): the clock stops behind it, and Continue comes back to this game. */
+export function toLanding() {
+  save();
+  landingFor = S.gameId;
+  hadSave = true;
+  try {
+    sessionStorage.removeItem(IN_GAME);
+  } catch {}
+  emit();
+}
+/** The game being played now (the saves list marks it and doesn't offer to delete it). */
+export const currentGameId = () => S.gameId;
 export function leaveLanding() {
   landingFor = null;
   try {
