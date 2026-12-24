@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.50.0](https://github.com/gbergara/stackforge/compare/v0.49.0...v0.50.0) (2026-12-24)
+
+### ✨ Features
+
+* **ukraine:** martial law, mobilisation and Diia City from 2022 (refs [#80](https://github.com/gbergara/stackforge/issues/80)) ([06ce519](https://github.com/gbergara/stackforge/commit/06ce519ea33ac2fb41b2b9a505f9b522e864c6c2))
+
 ## [0.49.0](https://github.com/gbergara/stackforge/compare/v0.48.0...v0.49.0) (2026-12-24)
 
 ### ✨ Features
