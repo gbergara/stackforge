@@ -549,6 +549,36 @@ export function seatTaken(s: GameState, p: Person): string {
     who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= 5 && mgrTitle(x.role, 5) === t);
   return who ? tr("{{name}} is already {{t}}.", { name: who.name, t }) : "";
 }
+/** [Run 0.72.1] One holder per top title, whatever made the second one (a move to management at level 5, an
+ *  acquisition or a subsidiary merging in): the one longest in the post keeps it, the other steps down to Director
+ *  (level 4) of the same department on the same pay. Runs on load and daily. */
+export function oneTopSeat(s: GameState) {
+  const by = new Map<string, Person[]>();
+  for (const p of s.people)
+    if (!p.founder && p.track === "mgr" && p.level >= 5) {
+      const t = mgrTitle(p.role, 5);
+      by.set(t, [...(by.get(t) ?? []), p]);
+    }
+  for (const [t, ps] of by) {
+    if (ps.length < 2) continue;
+    const [keep, ...rest] = [...ps].sort((a, b) => (a.levelSince ?? 0) - (b.levelSince ?? 0));
+    for (const p of rest) {
+      p.level = 4;
+      p.levelSince = s.day;
+      logCareer(s, p, "seat", `Became ${mgrTitle(p.role, 4)}: ${keep.name} is ${t}`);
+      feed(
+        s,
+        "",
+        feedMsg("One {{t}}: {{name}}", { t, name: keep.name }),
+        feedMsg("{{other}} becomes {{title}} under {{name}}, on the same pay. A department has one head.", {
+          other: p.name,
+          title: mgrTitle(p.role, 4),
+          name: firstName(keep),
+        }),
+      );
+    }
+  }
+}
 export const nextTitle = (p: Person, track = p.track) =>
   track === "mgr" && p.level + 1 >= 3
     ? p.role === "accountant" && p.level + 1 >= 4
@@ -988,11 +1018,13 @@ export function setMentor(s: GameState, id: string, mentor: string): string {
   p.mentor = m.id;
   p.morale = clamp(p.morale + 3, 1, 100);
   logCareer(s, p, "mentor", `${m.founder ? "You" : m.name} started mentoring them`);
+  const same = firstName(m) === firstName(p);
   return m.founder
     ? tr("You now mentor {{name}}. {{name}} learns 60% faster; mentoring takes 10% of your time.", { name: firstName(p) })
     : tr("{{mentor}} now mentors {{name}}. {{name}} learns 60% faster; mentoring takes 10% of {{mentor}}'s time.", {
-        mentor: firstName(m),
-        name: firstName(p),
+        // two Marcs: full names, or the sentence can't tell them apart
+        mentor: same ? m.name : firstName(m),
+        name: same ? p.name : firstName(p),
       });
 }
 /** [M74] Send someone on training. Courses and conferences take them off work; conferences lift morale. */

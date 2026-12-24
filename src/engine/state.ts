@@ -1,3 +1,4 @@
+import { oneTopSeat } from "./people";
 import { uniqueTeamNames } from "./teamNames";
 import { syncSkills } from "./data/skills";
 import { canPay, maxPrice, refPrice } from "./products";
@@ -287,6 +288,7 @@ export function upgrade(raw: unknown): GameState {
     p.recSince ??= p.levelSince;
     p.workDays ??= 0;
   }
+  oneTopSeat(s); // older saves may hold two CTOs
   uniqueTeamNames(s); // [Run4] older saves may hold two teams with one name, sharing a payroll line
   s.today.finance ??= 0;
   s.delegate ||= { vacation: false, promotions: false, headcount: false };

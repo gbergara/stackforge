@@ -18,7 +18,7 @@ import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act as engineAct, dateStr, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
-import { jobMarket, makePerson } from "../src/engine/hiring";
+import { hireBlock, jobMarket, makePerson } from "../src/engine/hiring";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
@@ -145,6 +145,8 @@ const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number),
 const CEO = process.env.BOT === "ceo",
   CEO_H = +(process.env.CEO_H ?? 180);
 type Act = (s: GameState, a: never) => unknown;
+/** Hybrid when there's a desk for them, remote when the office is full: don't post a job the game will refuse. */
+const deskMode = (s: GameState) => (hireBlock(s, "hybrid") && !hireBlock(s, "remote") ? "remote" : "hybrid");
 function ceoRoutine(s: GameState, d: number, A: Act) {
   // after a wind-up, start again: a new company from the founder's savings, as a player would
   if (!s.company) {
@@ -206,7 +208,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
         role: "fullstack",
         lvl: 1,
         sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq })),
-        remote: "hybrid",
+        remote: deskMode(s),
         lang: "en",
         chan: "board",
         team: need.id,
@@ -269,7 +271,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
             role,
             lvl: 1,
             sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role, office: s.hq })),
-            remote: "hybrid",
+            remote: deskMode(s),
             lang: "en",
             chan: "board",
             team: role === "fullstack" ? engTeam : s.teams[0].id,
@@ -345,7 +347,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
           role: "accountant",
           lvl: 1,
           sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "accountant", office: s.hq })),
-          remote: "hybrid",
+          remote: deskMode(s),
           lang: "en",
           chan: "board",
           team: s.teams[0].id,

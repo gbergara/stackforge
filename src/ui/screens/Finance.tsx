@@ -497,7 +497,7 @@ export function Finance(props: Props) {
           <h3>{tr("Nothing to account for yet")}</h3>
           <p className="mute">
             {tr(
-              "Until you register a business, money is just yours: clients and employers pay into your personal account, and work costs come out of it. Forecasts, P&amp;L, loans and books start the day you register.",
+              "Until you register a business, money is just yours: clients and employers pay into your personal account, and work costs come out of it. Forecasts, P&L, loans and books start the day you register.",
             )}
           </p>
           <div className="row" style={{ gap: 24 }}>

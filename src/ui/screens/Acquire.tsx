@@ -200,7 +200,7 @@ export function Acquire({ s }: { s: GameState }) {
       <Subsidiaries s={s} />
       <p className="tiny dim">
         {tr(
-          "Worth = revenue × the software multiple of the day ({{v0}} per €1M of revenue at 20% margin, no growth). Goodwill is written off over 10 years in your P&amp;L. Formulas: Engine → Buying companies.",
+          "Worth = revenue × the software multiple of the day ({{v0}} per €1M of revenue at 20% margin, no growth). Goodwill is written off over 10 years in your P&L. Formulas: Engine → Buying companies.",
           { v0: fmtRev(worth(s, 1e6, 0, 0.2)) },
         )}
       </p>

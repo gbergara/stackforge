@@ -306,7 +306,7 @@ export function Leadership({ s }: { s: GameState }) {
           <div className="row small" style={{ gap: 8 }}>
             <span className="mute">
               {tr(
-                "You're the CEO. A hired CEO sets the strategy, chairs these meetings, covers missing seats, and can run the plan for you; you become Founder &amp; Chair and keep your own role.",
+                "You're the CEO. A hired CEO sets the strategy, chairs these meetings, covers missing seats, and can run the plan for you; you become Founder & Chair and keep your own role.",
               )}
             </span>
             <button className="btn sm" onClick={() => hire("exec")}>
@@ -393,7 +393,7 @@ export function Leadership({ s }: { s: GameState }) {
         </div>
         <span className="tiny dim">
           {tr(
-            'You hold one seat at a time. As CEO you set the goals yourself. In another seat you propose that domain\'s goals, and your leadership skill lifts that department like a hired C-level would ({{v0}}/100). Taking a non-CEO seat makes you "Founder &amp; CTO" (or whichever) and opens the quarterly meeting even with no hires.',
+            'You hold one seat at a time. As CEO you set the goals yourself. In another seat you propose that domain\'s goals, and your leadership skill lifts that department like a hired C-level would ({{v0}}/100). Taking a non-CEO seat makes you "Founder & CTO" (or whichever) and opens the quarterly meeting even with no hires.',
             { v0: Math.round(me.lead ?? 0) },
           )}
         </span>
