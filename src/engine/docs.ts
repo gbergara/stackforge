@@ -448,6 +448,19 @@ export const DOCS: Doc[] = [
     ref: "Thorndike, E. L. & Woodworth, R. S. (1901). The influence of improvement in one mental function upon the efficiency of other functions. Psychological Review 8.",
   },
   {
+    id: "reputation",
+    grp: "Products",
+    name: "Reputation: being good and being known",
+    drives: "Reputation once your products have users",
+    f: "target = 100 × good × known, good = the user-weighted rating of live products, (rating − 1) / 4; known = ln(1 + users) / ln(1 + 1,000,000), at most 1\nevery day: rep += (target − rep) × (1 − e^(−1/365)), so it closes about 63% of the gap in a year\nlaunches, press reviews, outages, late client jobs, support complaints and defaults still move it on top; below 1,000 users the market has no view yet and only those events count",
+    p: [
+      ["full prominence", "1,000,000 users"],
+      ["adjustment", "1 year"],
+    ],
+    ref: "Rindova, V. P., Williamson, I. O., Petkova, A. P. & Sever, J. M. (2005). Being good or being known: an empirical examination of the dimensions, antecedents, and consequences of organizational reputation. Academy of Management Journal 48(6), 1033–1049. Board, S. & Meyer-ter-Vehn, M. (2013). Reputation for quality. Econometrica 81(6), 2381–2462. Jegadeesh, N. & Titman, S. (1993). Returns to buying winners and selling losers. Journal of Finance 48(1), 65–91. The year and the million users are game tuning.",
+    links: [["Being good or being known (AMJ)", "https://doi.org/10.5465/AMJ.2005.19573108"]],
+  },
+  {
     id: "leadlearn",
     grp: "People",
     name: "Leaders keep learning",

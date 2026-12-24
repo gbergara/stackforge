@@ -1,3 +1,4 @@
+import { reputationDay } from "./reputation";
 import { feedMsg } from "../i18n/messages";
 import { familyTick } from "./family";
 import { discoveryTick } from "./discovery";
@@ -73,6 +74,7 @@ function tickDay(s: GameState) {
   fatigueTick(s, r);
   allocateDay(s);
   for (const p of s.products) productDay(s, p);
+  reputationDay(s); // [#137]
   sunsetTick(s);
   suitsTick(s);
   endingTick(s);
