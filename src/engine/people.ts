@@ -932,7 +932,10 @@ export function setMentor(s: GameState, id: string, mentor: string): string {
   }
   const m = s.people.find((x) => x.id === mentor);
   if (!m || m === p) return "";
-  if (craft(m).v < craft(p).v + 15) return tr("{{v0}} isn't far enough ahead to mentor {{v1}}.", { v0: firstName(m), v1: firstName(p) });
+  if (craft(m).v < craft(p).v + 15)
+    return m.founder
+      ? tr("You aren't far enough ahead to mentor {{v1}}.", { v1: firstName(p) })
+      : tr("{{v0}} isn't far enough ahead to mentor {{v1}}.", { v0: firstName(m), v1: firstName(p) });
   if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES)
     return tr("{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.", {
       v0: m.founder ? tr("You") : firstName(m),

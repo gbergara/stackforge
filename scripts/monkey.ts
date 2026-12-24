@@ -698,6 +698,8 @@ for (const seed of seeds) {
     fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-actions.log`, full.join("\n") + "\n");
     if (snap && issues.size > issues0) fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-state-at-first-issue.json`, snap);
     fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-end-state.json`, serialize(s));
+    // what the bot found (empty when the seed is clean), so the archive says why it failed
+    fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-issues.txt`, [...issues].map(([k, v]) => `${k} → ${v}`).join("\n") + "\n");
     console.log(`bot log for seed ${seed} in ${process.env.BOTLOG}/`);
   }
   console.log(

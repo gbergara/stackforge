@@ -2540,7 +2540,6 @@
  "It costs {{v0}}. Your business has {{v1}}.": "Cuesta {{v0}}. Tu negocio tiene {{v1}}.",
  "You bought {{name}}": "Has comprado {{name}}",
  "{{v0}} for {{what}}.": "{{v0}} por {{what}}.",
- "{{v0}} for {{what}}: {{v2}} a year in revenue, {{heads}} people, {{products}} product{{v5}}. {{v6}} The first year carries integration costs.": "{{v0}} por {{what}}: {{v2}} al año de ingresos, {{heads}} personas, {{products}} producto{{v5}}. {{v6}} El primer año arrastra costes de integración.",
  "Margin {{v0}}% (checked).": "Margen del {{v0}}% (comprobado).",
  "You'll find out the real margin in the first months.": "Sabrás el margen real en los primeros meses.",
  "You sold {{name}}": "Has vendido {{name}}",
@@ -2548,7 +2547,6 @@
  "{{name}} has {{heads}} people: too many to fold in at once (up to {{MERGE_MAX}}). Keep it as a subsidiary.": "{{name}} tiene {{heads}} personas: demasiadas para integrarlas de golpe (hasta {{MERGE_MAX}}). Mantenla como filial.",
  "{{name}} is now part of {{v1}}": "{{name}} ya forma parte de {{v1}}",
  "the company": "la empresa",
- "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.": "Se han unido {{length}} producto{{v1}} y {{v2}} personas, en un equipo nuevo llamado {{name}} (en remoto desde {{cc}} hasta que les des mesas). Espera un primer año duro: la gente adquirida se va el doble y la moral empieza baja. Habla con ellos, págales bien y dales un papel claro.",
  "{{name}} is a back-office team. Give this work to a product or client team.": "{{name}} es un equipo de back-office. Da este trabajo a un equipo de producto o de clientes.",
  "Team split into squads": "Equipo dividido en escuadras",
  "You've hired a CEO: you can't hold that seat too.": "Has contratado un CEO: no puedes ocupar tú también ese puesto.",
@@ -5647,9 +5645,7 @@
  "Its products, people and office become yours. They keep their years of service; you review who stays (they leave twice as often in the first two years)": "Sus productos, su gente y su oficina pasan a ser tuyos. Conservan su antigüedad; tú decides quién se queda (se van el doble de a menudo los dos primeros años)",
  "Keep at least one person.": "Deja al menos a una persona.",
  "Severance would cost {{v0}}. Your business has {{v1}}.": "La indemnización costaría {{v0}}. Tu empresa tiene {{v1}}.",
- "{{name}} let {{n}} people go": "{{name}} despidió a {{n}} personas",
  "Severance {{v0}}. Revenue now {{v1}} a year, margin {{v2}}%.": "Indemnizaciones: {{v0}}. Ingresos ahora de {{v1}} al año, margen del {{v2}} %.",
- "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.": "Se han incorporado {{length}} producto{{v1}} y {{v2}} personas, en un equipo nuevo llamado {{name}}, con su oficina. Decide quién se queda en la pantalla de Adquisiciones: conservan su antigüedad, así que despedir a alguien cuesta indemnización. El primer año será duro: el personal adquirido se va el doble de a menudo y la moral empieza baja.",
  "Ending the lease early costs {{v0}} (three months' rent).": "Romper el contrato antes de tiempo cuesta {{v0}} (tres meses de alquiler).",
  "settled for {{v0}}": "acuerdo por {{v0}}",
  "won: they paid {{v0}} of your costs": "ganado: pagaron {{v0}} de tus costas",
@@ -6168,5 +6164,10 @@
  "A private equity fund": "Un fondo de capital privado",
  "A solo founder": "Un fundador en solitario",
  "An agency": "Una agencia",
- "A company in the same market": "Una empresa del mismo mercado"
+ "A company in the same market": "Una empresa del mismo mercado",
+ "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.": "Se han unido {{length}} producto{{v1}} y {{v2}} personas, en un equipo nuevo llamado {{name}} (en remoto desde {{cc}} hasta que les des mesas). Espera un primer año duro: la gente adquirida se va el doble y la moral empieza baja. Habla con ellos, págales bien y dales un papel claro.",
+ "{{v0}} for {{what}}: {{v2}} a year in revenue. Products: {{products}}. People: {{heads}}. {{v6}} The first year carries integration costs.": "{{v0}} por {{what}}: {{v2}} al año de ingresos. Productos: {{products}}. Personas: {{heads}}. {{v6}} El primer año conlleva costes de integración.",
+ "{{name}} cut its staff by {{n}}": "{{name}} ha reducido su plantilla en {{n}}",
+ "You aren't far enough ahead to mentor {{v1}}.": "No le llevas suficiente ventaja a {{v1}} para ser su mentor.",
+ "Products joining: {{length}}. People joining: {{v2}}, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.": "Productos que se incorporan: {{length}}. Personas que se incorporan: {{v2}}, en un equipo nuevo llamado {{name}}, con su oficina. Decide quién se queda en la pantalla de Adquisiciones: conservan su antigüedad, así que despedir a alguien cuesta indemnización. El primer año será duro: el personal adquirido se va el doble de a menudo y la moral empieza baja."
 }

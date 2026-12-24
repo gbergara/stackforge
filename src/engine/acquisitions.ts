@@ -245,14 +245,13 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
     "good",
     feedMsg("You bought {{name}}", { name: d.name }),
     feedMsg(
-      "{{v0}} for {{what}}: {{v2}} a year in revenue, {{heads}} people, {{products}} product{{v5}}. {{v6}} The first year carries integration costs.",
+      "{{v0}} for {{what}}: {{v2}} a year in revenue. Products: {{products}}. People: {{heads}}. {{v6}} The first year carries integration costs.",
       {
         v0: fmt$(d.price),
         what: d.what,
         v2: fmtRev(d.rev),
         heads: d.heads,
         products: d.products,
-        v5: d.products === 1 ? "" : "s",
         v6: d.dd
           ? feedMsg("Margin {{v0}}% (checked).", { v0: Math.round(d.margin * 100) })
           : feedMsg("You'll find out the real margin in the first months."),
@@ -326,7 +325,7 @@ export function trimSub(s: GameState, id: string, n: number): string {
   feed(
     s,
     "bad",
-    feedMsg("{{name}} let {{n}} people go", { name: x.name, n: p.n }),
+    feedMsg("{{name}} cut its staff by {{n}}", { name: x.name, n: p.n }),
     feedMsg("Severance {{v0}}. Revenue now {{v1}} a year, margin {{v2}}%.", {
       v0: fmt$(p.cost),
       v1: fmtRev(p.rev),
@@ -507,8 +506,8 @@ export function mergeSub(s: GameState, id: string): string {
     "good",
     feedMsg("{{name}} is now part of {{v1}}", { name: x.name, v1: s.company?.name ?? feedMsg("the company") }),
     feedMsg(
-      "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.",
-      { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name },
+      "Products joining: {{length}}. People joining: {{v2}}, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.",
+      { length: made.length, v2: people.length, name: x.name },
     ),
   );
   return "";
