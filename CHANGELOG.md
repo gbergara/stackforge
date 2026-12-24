@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.44.0](https://github.com/gbergara/stackforge/compare/v0.43.0...v0.44.0) (2026-12-24)
+
+### ✨ Features
+
+* **rivals:** rivals and world companies have a home country and offices abroad (fixes [#123](https://github.com/gbergara/stackforge/issues/123)) ([81531fa](https://github.com/gbergara/stackforge/commit/81531fa091dc2926386ea6478f88b627db1c0544))
+
 ## [0.43.0](https://github.com/gbergara/stackforge/compare/v0.42.2...v0.43.0) (2026-12-24)
 
 ### ✨ Features
