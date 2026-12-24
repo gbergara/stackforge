@@ -729,7 +729,7 @@ export const DOCS: Doc[] = [
     id: "migration",
     grp: "Products",
     name: "Moving a live product to new technology",
-    drives: "Product → Rating & tech: Move",
+    drives: "Product → Tech: Move",
     f: "nothing to build or move for their role on a live product: engineers answer tickets (if any wait) and run the servers; designers help marketing\none layer at a time (backend, web frontend, apps, database, hosting)\neffort = (4 + 1.6 × shipped features) × layer weight (backend 1, apps 1, frontend 0.8, database 0.6) points, + 30% QA\nhosting is a rehost (lift and shift): 0.5 + 0.05 × shipped features points (a point is a person-day of 8 hours), + a smoke test (30%, at least a quarter of a day)\nengineers split their product time by the priorities: new features, fixing bugs, refactoring and the move (its own slider, default 0.5)\nat switch-over: code quality = new stack's (performance + reliability) × 5 averaged; debt × 0.55 (database × 0.85, hosting unchanged); hidden regressions += 0.5 × features × weight\nrating breakdown: each driver's stars = r̂(x) − r̂(x − term), r̂ = 1 + 4·logistic(x)",
     p: [],
     ref: "Fowler (2004) Strangler Fig Application; Spolsky (2000) Things You Should Never Do, Part I; Gartner (2010) the five Rs of cloud migration, and AWS (2016) the six Rs: rehost (lift and shift) is the cheapest.",
@@ -931,7 +931,7 @@ export const DOCS: Doc[] = [
     id: "privacy",
     grp: "Money",
     name: "Data breaches and data protection law",
-    drives: "Products → Rating & tech → Data protection; breach costs and fines (#20)",
+    drives: "Products → Security → Data protection; breach costs and fines (#20)",
     f: "monthly breach hazard = 1 − (1 − 0.279)^(1/24) ≈ 1.35% while a product has 10,000+ users\nrecords = min(users, 24,615 × e^N(−0.32, 0.8)); cost = records × $148 × 1.025^(year−2018) ÷ USD per EUR\nfine: Spain's LOPD from 14 Jan 2000, serious infringement (art. 44.3.h) from €60,101.21 (art. 45), €40,001 from 6 Mar 2011 (Ley 2/2011); GDPR from 25 May 2018 in the EEA and UK: the AEPD's average fine (€48k 2019, €55k 2022), at most max(€10M, 2% of turnover) (art. 83(4)); elsewhere no fine",
     ref: "IBM Security & Ponemon Institute (2018), Cost of a Data Breach Study: Global Overview. Ley Orgánica 15/1999 (LOPD), arts. 44–45; Ley 2/2011 de Economía Sostenible. Regulation (EU) 2016/679 (GDPR), arts. 33 and 83. CMS GDPR Enforcement Tracker Report, Spain.",
     p: [
@@ -1824,7 +1824,7 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Reliability: incidents, uptime, SLA",
     drives:
-      "Product → Rating & tech → Reliability: hours down, uptime, MTTR/MTBF, error budget, SLA credits; angry reviews; reputation only for outages people notice",
+      "Product → Reliability: hours down, uptime, MTTR/MTBF, error budget, SLA credits; angry reviews; reputation only for outages people notice",
     f: "on-call coverage c = min(1, ops effort averaged over working days ÷ (0.2 + 0.15·log10(1 + users/2000))): about one ops engineer per product covers it\nhours down ~ lognormal(median = 0.6 + 8.5·(1 − c)^1.5 h, σ 0.8), max 72 h\nusers lost = min(5%, 0.2% × hours); angry reviews = users × 0.0004 × min(12, 1 + hours) × 1.5 at 1.3★\nreputation −min(1, users/20000) × min(3, hours/4) × (0.5 B2B, 0.3 consumer), only if ≥ 0.05\navailability = 1 − hours down ÷ hours; error budget = (1 − SLO) × 30 days\nmonthly SLA miss → service credits: 10% of MRR (25% under 99%, 50% under 95%)\nneeds ops when on-call coverage < 70% and: an SLA miss in 90 days, the error budget spent, ≥ 4 h down in 30 days, or > 5k users with coverage < 40%; an outage of ≥ 2 h (or ≥ 2k users) then brings a request to post an ops job (every 60 days at most, none while one is open), team leads ask for it too\nB2B paid conversion × (1 + 8% per SLA step), × 0.9 with no SLA",
     ref: "Beyer, Jones, Petoff & Murphy (2016). Site Reliability Engineering (Google), ch. 3–4: SLOs and error budgets. Lognormal repair times: Kececioglu (1995), Maintainability Engineering. Credit tiers modelled on public cloud SLAs.",
     p: [],

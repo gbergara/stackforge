@@ -1,4 +1,4 @@
-// [#20] Products → Rating & tech: the data protection law in force, the breach risk and past breaches.
+// [#20] Products → Security: the data protection law in force, the breach risk and past breaches.
 import { tr } from "../i18n";
 import { fmt$, fmtN, shortDate, type GameState } from "../engine";
 import { year } from "../engine/core";

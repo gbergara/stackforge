@@ -250,7 +250,7 @@ export function ebPolicyDay(s: GameState, p: Product) {
       "bad",
       feedMsg("{{name}}: feature releases stop", { name: p.name }),
       feedMsg(
-        "It has used its whole error budget ({{v0}} down in 30 days, {{v1}} allowed). Under the error-budget policy the team fixes bugs, pays down debt and keeps it running until it's back within its SLA. Turn the policy off under Products → Rating & tech → Reliability.",
+        "It has used its whole error budget ({{v0}} down in 30 days, {{v1}} allowed). Under the error-budget policy the team fixes bugs, pays down debt and keeps it running until it's back within its SLA. Turn the policy off under Products → Reliability.",
         { v0: fmtH(eb!.used), v1: fmtH(eb!.budget) },
       ),
     );

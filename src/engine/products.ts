@@ -330,7 +330,7 @@ export function productDay(s: GameState, p: Product) {
       "bad",
       feedMsg("{{name}} is missing the people on phones", { name: p.name }),
       feedMsg(
-        "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Rating & tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.",
+        "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.",
         { v0: Math.round(pr.d.mobile * 100), name: p.name, v1: Math.round(pr.reach * 100) },
       ),
     );

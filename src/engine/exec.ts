@@ -2041,12 +2041,12 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
     case "rating":
       return {
         go: "products",
-        tabs: { prodtab: o.kind === "users" ? "now" : "quality" },
+        tabs: { prodtab: o.kind === "rating" ? "rating" : "now" },
         prod: o.pid,
-        l: o.kind === "users" ? "Products · users" : "Products · quality",
+        l: o.kind === "users" ? "Products · users" : o.kind === "rating" ? "Products · rating" : "Products · bugs and priorities",
       };
     case "cover":
-      return { go: "products", tabs: { prodtab: "quality" }, prod: o.pid, l: "Products · support coverage" };
+      return { go: "products", tabs: { prodtab: "reliability" }, prod: o.pid, l: "Products · reliability" };
     case "mrr":
     case "rev":
     case "profit":

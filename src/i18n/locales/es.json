@@ -5717,9 +5717,6 @@
  "{{name}} is missing the people on phones": "{{name}} se está perdiendo a la gente del móvil",
  "Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market: on phones only through the browser.": "Dispositivos: {{v0}}% ordenador, {{v1}}% móviles y tabletas. {{name}} llega al {{v2}}% del mercado: en el móvil, solo a través del navegador.",
  "Devices: {{v0}}% desktop, {{v1}}% phones and tablets. {{name}} reaches {{v2}}% of the market.": "Dispositivos: {{v0}}% ordenador, {{v1}}% móviles y tabletas. {{name}} llega al {{v2}}% del mercado.",
- "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Rating & tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.": "El {{v0}}% de sus usuarios navega ya en móviles y tabletas, y {{name}} solo llega al {{v1}}% del mercado. Reescríbelo para móvil (Productos → Valoración y tecnología → Apps y plataformas: pasa a React Native, Flutter, iOS o Android) para recuperarlos.",
- "Rating & tech": "Valoración y tecnología",
- "Rating & tech · moving": "Valoración y tecnología · en migración",
  "Your company is listed: hand it to the market and step down.": "Tu empresa cotiza: déjala en manos del mercado y da un paso atrás.",
  "A year as the world's biggest software company: leave on top.": "Un año como la mayor empresa de software del mundo: retírate en lo más alto.",
  "A buyer's offer for the whole company is on the table.": "Hay sobre la mesa una oferta por toda la empresa.",
@@ -5955,7 +5952,13 @@
  "People on call: {{v0}} · night pages in 30 days: {{v1}}{{v2}}. About 3 in 4 incidents happen out of hours; Google's SRE book wants at least {{v3}} people in a rota so nobody is on call more than a week in four.": "Personas de guardia: {{v0}} · avisos nocturnos en 30 días: {{v1}}{{v2}}. Unas 3 de cada 4 incidencias ocurren fuera de horario; el libro de SRE de Google pide al menos {{v3}} personas por turno rotatorio para que nadie esté de guardia más de una semana de cada cuatro.",
  " It happened out of hours: {{who}} was paged and fixed it at night (coverage {{v0}}%).": " Pasó fuera de horario: avisaron a {{who}}, que lo arregló de noche (cobertura {{v0}}%).",
  "{{name}}: feature releases stop": "{{name}}: se paran los lanzamientos de funciones",
- "It has used its whole error budget ({{v0}} down in 30 days, {{v1}} allowed). Under the error-budget policy the team fixes bugs, pays down debt and keeps it running until it's back within its SLA. Turn the policy off under Products → Rating & tech → Reliability.": "Ha agotado su presupuesto de errores ({{v0}} caído en 30 días, {{v1}} permitidos). Con la política de presupuesto de errores, el equipo corrige errores, reduce la deuda técnica y lo mantiene en marcha hasta que vuelva a cumplir su SLA. Desactiva la política en Productos → Valoración y tecnología → Fiabilidad.",
  "{{name}}: back within its error budget": "{{name}}: vuelve a estar dentro de su presupuesto de errores",
- "After {{v0}} days of reliability work, feature releases start again.": "Tras {{v0}} días de trabajo en fiabilidad, vuelven los lanzamientos de funciones."
+ "After {{v0}} days of reliability work, feature releases start again.": "Tras {{v0}} días de trabajo en fiabilidad, vuelven los lanzamientos de funciones.",
+ "It has used its whole error budget ({{v0}} down in 30 days, {{v1}} allowed). Under the error-budget policy the team fixes bugs, pays down debt and keeps it running until it's back within its SLA. Turn the policy off under Products → Reliability.": "Ha agotado su presupuesto de errores ({{v0}} caído en 30 días, {{v1}} permitidos). Con la política de presupuesto de errores, el equipo corrige errores, reduce la deuda técnica y lo mantiene en marcha hasta que vuelva a cumplir su SLA. Desactiva la política en Productos → Fiabilidad.",
+ "{{v0}}% of its users browse on phones and tablets now, and {{name}} reaches only {{v1}}% of the market. Rewrite it for phones (Products → Tech → Apps & platforms: move to React Native, Flutter, iOS or Android) to win them back.": "El {{v0}}% de sus usuarios navega ya en móviles y tabletas, y {{name}} solo llega al {{v1}}% del mercado. Reescríbelo para móvil (Productos → Tecnología → Apps y plataformas: pasa a React Native, Flutter, iOS o Android) para recuperarlos.",
+ "Tech · moving": "Tecnología · migrando",
+ "Tech": "Tecnología",
+ "Security": "Seguridad",
+ "Sales & marketing": "Ventas y marketing",
+ "Nothing to show until it's in beta: no users, no incidents, no data to protect yet.": "Nada que mostrar hasta la beta: aún no hay usuarios, ni incidencias, ni datos que proteger."
 }
