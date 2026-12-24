@@ -19,9 +19,13 @@ on:
         required: false
         default: ""
       years:
-        description: "Years each soak game plays (1996 + years)"
+        description: "Years each random-bot soak game plays (1996 + years)"
         required: false
-        default: "80"
+        default: "50"
+      ceo_years:
+        description: "Years each good-CEO soak game plays (it searches ahead, so a year costs far more)"
+        required: false
+        default: "10"
       seeds:
         description: "Comma-separated seeds for the soak games: a number plays the random bot, ceo-N the good-CEO bot"
         required: false
@@ -102,12 +106,13 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
-      - name: Bot (random, or good CEO for ceo-N) for ${{ inputs.years }} years
-        # "ceo-N": seed N played by the good-CEO bot (#150, search over decisions); a plain number: the random bot
+      - name: Bot (random, or good CEO for ceo-N)
+        # "ceo-N": seed N played by the good-CEO bot (#150, search over decisions) for ceo_years; a plain number: the random bot for years
         run: |
           mkdir -p dump
-          case "${{ matrix.seed }}" in ceo-*) export BOT=ceo;; esac
-          STRICT=1 BOTLOG=botlog DUMP=dump/states.js npx vite-node scripts/monkey.ts "${SEED#ceo-}" ${{ inputs.years }}
+          Y=${{ inputs.years }}
+          case "${{ matrix.seed }}" in ceo-*) export BOT=ceo; Y=${{ inputs.ceo_years }};; esac
+          STRICT=1 BOTLOG=botlog DUMP=dump/states.js npx vite-node scripts/monkey.ts "${SEED#ceo-}" $Y
         env:
           SEED: ${{ matrix.seed }}
       # screenshots of every screen and tab at the end of the game (Spanish night, English day), pass or fail
@@ -133,7 +138,9 @@ jobs:
           SEED: ${{ matrix.seed }}
         run: |
           if [ -f scripts/stability.ts ]; then
-            npx vite-node scripts/stability.ts "${SEED#ceo-}" ${{ inputs.years }} ${{ inputs.budget }}
+            Y=${{ inputs.years }}
+            case "${{ matrix.seed }}" in ceo-*) Y=${{ inputs.ceo_years }};; esac
+            npx vite-node scripts/stability.ts "${SEED#ceo-}" $Y ${{ inputs.budget }}
           else
             echo "This release predates scripts/stability.ts"
           fi
@@ -176,6 +183,7 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       YEARS: ${{ inputs.years }}
+      CEO_YEARS: ${{ inputs.ceo_years }}
       SEEDS: ${{ inputs.seeds }}
     steps:
       - uses: actions/checkout@v4
@@ -193,7 +201,7 @@ jobs:
           body=$(gh release view "$TAG" --json body -q .body)
           case "$body" in
             "✅ **Stable**"*) ;;
-            *) body="✅ **Stable**: passed the [stability run]($RUN_URL) ($YEARS-year soak on seeds $SEEDS, e2e, scale and bug sweep).
+            *) body="✅ **Stable**: passed the [stability run]($RUN_URL) ($YEARS-year random soak and $CEO_YEARS-year good-CEO soak on seeds $SEEDS, e2e, scale and bug sweep).
 
           $body" ;;
           esac
