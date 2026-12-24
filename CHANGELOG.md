@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.43.0](https://github.com/gbergara/stackforge/compare/v0.42.2...v0.43.0) (2026-12-24)
+
+### ✨ Features
+
+* **rivals:** rivals led by named founders who poach, start price wars, bid for your products and sue (fixes [#26](https://github.com/gbergara/stackforge/issues/26)) ([bae6001](https://github.com/gbergara/stackforge/commit/bae6001320d4cdf92a8699830942b97daac6f950))
+
 ## [0.42.2](https://github.com/gbergara/stackforge/compare/v0.42.1...v0.42.2) (2026-12-24)
 
 ### 🐛 Fixes
