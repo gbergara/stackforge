@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.67.4](https://github.com/gbergara/stackforge/compare/v0.67.3...v0.67.4) (2026-12-24)
+
+### 🐛 Fixes
+
+* **market:** the share price counts the losses still to come, and a bigger offering pushes it further down ([#152](https://github.com/gbergara/stackforge/issues/152)) ([2f08769](https://github.com/gbergara/stackforge/commit/2f087692e9757f595fae5c8b0d728c3cbded47a5))
+
 ## [0.67.3](https://github.com/gbergara/stackforge/compare/v0.67.2...v0.67.3) (2026-12-24)
 
 ### 🐛 Fixes
