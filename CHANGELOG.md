@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.47.0](https://github.com/gbergara/stackforge/compare/v0.46.0...v0.47.0) (2026-12-24)
+
+### ✨ Features
+
+* **ending:** endings, a legacy score, the company's story and a yearly Top 100 (fixes [#29](https://github.com/gbergara/stackforge/issues/29)) ([41f1e6e](https://github.com/gbergara/stackforge/commit/41f1e6ea00bc0076f237d28f89e28aae0bd1d48b)), closes [#1](https://github.com/gbergara/stackforge/issues/1)
+
 ## [0.46.0](https://github.com/gbergara/stackforge/compare/v0.45.0...v0.46.0) (2026-12-24)
 
 ### ✨ Features
