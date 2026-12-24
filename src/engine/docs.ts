@@ -1639,7 +1639,7 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Selling or shutting down a product",
     drives: "Product page → Sell… / Shut down…",
-    f: "sale price ≈ max(ARR × max(1, ½ × the year's investor multiple) × (0.6 + 0.1 × rating), €1 × users) × U(0.75, 1.2)\nan offer arrives 3–8 weeks after you put it up for sale; you can refuse\nshutdown: 30 days' notice, users and MRR fall 5% a day, reputation −min(4, 0.5 + users/4,000); then hosting stops and its team is freed",
+    f: "sale price ≈ max(R × max(1, ½ × the year's investor multiple) × (0.6 + 0.1 × rating), €1 × users) × U(0.75, 1.2)\nR = max(MRR × 12, the product's revenue in the books over the last 12 months), so one-off sales and ads count\nno offer below €1,000\nan offer arrives 3–8 weeks after you put it up for sale; you can refuse\nshutdown: 30 days' notice, users and MRR fall 5% a day, reputation −min(4, 0.5 + users/4,000); then hosting stops and its team is freed",
     p: [],
     ref: "Damodaran, A. (2012). Investment Valuation, 3rd ed., ch. 20 (revenue multiples). Wiley.",
   },

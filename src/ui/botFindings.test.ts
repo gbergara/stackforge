@@ -9,7 +9,7 @@ import { act } from "../engine/actions";
 import { registerNow } from "../engine/incorporation";
 import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market";
 import { outsideControl } from "../engine/board";
-import { sunsetTick } from "../engine/sunset";
+import { saleValue, sunsetTick } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
 import { makeOfferTo } from "../engine/hiring";
 
@@ -83,6 +83,26 @@ describe("bot findings", () => {
     const low = Math.round(a.ask * 1.05);
     for (let i = 0; i < 20; i++) expect(makeOfferTo(s, j.id, a.id, low)).toMatch(/already turned that down/);
     expect(s.people.some((p) => p.name === a.name)).toBe(false);
+  });
+  it("a game sold once is valued on what it earned in the last year, not on €1 a user", () => {
+    const s = veteran(newGame(5, "mad"));
+    s.savings += 2000;
+    registerNow(s, "Acme", "llc");
+    const p = createProduct(s, {
+      name: "Quest",
+      cat: "game",
+      model: "once",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Levels"],
+    });
+    p.stage = "live";
+    p.users = 27_000;
+    p.mrr = 0;
+    s.monthly = Array.from(
+      { length: 12 },
+      () => ({ rev: 27_000, cost: 5000, books: { rev: { "Licence sales|Quest": 27_000 }, exp: {} } }) as never,
+    );
+    expect(saleValue(s, p)).toBeGreaterThan(300_000);
   });
   it("[#153] coworking desks can't be sublet, and a tenant never pays more than the going rate", () => {
     const s = veteran(newGame(5, "mad"));
