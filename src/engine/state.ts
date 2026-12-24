@@ -136,7 +136,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     savings: save0,
     ptx: [{ day: 0, amt: save0, note: tr("Savings from summer jobs") }],
     repLog: [],
-    informal: { yr: 1998, inc: 0, by: {}, owed: 0, untaxed: 0 },
+    informal: { yr: startYear, inc: 0, by: {}, owed: 0, untaxed: 0 },
     regDay: null,
     noPlana: false,
     offices: [],
