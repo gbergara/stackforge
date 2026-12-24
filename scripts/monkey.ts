@@ -192,6 +192,27 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
         .sort((x, y) => gigPayFor(s, y) / y.d - gigPayFor(s, x) / x.d)[0];
     if (ok) A(s, { t: "takeOffer", id: ok.id, team, share: 1 } as never);
   }
+  // someone left: a product team or the client-work team without an engineer advertises for one straight away
+  {
+    const isEng = (id: string) => ["backend", "frontend", "fullstack"].includes(s.people.find((q) => q.id === id)?.role ?? "");
+    const need = s.teams.find(
+      (t) => (t.name === "Client work" || t.alloc.some((x) => x.target.kind === "product")) && !t.members.some(isEng),
+    );
+    const open = s.jobs.some((j) => ["backend", "frontend", "fullstack"].includes(j.role)),
+      waiting = (s.permits ?? []).some((x) => x.kind === "hire");
+    if (need && !open && !waiting && s.jobs.length < 3 && s.cash > 3 * burn(s))
+      A(s, {
+        t: "postJob",
+        role: "fullstack",
+        lvl: 1,
+        sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq })),
+        remote: "hybrid",
+        lang: "en",
+        chan: "board",
+        team: need.id,
+        office: s.hq,
+      } as never);
+  }
   if (d % 30) return;
   // a product whose team has no engineer left (people left, or only sales and support remain) gets one from the biggest team; teams left empty are closed
   for (const p of s.products.filter((x) => !x.closing)) {
@@ -308,8 +329,11 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
     if (lead) out.push({ l: "manager " + big.name, a: [{ t: "toManagement", id: lead.id }] });
   }
   if (big && big.members.length >= 9) out.push({ l: "split " + big.name, a: [{ t: "splitTeam", id: big.id }] });
-  const acct = s.people.find((q) => q.role === "accountant");
-  if (!acct && s.people.length >= 6 && s.jobs.length < 2)
+  const acct = s.people.find((q) => q.role === "accountant"),
+    coming = (r: string) =>
+      (s.permits ?? []).some((x) => x.kind === "hire" && (x.hire as { role?: string } | undefined)?.role === r) ||
+      s.jobs.some((j) => j.role === r); // accepted and waiting for a permit, or already advertised
+  if (!acct && !coming("accountant") && s.people.length >= 6 && s.jobs.length < 2)
     out.push({
       l: "hire accountant",
       a: [
