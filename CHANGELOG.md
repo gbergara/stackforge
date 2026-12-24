@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.3](https://github.com/gbergara/stackforge/compare/v0.73.2...v0.73.3) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** 'At this pace' follows a smoothed daily pace at each day's share, so it no longer jumps (fixes [#213](https://github.com/gbergara/stackforge/issues/213)) ([c01fe0a](https://github.com/gbergara/stackforge/commit/c01fe0a91624fd448a5dcd9ec6f2bc5052215628))
+* findings from the v0.73.1 stability run (fixes [#211](https://github.com/gbergara/stackforge/issues/211), fixes [#212](https://github.com/gbergara/stackforge/issues/212)) ([ef755fb](https://github.com/gbergara/stackforge/commit/ef755fb082f9ec9ce2fe7518befb1b7438a1b373))
+* **ui:** readable skill names in Skills compared, amounts on one line in By kind of client, two texts translated (fixes [#214](https://github.com/gbergara/stackforge/issues/214)) ([9da00ec](https://github.com/gbergara/stackforge/commit/9da00ecf2a07cecd6aa2ef1ec34c8af4b2a65473))
+
 ## [0.73.2](https://github.com/gbergara/stackforge/compare/v0.73.1...v0.73.2) (2026-12-24)
 
 ### 🐛 Fixes
