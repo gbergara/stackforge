@@ -11,6 +11,7 @@ import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market"
 import { outsideControl } from "../engine/board";
 import { saleValue, sunsetTick } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
+import { Finance } from "./screens/Finance";
 import { makeOfferTo } from "../engine/hiring";
 import { reliabilityDay } from "../engine/reliability";
 
@@ -84,6 +85,17 @@ describe("bot findings", () => {
     const low = Math.round(a.ask * 1.05);
     for (let i = 0; i < 20; i++) expect(makeOfferTo(s, j.id, a.id, low)).toMatch(/already turned that down/);
     expect(s.people.some((p) => p.name === a.name)).toBe(false);
+  });
+  it("[#184] Finance's 'Owed to you' counts every open invoice, like Client work", () => {
+    const s = veteran(newGame(5, "mad"));
+    s.savings += 2000;
+    registerNow(s, "Acme", "llc");
+    s.receivables.push(
+      { id: "a", client: "X", title: "A", amt: 814, issued: 0, due: 30, pays: 60, bad: false, note: "" },
+      { id: "b", client: "Y", title: "B", amt: 671, issued: 0, due: 30, pays: 60, bad: true, note: "" },
+    );
+    const html = renderToStaticMarkup(createElement(Finance, { s, go: () => {}, dispatch: () => {} } as never));
+    expect(html).toContain("1,485");
   });
   it("an outage message counts the same users as the incident history", () => {
     const s = veteran(newGame(5, "mad"));

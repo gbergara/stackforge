@@ -8,6 +8,7 @@ import { BackOfficeCard, BudgetView } from "./Budget";
 import { marketAt } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
+import { owedTotal } from "../../engine/contracts";
 import { sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
 import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
@@ -545,7 +546,8 @@ function FinanceBody({ s, go }: Props) {
           </div>
           <button className="tstat linkbtn" onClick={() => setTab("inv")} title={tr("Who owes you")}>
             <span>{tr("Owed to you")}</span>
-            <b>{fmt$(s.receivables.filter((i) => !i.bad).reduce((x, i) => x + i.amt, 0))}</b>
+            {/* [#184] everything still owed, as Client work shows it: whether a client will pay isn't known in advance */}
+            <b>{fmt$(owedTotal(s))}</b>
           </button>
           <div className="tstat">
             <span>{tr("Loans")}</span>
