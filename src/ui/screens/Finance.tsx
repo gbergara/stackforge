@@ -726,7 +726,7 @@ function FinanceBody({ s, go }: Props) {
   );
 }
 
-function Invoices({ s }: { s: GameState }) {
+export function Invoices({ s }: { s: GameState }) {
   const list = s.receivables.slice().sort((a, b) => a.due - b.due);
   const late = list.filter((i) => s.day > i.due);
   return (

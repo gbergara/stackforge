@@ -7,6 +7,7 @@ import { tr, tx } from "../../i18n";
 import { calDaysFor } from "../../engine/holidays";
 import { hqCountry } from "../../engine/ledger";
 import { ClientStats } from "./ClientStats";
+import { Invoices } from "./Finance";
 import { useDeepTab } from "../kit";
 import { adbudg } from "../../engine/models";
 import { owedBy } from "../../engine/collections";
@@ -1287,44 +1288,8 @@ export function Work({ s }: Props) {
               </tbody>
             </SortableTable>
           </div>
-          <div className="card pad0 scroll">
-            <SortableTable className="table">
-              <thead>
-                <tr>
-                  <th>{tr("Invoice")}</th>
-                  <th className="r">{tr("Amount")}</th>
-                  <th className="r">{tr("Due")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {s.receivables.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      {r.client}
-                      <div className="dim tiny">{tx(r.title)}</div>
-                    </td>
-                    <td data-sort={r.amt} className="r num">
-                      {fmt$(r.amt)}
-                    </td>
-                    <td data-sort={r.due} className={"r num " + (s.day > r.due ? "bad" : "")}>
-                      {s.day > r.due
-                        ? tr("{{v0}}d late", { v0: s.day - r.due })
-                        : r.due === s.day
-                          ? "today"
-                          : tr("in {{v0}}d", { v0: r.due - s.day })}
-                    </td>
-                  </tr>
-                ))}
-                {!s.receivables.length && (
-                  <tr>
-                    <td colSpan={3} className="mute">
-                      {tr("Nobody owes you money.")}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </SortableTable>
-          </div>
+          {/* the same invoices and chase steps as Finance → Invoices: remind, formal demand, court, agency */}
+          {s.receivables.length ? <Invoices s={s} /> : <div className="card mute">{tr("Nobody owes you money.")}</div>}
         </div>
       )}
     </>
