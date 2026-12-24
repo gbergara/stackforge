@@ -103,16 +103,25 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Random-play bot for ${{ inputs.years }} years
-        run: STRICT=1 BOTLOG=botlog npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
-      # on a failure: every action the bot took, and the game state when the first issue appeared (load it to debug)
-      - name: Keep the bot log
-        if: failure()
+        run: mkdir -p dump && STRICT=1 BOTLOG=botlog DUMP=dump/states.js npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
+      # screenshots of every screen and tab at the end of the game (Spanish night, English day), pass or fail
+      - name: Screenshots of the final game
+        if: always()
+        continue-on-error: true
+        run: |
+          npm run build
+          npx playwright install --with-deps chromium
+          node e2e/shots.mjs dump/states.js botlog/shots
+      # every action the bot took, the end state, and on a failure the state when the first issue appeared (load it to
+      # debug); kept a day when the run passes, 30 days when it fails
+      - name: Keep the bot log and screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: botlog-seed-${{ matrix.seed }}
           path: botlog/
           if-no-files-found: ignore
-          retention-days: 30
+          retention-days: ${{ job.status == 'success' && 1 || 30 }}
       - name: Determinism, save and resume, time budget
         run: |
           if [ -f scripts/stability.ts ]; then

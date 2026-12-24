@@ -687,11 +687,11 @@ for (const seed of seeds) {
     }
   }
   dumps.push(serialize(s));
-  if (process.env.BOTLOG && issues.size > issues0) {
+  if (process.env.BOTLOG) {
     const fs = await import("node:fs");
     fs.mkdirSync(process.env.BOTLOG, { recursive: true });
     fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-actions.log`, full.join("\n") + "\n");
-    if (snap) fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-state-at-first-issue.json`, snap);
+    if (snap && issues.size > issues0) fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-state-at-first-issue.json`, snap);
     fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-end-state.json`, serialize(s));
     console.log(`bot log for seed ${seed} in ${process.env.BOTLOG}/`);
   }
