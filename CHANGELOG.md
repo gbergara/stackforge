@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.41.1](https://github.com/gbergara/stackforge/compare/v0.41.0...v0.41.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **tax:** the unregistered-income year starts at the year you start in (fixes [#46](https://github.com/gbergara/stackforge/issues/46)) ([12db0a2](https://github.com/gbergara/stackforge/commit/12db0a294a9ee00de23a062f9960b98796b84069))
+
 ## [0.41.0](https://github.com/gbergara/stackforge/compare/v0.40.4...v0.41.0) (2026-12-24)
 
 ### ✨ Features
