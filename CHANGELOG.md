@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.71.1](https://github.com/gbergara/stackforge/compare/v0.71.0...v0.71.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** an overbooked team serves the earliest deadline first and says which job will be late; estimates count paid leave; a job heading for lateness is flagged (fixes [#176](https://github.com/gbergara/stackforge/issues/176), fixes [#164](https://github.com/gbergara/stackforge/issues/164)) ([e69f01a](https://github.com/gbergara/stackforge/commit/e69f01af1ecce23666203d9bdbf6c529876acc02))
+* **people:** tasks and duties train each skill family exactly as fast as before the thirteen skills (refs [#183](https://github.com/gbergara/stackforge/issues/183)) ([d08c276](https://github.com/gbergara/stackforge/commit/d08c276c7da93b78543f25fcf71c9170c6ffb9c3))
+
 ## [0.71.0](https://github.com/gbergara/stackforge/compare/v0.70.0...v0.71.0) (2026-12-24)
 
 ### ✨ Features
