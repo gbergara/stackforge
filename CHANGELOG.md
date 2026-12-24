@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.64.0](https://github.com/gbergara/stackforge/compare/v0.63.1...v0.64.0) (2026-12-24)
+
+### ✨ Features
+
+* **ui:** every tab is in the address, so a reload or a link opens the same place ([c6478ac](https://github.com/gbergara/stackforge/commit/c6478ac40f0c6a6ae1fa2784d290d6d5d7e7bc9f))
+
 ## [0.63.1](https://github.com/gbergara/stackforge/compare/v0.63.0...v0.63.1) (2026-12-24)
 
 ### 🐛 Fixes
