@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.42.2](https://github.com/gbergara/stackforge/compare/v0.42.1...v0.42.2) (2026-12-24)
+
+### 🐛 Fixes
+
+* **wages:** developer pay in the poorest countries follows national income (fixes [#86](https://github.com/gbergara/stackforge/issues/86)) ([863b821](https://github.com/gbergara/stackforge/commit/863b8218bf9f78ae52470e6d947df806ad5203ef))
+
 ## [0.42.1](https://github.com/gbergara/stackforge/compare/v0.42.0...v0.42.1) (2026-12-24)
 
 ### 🐛 Fixes
