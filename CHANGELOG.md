@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.61.0](https://github.com/gbergara/stackforge/compare/v0.60.0...v0.61.0) (2026-12-24)
+
+### ✨ Features
+
+* **reliability:** a reliability skill and SRE teams (fixes [#129](https://github.com/gbergara/stackforge/issues/129)) ([c540936](https://github.com/gbergara/stackforge/commit/c540936ed68a8f09e999e9d25036e71462cb3a79))
+
 ## [0.60.0](https://github.com/gbergara/stackforge/compare/v0.59.0...v0.60.0) (2026-12-24)
 
 ### ✨ Features
