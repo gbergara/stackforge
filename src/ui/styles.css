@@ -1659,7 +1659,14 @@ h1 {
   z-index: 45;
   display: grid;
   gap: 6px;
+  /* [#177] a long decision scrolls inside instead of covering the screen */
+  max-height: min(60vh, 460px);
+  overflow-y: auto;
   animation: popin 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+/* [#177] room under the page's last controls while a decision floats over the corner */
+body.has-pop .main {
+  padding-bottom: min(62vh, 480px);
 }
 .eventpop p {
   color: var(--mute);

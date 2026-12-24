@@ -6207,5 +6207,6 @@
  "Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)": "Frena {{title}}: {{left}} días para su plazo (todavía no hay avance suficiente para estimarlo)",
  "needs {{need}}% to keep the deadline, gets {{got}}%: it will be late": "necesita un {{need}} % para cumplir el plazo y recibe un {{got}} %: llegará tarde",
  "{{title}} is heading for a late delivery": "{{title}} va camino de entregarse tarde",
- "At its current pace {{title}} for {{client}} needs about {{eta}} more days, and its deadline is in {{left}}. Give it more of its team's time (high priority), put more people on it, or ask the client for more time.": "Al ritmo actual, {{title}} para {{client}} necesita unos {{eta}} días más y su plazo vence en {{left}}. Dale más tiempo de su equipo (prioridad alta), pon a más gente o pide más tiempo al cliente."
+ "At its current pace {{title}} for {{client}} needs about {{eta}} more days, and its deadline is in {{left}}. Give it more of its team's time (high priority), put more people on it, or ask the client for more time.": "Al ritmo actual, {{title}} para {{client}} necesita unos {{eta}} días más y su plazo vence en {{left}}. Dale más tiempo de su equipo (prioridad alta), pon a más gente o pide más tiempo al cliente.",
+ "Later (Esc): it waits in the inbox": "Luego (Esc): te espera en la bandeja de entrada"
 }

@@ -344,18 +344,34 @@ function Top({
 }
 
 /** A decision that just arrived pops up like a game event, wherever you are. */
-function EventPop({ s }: { s: GameState }) {
+export function EventPop({ s }: { s: GameState }) {
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
   const item = s.feed.find((x) => x.choices && !x.done && !seen.has(x.id) && s.day - x.day < 10);
+  const id = item?.id,
+    later = () => id && setSeen((v) => new Set(v).add(id));
+  // [#177] it floats over the corner without blocking the screen: Escape puts it in the inbox for later, and the page
+  // gets room at the bottom so nothing stays hidden under it
+  useEffect(() => {
+    if (!id) return;
+    document.body.classList.add("has-pop");
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector(".overlay")) setSeen((v) => new Set(v).add(id));
+    };
+    window.addEventListener("keydown", k);
+    return () => {
+      document.body.classList.remove("has-pop");
+      window.removeEventListener("keydown", k);
+    };
+  }, [id]);
   if (!item) return null;
   const f = displayFeed(item);
   return (
-    <div className="eventpop" role="dialog" aria-label={f.title}>
+    <div className="eventpop" role="dialog" aria-modal="false" aria-label={f.title}>
       <div className="row between">
         <span className="eyebrow">
           {t("Decision")} · {shortDate(s, f.day)}
         </span>
-        <button className="btn sm ghost" aria-label={t("Later")} onClick={() => setSeen(new Set(seen).add(f.id))}>
+        <button className="btn sm ghost" title={t("Later (Esc): it waits in the inbox")} onClick={later}>
           {t("Later")}
         </button>
       </div>
