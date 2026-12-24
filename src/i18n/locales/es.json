@@ -928,7 +928,6 @@
  "Hire an accountant": "Contratar a un contable",
  "Out each month: people {{v0}} · rent {{v1}}{{v2}} · hosting {{v3}} · perks {{v4}}{{v5}}{{v6}}{{v7}}. This is the company account: homes and rentals you own personally go through your own account (Life).": "Sale cada mes: personas {{v0}} · alquiler {{v1}}{{v2}} · hosting {{v3}} · ventajas {{v4}}{{v5}}{{v6}}{{v7}}. Esta es la cuenta de la empresa: las casas y alquileres que tienes a título personal van por tu propia cuenta (Personal).",
  " · owned offices {{v0}} (mortgage {{v1}}, upkeep {{v2}})": " · oficinas en propiedad {{v0}} (hipoteca {{v1}}, mantenimiento {{v2}})",
- " · RETA {{v0}}": " · RETA {{v0}}",
  " − tenants {{v0}}": " − inquilinos {{v0}}",
  " · loans {{v0}}": " · préstamos {{v0}}",
  "Your CFO says": "Tu director financiero dice",
@@ -6181,5 +6180,6 @@
  "{{v0}} already turned that down: they'd sign for {{v1}}.": "{{v0}} ya rechazó eso: firmaría por {{v1}}.",
  "{{v2}}: {{v0}}/month{{v1}}.": "{{v2}}: {{v0}}/mes{{v1}}.",
  "free, funded by ads": "gratis, se financia con anuncios",
- "Self-employed social security": "Seguridad social de autónomo"
+ "Self-employed social security": "Seguridad social de autónomo",
+ " · {{v1}} {{v0}}": " · {{v1}} {{v0}}"
 }

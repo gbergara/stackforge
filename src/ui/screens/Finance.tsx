@@ -8,7 +8,7 @@ import { BackOfficeCard, BudgetView } from "./Budget";
 import { marketAt } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
-import { sumO, profitStreak, bookLabel } from "../../engine/ledger";
+import { sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
 import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
 import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
@@ -367,7 +367,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
                     : "",
                   v3: fmt$(hostingNow(s)),
                   v4: fmt$(perksMonthly(s)),
-                  v5: cuota(s) ? tr(" · RETA {{v0}}", { v0: fmt$(cuota(s)) }) : "",
+                  v5: cuota(s) ? tr(" · {{v1}} {{v0}}", { v1: ssLabel(s), v0: fmt$(cuota(s)) }) : "",
                   v6: subletIncome(s) ? tr(" − tenants {{v0}}", { v0: fmt$(subletIncome(s)) }) : "",
                   v7: s.loans.length ? tr(" · loans {{v0}}", { v0: fmt$(s.loans.reduce((a, l) => a + l.pmt, 0)) }) : "",
                 },
