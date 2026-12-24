@@ -3,6 +3,15 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.6](https://github.com/gbergara/stackforge/compare/v0.68.5...v0.68.6) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** a cancelled job's deposit or partial payment counts toward what the client paid (fixes [#170](https://github.com/gbergara/stackforge/issues/170)) ([7a93802](https://github.com/gbergara/stackforge/commit/7a93802bd790d1c8f518f89f1b7cad177a2ebfc1))
+* **company:** a new company after a liquidation starts with its own statements, job counts and client tallies (fixes [#169](https://github.com/gbergara/stackforge/issues/169)) ([5ac08e5](https://github.com/gbergara/stackforge/commit/5ac08e548da38e8fe2d1405db1fe944def20620d))
+* **products:** a migration's QA waits for the rebuild, and a move nobody can do is flagged after three weeks (fixes [#171](https://github.com/gbergara/stackforge/issues/171)) ([553830e](https://github.com/gbergara/stackforge/commit/553830e551a303a934f84beba390084dbc952ef1))
+* **security:** a data breach costs by Verizon's 2015 log-log model, so small breaches cost far less a record (fixes [#172](https://github.com/gbergara/stackforge/issues/172)) ([d7a9f9e](https://github.com/gbergara/stackforge/commit/d7a9f9e7674a6ab098682867b45d2abe1da6a0bb))
+
 ## [0.68.5](https://github.com/gbergara/stackforge/compare/v0.68.4...v0.68.5) (2026-12-24)
 
 ### 🐛 Fixes
