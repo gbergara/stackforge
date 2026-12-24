@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.2](https://github.com/gbergara/stackforge/compare/v0.73.1...v0.73.2) (2026-12-24)
+
+### 🐛 Fixes
+
+* **gear:** second-hand computers show Output against the machine their user has now, and their card is translated (fixes [#210](https://github.com/gbergara/stackforge/issues/210)) ([dbcddd3](https://github.com/gbergara/stackforge/commit/dbcddd37fceaf9824cfb353f7e62df749f4e006a))
+
 ## [0.73.1](https://github.com/gbergara/stackforge/compare/v0.73.0...v0.73.1) (2026-12-24)
 
 ### 🐛 Fixes
