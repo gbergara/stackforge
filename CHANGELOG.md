@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.40.4](https://github.com/gbergara/stackforge/compare/v0.40.3...v0.40.4) (2026-12-24)
+
+### 🐛 Fixes
+
+* **career:** job offers stay in the city they were posted in when you move (fixes [#121](https://github.com/gbergara/stackforge/issues/121)) ([9b172a5](https://github.com/gbergara/stackforge/commit/9b172a52e476f70262b214b7e2f812cad5e7d234))
+
 ## [0.40.3](https://github.com/gbergara/stackforge/compare/v0.40.2...v0.40.3) (2026-12-24)
 
 ### 🐛 Fixes
