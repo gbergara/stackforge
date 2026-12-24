@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.62.1](https://github.com/gbergara/stackforge/compare/v0.62.0...v0.62.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **products:** never more paying customers than users (fixes [#133](https://github.com/gbergara/stackforge/issues/133)) ([5cdec12](https://github.com/gbergara/stackforge/commit/5cdec1218f7648d980ddf3ab00e93245c8854e17))
+* **saves:** a new game starts exactly as it would after saving and loading (fixes [#134](https://github.com/gbergara/stackforge/issues/134)) ([bc76b1a](https://github.com/gbergara/stackforge/commit/bc76b1ac62b88ad1ddd3c1881dd1a88148fc311e))
+
 ## [0.62.0](https://github.com/gbergara/stackforge/compare/v0.61.0...v0.62.0) (2026-12-24)
 
 ### ✨ Features
