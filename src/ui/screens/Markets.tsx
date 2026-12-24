@@ -1,3 +1,4 @@
+import { ownPct } from "../../engine/core";
 import { dateLoc } from "../../engine/core";
 import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
@@ -113,7 +114,7 @@ export function Markets({ s }: { s: GameState }) {
             <Kpi
               l={tr("Your stake")}
               v={fmt$(Math.round(myStakeValue(s)))}
-              sub={tr("{{v0}}% of the company", { v0: (s.cap?.[0]?.pct ?? 0).toFixed(1) })}
+              sub={tr("{{v0}}% of the company", { v0: ownPct(s.cap?.[0]?.pct ?? 0) })}
             />
             <Kpi l={tr("Fair value (ARR × multiple)")} v={px(fundamental(s))} sub={tr("the price drifts toward it")} />
           </div>

@@ -3568,8 +3568,6 @@
  "Idle · no assignment": "Parado · sin asignación",
  "{{v0}} no longer mentors {{v1}}.": "{{v0}} ya no mentoriza a {{v1}}.",
  "{{v0}} isn't far enough ahead to mentor {{v1}}.": "{{v0}} no está lo bastante por delante para mentorizar a {{v1}}.",
- "{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.": "{{v0}} ya mentoriza{{v1}} a {{MAX_MENTEES}} personas.",
- "{{v0}} now mentor{{v1}} {{v2}}: they learn 60% faster, and {{v3}} 10% of {{v4}} time.": "{{v0}} ahora mentoriza{{v1}} a {{v2}}: aprende un 60% más rápido, y {{v3}} el 10% de {{v4}} tiempo.",
  "you give": "das",
  "{{v0}} is already training.": "{{v0}} ya se está formando.",
  "{{l}} costs {{v1}}. Not enough money.": "{{l}} cuesta {{v1}}. No hay dinero suficiente.",
@@ -6225,5 +6223,15 @@
  "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.": "Tu trabajo en {{client}} es presencial en {{city}}: tendrías que ir desde {{to}} cada día. Deja antes el trabajo (Personal → Ofertas para ti) o busca uno en remoto, y luego múdate.",
  "{{name}}, {{age}} years old · born {{year}}": "{{name}}, {{age}} años · año de nacimiento: {{year}}",
  "Date of birth": "Fecha de nacimiento",
- "{{age}} years old": "{{age}} años"
+ "{{age}} years old": "{{age}} años",
+ "You already mentor {{n}} people.": "Ya mentorizas a {{n}} personas.",
+ "{{mentor}} already mentors {{n}} people.": "{{mentor}} ya mentoriza a {{n}} personas.",
+ "You now mentor {{name}}. {{name}} learns 60% faster; mentoring takes 10% of your time.": "Ahora mentorizas a {{name}}. {{name}} aprende un 60% más rápido; la mentoría te ocupa el 10% del tiempo.",
+ "{{mentor}} now mentors {{name}}. {{name}} learns 60% faster; mentoring takes 10% of {{mentor}}'s time.": "{{mentor}} mentoriza ahora a {{name}}. {{name}} aprende un 60% más rápido; la mentoría ocupa el 10% del tiempo de {{mentor}}.",
+ "The business already has a bank account.": "La empresa ya tiene cuenta bancaria.",
+ "The court revoked your payment plan": "El juzgado revocó tu plan de pagos",
+ "You didn't keep to it: the {{v0}} still owed is due again, and a debt collector is chasing you.": "No lo cumpliste: vuelves a deber los {{v0}} pendientes, y una agencia de recobro te reclama la deuda.",
+ "The court sold your assets": "El juzgado vendió tus bienes",
+ "Your property and investments raised {{v0}}: the debt is paid, and {{v1}} is left for you.": "Tus inmuebles e inversiones se vendieron por {{v0}}: la deuda está pagada y te quedan {{v1}}.",
+ "Your property and investments raised {{v0}} towards the debt.": "Tus inmuebles e inversiones se vendieron por {{v0}} para pagar la deuda."
 }

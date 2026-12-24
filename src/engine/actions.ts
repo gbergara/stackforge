@@ -661,6 +661,7 @@ function run(s: GameState, a: Action): string {
       return tr("Finance runs the business banking again.");
     case "bank":
       if (!s.company) return tr("Register a business first.");
+      if (s.bank) return tr("The business already has a bank account."); // [Run4] opening it again changed nothing but said it did
       s.bank = true;
       return tr("Business bank account opened. Gigs pay 10% more: clients trust company invoices.");
     case "cowork": {

@@ -11,7 +11,8 @@ import { dateOf } from "./core";
 import type { GameState } from "./types";
 import { feed, fmt$, uid, year } from "./core";
 import { jobHolidays } from "./vacation";
-import { propertyTick } from "./property";
+import { lets, propertyTick, sellLet } from "./property";
+import { investIndex, type ExId } from "./market";
 import { afterMove, homeMarketTick } from "./homes";
 import { homeValue } from "./valuation";
 import { cycle } from "./offices";
@@ -44,9 +45,28 @@ export const DEBT_STEPS = { collect: 30, insolvent: 180, planMonths: 60, fee: 40
 function debtDay(s: GameState) {
   const d = s.pdebt;
   if (d?.plan) {
-    // the plan: a monthly instalment on the 1st; what's left is written off at the end (exoneración del pasivo)
+    // [#194] no overdraft during the plan: 30 days below zero, or three instalments short, and the court revokes it
+    // (TRLC art. 499: revocation when the debtor doesn't keep to the plan); the whole remaining debt comes back
+    if (s.savings < 0) d.plan.neg ??= s.day;
+    else d.plan.neg = undefined;
+    if ((d.plan.neg != null && s.day - d.plan.neg >= DEBT_STEPS.collect) || (d.plan.missed ?? 0) >= 3) {
+      const left = d.plan.left;
+      s.savings -= left;
+      s.pdebt = { since: s.day, step: 1 };
+      feed(
+        s,
+        "bad",
+        feedMsg("The court revoked your payment plan"),
+        feedMsg("You didn't keep to it: the {{v0}} still owed is due again, and a debt collector is chasing you.", { v0: fmt$(left) }),
+      );
+      s.people[0].morale = Math.max(0, s.people[0].morale - 12);
+      return;
+    }
+    // the plan: a monthly instalment on the 1st, from money you have; what's left is written off at the end (exoneración del pasivo)
     if (dateOf(s).getDate() === 1) {
-      const pay = Math.min(d.plan.left, d.plan.monthly);
+      const due = Math.min(d.plan.left, d.plan.monthly),
+        pay = Math.min(due, Math.max(0, s.savings));
+      if (pay < due - 0.5) d.plan.missed = (d.plan.missed ?? 0) + 1;
       s.savings -= pay;
       d.plan.left -= pay;
       d.plan.months--;
@@ -102,6 +122,32 @@ function debtDay(s: GameState) {
     );
     s.people[0].morale = Math.max(0, s.people[0].morale - 8);
   } else if (d.step === 1 && age >= DEBT_STEPS.insolvent) {
+    // [#194] liquidation first: the court sells what you own beyond your home (property you let or keep empty,
+    // index funds) and pays the creditors from it (TRLC arts. 486–502: exoneration after liquidation, or a plan)
+    const before = s.savings;
+    for (const p of [...lets(s)]) sellLet(s, p.id);
+    for (const ex of Object.keys(s.port ?? {})) investIndex(s, ex as ExId, -1e15);
+    const raised = Math.round(s.savings - before);
+    if (s.savings >= 0) {
+      feed(
+        s,
+        "bad",
+        feedMsg("The court sold your assets"),
+        feedMsg("Your property and investments raised {{v0}}: the debt is paid, and {{v1}} is left for you.", {
+          v0: fmt$(raised),
+          v1: fmt$(s.savings),
+        }),
+      );
+      s.pdebt = undefined;
+      return;
+    }
+    if (raised > 0)
+      feed(
+        s,
+        "bad",
+        feedMsg("The court sold your assets"),
+        feedMsg("Your property and investments raised {{v0}} towards the debt.", { v0: fmt$(raised) }),
+      );
     const debt = -s.savings;
     d.step = 2;
     d.plan = { left: debt, monthly: Math.ceil(debt / DEBT_STEPS.planMonths), months: DEBT_STEPS.planMonths };

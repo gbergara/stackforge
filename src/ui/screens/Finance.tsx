@@ -1,3 +1,4 @@
+import { ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
@@ -1100,7 +1101,7 @@ function Investors({ s }: { s: GameState }) {
           <h3>{tr("Who owns the company")}</h3>
           <div style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden" }}>
             {cap.map((c) => (
-              <div key={c.n} title={`${tx(c.n)}: ${c.pct.toFixed(1)}%`} style={{ width: `${c.pct}%`, background: c.color }} />
+              <div key={c.n} title={`${tx(c.n)}: ${ownPct(c.pct)}%`} style={{ width: `${c.pct}%`, background: c.color }} />
             ))}
           </div>
           {cap.map((c) => (
@@ -1110,7 +1111,7 @@ function Investors({ s }: { s: GameState }) {
                 {tx(c.n)}
               </span>
               <span className="num">
-                {c.pct.toFixed(1)}%{val ? <span className="dim"> · {fmtK((val * c.pct) / 100)}</span> : null}
+                {ownPct(c.pct)}%{val ? <span className="dim"> · {fmtK((val * c.pct) / 100)}</span> : null}
               </span>
             </div>
           ))}

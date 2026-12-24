@@ -1020,7 +1020,12 @@ export interface GameState {
   port?: Record<string, { units: number; cost: number }>;
   ipoEx?: import("./market").ExId;
   /** [M132] past the overdraft limit: when it started, the step (0 refused, 1 collection, 2 insolvency) and the court's payment plan */
-  pdebt?: { since: number; step: number; plan?: { left: number; monthly: number; months: number } };
+  pdebt?: {
+    since: number;
+    step: number;
+    /** [#194] neg: first day below zero during the plan; missed: instalments not paid in full */
+    plan?: { left: number; monthly: number; months: number; neg?: number; missed?: number };
+  };
   /** [M129] overdraft interest paid so far */
   odInt?: number;
   /** [M125] searches you gave to estate agents */

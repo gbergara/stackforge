@@ -30,6 +30,14 @@ import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
 import { LV_MIN } from "./data/people";
 
+/** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
+export function execTaken(s: GameState, role: string, ignoreJobs = false): string {
+  if (role !== "ceo" && role !== "coo") return "";
+  const who = s.people.find((p) => p.role === role && !p.founder);
+  if (who) return tr("You already have a {{top}}: {{name}}.", { top: role.toUpperCase(), name: who.name });
+  if (!ignoreJobs && s.jobs.some((j) => j.role === role)) return tr("You're already hiring a {{top}}.", { top: role.toUpperCase() });
+  return "";
+}
 export function hireBlock(s: GameState, mode: "onsite" | "hybrid" | "remote" = "onsite"): string {
   if (s.employment) return tr("You work full time for {{client}}. Quit before building a team.", { client: s.employment.client });
   if (!s.company) return tr("Register a company first (Company screen).");
@@ -196,7 +204,7 @@ export function postJob(
   // a leader's or advice's post with no desk anywhere hires remote instead of failing
   if (o.auto && o.remote !== "remote" && hireBlock(s, o.remote) && !hireBlock(s, "remote"))
     o = { ...o, remote: "remote", office: undefined };
-  const why = hireBlock(s, o.remote);
+  const why = hireBlock(s, o.remote) || execTaken(s, o.role);
   if (why) return why;
   // one CTO, one CFO…: a top title can't be hired twice (open posts count too)
   if (o.mgr && o.lvl >= 5) {
@@ -205,7 +213,7 @@ export function postJob(
     if (who) return tr("You already have a {{top}}: {{name}}.", { top, name: who.name });
     if (s.jobs.some((j) => j.mgr && j.lvl >= 5 && mgrTitle(j.role, 5) === top)) return tr("You're already hiring a {{top}}.", { top });
   }
-  const n = o.mgr && (o.lvl ?? 0) >= 5 ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CTO, one CFO…
+  const n = (o.mgr && (o.lvl ?? 0) >= 5) || o.role === "ceo" || o.role === "coo" ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CEO, COO, CTO, CFO…
   const ch = CHANNELS.find((c) => c[0] === o.chan);
   if (!ch) return tr("Pick a channel.");
   if (o.chan === "inhouse" && !deptCap(s, "people").cap)
@@ -484,7 +492,8 @@ export function inboundTick(s: GameState) {
   const lam = inboundLambda(s);
   for (const intern of [false, true]) {
     if (!r.chance(intern ? lam.intern : lam.job)) continue;
-    const role = intern ? r.pick(INTERN_ROLES) : r.pick(rolesIn(ROLE_OPTIONS, year(s))).id;
+    // [Run4] nobody writes in asking to be CEO or COO: those are searched for (a post, or the board)
+    const role = intern ? r.pick(INTERN_ROLES) : r.pick(rolesIn(ROLE_OPTIONS, year(s)).filter((x) => x.d !== "exec")).id;
     const lvl = intern ? 0 : Math.min(4, r.poisson(1.2));
     const a = genApp(s, { id: "", role, lvl, sal: 0, remote: "hybrid", lang: "", chan: "board", team: "", posted: s.day, apps: [] });
     if (intern) {
@@ -533,7 +542,7 @@ export function interviewInbound(s: GameState, id: string) {
 export function hireInbound(s: GameState, id: string, team: string, salary?: number, mode: JobPost["remote"] = "onsite"): string {
   const a = s.inbound.find((x) => x.id === id);
   if (!a) return "";
-  const why = hireBlock(s, mode);
+  const why = hireBlock(s, mode) || execTaken(s, a.role);
   if (why) return why;
   const sal = Math.round(salary ?? a.ask);
   // they came to you, so they want the job: a smaller outside option
@@ -740,6 +749,8 @@ export function makeOfferTo(
   const wcc = j.remote === "remote" ? a.cc : (offCc ?? hqCountry(s));
   // contractors' rates include their own social security: they weigh the rate net of it
   // they've named their number after turning you down: the same or less again is a no, without a second roll
+  const taken = execTaken(s, j.role, true); // [Run4] the post was open, but someone holds the seat by now
+  if (taken) return taken;
   if (a.counter && sal < a.counter)
     return tr("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
   if (!r.chance(acceptP(s, a, sal / b2bPremium(wcc, year(s), e), j.remote, true, jobCountry(s, j))))

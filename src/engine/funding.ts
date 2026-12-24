@@ -1,3 +1,4 @@
+import { ownPct } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { boardAfterRound, vote } from "./board";
 import { investorInterest } from "./eras";
@@ -304,8 +305,8 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
     feedMsg("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", {
       v0: fmt$(o.inv),
       by: o.by,
-      v2: ((100 * o.inv) / post).toFixed(1),
-      v3: s.cap[0].pct.toFixed(1),
+      v2: ownPct((100 * o.inv) / post),
+      v3: ownPct(s.cap[0].pct),
     }),
   );
   return tr("{{l}} closed: +{{v1}}.", { l: o.l, v1: fmt$(o.inv) });

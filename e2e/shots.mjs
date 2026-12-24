@@ -29,7 +29,8 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const wait = (ms) => page.waitForTimeout(ms);
-const errors = [];
+const errors = [],
+  skipped = [];
 page.on("pageerror", (e) => errors.push(e.message));
 const safe = (t) =>
   t
@@ -56,6 +57,8 @@ for (const [si, json] of pickStates.entries()) {
     await page.goto(`file://${resolve("dist/index.html")}?debug#overview`);
     await wait(300);
     await page.evaluate((j) => window.__sf.load(j), json);
+    // time stands still while the pictures are taken, so every screen shows the same day
+    await page.evaluate(() => window.__sf.act({ t: "speed", v: 0 }));
     await wait(300);
     for (const sc of SCREENS) {
       await page.evaluate((h) => {
@@ -76,6 +79,7 @@ for (const [si, json] of pickStates.entries()) {
         try {
           await tab.click({ timeout: 3000 });
         } catch {
+          skipped.push(`${tag} tab ${i} (${label})`);
           continue;
         }
         await wait(80);
@@ -87,3 +91,8 @@ for (const [si, json] of pickStates.entries()) {
 }
 await browser.close();
 console.log(`${n} screenshots in ${out}${errors.length ? `; page errors: ${errors.slice(0, 3).join(" | ")}` : ""}`);
+// a tab that couldn't be opened (a dialog in the way) is a failure, not a quiet gap in the pictures
+if (skipped.length) {
+  console.log(`SKIPPED ${skipped.length} tabs:\n${skipped.join("\n")}`);
+  process.exitCode = 1;
+}

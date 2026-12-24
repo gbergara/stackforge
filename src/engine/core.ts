@@ -288,3 +288,6 @@ export function peopleIn(s: GameState, f: FeedItem): Person[] {
           s.people.filter((q) => q.name.split(" ")[0] === p.name.split(" ")[0]).length === 1)),
   );
 }
+
+/** An ownership share in %, for display: a positive stake never rounds to 0 ("<0.01"), small ones keep two decimals. */
+export const ownPct = (x: number) => (x > 0 && x < 0.01 ? "<0.01" : x < 10 ? x.toFixed(2) : x.toFixed(1));

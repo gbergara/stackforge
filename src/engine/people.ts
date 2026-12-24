@@ -982,21 +982,18 @@ export function setMentor(s: GameState, id: string, mentor: string): string {
       ? tr("You aren't far enough ahead to mentor {{v1}}.", { v1: firstName(p) })
       : tr("{{v0}} isn't far enough ahead to mentor {{v1}}.", { v0: firstName(m), v1: firstName(p) });
   if (s.people.filter((x) => x.mentor === m.id && x !== p).length >= MAX_MENTEES)
-    return tr("{{v0}} already mentor{{v1}} {{MAX_MENTEES}} people.", {
-      v0: m.founder ? tr("You") : firstName(m),
-      v1: m.founder ? "" : "s",
-      MAX_MENTEES,
-    });
+    return m.founder
+      ? tr("You already mentor {{n}} people.", { n: MAX_MENTEES })
+      : tr("{{mentor}} already mentors {{n}} people.", { mentor: firstName(m), n: MAX_MENTEES });
   p.mentor = m.id;
   p.morale = clamp(p.morale + 3, 1, 100);
   logCareer(s, p, "mentor", `${m.founder ? "You" : m.name} started mentoring them`);
-  return tr("{{v0}} now mentor{{v1}} {{v2}}: they learn 60% faster, and {{v3}} 10% of {{v4}} time.", {
-    v0: m.founder ? tr("You") : firstName(m),
-    v1: m.founder ? "" : "s",
-    v2: firstName(p),
-    v3: m.founder ? tr("you give") : "gives",
-    v4: m.founder ? "your" : "their",
-  });
+  return m.founder
+    ? tr("You now mentor {{name}}. {{name}} learns 60% faster; mentoring takes 10% of your time.", { name: firstName(p) })
+    : tr("{{mentor}} now mentors {{name}}. {{name}} learns 60% faster; mentoring takes 10% of {{mentor}}'s time.", {
+        mentor: firstName(m),
+        name: firstName(p),
+      });
 }
 /** [M74] Send someone on training. Courses and conferences take them off work; conferences lift morale. */
 export function train(s: GameState, id: string, kind: keyof typeof TRAINING, sk: number, tech?: string): string {

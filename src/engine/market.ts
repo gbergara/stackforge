@@ -1,3 +1,4 @@
+import { ownPct } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
@@ -530,7 +531,7 @@ export function sellMyShares(s: GameState, pct: number): string {
     s,
     "good",
     feedMsg("You sold {{v0}} of your shares", { v0: n.toLocaleString(numLoc()) }),
-    feedMsg("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: s.cap![0].pct.toFixed(1) }),
+    feedMsg("{{v0}} after tax into your personal account. You now own {{v1}}%.", { v0: fmt$(net), v1: ownPct(s.cap![0].pct) }),
   );
   return tr("Sold for {{v0}} after tax.", { v0: fmt$(net) });
 }
@@ -544,7 +545,7 @@ export function buyback(s: GameState, amt: number): string {
   financing(s, "Financing|Buyback", -n * k.price * 1.01, `Bought back ${n.toLocaleString(numLoc())} shares`);
   reshare(s, k.shares - n, "public");
   k.price *= 1.01;
-  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString(numLoc()), v1: s.cap![0].pct.toFixed(2) });
+  return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString(numLoc()), v1: ownPct(s.cap![0].pct) });
 }
 /** [#152] New shares a listed company can still issue this year without a full prospectus: under 20% of the shares
  * already listed over 12 months (Prospectus Regulation (EU) 2017/1129, art. 1(5)(a)). */
@@ -572,7 +573,7 @@ export function offering(s: GameState, amt: number): string {
   const frac = n / k.shares;
   reshare(s, k.shares + n, "public");
   k.price = Math.max(0.01, px * (1 - ISSUE_DROP * frac));
-  return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: s.cap![0].pct.toFixed(2) });
+  return tr("Raised {{v0}}. You now own {{v1}}%.", { v0: fmt$(Math.round(n * px)), v1: ownPct(s.cap![0].pct) });
 }
 export function setDividend(s: GameState, share: number): string {
   if (!s.stock) return tr("Your company isn't listed.");

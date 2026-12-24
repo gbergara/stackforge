@@ -7182,7 +7182,8 @@ describe("[M132] an overdrawn personal account has a limit", () => {
     expect(s.pdebt?.step).toBe(1);
     expect(personalBan(s)).not.toBe("");
     expect(act(s, { t: "moveHome", id: "studio", buy: true } as never)).toMatch(/debtors' list|lend/);
-    for (let i = 0; i < DEBT_STEPS.insolvent; i++) tick(s);
+    // stop the day the plan starts: with no income, 30 days back below zero would revoke it (#194)
+    for (let i = 0; i < DEBT_STEPS.insolvent && !s.pdebt?.plan; i++) tick(s);
     expect(s.pdebt?.plan).toBeTruthy();
     const plan = s.pdebt!.plan!,
       owed = plan.left;

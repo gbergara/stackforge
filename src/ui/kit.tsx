@@ -105,14 +105,26 @@ export const Pill = ({ k = "", children, title }: { k?: string; children: ReactN
 );
 /** [#88] A dialog's backdrop: a click outside the dialog closes it, and Escape closes it from the keyboard. */
 export function Backdrop({ close, style, children }: { close: () => void; style?: CSSProperties; children: ReactNode }) {
+  // [Run4] Escape closes the dialog wherever focus is (a dialog the game opens itself doesn't hold focus);
+  // with dialogs stacked, only the top one closes
+  const me = useRef<HTMLDivElement>(null),
+    shut = useRef(close);
+  shut.current = close;
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const all = document.querySelectorAll(".overlay");
+      if (all[all.length - 1] !== me.current) return;
+      e.preventDefault();
+      shut.current();
+    };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, []);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: a mouse shortcut on the backdrop; the dialog inside has its own close button and Escape
-    <div
-      className="overlay"
-      style={style}
-      onClick={(e) => e.target === e.currentTarget && close()}
-      onKeyDown={(e) => e.key === "Escape" && close()}
-    >
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard way is Escape, handled on the window above
+    <div ref={me} className="overlay" style={style} onClick={(e) => e.target === e.currentTarget && close()}>
       {children}
     </div>
   );
@@ -252,12 +264,14 @@ export function Chart({
   const n = Math.max(2, ...series.map((s) => s.v.length));
   const max = hi ?? Math.max(1, ...all),
     min = lo ?? Math.min(0, ...all);
-  const L = 48,
+  // axis ticks: no two with the same label (a count from 0 to 1 would show "1" twice)
+  const ticks = [min, (min + max) / 2, max].filter((t, i, a) => a.findIndex((u) => fmt(u) === fmt(t)) === i);
+  // left margin fits the widest tick label (11px monospace ≈ 6.7px a character), so "702,237" keeps its digits
+  const L = Math.max(48, Math.ceil(Math.max(...ticks.map((t) => String(fmt(t)).length)) * 6.7) + 10),
     B = labels ? 18 : 6,
     T = 8;
   const x = (i: number) => L + ((w - L - 6) * i) / (n - 1);
   const y = (v: number) => T + (h - T - B) * (1 - (v - min) / (max - min || 1));
-  const ticks = [min, (min + max) / 2, max];
   return (
     <div ref={ref}>
       <svg

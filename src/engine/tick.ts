@@ -1,3 +1,4 @@
+import { uniqueTeamNames } from "./teamNames";
 import { syncSkills } from "./data/skills";
 import { stallMonth } from "./migration";
 import { reputationDay } from "./reputation";
@@ -62,6 +63,7 @@ import { taxTick } from "./tax";
 /** [#98] a day, watched by the statement: last month's small flows are booked on the 1st, and every change to your
  * account during the day is explained by a line or a bucket */
 export function tick(s: GameState) {
+  uniqueTeamNames(s); // [Run4] payroll lines are booked by team name: no two teams share one
   for (const p of s.people) syncSkills(p); // [#183] whatever changed an older skill value yesterday moves the thirteen
   s.day++;
   if (dateOf(s).getDate() === 1) bookMonth(s);
