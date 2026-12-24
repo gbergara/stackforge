@@ -84,7 +84,7 @@ import { pitch, termSheet } from "./funding";
 import { startMigration, cancelMigration } from "./migration";
 import { remindInvoice, acceptJob, counterJob, courtClient, negotiate, prospect, quitJob, takeOffer } from "./contracts";
 import { applyLoan, repayLoan } from "./finance";
-import { makeOfferTo, postJob, hireBlock, interviewInbound, hireInbound, keepIntern, jobMarket } from "./hiring";
+import { makeOfferTo, postJob, hireBlock, interviewInbound, interviewRead, hireInbound, keepIntern, jobMarket } from "./hiring";
 import { roleOf } from "./data/people";
 import { canPay, createProduct, launch, maxPrice, startFeature } from "./products";
 import { clamp } from "./models";
@@ -1037,7 +1037,7 @@ function run(s: GameState, a: Action): string {
     case "interview": {
       const a2 = s.jobs.find((j) => j.id === a.job)?.apps.find((x) => x.id === a.app);
       if (a2) {
-        a2.iv = true;
+        interviewRead(s, a2); // [#140]
         spend(s, "Recruiting|Interviews", 50, `Interview: ${a2.name}`);
       }
       return "";

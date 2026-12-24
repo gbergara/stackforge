@@ -1732,7 +1732,8 @@ function Hiring({ s }: { s: GameState }) {
                       {a.iv ? (
                         <>
                           {tr("Skill {{v0}} · potential reading", { v0: Math.round(core(a)) })}{" "}
-                          <b className="num">×{a.signal!.toFixed(2)}</b> <span className="dim">{tr("(interviews are ±0.25)")}</span>
+                          <b className="num">{a.signal == null ? "?" : `×${a.signal.toFixed(2)}`}</b>{" "}
+                          <span className="dim">{tr("(interviews are ±0.25)")}</span>
                         </>
                       ) : (
                         <>

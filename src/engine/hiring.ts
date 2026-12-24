@@ -330,7 +330,7 @@ export function briefTick(s: GameState) {
       first = (mgr?.name ?? rec?.name ?? hr.who).split(" ")[0];
     const modes = b.modes?.length ? b.modes : [j.remote];
     const seen = j.apps.map((a) => {
-      a.iv = true;
+      interviewRead(s, a); // [#140]
       const real = craftOf(j.role, a.sk, careStart(j.role, levelFor(a.sk.reduce((m, v) => Math.max(m, v), 0)), a.sk[3])).v;
       // the recruiter offers the allowed mode they like best: the cheapest to sign
       const mode = modes
@@ -519,11 +519,15 @@ export function inboundTick(s: GameState) {
     );
   }
 }
+/** An interview reads someone's potential with ±0.25 noise (the interview validity in docs "potential"). */
+export function interviewRead(s: GameState, a: { iv?: boolean; signal?: number; potential?: number }) {
+  a.iv = true;
+  a.signal ??= clamp((a.potential ?? 1) + rng(s).gauss(0, 0.25), 0.4, 2.8);
+}
 export function interviewInbound(s: GameState, id: string) {
   const a = s.inbound.find((x) => x.id === id);
   if (!a || a.iv) return;
-  a.iv = true;
-  a.signal = clamp((a.potential ?? 1) + rng(s).gauss(0, 0.25), 0.4, 2.8);
+  interviewRead(s, a);
   spend(s, "Recruiting|Interviews", 50, `Interview: ${a.name}`);
 }
 export function hireInbound(s: GameState, id: string, team: string, salary?: number, mode: JobPost["remote"] = "onsite"): string {
