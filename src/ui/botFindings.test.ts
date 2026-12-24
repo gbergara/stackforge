@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
+import { newGame, tick } from "../engine/index";
 import { veteran } from "../engine/state";
 import { createProduct } from "../engine/products";
 import { act } from "../engine/actions";
@@ -11,6 +11,7 @@ import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market"
 import { outsideControl } from "../engine/board";
 import { sunsetTick } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
+import { makeOfferTo } from "../engine/hiring";
 
 function listed() {
   const s = veteran(newGame(5, "mad"));
@@ -65,6 +66,23 @@ describe("bot findings", () => {
     act(s, { t: "offering", amt: room });
     // 5% discount, then 0.3 × the share of new shares (up to 20%): below 0.95 of the old price
     expect(s.stock!.price).toBeLessThan(p0 * 0.95 * 0.96);
+  });
+  it("a candidate who named a counter doesn't accept the same lower offer on a later try", () => {
+    const s = veteran(newGame(5, "mad"));
+    s.savings += 2000;
+    registerNow(s, "Acme", "llc");
+    s.cash = 100_000;
+    act(s, { t: "bank" });
+    act(s, { t: "cowork" });
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 2000, remote: "hybrid", lang: "en", chan: "board", team: s.teams[0].id } as never);
+    const j = s.jobs[0];
+    for (let i = 0; i < 60 && !j.apps.length; i++) tick(s);
+    const a = j.apps[0];
+    expect(a).toBeDefined();
+    a.counter = Math.round(a.ask * 1.3);
+    const low = Math.round(a.ask * 1.05);
+    for (let i = 0; i < 20; i++) expect(makeOfferTo(s, j.id, a.id, low)).toMatch(/already turned that down/);
+    expect(s.people.some((p) => p.name === a.name)).toBe(false);
   });
   it("[#153] coworking desks can't be sublet, and a tenant never pays more than the going rate", () => {
     const s = veteran(newGame(5, "mad"));

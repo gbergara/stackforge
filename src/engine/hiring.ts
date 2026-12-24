@@ -739,6 +739,9 @@ export function makeOfferTo(
   if (!opt.ok) return opt.why;
   const wcc = j.remote === "remote" ? a.cc : (offCc ?? hqCountry(s));
   // contractors' rates include their own social security: they weigh the rate net of it
+  // they've named their number after turning you down: the same or less again is a no, without a second roll
+  if (a.counter && sal < a.counter)
+    return tr("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
   if (!r.chance(acceptP(s, a, sal / b2bPremium(wcc, year(s), e), j.remote, true, jobCountry(s, j))))
     return declined(a, sal, () => {
       j0.apps = j0.apps.filter((x) => x !== a);
