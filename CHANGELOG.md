@@ -3,6 +3,14 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.8](https://github.com/gbergara/stackforge/compare/v0.68.7...v0.68.8) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** a cancelled job's message names the client once (fixes [#179](https://github.com/gbergara/stackforge/issues/179)) ([a12bd7c](https://github.com/gbergara/stackforge/commit/a12bd7c1be5ca5e06af24a8bbf2ade4eca589696))
+* **clients:** a client's Paid total is the cash received, so an invoice counts only once it's paid (fixes [#178](https://github.com/gbergara/stackforge/issues/178)) ([4001fec](https://github.com/gbergara/stackforge/commit/4001fec254aff6caf1f5787a93b4fdbbc4be3285))
+* **products:** a live product whose team emptied is flagged every three months (fixes [#180](https://github.com/gbergara/stackforge/issues/180)) ([3fda7b0](https://github.com/gbergara/stackforge/commit/3fda7b0cf0010738e65485991e382e1437b32451))
+
 ## [0.68.7](https://github.com/gbergara/stackforge/compare/v0.68.6...v0.68.7) (2026-12-24)
 
 ### 🐛 Fixes
