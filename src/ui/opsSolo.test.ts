@@ -50,7 +50,7 @@ describe("[#101] doing the operations yourself", () => {
   it("full-stack developers can do ops work, more slowly; backend developers do it as their own", () => {
     expect(SIDE.fullstack?.Ops).toBeGreaterThan(0);
     expect(paceOn({ role: "fullstack", founder: false } as never, "Ops")).toBeLessThan(1);
-    expect(paceOn({ role: "backend", founder: false } as never, "Ops")).toBe(1);
+    expect(paceOn({ role: "backend", founder: false } as never, "Ops")).toBe(0.7); // [#132] side work now
   });
   it("without a company the alert offers your own time, not hiring", async () => {
     const { s, p } = solo();

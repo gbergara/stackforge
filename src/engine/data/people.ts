@@ -31,19 +31,19 @@ export interface Role {
 }
 // w: which skills [code, design, ops, sales] this role is hired for. tasks: delivery tasks this role can take.
 export const ROLES: Role[] = [
-  { id: "backend", l: "Backend dev", d: "eng", w: [1, 0, 0, 0], tasks: ["Backend", "Bugfix", "Refactor", "Ops"], verb: "Coding" },
-  { id: "frontend", l: "Frontend dev", d: "eng", w: [0.7, 0.3, 0, 0], tasks: ["Frontend", "Bugfix", "Refactor", "Design"], verb: "Coding" },
+  { id: "backend", l: "Backend dev", d: "eng", w: [1, 0, 0, 0], tasks: ["Backend", "Bugfix", "Refactor"], verb: "Coding" },
+  { id: "frontend", l: "Frontend dev", d: "eng", w: [0.7, 0.3, 0, 0], tasks: ["Frontend", "Bugfix", "Refactor"], verb: "Coding" },
   {
     id: "fullstack",
     l: "Full-stack dev",
     d: "eng",
     w: [0.8, 0.2, 0, 0],
-    tasks: ["Backend", "Frontend", "Bugfix", "Refactor"],
+    tasks: ["Bugfix"],
     verb: "Coding",
   },
-  { id: "mobile", l: "Mobile dev", d: "eng", w: [1, 0, 0, 0], tasks: ["Mobile", "Bugfix", "Refactor", "Frontend"], verb: "Coding" },
-  { id: "ops", l: "Ops engineer", d: "ops", w: [0.2, 0, 0.8, 0], tasks: ["Ops", "Run", "Refactor"], verb: "Running servers" },
-  { id: "qa", l: "QA engineer", d: "qa", w: [0.5, 0, 0.5, 0], tasks: ["QA", "Bugfix"], verb: "Testing" },
+  { id: "mobile", l: "Mobile dev", d: "eng", w: [1, 0, 0, 0], tasks: ["Mobile", "Bugfix", "Refactor"], verb: "Coding" },
+  { id: "ops", l: "Ops engineer", d: "ops", w: [0.2, 0, 0.8, 0], tasks: ["Ops", "Run"], verb: "Running servers" },
+  { id: "qa", l: "QA engineer", d: "qa", w: [0.5, 0, 0.5, 0], tasks: ["QA"], verb: "Testing" },
   { id: "designer", l: "Product designer", d: "design", w: [0, 1, 0, 0], tasks: ["Design"], verb: "Designing" },
   { id: "sales", l: "Salesperson", d: "sales", w: [0, 0, 0, 1], tasks: [], verb: "Selling" },
   { id: "marketer", l: "Marketer", d: "marketing", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Marketing" },
@@ -70,11 +70,11 @@ export const ROLES: Role[] = [
     l: "Site reliability engineer",
     d: "ops",
     w: [0.4, 0, 0.6, 0],
-    tasks: ["Ops", "Run", "Refactor"],
+    tasks: ["Ops", "Run"],
     verb: "Keeping products up",
     from: 2003,
   },
-  { id: "dba", l: "Database administrator (DBA)", d: "ops", w: [0.3, 0, 0.7, 0], tasks: ["Ops", "Run"], verb: "Running the databases" },
+  { id: "dba", l: "Database administrator (DBA)", d: "ops", w: [0.3, 0, 0.7, 0], tasks: ["Run"], verb: "Running the databases" },
 ];
 /** [#131] the jobs that exist in a year */
 export const rolesIn = <T extends { from?: number }>(rs: T[], y: number) => rs.filter((r) => !r.from || y >= r.from);
@@ -440,12 +440,18 @@ export const fullName = (cc: string, first: string, last: string) => `${first} $
  * is close to front-end; QA and ops share the code but need other habits. Specialists still win the tasks they're
  * hired for (the assignment picks the best fit); side skills fill gaps and let small teams cover everything. */
 export const SIDE: Partial<Record<string, Partial<Record<TaskKind, number>>>> = {
-  backend: { Mobile: 0.5, QA: 0.6, Frontend: 0.6 },
-  frontend: { Mobile: 0.7, QA: 0.6, Backend: 0.5, Ops: 0.4 },
-  fullstack: { Mobile: 0.6, QA: 0.6, Ops: 0.6 },
-  mobile: { QA: 0.6, Backend: 0.5, Ops: 0.4 },
-  ops: { Backend: 0.5, QA: 0.5, Bugfix: 0.6 },
-  qa: { Backend: 0.4, Frontend: 0.4, Ops: 0.5 },
-  dba: { Backend: 0.8, Bugfix: 0.6 },
-  sre: { Backend: 0.5, Bugfix: 0.6, QA: 0.5 },
+  // [#132] the role map's pace table: a specialist is fastest at their own work (1); generalists are good at a lot
+  // (a full-stack developer 85% at backend and frontend), and most engineers can do most engineering work at 30–70%
+  backend: { Frontend: 0.5, Mobile: 0.5, QA: 0.6, Ops: 0.7 },
+  frontend: { Backend: 0.5, Mobile: 0.7, Design: 0.6, QA: 0.6, Ops: 0.3 },
+  fullstack: { Backend: 0.85, Frontend: 0.85, Mobile: 0.6, Design: 0.4, QA: 0.6, Refactor: 0.9, Ops: 0.6 },
+  mobile: { Frontend: 0.7, Backend: 0.5, Design: 0.4, QA: 0.6, Ops: 0.3 },
+  ops: { Backend: 0.5, QA: 0.5, Bugfix: 0.6, Refactor: 0.8 },
+  sre: { Backend: 0.6, Bugfix: 0.7, QA: 0.6, Refactor: 0.9 },
+  dba: { Backend: 0.5, Bugfix: 0.6, Ops: 0.6 },
+  qa: { Backend: 0.4, Frontend: 0.4, Mobile: 0.4, Ops: 0.5, Bugfix: 0.6 },
+  designer: { Frontend: 0.5, QA: 0.4 },
+  security: { Backend: 0.5, Bugfix: 0.6, Refactor: 0.5, Ops: 0.6 },
+  pm: { Design: 0.3, QA: 0.4 },
+  support: { QA: 0.4 },
 };

@@ -159,12 +159,26 @@ interface Pool {
 
 /** Split a person's product time into buckets according to priorities and what their role can do. */
 export function productBuckets(pr: Product, x: Person): [string, number][] {
+  const role = roleOf(x.role),
+    live = pr.stage !== "dev";
+  // [#132] security engineers and SREs do their own work most of the time, and side tasks in the rest (a small
+  // company's specialist helps out); support staff help test
+  const mix = (a: [string, number][], b: [string, number][], w: number): [string, number][] =>
+    b.length ? [...a.map(([k, v]) => [k, v * w] as [string, number]), ...b.map(([k, v]) => [k, v * (1 - w)] as [string, number])] : a;
+  if (role.d === "security") return mix([["Sec", 1]], baseBuckets(pr, x), 0.6);
+  if (role.id === "sre" && live) return mix([["SRE", 1]], baseBuckets(pr, x), 0.5);
+  if (role.d === "support" && live && (pr.tasks ?? []).some((t) => t.done < t.total && t.kind === "QA"))
+    return [
+      ["Support", 0.85],
+      ["F", 0.15],
+    ];
+  return baseBuckets(pr, x);
+}
+function baseBuckets(pr: Product, x: Person): [string, number][] {
   const role = roleOf(x.role);
   if (role.d === "sales") return [["Sales", 1]];
   if (role.d === "marketing") return [["Marketing", 1]];
   if (role.d === "support") return pr.stage === "dev" ? [["Marketing", 1]] : [["Support", 1]];
-  if (role.d === "security") return [["Sec", 1]];
-  if (role.id === "sre" && pr.stage !== "dev") return [["SRE", 1]];
   const open = (pr.tasks || []).filter((t) => t.done < t.total && paceOn(x, t.kind) > 0);
   const live = pr.stage !== "dev";
   const b: [string, number][] = [];
@@ -176,14 +190,15 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
     if (x.role === "dba" && pr.mig?.tasks.some((t) => t.db && t.done < t.total)) b.push(["M", 2]);
     if (live) b.push(["Run", 1]);
     if (halt && live) b.push(["SRE", 0.5]);
-    if (pr.debt > 0.5 && pr.frozen == null) b.push(["Refactor", pr.priorities.debt * 0.5]);
+    if (pr.debt > 0.5 && pr.frozen == null && paceOn(x, "Refactor") > 0) b.push(["Refactor", pr.priorities.debt * 0.5]);
+    if (pr.bugs >= 0.5 && paceOn(x, "Bugfix") > 0) b.push(["Bugfix", pr.priorities.bugs * 0.5]);
   } else {
     if (open.length && !halt) b.push(["F", pr.priorities.features]);
     // [#101] side skills count: a full-stack developer can move the hosting, more slowly than an ops engineer
     if (pr.mig?.tasks.some((t) => t.done < t.total && (paceOn(x, t.kind) > 0 || (t.db && x.role === "dba"))))
       b.push(["M", pr.priorities.mig ?? 0.5]);
-    if (pr.bugs >= 0.5 && canDo(x, "Bugfix")) b.push(["Bugfix", halt ? Math.max(1, pr.priorities.bugs) : pr.priorities.bugs]);
-    if (pr.debt > 0.5 && canDo(x, "Refactor")) b.push(["Refactor", halt ? Math.max(1, pr.priorities.debt) : pr.priorities.debt]);
+    if (pr.bugs >= 0.5 && paceOn(x, "Bugfix") > 0) b.push(["Bugfix", halt ? Math.max(1, pr.priorities.bugs) : pr.priorities.bugs]);
+    if (pr.debt > 0.5 && paceOn(x, "Refactor") > 0) b.push(["Refactor", halt ? Math.max(1, pr.priorities.debt) : pr.priorities.debt]);
     if (halt && live) b.push(["SRE", 0.5]);
     // [#101] keeping it running: the share you set, for any engineer who can (founder 8% by default). Without ops
     // skills they're slower at it (taskFit), so coverage stays lower: longer outages, more of them under load
@@ -192,7 +207,12 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
     if (x.founder && live) b.push(["Support", 0.12]);
     // nothing to build that they can do (backlog cleared, or no task for their role): they help keep it running,
     // answering tickets while customers wait and looking after the servers (Kanban: idle hands pull the next work)
-    if ((!open.length || halt) && live && !pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)) {
+    if (
+      (!open.length || halt) &&
+      live &&
+      ["eng", "qa", "design", "founder"].includes(role.d) &&
+      !pr.mig?.tasks.some((t) => t.done < t.total && paceOn(x, t.kind) > 0)
+    ) {
       if (pr.fx.backlog > 0.5) b.push(["Support", 0.6]);
       b.push(["Run", role.d === "design" ? 0.1 : 0.4]);
       if (role.d === "design") b.push(["Marketing", 0.5]);
@@ -333,7 +353,7 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         pr.gtm.ops += e;
         act("ops", "Run", e);
       } else if (b === "Bugfix") {
-        const w = rate(s, x.p, taskFit(x.p, "Bugfix", pr.tech.backend)) * share * debtF;
+        const w = rate(s, x.p, taskFit(x.p, "Bugfix", pr.tech.backend) * paceOn(x.p, "Bugfix")) * share * debtF;
         const fixed = Math.min(pr.bugs, w / (0.35 * (1 + pr.debt / 100)));
         pr.bugs -= fixed;
         x.p.rec["Bugs fixed"] = (x.p.rec["Bugs fixed"] || 0) + fixed;
@@ -342,7 +362,7 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         pts += w;
         act("bugs", "Bugfix", w);
       } else if (b === "Refactor") {
-        const w = rate(s, x.p, taskFit(x.p, "Refactor", pr.tech.backend)) * share;
+        const w = rate(s, x.p, taskFit(x.p, "Refactor", pr.tech.backend) * paceOn(x.p, "Refactor")) * share;
         pr.debt = Math.max(0, pr.debt - w * 1.2);
         pts += w;
         act("refactor", "Refactor", w);

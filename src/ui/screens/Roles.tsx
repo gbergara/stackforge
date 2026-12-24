@@ -1,3 +1,4 @@
+import { MATRIX_OWN, MATRIX_SPEC, MATRIX_TASKS, MIN_FIT, roleMatrix, type Cell, type MatrixRow } from "../../engine/roleMatrix";
 import { tr, perLang } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, type GameState, type RoleId } from "../../engine";
@@ -311,11 +312,12 @@ export function Roles({ s }: { s: GameState }) {
   const y = year(s),
     base = marketPay(1, y);
   const groups: [string, string[]][] = [
-    [tr("Engineering"), ["eng", "ops", "qa"]],
+    [tr("Engineering"), ["eng", "ops", "qa", "security"]],
+    [tr("Product"), ["product"]],
     [tr("Design"), ["design"]],
     [tr("Sales and marketing"), ["sales", "marketing"]],
     [tr("Customers"), ["support"]],
-    [tr("Back office"), ["finance", "people"]],
+    [tr("Back office"), ["finance", "people", "legal"]],
     [tr("Leadership"), ["exec"]],
   ];
   return (
@@ -327,6 +329,7 @@ export function Roles({ s }: { s: GameState }) {
         )}
       </p>
       <Leadership s={s} />
+      <RoleMatrix s={s} />
       {groups.map(([g, ds]) => (
         <div key={g} className="card pad0">
           <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--line)" }}>
@@ -440,6 +443,241 @@ export function Roles({ s }: { s: GameState }) {
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** [#132] The role map: every role against every kind of work, as a heatmap. Pace is binned on one colour ramp with
+ * its own steps per theme; each cell also shows its number and a symbol for how the role does it, so colour is never
+ * the only cue. Arrow keys move through it (one tab stop); hovering or focusing a cell lights up its row and column and
+ * explains it on the right. Click a column to sort by it. Generated from the engine (roleMatrix). */
+const HOW_MARK: Record<Cell["how"], string> = { own: "●", side: "◐", orphan: "○", skill: "◆", share: "▸", idle: "◌", none: "" };
+const howLabels = () => ({
+  own: tr("their own work"),
+  side: tr("side work"),
+  orphan: tr("only if nobody hired for it is there"),
+  skill: tr("at their skill in it"),
+  share: tr("when you give them a share of it"),
+  idle: tr("when they have nothing to build"),
+  none: tr("can't"),
+});
+const bin = (pace: number) => (pace <= 0 ? 0 : pace < 0.4 ? 1 : pace < 0.7 ? 2 : pace < 0.9 ? 3 : 4);
+function RoleMatrix({ s }: { s: GameState }) {
+  const y = year(s);
+  const all = roleMatrix(y);
+  const cols: { k: string; g: string; cell: (r: MatrixRow) => Cell }[] = [
+    ...MATRIX_TASKS.map((k) => ({ k: k as string, g: tr("Delivery tasks"), cell: (r: MatrixRow) => r.tasks[k] })),
+    ...MATRIX_SPEC.map((k) => ({ k: k as string, g: tr("Skill-paced work"), cell: (r: MatrixRow) => r.more[k] })),
+    ...MATRIX_OWN.map(([k]) => ({ k, g: tr("Their own job"), cell: (r: MatrixRow) => r.more[k] })),
+  ];
+  const groups = [
+    [tr("Engineering"), ["eng", "ops", "qa", "security"]],
+    [tr("Product and design"), ["product", "design"]],
+    [tr("Customers and sales"), ["support", "sales", "marketing"]],
+    [tr("Back office and leadership"), ["finance", "people", "legal", "exec"]],
+  ] as [string, string[]][];
+  const [show, setShow] = useState(true);
+  const [only, setOnly] = useState<string>("");
+  const [sort, setSort] = useState<string>("");
+  const [at, setAt] = useState<[number, number]>([0, 0]);
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  let rows = all.filter((r) => !only || groups.find(([g]) => g === only)![1].includes(r.d));
+  if (sort) {
+    const c = cols.find((x) => x.k === sort)!;
+    rows = [...rows].sort((a, b) => c.cell(b).pace - c.cell(a).pace);
+  } else rows = [...rows].sort((a, b) => groups.findIndex(([, d]) => d.includes(a.d)) - groups.findIndex(([, d]) => d.includes(b.d)));
+  const [ri, ci] = hover ?? at;
+  const sel = rows[Math.min(ri, rows.length - 1)],
+    sc = cols[ci];
+  const how = howLabels();
+  const key = (e: React.KeyboardEvent) => {
+    const d: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+    const m = d[e.key];
+    if (!m) return;
+    e.preventDefault();
+    const n: [number, number] = [
+      Math.max(0, Math.min(rows.length - 1, at[0] + m[0])),
+      Math.max(0, Math.min(cols.length - 1, at[1] + m[1])),
+    ];
+    setAt(n);
+    setHover(null);
+    (document.getElementById(`rm-${n[0]}-${n[1]}`) as HTMLElement | null)?.focus();
+  };
+  const explain = (r: MatrixRow, c: (typeof cols)[number]) => {
+    const x = c.cell(r);
+    const lines: string[] = [];
+    if (x.how === "none") lines.push(tr("{{role}} doesn't do this work.", { role: r.l }));
+    else if (c.g === tr("Delivery tasks")) {
+      lines.push(tr("Pace {{v0}}% of a specialist's at the same skill ({{how}}).", { v0: Math.round(x.pace * 100), how: how[x.how] }));
+      lines.push(tr("Speed comes from the skills the task needs, weighted, times how well they know its technology."));
+      if (x.how === "share")
+        lines.push(tr("They keep it running when you give them a share of operations on the product (Products → Work)."));
+      if (x.how === "idle") lines.push(tr("They do this when they have nothing to build: how small teams cover everything."));
+      lines.push(
+        x.how === "own"
+          ? tr("Takes it when their fit is at least {{v0}}.", { v0: MIN_FIT.own })
+          : tr("Takes it as side work when their fit is at least {{v0}}.", { v0: MIN_FIT.side }),
+      );
+      lines.push(tr("Doing it, they learn its skills and its technology."));
+    } else if (c.g === tr("Skill-paced work")) {
+      lines.push(
+        tr("A Regular starts with {{v0}} in {{skill}}: pace {{v1}}% of a master's.", {
+          v0: x.skill ?? 0,
+          skill: tr(c.k),
+          v1: Math.round(x.pace * 100),
+        }),
+      );
+      if (c.k === "Database" && r.id !== "dba") lines.push(tr("Anyone but a DBA does database work at half their database skill."));
+      lines.push(tr("The skill grows by doing the work, faster when it's low."));
+    } else if (x.how === "idle") lines.push(tr("They do this when they have nothing to build: how small teams cover everything."));
+    else lines.push(tr("This is their job: they don't take delivery tasks."));
+    if (r.from) lines.push(tr("The job exists from {{v0}}.", { v0: r.from }));
+    lines.push(tr("Pay ×{{v0}} a backend developer's.", { v0: r.pay.toFixed(2) }));
+    return lines;
+  };
+  return (
+    <div className="card stack rmap" style={{ gap: 10 }}>
+      <div className="row between">
+        <h3 style={{ margin: 0 }}>{tr("Role map: who does what, and how fast")}</h3>
+        <button type="button" className="btn sm" aria-expanded={show} onClick={() => setShow(!show)}>
+          {show ? tr("Hide") : tr("Show")}
+        </button>
+      </div>
+      {show && (
+        <>
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label={tr("Show roles")}>
+            {[["", tr("All roles")] as [string, string], ...groups.map(([g]) => [g, g] as [string, string])].map(([g, l]) => (
+              <button
+                key={g || "all"}
+                type="button"
+                className={`chip${only === g ? " on" : ""}`}
+                aria-pressed={only === g}
+                onClick={() => setOnly(g)}
+              >
+                {l}
+              </button>
+            ))}
+            {sort && (
+              <button type="button" className="chip" onClick={() => setSort("")}>
+                {tr("Sorted by {{v0}} ✕", { v0: tr(sort) })}
+              </button>
+            )}
+          </div>
+          <div className="rmap-body">
+            <div className="rmap-scroll">
+              <table className="rmap-grid" onKeyDown={key}>
+                <caption className="sr-only">{tr("Role map: who does what, and how fast")}</caption>
+                <thead>
+                  <tr>
+                    <td />
+                    {[tr("Delivery tasks"), tr("Skill-paced work"), tr("Their own job")].map((g) => (
+                      <th key={g} scope="colgroup" colSpan={cols.filter((c) => c.g === g).length} className="rmap-g">
+                        {g}
+                      </th>
+                    ))}
+                  </tr>
+                  <tr>
+                    <th scope="col" className="rmap-rh">
+                      {tr("Role")}
+                    </th>
+                    {cols.map((c, j) => (
+                      <th
+                        key={c.k}
+                        scope="col"
+                        className={`rmap-ch${ci === j ? " hi" : ""}`}
+                        aria-sort={sort === c.k ? "descending" : "none"}
+                      >
+                        <button
+                          type="button"
+                          className="linkbtn"
+                          onClick={() => setSort(sort === c.k ? "" : c.k)}
+                          title={tr("Sort by {{v0}}", { v0: tr(c.k) })}
+                        >
+                          {tr(c.k)}
+                        </button>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className={ri === i ? "hi" : undefined}>
+                      <th scope="row" className="rmap-rh">
+                        {r.l}
+                      </th>
+                      {cols.map((c, j) => {
+                        const x = c.cell(r),
+                          b = bin(x.pace);
+                        return (
+                          <td key={c.k} className={ci === j ? "hi" : undefined}>
+                            <button
+                              type="button"
+                              id={`rm-${i}-${j}`}
+                              className={`rmap-c h${b}`}
+                              tabIndex={at[0] === i && at[1] === j ? 0 : -1}
+                              aria-label={`${r.l}, ${tr(c.k)}: ${x.pace ? `${Math.round(x.pace * 100)}%` : "—"}, ${how[x.how]}`}
+                              onMouseEnter={() => setHover([i, j])}
+                              onMouseLeave={() => setHover(null)}
+                              onFocus={() => setAt([i, j])}
+                              onClick={() => setAt([i, j])}
+                            >
+                              {x.pace ? (
+                                <>
+                                  <span aria-hidden="true">{HOW_MARK[x.how]}</span>
+                                  {Math.round(x.pace * 100)}
+                                </>
+                              ) : (
+                                <span aria-hidden="true">·</span>
+                              )}
+                            </button>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <aside className="rmap-side" aria-live="polite">
+              {sel && sc && (
+                <>
+                  <div className="tiny mute">{sc.g}</div>
+                  <b>
+                    {sel.l} · {tr(sc.k)}
+                  </b>
+                  <div className={`rmap-big h${bin(sc.cell(sel).pace)}`}>
+                    {sc.cell(sel).pace ? `${Math.round(sc.cell(sel).pace * 100)}%` : "—"}
+                    <span className="small"> {how[sc.cell(sel).how]}</span>
+                  </div>
+                  <ul className="small">
+                    {explain(sel, sc).map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </aside>
+          </div>
+          <div className="row small" style={{ gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+            <span className="row" style={{ gap: 2, alignItems: "center" }}>
+              <span className="mute">{tr("Pace")}</span>
+              {["0", "<40%", "40–69%", "70–89%", "90–100%"].map((l, i) => (
+                <span key={l} className={`rmap-key h${i}`}>
+                  {l}
+                </span>
+              ))}
+            </span>
+            {(["own", "side", "orphan", "share", "idle", "skill"] as const).map((k) => (
+              <span key={k}>
+                <span aria-hidden="true">{HOW_MARK[k]}</span> {how[k]}
+              </span>
+            ))}
+          </div>
+          <p className="tiny faded" style={{ margin: 0 }}>
+            {tr("Skill-paced work: what a Regular starts with; everyone gets faster as they learn. Arrow keys move through the map.")}
+          </p>
+        </>
+      )}
     </div>
   );
 }

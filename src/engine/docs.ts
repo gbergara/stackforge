@@ -443,8 +443,8 @@ export const DOCS: Doc[] = [
     grp: "Work",
     name: "Side skills: work outside your role, slower",
     drives: "Who can do mobile, QA, ops… and at what pace",
-    f: "pace = 1 on your own role's tasks; a side-skill share on nearby ones (backend: mobile 0.5, QA 0.6, front-end 0.6; front-end: mobile 0.7, QA 0.6, back-end 0.5, ops 0.4; full-stack: mobile 0.6, QA 0.6, ops 0.6; mobile: QA 0.6, back-end 0.5, ops 0.4; ops: back-end 0.5, QA 0.5, bugs 0.6; QA: back-end 0.4, front-end 0.4, ops 0.5)\nfit = skill fit × pace, so the task assignment (Hungarian) still gives specialists their own work; a task nobody can do at all goes to the engineers at 0.5",
-    p: [["paces", "0.4–0.7"]],
+    f: "pace = 1 on your own role's tasks, a side-skill share on the rest (the role map on Team → Roles shows every value: Thorndike's transfer of training, so near skills transfer most). Own work: backend, front-end and mobile developers their platform, bugs and refactoring; full-stack bugs (backend and front-end 0.85, refactoring 0.9: good at a lot, best at none); ops and SREs ops and keeping it running; DBAs keeping it running; QA testing. Side: front-end design 0.6, backend ops 0.7, DBA backend 0.5, QA bugs 0.6, designers front-end 0.5, security engineers backend/ops 0.5–0.6, PMs and support help test at 0.4\nfit = skill fit × pace, so the task assignment (Hungarian) still gives specialists their own work; bugs and refactoring at side pace too; a task nobody can do at all goes to the engineers at 0.5\n[#132] security engineers spend 60% on security and the rest on side tasks; SREs 50% on SRE work and the rest on ops and on call; support staff 15% on testing when there is some; when there's nothing to build, engineers, QA and designers answer tickets and keep things running. The values are game tuning",
+    p: [["paces", "0.3–0.9"]],
     ref: "Thorndike, E. L. & Woodworth, R. S. (1901). The influence of improvement in one mental function upon the efficiency of other functions. Psychological Review 8.",
   },
   {

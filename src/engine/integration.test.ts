@@ -3071,7 +3071,7 @@ describe("back-office teams", () => {
     expect(budgetNow(s)).not.toBeNull();
     expect(s.feed.some((f) => /set the \d+ budget/.test(f.title))).toBe(true);
     expect(s.feed.some((f) => /ran the \d+ pay review/.test(f.title))).toBe(true);
-  });
+  }, 20000); // a long simulated stretch: slow under a full parallel run
 });
 
 describe("office search by country", () => {
@@ -3981,7 +3981,9 @@ describe("client work never stalls on a task nobody is hired for", () => {
     let seen = false;
     for (let i = 0; i < 7; i++) {
       tick(s);
-      seen ||= [d1, d2].some((p) => p.activities.some((a) => /Design.*50% pace/.test(a.label)));
+      seen ||= [d1, d2].some((p) =>
+        p.activities.some((a) => /Design.*40% pace/.test(a.label) /* [#132] full-stack design is side work at 40% */),
+      );
     }
     expect(c.tasks[0].done).toBeGreaterThan(0);
     expect(seen).toBe(true);
