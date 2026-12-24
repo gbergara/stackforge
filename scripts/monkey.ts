@@ -18,7 +18,8 @@ import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act as engineAct, dateStr, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
-import { hireBlock, jobMarket, makePerson } from "../src/engine/hiring";
+import { jobMarket, makePerson } from "../src/engine/hiring";
+import { deskNeed, roomIn } from "../src/engine/offices";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
@@ -145,8 +146,12 @@ const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number),
 const CEO = process.env.BOT === "ceo",
   CEO_H = +(process.env.CEO_H ?? 180);
 type Act = (s: GameState, a: never) => unknown;
-/** Hybrid when there's a desk for them, remote when the office is full: don't post a job the game will refuse. */
-const deskMode = (s: GameState) => (hireBlock(s, "hybrid") && !hireBlock(s, "remote") ? "remote" : "hybrid");
+/** Hybrid when head office has a desk for them, counting the posts already hiring (the game's own check in postJob),
+ *  remote when it doesn't: don't post a job the game will refuse. */
+const deskMode = (s: GameState) => {
+  const hq = s.offices.find((o) => o.id === s.hq);
+  return !s.offices.length || (hq && roomIn(s, hq) >= deskNeed("hybrid")) ? "hybrid" : "remote";
+};
 function ceoRoutine(s: GameState, d: number, A: Act) {
   // after a wind-up, start again: a new company from the founder's savings, as a player would
   if (!s.company) {

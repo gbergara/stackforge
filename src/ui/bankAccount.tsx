@@ -1,3 +1,4 @@
+import { odLimit } from "../engine/life";
 // [#98] Your personal account, as a bank shows it: the bank's colours and mark, your account number, the balance,
 // your products at the bank (account, mortgage, loans, overdraft), and a statement with running balance.
 import { useMemo, useState } from "react";
@@ -60,7 +61,12 @@ export function BankProducts({ s }: { s: GameState }) {
     rows: { l: string; sub: string; v: string; bad?: boolean }[] = [];
   rows.push({
     l: tr("Current account"),
-    sub: tr("{{fee}} a month · overdraft at {{r}}% a year", { fee: fmt$(bankFee(s, b, false)), r: (odRate(s) * 100).toFixed(1) }),
+    // [Run 0.72.2] the arranged overdraft's limit, not only its rate: how far below zero you can go
+    sub: tr("{{fee}} a month · overdraft up to {{limit}} at {{r}}% a year", {
+      fee: fmt$(bankFee(s, b, false)),
+      limit: fmt$(odLimit(s)),
+      r: (odRate(s) * 100).toFixed(1),
+    }),
     v: fmt$(s.savings),
     bad: s.savings < 0,
   });

@@ -168,7 +168,11 @@ export function seatHolder(s: GameState, d: string): { who: Person | null; you: 
     const c = ceoOf(s);
     return c ? { who: c, you: false } : { who: s.people.find((p) => p.founder) ?? null, you: true };
   } // no CEO hired: you are (acting) CEO
-  const h = execs(s).find((p) => inSeat(p, d));
+  // [Run 0.72.2] the person titled for the seat holds it (the CTO, not the Head of Quality, when both exist);
+  // a related head stands in only when nobody has the title
+  const seat = SEATS.find((x) => x[0] === d)?.[1],
+    hs = execs(s).filter((p) => inSeat(p, d)),
+    h = hs.find((p) => seatOf(p) === seat) ?? hs[0];
   if (h) return { who: h, you: false };
   return mySeat(s) === d ? { who: s.people.find((p) => p.founder) ?? null, you: true } : { who: null, you: false };
 }

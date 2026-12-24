@@ -5248,7 +5248,6 @@
  "Picked": "Elegido",
  "Account": "Cuenta",
  "Current account": "Cuenta corriente",
- "{{fee}} a month · overdraft at {{r}}% a year": "{{fee}} al mes · descubierto al {{r}}% anual",
  "Mortgage · {{home}}": "Hipoteca · {{home}}",
  "{{pay}} a month at {{r}}% · {{left}} months left of {{all}}": "{{pay}} al mes al {{r}}% · quedan {{left}} de {{all}} meses",
  "Buy-to-let mortgage · {{home}}": "Hipoteca de inversión · {{home}}",
@@ -6235,5 +6234,7 @@
  "Your property and investments raised {{v0}}: the debt is paid, and {{v1}} is left for you.": "Tus inmuebles e inversiones se vendieron por {{v0}}: la deuda está pagada y te quedan {{v1}}.",
  "Your property and investments raised {{v0}} towards the debt.": "Tus inmuebles e inversiones se vendieron por {{v0}} para pagar la deuda.",
  "One {{t}}: {{name}}": "Un solo {{t}}: {{name}}",
- "{{other}} becomes {{title}} under {{name}}, on the same pay. A department has one head.": "{{other}} pasa a {{title}} a las órdenes de {{name}}, con el mismo sueldo. Cada departamento tiene un único responsable."
+ "{{other}} becomes {{title}} under {{name}}, on the same pay. A department has one head.": "{{other}} pasa a {{title}} a las órdenes de {{name}}, con el mismo sueldo. Cada departamento tiene un único responsable.",
+ "Running {{department}} for the whole company": "Dirigiendo {{department}} para toda la empresa",
+ "{{fee}} a month · overdraft up to {{limit}} at {{r}}% a year": "{{fee}} al mes · descubierto de hasta {{limit}} al {{r}}% anual"
 }

@@ -72,9 +72,12 @@ function format(detail: ActivityDetail, t: typeof tr, compact = false): string {
           ? t("Legal: reviewing {{b2b}} contractor agreements", { b2b: d.contractors })
           : t("Legal: contracts, compliance and IP");
     case "department":
-      return d.count === 1
-        ? t("Leading {{department}} (1 person)", { department: t(d.department) })
-        : t("Leading {{department}} ({{count}} people)", { department: t(d.department), count: d.count });
+      // [Run 0.72.2] a head with nobody in their department still does the seat's company-wide work
+      return d.count === 0
+        ? t("Running {{department}} for the whole company", { department: t(d.department) })
+        : d.count === 1
+          ? t("Leading {{department}} (1 person)", { department: t(d.department) })
+          : t("Leading {{department}} ({{count}} people)", { department: t(d.department), count: d.count });
     case "lead":
       return t("Leading {{team}}", d);
     case "switch":
