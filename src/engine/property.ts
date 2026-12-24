@@ -110,7 +110,7 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
   if (li && !li.sale) return tr("That one is to rent, not for sale.");
   if (li) type = li.type;
   const h = HOMES.find((x) => x.id === type);
-  if (!h || !h.buy) return tr("You can't buy that.");
+  if (!h?.buy) return tr("You can't buy that.");
   const m = letLoanFor(s, type, years, down, li?.f ?? 1, li?.fr ?? 1);
   // [#96] rules for foreign buyers there
   const city0 = li?.city ?? s.home.city ?? HOME_CITY,

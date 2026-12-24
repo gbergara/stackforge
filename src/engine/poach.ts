@@ -129,7 +129,7 @@ function closePoachMsgs(s: GameState, id: string) {
 }
 export function answerPoach(s: GameState, id: string, sal: number): string {
   const p = s.people.find((x) => x.id === id);
-  if (!p || !p.poach) return "";
+  if (!p?.poach) return "";
   const o = p.poach;
   closePoachMsgs(s, id);
   if (sal <= 0) {

@@ -92,9 +92,9 @@ function checks(s: GameState): string[] {
   if (s.stock) {
     const tot = (s.cap ?? []).reduce((a, x) => a + x.pct, 0);
     if (Math.abs(tot - 100) > 0.5) out.push(`cap table adds up to ${tot.toFixed(2)}% after a share change`);
-    if (!(s.stock.price > 0) || !isFinite(s.stock.price)) out.push(`share price ${s.stock.price}`);
+    if (!(s.stock.price > 0) || !Number.isFinite(s.stock.price)) out.push(`share price ${s.stock.price}`);
   }
-  for (const [ex, v] of Object.entries(s.mkt?.lvl ?? {})) if (!(v > 0) || !isFinite(v)) out.push(`${ex} index at ${v}`);
+  for (const [ex, v] of Object.entries(s.mkt?.lvl ?? {})) if (!(v > 0) || !Number.isFinite(v)) out.push(`${ex} index at ${v}`);
   const ids = new Set(s.people.map((p) => p.id)),
     offs = new Set(s.offices.map((o) => o.id));
   for (const t of s.teams) {

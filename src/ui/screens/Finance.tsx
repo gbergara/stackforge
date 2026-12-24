@@ -460,7 +460,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
                       <td className={"r num " + (u.ratio && u.ratio < 1 ? "bad" : u.ratio >= 3 ? "good" : "")}>
                         {u.gtmCost ? u.ratio.toFixed(1) + "×" : "—"}
                       </td>
-                      <td className="r num">{isFinite(u.payback) && u.gtmCost ? `${u.payback.toFixed(1)} mo` : "—"}</td>
+                      <td className="r num">{Number.isFinite(u.payback) && u.gtmCost ? `${u.payback.toFixed(1)} mo` : "—"}</td>
                     </tr>
                   ))}
                 </tbody>

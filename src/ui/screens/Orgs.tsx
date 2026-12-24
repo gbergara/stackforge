@@ -270,11 +270,7 @@ export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
                   [2, "High"],
                 ] as const
               ).map(([v, t]) => (
-                <button
-                  key={t}
-                  aria-pressed={((p.focus ?? {})[k] ?? 1) === v}
-                  onClick={() => dispatch({ t: "prodFocus", id: p.id, duty: k, v })}
-                >
+                <button key={t} aria-pressed={(p.focus?.[k] ?? 1) === v} onClick={() => dispatch({ t: "prodFocus", id: p.id, duty: k, v })}>
                   {t}
                 </button>
               ))}

@@ -23,7 +23,7 @@ import { Av, Pill, type Props } from "../kit";
 import { openPerson } from "../face";
 
 const delta = (a: number, b: number, money = false) => {
-  if (!isFinite(a) || !isFinite(b) || (a === 0 && b === 0)) return null;
+  if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
   const d = a - b,
     up = d >= 0;
   const t = b

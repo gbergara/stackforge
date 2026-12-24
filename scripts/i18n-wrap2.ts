@@ -14,7 +14,7 @@ const isCand = (txt: string) => {
   if (!/[A-Za-z]{3,}/.test(t) || t.includes("{{") || /^(https?:|\/|\.|#|var\(|rgb|M\d|data:)/.test(t)) return false;
   const words = t.split(/\s+/);
   if (words.every((w) => CSS.test(w) || /^[a-z]+-[a-z-]+$/.test(w))) return false;
-  if (/^[a-z0-9_.:\/-]+$/.test(t)) return false; // ids, keys, paths
+  if (/^[a-z0-9_.:/-]+$/.test(t)) return false; // ids, keys, paths
   if (/^[A-Z0-9_]+$/.test(t)) return false; // CONSTANTS, tickers
   return / [A-Za-z(€]/.test(t) || /^[A-Z][a-z]{2,}/.test(t);
 };

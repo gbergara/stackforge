@@ -1108,8 +1108,9 @@ describe("a beginner can freelance", () => {
     for (let i = 0; i < 200; i++) {
       step(s);
       for (const o of s.offers) {
-        if ((o as any)._seen) continue;
-        (o as any)._seen = 1;
+        const seen = o as { _seen?: number };
+        if (seen._seen) continue;
+        seen._seen = 1;
         all++;
         if (teamMeetsBar(s, "t0", o).ok) ok++;
       }
@@ -7017,19 +7018,17 @@ describe("[M123] moves keep employment legal", () => {
     s.cash = 100; // can't afford a subsidiary
     const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft" };
     s.offices.push(o);
-    {
-      expect(s.entities?.some((e) => e.cc === "DE")).toBe(false);
-      expect(act(s, { t: "assignOffice", person: p.id, office: o.id })).toMatch(/relocating/);
-      expect(act(s, { t: "relocate", id: p.id, office: o.id, salary: p.salary * 1.2 })).toMatch(/no legal entity in Germany/);
-      p.office = o.id;
-      p.mode = "onsite"; // moved by some other path
-      s.cash = 50;
-      for (let i = 0; i < 35; i++) {
-        p.notice = undefined;
-        tick(s);
-      }
-      expect(p.eng).not.toBe("employee");
+    expect(s.entities?.some((e) => e.cc === "DE")).toBe(false);
+    expect(act(s, { t: "assignOffice", person: p.id, office: o.id })).toMatch(/relocating/);
+    expect(act(s, { t: "relocate", id: p.id, office: o.id, salary: p.salary * 1.2 })).toMatch(/no legal entity in Germany/);
+    p.office = o.id;
+    p.mode = "onsite"; // moved by some other path
+    s.cash = 50;
+    for (let i = 0; i < 35; i++) {
+      p.notice = undefined;
+      tick(s);
     }
+    expect(p.eng).not.toBe("employee");
   });
 });
 

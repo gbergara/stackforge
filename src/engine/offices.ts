@@ -635,7 +635,7 @@ export function officeLoanFor(s: GameState, l: { price: number }, down = 0.4, ye
 }
 export function buyOffice(s: GameState, id: string, down = 0.4, years = 15): string {
   const l = s.officeMarket.find((x) => x.id === id);
-  if (!l || l.kind !== "office") return tr("That listing is gone.");
+  if (l?.kind !== "office") return tr("That listing is gone.");
   if (!s.company || s.company.form === "sole") return tr("Only a limited company can buy property.");
   const m = officeLoanFor(s, l, down, years);
   if (m.loan && !m.ok) return m.why;
@@ -800,7 +800,7 @@ export function sublet(
 /** Coworking: rent more or fewer desks, month to month. */
 export function setDesks(s: GameState, id: string, n: number): string {
   const o = s.offices.find((x) => x.id === id);
-  if (!o || o.kind !== "cowork") return "";
+  if (o?.kind !== "cowork") return "";
   // can't give back desks someone sits at, or that a tenant rents from you
   const max = o.maxDesks ?? 12,
     min = Math.max(1, Math.ceil(desksUsed(s, o)) + (o.sublet?.desks ?? 0));

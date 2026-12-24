@@ -33,7 +33,7 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
 ## Checks before every push
 
 ```bash
-npm run check                      # lint + format (Biome); `npm run format` fixes formatting
+npm run check                      # lint + format (Biome), fails on any warning; `npm run format` fixes formatting
 npx tsc -p . --noEmit              # types
 npx vitest run                     # unit + integration tests
 npm run build                      # dist/index.html

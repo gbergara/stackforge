@@ -16,6 +16,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
     g = useGame();
   const [saves, setSaves] = useState<Awaited<ReturnType<typeof savedGames>> | null>(null),
     [del, setDel] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reload the list of saves when another game is loaded or started
   useEffect(() => {
     void savedGames().then(setSaves);
   }, [g.gameId]);

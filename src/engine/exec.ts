@@ -760,7 +760,7 @@ export function proposals(s: GameState): Okr[] {
 export function execQuarter(s: GameState) {
   if (!s.company || dateOf(s).getMonth() % 3 !== 0) return;
   const e = s.exec;
-  if (e && e.held && e.picked.length) {
+  if (e?.held && e.picked.length) {
     const okrs = e.props.filter((o) => e.picked.includes(o.id)).map((o) => ({ ...o, score: scoreOf(s, o), end: measure(s, o) }));
     const avg = okrs.reduce((a, o) => a + (o.score ?? 0), 0) / okrs.length;
     e.hist.unshift({ q: e.q, okrs, avg });
@@ -1075,7 +1075,7 @@ export function reconcileGoals(s: GameState): string[] {
 }
 export function replan(s: GameState): string {
   const e = s.exec;
-  if (!e || !e.props.length) return tr("No goals to plan yet.");
+  if (!e?.props.length) return tr("No goals to plan yet.");
   const changed = reconcileGoals(s);
   if (changed.length) feed(s, "", feedMsg("Plan re-checked against today's numbers"), changed.join(". ") + ".");
   for (const o of e.props) {
@@ -1097,7 +1097,7 @@ export function replan(s: GameState): string {
 /** [M117] Monthly: plans adjust; a CEO you delegated to keeps working through the steps. */
 export function execMonth(s: GameState) {
   const e = s.exec;
-  if (!e || !e.props.length) return;
+  if (!e?.props.length) return;
   refreshPlans(s);
   if (!e.held || e.day === s.day) return;
   const { by, failed } = leadersWork(
@@ -1733,7 +1733,7 @@ export function stepDone(s: GameState, st: Step): boolean {
       if (a === "closestale") return staleJobs(s).length === 0;
       if (a === "focus") {
         const p = s.products.find((q) => q.id === b);
-        return !p || ((p.focus ?? {}).sales ?? 1) >= 2;
+        return !p || (p.focus?.sales ?? 1) >= 2;
       }
       if (a === "let") {
         const o = s.offices.find((x) => x.id === b);

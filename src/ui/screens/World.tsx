@@ -145,6 +145,7 @@ export function World({ s, go }: Props) {
   const [view, setView] = useState<View>("near");
   const [open, setOpen] = useState<RankRow | null>(null);
   const [tab, setTab] = useDeepTab<"league" | "buy">("world", "league");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; the day, the firms and the months closed
   const rows = useMemo(() => ranking(s), [s.day, s.world?.firms.length, s.monthly.length]);
   if (!s.company || !w)
     return (

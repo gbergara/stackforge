@@ -455,7 +455,7 @@ export function setCman(s: GameState, pid: string, provider?: string): string {
   const p = s.people.find((x) => x.id === pid),
     pv = providerById(provider);
   if (!p) return "";
-  if (provider && (!pv || !pv.cm || pv.from > year(s))) return "";
+  if (provider && (!pv?.cm || pv.from > year(s))) return "";
   p.cman = pv?.id;
   return pv
     ? tr("{{v0}}'s contract now runs through {{name}} ({{v2}}/month): compliant paperwork, lower risk.", {

@@ -109,7 +109,7 @@ export function advise(s: GameState, p: Product): { who: Person; skill: number; 
   // [M120] tune the product's company priorities (Products → Now): only when it isn't already High
   const fz = p.frozen != null,
     hi = (d: "build" | "support" | "marketing" | "sales", l: string): Play[] =>
-      (fz && d === "build") || ((p.focus ?? {})[d] ?? 1) >= 2
+      (fz && d === "build") || (p.focus?.[d] ?? 1) >= 2
         ? []
         : [{ k: `focus-${d}`, l: `${l} priority High on ${p.name}`, act: { t: "prodFocus", id: p.id, duty: d, v: 2 } as never }];
   const items: Advice[] = [],
@@ -244,7 +244,7 @@ export function playCovered(s: GameState, p: Product, x: Play): { text: string; 
   if (!a) return null;
   if (a.t === "prodFocus") {
     const d = x.act as unknown as { duty: "build" | "support" | "marketing" | "sales"; v: number };
-    if (((p.focus ?? {})[d.duty] ?? 1) >= d.v)
+    if ((p.focus?.[d.duty] ?? 1) >= d.v)
       return { text: tr("{{name}}: {{v1}} priority is already High", { name: p.name, v1: d.duty === "build" ? "development" : d.duty }) };
   }
   if (a.t === "freeze" && (x.act as unknown as { on: boolean }).on && p.frozen != null)

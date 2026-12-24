@@ -171,7 +171,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
 /** Fill in fields that older v2 saves may lack, so they still load. */
 export function upgrade(raw: unknown): GameState {
   const s = raw as GameState;
-  if (!s || s.v !== 2) throw new Error("Not a Stackforge v2 save");
+  if (s?.v !== 2) throw new Error("Not a Stackforge v2 save");
   s.cv ??= [];
   // [#77] prices used to have no upper limit: bring a runaway price back into range, and cap enterprise MRR booked at it
   // (at most every user on a 25×-reference seat), so the game goes on from a sane state. Past revenue stays as booked.

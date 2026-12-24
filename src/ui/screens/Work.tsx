@@ -692,7 +692,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
           </label>
         )}
         <span className={"small " + (late ? "warn" : "mute")}>
-          {tr("≈ {{v0}} working days{{v1}}", { v0: isFinite(days) ? days : "—", v1: late ? tr(" · late (−10%)") : "" })}
+          {tr("≈ {{v0}} working days{{v1}}", { v0: Number.isFinite(days) ? days : "—", v1: late ? tr(" · late (−10%)") : "" })}
         </span>
         <span className="spacer" />
         <button
@@ -991,7 +991,7 @@ export function Work({ s }: Props) {
       setTab("offers");
       openDeep("life", { life: tab });
     }
-  }, [tab]);
+  }, [tab, setTab]);
   const [defShare, setDefShare] = useState(() => +(localStorage.getItem("sf.gigShare") ?? 1) || 1);
   const setDef = (v: number) => {
     setDefShare(v);

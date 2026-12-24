@@ -132,7 +132,7 @@ export const hasEntity = (s: GameState, cc: string, ready = true) => entities(s)
 /** [M123] How someone is engaged (old saves: remote abroad = contractor). */
 export function engOf(s: GameState, p: PLike): "employee" | "contractor" | "freelance" | "eor" {
   if (p.eng) return p.eng as never;
-  return !p.founder && p.mode === "remote" && !!p.cc && p.cc !== officeCountry(s, p) ? "contractor" : "employee";
+  return !p.founder && p.mode === "remote" && p.cc && p.cc !== officeCountry(s, p) ? "contractor" : "employee";
 }
 /** Where a person is employed: EOR hires in their own country; remote employees where you have an entity in their country; else their office's, else the headquarters'. */
 export function workCountry(s: GameState, p: PLike) {
@@ -204,7 +204,7 @@ export function accrueDay(s: GameState) {
   // only what's there: an empty work account can't pay you
   {
     const d = Math.min(drawings(s) * scale, Math.max(0, s.cash));
-    s.today.drawn = d > 0 ? d : 0;
+    s.today.drawn = Math.max(d, 0);
     if (d > 0) {
       s.cash -= d;
       s.books.fin -= d;

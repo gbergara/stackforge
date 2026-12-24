@@ -575,7 +575,7 @@ export function quitHazard(s: GameState, p: Person): number {
 }
 export function retain(s: GameState, id: string, pct: number): string {
   const p = s.people.find((x) => x.id === id);
-  if (!p || !p.notice) return "";
+  if (!p?.notice) return "";
   const P = 0.35 + pct / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0);
   if (rng(s).chance(Math.max(0.05, Math.min(0.9, P)))) {
     const was0 = p.salary;
@@ -879,7 +879,7 @@ export function statusOf(s: GameState, p: Person): string {
   }
   if (s.day - p.hired < 15 && !p.founder) return tr("Onboarding");
   const main = p.activities.slice().sort((a, b) => b.share - a.share)[0];
-  if (!main || !main.target) return p.activities.length ? (main && activityLabel(main)) || tr("Idle") : tr("Idle · no assignment");
+  if (!main?.target) return p.activities.length ? (main && activityLabel(main)) || tr("Idle") : tr("Idle · no assignment");
   return activityLabel(main);
 }
 export { firstName };

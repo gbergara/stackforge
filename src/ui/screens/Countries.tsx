@@ -86,6 +86,7 @@ const months = (m: number) => (m < 0.05 ? tr("none") : tr("{{n}} months' pay", {
 export function Countries({ s }: { s: GameState }) {
   const y = year(s),
     hq = s.company ? hqCountry(s) : cityById(homeCityOf(s)).cc;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; the year and your staff
   const rows = useMemo(() => countryRows(s, y), [y, s.people.length]);
   const [view, setView] = useDeepTab<"profile" | "compare" | "all">("countries", "profile");
   // [#105] a link from elsewhere (e.g. a home abroad you can't buy yet) opens that country
@@ -484,6 +485,7 @@ function Row({ l, v }: { l: ReactNode; v: ReactNode }) {
 /** one country, every system */
 function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
   const y = year(s),
+    // biome-ignore lint/correctness/useExhaustiveDependencies: a country's facts change with the country and the year (the state object is changed in place)
     f = useMemo(() => countryFacts(s, cc, y), [cc, y]),
     hist = useMemo(() => countrySeries(cc, y), [cc, y]);
   const m = (v: number) => money(cc, y, v),
@@ -849,6 +851,7 @@ function Compare({ s, ccs, rows, open }: { s: GameState; ccs: string[]; rows: Co
     { id: "rent", l: tr("Cheapest office rent /m²"), v: (r) => r.rent, f: (r) => (r.rent ? money(r.cc, y, r.rent) : "—"), low: true },
     { id: "vac", l: tr("Paid holiday, days"), v: (r) => r.vac, f: (r) => String(r.vac), low: false },
   ];
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on which countries are picked (their codes) and the year
   const hist = useMemo(() => sel.map((r) => countrySeries(r.cc, y)), [ccs.join(), y]);
   if (!sel.length) return <p className="small mute">{tr("Pick countries on the left to compare them.")}</p>;
   const HM: Record<typeof hm, [string, (v: number) => string]> = {

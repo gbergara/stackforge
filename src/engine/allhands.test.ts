@@ -1,3 +1,4 @@
+import type { GameState } from "./types";
 import { it, expect } from "vitest";
 import { newGame } from "./state";
 import { deserialize, serialize } from "./state";
@@ -32,12 +33,12 @@ it("edge: no company, empty history, old save", () => {
 
 it("each C-level's note lists their own goals (matched by owner, not title)", async () => {
   const { company } = {
-    company: (s: any) => {
-      s.company = { name: "X", form: "llc", founded: 1998 };
+    company: (s: GameState) => {
+      s.company = { name: "X", form: "llc", founded: 1998 } as never;
       s.bank = true;
     },
   };
-  const s = newGame98(11) as any;
+  const s = newGame98(11);
   company(s);
   s.day = 40;
   const base = s.people[0];
@@ -56,7 +57,7 @@ it("each C-level's note lists their own goals (matched by owner, not title)", as
   s.exec = {
     q,
     day: 1,
-    props: [{ id: "g1", who: "cfo1", seat: "something else", title: "Cut the burn", kind: "profit", base: 0, target: 1, dir: 1 }],
+    props: [{ id: "g1", who: "cfo1", seat: "something else", title: "Cut the burn", kind: "profit", base: 0, target: 1, dir: 1, why: "" }],
     picked: ["g1"],
     held: true,
     hist: [],

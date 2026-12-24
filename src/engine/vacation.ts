@@ -141,7 +141,7 @@ export function vacationTick(s: GameState) {
 
 export function answerVacation(s: GameState, id: string, choice: "ok" | "move" | "no"): string {
   const p = s.people.find((x) => x.id === id);
-  if (!p || !p.vacReq) return "";
+  if (!p?.vacReq) return "";
   const q = p.vacReq;
   p.vacReq = undefined;
   closeVacMsgs(s, p.id);

@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["src/**", "scripts/**", "e2e/**/*.mjs", "*.ts", "!prototype/**", "!dist/**", "!e2e/states.js", "!src/i18n/locales/**"]
+    "includes": ["src/**", "scripts/**", "e2e/**/*.mjs", "*.ts", "!prototype", "!dist", "!e2e/states.js", "!src/i18n/locales"]
   },
   "assist": { "actions": { "source": { "organizeImports": "off" } } },
   "formatter": { "enabled": true, "indentStyle": "space", "indentWidth": 2, "lineWidth": 140 },

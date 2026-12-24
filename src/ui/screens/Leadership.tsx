@@ -418,7 +418,7 @@ export function Leadership({ s }: { s: GameState }) {
         </div>
       )}
 
-      {hasExecTeam(s) && (!e || !e.props.length) && (
+      {hasExecTeam(s) && !e?.props.length && (
         <div className="card row between">
           <span className="small">{tr("No meeting yet this quarter.")}</span>
           <button className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>
@@ -454,7 +454,7 @@ export function Leadership({ s }: { s: GameState }) {
         </div>
       )}
 
-      {e && e.held && (
+      {e?.held && (
         <div className="card stack" style={{ gap: 10 }}>
           <div className="row between">
             <h3>{e.q} plan</h3>

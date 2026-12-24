@@ -230,6 +230,7 @@ export function Statement({ s }: { s: GameState }) {
     [pages, setPages] = useState(1);
   const pend = pending(s);
   // running balance, newest first: today's balance less what's pending, then step back line by line
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; a new line, a day or a balance change
   const rows = useMemo(() => {
     let bal = s.savings - Object.values(s.stmtAcc ?? {}).reduce((a, v) => a + v, 0) - (s.stmtCarry ?? 0);
     const from = s.stmtFrom ?? Infinity;

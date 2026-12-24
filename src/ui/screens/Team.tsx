@@ -1168,13 +1168,14 @@ function JobForm({ s, close }: { s: GameState; close: () => void }) {
     from: "",
   });
   // [M119] keep the chosen office one with room for this way of working
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the way of working or the office changes (the state object is changed in place)
   useEffect(() => {
     if (f.remote === "remote") return;
     const cur = s.offices.find((o) => o.id === f.office);
     const ok = officesWithRoom(s, f.remote);
     if ((!cur || roomIn(s, cur) < deskNeed(f.remote) - 1e-9) && ok.length && ok[0].id !== f.office)
       setF((x) => ({ ...x, office: ok[0].id, sal: jobMarket(s, { ...x, office: ok[0].id }) }));
-  }, [f.remote, f.office]); // eslint-disable-line
+  }, [f.remote, f.office]);
   const [count, setCount] = useState(1);
   const hr = deptCap(s, "people"),
     [hand, setHand] = useState(!!hr.cap),

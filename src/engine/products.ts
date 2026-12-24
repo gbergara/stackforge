@@ -292,7 +292,7 @@ export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);
 export function productDay(s: GameState, p: Product) {
   if (p.stage !== "dev" && !(s.rivals ?? []).some((x) => x.cat === p.cat)) seedRivals(s, p.cat);
   const r = rng(s);
-  if (p.tasks && p.tasks.every((t) => t.done >= t.total))
+  if (p.tasks?.every((t) => t.done >= t.total))
     shipFeature(
       s,
       p,

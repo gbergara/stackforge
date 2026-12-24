@@ -12,9 +12,9 @@
     "e2e": "DUMP=e2e/states.js STRICT=1 vite-node scripts/monkey.ts 1,2 3 && npm run build && node e2e/sweep.mjs && node e2e/sweep.mjs a11y.html",
     "play": "npm run build && vite preview --port 4173 --strictPort --open",
     "update": "git pull --ff-only && npm install --no-audit --no-fund",
-    "lint": "biome lint .",
+    "lint": "biome lint --error-on-warnings .",
     "format": "biome format --write .",
-    "check": "biome ci ."
+    "check": "biome ci --error-on-warnings ."
   },
   "dependencies": {
     "i18next": "^25.10.10",

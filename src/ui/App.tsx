@@ -108,11 +108,12 @@ const SCREENS = perLang(
 type Screen = (typeof SCREENS)[number][0];
 const isScreen = (h: string): h is Screen => SCREENS.some(([k]) => k === h);
 
+const routeNow = (): Screen => {
+  const h = location.hash.slice(1);
+  return isScreen(h) ? h : "overview";
+};
 function useRoute(): [Screen, (s: string) => void] {
-  const get = () => {
-    const h = location.hash.slice(1);
-    return isScreen(h) ? h : "overview";
-  };
+  const get = routeNow;
   const [r, setR] = useState<Screen>(get);
   useEffect(() => {
     const f = () => setR(get());
