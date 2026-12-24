@@ -6153,5 +6153,20 @@
  "Life": "Vida",
  "Office & gear": "Oficina y equipo",
  "Property": "Inmuebles",
- "{{v0}} ({{v1}})": "{{v0}} ({{v1}})"
+ "{{v0}} ({{v1}})": "{{v0}} ({{v1}})",
+ "Raise cash at 5% under the price. Everyone's stake shrinks. Up to {{v0}} now: under 20% more shares a year.": "Consigue dinero a un 5% por debajo del precio. La participación de todos se reduce. Hasta {{v0}} ahora: menos de un 20% más de acciones al año.",
+ "Independent directors join your board": "Consejeros independientes entran en tu consejo",
+ "A listed company answers to its shareholders: your board now has {{n}} seats, {{v2}} of them independent. It meets every quarter, sets a revenue target and votes on budgets, the CEO and any sale: Finance → Investors.": "Una empresa cotizada responde ante sus accionistas: tu consejo tiene ahora {{n}} puestos, {{v2}} de ellos independientes. Se reúne cada trimestre, fija un objetivo de ingresos y vota los presupuestos, el CEO y cualquier venta: Finanzas → Inversores.",
+ "A listed company has to stay a corporation: only an SA can have listed shares.": "Una empresa cotizada tiene que seguir siendo sociedad anónima: solo una SA puede tener acciones en bolsa.",
+ "A sole trader has no shares, and you have other shareholders: you can't go back to being one.": "Un autónomo no tiene acciones, y tú tienes otros accionistas: no puedes volver a serlo.",
+ "You've issued 20% more shares in the last 12 months: more would need a full prospectus. Wait a while.": "Has emitido un 20% más de acciones en los últimos 12 meses: emitir más exigiría un folleto completo. Espera un tiempo.",
+ "You can raise up to {{v0}} now.": "Ahora puedes conseguir hasta {{v0}}.",
+ "Coworking desks can't be sublet: the membership is yours alone.": "Los puestos de coworking no se pueden subarrendar: la suscripción es solo tuya.",
+ "No buyer for {{name}}": "Nadie quiere comprar {{name}}",
+ "The broker found nobody: with {{v0}} users and no revenue it isn't worth buying. Grow it, or shut it down.": "El intermediario no ha encontrado a nadie: con {{v0}} usuarios y sin ingresos no merece la pena comprarlo. Hazlo crecer o ciérralo.",
+ "A bigger rival": "Un rival más grande",
+ "A private equity fund": "Un fondo de capital privado",
+ "A solo founder": "Un fundador en solitario",
+ "An agency": "Una agencia",
+ "A company in the same market": "Una empresa del mismo mercado"
 }

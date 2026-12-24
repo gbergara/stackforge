@@ -1,0 +1,96 @@
+// Things the random-play bot found in an 80-year game (#151–#155): engine → action → state → what the UI reads.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { newGame } from "../engine/index";
+import { veteran } from "../engine/state";
+import { createProduct } from "../engine/products";
+import { act } from "../engine/actions";
+import { registerNow } from "../engine/incorporation";
+import { listCompany, offerRoom } from "../engine/market";
+import { outsideControl } from "../engine/board";
+import { sunsetTick } from "../engine/sunset";
+import { Markets } from "./screens/Markets";
+
+function listed() {
+  const s = veteran(newGame(5, "mad"));
+  s.savings += 5000;
+  registerNow(s, "Acme", "corp");
+  s.cash = 10_000_000;
+  s.savings = 100_000;
+  s.cap = [
+    { n: "You", pct: 85, color: "#fff" },
+    { n: "Public shareholders", pct: 15, color: "#5ad49a" },
+  ];
+  listCompany(s, 2e8, "ES");
+  return s;
+}
+
+describe("bot findings", () => {
+  it("[#151] a listed company can't re-register as a sole trader or a limited company", () => {
+    const s = listed();
+    for (const form of ["sole", "llc"] as const) {
+      const msg = act(s, { t: "register", name: "Acme", form } as never);
+      expect(msg).toMatch(/listed company has to stay a corporation/);
+      expect(s.company?.form).toBe("corp");
+      expect(s.incorp).toBeUndefined();
+    }
+  });
+  it("[#152] offerings stop at 20% more shares in 12 months, and the screen shows what's left", () => {
+    const s = listed(),
+      shares0 = s.stock!.shares;
+    let raised = 0;
+    for (let i = 0; i < 20; i++) {
+      const room = offerRoom(s).cash;
+      if (room < 1) break;
+      const cash = s.cash;
+      act(s, { t: "offering", amt: room });
+      raised += s.cash - cash;
+    }
+    expect(s.stock!.shares / shares0).toBeLessThanOrEqual(1.2 + 1e-9);
+    expect(raised).toBeGreaterThan(0);
+    expect(act(s, { t: "offering", amt: 1_000_000 })).toMatch(/full prospectus/);
+    s.day += 366;
+    expect(offerRoom(s).cash).toBeGreaterThan(0);
+    expect(renderToStaticMarkup(createElement(Markets, { s }))).toContain("under 20% more shares a year");
+  });
+  it("[#153] coworking desks can't be sublet, and a tenant never pays more than the going rate", () => {
+    const s = veteran(newGame(5, "mad"));
+    registerNow(s, "Acme", "llc");
+    const cw = s.offices.find((o) => o.kind !== "office");
+    if (cw) expect(act(s, { t: "sublet", office: cw.id, who: "X", desks: 1, rent: 99_999, months: 12 } as never)).toMatch(/Coworking/);
+    s.offices.push({ id: "ofb", city: "mad", kind: "office", name: "Big", m2: 400, desks: 40, cond: 70, own: false, rent: 6000 } as never);
+    act(s, { t: "sublet", office: "ofb", who: "X", desks: 4, rent: 99_999, months: 12 } as never);
+    const o = s.offices.find((x) => x.id === "ofb")!;
+    expect(o.sublet).toBeDefined();
+    expect(o.sublet!.rent).toBeLessThan(99_999);
+    expect(o.sublet!.rent).toBeLessThanOrEqual(4 * 1000);
+  });
+  it("[#154] a product worth nothing gets no €0 offer", () => {
+    const s = veteran(newGame(5, "mad"));
+    s.savings += 2000;
+    registerNow(s, "Acme", "llc");
+    const p = createProduct(s, {
+      name: "Ledger",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+    });
+    p.stage = "live";
+    p.users = 50;
+    p.paying = 0;
+    p.mrr = 0;
+    s.day = 100;
+    p.sale = s.day;
+    sunsetTick(s);
+    expect(s.feed.some((f) => /Offer for/.test(f.title) && f.choices)).toBe(false);
+    expect(s.feed.some((f) => /No buyer/.test(f.title))).toBe(true);
+  });
+  it("[#155] listing brings a board where the shareholders' directors hold the majority", () => {
+    const s = listed();
+    expect(s.board).toBeDefined();
+    expect(outsideControl(s.board!)).toBe(true);
+    expect(s.board!.seats.filter((x) => x.k === "independent").length * 2).toBeGreaterThanOrEqual(s.board!.seats.length);
+  });
+});

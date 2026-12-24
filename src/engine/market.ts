@@ -20,6 +20,7 @@ import type { GameState } from "./types";
 import { dateOf, feed, fmt$, year } from "./core";
 import { financing, mrr, preTax } from "./ledger";
 import { multiple } from "./funding";
+import { boardAtListing } from "./board";
 import { clamp } from "./models";
 import { personal } from "./life";
 
@@ -299,6 +300,7 @@ export interface StockState {
   nextEarn: number;
   lastQ?: { day: number; rev: number; cons: number; move: number; profit: number };
   prevQRev?: number;
+  /** [#152] new shares issued: [day, count], for the 12-month limit */ issued?: [number, number][];
 }
 export interface MarketState {
   lvl: Record<ExId, number>;
@@ -463,6 +465,7 @@ export function listCompany(s: GameState, post: number, cc: string) {
     nextEarn: nextEarnDay(s, s.day + 30),
     prevQRev: qRev(s),
   };
+  boardAtListing(s); // [#155]
   const e = exById(ex);
   feed(
     s,
@@ -532,14 +535,26 @@ export function buyback(s: GameState, amt: number): string {
   k.price *= 1.01;
   return tr("Bought back {{v0}} shares. You now own {{v1}}%.", { v0: n.toLocaleString(numLoc()), v1: s.cap![0].pct.toFixed(2) });
 }
-/** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. */
+/** [#152] New shares a listed company can still issue this year without a full prospectus: under 20% of the shares
+ * already listed over 12 months (Prospectus Regulation (EU) 2017/1129, art. 1(5)(a)). */
+export function offerRoom(s: GameState) {
+  const k = s.stock;
+  if (!k) return { shares: 0, cash: 0 };
+  const used = (k.issued ?? []).filter(([d]) => d > s.day - 365).reduce((a, [, n]) => a + n, 0),
+    shares = Math.max(0, Math.floor(0.2 * (k.shares - used) - used));
+  return { shares, cash: Math.round(Math.min(shares * k.price * 0.95, marketCap(s) * 0.25)) };
+}
+/** A secondary offering: new shares sold at a 5% discount, cash in, everyone diluted. The price settles at the
+ * discount (seasoned offerings fall about 3% on announcement: Asquith & Mullins 1986). */
 export function offering(s: GameState, amt: number): string {
   const k = s.stock;
   if (!k) return tr("Your company isn't listed.");
-  if (amt <= 0 || amt > marketCap(s) * 0.25)
-    return tr("You can raise up to a quarter of the company's value ({{v0}}).", { v0: fmt$(Math.round(marketCap(s) * 0.25)) });
+  const room = offerRoom(s);
+  if (room.cash < 1) return tr("You've issued 20% more shares in the last 12 months: more would need a full prospectus. Wait a while.");
+  if (amt <= 0 || amt > room.cash) return tr("You can raise up to {{v0}} now.", { v0: fmt$(room.cash) });
   const px = k.price * 0.95,
     n = Math.floor(amt / px);
+  k.issued = [...(k.issued ?? []).filter(([d]) => d > s.day - 365), [s.day, n]];
   financing(s, "Financing|Share offering", n * px, `Sold ${n.toLocaleString(numLoc())} new shares at ${fmt$(px)}`);
   reshare(s, k.shares + n, "public");
   k.price = px;

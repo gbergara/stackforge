@@ -95,13 +95,25 @@ export function sunsetTick(s: GameState) {
       p.sale = undefined;
       const r = rng(s),
         price = Math.round((saleValue(s, p) * r.range(0.75, 1.2)) / 1000) * 1000;
-      const buyer = r.pick(["a bigger rival", "a private equity fund", "a solo founder", "an agency", "a company in the same market"]);
+      // [#154] nobody pays nothing: a product worth less than €1,000 gets no offer
+      if (price < 1000) {
+        feed(
+          s,
+          "",
+          feedMsg("No buyer for {{name}}", { name: p.name }),
+          feedMsg("The broker found nobody: with {{v0}} users and no revenue it isn't worth buying. Grow it, or shut it down.", {
+            v0: Math.round(p.users),
+          }),
+        );
+        continue;
+      }
+      const buyer = r.pick(["A bigger rival", "A private equity fund", "A solo founder", "An agency", "A company in the same market"]);
       feed(
         s,
         "decision",
         feedMsg("Offer for {{name}}: {{v1}}", { name: p.name, v1: fmt$(price) }),
         feedMsg("{{v0}} wants to buy {{name}}, users and code, for {{v2}} ({{v3}}).", {
-          v0: buyer[0].toUpperCase() + buyer.slice(1),
+          v0: feedMsg(buyer),
           name: p.name,
           v2: fmt$(price),
           v3: p.mrr
@@ -116,3 +128,11 @@ export function sunsetTick(s: GameState) {
     }
   }
 }
+/** Buyers named in sale offers (kept English in the save, translated where shown). */
+export const buyerLabels = () => [
+  tr("A bigger rival"),
+  tr("A private equity fund"),
+  tr("A solo founder"),
+  tr("An agency"),
+  tr("A company in the same market"),
+];

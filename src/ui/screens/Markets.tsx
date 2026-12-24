@@ -11,6 +11,7 @@ import {
   ensureMarket,
   change,
   marketCap,
+  offerRoom,
   myStakeValue,
   fundamental,
   portValue,
@@ -165,7 +166,14 @@ export function Markets({ s }: { s: GameState }) {
             <div className="gitem stack" style={{ gap: 6 }}>
               <b>{tr("Buy back shares")}</b>
               <span className="small mute">{tr("The company spends cash on its own shares. Fewer shares: your stake grows.")}</span>
-              <input type="number" min={0} step={100000} value={bb} onChange={(e) => setBb(+e.target.value)} />
+              <input
+                type="number"
+                aria-label={tr("Buy back shares")}
+                min={0}
+                step={100000}
+                value={bb}
+                onChange={(e) => setBb(+e.target.value)}
+              />
               <button className="btn sm" disabled={bb > s.cash || bb <= 0} onClick={() => dispatch({ t: "buyback", amt: bb })}>
                 {tr("Buy back {{v0}}", { v0: fmt$(bb) })}
               </button>
@@ -173,12 +181,23 @@ export function Markets({ s }: { s: GameState }) {
             <div className="gitem stack" style={{ gap: 6 }}>
               <b>{tr("Issue new shares")}</b>
               <span className="small mute">
-                {tr("Raise cash at 5% under the price. Everyone's stake shrinks. Up to {{v0}}.", {
-                  v0: fmt$(Math.round(marketCap(s) * 0.25)),
+                {tr("Raise cash at 5% under the price. Everyone's stake shrinks. Up to {{v0}} now: under 20% more shares a year.", {
+                  v0: fmt$(offerRoom(s).cash),
                 })}
               </span>
-              <input type="number" min={0} step={1000000} value={raise} onChange={(e) => setRaise(+e.target.value)} />
-              <button className="btn sm" onClick={() => dispatch({ t: "offering", amt: raise })}>
+              <input
+                type="number"
+                aria-label={tr("Issue new shares")}
+                min={0}
+                step={1000000}
+                value={raise}
+                onChange={(e) => setRaise(+e.target.value)}
+              />
+              <button
+                className="btn sm"
+                disabled={raise <= 0 || raise > offerRoom(s).cash}
+                onClick={() => dispatch({ t: "offering", amt: raise })}
+              >
                 {tr("Raise {{v0}}", { v0: fmt$(raise) })}
               </button>
             </div>

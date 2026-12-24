@@ -803,7 +803,11 @@ export function sublet(
   const o = s.offices.find((x) => x.id === id);
   if (!o) return "";
   if (o.sublet) return tr("{{name}} already has a tenant ({{who}}).", { name: o.name, who: o.sublet.who });
-  if (officeCap(s, o) - desksUsed(s, o) < desks) return tr("You no longer have that many spare desks.");
+  // [#153] coworking desks are a membership, not a lease: they can't be sublet (the operator's terms forbid it)
+  if (o.kind !== "office") return tr("Coworking desks can't be sublet: the membership is yours alone.");
+  if (desks < 1 || officeCap(s, o) - desksUsed(s, o) < desks) return tr("You no longer have that many spare desks.");
+  // a tenant pays at most the city's going rate for a desk, never more than the market
+  rent = Math.max(0, Math.min(rent, desks * deskRent(s, o.city)));
   o.sublet = { who, desks, rent, until: s.day + Math.round(months * 30.4), kind, since: s.day, flex: flex || undefined };
   if (!flex) declineOfficeOffers(s, id, feedMsg("{{who}} took the spare desks", { who }));
   return tr("{{who}} moves in: +{{v1}} a month.{{v2}}", {

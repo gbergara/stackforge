@@ -90,6 +90,32 @@ export function boardAfterRound(s: GameState, k: string, by: string) {
     ),
   );
 }
+/** [#155] A listed company is run by a board (Spain: Ley de Sociedades de Capital, art. 529 bis), at least half of it
+ * independent directors (CNMV Good Governance Code, recommendation 17): a founder who listed without priced rounds gets
+ * one, with two independents, so the shareholders' directors hold the majority and can vote on the CEO. */
+export function boardAtListing(s: GameState) {
+  if (!s.board) {
+    const founders = s.people.filter((p) => p.founder).slice(0, 2);
+    s.board = { seats: founders.map((p) => ({ n: p.name, k: "founder" as const })), conf: 70, hist: [], since: s.day };
+    if (!s.board.seats.length) s.board.seats.push({ n: tr("You"), k: "founder" });
+  }
+  const b = s.board;
+  let added = 0;
+  while (b.seats.filter((x) => x.k === "independent").length * 2 < b.seats.length || !outsideControl(b)) {
+    b.seats.push({ n: personName(s), k: "independent" });
+    added++;
+  }
+  if (added)
+    feed(
+      s,
+      "",
+      feedMsg("Independent directors join your board"),
+      feedMsg(
+        "A listed company answers to its shareholders: your board now has {{n}} seats, {{v2}} of them independent. It meets every quarter, sets a revenue target and votes on budgets, the CEO and any sale: Finance → Investors.",
+        { n: b.seats.length, ...counts(b) },
+      ),
+    );
+}
 const counts = (b: Board) => ({
   v0: b.seats.filter((x) => x.k === "founder").length,
   v1: b.seats.filter((x) => x.k === "investor").length,

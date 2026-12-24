@@ -141,6 +141,11 @@ export const regPlaces = (s: GameState, form: Form) => [
 export const registrationFunds = (s: GameState) => (s.company ? s.cash : s.cash + s.savings);
 export function startIncorp(s: GameState, name: string, form: Form, where?: string): string {
   if (s.incorp) return tr("Your registration is already under way.");
+  // [#151] only a public limited company (an SA, a PLC, an AG) can have its shares listed (Directive (EU) 2017/1132,
+  // art. 2 and annex I; Spain: Ley de Sociedades de Capital, art. 495), and a sole trader has no shares for investors at all
+  if (s.stock && form !== "corp") return tr("A listed company has to stay a corporation: only an SA can have listed shares.");
+  if (form === "sole" && (s.cap ?? []).length > 1)
+    return tr("A sole trader has no shares, and you have other shareholders: you can't go back to being one.");
   const cc = where && regPlaces(s, form).includes(where) ? where : hqCountry(s);
   if (where && where !== cc) return tr("You can't register there yet.");
   if (!s.company && s.residence?.[cc]?.kind === "nomad" && !freeToSettle(s, cc))

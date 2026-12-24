@@ -1,3 +1,4 @@
+import { CITIES } from "../src/engine/data/offices";
 import { registerNow } from "../src/engine/incorporation";
 import { listCompany, marketCap } from "../src/engine/market";
 import { providerById } from "../src/engine/employment";
@@ -204,7 +205,10 @@ const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number),
 const dumps: string[] = [];
 for (const seed of seeds) {
   R = seed * 7919;
-  const s: GameState = FRESH ? newGame(seed, process.env.CITY) : veteran(newGame(seed, process.env.CITY));
+  // each seed starts in its own city (the same one every run), Barcelona being only the game's default; CITY=id picks one
+  const city = process.env.CITY ?? CITIES[(seed * 2654435761) % CITIES.length].id;
+  const s: GameState = FRESH ? newGame(seed, city) : veteran(newGame(seed, city));
+  console.log(`seed ${seed} starts in ${CITIES.find((c) => c.id === city)?.l ?? city}`);
   full.length = 0;
   snap = null;
   cur = s;
@@ -298,6 +302,7 @@ for (const seed of seeds) {
       () => act(s, { t: "ipoEx", ex: pick(["nasdaq", "ibex", "dax", "ftse"])! }),
       () => {
         if (s.company && !s.stock && rnd() < 0.05) {
+          if (s.company.form !== "corp") registerNow(s, s.company.name, "corp"); // [#151] only a corporation can list
           s.cap ??= [{ n: "You", pct: 100, color: "#fff" }];
           if (!s.cap.some((x) => x.n === "Public shareholders")) {
             s.cap = s.cap.map((x) => ({ ...x, pct: x.pct * 0.85 }));
