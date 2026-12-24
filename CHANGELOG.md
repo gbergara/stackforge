@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.66.0](https://github.com/gbergara/stackforge/compare/v0.65.0...v0.66.0) (2026-12-24)
+
+### ✨ Features
+
+* **industries:** an interactive Industries view: sort, filter, compare and see what selling there means (fixes [#135](https://github.com/gbergara/stackforge/issues/135)) ([0772b13](https://github.com/gbergara/stackforge/commit/0772b133db44e38fb1c2d40be8eb0980b290fb6f))
+
+### 🐛 Fixes
+
+* **people:** skill bars and the skills chart match, with every skill shown (fixes [#141](https://github.com/gbergara/stackforge/issues/141)) ([dd3f74d](https://github.com/gbergara/stackforge/commit/dd3f74d379f4d5a0c4d3356cbee8992ff682a9d8))
+
 ## [0.65.0](https://github.com/gbergara/stackforge/compare/v0.64.1...v0.65.0) (2026-12-24)
 
 ### ✨ Features
