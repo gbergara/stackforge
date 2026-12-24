@@ -27,7 +27,7 @@ import { demand } from "./macro";
 import { informalIncome } from "./tax";
 import { jobTitle, marketPay, payDraw, roleOf } from "./data/people";
 import { cvEnd, cvStart, levelIn } from "./career";
-import { core } from "./people";
+import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
 import { taskFit, addAlloc, targetValid, releaseContract, rate, switchKeep, projectsOf } from "./work";
@@ -444,6 +444,7 @@ export function contractsTick(s: GameState) {
   const r = rng(s);
   for (const c of s.contracts.slice()) {
     if (!c.tasks.every((t) => t.done >= t.total)) {
+      paceDay(s, c);
       lateAhead(s, c);
       continue;
     }
@@ -868,12 +869,35 @@ export function contractShare(s: GameState, c: Contract): { team: string; share:
 export const workLeft = (c: Contract) => c.tasks.reduce((a, t) => a + Math.max(0, t.total - t.done), 0);
 /** Calendar days to finish at a given share of the team, from the pace observed so far (needs 3+ days of history). */
 export function etaAt(s: GameState, c: Contract, share: number): number | null {
+  // [#213] from the smoothed pace once it has 3 working days: each day's work at that day's share, so a share that
+  // changed later, or a weekend, doesn't move it; then working days → calendar days on your schedule
+  if (c.pace && (c.paceN ?? 0) >= 3) {
+    const wd = workLeft(c) / Math.max(1e-3, c.pace * share),
+      perWeek = SCHED_DAYS[s.sched.days].d.length;
+    return Math.ceil((wd * 7) / perWeek);
+  }
   const cur = contractShare(s, c),
     el = s.day - c.start,
     done = c.tasks.reduce((a, t) => a + t.done, 0);
   if (!cur || el < 3 || done <= 0) return null;
   const perShare = done / el / Math.max(0.05, cur.share);
   return Math.ceil(workLeft(c) / Math.max(1e-3, perShare * share));
+}
+/** Working days a job's pace is smoothed over (exponential smoothing, α = 2 ÷ (N + 1)). */
+export const PACE_DAYS = 10;
+/** [#213] Once a day: today's work on the job ÷ its share of the team today, smoothed over about two working weeks.
+ *  Only scheduled working days count; a holiday or sick day on one is a real slow day and stays in. */
+function paceDay(s: GameState, c: Contract) {
+  const done = c.tasks.reduce((a, t) => a + t.done, 0),
+    first = c.doneY == null, // the job's first day, or a save from before this
+    d = done - (c.doneY ?? done);
+  c.doneY = done;
+  const cur = contractShare(s, c);
+  if (first || !cur || !workday(s)) return;
+  const obs = d / Math.max(0.05, cur.share),
+    a = 2 / (PACE_DAYS + 1);
+  c.pace = c.pace == null ? obs : c.pace + a * (obs - c.pace);
+  c.paceN = (c.paceN ?? 0) + 1;
 }
 /** [#164] Once per job: at today's pace it will miss its deadline, while there's still time to do something about it. */
 function lateAhead(s: GameState, c: Contract) {

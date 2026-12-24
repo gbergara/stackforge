@@ -1415,10 +1415,13 @@ export const DOCS: Doc[] = [
     grp: "Clients",
     name: "Deadlines in working days",
     drives: "Client offers and contracts: the deadline counts working days; the due date skips weekends and your country's public holidays",
-    f: "offer deadline (working days) = ⌈person-days ÷ crew × 1.2 × patience × (2.5 for beginner jobs)⌉ + 2\ndue date = count that many working days forward from signing, skipping Saturdays, Sundays and public holidays (HQ country)\nteam estimate = person-days ÷ (pace × share × availability), in working days; availability = the team's average of 1 − yearly paid leave ÷ 252 working days (each employee's statutory or policy leave; 1 for the founder, who takes only the holidays you book) (#164)",
-    ref: 'Business-day conventions in contracts ("working days" exclude weekends and public holidays), as in EU Regulation 1182/71 on periods, dates and time limits.',
+    f: "offer deadline (working days) = ⌈person-days ÷ crew × 1.2 × patience × (2.5 for beginner jobs)⌉ + 2\ndue date = count that many working days forward from signing, skipping Saturdays, Sundays and public holidays (HQ country)\nteam estimate = person-days ÷ (pace × share × availability), in working days; availability = the team's average of 1 − yearly paid leave ÷ 252 working days (each employee's statutory or policy leave; 1 for the founder, who takes only the holidays you book) (#164)\n\"At this pace\" (a job in progress): pace = each working day's work ÷ that day's share of the team, smoothed by exponential smoothing over ≈2 working weeks (α = 2 ÷ (10 + 1)); days left = work left ÷ (pace × share) × 7 ÷ working days a week. Before 3 working days: work so far ÷ days so far",
+    ref: 'Business-day conventions in contracts ("working days" exclude weekends and public holidays), as in EU Regulation 1182/71 on periods, dates and time limits. Exponential smoothing: R. G. Brown, Statistical Forecasting for Inventory Control (1959); Hyndman & Athanasopoulos, Forecasting: Principles and Practice, §8.1.',
     p: [],
-    links: [["Regulation 1182/71", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:31971R1182"]],
+    links: [
+      ["Regulation 1182/71", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:31971R1182"],
+      ["Simple exponential smoothing (FPP3 §8.1)", "https://otexts.com/fpp3/ses.html"],
+    ],
   },
   {
     id: "autoclients",

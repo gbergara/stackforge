@@ -449,6 +449,10 @@ export interface Contract {
   ext?: number;
   /** [#164] the day the player was told it was heading for a late delivery */
   lateWarned?: number;
+  /** [#213] work done so far at the last tick, and the smoothed work per working day at a whole team's time */
+  doneY?: number;
+  pace?: number;
+  paceN?: number;
   cl?: Clauses /** [M109] the deadline as agreed, in working days (dl = the calendar days it spans) */;
   wdl?: number /** taken by the sales autopilot [M105] */;
   auto?: boolean;
