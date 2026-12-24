@@ -214,6 +214,9 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
       } as never);
   }
   if (d % 30) return;
+  // people ready for promotion for half a year get it while there's cash for the raise (one a month)
+  const ready = s.people.find((q) => !q.founder && q.readySince != null && d - q.readySince > 180);
+  if (ready && s.cash > 6 * burn(s)) A(s, { t: "promote", id: ready.id } as never);
   // a product whose team has no engineer left (people left, or only sales and support remain) gets one from the biggest team; teams left empty are closed
   for (const p of s.products.filter((x) => !x.closing)) {
     const ts = s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id));
