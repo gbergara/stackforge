@@ -73,6 +73,6 @@ describe("[#130] security", () => {
     expect(seatHolder(s, "security").who?.id).toBe(ciso.id);
     const o = proposals(s).find((x) => x.kind === "security");
     expect(o?.target).toBe(30);
-    expect((o?.act as { role: string }).role).toBe("security");
+    expect((o?.act as { role: string } | undefined)?.role).toBe("security");
   });
 });
