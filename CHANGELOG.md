@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.52.0](https://github.com/gbergara/stackforge/compare/v0.51.0...v0.52.0) (2026-12-24)
+
+### ✨ Features
+
+* **people:** record each person's sex; candidates at real ICT gender shares (fixes [#126](https://github.com/gbergara/stackforge/issues/126)) ([e4b63df](https://github.com/gbergara/stackforge/commit/e4b63df36ca4eb774f544340fd945a849c609e70)), closes [#80](https://github.com/gbergara/stackforge/issues/80)
+
 ## [0.51.0](https://github.com/gbergara/stackforge/compare/v0.50.0...v0.51.0) (2026-12-24)
 
 ### ✨ Features
