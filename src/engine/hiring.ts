@@ -16,7 +16,7 @@ import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } 
 // Hiring: job posts attract applicants (Poisson), interviews reveal skill, offers are accepted
 import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
-import { careStart, relStart, craftOf, postTitle, logCareer, titleOf } from "./people";
+import { careStart, relStart, secStart, craftOf, postTitle, logCareer, titleOf } from "./people";
 import { deskNeed, desksUsedAll, seatFor, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk } from "./types";
 import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName } from "./data/people";
@@ -610,6 +610,7 @@ export function makePerson(
     lead: a.lead ?? 10,
     care: careStart(role, levelFor(core(a)), a.sk[3]),
     rel: relStart(role, levelFor(core(a)), a.sk[2]),
+    sec: secStart(role, levelFor(core(a)), a.sk[0], a.sk[2]),
     rec: {},
     recSince: s.day,
     workDays: 0,

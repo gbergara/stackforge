@@ -116,7 +116,7 @@ function checks(s: GameState): string[] {
   const inTeams = s.teams.flatMap((t) => t.members);
   if (new Set(inTeams).size !== inTeams.length) out.push("person in two teams");
   for (const p of s.people) {
-    if (!inTeams.includes(p.id) && !(p.role === "ceo" || (p.track === "mgr" && p.level >= 5))) out.push("person in no team"); // C-levels lead departments, outside teams if (p.office && !offs.has(p.office)) out.push("person in missing office"); if (p.salary < 0) out.push("salary<0"); for (const k of ["mentor", "mgr", "manager"] as const) { const v = (p as unknown as Record<string, unknown>)[k]; if (typeof v === "string" && v && !ids.has(v)) out.push(`person.${k} points to someone gone`); }
+    if (!inTeams.includes(p.id) && !(p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5))) out.push("person in no team"); // C-levels lead departments, outside teams if (p.office && !offs.has(p.office)) out.push("person in missing office"); if (p.salary < 0) out.push("salary<0"); for (const k of ["mentor", "mgr", "manager"] as const) { const v = (p as unknown as Record<string, unknown>)[k]; if (typeof v === "string" && v && !ids.has(v)) out.push(`person.${k} points to someone gone`); }
     if (p.morale < 0 || p.morale > 100) out.push("morale range");
   }
   if (s.offices.length && !offs.has(s.hq)) out.push("hq missing");

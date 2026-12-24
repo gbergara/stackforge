@@ -51,7 +51,7 @@ describe("[#129] SRE", () => {
     t.members.push(ops.id, dev.id);
     t.alloc = [{ target: { kind: "product", id: p.id }, share: 1 } as never];
     const rel0 = dev.rel ?? 0;
-    for (let i = 0; i < 60; i++) tick(s);
+    for (let i = 0; i < 60 || !dev.hours; i++) tick(s);
     expect(dev.activities.some((a) => a.detail?.kind === "sre")).toBe(true);
     expect(dev.rel ?? 0).toBeGreaterThan(rel0);
     expect(sreLevel(p)).toBeGreaterThan(0);

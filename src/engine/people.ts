@@ -103,6 +103,7 @@ export function mgrTitle(role: string, level: number): string {
     qa: ["QA Manager", "Head of Quality"],
     design: ["Design Manager", "Head of Design"],
     product: ["Head of Product", "Chief Product Officer"],
+    security: ["Security Manager", "CISO"],
     sales: ["Sales Manager", "VP of Sales"],
     marketing: ["Marketing Manager", "CMO"],
     support: ["Support Manager", "Head of Customer Success"],
@@ -216,6 +217,11 @@ export function careStart(role: string, level: number, sales: number) {
 export function relStart(role: string, level: number, ops: number) {
   const d = roleOf(role as never)?.d;
   return Math.round(d === "ops" ? 20 + level * 10 : d === "eng" || d === "qa" || d === "founder" ? 0.2 * ops : 0);
+}
+/** [#130] Starting security skill: security engineers come with it (more with seniority); engineers and ops have a little. */
+export function secStart(role: string, level: number, code: number, ops: number) {
+  const d = roleOf(role as never)?.d;
+  return Math.round(d === "security" ? 20 + level * 10 : ["eng", "ops", "qa", "founder"].includes(d ?? "") ? 0.1 * (code + ops) : 0);
 }
 export function activityW(a: Activity): Sk {
   if (a.w) return a.w;
@@ -367,6 +373,8 @@ export function learnTick(s: GameState) {
       (a, x) => a + (x.detail?.kind === "sre" ? x.share : x.detail?.kind === "ops" ? x.share / 2 : 0),
       0,
     );
+    const securing = p.activities.reduce((a, x) => a + (x.detail?.kind === "sec" ? x.share : 0), 0);
+    if (securing > 0) p.sec = Math.min(100, (p.sec ?? 0) + (r * securing * (100 - (p.sec ?? 0))) / 100);
     if (reliable > 0) p.rel = Math.min(100, (p.rel ?? 0) + (r * reliable * (100 - (p.rel ?? 0))) / 100);
     if (gl > 0) {
       const e = (p.gains["Leading people"] = p.gains["Leading people"] || [0, 0, 0, 0]);

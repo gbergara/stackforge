@@ -2,6 +2,7 @@ import { officeName } from "./offices";
 import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
+import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
 import { marketLetRent } from "./offices";
 import { fundingAdvice, nextRound } from "./funding";
@@ -48,7 +49,8 @@ export type OkrKind =
   | "raise"
   | "rpe"
   | "pms"
-  | "tested";
+  | "tested"
+  | "security";
 export interface Okr {
   /** [M120] plan version (2: headcount split by real needs) */ planV?: number /** [M118] steps a fresh plan would add (shown, not added: plans are fixed for the quarter) */;
   extra?: number;
@@ -134,6 +136,7 @@ export const SEATS: [string, string, number, string][] = [
   ["legal", "General Counsel", 60, "contracts, compliance, subsidiaries and disputes"],
   ["product", "Chief Product Officer", 25, "what to build: product managers and testing ideas"],
   ["coo", "COO", 40, "runs operations: carries out the plan steps of seats nobody holds"],
+  ["security", "CISO", 50, "security of the products and their data: cheaper, shorter breaches"],
 ];
 /** [M117] The seat you hold yourself. Default: CEO until you hire one; with a hired CEO you can't also be CEO. */
 export function mySeat(s: GameState): string | null {
@@ -225,6 +228,12 @@ export const SEAT_INFO: Record<string, { name: string; is: string; does: string;
     does: "Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%.",
     lack: "Ideas are built untested: about a third of them nobody uses.",
   },
+  security: {
+    name: "Chief Information Security Officer",
+    is: "Owns security: the security engineers, how products protect their data, and the response when a breach happens.",
+    does: "Proposes raising the security maturity of every live product, hiring security engineers for it; lifts security engineers' output by up to 4%.",
+    lack: "Security is whatever the teams find time for: breaches cost the average and take months to find.",
+  },
   coo: {
     name: "Chief Operating Officer",
     is: "Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan).",
@@ -272,6 +281,12 @@ export const seatInfoLabels = () => [
   tr("Owns what gets built: the product managers, the roadmap and which ideas are worth building."),
   tr("Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%."),
   tr("Ideas are built untested: about a third of them nobody uses."),
+  tr("Chief Information Security Officer"),
+  tr("Owns security: the security engineers, how products protect their data, and the response when a breach happens."),
+  tr(
+    "Proposes raising the security maturity of every live product, hiring security engineers for it; lifts security engineers' output by up to 4%.",
+  ),
+  tr("Security is whatever the teams find time for: breaches cost the average and take months to find."),
   tr("Chief Operating Officer"),
   tr("Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan)."),
   tr(
@@ -487,6 +502,8 @@ export function measure(s: GameState, o: Okr): number {
       return s.people.filter((p) => p.role === "pm").length;
     case "tested":
       return testedCount(s);
+    case "security":
+      return Math.round(secFloor(s) * 100);
   }
 }
 /** Google's OKR grade: progress from where it started to the target, 0–1. */
@@ -555,7 +572,7 @@ export function proposals(s: GameState): Okr[] {
     const d = x.founder ? (x.role === "founder" ? "ceo" : dom(x)) : dom(x);
     const domains =
       x.role === "ceo"
-        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people", "product"].filter((k) => !held.has(k))]
+        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people", "product", "security"].filter((k) => !held.has(k))]
         : x.founder
           ? ms && ms !== "exec"
             ? ceo
@@ -805,6 +822,27 @@ export function proposals(s: GameState): Okr[] {
             actL: "Post a job: full-stack developer",
           });
         }
+      } else if (k === "security") {
+        // [#130] the CISO: security maturity on every live product (a breach costs less and is found sooner)
+        if (live.length) {
+          const now = Math.round(secFloor(s) * 100);
+          if (now < 80)
+            add(x, {
+              title: tr("Security maturity of {{v0}}% on every live product", { v0: Math.min(100, now + 30) }),
+              why: tr(
+                "The least secure product is at {{v0}}%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).",
+                {
+                  v0: now,
+                },
+              ),
+              kind: "security",
+              base: now,
+              target: Math.min(100, now + 30),
+              dir: 1,
+              act: job("security"),
+              actL: "Post a job: security engineer",
+            });
+        }
       } else if (k === "product") {
         // [#35] the CPO: product managers first, then ideas tested before they're built (a test takes about four weeks)
         const pms = s.people.filter((p) => p.role === "pm").length;
@@ -1033,11 +1071,13 @@ export function stepSeat(st: Step): string {
         ? "sales"
         : a === "pm"
           ? "product"
-          : ["qa", "ops", "design"].includes(a)
-            ? "eng"
-            : a === "support"
-              ? "exec"
-              : "people";
+          : a === "security"
+            ? "security"
+            : ["qa", "ops", "design"].includes(a)
+              ? "eng"
+              : a === "support"
+                ? "exec"
+                : "people";
   if (["prio", "feat", "autopick", "platform", "freeze"].includes(k)) return "eng";
   if (k === "newteam") return "exec";
   if (k === "price") return "marketing";
@@ -1067,6 +1107,11 @@ export function executor(s: GameState, st: Step): Person | null {
   // [#35] a COO carries out the steps nobody else owns (Bennett & Miles 2006: the COO as the executor of the plan)
   return s.people.find((p) => p.role === "coo") ?? null;
 }
+/** [#130] the security maturity of the least secure live product, 0–1 */
+export const secFloor = (s: GameState) => {
+  const live = s.products.filter((p) => p.stage !== "dev");
+  return live.length ? Math.min(...live.map(secLevel)) : 1;
+};
 /** ideas product managers have tested so far, across products */
 export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
 /** Each leader works through the steps they own; each attempt can fail, more often for a weaker leader. */
@@ -1788,6 +1833,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
         act: job("pm"),
       });
       break;
+    case "security":
+      add({
+        l: tr("Hire a security engineer"),
+        why: tr("They secure the products of the team they join; a team with the Security duty covers every product."),
+        key: "job:security:0",
+        act: job("security"),
+      });
+      break;
     case "tested":
       add({
         l: tr("Let the backlog build the tested hits"),
@@ -2070,6 +2123,8 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
       return { go: "team", tabs: { team: "people" }, l: "Team · people" };
     case "tested":
       return { go: "products", tabs: { prodtab: "backlog" }, l: "Products · backlog" };
+    case "security":
+      return { go: "products", tabs: { prodtab: "security" }, l: "Products · security" };
   }
 }
 

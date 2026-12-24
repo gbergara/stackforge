@@ -76,6 +76,7 @@ export function reliabilityDay(s: GameState, p: Product): number {
   if (wd !== 0 && wd !== 6) {
     p.opsAvg = p.opsAvg == null ? p.gtm.ops : p.opsAvg * 0.85 + p.gtm.ops * 0.15; // ≈ two working weeks
     p.sreAvg = (p.sreAvg ?? 0) * 0.85 + (p.gtm.sre ?? 0) * 0.15;
+    p.secAvg = (p.secAvg ?? 0) * 0.85 + (p.gtm.sec ?? 0) * 0.15;
   }
   if (p.outageDays > 0) p.outageDays--;
   if (!r.chance(failRate(s, p))) return 0;

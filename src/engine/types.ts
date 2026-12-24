@@ -22,6 +22,7 @@ export type RoleId =
   | "lawyer"
   | "pm"
   | "coo"
+  | "security"
   | "ceo"
   | "founder";
 
@@ -188,6 +189,8 @@ export interface Person {
   care?: number;
   /** [#129] reliability (SRE) skill, 0–100: learned by keeping products running and making them more reliable */
   rel?: number;
+  /** [#130] security skill, 0–100: learned by doing security work */
+  sec?: number;
   /** work record since the last promotion: output by kind of work, plus counters */
   rec: Record<string, number>;
   recSince: number;
@@ -232,7 +235,7 @@ export interface Team {
   /** by workload: share of time always kept for products, however many client deadlines there are (0–0.7) */
   keep?: number;
 }
-export type Duty = "build" | "support" | "growth" | "ops" | "sre" | "clients" | "finance" | "people" | "legal";
+export type Duty = "build" | "support" | "growth" | "ops" | "sre" | "security" | "clients" | "finance" | "people" | "legal";
 
 export interface Task {
   id: string;
@@ -332,7 +335,9 @@ export interface Product {
   slaMiss?: number /** ops effort averaged over working days */;
   opsAvg?: number;
   /** today's go-to-market effort (person-days, skill-weighted) */
-  gtm: { marketing: number; sales: number; support: number; ops: number; sre?: number };
+  gtm: { marketing: number; sales: number; support: number; ops: number; sre?: number; sec?: number };
+  /** [#130] security effort, averaged over working days */
+  secAvg?: number;
   /** [#129] reliability engineering effort, averaged over working days */
   sreAvg?: number;
   /** what the go-to-market effort does today, for display */
@@ -760,7 +765,7 @@ export interface GameState {
   /** [#80] Russian IT accreditation on this day */
   itAcc?: number;
   /** [#20] data breaches: day, product, records, response cost, fine, the law then */
-  breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string }[];
+  breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string; days?: number }[];
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
   /** [M97] history of every office, home and rental (see prophist.ts) */

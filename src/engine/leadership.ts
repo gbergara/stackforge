@@ -724,6 +724,7 @@ const DUTY_TEAM: Record<Duty, string> = {
   growth: "Growth",
   ops: "Platform",
   sre: "SRE",
+  security: "Security",
   clients: "Client work",
   finance: "Finance",
   people: "People",

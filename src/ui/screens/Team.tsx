@@ -237,6 +237,11 @@ function People({ s }: { s: GameState }) {
                 <Bar v={p.rel ?? 0} c="var(--good)" />
                 <b className="num r">{Math.round(p.rel ?? 0)}</b>
               </div>
+              <div className="skrow sm" title={tr("Security: the pace of security work; grows by doing it")}>
+                <span>{tr("Security")}</span>
+                <Bar v={p.sec ?? 0} c="var(--warn)" />
+                <b className="num r">{Math.round(p.sec ?? 0)}</b>
+              </div>
               <div className="skrow sm" title={tr("Leadership: needed to lead a team; grows by leading and mentoring")}>
                 <span>{tr("Lead")}</span>
                 <Bar v={p.lead} c="var(--acc)" />
@@ -2243,6 +2248,7 @@ function TeamSkills({ ms }: { ms: Person[] }) {
     [tr("Lead"), (p: Person) => p.lead] as const,
     [tr("Support"), (p: Person) => p.care ?? 0] as const,
     [tr("Reliability"), (p: Person) => p.rel ?? 0] as const,
+    [tr("Security"), (p: Person) => p.sec ?? 0] as const,
   ];
   const best = cols.map(([, f]) => Math.max(...ms.map(f)));
   const cell = (v: number, c: string, top: boolean) => (

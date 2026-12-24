@@ -163,6 +163,7 @@ export function productBuckets(pr: Product, x: Person): [string, number][] {
   if (role.d === "sales") return [["Sales", 1]];
   if (role.d === "marketing") return [["Marketing", 1]];
   if (role.d === "support") return pr.stage === "dev" ? [["Marketing", 1]] : [["Support", 1]];
+  if (role.d === "security") return [["Sec", 1]];
   const open = (pr.tasks || []).filter((t) => t.done < t.total && paceOn(x, t.kind) > 0);
   const live = pr.stage !== "dev";
   const b: [string, number][] = [];
@@ -270,7 +271,7 @@ function runTasks(
 /** Daily output for one product: features, bugs, debt, ops, and go-to-market effort. */
 function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
   const target: TargetRef = { kind: "product", id: pr.id };
-  pr.gtm = { marketing: 0, sales: 0, support: 0, ops: 0, sre: 0 };
+  pr.gtm = { marketing: 0, sales: 0, support: 0, ops: 0, sre: 0, sec: 0 };
   const debtF = Math.exp(-DEBT_L * pr.debt) * rdSpeed(s, pr); // [M121] researched stack: faster
   const F: Pool[] = [],
     M: Pool[] = [];
@@ -309,6 +310,11 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         const e = eff * supportQ(x.p); /* [M67] */
         pr.gtm.support += e;
         act("support", undefined, e);
+      } else if (b === "Sec") {
+        // [#130] at the pace of their security skill
+        const e = rate(s, x.p, x.p.sec ?? 0) * share;
+        pr.gtm.sec = (pr.gtm.sec ?? 0) + e;
+        act("sec", undefined, e);
       } else if (b === "SRE") {
         // [#129] at the pace of their reliability skill: developers start slow and learn
         const e = rate(s, x.p, x.p.rel ?? 0) * share;
@@ -387,6 +393,8 @@ export function recKey(a: Pick<Activity, "target" | "detail" | "task">): string 
       return "Running servers";
     case "sre":
       return "Reliability engineering";
+    case "sec":
+      return "Security";
     case "refactor":
       return "Refactoring";
     case "bugs":
@@ -795,6 +803,12 @@ export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
   { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
   { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
   { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
+  {
+    id: "security",
+    l: "Security",
+    d: ["security", "eng", "ops"],
+    tip: tr("Security work on every product it covers: cheaper, shorter breaches"),
+  },
   { id: "sre", l: "SRE", d: ["ops", "eng"], tip: tr("Reliability engineering: fewer failed releases, every live product") },
   {
     id: "clients",
@@ -868,6 +882,7 @@ const BUCKET_DUTY: Record<string, Duty> = {
   Marketing: "growth",
   Run: "ops",
   SRE: "sre",
+  Sec: "security",
 };
 /** [M83] On a product, a member of a team with duties spends their time only on what the team covers (re-weighted).
  * Someone whose role can't do any of it still does their own job: better than sitting idle. */
@@ -875,6 +890,7 @@ export function dutyBuckets(b: [string, number][], duties?: Duty[]): [string, nu
   if (!duties?.length) return b;
   // [#129] an SRE team does reliability work on every product it covers, whatever else is waiting
   if (duties.includes("sre") && !b.some(([k]) => k === "SRE")) b = [...b, ["SRE", 1]];
+  if (duties.includes("security") && !b.some(([k]) => k === "Sec")) b = [...b, ["Sec", 1]];
   const ok = b.filter(([k]) => duties.includes(BUCKET_DUTY[k] ?? "build"));
   const tot = ok.reduce((a, [, w]) => a + w, 0);
   return ok.length && tot > 0 ? ok.map(([k, w]) => [k, w / tot]) : b;

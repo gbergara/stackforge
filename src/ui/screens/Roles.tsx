@@ -90,6 +90,15 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
     when: tr("About 6 people, a loan, or several unpaid invoices"),
     duty: "finance",
   },
+  security: {
+    does: [
+      tr("Secures the products of their team: a breach costs less and is found sooner (IBM 2023: up to 40% cheaper, 108 days shorter)"),
+      tr("Comes with the skill; developers and ops can do it too, more slowly until they learn"),
+    ],
+    drives: tr("What a data breach costs and how long it lasts"),
+    when: tr("A product has 10,000 users or more: the breach risk starts there"),
+    duty: "security",
+  },
   pm: {
     does: [
       tr("Tests the backlog before it's built: an A/B test on products with enough users, customer interviews otherwise"),
@@ -171,6 +180,7 @@ function Leadership({ s }: { s: GameState }) {
     ["qa", tr("Quality")],
     ["designer", tr("Design")],
     ["pm", tr("Product")],
+    ["security", tr("Security")],
     ["sales", tr("Sales")],
     ["marketer", tr("Marketing")],
     ["support", tr("Customer support")],

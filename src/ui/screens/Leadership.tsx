@@ -244,6 +244,7 @@ export function Leadership({ s }: { s: GameState }) {
     legal: "lawyer:5",
     product: "pm:5",
     coo: "coo:4",
+    security: "security:5",
   };
   const hire = (d: string) => {
     sessionStorage.setItem("sf.jobpos", JOB[d]);

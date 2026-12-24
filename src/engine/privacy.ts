@@ -19,7 +19,19 @@ import { fxRate } from "./countryInfo";
 import { myRevenue } from "./ranking";
 import { hqCountry } from "./ledger";
 import { EEA_FROM } from "./data/permits";
+import { opsNeedEffort } from "./reliability";
 
+/** [#130] Security work (IBM Security, Cost of a Data Breach Report 2023): extensive security AI and automation cut the
+ *  average breach cost by $1.76M of $4.45M (−40%) and its lifecycle (time to identify and contain, 277 days on average:
+ *  204 + 73) by 108 days. Security maturity m (security effort on the product, averaged over working days, at each
+ *  person's security skill, against the same need as its on-call rota) moves a breach along those lines. The chance of
+ *  a breach is unchanged: no study gives one by security effort. */
+export const SEC_SAVE = 1.76 / 4.45,
+  LIFECYCLE = 277,
+  LIFE_CUT = 108;
+export const secLevel = (p: Product) => Math.min(1, (p.secAvg ?? 0) / opsNeedEffort(p));
+/** days to identify and contain a breach on this product now */
+export const breachDays = (p: Product) => Math.round(LIFECYCLE - LIFE_CUT * secLevel(p));
 export const BREACH_24M = 0.279;
 export const monthlyBreach = 1 - Math.pow(1 - BREACH_24M, 1 / 24);
 export const AVG_RECORDS = 24615;
@@ -76,12 +88,12 @@ export function privacyMonth(s: GameState) {
 
 export function breach(s: GameState, p: Product, records: number) {
   const y = year(s),
-    cost = Math.round(records * perRecord(y)),
+    cost = Math.round(records * perRecord(y) * (1 - SEC_SAVE * secLevel(p))),
     fine = breachFine(s),
     law = privacyLaw(s);
   spend(s, "Legal & admin|Data breach", cost, `Data breach at ${p.name}: ${records} records`);
   if (fine) spend(s, "Legal & admin|Data protection fine", fine, `Data protection fine for the breach at ${p.name}`);
-  (s.breaches ??= []).push({ d: s.day, prod: p.name, records, cost, fine, law });
+  (s.breaches ??= []).push({ d: s.day, prod: p.name, records, cost, fine, law, days: breachDays(p) });
   feed(
     s,
     "bad",

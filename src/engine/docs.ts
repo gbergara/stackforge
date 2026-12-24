@@ -782,6 +782,25 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "security",
+    grp: "Products",
+    name: "Security: skill, security engineers and teams, the CISO",
+    drives: "Products → Security; Team → duties → Security; Leadership → CISO; the person card's Security skill (#130)",
+    f: "security skill at hire: security engineers 20 + 10 × level; developers, ops, QA and founders 0.1 × (code + ops); others 0; learned by doing security work ([M25] curve)\nsecurity work runs at rate(security skill); security engineers do it on their team's products, a team with the Security duty on every product it covers\nsecurity maturity m = security effort (averaged over working days) ÷ the product's on-call need, ≤ 1\nbreach cost × (1 − 0.40·m) (−$1.76M of $4.45M with extensive security AI and automation); days to identify and contain = 277 − 108·m\nthe chance of a breach is unchanged (no source gives it by security effort)\nCISO: a level-5 security engineer, usual from 50 staff; proposes security maturity +30 points on the least secure live product",
+    ref: "IBM Security & Ponemon Institute (2023). Cost of a Data Breach Report 2023: average cost $4.45M; average lifecycle 277 days (204 to identify, 73 to contain); extensive security AI and automation −$1.76M and 108 days shorter; lifecycles under 200 days cost $3.93M vs $4.95M.",
+    p: [
+      ["cost cut at full maturity", "40%"],
+      ["lifecycle", "277 → 169 days"],
+    ],
+    links: [
+      [
+        "IBM: Cost of a Data Breach Report 2023 (press release)",
+        "https://newsroom.ibm.com/2023-07-24-IBM-Report-Half-of-Breached-Organizations-Unwilling-to-Increase-Security-Spend-Despite-Soaring-Breach-Costs",
+      ],
+    ],
+    live: (s) => `${s.people.filter((p) => p.role === "security").length} security engineers`,
+  },
+  {
     id: "sre",
     grp: "Products",
     name: "SRE: reliability skill, SRE teams and failed releases",

@@ -2,7 +2,9 @@
 import { tr } from "../i18n";
 import { fmt$, fmtN, shortDate, type GameState } from "../engine";
 import { year } from "../engine/core";
-import { breachFine, monthlyBreach, privacyLaw } from "../engine/privacy";
+import { breachDays, breachFine, monthlyBreach, privacyLaw, SEC_SAVE, secLevel } from "../engine/privacy";
+import type { Product } from "../engine/types";
+import { Bar } from "./kit";
 
 export function PrivacyCard({ s }: { s: GameState }) {
   const law = privacyLaw(s),
@@ -36,6 +38,41 @@ export function PrivacyCard({ s }: { s: GameState }) {
           <span className="num bad">{fmt$(b.cost + b.fine)}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** [#130] How secure a product is: security maturity, what a breach would cost and take, and who does the work. */
+export function SecurityCard({ s, p }: { s: GameState; p: Product }) {
+  const m = secLevel(p),
+    who = [
+      ...new Set(
+        s.people
+          .filter((x) => x.activities.some((a) => a.target?.kind === "product" && a.target.id === p.id && a.detail?.kind === "sec"))
+          .map((x) => x.name.split(" ")[0]),
+      ),
+    ];
+  return (
+    <div className="card stack" style={{ gap: 6 }}>
+      <h3>{tr("Security")}</h3>
+      <div className="row" style={{ gap: 6, alignItems: "center" }}>
+        <span className="small" style={{ minWidth: 150 }}>
+          {tr("Security maturity {{v0}}%", { v0: Math.round(m * 100) })}
+        </span>
+        <Bar v={m * 100} c="var(--good)" />
+      </div>
+      <p className="small">
+        {tr(
+          "A breach now would cost {{v0}}% less than average and take about {{v1}} days to find and contain (IBM 2023: 277 days on average, 108 fewer with mature security).",
+          { v0: Math.round(SEC_SAVE * m * 100), v1: breachDays(p) },
+        )}
+      </p>
+      <p className="small mute">
+        {tr(
+          "Doing security work: {{v0}}. Security engineers do it on their products; a team with the Security duty does it on every product it covers. Others work at the pace of their security skill until they learn.",
+          { v0: who.length ? who.join(", ") : tr("nobody") },
+        )}
+      </p>
     </div>
   );
 }
