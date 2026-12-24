@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.72.4](https://github.com/gbergara/stackforge/compare/v0.72.3...v0.72.4) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** Client work → Clients and invoices can chase overdue invoices, like Finance (fixes [#205](https://github.com/gbergara/stackforge/issues/205)) ([5ec5405](https://github.com/gbergara/stackforge/commit/5ec54057d8c59942e100ebffbfb0c6f20b192dc8))
+* **skills:** the job card and skill labels use the current skill names (Programming, Operations…), in whole sentences (fixes [#204](https://github.com/gbergara/stackforge/issues/204)) ([03a68a9](https://github.com/gbergara/stackforge/commit/03a68a9c960f6385f7dde3095ac59c8a8d38f771))
+
 ## [0.72.3](https://github.com/gbergara/stackforge/compare/v0.72.2...v0.72.3) (2026-12-24)
 
 ### 🐛 Fixes
