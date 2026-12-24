@@ -63,6 +63,12 @@ export function clientPlace(s: GameState, c: { cc?: string; city?: string; name:
   const h = homeCityOf(s);
   return { cc: cityById(h).cc, city: h };
 }
+/** [#121] offers saved without a city meant "where you live", so they followed you when you moved: place them where the
+ * employer is (a Spanish firm in Spain) */
+export function fixOpenings(s: GameState) {
+  for (const o of [...(s.jobBoard ?? []), ...(s.applications ?? []).map((a) => a.opening)])
+    if (o && !o.city) o.city = clientPlace(s, s.clients?.[o.company] ?? { name: o.company }).city;
+}
 function opening(s: GameState): Opening | null {
   const r = rng(s),
     me = s.people.find((p) => p.founder)!;
@@ -139,7 +145,7 @@ function opening(s: GameState): Opening | null {
     : [ctype, company];
   return {
     id: uid(s, "op"),
-    city,
+    city: city ?? home.id, // [#121] where it was posted: a move doesn't take it with you
     company: company2,
     ctype: ctype2,
     role: jobTitle(track, lvl, intern, year(s)),

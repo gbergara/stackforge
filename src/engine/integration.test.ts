@@ -6856,7 +6856,7 @@ describe("[M122] every country", () => {
 
 describe("[M122] job offers come from near you", () => {
   it("mostly your city; abroad only remote and from the big hiring markets", async () => {
-    const { cityById } = await import("./data/offices");
+    const { cityById, homeCityOf } = await import("./data/offices");
     const s = freshGame(44, undefined, undefined, 1998);
     s.day = 365 * 24; // 2022
     const where: Record<string, number> = {};
@@ -6865,7 +6865,7 @@ describe("[M122] job offers come from near you", () => {
       s.day++;
       tick(s);
       for (const o of s.jobBoard) {
-        const cc = o.city ? cityById(o.city).cc : "home";
+        const cc = !o.city || o.city === homeCityOf(s) ? "home" : cityById(o.city).cc; // [#121] offers record their city
         where[cc] = (where[cc] ?? 0) + 1;
         if (o.city && cityById(o.city).cc !== "ES") expect(o.remote).toBe(true);
       }

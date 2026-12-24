@@ -920,7 +920,7 @@ export function JobsForYou({ s }: { s: GameState }) {
                     <b>{o.company}</b> <WorkPlace s={s} remote={o.remote} city={o.city} />
                     <div className="dim tiny">
                       {tr("{{v0}}{{ctype}} · closes in {{v3}}d", {
-                        v0: o.city ? `${flag(cityById(o.city).cc)} ${cityById(o.city).l} · ` : "",
+                        v0: o.city && o.city !== homeCityOf(s) ? `${flag(cityById(o.city).cc)} ${cityById(o.city).l} · ` : "",
                         ctype: o.ctype,
                         v3: o.expires - s.day,
                       })}

@@ -41,3 +41,35 @@ describe("[#116] former clients hire where they are", () => {
     expect(cityById(o!.city!).cc).toBe("ES");
   });
 });
+
+describe("[#121] offers posted before a move stay where they were posted", () => {
+  it("an old save's offer from a Spanish firm, without a city, is placed in Spain on load", async () => {
+    const { serialize, deserialize } = await import("./state");
+    const s = newGame(3, "krk", undefined, 1999);
+    s.jobBoard = [
+      {
+        id: "op1",
+        company: CLIENTS[0][1],
+        ctype: CLIENTS[0][0],
+        role: "Web designer",
+        lvl: 1,
+        intern: false,
+        track: 1,
+        techs: [],
+        salary: 12000,
+        need: 20,
+        expires: s.day + 10,
+      },
+    ] as never;
+    const t = deserialize(serialize(s));
+    expect(cityById(t.jobBoard[0].city!).cc).toBe("ES");
+  });
+  it("a new offer records the city it was posted in", () => {
+    const s = newGame(3, "noi", undefined, 1999);
+    for (let i = 0; i < 400 && !s.jobBoard.length; i++) {
+      s.day++;
+      careerTick(s);
+    }
+    expect(s.jobBoard[0].city).toBeTruthy();
+  });
+});

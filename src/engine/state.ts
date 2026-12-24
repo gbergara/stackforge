@@ -1,6 +1,7 @@
 import { canPay, maxPrice, refPrice } from "./products";
 import { resizeHostMove } from "./migration";
 import { fixLeases } from "./property";
+import { fixOpenings } from "./career";
 import { messageFields } from "./feedText";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -229,6 +230,7 @@ export function upgrade(raw: unknown): GameState {
   }
   for (const p of s.products ?? []) resizeHostMove(p); // [#102]
   fixLeases(s); // [#114]
+  fixOpenings(s); // [#121]
   // [#100] the job you hold now knows where it is
   const open = s.cv[s.cv.length - 1];
   if (open && open.to == null && open.city == null && s.employment) {
