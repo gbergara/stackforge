@@ -3538,7 +3538,7 @@ describe("renovation keeps everyone seated", () => {
       p.office = "o9";
       p.mode = undefined;
     }
-    expect(act(s, { t: "renovate", id: "o9", k: "light" })).toMatch(/only 2 desks/);
+    expect(act(s, { t: "renovate", id: "o9", k: "light" })).toMatch(/desks usable: 2/);
     const o = s.offices.find((x) => x.id === "o9")!;
     expect(desksUsed(s, o)).toBeLessThanOrEqual(officeCap(s, o));
   });
@@ -7390,7 +7390,7 @@ describe("[M145] registering a company is a process (fixes #14)", () => {
     s.savings = 5000;
     const before = s.savings + s.cash;
     const r = act(s, { t: "register", name: "Stepco", form: "llc" });
-    expect(r).toMatch(/steps/);
+    expect(r).toMatch(/Steps: \d+/);
     expect(s.company).toBeNull();
     expect(s.incorp?.steps.map((x) => x.id)).toEqual(["name", "bank", "deed", "tax", "itp", "registry", "ss"]);
     const tot = incTotal(s.incorp!.steps);

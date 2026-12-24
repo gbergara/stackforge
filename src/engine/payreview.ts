@@ -99,7 +99,9 @@ export function applyPayReview(s: GameState, budget: number, raise: (id: string,
         n++;
       }
     return n
-      ? tr("No raises this year. {{n}} people paid under the market median noticed.", { n })
+      ? n === 1
+        ? tr("No raises this year. The one person paid under the market median noticed.")
+        : tr("No raises this year. {{n}} people paid under the market median noticed.", { n })
       : tr("No raises this year. Nobody is under the market median, so it passed quietly.");
   }
   const plan = meritPlan(s, budget);

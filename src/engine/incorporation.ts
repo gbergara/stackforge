@@ -174,7 +174,10 @@ export function startIncorp(s: GameState, name: string, form: Form, where?: stri
   st.start = s.day;
   if (st.fee) spend(s, "Legal & admin|Registration", st.fee, st.l);
   const { days } = incTotal(steps);
-  return tr("Registration started: {{n}} steps, about {{d}} days.", { n: steps.length, d: days });
+  return tr("Registration started. Steps: {{n}}. It should take {{v0}}.", {
+    n: steps.length,
+    v0: days < 1 ? tr("less than a day") : days === 1 ? tr("about a day") : tr("about {{d}} days", { d: days }),
+  });
 }
 /** Daily: finish the step that's due and start the next; the last one creates (or converts) the company. */
 export function incorpTick(s: GameState) {

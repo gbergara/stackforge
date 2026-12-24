@@ -246,5 +246,7 @@ export function setRd(s: GameState, pid: string, on: boolean): string {
   p.rd = on || undefined;
   return on
     ? tr("{{v0}} now works on R&D full-time.", { v0: p.name.split(" ")[0] })
-    : tr("{{v0}} is back on regular work.", { v0: p.name.split(" ")[0] });
+    : p.founder
+      ? tr("You're back on regular work.")
+      : tr("{{v0}} is back on regular work.", { v0: p.name.split(" ")[0] });
 }

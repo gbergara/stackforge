@@ -397,7 +397,10 @@ export function eorPlan(s: GameState, id: string, plan: "monthly" | "annual" | "
   if (!pv || pv.from > year(s)) return "";
   s.eorAcc ??= {};
   if (plan === "close") {
-    if (eorHeads(s, id)) return tr("{{v0}} people are employed through {{name}}.", { v0: eorHeads(s, id), name: pv.name });
+    if (eorHeads(s, id))
+      return eorHeads(s, id) === 1
+        ? tr("One person is employed through {{name}}.", { name: pv.name })
+        : tr("{{v0}} people are employed through {{name}}.", { v0: eorHeads(s, id), name: pv.name });
     delete s.eorAcc[id];
     return tr("{{name}} account closed.", { name: pv.name });
   }

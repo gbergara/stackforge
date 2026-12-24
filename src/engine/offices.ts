@@ -724,7 +724,7 @@ export function leaveOffice(s: GameState, id: string): string {
   const room = others.reduce((a, x) => a + officeCap(s, x) - desksUsed(s, x), 0),
     needed = people.reduce((a, p) => a + deskNeed(p.mode), 0);
   if (needed && room < needed && !(people.length === 1 && people[0].founder && !others.length))
-    return tr("{{length}} people work there and the other offices have room for {{room}}. Make room first.", {
+    return tr("People working there: {{length}}. Free desks in your other offices: {{room}}. Make room first.", {
       length: people.length,
       room,
     });
@@ -778,8 +778,8 @@ export function renovate(s: GameState, id: string, k: keyof typeof RENO): string
     used = desksUsed(s, o);
   if (used > half)
     return tr(
-      "During the works only {{half}} desks are usable and {{used}} are taken. Move {{v2}} desk{{v3}}' worth of people to another office or to hybrid/remote first.",
-      { half, used, v2: Math.ceil(used - half), v3: Math.ceil(used - half) === 1 ? "" : "s" },
+      "During the works, desks usable: {{half}}; desks needed: {{used}}. Free up {{v2}} first: move people to another office, or to hybrid or remote.",
+      { half, used, v2: Math.ceil(used - half) },
     );
   spend(s, "Office|Renovation", c, `${RENO[k].l}: ${o.name}`, true);
   o.renoUntil = s.day + RENO[k].days;
