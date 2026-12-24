@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.70.0](https://github.com/gbergara/stackforge/compare/v0.69.0...v0.70.0) (2026-12-24)
+
+### ✨ Features
+
+* **people:** every person stores thirteen skills rated from O*NET, and old saves convert without anyone changing (refs [#183](https://github.com/gbergara/stackforge/issues/183)) ([4e3b2c0](https://github.com/gbergara/stackforge/commit/4e3b2c063d7328d800c74d13cd8587e787e927b7))
+
 ## [0.69.0](https://github.com/gbergara/stackforge/compare/v0.68.9...v0.69.0) (2026-12-24)
 
 ### ✨ Features
