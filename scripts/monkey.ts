@@ -2,14 +2,14 @@ import { registerNow } from "../src/engine/incorporation";
 import { listCompany, marketCap } from "../src/engine/market";
 import { providerById } from "../src/engine/employment";
 import { usedPCs } from "../src/engine/gear";
-import { hasEntity, workCountry } from "../src/engine/ledger";
+import { burn, hasEntity, workCountry } from "../src/engine/ledger";
 import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act as engineAct, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
-import { makePerson } from "../src/engine/hiring";
+import { jobMarket, makePerson } from "../src/engine/hiring";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
@@ -254,21 +254,27 @@ for (const seed of seeds) {
         const t = pick(s.teams);
         if (t) act(s, { t: "renameTeam", id: t.id, name: pick(["Alpha", "Finance", "Ops crew", "People"])! });
       },
-      () => {
-        const t = pick(s.teams);
-        if (t)
-          act(s, {
-            t: "postJob",
-            role: pick([...ROLES])!,
-            lvl: Math.floor(rnd() * 4),
-            sal: 800 + rnd() * 3000,
-            remote: pick(["onsite", "hybrid", "remote"] as const)!,
-            lang: "en",
-            chan: "board",
-            team: t.id,
-            office: pick(s.offices)?.id,
-          } as never);
-      },
+      // hiring like a growing company: market pay (±20%), and more often while there's a year of costs in the bank
+      ...[0, 1, 2].map(() => () => {
+        const t = pick(s.teams),
+          months = s.cash / Math.max(1, burn(s));
+        if (!t || (months < 12 && rnd() < 0.8)) return;
+        const role = pick([...ROLES])!,
+          lvl = Math.floor(rnd() * 4),
+          remote = pick(["onsite", "hybrid", "remote"] as const)!,
+          office = pick(s.offices)?.id;
+        act(s, {
+          t: "postJob",
+          role,
+          lvl,
+          sal: Math.round(jobMarket(s, { lvl, remote, role, office }) * (0.8 + rnd() * 0.4)),
+          remote,
+          lang: "en",
+          chan: "board",
+          team: t.id,
+          office,
+        } as never);
+      }),
       () => {
         const j = pick(s.jobs),
           a = j && pick(j.apps);
@@ -373,7 +379,8 @@ for (const seed of seeds) {
       },
       () => {
         const p = pick(s.people.filter((x) => !x.founder));
-        if (p && s.people.length > 9 && rnd() < 0.3) act(s, { t: "letGo", id: p.id });
+        // let people go mostly when money is short (under six months of costs), now and then otherwise
+        if (p && s.people.length > 9 && rnd() < (s.cash < 6 * burn(s) ? 0.5 : 0.03)) act(s, { t: "letGo", id: p.id });
       },
       () => {
         // [#81] acquisitions: buy (merged or kept), cut a subsidiary's staff, review people who came with one
