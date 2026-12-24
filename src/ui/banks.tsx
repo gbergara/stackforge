@@ -1,6 +1,6 @@
 import { SortableTable } from "./SortableTable";
 // [M146] Choose a bank: for your personal account, or for the business account (Finance runs it once you have one).
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 import type { GameState } from "../engine";
 import { fmt$ } from "../engine";
 import { banksNow, bankFee, bizBank, financeRuns, myBank } from "../engine/banks";
@@ -19,7 +19,7 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
     <div className="stack" style={{ gap: 8 }}>
       <div className="row between">
         <span className="small">
-          {tr("Your bank: {{n}}", { n: cur.n })} · <span className="mute">{cur.note}</span>
+          {tr("Your bank: {{n}}", { n: cur.n })} · <span className="mute">{tx(cur.note)}</span>
         </span>
         {biz &&
           financeRuns(s) &&
@@ -49,7 +49,7 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
             {banksNow(s, cc).map((b) => (
               <tr key={b.id} aria-current={b.id === cur.id ? "true" : undefined}>
                 <td>
-                  <b>{b.n}</b>
+                  <b>{tx(b.n)}</b>
                 </td>
                 <td className="small">{K[b.kind]}</td>
                 <td className="r num">{fmt$(bankFee(s, b, biz))}</td>

@@ -2,7 +2,7 @@ import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
 import { Bar, openDeep, useDeepTab } from "../kit";
 import { activityLabel } from "../../engine/activity";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
 import { burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
@@ -176,7 +176,7 @@ export function Overview({ s, go }: Props) {
                     >
                       <div className="row between">
                         <b>
-                          {p.name} <span className="dim num small">{verStr(p)}</span>
+                          {tx(p.name)} <span className="dim num small">{verStr(p)}</span>
                         </b>
                         <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
                       </div>
@@ -199,7 +199,7 @@ export function Overview({ s, go }: Props) {
                   s.contracts.map((c) => (
                     <div key={c.id} className="stack" style={{ gap: 4 }}>
                       <div className="row between small">
-                        <span>{c.title}</span>
+                        <span>{tx(c.title)}</span>
                         <span className="num mute">{tr("day {{v0}}/{{dl}}", { v0: s.day - c.start, dl: c.dl })}</span>
                       </div>
                       <div className="bar">

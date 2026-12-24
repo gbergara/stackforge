@@ -2,7 +2,7 @@ import { officeName } from "../engine/offices";
 import { NO_CLAUSES, clauseText, ncCost } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
-import { tr, perLang } from "../i18n";
+import { tr, perLang, tx } from "../i18n";
 import { leaderPlace } from "../engine/placement";
 import { askBackP, canReturn } from "../engine/boomerang";
 import type { ExitRec } from "../engine/exits";
@@ -157,7 +157,7 @@ function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
         {p ? <Av p={p} xl /> : null}
         <div className="stack" style={{ gap: 4, minWidth: 0 }}>
           <h2>
-            {p ? <Flag cc={p.cc} /> : null} {e.name}
+            {p ? <Flag cc={p.cc} /> : null} {tx(e.name)}
           </h2>
           <div className="mute">{tr("{{v0}} · former employee", { v0: p ? titleOf(p) : e.role })}</div>
           <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -379,7 +379,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
         <div>
           <span>{tr("From")}</span>
           <b>
-            <Flag cc={p.cc} /> {CNAME[p.cc] ?? p.cc}
+            <Flag cc={p.cc} /> {tx(CNAME[p.cc] ?? p.cc)}
           </b>
         </div>
         {!p.founder && (
@@ -394,7 +394,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             <div>
               <span>{tr("Works from")}</span>
               <b>
-                <Flag cc={w.cc} /> {w.l}
+                <Flag cc={w.cc} /> {tx(w.l)}
               </b>
             </div>
           );
@@ -509,7 +509,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
               <div key={l} className="row between small">
                 <span className="mute">{l}</span>
                 <span>
-                  {x ? `${x.brand} ${x.name}` : id}
+                  {x ? `${x.brand} ${tx(x.name)}` : id}
                   {l === "Screen" && g.monN > 1 ? ` ×${g.monN}` : ""}
                 </span>
               </div>
@@ -531,13 +531,13 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
               <div className="row between small">
                 <span className="mute">{tr("Home")}</span>
                 <span>
-                  {home?.l}
+                  {tx(home?.l)}
                   {s.home.own ? tr(" (owned)") : ""}
                 </span>
               </div>
               <div className="row between small">
                 <span className="mute">{tr("Car")}</span>
-                <span>{car ? `${car.brand} ${car.name}` : tr("Metro")}</span>
+                <span>{car ? `${car.brand} ${tx(car.name)}` : tr("Metro")}</span>
               </div>
               {s.employment && (
                 <div className="row between small">
@@ -680,7 +680,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
         <span>
           <span className="mute">{tr("Works")}</span>{" "}
-          {{ onsite: "on-site, a desk of their own", hybrid: "hybrid, shares a desk", remote: "remote, no desk" }[p.mode ?? "onsite"]}
+          {tx({ onsite: "on-site, a desk of their own", hybrid: "hybrid, shares a desk", remote: "remote, no desk" }[p.mode ?? "onsite"])}
         </span>
         <div className="seg" role="group" aria-label={tr("How they work")}>
           {(["onsite", "hybrid", "remote"] as const).map((m) => (
@@ -1167,11 +1167,11 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
           <span className="mute">{tr("Lives in")}</span>{" "}
           {home ? (
             <>
-              <Flag cc={cityById(home).cc} /> {cityById(home).l}
+              <Flag cc={cityById(home).cc} /> {tx(cityById(home).l)}
             </>
           ) : (
             <>
-              <Flag cc={p.cc} /> {CNAME[p.cc] ?? p.cc}
+              <Flag cc={p.cc} /> {tx(CNAME[p.cc] ?? p.cc)}
             </>
           )}
         </span>
@@ -1288,7 +1288,7 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
             <b className="num">{Math.round(base?.v ?? 0)}</b>
           </div>
           {rest.map((x) => (
-            <div key={x.k} className="row small" style={{ gap: 8 }} title={x.tip}>
+            <div key={x.k} className="row small" style={{ gap: 8 }} title={tx(x.tip)}>
               <span style={{ width: 150, flex: "none" }}>{tr(x.k)}</span>
               <div style={{ flex: 1, position: "relative", height: 12 }}>
                 <i
@@ -1390,7 +1390,7 @@ export function HiredHost({ s }: { s: GameState }) {
           <Av p={p} xl shirt={t?.color} />
         </div>
         <h2 style={{ margin: 0 }}>
-          <Flag cc={p.cc} /> {p.name} joins {s.company?.name ?? "you"}
+          <Flag cc={p.cc} /> {tx(p.name)} joins {s.company?.name ?? "you"}
         </h2>
         <p className="mute">
           {tr("{{v0}}{{v1}} · {{v2}}/month · works from {{l}}{{v4}}", {

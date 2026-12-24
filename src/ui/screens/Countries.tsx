@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { GameState } from "../../engine";
 import { fmt$, year } from "../../engine/core";
-import { locale, tr } from "../../i18n/core";
+import { locale, tr, tx } from "../../i18n/core";
 import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
 import { residenceInfo } from "../../engine/residence";
@@ -409,7 +409,7 @@ export function BuyThere({ s, cc, m }: { s: GameState; cc: string; m: (v: number
         rules.map((r, i) => (
           <Row
             key={i}
-            l={tr(r.name) + (r.city ? ` (${cityById(r.city).l})` : "")}
+            l={tr(r.name) + (r.city ? ` (${tx(cityById(r.city).l)})` : "")}
             v={
               (r.effect === "ban"
                 ? tr("banned")
@@ -876,7 +876,7 @@ function Compare({ s, ccs, rows, open }: { s: GameState; ccs: string[]; rows: Co
           return (
             <section key={mt.id} className="card stack" style={{ gap: 6 }} aria-label={mt.l}>
               <h3 className="small" style={{ margin: 0 }}>
-                {mt.l}
+                {tx(mt.l)}
               </h3>
               {sel.map((r, i) => (
                 <div key={r.cc} className="atlas-cbar">

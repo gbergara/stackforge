@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState } from "../../engine";
 import type { PropRec } from "../../engine/prophist";
@@ -81,7 +81,7 @@ export function PropArchive({ s, kinds }: { s: GameState; kinds: PropRec["kind"]
         <div key={r.id} className="stack" style={{ gap: 4 }}>
           <div className="row between small">
             <span>
-              <b>{r.name}</b>{" "}
+              <b>{tx(r.name)}</b>{" "}
               <span className="dim">
                 · {shortDate(s, r.ev[0]?.d ?? 0)} {year(s, r.ev[0]?.d ?? 0)} – {shortDate(s, r.closed!)} {year(s, r.closed!)}
               </span>
@@ -120,9 +120,9 @@ export function ValueBox({ val, paid }: { val: Val; paid?: number }) {
             <span className="num">{fmt$(val.base)}</span>
           </div>
           {val.parts.map((p) => (
-            <div key={p.l} className="row between" title={p.why}>
+            <div key={p.l} className="row between" title={tx(p.why)}>
               <span className="mute">
-                {p.l} <span className="dim">· {p.why}</span>
+                {tx(p.l)} <span className="dim">· {tx(p.why)}</span>
               </span>
               <span className={"num " + (p.f >= 1 ? "good" : "bad")}>×{p.f.toFixed(2)}</span>
             </div>

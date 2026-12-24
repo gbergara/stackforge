@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 // [M126] Pictures drawn from each item's specs (SVG, generic shapes, no brand logos): the look follows the year,
 // form factor, size, condition and price, and a seeded hash (FNV-1a) picks stable colours for the same item.
 import { fnv } from "../engine/rng";
@@ -259,7 +259,7 @@ export function CarPic({ c, size = 56 }: { c: Car; size?: number }) {
       ? `M${x0 + L * 0.22} ${base - 12} L${x0 + L * 0.32} ${base - 12 - roofH} L${x0 + L * 0.66} ${base - 12 - roofH} L${x0 + L * 0.8} ${base - 12}Z`
       : `M${x0 + L * 0.18} ${base - 12} L${x0 + L * 0.28} ${base - 12 - roofH} L${x0 + L * 0.86} ${base - 12 - roofH} L${x0 + L * 0.92} ${base - 12}Z`;
   return (
-    <Frame label={`${c.brand} ${c.name}`} size={size} bg="#2a3547">
+    <Frame label={`${c.brand} ${tx(c.name)}`} size={size} bg="#2a3547">
       <g transform="translate(60 42) scale(1.3) translate(-60 -46)">
         <path d={cabin} fill={col} />
         <path

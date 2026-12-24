@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { openPerson } from "../face";
 import { shortDate, year, type GameState } from "../../engine";
 import { exitReasons, turnover } from "../../engine/exits";
@@ -181,14 +181,14 @@ export function Leavers({ s }: { s: GameState }) {
                       </td>
                       <td>
                         <button className="linkbtn" onClick={() => openPerson(x.id)}>
-                          <b>{x.name}</b>
+                          <b>{tx(x.name)}</b>
                         </button>{" "}
                         <span className="dim small">{x.role}</span>
                       </td>
                       {r ? (
                         <>
                           <td className="small">{r.by}</td>
-                          <td className="small">{r.why}</td>
+                          <td className="small">{tx(r.why)}</td>
                           <td className={"r num " + (r.pct != null && r.pct < 0.1 ? "bad" : r.pct != null && r.pct >= 0.5 ? "good" : "")}>
                             {r.pct != null ? (
                               tr("{{v0}}th of {{peers}}", { v0: Math.round(r.pct * 100), peers: r.peers })
@@ -247,7 +247,7 @@ export function Leavers({ s }: { s: GameState }) {
                     title={x.snap ? tr("Open their record") : tr("Summary only (left before records were kept)")}
                     onClick={() => openPerson(x.id)}
                   >
-                    <b>{x.name}</b>
+                    <b>{tx(x.name)}</b>
                   </button>{" "}
                   <span className="dim small">{x.role}</span>
                   {!x.replaced && x.kind !== "probation" ? (

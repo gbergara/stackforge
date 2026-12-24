@@ -1,5 +1,5 @@
 import { displayFeed } from "../../engine/feedText";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
 import { GoLink, WhoLinks } from "../kit";
@@ -28,8 +28,8 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
           return (
             <div key={i.title} className={"alert " + i.level} style={seen ? { opacity: 0.6 } : undefined}>
               <div>
-                <b>{i.title}</b>
-                <p>{i.text}</p>
+                <b>{tx(i.title)}</b>
+                <p>{tx(i.text)}</p>
               </div>
               <div className="stack" style={{ gap: 4 }}>
                 {i.go && (
@@ -87,7 +87,7 @@ export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; lim
           <ul className="stack" style={{ gap: 2, margin: "6px 0 0", paddingLeft: 18 }}>
             {quiet.map((f) => (
               <li key={f.id}>
-                <span className="dim">{shortDate(s, f.day)}</span> {f.title}
+                <span className="dim">{shortDate(s, f.day)}</span> {tx(f.title)}
               </li>
             ))}
           </ul>
@@ -97,10 +97,10 @@ export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; lim
         {items.map((f) => (
           <article key={f.id} className={"news " + (f.choices && !f.done ? "decision" : f.type)}>
             <div className="t">
-              <span>{f.title}</span>
+              <span>{tx(f.title)}</span>
               <time>{shortDate(s, f.day)}</time>
             </div>
-            <p style={{ whiteSpace: "pre-line" }}>{f.text}</p>
+            <p style={{ whiteSpace: "pre-line" }}>{tx(f.text)}</p>
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {f.choices && !f.done && <WhoLinks s={s} f={f} />}
               <GoLink s={s} f={f} />
@@ -117,7 +117,7 @@ export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; lim
                       if (nx) openDeep(nx.go, nx.tabs);
                     }}
                   >
-                    {c.label}
+                    {tx(c.label)}
                   </button>
                 ))}
               </div>

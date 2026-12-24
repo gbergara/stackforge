@@ -28,6 +28,8 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   names. Translate those where they're shown (`tr(key)`), and list the keys in a small `…Labels()` function so the
   language files get them. Module-level UI tables of text use `perLang(() => …)` so they follow a language switch.
   A test plays the same game in English and Spanish and checks that the numbers match.
+  `npm run e2e` also opens every screen in Spanish (`e2e/es.html`) and fails on any English text the Spanish file
+  translates: show an engine table's label with `tx(x.l)`, not `{x.l}`. Job titles and role names stay in English.
 - **Private.** Never put personal data (names, emails) in code, issues, commits or requests to outside services.
 
 ## Checks before every push

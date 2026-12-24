@@ -1,7 +1,7 @@
 // [#141] Every skill a person has, in one place: the name, what it does, where the value lives, and its place in the
 // weekly history. The person card, the Team cards, the team comparison and the Organization table all draw from it.
 import { SKILL_DEF, SKILL_IDS, skillsOf as engineSkills, type SkillId } from "../engine/data/skills";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { Bar } from "./kit";
 
 export type SkillKey = SkillId;
@@ -50,7 +50,7 @@ export function SkillRows({ p, sm, color }: { p: Holder; sm?: boolean; color?: (
     <>
       {skillsOf(p).map((x) => (
         <div key={x.k} className={sm ? "skrow sm" : "skrow"} title={x.tip ?? x.l}>
-          <span>{x.l}</span>
+          <span>{tx(x.l)}</span>
           <Bar v={x.v} c={color?.(x.k) ?? SKILL_BAR} />
           <b className="num r">{Math.round(x.v)}</b>
         </div>

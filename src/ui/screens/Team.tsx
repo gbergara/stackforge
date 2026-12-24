@@ -5,7 +5,7 @@ import { teamLabel } from "../../engine/teamNames";
 import { activityLabel } from "../../engine/activity";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { leaderPlace } from "../../engine/placement";
 import { engOptions, b2bPremium, ENG_L, type Eng } from "../../engine/employment";
 import { hqCountry } from "../../engine/ledger";
@@ -188,8 +188,8 @@ function People({ s }: { s: GameState }) {
                 {(() => {
                   const w = workPlace(s, p);
                   return (
-                    <div className="dim tiny" title={tr("From {{v0}}; works from {{l}}", { v0: CNAME[p.cc] ?? p.cc, l: w.l })}>
-                      {tr("works from")} <Flag cc={w.cc} /> {w.l}
+                    <div className="dim tiny" title={tr("From {{v0}}; works from {{l}}", { v0: tx(CNAME[p.cc] ?? p.cc), l: tx(w.l) })}>
+                      {tr("works from")} <Flag cc={w.cc} /> {tx(w.l)}
                     </div>
                   );
                 })()}
@@ -435,12 +435,12 @@ function OfferBox({
           <div className="seg" role="group" aria-label={tr("How to employ {{name}}", { name: a.name })}>
             {opts.map((o) => (
               <button key={o.eng} disabled={!o.ok} aria-pressed={eng === o.eng} title={o.ok ? o.note : o.why} onClick={() => setEng(o.eng)}>
-                {ENG_L[o.eng].replace("Through an ", "")}
+                {o.eng === "eor" ? tr("EOR") : tx(ENG_L[o.eng])}
               </button>
             ))}
           </div>
           {opt && (
-            <span className="tiny mute" title={opt.note}>
+            <span className="tiny mute" title={tx(opt.note)}>
               {tr("costs you")} <b className="num">{fmt$(opt.cost)}</b>/mo
               {opt.eng === "contractor" || opt.eng === "freelance" ? tr(" (their rate includes their own social security)") : ""}
             </span>
@@ -603,7 +603,7 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
                 const p = s.people.find((x) => x.id === id);
                 return p ? (
                   <span key={id} className="tiny">
-                    <b>{p.name}</b>: {[...new Set(map[id])].map(k2n).join(" + ")}
+                    <b>{tx(p.name)}</b>: {[...new Set(map[id])].map(k2n).join(" + ")}
                   </span>
                 ) : null;
               })}
@@ -710,7 +710,7 @@ function LeadershipGroup({ s }: { s: GameState }) {
           <button key={p.id} className="gitem row" style={{ gap: 8, cursor: "pointer" }} onClick={() => openPerson(p.id)}>
             <Av p={p} plain />
             <div style={{ textAlign: "left" }}>
-              <b>{p.name}</b>
+              <b>{tx(p.name)}</b>
               <div className="tiny mute">
                 {titleOf(p)} · {p.activities[0] ? activityLabel(p.activities[0]) : tr("leading")}
                 {p.role !== "ceo" && p.role !== "coo"
@@ -904,7 +904,11 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
       if (seen.has(l)) continue;
       seen.add(l);
       const holder = lvl === 5 ? s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === l) : undefined;
-      out.push({ v: `${r}:${lvl}`, l: lvl === 3 ? l : `${l} (${lvl === 4 ? "manager" : "director"})`, taken: holder?.name });
+      out.push({
+        v: `${r}:${lvl}`,
+        l: lvl === 3 ? l : lvl === 4 ? tr("{{l}} (manager)", { l }) : tr("{{l}} (director)", { l }),
+        taken: holder?.name,
+      });
     }
   return out;
 }
@@ -920,7 +924,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   const desks = s.offices.filter((o) => !o.sublet?.whole),
     at = (id?: string) => {
       const o = s.offices.find((x) => x.id === (id ?? s.hq));
-      return o ? `${officeName(o)}, ${cityById(o.city).l}` : "home";
+      return o ? `${officeName(o)}, ${tx(cityById(o.city).l)}` : "home";
     };
   const bym = j.brief?.by ? s.people.find((p) => p.id === j.brief!.by) : undefined;
   if (!hr.cap && !bym)
@@ -967,7 +971,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
             <select aria-label={tr("Office")} value={office} onChange={(e) => setOffice(e.target.value)} style={{ width: "auto" }}>
               {desks.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {officeName(o)} · {cityById(o.city).l}
+                  {officeName(o)} · {tx(cityById(o.city).l)}
                   {o.id === s.hq ? tr(" (HQ)") : ""}
                 </option>
               ))}
@@ -1216,7 +1220,7 @@ function JobForm({ s, close }: { s: GameState; close: () => void }) {
                 <optgroup key={g} label={g}>
                   {rs.map((r) => (
                     <option key={r.id} value={r.id}>
-                      {r.l}
+                      {tx(r.l)}
                       {r.id === "sales"
                         ? tr(" (account executive)")
                         : r.id === "support"
@@ -1232,7 +1236,7 @@ function JobForm({ s, close }: { s: GameState; close: () => void }) {
             <optgroup label={tr("Leadership: leads, managers, C-level")}>
               {mgrPositions(s).map((m) => (
                 <option key={m.v} value={m.v} disabled={!!m.taken}>
-                  {m.l}
+                  {tx(m.l)}
                   {m.taken ? tr(" · taken by {{taken}}", { taken: m.taken }) : ""}
                 </option>
               ))}
@@ -1329,7 +1333,7 @@ function JobForm({ s, close }: { s: GameState; close: () => void }) {
                     ok = f.remote === "remote" || r >= deskNeed(f.remote) - 1e-9;
                   return (
                     <option key={o.id} value={o.id} disabled={!ok}>
-                      {officeName(o)} · {cityById(o.city).l}
+                      {officeName(o)} · {tx(cityById(o.city).l)}
                       {o.id === s.hq ? tr(" (HQ)") : ""} ·{" "}
                       {r > 0 ? tr("{{v0}} desk{{v1}} free", { v0: Math.floor(r * 2) / 2, v1: r === 1 ? "" : "s" }) : "full"}
                     </option>
@@ -1495,7 +1499,7 @@ function ReplaceList({ s, open }: { s: GameState; open: () => void }) {
       {list.map((e) => (
         <div key={e.id + e.d} className="row between small" style={{ gap: 8 }}>
           <span>
-            <b>{e.name}</b>{" "}
+            <b>{tx(e.name)}</b>{" "}
             <span className="mute">
               · {e.role}
               {e.level ? tr(", level {{level}}", { level: e.level }) : ""} ·{" "}
@@ -1601,7 +1605,7 @@ export function Permits({ s }: { s: GameState }) {
       {ps.map((x) => (
         <div key={x.id} className="row between small" style={{ flexWrap: "wrap", gap: 6 }}>
           <span>
-            <b>{x.name}</b> · {x.kind === "hire" ? tr("new hire") : tr("relocation")} · <Flag cc={x.cc} /> {countryLabel(x.cc)} →{" "}
+            <b>{tx(x.name)}</b> · {x.kind === "hire" ? tr("new hire") : tr("relocation")} · <Flag cc={x.cc} /> {countryLabel(x.cc)} →{" "}
             {countryLabel(x.dest)}
           </span>
           <span className="mute">
@@ -1664,7 +1668,7 @@ function Hiring({ s }: { s: GameState }) {
                   <Av p={a.back ? { ...a, id: a.back.split("@")[0] } : a} />
                   <div>
                     <b>
-                      {flag(a.cc)} {a.name}
+                      {flag(a.cc)} {tx(a.name)}
                     </b>{" "}
                     {a.intern ? <Pill k="acc">{tr("Internship")}</Pill> : <Pill>{roleOf(a.role).l}</Pill>}
                     {a.back && (
@@ -1674,7 +1678,7 @@ function Hiring({ s }: { s: GameState }) {
                       </>
                     )}
                     <div className="mute small">
-                      {a.note} {roleOf(a.role).l} ·{" "}
+                      {tx(a.note)} {roleOf(a.role).l} ·{" "}
                       {a.counter ? (
                         <>
                           {tr("would sign for")} <b>{fmt$(a.counter)}</b>/mo
@@ -1904,7 +1908,7 @@ function Hiring({ s }: { s: GameState }) {
                           <Av p={a} />
                           <div>
                             <b>
-                              {flag(a.cc)} {a.name}
+                              {flag(a.cc)} {tx(a.name)}
                             </b>
                             {a.screened && (
                               <span className="good tiny" title={tr("Your recruiter met two candidates and sent you the stronger one")}>
@@ -1913,7 +1917,7 @@ function Hiring({ s }: { s: GameState }) {
                               </span>
                             )}
                             <small>
-                              {CNAME[a.cc]} · {a.trait} ·{" "}
+                              {tx(CNAME[a.cc])} · {a.trait} ·{" "}
                               {a.iv && a.pref ? (
                                 <span
                                   className={a.pref === j.remote ? "good" : "warn"}
@@ -2386,7 +2390,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
             <div className="lbl">{tr("Gaps on this team")}</div>
             {nd.slice(0, 3).map((n) => (
               <div key={n.role} className="small">
-                <b>{roleOf(n.role).l}</b> <span className="mute">· {n.why}</span>
+                <b>{roleOf(n.role).l}</b> <span className="mute">· {tx(n.why)}</span>
               </div>
             ))}
           </div>
@@ -2433,7 +2437,7 @@ function TeamList({ s }: { s: GameState }) {
                   onKeyDown={(e) => e.key === "Enter" && setOpen(x.id)}
                 >
                   <td style={{ whiteSpace: "nowrap" }}>
-                    <b style={{ borderLeft: `4px solid ${x.color ?? "var(--line)"}`, paddingLeft: 8 }}>{x.name}</b>
+                    <b style={{ borderLeft: `4px solid ${x.color ?? "var(--line)"}`, paddingLeft: 8 }}>{tx(x.name)}</b>
                   </td>
                   <td>
                     <div className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
@@ -2578,7 +2582,7 @@ function TeamAsks({ s }: { s: GameState }) {
                             lang: "",
                             chan: "board",
                             team: t.id,
-                          } as never) || `Team Lead post opened for ${t.name}.`,
+                          } as never) || `Team Lead post opened for ${tx(t.name)}.`,
                         )
                       }
                     >
@@ -2594,7 +2598,7 @@ function TeamAsks({ s }: { s: GameState }) {
                 <b>
                   {x.n} × {roleOf(x.role).l}
                 </b>{" "}
-                <span className="mute">· {x.why}</span>
+                <span className="mute">· {tx(x.why)}</span>
                 {s.delegate.headcount &&
                   (() => {
                     const h = askHold(s, x);
@@ -2627,7 +2631,7 @@ function PeopleCare({ s }: { s: GameState }) {
     [msg, setMsg] = useState(""),
     [all, setAll] = useState(false);
   const xs = all ? r.items : r.items.slice(0, 15),
-    who = r.by ? `${r.by.name} (${titleOf(r.by)})` : null;
+    who = r.by ? `${tx(r.by.name)} (${titleOf(r.by)})` : null;
   const lvl = (x: number) => (x >= 0.5 ? "var(--bad)" : x >= 0.3 ? "var(--warn)" : "var(--mute, #999)");
   const under = r.items.filter((x) => x.fixes.some((f) => f.l.startsWith("Raise")));
   return (
@@ -2707,7 +2711,7 @@ function PeopleCare({ s }: { s: GameState }) {
               <div className="row" style={{ gap: 10, minWidth: 0 }}>
                 <Av p={x.p} />
                 <div style={{ minWidth: 0 }}>
-                  <b>{x.p.name}</b> <span className="mute">· {titleOf(x.p)}</span>
+                  <b>{tx(x.p.name)}</b> <span className="mute">· {titleOf(x.p)}</span>
                   <div className="tiny mute">{x.why.join(" · ") || tr("low morale")}</div>
                 </div>
               </div>
@@ -2726,10 +2730,10 @@ function PeopleCare({ s }: { s: GameState }) {
                     onClick={() => {
                       if ((f as { go?: boolean }).go) openDeep("company", { company: "perks" });
                       else if (f.open) openPerson(x.p.id);
-                      else setMsg(dispatch(f.act as never) || `${f.l}: done for ${x.p.name.split(" ")[0]}.`);
+                      else setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`);
                     }}
                   >
-                    {f.l}
+                    {tx(f.l)}
                   </button>
                 ))}
               </div>
@@ -2855,13 +2859,13 @@ function TopPerformers({ s }: { s: GameState }) {
                 <Av p={x.p} />
                 <div style={{ minWidth: 0 }}>
                   <button className="linkbtn" onClick={() => openPerson(x.p.id)}>
-                    <b>{x.p.name}</b>
+                    <b>{tx(x.p.name)}</b>
                   </button>{" "}
                   <span className="mute">
                     · {titleOf(x.p)} · {DEPT_L[roleOf(x.p.role).d] ?? ""}
                   </span>
                   <div className="tiny mute" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {x.why}
+                    {tx(x.why)}
                   </div>
                   {x.flags.length > 0 && (
                     <div className="tiny" style={{ color: "var(--warn)" }}>
@@ -2893,9 +2897,9 @@ function TopPerformers({ s }: { s: GameState }) {
                   <button
                     key={f.l}
                     className="btn sm"
-                    onClick={() => setMsg(dispatch(f.act as never) || `${f.l}: done for ${x.p.name.split(" ")[0]}.`)}
+                    onClick={() => setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`)}
                   >
-                    {f.l}
+                    {tx(f.l)}
                   </button>
                 ))}
               </div>

@@ -3,7 +3,7 @@ import { TRACK_SKILLS } from "../engine/data/people";
 // your employer, holidays and evenings, the notice to resign and what they'd owe you if they let you go, and the ladder.
 import type { GameState } from "../engine";
 import { fmt$, shortDate, year } from "../engine";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { jobContract } from "../engine/jobContract";
 import { nextStep } from "../engine/career";
 import { JOB_NEED, jobTitle } from "../engine/data/people";
@@ -199,7 +199,7 @@ export function JobPage({ s }: { s: GameState }) {
               })}
         </p>
         {cv && cv.roles.length > 0 && (
-          <div className="tiny mute">{cv.roles.map((r) => `${shortDate(s, r.day)} ${r.title}`).join(" → ")}</div>
+          <div className="tiny mute">{cv.roles.map((r) => `${shortDate(s, r.day)} ${tx(r.title)}`).join(" → ")}</div>
         )}
       </section>
     </>

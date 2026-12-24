@@ -1,5 +1,5 @@
 import { MATRIX_OWN, MATRIX_SPEC, MATRIX_TASKS, MIN_FIT, roleMatrix, type Cell, type MatrixRow } from "../../engine/roleMatrix";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, type GameState, type RoleId } from "../../engine";
 import { LV, marketPay, ROLES, SKILLS } from "../../engine/data/people";
@@ -263,7 +263,7 @@ function Leadership({ s }: { s: GameState }) {
                   v3: fmt$(marketPay(l.lv, y)),
                 })}
               </span>
-              <div className="mute">{l.does}</div>
+              <div className="mute">{tx(l.does)}</div>
             </div>
           ))}
           <b style={{ marginTop: 6 }}>{tr("How to get one")}</b>
@@ -287,7 +287,7 @@ function Leadership({ s }: { s: GameState }) {
             return (
               <div key={r} className="mute">
                 <b style={{ color: "var(--ink)" }}>{d}:</b> {mgrTitle(r, 4)} → {top}
-                {holder ? <span className="good"> · {holder.name}</span> : ""}
+                {holder ? <span className="good"> · {tx(holder.name)}</span> : ""}
               </div>
             );
           })}
@@ -295,7 +295,7 @@ function Leadership({ s }: { s: GameState }) {
         <div className="dim" style={{ marginTop: 8 }}>
           {tr("Yours today: {{v0}}{{v1}}{{v2}}{{v3}}.", {
             v0: leads.length
-              ? leads.map((p) => `${p.name} (${titleOf(p)}, leadership ${Math.round(p.lead)})`).join(" · ")
+              ? leads.map((p) => `${tx(p.name)} (${titleOf(p)}, leadership ${Math.round(p.lead)})`).join(" · ")
               : tr("no leads yet"),
             v1: backOfficeLead(s, "finance") ? "" : tr(" · no Finance team lead"),
             v2: backOfficeLead(s, "people") ? "" : tr(" · no People team lead"),
@@ -367,8 +367,8 @@ export function Roles({ s }: { s: GameState }) {
                   }}
                 >
                   <span>
-                    <b>{r.l}</b>
-                    <div className="dim tiny">{r.verb}</div>
+                    <b>{tx(r.l)}</b>
+                    <div className="dim tiny">{tx(r.verb)}</div>
                   </span>
                   <span className="small mute">{i?.does[0]}</span>
                   <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
@@ -410,7 +410,7 @@ export function Roles({ s }: { s: GameState }) {
                       {duty && (
                         <div>
                           <span className="mute">{tr("Team duty:")} </span>
-                          {duty.l} <span className="dim">({duty.tip})</span>
+                          {tx(duty.l)} <span className="dim">({tx(duty.tip)})</span>
                         </div>
                       )}
                     </div>
@@ -418,7 +418,7 @@ export function Roles({ s }: { s: GameState }) {
                       <b>{tr("Career ladder")}</b>
                       <div>
                         <span className="mute">{tr("Individual track:")} </span>
-                        {LV.map((l) => `${l} ${r.l}`).join(" → ")}
+                        {LV.map((l) => `${l} ${tx(r.l)}`).join(" → ")}
                       </div>
                       <div>
                         <span className="mute">{tr("Management track:")} </span>
@@ -603,7 +603,7 @@ function RoleMatrix({ s }: { s: GameState }) {
                   {rows.map((r, i) => (
                     <tr key={r.id} className={ri === i ? "hi" : undefined}>
                       <th scope="row" className="rmap-rh">
-                        {r.l}
+                        {tx(r.l)}
                       </th>
                       {cols.map((c, j) => {
                         const x = c.cell(r),
@@ -615,7 +615,7 @@ function RoleMatrix({ s }: { s: GameState }) {
                               id={`rm-${i}-${j}`}
                               className={`rmap-c h${b}`}
                               tabIndex={at[0] === i && at[1] === j ? 0 : -1}
-                              aria-label={`${r.l}, ${tr(c.k)}: ${x.pace ? `${Math.round(x.pace * 100)}%` : "—"}, ${how[x.how]}`}
+                              aria-label={`${tx(r.l)}, ${tr(c.k)}: ${x.pace ? `${Math.round(x.pace * 100)}%` : "—"}, ${how[x.how]}`}
                               onMouseEnter={() => setHover([i, j])}
                               onMouseLeave={() => setHover(null)}
                               onFocus={() => setAt([i, j])}
@@ -643,7 +643,7 @@ function RoleMatrix({ s }: { s: GameState }) {
                 <>
                   <div className="tiny mute">{sc.g}</div>
                   <b>
-                    {sel.l} · {tr(sc.k)}
+                    {tx(sel.l)} · {tr(sc.k)}
                   </b>
                   <div className={`rmap-big h${bin(sc.cell(sel).pace)}`}>
                     {sc.cell(sel).pace ? `${Math.round(sc.cell(sel).pace * 100)}%` : "—"}

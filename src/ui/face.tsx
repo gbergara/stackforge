@@ -1,6 +1,6 @@
 // Cartoon faces and flags, ported from the prototype. Looks come from a hash of the name, so they never change.
 import { fnv } from "../engine/rng";
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 import { CNAME, FEMALE } from "../engine/data/people";
 
 const SKIN = ["#ffdcb8", "#f3c48c", "#e0ac69", "#c68642", "#8d5524", "#5e3b22"],
@@ -64,7 +64,7 @@ export function Face({ name, morale = 72, shirt }: { name: string; morale?: numb
 const emoji = (cc: string) => String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
 export const Flag = ({ cc }: { cc?: string }) =>
   cc ? (
-    <span className="flag" title={CNAME[cc] || cc} aria-label={CNAME[cc] || cc} role="img">
+    <span className="flag" title={tx(CNAME[cc] || cc)} aria-label={tx(CNAME[cc] || cc)} role="img">
       {emoji(cc)}
     </span>
   ) : null;

@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, shortDate, type GameState } from "../../engine";
 import {
@@ -327,7 +327,7 @@ function Changes({ s }: { s: GameState }) {
                 {fmt$(x.to)}
               </td>
               <td className="small">{x.by}</td>
-              <td className="small mute">{x.why}</td>
+              <td className="small mute">{tx(x.why)}</td>
             </tr>
           ))}
         </tbody>

@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { advise, confidence, playDone, playKey, playCovered, ADVICE_DAYS } from "../../engine/advice";
 import { seatOf } from "../../engine/exec";
 import { shortDate } from "../../engine";
@@ -139,11 +139,11 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                 return (
                   <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}>
                     <td>
-                      {x.name}
+                      {tx(x.name)}
                       {x.mine ? tr(" (yours)") : ""}
                       {rv?.founder && (
                         <div className="tiny faded" title={styleWhat()[rv.founder.style]}>
-                          <Flag cc={rv.founder.cc} /> {rv.founder.name} · {styleLabels()[rv.founder.style]}
+                          <Flag cc={rv.founder.cc} /> {tx(rv.founder.name)} · {styleLabels()[rv.founder.style]}
                           {rivalOffices(s, rv).length > 1 && (
                             <>
                               {" · "}
@@ -190,7 +190,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
         )}
         {gone.length > 0 && (
           <p className="dim tiny">
-            {tr("Gone:")} {gone.map((x) => `${x.name} (${x.fate})`).join(", ")}.
+            {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${x.fate})`).join(", ")}.
           </p>
         )}
         <Suits s={s} />
@@ -284,7 +284,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                   {A.items.map((a, i) => (
                     <div key={i} className="alert tip">
                       <div style={{ width: "100%" }}>
-                        <p style={{ margin: 0 }}>{a.text}</p>
+                        <p style={{ margin: 0 }}>{tx(a.text)}</p>
                         {a.plays.length > 0 && (
                           <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
                             {a.plays.map((x) => {
@@ -297,7 +297,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                     className="tiny good"
                                     title={tr("Already true in your company now, so there's nothing to click")}
                                   >
-                                    ✓ {cov.text}
+                                    ✓ {tx(cov.text)}
                                     {cov.go && (
                                       <>
                                         {" "}
@@ -339,7 +339,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                       : openDeep(x.go![0], x.go![1] ?? {})
                                   }
                                 >
-                                  {x.l}
+                                  {tx(x.l)}
                                 </button>
                               );
                             })}
@@ -556,7 +556,7 @@ export function StackAdvice({
             .filter((a) => a.v !== "none")
             .map((a) => (
               <div key={a.g}>
-                <b>{a.l}</b> <span className="mute">· {a.why.join(", ")}</span>
+                <b>{tx(a.l)}</b> <span className="mute">· {a.why.join(", ")}</span>
               </div>
             ))}
         </div>

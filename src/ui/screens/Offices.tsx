@@ -1,6 +1,6 @@
 import { officeName } from "../../engine/offices";
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { openPerson } from "../face";
 import { AgentDesk } from "../agents";
 import { OfficePic } from "../pics";
@@ -57,7 +57,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           <OfficePic kind={o.kind} desks={o.desks} cond={o.cond} seed={o.id} size={58} />
           <div>
             <div className="eyebrow">
-              {flagOf(o.city)} {cityById(o.city).l} · {o.kind === "cowork" ? tr("coworking") : o.own ? tr("owned") : tr("rented")}
+              {flagOf(o.city)} {tx(cityById(o.city).l)} · {o.kind === "cowork" ? tr("coworking") : o.own ? tr("owned") : tr("rented")}
               {s.hq === o.id ? tr(" · HQ") : ""}
             </div>
             <h3>
@@ -82,7 +82,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
                 }}
               />
             </h3>
-            {o.label && <div className="tiny mute">{o.name}</div>}
+            {o.label && <div className="tiny mute">{tx(o.name)}</div>}
           </div>
         </div>
         <div className="stack" style={{ gap: 2, alignItems: "flex-end" }}>
@@ -356,11 +356,11 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       <OfficePic kind={l.kind} desks={l.desks} cond={l.cond} seed={l.id} size={58} />
       <div className="row between">
         <span className="brand2">
-          {flagOf(l.city)} {c.l} · {l.kind === "cowork" ? tr("coworking") : tr("office")}
+          {flagOf(l.city)} {tx(c.l)} · {l.kind === "cowork" ? tr("coworking") : tr("office")}
         </span>
         <span className="dim tiny">{tr("{{v0}}d left", { v0: l.expires - s.day })}</span>
       </div>
-      <b>{l.name}</b>
+      <b>{tx(l.name)}</b>
       {l.url && (
         <>
           {" "}
@@ -421,7 +421,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
                     ? tr("Against a typical desk in {{city}} today", { city: c.l })
                     : tr("Against a typical office of this size in {{city}} today", { city: c.l }),
               },
-              { l: "Condition", v: l.cond / 100, txt: condOf(l.cond).l, good: true },
+              { l: tr("Condition"), v: l.cond / 100, txt: tx(condOf(l.cond).l), good: true },
               {
                 l: "Morale",
                 v: scale(mor, -2, 8),
@@ -686,7 +686,7 @@ export function Offices({ s }: { s: GameState }) {
               {CITIES.map((c) => (
                 <tr key={c.id}>
                   <td data-sort={c.l}>
-                    {flagOf(c.id)} {c.l}
+                    {flagOf(c.id)} {tx(c.l)}
                   </td>
                   <td className="r num">{rentM2(s, c.id).toFixed(1)}</td>
                   <td className="r num">{fmt$(Math.round(c.price * (rentM2(s, c.id) / c.rent)))}</td>
@@ -844,7 +844,8 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
           {tr("Rent it out…")}
         </button>
         <span className="dim tiny">
-          {why || tr("Market rent ≈ {{v0}}/month for {{m2}} m² ({{v2}})", { v0: fmt$(mk), m2: o.m2, v2: condOf(o.cond).l.toLowerCase() })}
+          {why ||
+            tr("Market rent ≈ {{v0}}/month for {{m2}} m² ({{v2}})", { v0: fmt$(mk), m2: o.m2, v2: tx(condOf(o.cond).l).toLowerCase() })}
         </span>
       </div>
     );
@@ -976,8 +977,8 @@ function OfficeList({ s }: { s: GameState }) {
                   <td>
                     <b>{officeName(x)}</b>
                     <div className="dim tiny">
-                      {x.label ? <>{x.name} · </> : null}
-                      <Flag cc={cityById(x.city).cc} /> {cityById(x.city).l}
+                      {x.label ? <>{tx(x.name)} · </> : null}
+                      <Flag cc={cityById(x.city).cc} /> {tx(cityById(x.city).l)}
                       {s.hq === x.id ? tr(" · HQ") : ""}
                     </div>
                   </td>

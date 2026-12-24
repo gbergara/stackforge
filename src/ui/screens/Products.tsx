@@ -6,7 +6,7 @@ import { teamLabel } from "../../engine/teamNames";
 import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { FocusRow } from "./Orgs";
 import {
   opsEffort,
@@ -202,7 +202,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                             title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : o.note}
                             onClick={() => setStack({ ...stack, [g]: o.v })}
                           >
-                            {o.l}
+                            {tx(o.l)}
                             {o.yr ? <span className="yr">{o.yr}</span> : null}
                           </button>
                         );
@@ -214,7 +214,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
               <div className="stack small mute" style={{ marginTop: 10, gap: 3 }}>
                 {chosen.map((o) => (
                   <div key={o.v}>
-                    <b style={{ color: "var(--ink)" }}>{o.l}.</b> {o.note}
+                    <b style={{ color: "var(--ink)" }}>{tx(o.l)}.</b> {tx(o.note)}
                   </div>
                 ))}
               </div>
@@ -376,7 +376,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
             </div>
             <div>
               <h2>
-                {p.name} <span className="num mute small">{verStr(p)}</span>
+                {tx(p.name)} <span className="num mute small">{verStr(p)}</span>
               </h2>
               <p className="mute small">
                 {CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}
@@ -747,7 +747,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 {wip && (
                   <tr>
                     <td>
-                      <b>{wip.name}</b>
+                      <b>{tx(wip.name)}</b>
                     </td>
                     <td>
                       <Pill k="info">{tr("In progress")}</Pill>
@@ -761,7 +761,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 )}
                 {todo.map((f) => (
                   <tr key={f.id}>
-                    <td>{f.name}</td>
+                    <td>{tx(f.name)}</td>
                     <td>
                       {f.origin === "request" ? (
                         <Pill k="acc">{tr("User request")}</Pill>
@@ -979,7 +979,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   <span className="num dim" style={{ width: 70 }}>
                     {f.ver ?? "pre-1.0"}
                   </span>
-                  <span>{f.name}</span>
+                  <span>{tx(f.name)}</span>
                   {f.origin === "request" && <Pill k="acc">requested</Pill>}
                 </div>
               ))}
@@ -1032,7 +1032,7 @@ export function HostPicker({
           {rows.map((o) => (
             <tr key={o.v}>
               <td>
-                {o.l} {o.cur && <Pill k="info">{tr("now")}</Pill>}
+                {tx(o.l)} {o.cur && <Pill k="info">{tr("now")}</Pill>}
               </td>
               <td className="r num">{fmt$(o.bill)}</td>
               <td className="r num">{o.out.toFixed(2)}</td>
@@ -1104,7 +1104,7 @@ export function Products({ s, go }: Props) {
           {s.products.map((x) => (
             <button key={x.id} className="pitem" aria-current={x.id === sel} onClick={() => setSel(x.id)}>
               <div className="row between">
-                <b>{x.name}</b>
+                <b>{tx(x.name)}</b>
                 <Pill k={x.stage === "live" ? "good" : x.stage === "beta" ? "info" : ""}>{stageLabel(x)}</Pill>
               </div>
               <div className="row small mute" style={{ gap: 10 }}>
@@ -1315,7 +1315,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
           return (
             <div key={x} className="row between small" style={{ flexWrap: "nowrap" }}>
               <span>
-                <span className="mute">{l}</span> · <b>{o?.l}</b> <span className="dim tiny">since {o?.yr}</span>
+                <span className="mute">{l}</span> · <b>{tx(o?.l)}</b> <span className="dim tiny">since {o?.yr}</span>
               </span>
               <button
                 className="btn sm"
@@ -1350,7 +1350,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
                 know = s.people.some((x) => x.techs.includes(o.skill));
               return (
                 <>
-                  <p className="small">{o.note}</p>
+                  <p className="small">{tx(o.note)}</p>
                   <p className="small">
                     {tr("Code quality")}{" "}
                     <b>
@@ -1659,7 +1659,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
               .map((r) => (
                 <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
                   <td>
-                    <b>{r.x.name}</b>
+                    <b>{tx(r.x.name)}</b>
                     <div className="dim tiny">
                       {stageLabel(r.x)} · {CATS[r.x.cat].l}
                     </div>
@@ -1720,7 +1720,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
           <h3>{tr("Past products")}</h3>
           {s.retired!.map((r, i) => (
             <div key={i} className="row between small">
-              <span>{r.name}</span>
+              <span>{tx(r.name)}</span>
               <span className="mute">
                 {tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}
               </span>

@@ -1,6 +1,6 @@
 import { SortableTable, type TableSort } from "../SortableTable";
 import { numLoc } from "../../engine/core";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 // [M111, M112] World ranking: your path from startup to megacorp, the league table, and the race for #1.
 import { useMemo, useState } from "react";
 import { dateOf, type GameState } from "../../engine";
@@ -82,7 +82,7 @@ function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
           {BADGES(m).map(([l, ok, t]) => (
             <Pill key={l} k={ok ? "good" : ""} title={t}>
               {ok ? "★ " : ""}
-              {l}
+              {tx(l)}
             </Pill>
           ))}
         </div>
@@ -107,19 +107,19 @@ function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
               }}
             >
               <div style={{ fontSize: 10.5 }}>{st.k}</div>
-              {st.l}
+              {tx(st.l)}
               {st.k <= peak && !done ? <div className="tiny">{tr("reached before")}</div> : null}
             </div>
           );
         })}
       </div>
       <div className="small">
-        <b>{cur.l}</b>: {cur.d}
+        <b>{tx(cur.l)}</b>: {cur.d}
       </div>
       {next && (
         <div className="stack" style={{ gap: 6 }}>
           <div className="small mute">
-            {tr("Next:")} <b>{next.l}</b>
+            {tr("Next:")} <b>{tx(next.l)}</b>
             {next.any ? tr(" (any one of these)") : ""}
           </div>
           {next.need(m).map(([l, v, g, f]) => (
@@ -258,7 +258,7 @@ export function World({ s, go }: Props) {
                 </div>
                 <div className="stack" style={{ gap: 4 }}>
                   <b>
-                    {me.name} <Flag cc={myCc} />
+                    {tx(me.name)} <Flag cc={myCc} />
                   </b>
                   <div className="small mute">
                     {tr("{{v0}} in the last 12 months · {{v1}} on the year before · {{v2}} people", {
@@ -300,7 +300,7 @@ export function World({ s, go }: Props) {
                   <h3>{tr("Defend #1")}</h3>
                   {ch.next ? (
                     <p className="small">
-                      {tr("Closest challenger:")} <b>{ch.next.name}</b>{" "}
+                      {tr("Closest challenger:")} <b>{tx(ch.next.name)}</b>{" "}
                       {tr("with {{v0}} ({{v1}} a year). Your lead:", { v0: fmtRev(ch.next.rev), v1: fmtG(ch.next.growth) })}{" "}
                       <b>{fmtRev(ch.lead)}</b>.{" "}
                       {ch.next.growth > me.growth ? (
@@ -316,7 +316,7 @@ export function World({ s, go }: Props) {
                   <h3>{tr("Next to pass")}</h3>
                   <p className="small">
                     <b>
-                      {fmtRank(ch.up.rank)} {ch.up.name}
+                      {fmtRank(ch.up.rank)} {tx(ch.up.name)}
                     </b>{" "}
                     {ch.up.cc && <Flag cc={ch.up.cc} />}
                     {ch.up.rival ? <> {tr("· your rival in {{rival}}", { rival: ch.up.rival })}</> : null}
@@ -435,7 +435,7 @@ export function World({ s, go }: Props) {
                   ["near", tr("Top & around you")],
                   ["top", tr("Top 100")],
                   ["giants", tr("Giants")],
-                  ["country", `${CNAME[myCc] ?? myCc}`],
+                  ["country", `${tx(CNAME[myCc] ?? myCc)}`],
                   ["markets", tr("Your markets")],
                 ]}
               />
@@ -501,7 +501,7 @@ export function World({ s, go }: Props) {
                         <td data-sort={x.name}>
                           <div className="row" style={{ gap: 6 }}>
                             {x.cc && <Flag cc={x.cc} />}
-                            <span>{x.name}</span>
+                            <span>{tx(x.name)}</span>
                             {x.me && <Pill k="good">{tr("You")}</Pill>}
                             {x.mega && (
                               <Pill k="info" title={x.mega}>
@@ -561,7 +561,7 @@ function FirmCard({ s, x, rows, close }: { s: GameState; x: RankRow; rows: RankR
   const kids = mg ? (s.rivals ?? []).filter((r) => r.parent === mg.id && r.gone == null) : [];
   const hist = f?.hist ?? (x.me ? (s.world?.top ?? []).slice(-24).map((t) => t[1]) : (rv?.hist?.slice(-24).map((h) => h[1]) ?? []));
   return (
-    <CardModal title={`${fmtRank(x.rank)} ${x.name}`} close={close}>
+    <CardModal title={`${fmtRank(x.rank)} ${tx(x.name)}`} close={close}>
       <div className="stack" style={{ gap: 10 }}>
         <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
           {x.cc && (
@@ -569,24 +569,24 @@ function FirmCard({ s, x, rows, close }: { s: GameState; x: RankRow; rows: RankR
               <Flag cc={x.cc} />
               <span>
                 {x.city ? `${x.city}, ` : ""}
-                {CNAME[x.cc] ?? x.cc}
+                {tx(CNAME[x.cc] ?? x.cc)}
               </span>
             </>
           )}
           <span className="mute">founded {x.founded}</span>
           {x.rival && <Pill>{tr("Your rival in {{rival}}", { rival: x.rival })}</Pill>}
           {x.me && <Pill k="good">{tr("You")}</Pill>}
-          {mg && <Pill k="info">giant</Pill>}
+          {mg && <Pill k="info">{tr("giant")}</Pill>}
         </div>
         {(x.offices?.length ?? 0) > 1 && (
           <p className="small">
             {tr("Offices in {{n}} countries", { n: x.offices!.length })}: <Flags list={x.offices!} max={12} />
           </p>
         )}
-        {mg && <p className="small">{mg.what}.</p>}
+        {mg && <p className="small">{tx(mg.what)}.</p>}
         {kids.length > 0 && (
           <p className="small">
-            {tr("In your game's markets:")} {kids.map((k) => `${k.name} (${CATS[k.cat].l}, ${fmtN(k.users)} users)`).join(" · ")}
+            {tr("In your game's markets:")} {kids.map((k) => `${tx(k.name)} (${CATS[k.cat].l}, ${fmtN(k.users)} users)`).join(" · ")}
           </p>
         )}
         <div className="kpis">

@@ -1,6 +1,6 @@
 import { refLink, splitRefs } from "../refs";
 import { useDeepTab } from "../kit";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { DOCS } from "../../engine/docs";
 import { useState } from "react";
 import { Tabs } from "../kit";
@@ -68,15 +68,15 @@ export function Engine({ s }: Props) {
                 {models.map((d) => (
                   <article key={d.id} className="card doc">
                     <div className="stack" style={{ gap: 6 }}>
-                      <h3>{d.name}</h3>
-                      <p className="small">{d.drives}</p>
+                      <h3>{tx(d.name)}</h3>
+                      <p className="small">{tx(d.drives)}</p>
                       {d.live && <span className="live">{d.live(s)}</span>}
                       <ul className="mute small refs">
                         {splitRefs(d.ref).map((r) => {
                           const u = refLink(r);
                           return (
                             <li key={r}>
-                              {r}
+                              {tx(r)}
                               {u && (
                                 <>
                                   {" "}
@@ -94,7 +94,7 @@ export function Engine({ s }: Props) {
                           <span className="mute">{tr("Learn more:")}</span>
                           {d.links.map(([l, u]) => (
                             <a key={u} href={u} target="_blank" rel="noreferrer">
-                              {l}
+                              {tx(l)}
                             </a>
                           ))}
                         </div>
@@ -107,7 +107,7 @@ export function Engine({ s }: Props) {
                         <ul className="small" style={{ paddingLeft: 18 }}>
                           {d.p.map(([k, v]) => (
                             <li key={k}>
-                              <b>{k}</b>: {v}
+                              <b>{tx(k)}</b>: {typeof v === "string" ? tx(v) : v}
                             </li>
                           ))}
                         </ul>

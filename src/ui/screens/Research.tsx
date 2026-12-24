@@ -1,4 +1,4 @@
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { yearFrac } from "../../engine";
 import { ERAS, TECHS, canResearch, groupL, isDone, purposeOf, rdRateAll, researchers, rdCandidates, techOf } from "../../engine/research";
 import { roleOf } from "../../engine/data/people";
@@ -108,7 +108,7 @@ export function Research({ s }: Props) {
             queue.map((t, i) => (
               <div key={t.id} className="row between small">
                 <span>
-                  {i + 1}. <b>{t.o.l}</b>{" "}
+                  {i + 1}. <b>{tx(t.o.l)}</b>{" "}
                   <span className="dim tiny">
                     {tr("{{v0}} · {{cost}} pts{{v2}}{{v3}}", {
                       v0: groupL(t.g),
@@ -142,7 +142,7 @@ export function Research({ s }: Props) {
             <span className="small mute">
               {nextAuto ? (
                 <>
-                  {tr("Queue empty. Next, picked by itself:")} <b>{nextAuto.o.l}</b>
+                  {tr("Queue empty. Next, picked by itself:")} <b>{tx(nextAuto.o.l)}</b>
                   {inUse.has(nextAuto.id) ? tr(" (your products use it)") : ""}.
                 </>
               ) : auto ? (
@@ -190,7 +190,7 @@ export function Research({ s }: Props) {
                   return (
                     <div key={t.id} className={"gitem stack" + (!done && !can ? " faded" : "")} style={{ gap: 4 }}>
                       <div className="row between">
-                        <b className="small">{t.o.l}</b>
+                        <b className="small">{tx(t.o.l)}</b>
                         {done ? (
                           <Pill k="good">researched</Pill>
                         ) : R.cur === t.id ? (

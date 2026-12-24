@@ -2,7 +2,7 @@ import { Hints } from "../kit";
 import { rolesIn } from "../../engine/data/people";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { useDeepTab } from "../kit";
 // Team → Job market: pay ranges by role, level and country; where the market is going; a merit-based raise planner;
 // and where hiring is cheapest. [M79] market cycle, [M82] role pay, ranges, forecast, heat and merit matrix.
@@ -200,10 +200,10 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
     <div className="row small" style={{ gap: 10, flexWrap: "nowrap" }}>
       <button className="linkbtn" style={{ width: 200, flex: "none", textAlign: "left" }} onClick={() => openPerson(r.p.id)}>
         <b>
-          <Flag cc={r.p.cc} /> {r.p.name}
+          <Flag cc={r.p.cc} /> {tx(r.p.name)}
         </b>
         <div className="dim tiny">
-          {titleOf(r.p)} · <Flag cc={w.cc} /> {w.l.replace(/^.*, /, "")}
+          {titleOf(r.p)} · <Flag cc={w.cc} /> {tx(w.l.replace(/^.*, /, ""))}
         </div>
       </button>
       <div
@@ -416,7 +416,7 @@ function Markets({ s }: { s: GameState }) {
             <select aria-label={tr("Role")} value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>
               {roles.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.l}
+                  {tx(r.l)}
                 </option>
               ))}
             </select>
@@ -445,7 +445,7 @@ function Markets({ s }: { s: GameState }) {
               title={tr("Remove from the chart")}
               onClick={() => setShown(shown.filter((x) => x !== cc))}
             >
-              <Flag cc={cc} /> {CNAME[cc] ?? cc}
+              <Flag cc={cc} /> {tx(CNAME[cc] ?? cc)}
               {mine.includes(cc) ? " ●" : ""} ×
             </button>
           ))}
@@ -554,11 +554,11 @@ function Markets({ s }: { s: GameState }) {
                 return (
                   <tr key={cc}>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      <Flag cc={cc} /> {CNAME[cc] ?? cc}
+                      <Flag cc={cc} /> {tx(CNAME[cc] ?? cc)}
                       {n ? <span className="dim tiny"> {tr("· {{n}} yours", { n })}</span> : null}
                     </td>
                     <td>
-                      <Pill k={hh.k}>{hh.l}</Pill>
+                      <Pill k={hh.k}>{tx(hh.l)}</Pill>
                     </td>
                     <td className="r num">
                       <b>{fmt$(Math.round(now / 50) * 50)}</b>
@@ -603,7 +603,7 @@ function Markets({ s }: { s: GameState }) {
                   b = bandOf(m, lvl);
                 return (
                   <tr key={r.id} className={r.id === role ? "sel" : ""} style={{ cursor: "pointer" }} onClick={() => setRole(r.id)}>
-                    <td>{r.l}</td>
+                    <td>{tx(r.l)}</td>
                     <td className="r num">
                       <b>{fmt$(Math.round(m / 50) * 50)}</b>
                     </td>
@@ -800,7 +800,7 @@ function Planner({ s }: { s: GameState }) {
                 <tr key={r.p.id}>
                   <td>
                     <button className="linkbtn" onClick={() => openPerson(r.p.id)}>
-                      <Flag cc={r.p.cc} /> {r.p.name}
+                      <Flag cc={r.p.cc} /> {tx(r.p.name)}
                     </button>
                     <div className="dim tiny">{titleOf(r.p)}</div>
                   </td>
@@ -856,7 +856,7 @@ export function Where({ s }: { s: GameState }) {
           <select aria-label={tr("Role")} value={role} onChange={(e) => setRole(e.target.value)} style={{ width: "auto" }}>
             {rolesIn(ROLE_OPTIONS, year(s)).map((r) => (
               <option key={r.id} value={r.id}>
-                {r.l}
+                {tx(r.l)}
               </option>
             ))}
           </select>
@@ -885,11 +885,11 @@ export function Where({ s }: { s: GameState }) {
           {list.map((x) => (
             <tr key={x.cc}>
               <td>
-                <Flag cc={x.cc} /> {CNAME[x.cc] ?? x.cc}
+                <Flag cc={x.cc} /> {tx(CNAME[x.cc] ?? x.cc)}
               </td>
-              <td className="small mute">{x.how}</td>
+              <td className="small mute">{tx(x.how)}</td>
               <td>
-                <Pill k={x.heat.k}>{x.heat.l}</Pill>
+                <Pill k={x.heat.k}>{tx(x.heat.l)}</Pill>
               </td>
               <td data-sort={x.pay} className="r num">
                 {fmt$(x.pay)}

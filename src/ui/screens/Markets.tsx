@@ -1,6 +1,6 @@
 import { dateLoc } from "../../engine/core";
 import { numLoc } from "../../engine/core";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 // [M134] Finance → Markets: the four exchanges, your listed shares and your own index funds.
 import { useState } from "react";
 import type { GameState } from "../../engine";
@@ -50,11 +50,11 @@ export function Markets({ s }: { s: GameState }) {
           return (
             <div key={e.id} className="gitem" aria-current={k?.ex === e.id}>
               <span className="brand2">
-                {e.name} · {e.city}
+                {tx(e.name)} · {tx(e.city)}
               </span>
               <b>{e.index}</b>
-              <span className="small mute gnote" title={e.note}>
-                {e.note}
+              <span className="small mute gnote" title={tx(e.note)}>
+                {tx(e.note)}
               </span>
               {on ? (
                 <>

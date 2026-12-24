@@ -1,5 +1,5 @@
 import { inkOn } from "./kit";
-import { tr, perLang } from "../i18n";
+import { tr, perLang, tx } from "../i18n";
 // [M125] Estate agents: pick an agency, give it a brief, get a shortlist.
 import { useState } from "react";
 import type { GameState } from "../engine";
@@ -151,7 +151,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
                   <span className="eorlogo sm" style={{ background: x.color, color: inkOn(x.color) }}>
                     {x.tag}
                   </span>{" "}
-                  <b>{x.name}</b>{" "}
+                  <b>{tx(x.name)}</b>{" "}
                   {tr("is looking {{v0}} in {{v1}}{{v2}} · shortlist in {{v3}} days", {
                     v0: b.deal === "buy" ? tr("to buy") : tr("to rent"),
                     v1: b.city ? cityById(b.city).l : (CNAME[b.cc] ?? b.cc),
@@ -177,14 +177,14 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
               disabled={!on}
               onClick={() => setAg(x.id)}
               aria-pressed={ag === x.id}
-              title={x.note}
+              title={tx(x.note)}
             >
               <span className="row" style={{ gap: 8 }}>
                 <span className="eorlogo" style={{ background: x.color, color: inkOn(x.color) }}>
                   {x.tag}
                 </span>
                 <span className="stack" style={{ gap: 0, alignItems: "flex-start" }}>
-                  <b>{x.name}</b>
+                  <b>{tx(x.name)}</b>
                   <span className="tiny mute">{on ? REACH[x.reach] : tr("opens in {{from}}", { from: x.from })}</span>
                 </span>
               </span>

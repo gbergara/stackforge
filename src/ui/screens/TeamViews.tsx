@@ -2,7 +2,7 @@ import { Hints } from "../kit";
 import { teamLabel } from "../../engine/teamNames";
 import { PlaceSearch, countryLabel } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { isCLevel } from "../../engine/exec";
 import { leaderPlace } from "../../engine/placement";
 // Team → People list (sort and filter; click opens the card), Team calendar (holidays, requests, sick days, coverage)
@@ -56,7 +56,7 @@ export function PeopleList({ s }: { s: GameState }) {
         return t ? teamLabel(t) : (leaderPlace(s, p) ?? "~");
       },
     },
-    { k: "where", l: tr("Works from"), v: (p) => workPlace(s, p).l },
+    { k: "where", l: tr("Works from"), v: (p) => tx(workPlace(s, p).l) },
     { k: "salary", l: tr("Salary"), r: true, v: (p) => p.salary },
     {
       k: "pos",
@@ -92,7 +92,7 @@ export function PeopleList({ s }: { s: GameState }) {
   ];
   let list = s.people.filter(
     (p) =>
-      (!q || `${p.name} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase().includes(q.toLowerCase())) &&
+      (!q || `${tx(p.name)} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase().includes(q.toLowerCase())) &&
       (!team || (team === "-" ? !teamOf(p) && !leaderPlace(s, p) : teamOf(p)?.id === team)) &&
       (!dept || roleOf(p.role).d === dept) &&
       (!cc || workPlace(s, p).cc === cc) &&
@@ -199,14 +199,14 @@ export function PeopleList({ s }: { s: GameState }) {
                 <th
                   key={c.k}
                   className={c.r ? "r" : ""}
-                  title={c.tip}
+                  title={tx(c.tip)}
                   style={{ cursor: "pointer", whiteSpace: "nowrap" }}
                   aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
                   onClick={() =>
                     setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 })
                   }
                 >
-                  {c.l}
+                  {tx(c.l)}
                 </th>
               ))}
             </tr>
@@ -286,14 +286,14 @@ export function PeopleList({ s }: { s: GameState }) {
                         <option value="">{!t && leaderPlace(s, p) ? leaderPlace(s, p) : tr("No team")}</option>
                         {s.teams.map((x) => (
                           <option key={x.id} value={x.id}>
-                            {x.name}
+                            {tx(x.name)}
                           </option>
                         ))}
                       </select>
                     )}
                   </td>
                   <td className="small" style={{ whiteSpace: "nowrap" }}>
-                    <Flag cc={w.cc} /> {w.l.replace(/^.*, /, "")}
+                    <Flag cc={w.cc} /> {tx(w.l.replace(/^.*, /, ""))}
                   </td>
                   <td data-sort={p.salary} className="r num">
                     {fmt$(p.salary)}
@@ -610,12 +610,12 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
             <button
               key={d.id}
               className={"pill" + (on ? " info" : "")}
-              title={d.tip}
+              title={tx(d.tip)}
               aria-pressed={on}
               onClick={() => set(on ? cur.filter((x) => x !== d.id) : [...cur, d.id])}
             >
               {on ? "✓ " : ""}
-              {d.l}
+              {tx(d.l)}
             </button>
           );
         })}
@@ -681,7 +681,7 @@ function Requests({ s, ppl, away }: { s: GameState; ppl: Person[]; away: (d: num
           >
             <span className="row" style={{ gap: 8 }}>
               <Av p={p} />
-              <b>{p.name}</b> {tr("{{days}} days · {{v1}} – {{v2}}", { days: q.days, v1: shortDate(s, q.from), v2: shortDate(s, to) })}{" "}
+              <b>{tx(p.name)}</b> {tr("{{days}} days · {{v1}} – {{v2}}", { days: q.days, v1: shortDate(s, q.from), v2: shortDate(s, to) })}{" "}
               <span className="dim">
                 {tr("· starts in {{v0}}d · {{v1}} left before this", { v0: q.from - s.day, v1: vacLeft(p, s) + q.days })}
               </span>

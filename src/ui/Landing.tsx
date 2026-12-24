@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 // [M137] The first screen on a first visit: the title, New game (your name and where you grow up) or load a save.
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
@@ -89,7 +89,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
                               if (!ok) setErr(t("That game didn't load."));
                             })
                           }
-                          aria-label={`${t("Load")} ${r.name}`}
+                          aria-label={`${t("Load")} ${tx(r.name)}`}
                         >
                           {t("Load")}
                         </button>
@@ -102,7 +102,9 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
                             } else setDel(r.id);
                           }}
                           onBlur={() => setDel((d) => (d === r.id ? "" : d))}
-                          aria-label={del === r.id ? t("Click again to delete {{n}} for good", { n: r.name }) : `${t("Delete")} ${r.name}`}
+                          aria-label={
+                            del === r.id ? t("Click again to delete {{n}} for good", { n: r.name }) : `${t("Delete")} ${tx(r.name)}`
+                          }
                         >
                           {del === r.id ? t("Sure? Delete") : t("Delete")}
                         </button>

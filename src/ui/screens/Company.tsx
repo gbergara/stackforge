@@ -10,7 +10,7 @@ import { incSteps, incTotal, registrationFunds, regPlaces } from "../../engine/i
 import { ADDRESS_FEE, eresFee, eresOpen, eresReady } from "../../engine/eresidency";
 import { ERES_SUB } from "../../engine/employment";
 import { dateStr } from "../../engine/core";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { AllHands } from "./AllHands";
 import { GearPic } from "../pics";
 import { StatBars, scale, type Stat } from "../statbars";
@@ -170,7 +170,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                         </div>
                       </td>
                       <td className="small">
-                        {c.brand} {c.name}
+                        {c.brand} {tx(c.name)}
                         <div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>
                           {tr("speed {{v0}}% of a new machine · {{v1}} output", {
                             v0: Math.round(pcSpeed(s, p.gear.pc) * 100),
@@ -180,7 +180,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       </td>
                       <td className="small">
                         {p.gear.monN > 1 ? `${p.gear.monN} × ` : ""}
-                        {m.brand} {m.name}
+                        {m.brand} {tx(m.name)}
                       </td>
                       <td className="small">
                         {gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}
@@ -239,9 +239,9 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                     <span className="brand2">
                       {g.brand} · {g.from}
                     </span>
-                    <b>{g.name}</b>
-                    <span className="small mute gnote" title={g.note}>
-                      {g.note}
+                    <b>{tx(g.name)}</b>
+                    <span className="small mute gnote" title={tx(g.note)}>
+                      {tx(g.note)}
                       {g.stand ? tr(" Sit/stand.") : ""}
                     </span>
                     <StatBars compact stats={gearStats(s, g, ppl, n, cat, pLo, pHi)} />
@@ -285,7 +285,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       <div key={g.id} className="gitem" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <GearPic g={g} size={64} />
                         <span className="brand2">{tr("{{brand}} · {{from}} · used", { brand: g.brand, from: g.from })}</span>
-                        <b>{g.name}</b>
+                        <b>{tx(g.name)}</b>
                         <StatBars
                           compact
                           stats={[
@@ -327,7 +327,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
             )}
             {soon.length > 0 && (
               <p className="dim small">
-                {tr("Coming later:")} {soon.map((g) => `${g.brand} ${g.name} (${g.from})`).join(" · ")}
+                {tr("Coming later:")} {soon.map((g) => `${g.brand} ${tx(g.name)} (${g.from})`).join(" · ")}
               </p>
             )}
             <p className="mute small">
@@ -363,9 +363,9 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
               return (
                 <div key={k.id} className="gitem" aria-current={ownd}>
                   <span className="brand2">{k.group}</span>
-                  <b>{k.name}</b>
-                  <span className="small mute gnote" title={k.note}>
-                    {k.note}
+                  <b>{tx(k.name)}</b>
+                  <span className="small mute gnote" title={tx(k.note)}>
+                    {tx(k.note)}
                   </span>
                   <StatBars
                     compact
@@ -382,7 +382,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                         v: scale(k.monthly ?? 0, 0, Math.max(1, ...PERKS.filter((x) => x.from <= yr).map((x) => x.monthly ?? 0))),
                         txt: k.monthly ? `${fmt$(k.monthly)}/mo` : "none",
                         good: false,
-                        tip: "Running costs",
+                        tip: tr("Running costs"),
                       },
                       { l: "Morale", v: scale(k.morale, 0, Math.max(...PERKS.map((x) => x.morale))), txt: `+${k.morale}`, good: true },
                     ]}
@@ -568,7 +568,7 @@ function IncorpList({ s }: { s: GameState }) {
                     : tr("Expected {{d}}", { d: dateStr(s, due) })}
               </b>
               <span>
-                {st.l}
+                {tx(st.l)}
                 {st.fee ? ` · ${fmt$(st.fee)}` : ""}
               </span>
             </li>
@@ -664,7 +664,10 @@ export function Company({ s, go }: Props) {
                   {tr("See offers")}
                 </button>
               </Step>
-              <Step done={!!s.company} title={s.company ? `${s.company.name} · ${formLabel(s, FORMS[fi].id)}` : tr("Register a business")}>
+              <Step
+                done={!!s.company}
+                title={s.company ? `${tx(s.company.name)} · ${formLabel(s, FORMS[fi].id)}` : tr("Register a business")}
+              >
                 <TaxBox s={s} />
                 <div className="field">
                   <label htmlFor="cname">{tr("Company name")}</label>

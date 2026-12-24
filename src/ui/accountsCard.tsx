@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { GameState } from "../engine/types";
 import { fmt$, shortDate } from "../engine";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { bankFee } from "../engine/banks";
 import { CNAME, flag } from "../engine/data/people";
 import { lets, label as propLabel } from "../engine/property";
@@ -57,7 +57,7 @@ export function AccountsCard({ s }: { s: GameState }) {
                 <span className="row" style={{ gap: 6 }}>
                   <BankMark b={b} />
                   <span>
-                    {flag(a.cc)} {b.n} <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(bankFee(s, b, false)) })}</span>
+                    {flag(a.cc)} {tx(b.n)} <span className="tiny mute">{tr("{{fee}} a month", { fee: fmt$(bankFee(s, b, false)) })}</span>
                   </span>
                 </span>
                 <b className="num">{fmt$(a.bal)}</b>
@@ -96,14 +96,14 @@ export function AccountsCard({ s }: { s: GameState }) {
             <select aria-label={tr("From")} value={from} onChange={(e) => setFrom(e.target.value)}>
               {all.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {tr("From: {{n}}", { n: `${flag(x.cc)} ${x.name}` })}
+                  {tr("From: {{n}}", { n: `${flag(x.cc)} ${tx(x.name)}` })}
                 </option>
               ))}
             </select>
             <select aria-label={tr("To")} value={to} onChange={(e) => setTo(e.target.value)}>
               {all.map((x) => (
                 <option key={x.id} value={x.id}>
-                  {tr("To: {{n}}", { n: `${flag(x.cc)} ${x.name}` })}
+                  {tr("To: {{n}}", { n: `${flag(x.cc)} ${tx(x.name)}` })}
                 </option>
               ))}
             </select>
@@ -143,7 +143,7 @@ export function AccountsCard({ s }: { s: GameState }) {
           <b className="small">{tr("What each account pays")}</b>
           {uses.map((u) => (
             <label key={u.what} className="row between small" style={{ gap: 8 }}>
-              <span>{u.l}</span>
+              <span>{tx(u.l)}</span>
               <select value={routeOf(u.what)} onChange={(e) => dispatch({ t: "setRoute", what: u.what, id: e.target.value })}>
                 {all.map((x) => (
                   <option key={x.id} value={x.id}>

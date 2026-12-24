@@ -1,5 +1,5 @@
 import { displayFeed } from "../../engine/feedText";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
 import { GoLink, WhoLinks } from "../kit";
@@ -115,7 +115,7 @@ export function Mail({ s }: { s: GameState }) {
                   <span className="row between small">
                     <span style={{ fontWeight: x.read ? 400 : 700 }}>
                       {!x.read && <span style={{ color: "var(--acc)" }}>● </span>}
-                      {x.from ?? tr("Stackforge")}
+                      {x.from ? tx(x.from) : tr("Stackforge")}
                     </span>
                     <span className="dim tiny">
                       {shortDate(s, x.day)}
@@ -123,7 +123,7 @@ export function Mail({ s }: { s: GameState }) {
                     </span>
                   </span>
                   <span className="small ell" style={{ fontWeight: x.read ? 400 : 600 }}>
-                    {x.title}
+                    {tx(x.title)}
                   </span>
                   <span className="dim tiny ell">
                     {!cat && <span className="mute">{tr(mailCat(x))} · </span>}
@@ -134,7 +134,7 @@ export function Mail({ s }: { s: GameState }) {
                         : x.choices?.length
                           ? tr("✓ Answered · ")
                           : ""}
-                    {x.text}
+                    {tx(x.text)}
                   </span>
                 </button>
               ))}
@@ -155,8 +155,8 @@ export function Mail({ s }: { s: GameState }) {
                   {shortDate(s, cur.day)} {year(s, cur.day)}
                 </span>
               </div>
-              <h2 style={{ margin: 0 }}>{cur.title}</h2>
-              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{cur.text}</p>
+              <h2 style={{ margin: 0 }}>{tx(cur.title)}</h2>
+              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{tx(cur.text)}</p>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 <WhoLinks s={s} f={cur} />
                 <GoLink s={s} f={cur} />
@@ -173,7 +173,7 @@ export function Mail({ s }: { s: GameState }) {
                         if (nx) openDeep(nx.go, nx.tabs);
                       }}
                     >
-                      {c.label}
+                      {tx(c.label)}
                     </button>
                   ))}
                 </div>

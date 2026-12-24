@@ -1,6 +1,6 @@
 import { numLoc } from "../../engine/core";
 // [M141] Company → Company record: your business as the registry has it, drawn as its founding certificate.
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import type { GameState } from "../../engine";
 import { year, fmt$ } from "../../engine";
 import { dateStr } from "../../engine/core";
@@ -92,14 +92,14 @@ export function CompanyRecord({ s }: { s: GameState }) {
           </span>
           <div>
             <div className="deedcountry">{country}</div>
-            <div className="deedreg">{r.registry}</div>
+            <div className="deedreg">{tx(r.registry)}</div>
           </div>
         </header>
         <div className="deedtitle">
           <i lang={r.known ? r.cc.toLowerCase() : undefined}>{r.deed}</i>
           <span>{tr("Founding document")}</span>
         </div>
-        <h2 className="deedname">{r.name}</h2>
+        <h2 className="deedname">{tx(r.name)}</h2>
         <dl className="deedrows">
           {rows.map(([k, v]) => (
             <div key={k}>
@@ -163,7 +163,7 @@ export function CompanyRecord({ s }: { s: GameState }) {
               <ul className="small mute">
                 {s.company!.steps!.map((x, i) => (
                   <li key={i}>
-                    {dateStr(s, x.day)} · {x.l}
+                    {dateStr(s, x.day)} · {tx(x.l)}
                     {x.fee ? ` · ${fmt$(x.fee)}` : ""}
                   </li>
                 ))}

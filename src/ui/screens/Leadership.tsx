@@ -1,6 +1,6 @@
 import { Hints } from "../kit";
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { fmtK } from "../../engine/core";
 import { monthWhy } from "../../engine/ledger";
 // [M113] Leadership: your C-levels, the quarterly executive meeting, the quarter's OKRs and past reviews.
@@ -53,18 +53,18 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
             <input
               type="checkbox"
               checked={!!sel}
-              aria-label={o.title}
+              aria-label={tx(o.title)}
               onChange={toggle}
               onClick={(e) => e.stopPropagation()}
               style={{ marginRight: 6 }}
             />
           )}
-          {o.title}
+          {tx(o.title)}
         </b>
         <Pill>{o.seat}</Pill>
       </div>
       <div className="small mute">
-        {o.why}
+        {tx(o.why)}
         {live &&
           (() => {
             const w = okrWhere(o);
@@ -96,7 +96,7 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
               return (
                 <div key={m.label}>
                   <span className={w.profit > 0 ? "good" : "bad"}>
-                    {w.profit > 0 ? "✓" : "✗"} {w.label}: {w.profit >= 0 ? "+" : "−"}
+                    {w.profit > 0 ? "✓" : "✗"} {tx(w.label)}: {w.profit >= 0 ? "+" : "−"}
                     {fmtK(Math.abs(w.profit))}
                   </span>
                   {w.profit <= 0 && w.oneOff > 0 && (
@@ -159,7 +159,7 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
                   onChange={(x) => dispatch({ t: "okrMark", okr: o.id, step: st.id, v: x.target.checked })}
                 />
                 <div style={{ flex: 1 }}>
-                  <span style={{ textDecoration: ok ? "line-through" : undefined, opacity: ok ? 0.6 : 1 }}>{st.l}</span>
+                  <span style={{ textDecoration: ok ? "line-through" : undefined, opacity: ok ? 0.6 : 1 }}>{tx(st.l)}</span>
                   {st.key.startsWith("jobs:") &&
                     (() => {
                       const [, r, n] = st.key.split(":"),
@@ -197,7 +197,7 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
                       );
                     })()}
                   {ok && st.by && <span className="tiny dim"> {tr("· done by {{by}}", { by: st.by })}</span>}
-                  <div className="tiny dim">{st.why}</div>
+                  <div className="tiny dim">{tx(st.why)}</div>
                   {st.fail && !ok && <div className="tiny warn">{tr("Tried: {{fail}}.", { fail: st.fail })}</div>}
                 </div>
                 {!ok &&
@@ -289,7 +289,7 @@ export function Leadership({ s }: { s: GameState }) {
             </span>
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {missing.map((m) => (
-                <button key={m.d} className="btn sm" onClick={() => hire(m.d)} title={m.why}>
+                <button key={m.d} className="btn sm" onClick={() => hire(m.d)} title={tx(m.why)}>
                   {tr("Hire a {{seat}}", { seat: m.seat })}
                 </button>
               ))}
@@ -407,7 +407,7 @@ export function Leadership({ s }: { s: GameState }) {
               {tr("set by {{name}} (CEO, management skill {{v1}})", { name: ceo.name, v1: Math.round(ceoSkill(ceo)) })}
             </span>
           </div>
-          <p className="small">{e.strategy.why}</p>
+          <p className="small">{tx(e.strategy.why)}</p>
           <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
             <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>
               {tr("Judgement:")}{" "}
@@ -507,7 +507,7 @@ export function Leadership({ s }: { s: GameState }) {
                   <td className="small">
                     {h.okrs.map((o) => (
                       <div key={o.id}>
-                        {o.seat}: {o.title} ·{" "}
+                        {o.seat}: {tx(o.title)} ·{" "}
                         <span className={(o.score ?? 0) >= 0.7 ? "good" : (o.score ?? 0) < 0.3 ? "bad" : "warn"}>
                           {Math.round((o.score ?? 0) * 100)}%
                         </span>{" "}

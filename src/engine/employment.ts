@@ -30,6 +30,8 @@ export const ENG_L: Record<Eng, string> = {
   freelance: "Freelancer",
   eor: "Through an EOR",
 };
+/** [#146] The labels above, for the language files (shown through tx()). */
+export const engLabels = () => [tr("Employee"), tr("Contractor"), tr("Freelancer"), tr("Through an EOR"), tr("EOR")];
 
 // ---------- countries ----------
 /** How hard a country comes down on disguised employment (0 lenient … 1 strict), by year. */

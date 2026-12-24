@@ -3,7 +3,7 @@ import { FamilyCard } from "../familyCard";
 import { ageOf, isMinor } from "../../engine/age";
 import { pitNote } from "../../engine/pit";
 import { officeName } from "../../engine/offices";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { CV, JobsForYou } from "./Work";
 import { AgentDesk } from "../agents";
 import { CarPic, HomePic } from "../pics";
@@ -72,7 +72,7 @@ const place = (c?: string) => {
   const x = cityById(c ?? "bcn");
   return (
     <>
-      <Flag cc={x.cc} /> {x.l}
+      <Flag cc={x.cc} /> {tx(x.l)}
     </>
   );
 };
@@ -270,7 +270,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
           </div>
           <div className="stack" style={{ gap: 2 }}>
             <span className="eyebrow">{tr("Getting around")}</span>
-            <b>{car ? `${car.brand} ${car.name}` : tr("Metro pass")}</b>
+            <b>{car ? `${car.brand} ${tx(car.name)}` : tr("Metro pass")}</b>
             <span className="small mute">
               {car ? tr("worth {{v0}} · {{v1}}/mo to run", { v0: fmt$(carValue(s)), v1: fmt$(carCost(s)) }) : `${fmt$(carCost(s))}/mo`}
             </span>
@@ -594,7 +594,7 @@ function MyHome({ s }: { s: GameState }) {
             {place(homeCity(s))}
             {tr(", {{v1}}{{v2}} · since {{v3}} {{v4}}", {
               v1: CNAME[cityById(homeCity(s)).cc] ?? "",
-              v2: s.home.cond != null ? ` · ${condLabel(s.home.cond)}` : "",
+              v2: s.home.cond != null ? ` · ${tx(condLabel(s.home.cond))}` : "",
               v3: shortDate(s, s.home.since),
               v4: year(s, s.home.since),
             })}
@@ -1030,7 +1030,7 @@ export function Market({ s }: { s: GameState }) {
                     ) : null}
                   </b>
                   <span className="small mute">
-                    {place(l.city)} · <Pill k={l.cond >= 75 ? "good" : l.cond < 50 ? "warn" : ""}>{condLabel(l.cond)}</Pill>{" "}
+                    {place(l.city)} · <Pill k={l.cond >= 75 ? "good" : l.cond < 50 ? "warn" : ""}>{tx(condLabel(l.cond))}</Pill>{" "}
                     {tr("· morale {{v0}}{{mor}} if you live there", { v0: mor >= 0 ? "+" : "", mor })}
                   </span>
                   {s.offices.length > 0 && (
@@ -1069,7 +1069,7 @@ export function Market({ s }: { s: GameState }) {
                         good: true,
                         tip: "What living there does to your morale",
                       },
-                      { l: "Condition", v: l.cond / 100, txt: condLabel(l.cond), good: true },
+                      { l: tr("Condition"), v: l.cond / 100, txt: tx(condLabel(l.cond)), good: true },
                       { l: "Size", v: scale(l.m2, 30, 200), txt: `${l.m2} m²`, good: true },
                     ]}
                   />
@@ -1262,7 +1262,7 @@ function Car({ s }: { s: GameState }) {
         <div className="stack" style={{ gap: 6, flex: 1 }}>
           <span className="eyebrow">{tr("Getting around")}</span>
           <b className="lfbig" style={{ fontSize: 28 }}>
-            {car ? `${car.brand} ${car.name}` : tr("Metro pass")}
+            {car ? `${car.brand} ${tx(car.name)}` : tr("Metro pass")}
           </b>
           <div className="row" style={{ gap: 24 }}>
             {car ? (
@@ -1293,7 +1293,7 @@ function Car({ s }: { s: GameState }) {
                 {c.brand} · {c.from}
               </span>
               <b>
-                {c.name}
+                {tx(c.name)}
                 {c.ev ? " ⚡" : ""}
               </b>
               <StatBars

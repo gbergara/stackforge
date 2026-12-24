@@ -1,6 +1,6 @@
 import { teamLabel } from "../../engine/teamNames";
 import { numLoc } from "../../engine/core";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, fmtN } from "../../engine";
@@ -56,7 +56,7 @@ function MonthBars({ r }: { r: QReport }) {
             <i style={{ height: `${(x.rev / hi) * 100}%`, background: "var(--good)" }} title={tr("Revenue {{v0}}", { v0: fmt$(x.rev) })} />
             <i style={{ height: `${(x.cost / hi) * 100}%`, background: "var(--bad)" }} title={tr("Costs {{v0}}", { v0: fmt$(x.cost) })} />
           </div>
-          <small>{x.l}</small>
+          <small>{tx(x.l)}</small>
           <small className={x.rev - x.cost >= 0 ? "good" : "bad"}>
             {x.rev - x.cost >= 0 ? "+" : "−"}
             {fmtK(Math.abs(x.rev - x.cost))}
@@ -243,7 +243,7 @@ export function AllHands({ s }: Props) {
           </div>
           {r.rounds.map((x) => (
             <div key={x.l} className="row between small">
-              <span className="mute">{x.l}</span>
+              <span className="mute">{tx(x.l)}</span>
               <span>{tr("{{v0}} from {{by}} at {{v2}} pre-money", { v0: fmt$(x.inv), by: x.by, v2: fmtK(x.pre) })}</span>
             </div>
           ))}
@@ -264,7 +264,7 @@ export function AllHands({ s }: Props) {
                   d: l.day,
                   t: (
                     <>
-                      <b>{l.name}</b>{" "}
+                      <b>{tx(l.name)}</b>{" "}
                       {l.what === "launched"
                         ? "launched"
                         : l.what === "beta"
@@ -316,7 +316,7 @@ export function AllHands({ s }: Props) {
           </div>
           {G.strategy && (
             <span className="small">
-              <b>{tr("Focus: {{strategy}}.", { strategy: G.strategy })}</b> <span className="mute">{G.why}</span>
+              <b>{tr("Focus: {{strategy}}.", { strategy: G.strategy })}</b> <span className="mute">{tx(G.why)}</span>
             </span>
           )}
           {G.goals.length ? (
@@ -324,7 +324,7 @@ export function AllHands({ s }: Props) {
               <div key={i} className="ahgoal">
                 <div className="row between small">
                   <span>
-                    <b>{g.title}</b>{" "}
+                    <b>{tx(g.title)}</b>{" "}
                     <span className="mute">
                       · {g.seat} · {g.who}
                     </span>
@@ -352,7 +352,7 @@ export function AllHands({ s }: Props) {
                   </span>
                   {g.steps[1] > 0 && <span>{tr("{{v0}}/{{v1}} steps", { v0: g.steps[0], v1: g.steps[1] })}</span>}
                 </div>
-                {g.note && <span className="small mute">{g.note}</span>}
+                {g.note && <span className="small mute">{tx(g.note)}</span>}
               </div>
             ))
           ) : (
@@ -382,7 +382,7 @@ export function AllHands({ s }: Props) {
                     </small>
                   </div>
                 </div>
-                <small className="mute">{n.scope}</small>
+                <small className="mute">{tx(n.scope)}</small>
                 {n.who ? (
                   <div className="ahquote">
                     {n.lines.map((l, i) => (
@@ -390,7 +390,7 @@ export function AllHands({ s }: Props) {
                     ))}
                   </div>
                 ) : (
-                  <small className="warn">{n.lack}</small>
+                  <small className="warn">{tx(n.lack)}</small>
                 )}
               </div>
             ))}
@@ -423,7 +423,7 @@ export function AllHands({ s }: Props) {
                         <span className="ahmedal">{MEDAL[i]}</span>
                         {p ? <Av p={p} plain /> : <Av p={{ name: x.name, founder: false }} plain />}
                         <span className="stack" style={{ gap: 0, textAlign: "left" }}>
-                          <b>{x.name}</b>
+                          <b>{tx(x.name)}</b>
                           <small
                             className="mute"
                             title={tr("Top {{v0}}% of the {{peers}} in their department by output per day", {
@@ -480,7 +480,7 @@ export function AllHands({ s }: Props) {
               .reverse()
               .map((x, i) => (
                 <button key={i} type="button" className="ahrow" onClick={() => openPerson(x.id)}>
-                  <b>{x.name}</b>
+                  <b>{tx(x.name)}</b>
                   <span className="mute">{x.to}</span>
                 </button>
               ))}
@@ -529,10 +529,10 @@ export function AllHands({ s }: Props) {
             return (
               <div key={e.k} className="ahev stack">
                 <div className="row between">
-                  <b>{e.l}</b>
+                  <b>{tx(e.l)}</b>
                   <Pill k="acc">+{e.lift}</Pill>
                 </div>
-                <span className="small mute">{e.what}</span>
+                <span className="small mute">{tx(e.what)}</span>
                 {e.team && (
                   <select value={team} onChange={(x) => setTeam(x.target.value)} aria-label={tr("Team")}>
                     {s.teams.map((t) => (

@@ -1,0 +1,40 @@
+<!-- [#146] Spanish sweep: loads each bot-played game from states.js in Spanish, opens every screen and tab, and fails on
+     any piece of text that is exactly an English text the Spanish file translates (an engine label shown without tr()).
+     Run: npm run e2e -->
+<!doctype html><body style="margin:0"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="f" src="../dist/index.html?fresh&debug#overview" style="width:1288px;height:900px;border:0"></iframe>
+<script>
+const f = document.getElementById("f"), out = document.getElementById("out"), found = new Map();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// short words are often the same in both languages or part of a name: only phrases of two words or more, or one long word
+const worth = (k) => /[a-z]/.test(k) && !/\{\{/.test(k) && (k.includes(" ") || k.length >= 9);
+f.onload = async () => {
+  const W = f.contentWindow, sf = W.__sf;
+  try {
+    sf.lang("es"); await wait(200);
+    const titles = new Set(sf.jobTitles()), EN = new Set(sf.translatedKeys("es").filter((k) => worth(k) && !titles.has(k)));
+    const scan = (where) => {
+      const root = W.document.getElementById("root"); if (!root) return;
+      const tw = W.document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const t = n.textContent.trim();
+        if (t && EN.has(t) && !n.parentElement.closest("[lang=en], .ascii, code")) if (!found.has(t)) found.set(t, where + " <" + n.parentElement.tagName.toLowerCase() + "." + (n.parentElement.className || "") + " in ." + (n.parentElement.parentElement?.className || "") + ">");
+      }
+      for (const el of root.querySelectorAll("[aria-label],[title]")) for (const a of ["aria-label", "title"]) { const t = el.getAttribute(a)?.trim(); if (t && EN.has(t) && !found.has(t)) found.set(t, where + " (" + a + ")"); }
+    };
+    let n = 0;
+    for (const json of window.STATES) {
+      n++; sf.load(json); await wait(150);
+      for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "industries", "engine"]) {
+        W.location.hash = "#" + sc; await wait(200); scan(sc);
+        const k = W.document.querySelectorAll('[role="tab"]').length;
+        for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); scan(`${sc} › ${tabs[i].textContent}`);
+          for (let j = 0; j < 8; j++) { const sub = W.document.querySelectorAll('[role="tab"]'); if (sub.length <= k || !sub[k + j]) break; sub[k + j].click(); await wait(100); scan(`${sc} › ${sub[k + j].textContent}`); } }
+      }
+      for (const p of sf.S().people.slice(0, 6)) { W.dispatchEvent(new W.CustomEvent("sf:person", { detail: p.id })); await wait(80); scan("person card"); W.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Escape" })); }
+      for (const t of ["offices", "countries", "employment", "gear", "perks", "lead", "subs", "paper"]) { W.sessionStorage.setItem("sf.deep.company", t); W.location.hash = "#overview"; await wait(60); W.location.hash = "#company"; await wait(150); scan("company " + t); }
+    }
+    out.textContent = "DONE " + n + " states (Spanish)\n" + (found.size ? [...found].map(([t, w]) => `ENGLISH on ${w}: ${t}`).join("\n") : "NO ERRORS");
+  } catch (e) { out.textContent = "HARNESS " + e.message + " " + (e.stack || "").split("\n")[1]; }
+};
+</script></body>

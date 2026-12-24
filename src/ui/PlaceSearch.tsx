@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { locale, perLang, tr } from "../i18n";
+import { locale, perLang, tr, tx } from "../i18n";
 import { CITIES } from "../engine/data/offices";
 import { CNAME } from "../engine/data/people";
 
@@ -107,7 +107,7 @@ export function PlaceSearch({ allowed, pick }: { allowed?: readonly string[]; pi
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => choose(m)}
             >
-              {m.label}
+              {tx(m.label)}
             </span>
           ))}
         </span>

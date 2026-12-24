@@ -22,7 +22,7 @@ import { isHoliday, onHoliday, holidayName } from "./holidays";
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, year } from "./core";
 import { banister, clamp, ewma } from "./models";
-import { BAND, CNAME, LV, LV_MIN, MG, TASK_W, TENURE, roleOf } from "./data/people";
+import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
 import { fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, lifeTick, outgoings } from "./life";
 import { TECH_K } from "./work";
@@ -118,6 +118,14 @@ export function mgrTitle(role: string, level: number): string {
   const t = T[d] ?? ["Manager", "Director"];
   return level >= 5 ? t[1] : t[0];
 }
+/** [#146] Job titles and role names stay in English (the maintainer's choice): the Spanish sweep skips them. */
+export const jobTitles = () => [
+  ...ROLES.map((r) => r.l),
+  ...["Engineering Manager", "CTO", "Head of Infrastructure", "QA Manager", "Head of Quality", "Design Manager", "Head of Design"],
+  ...["Head of Product", "Chief Product Officer", "Security Manager", "CISO", "Sales Manager", "VP of Sales", "Marketing Manager"],
+  ...["CMO", "Support Manager", "Head of Customer Success", "Finance Manager", "CFO", "People Manager", "Head of People"],
+  ...["Head of Legal", "General Counsel", "Manager", "Director", "Founder", "Founder & Chair", "CEO", "COO", "Chief Executive Officer"],
+];
 /** The title a job post advertises. */
 export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
   mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[lvl]} ${roleOf(role as never).l}`;

@@ -1,6 +1,6 @@
 import { investorInterest } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { Years } from "./Years";
 import { useDeepTab } from "../kit";
 import { kindLabels, outsideControl } from "../../engine/board";
@@ -45,7 +45,7 @@ function Books({ s, b, label }: { s: GameState; b: { rev: Record<string, number>
       <tbody key={a}>
         <tr data-fixed>
           <td>
-            <b>{a}</b>
+            <b>{tx(a)}</b>
           </td>
           <td className="r num">
             <b>{fmt$(items.reduce((x, i) => x + i[1], 0))}</b>
@@ -126,7 +126,7 @@ function LenderCard({ s, L }: { s: GameState; L: Lender }) {
     <div className="card stack">
       <div className="row between">
         <div>
-          <b>{L.n}</b>
+          <b>{tx(L.n)}</b>
           <div className="mute small">{L.kind}</div>
         </div>
         <Pill k={pending ? "info" : ok ? "good" : ""}>
@@ -136,7 +136,7 @@ function LenderCard({ s, L }: { s: GameState; L: Lender }) {
       <div className="reqs">
         {rq.map((r) => (
           <Pill key={r.label} k={r.ok ? "good" : "bad"}>
-            {r.ok ? "✓" : "✗"} {r.label}
+            {r.ok ? "✓" : "✗"} {tx(r.label)}
           </Pill>
         ))}
         {L.dscr && (
@@ -384,7 +384,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
               {adv.map((a, i) => (
                 <div key={i} className={"alert " + (a.level === "good" ? "tip" : a.level)}>
                   <div>
-                    <p style={{ margin: 0 }}>{a.text}</p>
+                    <p style={{ margin: 0 }}>{tx(a.text)}</p>
                   </div>
                 </div>
               ))}
@@ -403,7 +403,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
               <tbody>
                 {pj.rows.map((r, index) => (
                   <tr key={r.label}>
-                    <td data-sort={index}>{r.label}</td>
+                    <td data-sort={index}>{tx(r.label)}</td>
                     <td data-sort={r.rev} className="r num good">
                       {fmtK(r.rev)}
                     </td>
@@ -449,7 +449,7 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
                 <tbody>
                   {ue.map((u) => (
                     <tr key={u.p.id}>
-                      <td>{u.p.name}</td>
+                      <td>{tx(u.p.name)}</td>
                       <td data-sort={u.arpu} className="r num">
                         {fmt$(u.arpu)}
                       </td>
@@ -571,12 +571,12 @@ function FinanceBody({ s, go }: Props) {
           ["inv", tr("Invoices{{v0}}", { v0: s.receivables.length ? ` (${s.receivables.length})` : "" })],
           ["tx", tr("Transactions")],
           ["pay", tr("Payroll & taxes")],
-          ["eq", s.termSheet ? "Investors · term sheet!" : "Investors"],
+          ["eq", s.termSheet ? tr("Investors · term sheet!") : tr("Investors")],
           [
             "loans",
             tr("Loans & credit{{v0}}", { v0: s.loanApps.length ? tr(" ({{length}} pending)", { length: s.loanApps.length }) : "" }),
           ],
-          ["mkt", s.stock ? `Markets · ${s.stock.ticker}` : "Markets"],
+          ["mkt", s.stock ? tr("Markets · {{ticker}}", { ticker: s.stock.ticker }) : tr("Markets")],
         ]}
         cur={tab}
         set={setTab}
@@ -637,7 +637,7 @@ function FinanceBody({ s, go }: Props) {
                       {shortDate(s, t.day)}
                     </td>
                     <td>{t.cat.replace("|", " · ")}</td>
-                    <td className="mute small">{t.note}</td>
+                    <td className="mute small">{tx(t.note)}</td>
                     <td data-sort={t.amt} className={"r num " + (t.amt >= 0 ? "good" : "")}>
                       {t.amt >= 0 ? "+" : ""}
                       {fmt$(t.amt)}
@@ -772,7 +772,7 @@ function Invoices({ s }: { s: GameState }) {
                         : ""}
                     </div>
                   </td>
-                  <td className="small">{i.title}</td>
+                  <td className="small">{tx(i.title)}</td>
                   <td data-sort={i.amt} className="r num">
                     {fmt$(i.amt)}
                   </td>
@@ -953,9 +953,9 @@ function Investors({ s }: { s: GameState }) {
               return fa ? (
                 <div className={`alert ${fa.raise ? "good" : "tip"}`}>
                   <div>
-                    <b>{fa.title}</b>
+                    <b>{tx(fa.title)}</b>
                     <p className="small" style={{ margin: "2px 0 0" }}>
-                      {fa.text}
+                      {tx(fa.text)}
                     </p>
                   </div>
                 </div>
@@ -982,7 +982,7 @@ function Investors({ s }: { s: GameState }) {
                     return (
                       <div key={x.l}>
                         <div className="row between small">
-                          <b>{x.l}</b>
+                          <b>{tx(x.l)}</b>
                           <span className="num">
                             {v(x.now)} / {v(x.need)}{" "}
                             {f >= 1 ? <span className="good">✓</span> : <span className="mute">({Math.round(f * 100)}%)</span>}
@@ -1001,7 +1001,7 @@ function Investors({ s }: { s: GameState }) {
                       {tr("Why you can't pitch the {{l}} yet:", { l: r.l })}{" "}
                       {pr
                         .filter((x) => x.now < x.need)
-                        .map((x) => `${x.l} ${x.money ? fmtK(x.now) : x.now} of ${x.money ? fmtK(x.need) : x.need}`)
+                        .map((x) => `${tx(x.l)} ${x.money ? fmtK(x.now) : x.now} of ${x.money ? fmtK(x.need) : x.need}`)
                         .join(", ")}
                       .
                     </p>
@@ -1039,9 +1039,9 @@ function Investors({ s }: { s: GameState }) {
                   <div className="small" style={{ display: "grid", gap: 2 }}>
                     <span>
                       <span className="mute">{tr("Chance of a term sheet per pitch:")}</span>{" "}
-                      <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({od.why})</span>
+                      <b className="num">{Math.round(od.p * 100)}%</b> <span className="dim tiny">({tx(od.why)})</span>
                     </span>
-                    {od.hint && <span>{od.hint}</span>}
+                    {od.hint && <span>{tx(od.hint)}</span>}
                     {od.hint && miss > 0 && <span className="mute tiny">{tr("Angel rejections so far: {{miss}}", { miss })}</span>}
                     {!od.hint && miss > 0 && (
                       <span className="mute tiny">
@@ -1100,14 +1100,14 @@ function Investors({ s }: { s: GameState }) {
           <h3>{tr("Who owns the company")}</h3>
           <div style={{ display: "flex", height: 14, borderRadius: 7, overflow: "hidden" }}>
             {cap.map((c) => (
-              <div key={c.n} title={`${c.n}: ${c.pct.toFixed(1)}%`} style={{ width: `${c.pct}%`, background: c.color }} />
+              <div key={c.n} title={`${tx(c.n)}: ${c.pct.toFixed(1)}%`} style={{ width: `${c.pct}%`, background: c.color }} />
             ))}
           </div>
           {cap.map((c) => (
             <div key={c.n} className="row between small">
               <span>
                 <span style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: c.color, marginRight: 6 }} />
-                {c.n}
+                {tx(c.n)}
               </span>
               <span className="num">
                 {c.pct.toFixed(1)}%{val ? <span className="dim"> · {fmtK((val * c.pct) / 100)}</span> : null}
@@ -1121,7 +1121,7 @@ function Investors({ s }: { s: GameState }) {
             s.rounds!.map((x) => (
               <div key={x.k} className="row between small">
                 <span>
-                  <b>{x.l}</b>{" "}
+                  <b>{tx(x.l)}</b>{" "}
                   <span className="dim">
                     {shortDate(s, x.day)} {year(s, x.day)} · {x.by}
                   </span>
@@ -1206,7 +1206,7 @@ function Payroll({ s }: { s: GameState }) {
                       tr("Contractors abroad (remote)")
                     ) : (
                       <>
-                        <Flag cc={k} /> {countryOf(k).l}
+                        <Flag cc={k} /> {tx(countryOf(k).l)}
                       </>
                     )}
                   </td>
@@ -1334,7 +1334,7 @@ function Payroll({ s }: { s: GameState }) {
                 {opts.map((o) => (
                   <div key={o.ci.id} className="row between small">
                     <span>
-                      <Flag cc={o.ci.cc} /> {o.ci.l}
+                      <Flag cc={o.ci.cc} /> {tx(o.ci.l)}
                     </span>
                     <span className="num">
                       {fmt$(o.pay)} + {Math.round(o.ss * 100)}% = <b>{fmt$(o.tot)}</b>
@@ -1439,7 +1439,7 @@ function Balance({ s }: { s: GameState }) {
                 byP.length
                   ? byP
                       .slice(0, 3)
-                      .map((p) => `${p.name} ${fmtK(p.mrr)}`)
+                      .map((p) => `${tx(p.name)} ${fmtK(p.mrr)}`)
                       .join(" · ")
                   : tr("no paying users yet")
               }
@@ -1470,7 +1470,7 @@ function Balance({ s }: { s: GameState }) {
           {line("Cash in the bank", s.cash)}
           {recv > 0 && line("Invoices owed to you", recv)}
           {owned > 0 && line("Offices you own", owned, "market value")}
-          {gear > 0 && line("Equipment", gear, "after depreciation")}
+          {gear > 0 && line(tr("Equipment"), gear, tr("after depreciation"))}
           <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>
             <b>{tr("Total")}</b>
             <b className="num">{fmt$(A)}</b>
@@ -1551,7 +1551,7 @@ function Balance({ s }: { s: GameState }) {
                         .reduce((a, [, v]) => a + v, 0),
                     ),
                     c: C[i],
-                    name: k,
+                    name: tx(k),
                   }));
                 })()}
                 fmt={(v) => fmtK(v)}
@@ -1579,7 +1579,7 @@ function Balance({ s }: { s: GameState }) {
                         .reduce((a, [, v]) => a + v, 0),
                     ),
                     c: C[i],
-                    name: k,
+                    name: tx(k),
                   }));
                 })()}
                 fmt={(v) => fmtK(v)}
@@ -1632,8 +1632,8 @@ export function BoardCard({ s }: { s: GameState }) {
         <Pill k={b.conf >= 60 ? "good" : b.conf >= 40 ? "warn" : "bad"}>{tr("Confidence {{v0}}/100", { v0: b.conf })}</Pill>
       </div>
       {b.seats.map((x, i) => (
-        <div key={`${x.n}-${i}`} className="row between small">
-          <span>{x.n}</span>
+        <div key={`${tx(x.n)}-${i}`} className="row between small">
+          <span>{tx(x.n)}</span>
           <span className="mute">{x.firm ? `${K[x.k]} · ${x.firm}` : K[x.k]}</span>
         </div>
       ))}

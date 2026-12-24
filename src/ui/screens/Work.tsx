@@ -2,7 +2,7 @@ import { TRACK_SKILLS } from "../../engine/data/people";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
 import { dateLoc } from "../../engine/core";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 import { calDaysFor } from "../../engine/holidays";
 import { hqCountry } from "../../engine/ledger";
 import { ClientStats } from "./ClientStats";
@@ -75,7 +75,7 @@ function FlexLine({ s, client, type, big }: { s: GameState; client: string; type
   return (
     <span className="small mute" title={tr("How readily they move a deadline if you ask")}>
       {tr("Deadlines:")} <b className={k.f >= 0.45 ? "good" : k.f < 0.28 ? "bad" : "warn"}>{flexLabel(k.f)}</b>
-      {k.known ? "" : tr(" (typical for a {{type}}; you'll know after working with them)", { type })}
+      {k.known ? "" : tr(" (typical for a {{type}}; you'll know after working with them)", { type: tx(type) })}
     </span>
   );
 }
@@ -153,7 +153,7 @@ function CvPlace({ city, remote }: { city?: string; remote?: boolean }) {
   const c = cityById(city);
   return (
     <div className="tiny mute">
-      <Flag cc={c.cc} /> {c.l}, {tr(CNAME[c.cc] ?? c.cc)}
+      <Flag cc={c.cc} /> {tx(c.l)}, {tr(CNAME[c.cc] ?? c.cc)}
       {remote != null && ` · ${remote ? tr("remote") : tr("on site")}`}
     </div>
   );
@@ -183,7 +183,7 @@ export function CV({ s }: { s: GameState }) {
             {me.name === "You" ? tr("You") : me.name} · <Flag cc={me.cc} />{" "}
             {tr("Spain · {{v0}}", {
               v0: s.company
-                ? `${s.myRoles?.[s.myRoles.length - 1]?.title ?? "Founder"} of ${s.company.name}`
+                ? `${s.myRoles?.[s.myRoles.length - 1]?.title ?? "Founder"} of ${tx(s.company.name)}`
                 : s.employment
                   ? `${roleLabel(s.employment)} at ${s.employment.client}`
                   : tr("Available"),
@@ -201,7 +201,7 @@ export function CV({ s }: { s: GameState }) {
           {s.company && (
             <div className="cvjob">
               <div className="row between">
-                <b>{s.company.name}</b>
+                <b>{tx(s.company.name)}</b>
                 <span className="mute small num">{tr("{{v0}}–now", { v0: s.company.founded ?? "" })}</span>
               </div>
               {(s.myRoles?.length ? s.myRoles : [{ day: s.regDay ?? 0, title: tr("Founder") }])
@@ -209,7 +209,7 @@ export function CV({ s }: { s: GameState }) {
                 .reverse()
                 .map((r, k) => (
                   <div key={k} className="small">
-                    {r.title} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
+                    {tx(r.title)} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
                   </div>
                 ))}
               <CvPlace city={s.offices.find((o) => o.id === s.hq)?.city ?? homeCityOf(s)} />
@@ -232,13 +232,13 @@ export function CV({ s }: { s: GameState }) {
                   .reverse()
                   .map((r, k) => (
                     <div key={k} className="small">
-                      {r.title} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
+                      {tx(r.title)} <span className="dim">{tr("· from {{v0}}", { v0: my(r.day) })}</span>
                     </div>
                   ))}
                 <CvPlace city={j.city} remote={j.remote} />
                 <div className="dim tiny">
-                  {j.ctype}
-                  {j.why ? ` · ${j.why}` : ""}
+                  {tx(j.ctype)}
+                  {j.why ? ` · ${tx(j.why)}` : ""}
                 </div>
               </div>
             ))}
@@ -246,14 +246,12 @@ export function CV({ s }: { s: GameState }) {
             <div className="cvjob">
               <div className="row between">
                 <b>{tr("Freelance")}</b>
-                <span className="mute small num">
-                  {s.gigsDone} job{s.gigsDone === 1 ? "" : "s"}
-                </span>
+                <span className="mute small num">{s.gigsDone === 1 ? tr("1 job") : tr("{{count}} jobs", { count: s.gigsDone })}</span>
               </div>
               <div className="small">
                 {clients
                   .slice(0, 8)
-                  .map((c) => `${c.name} (${c.gigs})`)
+                  .map((c) => `${tx(c.name)} (${c.gigs})`)
                   .join(" · ")}
                 {clients.length > 8 ? tr(" and {{v0}} more", { v0: clients.length - 8 }) : ""}
               </div>
@@ -316,7 +314,7 @@ function Needs({ s, o }: { s: GameState; o: Offer }) {
     <div className="needs" role="group" aria-label={tr("What the job is made of")}>
       {rows.map((r) => (
         <div key={r.kind} className="need">
-          <span className="nk">{r.kind}</span>
+          <span className="nk">{tx(r.kind)}</span>
           <span className="num dim">{Math.round(r.share * 100)}%</span>
           {r.tech ? <span className="tchip">{r.tech}</span> : <span className="dim small">{tr("no special tools")}</span>}
           {r.tech && (
@@ -420,7 +418,7 @@ function AutoPilot({ s }: { s: GameState }) {
                   a.maxJobs === 0
                     ? tr(" (now {{v0}})", {
                         v0: clientTeams(s)
-                          .map((x) => `${x.name} ${jobLimit(s, x)}`)
+                          .map((x) => `${tx(x.name)} ${jobLimit(s, x)}`)
                           .join(", "),
                       })
                     : clientTeams(s).length > 1
@@ -477,7 +475,7 @@ function OfferList({ s, def }: { s: GameState; def: number }) {
           return (
             <button key={x.id} role="option" aria-selected={x.id === o?.id} className="mditem" onClick={() => setSel(x.id)}>
               <div className="row between" style={{ flexWrap: "nowrap" }}>
-                <b className="ell">{x.title}</b>
+                <b className="ell">{tx(x.title)}</b>
                 <span className="num">{fmt$(gigPayFor(s, x))}</span>
               </div>
               <div className="row between small mute" style={{ flexWrap: "nowrap" }}>
@@ -529,7 +527,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
       <div className="top2">
         <div>
           <div className="mute small">
-            {o.ctype} · {o.client}
+            {tx(o.ctype)} · {o.client}
             {o.kind === "project" && (
               <>
                 {" "}
@@ -543,14 +541,14 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
               </>
             )}
           </div>
-          <h3 style={{ marginTop: 4 }}>{o.title}</h3>
+          <h3 style={{ marginTop: 4 }}>{tx(o.title)}</h3>
         </div>
         <div className="price">
           <b>{fmt$(pay)}</b>
           <span className="mute small num">{fmt$(pay / o.d)}/person-day</span>
         </div>
       </div>
-      <p className="mute small">{o.desc}</p>
+      <p className="mute small">{tx(o.desc)}</p>
       <Traits s={s} name={o.client} />
       <div className="reqs">
         <Pill k={bar.ok ? "good" : "bad"}>{tr("Skill {{need}}+", { need: o.need })}</Pill>
@@ -826,8 +824,8 @@ export function MyJob({ s }: { s: GameState }) {
                     return n.top
                       ? "top of the ladder."
                       : Math.round(n.have) >= n.need
-                        ? `your ${n.skill} ${Math.round(n.have)} already meets the ${n.title} bar.`
-                        : `${n.title} needs ${n.skill} ${n.need} (you: ${Math.round(n.have)}).`;
+                        ? `your ${n.skill} ${Math.round(n.have)} already meets the ${tx(n.title)} bar.`
+                        : `${tx(n.title)} needs ${n.skill} ${n.need} (you: ${Math.round(n.have)}).`;
                   })(),
                 })}
               </p>
@@ -931,8 +929,8 @@ export function JobsForYou({ s }: { s: GameState }) {
                     <b>{o.company}</b> <WorkPlace s={s} remote={o.remote} city={o.city} />
                     <div className="dim tiny">
                       {tr("{{v0}}{{ctype}} · closes in {{v3}}d", {
-                        v0: o.city && o.city !== homeCityOf(s) ? `${flag(cityById(o.city).cc)} ${cityById(o.city).l} · ` : "",
-                        ctype: o.ctype,
+                        v0: o.city && o.city !== homeCityOf(s) ? `${flag(cityById(o.city).cc)} ${tx(cityById(o.city).l)} · ` : "",
+                        ctype: tx(o.ctype),
                         v3: o.expires - s.day,
                       })}
                     </div>
@@ -1105,7 +1103,7 @@ export function Work({ s }: Props) {
                 <div key={c.id} className="card">
                   <div className="row between">
                     <div>
-                      <h3>{c.title}</h3>
+                      <h3>{tx(c.title)}</h3>
                       <p className="mute small">
                         {c.client} · {fmt$(c.pay)} · {team ? teamLabel(team) : <span className="warn">{tr("no team on it")}</span>}
                       </p>
@@ -1225,9 +1223,9 @@ export function Work({ s }: Props) {
                   .map((c) => (
                     <tr key={c.name}>
                       <td>
-                        <b>{c.name}</b>
+                        <b>{tx(c.name)}</b>
                         <div className="dim tiny">
-                          {c.type}
+                          {tx(c.type)}
                           {c.latePay ? tr(" · paid late {{latePay}}×", { latePay: c.latePay }) : ""}
                         </div>
                       </td>
@@ -1273,7 +1271,7 @@ export function Work({ s }: Props) {
                   <tr key={r.id}>
                     <td>
                       {r.client}
-                      <div className="dim tiny">{r.title}</div>
+                      <div className="dim tiny">{tx(r.title)}</div>
                     </td>
                     <td data-sort={r.amt} className="r num">
                       {fmt$(r.amt)}

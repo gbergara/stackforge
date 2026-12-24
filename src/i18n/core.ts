@@ -60,6 +60,13 @@ export function setLang(l: Lang) {
   if (typeof document !== "undefined") document.documentElement.lang = l;
 }
 export const lang = () => i18next.language as Lang;
+/** [#146] Show a text kept in English by the engine (a table's label or note) in the player's language; nothing stays nothing. */
+export const tx = <T extends string | null | undefined>(v: T): T => (v ? (tr(v) as T) : v);
+/** [#146] For the Spanish sweep (e2e/es.html): the English texts this language translates differently. */
+export const translatedKeys = (l: Lang) =>
+  Object.entries((i18next.getResourceBundle(l, "translation") ?? {}) as Record<string, unknown>)
+    .filter(([k, v]) => typeof v === "string" && v !== k)
+    .map(([k]) => k);
 /** Translate outside React (re-rendered by the component that calls useLang). */
 export const t = (k: string, o?: Record<string, unknown>) => i18next.t(k, o) as string;
 /** [M139] Translated text remembers its English original, so code that sorts messages by their English wording

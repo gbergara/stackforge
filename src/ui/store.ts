@@ -1,5 +1,6 @@
 import { dateLoc } from "../engine/core";
-import { tr, perLang } from "../i18n";
+import { tr, perLang, setLang, translatedKeys } from "../i18n";
+import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbAll, dbDelete, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
 import { useSyncExternalStore } from "react";
@@ -615,6 +616,9 @@ export function boot(onReady: () => void) {
           save: () => save(AUTO),
           latest: latestSave,
           raw: () => localStorage.getItem(AUTO),
+          lang: setLang,
+          translatedKeys,
+          jobTitles,
         },
       });
     requestAnimationFrame(loop);

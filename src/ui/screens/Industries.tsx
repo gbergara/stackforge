@@ -4,7 +4,7 @@
 import type { GameState } from "../../engine";
 import { year } from "../../engine/core";
 import { type IndRow, industryRows, type RuleState } from "../../engine/industryMap";
-import { tr } from "../../i18n/core";
+import { tr, tx } from "../../i18n/core";
 import { Bar, openDeep, Pill, useDeepTab } from "../kit";
 
 type SortKey = "l" | "share" | "value" | "market" | "now";
@@ -188,7 +188,7 @@ function IndDetail({ r, y }: { r: IndRow; y: number }) {
             {r.mine.map((p) => (
               <li key={p.id}>
                 <button type="button" className="alink" onClick={() => openDeep("products", {}, p.id)}>
-                  {p.name}
+                  {tx(p.name)}
                 </button>{" "}
                 {p.blocked.length ? (
                   <Pill k="bad">{tr("Can't sell yet: needs {{v0}}", { v0: p.blocked.map((f) => tr(f)).join(", ") })}</Pill>

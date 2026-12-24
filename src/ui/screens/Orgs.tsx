@@ -1,7 +1,7 @@
 import { SKILL_BAR, skillsOf } from "../skills";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
-import { tr, perLang } from "../../i18n";
+import { tr, perLang, tx } from "../../i18n";
 import { openDeep } from "../kit";
 // [M120] Organizations: teams grouped by duty; each splits its work among its teams automatically.
 import type { Duty, GameState } from "../../engine";
@@ -64,7 +64,7 @@ export function Orgs({ s }: { s: GameState }) {
           <div key={o.id} className="gitem stack" style={{ gap: 6 }}>
             <div className="row between">
               <b>
-                {o.name} <span className="mute small">· {DUTY_L[o.duty]}</span>
+                {tx(o.name)} <span className="mute small">· {DUTY_L[o.duty]}</span>
               </b>
               <div className="row" style={{ gap: 6 }}>
                 {o.duty !== "clients" && (
@@ -92,7 +92,7 @@ export function Orgs({ s }: { s: GameState }) {
                   <option value="">{dirs.length ? tr("No director") : tr("No director (needs a level-4 manager)")}</option>
                   {dirs.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {titleOf(p)}
+                      {tx(p.name)} · {titleOf(p)}
                     </option>
                   ))}
                 </select>
@@ -146,7 +146,7 @@ export function Orgs({ s }: { s: GameState }) {
                         })
                       }
                     />
-                    {p.name}
+                    {tx(p.name)}
                   </label>
                 ))}
               </div>
@@ -227,7 +227,7 @@ export function Orgs({ s }: { s: GameState }) {
           <span className="mute">{tr("New organization:")}</span>
           {ORG_PRESETS.filter(([d]) => !orgs.some((o) => o.duty === d)).map(([d, l]) => (
             <button key={d} className="btn sm ghost" onClick={() => dispatch({ t: "newOrg", duty: d })}>
-              {l}
+              {tx(l)}
             </button>
           ))}
         </div>
@@ -421,7 +421,7 @@ export function OrgChart({ s }: { s: GameState }) {
             <div className="row" style={{ gap: 8 }}>
               {d && <Av p={d} />}
               <div>
-                <b>{o.name}</b>
+                <b>{tx(o.name)}</b>
                 <div className="tiny mute">
                   {tr("{{v0}} · {{ppl}} people", { v0: d ? tr("Director: {{name}}", { name: d.name }) : tr("No director"), ppl })}
                 </div>
@@ -653,7 +653,11 @@ export function LeadSuggestions({ s }: { s: GameState }) {
               {" "}
               · {x.by ? `${x.by.name.split(" ")[0]} suggests: ` : tr("Suggestion: ")}
               {x.pick
-                ? tr("{{name}} (leadership {{v1}}, {{v2}})", { name: x.pick.name, v1: Math.round(x.pick.lead ?? 0), v2: titleOf(x.pick) })
+                ? tr("{{name}} (leadership {{v1}}, {{v2}})", {
+                    name: x.pick.name,
+                    v1: Math.round(x.pick.lead ?? 0),
+                    v2: titleOf(x.pick),
+                  })
                 : x.near
                   ? tr("nobody is ready; closest is {{name}} (leadership {{v1}} of {{need}} needed{{v3}}). Hire a lead.", {
                       name: x.near.name,

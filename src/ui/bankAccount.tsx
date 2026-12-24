@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { GameState } from "../engine";
 import { fmt$, shortDate } from "../engine";
 import { dateLoc, dateOf } from "../engine/core";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { bankFee, myBank, odRate } from "../engine/banks";
 import { BANK_COLOR } from "../engine/data/banks";
 import { accountNumber } from "../engine/bankAccount";
@@ -43,9 +43,9 @@ export function BankHead({ s }: { s: GameState }) {
       <div className="row" style={{ gap: 10 }}>
         <BankMark b={b} big />
         <div className="stack" style={{ gap: 0 }}>
-          <b>{b.n}</b>
+          <b>{tx(b.n)}</b>
           <span className="tiny mute">
-            {me.name} · {no.label === "IBAN" ? "IBAN" : tr("Account")} <span className="num">{no.value}</span>
+            {tx(me.name)} · {no.label === "IBAN" ? "IBAN" : tr("Account")} <span className="num">{no.value}</span>
           </span>
         </div>
       </div>
@@ -80,7 +80,7 @@ export function BankProducts({ s }: { s: GameState }) {
       {rows.map((r) => (
         <div key={r.l} className="row between small">
           <span className="stack" style={{ gap: 0 }}>
-            <b>{r.l}</b>
+            <b>{tx(r.l)}</b>
             <span className="tiny mute">{r.sub}</span>
           </span>
           <span className={"num" + (r.bad ? " bad" : "")}>{r.v}</span>
@@ -348,7 +348,7 @@ export function Statement({ s }: { s: GameState }) {
                     <tr key={i}>
                       <td className="num tiny">{shortDate(s, r.e.day)}</td>
                       <td>
-                        {r.text} {r.e.dd ? <Pill>{tr("monthly")}</Pill> : null}
+                        {tx(r.text)} {r.e.dd ? <Pill>{tr("monthly")}</Pill> : null}
                       </td>
                       <td className={"r num " + (r.e.amt >= 0 ? "good" : "")}>{sg(r.e.amt)}</td>
                       <td className={"r num" + (r.bal != null && r.bal <= -0.5 ? " bad" : "")}>

@@ -1,6 +1,6 @@
 import { Hints } from "./kit";
 import { displayFeed } from "../engine/feedText";
-import { tr, perLang } from "../i18n";
+import { tr, perLang, tx } from "../i18n";
 import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
 import { afterChoice } from "./links";
@@ -83,7 +83,7 @@ function LangPicker() {
     <span className="langpick" role="group" aria-label={t("Language")}>
       {LANGS.map((l) => (
         <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}>
-          <span aria-hidden="true">{l.flag}</span> {l.name}
+          <span aria-hidden="true">{l.flag}</span> {tx(l.name)}
         </button>
       ))}
     </span>
@@ -375,8 +375,8 @@ export function EventPop({ s }: { s: GameState }) {
           {t("Later")}
         </button>
       </div>
-      <b>{f.title}</b>
-      <p style={{ whiteSpace: "pre-line" }}>{f.text}</p>
+      <b>{tx(f.title)}</b>
+      <p style={{ whiteSpace: "pre-line" }}>{tx(f.text)}</p>
       <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
         <WhoLinks s={s} f={f} />
         <GoLink s={s} f={f} />
@@ -392,7 +392,7 @@ export function EventPop({ s }: { s: GameState }) {
               if (nx) openDeep(nx.go, nx.tabs);
             }}
           >
-            {c.label}
+            {tx(c.label)}
           </button>
         ))}
       </div>
@@ -460,7 +460,7 @@ function RepModal({ s, close }: { s: GameState; close: () => void }) {
             .map((e, i) => (
               <div key={i} className="row between small">
                 <span>
-                  <span className="dim num">{shortDate(s, e.day)}</span> {e.why}
+                  <span className="dim num">{shortDate(s, e.day)}</span> {tx(e.why)}
                 </span>
                 <span className={"num " + (e.d >= 0 ? "good" : "bad")}>
                   {e.d >= 0 ? "+" : ""}
@@ -553,8 +553,8 @@ function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: st
               onMouseEnter={() => setI(k)}
               onClick={() => run(c)}
             >
-              <span>{c.l}</span>
-              <span className="dim small">{c.hint}</span>
+              <span>{tx(c.l)}</span>
+              <span className="dim small">{tx(c.hint)}</span>
             </li>
           ))}
           {!list.length && <li className="mute">{t("Nothing matches.")}</li>}
@@ -671,7 +671,7 @@ function BrowserSaves({ close }: { close: () => void }) {
                 onClick={async () => {
                   if (await loadSlot(r.k)) close();
                 }}
-                aria-label={`${t("Load")} ${r.l}`}
+                aria-label={`${t("Load")} ${tx(r.l)}`}
               >
                 {t("Load")}
               </button>
@@ -687,7 +687,7 @@ function BrowserSaves({ close }: { close: () => void }) {
                     } else setDel(r.k);
                   }}
                   onBlur={() => setDel((x) => (x === r.k ? "" : x))}
-                  aria-label={del === r.k ? t("Click again to delete {{n}} for good", { n: r.l }) : `${t("Delete")} ${r.l}`}
+                  aria-label={del === r.k ? t("Click again to delete {{n}} for good", { n: r.l }) : `${t("Delete")} ${tx(r.l)}`}
                 >
                   {del === r.k ? t("Sure? Delete") : t("Delete")}
                 </button>
@@ -1072,7 +1072,7 @@ export function App() {
       <HiredHost s={s} />
       {tst && (
         <div className="toast" role="status" key={tst.id}>
-          {tst.text}
+          {tx(tst.text)}
         </div>
       )}
     </div>

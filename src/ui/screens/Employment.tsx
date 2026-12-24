@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 // [M123] Company → Employment: where you're a legal employer, how each person is engaged, the risks, and EOR providers.
 import { useState } from "react";
 import { DiiaCard } from "../diiaCard";
@@ -119,7 +119,7 @@ export function Employment({ s }: { s: GameState }) {
       <div className="grid g4" style={{ gap: 10 }}>
         {(Object.keys(by) as Eng[]).map((k) => (
           <div key={k} className="card stack" style={{ gap: 2 }}>
-            <span className="eyebrow">{ENG_L[k]}</span>
+            <span className="eyebrow">{tx(ENG_L[k])}</span>
             <b className="num" style={{ fontSize: 22 }}>
               {by[k]}
             </b>
@@ -320,14 +320,14 @@ export function Employment({ s }: { s: GameState }) {
               n = eorHeads(s, pv.id),
               cov = CITIES.length ? [...new Set(CITIES.map((c) => c.cc))].filter((c) => covers(s, pv, c)).length : 0;
             return (
-              <div key={pv.id} className={"eorrow" + (on ? "" : " faded")} title={pv.note}>
+              <div key={pv.id} className={"eorrow" + (on ? "" : " faded")} title={tx(pv.note)}>
                 <span className="eorlogo" style={{ background: pv.color, color: inkOn(pv.color) }}>
                   {pv.tag}
                 </span>
                 <div className="stack" style={{ gap: 1, flex: 1, minWidth: 0 }}>
                   <div className="row between" style={{ gap: 6 }}>
                     <span>
-                      <b>{pv.name}</b> <span className="tiny mute">{pv.note.split(". ")[0].replace(/\.$/, "")}</span>
+                      <b>{tx(pv.name)}</b> <span className="tiny mute">{pv.note.split(". ")[0].replace(/\.$/, "")}</span>
                     </span>
                     {on ? (
                       acc ? (
@@ -442,7 +442,7 @@ export function Employment({ s }: { s: GameState }) {
                 return (
                   <tr key={p.id}>
                     <td>
-                      <b>{p.name}</b>
+                      <b>{tx(p.name)}</b>
                     </td>
                     <td className="nowrap">
                       {flag(p.cc)} {nm(p.cc)}
@@ -452,7 +452,7 @@ export function Employment({ s }: { s: GameState }) {
                       {p.mode !== "remote" ? ` · ${nm(wc)}` : ""}
                     </td>
                     <td>
-                      <Pill k={ENG_K[e]}>{ENG_L[e]}</Pill>
+                      <Pill k={ENG_K[e]}>{tx(ENG_L[e])}</Pill>
                       {e === "eor" && <span className="tiny mute"> {providerById(p.eor)?.name}</span>}
                       {e === "freelance" && p.until != null && (
                         <span className={"tiny " + (p.until - s.day < 31 ? "warn" : "mute")}>

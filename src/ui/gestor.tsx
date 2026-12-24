@@ -1,6 +1,6 @@
 import { SortableTable } from "./SortableTable";
 // [M147] Choose who files your tax returns: an outside accountant per job, or you.
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 import type { GameState } from "../engine";
 import { fmt$ } from "../engine";
 import { diyDays, diyErr, firmsNow, gestFee, myGestor } from "../engine/gestoria";
@@ -22,7 +22,7 @@ export function GestorPicker({ s }: { s: GameState }) {
       <p className="small mute">
         {tr(
           "{{ret}}: {{n}} a year to {{office}}, plus a yearly return. Doing it yourself takes about {{d}} working days each time ({{y}} for the yearly one).",
-          { n: f.per.length, ret: f.ret, office: f.office, d: diyDays(s, "p"), y: diyDays(s, "y") },
+          { n: f.per.length, ret: tx(f.ret), office: tx(f.office), d: diyDays(s, "p"), y: diyDays(s, "y") },
         )}
       </p>
       <div className="card pad0 scroll">
@@ -65,9 +65,9 @@ export function GestorPicker({ s }: { s: GameState }) {
             {firmsNow(s).map((g) => (
               <tr key={g.key} aria-current={cur?.key === g.key ? "true" : undefined}>
                 <td>
-                  <b>{g.n}</b>
+                  <b>{tx(g.n)}</b>
                   <br />
-                  <span className="tiny mute">{g.note}</span>
+                  <span className="tiny mute">{tx(g.note)}</span>
                 </td>
                 <td className="r num">{fmt$(gestFee(s, g, "p"))}</td>
                 <td className="r num">{fmt$(gestFee(s, g, "y"))}</td>

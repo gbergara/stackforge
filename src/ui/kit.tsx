@@ -1,4 +1,4 @@
-import { tr } from "../i18n";
+import { tr, tx } from "../i18n";
 import { linkOf } from "./links";
 import { peopleIn } from "../engine/core";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
@@ -337,7 +337,7 @@ export function Chart({
                 </text>
                 {vals.map((o, k) => (
                   <text key={o.q.name} x={bx + 8} y={T + 30 + k * 16} fontSize="11" fill={o.q.c} fontFamily="var(--fm)">
-                    {o.q.name}: {fmt(o.v)}
+                    {tx(o.q.name)}: {fmt(o.v)}
                   </text>
                 ))}
               </g>
@@ -359,7 +359,7 @@ export function Chart({
           {series.map((s) => (
             <span key={s.name}>
               <i style={{ background: s.c }} />
-              {s.name}
+              {tx(s.name)}
             </span>
           ))}
         </div>
@@ -475,7 +475,7 @@ export function GoLink({ s, f }: { s: GameState; f: import("../engine").FeedItem
   if (!l) return null;
   return (
     <button className="btn sm" onClick={() => openDeep(l.go, l.tabs, l.prod)}>
-      {l.l} ›
+      {tx(l.l)} ›
     </button>
   );
 }

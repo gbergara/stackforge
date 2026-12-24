@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 // Client work → Stats: what client work has earned, how many jobs, how reliably, for whom, by year and month.
 import { useState } from "react";
 import { fmt$, fmtK, year, type GameState } from "../../engine";
@@ -224,9 +224,9 @@ export function ClientStats({ s }: { s: GameState }) {
               {top.map((c) => (
                 <tr key={c.name}>
                   <td>
-                    {c.name}
+                    {tx(c.name)}
                     {c.big ? <span className="dim tiny"> {tr("· big")}</span> : ""}
-                    <div className="dim tiny">{c.type}</div>
+                    <div className="dim tiny">{tx(c.type)}</div>
                   </td>
                   <td className="r num">{c.gigs}</td>
                   <td className="r num">{fmt$(Math.round(c.paid))}</td>
@@ -290,7 +290,7 @@ export function ClientStats({ s }: { s: GameState }) {
                         {mkey(s, h.day)}
                       </td>
                       <td>
-                        {h.title}
+                        {tx(h.title)}
                         <div className="dim tiny">
                           {h.client}
                           {h.team ? ` · ${h.team}` : ""}

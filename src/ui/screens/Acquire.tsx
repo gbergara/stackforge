@@ -1,5 +1,5 @@
 import { SortableTable } from "../SortableTable";
-import { tr } from "../../i18n";
+import { tr, tx } from "../../i18n";
 // [M114] Buying companies: the deal market, due diligence, and the companies you own.
 import { dispatch } from "../store";
 import { fmt$, shortDate, type GameState } from "../../engine";
@@ -103,7 +103,7 @@ export function Acquire({ s }: { s: GameState }) {
               <div key={d.id} className="gitem" style={{ display: "grid", gap: 6 }}>
                 <div className="row between">
                   <b>
-                    {d.cc && <Flag cc={d.cc} />} {d.name}
+                    {d.cc && <Flag cc={d.cc} />} {tx(d.name)}
                   </b>
                   {d.firm ? (
                     <Pill k="info">{tr("ranked firm")}</Pill>
@@ -112,7 +112,7 @@ export function Acquire({ s }: { s: GameState }) {
                   )}
                 </div>
                 <div className="small mute">
-                  {d.what}
+                  {tx(d.what)}
                   {d.city ? ` · ${d.city}` : ""}
                 </div>
                 <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
@@ -238,7 +238,7 @@ function AcquiredStaff({ s }: { s: GameState }) {
             <tr key={p.id}>
               <td>
                 <button className="linkbtn" onClick={() => openPerson(p.id)}>
-                  <b>{p.name}</b>
+                  <b>{tx(p.name)}</b>
                 </button>
                 <div className="tiny mute">{titleOf(p)}</div>
               </td>
@@ -345,7 +345,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
                   <tr key={x.id}>
                     <td>
                       <b>
-                        {x.cc && <Flag cc={x.cc} />} {x.name}
+                        {x.cc && <Flag cc={x.cc} />} {tx(x.name)}
                       </b>
                       <div className="tiny mute">
                         {tr("{{what}} · since {{v1}}{{v2}}", {
