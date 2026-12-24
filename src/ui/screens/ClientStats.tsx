@@ -117,9 +117,17 @@ export function ClientStats({ s }: { s: GameState }) {
           sub={perDay ? tr("{{v0}} a person-day", { v0: fmt$(Math.round(perDay)) }) : tr("per job")}
         />
         <Kpi
-          l={tr("Clients")}
+          l={tr("Clients with a job delivered")}
           v={String(done.length)}
-          sub={tr("{{repeat}} came back ({{v1}})", { repeat, v1: pct(repeat, done.length) })}
+          sub={
+            cl.length > done.length
+              ? tr("{{repeat}} came back ({{v1}}) · {{n}} more only had a job cancelled", {
+                  repeat,
+                  v1: pct(repeat, done.length),
+                  n: cl.length - done.length,
+                })
+              : tr("{{repeat}} came back ({{v1}})", { repeat, v1: pct(repeat, done.length) })
+          }
         />
       </div>
       {ms.length > 1 && (

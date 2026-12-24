@@ -6191,5 +6191,7 @@
  "Cancelled: {{title}}": "Cancelado: {{title}}",
  "{{client}} cancelled: {{title}}": "{{client}} lo ha cancelado: {{title}}",
  "Nobody looks after {{name}}": "Nadie se ocupa de {{name}}",
- "No team with people in it works on {{name}}: bugs and support tickets wait. Give it a team on Team → Teams, or sell or shut it down.": "Ningún equipo con gente trabaja en {{name}}: los errores y las consultas de soporte esperan. Asígnale un equipo en Equipo → Equipos, o véndelo o ciérralo."
+ "No team with people in it works on {{name}}: bugs and support tickets wait. Give it a team on Team → Teams, or sell or shut it down.": "Ningún equipo con gente trabaja en {{name}}: los errores y las consultas de soporte esperan. Asígnale un equipo en Equipo → Equipos, o véndelo o ciérralo.",
+ "Clients with a job delivered": "Clientes con un trabajo entregado",
+ "{{repeat}} came back ({{v1}}) · {{n}} more only had a job cancelled": "{{repeat}} repitieron ({{v1}}) · otros {{n}} solo tuvieron un trabajo cancelado"
 }
