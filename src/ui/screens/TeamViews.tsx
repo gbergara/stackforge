@@ -153,7 +153,7 @@ export function PeopleList({ s }: { s: GameState }) {
           })}
         </div>
         <span className="dim small" style={{ marginLeft: "auto" }}>
-          {list.length} of {s.people.length}
+          {tr("{{v0}} of {{v1}}", { v0: list.length, v1: s.people.length })}
         </span>
       </div>
       {sel.length > 0 && (

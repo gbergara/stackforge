@@ -1289,7 +1289,7 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
           </div>
           {rest.map((x) => (
             <div key={x.k} className="row small" style={{ gap: 8 }} title={x.tip}>
-              <span style={{ width: 150, flex: "none" }}>{x.k}</span>
+              <span style={{ width: 150, flex: "none" }}>{tr(x.k)}</span>
               <div style={{ flex: 1, position: "relative", height: 12 }}>
                 <i
                   style={{
@@ -1317,10 +1317,15 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
           </div>
           {Math.abs(recent) >= 2 && (
             <span className="tiny mute">
-              {tr("Now {{v0}} that, from recent events ({{v1}}); it drifts back by about 1% of the gap a day.", {
-                v0: recent > 0 ? `${Math.round(recent)} above` : `${Math.round(-recent)} below`,
-                v1: recent > 0 ? tr("a raise, promotion, course or holiday") : tr("a refusal, a turned-down request or a colleague let go"),
-              })}
+              {recent > 0
+                ? tr(
+                    "Now {{v0}} above that, from recent events (a raise, promotion, course or holiday); it drifts back by about 1% of the gap a day.",
+                    { v0: Math.round(recent) },
+                  )
+                : tr(
+                    "Now {{v0}} below that, from recent events (a refusal, a turned-down request or a colleague let go); it drifts back by about 1% of the gap a day.",
+                    { v0: Math.round(-recent) },
+                  )}
             </span>
           )}
         </div>

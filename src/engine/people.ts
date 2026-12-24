@@ -407,7 +407,7 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
   const out: { k: string; v: number; tip: string }[] = [];
   // tips are only built for the UI: the daily tick asks for the sum alone (300 people × every day adds up)
   const add = (k: string, v: number, tip: string | (() => string)) => {
-    if (Math.abs(v) >= 0.05) out.push({ k, v, tip: !tips ? "" : typeof tip === "function" ? tip() : tip });
+    if (Math.abs(v) >= 0.05) out.push({ k, v, tip: !tips ? "" : typeof tip === "function" ? tip() : tr(tip) });
   };
   const lay = officeMorale(s, p.id),
     tired = 0.6 * Math.max(0, p.fatigue - 50),
@@ -420,10 +420,11 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
     add("Base", 70, "Anyone at a decent job");
     const mk = localMarket(s, p),
       gap = p.salary / Math.max(1, mk) - 1;
-    add(
-      "Pay vs market",
-      40 * gap,
-      () => `${fmt$(p.salary)} vs ${fmt$(mk)} for their level where they work: each 10% over or under moves morale by 4`,
+    add("Pay vs market", 40 * gap, () =>
+      tr("{{v0}} vs {{v1}} for their level where they work: each 10% over or under moves morale by 4", {
+        v0: fmt$(p.salary),
+        v1: fmt$(mk),
+      }),
     );
     // [M85] pay expectations: after 18 months without a raise or promotion, each further 6 months costs 2 (max −8);
     // less if they're already paid above the market (Adams 1963, equity theory)
@@ -434,10 +435,8 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
     );
     const stale = (s.day - lastPay) / 30.4;
     if (stale > 18)
-      add(
-        "No raise in a while",
-        -Math.min(8, 2 * Math.ceil((stale - 18) / 6)) * (gap > 0.1 ? 0.5 : 1),
-        `Last raise or promotion ${Math.round(stale)} months ago. A yearly review keeps this away.`,
+      add("No raise in a while", -Math.min(8, 2 * Math.ceil((stale - 18) / 6)) * (gap > 0.1 ? 0.5 : 1), () =>
+        tr("Last raise or promotion {{v0}} months ago. A yearly review keeps this away.", { v0: Math.round(stale) }),
       );
     const t = teamOf(s, p.id);
     let best = 0;
@@ -447,7 +446,7 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
     }
     add("A good lead", best ? 2 + 6 * (best / 100) : 0, "Someone on their team leads it; better leadership, more");
     const wait = p.readySince != null ? s.day - p.readySince : 0;
-    if (wait > 30) add("Waiting for a promotion", -20, `Ready for ${nextTitle(p)} for ${wait} days`);
+    if (wait > 30) add("Waiting for a promotion", -20, () => tr("Ready for {{v0}} for {{v1}} days", { v0: nextTitle(p), v1: wait }));
     const idle = p.activities.every((a) => !a.target || a.target.kind === "lead") && p.hours > 0 && leadShare(p) < 0.9;
     if (idle) add("Nothing to do", -12, "Their team isn't pointed at any work they can do");
   }
@@ -458,13 +457,13 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
   );
   add("Equipment", gearMorale(s, p), "A fast computer, good chair and desk, a second screen");
   add("Perks", perkMorale(s), "Company perks: best one of each kind");
-  add("Fatigue", -tired, `Fatigue ${Math.round(p.fatigue)}: every point over 50 costs 0.6`);
+  add("Fatigue", -tired, () => tr("Fatigue {{v0}}: every point over 50 costs 0.6", { v0: Math.round(p.fatigue) }));
   add("Holidays", hol, "On holiday, or recently back");
   if (!p.founder)
-    add(
-      "Wages paid late",
-      lateWagesMorale(s),
-      `The company closed ${s.insolv?.late ?? 0} month${(s.insolv?.late ?? 0) === 1 ? "" : "s"} in a row below zero: salaries went out late and in part`,
+    add("Wages paid late", lateWagesMorale(s), () =>
+      tr("The company closed {{count}} months in a row below zero: salaries went out late and in part", {
+        count: s.insolv?.late ?? 0,
+      }),
     );
   if (!p.founder)
     add(
@@ -985,15 +984,48 @@ export function logCareer(s: GameState, p: Person, k: CareerEv["k"], t: string, 
 
 /** Market pay for this person's level (or another), where they work, on a day ([M79] job market). */
 export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day) => marketRole(s, payWhere(s, p), p.role, lvl, day);
+/** The morale factors' names (kept English in the state; shown with tr(k)), listed so the language files get them. */
+export const moraleLabels = () => [
+  tr("Base"),
+  tr("Your income and life"),
+  tr("A day job on the side"),
+  tr("A good lead"),
+  tr("Equipment"),
+  tr("Fatigue"),
+  tr("Holidays"),
+  tr("Nothing to do"),
+  tr("Perks"),
+  tr("Waiting for a promotion"),
+  tr("Pay vs market"),
+  tr("No raise in a while"),
+  tr("Office"),
+  tr("Office (remote: none)"),
+  tr("Wages paid late"),
+  tr("Recognition"),
+  tr("Events"),
+  // the tips
+  tr("Your own company: you start motivated"),
+  tr("What you take home against living costs, your home and your car"),
+  tr("Working for someone else as well"),
+  tr("Anyone at a decent job"),
+  tr("Someone on their team leads it; better leadership, more"),
+  tr("Their team isn't pointed at any work they can do"),
+  tr("Coworking +2, own office +4, ±1 per 10 points of condition, −3 during renovation; half for hybrid"),
+  tr("A fast computer, good chair and desk, a second screen"),
+  tr("Company perks: best one of each kind"),
+  tr("On holiday, or recently back"),
+  tr("A top-performer medal at the all-hands: gold +6, silver +5, bronze +4, fading over the quarter"),
+  tr("Team lunches, offsites, parties, hackathons and the all-hands: fading over weeks, half as much when repeated soon (max +10)"),
+];
 /** Where someone works from: their office's city, or home (their country, or your home city for you) when remote. */
 export function workPlace(s: GameState, p: Person): { cc: string; l: string; mode: "onsite" | "hybrid" | "remote" } {
   const mode = p.mode ?? "onsite";
   if (mode === "remote" || !s.offices.length) {
     if (p.founder) {
       const c = cityById(homeCity(s));
-      return { cc: c.cc, l: `Home · ${c.l}`, mode };
+      return { cc: c.cc, l: tr("Home · {{v0}}", { v0: c.l }), mode };
     }
-    return { cc: p.cc, l: `Remote · ${CNAME[p.cc] ?? p.cc}`, mode };
+    return { cc: p.cc, l: tr("Remote · {{v0}}", { v0: CNAME[p.cc] ?? p.cc }), mode };
   }
   const o = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq)!;
   const c = cityById(o.city);

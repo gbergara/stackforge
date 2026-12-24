@@ -107,7 +107,11 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
           l={tr("Below P25")}
           v={String(under.length)}
           k={under.length ? "warn" : "good"}
-          d={toP50 ? `${fmt$(toP50)}/month brings everyone under the median up to it` : "everyone is at or above the median"}
+          d={
+            toP50
+              ? tr("{{v0}}/month brings everyone under the median up to it", { v0: fmt$(toP50) })
+              : tr("everyone is at or above the median")
+          }
         />
         <Kpi
           l="Likely to leave (>20%/yr)"
@@ -327,7 +331,19 @@ function Insights({ s, rows }: { s: GameState; rows: Row[] }) {
         .sort((a, b) => a.v - b.v)[0];
       out.push({
         k: "bad",
-        t: `${r.p.name} is ${Math.round(r.risk * 100)}% likely to leave within a year. Paid at ${P(r.pc)}${drag && drag.v < -3 ? `; biggest morale drag: ${drag.k.toLowerCase()} (${Math.round(drag.v)})` : ""}.${r.p.salary < r.med ? ` Reaching the median costs ${fmt$(r.med - r.p.salary)}/month; replacing them costs far more.` : ""}`,
+        t: [
+          tr("{{name}} is {{v0}}% likely to leave within a year, paid at {{v1}}.", {
+            name: r.p.name,
+            v0: Math.round(r.risk * 100),
+            v1: P(r.pc),
+          }),
+          drag && drag.v < -3 ? tr("Biggest morale drag: {{v0}} ({{v1}}).", { v0: tr(drag.k), v1: Math.round(drag.v) }) : "",
+          r.p.salary < r.med
+            ? tr("Reaching the median costs {{v0}}/month; replacing them costs far more.", { v0: fmt$(r.med - r.p.salary) })
+            : "",
+        ]
+          .filter(Boolean)
+          .join(" "),
       });
     }
   const ccs = [...new Set(rows.map((r) => workPlace(s, r.p).cc))];
@@ -337,21 +353,30 @@ function Insights({ s, rows }: { s: GameState; rows: Row[] }) {
     if (f.mid > 1.06)
       out.push({
         k: "warn",
-        t: `${CNAME[cc] ?? cc}: pay expected ${pct(f.mid - 1)} in 12 months (80%: ${pct(f.lo - 1)} to ${pct(f.hi - 1)}). Your people there will drift under the market unless you keep up.`,
+        t: tr(
+          "{{v0}}: pay expected {{v1}} in 12 months (80%: {{v2}} to {{v3}}). Your people there will drift under the market unless you keep up.",
+          { v0: CNAME[cc] ?? cc, v1: pct(f.mid - 1), v2: pct(f.lo - 1), v3: pct(f.hi - 1) },
+        ),
       });
     else if (f.mid < 0.98)
       out.push({
         k: "good",
-        t: `${CNAME[cc] ?? cc}: pay expected ${pct(f.mid - 1)} in 12 months as the ${hh.l.toLowerCase()} market cools. Hiring there gets cheaper; hold off on big raises for people above the median.`,
+        t: tr(
+          "{{v0}}: pay expected {{v1}} in 12 months as the market cools ({{v2}}). Hiring there gets cheaper; hold off on big raises for people above the median.",
+          { v0: CNAME[cc] ?? cc, v1: pct(f.mid - 1), v2: tr(hh.l) },
+        ),
       });
   }
   const over = rows.filter((r) => r.pc > 0.9);
   if (over.length)
     out.push({
       k: "",
-      t: `${over.length} ${over.length === 1 ? "person is" : "people are"} above P90 (${over.map((r) => r.p.name.split(" ")[0]).join(", ")}). Fine for stars; otherwise hold raises until the market catches up.`,
+      t: tr("{{count}} people above P90 ({{v0}}). Fine for stars; otherwise hold raises until the market catches up.", {
+        count: over.length,
+        v0: over.map((r) => r.p.name.split(" ")[0]).join(", "),
+      }),
     });
-  if (!out.length) out.push({ k: "good", t: "Nothing urgent: pay is in range and nobody is at high risk." });
+  if (!out.length) out.push({ k: "good", t: tr("Nothing urgent: pay is in range and nobody is at high risk.") });
   return (
     <div className="stack" style={{ gap: 6 }}>
       {out.slice(0, 6).map((x, i) => (

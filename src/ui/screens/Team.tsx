@@ -295,7 +295,7 @@ function People({ s }: { s: GameState }) {
                     <option value="">{tr("No team")}</option>
                     {s.teams.map((x) => (
                       <option key={x.id} value={x.id}>
-                        {x.name}
+                        {teamLabel(x)}
                       </option>
                     ))}
                   </select>
