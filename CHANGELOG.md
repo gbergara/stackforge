@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.1](https://github.com/gbergara/stackforge/compare/v0.68.0...v0.68.1) (2026-12-24)
+
+### 🐛 Fixes
+
+* **finance:** ad revenue is booked as Advertising, ad users aren't 'paying', and the founder's social security says RETA only in Spain ([c3315ca](https://github.com/gbergara/stackforge/commit/c3315ca94abb25f3309c7b6e0c2be14b153d04df))
+* **hiring:** a candidate who named their price after a refusal doesn't accept the same lower offer on a later try ([94e0578](https://github.com/gbergara/stackforge/commit/94e05789cbcd5dc36da797cf154b98c67b7bb14f))
+
 ## [0.68.0](https://github.com/gbergara/stackforge/compare/v0.67.4...v0.68.0) (2026-12-24)
 
 ### ✨ Features
