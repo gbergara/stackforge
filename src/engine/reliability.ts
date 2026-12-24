@@ -10,7 +10,7 @@ import type { GameState, Person, Product } from "./types";
 import { fnv } from "./rng";
 import { CATS } from "./data/categories";
 import { STACKS } from "./data/tech";
-import { dateOf, feed, fmt$, repAdd, rng, MONTHS } from "./core";
+import { dateOf, feed, fmt$, numLoc, repAdd, rng, MONTHS } from "./core";
 import { spend } from "./ledger";
 import { roleOf } from "./data/people";
 import { jobMarket } from "./hiring";
@@ -112,7 +112,7 @@ export function reliabilityDay(s: GameState, p: Product): number {
     feedMsg("{{name}} was down for {{v1}}", { name: p.name, v1: fmtH(h) }),
     feedMsg("Cause: {{cause}}. {{v1}} users affected; angry reviews came in.{{v2}}", {
       cause,
-      v1: Math.round(p.users).toLocaleString(),
+      v1: inc.users.toLocaleString(numLoc()), // the users on it when it went down, as the incident history records
       v2:
         cover < 0.3
           ? feedMsg(
