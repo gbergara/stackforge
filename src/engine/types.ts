@@ -258,6 +258,8 @@ export interface Product {
   closing?: number;
   /** [M76] day a buyer's offer arrives */
   sale?: number;
+  /** [#26] the day a rival last bid for it */
+  bid?: number;
   /** moving average of marketing and sales effort (working days) */
   gtmAvg?: { marketing: number; sales: number };
   /** latest press review: score 1–10 and a temporary boost to new-user arrivals */
@@ -712,6 +714,8 @@ export interface GameState {
   };
   /** [M102] competitors in each product category */
   rivals?: import("./rivals").Rival[];
+  /** [#26] lawsuits brought by rivals */
+  suits?: import("./founders").Suit[];
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
   /** [M97] history of every office, home and rental (see prophist.ts) */

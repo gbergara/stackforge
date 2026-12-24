@@ -13,6 +13,7 @@ import { dateOf, feed, fmt$, rng, uid, year } from "./core";
 import { CATS, ELASTICITY, MODELS, MODEL_HOW, type CategoryId, type Model } from "./data/categories";
 import { bestAdRate, hypeAt, hypeFactor, refPrice } from "./products";
 import { STACKS, type StackGroup } from "./data/tech";
+import { makeFounder } from "./founders";
 
 export interface Rival {
   id: string;
@@ -28,6 +29,10 @@ export interface Rival {
   fate?: string;
   hist?: [number, number][] /** [M112] owned by a megacorp (data/megacorps) */;
   parent?: string;
+  /** [#26] who runs it and their strategy; the day of its last price war; the day it sued you */
+  founder?: import("./founders").Founder;
+  war?: number;
+  sued?: number;
 }
 
 const SYL = [
@@ -124,6 +129,7 @@ export function newRival(s: GameState, cat: CategoryId, since: number, incumbent
     price: Math.round(r.lognormal(1, 0.18) * 100) / 100,
     brand: Math.round(r.lognormal(incumbent ? 1.2 : 0.8, 0.35) * 100) / 100,
     users: Math.round(incumbent ? M * adoption(cat, t) * r.range(0.1, 0.3) : M * 0.002 * r.range(0.5, 2)),
+    founder: makeFounder(s, r),
   };
 }
 

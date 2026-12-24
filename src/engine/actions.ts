@@ -1,4 +1,5 @@
 import { nameOffice, officeName } from "./offices";
+import { answerSuit } from "./founders";
 import { ipClaim, setClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
@@ -126,6 +127,7 @@ import { COLORS } from "./products";
 
 export type Action =
   | { t: "noop" }
+  | { t: "suit"; id: string; a: "settle" | "fight" }
   | { t: "holdEvent"; k: import("./events").EventKind; team?: string }
   | { t: "postAsks"; team?: string; role?: RoleId }
   | { t: "execPick"; ids: string[] }
@@ -1073,6 +1075,8 @@ function run(s: GameState, a: Action): string {
     }
     case "acceptSale":
       return acceptSale(s, a.id, a.price);
+    case "suit":
+      return answerSuit(s, a.id, a.a);
     case "mentor":
       return setMentor(s, a.id, a.mentor);
     case "train":

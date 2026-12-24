@@ -2,6 +2,7 @@ import { ncShield } from "./clauses";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { delegatedPoach } from "./leadership";
+import { poacher } from "./founders";
 // [M87] Competing offers. Good people paid low in their range get approached by recruiters, more so in hot markets.
 // Monthly hazard h = 0.012 × e^(4·heat) × (1.8 if top performer, 1.3 if strong) × (2 if under P25, 1 if under P50, 0.3 otherwise)
 // × (1.5 if senior or above). The offer lands at P60–P80 of their market. You can match it, meet them halfway (they
@@ -77,7 +78,7 @@ export function poachTick(s: GameState) {
     const med = marketRole(s, payWhere(s, p), p.role, p.level),
       b = bandOf(med, p.level);
     const sal = Math.max(Math.round((p.salary * 1.08) / 50) * 50, Math.round((b.p50 + (b.p75 - b.p50) * r.range(0.4, 1.3)) / 50) * 50);
-    const by = r.pick(RIVALS),
+    const by = poacher(s, r)?.name ?? r.pick(RIVALS),
       half = Math.round((p.salary + sal) / 2 / 50) * 50;
     p.poach = { sal, by, until: s.day + 7 };
     if (

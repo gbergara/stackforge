@@ -16,6 +16,8 @@ import { roleOf } from "../../engine/data/people";
 import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/categories";
 import { refPrice } from "../../engine/products";
 import { Chart, Pill } from "../kit";
+import { Flag } from "../face";
+import { costsCap, styleLabels, styleWhat } from "../../engine/founders";
 
 const rough = (x: number) =>
   x > 0.6
@@ -27,6 +29,50 @@ const rough = (x: number) =>
         : x > 0.08
           ? tr("a small slice")
           : tr("very little");
+
+/** [#26] Lawsuits brought by rivals: open ones can still be answered here. */
+function Suits({ s }: { s: GameState }) {
+  const list = (s.suits ?? []).filter((x) => x.done == null || s.day - x.done < 365);
+  if (!list.length) return null;
+  const outcome = (x: NonNullable<GameState["suits"]>[number]) =>
+    x.outcome === "settled"
+      ? tr("settled for {{v0}}", { v0: fmt$(x.demand) })
+      : x.outcome === "won"
+        ? tr("won: they paid {{v0}} of your costs", { v0: fmt$(costsCap(x)) })
+        : x.outcome === "lost"
+          ? tr("lost: {{v0}} in damages and costs", { v0: fmt$(x.claim + costsCap(x)) })
+          : x.outcome === "default"
+            ? tr("lost by default: {{v0}}", { v0: fmt$(x.claim + costsCap(x)) })
+            : x.ends != null
+              ? tr("in court: verdict by {{d}}", { d: shortDate(s, x.ends) })
+              : tr("answer by {{d}}", { d: shortDate(s, x.due) });
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <h4>{tr("Lawsuits")}</h4>
+      {list.map((x) => (
+        <div key={x.id} className="small">
+          {tr("{{rival}} ({{founder}}) over {{name}}: claims {{v0}} · {{st}}", {
+            rival: x.rival,
+            founder: x.founder,
+            name: x.prod,
+            v0: fmt$(x.claim),
+            st: outcome(x),
+          })}
+          {x.done == null && x.ends == null && (
+            <div className="row" style={{ gap: 6, marginTop: 4 }}>
+              <button type="button" className="btn sm" onClick={() => dispatch({ t: "suit", id: x.id, a: "settle" })}>
+                {tr("Settle · {{v0}}", { v0: fmt$(x.demand) })}
+              </button>
+              <button type="button" className="btn sm" onClick={() => dispatch({ t: "suit", id: x.id, a: "fight" })}>
+                {tr("Defend · {{v0}}", { v0: fmt$(x.fees) })}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** Product → Market: competition and why users come and go. Detail depends on who you have in marketing. */
 export function MarketView({ s, p }: { s: GameState; p: Product }) {
@@ -74,6 +120,11 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                     <td>
                       {x.name}
                       {x.mine ? tr(" (yours)") : ""}
+                      {rv?.founder && (
+                        <div className="tiny faded" title={styleWhat()[rv.founder.style]}>
+                          <Flag cc={rv.founder.cc} /> {rv.founder.name} · {styleLabels()[rv.founder.style]}
+                        </div>
+                      )}
                     </td>
                     <td data-sort={tier || x.mine ? x.users : undefined} className="r num">
                       {tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}
@@ -114,6 +165,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
             {tr("Gone:")} {gone.map((x) => `${x.name} (${x.fate})`).join(", ")}.
           </p>
         )}
+        <Suits s={s} />
       </div>
       <div className="card stack" style={{ gap: 8 }}>
         <div className="cardh">

@@ -1009,6 +1009,26 @@ export const DOCS: Doc[] = [
     live: (s) => `${(s.rivals ?? []).filter((x) => x.gone == null).length} rivals active`,
   },
   {
+    id: "founders",
+    grp: "Products",
+    name: "Rival founders and their strategies",
+    drives: "Price wars, offers for your products, lawsuits and who poaches your people (#26)",
+    f: "each rival has a founder (70% from the country you compete in) with one of Miles & Snow's strategy types\nprospector: poaches staff (3× as likely to be the poacher) and bids for products; analyzer: bids; defender: price wars and lawsuits; reactor: none of these\nprice war: defender cuts 25% when your product reaches 80% of its users, 15%/month, at most every 6 months; fades 4%/month\nbid: prospector or analyzer with ≥ 1.5× your users, 4%/month, once a year per product: broker value × (1.2–1.5)\nlawsuit: defender you've overtaken, 2%/month, once; claim = 5–15% royalty on revenue to date (≥ €20,000 in 1998 money); settlement ask = 60–80% of the claim; defence = €15,000 + 4% of the claim, paid up front; claimant wins 50%; loser pays the winner's costs up to a third of the claim; no answer in 30 days = judgement in default",
+    ref: "Miles, R. E. & Snow, C. C. (1978). Organizational Strategy, Structure, and Process. McGraw-Hill. Rao, A. R., Bergen, M. E. & Davis, S. (2000). How to Fight a Price War. Harvard Business Review 78(2). Andrade, G., Mitchell, M. & Stafford, E. (2001). New Evidence and Perspectives on Mergers. Journal of Economic Perspectives 15(2). Priest, G. L. & Klein, B. (1984). The Selection of Disputes for Litigation. Journal of Legal Studies 13(1). Directive 2004/48/EC on the enforcement of intellectual property rights, art. 13. Ley 1/2000 de Enjuiciamiento Civil, art. 394.",
+    p: [
+      ["price cut", "25%"],
+      ["takeover premium", "20–50%"],
+      ["claimant win rate", "50%"],
+    ],
+    links: [
+      ["Rao, Bergen & Davis (2000), HBR", "https://hbr.org/2000/03/how-to-fight-a-price-war"],
+      ["Andrade, Mitchell & Stafford (2001), JEP", "https://www.aeaweb.org/articles?id=10.1257/jep.15.2.103"],
+      ["Priest & Klein (1984)", "https://www.jstor.org/stable/724227"],
+      ["Directive 2004/48/EC", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32004L0048"],
+      ["LEC art. 394", "https://www.boe.es/buscar/act.php?id=BOE-A-2000-323"],
+    ],
+  },
+  {
     id: "research",
     grp: "Products",
     name: "Research",

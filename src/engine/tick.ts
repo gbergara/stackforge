@@ -12,6 +12,7 @@ import { execQuarter, execMonth, latchSteps } from "./exec";
 import { worldMonth } from "./ranking";
 import { boomerangMonth } from "./boomerang";
 import { rivalsMonth } from "./rivals";
+import { foundersMonth, suitsTick } from "./founders";
 import { propHistTick } from "./prophist";
 import { expireDecisions } from "./core";
 import { budgetTick } from "./budget";
@@ -66,6 +67,7 @@ function tickDay(s: GameState) {
   allocateDay(s);
   for (const p of s.products) productDay(s, p);
   sunsetTick(s);
+  suitsTick(s);
   wageTick(s);
   payReviewTick(s);
   poachTick(s);
@@ -106,6 +108,7 @@ function tickDay(s: GameState) {
     loanPayments(s);
     officeMonthEnd(s);
     rivalsMonth(s);
+    foundersMonth(s);
     subsMonth(s);
     worldMonth(s);
     dealsMonth(s);
