@@ -371,6 +371,14 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   if (!li && id === s.home.id && buy === s.home.own) return tr("You already live there.");
   const block = li ? moveBlock(s, cityById(li.city).cc) : ""; // [#90] abroad: free movement or a residence permit
   if (block) return block;
+  // [#159] an on-site job means the office every day: a home in another city (another metro area) is out of reach
+  const job = s.employment,
+    jobCity = job && !job.remote ? (job.city ?? s.home.city ?? HOME_CITY) : null;
+  if (li && jobCity && li.city !== jobCity)
+    return tr(
+      "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.",
+      { client: job!.client, city: tr(cityById(jobCity).l), to: tr(cityById(li.city).l) },
+    );
   const where = li
     ? { city: li.city, area: li.area, m2: li.m2, cond: li.cond, f: li.f, fr: li.fr }
     : !home.parents && id === s.home.id
