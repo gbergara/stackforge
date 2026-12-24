@@ -58,7 +58,7 @@ describe("[#130] security", () => {
     const before = s.breaches?.length ?? 0;
     breach(s, p, 1000);
     const b = s.breaches![before];
-    expect(b.cost).toBe(Math.round(1000 * perRecord(year(s)) * (1 - SEC_SAVE)));
+    expect(b.cost).toBe(Math.round(1000 * perRecord(year(s), 1000) * (1 - SEC_SAVE)));
     expect(b.days).toBe(169);
     expect(renderToStaticMarkup(createElement(SecurityCard, { s, p }))).toContain("Security maturity 100%");
     expect(renderToStaticMarkup(createElement(PersonCard, { s, p: dev }))).toContain("Security");

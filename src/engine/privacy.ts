@@ -4,8 +4,11 @@
 //    hazard of 1 − (1 − 0.279)^(1/24) ≈ 1.35% while one of your products has 10,000 or more users.
 //  - size: the average breach exposes 24,615 records (same study); here lognormal with σ = 0.8 and μ = −σ²/2 so its
 //    mean is that average, never more than the product's users.
-//  - cost: $148 per record lost (2018 global average: detection, notification, response and lost business), moved
-//    with prices (2.5% a year) and turned into euros at the year's dollar rate.
+//  - cost [#172]: a breach's cost grows far slower than its size, so a flat cost per record overcharges small breaches.
+//    Verizon's 2015 DBIR fitted cost to records on a log-log scale; its published expected costs ($25,450 for 100
+//    records, $67,480 for 1,000, $474,600 for 100,000) lie on cost = $25,450 × (records / 100)^0.4235 (2015 dollars),
+//    which also gives $3.3M for 10M records, inside the report's $2.1–5.2M. Moved with prices (2.5% a year) and turned
+//    into euros at the year's dollar rate.
 //  - the law: before 2000, no fine. From 2000, Spain's LOPD (Ley Orgánica 15/1999): keeping personal data without
 //    proper security is a serious infringement (art. 44.3.h), fined €60,101.21–300,506.05 (art. 45), from 2011
 //    €40,001–300,000 (Ley 2/2011); the agency starts at the bottom of the range. From 25 May 2018, the GDPR: the
@@ -36,8 +39,11 @@ export const BREACH_24M = 0.279;
 export const monthlyBreach = 1 - Math.pow(1 - BREACH_24M, 1 / 24);
 export const AVG_RECORDS = 24615;
 const usdPerEur = (y: number) => fxRate("US", y)?.rate ?? 1.1;
-/** Cost of one lost record in euros in a year. */
-export const perRecord = (y: number) => (148 * Math.pow(1.025, y - 2018)) / usdPerEur(y);
+/** [#172] What a breach of so many records costs in euros in a year (Verizon DBIR 2015 log-log model). */
+export const breachCost = (records: number, y: number) =>
+  (25450 * Math.pow(Math.max(1, records) / 100, 0.4235) * Math.pow(1.025, y - 2015)) / usdPerEur(y);
+/** Average cost of one lost record in a breach of that size. */
+export const perRecord = (y: number, records = 1000) => breachCost(records, y) / Math.max(1, records);
 
 /** The law that applies to the company on a day: none, Spain's LOPD (two fine scales) or the GDPR (the EEA, and the
  *  UK, which kept it as the UK GDPR). Elsewhere the game has no fine yet. */
@@ -88,7 +94,7 @@ export function privacyMonth(s: GameState) {
 
 export function breach(s: GameState, p: Product, records: number) {
   const y = year(s),
-    cost = Math.round(records * perRecord(y) * (1 - SEC_SAVE * secLevel(p))),
+    cost = Math.round(breachCost(records, y) * (1 - SEC_SAVE * secLevel(p))),
     fine = breachFine(s),
     law = privacyLaw(s);
   spend(s, "Legal & admin|Data breach", cost, `Data breach at ${p.name}: ${records} records`);

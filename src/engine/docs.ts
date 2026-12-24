@@ -1019,12 +1019,13 @@ export const DOCS: Doc[] = [
     grp: "Money",
     name: "Data breaches and data protection law",
     drives: "Products → Security → Data protection; breach costs and fines (#20)",
-    f: "monthly breach hazard = 1 − (1 − 0.279)^(1/24) ≈ 1.35% while a product has 10,000+ users\nrecords = min(users, 24,615 × e^N(−0.32, 0.8)); cost = records × $148 × 1.025^(year−2018) ÷ USD per EUR\nfine: Spain's LOPD from 14 Jan 2000, serious infringement (art. 44.3.h) from €60,101.21 (art. 45), €40,001 from 6 Mar 2011 (Ley 2/2011); GDPR from 25 May 2018 in the EEA and UK: the AEPD's average fine (€48k 2019, €55k 2022), at most max(€10M, 2% of turnover) (art. 83(4)); elsewhere no fine",
-    ref: "IBM Security & Ponemon Institute (2018), Cost of a Data Breach Study: Global Overview. Ley Orgánica 15/1999 (LOPD), arts. 44–45; Ley 2/2011 de Economía Sostenible. Regulation (EU) 2016/679 (GDPR), arts. 33 and 83. CMS GDPR Enforcement Tracker Report, Spain.",
+    f: "monthly breach hazard = 1 − (1 − 0.279)^(1/24) ≈ 1.35% while a product has 10,000+ users\nrecords = min(users, 24,615 × e^N(−0.32, 0.8)); cost = $25,450 × (records ÷ 100)^0.4235 × 1.025^(year−2015) ÷ USD per EUR (a log-log fit: 1,000 records ≈ $67k, 100,000 ≈ $475k; 10M ≈ $3.3M)\nfine: Spain's LOPD from 14 Jan 2000, serious infringement (art. 44.3.h) from €60,101.21 (art. 45), €40,001 from 6 Mar 2011 (Ley 2/2011); GDPR from 25 May 2018 in the EEA and UK: the AEPD's average fine (€48k 2019, €55k 2022), at most max(€10M, 2% of turnover) (art. 83(4)); elsewhere no fine",
+    ref: "IBM Security & Ponemon Institute (2018), Cost of a Data Breach Study: Global Overview (hazard, breach size). Verizon (2015), Data Breach Investigations Report, the breach cost model (J. Jacobs). Ley Orgánica 15/1999 (LOPD), arts. 44–45; Ley 2/2011 de Economía Sostenible. Regulation (EU) 2016/679 (GDPR), arts. 33 and 83. CMS GDPR Enforcement Tracker Report, Spain.",
     p: [
       ["breach in 24 months", "27.9%"],
       ["records per breach", "24,615"],
-      ["cost per record (2018)", "$148"],
+      ["cost of 100 records (2015)", "$25,450"],
+      ["cost exponent on records", "0.4235"],
     ],
     links: [
       ["GDPR (EUR-Lex)", "https://eur-lex.europa.eu/eli/reg/2016/679/oj"],
