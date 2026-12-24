@@ -56,3 +56,19 @@ describe("[#136] seating a new hire", () => {
     expect(b.mode).toBe("remote");
   });
 });
+
+import { createTeamFor } from "../engine/leadership";
+describe("[#139] an old team-split proposal", () => {
+  it("only puts people still at the company into the new team", () => {
+    const s = newGame(5, undefined, undefined, 2005);
+    s.savings += 3000;
+    registerNow(s, "Testco", "llc");
+    const a = makePerson(s, { name: "Ana Uno", cc: "ES", sk: [50, 10, 10, 10], techs: [], trait: "Calm" }, "backend", 2000);
+    s.people.push(a);
+    createTeamFor(s, "Split", [a.id, "gone-id"], s.teams[0].id);
+    const t = s.teams.find((x) => x.name === "Split")!;
+    expect(t.members).toEqual([a.id]);
+    expect(createTeamFor(s, "Empty", ["gone-id"], s.teams[0].id)).toMatch(/no team created/);
+    expect(s.teams.some((x) => x.name === "Empty")).toBe(false);
+  });
+});
