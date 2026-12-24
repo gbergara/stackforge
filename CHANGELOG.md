@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.65.0](https://github.com/gbergara/stackforge/compare/v0.64.1...v0.65.0) (2026-12-24)
+
+### ✨ Features
+
+* **reputation:** reputation follows what users think of your products (fixes [#137](https://github.com/gbergara/stackforge/issues/137)) ([a84f846](https://github.com/gbergara/stackforge/commit/a84f8462719baa3d289ceb3ca181897a3069e1dd))
+
+### 🐛 Fixes
+
+* **hiring:** every interview gives a potential reading, so the Hiring tab no longer crashes (fixes [#140](https://github.com/gbergara/stackforge/issues/140)) ([5bf63ce](https://github.com/gbergara/stackforge/commit/5bf63cedc2a42a0566a064b55e72ce0375d0ab7f))
+
 ## [0.64.1](https://github.com/gbergara/stackforge/compare/v0.64.0...v0.64.1) (2026-12-24)
 
 ### 🐛 Fixes
