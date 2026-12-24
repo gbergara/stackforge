@@ -5,10 +5,10 @@ import { multiple } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
 import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { registerNow } from "../src/engine/incorporation";
+import { checks } from "./invariants";
 import { listCompany, marketCap } from "../src/engine/market";
-import { providerById } from "../src/engine/employment";
 import { usedPCs } from "../src/engine/gear";
-import { burn, hasEntity, workCountry } from "../src/engine/ledger";
+import { burn } from "../src/engine/ledger";
 import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
@@ -94,84 +94,6 @@ const note = (k: string, d: string) => {
 let R = 1;
 const rnd = () => (R = (R * 1103515245 + 12345) % 2147483648) / 2147483648;
 const pick = <T>(a: T[]): T | undefined => (a.length ? a[Math.floor(rnd() * a.length)] : undefined);
-function bad(o: unknown, path: string, out: string[]) {
-  if (typeof o === "number") {
-    if (!Number.isFinite(o)) out.push("non-finite " + path.replace(/\[\d+\]/g, "[]"));
-    return;
-  }
-  if (!o || typeof o !== "object") return;
-  if (Array.isArray(o)) {
-    o.forEach((v, i) => bad(v, `${path}[${i}]`, out));
-    return;
-  }
-  for (const [k, v] of Object.entries(o)) bad(v, `${path}.${k}`, out);
-}
-function checks(s: GameState): string[] {
-  const out: string[] = [];
-  if (s.stock) {
-    const tot = (s.cap ?? []).reduce((a, x) => a + x.pct, 0);
-    if (Math.abs(tot - 100) > 0.5) out.push(`cap table adds up to ${tot.toFixed(2)}% after a share change`);
-    if (!(s.stock.price > 0) || !Number.isFinite(s.stock.price)) out.push(`share price ${s.stock.price}`);
-  }
-  for (const [ex, v] of Object.entries(s.mkt?.lvl ?? {})) if (!(v > 0) || !Number.isFinite(v)) out.push(`${ex} index at ${v}`);
-  const ids = new Set(s.people.map((p) => p.id)),
-    offs = new Set(s.offices.map((o) => o.id));
-  for (const t of s.teams) {
-    for (const m of t.members) if (!ids.has(m)) out.push(`team has missing member`);
-    const tot = t.alloc.reduce((a, x) => a + x.share, 0);
-    if (t.alloc.length && tot > 0.001 && Math.abs(tot - 1) > 0.02) out.push(`team alloc sums ${tot.toFixed(2)}`);
-  }
-  // [M123] employment invariants
-  for (const p of s.people) {
-    if (p.founder) continue;
-    if (p.eng === "eor" && !providerById(p.eor)) out.push("EOR person without a provider");
-    if (p.eng !== "eor" && p.eor) out.push("non-EOR person keeps a provider");
-    if (p.eng === "freelance" && p.until == null) out.push("freelancer without an end date");
-    if (p.eng === "employee" && s.entities && !hasEntity(s, workCountry(s, p), false))
-      out.push(`employee in ${workCountry(s, p)} with no entity`);
-  }
-  if (s.entities && new Set(s.entities.map((e) => e.cc)).size !== s.entities.length) out.push("duplicate entity");
-  if (s.company && s.entities && !s.entities.some((e) => e.kind === "hq")) out.push("no HQ entity");
-  const inTeams = s.teams.flatMap((t) => t.members);
-  if (new Set(inTeams).size !== inTeams.length) out.push("person in two teams");
-  for (const p of s.people) {
-    if (!inTeams.includes(p.id) && !(p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5)))
-      out.push("person in no team"); // C-levels lead departments, outside teams if (p.office && !offs.has(p.office)) out.push("person in missing office"); if (p.salary < 0) out.push("salary<0"); for (const k of ["mentor", "mgr", "manager"] as const) { const v = (p as unknown as Record<string, unknown>)[k]; if (typeof v === "string" && v && !ids.has(v)) out.push(`person.${k} points to someone gone`); }
-    if (p.morale < 0 || p.morale > 100) out.push("morale range");
-  }
-  if (s.offices.length && !offs.has(s.hq)) out.push("hq missing");
-  for (const o of s.offices) {
-    const n = desksUsed(s, o),
-      c = officeCap(s, o);
-    if (n > c + 0.01)
-      out.push(`office over capacity (${o.kind}${o.renoUntil && s.day < o.renoUntil ? ", renovating" : ""}${o.sublet ? ", sublet" : ""})`);
-    if (o.sublet && o.sublet.desks > o.desks) out.push("sublet more than desks");
-  }
-  for (const j of s.jobs) {
-    if (j.team && !s.teams.some((t) => t.id === j.team)) out.push("job for missing team");
-    if (j.office && !offs.has(j.office)) out.push("job for missing office");
-  }
-  for (const f of s.feed)
-    if (f.choices && !f.done)
-      for (const c of f.choices) {
-        const a = c.action as { id?: string; t: string };
-        if (["retain", "acceptResignation", "promote", "letGo", "keepIntern"].includes(a.t) && a.id && !ids.has(a.id) && s.day - f.day > 8)
-          out.push("open decision about gone person " + a.t);
-      }
-  if (s.budget)
-    for (const k of Object.keys(s.budget.lines))
-      if (k.startsWith("team:") && !s.teams.some((t) => "team:" + t.name === k || "team:" + t.id === k)) {
-        /* renamed teams */
-      }
-  for (const pr of s.products) {
-    if (pr.users < 0) out.push("users<0");
-    if ((pr.paying ?? 0) > pr.users + 1) out.push("paying>users");
-    if (pr.bugs < 0) out.push("bugs<0");
-  }
-  if (new Set(s.feed.map((f) => f.id)).size !== s.feed.length) out.push("duplicate feed id");
-  bad(s, "s", out);
-  return out;
-}
 /** more on an invariant failure, to reproduce it */
 function detail(s: GameState, i: string): string {
   const inTeams = new Set(s.teams.flatMap((t) => t.members));
@@ -215,8 +137,8 @@ const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number),
 //    4(1), §2.3 / §5.1): each month every candidate (nothing, a hire by role, a product by category, each live product's
 //    price ±20%, letting the newest person go, pitching investors) is applied to a copy of the game, which is played
 //    CEO_H days forward with the routine; the copy keeps the game's seeded randomness, so every candidate meets the same
-//    luck (common random numbers). The score is equity value: cash + ARR × the year's revenue multiple (the game's own
-//    valuation), minus a large penalty if the company went under. The best candidate is played for real.
+//    luck (common random numbers). The score is equity value: cash + a year's revenue × the year's revenue multiple (the
+//    game's own valuation), minus a large penalty if the company went under. The best candidate is played for real.
 const CEO = process.env.BOT === "ceo",
   CEO_H = +(process.env.CEO_H ?? 180);
 type Act = (s: GameState, a: never) => unknown;
@@ -314,7 +236,45 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
   if (!s.termSheet) out.push({ l: "pitch", a: [{ t: "pitch" }] });
   return out;
 }
-const equity = (s: GameState) => (s.company ? s.cash + mrr(s) * 12 * multiple(s) : -1e9);
+// equity value: cash + a year of revenue × the year's revenue multiple; the revenue is what the books show for the last
+// 12 months (or the current MRR × 12 if higher), so one-off sales and ads count as well as subscriptions
+const equity = (s: GameState) =>
+  s.company
+    ? s.cash +
+      Math.max(
+        mrr(s) * 12,
+        s.monthly.slice(-12).reduce((a, m) => a + m.rev, 0),
+      ) *
+        multiple(s)
+    : -1e9;
+// utility scores (Mark 2009, Behavioral Mathematics for Game AI, ch. 9–12: response curves): how much each kind of
+// decision is worth looking at now, 0–1, from a logistic curve over one measure of the state. Only candidates scoring
+// at least CEO_U are searched, which keeps the search cheap and the reasons explicit.
+const logistic = (x: number) => 1 / (1 + Math.exp(-x));
+const CEO_U = 0.25;
+function utility(s: GameState, l: string) {
+  const b = Math.max(1, burn(s)),
+    months = s.cash / b,
+    last3 = s.monthly.slice(-3),
+    rev = last3.length ? last3.reduce((a, m) => a + m.rev, 0) / last3.length : 0,
+    pay = jobMarket(s, { lvl: 1, remote: "hybrid", role: "fullstack", office: s.hq }) * 1.3;
+  if (l.startsWith("hire")) return logistic((6 * (rev + s.cash / 36 - b - pay)) / b); // room in the budget for one more
+  if (l.startsWith("let go")) return logistic(6 - months); // short runway
+  if (l.startsWith("pitch")) return logistic((12 - months) / 3); // under a year of cash
+  if (l.startsWith("product")) return logistic(months - 9); // money to carry a product to launch
+  return 0.5; // prices, and doing nothing: always worth a look
+}
+/** Play a copy of the game h days ahead after the actions, with the routine, and value the result. */
+function rollout(base: string, acts: object[], d: number, h: number) {
+  const x = deserialize(base);
+  for (const a of acts) engineAct(x, a as never);
+  for (let k = 1; k <= h && x.company; k++) {
+    ceoRoutine(x, d + k, engineAct as Act);
+    tick(x);
+  }
+  return equity(x);
+}
+const CEO_MARGIN = 0.005; // a change must beat doing nothing by 0.5%, more than the noise between rollouts
 function ceoDay(s: GameState, d: number) {
   ceoRoutine(s, d, act as Act);
   if (process.env.CEOLOG && d % 365 === 0)
@@ -322,20 +282,22 @@ function ceoDay(s: GameState, d: number) {
       `y${year(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}`).join(" ")}`,
     );
   if (!s.company || d % 30 !== 15) return;
-  const base = serialize(s);
-  let best = { l: "nothing", a: [] as object[], v: -Infinity };
-  for (const c of ceoCandidates(s, d)) {
-    const x = deserialize(base);
-    for (const a of c.a) engineAct(x, a as never);
-    for (let k = 1; k <= CEO_H && x.company; k++) {
-      ceoRoutine(x, d + k, engineAct as Act);
-      tick(x);
-    }
-    const v = equity(x);
-    if (v > best.v) best = { ...c, v };
+  const base = serialize(s),
+    cands = ceoCandidates(s, d).filter((c) => c.l === "nothing" || utility(s, c.l) >= CEO_U),
+    // products pay off later than six months: they're compared with doing nothing over eighteen
+    long = cands.some((c) => c.l.startsWith("product")) ? rollout(base, [], d, 3 * CEO_H) : 0,
+    none = rollout(base, [], d, CEO_H);
+  let best = { l: "nothing", a: [] as object[], gain: 0 };
+  for (const c of cands) {
+    if (c.l === "nothing") continue;
+    const isLong = c.l.startsWith("product"),
+      ref = isLong ? long : none,
+      v = rollout(base, c.a, d, isLong ? 3 * CEO_H : CEO_H),
+      gain = (v - ref) / Math.max(1, Math.abs(ref));
+    if (gain > CEO_MARGIN && gain > best.gain) best = { ...c, gain };
   }
   for (const a of best.a) act(s, a as never);
-  if (process.env.CEOLOG && best.a.length) console.log(`d${d} ${best.l} (equity in ${CEO_H} days ${Math.round(best.v)})`);
+  if (process.env.CEOLOG && best.a.length) console.log(`d${d} ${best.l} (+${(best.gain * 100).toFixed(1)}%)`);
 }
 const dumps: string[] = [];
 for (const seed of seeds) {

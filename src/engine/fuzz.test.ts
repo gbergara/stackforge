@@ -1,0 +1,97 @@
+// [#150] Model-based testing with fast-check: random sequences of player actions, with days passing between them, must
+// keep every invariant the bots check (scripts/invariants.ts). On a failure fast-check shrinks the sequence to the
+// fewest actions that still break it, and prints them with the seed to replay.
+import * as fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { checks } from "../../scripts/invariants";
+import { act, newGame, tick, type GameState } from "./index";
+import { registerNow } from "./incorporation";
+import { veteran } from "./state";
+
+const ROLES = ["backend", "frontend", "fullstack", "support", "sales", "designer"];
+type Step = { k: number; i: number; j: number; x: number; days: number };
+function start(): GameState {
+  const s = veteran(newGame(3, "mad"));
+  s.savings += 3000;
+  registerNow(s, "Fuzz", "llc");
+  s.cash = 300_000;
+  act(s, { t: "bank" });
+  act(s, { t: "cowork" });
+  return s;
+}
+/** Step k picks the action; i, j pick among what exists now (people, teams, jobs, products); x is an amount. */
+function apply(s: GameState, { k, i, j, x }: Step) {
+  const at = <T>(a: T[], n: number) => (a.length ? a[n % a.length] : undefined);
+  const p = at(
+      s.people.filter((q) => !q.founder),
+      i,
+    ),
+    t = at(s.teams, j),
+    job = at(s.jobs, i),
+    pr = at(s.products, j);
+  const A: (() => unknown)[] = [
+    () => act(s, { t: "newTeam", name: `T${i}` }),
+    () => t && s.teams.length > 1 && act(s, { t: "deleteTeam", id: t.id }),
+    () => p && t && act(s, { t: "moveMember", person: p.id, team: t.id }),
+    () =>
+      t &&
+      act(s, {
+        t: "postJob",
+        role: ROLES[i % ROLES.length],
+        lvl: j % 4,
+        sal: 1000 + x * 40,
+        remote: (["onsite", "hybrid", "remote"] as const)[j % 3],
+        lang: "en",
+        chan: "board",
+        team: t.id,
+      } as never),
+    () => {
+      const a = job && at(job.apps, j);
+      if (job && a) act(s, { t: "hire", job: job.id, app: a.id, salary: a.ask } as never);
+    },
+    () => p && act(s, { t: "letGo", id: p.id }),
+    () =>
+      act(s, {
+        t: "newProduct",
+        name: `P${i}`,
+        cat: (["saas", "shop", "community", "website"] as const)[j % 4],
+        model: "sub",
+        stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+        features: ["Invoicing"],
+        team: s.teams[0].id,
+      } as never),
+    () => pr && pr.stage === "beta" && act(s, { t: "launch", id: pr.id }),
+    () => pr && act(s, { t: "price", id: pr.id, price: 1 + x }),
+    () => pr && act(s, { t: "sellProduct", id: pr.id }),
+    () => pr && act(s, { t: "shutDown", id: pr.id }),
+    () => p && act(s, { t: "raise", id: p.id, pct: x % 20 } as never),
+    () => p && act(s, { t: "workMode", id: p.id, mode: (["onsite", "hybrid", "remote"] as const)[j % 3] } as never),
+    () => t && act(s, { t: "createTeamFor", people: s.people.slice(0, 1 + (i % 3)).map((q) => q.id), name: `C${j}`, from: t.id } as never),
+  ];
+  A[k % A.length]();
+}
+
+describe("[#150] model-based testing (fast-check)", () => {
+  it("random action sequences keep every invariant", async () => {
+    const step = fc.record({
+      k: fc.nat(100),
+      i: fc.nat(100),
+      j: fc.nat(100),
+      x: fc.nat(100),
+      days: fc.integer({ min: 0, max: 20 }),
+    });
+    await fc.assert(
+      fc.property(fc.array(step, { maxLength: 40 }), (steps: Step[]) => {
+        const s = start(),
+          base = new Set(checks(s));
+        for (const st of steps) {
+          apply(s, st);
+          for (let d = 0; d < st.days; d++) tick(s);
+          const now = checks(s).filter((c) => !base.has(c));
+          expect(now, `after ${JSON.stringify(st)}`).toEqual([]);
+        }
+      }),
+      { numRuns: 100, seed: 42 },
+    );
+  });
+});

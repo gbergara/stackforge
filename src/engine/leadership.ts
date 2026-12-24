@@ -390,7 +390,7 @@ export function approveHeadcount(s: GameState, role: RoleId, team: string, lvl: 
 }
 export function createTeamFor(s: GameState, name: string, people0: string[], from: string, duty?: Duty): string {
   // [#139] a proposal names its people when it's made: whoever has left since doesn't join
-  const people = people0.filter((id) => s.people.some((p) => p.id === id));
+  const people = (people0 ?? []).filter((id) => s.people.some((p) => p.id === id));
   if (!people.length) return tr("Everyone that team was for has left: no team created.");
   const src = s.teams.find((t) => t.id === from);
   const t: Team = {
