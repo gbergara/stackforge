@@ -8,7 +8,7 @@ import { NAMES, POOL } from "./data/people";
 import { ensureEntity } from "./employment";
 import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
-import type { GameState, Office, OfficeListing } from "./types";
+import type { Person, GameState, Office, OfficeListing } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
@@ -82,6 +82,21 @@ export function seatFor(s: GameState, mode: string | undefined, want?: string): 
     fits = (o: Office) => officeCap(s, o) - desksUsed(s, o) >= need - 1e-9;
   const pref = [s.offices.find((o) => o.id === want), hq(s), ...s.offices].filter((o): o is Office => !!o);
   return (pref.find(fits) ?? pref[0])?.id;
+}
+/** [#136] Seat a new hire: at a desk if one is free; with no free desk anywhere, hybrid where half a desk is left, else
+ * remote (as when an office closes, [M120]), never at a desk that is full or let to a tenant. */
+export function seatNew(s: GameState, p: Person, want?: string) {
+  const id = seatFor(s, p.mode, want),
+    o = s.offices.find((x) => x.id === id);
+  p.office = id;
+  if (!o || p.founder) return;
+  const mine = s.people.includes(p) ? deskNeed(p.mode) : 0,
+    free = officeCap(s, o) - (desksUsed(s, o) - mine);
+  if (free >= deskNeed(p.mode) - 1e-9) return;
+  const was = p.mode,
+    to = free >= 0.5 - 1e-9 && was !== "remote" ? "hybrid" : "remote";
+  p.mode = to;
+  (p.log ??= []).push({ d: s.day, k: "mode", t: `Now works ${to} (no free desk when they joined)`, sal: p.salary });
 }
 /** [#75] An office's name: the player's own if they gave one, else the listing's ("150 m² office floor, Stare Miasto"). */
 export const officeName = (o: { name: string; label?: string }) => o.label || o.name;

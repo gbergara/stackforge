@@ -17,7 +17,7 @@ import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } 
 import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
 import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, titleOf } from "./people";
-import { deskNeed, desksUsedAll, seatFor, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
+import { deskNeed, desksUsedAll, seatNew, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk } from "./types";
 import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
@@ -813,7 +813,7 @@ export function admitDirect(s: GameState, p: Person, lvl: number) {
   p.track = "mgr";
   p.level = Math.max(p.level, lvl);
   p.levelSince = s.day;
-  p.office = seatFor(s, "onsite", s.hq);
+  seatNew(s, p, s.hq);
   signClauses(s, p);
   s.people.push(p);
   if (p.role === "ceo") ceoArrives(s);
@@ -824,7 +824,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     p = makePerson(s, a, h.role, h.sal);
   if (h.src === "inbound") {
     p.mode = h.mode === "onsite" ? undefined : h.mode;
-    p.office = seatFor(s, h.mode);
+    seatNew(s, p);
     p.potential = a.potential;
     if (a.intern) {
       p.internUntil = s.day + 182;
@@ -846,7 +846,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
       p.level = Math.max(p.level, h.lvl!);
       p.levelSince = s.day;
     }
-    p.office = seatFor(s, h.mode, h.office);
+    seatNew(s, p, h.office);
   }
   signClauses(s, p);
   s.people.push(p);
