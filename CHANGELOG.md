@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.42.0](https://github.com/gbergara/stackforge/compare/v0.41.1...v0.42.0) (2026-12-24)
+
+### ✨ Features
+
+* **acquisitions:** a bought company's people and office become yours to keep or let go (fixes [#81](https://github.com/gbergara/stackforge/issues/81)) ([a192f16](https://github.com/gbergara/stackforge/commit/a192f16fbc81dae486c41923e2141124435a098f))
+
 ## [0.41.1](https://github.com/gbergara/stackforge/compare/v0.41.0...v0.41.1) (2026-12-24)
 
 ### 🐛 Fixes
