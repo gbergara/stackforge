@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.71.2](https://github.com/gbergara/stackforge/compare/v0.71.1...v0.71.2) (2026-12-24)
+
+### 🐛 Fixes
+
+* **saves:** each save slot in this browser can be deleted with two clicks, except the game being played (fixes [#165](https://github.com/gbergara/stackforge/issues/165)) ([8a7021f](https://github.com/gbergara/stackforge/commit/8a7021f1f04f7939c5bd6d121e4aede56c4249c6))
+* **ui:** a decision pop-up closes to the inbox with Escape, scrolls when long, and leaves room under the page (fixes [#177](https://github.com/gbergara/stackforge/issues/177)) ([a8059c8](https://github.com/gbergara/stackforge/commit/a8059c849d690b98cfc6ff4ecb8c36671c1c765a))
+
 ## [0.71.1](https://github.com/gbergara/stackforge/compare/v0.71.0...v0.71.1) (2026-12-24)
 
 ### 🐛 Fixes
