@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.57.0](https://github.com/gbergara/stackforge/compare/v0.56.0...v0.57.0) (2026-12-24)
+
+### ✨ Features
+
+* **team:** product managers test ideas before they're built (fixes [#34](https://github.com/gbergara/stackforge/issues/34)) ([b1f9b14](https://github.com/gbergara/stackforge/commit/b1f9b14c172615893cc8fdd370523188cff4c0ee))
+
 ## [0.56.0](https://github.com/gbergara/stackforge/compare/v0.55.0...v0.56.0) (2026-12-24)
 
 ### ✨ Features
