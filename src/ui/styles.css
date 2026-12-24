@@ -1142,10 +1142,28 @@ input[type="checkbox"] {
 }
 .hbar {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr) 70px;
+  grid-template-columns: 110px minmax(0, 1fr) max-content;
   gap: 10px;
   align-items: center;
   font-size: 13px;
+}
+/* the bar fills its column, and the figure beside it stays on one line */
+.hbar .pbar {
+  width: 100%;
+}
+.hbar > .num {
+  white-space: nowrap;
+}
+/* many narrow columns (Skills compared): the names read upwards so they don't run into each other */
+th.vhead {
+  vertical-align: bottom;
+  padding-bottom: 4px;
+}
+th.vhead > span,
+th.vhead > .sort-heading {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
 }
 
 .docs {

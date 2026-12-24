@@ -998,8 +998,9 @@ export function Market({ s }: { s: GameState }) {
           only={mode === "sale" ? undefined : ["all", "hot", "value", "cheap", "big", "new", "ends"]}
         />
         <span className="tiny dim">
-          {tr("Your markets:")} {cities.map((c) => cityById(c).l).join(", ")}
-          {tr(". Pick any city in the world to see its homes.")}
+          {tr("Your markets: {{cities}}. Pick any city in the world to see its homes.", {
+            cities: cities.map((c) => tx(cityById(c).l)).join(", "),
+          })}
         </span>
       </div>
       {mode === "sale" && (

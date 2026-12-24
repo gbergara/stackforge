@@ -2261,7 +2261,7 @@ function TeamSkills({ ms }: { ms: Person[] }) {
               {tr("Level")}
             </th>
             {cols.map(([l]) => (
-              <th key={l} className="dim tiny" style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}>
+              <th key={l} className="dim tiny vhead" style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}>
                 {l}
               </th>
             ))}

@@ -245,7 +245,7 @@ export function ClientStats({ s }: { s: GameState }) {
               </h3>
               {byType.map(([k, v]) => (
                 <div key={k} className="hbar">
-                  <span className="mute">{k}</span>
+                  <span className="mute">{tx(k)}</span>
                   <span className="pbar">
                     <i style={{ width: `${(v.pay / maxT) * 100}%`, background: "var(--good)" }} />
                   </span>
