@@ -151,7 +151,10 @@ export function collectionsTick(s: GameState) {
         ? feedMsg("The court couldn't recover {{v0}}: the client has nothing to seize.", { v0: fmt$(inv.amt) })
         : feedMsg("The agency gave up on {{v0}}.", { v0: fmt$(inv.amt) }),
     );
-    if (c) c.unpaid = (c.unpaid ?? 0) + 1;
+    if (c) {
+      c.unpaid = (c.unpaid ?? 0) + 1;
+      c.paid = Math.max(0, c.paid - inv.amt); // [#174] counted when billed, never paid
+    }
     return false;
   });
 }

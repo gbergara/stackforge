@@ -616,6 +616,7 @@ export function receivablesTick(s: GameState) {
       logTx(s, "Client work|Bad debts", 0, `Written off: ${inv.client} never paid ${fmt$(inv.amt)}`);
       if (c) {
         c.latePay++;
+        c.paid = Math.max(0, c.paid - inv.amt); // [#174] it was counted when billed; it never came in
         c.sat = Math.max(0, c.sat - 20);
       }
       feed(
