@@ -727,7 +727,7 @@ function LeadershipGroup({ s }: { s: GameState }) {
               <b>{p.name}</b>
               <div className="tiny mute">
                 {titleOf(p)} · {p.activities[0] ? activityLabel(p.activities[0]) : tr("leading")}
-                {p.role !== "ceo"
+                {p.role !== "ceo" && p.role !== "coo"
                   ? tr(" · +{{v0}}% for their department", {
                       v0: ((deptBoost(s, s.people.find((x) => !isCLevel(x) && !x.founder && x.role === p.role) ?? p) - 1) * 100).toFixed(1),
                     })

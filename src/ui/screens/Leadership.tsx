@@ -242,6 +242,8 @@ export function Leadership({ s }: { s: GameState }) {
     finance: "accountant:5",
     people: "recruiter:5",
     legal: "lawyer:5",
+    product: "pm:5",
+    coo: "coo:4",
   };
   const hire = (d: string) => {
     sessionStorage.setItem("sf.jobpos", JOB[d]);
@@ -339,24 +341,24 @@ export function Leadership({ s }: { s: GameState }) {
                   <span className={"tiny " + (h.who ? "good" : need ? "warn" : "mute")}>
                     {h.you
                       ? mine
-                        ? "you"
+                        ? tr("you hold it")
                         : tr("you (acting)")
                       : h.who
                         ? h.who.name
                         : need
-                          ? "vacant"
+                          ? tr("vacant")
                           : tr("vacant · usual from {{from}} staff", { from })}
                   </span>
                 </div>
                 <span className="tiny mute">
-                  {info.name}. {info.is}
+                  {tr(info.name)}. {tr(info.is)}
                 </span>
                 <span className="tiny">
-                  <b>{tr("In the game:")}</b> {info.does}
+                  <b>{tr("In the game:")}</b> {tr(info.does)}
                 </span>
                 {!h.who && (
                   <span className="tiny warn">
-                    <b>{tr("Without one:")}</b> {info.lack}
+                    <b>{tr("Without one:")}</b> {tr(info.lack)}
                   </span>
                 )}
                 <div className="row" style={{ gap: 6, marginTop: 2 }}>

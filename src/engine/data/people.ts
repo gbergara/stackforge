@@ -46,6 +46,7 @@ export const ROLES: Role[] = [
     verb: "Doing everything",
   },
   { id: "pm", l: "Product manager", d: "product", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Testing what users want" },
+  { id: "coo", l: "Chief operating officer (COO)", d: "exec", w: [0, 0, 0.6, 0.4], tasks: [], verb: "Running operations" },
 ];
 export const roleOf = (id: RoleId) => ROLES.find((r) => r.id === id)!;
 

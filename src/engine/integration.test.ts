@@ -4550,10 +4550,11 @@ describe("executive meetings", () => {
     p.users = 4000;
     p.bugs = 30;
     expect(X.execMeet(s)).toMatch(/C-level/);
-    const cto = hire(s, "backend", "t0");
+    // strong leaders: a weak one can miss an issue they should raise ([#35])
+    const cto = hire(s, "backend", "t0", [100, 40, 40, 60], { lead: 100 });
     cto.track = "mgr";
     cto.level = 5;
-    const cfo = hire(s, "accountant", "t0");
+    const cfo = hire(s, "accountant", "t0", [60, 40, 40, 100], { lead: 100 });
     cfo.track = "mgr";
     cfo.level = 5;
     expect(X.seatOf(cto)).toBe("CTO");

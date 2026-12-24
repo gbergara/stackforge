@@ -46,7 +46,9 @@ export type OkrKind =
   | "rating"
   | "acquire"
   | "raise"
-  | "rpe";
+  | "rpe"
+  | "pms"
+  | "tested";
 export interface Okr {
   /** [M120] plan version (2: headcount split by real needs) */ planV?: number /** [M118] steps a fresh plan would add (shown, not added: plans are fixed for the quarter) */;
   extra?: number;
@@ -107,6 +109,7 @@ const qOf = (s: GameState) => {
 /** C-level seat of a person: managers at level 5+ (CTO, CMO, CFO, VP Sales…), and you as CEO plus the seat of your own role. */
 export function seatOf(p: Person, s?: GameState): string | null {
   if (p.role === "ceo") return "CEO";
+  if (p.role === "coo") return "COO";
   if (p.founder) {
     if (!s) return "CEO";
     const m = mySeat(s);
@@ -129,6 +132,8 @@ export const SEATS: [string, string, number, string][] = [
   ["finance", "CFO", 20, "runway, profitability, fundraising, acquisitions"],
   ["people", "Head of People", 30, "hiring and keeping people"],
   ["legal", "General Counsel", 60, "contracts, compliance, subsidiaries and disputes"],
+  ["product", "Chief Product Officer", 25, "what to build: product managers and testing ideas"],
+  ["coo", "COO", 40, "runs operations: carries out the plan steps of seats nobody holds"],
 ];
 /** [M117] The seat you hold yourself. Default: CEO until you hire one; with a hired CEO you can't also be CEO. */
 export function mySeat(s: GameState): string | null {
@@ -137,8 +142,11 @@ export function mySeat(s: GameState): string | null {
   if (m && m !== "exec" && hiredIn(s, m)) return null; // someone hired holds it now
   return m;
 }
-const hiredIn = (s: GameState, d: string) =>
-  execs(s).some((p) => p.role !== "ceo" && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d))));
+const inSeat = (p: Person, d: string) =>
+  d === "coo"
+    ? p.role === "coo"
+    : p.role !== "ceo" && p.role !== "coo" && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d)));
+const hiredIn = (s: GameState, d: string) => execs(s).some((p) => inSeat(p, d));
 /** Your title as founder when it isn't plain "Founder" (for titleOf in people.ts). */
 export const founderTitle = (s: GameState): string | null => {
   const m = s.company ? mySeat(s) : null;
@@ -157,7 +165,7 @@ export function seatHolder(s: GameState, d: string): { who: Person | null; you: 
     const c = ceoOf(s);
     return c ? { who: c, you: false } : { who: s.people.find((p) => p.founder) ?? null, you: true };
   } // no CEO hired: you are (acting) CEO
-  const h = execs(s).find((p) => p.role !== "ceo" && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d))));
+  const h = execs(s).find((p) => inSeat(p, d));
   if (h) return { who: h, you: false };
   return mySeat(s) === d ? { who: s.people.find((p) => p.founder) ?? null, you: true } : { who: null, you: false };
 }
@@ -211,13 +219,70 @@ export const SEAT_INFO: Record<string, { name: string; is: string; does: string;
     does: "Runs the Legal team: halves contractor inspection risk and fines, opens subsidiaries faster and cheaper; with employment delegated, opens one where EOR fees outweigh it.",
     lack: "Contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines.",
   },
+  product: {
+    name: "Chief Product Officer",
+    is: "Owns what gets built: the product managers, the roadmap and which ideas are worth building.",
+    does: "Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%.",
+    lack: "Ideas are built untested: about a third of them nobody uses.",
+  },
+  coo: {
+    name: "Chief Operating Officer",
+    is: "Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan).",
+    does: "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail.",
+    lack: "Steps of empty seats wait for you, unless you let a hired CEO run the plan.",
+  },
   people: {
-    name: "Head of People (CPO/CHRO)",
+    name: "Head of People (CHRO)",
     is: "Owns hiring and keeping people: recruiting, pay, morale.",
     does: "Proposes hiring and morale goals (raises for the most underpaid); lifts recruiters' output by up to 4%.",
     lack: "Turnover and pay gaps go unnoticed until people quit.",
   },
 };
+/** The seat texts above, listed so the language files get them (shown with tr()). */
+export const seatInfoLabels = () => [
+  tr("Chief Executive Officer"),
+  tr("Runs the company day to day: sets the direction, chairs the executive team, answers to the board and owners."),
+  tr(
+    "Picks a strategy each quarter, chairs the meeting, covers goals for seats nobody holds, can run the quarterly plan for you. A hired CEO lifts everyone's output by up to 6% (skill-based); a weak one misreads the numbers and drops planned steps more often.",
+  ),
+  tr("You do all of it yourself: you pick the goals, nobody covers empty seats, no management boost."),
+  tr("Chief Technology Officer"),
+  tr("Owns technology: engineering, infrastructure and quality."),
+  tr("Proposes bug, uptime and rating goals; lifts engineering, ops and QA output by up to 4% (leadership skill)."),
+  tr("Quality goals only come from a hired CEO; no boost for engineering. Bugs and outages tend to be noticed late."),
+  tr("Chief Marketing Officer"),
+  tr("Owns growth: brand, campaigns, pricing research and new markets."),
+  tr("Proposes user-growth and new-market goals; lifts marketers' output by up to 4%."),
+  tr("Nobody pushes growth or spots new markets unless a hired CEO covers it."),
+  tr("VP of Sales"),
+  tr("Owns revenue from customers: client work, business deals, the sales team."),
+  tr("Proposes client-revenue goals; lifts salespeople's output by up to 4%."),
+  tr("Client work grows only as fast as you pick it yourself."),
+  tr("Chief Financial Officer"),
+  tr("Owns money: cash, budget, fundraising, acquisitions."),
+  tr("Proposes runway, profit and recurring-revenue goals, and the companies worth buying; lifts finance output by up to 4%."),
+  tr("No one watches runway or brings you acquisition targets unless a hired CEO covers it."),
+  tr("General Counsel"),
+  tr("Owns legal risk: contracts, subsidiaries abroad, compliance and disputes."),
+  tr(
+    "Runs the Legal team: halves contractor inspection risk and fines, opens subsidiaries faster and cheaper; with employment delegated, opens one where EOR fees outweigh it.",
+  ),
+  tr("Contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines."),
+  tr("Chief Product Officer"),
+  tr("Owns what gets built: the product managers, the roadmap and which ideas are worth building."),
+  tr("Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%."),
+  tr("Ideas are built untested: about a third of them nobody uses."),
+  tr("Chief Operating Officer"),
+  tr("Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan)."),
+  tr(
+    "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail.",
+  ),
+  tr("Steps of empty seats wait for you, unless you let a hired CEO run the plan."),
+  tr("Head of People (CHRO)"),
+  tr("Owns hiring and keeping people: recruiting, pay, morale."),
+  tr("Proposes hiring and morale goals (raises for the most underpaid); lifts recruiters' output by up to 4%."),
+  tr("Turnover and pay gaps go unnoticed until people quit."),
+];
 /** A deterministic standard-normal draw from a key (Box–Muller on a 32-bit hash): no game RNG consumed. */
 export function hashGauss(key: string) {
   let h = 2166136261;
@@ -418,6 +483,10 @@ export function measure(s: GameState, o: Okr): number {
       return (s.subs ?? []).length;
     case "raise":
       return (s.rounds ?? []).some((r) => r.k === o.cat) ? 1 : 0;
+    case "pms":
+      return s.people.filter((p) => p.role === "pm").length;
+    case "tested":
+      return testedCount(s);
   }
 }
 /** Google's OKR grade: progress from where it started to the target, 0–1. */
@@ -486,7 +555,7 @@ export function proposals(s: GameState): Okr[] {
     const d = x.founder ? (x.role === "founder" ? "ceo" : dom(x)) : dom(x);
     const domains =
       x.role === "ceo"
-        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people"].filter((k) => !held.has(k))]
+        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people", "product"].filter((k) => !held.has(k))]
         : x.founder
           ? ms && ms !== "exec"
             ? ceo
@@ -736,6 +805,31 @@ export function proposals(s: GameState): Okr[] {
             actL: "Post a job: full-stack developer",
           });
         }
+      } else if (k === "product") {
+        // [#35] the CPO: product managers first, then ideas tested before they're built (a test takes about four weeks)
+        const pms = s.people.filter((p) => p.role === "pm").length;
+        if (live.length && !pms)
+          add(x, {
+            title: tr("Hire a product manager"),
+            why: tr("About a third of the ideas in a backlog are never used. A PM tests them before the team builds them."),
+            kind: "pms",
+            base: 0,
+            target: 1,
+            dir: 1,
+            act: job("pm"),
+            actL: "Post a job: product manager",
+          });
+        else if (pms) {
+          const now = testedCount(s);
+          add(x, {
+            title: tr("Test {{v0}} backlog ideas this quarter", { v0: 3 * pms }),
+            why: tr("{{v0}} product managers, about three tests each a quarter: build the hits, skip the duds.", { v0: pms }),
+            kind: "tested",
+            base: now,
+            target: now + 3 * pms,
+            dir: 1,
+          });
+        }
       } else if (k === "support" || k === "design") {
         const top = [...live].sort((a, b) => b.users - a.users)[0];
         if (top)
@@ -751,7 +845,15 @@ export function proposals(s: GameState): Okr[] {
       }
     }
   }
-  const keep = out.filter((o) => o.target !== o.base || o.kind === "enter" || o.kind === "clientRev");
+  // [#35] a hired exec reads their domain only as well as their skill: each issue they should raise is missed with the
+  // same chance a step of theirs fails (5% for the best, 35% for the weakest), the same draw all quarter
+  const q = qOf(s);
+  const seen = out.filter((o) => {
+    const w = s.people.find((p) => p.id === o.who);
+    if (!w || w.founder) return true;
+    return hashGauss(`${q}:${w.id}:${o.kind}:${o.pid ?? ""}`) <= normInv(1 - failChance(leaderSkill(w)));
+  });
+  const keep = seen.filter((o) => o.target !== o.base || o.kind === "enter" || o.kind === "clientRev");
   for (const o of keep) o.steps = planFor(s, o);
   return keep;
 }
@@ -929,11 +1031,13 @@ export function stepSeat(st: Step): string {
       ? "marketing"
       : a === "sales"
         ? "sales"
-        : ["qa", "ops", "design"].includes(a)
-          ? "eng"
-          : a === "support"
-            ? "exec"
-            : "people";
+        : a === "pm"
+          ? "product"
+          : ["qa", "ops", "design"].includes(a)
+            ? "eng"
+            : a === "support"
+              ? "exec"
+              : "people";
   if (["prio", "feat", "autopick", "platform", "freeze"].includes(k)) return "eng";
   if (k === "newteam") return "exec";
   if (k === "price") return "marketing";
@@ -944,7 +1048,7 @@ export function stepSeat(st: Step): string {
 }
 /** A leader's skill at getting things done in their seat (0–100): leadership and the craft of the seat. */
 export const leaderSkill = (p: Person) =>
-  p.role === "ceo"
+  p.role === "ceo" || p.role === "coo"
     ? ceoSkill(p)
     : 0.5 * (p.lead ?? 0) +
       0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
@@ -959,8 +1063,12 @@ export function executor(s: GameState, st: Step): Person | null {
     if (h.who && !h.you) return h.who;
   }
   const ceo = ceoOf(s);
-  return ceo && s.exec?.delegate ? ceo : null;
+  if (ceo && s.exec?.delegate) return ceo;
+  // [#35] a COO carries out the steps nobody else owns (Bennett & Miles 2006: the COO as the executor of the plan)
+  return s.people.find((p) => p.role === "coo") ?? null;
 }
+/** ideas product managers have tested so far, across products */
+export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
 /** Each leader works through the steps they own; each attempt can fail, more often for a weaker leader. */
 function leadersWork(s: GameState, okrs: Okr[], only?: Person): { done: string[]; failed: string[]; by: Map<string, string[]> } {
   const done: string[] = [],
@@ -1169,7 +1277,7 @@ export function ceoArrives(s: GameState) {
 }
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and managers at level 5 (CTO, CMO, CFO, VP of Sales…). */
-export const isCLevel = (p: Person) => !p.founder && (p.role === "ceo" || (p.track === "mgr" && p.level >= 5));
+export const isCLevel = (p: Person) => !p.founder && (p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5));
 /** Take C-levels out of every team (they lead departments, not squads). Returns how many moved. */
 export function clevelsOutOfTeams(s: GameState): number {
   let n = 0;
@@ -1193,7 +1301,7 @@ export function deptBoost(s: GameState, p: Person): number {
   if (!c || c[0] !== s.day) {
     const m: Record<string, number> = {};
     for (const x of s.people)
-      if (isCLevel(x) && x.role !== "ceo") {
+      if (isCLevel(x) && x.role !== "ceo" && x.role !== "coo") {
         const k = fam(roleOf(x.role).d);
         m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
       }
@@ -1672,6 +1780,22 @@ export function planFor(s: GameState, o: Okr): Step[] {
       });
       break;
     }
+    case "pms":
+      add({
+        l: tr("Hire a product manager"),
+        why: tr("Put them on the team that builds your main product: they test its backlog."),
+        key: "job:pm:0",
+        act: job("pm"),
+      });
+      break;
+    case "tested":
+      add({
+        l: tr("Let the backlog build the tested hits"),
+        why: tr("Products → Backlog: keep “Build the most-wanted next” on, so hits go first and duds wait."),
+        key: "nav:backlog",
+        go: ["products", { prodtab: "backlog" }],
+      });
+      break;
     case "acquire": {
       const d = (o.act as { id?: string } | undefined)?.id,
         deal = s.world?.deals?.find((x) => x.id === d);
@@ -1942,6 +2066,10 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
       return { go: "finance", tabs: { finance: "eq" }, l: "Finance · Investors" };
     case "acquire":
       return { go: "company", tabs: { company: "subs" }, l: "Company · subsidiaries" };
+    case "pms":
+      return { go: "team", tabs: { team: "people" }, l: "Team · people" };
+    case "tested":
+      return { go: "products", tabs: { prodtab: "backlog" }, l: "Products · backlog" };
   }
 }
 

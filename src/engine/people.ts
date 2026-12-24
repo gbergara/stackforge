@@ -94,6 +94,7 @@ export const setFounderSeat = (v: string | null) => {
 };
 export function mgrTitle(role: string, level: number): string {
   if (role === "ceo") return "CEO";
+  if (role === "coo") return "COO";
   const d = roleOf(role as never).d;
   if (level < 4) return tr("Team Lead · {{l}}", { l: roleOf(role as never).l });
   const T: Record<string, [string, string]> = {
@@ -116,8 +117,8 @@ export function mgrTitle(role: string, level: number): string {
 export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
   mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[lvl]} ${roleOf(role as never).l}`;
 export const titleOf = (p: Person) =>
-  p.role === "ceo"
-    ? "CEO"
+  p.role === "ceo" || p.role === "coo"
+    ? p.role.toUpperCase()
     : p.founder && founderSeat
       ? founderSeat
       : p.founder && hasCeo

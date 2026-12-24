@@ -280,6 +280,7 @@ export function rolePay(role: string, y: number): number {
     recruiter: 0.8,
     lawyer: 1.05,
     pm: 1,
+    coo: 1.35,
     ceo: 1.5,
     founder: 1,
   };

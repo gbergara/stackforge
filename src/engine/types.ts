@@ -21,6 +21,7 @@ export type RoleId =
   | "recruiter"
   | "lawyer"
   | "pm"
+  | "coo"
   | "ceo"
   | "founder";
 
