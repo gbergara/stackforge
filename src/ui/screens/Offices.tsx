@@ -57,7 +57,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           <OfficePic kind={o.kind} desks={o.desks} cond={o.cond} seed={o.id} size={58} />
           <div>
             <div className="eyebrow">
-              {flagOf(o.city)} {cityById(o.city).l} · {o.kind === "cowork" ? "coworking" : o.own ? "owned" : "rented"}
+              {flagOf(o.city)} {cityById(o.city).l} · {o.kind === "cowork" ? tr("coworking") : o.own ? tr("owned") : tr("rented")}
               {s.hq === o.id ? tr(" · HQ") : ""}
             </div>
             <h3>
@@ -94,7 +94,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
       </div>
       <div className="row" style={{ gap: 6 }}>
         <Pill k={o.cond >= 80 ? "good" : o.cond < 55 ? "warn" : ""}>
-          {condOf(o.cond).l} · {Math.round(o.cond)}
+          {tr(condOf(o.cond).l)} · {Math.round(o.cond)}
         </Pill>
         <Pill k={used > cap ? "bad" : ""}>
           {tr("{{v0}} of {{cap}} desks used{{v2}}{{v3}}", {
@@ -356,7 +356,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       <OfficePic kind={l.kind} desks={l.desks} cond={l.cond} seed={l.id} size={58} />
       <div className="row between">
         <span className="brand2">
-          {flagOf(l.city)} {c.l} · {l.kind === "cowork" ? "coworking" : "office"}
+          {flagOf(l.city)} {c.l} · {l.kind === "cowork" ? tr("coworking") : tr("office")}
         </span>
         <span className="dim tiny">{tr("{{v0}}d left", { v0: l.expires - s.day })}</span>
       </div>
@@ -1008,7 +1008,7 @@ function OfficeList({ s }: { s: GameState }) {
                       <span className="dim">—</span>
                     ) : (
                       <>
-                        {condOf(x.cond).l} <span className="dim">{Math.round(x.cond)}</span>
+                        {tr(condOf(x.cond).l)} <span className="dim">{Math.round(x.cond)}</span>
                       </>
                     )}
                   </td>

@@ -6096,5 +6096,17 @@
  "Saves up to {{v0}}/month": "Ahorra hasta {{v0}}/mes",
  "Weekends are grey": "Los fines de semana en gris",
  "Today is orange": "Hoy en naranja",
- "Holiday allowance follows the law where each person works (Engine → Holidays)": "Los días de vacaciones siguen la ley del lugar donde trabaja cada persona (Motor → Vacaciones)"
+ "Holiday allowance follows the law where each person works (Engine → Holidays)": "Los días de vacaciones siguen la ley del lugar donde trabaja cada persona (Motor → Vacaciones)",
+ "Your apartment": "Tu piso",
+ "The Hive coworking": "El coworking The Hive",
+ "Your office": "Tu oficina",
+ "Needs work": "Para reformar",
+ "Ready to use": "Lista para usar",
+ "Renovated": "Reformada",
+ "Prime": "De primera",
+ "coworking": "coworking",
+ "owned": "en propiedad",
+ "rented": "de alquiler",
+ "office": "oficina",
+ "consumer": "consumo"
 }

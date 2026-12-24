@@ -68,7 +68,7 @@ export function Overview({ s, go }: Props) {
       <div className="head slim">
         <div>
           <div className="eyebrow">
-            {STAGE(s)} · {LAYOUTS[s.layout].l}
+            {STAGE(s)} · {tr(LAYOUTS[s.layout].l)}
           </div>
           <h1>{s.layout === "home" ? tr("Your home office") : s.layout === "cowork" ? tr("Your coworking desks") : tr("Headquarters")}</h1>
         </div>

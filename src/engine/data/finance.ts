@@ -1,3 +1,4 @@
+import { tr } from "../../i18n/core";
 // ECB main refinancing rate, yearly average (%), the base every lender prices from.
 // Before the euro (1998) the Bank of Spain's intervention rate is used.
 export const BASE_RATE: Record<number, number> = {
@@ -199,3 +200,5 @@ export const LAYOUTS = {
   cowork: { l: "The Hive coworking", cap: 6, rentPer: 300, rent: 0 },
   office: { l: "Your office", cap: 19, rentPer: 0, rent: 9000 },
 } as const;
+/** The names above, listed so the language files get them (shown with tr(l)). */
+export const layoutLabels = () => [tr("Your apartment"), tr("The Hive coworking"), tr("Your office")];

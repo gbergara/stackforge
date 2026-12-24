@@ -796,7 +796,7 @@ export function Company({ s, go }: Props) {
               </div>
               <div className="row between">
                 <span className="mute">{tr("Workplace")}</span>
-                <span>{LAYOUTS[s.layout].l}</span>
+                <span>{tr(LAYOUTS[s.layout].l)}</span>
               </div>
               <div className="row between">
                 <span className="mute">{tr("People")}</span>

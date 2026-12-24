@@ -443,7 +443,7 @@ export function MarketResearch({
           {ops.map((o) => (
             <tr key={o.cat} style={o.cat === cat ? { background: "var(--panel2)" } : undefined}>
               <td>
-                {CATS[o.cat].l} <span className="dim tiny">{CATS[o.cat].b2b ? "B2B" : "consumer"}</span>
+                {tr(CATS[o.cat].l)} <span className="dim tiny">{CATS[o.cat].b2b ? "B2B" : tr("consumer")}</span>
               </td>
               <td data-sort={o.size} className="r num">
                 {fmtN(o.size)}
@@ -511,7 +511,7 @@ export function Outlook({ s, cat }: { s: GameState; cat: CategoryId }) {
         {cats.map((c, i) => (
           <span key={c}>
             <i style={{ display: "inline-block", width: 10, height: 3, background: LINE_C[i], verticalAlign: "middle", marginRight: 4 }} />
-            {CATS[c].l}
+            {tr(CATS[c].l)}
             {CATS[c].from > y0 ? tr(" (from {{from}})", { from: CATS[c].from }) : ""}
           </span>
         ))}

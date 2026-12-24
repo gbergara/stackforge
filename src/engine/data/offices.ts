@@ -1,3 +1,4 @@
+import { tr } from "../../i18n/core";
 import { WORLD_CITIES } from "./world";
 // Office markets. Figures are typical B-grade office space around 2019 (agency market reports:
 // CBRE, JLL, Cushman & Wakefield), scaled through the years by the local cycle.
@@ -118,6 +119,8 @@ export const CONDITION = [
   { min: 80, l: "Renovated", f: 1.15 },
   { min: 92, l: "Prime", f: 1.35 },
 ];
+/** The condition names, listed so the language files get them (shown with tr(l)). */
+export const conditionLabels = () => [tr("Needs work"), tr("Ready to use"), tr("Renovated"), tr("Prime")];
 export const condOf = (c: number) => [...CONDITION].reverse().find((x) => c >= x.min)!;
 
 /** [#76] Real coworking spaces: they turn up in their city's office market from the year they opened, under their own
