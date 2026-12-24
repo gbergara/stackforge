@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.46.0](https://github.com/gbergara/stackforge/compare/v0.45.0...v0.46.0) (2026-12-24)
+
+### ✨ Features
+
+* **products:** platform shifts: consumer products reach only the people on the devices they run on (fixes [#28](https://github.com/gbergara/stackforge/issues/28)) ([e02ca32](https://github.com/gbergara/stackforge/commit/e02ca32f0717f44e8832037beb22f984b6fe5754))
+
 ## [0.45.0](https://github.com/gbergara/stackforge/compare/v0.44.0...v0.45.0) (2026-12-24)
 
 ### ✨ Features
