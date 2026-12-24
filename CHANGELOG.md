@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.62.0](https://github.com/gbergara/stackforge/compare/v0.61.0...v0.62.0) (2026-12-24)
+
+### ✨ Features
+
+* **people:** a database skill, DBAs and SREs, and specialist jobs for you (fixes [#131](https://github.com/gbergara/stackforge/issues/131)) ([829a99e](https://github.com/gbergara/stackforge/commit/829a99e6c9bb9a2d4e560c051cd6d0f2933bcff3))
+* **security:** a security skill, security engineers and teams, and a CISO (fixes [#130](https://github.com/gbergara/stackforge/issues/130)) ([f1ae47f](https://github.com/gbergara/stackforge/commit/f1ae47f03745699a0d22901c9dc4a6d649ff8352))
+
 ## [0.61.0](https://github.com/gbergara/stackforge/compare/v0.60.0...v0.61.0) (2026-12-24)
 
 ### ✨ Features
