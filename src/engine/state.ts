@@ -1,3 +1,4 @@
+import { syncSkills } from "./data/skills";
 import { canPay, maxPrice, refPrice } from "./products";
 import { sexOfName } from "./sex";
 import { resizeHostMove } from "./migration";
@@ -280,6 +281,7 @@ export function upgrade(raw: unknown): GameState {
     p.sec ??= secStart(p.role, p.level, p.sk[0], p.sk[2]);
     p.db ??= dbStart(p.role, p.level, p.sk[0], p.sk[2]);
     p.lead ??= p.founder ? 30 : 10 + p.level * 8;
+    syncSkills(p); // [#183] the thirteen skills, from these
     p.rec ||= {};
     p.recSince ??= p.levelSince;
     p.workDays ??= 0;

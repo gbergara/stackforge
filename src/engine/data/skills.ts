@@ -1,29 +1,41 @@
-// [#183] Ten skills instead of four, rated from O*NET (CC BY 4.0).
-// The game's four skill families (Code, Design, Ops, Sales) stay the engine's working values for now; each person's
-// ten skills are read from them by the importance O*NET gives each skill in the matching occupation:
-//   skill = family value × importance(role, skill) ÷ the highest importance among that family's skills for the role
-// so a role's most important skill in a family equals the family value, and the others follow O*NET's proportions.
-// Source: O*NET 30.2 Database (U.S. Department of Labor, Employment and Training Administration), Skills.txt and
-// Knowledge.txt, scale IM (importance, 1–5). Licensed under CC BY 4.0. Pulled for the occupations below.
+// [#183] One stored skill set per person: thirteen skills rated from O*NET (CC BY 4.0).
+//
+// Each person keeps `skills`, thirteen values 0–100. The older values are kept as views of them, so every system that
+// still reads them works unchanged:
+//  - five older skills ARE five of the thirteen: care = Customer service, lead = People management, rel = Reliability,
+//    sec = Security, db = Databases;
+//  - the four families (sk: Code, Design, Ops, Sales) are summaries of the skills read from them ("convertible"):
+//      family = Σ skill × importance ÷ Σ importance² / top          (over the family's convertible skills)
+//    which gives back exactly the family value a person was converted from, so nobody changes on load.
+// Conversion (an old save, a new person): a kept skill copies its older value; a convertible one is
+//      skill = family value × importance(role, skill) ÷ top importance among that family's convertible skills
+// Until work trains the thirteen directly (step 3), changes to the older values flow into the skills each day (sync).
+// Importances: O*NET 30.2 Database (USDOL/ETA), Skills.txt and Knowledge.txt, scale IM (1–5), for the occupation each
+// role maps to. Databases has no O*NET descriptor: it is the game's own skill from #131.
 import type { Person } from "../types";
 import { tr } from "../../i18n/core";
 
-export const SKILL_IDS = ["prog", "test", "design", "ops", "sec", "sales", "mkt", "serv", "mgmt", "fin"] as const;
+export const SKILL_IDS = ["prog", "test", "design", "ops", "rel", "db", "sec", "sales", "mkt", "serv", "mgmt", "fin", "law"] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
+export type Skills = Record<SkillId, number>;
 
-/** Each skill: its name, the O*NET descriptor it is rated by, and the game's skill family it is read from
- *  (0 Code, 1 Design, 2 Ops, 3 Sales: people and business skills). */
-export const SKILL_DEF: Record<SkillId, { l: string; onet: string; fam: 0 | 1 | 2 | 3 }> = {
+type Keep = "care" | "lead" | "rel" | "sec" | "db";
+/** name, O*NET descriptor and element id, the family it belongs to (0 Code, 1 Design, 2 Ops, 3 Sales: people and
+ *  business), and either the older value it keeps (keep) or that it is read from its family (convertible). */
+export const SKILL_DEF: Record<SkillId, { l: string; onet: string; fam: 0 | 1 | 2 | 3; keep?: Keep }> = {
   prog: { l: "Programming", onet: "Programming (skill 2.B.3.e)", fam: 0 },
-  test: { l: "Testing", onet: "Quality Control Analysis (skill 2.B.3.d)", fam: 0 },
+  test: { l: "Testing", onet: "Quality Control Analysis (skill 2.B.3.m)", fam: 0 },
   design: { l: "Design", onet: "Design (knowledge 2.C.3.c)", fam: 1 },
-  ops: { l: "Operations", onet: "Troubleshooting (skill 2.B.3.j)", fam: 2 },
-  sec: { l: "Security", onet: "Public Safety and Security (knowledge 2.C.8.a)", fam: 2 },
+  ops: { l: "Operations", onet: "Troubleshooting (skill 2.B.3.k)", fam: 2 },
+  rel: { l: "Reliability", onet: "Operations Monitoring (skill 2.B.3.g)", fam: 2, keep: "rel" },
+  db: { l: "Databases", onet: "the game's own (#131)", fam: 2, keep: "db" },
+  sec: { l: "Security", onet: "Public Safety and Security (knowledge 2.C.8.a)", fam: 2, keep: "sec" },
   sales: { l: "Sales", onet: "Persuasion (skill 2.B.1.c)", fam: 3 },
   mkt: { l: "Marketing", onet: "Sales and Marketing (knowledge 2.C.1.d)", fam: 3 },
-  serv: { l: "Customer service", onet: "Service Orientation (skill 2.B.1.f)", fam: 3 },
-  mgmt: { l: "People management", onet: "Management of Personnel Resources (skill 2.B.5.d)", fam: 3 },
+  serv: { l: "Customer service", onet: "Service Orientation (skill 2.B.1.f)", fam: 3, keep: "care" },
+  mgmt: { l: "People management", onet: "Management of Personnel Resources (skill 2.B.5.d)", fam: 3, keep: "lead" },
   fin: { l: "Financial management", onet: "Management of Financial Resources (skill 2.B.5.b)", fam: 3 },
+  law: { l: "Legal", onet: "Law and Government (knowledge 2.C.8.b)", fam: 3 },
 };
 /** The skill names, for the language files (shown through tr()). */
 export const skillLabels = () => [
@@ -31,32 +43,35 @@ export const skillLabels = () => [
   tr("Testing"),
   tr("Design"),
   tr("Operations"),
+  tr("Reliability"),
+  tr("Databases"),
   tr("Security"),
   tr("Sales"),
   tr("Marketing"),
   tr("Customer service"),
   tr("People management"),
   tr("Financial management"),
+  tr("Legal"),
 ];
 
-/** O*NET 30.2 importance (1–5), in SKILL_IDS order, for each occupation the game's roles map to. */
+/** O*NET 30.2 importance (1–5) per occupation, in SKILL_IDS order (db: none, 0). */
 const IM: Record<string, number[]> = {
-  "15-1252.00": [4.0, 2.75, 2.62, 2.75, 2.88, 2.7, 2.57, 2.19, 2.25, 1.75], // Software Developers
-  "15-1254.00": [4.12, 2.75, 2.12, 2.88, 2.88, 2.96, 1.96, 2.25, 2.38, 1.75], // Web Developers
-  "15-1244.00": [3.62, 3.25, 3.75, 2.75, 3.0, 2.79, 2.48, 1.69, 3.0, 2.0], // Network and Computer Systems Administrators
-  "15-1253.00": [3.62, 3.38, 2.88, 2.5, 2.5, 3.0, 1.76, 1.41, 2.12, 1.5], // Software Quality Assurance Analysts and Testers
-  "27-1024.00": [2.12, 1.88, 1.0, 3.0, 3.0, 4.7, 1.7, 3.65, 2.25, 1.88], // Graphic Designers
-  "41-4011.00": [2.0, 1.88, 1.0, 4.25, 3.75, 2.16, 1.66, 4.31, 2.62, 2.62], // Sales Reps, Technical and Scientific Products
-  "13-1161.00": [2.12, 1.62, 1.0, 3.12, 2.88, 1.87, 1.61, 4.09, 2.75, 1.75], // Market Research Analysts and Marketing Specialists
-  "43-4051.00": [1.5, 1.12, 1.0, 3.0, 4.0, 1.29, 2.82, 3.45, 2.38, 1.38], // Customer Service Representatives
-  "13-2011.00": [2.0, 1.88, 1.0, 3.0, 3.12, 1.25, 1.33, 1.98, 2.75, 2.25], // Accountants and Auditors
-  "13-1071.00": [1.62, 1.75, 1.0, 2.88, 3.38, 1.22, 2.19, 1.62, 2.88, 1.88], // Human Resources Specialists
-  "23-1011.00": [1.5, 1.0, 1.0, 4.0, 3.12, 1.04, 2.35, 1.91, 2.88, 2.0], // Lawyers
-  "11-1011.00": [1.75, 1.88, 1.5, 4.0, 3.12, 1.91, 3.88, 3.81, 4.25, 4.25], // Chief Executives
-  "11-3021.00": [2.75, 2.75, 2.5, 3.12, 2.88, 2.61, 1.94, 1.92, 3.62, 3.0], // Computer and Information Systems Managers
-  "11-1021.00": [1.5, 2.38, 1.75, 3.62, 3.25, 2.32, 2.74, 2.99, 3.75, 3.0], // General and Operations Managers
-  "15-1212.00": [2.62, 3.0, 2.12, 2.62, 2.88, 2.4, 3.27, 1.51, 2.88, 1.75], // Information Security Analysts
-  "15-1242.00": [3.38, 2.5, 2.5, 2.62, 2.88, 2.8, 2.55, 1.71, 2.75, 1.75], // Database Administrators
+  "15-1252.00": [4.0, 2.75, 2.7, 2.62, 2.75, 0, 2.57, 2.75, 2.19, 2.88, 2.25, 1.75, 1.74], // Software Developers
+  "15-1254.00": [4.12, 2.75, 2.96, 2.12, 2.25, 0, 1.96, 2.88, 2.25, 2.88, 2.38, 1.75, 1.79], // Web Developers
+  "15-1244.00": [3.62, 3.25, 2.79, 3.75, 3.38, 0, 2.48, 2.75, 1.69, 3.0, 3.0, 2.0, 2.13], // Network and Computer Systems Administrators
+  "15-1253.00": [3.62, 3.38, 3.0, 2.88, 3.0, 0, 1.76, 2.5, 1.41, 2.5, 2.12, 1.5, 1.59], // Software QA Analysts and Testers
+  "27-1024.00": [2.12, 1.88, 4.7, 1.0, 2.0, 0, 1.7, 3.0, 3.65, 3.0, 2.25, 1.88, 1.8], // Graphic Designers
+  "41-4011.00": [2.0, 1.88, 2.16, 1.0, 1.88, 0, 1.66, 4.25, 4.31, 3.75, 2.62, 2.62, 1.93], // Sales Reps, Technical and Scientific Products
+  "13-1161.00": [2.12, 1.62, 1.87, 1.0, 1.88, 0, 1.61, 3.12, 4.09, 2.88, 2.75, 1.75, 2.65], // Market Research Analysts and Marketing Specialists
+  "43-4051.00": [1.5, 1.12, 1.29, 1.0, 1.75, 0, 2.82, 3.0, 3.45, 4.0, 2.38, 1.38, 1.99], // Customer Service Representatives
+  "13-2011.00": [2.0, 1.88, 1.25, 1.0, 1.75, 0, 1.33, 3.0, 1.98, 3.12, 2.75, 2.25, 3.33], // Accountants and Auditors
+  "13-1071.00": [1.62, 1.75, 1.22, 1.0, 1.5, 0, 2.19, 2.88, 1.62, 3.38, 2.88, 1.88, 3.3], // Human Resources Specialists
+  "23-1011.00": [1.5, 1.0, 1.04, 1.0, 1.38, 0, 2.35, 4.0, 1.91, 3.12, 2.88, 2.0, 4.98], // Lawyers
+  "11-1011.00": [1.75, 1.88, 1.91, 1.5, 2.0, 0, 3.88, 4.0, 3.81, 3.12, 4.25, 4.25, 3.48], // Chief Executives
+  "11-3021.00": [2.75, 2.75, 2.61, 2.5, 2.88, 0, 1.94, 3.12, 1.92, 2.88, 3.62, 3.0, 2.12], // Computer and Information Systems Managers
+  "11-1021.00": [1.5, 2.38, 2.32, 1.75, 2.25, 0, 2.74, 3.62, 2.99, 3.25, 3.75, 3.0, 2.56], // General and Operations Managers
+  "15-1212.00": [2.62, 3.0, 2.4, 2.12, 3.0, 0, 3.27, 2.62, 1.51, 2.88, 2.88, 1.75, 2.7], // Information Security Analysts
+  "15-1242.00": [3.38, 2.5, 2.8, 2.5, 2.75, 0, 2.55, 2.62, 1.71, 2.88, 2.75, 1.75, 2.44], // Database Administrators
 };
 /** The occupation each role is rated as (15-1255.00 Web and Digital Interface Designers and 41-3091.00 Sales
  *  Representatives of Services have no ratings in 30.2: graphic designers and technical sales stand in). */
@@ -82,15 +97,54 @@ export const ROLE_OCC: Record<string, string> = {
   security: "15-1212.00",
   dba: "15-1242.00",
 };
+/** A role's importance of each skill (O*NET 30.2, 1–5). */
+export const importance = (role: string): Skills => {
+  const im = IM[ROLE_OCC[role] ?? "15-1252.00"];
+  return Object.fromEntries(SKILL_IDS.map((k, i) => [k, im[i]])) as Skills;
+};
+const CONV = (f: number) => SKILL_IDS.filter((k) => SKILL_DEF[k].fam === f && !SKILL_DEF[k].keep);
+const topOf = (im: Skills, f: number) => Math.max(...CONV(f).map((k) => im[k]));
 
-/** A person's ten skills (0–100), read from their four skill families by their role's O*NET importances. */
-export function skillsOf(p: Pick<Person, "sk" | "role">): Record<SkillId, number> {
-  const im = IM[ROLE_OCC[p.role] ?? "15-1252.00"],
-    out = {} as Record<SkillId, number>;
-  for (const [i, k] of SKILL_IDS.entries()) {
-    const f = SKILL_DEF[k].fam,
-      top = Math.max(...SKILL_IDS.filter((x) => SKILL_DEF[x].fam === f).map((x) => im[SKILL_IDS.indexOf(x)]));
-    out[k] = Math.min(100, (p.sk[f] ?? 0) * (im[i] / top));
+type Src = Pick<Person, "sk"> & Partial<Pick<Person, "role" | "care" | "lead" | "rel" | "sec" | "db" | "skills">>;
+/** Thirteen skills from the older values (an old save, a new person, a snapshot of someone who left). */
+export function toSkills(p: Src): Skills {
+  const im = importance(p.role ?? ""),
+    out = {} as Skills;
+  for (const k of SKILL_IDS) {
+    const d = SKILL_DEF[k];
+    out[k] = d.keep ? (p[d.keep] ?? 0) : Math.min(100, (p.sk[d.fam] ?? 0) * (im[k] / topOf(im, d.fam)));
   }
   return out;
+}
+/** A family's summary of the skills (gives back the family value a person was converted from). */
+export function familyOf(sx: Skills, role: string, f: number): number {
+  const im = importance(role),
+    top = topOf(im, f),
+    ks = CONV(f);
+  return ks.reduce((a, k) => a + sx[k] * im[k], 0) / ks.reduce((a, k) => a + (im[k] * im[k]) / top, 0);
+}
+/** A person's skills: the stored ones, or (before the first sync) read from the older values. */
+export const skillsOf = (p: Src): Skills => (p.skills as Skills | undefined) ?? toSkills(p);
+
+/** Keep the thirteen skills and the older values in step. A new person gets their skills; afterwards whatever
+ *  changed an older value (practice, training, a test) moves the skills with it: a kept value is copied, and a family's
+ *  convertible skills are scaled so the family's summary equals its value again. */
+export function syncSkills(p: Person) {
+  if (!p.skills) {
+    p.skills = toSkills(p);
+    return;
+  }
+  const sx = p.skills as Skills;
+  for (const k of SKILL_IDS) {
+    const d = SKILL_DEF[k];
+    if (d.keep) sx[k] = p[d.keep] ?? sx[k] ?? 0;
+    else sx[k] ??= toSkills(p)[k]; // a skill added after this person's skills were stored
+  }
+  for (let f = 0; f < 4; f++) {
+    const want = p.sk[f] ?? 0,
+      now = familyOf(sx, p.role, f);
+    if (Math.abs(now - want) < 1e-9) continue;
+    const fresh = toSkills(p);
+    for (const k of CONV(f)) sx[k] = now > 0 ? Math.min(100, (sx[k] * want) / now) : fresh[k];
+  }
 }

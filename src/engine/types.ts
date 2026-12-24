@@ -141,6 +141,8 @@ export interface Person {
   role: RoleId;
   founder?: boolean;
   sk: Sk;
+  /** [#183] the thirteen skills (data/skills.ts); older saves get them on load, from sk and the five older skills */
+  skills?: Partial<Record<import("./data/skills").SkillId, number>>;
   techs: string[];
   /** proficiency 0–100 in each language, framework or tool they know */
   tp: Record<string, number>;

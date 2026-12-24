@@ -1017,12 +1017,12 @@ export const DOCS: Doc[] = [
   {
     id: "skills10",
     grp: "People",
-    name: "Ten skills, rated from O*NET",
-    drives: "Personal → My CV: your skills (#183)",
-    f: "skill = family value × importance(role, skill) ÷ the highest importance among that family's skills for the role\nfamilies: Code (programming, testing), Design (design), Ops (operations, security), Sales (sales, marketing, customer service, people management, financial management)\nimportance: O*NET 30.2, scale IM (1–5), for the occupation each role maps to (e.g. backend → 15-1252.00 Software Developers, support → 43-4051.00 Customer Service Representatives)",
-    ref: "O*NET 30.2 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), Skills and Knowledge files, used under the CC BY 4.0 licence. O*NET® is a trademark of USDOL/ETA.",
+    name: "Thirteen skills, rated from O*NET",
+    drives: "Personal → My CV, person cards, Team and Organization skill columns (#183)",
+    f: "each person stores 13 skills: programming, testing, design, operations, reliability, databases, security, sales, marketing, customer service, people management, financial management, legal\nkept skills: customer service = care, people management = lead, reliability = rel, security = sec, databases = db\nconverted skill = family value × importance(role, skill) ÷ top importance among the family's converted skills\nfamily (Code, Design, Ops, Sales) = Σ skill × importance ÷ Σ importance² / top: gives back the old value exactly\nuntil work trains the 13 directly, a change to an older value moves them the next day (kept: copied; converted: scaled)",
+    ref: "O*NET 30.2 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), Skills and Knowledge files (importance scale), used under the CC BY 4.0 licence. O*NET® is a trademark of USDOL/ETA. Databases is the game's own skill (#131).",
     p: [
-      ["skills", "10"],
+      ["skills", "13"],
       ["source scale", "importance 1–5"],
       ["occupations", "16"],
     ],
@@ -1030,7 +1030,7 @@ export const DOCS: Doc[] = [
       ["O*NET 30.2 Database", "https://www.onetcenter.org/database.html"],
       ["O*NET database licence (CC BY 4.0)", "https://www.onetcenter.org/license_db.html"],
     ],
-    live: () => "the CV shows them",
+    live: (s) => `${s.people.filter((p) => p.skills).length} people with stored skills`,
   },
   {
     id: "privacy",

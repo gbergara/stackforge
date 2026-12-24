@@ -1799,13 +1799,19 @@ h1 {
 }
 .skrow {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) 34px;
+  /* [#183] one width for every row, wide enough for the longest skill name ("Financial management") on one line */
+  grid-template-columns: 11.5em minmax(40px, 1fr) 34px;
   gap: 10px;
   align-items: center;
   font-size: 13px;
 }
 .skrow .bar {
   height: 8px;
+}
+.skrow > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .techs {
   --min: 150px;
@@ -1863,7 +1869,7 @@ h1 {
   min-width: 0;
 }
 .skrow.sm {
-  grid-template-columns: 52px minmax(0, 1fr) 26px;
+  grid-template-columns: 11em minmax(32px, 1fr) 26px;
   font-size: 12px;
   gap: 8px;
 }

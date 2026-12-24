@@ -439,7 +439,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
           {histDays.length > 2 && (
             <Chart
               h={80}
-              series={plotted.map((x) => ({ v: histDays.map((h) => h[x.i]), c: x.c, name: x.name }))}
+              series={plotted.map((x) => ({ v: histDays.map((h) => h[x.i] * x.scale), c: x.c, name: x.name }))}
               fmt={(v) => String(Math.round(v))}
             />
           )}
