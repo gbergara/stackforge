@@ -6187,5 +6187,9 @@
  "{{name}}'s move to {{l}} has stalled": "La migración de {{name}} a {{l}} está parada",
  "Nothing has moved on it for {{d}} days: nobody working on {{name}} can do the {{kind}} work left. Put someone who can on its team, or cancel the move in the product's Technology section.": "No ha avanzado en {{d}} días: nadie de {{name}} puede hacer el trabajo de {{kind}} que queda. Pon en su equipo a alguien que pueda, o cancela la migración en la sección Tecnología del producto.",
  "Nobody is building {{name}}": "Nadie está desarrollando {{name}}",
- "{{name}} is still in development, but no team with people in it works on it. Give it a team on Team → Teams, or shelve it.": "{{name}} sigue en desarrollo, pero ningún equipo con gente trabaja en él. Asígnale un equipo en Equipo → Equipos, o apárcalo."
+ "{{name}} is still in development, but no team with people in it works on it. Give it a team on Team → Teams, or shelve it.": "{{name}} sigue en desarrollo, pero ningún equipo con gente trabaja en él. Asígnale un equipo en Equipo → Equipos, o apárcalo.",
+ "Cancelled: {{title}}": "Cancelado: {{title}}",
+ "{{client}} cancelled: {{title}}": "{{client}} lo ha cancelado: {{title}}",
+ "Nobody looks after {{name}}": "Nadie se ocupa de {{name}}",
+ "No team with people in it works on {{name}}: bugs and support tickets wait. Give it a team on Team → Teams, or sell or shut it down.": "Ningún equipo con gente trabaja en {{name}}: los errores y las consultas de soporte esperan. Asígnale un equipo en Equipo → Equipos, o véndelo o ciérralo."
 }

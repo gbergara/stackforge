@@ -427,6 +427,7 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
       asked: -999,
       courted: -1,
     };
+  s.clients[o.client].paid += c.paidDep ?? 0; // [#178] what a client paid is cash received: the deposit now, invoices when paid
   return "";
 }
 export const contractPct = (c: Contract) =>
@@ -480,8 +481,7 @@ export function contractsTick(s: GameState) {
       if (x.activities.some((a) => a.target?.kind === "contract" && a.target.id === c.id))
         x.rec["Contracts delivered"] = (x.rec["Contracts delivered"] || 0) + 1;
     const cl = s.clients[c.client];
-    cl.gigs++;
-    cl.paid += pay;
+    cl.gigs++; // [#178] the pay comes in as the deposit and the invoice, counted when each is paid
     cl.days += Math.max(1, took);
     if (late) cl.late++;
     else cl.onTime++;
@@ -564,13 +564,15 @@ export function contractsTick(s: GameState) {
       if (cl) {
         cl.sat = Math.max(0, cl.sat - 40);
         cl.cancelled = (cl.cancelled ?? 0) + 1; // not delivered: it isn't a late delivery too
-        cl.paid += Math.max(pay, c.paidDep); // [#170] the deposit kept, or the partial payment billed
       }
       repAdd(s, -3, `${c.client} cancelled a late job`);
       feed(
         s,
         "bad",
-        `${c.client} cancelled ${c.title}`,
+        // [#179] the job's title often names the client already: say it once
+        c.title.includes(c.client)
+          ? feedMsg("Cancelled: {{title}}", { title: c.title })
+          : feedMsg("{{client}} cancelled: {{title}}", { client: c.client, title: c.title }),
         feedMsg("{{over}} days past the deadline. They'll pay half of the {{v1}}% that was done{{v2}}.", {
           over,
           v1: Math.round(pct * 100),
@@ -616,7 +618,6 @@ export function receivablesTick(s: GameState) {
       logTx(s, "Client work|Bad debts", 0, `Written off: ${inv.client} never paid ${fmt$(inv.amt)}`);
       if (c) {
         c.latePay++;
-        c.paid = Math.max(0, c.paid - inv.amt); // [#174] it was counted when billed; it never came in
         c.sat = Math.max(0, c.sat - 20);
       }
       feed(
@@ -634,6 +635,7 @@ export function receivablesTick(s: GameState) {
         inv.amt,
         s.day > inv.due ? tr("{{note}} · paid {{days}} days late", { note: inv.note, days: s.day - inv.due }) : inv.note,
       );
+      if (c) c.paid += inv.amt; // [#178] cash received
       if (s.day > inv.due && c) c.latePay++;
       feed(
         s,
