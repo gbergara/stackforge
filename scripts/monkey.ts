@@ -143,7 +143,16 @@ const CEO = process.env.BOT === "ceo",
   CEO_H = +(process.env.CEO_H ?? 180);
 type Act = (s: GameState, a: never) => unknown;
 function ceoRoutine(s: GameState, d: number, A: Act) {
-  if (!s.company) return;
+  // after a wind-up, start again: a new company from the founder's savings, as a player would
+  if (!s.company) {
+    if (d % 30 === 0 && s.savings > 5000 && !s.incorp) {
+      registerNow(s, "Phoenix " + year(s), "llc");
+      A(s, { t: "bank" } as never);
+      A(s, { t: "invest", amt: Math.round(s.savings * 0.6) } as never);
+      A(s, { t: "cowork" } as never);
+    }
+    return;
+  }
   const months = s.cash / Math.max(1, burn(s));
   for (const p of s.products.filter((x) => x.stage === "beta" && s.day - (x.betaDay ?? 0) > 45)) A(s, { t: "launch", id: p.id } as never);
   if (s.termSheet) A(s, { t: "termSheet", a: "accept" } as never);
@@ -201,7 +210,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
           },
         ],
       });
-  if (!s.products.some((p) => p.stage !== "live")) {
+  if (!s.products.some((p) => p.stage !== "live") && s.cash > 9 * burn(s)) {
     const yr = year(s),
       cats = (Object.keys(CATS) as (keyof typeof CATS)[]).filter(
         (c) => (CATS[c] as { from?: number }).from! <= yr && CATS[c].features?.length,
@@ -211,7 +220,7 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
         l: "product " + cat,
         a: [
           {
-            t: "newProduct",
+            t: "ceoProduct",
             name: "C" + d,
             cat,
             model: CATS[cat].b2b
@@ -264,10 +273,33 @@ function utility(s: GameState, l: string) {
   if (l.startsWith("product")) return logistic(months - 9); // money to carry a product to launch
   return 0.5; // prices, and doing nothing: always worth a look
 }
+/** Run one decision's action. "ceoProduct" is a CEO macro: a team of its own for the new product (two engineers from
+ * the biggest team other than client work, or the founder's team while it's small), then the product itself. */
+function ceoApply(x: GameState, a: object, A: Act) {
+  const o = a as { t: string; name?: string; team?: string };
+  if (o.t !== "ceoProduct") return A(x, a as never);
+  const name = "Team " + o.name,
+    pool = [...x.teams]
+      .filter((t) => t.name !== "Client work" && t.name !== "Support")
+      .sort((p, q) => q.members.length - p.members.length)[0];
+  let team = pool?.id ?? x.teams[0].id;
+  if (pool && pool.members.length >= 4) {
+    A(x, { t: "newTeam", name } as never);
+    const t = x.teams.find((y) => y.name === name);
+    if (t) {
+      const eng = x.people.filter(
+        (q) => pool.members.includes(q.id) && !q.founder && ["backend", "frontend", "fullstack"].includes(q.role),
+      );
+      for (const q of eng.slice(0, 2)) A(x, { t: "moveMember", person: q.id, team: t.id } as never);
+      if (t.members.length) team = t.id;
+    }
+  }
+  return A(x, { ...o, t: "newProduct", team } as never);
+}
 /** Play a copy of the game h days ahead after the actions, with the routine, and value the result. */
 function rollout(base: string, acts: object[], d: number, h: number) {
   const x = deserialize(base);
-  for (const a of acts) engineAct(x, a as never);
+  for (const a of acts) ceoApply(x, a, engineAct as Act);
   for (let k = 1; k <= h && x.company; k++) {
     ceoRoutine(x, d + k, engineAct as Act);
     tick(x);
@@ -279,7 +311,7 @@ function ceoDay(s: GameState, d: number) {
   ceoRoutine(s, d, act as Act);
   if (process.env.CEOLOG && d % 365 === 0)
     console.log(
-      `y${year(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}`).join(" ")}`,
+      `y${year(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}:★${(p.rating ?? 0).toFixed(1)}:bugs${Math.round(p.bugs)}:team${s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id)).length}`).join(" ")}`,
     );
   if (!s.company || d % 30 !== 15) return;
   const base = serialize(s),
@@ -296,7 +328,7 @@ function ceoDay(s: GameState, d: number) {
       gain = (v - ref) / Math.max(1, Math.abs(ref));
     if (gain > CEO_MARGIN && gain > best.gain) best = { ...c, gain };
   }
-  for (const a of best.a) act(s, a as never);
+  for (const a of best.a) ceoApply(s, a, act as Act);
   if (process.env.CEOLOG && best.a.length) console.log(`d${d} ${best.l} (+${(best.gain * 100).toFixed(1)}%)`);
 }
 const dumps: string[] = [];

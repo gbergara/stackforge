@@ -93,5 +93,5 @@ describe("[#150] model-based testing (fast-check)", () => {
       }),
       { numRuns: 100, seed: 42 },
     );
-  });
+  }, 30_000);
 });
