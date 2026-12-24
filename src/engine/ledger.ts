@@ -1,5 +1,5 @@
 import { feedMsg } from "../i18n/messages";
-import { diiaSS } from "./war";
+import { diiaSS, RU_IT_SS, ruItCit } from "./war";
 import { isCLevel } from "./exec";
 import { logCareer } from "./people";
 import { perksMonthly } from "./gear";
@@ -147,6 +147,7 @@ export const employerSS = (s: GameState, p: PLike) => {
   if (isContractor(s, p)) return 0;
   const cc = workCountry(s, p),
     r = ssRate(cc, dateOf(s).getFullYear());
+  if (s.itAcc != null && cc === "RU") return RU_IT_SS; // [#80]
   return s.diia != null && cc === "UA" ? diiaSS(s, p.salary ?? 0, r) : r; // [#80]
 };
 /** [M71] Corporate tax so far this year, if the year ended today (with losses carried forward). */
@@ -156,7 +157,7 @@ export function citEstimate(s: GameState) {
     c = countryOf(cc);
   const months = s.monthly.filter((m) => m.label.endsWith(" " + yr));
   const profit = months.reduce((a, m) => a + m.rev - m.cost, 0) + sumO(s.books.rev) - sumO(s.books.exp) - (s.taxLoss ?? 0);
-  let rate = citRate(cc, yr);
+  let rate = (cc === "RU" ? ruItCit(s, yr) : null) ?? citRate(cc, yr); // [#80] accredited IT company
   if (cc === "ES" && yr >= 2013 && (s.profitYears ?? 0) < 2) rate = 0.15;
   const kept = !!c.distributed?.(yr);
   return {

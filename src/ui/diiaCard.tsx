@@ -1,4 +1,4 @@
-// [#80] Company → Employment: Diia City for a company with an entity in Ukraine, and who is serving.
+// [#80] Company → Employment: Diia City (Ukraine) or IT accreditation (Russia), and who is serving.
 import { tr } from "../i18n";
 import { fmt$, type GameState } from "../engine";
 import { dateOf, dateStr } from "../engine/core";
@@ -8,9 +8,10 @@ import { dispatch } from "./store";
 export function DiiaCard({ s }: { s: GameState }) {
   const d = dateOf(s),
     k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  const inUA = s.company?.cc === "UA" || (s.entities ?? []).some((e) => e.cc === "UA");
-  if (!inUA || k < DIIA_FROM) return null;
+  const has = (cc: string) => s.company?.cc === cc || (s.entities ?? []).some((e) => e.cc === cc);
   const away = s.people.filter((p) => p.service != null);
+  if (has("RU") && k >= 20220224) return <RuCard s={s} away={away} />;
+  if (!has("UA") || k < DIIA_FROM) return null;
   return (
     <div className="card stack" style={{ gap: 6 }}>
       <h3>{tr("Ukraine: Diia City")}</h3>
@@ -35,6 +36,31 @@ export function DiiaCard({ s }: { s: GameState }) {
             "Martial law: men aged 18–60 can't leave Ukraine, and staff may be called up. Residents may reserve up to half of their liable staff.",
           )}
         </p>
+      )}
+      {away.map((p) => (
+        <p key={p.id} className="small">
+          {tr("{{name}}: serving in the armed forces since {{v0}}, job kept, unpaid.", { name: p.name, v0: dateStr(s, p.service!) })}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function RuCard({ s, away }: { s: GameState; away: GameState["people"] }) {
+  return (
+    <div className="card stack" style={{ gap: 6 }}>
+      <h3>{tr("Russia: IT accreditation")}</h3>
+      <p className="small">
+        {tr(
+          "Accredited IT companies pay 0% profit tax in 2022–2024 and 5% after, 7.6% employer contributions, and their staff are deferred from mobilisation.",
+        )}
+      </p>
+      {s.itAcc != null ? (
+        <p className="small good">{tr("Accredited since {{v0}}.", { v0: dateStr(s, s.itAcc) })}</p>
+      ) : (
+        <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => dispatch({ t: "accreditIT" })}>
+          {tr("Apply for IT accreditation")}
+        </button>
       )}
       {away.map((p) => (
         <p key={p.id} className="small">

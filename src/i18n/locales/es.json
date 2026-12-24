@@ -5790,5 +5790,17 @@
  "Your Ukrainian staff now cost 22% of the minimum wage in social contribution instead of 22% of their pay.": "Tu plantilla en Ucrania cotiza ahora el 22% del salario mínimo en vez del 22% de su sueldo.",
  "Joined Diia City.": "Has entrado en Diia City.",
  "{{v0}} has been called up": "{{v0}} ha sido movilizado",
- "{{v0}} is mobilised into the armed forces. By law his job is kept for him while he serves, unpaid, and he can't be dismissed. His team works without him.": "{{v0}} ha sido movilizado en las fuerzas armadas. Por ley conserva su puesto mientras sirve, sin sueldo, y no se le puede despedir. Su equipo trabaja sin él."
+ "{{v0}} is mobilised into the armed forces. By law his job is kept for him while he serves, unpaid, and he can't be dismissed. His team works without him.": "{{v0}} ha sido movilizado en las fuerzas armadas. Por ley conserva su puesto mientras sirve, sin sueldo, y no se le puede despedir. Su equipo trabaja sin él.",
+ "Russia: IT accreditation": "Rusia: acreditación de TI",
+ "Accredited IT companies pay 0% profit tax in 2022–2024 and 5% after, 7.6% employer contributions, and their staff are deferred from mobilisation.": "Las empresas de TI acreditadas pagan un 0% de impuesto sobre beneficios en 2022–2024 y un 5% después, un 7,6% de cotizaciones a cargo de la empresa, y su plantilla queda exenta de la movilización.",
+ "Accredited since {{v0}}.": "Acreditada desde el {{v0}}.",
+ "Apply for IT accreditation": "Solicitar la acreditación de TI",
+ "IT accreditation under the new rules opens on 10 October 2022.": "La acreditación de TI con las nuevas reglas abre el 10 de octubre de 2022.",
+ "You need a company or entity in Russia for IT accreditation.": "Necesitas una empresa o sociedad en Rusia para la acreditación de TI.",
+ "IT accreditation granted": "Acreditación de TI concedida",
+ "Your Russian company pays 0% profit tax until 2024 and 5% after, and 7.6% employer contributions. Its staff are deferred from mobilisation.": "Tu empresa en Rusia paga un 0% de impuesto sobre beneficios hasta 2024 y un 5% después, y un 7,6% de cotizaciones. Su plantilla queda exenta de la movilización.",
+ "IT accreditation granted.": "Acreditación de TI concedida.",
+ "{{v0}} has emigrated": "{{v0}} ha emigrado",
+ "Like many developers in Russia in 2022, {{v0}} has left the country and quit.": "Como muchos desarrolladores en Rusia en 2022, {{v0}} se ha ido del país y deja la empresa.",
+ "{{v0}} is called up in the partial mobilisation. His job is kept for him while he serves and he can't be dismissed. Accredited IT companies' staff are deferred.": "{{v0}} ha sido llamado en la movilización parcial. Conserva su puesto mientras sirve y no se le puede despedir. La plantilla de las empresas de TI acreditadas queda exenta."
 }

@@ -733,6 +733,8 @@ export interface GameState {
   vacNudged?: boolean;
   /** [#80] joined Diia City on this day */
   diia?: number;
+  /** [#80] Russian IT accreditation on this day */
+  itAcc?: number;
   /** [#20] data breaches: day, product, records, response cost, fine, the law then */
   breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string }[];
   /** [M100] everyone who has left, for the retention report */

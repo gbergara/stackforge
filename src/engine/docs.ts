@@ -784,10 +784,10 @@ export const DOCS: Doc[] = [
   {
     id: "war",
     grp: "People",
-    name: "Ukraine from 2022: martial law, mobilisation and Diia City",
+    name: "The war from 2022: Ukraine and Russia",
     drives: "Company → Employment → Ukraine: Diia City; relocations out of Ukraine; staff called up (#80)",
-    f: "each person: a man with p = 0.76 (DOU, Dec 2023: women 24% of IT), liable for service with p = 150k ÷ 307k = 0.49 (IT Ukraine Association, May 2023), drawn once from their id\nfrom 24 Feb 2022: a man working in Ukraine can't relocate abroad (martial law)\ncall-up hazard = 5,000 serving ÷ 150,000 liable ÷ 1.72 years ≈ 1.9% a year per liable person (halved for Diia City residents from 27 Jan 2023: up to half reserved); called up = away, unpaid, can't be dismissed\nDiia City (from 8 Feb 2022): employer contribution = 22% × minimum wage (6,500 UAH 2022, 6,700 Oct 2022, 7,100 2024, 8,000 Apr 2024, 8,647 2026) instead of 22% × salary",
-    ref: "Presidential Decree 64/2022 (martial law). Labour Code of Ukraine arts. 40 and 119; Law 2352-IX (1 July 2022). Law 1667-IX on stimulating the digital economy (Diia City). Cabinet Resolution 76 (27 Jan 2023, reservation). IT Ukraine Association figures via DOU (14 Nov 2023); DOU salary survey (Dec 2023). Laws on the State Budget (minimum wage).",
+    f: "each person: a man with p = 0.76 (DOU, Dec 2023: women 24% of IT), liable for service with p = 150k ÷ 307k = 0.49 (IT Ukraine Association, May 2023), drawn once from their id\nfrom 24 Feb 2022: a man working in Ukraine can't relocate abroad (martial law)\ncall-up hazard = 5,000 serving ÷ 150,000 liable ÷ 1.72 years ≈ 1.9% a year per liable person (halved for Diia City residents from 27 Jan 2023: up to half reserved); called up = away, unpaid, can't be dismissed\nDiia City (from 8 Feb 2022): employer contribution = 22% × minimum wage (6,500 UAH 2022, 6,700 Oct 2022, 7,100 2024, 8,000 Apr 2024, 8,647 2026) instead of 22% × salary\nRussia: partial mobilisation on 1 Oct 2022 = 300,000 ÷ 25 million = 1.2% per liable man, none at accredited IT companies; emigration = 10% of IT staff abroad × 20% who stopped working for Russian firms = 2% quit, half on 24 Mar and half on 1 Oct 2022; IT accreditation (from 10 Oct 2022): profit tax 0% 2022–24, 5% from 2025, employer contributions 7.6%",
+    ref: "Russia: Decree 647 (21 Sep 2022); Defence Minister Shoigu (21 Sep and 28 Oct 2022); Ministry of Digital Development (23 Sep 2022); Minister Shadayev to the State Duma (20 Dec 2022); Tax Code arts. 284 §1.15 and 427 §2.2. Ukraine: Presidential Decree 64/2022 (martial law). Labour Code of Ukraine arts. 40 and 119; Law 2352-IX (1 July 2022). Law 1667-IX on stimulating the digital economy (Diia City). Cabinet Resolution 76 (27 Jan 2023, reservation). IT Ukraine Association figures via DOU (14 Nov 2023); DOU salary survey (Dec 2023). Laws on the State Budget (minimum wage).",
     p: [
       ["men in IT", "76%"],
       ["liable for service", "49%"],
@@ -797,8 +797,17 @@ export const DOCS: Doc[] = [
       ["DOU: about 5,000 IT specialists serving (Nov 2023)", "https://dou.ua/goto/KavY"],
       ["Minfin: Ukraine minimum wage", "https://index.minfin.com.ua/en/labour/salary/min/"],
       ["KPMG: Diia City (2022)", "https://assets.kpmg.com/content/dam/kpmg/ua/pdf/2022/02/Diia-City-en.pdf"],
+      [
+        "Meduza: Shoigu, 300,000 reservists (21 Sep 2022)",
+        "https://meduza.io/en/news/2022/09/21/shoigu-300-thousand-reservists-to-be-drafted-into-army",
+      ],
+      [
+        "Novaya Gazeta Europe: 10% of IT specialists left (20 Dec 2022)",
+        "https://novayagazeta.eu/articles/2022/12/20/minister-10-of-it-specialists-left-russia-after-war-broke-out-and-never-returned-en-news",
+      ],
     ],
-    live: (s) => `${s.people.filter((p) => p.service != null).length} serving${s.diia != null ? " · Diia City" : ""}`,
+    live: (s) =>
+      `${s.people.filter((p) => p.service != null).length} serving${s.diia != null ? " · Diia City" : ""}${s.itAcc != null ? " · IT accreditation" : ""}`,
   },
   {
     id: "privacy",
