@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.69.0](https://github.com/gbergara/stackforge/compare/v0.68.9...v0.69.0) (2026-12-24)
+
+### ✨ Features
+
+* **people:** the CV shows ten skills rated from O*NET instead of four (refs [#183](https://github.com/gbergara/stackforge/issues/183)) ([a0ee14e](https://github.com/gbergara/stackforge/commit/a0ee14e25e032c1f1a3879b2606b07277b52d2ca))
+
 ## [0.68.9](https://github.com/gbergara/stackforge/compare/v0.68.8...v0.68.9) (2026-12-24)
 
 ### 🐛 Fixes
