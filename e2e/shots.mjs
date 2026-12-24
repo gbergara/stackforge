@@ -63,6 +63,7 @@ for (const [si, json] of pickStates.entries()) {
       }, `#${sc}`);
       await wait(150);
       const tag = `${si === 0 ? "end" : si}-${lang}-${theme}-${sc}`;
+      await page.keyboard.press("Escape");
       await page.screenshot({ path: `${out}/${tag}.jpg`, type: "jpeg", quality: 70 });
       n++;
       const tabs = await page.locator('[role="tab"]').count();
@@ -70,7 +71,13 @@ for (const [si, json] of pickStates.entries()) {
         const tab = page.locator('[role="tab"]').nth(i);
         if (!(await tab.count())) break;
         const label = safe((await tab.textContent()) ?? String(i));
-        await tab.click();
+        // a pop-up (an event, a meeting) can cover the tabs: close it, and skip a tab that still can't be clicked
+        await page.keyboard.press("Escape");
+        try {
+          await tab.click({ timeout: 3000 });
+        } catch {
+          continue;
+        }
         await wait(80);
         await page.screenshot({ path: `${out}/${tag}-${String(i).padStart(2, "0")}-${label}.jpg`, type: "jpeg", quality: 70 });
         n++;

@@ -1,5 +1,8 @@
 import { CITIES } from "../src/engine/data/offices";
 import { CATS } from "../src/engine/data/categories";
+import { hypeFactor, stackQuality } from "../src/engine/products";
+import { migrationOptions, qualityWith } from "../src/engine/migration";
+import type { StackGroup } from "../src/engine/data/tech";
 import { year } from "../src/engine/core";
 import { multiple } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
@@ -13,7 +16,7 @@ import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
-import { act as engineAct, newGame, tick, type GameState } from "../src/engine";
+import { act as engineAct, dateStr, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
 import { jobMarket, makePerson } from "../src/engine/hiring";
 import { serialize, deserialize } from "../src/engine/state";
@@ -160,12 +163,15 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   for (const j of s.jobs) {
     for (const a of j.apps.filter((x) => x.signal == null).slice(0, 3)) A(s, { t: "interview", job: j.id, app: a.id } as never);
     const best = [...j.apps].filter((x) => x.signal != null).sort((x, y) => y.signal! - x.signal!)[0];
-    if (best && j.apps.length >= 3) A(s, { t: "hire", job: j.id, app: best.id, salary: best.ask } as never);
+    if (best && j.apps.length >= 3) A(s, { t: "hire", job: j.id, app: best.id, salary: best.counter ?? best.ask } as never);
   }
   let ct = s.teams.find((t) => t.name === "Client work");
   if (!ct && s.people.length >= 3) {
     A(s, { t: "newTeam", name: "Client work" } as never);
     ct = s.teams.find((t) => t.name === "Client work");
+  }
+  // an empty client-work team (made before there were engineers, or after they left) gets two
+  if (ct && !ct.members.length) {
     for (const p of s.people.filter((x) => !x.founder && ["backend", "frontend", "fullstack"].includes(x.role)).slice(0, 2))
       if (ct) A(s, { t: "moveMember", person: p.id, team: ct.id } as never);
   }
@@ -180,6 +186,7 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   if (!s.autoClients?.on) A(s, { t: "autoClients", v: { on: true } } as never);
   for (const p of s.products.filter((x) => !x.autoPick)) A(s, { t: "autoPick", id: p.id, v: true } as never);
   if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
+  if (s.people.length >= 15 && d % 365 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, once a year
   if (s.products.some((p) => p.stage === "live") && s.people.length >= 8 && !s.teams.some((t) => t.duties?.includes("support")))
     A(s, { t: "newDutyTeam", name: "Support", duties: ["support", "sre"] } as never);
   const cap = s.offices.reduce((a, o) => a + officeCap(s, o), 0),
@@ -215,7 +222,9 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
       cats = (Object.keys(CATS) as (keyof typeof CATS)[]).filter(
         (c) => (CATS[c] as { from?: number }).from! <= yr && CATS[c].features?.length,
       );
-    for (const cat of [cats[((d / 30) % cats.length) | 0], cats[(((d / 30) * 7 + 3) % cats.length) | 0]])
+    // the two markets with the most demand now: size × the year's hype (a bubble that has burst ranks low)
+    const top = [...cats].sort((x, y) => CATS[y].M * hypeFactor(s, y) - CATS[x].M * hypeFactor(s, x)).slice(0, 2);
+    for (const cat of top)
       out.push({
         l: "product " + cat,
         a: [
@@ -240,6 +249,66 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
   for (const p of s.products.filter((x) => x.stage === "live" && x.price > 0))
     for (const f of [0.8, 1.2])
       out.push({ l: `price ${p.name} ×${f}`, a: [{ t: "price", id: p.id, price: Math.round(p.price * f * 100) / 100 }] });
+  // equipment: this year's mid-priced computer as the kit for new hires, and for the three people with the oldest ones
+  const yr = year(s),
+    pcs = GEAR.filter((g) => g.cat === "pc" && g.id !== "nopc" && g.from <= yr && g.to >= yr).sort((x, y) => x.price - y.price),
+    pc = pcs[Math.floor(pcs.length / 2)];
+  if (pc) {
+    const old = [...s.people]
+      .filter((q) => q.gear.pc !== pc.id)
+      .sort((x, y) => (GEAR.find((g) => g.id === x.gear.pc)?.from ?? 0) - (GEAR.find((g) => g.id === y.gear.pc)?.from ?? 0))
+      .slice(0, 3);
+    if (old.length)
+      out.push({
+        l: "equipment " + pc.id,
+        a: [{ t: "setKit", cat: "pc", id: pc.id }, ...old.map((q) => ({ t: "buyGear", who: q.id, id: pc.id }))],
+      });
+  }
+  // management: a manager for a big team, a split when it's too big, someone to keep the books and later a CFO
+  const big = [...s.teams].sort((x, y) => y.members.length - x.members.length)[0],
+    inBig = s.people.filter((q) => big?.members.includes(q.id) && !q.founder);
+  if (big && big.members.length >= 6 && !inBig.some((q) => q.track === "mgr")) {
+    const lead = [...inBig].sort((x, y) => y.level - x.level || (x.hired ?? 0) - (y.hired ?? 0))[0];
+    if (lead) out.push({ l: "manager " + big.name, a: [{ t: "toManagement", id: lead.id }] });
+  }
+  if (big && big.members.length >= 9) out.push({ l: "split " + big.name, a: [{ t: "splitTeam", id: big.id }] });
+  const acct = s.people.find((q) => q.role === "accountant");
+  if (!acct && s.people.length >= 6 && s.jobs.length < 2)
+    out.push({
+      l: "hire accountant",
+      a: [
+        {
+          t: "postJob",
+          role: "accountant",
+          lvl: 1,
+          sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role: "accountant", office: s.hq })),
+          remote: "hybrid",
+          lang: "en",
+          chan: "board",
+          team: s.teams[0].id,
+          office: s.hq,
+        },
+      ],
+    });
+  if (acct && acct.track !== "mgr" && s.people.length >= 12) out.push({ l: "CFO", a: [{ t: "promote", id: acct.id, track: "mgr" }] });
+  // technology: for each live product, the layer whose newer option would raise code quality the most
+  for (const p of s.products.filter((x) => x.stage === "live" && !x.mig)) {
+    const q0 = stackQuality(p.stack);
+    let bestM: { g: StackGroup; v: string; q: number } | undefined;
+    for (const g of ["backend", "frontend", "db", "host"] as StackGroup[])
+      for (const o of migrationOptions(s, p, g)) {
+        const q = qualityWith(p, g, o.v);
+        if (q > q0 + 2 && (!bestM || q > bestM.q)) bestM = { g, v: o.v, q };
+      }
+    if (bestM) out.push({ l: `migrate ${p.name} ${bestM.g}→${bestM.v}`, a: [{ t: "migrate", id: p.id, g: bestM.g, to: bestM.v }] });
+    // marketing: more of the product's time on growth
+    if ((p.focus?.marketing ?? 1) < 2) out.push({ l: `marketing ${p.name}`, a: [{ t: "prodFocus", id: p.id, duty: "marketing", v: 2 }] });
+  }
+  // a perk: the cheapest one this office allows that isn't there yet
+  const perk = PERKS.filter((k) => k.from <= yr && !s.perks.includes(k.id)).sort(
+    (x, y) => x.price + 12 * x.monthly - y.price - 12 * y.monthly,
+  )[0];
+  if (perk) out.push({ l: "perk " + perk.id, a: [{ t: "buyPerk", id: perk.id }] });
   const newest = [...s.people].filter((x) => !x.founder).sort((x, y) => (y.hired ?? 0) - (x.hired ?? 0))[0];
   if (newest) out.push({ l: "let go " + newest.role, a: [{ t: "letGo", id: newest.id }] });
   if (!s.termSheet) out.push({ l: "pitch", a: [{ t: "pitch" }] });
@@ -271,6 +340,11 @@ function utility(s: GameState, l: string) {
   if (l.startsWith("let go")) return logistic(6 - months); // short runway
   if (l.startsWith("pitch")) return logistic((12 - months) / 3); // under a year of cash
   if (l.startsWith("product")) return logistic(months - 9); // money to carry a product to launch
+  if (l.startsWith("manager") || l.startsWith("split") || l === "CFO") return 0.6; // structure: always worth a look once due
+  if (l === "hire accountant") return logistic(months - 6);
+  if (l.startsWith("migrate")) return logistic(months - 6); // a rewrite needs a cushion
+  if (l.startsWith("equipment")) return logistic(months - 6); // money to spare for computers
+  if (l.startsWith("perk")) return logistic(months - 9); // perks cost every month: only with a cushion
   return 0.5; // prices, and doing nothing: always worth a look
 }
 /** Run one decision's action. "ceoProduct" is a CEO macro: a team of its own for the new product (two engineers from
@@ -306,23 +380,26 @@ function rollout(base: string, acts: object[], d: number, h: number) {
   }
   return equity(x);
 }
+let lastYear = 0;
 const CEO_MARGIN = 0.005; // a change must beat doing nothing by 0.5%, more than the noise between rollouts
 function ceoDay(s: GameState, d: number) {
   ceoRoutine(s, d, act as Act);
-  if (process.env.CEOLOG && d % 365 === 0)
+  if (process.env.CEOLOG && year(s) !== lastYear) {
+    lastYear = year(s);
     console.log(
-      `y${year(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}:★${(p.rating ?? 0).toFixed(1)}:bugs${Math.round(p.bugs)}:team${s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id)).length}`).join(" ")}`,
+      `y${year(s)} day ${s.day} ${dateStr(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}:★${(p.rating ?? 0).toFixed(1)}:bugs${Math.round(p.bugs)}:team${s.teams.filter((t) => t.alloc.some((x) => (x.target as { id?: string }).id === p.id)).length}`).join(" ")}`,
     );
+  }
   if (!s.company || d % 30 !== 15) return;
   const base = serialize(s),
     cands = ceoCandidates(s, d).filter((c) => c.l === "nothing" || utility(s, c.l) >= CEO_U),
     // products pay off later than six months: they're compared with doing nothing over eighteen
-    long = cands.some((c) => c.l.startsWith("product")) ? rollout(base, [], d, 3 * CEO_H) : 0,
+    long = cands.some((c) => c.l.startsWith("product") || c.l.startsWith("migrate")) ? rollout(base, [], d, 3 * CEO_H) : 0,
     none = rollout(base, [], d, CEO_H);
   let best = { l: "nothing", a: [] as object[], gain: 0 };
   for (const c of cands) {
     if (c.l === "nothing") continue;
-    const isLong = c.l.startsWith("product"),
+    const isLong = c.l.startsWith("product") || c.l.startsWith("migrate"),
       ref = isLong ? long : none,
       v = rollout(base, c.a, d, isLong ? 3 * CEO_H : CEO_H),
       gain = (v - ref) / Math.max(1, Math.abs(ref));
