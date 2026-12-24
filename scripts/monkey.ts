@@ -349,6 +349,17 @@ for (const seed of seeds) {
         if (p && s.people.length > 9 && rnd() < 0.3) act(s, { t: "letGo", id: p.id });
       },
       () => {
+        // [#81] acquisitions: buy (merged or kept), cut a subsidiary's staff, review people who came with one
+        const r = rnd(),
+          d = pick(s.world?.deals ?? []),
+          x = pick(s.subs ?? []),
+          p = pick(s.people.filter((q) => q.acquired != null && !q.acqKept));
+        if (r < 0.3 && d && s.cash > d.price * 2) act(s, { t: "buyCompany", id: d.id, merge: rnd() < 0.5 });
+        else if (r < 0.5 && x) act(s, { t: "trimSub", id: x.id, n: 1 + Math.floor(rnd() * x.heads * 0.3) });
+        else if (r < 0.6 && x) act(s, { t: "mergeSub", id: x.id });
+        else if (p) act(s, rnd() < 0.7 ? { t: "keepAcquired", id: p.id } : { t: "letGo", id: p.id });
+      },
+      () => {
         // [#118] other accounts: open, transfer, choose what they pay, close
         const ac = s.paccts ?? [],
           ids = ["main", ...ac.map((x) => x.id)],

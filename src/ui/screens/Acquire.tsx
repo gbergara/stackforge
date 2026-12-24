@@ -3,7 +3,10 @@ import { tr } from "../../i18n";
 // [M114] Buying companies: the deal market, due diligence, and the companies you own.
 import { dispatch } from "../store";
 import { fmt$, shortDate, type GameState } from "../../engine";
-import { ddCost, subValue, worth, PREMIUM, MERGE_MAX } from "../../engine/acquisitions";
+import { useState } from "react";
+import { ddCost, subValue, worth, PREMIUM, MERGE_MAX, trimPlan, type Sub } from "../../engine/acquisitions";
+import { severanceOf, titleOf } from "../../engine/people";
+import { openPerson } from "../face";
 import { fmtRev, rankAtRev, myRevenue, fmtRank } from "../../engine/ranking";
 import { Pill, openDeep } from "../kit";
 import { Flag } from "../face";
@@ -206,12 +209,90 @@ export function Acquire({ s }: { s: GameState }) {
 }
 
 /** [M118] Your subsidiaries: also under Company → Subsidiaries. */
+/** [#81] people who came with a company you merged in: keep them or let them go (they keep their years of service) */
+function AcquiredStaff({ s }: { s: GameState }) {
+  const fresh = s.people.filter((p) => p.acquired != null && !p.acqKept && s.day - p.acquired < 365);
+  if (!fresh.length) return null;
+  return (
+    <section className="card pad0" aria-label={tr("People who came with an acquisition")}>
+      <div style={{ padding: "10px 12px" }} className="stack">
+        <h3>{tr("People who came with an acquisition")}</h3>
+        <span className="small mute">
+          {tr(
+            "They keep their years of service (a transfer of undertaking), so there's no probation: letting someone go costs severance under the law where they work.",
+          )}
+        </span>
+      </div>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>{tr("Person")}</th>
+            <th className="r">{tr("Pay/mo")}</th>
+            <th className="r">{tr("Morale")}</th>
+            <th className="r">{tr("Severance")}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {fresh.map((p) => (
+            <tr key={p.id}>
+              <td>
+                <button className="linkbtn" onClick={() => openPerson(p.id)}>
+                  <b>{p.name}</b>
+                </button>
+                <div className="tiny mute">{titleOf(p)}</div>
+              </td>
+              <td className="r num">{fmt$(p.salary)}</td>
+              <td className="r num">{Math.round(p.morale)}</td>
+              <td className="r num">{fmt$(severanceOf(s, p))}</td>
+              <td className="row" style={{ gap: 4 }}>
+                <button className="btn sm" onClick={() => dispatch({ t: "keepAcquired", id: p.id })}>
+                  {tr("Keep")}
+                </button>
+                <button className="btn sm ghost" onClick={() => dispatch({ t: "letGo", id: p.id })}>
+                  {tr("Let go · {{v0}}", { v0: fmt$(severanceOf(s, p)) })}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+/** [#81] cut a subsidiary's staff: what it costs and what it does to revenue and margin */
+function TrimSub({ s, x }: { s: GameState; x: Sub }) {
+  const [n, setN] = useState(Math.max(1, Math.round(x.heads * 0.1)));
+  if (x.heads < 2) return null;
+  const p = trimPlan(s, x, n);
+  return (
+    <details className="tiny">
+      <summary>{tr("Cut staff")}</summary>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap", marginTop: 4 }}>
+        <input
+          type="number"
+          min={1}
+          max={x.heads - 1}
+          value={n}
+          aria-label={tr("People to let go at {{name}}", { name: x.name })}
+          onChange={(e) => setN(Number(e.target.value))}
+          style={{ width: 70 }}
+        />
+        <button className="btn sm ghost" disabled={!p.n} onClick={() => dispatch({ t: "trimSub", id: x.id, n: p.n })}>
+          {tr("Let {{n}} go · {{v0}} severance", { n: p.n, v0: fmt$(p.cost) })}
+        </button>
+      </div>
+      <span className="mute">{tr("Revenue {{rev}} a year, margin {{m}} after the cut.", { rev: fmtRev(p.rev), m: pc(p.margin) })}</span>
+    </details>
+  );
+}
 export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
   const subs = s.subs ?? [];
   const total = subs.reduce((a, x) => a + x.rev, 0),
     profit = subs.reduce((a, x) => a + x.rev * (x.margin - (s.day - x.since < 365 ? 0.06 : 0)), 0);
   return (
     <div className="stack" style={{ gap: 10 }}>
+      <AcquiredStaff s={s} />
       {buy && (
         <div className="card row between">
           <span className="small">
@@ -273,6 +354,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
                           v2: young ? tr(" · integrating (−6 pts margin)") : "",
                         })}
                       </div>
+                      <TrimSub s={s} x={x} />
                     </td>
                     <td className="r num">{fmtRev(x.rev)}</td>
                     <td className={"r num " + (x.g >= 0 ? "good" : "bad")}>{pc(x.g)}</td>
@@ -288,7 +370,9 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
                         <button
                           className="btn sm"
                           onClick={() => dispatch({ t: "mergeSub", id: x.id })}
-                          title={tr("Its products become yours and its people join you (they leave twice as often in the first two years)")}
+                          title={tr(
+                            "Its products, people and office become yours. They keep their years of service; you review who stays (they leave twice as often in the first two years)",
+                          )}
                         >
                           {tr("Merge in")}
                         </button>

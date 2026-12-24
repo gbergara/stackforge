@@ -5633,5 +5633,22 @@
  "That account has {{v}}.": "Esa cuenta tiene {{v}}.",
  "Sent {{v}} to {{n}}{{cost}}.": "Enviados {{v}} a {{n}}{{cost}}.",
  " (costs {{v}})": " (cuesta {{v}})",
- "You closed your account at {{n}}.": "Has cerrado tu cuenta en {{n}}."
+ "You closed your account at {{n}}.": "Has cerrado tu cuenta en {{n}}.",
+ "People who came with an acquisition": "Personas que llegaron con una adquisición",
+ "They keep their years of service (a transfer of undertaking), so there's no probation: letting someone go costs severance under the law where they work.": "Conservan su antigüedad (sucesión de empresa), así que no hay periodo de prueba: despedir a alguien cuesta la indemnización que marque la ley donde trabaja.",
+ "Pay/mo": "Sueldo/mes",
+ "Severance": "Indemnización",
+ "Keep": "Quedárselo",
+ "Let go · {{v0}}": "Despedir · {{v0}}",
+ "Cut staff": "Reducir plantilla",
+ "People to let go at {{name}}": "Personas a despedir en {{name}}",
+ "Let {{n}} go · {{v0}} severance": "Despedir a {{n}} · {{v0}} de indemnización",
+ "Revenue {{rev}} a year, margin {{m}} after the cut.": "Ingresos de {{rev}} al año y margen de {{m}} tras el recorte.",
+ "Its products, people and office become yours. They keep their years of service; you review who stays (they leave twice as often in the first two years)": "Sus productos, su gente y su oficina pasan a ser tuyos. Conservan su antigüedad; tú decides quién se queda (se van el doble de a menudo los dos primeros años)",
+ "Keep at least one person.": "Deja al menos a una persona.",
+ "Severance would cost {{v0}}. Your business has {{v1}}.": "La indemnización costaría {{v0}}. Tu empresa tiene {{v1}}.",
+ "{{name}} let {{n}} people go": "{{name}} despidió a {{n}} personas",
+ "Severance {{v0}}. Revenue now {{v1}} a year, margin {{v2}}%.": "Indemnizaciones: {{v0}}. Ingresos ahora de {{v1}} al año, margen del {{v2}} %.",
+ "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.": "Se han incorporado {{length}} producto{{v1}} y {{v2}} personas, en un equipo nuevo llamado {{name}}, con su oficina. Decide quién se queda en la pantalla de Adquisiciones: conservan su antigüedad, así que despedir a alguien cuesta indemnización. El primer año será duro: el personal adquirido se va el doble de a menudo y la moral empieza baja.",
+ "Ending the lease early costs {{v0}} (three months' rent).": "Romper el contrato antes de tiempo cuesta {{v0}} (tres meses de alquiler)."
 }

@@ -65,6 +65,8 @@ export interface Office {
   since: number;
   loan: { bal: number; rate: number; pay: number; left: number; months: number /** [#111] the lending bank */; bank?: string } | null;
   renoUntil?: number;
+  /** [#81] an office that came with an acquisition: its lease runs until this day; leaving earlier costs 3 months' rent */
+  leaseTo?: number;
   sublet?: {
     who: string;
     desks: number;
@@ -172,6 +174,8 @@ export interface Person {
   lead: number;
   lastAsk?: number /** [M118] day they joined through an acquisition */;
   acquired?: number;
+  /** [#81] you reviewed them after the acquisition and kept them */
+  acqKept?: boolean;
   /** the salary they asked for after turning down a promotion offer */
   counter?: number;
   /** customer support skill, 0–100: grows by answering customers [M67] */

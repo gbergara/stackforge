@@ -713,6 +713,12 @@ export function leaveOffice(s: GameState, id: string): string {
       length: people.length,
       room,
     });
+  // [#81] a lease that came with an acquisition: ending it early costs three months' rent (as for breaking a lease)
+  const brk = !o.own && o.leaseTo != null && s.day < o.leaseTo ? o.rent * 3 : 0;
+  if (brk) {
+    if (s.cash < brk) return tr("Ending the lease early costs {{v0}} (three months' rent).", { v0: fmt$(brk) });
+    spend(s, "Office|Lease break", brk, `Ended the lease on ${o.name} early`);
+  }
   if (o.own) {
     const net = Math.round(o.value * 0.95 - (o.loan?.bal ?? 0)); // agency + notary ≈ 5%
     financing(s, "Office|Property sale", net, `Sold ${o.name} for ${fmt$(o.value)}${o.loan ? `, mortgage repaid` : ""}`);

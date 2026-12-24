@@ -8,12 +8,15 @@ import { tr } from "../i18n/core";
 // and a slight revenue drag, because most acquisitions underdeliver (Christensen et al. 2011, HBR "The New M&A Playbook":
 // 70–90% fail to meet expectations). Growth then follows Gibrat (proportionate random growth with momentum).
 // Goodwill is amortised over 10 years (Spain's PGC since 2016).
-import type { GameState, JobPost, Person, RoleId, Team } from "./types";
+import type { GameState, JobPost, Office, Person, RoleId, Team } from "./types";
+import { severance } from "./labour";
+import { rentM2 } from "./offices";
+import { baseEntities, hasEntity } from "./ledger";
 import { createProduct, refPrice, COLORS } from "./products";
 import { genApp, makePerson } from "./hiring";
 import { equipNewHire } from "./gear";
 import { CATS, type CategoryId, type Model } from "./data/categories";
-import { uid } from "./core";
+import { rng, uid } from "./core";
 import { dateOf, feed, fmt$, year } from "./core";
 import { earn, spend } from "./ledger";
 import { Rng } from "./rng";
@@ -52,6 +55,9 @@ export interface Sub {
   paid: number;
   g: number;
   earned?: number;
+  /** [#81] where it is based; staff kept as a share of what its revenue would carry (cuts lower it) */
+  city?: string;
+  lean?: number;
 }
 
 const NICHE = [
@@ -219,6 +225,7 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
     paid: d.price,
     g: d.g,
     earned: 0,
+    city: d.city,
   });
   w.deals = w.deals!.filter((x) => x !== d);
   if (d.firm) {
@@ -278,9 +285,55 @@ export function subsMonth(s: GameState) {
     x.earned = (x.earned ?? 0) + rev - cost;
     x.g = clamp(0.92 * x.g + 0.08 * 0.08 + r.gauss(0, 0.03), -0.5, 1);
     x.rev = Math.max(1000, x.rev * Math.exp((x.g - (young ? 0.03 : 0)) / 12 + r.gauss(0, 0.03)));
-    x.heads = Math.max(1, Math.round(x.rev / (60000 * Math.pow(1.025, year(s) - 1998))));
+    x.heads = Math.max(1, Math.round((x.rev / (60000 * Math.pow(1.025, year(s) - 1998))) * (x.lean ?? 1)));
     x.margin = clamp(x.margin + r.gauss(0, 0.005), -0.5, 0.5);
   }
+}
+
+// ── [#81] Cutting a subsidiary's staff ────────────────────────────────────────────────────────────────────────────
+// Staff are about 70% of a software firm's costs (personnel share of opex in SaaS benchmarks, e.g. KeyBanc Capital
+// Markets SaaS Survey). Output follows a Cobb-Douglas production function with a labour elasticity of 0.75 (Cobb &
+// Douglas 1928, "A Theory of Production"): revenue × (kept share)^0.75. Costs: the staff part falls with the people,
+// the rest with revenue. Severance is the law where they work, for someone at the firm's average pay with its average
+// tenure (taken as 3 years); a transfer of undertaking keeps their tenure (EU Directive 2001/23/EC; Spain ET art. 44).
+export const STAFF_SHARE = 0.7;
+export const LABOUR_ELASTICITY = 0.75;
+const avgPay = (x: Sub) => (x.rev * (1 - x.margin) * STAFF_SHARE) / Math.max(1, x.heads) / 12;
+/** what letting n of a subsidiary's people go costs and does */
+export function trimPlan(s: GameState, x: Sub, n: number) {
+  n = Math.max(0, Math.min(x.heads - 1, Math.round(n)));
+  const k = (x.heads - n) / x.heads,
+    one = severance(
+      s,
+      { salary: avgPay(x), hired: s.day - 3 * 365, cc: x.cc ?? "ES", eng: "eor", founder: false, mode: "remote" } as unknown as Person,
+      false,
+    ).amt,
+    rev = x.rev * Math.pow(k, LABOUR_ELASTICITY),
+    cost = x.rev * (1 - x.margin) * (STAFF_SHARE * k + (1 - STAFF_SHARE) * (rev / Math.max(1, x.rev)));
+  return { n, cost: Math.round(one * n), rev, margin: clamp(1 - cost / Math.max(1, rev), -0.5, 0.6), k };
+}
+export function trimSub(s: GameState, id: string, n: number): string {
+  const x = (s.subs ?? []).find((v) => v.id === id);
+  if (!x) return "";
+  const p = trimPlan(s, x, n);
+  if (!p.n) return tr("Keep at least one person.");
+  if (s.cash < p.cost) return tr("Severance would cost {{v0}}. Your business has {{v1}}.", { v0: fmt$(p.cost), v1: fmt$(s.cash) });
+  spend(s, "Salaries|Severance", p.cost, `Severance at ${x.name}`);
+  x.heads -= p.n;
+  x.rev = p.rev;
+  x.margin = p.margin;
+  x.lean = (x.lean ?? 1) * p.k;
+  feed(
+    s,
+    "bad",
+    feedMsg("{{name}} let {{n}} people go", { name: x.name, n: p.n }),
+    feedMsg("Severance {{v0}}. Revenue now {{v1}} a year, margin {{v2}}%.", {
+      v0: fmt$(p.cost),
+      v1: fmtRev(p.rev),
+      v2: Math.round(p.margin * 100),
+    }),
+  );
+  return "";
 }
 
 // ── [M118] Merging an acquired company in: its products become yours, its people join you ─────────────────────────
@@ -372,6 +425,38 @@ export function mergeSub(s: GameState, id: string): string {
     alloc: made.map((pid) => ({ target: { kind: "product", id: pid }, share: 1 / made.length })),
   } as Team;
   const people: Person[] = [];
+  // [#81] its office becomes yours: leased, with the rest of the lease to run (commercial leases of about 5 years);
+  // about 10 m² per desk (British Council for Offices, occupier density study 2018: ≈ 9.6 m² per workstation)
+  const rT = rng(s),
+    city = (CITIES.some((c) => c.id === x.city) ? x.city : undefined) ?? CITIES.find((c) => c.cc === x.cc)?.id,
+    o: Office | undefined = city
+      ? {
+          id: uid(s, "of"),
+          city,
+          kind: "office",
+          name: x.name, // its own name, as on the door
+          m2: x.heads * 10,
+          desks: x.heads,
+          cond: 60,
+          own: false,
+          rent: Math.round((rentM2(s, city) * x.heads * 10) / 10) * 10,
+          value: 0,
+          deposit: 0,
+          since: s.day,
+          loan: null,
+          leaseTo: s.day + Math.round(rT.range(1, 4) * 365),
+        }
+      : undefined;
+  if (o) {
+    s.offices.push(o);
+    if (!s.hq) s.hq = o.id;
+    // the company you bought is a local entity: no set-up to pay
+    const cc = CITIES.find((c) => c.id === city)!.cc;
+    if (s.company && !hasEntity(s, cc, false)) {
+      s.entities ??= baseEntities(s).map((e) => ({ ...e }));
+      if (!s.entities.some((e) => e.cc === cc)) s.entities.push({ cc, kind: "sub", opened: s.day, ready: s.day });
+    }
+  }
   for (let i = 0; i < x.heads; i++) {
     let u = (i + 0.5) / x.heads,
       role: RoleId = "fullstack";
@@ -398,10 +483,13 @@ export function mergeSub(s: GameState, id: string): string {
     } as unknown as JobPost;
     const a = genApp(s, j),
       p = makePerson(s, a, role, a.ask);
-    p.mode = "remote";
-    p.office = undefined;
+    p.mode = o ? "onsite" : "remote";
+    p.office = o?.id;
     p.morale = 62;
     p.acquired = s.day;
+    // [#81] a transfer of undertaking keeps their tenure (EU Directive 2001/23/EC; ET art. 44): no new probation
+    p.hired = s.day - Math.round(rT.range(0.5, 6) * 365);
+    p.internUntil = undefined;
     if (i === 0) {
       p.track = "mgr";
       p.level = Math.max(p.level, 4);
@@ -418,8 +506,8 @@ export function mergeSub(s: GameState, id: string): string {
     "good",
     feedMsg("{{name}} is now part of {{v1}}", { name: x.name, v1: s.company?.name ?? feedMsg("the company") }),
     feedMsg(
-      "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}} (working remotely from {{cc}} until you give them desks). Expect a rough first year: acquired staff leave about twice as often, and morale starts low. Talk to them, pay them fairly, and give them a clear role.",
-      { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name, cc: x.cc },
+      "{{length}} product{{v1}} and {{v2}} people joined, in a new team called {{name}}, with their office. Review who stays on the Acquisitions screen: they keep their years of service, so letting someone go costs severance. Expect a rough first year: acquired staff leave about twice as often, and morale starts low.",
+      { length: made.length, v1: made.length === 1 ? "" : "s", v2: people.length, name: x.name },
     ),
   );
   return "";

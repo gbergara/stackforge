@@ -15,7 +15,7 @@ import { setLetGoHook, leaverShock } from "./people";
 import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
-import { buyCompany, mergeSub, dueDiligence, sellSub } from "./acquisitions";
+import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisitions";
 import {
   execPick,
   execMeet,
@@ -150,6 +150,8 @@ export type Action =
   | { t: "advicePlay"; key: string; act: Action }
   | { t: "okrMark"; okr: string; step: string; v: boolean }
   | { t: "mergeSub"; id: string }
+  | { t: "trimSub"; id: string; n: number }
+  | { t: "keepAcquired"; id: string }
   | { t: "buyCompany"; id: string; merge?: boolean }
   | { t: "dueDiligence"; id: string }
   | { t: "sellSub"; id: string }
@@ -519,6 +521,13 @@ function run(s: GameState, a: Action): string {
       return markStep(s, a.okr, a.step, a.v);
     case "mergeSub":
       return mergeSub(s, a.id);
+    case "trimSub": // [#81]
+      return trimSub(s, a.id, a.n);
+    case "keepAcquired": {
+      const p = person(s, a.id);
+      if (p) p.acqKept = true;
+      return "";
+    }
     case "mySeat": {
       if (a.d === "exec" && ceoOf(s)) return tr("You've hired a CEO: you can't hold that seat too.");
       s.meSeat = a.d;
