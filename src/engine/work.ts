@@ -371,7 +371,11 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
   }
   if (pr.mig) {
     const o = stackOpt(pr.mig.g, pr.mig.to);
-    pts += runTasks(s, pr.mig.tasks, M, target, { product: pr.name, migration: o?.short ?? "" }, debtF);
+    // [#171] QA tests the moved code: it starts once the rebuild is done
+    const built = pr.mig.tasks.every((t) => t.kind === "QA" || t.done >= t.total),
+      now = pr.mig.tasks.filter((t) => built || t.kind !== "QA");
+    for (const t of pr.mig.tasks) if (!now.includes(t)) t.who = [];
+    pts += runTasks(s, now, M, target, { product: pr.name, migration: o?.short ?? "" }, debtF);
     migrationTick(s, pr);
   }
   if (pr.tasks) {

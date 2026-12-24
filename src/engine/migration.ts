@@ -92,7 +92,20 @@ export function cancelMigration(s: GameState, id: string): string {
 /** Called after a day of work: switch over when the rebuilt layer is done. */
 export function migrationTick(s: GameState, p: Product) {
   const m = p.mig;
-  if (!m || m.tasks.some((t) => t.done < t.total)) return;
+  if (!m) return;
+  // [#171] three weeks in and the rebuild hasn't started: nobody on the product can do that work
+  const main = m.tasks.find((t) => t.kind !== "QA");
+  if (main && main.done === 0 && s.day - m.start === 21)
+    feed(
+      s,
+      "bad",
+      feedMsg("{{name}}'s move to {{l}} hasn't started", { name: p.name, l: stackOpt(m.g, m.to)?.l ?? m.to }),
+      feedMsg(
+        "Nobody working on {{name}} has done any of the {{kind}} work in three weeks. Put an engineer on its team, or cancel the move in the product's Technology section.",
+        { name: p.name, kind: tr(main.kind) },
+      ),
+    );
+  if (m.tasks.some((t) => t.done < t.total)) return;
   const o = stackOpt(m.g, m.to)!,
     before = p.stackQuality,
     n = shipped(p),
