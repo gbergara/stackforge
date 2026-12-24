@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.51.0](https://github.com/gbergara/stackforge/compare/v0.50.0...v0.51.0) (2026-12-24)
+
+### ✨ Features
+
+* **russia:** partial mobilisation, the 2022 emigration and IT accreditation (fixes [#80](https://github.com/gbergara/stackforge/issues/80)) ([2fb47e8](https://github.com/gbergara/stackforge/commit/2fb47e801c6386cf1c6d3c04a2242cdd4f059e6a))
+
 ## [0.50.0](https://github.com/gbergara/stackforge/compare/v0.49.0...v0.50.0) (2026-12-24)
 
 ### ✨ Features
