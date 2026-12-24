@@ -1,3 +1,5 @@
+import { ensureCompliance } from "./industry";
+import type { IndustryId } from "./data/industries";
 import { nameOffice, officeName } from "./offices";
 import { familyAct } from "./family";
 import { minorBlock } from "./age";
@@ -70,7 +72,7 @@ import {
   workloadShares,
 } from "./work";
 import type { Allocation, GameState, JobPost, Product, RoleId, Duty } from "./types";
-import type { CategoryId, Model } from "./data/categories";
+import { CATS, type CategoryId, type Model } from "./data/categories";
 import { startIncorp, cancelIncorp } from "./incorporation";
 import { pickBank } from "./banks";
 import { applyEres } from "./eresidency";
@@ -210,7 +212,17 @@ export type Action =
   | { t: "withdrawNotice" }
   | { t: "leaveNow" }
   | { t: "sideShare"; v: number }
-  | { t: "newProduct"; name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; team: string }
+  | {
+      t: "newProduct";
+      name: string;
+      cat: CategoryId;
+      model: Model;
+      stack: Product["stack"];
+      features: string[];
+      team: string;
+      industry?: IndustryId;
+    }
+  | { t: "industry"; id: string; industry: IndustryId | "" }
   | { t: "launch"; id: string }
   | { t: "priorities"; id: string; features?: number; bugs?: number; debt?: number; mig?: number; ops?: number }
   | { t: "pickFeature"; id: string; feature: string }
@@ -747,6 +759,17 @@ function run(s: GameState, a: Action): string {
     case "sideShare":
       if (s.employment) s.employment.sideShare = Math.max(0, Math.min(0.5, a.v));
       return "";
+    case "industry": {
+      const p = s.products.find((x) => x.id === a.id);
+      if (!p) return "";
+      if (!CATS[p.cat].b2b) return tr("Only business products are built for one industry.");
+      if (!a.industry) delete p.industry;
+      else {
+        p.industry = a.industry;
+        ensureCompliance(s, p);
+      }
+      return "";
+    }
     case "newProduct": {
       if (noComputer(s)) return tr("You need a computer to build anything: {{path}} (second-hand is fine).", { path: equipmentPath(s) });
       if (!a.name.trim()) return tr("Give the product a name.");

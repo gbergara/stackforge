@@ -5873,5 +5873,20 @@
  "Children's data needs parental consent under 13–16 (GDPR art. 8)": "Los datos de menores de 13–16 años exigen el consentimiento de los padres (RGPD art. 8)",
  "Finance and insurance": "Finanzas y seguros",
  "Payment services: PSD2 (Directive 2015/2366, from 13 January 2018)": "Servicios de pago: PSD2 (Directiva 2015/2366, desde el 13 de enero de 2018)",
- "Banks' software suppliers: DORA (Regulation 2022/2554, from 17 January 2025)": "Proveedores de software de los bancos: DORA (Reglamento 2022/2554, desde el 17 de enero de 2025)"
+ "Banks' software suppliers: DORA (Regulation 2022/2554, from 17 January 2025)": "Proveedores de software de los bancos: DORA (Reglamento 2022/2554, desde el 17 de enero de 2025)",
+ "{{ind}} ({{v0}}% of companies, {{v1}}× spending)": "{{ind}} ({{v0}}% de las empresas, gasto ×{{v1}})",
+ "Built for": "Pensado para",
+ "Every industry": "Todos los sectores",
+ "Sells to that share of companies, at prices scaled by what they spend. Compare them on the Industries screen.": "Vende a esa parte de las empresas, a precios según lo que gastan. Compáralos en la pantalla Sectores.",
+ "Sells to every company at the average price. Compare industries on the Industries screen.": "Vende a todas las empresas al precio medio. Compara sectores en la pantalla Sectores.",
+ "It can't win customers there until it ships: {{list}} (Backlog).": "No puede ganar clientes ahí hasta que entregue: {{list}} (Pendientes).",
+ "Required by law": "Obligatorio por ley",
+ "Only business products are built for one industry.": "Solo los productos para empresas se hacen para un sector.",
+ "{{name}}: new rules for {{ind}}": "{{name}}: nuevas normas para {{ind}}",
+ "{{rule}}. Build “{{f}}” before {{y}} to keep selling there.": "{{rule}}. Desarrolla «{{f}}» antes de {{y}} para seguir vendiendo ahí.",
+ "{{rule}}. It can't win customers there until it ships “{{f}}”.": "{{rule}}. No puede ganar clientes ahí hasta que entregue «{{f}}».",
+ "High-level data security": "Seguridad de datos de nivel alto",
+ "GDPR special-category safeguards": "Garantías del RGPD para categorías especiales",
+ "Parental consent": "Consentimiento parental",
+ "DORA resilience testing": "Pruebas de resiliencia DORA"
 }

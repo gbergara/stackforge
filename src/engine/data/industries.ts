@@ -8,6 +8,8 @@ export type IndustryId =
 export interface Rule {
   from: number;
   l: string;
+  /** compliance work a product must ship before it may sell there (from that year; announced a year ahead) */
+  f?: string;
 }
 export interface Industry {
   id: IndustryId;
@@ -17,6 +19,7 @@ export interface Industry {
   value: number;
   rules: Rule[];
 }
+export const INDUSTRY: Record<string, Industry> = {} as never;
 export const INDUSTRIES: Industry[] = [
   {
     id: "retail",
@@ -35,8 +38,12 @@ export const INDUSTRIES: Industry[] = [
     share: 0.073,
     value: 0.81,
     rules: [
-      { from: 1999, l: "Health data needs the highest security level (Spain: RD 994/1999, then RD 1720/2007)" },
-      { from: 2018, l: "Health data is a special category (GDPR art. 9, from 25 May 2018)" },
+      {
+        from: 1999,
+        l: "Health data needs the highest security level (Spain: RD 994/1999, then RD 1720/2007)",
+        f: "High-level data security",
+      },
+      { from: 2018, l: "Health data is a special category (GDPR art. 9, from 25 May 2018)", f: "GDPR special-category safeguards" },
       { from: 2021, l: "Software used for diagnosis or treatment is a medical device (EU MDR 2017/745, from 26 May 2021)" },
     ],
   },
@@ -49,7 +56,7 @@ export const INDUSTRIES: Industry[] = [
     l: "Education",
     share: 0.029,
     value: 0.24,
-    rules: [{ from: 2018, l: "Children's data needs parental consent under 13–16 (GDPR art. 8)" }],
+    rules: [{ from: 2018, l: "Children's data needs parental consent under 13–16 (GDPR art. 8)", f: "Parental consent" }],
   },
   {
     id: "finance",
@@ -59,10 +66,12 @@ export const INDUSTRIES: Industry[] = [
     value: 3.34,
     rules: [
       { from: 2018, l: "Payment services: PSD2 (Directive 2015/2366, from 13 January 2018)" },
-      { from: 2025, l: "Banks' software suppliers: DORA (Regulation 2022/2554, from 17 January 2025)" },
+      { from: 2025, l: "Banks' software suppliers: DORA (Regulation 2022/2554, from 17 January 2025)", f: "DORA resilience testing" },
     ],
   },
 ];
+for (const i of INDUSTRIES) INDUSTRY[i.id] = i;
+
 /** The names and rules above, listed so the language files get them (shown with tr(i.l) and tr(r.l)). */
 export const industryLabels = () => [
   tr("Retail and wholesale"),
@@ -74,6 +83,10 @@ export const industryLabels = () => [
   tr("Health data is a special category (GDPR art. 9, from 25 May 2018)"),
   tr("Software used for diagnosis or treatment is a medical device (EU MDR 2017/745, from 26 May 2021)"),
   tr("Manufacturing"),
+  tr("High-level data security"),
+  tr("GDPR special-category safeguards"),
+  tr("Parental consent"),
+  tr("DORA resilience testing"),
   tr("Hotels and restaurants"),
   tr("Transport and logistics"),
   tr("Education"),

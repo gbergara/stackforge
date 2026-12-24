@@ -243,7 +243,7 @@ export interface Feature {
   id: string;
   name: string;
   status: "todo" | "wip" | "done";
-  origin: "mvp" | "request" | "category";
+  origin: "mvp" | "request" | "category" | "compliance";
   votes: number;
   shipped?: number;
   ver?: string;
@@ -286,6 +286,8 @@ export interface Product {
   acquired?: number;
   ver: [number, number, number];
   features: Feature[];
+  /** [#33] the one industry it's built for (business products only); none = every industry */
+  industry?: import("./data/industries").IndustryId;
   /** tasks of the feature in progress (current = the wip feature) */
   tasks: Task[] | null;
   /** a layer being moved to new technology [M66] */

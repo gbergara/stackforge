@@ -782,6 +782,29 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "industry",
+    grp: "Products",
+    name: "Industries a business product is built for",
+    drives: "Products → Built for: market size, reference price and the compliance work a product needs (#33)",
+    f: "market = category market × industry share of enterprises (retail 18.1%, professional services 15.6%, construction 12.1%, health 7.3%, manufacturing 6.7%, hotels and restaurants 6.1%, transport 4.4%, education 2.9%, finance 2.7%)\nreference price × value added per enterprise ÷ the business-economy average €312k (manufacturing 3.60, finance 3.34, transport 1.45, retail 0.87, health 0.81, construction 0.55, professional services and hotels 0.46, education 0.24)\nrules with required work: health (security level from 1999, GDPR art. 9 from 2018), education (GDPR art. 8 from 2018), finance (DORA from 2025); each joins the backlog a year before it applies, and no new customers there until it ships\nno fit bonus: a specialist sells to fewer, richer buyers, nothing more",
+    ref: "Eurostat, Structural business statistics: enterprises by detailed NACE Rev. 2 activity (sbs_ovw_act), EU-27, 2022: enterprises (ENT_NR) and value added (AV_MEUR) by section, over B–S excluding O and S94. Real Decreto 994/1999 and 1720/2007 (Spain, security levels); Regulation (EU) 2016/679 arts. 8–9 (GDPR, applicable 25 May 2018); Regulation (EU) 2022/2554 (DORA, applicable 17 January 2025); Directive (EU) 2015/2366 (PSD2); Regulation (EU) 2017/745 (MDR); PCI DSS 1.0 (December 2004).",
+    p: [
+      ["finance share", "2.7%"],
+      ["finance price", "×3.34"],
+      ["education price", "×0.24"],
+    ],
+    links: [
+      ["Eurostat sbs_ovw_act", "https://ec.europa.eu/eurostat/databrowser/view/sbs_ovw_act/default/table"],
+      ["DORA, Regulation 2022/2554 (EUR-Lex)", "https://eur-lex.europa.eu/eli/reg/2022/2554/oj"],
+      ["GDPR, Regulation 2016/679 (EUR-Lex)", "https://eur-lex.europa.eu/eli/reg/2016/679/oj"],
+      ["Real Decreto 1720/2007 (BOE)", "https://www.boe.es/buscar/act.php?id=BOE-A-2008-979"],
+    ],
+    live: (s) => {
+      const t = s.products.filter((p) => p.industry).map((p) => `${p.name}: ${p.industry}`);
+      return t.length ? t.join(" · ") : "no product built for one industry";
+    },
+  },
+  {
     id: "family",
     grp: "Life",
     name: "Partner and children",

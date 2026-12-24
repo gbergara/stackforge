@@ -1,3 +1,5 @@
+import { IndustryLine, IndustryPick } from "../industryPick";
+import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
 import { teamLabel } from "../../engine/teamNames";
 import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
@@ -65,6 +67,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const cats = (Object.keys(CATS) as CategoryId[]).filter((c) => CATS[c].from <= yr);
   const [cat, setCat] = useState<CategoryId>("saas");
   const [model, setModel] = useState<Model>("sub");
+  const [ind, setInd] = useState<IndustryId | "">("");
   const pick0 = (g: StackGroup) =>
     (STACKS[g].find((o) => o.yr <= yr && (o.v === "php" || o.v === "ssr" || o.v === "none" || o.v === "mysql" || o.v === "closet")) ??
       STACKS[g].find((o) => o.yr <= yr))!.v;
@@ -244,7 +247,11 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                   </span>
                   <span className="mute">
                     {tr("Starting price {{v0}}{{v1}} · growth reach ×{{reach}}", {
-                      v0: fmt$(MODELS[model].price * (CATS[cat].b2b && model !== "ads" ? 1.5 : 1)),
+                      v0: fmt$(
+                        MODELS[model].price *
+                          (CATS[cat].b2b && model !== "ads" ? 1.5 : 1) *
+                          (CATS[cat].b2b && ind && model !== "ads" ? INDUSTRY[ind].value : 1),
+                      ),
                       v1: model === "ads" ? tr(" per user a month") : model === "once" ? tr(" per licence") : tr(" a month"),
                       reach: MODEL_HOW[model].reach,
                     })}
@@ -293,6 +300,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
             </button>
           </div>
         </div>
+        {CATS[cat].b2b && <IndustryPick id="pind" value={ind} onChange={setInd} />}
         <div className="field">
           <label htmlFor="pteam">{tr("Built by")}</label>
           <select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}>
@@ -326,7 +334,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
           disabled={!!needErr || !name.trim() || !feats.length}
           onClick={() => {
             const before = s.products.length;
-            dispatch({ t: "newProduct", name, cat, model, stack, features: feats, team });
+            dispatch({ t: "newProduct", name, cat, model, stack, features: feats, team, industry: CATS[cat].b2b && ind ? ind : undefined });
             if (s.products.length > before) done(s.products[s.products.length - 1].id);
           }}
         >
@@ -364,6 +372,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               <p className="mute small">
                 {CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}
               </p>
+              {CATS[p.cat].b2b && <IndustryLine s={s} p={p} />}
             </div>
           </div>
           <div className="row">
@@ -731,6 +740,8 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                         <Pill k="acc">{tr("User request")}</Pill>
                       ) : f.origin === "mvp" ? (
                         <Pill>{tr("MVP")}</Pill>
+                      ) : f.origin === "compliance" ? (
+                        <Pill k="warn">{tr("Required by law")}</Pill>
                       ) : (
                         <Pill>{tr("Planned")}</Pill>
                       )}

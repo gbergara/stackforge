@@ -1,4 +1,6 @@
 import { feedMsg } from "../i18n/messages";
+import { INDUSTRY, type IndustryId } from "./data/industries";
+import { ensureCompliance, indMarket, indValue } from "./industry";
 import { platformReach } from "./platforms";
 import { tr } from "../i18n/core";
 import { industryEra } from "./eras";
@@ -58,7 +60,7 @@ export function stackQuality(stack: Product["stack"]): number {
 
 export function createProduct(
   s: GameState,
-  o: { name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[] },
+  o: { name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; industry?: IndustryId },
 ): Product {
   const skill = (g: StackGroup) => {
     const x = stackOpt(g, o.stack[g]);
@@ -73,7 +75,8 @@ export function createProduct(
     name: o.name,
     cat: o.cat,
     model: o.model,
-    price: m.price * (cat.b2b && o.model !== "ads" ? 1.5 : 1),
+    price:
+      m.price * (cat.b2b && o.model !== "ads" ? 1.5 : 1) * (cat.b2b && o.industry && o.model !== "ads" ? INDUSTRY[o.industry].value : 1),
     conv: m.conv,
     color: COLORS[s.products.length % COLORS.length],
     stack: o.stack,
@@ -113,6 +116,10 @@ export function createProduct(
     bonusMrr: 0,
     hist: [],
   };
+  if (cat.b2b && o.industry) {
+    p.industry = o.industry;
+    ensureCompliance(s, p);
+  }
   p.tasks = makeTasks(s, p, p.features[0]);
   s.products.push(p);
   return p;
@@ -129,7 +136,7 @@ export const featurePct = (p: Product) => {
 /** Pick the next feature: the player's choice, else the most-wanted request, else the next planned one. */
 export function nextFeature(p: Product): Feature | undefined {
   const todo = p.features.filter((f) => f.status === "todo");
-  const mvp = todo.find((f) => f.origin === "mvp");
+  const mvp = todo.find((f) => f.origin === "mvp") ?? todo.find((f) => f.origin === "compliance");
   if (mvp) return mvp;
   if (!p.autoPick) return undefined;
   return todo.sort((a, b) => b.votes - a.votes || (a.origin === "request" ? -1 : 1))[0];
@@ -309,7 +316,9 @@ export function productDay(s: GameState, p: Product) {
   const rp = rivalPressure(s, p); // [M102] rivals share the market and pull users away
   // [#28] only the people on the devices it runs on
   const pr = platformReach(p, yearFrac(s));
-  const M = cat.M * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
+  if (p.industry) ensureCompliance(s, p);
+  // [#33] one industry: its share of the buyers, none while a rule there isn't met
+  const M = cat.M * indMarket(s, p) * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
   if (pr.reach < 0.8 && !p.reachWarned && p.stage === "live") {
     p.reachWarned = s.day;
     feed(
@@ -530,7 +539,7 @@ export function productDay(s: GameState, p: Product) {
 }
 
 /** The price the market expects for this model and category. */
-export const refPrice = (p: Product) => MODELS[p.model].price * (CATS[p.cat].b2b && p.model !== "ads" ? 1.5 : 1);
+export const refPrice = (p: Product) => MODELS[p.model].price * (CATS[p.cat].b2b && p.model !== "ads" ? 1.5 : 1) * indValue(p);
 export const priceEffect = (p: Product) =>
   p.model === "ads"
     ? 1
