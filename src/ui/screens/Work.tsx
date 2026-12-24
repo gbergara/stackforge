@@ -37,7 +37,8 @@ import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
 import { passP } from "../../engine/career";
 import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
-import { LV, SKILLS, flag } from "../../engine/data/people";
+import { LV, flag } from "../../engine/data/people";
+import { SKILL_DEF, SKILL_IDS, skillsOf } from "../../engine/data/skills";
 import { knowsYou, nextStep } from "../../engine/career";
 export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
@@ -274,13 +275,19 @@ export function CV({ s }: { s: GameState }) {
         </section>
         <section>
           <h4>{tr("Skills")}</h4>
-          {SKILLS.map((k, i) => (
-            <div key={k} className="skrow">
-              <span>{k}</span>
-              <Bar v={me.sk[i]} />
-              <span className="num small">{Math.round(me.sk[i])}</span>
-            </div>
-          ))}
+          {/* [#183] ten skills, rated from O*NET by your role (Engine → Skills) */}
+          {(() => {
+            const sx = skillsOf(me);
+            return SKILL_IDS.map((k) => [k, sx[k]] as const)
+              .sort((a, b) => b[1] - a[1])
+              .map(([k, v]) => (
+                <div key={k} className="skrow">
+                  <span>{tr(SKILL_DEF[k].l)}</span>
+                  <Bar v={v} />
+                  <span className="num small">{Math.round(v)}</span>
+                </div>
+              ));
+          })()}
           <h4 style={{ marginTop: 14 }}>{tr("Languages and tools")}</h4>
           {techs.length ? (
             <div className="chips">

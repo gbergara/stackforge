@@ -1015,6 +1015,24 @@ export const DOCS: Doc[] = [
       `${s.people.filter((p) => p.service != null).length} serving${s.diia != null ? " · Diia City" : ""}${s.itAcc != null ? " · IT accreditation" : ""}`,
   },
   {
+    id: "skills10",
+    grp: "People",
+    name: "Ten skills, rated from O*NET",
+    drives: "Personal → My CV: your skills (#183)",
+    f: "skill = family value × importance(role, skill) ÷ the highest importance among that family's skills for the role\nfamilies: Code (programming, testing), Design (design), Ops (operations, security), Sales (sales, marketing, customer service, people management, financial management)\nimportance: O*NET 30.2, scale IM (1–5), for the occupation each role maps to (e.g. backend → 15-1252.00 Software Developers, support → 43-4051.00 Customer Service Representatives)",
+    ref: "O*NET 30.2 Database, U.S. Department of Labor, Employment and Training Administration (USDOL/ETA), Skills and Knowledge files, used under the CC BY 4.0 licence. O*NET® is a trademark of USDOL/ETA.",
+    p: [
+      ["skills", "10"],
+      ["source scale", "importance 1–5"],
+      ["occupations", "16"],
+    ],
+    links: [
+      ["O*NET 30.2 Database", "https://www.onetcenter.org/database.html"],
+      ["O*NET database licence (CC BY 4.0)", "https://www.onetcenter.org/license_db.html"],
+    ],
+    live: () => "the CV shows them",
+  },
+  {
     id: "privacy",
     grp: "Money",
     name: "Data breaches and data protection law",
