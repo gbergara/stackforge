@@ -5595,5 +5595,8 @@
  "In {{country}} any freelance work must be registered": "En {{country}} todo trabajo por cuenta propia debe darse de alta",
  "Once registered you pay self-employed social security ({{scheme}}):": "Una vez dado de alta pagas la cotización de autónomos ({{scheme}}):",
  "{{v}}/month": "{{v}}/mes",
- "self-employed contributions": "cotizaciones de autónomo"
+ "self-employed contributions": "cotizaciones de autónomo",
+ "You moved today. Give it a day before moving again.": "Te has mudado hoy. Espera un día antes de mudarte otra vez.",
+ "Move in: your current home joins your properties (or your lease ends). The movers cost {{v}}.": "Mudarte: tu casa actual pasa a tus inmuebles (o se acaba tu alquiler). La mudanza cuesta {{v}}.",
+ "Move in · {{v}}": "Mudarte · {{v}}"
 }

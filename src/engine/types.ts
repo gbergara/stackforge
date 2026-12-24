@@ -826,6 +826,8 @@ export interface GameState {
   perks: string[];
   /** the founder's personal savings (outside the company) */
   savings: number;
+  /** [#120] the day you last moved into a home you own */
+  movedDay?: number;
   /** movements in your personal account (latest last) */
   /** [#98] personal account movements; dd: a monthly booking of a bucket (its note is the bucket key) */
   ptx: {

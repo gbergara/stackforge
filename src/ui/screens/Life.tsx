@@ -49,6 +49,7 @@ import {
   mortgageFor,
   outgoings,
   rentOf,
+  moversCost,
 } from "../../engine/life";
 import { carById } from "../../engine/data/life";
 import { buyoutCost, isLet, label, letLoanFor, lets, propEquity, propMonth, rulesOf, type Property } from "../../engine/property";
@@ -743,15 +744,19 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
         )}
         <button
           className="btn sm"
-          disabled={!!t}
+          disabled={!!t || s.movedDay === s.day}
           title={
             t
               ? tr("There's a tenant: stop letting and move in once they've left")
-              : tr("Move in: your current home joins your properties (or your lease ends)")
+              : s.movedDay === s.day
+                ? tr("You moved today. Give it a day before moving again.")
+                : tr("Move in: your current home joins your properties (or your lease ends). The movers cost {{v}}.", {
+                    v: fmt$(moversCost(s)),
+                  })
           }
           onClick={() => dispatch({ t: "moveIntoProp", id: p.id })}
         >
-          {tr("Move in")}
+          {tr("Move in · {{v}}", { v: fmt$(moversCost(s)) })}
         </button>
         {t && t.out == null && (
           <button

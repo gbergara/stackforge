@@ -366,7 +366,7 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
   };
   if (buy && !home.buy) return tr("You can't buy a room.");
   const stay = !li && id === s.home.id; // buying the place you rent: no move, no agency
-  const movers = stay ? 0 : Math.round(400 * Math.pow(1.025, yf(s) - 1998));
+  const movers = stay ? 0 : moversCost(s);
   if (buy) {
     const m = mortgageFor(s, id, years, down, f);
     // [#96] rules for foreign buyers there: a ban, a permit, or a surcharge
@@ -461,6 +461,8 @@ export function moveHome(s: GameState, id: string, buy: boolean, years = 30, dow
 
 /** [M120] Move into a home you own. Your current home: if you own it, it joins your properties (empty, for you to let or
  * sell); if you rent, the lease ends. Movers paid; no agency, no notary. A tenant must be gone first. */
+/** The removal van: €400 in 1998, +2.5% a year (inflation) */
+export const moversCost = (s: GameState) => Math.round(400 * Math.pow(1.025, yf(s) - 1998));
 export function moveIntoProp(s: GameState, id: string): string {
   const p = (s.props ?? []).find((x) => x.id === id);
   if (!p) return "";
@@ -470,7 +472,9 @@ export function moveIntoProp(s: GameState, id: string): string {
     });
   const block = p.city ? moveBlock(s, cityById(p.city).cc) : "";
   if (block) return block;
-  const movers = Math.round(400 * Math.pow(1.025, yf(s) - 1998));
+  // [#120] one move a day: a second click doesn't move you back and pay the movers again
+  if (s.movedDay === s.day) return tr("You moved today. Give it a day before moving again.");
+  const movers = moversCost(s);
   if (s.savings < movers) return tr("The move costs {{v0}}. Your account has {{v1}}.", { v0: fmt$(movers), v1: fmt$(s.savings) });
   if (s.home.own) {
     keepAsLet(s);
@@ -479,6 +483,7 @@ export function moveIntoProp(s: GameState, id: string): string {
   }
   s.props = (s.props ?? []).filter((x) => x !== p);
   s.savings -= movers;
+  s.movedDay = s.day;
   s.home = {
     id: p.type,
     own: true,
