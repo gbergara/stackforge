@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.53.0](https://github.com/gbergara/stackforge/compare/v0.52.0...v0.53.0) (2026-12-24)
+
+### ✨ Features
+
+* **life:** you start at 17; leases, cars, loans and directorships wait until 18 (refs [#30](https://github.com/gbergara/stackforge/issues/30)) ([dc3de04](https://github.com/gbergara/stackforge/commit/dc3de044f4196e55110bf945277926690bac56d3)), closes [#126](https://github.com/gbergara/stackforge/issues/126)
+
 ## [0.52.0](https://github.com/gbergara/stackforge/compare/v0.51.0...v0.52.0) (2026-12-24)
 
 ### ✨ Features
