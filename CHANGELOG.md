@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.41.0](https://github.com/gbergara/stackforge/compare/v0.40.4...v0.41.0) (2026-12-24)
+
+### ✨ Features
+
+* **banks:** hold more than one personal account, with transfers and a choice of what each pays (fixes [#118](https://github.com/gbergara/stackforge/issues/118)) ([38b85b4](https://github.com/gbergara/stackforge/commit/38b85b423a4a72abdf39b5b608560e13c3cbe761))
+
 ## [0.40.4](https://github.com/gbergara/stackforge/compare/v0.40.3...v0.40.4) (2026-12-24)
 
 ### 🐛 Fixes
