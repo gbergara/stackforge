@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.55.0](https://github.com/gbergara/stackforge/compare/v0.54.0...v0.55.0) (2026-12-24)
+
+### ✨ Features
+
+* **industries:** an Industries reference screen (refs [#33](https://github.com/gbergara/stackforge/issues/33)) ([ca288fd](https://github.com/gbergara/stackforge/commit/ca288fd6607d2691f80482fe9bfa128eae30104e))
+
 ## [0.54.0](https://github.com/gbergara/stackforge/compare/v0.53.0...v0.54.0) (2026-12-24)
 
 ### ✨ Features
