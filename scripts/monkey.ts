@@ -7,7 +7,7 @@ import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
-import { act, newGame, tick, type GameState } from "../src/engine";
+import { act as engineAct, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
 import { makePerson } from "../src/engine/hiring";
 import { serialize, deserialize } from "../src/engine/state";
@@ -19,6 +19,16 @@ import { setLang } from "../src/i18n/core";
 // LANG=es plays in Spanish: the game must come out exactly the same in every language
 if (process.env.SF_LANG) setLang(process.env.SF_LANG);
 const log: string[] = [];
+// [bot log] every action the bot takes, by name and arguments, so a failure can be traced and replayed. BOTLOG=dir
+// writes, per seed, the full action log and the game state at the first issue (CI attaches them to a failed run).
+const full: string[] = [];
+let cur: GameState | null = null,
+  snap: string | null = null;
+const act = (s: GameState, a: Parameters<typeof engineAct>[1]) => {
+  const r = engineAct(s, a);
+  full.push(`d${s.day} ${JSON.stringify(a)} → ${String(r ?? "").slice(0, 120)}`);
+  return r;
+};
 let cashN = 0;
 /** run f and check cash moved exactly as much as the ledger recorded */
 const net = (s: GameState) => {
@@ -70,7 +80,10 @@ const ROLES = [
 ] as const;
 const issues = new Map<string, string>();
 const note = (k: string, d: string) => {
-  if (!issues.has(k)) issues.set(k, d + "\n      last: " + log.slice(-6).join(" | "));
+  if (!issues.has(k)) {
+    issues.set(k, d + "\n      last: " + full.slice(-6).join(" | "));
+    if (cur && !snap) snap = serialize(cur);
+  }
 };
 let R = 1;
 const rnd = () => (R = (R * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -192,6 +205,10 @@ const dumps: string[] = [];
 for (const seed of seeds) {
   R = seed * 7919;
   const s: GameState = FRESH ? newGame(seed, process.env.CITY) : veteran(newGame(seed, process.env.CITY));
+  full.length = 0;
+  snap = null;
+  cur = s;
+  const issues0 = issues.size;
   // [bot] a player takes more space only when the desks run short (or now and then, to keep leasing tested)
   const needDesks = () => {
     const cap = s.offices.reduce((a, o) => a + officeCap(s, o), 0),
@@ -663,6 +680,14 @@ for (const seed of seeds) {
     }
   }
   dumps.push(serialize(s));
+  if (process.env.BOTLOG && issues.size > issues0) {
+    const fs = await import("node:fs");
+    fs.mkdirSync(process.env.BOTLOG, { recursive: true });
+    fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-actions.log`, full.join("\n") + "\n");
+    if (snap) fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-state-at-first-issue.json`, snap);
+    fs.writeFileSync(`${process.env.BOTLOG}/seed${seed}-end-state.json`, serialize(s));
+    console.log(`bot log for seed ${seed} in ${process.env.BOTLOG}/`);
+  }
   console.log(
     `seed ${seed}: ${s.people.length} people, ${s.teams.length} teams, ${s.offices.length} offices, ${s.products.length} products, mail ${s.feed.filter((f) => f.mail).length}, cash ${Math.round(s.cash)}, savings ${Math.round(s.savings)}, rep ${s.rep.toFixed(2)}, wound up ${s.pastCos?.length ?? 0} ${JSON.stringify(s.pastCos?.map((c) => c.form + ":" + c.debt) ?? [])}, insolvent now ${s.insolv?.deadline ? "yes" : "no"}`,
   );

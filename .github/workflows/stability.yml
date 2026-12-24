@@ -103,7 +103,16 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Random-play bot for ${{ inputs.years }} years
-        run: STRICT=1 npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
+        run: STRICT=1 BOTLOG=botlog npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
+      # on a failure: every action the bot took, and the game state when the first issue appeared (load it to debug)
+      - name: Keep the bot log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: botlog-seed-${{ matrix.seed }}
+          path: botlog/
+          if-no-files-found: ignore
+          retention-days: 30
       - name: Determinism, save and resume, time budget
         run: |
           if [ -f scripts/stability.ts ]; then
