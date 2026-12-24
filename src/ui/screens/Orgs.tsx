@@ -1,3 +1,4 @@
+import { SKILL_BAR, skillsOf } from "../skills";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang } from "../../i18n";
@@ -12,7 +13,6 @@ import { openPerson } from "../face";
 import { useState } from "react";
 import { targetKey } from "../../engine/work";
 import { titleOf, craft } from "../../engine/people";
-import { SKILLS } from "../../engine/data/people";
 import { seatOf } from "../../engine/exec";
 
 const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
@@ -685,11 +685,11 @@ export function LeadSuggestions({ s }: { s: GameState }) {
   );
 }
 
-const SK_C = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)", "#f0a35e"],
-  LEAD_C = "#f07fa8",
-  JOB_C = "#e8e8e8";
-const SK5 = perLang(() => [...SKILLS, tr("Support")] as const),
-  skOf = (p: { sk: number[]; care?: number }) => [...p.sk, p.care ?? 0];
+// [#141] the names say which skill a bar is, so the bars share one colour and the names keep the text colour
+const BAR_C = SKILL_BAR,
+  JOB_C = "var(--acc)";
+const SK5 = perLang(() => skillsOf({ sk: [0, 0, 0, 0] }, { lead: false }).map((x) => x.l)),
+  skOf = (p: Parameters<typeof skillsOf>[0]) => skillsOf(p, { lead: false }).map((x) => x.v);
 /** [M120] A team's people with their four skills as bars, leadership and morale; click a header to sort. */
 function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () => void }) {
   const [k, setK] = useState<number | "lead" | "morale" | "name" | "job">("job"),
@@ -699,7 +699,7 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
     k === "name" ? 0 : k === "lead" ? (p.lead ?? 0) : k === "morale" ? p.morale : k === "job" ? craft(p).v : skOf(p)[k];
   const sg = d === -1 ? 1 : -1,
     rows = [...ps].sort((a, b) => (k === "name" ? a.name.localeCompare(b.name) * sg : (val(b) - val(a)) * sg));
-  const avg = [0, 1, 2, 3, 4].map((i) => ps.reduce((a, p) => a + skOf(p)[i], 0) / Math.max(1, ps.length));
+  const avg = SK5.map((_, i) => ps.reduce((a, p) => a + skOf(p)[i], 0) / Math.max(1, ps.length));
   const head = (key: typeof k, l: ReactNode, w?: number) => (
     <th
       aria-sort={k !== key ? "none" : (key === "name" ? d === -1 : d === 1) ? "ascending" : "descending"}
@@ -732,10 +732,8 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
         <span className="small mute">{tr("Team profile (average):")}</span>
         {SK5.map((l, i) => (
           <div key={l} style={{ width: 140 }}>
-            <div className="tiny" style={{ color: SK_C[i] }}>
-              {l}
-            </div>
-            {bar(avg[i], SK_C[i])}
+            <div className="tiny">{l}</div>
+            {bar(avg[i], BAR_C)}
           </div>
         ))}
       </div>
@@ -756,8 +754,8 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
                 </span>,
                 96,
               )}
-              {SK5.map((l, i) => head(i, <span style={{ color: SK_C[i] }}>{l}</span>, 92))}
-              {head("lead", <span style={{ color: LEAD_C }}>{tr("Leadership")}</span>, 100)}
+              {SK5.map((l, i) => head(i, <span>{l}</span>, 92))}
+              {head("lead", <span>{tr("Leadership")}</span>, 100)}
               {head("morale", "Morale", 64)}
             </tr>
           </thead>
@@ -788,9 +786,9 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
                   </div>
                 </td>
                 {skOf(p).map((v, i) => (
-                  <td key={i}>{bar(v, SK_C[i])}</td>
+                  <td key={i}>{bar(v, BAR_C)}</td>
                 ))}
-                <td>{bar(p.lead ?? 0, LEAD_C)}</td>
+                <td>{bar(p.lead ?? 0, BAR_C)}</td>
                 <td
                   className="num"
                   style={{ paddingLeft: 10, color: p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : undefined }}

@@ -336,7 +336,7 @@ export function Leadership({ s }: { s: GameState }) {
               mine = mySeat(s) === d,
               need = s.people.length >= from;
             return (
-              <div key={d} className="gitem stack" style={{ gap: 4, borderColor: mine ? "var(--accent)" : undefined }}>
+              <div key={d} className="gitem stack" style={{ gap: 4, borderColor: mine ? "var(--acc)" : undefined }}>
                 <div className="row between">
                   <b>{seat}</b>
                   <span className={"tiny " + (h.who ? "good" : need ? "warn" : "mute")}>

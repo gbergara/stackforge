@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { firstName } from "../engine/core";
 import { fmt$, shortDate, teamOf, year, type GameState, type Person } from "../engine";
 import { CNAME, LV, SKILLS } from "../engine/data/people";
+import { SkillRows, skillsOf } from "./skills";
 import { LEAD_MIN, nextRound, joinedTitle } from "../engine/people";
 import {
   localMarket,
@@ -57,7 +58,6 @@ import { moveNeed, permitFor, permitLine } from "../engine/permits";
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
 import { marketRole } from "../engine/wages";
 
-const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)"];
 export const techRank = (v: number) => (v >= 80 ? tr("Expert") : v >= 55 ? tr("Proficient") : v >= 30 ? tr("Competent") : tr("Learning"));
 const tenure = (days: number) => {
   const y = Math.floor(days / 365),
@@ -277,6 +277,17 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5);
   const histDays = p.hist.slice(-52);
+  // [#141] the chart draws the four strongest skills the history has; their bars wear the same colour as their lines
+  const plotted =
+    histDays.length > 2
+      ? skillsOf(p)
+          .map((x) => ({ ...x, name: x.l, i: x.hist, c: "" }))
+          .filter((x) => histDays.every((h) => h.length > x.i))
+          .sort((a, b) => b.v - a.v)
+          .slice(0, 4)
+          .sort((a, b) => a.i - b.i)
+          .map((x, j) => ({ ...x, c: `var(--s${j + 1})` }))
+      : [];
   const home = HOMES.find((h) => h.id === s.home.id),
     car = s.car && carById(s.car.id);
   return (
@@ -424,45 +435,11 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       <div className="grid g2" style={{ alignItems: "start" }}>
         <section className="stack" style={{ gap: 8 }}>
           <div className="eyebrow">{tr("Skills · learns ×{{v0}}", { v0: learnSpeed(s, p).toFixed(2) })}</div>
-          {p.sk.map((v, k) => (
-            <div key={k} className="skrow">
-              <span>{SKILLS[k]}</span>
-              <Bar v={v} c={SKC[k]} />
-              <b className="num r">{Math.round(v)}</b>
-            </div>
-          ))}
-          <div className="skrow">
-            <span>{tr("Lead")}</span>
-            <Bar v={p.lead} c="var(--acc)" />
-            <b className="num r">{Math.round(p.lead)}</b>
-          </div>
-          <div className="skrow" title={tr("Customer support: grows by answering customers; makes support faster")}>
-            <span>{tr("Support")}</span>
-            <Bar v={p.care ?? 0} c="var(--violet)" />
-            <b className="num r">{Math.round(p.care ?? 0)}</b>
-          </div>
-          <div
-            className="skrow"
-            title={tr("Reliability (SRE): grows by keeping products running and making them reliable; sets the pace of SRE work")}
-          >
-            <span>{tr("Reliability")}</span>
-            <Bar v={p.rel ?? 0} c="var(--good)" />
-            <b className="num r">{Math.round(p.rel ?? 0)}</b>
-          </div>
-          <div className="skrow" title={tr("Security: grows by doing security work; sets its pace")}>
-            <span>{tr("Security")}</span>
-            <Bar v={p.sec ?? 0} c="var(--warn)" />
-            <b className="num r">{Math.round(p.sec ?? 0)}</b>
-          </div>
-          <div className="skrow" title={tr("Database: the pace of database work (moving a database, database outages); grows by doing it")}>
-            <span>{tr("Database")}</span>
-            <Bar v={p.db ?? 0} c="var(--accent)" />
-            <b className="num r">{Math.round(p.db ?? 0)}</b>
-          </div>
+          <SkillRows p={p} color={(k) => (plotted.length ? (plotted.find((x) => x.k === k)?.c ?? "var(--mute)") : undefined)} />
           {histDays.length > 2 && (
             <Chart
               h={80}
-              series={[0, 1, 2, 3].map((k) => ({ v: histDays.map((h) => h[k + 1]), c: SKC[k], name: SKILLS[k] }))}
+              series={plotted.map((x) => ({ v: histDays.map((h) => h[x.i]), c: x.c, name: x.name }))}
               fmt={(v) => String(Math.round(v))}
             />
           )}

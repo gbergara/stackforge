@@ -212,7 +212,7 @@ export interface Person {
   activities: Activity[];
   /** learning credit: source label → skill points gained */
   gains: Record<string, Sk>;
-  hist: number[][]; // weekly [day, code, design, ops, sales]
+  hist: number[][]; // weekly [day, code, design, ops, sales, lead, support, reliability, security, database] (older saves: the first four only)
 }
 
 export interface Team {

@@ -395,7 +395,8 @@ export function learnTick(s: GameState) {
     if (s.day % 7 === 0) {
       (p.mh ??= []).push([s.day, Math.round(p.morale), Math.round(moraleTarget(s, p))]);
       if (p.mh.length > 260) p.mh.shift();
-      p.hist.push([s.day, ...p.sk.map((v) => Math.round(v * 10) / 10)]);
+      const r1 = (v: number) => Math.round(v * 10) / 10;
+      p.hist.push([s.day, ...p.sk.map(r1), r1(p.lead), r1(p.care ?? 0), r1(p.rel ?? 0), r1(p.sec ?? 0), r1(p.db ?? 0)]);
       if (p.hist.length > 104) p.hist.shift();
     }
   }

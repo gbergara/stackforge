@@ -1,3 +1,4 @@
+import { SKILL_BAR, SkillRows, skillsOf } from "../skills";
 import { rolesIn } from "../../engine/data/people";
 import { officeName } from "../../engine/offices";
 import { teamLabel } from "../../engine/teamNames";
@@ -166,7 +167,6 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
 function People({ s }: { s: GameState }) {
   const [armed, setArmed] = useState("");
   const [open, setOpen] = useState("");
-  const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)"];
   return (
     <div className="ptiles">
       {s.people.map((p) => {
@@ -221,41 +221,7 @@ function People({ s }: { s: GameState }) {
             )}
             <div className="small mute ell">{statusOf(s, p)}</div>
             <div className="stack" style={{ gap: 4 }}>
-              {p.sk.map((v, k) => (
-                <div key={k} className="skrow sm">
-                  <span>{SKILLS[k]}</span>
-                  <Bar v={v} c={SKC[k]} />
-                  <b className="num r">{Math.round(v)}</b>
-                </div>
-              ))}
-              <div className="skrow sm" title={tr("Customer support: how fast they answer tickets; grows by answering customers")}>
-                <span>{tr("Support")}</span>
-                <Bar v={p.care ?? 0} c="var(--violet)" />
-                <b className="num r">{Math.round(p.care ?? 0)}</b>
-              </div>
-              <div className="skrow sm" title={tr("Reliability (SRE): the pace of reliability work; grows by doing it")}>
-                <span>{tr("Reliability")}</span>
-                <Bar v={p.rel ?? 0} c="var(--good)" />
-                <b className="num r">{Math.round(p.rel ?? 0)}</b>
-              </div>
-              <div className="skrow sm" title={tr("Security: the pace of security work; grows by doing it")}>
-                <span>{tr("Security")}</span>
-                <Bar v={p.sec ?? 0} c="var(--warn)" />
-                <b className="num r">{Math.round(p.sec ?? 0)}</b>
-              </div>
-              <div
-                className="skrow sm"
-                title={tr("Database: the pace of database work (moving a database, database outages); grows by doing it")}
-              >
-                <span>{tr("Database")}</span>
-                <Bar v={p.db ?? 0} c="var(--accent)" />
-                <b className="num r">{Math.round(p.db ?? 0)}</b>
-              </div>
-              <div className="skrow sm" title={tr("Leadership: needed to lead a team; grows by leading and mentoring")}>
-                <span>{tr("Lead")}</span>
-                <Bar v={p.lead} c="var(--acc)" />
-                <b className="num r">{Math.round(p.lead)}</b>
-              </div>
+              <SkillRows p={p} sm />
             </div>
             <div className="chips">
               {techs.map(([k, v]) => (
@@ -2201,7 +2167,7 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
     [tr("Office morale"), tr("Full bonus from a good office"), tr("Half"), tr("None")],
   ];
   const col = (m: JobPost["remote"]) => ({
-    background: cur === m ? "color-mix(in srgb, var(--accent) 12%, transparent)" : undefined,
+    background: cur === m ? "color-mix(in srgb, var(--acc) 12%, transparent)" : undefined,
     cursor: "pointer",
   });
   return (
@@ -2250,17 +2216,9 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
   );
 }
 
-const SKC = ["var(--info)", "var(--violet)", "var(--good)", "var(--warn)", "var(--acc)", "var(--violet)"];
 /** Side-by-side skills of a team's members: who is strongest at what, and where the team is thin. */
 function TeamSkills({ ms }: { ms: Person[] }) {
-  const cols = [
-    ...SKILLS.map((l, k) => [l, (p: Person) => p.sk[k]] as const),
-    [tr("Lead"), (p: Person) => p.lead] as const,
-    [tr("Support"), (p: Person) => p.care ?? 0] as const,
-    [tr("Reliability"), (p: Person) => p.rel ?? 0] as const,
-    [tr("Security"), (p: Person) => p.sec ?? 0] as const,
-    [tr("Database"), (p: Person) => p.db ?? 0] as const,
-  ];
+  const cols = skillsOf(ms[0] ?? { sk: [0, 0, 0, 0] }).map((x) => [x.l, (p: Person) => skillsOf(p).find((y) => y.k === x.k)!.v] as const);
   const best = cols.map(([, f]) => Math.max(...ms.map(f)));
   const cell = (v: number, c: string, top: boolean) => (
     <td data-sort={v} style={{ padding: "2px 4px" }} title={String(Math.round(v))}>
@@ -2319,7 +2277,7 @@ function TeamSkills({ ms }: { ms: Person[] }) {
                 </span>
               </td>
               {cols.map(([l, f], i) => (
-                <Fragment key={l}>{cell(f(p), SKC[i], ms.length > 1 && f(p) === best[i])}</Fragment>
+                <Fragment key={l}>{cell(f(p), SKILL_BAR, ms.length > 1 && f(p) === best[i])}</Fragment>
               ))}
             </tr>
           ))}
@@ -2327,8 +2285,8 @@ function TeamSkills({ ms }: { ms: Person[] }) {
             <tr data-fixed style={{ borderTop: "1px solid var(--line)" }}>
               <td className="small mute">{tr("Average")}</td>
               <td />
-              {cols.map(([l, f], i) => (
-                <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, SKC[i], false)}</Fragment>
+              {cols.map(([l, f]) => (
+                <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, SKILL_BAR, false)}</Fragment>
               ))}
             </tr>
           )}
