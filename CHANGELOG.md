@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.68.7](https://github.com/gbergara/stackforge/compare/v0.68.6...v0.68.7) (2026-12-24)
+
+### 🐛 Fixes
+
+* **clients:** an invoice written off or lost in court comes off the client's paid total (fixes [#174](https://github.com/gbergara/stackforge/issues/174)) ([7c25320](https://github.com/gbergara/stackforge/commit/7c2532066b3f14ac6d853097b53b20744ac10459))
+* **products:** a stalled migration and a product in development nobody builds are flagged every three months (fixes [#175](https://github.com/gbergara/stackforge/issues/175)) ([ba0f55f](https://github.com/gbergara/stackforge/commit/ba0f55f7ee9aee1e3611ab6f0886b05cd7b1d82e))
+
 ## [0.68.6](https://github.com/gbergara/stackforge/compare/v0.68.5...v0.68.6) (2026-12-24)
 
 ### 🐛 Fixes
