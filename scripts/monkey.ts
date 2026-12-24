@@ -1,4 +1,9 @@
 import { CITIES } from "../src/engine/data/offices";
+import { CATS } from "../src/engine/data/categories";
+import { year } from "../src/engine/core";
+import { multiple } from "../src/engine/funding";
+import { mrr } from "../src/engine/ledger";
+import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { registerNow } from "../src/engine/incorporation";
 import { listCompany, marketCap } from "../src/engine/market";
 import { providerById } from "../src/engine/employment";
@@ -202,6 +207,136 @@ function detail(s: GameState, i: string): string {
 const seeds = (process.argv[2] ?? "1,2,3").split(",").map(Number),
   years = +(process.argv[3] ?? 6),
   FRESH = process.argv[4] === "fresh";
+// [#150] BOT=ceo: a player that decides by search instead of at random, with the same checks and no free cash.
+//  - routine (rules): launch betas after six weeks, accept a term sheet, interview applicants and hire the strongest,
+//    keep a two-engineer client-work team on the best-paying job it can finish in time, lease desks when they run out,
+//    a support and on-call team once something is live, the autopilots (features from requests, R&D, sales).
+//  - decisions (flat Monte Carlo search, Browne et al. 2012, "A Survey of Monte Carlo Tree Search Methods", IEEE TCIAIG
+//    4(1), §2.3 / §5.1): each month every candidate (nothing, a hire by role, a product by category, each live product's
+//    price ±20%, letting the newest person go, pitching investors) is applied to a copy of the game, which is played
+//    CEO_H days forward with the routine; the copy keeps the game's seeded randomness, so every candidate meets the same
+//    luck (common random numbers). The score is equity value: cash + ARR × the year's revenue multiple (the game's own
+//    valuation), minus a large penalty if the company went under. The best candidate is played for real.
+const CEO = process.env.BOT === "ceo",
+  CEO_H = +(process.env.CEO_H ?? 180);
+type Act = (s: GameState, a: never) => unknown;
+function ceoRoutine(s: GameState, d: number, A: Act) {
+  if (!s.company) return;
+  const months = s.cash / Math.max(1, burn(s));
+  for (const p of s.products.filter((x) => x.stage === "beta" && s.day - (x.betaDay ?? 0) > 45)) A(s, { t: "launch", id: p.id } as never);
+  if (s.termSheet) A(s, { t: "termSheet", a: "accept" } as never);
+  if (d % 7) return;
+  for (const j of s.jobs) {
+    for (const a of j.apps.filter((x) => x.signal == null).slice(0, 3)) A(s, { t: "interview", job: j.id, app: a.id } as never);
+    const best = [...j.apps].filter((x) => x.signal != null).sort((x, y) => y.signal! - x.signal!)[0];
+    if (best && j.apps.length >= 3) A(s, { t: "hire", job: j.id, app: best.id, salary: best.ask } as never);
+  }
+  let ct = s.teams.find((t) => t.name === "Client work");
+  if (!ct && s.people.length >= 3) {
+    A(s, { t: "newTeam", name: "Client work" } as never);
+    ct = s.teams.find((t) => t.name === "Client work");
+    for (const p of s.people.filter((x) => !x.founder && ["backend", "frontend", "fullstack"].includes(x.role)).slice(0, 2))
+      if (ct) A(s, { t: "moveMember", person: p.id, team: ct.id } as never);
+  }
+  if (ct?.members.length && !s.contracts.some((c) => (c as { team?: string }).team === ct!.id)) {
+    const team = ct.id,
+      ok = s.offers
+        .filter((o) => teamMeetsBar(s, team, o).ok && offerEta(s, o, team, 1) <= o.dl)
+        .sort((x, y) => gigPayFor(s, y) / y.d - gigPayFor(s, x) / x.d)[0];
+    if (ok) A(s, { t: "takeOffer", id: ok.id, team, share: 1 } as never);
+  }
+  if (d % 30) return;
+  if (!s.autoClients?.on) A(s, { t: "autoClients", v: { on: true } } as never);
+  for (const p of s.products.filter((x) => !x.autoPick)) A(s, { t: "autoPick", id: p.id, v: true } as never);
+  if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
+  if (s.products.some((p) => p.stage === "live") && s.people.length >= 8 && !s.teams.some((t) => t.duties?.includes("support")))
+    A(s, { t: "newDutyTeam", name: "Support", duties: ["support", "sre"] } as never);
+  const cap = s.offices.reduce((a, o) => a + officeCap(s, o), 0),
+    used = s.offices.reduce((a, o) => a + desksUsed(s, o), 0);
+  if (cap - used < 2 && months > 6) {
+    const l = [...s.officeMarket].sort((x, y) => (x.rent ?? 0) - (y.rent ?? 0)).find((x) => x.via);
+    if (l) A(s, { t: "leaseOffice", id: l.id } as never);
+  }
+}
+/** The candidate decisions this month, as actions (an empty list = do nothing). */
+function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
+  const out: { l: string; a: object[] }[] = [{ l: "nothing", a: [] }];
+  if (s.jobs.length < 2)
+    for (const role of [...new Set([s.people.some((p) => p.role === "sales") ? "fullstack" : "sales", "fullstack", "support", "marketer"])])
+      out.push({
+        l: "hire " + role,
+        a: [
+          {
+            t: "postJob",
+            role,
+            lvl: 1,
+            sal: Math.round(jobMarket(s, { lvl: 1, remote: "hybrid", role, office: s.hq })),
+            remote: "hybrid",
+            lang: "en",
+            chan: "board",
+            team: s.teams[0].id,
+            office: s.hq,
+          },
+        ],
+      });
+  if (!s.products.some((p) => p.stage !== "live")) {
+    const yr = year(s),
+      cats = (Object.keys(CATS) as (keyof typeof CATS)[]).filter(
+        (c) => (CATS[c] as { from?: number }).from! <= yr && CATS[c].features?.length,
+      );
+    for (const cat of [cats[((d / 30) % cats.length) | 0], cats[(((d / 30) * 7 + 3) % cats.length) | 0]])
+      out.push({
+        l: "product " + cat,
+        a: [
+          {
+            t: "newProduct",
+            name: "C" + d,
+            cat,
+            model: CATS[cat].b2b
+              ? "sub"
+              : cat === "website" || cat === "community"
+                ? "ads"
+                : cat === "game" || cat === "desktop"
+                  ? "once"
+                  : "freemium",
+            stack: s.products.at(-1)?.stack ?? { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+            features: CATS[cat].features.slice(0, 3).map((f) => (typeof f === "string" ? f : (f as { n: string }).n)),
+            team: s.teams[0].id,
+          },
+        ],
+      });
+  }
+  for (const p of s.products.filter((x) => x.stage === "live" && x.price > 0))
+    for (const f of [0.8, 1.2])
+      out.push({ l: `price ${p.name} ×${f}`, a: [{ t: "price", id: p.id, price: Math.round(p.price * f * 100) / 100 }] });
+  const newest = [...s.people].filter((x) => !x.founder).sort((x, y) => (y.hired ?? 0) - (x.hired ?? 0))[0];
+  if (newest) out.push({ l: "let go " + newest.role, a: [{ t: "letGo", id: newest.id }] });
+  if (!s.termSheet) out.push({ l: "pitch", a: [{ t: "pitch" }] });
+  return out;
+}
+const equity = (s: GameState) => (s.company ? s.cash + mrr(s) * 12 * multiple(s) : -1e9);
+function ceoDay(s: GameState, d: number) {
+  ceoRoutine(s, d, act as Act);
+  if (process.env.CEOLOG && d % 365 === 0)
+    console.log(
+      `y${year(s)} cash ${Math.round(s.cash)} burn ${Math.round(burn(s))} people ${s.people.length} products ${s.products.map((p) => `${p.cat}:${p.stage}:${Math.round(p.users)}u:€${Math.round(p.mrr)}`).join(" ")}`,
+    );
+  if (!s.company || d % 30 !== 15) return;
+  const base = serialize(s);
+  let best = { l: "nothing", a: [] as object[], v: -Infinity };
+  for (const c of ceoCandidates(s, d)) {
+    const x = deserialize(base);
+    for (const a of c.a) engineAct(x, a as never);
+    for (let k = 1; k <= CEO_H && x.company; k++) {
+      ceoRoutine(x, d + k, engineAct as Act);
+      tick(x);
+    }
+    const v = equity(x);
+    if (v > best.v) best = { ...c, v };
+  }
+  for (const a of best.a) act(s, a as never);
+  if (process.env.CEOLOG && best.a.length) console.log(`d${d} ${best.l} (equity in ${CEO_H} days ${Math.round(best.v)})`);
+}
 const dumps: string[] = [];
 for (const seed of seeds) {
   R = seed * 7919;
@@ -227,7 +362,7 @@ for (const seed of seeds) {
     act(s, { t: "cowork" });
   }
   if (!FRESH && s.offices[0]) s.offices[0].desks = Math.max(s.offices[0].desks, 8); // the setup's 6 hires need desks
-  for (let i = 0; i < (FRESH ? 0 : 6); i++) {
+  for (let i = 0; i < (FRESH || CEO ? 0 : 6); i++) {
     const p = makePerson(
       s,
       { name: `M${i} Y`, cc: ["ES", "PL", "EE"][i % 3], sk: [50, 40, 40, 50], techs: ["PHP", "MySQL"], trait: "Calm" },
@@ -639,13 +774,13 @@ for (const seed of seeds) {
         if (p && m && p !== m) act(s, { t: "mentor", id: p.id, mentor: m.id } as never);
       },
     ];
-    const n = rnd() < 0.3 ? 1 + Math.floor(rnd() * 3) : 0;
+    const n = CEO ? 1 : rnd() < 0.3 ? 1 + Math.floor(rnd() * 3) : 0;
     for (let i = 0; i < n; i++) {
-      const k = Math.floor(rnd() * A.length);
+      const k = CEO ? -1 : Math.floor(rnd() * A.length);
       counts[k] = (counts[k] ?? 0) + 1;
       try {
         const pre = new Set(checks(s));
-        const r = audited(s, "action #" + k, seed, () => A[k]());
+        const r = audited(s, "action #" + k, seed, () => (CEO ? ceoDay(s, d) : A[k]()));
         for (const i of checks(s))
           if (!pre.has(i))
             note(
@@ -658,8 +793,8 @@ for (const seed of seeds) {
         note("ACTION CRASH #" + k + " " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n")[1]}`);
       }
     }
-    if (s.company && s.cash < 30000) s.cash += 100000;
-    if (!s.company && s.savings < 500 && d % 60 === 0) s.savings += 3000;
+    if (!CEO && s.company && s.cash < 30000) s.cash += 100000;
+    if (!CEO && !s.company && s.savings < 500 && d % 60 === 0) s.savings += 3000;
     if (process.env.BROKE && d === 300 && s.company) {
       s.cash -= 5e6;
       windUp(s);

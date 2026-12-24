@@ -1,7 +1,7 @@
 # Stability run, started by hand (Actions → Stability → Run workflow). It tests one release the way game studios test
 # a build before calling it stable, and if every part passes it marks that release stable:
 #   - quality: lint, types, unit and integration tests, the build, e2e (bot play + every screen in both themes + axe)
-#   - soak: the random-play bot on each seed for many years (no invariant broken, no euro lost), plus
+#   - soak: the random-play bot (or, for "ceo-N" seeds, the good-CEO bot) on each seed for many years (no invariant broken, no euro lost), plus
 #     determinism (the same seed twice ends the same) and save-and-resume (saving halfway changes nothing)
 #   - scale: a 300-person company for a year within the time budget, long headless games checked for NaN and
 #     broken references, and a simulated playthrough over the whole span
@@ -23,9 +23,9 @@ on:
         required: false
         default: "80"
       seeds:
-        description: "Comma-separated seeds for the soak games"
+        description: "Comma-separated seeds for the soak games: a number plays the random bot, ceo-N the good-CEO bot"
         required: false
-        default: "1,2,3,4,5,6,7,8,9,10"
+        default: "1,2,3,4,5,6,7,8,ceo-9,ceo-10"
       budget:
         description: "Slowest game day allowed, in milliseconds"
         required: false
@@ -102,8 +102,14 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
-      - name: Random-play bot for ${{ inputs.years }} years
-        run: mkdir -p dump && STRICT=1 BOTLOG=botlog DUMP=dump/states.js npx vite-node scripts/monkey.ts ${{ matrix.seed }} ${{ inputs.years }}
+      - name: Bot (random, or good CEO for ceo-N) for ${{ inputs.years }} years
+        # "ceo-N": seed N played by the good-CEO bot (#150, search over decisions); a plain number: the random bot
+        run: |
+          mkdir -p dump
+          case "${{ matrix.seed }}" in ceo-*) export BOT=ceo;; esac
+          STRICT=1 BOTLOG=botlog DUMP=dump/states.js npx vite-node scripts/monkey.ts "${SEED#ceo-}" ${{ inputs.years }}
+        env:
+          SEED: ${{ matrix.seed }}
       # screenshots of every screen and tab at the end of the game (Spanish night, English day), pass or fail
       - name: Screenshots of the final game
         if: always()
@@ -123,9 +129,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: ${{ job.status == 'success' && 1 || 30 }}
       - name: Determinism, save and resume, time budget
+        env:
+          SEED: ${{ matrix.seed }}
         run: |
           if [ -f scripts/stability.ts ]; then
-            npx vite-node scripts/stability.ts ${{ matrix.seed }} ${{ inputs.years }} ${{ inputs.budget }}
+            npx vite-node scripts/stability.ts "${SEED#ceo-}" ${{ inputs.years }} ${{ inputs.budget }}
           else
             echo "This release predates scripts/stability.ts"
           fi
