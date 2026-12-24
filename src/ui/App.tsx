@@ -17,7 +17,7 @@ import { weekday } from "../engine/core";
 import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
-import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, toLanding, currentGameId } from "./store";
+import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
 import type { DbSave } from "./idb";
 import {
   onLanding,
@@ -647,6 +647,8 @@ function SaveFiles({ close }: { close: () => void }) {
 }
 /** [M120] What this browser holds: each slot's game, day and size, with Load. */
 function BrowserSaves({ close }: { close: () => void }) {
+  const [del, setDel] = useState(""),
+    [, redraw] = useState(0);
   const rows = SLOTS.map(([k, l]) => ({ k, l, m: slotInfo(k), n: localStorage.getItem(k)?.length ?? 0 })).filter((r) => r.n);
   return (
     <div className="card stack" style={{ gap: 4 }}>
@@ -663,14 +665,34 @@ function BrowserSaves({ close }: { close: () => void }) {
               })}
               {r.m?.broken ? <span className="bad"> {tr("· didn't load: {{broken}}", { broken: r.m.broken })}</span> : null}
             </span>
-            <button
-              className="btn sm"
-              onClick={async () => {
-                if (await loadSlot(r.k)) close();
-              }}
-            >
-              {t("Load")}
-            </button>
+            <span className="row" style={{ gap: 6 }}>
+              <button
+                className="btn sm"
+                onClick={async () => {
+                  if (await loadSlot(r.k)) close();
+                }}
+                aria-label={`${t("Load")} ${r.l}`}
+              >
+                {t("Load")}
+              </button>
+              {/* [#165] two clicks, and never the slot of the game being played */}
+              {r.m?.gameId !== currentGameId() && (
+                <button
+                  className={"btn sm" + (del === r.k ? " danger" : " ghost")}
+                  onClick={() => {
+                    if (del === r.k) {
+                      setDel("");
+                      deleteSlot(r.k);
+                      redraw((x) => x + 1);
+                    } else setDel(r.k);
+                  }}
+                  onBlur={() => setDel((x) => (x === r.k ? "" : x))}
+                  aria-label={del === r.k ? t("Click again to delete {{n}} for good", { n: r.l }) : `${t("Delete")} ${r.l}`}
+                >
+                  {del === r.k ? t("Sure? Delete") : t("Delete")}
+                </button>
+              )}
+            </span>
           </div>
         ))
       ) : (

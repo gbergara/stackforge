@@ -425,6 +425,20 @@ export async function openSaved(id: string): Promise<boolean> {
   if (ok) leaveLanding();
   return ok;
 }
+/** [#165] Delete one save slot (autosave, saved by you, set aside) at the player's request: only that slot, never
+ *  the database copy or another slot, and never the slot of the game being played. */
+export function deleteSlot(key: string): boolean {
+  if (!SLOTS.some(([k]) => k === key)) return false;
+  const m = slotInfo(key);
+  if (!m || (m.gameId && m.gameId === S?.gameId)) return false;
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    return false;
+  }
+  setMeta(key, null);
+  return true;
+}
 /** Delete a game everywhere in this browser, at the player's request. If it's the game in memory, a blank one replaces
  *  it so the next autosave can't bring it back. */
 export async function deleteSaved(id: string) {
