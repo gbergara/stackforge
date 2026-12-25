@@ -45,6 +45,7 @@ export function Industries({ s }: { s: GameState }) {
     ["market", tr("Market size")],
     ["now", tr("Rules in {{y}}", { y })],
   ];
+  const mine = rows.filter((r) => r.mine.length);
   const chips = <T extends string>(label: string, cur: T, set: (v: T) => void, opts: [T, string][]) => (
     <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label={label}>
       {opts.map(([k, l]) => (
@@ -67,6 +68,35 @@ export function Industries({ s }: { s: GameState }) {
           </p>
         </div>
       </div>
+      <section className="card stack" style={{ gap: 8, marginBottom: 10 }} data-industries-briefing="">
+        <b>{tr("Your industries")}</b>
+        {mine.length ? (
+          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {mine.map((r) => {
+              const blocked = [...new Set(r.mine.flatMap((p) => p.blocked))];
+              const soon = r.rules.some((x) => x.state === "soon");
+              return (
+                <button key={r.id} type="button" className="chip" aria-pressed={r.id === sel.id} onClick={() => setSel(r.id)}>
+                  <span aria-hidden="true">{r.icon}</span> {tr(r.l)}{" "}
+                  <span className="mute">{tr("· {{n}} of yours", { n: r.mine.length })}</span>{" "}
+                  {blocked.length ? (
+                    <Pill k="bad">{tr("Needs {{v0}}", { v0: blocked.map((f) => tr(f)).join(", ") })}</Pill>
+                  ) : (
+                    <>
+                      <Pill k="good">{tr("Meets the rules")}</Pill>
+                      {soon && <Pill k="warn">{tr("Rules coming")}</Pill>}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="small mute" style={{ margin: 0 }}>
+            {tr("No business products yet.")}
+          </p>
+        )}
+      </section>
       <div className="stack" style={{ gap: 8, marginBottom: 10 }}>
         {chips(tr("Industry group"), grp, setGrp, [
           ["all", tr("All industries")],

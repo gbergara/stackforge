@@ -7,6 +7,7 @@ import { fmt$, year } from "../../engine/core";
 import { locale, tr, tx } from "../../i18n/core";
 import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
+import { workPlace } from "../../engine/people";
 import { residenceInfo } from "../../engine/residence";
 import { buyCheck } from "../../engine/buyRules";
 import { dispatch } from "../store";
@@ -101,6 +102,13 @@ export function Countries({ s }: { s: GameState }) {
     setView("profile");
     document.querySelector(".main")?.scrollTo(0, 0);
   };
+  const officeCcs = [...new Set(s.offices.map((o) => cityById(o.city).cc))];
+  const staffCcs = new Set(s.people.map((p) => workPlace(s, p).cc));
+  const countryName = (code: string) => cname(code, rows.find((r) => r.cc === code)?.l ?? code);
+  const showCountry = (code: string) => {
+    setCc(code);
+    setView("profile");
+  };
   return (
     <div className="stack" style={{ gap: 12 }}>
       <div className="cardh">
@@ -110,6 +118,37 @@ export function Countries({ s }: { s: GameState }) {
         </div>
         <span className="small mute">{tr("{{n}} countries · amounts in euros, local currency in brackets", { n: rows.length })}</span>
       </div>
+      <section className="card stack" style={{ gap: 8 }} data-countries-briefing="">
+        <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div>
+            <b>{tr("Where you operate")}</b>
+            <div className="small mute">{tr("Your home base and where your people and offices are.")}</div>
+          </div>
+          <button type="button" className="btn sm" onClick={() => setView("compare")}>
+            {tr("Compare countries")}
+          </button>
+        </div>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+          <Pill k="acc">
+            <span aria-hidden="true">{flag(hq)}</span> {tr("Your headquarters")} · {countryName(hq)}
+          </Pill>
+          {officeCcs
+            .filter((c) => c !== hq)
+            .map((c) => (
+              <button key={c} type="button" className="chip" onClick={() => showCountry(c)}>
+                <span aria-hidden="true">{flag(c)}</span> {countryName(c)} · {tr("Offices")}
+              </button>
+            ))}
+          {[...staffCcs]
+            .filter((c) => c !== hq && !officeCcs.includes(c))
+            .map((c) => (
+              <button key={c} type="button" className="chip" onClick={() => showCountry(c)}>
+                <span aria-hidden="true">{flag(c)}</span> {countryName(c)}
+              </button>
+            ))}
+          <span className="small mute">{tr("{{n}} people in {{m}} countries", { n: s.people.length, m: staffCcs.size })}</span>
+        </div>
+      </section>
       <Tabs
         tabs={[
           ["profile", tr("Profile")],

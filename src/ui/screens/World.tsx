@@ -280,7 +280,6 @@ export function World({ s, go }: Props) {
         </div>
       </div>
 
-      <Path s={s} rows={rows} />
       <Tabs
         tabs={[
           ["league", tr("World league")],
@@ -410,6 +409,7 @@ export function World({ s, go }: Props) {
             </div>
           </div>
 
+          <Path s={s} rows={rows} />
           <p
             className="small mute"
             style={{ margin: "0 0 6px" }}

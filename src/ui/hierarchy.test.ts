@@ -3,9 +3,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
+import { seedWorld } from "../engine/ranking";
 import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
+import { Countries } from "./screens/Countries";
+import { Industries } from "./screens/Industries";
+import { World } from "./screens/World";
 import { Finance } from "./screens/Finance";
 import { Legal } from "./screens/Legal";
 import { Team } from "./screens/Team";
@@ -98,6 +102,19 @@ describe("[#254] Finance and Team hierarchy", () => {
     expect(html).toContain("Needs attention");
     expect(html).toContain("1 overdue invoice");
     expect(html).toContain("Open offers");
+  });
+
+  it("[#254] Market reference screens lead with your position and footprint before the directory", () => {
+    const s = company(254);
+    seedWorld(s);
+    const world = renderToStaticMarkup(createElement(World, { s, go: () => {} } as never));
+    expect(world.indexOf("World league")).toBeLessThan(world.indexOf("Your path"));
+    const countries = renderToStaticMarkup(createElement(Countries, { s }));
+    expect(countries).toContain("Where you operate");
+    expect(countries.indexOf("Where you operate")).toBeLessThan(countries.indexOf('role="tab"'));
+    const industries = renderToStaticMarkup(createElement(Industries, { s }));
+    expect(industries).toContain("Your industries");
+    expect(industries.indexOf("Your industries")).toBeLessThan(industries.indexOf("Industry group"));
   });
 
   it("Team opens on People with a pulse, risk-first list and all views directly visible", () => {
