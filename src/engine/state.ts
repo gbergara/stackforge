@@ -424,7 +424,7 @@ export function upgrade(raw: unknown): GameState {
     s.mig = { ...(s.mig ?? {}), duties1: true };
     for (const t of s.teams ?? [])
       if (!t.duties?.length) {
-        const ds = dutiesFromName(t.name);
+        const ds = dutiesFromName(t.name, true); // Keep the original inference for pre-duties saves.
         if (ds.length && !ds.includes("build")) setTeamDuties(s, t.id, ds);
       }
   }

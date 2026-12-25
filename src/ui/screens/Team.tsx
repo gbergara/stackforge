@@ -59,7 +59,7 @@ import {
   workCc,
 } from "../../engine/hiring";
 import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, promoRounds } from "../../engine/people";
-import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead } from "../../engine/leadership";
+import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead, teamForRole, dutyOfRole } from "../../engine/leadership";
 import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
@@ -1178,7 +1178,6 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     remote: JobPost["remote"];
     lang: string;
     chan: string;
-    team: string;
     from: string;
     mgr: boolean;
     office: string;
@@ -1191,9 +1190,11 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     remote: pre?.remote ?? "hybrid",
     lang: pre?.lang ?? "",
     chan: deptCap(s, "people").cap ? "inhouse" : "board",
-    team: (pre?.team && s.teams.some((t) => t.id === pre.team) ? pre.team : s.teams[0]?.id) ?? "",
     from: "",
   });
+  const [pickedTeam, setPickedTeam] = useState(() => s.teams.find((t) => t.id === pre?.team)?.id);
+  const duty = dutyOfRole(f.role);
+  const team = pickedTeam ?? (duty === "security" || duty === "sre" || duty === "legal" ? teamForRole(s, f.role) : (s.teams[0]?.id ?? ""));
   // [M119] keep the chosen office one with room for this way of working
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the way of working or the office changes (the state object is changed in place)
   useEffect(() => {
@@ -1404,7 +1405,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
         </div>
         <div className="field">
           <label htmlFor="jt">{tr("Team")}</label>
-          <select id="jt" value={f.team} onChange={(e) => setF({ ...f, team: e.target.value })}>
+          <select id="jt" value={team} onChange={(e) => setPickedTeam(e.target.value)}>
             <option value="">{tr("No team")}</option>
             {s.teams.map((t) => (
               <option key={t.id} value={t.id}>
@@ -1498,6 +1499,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
             const m = dispatch({
               t: "postJob",
               ...f,
+              team,
               count: f.mgr && f.lvl >= 5 ? 1 : count,
               replaces: pre?.replaces,
               from: f.from || undefined,

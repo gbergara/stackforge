@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import { Av, CardModal } from "../kit";
 import { openPerson } from "../face";
 import { useState } from "react";
-import { targetKey } from "../../engine/work";
+import { BACK_OFFICE, targetKey } from "../../engine/work";
 import { titleOf, craft } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 
@@ -20,9 +20,12 @@ const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
   support: tr("answers users"),
   growth: tr("markets and sells"),
   ops: tr("runs the servers"),
+  sre: tr("keeps releases reliable"),
+  security: tr("secures the products"),
   clients: tr("delivers client work"),
   finance: tr("books, payroll and taxes for the whole company"),
   people: tr("hiring, HR and people care for the whole company"),
+  legal: tr("contracts, compliance and legal risk for the whole company"),
 }));
 
 export function Orgs({ s }: { s: GameState }) {
@@ -59,7 +62,8 @@ export function Orgs({ s }: { s: GameState }) {
         const plan = planOrg(s, o),
           items = orgItems(s, o),
           dirs = directorsFor(s, o),
-          dir = s.people.find((p) => p.id === o.director);
+          dir = s.people.find((p) => p.id === o.director),
+          hasProductScope = o.duty !== "clients" && !BACK_OFFICE.includes(o.duty);
         return (
           <div key={o.id} className="gitem stack" style={{ gap: 6 }}>
             <div className="row between">
@@ -67,7 +71,7 @@ export function Orgs({ s }: { s: GameState }) {
                 {tx(o.name)} <span className="mute small">· {DUTY_L[o.duty]}</span>
               </b>
               <div className="row" style={{ gap: 6 }}>
-                {o.duty !== "clients" && (
+                {hasProductScope && (
                   <select
                     aria-label={tr("What it covers")}
                     value={o.scope === "all" ? "all" : "some"}
@@ -131,7 +135,7 @@ export function Orgs({ s }: { s: GameState }) {
                 </button>
               </div>
             </div>
-            {o.scope !== "all" && (
+            {hasProductScope && o.scope !== "all" && (
               <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
                 {s.products.map((p) => (
                   <label key={p.id} className="row" style={{ gap: 4 }}>
@@ -400,8 +404,8 @@ export function OrgChart({ s }: { s: GameState }) {
         )}
         {r && (
           <div className="tiny" style={{ color: tone(r.ratio) }} title={tr("Work per person against the organization's average (1.0×)")}>
-            {r.ratio > 1.4 ? "overloaded" : r.ratio > 1.15 ? "busy" : r.ratio < 0.6 ? tr("spare hands") : "balanced"} · {r.ratio.toFixed(2)}
-            ×
+            {r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ·{" "}
+            {r.ratio.toFixed(2)}×
           </div>
         )}
       </OrgNode>
@@ -449,7 +453,9 @@ export function OrgChart({ s }: { s: GameState }) {
   };
   // [M120] the C-suite under the company; each organization reports to the executive whose area it is (else the CEO)
   const AREA: [RegExp, Duty[]][] = [
-    [/CTO|Head of Infrastructure/, ["build", "ops"]],
+    [/CTO|Head of Infrastructure/, ["build", "ops", "sre"]],
+    [/CISO|Chief Information Security Officer/, ["security"]],
+    [/General Counsel|Head of Legal/, ["legal"]],
     [/CMO/, ["growth"]],
     [/VP of Sales/, ["clients", "growth"]],
     [/CFO/, ["finance"]],
@@ -509,7 +515,8 @@ export function OrgChart({ s }: { s: GameState }) {
               <div>
                 <b>{s.company?.name ?? tr("Your company")}</b>
                 <div className="tiny mute">
-                  {total} people{me && /Chair/.test(seatOf(me, s) ?? "") ? tr(" · {{name}}, Founder & Chair", { name: me.name }) : ""}
+                  {tr("{{ppl}} people", { ppl: total })}
+                  {me && /Chair/.test(seatOf(me, s) ?? "") ? tr(" · {{name}}, Founder & Chair", { name: me.name }) : ""}
                 </div>
               </div>
             </div>

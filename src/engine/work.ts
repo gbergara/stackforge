@@ -959,15 +959,18 @@ export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
 export const BACK_OFFICE: Duty[] = ["finance", "people", "legal"];
 export const isBackOffice = (t: Team) => !!t.duties?.length && t.duties.every((d) => BACK_OFFICE.includes(d));
 /** [M83] Duties guessed from a team's name, so "Support" doesn't end up covering everything. */
-export function dutiesFromName(name: string): Duty[] {
+export function dutiesFromName(name: string, legacy = false): Duty[] {
   const n = name.toLowerCase(),
     out: Duty[] = [];
   if (/support|help ?desk|customer|success/.test(n)) out.push("support");
   if (/sales|marketing|growth|gtm|go.to.market|commercial|brand/.test(n)) out.push("growth");
-  if (/\bops\b|devops|infra|sre|operations/.test(n)) out.push("ops");
+  if (/\bops\b|devops|infra|operations/.test(n) || (legacy && n.includes("sre"))) out.push("ops");
+  if (!legacy && /\bsre\b|reliability/.test(n)) out.push("sre");
+  if (!legacy && /security|infosec|cyber/.test(n)) out.push("security");
   if (/agency|client|consult|services/.test(n)) out.push("clients");
   if (/financ|account|book|treasury|admin/.test(n)) out.push("finance");
   if (/\bhr\b|people|recruit|talent|human/.test(n)) out.push("people");
+  if (!legacy && /legal|counsel|compliance/.test(n)) out.push("legal");
   if (/engineer|\bdev|product|build|core|platform|app|mobile|web|tech/.test(n) && !out.includes("ops")) out.push("build");
   return out;
 }

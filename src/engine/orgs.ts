@@ -14,7 +14,8 @@ import { tr } from "../i18n/core";
  */
 import type { Duty, GameState, Person, Product, RoleId, TargetRef, TaskKind, Team } from "./types";
 import { ticketRate } from "./products";
-import { maxProducts, paceOn, targetKey } from "./work";
+import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
+import { opsNeedEffort } from "./reliability";
 import { uid, feed } from "./core";
 import { roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
@@ -36,12 +37,13 @@ export const ORG_PRESETS: [Duty, string][] = [
   ["support", "Support"],
   ["growth", "Growth"],
   ["ops", "Platform"],
+  ["security", "Security"],
+  ["sre", "SRE"],
   ["clients", "Client work"],
   ["finance", "Finance"],
   ["people", "People Ops"],
+  ["legal", "Legal"],
 ];
-/** [M120] back-office organizations serve the whole company: no products to split, the director keeps the teams even */
-export const BACK_OFFICE: Duty[] = ["finance", "people"];
 export const orgOf = (s: GameState, t: Team) => (s.orgs ?? []).find((o) => o.teams.includes(t.id));
 
 /** Workload of one product for a duty (the same measures the teams' own time split uses). */
@@ -59,6 +61,8 @@ export function dutyLoad(p: Product, d: Duty): number {
   if (d === "support") return live ? 0.1 + Math.min(3, ticketRate(p) / 22.5) : 0;
   if (d === "ops") return live ? Math.min(1.5, 0.1 + p.users / 20000) : 0;
   if (d === "growth") return p.stage === "live" ? 0.5 + Math.min(1, p.users / 10000) : 0;
+  // Both maturity measures already use on-call effort as their baseline.
+  if (d === "security" || d === "sre") return live ? opsNeedEffort(p) : 0;
   return 0;
 }
 

@@ -18,9 +18,11 @@ const EXACT = [
   "Finance",
   "People",
   "Legal",
+  "Security",
+  "SRE",
 ];
 /** "<products> squad", "<product> support"…: what an org's director calls its teams (orgs.ts nameTeams). */
-const SUF = ["squad", "support", "growth", "platform", "client delivery", "finance", "people", "legal", "reserve"];
+const SUF = ["squad", "support", "growth", "platform", "security", "SRE", "client delivery", "finance", "people", "legal", "reserve"];
 const SUF_RE = new RegExp(`^(.+) (${SUF.join("|")})(?: (\\d+))?$`);
 
 /** The team's name as a message (translated when shown, also inside feed items), or as typed. */
@@ -52,11 +54,15 @@ export const teamNameLabels = () => [
   tr("Finance"),
   tr("People"),
   tr("Legal"),
+  tr("Security"),
+  tr("SRE"),
   tr("{{name}} {{n}}"),
   tr("{{base}} squad"),
   tr("{{base}} support"),
   tr("{{base}} growth"),
   tr("{{base}} platform"),
+  tr("{{base}} security"),
+  tr("{{base}} SRE"),
   tr("{{base}} client delivery"),
   tr("{{base}} finance"),
   tr("{{base}} people"),

@@ -678,24 +678,11 @@ export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, tea
 }
 
 /** [M118] The team a new hire for this role should join: one whose duties fit the role (support → support duty,
- * marketer/sales → growth, ops → ops, finance, people; engineers, QA, designers → build), that works on the product,
- * and whose lead asked for the role; smaller teams win ties. */
+ * marketer/sales → growth, ops → ops, security → security, SRE → SRE, finance, people, legal; engineers, QA,
+ * designers → build), that works on the product, and whose lead asked for the role; smaller teams win ties. */
 export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = false): string {
   const d = roleOf(role).d;
-  const duty: Duty =
-    d === "support"
-      ? "support"
-      : d === "sales" || d === "marketing"
-        ? "growth"
-        : d === "ops"
-          ? "ops"
-          : d === "finance"
-            ? "finance"
-            : d === "people"
-              ? "people"
-              : d === "legal"
-                ? "legal"
-                : "build";
+  const duty = dutyOfRole(role);
   const score = (t: Team) => {
     let v = 0;
     if (t.duties?.length) v += t.duties.includes(duty) ? 6 : -6;
@@ -711,6 +698,7 @@ export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = 
 
 /** [M118] The duty a role's work belongs to. */
 export const dutyOfRole = (role: RoleId): Duty => {
+  if (role === "sre") return "sre";
   const d = roleOf(role).d;
   return d === "support"
     ? "support"
@@ -718,13 +706,15 @@ export const dutyOfRole = (role: RoleId): Duty => {
       ? "growth"
       : d === "ops"
         ? "ops"
-        : d === "finance"
-          ? "finance"
-          : d === "people"
-            ? "people"
-            : d === "legal"
-              ? "legal"
-              : "build";
+        : d === "security"
+          ? "security"
+          : d === "finance"
+            ? "finance"
+            : d === "people"
+              ? "people"
+              : d === "legal"
+                ? "legal"
+                : "build";
 };
 const DUTY_TEAM: Record<Duty, string> = {
   build: "Product",
