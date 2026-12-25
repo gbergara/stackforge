@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.75.0](https://github.com/gbergara/stackforge/compare/v0.74.2...v0.75.0) (2026-12-25)
+
+### ✨ Features
+
+* **products:** the next hire for growth, marketer, salesperson or support first, valued in revenue against its cost and read by your marketing lead (fixes [#226](https://github.com/gbergara/stackforge/issues/226)) ([ce7c8a3](https://github.com/gbergara/stackforge/commit/ce7c8a3f903bc1277995007a4c505fea9d8752af))
+
 ## [0.74.2](https://github.com/gbergara/stackforge/compare/v0.74.1...v0.74.2) (2026-12-25)
 
 ### 🐛 Fixes
