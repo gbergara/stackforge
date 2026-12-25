@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.77.1](https://github.com/gbergara/stackforge/compare/v0.77.0...v0.77.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **team:** link managed teams to the Organization tab (fixes [#230](https://github.com/gbergara/stackforge/issues/230)) ([bda8442](https://github.com/gbergara/stackforge/commit/bda84428c18cb5e5ba4b828d59613db5c20d5ea8))
+
 ## [0.77.0](https://github.com/gbergara/stackforge/compare/v0.76.1...v0.77.0) (2026-12-25)
 
 ### ✨ Features
