@@ -23,6 +23,10 @@ it("[#173] waits for a request before showing decisions and retains the reply in
   expect(dialog).toContain("Later");
   expect(dialog).toContain("Confirm reply");
   expect(dialog).toContain("Not this time");
+  expect(dialog).toContain("Decision");
+  expect(dialog).toContain("The game keeps running while you decide.");
+  expect(dialog).not.toContain("Time stays paused");
+  expect(dialog).not.toContain("Paused ·");
   s.cash = 0;
   act(s, { t: "resolve", feed: f.id, choice: 0 });
   expect(f.done).toBeFalsy();

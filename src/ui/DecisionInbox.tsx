@@ -23,7 +23,6 @@ export function DecisionInbox({ s }: { s: GameState }) {
         ref={trigger}
         aria-haspopup="dialog"
         onClick={() => {
-          dispatch({ t: "speed", v: 0 });
           setId(pending[0].id);
         }}
       >
@@ -56,7 +55,7 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
         <div className="stack">
           <div className="row between">
             <span className="eyebrow">
-              {tr("Paused")} · {shortDate(s, f.day)}
+              {tr("Decision")} · {shortDate(s, f.day)}
             </span>
             <button className="btn sm ghost" onClick={close} title={tr("Later (Esc): it waits in the inbox")}>
               {tr("Later")}
@@ -107,7 +106,7 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
           >
             {tr("Confirm reply")}
           </button>
-          <span className="small dim">{tr("Your reply stays in Mail. Time stays paused until you resume.")}</span>
+          <span className="small dim">{tr("Your reply stays in Mail. The game keeps running while you decide.")}</span>
         </div>
       </dialog>
     </Backdrop>

@@ -32,12 +32,12 @@ game.onload = async () => {
       const open = async () => { trigger.focus(); trigger.click(); await wait(); };
       sf.act({t:"speed",v:1});
       await open();
-      check(query("dialog[open]") && sf.S().speed === 0,"paused review");
-      w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"4"}));
-      check(sf.S().speed === 0,"speed shortcut while reviewing");
+      check(query("dialog[open]") && sf.S().speed === 1,"decision keeps current speed");
+      check(query("dialog .eyebrow")?.textContent.startsWith(language==="es"?"Decisión":"Decision"),"decision eyebrow");
+      check(!query("dialog")?.textContent.includes(language==="es"?"pausa":"paused"),"no paused copy");
       w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",cancelable:true}));
       await wait();
-      check(!query("dialog[open]") && !sf.S().feed[0].done && terms.value === "36","Later keeps terms and decision");
+      check(!query("dialog[open]") && !sf.S().feed[0].done && terms.value === "36" && sf.S().speed === 1,"Later keeps terms, decision and speed");
       check(d.activeElement === trigger,"focus after Escape");
       await open();
       d.querySelectorAll("dialog button[aria-pressed]")[1].click();
@@ -45,7 +45,7 @@ game.onload = async () => {
       check(!sf.S().feed[0].done,"reply needs confirmation");
       query("dialog .primary").click();
       await wait();
-      check(sf.S().feed[0].answerIndex === 1 && terms.value === "36" && d.contains(terms),"confirmed on same screen");
+      check(sf.S().feed[0].answerIndex === 1 && terms.value === "36" && d.contains(terms) && sf.S().speed === 1,"confirmed on same screen at speed");
       sf.load(snapshot);
       w.location.hash = "#products";
       await wait(300);

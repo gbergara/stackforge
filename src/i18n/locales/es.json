@@ -4218,7 +4218,7 @@
  "World ranking and company stages": "Clasificación mundial y etapas de la empresa",
  "Pending decisions": "Decisiones pendientes",
  "Confirm reply": "Confirmar respuesta",
- "Your reply stays in Mail. Time stays paused until you resume.": "Tu respuesta queda en Correo. El tiempo seguirá en pausa hasta que reanudes la partida.",
+ "Your reply stays in Mail. The game keeps running while you decide.": "Tu respuesta queda en Correo. El juego sigue avanzando mientras decides.",
  "Your reply: {{reply}}": "Tu respuesta: {{reply}}",
  "{{choice}} · {{cost}}": "{{choice}} · {{cost}}",
  "Paused": "En pausa",

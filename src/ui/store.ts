@@ -92,7 +92,6 @@ function loop(now: number) {
       S.acc -= 1;
       tick(S);
       n++;
-      if (S.feed[0]?.day === S.day && S.feed[0].choices && !S.feed[0].done && S.speed > 3) S.speed = 1;
     }
     if (S.acc > 1) S.acc = 0.99;
     if (n && S.day % 30 === 0) save(AUTO);
