@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { GameState, Product } from "../../engine";
 import { orgOf } from "../../engine/orgs";
 import { teamLabel } from "../../engine/teamNames";
-import { DUTIES, peopleOn, covers, allProducts } from "../../engine/work";
+import { mobileWork, DUTIES, peopleOn, covers, allProducts } from "../../engine/work";
 import { tr, tx } from "../../i18n";
 import { Bar, CardModal, openDeep } from "../kit";
 import { TeamCard } from "./Team";
@@ -52,6 +52,9 @@ export function ProductTeams({ s, products, pick }: { s: GameState; products: Pr
               )}
               {rows.map(({ t, share }) => {
                 const org = orgOf(s, t);
+                const mobile =
+                  t.mobileOnly || (t.members.length > 0 && t.members.every((id) => s.people.find((x) => x.id === id)?.role === "mobile"));
+                const work = mobileWork(p);
                 const n = t.members.filter((id) => active.has(id)).length;
                 return (
                   <div className="team-coverage small" key={t.id}>
@@ -63,11 +66,13 @@ export function ProductTeams({ s, products, pick }: { s: GameState; products: Pr
                     </div>
                     <Bar v={share * 100} />
                     <div>
-                      {t.duties?.length
-                        ? DUTIES.filter((d) => t.duties?.includes(d.id))
-                            .map((d) => tr(d.l))
-                            .join(" · ")
-                        : tr("All duties")}
+                      {mobile
+                        ? tr("Mobile tasks only")
+                        : t.duties?.length
+                          ? DUTIES.filter((d) => t.duties?.includes(d.id))
+                              .map((d) => tr(d.l))
+                              .join(" · ")
+                          : tr("All duties")}
                     </div>
                     <div className="mute">
                       {org
@@ -81,6 +86,7 @@ export function ProductTeams({ s, products, pick }: { s: GameState; products: Pr
                         ? tr("Active today · {{n}} of {{total}} members", { n, total: t.members.length })
                         : tr("No members")}
                     </div>
+                    {mobile && !work.feature && !work.migration && <div className="warn">{tr("No open mobile tasks")}</div>}
                     {!share && <b className="warn">{tr("No time allocated")}</b>}
                   </div>
                 );

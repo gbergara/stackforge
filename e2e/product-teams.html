@@ -41,9 +41,15 @@ game.onload = async () => {
       team.click();
       await wait();
       check(query('[role=dialog] input')?.value==="Test Team","team editor");
+      const toggle=query("[data-mobile-only]");
+      check(toggle&&!toggle.checked,"mobile restriction available");
+      toggle.click();
+      await wait();
+      check(sf.S().teams[0].mobileOnly,"mobile team action");
       w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape"}));
       await wait();
       check(!query('[role=dialog]'),"close team");
+      check(query(".team-coverage").innerText.includes(lang==="en"?"Mobile tasks only":"Solo tareas móviles"),"scope on card");
     }
     out.textContent="NO ERRORS";
   } catch(e) { out.textContent=context+" "+e; }

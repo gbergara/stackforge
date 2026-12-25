@@ -1,3 +1,4 @@
+import { CATS } from "./data/categories";
 import { activity, type ProductWork, type TaskContext } from "./activity";
 import { DUTY_SK, TASK_SK, skillMix, sv } from "./data/skills";
 import { tr } from "../i18n/core";
@@ -118,15 +119,33 @@ export function switchKeep(n: number, d: string) {
   return d === "ops" ? 1 - (1 - w) / 4 : ["support", "sales", "marketing"].includes(d) ? 1 - (1 - w) / 2 : w;
 }
 const isFrozen = (s: GameState, t: TargetRef) => t.kind === "product" && s.products.find((x) => x.id === t.id)?.frozen != null;
-/** Each person's shares of today, normalised over valid targets. */
+// #238. Desktop, game and phone clients historically share the Mobile task kind.
+// A rewrite uses the destination platform, even before the cutover.
+const phoneClient = (client?: string | null) => !!client && CATS.mobile.need!.any.includes(client);
+const unfinishedMobile = (task: Task) => task.kind === "Mobile" && task.done < task.total;
+export function mobileWork(pr: Product) {
+  const feature = phoneClient(pr.stack.client) && pr.ebHalt == null && !!pr.tasks?.some(unfinishedMobile);
+  const migration = pr.mig?.g === "client" && phoneClient(pr.mig.to) && pr.mig.tasks.some(unfinishedMobile);
+  return { feature, migration };
+}
+function mobileTarget(s: GameState, t: TargetRef) {
+  if (t.kind === "contract") return s.contracts.find((c) => c.id === t.id)?.tasks.some(unfinishedMobile);
+  if (t.kind !== "product") return false;
+  const pr = s.products.find((p) => p.id === t.id);
+  if (!pr || pr.frozen != null) return false;
+  const { feature, migration } = mobileWork(pr);
+  return feature || migration;
+}
 export function sharesOf(s: GameState, p: Person): { target: TargetRef; share: number }[] {
   const t = teamOf(s, p.id);
   // a frozen product gets no development: builders spend that time on the team's other work
   const builder = p.founder || !FROZEN_KEEP.includes(roleOf(p.role).d);
   let alloc = (t?.alloc || []).filter((a) => a.share > 0 && targetValid(s, a.target) && !(builder && isFrozen(s, a.target)));
+  const mobile = p.role === "mobile" || t?.mobileOnly;
+  if (mobile) alloc = alloc.filter((a) => mobileTarget(s, a.target));
   // [M119] with more than 2 projects, each person takes only the 1–2 the team assigned them
   if (t) {
-    const mine = assignmentOf(s, t)[p.id];
+    const mine = assignmentOf(s, mobile ? { ...t, alloc } : t)[p.id];
     if (mine) {
       const proj = alloc.filter((a) => isProj(a.target)),
         projTot = proj.reduce((q, a) => q + a.share, 0);
@@ -159,7 +178,16 @@ interface Pool {
 }
 
 /** Split a person's product time into buckets according to priorities and what their role can do. */
-export function productBuckets(pr: Product, x: Person): [string, number][] {
+export function productBuckets(pr: Product, x: Person, mobileOnly = false): [string, number][] {
+  if (x.role === "mobile" || mobileOnly) {
+    if (!paceOn(x, "Mobile") || pr.frozen != null) return [];
+    const { feature, migration } = mobileWork(pr);
+    const buckets: [string, number][] = [];
+    if (feature && pr.priorities.features > 0) buckets.push(["F", pr.priorities.features]);
+    if (migration && (pr.priorities.mig ?? 0.5) > 0) buckets.push(["M", pr.priorities.mig ?? 0.5]);
+    const total = buckets.reduce((n, [, w]) => n + w, 0);
+    return buckets.map(([k, w]) => [k, w / total]);
+  }
   const role = roleOf(x.role),
     live = pr.stage !== "dev";
   // [#132] security engineers and SREs do their own work most of the time, and side tasks in the rest (a small
@@ -245,13 +273,16 @@ function runTasks(
   }
   // a task nobody here is hired for (design on a team of developers, QA with no tester) would block the job forever:
   // the engineers do it themselves, at half the pace (generalists in small teams; Brooks: specialists are faster, not required)
-  const orphan = new Set(open.filter((t) => !ppl.some((x) => canDo(x.p, t.kind))).map((t) => t.kind));
-  const may0 = (p: Person, k: TaskKind) => paceOn(p, k) > 0 || (orphan.has(k) && (p.founder || roleOf(p.role).d === "eng"));
+  const restricted = new Set(ppl.filter((x) => x.p.role === "mobile" || teamOf(s, x.p.id)?.mobileOnly).map((x) => x.p));
+  const eligible = (p: Person, k: TaskKind) => !restricted.has(p) || k === "Mobile";
+  const orphan = new Set(open.filter((t) => !ppl.some((x) => eligible(x.p, t.kind) && canDo(x.p, t.kind))).map((t) => t.kind));
+  const may0 = (p: Person, k: TaskKind) =>
+    eligible(p, k) && (paceOn(p, k) > 0 || (orphan.has(k) && (p.founder || roleOf(p.role).d === "eng")));
   const pace = (p: Person, k: TaskKind) => paceOn(p, k) || 0.5;
   // [#131] database work runs at the database skill: a DBA at full pace, anyone else at a side-skill half pace [M120]
   const fitOf = (p: Person, t: Task) =>
     t.db ? (p.db ?? 0) * techMult(p, t.tech) * (p.role === "dba" ? 1 : 0.5) : taskFit(p, t.kind, t.tech) * pace(p, t.kind);
-  const mayT = (p: Person, t: Task) => may0(p, t.kind) || (!!t.db && p.role === "dba");
+  const mayT = (p: Person, t: Task) => may0(p, t.kind) || (!restricted.has(p) && !!t.db && p.role === "dba");
   const may = may0;
   const C = ppl.map((x) => slots.map(([t, f]) => (mayT(x.p, t) ? -fitOf(x.p, t) * f : 0)).concat(ppl.map(() => 0)));
   let total = 0;
@@ -306,7 +337,9 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
     M: Pool[] = [];
   let pts = 0;
   for (const x of pool) {
-    for (const [b, w] of dutyBuckets(productBuckets(pr, x.p), x.duties)) {
+    const mobile = x.p.role === "mobile" || teamOf(s, x.p.id)?.mobileOnly;
+    const buckets = productBuckets(pr, x.p, mobile);
+    for (const [b, w] of mobile ? buckets : dutyBuckets(buckets, x.duties)) {
       const share = x.share * w;
       if (b === "F") {
         F.push({ p: x.p, share });
@@ -397,6 +430,7 @@ function workContract(s: GameState, c: Contract, pool: Pool[]): number {
   const target: TargetRef = { kind: "contract", id: c.id };
   const delivery: Pool[] = [];
   for (const x of pool) {
+    if ((x.p.role === "mobile" || teamOf(s, x.p.id)?.mobileOnly) && !paceOn(x.p, "Mobile")) continue;
     if (roleOf(x.p.role).tasks.length) delivery.push(x);
     else {
       // go-to-market people on a client account look after the client: account management
@@ -454,6 +488,10 @@ export function workloadShares(s: GameState, t: Team) {
   for (const a of items) {
     const pr = a.prio ?? 1,
       tg = a.target;
+    if (t.mobileOnly && !mobileTarget(s, tg)) {
+      out.set(a, { need: 0, why: tr("No open mobile tasks"), reserve: false });
+      continue;
+    }
     if (tg.kind === "contract") {
       const c = s.contracts.find((x) => x.id === tg.id)!,
         left = c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0);
@@ -571,7 +609,11 @@ export function allocateDay(s: GameState): Record<string, number> {
   for (const t of s.teams)
     if (!t.manual && t.alloc.length) {
       // new or finished work is split at once; otherwise the split is re-tuned at the balancer's pace
-      if (t.balN !== t.alloc.length || s.day - (t.balanced ?? -999) >= balancer(s, t).every) {
+      if (
+        (t.mobileOnly && t.alloc.some((a) => Boolean(mobileTarget(s, a.target)) !== Boolean(a.share > 0))) ||
+        t.balN !== t.alloc.length ||
+        s.day - (t.balanced ?? -999) >= balancer(s, t).every
+      ) {
         workloadShares(s, t);
         t.balanced = s.day;
         t.balN = t.alloc.length;
@@ -709,7 +751,7 @@ export function allocateDay(s: GameState): Record<string, number> {
       shares = shares.map((x) => ({ ...x, share: x.share * (1 - it) }));
     }
     if (!shares.length) {
-      if (p.founder && !s.employment) {
+      if (p.founder && !s.employment && !teamOf(s, p.id)?.mobileOnly) {
         // a founder with nothing assigned goes looking for work
         const e = labor(p) * (0.3 + sv(p, "sales") / 100);
         s.today.bizdev += e;
@@ -951,6 +993,7 @@ export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: 
   t.duties = duties.length ? [...new Set(duties)] : undefined;
   if (scope !== undefined && !orgOf(s, t)) t.scope = scope;
   const clients = !!t.duties?.includes("clients");
+  if (!clients && !covers(t, "build")) t.mobileOnly = undefined;
   if (clients && t.focus !== "clients") {
     setTeamFocus(s, id, true);
     t.duties = duties.length ? [...new Set(duties)] : undefined;
@@ -1192,6 +1235,7 @@ export function splitTeam(s: GameState, id: string): string {
     members: movers,
     duties: t.duties ? [...t.duties] : undefined,
     alloc: B.map((a) => ({ ...a, share: a.share / (wb || 1) })),
+    mobileOnly: t.mobileOnly,
     manual: t.manual,
     scope: t.scope,
   } as Team;
@@ -1272,8 +1316,10 @@ export function migrationStaff(s: GameState, pr: Product) {
     return teams.flatMap((team) => {
       const after = team === from ? before : preview(team);
       const share = after.find((a) => a.target.kind === "product" && a.target.id === pr.id)?.share ?? 0;
-      if (!dutyBuckets(productBuckets(pr, p), team.duties).some(([k, w]) => k === "M" && w * share > 0.001)) return [];
-      return [{ p, skills, from, team, before, after }];
+      const mobile = p.role === "mobile" || team.mobileOnly;
+      const buckets = productBuckets(pr, p, mobile);
+      if (!(mobile ? buckets : dutyBuckets(buckets, team.duties)).some(([k, w]) => k === "M" && w * share > 0.001)) return [];
+      return [{ p, skills: mobile ? skills.filter((t) => t.kind === "Mobile") : skills, from, team, before, after }];
     });
   });
   return { tasks, teams, options };

@@ -621,6 +621,24 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
           );
         })}
       </div>
+      {(t.mobileOnly || !cur.length || cur.includes("build") || cur.includes("clients")) && (
+        <>
+          <label className="row small" style={{ gap: 6 }}>
+            <input
+              type="checkbox"
+              data-mobile-only=""
+              checked={!!t.mobileOnly}
+              onChange={(e) => dispatch({ t: "teamMobileOnly", team: t.id, on: e.target.checked })}
+            />
+            {tr("Mobile tasks only")}
+          </label>
+          <span className="mute tiny">
+            {tr(
+              "Mobile developers always work on mobile tasks only. Enable this for the whole team to limit delivery to mobile apps and phone client migrations. Other work, including QA, needs another team.",
+            )}
+          </span>
+        </>
+      )}
       {funcOnly &&
         (org ? (
           <span className="small dim">

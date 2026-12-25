@@ -1,3 +1,4 @@
+import { allocateDay } from "./work";
 import { registerNow } from "./incorporation";
 import { describe, expect, it } from "vitest";
 import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
@@ -397,5 +398,69 @@ describe("bot findings, seed 5", () => {
     p.revenue = 1_093_888;
     windUp(s);
     expect(s.retired?.find((r) => r.name === "Shop")?.revenue).toBe(1_093_888);
+  });
+});
+
+describe("[#238] mobile delivery", () => {
+  function setup(role: RoleId) {
+    const s = newGame(11, undefined, undefined, 2020);
+    company(s);
+    const t = s.teams[0],
+      x = hire(s, role, t.id, [90, 70, 60, 50]);
+    t.members = [x.id];
+    x.hours = 8;
+    const p = createProduct(s, {
+      name: "Test",
+      cat: "mobile",
+      model: "once",
+      features: [],
+      stack: { backend: "php", frontend: "ssr", client: "rn", db: "mysql", host: "closet" },
+    });
+    p.tasks = (["Backend", "Mobile", "QA"] as const).map((kind) => ({ id: kind, kind, done: 0, total: 10, tech: null, who: [] }));
+    p.bugs = 12;
+    t.manual = true;
+    t.alloc = [{ target: { kind: "product", id: p.id }, share: 1 }];
+    return { s, p, t, x };
+  }
+  it.each(["mobile", "fullstack"] as const)("limits %s to phone features and mobile rewrites", (role) => {
+    const { s, p, t, x } = setup(role);
+    if (role !== "mobile") act(s, { t: "teamMobileOnly", team: t.id, on: true });
+    allocateDay(s);
+    expect(p.tasks![1].done).toBeGreaterThan(0);
+    expect(p.tasks![0].done + p.tasks![2].done).toBe(0);
+    expect(p.bugs).toBe(12);
+    p.stack.client = "win32";
+    allocateDay(s);
+    expect(x.activities.filter((a) => a.target?.kind === "product")).toEqual([]);
+    startMigration(s, p.id, "client", "rn");
+    allocateDay(s);
+    expect(p.mig!.tasks[0].done).toBeGreaterThan(0);
+    expect(p.tasks![1].who).toEqual([]);
+    p.mig!.tasks[0].done = p.mig!.tasks[0].total;
+    allocateDay(s);
+    expect(p.mig!.tasks[1].done).toBe(0);
+    if (role !== "mobile") {
+      expect(deserialize(serialize(s)).teams[0].mobileOnly).toBe(true);
+      act(s, { t: "teamMobileOnly", team: t.id, on: false });
+      allocateDay(s);
+      expect(p.mig!.tasks[1].done).toBeGreaterThan(0);
+    }
+  });
+  it("keeps a mobile developer off the backend even when no other engineer is available", () => {
+    const { s, p, t, x } = setup("mobile");
+    s.rep = 30;
+    const o = makeOffer(s, "project")!;
+    o.need = 0;
+    s.offers.push(o);
+    act(s, { t: "takeOffer", id: o.id, team: t.id, share: 1 });
+    const c = s.contracts[0];
+    c.tasks = p.tasks!.map((task) => ({ ...task }));
+    t.alloc = [{ target: { kind: "contract", id: c.id }, share: 1 }];
+    allocateDay(s);
+    expect(c.tasks[1].who).toContain(x.id);
+    expect(c.tasks[0].done).toBe(0);
+    c.tasks[1].done = c.tasks[1].total;
+    allocateDay(s);
+    expect(c.tasks[0].done + c.tasks[2].done).toBe(0);
   });
 });

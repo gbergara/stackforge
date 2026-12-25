@@ -234,6 +234,8 @@ export interface Team {
   balN?: number;
   /** [M72] split time by workload (default) instead of fixed percentages */
   manual?: boolean;
+  /** [#238] Restrict delivery to phone client tasks. */
+  mobileOnly?: boolean;
   /** [#220] with fixed percentages: the share of the team's time you give client jobs, kept for each new one */
   jobShare?: number;
   /** a team dedicated to client work: takes new gigs, finds clients between them, no products */

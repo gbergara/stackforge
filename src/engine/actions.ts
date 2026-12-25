@@ -353,6 +353,7 @@ export type Action =
   | { t: "invest"; amt: number }
   | { t: "withdraw"; amt: number }
   | { t: "remindInvoice"; id: string }
+  | { t: "teamMobileOnly"; team: string; on: boolean }
   | { t: "teamMode"; team: string; manual: boolean }
   | { t: "teamDuties"; team: string; duties: Duty[]; scope?: "all" | "chosen" }
   | { t: "teamFocus"; team: string; clients: boolean }
@@ -1312,6 +1313,15 @@ function run(s: GameState, a: Action): string {
       return setTeamDuties(s, a.team, a.duties, a.scope);
     case "relocate":
       return relocate(s, a.id, a.office, a.salary);
+    case "teamMobileOnly": {
+      const t = s.teams.find((x) => x.id === a.team);
+      if (t) {
+        t.mobileOnly = a.on || undefined;
+        t.assign = undefined;
+        if (!t.manual) workloadShares(s, t);
+      }
+      return "";
+    }
     case "teamMode": {
       const t = s.teams.find((x) => x.id === a.team);
       if (t) {
