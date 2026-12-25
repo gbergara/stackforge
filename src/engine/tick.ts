@@ -32,7 +32,7 @@ import { poachTick } from "./poach";
 import { payReviewTick } from "./payreview";
 import { sunsetTick } from "./sunset";
 import { wageTick } from "./wages";
-import { founderSeat } from "./relocation";
+import { founderSeat, relocTick } from "./relocation";
 // One simulated day. The order matters: people's hours → work → markets → money → news.
 import { fundingTick } from "./funding";
 import type { GameState } from "./types";
@@ -121,6 +121,7 @@ function tickDay(s: GameState) {
   gestoriaTick(s); // [M147] tax returns: Finance, your accountant, or you
   eresTick(s); // [M148] e-Residency card, the yearly legal address
   permitTick(s); // [#18] work permits decided today, EU accessions
+  relocTick(s); // [#18] held relocations: free desks, new local offices or expiry
   macroTick(s);
   personalTick(s);
   taxTick(s);

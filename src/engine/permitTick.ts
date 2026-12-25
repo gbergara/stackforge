@@ -5,7 +5,7 @@ import { feed, firstName, rng } from "./core";
 import { CNAME } from "./data/people";
 import { CANDIDATES, NEW_MEMBER_OPEN } from "./data/permits";
 import { admitHire } from "./hiring";
-import { completeMove } from "./relocation";
+import { tryCompleteMove } from "./relocation";
 import { accession, ymd } from "./permits";
 import { logCareer } from "./people";
 import { decideResidence } from "./residence";
@@ -59,7 +59,7 @@ export function permitTick(s: GameState) {
         );
         continue;
       }
-      completeMove(s, p, o.id, pm.salary ?? p.salary);
+      tryCompleteMove(s, p, o.id, pm.salary ?? p.salary, true);
       continue;
     }
     const h = pm.hire;

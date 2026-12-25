@@ -747,6 +747,8 @@ export interface GameState {
   jobClauses?: JobClauses;
   /** [#18] hires and moves waiting for a work permit */
   permits?: Permit[];
+  /** relocations accepted but waiting for a free desk */
+  relocHolds?: RelocHold[];
   /** [#104] decisions on your own residence and buying-permit applications */
   permitLog?: import("./permitMail").PermitLog[];
   /** [#106] the country where your bank last told you about conversion fees */
@@ -1074,6 +1076,17 @@ export interface Permit {
   office?: string;
   salary?: number;
   /** [#90] a founder's residence permit: what it allows */ stay?: import("./data/residence").Stay;
+}
+/** A relocation accepted but on hold because its office has no free desk yet. */
+export interface RelocHold {
+  id: string;
+  pid: string;
+  office: string;
+  salary: number;
+  since: number;
+  until: number;
+  permit: boolean;
+  feedId?: string;
 }
 /** [#19] Employment contract clauses: non-compete months (0 = none), IP assignment, confidentiality. */
 export interface JobClauses {

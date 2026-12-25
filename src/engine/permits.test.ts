@@ -203,6 +203,73 @@ describe("[#18] hires and moves wait for their permit", () => {
     expect(act(s, { t: "relocate", id: p2.id, office: o.id, salary: 9000 })).toMatch(/full/);
     expect(s.permits).toHaveLength(1);
   });
+  it("a relocation that finds its office full waits for a desk and offers alternatives", () => {
+    const s = newGame(37, "bcn", undefined, 2018);
+    company(s);
+    at(s, 2018);
+    s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
+    const old = s.offices[0].id;
+    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", desks: 1, sublet: undefined, since: 0 };
+    const alt = { ...s.offices[0], id: "oBer2", city: "ber", name: "Berlin annex", desks: 1, sublet: undefined, since: 0 };
+    s.offices.push(o, alt);
+    const p = makePerson(s, { name: "Wei Chen", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+    p.hired = s.day - 400;
+    p.office = old;
+    s.people.push(p);
+    s.teams[0].members.push(p.id);
+    let msg = "";
+    for (let i = 0; i < 30 && !s.permits?.length; i++) {
+      p.relocAsk = undefined;
+      p.relocNo = undefined;
+      msg = act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 });
+    }
+    expect(msg).toMatch(/need a/);
+    const pm = s.permits![0];
+    pm.refuse = 0;
+    const q = makePerson(s, { name: "Li Wei", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+    q.office = o.id;
+    s.people.push(q);
+    while (s.day < pm.ready) tick(s);
+    expect(s.relocHolds).toHaveLength(1);
+    expect(p.office).toBe(old);
+    expect(s.feed.some((f) => f.choices && !f.done && f.title.includes("No desk free"))).toBe(true);
+    expect(p.mode).not.toBe("remote");
+    const h = s.relocHolds![0];
+    expect(act(s, { t: "relocHold", id: h.id, op: "office", office: alt.id })).toMatch(/moves to/);
+    expect(p.office).toBe(alt.id);
+    expect(s.relocHolds ?? []).toHaveLength(0);
+  });
+  it("a held relocation moves into a new office opened in the same city", () => {
+    const s = newGame(38, "bcn", undefined, 2018);
+    company(s);
+    at(s, 2018);
+    s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
+    const old = s.offices[0].id;
+    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", desks: 1, sublet: undefined, since: 0 };
+    s.offices.push(o);
+    const p = makePerson(s, { name: "Wei Chen", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+    p.hired = s.day - 400;
+    p.office = old;
+    s.people.push(p);
+    s.teams[0].members.push(p.id);
+    for (let i = 0; i < 30 && !s.permits?.length; i++) {
+      p.relocAsk = undefined;
+      p.relocNo = undefined;
+      act(s, { t: "relocate", id: p.id, office: o.id, salary: 9000 });
+    }
+    const pm = s.permits![0];
+    pm.refuse = 0;
+    const q = makePerson(s, { name: "Li Wei", cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+    q.office = o.id;
+    s.people.push(q);
+    while (s.day < pm.ready) tick(s);
+    expect(s.relocHolds).toHaveLength(1);
+    const fresh = { ...s.offices[0], id: "oBer3", city: "ber", name: "Berlin new", desks: 1, sublet: undefined, since: s.day };
+    s.offices.push(fresh);
+    tick(s);
+    expect(p.office).toBe("oBer3");
+    expect(s.relocHolds ?? []).toHaveLength(0);
+  });
   it("old saves without a permits list still load and tick", () => {
     const s = newGame(35);
     company(s);

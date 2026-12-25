@@ -1652,6 +1652,54 @@ export function Permits({ s }: { s: GameState }) {
     </div>
   );
 }
+/** Relocations accepted (now or when a permit was granted) but waiting for a free desk. */
+export function RelocHolds({ s }: { s: GameState }) {
+  const hs = s.relocHolds ?? [];
+  if (!hs.length) return null;
+  return (
+    <div className="card stack" style={{ gap: 8 }} data-reloc-holds="">
+      <h3>{tr("Relocations waiting for a desk ({{n}})", { n: hs.length })}</h3>
+      {hs.map((h) => {
+        const p = s.people.find((x) => x.id === h.pid),
+          o = s.offices.find((x) => x.id === h.office);
+        if (!p || !o) return null;
+        const need = deskNeed(p.mode === "remote" ? "onsite" : p.mode),
+          alts = s.offices.filter((x) => x.id !== o.id && x.city === o.city && !x.sublet?.whole && roomIn(s, x) >= need - 1e-9).slice(0, 3);
+        return (
+          <div key={h.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
+            <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
+              <span>
+                <b>{p.name}</b> · {officeName(o)} ({tx(cityById(o.city).l)}) {h.permit && <Pill k="info">{tr("permit granted")}</Pill>}
+              </span>
+              <span className="mute">{tr("{{days}} days left", { days: Math.max(0, h.until - s.day) })}</span>
+            </div>
+            <span className="small mute">
+              {tr("No free desk yet. Choose another office, open Offices to rent space in {{city}}, or wait.", {
+                city: tx(cityById(o.city).l),
+              })}
+            </span>
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {alts.map((a) => (
+                <button key={a.id} className="btn sm" onClick={() => dispatch({ t: "relocHold", id: h.id, op: "office", office: a.id })}>
+                  {tr("Move to {{office}}", { office: officeName(a) })}
+                </button>
+              ))}
+              <button className="btn sm" onClick={() => dispatch({ t: "relocHold", id: h.id, op: "wait" })}>
+                {tr("Wait {{days}} more days", { days: 14 })}
+              </button>
+              <button className="btn sm ghost" onClick={() => openDeep("company", { company: "offices" })}>
+                {tr("Offices")}
+              </button>
+              <button className="btn sm ghost" onClick={() => dispatch({ t: "relocHold", id: h.id, op: "cancel" })}>
+                {tr("Cancel the relocation")}
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 function Hiring({ s }: { s: GameState }) {
   const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
@@ -1662,6 +1710,7 @@ function Hiring({ s }: { s: GameState }) {
     <div className="stack" style={{ gap: 16 }}>
       <TeamAsks s={s} />
       <Permits s={s} />
+      <RelocHolds s={s} />
       {why && (
         <div className="alert warn">
           <div>
