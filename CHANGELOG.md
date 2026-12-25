@@ -3,6 +3,19 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.85.0](https://github.com/gbergara/stackforge/compare/v0.84.0...v0.85.0) (2026-12-25)
+
+### ✨ Features
+
+* **legal:** add a Legal page, useful counsel and permanent lawsuit reports (fixes [#252](https://github.com/gbergara/stackforge/issues/252), fixes [#253](https://github.com/gbergara/stackforge/issues/253)) ([d18523c](https://github.com/gbergara/stackforge/commit/d18523c31219e296e37c9123c86126cb4d796244))
+* **legal:** show employee contract clauses and allow updating them (refs [#253](https://github.com/gbergara/stackforge/issues/253)) ([5382f89](https://github.com/gbergara/stackforge/commit/5382f894bf7a98f2ba4768036a842bb26a54576b))
+* **ui:** compact the game header and surface save controls (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([45774e2](https://github.com/gbergara/stackforge/commit/45774e2c7602179946df8fb2a477f6a7754130ca))
+* **ui:** ship CEO command-center POC and compact portfolio screens ([d468db4](https://github.com/gbergara/stackforge/commit/d468db4bac83f9ebd253b02c79e1b79ee254da39))
+
+### 🐛 Fixes
+
+* **legal:** avoid negative zero effects without counsel (fixes [#268](https://github.com/gbergara/stackforge/issues/268)) ([3316a26](https://github.com/gbergara/stackforge/commit/3316a2697547e170174304fb7fee0980c6036206))
+
 ## [0.84.0](https://github.com/gbergara/stackforge/compare/v0.83.1...v0.84.0) (2026-12-25)
 
 ### ✨ Features
