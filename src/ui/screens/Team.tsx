@@ -913,24 +913,27 @@ function Teams({ s }: { s: GameState }) {
 
 const JOB_GROUPS: [string, string[]][] = perLang(() => [
   [tr("Engineering"), ["eng", "ops", "qa"]],
+  [tr("Product"), ["product"]],
   [tr("Design"), ["design"]],
+  [tr("Security"), ["security"]],
   [tr("Sales and marketing"), ["sales", "marketing"]],
   [tr("Customers"), ["support"]],
-  [tr("Back office"), ["finance", "people"]],
+  [tr("Back office"), ["finance", "people", "legal"]],
 ]);
 /** One pick per leadership job: the title carries the department and the level (no separate role + track + level). */
 function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] {
   const leads = rolesIn(ROLE_OPTIONS, year(s))
     .filter((r) => r.d !== "exec")
     .map((r) => r.id);
-  const departments: RoleId[] = ["backend", "ops", "qa", "designer", "sales", "marketer", "support", "accountant", "recruiter"];
-  const ceo = s.people.find((p) => p.role === "ceo");
+  const ceo = s.people.find((p) => p.role === "ceo"),
+    coo = s.people.find((p) => p.role === "coo");
   const out: { v: string; l: string; taken?: string }[] = [
       { v: "ceo:4", l: tr("CEO (chief executive): you become Founder & Chair"), taken: ceo?.name },
+      { v: "coo:4", l: tr("COO (chief operating officer)"), taken: coo?.name },
     ],
     seen = new Set<string>();
   for (const lvl of [3, 4, 5])
-    for (const r of lvl === 3 ? leads : departments) {
+    for (const r of leads) {
       const l = mgrTitle(r, lvl);
       if (seen.has(l)) continue;
       seen.add(l);
