@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.93.0](https://github.com/gbergara/stackforge/compare/v0.92.0...v0.93.0) (2026-12-25)
+
+### ✨ Features
+
+* **finance:** let Finance and Legal chase overdue invoices automatically (fixes [#278](https://github.com/gbergara/stackforge/issues/278)) ([3da725c](https://github.com/gbergara/stackforge/commit/3da725c127f28f32dea8461eafb1329963b07b59)), closes [#271-ready](https://github.com/gbergara/stackforge/issues/271-ready)
+
 ## [0.92.0](https://github.com/gbergara/stackforge/compare/v0.91.0...v0.92.0) (2026-12-25)
 
 ### ✨ Features
