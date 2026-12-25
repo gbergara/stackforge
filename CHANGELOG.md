@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.86.0](https://github.com/gbergara/stackforge/compare/v0.85.0...v0.86.0) (2026-12-25)
+
+### ✨ Features
+
+* **ui:** group Finance and Team tabs around primary views (refs [#254](https://github.com/gbergara/stackforge/issues/254)) ([bbbaced](https://github.com/gbergara/stackforge/commit/bbbaced2dfa7d3f2a105ba98837d8b82cb359a33))
+
 ## [0.85.0](https://github.com/gbergara/stackforge/compare/v0.84.0...v0.85.0) (2026-12-25)
 
 ### ✨ Features
