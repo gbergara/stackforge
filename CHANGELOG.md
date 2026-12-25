@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.88.0](https://github.com/gbergara/stackforge/compare/v0.87.0...v0.88.0) (2026-12-25)
+
+### ✨ Features
+
+* **products:** group product views into task-based tabs (refs [#254](https://github.com/gbergara/stackforge/issues/254)) ([fe63166](https://github.com/gbergara/stackforge/commit/fe63166bac626a1e1a5a74e2c4ba8132e694387a))
+
 ## [0.87.0](https://github.com/gbergara/stackforge/compare/v0.86.0...v0.87.0) (2026-12-25)
 
 ### ✨ Features
