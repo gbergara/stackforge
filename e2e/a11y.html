@@ -29,6 +29,13 @@ f.onload = async () => {
         sf.load(json); await wait(150);
         for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "industries", "engine"]) {
           W.location.hash = "#" + sc; await wait(200); await check(`${theme} ${sc}`);
+          const views = W.document.querySelector(".product-nav select");
+          if (views) for (const option of [...views.options]) {
+            views.value = option.value;
+            views.dispatchEvent(new W.Event("change", { bubbles: true }));
+            await wait(150);
+            await check(theme + " product " + option.value);
+          }
           const k = W.document.querySelectorAll('[role="tab"]').length;
           for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); await check(`${theme} ${sc} › ${tabs[i].textContent.trim().slice(0, 30)}`); }
         }
@@ -37,6 +44,14 @@ f.onload = async () => {
         W.location.hash = "#products"; await wait(150);
         const nb = [...W.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "New product"); if (nb) { nb.click(); await wait(200); await check(`${theme} designer`); }
       }
+      const review = JSON.parse(states[0]);
+      review.speed = 0;
+      review.feed = [{id:"check",day:review.day,type:"decision",mail:true,title:"Q4",text:"Quarterly all-hands",
+        choices:[{label:"Not this time",action:{t:"noop"}}]}];
+      sf.load(JSON.stringify(review)); await wait(150);
+      W.document.querySelector(".hudbtns [aria-haspopup=dialog]").click(); await wait(150);
+      await check(theme + " decision review");
+      W.dispatchEvent(new W.KeyboardEvent("keydown", {key:"Escape"})); await wait(150);
       // the landing page
       W.location.hash = "#overview"; sf.load(states[0]); await wait(100);
     }

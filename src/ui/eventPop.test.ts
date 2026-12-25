@@ -1,26 +1,45 @@
-// [#177] A decision floats over the corner as a non-modal dialog (it doesn't trap focus), Later (or Escape) sends it to
-// the inbox, and a long one scrolls inside its box.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
 import { feed } from "../engine/core";
-import { newGame } from "../engine/index";
-import { EventPop } from "./App";
+import { act, newGame, deserialize, serialize } from "../engine";
+import { registerNow } from "../engine/incorporation";
+import { LENDERS } from "../engine/data/finance";
+import { DecisionInbox, DecisionReview } from "./DecisionInbox";
+import { Mail } from "./screens/Mail";
+import { LenderCard } from "./screens/Finance";
 
-describe("[#177] the decision pop-up", () => {
-  it("is a non-modal dialog with a Later that explains where it goes", () => {
-    const s = newGame(4, "mad");
-    feed(s, "decision", "Quarterly all-hands", "What do you tell them?", [{ label: "Good news", action: { t: "noop" } as never }]);
-    const html = renderToStaticMarkup(createElement(EventPop, { s }));
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('aria-modal="false"');
-    expect(html).toContain("waits in the inbox");
-    expect(html).toContain("Good news");
-  });
-  it("caps its height and leaves room under the page", () => {
-    const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
-    expect(css).toMatch(/\.eventpop \{[^}]*max-height:[^}]*overflow-y: auto/);
-    expect(css).toMatch(/body\.has-pop \.main \{[^}]*padding-bottom/);
-  });
+it("[#173] waits for a request before showing decisions and retains the reply in Mail", () => {
+  const s = newGame(173);
+  registerNow(s, "Testco", "llc");
+  const f = feed(s, "decision", "Quarterly all-hands", "What do you tell them?", [
+    { label: "Hold the all-hands", action: { t: "holdEvent", k: "allhands" } },
+    { label: "Not this time", action: { t: "noop" } },
+  ]);
+  const count = () => renderToStaticMarkup(createElement(DecisionInbox, { s }));
+  expect(count()).toContain("1 to decide");
+  expect(count()).not.toContain("Quarterly all-hands");
+  const dialog = renderToStaticMarkup(createElement(DecisionReview, { s, id: f.id, select: () => {} }));
+  expect(dialog).toContain("Later");
+  expect(dialog).toContain("Confirm reply");
+  expect(dialog).toContain("Not this time");
+  s.cash = 0;
+  act(s, { t: "resolve", feed: f.id, choice: 0 });
+  expect(f.done).toBeFalsy();
+  act(s, { t: "resolve", feed: f.id, choice: 1 });
+  expect(count()).toBe("");
+  expect(f.answerIndex).toBe(1);
+  const saved = deserialize(serialize(s));
+  expect(renderToStaticMarkup(createElement(Mail, { s: saved }))).toContain("Your reply: Not this time");
+});
+it("[#173] separates application eligibility, approval and liability", () => {
+  const s = newGame(173);
+  registerNow(s, "Testco", "llc");
+  const card = (id: string) => renderToStaticMarkup(createElement(LenderCard, { s, L: LENDERS.find((x) => x.id === id)! }));
+  expect(card("med")).toContain("You personally guarantee this business loan.");
+  expect(card("card")).toContain("Eligible to apply");
+  expect(card("card")).toContain("You are personally liable for this debt.");
+  s.creditBan = s.day + 12;
+  expect(card("card")).not.toContain("Eligible to apply");
+  expect(card("card")).toContain("Applications blocked");
 });

@@ -17,6 +17,13 @@ f.onload = async () => {
       n++; sf.load(json); await wait(150);
       for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "industries", "engine"]) {
         W.location.hash = "#" + sc; await wait(200); scan(sc);
+        const views = W.document.querySelector(".product-nav select");
+        if (views) for (const option of [...views.options]) {
+          views.value = option.value;
+          views.dispatchEvent(new W.Event("change", { bubbles: true }));
+          await wait(150);
+          scan("product " + option.value);
+        }
         const k = W.document.querySelectorAll('[role="tab"]').length;
         for (let i = 0; i < k; i++) { const tabs = W.document.querySelectorAll('[role="tab"]'); if (!tabs[i]) break; tabs[i].click(); await wait(120); scan(`${sc} tab ${tabs[i].textContent}`);
           for (let j = 0; j < 8; j++) { const sub = W.document.querySelectorAll('[role="tab"]'); if (sub.length <= k || !sub[k + j]) break; sub[k + j].click(); await wait(100); scan(`${sc} sub ${sub[k + j].textContent}`); } }

@@ -1,9 +1,9 @@
 import { Hints } from "./kit";
-import { displayFeed } from "../engine/feedText";
+import { DecisionInbox } from "./DecisionInbox";
 import { tr, perLang, tx } from "../i18n";
 import { Landing } from "./Landing";
 import { useTheme, setTheme, type ThemePref } from "./theme";
-import { afterChoice } from "./links";
+
 import { openDeep } from "./kit";
 import { World } from "./screens/World";
 import { STAGES, fmtRank } from "../engine/ranking";
@@ -43,7 +43,7 @@ import {
   SLOTS,
 } from "./store";
 import { desktop, DIR } from "./savefile";
-import { Backdrop, GoLink, Icon, WhoLinks } from "./kit";
+import { Backdrop, Icon } from "./kit";
 import { Overview } from "./screens/Overview";
 import { Work } from "./screens/Work";
 import { Products } from "./screens/Products";
@@ -289,8 +289,10 @@ function Top({
         </button>
       </div>
       <div className="hudbtns">
+        <DecisionInbox s={s} />
         <button
           className={"iconbtn" + (inboxN ? " hot" : "")}
+          id="alerts-button"
           onClick={openInbox}
           aria-label={tr("Inbox, {{inboxN}} waiting", { inboxN })}
           title={t("Inbox and alerts")}
@@ -340,63 +342,6 @@ function Top({
         </div>
       </div>
     </header>
-  );
-}
-
-/** A decision that just arrived pops up like a game event, wherever you are. */
-export function EventPop({ s }: { s: GameState }) {
-  const [seen, setSeen] = useState<Set<string>>(() => new Set());
-  const item = s.feed.find((x) => x.choices && !x.done && !seen.has(x.id) && s.day - x.day < 10);
-  const id = item?.id,
-    later = () => id && setSeen((v) => new Set(v).add(id));
-  // [#177] it floats over the corner without blocking the screen: Escape puts it in the inbox for later, and the page
-  // gets room at the bottom so nothing stays hidden under it
-  useEffect(() => {
-    if (!id) return;
-    document.body.classList.add("has-pop");
-    const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector(".overlay")) setSeen((v) => new Set(v).add(id));
-    };
-    window.addEventListener("keydown", k);
-    return () => {
-      document.body.classList.remove("has-pop");
-      window.removeEventListener("keydown", k);
-    };
-  }, [id]);
-  if (!item) return null;
-  const f = displayFeed(item);
-  return (
-    <div className="eventpop" role="dialog" aria-modal="false" aria-label={f.title}>
-      <div className="row between">
-        <span className="eyebrow">
-          {t("Decision")} · {shortDate(s, f.day)}
-        </span>
-        <button className="btn sm ghost" title={t("Later (Esc): it waits in the inbox")} onClick={later}>
-          {t("Later")}
-        </button>
-      </div>
-      <b>{tx(f.title)}</b>
-      <p style={{ whiteSpace: "pre-line" }}>{tx(f.text)}</p>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        <WhoLinks s={s} f={f} />
-        <GoLink s={s} f={f} />
-      </div>
-      <div className="acts">
-        {f.choices!.map((c, i) => (
-          <button
-            key={i}
-            className={"btn sm" + (i === 0 ? " primary" : "")}
-            onClick={() => {
-              const nx = afterChoice(c.action as never);
-              dispatch({ t: "resolve", feed: f.id, choice: i });
-              if (nx) openDeep(nx.go, nx.tabs);
-            }}
-          >
-            {tx(c.label)}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -955,6 +900,7 @@ export function App() {
   const open = s.feed.filter((f) => f.choices && !f.done).length;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPal((x) => !x);
@@ -962,7 +908,7 @@ export function App() {
       }
       const tag = (e.target as HTMLElement).tagName;
       if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.key === " ") {
+      if (e.key === " " && tag !== "BUTTON") {
         e.preventDefault();
         dispatch({ t: "speed", v: s.speed ? 0 : 1 });
       }
@@ -1011,7 +957,7 @@ export function App() {
         openRep={() => setRep(true)}
         openInbox={() => setDrawer((x) => !x)}
         openMenu={() => setMenu(true)}
-        inboxN={open + unseen(s, ins).filter((i) => i.level !== "tip").length}
+        inboxN={unseen(s, ins).filter((i) => i.level !== "tip").length}
       />
       <nav className="nav" aria-label={t("Screens")}>
         {SCREENS.map(([k, l]) => (
@@ -1052,7 +998,7 @@ export function App() {
           <Inbox s={s} open={open} />
         </aside>
       )}
-      {route !== "overview" && !drawer && <EventPop s={s} />}
+
       <nav className="mobilebar" aria-label={t("Screens")}>
         {SCREENS.filter(([k]) => k !== "engine").map(([k, l]) => (
           <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}>

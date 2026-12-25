@@ -701,6 +701,7 @@ export interface FeedItem {
   title: string;
   text: string;
   choices?: { label: string; labelMsg?: FeedMessage; action: import("./actions").Action }[];
+  answerIndex?: number;
   done?: boolean /** important: also an email in Mail */;
   mail?: boolean;
   from?: string;

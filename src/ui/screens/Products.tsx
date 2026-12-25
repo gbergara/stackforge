@@ -367,6 +367,17 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const todo = p.features.filter((f) => f.status === "todo").sort((a, b) => b.votes - a.votes);
   const done = p.features.filter((f) => f.status === "done").sort((a, b) => (b.shipped ?? 0) - (a.shipped ?? 0));
   const effort = (k: "marketing" | "sales" | "support" | "ops") => crew.filter((c) => c.a.detail?.kind === k);
+  const sections: [PTab, string][] = [
+    ["now", tr("Work")],
+    ["backlog", tr("Backlog ({{length}})", { length: todo.length })],
+    ["rating", tr("Rating")],
+    ["quality", p.mig ? tr("Tech · moving") : tr("Tech")],
+    ["reliability", tr("Reliability")],
+    ["security", tr("Security")],
+    ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })],
+    ["sales", tr("Sales & marketing")],
+    ["history", tr("History")],
+  ];
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="card">
@@ -449,140 +460,151 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
         )}
       </div>
-      <div className="kpis">
-        <Kpi
-          l={tr("Users")}
-          v={fmtN(p.users)}
-          sub={
-            p.stage === "dev"
-              ? tr("not released")
-              : p.model === "ads"
-                ? tr("free, funded by ads")
-                : tr("{{v0}} paying", { v0: fmtN(p.paying) })
-          }
-        />
-        {p.model === "once" ? (
-          <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} />
-        ) : (
-          (() => {
-            const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null,
-              d = old != null ? p.mrr - old : null;
-            return (
-              <Kpi
-                l={p.model === "ads" ? tr("MRR (ads)") : tr("MRR")}
-                v={fmt$(Math.round(p.mrr))}
-                c={p.mrr > 0 ? "var(--good)" : undefined}
-                sub={
-                  <>
-                    {d != null && Math.abs(d) >= 1 ? (
-                      <span className={d > 0 ? "good" : "bad"}>
-                        {tr("{{v0}}{{v1}} in 4 weeks ·", { v0: d > 0 ? "+" : "−", v1: fmt$(Math.abs(Math.round(d))) })}{" "}
-                      </span>
-                    ) : null}
-                    {tr("ARR {{v0}} · {{v1}}", {
-                      v0: fmtK(p.mrr * 12),
-                      v1: p.model === "ads" ? "ads" : `${fmtN(p.paying)} × ${fmt$(p.price)}`,
-                    })}
-                  </>
-                }
-              />
-            );
-          })()
-        )}
-        <Kpi
-          onClick={() => setTab("rating")}
-          l={tr("Rating")}
-          v={p.rating ? p.rating.toFixed(2) : "—"}
-          sub={p.stage === "dev" ? tr("no reviews yet") : tr("today's reviews ≈ {{v0}}★", { v0: p.ratingNow.toFixed(1) })}
-          c={p.rating && p.rating < 3 ? "var(--bad)" : undefined}
-        />
-        <Kpi
-          l={tr("Open bugs")}
-          v={Math.round(p.bugs)}
-          sub={tr("{{v0}} not found yet", { v0: Math.round(p.latent) })}
-          c={p.bugs > 20 ? "var(--bad)" : undefined}
-        />
-        <Kpi
-          l={tr("Support wait")}
-          v={p.stage === "dev" ? "—" : `${wait.toFixed(1)} d`}
-          sub={tr("{{v0}} tickets/day in · {{v1}} answered", { v0: lam.toFixed(1), v1: (p.fx.ans ?? 0).toFixed(1) })}
-          c={wait > 5 ? "var(--bad)" : wait > 2 ? "var(--warn)" : undefined}
-        />
-        <Kpi
-          l={tr("Tech debt")}
-          v={`${Math.round(p.debt)}%`}
-          sub={tr("work {{v0}}% slower", { v0: Math.round((1 - Math.exp(-0.008 * p.debt)) * 100) })}
-          c={p.debt > 45 ? "var(--warn)" : undefined}
-        />
-      </div>
-      {p.stage !== "dev" &&
-        (() => {
-          const { now, parts } = ratingParts(s, p),
-            d = now - (p.rating || now);
-          const bad = parts.filter((x) => x.stars < -0.05).sort((x, y) => x.stars - y.stars)[0],
-            good = parts.filter((x) => x.stars > 0.05).sort((x, y) => y.stars - x.stars)[0];
-          const go2: Record<string, typeof tab> = {
-            features: "backlog",
-            quality: "quality",
-            bugs: "now",
-            support: "sales",
-            outages: "reliability",
-          };
-          return (
-            <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}>
-              <div style={{ flex: 1 }}>
-                <b>
-                  {d > 0.15
-                    ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
-                    : d < -0.15
-                      ? tr("Rating falling: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
-                      : tr("Rating steady around {{v0}}★", { v0: now.toFixed(1) })}
-                </b>
-                <p className="small">
-                  {bad ? (
+      <details className="product-summary">
+        <summary>
+          {tr("Product summary · {{users}} users · {{bugs}} open bugs · {{debt}}% technical debt", {
+            users: fmtN(p.users),
+            bugs: Math.round(p.bugs),
+            debt: Math.round(p.debt),
+          })}
+        </summary>
+        <div className="kpis">
+          <Kpi
+            l={tr("Users")}
+            v={fmtN(p.users)}
+            sub={
+              p.stage === "dev"
+                ? tr("not released")
+                : p.model === "ads"
+                  ? tr("free, funded by ads")
+                  : tr("{{v0}} paying", { v0: fmtN(p.paying) })
+            }
+          />
+          {p.model === "once" ? (
+            <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} />
+          ) : (
+            (() => {
+              const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null,
+                d = old != null ? p.mrr - old : null;
+              return (
+                <Kpi
+                  l={p.model === "ads" ? tr("MRR (ads)") : tr("MRR")}
+                  v={fmt$(Math.round(p.mrr))}
+                  c={p.mrr > 0 ? "var(--good)" : undefined}
+                  sub={
                     <>
-                      {tr("Holding it back:")}{" "}
-                      <span style={{ fontWeight: 600, color: "var(--text)" }}>
-                        {PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)
-                      </span>
-                      . {PART[bad.k][1]}
+                      {d != null && Math.abs(d) >= 1 ? (
+                        <span className={d > 0 ? "good" : "bad"}>
+                          {tr("{{v0}}{{v1}} in 4 weeks ·", { v0: d > 0 ? "+" : "−", v1: fmt$(Math.abs(Math.round(d))) })}{" "}
+                        </span>
+                      ) : null}
+                      {tr("ARR {{v0}} · {{v1}}", {
+                        v0: fmtK(p.mrr * 12),
+                        v1: p.model === "ads" ? "ads" : `${fmtN(p.paying)} × ${fmt$(p.price)}`,
+                      })}
                     </>
-                  ) : (
-                    tr("Nothing is holding it back right now.")
+                  }
+                />
+              );
+            })()
+          )}
+          <Kpi
+            onClick={() => setTab("rating")}
+            l={tr("Rating")}
+            v={p.rating ? p.rating.toFixed(2) : "—"}
+            sub={p.stage === "dev" ? tr("no reviews yet") : tr("today's reviews ≈ {{v0}}★", { v0: p.ratingNow.toFixed(1) })}
+            c={p.rating && p.rating < 3 ? "var(--bad)" : undefined}
+          />
+          <Kpi
+            l={tr("Open bugs")}
+            v={Math.round(p.bugs)}
+            sub={tr("{{v0}} not found yet", { v0: Math.round(p.latent) })}
+            c={p.bugs > 20 ? "var(--bad)" : undefined}
+          />
+          <Kpi
+            l={tr("Support wait")}
+            v={p.stage === "dev" ? "—" : `${wait.toFixed(1)} d`}
+            sub={tr("{{v0}} tickets/day in · {{v1}} answered", { v0: lam.toFixed(1), v1: (p.fx.ans ?? 0).toFixed(1) })}
+            c={wait > 5 ? "var(--bad)" : wait > 2 ? "var(--warn)" : undefined}
+          />
+          <Kpi
+            l={tr("Tech debt")}
+            v={`${Math.round(p.debt)}%`}
+            sub={tr("work {{v0}}% slower", { v0: Math.round((1 - Math.exp(-0.008 * p.debt)) * 100) })}
+            c={p.debt > 45 ? "var(--warn)" : undefined}
+          />
+        </div>
+        {p.stage !== "dev" &&
+          (() => {
+            const { now, parts } = ratingParts(s, p),
+              d = now - (p.rating || now);
+            const bad = parts.filter((x) => x.stars < -0.05).sort((x, y) => x.stars - y.stars)[0],
+              good = parts.filter((x) => x.stars > 0.05).sort((x, y) => y.stars - x.stars)[0];
+            const go2: Record<string, typeof tab> = {
+              features: "backlog",
+              quality: "quality",
+              bugs: "now",
+              support: "sales",
+              outages: "reliability",
+            };
+            return (
+              <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}>
+                <div style={{ flex: 1 }}>
+                  <b>
+                    {d > 0.15
+                      ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
+                      : d < -0.15
+                        ? tr("Rating falling: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
+                        : tr("Rating steady around {{v0}}★", { v0: now.toFixed(1) })}
+                  </b>
+                  <p className="small">
+                    {bad ? (
+                      <>
+                        {tr("Holding it back:")}{" "}
+                        <span style={{ fontWeight: 600, color: "var(--text)" }}>
+                          {PART[bad.k][0].toLowerCase()} ({bad.stars.toFixed(1)}★)
+                        </span>
+                        . {PART[bad.k][1]}
+                      </>
+                    ) : (
+                      tr("Nothing is holding it back right now.")
+                    )}
+                    {good ? (
+                      <> {tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</>
+                    ) : null}
+                  </p>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  {bad && (
+                    <button className="btn sm" onClick={() => setTab(go2[bad.k])}>
+                      {tr("Fix it")}
+                    </button>
                   )}
-                  {good ? (
-                    <> {tr("Helping: {{v0}} (+{{v1}}★).", { v0: PART[good.k][0].toLowerCase(), v1: good.stars.toFixed(1) })}</>
-                  ) : null}
-                </p>
-              </div>
-              <div className="row" style={{ gap: 6 }}>
-                {bad && (
-                  <button className="btn sm" onClick={() => setTab(go2[bad.k])}>
-                    {tr("Fix it")}
+                  <button className="btn sm ghost" onClick={() => setTab("rating")}>
+                    {tr("What moves the rating")}
                   </button>
-                )}
-                <button className="btn sm ghost" onClick={() => setTab("rating")}>
-                  {tr("What moves the rating")}
-                </button>
+                </div>
               </div>
-            </div>
-          );
-        })()}
-      <Tabs
-        tabs={[
-          ["now", tr("Work")],
-          ["backlog", tr("Backlog ({{length}})", { length: todo.length })],
-          ["rating", tr("Rating")],
-          ["quality", p.mig ? tr("Tech · moving") : tr("Tech")],
-          ["reliability", tr("Reliability")],
-          ["security", tr("Security")],
-          ["market", tr("Market & rivals{{v0}}", { v0: rivalsIn(s, p.cat).length ? ` (${rivalsIn(s, p.cat).length})` : "" })],
-          ["sales", tr("Sales & marketing")],
-          ["history", tr("History")],
-        ]}
-        cur={tab}
-        set={setTab}
-      />
+            );
+          })()}
+      </details>
+      <div className="product-nav">
+        {sections.slice(0, 3).map(([id, label]) => (
+          <button key={id} className={"btn" + (id === tab ? " primary" : "")} aria-pressed={id === tab} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+        <label className="row small">
+          {tr("Product view")}
+          <select value={tab} onChange={(e) => setTab(e.target.value as PTab)}>
+            {sections.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {tab === "now" && (
         <div className="grid g2">
           <div className="card">

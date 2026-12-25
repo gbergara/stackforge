@@ -1662,45 +1662,49 @@ h1 {
     opacity: 0;
   }
 }
-.eventpop {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  width: min(380px, calc(100vw - 36px));
+.decision-review {
+  width: min(540px, 94vw);
+  max-height: 85dvh;
+  overflow: auto;
   background: var(--panel);
-  border: 1px solid var(--acc);
-  border-radius: 12px;
-  box-shadow:
-    0 0 0 4px #ffb54722,
-    0 20px 50px #000a;
-  padding: 14px;
-  z-index: 45;
-  display: grid;
-  gap: 6px;
-  /* [#177] a long decision scrolls inside instead of covering the screen */
-  max-height: min(60vh, 460px);
-  overflow-y: auto;
-  animation: popin 0.22s cubic-bezier(0.2, 1.4, 0.4, 1);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 18px;
 }
-/* [#177] room under the page's last controls while a decision floats over the corner */
-body.has-pop .main {
-  padding-bottom: min(62vh, 480px);
+.decision-review::backdrop {
+  background: transparent;
 }
-.eventpop p {
-  color: var(--mute);
-  font-size: 13px;
-  margin: 0;
+.decision-review .btn {
+  white-space: normal;
+  min-height: 40px;
 }
-.eventpop .acts {
+.decision-review p {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.product-nav {
   display: flex;
-  gap: 6px;
+  align-items: center;
   flex-wrap: wrap;
-  margin-top: 4px;
+  gap: 6px;
 }
-@keyframes popin {
-  from {
-    transform: translateY(16px) scale(0.97);
-    opacity: 0;
+.product-nav select {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
+}
+.product-summary .kpis {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+}
+@media (max-width: 700px) {
+  .product-summary .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .product-nav .btn {
+    display: none;
   }
 }
 @media (max-width: 1280px) {
@@ -1744,9 +1748,7 @@ body.has-pop .main {
   .ktiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .eventpop {
-    bottom: 74px;
-  }
+
   .drawer {
     top: 0;
   }

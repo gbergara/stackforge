@@ -15,7 +15,7 @@ export function Mail({ s }: { s: GameState }) {
   // [M120] folders: one category at a time, combined with All / Unread / To decide
   const [cat, setCat] = useState<MailCat | "">("");
   const all = s.feed
-    .filter((x) => x.mail)
+    .filter((x) => x.mail || x.choices?.length)
     .map(displayFeed)
     .map((x) => (x.done && !x.read ? { ...x, read: true } : x));
   const decide = (x: (typeof all)[number]) => !!x.choices?.length && !x.done;
@@ -162,7 +162,7 @@ export function Mail({ s }: { s: GameState }) {
                 <GoLink s={s} f={cur} />
               </div>
               {decide(cur) ? (
-                <div className="row" style={{ gap: 6 }}>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {cur.choices!.map((c, i) => (
                     <button
                       key={i}
@@ -180,7 +180,11 @@ export function Mail({ s }: { s: GameState }) {
               ) : cur.expired ? (
                 <span className="dim small">{tr("Expired: nobody answered in time")}</span>
               ) : cur.choices?.length ? (
-                <span className="dim small">{tr("✓ Answered")}</span>
+                <span className="dim small">
+                  {cur.answerIndex != null && cur.choices[cur.answerIndex]
+                    ? tr("Your reply: {{reply}}", { reply: tx(cur.choices[cur.answerIndex].label) })
+                    : tr("✓ Answered")}
+                </span>
               ) : null}
             </article>
           )}

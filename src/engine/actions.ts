@@ -19,7 +19,7 @@ import { priceOf, rentOf } from "./life";
 import { openEntity, closeEntity, eorPlan, setEng, setCman, renewFreelance } from "./employment";
 import { lookHomes } from "./homes";
 import { isCLevel } from "./exec";
-import { holdEvent } from "./events";
+import { eventBlock, holdEvent } from "./events";
 import { setLetGoHook, leaverShock, dropRefs } from "./people";
 import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
@@ -1426,9 +1426,15 @@ function run(s: GameState, a: Action): string {
     case "resolve": {
       const f = s.feed.find((x) => x.id === a.feed);
       if (!f || f.done || !f.choices?.[a.choice]) return "";
+      const action = f.choices[a.choice].action;
+      if (action.t === "holdEvent") {
+        const why = eventBlock(s, action.k, action.team);
+        if (why) return why;
+      }
+      f.answerIndex = a.choice;
       f.done = true;
       f.read = true;
-      return act(s, f.choices[a.choice].action);
+      return act(s, action);
     }
   }
 }

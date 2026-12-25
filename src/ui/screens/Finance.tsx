@@ -114,24 +114,27 @@ function Books({ s, b, label }: { s: GameState; b: { rev: Record<string, number>
 }
 
 /** One lender. The form keeps its own state, so the Apply click is never lost to a re-render (the prototype's bug). */
-function LenderCard({ s, L }: { s: GameState; L: Lender }) {
+export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
   const c = credit(s);
   const [term, setTerm] = useState(L.terms[0]);
   const cap = Math.min(L.max, maxLoan(s, L, c, term));
   const [amt, setAmt] = useState(L.min);
   const q = loanQuote(s, L, c, Math.max(L.min, amt), term);
   const rq = reqs(s, L),
-    ok = rq.every((x) => x.ok) && cap >= L.min;
+    banned = s.creditBan > s.day,
+    ok = !banned && rq.every((x) => x.ok) && cap >= L.min,
+    valid = amt >= L.min && amt <= cap,
+    odds = q.p > 0 && q.p < 0.005 ? tr("Below 1%") : tr("{{percent}}%", { percent: Math.round(q.p * 100) });
   const pending = s.loanApps.find((a) => a.lid === L.id);
   return (
     <div className="card stack">
       <div className="row between">
         <div>
           <b>{tx(L.n)}</b>
-          <div className="mute small">{L.kind}</div>
+          <div className="mute small">{tx(L.kind)}</div>
         </div>
         <Pill k={pending ? "info" : ok ? "good" : ""}>
-          {pending ? tr("Pending · answer by {{v0}}", { v0: shortDate(s, pending.decide) }) : ok ? tr("You qualify") : tr("Not yet")}
+          {pending ? tr("Pending · answer by {{v0}}", { v0: shortDate(s, pending.decide) }) : ok ? tr("Eligible to apply") : tr("Not yet")}
         </Pill>
       </div>
       <div className="reqs">
@@ -144,6 +147,12 @@ function LenderCard({ s, L }: { s: GameState; L: Lender }) {
           <Pill k={cap >= L.min ? "good" : "bad"}>{tr("Income covers payments 1.25× (up to {{v0}})", { v0: fmt$(Math.max(0, cap)) })}</Pill>
         )}
       </div>
+      {banned && (
+        <span className="warn small">{tr("Applications blocked after default until {{date}}.", { date: shortDate(s, s.creditBan) })}</span>
+      )}
+      {cap < L.min && (
+        <span className="warn small">{tr("Available credit is below the minimum of {{amount}}.", { amount: fmt$(L.min) })}</span>
+      )}
       <div className="grid g2">
         <div className="field">
           <label htmlFor={`amt-${L.id}`}>{tr("Amount ({{v0}}–{{v1}})", { v0: fmt$(L.min), v1: fmt$(Math.max(L.min, cap)) })}</label>
@@ -162,7 +171,8 @@ function LenderCard({ s, L }: { s: GameState; L: Lender }) {
           <select id={`term-${L.id}`} value={term} onChange={(e) => setTerm(+e.target.value)}>
             {L.terms.map((t) => (
               <option key={t} value={t}>
-                {t} months{L.grace ? tr(" ({{grace}} interest-only)", { grace: L.grace }) : ""}
+                {tr("{{n}} months", { n: t })}
+                {L.grace ? tr(" ({{grace}} interest-only)", { grace: L.grace }) : ""}
               </option>
             ))}
           </select>
@@ -182,14 +192,34 @@ function LenderCard({ s, L }: { s: GameState; L: Lender }) {
           <span className="mute">{tr("Total cost")}</span> <b className="num">{fmt$(q.totalCost)}</b>
         </span>
         <span>
-          <span className="mute">{tr("Approval")}</span> <b className="num">{Math.round(q.p * 100)}%</b>
+          <span className="mute">{tr("Estimated approval chance")}</span> <b className="num">{ok && valid ? odds : "—"}</b>
         </span>
       </div>
+      <div className="stack small" style={{ gap: 4 }}>
+        <b>
+          {L.guar === "Personal guarantee" || L.guar === "Personal guarantee from you"
+            ? tr("You personally guarantee this business loan.")
+            : L.guar === "You are personally liable"
+              ? tr("You are personally liable for this debt.")
+              : L.guar === "None (subordinated to banks)"
+                ? tr("No personal guarantee. Banks are repaid first.")
+                : tr("No personal guarantee required.")}
+        </b>
+        {!!L.grace && (
+          <span>{tr("First {{months}} months: {{payment}} per month, interest only.", { months: L.grace, payment: fmt$(q.first) })}</span>
+        )}
+        {L.fee > 0 && <span>{tr("Upfront fee included in total cost: {{amount}}", { amount: fmt$(Math.max(amt, L.min) * L.fee) })}</span>}
+        {ok && valid && (
+          <span className="dim">{tr("Meeting the requirements lets you apply. The lender reassesses your credit when it decides.")}</span>
+        )}
+      </div>
       <div className="row between">
-        <span className="dim tiny">{tr("{{guar}} · decides in {{v1}}–{{v2}} days", { guar: L.guar, v1: L.days[0], v2: L.days[1] })}</span>
+        <span className="dim small">
+          {L.days[1] === 0 ? tr("Immediate decision") : tr("Decision in {{min}}–{{max}} days", { min: L.days[0], max: L.days[1] })}
+        </span>
         <button
           className="btn primary"
-          disabled={!!pending}
+          disabled={!!pending || !ok || !valid}
           onClick={() => dispatch({ t: "applyLoan", lid: L.id, amt: Math.round(amt), term })}
         >
           {pending ? tr("Waiting for an answer") : tr("Apply")}
@@ -691,7 +721,7 @@ function FinanceBody({ s, go }: Props) {
                     <tr key={l.id}>
                       <td>
                         <b>{l.lender}</b>
-                        <div className="dim tiny">{l.kind}</div>
+                        <div className="dim tiny">{tx(l.kind)}</div>
                       </td>
                       <td data-sort={l.P} className="r num">
                         {fmt$(l.P)}
