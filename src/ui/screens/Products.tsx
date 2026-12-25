@@ -589,11 +589,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           })()}
       </details>
       <div className="product-nav">
-        {sections.slice(0, 3).map(([id, label]) => (
-          <button key={id} className={"btn" + (id === tab ? " primary" : "")} aria-pressed={id === tab} onClick={() => setTab(id)}>
-            {label}
-          </button>
-        ))}
+        <Tabs tabs={sections} cur={tab} set={setTab} />
         <label className="row small">
           {tr("Product view")}
           <select value={tab} onChange={(e) => setTab(e.target.value as PTab)}>

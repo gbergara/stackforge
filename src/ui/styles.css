@@ -1684,11 +1684,13 @@ h1 {
   overflow-wrap: anywhere;
   line-height: 1.55;
 }
-.product-nav {
-  display: flex;
-  align-items: center;
+.product-nav .tabs {
   flex-wrap: wrap;
-  gap: 6px;
+  margin-bottom: 0;
+  overflow: visible;
+}
+.product-nav label {
+  display: none;
 }
 .product-nav select {
   width: auto;
@@ -1703,7 +1705,10 @@ h1 {
   .product-summary .kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .product-nav .btn {
+  .product-nav label {
+    display: flex;
+  }
+  .product-nav .tabs {
     display: none;
   }
 }

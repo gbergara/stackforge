@@ -56,13 +56,19 @@ game.onload = async () => {
         const button = query(".hudbtns [aria-haspopup=dialog]").getBoundingClientRect();
         check(button.left>=0 && button.right<=width, "decision count clipped");
         const views = query(".product-nav select");
-        check(views?.options.length === 9,"all product views");
-        for (const option of [...views.options]) {
-          views.value = option.value;
-          views.dispatchEvent(new w.Event("change",{bubbles:true}));
+        const tabs = [...d.querySelectorAll(".product-nav [role=tab]")];
+        const mobile = width <= 700;
+        check(views?.options.length === 9 && tabs.length === 9,"all product views");
+        check((views.offsetWidth>0)===mobile && (tabs[0].offsetWidth>0)!==mobile,"responsive controls");
+        for (const [i,option] of [...views.options].entries()) {
+          if (mobile) {
+            views.value = option.value;
+            views.dispatchEvent(new w.Event("change",{bubbles:true}));
+          } else tabs[i].click();
           await wait(80);
-          const box = views.getBoundingClientRect();
-          check(box.left >= 0 && box.right <= width && box.width>0 && views.value===option.value,"view "+option.value);
+          const box = (mobile ? views : tabs[i]).getBoundingClientRect();
+          check(box.left >= 0 && box.right <= width && box.width>0 && views.value===option.value &&
+            tabs[i].getAttribute("aria-selected")==="true","view "+option.value);
         }
       }
     }
