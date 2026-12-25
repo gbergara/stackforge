@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.78.0](https://github.com/gbergara/stackforge/compare/v0.77.2...v0.78.0) (2026-12-25)
+
+### ✨ Features
+
+* **skills:** recommend tools by occupation and show Dreyfus stages (fixes [#186](https://github.com/gbergara/stackforge/issues/186)) ([0324fb5](https://github.com/gbergara/stackforge/commit/0324fb5b39fd62f853f9f145d4d74d0b4b283190))
+
+### 🐛 Fixes
+
+* **training:** charge founder courses to savings before registration (fixes [#231](https://github.com/gbergara/stackforge/issues/231)) ([861f6a2](https://github.com/gbergara/stackforge/commit/861f6a27b680db32c455356c20994f3895ebdf24))
+
 ## [0.77.2](https://github.com/gbergara/stackforge/compare/v0.77.1...v0.77.2) (2026-12-25)
 
 ### 🐛 Fixes
