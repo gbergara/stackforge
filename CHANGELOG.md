@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.76.0](https://github.com/gbergara/stackforge/compare/v0.75.0...v0.76.0) (2026-12-25)
+
+### ✨ Features
+
+* **team:** Skills compared as a heatmap, with the team's best marked, the skills its duties need in bold, and its strengths and gaps (fixes [#227](https://github.com/gbergara/stackforge/issues/227)) ([1f938f4](https://github.com/gbergara/stackforge/commit/1f938f4ca21621e2af155235cffa983e8726a042))
+
 ## [0.75.0](https://github.com/gbergara/stackforge/compare/v0.74.2...v0.75.0) (2026-12-25)
 
 ### ✨ Features
