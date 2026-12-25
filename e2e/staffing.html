@@ -36,7 +36,7 @@ game.onload = async () => {
       await wait(300);
       query('.hqmain [role=tab]').click();
       await wait();
-      const tab=[...d.querySelectorAll('.hqmain [role=tab]')].find(t=>t.textContent.includes("(1)"));
+      const tab=[...d.querySelectorAll('.hqmain [role=tab]')].find(t=>t.textContent.includes("(1 "));
       check(tab,"missing stall count");
       sf.act({t:"speed",v:1});
       tab.click();
@@ -57,8 +57,27 @@ game.onload = async () => {
       check(d.activeElement===panel.querySelector(".alink"),"focus after confirmation");
       sf.days(7);
       await wait();
-      check(sf.S().products[0].mig.tasks[0].done>0&&!tab.textContent.includes("(1)"),"migration still stalled");
+      check(sf.S().products[0].mig.tasks[0].done>0&&!tab.textContent.includes("(1 "),"migration still stalled");
     }
+    delete product.mig;
+    sf.load(JSON.stringify(state));
+    await wait();
+    const empty=query("[data-staffing] .btn");
+    check(empty && query(".hqmain [aria-selected=true]").textContent==="Migraciones","missing idle migration tab");
+    empty.click();
+    await wait(300);
+    check(query(".product-nav select")?.value==="quality","open Tech");
+    const move=[...d.querySelectorAll("button")].find(b=>b.textContent==="Migrar"&&!b.disabled);
+    check(move,"no Move action");
+    move.click();
+    await wait();
+    const target=query('select[aria-label="Nueva tecnología"]');
+    target.selectedIndex=1;
+    target.dispatchEvent(new w.Event("change",{bubbles:true}));
+    await wait();
+    [...d.querySelectorAll("button")].find(b=>b.textContent==="Empezar la migración").click();
+    await wait();
+    check(sf.S().products[0].mig,"migration did not start");
     out.textContent="NO ERRORS";
   } catch(e) { out.textContent=context+" "+e; }
 };

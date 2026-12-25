@@ -88,9 +88,7 @@ export function Overview({ s, go }: Props) {
               ["office", tr("Office")],
               ["today", tr("Today")],
               ["money", tr("Money")],
-              ...(tab === "moves" || s.products.some((p) => p.mig)
-                ? [["moves", stalled ? tr("Stalled ({{n}})", { n: stalled }) : tr("Migrations")] as ["moves", string]]
-                : []),
+              ["moves", stalled ? tr("Migrations ({{n}} stalled)", { n: stalled }) : tr("Migrations")],
             ]}
             cur={tab}
             set={(v) => {

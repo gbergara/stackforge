@@ -10,10 +10,27 @@ export function Staffing({ s }: Pick<Props, "s">) {
   const moves = s.products.filter((p) => p.mig);
   return (
     <div className="hqscroll stack" data-staffing="">
-      {!moves.length && tr("No active migrations.")}
+      {!moves.length && <b>{tr("No active migrations.")}</b>}
       {moves.map((p) => (
         <Move key={p.id} s={s} product={p} />
       ))}
+      {!s.products.length
+        ? tr("Create a product first to migrate its technology.")
+        : s.products.some((p) => !p.mig) && (
+            <section className="card stack">
+              <h3>{tr("Start a migration")}</h3>
+              <p>{tr("Open a product’s Tech view. Select Move beside a layer, choose a technology and select Start moving.")}</p>
+              <div className="row" style={{ flexWrap: "wrap" }}>
+                {s.products
+                  .filter((p) => !p.mig)
+                  .map((p) => (
+                    <button type="button" className="btn sm" key={p.id} onClick={() => openDeep("products", { prodtab: "quality" }, p.id)}>
+                      {tr("{{name}} · Tech", { name: p.name })}
+                    </button>
+                  ))}
+              </div>
+            </section>
+          )}
     </div>
   );
 }
