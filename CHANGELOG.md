@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.74.0](https://github.com/gbergara/stackforge/compare/v0.73.7...v0.74.0) (2026-12-25)
+
+### ✨ Features
+
+* **allhands:** offices taken, bought, given up or sold, and subsidiaries registered, in the headlines and a Where we work timeline; every headline translated (fixes [#222](https://github.com/gbergara/stackforge/issues/222)) ([3eb82db](https://github.com/gbergara/stackforge/commit/3eb82db433fb1704dd81ca10eeec3ca59c664805))
+
 ## [0.73.7](https://github.com/gbergara/stackforge/compare/v0.73.6...v0.73.7) (2026-12-25)
 
 ### 🐛 Fixes
