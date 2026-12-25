@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.7](https://github.com/gbergara/stackforge/compare/v0.73.6...v0.73.7) (2026-12-25)
+
+### 🐛 Fixes
+
+* **clients:** a client team on fixed percentages has one Client work slider for every job, not one per client (refs [#220](https://github.com/gbergara/stackforge/issues/220)) ([e68741b](https://github.com/gbergara/stackforge/commit/e68741bf15e693a10a3b2d5a4685ea903122aebc))
+* **employment:** say who is at risk of an inspection and why, count freelancers on their own card, and ask before a freelance contract ends (fixes [#221](https://github.com/gbergara/stackforge/issues/221)) ([1d698ac](https://github.com/gbergara/stackforge/commit/1d698acdb17a0cf78917febf5130ceb4cc08dc15))
+
 ## [0.73.6](https://github.com/gbergara/stackforge/compare/v0.73.5...v0.73.6) (2026-12-25)
 
 ### 🐛 Fixes
