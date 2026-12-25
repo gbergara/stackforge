@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.90.0](https://github.com/gbergara/stackforge/compare/v0.89.2...v0.90.0) (2026-12-25)
+
+### ✨ Features
+
+* **leadership:** give every C-level seat real effects, goals and visible facts ([5e2d68d](https://github.com/gbergara/stackforge/commit/5e2d68d9c208157c03b12ed0230b5bc4e678511b)), closes [#272](https://github.com/gbergara/stackforge/issues/272) [#269](https://github.com/gbergara/stackforge/issues/269)
+
 ## [0.89.2](https://github.com/gbergara/stackforge/compare/v0.89.1...v0.89.2) (2026-12-25)
 
 ### 🐛 Fixes
