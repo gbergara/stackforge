@@ -1,5 +1,5 @@
 import { refLink, splitRefs } from "../refs";
-import { useDeepTab } from "../kit";
+import { hashParam, useDeepTab } from "../kit";
 import { tr, tx } from "../../i18n";
 import { DOCS } from "../../engine/docs";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import type { Props } from "../kit";
 export function Engine({ s }: Props) {
   const groups = [...new Set(DOCS.map((d) => d.grp))];
   const [g0, setG] = useDeepTab<string>("group", groups[0]),
-    [q, setQ] = useState("");
+    [q, setQ] = useState(() => DOCS.find((d) => d.id === hashParam("model"))?.name ?? "");
   const query = q.trim().toLowerCase();
   const matches = DOCS.filter((d) =>
     query ? [d.grp, d.id, d.name, d.drives, d.ref, d.f, ...d.p.flat()].join(" ").toLowerCase().includes(query) : d.grp === g0,
@@ -100,7 +100,7 @@ export function Engine({ s }: Props) {
                         </div>
                       )}
                     </div>
-                    <details style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                    <details open={d.id === hashParam("model") || undefined} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       <summary style={{ cursor: "pointer", paddingBlock: 6 }}>{tr("Formula and inputs")}</summary>
                       <pre>{d.f}</pre>
                       {d.p.length > 0 && (

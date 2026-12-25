@@ -17,6 +17,7 @@ import {
   STAGES,
   BADGES,
   meetsTarget,
+  growth3,
   stageMetrics,
   stageOf,
   type RankRow,
@@ -69,6 +70,46 @@ function Move({ now, was }: { now: number; was?: number }) {
   );
 }
 
+function GrowthProgress({ s }: { s: GameState }) {
+  const start = s.monthly.at(-37),
+    end = s.monthly.at(-1),
+    { jobs, sales } = growth3(s);
+  const rate = (v: number) => (v * 100).toLocaleString(numLoc(), { maximumFractionDigits: 2 });
+  return (
+    <div className="stack small" style={{ gap: 6 }}>
+      <b>{tr("Start with at least 10 employees and grow employment or revenue by more than 20% per year over three years.")}</b>
+      {start?.heads == null ? (
+        <span>
+          {s.monthly.length < 37
+            ? tr("Waiting for three years of history · {{months}} of 36 months recorded.", { months: Math.max(0, s.monthly.length - 1) })
+            : tr("The employee count from three years ago is missing.")}
+        </span>
+      ) : (
+        <span>
+          {start.heads < 10
+            ? tr(
+                "Not eligible yet. Three years ago you had {{n}} employees, fewer than the required 10. The starting month moves forward each month.",
+                { n: start.heads },
+              )
+            : tr("Starting requirement met with {{n}} employees three years ago.", { n: start.heads })}
+        </span>
+      )}
+      {jobs != null && (
+        <span>
+          {tr("Employees: {{from}} → {{to}} · {{rate}}% annualized growth", { from: start?.heads, to: end?.heads, rate: rate(jobs) })}
+        </span>
+      )}
+      <span>
+        {sales != null
+          ? tr("Revenue: {{rate}}% annualized growth", { rate: rate(sales) })
+          : s.monthly.length < 48
+            ? tr("Revenue needs two full years of sales ending three years apart · {{n}} of 48 months recorded.", { n: s.monthly.length })
+            : tr("Revenue growth is unavailable because the starting year had no sales.")}
+      </span>
+    </div>
+  );
+}
+
 /** Freelancer → Startup → Scale-up → Mid-size → Corporation → Multinational → Megacorp → World #1. */
 export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
   const m = stageMetrics(s, rows),
@@ -78,7 +119,12 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
   return (
     <div className="card stack" style={{ gap: 10, marginBottom: 14 }}>
       <div className="row between">
-        <h3>{tr("Your path")}</h3>
+        <div>
+          <h3>{tr("Your path")}</h3>
+          <a className="alink small" href="#engine?model=ranking">
+            {tr("How stages are calculated")} →
+          </a>
+        </div>
         <div className="row" style={{ gap: 6 }}>
           {BADGES(m).map(([l, ok, t]) => (
             <Pill key={l} k={ok ? "good" : ""} title={t}>
@@ -123,26 +169,23 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
             {tr("Next:")} <b>{tx(next.l)}</b>
             {next.staffOrBoth ? tr(" (meet the staff target or exceed both financial limits)") : ""}
           </div>
-          {next.id === "scaleup" && (
-            <span className="small dim">
-              {tr(
-                "Start with 10 employees. Compare employment over 36 months or annual revenue using 48 months of accounts. The higher growth rate counts.",
-              )}
-            </span>
-          )}
-          {next.need(m).map(([l, v, g, f, strict]) => (
-            <div key={l} className="row small" style={{ gap: 10 }}>
-              <span style={{ minWidth: 240 }}>{l}</span>
-              <div style={{ flex: 1, maxWidth: 320 }}>
-                <Bar v={Math.max(0, Math.min(100, (v / g) * 100))} c={meetsTarget(v, g, strict) ? "var(--good)" : "var(--acc)"} />
+          {next.id === "scaleup" ? (
+            <GrowthProgress s={s} />
+          ) : (
+            next.need(m).map(([l, v, g, f, strict]) => (
+              <div key={l} className="row small" style={{ gap: 10 }}>
+                <span style={{ minWidth: 240 }}>{l}</span>
+                <div style={{ flex: 1, maxWidth: 320 }}>
+                  <Bar v={Math.max(0, Math.min(100, (v / g) * 100))} c={meetsTarget(v, g, strict) ? "var(--good)" : "var(--acc)"} />
+                </div>
+                <span className="num mute">
+                  {meetsTarget(v, g, strict) ? "✓ " : ""}
+                  {f(v)} / {strict ? "> " : ""}
+                  {f(g)}
+                </span>
               </div>
-              <span className="num mute">
-                {meetsTarget(v, g, strict) ? "✓ " : ""}
-                {f(v)} / {strict ? "> " : ""}
-                {f(g)}
-              </span>
-            </div>
-          ))}
+            ))
+          )}
         </div>
       )}
     </div>

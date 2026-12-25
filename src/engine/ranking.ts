@@ -307,11 +307,11 @@ export function growth3(s: GameState) {
   const m = s.monthly,
     start = m.at(-37)?.heads,
     end = m.at(-1)?.heads;
-  if (start == null || start < 10) return 0;
-  const jobs = end == null ? 0 : Math.cbrt(end / start) - 1;
-  if (m.length < 48) return jobs;
-  const base = m.slice(-48, -36).reduce((a, x) => a + x.rev, 0);
-  return base > 0 ? Math.max(jobs, Math.cbrt(myRevenue(s).ttm / base) - 1) : jobs;
+  // The ten-employee threshold governs eligibility, not the measured growth rate.
+  const jobs = start && start > 0 && end != null ? Math.cbrt(end / start) - 1 : null;
+  const base = m.length >= 48 ? m.slice(-48, -36).reduce((a, x) => a + x.rev, 0) : 0;
+  const sales = base > 0 ? Math.cbrt(myRevenue(s).ttm / base) - 1 : null;
+  return { jobs, sales, best: jobs == null ? sales : sales == null ? jobs : Math.max(jobs, sales) };
 }
 export const rivalRev = (x: NonNullable<GameState["rivals"]>[number]) =>
   x.users * x.price * (x.model === "ads" ? 1 : x.model === "once" ? 0.08 * 0.15 : x.model === "freemium" ? 0.03 : 0.05) * 12;
@@ -666,7 +666,7 @@ export interface Stage {
 export interface StageM {
   heads: number;
   rev: number;
-  g3: number;
+  g3: number | null;
   startHeads?: number;
   months: number;
   assets: number;
@@ -710,7 +710,7 @@ export const STAGES: Stage[] = [
     need: (m) => [
       [tr("Months of growth history"), Math.max(0, m.months - 1), 36, n0],
       [tr("Employees three years ago"), m.startHeads ?? 0, 10, m.startHeads == null ? (v) => (v === 0 ? "—" : n0(v)) : n0],
-      [tr("Annualized growth over three years"), m.g3, 0.2, pc, true],
+      [tr("Annualized growth over three years"), m.g3 ?? 0, 0.2, pc, true],
     ],
   },
   {
@@ -772,7 +772,7 @@ export function stageMetrics(s: GameState, rows = ranking(s)): StageM {
   return {
     heads: me?.heads ?? s.people.length,
     rev: me?.rev ?? 0,
-    g3: growth3(s),
+    g3: growth3(s).best,
     startHeads: s.monthly.at(-37)?.heads,
     months: s.monthly.length,
     year: year(s),

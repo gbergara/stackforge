@@ -37,11 +37,14 @@ it("requires three years of growth and ten employees at the start, even with €
   s.monthly = history(36);
   s.monthly[35].heads = 22;
   expect(stage()).toBe("startup");
-  expect(screen()).toContain("Employees three years ago");
+  expect(screen()).toContain("35 of 36 months recorded");
   s.monthly.unshift(...history(1));
   expect(stage()).toBe("scaleup");
   expect(screen()).toContain("Total assets");
-  s.monthly[0].heads = 9;
+  s.monthly[0].heads = 7;
+  expect(screen()).toContain("Three years ago you had 7 employees");
+  expect(screen()).toContain("Employees: 7 → 22 · 46.48% annualized growth");
+  expect(screen()).toContain("#engine?model=ranking");
   expect(stage()).toBe("startup");
   delete s.monthly[0].heads;
   const loaded = deserialize(serialize(s));
