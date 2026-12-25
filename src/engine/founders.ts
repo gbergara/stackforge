@@ -15,7 +15,7 @@
 // settle; the court finds for the claimant half the time (Priest & Klein's 50% rule for cases that reach a verdict).
 // Defending costs €15,000 + 4% of the claim (1998 euros, +2.5% a year), paid up front; the loser pays the winner's costs,
 // at most a third of the claim (Spain's Ley de Enjuiciamiento Civil, art. 394). No answer in 30 days: judgement in default.
-import type { GameState, Product } from "./types";
+import type { GameState, Product, Tx } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -26,6 +26,7 @@ import { saleValue } from "./sunset";
 import { rivalsIn, type Rival } from "./rivals";
 import { officesOf, originFor } from "./expansion";
 import { rivalRev } from "./ranking";
+import { legalCov } from "./employment";
 
 /** [#123] The countries where a rival has offices: home first; from its users a year ago (Uppsala: step by step). */
 export function rivalOffices(s: GameState, x: Rival): string[] {
@@ -61,6 +62,8 @@ export interface Suit {
   rival: string;
   founder: string;
   prod: string;
+  /** product id on newer saves; older cases only have the product name */
+  pid?: string;
   claim: number;
   demand: number;
   fees: number;
@@ -154,10 +157,22 @@ function bid(s: GameState, x: Rival, f: Founder, p: Product, r: ReturnType<typeo
 function sue(s: GameState, x: Rival, f: Founder, p: Product, r: ReturnType<typeof rng>) {
   x.sued = s.day;
   const k = infl(s),
+    legal = legalCov(s),
     claim = round(Math.max(20000 * k, p.revenue * r.range(0.05, 0.15))),
-    demand = round(claim * r.range(0.6, 0.8)),
-    fees = round(15000 * k + 0.04 * claim);
-  const suit: Suit = { id: uid(s, "su"), rival: x.name, founder: f.name, prod: p.name, claim, demand, fees, filed: s.day, due: s.day + 30 };
+    demand = round(claim * r.range(0.6, 0.8) * (1 - 0.2 * legal)),
+    fees = round((15000 * k + 0.04 * claim) * (1 - 0.4 * legal));
+  const suit: Suit = {
+    id: uid(s, "su"),
+    rival: x.name,
+    founder: f.name,
+    prod: p.name,
+    pid: p.id,
+    claim,
+    demand,
+    fees,
+    filed: s.day,
+    due: s.day + 30,
+  };
   (s.suits ??= []).push(suit);
   feed(
     s,
@@ -176,6 +191,39 @@ function sue(s: GameState, x: Rival, f: Founder, p: Product, r: ReturnType<typeo
 
 /** Their costs the loser pays: at most a third of the claim (LEC art. 394). */
 export const costsCap = (x: Suit) => Math.min(x.fees, Math.round(x.claim / 3));
+
+/** Every euro a case has cost, split into the lines Finance books separately.
+ *  Delivering to the log is collecting the charge; the player still should see the whole bill. */
+export function suitBreakdown(x: Suit) {
+  const defended = x.ends != null;
+  const fees = defended ? x.fees : 0;
+  const settlement = x.outcome === "settled" ? x.demand : 0;
+  const lost = x.outcome === "lost" || x.outcome === "default";
+  const damages = lost ? x.claim : 0;
+  const costs = lost ? costsCap(x) : 0;
+  const awarded = x.outcome === "won" ? costsCap(x) : 0;
+  return {
+    fees,
+    settlement,
+    damages,
+    costs,
+    awarded,
+    spent: fees + settlement + damages + costs,
+    total: fees + settlement + damages + costs - awarded,
+  };
+}
+
+/** Find the rival lawsuit behind a ledger charge, so Finance can reopen its report. */
+export function suitForTx(s: GameState, t: Tx): Suit | undefined {
+  if (t.cat !== "Professional services|IP settlements" && t.cat !== "Professional services|Court costs") return;
+  return (s.suits ?? []).find(
+    (x) =>
+      t.note === `Settlement with ${x.rival}` ||
+      t.note === `Defending the case brought by ${x.rival}` ||
+      t.note === `Judgement in default for ${x.rival}` ||
+      t.note === `Damages and costs to ${x.rival}`,
+  );
+}
 
 /** Your answer to a lawsuit. */
 export function answerSuit(s: GameState, id: string, a: "settle" | "fight"): string {

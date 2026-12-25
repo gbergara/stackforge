@@ -23,6 +23,7 @@ import {
   exposureOf,
   feeOf,
   hrCan,
+  legalCov,
   probation,
   providerById,
   providersNow,
@@ -96,6 +97,14 @@ export function ClausesCard({ s }: { s: GameState }) {
           pen: law.pay ? 3 : 6,
         })}
       </span>
+      {!c.ip && (
+        <div className="alert warn small">
+          <div>
+            <b>{tr("No IP assignment in new contracts")}</b>
+            <p>{tr("Contractors keep the copyright on the code they write unless they sign an IP assignment.")}</p>
+          </div>
+        </div>
+      )}
       <span className="tiny mute">
         {tr(
           "Employees' code belongs to the company by law; a contractor's doesn't unless they sign an IP assignment. Without confidentiality, people who join a rival can take what they know.",
@@ -170,7 +179,10 @@ export function Employment({ s }: { s: GameState }) {
             <p>
               {tr(
                 "If inspectors rule that, you'd owe about {{v0}} in back social security and fines. Move them to a proper contract below{{v1}}.",
-                { v0: fmt$(exposure), v1: hrCan(s) ? tr(", or let HR handle it") : "" },
+                {
+                  v0: fmt$(exposure),
+                  v1: hrCan(s) ? (legalCov(s) > 0 ? tr(", or let Legal handle it") : tr(", or let HR handle it")) : "",
+                },
               )}
             </p>
           </div>
@@ -179,7 +191,7 @@ export function Employment({ s }: { s: GameState }) {
       <label
         className="row small"
         style={{ gap: 6, opacity: hrCan(s) ? 1 : 0.55 }}
-        title={hrCan(s) ? "" : tr("Hire a recruiter (HR) first")}
+        title={hrCan(s) ? "" : tr("Hire a recruiter (HR) or a lawyer (Legal) first")}
       >
         <input
           type="checkbox"
@@ -187,12 +199,14 @@ export function Employment({ s }: { s: GameState }) {
           checked={!!s.delegate.employment}
           onChange={(e) => dispatch({ t: "delegate", key: "employment", v: e.target.checked })}
         />
-        {tr(
-          "HR handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off",
-        )}
+        {legalCov(s) > 0
+          ? tr(
+              "Legal handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off. Contract clauses are set in Company → Legal.",
+            )
+          : tr(
+              "HR handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off. Contract clauses are set in Company → Legal.",
+            )}
       </label>
-
-      <ClausesCard s={s} />
       <div className="grid g2" style={{ gap: 14, alignItems: "start" }}>
         <section className="card stack" style={{ gap: 8 }}>
           <div className="cardh">

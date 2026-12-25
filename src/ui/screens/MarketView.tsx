@@ -19,7 +19,8 @@ import { Chart, Pill } from "../kit";
 import { Flag, Flags } from "../face";
 import { platformReach, shiftApplies } from "../../engine/platforms";
 import { yearFrac } from "../../engine/core";
-import { costsCap, rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
+import { rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
+import { SuitActions, SuitReport } from "../SuitReport";
 
 const rough = (x: number) =>
   x > 0.6
@@ -50,44 +51,24 @@ function PlatformLine({ s, p }: { s: GameState; p: Product }) {
   );
 }
 
-/** [#26] Lawsuits brought by rivals: open ones can still be answered here. */
-function Suits({ s }: { s: GameState }) {
-  const list = (s.suits ?? []).filter((x) => x.done == null || s.day - x.done < 365);
+/** [#26] [#252] Lawsuits over this product: full permanent report, with open ones still answerable here. */
+function Suits({ s, p }: { s: GameState; p: Product }) {
+  const list = (s.suits ?? [])
+    .filter((x) => (x.pid ? x.pid === p.id : x.prod === p.name))
+    .sort(
+      (a, b) =>
+        (a.done == null ? 0 : 1) - (b.done == null ? 0 : 1) ||
+        (b.done ?? b.ends ?? b.filed) - (a.done ?? a.ends ?? a.filed) ||
+        b.filed - a.filed,
+    );
   if (!list.length) return null;
-  const outcome = (x: NonNullable<GameState["suits"]>[number]) =>
-    x.outcome === "settled"
-      ? tr("settled for {{v0}}", { v0: fmt$(x.demand) })
-      : x.outcome === "won"
-        ? tr("won: they paid {{v0}} of your costs", { v0: fmt$(costsCap(x)) })
-        : x.outcome === "lost"
-          ? tr("lost: {{v0}} in damages and costs", { v0: fmt$(x.claim + costsCap(x)) })
-          : x.outcome === "default"
-            ? tr("lost by default: {{v0}}", { v0: fmt$(x.claim + costsCap(x)) })
-            : x.ends != null
-              ? tr("in court: verdict by {{d}}", { d: shortDate(s, x.ends) })
-              : tr("answer by {{d}}", { d: shortDate(s, x.due) });
   return (
-    <div className="stack" style={{ gap: 4 }}>
+    <div className="stack" style={{ gap: 8 }}>
       <h4>{tr("Lawsuits")}</h4>
       {list.map((x) => (
-        <div key={x.id} className="small">
-          {tr("{{rival}} ({{founder}}) over {{name}}: claims {{v0}} · {{st}}", {
-            rival: x.rival,
-            founder: x.founder,
-            name: x.prod,
-            v0: fmt$(x.claim),
-            st: outcome(x),
-          })}
-          {x.done == null && x.ends == null && (
-            <div className="row" style={{ gap: 6, marginTop: 4 }}>
-              <button type="button" className="btn sm" onClick={() => dispatch({ t: "suit", id: x.id, a: "settle" })}>
-                {tr("Settle · {{v0}}", { v0: fmt$(x.demand) })}
-              </button>
-              <button type="button" className="btn sm" onClick={() => dispatch({ t: "suit", id: x.id, a: "fight" })}>
-                {tr("Defend · {{v0}}", { v0: fmt$(x.fees) })}
-              </button>
-            </div>
-          )}
+        <div key={x.id} className="stack" style={{ gap: 5, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
+          <SuitReport s={s} x={x} />
+          <SuitActions x={x} />
         </div>
       ))}
     </div>
@@ -193,7 +174,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
             {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${x.fate})`).join(", ")}.
           </p>
         )}
-        <Suits s={s} />
+        <Suits s={s} p={p} />
       </div>
       <div className="card stack" style={{ gap: 8 }}>
         <div className="cardh">

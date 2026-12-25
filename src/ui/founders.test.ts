@@ -65,7 +65,8 @@ describe("[#26] rival founders", () => {
     expect(s.cash).toBeCloseTo(cash - x.demand, 0);
     expect(x.outcome).toBe("settled");
     html = renderToStaticMarkup(createElement(MarketView, { s, p }));
-    expect(html).toContain("settled for");
+    expect(html).toContain("Settled on");
+    expect(html).toContain("Settlement paid");
     // a defender sues only once
     foundersMonth(s);
     expect(s.suits!.length).toBe(1);

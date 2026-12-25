@@ -23,7 +23,9 @@ import { countryOf } from "../../engine/data/countries";
 import { CITIES } from "../../engine/data/offices";
 import { Flag } from "../face";
 import { titleOf } from "../../engine/people";
-import { Chart, Kpi, Pill, Tabs, type Props } from "../kit";
+import { CardModal, Chart, Kpi, Pill, Tabs, openDeep, type Props } from "../kit";
+import { suitForTx } from "../../engine/founders";
+import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
 import { expectPay } from "../../engine/forecast";
 import { myRevenue } from "../../engine/ranking";
@@ -562,6 +564,8 @@ export function Finance(props: Props) {
 }
 function FinanceBody({ s, go }: Props) {
   const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud" | "mkt">("finance", "pnl");
+  const [caseId, setCaseId] = useState("");
+  const selectedCase = caseId ? (s.suits ?? []).find((x) => x.id === caseId) : undefined;
   const c = credit(s);
   const last = s.monthly[s.monthly.length - 1];
   return (
@@ -669,19 +673,37 @@ function FinanceBody({ s, go }: Props) {
                 .slice()
                 .reverse()
                 .slice(0, 150)
-                .map((t, i) => (
-                  <tr key={i}>
-                    <td data-sort={t.day} className="num dim">
-                      {shortDate(s, t.day)}
-                    </td>
-                    <td>{t.cat.replace("|", " · ")}</td>
-                    <td className="mute small">{tx(t.note)}</td>
-                    <td data-sort={t.amt} className={"r num " + (t.amt >= 0 ? "good" : "")}>
-                      {t.amt >= 0 ? "+" : ""}
-                      {fmt$(t.amt)}
-                    </td>
-                  </tr>
-                ))}
+                .map((t, i) => {
+                  const suit = suitForTx(s, t);
+                  return (
+                    <tr key={i}>
+                      <td data-sort={t.day} className="num dim">
+                        {shortDate(s, t.day)}
+                      </td>
+                      <td>{t.cat.replace("|", " · ")}</td>
+                      <td className="mute small">
+                        {tx(t.note)}
+                        {suit && (
+                          <>
+                            {" "}
+                            <button
+                              type="button"
+                              className="btn sm ghost"
+                              aria-label={tr("View case: {{rival}} over {{product}}", { rival: suit.rival, product: suit.prod })}
+                              onClick={() => setCaseId(suit.id)}
+                            >
+                              {tr("View case")}
+                            </button>
+                          </>
+                        )}
+                      </td>
+                      <td data-sort={t.amt} className={"r num " + (t.amt >= 0 ? "good" : "")}>
+                        {t.amt >= 0 ? "+" : ""}
+                        {fmt$(t.amt)}
+                      </td>
+                    </tr>
+                  );
+                })}
               {!s.ledger.length && (
                 <tr>
                   <td colSpan={4} className="mute">
@@ -758,6 +780,21 @@ function FinanceBody({ s, go }: Props) {
             ))}
           </div>
         </div>
+      )}
+      {selectedCase && (
+        <CardModal
+          title={tr("Lawsuit: {{rival}} over {{product}}", { rival: selectedCase.rival, product: selectedCase.prod })}
+          close={() => setCaseId("")}
+        >
+          <div className="stack" style={{ gap: 10 }}>
+            <SuitReport s={s} x={selectedCase} />
+            <div className="row" style={{ gap: 6 }}>
+              <button type="button" className="btn sm" onClick={() => openDeep("company", { company: "legal" })}>
+                {tr("Open Legal")}
+              </button>
+            </div>
+          </div>
+        </CardModal>
       )}
     </>
   );

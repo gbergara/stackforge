@@ -12,6 +12,7 @@ import type { GameState, Receivable } from "./types";
 import { feed, fmt$, rng, year } from "./core";
 import { earn, spend } from "./ledger";
 import { baseRate } from "./data/finance";
+import { legalCov } from "./employment";
 
 export type Stage = "letter" | "court" | "agency";
 const LETTER_COST = 25,
@@ -27,8 +28,9 @@ export function lateExtra(s: GameState, inv: Receivable) {
 }
 export const courtName = (s: GameState) => (year(s) < 2001 ? "Take them to court" : "Court claim (proceso monitorio)");
 export function courtCost(s: GameState, inv: Receivable) {
-  if (year(s) < 2001) return 300 + Math.round(inv.amt * 0.15); // lawyer and court agent
-  return inv.amt < 2000 ? 0 : 150; // monitorio: no lawyer below €2,000; a court agent above
+  const discount = 1 - 0.4 * legalCov(s);
+  if (year(s) < 2001) return Math.round((300 + inv.amt * 0.15) * discount); // lawyer and court agent
+  return inv.amt < 2000 ? 0 : Math.round(150 * discount); // monitorio: no lawyer below €2,000; a court agent above
 }
 export function canChase(s: GameState, inv: Receivable, st: Stage): string {
   if (s.day <= inv.due) return tr("It isn't due yet.");
@@ -53,14 +55,15 @@ export function chase(s: GameState, id: string, st: Stage): string {
   const r = rng(s),
     c = s.clients[inv.client],
     cl = inv.cl ?? {},
+    legal = legalCov(s),
     extra = lateExtra(s, inv);
   inv.stage = st;
   inv.stageDay = s.day;
   if (st === "letter") {
     spend(s, "Legal & admin|Collections", LETTER_COST, `Burofax to ${inv.client}`);
     if (c) c.sat = Math.max(0, c.sat - 15);
-    const p = (inv.bad ? 0.3 : 0.75) + (cl.late ? 0.1 : 0) + (cl.keep ? 0.1 : 0);
-    inv.win = r.chance(p);
+    const p = (inv.bad ? 0.3 : 0.75) + (cl.late ? 0.1 : 0) + (cl.keep ? 0.1 : 0) + 0.15 * legal;
+    inv.win = r.chance(Math.min(0.95, p));
     inv.resolve = s.day + r.int(3, 10);
     inv.extra = extra;
     return tr("Formal demand sent to {{client}} by burofax{{v1}}.", {
@@ -88,7 +91,7 @@ export function chase(s: GameState, id: string, st: Stage): string {
   const cost = courtCost(s, inv);
   if (cost) spend(s, "Legal & admin|Collections", cost, `Court claim against ${inv.client}`);
   if (year(s) < 2001) {
-    inv.win = r.chance(0.7 + (cl.late ? 0.05 : 0));
+    inv.win = r.chance(Math.min(0.95, 0.7 + (cl.late ? 0.05 : 0) + 0.15 * legal));
     inv.resolve = s.day + r.int(180, 360);
     return tr("You sued {{client}}. A judgment takes six months to a year.", { client: inv.client });
   }
@@ -98,10 +101,10 @@ export function chase(s: GameState, id: string, st: Stage): string {
     inv.win = true;
     inv.resolve = s.day + r.int(20, 40);
   } else if (u < 0.8) {
-    inv.win = r.chance(0.65);
+    inv.win = r.chance(Math.min(0.95, 0.65 + 0.1 * legal));
     inv.resolve = s.day + r.int(60, 180);
   } else {
-    inv.win = r.chance(0.75 + (cl.late ? 0.05 : 0));
+    inv.win = r.chance(Math.min(0.95, 0.75 + (cl.late ? 0.05 : 0) + 0.15 * legal));
     inv.resolve = s.day + r.int(150, 300);
   }
   return tr("Claim filed against {{client}}. The court gives them 20 days to pay or object.", { client: inv.client });
@@ -145,7 +148,10 @@ export function collectionsTick(s: GameState) {
       );
       return true;
     }
-    if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) spend(s, "Legal & admin|Collections", 400, "Lawyer for the trial");
+    if (st === "court" && year(s) >= 2001 && inv.amt >= 2000) {
+      const fee = Math.round(400 * (1 - 0.4 * legalCov(s)));
+      if (fee) spend(s, "Legal & admin|Collections", fee, "Lawyer for the trial");
+    }
     feed(
       s,
       "bad",

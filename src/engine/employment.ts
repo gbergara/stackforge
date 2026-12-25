@@ -522,11 +522,15 @@ export function freelanceNotices(s: GameState) {
   }
 }
 
-/** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms). */
+/** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms).
+ *  Good counsel matters: the best lawyer's skill scales the team's effective coverage. */
 export function legalCov(s: GameState) {
   const n = s.people.filter((p) => !p.founder).length,
-    cap = deptCap(s, "legal").cap;
-  return cap ? clamp((cap * 150) / Math.max(10, n), 0, 1) : 0;
+    d = deptCap(s, "legal");
+  if (!n || !d.cap) return 0;
+  const coverage = clamp((d.cap * 150) / Math.max(10, n), 0, 1),
+    quality = 0.5 + 0.5 * d.best;
+  return coverage * quality;
 }
 /** Who can handle employment paperwork: HR (a recruiter) or Legal. */
 export const hrCan = (s: GameState) => s.people.some((p) => p.role === "recruiter" || p.role === "lawyer");
