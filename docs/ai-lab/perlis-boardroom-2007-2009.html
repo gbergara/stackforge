@@ -1,0 +1,1081 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>The Perlis Boardroom · 2008–2009 Decision Engine Lab</title>
+<style>
+  :root{
+    --bg:#070d1a; --bg2:#0c1528; --card:#101b31; --card2:#0b1426; --line:#ffffff1c;
+    --ink:#eef4ff; --muted:#9fb0c9; --cyan:#58c4dd; --pink:#ff7ab6; --gold:#f5b942; --violet:#b197fc; --green:#8ce99a; --red:#ff7b72;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:
+    radial-gradient(1200px 600px at 15% -10%, #17305e 0%, transparent 55%),
+    radial-gradient(900px 500px at 95% 0%, #3b174a 0%, transparent 50%),
+    var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.55}
+  a{color:var(--cyan)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+  header.hero{padding:56px 0 34px;border-bottom:1px solid var(--line);position:relative;overflow:hidden}
+  header.hero::after{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:42px 42px;mask-image:linear-gradient(to bottom,rgba(0,0,0,.7),transparent);pointer-events:none}
+  .hero-inner{position:relative;z-index:1}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--cyan)}
+  h1{font-size:clamp(34px,5.5vw,68px);line-height:1.02;margin:14px 0 14px;letter-spacing:-.04em;max-width:900px}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--cyan),var(--pink),var(--gold));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{font-size:clamp(16px,1.6vw,20px);color:#c9d7ee;max-width:780px;margin:0 0 22px}
+  .tag-row{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 4px}
+  .tag{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:#cbd8ef;background:#ffffff08}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle}
+  nav.toc{position:sticky;top:0;z-index:50;background:#070d1aee;backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  nav.toc .wrap{display:flex;gap:4px;overflow:auto;padding-top:10px;padding-bottom:10px}
+  nav.toc a{color:var(--muted);text-decoration:none;font-size:13px;padding:7px 11px;border-radius:8px;white-space:nowrap}
+  nav.toc a:hover{color:var(--ink);background:#ffffff10}
+  main{padding:34px 0 80px}
+  section{padding:34px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:clamp(24px,3vw,38px);letter-spacing:-.025em;margin:0 0 8px;line-height:1.15}
+  h3{font-size:20px;margin:0 0 8px;letter-spacing:-.01em}
+  .section-lede{color:var(--muted);font-size:15px;max-width:820px;margin:0 0 22px}
+  .muted{color:var(--muted)} .tiny{font-size:11.5px;line-height:1.4} .small{font-size:13px} .num{font-variant-numeric:tabular-nums;text-align:right}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .g5{grid-template-columns:repeat(5,minmax(0,1fr))}
+  .card{background:linear-gradient(180deg,#ffffff0b,#ffffff04);border:1px solid var(--line);border-radius:16px;padding:18px}
+  .stat-card{background:linear-gradient(160deg,#16244a,#0c1528);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .stat-card .label{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;font-family:var(--mono)}
+  .stat-card .value{font-size:28px;font-weight:800;letter-spacing:-.03em;margin-top:5px}
+  .stat-card .sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .big{font-size:20px;font-weight:800;letter-spacing:-.02em}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600}
+  th.num{text-align:right}
+  td{padding:9px 10px;border-bottom:1px solid #ffffff10;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#0b1426aa}
+  .table-wrap table{min-width:680px}
+  .chart{width:100%;height:auto;display:block}
+  .chart-col{display:flex;flex-direction:column;gap:12px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:6px}
+  .mini-card{background:#0b1426;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .subs-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:12px}
+  .algo-card{background:linear-gradient(180deg,#111d37,#0a1325);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:16px;padding:18px}
+  .algo-score{font-size:42px;font-weight:900;letter-spacing:-.05em;color:var(--accent);margin:4px 0 14px}
+  .algo-score span{font-size:11px;font-weight:500;color:var(--muted);letter-spacing:0;margin-left:6px;font-family:var(--mono)}
+  .metric-row{margin:10px 0}
+  .metric-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:4px}
+  .bar{height:7px;border-radius:99px;background:#ffffff12;overflow:hidden}
+  .bar>div{height:100%;border-radius:99px}
+  .engine-card{position:relative;overflow:hidden}
+  .engine-card h3{display:flex;align-items:center;gap:8px}
+  .engine-card ul{margin:8px 0 0;padding-left:18px;color:#cbd8ef;font-size:13px}
+  .engine-card li{margin:4px 0}
+  .pill-row{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:6px}
+  .pill{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;border:1px solid var(--line);font-size:10.5px;font-family:var(--mono);color:#d6e2f7;background:#ffffff08;white-space:nowrap}
+  .pill.ghost{color:var(--muted)}
+  .pill.good{border-color:#8ce99a66;color:var(--green)} .pill.warn{border-color:#f5b94266;color:var(--gold)} .pill.bad{border-color:#ff7b7266;color:var(--red)}
+  .quarter{border:1px solid var(--line);border-radius:14px;background:#0c1528aa;margin:10px 0;overflow:hidden}
+  .quarter summary{cursor:pointer;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;list-style:none}
+  .quarter summary::-webkit-details-marker{display:none}
+  .q-title{font-weight:800;font-size:17px;letter-spacing:-.01em}
+  .quarter[open] summary{border-bottom:1px solid var(--line);background:#ffffff06}
+  .q-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:14px}
+  .q-col{background:#081020;border:1px solid #ffffff12;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+  .q-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px}
+  .pick-card{border:1px solid #ffffff12;border-radius:10px;padding:9px 10px;background:#0d1830}
+  .pick-card b{display:block;font-size:13px;margin-bottom:3px}
+  .proposal-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+  .proposal-card{border:1px solid var(--line);border-radius:12px;padding:11px;background:#0b1426}
+  .proposal-card b{display:block;font-size:13px;margin-bottom:4px}
+  .weight-row{display:grid;grid-template-columns:220px 1fr 66px;gap:10px;align-items:center;font-size:12px;margin:7px 0}
+  .weight-track{position:relative;height:10px;border-radius:99px;background:#ffffff0d;overflow:hidden}
+  .weight-zero{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#ffffff33}
+  .weight-bar{position:absolute;top:2px;bottom:2px;border-radius:99px}
+  .weight-bar.pos{background:var(--green)} .weight-bar.neg{background:var(--pink)}
+  .rank-row{display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #ffffff10}
+  .rank-row:last-child{border-bottom:0}
+  .rank{width:20px;height:20px;border-radius:50%;background:#ffffff12;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex:0 0 auto}
+  .callout{border-left:3px solid var(--cyan);background:#58c4dd12;padding:14px 16px;border-radius:0 12px 12px 0;margin:16px 0;color:#d9e7fb;font-size:14px}
+  .callout.warn{border-left-color:var(--gold);background:#f5b94212}
+  .callout.good{border-left-color:var(--green);background:#8ce99a12}
+  .two-col{display:grid;grid-template-columns:1.15fr .85fr;gap:16px}
+  .chart-card{background:#0b1426;border:1px solid var(--line);border-radius:16px;padding:12px}
+  .chart-title{font-size:12px;color:var(--muted);font-family:var(--mono);margin:0 0 8px 4px}
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #ffffff10;font-size:13px}
+  .kv:last-child{border-bottom:0}
+  .score-badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-family:var(--mono);border:1px solid var(--line);border-radius:999px;padding:2px 8px;color:var(--muted)}
+  footer{padding:36px 0 60px;color:var(--muted);font-size:12px}
+  @media(max-width:980px){.g3,.g4,.g5,.subs-strip,.proposal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.q-grid,.two-col{grid-template-columns:1fr}.g5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:620px){.g2,.g3,.g4,.g5,.subs-strip,.proposal-grid{grid-template-columns:1fr}.wrap{padding:0 15px}.weight-row{grid-template-columns:150px 1fr 54px}}
+  @media print{body{background:#fff;color:#111}nav.toc{display:none}.card,.stat-card,.algo-card,.quarter,.table-wrap{background:#fff;border-color:#ccc;color:#111}.muted,.tiny{color:#444} }
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap hero-inner">
+  <div class="kicker">Continuation lab · Perlis Technologies · Oct 2007 → Oct 2009</div>
+  <h1>The Perlis <em>Boardroom</em><br/>which C-suite brain runs the next two years?</h1>
+  <p class="lede">A 24-month, 8-future simulation built from your fixed Oct 2007 save. Same company, same products, same people, same market — three ways of turning quarterly proposals into a plan: the game's current engine, a bounded-rational local AI, and a Gemini-inspired behavioural pipeline. Then a utility-AI vs trained-model bake-off on 86 real relocation options.</p>
+  <div class="tag-row">
+    <span class="tag"><span class="dot" style="background:#58c4dd"></span>Current engine</span>
+    <span class="tag"><span class="dot" style="background:#ff7ab6"></span>Local bounded-rational AI</span>
+    <span class="tag"><span class="dot" style="background:#f5b942"></span>Gemini-inspired hybrid</span>
+    <span class="tag">24 months × 8 futures × 3 engines = 24 full runs</span>
+    <span class="tag">Save loaded read-only · original untouched</span>
+  </div>
+</div></header>
+<nav class="toc"><div class="wrap">
+  <a href="#snapshot">Your company</a><a href="#engines">Three engines</a><a href="#boardroom">Quarterly boardroom</a><a href="#outcomes">Outcomes</a><a href="#scorecard">Human-likeness</a><a href="#trained">Utility vs trained</a><a href="#footprint">CFO footprint test</a><a href="#verdict">Verdict</a>
+</div></nav>
+<main><div class="wrap">
+
+<section id="snapshot" style="border-top:0;padding-top:18px">
+  <div class="eyebrow">01 · Starting point</div>
+  <h2>Perlis Technologies in October 2007</h2>
+  <p class="section-lede">A €0.73M/month business with €8.30M in the bank, 9 live products, 6 offices, 5 subsidiaries and a hired CEO (Alexandru Cojocaru, 67 leadership) plus seven other C-level seats. Your fixed save is loaded by the real engine — no data was edited or overwritten.</p>
+  <div class="grid g5">
+    <div class="stat-card"><div class="label">Cash</div><div class="value">€8.30M</div><div class="sub">€254k/mo profit in Sep 2007</div></div>
+    <div class="stat-card"><div class="label">TTM revenue</div><div class="value">€6.12M</div><div class="sub">€4.88M in 2007 so far</div></div>
+    <div class="stat-card"><div class="label">People</div><div class="value">86</div><div class="sub">56 more in subsidiaries</div></div>
+    <div class="stat-card"><div class="label">Runway</div><div class="value">∞</div><div class="sub">profitable · 38% of cost is payroll</div></div>
+    <div class="stat-card"><div class="label">World rank</div><div class="value">#2812</div><div class="sub">€0.00M reputation · stage: corporation</div></div>
+  </div>
+  <div class="two-col" style="margin-top:16px">
+    <div class="card">
+      <h3>Footprint: where the money and people are</h3>
+      <p class="small muted" style="margin-top:0">The Barcelona office is the rented outlier: 18 people at an average €4,294/month — about 3.7× the Ukrainian average — while most owned offices still carry low-condition notes. Sublet tenants pay €520/mo.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Office</th><th class="num">Desks</th><th class="num">People</th><th class="num">Cost/mo</th><th class="num">Avg salary</th><th class="num">Sublet</th></tr></thead>
+        <tbody><tr>
+      <td><b>80 m² office floor, Centre</b><div class="tiny muted">Noia · owned</div></td>
+      <td class="num">8</td>
+      <td class="num">19</td>
+      <td class="num">€284</td>
+      <td class="num">€2,028</td>
+      <td class="num">—</td>
+    </tr><tr>
+      <td><b>80 m² studio office, Centre</b><div class="tiny muted">Kyiv · owned</div></td>
+      <td class="num">8</td>
+      <td class="num">1</td>
+      <td class="num">€175</td>
+      <td class="num">€400</td>
+      <td class="num">—</td>
+    </tr><tr>
+      <td><b>300 m² former warehouse, Centre</b><div class="tiny muted">Kyiv · owned</div></td>
+      <td class="num">30</td>
+      <td class="num">31</td>
+      <td class="num">€1,152</td>
+      <td class="num">€1,176</td>
+      <td class="num">3 d · €110/mo</td>
+    </tr><tr>
+      <td><b>120 m² former warehouse, Centre</b><div class="tiny muted">Noia · owned</div></td>
+      <td class="num">12</td>
+      <td class="num">12</td>
+      <td class="num">€412</td>
+      <td class="num">€1,603</td>
+      <td class="num">2 d · €170/mo</td>
+    </tr><tr>
+      <td><b>120 m² corner office, Nauky Avenue</b><div class="tiny muted">Kharkiv · owned</div></td>
+      <td class="num">12</td>
+      <td class="num">5</td>
+      <td class="num">€525</td>
+      <td class="num">€1,271</td>
+      <td class="num">5 d · €240/mo</td>
+    </tr><tr>
+      <td><b>Stabase</b><div class="tiny muted">Barcelona · leased</div></td>
+      <td class="num">19</td>
+      <td class="num">18</td>
+      <td class="num">€3,810</td>
+      <td class="num">€4,294</td>
+      <td class="num">—</td>
+    </tr></tbody>
+      </table></div>
+      <div class="tiny muted" style="margin-top:8px">Total offices €6,358/mo (1.3% of last month's cost) · payroll €178,291/mo (37.5% of cost)</div>
+    </div>
+    <div class="step-col">
+      <div class="mini-card" style="margin-bottom:12px">
+        <div class="eyebrow">Balance of the P&L</div>
+        <div class="kv"><span>Sep 2007 revenue</span><b class="num">€729,135</b></div>
+        <div class="kv"><span>Sep 2007 cost</span><b class="num">€475,130</b></div>
+        <div class="kv"><span>Sep 2007 profit</span><b class="num" style="color:var(--green)">€254,005</b></div>
+        <div class="kv"><span>2007 YTD profit</span><b class="num" style="color:var(--green)">€1,537,214</b></div>
+        <div class="kv"><span>Recurring revenue</span><b class="num">€575,699/mo</b></div>
+      </div>
+      <div class="mini-card">
+        <div class="eyebrow">Portfolio concentration</div>
+        <p class="small" style="margin:6px 0 0">Top two products (TuEnergia, RS Manager) are <b>49%</b> of MRR. The two Stabase products together are <b>35%</b> — and their ratings sit around 3.21★ while TuEnergia is 4.74★.</p>
+      </div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Products · 9 live</h3>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Product</th><th class="num">MRR</th><th class="num">Users</th><th class="num">Rating</th><th class="num">Features done</th><th class="num">Tech debt</th></tr></thead>
+      <tbody><tr>
+      <td><b>TuEnergia</b><div class="tiny muted">saas</div></td>
+      <td class="num">€143,802</td>
+      <td class="num">1,313</td>
+      <td class="num">4.74★</td>
+      <td class="num">14/17</td>
+      <td class="num">0.5</td>
+    </tr><tr>
+      <td><b>RS Manager</b><div class="tiny muted">desktop</div></td>
+      <td class="num">€138,163</td>
+      <td class="num">9,631</td>
+      <td class="num">5.00★</td>
+      <td class="num">46/46</td>
+      <td class="num">0.4</td>
+    </tr><tr>
+      <td><b>Stabase One</b><div class="tiny muted">saas</div></td>
+      <td class="num">€111,149</td>
+      <td class="num">31,335</td>
+      <td class="num">2.67★</td>
+      <td class="num">6/13</td>
+      <td class="num">0.3</td>
+    </tr><tr>
+      <td><b>Stabase Pro</b><div class="tiny muted">saas</div></td>
+      <td class="num">€89,899</td>
+      <td class="num">30,985</td>
+      <td class="num">3.75★</td>
+      <td class="num">5/10</td>
+      <td class="num">0.4</td>
+    </tr><tr>
+      <td><b>Socialite</b><div class="tiny muted">community</div></td>
+      <td class="num">€54,574</td>
+      <td class="num">47,582</td>
+      <td class="num">5.00★</td>
+      <td class="num">41/42</td>
+      <td class="num">2.9</td>
+    </tr><tr>
+      <td><b>ADV: Barbanza</b><div class="tiny muted">game</div></td>
+      <td class="num">€25,277</td>
+      <td class="num">21,614</td>
+      <td class="num">4.99★</td>
+      <td class="num">23/27</td>
+      <td class="num">0.4</td>
+    </tr><tr>
+      <td><b>militaria.es</b><div class="tiny muted">website</div></td>
+      <td class="num">€7,891</td>
+      <td class="num">7,440</td>
+      <td class="num">5.00★</td>
+      <td class="num">20/21</td>
+      <td class="num">0.5</td>
+    </tr><tr>
+      <td><b>SuperAPI</b><div class="tiny muted">api</div></td>
+      <td class="num">€4,269</td>
+      <td class="num">1,295</td>
+      <td class="num">4.99★</td>
+      <td class="num">14/16</td>
+      <td class="num">3.7</td>
+    </tr><tr>
+      <td><b>tumercado.es</b><div class="tiny muted">shop</div></td>
+      <td class="num">€675</td>
+      <td class="num">1,931</td>
+      <td class="num">4.98★</td>
+      <td class="num">17/18</td>
+      <td class="num">0.4</td>
+    </tr></tbody>
+    </table></div>
+  </div>
+  <h3 style="margin-top:22px">Subsidiaries · €4.20M/yr group revenue</h3>
+  <div class="subs-strip"><div class="mini-card"><div class="tiny muted">Gothenburg · SE</div><b>Oaksoft</b><div class="num big">€2.68M<span class="tiny muted">/yr</span></div><div class="tiny muted">36 people · paid €5.39M</div></div><div class="mini-card"><div class="tiny muted">Valencia · ES</div><b>Zansoft</b><div class="num big">€0.92M<span class="tiny muted">/yr</span></div><div class="tiny muted">12 people · paid €0.67M</div></div><div class="mini-card"><div class="tiny muted">Hamburg · DE</div><b>Dunstack</b><div class="num big">€0.37M<span class="tiny muted">/yr</span></div><div class="tiny muted">5 people · paid €2.63M</div></div><div class="mini-card"><div class="tiny muted">Bologna · IT</div><b>Nimtek</b><div class="num big">€0.16M<span class="tiny muted">/yr</span></div><div class="tiny muted">2 people · paid €1.07M</div></div><div class="mini-card"><div class="tiny muted">Cologne · DE</div><b>Oakware</b><div class="num big">€0.07M<span class="tiny muted">/yr</span></div><div class="tiny muted">1 people · paid €0.20M</div></div></div>
+  <div class="callout">The biggest strategic question in this snapshot is not office rent: it is <b>Oaksoft (€2.68M/yr)</b> bought only months ago, plus rating drag on Stabase and a very large cash pile with a "Buy growth" CEO strategy. The footprint is a useful CFO lever, but small next to product execution and acquisition digestion.</div>
+</section>
+
+<section id="engines">
+  <div class="eyebrow">02 · Three decision engines</div>
+  <h2>What actually differs between the three algorithms</h2>
+  <p class="section-lede">All three use the same engine's real quarterly proposals (the C-levels' ideas, their numbers and their executable steps) and the same <code>ceoRuns</code> execution path. Only the <b>selection</b> of up to three OKRs differs. That isolates the decision-making layer from the simulation itself.</p>
+  <div class="grid g3">
+    <article class="card engine-card">
+      <div class="eyebrow" style="color:#58c4dd">1 · Inside the game today</div>
+      <h3>Current engine</h3>
+      <p class="small muted">CEO reads the company numbers and picks a strategy (<code>strategyOf</code>, already utility-like with skill-scaled noise), then <code>recommended()</code> takes matching kinds first, one goal per executive, CEO's last. The hired CEO executes the plan.</p>
+      <ul><li>Hand-tuned urgency heuristics in <code>exec.ts</code></li><li>One voice per seat at proposal time; selection is deterministic once strategy is set</li><li>Very strong at achievable, internally consistent quarter plans</li></ul>
+    </article>
+    <article class="card engine-card">
+      <div class="eyebrow" style="color:#ff7ab6">2 · Local bounded-rational ensemble</div>
+      <h3>Seat utility AI + skill noise + softmax</h3>
+      <p class="small muted">Every C-level scores every live proposal through their own MCDA weight vector, using response curves on live gaps: exponential for runway/bugs, logistic for morale/rating/security, linear for growth. Utility is averaged into a seat vote; CEO has tie-break weight; a fixed <code>softmax T = 0.30</code> samples the final three.</p>
+      <ul><li>MCDA personality weights by seat + trait</li><li>Skill-scaled perception noise (weak execs misread more)</li><li>Grounded in actual base→target numbers, no extra pet biases</li></ul>
+    </article>
+    <article class="card engine-card">
+      <div class="eyebrow" style="color:#f5b942">3 · Gemini-inspired behavioural pipeline</div>
+      <h3>Garbage can + prospect theory + satisficing</h3>
+      <p class="small muted">The local layer plus everything from the behavioural checklist: persistent pet-project themes, loss aversion (λ≈2 on risk), sunk-cost persistence on repeated kinds, recency bias from the last quarters, satisficing aspiration votes in shuffled order, weighted seat conflict + CEO tie-break, and a stress/skill/chaos-dependent softmax temperature.</p>
+      <ul><li>Pet themes: CFO margin, CTO quality, CMO growth, CPO product…</li><li>Satisficing & silliness: first acceptable idea, not always the max</li><li>Temperature falls under cash stress, rises with weak CEO or chaos</li></ul>
+    </article>
+  </div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="mini-card"><div class="eyebrow">Kept identical</div><p class="small muted" style="margin:6px 0 0">Real game state, real C-level roster and traits, real product/finance/market simulation, real OKR proposals & steps, real <code>ceoRuns</code>, same 8 seeded futures and 24-month horizon.</p></div>
+    <div class="mini-card"><div class="eyebrow">What "human-close" means here</div><p class="small muted" style="margin:6px 0 0">Not "most profitable" alone: grounded numbers, a fair cabinet, responsiveness to urgent problems, variety without chaos, and execution. The heuristic score is deliberately shown with its raw parts so you can disagree.</p></div>
+    <div class="mini-card"><div class="eyebrow">The prototype module</div><p class="small muted" style="margin:6px 0 0"><code>reports/ai_lab.ts</code> exposes <code>choosePicks(s, algo)</code> and <code>runChoice</code>; it only imports engine types and helpers. Easy to lift into <code>src/engine</code> if a variant earns its place.</p></div>
+  </div>
+</section>
+
+<section id="boardroom">
+  <div class="eyebrow">03 · Quarterly boardroom</div>
+  <h2>The C-level ideas, quarter by quarter</h2>
+  <p class="section-lede">Future 0 of each engine (same starting save and random seed). Expand a quarter to see the three goals each engine approved, the seat that owns each, and the engine's own review score once that quarter closed. Local/Gemini cards also show the utility vote that selected them.</p>
+  <div class="card" style="margin-bottom:14px">
+    <h3>Q1 2008 · the menu every C-level put on the table</h3>
+    <p class="small muted" style="margin-top:0">At the first meeting the states are still identical, so all three engines saw these same proposals. This is why the comparison is clean: same ideas, different choice.</p>
+    <div class="proposal-grid"><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CTO</span><span class="pill ghost">rating</span><span class="pill ghost">urgency 0.27</span></div>
+      <b>Lift the main product's rating by 0.2</b>
+      <div class="tiny muted">Ship the most-voted features; quality wins users.</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">urgency 0.87</span></div>
+      <b>Grow revenue to €8.7M a year</b>
+      <div class="tiny muted">Revenue over the last 12 months is €7.6M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CEO</span><span class="pill ghost">enter</span><span class="pill ghost">urgency 0.68</span></div>
+      <b>Enter mobile app</b>
+      <div class="tiny muted">Market research ranks it the best opening: ≈€282,141/month for a good product, momentum ×1.98. Start building one (Products → New product).</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">urgency 1.00</span></div>
+      <b>Recurring revenue to €833,333/month (Series C)</b>
+      <div class="tiny muted">Still missing: €10M ARR (now €7.2M). At the recent growth, revenue gets there in about 4 months. That's what investors ask for the Series C.</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">urgency 0.93</span></div>
+      <b>Recurring revenue to €719,638/month</b>
+      <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">VP of Sales</span><span class="pill ghost">clientRev</span><span class="pill ghost">urgency 0.59</span></div>
+      <b>Win €18,257 of client work this quarter</b>
+      <div class="tiny muted">Last quarter: €14,044. Bigger clients and better-negotiated deals.</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">CISO</span><span class="pill ghost">security</span><span class="pill ghost">urgency 0.95</span></div>
+      <b>Security maturity of 34% on every live product</b>
+      <div class="tiny muted">The least secure product is at 4%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).</div>
+    </div><div class="proposal-card">
+      <div class="pill-row"><span class="pill ghost">Head of People</span><span class="pill ghost">pay</span><span class="pill ghost">urgency 1.00</span></div>
+      <b>Pay everyone at least 92% of market (now 14 under)</b>
+      <div class="tiny muted">Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market.</div>
+    </div></div>
+  </div>
+  <details class="quarter" open>
+      <summary><span class="q-title">2008 Q1</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill good">review 67%</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €8.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €7.6M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.2M). At the recent growth, revenue gets there in about 4 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">VP of Sales</span><span class="pill ghost">clientRev</span></div>
+              <b>Win €18,257 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €14,044. Bigger clients and better-negotiated deals.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill warn">review 37%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">U 0.72</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Recurring revenue to €719,638/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">enter</span><span class="pill ghost">U 0.70</span><span class="pill ghost">urg 0.68</span></div>
+              <b>Enter mobile app</b>
+              <div class="tiny muted">Market research ranks it the best opening: ≈€282,141/month for a good product, momentum ×1.98. Start building one (Products → New product).</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">U 0.77</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €8.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €7.6M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill warn">review 38%</span></div>
+          <div class="tiny muted">softmax T 0.26 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.67</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €8.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €7.6M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.71</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.2M). At the recent growth, revenue gets there in about 4 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CISO</span><span class="pill ghost">security</span><span class="pill ghost">G 0.30</span><span class="pill ghost">urg 0.95</span></div>
+              <b>Security maturity of 34% on every live product</b>
+              <div class="tiny muted">The least secure product is at 4%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2008 Q2</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill good">review 54%</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €10.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €9.3M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.3M). At the recent growth, revenue gets there in about 35 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">VP of Sales</span><span class="pill ghost">clientRev</span></div>
+              <b>Win €120,034 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €92,334. Bigger clients and better-negotiated deals.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill bad">review 33%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CISO</span><span class="pill ghost">security</span><span class="pill ghost">U 0.66</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Security maturity of 35% on every live product</b>
+              <div class="tiny muted">The least secure product is at 5%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">U 0.75</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €10.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €9.3M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">U 0.77</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.3M). At the recent growth, revenue gets there in about 28 months. That's what investors ask for the Series C.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill warn">review 37%</span></div>
+          <div class="tiny muted">softmax T 0.24 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.72</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.1M). At the recent growth, revenue gets there in about 58 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.70</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €10.8M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €9.4M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CISO</span><span class="pill ghost">security</span><span class="pill ghost">G 0.35</span><span class="pill ghost">urg 0.89</span></div>
+              <b>Security maturity of 38% on every live product</b>
+              <div class="tiny muted">The least secure product is at 8%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2008 Q3</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill good">review 73%</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €12.8M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €11.1M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.9M). At the recent growth, revenue gets there in about 17 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">Head of People</span><span class="pill ghost">heads</span></div>
+              <b>Grow the team to 158 people</b>
+              <div class="tiny muted">157 now. The work asks for 1: 1 that team leads ask for. Revenue per employee €70,644 (benchmark €115,208).</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill good">review 61%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">U 0.75</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €12.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €11.1M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">users</span><span class="pill ghost">U 0.63</span><span class="pill ghost">urg 0.91</span></div>
+              <b>Grow Socialite from 67,478 to 84,347 users</b>
+              <div class="tiny muted">+25% in a quarter: more campaigns and a marketing budget behind it.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">Head of People</span><span class="pill ghost">heads</span><span class="pill ghost">U 0.49</span><span class="pill ghost">urg 0.60</span></div>
+              <b>Grow the team to 153 people</b>
+              <div class="tiny muted">152 now. The work asks for 1: 1 that team leads ask for. Revenue per employee €72,868 (benchmark €115,208).</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill bad">review 33%</span></div>
+          <div class="tiny muted">softmax T 0.22 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.72</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €12.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €11.0M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.72</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Recurring revenue to €746,870/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">Head of People</span><span class="pill ghost">pay</span><span class="pill ghost">G 0.38</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Pay everyone at least 92% of market (now 21 under)</b>
+              <div class="tiny muted">Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market.</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2008 Q4</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill bad">review 23%</span></div>
+          <div class="tiny muted">engine strategy: Buy growth</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CTO</span><span class="pill ghost">rating</span></div>
+              <b>Lift the main product's rating by 0.2</b>
+              <div class="tiny muted">Ship the most-voted features; quality wins users.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €14.3M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €12.4M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">enter</span></div>
+              <b>Enter mobile app</b>
+              <div class="tiny muted">Market research ranks it the best opening: ≈€372,720/month for a good product, momentum ×1.59. Start building one (Products → New product).</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill bad">review 20%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">Head of People</span><span class="pill ghost">rpe</span><span class="pill ghost">U 0.62</span><span class="pill ghost">urg 0.94</span></div>
+              <b>Revenue per employee to €89,369</b>
+              <div class="tiny muted">€77,712 a head against a benchmark of €115,208 for a software company now. More people won't fix that; more revenue from the people you have will: new products, prices, sales. Hire only what the work asks for.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">enter</span><span class="pill ghost">U 0.74</span><span class="pill ghost">urg 0.68</span></div>
+              <b>Enter mobile app</b>
+              <div class="tiny muted">Market research ranks it the best opening: ≈€375,901/month for a good product, momentum ×1.59. Start building one (Products → New product).</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">Head of People</span><span class="pill ghost">pay</span><span class="pill ghost">U 0.75</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Pay everyone at least 92% of market (now 25 under)</b>
+              <div class="tiny muted">Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill bad">review 28%</span></div>
+          <div class="tiny muted">softmax T 0.21 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.90</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €7.8M). At the recent growth, revenue gets there in about 17 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">enter</span><span class="pill ghost">G 0.19</span><span class="pill ghost">urg 0.68</span></div>
+              <b>Enter mobile app</b>
+              <div class="tiny muted">Market research ranks it the best opening: ≈€374,441/month for a good product, momentum ×1.59. Start building one (Products → New product).</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.80</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €14.1M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €12.3M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2009 Q1</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill bad">review 14%</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €15.5M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €13.5M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">clientRev</span></div>
+              <b>Win €126,476 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €97,289. Bigger clients and better-negotiated deals.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €9.4M). At the recent growth, revenue gets there in about 3 months. That's what investors ask for the Series C.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill bad">review 22%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">U 0.80</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €15.1M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €13.1M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">Head of People</span><span class="pill ghost">pay</span><span class="pill ghost">U 0.72</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Pay everyone at least 92% of market (now 23 under)</b>
+              <div class="tiny muted">Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">Head of People</span><span class="pill ghost">rpe</span><span class="pill ghost">U 0.62</span><span class="pill ghost">urg 0.94</span></div>
+              <b>Revenue per employee to €96,513</b>
+              <div class="tiny muted">€83,925 a head against a benchmark of €118,088 for a software company now. More people won't fix that; more revenue from the people you have will: new products, prices, sales. Hire only what the work asks for.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill bad">review 17%</span></div>
+          <div class="tiny muted">softmax T 0.21 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.83</span><span class="pill ghost">urg 0.92</span></div>
+              <b>Recurring revenue to €868,013/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.87</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €15.0M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €13.1M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">pay</span><span class="pill ghost">G 0.29</span><span class="pill ghost">urg 1.00</span></div>
+              <b>Pay everyone at least 92% of market (now 27 under)</b>
+              <div class="tiny muted">Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market.</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2009 Q2</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill warn">review 46%</span></div>
+          <div class="tiny muted">engine strategy: Buy growth</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CTO</span><span class="pill ghost">cover</span></div>
+              <b>On-call coverage of 70% on every live product</b>
+              <div class="tiny muted">The weakest product is covered 67%: outages last longer and cost users and SLA credits.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €16.4M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €14.2M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">acquire</span></div>
+              <b>Acquire Oakbyte</b>
+              <div class="tiny muted">a job board: €530,000 a year for €3,479,000, growing 28%. We can afford it. Do the due diligence first.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill bad">review 11%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CISO</span><span class="pill ghost">security</span><span class="pill ghost">U 0.62</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Security maturity of 35% on every live product</b>
+              <div class="tiny muted">The least secure product is at 5%. Mature security makes a breach about 40% cheaper and 108 days shorter (IBM 2023).</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">U 0.65</span><span class="pill ghost">urg 0.78</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €9.0M). At the recent growth, revenue gets there in about 5 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CTO</span><span class="pill ghost">rating</span><span class="pill ghost">U 0.19</span><span class="pill ghost">urg 0.27</span></div>
+              <b>Lift the main product's rating by 0.2</b>
+              <div class="tiny muted">Ship the most-voted features; quality wins users.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill good">review 60%</span></div>
+          <div class="tiny muted">softmax T 0.20 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 1.01</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €15.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €13.7M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.96</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Recurring revenue to €904,058/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">VP of Sales</span><span class="pill ghost">clientRev</span><span class="pill ghost">G 0.37</span><span class="pill ghost">urg 0.61</span></div>
+              <b>Win €28,662 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €22,048. Bigger clients and better-negotiated deals.</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2009 Q3</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill good">review 79%</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €17.3M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €15.0M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €833,333/month (Series C)</b>
+              <div class="tiny muted">Still missing: €10M ARR (now €9.7M). At the recent growth, revenue gets there in about 8 months. That's what investors ask for the Series C.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">Head of People</span><span class="pill ghost">heads</span></div>
+              <b>Grow the team to 177 people</b>
+              <div class="tiny muted">174 now. The work asks for 3: 3 that team leads ask for. Revenue per employee €86,393 (benchmark €118,088).</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill bad">review 11%</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">users</span><span class="pill ghost">U 0.66</span><span class="pill ghost">urg 0.91</span></div>
+              <b>Grow Socialite from 66,266 to 82,833 users</b>
+              <div class="tiny muted">+25% in a quarter: more campaigns and a marketing budget behind it.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">U 0.80</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €16.4M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €14.3M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">U 0.78</span><span class="pill ghost">urg 0.92</span></div>
+              <b>Recurring revenue to €919,355/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill bad">review 22%</span></div>
+          <div class="tiny muted">softmax T 0.20 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.94</span><span class="pill ghost">urg 0.92</span></div>
+              <b>Recurring revenue to €975,158/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.98</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €16.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €14.5M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">users</span><span class="pill ghost">G 0.65</span><span class="pill ghost">urg 0.91</span></div>
+              <b>Grow Socialite from 57,354 to 71,693 users</b>
+              <div class="tiny muted">+25% in a quarter: more campaigns and a marketing budget behind it.</div>
+            </div>
+        </div></div>
+    </details><details class="quarter" >
+      <summary><span class="q-title">2009 Q4</span><span class="tiny muted">Current: 3 · Local: 3 · Gemini-inspired: 3</span></summary>
+      <div class="q-grid"><div class="q-col">
+          <div class="q-head"><b>Current engine</b><span class="pill ghost">unreviewed</span></div>
+          <div class="tiny muted">engine strategy: Scale to corporation</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">rev</span></div>
+              <b>Grow revenue to €18.3M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €15.9M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CEO</span><span class="pill ghost">clientRev</span></div>
+              <b>Win €82,196 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €63,228. Bigger clients and better-negotiated deals.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#58c4dd55;color:#58c4dd">CFO</span><span class="pill ghost">mrr</span></div>
+              <b>Recurring revenue to €1.0M/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Local bounded-rational AI</b><span class="pill ghost">unreviewed</span></div>
+          <div class="tiny muted">softmax T 0.30</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">U 0.73</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Recurring revenue to €915,864/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">users</span><span class="pill ghost">U 0.65</span><span class="pill ghost">urg 0.91</span></div>
+              <b>Grow Socialite from 63,639 to 79,549 users</b>
+              <div class="tiny muted">+25% in a quarter: more campaigns and a marketing budget behind it.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#ff7ab655;color:#ff7ab6">CEO</span><span class="pill ghost">clientRev</span><span class="pill ghost">U 0.47</span><span class="pill ghost">urg 0.78</span></div>
+              <b>Win €116,896 of client work this quarter</b>
+              <div class="tiny muted">Last quarter: €89,920. Bigger clients and better-negotiated deals.</div>
+            </div>
+        </div><div class="q-col">
+          <div class="q-head"><b>Gemini-inspired hybrid</b><span class="pill ghost">unreviewed</span></div>
+          <div class="tiny muted">softmax T 0.20 · loss aversion λ 2</div>
+          <div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CFO</span><span class="pill ghost">mrr</span><span class="pill ghost">G 0.95</span><span class="pill ghost">urg 0.93</span></div>
+              <b>Recurring revenue to €1.0M/month</b>
+              <div class="tiny muted">+20% MRR: pricing, upsell and fewer cancellations.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">rev</span><span class="pill ghost">G 0.96</span><span class="pill ghost">urg 0.87</span></div>
+              <b>Grow revenue to €17.7M a year</b>
+              <div class="tiny muted">Revenue over the last 12 months is €15.4M. Next stage: Corporation. +15% in a quarter is a stretch; 0.7 is a good result.</div>
+            </div><div class="pick-card">
+              <div class="pill-row"><span class="pill" style="border-color:#f5b94255;color:#f5b942">CEO</span><span class="pill ghost">users</span><span class="pill ghost">G 0.69</span><span class="pill ghost">urg 0.91</span></div>
+              <b>Grow Socialite from 50,860 to 63,575 users</b>
+              <div class="tiny muted">+25% in a quarter: more campaigns and a marketing budget behind it.</div>
+            </div>
+        </div></div>
+    </details>
+</section>
+
+<section id="outcomes">
+  <div class="eyebrow">04 · Two-year outcomes</div>
+  <h2>What the next two years look like</h2>
+  <p class="section-lede">Eight seeded futures per engine, 730 simulated days each (Oct 2007 → Oct 2009). Lines are medians across futures; tables show the full p10–p90 spread. Different decisions consume random draws differently, so this is a proper Monte Carlo comparison, not a paired deterministic forecast.</p>
+  <div class="grid g4">
+    <div class="stat-card"><div class="label">Best median cash</div><div class="value" style="color:#58c4dd">Current</div><div class="sub">€16.66M end cash</div></div>
+    <div class="stat-card"><div class="label">Highest upside (p90)</div><div class="value" style="color:#f5b942">Gemini-inspired</div><div class="sub">€17.98M end cash</div></div>
+    <div class="stat-card"><div class="label">Best plan execution</div><div class="value" style="color:#58c4dd">Current</div><div class="sub">40% average OKR review score</div></div>
+    <div class="stat-card"><div class="label">Most varied quarter plans</div><div class="value" style="color:#58c4dd">Current</div><div class="sub">100% distinct picks across futures</div></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="chart-card"><div class="chart-title">MEDIAN CASH PATH · 24 MONTHS · 8 FUTURES</div><svg viewBox="0 0 760 300" role="img" aria-label="Median cash trajectory over 24 simulated months, three decision engines" class="chart">
+    <rect x="0" y="0" width="760" height="300" rx="14" fill="#0b1324" stroke="#ffffff12"/>
+    <line x1="64" x2="742" y1="266" y2="266" stroke="#ffffff18"/><text x="56" y="270" text-anchor="end" fill="#9fb0c9" font-size="11">€7.63M</text><line x1="64" x2="742" y1="205.50000000000003" y2="205.50000000000003" stroke="#ffffff18"/><text x="56" y="209.50000000000003" text-anchor="end" fill="#9fb0c9" font-size="11">€10.06M</text><line x1="64" x2="742" y1="145.00000000000003" y2="145.00000000000003" stroke="#ffffff18"/><text x="56" y="149.00000000000003" text-anchor="end" fill="#9fb0c9" font-size="11">€12.48M</text><line x1="64" x2="742" y1="84.50000000000003" y2="84.50000000000003" stroke="#ffffff18"/><text x="56" y="88.50000000000003" text-anchor="end" fill="#9fb0c9" font-size="11">€14.91M</text><line x1="64" x2="742" y1="24" y2="24" stroke="#ffffff18"/><text x="56" y="28" text-anchor="end" fill="#9fb0c9" font-size="11">€17.33M</text><text x="64" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">Oct 22</text><text x="199.6" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">Mar 05</text><text x="335.2" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">Aug 02</text><text x="470.8" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">Dec 30</text><text x="606.4" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">May 29</text><text x="742" y="290" text-anchor="middle" fill="#9fb0c9" font-size="11">Oct 21</text><path d="M64.0,249.3 L91.1,246.3 L118.2,238.4 L145.4,247.7 L172.5,239.7 L199.6,231.6 L226.7,224.7 L253.8,217.2 L281.0,209.0 L308.1,200.3 L335.2,191.3 L362.3,187.1 L389.4,178.8 L416.6,168.9 L443.7,157.4 L470.8,146.0 L497.9,149.6 L525.0,137.9 L552.2,125.9 L579.3,112.2 L606.4,99.4 L633.5,86.0 L660.6,72.5 L687.8,58.4 L714.9,50.9 L742.0,40.7" fill="none" stroke="#58c4dd" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="249.3" r="3" fill="#58c4dd"/><circle cx="118.2" cy="238.4" r="3" fill="#58c4dd"/><circle cx="172.5" cy="239.7" r="3" fill="#58c4dd"/><circle cx="226.7" cy="224.7" r="3" fill="#58c4dd"/><circle cx="281.0" cy="209.0" r="3" fill="#58c4dd"/><circle cx="335.2" cy="191.3" r="3" fill="#58c4dd"/><circle cx="389.4" cy="178.8" r="3" fill="#58c4dd"/><circle cx="443.7" cy="157.4" r="3" fill="#58c4dd"/><circle cx="497.9" cy="149.6" r="3" fill="#58c4dd"/><circle cx="552.2" cy="125.9" r="3" fill="#58c4dd"/><circle cx="606.4" cy="99.4" r="3" fill="#58c4dd"/><circle cx="660.6" cy="72.5" r="3" fill="#58c4dd"/><circle cx="714.9" cy="50.9" r="3" fill="#58c4dd"/><path d="M64.0,249.3 L91.1,246.3 L118.2,238.4 L145.4,247.6 L172.5,239.4 L199.6,230.9 L226.7,222.8 L253.8,214.8 L281.0,207.5 L308.1,199.2 L335.2,190.4 L362.3,182.1 L389.4,174.1 L416.6,164.4 L443.7,155.5 L470.8,147.1 L497.9,153.9 L525.0,145.4 L552.2,137.0 L579.3,128.6 L606.4,119.9 L633.5,110.3 L660.6,101.0 L687.8,91.5 L714.9,82.1 L742.0,74.3" fill="none" stroke="#ff7ab6" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="249.3" r="3" fill="#ff7ab6"/><circle cx="118.2" cy="238.4" r="3" fill="#ff7ab6"/><circle cx="172.5" cy="239.4" r="3" fill="#ff7ab6"/><circle cx="226.7" cy="222.8" r="3" fill="#ff7ab6"/><circle cx="281.0" cy="207.5" r="3" fill="#ff7ab6"/><circle cx="335.2" cy="190.4" r="3" fill="#ff7ab6"/><circle cx="389.4" cy="174.1" r="3" fill="#ff7ab6"/><circle cx="443.7" cy="155.5" r="3" fill="#ff7ab6"/><circle cx="497.9" cy="153.9" r="3" fill="#ff7ab6"/><circle cx="552.2" cy="137.0" r="3" fill="#ff7ab6"/><circle cx="606.4" cy="119.9" r="3" fill="#ff7ab6"/><circle cx="660.6" cy="101.0" r="3" fill="#ff7ab6"/><circle cx="714.9" cy="82.1" r="3" fill="#ff7ab6"/><path d="M64.0,249.3 L91.1,246.3 L118.2,238.4 L145.4,247.7 L172.5,239.8 L199.6,231.2 L226.7,223.6 L253.8,215.7 L281.0,207.6 L308.1,199.4 L335.2,190.7 L362.3,181.6 L389.4,173.6 L416.6,163.6 L443.7,153.1 L470.8,142.0 L497.9,146.2 L525.0,136.2 L552.2,125.7 L579.3,115.1 L606.4,104.1 L633.5,92.8 L660.6,81.6 L687.8,68.5 L714.9,54.5 L742.0,43.7" fill="none" stroke="#f5b942" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="249.3" r="3" fill="#f5b942"/><circle cx="118.2" cy="238.4" r="3" fill="#f5b942"/><circle cx="172.5" cy="239.8" r="3" fill="#f5b942"/><circle cx="226.7" cy="223.6" r="3" fill="#f5b942"/><circle cx="281.0" cy="207.6" r="3" fill="#f5b942"/><circle cx="335.2" cy="190.7" r="3" fill="#f5b942"/><circle cx="389.4" cy="173.6" r="3" fill="#f5b942"/><circle cx="443.7" cy="153.1" r="3" fill="#f5b942"/><circle cx="497.9" cy="146.2" r="3" fill="#f5b942"/><circle cx="552.2" cy="125.7" r="3" fill="#f5b942"/><circle cx="606.4" cy="104.1" r="3" fill="#f5b942"/><circle cx="660.6" cy="81.6" r="3" fill="#f5b942"/><circle cx="714.9" cy="54.5" r="3" fill="#f5b942"/>
+  </svg>
+      <div class="legend"><span><span class="dot" style="background:#58c4dd"></span>Current engine</span><span><span class="dot" style="background:#ff7ab6"></span>Local bounded-rational AI</span><span><span class="dot" style="background:#f5b942"></span>Gemini-inspired hybrid</span></div>
+    </div>
+    <div class="chart-card"><div class="chart-title">END CASH DISTRIBUTION · P10 / MEDIAN / P90</div><svg viewBox="0 0 760 270" role="img" aria-label="End cash after 24 months: p10, median, p90 across 8 futures" class="chart"><rect width="760" height="270" rx="14" fill="#0b1324" stroke="#ffffff12"/><line x1="68" x2="744" y1="226" y2="226" stroke="#ffffff18"/><text x="60" y="230" text-anchor="end" fill="#9fb0c9" font-size="11">€0.00M</text><line x1="68" x2="744" y1="175" y2="175" stroke="#ffffff18"/><text x="60" y="179" text-anchor="end" fill="#9fb0c9" font-size="11">€4.85M</text><line x1="68" x2="744" y1="124" y2="124" stroke="#ffffff18"/><text x="60" y="128" text-anchor="end" fill="#9fb0c9" font-size="11">€9.71M</text><line x1="68" x2="744" y1="73" y2="73" stroke="#ffffff18"/><text x="60" y="77" text-anchor="end" fill="#9fb0c9" font-size="11">€14.56M</text><line x1="68" x2="744" y1="22" y2="22" stroke="#ffffff18"/><text x="60" y="26" text-anchor="end" fill="#9fb0c9" font-size="11">€19.42M</text><rect x="95.03999999999999" y="59.64295595660599" width="53.08444444444444" height="166.357044043394" rx="4" fill="#64748b"><title>p10: €15.83M</title></rect><rect x="152.12444444444444" y="50.92625938675209" width="53.08444444444444" height="175.0737406132479" rx="4" fill="#58c4dd"><title>median: €16.66M</title></rect><rect x="209.20888888888888" y="44.79003215719075" width="53.08444444444444" height="181.20996784280925" rx="4" fill="#a78bfa"><title>p90: €17.25M</title></rect><text x="180.66666666666669" y="254" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">Current</text><rect x="320.3733333333334" y="66.54976831442431" width="53.08444444444444" height="159.4502316855757" rx="4" fill="#64748b"><title>p10: €15.18M</title></rect><rect x="377.45777777777784" y="65.0899719231069" width="53.08444444444444" height="160.9100280768931" rx="4" fill="#ff7ab6"><title>median: €15.31M</title></rect><rect x="434.5422222222223" y="52.83138186002361" width="53.08444444444444" height="173.1686181399764" rx="4" fill="#a78bfa"><title>p90: €16.48M</title></rect><text x="406.00000000000006" y="254" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">Local bounded-rational</text><rect x="545.7066666666667" y="59.355213261995885" width="53.08444444444444" height="166.64478673800411" rx="4" fill="#64748b"><title>p10: €15.86M</title></rect><rect x="602.7911111111111" y="52.19524827532081" width="53.08444444444444" height="173.8047517246792" rx="4" fill="#f5b942"><title>median: €16.54M</title></rect><rect x="659.8755555555556" y="37.111111111111114" width="53.08444444444444" height="188.88888888888889" rx="4" fill="#a78bfa"><title>p90: €17.98M</title></rect><text x="631.3333333333334" y="254" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">Gemini</text></svg></div>
+  </div>
+  <div class="chart-card" style="margin-top:14px"><div class="chart-title">MEDIAN MONTHLY PROFIT PATH</div><svg viewBox="0 0 760 260" role="img" aria-label="Median monthly profit over 24 simulated months, three decision engines" class="chart">
+    <rect x="0" y="0" width="760" height="260" rx="14" fill="#0b1324" stroke="#ffffff12"/>
+    <line x1="64" x2="742" y1="226" y2="226" stroke="#ffffff18"/><text x="56" y="230" text-anchor="end" fill="#9fb0c9" font-size="11">€-583k</text><line x1="64" x2="742" y1="175.5" y2="175.5" stroke="#ffffff18"/><text x="56" y="179.5" text-anchor="end" fill="#9fb0c9" font-size="11">€-315k</text><line x1="64" x2="742" y1="125" y2="125" stroke="#ffffff18"/><text x="56" y="129" text-anchor="end" fill="#9fb0c9" font-size="11">€-47k</text><line x1="64" x2="742" y1="74.5" y2="74.5" stroke="#ffffff18"/><text x="56" y="78.5" text-anchor="end" fill="#9fb0c9" font-size="11">€220k</text><line x1="64" x2="742" y1="24" y2="24" stroke="#ffffff18"/><text x="56" y="28" text-anchor="end" fill="#9fb0c9" font-size="11">€488k</text><text x="64" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">Oct 22</text><text x="199.6" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">Mar 05</text><text x="335.2" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">Aug 02</text><text x="470.8" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">Dec 30</text><text x="606.4" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">May 29</text><text x="742" y="250" text-anchor="middle" fill="#9fb0c9" font-size="11">Oct 21</text><path d="M64.0,68.1 L91.1,87.9 L118.2,85.3 L145.4,84.8 L172.5,211.7 L199.6,83.7 L226.7,85.3 L253.8,83.2 L281.0,80.4 L308.1,79.0 L335.2,76.2 L362.3,73.3 L389.4,70.0 L416.6,70.0 L443.7,64.6 L470.8,55.4 L497.9,57.5 L525.0,157.6 L552.2,59.9 L579.3,52.1 L606.4,47.9 L633.5,47.4 L660.6,45.6 L687.8,41.4 L714.9,43.7 L742.0,37.9" fill="none" stroke="#58c4dd" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="68.1" r="3" fill="#58c4dd"/><circle cx="118.2" cy="85.3" r="3" fill="#58c4dd"/><circle cx="172.5" cy="211.7" r="3" fill="#58c4dd"/><circle cx="226.7" cy="85.3" r="3" fill="#58c4dd"/><circle cx="281.0" cy="80.4" r="3" fill="#58c4dd"/><circle cx="335.2" cy="76.2" r="3" fill="#58c4dd"/><circle cx="389.4" cy="70.0" r="3" fill="#58c4dd"/><circle cx="443.7" cy="64.6" r="3" fill="#58c4dd"/><circle cx="497.9" cy="57.5" r="3" fill="#58c4dd"/><circle cx="552.2" cy="59.9" r="3" fill="#58c4dd"/><circle cx="606.4" cy="47.9" r="3" fill="#58c4dd"/><circle cx="660.6" cy="45.6" r="3" fill="#58c4dd"/><circle cx="714.9" cy="43.7" r="3" fill="#58c4dd"/><path d="M64.0,68.1 L91.1,87.9 L118.2,85.3 L145.4,84.8 L172.5,212.1 L199.6,82.7 L226.7,82.2 L253.8,82.0 L281.0,86.1 L308.1,82.0 L335.2,82.2 L362.3,77.3 L389.4,84.2 L416.6,84.2 L443.7,78.9 L470.8,76.7 L497.9,75.0 L525.0,173.5 L552.2,78.6 L579.3,73.2 L606.4,70.0 L633.5,70.5 L660.6,71.1 L687.8,64.6 L714.9,63.9 L742.0,58.8" fill="none" stroke="#ff7ab6" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="68.1" r="3" fill="#ff7ab6"/><circle cx="118.2" cy="85.3" r="3" fill="#ff7ab6"/><circle cx="172.5" cy="212.1" r="3" fill="#ff7ab6"/><circle cx="226.7" cy="82.2" r="3" fill="#ff7ab6"/><circle cx="281.0" cy="86.1" r="3" fill="#ff7ab6"/><circle cx="335.2" cy="82.2" r="3" fill="#ff7ab6"/><circle cx="389.4" cy="84.2" r="3" fill="#ff7ab6"/><circle cx="443.7" cy="78.9" r="3" fill="#ff7ab6"/><circle cx="497.9" cy="75.0" r="3" fill="#ff7ab6"/><circle cx="552.2" cy="78.6" r="3" fill="#ff7ab6"/><circle cx="606.4" cy="70.0" r="3" fill="#ff7ab6"/><circle cx="660.6" cy="71.1" r="3" fill="#ff7ab6"/><circle cx="714.9" cy="63.9" r="3" fill="#ff7ab6"/><path d="M64.0,68.1 L91.1,87.9 L118.2,85.3 L145.4,84.8 L172.5,211.6 L199.6,82.4 L226.7,84.9 L253.8,84.7 L281.0,84.9 L308.1,77.8 L335.2,75.7 L362.3,68.7 L389.4,80.2 L416.6,80.2 L443.7,72.5 L470.8,73.6 L497.9,66.0 L525.0,167.7 L552.2,70.2 L579.3,61.8 L606.4,61.6 L633.5,60.8 L660.6,52.7 L687.8,45.5 L714.9,44.0 L742.0,46.1" fill="none" stroke="#f5b942" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="64.0" cy="68.1" r="3" fill="#f5b942"/><circle cx="118.2" cy="85.3" r="3" fill="#f5b942"/><circle cx="172.5" cy="211.6" r="3" fill="#f5b942"/><circle cx="226.7" cy="84.9" r="3" fill="#f5b942"/><circle cx="281.0" cy="84.9" r="3" fill="#f5b942"/><circle cx="335.2" cy="75.7" r="3" fill="#f5b942"/><circle cx="389.4" cy="80.2" r="3" fill="#f5b942"/><circle cx="443.7" cy="72.5" r="3" fill="#f5b942"/><circle cx="497.9" cy="66.0" r="3" fill="#f5b942"/><circle cx="552.2" cy="70.2" r="3" fill="#f5b942"/><circle cx="606.4" cy="61.6" r="3" fill="#f5b942"/><circle cx="660.6" cy="52.7" r="3" fill="#f5b942"/><circle cx="714.9" cy="44.0" r="3" fill="#f5b942"/>
+  </svg></div>
+  <div class="table-wrap" style="margin-top:14px"><table>
+    <thead><tr><th>Engine</th><th class="num">Median cash</th><th class="num">p10 – p90 cash</th><th class="num">Median TTM rev</th><th class="num">Median monthly profit</th><th class="num">Plan score</th><th class="num">Seat fairness</th><th class="num">Plan variety</th><th class="num">Urgency ratio</th></tr></thead>
+    <tbody><tr>
+      <td><span class="dot" style="background:#58c4dd"></span><b>Current engine</b></td>
+      <td class="num">€16.66M</td>
+      <td class="num">€15.83M – €17.25M</td>
+      <td class="num">€13.82M</td>
+      <td class="num">€414k</td>
+      <td class="num">40%</td>
+      <td class="num">77%</td>
+      <td class="num">100%</td>
+      <td class="num">0.29×</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#ff7ab6"></span><b>Local bounded-rational AI</b></td>
+      <td class="num">€15.31M</td>
+      <td class="num">€15.18M – €16.48M</td>
+      <td class="num">€12.55M</td>
+      <td class="num">€304k</td>
+      <td class="num">27%</td>
+      <td class="num">89%</td>
+      <td class="num">100%</td>
+      <td class="num">0.29×</td>
+    </tr><tr>
+      <td><span class="dot" style="background:#f5b942"></span><b>Gemini-inspired hybrid</b></td>
+      <td class="num">€16.54M</td>
+      <td class="num">€15.86M – €17.98M</td>
+      <td class="num">€13.24M</td>
+      <td class="num">€371k</td>
+      <td class="num">35%</td>
+      <td class="num">78%</td>
+      <td class="num">98%</td>
+      <td class="num">0.31×</td>
+    </tr></tbody>
+  </table></div>
+  <div class="callout warn">Read the spread before the median: the three engines overlap heavily on cash. Current system has the best median and tightest execution; the local ensemble is consistently a notch below on execution in this setup; the Gemini hybrid has the widest upside tail (p90 €17.98M) while keeping median close to current. This is a 2-year horizon on one evolving company — not a universal benchmark.</div>
+</section>
+
+<section id="scorecard">
+  <div class="eyebrow">05 · Human-likeness scorecard</div>
+  <h2>Which one behaves most like a real executive team?</h2>
+  <p class="section-lede">A transparent heuristic — not a ground-truth label. It combines effectiveness (median cash + plan review score), cabinet fairness (seat entropy), responsiveness (picked urgency vs average proposal), human variety (plan variety across futures) and grounded rationale. The best overall in this run: <b>Current engine</b> at 81%.</p>
+  <div class="grid g3"><article class="algo-card" style="--accent:#58c4dd">
+      <div class="eyebrow">Current engine</div>
+      <div class="algo-score">81%<span>human-likeness heuristic</span></div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Effectiveness</span><b>100%</b></div>
+        <div class="bar"><div style="width:100%;background:#58c4dd"></div></div>
+        <div class="tiny muted">€16.66M median cash · 40% plan score</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Cabinet fairness</span><b>77%</b></div>
+        <div class="bar"><div style="width:77%;background:#58c4dd"></div></div>
+        <div class="tiny muted">9 seats heard · top seat 40%</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Problem responsiveness</span><b>94%</b></div>
+        <div class="bar"><div style="width:94%;background:#58c4dd"></div></div>
+        <div class="tiny muted">picked urgency 0.29× average proposal</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Human variety</span><b>18%</b></div>
+        <div class="bar"><div style="width:18%;background:#58c4dd"></div></div>
+        <div class="tiny muted">100% distinct quarter plans across 8 futures</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Grounded rationale</span><b>100%</b></div>
+        <div class="bar"><div style="width:100%;background:#58c4dd"></div></div>
+        <div class="tiny muted">picked ideas whose why/title cites a number</div>
+      </div>
+    </article><article class="algo-card" style="--accent:#ff7ab6">
+      <div class="eyebrow">Local bounded-rational AI</div>
+      <div class="algo-score">78%<span>human-likeness heuristic</span></div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Effectiveness</span><b>79%</b></div>
+        <div class="bar"><div style="width:79%;background:#ff7ab6"></div></div>
+        <div class="tiny muted">€15.31M median cash · 27% plan score</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Cabinet fairness</span><b>89%</b></div>
+        <div class="bar"><div style="width:89%;background:#ff7ab6"></div></div>
+        <div class="tiny muted">9 seats heard · top seat 27%</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Problem responsiveness</span><b>95%</b></div>
+        <div class="bar"><div style="width:95%;background:#ff7ab6"></div></div>
+        <div class="tiny muted">picked urgency 0.29× average proposal</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Human variety</span><b>18%</b></div>
+        <div class="bar"><div style="width:18%;background:#ff7ab6"></div></div>
+        <div class="tiny muted">100% distinct quarter plans across 8 futures</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Grounded rationale</span><b>100%</b></div>
+        <div class="bar"><div style="width:100%;background:#ff7ab6"></div></div>
+        <div class="tiny muted">picked ideas whose why/title cites a number</div>
+      </div>
+    </article><article class="algo-card" style="--accent:#f5b942">
+      <div class="eyebrow">Gemini-inspired hybrid</div>
+      <div class="algo-score">81%<span>human-likeness heuristic</span></div>
+      <div class="metric-row">
+        <div class="metric-head"><span>Effectiveness</span><b>93%</b></div>
+        <div class="bar"><div style="width:93%;background:#f5b942"></div></div>
+        <div class="tiny muted">€16.54M median cash · 35% plan score</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Cabinet fairness</span><b>78%</b></div>
+        <div class="bar"><div style="width:78%;background:#f5b942"></div></div>
+        <div class="tiny muted">9 seats heard · top seat 35%</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Problem responsiveness</span><b>100%</b></div>
+        <div class="bar"><div style="width:100%;background:#f5b942"></div></div>
+        <div class="tiny muted">picked urgency 0.31× average proposal</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Human variety</span><b>21%</b></div>
+        <div class="bar"><div style="width:21%;background:#f5b942"></div></div>
+        <div class="tiny muted">98% distinct quarter plans across 8 futures</div>
+      </div><div class="metric-row">
+        <div class="metric-head"><span>Grounded rationale</span><b>99%</b></div>
+        <div class="bar"><div style="width:99%;background:#f5b942"></div></div>
+        <div class="tiny muted">picked ideas whose why/title cites a number</div>
+      </div>
+    </article></div>
+  <div class="callout">The current engine wins because it was tuned with the game's own OKR targets and CEO strategy: its plans are achievable and focused. The local and Gemini engines score lower on execution partly because they do not know which proposal targets are realistically reachable in one quarter; they pick from urgency and rhetoric, exactly the way a human board sometimes over-promises. That is a useful finding: <b>keep the current goal generator and execution model; add bounded rationality to how the cabinet argues, not to how it measures itself.</b></div>
+</section>
+
+<section id="trained">
+  <div class="eyebrow">06 · Utility AI vs trained model</div>
+  <h2>Can a small trained model add anything to the utility AI?</h2>
+  <p class="section-lede">We simulated 86 real relocation options from your save through the engine for 120 days (paired with a control branch from the same save and random stream). The label here is acceptance/refusal — the uncorrupted action outcome; 120-day cash deltas are too path-dependent to train on reliably in 86 samples. The utility AI's probability comes from the engine's hand-built <code>relocP</code> logistic model; the trained model is a logistic regression on 10 observable features, evaluated out-of-fold; the hybrid blends their logits.</p>
+  <div class="grid g2">
+    <div class="card">
+      <h3>Model bake-off on 86 real candidate moves</h3>
+      <p class="small muted" style="margin-top:0">27 accepted · 59 refused · same features for trained and hybrid · utility uses the generative model directly.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Model</th><th class="num">AUC</th><th class="num">Log loss</th><th class="num">Brier</th><th class="num">Accuracy</th><th class="num">Mean p vs actual</th></tr></thead>
+        <tbody><tr>
+      <td><b>Utility AI (engine hand-coded model)</b></td>
+      <td class="num">0.708</td>
+      <td class="num">0.551</td>
+      <td class="num">0.183</td>
+      <td class="num">74%</td>
+      <td class="num">0.26 vs 0.31</td>
+    </tr><tr>
+      <td><b>Trained logistic regression (5-fold OOF)</b></td>
+      <td class="num">0.633</td>
+      <td class="num">0.622</td>
+      <td class="num">0.210</td>
+      <td class="num">66%</td>
+      <td class="num">0.32 vs 0.31</td>
+    </tr><tr>
+      <td><b>Hybrid (logit average)</b></td>
+      <td class="num">0.682</td>
+      <td class="num">0.569</td>
+      <td class="num">0.190</td>
+      <td class="num">74%</td>
+      <td class="num">0.28 vs 0.31</td>
+    </tr></tbody>
+      </table></div>
+      <p class="tiny muted">AUC: ranking acceptance; log loss / Brier: calibration; lower is better. The utility model never saw a training set — it is the formula that generated the behaviour.</p>
+    </div>
+    <div class="card">
+      <h3>What the trained model learned</h3>
+      <p class="small muted" style="margin-top:0">Standardised logistic-regression weights (log-odds per 1 SD). Positive pushes acceptance up; negative pushes it down. This is the kind of small, explainable model we can ship or recalibrate later; no opaque neural net needed yet.</p>
+      <div><div class="weight-row">
+      <span>Real pay change (log)</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:11.998837054022362%;left:50%"></div></div>
+      <b class="num">+0.23</b>
+    </div><div class="weight-row">
+      <span>Offer ÷ current salary − 1</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:45%;left:50%"></div></div>
+      <b class="num">+0.85</b>
+    </div><div class="weight-row">
+      <span>Roots (0–1)</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar neg" style="width:41.58603963004276%;right:50%"></div></div>
+      <b class="num">-0.79</b>
+    </div><div class="weight-row">
+      <span>Home tie (+ home / − abroad)</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:21.075023444545074%;left:50%"></div></div>
+      <b class="num">+0.40</b>
+    </div><div class="weight-row">
+      <span>Different working language</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:0%;left:50%"></div></div>
+      <b class="num">+0.00</b>
+    </div><div class="weight-row">
+      <span>Local-client / local-rule role</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar neg" style="width:5.1790114770938525%;right:50%"></div></div>
+      <b class="num">-0.10</b>
+    </div><div class="weight-row">
+      <span>Low morale flag</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:0%;left:50%"></div></div>
+      <b class="num">+0.00</b>
+    </div><div class="weight-row">
+      <span>Needs a work permit</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:0%;left:50%"></div></div>
+      <b class="num">+0.00</b>
+    </div><div class="weight-row">
+      <span>Contractor / EOR</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar pos" style="width:0%;left:50%"></div></div>
+      <b class="num">+0.00</b>
+    </div><div class="weight-row">
+      <span>Destination rent ÷ origin rent (log)</span>
+      <div class="weight-track"><div class="weight-zero"></div><div class="weight-bar neg" style="width:41.699565514340314%;right:50%"></div></div>
+      <b class="num">-0.79</b>
+    </div></div>
+    </div>
+  </div>
+  <div class="grid g3" style="margin-top:14px">
+    <div class="mini-card">
+    <div class="eyebrow">Top 5 by Utility AI expected value</div>
+    <div class="rank-row"><span class="rank">1</span><div><b>Xavier</b> <span class="tiny muted">mobile → kiv</span><div class="tiny muted">EV 3y €31,273 · P(accept) 43%</div></div></div><div class="rank-row"><span class="rank">2</span><div><b>Xavier</b> <span class="tiny muted">mobile → kiv</span><div class="tiny muted">EV 3y €31,273 · P(accept) 43%</div></div></div><div class="rank-row"><span class="rank">3</span><div><b>Natalia</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €30,104 · P(accept) 22%</div></div></div><div class="rank-row"><span class="rank">4</span><div><b>Natalia</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €30,104 · P(accept) 22%</div></div></div><div class="rank-row"><span class="rank">5</span><div><b>Víctor</b> <span class="tiny muted">accountant → kiv</span><div class="tiny muted">EV 3y €28,100 · P(accept) 23%</div></div></div>
+  </div>
+    <div class="mini-card">
+    <div class="eyebrow">Top 5 by trained model expected value</div>
+    <div class="rank-row"><span class="rank">1</span><div><b>Rosario</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €71,796 · P(accept) 21%</div></div></div><div class="rank-row"><span class="rank">2</span><div><b>Rosario</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €71,567 · P(accept) 21%</div></div></div><div class="rank-row"><span class="rank">3</span><div><b>Víctor</b> <span class="tiny muted">accountant → kiv</span><div class="tiny muted">EV 3y €64,958 · P(accept) 48%</div></div></div><div class="rank-row"><span class="rank">4</span><div><b>Víctor</b> <span class="tiny muted">accountant → kiv</span><div class="tiny muted">EV 3y €64,958 · P(accept) 48%</div></div></div><div class="rank-row"><span class="rank">5</span><div><b>Xavier</b> <span class="tiny muted">mobile → kiv</span><div class="tiny muted">EV 3y €42,600 · P(accept) 56%</div></div></div>
+  </div>
+    <div class="mini-card">
+    <div class="eyebrow">Top 5 by hybrid expected value</div>
+    <div class="rank-row"><span class="rank">1</span><div><b>Víctor</b> <span class="tiny muted">accountant → kiv</span><div class="tiny muted">EV 3y €44,978 · P(accept) 35%</div></div></div><div class="rank-row"><span class="rank">2</span><div><b>Víctor</b> <span class="tiny muted">accountant → kiv</span><div class="tiny muted">EV 3y €44,978 · P(accept) 35%</div></div></div><div class="rank-row"><span class="rank">3</span><div><b>Rosario</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €40,322 · P(accept) 13%</div></div></div><div class="rank-row"><span class="rank">4</span><div><b>Rosario</b> <span class="tiny muted">ops → kiv</span><div class="tiny muted">EV 3y €40,246 · P(accept) 13%</div></div></div><div class="rank-row"><span class="rank">5</span><div><b>Xavier</b> <span class="tiny muted">mobile → kiv</span><div class="tiny muted">EV 3y €36,933 · P(accept) 50%</div></div></div>
+  </div>
+  </div>
+  <div class="callout good"><b>Verdict on models:</b> the hand-built utility model is already excellent because it encodes the real behavioural theory (real pay, roots, home tie, morale) and keeps calibration stable on small data. The trained logistic model gets close but cannot beat the generative formula on its own data; the hybrid is a sensible production pattern only if we later add hidden traits/biases that the formula doesn't model. Train on simulation only for calibration, not as a replacement for the documented economics.</div>
+</section>
+
+<section id="footprint">
+  <div class="eyebrow">07 · CFO footprint stress test (#279 in progress)</div>
+  <h2>What if the CFO actually acts on the new footprint review?</h2>
+  <p class="section-lede">A separate earlier experiment: same fixed save, 10 seeded futures, 18 months (Oct 2007 → Apr 2009), comparing the current system with two CFO policies that apply the new post-acquisition/periodic footprint suggestions from #279. Balanced only applies medium/low-risk suggestions; aggressive applies all, including high-risk relocation asks. Numbers below are final cash and planned actions across 10 futures.</p>
+  <div class="grid g2">
+    <div class="chart-card"><div class="chart-title">END CASH · 10 FUTURES · 18 MONTHS</div><svg viewBox="0 0 760 250" role="img" aria-label="CFO footprint experiment: end cash after 18 months across 10 futures" class="chart"><rect width="760" height="250" rx="14" fill="#0b1324" stroke="#ffffff12"/><line x1="68" x2="744" y1="206" y2="206" stroke="#ffffff18"/><text x="60" y="210" text-anchor="end" fill="#9fb0c9" font-size="11">€0.00M</text><line x1="68" x2="744" y1="160" y2="160" stroke="#ffffff18"/><text x="60" y="164" text-anchor="end" fill="#9fb0c9" font-size="11">€4.49M</text><line x1="68" x2="744" y1="114" y2="114" stroke="#ffffff18"/><text x="60" y="118" text-anchor="end" fill="#9fb0c9" font-size="11">€8.99M</text><line x1="68" x2="744" y1="68" y2="68" stroke="#ffffff18"/><text x="60" y="72" text-anchor="end" fill="#9fb0c9" font-size="11">€13.48M</text><line x1="68" x2="744" y1="22" y2="22" stroke="#ffffff18"/><text x="60" y="26" text-anchor="end" fill="#9fb0c9" font-size="11">€17.98M</text><rect x="95.03999999999999" y="73.93946302415324" width="53.08444444444444" height="132.06053697584676" rx="4" fill="#64748b"><title>p10: €12.90M</title></rect><rect x="152.12444444444444" y="68.49800055860209" width="53.08444444444444" height="137.5019994413979" rx="4" fill="#58c4dd"><title>median: €13.43M</title></rect><rect x="209.20888888888888" y="58.33621394400754" width="53.08444444444444" height="147.66378605599246" rx="4" fill="#a78bfa"><title>p90: €14.43M</title></rect><text x="180.66666666666669" y="234" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">Status quo</text><rect x="320.3733333333334" y="76.28049129108607" width="53.08444444444444" height="129.71950870891393" rx="4" fill="#64748b"><title>p10: €12.67M</title></rect><rect x="377.45777777777784" y="65.68318666936187" width="53.08444444444444" height="140.31681333063813" rx="4" fill="#8ce99a"><title>median: €13.71M</title></rect><rect x="434.5422222222223" y="63.06023282669071" width="53.08444444444444" height="142.9397671733093" rx="4" fill="#a78bfa"><title>p90: €13.97M</title></rect><text x="406.00000000000006" y="234" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">CFO balanced</text><rect x="545.7066666666667" y="65.1469590250702" width="53.08444444444444" height="140.8530409749298" rx="4" fill="#64748b"><title>p10: €13.76M</title></rect><rect x="602.7911111111111" y="57.09013687851194" width="53.08444444444444" height="148.90986312148806" rx="4" fill="#f5b942"><title>median: €14.55M</title></rect><rect x="659.8755555555556" y="35.62962962962965" width="53.08444444444444" height="170.37037037037035" rx="4" fill="#a78bfa"><title>p90: €16.65M</title></rect><text x="631.3333333333334" y="234" text-anchor="middle" fill="#dbe6f7" font-size="12" font-weight="600">CFO aggressive</text></svg></div>
+    <div class="card">
+      <div class="table-wrap"><table>
+        <thead><tr><th>Policy</th><th class="num">Median cash</th><th class="num">p10 – p90</th><th class="num">Monthly profit</th><th class="num">Asks/run</th><th class="num">Yes / no</th></tr></thead>
+        <tbody><tr>
+      <td><b>No change (status quo)</b></td>
+      <td class="num">€13.43M</td>
+      <td class="num">€12.90M – €14.43M</td>
+      <td class="num">€337k</td>
+      <td class="num">0.0</td>
+      <td class="num">0 / 0</td>
+    </tr><tr>
+      <td><b>CFO balanced suggestions</b></td>
+      <td class="num">€13.71M</td>
+      <td class="num">€12.67M – €13.97M</td>
+      <td class="num">€312k</td>
+      <td class="num">11.1</td>
+      <td class="num">58 / 53</td>
+    </tr><tr>
+      <td><b>CFO aggressive suggestions</b></td>
+      <td class="num">€14.55M</td>
+      <td class="num">€13.76M – €16.65M</td>
+      <td class="num">€387k</td>
+      <td class="num">62.1</td>
+      <td class="num">156 / 453</td>
+    </tr></tbody>
+      </table></div>
+      <p class="small muted" style="margin-bottom:0">What it means: the footprint lever is real but noisy. Aggressive asks produced the higher median (+€1.11M vs status quo) but also hundreds of rejected conversations and wider downside; balanced is close to status quo in this horizon because relocation permits delay salary savings. The honest CFO recommendation is to use balanced options only when they are clearly positive and let the CEO's growth plan carry the company.</p>
+    </div>
+  </div>
+</section>
+
+<section id="verdict">
+  <div class="eyebrow">08 · Verdict & next experiments</div>
+  <h2>Keep the engine; give the cabinet a personality layer</h2>
+  <div class="grid g2">
+    <div class="card">
+      <h3>What this experiment says</h3>
+      <ul class="small" style="padding-left:18px;color:#cbd8ef">
+        <li><b>Current engine wins on execution and median outcomes</b> (€16.66M, 40% plan score). Its heuristic is already utility AI with real strategic constraints; don't replace it wholesale.</li>
+        <li><b>Local bounded-rational ensemble</b> is more responsive to proposal urgency and fairer to all C-level seats (9 seats heard vs 9), but it over-picks low-feasibility goals, hurting reviews and median cash (€15.31M).</li>
+        <li><b>Gemini-inspired hybrid</b> lands closest to current median (€16.54M) with the highest upside p90 (€17.98M), using pet projects, loss aversion, sunk-cost, recency and satisficing. Its softmax temperature shifts with cash stress and CEO skill — the most "alive" behaviour, at the cost of some plan discipline.</li>
+        <li><b>Trained model vs utility AI:</b> utility wins on its own generative labels; a small logistic model is almost as good and is most useful as a hybrid calibrator if we add hidden traits or noisy preferences.</li>
+        <li><b>CFO footprint (#279):</b> useful, real, but smaller than product/subscription execution. Aggressive relocation can raise median cash but burns goodwill through many refusals; suggest, never silently act.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>How to productise safely</h3>
+      <ol class="small" style="padding-left:18px;color:#cbd8ef">
+        <li><b>Do not train an LLM from scratch.</b> Keep the deterministic, offline, translatable engine; use documented decision theory + simulation for “AI”.</li>
+        <li><b>Add a bounded-rational cabinet layer as an optional module:</b> response curves, seat utility weights, skill-scaled perception noise, softmax with stress-dependent temperature. Keep the existing proposal generator & goal metrics as the source of truth.</li>
+        <li><b>Test it with the good-CEO bot first</b> (<code>BOT=ceo</code> in the stability workflow) over 10-year seeds and compare plan score, outcome variance and morale/retention — not just cash.</li>
+        <li><b>Only add Gemini's heavier biases selectively</b> where they create stories: a stubborn CTO pet project, a risk-averse CFO, a recency-biased board after a bad quarter. Expose them in docs.ts and a small settings/personality surface.</li>
+        <li><b>If a trained component earns its place,</b> start with a tiny logistic calibrator like the one above; never let it choose unvalidated actions or replace cited formulas.</li>
+        <li><b>LLM bridge is a separate, opt-in later phase:</b> the multi-agent proposal (deterministic briefs → validated dispatcher → optional async Ollama/backend co-pilot, never required for saves/replay) is tracked in GitHub issue <b>#286</b>. It is doable, but should sit on top of this deterministic layer, not inside it.</li>
+      </ol>
+      <div class="pill-row" style="margin-top:10px"><span class="pill" style="border-color:#58c4dd66;color:#58c4dd">Current: keep</span><span class="pill" style="border-color:#f5b94266;color:#f5b942">Hybrid: prototype</span><span class="pill" style="border-color:#ff7ab666;color:#ff7ab6">Local ensemble: tune</span></div>
+    </div>
+  </div>
+  <div class="callout">A practical next test: run the same three selection algorithms inside <code>scripts/stability.ts BOT=ceo</code> on the existing long-run seeds, with the current engine as control. If one variant matches current plan scores while improving seat fairness or narrative variety, it is a candidate for a small optional module behind a save-compatible flag.</div>
+</section>
+
+</div></main>
+<footer><div class="wrap">
+  <b>Methodology & limits.</b> Generated locally from <code>stackforge-perlis-technologies-2007-10-fixed.json</code> (read-only) using Stackforge's real simulation engine. 24-month algorithm lab: 3 engines × 8 futures × 730 ticks. Each future perturbs the saved RNG seed; the algorithms differ only in OKR selection. The scorecard is a transparent heuristic, not a claim about real humans. The trained model uses 86 relocation candidates × 120-day paired rollouts; acceptance is the label because long-horizon cash is chaotic with small samples. Footprint test: 10 futures × 548 days from the same save. The original save file was not modified. No external network services were called; names are fictional in-game characters.
+  <div style="margin-top:8px" class="tiny">Discussion & follow-up: GitHub issue #286 · experimental lab module and raw runs are kept in the local workspace <code>reports/</code> folder.</div>
+</div></footer>
+</body></html>
