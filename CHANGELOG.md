@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.89.1](https://github.com/gbergara/stackforge/compare/v0.89.0...v0.89.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **offices:** reserve desks for pending permit moves (fixes [#281](https://github.com/gbergara/stackforge/issues/281)) ([e473e5c](https://github.com/gbergara/stackforge/commit/e473e5ca11fda4632b107148d6ab99eb82ff76cf))
+
 ## [0.89.0](https://github.com/gbergara/stackforge/compare/v0.88.0...v0.89.0) (2026-12-25)
 
 ### ✨ Features
