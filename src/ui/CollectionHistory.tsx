@@ -2,6 +2,7 @@
 import { fmt$, shortDate, type GameState } from "../engine";
 import type { CollectionEvent } from "../engine/types";
 import { collectionsActors, collectionsPolicy } from "../engine/collectionsPolicy";
+import { canChase } from "../engine/collections";
 import { tr, tx } from "../i18n";
 import { Pill } from "./kit";
 import { dispatch } from "./store";
@@ -241,6 +242,80 @@ export function CollectionsOverviewCard({ s, openInvoices }: { s: GameState; ope
           ))}
         </div>
       )}
+    </section>
+  );
+}
+
+/** [#271] Grouped per customer: every collection step, who did it, outcome and a direct next action. */
+export function CollectionHistoryByCustomer({ s }: { s: GameState }) {
+  const names = Object.keys(s.clients)
+    .filter((n) => (s.clients[n].dunning?.length ?? 0) > 0 || s.receivables.some((i) => i.client === n && s.day > i.due))
+    .sort((a, b) => {
+      const oa = s.receivables.filter((i) => i.client === a && s.day > i.due).reduce((x, i) => x + i.amt, 0),
+        ob = s.receivables.filter((i) => i.client === b && s.day > i.due).reduce((x, i) => x + i.amt, 0);
+      return ob - oa || a.localeCompare(b);
+    });
+  if (!names.length) return null;
+  return (
+    <section className="card stack" style={{ gap: 8 }} data-collection-history-by-customer="">
+      <div>
+        <h3 style={{ margin: 0 }}>{tr("Collection history by customer")}</h3>
+        <span className="small mute">
+          {tr("Reminders, formal demands, court claims and agency handoffs grouped by customer, with who did each step.")}
+        </span>
+      </div>
+      {names.map((name) => {
+        const c = s.clients[name],
+          events = c.dunning ?? [],
+          overdue = s.receivables.filter((i) => i.client === name && s.day > i.due).sort((a, b) => a.due - b.due),
+          amt = overdue.reduce((a, i) => a + i.amt, 0),
+          inv = overdue.find((i) => i.stage !== "court" && i.stage !== "agency");
+        return (
+          <details key={name} className="gitem" open={!!overdue.length}>
+            <summary className="row between" style={{ cursor: "pointer", gap: 8, flexWrap: "wrap" }}>
+              <span>
+                <b>{tx(name)}</b>{" "}
+                <span className="mute small">
+                  · {tr("{{n}} step{{v1}}", { n: events.length, v1: events.length === 1 ? "" : "s" })}
+                  {overdue.length ? ` · ${tr("{{n}} overdue · {{v0}}", { n: overdue.length, v0: fmt$(amt) })}` : ""}
+                </span>
+              </span>
+              {overdue.length > 0 && <Pill k="bad">{tr("Overdue")}</Pill>}
+            </summary>
+            <div className="stack" style={{ gap: 6, marginTop: 6 }}>
+              <CollectionTimeline s={s} events={events} limit={20} />
+              {inv && (
+                <div className="row" style={{ gap: 4, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="tiny mute">{tr("Next action for {{title}}:", { title: tx(inv.title) })}</span>
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={inv.reminded != null && s.day - inv.reminded < 14}
+                    onClick={() => dispatch({ t: "remindInvoice", id: inv.id })}
+                  >
+                    {tr("Remind")}
+                  </button>
+                  {(["letter", "court", "agency"] as const).map((st) => {
+                    const why = canChase(s, inv, st);
+                    return (
+                      <button
+                        key={st}
+                        type="button"
+                        className="btn sm"
+                        disabled={!!why}
+                        title={why || tr("Escalate this overdue invoice")}
+                        onClick={() => dispatch({ t: "chase", id: inv.id, stage: st })}
+                      >
+                        {st === "letter" ? tr("Burofax") : st === "court" ? tr("Court") : tr("Agency")}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </details>
+        );
+      })}
     </section>
   );
 }

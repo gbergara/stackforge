@@ -7200,5 +7200,11 @@
  "UX/UI design: designs features and interfaces (layout, flows, visual quality) and takes the Design tasks of products": "Diseño UX/UI: diseña funciones e interfaces (maquetación, flujos, calidad visual) y asume las tareas de Diseño de los productos",
  "Helps marketing when there is no design work (idle time)": "Ayuda a marketing cuando no hay trabajo de diseño (tiempo libre)",
  "Design work waits on a product, or its UX/UI holds ratings back": "Cuando el trabajo de diseño espera en un producto o su UX/UI frena las valoraciones",
- "Owns discovery and the product roadmap: decides what is worth building and in what order": "Lidera el descubrimiento y la hoja de ruta del producto: decide qué merece la pena construir y en qué orden"
+ "Owns discovery and the product roadmap: decides what is worth building and in what order": "Lidera el descubrimiento y la hoja de ruta del producto: decide qué merece la pena construir y en qué orden",
+ "Collection history by customer": "Historial de cobros por cliente",
+ "Reminders, formal demands, court claims and agency handoffs grouped by customer, with who did each step.": "Recordatorios, reclamaciones formales, demandas judiciales y cesiones a agencia agrupados por cliente, con quién hizo cada paso.",
+ "{{n}} step{{v1}}": "{{n}} paso{{v1}}",
+ "Overdue": "Vencida",
+ "Next action for {{title}}:": "Siguiente acción para {{title}}:",
+ "Escalate this overdue invoice": "Escalar esta factura vencida"
 }

@@ -31,7 +31,7 @@ import { expectPay } from "../../engine/forecast";
 import { myRevenue } from "../../engine/ranking";
 import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
 import { canChase, courtCost, courtName } from "../../engine/collections";
-import { CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
+import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
 import { collectionsPolicy } from "../../engine/collectionsPolicy";
 import { dispatch } from "../store";
 import { RelocReview } from "../RelocReview";
@@ -954,6 +954,7 @@ export function Invoices({ s }: { s: GameState }) {
           </tbody>
         </SortableTable>
       </div>
+      <CollectionHistoryByCustomer s={s} />
       <p className="dim tiny">
         {tr(
           "Escalate step by step: reminder, then a formal demand by burofax ({{v0}}), then after 30 days a {{v1}} or a collections agency (keeps 20%). Going to court or an agency ends the relationship. {{v2}} At-risk invoices are written off {{v3}} days after the due date (0 = never).",
