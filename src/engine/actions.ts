@@ -53,7 +53,7 @@ import { agentSearch, browseListings, deskNeed, officeCap, desksUsed } from "./o
 import { setBudget, setBudgetLine } from "./budget";
 import { endSublet, letOffice, listForRent } from "./offices";
 import { answerPoach } from "./poach";
-import { applyPayReview, applyRaises } from "./payreview";
+import { applyPayReview, applyRaises, giveRaise } from "./payreview";
 import { companyClosure } from "./vacation";
 import { relocate } from "./relocation";
 import { cityById } from "./data/offices";
@@ -1189,14 +1189,8 @@ function run(s: GameState, a: Action): string {
     case "promote":
       return promote(s, a.id, a.track, a.salary);
     case "raise": {
-      const p = person(s, a.id);
-      if (p && !p.founder) {
-        const w = p.salary;
-        p.salary = Math.round((p.salary * (1 + a.pct / 100)) / 50) * 50;
-        logCareer(s, p, "pay", `Raise of ${a.pct}%`, w);
-        p.morale = Math.min(100, p.morale + a.pct / 2);
-      }
-      return "";
+      const p = giveRaise(s, a.id, a.pct);
+      return p ? tr("New salary for {{name}}: {{v0}}/month", { name: p.name, v0: fmt$(p.salary) }) : "";
     }
     case "applyLoan":
       if (minorBlock(s, "loan")) return minorBlock(s, "loan");

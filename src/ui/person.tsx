@@ -42,6 +42,7 @@ import {
   titleOf,
 } from "../engine/people";
 import { dispatch } from "./store";
+import { RaiseButton } from "./RaiseButton";
 import { ToolOptions } from "./ToolOptions";
 import { techRank } from "../engine/data/roleTools";
 import { techLevel } from "../engine/work";
@@ -666,14 +667,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
         </span>
         <div className="row" style={{ gap: 4 }}>
           {[5, 10, 15].map((v) => (
-            <button
-              key={v}
-              className="btn sm"
-              title={tr("New salary {{v0}}/mo · morale up", { v0: fmt$(Math.round((p.salary * (1 + v / 100)) / 50) * 50) })}
-              onClick={() => dispatch({ t: "raise", id: p.id, pct: v })}
-            >
-              {tr("Raise {{v}}%", { v })}
-            </button>
+            <RaiseButton key={v} id={p.id} pct={v} salary={p.salary} label={tr("Raise {{v}}%", { v })} />
           ))}
         </div>
       </div>

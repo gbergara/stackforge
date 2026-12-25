@@ -17,7 +17,8 @@ import { MERIT, WAGE_COUNTRIES, bandOf, forecast, heat, hireCost, marketRole, me
 import { Chart, Pill, Tabs } from "../kit";
 import { Flag, openPerson } from "../face";
 import { dispatch } from "../store";
-import { suggestedBudget } from "../../engine/payreview";
+import { RaiseButton } from "../RaiseButton";
+import { raiseTarget, suggestedBudget } from "../../engine/payreview";
 
 const COL = [
   "var(--acc)",
@@ -252,13 +253,13 @@ function BandRow({ s, r }: { s: GameState; r: Row }) {
       </b>
       <span style={{ width: 130, textAlign: "right" }}>
         {r.p.salary < r.med && !r.p.notice ? (
-          <button
-            className="btn sm"
+          <RaiseButton
+            id={r.p.id}
+            pct={need}
+            salary={r.p.salary}
+            label={tr("To median +{{need}}%", { need })}
             title={tr("To the median: {{v0}}", { v0: fmt$(r.med) })}
-            onClick={() => dispatch({ t: "raise", id: r.p.id, pct: need })}
-          >
-            {tr("To median +{{need}}%", { need })}
-          </button>
+          />
         ) : r.p.notice ? (
           <Pill k="bad">{tr("Leaving")}</Pill>
         ) : (
@@ -641,7 +642,7 @@ function Planner({ s }: { s: GameState }) {
       </div>
     );
   const rows = plan.rows.map((r) => ({ ...r, pct: edit[r.p.id] ?? r.pct }));
-  const cost = rows.reduce((a, r) => a + (Math.round((r.p.salary * (1 + r.pct / 100)) / 50) * 50 - r.p.salary), 0);
+  const cost = rows.reduce((a, r) => a + raiseTarget(r.p.salary, r.pct) - r.p.salary, 0);
   const done = s.review?.y === year(s) && s.review.day != null ? s.review : null;
   const apply = () => {
     dispatch({ t: "applyRaises", rows: rows.map((r) => ({ id: r.p.id, pct: r.pct })), budget });
@@ -794,7 +795,7 @@ function Planner({ s }: { s: GameState }) {
           </thead>
           <tbody>
             {rows.map((r) => {
-              const ns = Math.round((r.p.salary * (1 + r.pct / 100)) / 50) * 50,
+              const ns = raiseTarget(r.p.salary, r.pct),
                 npc = percentileIn(ns, r.med, r.p.level);
               return (
                 <tr key={r.p.id}>

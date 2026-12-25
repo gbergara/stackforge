@@ -88,6 +88,7 @@ import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
 import { techRank } from "../../engine/data/roleTools";
 import { dispatch } from "../store";
+import { RaiseButton } from "../RaiseButton";
 
 export const targetName = (s: GameState, t: TargetRef) =>
   t.kind === "product"
@@ -312,9 +313,7 @@ function People({ s }: { s: GameState }) {
                         {tr("Make Team Lead")}
                       </button>
                     )}
-                    <button className="btn sm" onClick={() => dispatch({ t: "raise", id: p.id, pct: 10 })} title={tr("+10% salary")}>
-                      {tr("Raise 10%")}
-                    </button>
+                    <RaiseButton id={p.id} pct={10} salary={p.salary} label={tr("Raise 10%")} title={tr("+10% salary")} />
                     <button
                       className={"btn sm" + (armed === p.id ? " primary" : " ghost")}
                       onClick={() => {
@@ -2814,7 +2813,7 @@ function PeopleCare({ s }: { s: GameState }) {
             <div
               key={x.p.id}
               className="row between small"
-              style={{ gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", flexWrap: "nowrap" }}
+              style={{ gap: 10, padding: "8px 0", borderTop: "1px solid var(--line)", flexWrap: "wrap" }}
             >
               <div className="row" style={{ gap: 10, minWidth: 0 }}>
                 <Av p={x.p} />
@@ -2823,7 +2822,7 @@ function PeopleCare({ s }: { s: GameState }) {
                   <div className="tiny mute">{x.why.join(" · ") || tr("low morale")}</div>
                 </div>
               </div>
-              <div className="row" style={{ gap: 6, flex: "0 0 auto" }}>
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
                 <b
                   className="num"
                   style={{ color: lvl(x.risk), minWidth: 44, textAlign: "right" }}
@@ -2831,19 +2830,23 @@ function PeopleCare({ s }: { s: GameState }) {
                 >
                   {Math.round(x.risk * 100)}%
                 </b>
-                {x.fixes.map((f) => (
-                  <button
-                    key={f.l}
-                    className={"btn sm" + (f.open ? " ghost" : "")}
-                    onClick={() => {
-                      if ((f as { go?: boolean }).go) openDeep("company", { company: "perks" });
-                      else if (f.open) openPerson(x.p.id);
-                      else setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`);
-                    }}
-                  >
-                    {tx(f.l)}
-                  </button>
-                ))}
+                {x.fixes.map((f) =>
+                  f.act?.t === "raise" ? (
+                    <RaiseButton key={f.l} id={x.p.id} pct={f.act.pct} salary={x.p.salary} label={tx(f.l)} />
+                  ) : (
+                    <button
+                      key={f.l}
+                      className={"btn sm" + (f.open ? " ghost" : "")}
+                      onClick={() => {
+                        if ((f as { go?: boolean }).go) openDeep("company", { company: "perks" });
+                        else if (f.open) openPerson(x.p.id);
+                        else setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`);
+                      }}
+                    >
+                      {tx(f.l)}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           ))}
@@ -3005,15 +3008,19 @@ function TopPerformers({ s }: { s: GameState }) {
                     </span>
                   ))}
                 </div>
-                {x.fixes.map((f) => (
-                  <button
-                    key={f.l}
-                    className="btn sm"
-                    onClick={() => setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`)}
-                  >
-                    {tx(f.l)}
-                  </button>
-                ))}
+                {x.fixes.map((f) =>
+                  f.act?.t === "raise" ? (
+                    <RaiseButton key={f.l} id={x.p.id} pct={f.act.pct} salary={x.p.salary} label={tx(f.l)} />
+                  ) : (
+                    <button
+                      key={f.l}
+                      className="btn sm"
+                      onClick={() => setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`)}
+                    >
+                      {tx(f.l)}
+                    </button>
+                  ),
+                )}
               </div>
             </div>
           ))}

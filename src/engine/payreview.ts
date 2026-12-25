@@ -29,7 +29,7 @@ export function payReviewTick(s: GameState) {
   if (ppl.length < 2 || s.review?.y === year(s) || (s.review?.day != null && s.day - s.review.day < 300)) return;
   const b = suggestedBudget(s),
     plan = meritPlan(s, b),
-    cost = plan.rows.reduce((a, r) => a + Math.round((r.p.salary * (1 + r.pct / 100)) / 50) * 50 - r.p.salary, 0);
+    cost = plan.rows.reduce((a, r) => a + raiseTarget(r.p.salary, r.pct) - r.p.salary, 0);
   const under = ppl.filter((p) => percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5).length;
   s.review = { y: year(s), budget: b };
   const pl = s.delegate.payreview ? backOfficeLead(s, "people") : null;
@@ -120,11 +120,19 @@ export function applyPayReview(s: GameState, budget: number, raise: (id: string,
 }
 
 /** A raise, as from the person's card. */
+export function raiseTarget(salary: number, pct: number) {
+  if (!Number.isFinite(pct) || pct <= 0) return salary;
+  const increase = (salary * pct) / 100;
+  // Round small increases to euros so the usual €50 step does not swallow them.
+  return salary + (increase < 50 ? Math.max(1, Math.round(increase)) : Math.round(increase / 50) * 50);
+}
+
 export function giveRaise(s: GameState, id: string, pct: number) {
   const p = person(s, id);
-  if (!p || p.founder) return;
+  if (!p || p.founder || !Number.isFinite(pct) || pct <= 0) return;
   const w = p.salary;
-  p.salary = Math.round((p.salary * (1 + pct / 100)) / 50) * 50;
+  p.salary = raiseTarget(w, pct);
   logCareer(s, p, "pay", `Raise of ${pct}%`, w);
   p.morale = Math.min(100, p.morale + pct / 2);
+  return p;
 }
