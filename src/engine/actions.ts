@@ -441,6 +441,7 @@ export function act(s: GameState, a: Action): string {
 }
 /** what an action's movement is called on your statement, when it doesn't book its own line */
 const ACT_LABEL: Partial<Record<Action["t"], string>> = {
+  train: "Training",
   moveHome: "Moving home",
   moveIntoProp: "Moving home",
   buyCar: "Car purchase",
@@ -455,6 +456,8 @@ const ACT_LABEL: Partial<Record<Action["t"], string>> = {
 };
 function act0(s: GameState, a: Action): string {
   if (s.company || PERSONAL.has(a.t)) return run(s, a);
+  // Founder training charges savings directly. Staff training goes through the work budget.
+  if (a.t === "train" && person(s, a.id)?.founder) return run(s, a);
   const before = s.savings,
     n = s.ledger.length;
   s.cash += s.savings;
