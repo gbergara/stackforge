@@ -1,0 +1,62 @@
+<!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs header.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#products" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    state.feed = [{id:"review",day:state.day,type:"decision",mail:true,title:"Q4",text:"Quarterly all-hands",
+      choices:[{label:"Hold the all-hands",action:{t:"holdEvent",k:"allhands"}},{label:"Not this time",action:{t:"noop"}}]}];
+    state.company.name="A long software company name for narrow screens";
+    const snapshot=JSON.stringify(state);
+    for(const lang of ["en","es"]) for(const theme of ["light","dark"]){
+      sf.lang(lang);
+      d.documentElement.dataset.theme=theme;
+      sf.load(snapshot);
+      await wait(300);
+      for(const width of [1440,1280,1024,901,390,320]){
+        context=lang+" "+theme+" "+width;
+        game.width=width;
+        await wait();
+        const header=query(".top");
+        check(header.scrollWidth<=header.clientWidth+1,"overflow "+header.scrollWidth);
+        check(!query("#stats-button")&&!query(".hud-details"),"stats are inline, not behind a dialog");
+        const stats=[...d.querySelectorAll(".topstats > .tstat")].filter(el=>el.getBoundingClientRect().width>0);
+        check(stats.length>=(width>=1281?8:5),"visible stats "+stats.length);
+        if(width===1440){
+          const text=query(".topstats").innerText.toLowerCase();
+          const words=lang==="es"?["personal","empresa","mrr","autonomía","previsión","30 días","reputación"]:["personal","business","mrr","runway","forecast","30 days","reputation"];
+          for(const word of words) check(text.includes(word),"missing stats "+word);
+        }
+        for(const node of d.querySelectorAll(".topstats > .tstat, #save-menu,.hudbtns [aria-haspopup],.console .seg button")){
+          const box=node.getBoundingClientRect();
+          if(box.width===0&&box.height===0) continue;
+          check(box.left>=0 && box.right<=width+1 && box.width>0,"clipped "+node.innerText);
+        }
+      }
+      query("#save-menu").click();
+      await wait();
+      const menu=query(".modal[role=dialog]");
+      check(menu&&menu.querySelector("#exp"),"save and export");
+      menu.querySelector(".btn").click();
+      await wait();
+      check(!sf.S().feed[0].done && state.day===sf.S().day && state.cash===sf.S().cash,"save menu changed state");
+    }
+    query(".topstats button.tstat").click();
+    await wait(300);
+    const selected=query(".main [aria-selected=true]")?.textContent?.trim();
+    check(w.location.hash.startsWith("#finance")&&["Investors","Inversores"].includes(selected),"MRR shortcut "+w.location.hash+" "+selected);
+    sf.load(STATES.find(x=>!JSON.parse(x).company));
+    await wait();
+    check(query(".topstats > a")?.hash==="#life"&&!query(".topstats a[href=\"#finance\"]"),"freelancer balance");
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>

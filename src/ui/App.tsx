@@ -179,6 +179,7 @@ function Top({
   const h = clockHour(),
     d = dateOf(s);
   const net = mrr(s) - burn(s);
+  const due = fileBackupDue();
   const prev = s.hist.cash[Math.max(0, s.hist.cash.length - 31)] ?? s.cash;
   return (
     <header className="top">
@@ -304,8 +305,15 @@ function Top({
         <button className="iconbtn hide-sm" onClick={openPal} aria-label={t("Command palette")} title={t("Commands (⌘K)")}>
           <Icon name="search" size={16} />
         </button>
-        <button className="iconbtn hide-sm" onClick={openMenu} aria-label={t("Game menu")} title={t("Save, load, new game")}>
+        <button
+          type="button"
+          id="save-menu"
+          className={due ? "btn sm" : "btn sm ghost"}
+          onClick={openMenu}
+          title={t("Save, load, new game")}
+        >
           <Icon name="menu" size={17} />
+          {due ? tr("Back up") : tr("Save & menu")}
         </button>
       </div>
       <div className="console" title={t("Game time")}>
@@ -785,6 +793,7 @@ function Menu({ close }: { close: () => void }) {
             {t("Close")}
           </button>
         </div>
+        <FileReminder />
         <div className="row small" style={{ gap: 8 }}>
           <span className="mute">{t("Language")}</span>
           <LangPicker />
@@ -977,7 +986,6 @@ export function App() {
         </div>
       </nav>
       <main className="main" id="main">
-        <FileReminder />
         {body}
       </main>
       {drawer && (

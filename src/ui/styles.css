@@ -3629,6 +3629,88 @@ details.stmtmonth > summary > b {
   white-space: normal;
 }
 
+.top .brand > div:last-child {
+  min-width: 0;
+}
+.top .brand small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topstats {
+  gap: 12px;
+}
+.topstats > .tstat {
+  flex: 0 0 auto;
+}
+.topstats .tstat span {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.topstats .tstat b {
+  font-size: 14px;
+  white-space: nowrap;
+}
+@media (min-width: 901px) and (max-width: 1200px) {
+  .top {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+  .top .brand {
+    flex: 1;
+    min-width: 30px;
+  }
+  .topstats {
+    gap: 10px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1000px) {
+  .app {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .top {
+    flex-wrap: wrap;
+    height: auto;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .topstats {
+    order: 3;
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+}
+@media (max-width: 900px) {
+  .top .brand small {
+    display: none;
+  }
+  .top .brand {
+    min-width: 48px;
+  }
+  .topstats {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hudbtns {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 460px) {
+  .top .console {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    border-radius: 12px;
+    gap: 4px 8px;
+  }
+  .top .console .seg button {
+    padding-inline: 6px;
+  }
+}
+
 /* Product detail: aligned summary, predictable header and team coverage cards */
 .product-head .row.between {
   align-items: flex-start;
