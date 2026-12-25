@@ -9,6 +9,7 @@ import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, produc
 import { atRisk, legalCov } from "./employment";
 import { burn, mrr } from "./ledger";
 import { dateOf, fmt$, fmtN, feed } from "./core";
+import { maDeals, type MaRationale } from "./maHistory";
 import { logCareer, outputRate, phi } from "./people";
 import { eventCost } from "./events";
 import { CNAME, roleOf } from "./data/people";
@@ -40,6 +41,23 @@ export interface QReport {
   rounds: { l: string; inv: number; pre: number; by: string; day: number }[];
   /** offices taken, bought, given up or sold, and subsidiaries registered, in the quarter */
   places?: { what: "leased" | "bought" | "cowork" | "closed" | "sold" | "entity"; name: string; city?: string; cc?: string; day: number }[];
+  /** [#276] acquisitions, mergers, sales and closures in the quarter */
+  acquisitions?: {
+    key: string;
+    name: string;
+    cc?: string;
+    city?: string;
+    founded?: number;
+    what?: string;
+    price?: number;
+    heads?: number;
+    productIds: string[];
+    products: string[];
+    day: number;
+    kind: "bought" | "merged" | "sold" | "closed";
+    rationale?: MaRationale;
+    teamName?: string;
+  }[];
   rankStart?: number;
   rankEnd?: number;
   okrs?: { title: string; score: number }[];
@@ -154,6 +172,33 @@ export function quarterReport(s: GameState, q: string): QReport {
   }
   for (const e of s.entities ?? []) if (e.kind === "sub" && in_(e.ready)) places.push({ what: "entity", name: "", cc: e.cc, day: e.ready });
   places.sort((a, b) => a.day - b.day);
+  const acquisitions: NonNullable<QReport["acquisitions"]> = [];
+  for (const deal of maDeals(s)) {
+    const evs = deal.events.filter((e) => e.kind !== "footprint" && in_(e.day) && ["bought", "merged", "sold", "closed"].includes(e.kind));
+    if (!evs.length) continue;
+    const ev = evs.find((e) => e.kind === "merged") ?? evs.find((e) => e.kind === "bought") ?? evs[0],
+      productIds = deal.productIds,
+      products = deal.productNames.length
+        ? deal.productNames
+        : productIds.map((id) => s.products.find((p) => p.id === id)?.name).filter((x): x is string => !!x);
+    acquisitions.push({
+      key: deal.key,
+      name: deal.targetName || tr("Acquired company"),
+      cc: deal.targetCc,
+      city: deal.targetCity,
+      founded: deal.founded,
+      what: deal.what,
+      price: deal.price,
+      heads: ev.heads ?? (ev.employeeIds?.length || undefined),
+      productIds,
+      products,
+      day: ev.day,
+      kind: ev.kind as "bought" | "merged" | "sold" | "closed",
+      rationale: deal.rationale,
+      teamName: deal.teamName,
+    });
+  }
+  acquisitions.sort((a, b) => a.day - b.day);
   const okrQ = (s.exec?.hist ?? []).find((h) => h.q === q);
   const cur = live && s.exec?.q === q ? (s.exec.props ?? []).filter((o) => s.exec!.picked.includes(o.id)) : null;
   return {
@@ -184,6 +229,7 @@ export function quarterReport(s: GameState, q: string): QReport {
       biggest: big ? { client: big.client, pay: big.pay } : undefined,
     },
     places,
+    acquisitions,
     rounds: (s.rounds ?? []).filter((r) => in_(r.day)).map((r) => ({ l: r.l, inv: r.inv, pre: r.pre, by: r.by, day: r.day })),
     rankStart: rb?.[1],
     rankEnd: re?.[1],
@@ -201,6 +247,35 @@ export function quarterReport(s: GameState, q: string): QReport {
 export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] {
   const h: [number, string][] = [];
   const n = (v: number) => v.toLocaleString(numLoc());
+  for (const x of r.acquisitions ?? []) {
+    const company = _s.company?.name ?? "";
+    if (x.kind === "bought")
+      h.push([
+        96,
+        tr("🤝 We acquired {{name}}{{what}} for {{price}}: {{heads}} people and {{n}} product{{v1}} joined the group.", {
+          name: x.name,
+          what: x.what ? tr(" ({{v0}})", { v0: x.what }) : "",
+          price: fmt$(x.price ?? 0),
+          heads: x.heads ?? 0,
+          n: x.products.length,
+          v1: x.products.length === 1 ? "" : "s",
+        }),
+      ]);
+    else if (x.kind === "merged")
+      h.push([
+        96,
+        tr("🤝 {{name}}{{what}} merged into {{company}}: {{heads}} people and {{n}} product{{v1}} joined us.", {
+          name: x.name,
+          what: x.what ? tr(" ({{v0}})", { v0: x.what }) : "",
+          company: company || tr("the company"),
+          heads: x.heads ?? 0,
+          n: x.products.length,
+          v1: x.products.length === 1 ? "" : "s",
+        }),
+      ]);
+    else if (x.kind === "sold") h.push([70, tr("We sold {{name}} for {{price}}.", { name: x.name, price: fmt$(x.price ?? 0) })]);
+    else h.push([40, tr("{{name}} was wound up.", { name: x.name })]);
+  }
   for (const x of r.rounds)
     h.push([
       100,

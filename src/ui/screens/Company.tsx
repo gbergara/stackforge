@@ -4,6 +4,7 @@ import { formLabel } from "../../engine/incorporation";
 import { PlaceSearch } from "../PlaceSearch";
 import { SortableTable } from "../SortableTable";
 import { CompanyRecord, regionName } from "./Record";
+import { MaRecord } from "./MaRecord";
 import { Legal } from "./Legal";
 import { BankPicker } from "../banks";
 import { GestorPicker } from "../gestor";
@@ -682,8 +683,8 @@ const Step = ({ done, title, children }: { done: boolean; title: string; childre
   </div>
 );
 export function Company({ s, go }: Props) {
-  type CompanyTab = "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "allhands" | "employment" | "legal";
-  const ALL: CompanyTab[] = ["lead", "legal", "employment", "offices", "allhands", "gear", "perks", "subs", "paper", "record"];
+  type CompanyTab = "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "ma" | "allhands" | "employment" | "legal";
+  const ALL: CompanyTab[] = ["lead", "legal", "employment", "offices", "allhands", "gear", "perks", "subs", "ma", "paper", "record"];
   const [raw, setRaw] = useDeepTab<CompanyTab>("company", s.company ? "lead" : "paper");
   const tab = s.company ? (ALL.includes(raw) ? raw : "paper") : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
@@ -723,6 +724,7 @@ export function Company({ s, go }: Props) {
                 ["gear", tr("Equipment")],
                 ["perks", tr("Perks")],
                 ["subs", tr("Subsidiaries")],
+                ["ma", tr("Mergers & acquisitions")],
                 ["paper", tr("Paperwork")],
                 ["record", tr("Company record")],
               ]
@@ -738,6 +740,8 @@ export function Company({ s, go }: Props) {
         <Leadership s={s} />
       ) : tab === "subs" ? (
         <Subsidiaries s={s} buy />
+      ) : tab === "ma" ? (
+        <MaRecord s={s} />
       ) : tab === "legal" ? (
         <Legal s={s} />
       ) : tab === "employment" ? (

@@ -16,6 +16,7 @@ import { COLORS } from "./products";
 import { genApp, makePerson } from "./hiring";
 import { equipNewHire } from "./gear";
 import { rng, uid } from "./core";
+import { fnv } from "./rng";
 import { dateOf, feed, fmt$, year } from "./core";
 import { earn, spend } from "./ledger";
 import { Rng } from "./rng";
@@ -23,7 +24,7 @@ import { CITIES } from "./data/offices";
 import { psMultiple, myRevenue, fmtRev } from "./ranking";
 import { clamp } from "./models";
 import { footprintAfterAcquisition } from "./footprintReview";
-import { recordMaEvent } from "./maHistory";
+import { acquisitionRationale, recordMaEvent } from "./maHistory";
 import { dealItems, makeTargetProducts, productFromTarget, type TargetProduct } from "./dealProducts";
 
 export interface Deal {
@@ -45,6 +46,8 @@ export interface Deal {
   firm?: string;
   /** [#277] explicit target products with seller-claimed and verified figures */
   items?: TargetProduct[];
+  /** [#276] approximate founding day of the target company */
+  founded?: number;
 }
 export interface Sub {
   id: string;
@@ -64,6 +67,7 @@ export interface Sub {
   lean?: number;
   /** [#277] product records carried from the deal, preserved on merge */
   items?: TargetProduct[];
+  founded?: number;
 }
 
 const NICHE = [
@@ -173,6 +177,7 @@ export function dealsMonth(s: GameState) {
       expires: s.day + 45 + Math.floor(r.next() * 60),
     };
     deal.items = makeTargetProducts(s, deal);
+    deal.founded = s.day - 365 * (2 + (fnv(deal.id) % 12));
     w.deals.push(deal);
   }
   // a large ranked firm open to offers, when you could almost afford one
@@ -199,6 +204,7 @@ export function dealsMonth(s: GameState) {
       firm: small.id,
     };
     deal.items = makeTargetProducts(s, deal);
+    deal.founded = s.day - 365 * (14 + (fnv(deal.id) % 24));
     w.deals.push(deal);
   }
 }
@@ -237,6 +243,7 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
     earned: 0,
     city: d.city,
     items: dealItems(s, d),
+    founded: d.founded,
   });
   w.deals = w.deals!.filter((x) => x !== d);
   if (d.firm) {
@@ -269,18 +276,23 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
       },
     ),
   );
-  const sub = s.subs!.at(-1)!;
+  const sub = s.subs!.at(-1)!,
+    its = dealItems(s, d);
   recordMaEvent(s, {
     kind: "bought",
     targetId: sub.id,
     targetName: d.name,
     targetCc: d.cc,
     targetCity: d.city,
+    founded: d.founded,
     what: d.what,
     price: d.price,
     rev: d.rev,
     heads: d.heads,
     products: d.products,
+    productNames: its.map((t) => t.name),
+    productCount: its.length,
+    rationale: acquisitionRationale(s, d),
     subId: sub.id,
     status: "subsidiary",
   });
@@ -291,6 +303,22 @@ export function sellSub(s: GameState, id: string): string {
   if (!x) return "";
   const v = Math.round((worth(s, x.rev, x.g, x.margin) * 0.9) / 1000) * 1000; // a buyer's discount, no control premium for you
   earn(s, "Asset sales|" + x.name, v, "sold a subsidiary");
+  recordMaEvent(s, {
+    kind: "sold",
+    targetId: x.id,
+    targetName: x.name,
+    targetCc: x.cc,
+    targetCity: x.city,
+    founded: x.founded,
+    what: x.what,
+    price: v,
+    rev: x.rev,
+    heads: x.heads,
+    products: x.products,
+    productNames: x.items?.map((t) => t.name),
+    subId: x.id,
+    status: "sold",
+  });
   s.subs = s.subs!.filter((y) => y !== x);
   feed(s, "", feedMsg("You sold {{name}}", { name: x.name }), feedMsg("{{v0}} (you paid {{v1}}).", { v0: fmt$(v), v1: fmt$(x.paid) }));
   return "";
@@ -403,6 +431,8 @@ export function mergeSub(s: GameState, id: string): string {
   const made: string[] = [];
   for (const item of items) {
     const p = productFromTarget(s, item);
+    p.acqFrom = x.name;
+    p.acqDeal = x.id;
     made.push(p.id);
   }
   // the people: a typical mix, at their market pay, with the uncertainty of being acquired
@@ -477,6 +507,8 @@ export function mergeSub(s: GameState, id: string): string {
     p.office = o?.id;
     p.morale = 62;
     p.acquired = s.day;
+    p.acqFrom = x.name;
+    p.acqDeal = x.id;
     // [#81] a transfer of undertaking keeps their tenure (EU Directive 2001/23/EC; ET art. 44): no new probation
     p.hired = s.day - Math.round(rT.range(0.5, 6) * 365);
     p.internUntil = undefined;
@@ -506,13 +538,21 @@ export function mergeSub(s: GameState, id: string): string {
     targetName: x.name,
     targetCc: x.cc,
     targetCity: x.city,
+    founded: x.founded,
     what: x.what,
     price: x.paid,
     rev: x.rev,
     heads: x.heads,
     products: x.products,
-    subId: x.id,
+    productIds: made,
+    productNames: items.map((t) => t.name),
+    productCount: items.length,
+    employeeIds: people.map((p) => p.id),
+    teamId: team.id,
+    teamName: team.name,
     officeId: o?.id,
+    rationale: acquisitionRationale(s, { what: x.what, g: x.g, margin: x.margin, heads: x.heads, products: x.products, items }),
+    subId: x.id,
     status: "merged",
   });
   if (o) footprintAfterAcquisition(s, o.id, x.name);

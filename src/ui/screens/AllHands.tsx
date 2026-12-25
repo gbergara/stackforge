@@ -3,7 +3,7 @@ import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
 import { useState, type ReactNode } from "react";
-import { fmt$, fmtK, fmtN } from "../../engine";
+import { fmt$, fmtK, fmtN, year } from "../../engine";
 import { dispatch } from "../store";
 import {
   quarters,
@@ -21,8 +21,8 @@ import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } f
 import { shortDate } from "../../engine/core";
 import { CNAME } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
-import { Av, Pill, type Props } from "../kit";
-import { openPerson } from "../face";
+import { Av, Pill, openDeep, type Props } from "../kit";
+import { Flag, openPerson } from "../face";
 
 const delta = (a: number, b: number, money = false) => {
   if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
@@ -141,7 +141,9 @@ export function AllHands({ s }: Props) {
 
       {r.rounds.map((x) => (
         <section key={x.l} className="ahround">
-          <span className="ahroundic">🎉</span>
+          <span className="ahroundic" aria-hidden="true">
+            🎉
+          </span>
           <div className="stack" style={{ gap: 2 }}>
             <b>{tr("{{l}} closed: {{v1}} from {{by}}", { l: x.l, v1: fmt$(x.inv), by: x.by })}</b>
             <span className="small mute">
@@ -155,6 +157,99 @@ export function AllHands({ s }: Props) {
           </div>
         </section>
       ))}
+      {(r.acquisitions ?? [])
+        .filter((a) => a.kind === "bought" || a.kind === "merged")
+        .map((a) => {
+          const rationale =
+            a.rationale === "growth"
+              ? tr("Growth: its market is expanding fast.")
+              : a.rationale === "market"
+                ? tr("New market: a category you didn't cover.")
+                : a.rationale === "turnaround"
+                  ? tr("Turnaround: fix margins and costs.")
+                  : a.rationale === "products"
+                    ? tr("More products for your customers.")
+                    : tr("Expansion: more scale in your existing markets.");
+          const note =
+            s.exec?.strategy?.why ?? tr("A warm welcome to the new team: keep their products and customers first while they settle in.");
+          return (
+            <section key={a.key} className="ahhero ahacq" aria-label={tr("Acquisition celebration: {{name}}", { name: tx(a.name) })}>
+              <div className="row between" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+                <div className="row" style={{ gap: 12, alignItems: "center" }}>
+                  <span className="ahacqic" aria-hidden="true">
+                    🤝
+                  </span>
+                  <div>
+                    <div className="eyebrow">
+                      {a.kind === "merged"
+                        ? tr("Merged in · {{date}}", { date: shortDate(s, a.day) })
+                        : tr("Acquired · {{date}}", { date: shortDate(s, a.day) })}
+                    </div>
+                    <h2>
+                      {a.kind === "merged"
+                        ? tr("{{name}} is now part of {{company}}", { name: tx(a.name), company: s.company?.name ?? tr("the company") })
+                        : tr("Welcome, {{name}}!", { name: tx(a.name) })}
+                    </h2>
+                    <div className="small">
+                      {a.cc && (
+                        <>
+                          <Flag cc={a.cc} />{" "}
+                        </>
+                      )}
+                      {a.what && <b>{tx(a.what)}</b>}
+                      {a.city ? ` · ${tx(cityById(a.city)?.l ?? a.city)}` : ""}
+                      {a.cc ? ` · ${tx(CNAME[a.cc] ?? a.cc)}` : ""}
+                      {a.founded != null ? ` · ${tr("founded {{yr}}", { yr: year(s, a.founded) })}` : ""}
+                    </div>
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <Pill k="good">{tr("New team")}</Pill>
+                  <button type="button" className="btn sm" onClick={() => openDeep("company", { company: "ma" })}>
+                    {tr("See M&A record")}
+                  </button>
+                </div>
+              </div>
+              <div className="ahacqgrid">
+                <div>
+                  <span>{tr("Price")}</span>
+                  <b>{a.price != null ? fmt$(a.price) : "—"}</b>
+                </div>
+                <div>
+                  <span>{tr("Team")}</span>
+                  <b>
+                    {a.heads ?? 0} {tr("people")}
+                    {a.teamName ? ` · ${tx(a.teamName)}` : ""}
+                  </b>
+                </div>
+                <div>
+                  <span>{tr("Products joined")}</span>
+                  <b>{a.products.length ? a.products.map((x) => tx(x)).join(", ") : "—"}</b>
+                </div>
+                <div>
+                  <span>{tr("Strategic rationale")}</span>
+                  <b>{rationale}</b>
+                </div>
+              </div>
+              <div className="small">
+                <b>{tr("Leadership note:")}</b> {tx(note)}
+              </div>
+              <div className="tiny mute">
+                {tr(
+                  "Before → after this quarter: {{peopleBefore}} → {{people}} people · {{mrrBefore}} → {{mrr}} MRR/mo · {{usersBefore}} → {{users}} users",
+                  {
+                    peopleBefore: r.headsStart,
+                    people: r.headsEnd,
+                    mrrBefore: fmtK(r.mrrStart),
+                    mrr: fmtK(r.mrrEnd),
+                    usersBefore: fmtN(r.usersStart),
+                    users: fmtN(r.users),
+                  },
+                )}
+              </div>
+            </section>
+          );
+        })}
       <div className="ahkpis">
         <Big
           l={tr("Revenue")}

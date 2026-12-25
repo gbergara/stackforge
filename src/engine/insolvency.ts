@@ -1,5 +1,6 @@
 import { dropRefs } from "./people";
 import { feedMsg } from "../i18n/messages";
+import { recordMaEvent } from "./maHistory";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M120] Running out of money. Business cash below zero at a month's close means that month's wages went out late
@@ -168,6 +169,22 @@ export function windUp(s: GameState): string {
   s.assets = [];
   s.kit = {};
   s.perks = [];
+  for (const x of s.subs ?? [])
+    recordMaEvent(s, {
+      kind: "closed",
+      targetId: x.id,
+      targetName: x.name,
+      targetCc: x.cc,
+      targetCity: x.city,
+      founded: x.founded,
+      what: x.what,
+      price: 0,
+      rev: x.rev,
+      heads: x.heads,
+      products: x.products,
+      subId: x.id,
+      status: "closed",
+    });
   s.subs = [];
   s.budget = undefined;
   s.exec = undefined;

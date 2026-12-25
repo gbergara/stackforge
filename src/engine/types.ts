@@ -187,6 +187,9 @@ export interface Person {
   lead: number;
   lastAsk?: number /** [M118] day they joined through an acquisition */;
   acquired?: number;
+  /** [#276] the company they came from and its M&A deal key */
+  acqFrom?: string;
+  acqDeal?: string;
   /** [#81] you reviewed them after the acquisition and kept them */
   acqKept?: boolean;
   /** the salary they asked for after turning down a promotion offer */
@@ -311,6 +314,9 @@ export interface Product {
   launchReadyNotice?: string;
   launchDay?: number /** [M118] day it came with an acquisition */;
   acquired?: number;
+  /** [#276] source company and deal key when the product came with an acquisition/merger */
+  acqFrom?: string;
+  acqDeal?: string;
   ver: [number, number, number];
   features: Feature[];
   /** [#33] the one industry it's built for (business products only); none = every industry */

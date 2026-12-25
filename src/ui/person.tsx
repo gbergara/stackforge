@@ -60,6 +60,7 @@ import { deskNeed, roomIn } from "../engine/offices";
 import { moveNeed, permitFor, permitLine } from "../engine/permits";
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
 import { marketRole } from "../engine/wages";
+import { acquisitionSource } from "../engine/maHistory";
 
 const tenure = (days: number) => {
   const y = Math.floor(days / 365),
@@ -151,7 +152,7 @@ const HOW: Record<string, string> = perLang(() => ({
   "contract ended": tr("Contract ended"),
 }));
 /** A former employee's record, as it was on their last day: read-only. */
-function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
+export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
   const p = e.snap;
   const yrs = e.days / 365;
   return (
@@ -179,6 +180,7 @@ function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
           </div>
         </div>
       </div>
+      {p && <AcquisitionNote s={s} p={p} />}
       {e.back ? (
         <div className="alert tip">
           <div>
@@ -262,6 +264,26 @@ function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
           {tr("They left before the game kept full records of former employees: only the summary above is known.")}
         </p>
       )}
+    </div>
+  );
+}
+
+/** [#276] Where an employee joined through an acquisition or merger, on their card and career. */
+function AcquisitionNote({ s, p }: { s: GameState; p: Person }) {
+  const a = acquisitionSource(s, p);
+  if (!a) return null;
+  const text = a.name
+    ? tr("Joined your company as part of the {{target}} acquisition", { target: tx(a.name) })
+    : tr("Joined your company through an acquisition");
+  return (
+    <div className="alert tip small">
+      <div />
+      <div>
+        <b>{text}</b>{" "}
+        <span className="mute">
+          · {shortDate(s, a.day)} {year(s, a.day)}
+        </span>
+      </div>
     </div>
   );
 }
@@ -353,6 +375,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
           </div>
         </div>
       </div>
+      <AcquisitionNote s={s} p={p} />
       {!p.founder && <Manage s={s} p={p} />}
       {p.founder && <MyWork s={s} p={p} />}
       {p.founder &&
@@ -1117,6 +1140,25 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
             </span>
           </div>
         )}
+        {(() => {
+          const acq = acquisitionSource(s, p);
+          if (!acq) return null;
+          return (
+            <div className="row small" style={{ gap: 8, alignItems: "baseline" }}>
+              <span className="num dim" style={{ width: 92, flex: "none" }}>
+                {shortDate(s, acq.day)} {year(s, acq.day)}
+              </span>
+              <span className="good" style={{ width: 14, flex: "none" }}>
+                ◆
+              </span>
+              <span style={{ flex: 1 }}>
+                {acq.name
+                  ? tr("Joined your company as part of the {{target}} acquisition", { target: tx(acq.name) })
+                  : tr("Joined your company through an acquisition")}
+              </span>
+            </div>
+          );
+        })()}
         {rows.length > 8 && (
           <button className="btn sm ghost" onClick={() => setAll(!all)}>
             {all ? tr("Show less") : tr("Show all {{length}}", { length: rows.length })}
