@@ -10,7 +10,8 @@ import { burn, mrr } from "./ledger";
 import { dateOf, fmt$, fmtN, feed } from "./core";
 import { logCareer, outputRate, phi } from "./people";
 import { eventCost } from "./events";
-import { roleOf } from "./data/people";
+import { CNAME, roleOf } from "./data/people";
+import { cityById } from "./data/offices";
 import { preTax } from "./ledger";
 
 export interface QReport {
@@ -36,6 +37,8 @@ export interface QReport {
   shipped: { product: string; feature: string; day: number }[];
   gigs: { n: number; pay: number; late: number; biggest?: { client: string; pay: number } };
   rounds: { l: string; inv: number; pre: number; by: string; day: number }[];
+  /** offices taken, bought, given up or sold, and subsidiaries registered, in the quarter */
+  places?: { what: "leased" | "bought" | "cowork" | "closed" | "sold" | "entity"; name: string; city?: string; cc?: string; day: number }[];
   rankStart?: number;
   rankEnd?: number;
   okrs?: { title: string; score: number }[];
@@ -131,6 +134,25 @@ export function quarterReport(s: GameState, q: string): QReport {
   const rh = s.world?.rankHist ?? [],
     rb = rh.filter(([d]) => d <= from).pop() ?? rh.find(([d]) => d >= from),
     re = rh.filter(([d]) => d <= to).pop();
+  // offices and subsidiaries: from the property history and the legal entities
+  const places: NonNullable<QReport["places"]> = [];
+  for (const h of Object.values(s.propHist ?? {})) {
+    if (h.kind !== "office" && h.kind !== "cowork") continue;
+    const name = h.name.split(",")[0],
+      first = h.ev[0],
+      last = h.ev[h.ev.length - 1];
+    if (first && in_(first.d))
+      places.push({
+        what: h.kind === "cowork" ? "cowork" : first.t.startsWith("Bought") ? "bought" : "leased",
+        name,
+        city: h.city,
+        day: first.d,
+      });
+    if (h.closed != null && in_(h.closed))
+      places.push({ what: last?.t.startsWith("Sold") ? "sold" : "closed", name, city: h.city, day: h.closed });
+  }
+  for (const e of s.entities ?? []) if (e.kind === "sub" && in_(e.ready)) places.push({ what: "entity", name: "", cc: e.cc, day: e.ready });
+  places.sort((a, b) => a.day - b.day);
   const okrQ = (s.exec?.hist ?? []).find((h) => h.q === q);
   const cur = live && s.exec?.q === q ? (s.exec.props ?? []).filter((o) => s.exec!.picked.includes(o.id)) : null;
   return {
@@ -160,6 +182,7 @@ export function quarterReport(s: GameState, q: string): QReport {
       late: gh.filter((g) => g.late).length,
       biggest: big ? { client: big.client, pay: big.pay } : undefined,
     },
+    places,
     rounds: (s.rounds ?? []).filter((r) => in_(r.day)).map((r) => ({ l: r.l, inv: r.inv, pre: r.pre, by: r.by, day: r.day })),
     rankStart: rb?.[1],
     rankEnd: re?.[1],
@@ -173,41 +196,82 @@ export function quarterReport(s: GameState, q: string): QReport {
   };
 }
 
-/** The quarter's headlines, most important first. */
+/** The quarter's headlines, most important first (whole sentences, translated). */
 export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] {
   const h: [number, string][] = [];
+  const n = (v: number) => v.toLocaleString(numLoc());
   for (const x of r.rounds)
     h.push([
       100,
-      `🎉 Raised ${fmt$(x.inv)} in the ${x.l} from ${x.by}, at ${fmt$(x.pre)} pre-money (${Math.round((x.inv / (x.pre + x.inv)) * 100)}% of the company).`,
+      tr("🎉 Raised {{inv}} in the {{round}} from {{by}}, at {{pre}} pre-money ({{pct}}% of the company).", {
+        inv: fmt$(x.inv),
+        round: tr(x.l),
+        by: x.by,
+        pre: fmt$(x.pre),
+        pct: Math.round((x.inv / (x.pre + x.inv)) * 100),
+      }),
     ]);
-  for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, `${x.name} launched.`]);
-  for (const x of r.launches.filter((l) => l.what === "acquired")) h.push([85, `${x.name} joined us through an acquisition.`]);
+  for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, tr("{{name}} launched.", { name: x.name })]);
+  for (const x of r.launches.filter((l) => l.what === "acquired"))
+    h.push([85, tr("{{name}} joined us through an acquisition.", { name: x.name })]);
+  // [#222] where we work: offices bought or taken, subsidiaries registered, offices given up
+  for (const x of r.places ?? []) {
+    const city = x.city ? tr(cityById(x.city).l) : "";
+    if (x.what === "entity")
+      h.push([
+        82,
+        tr("We registered a subsidiary in {{country}}: we can employ people there ourselves.", { country: tr(CNAME[x.cc!] ?? x.cc!) }),
+      ]);
+    else if (x.what === "bought") h.push([78, tr("We bought an office: {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "leased") h.push([72, tr("We moved into a new office: {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "cowork") h.push([45, tr("We took coworking desks at {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "sold") h.push([42, tr("We sold our office {{name}}, in {{city}}.", { name: x.name, city })]);
+    else h.push([25, tr("We gave up {{name}}, in {{city}}.", { name: x.name, city })]);
+  }
   if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart)
-    h.push([
-      80,
-      `Up ${(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places in the world ranking, to #${r.rankEnd.toLocaleString(numLoc())}.`,
-    ]);
+    h.push([80, tr("Up {{n}} places in the world ranking, to #{{rank}}.", { n: n(r.rankStart - r.rankEnd), rank: n(r.rankEnd) })]);
   if (r.mrrStart > 0 && r.mrrEnd > r.mrrStart * 1.1)
-    h.push([75, `Recurring revenue grew ${Math.round((r.mrrEnd / r.mrrStart - 1) * 100)}%, to ${fmt$(r.mrrEnd)} a month.`]);
-  if (prev && prev.profit < 0 && r.profit > 0) h.push([70, "Back in profit."]);
-  if (r.headsEnd - r.headsStart >= 3) h.push([60, `The team grew from ${r.headsStart} to ${r.headsEnd} people.`]);
+    h.push([
+      75,
+      tr("Recurring revenue grew {{pct}}%, to {{mrr}} a month.", {
+        pct: Math.round((r.mrrEnd / r.mrrStart - 1) * 100),
+        mrr: fmt$(r.mrrEnd),
+      }),
+    ]);
+  if (prev && prev.profit < 0 && r.profit > 0) h.push([70, tr("Back in profit.")]);
+  if (r.headsEnd - r.headsStart >= 3) h.push([60, tr("The team grew from {{a}} to {{b}} people.", { a: r.headsStart, b: r.headsEnd })]);
   if (r.shipped.length)
     h.push([
       50,
-      `${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${r.shipped.length <= 3 ? `: ${r.shipped.map((f) => `${f.feature} (${f.product})`).join(", ")}` : ""}.`,
+      r.shipped.length === 1
+        ? tr("1 feature shipped: {{list}}.", { list: `${r.shipped[0].feature} (${r.shipped[0].product})` })
+        : r.shipped.length <= 3
+          ? tr("{{n}} features shipped: {{list}}.", {
+              n: r.shipped.length,
+              list: r.shipped.map((f) => `${f.feature} (${f.product})`).join(", "),
+            })
+          : tr("{{n}} features shipped.", { n: r.shipped.length }),
     ]);
   if (r.gigs.n)
     h.push([
       40,
-      `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.biggest && r.gigs.n > 1 ? `; the biggest for ${r.gigs.biggest.client}` : ""}.`,
+      r.gigs.n === 1
+        ? tr("1 client job delivered for {{pay}}.", { pay: fmt$(r.gigs.pay) })
+        : r.gigs.biggest
+          ? tr("{{n}} client jobs delivered for {{pay}}; the biggest for {{client}}.", {
+              n: r.gigs.n,
+              pay: fmt$(r.gigs.pay),
+              client: r.gigs.biggest.client,
+            })
+          : tr("{{n}} client jobs delivered for {{pay}}.", { n: r.gigs.n, pay: fmt$(r.gigs.pay) }),
     ]);
-  if (r.promos.length) h.push([35, `${r.promos.length} promotion${r.promos.length === 1 ? "" : "s"}.`]);
-  if (r.okrAvg != null) h.push([30, `The executive team delivered ${Math.round(r.okrAvg * 100)}% of the quarter's plan.`]);
+  if (r.promos.length) h.push([35, r.promos.length === 1 ? tr("1 promotion.") : tr("{{n}} promotions.", { n: r.promos.length })]);
+  if (r.okrAvg != null)
+    h.push([30, tr("The executive team delivered {{pct}}% of the quarter's plan.", { pct: Math.round(r.okrAvg * 100) })]);
   if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart)
-    h.push([20, `Down ${(r.rankEnd - r.rankStart).toLocaleString(numLoc())} places in the world ranking.`]);
+    h.push([20, tr("Down {{n}} places in the world ranking.", { n: n(r.rankEnd - r.rankStart) })]);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
-  if (quits >= 3) h.push([15, `${quits} people quit or were hired away.`]);
+  if (quits >= 3) h.push([15, tr("{{n}} people quit or were hired away.", { n: quits })]);
   return h.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 }
 

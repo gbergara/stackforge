@@ -19,6 +19,8 @@ import {
 } from "../../engine/allhands";
 import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } from "../../engine/events";
 import { shortDate } from "../../engine/core";
+import { CNAME } from "../../engine/data/people";
+import { cityById } from "../../engine/data/offices";
 import { Av, Pill, type Props } from "../kit";
 import { openPerson } from "../face";
 
@@ -266,12 +268,12 @@ export function AllHands({ s }: Props) {
                     <>
                       <b>{tx(l.name)}</b>{" "}
                       {l.what === "launched"
-                        ? "launched"
+                        ? tr("launched")
                         : l.what === "beta"
                           ? tr("opened its beta")
                           : l.what === "acquired"
                             ? tr("came with an acquisition")
-                            : "started"}
+                            : tr("started")}
                     </>
                   ),
                   k: l.what === "launched" ? "good" : "acc",
@@ -303,6 +305,38 @@ export function AllHands({ s }: Props) {
             </ul>
           ) : (
             <span className="mute">{tr("No launches or shipped features.")}</span>
+          )}
+          {/* [#222] where we work: offices and subsidiaries this quarter */}
+          {(r.places ?? []).length > 0 && (
+            <>
+              <h3>{tr("Where we work")}</h3>
+              <ul className="ahtl">
+                {(r.places ?? [])
+                  .slice()
+                  .reverse()
+                  .map((x, i) => {
+                    const city = x.city ? tx(cityById(x.city).l) : "";
+                    return (
+                      <li key={i} className={x.what === "closed" || x.what === "sold" ? "" : "good"}>
+                        <small>{shortDate(s, x.day)}</small>
+                        <span>
+                          {x.what === "entity"
+                            ? tr("Subsidiary registered in {{country}}", { country: tx(CNAME[x.cc!] ?? x.cc!) })
+                            : x.what === "bought"
+                              ? tr("Bought {{name}}, {{city}}", { name: x.name, city })
+                              : x.what === "leased"
+                                ? tr("Leased {{name}}, {{city}}", { name: x.name, city })
+                                : x.what === "cowork"
+                                  ? tr("Coworking desks at {{name}}, {{city}}", { name: x.name, city })
+                                  : x.what === "sold"
+                                    ? tr("Sold {{name}}, {{city}}", { name: x.name, city })
+                                    : tr("Gave up {{name}}, {{city}}", { name: x.name, city })}
+                        </span>
+                      </li>
+                    );
+                  })}
+              </ul>
+            </>
           )}
         </section>
         <section className="card stack">
