@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.79.0](https://github.com/gbergara/stackforge/compare/v0.78.2...v0.79.0) (2026-12-25)
+
+### ✨ Features
+
+* **ui:** review decisions without losing loan terms and simplify product navigation (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([6ec3058](https://github.com/gbergara/stackforge/commit/6ec3058bf3ab47a234dd0b92e623fbc834dd7df8))
+
 ## [0.78.2](https://github.com/gbergara/stackforge/compare/v0.78.1...v0.78.2) (2026-12-25)
 
 ### 🐛 Fixes
