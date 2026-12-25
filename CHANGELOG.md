@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.6](https://github.com/gbergara/stackforge/compare/v0.73.5...v0.73.6) (2026-12-25)
+
+### 🐛 Fixes
+
+* **clients:** with fixed percentages, the share you give client work carries over to each new client instead of resetting to 50/50 (fixes [#220](https://github.com/gbergara/stackforge/issues/220)) ([dc4effb](https://github.com/gbergara/stackforge/commit/dc4effba324a0ce944b2eb63987a6edb3a98c8ba))
+
 ## [0.73.5](https://github.com/gbergara/stackforge/compare/v0.73.4...v0.73.5) (2026-12-25)
 
 ### 🐛 Fixes
