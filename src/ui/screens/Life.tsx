@@ -747,9 +747,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           </span>
         </div>
       </div>
-      {p.osmId && (
-        <OsmMap city={p.city ?? HOME_CITY} seed={`${p.type}:${p.area}:${p.m2 ?? ""}`} area={p.area} kind="home" osmId={p.osmId} compact />
-      )}
+      <OsmMap city={p.city ?? HOME_CITY} seed={`${p.type}:${p.area}:${p.m2 ?? ""}`} area={p.area} kind="home" osmId={p.osmId} compact />
       <Equity value={p.value} owed={p.loan?.bal ?? 0} paid={p.paid} />
       <div className="lfbox stack" style={{ gap: 3 }}>
         <div className="row between small">
@@ -1128,9 +1126,7 @@ export function Market({ s }: { s: GameState }) {
                   />
                 );
               })()}
-              {l.osmId && (
-                <OsmMap city={l.city} seed={`${l.type}:${l.area}:${l.m2}:${l.cond}`} area={l.area} kind="home" osmId={l.osmId} compact />
-              )}
+              <OsmMap city={l.city} seed={`${l.type}:${l.area}:${l.m2}:${l.cond}`} area={l.area} kind="home" osmId={l.osmId} compact />
               {m && inv ? (
                 <div className="lfbox stack" style={{ gap: 3 }}>
                   <div className="row between">

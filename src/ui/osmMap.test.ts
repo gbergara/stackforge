@@ -10,6 +10,7 @@ import { makeHomeListing } from "../engine/homes";
 import { deserialize, serialize } from "../engine";
 import { setLang } from "../i18n";
 import { OsmMap } from "./OsmMap";
+import { Market } from "./screens/Life";
 
 const mem = new Map<string, string>();
 const store = {
@@ -98,5 +99,26 @@ describe("[#270] OSM buildings and offline maps", () => {
     const es = renderToStaticMarkup(createElement(OsmMap, { city: "bcn", seed: "x", kind: "office" }));
     expect(es).toContain("Mapa de");
     expect(es).toContain("Abrir mapa en OpenStreetMap");
+  });
+
+  it("shows a map for old-save market listings that have no osmId", () => {
+    const s = setup(271);
+    s.homeMarket = [
+      {
+        id: "old-listing",
+        type: "flat",
+        city: "bcn",
+        area: "Eixample",
+        m2: 75,
+        cond: 70,
+        f: 1,
+        fr: 1,
+        sale: true,
+        expires: s.day + 30,
+      },
+    ];
+    const html = renderToStaticMarkup(createElement(Market, { s }));
+    expect(html).toContain("data-osm-map");
+    expect(html).toContain("tile.openstreetmap.org/18/");
   });
 });
