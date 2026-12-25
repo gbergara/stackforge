@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.95.0](https://github.com/gbergara/stackforge/compare/v0.94.0...v0.95.0) (2026-12-25)
+
+### ✨ Features
+
+* **acquisitions:** make acquisitions a headline in all-hands with permanent M&A record ([edd289d](https://github.com/gbergara/stackforge/commit/edd289da8c5f88af178fc0a9d87aa253b63b599e)), closes [#276](https://github.com/gbergara/stackforge/issues/276)
+
+### 🐛 Fixes
+
+* **advisory:** disable relocation and footprint advice behind feature flags ([449b3d5](https://github.com/gbergara/stackforge/commit/449b3d5f7da06de32b5834298ff6215b88452fea)), closes [#280](https://github.com/gbergara/stackforge/issues/280) [#279](https://github.com/gbergara/stackforge/issues/279)
+
 ## [0.94.0](https://github.com/gbergara/stackforge/compare/v0.93.0...v0.94.0) (2026-12-25)
 
 ### ✨ Features
