@@ -51,6 +51,7 @@ import { demand } from "../../engine/macro";
 import { extensionP, flexKnown, flexLabel, typeFlex } from "../../engine/extensions";
 import { dispatch } from "../store";
 import { ClientPolicyCard } from "../ClientPolicy";
+import { TeamPicker } from "../TeamPicker";
 
 function Traits({ s, name }: { s: GameState; name: string }) {
   if (!knowsClient(s, name))
@@ -122,14 +123,7 @@ function AssignBox({ s, c }: { s: GameState; c: import("../../engine").Contract 
   return (
     <div className="row" style={{ marginTop: 10, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
       <span className="warn small">{tr("Nobody is working on this.")}</span>
-      <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>
-        {s.teams.map((t) => (
-          <option key={t.id} value={t.id}>
-            {teamLabel(t)}
-            {t.members.includes(me.id) ? tr(" (you)") : ""}
-          </option>
-        ))}
-      </select>
+      <TeamPicker s={s} label={tr("Team")} value={team} onChange={setTeam} allowNone={false} style={{ width: 220 }} />
       {busy && !!s.teams.find((t) => t.id === team)?.manual && (
         <label className="row small" style={{ gap: 6 }}>
           <span className="mute">{tr("Time")}</span>
@@ -701,13 +695,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
       })()}
       <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
         {eligible.length > 1 && (
-          <select aria-label={tr("Team")} value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>
-            {eligible.map((t) => (
-              <option key={t.id} value={t.id}>
-                {teamLabel(t)}
-              </option>
-            ))}
-          </select>
+          <TeamPicker s={s} label={tr("Team")} value={team} onChange={setTeam} teams={eligible} allowNone={false} style={{ width: 220 }} />
         )}
         {busy && (
           <label className="row small" style={{ gap: 6 }}>

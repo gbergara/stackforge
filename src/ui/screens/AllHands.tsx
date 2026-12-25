@@ -1,4 +1,3 @@
-import { teamLabel } from "../../engine/teamNames";
 import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
@@ -23,6 +22,7 @@ import { CNAME } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
 import { Av, Pill, openDeep, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
+import { TeamPicker } from "../TeamPicker";
 
 const delta = (a: number, b: number, money = false) => {
   if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
@@ -662,15 +662,7 @@ export function AllHands({ s }: Props) {
                   <Pill k="acc">+{e.lift}</Pill>
                 </div>
                 <span className="small mute">{tx(e.what)}</span>
-                {e.team && (
-                  <select value={team} onChange={(x) => setTeam(x.target.value)} aria-label={tr("Team")}>
-                    {s.teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {teamLabel(t)} ({t.members.length})
-                      </option>
-                    ))}
-                  </select>
-                )}
+                {e.team && <TeamPicker s={s} label={tr("Team")} value={team} onChange={setTeam} allowNone={false} />}
                 <div className="row between">
                   <span className="small">{tr("{{n}} people · {{v1}}", { n: c.n, v1: fmt$(c.cost) })}</span>
                   <button

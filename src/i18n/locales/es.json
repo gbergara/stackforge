@@ -7206,5 +7206,9 @@
  "{{n}} step{{v1}}": "{{n}} paso{{v1}}",
  "Overdue": "Vencida",
  "Next action for {{title}}:": "Siguiente acción para {{title}}:",
- "Escalate this overdue invoice": "Escalar esta factura vencida"
+ "Escalate this overdue invoice": "Escalar esta factura vencida",
+ "No matches": "Sin coincidencias",
+ "Current team": "Equipo actual",
+ "Other teams": "Otros equipos",
+ "from {{team}}": "de {{team}}"
 }

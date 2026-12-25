@@ -4016,3 +4016,106 @@ details.stmtmonth > summary > b {
     white-space: normal;
   }
 }
+/* [#273] searchable grouped combobox */
+.cb {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+  min-width: 0;
+}
+.cb input {
+  width: 100%;
+  padding-right: 26px;
+}
+.cb-clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 5px;
+  cursor: pointer;
+}
+.cb-list {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 9px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  padding: 4px;
+}
+.cb-group + .cb-group {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  padding-top: 4px;
+}
+.cb-group-label {
+  font-size: 11px;
+  color: var(--mute);
+  padding: 3px 6px;
+  font-weight: 600;
+}
+.cb-opt {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.cb-opt.active,
+.cb-opt:hover {
+  background: var(--panel2);
+}
+.cb-opt.sel {
+  font-weight: 700;
+}
+.cb-opt.dis {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.cb-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+}
+.cb-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cb-hint {
+  margin-left: auto;
+  color: var(--mute);
+  font-size: 11px;
+  flex: none;
+}
+.cb-empty {
+  padding: 8px 10px;
+  color: var(--mute);
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .cb-list {
+    max-height: 220px;
+  }
+}

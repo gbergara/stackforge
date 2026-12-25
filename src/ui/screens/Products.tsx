@@ -5,6 +5,7 @@ import { GtmAdviceCard } from "../gtmAdviceCard";
 import { IndustryLine, IndustryPick } from "../industryPick";
 import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
 import { teamLabel } from "../../engine/teamNames";
+import { TeamPicker } from "../TeamPicker";
 import { activityLabel } from "../../engine/activity";
 import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
@@ -315,14 +316,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
         {CATS[cat].b2b && <IndustryPick id="pind" value={ind} onChange={setInd} />}
         <div className="field">
           <label htmlFor="pteam">{tr("Built by")}</label>
-          <select id="pteam" value={team} onChange={(e) => setTeam(e.target.value)}>
-            <option value="">{tr("Nobody yet")}</option>
-            {s.teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {teamLabel(t)} ({t.members.length})
-              </option>
-            ))}
-          </select>
+          <TeamPicker s={s} id="pteam" label={tr("Built by")} value={team} onChange={setTeam} noneLabel={tr("Nobody yet")} />
         </div>
         {bars.map(([l, v, c]) => (
           <div key={l} className="hbar">

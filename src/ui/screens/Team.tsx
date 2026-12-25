@@ -16,6 +16,7 @@ const offCcOf = (s: GameState, office?: string) => {
 };
 import { financeLead } from "../../engine/budget";
 import { openDeep } from "../kit";
+import { TeamPicker } from "../TeamPicker";
 import { Orgs, OrgChart, OrgHow, LeadSuggestions } from "./Orgs";
 import { isCLevel, seatOf, deptBoost, jobGoal, staleJobs } from "../../engine/exec";
 import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
@@ -289,18 +290,12 @@ function People({ s }: { s: GameState }) {
                     {tr("{{v0}}: C-levels lead from the leadership team, not inside a team.", { v0: leaderPlace(s, p) })}
                   </span>
                 ) : (
-                  <select
-                    aria-label={tr("Team of {{name}}", { name: p.name })}
+                  <TeamPicker
+                    s={s}
+                    label={tr("Team of {{name}}", { name: p.name })}
                     value={t?.id ?? ""}
-                    onChange={(e) => dispatch({ t: "moveMember", person: p.id, team: e.target.value })}
-                  >
-                    <option value="">{tr("No team")}</option>
-                    {s.teams.map((x) => (
-                      <option key={x.id} value={x.id}>
-                        {teamLabel(x)}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => dispatch({ t: "moveMember", person: p.id, team: v })}
+                  />
                 )}
                 {!p.founder && (
                   <div className="row" style={{ gap: 4 }}>
@@ -1407,14 +1402,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
         </div>
         <div className="field">
           <label htmlFor="jt">{tr("Team")}</label>
-          <select id="jt" value={team} onChange={(e) => setPickedTeam(e.target.value)}>
-            <option value="">{tr("No team")}</option>
-            {s.teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {teamLabel(t)}
-              </option>
-            ))}
-          </select>
+          <TeamPicker s={s} id="jt" label={tr("Team")} value={team} onChange={setPickedTeam} />
         </div>
         <div className="field">
           <label htmlFor="jg">{tr("Must know")}</label>
@@ -1828,16 +1816,10 @@ function Hiring({ s }: { s: GameState }) {
                 )}
               </div>
             ))}
-            <label className="row small">
+            <div className="row small">
               <span className="mute">{tr("New people join")}</span>
-              <select value={team} onChange={(e) => setTeam(e.target.value)} style={{ width: "auto" }}>
-                {s.teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {teamLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <TeamPicker s={s} label={tr("New people join")} value={team} onChange={setTeam} allowNone={false} style={{ width: 220 }} />
+            </div>
           </div>
         ) : (
           <p className="mute small">

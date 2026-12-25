@@ -1124,6 +1124,20 @@ export const DOCS: Doc[] = [
     links: [["O*NET 27-1024.00 Graphic Designers", "https://www.onetonline.org/link/summary/27-1024.00"]],
   },
   {
+    id: "combobox",
+    grp: "Team",
+    name: "Searchable grouped dropdowns (teams, people, roles)",
+    drives:
+      "Team → People row team picker, move selected, hiring/new people join, Client work team, All hands team event, Products built by, Team views team/department/country filters",
+    f: "[#273] shared searchable combobox: typing filters options by label, hint or group, case- and accent-insensitive (NFD decomposition then strip combining marks, Unicode UAX #15); groups show Current team / Other teams / No team (or department/country/role); options show context (member count, team colour, title/team, country label); keyboard: ArrowDown/ArrowUp cycle enabled options, Home/End jump, Enter selects the active option, Escape closes and restores the selected label, Tab closes; clear button resets when allowed; ARIA combobox/listbox/option with aria-expanded, aria-controls, aria-activedescendant; no server or external lookup; old values/saves unchanged",
+    ref: "WAI-ARIA Authoring Practices Guide, Combobox pattern (listbox popup, aria-activedescendant); Unicode Standard Annex #15, Unicode Normalization Forms (NFD).",
+    p: [],
+    links: [
+      ["WAI-ARIA APG: Combobox pattern", "https://www.w3.org/WAI/ARIA/apg/patterns/combobox/"],
+      ["Unicode UAX #15", "https://www.unicode.org/reports/tr15/"],
+    ],
+  },
+  {
     id: "skills10",
     grp: "People",
     name: "Thirteen skills, rated from O*NET",
