@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.82.0](https://github.com/gbergara/stackforge/compare/v0.81.0...v0.82.0) (2026-12-25)
+
+### ✨ Features
+
+* **products:** list sponsorship payments and separate one-off sales from MRR (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([11d3bb5](https://github.com/gbergara/stackforge/commit/11d3bb53b5b0fe95ebe529a21d8b2349b9ad1c3c))
+
+### 🐛 Fixes
+
+* **engine:** explain sales rates and one-time sponsorship payments (fixes [#236](https://github.com/gbergara/stackforge/issues/236)) ([bf83b2a](https://github.com/gbergara/stackforge/commit/bf83b2a5c19c2753c97af3e04f2cae629fb11b14))
+
 ## [0.81.0](https://github.com/gbergara/stackforge/compare/v0.80.0...v0.81.0) (2026-12-25)
 
 ### ✨ Features
