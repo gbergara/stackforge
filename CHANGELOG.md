@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.96.1](https://github.com/gbergara/stackforge/compare/v0.96.0...v0.96.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **roles:** clarify Product manager and UX/UI designer responsibilities ([ede350b](https://github.com/gbergara/stackforge/commit/ede350b7a4f1260532982db192fb9e41cd5cac52)), closes [#274](https://github.com/gbergara/stackforge/issues/274)
+
 ## [0.96.0](https://github.com/gbergara/stackforge/compare/v0.95.0...v0.96.0) (2026-12-25)
 
 ### ✨ Features
