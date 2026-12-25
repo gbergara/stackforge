@@ -1138,6 +1138,25 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "osm_maps",
+    grp: "Home",
+    name: "OpenStreetMap buildings and offline maps",
+    drives: "Company → Offices listings/owned office cards; Personal → Homes listing/live home/rental cards",
+    f: "[#270] precomputed OpenStreetMap building snapshots (Overpass API, snapshot 2026-12-25, ODbL) bundled for 15 featured cities (Barcelona, Madrid, Valencia, Lisbon, Berlin, London, Paris, Kraków, Tallinn, Kyiv, Lviv, Kharkiv, Bangalore, Mexico City, Noia): 6 real building footprints per city with id/type/floors/year/address/name when tagged. Listings/homes/offices pick a deterministic building from the city's bundled set (FNV hash of listing seed and home/office kind; compatible types preferred), stored in optional osmId for new saves; old saves derive from city + seed without migration. Other cities show an OSM city-centre tile map from precomputed city coordinates and district/price data, with no invented building geometry; detailed building snapshots cover the 15 featured cities. Footprint area from lat/lon ring: local equirectangular projection (111,320 m/deg; longitude scaled by cos(lat)) and shoelace area. Modern OSM geometry is used as representative stock; building age is shown only when start_date/year is tagged, never inferred. OSM attribution and map link are visible; maps are inline SVG, no tile requests or tracking. Prices/rents stay on the existing cited city/neighbourhood indices (CBRE/JLL/Cushman & Wakefield, Idealista/Immowelt/Rightmove etc. in districts); building tags enrich display (footprint, floors, address), while rent/buy behavior keeps the existing hedonic/cycle models.\n[#270] rooms and bathrooms derived from type and m²: room/studio 1 room+1 bath; flat/attic max(1,min(6,round((m²−20)/28))) rooms and 2 baths from 140 m²; house max(3,min(7,round((m²−25)/27))) rooms and 2 baths (3 from 180 m²); price and rent continue to scale by m² (hedonic €/m² × area × neighbourhood × condition × city), so more rooms/larger homes cost/rent proportionally more",
+    ref: "OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright); Overpass API; WGS84 local equirectangular projection; shoelace polygon area. Real-estate price sources unchanged: see City markets and Homes entries (CBRE/JLL/Cushman & Wakefield 2019; INE/MITMA; neighbourhood indices).",
+    p: [
+      ["featured map cities", "15"],
+      ["real buildings per city", "6"],
+      ["OSM snapshot", "2026-12-25"],
+      ["coordinate projection", "equirectangular local"],
+      ["attribution", "© OpenStreetMap contributors"],
+    ],
+    links: [
+      ["OpenStreetMap copyright", "https://www.openstreetmap.org/copyright"],
+      ["Overpass API", "https://overpass-api.de/"],
+    ],
+  },
+  {
     id: "skills10",
     grp: "People",
     name: "Thirteen skills, rated from O*NET",

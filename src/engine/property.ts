@@ -7,6 +7,7 @@ import { tr } from "../i18n/core";
 import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, uid, year } from "./core";
 import { HOMES } from "./data/life";
+import { roomsOf } from "./homes";
 import { homeValue } from "./valuation";
 import { HOME_CITY, cityById } from "./data/offices";
 import { propRules } from "./data/propRules";
@@ -17,6 +18,10 @@ import { annuity, income, mortRate, personal, personalBan, prepay, prepayFee, pr
 
 export interface Property {
   id: string;
+  /** [#270] precomputed OpenStreetMap building id */
+  osmId?: string;
+  rooms?: number;
+  baths?: number;
   type: string;
   area: string;
   value: number;
@@ -127,8 +132,12 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
     });
   if (ftax) personal(s, -ftax, "Foreign buyer tax");
   s.props = lets(s);
+  const rb = roomsOf(type, li?.m2 ?? m2Of(type));
   const p: Property = {
     id: uid(s, "pr"),
+    osmId: li?.osmId,
+    rooms: rb.rooms,
+    baths: rb.baths,
     type,
     area: li?.area ?? "the city",
     city: li?.city,
@@ -160,8 +169,20 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
     ? tr("It's yours. Finding a tenant usually takes a few weeks.")
     : tr("It's yours. Let it, move in, or keep it empty: Personal → Homes.");
 }
-export const label = (p: Property) =>
-  `${(HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat").toLowerCase()}${p.m2 && p.type !== "room" ? `, ${p.m2} m²` : ""} in ${p.area}`;
+export const label = (p: Property) => {
+  const base = (HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat").toLowerCase();
+  if (!p.m2 || p.type === "room") return tr("{{home}} in {{area}}", { home: base, area: p.area });
+  const rb = roomsOf(p.type, p.m2),
+    rooms = p.rooms ?? rb.rooms,
+    baths = p.baths ?? rb.baths;
+  return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
+    home: base,
+    rooms,
+    baths,
+    m2: p.m2,
+    area: p.area,
+  });
+};
 /** What selling a property brings: price less ≈3% costs, less the mortgage and 19% tax on the gain. */
 export function letSale(p: Property) {
   const gross = Math.round(p.value * 0.97),

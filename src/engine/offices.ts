@@ -14,6 +14,7 @@ import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, cityById, condOf } from ".
 import { interp } from "./data/life";
 import { PREPAY_FEE, annuity, prepay } from "./life";
 import { homeCity, officeNearHome } from "./homes";
+import { pickOsmBuilding } from "./data/osm";
 import { spend, earn, financing } from "./ledger";
 import { officeValue, propertyTips, valuationMonth } from "./valuation";
 
@@ -213,6 +214,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     const desks = r.int(2, 12);
     return {
       id: uid(s, "ol"),
+      osmId: pickOsmBuilding(c, `${k}:${area}:${cond}`, "office")?.id,
       city: c,
       kind: k,
       name: `${r.pick(["The Hive", "Nest", "Loft", "Hub", "Commons", "Garage"])} ${area}`,
@@ -229,6 +231,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     f = condOf(cond).f;
   return {
     id: uid(s, "ol"),
+    osmId: pickOsmBuilding(c, `${k}:${m2}:${area}`, "office")?.id,
     city: c,
     kind: k,
     name: `${m2} m² ${r.pick(["office floor", "loft", "studio office", "former warehouse", "corner office"])}, ${area}`,
@@ -581,6 +584,7 @@ export function leaseOffice(s: GameState, id: string, desks?: number): string {
   if (deposit) spend(s, "Office|Deposits", deposit, `Deposit: ${l.name}`, true);
   const o: Office = {
     id: uid(s, "of"),
+    osmId: l.osmId,
     city: l.city,
     kind: l.kind,
     name: l.name,
@@ -659,6 +663,7 @@ export function buyOffice(s: GameState, id: string, down = 0.4, years = 15): str
   spend(s, "Office|Property purchase", m.upfront, `Bought ${l.name}`, true);
   const o: Office = {
     id: uid(s, "of"),
+    osmId: l.osmId,
     city: l.city,
     kind: "office",
     name: l.name,

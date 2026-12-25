@@ -987,6 +987,12 @@ export function App() {
       </nav>
       <main className="main" id="main">
         {body}
+        <footer className="mapattr">
+          {tr("Maps")} ©{" "}
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer noopener">
+            {tr("OpenStreetMap contributors")}
+          </a>
+        </footer>
       </main>
       {drawer && (
         <aside className="drawer" aria-label={tr("Inbox")}>

@@ -38,6 +38,8 @@ import {
 import { Av, Bar, CardModal, Pill, Tabs } from "../kit";
 import { Flag } from "../face";
 import { dispatch } from "../store";
+import { OsmMap } from "../OsmMap";
+import { placeAddress } from "../../engine/data/osm";
 
 const flagOf = (city: string) => <Flag cc={cityById(city).cc} />;
 
@@ -92,6 +94,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           </span>
         </div>
       </div>
+      <OsmMap city={o.city} seed={`${o.kind}:${o.m2}:${o.name}`} kind="office" osmId={o.osmId} />
       <div className="row" style={{ gap: 6 }}>
         <Pill k={o.cond >= 80 ? "good" : o.cond < 55 ? "warn" : ""}>
           {tr(condOf(o.cond).l)} · {Math.round(o.cond)}
@@ -180,7 +183,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
                           : tr("remote, no desk"),
                   })}
                 >
-                  <Av p={p} />
+                  <Av p={p} plain />
                   <span className="small">{p.founder ? tr("You") : p.name.split(" ")[0]}</span>
                   {m !== "onsite" && <Pill k={m === "hybrid" ? "info" : ""}>{m === "hybrid" ? tr("Hybrid · ½ desk") : tr("Remote")}</Pill>}
                 </button>
@@ -361,6 +364,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
         <span className="dim tiny">{tr("{{v0}}d left", { v0: l.expires - s.day })}</span>
       </div>
       <b>{tx(l.name)}</b>
+      <OsmMap city={l.city} seed={`${l.kind}:${l.m2}:${l.name}`} kind="office" osmId={l.osmId} />
       {l.url && (
         <>
           {" "}
@@ -497,7 +501,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
 const MODE_ORD: Record<string, number> = { onsite: 0, hybrid: 1, remote: 2 };
 export function Offices({ s }: { s: GameState }) {
   const [tab, setTab] = useDeepTab<"mine" | "market" | "prices">("offices", s.offices.length ? "mine" : "market");
-  const [view, setView] = useState<"list" | "cards">("list");
+  const [view, setView] = useState<"list" | "cards">(() => (s.offices.length > 1 ? "cards" : "list"));
   const [pl, setPl] = useState<Place>({}),
     [kind, setKind] = useState<"all" | "office" | "cowork">("all"),
     [down, setDown] = useState(40),
@@ -981,6 +985,10 @@ function OfficeList({ s }: { s: GameState }) {
                       <Flag cc={cityById(x.city).cc} /> {tx(cityById(x.city).l)}
                       {s.hq === x.id ? tr(" · HQ") : ""}
                     </div>
+                    {(() => {
+                      const addr = placeAddress(x.city, `${x.kind}:${x.m2}:${x.name}`, "office", x.osmId);
+                      return addr ? <div className="tiny muted">{addr}</div> : null;
+                    })()}
                   </td>
                   <td className="small">
                     {x.kind === "cowork" ? tr("Coworking") : x.own ? tr("Owned") : tr("Rented")}

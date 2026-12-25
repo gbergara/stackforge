@@ -55,6 +55,8 @@ export interface Activity {
 
 export interface Office {
   /** [#75] the player's own name for it ("Acme HQ Kraków"); unset = the listing name */ label?: string;
+  /** [#270] precomputed OpenStreetMap building id */
+  osmId?: string;
   idleSince?: number;
   idleAsked?: number;
   id: string;
@@ -91,7 +93,9 @@ export interface Office {
   tipDay?: number;
 }
 export interface OfficeListing {
-  /** [#76] a real space's website */ url?: string /** [M122] motivated seller: share under market */;
+  /** [#76] a real space's website */ url?: string;
+  /** [#270] precomputed OpenStreetMap building id */
+  osmId?: string /** [M122] motivated seller: share under market */;
   hot?: number /** [M122] day listed */;
   since?: number;
   id: string;
@@ -1057,6 +1061,8 @@ export interface GameState {
   props?: import("./property").Property[];
   home: {
     id: string;
+    /** [#270] precomputed OpenStreetMap building id */
+    osmId?: string;
     own: boolean;
     value: number;
     since: number;
@@ -1065,6 +1071,8 @@ export interface GameState {
     city?: string;
     area?: string;
     m2?: number;
+    rooms?: number;
+    baths?: number;
     cond?: number;
     f?: number;
     fr?: number;

@@ -62,6 +62,7 @@ import type { GameState } from "../../engine";
 import { moneyStress } from "../../engine/people";
 import { Chart, Pill, Tabs, type Props } from "../kit";
 import { dispatch } from "../store";
+import { OsmMap } from "../OsmMap";
 
 const sg = (v: number) => (Math.round(Math.abs(v)) === 0 ? "" : v >= 0 ? "+" : "−") + fmt$(Math.abs(v)).replace("−", "");
 // [M126] drawn from the home's type, size and condition
@@ -608,6 +609,16 @@ function MyHome({ s }: { s: GameState }) {
           </span>
         </div>
       </div>
+      {s.home.id !== "parents" && (
+        <OsmMap
+          city={homeCity(s)}
+          seed={`${s.home.id}:${s.home.area ?? ""}:${s.home.m2 ?? ""}`}
+          area={s.home.area}
+          kind="home"
+          osmId={s.home.osmId}
+          compact
+        />
+      )}
       {s.home.own ? (
         <Equity value={s.home.value} owed={L?.bal ?? 0} />
       ) : (
@@ -736,6 +747,9 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
           </span>
         </div>
       </div>
+      {p.osmId && (
+        <OsmMap city={p.city ?? HOME_CITY} seed={`${p.type}:${p.area}:${p.m2 ?? ""}`} area={p.area} kind="home" osmId={p.osmId} compact />
+      )}
       <Equity value={p.value} owed={p.loan?.bal ?? 0} paid={p.paid} />
       <div className="lfbox stack" style={{ gap: 3 }}>
         <div className="row between small">
@@ -1114,6 +1128,9 @@ export function Market({ s }: { s: GameState }) {
                   />
                 );
               })()}
+              {l.osmId && (
+                <OsmMap city={l.city} seed={`${l.type}:${l.area}:${l.m2}:${l.cond}`} area={l.area} kind="home" osmId={l.osmId} compact />
+              )}
               {m && inv ? (
                 <div className="lfbox stack" style={{ gap: 3 }}>
                   <div className="row between">

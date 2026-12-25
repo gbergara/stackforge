@@ -1,5 +1,6 @@
 import { officeName } from "./offices";
 import { DISTRICTS, genericAreas } from "./data/districts";
+import { pickOsmBuilding } from "./data/osm";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { WORLD_CITIES } from "./data/world";
@@ -14,6 +15,11 @@ import { CITIES, HOME_CITY, cityById, condOf } from "./data/offices";
 
 export interface HomeListing {
   id: string;
+  /** [#270] precomputed OpenStreetMap building id */
+  osmId?: string;
+  /** [#270] rooms and bathrooms derived from type + m² */
+  rooms?: number;
+  baths?: number;
   type: string;
   city: string;
   area: string;
@@ -129,6 +135,23 @@ export function lookHomes(s: GameState, city: string): string {
   return "";
 }
 
+/** [#270] Rooms/bathrooms from type and m² (realistic Spanish dwelling layout): studio 1; flat/attic
+ * clamp(round((m2 - 20) / 28), 1, 6); house clamp(round((m2 - 25) / 27), 3, 7); baths 1–3 by size. */
+export function roomsOf(type: string, m2: number) {
+  const size = Math.max(0, m2);
+  let rooms: number, baths: number;
+  if (type === "room" || type === "studio") {
+    rooms = 1;
+    baths = 1;
+  } else if (type === "house") {
+    rooms = Math.max(3, Math.min(7, Math.round((size - 25) / 27)));
+    baths = size >= 180 ? 3 : 2;
+  } else {
+    rooms = Math.max(1, Math.min(6, Math.round((size - 20) / 28)));
+    baths = size >= 140 ? 2 : 1;
+  }
+  return { rooms, baths };
+}
 export function makeHomeListing(s: GameState, city?: string): HomeListing {
   const r = rng(s),
     cities = homeCities(s);
@@ -145,8 +168,12 @@ export function makeHomeListing(s: GameState, city?: string): HomeListing {
   const hot = r.chance(0.08) ? Math.round(r.range(0.08, 0.25) * 100) / 100 : undefined;
   const f = (m2 / (h.m2 || 1)) * af * cf * cityPriceF(c),
     fr = (m2 / (h.m2 || 1)) * (0.6 + 0.4 * af) * cf * cityRentF(c);
+  const rb = roomsOf(h.id, m2);
   return {
     id: uid(s, "hl"),
+    osmId: pickOsmBuilding(c, `${h.id}:${area}:${m2}:${cond}`, "home")?.id,
+    rooms: rb.rooms,
+    baths: rb.baths,
     type: h.id,
     city: c,
     area,
@@ -171,8 +198,20 @@ export function homeMarketTick(s: GameState) {
   for (const c of homeCities(s))
     if (!s.homeMarket.some((l) => l.city === c) && s.homeMarket.length < 14) s.homeMarket.push(makeHomeListing(s, c));
 }
-export const listingLabel = (l: { type: string; area: string; m2?: number }) =>
-  `${HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home"}${l.m2 && l.type !== "room" ? `, ${l.m2} m²` : ""} in ${l.area}`;
+export const listingLabel = (l: { type: string; area: string; m2?: number; rooms?: number; baths?: number }) => {
+  const base = HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home";
+  if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: base, area: l.area });
+  const rb = roomsOf(l.type, l.m2),
+    rooms = l.rooms ?? rb.rooms,
+    baths = l.baths ?? rb.baths;
+  return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
+    home: base,
+    rooms,
+    baths,
+    m2: l.m2,
+    area: l.area,
+  });
+};
 export const condLabel = (c: number) => condOf(c).l;
 /** Your home city has an office of yours: you can work there on-site or hybrid. */
 export const officeNearHome = (s: GameState) => s.offices.find((o) => o.city === homeCity(s));

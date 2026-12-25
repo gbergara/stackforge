@@ -400,6 +400,9 @@ function keepAsLet(s: GameState, empty = false) {
   s.props.push({
     ...(empty ? { use: "empty" as const } : {}),
     id: uid(s, "pr"),
+    osmId: h.osmId,
+    rooms: h.rooms,
+    baths: h.baths,
     type: h.id,
     area: h.area ?? "your old street",
     f: h.f,
@@ -462,13 +465,22 @@ export function moveHome(
       );
   }
   const where = li
-    ? { city: li.city, area: li.area, m2: li.m2, cond: li.cond, f: li.f, fr: li.fr }
+    ? { city: li.city, area: li.area, m2: li.m2, rooms: li.rooms, baths: li.baths, cond: li.cond, f: li.f, fr: li.fr }
     : home.parents
       ? town === HOME_CITY
         ? {}
         : { city: town }
       : id === s.home.id
-        ? { city: s.home.city, area: s.home.area, m2: s.home.m2, cond: s.home.cond, f: s.home.f, fr: s.home.fr }
+        ? {
+            city: s.home.city,
+            area: s.home.area,
+            m2: s.home.m2,
+            rooms: s.home.rooms,
+            baths: s.home.baths,
+            cond: s.home.cond,
+            f: s.home.f,
+            fr: s.home.fr,
+          }
         : s.home.city
           ? { city: s.home.city } // [#211] a home found without a listing is in the city you live in
           : {};
@@ -612,6 +624,9 @@ export function moveIntoProp(s: GameState, id: string): string {
   s.movedDay = s.day;
   s.home = {
     id: p.type,
+    osmId: p.osmId,
+    rooms: p.rooms,
+    baths: p.baths,
     own: true,
     value: p.value,
     since: s.day,

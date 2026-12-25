@@ -4119,3 +4119,152 @@ details.stmtmonth > summary > b {
     max-height: 220px;
   }
 }
+/* [#270] OpenStreetMap location card */
+.osmcard {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  background: linear-gradient(180deg, var(--panel2), var(--panel));
+}
+.osmcard.nomap {
+  font-size: 11px;
+  color: var(--mute);
+  background: var(--panel2);
+}
+.osm-layout {
+  display: flex;
+  gap: 12px;
+  align-items: stretch;
+}
+.osm-mapwrap {
+  position: relative;
+  display: block;
+  flex: 0 0 190px;
+  min-width: 0;
+  height: 132px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  text-decoration: none !important;
+}
+.osm-mapwrap:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.osmcard.compact .osm-mapwrap {
+  flex-basis: 158px;
+  height: 118px;
+}
+.osm-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.osm-bg {
+  fill: var(--panel);
+}
+.osm-b {
+  fill: var(--line2);
+  stroke: var(--mute);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.osm-b.osmore {
+  fill: var(--acc);
+  stroke: var(--ink);
+  stroke-width: 1.2;
+}
+.osm-tiles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.osm-tilegrid {
+  position: absolute;
+  width: 512px;
+  height: 512px;
+}
+.osm-tilegrid img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  max-width: none;
+  user-select: none;
+  pointer-events: none;
+}
+.osm-pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--acc);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--acc) 35%, transparent),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.osm-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #fff;
+}
+.osm-body {
+  align-content: center;
+}
+.osm-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--acc);
+}
+.osm-title {
+  font-size: 14px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.osm-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.osmcard a {
+  color: var(--acc);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.mapattr {
+  margin-top: 24px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--mute);
+}
+.mapattr a {
+  color: inherit;
+  text-decoration: underline;
+}
+@media (max-width: 560px) {
+  .osm-layout {
+    flex-direction: column;
+  }
+  .osm-mapwrap,
+  .osmcard.compact .osm-mapwrap {
+    flex: none;
+    width: 100%;
+    height: 160px;
+  }
+}
