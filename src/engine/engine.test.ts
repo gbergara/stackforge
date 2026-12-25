@@ -248,6 +248,31 @@ describe("bot findings, seed 5", () => {
     expect(cl.cancelled).toBe(1);
     expect(cl.late).toBe(0);
   });
+  it("[#173] separates legacy cancellations once, including archived client totals", () => {
+    const s = newGame98(11);
+    company(s);
+    s.rep = 30;
+    const o = makeOffer(s, "project")!;
+    o.need = 0;
+    s.offers.push(o);
+    act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 });
+    const c = s.contracts[0];
+    for (const t of c.tasks) t.done = t.total;
+    s.day = c.start + c.dl + 2;
+    contractsTick(s);
+    const h = s.gigHist[0];
+    expect(h.penalty).toBeGreaterThan(0);
+    expect(h.pay + h.penalty!).toBe(Math.round(c.pay));
+    Object.assign(s.clients[c.client], { gigs: 116, onTime: 34, late: 197, cancelled: 2 });
+    const loaded = deserialize(serialize(s));
+    expect(loaded.clients[c.client]).toMatchObject({ gigs: 116, onTime: 34, late: 82, cancelled: 117 });
+    expect(loaded.gigHist[0].penalty).toBe(h.penalty);
+    expect(deserialize(serialize(loaded)).clients[c.client].cancelled).toBe(117);
+    windUp(s);
+    const after = deserialize(serialize(s));
+    expect(after.pastCos!.at(-1)?.clientWork).toMatchObject({ gigs: 116, onTime: 34, late: 82, cancelled: 117 });
+    expect(after.clients[c.client]).toMatchObject({ gigs: 0, late: 0, cancelled: 0 });
+  });
   it("[#169] a new company after a liquidation starts with its own statements, job counts and client tallies", () => {
     const s = newGame98(11);
     company(s);

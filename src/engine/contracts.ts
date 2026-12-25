@@ -499,6 +499,7 @@ export function contractsTick(s: GameState) {
       title: c.title,
       client: c.client,
       pay,
+      penalty: Math.round(c.pay) - pay,
       late,
       day: s.day,
       team: team?.name || "",

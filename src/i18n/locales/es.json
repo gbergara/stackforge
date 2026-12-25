@@ -6505,5 +6505,20 @@
  "This comparison excludes licence sales and sponsorships.": "Esta comparación excluye la venta de licencias y los patrocinios.",
  "Sales deals": "Acuerdos comerciales",
  "Enterprise contracts (B2B) and sponsorships (consumer)": "Contratos con empresas (B2B) y patrocinios para productos de consumo",
- "Daily deal chance = min(50%, rate × sales effort × rating / 4)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.": "Probabilidad diaria de acuerdo = mín(50 %, tasa × esfuerzo comercial × valoración / 4)\nTasa del 12 % para empresas o del 6 % para consumidores. Sin valoración se usa 3.\nEn ventas a empresas también se comprueba el presupuesto.\nPuestos = redondear(Lognormal(25, 0,6)) al 80 % del precio de lista.\nPatrocinio para consumidores = redondear(Lognormal(1500, 0,5) × (1 + usuarios / 50000)) en euros.\nPago único el día del acuerdo. Sin vencimiento ni renovación."
+ "Daily deal chance = min(50%, rate × sales effort × rating / 4)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.": "Probabilidad diaria de acuerdo = mín(50 %, tasa × esfuerzo comercial × valoración / 4)\nTasa del 12 % para empresas o del 6 % para consumidores. Sin valoración se usa 3.\nEn ventas a empresas también se comprueba el presupuesto.\nPuestos = redondear(Lognormal(25, 0,6)) al 80 % del precio de lista.\nPatrocinio para consumidores = redondear(Lognormal(1500, 0,5) × (1 + usuarios / 50000)) en euros.\nPago único el día del acuerdo. Sin vencimiento ni renovación.",
+ "Current company · {{name}}": "Empresa actual · {{name}}",
+ "Current freelance work": "Actividad autónoma actual",
+ "Job counts and closed statements reset on liquidation. The month containing {{date}} can include activity from both periods.": "Al liquidar la empresa se reinician los recuentos de trabajos y los estados cerrados. El mes en que se produjo la liquidación ({{date}}) puede incluir actividad de ambos periodos.",
+ "Career history · closed companies ({{n}})": "Trayectoria · empresas cerradas ({{n}})",
+ "{{name}} · closed {{date}}": "{{name}} · cierre el {{date}}",
+ "{{jobs}} delivered · {{on}} on time · {{late}} late · {{cancelled}} cancelled · {{paid}} collected from clients": "{{jobs}} entregados · {{on}} a tiempo · {{late}} con retraso · {{cancelled}} cancelados · {{paid}} cobrados a clientes",
+ "No client totals saved.": "No hay totales de clientes guardados.",
+ "Saved statements · {{from}} to {{to}} · revenue {{rev}} · costs {{cost}}": "Estados guardados · de {{from}} a {{to}} · ingresos {{rev}} · gastos {{cost}}",
+ "No closed statements saved.": "No hay estados cerrados guardados.",
+ "Recent transactions span your career and can include closed companies.": "Las transacciones recientes abarcan tu trayectoria y pueden incluir empresas cerradas.",
+ "Cancelled for lateness": "Cancelados por retraso",
+ "Excluded from deliveries": "No cuentan como entregas",
+ "Late penalties": "Penalizaciones por retraso",
+ "Fees recorded for {{n}} of {{total}} late deliveries in saved history": "Importes registrados para {{n}} de {{total}} entregas tardías del historial guardado",
+ "Late · penalty {{amount}}": "Con retraso · penalización de {{amount}}"
 }

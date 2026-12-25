@@ -1,0 +1,42 @@
+<!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs client-stats.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#work?work=stats" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    const client=Object.values(state.clients)[0];
+    Object.assign(client,{gigs:116,onTime:34,late:197,cancelled:0});
+    state.clients={[client.name]:client};
+    state.gigsDone=116;
+    state.gigHist=Array.from({length:116},(_,i)=>({day:state.day,title:"Test",client:client.name,team:"",pay:100,late:i>=34,penalty:i===115?19:undefined}));
+    state.pastCos=[{name:"Archive",closed:state.day-30,staff:1,products:0,debt:0,founded:1996,
+      clientWork:{gigs:7,onTime:5,late:2,cancelled:1,paid:444},monthly:state.monthly.slice(0,1)}];
+    const snapshot=JSON.stringify(state);
+    for(const lang of ["en","es"]) for(const width of [1440,390]){
+      context=lang+" "+width;
+      game.width=width;
+      sf.lang(lang);
+      sf.load(snapshot);
+      w.location.hash="#work?work=stats";
+      await wait(300);
+      const cards=query("[data-deliveries]")?.innerText;
+      check(cards?.includes(lang==="en"?"29.3%":"29,3")&&cards.includes("82")&&cards.includes("115")&&cards.includes("19"),"counts "+cards);
+      const archive=query("[data-company-history] details");
+      archive.querySelector("summary").click();
+      check(archive.innerText.includes("Archive")&&archive.innerText.includes("444"),"archived client payments");
+      w.location.hash="#finance";
+      await wait(300);
+      check(query("[data-company-history] details")?.textContent.includes("Archive"),"finance history");
+    }
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>

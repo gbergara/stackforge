@@ -1,5 +1,6 @@
 import { dateLoc, dateOf, ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
+import { CompanyHistory } from "./CompanyHistory";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
 import { Years } from "./Years";
@@ -525,6 +526,7 @@ export function Finance(props: Props) {
             <h1>{tr("Finance")}</h1>
           </div>
         </div>
+        <CompanyHistory s={s} />
         <div className="card stack" style={{ maxWidth: 720 }}>
           <h3>{tr("Nothing to account for yet")}</h3>
           <p className="mute">
@@ -614,6 +616,7 @@ function FinanceBody({ s, go }: Props) {
         cur={tab}
         set={setTab}
       />
+      <CompanyHistory s={s} />
       {tab === "fc" && s.company && <BackOfficeCard s={s} d="finance" />}
       {tab === "fc" && <Forecast s={s} go={go} />}
       {tab === "pnl" && (
@@ -649,6 +652,9 @@ function FinanceBody({ s, go }: Props) {
       {tab === "eq" && <Investors s={s} />}
       {tab === "tx" && (
         <div className="card pad0 scroll">
+          {!!s.pastCos?.length && (
+            <p className="mute small">{tr("Recent transactions span your career and can include closed companies.")}</p>
+          )}
           <SortableTable className="table">
             <thead>
               <tr>

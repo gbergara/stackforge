@@ -374,6 +374,15 @@ export function upgrade(raw: unknown): GameState {
       ? { pc: "beige", mon: "crt15", monN: 1, desk: "kitchen", chair: "kchair" }
       : { pc: "presario", mon: "crt15", monN: 1, desk: "galant", chair: "basic" };
   s.gigHist ||= [];
+  // #173. Older saves included cancelled contracts in late, but never in delivered jobs.
+  for (const c of [...Object.values(s.clients ?? {}), ...(s.pastCos ?? []).map((co) => co.clientWork)]) {
+    if (!c || !(c.gigs >= c.onTime)) continue;
+    const deliveredLate = c.gigs - c.onTime;
+    if (c.late > deliveredLate) {
+      c.cancelled = (c.cancelled ?? 0) + c.late - deliveredLate;
+      c.late = deliveredLate;
+    }
+  }
   s.jobs ||= [];
   // saves where the sales/marketing average started on a weekend at zero: start it again on the next working day
   // teams named "Support", "Sales"… that never had duties covered everything: give them the duties their name says

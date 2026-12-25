@@ -859,6 +859,7 @@ export interface GameState {
     title: string;
     client: string;
     pay: number;
+    penalty?: number;
     late: boolean;
     day: number;
     team: string;

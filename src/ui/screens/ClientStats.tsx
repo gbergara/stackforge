@@ -1,9 +1,10 @@
+import { CompanyHistory } from "./CompanyHistory";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
 // Client work → Stats: what client work has earned, how many jobs, how reliably, for whom, by year and month.
 import { useState } from "react";
 import { fmt$, fmtK, year, type GameState } from "../../engine";
-import { MONTHS, dateOf } from "../../engine/core";
+import { MONTHS, dateOf, dateLoc } from "../../engine/core";
 import { Chart, Kpi } from "../kit";
 
 const cw = (rev: Record<string, number>) =>
@@ -35,12 +36,18 @@ export function ClientStats({ s }: { s: GameState }) {
     perDay = withPd.length ? withPd.reduce((a, h) => a + h.pay, 0) / withPd.reduce((a, h) => a + h.pd!, 0) : 0;
   const repeat = cl.filter((c) => c.gigs >= 2).length,
     done = cl.filter((c) => c.gigs > 0);
-  if (!s.gigsDone && !earned)
+  const penalties = H.filter((h) => h.late && h.penalty != null);
+  const lateHistory = H.filter((h) => h.late).length;
+  if (!s.gigsDone && !earned && !cancelled)
     return (
-      <div className="empty">
-        <b>{tr("No client work delivered yet")}</b>
-        {tr("Take an offer: stats appear here once jobs are done and paid.")}
-      </div>
+      <>
+        {" "}
+        <CompanyHistory s={s} />
+        <div className="empty">
+          <b>{tr("No client work delivered yet")}</b>
+          {tr("Take an offer: stats appear here once jobs are done and paid.")}
+        </div>
+      </>
     );
   // jobs per month, aligned with the revenue months
   const jobsBy = new Map<string, number>();
@@ -93,7 +100,8 @@ export function ClientStats({ s }: { s: GameState }) {
   const autoN = H.filter((h) => h.auto).length;
   return (
     <div className="stack" style={{ gap: 14 }}>
-      <div className="kpis">
+      <CompanyHistory s={s} />
+      <div className="kpis" data-deliveries="">
         <Kpi
           l={tr("Earned from clients")}
           v={fmt$(Math.round(earned))}
@@ -103,14 +111,22 @@ export function ClientStats({ s }: { s: GameState }) {
         <Kpi l={tr("Jobs delivered")} v={String(s.gigsDone)} sub={tr("{{length}} in progress", { length: s.contracts.length })} />
         <Kpi
           l={tr("On time")}
-          v={pct(onT, onT + late)}
-          sub={
-            cancelled
-              ? tr("{{onT}} on time, {{late}} late, {{n}} cancelled for being late", { onT, late, n: cancelled })
-              : tr("{{onT}} on time, {{late}} late", { onT, late })
+          v={
+            onT + late
+              ? (onT / (onT + late)).toLocaleString(dateLoc(), { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 })
+              : "—"
           }
+          sub={tr("{{onT}} on time, {{late}} late", { onT, late })}
           c={onT + late && late / (onT + late) > 0.2 ? "var(--bad)" : undefined}
         />
+        <Kpi l={tr("Cancelled for lateness")} v={String(cancelled)} sub={tr("Excluded from deliveries")} />
+        {lateHistory > 0 && (
+          <Kpi
+            l={tr("Late penalties")}
+            v={penalties.length ? fmt$(penalties.reduce((sum, h) => sum + h.penalty!, 0)) : "—"}
+            sub={tr("Fees recorded for {{n}} of {{total}} late deliveries in saved history", { n: penalties.length, total: lateHistory })}
+          />
+        )}
         <Kpi
           l={tr("Average job")}
           v={H.length ? fmt$(Math.round(H.reduce((a, h) => a + h.pay, 0) / H.length)) : "—"}
@@ -119,15 +135,7 @@ export function ClientStats({ s }: { s: GameState }) {
         <Kpi
           l={tr("Clients with a job delivered")}
           v={String(done.length)}
-          sub={
-            cl.length > done.length
-              ? tr("{{repeat}} came back ({{v1}}) · {{n}} more only had a job cancelled", {
-                  repeat,
-                  v1: pct(repeat, done.length),
-                  n: cl.length - done.length,
-                })
-              : tr("{{repeat}} came back ({{v1}})", { repeat, v1: pct(repeat, done.length) })
-          }
+          sub={tr("{{repeat}} came back ({{v1}})", { repeat, v1: pct(repeat, done.length) })}
         />
       </div>
       {ms.length > 1 && (
@@ -300,7 +308,13 @@ export function ClientStats({ s }: { s: GameState }) {
                       <td data-sort={h.pay} className="r num">
                         {fmt$(h.pay)}
                       </td>
-                      <td className={h.late ? "bad" : "good"}>{h.late ? "late" : tr("on time")}</td>
+                      <td className={h.late ? "bad" : "good"}>
+                        {h.late
+                          ? h.penalty != null
+                            ? tr("Late · penalty {{amount}}", { amount: fmt$(h.penalty) })
+                            : tr("Late")
+                          : tr("on time")}
+                      </td>
                     </tr>
                   ))}
               </tbody>
