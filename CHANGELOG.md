@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.74.1](https://github.com/gbergara/stackforge/compare/v0.74.0...v0.74.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **insights:** someone on a team with no open task for them is waiting for work, not told to join a team (fixes [#223](https://github.com/gbergara/stackforge/issues/223)) ([3a48404](https://github.com/gbergara/stackforge/commit/3a4840453c1d8feebaf732009b49c8e8fdf0bea4))
+
 ## [0.74.0](https://github.com/gbergara/stackforge/compare/v0.73.7...v0.74.0) (2026-12-25)
 
 ### ✨ Features
