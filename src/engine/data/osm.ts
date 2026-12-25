@@ -2235,7 +2235,7 @@ export function pickOsmBuilding(city: string, seed: string, kind: "office" | "ho
   const homeish = new Set(["apartments", "residential", "house", "terrace"]);
   const officeish = new Set(["office", "commercial", "retail", "hotel", "public", "civic"]);
   const pref = c.buildings.filter((b) => (kind === "home" ? homeish.has(b.type ?? "") : officeish.has(b.type ?? "")));
-  const pool = pref.length ? pref : c.buildings;
+  const pool = pref.length >= 2 ? pref : c.buildings;
   return pool[fnv(seed + ":" + kind) % pool.length];
 }
 /** Street and number, falling back to the tagged address parts. */

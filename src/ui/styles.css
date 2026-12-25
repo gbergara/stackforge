@@ -4121,6 +4121,7 @@ details.stmtmonth > summary > b {
 }
 /* [#270] OpenStreetMap location card */
 .osmcard {
+  container-type: inline-size;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 10px;
@@ -4266,5 +4267,22 @@ details.stmtmonth > summary > b {
     flex: none;
     width: 100%;
     height: 160px;
+  }
+}
+
+/* [#270] narrow listing cards: stack map above the address so text never collapses */
+@container (max-width: 420px) {
+  .osmcard .osm-layout {
+    flex-direction: column;
+  }
+  .osmcard .osm-mapwrap,
+  .osmcard.compact .osm-mapwrap {
+    flex: none;
+    width: 100%;
+    height: 132px;
+  }
+  .osmcard .osm-svg,
+  .osmcard.compact .osm-svg {
+    height: 100%;
   }
 }
