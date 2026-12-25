@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.4](https://github.com/gbergara/stackforge/compare/v0.73.3...v0.73.4) (2026-12-25)
+
+### 🐛 Fixes
+
+* **clients:** invoices first and full width on Clients and invoices; all-hands department names translated (fixes [#218](https://github.com/gbergara/stackforge/issues/218)) ([59e678e](https://github.com/gbergara/stackforge/commit/59e678e319a691c666b4bace26f166cd4dd8d63d))
+* findings from the v0.73.3 stability run (fixes [#215](https://github.com/gbergara/stackforge/issues/215), fixes [#216](https://github.com/gbergara/stackforge/issues/216), fixes [#217](https://github.com/gbergara/stackforge/issues/217)) ([d452b89](https://github.com/gbergara/stackforge/commit/d452b890b90c26d07719d2b4e7a809111ec5f486))
+
 ## [0.73.3](https://github.com/gbergara/stackforge/compare/v0.73.2...v0.73.3) (2026-12-24)
 
 ### 🐛 Fixes
