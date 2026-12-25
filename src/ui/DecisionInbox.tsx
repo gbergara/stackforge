@@ -3,7 +3,8 @@ import { type GameState, fmt$, shortDate } from "../engine";
 import { eventBlock, eventCost } from "../engine/events";
 import { displayFeed } from "../engine/feedText";
 import { tr, tx } from "../i18n";
-import { Backdrop } from "./kit";
+import { Backdrop, openDeep } from "./kit";
+import { afterChoice } from "./links";
 import { dispatch } from "./store";
 
 export function DecisionInbox({ s }: { s: GameState }) {
@@ -49,6 +50,8 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
   }, []);
   if (!item) return null;
   const f = displayFeed(item);
+  const selectedAction = choice == null ? undefined : item.choices?.[choice]?.action;
+  const selectedBlocked = selectedAction?.t === "holdEvent" && !!eventBlock(s, selectedAction.k, selectedAction.team);
   return (
     <Backdrop close={close}>
       <dialog className="decision-review" ref={ref} aria-labelledby="decision-title" onCancel={close}>
@@ -96,11 +99,15 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
           })}
           <button
             className="btn primary"
-            disabled={choice == null}
+            disabled={!selectedAction || selectedBlocked}
             onClick={() => {
-              if (choice != null) {
+              if (choice != null && selectedAction) {
+                const nx = afterChoice(selectedAction);
                 dispatch({ t: "resolve", feed: id, choice });
-                close();
+                if (item.done) {
+                  if (nx) openDeep(nx.go, nx.tabs);
+                  close();
+                }
               }
             }}
           >

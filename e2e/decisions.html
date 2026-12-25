@@ -12,6 +12,7 @@ game.onload = async () => {
   try {
     const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
     state.speed = 0;
+    state.events = [];
     state.feed = [{id:"review",day:state.day,type:"decision",mail:true,title:"Q4",text:"Quarterly all-hands",
       choices:[{label:"Hold the all-hands",action:{t:"holdEvent",k:"allhands"}},{label:"Not this time",action:{t:"noop"}}]}];
     const snapshot = JSON.stringify(state);
@@ -46,6 +47,21 @@ game.onload = async () => {
       query("dialog .primary").click();
       await wait();
       check(sf.S().feed[0].answerIndex === 1 && terms.value === "36" && d.contains(terms) && sf.S().speed === 1,"confirmed on same screen at speed");
+      sf.load(snapshot);
+      sf.S().cash = Math.max(sf.S().cash, 100000);
+      await wait();
+      query(".hudbtns [aria-haspopup=dialog]").click();
+      await wait();
+      const accept = query("dialog button[aria-pressed]");
+      check(accept && !accept.disabled, "all-hands unavailable");
+      accept.click();
+      await wait();
+      query("dialog .primary").click();
+      await wait(300);
+      check(sf.S().feed.find(f=>f.id==="review").answerIndex===0 &&
+        w.location.hash.startsWith("#company") &&
+        query('main [role=tab][aria-selected=true]')?.textContent === (language==="es"?"Reunión general":"All hands"),
+        "opened all-hands page: "+w.location.hash+" "+query('main [role=tab][aria-selected=true]')?.textContent);
       sf.load(snapshot);
       w.location.hash = "#products";
       await wait(300);

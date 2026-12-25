@@ -114,7 +114,7 @@ export function Inbox({ s, open, limit = 25 }: { s: GameState; open: number; lim
                     onClick={() => {
                       const nx = afterChoice(c.action as never);
                       dispatch({ t: "resolve", feed: f.id, choice: i });
-                      if (nx) openDeep(nx.go, nx.tabs);
+                      if (nx && s.feed.some((item) => item.id === f.id && item.done)) openDeep(nx.go, nx.tabs);
                     }}
                   >
                     {tx(c.label)}

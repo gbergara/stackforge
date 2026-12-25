@@ -170,7 +170,7 @@ export function Mail({ s }: { s: GameState }) {
                       onClick={() => {
                         const nx = afterChoice(c.action as never);
                         dispatch({ t: "resolve", feed: cur.id, choice: i });
-                        if (nx) openDeep(nx.go, nx.tabs);
+                        if (nx && s.feed.some((item) => item.id === cur.id && item.done)) openDeep(nx.go, nx.tabs);
                       }}
                     >
                       {tx(c.label)}

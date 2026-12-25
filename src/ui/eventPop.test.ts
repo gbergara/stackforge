@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { feed } from "../engine/core";
+import { afterChoice, linkOf } from "./links";
 import { act, newGame, deserialize, serialize } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { LENDERS } from "../engine/data/finance";
@@ -36,6 +37,24 @@ it("[#173] waits for a request before showing decisions and retains the reply in
   const saved = deserialize(serialize(s));
   expect(renderToStaticMarkup(createElement(Mail, { s: saved }))).toContain("Your reply: Not this time");
 });
+it("[#244] forwards an accepted all-hands decision to the all-hands page", () => {
+  const s = newGame(244);
+  registerNow(s, "Testco", "llc");
+  s.cash = 5000;
+  s.people.push({ ...s.people[0], id: "emp1", founder: false, name: "Alex Test" });
+  const f = feed(s, "decision", "Quarterly all-hands", "Hold one?", [
+    { label: "Hold the all-hands", action: { t: "holdEvent", k: "allhands" } },
+    { label: "Not now", action: { t: "noop" } },
+  ]);
+  const action = f.choices![0].action;
+  expect(afterChoice(action)).toEqual({ go: "company", tabs: { company: "allhands" } });
+  expect(afterChoice(f.choices![1].action)).toBeNull();
+  expect(linkOf(s, f)).toMatchObject({ go: "company", tabs: { company: "allhands" } });
+  act(s, { t: "resolve", feed: f.id, choice: 0 });
+  expect(f.done).toBe(true);
+  expect(s.events?.some((e) => e.k === "allhands")).toBe(true);
+});
+
 it("[#173] separates application eligibility, approval and liability", () => {
   const s = newGame(173);
   registerNow(s, "Testco", "llc");
