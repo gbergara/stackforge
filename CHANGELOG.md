@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.81.0](https://github.com/gbergara/stackforge/compare/v0.80.0...v0.81.0) (2026-12-25)
+
+### ✨ Features
+
+* **finance:** open Finance on a comparable monthly ledger (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([12b759f](https://github.com/gbergara/stackforge/commit/12b759ffad1faf2c168c9b8bc43edfab05898889))
+
+### 🐛 Fixes
+
+* **hq:** always show Migrations and link to product technology (fixes [#235](https://github.com/gbergara/stackforge/issues/235)) ([9741c52](https://github.com/gbergara/stackforge/commit/9741c523d4af0b3e2e6003e2722ffd428fcb55fc))
+* **products:** restore direct tabs for all nine desktop views (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([f246480](https://github.com/gbergara/stackforge/commit/f246480b1487761da7997fd01e088a670d660997))
+
 ## [0.80.0](https://github.com/gbergara/stackforge/compare/v0.79.0...v0.80.0) (2026-12-25)
 
 ### ✨ Features
