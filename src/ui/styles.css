@@ -705,6 +705,7 @@ input[type="checkbox"] {
   overflow-x: auto;
 }
 .tabs button {
+  flex: 0 0 auto;
   border: 0;
   background: none;
   padding: 10px 12px;

@@ -70,8 +70,9 @@ game.onload = async () => {
     }
     query(".topstats button.tstat").click();
     await wait(300);
-    const selected=query(".main [aria-selected=true]")?.textContent?.trim();
-    check(w.location.hash.startsWith("#finance")&&["Investors","Inversores"].includes(selected),"MRR shortcut "+w.location.hash+" "+selected);
+    const selected=[...d.querySelectorAll(".main [role=tab][aria-selected=true]")].map(x=>x.textContent.trim());
+    check(w.location.hash.startsWith("#finance")&&selected.some(x=>["Investors","Inversores"].includes(x))&&selected.some(x=>["Funding","Financiación"].includes(x)),
+      "MRR shortcut "+w.location.hash+" "+selected.join(","));
     sf.load(STATES.find(x=>!JSON.parse(x).company));
     await wait();
     check(query(".topstats > a")?.hash==="#life"&&!query(".topstats a[href=\"#finance\"]"),"freelancer balance");

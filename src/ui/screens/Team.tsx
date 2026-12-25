@@ -2131,10 +2131,119 @@ function Schedule({ s }: { s: GameState }) {
   );
 }
 
+function TeamPulse({ s, go }: { s: GameState; go: (tab: string) => void }) {
+  const care = peopleCare(s);
+  const risk = care.items.filter((x) => x.risk >= 0.3),
+    under = care.items.filter((x) => x.fixes.some((f) => f.l.startsWith("Raise"))),
+    leaving = s.people.filter((p) => p.notice),
+    openRoles = s.jobs.reduce((n, j) => n + (j.count ?? 1), 0),
+    morale = Math.round(care.morale);
+  if (!s.people.length) return null;
+  return (
+    <section className="card stack team-pulse" style={{ gap: 10 }} data-team-pulse="">
+      <div className="cardh" style={{ marginBottom: 0 }}>
+        <div>
+          <h3>{tr("Team pulse")}</h3>
+          <span className="small mute">{tr("What needs you first.")}</span>
+        </div>
+      </div>
+      <div className="kpis">
+        <Kpi l={tr("People")} v={`${s.people.length}`} sub={tr("{{n}} on the payroll", { n: s.people.filter((p) => !p.founder).length })} />
+        <Kpi l={tr("At risk")} v={`${risk.length}`} sub={tr("30% or more in 12 months")} c={risk.length ? "var(--bad)" : undefined} />
+        <Kpi
+          l={tr("Open roles")}
+          v={`${openRoles}`}
+          sub={s.inbound.length ? tr("{{n}} wrote to you", { n: s.inbound.length }) : tr("No candidates waiting")}
+        />
+        <Kpi l={tr("Morale")} v={`${morale}%`} c={morale < 55 ? "var(--bad)" : morale < 65 ? "var(--warn)" : "var(--good)"} />
+      </div>
+      <div className="grid g2" style={{ alignItems: "start" }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="row between">
+            <b className="small">{tr("At risk")}</b>
+            {risk.length > 0 && (
+              <button type="button" className="btn sm ghost" onClick={() => go("care")}>
+                {tr("Open People care")}
+              </button>
+            )}
+          </div>
+          {risk.length ? (
+            risk.slice(0, 4).map(({ p, risk: r, why }) => (
+              <div key={p.id} className="row between small" style={{ gap: 8 }}>
+                <span className="row" style={{ gap: 8, minWidth: 0, flexWrap: "nowrap" }}>
+                  <Av p={p} />
+                  <span style={{ minWidth: 0 }}>
+                    <b>{tx(p.name)}</b> <span className="mute">· {titleOf(p)}</span>
+                    <span className="dim tiny" style={{ display: "block" }}>
+                      {why.slice(0, 2).join(" · ")}
+                    </span>
+                  </span>
+                </span>
+                <span className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                  <b className="num warn">{Math.round(r * 100)}%</b>
+                  <button type="button" className="btn sm" onClick={() => openPerson(p.id)}>
+                    {tr("Card")}
+                  </button>
+                </span>
+              </div>
+            ))
+          ) : (
+            <span className="small good">{tr("No one is at high risk right now.")}</span>
+          )}
+        </div>
+        <div className="stack" style={{ gap: 6 }}>
+          <b className="small">{tr("Leaving")}</b>
+          {leaving.length ? (
+            leaving.slice(0, 4).map((p) => (
+              <div key={p.id} className="row between small" style={{ gap: 8 }}>
+                <span className="row" style={{ gap: 8, minWidth: 0, flexWrap: "nowrap" }}>
+                  <Av p={p} />
+                  <span>
+                    <b>{tx(p.name)}</b> <span className="mute">· {titleOf(p)}</span>
+                  </span>
+                </span>
+                <button type="button" className="btn sm" onClick={() => openPerson(p.id)}>
+                  {tr("Card")}
+                </button>
+              </div>
+            ))
+          ) : (
+            <span className="small mute">{tr("Nobody has handed in notice.")}</span>
+          )}
+          <div className="row between small" style={{ gap: 8, marginTop: 4 }}>
+            <span>
+              <b>{tr("Open roles")}</b> <span className="mute">{openRoles ? tr("{{n}} open", { n: openRoles }) : tr("none")}</span>
+            </span>
+            <button type="button" className="btn sm" onClick={() => go("hiring")}>
+              {tr("Open hiring")}
+            </button>
+          </div>
+          {under.length > 0 && (
+            <div className="row between small" style={{ gap: 8 }}>
+              <span>
+                <b>{tr("Underpaid")}</b> <span className="mute">{tr("{{n}} paid under market", { n: under.length })}</span>
+              </span>
+              <button type="button" className="btn sm" onClick={() => go("care")}>
+                {tr("Open People care")}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function Team({ s }: Props) {
-  const [tab, setTab] = useDeepTab<
-    "people" | "teams" | "orgs" | "care" | "stars" | "hiring" | "market" | "calendar" | "schedule" | "roles" | "leavers"
-  >("team", "people");
+  type TeamTab = "people" | "teams" | "orgs" | "care" | "stars" | "hiring" | "market" | "calendar" | "schedule" | "roles" | "leavers";
+  const MORE: TeamTab[] = ["stars", "market", "calendar", "schedule", "roles", "leavers"];
+  const [tab, setTab] = useDeepTab<TeamTab>("team", "people");
+  const primary = MORE.includes(tab) ? "more" : tab;
+  const pickPrimary = (v: string) => {
+    if (v === primary) return;
+    if (v === "more") setTab(MORE.includes(tab) ? tab : "stars");
+    else setTab(v as TeamTab);
+  };
   const [view, setView] = useState<"list" | "cards">("list");
   const payroll = s.people.reduce((a, p) => a + p.salary, 0);
   return (
@@ -2153,9 +2262,9 @@ export function Team({ s }: Props) {
       <Tabs
         tabs={[
           ["people", tr("People")],
+          ["hiring", tr("Hiring{{v0}}", { v0: s.inbound.length ? ` (${s.inbound.length})` : "" })],
           ["teams", tr("Teams ({{length}})", { length: s.teams.length })],
           ["orgs", tr("Organization")],
-          ["stars", tr("Top performers")],
           [
             "care",
             tr("People care{{v0}}", {
@@ -2165,30 +2274,44 @@ export function Team({ s }: Props) {
               })(),
             }),
           ],
-          ["hiring", tr("Hiring{{v0}}", { v0: s.inbound.length ? ` (${s.inbound.length})` : "" })],
-          ["market", tr("Job market")],
-          ["calendar", tr("Calendar")],
-          ["schedule", tr("Schedule")],
-          ["roles", tr("Roles")],
-          ["leavers", tr("Leavers{{v0}}", { v0: s.exits?.length ? ` (${s.exits.length})` : "" })],
+          ["more", tr("More")],
         ]}
-        cur={tab}
-        set={setTab}
+        cur={primary}
+        set={pickPrimary}
       />
+      {primary === "more" && (
+        <div className="subtabs" style={{ marginBottom: 12 }}>
+          <Tabs
+            tabs={[
+              ["stars", tr("Top performers")],
+              ["roles", tr("Roles")],
+              ["leavers", tr("Leavers{{v0}}", { v0: s.exits?.length ? ` (${s.exits.length})` : "" })],
+              ["calendar", tr("Calendar")],
+              ["schedule", tr("Schedule")],
+              ["market", tr("Job market")],
+            ]}
+            cur={tab}
+            set={(v) => setTab(v as TeamTab)}
+          />
+        </div>
+      )}
       {tab === "people" && (
-        <div className="stack" style={{ gap: 10 }}>
-          <div className="row between">
-            <span className="dim small">{tr("Click anyone to open their card.")}</span>
-            <div className="seg" role="group" aria-label={tr("View")}>
-              <button aria-pressed={view === "list"} onClick={() => setView("list")}>
-                {tr("List")}
-              </button>
-              <button aria-pressed={view === "cards"} onClick={() => setView("cards")}>
-                {tr("Cards")}
-              </button>
+        <div className="stack" style={{ gap: 14 }}>
+          <TeamPulse s={s} go={(v) => setTab(v as TeamTab)} />
+          <div className="stack" style={{ gap: 10 }}>
+            <div className="row between">
+              <span className="dim small">{tr("Click anyone to open their card.")}</span>
+              <div className="seg" role="group" aria-label={tr("View")}>
+                <button aria-pressed={view === "list"} onClick={() => setView("list")}>
+                  {tr("List")}
+                </button>
+                <button aria-pressed={view === "cards"} onClick={() => setView("cards")}>
+                  {tr("Cards")}
+                </button>
+              </div>
             </div>
+            {view === "list" ? <PeopleList s={s} /> : <People s={s} />}
           </div>
-          {view === "list" ? <PeopleList s={s} /> : <People s={s} />}
         </div>
       )}
       {tab === "teams" && <Teams s={s} />}

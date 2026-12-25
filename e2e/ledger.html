@@ -1,6 +1,6 @@
 <!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs ledger.html -->
 <!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
-<iframe id="game" src="../dist/index.html?fresh&debug#finance" height="900"></iframe>
+<iframe id="game" src="../dist/index.html?fresh&debug#finance?finance=pnl" height="900"></iframe>
 <script>
 const game = document.querySelector("iframe"), out = document.querySelector("pre");
 const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
@@ -29,7 +29,7 @@ game.onload = async () => {
       sf.load(snapshot);
       await wait(300);
       const table=query("[data-ledger]");
-      check(table&&table.querySelectorAll("th").length===4,"default ledger");
+      check(table&&table.querySelectorAll("th").length===4,"ledger via deep link");
       const values=row=>[...row.querySelectorAll("td[data-sort]")].map(c=>c.dataset.sort).join(",");
       const rows=[...table.querySelectorAll("tbody tr")];
       check(rows.some(r=>values(r)==="320,0,211")&&rows.some(r=>values(r)==="0,57,0"),"missing categories");

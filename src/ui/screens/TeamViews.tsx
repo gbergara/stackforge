@@ -41,7 +41,7 @@ export function PeopleList({ s }: { s: GameState }) {
     [dept, setDept] = useState(""),
     [cc, setCc] = useState(""),
     [flt, setFlt] = useState("");
-  const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: "level", d: -1 }),
+  const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: "risk", d: -1 }),
     [sel, setSel] = useState<string[]>([]);
   const teamOf = (p: Person) => s.teams.find((t) => t.members.includes(p.id));
   const med = (p: Person) => marketRole(s, payWhere(s, p), p.role, p.level);

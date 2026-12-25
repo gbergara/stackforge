@@ -563,7 +563,18 @@ export function Finance(props: Props) {
   return <FinanceBody {...props} />;
 }
 function FinanceBody({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud" | "mkt">("finance", "pnl");
+  type FinanceTab = "fc" | "pnl" | "tx" | "bal" | "bud" | "inv" | "pay" | "eq" | "loans" | "mkt";
+  type PrimaryTab = "fc" | "books" | "inv" | "pay" | "funding";
+  const BOOKS: FinanceTab[] = ["pnl", "tx", "bud", "bal"];
+  const FUNDING: FinanceTab[] = ["eq", "loans", "mkt"];
+  const [tab, setTab] = useDeepTab<FinanceTab>("finance", "fc");
+  const primary: PrimaryTab = BOOKS.includes(tab) ? "books" : FUNDING.includes(tab) ? "funding" : (tab as PrimaryTab);
+  const pickPrimary = (v: PrimaryTab) => {
+    if (v === primary) return;
+    if (v === "books") setTab(BOOKS.includes(tab) ? tab : "pnl");
+    else if (v === "funding") setTab(FUNDING.includes(tab) ? tab : "eq");
+    else setTab(v);
+  };
   const [caseId, setCaseId] = useState("");
   const selectedCase = caseId ? (s.suits ?? []).find((x) => x.id === caseId) : undefined;
   const c = credit(s);
@@ -603,26 +614,51 @@ function FinanceBody({ s, go }: Props) {
       </div>
       <Tabs
         tabs={[
-          ["pnl", tr("Ledger")],
-          ["fc", tr("Forecast")],
-          ["bal", tr("Balance & history")],
-          ["bud", tr("Budget")],
+          ["fc", tr("Overview")],
+          ["books", tr("Books")],
           ["inv", tr("Invoices{{v0}}", { v0: s.receivables.length ? ` (${s.receivables.length})` : "" })],
-          ["tx", tr("Transactions")],
           ["pay", tr("Payroll & taxes")],
-          ["eq", s.termSheet ? tr("Investors · term sheet!") : tr("Investors")],
-          [
-            "loans",
-            tr("Loans & credit{{v0}}", { v0: s.loanApps.length ? tr(" ({{length}} pending)", { length: s.loanApps.length }) : "" }),
-          ],
-          ["mkt", s.stock ? tr("Markets · {{ticker}}", { ticker: s.stock.ticker }) : tr("Markets")],
+          ["funding", tr("Funding")],
         ]}
-        cur={tab}
-        set={setTab}
+        cur={primary}
+        set={pickPrimary}
       />
-      <CompanyHistory s={s} />
-      {tab === "fc" && s.company && <BackOfficeCard s={s} d="finance" />}
-      {tab === "fc" && <Forecast s={s} go={go} />}
+      {primary === "books" && (
+        <div className="subtabs" style={{ marginBottom: 12 }}>
+          <Tabs
+            tabs={[
+              ["pnl", tr("Ledger")],
+              ["tx", tr("Transactions")],
+              ["bud", tr("Budget")],
+              ["bal", tr("Balance & history")],
+            ]}
+            cur={tab}
+            set={(v) => setTab(v as FinanceTab)}
+          />
+        </div>
+      )}
+      {primary === "funding" && (
+        <div className="subtabs" style={{ marginBottom: 12 }}>
+          <Tabs
+            tabs={[
+              ["eq", tr("Investors")],
+              [
+                "loans",
+                tr("Loans & credit{{v0}}", { v0: s.loanApps.length ? tr(" ({{length}} pending)", { length: s.loanApps.length }) : "" }),
+              ],
+              ["mkt", s.stock ? tr("Markets · {{ticker}}", { ticker: s.stock.ticker }) : tr("Markets")],
+            ]}
+            cur={tab}
+            set={(v) => setTab(v as FinanceTab)}
+          />
+        </div>
+      )}
+      {tab === "fc" && (
+        <div className="stack" style={{ gap: 14 }}>
+          <Forecast s={s} go={go} />
+          {s.company && <BackOfficeCard s={s} d="finance" />}
+        </div>
+      )}
       {tab === "pnl" && (
         <div className="stack" style={{ gap: 14 }}>
           <div className="row" style={{ flexWrap: "wrap" }}>
@@ -717,7 +753,12 @@ function FinanceBody({ s, go }: Props) {
       )}
       {tab === "pay" && <Payroll s={s} />}
       {tab === "bud" && <BudgetView s={s} />}
-      {tab === "bal" && <Balance s={s} />}
+      {tab === "bal" && (
+        <>
+          <Balance s={s} />
+          <CompanyHistory s={s} />
+        </>
+      )}
       {tab === "loans" && (
         <div className="stack" style={{ gap: 14 }}>
           <div className="kpis">
