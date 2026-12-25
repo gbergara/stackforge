@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.96.0](https://github.com/gbergara/stackforge/compare/v0.95.0...v0.96.0) (2026-12-25)
+
+### ✨ Features
+
+* **clients:** let VP of Sales control client-work intake policy ([ed846f9](https://github.com/gbergara/stackforge/commit/ed846f9accf215a85724508dd87c31efdd1654c7)), closes [#275](https://github.com/gbergara/stackforge/issues/275)
+
 ## [0.95.0](https://github.com/gbergara/stackforge/compare/v0.94.0...v0.95.0) (2026-12-25)
 
 ### ✨ Features
