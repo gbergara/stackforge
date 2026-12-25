@@ -247,7 +247,7 @@ export interface Team {
   /** by workload: share of time always kept for products, however many client deadlines there are (0–0.7) */
   keep?: number;
 }
-export type Duty = "build" | "support" | "growth" | "ops" | "sre" | "security" | "clients" | "finance" | "people" | "legal";
+export type Duty = "build" | "product" | "support" | "growth" | "ops" | "sre" | "security" | "clients" | "finance" | "people" | "legal";
 
 export interface Task {
   id: string;

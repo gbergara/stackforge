@@ -17,6 +17,7 @@ import { seatOf } from "../../engine/exec";
 
 const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
   build: tr("builds the products"),
+  product: tr("tests and plans what gets built for the whole company"),
   support: tr("answers users"),
   growth: tr("markets and sells"),
   ops: tr("runs the servers"),
@@ -460,6 +461,7 @@ export function OrgChart({ s }: { s: GameState }) {
     [/VP of Sales/, ["clients", "growth"]],
     [/CFO/, ["finance"]],
     [/Head of People/, ["people"]],
+    [/CPO|Chief Product Officer|Head of Product/, ["product"]],
     [/Customer Success/, ["support"]],
   ];
   const execs = s.people

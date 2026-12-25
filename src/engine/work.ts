@@ -7,7 +7,7 @@ import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
 import { uid } from "./core";
 import { employerHours, setHasCeo, setFounderSeat } from "./people";
-import { mgmtBoost, deptBoost, isCLevel, clevelsOutOfTeams, founderTitle } from "./exec";
+import { mgmtBoost, deptBoost, outputBoost, isCLevel, clevelsOutOfTeams, founderTitle } from "./exec";
 import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
 // Daily work allocation.
 // 1. Each person's time is split across their team's allocations (products, contracts, new business).
@@ -350,7 +350,7 @@ function workProduct(s: GameState, pr: Product, pool: Pool[]): number {
         continue;
       }
       const sk = x.p.sk;
-      const eff = labor(x.p) * share * Math.min(1.15, x.p.morale / 75);
+      const eff = labor(x.p) * share * Math.min(1.15, x.p.morale / 75) * outputBoost(s, x.p);
       const act = (kind: ProductWork, task?: TaskKind, output?: number) =>
         x.p.activities.push({
           target,
@@ -434,7 +434,7 @@ function workContract(s: GameState, c: Contract, pool: Pool[]): number {
     if (roleOf(x.p.role).tasks.length) delivery.push(x);
     else {
       // go-to-market people on a client account look after the client: account management
-      const e = labor(x.p) * x.share * (0.3 + x.p.sk[3] / 100);
+      const e = labor(x.p) * x.share * (0.3 + x.p.sk[3] / 100) * outputBoost(s, x.p);
       s.today.bizdev += e * 0.5;
       x.p.activities.push({ target, ...activity({ kind: "account", client: c.client }), share: x.share, output: e });
     }
@@ -639,7 +639,7 @@ export function allocateDay(s: GameState): Record<string, number> {
         w: [0, 0, 0.3, 0.7],
         ...activity({ kind: "hr", openings: s.jobs.length }),
         share: 1,
-        output: labor(p),
+        output: labor(p) * outputBoost(s, p),
       });
       continue;
     }
@@ -670,7 +670,7 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     if (roleOf(p.role).d === "legal") {
       // [M124] legal is company-wide: contracts, entities, compliance
-      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + skillMix(p, DUTY_SK.legal) / 100);
+      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + skillMix(p, DUTY_SK.legal) / 100) * outputBoost(s, p);
       p.activities.push({
         target: { kind: "bizdev" },
         w: [0, 0, 0.4, 0.6],
@@ -683,7 +683,7 @@ export function allocateDay(s: GameState): Record<string, number> {
     }
     if (roleOf(p.role).d === "finance") {
       // finance is a company-wide function: books, forecasts, chasing invoices
-      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100);
+      const e = labor(p) * Math.min(1.15, p.morale / 75) * (0.3 + (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100) * outputBoost(s, p);
       s.today.finance += e;
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "finance" }), share: 1, output: e });
       continue;
@@ -709,6 +709,7 @@ export function allocateDay(s: GameState): Record<string, number> {
                 ops: "infrastructure",
                 qa: "quality",
                 design: "design",
+                product: "product",
                 sales: "sales",
                 marketing: "marketing",
                 support: "customer success",
@@ -774,7 +775,7 @@ export function allocateDay(s: GameState): Record<string, number> {
       }
       if (sh.target.kind === "bizdev") {
         const d = roleOf(p.role).d;
-        const e = labor(p) * sh.share * Math.min(1.15, p.morale / 75);
+        const e = labor(p) * sh.share * Math.min(1.15, p.morale / 75) * outputBoost(s, p);
         if (d === "marketing") {
           s.today.brand += e * (0.3 + skillMix(p, DUTY_SK.marketing) / 100);
           p.activities.push({ target: sh.target, ...activity({ kind: "brand" }), share: sh.share, output: e });
@@ -935,6 +936,12 @@ export const supportQ = (p: { care?: number; sk: number[] }) =>
  * stream-aligned vs. platform/enabling teams). */
 export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
   { id: "build", l: "Build", d: ["eng", "design", "qa", "founder"], tip: tr("Features, bugs, tech debt, migrations") },
+  {
+    id: "product",
+    l: "Product",
+    d: ["product"],
+    tip: tr("Product discovery: testing backlog ideas on every product it covers before the team builds them"),
+  },
   { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
   { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
   { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
@@ -963,6 +970,7 @@ export function dutiesFromName(name: string, legacy = false): Duty[] {
   const n = name.toLowerCase(),
     out: Duty[] = [];
   if (/support|help ?desk|customer|success/.test(n)) out.push("support");
+  if (/product (discovery|management)|discovery/.test(n)) out.push("product");
   if (/sales|marketing|growth|gtm|go.to.market|commercial|brand/.test(n)) out.push("growth");
   if (/\bops\b|devops|infra|operations/.test(n) || (legacy && n.includes("sre"))) out.push("ops");
   if (!legacy && /\bsre\b|reliability/.test(n)) out.push("sre");
@@ -981,7 +989,9 @@ export const allProducts = (t: Team) =>
 /** Teams covering every product follow the product list: new launches are added, sold ones dropped. */
 export function syncScope(s: GameState, t: Team) {
   if (!allProducts(t) || orgOf(s, t)) return; // [M120] an organization decides what its teams cover
-  const live = s.products.filter((p) => (p.stage !== "dev" || covers(t, "build")) && !(p.frozen != null && buildsOnly(s, t)));
+  const live = s.products.filter(
+    (p) => (p.stage !== "dev" || covers(t, "build") || covers(t, "product")) && !(p.frozen != null && buildsOnly(s, t)),
+  );
   let changed = false;
   for (const p of live)
     if (!t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) {

@@ -700,24 +700,27 @@ export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = 
 export const dutyOfRole = (role: RoleId): Duty => {
   if (role === "sre") return "sre";
   const d = roleOf(role).d;
-  return d === "support"
-    ? "support"
-    : d === "sales" || d === "marketing"
-      ? "growth"
-      : d === "ops"
-        ? "ops"
-        : d === "security"
-          ? "security"
-          : d === "finance"
-            ? "finance"
-            : d === "people"
-              ? "people"
-              : d === "legal"
-                ? "legal"
-                : "build";
+  return d === "product"
+    ? "product"
+    : d === "support"
+      ? "support"
+      : d === "sales" || d === "marketing"
+        ? "growth"
+        : d === "ops"
+          ? "ops"
+          : d === "security"
+            ? "security"
+            : d === "finance"
+              ? "finance"
+              : d === "people"
+                ? "people"
+                : d === "legal"
+                  ? "legal"
+                  : "build";
 };
 const DUTY_TEAM: Record<Duty, string> = {
   build: "Product",
+  product: "Product discovery",
   support: "Support",
   growth: "Growth",
   ops: "Platform",

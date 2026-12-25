@@ -5,7 +5,8 @@ import { tr } from "../i18n/core";
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
 import type { GameState, Person } from "./types";
-import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder } from "./exec";
+import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
+import { atRisk, legalCov } from "./employment";
 import { burn, mrr } from "./ledger";
 import { dateOf, fmt$, fmtN, feed } from "./core";
 import { logCareer, outputRate, phi } from "./people";
@@ -360,6 +361,7 @@ const DEPT_L: Record<string, string> = {
   marketing: "Marketing",
   sales: "Sales",
   ops: "Operations",
+  product: "Product",
   finance: "Finance",
   people: "People",
 };
@@ -554,6 +556,49 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
         `${r.headsStart} → ${r.headsEnd} people: ${r.hires.length} joined, ${r.leavers.length} left, ${r.promos.length} promoted.`,
       );
       lines.push(`Average morale ${morale}%.${morale < 45 ? " That's my top worry: pay against market and workload first." : ""}`);
+    } else if (d === "legal") {
+      const risky = atRisk(s).length,
+        open = (s.suits ?? []).filter((x) => x.done == null).length;
+      lines.push(
+        tr("Legal coverage {{v0}}%: {{v1}} at-risk contractor{{v2}}, {{v3}} open case{{v4}}.", {
+          v0: Math.round(legalCov(s) * 100),
+          v1: risky,
+          v2: risky === 1 ? "" : "s",
+          v3: open,
+          v4: open === 1 ? "" : "s",
+        }),
+      );
+      if (legalCov(s) < 0.3) lines.push(tr("With little in-house counsel, inspections and subsidiaries carry full risk and cost."));
+    } else if (d === "product") {
+      const pms = productManagers(s),
+        tested = testedCount(s);
+      lines.push(tr("{{v0}} product manager{{v1}}, {{v2}} ideas tested so far.", { v0: pms, v1: pms === 1 ? "" : "s", v2: tested }));
+      lines.push(
+        r.shipped.length ? tr("Features shipped this quarter: {{v0}}.", { v0: r.shipped.length }) : tr("No features shipped this quarter."),
+      );
+    } else if (d === "security") {
+      const floor = Math.round(secFloor(s) * 100),
+        eng = s.people.filter((p) => !p.founder && roleOf(p.role).d === "security").length;
+      lines.push(
+        tr("Security maturity of the least secure live product: {{v0}}%. {{v1}} security engineer{{v2}}, {{v3}} breach{{v4}} on record.", {
+          v0: floor,
+          v1: eng,
+          v2: eng === 1 ? "" : "s",
+          v3: (s.breaches ?? []).length,
+          v4: (s.breaches ?? []).length === 1 ? "" : "s",
+        }),
+      );
+      if (!eng) lines.push(tr("No security engineers yet: the seat proposes the hire, but no security work happens until one joins."));
+    } else if (d === "coo") {
+      const w = cooWork(s, r.q);
+      lines.push(
+        tr("Carried {{v0}} plan step{{v1}} for empty seats this quarter; {{v2}} still waiting.", {
+          v0: w.done,
+          v1: w.done === 1 ? "" : "s",
+          v2: w.pending,
+        }),
+      );
+      if (w.seats) lines.push(tr("Covering {{v0}} empty seat{{v1}} on the executive team.", { v0: w.seats, v1: w.seats === 1 ? "" : "s" }));
     }
     const gs = h.who ? allGoals.filter((g) => g.whoId === h.who!.id) : [];
     if (gs.length) lines.push(`My goals: ${gs.map((g) => `${g.title} ${Math.round(g.pct * 100)}%`).join("; ")}.`);

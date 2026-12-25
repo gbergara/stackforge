@@ -4,6 +4,7 @@ import type { Action } from "./actions";
 import { quitHazard, localMarket, perfOf, promoCase, canPromote } from "./people";
 import { roleOf } from "./data/people";
 import { clamp } from "./models";
+import { outputBoost } from "./exec";
 
 /** Skill index of a back-office person, 0–1: people skills (sales column) and organisation (ops column). */
 export const officeSkill = (p: Person) => (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100;
@@ -16,7 +17,7 @@ export function deptCap(s: GameState, d: "people" | "finance" | "legal") {
   for (const p of s.people) {
     if (roleOf(p.role).d !== d || !working(s, p)) continue;
     const q = officeSkill(p);
-    cap += (0.3 + 0.7 * q) * Math.min(1.15, p.morale / 75);
+    cap += (0.3 + 0.7 * q) * Math.min(1.15, p.morale / 75) * outputBoost(s, p);
     if (q > best) {
       best = q;
       who = p.name.split(" ")[0];

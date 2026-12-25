@@ -13,7 +13,7 @@ import { fundingAdvice, nextRound } from "./funding";
 // Morale: being heard matters a little: participative decisions raise satisfaction modestly (Wagner 1994, meta-analysis).
 import type { JobPost, GameState, Person, RoleId } from "./types";
 import type { Action } from "./actions";
-import { dateOf, feed, fmt$ } from "./core";
+import { dateOf, feed, fmt$, teamOf } from "./core";
 import { roleOf } from "./data/people";
 import { CATS, type CategoryId } from "./data/categories";
 import { opsCover } from "./reliability";
@@ -30,6 +30,7 @@ import { localMarket } from "./people";
 import { officeMonthly, occupants } from "./offices";
 import { hostingOf } from "./ledger";
 import { PERKS } from "./data/gear";
+import { atRisk, legalCov } from "./employment";
 
 export type OkrKind =
   | "users"
@@ -50,7 +51,13 @@ export type OkrKind =
   | "rpe"
   | "pms"
   | "tested"
-  | "security";
+  | "security"
+  | "legalCov"
+  | "contractors"
+  | "contracts"
+  | "launch"
+  | "features"
+  | "pay";
 export interface Okr {
   /** [M120] plan version (2: headcount split by real needs) */ planV?: number /** [M118] steps a fresh plan would add (shown, not added: plans are fixed for the quarter) */;
   extra?: number;
@@ -193,62 +200,62 @@ export const SEAT_INFO: Record<string, { name: string; is: string; does: string;
   exec: {
     name: "Chief Executive Officer",
     is: "Runs the company day to day: sets the direction, chairs the executive team, answers to the board and owners.",
-    does: "Picks a strategy each quarter, chairs the meeting, covers goals for seats nobody holds, can run the quarterly plan for you. A hired CEO lifts everyone's output by up to 6% (skill-based); a weak one misreads the numbers and drops planned steps more often.",
+    does: "Picks a strategy each quarter, chairs the meeting, covers goals for seats nobody holds, can run the quarterly plan for you. A hired CEO lifts everyone's output by up to 6% (skill-based): delivery, marketing and sales effort, and back-office capacity. A weak one misreads the numbers and drops planned steps more often.",
     lack: "You do all of it yourself: you pick the goals, nobody covers empty seats, no management boost.",
   },
   eng: {
     name: "Chief Technology Officer",
     is: "Owns technology: engineering, infrastructure and quality.",
-    does: "Proposes bug, uptime and rating goals; lifts engineering, ops and QA output by up to 4% (leadership skill).",
+    does: "Proposes bug, uptime and rating goals (a rating goal whenever bugs are under control); lifts engineering, ops and QA output by up to 4% (leadership skill). With no engineers yet, writes no code: the goals and the hiring plan come first.",
     lack: "Quality goals only come from a hired CEO; no boost for engineering. Bugs and outages tend to be noticed late.",
   },
   marketing: {
     name: "Chief Marketing Officer",
     is: "Owns growth: brand, campaigns, pricing research and new markets.",
-    does: "Proposes user-growth and new-market goals; lifts marketers' output by up to 4%.",
-    lack: "Nobody pushes growth or spots new markets unless a hired CEO covers it.",
+    does: "Proposes user-growth and new-market goals; lifts marketers' output by up to 4%, and reads the market (advice quality follows their skill). With no marketers yet, the market reading and the goals still work.",
+    lack: "Nobody reads the market, pushes growth or spots new markets unless a hired CEO covers the goals.",
   },
   sales: {
     name: "VP of Sales",
     is: "Owns revenue from customers: client work, business deals, the sales team.",
-    does: "Proposes client-revenue goals; lifts salespeople's output by up to 4%.",
-    lack: "Client work grows only as fast as you pick it yourself.",
+    does: "Proposes client-revenue goals; lifts salespeople's output by up to 4% in sales and account work. Also the lead salesperson for client offers: negotiates with their sales skill even with no sales staff yet.",
+    lack: "Client work grows only as fast as you pick it yourself, and nobody negotiates offers on skill.",
   },
   finance: {
     name: "Chief Financial Officer",
     is: "Owns money: cash, budget, fundraising, acquisitions.",
-    does: "Proposes runway, profit and recurring-revenue goals, and the companies worth buying; lifts finance output by up to 4%.",
-    lack: "No one watches runway or brings you acquisition targets unless a hired CEO covers it.",
+    does: "Proposes runway, profit and recurring-revenue goals, and the companies worth buying; counts as finance capacity, runs the CFO tools (unit economics advice, budget commitments, funding recommendation), and lifts finance output by up to 4%. With no accountants yet, the CFO tools and goals still work.",
+    lack: "No one watches runway or brings you acquisition targets, unit economics or a funding recommendation unless a hired CEO covers the goals.",
   },
   legal: {
     name: "General Counsel",
     is: "Owns legal risk: contracts, subsidiaries abroad, compliance and disputes.",
-    does: "Runs the Legal team: halves contractor inspection risk and fines, opens subsidiaries faster and cheaper; with employment delegated, opens one where EOR fees outweigh it.",
-    lack: "Contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines.",
+    does: "Counts as in-house counsel and leads the Legal team: coverage halves contractor inspection risk and fines, opens subsidiaries faster and cheaper, improves court odds; with employment delegated, opens one where EOR fees outweigh it. Proposes legal-coverage, at-risk-contractor and contract-template goals; lifts other lawyers' output by up to 4%.",
+    lack: "No legal goals; contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines.",
   },
   product: {
     name: "Chief Product Officer",
     is: "Owns what gets built: the product managers, the roadmap and which ideas are worth building.",
-    does: "Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%.",
-    lack: "Ideas are built untested: about a third of them nobody uses.",
+    does: "Proposes hiring product managers, testing backlog ideas, launching products and shipping features; lifts PMs' output by up to 4% (faster tests). Tests the backlog of products no PM covers, even with no PMs yet.",
+    lack: "Ideas are built untested: about a third of them nobody uses, and no one checks launch readiness or the roadmap.",
   },
   security: {
     name: "Chief Information Security Officer",
-    is: "Owns security: the security engineers, how products protect their data, and the response when a breach happens.",
-    does: "Proposes raising the security maturity of every live product, hiring security engineers for it; lifts security engineers' output by up to 4%.",
+    is: "Owns security: the security engineers, how products protect their data, and how fast a breach is contained.",
+    does: "Proposes raising the security maturity of every live product and hiring security engineers for it; lifts security engineers' output by up to 4%. With no security engineers yet, proposes the hire but no security work happens until one joins.",
     lack: "Security is whatever the teams find time for: breaches cost the average and take months to find.",
   },
   coo: {
     name: "Chief Operating Officer",
     is: "Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan).",
-    does: "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail.",
-    lack: "Steps of empty seats wait for you, unless you let a hired CEO run the plan.",
+    does: "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail. Proposes operations goals when on-call coverage, revenue per employee or runway needs attention.",
+    lack: "Steps of empty seats wait for you and no one brings operations goals, unless you let a hired CEO run the plan.",
   },
   people: {
     name: "Head of People (CHRO)",
     is: "Owns hiring and keeping people: recruiting, pay, morale.",
-    does: "Proposes hiring and morale goals (raises for the most underpaid); lifts recruiters' output by up to 4%.",
-    lack: "Turnover and pay gaps go unnoticed until people quit.",
+    does: "Counts as HR and recruiting capacity (coverage lowers quits, sourcing finds more candidates and screening picks the better one), and lifts recruiters' output by up to 4%. Proposes hiring, morale and market-pay goals; leads retention reports.",
+    lack: "Recruiting and HR coverage stay thin, and turnover and pay gaps go unnoticed until people quit.",
   },
 };
 /** The seat texts above, listed so the language files get them (shown with tr()). */
@@ -256,51 +263,65 @@ export const seatInfoLabels = () => [
   tr("Chief Executive Officer"),
   tr("Runs the company day to day: sets the direction, chairs the executive team, answers to the board and owners."),
   tr(
-    "Picks a strategy each quarter, chairs the meeting, covers goals for seats nobody holds, can run the quarterly plan for you. A hired CEO lifts everyone's output by up to 6% (skill-based); a weak one misreads the numbers and drops planned steps more often.",
+    "Picks a strategy each quarter, chairs the meeting, covers goals for seats nobody holds, can run the quarterly plan for you. A hired CEO lifts everyone's output by up to 6% (skill-based): delivery, marketing and sales effort, and back-office capacity. A weak one misreads the numbers and drops planned steps more often.",
   ),
   tr("You do all of it yourself: you pick the goals, nobody covers empty seats, no management boost."),
   tr("Chief Technology Officer"),
   tr("Owns technology: engineering, infrastructure and quality."),
-  tr("Proposes bug, uptime and rating goals; lifts engineering, ops and QA output by up to 4% (leadership skill)."),
+  tr(
+    "Proposes bug, uptime and rating goals (a rating goal whenever bugs are under control); lifts engineering, ops and QA output by up to 4% (leadership skill). With no engineers yet, writes no code: the goals and the hiring plan come first.",
+  ),
   tr("Quality goals only come from a hired CEO; no boost for engineering. Bugs and outages tend to be noticed late."),
   tr("Chief Marketing Officer"),
   tr("Owns growth: brand, campaigns, pricing research and new markets."),
-  tr("Proposes user-growth and new-market goals; lifts marketers' output by up to 4%."),
-  tr("Nobody pushes growth or spots new markets unless a hired CEO covers it."),
+  tr(
+    "Proposes user-growth and new-market goals; lifts marketers' output by up to 4%, and reads the market (advice quality follows their skill). With no marketers yet, the market reading and the goals still work.",
+  ),
+  tr("Nobody reads the market, pushes growth or spots new markets unless a hired CEO covers the goals."),
   tr("VP of Sales"),
   tr("Owns revenue from customers: client work, business deals, the sales team."),
-  tr("Proposes client-revenue goals; lifts salespeople's output by up to 4%."),
-  tr("Client work grows only as fast as you pick it yourself."),
+  tr(
+    "Proposes client-revenue goals; lifts salespeople's output by up to 4% in sales and account work. Also the lead salesperson for client offers: negotiates with their sales skill even with no sales staff yet.",
+  ),
+  tr("Client work grows only as fast as you pick it yourself, and nobody negotiates offers on skill."),
   tr("Chief Financial Officer"),
   tr("Owns money: cash, budget, fundraising, acquisitions."),
-  tr("Proposes runway, profit and recurring-revenue goals, and the companies worth buying; lifts finance output by up to 4%."),
-  tr("No one watches runway or brings you acquisition targets unless a hired CEO covers it."),
+  tr(
+    "Proposes runway, profit and recurring-revenue goals, and the companies worth buying; counts as finance capacity, runs the CFO tools (unit economics advice, budget commitments, funding recommendation), and lifts finance output by up to 4%. With no accountants yet, the CFO tools and goals still work.",
+  ),
+  tr(
+    "No one watches runway or brings you acquisition targets, unit economics or a funding recommendation unless a hired CEO covers the goals.",
+  ),
   tr("General Counsel"),
   tr("Owns legal risk: contracts, subsidiaries abroad, compliance and disputes."),
   tr(
-    "Runs the Legal team: halves contractor inspection risk and fines, opens subsidiaries faster and cheaper; with employment delegated, opens one where EOR fees outweigh it.",
+    "Counts as in-house counsel and leads the Legal team: coverage halves contractor inspection risk and fines, opens subsidiaries faster and cheaper, improves court odds; with employment delegated, opens one where EOR fees outweigh it. Proposes legal-coverage, at-risk-contractor and contract-template goals; lifts other lawyers' output by up to 4%.",
   ),
-  tr("Contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines."),
+  tr("No legal goals; contracts are whatever you signed; subsidiaries take the full time and fee; inspections hit with full fines."),
   tr("Chief Product Officer"),
   tr("Owns what gets built: the product managers, the roadmap and which ideas are worth building."),
-  tr("Proposes hiring product managers and a number of backlog ideas to test each quarter; lifts PMs' output by up to 4%."),
-  tr("Ideas are built untested: about a third of them nobody uses."),
-  tr("Chief Information Security Officer"),
-  tr("Owns security: the security engineers, how products protect their data, and the response when a breach happens."),
   tr(
-    "Proposes raising the security maturity of every live product, hiring security engineers for it; lifts security engineers' output by up to 4%.",
+    "Proposes hiring product managers, testing backlog ideas, launching products and shipping features; lifts PMs' output by up to 4% (faster tests). Tests the backlog of products no PM covers, even with no PMs yet.",
+  ),
+  tr("Ideas are built untested: about a third of them nobody uses, and no one checks launch readiness or the roadmap."),
+  tr("Chief Information Security Officer"),
+  tr("Owns security: the security engineers, how products protect their data, and how fast a breach is contained."),
+  tr(
+    "Proposes raising the security maturity of every live product and hiring security engineers for it; lifts security engineers' output by up to 4%. With no security engineers yet, proposes the hire but no security work happens until one joins.",
   ),
   tr("Security is whatever the teams find time for: breaches cost the average and take months to find."),
   tr("Chief Operating Officer"),
   tr("Runs the company day to day so the CEO can work on strategy (Bennett & Miles 2006: most often the executor of the plan)."),
   tr(
-    "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail.",
+    "Carries out the plan steps of seats nobody holds, which would otherwise wait for you; skill (business and operations) sets how many fail. Proposes operations goals when on-call coverage, revenue per employee or runway needs attention.",
   ),
-  tr("Steps of empty seats wait for you, unless you let a hired CEO run the plan."),
+  tr("Steps of empty seats wait for you and no one brings operations goals, unless you let a hired CEO run the plan."),
   tr("Head of People (CHRO)"),
   tr("Owns hiring and keeping people: recruiting, pay, morale."),
-  tr("Proposes hiring and morale goals (raises for the most underpaid); lifts recruiters' output by up to 4%."),
-  tr("Turnover and pay gaps go unnoticed until people quit."),
+  tr(
+    "Counts as HR and recruiting capacity (coverage lowers quits, sourcing finds more candidates and screening picks the better one), and lifts recruiters' output by up to 4%. Proposes hiring, morale and market-pay goals; leads retention reports.",
+  ),
+  tr("Recruiting and HR coverage stay thin, and turnover and pay gaps go unnoticed until people quit."),
 ];
 /** A deterministic standard-normal draw from a key (Box–Muller on a 32-bit hash): no game RNG consumed. */
 export function hashGauss(key: string) {
@@ -450,12 +471,13 @@ export function strategyOf(s: GameState): Strategy {
  * strategy lifts everyone's output by up to +6% (skill 100), half that without an approved plan this quarter. */
 const boostCache = new WeakMap<GameState, [number, number]>();
 export function mgmtBoost(s: GameState): number {
-  const c = boostCache.get(s);
-  if (c && c[0] === s.day) return c[1];
   const ceo = ceoOf(s),
-    e = s.exec;
+    e = s.exec,
+    key = s.day * 1009 + Math.round((ceo?.sk ? ceoSkill(ceo) : -1) * 100) * 2 + (e?.held ? 1 : 0) + (e?.strategy ? 1 : 0) * 4;
+  const c = boostCache.get(s);
+  if (c && c[0] === key) return c[1];
   const v = ceo && e?.strategy ? 1 + 0.06 * (ceoSkill(ceo) / 100) * (e.held ? 1 : 0.5) : 1;
-  boostCache.set(s, [s.day, v]);
+  boostCache.set(s, [key, v]);
   return v;
 }
 const dom = (p: Person) => roleOf(p.role).d;
@@ -503,12 +525,48 @@ export function measure(s: GameState, o: Okr): number {
     case "raise":
       return (s.rounds ?? []).some((r) => r.k === o.cat) ? 1 : 0;
     case "pms":
-      return s.people.filter((p) => p.role === "pm").length;
+      return productManagers(s);
     case "tested":
       return testedCount(s);
     case "security":
       return Math.round(secFloor(s) * 100);
+    case "legalCov":
+      return Math.round(legalCov(s) * 100);
+    case "contractors":
+      return atRisk(s).length;
+    case "contracts":
+      return outdatedContracts(s);
+    case "launch": {
+      const lp = p ?? s.products[0];
+      return lp && lp.stage === "live" ? 1 : 0;
+    }
+    case "features":
+      return p?.features.filter((f) => f.status === "done").length ?? 0;
+    case "pay":
+      return underpaidStaff(s).length;
   }
+}
+/** Product managers doing discovery: people with the PM role, not a C-level holding the CPO seat. */
+export const productManagers = (s: GameState) => s.people.filter((p) => p.role === "pm" && !isCLevel(p)).length;
+/** Staff paid under 92% of their local market (the same bar the morale plan raises). */
+export const underpaidStaff = (s: GameState) => s.people.filter((p) => !p.founder && p.salary < localMarket(s, p) * 0.92);
+/** Staff whose signed clauses don't match the current template yet. */
+export function outdatedContracts(s: GameState): number {
+  const t = s.jobClauses;
+  if (!t) return 0;
+  return s.people.filter((p) => {
+    if (p.founder || p.notice) return false;
+    const a = p.clauses ?? { nc: 0, ip: false, conf: false },
+      notEmp = p.eng === "contractor" || p.eng === "freelance";
+    return a.nc !== (notEmp ? 0 : t.nc) || !!a.ip !== !!t.ip || !!a.conf !== !!t.conf;
+  }).length;
+}
+/** True when at least one non-executive PM works on that product's team. */
+export function pmCovers(s: GameState, p: { id: string }): boolean {
+  return s.people.some(
+    (x) =>
+      x.role === "pm" && !isCLevel(x) && teamOf(s, x.id)?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) === true,
+  );
 }
 /** Google's OKR grade: progress from where it started to the target, 0–1. */
 export const scoreOf = (s: GameState, o: Okr) => {
@@ -523,7 +581,7 @@ export const fmtOkr = (o: Okr, v: number) =>
       : "not yet"
     : ["rev", "mrr", "clientRev", "rpe"].includes(o.kind)
       ? fmtRev(v)
-      : o.kind === "cover"
+      : o.kind === "cover" || o.kind === "legalCov"
         ? `${Math.round(v * 100)}%`
         : o.kind === "runway"
           ? v >= 99
@@ -531,7 +589,7 @@ export const fmtOkr = (o: Okr, v: number) =>
             : `${v.toFixed(1)} mo`
           : o.kind === "rating"
             ? v.toFixed(1)
-            : o.kind === "enter"
+            : o.kind === "enter" || o.kind === "launch"
               ? v
                 ? "yes"
                 : "no"
@@ -576,20 +634,22 @@ export function proposals(s: GameState): Okr[] {
     const d = x.founder ? (x.role === "founder" ? "ceo" : dom(x)) : dom(x);
     const domains =
       x.role === "ceo"
-        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people", "product", "security"].filter((k) => !held.has(k))]
-        : x.founder
-          ? ms && ms !== "exec"
-            ? ceo
-              ? [ms]
-              : ["ceo", ms]
-            : ceo
-              ? d !== "ceo" && !held.has(d)
-                ? [d]
-                : []
-              : ["ceo", ...(d !== "ceo" ? [d] : [])]
-          : d === "exec"
-            ? []
-            : [d];
+        ? ["ceo", ...["eng", "marketing", "finance", "sales", "people", "legal", "product", "security"].filter((k) => !held.has(k))]
+        : x.role === "coo"
+          ? ["coo"]
+          : x.founder
+            ? ms && ms !== "exec"
+              ? ceo
+                ? [ms]
+                : ["ceo", ms]
+              : ceo
+                ? d !== "ceo" && !held.has(d)
+                  ? [d]
+                  : []
+                : ["ceo", ...(d !== "ceo" ? [d] : [])]
+            : d === "exec"
+              ? []
+              : [d];
     for (const k of domains) {
       cur = k;
       if (k === "ceo") {
@@ -641,15 +701,15 @@ export function proposals(s: GameState): Okr[] {
             act: job("ops"),
             actL: "Post a job: ops engineer",
           });
-        const dev = s.products.find((p) => p.stage === "dev");
-        if (!buggy && !dev && k === "eng")
+        const top = [...live].sort((a, b) => b.users - a.users)[0];
+        if (top && top.rating < 5 && (!buggy || buggy.bugs <= 8))
           add(x, {
             title: tr("Lift the main product's rating by 0.2"),
             why: tr("Ship the most-voted features; quality wins users."),
             kind: "rating",
-            pid: live[0]?.id,
-            base: live[0]?.rating ?? 3,
-            target: Math.min(5, (live[0]?.rating ?? 3) + 0.2),
+            pid: top.id,
+            base: top.rating,
+            target: Math.min(5, top.rating + 0.2),
             dir: 1,
           });
       } else if (k === "marketing") {
@@ -659,13 +719,13 @@ export function proposals(s: GameState): Okr[] {
             title: tr("Grow {{name}} from {{v1}} to {{v2}} users", {
               name: top.name,
               v1: Math.round(top.users).toLocaleString(numLoc()),
-              v2: Math.round(top.users * 1.25).toLocaleString(numLoc()),
+              v2: Math.round(Math.max(100, top.users * 1.25)).toLocaleString(numLoc()),
             }),
             why: tr("+25% in a quarter: more campaigns and a marketing budget behind it."),
             kind: "users",
             pid: top.id,
             base: top.users,
-            target: Math.round(top.users * 1.25),
+            target: Math.round(Math.max(100, top.users * 1.25)),
             dir: 1,
           });
         const mine = new Set(s.products.map((p) => p.cat)),
@@ -826,11 +886,108 @@ export function proposals(s: GameState): Okr[] {
             actL: "Post a job: full-stack developer",
           });
         }
+        const under = underpaidStaff(s);
+        if (under.length && mor >= 75)
+          add(x, {
+            title: tr("Pay everyone at least 92% of market (now {{v0}} under)", { v0: under.length }),
+            why: tr("Underpaid people are the likeliest to leave and the hardest to keep: bring them up to market."),
+            kind: "pay",
+            base: under.length,
+            target: 0,
+            dir: -1,
+          });
+      } else if (k === "legal") {
+        const cov = Math.round(legalCov(s) * 100),
+          risky = atRisk(s);
+        if (cov < 60)
+          add(x, {
+            title: tr("Legal coverage to 60% (now {{v0}}%)", { v0: cov }),
+            why: tr(
+              "Legal coverage lowers inspection risk, fines, subsidiary set-up cost and time, and legal bills. Good counsel matters: skill and morale drive it.",
+            ),
+            kind: "legalCov",
+            base: cov,
+            target: 60,
+            dir: 1,
+            act: job("lawyer"),
+            actL: "Post a job: legal counsel",
+          });
+        if (risky.length)
+          add(x, {
+            title: tr("Bring every at-risk contractor onto a solid contract"),
+            why: tr(
+              "{{length}} contractor{{v1}} could be ruled an employee in an inspection. Legal can move them to a proper contract before that happens.",
+              { length: risky.length, v1: risky.length === 1 ? "" : "s" },
+            ),
+            kind: "contractors",
+            base: risky.length,
+            target: 0,
+            dir: -1,
+          });
+        const stale = outdatedContracts(s);
+        if (stale > 0)
+          add(x, {
+            title: tr("Bring every contract up to the current template"),
+            why: tr("{{length}} contract{{v1}} still use old clauses: IP, confidentiality and non-compete protections don't apply.", {
+              length: stale,
+              v1: stale === 1 ? "" : "s",
+            }),
+            kind: "contracts",
+            base: stale,
+            target: 0,
+            dir: -1,
+            act: { t: "updateClauses" } as never,
+            actL: "Update all contracts",
+          });
+      } else if (k === "coo") {
+        const net = mrr(s) - burn(s),
+          run = net >= 0 ? 99 : s.cash / -net,
+          m = stageMetrics(s),
+          rpe = m.rev / Math.max(1, m.heads),
+          bench = rpeBench(s),
+          low = live.length ? Math.min(...live.map(opsCover)) : 1;
+        if (live.length && low < 0.7)
+          add(x, {
+            title: tr("On-call coverage of 70% on every live product"),
+            why: tr("Operations keeps the servers covered: the weakest product is at {{v0}}%. Outages cost users and SLA credits.", {
+              v0: Math.round(low * 100),
+            }),
+            kind: "cover",
+            base: low,
+            target: 0.7,
+            dir: 1,
+            act: job("ops"),
+            actL: "Post a job: ops engineer",
+          });
+        else if (m.heads >= 20 && rpe < bench * 0.8)
+          add(x, {
+            title: tr("Revenue per employee to {{v0}}", { v0: fmtRev(Math.min(bench, rpe * 1.15)) }),
+            why: tr(
+              "Operations turns the plan into output: {{v0}} a head against a benchmark of {{v1}}. Cut what doesn't pay and ship what does.",
+              {
+                v0: fmtRev(rpe),
+                v1: fmtRev(bench),
+              },
+            ),
+            kind: "rpe",
+            base: rpe,
+            target: Math.min(bench, rpe * 1.15),
+            dir: 1,
+          });
+        else if (run < 12)
+          add(x, {
+            title: tr("Runway of 12 months"),
+            why: tr("Operations watches the cost base: at today's burn the money lasts {{v0}} months.", { v0: run.toFixed(1) }),
+            kind: "runway",
+            base: run,
+            target: 12,
+            dir: 1,
+          });
       } else if (k === "security") {
         // [#130] the CISO: security maturity on every live product (a breach costs less and is found sooner)
         if (live.length) {
           const now = Math.round(secFloor(s) * 100);
-          if (now < 80)
+          if (now < 100)
             add(x, {
               title: tr("Security maturity of {{v0}}% on every live product", { v0: Math.min(100, now + 30) }),
               why: tr(
@@ -848,8 +1005,11 @@ export function proposals(s: GameState): Okr[] {
             });
         }
       } else if (k === "product") {
-        // [#35] the CPO: product managers first, then ideas tested before they're built (a test takes about four weeks)
-        const pms = s.people.filter((p) => p.role === "pm").length;
+        // [#35] the CPO: product managers and idea testing; with no PM on a product the CPO tests it themselves
+        const pms = productManagers(s),
+          cpo = seatHolder(s, "product").who;
+        const uncovered = s.products.filter((p) => !pmCovers(s, p));
+        const testers = pms + (cpo && uncovered.length ? 1 : 0);
         if (live.length && !pms)
           add(x, {
             title: tr("Hire a product manager"),
@@ -861,17 +1021,41 @@ export function proposals(s: GameState): Okr[] {
             act: job("pm"),
             actL: "Post a job: product manager",
           });
-        else if (pms) {
-          const now = testedCount(s);
+        if (testers > 0 && s.products.length)
           add(x, {
-            title: tr("Test {{v0}} backlog ideas this quarter", { v0: 3 * pms }),
-            why: tr("{{v0}} product managers, about three tests each a quarter: build the hits, skip the duds.", { v0: pms }),
+            title: tr("Test {{v0}} backlog ideas this quarter", { v0: 3 * testers }),
+            why: tr("{{v0}} tester{{v1}}, about three ideas each a quarter: build the hits, skip the duds.", {
+              v0: testers,
+              v1: testers === 1 ? "" : "s",
+            }),
             kind: "tested",
-            base: now,
-            target: now + 3 * pms,
+            base: testedCount(s),
+            target: testedCount(s) + 3 * testers,
             dir: 1,
           });
-        }
+        const beta = s.products.find((p) => p.stage === "beta" && p.frozen == null && p.closing == null);
+        const devp = beta ?? s.products.find((p) => p.stage === "dev" && p.frozen == null);
+        if (devp)
+          add(x, {
+            title: tr("Launch {{name}} 1.0", { name: devp.name }),
+            why: tr("A product in development only pays once it's live. The CPO checks the backlog, quality and launch readiness."),
+            kind: "launch",
+            pid: devp.id,
+            base: 0,
+            target: 1,
+            dir: 1,
+          });
+        const top = [...live].sort((a, b) => b.users - a.users)[0];
+        if (top?.features.some((f) => f.status === "todo" && f.origin !== "compliance"))
+          add(x, {
+            title: tr("Ship {{v0}} more features on {{name}}", { v0: 2, name: top.name }),
+            why: tr("The roadmap only pays when items ship: keep the most-voted tested hits moving and skip the duds."),
+            kind: "features",
+            pid: top.id,
+            base: top.features.filter((f) => f.status === "done").length,
+            target: top.features.filter((f) => f.status === "done").length + 2,
+            dir: 1,
+          });
       } else if (k === "support" || k === "design") {
         const top = [...live].sort((a, b) => b.users - a.users)[0];
         if (top)
@@ -1077,12 +1261,17 @@ export function stepSeat(st: Step): string {
           ? "product"
           : a === "security"
             ? "security"
-            : ["qa", "ops", "design"].includes(a)
-              ? "eng"
-              : a === "support"
-                ? "exec"
-                : "people";
+            : a === "lawyer"
+              ? "legal"
+              : a === "accountant"
+                ? "finance"
+                : ["qa", "ops", "design"].includes(a)
+                  ? "eng"
+                  : a === "support"
+                    ? "exec"
+                    : "people";
   if (["prio", "feat", "autopick", "platform", "freeze"].includes(k)) return "eng";
+  if (k === "clauses") return "legal";
   if (k === "newteam") return "exec";
   if (k === "price") return "marketing";
   if (k === "autoclients") return "sales";
@@ -1118,6 +1307,33 @@ export const secFloor = (s: GameState) => {
 };
 /** ideas product managers have tested so far, across products */
 export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
+/** What the COO is carrying for empty seats: plan steps waiting on their desk, done by them, and how many seats they cover. */
+export function cooWork(s: GameState, q?: string): { who: Person | null; pending: number; done: number; seats: number } {
+  const coo = s.people.find((p) => !p.founder && p.role === "coo");
+  if (!coo) return { who: null, pending: 0, done: 0, seats: 0 };
+  const e = s.exec;
+  const okrs: Okr[] = q
+    ? (e?.hist.find((h) => h.q === q)?.okrs ?? (e?.q === q && e?.held ? e.props.filter((o) => e.picked.includes(o.id)) : []))
+    : e?.held
+      ? e.props.filter((o) => e.picked.includes(o.id))
+      : (e?.props ?? []);
+  let pending = 0,
+    done = 0;
+  const seats = new Set<string>();
+  for (const o of okrs)
+    for (const st of o.steps ?? []) {
+      if (!st.act) continue;
+      if (st.done) {
+        if (st.by?.includes("(COO)")) done++;
+        continue;
+      }
+      if (executor(s, st)?.id !== coo.id) continue;
+      pending++;
+      const seat = stepSeat(st);
+      if (seat !== "you" && seat !== "exec" && !seatHolder(s, seat).who) seats.add(seat);
+    }
+  return { who: coo, pending, done, seats: seats.size };
+}
 /** Each leader works through the steps they own; each attempt can fail, more often for a weaker leader. */
 function leadersWork(s: GameState, okrs: Okr[], only?: Person): { done: string[]; failed: string[]; by: Map<string, string[]> } {
   const done: string[] = [],
@@ -1344,27 +1560,30 @@ export function clevelsOutOfTeams(s: GameState): number {
 const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
 /** [M116] Functional leadership: a C-level over a discipline lifts its people's output by up to +4% (their leadership
  * skill), the same management-practices evidence as the CEO's (Bloom & Van Reenen 2007). */
-const fnCache = new WeakMap<GameState, [number, Record<string, number>]>();
+const fnCache = new WeakMap<GameState, [string, Record<string, number>]>();
 export function deptBoost(s: GameState, p: Person): number {
+  const ms = mySeat(s),
+    me = s.people.find((x) => x.founder),
+    key = `${s.day}:${s.people.map((x) => `${x.id}:${x.lead ?? 0}:${x.role}:${x.track}:${x.level}`).join("|")}:${ms ?? ""}:${me?.lead ?? 0}`;
   let c = fnCache.get(s);
-  if (!c || c[0] !== s.day) {
+  if (!c || c[0] !== key) {
     const m: Record<string, number> = {};
     for (const x of s.people)
       if (isCLevel(x) && x.role !== "ceo" && x.role !== "coo") {
         const k = fam(roleOf(x.role).d);
         m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
       }
-    const ms = mySeat(s),
-      me = s.people.find((x) => x.founder);
     if (ms && ms !== "exec" && me) {
       const k = fam(ms);
       m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (me.lead ?? 0)) / 100);
     }
-    c = [s.day, m];
+    c = [key, m];
     fnCache.set(s, c);
   }
   return isCLevel(p) ? 1 : (c[1][fam(roleOf(p.role).d)] ?? 1);
 }
+/** [M116] What a person's output is multiplied by: the hired CEO's management boost and their department head's boost. */
+export const outputBoost = (s: GameState, p: Person) => mgmtBoost(s) * deptBoost(s, p);
 
 // ── [M117] Action plans: the concrete steps behind each goal ────────────────────────────────────────────────────
 // Steps follow the levers the game models: priorities (bugs vs features), price against the reference price
@@ -1853,6 +2072,133 @@ export function planFor(s: GameState, o: Okr): Step[] {
         go: ["products", { prodtab: "backlog" }],
       });
       break;
+    case "legalCov":
+      if (legalCov(s) < 0.6) {
+        add({
+          l: tr("Hire a lawyer"),
+          why: tr("About one in-house lawyer per 150 staff: coverage lowers legal risk and bills across the company."),
+          key: "job:lawyer:0",
+          act: job("lawyer"),
+        });
+        add({
+          l: tr("Open Company → Legal"),
+          why: tr("Contracts, lawsuits and the legal team's coverage."),
+          key: "nav:legal",
+          go: ["company", { company: "legal" }],
+        });
+      }
+      break;
+    case "contractors": {
+      const risky = atRisk(s)
+        .slice()
+        .sort((a, b) => b.salary - a.salary)
+        .slice(0, 3);
+      for (const x of risky)
+        add({
+          l: tr("Sort out {{name}}'s contract", { name: x.name.split(" ")[0] }),
+          why: tr("Move them onto an employee or EOR contract before an inspection does it for you."),
+          key: `nav:contractor:${x.id}`,
+          go: ["company", { company: "employment" }],
+        });
+      add({
+        l: tr("Review every contract in Company → Employment"),
+        why: tr("One inspection can cost back social security and fines for years."),
+        key: "nav:employment",
+        go: ["company", { company: "employment" }],
+      });
+      break;
+    }
+    case "contracts":
+      add({
+        l: tr("Update all contracts to the current template"),
+        why: tr("New hires sign the current clauses; existing contracts need re-papering."),
+        key: "clauses:all",
+        act: { t: "updateClauses" } as never,
+      });
+      add({
+        l: tr("Open Company → Legal"),
+        why: tr("Contracts, clauses and who still needs an update."),
+        key: "nav:legal",
+        go: ["company", { company: "legal" }],
+      });
+      break;
+    case "pay": {
+      const under = underpaidStaff(s)
+        .sort((a, b) => a.salary / localMarket(s, a) - b.salary / localMarket(s, b))
+        .slice(0, 4);
+      for (const x of under) {
+        const pct = Math.max(5, Math.min(30, Math.ceil((0.95 / Math.max(0.1, x.salary / localMarket(s, x)) - 1) * 100)));
+        add({
+          l: `Raise ${x.name.split(" ")[0]} ${pct}%`,
+          why: tr("Paid {{v0}}% under market: the likeliest to be unhappy and leave.", {
+            v0: Math.round((1 - x.salary / localMarket(s, x)) * 100),
+          }),
+          key: `raise:${x.id}`,
+          act: { t: "raise", id: x.id, pct } as never,
+        });
+      }
+      add({
+        l: tr("Review every salary in Team → People"),
+        why: tr("Pay everyone at least 92% of their local market to keep turnover down."),
+        key: "nav:people",
+        go: ["team", { team: "people" }],
+      });
+      break;
+    }
+    case "launch": {
+      if (p)
+        add({
+          l: tr("Open {{name}} and check launch readiness", { name: p.name }),
+          why: tr("Finish the MVP, clear missing industry rules, and launch when the expected value beats the bar."),
+          key: `nav:launch:${p.id}`,
+          go: ["products", {}],
+        });
+      if (p?.stage === "beta" && p.bugs > 8)
+        add({
+          l: `Bugs first on ${p.name}`,
+          why: tr("Bugs hold the projected press score down before launch."),
+          key: `prio:${p.id}:0.6`,
+          act: { t: "priorities", id: p.id, bugs: 0.6, features: 0.3, debt: 0.1 } as never,
+        });
+      if (p && !p.autoPick)
+        add({
+          l: `Build what ${p.name}'s users vote for`,
+          why: tr("The most-voted features make a stronger launch."),
+          key: `autopick:${p.id}`,
+          act: { t: "autoPick", id: p.id, v: true } as never,
+        });
+      if (p && p.stage === "beta")
+        add({
+          l: tr("Open {{name}} to launch 1.0", { name: p.name }),
+          why: tr("The launch button is on the product's overview."),
+          key: `nav:launch-now:${p.id}`,
+          go: ["products", {}],
+        });
+      break;
+    }
+    case "features":
+      if (p) {
+        add({
+          l: `Set ${p.name} to features first`,
+          why: tr("Priorities 70% features, 20% bugs, 10% tech debt for the quarter."),
+          key: `feat:${p.id}`,
+          act: { t: "priorities", id: p.id, features: 0.7, bugs: 0.2, debt: 0.1 } as never,
+        });
+        if (!p.autoPick)
+          add({
+            l: `Build what ${p.name}'s users vote for`,
+            why: tr("Tested hits first, then the most-voted requests."),
+            key: `autopick:${p.id}`,
+            act: { t: "autoPick", id: p.id, v: true } as never,
+          });
+        add({
+          l: tr("Open the backlog"),
+          why: tr("Products → Backlog: see what's tested and what's waiting."),
+          key: "nav:backlog",
+          go: ["products", { prodtab: "backlog" }],
+        });
+      }
+      break;
     case "acquire": {
       const d = (o.act as { id?: string } | undefined)?.id,
         deal = s.world?.deals?.find((x) => x.id === d);
@@ -1942,6 +2288,8 @@ export function stepDone(s: GameState, st: Step): boolean {
       const name = st.key.slice("newteam:".length);
       return s.teams.some((t) => t.name === name);
     }
+    case "clauses":
+      return outdatedContracts(s) === 0;
     case "perk":
       return !s.perks.includes(a);
     case "sub":
@@ -2116,9 +2464,17 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
       return { go: "ranking", tabs: {}, l: "Ranking (revenue ÷ employees)" };
     case "heads":
     case "morale":
-      return { go: "team", tabs: { team: "people" }, l: o.kind === "heads" ? "Team · people" : "Team · people (morale column)" };
+    case "pay":
+      return {
+        go: "team",
+        tabs: { team: "people" },
+        l: o.kind === "heads" ? "Team · people" : o.kind === "pay" ? "Team · people (salary vs market)" : "Team · people (morale column)",
+      };
     case "enter":
       return { go: "products", tabs: {}, l: "Products" };
+    case "launch":
+    case "features":
+      return { go: "products", tabs: {}, prod: o.pid, l: o.kind === "features" ? "Products · backlog" : "Products" };
     case "raise":
       return { go: "finance", tabs: { finance: "eq" }, l: "Finance · Investors" };
     case "acquire":
@@ -2129,6 +2485,19 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
       return { go: "products", tabs: { prodtab: "backlog" }, l: "Products · backlog" };
     case "security":
       return { go: "products", tabs: { prodtab: "security" }, l: "Products · security" };
+    case "legalCov":
+    case "contractors":
+    case "contracts":
+      return {
+        go: "company",
+        tabs: { company: "legal" },
+        l:
+          o.kind === "legalCov"
+            ? "Company · Legal (coverage)"
+            : o.kind === "contractors"
+              ? "Company · Legal (contractors at risk)"
+              : "Company · Legal (contracts)",
+      };
   }
 }
 

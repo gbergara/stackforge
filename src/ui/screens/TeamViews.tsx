@@ -665,6 +665,7 @@ function explain(s: GameState, t: Team) {
     design: "build",
     qa: "build",
     founder: "build",
+    product: "product",
     support: "support",
     marketing: "growth",
     sales: "growth",

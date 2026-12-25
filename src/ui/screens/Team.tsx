@@ -1194,7 +1194,9 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
   });
   const [pickedTeam, setPickedTeam] = useState(() => s.teams.find((t) => t.id === pre?.team)?.id);
   const duty = dutyOfRole(f.role);
-  const team = pickedTeam ?? (duty === "security" || duty === "sre" || duty === "legal" ? teamForRole(s, f.role) : (s.teams[0]?.id ?? ""));
+  const team =
+    pickedTeam ??
+    (duty === "security" || duty === "sre" || duty === "legal" || duty === "product" ? teamForRole(s, f.role) : (s.teams[0]?.id ?? ""));
   // [M119] keep the chosen office one with room for this way of working
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the way of working or the office changes (the state object is changed in place)
   useEffect(() => {
@@ -2444,6 +2446,7 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
 /** [#227] the skills each duty needs, to judge a team's gaps (no duties: a general squad) */
 const DUTY_SKILLS: Record<string, string[]> = {
   build: ["prog", "test", "design", "db"],
+  product: ["design", "sales"],
   support: ["serv"],
   growth: ["sales", "mkt"],
   ops: ["ops", "db"],

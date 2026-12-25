@@ -130,6 +130,7 @@ export const activityLabels = () => [
   tr("infrastructure"),
   tr("quality"),
   tr("design"),
+  tr("product"),
   tr("sales"),
   tr("marketing"),
   tr("customer success"),

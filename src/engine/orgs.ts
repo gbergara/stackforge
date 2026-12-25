@@ -34,6 +34,7 @@ export interface Org {
 
 export const ORG_PRESETS: [Duty, string][] = [
   ["build", "Engineering"],
+  ["product", "Product"],
   ["support", "Support"],
   ["growth", "Growth"],
   ["ops", "Platform"],
@@ -58,6 +59,7 @@ export function dutyLoad(p: Product, d: Duty): number {
       0.2 + Math.min(4, feat / 20) + Math.min(2, mig / 20) + Math.min(1, p.bugs / 15) + (p.debt > 0.5 ? Math.min(0.6, p.debt / 40) : 0)
     );
   }
+  if (d === "product") return 0.4 + Math.min(4, p.features.filter((f) => f.status === "todo" && f.origin !== "compliance").length * 0.2);
   if (d === "support") return live ? 0.1 + Math.min(3, ticketRate(p) / 22.5) : 0;
   if (d === "ops") return live ? Math.min(1.5, 0.1 + p.users / 20000) : 0;
   if (d === "growth") return p.stage === "live" ? 0.5 + Math.min(1, p.users / 10000) : 0;
@@ -79,7 +81,7 @@ export function orgItems(s: GameState, o: Org): { target: TargetRef; load: numbe
       (p) =>
         (o.scope === "all" || o.scope.includes(p.id)) &&
         !(o.duty === "build" && p.frozen != null) &&
-        (o.duty === "build" || p.stage !== "dev"),
+        (o.duty === "build" || o.duty === "product" || p.stage !== "dev"),
     )
     .map((p) => ({ target: { kind: "product", id: p.id } as TargetRef, load: dutyLoad(p, o.duty) * focusOf(p, o.duty) }));
 }
@@ -307,6 +309,7 @@ export function staffOrg(s: GameState, o: Org): string[] {
 export function directorsFor(s: GameState, o: Org): Person[] {
   const deps: Record<Duty, string[]> = {
     build: ["eng", "qa", "design"],
+    product: ["product"],
     support: ["support"],
     growth: ["marketing", "sales"],
     ops: ["ops", "eng"],
@@ -404,6 +407,7 @@ export function autoOrgs(s: GameState): string {
 export function nameTeams(s: GameState, o: Org): string[] {
   const SUF: Record<Duty, string> = {
     build: "squad",
+    product: "product",
     support: "support",
     growth: "growth",
     ops: "platform",
@@ -455,6 +459,7 @@ export function nameTeams(s: GameState, o: Org): string[] {
 /** [M120] Which positions can direct an organization: the role to post, and the titles (level 4 manager, level 5 C-level). */
 export const DIRECTOR_ROLES: Record<Duty, RoleId[]> = {
   build: ["backend", "qa", "designer"],
+  product: ["pm"],
   support: ["support"],
   growth: ["marketer", "sales"],
   ops: ["ops", "backend"],

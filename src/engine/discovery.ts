@@ -11,6 +11,7 @@ import { feedMsg } from "../i18n/messages";
 import { feed, rng, teamOf } from "./core";
 import { MODELS } from "./data/categories";
 import { fnv } from "./rng";
+import { isCLevel, outputBoost, seatHolder } from "./exec";
 import type { Feature, GameState, Person, Product } from "./types";
 
 export const AB_MIN_DAYS = 14,
@@ -42,9 +43,15 @@ export function testPlan(p: Product): { how: "ab" | "talk"; days: number } {
   const ab = p.stage === "dev" || p.users < 1 ? Infinity : Math.ceil(Math.max(AB_MIN_DAYS, (AB_MIN_DAYS * abUsers(p)) / p.users));
   return ab <= TALK_DAYS ? { how: "ab", days: ab } : { how: "talk", days: TALK_DAYS };
 }
+/** [#272] A PM's test takes the base days divided by the management and department boost (leadership speeds discovery). */
+export function testPlanFor(s: GameState, p: Product, pm: Person): { how: "ab" | "talk"; days: number } {
+  const plan = testPlan(p);
+  return { ...plan, days: Math.max(1, Math.round(plan.days / Math.max(1, outputBoost(s, pm)))) };
+}
 const pmsOn = (s: GameState, p: Product): Person[] =>
   s.people.filter(
-    (x) => x.role === "pm" && teamOf(s, x.id)?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) === true,
+    (x) =>
+      x.role === "pm" && !isCLevel(x) && teamOf(s, x.id)?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) === true,
   );
 export const hasPm = (s: GameState, p: Product) => pmsOn(s, p).length > 0;
 const testable = (f: Feature) => f.status === "todo" && f.origin !== "compliance" && f.origin !== "mvp" && f.seen == null && !f.test;
@@ -73,15 +80,21 @@ export function discoveryTick(s: GameState) {
         );
     }
   }
+  const cpo = seatHolder(s, "product");
   for (const pm of s.people) {
     if (pm.role !== "pm" || pm.hours <= 0) continue;
     if (s.products.some((p) => p.features.some((f) => f.test?.by === pm.id))) continue;
+    const isCpo = isCLevel(pm) && cpo.who?.id === pm.id;
+    if (isCLevel(pm) && !isCpo) continue;
     const t = teamOf(s, pm.id);
-    const mine = s.products.filter((p) => t?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id));
+    // [#272] with no PM on a product's team, the CPO tests its backlog themselves
+    const mine = isCpo
+      ? s.products.filter((p) => !hasPm(s, p))
+      : s.products.filter((p) => t?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id));
     const cands = mine.flatMap((p) => p.features.filter(testable).map((f) => ({ p, f })));
     if (!cands.length) continue;
     const { p, f } = cands.sort((a, b) => b.f.votes - a.f.votes)[0];
-    const plan = testPlan(p);
+    const plan = testPlanFor(s, p, pm);
     f.test = { from: s.day, days: plan.days, how: plan.how, by: pm.id };
   }
 }

@@ -32,9 +32,59 @@ import {
   type Okr,
 } from "../../engine/exec";
 import { fmt$ } from "../../engine";
+import { seatStatus, type SeatFact } from "../../engine/seatStatus";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill } from "../kit";
 import { openPerson } from "../face";
+
+function seatFactLabel(f: SeatFact): string {
+  switch (f.k) {
+    case "openBugs":
+      return tr("{{n}} open bugs", { n: f.v });
+    case "minCoverage":
+      return tr("weakest on-call coverage {{n}}%", { n: f.v });
+    case "users":
+      return tr("{{n}} users on the biggest product", { n: f.v.toLocaleString() });
+    case "openMarkets":
+      return tr("{{n}} open markets", { n: f.v });
+    case "clientRevenue":
+      return tr("{{v0}} client work in 90 days", { v0: fmt$(f.v) });
+    case "financeTier":
+      return f.v >= 2
+        ? tr("CFO tools on: unit economics, commitments, funding advice")
+        : f.v === 1
+          ? tr("accountant tools on")
+          : tr("no finance tools yet");
+    case "hrCoverage":
+      return tr("HR coverage {{n}}%", { n: f.v });
+    case "recruitCoverage":
+      return tr("recruiting coverage {{n}}%", { n: f.v });
+    case "legalCoverage":
+      return tr("legal coverage {{n}}%", { n: f.v });
+    case "atRiskContractors":
+      return tr("{{n}} contractors at risk", { n: f.v });
+    case "openCases":
+      return tr("{{n}} open lawsuits", { n: f.v });
+    case "productManagers":
+      return tr("{{n}} product managers", { n: f.v });
+    case "ideasTested":
+      return tr("{{n}} ideas tested", { n: f.v });
+    case "uncoveredProducts":
+      return f.v ? tr("{{n}} products with no PM: the CPO tests their backlog", { n: f.v }) : tr("every product has a PM");
+    case "securityMaturity":
+      return tr("weakest security maturity {{n}}%", { n: f.v });
+    case "breaches":
+      return tr("{{n}} breaches on record", { n: f.v });
+    case "pendingSteps":
+      return tr("{{n}} plan steps waiting for an empty seat", { n: f.v });
+    case "doneSteps":
+      return tr("{{n}} carried out this quarter", { n: f.v });
+    case "emptySeats":
+      return tr("{{n}} empty seats covered", { n: f.v });
+    default:
+      return "";
+  }
+}
 
 function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boolean; sel?: boolean; toggle?: () => void }) {
   const v = measure(s, o),
@@ -427,7 +477,12 @@ export function Leadership({ s }: { s: GameState }) {
             const h = seatHolder(s, d),
               info = SEAT_INFO[d],
               mine = mySeat(s) === d,
-              need = s.people.length >= from;
+              need = s.people.length >= from,
+              st = seatStatus(s, d),
+              facts = st.facts
+                .filter((f) => f.k !== "staff")
+                .map(seatFactLabel)
+                .filter(Boolean);
             return (
               <div key={d} className="gitem stack" style={{ gap: 4, borderColor: mine ? "var(--acc)" : undefined }}>
                 <div className="row between">
@@ -450,6 +505,38 @@ export function Leadership({ s }: { s: GameState }) {
                 <span className="tiny">
                   <b>{tr("In the game:")}</b> {tr(info.does)}
                 </span>
+                {h.who && (
+                  <div className="stack" style={{ gap: 2 }}>
+                    {d === "exec" && st.boostPct > 0 && (
+                      <span className="tiny good">
+                        {tr("Active now: +{{pct}}% output for {{n}} people.", {
+                          pct: st.boostPct,
+                          n: st.facts.find((f) => f.k === "staff")?.v ?? 0,
+                        })}
+                      </span>
+                    )}
+                    {d !== "exec" && d !== "coo" && st.boostPct > 0 && (
+                      <span className="tiny good">
+                        {(st.facts.find((f) => f.k === "staff")?.v ?? 0) > 0
+                          ? tr("Active now: +{{pct}}% output for {{n}} people in the department.", {
+                              pct: st.boostPct,
+                              n: st.facts.find((f) => f.k === "staff")?.v ?? 0,
+                            })
+                          : tr("Active now: +{{pct}}% output boost; no department staff to boost yet.", { pct: st.boostPct })}
+                      </span>
+                    )}
+                    {facts.length > 0 && (
+                      <span className="tiny mute" style={{ lineHeight: 1.35 }}>
+                        {facts.join(" · ")}
+                      </span>
+                    )}
+                    {d === "security" && (st.facts.find((f) => f.k === "staff")?.v ?? 0) === 0 && (
+                      <span className="tiny warn">
+                        {tr("No security engineers yet: the seat proposes the hire, but no security work happens until one joins.")}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {!h.who && (
                   <span className="tiny warn">
                     <b>{tr("Without one:")}</b> {tr(info.lack)}
