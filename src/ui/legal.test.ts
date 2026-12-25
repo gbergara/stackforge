@@ -144,6 +144,16 @@ describe("[#253] Legal department and lawsuits", () => {
     expect(es).toContain("Demandas");
   });
 
+  it("[#268] renders neutral dashes instead of negative zero when there is no legal coverage", () => {
+    const s = newGame(268, undefined, undefined, 1998);
+    expect(legalCov(s)).toBe(0);
+    const html = renderToStaticMarkup(createElement(Legal, { s }));
+    expect(html).not.toContain("−0%");
+    expect(html).not.toContain("−0");
+    expect(html).toContain("— / ×1.30");
+    expect(html).toContain("— / —");
+  });
+
   it("lists contracts with and without clauses and updates employees, including from their card", () => {
     const { s } = setup(100);
     const emp = {

@@ -14,6 +14,19 @@ import { dispatch } from "../store";
 import { ClausesCard } from "./Employment";
 import { Invoices } from "./Finance";
 
+const reduction = (v: number) => {
+  const n = Math.round(v);
+  return n > 0 ? `−${n}%` : "—";
+};
+const points = (v: number) => {
+  const n = Math.round(v);
+  return n > 0 ? `+${n} pp` : "—";
+};
+const plus = (v: number) => {
+  const n = Math.round(v);
+  return n > 0 ? `+${n}` : "—";
+};
+
 const LEGAL_CATS = [
   "Professional services|IP settlements",
   "Professional services|Court costs",
@@ -94,35 +107,35 @@ export function Legal({ s }: { s: GameState }) {
             <div className="row between">
               <span className="mute">{tr("Contractor risk / findings")}</span>
               <b className="num">
-                −{Math.round(50 * cov)}% / ×{(1.3 - 0.25 * cov).toFixed(2)}
+                {reduction(50 * cov)} / ×{(1.3 - 0.25 * cov).toFixed(2)}
               </b>
             </div>
             <div className="row between">
               <span className="mute">{tr("Subsidiary setup cost / time")}</span>
               <b className="num">
-                −{Math.round(40 * cov)}% / −{Math.round(30 * cov)}%
+                {reduction(40 * cov)} / {reduction(30 * cov)}
               </b>
             </div>
             <div className="row between">
               <span className="mute">{tr("Contractor IP claim win chance")}</span>
-              <b className="num">+{Math.round(30 * cov)} pp</b>
+              <b className="num">{points(30 * cov)}</b>
             </div>
             <div className="row between">
               <span className="mute">{tr("Rival lawsuit settlement / defence fees")}</span>
               <b className="num">
-                −{Math.round(20 * cov)}% / −{Math.round(40 * cov)}%
+                {reduction(20 * cov)} / {reduction(40 * cov)}
               </b>
             </div>
             <div className="row between">
               <span className="mute">{tr("Burofax success / court costs")}</span>
               <b className="num">
-                +{Math.round(15 * cov)} pp / −{Math.round(40 * cov)}%
+                {points(15 * cov)} / {reduction(40 * cov)}
               </b>
             </div>
             <div className="row between">
               <span className="mute">{tr("Court enforcement / trial odds")}</span>
               <b className="num">
-                +{Math.round(10 * cov)} / +{Math.round(15 * cov)} pp
+                {plus(10 * cov)} / {points(15 * cov)}
               </b>
             </div>
           </div>
