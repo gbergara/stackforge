@@ -1,3 +1,5 @@
+import { tr } from "../i18n/core";
+import { businessAssets } from "./ledger";
 import { feedMsg } from "../i18n/messages";
 import { officesOf } from "./expansion";
 import { rivalOffices } from "./founders";
@@ -10,8 +12,8 @@ import { numLoc } from "./core";
 // Growth of the simulated firms: Gibrat's law (proportionate random growth) with volatility falling with size
 // (Stanley et al. 1996, Nature 379), momentum (AR(1) drift), and a weak pull back to the Zipf curve; firms that fall
 // out of the top few hundred are replaced by risers. Market value: revenue × the era's software EV/Sales (Damodaran).
-// Stages: the EU SME definition (Recommendation 2003/361/EC: staff and turnover bands) and the OECD-Eurostat
-// high-growth enterprise (≥ 20% a year over three years, 10+ staff).
+// Stages: the EU SME definition (96/280/EC, then 2003/361/EC from 2005) and the OECD-Eurostat
+// high-growth enterprise (>20% annualised over three years, 10+ employees at the start).
 import type { GameState } from "./types";
 import { CATS, type CategoryId } from "./data/categories";
 import { CITIES, cityById } from "./data/offices";
@@ -299,14 +301,17 @@ export function myRevenue(s: GameState) {
     prev = m.slice(-24, -12).reduce((a, x) => a + x.rev, 0);
   return { ttm, growth: prev > 0 && m.length >= 24 ? ttm / prev - 1 : 0 };
 }
-/** Annualised revenue growth over (up to) three years, for the OECD high-growth test. */
+/** OECD-Eurostat (2007). Compare two month-end counts 36 months apart.
+ * Turnover needs two full 12-month totals ending on those same dates. */
 export function growth3(s: GameState) {
-  const m = s.monthly;
-  if (m.length < 24) return 0;
-  const n = Math.min(3, Math.floor(m.length / 12) - 1),
-    now = m.slice(-12).reduce((a, x) => a + x.rev, 0),
-    then = m.slice(-12 * (n + 1), -12 * n).reduce((a, x) => a + x.rev, 0);
-  return then > 0 ? Math.pow(now / then, 1 / n) - 1 : 0;
+  const m = s.monthly,
+    start = m.at(-37)?.heads,
+    end = m.at(-1)?.heads;
+  if (start == null || start < 10) return 0;
+  const jobs = end == null ? 0 : Math.cbrt(end / start) - 1;
+  if (m.length < 48) return jobs;
+  const base = m.slice(-48, -36).reduce((a, x) => a + x.rev, 0);
+  return base > 0 ? Math.max(jobs, Math.cbrt(myRevenue(s).ttm / base) - 1) : jobs;
 }
 export const rivalRev = (x: NonNullable<GameState["rivals"]>[number]) =>
   x.users * x.price * (x.model === "ads" ? 1 : x.model === "once" ? 0.08 * 0.15 : x.model === "freemium" ? 0.03 : 0.05) * 12;
@@ -648,18 +653,24 @@ export const MILESTONES: [number, string][] = [
 ];
 
 // ── Company stages ──────────────────────────────────────────────────────────────────────────────────────────────
+type Requirement = [label: string, value: number, target: number, format: (v: number) => string, strict?: boolean];
+export const meetsTarget = (value: number, target: number, strict = false) => (strict ? value > target : value >= target);
 export interface Stage {
   k: number;
   id: string;
   l: string;
   d: string;
-  need: (m: StageM) => [string, number, number, (v: number) => string][];
-  any?: boolean;
+  need: (m: StageM) => Requirement[];
+  staffOrBoth?: boolean;
 }
 export interface StageM {
   heads: number;
   rev: number;
   g3: number;
+  startHeads?: number;
+  months: number;
+  assets: number;
+  year: number;
   value: number;
   countries: number;
   rank: number;
@@ -668,48 +679,59 @@ export interface StageM {
 }
 const n0 = (v: number) => Math.round(v).toLocaleString(numLoc()),
   pc = (v: number) => `${Math.round(v * 100)}%`;
-/** Each stage's tests: [label, value, target, format]; `any` = one of them is enough. */
+/** An enterprise leaves the smaller band at its staff limit or when BOTH financial ceilings are exceeded.
+ * Ranking uses current headcount and assets and trailing turnover, not a legal SME determination. */
+function sizeNeeds(m: StageM, staff: 50 | 250): Requirement[] {
+  const [sales, assets] = staff === 50 ? (m.year < 2005 ? [7, 5] : [10, 10]) : m.year < 2005 ? [40, 27] : [50, 43];
+  return [
+    [tr("Staff"), m.heads, staff, n0],
+    [tr("Annual revenue"), m.rev, sales * 1e6, fmtRev, true],
+    [tr("Total assets"), m.assets, assets * 1e6, fmtRev, true],
+  ];
+}
 export const STAGES: Stage[] = [
   { k: 0, id: "freelancer", l: "Freelancer", d: "Working for clients on your own name.", need: () => [] },
   {
     k: 1,
     id: "startup",
     l: "Startup",
-    d: "A registered company finding its market. EU: a micro enterprise (< 10 staff, ≤ €2M).",
+    get d() {
+      return tr("A registered company finding its market.");
+    },
     need: (m) => [["Register a business", m.company ? 1 : 0, 1, (v) => (v ? "done" : "not yet")]],
   },
   {
     k: 2,
     id: "scaleup",
     l: "Scale-up",
-    d: "Product–market fit and fast growth. OECD: 10+ staff growing ≥ 20% a year over three years.",
-    any: true,
+    get d() {
+      return tr("Revenue or employment grew more than 20% a year over three years, starting with at least 10 employees.");
+    },
     need: (m) => [
-      ["10+ staff and ≥ 20% a year growth", m.heads >= 10 ? m.g3 : 0, 0.2, pc],
-      ["or €2M revenue a year", m.rev, 2e6, fmtRev],
+      [tr("Months of growth history"), Math.max(0, m.months - 1), 36, n0],
+      [tr("Employees three years ago"), m.startHeads ?? 0, 10, m.startHeads == null ? (v) => (v === 0 ? "—" : n0(v)) : n0],
+      [tr("Annualized growth over three years"), m.g3, 0.2, pc, true],
     ],
   },
   {
     k: 3,
     id: "sme",
     l: "Mid-size company",
-    d: "EU medium enterprise: 50–249 staff or over €10M revenue.",
-    any: true,
-    need: (m) => [
-      ["50 staff", m.heads, 50, n0],
-      ["or €10M revenue", m.rev, 1e7, fmtRev],
-    ],
+    get d() {
+      return tr("At least 50 staff or both financial limits for small companies exceeded.");
+    },
+    staffOrBoth: true,
+    need: (m) => sizeNeeds(m, 50),
   },
   {
     k: 4,
     id: "corp",
     l: "Corporation",
-    d: "EU large enterprise: 250+ staff or over €50M revenue. Listing on a stock exchange is possible.",
-    any: true,
-    need: (m) => [
-      ["250 staff", m.heads, 250, n0],
-      ["or €50M revenue", m.rev, 5e7, fmtRev],
-    ],
+    get d() {
+      return tr("At least 250 staff or both financial limits for medium-sized companies exceeded.");
+    },
+    staffOrBoth: true,
+    need: (m) => sizeNeeds(m, 250),
   },
   {
     k: 5,
@@ -751,6 +773,10 @@ export function stageMetrics(s: GameState, rows = ranking(s)): StageM {
     heads: me?.heads ?? s.people.length,
     rev: me?.rev ?? 0,
     g3: growth3(s),
+    startHeads: s.monthly.at(-37)?.heads,
+    months: s.monthly.length,
+    year: year(s),
+    assets: businessAssets(s).total,
     value: me?.value ?? 0,
     countries: new Set(s.offices.map((o) => cityById(o.city)?.cc)).size,
     rank: me?.rank ?? 0,
@@ -759,8 +785,8 @@ export function stageMetrics(s: GameState, rows = ranking(s)): StageM {
   };
 }
 const passes = (st: Stage, m: StageM) => {
-  const t = st.need(m);
-  return !t.length || (st.any ? t.some(([, v, g]) => v >= g) : t.every(([, v, g]) => v >= g));
+  const met = st.need(m).map(([, v, g, , strict]) => meetsTarget(v, g, strict));
+  return st.staffOrBoth ? met[0] || (met[1] && met[2]) : met.every(Boolean);
 };
 /** The highest stage whose own test passes now (a big company with flat sales is a corporation, not a scale-up). */
 export function stageOf(s: GameState, m = stageMetrics(s)): Stage {

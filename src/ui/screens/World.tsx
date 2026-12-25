@@ -16,6 +16,7 @@ import {
   worldRevenue,
   STAGES,
   BADGES,
+  meetsTarget,
   stageMetrics,
   stageOf,
   type RankRow,
@@ -69,7 +70,7 @@ function Move({ now, was }: { now: number; was?: number }) {
 }
 
 /** Freelancer → Startup → Scale-up → Mid-size → Corporation → Multinational → Megacorp → World #1. */
-function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
+export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
   const m = stageMetrics(s, rows),
     cur = stageOf(s, m),
     next = STAGES[cur.k + 1],
@@ -120,16 +121,25 @@ function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
         <div className="stack" style={{ gap: 6 }}>
           <div className="small mute">
             {tr("Next:")} <b>{tx(next.l)}</b>
-            {next.any ? tr(" (any one of these)") : ""}
+            {next.staffOrBoth ? tr(" (meet the staff target or exceed both financial limits)") : ""}
           </div>
-          {next.need(m).map(([l, v, g, f]) => (
+          {next.id === "scaleup" && (
+            <span className="small dim">
+              {tr(
+                "Start with 10 employees. Compare employment over 36 months or annual revenue using 48 months of accounts. The higher growth rate counts.",
+              )}
+            </span>
+          )}
+          {next.need(m).map(([l, v, g, f, strict]) => (
             <div key={l} className="row small" style={{ gap: 10 }}>
               <span style={{ minWidth: 240 }}>{l}</span>
               <div style={{ flex: 1, maxWidth: 320 }}>
-                <Bar v={Math.min(100, (v / g) * 100)} c={v >= g ? "var(--good)" : "var(--acc)"} />
+                <Bar v={Math.max(0, Math.min(100, (v / g) * 100))} c={meetsTarget(v, g, strict) ? "var(--good)" : "var(--acc)"} />
               </div>
               <span className="num mute">
-                {f(v)} / {f(g)}
+                {meetsTarget(v, g, strict) ? "✓ " : ""}
+                {f(v)} / {strict ? "> " : ""}
+                {f(g)}
               </span>
             </div>
           ))}

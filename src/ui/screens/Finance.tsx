@@ -10,7 +10,7 @@ import { marketAt } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { owedTotal } from "../../engine/contracts";
-import { sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
+import { businessAssets, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
 import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
 import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
@@ -1360,14 +1360,11 @@ function Balance({ s }: { s: GameState }) {
   const [range, setRange] = useState<"d" | "all">("all");
   const M = s.monthly,
     yr = year(s);
-  const recv = s.receivables.filter((i) => !i.bad).reduce((a, i) => a + i.amt, 0);
-  const owned = s.offices.filter((o) => o.own).reduce((a, o) => a + o.value, 0);
-  const gear = s.assets.reduce((a, x) => a + Math.max(0, x.cost * (1 - (s.day - x.day) / x.life)), 0);
+  const { recv, owned, gear, total: A } = businessAssets(s);
   const loans = s.loans.reduce((a, l) => a + l.bal, 0),
     morts = s.offices.reduce((a, o) => a + (o.loan?.bal ?? 0), 0),
     tax = s.company ? citEstimate(s).tax : 0;
-  const A = s.cash + recv + owned + gear,
-    L = loans + morts + tax,
+  const L = loans + morts + tax,
     E = A - L;
   const line = (l: string, v: number, hint?: string) => (
     <div className="row between small">

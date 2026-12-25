@@ -1,0 +1,87 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { newGame, serialize, deserialize } from "../engine";
+import { registerNow } from "../engine/incorporation";
+import { newBooks } from "../engine/ledger";
+import { stageMetrics, stageOf, type RankRow } from "../engine/ranking";
+import { Path } from "./screens/World";
+
+function fixture(year = 2005) {
+  const s = newGame(233, "mad", undefined, year);
+  registerNow(s, "Testco", "llc");
+  s.cash = 0;
+  const row: RankRow = {
+    id: "me",
+    me: true,
+    name: "Testco",
+    founded: year,
+    cc: "ES",
+    city: "mad",
+    rank: 900,
+    heads: 22,
+    rev: 3e6,
+    value: 0,
+    products: 1,
+    users: 1,
+    growth: 0,
+  };
+  const stage = () => stageOf(s, stageMetrics(s, [row])).id;
+  const screen = () => renderToStaticMarkup(createElement(Path, { s, rows: [row] }));
+  return { s, row, stage, screen };
+}
+const history = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ label: String(i), heads: 10, rev: 100000, cost: 0, books: newBooks() }));
+it("requires three years of growth and ten employees at the start, even with €3M revenue", () => {
+  const { s, stage, screen } = fixture();
+  s.monthly = history(36);
+  s.monthly[35].heads = 22;
+  expect(stage()).toBe("startup");
+  expect(screen()).toContain("Employees three years ago");
+  s.monthly.unshift(...history(1));
+  expect(stage()).toBe("scaleup");
+  expect(screen()).toContain("Total assets");
+  s.monthly[0].heads = 9;
+  expect(stage()).toBe("startup");
+  delete s.monthly[0].heads;
+  const loaded = deserialize(serialize(s));
+  expect(stageOf(loaded, stageMetrics(loaded, [])).id).toBe("startup");
+});
+it("compares two full revenue years and requires strictly more than 20% CAGR", () => {
+  const { s, stage } = fixture();
+  s.monthly = history(48);
+  for (const m of s.monthly.slice(-12)) m.rev = 172800;
+  expect(stage()).toBe("startup");
+  s.monthly[47].rev++;
+  expect(stage()).toBe("scaleup");
+  s.monthly.shift();
+  expect(stage()).toBe("startup");
+});
+it.each([
+  [2004, 7, 5, 40, 27],
+  [2005, 10, 10, 50, 43],
+])("applies the %i headcount or both strict financial limits", (yr, smallRev, smallAssets, mediumRev, mediumAssets) => {
+  const { s, row, stage } = fixture(yr);
+  row.heads = 49;
+  row.rev = smallRev * 1e6 + 1;
+  s.cash = smallAssets * 1e6;
+  expect(stage()).toBe("startup");
+  s.cash++;
+  row.rev--;
+  expect(stage()).toBe("startup");
+  row.rev++;
+  expect(stage()).toBe("sme");
+  row.rev = mediumRev * 1e6 + 1;
+  s.cash = mediumAssets * 1e6;
+  expect(stage()).toBe("sme");
+  s.assets.push({ day: s.day, cost: 100, life: 100 });
+  expect(stage()).toBe("corp");
+  row.rev = 0;
+  s.cash = 0;
+  row.heads = 50;
+  expect(stage()).toBe("sme");
+  row.heads = 249;
+  expect(stage()).toBe("sme");
+  row.heads = 250;
+  expect(stage()).toBe("corp");
+});

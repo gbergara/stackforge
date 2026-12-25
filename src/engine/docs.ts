@@ -1979,17 +1979,18 @@ export const DOCS: Doc[] = [
     grp: "Company",
     name: "World ranking and company stages",
     drives: "Ranking screen: your stage, your world rank, the giants, the race for #1",
-    f: "world industry W(year): software + IT services, €330B (1998) → €750B (2008) → €1.6T (2024)\ngiants: revenue = arc(year) × e^f, f ← 0.97·f + N(0, 0.012) (+0.8%/month while fighting you); arcs follow real archetypes, names invented\nbelow them, Zipf: the k-th firm makes A·k^−1.05, A = 3.5% of W; your rank in the tail = (A ÷ revenue)^(1/1.05)\n260 large firms: log-rank random walk (Gibrat) with momentum drift ← 0.9·drift + N(0, 0.006), σ larger for smaller firms, a 1%/month pull to the curve; below #420 they drop out and risers replace them\ngiants enter game markets at historical dates as rivals (brand 1.2–3, at most two per market)\nfight back: a firm you reach 85% of may push for a year\nstages: Startup (registered) → Scale-up (10+ staff growing ≥20%/yr over 3 years, or €2M) → Mid-size (50 staff or €10M) → Corporation (250 or €50M) → Multinational (1,000 or €500M, 3+ countries) → Megacorp (€10B or 10,000, top 25) → World #1\nmarket value = revenue × EV/Sales(era) × clamp(1 + 2.5·growth, 0.5, 3); Unicorn ≥ €1B\nthe tail ends at the number of software firms in the world (≈0.6M in 1998 → ≈2M in 2024; Eurostat SBS, US Census SUSB): no rank below last",
-    ref: "Axtell, R. (2001). Zipf distribution of U.S. firm sizes. Science 293. Gibrat, R. (1931). Les inégalités économiques. Stanley, M. et al. (1996). Scaling behaviour in the growth of companies. Nature 379. EU Recommendation 2003/361/EC (SME definition). OECD-Eurostat (2007). Manual on Business Demography Statistics: high-growth enterprises. Gartner IT spending forecasts. Damodaran, A. EV/Sales by industry (NYU Stern).",
+    get f() {
+      return (
+        "world industry W(year): software + IT services, €330B (1998) → €750B (2008) → €1.6T (2024)\ngiants: revenue = arc(year) × e^f, f ← 0.97·f + N(0, 0.012) (+0.8%/month while fighting you); arcs follow real archetypes, names invented\nbelow them, Zipf: the k-th firm makes A·k^−1.05, A = 3.5% of W; your rank in the tail = (A ÷ revenue)^(1/1.05)\n260 large firms: log-rank random walk (Gibrat) with momentum drift ← 0.9·drift + N(0, 0.006), σ larger for smaller firms, a 1%/month pull to the curve; below #420 they drop out and risers replace them\ngiants enter game markets at historical dates as rivals (brand 1.2–3, at most two per market)\nfight back: a firm you reach 85% of may push for a year\nstages: Startup (registered) → Scale-up → Mid-size → Corporation → Multinational (1,000 or €500M, 3+ countries) → Megacorp (€10B or 10,000, top 25) → World #1\nmarket value = revenue × EV/Sales(era) × clamp(1 + 2.5·growth, 0.5, 3); Unicorn ≥ €1B\nthe tail ends at the number of software firms in the world (≈0.6M in 1998 → ≈2M in 2024; Eurostat SBS, US Census SUSB): no rank below last" +
+        "\n" +
+        tr(
+          "Scale-up requires 10 employees at the start and annualized growth above 20% in employment or revenue. Growth = (end / start)^(1/3) − 1. Compare staff counts 36 months apart or two full revenue years ending 36 months apart. Size uses current staff, trailing revenue and current assets. Reach 50 or 250 staff, or exceed both financial limits. Revenue/assets in millions before 2005 are 7/5 and 40/27. From 2005 they are 10/10 and 50/43. These are game milestones using EU thresholds, not legal eligibility tests.",
+        )
+      );
+    },
+    ref: "Axtell, R. (2001). Zipf distribution of U.S. firm sizes. Science 293. Gibrat, R. (1931). Les inégalités économiques. Stanley, M. et al. (1996). Scaling behaviour in the growth of companies. Nature 379. EU Recommendations 96/280/EC and 2003/361/EC (SME definition). OECD-Eurostat (2007). Manual on Business Demography Statistics: high-growth enterprises. Gartner IT spending forecasts. Damodaran, A. EV/Sales by industry (NYU Stern).",
     p: [],
-    links: [
-      ["Zipf's law", "https://en.wikipedia.org/wiki/Zipf%27s_law"],
-      ["Gibrat's law", "https://en.wikipedia.org/wiki/Gibrat%27s_law"],
-      ["Axtell 2001 (Science)", "https://www.science.org/doi/10.1126/science.1062081"],
-      ["EU SME definition", "https://single-market-economy.ec.europa.eu/smes/sme-fundamentals/sme-definition_en"],
-      ["OECD high-growth enterprises", "https://www.oecd.org/sdd/business-stats/eurostat-oecdmanualonbusinessdemographystatistics.htm"],
-      ["Damodaran datasets", "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html"],
-    ],
+
     live: (s) => {
       if (!s.world) return "no ranking yet";
       const r = ranking(s),
@@ -2199,6 +2200,18 @@ export const DOCS: Doc[] = [
 
 /** Further reading for each model. */
 const LINKS: Record<string, [string, string][]> = {
+  ranking: [
+    ["Zipf's law", "https://en.wikipedia.org/wiki/Zipf%27s_law"],
+    ["Gibrat's law", "https://en.wikipedia.org/wiki/Gibrat%27s_law"],
+    ["Axtell 2001 (Science)", "https://www.science.org/doi/10.1126/science.1062081"],
+    ["96/280/EC", "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:31996H0280"],
+    ["EU SME definition", "https://single-market-economy.ec.europa.eu/smes/sme-fundamentals/sme-definition_en"],
+    [
+      "OECD high-growth enterprises",
+      "https://www.oecd.org/en/publications/understanding-firm-growth_fc60b04c-en/full-report/component-4.html",
+    ],
+    ["Damodaran datasets", "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datacurrent.html"],
+  ],
   budget: [
     ["Variance analysis", "https://en.wikipedia.org/wiki/Variance_(accounting)"],
     ["Forecasting methods (Hyndman & Athanasopoulos)", "https://otexts.com/fpp3/simple-methods.html"],

@@ -322,3 +322,11 @@ export function closeMonth(s: GameState): boolean {
   if (prev.getMonth() === 11) corporateTax(s, prev.getFullYear());
   return true;
 }
+
+/** The asset side of Finance → Balance sheet, also used for company size. */
+export function businessAssets(s: GameState) {
+  const recv = s.receivables.filter((i) => !i.bad).reduce((a, i) => a + i.amt, 0);
+  const owned = s.offices.filter((o) => o.own).reduce((a, o) => a + o.value, 0);
+  const gear = s.assets.reduce((a, x) => a + Math.max(0, x.cost * (1 - (s.day - x.day) / x.life)), 0);
+  return { recv, owned, gear, total: s.cash + recv + owned + gear };
+}

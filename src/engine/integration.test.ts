@@ -4494,7 +4494,20 @@ describe("world ranking", () => {
   });
   it("stages follow the EU size bands", async () => {
     const R = await import("./ranking");
-    const base = { heads: 3, rev: 1e5, g3: 0, value: 0, countries: 1, rank: 50000, public: false, company: true };
+    const base = {
+      heads: 3,
+      rev: 1e5,
+      g3: 0,
+      startHeads: 10,
+      months: 48,
+      assets: 0,
+      year: 2005,
+      value: 0,
+      countries: 1,
+      rank: 50000,
+      public: false,
+      company: true,
+    };
     const st = (m: Partial<typeof base>) => {
       const s = newGame98(1);
       s.company = { name: "X", form: "llc", founded: 1998 };
@@ -4502,7 +4515,8 @@ describe("world ranking", () => {
     };
     expect(st({})).toBe(1);
     expect(st({ heads: 12, g3: 0.25 })).toBe(2);
-    expect(st({ rev: 1.2e7 })).toBe(3);
+    expect(st({ rev: 1.2e7 })).toBe(1);
+    expect(st({ rev: 1.2e7, assets: 1.1e7 })).toBe(3);
     expect(st({ heads: 300 })).toBe(4);
     expect(st({ heads: 1500, countries: 4 })).toBe(5);
     expect(st({ heads: 1500, countries: 2 })).toBe(4);
