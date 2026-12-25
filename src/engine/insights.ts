@@ -161,7 +161,7 @@ export function insights(s: GameState): Insight[] {
         level: "tip",
         title: tr("{{length}} teams you steer by hand", { length: free.length }),
         text: tr(
-          "Team → Teams → Group my teams: organizations share out the work by load, and a director moves people to the teams with the most work each month.",
+          "Team → Organization → Group my teams: organizations share out the work by load, and a director moves people to the teams with the most work each month.",
         ),
         go: "team",
       });

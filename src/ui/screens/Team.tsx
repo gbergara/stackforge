@@ -495,10 +495,12 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
     <div className="stack" style={{ gap: 8 }}>
       {og && (
         <p className="small good" style={{ margin: 0 }}>
-          {tr(
-            "Part of {{name}}: it decides which {{v1}} this team covers. Change priorities on each product, or the organization in Team → Teams.",
-            { name: og.name, v1: og.duty === "clients" ? tr("client jobs") : "products" },
-          )}
+          {og.duty === "clients"
+            ? tr("{{name}} assigns client jobs to this team.", { name: tx(og.name) })
+            : tr("{{name}} assigns products to this team. Set priorities on each product.", { name: tx(og.name) })}{" "}
+          <button type="button" className="alink" onClick={() => openDeep("team", { team: "orgs" })}>
+            {tr("Team → Organization")}
+          </button>
         </p>
       )}
       <div className="row between small">

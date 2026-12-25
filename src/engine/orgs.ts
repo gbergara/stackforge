@@ -215,7 +215,9 @@ export function orgsTick(s: GameState) {
           s,
           "good",
           feedMsg("{{name}} now directs {{v1}}", { name: d.name, v1: o.name }),
-          feedMsg("They share out the work weekly, move people where it's needed monthly and name the teams. Change it in Team → Teams."),
+          feedMsg(
+            "They share out the work weekly, move people where it's needed monthly and name the teams. Change it in Team → Organization.",
+          ),
         );
       }
     }

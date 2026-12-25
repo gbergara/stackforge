@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { act, newGame } from "../engine";
 import { orgsTick } from "../engine/orgs";
+import { TeamCard } from "./screens/Team";
 import { DutyPicker } from "./screens/TeamViews";
 
 it("[#229] only independent teams can enable automatic product coverage", () => {
@@ -15,6 +16,9 @@ it("[#229] only independent teams can enable automatic product coverage", () => 
   const membership = (on: boolean) => act(s, { t: "orgTeam", org, team: t.id, on });
   const cover = () => act(s, { t: "teamDuties", team: t.id, duties: ["support"], scope: "all" });
   membership(true);
+  const card = renderToStaticMarkup(createElement(TeamCard, { s, t }));
+  expect(card).toContain(">Team → Organization</button>");
+  expect(card).not.toContain("organization in Team → Teams");
   expect(render()).toContain("assigns products to this team");
   expect(render()).not.toContain("Covers every live product");
   cover();
