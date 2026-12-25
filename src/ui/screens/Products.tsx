@@ -807,25 +807,41 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   [
                     tr("Sales"),
                     "sales",
-                    tr("paid conversion ×{{v0}} · {{deals}} {{v2}} so far · ≈ {{v3}} a month now{{v4}}", {
-                      v0: p.fx.conv.toFixed(2),
-                      deals: p.deals,
-                      v2: p.deals === 1 ? "deal" : "deals",
-                      v3: ((p.fx.deals ?? 0) * 30).toFixed(1),
-                      v4: CATS[p.cat].b2b ? " (business accounts)" : " (sponsorships)",
-                    }),
+                    // [#224] whole sentences: business accounts or sponsorships, one deal or many
+                    CATS[p.cat].b2b
+                      ? p.deals === 1
+                        ? tr("paid conversion ×{{conv}} · 1 deal so far · ≈ {{rate}} a month now (business accounts)", {
+                            conv: p.fx.conv.toFixed(2),
+                            rate: ((p.fx.deals ?? 0) * 30).toFixed(1),
+                          })
+                        : tr("paid conversion ×{{conv}} · {{deals}} deals so far · ≈ {{rate}} a month now (business accounts)", {
+                            conv: p.fx.conv.toFixed(2),
+                            deals: p.deals,
+                            rate: ((p.fx.deals ?? 0) * 30).toFixed(1),
+                          })
+                      : p.deals === 1
+                        ? tr("paid conversion ×{{conv}} · 1 deal so far · ≈ {{rate}} a month now (sponsorships)", {
+                            conv: p.fx.conv.toFixed(2),
+                            rate: ((p.fx.deals ?? 0) * 30).toFixed(1),
+                          })
+                        : tr("paid conversion ×{{conv}} · {{deals}} deals so far · ≈ {{rate}} a month now (sponsorships)", {
+                            conv: p.fx.conv.toFixed(2),
+                            deals: p.deals,
+                            rate: ((p.fx.deals ?? 0) * 30).toFixed(1),
+                          }),
                   ],
                   [
                     tr("Support"),
                     "support",
-                    tr("{{v0}}wait {{v1}} days · churn ×{{v2}}", {
-                      v0:
-                        p.stage !== "dev" && lam > 0.3
-                          ? `needs ≈ ${Math.max(1, Math.round(sqrtStaffing((lam * 7) / 5, SUPPORT_MU) * 10) / 10)} full-time people · `
-                          : "",
-                      v1: wait.toFixed(1),
-                      v2: p.fx.churn.toFixed(2),
-                    }),
+                    p.stage !== "dev" && lam > 0.3
+                      ? (() => {
+                          const need = Math.max(1, Math.round(sqrtStaffing((lam * 7) / 5, SUPPORT_MU) * 10) / 10),
+                            v = { need, wait: wait.toFixed(1), churn: p.fx.churn.toFixed(2) };
+                          return need === 1
+                            ? tr("needs ≈ 1 full-time person · wait {{wait}} days · churn ×{{churn}}", v)
+                            : tr("needs ≈ {{need}} full-time people · wait {{wait}} days · churn ×{{churn}}", v);
+                        })()
+                      : tr("wait {{wait}} days · churn ×{{churn}}", { wait: wait.toFixed(1), churn: p.fx.churn.toFixed(2) }),
                   ],
                   [tr("Operations"), "ops", tr("uptime {{v0}}%", { v0: (p.uptime * 100).toFixed(1) })],
                 ] as const

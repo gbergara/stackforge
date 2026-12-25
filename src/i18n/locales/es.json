@@ -4171,8 +4171,6 @@
  "Moving to {{v0}}": "Pasando a {{v0}}",
  "0% now: {{v0}}. Your setting applies again when there's work.": "0% ahora: {{v0}}. Tu ajuste vuelve a aplicarse cuando haya trabajo.",
  "new-user rate ×{{v0}}": "ritmo de usuarios nuevos ×{{v0}}",
- "paid conversion ×{{v0}} · {{deals}} {{v2}} so far · ≈ {{v3}} a month now{{v4}}": "conversión de pago ×{{v0}} · {{deals}} {{v2}} hasta ahora · ≈ {{v3}} al mes ahora{{v4}}",
- "{{v0}}wait {{v1}} days · churn ×{{v2}}": "{{v0}}espera {{v1}} días · abandono ×{{v2}}",
  "Operations": "Operaciones",
  "uptime {{v0}}%": "disponibilidad {{v0}}%",
  "Features vs what users expect": "Funciones frente a lo que esperan los usuarios",
@@ -6335,5 +6333,12 @@
  "{{n}} people have nothing to do": "{{n}} personas no tienen nada que hacer",
  "{{names}}: their team has no work. Point the team at a product or contract. Idle people lose morale.": "{{names}}: su equipo no tiene trabajo. Asígnale un producto o un contrato. Quien está sin hacer nada pierde la moral.",
  "person has": "persona no tiene",
- "people have": "personas no tienen"
+ "people have": "personas no tienen",
+ "paid conversion ×{{conv}} · 1 deal so far · ≈ {{rate}} a month now (business accounts)": "conversión de pago ×{{conv}} · 1 acuerdo hasta ahora · ≈ {{rate}} al mes ahora (cuentas de empresa)",
+ "paid conversion ×{{conv}} · {{deals}} deals so far · ≈ {{rate}} a month now (business accounts)": "conversión de pago ×{{conv}} · {{deals}} acuerdos hasta ahora · ≈ {{rate}} al mes ahora (cuentas de empresa)",
+ "paid conversion ×{{conv}} · 1 deal so far · ≈ {{rate}} a month now (sponsorships)": "conversión de pago ×{{conv}} · 1 acuerdo hasta ahora · ≈ {{rate}} al mes ahora (patrocinios)",
+ "paid conversion ×{{conv}} · {{deals}} deals so far · ≈ {{rate}} a month now (sponsorships)": "conversión de pago ×{{conv}} · {{deals}} acuerdos hasta ahora · ≈ {{rate}} al mes ahora (patrocinios)",
+ "needs ≈ {{need}} full-time people · wait {{wait}} days · churn ×{{churn}}": "necesita ≈ {{need}} personas a jornada completa · espera {{wait}} días · bajas ×{{churn}}",
+ "wait {{wait}} days · churn ×{{churn}}": "espera {{wait}} días · bajas ×{{churn}}",
+ "needs ≈ 1 full-time person · wait {{wait}} days · churn ×{{churn}}": "necesita ≈ 1 persona a jornada completa · espera {{wait}} días · bajas ×{{churn}}"
 }
