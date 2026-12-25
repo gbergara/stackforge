@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.83.0](https://github.com/gbergara/stackforge/compare/v0.82.1...v0.83.0) (2026-12-25)
+
+### ✨ Features
+
+* **products:** show team allocations and daily activity on product cards (fixes [#237](https://github.com/gbergara/stackforge/issues/237)) ([4250492](https://github.com/gbergara/stackforge/commit/42504922c6653f5c873606eab517af13f42de02e))
+* **teams:** specialize mobile developers and allow mobile-only teams (fixes [#238](https://github.com/gbergara/stackforge/issues/238)) ([c674f45](https://github.com/gbergara/stackforge/commit/c674f45a2a42844026acb16e101a43ea317ffa36))
+
 ## [0.82.1](https://github.com/gbergara/stackforge/compare/v0.82.0...v0.82.1) (2026-12-25)
 
 ### 🐛 Fixes
