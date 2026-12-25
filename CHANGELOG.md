@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.89.0](https://github.com/gbergara/stackforge/compare/v0.88.0...v0.89.0) (2026-12-25)
+
+### ✨ Features
+
+* **ui:** lead market reference screens with position and footprint (refs [#254](https://github.com/gbergara/stackforge/issues/254)) ([7854ff3](https://github.com/gbergara/stackforge/commit/7854ff3a5051ec431dd4e8fb198a60ea4a20c862))
+
 ## [0.88.0](https://github.com/gbergara/stackforge/compare/v0.87.0...v0.88.0) (2026-12-25)
 
 ### ✨ Features
