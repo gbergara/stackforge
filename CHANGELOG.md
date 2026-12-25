@@ -3,6 +3,23 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.84.0](https://github.com/gbergara/stackforge/compare/v0.83.1...v0.84.0) (2026-12-25)
+
+### ✨ Features
+
+* **products:** advise when a product is ready to launch (fixes [#246](https://github.com/gbergara/stackforge/issues/246)) ([58bcc04](https://github.com/gbergara/stackforge/commit/58bcc0441896638c1d3fd941f397b7188e2ea517))
+* **products:** keep the summary open and move teams to their own tab (fixes [#239](https://github.com/gbergara/stackforge/issues/239)) ([d98feda](https://github.com/gbergara/stackforge/commit/d98feda78a88b844c37d52d13314d463c6f089d3))
+
+### 🐛 Fixes
+
+* **decisions:** keep the game running while reviewing decisions (fixes [#245](https://github.com/gbergara/stackforge/issues/245)) ([a7ed359](https://github.com/gbergara/stackforge/commit/a7ed359bd2a293ff1af7df747b34c79170f5063f))
+* **decisions:** open all-hands after accepting from the decision inbox (fixes [#244](https://github.com/gbergara/stackforge/issues/244)) ([4c0e4ef](https://github.com/gbergara/stackforge/commit/4c0e4efdc324b1db279ce61649347eb9d9f7f076))
+* **hiring:** align candidate cards and offer actions (fixes [#249](https://github.com/gbergara/stackforge/issues/249)) ([0665375](https://github.com/gbergara/stackforge/commit/06653759dee734dbac6ecda46d24d59b568e7695))
+* **hr:** confirm salary raises and show the new salary (fixes [#240](https://github.com/gbergara/stackforge/issues/240)) ([46ca242](https://github.com/gbergara/stackforge/commit/46ca242974cf14032d80653537618d4e9b1fb00b))
+* **orgs:** add security, SRE and legal organizations (fixes [#250](https://github.com/gbergara/stackforge/issues/250)) ([51792cf](https://github.com/gbergara/stackforge/commit/51792cf09ef38f63b1ce94fbb4544b682ddd424f))
+* **people:** notify hires and departures in inbox and mail (fixes [#243](https://github.com/gbergara/stackforge/issues/243)) ([f5f166e](https://github.com/gbergara/stackforge/commit/f5f166e5be80739394332c7c1964c91c90e2ac9e))
+* **products:** align product layout and tab accessibility (fixes [#242](https://github.com/gbergara/stackforge/issues/242)) ([7a9c918](https://github.com/gbergara/stackforge/commit/7a9c9181100821b0035c9ceb366cbe59514329ff))
+
 ## [0.83.1](https://github.com/gbergara/stackforge/compare/v0.83.0...v0.83.1) (2026-12-25)
 
 ### 🐛 Fixes
