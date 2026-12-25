@@ -49,6 +49,7 @@ import { deptCap } from "./hr";
 import { expireDecisions } from "./core";
 import { isBackOffice, rememberJobShare } from "./work";
 import { moveEveryone } from "./relocation";
+import { relocReviewAction } from "./relocationReview";
 import { agentSearch, browseListings, deskNeed, officeCap, desksUsed } from "./offices";
 import { setBudget, setBudgetLine } from "./budget";
 import { endSublet, letOffice, listForRent } from "./offices";
@@ -360,6 +361,7 @@ export type Action =
   | { t: "teamFocus"; team: string; clients: boolean }
   | { t: "relocate"; id: string; office: string; salary: number }
   | { t: "relocHold"; id: string; op: "office" | "wait" | "cancel"; office?: string }
+  | { t: "relocReview"; op: "skip" | "dismiss"; id?: string; office?: string }
   | { t: "pitch" }
   | { t: "termSheet"; a: "accept" | "counter" | "walk" }
   | { t: "migrate"; id: string; g: import("./data/tech").StackGroup; to: string }
@@ -1315,6 +1317,8 @@ function run(s: GameState, a: Action): string {
       return relocate(s, a.id, a.office, a.salary);
     case "relocHold":
       return resolveRelocHold(s, a.id, a.op, a.office);
+    case "relocReview":
+      return relocReviewAction(s, a.op, a.id, a.office);
     case "teamMobileOnly": {
       const t = s.teams.find((x) => x.id === a.team);
       if (t) {

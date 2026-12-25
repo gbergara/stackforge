@@ -749,6 +749,8 @@ export interface GameState {
   permits?: Permit[];
   /** relocations accepted but waiting for a free desk */
   relocHolds?: RelocHold[];
+  /** [#280] periodic C-level relocation review: last review day, dismissal cooldown */
+  relocReview?: import("./relocationReview").RelocReviewState;
   /** [#104] decisions on your own residence and buying-permit applications */
   permitLog?: import("./permitMail").PermitLog[];
   /** [#106] the country where your bank last told you about conversion fees */

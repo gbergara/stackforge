@@ -18,6 +18,7 @@ export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs
   const office =
     s.offices.find((o) => t.includes(o.name)) ?? (acts.includes("letOffice") || acts.includes("sublet") ? s.offices[0] : undefined);
   if (/all-hands/.test(t)) return { l: tr("Open the all-hands"), go: "company", tabs: { company: "allhands" } };
+  if (/relocation review/i.test(t)) return { l: tr("Open Leadership"), go: "company", tabs: { company: "lead" } };
   if (/property deal/.test(t)) return { l: tr("See the listing"), go: "company", tabs: { company: "offices", offices: "market" } };
   if (/^Estate agent|your tenant|Your tenant|New tenant in your|eviction|mortgage paid off|You bought a /.test(t))
     return { l: tr("Open your properties"), go: "life", tabs: { life: "homes" } };

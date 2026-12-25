@@ -36,6 +36,7 @@ import { seatStatus, type SeatFact } from "../../engine/seatStatus";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill } from "../kit";
 import { openPerson } from "../face";
+import { RelocReview } from "../RelocReview";
 
 function seatFactLabel(f: SeatFact): string {
   switch (f.k) {
@@ -395,6 +396,8 @@ export function Leadership({ s }: { s: GameState }) {
           </div>
         </div>
       )}
+
+      <RelocReview s={s} />
 
       <div className="card stack" style={{ gap: 10 }}>
         <div className="row between">

@@ -1553,6 +1553,25 @@ export const DOCS: Doc[] = [
     ref: "Sjaastad, L. (1962). The costs and returns of human migration. J. Political Economy 70(5). Mincer, J. (1978). Family migration decisions. J. Political Economy 86(5).",
   },
   {
+    id: "relocreview",
+    grp: "People",
+    name: "Relocation review: C-level suggestions",
+    drives: "Company → Leadership / Finance → Overview: quarterly relocation review card and mail from the CFO, COO or Head of People",
+    f: "[#280] adviser: CFO while that seat is held, else COO, else Head of People; skill = leaderSkill (0–100; confidence: ≥75 confident, ≥50 fairly sure, else a hunch)\nfirst review once an adviser exists; then at most one every 91 days (quarterly), unless hidden for 182 days (skip) or dismissed per person+office for 365 days; a person who refused a move in the last 365 days is not suggested again\ncandidates: non-founders, not on notice, no pending permit, not on a desk hold, destination office in another country, not let whole, a free desk (pending moves reserve desks), legal entity there for employees; new offer = market position preserved (fairOffer); saving/month = current salary − offer (needs ≥ €50/month); one-time cost = relocation package + permit fee; payback = ceil(cost ÷ saving/month), only ≤ 36 months\nacceptance = relocation P(yes) above; the adviser's estimate = P(yes) × exp(0.35 × (1 − skill/100) × z), clamped 0.01–0.99, z is a deterministic standard-normal draw per quarter, person and office (signal detection noise, Green & Swets 1966); score = saving/year × estimated acceptance × 3 − one-time cost (expected three-year net saving); ranked high to low, at most 4 people and one suggestion per person, respecting each office's free desks\nrisk flags: roots ≥ 0.55, leaving or returning to their own country, different business language, local-client/local-rule role (sales, support, marketing, people, legal, finance), morale < 50, last free desk, under-used origin office, permit needed\nasking uses the normal relocation offer: relocP decides, a refusal keeps their pay and sets relocNo; accepting updates pay, office and logs the move (or starts a permit)",
+    p: [
+      ["review period", "91 days"],
+      ["skip / dismiss", "182 / 365 days"],
+      ["max payback", "36 months"],
+    ],
+    ref: "Sjaastad, L. (1962). The costs and returns of human migration. J. Political Economy 70(5). Mincer, J. (1978). Family migration decisions. J. Political Economy 86(5). DaVanzo, J. (1983). Repeat migration in the United States. Review of Economics and Statistics 65(4). Dustmann, C. (2003). Return migration, wage differentials, and the optimal migration duration. European Economic Review 47(2). Green, D. M. & Swets, J. A. (1966). Signal Detection Theory and Psychophysics.",
+    live: (s) => {
+      const r = s.relocReview;
+      return r?.last == null
+        ? "no relocation review yet"
+        : `last review day ${r.last}${r.hiddenUntil != null && s.day < r.hiddenUntil ? ` · hidden until day ${r.hiddenUntil}` : ""}`;
+    },
+  },
+  {
     id: "permits",
     grp: "People",
     name: "Work permits and free movement",
