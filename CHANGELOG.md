@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.94.0](https://github.com/gbergara/stackforge/compare/v0.93.0...v0.94.0) (2026-12-25)
+
+### ✨ Features
+
+* **acquisitions:** show target company products with due diligence (fixes [#277](https://github.com/gbergara/stackforge/issues/277)) ([745fae3](https://github.com/gbergara/stackforge/commit/745fae313c04b823ab4841ab3b1233e8755974ba))
+
 ## [0.93.0](https://github.com/gbergara/stackforge/compare/v0.92.0...v0.93.0) (2026-12-25)
 
 ### ✨ Features
