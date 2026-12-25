@@ -87,7 +87,18 @@ import { spend, financing } from "./ledger";
 import { chase, askClause } from "./collections";
 import { pitch, termSheet } from "./funding";
 import { startMigration, cancelMigration } from "./migration";
-import { remindInvoice, acceptJob, counterJob, courtClient, negotiate, prospect, quitJob, takeOffer } from "./contracts";
+import {
+  remindInvoice,
+  acceptJob,
+  counterJob,
+  courtClient,
+  negotiate,
+  prospect,
+  quitJob,
+  takeOffer,
+  setClientPolicy,
+  type ClientPolicy,
+} from "./contracts";
 import { applyLoan, repayLoan } from "./finance";
 import { makeOfferTo, postJob, hireBlock, interviewInbound, interviewRead, hireInbound, keepIntern, jobMarket } from "./hiring";
 import { roleOf } from "./data/people";
@@ -183,6 +194,7 @@ export type Action =
       t: "autoClients";
       v: Partial<{ on: boolean; minDay: number; maxJobs: number; neg: { price?: boolean; time?: boolean; pay?: boolean } }>;
     }
+  | { t: "clientPolicy"; v: Partial<ClientPolicy> }
   | { t: "leaseOffice"; id: string; desks?: number }
   | { t: "buyOffice"; id: string; down?: number; years?: number }
   | { t: "leaveOffice"; id: string }
@@ -737,10 +749,17 @@ function run(s: GameState, a: Action): string {
       return "";
     case "autoClients": {
       s.autoClients = { on: false, minDay: Math.round((dayRate(year(s)) * priceLevel(s)) / 10) * 10, maxJobs: 2, ...s.autoClients, ...a.v };
+      if (s.clientPolicy) {
+        if (a.v.minDay != null) s.clientPolicy.minDay = s.autoClients.minDay;
+        if (a.v.maxJobs != null) s.clientPolicy.maxJobs = s.autoClients.maxJobs;
+        if (a.v.neg) s.clientPolicy.neg = { ...s.clientPolicy.neg, ...s.autoClients.neg };
+      }
       return s.autoClients.on
         ? tr("Sales autopilot on: your salesperson takes client work that fits the rules.")
         : tr("Sales autopilot off.");
     }
+    case "clientPolicy":
+      return setClientPolicy(s, a.v);
     case "takeOffer":
       if (noComputer(s)) return tr("You need a computer to do the work: {{path}} (second-hand is fine).", { path: equipmentPath(s) });
       return takeOffer(s, a.id, a.team, a.share) || tr("Contract signed. The team is on it.");

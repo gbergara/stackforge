@@ -35,7 +35,7 @@ import {
 } from "../../engine/contracts";
 import { dayRate } from "../../engine/data/gigs";
 import { nextJobShare, techLevel } from "../../engine/work";
-import { offerEta, autoPick, clientTeam, salesLead } from "../../engine/contracts";
+import { offerEta, autoPick, clientTeam, salesLead, clientPolicy, clientPolicyCheck } from "../../engine/contracts";
 import { priceLevel, cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
@@ -50,6 +50,7 @@ import { core } from "../../engine/people";
 import { demand } from "../../engine/macro";
 import { extensionP, flexKnown, flexLabel, typeFlex } from "../../engine/extensions";
 import { dispatch } from "../store";
+import { ClientPolicyCard } from "../ClientPolicy";
 
 function Traits({ s, name }: { s: GameState; name: string }) {
   if (!knowsClient(s, name))
@@ -343,11 +344,18 @@ function Needs({ s, o }: { s: GameState; o: Offer }) {
 
 /** Sales autopilot: a salesperson takes suitable client work for the client team, by your rules. */
 function AutoPilot({ s }: { s: GameState }) {
-  const a = s.autoClients ?? { on: false, minDay: Math.round((dayRate(year(s)) * priceLevel(s)) / 10) * 10, maxJobs: 2 };
+  const pol = clientPolicy(s),
+    a = {
+      on: s.autoClients?.on ?? false,
+      minDay: pol.minDay,
+      maxJobs: pol.maxJobs,
+      neg: pol.neg,
+    };
   const sp = salesLead(s),
     t = clientTeam(s),
     pick = autoPick(s);
-  const set = (v: Partial<typeof a>) => dispatch({ t: "autoClients", v: { ...a, ...v } });
+  const set = (v: Partial<typeof a>) => dispatch({ t: "clientPolicy", v });
+  const toggle = () => dispatch({ t: "autoClients", v: { on: !a.on } });
   return (
     <div className="card stack" style={{ gap: 6, marginBottom: 12 }}>
       <div className="row between">
@@ -355,7 +363,7 @@ function AutoPilot({ s }: { s: GameState }) {
           {tr("Sales autopilot")} {a.on ? <Pill k="good">{tr("On")}</Pill> : <Pill>{tr("Off")}</Pill>}
         </b>
         {sp && t ? (
-          <button className={"btn sm" + (a.on ? "" : " primary")} onClick={() => set({ on: !a.on })}>
+          <button className={"btn sm" + (a.on ? "" : " primary")} onClick={toggle}>
             {a.on ? tr("Turn off") : tr("Turn on")}
           </button>
         ) : (
@@ -682,6 +690,14 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
             })}
           </p>
         ) : null;
+      })()}
+      {(() => {
+        const chk = clientPolicyCheck(s, o, team);
+        return chk.ok ? null : (
+          <p className="tiny warn" style={{ margin: 0 }}>
+            {tr("Policy check:")} {chk.reasons.slice(0, 2).join(" ")} {tr("You can still take it manually.")}
+          </p>
+        );
       })()}
       <div className="row" style={{ borderTop: "1px solid var(--line)", paddingTop: 10 }}>
         {eligible.length > 1 && (
@@ -1154,6 +1170,7 @@ export function Work({ s }: Props) {
         cur={tab}
         set={setTab}
       />
+      {tab === "offers" && s.company && <ClientPolicyCard s={s} />}
       {tab === "offers" && s.company && <AutoPilot s={s} />}
       {tab === "offers" && (
         <div className="row small" style={{ gap: 8, margin: "0 0 10px" }}>

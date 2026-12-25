@@ -14,6 +14,7 @@ import { useState } from "react";
 import { BACK_OFFICE, targetKey } from "../../engine/work";
 import { titleOf, craft } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
+import { ClientPolicyCard } from "../ClientPolicy";
 
 const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
   build: tr("builds the products"),
@@ -59,6 +60,7 @@ export function Orgs({ s }: { s: GameState }) {
           </button>
         )}
       </div>
+      <ClientPolicyCard s={s} compact />
       {orgs.map((o) => {
         const plan = planOrg(s, o),
           items = orgItems(s, o),

@@ -19,6 +19,7 @@ import { opsNeedEffort } from "./reliability";
 import { uid, feed } from "./core";
 import { roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
+import { clientPolicy } from "./contracts";
 
 export interface Org {
   id: string;
@@ -107,7 +108,12 @@ const capOf = (s: GameState, t: Team) =>
 
 /** The split: target key → team ids (one owner; a team with nothing shares the busiest item). */
 export function planOrg(s: GameState, o: Org): Map<string, string[]> {
-  const teams = o.teams.map((id) => s.teams.find((t) => t.id === id)).filter((t): t is Team => !!t);
+  const pol = o.duty === "clients" ? clientPolicy(s) : null;
+  const all = o.teams.flatMap((id) => {
+    const t = s.teams.find((x) => x.id === id);
+    return t ? [t] : [];
+  });
+  const teams = pol?.teams.length ? all.filter((t) => pol.teams.includes(t.id)) : all;
   const items = orgItems(s, o).sort((a, b) => b.load - a.load),
     out = new Map<string, string[]>();
   if (!teams.length || !items.length) return out;

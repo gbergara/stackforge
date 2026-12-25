@@ -1050,6 +1050,8 @@ export interface GameState {
   subs?: import("./acquisitions").Sub[];
   /** [M105] sales autopilot rules for client work */
   autoClients?: { on: boolean; minDay: number; maxJobs: number; neg?: { price?: boolean; time?: boolean; pay?: boolean } };
+  /** [#275] client work intake/capacity policy set by the VP of Sales or Client work director */
+  clientPolicy?: import("./contracts").ClientPolicy;
   ack: Record<string, { day: number; level: "bad" | "warn" | "tip" }>;
   /** homes you let out (see property.ts) */
   props?: import("./property").Property[];

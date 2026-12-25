@@ -8,7 +8,7 @@ import { homeCityOf, priceLevel } from "./data/offices";
 // Client work. Offers arrive on a market (gigs for anyone, bigger projects for companies with a
 // team). Any team can take a contract and split its time with products. Finished work becomes an
 // invoice; satisfied clients come back, and very rarely one offers you a full-time job.
-import type { Client, Contract, GameState, Offer, Person, Task, TaskKind } from "./types";
+import type { Client, Contract, GameState, Offer, Person, TargetRef, Task, TaskKind } from "./types";
 import { BIG_CLIENTS, BIG_TYPES, CLIENTS, GIG_KINDS, NC_FIRST, NC_PLACE, NC_SUR, PROJECT_KINDS, dayRate, type GigKind } from "./data/gigs";
 import { STACKS, TECH } from "./data/tech";
 import { dow, feed, fmt$, founder, isSolo, repAdd, rng, uid, year } from "./core";
@@ -30,7 +30,7 @@ import { cvEnd, cvStart, levelIn } from "./career";
 import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
-import { taskFit, addAlloc, addJobFixed, targetValid, releaseContract, rate, switchKeep, projectsOf } from "./work";
+import { taskFit, addAlloc, addJobFixed, targetValid, releaseContract, rate, switchKeep, projectsOf, nextJobShare } from "./work";
 import { collectionsAutoTick, collectionsPolicy } from "./collectionsPolicy";
 import { collectionsTick, logCollection, remindInvoice } from "./collections";
 export { remindInvoice };
@@ -1037,6 +1037,170 @@ export const salesLead = (s: GameState) =>
 export const clientTeam = (s: GameState) => s.teams.find((t) => t.focus === "clients");
 /** [M120] Every team doing client work (an organization can have several). */
 export const clientTeams = (s: GameState) => s.teams.filter((t) => t.focus === "clients" && t.members.length);
+
+/** [#275] Client work intake and capacity policy. Optional fields keep old saves loading; legacy autoClients minDay /
+ * maxJobs / neg are the fallback until a policy is saved. */
+export interface ClientPolicy {
+  maxJobs?: number;
+  maxShare?: number;
+  minDay?: number;
+  minDays?: number;
+  maxDays?: number;
+  risk?: "strict" | "balanced" | "bold";
+  neg?: { price?: boolean; time?: boolean; pay?: boolean };
+  teams?: string[];
+  spread?: "even" | "fill";
+  setBy?: string;
+  setByName?: string;
+  setByRole?: string;
+  setDay?: number;
+}
+export interface EffectiveClientPolicy {
+  maxJobs: number;
+  maxShare: number;
+  minDay: number;
+  minDays: number;
+  maxDays: number;
+  risk: "strict" | "balanced" | "bold";
+  neg: { price?: boolean; time?: boolean; pay?: boolean };
+  teams: string[];
+  spread: "even" | "fill";
+  setBy?: string;
+  setByName?: string;
+  setByRole?: string;
+  setDay?: number;
+}
+const defaultMinDay = (s: GameState) => Math.round((dayRate(year(s)) * priceLevel(s)) / 10) * 10;
+/** [#275] Effective policy: saved policy over legacy autopilot defaults. */
+export function clientPolicy(s: GameState): EffectiveClientPolicy {
+  const p = s.clientPolicy ?? {},
+    a = s.autoClients;
+  const teams = (p.teams ?? []).filter((id) => s.teams.some((t) => t.id === id && t.focus === "clients"));
+  return {
+    maxJobs: Math.max(0, Math.min(30, Math.round(p.maxJobs ?? a?.maxJobs ?? 2))),
+    maxShare: clamp(p.maxShare ?? 1, 0.1, 1),
+    minDay: Math.max(0, p.minDay ?? a?.minDay ?? defaultMinDay(s)),
+    minDays: Math.max(0, p.minDays ?? 0),
+    maxDays: p.maxDays != null && p.maxDays > 0 ? Math.max(1, p.maxDays) : 9999,
+    risk: p.risk ?? "balanced",
+    neg: p.neg ?? a?.neg ?? { price: true, time: true, pay: true },
+    teams,
+    spread: p.spread ?? "even",
+    setBy: p.setBy,
+    setByName: p.setByName,
+    setByRole: p.setByRole,
+    setDay: p.setDay,
+  };
+}
+/** [#275] Who tunes intake: the Client work organization's director, else the VP of Sales seat, else the best salesperson. */
+export function clientPolicyActor(s: GameState): { id: string; name: string; role: string; skill: number } | null {
+  const org = (s.orgs ?? []).find((o) => o.duty === "clients"),
+    dir = org?.director ? s.people.find((p) => p.id === org.director) : undefined;
+  const mk = (p: Person, role: string) => ({
+    id: p.id,
+    name: p.name,
+    role,
+    skill: Math.round(0.5 * (p.lead ?? 0) + 0.5 * p.sk[3]),
+  });
+  if (dir) return mk(dir, tr("Client work director"));
+  const vp = s.people
+    .filter((p) => !p.founder && roleOf(p.role).d === "sales" && p.track === "mgr" && p.level >= 5)
+    .sort((a, b) => (b.lead ?? 0) + b.sk[3] - (a.lead ?? 0) - a.sk[3])[0];
+  if (vp) return mk(vp, tr("VP of Sales"));
+  const lead = salesLead(s);
+  return lead ? mk(lead, tr("Sales lead")) : null;
+}
+/** [#275] Save policy changes, clamped to safe limits, and keep the old autopilot fields in sync. */
+export function setClientPolicy(s: GameState, patch: Partial<ClientPolicy>): string {
+  const cur = clientPolicy(s),
+    next: EffectiveClientPolicy = {
+      ...cur,
+      ...patch,
+      neg: patch.neg ? { ...cur.neg, ...patch.neg } : cur.neg,
+    };
+  const actor = clientPolicyActor(s),
+    founder = s.people.find((p) => p.founder);
+  s.clientPolicy = {
+    maxJobs: Math.max(0, Math.min(30, Math.round(next.maxJobs || 0))),
+    maxShare: clamp(next.maxShare, 0.1, 1),
+    minDay: Math.max(0, next.minDay),
+    minDays: Math.max(0, next.minDays),
+    maxDays: Math.max(next.minDays || 0, next.maxDays) || 9999,
+    risk: next.risk,
+    neg: next.neg,
+    teams: next.teams.filter((id) => s.teams.some((t) => t.id === id && t.focus === "clients")),
+    spread: next.spread,
+    setBy: actor?.id ?? founder?.id,
+    setByName: actor?.name ?? founder?.name,
+    setByRole: actor?.role ?? tr("CEO"),
+    setDay: s.day,
+  };
+  s.autoClients ??= { on: false, minDay: s.clientPolicy.minDay!, maxJobs: s.clientPolicy.maxJobs! };
+  s.autoClients.minDay = s.clientPolicy.minDay!;
+  s.autoClients.maxJobs = s.clientPolicy.maxJobs!;
+  s.autoClients.neg = s.clientPolicy.neg;
+  return tr("Client work intake policy updated.");
+}
+/** [#275] Whether an offer is allowed by the intake policy for a team (or for any allowed team). */
+export function clientPolicyCheck(s: GameState, o: Offer, teamId?: string): { ok: boolean; reasons: string[]; teamId?: string } {
+  const pol = clientPolicy(s),
+    reasons: string[] = [];
+  const payDay = gigPayFor(s, o) / Math.max(1, o.d),
+    marketDay = Math.max(1, dayRate(year(s)) * priceLevel(s)),
+    margin = 1 - marketDay / Math.max(1, payDay);
+  if (payDay < pol.minDay)
+    reasons.push(tr("Day rate {{v0}} is below the {{v1}} floor.", { v0: fmt$(Math.round(payDay)), v1: fmt$(Math.round(pol.minDay)) }));
+  if (o.d < pol.minDays) reasons.push(tr("Job size {{v0}} person-days is below the minimum {{v1}}.", { v0: o.d, v1: pol.minDays }));
+  if (o.d > pol.maxDays) reasons.push(tr("Job size {{v0}} person-days is above the maximum {{v1}}.", { v0: o.d, v1: pol.maxDays }));
+  const ts = clientTeams(s).filter((t) => !pol.teams.length || pol.teams.includes(t.id));
+  if (!ts.length) reasons.push(tr("No client team is allowed by the policy."));
+  if (teamId) {
+    const t = s.teams.find((x) => x.id === teamId);
+    if (!t) reasons.push(tr("That team is gone."));
+    else {
+      if (pol.teams.length && !pol.teams.includes(t.id))
+        reasons.push(tr("{{name}} is not allowed client work by the policy.", { name: t.name }));
+      const mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length,
+        lim = pol.maxJobs > 0 ? pol.maxJobs : Math.max(1, Math.ceil(t.members.length / 3)),
+        committed = teamFreeIn(s, t.id).committed,
+        nextShare = t.manual && nextJobShare(t) != null ? nextJobShare(t)! : Math.min(1 / (mine + 1), pol.maxShare);
+      if (mine >= lim)
+        reasons.push(
+          tr("{{name}} already has {{v0}} job{{v1}} (limit {{v2}}).", { name: t.name, v0: mine, v1: mine === 1 ? "" : "s", v2: lim }),
+        );
+      if (pol.maxShare < 0.999 && (committed >= pol.maxShare - 0.01 || committed + nextShare > pol.maxShare + 0.05))
+        reasons.push(
+          tr("{{name}} is committed {{v0}}% to client work (limit {{v1}}%).", {
+            name: t.name,
+            v0: Math.round(committed * 100),
+            v1: Math.round(pol.maxShare * 100),
+          }),
+        );
+      const slack = pol.risk === "strict" ? 1 : pol.risk === "bold" ? 2 : pol.neg.time !== false ? 1.5 : 1;
+      if (offerEta(s, o, t.id, nextShare) > o.dl * slack)
+        reasons.push(tr("{{name}} can't finish {{title}} in time at this risk tolerance.", { name: t.name, title: o.title }));
+      if (pol.minDays > 0 && margin < 0) reasons.push(tr("Expected margin is below the market day rate."));
+    }
+  }
+  return { ok: !reasons.length, reasons, teamId };
+}
+/** Keep a workload-split team below the policy's maximum share of client work after auto-taking an offer. */
+function enforceMaxShare(s: GameState, teamId: string, maxShare: number) {
+  if (maxShare >= 0.999) return;
+  const t = s.teams.find((x) => x.id === teamId);
+  if (!t) return;
+  const jobs = t.alloc.filter((a) => a.target.kind === "contract"),
+    other = t.alloc.filter((a) => a.target.kind !== "contract");
+  if (!jobs.length) return;
+  const jtot = jobs.reduce((a, x) => a + x.share, 0) || 1;
+  if (jtot <= maxShare + 0.001) return;
+  const scaled = jobs.map((a) => ({ ...a, share: (a.share / jtot) * maxShare }));
+  if (other.length) {
+    const otot = other.reduce((a, x) => a + x.share, 0) || 1;
+    t.alloc = [...scaled, ...other.map((a) => ({ ...a, share: (a.share / otot) * (1 - maxShare) }))];
+  } else t.alloc = [...scaled, { target: { kind: "bizdev" } as TargetRef, share: 1 - maxShare }];
+}
+
 /** [M120] Jobs a client team may run at once: the setting, or with "auto" (0) one per 3 people (at least 1). */
 export const jobLimit = (s: GameState, t: { members: string[] }) => {
   const m = s.autoClients?.maxJobs ?? 2;
@@ -1046,15 +1210,18 @@ const jobsOf = (s: GameState, id: string) => s.contracts.filter((c) => contractS
 export function autoPick(s: GameState): { o: Offer; why: string; team?: string } | { o: null; why: string; team?: string } {
   const a = s.autoClients,
     sp = salesLead(s),
-    ts = clientTeams(s);
+    pol = clientPolicy(s);
   if (!a?.on) return { o: null, why: "off" };
   if (!sp) return { o: null, why: tr("No salesperson: hire one to run it.") };
-  if (!ts.length) return { o: null, why: tr("No client team: make a team responsible for client work.") };
+  const allTs = clientTeams(s),
+    ts = allTs.filter((t) => !pol.teams.length || pol.teams.includes(t.id));
+  if (!allTs.length) return { o: null, why: tr("No client team: make a team responsible for client work.") };
+  if (!ts.length) return { o: null, why: tr("No client team is allowed by the policy.") };
   // the team with the most room against its limit takes the next job
   const room = ts
-    .map((t) => ({ t, mine: jobsOf(s, t.id), lim: jobLimit(s, t) }))
+    .map((t, i) => ({ t, i, mine: jobsOf(s, t.id), lim: pol.maxJobs > 0 ? pol.maxJobs : Math.max(1, Math.ceil(t.members.length / 3)) }))
     .filter((x) => x.mine < x.lim)
-    .sort((x, y) => x.mine / x.lim - y.mine / y.lim);
+    .sort((x, y) => (pol.spread === "fill" ? x.i - y.i : x.mine / x.lim - y.mine / y.lim));
   if (!room.length)
     return {
       o: null,
@@ -1068,21 +1235,34 @@ export function autoPick(s: GameState): { o: Offer; why: string; team?: string }
           : tr("All {{length}} client teams are at their limit.", { length: ts.length }),
     };
   const { t, mine } = room[0];
-  const share = 1 / (mine + 1);
-  // deadlines up to 50% short are worth a try: the salesperson can ask for more time; the pay floor may be met after negotiating
+  const share = Math.min(pol.maxShare, t.manual && nextJobShare(t) != null ? nextJobShare(t)! : 1 / (mine + 1));
+  const risk = pol.risk === "strict" ? 1 : pol.risk === "bold" ? 2 : 1.5;
+  // deadlines up to 50% short are worth a try when negotiating more time is allowed; the pay floor may be met after negotiating
   const fits = (o: Offer, slack: number, pay: number) =>
     teamMeetsBar(s, t.id, o).ok &&
-    pay / Math.max(1, o.d) >= a.minDay &&
+    pay / Math.max(1, o.d) >= pol.minDay &&
+    o.d >= pol.minDays &&
+    o.d <= pol.maxDays &&
     offerEta(s, o, t.id, share) <= o.dl * slack &&
-    slowdown(s, t.id, share).every((x) => x.after == null || x.after <= x.left);
-  const may = { time: a.neg?.time !== false, price: a.neg?.price !== false };
+    slowdown(s, t.id, share).every((x) => x.after == null || x.after <= x.left) &&
+    clientPolicyCheck(s, o, t.id).ok;
+  const may = { time: pol.neg.time !== false, price: pol.neg.price !== false };
   const ok = s.offers.filter(
-    (o) => !o.skip && fits(o, o.neg.t || !may.time ? 1 : 1.5, gigPayFor(s, o) * (o.neg.p || !may.price ? 1 : 1.25)),
+    (o) => !o.skip && fits(o, o.neg.t || !may.time ? 1 : risk, gigPayFor(s, o) * (o.neg.p || !may.price ? 1 : 1.25)),
   );
   ok.sort((x, y) => gigPayFor(s, y) / y.d - gigPayFor(s, x) / x.d);
-  return ok[0]
-    ? { o: ok[0], why: "", team: t.id }
-    : { o: null, why: s.offers.length ? tr("Nothing open fits the rules right now.") : tr("No offers open.") };
+  if (ok[0]) return { o: ok[0], why: "", team: t.id };
+  const blocked = s.offers.filter((o) => !o.skip && clientPolicyCheck(s, o, t.id).reasons.length);
+  return {
+    o: null,
+    why: s.offers.length
+      ? blocked.length
+        ? blocked.length === 1
+          ? tr("1 open offer blocked by the intake policy.")
+          : tr("{{n}} open offers blocked by the intake policy.", { n: blocked.length })
+        : tr("Nothing open fits the rules right now.")
+      : tr("No offers open."),
+  };
 }
 export function autoClientsTick(s: GameState) {
   if (!s.autoClients?.on || dow(s) === 0 || dow(s) === 6) return;
@@ -1091,7 +1271,8 @@ export function autoClientsTick(s: GameState) {
   const o = pick.o,
     sp = salesLead(s)!,
     t = s.teams.find((x) => x.id === pick.team) ?? clientTeam(s)!;
-  const notes = salesNegotiate(s, o.id, t.id, s.autoClients!.neg);
+  const pol = clientPolicy(s);
+  const notes = salesNegotiate(s, o.id, t.id, pol.neg);
   if (!s.offers.includes(o)) {
     feed(
       s,
@@ -1103,13 +1284,14 @@ export function autoClientsTick(s: GameState) {
   }
   // after negotiating: does it still fit the rules?
   const mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length,
-    share = 1 / (mine + 1);
-  if (gigPayFor(s, o) / Math.max(1, o.d) < s.autoClients!.minDay || offerEta(s, o, t.id, share) > o.dl) {
+    share = Math.min(pol.maxShare, t.manual && nextJobShare(t) != null ? nextJobShare(t)! : 1 / (mine + 1));
+  if (!clientPolicyCheck(s, o, t.id).ok || offerEta(s, o, t.id, share) > o.dl) {
     o.skip = true;
     return;
   }
   const pay = gigPayFor(s, o);
   if (takeOffer(s, o.id, t.id, 1)) return;
+  enforceMaxShare(s, t.id, pol.maxShare);
   const c = s.contracts[s.contracts.length - 1];
   if (c) c.auto = true;
   feed(
@@ -1126,8 +1308,8 @@ export function autoClientsTick(s: GameState) {
         dl: o.dl,
         name: t.name,
         v6: notes.length ? feedMsg("\n\nNegotiated: {{v0}}.", { v0: notes.join("; ") }) : "",
-        v7: fmt$(s.autoClients!.minDay),
-        maxJobs: s.autoClients!.maxJobs,
+        v7: fmt$(pol.minDay),
+        maxJobs: pol.maxJobs || tr("auto"),
       },
     ),
   );
