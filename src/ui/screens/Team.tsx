@@ -2236,14 +2236,9 @@ function TeamPulse({ s, go }: { s: GameState; go: (tab: string) => void }) {
 
 export function Team({ s }: Props) {
   type TeamTab = "people" | "teams" | "orgs" | "care" | "stars" | "hiring" | "market" | "calendar" | "schedule" | "roles" | "leavers";
-  const MORE: TeamTab[] = ["stars", "market", "calendar", "schedule", "roles", "leavers"];
-  const [tab, setTab] = useDeepTab<TeamTab>("team", "people");
-  const primary = MORE.includes(tab) ? "more" : tab;
-  const pickPrimary = (v: string) => {
-    if (v === primary) return;
-    if (v === "more") setTab(MORE.includes(tab) ? tab : "stars");
-    else setTab(v as TeamTab);
-  };
+  const ALL: TeamTab[] = ["people", "hiring", "teams", "orgs", "care", "stars", "roles", "leavers", "calendar", "schedule", "market"];
+  const [raw, setTab] = useDeepTab<TeamTab>("team", "people");
+  const tab = ALL.includes(raw) ? raw : "people";
   const [view, setView] = useState<"list" | "cards">("list");
   const payroll = s.people.reduce((a, p) => a + p.salary, 0);
   return (
@@ -2274,27 +2269,16 @@ export function Team({ s }: Props) {
               })(),
             }),
           ],
-          ["more", tr("More")],
+          ["stars", tr("Top performers")],
+          ["roles", tr("Roles")],
+          ["leavers", tr("Leavers{{v0}}", { v0: s.exits?.length ? ` (${s.exits.length})` : "" })],
+          ["calendar", tr("Calendar")],
+          ["schedule", tr("Schedule")],
+          ["market", tr("Job market")],
         ]}
-        cur={primary}
-        set={pickPrimary}
+        cur={tab}
+        set={(v) => setTab(v as TeamTab)}
       />
-      {primary === "more" && (
-        <div className="subtabs" style={{ marginBottom: 12 }}>
-          <Tabs
-            tabs={[
-              ["stars", tr("Top performers")],
-              ["roles", tr("Roles")],
-              ["leavers", tr("Leavers{{v0}}", { v0: s.exits?.length ? ` (${s.exits.length})` : "" })],
-              ["calendar", tr("Calendar")],
-              ["schedule", tr("Schedule")],
-              ["market", tr("Job market")],
-            ]}
-            cur={tab}
-            set={(v) => setTab(v as TeamTab)}
-          />
-        </div>
-      )}
       {tab === "people" && (
         <div className="stack" style={{ gap: 14 }}>
           <TeamPulse s={s} go={(v) => setTab(v as TeamTab)} />

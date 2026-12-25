@@ -60,6 +60,39 @@ export function Legal({ s }: { s: GameState }) {
     current = staff.filter((p) => clausesMatch(p, tpl)).length;
   return (
     <div className="stack" style={{ gap: 14 }}>
+      <section className="card stack" style={{ gap: 10 }}>
+        <div className="cardh">
+          <h3>{tr("Lawsuits")}</h3>
+          <span className="mute small">
+            {tr("{{length}} case{{v1}} on record", { length: cases.length, v1: cases.length === 1 ? "" : "s" })}
+          </span>
+        </div>
+        {cases.length ? (
+          cases.map((x) => (
+            <div key={x.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
+              <SuitReport s={s} x={x} />
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                <SuitActions x={x} />
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  onClick={() => {
+                    const prod = s.products.find((p) => p.id === x.pid || p.name === x.prod);
+                    if (prod) openDeep("products", { prodtab: "market" }, prod.id);
+                  }}
+                >
+                  {tr("Open product market")}
+                </button>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="mute small" style={{ margin: 0 }}>
+            {tr("No lawsuits so far.")}
+          </p>
+        )}
+      </section>
+
       <div className="grid g2" style={{ alignItems: "start" }}>
         <section className="card stack" style={{ gap: 8 }}>
           <div className="cardh">
@@ -141,39 +174,6 @@ export function Legal({ s }: { s: GameState }) {
           </div>
         </section>
       </div>
-
-      <section className="card stack" style={{ gap: 10 }}>
-        <div className="cardh">
-          <h3>{tr("Lawsuits")}</h3>
-          <span className="mute small">
-            {tr("{{length}} case{{v1}} on record", { length: cases.length, v1: cases.length === 1 ? "" : "s" })}
-          </span>
-        </div>
-        {cases.length ? (
-          cases.map((x) => (
-            <div key={x.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-              <SuitReport s={s} x={x} />
-              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <SuitActions x={x} />
-                <button
-                  type="button"
-                  className="btn sm ghost"
-                  onClick={() => {
-                    const prod = s.products.find((p) => p.id === x.pid || p.name === x.prod);
-                    if (prod) openDeep("products", { prodtab: "market" }, prod.id);
-                  }}
-                >
-                  {tr("Open product market")}
-                </button>
-              </div>
-            </div>
-          ))
-        ) : (
-          <p className="mute small" style={{ margin: 0 }}>
-            {tr("No lawsuits so far.")}
-          </p>
-        )}
-      </section>
 
       <div className="grid g2" style={{ alignItems: "start" }}>
         <ClausesCard s={s} />

@@ -6710,5 +6710,13 @@
  "Nobody has handed in notice.": "Nadie ha presentado su renuncia.",
  "{{n}} open": "{{n}} abiertas",
  "{{n}} paid under market": "{{n}} cobran por debajo de mercado",
- "More": "Más"
+ "More": "Más",
+ "{{n}} overdue invoices": "{{n}} facturas vencidas",
+ "{{n}} contracts need attention": "{{n}} contratos requieren atención",
+ "Open in progress": "Abrir en curso",
+ "{{n}} offers expire soon": "{{n}} ofertas caducan pronto",
+ "Open offers": "Abrir ofertas",
+ "1 overdue invoice": "1 factura vencida",
+ "1 contract needs attention": "1 contrato requiere atención",
+ "1 offer expires soon": "1 oferta caduca pronto"
 }

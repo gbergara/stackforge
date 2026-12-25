@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
+import { Company } from "./screens/Company";
 import { Finance } from "./screens/Finance";
+import { Legal } from "./screens/Legal";
 import { Team } from "./screens/Team";
+import { Work } from "./screens/Work";
 
 const mem = new Map<string, string>();
 const store = {
@@ -60,7 +63,44 @@ describe("[#254] Finance and Team hierarchy", () => {
     expect(html).toContain('aria-selected="false">Ledger<');
   });
 
-  it("Team opens on People with a pulse and risk-first list, and deep links open secondary views", () => {
+  it("Company opens on Leadership, groups secondary tabs under More, and Legal puts lawsuits before team detail", () => {
+    const s = company(254);
+    let html = renderToStaticMarkup(createElement(Company, { s, go: () => {} } as never));
+    expect(html).toContain('aria-selected="true">Leadership<');
+    expect(html).toContain('aria-selected="false">Legal<');
+    expect(html).not.toContain('aria-selected="false">More<');
+    expect(html).toContain('aria-selected="false">Company record<');
+
+    mem.set("sf.deep.company", "gear");
+    html = renderToStaticMarkup(createElement(Company, { s, go: () => {} } as never));
+    expect(html).toContain('aria-selected="true">Equipment<');
+    expect(html).toContain('aria-selected="false">Leadership<');
+
+    const legal = renderToStaticMarkup(createElement(Legal, { s }));
+    expect(legal.indexOf("Lawsuits")).toBeLessThan(legal.indexOf("Legal team"));
+  });
+
+  it("Client work leads with action and opens invoices when money is overdue", () => {
+    const s = newGame(254, undefined, undefined, 2006);
+    s.day = 200;
+    s.receivables.push({
+      id: "late1",
+      client: "Café Sol",
+      title: "Website",
+      note: "Website",
+      amt: 900,
+      due: 150,
+      pays: 900,
+      sent: 120,
+    } as never);
+    const html = renderToStaticMarkup(createElement(Work, { s } as never));
+    expect(html).toContain('aria-selected="true">Clients and invoices<');
+    expect(html).toContain("Needs attention");
+    expect(html).toContain("1 overdue invoice");
+    expect(html).toContain("Open offers");
+  });
+
+  it("Team opens on People with a pulse, risk-first list and all views directly visible", () => {
     let html = viewTeam();
     expect(html).toContain("Team pulse");
     expect(html).toContain("At risk");
@@ -70,8 +110,8 @@ describe("[#254] Finance and Team hierarchy", () => {
 
     mem.set("sf.deep.team", "leavers");
     html = viewTeam();
-    expect(html).toContain('aria-selected="true">More<');
     expect(html).toContain('aria-selected="true">Leavers');
+    expect(html).not.toContain('aria-selected="false">More<');
     expect(html).toContain('aria-selected="false">Top performers<');
   });
 });

@@ -1026,8 +1026,59 @@ export function JobsForYou({ s }: { s: GameState }) {
   );
 }
 
+function WorkBriefing({ s, go }: { s: GameState; go: (tab: string) => void }) {
+  const overdue = s.receivables.filter((i) => s.day > i.due),
+    overdueTotal = overdue.reduce((a, i) => a + i.amt, 0),
+    risky = s.contracts.filter((c) => {
+      const left = c.dl - (s.day - c.start),
+        sh = contractShare(s, c),
+        eta = sh ? etaAt(s, c, sh.share) : null;
+      return left < 0 || !sh || (eta != null && eta > left);
+    }),
+    expiring = s.offers.filter((o) => o.exp - s.day <= 3);
+  if (!overdue.length && !risky.length && !expiring.length) return null;
+  return (
+    <section className="card stack" style={{ gap: 8, marginBottom: 14 }} data-work-briefing="">
+      <h3>{tr("Needs attention")}</h3>
+      {overdue.length > 0 && (
+        <div className="alert bad">
+          <div>
+            <b>{overdue.length === 1 ? tr("1 overdue invoice") : tr("{{n}} overdue invoices", { n: overdue.length })}</b>
+            <p>{fmt$(overdueTotal)}</p>
+          </div>
+          <button type="button" className="btn sm" onClick={() => go("clients")}>
+            {tr("Open invoices")}
+          </button>
+        </div>
+      )}
+      {risky.length > 0 && (
+        <div className="alert warn">
+          <div>
+            <b>{risky.length === 1 ? tr("1 contract needs attention") : tr("{{n}} contracts need attention", { n: risky.length })}</b>
+          </div>
+          <button type="button" className="btn sm" onClick={() => go("active")}>
+            {tr("Open in progress")}
+          </button>
+        </div>
+      )}
+      {expiring.length > 0 && (
+        <div className="alert tip">
+          <div>
+            <b>{expiring.length === 1 ? tr("1 offer expires soon") : tr("{{n}} offers expire soon", { n: expiring.length })}</b>
+          </div>
+          <button type="button" className="btn sm" onClick={() => go("offers")}>
+            {tr("Open offers")}
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Work({ s }: Props) {
-  const [tab, setTab] = useDeepTab<"offers" | "active" | "clients" | "stats" | "jobs" | "cv">("work", "offers");
+  type WorkTab = "offers" | "active" | "clients" | "stats" | "jobs" | "cv";
+  const initial: WorkTab = s.contracts.length ? "active" : s.receivables.length ? "clients" : "offers";
+  const [tab, setTab] = useDeepTab<WorkTab>("work", initial);
   const e = s.employment;
   // [M120] your CV and the job board moved to Personal: old links follow them there
   useEffect(() => {
@@ -1091,10 +1142,11 @@ export function Work({ s }: Props) {
         </div>
       </div>
       <MyJob s={s} />
+      <WorkBriefing s={s} go={(v) => setTab(v as WorkTab)} />
       <Tabs
         tabs={[
-          ["offers", tr("Open offers ({{length}})", { length: s.offers.length })],
           ["active", tr("In progress ({{length}})", { length: s.contracts.length })],
+          ["offers", tr("Open offers ({{length}})", { length: s.offers.length })],
           ["clients", tr("Clients and invoices")],
           ["stats", tr("Stats")],
         ]}

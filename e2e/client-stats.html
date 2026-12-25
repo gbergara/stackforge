@@ -32,7 +32,7 @@ game.onload = async () => {
       const archive=query("[data-company-history] details");
       archive.querySelector("summary").click();
       check(archive.innerText.includes("Archive")&&archive.innerText.includes("444"),"archived client payments");
-      w.location.hash="#finance";
+      w.location.hash="#finance?finance=bal";
       await wait(300);
       check(query("[data-company-history] details")?.textContent.includes("Archive"),"finance history");
     }

@@ -682,10 +682,10 @@ const Step = ({ done, title, children }: { done: boolean; title: string; childre
   </div>
 );
 export function Company({ s, go }: Props) {
-  const [tab0, setTab] = useDeepTab<
-    "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "allhands" | "employment" | "legal"
-  >("company", s.company ? "offices" : "paper");
-  const tab = s.company ? tab0 : "paper";
+  type CompanyTab = "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "allhands" | "employment" | "legal";
+  const ALL: CompanyTab[] = ["lead", "legal", "employment", "offices", "allhands", "gear", "perks", "subs", "paper", "record"];
+  const [raw, setRaw] = useDeepTab<CompanyTab>("company", s.company ? "lead" : "paper");
+  const tab = s.company ? (ALL.includes(raw) ? raw : "paper") : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
   const [where, setWhere] = useState(hqCountry(s));
   const fi = FORMS.findIndex((f) => f.id === s.company?.form);
@@ -715,20 +715,20 @@ export function Company({ s, go }: Props) {
           !s.company
             ? [["paper", tr("Paperwork")]]
             : [
-                ["allhands", tr("All hands")],
-                ["offices", tr("Offices")],
-                ["employment", tr("Employment")],
+                ["lead", tr("Leadership")],
                 ["legal", tr("Legal")],
+                ["employment", tr("Employment")],
+                ["offices", tr("Offices")],
+                ["allhands", tr("All hands")],
                 ["gear", tr("Equipment")],
                 ["perks", tr("Perks")],
-                ["lead", tr("Leadership")],
                 ["subs", tr("Subsidiaries")],
                 ["paper", tr("Paperwork")],
-                ...(s.company ? [["record", tr("Company record")] as ["record", string]] : []),
+                ["record", tr("Company record")],
               ]
         }
         cur={tab}
-        set={setTab}
+        set={(v) => setRaw(v as CompanyTab)}
       />
       {tab === "record" ? (
         <CompanyRecord s={s} />
@@ -871,7 +871,7 @@ export function Company({ s, go }: Props) {
               </Step>
               <Step done={s.layout === "office"} title={tr("Move into a real office")}>
                 <span className="mute small">{tr("Rent or buy one from the listings on the Offices tab.")}</span>
-                <button className="btn sm" onClick={() => setTab("offices")}>
+                <button className="btn sm" onClick={() => setRaw("offices")}>
                   {tr("See listings")}
                 </button>
               </Step>
