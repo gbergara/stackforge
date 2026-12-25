@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.97.0](https://github.com/gbergara/stackforge/compare/v0.96.1...v0.97.0) (2026-12-25)
+
+### ✨ Features
+
+* **finance:** show collection history grouped by customer with next actions ([d4e9106](https://github.com/gbergara/stackforge/commit/d4e9106fe2d0e493f7a3b35abf061120ed461004)), closes [#271](https://github.com/gbergara/stackforge/issues/271)
+
 ## [0.96.1](https://github.com/gbergara/stackforge/compare/v0.96.0...v0.96.1) (2026-12-25)
 
 ### 🐛 Fixes
