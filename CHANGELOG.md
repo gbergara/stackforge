@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.87.0](https://github.com/gbergara/stackforge/compare/v0.86.0...v0.87.0) (2026-12-25)
+
+### ✨ Features
+
+* **ui:** surface Company and Client work actions first (refs [#254](https://github.com/gbergara/stackforge/issues/254)) ([b465e1a](https://github.com/gbergara/stackforge/commit/b465e1a6872b871f82fa405da25e381de775d77a))
+
 ## [0.86.0](https://github.com/gbergara/stackforge/compare/v0.85.0...v0.86.0) (2026-12-25)
 
 ### ✨ Features
