@@ -920,15 +920,18 @@ const JOB_GROUPS: [string, string[]][] = perLang(() => [
 ]);
 /** One pick per leadership job: the title carries the department and the level (no separate role + track + level). */
 function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] {
-  const base: RoleId[] = ["backend", "ops", "qa", "designer", "sales", "marketer", "support", "accountant", "recruiter"];
+  const leads = rolesIn(ROLE_OPTIONS, year(s))
+    .filter((r) => r.d !== "exec")
+    .map((r) => r.id);
+  const departments: RoleId[] = ["backend", "ops", "qa", "designer", "sales", "marketer", "support", "accountant", "recruiter"];
   const ceo = s.people.find((p) => p.role === "ceo");
   const out: { v: string; l: string; taken?: string }[] = [
       { v: "ceo:4", l: tr("CEO (chief executive): you become Founder & Chair"), taken: ceo?.name },
     ],
     seen = new Set<string>();
   for (const lvl of [3, 4, 5])
-    for (const r of base) {
-      const l = lvl === 3 ? tr("Team Lead · {{l}}", { l: roleOf(r).l }) : mgrTitle(r, lvl);
+    for (const r of lvl === 3 ? leads : departments) {
+      const l = mgrTitle(r, lvl);
       if (seen.has(l)) continue;
       seen.add(l);
       const holder = lvl === 5 ? s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === l) : undefined;
@@ -1118,7 +1121,7 @@ function PromoRounds({ s }: { s: GameState }) {
   );
 }
 
-function JobForm({ s, close }: { s: GameState; close: () => void }) {
+export function JobForm({ s, close }: { s: GameState; close: () => void }) {
   const yr = year(s);
   // a link elsewhere ("Hire a Marketing Manager") can pre-select the position
   // or, from Leavers, a whole profile to replace someone: {"role","lvl","mgr","team","remote","office","lang","sal","who"}
