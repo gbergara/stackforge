@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.73.5](https://github.com/gbergara/stackforge/compare/v0.73.4...v0.73.5) (2026-12-25)
+
+### 🐛 Fixes
+
+* **clients:** a team with the Client work duty is always a client team, and the autopilot never offers to hire a salesperson you have (fixes [#219](https://github.com/gbergara/stackforge/issues/219)) ([4dda916](https://github.com/gbergara/stackforge/commit/4dda9163970b344ee1284868400039a8ae9d1eff))
+
 ## [0.73.4](https://github.com/gbergara/stackforge/compare/v0.73.3...v0.73.4) (2026-12-25)
 
 ### 🐛 Fixes
