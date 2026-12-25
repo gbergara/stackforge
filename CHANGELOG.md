@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.82.1](https://github.com/gbergara/stackforge/compare/v0.82.0...v0.82.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **clients:** separate cancellations, late penalties and closed company records (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([b6e0bbd](https://github.com/gbergara/stackforge/commit/b6e0bbd37258490163af37e0cc1fa019ef09173b))
+
 ## [0.82.0](https://github.com/gbergara/stackforge/compare/v0.81.0...v0.82.0) (2026-12-25)
 
 ### ✨ Features
