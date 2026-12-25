@@ -488,6 +488,8 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
     keepGtm = switchKeep(nProj, "support");
   const tot = t.alloc.reduce((a, x) => a + x.share, 0) || 1;
   const set = (alloc: Allocation[]) => dispatch({ t: "setAlloc", team: t.id, alloc });
+  const jobsNow = t.alloc.filter((a) => a.target.kind === "contract"),
+    jobPct = jobsNow.length ? jobsNow.reduce((a, x) => a + x.share, 0) / tot : (t.jobShare ?? 0.5);
   const og = (s.orgs ?? []).find((o) => o.teams.includes(t.id));
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -510,8 +512,32 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
           </button>
         </div>
       </div>
+      {/* [#220] a client team with fixed percentages: one share for client work, whichever clients it serves */}
+      {t.manual && t.focus === "clients" && (
+        <div className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 120px 44px 30px" }}>
+          <span className="small">
+            {tr("Client work (every client job)")}
+            <div className="dim tiny">
+              {jobsNow.length
+                ? jobsNow.map((a) => targetName(s, a.target)).join(", ")
+                : tr("No job right now: the next client gets this share")}
+            </div>
+          </span>
+          <input
+            type="range"
+            min={5}
+            max={100}
+            step={5}
+            value={Math.round(jobPct * 100)}
+            aria-label={tr("Share for client work")}
+            onChange={(e) => dispatch({ t: "teamJobShare", team: t.id, v: +e.target.value / 100 })}
+          />
+          <span className="num r small">{Math.round(jobPct * 100)}%</span>
+          <span />
+        </div>
+      )}
       {t.alloc.map((a, i) =>
-        t.manual ? (
+        t.manual && t.focus === "clients" && a.target.kind === "contract" ? null : t.manual ? (
           <div key={i} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 120px 44px 30px" }}>
             <span className="small">{fzName(s, a.target)}</span>
             <input

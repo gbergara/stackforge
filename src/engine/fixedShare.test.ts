@@ -46,3 +46,24 @@ describe("[#220] a fixed split for client work", () => {
     expect(shareOf(t, "contract")).toBeCloseTo(0.9, 2);
   });
 });
+
+describe("[#220] one share for client work as a whole", () => {
+  it("the Client work slider rescales every running job together, and sets the next one's share", () => {
+    const s = newGame(1, "mad");
+    act(s, { t: "register", name: "Testco", form: "sole" } as never);
+    const t = s.teams[0];
+    act(s, { t: "teamDuties", team: t.id, duties: ["clients"] } as never);
+    act(s, { t: "teamMode", team: t.id, manual: true } as never);
+    act(s, { t: "teamJobShare", team: t.id, v: 0.8 } as never);
+    expect(t.jobShare).toBe(0.8);
+    t.alloc = [
+      { target: { kind: "bizdev" }, share: 0.5 },
+      { target: { kind: "contract", id: "a" }, share: 0.25 },
+      { target: { kind: "contract", id: "b" }, share: 0.25 },
+    ] as never;
+    act(s, { t: "teamJobShare", team: t.id, v: 0.9 } as never);
+    expect(shareOf(t, "contract")).toBeCloseTo(0.9, 5);
+    expect(shareOf(t, "bizdev")).toBeCloseTo(0.1, 5);
+    expect(t.alloc[1].share).toBeCloseTo(0.45, 5); // the two jobs keep their split between them
+  });
+});

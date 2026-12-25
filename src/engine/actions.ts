@@ -237,6 +237,7 @@ export type Action =
   | { t: "renameTeam"; id: string; name: string }
   | { t: "deleteTeam"; id: string }
   | { t: "moveMember"; person: string; team: string }
+  | { t: "teamJobShare"; team: string; v: number }
   | { t: "setAlloc"; team: string; alloc: Allocation[] }
   | { t: "readMail"; id: string; all?: boolean }
   | { t: "founderLead"; v: boolean }
@@ -903,6 +904,22 @@ function run(s: GameState, a: Action): string {
       if (t) t.members.push(a.person);
       const p = person(s, a.person);
       if (p && t && t !== was) logCareer(s, p, "team", `Moved to ${t.name}${was ? ` from ${was.name}` : ""}`);
+      return "";
+    }
+    case "teamJobShare": {
+      // [#220] a client team's share for client work as a whole: running jobs rescale together, other work keeps the rest
+      const t = s.teams.find((x) => x.id === a.team);
+      if (!t) return "";
+      const v = Math.max(0.05, Math.min(1, a.v)),
+        jobs = t.alloc.filter((x) => x.target.kind === "contract"),
+        other = t.alloc.filter((x) => x.target.kind !== "contract"),
+        jt = jobs.reduce((x, y) => x + y.share, 0),
+        ot = other.reduce((x, y) => x + y.share, 0);
+      t.jobShare = v;
+      if (jobs.length) {
+        for (const x of jobs) x.share = jt > 0 ? (x.share / jt) * v : v / jobs.length;
+        for (const x of other) x.share = ot > 0 ? (x.share / ot) * (1 - v) : (1 - v) / other.length;
+      }
       return "";
     }
     case "setAlloc": {
