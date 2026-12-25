@@ -810,7 +810,14 @@ function Planner({ s }: { s: GameState }) {
                   <td data-sort={r.p.salary} className="r num">
                     {fmt$(r.p.salary)}
                   </td>
-                  <td className="r num">{P(r.pc)}</td>
+                  <td className="r num">
+                    {P(r.pc)}
+                    {r.red && (
+                      <div className="tiny warn" title={tr("Paid more than 20% over the market median: above the top of the range")}>
+                        {tr("above range: no raise")}
+                      </div>
+                    )}
+                  </td>
                   <td className="r">
                     <input
                       type="number"

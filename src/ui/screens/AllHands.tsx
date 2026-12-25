@@ -413,7 +413,7 @@ export function AllHands({ s }: Props) {
           <div className="ahstars">
             {groups.map((g) => (
               <div key={g} className="ahgroup">
-                <div className="eyebrow">{g}</div>
+                <div className="eyebrow">{tx(g)}</div>
                 {stars
                   .filter((x) => x.group === g)
                   .map((x, i) => {

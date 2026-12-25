@@ -1236,7 +1236,10 @@ export function Work({ s }: Props) {
         ))}
       {tab === "stats" && <ClientStats s={s} />}
       {tab === "clients" && (
-        <div className="grid g2">
+        <div className="stack" style={{ gap: 14 }}>
+          {/* the same invoices and chase steps as Finance → Invoices (remind, formal demand, court, agency): first and
+              full width, since they're what you act on */}
+          {s.receivables.length ? <Invoices s={s} /> : <div className="card mute">{tr("Nobody owes you money.")}</div>}
           <div className="card pad0 scroll">
             <SortableTable className="table">
               <thead>
@@ -1288,8 +1291,6 @@ export function Work({ s }: Props) {
               </tbody>
             </SortableTable>
           </div>
-          {/* the same invoices and chase steps as Finance → Invoices: remind, formal demand, court, agency */}
-          {s.receivables.length ? <Invoices s={s} /> : <div className="card mute">{tr("Nobody owes you money.")}</div>}
         </div>
       )}
     </>
