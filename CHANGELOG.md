@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.99.0](https://github.com/gbergara/stackforge/compare/v0.98.0...v0.99.0) (2026-12-25)
+
+### ✨ Features
+
+* **real-estate:** add OSM maps, addresses, rooms and city coverage ([77d7404](https://github.com/gbergara/stackforge/commit/77d7404789bb23e3fd33439967ad77d6abbad434)), closes [#270](https://github.com/gbergara/stackforge/issues/270) [#287](https://github.com/gbergara/stackforge/issues/287)
+
 ## [0.98.0](https://github.com/gbergara/stackforge/compare/v0.97.0...v0.98.0) (2026-12-25)
 
 ### ✨ Features
