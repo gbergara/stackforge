@@ -6479,5 +6479,9 @@
  "Current work · {{team}} · {{work}}": "Trabajo actual · {{team}} · {{work}}",
  "Projected work · {{team}} · {{work}}": "Trabajo previsto · {{team}} · {{work}}",
  "Pause to transfer": "Pausa para trasladar",
- "Move {{name}} to {{team}}": "Trasladar a {{name}} a {{team}}"
+ "Move {{name}} to {{team}}": "Trasladar a {{name}} a {{team}}",
+ "Ledger": "Libro mayor",
+ "Profit or loss": "Resultado neto",
+ "View transactions": "Ver transacciones",
+ "Month to date alongside the last two closed months. A zero means no amount was booked on that line.": "El mes en curso junto a los dos últimos meses cerrados. Un cero indica que no se registró ningún importe en esa partida."
 }

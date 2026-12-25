@@ -1,4 +1,4 @@
-import { ownPct } from "../../engine/core";
+import { dateLoc, dateOf, ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
@@ -30,89 +30,91 @@ import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundPro
 import { canChase, courtCost, courtName } from "../../engine/collections";
 import { dispatch } from "../store";
 
-function Books({ s, b, label }: { s: GameState; b: { rev: Record<string, number>; exp: Record<string, number> }; label: string }) {
-  const grp = (o: Record<string, number>) => {
-    const g: Record<string, [string, number][]> = {};
-    for (const [k, v] of Object.entries(o)) {
-      const [a, c] = k.split("|");
-      (g[a] ||= []).push([c, v]);
-    }
-    return Object.entries(g).sort((x, y) => sumO(Object.fromEntries(y[1])) - sumO(Object.fromEntries(x[1])));
-  };
-  const R = sumO(b.rev),
-    E = sumO(b.exp);
-  const rows = (o: Record<string, number>) =>
-    grp(o).map(([a, items]) => (
-      <tbody key={a}>
-        <tr data-fixed>
-          <td>
-            <b>{tx(a)}</b>
-          </td>
-          <td className="r num">
-            <b>{fmt$(items.reduce((x, i) => x + i[1], 0))}</b>
-          </td>
-        </tr>
-        {items.map(([c, v]) => (
-          <tr key={c}>
-            <td className="mute" style={{ paddingLeft: 22 }}>
-              {bookLabel(s, c)}
-            </td>
-            <td data-sort={v} className="r num mute">
-              {fmt$(v)}
-            </td>
-          </tr>
-        ))}
-      </tbody>
+function Books({ s }: { s: GameState }) {
+  const periods = [
+    { label: tr("This month so far ({{v0}} days)", { v0: Math.round(s.books.days) }), books: s.books },
+    ...s.monthly
+      .slice(-2)
+      .reverse()
+      .map((m) => ({
+        label: m.day == null ? m.label : dateOf(s, m.day - 1).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" }),
+        books: m.books,
+      })),
+  ];
+  const cells = (values: number[]) =>
+    values.map((v, i) => (
+      <td key={periods[i].label} className="r num" data-sort={v}>
+        {fmt$(v)}
+      </td>
     ));
+  const section = (kind: "rev" | "exp", label: string) => {
+    const lines = periods.map((p) => p.books[kind]);
+    const groups = new Map<string, Set<string>>();
+    for (const line of lines)
+      for (const key of Object.keys(line)) {
+        const group = key.split("|")[0];
+        if (!groups.has(group)) groups.set(group, new Set());
+        groups.get(group)?.add(key);
+      }
+    return (
+      <>
+        <tbody>
+          <tr data-fixed>
+            <td>
+              <h3>{label}</h3>
+            </td>
+            {cells(lines.map(sumO))}
+          </tr>
+        </tbody>
+        {[...groups].map(([group, keys]) => (
+          <tbody key={group}>
+            <tr data-fixed>
+              <td>
+                <b>{tx(group)}</b>
+              </td>
+              {cells(lines.map((line) => [...keys].reduce((sum, k) => sum + (line[k] ?? 0), 0)))}
+            </tr>
+            {[...keys].map((key) => (
+              <tr key={key}>
+                <td className="mute" style={{ paddingLeft: 22 }}>
+                  {bookLabel(s, key.slice(group.length + 1) || group)}
+                </td>
+                {cells(lines.map((line) => line[key] ?? 0))}
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </>
+    );
+  };
   return (
     <div className="card pad0 scroll">
-      <div style={{ padding: "12px 14px 0" }} className="mute small">
-        {label}
-      </div>
-      <SortableTable className="table">
+      <SortableTable className="table" data-ledger="" aria-label={tr("Profit & loss")}>
         <thead>
           <tr>
             <th>{tr("Line")}</th>
-            <th className="r">{tr("Amount")}</th>
+            {periods.map((p) => (
+              <th key={p.label} className="r" style={{ whiteSpace: "normal" }}>
+                {p.label}
+              </th>
+            ))}
           </tr>
         </thead>
+        {section("rev", tr("Revenue"))}
+        {section("exp", tr("Expenses"))}
         <tbody>
-          <tr>
+          <tr data-fixed>
             <td>
-              <h3>{tr("Revenue")}</h3>
+              <b>{tr("Profit or loss")}</b>
             </td>
-            <td className="r num">
-              <h3>{fmt$(R)}</h3>
-            </td>
-          </tr>
-        </tbody>
-        {rows(b.rev)}
-        <tbody>
-          <tr>
-            <td>
-              <h3>{tr("Expenses")}</h3>
-            </td>
-            <td className="r num">
-              <h3>{fmt$(E)}</h3>
-            </td>
-          </tr>
-        </tbody>
-        {rows(b.exp)}
-        <tbody>
-          <tr>
-            <td>
-              <h3>{R - E >= 0 ? tr("Profit") : tr("Loss")}</h3>
-            </td>
-            <td className={"r num " + (R - E >= 0 ? "good" : "bad")}>
-              <h3>{fmt$(R - E)}</h3>
-            </td>
+            {cells(periods.map(({ books }) => sumO(books.rev) - sumO(books.exp)))}
           </tr>
         </tbody>
       </SortableTable>
+      {periods.length === 1 && <div className="empty">{tr("No month has closed yet")}</div>}
     </div>
   );
 }
-
 /** One lender. The form keeps its own state, so the Apply click is never lost to a re-render (the prototype's bug). */
 export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
   const c = credit(s);
@@ -557,7 +559,7 @@ export function Finance(props: Props) {
   return <FinanceBody {...props} />;
 }
 function FinanceBody({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud" | "mkt">("finance", "fc");
+  const [tab, setTab] = useDeepTab<"fc" | "pnl" | "tx" | "inv" | "loans" | "eq" | "pay" | "bal" | "bud" | "mkt">("finance", "pnl");
   const c = credit(s);
   const last = s.monthly[s.monthly.length - 1];
   return (
@@ -595,9 +597,9 @@ function FinanceBody({ s, go }: Props) {
       </div>
       <Tabs
         tabs={[
+          ["pnl", tr("Ledger")],
           ["fc", tr("Forecast")],
           ["bal", tr("Balance & history")],
-          ["pnl", tr("Profit & loss")],
           ["bud", tr("Budget")],
           ["inv", tr("Invoices{{v0}}", { v0: s.receivables.length ? ` (${s.receivables.length})` : "" })],
           ["tx", tr("Transactions")],
@@ -616,6 +618,16 @@ function FinanceBody({ s, go }: Props) {
       {tab === "fc" && <Forecast s={s} go={go} />}
       {tab === "pnl" && (
         <div className="stack" style={{ gap: 14 }}>
+          <div className="row" style={{ flexWrap: "wrap" }}>
+            <h3>{tr("Profit & loss")}</h3>
+            <button type="button" className="alink" onClick={() => setTab("tx")}>
+              {tr("View transactions")}
+            </button>
+          </div>
+          <div className="mute small">
+            {tr("Month to date alongside the last two closed months. A zero means no amount was booked on that line.")}
+          </div>
+          <Books s={s} />
           <Years s={s} />
           {s.monthly.length > 1 && (
             <div className="card">
@@ -630,17 +642,6 @@ function FinanceBody({ s, go }: Props) {
               />
             </div>
           )}
-          <div className="grid g2">
-            <Books s={s} b={s.books} label={tr("This month so far ({{v0}} days)", { v0: Math.round(s.books.days) })} />
-            {last ? (
-              <Books s={s} b={last.books} label={tr("Last closed month: {{label}}", { label: last.label })} />
-            ) : (
-              <div className="empty">
-                <b>{tr("No month has closed yet")}</b>
-                {tr("The books close on the 1st.")}
-              </div>
-            )}
-          </div>
         </div>
       )}
       {tab === "inv" && <Invoices s={s} />}

@@ -1,0 +1,52 @@
+<!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs ledger.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#finance" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    state.books.rev={"Sales|Subscriptions":320};
+    state.books.exp={"Salaries|Engineering":110};
+    const months=state.monthly.slice(-2);
+    check(months.length===2,"need two closed periods");
+    months[1].books.rev={"Sales|Licences":57};
+    months[1].books.exp={"Salaries|Engineering":90};
+    months[0].books.rev={"Sales|Subscriptions":211};
+    months[0].books.exp={};
+    const snapshot=JSON.stringify(state);
+    for(const lang of ["en","es"]) for(const theme of ["light","dark"]) for(const width of [1440,390]){
+      context=lang+" "+theme+" "+width;
+      sf.lang(lang);
+      d.documentElement.dataset.theme=theme;
+      game.width=width;
+      sf.load(snapshot);
+      await wait(300);
+      const table=query("[data-ledger]");
+      check(table&&table.querySelectorAll("th").length===4,"default ledger");
+      const values=row=>[...row.querySelectorAll("td[data-sort]")].map(c=>c.dataset.sort).join(",");
+      const rows=[...table.querySelectorAll("tbody tr")];
+      check(rows.some(r=>values(r)==="320,0,211")&&rows.some(r=>values(r)==="0,57,0"),"missing categories");
+      check(values(rows.at(-1))==="210,-33,211","net");
+      table.querySelectorAll("th button")[2].click();
+      await wait();
+      check(values(table.rows[table.rows.length-1])==="210,-33,211","totals moved");
+      check(table.parentElement.getBoundingClientRect().right<=width+1,"ledger overflow");
+    }
+    state.monthly=[];
+    sf.load(JSON.stringify(state));
+    await wait();
+    check(d.querySelectorAll("[data-ledger] th").length===2,"first month");
+    [...d.querySelectorAll("button")].find(b=>b.textContent==="Ver transacciones").click();
+    await wait();
+    check(w.location.hash.includes("finance=tx"),"transactions shortcut");
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>
