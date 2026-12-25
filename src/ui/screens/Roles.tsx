@@ -53,9 +53,12 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
     duty: "build",
   },
   designer: {
-    does: [tr("Designs features and interfaces; helps marketing when idle")],
+    does: [
+      tr("UX/UI design: designs features and interfaces (layout, flows, visual quality) and takes the Design tasks of products"),
+      tr("Helps marketing when there is no design work (idle time)"),
+    ],
     drives: tr("Product quality and ratings; design tasks of features"),
-    when: tr("Design work waits on a product"),
+    when: tr("Design work waits on a product, or its UX/UI holds ratings back"),
     duty: "build",
   },
   sales: {
@@ -120,6 +123,7 @@ const INFO: Record<string, { does: string[]; drives: string; when: string; duty?
   },
   pm: {
     does: [
+      tr("Owns discovery and the product roadmap: decides what is worth building and in what order"),
       tr("Tests the backlog before it's built: an A/B test on products with enough users, customer interviews otherwise"),
       tr("Finds the hits (about a third of ideas) and the features nobody would use (another third)"),
       tr("With a PM on the team, the backlog builds tested hits first and skips the duds"),
@@ -472,7 +476,8 @@ function RoleMatrix({ s }: { s: GameState }) {
   ];
   const groups = [
     [tr("Engineering"), ["eng", "ops", "qa", "security"]],
-    [tr("Product and design"), ["product", "design"]],
+    [tr("Product"), ["product"]],
+    [tr("Design"), ["design"]],
     [tr("Customers and sales"), ["support", "sales", "marketing"]],
     [tr("Back office and leadership"), ["finance", "people", "legal", "exec"]],
   ] as [string, string[]][];

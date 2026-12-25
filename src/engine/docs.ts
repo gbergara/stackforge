@@ -1109,6 +1109,21 @@ export const DOCS: Doc[] = [
     p: [],
   },
   {
+    id: "roles_product_design",
+    grp: "Team",
+    name: "Roles: Product vs Design",
+    drives: "Team → Roles and Team → Hiring groups: Product manager and UX/UI designer are separate roles",
+    f: "[#274] Product manager (role id pm, department product, dossier product): discovery and roadmap ownership; tests backlog ideas before building (about a third become hits, a third duds) and feeds what each feature adds to the rating; no delivery task of its own, duty product.\nUX/UI designer (role id designer, department design, dossier build, task Design): UX/UI and visual design of features and interfaces; takes Design tasks at full pace and helps marketing/support when there is no design work (role matrix idle rule); drives product quality and ratings.\nHiring groups: Product contains product managers only; Design contains UX/UI designers only (one title, one department). Team → Roles separates the same groups and shows each role's 'what they do', what changes, when to hire, career ladder and pay; role names stay English as job titles.",
+    ref: "O*NET OnLine: 27-1024.00 Graphic Designers; 15-1255.00 Web and Digital Interface Designers; 11-2021.00 Marketing Managers (product management task inventory). Existing game model: ROLES, roleMatrix, work.ts design and idle rules.",
+    p: [
+      ["Product manager department", "Product"],
+      ["UX/UI designer department", "Design"],
+      ["Design task pace (UX/UI designer)", "100%"],
+      ["Design skill weight (UX/UI designer)", "100%"],
+    ],
+    links: [["O*NET 27-1024.00 Graphic Designers", "https://www.onetonline.org/link/summary/27-1024.00"]],
+  },
+  {
     id: "skills10",
     grp: "People",
     name: "Thirteen skills, rated from O*NET",

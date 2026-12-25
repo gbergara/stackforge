@@ -44,7 +44,7 @@ export const ROLES: Role[] = [
   { id: "mobile", l: "Mobile dev", d: "eng", w: [1, 0, 0, 0], tasks: ["Mobile"], verb: "Coding" },
   { id: "ops", l: "Ops engineer", d: "ops", w: [0.2, 0, 0.8, 0], tasks: ["Ops", "Run"], verb: "Running servers" },
   { id: "qa", l: "QA engineer", d: "qa", w: [0.5, 0, 0.5, 0], tasks: ["QA"], verb: "Testing" },
-  { id: "designer", l: "Product designer", d: "design", w: [0, 1, 0, 0], tasks: ["Design"], verb: "Designing" },
+  { id: "designer", l: "UX/UI designer", d: "design", w: [0, 1, 0, 0], tasks: ["Design"], verb: "Designing" },
   { id: "sales", l: "Salesperson", d: "sales", w: [0, 0, 0, 1], tasks: [], verb: "Selling" },
   { id: "marketer", l: "Marketer", d: "marketing", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Marketing" },
   { id: "support", l: "Support specialist", d: "support", w: [0.2, 0, 0.2, 0.6], tasks: [], verb: "Helping customers" },
