@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.91.0](https://github.com/gbergara/stackforge/compare/v0.90.0...v0.91.0) (2026-12-25)
+
+### ✨ Features
+
+* **leadership:** add quarterly C-level relocation review (fixes [#280](https://github.com/gbergara/stackforge/issues/280)) ([f26ff3c](https://github.com/gbergara/stackforge/commit/f26ff3c47302199e5fe2e90e21905afa2d29aaa8))
+
 ## [0.90.0](https://github.com/gbergara/stackforge/compare/v0.89.2...v0.90.0) (2026-12-25)
 
 ### ✨ Features
