@@ -1028,6 +1028,19 @@ export const DOCS: Doc[] = [
       `${s.people.filter((p) => p.service != null).length} serving${s.diia != null ? " · Diia City" : ""}${s.itAcc != null ? " · IT accreditation" : ""}`,
   },
   {
+    id: "roleTools",
+    grp: "People",
+    name: "Languages and tools by occupation",
+    drives: "Job ads, applicant profiles, training and the CV",
+    get f() {
+      return tr(
+        "Tools appear from their release year. Applicants keep their stack and add a tool if needed from the first available group for their occupation (in demand, hot, other). These groups reflect modern O*NET data. The game maps Dreyfus stages to its CV scores at 0, 15, 35, 60 and 80.",
+      );
+    },
+    ref: "Adapted from O*NET® 30.2 Technology Skills, USDOL/ETA (CC BY 4.0), matched to the game catalogue. Dreyfus, S. E. (2004). The Five-Stage Model of Adult Skill Acquisition.",
+    p: [],
+  },
+  {
     id: "skills10",
     grp: "People",
     name: "Thirteen skills, rated from O*NET",
@@ -2252,6 +2265,11 @@ const LINKS: Record<string, [string, string][]> = {
   vacation: [
     ["Non-homogeneous Poisson process", "https://en.wikipedia.org/wiki/Poisson_point_process#Inhomogeneous_Poisson_point_process"],
     ["Annual leave in Spain", "https://en.wikipedia.org/wiki/List_of_minimum_annual_leave_by_country"],
+  ],
+  roleTools: [
+    ["O*NET 30.2 Technology Skills", "https://www.onetcenter.org/dictionary/30.2/excel/technology_skills.html"],
+    ["CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+    ["Dreyfus (2004)", "https://doi.org/10.1177/0270467604264992"],
   ],
   resale: [["IAS 16", "https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/"]],
   gear: [

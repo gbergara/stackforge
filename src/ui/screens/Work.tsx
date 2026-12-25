@@ -1,3 +1,4 @@
+import { techRank } from "../../engine/data/roleTools";
 import { ageOf, birthDate } from "../../engine/age";
 import { TRACK_SKILLS } from "../../engine/data/people";
 import { teamLabel } from "../../engine/teamNames";
@@ -174,7 +175,6 @@ export function CV({ s }: { s: GameState }) {
   const techs = Object.entries(me.tp)
     .filter(([, v]) => v >= 5)
     .sort((a, b) => b[1] - a[1]);
-  const word = (v: number) => (v >= 80 ? "expert" : v >= 60 ? "advanced" : v >= 35 ? "intermediate" : v >= 15 ? "basic" : "beginner");
   return (
     <div className="cvpage card">
       <div className="row" style={{ gap: 14, alignItems: "center" }}>
@@ -298,7 +298,7 @@ export function CV({ s }: { s: GameState }) {
             <div className="chips">
               {techs.map(([t, v]) => (
                 <span key={t} className="tchip" title={`${Math.round(v)}/100`}>
-                  {t} <span className="dim">· {word(v)}</span>
+                  {tr("{{tool}}: {{stage}}", { tool: t, stage: techRank(v) })}
                 </span>
               ))}
             </div>
@@ -313,8 +313,7 @@ export function CV({ s }: { s: GameState }) {
   );
 }
 
-const lvlWord = (v: number) =>
-  v >= 80 ? "expert" : v >= 60 ? "advanced" : v >= 35 ? "intermediate" : v >= 15 ? "basic" : v >= 5 ? "beginner" : tr("new to you");
+const lvlWord = (v: number) => (v >= 5 ? techRank(v) : tr("new to you"));
 function Needs({ s, o }: { s: GameState; o: Offer }) {
   const rows = jobNeeds(s, o);
   return (

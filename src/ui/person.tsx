@@ -42,6 +42,8 @@ import {
   titleOf,
 } from "../engine/people";
 import { dispatch } from "./store";
+import { ToolOptions } from "./ToolOptions";
+import { techRank } from "../engine/data/roleTools";
 import { techLevel } from "../engine/work";
 import { vacLeft, vacAllow } from "../engine/vacation";
 import { gearById } from "../engine/data/gear";
@@ -58,7 +60,6 @@ import { moveNeed, permitFor, permitLine } from "../engine/permits";
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
 import { marketRole } from "../engine/wages";
 
-export const techRank = (v: number) => (v >= 80 ? tr("Expert") : v >= 55 ? tr("Proficient") : v >= 30 ? tr("Competent") : tr("Learning"));
 const tenure = (days: number) => {
   const y = Math.floor(days / 365),
     m = Math.floor((days % 365) / 30.4);
@@ -231,7 +232,7 @@ function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
                 {Object.entries(p.tp)
                   .sort((a, b) => b[1] - a[1])
                   .slice(0, 8)
-                  .map(([t, v]) => `${t} ${Math.round(v)}`)
+                  .map(([t, v]) => tr("{{tool}}: {{stage}}", { tool: t, stage: techRank(v) }))
                   .join(" · ")}
               </div>
             ) : null}
@@ -848,6 +849,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
 
 /** [M74] Mentoring and training. */
 function Grow({ s, p }: { s: GameState; p: Person }) {
+  const [tool, setTool] = useState("");
   const [sk, setSk] = useState(() => {
     const r = craft(p);
     return Math.max(0, ["Programming", "Design", "Operations", "Sales", "Customer service"].indexOf(r.k.split(" & ")[0]));
@@ -903,7 +905,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
             <b>
               {tr("{{l}}: {{v1}}{{v2}} until {{v3}}", {
                 l: TRAINING[t.kind].l,
-                v1: skName[t.sk],
+                v1: t.tech ? tr("{{skill}} with {{tool}}", { skill: skName[t.sk], tool: t.tech }) : skName[t.sk],
                 v2: t.kind !== "books" ? (s.day < t.from ? tr(", from {{v0}}", { v0: shortDate(s, t.from) }) : tr(", away now")) : "",
                 v3: shortDate(s, t.until),
               })}
@@ -913,7 +915,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
           )}
         </span>
         {!t && (
-          <div className="row" style={{ gap: 4 }}>
+          <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
             <select aria-label={tr("Skill to train")} value={sk} onChange={(e) => setSk(+e.target.value)} style={{ width: "auto" }}>
               {skName.map((n, i) => (
                 <option key={n} value={i}>
@@ -928,13 +930,22 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
             >
               {yr >= 2012 ? tr("Online course") : tr("Books")} · {fmt$(cost("books"))}
             </button>
+            <select
+              aria-label={tr("Tool for course or conference")}
+              value={tool}
+              onChange={(e) => setTool(e.target.value)}
+              style={{ width: "auto" }}
+            >
+              <option value="">{tr("No specific tool")}</option>
+              <ToolOptions role={p.role} yr={yr} />
+            </select>
             <button
               className="btn sm"
               title={tr("{{away}} working days away, practising {{v1}} at 4× the usual pace; starts in a week", {
                 away: TRAINING.course.away,
                 v1: skName[sk],
               })}
-              onClick={() => dispatch({ t: "train", id: p.id, kind: "course", sk })}
+              onClick={() => dispatch({ t: "train", id: p.id, kind: "course", sk, tech: tool || undefined })}
             >
               {tr("Course · 5 days · {{v0}}", { v0: fmt$(cost("course")) })}
             </button>
@@ -944,7 +955,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
                 away: TRAINING.conf.away,
                 v1: skName[sk],
               })}
-              onClick={() => dispatch({ t: "train", id: p.id, kind: "conf", sk })}
+              onClick={() => dispatch({ t: "train", id: p.id, kind: "conf", sk, tech: tool || undefined })}
             >
               {tr("Conference · 3 days · {{v0}}", { v0: fmt$(cost("conf")) })}
             </button>

@@ -45,7 +45,7 @@ import {
 } from "../../engine";
 import { CHANNELS, CNAME, LV, NAMES, flag, roleOf } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
-import { techInYear } from "../../engine/data/tech";
+import { ToolOptions } from "../ToolOptions";
 import {
   acceptP,
   askFor,
@@ -86,7 +86,7 @@ import {
 import { teamOverhead, buildsOnly } from "../../engine/work";
 import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
-import { techRank } from "../person";
+import { techRank } from "../../engine/data/roleTools";
 import { dispatch } from "../store";
 
 const targetName = (s: GameState, t: TargetRef) =>
@@ -1242,7 +1242,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                 role = r as RoleId,
                 mgr = !!l,
                 lvl = mgr ? +l : f.mgr ? 1 : f.lvl;
-              setF({ ...f, role, mgr, lvl, sal: jobMarket(s, { ...f, role, lvl }) });
+              setF({ ...f, role, mgr, lvl, lang: role === f.role ? f.lang : "", sal: jobMarket(s, { ...f, role, lvl }) });
             }}
           >
             {JOB_GROUPS.map(([g, ds]) => {
@@ -1411,11 +1411,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
           <label htmlFor="jg">{tr("Must know")}</label>
           <select id="jg" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>
             <option value="">{tr("Anything")}</option>
-            {techInYear(yr)
-              .sort()
-              .map((t) => (
-                <option key={t}>{t}</option>
-              ))}
+            <ToolOptions role={f.role} yr={yr} />
           </select>
         </div>
       </div>
@@ -1880,6 +1876,7 @@ function Hiring({ s }: { s: GameState }) {
                       {(j.count ?? 1) > 1 && <span className="tiny dim"> {tr("· {{count}} still to hire", { count: j.count })}</span>}
                     </h3>
                     <p className="small">
+                      {j.lang && <b>{tr("Must know {{tool}}", { tool: j.lang })} · </b>}
                       {tr("Asks for: {{skills}}", {
                         skills: adSkills(j.role, roleOf(j.role).w)
                           .map((k) => tr(SKILL_DEF[k].l))
@@ -1941,6 +1938,15 @@ function Hiring({ s }: { s: GameState }) {
                             <b>
                               {flag(a.cc)} {tx(a.name)}
                             </b>
+                            {a.techs.length > 0 && (
+                              <div className="small dim">
+                                {a.techs
+                                  .map((tool) =>
+                                    a.iv && a.tp?.[tool] != null ? tr("{{tool}}: {{stage}}", { tool, stage: techRank(a.tp[tool]) }) : tool,
+                                  )
+                                  .join(" · ")}
+                              </div>
+                            )}
                             {a.screened && (
                               <span className="good tiny" title={tr("Your recruiter met two candidates and sent you the stronger one")}>
                                 {" "}

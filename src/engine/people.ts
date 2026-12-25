@@ -1,4 +1,4 @@
-import { STACKS } from "./data/tech";
+import { STACKS, TECH } from "./data/tech";
 import { adSkills, DUTY_SK, sv, TASK_SK, toSkills, train as trainSkills } from "./data/skills";
 /** the gains tally line for what a mentor taught */
 const MENTORING = "Mentoring";
@@ -1031,6 +1031,7 @@ export function train(s: GameState, id: string, kind: keyof typeof TRAINING, sk:
   const p = s.people.find((x) => x.id === id),
     T = TRAINING[kind];
   if (!p || !T) return "";
+  if (tech && !(TECH[tech]?.y <= year(s))) return tr("That tool is unavailable this year.");
   if (p.training && s.day <= p.training.until) return tr("{{v0}} is already training.", { v0: firstName(p) });
   const cost = Math.round((T.cost * (1 + Math.max(0, year(s) - 1998) * 0.02)) / 50) * 50;
   const pay = p.founder && !s.company ? s.savings : s.cash;

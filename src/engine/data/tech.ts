@@ -192,6 +192,11 @@ export const STACKS: Record<StackGroup, StackOption[]> = {
 
 /** Year each skill/technology appeared, and its base language. */
 export const TECH: Record<string, { y: number; lang?: string }> = {
+  // First releases: Microsoft Word / Excel histories, Adobe Photoshop 25th anniversary, Git history.
+  Word: { y: 1983 },
+  Excel: { y: 1985 },
+  Photoshop: { y: 1990 },
+  Git: { y: 2005 },
   PHP: { y: 1995 },
   Python: { y: 1991 },
   Ruby: { y: 1995 },

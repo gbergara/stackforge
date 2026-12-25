@@ -20,6 +20,7 @@ import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, 
 import { deskNeed, desksUsedAll, seatNew, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk } from "./types";
 import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
+import { roleTools } from "./data/roleTools";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { clamp } from "./models";
@@ -95,6 +96,10 @@ function roleTech(s: GameState, role: RoleId): string[] {
     if (r.chance(0.5)) out.add(r.pick(["Perl", "Python"]));
   } else if (d === "qa") out.add(r.pick(["Python", "JavaScript", "Java"]));
   else if (role === "designer") out.add("HTML/CSS");
+  // Keep the stack and base language together. Fill gaps from the occupation's highest available tier.
+  const { demand, hot, other } = roleTools(role, yr);
+  const pool = demand.length ? demand : hot.length ? hot : other;
+  if (pool.length && !pool.some((t) => out.has(t))) out.add(r.pick(pool));
   return [...out].filter((t) => TECH[t] && TECH[t].y <= yr);
 }
 
@@ -148,7 +153,7 @@ export function genApp(s: GameState, j: JobPost): Applicant {
     w[i] >= 0.5 ? top : w[i] > 0 ? Math.round(top * r.range(0.5, 0.85)) : Math.round(r.range(5, 30)),
   ) as Sk;
   const techs = roleTech(s, j.role);
-  if (j.lang && !techs.includes(j.lang) && r.chance(0.7)) techs.unshift(j.lang);
+  if (j.lang && TECH[j.lang]?.y <= year(s) && !techs.includes(j.lang) && r.chance(0.7)) techs.unshift(j.lang);
   const ccPay = cc === local ? payF : payLevel(s, { cc });
   const ask0 =
     marketPay(j.mgr ? j.lvl : levelFor(top), year(s)) *
@@ -196,6 +201,9 @@ export function postJob(
     brief?: { minSk: number; maxSal: number; modes?: JobPost["remote"][] };
   },
 ): string {
+  // Older callers used a locale code in place of a tool. Keep the post without a bogus requirement.
+  if (o.lang && !Object.hasOwn(TECH, o.lang)) o = { ...o, lang: "" };
+  if (o.lang && TECH[o.lang].y > year(s)) return tr("That tool is unavailable this year.");
   // [#108] a pop-up answered after its team was deleted: the post goes to the first team instead
   if (!s.teams.some((t) => t.id === o.team)) {
     if (!s.teams[0]) return tr("You have no team to hire into.");
