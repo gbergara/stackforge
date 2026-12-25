@@ -30,7 +30,7 @@ import { cvEnd, cvStart, levelIn } from "./career";
 import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
-import { taskFit, addAlloc, targetValid, releaseContract, rate, switchKeep, projectsOf } from "./work";
+import { taskFit, addAlloc, addJobFixed, targetValid, releaseContract, rate, switchKeep, projectsOf } from "./work";
 import { collectionsTick } from "./collections";
 
 // ---------- client personalities: 5 fixed traits derived from the name and the game seed ----------
@@ -408,7 +408,8 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
   }
   // the team splits its time: the contract gets `share`, existing work keeps the rest
   t.alloc = t.alloc.filter((a) => targetValid(s, a.target));
-  addAlloc(t, { kind: "contract", id: c.id }, share);
+  // [#220] with fixed percentages, the team's own split for client jobs wins over the one-size default
+  if (!(share >= 0.999 && addJobFixed(t, { kind: "contract", id: c.id }))) addAlloc(t, { kind: "contract", id: c.id }, share);
   if (!s.clients[o.client])
     s.clients[o.client] = {
       cc: hqCountry(s),

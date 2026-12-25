@@ -47,7 +47,7 @@ import { setResearch, setRd, rdQueue, rdSettings } from "./research";
 import { recordExit } from "./exits";
 import { deptCap } from "./hr";
 import { expireDecisions } from "./core";
-import { isBackOffice } from "./work";
+import { isBackOffice, rememberJobShare } from "./work";
 import { moveEveryone } from "./relocation";
 import { agentSearch, browseListings, deskNeed, officeCap, desksUsed } from "./offices";
 import { setBudget, setBudgetLine } from "./budget";
@@ -920,6 +920,7 @@ function run(s: GameState, a: Action): string {
           });
       }
       t.alloc = a.alloc.filter((x) => x.share > 0.001 || !t.manual);
+      if (t.manual) rememberJobShare(t);
       if (!t.manual) workloadShares(s, t);
       return "";
     }

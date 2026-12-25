@@ -32,7 +32,7 @@ import {
   jobLimit,
 } from "../../engine/contracts";
 import { dayRate } from "../../engine/data/gigs";
-import { techLevel } from "../../engine/work";
+import { nextJobShare, techLevel } from "../../engine/work";
 import { offerEta, autoPick, clientTeam, salesLead } from "../../engine/contracts";
 import { priceLevel, cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
@@ -517,7 +517,10 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
   const ct = eligible.find((t) => t.focus === "clients");
   const [team, setTeam] = useState((ct && teamMeetsBar(s, ct.id, o) ? ct : eligible[0])?.id ?? "t0");
   const busy = (s.teams.find((t) => t.id === team)?.alloc.length ?? 0) > 0;
-  const [share, setShare] = useState(def);
+  // [#220] a team with fixed percentages starts from the share it gives client jobs; you can still move it for this one
+  const tm = s.teams.find((t) => t.id === team),
+    fixed = tm ? nextJobShare(tm as never) : null;
+  const [share, setShare] = useState(fixed ?? def);
   const bar = teamMeetsBar(s, team, o);
   const pay = gigPayFor(s, o);
   const days = eta(s, o, team, busy ? share : 1);

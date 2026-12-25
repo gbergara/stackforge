@@ -784,6 +784,36 @@ export function addAlloc(t: { alloc: { target: TargetRef; share: number }[] }, t
   if (tot <= 0) share = 1;
   t.alloc = [...others.map((a) => ({ ...a, share: tot > 0 ? (a.share / tot) * (1 - share) : 0 })), { target, share }];
 }
+/** [#220] With fixed percentages, the share you give client jobs (all of them together) is the team's setting. */
+export function rememberJobShare(t: Team) {
+  const tot = t.alloc.reduce((x, a) => x + a.share, 0),
+    jobs = t.alloc.filter((a) => a.target.kind === "contract").reduce((x, a) => x + a.share, 0);
+  if (tot > 0 && jobs > 0) t.jobShare = Math.min(1, jobs / tot);
+}
+/** [#220] The share a new client job gets on a team with fixed percentages (null: it has no setting yet). */
+export function nextJobShare(t: Team): number | null {
+  if (!t.manual || t.jobShare == null) return null;
+  const jobs = t.alloc.filter((a) => a.target.kind === "contract"),
+    used = jobs.reduce((x, a) => x + a.share, 0);
+  return t.jobShare - used >= 0.05 ? t.jobShare - used : t.jobShare / (jobs.length + 1);
+}
+/** [#220] A new client job on a team with fixed percentages: client jobs together keep the share you set; the new
+ *  one takes what the others don't use, or an equal part of it, and the rest of the team's work keeps the remainder. */
+export function addJobFixed(t: Team, target: TargetRef): boolean {
+  const want = t.jobShare;
+  if (!t.manual || want == null) return false;
+  const jobs = t.alloc.filter((a) => a.target.kind === "contract"),
+    other = t.alloc.filter((a) => a.target.kind !== "contract");
+  if (!other.length) return false;
+  const used = jobs.reduce((x, a) => x + a.share, 0),
+    mine = nextJobShare(t)!,
+    jobsLeft = want - mine,
+    otherTot = other.reduce((x, a) => x + a.share, 0);
+  for (const a of jobs) a.share = used > 0 ? (a.share / used) * jobsLeft : 0;
+  for (const a of other) a.share = otherTot > 0 ? (a.share / otherTot) * (1 - want) : (1 - want) / other.length;
+  t.alloc = [...jobs, ...other, { target, share: mine }];
+  return true;
+}
 /** Work left at 0% by older versions gets an equal share back. */
 export function repairAlloc(t: { alloc: { target: TargetRef; share: number }[] }): TargetRef[] {
   const n = t.alloc.length,
