@@ -1,0 +1,71 @@
+<!-- #249: node e2e/sweep.mjs candidate-layout.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#team" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = () => new Promise(resolve => setTimeout(resolve, 150));
+const check = (condition, message) => { if (!condition) throw Error(message); };
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  let context = "fixture";
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.company.form !== "sole" && s.bank && !s.employment && s.teams.length);
+    state.cash = 300000;
+    state.speed = 0;
+    state.jobs = [];
+    state.inbound = [];
+    w.sessionStorage.setItem("sf.deep.team", "hiring");
+    sf.load(JSON.stringify(state));
+    const result = sf.act({
+      t: "postJob", role: "backend", lvl: 2, sal: 9000, remote: "remote", lang: "", chan: "board", team: state.teams[0].id,
+    });
+    check(sf.S().jobs.length === 1, result || "missing job");
+    for (let i = 0; i < 30 && sf.S().jobs[0]?.apps.length < 3; i++) sf.days(1);
+    const saved = JSON.parse(JSON.stringify(sf.S()));
+    const job = saved.jobs[0];
+    check(job?.apps.length >= 3, "need three applicants");
+    job.apps = job.apps.slice(0, 3);
+    job.apps[0].iv = false;
+    job.apps[1].iv = job.apps[2].iv = true;
+    job.apps[1].pref = "onsite";
+    job.apps[2].pref = "hybrid";
+    saved.inbound = [];
+    const snapshot = JSON.stringify(saved);
+
+    for (const language of ["en", "es"]) for (const theme of ["light", "dark"]) for (const width of [320, 390, 768, 1024, 1440]) {
+      context = `${language} ${theme} ${width}px`;
+      game.width = width;
+      sf.lang(language);
+      d.documentElement.dataset.theme = theme;
+      sf.load(snapshot);
+      await wait();
+      const offers = [...d.querySelectorAll(".candidate .offerbox")];
+      check(offers.length === 3, "missing offers");
+      const main = offers[0].closest(".main");
+      check(main.scrollWidth <= main.clientWidth + 1, "hiring screen overflow");
+      check(offers[0].innerText.includes("est.") && !offers[1].innerText.includes("est."), "estimate label");
+      const workModes = offers.map(box => [...box.querySelectorAll(".offerbox-primary .seg button")]);
+      check(workModes[1][0].textContent.includes("★") && workModes[2][1].textContent.includes("★"), "preference markers");
+      if (language === "es") check(workModes[0][0].textContent === "Presencial", "onsite translation");
+      const offsets = offers.map(box => {
+        const bounds = box.getBoundingClientRect();
+        const button = box.querySelector(".offerbox-go").getBoundingClientRect();
+        check(box.scrollWidth <= box.clientWidth + 1, "offer overflow");
+        check(bounds.right <= width, "offer outside viewport");
+        check(box.querySelectorAll(".offerbox-secondary .seg button").length === 4, "employment choices");
+        for (const control of box.querySelectorAll("button, input, .seg")) {
+          const rect = control.getBoundingClientRect();
+          check(rect.width > 0 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1, "control outside offer");
+          check(control.scrollWidth <= control.clientWidth + 1, "control text overflow");
+        }
+        return [button.left - bounds.left, button.top - bounds.top];
+      });
+      check(offsets.every(([x, y]) => Math.abs(x - offsets[0][0]) <= 1 && Math.abs(y - offsets[0][1]) <= 1), "offer buttons misaligned");
+      workModes[0][0].click();
+      await wait();
+      check(workModes[0][0].getAttribute("aria-pressed") === "true", "work mode did not change");
+    }
+    out.textContent = "NO ERRORS";
+  } catch (e) { out.textContent = `${context}: ${e.message}`; }
+};
+</script>

@@ -1326,11 +1326,94 @@ th.vhead > .sort-heading {
   color: var(--mute);
   font-size: 13px;
 }
+.candidate {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.candidate-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.candidate-head .who {
+  flex: 1 1 280px;
+  min-width: 0;
+  align-items: flex-start;
+}
+.candidate-head .who > div {
+  min-width: 0;
+}
+.candidate-head .who small {
+  display: block;
+}
+.candidate-actions {
+  flex: none;
+  gap: 6px;
+}
 .offerbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  container-type: inline-size;
+}
+.offerbox-primary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  justify-items: start;
+  gap: 8px;
+}
+.offerbox-pay {
+  grid-column: 1 / -1;
+}
+.offerbox-go {
+  grid-column: -2 / -1;
+  justify-self: end;
+}
+@container (width < 24rem) {
+  .offerbox-primary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (width >= 42rem) {
+  .offerbox-primary {
+    grid-template-columns: minmax(15rem, 1fr) minmax(0, 1fr) auto;
+  }
+  .offerbox-pay {
+    grid-column: 1;
+  }
+}
+.offerbox-row {
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+.offerbox .seg {
+  max-width: 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+.offerbox .seg button {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+}
+.offerbox-primary > .seg {
+  flex-wrap: nowrap;
+}
+.offerbox-primary > .seg button {
+  padding-inline: 7px;
 }
 .offerbox input[type="number"] {
   width: 96px;

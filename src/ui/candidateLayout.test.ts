@@ -1,0 +1,51 @@
+// [#249] Hiring candidates share one aligned card layout: identity and decisions on top, controls below.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { act, newGame } from "../engine";
+import { genApp, postJob } from "../engine/hiring";
+import { registerNow } from "../engine/incorporation";
+const mem = new Map<string, string>();
+const store = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, v),
+  removeItem: (k: string) => void mem.delete(k),
+  clear: () => mem.clear(),
+  key: (i: number) => [...mem.keys()][i] ?? null,
+  get length() {
+    return mem.size;
+  },
+} as Storage;
+globalThis.localStorage ??= store;
+globalThis.sessionStorage ??= store;
+globalThis.location ??= { hash: "" } as Location;
+import { Team } from "./screens/Team";
+
+it("[#249] renders each applicant in a consistent candidate card", () => {
+  const s = newGame(7, "lis", "Testco");
+  s.savings += 2000;
+  registerNow(s, "Testco", "llc");
+  s.cash = 300000;
+  act(s, { t: "bank" });
+  expect(postJob(s, { role: "backend", lvl: 2, sal: 3500, remote: "remote", lang: "", chan: "board", team: s.teams[0].id })).toBe("");
+  const j = s.jobs[0];
+  const a = genApp(s, j);
+  a.screened = true;
+  j.apps.push(a);
+  sessionStorage.setItem("sf.deep.team", "hiring");
+  const html = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+  sessionStorage.removeItem("sf.deep.team");
+  expect(html.match(/class="candidate"/g)).toHaveLength(1);
+  expect(html).toContain('class="candidate-head"');
+  expect(html).toContain('class="row candidate-actions"');
+  expect(html).toContain('class="offerbox"');
+  expect(html).toContain('class="offerbox-primary"');
+  expect(html).toContain('class="offerbox-row offerbox-pay"');
+  expect(html).toContain('class="btn sm primary offerbox-go"');
+  expect(html).toContain("✓ screened");
+  // the screened badge is separated from the country line, not glued to it
+  expect(html).not.toMatch(/✓ screened<\/span>(?![^<]*·)[A-Z]/);
+  expect(html).toContain("Interview");
+  expect(html).toContain("Pass");
+  expect(html).toContain("Make offer");
+});
