@@ -36,7 +36,7 @@ import { rivalsIn } from "../../engine/rivals";
 import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { dateOf } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
@@ -362,7 +362,8 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
 
 type PTab = "now" | "teams" | "backlog" | "rating" | "quality" | "reliability" | "security" | "market" | "sales" | "history";
 function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
-  const [tab, setTab] = useDeepTab<PTab>("prodtab", "now");
+  const [selectedTab, setTab] = useDeepTab<PTab>("prodtab", "now");
+  const navId = useId();
   const launch = launchAdvice(s, p);
   const lam = ticketRate(p),
     wait = p.fx.backlog / Math.max(0.1, lam);
@@ -383,9 +384,10 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     ["sales", tr("Sales & marketing")],
     ["history", tr("History")],
   ];
-  return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="card">
+  const tab = sections.some(([id]) => id === selectedTab) ? selectedTab : "now";
+  const header = (
+    <>
+      <div className="card product-head">
         <div className="row between">
           <div className="who">
             <div className="picon" style={{ background: p.color + "33", color: p.color }}>
@@ -577,8 +579,8 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               outages: "reliability",
             };
             return (
-              <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")} style={{ alignItems: "center" }}>
-                <div style={{ flex: 1 }}>
+              <div className={"alert " + (d < -0.15 ? "warn" : d > 0.15 ? "tip" : "")}>
+                <div>
                   <b>
                     {d > 0.15
                       ? tr("Rating rising: today's reviews give {{v0}}★", { v0: now.toFixed(1) })
@@ -617,19 +619,10 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
             );
           })()}
       </section>
-      <div className="product-nav">
-        <Tabs tabs={sections} cur={tab} set={setTab} />
-        <label className="row small">
-          {tr("Product view")}
-          <select value={tab} onChange={(e) => setTab(e.target.value as PTab)}>
-            {sections.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+    </>
+  );
+  const panel = (
+    <>
       {tab === "teams" && <ProductTeams s={s} products={[p]} />}
       {tab === "now" && (
         <div className="grid g2">
@@ -1052,6 +1045,74 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
         </div>
       )}
+    </>
+  );
+  return (
+    <div className="stack" style={{ gap: 14 }}>
+      {header}
+      <div className="product-nav">
+        <div className="tabs" role="tablist" aria-label={tr("Product view")}>
+          {sections.map(([id, label], index) => (
+            <button
+              key={id}
+              type="button"
+              id={`${navId}-tab-${id}`}
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls={`${navId}-panel-${id}`}
+              tabIndex={tab === id ? 0 : -1}
+              onClick={() => setTab(id)}
+              onKeyDown={(e) => {
+                let next: number;
+                switch (e.key) {
+                  case "ArrowLeft":
+                    next = (index + sections.length - 1) % sections.length;
+                    break;
+                  case "ArrowRight":
+                    next = (index + 1) % sections.length;
+                    break;
+                  case "Home":
+                    next = 0;
+                    break;
+                  case "End":
+                    next = sections.length - 1;
+                    break;
+                  default:
+                    return;
+                }
+                e.preventDefault();
+                const [nextId] = sections[next];
+                setTab(nextId);
+                document.getElementById(`${navId}-tab-${nextId}`)?.focus();
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="row small">
+          {tr("Product view")}
+          <select value={tab} onChange={(e) => setTab(e.target.value as PTab)}>
+            {sections.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {sections.map(([id]) => (
+        <div
+          key={id}
+          className="product-panel"
+          id={`${navId}-panel-${id}`}
+          role="tabpanel"
+          aria-labelledby={`${navId}-tab-${id}`}
+          hidden={tab !== id}
+        >
+          {tab === id ? panel : null}
+        </div>
+      ))}
     </div>
   );
 }
@@ -1786,7 +1847,14 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
         <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
         <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
       </div>
-      <ProductTeams s={s} products={P} pick={pick} />
+      <ProductTeams
+        s={s}
+        products={P}
+        pick={(id) => {
+          setHashParam("prodtab", "teams");
+          pick(id);
+        }}
+      />
       {(P.some((x) => x.model === "once") || receipts.sponsors > 0) && (
         <div className="card scroll">
           <h3>{tr("One-time payments this month")}</h3>

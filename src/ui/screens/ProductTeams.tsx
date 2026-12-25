@@ -50,47 +50,52 @@ export function ProductTeams({ s, products, pick }: { s: GameState; products: Pr
                   <span className="warn small">{tr("No staffed team has time allocated to building this product.")}</span>
                 )
               )}
-              {rows.map(({ t, share }) => {
-                const org = orgOf(s, t);
-                const mobile =
-                  t.mobileOnly || (t.members.length > 0 && t.members.every((id) => s.people.find((x) => x.id === id)?.role === "mobile"));
-                const work = mobileWork(p);
-                const n = t.members.filter((id) => active.has(id)).length;
-                return (
-                  <div className="team-coverage small" key={t.id}>
-                    <div className="row between">
-                      <button type="button" className="alink" onClick={() => set(t.id)}>
-                        {teamLabel(t)}
-                      </button>
-                      <b className="num">{share > 0 && share < 0.01 ? "<1%" : Math.round(share * 100) + "%"}</b>
-                    </div>
-                    <Bar v={share * 100} />
-                    <div>
-                      {mobile
-                        ? tr("Mobile tasks only")
-                        : t.duties?.length
-                          ? DUTIES.filter((d) => t.duties?.includes(d.id))
-                              .map((d) => tr(d.l))
-                              .join(" · ")
-                          : tr("All duties")}
-                    </div>
-                    <div className="mute">
-                      {org
-                        ? tr("Organization · {{name}}", { name: tx(org.name) })
-                        : allProducts(t)
-                          ? tr("Covers every live product")
-                          : tr("Selected products")}
-                    </div>
-                    <div className={n ? "" : "mute"}>
-                      {t.members.length
-                        ? tr("Active today · {{n}} of {{total}} members", { n, total: t.members.length })
-                        : tr("No members")}
-                    </div>
-                    {mobile && !work.feature && !work.migration && <div className="warn">{tr("No open mobile tasks")}</div>}
-                    {!share && <b className="warn">{tr("No time allocated")}</b>}
-                  </div>
-                );
-              })}
+              {rows.length > 0 && (
+                <div className="team-coverage-grid">
+                  {rows.map(({ t, share }) => {
+                    const org = orgOf(s, t);
+                    const mobile =
+                      t.mobileOnly ||
+                      (t.members.length > 0 && t.members.every((id) => s.people.find((x) => x.id === id)?.role === "mobile"));
+                    const work = mobileWork(p);
+                    const n = t.members.filter((id) => active.has(id)).length;
+                    return (
+                      <div className="team-coverage small" key={t.id}>
+                        <div className="row between">
+                          <button type="button" className="alink" onClick={() => set(t.id)}>
+                            {teamLabel(t)}
+                          </button>
+                          <b className="num">{share > 0 && share < 0.01 ? "<1%" : Math.round(share * 100) + "%"}</b>
+                        </div>
+                        <Bar v={share * 100} />
+                        <div>
+                          {mobile
+                            ? tr("Mobile tasks only")
+                            : t.duties?.length
+                              ? DUTIES.filter((d) => t.duties?.includes(d.id))
+                                  .map((d) => tr(d.l))
+                                  .join(" · ")
+                              : tr("All duties")}
+                        </div>
+                        <div className="mute">
+                          {org
+                            ? tr("Organization · {{name}}", { name: tx(org.name) })
+                            : allProducts(t)
+                              ? tr("Covers every live product")
+                              : tr("Selected products")}
+                        </div>
+                        <div className={n ? "" : "mute"}>
+                          {t.members.length
+                            ? tr("Active today · {{n}} of {{total}} members", { n, total: t.members.length })
+                            : tr("No members")}
+                        </div>
+                        {mobile && !work.feature && !work.migration && <div className="warn">{tr("No open mobile tasks")}</div>}
+                        {!share && <b className="warn">{tr("No time allocated")}</b>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
