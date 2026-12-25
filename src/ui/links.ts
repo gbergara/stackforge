@@ -3,6 +3,10 @@ import type { FeedItem, GameState } from "../engine";
 
 /** Where a message points: a screen, the tabs to open there, and for products which one. */
 export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs?: Record<string, string>; prod?: string } | null {
+  if (f.titleMsg?.key === "{{name}} is ready to launch") {
+    const p = s.products.find((p) => p.launchReadyNotice === f.id);
+    return p ? { l: tr("Open {{name}}", { name: p.name }), go: "products", prod: p.id, tabs: { prodtab: "now" } } : null;
+  }
   const t = f.en ?? f.title,
     acts = (f.choices ?? []).map((c) => c.action.t);
   const subject = f.titleMsg?.key;

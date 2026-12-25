@@ -42,6 +42,7 @@ import { noticeTick } from "./jobContract";
 import { fatigueTick, learnTick, moraleAndCareers, depart } from "./people";
 import { allocateDay } from "./work";
 import { productDay } from "./products";
+import { launchReadinessTick } from "./launchAdvice";
 import { contractsTick, employmentTick, offerMarket, autoClientsTick, receivablesTick } from "./contracts";
 import { jobsTick, inboundTick, internTick } from "./hiring";
 import { leadershipTick } from "./leadership";
@@ -80,7 +81,10 @@ function tickDay(s: GameState) {
   const r = rng(s);
   fatigueTick(s, r);
   allocateDay(s);
-  for (const p of s.products) productDay(s, p);
+  for (const p of s.products) {
+    productDay(s, p);
+    launchReadinessTick(s, p);
+  }
   reputationDay(s); // [#137]
   sunsetTick(s);
   suitsTick(s);

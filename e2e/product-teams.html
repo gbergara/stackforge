@@ -19,6 +19,10 @@ game.onload = async () => {
     t.duties=["build"];
     t.name="Test Team";
     t.alloc=[{target:{kind:"product",id:p.id},share:0.25},{target:{kind:"product",id:q.id},share:0.75}];
+    q.launchReadyNotice="poc-ready";
+    state.feed=[{id:"poc-ready",day:state.day,type:"",mail:true,title:`${q.name} is ready to launch`,text:"Ready to launch.",
+      titleMsg:{key:"{{name}} is ready to launch",params:{name:q.name}},
+      textMsg:{key:"{{name}} is ready to launch",params:{name:q.name}}},...state.feed];
     const snapshot=JSON.stringify(state);
     for(const lang of ["en","es"]) for(const theme of ["light","dark"]) for(const width of [1440,390]){
       context=lang+" "+width+" "+theme;
@@ -50,6 +54,17 @@ game.onload = async () => {
       await wait();
       check(!query('[role=dialog]'),"close team");
       check(query(".team-coverage").innerText.includes(lang==="en"?"Mobile tasks only":"Solo tareas móviles"),"scope on card");
+      query("#alerts-button").click();
+      await wait();
+      const openProduct=[...d.querySelectorAll(".drawer button")].find(b=>b.textContent.includes(lang==="en"?`Open ${q.name}`:`Abrir ${q.name}`));
+      check(openProduct,"readiness link in drawer");
+      openProduct.click();
+      await wait();
+      const deep=new URLSearchParams(w.location.hash.split("?")[1]);
+      check(deep.get("prod")===q.id,"readiness link selects the linked product while Products is open");
+      check(d.querySelector(".plist .pitem[aria-current=true] b")?.textContent===q.name,"linked product shown");
+      query(".drawer .btn.ghost").click();
+      await wait();
     }
     out.textContent="NO ERRORS";
   } catch(e) { out.textContent=context+" "+e; }

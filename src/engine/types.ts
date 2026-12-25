@@ -307,6 +307,8 @@ export interface Product {
   stage: "dev" | "beta" | "live";
   created: number;
   betaDay?: number;
+  /** [#246] The first launch-readiness notice; also identifies the product from the feed. */
+  launchReadyNotice?: string;
   launchDay?: number /** [M118] day it came with an acquisition */;
   acquired?: number;
   ver: [number, number, number];

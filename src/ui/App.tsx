@@ -14,6 +14,7 @@ import { Mail } from "./screens/Mail";
 import { useEffect, useMemo, useState } from "react";
 import { dateOf, fmtK, shortDate, type GameState } from "../engine";
 import { weekday } from "../engine/core";
+import { launchEligible } from "../engine/products";
 import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
@@ -435,7 +436,7 @@ function Palette({ s, close, go }: { s: GameState; close: () => void; go: (x: st
       { l: t("Load latest save"), hint: "file", run: loadLatest },
       { l: t("Look for clients (prospect)"), hint: "action", run: () => dispatch({ t: "prospect" }) },
       ...s.products
-        .filter((p) => p.stage === "beta")
+        .filter(launchEligible)
         .map((p) => ({ l: t("Launch {{n}} 1.0", { n: p.name }), hint: "action", run: () => dispatch({ t: "launch", id: p.id }) })),
       ...s.products.map((p) => ({
         l: t("Open {{n}}", { n: p.name }),

@@ -207,8 +207,10 @@ function shipFeature(s: GameState, p: Product, pts: number) {
   else p.tasks = null;
 }
 
+export const launchEligible = (p: Product) => p.stage === "beta" && p.frozen == null && p.closing == null;
+
 export function launch(s: GameState, p: Product) {
-  if (p.stage !== "beta") return;
+  if (!launchEligible(p)) return;
   p.stage = "live";
   p.launchDay = s.day;
   p.ver = [1, 0, 0];
@@ -232,6 +234,14 @@ const OUTLETS: [number, string][] = [
   [2012, "the Frontpage newsletter"],
   [2018, "the Stack Weekly podcast"],
 ];
+export const SOLID_REVIEW = 6.5;
+
+/** Projected press score without review noise, unless an actual review supplies a draw. */
+export function pressScore(s: GameState, p: Product, noise = 0) {
+  const value = deliveredValue(s, p) / Math.max(1, expectedFeatures(s, p));
+  return clamp(Math.round((2 * ratingNow(s, p).r + 2.5 * Math.min(1.3, value) + noise) * 10) / 10, 1, 10);
+}
+
 /** [M53] Reviews and sales (Chevalier & Mayzlin 2006): a review's score shifts new-user arrivals for about a month,
  * boost = (score − 5.5) × 0.12 on the Bass innovation rate, decaying over 30 days. Bad reviews also dent the rating. */
 export function pressReview(s: GameState, p: Product) {
@@ -239,12 +249,11 @@ export function pressReview(s: GameState, p: Product) {
     yr = year(s);
   const outlets = OUTLETS.filter(([y]) => y <= yr).map((o) => o[1]);
   const outlet = r.pick(outlets.slice(-3));
-  const value = deliveredValue(s, p) / Math.max(1, expectedFeatures(s, p));
-  const score = clamp(Math.round((2 * ratingNow(s, p).r + 2.5 * Math.min(1.3, value) + r.gauss(0, 0.9)) * 10) / 10, 1, 10);
+  const score = pressScore(s, p, r.gauss(0, 0.9));
   const quote =
     score >= 8
       ? "A must-try. Polished, fast and genuinely useful."
-      : score >= 6.5
+      : score >= SOLID_REVIEW
         ? "Solid, with a few rough edges."
         : score >= 5
           ? "Promising, but not there yet."
@@ -257,7 +266,7 @@ export function pressReview(s: GameState, p: Product) {
   repAdd(s, (score - 6) * 0.8, `${outlet} gave ${p.name} ${score}/10`);
   feed(
     s,
-    score >= 6.5 ? "good" : score < 5 ? "bad" : "",
+    score >= SOLID_REVIEW ? "good" : score < 5 ? "bad" : "",
     feedMsg("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }),
     `“${quote}”`,
   );

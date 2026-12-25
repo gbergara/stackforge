@@ -42,7 +42,9 @@ import { dateOf } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
-import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, ratingParts, stackOpt } from "../../engine/products";
+import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, launchEligible, ratingParts, stackOpt } from "../../engine/products";
+import { confidence } from "../../engine/advice";
+import { launchAdvice } from "../../engine/launchAdvice";
 import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
 import { STACKS, type StackGroup } from "../../engine/data/tech";
 import {
@@ -361,6 +363,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
 type PTab = "now" | "backlog" | "rating" | "quality" | "reliability" | "security" | "market" | "sales" | "history";
 function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const [tab, setTab] = useDeepTab<PTab>("prodtab", "now");
+  const launch = launchAdvice(s, p);
   const lam = ticketRate(p),
     wait = p.fx.backlog / Math.max(0.1, lam);
   const crew = peopleOn(s, { kind: "product", id: p.id });
@@ -399,7 +402,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
           <div className="row">
             <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
-            {p.stage === "beta" && p.frozen == null && (
+            {launchEligible(p) && launch?.next !== "launch" && (
               <button className="btn primary" onClick={() => dispatch({ t: "launch", id: p.id })}>
                 {tr("Launch 1.0")}
               </button>
@@ -461,6 +464,27 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
         )}
       </div>
+      {launch && (
+        <section className="card stack">
+          <div className="cardh">
+            <h3>{tr("Launch readiness")}</h3>
+            {launch.by && launch.skill != null && (
+              <span className="small mute">
+                {tr("{{name}} recommends ({{conf}})", { name: launch.by.name, conf: tr(confidence(launch.skill)) })}
+              </span>
+            )}
+          </div>
+          <p className="small">{launch.why}</p>
+          <div>
+            <button
+              className={launch.next === "launch" ? "btn primary" : "btn"}
+              onClick={() => ("act" in launch.play ? dispatch(launch.play.act) : setTab(launch.play.tab))}
+            >
+              {launch.play.l}
+            </button>
+          </div>
+        </section>
+      )}
       <details className="product-summary">
         <summary>
           {tr("Product summary · {{users}} users · {{bugs}} open bugs · {{debt}}% technical debt", {
@@ -1147,6 +1171,18 @@ export function Products({ s, go }: Props) {
   useEffect(() => {
     sessionStorage.removeItem("sf.prod");
     if (sel !== "new") setHashParam("prod", sel);
+  }, []);
+  // A deep link to a product also works while Products is already mounted.
+  useEffect(() => {
+    const follow = () => {
+      const id = sessionStorage.getItem("sf.prod");
+      if (!id) return;
+      sessionStorage.removeItem("sf.prod");
+      setSel0(id);
+      setHashParam("prod", id);
+    };
+    addEventListener("sf:deep", follow);
+    return () => removeEventListener("sf:deep", follow);
   }, []);
   const p = s.products.find((x) => x.id === sel);
   const receipts = productReceipts(s);

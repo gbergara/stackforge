@@ -1813,7 +1813,7 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Press reviews",
     drives: "A review at launch and at major versions",
-    f: "score = 2 × today's rating + 2.5 × min(1.3, value ÷ expectations) + N(0, 0.9), 1–10\nnew-user rate × (1 + (score − 5.5) × 0.12), fading over 30 days\nscore < 5 also adds ten one-star ratings",
+    f: "score = 2 × today's rating + 2.5 × min(1.3, value ÷ expectations) + N(0, 0.9), 1–10\nnew-user rate × (1 + (score − 5.5) × 0.12), fading over 30 days\nscore < 5 also adds ten one-star ratings\nlaunch readiness: active beta, rules met, no outage, feature value ≥ expectations, and projected press score (before noise) ≥ 6.5 (Solid)",
     p: [],
     ref: "Chevalier, J. A. & Mayzlin, D. (2006). The effect of word of mouth on sales: online book reviews. J. Marketing Research 43(3).",
   },
