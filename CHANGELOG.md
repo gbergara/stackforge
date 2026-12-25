@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.83.1](https://github.com/gbergara/stackforge/compare/v0.83.0...v0.83.1) (2026-12-25)
+
+### 🐛 Fixes
+
+* **hiring:** offer product, security, legal and COO roles in the job form (fixes [#241](https://github.com/gbergara/stackforge/issues/241)) ([e5e9a14](https://github.com/gbergara/stackforge/commit/e5e9a14f61fd94b73dc0f7be5db9d39a5dc044b7))
+
 ## [0.83.0](https://github.com/gbergara/stackforge/compare/v0.82.1...v0.83.0) (2026-12-25) ✅ stable
 
 ### ✨ Features
