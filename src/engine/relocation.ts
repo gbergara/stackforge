@@ -16,7 +16,7 @@ import { logistic } from "./models";
 import { fnv } from "./rng";
 import { marketRole, payLevel, payWhere } from "./wages";
 import { localMarket, logCareer, workPlace } from "./people";
-import { deskNeed, desksUsed, officeCap } from "./offices";
+import { deskNeed, desksUsed, officeCap, roomIn } from "./offices";
 import { spend } from "./ledger";
 import { homeCity } from "./homes";
 import { moveNeed, permitFor, startPermit } from "./permits";
@@ -85,8 +85,7 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
   if (permitFor(s, p.id)) return tr("{{v0}} is already waiting for a work permit.", { v0: firstName(p) });
   if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
   if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who });
-  if (officeCap(s, o) - desksUsed(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode))
-    return tr("{{name}} is full.", { name: officeName(o) });
+  if (roomIn(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode) - 1e-9) return tr("{{name}} is full.", { name: officeName(o) });
   {
     const cc = cityById(o.city).cc;
     if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false))
@@ -200,7 +199,7 @@ export function movePlan(s: GameState, from: string, to: string) {
     a,
     b,
     rows,
-    free: officeCap(s, b) - desksUsed(s, b),
+    free: roomIn(s, b),
     need: rows.filter((r) => r.kind !== "founder").reduce((t, r) => t + deskNeed(r.p.mode), 0),
   };
 }
@@ -221,7 +220,7 @@ export function moveEveryone(s: GameState, from: string, to: string): string {
       founder = true;
       continue;
     }
-    if (officeCap(s, pl.b) - desksUsed(s, pl.b) < deskNeed(p.mode === "remote" ? "remote" : p.mode) - 1e-9) {
+    if (roomIn(s, pl.b) < deskNeed(p.mode === "remote" ? "remote" : p.mode) - 1e-9) {
       full++;
       continue;
     }

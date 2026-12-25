@@ -175,6 +175,34 @@ describe("[#18] hires and moves wait for their permit", () => {
     expect(p.office).toBe("oBer");
     expect(p.city).toBe("ber");
   });
+  it("a pending relocation reserves its desk, so the next offer can't overbook the office", () => {
+    const s = newGame(36, "bcn", undefined, 2018);
+    company(s);
+    at(s, 2018);
+    s.entities = [...(s.entities ?? []), { cc: "DE", kind: "sub", opened: s.day - 100, ready: s.day - 1 }];
+    const o = { ...s.offices[0], id: "oBer", city: "ber", name: "Berlin loft", desks: 1, sublet: undefined };
+    s.offices.push(o);
+    const mk = (name: string) => {
+      const p = makePerson(s, { name, cc: "CN", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "backend", 4000);
+      p.hired = s.day - 400;
+      p.office = s.offices[0].id;
+      s.people.push(p);
+      s.teams[0].members.push(p.id);
+      return p;
+    };
+    const p1 = mk("Wei Chen"),
+      p2 = mk("Li Wei");
+    let msg = "";
+    for (let i = 0; i < 30 && !s.permits?.length; i++) {
+      p1.relocAsk = undefined;
+      p1.relocNo = undefined;
+      msg = act(s, { t: "relocate", id: p1.id, office: o.id, salary: 9000 });
+    }
+    expect(msg).toMatch(/need a/);
+    expect(s.permits).toHaveLength(1);
+    expect(act(s, { t: "relocate", id: p2.id, office: o.id, salary: 9000 })).toMatch(/full/);
+    expect(s.permits).toHaveLength(1);
+  });
   it("old saves without a permits list still load and tick", () => {
     const s = newGame(35);
     company(s);

@@ -963,13 +963,29 @@ export function agentSearch(s: GameState, cc: string, city: string | undefined, 
   });
 }
 
-/** [M119] Free desks in an office after the people there and the on-site/hybrid posts already hiring for it. */
+/** Desks already promised by pending work-permit moves and hires for this office. A pending move keeps the
+ * person at their old office until the permit is granted, so without this reservation several offers could
+ * claim the same free desk. */
+export function pendingSeatDesks(s: GameState, o: Office): number {
+  let n = 0;
+  for (const pm of s.permits ?? []) {
+    if (pm.kind === "move" && pm.office === o.id) {
+      const p = s.people.find((x) => x.id === pm.pid);
+      if (p) n += deskNeed(p.mode === "remote" ? "onsite" : p.mode);
+    } else if (pm.kind === "hire" && pm.hire && pm.hire.mode !== "remote" && (pm.hire.office ?? s.hq) === o.id) {
+      n += deskNeed(pm.hire.mode);
+    }
+  }
+  return n;
+}
+/** [M119] Free desks in an office after the people there, the on-site/hybrid posts already hiring for it, and
+ * pending permit hires/moves already promised a desk. */
 export function roomIn(s: GameState, o: Office): number {
   if (o.sublet?.whole) return 0;
   const pending = (s.jobs ?? [])
     .filter((j) => j.remote !== "remote" && (j.office ?? s.hq) === o.id)
     .reduce((a, j) => a + deskNeed(j.remote) * (j.count ?? 1), 0);
-  return officeCap(s, o) - desksUsed(s, o) - pending;
+  return officeCap(s, o) - desksUsed(s, o) - pending - pendingSeatDesks(s, o);
 }
 /** Offices with room for one more person working this way, most room first. */
 export const officesWithRoom = (s: GameState, mode: string) =>

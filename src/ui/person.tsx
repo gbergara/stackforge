@@ -56,7 +56,7 @@ import { Flag } from "./face";
 import { sexOf } from "../engine/sex";
 import { cityById } from "../engine/data/offices";
 import { homeCity } from "../engine/homes";
-import { deskNeed, desksUsed, officeCap } from "../engine/offices";
+import { deskNeed, roomIn } from "../engine/offices";
 import { moveNeed, permitFor, permitLine } from "../engine/permits";
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP } from "../engine/relocation";
 import { marketRole } from "../engine/wages";
@@ -1140,7 +1140,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
   // only offices you work in with a free desk for them: not ones let to a tenant, not full ones
   const need = deskNeed(p.mode === "remote" ? "onsite" : p.mode);
   const away = s.offices.filter((o) => needsMove(s, p, o.id)),
-    targets = away.filter((o) => !o.sublet?.whole && officeCap(s, o) - desksUsed(s, o) >= need),
+    targets = away.filter((o) => !o.sublet?.whole && roomIn(s, o) >= need - 1e-9),
     hidden = away.length - targets.length;
   const [oid, setOid] = useState(""),
     [sal, setSal] = useState(0);
@@ -1207,7 +1207,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
               {tr("{{name}}, {{l}} · {{v2}} free", {
                 name: officeName(t),
                 l: cityById(t.city).l,
-                v2: Math.floor(officeCap(s, t) - desksUsed(s, t)),
+                v2: Math.max(0, Math.floor(roomIn(s, t))),
               })}
             </option>
           ))}
