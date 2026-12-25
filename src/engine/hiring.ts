@@ -822,7 +822,7 @@ function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOf
       },
     ),
   );
-  return tr("{{name}} said yes. They need a {{route}}: about {{days}} days.", v);
+  return tr("{{name}} said yes. They need a permit first: {{route}}, about {{days}} days.", v);
 }
 /** Take someone on: their card, desk, team, equipment, and the news. */
 /** [#27] Seat someone hired outside the hiring flow (the board's CEO): a manager at a level, at the headquarters. */

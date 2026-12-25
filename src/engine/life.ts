@@ -11,7 +11,7 @@ import { dateOf } from "./core";
 import type { GameState } from "./types";
 import { feed, fmt$, uid, year } from "./core";
 import { jobHolidays } from "./vacation";
-import { lets, propertyTick, sellLet } from "./property";
+import { letSale, lets, propertyTick, sellLet } from "./property";
 import { investIndex, type ExId } from "./market";
 import { afterMove, homeMarketTick } from "./homes";
 import { homeValue } from "./valuation";
@@ -122,11 +122,10 @@ function debtDay(s: GameState) {
     );
     s.people[0].morale = Math.max(0, s.people[0].morale - 8);
   } else if (d.step === 1 && age >= DEBT_STEPS.insolvent) {
-    // [#194] liquidation first: the court sells what you own beyond your home (property you let or keep empty,
-    // index funds) and pays the creditors from it (TRLC arts. 486–502: exoneration after liquidation, or a plan)
+    // [#194, #215] before insolvency, the creditor's court order sells only enough of what you own beyond your home to
+    // pay the debt (LEC art. 584: nothing worth far more than the debt; art. 592: money and funds first, property last)
     const before = s.savings;
-    for (const p of [...lets(s)]) sellLet(s, p.id);
-    for (const ex of Object.keys(s.port ?? {})) investIndex(s, ex as ExId, -1e15);
+    seizeFor(s);
     const raised = Math.round(s.savings - before);
     if (s.savings >= 0) {
       feed(
@@ -163,6 +162,23 @@ function debtDay(s: GameState) {
     );
     s.people[0].morale = Math.max(0, s.people[0].morale - 12);
   } else if (d.step >= 1 && dateOf(s).getDate() === 1) s.savings -= DEBT_STEPS.fee * cpi(s);
+}
+/** [#215] A court-ordered sale for a debt, in the order of LEC art. 592: index funds first, then property you don't live
+ *  in. Of the properties, the one bringing least that still covers what's owed; if none does, the one bringing most,
+ *  and again. Stops as soon as the account is back at zero. */
+export function seizeFor(s: GameState) {
+  for (let k = 0; k < 3 && s.savings < 0; k++)
+    for (const ex of Object.keys(s.port ?? {})) if (s.savings < 0) investIndex(s, ex as ExId, -Math.ceil(-s.savings * 1.05) - 10);
+  while (s.savings < 0) {
+    const owed = -s.savings,
+      ps = lets(s)
+        .map((p) => ({ p, net: letSale(p).net }))
+        .filter((x) => x.net > 0);
+    if (!ps.length) break;
+    const cover = ps.filter((x) => x.net >= owed).sort((a, b) => a.net - b.net)[0];
+    const pick = cover ?? ps.sort((a, b) => b.net - a.net)[0];
+    sellLet(s, pick.p.id);
+  }
 }
 /** [M132] Anyone with a refused payment, a debt collector or an insolvency plan can't get a mortgage or a personal loan. */
 export const personalBan = (s: GameState) =>

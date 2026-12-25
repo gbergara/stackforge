@@ -162,13 +162,17 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
 }
 export const label = (p: Property) =>
   `${(HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat").toLowerCase()}${p.m2 && p.type !== "room" ? `, ${p.m2} m²` : ""} in ${p.area}`;
-export function sellLet(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id);
-  if (!p) return "";
+/** What selling a property brings: price less ≈3% costs, less the mortgage and 19% tax on the gain. */
+export function letSale(p: Property) {
   const gross = Math.round(p.value * 0.97),
     gain = Math.max(0, gross - p.paid * (1 + BUY_COSTS)),
     cgt = Math.round(gain * 0.19);
-  const net = gross - (p.loan?.bal ?? 0) - cgt;
+  return { gross, cgt, net: gross - (p.loan?.bal ?? 0) - cgt };
+}
+export function sellLet(s: GameState, id: string): string {
+  const p = lets(s).find((x) => x.id === id);
+  if (!p) return "";
+  const { gross, cgt, net } = letSale(p);
   s.props = lets(s).filter((x) => x !== p);
   personal(s, net, `Sold ${label(p)}${cgt ? ` (${fmt$(cgt)} capital gains tax)` : ""}`);
   return tr("Sold for {{v0}} after fees{{v1}}{{v2}}: {{v3}} to you.", {

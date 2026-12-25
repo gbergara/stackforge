@@ -4872,7 +4872,6 @@
  "decision {{date}}": "resolución {{date}}",
  "{{p}}% refused": "{{p}}% denegados",
  "{{name}} accepted: waiting for a work permit": "{{name}} aceptó: a la espera del permiso de trabajo",
- "{{name}} said yes. They need a {{route}}: about {{days}} days.": "{{name}} ha dicho que sí. Necesita un permiso ({{route}}): unos {{days}} días.",
  "Ten countries join the EU": "Diez países entran en la UE",
  "Poland, the Czech Republic, Hungary, Slovakia, Slovenia, Estonia, Latvia, Lithuania, Cyprus and Malta. Most members keep work permits for the eight Central European ones for a few years: the UK, Ireland and Sweden open straight away, Spain in 2006, Germany and Austria in 2011.": "Polonia, la República Checa, Hungría, Eslovaquia, Eslovenia, Estonia, Letonia, Lituania, Chipre y Malta. La mayoría de los miembros siguen pidiendo permiso de trabajo a los ocho de Europa central durante unos años: Reino Unido, Irlanda y Suecia abren enseguida, España en 2006, Alemania y Austria en 2011.",
  "Bulgaria and Romania join the EU": "Bulgaria y Rumanía entran en la UE",
@@ -4918,7 +4917,6 @@
  "Global Talent Stream": "Global Talent Stream",
  "Intra-company transferee permit": "Permiso de traslado intraempresarial",
  "{{v0}} is already waiting for a work permit.": "{{v0}} ya está esperando un permiso de trabajo.",
- "{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.": "{{v0}} ha dicho que sí. Necesita un permiso ({{route}}) para trabajar en {{country}}: unos {{days}} días.",
  "{{name}} {{n}}": "{{name}} {{n}}",
  "Just me": "Solo yo",
  "Founding team": "Equipo fundador",
@@ -6276,5 +6274,9 @@
  "Work you would get done, against the machine you use now": "El trabajo que harías, frente al equipo que usas ahora",
  "Work {{name}} would get done, against the machine they use now": "El trabajo que haría {{name}}, frente al equipo que usa ahora",
  "{{name}} has no free desk, so you work from home until one frees up.": "{{name}} no tiene ningún puesto libre, así que trabajas desde casa hasta que quede uno.",
- "Your markets: {{cities}}. Pick any city in the world to see its homes.": "Tus mercados: {{cities}}. Elige cualquier ciudad del mundo para ver sus viviendas."
+ "Your markets: {{cities}}. Pick any city in the world to see its homes.": "Tus mercados: {{cities}}. Elige cualquier ciudad del mundo para ver sus viviendas.",
+ "{{name}} said yes. They need a permit first: {{route}}, about {{days}} days.": "{{name}} ha dicho que sí. Antes necesita un permiso: {{route}}, unos {{days}} días.",
+ "{{v0}} said yes. They need a permit to work in {{country}}: {{route}}, about {{days}} days.": "{{v0}} ha dicho que sí. Necesita un permiso para trabajar en {{country}}: {{route}}, unos {{days}} días.",
+ "above range: no raise": "por encima de la banda: sin subida",
+ "Paid more than 20% over the market median: above the top of the range": "Cobra más de un 20% sobre la mediana del mercado: por encima del máximo de su banda"
 }

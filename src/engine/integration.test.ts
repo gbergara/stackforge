@@ -3214,7 +3214,7 @@ describe("raise budget slider", () => {
     company(s);
     for (let i = 0; i < 4; i++) {
       const p = hire(s, "backend");
-      p.salary = Math.round(marketRole(s, payWhere(s, p), p.role, p.level) * 1.6);
+      p.salary = Math.round(marketRole(s, payWhere(s, p), p.role, p.level) * 1.15); // high in range, under its top
     }
     const cost = (b: number) => meritPlan(s, b).rows.reduce((a, r) => a + (r.p.salary * r.pct) / 100, 0);
     const c3 = cost(3),
@@ -3224,6 +3224,18 @@ describe("raise budget slider", () => {
     expect(c10).toBeGreaterThan(c6);
     const pay = meritPlan(s, 6).payroll;
     expect(Math.abs((c6 / pay) * 100 - 6)).toBeLessThan(0.6);
+  });
+  it("[#216] someone paid above the top of their range gets no raise, however big the budget", async () => {
+    const { meritPlan, marketRole, payWhere } = await import("./wages");
+    const s = newGame98(88);
+    company(s);
+    const fair = hire(s, "backend"),
+      high = hire(s, "backend");
+    fair.salary = marketRole(s, payWhere(s, fair), fair.role, fair.level);
+    high.salary = Math.round(marketRole(s, payWhere(s, high), high.role, high.level) * 3);
+    const rows = meritPlan(s, 10).rows;
+    expect(rows.find((r) => r.p === high)!.pct).toBe(0);
+    expect(rows.find((r) => r.p === fair)!.pct).toBeGreaterThan(0);
   });
 });
 

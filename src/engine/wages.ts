@@ -360,6 +360,8 @@ export const MERIT = {
     [12, 8, 5, 2],
   ] as number[][],
 };
+/** Top of a pay range as a multiple of its midpoint (the market median): ranges spread ≈40% (WorldatWork). */
+export const RANGE_MAX = 1.2;
 export function meritPlan(s: GameState, budgetPct: number) {
   const ppl = s.people.filter((p) => !p.founder && !p.notice && p.internUntil == null);
   const rows = ppl.map((p) => {
@@ -367,8 +369,10 @@ export function meritPlan(s: GameState, budgetPct: number) {
       med = marketRole(s, where, p.role, p.level),
       pc = percentileIn(p.salary, med, p.level);
     const perf = perfQ(s, p),
-      comp = pc < 0.25 ? 0 : pc < 0.5 ? 1 : pc < 0.75 ? 2 : 3;
-    return { p, med, pc, perf, comp, base: MERIT.grid[perf][comp] };
+      comp = pc < 0.25 ? 0 : pc < 0.5 ? 1 : pc < 0.75 ? 2 : 3,
+      // [#216] above the top of the range (median + 20%): "red-circled", no base raise until the market catches up
+      red = p.salary > med * RANGE_MAX;
+    return { p, med, pc, perf, comp, red, base: red ? 0 : MERIT.grid[perf][comp] };
   });
   const payroll = ppl.reduce((a, p) => a + p.salary, 0),
     want = rows.reduce((a, r) => a + (r.p.salary * r.base) / 100, 0);
@@ -376,12 +380,12 @@ export function meritPlan(s: GameState, budgetPct: number) {
   // what the matrix can't use (a team already high in its ranges) is spread evenly over everyone but low performers:
   // a general (cost-of-living) increase on top of merit, as WorldatWork surveys report most firms do
   const left = (payroll * budgetPct) / 100 - want * k,
-    el = rows.filter((r) => r.perf > 0),
+    el = rows.filter((r) => r.perf > 0 && !r.red),
     elPay = el.reduce((a, r) => a + r.p.salary, 0);
   const across = left > 1 && elPay ? (left / elPay) * 100 : 0;
   return {
     payroll,
-    rows: rows.map((r) => ({ ...r, pct: Math.round((r.base * k + (r.perf > 0 ? across : 0)) * 2) / 2 })),
+    rows: rows.map((r) => ({ ...r, pct: Math.round((r.base * k + (r.perf > 0 && !r.red ? across : 0)) * 2) / 2 })),
     scale: k,
     across,
   };

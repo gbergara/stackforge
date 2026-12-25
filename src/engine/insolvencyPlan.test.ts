@@ -15,14 +15,15 @@ const debtor = () => {
 };
 
 describe("[#194] personal insolvency", () => {
-  it("sells your investments before setting a plan, and clears the debt if they cover it", () => {
+  it("sells only as much of your investments as the debt needs (LEC art. 584), and clears it", () => {
     const s = debtor();
     ensureMarket(s);
     s.port = { nasdaq: { units: 50000 / s.mkt!.lvl.nasdaq, cost: 50000 } };
     lifeTick(s);
-    expect(portValue(s)).toBe(0);
     expect(s.pdebt).toBeUndefined();
-    expect(s.savings).toBeGreaterThan(0);
+    expect(s.savings).toBeGreaterThanOrEqual(0);
+    expect(s.savings).toBeLessThan(2000); // a margin for fees, not the whole fund
+    expect(portValue(s)).toBeGreaterThan(27000);
   });
   it("with nothing to sell, a plan; then 30 days below zero revokes it and the debt comes back", () => {
     const s = debtor();
@@ -38,5 +39,39 @@ describe("[#194] personal insolvency", () => {
     expect(s.pdebt?.plan).toBeUndefined();
     expect(s.pdebt?.step).toBe(1);
     expect(s.savings).toBeLessThan(-owed);
+  });
+});
+
+describe("[#215] a court-ordered sale takes only what the debt needs", () => {
+  const prop = (id: string, value: number, loan = 0) =>
+    ({
+      id,
+      type: "flat",
+      area: id,
+      city: "mad",
+      m2: 70,
+      value,
+      paid: value,
+      since: 0,
+      loan: loan ? { bal: loan, rate: 0.03, pay: 500, months: 300 } : null,
+      tenant: null,
+      vacantSince: 0,
+    }) as never;
+  it("of three rentals it sells the one that just covers a €12k overdraft, and keeps the other two", () => {
+    const s = debtor();
+    s.savings = -12000;
+    s.props = [prop("big", 400000), prop("small", 60000, 30000), prop("mid", 150000)];
+    lifeTick(s);
+    expect(s.pdebt).toBeUndefined();
+    expect(s.props!.map((p) => p.id).sort()).toEqual(["big", "mid"]);
+    expect(s.savings).toBeGreaterThan(0);
+  });
+  it("when no single property covers it, it sells the biggest, then the cheapest that covers the rest", () => {
+    const s = debtor();
+    s.savings = -120000;
+    s.props = [prop("a", 100000), prop("b", 90000), prop("c", 80000)];
+    lifeTick(s);
+    expect(s.pdebt).toBeUndefined();
+    expect(s.props!.map((p) => p.id)).toEqual(["b"]); // a (€97k) leaves €23k: c covers it for less than b
   });
 });

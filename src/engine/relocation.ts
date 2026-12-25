@@ -115,8 +115,8 @@ export function relocate(s: GameState, pid: string, oid: string, salary: number)
       need = moveNeed(s, p, dest, salary);
     if (need) {
       const pm = startPermit(s, { kind: "move", name: p.name, cc: p.cc, dest, pid: p.id, office: o.id, salary }, need);
-      logCareer(s, p, "office", `Agreed to move to ${city}: waiting for a ${pm.routeName}`);
-      return tr("{{v0}} said yes. They need a {{route}} to work in {{country}}: about {{days}} days.", {
+      logCareer(s, p, "office", `Agreed to move to ${city}: waiting for a permit (${pm.routeName})`);
+      return tr("{{v0}} said yes. They need a permit to work in {{country}}: {{route}}, about {{days}} days.", {
         v0: firstName(p),
         route: tr(pm.routeName),
         country: CNAME[dest] ?? dest,
