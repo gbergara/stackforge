@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.78.2](https://github.com/gbergara/stackforge/compare/v0.78.1...v0.78.2) (2026-12-25)
+
+### 🐛 Fixes
+
+* **ranking:** show actual growth separately from scale-up eligibility and link the formula (fixes [#234](https://github.com/gbergara/stackforge/issues/234)) ([70cfb9d](https://github.com/gbergara/stackforge/commit/70cfb9d6a0b7f7afaeecc41a69e999c8352dd3a2))
+
 ## [0.78.1](https://github.com/gbergara/stackforge/compare/v0.78.0...v0.78.1) (2026-12-25)
 
 ### 🐛 Fixes
