@@ -14,6 +14,7 @@ import { setLang } from "../i18n";
 import { Legal } from "./screens/Legal";
 import { MarketView } from "./screens/MarketView";
 import { Finance } from "./screens/Finance";
+import { PersonCard } from "./person";
 
 afterEach(() => setLang("en"));
 
@@ -141,5 +142,36 @@ describe("[#253] Legal department and lawsuits", () => {
     const es = renderToStaticMarkup(createElement(Legal, { s }));
     expect(es).toContain("Equipo legal");
     expect(es).toContain("Demandas");
+  });
+
+  it("lists contracts with and without clauses and updates employees, including from their card", () => {
+    const { s } = setup(100);
+    const emp = {
+      ...s.people[0],
+      id: "emp-clauses",
+      name: "Ana Employee",
+      founder: false,
+      role: "backend",
+      clauses: undefined,
+      notice: undefined,
+    };
+    s.people.push(emp as never);
+    act(s, { t: "setClauses", nc: 12, ip: true, conf: true });
+    const legal = renderToStaticMarkup(createElement(Legal, { s }));
+    expect(legal).toContain("Contracts");
+    expect(legal).toContain("Ana Employee");
+    expect(legal).toContain("No clauses");
+    expect(legal).toContain("Needs update");
+    expect(legal).toContain("Update all contracts");
+    const card = renderToStaticMarkup(createElement(PersonCard, { s, p: emp as never }));
+    expect(card).toContain("Contract");
+    expect(card).toContain("Needs update");
+    expect(card).toContain("Update contract");
+    expect(act(s, { t: "updateClauses", id: emp.id })).toContain("Ana Employee");
+    expect(emp.clauses).toMatchObject({ nc: 12, ip: true, conf: true });
+    const updated = renderToStaticMarkup(createElement(PersonCard, { s, p: emp as never }));
+    expect(updated).toContain("IP assignment");
+    expect(updated).toContain("Current");
+    expect(updated).not.toContain("Update contract");
   });
 });

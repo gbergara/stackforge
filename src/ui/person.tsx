@@ -1,5 +1,5 @@
 import { officeName } from "../engine/offices";
-import { NO_CLAUSES, clauseText, ncCost } from "../engine/clauses";
+import { NO_CLAUSES, clauseText, clausesMatch, ncCost, template } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
 import { activityLabel } from "../engine/activity";
 import { tr, perLang, tx } from "../i18n";
@@ -307,9 +307,20 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             {p.track === "mgr" ? tr(" · management track") : ""}
           </div>
           {!p.founder && (
-            <div className="tiny mute">
-              {tr("Contract: {{v0}}", { v0: clauseText(p.clauses ?? NO_CLAUSES) })}
-              {ncCost(s, p) ? tr(" · leaving costs {{v0}} in non-compete pay", { v0: fmt$(ncCost(s, p)) }) : ""}
+            <div className="row small" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <span className="mute">{tr("Contract")}:</span>
+              <b>{clauseText(p.clauses ?? NO_CLAUSES)}</b>
+              <Pill k={clausesMatch(p, template(s)) ? "good" : "warn"}>
+                {clausesMatch(p, template(s)) ? tr("Current") : tr("Needs update")}
+              </Pill>
+              {!p.notice && !clausesMatch(p, template(s)) && (
+                <button type="button" className="btn sm" onClick={() => dispatch({ t: "updateClauses", id: p.id })}>
+                  {tr("Update contract")}
+                </button>
+              )}
+              {ncCost(s, p) ? (
+                <span className="tiny mute">{tr("leaving costs {{v0}} in non-compete pay", { v0: fmt$(ncCost(s, p)) })}</span>
+              ) : null}
             </div>
           )}
           <div className="row" style={{ gap: 6 }}>

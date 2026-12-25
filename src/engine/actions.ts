@@ -8,7 +8,7 @@ import { hqCountry } from "./ledger";
 import { accreditIT, joinDiia } from "./war";
 import { endGame, exploreSale } from "./ending";
 import { answerSuit } from "./founders";
-import { ipClaim, setClauses } from "./clauses";
+import { ipClaim, setClauses, updateClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
@@ -231,6 +231,7 @@ export type Action =
   | { t: "autoPick"; id: string; v: boolean }
   | { t: "price"; id: string; price: number }
   | { t: "setClauses"; nc: number; ip: boolean; conf: boolean }
+  | { t: "updateClauses"; id?: string }
   | { t: "ipClaim"; name: string; amt: number; fight: boolean }
   | { t: "nameOffice"; id: string; name: string }
   | { t: "newTeam"; name: string }
@@ -877,6 +878,8 @@ function run(s: GameState, a: Action): string {
     }
     case "setClauses":
       return setClauses(s, a);
+    case "updateClauses":
+      return updateClauses(s, a.id);
     case "ipClaim":
       return ipClaim(s, a.name, a.amt, a.fight);
     case "nameOffice":

@@ -37,10 +37,28 @@ export const clauseText = (c: JobClauses) =>
     c.ip ? tr("IP assignment") : tr("no IP assignment"),
     c.conf ? tr("confidentiality") : tr("no confidentiality"),
   ].join(", ");
+/** The clauses a person signs under a template: contractors get no non-compete. */
+export const clausesFor = (p: Person, t: JobClauses): JobClauses => ({ ...t, nc: notEmployee(p) ? 0 : t.nc });
+/** Whether someone's existing contract has the current template. */
+export function clausesMatch(p: Person, t: JobClauses) {
+  const a = p.clauses ?? NO_CLAUSES,
+    b = clausesFor(p, t);
+  return a.nc === b.nc && !!a.ip === !!b.ip && !!a.conf === !!b.conf;
+}
 /** What a new hire signs. */
 export function signClauses(s: GameState, p: Person) {
   const t = template(s);
-  if (t.nc || t.ip || t.conf) p.clauses = { ...t, nc: notEmployee(p) ? 0 : t.nc };
+  if (t.nc || t.ip || t.conf) p.clauses = clausesFor(p, t);
+}
+/** Re-paper existing staff to the current template, one person or everyone who differs. */
+export function updateClauses(s: GameState, id?: string): string {
+  const t = template(s),
+    people = s.people.filter((p) => !p.founder && !p.notice && (!id || p.id === id)),
+    targets = people.filter((p) => !clausesMatch(p, t));
+  if (!targets.length)
+    return id ? tr("That contract already matches the current clauses.") : tr("Every contract already matches the current clauses.");
+  for (const p of targets) p.clauses = clausesFor(p, t);
+  return id ? tr("Updated {{name}}'s contract.", { name: targets[0].name }) : tr("Updated {{n}} contracts.", { n: targets.length });
 }
 
 /** How much a non-compete puts candidates off, as a share of pay (unpaid ones more). */

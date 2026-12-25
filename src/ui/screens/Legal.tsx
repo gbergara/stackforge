@@ -4,10 +4,13 @@ import { fmt$, shortDate, year, type GameState } from "../../engine";
 import { deptCap } from "../../engine/hr";
 import { atRisk, legalCov, riskOf } from "../../engine/employment";
 import { suitForTx } from "../../engine/founders";
+import { clausesMatch, clauseText, template } from "../../engine/clauses";
 import { roleOf } from "../../engine/data/people";
+import { titleOf } from "../../engine/people";
 import { tr, tx } from "../../i18n";
 import { Bar, CardModal, Pill, openDeep } from "../kit";
 import { SuitActions, SuitReport } from "../SuitReport";
+import { dispatch } from "../store";
 import { ClausesCard } from "./Employment";
 import { Invoices } from "./Finance";
 
@@ -34,7 +37,14 @@ export function Legal({ s }: { s: GameState }) {
       .filter(({ t }) => LEGAL_CATS.includes(t.cat))
       .slice(-20)
       .reverse(),
-    selected = cases.find((x) => x.id === caseId);
+    selected = cases.find((x) => x.id === caseId),
+    tpl = template(s),
+    staff = s.people
+      .filter((p) => !p.founder)
+      .slice()
+      .sort((a, b) => Number(clausesMatch(a, tpl)) - Number(clausesMatch(b, tpl)) || a.name.localeCompare(b.name)),
+    needs = staff.filter((p) => !p.notice && !clausesMatch(p, tpl)).length,
+    current = staff.filter((p) => clausesMatch(p, tpl)).length;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="grid g2" style={{ alignItems: "start" }}>
@@ -174,6 +184,70 @@ export function Legal({ s }: { s: GameState }) {
           )}
         </section>
       </div>
+
+      <section className="card pad0 scroll">
+        <div className="cardh" style={{ padding: "12px 14px 0", gap: 10, flexWrap: "wrap" }}>
+          <div>
+            <h3>{tr("Contracts")}</h3>
+            <span className="mute small">
+              {tr("{{current}} of {{total}} match the current template; {{missing}} need updating.", {
+                current,
+                total: staff.length,
+                missing: needs,
+              })}
+            </span>
+          </div>
+          {needs > 0 && (
+            <button type="button" className="btn sm primary" onClick={() => dispatch({ t: "updateClauses" })}>
+              {tr("Update all contracts ({{n}})", { n: needs })}
+            </button>
+          )}
+        </div>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>{tr("Employee")}</th>
+              <th>{tr("Contract")}</th>
+              <th>{tr("Status")}</th>
+              <th className="r" />
+            </tr>
+          </thead>
+          <tbody>
+            {staff.map((p) => {
+              const match = clausesMatch(p, tpl);
+              return (
+                <tr key={p.id}>
+                  <td>
+                    <b>{p.name}</b>
+                    <div className="dim tiny">{titleOf(p)}</div>
+                  </td>
+                  <td className="small">{p.clauses ? clauseText(p.clauses) : tr("No clauses")}</td>
+                  <td>
+                    <Pill k={p.notice ? "warn" : match ? "good" : "warn"}>
+                      {p.notice ? tr("Leaving") : match ? tr("Current") : tr("Needs update")}
+                    </Pill>
+                  </td>
+                  <td className="r">
+                    {!p.notice && !match && (
+                      <button type="button" className="btn sm" onClick={() => dispatch({ t: "updateClauses", id: p.id })}>
+                        {tr("Update")}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+            {!staff.length && (
+              <tr>
+                <td colSpan={4} className="mute">
+                  {tr("Nobody on the team yet.")}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </section>
+
       <section className="card stack" style={{ gap: 8 }}>
         <h3>{tr("Client collections & court")}</h3>
         <Invoices s={s} />

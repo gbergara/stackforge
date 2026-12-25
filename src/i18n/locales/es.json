@@ -6652,5 +6652,19 @@
  "Legal handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off. Contract clauses are set in Company → Legal.": "Legal lleva el empleo: renueva autónomos, pasa contratistas en riesgo a EOR o a tu propia entidad, mueve al personal de EOR a tu entidad cuando tienes una y compra planes anuales cuando compensan. Las cláusulas del contrato se fijan en Empresa → Legal.",
  "HR handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off. Contract clauses are set in Company → Legal.": "RR. HH. lleva la contratación: renueva a los autónomos, pasa a los falsos autónomos con riesgo a EOR o a tu propia sociedad, pasa al personal de EOR a tu sociedad cuando la tienes y compra planes anuales cuando salen a cuenta. Las cláusulas del contrato se fijan en Empresa → Legal.",
  "No IP assignment in new contracts": "Sin cesión de propiedad intelectual en los contratos nuevos",
- "Contractors keep the copyright on the code they write unless they sign an IP assignment.": "Los contratistas conservan los derechos de autor del código que escriben salvo que firmen una cesión de propiedad intelectual."
+ "Contractors keep the copyright on the code they write unless they sign an IP assignment.": "Los contratistas conservan los derechos de autor del código que escriben salvo que firmen una cesión de propiedad intelectual.",
+ "Current": "Al día",
+ "Needs update": "Necesita actualización",
+ "Update contract": "Actualizar contrato",
+ "leaving costs {{v0}} in non-compete pay": "dejar la empresa cuesta {{v0}} de compensación por no competencia",
+ "Contracts": "Contratos",
+ "{{current}} of {{total}} match the current template; {{missing}} need updating.": "{{current}} de {{total}} coinciden con la plantilla actual; {{missing}} necesitan actualizarse.",
+ "Update all contracts ({{n}})": "Actualizar todos los contratos ({{n}})",
+ "No clauses": "Sin cláusulas",
+ "Update": "Actualizar",
+ "Nobody on the team yet.": "Todavía no hay nadie en el equipo.",
+ "That contract already matches the current clauses.": "Ese contrato ya coincide con las cláusulas actuales.",
+ "Every contract already matches the current clauses.": "Todos los contratos ya coinciden con las cláusulas actuales.",
+ "Updated {{name}}'s contract.": "Contrato de {{name}} actualizado.",
+ "Updated {{n}} contracts.": "{{n}} contratos actualizados."
 }
