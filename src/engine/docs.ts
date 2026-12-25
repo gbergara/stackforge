@@ -1883,7 +1883,7 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Sales deals",
     drives: "Enterprise contracts (B2B) and sponsorships (consumer)",
-    f: "deals/day ~ Bernoulli(0.03 × sales effort × rating/4)\nB2B seats ~ Lognormal(25, 0.6) at 80% of list price",
+    f: "Daily deal chance = min(50%, rate × sales effort × rating / 4)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.",
     p: [],
     ref: "Poisson arrivals thinned by win rate; lognormal deal sizes: Mitzenmacher, M. (2004). Internet Mathematics 1(2).",
   },

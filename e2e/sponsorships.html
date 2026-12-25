@@ -45,6 +45,12 @@ game.onload = async () => {
         check(panel.innerText.includes(lang==="es"?"vencimiento":"expiry"),"payment terms");
       }
     }
+    w.location.hash="#engine?model=deals";
+    await wait(300);
+    check(d.body.innerText.includes("Acuerdos comerciales") && query("details[open] pre")?.textContent.includes("Sin vencimiento"),"Spanish Engine terms");
+    sf.lang("en");
+    await wait();
+    check(query("details[open] pre")?.textContent.includes("No expiry"),"English Engine terms");
     out.textContent="NO ERRORS";
   } catch(e) { out.textContent=context+" "+e; }
 };

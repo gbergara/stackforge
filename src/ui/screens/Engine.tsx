@@ -12,7 +12,12 @@ export function Engine({ s }: Props) {
     [q, setQ] = useState(() => DOCS.find((d) => d.id === hashParam("model"))?.name ?? "");
   const query = q.trim().toLowerCase();
   const matches = DOCS.filter((d) =>
-    query ? [d.grp, d.id, d.name, d.drives, d.ref, d.f, ...d.p.flat()].join(" ").toLowerCase().includes(query) : d.grp === g0,
+    query
+      ? [d.grp, d.id, d.name, tx(d.name), d.drives, tx(d.drives), d.ref, d.f, tx(d.f), ...d.p.flat()]
+          .join(" ")
+          .toLowerCase()
+          .includes(query)
+      : d.grp === g0,
   );
 
   return (
@@ -102,7 +107,7 @@ export function Engine({ s }: Props) {
                     </div>
                     <details open={d.id === hashParam("model") || undefined} style={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       <summary style={{ cursor: "pointer", paddingBlock: 6 }}>{tr("Formula and inputs")}</summary>
-                      <pre>{d.f}</pre>
+                      <pre>{tx(d.f)}</pre>
                       {d.p.length > 0 && (
                         <ul className="small" style={{ paddingLeft: 18 }}>
                           {d.p.map(([k, v]) => (

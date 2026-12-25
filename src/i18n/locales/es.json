@@ -6502,5 +6502,8 @@
  "Recurring revenue and monthly costs": "Ingresos recurrentes y costes mensuales",
  "MRR {{mrr}} · ARR {{arr}}": "MRR {{mrr}} · ARR {{arr}}",
  "MRR less costs": "MRR menos costes",
- "This comparison excludes licence sales and sponsorships.": "Esta comparación excluye la venta de licencias y los patrocinios."
+ "This comparison excludes licence sales and sponsorships.": "Esta comparación excluye la venta de licencias y los patrocinios.",
+ "Sales deals": "Acuerdos comerciales",
+ "Enterprise contracts (B2B) and sponsorships (consumer)": "Contratos con empresas (B2B) y patrocinios para productos de consumo",
+ "Daily deal chance = min(50%, rate × sales effort × rating / 4)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.": "Probabilidad diaria de acuerdo = mín(50 %, tasa × esfuerzo comercial × valoración / 4)\nTasa del 12 % para empresas o del 6 % para consumidores. Sin valoración se usa 3.\nEn ventas a empresas también se comprueba el presupuesto.\nPuestos = redondear(Lognormal(25, 0,6)) al 80 % del precio de lista.\nPatrocinio para consumidores = redondear(Lognormal(1500, 0,5) × (1 + usuarios / 50000)) en euros.\nPago único el día del acuerdo. Sin vencimiento ni renovación."
 }
