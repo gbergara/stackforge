@@ -27,8 +27,11 @@ describe("[#128] product tabs", () => {
       return renderToStaticMarkup(createElement(Products, { s, go: () => {} } as never));
     };
     const html = view("now");
+    expect(html).toContain("Product summary");
+    expect(html).not.toContain("Assigned teams");
     for (const l of [
       "Work",
+      "Teams",
       "Backlog",
       "Rating",
       "Tech",

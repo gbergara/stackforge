@@ -4249,6 +4249,8 @@
  "Paused": "En pausa",
  "Product view": "Vista del producto",
  "Product summary · {{users}} users · {{bugs}} open bugs · {{debt}}% technical debt": "Resumen del producto · {{users}} usuarios · {{bugs}} errores abiertos · {{debt}} % de deuda técnica",
+ "Product summary": "Resumen del producto",
+ "{{users}} users · {{bugs}} open bugs · {{debt}}% technical debt": "{{users}} usuarios · {{bugs}} errores abiertos · {{debt}} % de deuda técnica",
  "Eligible to apply": "Cumples los requisitos para solicitarlo",
  "Below 1%": "Menos del 1 %",
  "{{percent}}%": "{{percent}} %",

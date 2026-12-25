@@ -74,7 +74,7 @@ game.onload = async () => {
         const views = query(".product-nav select");
         const tabs = [...d.querySelectorAll(".product-nav [role=tab]")];
         const mobile = width <= 700;
-        check(views?.options.length === 9 && tabs.length === 9,"all product views");
+        check(views?.options.length === 10 && tabs.length === 10,"all product views");
         check((views.offsetWidth>0)===mobile && (tabs[0].offsetWidth>0)!==mobile,"responsive controls");
         for (const [i,option] of [...views.options].entries()) {
           if (mobile) {

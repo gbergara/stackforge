@@ -360,7 +360,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   );
 }
 
-type PTab = "now" | "backlog" | "rating" | "quality" | "reliability" | "security" | "market" | "sales" | "history";
+type PTab = "now" | "teams" | "backlog" | "rating" | "quality" | "reliability" | "security" | "market" | "sales" | "history";
 function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const [tab, setTab] = useDeepTab<PTab>("prodtab", "now");
   const launch = launchAdvice(s, p);
@@ -373,6 +373,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const effort = (k: "marketing" | "sales" | "support" | "ops") => crew.filter((c) => c.a.detail?.kind === k);
   const sections: [PTab, string][] = [
     ["now", tr("Work")],
+    ["teams", tr("Teams")],
     ["backlog", tr("Backlog ({{length}})", { length: todo.length })],
     ["rating", tr("Rating")],
     ["quality", p.mig ? tr("Tech · moving") : tr("Tech")],
@@ -485,14 +486,17 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </div>
         </section>
       )}
-      <details className="product-summary">
-        <summary>
-          {tr("Product summary · {{users}} users · {{bugs}} open bugs · {{debt}}% technical debt", {
-            users: fmtN(p.users),
-            bugs: Math.round(p.bugs),
-            debt: Math.round(p.debt),
-          })}
-        </summary>
+      <section className="card product-summary stack">
+        <div className="cardh">
+          <h3>{tr("Product summary")}</h3>
+          <span className="small mute">
+            {tr("{{users}} users · {{bugs}} open bugs · {{debt}}% technical debt", {
+              users: fmtN(p.users),
+              bugs: Math.round(p.bugs),
+              debt: Math.round(p.debt),
+            })}
+          </span>
+        </div>
         <div className="kpis">
           <Kpi
             l={tr("Users")}
@@ -612,7 +616,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               </div>
             );
           })()}
-      </details>
+      </section>
       <div className="product-nav">
         <Tabs tabs={sections} cur={tab} set={setTab} />
         <label className="row small">
@@ -626,7 +630,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </select>
         </label>
       </div>
-      {tab === "now" && <ProductTeams s={s} products={[p]} />}
+      {tab === "teams" && <ProductTeams s={s} products={[p]} />}
       {tab === "now" && (
         <div className="grid g2">
           <div className="card">
