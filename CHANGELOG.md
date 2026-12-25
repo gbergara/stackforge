@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.77.2](https://github.com/gbergara/stackforge/compare/v0.77.1...v0.77.2) (2026-12-25)
+
+### 🐛 Fixes
+
+* **hiring:** offer full-stack and other eligible team leads (fixes [#232](https://github.com/gbergara/stackforge/issues/232)) ([674f33d](https://github.com/gbergara/stackforge/commit/674f33d65d0501a1bdf760e0d9bfec8dd1f3c310))
+
 ## [0.77.1](https://github.com/gbergara/stackforge/compare/v0.77.0...v0.77.1) (2026-12-25)
 
 ### 🐛 Fixes
