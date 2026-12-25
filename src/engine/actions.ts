@@ -51,6 +51,8 @@ import { isBackOffice, rememberJobShare } from "./work";
 import { moveEveryone } from "./relocation";
 import { relocReviewAction } from "./relocationReview";
 import { footprintBefore, footprintStatus, footprintReview, footprintReviewAction, recordFootprintOutcome } from "./footprintReview";
+import { setCollectionsPolicy } from "./collectionsPolicy";
+import type { CollectionsPolicy } from "./collectionsPolicy";
 import { agentSearch, browseListings, deskNeed, officeCap, desksUsed } from "./offices";
 import { setBudget, setBudgetLine } from "./budget";
 import { endSublet, letOffice, listForRent } from "./offices";
@@ -356,6 +358,7 @@ export type Action =
   | { t: "invest"; amt: number }
   | { t: "withdraw"; amt: number }
   | { t: "remindInvoice"; id: string }
+  | { t: "collectionsPolicy"; v: Partial<CollectionsPolicy> }
   | { t: "teamMobileOnly"; team: string; on: boolean }
   | { t: "teamMode"; team: string; manual: boolean }
   | { t: "teamDuties"; team: string; duties: Duty[]; scope?: "all" | "chosen" }
@@ -1311,6 +1314,8 @@ function run(s: GameState, a: Action): string {
       return payOfficeLoan(s, a.office, a.amt, a.mode);
     case "remindInvoice":
       return remindInvoice(s, a.id);
+    case "collectionsPolicy":
+      return setCollectionsPolicy(s, a.v);
     case "teamFocus":
       return setTeamFocus(s, a.team, a.clients);
     case "teamDuties":

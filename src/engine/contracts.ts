@@ -31,7 +31,9 @@ import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
 import { taskFit, addAlloc, addJobFixed, targetValid, releaseContract, rate, switchKeep, projectsOf } from "./work";
-import { collectionsTick } from "./collections";
+import { collectionsAutoTick, collectionsPolicy } from "./collectionsPolicy";
+import { collectionsTick, logCollection, remindInvoice } from "./collections";
+export { remindInvoice };
 
 // ---------- client personalities: 5 fixed traits derived from the name and the game seed ----------
 const TRAITS_C = {
@@ -591,48 +593,28 @@ export function contractsTick(s: GameState) {
   }
 }
 
-/** [M64] Dunning: a reminder on an overdue invoice. Late payers usually pay within a week (≈60%, less for slow payers);
- * a client heading for default pays after all ≈15% of the time. Each reminder costs a little goodwill; one a fortnight. */
-export function remindInvoice(s: GameState, id: string): string {
-  const inv = s.receivables.find((x) => x.id === id);
-  if (!inv) return "";
-  if (s.day <= inv.due) return tr("It isn't due yet.");
-  if (inv.reminded != null && s.day - inv.reminded < 14) return tr("You reminded them recently. Give it two weeks.");
-  inv.reminded = s.day;
-  const c = s.clients[inv.client],
-    r = rng(s);
-  if (c) c.sat = Math.max(0, c.sat - 1);
-  if (inv.bad) {
-    if (r.chance(0.15)) {
-      inv.bad = false;
-      inv.pays = s.day + r.int(3, 10);
-      return tr("{{client}} apologised: payment in a few days.", { client: inv.client });
-    }
-    return tr("{{client}} doesn't answer.", { client: inv.client });
-  }
-  const p = 0.6 * (c ? 0.5 + c.sat / 200 : 0.75) + (inv.cl?.late ? 0.15 : 0);
-  if (r.chance(p)) {
-    inv.pays = Math.min(inv.pays, s.day + r.int(2, 7));
-    return tr("{{client}} says the payment is on its way.", { client: inv.client });
-  }
-  return tr("{{client}} says they'll look into it.", { client: inv.client });
-}
 export function receivablesTick(s: GameState) {
   collectionsTick(s);
+  collectionsAutoTick(s);
+  const pol = collectionsPolicy(s);
   s.receivables = s.receivables.filter((inv) => {
     const over = s.day - inv.due;
     const c = s.clients[inv.client];
-    if (inv.bad && over >= 120) {
+    if (inv.bad && pol.writeOffAfter > 0 && over >= pol.writeOffAfter) {
       logTx(s, "Client work|Bad debts", 0, `Written off: ${inv.client} never paid ${fmt$(inv.amt)}`);
       if (c) {
         c.latePay++;
         c.sat = Math.max(0, c.sat - 20);
       }
+      logCollection(s, inv, "writeOff", { auto: true, byRole: "rule", result: "writtenOff", amount: inv.amt });
       feed(
         s,
         "bad",
         feedMsg("{{client}} never paid", { client: inv.client }),
-        feedMsg("{{v0}} written off after 120 days. Next time, ask for money upfront.", { v0: fmt$(inv.amt) }),
+        feedMsg("{{v0}} written off after {{days}} days. Next time, ask for money upfront.", {
+          v0: fmt$(inv.amt),
+          days: over,
+        }),
       );
       return false;
     }
@@ -645,6 +627,7 @@ export function receivablesTick(s: GameState) {
       );
       if (c) c.paid += inv.amt; // [#178] cash received
       if (s.day > inv.due && c) c.latePay++;
+      logCollection(s, inv, "paid", { result: "paid", amount: inv.amt });
       feed(
         s,
         s.day > inv.due ? "bad" : "good",

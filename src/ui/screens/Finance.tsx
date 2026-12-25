@@ -31,6 +31,8 @@ import { expectPay } from "../../engine/forecast";
 import { myRevenue } from "../../engine/ranking";
 import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
 import { canChase, courtCost, courtName } from "../../engine/collections";
+import { CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
+import { collectionsPolicy } from "../../engine/collectionsPolicy";
 import { dispatch } from "../store";
 import { RelocReview } from "../RelocReview";
 import { FootprintReview } from "../FootprintReview";
@@ -658,6 +660,7 @@ function FinanceBody({ s, go }: Props) {
       {tab === "fc" && (
         <div className="stack" style={{ gap: 14 }}>
           <FootprintReview s={s} />
+          <CollectionsOverviewCard s={s} openInvoices={() => setTab("inv")} />
           <Forecast s={s} go={go} />
           <RelocReview s={s} />
           {s.company && <BackOfficeCard s={s} d="finance" />}
@@ -850,6 +853,7 @@ export function Invoices({ s }: { s: GameState }) {
   const late = list.filter((i) => s.day > i.due);
   return (
     <div className="stack" style={{ gap: 10 }}>
+      {s.company && <CollectionsPolicyCard s={s} />}
       <div className="row small" style={{ gap: 18 }}>
         <span className="mute">
           {tr("{{length}} unpaid · {{v1}}", { length: list.length, v1: fmt$(list.reduce((a, i) => a + i.amt, 0)) })}
@@ -927,6 +931,15 @@ export function Invoices({ s }: { s: GameState }) {
                   </td>
                   <td className="r">
                     <Chase s={s} i={i} />
+                    {(() => {
+                      const ev = (s.clients[i.client]?.dunning ?? []).filter((e) => e.invId === i.id);
+                      return ev.length ? (
+                        <details className="tiny" style={{ marginTop: 4, textAlign: "left" }}>
+                          <summary>{tr("History ({{n}})", { n: ev.length })}</summary>
+                          <CollectionTimeline s={s} events={ev} limit={8} />
+                        </details>
+                      ) : null;
+                    })()}
                   </td>
                 </tr>
               );
@@ -943,13 +956,14 @@ export function Invoices({ s }: { s: GameState }) {
       </div>
       <p className="dim tiny">
         {tr(
-          "Escalate step by step: reminder, then a formal demand by burofax ({{v0}}), then after 30 days a {{v1}} or a collections agency (keeps 20%). Going to court or an agency ends the relationship. {{v2}} At-risk invoices are written off 120 days after the due date.",
+          "Escalate step by step: reminder, then a formal demand by burofax ({{v0}}), then after 30 days a {{v1}} or a collections agency (keeps 20%). Going to court or an agency ends the relationship. {{v2}} At-risk invoices are written off {{v3}} days after the due date (0 = never).",
           {
             v0: fmt$(25),
             v1: courtName(s).toLowerCase(),
             v2: s.company
               ? "As a business you can add late-payment interest" + (year(s) >= 2013 ? " and €40 per invoice" : "") + " to the claim."
               : tr("Registered businesses can also claim late-payment interest."),
+            v3: collectionsPolicy(s).writeOffAfter,
           },
         )}
       </p>

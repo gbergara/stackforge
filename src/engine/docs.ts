@@ -752,7 +752,7 @@ export const DOCS: Doc[] = [
     grp: "Money",
     name: "Chasing late invoices",
     drives: "Invoices tab: expected dates, reminders",
-    f: "expected payment = due date + (1 − client reliability) × 23 days\nreminder (overdue only, one per 14 days): P(pays within 2–7 days) = 0.6 × (0.5 + satisfaction/200); at-risk invoices recover 15%\neach reminder: satisfaction −1; at-risk invoices are written off 120 days after the due date",
+    f: "expected payment = due date + (1 − client reliability) × 23 days\nreminder (overdue only, one per 14 days): P(pays within 2–7 days) = 0.6 × (0.5 + satisfaction/200); at-risk invoices recover 15%\neach reminder: satisfaction −1; at-risk invoices are written off after the policy's write-off days (default 120; 0 = never)",
     p: [],
     ref: "Dunning and collections practice; late-payment rules: Directive 2011/7/EU and Ley 3/2004 (60 days max between businesses).",
   },
@@ -764,6 +764,32 @@ export const DOCS: Doc[] = [
     f: "burofax (€25, ≥7 days overdue): P(pay in 3–10 days) = 0.75 (0.30 if at risk) + 0.10 late-fee clause + 0.10 code-held clause + 0.15 × legal coverage (≤ 0.95); satisfaction −15\ncourt, before 2001: lawyer €300 + 15% × (1 − 0.4 × legal coverage), 6–12 months, P(win) = 0.70 + 0.15 × legal coverage\nproceso monitorio (from 2001; no lawyer under €2,000, else €150 × (1 − 0.4 × legal coverage)): debtor pays 45% (20–40 days) · ignores 35% → enforcement, recovered 65% + 0.10 × legal coverage (2–6 months) · objects 20% → trial, won 75% + 0.15 × legal coverage (5–10 months, lawyer €400 × (1 − 0.4 × legal coverage) if lost over €2,000)\nagency: no upfront cost, 20% of what's recovered, P = 0.65 (0.40 at risk) in 1–3 months\nlate interest (registered businesses): ECB + 7pp (2005–2012), + 8pp and €40 per invoice (2013+); legal rate 4.25% before 2005\nclauses on new jobs: late fees (P accept 0.65, 0.90 if they owe you) → payment delay ×0.6, default risk ×0.7; code held until paid (P 0.40, 0.75 if they owe you, −0.2 big clients) → default risk ×0.3; clients who never paid default twice as often",
     p: [],
     ref: "LEC 1/2000 arts. 812–818 (proceso monitorio); Ley 3/2004 and Ley 11/2013 (late payment, Directive 2011/7/EU); retention of title clauses.",
+  },
+  {
+    id: "collectionspolicy",
+    grp: "Money",
+    name: "Automatic collections policy (Finance/Legal)",
+    drives: "Finance → Overview and Finance/Client work → Invoices: who chases overdue invoices, thresholds, timeline and outcomes",
+    f: "[#278] actors: reminders: CFO/Finance seat holder when held, else the best finance-department person (level, leadership, sales skill); formal demands/court/agency: General Counsel/legal seat holder, else best legal person, fallback finance person; if neither exists the policy does nothing\npolicy: enabled (default on), remindAfter default 7 days (0–90), demandAfter default 0 = never (when on, ≥7), escalateAfter default 0 = never (when on, ≥30), escalateTo agency (default) or court, minAmount default €100 (0–€1,000,000), writeOffAfter default 120 days (0–730; 0 = never; at-risk invoices only). Values are clamped on save/action\ndaily order: resolve pending collection steps (collectionsTick), then auto policy, then payment/write-off filter\nauto rules per overdue invoice: skip if not yet due, below minAmount, at-risk and at/after write-off, already in court/agency, or waiting for a burofax reply; if a burofax failed and escalateAfter > 0 and overdue ≥ escalateAfter: skip non-at-risk clients with satisfaction ≥ 65 (relationship guard), require expected recovery × amount > cash cost (burofax €25; court = courtCost; agency fee only on success), then chase court/agency through the normal staged action; else if demandAfter > 0 and overdue ≥ demandAfter: require canChase (≥7 days, cash) and expected recovery × amount > €25, send formal demand; else if overdue ≥ remindAfter and at least 14 days since last reminder and (at-risk or satisfaction > 5): send the normal polite reminder (satisfaction −1)\nexpected recovery probabilities reuse the collections model: burofax min(0.95, 0.75 or 0.30 at risk + 0.10 late clause + 0.10 code-held + 0.15 legal coverage); monitorio court 0.45 + 0.35 × min(0.95, 0.65 + 0.10 legal) + 0.20 × min(0.95, 0.75 + 0.05 late clause + 0.15 legal); pre-2001 court 0.70 + 0.05 late clause + 0.15 legal; agency 0.65 (0.40 at risk) + 0.10 code-held\nhistory: every manual and automatic reminder, demand, court/agency step and outcome (sent/filed/paidSoon/willCheck/ignored/recovered/failed/writtenOff/paid) is appended to Client.dunning with day, invoice id/title, actor id/name/role, auto flag, cost/amount/extra (cap 120 per client) — #271 timeline data; automatic day digest is one feed item; manual buttons still call the same functions without policy",
+    p: [
+      ["default", "reminders only"],
+      ["remind after", "7 days, repeat ≥ 14 days"],
+      ["formal demand", "off by default (min €25, ≥ 7 days)"],
+      ["escalation", "off by default (≥ 30 days, after failed burofax)"],
+      ["minimum invoice", "€100"],
+      ["write-off at risk", "120 days (0 = never)"],
+    ],
+    ref: "Dunning and collections practice: Directive 2011/7/EU, Ley 3/2004 (late payment), LEC 1/2000 arts. 812–818 (proceso monitorio). Expected-value decision rule: Bernoulli (1738), Specimen theoriae novae de mensura sortis; Raiffa (1968), Decision Analysis. Policy delegation follows the existing Finance/Legal capacity model and legal coverage (see Legal and Collecting unpaid invoices).",
+    links: [
+      ["Ley 3/2004", "https://www.boe.es/buscar/act.php?id=BOE-A-2004-21826"],
+      ["LEC 1/2000", "https://www.boe.es/buscar/act.php?id=BOE-A-2000-323"],
+      ["Expected value", "https://en.wikipedia.org/wiki/Expected_value"],
+    ],
+    live: (s) => {
+      const p = s.collections ?? {};
+      const n = s.receivables.filter((i) => s.day > i.due).length;
+      return `${n} overdue · policy ${p.enabled === false ? "off" : "on"} · reminders after ${p.remindAfter ?? 7} days · demand ${p.demandAfter || "never"} · escalate ${p.escalateAfter || "never"} (${p.escalateTo ?? "agency"}) · min ${p.minAmount ?? 100} · write-off ${p.writeOffAfter ?? 120}`;
+    },
   },
   {
     id: "legal",

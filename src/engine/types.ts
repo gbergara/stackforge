@@ -495,6 +495,28 @@ export interface Client {
   /** invoices never paid, and whether you took them to court or an agency (they stop offering work) */
   unpaid?: number;
   sued?: boolean;
+  /** [#278/#271] collection/dunning timeline for this customer, oldest first */
+  dunning?: CollectionEvent[];
+}
+/** One collection step (or its outcome), manual or automatic, kept on the customer for the timeline. */
+export interface CollectionEvent {
+  id: string;
+  day: number;
+  invId: string;
+  kind: "remind" | "letter" | "court" | "agency" | "paid" | "writeOff";
+  title?: string;
+  /** the person who did it (employee id), when a person did */
+  by?: string;
+  byName?: string;
+  /** job/seat label stored in English (job titles stay English); display can translate "rule" */
+  byRole?: string;
+  /** true when the finance/collections policy did it without a click */
+  auto?: boolean;
+  /** structured outcome code, rendered with translated labels */
+  result?: string;
+  cost?: number;
+  amount?: number;
+  extra?: number;
 }
 export interface Receivable {
   id: string;
@@ -755,6 +777,8 @@ export interface GameState {
   footprintReview?: import("./footprintReview").FootprintReviewState;
   /** [#279/#276] permanent M&A and footprint decision history (structured events) */
   maHistory?: import("./maHistory").MaEvent[];
+  /** [#278] how the Finance/Legal team chases overdue invoices automatically */
+  collections?: import("./collectionsPolicy").CollectionsPolicy;
   /** [#104] decisions on your own residence and buying-permit applications */
   permitLog?: import("./permitMail").PermitLog[];
   /** [#106] the country where your bank last told you about conversion fees */

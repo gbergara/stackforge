@@ -9,6 +9,7 @@ import { calDaysFor } from "../../engine/holidays";
 import { hqCountry } from "../../engine/ledger";
 import { ClientStats } from "./ClientStats";
 import { Invoices } from "./Finance";
+import { CollectionTimeline } from "../CollectionHistory";
 import { useDeepTab } from "../kit";
 import { adbudg } from "../../engine/models";
 import { owedBy } from "../../engine/collections";
@@ -1318,6 +1319,12 @@ export function Work({ s }: Props) {
                           {tx(c.type)}
                           {c.latePay ? tr(" · paid late {{latePay}}×", { latePay: c.latePay }) : ""}
                         </div>
+                        {!!c.dunning?.length && (
+                          <details className="tiny" style={{ marginTop: 3 }}>
+                            <summary>{tr("Collections ({{n}})", { n: c.dunning.length })}</summary>
+                            <CollectionTimeline s={s} events={c.dunning} limit={12} />
+                          </details>
+                        )}
                       </td>
                       <td className="r num">{c.gigs}</td>
                       <td data-sort={c.paid} className="r num">

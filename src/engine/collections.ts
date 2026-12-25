@@ -8,16 +8,49 @@ import { tr } from "../i18n/core";
  *    no lawyer or court agent needed under €2,000; the debtor has 20 days to pay, object or ignore it.
  *  - Collections agency: works on success, keeping ≈20%.
  *  Rates are rough industry figures; outcomes are drawn once when the step starts and settle on a date. */
-import type { GameState, Receivable } from "./types";
-import { feed, fmt$, rng, year } from "./core";
+import type { CollectionEvent, GameState, Receivable } from "./types";
+import { feed, fmt$, rng, uid, year } from "./core";
 import { earn, spend } from "./ledger";
 import { baseRate } from "./data/finance";
 import { legalCov } from "./employment";
 
 export type Stage = "letter" | "court" | "agency";
+export interface CollectionActor {
+  by?: string;
+  byName?: string;
+  byRole?: string;
+  auto?: boolean;
+}
 const LETTER_COST = 25,
   AGENCY_FEE = 0.2;
 const days = (s: GameState, inv: Receivable) => Math.max(0, s.day - inv.due);
+
+/** Who did a manual action: you, the founder (the staff seats are recorded by the automatic policy). */
+export function manualCollectionActor(s: GameState): CollectionActor {
+  const me = s.people.find((p) => p.founder);
+  return { by: me?.id, byName: me?.name, auto: false };
+}
+/** Append a collection step/outcome to the customer's timeline (#271 format). */
+export function logCollection(
+  s: GameState,
+  inv: Receivable,
+  kind: CollectionEvent["kind"],
+  ev: Omit<CollectionEvent, "id" | "day" | "invId" | "kind" | "title"> = {},
+) {
+  const c = s.clients[inv.client];
+  if (!c) return;
+  const list = (c.dunning ??= []);
+  list.push({ ...ev, id: uid(s, "cl"), day: s.day, invId: inv.id, kind, title: inv.title });
+  if (list.length > 120) list.splice(0, list.length - 120);
+}
+/** All collection events for a customer, oldest first. */
+export const clientCollectionEvents = (s: GameState, client: string) => s.clients[client]?.dunning ?? [];
+/** All collection events in the company, newest last. */
+export function allCollectionEvents(s: GameState): (CollectionEvent & { client: string })[] {
+  return Object.entries(s.clients)
+    .flatMap(([client, c]) => (c.dunning ?? []).map((ev) => ({ ...ev, client })))
+    .sort((a, b) => a.day - b.day || a.id.localeCompare(b.id));
+}
 
 /** What you can add to the claim: late interest, and €40 compensation from 2013. Only a registered business claims it. */
 export function lateExtra(s: GameState, inv: Receivable) {
@@ -47,11 +80,12 @@ export function canChase(s: GameState, inv: Receivable, st: Stage): string {
   return "";
 }
 
-export function chase(s: GameState, id: string, st: Stage): string {
+export function chase(s: GameState, id: string, st: Stage, actor?: CollectionActor): string {
   const inv = s.receivables.find((x) => x.id === id);
   if (!inv) return "";
   const why = canChase(s, inv, st);
   if (why) return why;
+  const act = actor ?? manualCollectionActor(s);
   const r = rng(s),
     c = s.clients[inv.client],
     cl = inv.cl ?? {},
@@ -66,6 +100,7 @@ export function chase(s: GameState, id: string, st: Stage): string {
     inv.win = r.chance(Math.min(0.95, p));
     inv.resolve = s.day + r.int(3, 10);
     inv.extra = extra;
+    logCollection(s, inv, "letter", { ...act, result: "sent", cost: LETTER_COST, extra });
     return tr("Formal demand sent to {{client}} by burofax{{v1}}.", {
       client: inv.client,
       v1: extra ? tr(", claiming {{v0}} with late interest", { v0: fmt$(inv.amt + extra) }) : "",
@@ -83,6 +118,7 @@ export function chase(s: GameState, id: string, st: Stage): string {
     const p = (wasBad ? 0.4 : 0.65) + (cl.keep ? 0.1 : 0);
     inv.win = r.chance(p);
     inv.resolve = s.day + r.int(30, 90);
+    logCollection(s, inv, "agency", { ...act, result: "sent" });
     return tr("A collections agency is chasing {{client}}. They keep {{v1}}% of what they recover.", {
       client: inv.client,
       v1: AGENCY_FEE * 100,
@@ -90,6 +126,7 @@ export function chase(s: GameState, id: string, st: Stage): string {
   }
   const cost = courtCost(s, inv);
   if (cost) spend(s, "Legal & admin|Collections", cost, `Court claim against ${inv.client}`);
+  logCollection(s, inv, "court", { ...act, result: "filed", cost });
   if (year(s) < 2001) {
     inv.win = r.chance(Math.min(0.95, 0.7 + (cl.late ? 0.05 : 0) + 0.15 * legal));
     inv.resolve = s.day + r.int(180, 360);
@@ -119,6 +156,13 @@ export function collectionsTick(s: GameState) {
       total = inv.amt + extra,
       c = s.clients[inv.client];
     inv.resolve = undefined;
+    const prior = c?.dunning
+      ?.slice()
+      .reverse()
+      .find((e) => e.invId === inv.id && e.kind === st);
+    const logActor: CollectionActor = prior
+      ? { by: prior.by, byName: prior.byName, byRole: prior.byRole, auto: prior.auto }
+      : { auto: true, byRole: "rule" };
     if (inv.win) {
       earn(
         s,
@@ -127,6 +171,13 @@ export function collectionsTick(s: GameState) {
         `${inv.note || inv.title} · recovered${st === "court" ? " through the court" : st === "agency" ? " by the agency" : " after a burofax"}`,
       );
       if (st === "agency") spend(s, "Legal & admin|Collections", Math.round(total * AGENCY_FEE), `Agency fee (${AGENCY_FEE * 100}%)`);
+      logCollection(s, inv, st, {
+        ...logActor,
+        result: "recovered",
+        amount: total,
+        extra,
+        cost: st === "agency" ? Math.round(total * AGENCY_FEE) : 0,
+      });
       feed(
         s,
         "good",
@@ -140,6 +191,7 @@ export function collectionsTick(s: GameState) {
       return false;
     }
     if (st === "letter") {
+      logCollection(s, inv, "letter", { ...logActor, result: "failed" });
       feed(
         s,
         "bad",
@@ -152,6 +204,7 @@ export function collectionsTick(s: GameState) {
       const fee = Math.round(400 * (1 - 0.4 * legalCov(s)));
       if (fee) spend(s, "Legal & admin|Collections", fee, "Lawyer for the trial");
     }
+    logCollection(s, inv, st, { ...logActor, result: "failed", amount: inv.amt });
     feed(
       s,
       "bad",
@@ -163,6 +216,38 @@ export function collectionsTick(s: GameState) {
     if (c) c.unpaid = (c.unpaid ?? 0) + 1;
     return false;
   });
+}
+
+/** [M64] Dunning: a reminder on an overdue invoice. Late payers usually pay within a week (≈60%, less for slow payers);
+ * a client heading for default pays after all ≈15% of the time. Each reminder costs a little goodwill; one a fortnight. */
+export function remindInvoice(s: GameState, id: string, actor?: CollectionActor): string {
+  const inv = s.receivables.find((x) => x.id === id);
+  if (!inv) return "";
+  if (s.day <= inv.due) return tr("It isn't due yet.");
+  if (inv.reminded != null && s.day - inv.reminded < 14) return tr("You reminded them recently. Give it two weeks.");
+  inv.reminded = s.day;
+  const c = s.clients[inv.client],
+    r = rng(s),
+    act = actor ?? manualCollectionActor(s);
+  if (c) c.sat = Math.max(0, c.sat - 1);
+  if (inv.bad) {
+    if (r.chance(0.15)) {
+      inv.bad = false;
+      inv.pays = s.day + r.int(3, 10);
+      logCollection(s, inv, "remind", { ...act, result: "paidSoon" });
+      return tr("{{client}} apologised: payment in a few days.", { client: inv.client });
+    }
+    logCollection(s, inv, "remind", { ...act, result: "ignored" });
+    return tr("{{client}} doesn't answer.", { client: inv.client });
+  }
+  const p = 0.6 * (c ? 0.5 + c.sat / 200 : 0.75) + (inv.cl?.late ? 0.15 : 0);
+  if (r.chance(p)) {
+    inv.pays = Math.min(inv.pays, s.day + r.int(2, 7));
+    logCollection(s, inv, "remind", { ...act, result: "paidSoon" });
+    return tr("{{client}} says the payment is on its way.", { client: inv.client });
+  }
+  logCollection(s, inv, "remind", { ...act, result: "willCheck" });
+  return tr("{{client}} says they'll look into it.", { client: inv.client });
 }
 
 /** Payment clauses for a new job: late fees written in, or you keep the code until you're paid. A client who owes you
