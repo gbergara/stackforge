@@ -18,13 +18,25 @@ import { Employment } from "./Employment";
 import { Leadership } from "./Leadership";
 import { Subsidiaries } from "./Acquire";
 import { useDeepTab } from "../kit";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fmt$ } from "../../engine";
 import { FORMS, LAYOUTS } from "../../engine/data/finance";
 import { hireBlock } from "../../engine/hiring";
 import { Pill, Tabs, Av, type Props } from "../kit";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat, type Gear } from "../../engine/data/gear";
-import { usedPCs, gearOutput, kitFor, monMult, pcMult, pcSpeed, ergo, perkMorale, perksMonthly, LAYOUT_ORDER } from "../../engine/gear";
+import {
+  resalePrice,
+  usedPCs,
+  gearOutput,
+  kitFor,
+  monMult,
+  pcMult,
+  pcSpeed,
+  ergo,
+  perkMorale,
+  perksMonthly,
+  LAYOUT_ORDER,
+} from "../../engine/gear";
 import { year, type GameState, type Person } from "../../engine";
 import { dispatch } from "../store";
 import { Offices } from "./Offices";
@@ -129,9 +141,42 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
     { l: tr("Vs now"), v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true },
   ];
 }
+function SpareRow({ s, g, count }: { s: GameState; g: Gear; count: number }) {
+  const [recipient, setRecipient] = useState("");
+  const eligible = s.people.filter((p) => p.gear[g.cat] !== g.id || (g.cat === "mon" && p.gear.monN === 1));
+  const who = eligible.some((p) => p.id === recipient) ? recipient : "";
+  const item = [g.brand, tx(g.name)].join(" ");
+  return (
+    <div className="row wrap">
+      <b>{tr("{{count}} × {{item}}", { count, item })}</b>
+      <select
+        aria-label={tr("Recipient for {{item}}", { item })}
+        style={{ width: "auto" }}
+        value={who}
+        onChange={(e) => setRecipient(e.target.value)}
+      >
+        <option value="">{tr("Choose a person")}</option>
+        {eligible.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.founder ? tr("You") : p.name}
+          </option>
+        ))}
+      </select>
+      <button className="btn sm" disabled={!who} onClick={() => dispatch({ t: "assignSpare", who, id: g.id })}>
+        {tr("Assign")}
+      </button>
+      <button className="btn sm" onClick={() => dispatch({ t: "sellSpare", id: g.id })}>
+        {tr("Sell · {{v0}}", { v0: fmt$(resalePrice(s, g)) })}
+      </button>
+    </div>
+  );
+}
 export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) {
   const [cat, setCat] = useDeepTab<GearCat>("gear", "pc");
-  const [who, setWho] = useState("all");
+  const [selected, setWho] = useState("all");
+  const who = s.people.some((p) => p.id === selected) ? selected : "all";
+  const buyer = useRef<HTMLSelectElement>(null);
+  const stock = Object.entries(s.spares ?? {});
   const [n, setN] = useState(1);
   const yr = year(s);
   const items = gearInYear(cat, yr).sort((a, b) => a.price - b.price);
@@ -155,6 +200,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                   <th>{tr("Screen")}</th>
                   <th>{tr("Desk · chair")}</th>
                   <th className="r">{tr("Gear effect")}</th>
+                  <th>{tr("Shop")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -192,18 +238,42 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       >
                         {tr("{{v0}}{{v1}}% output", { v0: gearOutput(s, p) >= 1 ? "+" : "", v1: Math.round((gearOutput(s, p) - 1) * 100) })}
                       </td>
+                      <td>
+                        <button
+                          className="btn sm"
+                          aria-label={p.founder ? tr("Upgrade your equipment") : tr("Upgrade equipment for {{name}}", { name: p.name })}
+                          onClick={() => {
+                            setWho(p.id);
+                            buyer.current?.focus();
+                            buyer.current?.scrollIntoView({ block: "center" });
+                          }}
+                        >
+                          {tr("Upgrade")}
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </SortableTable>
           </div>
+          <details className="card">
+            <summary>{tr("Storeroom ({{count}})", { count: stock.reduce((a, [, n]) => a + n, 0) })}</summary>
+            <div className="stack scroll" style={{ maxHeight: 250 }}>
+              <p className="small dim">
+                {tr("Replaced equipment and items returned by departing staff go here. Assign or sell one item at a time.")}
+              </p>
+              {stock.map(([id, count]) => (
+                <SpareRow key={id} s={s} g={gearById(id)} count={count} />
+              ))}
+            </div>
+          </details>
           <div className="card stack">
             <div className="row between">
               <Tabs tabs={CATS} cur={cat} set={setCat} />
               <label className="row small">
                 <span className="mute">{tr("Buy for")}</span>
-                <select value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}>
+                <select ref={buyer} value={who} onChange={(e) => setWho(e.target.value)} style={{ width: "auto" }}>
                   <option value="all">{tr("Everyone ({{length}})", { length: s.people.length })}</option>
                   {s.people.map((p) => (
                     <option key={p.id} value={p.id}>

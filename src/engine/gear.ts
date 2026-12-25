@@ -5,7 +5,7 @@ import type { GameState, Person } from "./types";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat } from "./data/gear";
 import { dateOf, feed, fmt$, year } from "./core";
 import { clamp } from "./models";
-import { spend } from "./ledger";
+import { earn, spend } from "./ledger";
 
 /** [M43] Single-thread performance growth by era (Hennessy & Patterson 2017, fig. 1.1):
  * 52%/yr to 2003, 23%/yr to 2011, 12%/yr to 2015, 3.5%/yr after. Returns the index for a year. */
@@ -65,8 +65,46 @@ export const USED_RATE = 0.62;
 export function usedPCs(s: GameState) {
   const y = year(s);
   return GEAR.filter((g) => g.cat === "pc" && g.id !== "nopc" && g.from < y && g.from >= y - 6)
-    .map((g) => ({ g, price: Math.max(60, Math.round((g.price * USED_RATE ** (y - g.from)) / 10) * 10), age: y - g.from }))
+    .map((g) => ({ g, price: resalePrice(s, g), age: y - g.from }))
     .sort((a, b) => a.price - b.price);
+}
+// Only physical items with a catalogue price can be returned. Count screens individually.
+function storeSlot(s: GameState, p: Person, cat: GearCat) {
+  const g = gearById(p.gear[cat]);
+  if (!g.price || g.cat !== cat) return;
+  const stock = (s.spares ??= {});
+  stock[g.id] = (stock[g.id] ?? 0) + (cat === "mon" ? p.gear.monN : 1);
+}
+export function returnGear(s: GameState, p: Person) {
+  for (const cat of ["pc", "mon", "desk", "chair", "per"] as const) storeSlot(s, p, cat);
+}
+// Same model age and retention as the second-hand shop. Never pay more than the shop charges.
+export function resalePrice(s: GameState, g: (typeof GEAR)[number]) {
+  const age = Math.max(1, year(s) - g.from);
+  const value = g.price * USED_RATE ** age;
+  return g.cat === "pc" ? Math.min(g.price, Math.max(60, Math.round(value / 10) * 10)) : Math.max(1, Math.round(value));
+}
+export const spareLabels = () => [tr("Equipment sale")];
+export function manageSpare(s: GameState, id: string, who: string | null) {
+  const stock = s.spares,
+    g = GEAR.find((x) => x.id === id);
+  if (!stock || !g?.price || !(stock[id] > 0)) return "";
+  if (who === null) {
+    earn(s, "Office|Equipment sale", resalePrice(s, g), [g.brand, g.name].join(" "));
+  } else {
+    const p = s.people.find((x) => x.id === who);
+    if (!p) return "";
+    if (p.gear[g.cat] === id) {
+      if (g.cat !== "mon" || p.gear.monN !== 1) return tr("Already have it.");
+      p.gear.monN = 2;
+    } else {
+      storeSlot(s, p, g.cat);
+      p.gear[g.cat] = id;
+      if (g.cat === "mon") p.gear.monN = 1;
+    }
+  }
+  if (--stock[id] === 0) delete stock[id];
+  return "";
 }
 export function buyUsed(s: GameState, who: string, id: string): string {
   const u = usedPCs(s).find((x) => x.g.id === id);
@@ -75,6 +113,7 @@ export function buyUsed(s: GameState, who: string, id: string): string {
   if (p.gear.pc === id) return tr("Already have it.");
   if (s.cash < u.price) return tr("You need {{v0}}.", { v0: fmt$(u.price) });
   spend(s, "Office|Equipment", u.price, `Second-hand ${u.g.brand} ${u.g.name}`, true);
+  storeSlot(s, p, "pc");
   p.gear.pc = id;
   p.morale = clamp(p.morale + 2, 1, 100);
   return tr("{{v0}} a second-hand {{brand}} {{name}} ({{age}} {{v4}} old).", {
@@ -129,6 +168,7 @@ export function equipNewHire(s: GameState, p: Person) {
 export function buyGear(s: GameState, who: string, id: string, n = 1): string {
   const g = GEAR.find((x) => x.id === id);
   if (!g || g.from > year(s) || g.to < year(s)) return tr("Not in the shops this year.");
+  if (g.cat === "mon" && n !== 1 && n !== 2) return "";
   const ppl = who === "all" ? s.people : s.people.filter((p) => p.id === who);
   const need = ppl.filter((p) => (g.cat === "mon" ? p.gear.mon !== id || p.gear.monN !== n : (p.gear[g.cat] ?? "nokit") !== id));
   if (!need.length) return tr("Already have it.");
@@ -136,6 +176,7 @@ export function buyGear(s: GameState, who: string, id: string, n = 1): string {
   if (s.cash < cost) return tr("You need {{v0}}.", { v0: fmt$(cost) });
   spend(s, "Office|Equipment", cost, `${need.length} × ${g.brand} ${g.name}${g.cat === "mon" && n > 1 ? ` (×${n})` : ""}`, true);
   for (const p of need) {
+    storeSlot(s, p, g.cat);
     if (g.cat === "mon") {
       p.gear.mon = id;
       p.gear.monN = n;

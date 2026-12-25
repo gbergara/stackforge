@@ -106,7 +106,7 @@ import {
 import { probationStats, recordReview, delegatedAsks } from "./leadership";
 import { approveHeadcount, createTeamFor, teamForRole, newDutyTeam, ensureWorksOn, closeDuplicateJobs, teamAsks } from "./leadership";
 import { answerVacation, founderVacation } from "./vacation";
-import { buyGear, buyPerk } from "./gear";
+import { buyGear, buyPerk, manageSpare } from "./gear";
 import { applyJob, askPromotion } from "./career";
 import { applyResidence } from "./residence";
 import { leaveNow, resign, withdrawNotice } from "./jobContract";
@@ -338,6 +338,8 @@ export type Action =
         | "employment";
       v: boolean;
     }
+  | { t: "assignSpare"; id: string; who: string }
+  | { t: "sellSpare"; id: string }
   | { t: "buyGear"; who: string; id: string; n?: number }
   | { t: "setKit"; cat: "pc" | "mon" | "desk" | "chair" | "per"; id: string; n?: number }
   | { t: "buyPerk"; id: string }
@@ -1168,7 +1170,7 @@ function run(s: GameState, a: Action): string {
       s.people = s.people.filter((x) => x !== p);
       expireDecisions(s);
       const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
-      dropRefs(s, p.id); // mentees lose their mentor; the teams drop them
+      dropRefs(s, p); // mentees lose their mentor; the teams drop them
       leaverShock(s, p, prob ? 1 : 5, mates);
       feed(
         s,
@@ -1256,6 +1258,10 @@ function run(s: GameState, a: Action): string {
       }
       return a.v ? tr("Delegated to your managers.") : tr("You decide again.");
     }
+    case "assignSpare":
+      return manageSpare(s, a.id, a.who);
+    case "sellSpare":
+      return manageSpare(s, a.id, null);
     case "buyGear":
       return buyGear(s, a.who, a.id, a.n ?? 1);
     case "setKit":

@@ -910,6 +910,7 @@ export interface GameState {
     rebalance?: boolean;
   };
   /** company standard kit for new hires, and office perks owned */
+  spares?: Record<string, number>;
   kit: { pc?: string; mon?: string; monN?: number; desk?: string; chair?: string; per?: string };
   perks: string[];
   /** the founder's personal savings (outside the company) */

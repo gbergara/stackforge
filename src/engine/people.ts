@@ -23,7 +23,7 @@ import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, year } from "./core";
 import { banister, clamp, ewma } from "./models";
 import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
-import { fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
+import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, lifeTick, outgoings } from "./life";
 import { TECH_K } from "./work";
 import { capacityAll, officeMorale } from "./offices";
@@ -732,7 +732,7 @@ export function depart(s: GameState, id: string, why: string): string {
   s.people = s.people.filter((x) => x !== p);
   expireDecisions(s); // their open questions close at once
   const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
-  dropRefs(s, p.id); // mentees lose their mentor; the teams drop them
+  dropRefs(s, p); // mentees lose their mentor; the teams drop them
   leaverShock(s, p, 3, mates);
   feed(
     s,
@@ -1111,7 +1111,9 @@ export function workPlace(s: GameState, p: Person): { cc: string; l: string; mod
 setPerf(perfOf);
 
 /** [#212] Whoever leaves, by any road: their mentees lose their mentor and the teams drop them. */
-export function dropRefs(s: GameState, id: string) {
+export function dropRefs(s: GameState, leaver: Person) {
+  returnGear(s, leaver);
+  const id = leaver.id;
   for (const x of s.people) if (x.mentor === id) x.mentor = undefined;
   for (const t of s.teams) t.members = t.members.filter((m) => m !== id);
 }

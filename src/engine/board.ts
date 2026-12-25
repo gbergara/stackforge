@@ -255,7 +255,7 @@ export function replaceCeo(s: GameState, v: { yes: number; no: number }) {
   const old = ceoOf(s);
   if (old) {
     s.people = s.people.filter((p) => p !== old);
-    dropRefs(s, old.id); // [#212]
+    dropRefs(s, old); // [#212]
   }
   const team = s.teams[0]?.id ?? "";
   const job = {

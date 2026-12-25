@@ -656,6 +656,19 @@ export const DOCS: Doc[] = [
     ref: "Lewis, P. A. W. & Shedler, G. S. (1979). Simulation of nonhomogeneous Poisson processes by thinning. Naval Research Logistics Quarterly 26(3). Estatuto de los Trabajadores, art. 38.",
   },
   {
+    id: "resale",
+    grp: "Office & gear",
+    name: "Equipment resale",
+    drives: "Sale price of a spare item",
+    get f() {
+      return tr(
+        "Launch price × 0.62 per year since launch (at least one year). The game uses its second-hand PC rate for all gear. PCs round to €10 with a €60 minimum, capped at launch price. Other items round to €1 with a €1 minimum.",
+      );
+    },
+    p: [],
+    ref: "IAS 16, §62 (diminishing balance).",
+  },
+  {
     id: "gear",
     grp: "Office & gear",
     name: "Computers: performance by era",
@@ -2240,6 +2253,7 @@ const LINKS: Record<string, [string, string][]> = {
     ["Non-homogeneous Poisson process", "https://en.wikipedia.org/wiki/Poisson_point_process#Inhomogeneous_Poisson_point_process"],
     ["Annual leave in Spain", "https://en.wikipedia.org/wiki/List_of_minimum_annual_leave_by_country"],
   ],
+  resale: [["IAS 16", "https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/"]],
   gear: [
     ["Moore's law", "https://en.wikipedia.org/wiki/Moore%27s_law"],
     ["Response time and productivity (Doherty threshold)", "https://lawsofux.com/doherty-threshold/"],
