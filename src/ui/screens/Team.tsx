@@ -1,4 +1,4 @@
-import { SKILL_BAR, SkillRows, skillsOf } from "../skills";
+import { SkillRows, skillsOf } from "../skills";
 import { rolesIn } from "../../engine/data/people";
 import { officeName } from "../../engine/offices";
 import { teamLabel } from "../../engine/teamNames";
@@ -2260,34 +2260,70 @@ function WorkModes({ cur, yr, pick }: { cur: JobPost["remote"]; yr: number; pick
   );
 }
 
+/** [#227] the skills each duty needs, to judge a team's gaps (no duties: a general squad) */
+const DUTY_SKILLS: Record<string, string[]> = {
+  build: ["prog", "test", "design", "db"],
+  support: ["serv"],
+  growth: ["sales", "mkt"],
+  ops: ["ops", "db"],
+  sre: ["rel", "ops"],
+  security: ["sec"],
+  clients: ["prog", "test", "design", "sales"],
+  finance: ["fin"],
+  people: ["mgmt"],
+  legal: ["law"],
+};
+const GENERAL_SKILLS = ["prog", "test", "design", "ops", "serv", "sales", "mkt"];
+/** heat step of a skill value: the role map's sequential steps (0–14 · 15–34 · 35–54 · 55–74 · 75+) */
+const heatStep = (v: number) => (v >= 75 ? 4 : v >= 55 ? 3 : v >= 35 ? 2 : v >= 15 ? 1 : 0);
+
 /** Side-by-side skills of a team's members: who is strongest at what, and where the team is thin. */
-function TeamSkills({ ms }: { ms: Person[] }) {
-  const cols = skillsOf(ms[0] ?? { sk: [0, 0, 0, 0] }).map((x) => [x.l, (p: Person) => skillsOf(p).find((y) => y.k === x.k)!.v] as const);
+function TeamSkills({ ms, duties }: { ms: Person[]; duties?: string[] }) {
+  const cols = skillsOf(ms[0] ?? { sk: [0, 0, 0, 0] }).map(
+    (x) => [x.l, (p: Person) => skillsOf(p).find((y) => y.k === x.k)!.v, x.k] as const,
+  );
   const best = cols.map(([, f]) => Math.max(...ms.map(f)));
-  const cell = (v: number, c: string, top: boolean) => (
-    <td data-sort={v} style={{ padding: "2px 4px" }} title={String(Math.round(v))}>
-      <div style={{ position: "relative", height: 16, background: "var(--line)", borderRadius: 3, overflow: "hidden" }}>
-        <i style={{ position: "absolute", inset: 0, width: `${v}%`, background: c, opacity: top ? 0.75 : 0.4 }} />
-        <span className="num" style={{ position: "relative", fontSize: 11, paddingLeft: 4, fontWeight: top ? 700 : 400 }}>
-          {Math.round(v)}
-        </span>
-      </div>
+  const cell = (v: number, top: boolean, who?: string, skill?: string) => (
+    <td
+      data-sort={v}
+      className={"skcell h" + heatStep(v)}
+      title={
+        top && who ? tr("{{who}}: the team's best at {{skill}} ({{v}})", { who, skill: skill!, v: Math.round(v) }) : String(Math.round(v))
+      }
+    >
+      <span className="num" style={{ fontWeight: top ? 700 : 400 }}>
+        {Math.round(v)}
+        {top ? "▲" : ""}
+      </span>
     </td>
   );
+  // the team's strengths and gaps among the skills its duties need: the best member's level in each
+  const need = new Set(duties?.length ? duties.flatMap((d) => DUTY_SKILLS[d] ?? []) : GENERAL_SKILLS),
+    scored = cols.map(([l, , k], i) => ({ l, k, v: best[i] })).filter((x) => need.has(x.k));
+  const strong = scored.filter((x) => x.v >= 55).sort((a, b) => b.v - a.v),
+    weak = scored.filter((x) => x.v < 35).sort((a, b) => a.v - b.v);
+  const list = (xs: typeof scored) => xs.map((x) => `${x.l} (${Math.round(x.v)})`).join(", ");
   return (
     <details open={ms.length <= 6}>
       <summary className="lbl" style={{ cursor: "pointer" }}>
         {tr("Skills compared")}
       </summary>
-      <SortableTable style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", marginTop: 4 }}>
+      <SortableTable
+        className="skheat"
+        style={{ width: "100%", borderCollapse: "separate", borderSpacing: 2, tableLayout: "fixed", marginTop: 4 }}
+      >
         <thead>
           <tr>
             <th style={{ width: "22%" }}>{tr("Person")}</th>
             <th className="dim tiny" style={{ width: "13%", fontWeight: 500, textAlign: "left" }}>
               {tr("Level")}
             </th>
-            {cols.map(([l]) => (
-              <th key={l} className="dim tiny vhead" style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}>
+            {cols.map(([l, , k]) => (
+              <th
+                key={l}
+                className={"dim tiny vhead" + (need.has(k) ? " sk-need" : "")}
+                style={{ fontWeight: 500, textAlign: "left", padding: "0 4px" }}
+              >
                 {l}
               </th>
             ))}
@@ -2321,22 +2357,54 @@ function TeamSkills({ ms }: { ms: Person[] }) {
                 </span>
               </td>
               {cols.map(([l, f], i) => (
-                <Fragment key={l}>{cell(f(p), SKILL_BAR, ms.length > 1 && f(p) === best[i])}</Fragment>
+                <Fragment key={l}>
+                  {cell(f(p), ms.length > 1 && f(p) === best[i] && f(p) > 0, p.founder ? tr("You") : p.name.split(" ")[0], l)}
+                </Fragment>
               ))}
             </tr>
           ))}
           {ms.length > 1 && (
-            <tr data-fixed style={{ borderTop: "1px solid var(--line)" }}>
+            <tr data-fixed>
               <td className="small mute">{tr("Average")}</td>
               <td />
               {cols.map(([l, f]) => (
-                <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, SKILL_BAR, false)}</Fragment>
+                <Fragment key={l}>{cell(ms.reduce((a, p) => a + f(p), 0) / ms.length, false)}</Fragment>
               ))}
             </tr>
           )}
         </tbody>
       </SortableTable>
-      <span className="dim tiny">{tr("Bold: the team's best at it. A column that's low for everyone is a gap to hire or train for.")}</span>
+      <div className="row small skheat" style={{ gap: 4, flexWrap: "wrap", marginTop: 4 }} role="note">
+        <span className="mute">{tr("Darker = stronger:")}</span>
+        {(
+          [
+            [0, "0–14"],
+            [1, "15–34"],
+            [2, "35–54"],
+            [3, "55–74"],
+            [4, "75+"],
+          ] as const
+        ).map(([h, l]) => (
+          <span key={h} className={"skcell h" + h} style={{ padding: "0 6px", borderRadius: 3 }}>
+            {l}
+          </span>
+        ))}
+        <span className="mute">{tr("▲ the team's best at it. Bold headings: skills this team's duties need.")}</span>
+      </div>
+      <div className="small" style={{ marginTop: 4 }}>
+        {strong.length > 0 && (
+          <div>
+            <b>{tr("Strongest:")}</b> {list(strong)}
+          </div>
+        )}
+        {weak.length > 0 ? (
+          <div>
+            <b>{tr("Gaps to hire or train for:")}</b> {list(weak)}
+          </div>
+        ) : (
+          <div className="mute">{tr("No gaps in the skills this team's duties need.")}</div>
+        )}
+      </div>
     </details>
   );
 }
@@ -2376,7 +2444,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
         {!ms.length && <span className="mute small">{tr("No members. Move people here from People.")}</span>}
       </div>
       <AddMember s={s} t={t} />
-      {ms.length > 0 && <TeamSkills ms={ms} />}
+      {ms.length > 0 && <TeamSkills ms={ms} duties={t.duties} />}
       <DutyPicker s={s} t={t} />
       <div className="lbl">{tr("Works on")}</div>
       {isBackOffice(t) ? (

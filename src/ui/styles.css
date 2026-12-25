@@ -3343,23 +3343,28 @@ details.stmtmonth > summary > b {
   --h4: #0b6b80;
   --h4-ink: #ffffff;
 }
-.rmap .h0 {
+.rmap .h0,
+.skheat .h0 {
   background: transparent;
   color: var(--mute);
 }
-.rmap .h1 {
+.rmap .h1,
+.skheat .h1 {
   background: var(--h1);
   color: var(--h1-ink);
 }
-.rmap .h2 {
+.rmap .h2,
+.skheat .h2 {
   background: var(--h2);
   color: var(--h2-ink);
 }
-.rmap .h3 {
+.rmap .h3,
+.skheat .h3 {
   background: var(--h3);
   color: var(--h3-ink);
 }
-.rmap .h4 {
+.rmap .h4,
+.skheat .h4 {
   background: var(--h4);
   color: var(--h4-ink);
 }
@@ -3498,4 +3503,16 @@ details.stmtmonth > summary > b {
 .lfage {
   font: 600 18px / 1.2 var(--fd);
   color: var(--ink);
+}
+
+/* [#227] skills compared: heat cells, the skills a team's duties need underlined */
+.skheat .skcell {
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 11px;
+}
+.skheat th.sk-need,
+.skheat th.sk-need > .sort-heading {
+  color: var(--ink);
+  font-weight: 700 !important;
 }

@@ -2196,7 +2196,6 @@
  "Exec": "Dir.",
  "Mgr": "Mgr.",
  "Average": "Media",
- "Bold: the team's best at it. A column that's low for everyone is a gap to hire or train for.": "En negrita: el mejor del equipo en eso. Una columna baja para todos es un hueco para contratar o formar.",
  "Team name": "Nombre del equipo",
  "overhead ×{{v0}}": "sobrecarga ×{{v0}}",
  "How often the split of work is re-tuned to what's waiting. New or finished work is split at once.": "Cada cuánto se reajusta el reparto del trabajo a lo que está pendiente. El trabajo nuevo o terminado se reparte al momento.",
@@ -6359,5 +6358,11 @@
  "{{name}} already has more users than its share of the market (about {{m}}): marketing can't find new ones until you win share (rating, price, features) or the market grows.": "{{name}} ya tiene más usuarios que su cuota de mercado (unos {{m}}): el marketing no encontrará usuarios nuevos hasta que ganes cuota (valoración, precio, funcionalidades) o crezca el mercado.",
  "confident": "con seguridad",
  "fairly sure": "con bastante seguridad",
- "a hunch": "una corazonada"
+ "a hunch": "una corazonada",
+ "{{who}}: the team's best at {{skill}} ({{v}})": "{{who}}: lo mejor del equipo en {{skill}} ({{v}})",
+ "Darker = stronger:": "Más oscuro = más nivel:",
+ "Strongest:": "Puntos fuertes:",
+ "Gaps to hire or train for:": "Carencias para contratar o formar:",
+ "No gaps in the skills this team's duties need.": "Sin carencias en las habilidades que necesitan las funciones de este equipo.",
+ "▲ the team's best at it. Bold headings: skills this team's duties need.": "▲ lo mejor del equipo en eso. Encabezados en negrita: las habilidades que necesitan las funciones de este equipo."
 }
