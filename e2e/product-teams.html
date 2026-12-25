@@ -1,0 +1,51 @@
+<!-- #237. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs product-teams.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#products" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    const [p,q]=state.products;
+    const t=state.teams[0];
+    for(const team of state.teams) team.alloc=[];
+    t.manual=true;
+    t.duties=["build"];
+    t.name="Test Team";
+    t.alloc=[{target:{kind:"product",id:p.id},share:0.25},{target:{kind:"product",id:q.id},share:0.75}];
+    const snapshot=JSON.stringify(state);
+    for(const lang of ["en","es"]) for(const theme of ["light","dark"]) for(const width of [1440,390]){
+      context=lang+" "+width+" "+theme;
+      game.width=width;
+      sf.lang(lang);
+      d.documentElement.dataset.theme=theme;
+      sf.load(snapshot);
+      await wait(300);
+      const products=d.querySelectorAll(".plist .pitem");
+      products[0].click();
+      await wait();
+      const portfolio=query("[data-product-teams]");
+      check(portfolio.innerText.includes("25%")&&portfolio.innerText.includes("75%"),"shares");
+      check(portfolio.innerText.includes(lang==="en"?"No team assigned":"Sin equipo asignado"),"uncovered");
+      check(portfolio.scrollWidth<=portfolio.clientWidth+1,"overflow");
+      portfolio.querySelector(".coverage-grid .alink").click();
+      await wait();
+      const team=query(".team-coverage .alink");
+      check(team?.textContent==="Test Team"&&query("[data-product-teams]").innerText.includes("25%"),"detail");
+      team.click();
+      await wait();
+      check(query('[role=dialog] input')?.value==="Test Team","team editor");
+      w.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape"}));
+      await wait();
+      check(!query('[role=dialog]'),"close team");
+    }
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>

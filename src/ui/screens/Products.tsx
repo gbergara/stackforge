@@ -1,3 +1,4 @@
+import { ProductTeams } from "./ProductTeams";
 import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
 import { GtmAdviceCard } from "../gtmAdviceCard";
@@ -601,6 +602,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </select>
         </label>
       </div>
+      {tab === "now" && <ProductTeams s={s} products={[p]} />}
       {tab === "now" && (
         <div className="grid g2">
           <div className="card">
@@ -734,10 +736,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 ))}
               </div>
             ) : (
-              <div className="empty">
-                <b>{tr("No one works on {{name}}", { name: p.name })}</b>
-                {tr("Point a team at it on the Team screen.")}
-              </div>
+              <div className="empty">{tr("No activity recorded today for {{name}}.", { name: p.name })}</div>
             )}
           </div>
         </div>
@@ -1747,6 +1746,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
         <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
         <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
       </div>
+      <ProductTeams s={s} products={P} pick={pick} />
       {(P.some((x) => x.model === "once") || receipts.sponsors > 0) && (
         <div className="card scroll">
           <h3>{tr("One-time payments this month")}</h3>

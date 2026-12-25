@@ -3523,3 +3523,25 @@ details.stmtmonth > summary > b {
   color: var(--ink);
   font-weight: 700 !important;
 }
+
+.coverage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.team-coverage {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel2);
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.team-coverage .bar {
+  margin: 7px 0;
+}
+.team-coverage .alink {
+  text-align: left;
+  min-width: 0;
+  white-space: normal;
+}

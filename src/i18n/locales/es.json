@@ -6520,5 +6520,19 @@
  "Excluded from deliveries": "No cuentan como entregas",
  "Late penalties": "Penalizaciones por retraso",
  "Fees recorded for {{n}} of {{total}} late deliveries in saved history": "Importes registrados para {{n}} de {{total}} entregas tardías del historial guardado",
- "Late · penalty {{amount}}": "Con retraso · penalización de {{amount}}"
+ "Late · penalty {{amount}}": "Con retraso · penalización de {{amount}}",
+ "Assigned teams": "Equipos asignados",
+ "Manage teams": "Gestionar equipos",
+ "Each percentage is the share of that team’s time planned for this product. Today counts members who worked on it.": "Cada porcentaje indica la parte del tiempo del equipo prevista para este producto. La actividad de hoy cuenta a quienes trabajaron en él.",
+ "No team assigned": "Sin equipo asignado",
+ "Development frozen": "Desarrollo congelado",
+ "No staffed team has time allocated to building this product.": "Ningún equipo con miembros tiene tiempo asignado al desarrollo de este producto.",
+ "All duties": "Todas las funciones",
+ "Organization · {{name}}": "Organización · {{name}}",
+ "Covers every live product": "Cubre todos los productos activos",
+ "Selected products": "Productos seleccionados",
+ "Active today · {{n}} of {{total}} members": "Actividad hoy · {{n}} de {{total}} miembros",
+ "No members": "Sin miembros",
+ "No time allocated": "Sin tiempo asignado",
+ "No activity recorded today for {{name}}.": "No hay actividad registrada hoy para {{name}}."
 }
