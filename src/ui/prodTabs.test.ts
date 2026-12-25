@@ -50,4 +50,26 @@ describe("[#128] product tabs", () => {
     expect(view("quality")).toContain("Technology");
     expect(view("rating")).toContain("Why ");
   });
+
+  it("[#255] shows the All products monthly figure alongside month-to-date receipts", () => {
+    const s = newGame(255, undefined, undefined, 2012);
+    s.savings += 2000;
+    registerNow(s, "Testco", "llc");
+    const stack = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
+    for (const [name, mrr] of [
+      ["Atlas", 1500],
+      ["Borealis", 2500],
+    ] as const) {
+      const p = createProduct(s, { name, cat: "saas", model: "sub", stack, features: ["Invoicing"] });
+      p.stage = "live";
+      p.launchDay = s.day - 100;
+      p.mrr = mrr;
+      p.users = 1000;
+    }
+    const html = renderToStaticMarkup(createElement(Products, { s, go: () => {} } as never));
+    expect(html).toContain("All products");
+    expect(html).toContain("4,000/mo");
+    expect(html).toContain("/mo");
+    expect(html).toMatch(/this month/);
+  });
 });

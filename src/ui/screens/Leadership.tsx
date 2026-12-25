@@ -258,6 +258,94 @@ export function Leadership({ s }: { s: GameState }) {
   const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id]));
   return (
     <div className="stack" style={{ gap: 14 }}>
+      {ceo && e?.strategy && (
+        <div className="card stack" style={{ gap: 8 }}>
+          <div className="row between">
+            <h3>{tr("Strategy: {{title}}", { title: e.strategy.title })}</h3>
+            <span className="small mute">
+              {tr("set by {{name}} (CEO, management skill {{v1}})", { name: ceo.name, v1: Math.round(ceoSkill(ceo)) })}
+            </span>
+          </div>
+          <p className="small">{tx(e.strategy.why)}</p>
+          <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
+            <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>
+              {tr("Judgement:")}{" "}
+              <b>{ceoSkill(ceo) >= 80 ? "sharp" : ceoSkill(ceo) >= 60 ? "solid" : ceoSkill(ceo) >= 40 ? "patchy" : "shaky"}</b>{" "}
+              {tr("· gets ≈{{v0}}% of planned steps done", { v0: Math.round(100 - (5 + 30 * (1 - ceoSkill(ceo) / 100))) })}
+            </span>
+            <span>
+              {tr("Effect on everyone's output:")} <b className="good">+{((mgmtBoost(s) - 1) * 100).toFixed(1)}%</b>{" "}
+              <span className="dim">{e.held ? tr("(strategy + an approved plan)") : tr("(half until a plan is approved)")}</span>
+            </span>
+            <label className="row" style={{ gap: 6 }}>
+              <input type="checkbox" checked={!!e.delegate} onChange={(x) => dispatch({ t: "execDelegate", v: x.target.checked })} />{" "}
+              {tr("Let {{v0}} approve and run each quarter's plan", { v0: ceo.name.split(" ")[0] })}
+            </label>
+          </div>
+        </div>
+      )}
+
+      {hasExecTeam(s) && !e?.props.length && (
+        <div className="card row between">
+          <span className="small">{tr("No meeting yet this quarter.")}</span>
+          <button className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>
+            {tr("Call the executive meeting")}
+          </button>
+        </div>
+      )}
+
+      {e && e.props.length > 0 && !e.held && (
+        <div className="card stack" style={{ gap: 10 }}>
+          <div className="row between">
+            <h3>{tr("{{q}} executive meeting", { q: e.q })}</h3>
+            <span className="small mute">
+              {tr("{{length}}/3 picked{{v1}} · focus beats doing everything", {
+                length: pick.length,
+                v1: e.strategy ? tr(' · pre-picked to fit "{{title}}"', { title: e.strategy.title }) : "",
+              })}
+            </span>
+          </div>
+          <div className="grid g2">
+            {e.props.map((o) => (
+              <OkrCard key={o.id} s={s} o={o} sel={pick.includes(o.id)} toggle={() => toggle(o.id)} />
+            ))}
+          </div>
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn primary" disabled={!pick.length} onClick={() => dispatch({ t: "execPick", ids: pick })}>
+              {tr("Approve the plan ({{length}})", { length: pick.length })}
+            </button>
+            <span className="tiny dim">
+              {tr("Execs whose goals you skip every quarter feel unheard; goals hit (≥70%) lift their morale.")}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {e?.held && (
+        <div className="card stack" style={{ gap: 10 }}>
+          <div className="row between">
+            <h3>{e.q} plan</h3>
+            <div className="row" style={{ gap: 10 }}>
+              <span className="small mute">{tr("Reviewed on the first day of next quarter · 70% is a good score")}</span>
+              <button
+                className="btn sm"
+                title={tr("Rebuild each goal's steps from today's numbers (finished steps stay ticked)")}
+                onClick={() => dispatch({ t: "execReplan" })}
+              >
+                {tr("Re-plan")}
+              </button>
+            </div>
+          </div>
+          <div className="grid g2">
+            {e.props
+              .filter((o) => e.picked.includes(o.id))
+              .map((o) => (
+                <OkrCard key={o.id} s={s} o={o} live />
+              ))}
+          </div>
+        </div>
+      )}
+
       <div className="card stack" style={{ gap: 10 }}>
         <div className="row between">
           <h3>{tr("The executive team")}</h3>
@@ -398,94 +486,6 @@ export function Leadership({ s }: { s: GameState }) {
           )}
         </span>
       </div>
-
-      {ceo && e?.strategy && (
-        <div className="card stack" style={{ gap: 8 }}>
-          <div className="row between">
-            <h3>{tr("Strategy: {{title}}", { title: e.strategy.title })}</h3>
-            <span className="small mute">
-              {tr("set by {{name}} (CEO, management skill {{v1}})", { name: ceo.name, v1: Math.round(ceoSkill(ceo)) })}
-            </span>
-          </div>
-          <p className="small">{tx(e.strategy.why)}</p>
-          <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
-            <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>
-              {tr("Judgement:")}{" "}
-              <b>{ceoSkill(ceo) >= 80 ? "sharp" : ceoSkill(ceo) >= 60 ? "solid" : ceoSkill(ceo) >= 40 ? "patchy" : "shaky"}</b>{" "}
-              {tr("· gets ≈{{v0}}% of planned steps done", { v0: Math.round(100 - (5 + 30 * (1 - ceoSkill(ceo) / 100))) })}
-            </span>
-            <span>
-              {tr("Effect on everyone's output:")} <b className="good">+{((mgmtBoost(s) - 1) * 100).toFixed(1)}%</b>{" "}
-              <span className="dim">{e.held ? tr("(strategy + an approved plan)") : tr("(half until a plan is approved)")}</span>
-            </span>
-            <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={!!e.delegate} onChange={(x) => dispatch({ t: "execDelegate", v: x.target.checked })} />{" "}
-              {tr("Let {{v0}} approve and run each quarter's plan", { v0: ceo.name.split(" ")[0] })}
-            </label>
-          </div>
-        </div>
-      )}
-
-      {hasExecTeam(s) && !e?.props.length && (
-        <div className="card row between">
-          <span className="small">{tr("No meeting yet this quarter.")}</span>
-          <button className="btn primary" onClick={() => dispatch({ t: "execMeet" })}>
-            {tr("Call the executive meeting")}
-          </button>
-        </div>
-      )}
-
-      {e && e.props.length > 0 && !e.held && (
-        <div className="card stack" style={{ gap: 10 }}>
-          <div className="row between">
-            <h3>{tr("{{q}} executive meeting", { q: e.q })}</h3>
-            <span className="small mute">
-              {tr("{{length}}/3 picked{{v1}} · focus beats doing everything", {
-                length: pick.length,
-                v1: e.strategy ? tr(' · pre-picked to fit "{{title}}"', { title: e.strategy.title }) : "",
-              })}
-            </span>
-          </div>
-          <div className="grid g2">
-            {e.props.map((o) => (
-              <OkrCard key={o.id} s={s} o={o} sel={pick.includes(o.id)} toggle={() => toggle(o.id)} />
-            ))}
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <button className="btn primary" disabled={!pick.length} onClick={() => dispatch({ t: "execPick", ids: pick })}>
-              {tr("Approve the plan ({{length}})", { length: pick.length })}
-            </button>
-            <span className="tiny dim">
-              {tr("Execs whose goals you skip every quarter feel unheard; goals hit (≥70%) lift their morale.")}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {e?.held && (
-        <div className="card stack" style={{ gap: 10 }}>
-          <div className="row between">
-            <h3>{e.q} plan</h3>
-            <div className="row" style={{ gap: 10 }}>
-              <span className="small mute">{tr("Reviewed on the first day of next quarter · 70% is a good score")}</span>
-              <button
-                className="btn sm"
-                title={tr("Rebuild each goal's steps from today's numbers (finished steps stay ticked)")}
-                onClick={() => dispatch({ t: "execReplan" })}
-              >
-                {tr("Re-plan")}
-              </button>
-            </div>
-          </div>
-          <div className="grid g2">
-            {e.props
-              .filter((o) => e.picked.includes(o.id))
-              .map((o) => (
-                <OkrCard key={o.id} s={s} o={o} live />
-              ))}
-          </div>
-        </div>
-      )}
 
       {e && e.hist.length > 0 && (
         <div className="card pad0">

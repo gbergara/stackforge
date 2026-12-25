@@ -2,16 +2,16 @@ import { Staffing } from "./Staffing";
 import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
 import { Bar, openDeep, useDeepTab } from "../kit";
-import { activityLabel } from "../../engine/activity";
 import { tr, tx } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
 import { oneOffSales, burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
-import { owedTotal, contractPct } from "../../engine/contracts";
-import { statusOf, titleOf } from "../../engine/people";
+import { displayFeed } from "../../engine/feedText";
+import { fmtOkr, measure, scoreOf } from "../../engine/exec";
+import { owedTotal } from "../../engine/contracts";
 import { stageLabel, verStr } from "../../engine/products";
 import { cuota } from "../../engine/tax";
-import { Av, Chart, Pill, Stars, Tabs, type Props } from "../kit";
+import { Chart, Pill, Tabs, type Props } from "../kit";
 import { Attention, Inbox } from "./Inbox";
 import { Office } from "../office";
 import { openPerson } from "../face";
@@ -55,7 +55,7 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 }
 
 export function Overview({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "office");
+  const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "today");
   const stalled = s.products.filter((p) => p.mig && s.day - (p.mig.moved ?? p.mig.start) >= 21).length;
   const net = mrr(s) - burn(s);
   const runway = net < 0 ? s.cash / -net : null;
@@ -65,6 +65,15 @@ export function Overview({ s, go }: Props) {
     (staff.length ? staff : s.people).reduce((a, p) => a + p.morale, 0) / Math.max(1, (staff.length ? staff : s.people).length),
   );
   const bugs = Math.round(s.products.reduce((a, p) => a + p.bugs, 0));
+  const pending = s.feed.filter((f) => f.choices?.length && !f.done);
+  const decisions = pending.slice(0, 4).map(displayFeed);
+  const e = s.exec;
+  const picked = e?.held ? e.props.filter((o) => e.picked.includes(o.id)) : [];
+  const topProducts = s.products
+    .slice()
+    .sort((a, b) => b.mrr - a.mrr || b.users - a.users)
+    .slice(0, 4);
+  const overdue = s.receivables.filter((i) => s.day > i.due);
   return (
     <div className="hqwrap">
       <div className="head slim">
@@ -72,7 +81,7 @@ export function Overview({ s, go }: Props) {
           <div className="eyebrow">
             {STAGE(s)} · {tr(LAYOUTS[s.layout].l)}
           </div>
-          <h1>{s.layout === "home" ? tr("Your home office") : s.layout === "cowork" ? tr("Your coworking desks") : tr("Headquarters")}</h1>
+          <h1>{tr("Company command")}</h1>
         </div>
         <div className="row">
           <span className="eyebrow">
@@ -81,12 +90,44 @@ export function Overview({ s, go }: Props) {
           </span>
         </div>
       </div>
+      <div className="ktiles hqkpis">
+        <Tile
+          l={tr("Cash")}
+          v={fmtK(s.cash)}
+          c="var(--acc)"
+          data={s.hist.cash}
+          sub={
+            runway != null ? (runway > 120 ? tr("10+ years of runway") : tr("{{v0}} months runway", { v0: runway.toFixed(1) })) : "covered"
+          }
+        />
+        <Tile
+          l={tr("MRR")}
+          v={fmtK(mrr(s))}
+          c="var(--good)"
+          data={s.hist.mrr}
+          sub={tr("{{length}} live", { length: s.products.filter((p) => p.stage === "live").length })}
+        />
+        <Tile
+          l={tr("Users")}
+          v={fmtN(s.products.reduce((a, p) => a + p.users, 0))}
+          c="var(--cyan)"
+          data={s.hist.users}
+          sub={tr("{{bugs}} open bugs", { bugs })}
+        />
+        <Tile
+          l={staff.length ? tr("Team morale") : tr("Your morale")}
+          v={`${morale}%`}
+          c={morale < 45 ? "var(--bad)" : "var(--violet)"}
+          data={[morale, morale]}
+          sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`}
+        />
+      </div>
       <div className="hq">
         <section className="card hqmain">
           <Tabs
             tabs={[
+              ["today", tr("Briefing")],
               ["office", tr("Office")],
-              ["today", tr("Today")],
               ["money", tr("Money")],
               ["moves", stalled ? tr("Migrations ({{n}} stalled)", { n: stalled }) : tr("Migrations")],
             ]}
@@ -98,131 +139,167 @@ export function Overview({ s, go }: Props) {
           />
           {tab === "moves" && <Staffing s={s} />}
           {tab === "office" && (
-            <>
-              <div className="hqoffice">
-                <Office onPerson={openPerson} />
-              </div>
-              <div className="ktiles">
-                <Tile
-                  l={tr("Cash")}
-                  v={fmtK(s.cash)}
-                  c="var(--acc)"
-                  data={s.hist.cash}
-                  sub={
-                    runway != null
-                      ? runway > 120
-                        ? tr("10+ years of runway")
-                        : tr("{{v0}} months runway", { v0: runway.toFixed(1) })
-                      : "covered"
-                  }
-                />
-                <Tile
-                  l={tr("MRR")}
-                  v={fmtK(mrr(s))}
-                  c="var(--good)"
-                  data={s.hist.mrr}
-                  sub={tr("{{length}} live", { length: s.products.filter((p) => p.stage === "live").length })}
-                />
-                <Tile
-                  l={tr("Users")}
-                  v={fmtN(s.products.reduce((a, p) => a + p.users, 0))}
-                  c="var(--cyan)"
-                  data={s.hist.users}
-                  sub={tr("{{bugs}} open bugs", { bugs })}
-                />
-                <Tile
-                  l={staff.length ? tr("Team morale") : tr("Your morale")}
-                  v={`${morale}%`}
-                  c={morale < 45 ? "var(--bad)" : "var(--violet)"}
-                  data={[morale, morale]}
-                  sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`}
-                />
-              </div>
-            </>
+            <div className="hqoffice">
+              <Office onPerson={openPerson} />
+            </div>
           )}
           {tab === "today" && (
-            <div className="hqscroll grid g2">
-              <div className="stack">
-                {s.people.map((p) => (
-                  <div key={p.id} className="who" style={{ alignItems: "flex-start" }}>
-                    <Av p={p} />
-                    <div style={{ flex: 1 }}>
-                      <div className="row between">
-                        <b>{p.founder ? tr("You") : p.name}</b>
-                        <span className="dim tiny">{titleOf(p)}</span>
-                      </div>
-                      {p.activities.length ? (
-                        <div className="stack" style={{ gap: 3, marginTop: 4 }}>
-                          {p.activities.slice(0, 4).map((a, i) => (
-                            <div key={i} className="row small" style={{ gap: 8 }}>
-                              <span className="num dim" style={{ width: 36 }}>
-                                {Math.round(a.share * 100)}%
-                              </span>
-                              <span className={a.target ? "" : "warn"}>{activityLabel(a)}</span>
-                            </div>
-                          ))}
+            <div className="hqscroll hqbrief">
+              <div className="grid g2">
+                <section className="card stack hqbriefcard">
+                  <div className="cardh">
+                    <h3>{tr("Strategy this quarter")}</h3>
+                    {e?.strategy && <Pill>{e.q}</Pill>}
+                  </div>
+                  {e?.strategy ? (
+                    <>
+                      <b>{tx(e.strategy.title)}</b>
+                      <p className="small mute" style={{ margin: 0 }}>
+                        {tx(e.strategy.why)}
+                      </p>
+                      {picked.length ? (
+                        <div className="stack" style={{ gap: 8 }}>
+                          {picked.map((o) => {
+                            const v = measure(s, o),
+                              sc = scoreOf(s, o);
+                            return (
+                              <div key={o.id} className="stack" style={{ gap: 3 }}>
+                                <div className="row between small">
+                                  <span>{tx(o.title)}</span>
+                                  <b className="num">{Math.round(sc * 100)}%</b>
+                                </div>
+                                <Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} />
+                                <span className="tiny mute">
+                                  {fmtOkr(o, v)} / {fmtOkr(o, o.target)}
+                                </span>
+                              </div>
+                            );
+                          })}
                         </div>
                       ) : (
-                        <div className="mute small">{statusOf(s, p)}</div>
+                        <p className="small" style={{ margin: 0 }}>
+                          {e.props.length ? tr("This quarter's plan is waiting for your approval.") : tr("No quarterly plan yet.")}
+                        </p>
                       )}
-                    </div>
+                    </>
+                  ) : (
+                    <p className="small mute" style={{ margin: 0 }}>
+                      {tr("No strategy set yet.")}
+                    </p>
+                  )}
+                  <button type="button" className="btn sm" onClick={() => openDeep("company", { company: "lead" })}>
+                    {tr("Open Leadership")}
+                  </button>
+                </section>
+                <section className="card stack hqbriefcard">
+                  <div className="cardh">
+                    <h3>{tr("Decisions waiting ({{length}})", { length: pending.length })}</h3>
                   </div>
-                ))}
-              </div>
-              <div className="stack">
-                <div className="eyebrow">{tr("Products")}</div>
-                {s.products.length ? (
-                  s.products.map((p) => (
-                    <button
-                      key={p.id}
-                      className="pitem"
-                      onClick={() => {
-                        sessionStorage.setItem("sf.prod", p.id);
-                        go("products");
-                      }}
-                    >
-                      <div className="row between">
-                        <b>
-                          {tx(p.name)} <span className="dim num small">{verStr(p)}</span>
-                        </b>
-                        <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
-                      </div>
-                      <div className="row small mute" style={{ gap: 14 }}>
-                        <span>{fmtN(p.users)} users</span>
-                        <span>
-                          {p.model === "once"
-                            ? tr("{{amount}} this month", { amount: fmtK(oneOffSales(s, p.name).total) })
-                            : tr("{{amount}}/mo", { amount: fmtK(p.mrr) })}
-                        </span>
-                        <Stars r={p.rating} />
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <button className="btn primary" onClick={() => go("products")}>
-                    {tr("Design your first product")}
-                  </button>
-                )}
-                <div className="eyebrow" style={{ marginTop: 8 }}>
-                  {tr("Client work")}
-                </div>
-                {s.contracts.length ? (
-                  s.contracts.map((c) => (
-                    <div key={c.id} className="stack" style={{ gap: 4 }}>
-                      <div className="row between small">
-                        <span>{tx(c.title)}</span>
-                        <span className="num mute">{tr("day {{v0}}/{{dl}}", { v0: s.day - c.start, dl: c.dl })}</span>
-                      </div>
-                      <div className="bar">
-                        <i style={{ width: `${contractPct(c)}%` }} />
-                      </div>
+                  {decisions.length ? (
+                    <div className="stack" style={{ gap: 8 }}>
+                      {decisions.map((f) => (
+                        <div key={f.id} className="brief-dec">
+                          <b>{tx(f.title)}</b>
+                          <div className="tiny mute">{tx(f.text)}</div>
+                        </div>
+                      ))}
                     </div>
-                  ))
-                ) : (
-                  <button className="btn" onClick={() => go("work")}>
-                    {tr("Find a gig")}
+                  ) : (
+                    <p className="small mute" style={{ margin: 0 }}>
+                      {tr("Nothing waiting for a decision.")}
+                    </p>
+                  )}
+                  <button type="button" className="btn sm" onClick={() => go("mail")}>
+                    {tr("Open Mail")}
                   </button>
-                )}
+                </section>
+              </div>
+              <div className="grid g2">
+                <section className="card stack hqbriefcard">
+                  <div className="cardh">
+                    <h3>{tr("Products")}</h3>
+                    <button type="button" className="btn sm ghost" onClick={() => go("products")}>
+                      {tr("Open products")}
+                    </button>
+                  </div>
+                  {topProducts.length ? (
+                    topProducts.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="pitem"
+                        onClick={() => {
+                          sessionStorage.setItem("sf.prod", p.id);
+                          go("products");
+                        }}
+                      >
+                        <div className="row between">
+                          <b>
+                            {tx(p.name)} <span className="dim num small">{verStr(p)}</span>
+                          </b>
+                          <Pill k={p.stage === "live" ? "good" : p.stage === "beta" ? "info" : ""}>{stageLabel(p)}</Pill>
+                        </div>
+                        <div className="row small mute" style={{ gap: 14 }}>
+                          <span>
+                            {fmtN(p.users)} {tr("users")}
+                          </span>
+                          <span>
+                            {p.model === "once"
+                              ? tr("{{amount}} this month", { amount: fmtK(oneOffSales(s, p.name).total) })
+                              : tr("{{amount}}/mo", { amount: fmtK(p.mrr) })}
+                          </span>
+                          <span>{tr("{{bugs}} open bugs", { bugs: Math.round(p.bugs) })}</span>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="small mute" style={{ margin: 0 }}>
+                      {tr("No products yet.")}
+                    </p>
+                  )}
+                </section>
+                <section className="card stack hqbriefcard">
+                  <div className="cardh">
+                    <h3>{tr("Company pulse")}</h3>
+                  </div>
+                  <div className="brief-row">
+                    <div>
+                      <span className="eyebrow">{tr("Client work")}</span>
+                      <b>
+                        {s.contracts.length ? tr("{{length}} active contracts", { length: s.contracts.length }) : tr("No active contracts")}
+                      </b>
+                      <small className={overdue.length ? "bad" : "mute"}>
+                        {overdue.length
+                          ? tr("{{length}} overdue invoice{{v1}} · {{v0}}", {
+                              length: overdue.length,
+                              v0: fmt$(overdue.reduce((a, i) => a + i.amt, 0)),
+                              v1: overdue.length === 1 ? "" : "s",
+                            })
+                          : tr("No overdue invoices")}
+                      </small>
+                    </div>
+                    <button type="button" className="btn sm" onClick={() => go("work")}>
+                      {tr("Open client work")}
+                    </button>
+                  </div>
+                  <div className="brief-row">
+                    <div>
+                      <span className="eyebrow">{tr("Team")}</span>
+                      <b>{tr("{{length}} people · morale {{v0}}%", { length: s.people.length, v0: morale })}</b>
+                      <small className="mute">
+                        {tr("{{length}} open role{{v1}} · {{candidates}} candidate{{v3}}", {
+                          length: s.jobs.length,
+                          v1: s.jobs.length === 1 ? "" : "s",
+                          candidates: s.inbound.length,
+                          v3: s.inbound.length === 1 ? "" : "s",
+                        })}
+                      </small>
+                    </div>
+                    <button type="button" className="btn sm" onClick={() => go("team")}>
+                      {tr("Open team")}
+                    </button>
+                  </div>
+                </section>
               </div>
             </div>
           )}
@@ -309,7 +386,7 @@ function FirstHour({ s }: Pick<Props, "s">) {
         {tr("Show first-hour guide")}
       </button>
     );
-  if (completed === total && !s.guide) return null;
+  if (completed === total) return null;
   return (
     <section className="stack" style={{ gap: 6 }} aria-label={tr("First-hour guide")}>
       <div className="row between">

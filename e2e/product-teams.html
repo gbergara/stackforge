@@ -36,12 +36,17 @@ game.onload = async () => {
       const products=d.querySelectorAll(".plist .pitem");
       products[0].click();
       await wait();
+      const portfolioTeamsTab=[...d.querySelectorAll("[role=tab]")].find(b=>b.textContent.trim()===(lang==="en"?"Teams":"Equipos"));
+      check(portfolioTeamsTab,"portfolio Teams tab");
+      portfolioTeamsTab.click();
+      await wait();
       const portfolio=query("[data-product-teams]");
+      check(portfolio?.querySelector("table"),"compact portfolio teams matrix");
       check(portfolio.innerText.includes("25%")&&portfolio.innerText.includes("75%"),"shares");
       check(portfolio.innerText.includes(lang==="en"?"No team assigned":"Sin equipo asignado"),"uncovered");
       check(portfolio.scrollWidth<=portfolio.clientWidth+1,"overflow");
       w.history.replaceState(w.history.state,"","#products?prod=all");
-      portfolio.querySelector(".coverage-grid .alink").click();
+      portfolio.querySelector("tbody tr .btn.ghost").click();
       await wait();
       const params=new URLSearchParams(w.location.hash.split("?")[1]);
       check(params.get("prod")===p.id&&params.get("prodtab")==="teams","portfolio link sets the product and Teams in the address");

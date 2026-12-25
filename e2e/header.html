@@ -40,6 +40,25 @@ game.onload = async () => {
           if(box.width===0&&box.height===0) continue;
           check(box.left>=0 && box.right<=width+1 && box.width>0,"clipped "+node.innerText);
         }
+        const visible=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0;};
+        const intersects=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1;
+        const blocks=[...d.querySelectorAll(".top > *")].filter(visible);
+        for(let i=0;i<blocks.length;i++) for(let j=i+1;j<blocks.length;j++){
+          check(!intersects(blocks[i].getBoundingClientRect(),blocks[j].getBoundingClientRect()),
+            "header blocks overlap "+(blocks[i].className||blocks[i].tagName)+" / "+(blocks[j].className||blocks[j].tagName));
+        }
+        const statsBox=query(".topstats").getBoundingClientRect();
+        for(const el of d.querySelectorAll(".topstats > .tstat")){
+          if(!visible(el)) continue;
+          const box=el.getBoundingClientRect();
+          check(box.left>=statsBox.left-1&&box.right<=statsBox.right+1,"stat outside stats area "+el.innerText);
+        }
+        if(width===1440){
+          const rep=[...d.querySelectorAll(".topstats > .tstat")].find(el=>/reput/i.test(el.textContent));
+          const decision=d.querySelector(".hudbtns .btn.primary");
+          check(rep&&decision,"reputation and decision button both visible");
+          check(!intersects(rep.getBoundingClientRect(),decision.getBoundingClientRect()),"Reputation overlaps decision");
+        }
       }
       query("#save-menu").click();
       await wait();

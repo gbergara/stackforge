@@ -365,6 +365,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const [selectedTab, setTab] = useDeepTab<PTab>("prodtab", "now");
   const navId = useId();
   const launch = launchAdvice(s, p);
+  const [allChanges, setAllChanges] = useState(false);
   const lam = ticketRate(p),
     wait = p.fx.backlog / Math.max(0.1, lam);
   const crew = peopleOn(s, { kind: "product", id: p.id });
@@ -744,17 +745,21 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               </button>
             </div>
             {crew.length ? (
-              <div className="stack" style={{ gap: 6 }}>
-                {crew.map(({ p: x, a }, i) => (
-                  <div key={i} className="row small" style={{ flexWrap: "nowrap" }}>
-                    <Av p={x} />
-                    <span style={{ flex: 1 }}>
-                      {x.founder ? tr("You") : x.name}
-                      <div className="dim tiny">{activityLabel(a, true)}</div>
-                    </span>
-                    <span className="num dim">{Math.round(a.share * 100)}%</span>
-                  </div>
-                ))}
+              <div className="product-people">
+                {crew.map(({ p: x, a }, i) => {
+                  const team = s.teams.find((t) => t.members.includes(x.id));
+                  return (
+                    <div key={i} className="product-person small">
+                      <Av p={x} />
+                      <span>
+                        {x.founder ? tr("You") : x.name}
+                        {team ? <span className="mute"> · {teamLabel(team)}</span> : null}
+                        <div className="dim tiny">{activityLabel(a, true)}</div>
+                      </span>
+                      <span className="num dim">{Math.round(a.share * 100)}%</span>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
               <div className="empty">{tr("No activity recorded today for {{name}}.", { name: p.name })}</div>
@@ -1029,9 +1034,12 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         <div className="grid g2">
           <History s={s} p={p} />
           <div className="card" style={{ gridColumn: "1 / -1" }}>
-            <h3>{tr("Changelog")}</h3>
+            <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+              <h3>{tr("Changelog")}</h3>
+              <span className="mute small">{tr("{{length}} shipped changes", { length: done.length })}</span>
+            </div>
             <div className="stack" style={{ gap: 4, marginTop: 8 }}>
-              {done.map((f) => (
+              {(allChanges ? done : done.slice(0, 12)).map((f) => (
                 <div key={f.id} className="row small">
                   <span className="num dim" style={{ width: 70 }}>
                     {f.ver ?? "pre-1.0"}
@@ -1041,6 +1049,16 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 </div>
               ))}
               {!done.length && <span className="mute small">{tr("Nothing shipped yet.")}</span>}
+              {done.length > 12 && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  style={{ alignSelf: "flex-start" }}
+                  onClick={() => setAllChanges(!allChanges)}
+                >
+                  {allChanges ? tr("Show fewer changes") : tr("Show all {{length}} changes", { length: done.length })}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -1251,6 +1269,7 @@ export function Products({ s, go }: Props) {
   }, []);
   const p = s.products.find((x) => x.id === sel);
   const receipts = productReceipts(s);
+  const monthly = s.products.reduce((a, x) => a + x.mrr, 0);
   if (!s.products.length || sel === "new")
     return (
       <>
@@ -1284,9 +1303,10 @@ export function Products({ s, go }: Props) {
                 <b>{tr("All products")}</b>
                 <Pill k="info">{s.products.length}</Pill>
               </div>
-              <div className="row small mute" style={{ gap: 10 }}>
+              <div className="row small mute" style={{ gap: 10, flexWrap: "wrap" }}>
                 <span>{fmtN(s.products.reduce((a, x) => a + x.users, 0))} users</span>
-                <span className="good num">{tr("{{amount}} this month", { amount: fmtK(receipts.total) })}</span>
+                <span className="good num">{fmtK(monthly)}/mo</span>
+                <span className="dim num">{tr("{{amount}} this month", { amount: fmtK(receipts.total) })}</span>
               </div>
             </button>
           )}
@@ -1792,6 +1812,7 @@ function productReceipts(s: GameState) {
 }
 function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const [range, setRange] = useState<"q" | "y" | "all">("y");
+  const [view, setView] = useState<"overview" | "teams">("overview");
   const receipts = productReceipts(s);
   const P = s.products,
     live = P.filter((x) => x.stage !== "dev");
@@ -1833,191 +1854,205 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const total = (k: "mrr" | "users") => days.map((d) => withH.reduce((a, x) => a + (at(x, d)?.[k] ?? 0), 0));
   return (
     <div className="stack" style={{ gap: 14, minWidth: 0 }}>
-      <div className="grid g4">
-        <Kpi
-          l={tr("Product revenue this month")}
-          v={fmt$(receipts.total)}
-          sub={tr("Licences {{licences}} · Sponsorships {{sponsors}}", {
-            licences: fmt$(receipts.licences),
-            sponsors: fmt$(receipts.sponsors),
-          })}
-          c="var(--good)"
-        />
-        <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
-        <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
-        <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
-      </div>
-      <ProductTeams
-        s={s}
-        products={P}
-        pick={(id) => {
-          setHashParam("prodtab", "teams");
-          pick(id);
-        }}
+      <Tabs
+        tabs={[
+          ["overview", tr("Overview")],
+          ["teams", tr("Teams")],
+        ]}
+        cur={view}
+        set={setView}
       />
-      {(P.some((x) => x.model === "once") || receipts.sponsors > 0) && (
-        <div className="card scroll">
-          <h3>{tr("One-time payments this month")}</h3>
-          <SortableTable className="table" data-receipts="">
-            <thead>
-              <tr>
-                <th>{tr("Product")}</th>
-                <th className="r">{tr("Licence sales")}</th>
-                <th className="r">{tr("Sponsorships")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipts.entries.map((e) => (
-                <tr key={e.name}>
-                  <td>{tx(e.name)}</td>
-                  <td className="r num" data-sort={e.licences}>
-                    {fmt$(e.licences)}
-                  </td>
-                  <td className="r num" data-sort={e.sponsors}>
-                    {fmt$(e.sponsors)}
-                  </td>
+      {view === "teams" ? (
+        <ProductTeams
+          s={s}
+          products={P}
+          portfolio
+          pick={(id) => {
+            setHashParam("prodtab", "teams");
+            pick(id);
+          }}
+        />
+      ) : (
+        <>
+          <div className="grid g4">
+            <Kpi
+              l={tr("Product revenue this month")}
+              v={fmt$(receipts.total)}
+              sub={tr("Licences {{licences}} · Sponsorships {{sponsors}}", {
+                licences: fmt$(receipts.licences),
+                sponsors: fmt$(receipts.sponsors),
+              })}
+              c="var(--good)"
+            />
+            <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
+            <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
+            <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
+          </div>
+          {(P.some((x) => x.model === "once") || receipts.sponsors > 0) && (
+            <div className="card scroll">
+              <h3>{tr("One-time payments this month")}</h3>
+              <SortableTable className="table" data-receipts="">
+                <thead>
+                  <tr>
+                    <th>{tr("Product")}</th>
+                    <th className="r">{tr("Licence sales")}</th>
+                    <th className="r">{tr("Sponsorships")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipts.entries.map((e) => (
+                    <tr key={e.name}>
+                      <td>{tx(e.name)}</td>
+                      <td className="r num" data-sort={e.licences}>
+                        {fmt$(e.licences)}
+                      </td>
+                      <td className="r num" data-sort={e.sponsors}>
+                        {fmt$(e.sponsors)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </SortableTable>
+            </div>
+          )}
+          <div className="card scroll">
+            <div className="cardh">
+              <h3>{tr("Recurring revenue and monthly costs")}</h3>
+              <span>{tr("MRR {{mrr}} · ARR {{arr}}", { mrr: fmt$(MRR), arr: fmtK(MRR * 12) })}</span>
+              <span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span>
+            </div>
+            <SortableTable className="table">
+              <thead>
+                <tr>
+                  <th>{tr("Product")}</th>
+                  <th className="r">{tr("Users")}</th>
+                  <th className="r">{tr("MRR")}</th>
+                  <th className="r">{tr("Share")}</th>
+                  <th className="r">{tr("Rating")}</th>
+                  <th className="r">{tr("Hosting")}</th>
+                  <th className="r">{tr("Team")}</th>
+                  <th className="r">{tr("MRR less costs")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </SortableTable>
-        </div>
-      )}
-      <div className="card scroll">
-        <div className="cardh">
-          <h3>{tr("Recurring revenue and monthly costs")}</h3>
-          <span>{tr("MRR {{mrr}} · ARR {{arr}}", { mrr: fmt$(MRR), arr: fmtK(MRR * 12) })}</span>
-          <span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span>
-        </div>
-        <SortableTable className="table">
-          <thead>
-            <tr>
-              <th>{tr("Product")}</th>
-              <th className="r">{tr("Users")}</th>
-              <th className="r">{tr("MRR")}</th>
-              <th className="r">{tr("Share")}</th>
-              <th className="r">{tr("Rating")}</th>
-              <th className="r">{tr("Hosting")}</th>
-              <th className="r">{tr("Team")}</th>
-              <th className="r">{tr("MRR less costs")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows
-              .sort((a, b) => b.rev - a.rev)
-              .map((r) => (
-                <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
+              </thead>
+              <tbody>
+                {rows
+                  .sort((a, b) => b.rev - a.rev)
+                  .map((r) => (
+                    <tr key={r.x.id} className="click" onClick={() => pick(r.x.id)}>
+                      <td>
+                        <b>{tx(r.x.name)}</b>
+                        <div className="dim tiny">
+                          {stageLabel(r.x)} · {CATS[r.x.cat].l}
+                        </div>
+                      </td>
+                      <td data-sort={r.x.users} className="r num">
+                        {fmtN(r.x.users)}
+                      </td>
+                      <td data-sort={r.rev} className="r num">
+                        {r.x.model === "once" ? "—" : fmt$(r.rev)}
+                      </td>
+                      <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}>
+                        <Bar v={MRR ? (100 * r.rev) / MRR : 0} />
+                        <span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span>
+                      </td>
+                      <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td>
+                      <td className="r num">−{fmt$(r.host)}</td>
+                      <td className="r num">−{fmt$(r.team)}</td>
+                      <td data-sort={r.net} className={"r num " + (r.net >= 0 ? "good" : "bad")}>
+                        <b>
+                          {r.net >= 0 ? "+" : "−"}
+                          {fmt$(Math.abs(r.net))}
+                        </b>
+                      </td>
+                    </tr>
+                  ))}
+                <tr data-fixed>
                   <td>
-                    <b>{tx(r.x.name)}</b>
-                    <div className="dim tiny">
-                      {stageLabel(r.x)} · {CATS[r.x.cat].l}
-                    </div>
+                    <b>{tr("Total")}</b>
                   </td>
-                  <td data-sort={r.x.users} className="r num">
-                    {fmtN(r.x.users)}
+                  <td data-sort={users} className="r num">
+                    {fmtN(users)}
                   </td>
-                  <td data-sort={r.rev} className="r num">
-                    {r.x.model === "once" ? "—" : fmt$(r.rev)}
+                  <td data-sort={MRR} className="r num">
+                    <b>{fmt$(MRR)}</b>
                   </td>
-                  <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}>
-                    <Bar v={MRR ? (100 * r.rev) / MRR : 0} />
-                    <span className="dim tiny">{MRR ? Math.round((100 * r.rev) / MRR) : 0}%</span>
-                  </td>
-                  <td className="r num">{r.x.stage === "dev" ? "—" : r.x.rating.toFixed(2)}</td>
-                  <td className="r num">−{fmt$(r.host)}</td>
-                  <td className="r num">−{fmt$(r.team)}</td>
-                  <td data-sort={r.net} className={"r num " + (r.net >= 0 ? "good" : "bad")}>
+                  <td></td>
+                  <td></td>
+                  <td className="r num">−{fmt$(hostT)}</td>
+                  <td className="r num">−{fmt$(teamT)}</td>
+                  <td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}>
                     <b>
-                      {r.net >= 0 ? "+" : "−"}
-                      {fmt$(Math.abs(r.net))}
+                      {MRR - hostT - teamT >= 0 ? "+" : "−"}
+                      {fmt$(Math.abs(MRR - hostT - teamT))}
                     </b>
                   </td>
                 </tr>
+              </tbody>
+            </SortableTable>
+            <p className="dim tiny" style={{ marginBottom: 0 }}>
+              {tr("This comparison excludes licence sales and sponsorships.")}{" "}
+              {tr(
+                "Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.",
+              )}
+            </p>
+          </div>
+          {(s.retired ?? []).length > 0 && (
+            <div className="card">
+              <h3>{tr("Past products")}</h3>
+              {s.retired!.map((r, i) => (
+                <div key={i} className="row between small">
+                  <span>{tx(r.name)}</span>
+                  <span className="mute">
+                    {tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}
+                  </span>
+                </div>
               ))}
-            <tr data-fixed>
-              <td>
-                <b>{tr("Total")}</b>
-              </td>
-              <td data-sort={users} className="r num">
-                {fmtN(users)}
-              </td>
-              <td data-sort={MRR} className="r num">
-                <b>{fmt$(MRR)}</b>
-              </td>
-              <td></td>
-              <td></td>
-              <td className="r num">−{fmt$(hostT)}</td>
-              <td className="r num">−{fmt$(teamT)}</td>
-              <td className={"r num " + (MRR - hostT - teamT >= 0 ? "good" : "bad")}>
-                <b>
-                  {MRR - hostT - teamT >= 0 ? "+" : "−"}
-                  {fmt$(Math.abs(MRR - hostT - teamT))}
-                </b>
-              </td>
-            </tr>
-          </tbody>
-        </SortableTable>
-        <p className="dim tiny" style={{ marginBottom: 0 }}>
-          {tr("This comparison excludes licence sales and sponsorships.")}{" "}
-          {tr(
-            "Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.",
+            </div>
           )}
-        </p>
-      </div>
-      {(s.retired ?? []).length > 0 && (
-        <div className="card">
-          <h3>{tr("Past products")}</h3>
-          {s.retired!.map((r, i) => (
-            <div key={i} className="row between small">
-              <span>{tx(r.name)}</span>
-              <span className="mute">
-                {tr("{{v0}}–{{v1}} · earned {{v2}}", { v0: year(s, r.from), v1: year(s, r.to), v2: fmt$(r.revenue) })}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-      {withH.length > 0 && (
-        <>
-          <div className="row between">
-            <span className="mute small">{tr("Weekly, all products. Hover a chart to see a week's numbers.")}</span>
-            <div className="seg" role="group" aria-label={tr("Time range")}>
-              {(
-                [
-                  ["q", tr("3 months")],
-                  ["y", tr("1 year")],
-                  ["all", tr("All")],
-                ] as const
-              ).map(([k, l]) => (
-                <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>
-                  {l}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="card">
-            <h3>{tr("MRR")}</h3>
-            <Chart
-              xl={xl}
-              labels={labels}
-              series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]}
-              fmt={(v) => fmtK(v)}
-            />
-          </div>
-          <div className="grid g2">
-            <div className="card">
-              <h3>{tr("Users")}</h3>
-              <Chart
-                xl={xl}
-                labels={labels}
-                series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]}
-                fmt={(v) => fmtN(v)}
-              />
-            </div>
-            <div className="card">
-              <h3>{tr("Rating")}</h3>
-              <Chart xl={xl} labels={labels} lo={1} hi={5} series={per("rating")} fmt={(v) => v.toFixed(1) + "★"} />
-            </div>
-          </div>
+          {withH.length > 0 && (
+            <>
+              <div className="row between">
+                <span className="mute small">{tr("Weekly, all products. Hover a chart to see a week's numbers.")}</span>
+                <div className="seg" role="group" aria-label={tr("Time range")}>
+                  {(
+                    [
+                      ["q", tr("3 months")],
+                      ["y", tr("1 year")],
+                      ["all", tr("All")],
+                    ] as const
+                  ).map(([k, l]) => (
+                    <button key={k} aria-pressed={range === k} onClick={() => setRange(k)}>
+                      {l}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="card">
+                <h3>{tr("MRR")}</h3>
+                <Chart
+                  xl={xl}
+                  labels={labels}
+                  series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]}
+                  fmt={(v) => fmtK(v)}
+                />
+              </div>
+              <div className="grid g2">
+                <div className="card">
+                  <h3>{tr("Users")}</h3>
+                  <Chart
+                    xl={xl}
+                    labels={labels}
+                    series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]}
+                    fmt={(v) => fmtN(v)}
+                  />
+                </div>
+                <div className="card">
+                  <h3>{tr("Rating")}</h3>
+                  <Chart xl={xl} labels={labels} lo={1} hi={5} series={per("rating")} fmt={(v) => v.toFixed(1) + "★"} />
+                </div>
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
 import { advise, confidence, playDone, playKey, playCovered, ADVICE_DAYS } from "../../engine/advice";
@@ -15,7 +16,7 @@ import { marketTier, opportunities, outlook, rivalsIn, shares, stackAdvice } fro
 import { roleOf } from "../../engine/data/people";
 import { CATS, MODELS as MODEL_L, type CategoryId } from "../../engine/data/categories";
 import { refPrice } from "../../engine/products";
-import { Chart, Pill } from "../kit";
+import { Chart, Pill, Tabs } from "../kit";
 import { Flag, Flags } from "../face";
 import { platformReach, shiftApplies } from "../../engine/platforms";
 import { yearFrac } from "../../engine/core";
@@ -77,6 +78,7 @@ function Suits({ s, p }: { s: GameState; p: Product }) {
 
 /** Product → Market: competition and why users come and go. Detail depends on who you have in marketing. */
 export function MarketView({ s, p }: { s: GameState; p: Product }) {
+  const [tab, setTab] = useState<"rivals" | "why">("rivals");
   const { tier, who } = marketTier(s),
     first = who.split(" ")[0];
   const sh = shares(s, p.cat).sort((a, b) => b.share - a.share),
@@ -85,265 +87,284 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
   const leave = w ? w.base + w.support + w.ads + w.rating + w.rivals : 0;
   const gone = (s.rivals ?? []).filter((x) => x.cat === p.cat && x.gone != null).slice(-4);
   return (
-    <div className="grid g2" style={{ alignItems: "start" }}>
-      <div className="card stack" style={{ gap: 8 }}>
-        <div className="cardh">
-          <h3>{tr("Competition · {{l}}", { l: CATS[p.cat].l })}</h3>
-          {me && (
-            <Pill k={me.share > 0.4 ? "good" : me.share < 0.15 ? "bad" : ""}>
-              {tier ? tr("{{v0}}% share", { v0: Math.round(me.share * 100) }) : rough(me.share)}
-            </Pill>
-          )}
-        </div>
-        <PlatformLine s={s} p={p} />
-        {!rivalsIn(s, p.cat).length ? (
-          <p className="mute small">{tr("No rivals yet: the market is yours.")}</p>
-        ) : (
-          <SortableTable className="table">
-            <thead>
-              <tr>
-                <th>{tr("Product")}</th>
-                <th className="r">{tr("Users")}</th>
-                {tier > 0 && (
-                  <>
-                    <th className="r">{tr("Rating")}</th>
-                    <th className="r">{tr("Price")}</th>
-                    <th className="r">{tr("Pull")}</th>
-                  </>
-                )}
-                <th className="r">{tr("Share")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sh.map((x) => {
-                const rv = (s.rivals ?? []).find((y) => y.id === x.id);
-                return (
-                  <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}>
-                    <td>
-                      {tx(x.name)}
-                      {x.mine ? tr(" (yours)") : ""}
-                      {rv?.founder && (
-                        <div className="tiny faded" title={styleWhat()[rv.founder.style]}>
-                          <Flag cc={rv.founder.cc} /> {tx(rv.founder.name)} · {styleLabels()[rv.founder.style]}
-                          {rivalOffices(s, rv).length > 1 && (
-                            <>
-                              {" · "}
-                              {tr("offices in {{n}} countries", { n: rivalOffices(s, rv).length })}{" "}
-                              <Flags list={rivalOffices(s, rv)} max={5} />
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td data-sort={tier || x.mine ? x.users : undefined} className="r num">
-                      {tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}
-                    </td>
-                    {tier > 0 && (
-                      <>
-                        <td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td>
-                        <td className="r num">×{(x.mine ? p.price / refPrice(p) : rv!.price).toFixed(2)}</td>
-                        <td className="r num">{x.a.toFixed(1)}</td>
-                      </>
-                    )}
-                    <td className="r num">{tier ? `${Math.round(x.share * 100)}%` : x.mine ? rough(x.share) : "?"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </SortableTable>
-        )}
-        {tier === 0 && (
-          <div className="row small" style={{ gap: 8, alignItems: "center" }}>
-            <span className="mute">
-              {tr("Hire a marketer to analyse the competition: exact shares, their ratings and prices, and why your users come and go.")}
-            </span>
-            <button className="btn sm" onClick={() => hireMarketing(false)}>
-              {tr("Hire a marketer")}
-            </button>
-          </div>
-        )}
-        {tier > 0 && (
-          <p className="dim tiny">
-            {tr(
-              "Share = each product's pull (rating, price against the market, brand and marketing) ÷ everyone's. Price ×1.00 is the market price. Your share sets how much of the market you can reach.",
-            )}
-          </p>
-        )}
-        {gone.length > 0 && (
-          <p className="dim tiny">
-            {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${x.fate})`).join(", ")}.
-          </p>
-        )}
-        <Suits s={s} p={p} />
-      </div>
-      <div className="card stack" style={{ gap: 8 }}>
-        <div className="cardh">
-          <h3>{tr("Why users change")}</h3>
-          <span className="mute small">{tr("per month{{v0}}", { v0: tier ? tr(" · {{first}}'s analysis", { first }) : "" })}</span>
-        </div>
-        {!w ? (
-          <p className="mute small">{tr("Numbers appear once the product is out.")}</p>
-        ) : tier === 0 ? (
-          <p className="mute small">{tr("Hire a marketer to see where new users come from and why people leave.")}</p>
-        ) : (
-          <>
-            <div className="row between small">
-              <span>{tr("New users")}</span>
-              <b className="num good">+{fmtN(w.gain)}</b>
-            </div>
-            <div className="dim tiny">
-              {tr(
-                "Market ceiling ≈ {{v0}} at your share ({{v1}}%), interest in the category {{v2}}% of normal. You have {{v3}}% of it; new users slow as it fills.",
-                {
-                  v0: fmtN(w.M),
-                  v1: Math.round(w.share * 100),
-                  v2: Math.round(w.hype * 100),
-                  v3: Math.round((p.users / Math.max(1, w.M)) * 100),
-                },
+    <div className="stack" style={{ gap: 12 }}>
+      <Tabs
+        tabs={[
+          ["rivals", tr("Competition & lawsuits")],
+          ["why", tr("Why users change")],
+        ]}
+        cur={tab}
+        set={setTab}
+      />
+      <div className="grid g2" style={{ alignItems: "start" }}>
+        {tab === "rivals" && (
+          <div className="card stack" style={{ gap: 8 }}>
+            <div className="cardh">
+              <h3>{tr("Competition · {{l}}", { l: CATS[p.cat].l })}</h3>
+              {me && (
+                <Pill k={me.share > 0.4 ? "good" : me.share < 0.15 ? "bad" : ""}>
+                  {tier ? tr("{{v0}}% share", { v0: Math.round(me.share * 100) }) : rough(me.share)}
+                </Pill>
               )}
             </div>
-            {(
-              [
-                [
-                  tr("Normal churn"),
-                  w.base,
-                  tr("{{v0}}% a month in this category, even for happy users", { v0: (CATS[p.cat].churn * 100).toFixed(0) }),
-                ],
-                [tr("Slow support"), w.support, tr("waiting customers give up")],
-                [tr("Ad load"), w.ads, tr("more ads than normal")],
-                [
-                  w.rating < 0 ? tr("Great rating (keeps people)") : tr("Low rating"),
-                  w.rating,
-                  w.rating < 0 ? tr("above 4.0, fewer leave") : tr("below 3.0, more leave"),
-                ],
-                [tr("Switching to rivals"), w.rivals, tr("better-liked rivals pull users")],
-              ] as [string, number, string][]
-            )
-              .filter(([, v]) => Math.abs(v) >= 0.5)
-              .map(([l, v, t]) => (
-                <div key={l} className="row between small" title={t}>
-                  <span className="mute">
-                    {l} <span className="dim tiny">· {t}</span>
-                  </span>
-                  <b className={"num " + (v > 0 ? "bad" : "good")}>
-                    {v > 0 ? "−" : "+"}
-                    {fmtN(Math.abs(v))}
-                  </b>
-                </div>
-              ))}
-            <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 4 }}>
-              <b>
-                {tr("Net")}{" "}
-                <span className="dim tiny" style={{ fontWeight: 400 }}>
-                  {tr("per month, averaged over the last 30 days: changes show gradually")}
-                </span>
-              </b>
-              {(() => {
-                const n = Math.round(w.gain - leave);
-                return (
-                  <b className={"num " + (n > 0 ? "good" : n < 0 ? "bad" : "")}>
-                    {n > 0 ? "+" : n < 0 ? "−" : "±"}
-                    {fmtN(Math.abs(n))}
-                  </b>
-                );
-              })()}
-            </div>
-            {(() => {
-              const A = advise(s, p);
-              return A ? (
-                <div className="stack" style={{ gap: 6 }}>
-                  <b className="small">
-                    {A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? tr("marketing lead")})`}{" "}
-                    recommends{" "}
-                    <span className="tiny dim" style={{ fontWeight: 400 }}>
-                      {tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", {
-                        v0: tr(confidence(A.skill)),
-                        v1: Math.round(A.skill),
-                      })}
-                    </span>
-                  </b>
-                  {A.items.map((a, i) => (
-                    <div key={i} className="alert tip">
-                      <div style={{ width: "100%" }}>
-                        <p style={{ margin: 0 }}>{tx(a.text)}</p>
-                        {a.plays.length > 0 && (
-                          <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                            {a.plays.map((x) => {
-                              const d = x.act ? playDone(s, p, x) : null,
-                                cov = playCovered(s, p, x);
-                              if (cov)
-                                return (
-                                  <span
-                                    key={x.l}
-                                    className="tiny good"
-                                    title={tr("Already true in your company now, so there's nothing to click")}
-                                  >
-                                    ✓ {tx(cov.text)}
-                                    {cov.go && (
-                                      <>
-                                        {" "}
-                                        ·{" "}
-                                        <button
-                                          type="button"
-                                          className="alink"
-                                          onClick={() => {
-                                            openDeep(cov.go![0], cov.go![1] ?? {});
-                                          }}
-                                        >
-                                          open
-                                        </button>
-                                      </>
-                                    )}
-                                  </span>
-                                );
-                              return d != null ? (
-                                <span
-                                  key={x.l}
-                                  className="tiny good"
-                                  title={tr("The marketing lead looks again on {{v0}}: if it's still a problem, the advice comes back", {
-                                    v0: shortDate(s, d + ADVICE_DAYS),
-                                  })}
-                                >
-                                  {tr("✓ {{v0}} · done {{v1}}, re-checked {{v2}}", {
-                                    v0: x.l.replace(/^Post an? /, "Posted a "),
-                                    v1: shortDate(s, d),
-                                    v2: shortDate(s, d + ADVICE_DAYS),
-                                  })}
-                                </span>
-                              ) : (
-                                <button
-                                  key={x.l}
-                                  className={"btn sm" + (x.act ? " primary" : "")}
-                                  onClick={() =>
-                                    x.act
-                                      ? dispatch({ t: "advicePlay", key: playKey(p, x), act: x.act })
-                                      : openDeep(x.go![0], x.go![1] ?? {})
-                                  }
-                                >
-                                  {tx(x.l)}
-                                </button>
-                              );
-                            })}
-                          </div>
+            <PlatformLine s={s} p={p} />
+            {!rivalsIn(s, p.cat).length ? (
+              <p className="mute small">{tr("No rivals yet: the market is yours.")}</p>
+            ) : (
+              <SortableTable className="table">
+                <thead>
+                  <tr>
+                    <th>{tr("Product")}</th>
+                    <th className="r">{tr("Users")}</th>
+                    {tier > 0 && (
+                      <>
+                        <th className="r">{tr("Rating")}</th>
+                        <th className="r">{tr("Price")}</th>
+                        <th className="r">{tr("Pull")}</th>
+                      </>
+                    )}
+                    <th className="r">{tr("Share")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sh.map((x) => {
+                    const rv = (s.rivals ?? []).find((y) => y.id === x.id);
+                    return (
+                      <tr key={x.id} style={x.mine ? { fontWeight: 600 } : undefined}>
+                        <td>
+                          {tx(x.name)}
+                          {x.mine ? tr(" (yours)") : ""}
+                          {rv?.founder && (
+                            <div className="tiny faded" title={styleWhat()[rv.founder.style]}>
+                              <Flag cc={rv.founder.cc} /> {tx(rv.founder.name)} · {styleLabels()[rv.founder.style]}
+                              {rivalOffices(s, rv).length > 1 && (
+                                <>
+                                  {" · "}
+                                  {tr("offices in {{n}} countries", { n: rivalOffices(s, rv).length })}{" "}
+                                  <Flags list={rivalOffices(s, rv)} max={5} />
+                                </>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td data-sort={tier || x.mine ? x.users : undefined} className="r num">
+                          {tier ? fmtN(x.users) : x.mine ? fmtN(x.users) : "?"}
+                        </td>
+                        {tier > 0 && (
+                          <>
+                            <td className="r num">{(x.mine ? p.rating || 3 : rv!.rating).toFixed(1)}</td>
+                            <td className="r num">×{(x.mine ? p.price / refPrice(p) : rv!.price).toFixed(2)}</td>
+                            <td className="r num">{x.a.toFixed(1)}</td>
+                          </>
                         )}
-                      </div>
+                        <td className="r num">{tier ? `${Math.round(x.share * 100)}%` : x.mine ? rough(x.share) : "?"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </SortableTable>
+            )}
+            {tier === 0 && (
+              <div className="row small" style={{ gap: 8, alignItems: "center" }}>
+                <span className="mute">
+                  {tr(
+                    "Hire a marketer to analyse the competition: exact shares, their ratings and prices, and why your users come and go.",
+                  )}
+                </span>
+                <button className="btn sm" onClick={() => hireMarketing(false)}>
+                  {tr("Hire a marketer")}
+                </button>
+              </div>
+            )}
+            {tier > 0 && (
+              <p className="dim tiny">
+                {tr(
+                  "Share = each product's pull (rating, price against the market, brand and marketing) ÷ everyone's. Price ×1.00 is the market price. Your share sets how much of the market you can reach.",
+                )}
+              </p>
+            )}
+            {gone.length > 0 && (
+              <p className="dim tiny">
+                {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${x.fate})`).join(", ")}.
+              </p>
+            )}
+            <Suits s={s} p={p} />
+          </div>
+        )}
+        {tab === "why" && (
+          <div className="card stack" style={{ gap: 8 }}>
+            <div className="cardh">
+              <h3>{tr("Why users change")}</h3>
+              <span className="mute small">{tr("per month{{v0}}", { v0: tier ? tr(" · {{first}}'s analysis", { first }) : "" })}</span>
+            </div>
+            {!w ? (
+              <p className="mute small">{tr("Numbers appear once the product is out.")}</p>
+            ) : tier === 0 ? (
+              <p className="mute small">{tr("Hire a marketer to see where new users come from and why people leave.")}</p>
+            ) : (
+              <>
+                <div className="row between small">
+                  <span>{tr("New users")}</span>
+                  <b className="num good">+{fmtN(w.gain)}</b>
+                </div>
+                <div className="dim tiny">
+                  {tr(
+                    "Market ceiling ≈ {{v0}} at your share ({{v1}}%), interest in the category {{v2}}% of normal. You have {{v3}}% of it; new users slow as it fills.",
+                    {
+                      v0: fmtN(w.M),
+                      v1: Math.round(w.share * 100),
+                      v2: Math.round(w.hype * 100),
+                      v3: Math.round((p.users / Math.max(1, w.M)) * 100),
+                    },
+                  )}
+                </div>
+                {(
+                  [
+                    [
+                      tr("Normal churn"),
+                      w.base,
+                      tr("{{v0}}% a month in this category, even for happy users", { v0: (CATS[p.cat].churn * 100).toFixed(0) }),
+                    ],
+                    [tr("Slow support"), w.support, tr("waiting customers give up")],
+                    [tr("Ad load"), w.ads, tr("more ads than normal")],
+                    [
+                      w.rating < 0 ? tr("Great rating (keeps people)") : tr("Low rating"),
+                      w.rating,
+                      w.rating < 0 ? tr("above 4.0, fewer leave") : tr("below 3.0, more leave"),
+                    ],
+                    [tr("Switching to rivals"), w.rivals, tr("better-liked rivals pull users")],
+                  ] as [string, number, string][]
+                )
+                  .filter(([, v]) => Math.abs(v) >= 0.5)
+                  .map(([l, v, t]) => (
+                    <div key={l} className="row between small" title={t}>
+                      <span className="mute">
+                        {l} <span className="dim tiny">· {t}</span>
+                      </span>
+                      <b className={"num " + (v > 0 ? "bad" : "good")}>
+                        {v > 0 ? "−" : "+"}
+                        {fmtN(Math.abs(v))}
+                      </b>
                     </div>
                   ))}
+                <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 4 }}>
+                  <b>
+                    {tr("Net")}{" "}
+                    <span className="dim tiny" style={{ fontWeight: 400 }}>
+                      {tr("per month, averaged over the last 30 days: changes show gradually")}
+                    </span>
+                  </b>
+                  {(() => {
+                    const n = Math.round(w.gain - leave);
+                    return (
+                      <b className={"num " + (n > 0 ? "good" : n < 0 ? "bad" : "")}>
+                        {n > 0 ? "+" : n < 0 ? "−" : "±"}
+                        {fmtN(Math.abs(n))}
+                      </b>
+                    );
+                  })()}
                 </div>
-              ) : (
-                <div className="row small" style={{ gap: 8, alignItems: "center" }}>
-                  <span className="dim tiny">
-                    {tr(
-                      "A Marketing Manager or CMO (or you, in the CMO seat) turns this into advice with actions: promote a marketer to manager (their card), or hire one.",
-                    )}
-                  </span>
-                  <button className="btn sm" onClick={() => hireMarketing()}>
-                    {tr("Hire a Marketing Manager")}
-                  </button>
-                </div>
-              );
-            })()}
-          </>
+                {(() => {
+                  const A = advise(s, p);
+                  return A ? (
+                    <div className="stack" style={{ gap: 6 }}>
+                      <b className="small">
+                        {A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? tr("marketing lead")})`}{" "}
+                        recommends{" "}
+                        <span className="tiny dim" style={{ fontWeight: 400 }}>
+                          {tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", {
+                            v0: tr(confidence(A.skill)),
+                            v1: Math.round(A.skill),
+                          })}
+                        </span>
+                      </b>
+                      {A.items.map((a, i) => (
+                        <div key={i} className="alert tip">
+                          <div style={{ width: "100%" }}>
+                            <p style={{ margin: 0 }}>{tx(a.text)}</p>
+                            {a.plays.length > 0 && (
+                              <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                                {a.plays.map((x) => {
+                                  const d = x.act ? playDone(s, p, x) : null,
+                                    cov = playCovered(s, p, x);
+                                  if (cov)
+                                    return (
+                                      <span
+                                        key={x.l}
+                                        className="tiny good"
+                                        title={tr("Already true in your company now, so there's nothing to click")}
+                                      >
+                                        ✓ {tx(cov.text)}
+                                        {cov.go && (
+                                          <>
+                                            {" "}
+                                            ·{" "}
+                                            <button
+                                              type="button"
+                                              className="alink"
+                                              onClick={() => {
+                                                openDeep(cov.go![0], cov.go![1] ?? {});
+                                              }}
+                                            >
+                                              open
+                                            </button>
+                                          </>
+                                        )}
+                                      </span>
+                                    );
+                                  return d != null ? (
+                                    <span
+                                      key={x.l}
+                                      className="tiny good"
+                                      title={tr(
+                                        "The marketing lead looks again on {{v0}}: if it's still a problem, the advice comes back",
+                                        {
+                                          v0: shortDate(s, d + ADVICE_DAYS),
+                                        },
+                                      )}
+                                    >
+                                      {tr("✓ {{v0}} · done {{v1}}, re-checked {{v2}}", {
+                                        v0: x.l.replace(/^Post an? /, "Posted a "),
+                                        v1: shortDate(s, d),
+                                        v2: shortDate(s, d + ADVICE_DAYS),
+                                      })}
+                                    </span>
+                                  ) : (
+                                    <button
+                                      key={x.l}
+                                      className={"btn sm" + (x.act ? " primary" : "")}
+                                      onClick={() =>
+                                        x.act
+                                          ? dispatch({ t: "advicePlay", key: playKey(p, x), act: x.act })
+                                          : openDeep(x.go![0], x.go![1] ?? {})
+                                      }
+                                    >
+                                      {tx(x.l)}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="row small" style={{ gap: 8, alignItems: "center" }}>
+                      <span className="dim tiny">
+                        {tr(
+                          "A Marketing Manager or CMO (or you, in the CMO seat) turns this into advice with actions: promote a marketer to manager (their card), or hire one.",
+                        )}
+                      </span>
+                      <button className="btn sm" onClick={() => hireMarketing()}>
+                        {tr("Hire a Marketing Manager")}
+                      </button>
+                    </div>
+                  );
+                })()}
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>

@@ -23,7 +23,7 @@ import { countryOf } from "../../engine/data/countries";
 import { CITIES } from "../../engine/data/offices";
 import { Flag } from "../face";
 import { titleOf } from "../../engine/people";
-import { CardModal, Chart, Kpi, Pill, Tabs, openDeep, type Props } from "../kit";
+import { Av, CardModal, Chart, Kpi, Pill, Tabs, openDeep, type Props } from "../kit";
 import { suitForTx } from "../../engine/founders";
 import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
@@ -1704,8 +1704,11 @@ export function BoardCard({ s }: { s: GameState }) {
         <Pill k={b.conf >= 60 ? "good" : b.conf >= 40 ? "warn" : "bad"}>{tr("Confidence {{v0}}/100", { v0: b.conf })}</Pill>
       </div>
       {b.seats.map((x, i) => (
-        <div key={`${tx(x.n)}-${i}`} className="row between small">
-          <span>{tx(x.n)}</span>
+        <div key={`${tx(x.n)}-${i}`} className="row between small" style={{ gap: 8 }}>
+          <span className="row" style={{ gap: 8, minWidth: 0 }}>
+            <Av p={{ name: tx(x.n), founder: false }} plain />
+            <span>{tx(x.n)}</span>
+          </span>
           <span className="mute">{x.firm ? `${K[x.k]} · ${x.firm}` : K[x.k]}</span>
         </div>
       ))}
