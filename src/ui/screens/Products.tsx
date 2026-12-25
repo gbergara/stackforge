@@ -142,7 +142,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
               <div className="row">
                 {cats.map((c) => (
                   <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
-                    {CATS[c].l}
+                    {tr(CATS[c].l)}
                     <span className="yr">{CATS[c].b2b ? "B2B" : "consumers"}</span>
                   </button>
                 ))}
@@ -237,12 +237,12 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
               <div className="row">
                 {(Object.keys(MODELS) as Model[]).map((m) => (
                   <button key={m} className="chip" aria-pressed={model === m} onClick={() => setModel(m)}>
-                    {MODELS[m].l}
+                    {tr(MODELS[m].l)}
                   </button>
                 ))}
               </div>
               <p className="mute small" style={{ marginTop: 8 }}>
-                {MODELS[model].note}
+                {tr(MODELS[model].note)}
               </p>
               <div className="grid g2" style={{ marginTop: 10 }}>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
@@ -282,7 +282,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                 <tbody>
                   {(Object.keys(MODELS) as Model[]).map((m) => (
                     <tr key={m} style={m === model ? { background: "var(--panel2)" } : undefined}>
-                      <td>{MODELS[m].l}</td>
+                      <td>{tr(MODELS[m].l)}</td>
                       <td className="r num">{m === "ads" ? tr("everyone (ads)") : `${Math.round(MODELS[m].conv * 100)}%`}</td>
                       <td className="r num">×{MODEL_HOW[m].reach}</td>
                       <td className="mute">{m === "once" ? tr("once per buyer") : tr("every month")}</td>
@@ -441,7 +441,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 {tx(p.name)} <span className="num mute small">{verStr(p)}</span>
               </h2>
               <p className="mute small">
-                {CATS[p.cat].l} · {MODELS[p.model].l} · {Object.values(p.tech).filter(Boolean).join(" · ")}
+                {tr(CATS[p.cat].l)} · {tr(MODELS[p.model].l)} · {Object.values(p.tech).filter(Boolean).join(" · ")}
               </p>
               {CATS[p.cat].b2b && <IndustryLine s={s} p={p} />}
             </div>
@@ -2014,7 +2014,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
                       <td>
                         <b>{tx(r.x.name)}</b>
                         <div className="dim tiny">
-                          {stageLabel(r.x)} · {CATS[r.x.cat].l}
+                          {stageLabel(r.x)} · {tr(CATS[r.x.cat].l)}
                         </div>
                       </td>
                       <td data-sort={r.x.users} className="r num">

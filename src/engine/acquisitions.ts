@@ -12,10 +12,9 @@ import type { GameState, JobPost, Office, Person, RoleId, Team } from "./types";
 import { severance } from "./labour";
 import { rentM2 } from "./offices";
 import { baseEntities } from "./ledger";
-import { createProduct, refPrice, COLORS } from "./products";
+import { COLORS } from "./products";
 import { genApp, makePerson } from "./hiring";
 import { equipNewHire } from "./gear";
-import { CATS, type CategoryId, type Model } from "./data/categories";
 import { rng, uid } from "./core";
 import { dateOf, feed, fmt$, year } from "./core";
 import { earn, spend } from "./ledger";
@@ -25,6 +24,7 @@ import { psMultiple, myRevenue, fmtRev } from "./ranking";
 import { clamp } from "./models";
 import { footprintAfterAcquisition } from "./footprintReview";
 import { recordMaEvent } from "./maHistory";
+import { dealItems, makeTargetProducts, productFromTarget, type TargetProduct } from "./dealProducts";
 
 export interface Deal {
   id: string;
@@ -43,6 +43,8 @@ export interface Deal {
   expires: number;
   dd?: boolean;
   firm?: string;
+  /** [#277] explicit target products with seller-claimed and verified figures */
+  items?: TargetProduct[];
 }
 export interface Sub {
   id: string;
@@ -60,6 +62,8 @@ export interface Sub {
   /** [#81] where it is based; staff kept as a share of what its revenue would carry (cuts lower it) */
   city?: string;
   lean?: number;
+  /** [#277] product records carried from the deal, preserved on merge */
+  items?: TargetProduct[];
 }
 
 const NICHE = [
@@ -152,7 +156,7 @@ export function dealsMonth(s: GameState) {
     const lo = margin - spread * (0.3 + r.next()),
       hi = margin + spread * (0.3 + r.next()); // the true margin is somewhere in the range, not always the middle
     const shown = (lo + hi) / 2; // sellers price on what they show
-    w.deals.push({
+    const deal: Deal = {
       id: `d${s.day}-${w.deals.length}-${Math.floor(r.next() * 1e6)}`,
       name: `${r.pick(A)}${r.pick(B)}`,
       cc,
@@ -167,7 +171,9 @@ export function dealsMonth(s: GameState) {
       products: 1 + Math.floor(r.next() * 3),
       price: Math.round((worth(s, rev, g, shown) * (1 + PREMIUM)) / 1000) * 1000,
       expires: s.day + 45 + Math.floor(r.next() * 60),
-    });
+    };
+    deal.items = makeTargetProducts(s, deal);
+    w.deals.push(deal);
   }
   // a large ranked firm open to offers, when you could almost afford one
   const firms = w.firms.filter((f) => f.gone == null).sort((a, b) => a.rev - b.rev);
@@ -175,7 +181,7 @@ export function dealsMonth(s: GameState) {
   if (small && s.cash > worth(s, small.rev, 0.1, 0.1) * 0.5 && !w.deals.some((d) => d.firm) && r.chance(0.3)) {
     const g = 0.1,
       margin = clamp(r.gauss(0.12, 0.08), -0.1, 0.3);
-    w.deals.push({
+    const deal: Deal = {
       id: `d${s.day}-f${small.id}`,
       name: small.name,
       cc: small.cc,
@@ -191,7 +197,9 @@ export function dealsMonth(s: GameState) {
       price: Math.round((worth(s, small.rev, g, margin) * (1 + PREMIUM)) / 1e5) * 1e5,
       expires: s.day + 60,
       firm: small.id,
-    });
+    };
+    deal.items = makeTargetProducts(s, deal);
+    w.deals.push(deal);
   }
 }
 export function dueDiligence(s: GameState, id: string): string {
@@ -228,6 +236,7 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
     g: d.g,
     earned: 0,
     city: d.city,
+    items: dealItems(s, d),
   });
   w.deals = w.deals!.filter((x) => x !== d);
   if (d.firm) {
@@ -358,19 +367,6 @@ export function trimSub(s: GameState, id: string, n: number): string {
 // new processes), so merged people start at lower morale. Large firms are run as subsidiaries: merging hundreds of
 // people at once is beyond a small company.
 export const MERGE_MAX = 60;
-const CAT_OF: [RegExp, CategoryId][] = [
-  [/game/, "game"],
-  [/app\b|parking|fitness|dating|photo/, "mobile"],
-  [/site|recipe|newsletter|job board|listing/, "website"],
-  [/point-of-sale|shop|ticketing/, "shop"],
-  [/API|translation/, "api"],
-];
-const catOf = (what: string, i: number): CategoryId => {
-  if (/large software firm/.test(what)) return (["saas", "desktop", "api", "mobile", "website"] as CategoryId[])[i % 5];
-  return CAT_OF.find(([re]) => re.test(what))?.[1] ?? "saas";
-};
-const modelOf = (c: CategoryId): Model =>
-  CATS[c].b2b ? "sub" : c === "website" || c === "community" ? "ads" : c === "game" || c === "desktop" ? "once" : "freemium";
 /** Staff mix of a typical software company (≈ half engineering). */
 const MIX: [RoleId, number][] = [
   ["backend", 0.2],
@@ -394,42 +390,19 @@ export function mergeSub(s: GameState, id: string): string {
       heads: x.heads,
       MERGE_MAX,
     });
-  const n = Math.max(1, x.products),
-    stack = s.products[0]?.stack ?? { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
-  const prodRev = (x.rev / 12) * 0.85; // most of a software firm's revenue is its products; the rest was services that end with the deal
+  const items = dealItems(s, {
+    id: x.id,
+    name: x.name,
+    what: x.what ?? "",
+    rev: x.rev,
+    heads: x.heads,
+    products: x.products,
+    g: x.g,
+    items: x.items,
+  });
   const made: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const cat = catOf(x.what ?? "", i),
-      model = modelOf(cat);
-    const p = createProduct(s, {
-      name: n === 1 ? x.name : `${x.name} ${["One", "Pro", "Go", "Cloud", "Studio", "Plus"][i % 6]}`,
-      cat,
-      model,
-      stack: {
-        ...stack,
-        client: cat === "mobile" ? (s.products.find((q) => q.cat === "mobile")?.stack.client ?? stack.client) : stack.client,
-      } as never,
-      features: CATS[cat].features.slice(0, 3),
-    });
-    for (const [k, f] of p.features.entries()) f.status = k < Math.ceil(p.features.length * 0.6) ? "done" : "todo";
-    p.tasks = null;
-    p.stage = "live";
-    p.launchDay = s.day - 365 * 2;
-    p.ver = [2, 0, 0];
-    p.price = refPrice(p);
-    const share = prodRev / n;
-    const perUser = model === "once" ? (p.price * p.conv) / 24 : p.price * p.conv;
-    p.users = Math.max(200, Math.round(share / Math.max(0.01, perUser)));
-    p.paying = p.users * p.conv;
-    p.mrr = model === "once" ? 0 : Math.round(p.paying * p.price);
-    p.rating = 3.4 + (x.margin > 0.1 ? 0.3 : 0);
-    p.ratingNow = p.rating;
-    p.votes = 200;
-    p.rsum = p.rating * 200;
-    p.bugs = Math.round(5 + p.users / 2000);
-    p.latent = Math.round(p.bugs * 1.5);
-    p.debt = 4;
-    p.acquired = s.day;
+  for (const item of items) {
+    const p = productFromTarget(s, item);
     made.push(p.id);
   }
   // the people: a typical mix, at their market pay, with the uncertainty of being acquired

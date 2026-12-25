@@ -639,7 +639,7 @@ function FirmCard({ s, x, rows, close }: { s: GameState; x: RankRow; rows: RankR
         {mg && <p className="small">{tx(mg.what)}.</p>}
         {kids.length > 0 && (
           <p className="small">
-            {tr("In your game's markets:")} {kids.map((k) => `${tx(k.name)} (${CATS[k.cat].l}, ${fmtN(k.users)} users)`).join(" · ")}
+            {tr("In your game's markets:")} {kids.map((k) => `${tx(k.name)} (${tr(CATS[k.cat].l)}, ${fmtN(k.users)} users)`).join(" · ")}
           </p>
         )}
         <div className="kpis">

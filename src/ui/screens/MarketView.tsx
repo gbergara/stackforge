@@ -100,7 +100,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
         {tab === "rivals" && (
           <div className="card stack" style={{ gap: 8 }}>
             <div className="cardh">
-              <h3>{tr("Competition · {{l}}", { l: CATS[p.cat].l })}</h3>
+              <h3>{tr("Competition · {{l}}", { l: tr(CATS[p.cat].l) })}</h3>
               {me && (
                 <Pill k={me.share > 0.4 ? "good" : me.share < 0.15 ? "bad" : ""}>
                   {tier ? tr("{{v0}}% share", { v0: Math.round(me.share * 100) }) : rough(me.share)}
@@ -408,7 +408,9 @@ export function MarketResearch({
       {tier === 2 && top && (
         <div className="alert tip">
           <div>
-            <b>{tr("{{first}} recommends: {{l}}, {{v2}}", { first, l: CATS[top.cat].l, v2: MODEL_L[top.model].l.toLowerCase() })}</b>
+            <b>
+              {tr("{{first}} recommends: {{l}}, {{v2}}", { first, l: tr(CATS[top.cat].l), v2: tr(MODEL_L[top.model].l).toLowerCase() })}
+            </b>
             <p style={{ margin: 0 }}>
               {tr(
                 "About {{v0}} potential {{v1}}, {{v2}}. {{rivals}} {{v4}}{{v5}}; a good newcomer could take ≈{{v6}}%. Launch at the market price{{v7}}. Worth ≈{{v8}}/month once it's established.",

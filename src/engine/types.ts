@@ -406,6 +406,8 @@ export interface Product {
     mkt?: number;
     sales?: number;
   }[];
+  /** [#277] acquisition changelog kept from the target product (launch, releases, pricing, incidents…) */
+  changelog?: import("./dealProducts").TargetHistoryEvent[];
 }
 
 export interface Offer {

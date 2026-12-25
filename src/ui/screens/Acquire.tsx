@@ -8,7 +8,9 @@ import { ddCost, subValue, worth, PREMIUM, MERGE_MAX, trimPlan, type Sub } from 
 import { severanceOf, titleOf } from "../../engine/people";
 import { openPerson } from "../face";
 import { fmtRev, rankAtRev, myRevenue, fmtRank } from "../../engine/ranking";
-import { Pill, openDeep } from "../kit";
+import { CardModal, Pill, openDeep } from "../kit";
+import { DealProductDetail, DealProductsList } from "../DealProducts";
+import { dealItems } from "../../engine/dealProducts";
 import { Flag } from "../face";
 import { FootprintReview } from "../FootprintReview";
 
@@ -20,6 +22,9 @@ function pc(v: number) {
 export function Acquire({ s }: { s: GameState }) {
   const deals = s.world?.deals ?? [],
     my = myRevenue(s).ttm;
+  const [dealProd, setDealProd] = useState<{ dealId: string; prodId: string } | null>(null);
+  const openDeal = dealProd ? s.world?.deals?.find((x) => x.id === dealProd.dealId) : undefined;
+  const openProd = openDeal ? dealItems(s, openDeal).find((t) => t.id === dealProd?.prodId) : undefined;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="card stack" style={{ gap: 8 }}>
@@ -159,6 +164,7 @@ export function Acquire({ s }: { s: GameState }) {
                 <div className="tiny mute">
                   {tr("With it: {{v0}} a year · world rank ≈{{v1}}", { v0: fmtRev(after), v1: fmtRank(Math.round(rankAtRev(s, after))) })}
                 </div>
+                <DealProductsList s={s} d={d} onOpen={(prodId) => setDealProd({ dealId: d.id, prodId })} />
                 <div className="row" style={{ gap: 6 }}>
                   {!d.dd && (
                     <button
@@ -200,6 +206,15 @@ export function Acquire({ s }: { s: GameState }) {
       </div>
 
       <Subsidiaries s={s} />
+      {openDeal && openProd && (
+        <CardModal
+          title={tr("{{company}} · {{product}}", { company: tx(openDeal.name), product: tx(openProd.name) })}
+          close={() => setDealProd(null)}
+          wide
+        >
+          <DealProductDetail s={s} d={openDeal} t={openProd} />
+        </CardModal>
+      )}
       <p className="tiny dim">
         {tr(
           "Worth = revenue × the software multiple of the day ({{v0}} per €1M of revenue at 20% margin, no growth). Goodwill is written off over 10 years in your P&L. Formulas: Engine → Buying companies.",

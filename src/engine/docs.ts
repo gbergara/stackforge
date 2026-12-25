@@ -962,6 +962,30 @@ export const DOCS: Doc[] = [
     live: (s) => `${s.people.filter((p) => p.role === "pm" && !(p.track === "mgr" && p.level >= 5)).length} product managers`,
   },
   {
+    id: "dealproducts",
+    grp: "Company",
+    name: "Target company products and due diligence",
+    drives: "Ranking / World → Buy companies: product list, product-detail card, seller claims vs verified numbers and merger inheritance",
+    f: "[#277] each company for sale gets explicit target product records (category available in the year, business model, stack, features, users, paying, MRR, annual revenue, growth, rating, monthly churn, bugs, debt, uptime, security, stack quality, headcount, 12-week history, changelog) from deterministic FNV hashes of the deal id and product index (no game RNG consumed)\nproduct revenue total = 85% of the deal's annual revenue (services ≈15% end with the deal); each product's share and weights come from index and hash; price = reference price × industry value × 0.78–1.28; users/paying derive from monthly revenue and model conversion; growth = deal growth ± 0.15; rating 2.1–4.95 from bugs and debt; churn = category churn × 0.65–1.55 + bugs/debt; uptime 93–99.98% from bugs/debt; security 15–98 from bugs/debt; stack quality from the chosen stack\nseller claims (shown before due diligence, unverified): users/paying +8–38%, MRR/revenue +10–45%, growth +8–35 pts, rating +0.2–0.7★, churn −20–45%, bugs −25–55%, debt −20–45%, uptime +0.1–0.8 pts, security +10–30%, stack quality +8–25%, 1–2 more features done and fewer backlog; verified truth is revealed by the existing due diligence action (1% of price, ≥ €5k, Akerlof framework)\nrisks after due diligence: churn > 1.45× category, bugs ≥ 10, debt ≥ 28%, uptime < 99.5%, security < 55%, team ≤ 2, rating < 3.3, growth < 0\nweekly history: 12 weekly points backwards from the current figures at the growth rate plus small deterministic noise; claimed history uses claimed figures; merge preserves the verified history and changelog\non merge/purchase: same names, attributes, features, stack, users/MRR/rating and weekly history become the real products; old saves/deals/subs without item records derive the same deterministic records from their counts and figures",
+    p: [
+      ["history", "12 weeks"],
+      ["product revenue", "85% of deal revenue"],
+      ["due diligence", "1% of price, ≥ €5k"],
+    ],
+    ref: "Akerlof, G. A. (1970). The market for lemons: quality uncertainty and the market mechanism. QJE 84(3). Raiffa, H. (1968). Decision Analysis: due diligence as information value. Product category, business model and stack models: engine docs Products / Category market / Tech stack. Deterministic variation: FNV-1a hash (Fowler, Noll, Vo).",
+    links: [
+      ["Market for lemons", "https://en.wikipedia.org/wiki/The_Market_for_Lemons"],
+      ["Due diligence", "https://en.wikipedia.org/wiki/Due_diligence"],
+      ["Fowler–Noll–Vo hash", "https://en.wikipedia.org/wiki/Fowler%E2%80%93Noll%E2%80%93Vo_hash_function"],
+    ],
+    live: (s) => {
+      const ds = s.world?.deals ?? [];
+      return ds.length
+        ? `${ds.length} for sale · ${ds.reduce((a, d) => a + (d.items?.length ?? d.products), 0)} target products`
+        : "no deals on the market";
+    },
+  },
+  {
     id: "industry",
     grp: "Products",
     name: "Industries a business product is built for",
@@ -2146,7 +2170,7 @@ export const DOCS: Doc[] = [
     grp: "Company",
     name: "Buying companies",
     drives: "Ranking → Buy companies: prices, due diligence, subsidiaries' results",
-    f: "for sale: 4–5 companies a month, revenue ≈ yours × lognormal(median 0.4, σ 0.9); margin ~ N(8%, 14%), growth ~ N(10%, 18%)\nworth = revenue × EV/Sales(era) × clamp(1 + 2.5·growth, 0.5, 3) × clamp(0.6 + 2·margin, 0.3, 1.4)\nprice = worth (at the reported margin) × 1.3 (control premium)\nreported margin: a range around the truth, not centred; due diligence (1% of price, ≥ €5k) reveals it\neach month: revenue/12 in, revenue/12 × (1 − margin) out; first year −6 pts margin and −3% growth (integration)\ngrowth g ← 0.92·g + 0.08·8% + N(0, 3%); revenue × e^(g/12 + N(0, 3%))\nselling: 90% of worth; goodwill amortised over 10 years\n[M118] merge in (up to 60 people): the firm's products go live with ≈85% of its revenue as product revenue (services end with the deal), its people join in a team of their own at market pay, morale 62, and leave twice as often for two years (Ranft & Lord 2000; Kapoor & Lim 2007)\n[#81] merged people keep their years of service (transfer of undertaking, EU Directive 2001/23/EC; Spain ET art. 44): no probation, severance by the law where they work; you review who stays\n[#81] its office becomes yours: leased, ≈10 m² per desk (BCO occupier density 2018), 1–4 years of lease left; leaving earlier costs 3 months' rent; the bought firm is your local entity\n[#81] cutting a subsidiary's staff: kept share k; revenue × k^0.75 (Cobb-Douglas, labour elasticity 0.75); costs = staff part (70%) × k + the rest × the revenue change; severance per person at the firm's average pay and 3 years' tenure",
+    f: "for sale: 4–5 companies a month, revenue ≈ yours × lognormal(median 0.4, σ 0.9); margin ~ N(8%, 14%), growth ~ N(10%, 18%)\nworth = revenue × EV/Sales(era) × clamp(1 + 2.5·growth, 0.5, 3) × clamp(0.6 + 2·margin, 0.3, 1.4)\nprice = worth (at the reported margin) × 1.3 (control premium)\nreported margin: a range around the truth, not centred; due diligence (1% of price, ≥ €5k) reveals it\neach month: revenue/12 in, revenue/12 × (1 − margin) out; first year −6 pts margin and −3% growth (integration)\ngrowth g ← 0.92·g + 0.08·8% + N(0, 3%); revenue × e^(g/12 + N(0, 3%))\nselling: 90% of worth; goodwill amortised over 10 years\n[M118] merge in (up to 60 people): the firm's products go live with ≈85% of its revenue as product revenue (services end with the deal), its people join in a team of their own at market pay, morale 62, and leave twice as often for two years (Ranft & Lord 2000; Kapoor & Lim 2007); [#277] the product records inspected in due diligence become the real products (names, category, model, stack, users, MRR, rating, bugs, debt, features, weekly history and changelog preserved)\n[#81] merged people keep their years of service (transfer of undertaking, EU Directive 2001/23/EC; Spain ET art. 44): no probation, severance by the law where they work; you review who stays\n[#81] its office becomes yours: leased, ≈10 m² per desk (BCO occupier density 2018), 1–4 years of lease left; leaving earlier costs 3 months' rent; the bought firm is your local entity\n[#81] cutting a subsidiary's staff: kept share k; revenue × k^0.75 (Cobb-Douglas, labour elasticity 0.75); costs = staff part (70%) × k + the rest × the revenue change; severance per person at the firm's average pay and 3 years' tenure",
     ref: "Akerlof, G. (1970). The market for lemons. QJE 84. Christensen, C., Alton, R., Rising, C., Waldeck, A. (2011). The new M&A playbook. HBR. Damodaran, A. (2005). The value of control. Mergerstat control premium studies. Spain: Real Decreto 602/2016 (goodwill amortised over 10 years).",
     p: [],
     links: [
