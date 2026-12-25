@@ -1,0 +1,51 @@
+<!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs sponsorships.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#products" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    const p=state.products[0];
+    p.cat="website";
+    p.model="once";
+    p.mrr=0;
+    p.deals=3;
+    p.sponsorships=[{day:state.day-1,amount:1234},{day:state.day,amount:3456}];
+    state.books.rev={["Sponsorships|"+p.name]:3456,["Licence sales|"+p.name]:234};
+    for(const lang of ["en","es"]) for(const width of [1440,390]){
+      context=lang+" "+width;
+      game.width=width;
+      sf.lang(lang);
+      sf.load(JSON.stringify(state));
+      await wait(300);
+      const products=d.querySelectorAll(".plist .pitem");
+      products[0].click();
+      await wait();
+      const row=query("[data-receipts] tbody tr");
+      check(row?.querySelector('[data-sort="3456"]') && row.querySelector('[data-sort="234"]'),"month to date");
+      products[1].click();
+      await wait();
+      for(const value of ["sales","history"]){
+        const select=query(".product-nav select");
+        if(width===390){
+          select.value=value;
+          select.dispatchEvent(new w.Event("change",{bubbles:true}));
+        }else d.querySelectorAll(".product-nav [role=tab]")[value==="sales"?7:8].click();
+        await wait();
+        const panel=query("[data-sponsors]");
+        check(panel?.querySelectorAll("tbody tr").length===2 && panel.querySelector(".warn"),"partial records");
+        check(panel.querySelector("tbody tr td:last-child").dataset.sort==="3456","newest payment first");
+        check(panel.innerText.includes(lang==="es"?"vencimiento":"expiry"),"payment terms");
+      }
+    }
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>

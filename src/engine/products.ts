@@ -115,6 +115,7 @@ export function createProduct(
     bugsFixed: 0,
     lastNews: -99,
     deals: 0,
+    sponsorships: [],
     bonusMrr: 0,
     hist: [],
   };
@@ -523,6 +524,7 @@ export function productDay(s: GameState, p: Product) {
         );
       } else {
         const v = Math.round(r.lognormal(1500, 0.5) * (1 + p.users / 50000));
+        (p.sponsorships ??= []).push({ day: s.day, amount: v });
         earn(s, "Sponsorships|" + p.name, v, "Sponsorship deal");
         feed(s, "good", feedMsg("Sales sold a sponsorship on {{name}}", { name: p.name }), feedMsg("A one-off {{v0}}.", { v0: fmt$(v) }));
       }

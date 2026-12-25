@@ -270,6 +270,17 @@ export function upgrade(raw: unknown): GameState {
   s.today = s.today || { bizdev: 0, brand: 0, jobShare: 0 };
   s.hist = s.hist || { cash: [], mrr: [], users: [] };
   for (const p of s.products) {
+    // #173. Older saves only have the rolling transaction log. Skip ambiguous names.
+    if (!p.sponsorships) {
+      const unique = !s.products.some((other) => other !== p && other.name === p.name);
+      p.sponsorships =
+        unique && p.deals
+          ? (s.ledger ?? [])
+              .filter((t) => t.cat === "Sponsorships|" + p.name && t.day >= p.created && t.amt > 0)
+              .slice(-p.deals)
+              .map((t) => ({ day: t.day, amount: t.amt }))
+          : [];
+    }
     p.lastNews ??= -99;
     p.fx ??= { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 };
     p.rsum ??= p.rating * p.votes;

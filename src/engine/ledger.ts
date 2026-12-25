@@ -17,6 +17,13 @@ import { cityById, HOME_CITY } from "./data/offices";
 import { officesMonthly, subletIncome } from "./offices";
 import { eorMonthly, entitiesMonthly } from "./employment";
 
+/** One-off receipts in the open books, grouped by the same product names as Finance. */
+export function oneOffSales(s: GameState, name: string) {
+  const licences = s.books.rev["Licence sales|" + name] ?? 0,
+    sponsors = s.books.rev["Sponsorships|" + name] ?? 0;
+  return { licences, sponsors, total: licences + sponsors };
+}
+
 export const newBooks = (): Books => ({ rev: {}, exp: {}, capex: 0, fin: 0, days: 0 });
 export const sumO = (o: Record<string, number>) => Object.values(o).reduce((a, v) => a + v, 0);
 

@@ -5,7 +5,7 @@ import { Bar, openDeep, useDeepTab } from "../kit";
 import { activityLabel } from "../../engine/activity";
 import { tr, tx } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
-import { burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
+import { oneOffSales, burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
 import { owedTotal, contractPct } from "../../engine/contracts";
 import { statusOf, titleOf } from "../../engine/people";
@@ -189,7 +189,11 @@ export function Overview({ s, go }: Props) {
                       </div>
                       <div className="row small mute" style={{ gap: 14 }}>
                         <span>{fmtN(p.users)} users</span>
-                        <span>{fmtK(p.mrr)}/mo</span>
+                        <span>
+                          {p.model === "once"
+                            ? tr("{{amount}} this month", { amount: fmtK(oneOffSales(s, p.name).total) })
+                            : tr("{{amount}}/mo", { amount: fmtK(p.mrr) })}
+                        </span>
                         <Stars r={p.rating} />
                       </div>
                     </button>

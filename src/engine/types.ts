@@ -386,6 +386,7 @@ export interface Product {
   bugsFixed: number;
   lastNews: number;
   deals: number;
+  sponsorships?: { day: number; amount: number }[];
   bonusMrr: number;
   hist: {
     d: number;

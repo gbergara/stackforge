@@ -38,7 +38,7 @@ import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useState } from "react";
 import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { dateOf } from "../../engine/core";
-import { employerSS } from "../../engine/ledger";
+import { oneOffSales, employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
 import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, ratingParts, stackOpt } from "../../engine/products";
@@ -481,7 +481,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
             }
           />
           {p.model === "once" ? (
-            <Kpi l={tr("Revenue")} v={fmtK(p.revenue)} sub={tr("licences sold so far")} />
+            <Kpi l={tr("Licence sales")} v={fmtK(p.revenue)} sub={tr("Since launch")} />
           ) : (
             (() => {
               const old = p.hist.length >= 5 ? p.hist[p.hist.length - 5].mrr : null,
@@ -814,6 +814,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
           </p>
         </div>
       )}
+      {(tab === "sales" || tab === "history") && !CATS[p.cat].b2b && <Sponsorships s={s} p={p} />}
       {tab === "market" && <MarketView s={s} p={p} />}
       {(tab === "market" || tab === "sales") && (
         <div className="grid g2">
@@ -1086,6 +1087,57 @@ export function HostPicker({
     </div>
   );
 }
+function Sponsorships({ s, p }: { s: GameState; p: Product }) {
+  const payments = p.sponsorships ?? [];
+  return (
+    <section className="card stack" data-sponsors="">
+      <h3>{tr("Sponsorships")}</h3>
+      <span className="mute small">
+        {tr("Each sponsorship pays once on the date shown. There is no expiry date or recurring payment.")}
+      </span>
+      {!p.deals && tr("No sponsorships sold yet.")}
+      {payments.length < p.deals && (
+        <span className="warn">
+          {tr("This save has payment details for {{n}} of {{total}} sponsorships.", { n: payments.length, total: p.deals })}
+        </span>
+      )}
+      {payments.length > 0 && (
+        <div className="scroll" style={{ maxHeight: 280 }}>
+          <SortableTable className="table" aria-label={tr("Sponsorships")}>
+            <thead>
+              <tr>
+                <th>{tr("Payment date")}</th>
+                <th className="r">{tr("One-time payment")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {payments
+                .slice()
+                .reverse()
+                .map((v) => (
+                  <tr key={v.day}>
+                    <td data-sort={v.day}>{tr("{{date}} {{year}}", { date: shortDate(s, v.day), year: year(s, v.day) })}</td>
+                    <td className="r num" data-sort={v.amount}>
+                      {fmt$(v.amount)}
+                    </td>
+                  </tr>
+                ))}
+            </tbody>
+            <tfoot>
+              <tr>
+                <td>{tr("Recorded payments")}</td>
+                <td className="r num">
+                  <b>{fmt$(payments.reduce((sum, v) => sum + v.amount, 0))}</b>
+                </td>
+              </tr>
+            </tfoot>
+          </SortableTable>
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function Products({ s, go }: Props) {
   const [sel, setSel0] = useState<string>(() => sessionStorage.getItem("sf.prod") || hashParam("prod") || s.products[0]?.id || "new");
   const setSel = (v: string) => {
@@ -1098,6 +1150,7 @@ export function Products({ s, go }: Props) {
     if (sel !== "new") setHashParam("prod", sel);
   }, []);
   const p = s.products.find((x) => x.id === sel);
+  const receipts = productReceipts(s);
   if (!s.products.length || sel === "new")
     return (
       <>
@@ -1133,7 +1186,7 @@ export function Products({ s, go }: Props) {
               </div>
               <div className="row small mute" style={{ gap: 10 }}>
                 <span>{fmtN(s.products.reduce((a, x) => a + x.users, 0))} users</span>
-                <span className="good num">{fmtK(s.products.reduce((a, x) => a + x.mrr, 0))}/mo</span>
+                <span className="good num">{tr("{{amount}} this month", { amount: fmtK(receipts.total) })}</span>
               </div>
             </button>
           )}
@@ -1145,6 +1198,9 @@ export function Products({ s, go }: Props) {
               </div>
               <div className="row small mute" style={{ gap: 10 }}>
                 <span>{fmtN(x.users)} users</span>
+                {x.model === "once" && x.stage === "live" && (
+                  <span className="good num">{tr("{{amount}} this month", { amount: fmtK(oneOffSales(s, x.name).total) })}</span>
+                )}
                 {x.model !== "once" && x.mrr > 0 && <span className="good num">{fmtK(x.mrr)}/mo</span>}
                 <Stars r={x.rating} />
               </div>
@@ -1623,12 +1679,24 @@ function teamCostOf(s: GameState, pid: string) {
   return c;
 }
 /** All products together: totals, a breakdown per product and combined charts. */
+function productReceipts(s: GameState) {
+  const names = [...new Set(s.products.map((p) => p.name))];
+  const entries = names.map((name) => ({ name, ...oneOffSales(s, name) }));
+  const licences = entries.reduce((a, e) => a + e.licences, 0),
+    sponsors = entries.reduce((a, e) => a + e.sponsors, 0);
+  const total = names.reduce(
+    (a, name) => a + (s.books.rev["Subscriptions|" + name] ?? 0) + (s.books.rev["Advertising|" + name] ?? 0),
+    licences + sponsors,
+  );
+  return { entries, licences, sponsors, total };
+}
 function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const [range, setRange] = useState<"q" | "y" | "all">("y");
+  const receipts = productReceipts(s);
   const P = s.products,
     live = P.filter((x) => x.stage !== "dev");
   const users = P.reduce((a, x) => a + x.users, 0),
-    paying = P.reduce((a, x) => a + (x.model === "once" ? 0 : x.paying), 0),
+    paying = P.reduce((a, x) => a + x.paying, 0),
     MRR = P.reduce((a, x) => a + x.mrr, 0);
   const rating = users
     ? live.reduce((a, x) => a + x.rating * x.users, 0) /
@@ -1642,7 +1710,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const rows = P.map((x) => {
     const host = hostingOf(x, s),
       team = teamCostOf(s, x.id),
-      rev = x.model === "once" ? (x.hist.length > 4 ? 0 : 0) : x.mrr;
+      rev = x.mrr;
     return { x, host, team, rev, net: rev - host - team };
   });
   const hostT = rows.reduce((a, r) => a + r.host, 0),
@@ -1666,14 +1734,50 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   return (
     <div className="stack" style={{ gap: 14, minWidth: 0 }}>
       <div className="grid g4">
-        <Kpi l={tr("MRR")} v={fmt$(MRR)} sub={tr("ARR {{v0}}", { v0: fmtK(MRR * 12) })} c="var(--good)" />
+        <Kpi
+          l={tr("Product revenue this month")}
+          v={fmt$(receipts.total)}
+          sub={tr("Licences {{licences}} · Sponsorships {{sponsors}}", {
+            licences: fmt$(receipts.licences),
+            sponsors: fmt$(receipts.sponsors),
+          })}
+          c="var(--good)"
+        />
         <Kpi l={tr("Users")} v={fmtN(users)} sub={tr("{{v0}} paying", { v0: fmtN(paying) })} />
         <Kpi l={tr("Rating")} v={rating ? rating.toFixed(2) : "—"} sub={tr("weighted by users")} />
         <Kpi l={tr("Support")} v={`${tickets.toFixed(1)}/day`} sub={tr("{{v0}} open bugs", { v0: fmtN(bugs) })} />
       </div>
-      <div className="card">
+      {(P.some((x) => x.model === "once") || receipts.sponsors > 0) && (
+        <div className="card scroll">
+          <h3>{tr("One-time payments this month")}</h3>
+          <SortableTable className="table" data-receipts="">
+            <thead>
+              <tr>
+                <th>{tr("Product")}</th>
+                <th className="r">{tr("Licence sales")}</th>
+                <th className="r">{tr("Sponsorships")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {receipts.entries.map((e) => (
+                <tr key={e.name}>
+                  <td>{tx(e.name)}</td>
+                  <td className="r num" data-sort={e.licences}>
+                    {fmt$(e.licences)}
+                  </td>
+                  <td className="r num" data-sort={e.sponsors}>
+                    {fmt$(e.sponsors)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </SortableTable>
+        </div>
+      )}
+      <div className="card scroll">
         <div className="cardh">
-          <h3>{tr("Each product, per month")}</h3>
+          <h3>{tr("Recurring revenue and monthly costs")}</h3>
+          <span>{tr("MRR {{mrr}} · ARR {{arr}}", { mrr: fmt$(MRR), arr: fmtK(MRR * 12) })}</span>
           <span className="mute small">{tr("Team cost = each team's salaries split by the time it gives the product")}</span>
         </div>
         <SortableTable className="table">
@@ -1686,7 +1790,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
               <th className="r">{tr("Rating")}</th>
               <th className="r">{tr("Hosting")}</th>
               <th className="r">{tr("Team")}</th>
-              <th className="r">{tr("Profit")}</th>
+              <th className="r">{tr("MRR less costs")}</th>
             </tr>
           </thead>
           <tbody>
@@ -1704,7 +1808,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
                     {fmtN(r.x.users)}
                   </td>
                   <td data-sort={r.rev} className="r num">
-                    {r.x.model === "once" ? "licences" : fmt$(r.rev)}
+                    {r.x.model === "once" ? "—" : fmt$(r.rev)}
                   </td>
                   <td data-sort={r.rev} className="r" style={{ minWidth: 90 }}>
                     <Bar v={MRR ? (100 * r.rev) / MRR : 0} />
@@ -1718,7 +1822,6 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
                       {r.net >= 0 ? "+" : "−"}
                       {fmt$(Math.abs(r.net))}
                     </b>
-                    {r.net < 0 && r.x.stage === "live" && <div className="tiny">{tr("losing money")}</div>}
                   </td>
                 </tr>
               ))}
@@ -1746,6 +1849,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
           </tbody>
         </SortableTable>
         <p className="dim tiny" style={{ marginBottom: 0 }}>
+          {tr("This comparison excludes licence sales and sponsorships.")}{" "}
           {tr(
             "Rent, perks and people not on a product (client work, new business) aren't included. Click a product to open it; from its page you can sell it or shut it down.",
           )}
