@@ -1,4 +1,5 @@
 // [#280] The relocation review is visible in Leadership and Finance, translated, and linked from its mail.
+import { FEATURES } from "../engine/features";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -99,6 +100,9 @@ function ready() {
 }
 
 afterEach(() => setLang("en"));
+
+FEATURES.cfoRelocationAdvice = true;
+FEATURES.cfoFootprintReview = true;
 
 describe("[#280] relocation review UI", () => {
   it("shows the advisor, candidate, costs, risks and actions in the card", () => {

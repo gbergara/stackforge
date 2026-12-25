@@ -1,4 +1,5 @@
 // [#280] Periodic C-level relocation review: ranking, costs, consent flow, cooldowns and advisor skill.
+import { FEATURES } from "./features";
 import { describe, expect, it } from "vitest";
 import { act, newGame, tick, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -86,6 +87,9 @@ function cfo(s: GameState, skill: number) {
     salary: 5000,
   });
 }
+
+FEATURES.cfoRelocationAdvice = true;
+FEATURES.cfoFootprintReview = true;
 
 describe("[#280] C-level relocation review", () => {
   it("ranks high salaries in cheaper countries with real savings, costs, payback and risk", () => {

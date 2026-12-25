@@ -26,6 +26,7 @@ import { needsMove } from "./relocation";
 import { homeCity } from "./homes";
 import { permitFor } from "./permits";
 import { recordMaEvent } from "./maHistory";
+import { FEATURES } from "./features";
 import { relocationCandidates, type RelocCandidate, type RelocConfidence, type RelocFlag, type RelocRisk } from "./relocationReview";
 
 export const FOOTPRINT_REVIEW_DAYS = 182;
@@ -112,6 +113,7 @@ export function financeAdvisor(s: GameState): { p: Person; seat: string; skill: 
 
 /** Called when an acquisition adds an office: opens an integration review immediately when a finance advisor exists. */
 export function footprintAfterAcquisition(s: GameState, officeId?: string, targetName?: string) {
+  if (!FEATURES.cfoFootprintReview) return;
   const st = (s.footprintReview ??= {});
   st.afterAcq = s.day;
   st.acquired = officeId;
@@ -122,6 +124,7 @@ export function footprintAfterAcquisition(s: GameState, officeId?: string, targe
 
 /** Build the current footprint/integration review from real numbers; null if hidden, dismissed or no finance advisor. */
 export function footprintReview(s: GameState): FootprintReview | null {
+  if (!FEATURES.cfoFootprintReview) return null;
   const st = s.footprintReview;
   if (!st || st.last == null) return null;
   if (st.hiddenUntil != null && s.day < st.hiddenUntil) return null;
@@ -483,7 +486,7 @@ export function footprintReview(s: GameState): FootprintReview | null {
 
 /** After an acquisition, or every ~six months: the CFO/Finance team reviews the footprint and sends one mail. */
 export function footprintReviewTick(s: GameState) {
-  if (!s.company) return;
+  if (!FEATURES.cfoFootprintReview || !s.company) return;
   const st = (s.footprintReview ??= {});
   const pending = st.afterAcq != null;
   if (!pending) {
@@ -636,7 +639,7 @@ export function recordFootprintOutcome(s: GameState, o: FootprintOption, status:
 
 /** Dismiss one option or hide the footprint review for six months. */
 export function footprintReviewAction(s: GameState, op: "skip" | "dismiss", key?: string): string {
-  if (!s.company) return "";
+  if (!FEATURES.cfoFootprintReview || !s.company) return "";
   const st = (s.footprintReview ??= {});
   if (op === "skip") {
     st.hiddenUntil = s.day + FOOTPRINT_SKIP_DAYS;

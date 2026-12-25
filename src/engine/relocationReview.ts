@@ -19,6 +19,7 @@ import { deskNeed, officeCap, desksUsed, officeMonthly, roomIn } from "./offices
 import { fairOffer, homeTie, livesIn, needsMove, relocCost, relocP, roots } from "./relocation";
 import { moveNeed, permitFor } from "./permits";
 import { engOf, hasEntity } from "./ledger";
+import { FEATURES } from "./features";
 
 export const RELOC_REVIEW_DAYS = 91;
 export const RELOC_REVIEW_SKIP_DAYS = 182;
@@ -130,6 +131,7 @@ export function relocAdvisor(s: GameState): { p: Person; seatKey: "finance" | "c
 
 /** All worthwhile cross-border moves from a C-level's view, before choosing the top few and applying desk capacity. */
 export function relocationCandidates(s: GameState, skill: number, advisorId: string): RelocCandidate[] {
+  if (!FEATURES.cfoRelocationAdvice) return [];
   const dismissed = s.relocReview?.dismissed ?? {},
     raw: RelocCandidate[] = [];
   for (const p of s.people) {
@@ -239,6 +241,7 @@ export function relocationCandidates(s: GameState, skill: number, advisorId: str
 
 /** The current relocation review, from the company's numbers today. Null until the first review or while hidden. */
 export function relocationReview(s: GameState): RelocReview | null {
+  if (!FEATURES.cfoRelocationAdvice) return null;
   const st = s.relocReview;
   if (!st || st.last == null) return null;
   if (st.hiddenUntil != null && s.day < st.hiddenUntil) return null;
@@ -281,6 +284,7 @@ export function relocationReview(s: GameState): RelocReview | null {
 
 /** Quarterly: a C-level reviews relocations and, if there is a worthwhile move, sends one mail (not a daily nag). */
 export function relocReviewTick(s: GameState) {
+  if (!FEATURES.cfoRelocationAdvice) return;
   if (!s.company) return;
   const st = (s.relocReview ??= {});
   if (st.hiddenUntil != null && s.day < st.hiddenUntil) return;
@@ -316,7 +320,7 @@ export function relocReviewTick(s: GameState) {
 
 /** Dismiss a single suggestion or hide the whole review for six months. */
 export function relocReviewAction(s: GameState, op: "skip" | "dismiss", id?: string, office?: string): string {
-  if (!s.company) return "";
+  if (!FEATURES.cfoRelocationAdvice || !s.company) return "";
   const st = (s.relocReview ??= {});
   if (op === "skip") {
     st.hiddenUntil = s.day + RELOC_REVIEW_SKIP_DAYS;

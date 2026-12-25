@@ -1,4 +1,5 @@
 // [#279] CFO/Finance integration and footprint review: real numbers, options, consent, cooldowns and M&A history.
+import { FEATURES } from "./features";
 import { describe, expect, it } from "vitest";
 import { act, newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -95,6 +96,9 @@ function cfo(s: GameState, skill = 100) {
 function lastFootprint(s: GameState) {
   return (s.maHistory ?? []).filter((e) => e.kind === "footprint").at(-1);
 }
+
+FEATURES.cfoRelocationAdvice = true;
+FEATURES.cfoFootprintReview = true;
 
 describe("[#279] CFO footprint and integration review", () => {
   it("runs an integration review immediately after a merger, with the acquired office as focus and history recorded", () => {

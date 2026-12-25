@@ -1,4 +1,5 @@
 // [#279] The CFO/Finance footprint and integration review is visible in Finance, Acquisitions and Subsidiaries, translated.
+import { FEATURES } from "../engine/features";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -93,6 +94,9 @@ function ready() {
   return s;
 }
 afterEach(() => setLang("en"));
+
+FEATURES.cfoRelocationAdvice = true;
+FEATURES.cfoFootprintReview = true;
 
 describe("[#279] footprint review UI", () => {
   it("shows advisor, variants, options, actions, history and links in Finance/Acquire/Subsidiaries", () => {
