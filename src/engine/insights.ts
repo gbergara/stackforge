@@ -17,7 +17,8 @@ import { pcMult, pcSpeed } from "./gear";
 import type { GameState } from "./types";
 import { CATS } from "./data/categories";
 import { roleOf } from "./data/people";
-import { dateOf, fmt$, founder } from "./core";
+import { dateOf, fmt$, founder, teamOf } from "./core";
+import { teamLabel } from "./teamNames";
 import { jobHolidays } from "./vacation";
 import { burn, mrr } from "./ledger";
 import { ticketRate } from "./products";
@@ -364,13 +365,48 @@ export function insights(s: GameState): Insight[] {
       go: "team",
     });
   const idle = s.people.filter((p) => !p.founder && p.hours > 0 && p.activities.every((a) => !a.target));
-  if (idle.length)
+  // [#223] someone on a team whose work has no open task for them is waiting, not without a team: say which
+  const waits = (p: (typeof idle)[number]) => p.activities.some((a) => a.detail?.kind === "waiting");
+  const waiting = idle.filter(waits),
+    loose = idle.filter((p) => !waits(p));
+  const names = (ps: typeof idle) => ps.map((p) => p.name.split(" ")[0]).join(", ");
+  if (waiting.length) {
+    const busy = waiting.every((p) => p.activities.some((a) => a.detail?.kind === "waiting" && a.detail.busy)),
+      teams = [
+        ...new Set(
+          waiting
+            .map((p) => teamOf(s, p.id))
+            .filter((t) => !!t)
+            .map((t) => teamLabel(t!)),
+        ),
+      ].join(", ");
     out.push({
       level: "warn",
-      title: tr("{{length}} {{v1}} nothing to do", { length: idle.length, v1: idle.length === 1 ? tr("person has") : tr("people have") }),
-      text: tr("{{v0}}: put them on a team, and point the team at a product or contract. Idle people lose morale.", {
-        v0: idle.map((p) => p.name.split(" ")[0]).join(", "),
-      }),
+      title:
+        waiting.length === 1
+          ? tr("1 person is waiting for work on their team")
+          : tr("{{n}} people are waiting for work on their team", { n: waiting.length }),
+      text: busy
+        ? tr(
+            "{{names}} ({{teams}}): colleagues already have the open tasks they could do. Plan more features, or move them to a team with more work. Idle people lose morale.",
+            { names: names(waiting), teams },
+          )
+        : tr(
+            "{{names}} ({{teams}}): the team's work has no open task they can do today. Plan features that need them, or move them to a team with work. Idle people lose morale.",
+            { names: names(waiting), teams },
+          ),
+      go: "team",
+    });
+  }
+  if (loose.length)
+    out.push({
+      level: "warn",
+      title: loose.length === 1 ? tr("1 person has nothing to do") : tr("{{n}} people have nothing to do", { n: loose.length }),
+      text: loose.every((p) => teamOf(s, p.id))
+        ? tr("{{names}}: their team has no work. Point the team at a product or contract. Idle people lose morale.", {
+            names: names(loose),
+          })
+        : tr("{{v0}}: put them on a team, and point the team at a product or contract. Idle people lose morale.", { v0: names(loose) }),
       go: "team",
     });
   for (const t of s.teams)

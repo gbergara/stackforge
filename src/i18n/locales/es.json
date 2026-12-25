@@ -1478,8 +1478,6 @@
  "Builders in until {{v0}}": "Obras hasta {{v0}}",
  "Worth {{v0}}": "Vale {{v0}}",
  "{{v0}} {{v1}} no desk": "{{v0}} {{v1}} sin mesa",
- "person has": "persona no tiene",
- "people have": "personas no tienen",
  "{{v0}}Rent more desks, move someone to another office, or make someone hybrid or remote (their card → Manage).": "{{v0}}Alquila más mesas, traslada a alguien a otra oficina o pon a alguien en híbrido o remoto (su ficha → Gestionar).",
  "Builders take half the space until the renovation ends. ": "Los obreros ocupan la mitad del espacio hasta que acabe la reforma. ",
  "Nobody works here yet.": "Aquí no trabaja nadie todavía.",
@@ -3200,7 +3198,6 @@
  "Users want more than you ship. Ratings fall as the market's expectations rise. More engineers would help.": "Los usuarios quieren más de lo que lanzas. Las valoraciones caen a medida que suben las expectativas del mercado. Más ingenieros ayudarían.",
  "You're doing everything yourself": "Lo estás haciendo todo tú",
  "Your day is split {{length}} ways. Hire people for the work you do least well.": "Tu día está repartido en {{length}} cosas. Contrata gente para lo que peor haces.",
- "{{length}} {{v1}} nothing to do": "{{length}} {{v1}} nada que hacer",
  "{{v0}}: put them on a team, and point the team at a product or contract. Idle people lose morale.": "{{v0}}: ponlos en un equipo y apunta el equipo a un producto o contrato. La gente parada pierde moral.",
  "{{name}} is big without a manager": "{{name}} es grande y no tiene mánager",
  "Communication overhead grows with n(n−1)/2. Split the team or promote a lead.": "El coste de comunicación crece con n(n−1)/2. Divide el equipo o asciende a un responsable.",
@@ -6329,5 +6326,14 @@
  "{{n}} promotions.": "{{n}} ascensos.",
  "The executive team delivered {{pct}}% of the quarter's plan.": "El equipo directivo cumplió el {{pct}}% del plan del trimestre.",
  "Down {{n}} places in the world ranking.": "Bajamos {{n}} puestos en el ranking mundial.",
- "{{n}} people quit or were hired away.": "{{n}} personas se fueron por su cuenta o las ficharon otras empresas."
+ "{{n}} people quit or were hired away.": "{{n}} personas se fueron por su cuenta o las ficharon otras empresas.",
+ "1 person is waiting for work on their team": "1 persona espera trabajo en su equipo",
+ "{{n}} people are waiting for work on their team": "{{n}} personas esperan trabajo en su equipo",
+ "{{names}} ({{teams}}): colleagues already have the open tasks they could do. Plan more features, or move them to a team with more work. Idle people lose morale.": "{{names}} ({{teams}}): sus compañeros ya tienen las tareas abiertas que podrían hacer. Planifica más funcionalidades o pásales a un equipo con más trabajo. Quien está sin hacer nada pierde la moral.",
+ "{{names}} ({{teams}}): the team's work has no open task they can do today. Plan features that need them, or move them to a team with work. Idle people lose morale.": "{{names}} ({{teams}}): el trabajo del equipo no tiene hoy ninguna tarea abierta que puedan hacer. Planifica funcionalidades que les necesiten o pásales a un equipo con trabajo. Quien está sin hacer nada pierde la moral.",
+ "1 person has nothing to do": "1 persona no tiene nada que hacer",
+ "{{n}} people have nothing to do": "{{n}} personas no tienen nada que hacer",
+ "{{names}}: their team has no work. Point the team at a product or contract. Idle people lose morale.": "{{names}}: su equipo no tiene trabajo. Asígnale un producto o un contrato. Quien está sin hacer nada pierde la moral.",
+ "person has": "persona no tiene",
+ "people have": "personas no tienen"
 }
