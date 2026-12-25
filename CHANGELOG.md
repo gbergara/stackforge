@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.92.0](https://github.com/gbergara/stackforge/compare/v0.91.0...v0.92.0) (2026-12-25)
+
+### ✨ Features
+
+* **finance:** add CFO footprint and integration review (fixes [#279](https://github.com/gbergara/stackforge/issues/279)) ([ff3474e](https://github.com/gbergara/stackforge/commit/ff3474e8b37c597834ec6d36e76e8a1b4a4069c9)), closes [#276](https://github.com/gbergara/stackforge/issues/276)
+
 ## [0.91.0](https://github.com/gbergara/stackforge/compare/v0.90.0...v0.91.0) (2026-12-25)
 
 ### ✨ Features
