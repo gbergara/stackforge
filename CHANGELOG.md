@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.80.0](https://github.com/gbergara/stackforge/compare/v0.79.0...v0.80.0) (2026-12-25)
+
+### ✨ Features
+
+* **hq:** review and staff stalled migrations from HQ (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([a6a9875](https://github.com/gbergara/stackforge/commit/a6a9875cbd4813fdbf5c2e4d124e7f05047efa78))
+
 ## [0.79.0](https://github.com/gbergara/stackforge/compare/v0.78.2...v0.79.0) (2026-12-25)
 
 ### ✨ Features
