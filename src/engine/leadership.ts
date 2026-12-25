@@ -404,8 +404,10 @@ export function createTeamFor(s: GameState, name: string, people0: string[], fro
   const tot = t.alloc.reduce((a, x) => a + x.share, 0);
   if (tot > 0) for (const x of t.alloc) x.share /= tot;
   // [M120] a split does the same work as its source; a duty team does its duty
-  if (duty) t.duties = [duty];
-  else if (src) {
+  if (duty) {
+    t.duties = [duty];
+    if (duty === "clients") t.focus = "clients"; // [#219]
+  } else if (src) {
     if (src.duties) t.duties = [...src.duties];
     if (src.focus) t.focus = src.focus;
     t.scope = src.scope;

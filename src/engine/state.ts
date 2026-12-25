@@ -295,6 +295,8 @@ export function upgrade(raw: unknown): GameState {
     const rec = Object.values(s.propHist ?? {}).find((r) => r.id.startsWith("h:parents:"));
     s.hometown = rec ? (rec.city ?? HOME_CITY) : s.home.id === "parents" ? (s.home.city ?? HOME_CITY) : HOME_CITY;
   }
+  // [#219] a team with the Client work duty is a client team (making another one used to clear its focus)
+  for (const t of s.teams ?? []) if (t.duties?.includes("clients")) t.focus = "clients";
   uniqueTeamNames(s); // [Run4] older saves may hold two teams with one name, sharing a payroll line
   s.today.finance ??= 0;
   s.delegate ||= { vacation: false, promotions: false, headcount: false };

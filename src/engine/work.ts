@@ -831,7 +831,7 @@ export function setTeamFocus(s: GameState, id: string, clients: boolean): string
     }
     return tr("{{name}} works on anything again.", { name: t.name });
   }
-  for (const o of s.teams) if (o !== t && o.focus === "clients") o.focus = undefined;
+  // [#219] several teams can do client work (clientTeams): another team keeps its focus
   t.focus = "clients";
   if (t.duties?.length && !t.duties.includes("clients")) t.duties.push("clients");
   const dropped = t.alloc.filter((a) => a.target.kind === "product").length;

@@ -359,16 +359,18 @@ function AutoPilot({ s }: { s: GameState }) {
             {a.on ? tr("Turn off") : tr("Turn on")}
           </button>
         ) : (
-          <button
-            className="btn sm"
-            onClick={() => {
-              sessionStorage.setItem("sf.jobpos", "sales");
-              openDeep("team", { team: "hiring" });
-            }}
-            hidden={!!sp}
-          >
-            {tr("Hire a salesperson")}
-          </button>
+          // [#219] only without a salesperson (the hidden attribute lost to .btn's display)
+          !sp && (
+            <button
+              className="btn sm"
+              onClick={() => {
+                sessionStorage.setItem("sf.jobpos", "sales");
+                openDeep("team", { team: "hiring" });
+              }}
+            >
+              {tr("Hire a salesperson")}
+            </button>
+          )
         )}
       </div>
       <span className="mute small">
