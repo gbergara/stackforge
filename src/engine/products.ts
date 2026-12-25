@@ -414,6 +414,8 @@ export function productDay(s: GameState, p: Product) {
       L = lost * 30;
     const now = {
       gain: gain * 30,
+      // [#226] the arrivals marketing drives (Bass innovators), users a month: what another marketer would multiply
+      inn: p.users >= M ? 0 : industryEra(s, p.stack).adoption * cat.p * h * p.fx.p * reach * (M - p.users) * (30 / 365),
       M,
       share: rp.mShare,
       hype: h,
@@ -425,7 +427,9 @@ export function productDay(s: GameState, p: Product) {
     };
     const w = p.fx.why;
     p.fx.why = w
-      ? (Object.fromEntries(Object.entries(now).map(([k, v]) => [k, (w as Record<string, number>)[k] * (29 / 30) + v / 30])) as typeof now)
+      ? (Object.fromEntries(
+          Object.entries(now).map(([k, v]) => [k, ((w as Record<string, number>)[k] ?? v) * (29 / 30) + v / 30]),
+        ) as typeof now)
       : now;
   }
   p.users = Math.max(0, p.users + gain - lost);

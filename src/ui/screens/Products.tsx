@@ -1,5 +1,6 @@
 import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
+import { GtmAdviceCard } from "../gtmAdviceCard";
 import { IndustryLine, IndustryPick } from "../industryPick";
 import { INDUSTRY, type IndustryId } from "../../engine/data/industries";
 import { teamLabel } from "../../engine/teamNames";
@@ -868,6 +869,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               </p>
             </div>
           )}
+          {tab === "sales" && <GtmAdviceCard s={s} p={p} />}
           {tab === "market" && (
             <div className="card stack">
               <h3>{tr("Pricing and costs")}</h3>

@@ -276,7 +276,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                     recommends{" "}
                     <span className="tiny dim" style={{ fontWeight: 400 }}>
                       {tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", {
-                        v0: confidence(A.skill),
+                        v0: tr(confidence(A.skill)),
                         v1: Math.round(A.skill),
                       })}
                     </span>

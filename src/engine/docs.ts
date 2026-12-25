@@ -1988,6 +1988,25 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "gtmhire",
+    grp: "Products",
+    name: "Next hire for growth: marketer or salesperson",
+    drives: "Products → Sales & marketing: which hire adds more revenue, read by your marketing lead (or you)",
+    f: "each option is valued as the monthly revenue it adds after H = 6 months, set against its monthly cost (market pay + employer social security): the marginal revenue product of labour; the next hire goes where it is largest (equimarginal principle)\nmarketer: Δusers/month = innovators · (pMul(m + e)/pMul(m) − 1), pMul = 1 + ADBUDG(m; 0, 4, 1.4, 0.6); kept for H months at monthly churn c: Σ (1−c)^t = (1 − (1−c)^H)/c; × revenue per user (MRR / users)\nsalesperson: paying · price · (conv(sa + e)/conv(sa) − 1), conv = 1 + ADBUDG(sa; 0, 1.5 B2B or 0.4, 1.2, 0.8); + business deals: Δdeals/month · 25 seats · 80% of price, kept as above (consumer: one-off sponsorships)\ne = one person's effort on the product today (else 0.8 person-days)\nsupport first when tickets outrun square-root staffing and customers wait over a day\nthe reader sees each estimate through noise e^(σ·z), σ = 0.8·(1 − skill/100), as in the market advice",
+    ref: "Hicks, J. R. (1932). The Theory of Wages (marginal revenue product of labour). Little, J. D. C. (1970). Models and managers: the concept of a decision calculus (ADBUDG). Bass, F. M. (1969). A new product growth model for consumer durables. Halfin, S. & Whitt, W. (1981). Heavy-traffic limits for queues with many exponential servers (square-root staffing).",
+    p: [
+      ["horizon H", "6 months"],
+      ["deal size", "25 seats · 80% of price"],
+      ["σ reading", "0.8·(1−k)"],
+    ],
+    links: [
+      ["Marginal revenue productivity theory of wages", "https://en.wikipedia.org/wiki/Marginal_revenue_productivity_theory_of_wages"],
+      ["Equimarginal principle", "https://en.wikipedia.org/wiki/Equimarginal_principle"],
+      ["Bass diffusion model", "https://en.wikipedia.org/wiki/Bass_diffusion_model"],
+      ["ADBUDG (Little 1970)", "https://en.wikipedia.org/wiki/Advertising_response_model"],
+    ],
+  },
+  {
     id: "okr",
     grp: "People",
     name: "Executive meetings and OKRs",

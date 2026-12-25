@@ -370,6 +370,8 @@ export interface Product {
     /** [M102] why users change, a month's moving average of users a month: arrivals, ceiling, and leavers by cause */
     why?: {
       gain: number;
+      /** [#226] arrivals from marketing (Bass innovators), users a month */
+      inn?: number;
       M: number;
       share: number;
       hype: number;

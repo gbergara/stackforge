@@ -59,6 +59,8 @@ export function advisor(s: GameState): { p: Person; skill: number } | null {
   return me && mySeat(s) === "marketing" ? { p: me, skill: leaderSkill(me) } : null;
 }
 export const confidence = (k: number) => (k >= 75 ? "confident" : k >= 50 ? "fairly sure" : "a hunch");
+/** [#226] the confidence words, for the language files (shown with tr(confidence(k))) */
+export const confidenceLabels = () => [tr("confident"), tr("fairly sure"), tr("a hunch")];
 
 export function advise(s: GameState, p: Product): { who: Person; skill: number; items: Advice[] } | null {
   const ad = advisor(s),
