@@ -1,3 +1,4 @@
+import { Staffing } from "./Staffing";
 import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
 import { Bar, openDeep, useDeepTab } from "../kit";
@@ -54,7 +55,8 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 }
 
 export function Overview({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"office" | "today" | "money">("hq", "office");
+  const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "office");
+  const stalled = s.products.filter((p) => p.mig && s.day - (p.mig.moved ?? p.mig.start) >= 21).length;
   const net = mrr(s) - burn(s);
   const runway = net < 0 ? s.cash / -net : null;
   const ins = insights(s);
@@ -86,10 +88,17 @@ export function Overview({ s, go }: Props) {
               ["office", tr("Office")],
               ["today", tr("Today")],
               ["money", tr("Money")],
+              ...(tab === "moves" || s.products.some((p) => p.mig)
+                ? [["moves", stalled ? tr("Stalled ({{n}})", { n: stalled }) : tr("Migrations")] as ["moves", string]]
+                : []),
             ]}
             cur={tab}
-            set={setTab}
+            set={(v) => {
+              if (v === "moves" && s.speed) dispatch({ t: "speed", v: 0 });
+              setTab(v);
+            }}
           />
+          {tab === "moves" && <Staffing s={s} />}
           {tab === "office" && (
             <>
               <div className="hqoffice">

@@ -1248,3 +1248,33 @@ export const recLabels = () => [
   tr("Feature work"),
   tr("Finance"),
 ];
+
+// #173. Preview assignments on copies because sharesOf caches project slots and founder hours.
+export function migrationStaff(s: GameState, pr: Product) {
+  const open = pr.mig?.tasks.filter((t) => t.done < t.total) ?? [];
+  const tasks = open.some((t) => t.kind !== "QA") ? open.filter((t) => t.kind !== "QA") : open;
+  const teams = s.teams.filter(
+    (t) => covers(t, "build") && t.alloc.some((a) => a.share > 0 && a.target.kind === "product" && a.target.id === pr.id),
+  );
+  const options = s.people.flatMap((p) => {
+    if (isCLevel(p)) return [];
+    const skills = tasks.filter(
+      (t) => (paceOn(p, t.kind) > 0 || (t.db && p.role === "dba")) && (t.db ? (p.db ?? 0) : taskFit(p, t.kind, t.tech)) > 0,
+    );
+    if (!skills.length) return [];
+    const from = teamOf(s, p.id);
+    const preview = (team?: Team) =>
+      sharesOf(
+        { ...s, today: { ...s.today }, teams: team ? [{ ...team, members: team === from ? team.members : [...team.members, p.id] }] : [] },
+        p,
+      );
+    const before = preview(from);
+    return teams.flatMap((team) => {
+      const after = team === from ? before : preview(team);
+      const share = after.find((a) => a.target.kind === "product" && a.target.id === pr.id)?.share ?? 0;
+      if (!dutyBuckets(productBuckets(pr, p), team.duties).some(([k, w]) => k === "M" && w * share > 0.001)) return [];
+      return [{ p, skills, from, team, before, after }];
+    });
+  });
+  return { tasks, teams, options };
+}

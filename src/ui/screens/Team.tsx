@@ -89,7 +89,7 @@ import { Flag, openPerson } from "../face";
 import { techRank } from "../../engine/data/roleTools";
 import { dispatch } from "../store";
 
-const targetName = (s: GameState, t: TargetRef) =>
+export const targetName = (s: GameState, t: TargetRef) =>
   t.kind === "product"
     ? (s.products.find((p) => p.id === t.id)?.name ?? "?")
     : t.kind === "contract"

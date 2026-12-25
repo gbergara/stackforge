@@ -1,0 +1,65 @@
+<!-- #173. Use one snapshot for both languages, both themes and every viewport. Run node e2e/sweep.mjs staffing.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#overview" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const query = selector => d.querySelector(selector);
+  const check = (v, why) => { if (!v) throw Error(why); };
+  let context;
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    state.speed = 0;
+    state.feed = [{id:"review",day:state.day,type:"decision",mail:true,title:"Q4",text:"Quarterly all-hands",
+      choices:[{label:"Hold the all-hands",action:{t:"holdEvent",k:"allhands"}},{label:"Not this time",action:{t:"noop"}}]}];
+    const [product,other]=state.products, founder=state.people.find(p=>p.founder);
+    product.mig={g:"db",to:"oracle",start:state.day-30,tasks:[{id:"check",kind:"QA",tech:null,total:100,done:0,who:[]}]};
+    product.priorities.mig=1;
+    const [source,dest]=state.teams;
+    for(const team of state.teams){
+      team.members=team===source?[founder.id]:team===dest?[]:state.people.filter(p=>!p.founder).map(p=>p.id);
+      team.alloc=[{target:{kind:"product",id:team===dest?product.id:other.id},share:1}];
+      team.manual=true;
+      team.duties=["build"];
+      team.scope="chosen";
+    }
+    const snapshot=JSON.stringify(state);
+    for(const language of ["en","es"]) for(const theme of ["light","dark"]) for(const width of [1440,390]){
+      context=language+" "+theme+" "+width;
+      game.width=width;
+      sf.lang(language);
+      d.documentElement.dataset.theme=theme;
+      sf.load(snapshot);
+      w.location.hash="#overview";
+      await wait(300);
+      query('.hqmain [role=tab]').click();
+      await wait();
+      const tab=[...d.querySelectorAll('.hqmain [role=tab]')].find(t=>t.textContent.includes("(1)"));
+      check(tab,"missing stall count");
+      sf.act({t:"speed",v:1});
+      tab.click();
+      await wait();
+      const panel=query("[data-staffing]"), select=panel.querySelector("select");
+      check(!sf.S().speed && select,"paused review");
+      const before=JSON.stringify(sf.S());
+      select.value=JSON.stringify([founder.id,dest.id]);
+      select.dispatchEvent(new w.Event("change",{bubbles:true}));
+      await wait();
+      check(panel.innerText.includes(other.name)&&panel.innerText.includes(dest.name)&&panel.innerText.includes(language==="es"?"sueldo":"salary"),"preview "+panel.innerText);
+      check(JSON.stringify(sf.S())===before,"preview changed state");
+      check(panel.scrollWidth<=panel.clientWidth+1,"horizontal overflow");
+      panel.querySelector("button:not(.alink)").click();
+      await wait();
+      check(sf.S().teams[1].members.includes(founder.id)&&!sf.S().teams[0].members.includes(founder.id),"transfer");
+      check(sf.S().day===state.day&&sf.S().cash===state.cash&&!sf.S().feed.find(f=>f.id==="review").done,"time, cash or decision changed");
+      check(d.activeElement===panel.querySelector(".alink"),"focus after confirmation");
+      sf.days(7);
+      await wait();
+      check(sf.S().products[0].mig.tasks[0].done>0&&!tab.textContent.includes("(1)"),"migration still stalled");
+    }
+    out.textContent="NO ERRORS";
+  } catch(e) { out.textContent=context+" "+e; }
+};
+</script>
