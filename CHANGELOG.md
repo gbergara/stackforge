@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.98.0](https://github.com/gbergara/stackforge/compare/v0.97.0...v0.98.0) (2026-12-25)
+
+### ✨ Features
+
+* **ui:** add accessible searchable grouped combobox for team pickers ([ea06857](https://github.com/gbergara/stackforge/commit/ea06857471495240e018c1c31699bae9b34edc0f)), closes [#273](https://github.com/gbergara/stackforge/issues/273)
+
 ## [0.97.0](https://github.com/gbergara/stackforge/compare/v0.96.1...v0.97.0) (2026-12-25)
 
 ### ✨ Features
