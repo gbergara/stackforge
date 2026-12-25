@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.77.0](https://github.com/gbergara/stackforge/compare/v0.76.1...v0.77.0) (2026-12-25)
+
+### ✨ Features
+
+* **equipment:** upgrade individuals and reuse or sell returned gear (fixes [#225](https://github.com/gbergara/stackforge/issues/225)) ([0a5fe8c](https://github.com/gbergara/stackforge/commit/0a5fe8c9f3dde45da380e9ec97e85895a3f1f3c5))
+
 ## [0.76.1](https://github.com/gbergara/stackforge/compare/v0.76.0...v0.76.1) (2026-12-25)
 
 ### 🐛 Fixes
