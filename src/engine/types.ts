@@ -751,6 +751,10 @@ export interface GameState {
   relocHolds?: RelocHold[];
   /** [#280] periodic C-level relocation review: last review day, dismissal cooldown */
   relocReview?: import("./relocationReview").RelocReviewState;
+  /** [#279] CFO/Finance footprint and integration review: last review, acquisition trigger, dismissals */
+  footprintReview?: import("./footprintReview").FootprintReviewState;
+  /** [#279/#276] permanent M&A and footprint decision history (structured events) */
+  maHistory?: import("./maHistory").MaEvent[];
   /** [#104] decisions on your own residence and buying-permit applications */
   permitLog?: import("./permitMail").PermitLog[];
   /** [#106] the country where your bank last told you about conversion fees */

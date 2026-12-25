@@ -43,6 +43,7 @@ export type RelocFlag =
   | "goingHome"
   | "language"
   | "localRole"
+  | "clientWork"
   | "lowMorale"
   | "lastDesk"
   | "underusedOrigin"
@@ -63,6 +64,8 @@ export interface RelocPermitInfo {
 export interface RelocCandidate {
   pid: string;
   officeId: string;
+  /** source office the person sits in (undefined for remote staff) */
+  fromOfficeId?: string;
   name: string;
   role: RoleId;
   fromCity: string | null;
@@ -125,18 +128,12 @@ export function relocAdvisor(s: GameState): { p: Person; seatKey: "finance" | "c
   return null;
 }
 
-/** The current relocation review, from the company's numbers today. Null until the first review or while hidden. */
-export function relocationReview(s: GameState): RelocReview | null {
-  const st = s.relocReview;
-  if (!st || st.last == null) return null;
-  if (st.hiddenUntil != null && s.day < st.hiddenUntil) return null;
-  const adv = relocAdvisor(s);
-  if (!adv) return null;
-  const skill = leaderSkill(adv.p),
-    dismissed = st.dismissed ?? {},
+/** All worthwhile cross-border moves from a C-level's view, before choosing the top few and applying desk capacity. */
+export function relocationCandidates(s: GameState, skill: number, advisorId: string): RelocCandidate[] {
+  const dismissed = s.relocReview?.dismissed ?? {},
     raw: RelocCandidate[] = [];
   for (const p of s.people) {
-    if (p.founder || p.notice || p.id === adv.p.id) continue;
+    if (p.founder || p.notice || p.id === advisorId) continue;
     if (permitFor(s, p.id) || s.relocHolds?.some((h) => h.pid === p.id)) continue;
     if (p.relocNo != null && s.day - p.relocNo < RELOC_REFUSAL_DAYS) continue; // don't re-ask someone who refused
     if (p.relocAsk != null && s.day - p.relocAsk < 30) continue;
@@ -175,6 +172,8 @@ export function relocationReview(s: GameState): RelocReview | null {
       if (tie > 0) flags.push("goingHome");
       if (firmLang(destCc) !== firmLang(p.cc)) flags.push("language");
       if (LOCAL_ROLE.has(roleOf(p.role).d)) flags.push("localRole");
+      const team = s.teams.find((t) => t.members.includes(p.id));
+      if (team?.focus === "clients" || team?.duties?.includes("clients")) flags.push("clientWork");
       if (p.morale < 50) flags.push("lowMorale");
       if (roomIn(s, o) - need < 0.5) flags.push("lastDesk");
       if (engOf(s, p) !== "employee") flags.push("contractor");
@@ -190,7 +189,9 @@ export function relocationReview(s: GameState): RelocReview | null {
       if (quit12 >= 0.25) flags.push("flightRisk");
       if (o.leaseTo != null && o.leaseTo - s.day < 180) flags.push("leaseSoon");
       const risky = flags.some((f) =>
-        ["strongRoots", "leavingHome", "language", "localRole", "lowMorale", "lowOdds", "flightRisk", "leaseSoon"].includes(f),
+        ["strongRoots", "leavingHome", "language", "localRole", "clientWork", "lowMorale", "lowOdds", "flightRisk", "leaseSoon"].includes(
+          f,
+        ),
       );
       const risk: RelocRisk =
         estAccept < 0.4 || (flags.includes("strongRoots") && flags.includes("leavingHome"))
@@ -201,6 +202,7 @@ export function relocationReview(s: GameState): RelocReview | null {
       raw.push({
         pid: p.id,
         officeId: o.id,
+        fromOfficeId: p.mode === "remote" ? undefined : (p.office ?? s.hq),
         name: p.name,
         role: p.role,
         fromCity,
@@ -231,6 +233,19 @@ export function relocationReview(s: GameState): RelocReview | null {
       });
     }
   }
+  raw.sort((a, b) => b.score - a.score || b.savingMonth - a.savingMonth || a.name.localeCompare(b.name));
+  return raw;
+}
+
+/** The current relocation review, from the company's numbers today. Null until the first review or while hidden. */
+export function relocationReview(s: GameState): RelocReview | null {
+  const st = s.relocReview;
+  if (!st || st.last == null) return null;
+  if (st.hiddenUntil != null && s.day < st.hiddenUntil) return null;
+  const adv = relocAdvisor(s);
+  if (!adv) return null;
+  const skill = leaderSkill(adv.p);
+  const raw = relocationCandidates(s, skill, adv.p.id);
   raw.sort((a, b) => b.score - a.score || b.savingMonth - a.savingMonth || a.name.localeCompare(b.name));
   const used = new Map<string, number>(),
     seen = new Set<string>(),

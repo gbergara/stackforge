@@ -34,6 +34,7 @@ import { sunsetTick } from "./sunset";
 import { wageTick } from "./wages";
 import { founderSeat, relocTick } from "./relocation";
 import { relocReviewTick } from "./relocationReview";
+import { footprintReviewTick } from "./footprintReview";
 // One simulated day. The order matters: people's hours → work → markets → money → news.
 import { fundingTick } from "./funding";
 import type { GameState } from "./types";
@@ -124,6 +125,7 @@ function tickDay(s: GameState) {
   permitTick(s); // [#18] work permits decided today, EU accessions
   relocTick(s); // [#18] held relocations: free desks, new local offices or expiry
   relocReviewTick(s); // [#280] quarterly C-level relocation review
+  footprintReviewTick(s); // [#279] CFO footprint / integration review
   macroTick(s);
   personalTick(s);
   taxTick(s);

@@ -23,6 +23,8 @@ import { Rng } from "./rng";
 import { CITIES } from "./data/offices";
 import { psMultiple, myRevenue, fmtRev } from "./ranking";
 import { clamp } from "./models";
+import { footprintAfterAcquisition } from "./footprintReview";
+import { recordMaEvent } from "./maHistory";
 
 export interface Deal {
   id: string;
@@ -258,6 +260,21 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
       },
     ),
   );
+  const sub = s.subs!.at(-1)!;
+  recordMaEvent(s, {
+    kind: "bought",
+    targetId: sub.id,
+    targetName: d.name,
+    targetCc: d.cc,
+    targetCity: d.city,
+    what: d.what,
+    price: d.price,
+    rev: d.rev,
+    heads: d.heads,
+    products: d.products,
+    subId: sub.id,
+    status: "subsidiary",
+  });
   return "";
 }
 export function sellSub(s: GameState, id: string): string {
@@ -510,5 +527,21 @@ export function mergeSub(s: GameState, id: string): string {
       { length: made.length, v2: people.length, name: x.name },
     ),
   );
+  recordMaEvent(s, {
+    kind: "merged",
+    targetId: x.id,
+    targetName: x.name,
+    targetCc: x.cc,
+    targetCity: x.city,
+    what: x.what,
+    price: x.paid,
+    rev: x.rev,
+    heads: x.heads,
+    products: x.products,
+    subId: x.id,
+    officeId: o?.id,
+    status: "merged",
+  });
+  if (o) footprintAfterAcquisition(s, o.id, x.name);
   return "";
 }

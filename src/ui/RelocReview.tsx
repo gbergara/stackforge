@@ -9,7 +9,7 @@ import { openDeep, Pill } from "./kit";
 import { dispatch } from "./store";
 import { openPerson } from "./face";
 
-function flagLabel(f: RelocFlag): string {
+export function flagLabel(f: RelocFlag): string {
   switch (f) {
     case "strongRoots":
       return tr("Strong roots where they live");
@@ -21,6 +21,8 @@ function flagLabel(f: RelocFlag): string {
       return tr("Different working language: check integration");
     case "localRole":
       return tr("Local clients or local rules: moving may hurt this role");
+    case "clientWork":
+      return tr("Client-facing team: check client obligations before moving");
     case "lowMorale":
       return tr("Low morale: more likely to refuse");
     case "lastDesk":

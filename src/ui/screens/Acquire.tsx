@@ -10,6 +10,7 @@ import { openPerson } from "../face";
 import { fmtRev, rankAtRev, myRevenue, fmtRank } from "../../engine/ranking";
 import { Pill, openDeep } from "../kit";
 import { Flag } from "../face";
+import { FootprintReview } from "../FootprintReview";
 
 function pc(v: number) {
   const rounded = Math.round(v * 100);
@@ -64,6 +65,7 @@ export function Acquire({ s }: { s: GameState }) {
           </div>
         </div>
       </div>
+      <FootprintReview s={s} />
       <div className="card stack" style={{ gap: 8 }}>
         <div className="row between">
           <h3>{tr("Companies for sale")}</h3>
@@ -292,6 +294,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
     profit = subs.reduce((a, x) => a + x.rev * (x.margin - (s.day - x.since < 365 ? 0.06 : 0)), 0);
   return (
     <div className="stack" style={{ gap: 10 }}>
+      {buy && <FootprintReview s={s} />}
       <AcquiredStaff s={s} />
       {buy && (
         <div className="card row between">
