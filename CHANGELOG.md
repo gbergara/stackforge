@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.74.2](https://github.com/gbergara/stackforge/compare/v0.74.1...v0.74.2) (2026-12-25)
+
+### 🐛 Fixes
+
+* **products:** the go-to-market Sales and Support lines are whole translated sentences, and say 1 full-time person (fixes [#224](https://github.com/gbergara/stackforge/issues/224)) ([a1549db](https://github.com/gbergara/stackforge/commit/a1549dbdbd949368536d12265188a6c97430ef7e))
+
 ## [0.74.1](https://github.com/gbergara/stackforge/compare/v0.74.0...v0.74.1) (2026-12-25)
 
 ### 🐛 Fixes
