@@ -14,6 +14,7 @@ import { eligible, perfOf, quitHazard, statusOf, titleOf, workPlace } from "../.
 import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
 import { holidayName, onHoliday } from "../../engine/holidays";
 import { marketRole, payWhere, percentileIn } from "../../engine/wages";
+import { orgOf } from "../../engine/orgs";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
 import { Av, Pill } from "../kit";
@@ -582,7 +583,7 @@ function PRow({
 export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
   const cur = t.duties ?? [];
   const set = (d: Duty[], scope?: "all" | "chosen") => dispatch({ t: "teamDuties", team: t.id, duties: d, scope });
-  const all = allProducts(t);
+  const org = orgOf(s, t);
   const funcOnly =
     cur.length > 0 &&
     !cur.includes("build") &&
@@ -620,12 +621,20 @@ export function DutyPicker({ s, t }: { s: GameState; t: Team }) {
           );
         })}
       </div>
-      {funcOnly && (
-        <label className="row small" style={{ gap: 6 }}>
-          <input type="checkbox" checked={all} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />
-          {tr("Covers every live product (new launches join automatically)")}
-        </label>
-      )}
+      {funcOnly &&
+        (org ? (
+          <span className="small dim">
+            {tr(
+              "{{org}} assigns products to this team. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.",
+              { org: tx(org.name) },
+            )}
+          </span>
+        ) : (
+          <label className="row small" style={{ gap: 6 }}>
+            <input type="checkbox" checked={allProducts(t)} onChange={(e) => set(cur, e.target.checked ? "all" : "chosen")} />
+            {tr("Covers every live product (new launches join automatically)")}
+          </label>
+        ))}
       {cur.length > 0 && <span className="dim tiny">{explain(s, t)}</span>}
     </div>
   );

@@ -2282,6 +2282,7 @@
  "pick any mix": "elige la mezcla que quieras",
  "everything (a general squad)": "todo (una escuadra general)",
  "Each person does what their role allows on the team's products": "Cada persona hace lo que permite su puesto en los productos del equipo",
+ "{{org}} assigns products to this team. To cover every live product, remove the team from the organization in Team → Organization, then enable automatic coverage here.": "{{org}} asigna productos a este equipo. Para cubrir todos los productos activos, saca al equipo de la organización en Equipo → Organización y activa aquí la cobertura automática.",
  "Covers every live product (new launches join automatically)": "Cubre todos los productos activos (los nuevos lanzamientos se suman solos)",
  "Waiting for your answer": "Esperando tu respuesta",
  "{{days}} days · {{v1}} – {{v2}}": "{{days}} días · {{v1}} – {{v2}}",

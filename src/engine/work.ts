@@ -949,7 +949,7 @@ export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: 
   const t = s.teams.find((x) => x.id === id);
   if (!t) return "";
   t.duties = duties.length ? [...new Set(duties)] : undefined;
-  if (scope !== undefined) t.scope = scope;
+  if (scope !== undefined && !orgOf(s, t)) t.scope = scope;
   const clients = !!t.duties?.includes("clients");
   if (clients && t.focus !== "clients") {
     setTeamFocus(s, id, true);
