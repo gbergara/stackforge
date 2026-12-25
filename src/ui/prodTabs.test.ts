@@ -29,22 +29,14 @@ describe("[#128] product tabs", () => {
     const html = view("now");
     expect(html).toContain("Product summary");
     expect(html).not.toContain("Assigned teams");
-    for (const l of [
-      "Work",
-      "Teams",
-      "Backlog",
-      "Rating",
-      "Tech",
-      "Reliability",
-      "Security",
-      "Market &amp; rivals",
-      "Sales &amp; marketing",
-      "History",
-    ])
-      expect(html).toContain(`>${l}`);
+    for (const l of ["Build", "Quality", "Market", "Teams", "History", "Work"]) expect(html).toContain(`>${l}`);
+    expect(html).toMatch(/>Backlog \(\d+\)/);
+    expect(html).not.toContain('data-product-view="reliability"');
     expect(view("reliability")).toContain("Error budget");
+    expect(view("reliability")).toContain(">Quality<");
     expect(view("reliability")).not.toContain("Go-to-market today");
     expect(view("sales")).toContain("Go-to-market today");
+    expect(view("sales")).toContain(">Market<");
     expect(view("sales")).not.toContain("Pricing and costs");
     expect(view("market")).toContain("Pricing and costs");
     expect(view("quality")).toContain("Technology");

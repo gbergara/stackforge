@@ -37,7 +37,13 @@ game.onload = async () => {
         if(width===390){
           select.value=value;
           select.dispatchEvent(new w.Event("change",{bubbles:true}));
-        }else d.querySelectorAll(".product-nav [role=tab]")[value==="sales"?8:9].click();
+        }else if(value==="history"){
+          query('.product-nav [data-product-group="history"]').click();
+        }else{
+          query('.product-nav [data-product-group="market"]').click();
+          await wait();
+          query('.product-nav [data-product-view="sales"]').click();
+        }
         await wait();
         const panel=query("[data-sponsors]");
         check(panel?.querySelectorAll("tbody tr").length===2 && panel.querySelector(".warn"),"partial records");

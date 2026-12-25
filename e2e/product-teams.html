@@ -50,11 +50,11 @@ game.onload = async () => {
       await wait();
       const params=new URLSearchParams(w.location.hash.split("?")[1]);
       check(params.get("prod")===p.id&&params.get("prodtab")==="teams","portfolio link sets the product and Teams in the address");
-      const [workTab,teamsTab]=d.querySelectorAll(".product-nav [role=tab]");
-      check(teamsTab?.getAttribute("aria-selected")==="true","portfolio opens Teams directly");
-      const workPanel=d.getElementById(workTab.getAttribute("aria-controls"));
+      const teamsTab=query('.product-nav [data-product-group="teams"]');
+      const buildTab=query('.product-nav [data-product-group="build"]');
+      check(teamsTab?.getAttribute("aria-selected")==="true"&&buildTab?.getAttribute("aria-selected")==="false","portfolio opens Teams directly");
       const teamsPanel=d.getElementById(teamsTab.getAttribute("aria-controls"));
-      check(workPanel?.hidden&&teamsPanel?.getAttribute("role")==="tabpanel"&&!teamsPanel.hidden,"team panel shown");
+      check(teamsPanel?.getAttribute("role")==="tabpanel"&&!teamsPanel.hidden,"team panel shown");
       check(teamsPanel.getAttribute("aria-labelledby")===teamsTab.id,"team panel labelled by tab");
       if(width===390){
         check(query(".product-nav select").value==="teams","mobile picker opens Teams directly");
@@ -71,9 +71,18 @@ game.onload = async () => {
           await wait();
         };
         await press("ArrowLeft");
-        check(d.activeElement===workTab&&workTab.tabIndex===0&&!workPanel.hidden&&teamsPanel.hidden,"Left opens Work");
+        const marketTab=query('.product-nav [data-product-group="market"]');
+        check(d.activeElement===marketTab&&marketTab.tabIndex===0&&marketTab.getAttribute("aria-selected")==="true"&&buildTab.tabIndex===-1,"Left opens Market");
         await press("ArrowRight");
-        check(d.activeElement===teamsTab&&teamsTab.tabIndex===0&&!teamsPanel.hidden&&workTab.tabIndex===-1,"Right opens Teams");
+        check(d.activeElement===teamsTab&&teamsTab.tabIndex===0&&teamsTab.getAttribute("aria-selected")==="true","Right returns to Teams");
+        const market=query('.product-nav [data-product-group="market"]');
+        market.click(); await wait();
+        const marketSub=query('.product-nav [data-product-view="market"]');
+        marketSub.focus();
+        d.activeElement.dispatchEvent(new w.KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true,cancelable:true}));
+        await wait();
+        check(d.activeElement===query('.product-nav [data-product-view="sales"]')&&marketSub.getAttribute("aria-selected")==="false","subtab arrows move within a group");
+        teamsTab.click(); await wait();
       }
       const team=query(".team-coverage .alink");
       check(team?.textContent==="Test Team"&&query("[data-product-teams]").innerText.includes("25%"),"detail");

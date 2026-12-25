@@ -36,7 +36,7 @@ import { rivalsIn } from "../../engine/rivals";
 import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { dateOf } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
@@ -386,6 +386,48 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     ["history", tr("History")],
   ];
   const tab = sections.some(([id]) => id === selectedTab) ? selectedTab : "now";
+  const groups: { id: string; label: string; subs: PTab[] }[] = [
+    { id: "build", label: tr("Build"), subs: ["now", "backlog"] },
+    { id: "quality", label: tr("Quality"), subs: ["rating", "quality", "reliability", "security"] },
+    { id: "market", label: tr("Market"), subs: ["market", "sales"] },
+    { id: "teams", label: tr("Teams"), subs: ["teams"] },
+    { id: "history", label: tr("History"), subs: ["history"] },
+  ];
+  const group = groups.find((g) => g.subs.includes(tab)) ?? groups[0];
+  const pickGroup = (id: string) => {
+    if (id === group.id) return;
+    const next = groups.find((g) => g.id === id);
+    if (next) setTab(next.subs[0]);
+  };
+  const labelOf = (id: PTab) => sections.find(([k]) => k === id)?.[1] ?? id;
+  const cycle = (
+    e: KeyboardEvent<HTMLButtonElement>,
+    index: number,
+    ids: readonly string[],
+    pick: (id: string) => void,
+    prefix: string,
+  ) => {
+    let next: number;
+    switch (e.key) {
+      case "ArrowLeft":
+        next = (index + ids.length - 1) % ids.length;
+        break;
+      case "ArrowRight":
+        next = (index + 1) % ids.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = ids.length - 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    pick(ids[next]);
+    document.getElementById(`${prefix}${ids[next]}`)?.focus();
+  };
   const header = (
     <>
       <div className="card product-head">
@@ -1069,68 +1111,98 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
     <div className="stack" style={{ gap: 14 }}>
       {header}
       <div className="product-nav">
-        <div className="tabs" role="tablist" aria-label={tr("Product view")}>
-          {sections.map(([id, label], index) => (
+        <div className="tabs product-groups" role="tablist" aria-label={tr("Product section")}>
+          {groups.map((g, index) => (
             <button
-              key={id}
+              key={g.id}
               type="button"
-              id={`${navId}-tab-${id}`}
+              id={`${navId}-group-${g.id}`}
               role="tab"
-              aria-selected={tab === id}
-              aria-controls={`${navId}-panel-${id}`}
-              tabIndex={tab === id ? 0 : -1}
-              onClick={() => setTab(id)}
-              onKeyDown={(e) => {
-                let next: number;
-                switch (e.key) {
-                  case "ArrowLeft":
-                    next = (index + sections.length - 1) % sections.length;
-                    break;
-                  case "ArrowRight":
-                    next = (index + 1) % sections.length;
-                    break;
-                  case "Home":
-                    next = 0;
-                    break;
-                  case "End":
-                    next = sections.length - 1;
-                    break;
-                  default:
-                    return;
-                }
-                e.preventDefault();
-                const [nextId] = sections[next];
-                setTab(nextId);
-                document.getElementById(`${navId}-tab-${nextId}`)?.focus();
-              }}
+              data-product-group={g.id}
+              aria-selected={group.id === g.id}
+              aria-controls={g.subs.length > 1 ? `${navId}-group-panel-${g.id}` : `${navId}-panel-${g.subs[0]}`}
+              tabIndex={group.id === g.id ? 0 : -1}
+              onClick={() => pickGroup(g.id)}
+              onKeyDown={(e) =>
+                cycle(
+                  e,
+                  index,
+                  groups.map((x) => x.id),
+                  pickGroup,
+                  `${navId}-group-`,
+                )
+              }
             >
-              {label}
+              {g.label}
             </button>
           ))}
         </div>
+        {group.subs.length > 1 && (
+          <div className="subtabs" style={{ marginBottom: 12 }}>
+            <div className="tabs" role="tablist" aria-label={tr("Product view")}>
+              {group.subs.map((id, index) => (
+                <button
+                  key={id}
+                  type="button"
+                  id={`${navId}-tab-${id}`}
+                  role="tab"
+                  data-product-view={id}
+                  aria-selected={tab === id}
+                  aria-controls={`${navId}-panel-${id}`}
+                  tabIndex={tab === id ? 0 : -1}
+                  onClick={() => setTab(id)}
+                  onKeyDown={(e) => cycle(e, index, group.subs, (v) => setTab(v as PTab), `${navId}-tab-`)}
+                >
+                  {labelOf(id)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <label className="row small">
           {tr("Product view")}
           <select value={tab} onChange={(e) => setTab(e.target.value as PTab)}>
-            {sections.map(([id, label]) => (
-              <option key={id} value={id}>
-                {label}
-              </option>
+            {groups.map((g) => (
+              <optgroup key={g.id} label={g.label}>
+                {g.subs.map((id) => (
+                  <option key={id} value={id}>
+                    {labelOf(id)}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
       </div>
-      {sections.map(([id]) => (
-        <div
-          key={id}
-          className="product-panel"
-          id={`${navId}-panel-${id}`}
-          role="tabpanel"
-          aria-labelledby={`${navId}-tab-${id}`}
-          hidden={tab !== id}
-        >
-          {tab === id ? panel : null}
-        </div>
-      ))}
+      {groups.map((g) =>
+        g.id !== group.id ? null : g.subs.length > 1 ? (
+          <div key={g.id} id={`${navId}-group-panel-${g.id}`} role="tabpanel" aria-labelledby={`${navId}-group-${g.id}`}>
+            {g.subs.map((id) => (
+              <div
+                key={id}
+                className="product-panel"
+                id={`${navId}-panel-${id}`}
+                role="tabpanel"
+                aria-labelledby={`${navId}-tab-${id}`}
+                hidden={tab !== id}
+              >
+                {tab === id ? panel : null}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div
+            key={g.id}
+            className="product-panel"
+            id={`${navId}-panel-${g.subs[0]}`}
+            role="tabpanel"
+            aria-labelledby={`${navId}-group-${g.id}`}
+            hidden={tab !== g.subs[0]}
+          >
+            {tab === g.subs[0] ? panel : null}
+          </div>
+        ),
+      )}
     </div>
   );
 }
