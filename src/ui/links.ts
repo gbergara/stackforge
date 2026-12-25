@@ -5,6 +5,11 @@ import type { FeedItem, GameState } from "../engine";
 export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs?: Record<string, string>; prod?: string } | null {
   const t = f.en ?? f.title,
     acts = (f.choices ?? []).map((c) => c.action.t);
+  const subject = f.titleMsg?.key;
+  if (subject === "{{name}} has left" || subject === "{{name}} left the company")
+    return { l: tr("Open leavers"), go: "team", tabs: { team: "leavers" } };
+  if (subject === "{{name}} joined" || subject === "{{name}} is back")
+    return { l: tr("Open the team"), go: "team", tabs: { team: "people" } };
   const prod = s.products.find((p) => t.includes(p.name));
   const office =
     s.offices.find((o) => t.includes(o.name)) ?? (acts.includes("letOffice") || acts.includes("sublet") ? s.offices[0] : undefined);

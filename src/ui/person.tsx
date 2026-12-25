@@ -148,6 +148,7 @@ const HOW: Record<string, string> = perLang(() => ({
   poached: tr("Hired away"),
   "let go": tr("Let go"),
   probation: tr("Let go on probation"),
+  "contract ended": tr("Contract ended"),
 }));
 /** A former employee's record, as it was on their last day: read-only. */
 function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {

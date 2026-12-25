@@ -1539,7 +1539,7 @@ function ReplaceList({ s, open }: { s: GameState; open: () => void }) {
               </span>
             ) : (
               <span className="mute">
-                {e.kind === "let go" ? tr("let go") : e.kind} {shortDate(s, e.d)}
+                {e.kind === "let go" ? tr("let go") : e.kind === "contract ended" ? tr("Contract ended") : e.kind} {shortDate(s, e.d)}
               </span>
             )}
             {e.regret ? <span className="warn"> {tr("· a top performer")}</span> : null}

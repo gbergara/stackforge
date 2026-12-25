@@ -89,7 +89,9 @@ function arrive(s: GameState, e: ExitRec, how: "asked" | "own") {
             ? feedMsg("left for {{v0}}", { v0: e.to ?? feedMsg("a rival") })
             : e.kind === "let go"
               ? feedMsg("was let go")
-              : "resigned",
+              : e.kind === "contract ended"
+                ? feedMsg("left when their contract ended")
+                : feedMsg("resigned"),
         v2: away(s, e),
         v3: LV[a.lvl ?? 1] ?? "",
         l: roleOf(a.role).l,

@@ -1,4 +1,5 @@
-import { dropRefs } from "./people";
+import { dropRefs, localMarket } from "./people";
+import { departureNews, recordExit } from "./exits";
 // [#27] A board of directors after a priced round.
 //  - seats: the founders keep up to two common seats; the lead investor of each priced round (seed onwards) takes one;
 //    an independent director joins from Series B and a second from Series C. That is the usual shape: a 3-person board
@@ -20,7 +21,7 @@ import { dropRefs } from "./people";
 //  - a sale of a product worth a quarter or more of the company, or of the only live product, and an IPO need the
 //    board's approval (sale of essential assets: Spain's Ley de Sociedades de Capital art. 160(f); Delaware §271).
 import type { GameState, JobPost } from "./types";
-import { dateOf, feed, fmt$, rng, year } from "./core";
+import { dateOf, expireDecisions, feed, fmt$, rng, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { burn, mrr, spend, hqCountry } from "./ledger";
@@ -254,8 +255,11 @@ export function replaceCeo(s: GameState, v: { yes: number; no: number }) {
   const b = s.board!;
   const old = ceoOf(s);
   if (old) {
+    recordExit(s, old, "let go", { pay: old.salary / Math.max(1, localMarket(s, old)) });
     s.people = s.people.filter((p) => p !== old);
+    expireDecisions(s);
     dropRefs(s, old); // [#212]
+    departureNews(s, old, feedMsg("The board replaced them as CEO."));
   }
   const team = s.teams[0]?.id ?? "";
   const job = {

@@ -18,7 +18,7 @@ import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
 import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, titleOf } from "./people";
 import { deskNeed, desksUsedAll, seatNew, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
-import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk } from "./types";
+import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk, Team } from "./types";
 import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
 import { roleTools } from "./data/roleTools";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
@@ -832,7 +832,23 @@ function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOf
   );
   return tr("{{name}} said yes. They need a permit first: {{route}}, about {{days}} days.", v);
 }
-/** Take someone on: their card, desk, team, equipment, and the news. */
+function hireNews(s: GameState, p: Person, team?: Team, left = 0, returning = false) {
+  const details = {
+    role: titleOf(p),
+    pay: fmt$(p.salary),
+    more: left > 0 ? feedMsg(" {{left}} more to hire on this post.", { left }) : "",
+  };
+  feed(
+    s,
+    "good",
+    returning ? feedMsg("{{name}} is back", { name: p.name }) : feedMsg("{{name}} joined", { name: p.name }),
+    team
+      ? feedMsg("{{role}}. Team: {{team}}. Monthly pay: {{pay}}.{{more}}", { ...details, team: teamMsg(team) })
+      : feedMsg("{{role}}. Monthly pay: {{pay}}.{{more}}", details),
+    undefined,
+    feedMsg("People team"),
+  );
+}
 /** [#27] Seat someone hired outside the hiring flow (the board's CEO): a manager at a level, at the headquarters. */
 export function admitDirect(s: GameState, p: Person, lvl: number) {
   p.eng = "employee";
@@ -844,7 +860,9 @@ export function admitDirect(s: GameState, p: Person, lvl: number) {
   s.people.push(p);
   if (p.role === "ceo") ceoArrives(s);
   equipNewHire(s, p);
+  hireNews(s, p);
 }
+/** Take someone on: their card, desk, team, equipment, and the news. */
 export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
   const a = h.a as Inbound,
     p = makePerson(s, a, h.role, h.sal);
@@ -877,34 +895,10 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
   signClauses(s, p);
   s.people.push(p);
   if (p.role === "ceo") ceoArrives(s);
-  const t = s.teams.find((x) => x.id === h.team) ?? s.teams[0];
-  if (t && !isCLevel(p)) t.members.push(p.id);
+  const team = isCLevel(p) ? undefined : (s.teams.find((x) => x.id === h.team) ?? s.teams[0]);
+  team?.members.push(p.id);
   equipNewHire(s, p);
-  if (h.src === "inbound")
-    feed(
-      s,
-      "good",
-      a.back ? feedMsg("{{name}} is back", { name: a.name }) : `${a.name} joined${a.intern ? " as an intern" : ""}`,
-      a.intern
-        ? feedMsg("Six months to show what they can do. Watch how fast they learn.")
-        : feedMsg("Welcome aboard.{{v0}}", { v0: t ? "" : feedMsg(" Put them on a team.") }),
-    );
-  else
-    feed(
-      s,
-      "good",
-      feedMsg("{{name}} accepted your offer", { name: a.name }),
-      feedMsg("{{v0}}Joining {{v1}} as {{v2}} {{l}} from {{v4}}, {{v5}}{{v6}}.{{v7}}", {
-        v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "",
-        v1: t ? teamMsg(t) : feedMsg("the company"),
-        v2: LV[p.level],
-        l: roleOf(h.role).l,
-        v4: CNAME[a.cc],
-        v5: MODE_L[h.mode],
-        v6: p.office ? ` at ${s.offices.find((o) => o.id === p.office)?.name ?? "the office"}` : "",
-        v7: t ? "" : feedMsg(" Put them on a team so they have work."),
-      }),
-    );
+  hireNews(s, p, team, left, h.src === "inbound" && !!a.back);
   return p;
 }
 export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } as const;

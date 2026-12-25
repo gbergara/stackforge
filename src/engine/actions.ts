@@ -44,7 +44,7 @@ import { markReplaced } from "./exits";
 import { dayRate } from "./data/gigs";
 import { priceLevel } from "./data/offices";
 import { setResearch, setRd, rdQueue, rdSettings } from "./research";
-import { recordExit } from "./exits";
+import { departureNews, recordExit } from "./exits";
 import { deptCap } from "./hr";
 import { expireDecisions } from "./core";
 import { isBackOffice, rememberJobShare } from "./work";
@@ -1176,13 +1176,15 @@ function run(s: GameState, a: Action): string {
       const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
       dropRefs(s, p); // mentees lose their mentor; the teams drop them
       leaverShock(s, p, prob ? 1 : 5, mates);
-      feed(
+      departureNews(
         s,
+        p,
+        p.internUntil != null && s.day >= p.internUntil
+          ? feedMsg("Their internship ended and they weren't offered a permanent job.")
+          : prob
+            ? feedMsg("Let go during probation. No severance.")
+            : feedMsg("They were let go. Severance paid: {{pay}}.", { pay: fmt$(sev) }),
         prob ? "" : "bad",
-        feedMsg("{{name}} left the company", { name: p.name }),
-        prob
-          ? feedMsg("Let go during probation. No severance.")
-          : feedMsg("Severance paid: {{v0}}. The team is a little shaken.", { v0: fmt$(sev) }),
       );
       return tr("{{v0}} has left.", { v0: p.name.split(" ")[0] });
     }

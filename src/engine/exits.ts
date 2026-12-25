@@ -3,9 +3,22 @@
 // tenure, and where they went. Turnover rate = separations in a year ÷ average headcount (the BLS JOLTS
 // definition); "regretted" = they were in the top third of their department's output (perfOf).
 import type { GameState, Person } from "./types";
-import { dateOf } from "./core";
+import { feedMsg, type FeedText } from "../i18n/messages";
+import { dateOf, feed } from "./core";
 import { ROLES, roleOf } from "./data/people";
-import { craftOf } from "./people";
+import { craftOf, titleOf } from "./people";
+
+/** Keep actual departures visible in both the HQ inbox and People mail. */
+export function departureNews(s: GameState, p: Person, reason: FeedText, type: "" | "bad" = "bad") {
+  feed(
+    s,
+    type,
+    feedMsg("{{name}} has left", { name: p.name }),
+    feedMsg("{{role}}. {{reason}}", { role: titleOf(p), reason }),
+    undefined,
+    feedMsg("People team"),
+  );
+}
 
 export interface ExitRec {
   d: number;
@@ -14,7 +27,7 @@ export interface ExitRec {
   role: string;
   level: number;
   days: number;
-  kind: "resigned" | "poached" | "let go" | "probation";
+  kind: "resigned" | "poached" | "let go" | "probation" | "contract ended";
   to?: string;
   reasons?: { k: string; v: number }[];
   pay: number;
