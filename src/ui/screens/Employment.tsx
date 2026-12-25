@@ -27,6 +27,7 @@ import {
   providerById,
   providersNow,
   riskOf,
+  riskWhy,
   strictness,
   b2bPremium,
   type Eng,
@@ -128,15 +129,23 @@ export function Employment({ s }: { s: GameState }) {
                 ? (() => {
                     const r = ents.filter((e) => e.ready <= s.day).length,
                       pend = ents.length - r;
-                    return `entities in ${r} ${r === 1 ? "country" : "countries"}${pend ? `, ${pend} being registered` : ""}`;
+                    return pend
+                      ? tr("entity countries: {{n}} ({{p}} being registered)", { n: r, p: pend })
+                      : tr("entity countries: {{n}}", { n: r });
                   })()
                 : k === "eor"
                   ? tr("{{v0}}/mo in provider fees", {
                       v0: fmt$(staff.filter((p) => engOf(s, p) === "eor").reduce((a, p) => a + feeOf(s, providerById(p.eor)!), 0)),
                     })
-                  : k === "contractor"
-                    ? tr("{{length}} at risk of an inspection", { length: risky.length })
-                    : tr("on fixed-term contracts")}
+                  : (() => {
+                      // [#221] each card counts its own people at risk
+                      const n = risky.filter((p) => engOf(s, p) === k).length;
+                      return k === "contractor"
+                        ? tr("{{length}} at risk of an inspection", { length: n })
+                        : n
+                          ? tr("on fixed-term contracts · {{n}} at risk of an inspection", { n })
+                          : tr("on fixed-term contracts");
+                    })()}
             </span>
           </div>
         ))}
@@ -145,9 +154,19 @@ export function Employment({ s }: { s: GameState }) {
         <div className="alert warn">
           <div>
             <b>
-              {risky.length} {risky.length === 1 ? tr("contractor looks") : tr("contractors look")} like{" "}
-              {risky.length === 1 ? tr("an employee") : "employees"}
+              {risky.length === 1
+                ? tr("1 person looks like an employee to a labour inspector")
+                : tr("{{n}} people look like employees to a labour inspector", { n: risky.length })}
             </b>
+            {/* [#221] who, and why: the parts of the risk that apply to each */}
+            <ul className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
+              {risky.map((p) => (
+                <li key={p.id}>
+                  <b>{tx(p.name)}</b> ({tx(ENG_L[engOf(s, p)])}, {tr("{{v0}}%/yr", { v0: (riskOf(s, p) * 100).toFixed(1) })}):{" "}
+                  {riskWhy(s, p).join("; ")}
+                </li>
+              ))}
+            </ul>
             <p>
               {tr(
                 "If inspectors rule that, you'd owe about {{v0}} in back social security and fines. Move them to a proper contract below{{v1}}.",
@@ -466,7 +485,9 @@ export function Employment({ s }: { s: GameState }) {
                       {e === "contractor" || e === "freelance" ? (
                         <span
                           className={rk >= 0.08 ? "warn" : "mute"}
-                          title={tr("If ruled an employee: ≈{{v0}}", { v0: fmt$(exposureOf(s, p)) })}
+                          title={`${tr("If ruled an employee: ≈{{v0}}", { v0: fmt$(exposureOf(s, p)) })}\n${riskWhy(s, p)
+                            .map((w) => `• ${w}`)
+                            .join("\n")}`}
                         >
                           {tr("{{v0}}%/yr", { v0: (rk * 100).toFixed(1) })}
                         </span>

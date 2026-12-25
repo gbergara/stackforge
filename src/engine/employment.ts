@@ -14,7 +14,7 @@ import { tr } from "../i18n/core";
 //  - EOR providers are invented, modelled on how the industry grew: payroll-partner networks in the 1990s and 2000s,
 //    global platforms from the 2010s, and a 2019–2021 boom with cheaper entrants (Staffing Industry Analysts EOR reports).
 import type { GameState, Person } from "./types";
-import { feed, fmt$, firstName, rng, year } from "./core";
+import { dateStr, feed, fmt$, firstName, rng, year } from "./core";
 import { at, countryOf, ssRate } from "./data/countries";
 import { CNAME, POOL } from "./data/people";
 import { CITIES } from "./data/offices";
@@ -347,6 +347,29 @@ export function riskOf(s: GameState, p: Person) {
   r *= 1 - 0.5 * legalCov(s); // [M124] counsel keeps contracts and practice clean
   return Math.min(0.6, r);
 }
+/** [#221] Why an inspector might call this person an employee: the parts of riskOf that apply, in words. */
+export function riskWhy(s: GameState, p: Person): string[] {
+  if (!isB2B(s, p)) return [];
+  const cc = workCountry(s, p),
+    tenure = (s.day - p.hired) / 365,
+    out: string[] = [];
+  const manages = p.track === "mgr" || s.people.some((x) => x !== p && managerOf(s, x) === p);
+  if (engOf(s, p) === "freelance")
+    out.push(
+      tenure < 1
+        ? tr("a short freelance contract (under a year) looks like real freelancing")
+        : tr("freelancing only for you for over a year, renewed again and again: that looks like a job"),
+    );
+  else out.push(tr("a contractor working only for you"));
+  if (tenure > 3) out.push(tr("with you for over three years"));
+  else if (tenure > 1) out.push(tr("with you for over a year"));
+  if (manages) out.push(tr("manages people, like an employee would"));
+  if (p.mode !== "remote") out.push(tr("works at your office, on your hours"));
+  if (strictness(cc, year(s)) >= 0.7) out.push(tr("{{country}} inspects disguised employment strictly", { country: tr(CNAME[cc] ?? cc) }));
+  if (p.cman) out.push(tr("contractor-management platform: lower risk"));
+  if (legalCov(s) > 0) out.push(tr("your legal counsel keeps the paperwork clean: lower risk"));
+  return out;
+}
 /** What a finding would cost: back social security (up to four years) plus a 30% fine. */
 export function exposureOf(s: GameState, p: Person) {
   const cc = workCountry(s, p),
@@ -477,6 +500,28 @@ export function renewFreelance(s: GameState, pid: string): string {
   return tr("{{v0}}'s contract renewed for six months.", { v0: firstName(p) });
 }
 
+/** [#221] Daily: a freelance contract that ends in a month, and again in a week, asks you in the mail: renew or let it end. */
+export function freelanceNotices(s: GameState) {
+  for (const p of s.people) {
+    if (p.founder || p.until == null || engOf(s, p) !== "freelance") continue;
+    if (s.delegate.employment && hrCan(s)) continue; // HR renews them
+    if (p.until - s.day !== 30 && p.until - s.day !== 7) continue;
+    feed(
+      s,
+      "decision",
+      feedMsg("{{v0}}'s contract ends in {{v1}} days", { v0: firstName(p), v1: p.until - s.day }),
+      feedMsg("{{name}}'s freelance contract ends on {{date}}. Renew it for six months, or let it end and they leave.", {
+        name: p.name,
+        date: dateStr(s, p.until),
+      }),
+      [
+        { label: feedMsg("Renew for six months"), action: { t: "renewFreelance", id: p.id } },
+        { label: feedMsg("Let it end"), action: { t: "noop" } },
+      ],
+    );
+  }
+}
+
 /** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms). */
 export function legalCov(s: GameState) {
   const n = s.people.filter((p) => !p.founder).length,
@@ -597,13 +642,7 @@ export function employmentMonth(s: GameState, leave: (p: Person, why: string) =>
           feedMsg("{{name}} has moved on. Renew contracts before they end (Company → Employment).", { name: p.name }),
         );
         leave(p, "contract ended");
-      } else if (p.until - s.day < 31)
-        feed(
-          s,
-          "",
-          feedMsg("{{v0}}'s contract ends in {{v1}} days", { v0: firstName(p), v1: p.until - s.day }),
-          feedMsg("Renew it on Company → Employment, or they leave."),
-        );
+      }
     }
   }
   // HR runs it: risky contractors get a proper contract; EOR staff move to your own entity once you have one

@@ -16,7 +16,7 @@ import { agentsDay } from "./agents";
 import { CNAME } from "./data/people";
 import { founderRoleTick } from "./exec";
 import { insolvencyMonth, insolvencyDay } from "./insolvency";
-import { employmentMonth } from "./employment";
+import { employmentMonth, freelanceNotices } from "./employment";
 import { allHandsTick } from "./allhands";
 import { orgsTick } from "./orgs";
 import { subsMonth, dealsMonth } from "./acquisitions";
@@ -93,6 +93,7 @@ function tickDay(s: GameState) {
   poachTick(s);
   founderSeat(s);
   contractsTick(s);
+  freelanceNotices(s); // [#221]
   offerMarket(s);
   autoClientsTick(s);
   boomerangMonth(s);
