@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.89.2](https://github.com/gbergara/stackforge/compare/v0.89.1...v0.89.2) (2026-12-25)
+
+### 🐛 Fixes
+
+* **relocation:** hold moves when the office is full instead of overbooking (refs [#281](https://github.com/gbergara/stackforge/issues/281)) ([2eb1df4](https://github.com/gbergara/stackforge/commit/2eb1df4e36fe0496e54c39f20f024de3d0512678))
+
 ## [0.89.1](https://github.com/gbergara/stackforge/compare/v0.89.0...v0.89.1) (2026-12-25)
 
 ### 🐛 Fixes
