@@ -106,7 +106,7 @@ describe("[#250] Security team under a CISO", () => {
     const sec = s.teams.find((t) => t.duties?.includes("security"))!;
     const eng = person(s, "security");
     sec.members.push(eng.id);
-    const ciso = person(s, "security", { track: "mgr", level: 5, lead: 80 });
+    const ciso = person(s, "security", { track: "mgr", level: 7, lead: 80 });
     sec.members.push(ciso.id);
     expect(act(s, { t: "newOrg", duty: "security" })).toBe("");
     const o = s.orgs!.find((x) => x.duty === "security")!;

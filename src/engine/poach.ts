@@ -14,6 +14,7 @@ import type { GameState, Person } from "./types";
 import { feed, fmt$, rng } from "./core";
 import { clamp } from "./models";
 import { heat, marketRole, payWhere, percentileIn, bandOf } from "./wages";
+import { isManagement } from "./data/people";
 import { firstName, logCareer, perfOf, titleOf, workPlace } from "./people";
 
 const RIVALS = [
@@ -37,8 +38,9 @@ const RIVALS = [
 
 export function poachHazard(s: GameState, p: Person) {
   if (p.founder || p.notice || p.poach || p.internUntil != null || s.day - p.hired < 180) return 0;
-  const med = marketRole(s, payWhere(s, p), p.role, p.level),
-    pc = percentileIn(p.salary, med, p.level),
+  const mgr = isManagement(p.track, p.level),
+    med = marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr),
+    pc = percentileIn(p.salary, med, p.level, mgr),
     pf = perfOf(s, p)?.pct ?? 0.5;
   const h = heat(s, workPlace(s, p).cc).v;
   return (
@@ -75,8 +77,9 @@ export function poachTick(s: GameState) {
   const r = rng(s);
   for (const p of s.people) {
     if (!r.chance(poachHazard(s, p))) continue;
-    const med = marketRole(s, payWhere(s, p), p.role, p.level),
-      b = bandOf(med, p.level);
+    const mgr = isManagement(p.track, p.level),
+      med = marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr),
+      b = bandOf(med, p.level, mgr);
     const sal = Math.max(Math.round((p.salary * 1.08) / 50) * 50, Math.round((b.p50 + (b.p75 - b.p50) * r.range(0.4, 1.3)) / 50) * 50);
     const by = poacher(s, r)?.name ?? r.pick(RIVALS),
       half = Math.round((p.salary + sal) / 2 / 50) * 50;

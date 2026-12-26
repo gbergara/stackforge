@@ -73,8 +73,8 @@ function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}, name = `P
 describe("[#315] office shortage advice", () => {
   it("flags a full office, names People and Finance, and recommends a real office to buy for the team", () => {
     const s = setup();
-    const peopleLead = hire(s, "recruiter", { track: "mgr", level: 5, lead: 90 }, "People Lead");
-    const cfo = hire(s, "accountant", { track: "mgr", level: 5, lead: 90 }, "Cfo Lead");
+    const peopleLead = hire(s, "recruiter", { track: "mgr", level: 7, lead: 90 }, "People Lead");
+    const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Lead");
     const a = officeShortage(s);
     expect(a.short).toBe(true);
     expect(a.free).toBe(0);
@@ -86,8 +86,8 @@ describe("[#315] office shortage advice", () => {
 
   it("sends an office-space mail with a 90-day cooldown and resets when the shortage clears", () => {
     const s = setup(316);
-    hire(s, "recruiter", { track: "mgr", level: 5, lead: 90 }, "People Lead");
-    hire(s, "accountant", { track: "mgr", level: 5, lead: 90 }, "Finance Lead");
+    hire(s, "recruiter", { track: "mgr", level: 7, lead: 90 }, "People Lead");
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Finance Lead");
     officeAdviceTick(s);
     const mail = s.feed.find((f) => f.title === "Office space is running short")!;
     expect(mail).toBeTruthy();
@@ -109,7 +109,7 @@ describe("[#315] office shortage advice", () => {
 
   it("adds a Head of People quarter-plan proposal to make room for the team", () => {
     const s = setup(317);
-    hire(s, "recruiter", { track: "mgr", level: 5, lead: 90 }, "People Lead");
+    hire(s, "recruiter", { track: "mgr", level: 7, lead: 90 }, "People Lead");
     const props = proposals(s);
     const o = props.find((x) => x.kind === "desks" && x.seat === "Head of People");
     expect(o).toBeTruthy();

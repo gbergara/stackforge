@@ -1,6 +1,7 @@
 // Invariants every game state must keep, checked by the bots after each action (scripts/monkey.ts) and by the
 // fast-check model-based test (src/engine/fuzz.test.ts).
 import type { GameState } from "../src/engine";
+import { TOP_MGR } from "../src/engine/data/people";
 import { providerById } from "../src/engine/employment";
 import { hasEntity, workCountry } from "../src/engine/ledger";
 import { desksUsed, officeCap } from "../src/engine/offices";
@@ -46,7 +47,7 @@ export function checks(s: GameState): string[] {
   const inTeams = s.teams.flatMap((t) => t.members);
   if (new Set(inTeams).size !== inTeams.length) out.push("person in two teams");
   for (const p of s.people) {
-    if (!inTeams.includes(p.id) && !(p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5)))
+    if (!inTeams.includes(p.id) && !(p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR)))
       out.push("person in no team"); // C-levels lead departments, outside teams
     if (p.office && !offs.has(p.office)) out.push("person in missing office");
     if (p.salary < 0) out.push("salary<0");

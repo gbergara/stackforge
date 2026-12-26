@@ -19,7 +19,7 @@ const exec = (s: ReturnType<typeof company>, id: string, since: number) =>
     founder: false,
     role: "backend",
     track: "mgr",
-    level: 5,
+    level: 7,
     levelSince: since,
     name: `Person ${id}`,
     career: [],
@@ -34,15 +34,15 @@ describe("one holder per top title", () => {
     const pay = (a.salary = 9000);
     s.people.push(a, b, c);
     oneTopSeat(s);
-    expect([a.level, b.level, c.level]).toEqual([4, 5, 4]);
+    expect([a.level, b.level, c.level]).toEqual([6, 7, 6]);
     expect(a.salary).toBe(pay);
-    expect(s.feed.some((f) => f.title === `One ${mgrTitle("backend", 5)}: Person pB`)).toBe(true);
+    expect(s.feed.some((f) => f.title === `One ${mgrTitle("backend", 7)}: Person pB`)).toBe(true);
   });
   it("an older save with two CTOs loads with one, and a day later still has one", () => {
     const s = company();
     s.people.push(exec(s, "pA", 100), exec(s, "pB", 50));
     const u = upgrade(JSON.parse(JSON.stringify(s)));
-    const top = () => u.people.filter((p) => p.track === "mgr" && p.level >= 5).length;
+    const top = () => u.people.filter((p) => p.track === "mgr" && p.level >= 7).length;
     expect(top()).toBe(1);
     tick(u);
     expect(top()).toBe(1);

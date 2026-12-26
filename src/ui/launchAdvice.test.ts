@@ -52,7 +52,7 @@ function leader(s: GameState, id: string, role: Person["role"], skill: number) {
     name: id,
     founder: false,
     track: "mgr",
-    level: 5,
+    level: 7,
     lead: skill,
     sk: [skill, skill, skill, skill],
   });

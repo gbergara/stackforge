@@ -57,7 +57,7 @@ function setup() {
     "accountant",
     5000,
   );
-  Object.assign(p, { track: "mgr", level: 5, lead: 100, sk: [40, 40, 100, 100] as Sk, office: "of-es", mode: "onsite", eng: "employee" });
+  Object.assign(p, { track: "mgr", level: 7, lead: 100, sk: [40, 40, 100, 100] as Sk, office: "of-es", mode: "onsite", eng: "employee" });
   s.people.push(p);
   const w = makePerson(
     s,

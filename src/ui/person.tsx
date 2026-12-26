@@ -13,7 +13,7 @@ import { BackOfficeCard } from "./screens/Budget";
 import { useEffect, useRef, useState } from "react";
 import { firstName } from "../engine/core";
 import { fmt$, shortDate, teamOf, year, type GameState, type Person } from "../engine";
-import { CNAME, LV, SKILLS } from "../engine/data/people";
+import { CNAME, LV, SKILLS, isManagement } from "../engine/data/people";
 import { SkillRows, skillsOf } from "./skills";
 import { LEAD_MIN, nextRound, joinedTitle } from "../engine/people";
 import {
@@ -1203,7 +1203,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
     offer = sal || fair;
   const P = o ? relocP(s, p, o.id, offer) : 0,
     cost = o ? relocCost(s, p, o.id, offer) : 0,
-    there = o ? marketRole(s, { city: o.city }, p.role, p.level) : 0,
+    there = o ? marketRole(s, { city: o.city }, p.role, p.level, s.day, false, isManagement(p.track, p.level)) : 0,
     tie = o ? homeTie(s, p, o.city) : 0;
   const home = livesIn(s, p),
     c = P > 0.6 ? "var(--good)" : P > 0.35 ? "var(--warn)" : "var(--bad)";

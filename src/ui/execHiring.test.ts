@@ -23,20 +23,25 @@ it("offers product, security, legal and COO positions in the job form", () => {
   const s = setup();
   const html = renderToStaticMarkup(createElement(JobForm, { s, close: () => {} }));
   for (const r of ["pm", "security", "lawyer"]) expect(html).toContain(`value="${r}"`);
-  expect(html).toContain('value="pm:5">Chief Product Officer (director)');
-  expect(html).toContain('value="security:5">CISO (director)');
-  expect(html).toContain('value="lawyer:5">General Counsel (director)');
-  expect(html).toContain('value="pm:4">Head of Product (manager)');
-  expect(html).toContain('value="lawyer:4">Head of Legal (manager)');
+  expect(html).toContain('value="pm:5">Senior Product Manager (senior manager)');
+  expect(html).toContain('value="pm:6">Head of Product (director)');
+  expect(html).toContain('value="pm:7">Chief Product Officer (executive)');
+  expect(html).toContain('value="security:5">Senior Security Manager (senior manager)');
+  expect(html).toContain('value="security:6">Security Director (director)');
+  expect(html).toContain('value="security:7">CISO (executive)');
+  expect(html).toContain('value="lawyer:4">Legal Manager (manager)');
+  expect(html).toContain('value="lawyer:6">Head of Legal (director)');
+  expect(html).toContain('value="lawyer:7">General Counsel (executive)');
+  expect(html).toContain('value="pm:4">Product Manager (manager)');
   expect(html).toContain('value="security:4">Security Manager (manager)');
-  expect(html).toContain('value="coo:4">COO (chief operating officer)');
+  expect(html).toContain('value="coo:7">COO (chief operating officer)');
 });
 
 for (const c of [
-  { role: "pm", lvl: 5, title: "Chief Product Officer", seat: "product" },
-  { role: "security", lvl: 5, title: "CISO", seat: "security" },
-  { role: "lawyer", lvl: 5, title: "General Counsel", seat: "legal" },
-  { role: "coo", lvl: 4, title: "COO", seat: "coo" },
+  { role: "pm", lvl: 7, title: "Chief Product Officer", seat: "product" },
+  { role: "security", lvl: 7, title: "CISO", seat: "security" },
+  { role: "lawyer", lvl: 7, title: "General Counsel", seat: "legal" },
+  { role: "coo", lvl: 7, title: "COO", seat: "coo" },
 ] as const) {
   it(`hires a ${c.title} and fills the ${c.seat} seat`, () => {
     const s = setup();

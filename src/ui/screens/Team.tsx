@@ -52,7 +52,7 @@ import {
   type Team as TeamT,
   type TargetRef,
 } from "../../engine";
-import { CHANNELS, CNAME, LV, NAMES, flag, roleOf } from "../../engine/data/people";
+import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, flag, roleOf } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { ToolOptions } from "../ToolOptions";
 import {
@@ -961,19 +961,29 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
   const ceo = s.people.find((p) => p.role === "ceo"),
     coo = s.people.find((p) => p.role === "coo");
   const out: { v: string; l: string; taken?: string }[] = [
-      { v: "ceo:4", l: tr("CEO (chief executive): you become Founder & Chair"), taken: ceo?.name },
-      { v: "coo:4", l: tr("COO (chief operating officer)"), taken: coo?.name },
+      { v: `ceo:${TOP_MGR}`, l: tr("CEO (chief executive): you become Founder & Chair"), taken: ceo?.name },
+      { v: `coo:${TOP_MGR}`, l: tr("COO (chief operating officer)"), taken: coo?.name },
     ],
     seen = new Set<string>();
-  for (const lvl of [3, 4, 5])
+  for (let lvl = 3; lvl <= TOP_MGR; lvl++)
     for (const r of leads) {
       const l = mgrTitle(r, lvl);
       if (seen.has(l)) continue;
       seen.add(l);
-      const holder = lvl === 5 ? s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === l) : undefined;
+      const holder =
+        lvl === TOP_MGR ? s.people.find((p) => p.track === "mgr" && p.level >= TOP_MGR && mgrTitle(p.role, TOP_MGR) === l) : undefined;
       out.push({
         v: `${r}:${lvl}`,
-        l: lvl === 3 ? l : lvl === 4 ? tr("{{l}} (manager)", { l }) : tr("{{l}} (director)", { l }),
+        l:
+          lvl === 3
+            ? l
+            : lvl === 4
+              ? tr("{{l}} (manager)", { l })
+              : lvl === 5
+                ? tr("{{l}} (senior manager)", { l })
+                : lvl === 6
+                  ? tr("{{l}} (director)", { l })
+                  : tr("{{l}} (executive)", { l }),
         taken: holder?.name,
       });
     }
@@ -984,7 +994,7 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
 function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   const hr = deptCap(s, "people"),
     [edit, setEdit] = useState(false),
-    [minSk, setMinSk] = useState(j.brief?.minSk ?? hireBar(j.role, j.lvl)),
+    [minSk, setMinSk] = useState(j.brief?.minSk ?? hireBar(j.role, j.lvl, !!j.mgr)),
     [maxSal, setMaxSal] = useState(j.brief?.maxSal ?? Math.round((j.sal * 1.1) / 50) * 50),
     [modes, setModes] = useState<JobPost["remote"][]>(j.brief?.modes ?? [j.remote]),
     [office, setOffice] = useState(j.office ?? s.hq ?? "");
@@ -1419,7 +1429,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     [minSk, setMinSk] = useState(pre?.minSk ?? 0),
     [maxSal, setMaxSal] = useState(0),
     [also, setAlso] = useState<JobPost["remote"][]>([]);
-  const bar = minSk || hireBar(f.role, f.mgr ? Math.max(2, f.lvl - 1) : f.lvl),
+  const bar = minSk || hireBar(f.role, f.mgr ? Math.max(2, f.lvl - 1) : f.lvl, !!f.mgr),
     cap = maxSal || Math.round((f.sal * 1.1) / 50) * 50;
   const mk = jobMarket(s, { lvl: f.lvl, remote: "onsite", role: f.role, office: f.office || undefined }),
     mkFrom = jobMarket(s, f),
@@ -1509,7 +1519,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
             </select>
           </div>
         )}
-        {!(f.mgr && f.lvl >= 5) && (
+        {!(f.mgr && f.lvl >= TOP_MGR) && (
           <div className="field">
             <label htmlFor="jn">{tr("How many")}</label>
             <input
@@ -1702,7 +1712,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
               t: "postJob",
               ...f,
               team,
-              count: f.mgr && f.lvl >= 5 ? 1 : count,
+              count: f.mgr && f.lvl >= TOP_MGR ? 1 : count,
               replaces: pre?.replaces,
               from: f.from || undefined,
               mgr: f.mgr || undefined,
@@ -2294,7 +2304,7 @@ function Hiring({ s }: { s: GameState }) {
                               stale.some((x) => x.id === j.id),
                             ),
                             team = s.teams.find((t) => t.id === j.team),
-                            level = j.mgr ? (j.lvl >= 5 ? "Director / C-level" : j.lvl === 4 ? "Manager" : "Team Lead") : LV[j.lvl];
+                            level = j.mgr ? (MG[j.lvl] ?? MG[TOP_MGR]) : LV[j.lvl];
                           return (
                             <tr key={j.id}>
                               <td data-label={tr("Role")}>
@@ -2806,7 +2816,7 @@ function TeamSkills({ ms, duties }: { ms: Person[]; duties?: string[] }) {
                     : p.internUntil != null
                       ? tr("Intern")
                       : p.track === "mgr" && p.level >= 3
-                        ? p.level >= 5
+                        ? p.level >= TOP_MGR
                           ? tr("Exec")
                           : p.level >= 4
                             ? tr("Mgr")

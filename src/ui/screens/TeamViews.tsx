@@ -16,6 +16,7 @@ import { eligible, quitHazard, statusOf, titleOf, workPlace } from "../../engine
 import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
 import { holidayName, onHoliday } from "../../engine/holidays";
 import { marketRole, payWhere, percentileIn } from "../../engine/wages";
+import { isManagement } from "../../engine/data/people";
 import { orgOf } from "../../engine/orgs";
 import { hrRetention } from "../../engine/hr";
 import { DUTIES, allProducts } from "../../engine/work";
@@ -115,7 +116,8 @@ export function PeopleList({ s }: { s: GameState }) {
       leader = leaderPlace(s, p) ?? "",
       role = roleOf(p.role),
       w = workPlace(s, p),
-      med = p.founder ? 0 : marketRole(s, payWhere(s, p), p.role, p.level),
+      mgr = isManagement(p.track, p.level),
+      med = p.founder ? 0 : marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr),
       risk = p.founder ? 0 : 1 - Math.pow(1 - quitHazard(s, p, retention), 12);
     return {
       p,
@@ -126,7 +128,7 @@ export function PeopleList({ s }: { s: GameState }) {
       w,
       whereL: tx(w.l.replace(/^.*, /, "")),
       med,
-      pos: p.founder ? -1 : percentileIn(p.salary, med, p.level),
+      pos: p.founder ? -1 : percentileIn(p.salary, med, p.level, mgr),
       pf: perf.get(p.id)?.pct ?? -1,
       rk: risk,
       st: statusOf(s, p),

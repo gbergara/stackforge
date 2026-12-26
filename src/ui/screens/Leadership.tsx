@@ -300,16 +300,16 @@ export function Leadership({ s }: { s: GameState }) {
     missing = gaps(s);
   const [pick, setPick] = useState<string[]>(() => (e && !e.held ? recommended(e.props, e.strategy).map((o) => o.id) : []));
   const JOB: Record<string, string> = {
-    exec: "ceo:4",
-    eng: "backend:5",
-    marketing: "marketer:5",
-    sales: "sales:5",
-    finance: "accountant:5",
-    people: "recruiter:5",
-    legal: "lawyer:5",
-    product: "pm:5",
-    coo: "coo:4",
-    security: "security:5",
+    exec: "ceo:7",
+    eng: "backend:7",
+    marketing: "marketer:7",
+    sales: "sales:7",
+    finance: "accountant:7",
+    people: "recruiter:7",
+    legal: "lawyer:7",
+    product: "pm:7",
+    coo: "coo:7",
+    security: "security:7",
   };
   const hire = (d: string) => {
     sessionStorage.setItem("sf.jobpos", JOB[d]);
@@ -472,7 +472,7 @@ export function Leadership({ s }: { s: GameState }) {
               <b>{tr("No other executives yet")}</b>
               <p>
                 {tr(
-                  "You're the CEO. Executive meetings need one more executive: hire one, promote a manager to level 5, or take another seat yourself below (CTO, CMO, CFO…).",
+                  "You're the CEO. Executive meetings need one more executive: hire one, promote a manager to Executive, or take another seat yourself below (CTO, CMO, CFO…).",
                 )}
               </p>
             </div>

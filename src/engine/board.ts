@@ -25,7 +25,7 @@ import { dateOf, expireDecisions, feed, fmt$, rng, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { burn, mrr, spend, hqCountry } from "./ledger";
-import { NAMES, fullName } from "./data/people";
+import { NAMES, TOP_MGR, fullName } from "./data/people";
 import { valuation } from "./funding";
 import { ceoOf } from "./exec";
 import { genApp, makePerson, admitDirect } from "./hiring";
@@ -265,7 +265,7 @@ export function replaceCeo(s: GameState, v: { yes: number; no: number }) {
   const job = {
     id: "board",
     role: "ceo",
-    lvl: 5,
+    lvl: TOP_MGR,
     sal: 0,
     remote: "onsite",
     lang: "",
@@ -276,9 +276,9 @@ export function replaceCeo(s: GameState, v: { yes: number; no: number }) {
     apps: [],
   } as unknown as JobPost;
   const a = genApp(s, job),
-    sal = Math.max(a.ask, marketRole(s, { cc: hqCountry(s) }, "ceo", 5));
+    sal = Math.max(a.ask, marketRole(s, { cc: hqCountry(s) }, "ceo", TOP_MGR, s.day, false, true));
   const p = makePerson(s, a, "ceo", sal);
-  admitDirect(s, p, 5);
+  admitDirect(s, p, TOP_MGR);
   spend(s, "Recruiting|Recruiter fees", Math.round((sal * 12) / 3), `Executive search for a CEO (${p.name})`);
   b.conf = 60;
   b.warned = undefined;

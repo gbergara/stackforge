@@ -93,7 +93,7 @@ function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}) {
 }
 function ready() {
   const s = setup();
-  hire(s, "accountant", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 100, 100] as Sk, salary: 5000 });
+  hire(s, "accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 100, 100] as Sk, salary: 5000 });
   const emp = hire(s, "backend", { salary: 15_000 });
   relocReviewTick(s);
   return { s, emp };

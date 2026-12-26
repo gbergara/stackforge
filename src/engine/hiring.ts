@@ -40,7 +40,7 @@ import { equipNewHire } from "./gear";
 import { capacity, levelFor, core, dowIsWeekday, leadShare } from "./people";
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
-import { TOP_IC, LV_MIN } from "./data/people";
+import { TOP_IC, TOP_MGR, LV_MIN, M_MIN } from "./data/people";
 
 /** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
 export function execTaken(s: GameState, role: string, ignoreJobs = false): string {
@@ -169,11 +169,9 @@ export function genApp(s: GameState, j: JobPost): Applicant {
   const techs = roleTech(s, j.role);
   if (j.lang && TECH[j.lang]?.y <= year(s) && !techs.includes(j.lang) && r.chance(0.7)) techs.unshift(j.lang);
   const ccPay = cc === local ? payF : payLevel(s, { cc });
+  const askLvl = j.mgr ? j.lvl : levelFor(top);
   const ask0 =
-    marketPay(j.mgr ? j.lvl : levelFor(top), year(s)) *
-    rolePay(j.role, year(s)) *
-    payDraw(r, levelFor(top)) *
-    (j.remote === "remote" ? ccPay : payF);
+    marketPay(askLvl, year(s), !!j.mgr) * rolePay(j.role, year(s)) * payDraw(r, askLvl, !!j.mgr) * (j.remote === "remote" ? ccPay : payF);
   // round to €50, or to €5 for low-wage countries (Ethiopia in 1996 is ≈2% of Spain), never to zero
   const ask = ask0 >= 1000 ? Math.round(ask0 / 50) * 50 : Math.max(5, Math.round(ask0 / 5) * 5);
   const lead = clamp(Math.round(r.gauss(j.mgr ? 35 + (j.lvl - 3) * 15 : 8 + j.lvl * 12, 8)), 1, 95);
@@ -234,13 +232,14 @@ export function postJob(
   const why = hireBlock(s, o.remote) || execTaken(s, o.role);
   if (why) return why;
   // one CTO, one CFO…: a top title can't be hired twice (open posts count too)
-  if (o.mgr && o.lvl >= 5) {
-    const top = mgrTitle(o.role, 5),
-      who = s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === top);
+  if (o.mgr && o.lvl >= TOP_MGR) {
+    const top = mgrTitle(o.role, TOP_MGR),
+      who = s.people.find((p) => p.track === "mgr" && p.level >= TOP_MGR && mgrTitle(p.role, TOP_MGR) === top);
     if (who) return tr("You already have a {{top}}: {{name}}.", { top, name: who.name });
-    if (s.jobs.some((j) => j.mgr && j.lvl >= 5 && mgrTitle(j.role, 5) === top)) return tr("You're already hiring a {{top}}.", { top });
+    if (s.jobs.some((j) => j.mgr && j.lvl >= TOP_MGR && mgrTitle(j.role, TOP_MGR) === top))
+      return tr("You're already hiring a {{top}}.", { top });
   }
-  const n = (o.mgr && (o.lvl ?? 0) >= 5) || o.role === "ceo" || o.role === "coo" ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CEO, COO, CTO, CFO…
+  const n = (o.mgr && (o.lvl ?? 0) >= TOP_MGR) || o.role === "ceo" || o.role === "coo" ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CEO, COO, CTO, CFO…
   const ch = CHANNELS.find((c) => c[0] === o.chan);
   if (!ch) return tr("Pick a channel.");
   if (o.chan === "inhouse" && !deptCap(s, "people").cap)
@@ -329,8 +328,15 @@ export const freeDesks = (s: GameState, j: JobPost) => {
 /** [M120] The skill bar for a level, in the skill the role is judged on: support staff on Support, which starts at
  * 25 + 12 × level (a Mid ≈ 37, a Senior ≈ 49); everyone else 90% of the level's minimum (mixed roles like full-stack
  * blend in a weaker skill). Less 3 points: an interviewer's read is noisy. */
-export const hireBar = (role: string, lvl: number) =>
-  Math.max(1, Math.round((role === "support" ? Math.min(99, 25 + 12 * lvl) : (LV_MIN[Math.min(TOP_IC, lvl)] ?? 40) * 0.9) - 3));
+export const hireBar = (role: string, lvl: number, mgr = false) =>
+  Math.max(
+    1,
+    Math.round(
+      (role === "support"
+        ? Math.min(99, 25 + 12 * lvl)
+        : ((mgr ? M_MIN[Math.min(TOP_MGR, lvl)] : LV_MIN[Math.min(TOP_IC, lvl)]) ?? 40) * 0.9) - 3,
+    ),
+  );
 /** [M120] Delegated hiring: every post of a team with a lead gets a brief from that lead: the level's minimum
  * skill, and the cautious ceiling above. */
 export function delegateBriefs(s: GameState) {
@@ -342,12 +348,12 @@ export function delegateBriefs(s: GameState) {
     if (j.brief?.by && j.brief.by !== m?.id) j.brief = undefined;
     if (!m || j.brief?.by === m.id) continue;
     const cap = hiringCeiling(s, j);
-    j.brief = { minSk: hireBar(j.role, j.lvl), maxSal: cap || j.sal, day: s.day, modes: [j.remote], by: m.id };
+    j.brief = { minSk: hireBar(j.role, j.lvl, !!j.mgr), maxSal: cap || j.sal, day: s.day, modes: [j.remote], by: m.id };
   }
   // the lead's own briefs follow today's numbers (bar, salary ceiling)
   for (const j of s.jobs)
     if (j.brief?.by) {
-      j.brief.minSk = hireBar(j.role, j.lvl);
+      j.brief.minSk = hireBar(j.role, j.lvl, !!j.mgr);
       j.brief.maxSal = hiringCeiling(s, j) || j.sal;
     }
 }
@@ -927,13 +933,19 @@ export const MODE_L = { onsite: "on-site", hybrid: "hybrid", remote: "remote" } 
 export const ROLE_OPTIONS = ROLES.filter((r) => r.id !== "founder");
 
 /** Market pay for a job post where the hire will work: the office's city, or the target country for remote posts aimed at one. */
-export function jobMarket(s: GameState, j: { lvl: number; remote: JobPost["remote"]; from?: string; office?: string; role?: string }) {
+export function jobMarket(
+  s: GameState,
+  j: { lvl: number; remote: JobPost["remote"]; from?: string; office?: string; role?: string; mgr?: boolean },
+) {
   const of = s.offices.find((o) => o.id === j.office) ?? s.offices.find((o) => o.id === s.hq);
   return marketRole(
     s,
     j.from && j.remote !== "onsite" ? { cc: j.from } : of ? { city: of.city } : { cc: homeCc(s) },
     j.role ?? "backend",
     j.lvl,
+    s.day,
+    false,
+    !!j.mgr,
   );
 }
 

@@ -18,7 +18,7 @@ import type { Duty, GameState, JobPost, Person, RoleId, Team } from "./types";
 import { covers, allProducts } from "./work";
 import { feed, fmt$, person, uid, year } from "./core";
 import { CATS } from "./data/categories";
-import { LV, marketPay, roleOf } from "./data/people";
+import { LV, TOP_MGR, marketPay, roleOf } from "./data/people";
 import { ticketRate } from "./products";
 import { hireBlock, postJob, jobMarket } from "./hiring";
 import { localMarket } from "./people";
@@ -438,7 +438,7 @@ export function leadershipTick(s: GameState) {
       );
     }
     // directors: span of control and team shape
-    if (lead.level >= 5 || (lead.level >= 4 && lead.lead >= 65)) {
+    if (lead.level >= TOP_MGR - 1 || (lead.level >= 4 && lead.lead >= 65)) {
       const n = t.members.length;
       const gtm = t.members
         .map((id) => person(s, id))

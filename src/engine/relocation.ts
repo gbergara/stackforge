@@ -8,7 +8,7 @@ import { tr } from "../i18n/core";
 // friends, a partner's job) vary by person and grow with the years they've lived there (Mincer 1978, family migration).
 import type { GameState, Person, RelocHold } from "./types";
 import { cityById } from "./data/offices";
-import { CNAME } from "./data/people";
+import { CNAME, isManagement } from "./data/people";
 import { hasEntity } from "./ledger";
 import { feed, firstName, fmt$, rng, shortDate, uid } from "./core";
 import { logistic } from "./models";
@@ -49,7 +49,7 @@ export const relocCost = (s: GameState, p: Person, oid: string, salary: number) 
 export function fairOffer(s: GameState, p: Person, oid: string) {
   const o = s.offices.find((x) => x.id === oid)!;
   const now = localMarket(s, p),
-    there = marketRole(s, { city: o.city }, p.role, p.level);
+    there = marketRole(s, { city: o.city }, p.role, p.level, s.day, false, isManagement(p.track, p.level));
   return Math.max(200, Math.round((p.salary * there) / Math.max(1, now) / 50) * 50);
 }
 /** P(they say yes): logistic in the change of real pay, the pull of a richer place, roots and personality. */
@@ -64,7 +64,7 @@ export function relocP(s: GameState, p: Person, oid: string, salary: number) {
   const o = s.offices.find((x) => x.id === oid);
   if (!o) return 0;
   const now = localMarket(s, p),
-    there = marketRole(s, { city: o.city }, p.role, p.level);
+    there = marketRole(s, { city: o.city }, p.role, p.level, s.day, false, isManagement(p.track, p.level));
   const real = salary / Math.max(1, there) / (p.salary / Math.max(1, now));
   const pull = Math.log(payLevel(s, { city: o.city }) / Math.max(0.05, payLevel(s, payWhere(s, p))));
   const trait = p.trait === "Ambitious" ? 0.6 : p.trait === "Calm" ? -0.3 : 0;

@@ -1,4 +1,4 @@
-import { BAND, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../../engine/data/people";
+import { BAND, LV, LV_MIN, M_BAND, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../../engine/data/people";
 import { LEAD_MIN, mgrTitle } from "../../engine/people";
 import { fmt$, year, type GameState, type Person } from "../../engine";
 import { tr } from "../../i18n";
@@ -21,7 +21,7 @@ function PeopleAt({ ps }: { ps: Person[] }) {
 export function CareerPaths({ s }: { s: GameState }) {
   const y = year(s),
     ic = Array.from({ length: TOP_IC + 1 }, (_, i) => i),
-    mgmt = [3, 4, 5];
+    mgmt = Array.from({ length: TOP_MGR - 2 }, (_, i) => i + 3);
   return (
     <div className="stack" style={{ gap: 14 }}>
       <section className="card stack" style={{ gap: 8 }}>
@@ -84,7 +84,7 @@ export function CareerPaths({ s }: { s: GameState }) {
         </div>
         <p className="small mute" style={{ margin: 0 }}>
           {tr(
-            "Management keeps its own ladder: Team Lead, Manager and Director / C-level. A level-5 manager is a C-level and sits in Leadership, not in a team.",
+            "Management keeps its own ladder: Team Lead, Manager, Senior Manager, Director and Executive. An Executive (C-level or top department head) sits in Leadership, not in a team.",
           )}
         </p>
         <div className="scroll">
@@ -109,8 +109,8 @@ export function CareerPaths({ s }: { s: GameState }) {
                     </td>
                     <td className="small">{i === 3 ? tr("Team Lead · {{l}}", { l: tr("Backend dev") }) : mgrTitle("backend", i)}</td>
                     <td className="r num">
-                      {fmt$(marketPay(i, y))}
-                      <span className="tiny mute"> ×{BAND[i]}</span>
+                      {fmt$(marketPay(i, y, true))}
+                      <span className="tiny mute"> ×{M_BAND[i]}</span>
                     </td>
                     <td className="r num">≥ {LEAD_MIN[i]}</td>
                     <td className="small">{i >= TOP_MGR ? tr("Top step") : tr("{{n}} months", { n: Math.round(TENURE[i] / 30) })}</td>

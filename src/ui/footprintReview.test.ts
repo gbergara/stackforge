@@ -84,7 +84,7 @@ function ready() {
   const s = setup();
   hire(s, "accountant", {
     track: "mgr",
-    level: 5,
+    level: 7,
     lead: 100,
     sk: [40, 40, 100, 100] as Sk,
     salary: 5000,
@@ -137,7 +137,7 @@ describe("[#279] footprint review UI", () => {
 
   it("shows an integration review after an acquisition and links its mail to Finance", () => {
     const s = setup(280);
-    hire(s, "accountant", { track: "mgr", level: 5, lead: 90, sk: [40, 40, 90, 90] as Sk, salary: 5000 });
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 90, sk: [40, 40, 90, 90] as Sk, salary: 5000 });
     footprintAfterAcquisition(s, "of-empty", "TargetCo");
     const html = renderToStaticMarkup(createElement(FootprintReview, { s }));
     expect(html).toContain("Integration review");

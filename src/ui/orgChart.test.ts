@@ -35,7 +35,7 @@ function setup(seed = 310) {
 }
 function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}) {
   const p = makePerson(s, { name: `P${s.people.length} ${role}`, cc: "ES", sk: SK, techs: ["PHP"], trait: "Calm" }, role, 5000);
-  Object.assign(p, { hired: s.day - 200, track: "mgr", level: 5, lead: 80, ...extra });
+  Object.assign(p, { hired: s.day - 200, track: "mgr", level: 7, lead: 80, ...extra });
   s.people.push(p);
   return p;
 }
@@ -74,7 +74,7 @@ describe("[#310] org chart hierarchy and readability", () => {
 
   it("shows a hired CEO between the company and the C-levels", () => {
     const s = setup(311);
-    const ceo = hire(s, "ceo", { level: 5, lead: 90 });
+    const ceo = hire(s, "ceo", { level: 7, lead: 90 });
     hire(s, "backend");
     const html = renderToStaticMarkup(createElement(OrgChart, { s }));
     expect(html).toContain("data-org-company");

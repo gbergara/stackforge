@@ -22,7 +22,7 @@ import { isHoliday, onHoliday, holidayName } from "./holidays";
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, peopleRevision, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
-import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, roleOf } from "./data/people";
+import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, isManagement, roleOf } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, lifeTick, outgoings } from "./life";
 import { TECH_K } from "./work";
@@ -86,7 +86,7 @@ export function craftOf(role: string, sk: Sk, care = 0): { k: string; v: number;
 }
 export const craft = (p: { role: string; sk: Sk; care?: number }) => craftOf(p.role, p.sk, p.care ?? 0);
 export const levelFor = (x: number) => LV_MIN.reduce((a, m, i) => (x >= m ? i : a), 0);
-/** Management titles: Team Lead (3), then a manager (4) and a director or C-level executive (5) by department. */
+/** Management titles: Team Lead (3), Manager (4), Senior Manager (5), Director (6), Executive (7) by department. */
 /** set each day by work.ts: a hired CEO exists (the founder then chairs) */
 export let hasCeo = false;
 export const setHasCeo = (v: boolean) => {
@@ -102,22 +102,22 @@ export function mgrTitle(role: string, level: number): string {
   if (role === "coo") return "COO";
   const d = roleOf(role as never).d;
   if (level < 4) return tr("Team Lead · {{l}}", { l: roleOf(role as never).l });
-  const T: Record<string, [string, string]> = {
-    eng: ["Engineering Manager", "CTO"],
-    ops: ["Head of Infrastructure", "CTO"],
-    qa: ["QA Manager", "Head of Quality"],
-    design: ["Design Manager", "Head of Design"],
-    product: ["Head of Product", "Chief Product Officer"],
-    security: ["Security Manager", "CISO"],
-    sales: ["Sales Manager", "VP of Sales"],
-    marketing: ["Marketing Manager", "CMO"],
-    support: ["Support Manager", "Head of Customer Success"],
-    finance: ["Finance Manager", "CFO"],
-    people: ["People Manager", "Head of People"],
-    legal: ["Head of Legal", "General Counsel"],
+  const T: Record<string, [string, string, string, string]> = {
+    eng: ["Engineering Manager", "Senior Engineering Manager", "Engineering Director", "CTO"],
+    ops: ["Infrastructure Manager", "Senior Infrastructure Manager", "Head of Infrastructure", "CTO"],
+    qa: ["QA Manager", "Senior QA Manager", "QA Director", "Head of Quality"],
+    design: ["Design Manager", "Senior Design Manager", "Design Director", "Head of Design"],
+    product: ["Product Manager", "Senior Product Manager", "Head of Product", "Chief Product Officer"],
+    security: ["Security Manager", "Senior Security Manager", "Security Director", "CISO"],
+    sales: ["Sales Manager", "Senior Sales Manager", "Sales Director", "VP of Sales"],
+    marketing: ["Marketing Manager", "Senior Marketing Manager", "Marketing Director", "CMO"],
+    support: ["Support Manager", "Senior Support Manager", "Support Director", "Head of Customer Success"],
+    finance: ["Finance Manager", "Senior Finance Manager", "Finance Director", "CFO"],
+    people: ["People Manager", "Senior People Manager", "People Director", "Head of People"],
+    legal: ["Legal Manager", "Senior Legal Manager", "Head of Legal", "General Counsel"],
   };
-  const t = T[d] ?? ["Manager", "Director"];
-  return level >= 5 ? t[1] : t[0];
+  const t = T[d] ?? ["Manager", "Senior Manager", "Director", "Executive"];
+  return t[Math.max(0, Math.min(3, level - 4))];
 }
 /** [#146] Job titles and role names stay in English (the maintainer's choice): the Spanish sweep skips them. */
 export const jobTitles = () => [
@@ -193,6 +193,30 @@ export const jobTitles = () => [
     "Principal database engineer",
     "Director of data infrastructure",
     "Database Fellow",
+    "Senior Engineering Manager",
+    "Engineering Director",
+    "Infrastructure Manager",
+    "Senior Infrastructure Manager",
+    "Senior QA Manager",
+    "QA Director",
+    "Senior Design Manager",
+    "Design Director",
+    "Product Manager",
+    "Senior Product Manager",
+    "Senior Security Manager",
+    "Security Director",
+    "Senior Sales Manager",
+    "Sales Director",
+    "Senior Marketing Manager",
+    "Marketing Director",
+    "Senior Support Manager",
+    "Support Director",
+    "Senior Finance Manager",
+    "Finance Director",
+    "Senior People Manager",
+    "People Director",
+    "Legal Manager",
+    "Senior Legal Manager",
   ],
   ...["Engineering Manager", "CTO", "Head of Infrastructure", "QA Manager", "Head of Quality", "Design Manager", "Head of Design"],
   ...["Head of Product", "Chief Product Officer", "Security Manager", "CISO", "Sales Manager", "VP of Sales", "Marketing Manager"],
@@ -634,8 +658,8 @@ const tenureLeft = (s: GameState, p: Person) => {
   if (!hasNextLevel(p)) return Infinity;
   return Math.max(0, (TENURE[Math.min(TENURE.length - 1, p.level)] ?? 1095) - (s.day - p.levelSince));
 };
-/** Management levels (Team Lead 3, Manager 4, Director 5) need leadership instead of craft skill. */
-export const LEAD_MIN = [0, 0, 0, 40, 60, 75];
+/** Management levels (Team Lead 3, Manager 4, Senior Manager 5, Director 6, Executive 7) need leadership instead of craft skill. */
+export const LEAD_MIN = [0, 0, 0, 40, 60, 70, 80, 90];
 export const barFor = (p: Person, lvl: number): { k: string; v: number; need: number; mix?: string } =>
   p.track === "mgr" && lvl >= 3
     ? { k: "Leadership", v: p.lead, need: LEAD_MIN[Math.min(TOP_MGR, lvl)] }
@@ -647,36 +671,36 @@ export const eligible = (p: Person) =>
 export const canPromote = (s: GameState, p: Person) => eligible(p) && tenureLeft(s, p) === 0 && !seatTaken(s, p);
 /** A company has one CTO, one CFO, one Head of People…: the top seat of a department can't be doubled. */
 export function seatTaken(s: GameState, p: Person): string {
-  if (p.track !== "mgr" || p.level + 1 < 5) return "";
-  const t = mgrTitle(p.role, 5),
-    who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= 5 && mgrTitle(x.role, 5) === t);
+  if (p.track !== "mgr" || p.level + 1 < TOP_MGR) return "";
+  const t = mgrTitle(p.role, TOP_MGR),
+    who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= TOP_MGR && mgrTitle(x.role, TOP_MGR) === t);
   return who ? tr("{{name}} is already {{t}}.", { name: who.name, t }) : "";
 }
-/** [Run 0.72.1] One holder per top title, whatever made the second one (a move to management at level 5, an
+/** [Run 0.72.1] One holder per top title, whatever made the second one (a move to management at Executive level, an
  *  acquisition or a subsidiary merging in): the one longest in the post keeps it, the other steps down to Director
- *  (level 4) of the same department on the same pay. Runs on load and daily. */
+ *  (level 6) of the same department on the same pay. Runs on load and daily. */
 export function oneTopSeat(s: GameState) {
   const by = new Map<string, Person[]>();
   for (const p of s.people)
-    if (!p.founder && p.track === "mgr" && p.level >= 5) {
-      const t = mgrTitle(p.role, 5);
+    if (!p.founder && p.track === "mgr" && p.level >= TOP_MGR) {
+      const t = mgrTitle(p.role, TOP_MGR);
       by.set(t, [...(by.get(t) ?? []), p]);
     }
   for (const [t, ps] of by) {
     if (ps.length < 2) continue;
     const [keep, ...rest] = [...ps].sort((a, b) => (a.levelSince ?? 0) - (b.levelSince ?? 0));
     for (const p of rest) {
-      p.level = 4;
+      p.level = TOP_MGR - 1;
       p.levelSince = s.day;
       touchPeople(s);
-      logCareer(s, p, "seat", `Became ${mgrTitle(p.role, 4)}: ${keep.name} is ${t}`);
+      logCareer(s, p, "seat", `Became ${mgrTitle(p.role, TOP_MGR - 1)}: ${keep.name} is ${t}`);
       feed(
         s,
         "",
         feedMsg("One {{t}}: {{name}}", { t, name: keep.name }),
         feedMsg("{{other}} becomes {{title}} under {{name}}, on the same pay. A department has one head.", {
           other: p.name,
-          title: mgrTitle(p.role, 4),
+          title: mgrTitle(p.role, TOP_MGR - 1),
           name: firstName(keep),
         }),
       );
@@ -685,11 +709,7 @@ export function oneTopSeat(s: GameState) {
 }
 export const nextTitle = (p: Person, track = p.track) =>
   track === "mgr" && p.level + 1 >= 3
-    ? p.role === "accountant" && p.level + 1 >= 4
-      ? p.level + 1 >= 5
-        ? "CFO"
-        : "Finance Manager"
-      : (MG[Math.min(TOP_MGR, p.level + 1)] ?? "Director")
+    ? mgrTitle(p.role, Math.min(TOP_MGR, p.level + 1))
     : (LV[Math.min(TOP_IC, p.level + 1)] ?? LV[TOP_IC]);
 
 const COUNTERS = new Set(["Bugs fixed", "Features shipped", "Contracts delivered"]);
@@ -1011,10 +1031,10 @@ export function leaverShock(s: GameState, leaver: { id: string }, hit: number, t
     far = (hit * 5) / n;
   for (const x of s.people) if (!x.founder && x.id !== leaver.id) x.morale = Math.max(1, x.morale - (mates.has(x.id) ? hit : far));
 }
-/** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Director 90%. */
+/** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Senior Manager 80%, Director 90%, Executive 95%. */
 // the founder can lead their own team too (Team Lead time), but never decides "for you" (see leadership.ts)
 export const leadShare = (p: Person) =>
-  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? ([0, 0, 0, 0.3, 0.7, 0.9][p.level] ?? 0) : 0;
+  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? ([0, 0, 0, 0.3, 0.7, 0.8, 0.9, 0.95][p.level] ?? 0) : 0;
 export const canLeadTrack = (p: Person) => !p.founder && p.track === "ic" && p.level >= 2 && p.lead >= LEAD_MIN[3];
 export function moveToManagement(s: GameState, id: string): string {
   const p = s.people.find((x) => x.id === id);
@@ -1099,7 +1119,7 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   p.salary = sal;
   touchPeople(s);
   logCareer(s, p, "promo", `Promoted to ${titleOf(p)}`, before);
-  if (p.track === "mgr" && p.level >= 5) for (const t of s.teams) t.members = t.members.filter((id) => id !== p.id); // [M116] a C-level joins Leadership
+  if (p.track === "mgr" && p.level >= TOP_MGR) for (const t of s.teams) t.members = t.members.filter((id) => id !== p.id); // [M116] a C-level joins Leadership
   p.morale = clamp(p.morale + clamp(12 + 60 * Math.log(sal / want), 2, 22), 0, 100);
   p.readySince = null;
   p.refused = undefined;
@@ -1259,7 +1279,8 @@ export function logCareer(s: GameState, p: Person, k: CareerEv["k"], t: string, 
 }
 
 /** Market pay for this person's level (or another), where they work, on a day ([M79] job market). */
-export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day) => marketRole(s, payWhere(s, p), p.role, lvl, day);
+export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day) =>
+  marketRole(s, payWhere(s, p), p.role, lvl, day, false, isManagement(p.track, lvl));
 /** The morale factors' names (kept English in the state; shown with tr(k)), listed so the language files get them. */
 export const moraleLabels = () => [
   tr("Base"),

@@ -2,7 +2,7 @@
 // the team's own use (not as an investment), and feed the quarterly plan. Uses the existing desk and mortgage models.
 import type { GameState, OfficeListing, Person } from "./types";
 import { deskNeed, officeCap, officeLoanFor, roomIn } from "./offices";
-import { roleOf } from "./data/people";
+import { TOP_MGR, roleOf } from "./data/people";
 import { feed, firstName, fmt$ } from "./core";
 import { feedMsg, type FeedMessage } from "../i18n/messages";
 
@@ -31,7 +31,7 @@ export interface OfficeShortage {
 const leadOf = (s: GameState, d: string): Person | null => {
   const pool = s.people.filter((p) => !p.founder && !p.notice && roleOf(p.role).d === d);
   return (
-    pool.filter((p) => p.track === "mgr" && p.level >= 5).sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ??
+    pool.filter((p) => p.track === "mgr" && p.level >= TOP_MGR).sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ??
     pool.sort((a, b) => b.lead - a.lead || Math.max(...b.sk) - Math.max(...a.sk))[0] ??
     null
   );
@@ -39,7 +39,7 @@ const leadOf = (s: GameState, d: string): Person | null => {
 
 /** The seat label a person speaks for in office advice: Head of People / CFO when a senior manager, else their job. */
 export const officeAdvisorTitleKey = (p: Person, dept: "people" | "finance") =>
-  p.track === "mgr" && p.level >= 5 ? (dept === "people" ? "Head of People" : "CFO") : roleOf(p.role).l;
+  p.track === "mgr" && p.level >= TOP_MGR ? (dept === "people" ? "Head of People" : "CFO") : roleOf(p.role).l;
 
 /** Total usable desks across the company's offices. */
 export const officeDesks = (s: GameState) => s.offices.reduce((a, o) => a + officeCap(s, o), 0);

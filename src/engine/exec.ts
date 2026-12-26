@@ -14,7 +14,7 @@ import { fundingAdvice, nextRound } from "./funding";
 import type { JobPost, GameState, Person, RoleId } from "./types";
 import type { Action } from "./actions";
 import { dateOf, feed, fmt$, peopleRevision, teamOf } from "./core";
-import { roleOf } from "./data/people";
+import { TOP_MGR, roleOf } from "./data/people";
 import { CATS, type CategoryId } from "./data/categories";
 import { opsCover } from "./reliability";
 import { opportunities } from "./rivals";
@@ -122,7 +122,7 @@ const qOf = (s: GameState) => {
   const d = dateOf(s);
   return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
 };
-/** C-level seat of a person: managers at level 5+ (CTO, CMO, CFO, VP Sales…), and you as CEO plus the seat of your own role. */
+/** C-level seat of a person: Executive-level managers (7: CTO, CMO, CFO, VP Sales…), and you as CEO plus the seat of your own role. */
 export function seatOf(p: Person, s?: GameState): string | null {
   if (p.role === "ceo") return "CEO";
   if (p.role === "coo") return "COO";
@@ -131,7 +131,7 @@ export function seatOf(p: Person, s?: GameState): string | null {
     const m = mySeat(s);
     return m === "exec" ? "CEO" : m ? "Founder & " + (SEATS.find((x) => x[0] === m)?.[1] ?? "Chair") : "Founder & Chair";
   }
-  if (p.track === "mgr" && p.level >= 5) return mgrTitle(p.role, p.level);
+  if (p.track === "mgr" && p.level >= TOP_MGR) return mgrTitle(p.role, p.level);
   return null;
 }
 export const execs = (s: GameState) => s.people.filter((p) => !p.founder && seatOf(p));
@@ -1270,7 +1270,7 @@ export const catLabel = (c?: string) => (c ? (CATS[c as CategoryId]?.l ?? c) : "
 /** Call a meeting now (e.g. your first C-level just joined mid-quarter): the plan runs to the quarter's end. */
 export function execMeet(s: GameState): string {
   if (!hasExecTeam(s))
-    return tr("You need at least one C-level: hire one, promote a manager to level 5, or take a seat yourself (CTO, CMO, CFO…).");
+    return tr("You need at least one C-level: hire one, promote a manager to Executive, or take a seat yourself (CTO, CMO, CFO…).");
   if (s.exec && s.exec.q === qOf(s) && (s.exec.held || s.exec.props.length)) return tr("This quarter's meeting already happened.");
   s.exec = { q: qOf(s), day: s.day, props: proposals(s), picked: [], held: false, hist: s.exec?.hist ?? [] };
   return "";
@@ -1628,8 +1628,8 @@ export function ceoArrives(s: GameState) {
   }
 }
 
-/** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and managers at level 5 (CTO, CMO, CFO, VP of Sales…). */
-export const isCLevel = (p: Person) => !p.founder && (p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5));
+/** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
+export const isCLevel = (p: Person) => !p.founder && (p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR));
 /** Take C-levels out of every team (they lead departments, not squads). Returns how many moved. */
 export function clevelsOutOfTeams(s: GameState): number {
   let n = 0;

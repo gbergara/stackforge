@@ -2,7 +2,7 @@
 // only builder, on-call rotas) with the deadlines at risk and one-click ways to cover them.
 import type { Action } from "./actions";
 import { feedMsg, type FeedMessage } from "../i18n/messages";
-import { roleOf } from "./data/people";
+import { TOP_MGR, roleOf } from "./data/people";
 import type { Contract, GameState, Person, Product, Team } from "./types";
 
 export interface NoticeRisk {
@@ -27,7 +27,7 @@ export interface NoticeImpact {
   candidate: NoticeCandidate | null;
 }
 
-const isExec = (p: Person) => p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 5);
+const isExec = (p: Person) => p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
 /** People who can build or keep a product running. */
 const isBuilder = (p: Person) => p.founder || ["eng", "qa", "design", "ops", "security"].includes(roleOf(p.role).d);
 

@@ -48,11 +48,11 @@ function beta(s: GameState) {
 describe("[#265] launch council", () => {
   it("gives each available seat a recommendation with confidence and numbers, then CEO decides", () => {
     const s = setup();
-    hire(s, "pm", { track: "mgr", level: 5, lead: 95 });
-    hire(s, "marketer", { track: "mgr", level: 5, lead: 85 });
-    hire(s, "sales", { track: "mgr", level: 5, lead: 70 });
-    hire(s, "backend", { track: "mgr", level: 5, lead: 90 });
-    hire(s, "accountant", { track: "mgr", level: 5, lead: 80 });
+    hire(s, "pm", { track: "mgr", level: 7, lead: 95 });
+    hire(s, "marketer", { track: "mgr", level: 7, lead: 85 });
+    hire(s, "sales", { track: "mgr", level: 7, lead: 70 });
+    hire(s, "backend", { track: "mgr", level: 7, lead: 90 });
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 80 });
     hire(s, "support", { lead: 60 });
     const p = beta(s);
     const c = launchCouncil(s, p)!;
@@ -75,8 +75,8 @@ describe("[#265] launch council", () => {
 
   it("flags conflicts when bugs or debt make the CTO recommend quality, and records missing seats gracefully", () => {
     const s = setup(266);
-    hire(s, "pm", { track: "mgr", level: 5, lead: 90 });
-    hire(s, "backend", { track: "mgr", level: 5, lead: 90 });
+    hire(s, "pm", { track: "mgr", level: 7, lead: 90 });
+    hire(s, "backend", { track: "mgr", level: 7, lead: 90 });
     const p = beta(s);
     p.bugs = 30;
     p.debt = 60;

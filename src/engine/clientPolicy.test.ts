@@ -33,7 +33,7 @@ function clientSetup(seed = 275) {
   s.teams[0].duties = ["clients"];
   addPerson(s, "fullstack");
   addPerson(s, "fullstack");
-  addPerson(s, "sales", { track: "mgr", level: 5, lead: 80, sk: [50, 50, 50, 80] as Sk });
+  addPerson(s, "sales", { track: "mgr", level: 7, lead: 80, sk: [50, 50, 50, 80] as Sk });
   return s;
 }
 function bigOffer(s: GameState, pay = 50_000, d = 20, dl = 200) {
@@ -86,7 +86,7 @@ describe("[#275] client work intake policy", () => {
     const s = clientSetup(276);
     s.autoClients = undefined;
     expect(clientPolicy(s).maxJobs).toBeGreaterThan(0);
-    const dir = addPerson(s, "fullstack", { track: "mgr", level: 5, lead: 90, sk: [50, 50, 50, 90] as Sk });
+    const dir = addPerson(s, "fullstack", { track: "mgr", level: 7, lead: 90, sk: [50, 50, 50, 90] as Sk });
     const org: Org = { id: "oc", name: "Client work", duty: "clients", teams: [s.teams[0].id], scope: "all", director: dir.id };
     s.orgs = [org];
     const actor = clientPolicyActor(s)!;

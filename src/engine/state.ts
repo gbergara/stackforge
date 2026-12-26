@@ -203,6 +203,16 @@ export function upgrade(raw: unknown): GameState {
     for (const a of s.inbound ?? []) if (a.lvl === 4 || a.lvl === 5) a.lvl = remap(a.lvl);
     s.mig = { ...(s.mig ?? {}), levels2: true };
   }
+  // [#332] management ladder gains Senior Manager (5) and Director (6); old Director/C-level (5) becomes Executive (7).
+  if (!s.mig?.mgmt2) {
+    for (const p of s.people ?? []) if (p.track === "mgr" && p.level === 5) p.level = 7;
+    for (const j of s.jobs ?? []) if (j.mgr && j.lvl === 5) j.lvl = 7;
+    for (const e of s.exits ?? []) {
+      if (e.track === "mgr" && e.level === 5) e.level = 7;
+      if (e.snap && e.snap.track === "mgr" && e.snap.level === 5) e.snap.level = 7;
+    }
+    s.mig = { ...(s.mig ?? {}), mgmt2: true };
+  }
   // [#77] prices used to have no upper limit: bring a runaway price back into range, and cap enterprise MRR booked at it
   // (at most every user on a 25×-reference seat), so the game goes on from a sane state. Past revenue stays as booked.
   for (const p of s.products ?? []) {

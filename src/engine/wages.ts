@@ -13,7 +13,7 @@ import { CURRENCIES } from "./data/currency";
 //     with a random shock. So market pay also falls: dot-com bust, 2009, 2023 tech layoffs.
 import type { GameState, Person } from "./types";
 import { citiesIn, cityById } from "./data/offices";
-import { PAY_SD, TOP_IC, marketPay } from "./data/people";
+import { isManagement, paySdFor, marketPay } from "./data/people";
 import { dateOf, rng, year } from "./core";
 import { demand } from "./macro";
 
@@ -223,8 +223,8 @@ function histAt(s: GameState, day: number) {
   return best;
 }
 /** Market monthly pay for a level, in a country or city, on a day. */
-export const marketAt = (s: GameState, where: { cc?: string; city?: string }, lvl: number, day = s.day, exact = false) => {
-  const v = marketPay(lvl, year(s, day)) * payLevel(s, where, day);
+export const marketAt = (s: GameState, where: { cc?: string; city?: string }, lvl: number, day = s.day, exact = false, mgr = false) => {
+  const v = marketPay(lvl, year(s, day), mgr) * payLevel(s, where, day);
   return exact ? v : Math.round(v / 50) * 50;
 };
 
@@ -253,7 +253,11 @@ export function wageTick(s: GameState) {
   if (s.day % 28 === 0) {
     const ppl = s.people.filter((p) => !p.founder);
     const compa = ppl.length
-      ? ppl.reduce((a, p) => a + p.salary / Math.max(1, marketRole(s, payWhere(s, p), p.role, p.level)), 0) / ppl.length
+      ? ppl.reduce(
+          (a, p) =>
+            a + p.salary / Math.max(1, marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, isManagement(p.track, p.level))),
+          0,
+        ) / ppl.length
       : null;
     // 4 decimals of log-level (0.01% of pay) is plenty for the charts and keeps saves small with 48 countries
     w.h.push({
@@ -299,20 +303,28 @@ export function rolePay(role: string, y: number): number {
   return f;
 }
 /** Market median for a role and level where they work. */
-export const marketRole = (s: GameState, where: { cc?: string; city?: string }, role: string, lvl: number, day = s.day, exact = false) => {
-  const v = marketAt(s, where, lvl, day, true) * rolePay(role, year(s, day));
+export const marketRole = (
+  s: GameState,
+  where: { cc?: string; city?: string },
+  role: string,
+  lvl: number,
+  day = s.day,
+  exact = false,
+  mgr = false,
+) => {
+  const v = marketAt(s, where, lvl, day, true, mgr) * rolePay(role, year(s, day));
   return exact ? v : Math.round(v / 50) * 50;
 };
 /** Pay range around the median: lognormal, spread by level (asks we see in hiring + firm-to-firm differences). */
-export const bandSd = (lvl: number) => Math.sqrt(PAY_SD[Math.max(0, Math.min(TOP_IC, lvl))] ** 2 + 0.08 ** 2);
+export const bandSd = (lvl: number, mgr = false) => Math.sqrt(paySdFor(lvl, mgr) ** 2 + 0.08 ** 2);
 const Z = { p10: -1.2816, p25: -0.6745, p50: 0, p75: 0.6745, p90: 1.2816 };
-export function bandOf(median: number, lvl: number) {
-  const sd = bandSd(lvl);
+export function bandOf(median: number, lvl: number, mgr = false) {
+  const sd = bandSd(lvl, mgr);
   return Object.fromEntries(Object.entries(Z).map(([k, z]) => [k, median * Math.exp(sd * z)])) as Record<keyof typeof Z, number>;
 }
 /** Percentile of a salary in the band (0–1), from the lognormal CDF. */
-export function percentileIn(sal: number, median: number, lvl: number) {
-  const z = Math.log(Math.max(1, sal) / Math.max(1, median)) / bandSd(lvl);
+export function percentileIn(sal: number, median: number, lvl: number, mgr = false) {
+  const z = Math.log(Math.max(1, sal) / Math.max(1, median)) / bandSd(lvl, mgr);
   return 0.5 * (1 + erf(z / Math.SQRT2));
 }
 function erf(x: number) {
@@ -371,8 +383,9 @@ export function meritPlan(s: GameState, budgetPct: number) {
   const ppl = s.people.filter((p) => !p.founder && !p.notice && p.internUntil == null);
   const rows = ppl.map((p) => {
     const where = payWhere(s, p),
-      med = marketRole(s, where, p.role, p.level),
-      pc = percentileIn(p.salary, med, p.level);
+      mgr = isManagement(p.track, p.level),
+      med = marketRole(s, where, p.role, p.level, s.day, false, mgr),
+      pc = percentileIn(p.salary, med, p.level, mgr);
     const perf = perfQ(s, p),
       comp = pc < 0.25 ? 0 : pc < 0.5 ? 1 : pc < 0.75 ? 2 : 3,
       // [#216] above the top of the range (median + 20%): "red-circled", no base raise until the market catches up

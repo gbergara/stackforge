@@ -2,7 +2,7 @@ import { MATRIX_OWN, MATRIX_SPEC, MATRIX_TASKS, MIN_FIT, roleMatrix, type Cell, 
 import { tr, perLang, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, type GameState, type RoleId } from "../../engine";
-import { LV, marketPay, ROLES, SKILLS } from "../../engine/data/people";
+import { LV, ROLES, SKILLS, TOP_MGR, marketPay } from "../../engine/data/people";
 import { leadShare, LEAD_MIN, mgrTitle, titleOf } from "../../engine/people";
 import { channels } from "../../engine/models";
 import { backOfficeLead } from "../../engine/leadership";
@@ -189,11 +189,27 @@ function Leadership({ s }: { s: GameState }) {
     },
     {
       lv: 5,
-      t: "Director / C-level (CTO, CFO, CMO, VP of Sales, Head of People…)",
-      time: 90,
+      t: "Senior Manager (Senior Engineering Manager, Senior Sales Manager, Senior Finance Manager…)",
+      time: 80,
       min: LEAD_MIN[5],
+      does: tr("Leads managers and senior specialists; owns a product area's delivery and staffing."),
+    },
+    {
+      lv: 6,
+      t: "Director (Engineering Director, Sales Director, Finance Director…)",
+      time: 90,
+      min: LEAD_MIN[6],
       does: tr(
-        "Almost only leads. Also proposes reshaping teams: splitting a team of 8 or more, and giving sales, marketing or support people a team of their own. Each top title exists once per company.",
+        "Runs a department: owns its plan, staffing and team shape. Proposes splitting teams of 8 or more and giving sales, marketing or support their own team.",
+      ),
+    },
+    {
+      lv: TOP_MGR,
+      t: "Executive (CTO, CFO, CMO, VP of Sales, Head of People…)",
+      time: 95,
+      min: LEAD_MIN[TOP_MGR],
+      does: tr(
+        "C-level or top department head. Almost only leads; each top title exists once per company and sits in Leadership, not in a team.",
       ),
     },
   ];
@@ -264,7 +280,7 @@ function Leadership({ s }: { s: GameState }) {
                   lv: l.lv,
                   min: l.min,
                   time: l.time,
-                  v3: fmt$(marketPay(l.lv, y)),
+                  v3: fmt$(marketPay(l.lv, y, true)),
                 })}
               </span>
               <div className="mute">{tx(l.does)}</div>
@@ -273,7 +289,7 @@ function Leadership({ s }: { s: GameState }) {
           <b style={{ marginTop: 6 }}>{tr("How to get one")}</b>
           <div className="mute">
             {tr(
-              "Hire one: post a job with Track “Management” (Team → Hiring → New job), level 4 or 5. Or grow one: a Senior with leadership ≥ {{v0}} is offered the choice between the expert and management tracks at their next promotion, and you can make them Team Lead from their card (the button shows what they still need). You can lead your own team too: open your card.",
+              "Hire one: post a job with Track “Management” (Team → Hiring → New job), from Team Lead to Executive. Or grow one: a Senior with leadership ≥ {{v0}} is offered the choice between the expert and management tracks at their next promotion, and you can make them Team Lead from their card (the button shows what they still need). You can lead your own team too: open your card.",
               { v0: LEAD_MIN[3] },
             )}
           </div>
@@ -286,11 +302,11 @@ function Leadership({ s }: { s: GameState }) {
           style={{ gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))", ["--min" as string]: "230px", gap: 6, marginTop: 6 }}
         >
           {DEPTS.map(([r, d]) => {
-            const top = mgrTitle(r, 5),
-              holder = s.people.find((p) => p.track === "mgr" && p.level >= 5 && mgrTitle(p.role, 5) === top);
+            const top = mgrTitle(r, TOP_MGR),
+              holder = s.people.find((p) => p.track === "mgr" && p.level >= TOP_MGR && mgrTitle(p.role, TOP_MGR) === top);
             return (
               <div key={r} className="mute">
-                <b style={{ color: "var(--ink)" }}>{d}:</b> {mgrTitle(r, 4)} → {top}
+                <b style={{ color: "var(--ink)" }}>{d}:</b> {mgrTitle(r, 4)} → {mgrTitle(r, 5)} → {mgrTitle(r, 6)} → {top}
                 {holder ? <span className="good"> · {tx(holder.name)}</span> : ""}
               </div>
             );
@@ -426,8 +442,9 @@ export function Roles({ s }: { s: GameState }) {
                       </div>
                       <div>
                         <span className="mute">{tr("Management track:")} </span>
-                        {tr("Team Lead · {{l}}", { l: r.l })} → {mgrTitle(r.id as RoleId, 4)} → {mgrTitle(r.id as RoleId, 5)}
-                        {["CTO", "CFO", "Head of People"].includes(mgrTitle(r.id as RoleId, 5)) ? tr(" (one per company)") : ""}
+                        {tr("Team Lead · {{l}}", { l: r.l })} → {mgrTitle(r.id as RoleId, 4)} → {mgrTitle(r.id as RoleId, 5)} →{" "}
+                        {mgrTitle(r.id as RoleId, 6)} → {mgrTitle(r.id as RoleId, TOP_MGR)}
+                        {["CTO", "CFO", "Head of People"].includes(mgrTitle(r.id as RoleId, TOP_MGR)) ? tr(" (one per company)") : ""}
                       </div>
                       <div>
                         <span className="mute">{tr("Pay vs a backend dev:")} </span>
@@ -681,7 +698,7 @@ function RoleMatrix({ s }: { s: GameState }) {
           <p className="tiny faded" style={{ margin: 0 }}>
             {tr("Skill-paced work: what a Regular starts with; everyone gets faster as they learn. Arrow keys move through the map.")}{" "}
             {tr(
-              "Leadership shows the roles hired as executives (CEO, COO). The other C-levels (CTO, CMO, CFO, CPO, CISO, Head of People…) are level-5 managers of each role holding a seat: see Leadership above.",
+              "Leadership shows the roles hired as executives (CEO, COO). The other C-levels (CTO, CMO, CFO, CPO, CISO, Head of People…) are Executives (level 7) of each role holding a seat: see Leadership above.",
             )}
           </p>
         </>

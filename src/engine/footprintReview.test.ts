@@ -87,7 +87,7 @@ function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}, name = `P
 function cfo(s: GameState, skill = 100) {
   return hire(s, "accountant", {
     track: "mgr",
-    level: 5,
+    level: 7,
     lead: skill,
     sk: [40, 40, skill, skill] as Sk,
     salary: 5000,

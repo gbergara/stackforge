@@ -38,7 +38,7 @@ describe("[#35] CPO and COO", () => {
     const { s } = setup();
     expect(SEATS.map((x) => x[0])).toEqual(expect.arrayContaining(["product", "coo"]));
     expect(Object.keys(SEAT_INFO).sort()).toEqual(SEATS.map((x) => x[0]).sort());
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [50, 50, 100, 100] });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [50, 50, 100, 100] });
     expect(seatOf(cpo)).toBe("Chief Product Officer");
     expect(seatHolder(s, "product").who?.id).toBe(cpo.id);
     hire(s, "pm");
@@ -61,7 +61,7 @@ describe("[#35] CPO and COO", () => {
       for (let q = 0; q < N; q++) {
         const { s } = setup();
         s.day += q * 91;
-        hire(s, "pm", { track: "mgr", level: 5, lead: skill, sk: [50, 50, skill, skill] });
+        hire(s, "pm", { track: "mgr", level: 7, lead: skill, sk: [50, 50, skill, skill] });
         hire(s, "pm");
         if (proposals(s).some((o) => o.kind === "tested")) seen++;
       }

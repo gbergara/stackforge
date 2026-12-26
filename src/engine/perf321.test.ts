@@ -72,8 +72,8 @@ describe("[#321] engine caches and indexes", () => {
     const dev = hire(s, "backend");
     expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
 
-    // A manager below level 5 is not a C-level yet; promoting them to C-level must invalidate the stable table.
-    const mgr = hire(s, "backend", { track: "mgr", level: 4, lead: 100 });
+    // A Director (level 6) is not a C-level yet; promoting them to Executive (level 7) must invalidate the stable table.
+    const mgr = hire(s, "backend", { track: "mgr", level: 6, lead: 100 });
     expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
     expect(promote(s, mgr.id)).toBe("");
     expect(deptBoost(s, dev)).toBeCloseTo(1.04, 9);

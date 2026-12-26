@@ -17,7 +17,7 @@ import { COLORS, ticketRate } from "./products";
 import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
 import { opsNeedEffort } from "./reliability";
 import { uid, feed } from "./core";
-import { roleOf } from "./data/people";
+import { TOP_MGR, roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
 import { clientPolicy } from "./contracts";
 
@@ -374,8 +374,11 @@ export function placeTeam(s: GameState, t: Team, src?: Team): Org | undefined {
  * stay out of teams; only non-C-level PMs move in. */
 export function ensureProductOrg(s: GameState): boolean {
   const cpo =
-      s.people.find((p) => !p.founder && p.role === "pm" && p.track === "mgr" && p.level >= 5 && (!p.notice || p.notice > s.day)) ?? null,
-    pms = s.people.filter((p) => !p.founder && p.role === "pm" && !(p.track === "mgr" && p.level >= 5) && (!p.notice || p.notice > s.day));
+      s.people.find((p) => !p.founder && p.role === "pm" && p.track === "mgr" && p.level >= TOP_MGR && (!p.notice || p.notice > s.day)) ??
+      null,
+    pms = s.people.filter(
+      (p) => !p.founder && p.role === "pm" && !(p.track === "mgr" && p.level >= TOP_MGR) && (!p.notice || p.notice > s.day),
+    );
   if (!cpo && !pms.length) return false;
   let changed = false;
   let org = (s.orgs ??= []).find((o) => o.duty === "product");
@@ -517,7 +520,7 @@ export function nameTeams(s: GameState, o: Org): string[] {
   return done;
 }
 
-/** [M120] Which positions can direct an organization: the role to post, and the titles (level 4 manager, level 5 C-level). */
+/** [M120] Which positions can direct an organization: the role to post, and the titles (Manager level 4, Executive level 7). */
 export const DIRECTOR_ROLES: Record<Duty, RoleId[]> = {
   build: ["backend", "qa", "designer"],
   product: ["pm"],
@@ -534,7 +537,7 @@ export const DIRECTOR_ROLES: Record<Duty, RoleId[]> = {
 export function directorTitles(o: Org): { role: RoleId; mgr: string; exec: string }[] {
   const seen = new Set<string>();
   return DIRECTOR_ROLES[o.duty]
-    .map((r) => ({ role: r, mgr: mgrTitle(r, 4), exec: mgrTitle(r, 5) }))
+    .map((r) => ({ role: r, mgr: mgrTitle(r, 4), exec: mgrTitle(r, TOP_MGR) }))
     .filter((x) => !seen.has(x.mgr) && !!seen.add(x.mgr));
 }
 

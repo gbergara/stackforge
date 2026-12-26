@@ -8,7 +8,7 @@ import { useDeepTab } from "../kit";
 // and where hiring is cheapest. [M79] market cycle, [M82] role pay, ranges, forecast, heat and merit matrix.
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState, type Person } from "../../engine";
-import { CNAME, LV, roleOf } from "../../engine/data/people";
+import { CNAME, LV, isManagement, roleOf } from "../../engine/data/people";
 import { cityById, homeCc } from "../../engine/data/offices";
 import { ssRate } from "../../engine/data/countries";
 import { ROLE_OPTIONS } from "../../engine/hiring";
@@ -45,11 +45,12 @@ export function JobMarket({ s }: { s: GameState }) {
   const staff = s.people.filter((p) => !p.founder),
     retention = hrRetention(s);
   const rows: Row[] = staff.map((p) => {
-    const med = marketRole(s, payWhere(s, p), p.role, p.level);
+    const mgr = isManagement(p.track, p.level),
+      med = marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr);
     return {
       p,
       med,
-      pc: percentileIn(p.salary, med, p.level),
+      pc: percentileIn(p.salary, med, p.level, mgr),
       gap: p.salary / Math.max(1, med) - 1,
       risk: 1 - Math.pow(1 - quitHazard(s, p, retention), 12),
     };
@@ -191,7 +192,7 @@ function Kpi({ l, v, d, k = "" }: { l: string; v: string; d: string; k?: string 
   );
 }
 function BandRow({ s, r }: { s: GameState; r: Row }) {
-  const b = bandOf(r.med, r.p.level),
+  const b = bandOf(r.med, r.p.level, isManagement(r.p.track, r.p.level)),
     lo = b.p10 * 0.8,
     hi = b.p90 * 1.2,
     x = (v: number) => `${(Math.log(v / lo) / Math.log(hi / lo)) * 100}%`;
@@ -798,7 +799,7 @@ function Planner({ s }: { s: GameState }) {
           <tbody>
             {rows.map((r) => {
               const ns = raiseTarget(r.p.salary, r.pct),
-                npc = percentileIn(ns, r.med, r.p.level);
+                npc = percentileIn(ns, r.med, r.p.level, isManagement(r.p.track, r.p.level));
               return (
                 <tr key={r.p.id}>
                   <td>

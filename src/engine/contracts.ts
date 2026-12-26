@@ -25,7 +25,7 @@ const lists = (s: GameState) => {
 };
 import { demand } from "./macro";
 import { informalIncome } from "./tax";
-import { jobTitle, marketPay, payDraw, roleOf } from "./data/people";
+import { TOP_MGR, jobTitle, marketPay, payDraw, roleOf } from "./data/people";
 import { cvEnd, cvStart, levelIn } from "./career";
 import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
@@ -1104,7 +1104,7 @@ export function clientPolicyActor(s: GameState): { id: string; name: string; rol
   });
   if (dir) return mk(dir, tr("Client work director"));
   const vp = s.people
-    .filter((p) => !p.founder && roleOf(p.role).d === "sales" && p.track === "mgr" && p.level >= 5)
+    .filter((p) => !p.founder && roleOf(p.role).d === "sales" && p.track === "mgr" && p.level >= TOP_MGR)
     .sort((a, b) => (b.lead ?? 0) + b.sk[3] - (a.lead ?? 0) - a.sk[3])[0];
   if (vp) return mk(vp, tr("VP of Sales"));
   const lead = salesLead(s);

@@ -49,7 +49,7 @@ function setup(seed = 275) {
       mode: "onsite",
       eng: "employee",
       hours: 8,
-      ...(role === "sales" ? { track: "mgr", level: 5, lead: 80, sk: [50, 50, 50, 80] } : {}),
+      ...(role === "sales" ? { track: "mgr", level: 7, lead: 80, sk: [50, 50, 50, 80] } : {}),
     });
     s.people.push(p);
     s.teams[0].members.push(p.id);

@@ -79,10 +79,10 @@ function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}) {
   return p;
 }
 function cfo(s: GameState) {
-  return hire(s, "accountant", { track: "mgr", level: 5, lead: 90, sk: [40, 40, 90, 90] as Sk, salary: 5000 });
+  return hire(s, "accountant", { track: "mgr", level: 7, lead: 90, sk: [40, 40, 90, 90] as Sk, salary: 5000 });
 }
 function lawyer(s: GameState) {
-  return hire(s, "lawyer", { track: "mgr", level: 5, lead: 95, sk: [40, 40, 75, 95] as Sk, salary: 4500 });
+  return hire(s, "lawyer", { track: "mgr", level: 7, lead: 95, sk: [40, 40, 75, 95] as Sk, salary: 4500 });
 }
 
 describe("[#278] automatic collections policy", () => {

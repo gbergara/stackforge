@@ -5,9 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, deserialize, newGame, serialize, type GameState } from "../engine";
 import { BAND, JOB_NEED, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../engine/data/people";
 import { isCLevel } from "../engine/exec";
-import { makePerson } from "../engine/hiring";
+import { jobMarket, makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
-import { eligible, hasNextLevel, titleOf } from "../engine/people";
+import { eligible, hasNextLevel, localMarket, titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
 import { CareerPaths } from "./screens/CareerPaths";
@@ -64,9 +64,9 @@ describe("[#308] career levels", () => {
       "Distinguished",
       "Fellow",
     ]);
-    expect(MG).toEqual(["", "", "", "Team Lead", "Manager", "Director"]);
+    expect(MG).toEqual(["", "", "", "Team Lead", "Manager", "Senior Manager", "Director", "Executive"]);
     expect(TOP_IC).toBe(8);
-    expect(TOP_MGR).toBe(5);
+    expect(TOP_MGR).toBe(7);
     for (const arr of [BAND, LV_MIN, JOB_NEED, TENURE]) expect(arr.length).toBeGreaterThanOrEqual(TOP_IC);
     for (let i = 1; i < LV.length; i++) {
       expect(LV_MIN[i]).toBeGreaterThan(LV_MIN[i - 1]);
@@ -78,6 +78,12 @@ describe("[#308] career levels", () => {
     expect(marketPay(4, 1998)).toBe(5450);
     expect(marketPay(6, 1998)).toBe(7650);
     expect(marketPay(8, 1998)).toBe(11250);
+    // Management pay keeps its own bands and the old Team Lead / Manager anchors.
+    expect(marketPay(3, 1998, true)).toBe(4500);
+    expect(marketPay(4, 1998, true)).toBe(6500);
+    expect(marketPay(5, 1998, true)).toBe(7650);
+    expect(marketPay(6, 1998, true)).toBe(9000);
+    expect(marketPay(7, 1998, true)).toBe(11250);
     expect(jobTitle(0, 4, false, 2012)).toBe("Senior Staff engineer");
     expect(jobTitle(0, 5, false, 2012)).toBe("Principal engineer");
     expect(jobTitle(0, 6, false, 2012)).toBe("Senior Principal engineer");
@@ -109,18 +115,45 @@ describe("[#308] career levels", () => {
     expect(isCLevel(q)).toBe(false);
   });
 
+  it("uses management pay bands for manager market rates, job posts and local market", () => {
+    const s = company();
+    const back = { lvl: 4, remote: "remote" as const, role: "backend" };
+    expect(jobMarket(s, { ...back, mgr: true })).toBeGreaterThan(jobMarket(s, back));
+    const m = dev(s, "Mia Manager", 4, "mgr");
+    expect(localMarket(s, m)).toBeGreaterThan(localMarket(s, dev(s, "Ivan Staff", 4)));
+  });
+
+  it("promotes through Manager, Senior Manager and Director into Executive, the only C-level step", () => {
+    const s = company();
+    const m = dev(s, "Mia Manager", 4, "mgr");
+    m.lead = 100;
+    const titles = [titleOf(m)];
+    for (let lvl = 5; lvl <= 7; lvl++) {
+      expect(eligible(m)).toBe(true);
+      expect(isCLevel(m)).toBe(false);
+      expect(act(s, { t: "promote", id: m.id })).toBe("");
+      expect(m.level).toBe(lvl);
+      titles.push(titleOf(m));
+    }
+    expect(titles).toEqual(["Engineering Manager", "Senior Engineering Manager", "Engineering Director", "CTO"]);
+    expect(isCLevel(m)).toBe(true);
+    expect(s.teams.some((t) => t.members.includes(m.id))).toBe(false);
+  });
+
   it("remaps old six-level saves once and keeps management levels and titles intact", () => {
     const s = company();
     const oldPrincipal = dev(s, "Old Principal", 4);
     const oldDistinguished = dev(s, "Old Distinguished", 5);
     const director = dev(s, "Old Director", 5, "mgr");
+    const manager = dev(s, "Old Manager", 4, "mgr");
     const raw = JSON.parse(serialize(s)) as GameState;
     if (raw.mig) delete raw.mig.levels2;
+    if (raw.mig) delete raw.mig.mgmt2;
     // Simulate the old save: IC levels 4 = Principal and 5 = Distinguished; management 5 = Director/C-level.
     raw.people = raw.people.map((p) => {
       if (p.id === oldPrincipal.id) p.level = 4;
       if (p.id === oldDistinguished.id) p.level = 5;
-      if (p.id === director.id) p.level = 5;
+      if (p.id === director.id) p.level = 5; // old Director / C-level
       return p;
     });
     const team = raw.teams[0].id;
@@ -230,24 +263,29 @@ describe("[#308] career levels", () => {
     expect(titleOf(person(oldPrincipal.id))).toBe("Principal Backend dev");
     expect(person(oldDistinguished.id).level).toBe(7);
     expect(titleOf(person(oldDistinguished.id))).toBe("Distinguished Backend dev");
-    expect(person(director.id)).toMatchObject({ track: "mgr", level: 5 });
+    expect(person(manager.id)).toMatchObject({ track: "mgr", level: 4 });
+    expect(titleOf(person(manager.id))).toBe("Engineering Manager");
+    expect(person(director.id)).toMatchObject({ track: "mgr", level: 7 });
+    expect(titleOf(person(director.id))).toBe("CTO");
     expect(isCLevel(person(director.id))).toBe(true);
     expect(up.jobs.find((j) => !j.mgr && j.id === icJobs[0].id)!.lvl).toBe(5);
     expect(up.jobs.find((j) => !j.mgr && j.id === icJobs[1].id)!.lvl).toBe(7);
-    expect(up.jobs.find((j) => j.mgr && j.id === mgrJob.id)!.lvl).toBe(5);
+    expect(up.jobs.find((j) => j.mgr && j.id === mgrJob.id)!.lvl).toBe(7);
     expect(up.jobBoard.map((o) => o.lvl)).toEqual([5, 7]);
     expect(up.applications[0].opening.lvl).toBe(5);
     expect(up.jobOffer!.lvl).toBe(5);
     expect(up.employment!.lvl).toBe(7);
     expect(up.exits![0].level).toBe(7);
     expect(up.exits![0].snap!.level).toBe(5);
-    expect(up.exits![1].level).toBe(5);
+    expect(up.exits![1].level).toBe(7);
     expect(up.inbound[0].lvl).toBe(7);
     expect(up.mig?.levels2).toBe(true);
+    expect(up.mig?.mgmt2).toBe(true);
     // Second load is idempotent: the migrated levels stay where they are.
     const again = deserialize(serialize(up));
     expect(again.people.find((p) => p.id === oldPrincipal.id)!.level).toBe(5);
     expect(again.people.find((p) => p.id === oldDistinguished.id)!.level).toBe(7);
+    expect(again.people.find((p) => p.id === director.id)!.level).toBe(7);
   });
 
   it("lets you post jobs at every level and shows all nine in the job form", () => {
@@ -278,8 +316,9 @@ describe("[#308] career levels", () => {
     for (const l of ["Engineering Fellow", "Distinguished engineer", "Principal engineer", "Senior Staff engineer"])
       expect(html, l).toContain(l);
     expect(html).toContain("Management ladder");
-    expect(html).toContain("Team Lead");
-    expect(html).toContain("Director");
+    for (const l of ["Team Lead", "Manager", "Senior Manager", "Director", "Executive"]) expect(html, l).toContain(l);
+    expect(html).toContain("Senior Engineering Manager");
+    expect(html).toContain("Engineering Director");
     expect(html).toContain(p.name);
     expect(html).toContain('data-career-level="8"');
     expect(html).toContain('data-career-manager="5"');

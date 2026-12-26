@@ -49,7 +49,7 @@ it("each C-level's note lists their own goals (matched by owner, not title)", as
     name: "Ana Pérez",
     role: "accountant",
     track: "mgr",
-    level: 5,
+    level: 7,
     lead: 70,
   };
   s.people.push(cfo);

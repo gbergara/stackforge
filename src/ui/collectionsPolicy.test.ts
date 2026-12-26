@@ -83,7 +83,7 @@ function hire(s: GameState, role: RoleId, name: string, extra: Partial<Person> =
 }
 function ready(seed = 278) {
   const s = setup(seed);
-  hire(s, "accountant", "Nicolae Sârbu", { track: "mgr", level: 5, lead: 90, sk: [40, 40, 90, 90] as Sk });
+  hire(s, "accountant", "Nicolae Sârbu", { track: "mgr", level: 7, lead: 90, sk: [40, 40, 90, 90] as Sk });
   const out = collectionsAutoTick(s);
   expect(out).toHaveLength(1);
   return s;

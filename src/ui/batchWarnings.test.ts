@@ -65,9 +65,9 @@ afterEach(() => setLang("en"));
 describe("[#265/#257/#251] warning and council UI", () => {
   it("shows launch council voices, choices and translated labels on a beta product", () => {
     const s = setup();
-    seat(s, "pm", { track: "mgr", level: 5, lead: 95 });
-    seat(s, "marketer", { track: "mgr", level: 5, lead: 85 });
-    seat(s, "backend", { track: "mgr", level: 5, lead: 90 });
+    seat(s, "pm", { track: "mgr", level: 7, lead: 95 });
+    seat(s, "marketer", { track: "mgr", level: 7, lead: 85 });
+    seat(s, "backend", { track: "mgr", level: 7, lead: 90 });
     const p = beta(s);
     sessionStorage.setItem("sf.prod", p.id);
     const html = renderToStaticMarkup(createElement(Products, { s, go: () => {} } as never));

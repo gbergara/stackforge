@@ -727,7 +727,7 @@ export interface JobPost {
   };
   /** remote or hybrid posts aimed at one country's candidates */
   from?: string;
-  /** a management post: Team Lead (3), Manager / Head (4), Director / C-level (5) */
+  /** a management post: Team Lead (3), Manager (4), Senior Manager (5), Director (6), Executive (7) */
   mgr?: boolean;
 }
 

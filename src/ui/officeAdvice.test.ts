@@ -82,7 +82,7 @@ function setup(seed = 315): GameState {
 }
 const hire = (s: GameState, role: RoleId) => {
   const p = makePerson(s, { name: `P ${role}`, cc: "ES", sk: SK, techs: ["PHP"], trait: "Calm" }, role, 4000);
-  Object.assign(p, { track: "mgr", level: 5, lead: 90 });
+  Object.assign(p, { track: "mgr", level: 7, lead: 90 });
   s.people.push(p);
   return p;
 };

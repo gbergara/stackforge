@@ -50,15 +50,15 @@ describe("[#311] subsidiary portfolio review", () => {
     sub(s, "NoAdvice");
     expect(subsidiaryReview(s)).toBeNull();
     s.subs = [];
-    hire(s, "accountant", { track: "mgr", level: 5, lead: 90 }, "Cfo Person");
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Person");
     expect(subsidiaryReview(s)).toBeNull();
   });
 
   it("recommends sell, trim, merge and keep from real numbers", () => {
     const s = setup();
-    const cfo = hire(s, "accountant", { track: "mgr", level: 5, lead: 90 }, "Cfo Person");
-    const legal = hire(s, "lawyer", { track: "mgr", level: 5, lead: 80 }, "Law Person");
-    const coo = hire(s, "coo", { track: "mgr", level: 5, lead: 80 }, "Co Person");
+    const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Person");
+    const legal = hire(s, "lawyer", { track: "mgr", level: 7, lead: 80 }, "Law Person");
+    const coo = hire(s, "coo", { track: "mgr", level: 7, lead: 80 }, "Co Person");
     const sell = sub(s, "SellCo", { rev: 100_000, margin: -0.05, g: -0.05, heads: 5 });
     const trim = sub(s, "TrimCo", { rev: 300_000, margin: 0.03, g: 0.1, heads: 10 });
     sub(s, "MergeCo", { rev: 300_000, margin: 0.2, g: 0.05, heads: 10 });

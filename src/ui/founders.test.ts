@@ -122,7 +122,7 @@ describe("[#26] rival founders", () => {
     p.revenue = 0;
     const hireExec = (role: string, name: string) => {
       const x = makePerson(s, { name, cc: "ES", sk: [60, 60, 60, 80], techs: ["PHP"], trait: "Calm" }, role as never, 5000);
-      Object.assign(x, { track: "mgr", level: 5, lead: 90, hired: s.day - 100, office: s.hq, mode: "onsite" });
+      Object.assign(x, { track: "mgr", level: 7, lead: 90, hired: s.day - 100, office: s.hq, mode: "onsite" });
       s.people.push(x);
       return x;
     };

@@ -67,14 +67,14 @@ describe("[#272] seat effects are visible in Leadership", () => {
     const s = setup(272);
     const seats: [RoleId, Partial<Person>][] = [
       ["ceo", { sk: [20, 20, 80, 80] as Sk }],
-      ["backend", { track: "mgr", level: 5, lead: 100, sk: [90, 40, 40, 40] as Sk }],
-      ["marketer", { track: "mgr", level: 5, lead: 100, sk: [40, 70, 40, 70] as Sk }],
-      ["sales", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 40, 100] as Sk }],
-      ["accountant", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 80, 90] as Sk }],
-      ["recruiter", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 60, 90] as Sk }],
-      ["lawyer", { track: "mgr", level: 5, lead: 100, sk: [70, 70, 70, 70] as Sk }],
-      ["pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk }],
-      ["security", { track: "mgr", level: 5, lead: 100, sk: [80, 10, 80, 100] as Sk }],
+      ["backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk }],
+      ["marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk }],
+      ["sales", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 40, 100] as Sk }],
+      ["accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk }],
+      ["recruiter", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 60, 90] as Sk }],
+      ["lawyer", { track: "mgr", level: 7, lead: 100, sk: [70, 70, 70, 70] as Sk }],
+      ["pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk }],
+      ["security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk }],
       ["coo", { sk: [60, 60, 90, 90] as Sk }],
     ];
     for (const [r, extra] of seats) hire(s, r, extra);
@@ -109,7 +109,7 @@ describe("[#269] CPO and the Product organization in the org chart", () => {
     const pteam = s.teams.find((t) => t.name === "Product discovery")!;
     const pm = hire(s, "pm", { track: "ic", level: 3 });
     pteam.members.push(pm.id);
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 90 });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 90 });
     expect(act(s, { t: "newOrg", duty: "product" })).toBe("");
     const org = s.orgs!.find((o) => o.duty === "product")!;
     expect(act(s, { t: "orgTeam", org: org.id, team: pteam.id, on: true })).toBe("");
@@ -124,7 +124,7 @@ describe("[#269] CPO and the Product organization in the org chart", () => {
 
   it("[#302] loaded old saves put product managers into a Product team under the CPO", () => {
     const s = setup(302);
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 90 });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 90 });
     const pm = hire(s, "pm", { track: "ic", level: 3 });
     s.teams[0].members.push(pm.id);
     s.orgs = [];
@@ -149,7 +149,7 @@ describe("[#269] CPO and the Product organization in the org chart", () => {
       { id: "org-p", name: "Product", duty: "product", teams: [s.teams.find((t) => t.name === "Product discovery")!.id], scope: "all" },
     ];
     const withOrgHtml = renderToStaticMarkup(createElement(Orgs, { s: withOrg }));
-    expect(withOrgHtml).toContain("Head of Product or Chief Product Officer");
+    expect(withOrgHtml).toContain("Product Manager or Chief Product Officer");
     const chart = renderToStaticMarkup(createElement(OrgChart, { s: withOrg }));
     expect(chart).toContain("No director");
     expect(chart).toContain("Product discovery");

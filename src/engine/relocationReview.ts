@@ -5,7 +5,7 @@
 // net saving, discounted by the advisor's estimate of acceptance (noisy when the advisor's skill is low).
 import type { GameState, Person, RoleId } from "./types";
 import { cityById } from "./data/offices";
-import { roleOf } from "./data/people";
+import { isManagement, roleOf } from "./data/people";
 import { firmLang } from "./data/localFirms";
 import { feed, firstName, fmt$ } from "./core";
 import { fmtRev } from "./ranking";
@@ -213,7 +213,7 @@ export function relocationCandidates(s: GameState, skill: number, advisorId: str
         destCc,
         salary: p.salary,
         marketNow,
-        marketThere: marketRole(s, { city: o.city }, p.role, p.level),
+        marketThere: marketRole(s, { city: o.city }, p.role, p.level, s.day, false, isManagement(p.track, p.level)),
         offer,
         savingMonth,
         savingYear,

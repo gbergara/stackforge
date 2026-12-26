@@ -98,7 +98,7 @@ export const TASK_W: Record<TaskKind, [number, number, number, number]> = {
 export const SKILLS = ["Programming", "Design", "Operations", "Sales"] as const;
 
 export const LV = ["Junior", "Regular", "Senior", "Staff", "Senior Staff", "Principal", "Senior Principal", "Distinguished", "Fellow"];
-export const MG = ["", "", "", "Team Lead", "Manager", "Director"];
+export const MG = ["", "", "", "Team Lead", "Manager", "Senior Manager", "Director", "Executive"];
 /** Top steps of the individual-contributor and management ladders. */
 export const TOP_IC = LV.length - 1;
 export const TOP_MGR = MG.length - 1;
@@ -107,12 +107,24 @@ export const LV_MIN = [1, 40, 60, 80, 85, 90, 94, 97, 99];
 export const BAND = [1, 1.42, 2.63, 4.74, 5.75, 6.84, 8.05, 9.47, 11.84];
 /** Spread of asks around the typical pay (log-sd): narrow for juniors, wide for seniors. */
 export const PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.16, 0.18, 0.19, 0.2, 0.22];
+/** Management pay: Team Lead €4,500, Manager €6,500, Senior Manager €7,650, Director €9,000, Executive €11,250 a month (1998 Spain).
+ *  Kept separate from the IC bands so adding IC steps never changes management pay. */
+export const M_BAND = [1, 1.42, 2.63, 4.74, 6.84, 8.05, 9.47, 11.84];
+export const M_PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.18, 0.19, 0.2, 0.22];
+/** Management skill bars (craft skill for a management post; leadership for promotion uses LEAD_MIN). */
+export const M_MIN = [1, 40, 60, 80, 90, 92, 94, 97];
+export const isManagement = (track: string | undefined, level: number) => track === "mgr" && level >= 3;
+const at = (a: number[], i: number, max: number) => a[Math.max(0, Math.min(max, i))] ?? 0;
+export const bandFor = (lvl: number, mgr = false) => (mgr ? at(M_BAND, lvl, TOP_MGR) : at(BAND, lvl, TOP_IC));
+export const paySdFor = (lvl: number, mgr = false) => (mgr ? at(M_PAY_SD, lvl, TOP_MGR) : at(PAY_SD, lvl, TOP_IC));
+export const minFor = (lvl: number, mgr = false) => (mgr ? at(M_MIN, lvl, TOP_MGR) : at(LV_MIN, lvl, TOP_IC));
 /** One person's pay draw: log-normal around the level's pay, plus the odd surprise (5% stars asking +25–50%, 5% bargains at 70–85%). */
 export function payDraw(
   r: { gauss: (m: number, s: number) => number; chance: (p: number) => boolean; range: (a: number, b: number) => number },
   lvl: number,
+  mgr = false,
 ) {
-  const base = Math.exp(r.gauss(0, PAY_SD[Math.max(0, Math.min(TOP_IC, lvl))]));
+  const base = Math.exp(r.gauss(0, paySdFor(lvl, mgr)));
   return base * (r.chance(0.05) ? r.range(1.25, 1.5) : r.chance(0.05) ? r.range(0.7, 0.85) : 1);
 }
 /** Typical days at a level before the next step (the old Principal cadence stays at its migrated level). */
@@ -271,7 +283,8 @@ export const TRACK_SKILLS = [...SKILLS, "Reliability", "Security", "Databases"] 
 /** [#131] a person's level in a family's skill */
 export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: number }, track: number) =>
   track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
-export const marketPay = (lvl: number, yr: number) => Math.round((950 * BAND[lvl] * Math.pow(1.018, yr - 1998)) / 50) * 50;
+export const marketPay = (lvl: number, yr: number, mgr = false) =>
+  Math.round((950 * bandFor(lvl, mgr) * Math.pow(1.018, yr - 1998)) / 50) * 50;
 /** What the company pays on top of gross salaries: Spanish employer social security, ≈30% (contingencias comunes 23.6%, desempleo 5.5%, FOGASA, formación). */
 export const EMPLOYER_SS = 0.3;
 

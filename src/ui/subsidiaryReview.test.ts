@@ -35,9 +35,9 @@ function setup(seed = 311) {
     s.people.push(p);
     return p;
   };
-  hire("accountant", { track: "mgr", level: 5, lead: 90 });
-  hire("lawyer", { track: "mgr", level: 5, lead: 80 });
-  hire("coo", { track: "mgr", level: 5, lead: 80 });
+  hire("accountant", { track: "mgr", level: 7, lead: 90 });
+  hire("lawyer", { track: "mgr", level: 7, lead: 80 });
+  hire("coo", { track: "mgr", level: 7, lead: 80 });
   s.subs = [
     {
       id: "sub-one",

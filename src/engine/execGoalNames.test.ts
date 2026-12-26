@@ -25,7 +25,7 @@ describe("[#316] plan goals name their product", () => {
     b.rating = 4.5;
     b.bugs = 0;
     const cto = makePerson(s, { name: "Cti O", cc: "ES", sk: [60, 40, 40, 60], techs: ["PHP"], trait: "Calm" }, "backend", 5000);
-    Object.assign(cto, { track: "mgr", level: 5, lead: 80 });
+    Object.assign(cto, { track: "mgr", level: 7, lead: 80 });
     s.people.push(cto);
     const rating = proposals(s).find((o) => o.kind === "rating" && o.seat === "CTO");
     expect(rating?.title).toContain("Atlas");

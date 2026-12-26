@@ -11,6 +11,7 @@ import { person } from "./core";
 import type { GameState } from "./types";
 import { dateOf, feed, fmt$, year } from "./core";
 import { forecast, marketRole, meritPlan, payWhere, percentileIn } from "./wages";
+import { isManagement } from "./data/people";
 import { clamp } from "./models";
 import { workPlace } from "./people";
 
@@ -30,7 +31,15 @@ export function payReviewTick(s: GameState) {
   const b = suggestedBudget(s),
     plan = meritPlan(s, b),
     cost = plan.rows.reduce((a, r) => a + raiseTarget(r.p.salary, r.pct) - r.p.salary, 0);
-  const under = ppl.filter((p) => percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5).length;
+  const under = ppl.filter(
+    (p) =>
+      percentileIn(
+        p.salary,
+        marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, isManagement(p.track, p.level)),
+        p.level,
+        isManagement(p.track, p.level),
+      ) < 0.5,
+  ).length;
   s.review = { y: year(s), budget: b };
   const pl = s.delegate.payreview ? backOfficeLead(s, "people") : null;
   if (pl) {
@@ -94,7 +103,16 @@ export function applyPayReview(s: GameState, budget: number, raise: (id: string,
   if (budget <= 0) {
     let n = 0;
     for (const p of s.people)
-      if (!p.founder && !p.notice && percentileIn(p.salary, marketRole(s, payWhere(s, p), p.role, p.level), p.level) < 0.5) {
+      if (
+        !p.founder &&
+        !p.notice &&
+        percentileIn(
+          p.salary,
+          marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, isManagement(p.track, p.level)),
+          p.level,
+          isManagement(p.track, p.level),
+        ) < 0.5
+      ) {
         p.morale = clamp(p.morale - 4, 1, 100);
         n++;
       }

@@ -385,8 +385,8 @@ describe("delegated holidays for teamless C-levels (#297)", () => {
     const ppl = s.teams.find((t) => t.name === "People")!,
       builders = s.teams.find((t) => t.name === "Builders")!;
     hire(s, "recruiter", ppl.id, [20, 20, 40, 50]);
-    const head = hire(s, "recruiter", builders.id, [30, 30, 80, 85], { track: "mgr", level: 5, lead: 85 }),
-      cmo = hire(s, "marketer", builders.id, [30, 30, 80, 80], { track: "mgr", level: 5, lead: 80 }),
+    const head = hire(s, "recruiter", builders.id, [30, 30, 80, 85], { track: "mgr", level: 7, lead: 85 }),
+      cmo = hire(s, "marketer", builders.id, [30, 30, 80, 80], { track: "mgr", level: 7, lead: 80 }),
       ic = hire(s, "backend", builders.id, [50, 50, 70, 70], { level: 5 }),
       ceo = hire(s, "ceo", builders.id, [50, 50, 80, 80], { lead: 75 });
     for (const p of [head, cmo, ceo]) for (const t of s.teams) t.members = t.members.filter((id) => id !== p.id);
@@ -2265,8 +2265,13 @@ describe("contractors, executives and feature versions", () => {
   });
   it("a management post hires onto the management track with a C-level title", async () => {
     const { postTitle, mgrTitle } = await import("./people");
-    expect(postTitle("accountant", 5, true)).toBe("CFO");
-    expect(mgrTitle("backend", 5)).toBe("CTO");
+    expect(postTitle("accountant", 4, true)).toBe("Finance Manager");
+    expect(postTitle("accountant", 5, true)).toBe("Senior Finance Manager");
+    expect(postTitle("accountant", 6, true)).toBe("Finance Director");
+    expect(postTitle("accountant", 7, true)).toBe("CFO");
+    expect(mgrTitle("backend", 5)).toBe("Senior Engineering Manager");
+    expect(mgrTitle("backend", 6)).toBe("Engineering Director");
+    expect(mgrTitle("backend", 7)).toBe("CTO");
     const s = newGame98(1501);
     s.cash = 1e6;
     registerNow(s, "X", "llc");
@@ -2292,7 +2297,7 @@ describe("contractors, executives and feature versions", () => {
     const m = act(s, {
       t: "postJob",
       role: "accountant",
-      lvl: 5,
+      lvl: 7,
       sal: 9000,
       remote: "onsite",
       lang: "",
@@ -3568,7 +3573,7 @@ describe("hiring leaders", () => {
   it("only one CTO: posting a second is refused while one exists or is being hired", () => {
     const s = newGame98(99);
     company(s, 300000);
-    const job = { role: "backend", lvl: 5, sal: 9000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id, mgr: true } as const;
+    const job = { role: "backend", lvl: 7, sal: 9000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id, mgr: true } as const;
     expect(act(s, { t: "postJob", ...job } as never)).toMatch(/posted/);
     expect(act(s, { t: "postJob", ...job, role: "ops" } as never)).toMatch(/already hiring a CTO/);
   });
@@ -4742,10 +4747,10 @@ describe("executive meetings", () => {
     // strong leaders: a weak one can miss an issue they should raise ([#35])
     const cto = hire(s, "backend", "t0", [100, 40, 40, 60], { lead: 100 });
     cto.track = "mgr";
-    cto.level = 5;
+    cto.level = 7;
     const cfo = hire(s, "accountant", "t0", [60, 40, 40, 100], { lead: 100 });
     cfo.track = "mgr";
-    cfo.level = 5;
+    cfo.level = 7;
     expect(X.seatOf(cto)).toBe("CTO");
     expect(X.seatOf(cfo)).toBe("CFO");
     expect(act(s, { t: "execMeet" } as never)).toBe("");
@@ -4997,7 +5002,7 @@ describe("C-levels sit in Leadership, not in teams", () => {
     const dev = hire(s, "backend", "t0"),
       cto = hire(s, "backend", "t0");
     cto.track = "mgr";
-    cto.level = 5;
+    cto.level = 7;
     cto.lead = 80;
     for (let i = 0; i < 2; i++) tick(s);
     expect(s.teams.some((t) => t.members.includes(cto.id))).toBe(false);
@@ -5098,7 +5103,7 @@ describe("founder in any C-level seat", () => {
     expect(X.seatHolder(s, "exec").you).toBe(true); // still acting CEO
     const cto = hire(s, "backend", "t0");
     cto.track = "mgr";
-    cto.level = 5;
+    cto.level = 7;
     expect(X.mySeat(s)).toBe(null); // the hire holds it now
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
     expect(Object.keys(X.SEAT_INFO).sort()).toEqual(X.SEATS.map((x) => x[0]).sort());
@@ -5251,7 +5256,7 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     p.price = refPriceOf(p);
     const cmo = hire(s, "marketer", "t0", [30, 40, 40, 90]);
     cmo.track = "mgr";
-    cmo.level = 5;
+    cmo.level = 7;
     cmo.lead = 90;
     expect(X.failChance(X.leaderSkill(cmo))).toBeLessThan(X.failChance(20));
     const st = { id: "a", l: "Another marketer", why: "", key: `job:mkt:${p.id}`, act: { t: "postJob" } as never };
@@ -5285,7 +5290,7 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     expect(A.advise(s, p)).toBe(null); // nobody to advise
     const m = hire(s, "marketer", "t0", [30, 40, 40, 95]);
     m.track = "mgr";
-    m.level = 5;
+    m.level = 7;
     m.lead = 95;
     const adv = A.advise(s, p)!;
     expect(adv.items.some((i) => i.plays.some((x) => x.act))).toBe(true);
@@ -5309,7 +5314,7 @@ describe("market advice actions are remembered", () => {
     p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 1, base: 10, support: 30, ads: 0, rating: 0, rivals: 2 };
     const m = hire(s, "marketer", "t0", [30, 40, 40, 95]);
     m.track = "mgr";
-    m.level = 5;
+    m.level = 7;
     m.lead = 95;
     const play = A.advise(s, p)!
       .items.flatMap((i) => i.plays)
@@ -5762,7 +5767,7 @@ describe("invariants: plans, hiring and team assignment over 2 years", () => {
     hire(s, "support");
     hire(s, "sales");
     hire(s, "ceo", "t0", [60, 40, 80, 80], { level: 6 } as never);
-    hire(s, "marketer", "t0", [40, 40, 80, 70], { track: "mgr", level: 5, lead: 70 } as never);
+    hire(s, "marketer", "t0", [40, 40, 80, 70], { track: "mgr", level: 7, lead: 70 } as never);
     const t = s.teams[0];
     act(s, { t: "setAlloc", team: t.id, alloc: ps.map((p) => ({ target: { kind: "product", id: p.id }, share: 0.2 })) } as never);
     let lastQ = "",
@@ -6274,7 +6279,7 @@ describe("Head of People can direct People Ops (M120)", () => {
     const O = await import("./orgs");
     const s = newGame98(409);
     company(s, 900_000);
-    const h = hire(s, "recruiter", "t0", undefined, { track: "mgr", level: 5, lead: 60 } as never) as unknown as { id: string };
+    const h = hire(s, "recruiter", "t0", undefined, { track: "mgr", level: 7, lead: 60 } as never) as unknown as { id: string };
     O.newOrg(s, "people");
     const o = s.orgs!.find((x) => x.duty === "people")!;
     expect(O.directorsFor(s, o).some((p) => p.id === h.id)).toBe(true);
@@ -6723,7 +6728,7 @@ describe("probation false positives (M120)", () => {
     const L = await import("./leadership");
     const s = newGame98(426);
     company(s, 9_000_000);
-    const cmo = hire(s, "marketer", "t0", [30, 30, 30, 70], { track: "mgr", level: 5, lead: 80 });
+    const cmo = hire(s, "marketer", "t0", [30, 30, 30, 70], { track: "mgr", level: 7, lead: 80 });
     const sup = hire(s, "support", "t0", [20, 20, 40, 45], { track: "mgr", level: 4, lead: 60 });
     s.teams[0].members = s.teams[0].members.filter((id) => id !== sup.id && id !== cmo.id);
     const p = hire(s, "support", "t0", [20, 20, 40, 45]);
@@ -6890,7 +6895,7 @@ describe("C-levels outside teams (M120)", () => {
     const P = await import("./placement");
     const s = newGame98(435);
     company(s, 900_000);
-    const cto = hire(s, "backend", "t0", [70, 30, 30, 30], { track: "mgr", level: 5, lead: 70 });
+    const cto = hire(s, "backend", "t0", [70, 30, 30, 30], { track: "mgr", level: 7, lead: 70 });
     s.teams[0].members = s.teams[0].members.filter((id) => id !== cto.id);
     expect(act(s, { t: "moveMember", person: cto.id, team: "t0" })).toMatch(/C-level/);
     expect(s.teams[0].members).not.toContain(cto.id);

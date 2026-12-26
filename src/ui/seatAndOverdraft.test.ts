@@ -18,7 +18,7 @@ const company = () => {
   return s;
 };
 const head = (s: ReturnType<typeof company>, id: string, role: string) =>
-  ({ ...s.people[0], id, founder: false, role, track: "mgr", level: 5, levelSince: 0, name: `Person ${id}` }) as unknown as Person;
+  ({ ...s.people[0], id, founder: false, role, track: "mgr", level: 7, levelSince: 0, name: `Person ${id}` }) as unknown as Person;
 
 describe("stability run on 0.72.2", () => {
   it("the CTO seat goes to the CTO, not to the Head of Quality listed first", () => {

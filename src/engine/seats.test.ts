@@ -150,7 +150,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     onProduct(s, p, dev);
     const before = W.rate(s, dev, 80);
     expect(X.deptBoost(s, dev)).toBe(1);
-    const cto = hire(s, "backend", { track: "mgr", level: 5, lead: 100, sk: [90, 40, 40, 40] as Sk });
+    const cto = hire(s, "backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk });
     expect(X.seatHolder(s, "eng").who?.id).toBe(cto.id);
     expect(X.deptBoost(s, dev)).toBeCloseTo(1.04, 9);
     expect(W.rate(s, dev, 80)).toBeCloseTo(before * 1.04, 9);
@@ -162,7 +162,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const pr = liveProduct(c);
         pr.bugs = 2; // low bugs: still a rating goal
         pr.rating = 4.0;
-        hire(c, "backend", { track: "mgr", level: 5, lead: 100, sk: [90, 40, 40, 40] as Sk });
+        hire(c, "backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk });
         return c;
       },
       "CTO",
@@ -177,7 +177,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     addIdea(p);
     const marketer = hire(s, "marketer");
     onProduct(s, p, marketer);
-    const cmo = hire(s, "marketer", { track: "mgr", level: 5, lead: 100, sk: [40, 70, 40, 70] as Sk });
+    const cmo = hire(s, "marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk });
     expect(X.seatHolder(s, "marketing").who?.id).toBe(cmo.id);
     expect(advisor(s)?.p.id).toBe(cmo.id); // CMO reads the market even with no managers below
     expect(X.deptBoost(s, marketer)).toBeCloseTo(1.04, 9);
@@ -187,7 +187,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(121);
         const pr = liveProduct(c, 0);
         addIdea(pr);
-        const m = hire(c, "marketer", { track: "mgr", level: 5, lead: 100, sk: [40, 70, 40, 70] as Sk });
+        const m = hire(c, "marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk });
         void m;
         return c;
       },
@@ -199,7 +199,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       () => {
         const c = setup(122);
         liveProduct(c, 100);
-        hire(c, "marketer", { track: "mgr", level: 5, lead: 100, sk: [40, 70, 40, 70] as Sk });
+        hire(c, "marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk });
         return c;
       },
       "CMO",
@@ -211,7 +211,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
   it("VP Sales: leads client negotiation as best salesperson and boosts sales effort", () => {
     const s = setup(130);
     const p = liveProduct(s, 300);
-    const vp = hire(s, "sales", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 40, 100] as Sk });
+    const vp = hire(s, "sales", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 40, 100] as Sk });
     expect(X.seatHolder(s, "sales").who?.id).toBe(vp.id);
     expect(salesLead(s)?.id).toBe(vp.id); // works as lead salesperson even with no salespeople yet
     const salesperson = hire(s, "sales");
@@ -222,7 +222,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       () => {
         const c = setup(131);
         liveProduct(c);
-        hire(c, "sales", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 40, 100] as Sk });
+        hire(c, "sales", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 40, 100] as Sk });
         return c;
       },
       "VP of Sales",
@@ -237,7 +237,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     void p;
     expect(financeTier(s)).toBe(0);
     expect(advice(s)).toEqual([]);
-    const cfo = hire(s, "accountant", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 80, 90] as Sk });
+    const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk });
     expect(X.seatHolder(s, "finance").who?.id).toBe(cfo.id);
     expect(financeTier(s)).toBe(2);
     expect(deptCap(s, "finance").cap).toBeGreaterThan(0);
@@ -247,7 +247,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       () => {
         const c = setup(141);
         liveProduct(c, 1000);
-        hire(c, "accountant", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 80, 90] as Sk });
+        hire(c, "accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk });
         return c;
       },
       "CFO",
@@ -259,7 +259,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
   it("Head of People: counts as HR capacity, improves retention, and proposes pay goals", () => {
     const s = setup(150);
     expect(hrCov(s)).toBe(0);
-    const chro = hire(s, "recruiter", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 60, 90] as Sk });
+    const chro = hire(s, "recruiter", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 60, 90] as Sk });
     expect(X.seatHolder(s, "people").who?.id).toBe(chro.id);
     expect(hrCov(s)).toBeGreaterThan(0);
     expect(hrRetention(s)).toBeLessThan(1);
@@ -267,7 +267,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const r = openSeatProposal(
       () => {
         const c = setup(151);
-        const ch = hire(c, "recruiter", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 60, 90] as Sk });
+        const ch = hire(c, "recruiter", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 60, 90] as Sk });
         void ch;
         // morale is healthy; someone is badly underpaid
         for (const x of c.people) x.morale = 85;
@@ -287,7 +287,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const risk0 = riskOf(s, contractor);
     expect(legalCov(s)).toBe(0);
     expect(risk0).toBeGreaterThan(0);
-    const gc = hire(s, "lawyer", { track: "mgr", level: 5, lead: 100, sk: [0, 0, 0, 0] as Sk });
+    const gc = hire(s, "lawyer", { track: "mgr", level: 7, lead: 100, sk: [0, 0, 0, 0] as Sk });
     expect(X.seatHolder(s, "legal").who?.id).toBe(gc.id);
     expect(legalCov(s)).toBeGreaterThan(0);
     expect(riskOf(s, contractor)).toBeLessThan(risk0);
@@ -296,7 +296,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       () => {
         const c = setup(161);
         liveProduct(c);
-        hire(c, "lawyer", { track: "mgr", level: 5, lead: 100, sk: [0, 0, 0, 0] as Sk });
+        hire(c, "lawyer", { track: "mgr", level: 7, lead: 100, sk: [0, 0, 0, 0] as Sk });
         return c;
       },
       "General Counsel",
@@ -308,7 +308,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(162);
         liveProduct(c);
         hire(c, "backend", { eng: "contractor", mode: "onsite", hired: c.day - 1200, salary: 3000 });
-        hire(c, "lawyer", { track: "mgr", level: 5, lead: 100, sk: [70, 70, 70, 70] as Sk });
+        hire(c, "lawyer", { track: "mgr", level: 7, lead: 100, sk: [70, 70, 70, 70] as Sk });
         return c;
       },
       "General Counsel",
@@ -322,7 +322,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const s = setup(170);
     const p = liveProduct(s, 100_000);
     const idea = addIdea(p, "Reports", 99);
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
     cpo.hours = 8;
     expect(X.seatHolder(s, "product").who?.id).toBe(cpo.id);
     discoveryTick(s);
@@ -337,7 +337,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       const pm = hire(c, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
       onProduct(c, pr, pm);
       if (withCpo) {
-        const x = hire(c, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+        const x = hire(c, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
         x.hours = 8;
       }
       discoveryTick(c);
@@ -354,7 +354,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(172);
         const pr = liveProduct(c, 1000);
         addIdea(pr);
-        const cp = hire(c, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+        const cp = hire(c, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
         cp.hours = 8;
         return c;
       },
@@ -367,7 +367,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(173);
         const pr = liveProduct(c, 1000);
         addIdea(pr);
-        const cp = hire(c, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+        const cp = hire(c, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
         cp.hours = 8;
         return c;
       },
@@ -380,7 +380,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(174);
         const pr = liveProduct(c, 1000);
         pr.stage = "beta";
-        const cp = hire(c, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+        const cp = hire(c, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
         cp.hours = 8;
         return c;
       },
@@ -393,7 +393,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
         const c = setup(175);
         const pr = liveProduct(c, 1000);
         addIdea(pr);
-        const cp = hire(c, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+        const cp = hire(c, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
         cp.hours = 8;
         return c;
       },
@@ -467,7 +467,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const sec = hire(s, "security", { sk: [60, 10, 60, 10] as Sk });
     onProduct(s, p, sec);
     const before = W.rate(s, sec, 50);
-    const ciso = hire(s, "security", { track: "mgr", level: 5, lead: 100, sk: [80, 10, 80, 100] as Sk });
+    const ciso = hire(s, "security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk });
     expect(X.seatHolder(s, "security").who?.id).toBe(ciso.id);
     expect(X.deptBoost(s, sec)).toBeCloseTo(1.04, 9);
     expect(W.rate(s, sec, 50)).toBeCloseTo(before * 1.04, 9);
@@ -478,7 +478,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       () => {
         const c = setup(191);
         liveProduct(c, 1000);
-        hire(c, "security", { track: "mgr", level: 5, lead: 100, sk: [80, 10, 80, 100] as Sk });
+        hire(c, "security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk });
         return c;
       },
       "CISO",
@@ -492,14 +492,14 @@ describe("[#272] C-level seats have real, visible effects", () => {
     liveProduct(s, 1000);
     const seats: [RoleId, Partial<Person>][] = [
       ["ceo", { sk: [20, 20, 80, 80] as Sk }],
-      ["backend", { track: "mgr", level: 5, lead: 100, sk: [90, 40, 40, 40] as Sk }],
-      ["marketer", { track: "mgr", level: 5, lead: 100, sk: [40, 70, 40, 70] as Sk }],
-      ["sales", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 40, 100] as Sk }],
-      ["accountant", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 80, 90] as Sk }],
-      ["recruiter", { track: "mgr", level: 5, lead: 100, sk: [40, 40, 60, 90] as Sk }],
-      ["lawyer", { track: "mgr", level: 5, lead: 100, sk: [70, 70, 70, 70] as Sk }],
-      ["pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk }],
-      ["security", { track: "mgr", level: 5, lead: 100, sk: [80, 10, 80, 100] as Sk }],
+      ["backend", { track: "mgr", level: 7, lead: 100, sk: [90, 40, 40, 40] as Sk }],
+      ["marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk }],
+      ["sales", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 40, 100] as Sk }],
+      ["accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk }],
+      ["recruiter", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 60, 90] as Sk }],
+      ["lawyer", { track: "mgr", level: 7, lead: 100, sk: [70, 70, 70, 70] as Sk }],
+      ["pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk }],
+      ["security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk }],
       ["coo", { sk: [60, 60, 90, 90] as Sk }],
     ];
     for (const [r, extra] of seats) hire(s, r, extra);
@@ -529,7 +529,7 @@ describe("[#302] old saves get a product organization and a CPO across the portf
   it("moves existing PMs into Product discovery under the CPO and keeps C-levels out of teams", () => {
     const s = setup(303);
     liveProduct(s, 1000);
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
     cpo.hours = 8;
     const pm = hire(s, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
     s.teams[0].members.push(pm.id);
@@ -555,7 +555,7 @@ describe("[#302] old saves get a product organization and a CPO across the portf
       b = addIdea(p, "B", 80);
     const pm = hire(s, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
     onProduct(s, p, pm);
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk });
     cpo.hours = 8;
     discoveryTick(s);
     expect(a.test?.by ?? b.test?.by).toBe(pm.id);
@@ -595,7 +595,7 @@ describe("[#269] CPO has a product organization and product managers under them"
     pteam.members.push(pm1.id, pm2.id);
     pm1.hours = 8;
     pm2.hours = 8;
-    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 90 });
+    const cpo = hire(s, "pm", { track: "mgr", level: 7, lead: 90 });
     expect(act(s, { t: "newOrg", duty: "product" })).toBe("");
     const org = s.orgs!.find((o) => o.duty === "product")!;
     expect(org.name).toBe("Product");
