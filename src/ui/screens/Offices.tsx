@@ -118,7 +118,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
             v2: o.renoUntil && s.day < o.renoUntil ? tr("; half closed while builders are in") : "",
           })}
         >
-          {ppl.length} {ppl.length === 1 ? "person" : "people"}
+          {tr(ppl.length === 1 ? "{{n}} person" : "{{n}} people", { n: ppl.length })}
           {nH ? tr(" · {{nH}} hybrid (half a desk each)", { nH }) : ""}
           {nR ? tr(" · {{nR}} remote (no desk)", { nR }) : ""}
           {o.sublet ? tr(" · {{desks}} desks, {{v1}} sublet", { desks: o.desks, v1: o.sublet.desks }) : ""}

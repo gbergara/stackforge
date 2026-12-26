@@ -119,7 +119,7 @@ export function Overview({ s, go }: Props) {
           v={`${morale}%`}
           c={morale < 45 ? "var(--bad)" : "var(--violet)"}
           data={[morale, morale]}
-          sub={`${s.people.length} ${s.people.length === 1 ? "person" : "people"}`}
+          sub={tr(s.people.length === 1 ? "{{n}} person" : "{{n}} people", { n: s.people.length })}
         />
       </div>
       <div className="hq">
