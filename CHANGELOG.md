@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.110.3](https://github.com/gbergara/stackforge/compare/v0.110.2...v0.110.3) (2026-12-26)
+
+### 🐛 Fixes
+
+* **i18n:** translate product catalogue and guard dynamic keys (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([4cfc843](https://github.com/gbergara/stackforge/commit/4cfc843746e806c1e1502f5143803b4dd564bd14))
+
 ## [0.110.2](https://github.com/gbergara/stackforge/compare/v0.110.1...v0.110.2) (2026-12-26)
 
 ### 🐛 Fixes
