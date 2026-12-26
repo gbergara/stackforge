@@ -652,7 +652,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Job offers: binary logit vs. the outside option",
     drives: "Chance a candidate accepts your salary",
-    f: "ΔU = 14 · ln(salary ÷ outside) + 0.015 · (reputation − 30) + remote fit + trait + 0.6\nP(accept) = 1 / (1 + e^(−ΔU))\noutside = ask × hidden factor (lognormal, σ 0.06; strong candidates have better options)\nbefore the interview you see an estimate centred on the ask; a refusal may reveal their number",
+    f: "ΔU = 14 · ln(salary ÷ outside) + 0.015 · (reputation − 30) + remote fit + trait + 0.6\nP(accept) = 1 / (1 + e^(−ΔU))\noutside = ask × hidden factor (lognormal, σ 0.06; strong candidates have better options)\nbefore the interview you see an estimate centred on the ask; offering the displayed ask/counter is a yes (P = 1) for that work mode and country\na refusal names the displayed ask for that mode/country; matching the counter is final and never raises it again\ncontractor and freelance hires invoice the base at the b2b rate (pay × (1 + ½ employer SS), freelance ×1.15); employee and EOR pay the base; the wage bill and the offer cost match",
     p: [["remote fit", "abroad & remote +0.4 · abroad & on-site −1.2"]],
     ref: "McFadden, D. (1974). Conditional logit analysis of qualitative choice behavior. Raiffa, H. (1982). The Art and Science of Negotiation.",
   },

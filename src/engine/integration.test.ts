@@ -204,6 +204,121 @@ describe("hiring offers", () => {
   });
 });
 
+describe("[#285] one salary basis for displayed asks, counters and acceptance", () => {
+  const jobFor = (s: GameState, remote: "onsite" | "hybrid" | "remote", cc: string) => {
+    act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote, lang: "", chan: "board", team: "t0" });
+    const j = s.jobs[0];
+    if (remote !== "onsite") j.from = cc;
+    const a = genApp(s, j);
+    Object.assign(a, { cc, iv: true, pref: "remote" as const, cmp: 1 });
+    j.apps = [a];
+    return { j, a };
+  };
+  const inboundFor = (s: GameState, id: string, cc: string): import("./types").Inbound => {
+    const a: import("./types").Inbound = {
+      id,
+      name: `Inbound ${id}`,
+      cc,
+      sk: [60, 40, 40, 40] as Sk,
+      techs: ["PHP"],
+      ask: 3000,
+      iv: true,
+      trait: "Calm",
+      cmp: 1,
+      pref: "remote" as const,
+      role: "backend" as RoleId,
+      intern: false,
+      exp: s.day + 20,
+      arr: s.day,
+      note: "",
+    };
+    s.inbound.push(a);
+    return a;
+  };
+  it("accepts the displayed ask for employee, EOR, contractor and freelancer, and stores the contractor rate", async () => {
+    const { askFor, jobCountry } = await import("./hiring");
+    const { b2bPremium } = await import("./employment");
+    for (const [eng, cc] of [
+      ["employee", "ES"],
+      ["eor", "PL"],
+      ["contractor", "PL"],
+      ["freelance", "PL"],
+    ] as const) {
+      const s = newGame98(2850);
+      company(s, 500000);
+      s.day = 365 * 23; // EOR providers exist
+      const { j, a } = jobFor(s, "remote", cc),
+        ask = askFor(s, a, "remote", true, jobCountry(s, j));
+      expect(acceptP(s, a, ask, "remote", true, jobCountry(s, j))).toBe(1);
+      expect(act(s, { t: "hire", job: j.id, app: a.id, salary: ask, mode: "remote", eng })).toBe("");
+      const p = s.people.at(-1)!;
+      expect(p.eng).toBe(eng);
+      const rate = Math.round(ask * b2bPremium(cc, year(s), eng as never));
+      expect(p.salary).toBe(eng === "contractor" || eng === "freelance" ? rate : ask);
+    }
+  });
+  it("uses the offered mode and country for the displayed ask and accepts it from a different mode than posted", async () => {
+    const { askFor, jobCountry } = await import("./hiring");
+    const s = newGame98(2851);
+    company(s, 500000);
+    const { j, a } = jobFor(s, "onsite", "ES"),
+      askOnsite = askFor(s, a, "onsite", true, jobCountry(s, { ...j, remote: "onsite" })),
+      askRemote = askFor(s, a, "remote", true, jobCountry(s, { ...j, remote: "remote" }));
+    expect(askRemote).toBeLessThan(askOnsite);
+    expect(act(s, { t: "hire", job: j.id, app: a.id, salary: askRemote, mode: "remote" })).toBe("");
+    expect(s.jobs).toHaveLength(0);
+  });
+  it("names the displayed ask as the final counter and matching it always succeeds, including after reload", async () => {
+    const { askFor, jobCountry } = await import("./hiring");
+    const s = newGame98(2852);
+    company(s, 500000);
+    const { j, a } = jobFor(s, "hybrid", "ES"),
+      where = jobCountry(s, j),
+      ask = askFor(s, a, j.remote, true, where),
+      low = Math.max(50, Math.round((ask * 0.5) / 50) * 50);
+    expect(ask).toBeGreaterThan(low);
+    expect(act(s, { t: "hire", job: j.id, app: a.id, salary: low })).toMatch(/would sign for/);
+    expect(a.counter).toBe(ask);
+    expect(act(s, { t: "hire", job: j.id, app: a.id, salary: low })).toMatch(/already turned that down/);
+    expect(a.counter).toBe(ask);
+    const reloaded = deserialize(serialize(s));
+    expect(reloaded.jobs[0].apps[0].counter).toBe(ask);
+    expect(act(reloaded, { t: "hire", job: j.id, app: a.id, salary: a.counter })).toBe("");
+    expect(reloaded.jobs).toHaveLength(0);
+  });
+  it("inbound offers use the same basis, honour the chosen engagement, and matching the counter succeeds", async () => {
+    const { askFor, inboundCountry } = await import("./hiring");
+    const { b2bPremium } = await import("./employment");
+    const s = newGame98(2853);
+    company(s, 500000);
+    s.day = 365 * 23;
+    const a1 = inboundFor(s, "in-contractor", "PL"),
+      where = inboundCountry(s, "remote"),
+      ask1 = askFor(s, a1, "remote", true, where);
+    expect(act(s, { t: "hireInbound", id: a1.id, team: "t0", salary: ask1, mode: "remote", eng: "contractor" })).toBe("");
+    const p1 = s.people.at(-1)!;
+    expect(p1.eng).toBe("contractor");
+    expect(p1.salary).toBe(Math.round(ask1 * b2bPremium("PL", year(s), "contractor")));
+    const a2 = inboundFor(s, "in-eor", "PL"),
+      ask2 = askFor(s, a2, "remote", true, where);
+    expect(act(s, { t: "hireInbound", id: a2.id, team: "t0", salary: ask2, mode: "remote", eng: "eor" })).toBe("");
+    const p2 = s.people.at(-1)!;
+    expect(p2.eng).toBe("eor");
+    expect(p2.eor).toBeTruthy();
+    expect(p2.salary).toBe(ask2);
+    const a3 = inboundFor(s, "in-counter", "ES"),
+      where3 = inboundCountry(s, "onsite"),
+      ask3 = askFor(s, a3, "onsite", true, where3),
+      low = Math.max(50, Math.round((ask3 * 0.75) / 50) * 50);
+    expect(act(s, { t: "hireInbound", id: a3.id, team: "t0", salary: low, mode: "onsite" })).toMatch(/would sign for/);
+    expect(a3.counter).toBe(ask3);
+    expect(s.inbound.some((x) => x.id === a3.id)).toBe(true);
+    expect(act(s, { t: "hireInbound", id: a3.id, team: "t0", salary: low, mode: "onsite" })).toMatch(/already turned that down/);
+    expect(act(s, { t: "hireInbound", id: a3.id, team: "t0", salary: a3.counter, mode: "onsite" })).toBe("");
+    expect(s.inbound.some((x) => x.id === a3.id)).toBe(false);
+  });
+});
+
 describe("work record → promotion requests → resignations", () => {
   function shop() {
     const s = newGame98(21);

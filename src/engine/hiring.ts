@@ -575,24 +575,55 @@ export function interviewInbound(s: GameState, id: string) {
   interviewRead(s, a);
   spend(s, "Recruiting|Interviews", 50, `Interview: ${a.name}`);
 }
-export function hireInbound(s: GameState, id: string, team: string, salary?: number, mode: JobPost["remote"] = "onsite"): string {
+export const inboundCountry = (s: GameState, mode: JobPost["remote"]) =>
+  workCc(s, mode === "remote" ? undefined : defaultHireOffice(s, mode));
+/** Take someone on from the inbound list; salary is the base they sign for, paid at the contractor rate when B2B. */
+export function hireInbound(
+  s: GameState,
+  id: string,
+  team: string,
+  salary?: number,
+  mode: JobPost["remote"] = "onsite",
+  eng?: Eng,
+  provider?: string,
+): string {
   const a = s.inbound.find((x) => x.id === id);
   if (!a) return "";
   const why = hireBlock(s, mode) || execTaken(s, a.role);
   if (why) return why;
-  const sal = Math.round(salary ?? a.ask);
-  // they came to you, so they want the job: a smaller outside option
-  if (!rng(s).chance(Math.min(0.99, acceptP(s, a, sal, mode, true) + 0.15)))
-    return declined(a, sal, () => {
+  const sal = Math.round(salary ?? a.ask),
+    where = inboundCountry(s, mode),
+    off = s.offices.find((o) => o.id === defaultHireOffice(s, mode)),
+    offCc = off ? cityById(off.city).cc : undefined,
+    opts = engOptions(s, a.cc, mode, sal, offCc),
+    e = eng ?? opts.find((o) => o.ok)?.eng ?? "contractor",
+    opt = opts.find((o) => o.eng === e)!;
+  if (!opt.ok) return opt.why;
+  const wcc = mode === "remote" ? a.cc : (offCc ?? hqCountry(s)),
+    paid = e === "contractor" || e === "freelance" ? Math.round(sal * b2bPremium(wcc, year(s), e)) : sal;
+  if (a.counter && sal < a.counter)
+    return tr("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
+  // they came to you, so they want the job: a smaller outside option; matching their counter or ask always succeeds
+  const ap = acceptP(s, a, sal, mode, true, where);
+  if (ap < 1 && !rng(s).chance(Math.min(0.99, ap + 0.15)))
+    return declined(s, a, sal, mode, where, () => {
       s.inbound = s.inbound.filter((x) => x !== a);
     });
   s.inbound = s.inbound.filter((x) => x !== a);
-  const h: PendingHire = { src: "inbound", a, role: a.role, sal, mode, team };
+  const h: PendingHire = {
+    src: "inbound",
+    a,
+    role: a.role,
+    sal: paid,
+    eng: e,
+    provider: e === "eor" ? (provider ?? opt.provider) : undefined,
+    mode,
+    team,
+  };
   // [#18] people who'd move here from a country without free movement join when their permit is granted
   {
-    const dest = workCc(s, mode === "remote" ? undefined : defaultHireOffice(s, mode)),
-      need = hireNeed(s, a, a.role, sal, mode, dest);
-    if (need) return waitForPermit(s, h, dest, need);
+    const need = hireNeed(s, a, a.role, paid, mode, where);
+    if (need) return waitForPermit(s, h, where, need);
   }
   admitHire(s, h);
   return "";
@@ -727,9 +758,9 @@ export function acceptP(
   real = false,
   where?: string,
 ): number {
-  // offering what they told you is a yes: their counter, or their number once interviewed
+  // offering the displayed ask/counter is a yes, whatever the work mode or engagement: one source of truth
   if (a.counter && sal >= a.counter) return 1;
-  if (knowsAsk(a) && sal >= askFor(s, a, remote, true, where)) return 1;
+  if (sal >= askFor(s, a, remote, knowsAsk(a), where)) return 1;
   const { outside, other } = acceptU(s, a, remote, real, where);
   if (!(sal > 0)) return 0;
   if (!(outside > 0)) return 1;
@@ -737,17 +768,15 @@ export function acceptP(
   const feel = sal / (1 + ncPenalty(s, where ?? hqCountry(s)));
   return 1 / (1 + Math.exp(-(14 * Math.log(feel / outside) + other)));
 }
-/** After a refusal they may name a number (Raiffa: the reservation price leaks in a counter). */
-function declined(a: Applicant, sal: number, drop: () => void): string {
-  // a "no" to an offer at or above their number still means they want more than you offered
-  const want = Math.max(Math.ceil((a.ask * (a.cmp ?? 1) * 1.04) / 100) * 100, Math.ceil((sal * 1.05) / 100) * 100);
-  if (a.iv && want > sal * 1.25) {
-    a.counter = Math.ceil((sal * 1.1) / 50) * 50;
-    return tr("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(a.counter) });
-  }
-  if (!a.counter && want <= sal * 1.25) {
-    a.counter = want;
-    return tr("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(want) });
+/** After a refusal they may name a number (Raiffa: the reservation price leaks in a counter).
+ *  The counter is the same displayed ask for this mode and country, never above it; matching it is final. */
+function declined(s: GameState, a: Applicant, sal: number, remote: JobPost["remote"], where: string | undefined, drop: () => void): string {
+  if (!a.counter) {
+    const want = askFor(s, a, remote, knowsAsk(a), where);
+    if (want > sal) {
+      a.counter = want;
+      return tr("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(want) });
+    }
   }
   drop();
   return tr("{{v0}} declined and took another job.", { v0: a.name.split(" ")[0] });
@@ -782,15 +811,17 @@ export function makeOfferTo(
   const e = eng ?? dflt,
     opt = opts.find((o) => o.eng === e)!;
   if (!opt.ok) return opt.why;
-  const wcc = j.remote === "remote" ? a.cc : (offCc ?? hqCountry(s));
-  // contractors' rates include their own social security: they weigh the rate net of it
+  const wcc = j.remote === "remote" ? a.cc : (offCc ?? hqCountry(s)),
+    where = jobCountry(s, j),
+    // the displayed offer is base salary; contractors and freelancers invoice their rate with their own social security
+    paid = e === "contractor" || e === "freelance" ? Math.round(sal * b2bPremium(wcc, year(s), e)) : sal;
   // they've named their number after turning you down: the same or less again is a no, without a second roll
   const taken = execTaken(s, j.role, true); // [Run4] the post was open, but someone holds the seat by now
   if (taken) return taken;
   if (a.counter && sal < a.counter)
     return tr("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
-  if (!r.chance(acceptP(s, a, sal / b2bPremium(wcc, year(s), e), j.remote, true, jobCountry(s, j))))
-    return declined(a, sal, () => {
+  if (!r.chance(acceptP(s, a, sal, j.remote, true, where)))
+    return declined(s, a, sal, j.remote, where, () => {
       j0.apps = j0.apps.filter((x) => x !== a);
     });
   if (j.chan === "recruiter") spend(s, "Recruiting|Recruiter fees", Math.round(j.sal * 12 * 0.15), `Recruiter fee for hiring ${a.name}`);
@@ -804,7 +835,7 @@ export function makeOfferTo(
     src: "offer",
     a,
     role: j.role,
-    sal,
+    sal: paid,
     eng: e,
     provider: e === "eor" ? (provider ?? opt.provider) : undefined,
     mode: j.remote,
@@ -896,6 +927,15 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     p = makePerson(s, a, h.role, h.sal);
   if (h.src === "inbound") {
     p.mode = h.mode === "onsite" ? undefined : h.mode;
+    if (h.eng) {
+      p.eng = h.eng;
+      if (h.eng === "eor") {
+        p.eor = h.provider;
+        s.eorAcc ??= {};
+        s.eorAcc[p.eor!] ??= { since: s.day, plan: "monthly" };
+      }
+      if (h.eng === "freelance") p.until = s.day + 182;
+    }
     seatNew(s, p);
     p.potential = a.potential;
     if (a.intern) {
@@ -915,7 +955,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     p.mode = h.mode === "onsite" ? undefined : h.mode;
     if (h.mgr && (h.lvl ?? 0) >= 3) {
       p.track = "mgr";
-      p.level = h.lvl!; // management hires enter at the post's level (Team Lead 3, Manager 4, Director 5)
+      p.level = h.lvl!; // management hires enter at the post's level (Team Lead 3, Manager 4, Senior Manager 5, Director 6)
       p.levelSince = s.day;
     }
     seatNew(s, p, h.office);

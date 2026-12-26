@@ -331,7 +331,15 @@ export type Action =
   | { t: "repayLoan"; id: string }
   | { t: "interviewInbound"; id: string }
   | { t: "hiringPref"; cc: string; pref: "prefer" | "avoid" | "" }
-  | { t: "hireInbound"; id: string; team: string; salary?: number; mode?: "onsite" | "hybrid" | "remote" }
+  | {
+      t: "hireInbound";
+      id: string;
+      team: string;
+      salary?: number;
+      mode?: "onsite" | "hybrid" | "remote";
+      eng?: "employee" | "contractor" | "freelance" | "eor";
+      provider?: string;
+    }
   | { t: "dismissInbound"; id: string }
   | { t: "keepIntern"; id: string; salary: number }
   | { t: "vacation"; id: string; choice: "ok" | "move" | "no" }
@@ -1236,7 +1244,7 @@ function run(s: GameState, a: Action): string {
       interviewInbound(s, a.id);
       return "";
     case "hireInbound":
-      return hireInbound(s, a.id, a.team, a.salary, a.mode);
+      return hireInbound(s, a.id, a.team, a.salary, a.mode, a.eng, a.provider);
     case "hiringPref": {
       if (!/^[A-Z]{2}$/.test(a.cc)) return "";
       const p = (s.hiringPrefs ??= {});
