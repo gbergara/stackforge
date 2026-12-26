@@ -2,7 +2,7 @@ import { dateLoc } from "../engine/core";
 import { tr, perLang, setLang, translatedKeys } from "../i18n";
 import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
-import { dbAll, dbDelete, dbGet, dbOk, dbPut, persist, usage, type DbSave } from "./idb";
+import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, persist, usage, type DbSave, type DbMeta } from "./idb";
 import { useSyncExternalStore } from "react";
 import { act as engineAct, deserialize, newGame, year, serialize, tick, type Action, type GameState } from "../engine";
 import { dow } from "../engine/core";
@@ -318,8 +318,9 @@ export async function latestSave(): Promise<GameState | null> {
   const ls = a && b ? (a.gameId === b.gameId ? (a.day >= b.day ? a : b) : a.day > b.day ? a : b) : a || b || (await read(KEEP));
   // [M127] the database copy wins if it's the same game further along, or if this browser's small storage lost it
   try {
-    const all = await dbAll(),
-      d = ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0];
+    const all = await dbMetaAll(),
+      m = ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0],
+      d = m ? await dbGet(m.gameId) : null;
     if (d) {
       const g = await fromDb(d);
       if (g) return g;
@@ -337,7 +338,7 @@ async function fromDb(d: DbSave): Promise<GameState | null> {
   }
 }
 /** [M127] Games kept in the browser database, newest first. */
-export const dbGames = dbAll;
+export const dbGames = dbMetaAll;
 export async function loadDb(id: string): Promise<boolean> {
   const d = await dbGet(id),
     g = d && (await fromDb(d));
@@ -422,15 +423,20 @@ const peek = (data?: string | null): { who?: string; yr?: number } => {
 export async function savedGames(): Promise<
   { id: string; name: string; day: number; at: number; when: string; who?: string; yr?: number }[]
 > {
-  const all = await dbAll();
-  const rows = all.map((d) => ({
-    id: d.gameId,
-    name: d.name,
-    day: d.day,
-    at: d.at,
-    when: "",
-    ...(d.who ? { who: d.who, yr: d.yr } : peek(d.data)),
-  }));
+  const all: DbMeta[] = await dbMetaAll();
+  const rows = await Promise.all(
+    all.map(async (d) => {
+      let who = d.who,
+        yr = d.yr;
+      if (!who || yr == null) {
+        const full = await dbGet(d.gameId),
+          p = peek(full?.data);
+        who = who ?? p.who;
+        yr = yr ?? p.yr;
+      }
+      return { id: d.gameId, name: d.name, day: d.day, at: d.at, when: "", ...(who ? { who, yr } : {}) };
+    }),
+  );
   for (const [k] of SLOTS) {
     const m = slotInfo(k);
     if (m?.gameId && !rows.some((r) => r.id === m.gameId))

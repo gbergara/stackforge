@@ -19,7 +19,7 @@ import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
-import type { DbSave } from "./idb";
+import type { DbMeta } from "./idb";
 import {
   onLanding,
   clockHour,
@@ -659,7 +659,7 @@ function BrowserSaves({ close }: { close: () => void }) {
 }
 /** [M127] Every game kept in the browser database (one per game, never deleted by the game), and how much room there is. */
 function DbSaves({ close }: { close: () => void }) {
-  const [list, setList] = useState<DbSave[] | null>(null),
+  const [list, setList] = useState<DbMeta[] | null>(null),
     [del, setDel] = useState(""),
     [u, setU] = useState<Awaited<ReturnType<typeof storageUsage>>>(null);
   useEffect(() => {
@@ -680,7 +680,7 @@ function DbSaves({ close }: { close: () => void }) {
                 name: d.name === "Freelancer" ? tr("Freelancer") : d.name,
                 yr: d.yr ?? "",
                 day: d.day,
-                v2: (d.data.length / 1e6).toFixed(2),
+                v2: (d.size / 1e6).toFixed(2),
                 v3: new Date(d.at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
               })}
               {d.gameId === currentGameId() && <span className="good"> · {t("playing now")}</span>}
@@ -781,7 +781,7 @@ function Menu({ close }: { close: () => void }) {
     [armed, setArmed] = useState(false),
     [city, setCity] = useState("bcn"),
     g = useGame(),
-    [exp] = useState(() => exportSave()),
+    [exp, setExp] = useState<string | null>(null),
     [nm, setNm] = useState(() => {
       const me = g.people.find((p) => p.founder);
       return me && me.name !== "You" ? me.name : "";
@@ -866,14 +866,20 @@ function Menu({ close }: { close: () => void }) {
         >
           {t("Main menu (title screen)")}
         </button>
-        <div className="field">
-          <label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label>
-          <textarea id="exp" readOnly rows={3} value={exp} onFocus={(e) => e.target.select()} />
-        </div>
+        {exp == null ? (
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => setExp(exportSave())}>
+            {t("Show export text")}
+          </button>
+        ) : (
+          <div className="field">
+            <label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label>
+            <textarea id="exp" readOnly rows={3} value={exp} onFocus={(e) => e.target.select()} />
+          </div>
+        )}
         <button
           className="btn"
           onClick={() => {
-            navigator.clipboard?.writeText(exp).then(
+            navigator.clipboard?.writeText(exp ?? exportSave()).then(
               () => toast(t("Copied.")),
               () => toast(t("Select the text and copy it.")),
             );
