@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.118.0](https://github.com/gbergara/stackforge/compare/v0.117.2...v0.118.0) (2026-12-26)
+
+### ✨ Features
+
+* **people:** expand career ladder to nine levels and add career paths tab (fixes [#308](https://github.com/gbergara/stackforge/issues/308)) ([662e62d](https://github.com/gbergara/stackforge/commit/662e62d4c9466d7fe67fb14364586d69244aba77))
+
 ## [0.117.2](https://github.com/gbergara/stackforge/compare/v0.117.1...v0.117.2) (2026-12-26)
 
 ### 🐛 Fixes
