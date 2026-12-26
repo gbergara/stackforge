@@ -179,9 +179,12 @@ export function slotInfo(key: string): Meta | null {
   return { ...(m ?? {}), gameId: g?.[1], day: d ? +d[1] : undefined };
 }
 let warned = "",
-  saveSeq = 0;
-const saveSeqByGame = new Map<string, number>(),
-  pendingForce = new Set<string>();
+  saveSeq = 0,
+  forceSeq = 0;
+const saveSeqByKey = new Map<string, number>(),
+  saveSeqByGame = new Map<string, number>(),
+  pendingForce = new Map<string, number>();
+const forceGame = (gameId: string) => pendingForce.set(gameId, ++forceSeq);
 const warn = (t: string) => {
   if (warned !== t) {
     warned = t;
@@ -249,7 +252,9 @@ export function save(key = SAVE): boolean {
   const meta = metaOf(S),
     data = serialize(S),
     seq = ++saveSeq,
-    force = pendingForce.has(meta.gameId);
+    forceToken = pendingForce.get(meta.gameId),
+    force = forceToken !== undefined;
+  saveSeqByKey.set(key, seq);
   saveSeqByGame.set(meta.gameId, seq);
   if (landingFor === null)
     try {
@@ -260,29 +265,29 @@ export function save(key = SAVE): boolean {
     warn(
       `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
     );
-  const stale = () => saveSeqByGame.get(meta.gameId) !== seq || (key === AUTO && S.gameId !== meta.gameId);
+  const switched = () => key === AUTO && S.gameId !== meta.gameId,
+    staleLocal = () => saveSeqByKey.get(key) !== seq || switched(),
+    staleDb = () => saveSeqByGame.get(meta.gameId) !== seq || switched();
   const inDb = (n: number, v: string) => {
-    if (stale()) return;
+    if (staleDb()) return;
     void dbPut({ ...meta, at: Date.now(), data: v }, force).then((ok) => {
-      if (ok) pendingForce.delete(meta.gameId);
-      else tooBig(n);
+      // Only clear the rollback request this snapshot carried; a newer load/import may have replaced it.
+      if (ok && forceToken !== undefined && pendingForce.get(meta.gameId) === forceToken) pendingForce.delete(meta.gameId);
+      if (!ok) tooBig(n);
     }); // localStorage full: the database copy is the safety net
   };
   if (data.length <= RAW_MAX || typeof CompressionStream === "undefined") {
-    if (stale()) return false;
-    const ok = put(key, data, meta);
+    const ok = staleLocal() ? false : put(key, data, meta);
     inDb(data.length, data);
     return ok || dbUp;
   }
   gzip(data).then(
     (z) => {
-      if (stale()) return; /* a newer save or game took over while compressing */
-      put(key, z, meta);
+      if (!staleLocal()) put(key, z, meta); /* a newer snapshot of this slot was superseded; DB ordering is per game */
       inDb(z.length, z);
     },
     () => {
-      if (stale()) return;
-      put(key, data, meta);
+      if (!staleLocal()) put(key, data, meta);
       inDb(data.length, data);
     },
   );
@@ -318,7 +323,7 @@ export async function loadSlot(key: string): Promise<boolean> {
   const g = await read(key);
   if (!g) return false;
   S = g;
-  pendingForce.add(g.gameId);
+  forceGame(g.gameId);
   setMeta(key, { ...metaOf(g), at: Date.now() });
   toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
   emit();
@@ -338,7 +343,7 @@ export async function latestSave(): Promise<GameState | null> {
       g = d ? await fromDb(d) : null;
     // [#322] the body can change between the metadata read and dbGet: only accept the decoded game if it still
     // matches that game and, when a local copy exists, is genuinely ahead of it.
-    if (g && m && g.gameId === m.gameId && (!ls || (g.gameId === ls.gameId && g.day > ls.day))) return g;
+    if (g && m && g.gameId === m.gameId && g.day === m.day && (!ls || (g.gameId === ls.gameId && g.day > ls.day))) return g;
   } catch {
     /* the database is optional */
   }
@@ -362,7 +367,7 @@ export async function loadDb(id: string): Promise<boolean> {
   }
   setAside(AUTO);
   S = g;
-  pendingForce.add(g.gameId);
+  forceGame(g.gameId);
   save(AUTO);
   toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
   emit();
@@ -575,7 +580,7 @@ export async function importText(text: string): Promise<boolean> {
   try {
     const t = text.trim();
     S = deserialize(t.startsWith(GZ) ? await gunzip(t) : t);
-    pendingForce.add(S.gameId);
+    forceGame(S.gameId);
     save(AUTO);
     emit();
     toast(`Loaded ${S.company?.name ?? "your game"} from the file.`);
@@ -598,7 +603,7 @@ export async function loadLatest() {
 export function startNew(city?: string, name?: string) {
   setAside(AUTO);
   S = newGame(undefined, city, name);
-  pendingForce.add(S.gameId);
+  forceGame(S.gameId);
   save(AUTO);
   toast(`New game: January ${year(S)}. Good luck.`);
   emit();
@@ -609,7 +614,7 @@ export function exportSave() {
 export function importSave(json: string): boolean {
   try {
     S = deserialize(json.trim());
-    pendingForce.add(S.gameId);
+    forceGame(S.gameId);
     save(AUTO);
     emit();
     toast("Save imported.");
