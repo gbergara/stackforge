@@ -116,6 +116,18 @@ describe("[#310] org chart hierarchy and readability", () => {
     expect(ctoSeg2).not.toContain('data-org-duty="support"');
   });
 
+  it("makes the organization director avatar open their person card", () => {
+    const s = setup(316);
+    const cto = hire(s, "backend");
+    const team = orgTeam(s, "build", "Engineering");
+    const o = org(s, "build", team);
+    act(s, { t: "orgDirector", org: o.id, who: cto.id });
+    const html = renderToStaticMarkup(createElement(OrgChart, { s }));
+    const meta = html.slice(html.indexOf("org-org-meta"));
+    expect(meta).toContain(`title="${cto.name}: open card"`);
+    expect(meta).toContain('<button type="button" class="av face click"');
+  });
+
   it("renders the zoomable org map controls, search and accessible list fallback", () => {
     const s = setup(315);
     const map = renderToStaticMarkup(createElement(OrgMap, { s, onOpenTeam: () => {} }));

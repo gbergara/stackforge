@@ -68,15 +68,17 @@ export function Av({
   xl,
   shirt,
   plain,
+  className = "",
 }: {
   p: Pick<Person, "name" | "founder"> & { id?: string; morale?: number };
   lg?: boolean;
   xl?: boolean;
   shirt?: string;
   plain?: boolean;
+  className?: string;
 }) {
   const bg = p.founder ? "var(--acc)" : AVC[fnv(p.name) % AVC.length];
-  const cls = "av face" + (lg ? " lg" : "") + (xl ? " xl" : "") + (p.id ? " click" : "");
+  const cls = ("av face" + (lg ? " lg" : "") + (xl ? " xl" : "") + (p.id ? " click" : "") + (className ? " " + className : "")).trim();
   const inner = <Face name={p.name} morale={p.morale} shirt={shirt} />;
   return p.id && p.morale != null && !plain ? (
     <button

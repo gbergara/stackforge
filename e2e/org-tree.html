@@ -83,7 +83,14 @@ game.onload = async () => {
       check(orgToggle && orgToggle.getAttribute("aria-expanded") === "true", "teams should be visible by default");
       const team = org.querySelector("[data-org-team]");
       check(team, "missing team chip in expanded org");
-      check(org.querySelector(".org-map-meta .av"), "missing director avatar");
+      const dirAv = org.querySelector(".org-map-meta .av");
+      check(dirAv, "missing director avatar");
+      check(dirAv.tagName === "BUTTON", "director avatar should open the person card");
+      dirAv.click();
+      await wait(150);
+      check(d.querySelector(".pcard"), "director avatar did not open the person card");
+      w.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" }));
+      await wait(150);
       check(team.querySelector(".av"), "missing team lead avatar");
       orgToggle.click();
       await wait(250);

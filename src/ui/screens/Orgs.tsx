@@ -404,7 +404,7 @@ export function OrgChart({ s }: { s: GameState }) {
             </span>
           </div>
           <div className="tiny org-org-meta" style={{ color: d ? undefined : "var(--mute)" }}>
-            {d && <Av p={d} plain />}
+            {d && <Av p={d} />}
             <span>{d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}</span>
             {loads.size > 1 && (
               <span style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>

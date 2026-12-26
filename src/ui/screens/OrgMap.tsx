@@ -179,7 +179,7 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
         <div className="org-map-meta">
           {d.directorPerson ? (
             <span className="org-map-person small">
-              <Av p={d.directorPerson} plain />
+              <Av p={d.directorPerson} className="nodrag nopan" />
               <span>{tr("Director: {{name}}", { name: d.directorPerson.name })}</span>
             </span>
           ) : (
