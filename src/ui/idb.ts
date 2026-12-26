@@ -24,7 +24,15 @@ const metaOf = (s: DbSave): DbMeta => ({
   yr: s.yr,
   size: s.data.length,
 });
-let dbp: Promise<IDBDatabase | null> | null = null;
+let dbp: Promise<IDBDatabase | null> | null = null,
+  dbr: IDBDatabase | null = null;
+const ready = new Set<() => void>();
+/** [#322] Notify UI/listeners when a previously blocked upgrade finally opens (or the database becomes ready). */
+export function onDbReady(f: () => void): () => void {
+  ready.add(f);
+  if (dbr) queueMicrotask(f);
+  return () => ready.delete(f);
+}
 function db(): Promise<IDBDatabase | null> {
   if (dbp) return dbp;
   dbp = new Promise((res) => {
@@ -50,9 +58,20 @@ function db(): Promise<IDBDatabase | null> {
           }
         }
       };
-      r.onsuccess = () => res(r.result);
+      r.onsuccess = () => {
+        dbr = r.result;
+        dbr.onversionchange = () => {
+          dbr?.close();
+          dbr = null;
+          dbp = null;
+        };
+        res(dbr);
+        for (const f of ready) f();
+      };
       r.onerror = () => res(null);
-      r.onblocked = () => res(null);
+      // Do not resolve on blocked: an older tab may close shortly and this open will still succeed. Callers still
+      // have their own deadline (`within`) so a genuinely stuck upgrade reports unavailable rather than hanging.
+      r.onblocked = () => {};
     } catch {
       res(null);
     }
@@ -62,51 +81,104 @@ function db(): Promise<IDBDatabase | null> {
 /** The database is a safety net, never a blocker: anything slower than this counts as "not available". */
 const within = <T>(p: Promise<T>, ms: number, dflt: T): Promise<T> =>
   Promise.race([p, new Promise<T>((r) => setTimeout(() => r(dflt), ms))]);
-const txStores = <T>(stores: string[], mode: IDBTransactionMode, f: (t: IDBTransaction) => IDBRequest<T>): Promise<T | null> =>
-  within(db(), 2000, null).then((d) =>
-    d
-      ? within(
-          new Promise<T | null>((res) => {
-            try {
-              const t = d.transaction(stores, mode),
-                q = f(t);
-              q.onsuccess = () => res(q.result);
-              q.onerror = () => res(null);
-              t.onabort = () => res(null);
-            } catch {
-              res(null);
-            }
-          }),
-          3000,
-          null,
-        )
-      : null,
-  );
-const tx = <T>(mode: IDBTransactionMode, f: (st: IDBObjectStore) => IDBRequest<T>): Promise<T | null> =>
-  txStores([STORE], mode, (t) => f(t.objectStore(STORE)));
+/** Run one transaction and resolve only when it commits (or null on timeout/setup/abort failure). */
+const txRun = <T>(stores: string[], mode: IDBTransactionMode, setup: (t: IDBTransaction, set: (v: T) => void) => void): Promise<T | null> =>
+  within(db(), 2000, null).then((d) => {
+    if (!d) return null;
+    return new Promise<T | null>((resolve) => {
+      let tx: IDBTransaction | null = null,
+        out: T | null = null,
+        has = false,
+        done = false,
+        timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (v: T | null) => {
+        if (done) return;
+        done = true;
+        if (timer) clearTimeout(timer);
+        resolve(v);
+      };
+      try {
+        tx = d.transaction(stores, mode);
+      } catch {
+        return finish(null);
+      }
+      timer = setTimeout(() => {
+        try {
+          tx?.abort();
+        } catch {
+          /* already closed */
+        }
+        finish(null);
+      }, 3000);
+      tx.oncomplete = () => finish(has ? out : null);
+      tx.onerror = () => finish(null);
+      tx.onabort = () => finish(null);
+      try {
+        setup(tx, (v) => {
+          out = v;
+          has = true;
+        });
+      } catch {
+        try {
+          tx.abort();
+        } catch {
+          /* already closed */
+        }
+        finish(null);
+      }
+    });
+  });
 
-/** Store this game's latest state. Never goes backwards: an older day of the same game doesn't replace a newer one,
- *  unless it's an explicit choice (a load or a new start resets `force`). */
+/** Store this game's latest state. Compare and write in one readwrite transaction so concurrent saves cannot go
+ *  backwards and success means the transaction committed. */
 export async function dbPut(s: DbSave, force = false): Promise<boolean> {
-  const cur = await txStores<DbMeta | undefined>([META], "readonly", (t) => t.objectStore(META).get(s.gameId));
-  if (cur && cur.day > s.day && !force) return true; // keep the further-along copy
-  return (
-    (await txStores([STORE, META], "readwrite", (t) => {
-      t.objectStore(STORE).put(s);
-      return t.objectStore(META).put(metaOf(s));
-    })) !== null
-  );
+  const ok = await txRun<boolean>([STORE, META], "readwrite", (t, set) => {
+    const games = t.objectStore(STORE),
+      meta = t.objectStore(META),
+      q = meta.get(s.gameId);
+    q.onerror = () => {
+      try {
+        t.abort();
+      } catch {
+        /* closed */
+      }
+    };
+    q.onsuccess = () => {
+      const cur = q.result as DbMeta | undefined;
+      if (cur && cur.day > s.day && !force) {
+        set(true); // older copy: leave both records untouched and let the transaction commit
+        return;
+      }
+      games.put(s);
+      meta.put(metaOf(s));
+      set(true);
+    };
+  });
+  return ok === true;
 }
-/** [#322] list only small metadata rows; load a game's body through dbGet when the player opens it. */
-export const dbMetaAll = async (): Promise<DbMeta[]> =>
-  ((await txStores<DbMeta[]>([META], "readonly", (t) => t.objectStore(META).getAll())) ?? []).sort((a, b) => b.at - a.at);
+/** [#322] list only small metadata rows; null means the read failed (distinct from an empty database). */
+export const dbMetaAll = async (): Promise<DbMeta[] | null> => {
+  const rows = await txRun<DbMeta[]>([META], "readonly", (t, set) => {
+    const q = t.objectStore(META).getAll();
+    q.onsuccess = () => set(q.result as DbMeta[]);
+  });
+  return rows ? [...rows].sort((a, b) => b.at - a.at) : null;
+};
 /** [M137] Only when the player deletes a game themselves, from the landing page (with a confirm click). */
-export const dbDelete = (id: string) =>
-  txStores([STORE, META], "readwrite", (t) => {
+export async function dbDelete(id: string): Promise<boolean> {
+  const ok = await txRun<boolean>([STORE, META], "readwrite", (t, set) => {
     t.objectStore(STORE).delete(id);
-    return t.objectStore(META).delete(id);
-  }).then((x) => x !== null);
-export const dbGet = (id: string) => tx<DbSave | undefined>("readonly", (st) => st.get(id)).then((x) => x ?? null);
+    t.objectStore(META).delete(id);
+    set(true);
+  });
+  return ok === true;
+}
+/** Load a save body. Null means absent or failed; callers compare the decoded gameId/day before accepting it. */
+export const dbGet = (id: string): Promise<DbSave | null> =>
+  txRun<DbSave | undefined>([STORE], "readonly", (t, set) => {
+    const q = t.objectStore(STORE).get(id);
+    q.onsuccess = () => set(q.result as DbSave | undefined);
+  }).then((x) => x ?? null);
 export const dbOk = async () => !!(await within(db(), 2000, null));
 
 export async function persist(): Promise<boolean | null> {

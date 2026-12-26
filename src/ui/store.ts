@@ -2,7 +2,7 @@ import { dateLoc } from "../engine/core";
 import { tr, perLang, setLang, translatedKeys } from "../i18n";
 import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
-import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, persist, usage, type DbSave, type DbMeta } from "./idb";
+import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, onDbReady, persist, usage, type DbSave, type DbMeta } from "./idb";
 import { useSyncExternalStore } from "react";
 import { act as engineAct, deserialize, newGame, year, serialize, tick, type Action, type GameState } from "../engine";
 import { dow } from "../engine/core";
@@ -238,6 +238,9 @@ let dbForce = false,
 void dbOk().then((v) => {
   dbUp = v;
 });
+onDbReady(() => {
+  dbUp = true;
+});
 const toDb = (v: string) => {
   const f = dbForce;
   dbForce = false;
@@ -319,12 +322,12 @@ export async function latestSave(): Promise<GameState | null> {
   // [M127] the database copy wins if it's the same game further along, or if this browser's small storage lost it
   try {
     const all = await dbMetaAll(),
-      m = ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0],
-      d = m ? await dbGet(m.gameId) : null;
-    if (d) {
-      const g = await fromDb(d);
-      if (g) return g;
-    }
+      m = all ? (ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0]) : null,
+      d = m ? await dbGet(m.gameId) : null,
+      g = d ? await fromDb(d) : null;
+    // [#322] the body can change between the metadata read and dbGet: only accept the decoded game if it still
+    // matches that game and, when a local copy exists, is genuinely ahead of it.
+    if (g && m && g.gameId === m.gameId && (!ls || (g.gameId === ls.gameId && g.day > ls.day))) return g;
   } catch {
     /* the database is optional */
   }
@@ -412,9 +415,10 @@ export function leaveLanding() {
 }
 /** The games you can go back to: one per game in the browser database, else whatever the slots hold. */
 /** [M142] older saves didn't record the player's name or year: read them from the saved game itself */
-const peek = (data?: string | null): { who?: string; yr?: number } => {
+const peek = async (data?: string | null): Promise<{ who?: string; yr?: number }> => {
   try {
-    const g = data ? deserialize(data) : null;
+    const text = data == null ? null : data.startsWith(GZ) ? await gunzip(data) : data;
+    const g = text ? deserialize(text) : null;
     return g ? { who: g.people.find((p) => p.founder)?.name, yr: year(g) } : {};
   } catch {
     return {};
@@ -423,14 +427,14 @@ const peek = (data?: string | null): { who?: string; yr?: number } => {
 export async function savedGames(): Promise<
   { id: string; name: string; day: number; at: number; when: string; who?: string; yr?: number }[]
 > {
-  const all: DbMeta[] = await dbMetaAll();
+  const all: DbMeta[] = (await dbMetaAll()) ?? [];
   const rows = await Promise.all(
     all.map(async (d) => {
       let who = d.who,
         yr = d.yr;
       if (!who || yr == null) {
         const full = await dbGet(d.gameId),
-          p = peek(full?.data);
+          p = await peek(full?.data);
         who = who ?? p.who;
         yr = yr ?? p.yr;
       }
@@ -446,7 +450,7 @@ export async function savedGames(): Promise<
         day: m.day ?? 0,
         at: m.at ?? 0,
         when: "",
-        ...(m.who ? { who: m.who, yr: m.yr } : peek(localStorage.getItem(k))),
+        ...(m.who ? { who: m.who, yr: m.yr } : await peek(localStorage.getItem(k))),
       });
   }
   return rows.sort((a, b) => b.at - a.at);

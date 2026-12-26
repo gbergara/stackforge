@@ -11,7 +11,7 @@ import { Research } from "./screens/Research";
 import { cityById } from "../engine/data/offices";
 import { PlacePicker, placeOfCity } from "./place";
 import { Mail } from "./screens/Mail";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { dateOf, fmtK, shortDate, type GameState } from "../engine";
 import { weekday } from "../engine/core";
 import { launchEligible } from "../engine/products";
@@ -19,7 +19,7 @@ import { mrr, burn } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
-import type { DbMeta } from "./idb";
+import { onDbReady, type DbMeta } from "./idb";
 import {
   onLanding,
   clockHour,
@@ -663,8 +663,21 @@ function DbSaves({ close }: { close: () => void }) {
     [del, setDel] = useState(""),
     [u, setU] = useState<Awaited<ReturnType<typeof storageUsage>>>(null);
   useEffect(() => {
-    void dbGames().then(setList);
-    void storageUsage().then(setU);
+    let alive = true;
+    const load = () => {
+      void dbGames().then((l) => {
+        if (alive && l) setList(l);
+      });
+    };
+    load();
+    const off = onDbReady(load);
+    void storageUsage().then((v) => {
+      if (alive) setU(v);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
   }, []);
   return (
     <div className="stack" style={{ gap: 4, marginTop: 6 }}>
@@ -703,7 +716,11 @@ function DbSaves({ close }: { close: () => void }) {
                   onClick={() => {
                     if (del === d.gameId) {
                       setDel("");
-                      void deleteSaved(d.gameId).then(() => dbGames().then(setList));
+                      void deleteSaved(d.gameId).then(() =>
+                        dbGames().then((l) => {
+                          if (l) setList(l);
+                        }),
+                      );
                     } else setDel(d.gameId);
                   }}
                   onBlur={() => setDel((x) => (x === d.gameId ? "" : x))}
@@ -782,10 +799,17 @@ function Menu({ close }: { close: () => void }) {
     [city, setCity] = useState("bcn"),
     g = useGame(),
     [exp, setExp] = useState<string | null>(null),
+    expRef = useRef<HTMLTextAreaElement>(null),
     [nm, setNm] = useState(() => {
       const me = g.people.find((p) => p.founder);
       return me && me.name !== "You" ? me.name : "";
     });
+  const revealExport = (text: string) => setExp(text);
+  useEffect(() => {
+    if (exp == null) return;
+    expRef.current?.focus();
+    expRef.current?.select();
+  }, [exp]);
   return (
     <Backdrop close={close}>
       <div className="modal" role="dialog" aria-label={t("Game menu")}>
@@ -867,21 +891,30 @@ function Menu({ close }: { close: () => void }) {
           {t("Main menu (title screen)")}
         </button>
         {exp == null ? (
-          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => setExp(exportSave())}>
+          <button className="btn" style={{ alignSelf: "flex-start" }} onClick={() => revealExport(exportSave())}>
             {t("Show export text")}
           </button>
         ) : (
           <div className="field">
             <label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label>
-            <textarea id="exp" readOnly rows={3} value={exp} onFocus={(e) => e.target.select()} />
+            <textarea ref={expRef} id="exp" readOnly rows={3} value={exp} onFocus={(e) => e.target.select()} />
           </div>
         )}
         <button
           className="btn"
           onClick={() => {
-            navigator.clipboard?.writeText(exp ?? exportSave()).then(
+            const text = exp ?? exportSave();
+            if (!navigator.clipboard?.writeText) {
+              revealExport(text);
+              toast(t("Select the text and copy it."));
+              return;
+            }
+            navigator.clipboard.writeText(text).then(
               () => toast(t("Copied.")),
-              () => toast(t("Select the text and copy it.")),
+              () => {
+                revealExport(text);
+                toast(t("Select the text and copy it."));
+              },
             );
           }}
         >
