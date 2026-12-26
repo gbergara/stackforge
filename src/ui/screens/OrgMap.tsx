@@ -29,7 +29,7 @@ const ROOT_W = 320,
   BRANCH_W = 300,
   EXEC_H = 88,
   ORG_BASE_H = 108,
-  TEAM_ROW_H = 48,
+  TEAM_ROW_H = 50,
   TEAM_GAP = 6,
   COL_GAP = 42,
   LEVEL_GAP = 64,
@@ -40,6 +40,7 @@ type TeamChip = {
   name: string;
   count: number;
   lead: string;
+  leadPerson?: Person;
   products: string;
   load?: string;
   tone?: string;
@@ -60,6 +61,7 @@ type OrgMapData = {
   orgName?: string;
   duty?: string;
   director?: string;
+  directorPerson?: Person;
   load?: string;
   loadTone?: string;
   teams?: TeamChip[];
@@ -175,7 +177,14 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
           </div>
         </div>
         <div className="org-map-meta">
-          <span className={d.director ? "small" : "small mute"}>{d.director ?? tr("No director")}</span>
+          {d.directorPerson ? (
+            <span className="org-map-person small">
+              <Av p={d.directorPerson} plain />
+              <span>{tr("Director: {{name}}", { name: d.directorPerson.name })}</span>
+            </span>
+          ) : (
+            <span className="small mute">{tr("No director")}</span>
+          )}
           {d.load && (
             <span className="tiny" style={{ color: d.loadTone }}>
               {d.load}
@@ -199,8 +208,11 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
                   {t.load && <span style={{ color: t.tone }}>{t.load}</span>}
                 </span>
                 <span className="org-map-team-sub tiny mute">
-                  {t.lead}
-                  {t.products ? ` · ${t.products}` : ""}
+                  {t.leadPerson && <Av p={t.leadPerson} plain />}
+                  <span className="org-map-team-subtxt">
+                    {t.lead}
+                    {t.products ? ` · ${t.products}` : ""}
+                  </span>
                 </span>
               </button>
             ))}
@@ -249,7 +261,10 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
                 <b>{t.name}</b>
                 <span className="num mute">{t.count}</span>
               </span>
-              <span className="org-map-team-sub tiny mute">{t.lead}</span>
+              <span className="org-map-team-sub tiny mute">
+                {t.leadPerson && <Av p={t.leadPerson} plain />}
+                <span className="org-map-team-subtxt">{t.lead}</span>
+              </span>
             </button>
           ))}
         </div>
@@ -284,6 +299,7 @@ function teamChipInfo(
       : g?.pick
         ? tr("No lead · suggested: {{v0}}", { v0: g.pick.name.split(" ")[0] })
         : tr("No lead"),
+    leadPerson: lead,
     products: prods.join(", "),
     load: r
       ? `${r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ${r.ratio.toFixed(2)}×`
@@ -315,6 +331,7 @@ function orgChipData(s: GameState, o: Org, expanded: boolean, suggestions: Map<s
     duty: o.duty,
     peopleCount: ppl,
     director: d ? tr("Director: {{name}}", { name: d.name }) : tr("No director"),
+    directorPerson: d,
     load:
       loads.size > 1
         ? uneven
@@ -344,9 +361,10 @@ function ZoomLabel() {
 function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string) => void }) {
   const flow = useReactFlow<OrgMapNode, Edge>(),
     groups = useMemo(() => orgChartGroups(s), [s]);
-  const [expandedOrgs, setExpandedOrgs] = useState<Record<string, boolean>>({}),
+  // teams are visible by default; "collapsed" stores the orgs the player hid
+  const [collapsedOrgs, setCollapsedOrgs] = useState<Record<string, boolean>>({}),
     [closedExecs, setClosedExecs] = useState<Record<string, boolean>>({}),
-    [unassignedOpen, setUnassignedOpen] = useState(false),
+    [unassignedOpen, setUnassignedOpen] = useState(true),
     [focusId, setFocusId] = useState<string | null>(null),
     [focusTeam, setFocusTeam] = useState<string | null>(null),
     [pendingCenter, setPendingCenter] = useState<string | null>(null),
@@ -385,14 +403,14 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
     for (const { p } of groups.withOrgs) {
       const kids = groups.byExec.get(p.id) ?? [],
         open = !closedExecs[p.id];
-      const childHeights = open ? kids.map((o) => orgChipData(s, o, !!expandedOrgs[o.id], suggestions).height) : [];
+      const childHeights = open ? kids.map((o) => orgChipData(s, o, !collapsedOrgs[o.id], suggestions).height) : [];
       const height =
         EXEC_H +
         (open && childHeights.length ? LEVEL_GAP + childHeights.reduce((a, h) => a + h, 0) + (childHeights.length - 1) * ORG_GAP : 0);
       branches.push({ key: `exec:${p.id}`, kind: "exec", height });
     }
     for (const o of groups.ceoOrgs)
-      branches.push({ key: `org:${o.id}`, kind: "org", height: orgChipData(s, o, !!expandedOrgs[o.id], suggestions).height });
+      branches.push({ key: `org:${o.id}`, kind: "org", height: orgChipData(s, o, !collapsedOrgs[o.id], suggestions).height });
     if (groups.free.length)
       branches.push({
         key: "unassigned",
@@ -453,7 +471,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
         if (open) {
           let y = branchY + EXEC_H + LEVEL_GAP - ORG_GAP;
           for (const o of kids) {
-            const expanded = !!expandedOrgs[o.id],
+            const expanded = !collapsedOrgs[o.id],
               inf = orgChipData(s, o, expanded, suggestions);
             y += ORG_GAP;
             addNode(`org:${o.id}`, x, y, BRANCH_W, inf.height, {
@@ -464,6 +482,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
               duty: inf.duty,
               peopleCount: inf.peopleCount,
               director: inf.director,
+              directorPerson: inf.directorPerson,
               load: inf.load,
               loadTone: inf.loadTone,
               teams: inf.teams,
@@ -472,7 +491,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
               focusTeam,
               toggleLabel: inf.orgName,
               onToggle: () => {
-                setExpandedOrgs((e) => ({ ...e, [o.id]: !e[o.id] }));
+                setCollapsedOrgs((c) => ({ ...c, [o.id]: !c[o.id] }));
                 setFocusId(`org:${o.id}`);
                 setPendingCenter(`org:${o.id}`);
               },
@@ -484,7 +503,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
         }
       } else if (b.kind === "org") {
         const o = groups.ceoOrgs.find((x) => `org:${x.id}` === b.key)!,
-          expanded = !!expandedOrgs[o.id],
+          expanded = !collapsedOrgs[o.id],
           inf = orgChipData(s, o, expanded, suggestions);
         addNode(b.key, x, branchY, BRANCH_W, inf.height, {
           kind: "org",
@@ -494,6 +513,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
           duty: inf.duty,
           peopleCount: inf.peopleCount,
           director: inf.director,
+          directorPerson: inf.directorPerson,
           load: inf.load,
           loadTone: inf.loadTone,
           teams: inf.teams,
@@ -502,7 +522,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
           focusTeam,
           toggleLabel: inf.orgName,
           onToggle: () => {
-            setExpandedOrgs((e) => ({ ...e, [o.id]: !e[o.id] }));
+            setCollapsedOrgs((c) => ({ ...c, [o.id]: !c[o.id] }));
             setFocusId(b.key);
             setPendingCenter(b.key);
           },
@@ -531,7 +551,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
       }
     });
     return { nodes, edges, positions };
-  }, [s, groups, expandedOrgs, closedExecs, unassignedOpen, focusId, focusTeam, suggestions, onOpenTeam]);
+  }, [s, groups, collapsedOrgs, closedExecs, unassignedOpen, focusId, focusTeam, suggestions, onOpenTeam]);
 
   useEffect(() => {
     if (!pendingCenter) return;
@@ -553,7 +573,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
         setPendingCenter(id);
       },
       focusOrg = (o: Org) => {
-        setExpandedOrgs((e) => ({ ...e, [o.id]: true }));
+        setCollapsedOrgs((c) => ({ ...c, [o.id]: false }));
         const ex = groups.orgExecId.get(o.id);
         if (ex) setClosedExecs((c) => ({ ...c, [ex]: false }));
         setFocusTeam(null);
@@ -578,7 +598,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
         sub: org ? tr("team in {{name}}", { name: tx(org.name) }) : tr("team"),
         run: () => {
           if (org) {
-            setExpandedOrgs((e) => ({ ...e, [org.id]: true }));
+            setCollapsedOrgs((c) => ({ ...c, [org.id]: false }));
             const ex = groups.orgExecId.get(org.id);
             if (ex) setClosedExecs((c) => ({ ...c, [ex]: false }));
             setFocusTeam(t.id);
@@ -605,12 +625,12 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
     return out.slice(0, 8);
   }, [q, groups, s.teams]);
   const expandAll = () => {
-    setExpandedOrgs(Object.fromEntries(groups.orgs.map((o) => [o.id, true])));
+    setCollapsedOrgs({});
     setClosedExecs({});
     setUnassignedOpen(true);
   };
   const collapseAll = () => {
-    setExpandedOrgs({});
+    setCollapsedOrgs(Object.fromEntries(groups.orgs.map((o) => [o.id, true])));
     setUnassignedOpen(false);
   };
   const ariaLabelConfig = {

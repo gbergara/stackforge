@@ -333,30 +333,33 @@ export function OrgChart({ s }: { s: GameState }) {
         <span>
           <b>{teamLabel(t)}</b> <span className="num mute">{t.members.length} 👤</span>
         </span>
-        <span className="tiny mute" style={{ whiteSpace: "normal" }}>
-          {l
-            ? tr("Lead: {{name}}", { name: l.name })
-            : (() => {
-                const g = leadSuggestions(s).find((x) => x.team.id === t.id);
-                return g?.pick ? tr("No lead · suggested: {{v0}}", { v0: g.pick.name.split(" ")[0] }) : tr("No lead");
-              })()}
-          {t.members.length > 12 && (
-            <span
-              style={{ color: "var(--warn)" }}
-              title={tr("Communication paths grow as n(n−1)/2 (Brooks): big teams slow down. Split it into squads in Team → Teams.")}
-            >
-              {" "}
-              {tr("· too big to run well")}
-            </span>
-          )}
-          {r && (
-            <span style={{ color: tone(r.ratio) }} title={tr("Work per person against the organization's average (1.0×)")}>
-              {" "}
-              · {r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ·{" "}
-              {r.ratio.toFixed(2)}×
-            </span>
-          )}
-          {ps.length > 0 && <span> · {ps.join(", ")}</span>}
+        <span className="org-team-lead">
+          {l && <Av p={l} plain />}
+          <span className="tiny mute" style={{ whiteSpace: "normal" }}>
+            {l
+              ? tr("Lead: {{name}}", { name: l.name })
+              : (() => {
+                  const g = leadSuggestions(s).find((x) => x.team.id === t.id);
+                  return g?.pick ? tr("No lead · suggested: {{v0}}", { v0: g.pick.name.split(" ")[0] }) : tr("No lead");
+                })()}
+            {t.members.length > 12 && (
+              <span
+                style={{ color: "var(--warn)" }}
+                title={tr("Communication paths grow as n(n−1)/2 (Brooks): big teams slow down. Split it into squads in Team → Teams.")}
+              >
+                {" "}
+                {tr("· too big to run well")}
+              </span>
+            )}
+            {r && (
+              <span style={{ color: tone(r.ratio) }} title={tr("Work per person against the organization's average (1.0×)")}>
+                {" "}
+                · {r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ·{" "}
+                {r.ratio.toFixed(2)}×
+              </span>
+            )}
+            {ps.length > 0 && <span> · {ps.join(", ")}</span>}
+          </span>
         </span>
       </button>
     );
@@ -400,8 +403,9 @@ export function OrgChart({ s }: { s: GameState }) {
               {teams.length > 0 && toggleButton(key, tx(o.name))}
             </span>
           </div>
-          <div className="tiny" style={{ color: d ? undefined : "var(--mute)" }}>
-            {d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}
+          <div className="tiny org-org-meta" style={{ color: d ? undefined : "var(--mute)" }}>
+            {d && <Av p={d} plain />}
+            <span>{d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}</span>
             {loads.size > 1 && (
               <span style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>
                 {" "}

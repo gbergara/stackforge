@@ -14,15 +14,26 @@ game.onload = async () => {
     state.cash = Math.max(state.cash, 1_000_000);
     state.company.form = "llc";
     state.bank = true;
+    const supportLead = state.people.find(p => !p.founder && p.role === "support");
+    if (supportLead) Object.assign(supportLead, { track: "mgr", level: 4, lead: 85 });
+    const supportTeam = state.teams.find(t => t.duties?.includes("support"));
+    if (supportLead && supportTeam) {
+      for (const t of state.teams) t.members = t.members.filter(id => id !== supportLead.id);
+      supportTeam.members.push(supportLead.id);
+    }
     sf.load(JSON.stringify(state));
     await wait();
     for (const duty of ["finance", "support"]) {
-      const team = sf.S().teams.find(t => t.duties?.includes(duty));
+      const team = sf.S().teams.find(t => t.duties?.includes(duty) && (duty !== "support" || !supportLead || t.members.includes(supportLead.id))) || sf.S().teams.find(t => t.duties?.includes(duty));
       const created = sf.act({ t: "newOrg", duty });
       check(created === "", `new ${duty} org: ${created}`);
       const org = sf.S().orgs.find(o => o.duty === duty);
       const added = sf.act({ t: "orgTeam", org: org.id, team: team.id, on: true });
       check(added === "", `add ${duty} team: ${added}`);
+      if (duty === "support" && supportLead) {
+        const assigned = sf.act({ t: "orgDirector", org: org.id, who: supportLead.id });
+        check(assigned === "", `support director: ${assigned}`);
+      }
     }
     const snapshot = JSON.stringify(sf.S());
     for (const language of ["en", "es"]) for (const theme of ["light", "dark"]) for (const width of [1440, 390, 375]) {
@@ -34,7 +45,7 @@ game.onload = async () => {
       await wait();
       w.location.hash = "#team";
       await wait();
-      const tab = [...d.querySelectorAll('[role="tab"]')].find(b => /Organization|Organización/.test(b.textContent));
+      const tab = [...d.querySelectorAll('[role="tab"]')].find(b => /Org chart|Organigrama/.test(b.textContent));
       check(tab, "missing Organization tab");
       tab.click();
       await wait(1100);
@@ -54,24 +65,35 @@ game.onload = async () => {
       check(zoomIn, "missing zoom in button");
       for (let i = 0; i < 30 && zoomIn.disabled; i++) await wait(100);
       check(!zoomIn.disabled, "zoom control never became ready");
-      zoomIn.click();
-      await wait(400);
-      check((map.querySelector(".org-map-zoom")?.textContent ?? "") !== zoomText, "zoom did not change");
+      let zoomed = false;
+      for (let i = 0; i < 8 && !zoomed; i++) {
+        zoomIn.click();
+        await wait(200);
+        zoomed = (map.querySelector(".org-map-zoom")?.textContent ?? "") !== zoomText;
+      }
+      check(zoomed, "zoom did not change");
       const fit = [...map.querySelectorAll("button")].find(b => /Fit chart|Ajustar organigrama/.test(b.textContent));
       check(fit, "missing fit chart button");
       fit.click();
       await wait(400);
       // organization branches collapse/expand and expose team chips
-      const org = map.querySelector(".org-map-org");
-      check(org, "missing organization node");
+      const org = [...map.querySelectorAll(".org-map-org")].find(o => o.querySelector(".org-map-meta .av"));
+      check(org, "missing organization node with director avatar");
       const orgToggle = org.querySelector(".org-toggle");
-      check(orgToggle && orgToggle.getAttribute("aria-expanded") === "false", "missing closed org toggle");
+      check(orgToggle && orgToggle.getAttribute("aria-expanded") === "true", "teams should be visible by default");
+      const team = org.querySelector("[data-org-team]");
+      check(team, "missing team chip in expanded org");
+      check(org.querySelector(".org-map-meta .av"), "missing director avatar");
+      check(team.querySelector(".av"), "missing team lead avatar");
+      orgToggle.click();
+      await wait(250);
+      check(orgToggle.getAttribute("aria-expanded") === "false", "org did not collapse");
+      check(!org.querySelector("[data-org-team]"), "team chip still visible after collapse");
       orgToggle.click();
       await wait(250);
       check(orgToggle.getAttribute("aria-expanded") === "true", "org did not expand");
-      const team = org.querySelector("[data-org-team]");
-      check(team, "missing team chip after expanding org");
-      team.click();
+      check(org.querySelector("[data-org-team]"), "missing team chip after expanding org");
+      org.querySelector("[data-org-team]").click();
       await wait(150);
       const dialog = d.querySelector(".modal[role=dialog]");
       check(dialog, "team modal did not open");
@@ -100,6 +122,12 @@ game.onload = async () => {
         hit.click();
         await wait(500);
         check(chart.querySelector(".org-map-org.is-focus") || chart.querySelector(".org-map-node.is-focus"), "search did not focus a node");
+        const configTab = [...d.querySelectorAll('[role="tab"]')].find(b => /^Organization$/.test(b.textContent.trim()));
+        check(configTab, "missing separate Organization config tab");
+        configTab.click();
+        await wait(300);
+        check(!d.querySelector("[data-org-chart]") && d.body.textContent.includes("Client work intake policy"), "Organization tab should hold config and client intake, not the chart");
+        check(d.body.textContent.includes("Organizations"), "missing org config");
       }
     }
     out.textContent = "NO ERRORS";

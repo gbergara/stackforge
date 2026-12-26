@@ -2544,8 +2544,22 @@ function TeamPulse({ s, go }: { s: GameState; go: (tab: string) => void }) {
 }
 
 export function Team({ s }: Props) {
-  type TeamTab = "people" | "teams" | "orgs" | "care" | "stars" | "hiring" | "market" | "calendar" | "schedule" | "roles" | "leavers";
-  const ALL: TeamTab[] = ["people", "hiring", "teams", "orgs", "care", "stars", "roles", "leavers", "calendar", "schedule", "market"];
+  type TeamTab =
+    "people" | "teams" | "orgchart" | "orgs" | "care" | "stars" | "hiring" | "market" | "calendar" | "schedule" | "roles" | "leavers";
+  const ALL: TeamTab[] = [
+    "people",
+    "hiring",
+    "teams",
+    "orgchart",
+    "orgs",
+    "care",
+    "stars",
+    "roles",
+    "leavers",
+    "calendar",
+    "schedule",
+    "market",
+  ];
   const [raw, setTab] = useDeepTab<TeamTab>("team", "people");
   const tab = ALL.includes(raw) ? raw : "people";
   const [view, setView] = useState<"list" | "cards">("list");
@@ -2568,6 +2582,7 @@ export function Team({ s }: Props) {
           ["people", tr("People")],
           ["hiring", tr("Hiring{{v0}}", { v0: s.inbound.length ? ` (${s.inbound.length})` : "" })],
           ["teams", tr("Teams ({{length}})", { length: s.teams.length })],
+          ["orgchart", tr("Org chart")],
           ["orgs", tr("Organization")],
           [
             "care",
@@ -2610,10 +2625,10 @@ export function Team({ s }: Props) {
       {tab === "teams" && <Teams s={s} />}
       {tab === "care" && <PeopleCare s={s} />}
       {tab === "stars" && <TopPerformers s={s} />}
+      {tab === "orgchart" && <OrgChart s={s} />}
       {tab === "orgs" && (
-        <div className="stack">
+        <div className="stack" style={{ gap: 14 }}>
           <LeadSuggestions s={s} />
-          <OrgChart s={s} />
           <div className="grid g2" style={{ alignItems: "start" }}>
             <Orgs s={s} />
             <OrgHow />
