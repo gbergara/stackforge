@@ -14,6 +14,14 @@ const offCcOf = (s: GameState, office?: string) => {
   const of = s.offices.find((o) => o.id === office) ?? s.offices.find((o) => o.id === s.hq);
   return of ? cityById(of.city).cc : undefined;
 };
+/** Where a published job is: office, city and country; or remote / the country it hires from. */
+const jobPlace = (s: GameState, j: Pick<JobPost, "remote" | "office" | "from">) => {
+  if (j.remote === "remote") return j.from ? tr("Remote · from {{country}}", { country: countryLabel(j.from) }) : tr("Remote");
+  const o = s.offices.find((x) => x.id === (j.office ?? s.hq));
+  if (!o) return tr("Remote");
+  const c = cityById(o.city);
+  return tr("{{office}} · {{city}}, {{country}}", { office: officeName(o), city: tx(c.l), country: countryLabel(c.cc) });
+};
 import { financeLead } from "../../engine/budget";
 import { openDeep } from "../kit";
 import { TeamPicker } from "../TeamPicker";
@@ -1371,7 +1379,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                     ok = f.remote === "remote" || r >= deskNeed(f.remote) - 1e-9;
                   return (
                     <option key={o.id} value={o.id} disabled={!ok}>
-                      {officeName(o)} · {tx(cityById(o.city).l)}
+                      {officeName(o)} · {tx(cityById(o.city).l)}, {countryLabel(cityById(o.city).cc)}
                       {o.id === s.hq ? tr(" (HQ)") : ""} ·{" "}
                       {r > 0 ? tr("{{v0}} desk{{v1}} free", { v0: Math.floor(r * 2) / 2, v1: r === 1 ? "" : "s" }) : "full"}
                     </option>
@@ -2030,13 +2038,10 @@ function Hiring({ s }: { s: GameState }) {
                       })}
                     </p>
                     <p className="mute small">
-                      {tr("{{v0}}/mo · {{remote}}{{v2}} · {{v3}} · posted {{v4}} days ago", {
+                      {tr("{{v0}}/mo · {{remote}} · {{place}} · {{v3}} · posted {{v4}} days ago", {
                         v0: fmt$(j.sal),
                         remote: j.remote,
-                        v2:
-                          j.remote !== "remote" && s.offices.length > 1
-                            ? ` at ${s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? "HQ"}`
-                            : "",
+                        place: jobPlace(s, j),
                         v3: s.teams.find((t) => t.id === j.team)?.name ?? tr("no team"),
                         v4: s.day - j.posted,
                       })}

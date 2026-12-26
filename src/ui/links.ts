@@ -1,4 +1,5 @@
 import { tr } from "../i18n";
+import { officeName } from "../engine/offices";
 import type { FeedItem, GameState } from "../engine";
 
 /** Where a message points: a screen, the tabs to open there, and for products which one. */
@@ -16,7 +17,8 @@ export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs
     return { l: tr("Open the team"), go: "team", tabs: { team: "people" } };
   const prod = s.products.find((p) => t.includes(p.name));
   const office =
-    s.offices.find((o) => t.includes(o.name)) ?? (acts.includes("letOffice") || acts.includes("sublet") ? s.offices[0] : undefined);
+    s.offices.find((o) => t.includes(o.name) || t.includes(officeName(o))) ??
+    (acts.includes("letOffice") || acts.includes("sublet") ? s.offices[0] : undefined);
   if (/all-hands/.test(t)) return { l: tr("Open the all-hands"), go: "company", tabs: { company: "allhands" } };
   if (/relocation review/i.test(t)) return { l: tr("Open Leadership"), go: "company", tabs: { company: "lead" } };
   if (/People Ops warning/i.test(t)) return { l: tr("Open People care"), go: "team", tabs: { team: "care" } };

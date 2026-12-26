@@ -1,5 +1,5 @@
 import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { locale, tr } from "../i18n/core";
 import { hasEntity } from "./ledger";
 import { CNAME } from "./data/people";
 import { deptCap, suggestAsk } from "./hr";
@@ -157,6 +157,19 @@ export function seatNew(s: GameState, p: Person, want?: string) {
 }
 /** [#75] An office's name: the player's own if they gave one, else the listing's ("150 m² office floor, Stare Miasto"). */
 export const officeName = (o: { name: string; label?: string }) => o.label || o.name;
+/** Localized country name for messages and cards (Intl region names, fallback to CNAME). */
+export function countryName(cc: string): string {
+  try {
+    return new Intl.DisplayNames([locale()], { type: "region" }).of(cc) ?? tr(CNAME[cc] ?? cc);
+  } catch {
+    return tr(CNAME[cc] ?? cc);
+  }
+}
+/** Office, city and country: "Office · City, Country". */
+export function officePlace(o: Office): string {
+  const c = cityById(o.city);
+  return `${officeName(o)} · ${tr(c.l)}, ${countryName(c.cc)}`;
+}
 /** [#75] Name an office; an empty name goes back to the listing's. */
 export function nameOffice(s: GameState, id: string, label: string): string {
   const o = s.offices.find((x) => x.id === id);
@@ -366,17 +379,19 @@ export function officeTick(s: GameState) {
         const rent = Math.round((o.letting.ask * r.range(0.9, 1)) / 50) * 50,
           years = o.own ? r.pick([3, 3, 5, 5, 10]) : r.pick([1, 2, 2, 3]);
         const tn = tenantFor(r, cityById(o.city).cc, true),
-          who = tn.name;
+          who = tn.name,
+          place = officePlace(o);
         feed(
           s,
           "decision",
-          feedMsg("{{who}} wants to rent {{name}}", { who, name: o.name }),
+          feedMsg("{{who}} wants to rent {{name}}", { who, name: place }),
           feedMsg(
-            "{{name}} ({{kind}}) offers {{v2}} a month (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.",
+            "{{name}} ({{kind}}) offers {{v2}} a month for {{place}} (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.",
             {
               name: tn.name,
               kind: tn.kind,
               v2: fmt$(rent),
+              place,
               v3: fmt$(o.letting.ask),
               v4: fmt$(mk),
               years,
@@ -457,22 +472,23 @@ export function officeTick(s: GameState) {
       const rent = Math.round((desks * deskRent(s, o.city) * r.range(0.55, 0.85) * (flex ? 0.85 : 1)) / 10) * 10,
         months = flex ? 36 : r.pick([6, 12, 24]);
       const tn = tenantFor(r, cityById(o.city).cc, false),
-        who = tn.name;
+        who = tn.name,
+        place = officePlace(o);
       feed(
         s,
         "decision",
-        feedMsg("{{who}} wants to sublet {{desks}} desks", { who, desks }),
+        feedMsg("{{who}} wants to sublet {{desks}} desks at {{place}}", { who, desks, place }),
         flex
           ? feedMsg(
-              "{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.",
-              { who, kind: tn.kind, v2: fmt$(rent), desks, name: o.name },
+              "{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.",
+              { who, kind: tn.kind, v2: fmt$(rent), desks, place },
             )
-          : feedMsg("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{name}}, for {{months}} months.", {
+          : feedMsg("{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, for {{months}} months.", {
               who,
               kind: tn.kind,
               v2: fmt$(rent),
               desks,
-              name: o.name,
+              place,
               months,
             }),
         [

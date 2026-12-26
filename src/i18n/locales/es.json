@@ -7485,5 +7485,12 @@
  "Hosting and distribution": "Alojamiento y distribución",
  "Store fees on current revenue": "Comisiones de tienda sobre los ingresos actuales",
  "Products|Store and platform fees": "Productos|Comisiones de tienda y plataforma",
- "Products|Physical media and retail boxes": "Productos|Soporte físico y cajas para tiendas"
+ "Products|Physical media and retail boxes": "Productos|Soporte físico y cajas para tiendas",
+ "Remote · from {{country}}": "Remoto · desde {{country}}",
+ "{{office}} · {{city}}, {{country}}": "{{office}} · {{city}}, {{country}}",
+ "{{v0}}/mo · {{remote}} · {{place}} · {{v3}} · posted {{v4}} days ago": "{{v0}}/mes · {{remote}} · {{place}} · {{v3}} · publicada hace {{v4}} días",
+ "{{name}} ({{kind}}) offers {{v2}} a month for {{place}} (you asked {{v3}}; market ≈ {{v4}}) on a {{years}}-year {{v6}}. {{v7}} Listed {{v8}} weeks ago.": "{{name}} ({{kind}}) ofrece {{v2}} al mes por {{place}} (pediste {{v3}}; mercado ≈ {{v4}}) por un {{v6}} de {{years}} años. {{v7}} Anunciada hace {{v8}} semanas.",
+ "{{who}} wants to sublet {{desks}} desks at {{place}}": "{{who}} quiere subarrendar {{desks}} mesas en {{place}}",
+ "{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, month to month: they'd leave when you sign a long-term tenant for the whole office, and the search goes on meanwhile.": "{{who}} ({{kind}}) ofrece {{v2}} al mes por {{desks}} mesas en {{place}}, mes a mes: se irían cuando firmes con un inquilino a largo plazo para toda la oficina, y mientras tanto la búsqueda sigue.",
+ "{{who}} ({{kind}}) offers {{v2}} a month for {{desks}} desks at {{place}}, for {{months}} months.": "{{who}} ({{kind}}) ofrece {{v2}} al mes por {{desks}} mesas en {{place}}, durante {{months}} meses."
 }
