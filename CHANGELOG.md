@@ -3,6 +3,22 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.0](https://github.com/gbergara/stackforge/compare/v0.113.1...v0.114.0) (2026-12-26)
+
+### ✨ Features
+
+* **clients:** ask for client-team capacity and merge intake policy with autopilot (fixes [#318](https://github.com/gbergara/stackforge/issues/318)) ([b1e6910](https://github.com/gbergara/stackforge/commit/b1e69105cc0062eece7a479fbb9d5b043a28c4e1))
+* **orgs:** put the CEO above C-levels and compact the org chart (fixes [#310](https://github.com/gbergara/stackforge/issues/310)) ([3a48880](https://github.com/gbergara/stackforge/commit/3a4888085ad5fd2a9313cb9490f20658d4016af9))
+
+### 🐛 Fixes
+
+* **offices:** default the Office page and deep link to the List view (fixes [#319](https://github.com/gbergara/stackforge/issues/319)) ([3ae7153](https://github.com/gbergara/stackforge/commit/3ae7153199c1b5fbf948a7d5bff0653d2825fa37))
+* **orgs:** avoid nested list roles in the org chart (refs [#310](https://github.com/gbergara/stackforge/issues/310)) ([d4c2447](https://github.com/gbergara/stackforge/commit/d4c2447f8f7f11cfc318b13312f8d6a9a4ff1468))
+
+### ⚡ Performance
+
+* **ui:** stop per-frame app renders and precompute Team and menu work (fixes [#320](https://github.com/gbergara/stackforge/issues/320)) ([ec40582](https://github.com/gbergara/stackforge/commit/ec405826d65ea6e60229fb8446f06a092facd2b5))
+
 ## [0.113.1](https://github.com/gbergara/stackforge/compare/v0.113.0...v0.113.1) (2026-12-26)
 
 ### 🐛 Fixes
