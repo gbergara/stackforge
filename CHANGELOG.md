@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.110.1](https://github.com/gbergara/stackforge/compare/v0.110.0...v0.110.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **products:** charge hosting and store fees by kind of product (fixes [#228](https://github.com/gbergara/stackforge/issues/228)) ([10499fa](https://github.com/gbergara/stackforge/commit/10499fa704ca0c29a13f0f195c77f45260502c75))
+
 ## [0.110.0](https://github.com/gbergara/stackforge/compare/v0.109.0...v0.110.0) (2026-12-26)
 
 ### ✨ Features
