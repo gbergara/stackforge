@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.121.0](https://github.com/gbergara/stackforge/compare/v0.120.0...v0.121.0) (2026-12-26)
+
+### ✨ Features
+
+* **engine:** add worker protocol, client, checkpoints and compact projections (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([d45d490](https://github.com/gbergara/stackforge/commit/d45d490621f2d65d4bec7d8523c090194d044656))
+
 ## [0.120.0](https://github.com/gbergara/stackforge/compare/v0.119.2...v0.120.0) (2026-12-26)
 
 ### ✨ Features
