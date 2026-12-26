@@ -7,7 +7,7 @@ import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { roleOf } from "./data/people";
 import { clamp } from "./models";
-import { outputBoost } from "./exec";
+import { isCLevel, outputBoost } from "./exec";
 
 /** Skill index of a back-office person, 0–1: people skills (sales column) and organisation (ops column). */
 export const officeSkill = (p: Person) => (0.7 * p.sk[3] + 0.3 * p.sk[2]) / 100;
@@ -38,6 +38,24 @@ export function recruitCov(s: GameState) {
   const open = s.jobs.length;
   if (!open) return 0;
   return clamp((deptCap(s, "people").cap * 12) / open, 0, 1);
+}
+export interface RecruitingAdvice {
+  open: number;
+  openings: number;
+  recruiters: number;
+  coverage: number;
+  short: boolean;
+}
+/** [#301] Recruiting capacity advice: warn when 4+ positions are open and coverage is under 85% or there is at most
+ * one non-executive recruiter carrying them. One recruiter runs about a dozen roles at a time (SHRM/Bersin). */
+export function recruitingAdvice(s: GameState): RecruitingAdvice {
+  const open = s.jobs.length,
+    openings = s.jobs.reduce((a, j) => a + (j.count ?? 1), 0),
+    recruiters = s.people.filter(
+      (p) => roleOf(p.role).d === "people" && !p.founder && !isCLevel(p) && (!p.notice || p.notice > s.day),
+    ).length,
+    coverage = recruitCov(s);
+  return { open, openings, recruiters, coverage, short: openings >= 4 && (coverage < 0.85 || recruiters <= 1) };
 }
 /** [M91] People-ops coverage, 0–1: about one HR person per 60 staff (BNA HR ratio ≈ 1.4–1.7 per 100). */
 export function hrCov(s: GameState) {

@@ -7450,5 +7450,13 @@
  "For sublease · {{v0}}": "En subarriendo · {{v0}}",
  "It's already sublet.": "Ya está subarrendada.",
  "{{name}} is off the sublease market.": "{{name}} ya no está en el mercado de subarriendo.",
- "{{name}} listed for sublease at {{v1}} a month (market ≈ {{v2}}). {{v3}}": "{{name}} anunciada en subarriendo a {{v1}} al mes (mercado ≈ {{v2}}). {{v3}}"
+ "{{name}} listed for sublease at {{v1}} a month (market ≈ {{v2}}). {{v3}}": "{{name}} anunciada en subarriendo a {{v1}} al mes (mercado ≈ {{v2}}). {{v3}}",
+ "Recruiting capacity": "Capacidad de contratación",
+ "{{openings}} open position{{v1}} · {{recruiters}} recruiter{{v3}} · coverage {{v2}}%": "{{openings}} puesto{{v1}} abierto · {{recruiters}} reclutador{{v3}} · cobertura {{v2}}%",
+ "Stretched": "Al límite",
+ "One recruiter runs about a dozen open roles at a time. With {{openings}} open position{{v1}} and {{recruiters}} recruiter{{v3}}, add a recruiter to keep sourcing and screening at full strength.": "Un reclutador lleva unos doce puestos abiertos a la vez. Con {{openings}} puesto{{v1}} abierto y {{recruiters}} reclutador{{v3}}, añade otro reclutador para mantener la captación y el cribado a pleno rendimiento.",
+ "Hire a recruiter": "Contratar a un reclutador",
+ "{{openings}} open position{{v1}} with {{recruiters}} recruiter{{v3}} (one runs about a dozen at a time); recruiting coverage is {{v2}}%": "{{openings}} puesto{{v1}} abierto con {{recruiters}} reclutador{{v3}} (uno lleva unos doce a la vez); la cobertura de contratación es del {{v2}}%",
+ "Recruiting is stretched": "La contratación está al límite",
+ "{{openings}} open position{{v1}} with {{recruiters}} recruiter{{v3}} (one runs about a dozen roles at a time), recruiting coverage {{v2}}%. Add a recruiter in Team → Hiring so sourcing and screening keep up.": "{{openings}} puesto{{v1}} abierto con {{recruiters}} reclutador{{v3}} (uno lleva unos doce puestos a la vez), cobertura de contratación del {{v2}}%. Añade un reclutador en Equipo → Contratación para que la captación y el cribado sigan el ritmo."
 }

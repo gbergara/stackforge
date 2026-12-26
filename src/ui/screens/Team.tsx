@@ -22,7 +22,7 @@ import { isCLevel, seatOf, deptBoost, jobGoal, staleJobs } from "../../engine/ex
 import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
 import { Leavers } from "./Leavers";
 import { useDeepTab, Kpi } from "../kit";
-import { deptCap, recruiterFor, peopleCare, topPerformers } from "../../engine/hr";
+import { deptCap, recruiterFor, peopleCare, topPerformers, recruitingAdvice } from "../../engine/hr";
 import { Roles } from "./Roles";
 import { BackOfficeCard } from "./Budget";
 import { JobMarket } from "./JobMarket";
@@ -1740,15 +1740,69 @@ function HiringCountries({ s }: { s: GameState }) {
   );
 }
 
+/** [#301] Recruiting workload and advice to add a recruiter when hiring outgrows the people team. */
+function RecruitingCapacity({ s, onHire }: { s: GameState; onHire: () => void }) {
+  const a = recruitingAdvice(s);
+  if (!a.openings) return null;
+  return (
+    <div className="card stack" style={{ gap: 8 }}>
+      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div>
+          <h3>{tr("Recruiting capacity")}</h3>
+          <span className="small mute">
+            {tr("{{openings}} open position{{v1}} · {{recruiters}} recruiter{{v3}} · coverage {{v2}}%", {
+              openings: a.openings,
+              v1: a.openings === 1 ? "" : "s",
+              recruiters: a.recruiters,
+              v3: a.recruiters === 1 ? "" : "s",
+              v2: Math.round(a.coverage * 100),
+            })}
+          </span>
+        </div>
+        <Pill k={a.short ? "warn" : "good"}>{a.short ? tr("Stretched") : tr("Covered")}</Pill>
+      </div>
+      {a.short && (
+        <div className="alert warn">
+          <div className="stack" style={{ gap: 6, width: "100%" }}>
+            <span className="small">
+              {tr(
+                "One recruiter runs about a dozen open roles at a time. With {{openings}} open position{{v1}} and {{recruiters}} recruiter{{v3}}, add a recruiter to keep sourcing and screening at full strength.",
+                {
+                  openings: a.openings,
+                  v1: a.openings === 1 ? "" : "s",
+                  recruiters: a.recruiters,
+                  v3: a.recruiters === 1 ? "" : "s",
+                },
+              )}
+            </span>
+            <div>
+              <button type="button" className="btn sm" onClick={onHire}>
+                {tr("Hire a recruiter")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Hiring({ s }: { s: GameState }) {
   const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
   const [team, setTeam] = useState(s.teams[0]?.id ?? "");
   // [M120] the inbox of applications folds away (remembered between visits)
   const [inOpen, setInOpen] = useState(() => localStorage.getItem("sf.inboundOpen") !== "0");
+  const openRecruiter = () => {
+    const peopleTeam = s.teams.find((t) => t.duties?.includes("people"))?.id ?? s.teams[0]?.id;
+    sessionStorage.setItem("sf.jobpos", JSON.stringify({ role: "recruiter", lvl: 1, team: peopleTeam }));
+    setForm(false);
+    setTimeout(() => setForm(true));
+  };
   return (
     <div className="stack" style={{ gap: 16 }}>
       <HiringCountries s={s} />
+      <RecruitingCapacity s={s} onHire={openRecruiter} />
       <TeamAsks s={s} />
       <Permits s={s} />
       <RelocHolds s={s} />

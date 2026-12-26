@@ -9,7 +9,7 @@ import { spreadThin } from "./work";
 import { fundingAdvice } from "./funding";
 import { directorsFor } from "./orgs";
 import { opsNeed } from "./reliability";
-import { hrCov } from "./hr";
+import { hrCov, recruitingAdvice } from "./hr";
 import { livingCost } from "./people";
 import { pcMult, pcSpeed } from "./gear";
 // What the company needs right now. Derived from the same numbers the simulation uses, so the
@@ -485,6 +485,24 @@ export function insights(s: GameState): Insight[] {
       }),
       go: "team",
     });
+  else if (recruitingAdvice(s).short) {
+    const ra = recruitingAdvice(s);
+    out.push({
+      level: "warn",
+      title: tr("Recruiting is stretched"),
+      text: tr(
+        "{{openings}} open position{{v1}} with {{recruiters}} recruiter{{v3}} (one runs about a dozen roles at a time), recruiting coverage {{v2}}%. Add a recruiter in Team → Hiring so sourcing and screening keep up.",
+        {
+          openings: ra.openings,
+          v1: ra.openings === 1 ? "" : "s",
+          recruiters: ra.recruiters,
+          v3: ra.recruiters === 1 ? "" : "s",
+          v2: Math.round(ra.coverage * 100),
+        },
+      ),
+      go: "team",
+    });
+  }
   for (const p of s.people)
     if (p.notice)
       out.push({

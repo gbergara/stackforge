@@ -2,8 +2,9 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type Office } from "../engine";
+import { act, newGame, type Office, type Person } from "../engine";
 import { registerNow } from "../engine/incorporation";
+import { makePerson } from "../engine/hiring";
 import { defaultHireOffice, hiringPrefs } from "../engine/offices";
 import { setLang } from "../i18n";
 import { JobForm, Team } from "./screens/Team";
@@ -80,6 +81,42 @@ describe("[#298] hiring-country preferences UI", () => {
     expect(defaultHireOffice(s, "hybrid")).toBe(ber.id);
     const html = renderToStaticMarkup(createElement(JobForm, { s, close: () => {} }));
     expect(html).toContain('value="of-ber" selected=""');
+  });
+
+  it("shows recruiting capacity advice with a Hire a recruiter action when hiring is stretched", () => {
+    const { s } = setup(301);
+    const rec = makePerson(
+      s,
+      { name: "Rita Recruiter", cc: "ES", sk: [30, 30, 60, 70], techs: ["PHP"], trait: "Calm" },
+      "recruiter",
+      3000,
+    ) as Person;
+    s.people.push(rec);
+    const team = s.teams[0]?.id ?? "";
+    for (let i = 0; i < 4; i++)
+      s.jobs.push({
+        id: `rj${i}`,
+        role: "backend",
+        lvl: 1,
+        sal: 3000,
+        remote: "remote",
+        lang: "",
+        chan: "board",
+        team,
+        posted: s.day,
+        apps: [],
+      } as never);
+    mem.set("sf.deep.team", "hiring");
+    const html = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+    expect(html).toContain("Recruiting capacity");
+    expect(html).toContain("4 open positions");
+    expect(html).toContain("1 recruiter");
+    expect(html).toContain("Stretched");
+    expect(html).toContain("Hire a recruiter");
+    setLang("es");
+    mem.set("sf.deep.team", "hiring");
+    const es = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+    for (const text of ["Capacidad de contratación", "Al límite", "Contratar a un reclutador"]) expect(es, text).toContain(text);
   });
 
   it("renders the card in Spanish", () => {

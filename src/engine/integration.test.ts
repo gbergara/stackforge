@@ -503,6 +503,37 @@ describe("hiring-country preferences (#298)", () => {
   });
 });
 
+describe("recruiting capacity advice (#301)", () => {
+  it("flags stretched recruiting with one recruiter and 4 open positions, asks the People team for a recruiter, and clears when covered", async () => {
+    const H = await import("./hr");
+    const L = await import("./leadership");
+    const s = newGame98(432);
+    company(s, 5_000_000);
+    act(s, { t: "newDutyTeam", name: "PeopleOps", duties: ["people"] } as never);
+    const ppl = s.teams.find((t) => t.name === "PeopleOps")!;
+    hire(s, "recruiter", ppl.id, [20, 20, 60, 70]);
+    for (let i = 0; i < 4; i++)
+      s.jobs.push({
+        id: `j${i}`,
+        role: "backend",
+        lvl: 1,
+        sal: 3000,
+        remote: "remote",
+        lang: "",
+        chan: "board",
+        team: s.teams[0].id,
+        posted: s.day,
+        apps: [],
+      } as never);
+    const a = H.recruitingAdvice(s);
+    expect(a).toMatchObject({ open: 4, openings: 4, recruiters: 1, short: true });
+    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(n.why))).toBe(true);
+    hire(s, "recruiter", ppl.id, [20, 20, 60, 70]);
+    expect(H.recruitingAdvice(s).short).toBe(false);
+    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter")).toBe(false);
+  });
+});
+
 describe("finance: forecast, accountant, CFO", () => {
   it("the month-end estimate made mid-month matches the closed month", () => {
     const s = newGame98(51);

@@ -7,7 +7,7 @@ import { craftOf } from "./people";
 import { orgOf, applyOrg, placeTeam } from "./orgs";
 import { opsNeed } from "./reliability";
 import { logCareer } from "./people";
-import { deptCap, hrCov, recruitCov } from "./hr";
+import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
 import { autoHirePlacement, hiringPrefs } from "./offices";
 // Leads, managers and directors run part of the company for you. Every month each lead looks at
@@ -70,12 +70,24 @@ export function teamNeeds(s: GameState, t: Team): Need[] {
           v1: Math.round(hrCov(s) * 100),
         }),
       });
-    else if (s.jobs.length >= 4 && recruitCov(s) < 0.5)
-      out.push({
-        role: "recruiter",
-        weight: 2.5,
-        why: tr("{{length}} open roles; a recruiter runs about a dozen at a time", { length: s.jobs.length }),
-      });
+    else {
+      const ra = recruitingAdvice(s);
+      if (ra.short)
+        out.push({
+          role: "recruiter",
+          weight: 2.5,
+          why: tr(
+            "{{openings}} open position{{v1}} with {{recruiters}} recruiter{{v3}} (one runs about a dozen at a time); recruiting coverage is {{v2}}%",
+            {
+              openings: ra.openings,
+              v1: ra.openings === 1 ? "" : "s",
+              recruiters: ra.recruiters,
+              v3: ra.recruiters === 1 ? "" : "s",
+              v2: Math.round(ra.coverage * 100),
+            },
+          ),
+        });
+    }
   }
   if (t.duties?.includes("finance")) {
     const f = deptCap(s, "finance").cap;
