@@ -33,6 +33,8 @@ function setup(seed = 248): GameState {
   Object.assign(p, { hours: 8, office: s.hq, mode: "onsite" });
   p.hired = s.day - 2;
   s.people.push(p);
+  s.teams[0].members.push(p.id);
+  s.orgs = [{ id: "org1", name: "Engineering", duty: "build", teams: [s.teams[0].id], scope: "all" }];
   const veteran = makePerson(s, { name: "Ada Lovelace", cc: "ES", sk: [60, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 4000);
   veteran.hired = s.day - 366;
   veteran.log = [{ d: s.day - 1, k: "promo", t: "Promoted to Senior", sal: 4000 }];
@@ -45,13 +47,25 @@ describe("[#248] company pulse hub", () => {
   it("shows rolling pulse cards, period toggle and milestone details", () => {
     const s = setup();
     const html = renderToStaticMarkup(createElement(AllHands, { s, go: () => {} } as never));
-    for (const text of ["Company pulse", "Between all-hands", "Last 30 days", "Last 90 days", "Nova Reed joined", "data-pulse"])
+    for (const text of [
+      "Company pulse",
+      "Between all-hands",
+      "Last 30 days",
+      "Last 90 days",
+      "Nova Reed joined",
+      "Senior Backend dev",
+      "Founding team (Engineering)",
+      "welcome to the team",
+      "data-pulse",
+    ])
       expect(html, text).toContain(text);
     setLang("es");
     const es = renderToStaticMarkup(createElement(AllHands, { s, go: () => {} } as never));
     expect(es).toContain("Pulso de la empresa");
     expect(es).toContain("Últimos 30 días");
     expect(es).toContain("Nova Reed se ha unido");
+    expect(es).toContain("Equipo fundador (Ingeniería)");
+    expect(es).toContain("bienvenido al equipo");
   });
 
   it("groups moments into slides with sections and previous/next navigation", () => {

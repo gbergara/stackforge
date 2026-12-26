@@ -6,6 +6,7 @@ import { makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { companyPulse, pulseSummary, pulseTick } from "./pulse";
 import { dateOf } from "./core";
+import { joinedTitle, titleOf } from "./people";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 248) {
@@ -59,7 +60,17 @@ describe("[#248] company pulse and celebration hub", () => {
       },
     ] as never;
     s.events = [{ id: "e1", day: s.day - 1, k: "party", n: 4, cost: 360, who: [] }] as never;
+    s.teams[0].members.push(p.id, older.id);
+    s.orgs = [{ id: "org1", name: "Engineering", duty: "build", teams: [s.teams[0].id], scope: "all" }];
     const items = companyPulse(s, 30);
+    const join = items.find((x) => x.kind === "join" && x.personId === p.id)!;
+    expect(join.detail).toContain(joinedTitle(p));
+    expect(join.detail).toContain("Founding team (Engineering)");
+    expect(join.detail).toContain("welcome to the team");
+    const anniv = items.find((x) => x.kind === "tenure" && x.personId === older.id)!;
+    expect(anniv.detail).toContain(titleOf(older));
+    expect(anniv.detail).toContain("Founding team (Engineering)");
+    expect(anniv.detail).not.toMatch(/(^|· )backend( ·|$)/);
     const kinds = new Set(items.map((x) => x.kind));
     for (const k of ["join", "promotion", "tenure", "launch", "funding", "medal", "client", "event"])
       expect(kinds.has(k as never), k).toBe(true);

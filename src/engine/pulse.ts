@@ -2,9 +2,12 @@
 // anniversaries, acquisitions, client wins and events, plus a monthly summary mail.
 import { tr } from "../i18n/core";
 import { feedMsg } from "../i18n/messages";
-import { dateOf, feed, fmt$ } from "./core";
+import { dateOf, feed, fmt$, teamOf } from "./core";
 import { medalLabel } from "./allhands";
-import type { GameState } from "./types";
+import type { GameState, Person } from "./types";
+import { joinedTitle, titleOf } from "./people";
+import { orgOf } from "./orgs";
+import { teamLabel } from "./teamNames";
 import { STAGES } from "./ranking";
 
 export type PulseKind = "join" | "promotion" | "tenure" | "launch" | "funding" | "acquisition" | "medal" | "client" | "event" | "stage";
@@ -18,6 +21,15 @@ export interface PulseItem {
   personId?: string;
   productId?: string;
 }
+
+/** Where someone works: their organization and team (or their seat for C-levels / no team). */
+function placeOf(s: GameState, p: Person): string {
+  const t = teamOf(s, p.id);
+  if (!t) return p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 4) ? tr("Leadership") : tr("No team");
+  const o = orgOf(s, t);
+  return o ? tr("{{team}} ({{org}})", { team: teamLabel(t), org: tr(o.name) }) : teamLabel(t);
+}
+const withPlace = (place: string) => (place ? tr(" · {{place}}", { place }) : "");
 
 const ICON: Record<PulseKind, string> = {
   join: "👋",
@@ -45,7 +57,7 @@ export function companyPulse(s: GameState, days = 45): PulseItem[] {
       day: p.hired,
       kind: "join",
       title: tr("{{name}} joined", { name: p.name }),
-      detail: tr("{{role}} · welcome to the team", { role: tr(p.role) }),
+      detail: tr("{{role}}{{place}} · welcome to the team", { role: joinedTitle(p), place: withPlace(placeOf(s, p)) }),
       personId: p.id,
     });
   }
@@ -75,7 +87,7 @@ export function companyPulse(s: GameState, days = 45): PulseItem[] {
         day: anniv,
         kind: "tenure",
         title: tr("{{name}}: {{years}} year{{v1}} with us", { name: p.name, years, v1: years === 1 ? "" : "s" }),
-        detail: tr("{{role}} · thanks for the long run", { role: tr(p.role) }),
+        detail: tr("{{role}}{{place}} · thanks for the long run", { role: titleOf(p), place: withPlace(placeOf(s, p)) }),
         personId: p.id,
       });
   }
