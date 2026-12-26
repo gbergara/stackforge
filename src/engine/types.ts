@@ -788,6 +788,8 @@ export interface GameState {
   /** [#279] CFO/Finance footprint and integration review: last review, acquisition trigger, dismissals */
   footprintReview?: import("./footprintReview").FootprintReviewState;
   /** [#279/#276] permanent M&A and footprint decision history (structured events) */
+  /** [#257] last month a monthly People Ops retention warning was checked (YYYY-MM) */
+  peopleOpsMonth?: string;
   maHistory?: import("./maHistory").MaEvent[];
   /** [#278] how the Finance/Legal team chases overdue invoices automatically */
   collections?: import("./collectionsPolicy").CollectionsPolicy;

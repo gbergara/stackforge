@@ -241,7 +241,8 @@ export function repAdd(s: GameState, d: number, why: string) {
 }
 
 /** Unanswered decisions don't wait forever: after 45 days, at the end of the year for the pay review, or at once
- * when the person they're about has left. They close as "expired" (nothing happens). */
+ * when the person, job, candidate, team or office they refer to has changed/gone. They close as "expired"
+ * (nothing happens); clicking a stale choice fails with a clear message instead of applying a wrong action. */
 const PERSON_ACTS = new Set([
   "retain",
   "promote",
@@ -254,17 +255,63 @@ const PERSON_ACTS = new Set([
   "raise",
   "relocate",
 ]);
+/** Why a choice action is no longer valid ("" when valid). */
+export function actionInvalidReason(s: GameState, a: { t: string }): string {
+  const x = a as Record<string, unknown>;
+  if (PERSON_ACTS.has(a.t)) {
+    const id = typeof x.id === "string" ? x.id : "";
+    const p = s.people.find((q) => q.id === id);
+    if (!p) return tr("The person is no longer on the team.");
+    if (a.t === "poach" && !p.poach) return tr("They are no longer considering the offer.");
+    if (a.t === "keepIntern" && p.internUntil == null) return tr("Their internship has ended.");
+    return "";
+  }
+  switch (a.t) {
+    case "hire": {
+      const j = s.jobs.find((q) => q.id === x.job);
+      if (!j) return tr("The job is closed.");
+      if (!j.apps.some((q) => q.id === x.app)) return tr("That candidate is no longer available.");
+      return "";
+    }
+    case "hireInbound":
+      return s.inbound.some((q) => q.id === x.id) ? "" : tr("That candidate is no longer available.");
+    case "approveHeadcount": {
+      const t = s.teams.find((q) => q.id === x.team);
+      if (!t) return tr("The team is gone.");
+      if (s.jobs.some((j) => j.team === x.team && j.role === x.role)) return tr("That role is already posted.");
+      return "";
+    }
+    case "createTeamFor": {
+      if (!s.teams.some((t) => t.id === x.from)) return tr("The team changed.");
+      const people = Array.isArray(x.people) ? (x.people as string[]) : [];
+      if (!people.some((id) => s.people.some((p) => p.id === id))) return tr("Everyone that team was for has left.");
+      return "";
+    }
+    case "termSheet":
+      return s.termSheet ? "" : tr("The term sheet is gone.");
+    case "letOffice":
+      return s.offices.some((o) => o.id === x.id) ? "" : tr("The office is gone.");
+    case "resolve":
+      // never recursive
+      return "";
+    default:
+      return "";
+  }
+}
+/** Why an open decision is stale ("" when still actionable). */
+export function decisionInvalidReason(s: GameState, f: FeedItem): string {
+  const choices = (f.choices ?? []).filter((c) => c.action.t !== "noop");
+  if (!choices.length) return "";
+  const reasons = choices.map((c) => actionInvalidReason(s, c.action));
+  return reasons.every(Boolean) ? (reasons.find(Boolean) ?? "") : "";
+}
 export function expireDecisions(s: GameState) {
   const y = dateOf(s).getFullYear();
   for (const f of s.feed) {
     if (!f.choices?.length || f.done) continue;
-    const ids = f.choices
-      .filter((c) => PERSON_ACTS.has(c.action.t))
-      .map((c) => (c.action as { id?: string }).id)
-      .filter((x): x is string => !!x);
-    const gone = ids.length > 0 && ids.every((id) => !s.people.some((p) => p.id === id));
+    const stale = decisionInvalidReason(s, f);
     const review = /^Annual pay review (\d+)/.exec(f.title);
-    if (gone || s.day - f.day > 45 || (review && +review[1] < y)) {
+    if (stale || s.day - f.day > 45 || (review && +review[1] < y)) {
       f.done = true;
       f.expired = true;
       f.read = true;

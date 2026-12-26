@@ -45,6 +45,7 @@ import { fatigueTick, learnTick, moraleAndCareers, depart } from "./people";
 import { allocateDay } from "./work";
 import { productDay } from "./products";
 import { launchReadinessTick } from "./launchAdvice";
+import { peopleOpsTick } from "./hr";
 import { contractsTick, employmentTick, offerMarket, autoClientsTick, receivablesTick } from "./contracts";
 import { jobsTick, inboundTick, internTick } from "./hiring";
 import { leadershipTick } from "./leadership";
@@ -123,6 +124,7 @@ function tickDay(s: GameState) {
   gestoriaTick(s); // [M147] tax returns: Finance, your accountant, or you
   eresTick(s); // [M148] e-Residency card, the yearly legal address
   permitTick(s); // [#18] work permits decided today, EU accessions
+  peopleOpsTick(s); // [#257] monthly People Ops retention warning
   relocTick(s); // [#18] held relocations: free desks, new local offices or expiry
   relocReviewTick(s); // [#280] quarterly C-level relocation review
   footprintReviewTick(s); // [#279] CFO footprint / integration review
@@ -166,7 +168,7 @@ function tickDay(s: GameState) {
       ); // [M123]
   founderRoleTick(s);
   budgetTick(s, closed);
-  if (s.day % 7 === 0) expireDecisions(s);
+  expireDecisions(s); // close decisions whose target changed/gone (also weekly age/expiry logic inside)
   foldWork(s);
   if (s.cash < 0 && s.hist.cash[s.hist.cash.length - 1] >= 0)
     feed(

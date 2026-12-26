@@ -46,7 +46,7 @@ import { priceLevel } from "./data/offices";
 import { setResearch, setRd, rdQueue, rdSettings } from "./research";
 import { departureNews, recordExit } from "./exits";
 import { deptCap } from "./hr";
-import { expireDecisions } from "./core";
+import { actionInvalidReason, decisionInvalidReason, expireDecisions } from "./core";
 import { isBackOffice, rememberJobShare } from "./work";
 import { moveEveryone } from "./relocation";
 import { relocReviewAction } from "./relocationReview";
@@ -1478,8 +1478,15 @@ function run(s: GameState, a: Action): string {
       return createTeamFor(s, a.name, a.people, a.from, a.duty);
     case "resolve": {
       const f = s.feed.find((x) => x.id === a.feed);
-      if (!f || f.done || !f.choices?.[a.choice]) return "";
+      if (!f || f.done || !f.choices?.[a.choice]) return tr("That decision is no longer available.");
       const action = f.choices[a.choice].action;
+      const stale = actionInvalidReason(s, action) || decisionInvalidReason(s, f);
+      if (stale) {
+        f.done = true;
+        f.expired = true;
+        f.read = true;
+        return tr("That decision is no longer available: {{reason}}", { reason: stale });
+      }
       if (action.t === "holdEvent") {
         const why = eventBlock(s, action.k, action.team);
         if (why) return why;

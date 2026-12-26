@@ -2,6 +2,9 @@
 import type { GameState, Office, OfficeListing, Person } from "./types";
 import type { Action } from "./actions";
 import { quitHazard, localMarket, perfOf, promoCase, canPromote } from "./people";
+import { dateOf, feed } from "./core";
+import { feedMsg } from "../i18n/messages";
+import { tr } from "../i18n/core";
 import { roleOf } from "./data/people";
 import { clamp } from "./models";
 import { outputBoost } from "./exec";
@@ -202,4 +205,80 @@ export function topPerformers(s: GameState, min = 0.8): StarItem[] {
     out.push({ p, pct: pf.pct, peers: pf.peers, pay, risk, promo, why: promoCase(s, p), flags, fixes });
   }
   return out.sort((a, b) => b.pct - a.pct);
+}
+
+// [#257] Monthly People Ops retention digest: on the 1st, HR (or a manager when there is no HR) mails the
+// employees with elevated quit risk, why, and where to act. Uses the same quitHazard/peopleCare model as the
+// retention report; once per calendar month, stored in optional peopleOpsMonth so old saves load cleanly.
+type OpsItem = { p: Person; risk: number; why: string[]; fixes: string[] };
+export interface PeopleOpsDigest {
+  month: string;
+  by: Person | null;
+  items: OpsItem[];
+}
+const monthKey = (s: GameState) => {
+  const d = dateOf(s);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+};
+/** Who sends the digest: HR/People Ops when there is one; otherwise the most senior manager. */
+export function peopleOpsSender(s: GameState): Person | null {
+  const care = peopleCare(s);
+  if (care.by) return care.by;
+  const mgr = s.people.filter((p) => !p.founder && p.track === "mgr").sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0];
+  return mgr ?? s.people.find((p) => p.founder) ?? null;
+}
+function reasonLabel(w: string): string {
+  let m: RegExpMatchArray | null;
+  if ((m = w.match(/^low morale \((\d+)\)$/))) return tr("Low morale ({{v0}})", { v0: m[1] });
+  if ((m = w.match(/^paid (\d+)% under market$/))) return tr("paid {{v0}}% under market", { v0: m[1] });
+  if ((m = w.match(/^ready for promotion for (\d+) days$/))) return tr("ready for promotion for {{v0}} days", { v0: m[1] });
+  if (/^you turned down their promotion$/.test(w)) return tr("you turned down their promotion");
+  if (/joined through an acquisition/.test(w)) return tr("joined through an acquisition");
+  if ((m = w.match(/^exhausted \(fatigue (\d+)\)$/))) return tr("exhausted (fatigue {{v0}})", { v0: m[1] });
+  if (/^works on-site every day$/.test(w)) return tr("works on-site every day");
+  return w;
+}
+export function peopleOpsDigest(s: GameState): PeopleOpsDigest {
+  const care = peopleCare(s);
+  return {
+    month: monthKey(s),
+    by: peopleOpsSender(s),
+    items: care.items
+      .filter((x) => x.risk >= 0.3)
+      .slice(0, 12)
+      .map((x) => ({ p: x.p, risk: x.risk, why: x.why, fixes: x.fixes.map((f) => f.l) })),
+  };
+}
+/** First of the month: one People Ops retention mail per month, only when someone has elevated risk (>=30%/yr). */
+export function peopleOpsTick(s: GameState) {
+  if (!s.company || dateOf(s).getDate() !== 1) return;
+  const month = monthKey(s);
+  if (s.peopleOpsMonth === month) return;
+  s.peopleOpsMonth = month;
+  const d = peopleOpsDigest(s);
+  if (!d.items.length) return;
+  const by = d.by;
+  const lines = d.items
+    .map((x) =>
+      tr("{{name}} ({{role}}): {{pct}}% risk — {{reasons}}{{fixes}}", {
+        name: x.p.name,
+        role: x.p.role,
+        pct: Math.round(x.risk * 100),
+        reasons: x.why.map(reasonLabel).join("; "),
+        fixes: x.fixes.length ? tr(". Help: {{list}}", { list: x.fixes.slice(0, 2).join("; ") }) : "",
+      }),
+    )
+    .join("\n");
+  const high = d.items.some((x) => x.risk >= 0.5);
+  feed(
+    s,
+    high ? "bad" : "",
+    feedMsg("Monthly People Ops warning: {{n}} at risk of leaving", { n: d.items.length }),
+    feedMsg(
+      "{{lines}}\n\nOpen Team → People care to see everyone and use the retention tools: raises, promotions, hybrid work, perks and their cards.",
+      { lines },
+    ),
+    undefined,
+    by ? feedMsg("{{name}} · People Ops", { name: by.name }) : feedMsg("People Ops"),
+  );
 }

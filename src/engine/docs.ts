@@ -138,7 +138,10 @@ export const DOCS: Doc[] = [
     f: "risk in 12 months = 1 − (1 − h)^12, h = the monthly quit hazard (morale exponential, pay < 90% of market, promotion overdue > 60 days, refused promotion, acquired < 2 years; hybrid/remote ×0.67)\nlisted: risk ≥ 20% or morale < 55; fixes: raise to market (≤ 50%), promote, offer hybrid, open the card\ncost if they go ≈ risk × 6 months' pay (replacement cost)",
     p: [
       ["listed from", "20% risk"],
-      ["replacement", "6 months' pay"],
+      [
+        "replacement",
+        "6 months' pay\n[#257] monthly People Ops warning: on the 1st of each month, once per calendar month (peopleOpsMonth), HR/People Ops lead (peopleCare.by) else the most senior manager else you, mails a digest of staff with 12-month quit risk >= 30% (same quitHazard/peopleCare model), with main reasons and fixes; the mail links to Team → People care; no mail when nobody is >= 30%",
+      ],
     ],
     ref: "Boushey, H. & Glynn, S. J. (2012). There are significant business costs to replacing employees. Center for American Progress. Bloom, N., Han, R. & Liang, J. (2024). Hybrid working from home improves retention without damaging performance. Nature 630.",
   },
@@ -1122,6 +1125,16 @@ export const DOCS: Doc[] = [
       ["Design skill weight (UX/UI designer)", "100%"],
     ],
     links: [["O*NET 27-1024.00 Graphic Designers", "https://www.onetonline.org/link/summary/27-1024.00"]],
+  },
+  {
+    id: "launch_council",
+    grp: "Products",
+    name: "Launch council: cross-functional beta advice",
+    drives: "Products → beta product → Work tab: launch council advisers and strategy choices",
+    f: "[#265] on a beta product (not frozen/closing) each available seat gives one path among polish first, launch now, keep developing features, fix quality and reliability, prepare go-to-market; confidence from leaderSkill (confident >=75, fairly sure >=50, else a hunch). CPO reads delivered feature value vs expected and MVP done; CMO reads projected press score vs SOLID_REVIEW (6.5) and rating; VP Sales reads price vs refPrice (under 80% or over 125% -> go-to-market/polish); CTO reads bugs (>8), debt (>35%), outage and weak rating part; CFO reads runway (<6 months) when finance exists or cash burn; COO reads support wait (>2 days) and bugs; support lead reads expected ticket load/backlog wait. The CEO breaks ties and makes the final call; missing seats are listed and excluded from agreement count. Each path has tradeoffs and a direct action/tab; existing launch readiness notification and eligibility rules are unchanged.",
+    ref: "Kahneman, D. & Lovallo, D. (1993). Timid choices and bold forecasts: a cognitive perspective on risk taking. Management Science 39(1). Janis, I. L. (1972). Victims of Groupthink. Houghton Mifflin. Raiffa, H. (1968). Decision Analysis. Existing launch readiness thresholds from #246.",
+    p: [],
+    links: [],
   },
   {
     id: "combobox",
