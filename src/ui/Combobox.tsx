@@ -20,6 +20,8 @@ export interface ComboboxProps {
   style?: CSSProperties;
   disabled?: boolean;
   clearable?: boolean;
+  /** Put the hint on its own line under the label (for long labels/hints such as team member pickers). */
+  stacked?: boolean;
   className?: string;
 }
 /** Pure filter used by the combobox: matches label, hint or group, case/accents tolerant. */
@@ -64,6 +66,7 @@ export function Combobox({
   style,
   disabled,
   clearable = false,
+  stacked = false,
   className = "",
 }: ComboboxProps) {
   const auto = useId(),
@@ -138,7 +141,7 @@ export function Combobox({
     }
   };
   return (
-    <div ref={root} className={"cb " + className} style={style}>
+    <div ref={root} className={"cb " + (stacked ? "stack " : "") + className} style={style}>
       <input
         id={inputId}
         type="text"

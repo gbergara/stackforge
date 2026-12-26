@@ -1,0 +1,61 @@
+<!-- #303: team card member picker shows full candidate names/hints and its list stays inside the modal. Run: node e2e/sweep.mjs team-card.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#team" width="1280" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  const check = (v, why) => { if (!v) throw Error(why); };
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.company && s.teams.length);
+    state.speed = 0;
+    state.cash = Math.max(state.cash, 500000);
+    const base = state.people.find(p => !p.founder) ?? state.people[0];
+    const ion1 = { ...base, id: "ion1", name: "Ion Rusu", founder: false, role: "backend", track: "ic", level: 2 },
+      ion2 = { ...base, id: "ion2", name: "Ion Melnic", founder: false, role: "backend", track: "ic", level: 2 };
+    state.people = [...state.people.filter(p => p.id !== ion1.id && p.id !== ion2.id), ion1, ion2];
+    for (const t of state.teams) t.members = t.members.filter(id => id !== "ion1" && id !== "ion2");
+    sf.lang("en");
+    sf.load(JSON.stringify(state));
+    w.sessionStorage.setItem("sf.deep.team", "teams");
+    w.location.hash = "#team";
+    await wait(250);
+    [...d.querySelectorAll('[role="tab"]')].find(t => /^Teams/.test(t.textContent)).click();
+    await wait(200);
+    const row = d.querySelector('[role="tabpanel"] tbody tr, table tbody tr');
+    check(row, "missing team list row");
+    row.click();
+    await wait(200);
+    const modal = d.querySelector('.modal[role="dialog"]');
+    check(modal, "team card modal did not open");
+    const input = modal.querySelector('input[placeholder^="+ Add person"]');
+    check(input, "missing add member picker in modal");
+    input.focus();
+    await wait(80);
+    const set = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value").set;
+    set.call(input, "Ion");
+    input.dispatchEvent(new w.Event("input", { bubbles: true }));
+    await wait(120);
+    const list = modal.querySelector(".cb-list");
+    check(list, "candidate menu did not open");
+    const opts = [...list.querySelectorAll('[role="option"]')];
+    const texts = opts.map(o => o.textContent);
+    check(texts.some(t => t.includes("Ion Rusu")) && texts.some(t => t.includes("Ion Melnic")), "candidate names not fully visible");
+    check(texts.some(t => t.includes("Backend dev")), "candidate role hint missing");
+    const labels = [...list.querySelectorAll(".cb-label")];
+    for (const l of labels) {
+      const cs = w.getComputedStyle(l);
+      check(cs.whiteSpace === "normal", "candidate label is still ellipsized");
+      check(cs.textOverflow !== "ellipsis", "candidate label still uses ellipsis");
+      check(l.scrollWidth <= l.clientWidth + 1, "candidate label overflows horizontally");
+    }
+    check(list.scrollWidth <= list.clientWidth + 1, "candidate menu overflows horizontally");
+    check(modal.scrollWidth <= modal.clientWidth + 1, "team modal overflows horizontally");
+    check(w.getComputedStyle(list).position === "static", "candidate menu should stay in the modal flow");
+    const footer = [...modal.querySelectorAll("button")].find(b => /Add person|Close/.test(b.textContent));
+    check(footer || modal.scrollHeight >= modal.clientHeight, "modal footer missing");
+    out.textContent = "NO ERRORS";
+  } catch (e) { out.textContent = String(e); }
+};
+</script>

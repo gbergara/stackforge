@@ -1045,7 +1045,7 @@ export function AddMember({ s, t }: { s: GameState; t: Team }) {
       onChange={(v) => v && dispatch({ t: "moveMember", person: v, team: t.id })}
       placeholder={tr("+ Add person to {{name}}…", { name: teamLabel(t) })}
       options={opts}
-      style={{ width: 260 }}
+      stacked
     />
   );
 }
