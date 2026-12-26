@@ -10,6 +10,8 @@ import { setLang } from "../i18n";
 import { Work } from "./screens/Work";
 import { Orgs } from "./screens/Orgs";
 import { ClientPolicyCard } from "./ClientPolicy";
+import { Team } from "./screens/Team";
+import type { Contract } from "../engine/types";
 
 const mem = new Map<string, string>();
 const store = {
@@ -93,12 +95,54 @@ describe("[#275] client work intake policy UI", () => {
       "Policy check:",
       "You can still take it manually.",
       "Team → Organization",
+      "Sales autopilot",
+      "Autopilot on",
+      "Turn off autopilot",
+      "Maximum job size",
     ])
       expect(html, text).toContain(text);
+    expect(html.match(/Maximum job size/g)?.length).toBe(1); // one merged card, no duplicate autopilot controls
     const orgHtml = renderToStaticMarkup(createElement(Orgs, { s }));
     expect(orgHtml).toContain("Client work intake policy");
     expect(orgHtml).toContain("Adjust policy");
     expect(renderToStaticMarkup(createElement(ClientPolicyCard, { s, compact: true }))).toContain("These offers don&#x27;t fit the policy");
+  });
+
+  it("shows a client-team capacity ask in Team → Hiring once jobs hit the limit with offers waiting", () => {
+    const s = setup(277);
+    act(s, { t: "clientPolicy", v: { maxJobs: 1, maxShare: 1, minDay: 0, minDays: 0, maxDays: 9999 } });
+    offer(s);
+    const t = s.teams[0];
+    const c = {
+      id: "c-ask",
+      key: "k",
+      client: "Ask Client",
+      ctype: "shop",
+      kind: "gig",
+      title: "Shop site",
+      tech: "PHP",
+      big: false,
+      pay: 5000,
+      tasks: [{ id: "t1", kind: "Backend", tech: "PHP", total: 10, done: 4, who: [] }],
+      start: s.day - 2,
+      dl: 40,
+      dep: 0,
+      paidDep: 0,
+      net: 30,
+      rep: 0,
+      replies: [],
+      neg: {},
+    } as Contract;
+    s.contracts.push(c);
+    t.alloc = [
+      { target: { kind: "contract", id: c.id }, share: 0.8 },
+      { target: { kind: "bizdev" }, share: 0.2 },
+    ];
+    sessionStorage.setItem("sf.deep.team", "hiring");
+    const html = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+    expect(html).toContain("Your teams ask for 1");
+    expect(html).toContain("Founding team");
+    expect(html).toContain("active client job");
   });
 
   it("is translated to Spanish", () => {
@@ -110,5 +154,7 @@ describe("[#275] client work intake policy UI", () => {
     expect(html).toContain("Establecida por");
     expect(html).toContain("Tolerancia al riesgo de plazo");
     expect(html).toContain("Ofertas bloqueadas");
+    expect(html).toContain("Autopiloto");
+    expect(html).toContain("Activar autopiloto");
   });
 });

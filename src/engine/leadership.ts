@@ -10,6 +10,7 @@ import { logCareer } from "./people";
 import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
 import { autoHirePlacement, hiringPrefs } from "./offices";
+import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
 // Leads, managers and directors run part of the company for you. Every month each lead looks at
 // what their team works on and asks for the people it lacks, with a reason; directors propose
 // new teams when a team gets too big to manage or mixes unrelated jobs.
@@ -111,6 +112,70 @@ export function teamNeeds(s: GameState, t: Team): Need[] {
       });
     else if (s.receivables.length > 10 * Math.max(0.5, f))
       out.push({ role: "accountant", weight: 2, why: tr("{{length}} unpaid invoices to chase", { length: s.receivables.length }) });
+  }
+  // Client teams: their work is contracts, not products. When they are at the policy's job or time limit and
+  // fitting offers are waiting, they need one more person for the work they actually deliver.
+  if (t.focus === "clients" || t.duties?.includes("clients")) {
+    const mine = s.contracts.filter((c) => t.alloc.some((a) => a.target.kind === "contract" && a.target.id === c.id && (a.share ?? 0) > 0));
+    if (mine.length) {
+      const pol = clientPolicy(s),
+        lim = pol.maxJobs > 0 ? pol.maxJobs : Math.max(1, Math.ceil(t.members.length / 3)),
+        free = teamFreeIn(s, t.id),
+        atJobs = mine.length >= lim,
+        atTime = free.committed >= pol.maxShare - 0.05,
+        waiting = s.offers.filter(
+          (o) =>
+            !o.skip &&
+            teamMeetsBar(s, t.id, o).ok &&
+            gigPayFor(s, o) / Math.max(1, o.d) >= pol.minDay &&
+            o.d >= pol.minDays &&
+            o.d <= pol.maxDays,
+        ).length;
+      if ((atJobs || atTime) && waiting > 0) {
+        const rem = new Map<string, number>();
+        for (const c of mine)
+          for (const task of c.tasks) {
+            const left = Math.max(0, task.total - task.done);
+            if (left > 0.01) rem.set(task.kind, (rem.get(task.kind) ?? 0) + left);
+          }
+        const topKind = [...rem.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
+          ROLE: Record<string, RoleId> = {
+            Backend: "backend",
+            Frontend: "frontend",
+            Mobile: "mobile",
+            Design: "designer",
+            QA: "qa",
+            Ops: "ops",
+            Run: "ops",
+            Bugfix: "backend",
+            Refactor: "backend",
+          },
+          counts = new Map<RoleId, number>();
+        for (const id of t.members) {
+          const p = person(s, id);
+          if (p && !p.founder && ["eng", "qa", "design", "ops"].includes(roleOf(p.role).d))
+            counts.set(p.role, (counts.get(p.role) ?? 0) + 1);
+        }
+        const role = (topKind ? ROLE[topKind] : undefined) ?? [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "fullstack";
+        out.push({
+          role,
+          weight: 3.5 + (atJobs ? 0.5 : 0) + Math.min(1.5, waiting / 2),
+          n: 1,
+          pid: `clients:${t.id}`,
+          why: tr(
+            "{{active}} active client job{{v1}} for {{members}} people at a limit of {{lim}}{{waiting}}: another {{role}} adds capacity.",
+            {
+              active: mine.length,
+              v1: mine.length === 1 ? "" : "s",
+              members: t.members.length,
+              lim,
+              waiting: waiting ? tr(" and {{n}} open offer{{v2}} waiting", { n: waiting, v2: waiting === 1 ? "" : "s" }) : "",
+              role: roleOf(role).l.toLowerCase(),
+            },
+          ),
+        });
+      }
+    }
   }
   const onProd = (pid: string, duty: Duty) =>
     s.teams.filter((o) => covers(o, duty) && o.alloc.some((a) => a.target.kind === "product" && a.target.id === pid));

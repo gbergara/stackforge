@@ -1,11 +1,13 @@
 // [#275] Client work intake policy and capacity: set by the VP of Sales or the Client work director.
 import { fmt$, type GameState } from "../engine";
 import {
+  autoPick,
   clientPolicy,
   clientPolicyActor,
   clientPolicyCheck,
   clientTeams,
   gigPayFor,
+  salesLead,
   teamFreeIn,
   type ClientPolicy,
 } from "../engine/contracts";
@@ -17,8 +19,12 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
   const pol = clientPolicy(s),
     actor = clientPolicyActor(s),
     teams = clientTeams(s),
-    allowed = teams.filter((t) => !pol.teams.length || pol.teams.includes(t.id));
-  const set = (v: Partial<ClientPolicy>) => dispatch({ t: "clientPolicy", v });
+    allowed = teams.filter((t) => !pol.teams.length || pol.teams.includes(t.id)),
+    sp = salesLead(s),
+    autoOn = s.autoClients?.on ?? false,
+    pick = autoPick(s);
+  const set = (v: Partial<ClientPolicy>) => dispatch({ t: "clientPolicy", v }),
+    toggle = () => dispatch({ t: "autoClients", v: { on: !autoOn } });
   const blocked = s.offers
     .map((o) => {
       const checks = (allowed.length ? allowed : teams).map((t) => clientPolicyCheck(s, o, t.id));
@@ -44,8 +50,26 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
           {actor && <span className="tiny mute"> · {tr("{{role}} skill {{skill}}", { role: actor.role, skill: actor.skill })}</span>}
         </div>
         <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Pill k={autoOn ? "good" : "info"}>{autoOn ? tr("Autopilot on") : tr("Autopilot off")}</Pill>
           <Pill k="info">{tr("{{jobs}} job{{v1}} max per team", { jobs: pol.maxJobs || "auto", v1: pol.maxJobs === 1 ? "" : "s" })}</Pill>
           <Pill k="info">{tr("{{pct}}% time cap", { pct: Math.round(pol.maxShare * 100) })}</Pill>
+          {sp && teams.length > 0 && (
+            <button type="button" className={"btn sm" + (autoOn ? "" : " primary")} onClick={toggle}>
+              {autoOn ? tr("Turn off autopilot") : tr("Turn on autopilot")}
+            </button>
+          )}
+          {!sp && (
+            <button
+              type="button"
+              className="btn sm"
+              onClick={() => {
+                sessionStorage.setItem("sf.jobpos", "sales");
+                openDeep("team", { team: "hiring" });
+              }}
+            >
+              {tr("Hire a salesperson")}
+            </button>
+          )}
           <button
             type="button"
             className="btn sm ghost"
@@ -60,6 +84,35 @@ export function ClientPolicyCard({ s, compact = false }: { s: GameState; compact
           "The VP of Sales (or the Client work director) governs which teams may take client work, how many jobs and how much of their time, minimum day rate and job size, deadline risk and negotiation. Automatic pickup obeys these limits; you can always accept an offer manually.",
         )}
       </span>
+      <div className="stack" style={{ gap: 2 }}>
+        <span className="small">
+          <b>{tr("Sales autopilot")}:</b>{" "}
+          {sp ? (
+            <span className={autoOn ? "good" : "mute"}>
+              {autoOn
+                ? tr("On — {{name}} signs offers that fit these rules automatically, best paid per day first, one a day at most.", {
+                    name: sp.name.split(" ")[0],
+                  })
+                : tr("Off — turn it on to let {{name}} sign offers that fit these rules automatically.", {
+                    name: sp.name.split(" ")[0],
+                  })}
+            </span>
+          ) : (
+            <span className="mute">{tr("Off — hire a salesperson to take fitting client work automatically.")}</span>
+          )}
+        </span>
+        {sp && autoOn && (
+          <span className="dim tiny">
+            {pick.o
+              ? tr("Next pick: {{client}}, {{title}} ({{v2}} a day).", {
+                  client: pick.o.client,
+                  title: pick.o.title,
+                  v2: fmt$(Math.round(gigPayFor(s, pick.o) / pick.o.d)),
+                })
+              : pick.why}
+          </span>
+        )}
+      </div>
       {teams.length === 0 ? (
         <span className="small warn">{tr("No client team yet: make a team responsible for Client work on Team → Teams.")}</span>
       ) : (

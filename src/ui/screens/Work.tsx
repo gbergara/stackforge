@@ -30,13 +30,11 @@ import {
   profile,
   projectLambda,
   teamMeetsBar,
-  clientTeams,
-  jobLimit,
 } from "../../engine/contracts";
 import { dayRate } from "../../engine/data/gigs";
 import { nextJobShare, techLevel } from "../../engine/work";
-import { offerEta, autoPick, clientTeam, salesLead, clientPolicy, clientPolicyCheck } from "../../engine/contracts";
-import { priceLevel, cityById, homeCityOf } from "../../engine/data/offices";
+import { offerEta, salesLead, clientPolicyCheck } from "../../engine/contracts";
+import { cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
 import { passP } from "../../engine/career";
@@ -332,143 +330,6 @@ function Needs({ s, o }: { s: GameState; o: Offer }) {
           )}
         </div>
       ))}
-    </div>
-  );
-}
-
-/** Sales autopilot: a salesperson takes suitable client work for the client team, by your rules. */
-function AutoPilot({ s }: { s: GameState }) {
-  const pol = clientPolicy(s),
-    a = {
-      on: s.autoClients?.on ?? false,
-      minDay: pol.minDay,
-      maxJobs: pol.maxJobs,
-      neg: pol.neg,
-    };
-  const sp = salesLead(s),
-    t = clientTeam(s),
-    pick = autoPick(s);
-  const set = (v: Partial<typeof a>) => dispatch({ t: "clientPolicy", v });
-  const toggle = () => dispatch({ t: "autoClients", v: { on: !a.on } });
-  return (
-    <div className="card stack" style={{ gap: 6, marginBottom: 12 }}>
-      <div className="row between">
-        <b>
-          {tr("Sales autopilot")} {a.on ? <Pill k="good">{tr("On")}</Pill> : <Pill>{tr("Off")}</Pill>}
-        </b>
-        {sp && t ? (
-          <button className={"btn sm" + (a.on ? "" : " primary")} onClick={toggle}>
-            {a.on ? tr("Turn off") : tr("Turn on")}
-          </button>
-        ) : (
-          // [#219] only without a salesperson (the hidden attribute lost to .btn's display)
-          !sp && (
-            <button
-              className="btn sm"
-              onClick={() => {
-                sessionStorage.setItem("sf.jobpos", "sales");
-                openDeep("team", { team: "hiring" });
-              }}
-            >
-              {tr("Hire a salesperson")}
-            </button>
-          )
-        )}
-      </div>
-      <span className="mute small">
-        {sp ? (
-          <>
-            {tr("{{v0}} (your {{v1}}salesperson) can take client work for", {
-              v0: sp.name.split(" ")[0],
-              v1: sp.level >= 4 ? "senior " : "",
-            })}{" "}
-            {t ? <b>{teamLabel(t)}</b> : tr("your client team")}{" "}
-            {tr(
-              "without asking you: only jobs the team qualifies for, paying at least your minimum, that it can finish on time without delaying the work it already has. The best paid per day first, at most one a day. Before signing, {{v0}} negotiates what you tick below: deadlines up to 50% too short are worth a try if they may ask for more time.",
-              { v0: sp.name.split(" ")[0] },
-            )}
-          </>
-        ) : (
-          tr(
-            "A salesperson can take client work for you automatically, by rules you set: minimum day rate, how many jobs at once, never late. Hire one to turn it on.",
-          )
-        )}
-      </span>
-      {sp && !t && (
-        <span className="small warn">
-          {tr("No team is responsible for client work. Set one on Team → Teams (Responsible for: Client work).")}
-        </span>
-      )}
-      {sp && t && (
-        <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
-          <label className="row" style={{ gap: 6 }}>
-            <span className="mute">{tr("At least")}</span>
-            <input
-              type="number"
-              min={0}
-              step={10}
-              value={a.minDay}
-              style={{ width: 80 }}
-              onChange={(e) => set({ minDay: Math.max(0, +e.target.value || 0) })}
-            />
-            <span className="mute">{tr("a person-day")}</span>
-          </label>
-          <label className="row" style={{ gap: 6 }}>
-            <span className="mute">{tr("Up to")}</span>
-            <select value={a.maxJobs} onChange={(e) => set({ maxJobs: +e.target.value })} style={{ width: "auto" }}>
-              <option value={0}>{tr("Auto: 1 per 3 people")}</option>
-              {[1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span className="mute">
-              {tr("jobs at once per client team{{v0}}", {
-                v0:
-                  a.maxJobs === 0
-                    ? tr(" (now {{v0}})", {
-                        v0: clientTeams(s)
-                          .map((x) => `${tx(x.name)} ${jobLimit(s, x)}`)
-                          .join(", "),
-                      })
-                    : clientTeams(s).length > 1
-                      ? tr(" ({{length}} teams)", { length: clientTeams(s).length })
-                      : "",
-              })}
-            </span>
-          </label>
-          <span className="dim">{tr("Market day rate ≈ {{v0}}", { v0: fmt$(Math.round(dayRate(year(s)) * priceLevel(s))) })}</span>
-        </div>
-      )}
-      {sp && t && (
-        <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
-          <span className="mute">{tr("{{v0}} may negotiate:", { v0: sp.name.split(" ")[0] })}</span>
-          {(
-            [
-              ["price", tr("a higher price"), tr("Only where they think there's room; a small risk the client walks away")],
-              ["time", tr("more time"), tr("When your team's estimate is tight against the deadline")],
-              ["pay", tr("a deposit and faster payment"), tr("When the client is the kind who agrees")],
-            ] as const
-          ).map(([k, l, tip]) => (
-            <label key={k} className="row" style={{ gap: 4 }} title={tip}>
-              <input type="checkbox" checked={a.neg?.[k] !== false} onChange={(e) => set({ neg: { ...a.neg, [k]: e.target.checked } })} />
-              {l}
-            </label>
-          ))}
-        </div>
-      )}
-      {sp && t && a.on && (
-        <span className="dim tiny">
-          {pick.o
-            ? tr("Next pick: {{client}}, {{title}} ({{v2}} a day).", {
-                client: pick.o.client,
-                title: pick.o.title,
-                v2: fmt$(Math.round(gigPayFor(s, pick.o) / pick.o.d)),
-              })
-            : pick.why}
-        </span>
-      )}
     </div>
   );
 }
@@ -1159,7 +1020,6 @@ export function Work({ s }: Props) {
         set={setTab}
       />
       {tab === "offers" && s.company && <ClientPolicyCard s={s} />}
-      {tab === "offers" && s.company && <AutoPilot s={s} />}
       {tab === "offers" && (
         <div className="row small" style={{ gap: 8, margin: "0 0 10px" }}>
           <span className="mute">{tr("New client work gets")}</span>
