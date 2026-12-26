@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.9](https://github.com/gbergara/stackforge/compare/v0.114.8...v0.114.9) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** add optional Rust/WASM workforce scan pilot (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([58154c1](https://github.com/gbergara/stackforge/commit/58154c1bc04f447f5631e4d5efb1b7767ba99da5))
+
 ## [0.114.8](https://github.com/gbergara/stackforge/compare/v0.114.7...v0.114.8) (2026-12-26)
 
 ### 🐛 Fixes
