@@ -711,8 +711,12 @@ export function proposals(s: GameState): Okr[] {
         const top = [...live].sort((a, b) => b.users - a.users)[0];
         if (top && top.rating < 5 && (!buggy || buggy.bugs <= 8))
           add(x, {
-            title: tr("Lift the main product's rating by 0.2"),
-            why: tr("Ship the most-voted features; quality wins users."),
+            title: tr("Lift {{name}}'s rating from {{v0}} to {{v1}}", {
+              name: top.name,
+              v0: top.rating.toFixed(1),
+              v1: Math.min(5, top.rating + 0.2).toFixed(1),
+            }),
+            why: tr("Ship {{name}}'s most-voted features; quality wins users.", { name: top.name }),
             kind: "rating",
             pid: top.id,
             base: top.rating,
@@ -2106,14 +2110,18 @@ export function planFor(s: GameState, o: Okr): Step[] {
       });
       break;
     }
-    case "pms":
+    case "pms": {
+      const main = [...s.products].sort((a, b) => (b.stage === "live" ? 1 : 0) - (a.stage === "live" ? 1 : 0) || b.users - a.users)[0];
       add({
         l: tr("Hire a product manager"),
-        why: tr("Put them on the team that builds your main product: they test its backlog."),
+        why: main
+          ? tr("Put them on the team that builds {{name}}: they test its backlog.", { name: main.name })
+          : tr("Put them on a team building a product: they test its backlog."),
         key: "job:pm:0",
         act: job("pm"),
       });
       break;
+    }
     case "security":
       add({
         l: tr("Hire a security engineer"),
