@@ -568,17 +568,10 @@ export function Finance(props: Props) {
 }
 function FinanceBody({ s, go }: Props) {
   type FinanceTab = "fc" | "pnl" | "tx" | "bal" | "bud" | "inv" | "pay" | "eq" | "loans" | "mkt";
-  type PrimaryTab = "fc" | "books" | "inv" | "pay" | "funding";
-  const BOOKS: FinanceTab[] = ["pnl", "tx", "bud", "bal"];
-  const FUNDING: FinanceTab[] = ["eq", "loans", "mkt"];
-  const [tab, setTab] = useDeepTab<FinanceTab>("finance", "fc");
-  const primary: PrimaryTab = BOOKS.includes(tab) ? "books" : FUNDING.includes(tab) ? "funding" : (tab as PrimaryTab);
-  const pickPrimary = (v: PrimaryTab) => {
-    if (v === primary) return;
-    if (v === "books") setTab(BOOKS.includes(tab) ? tab : "pnl");
-    else if (v === "funding") setTab(FUNDING.includes(tab) ? tab : "eq");
-    else setTab(v);
-  };
+  const FIN_TABS: FinanceTab[] = ["fc", "pnl", "tx", "bud", "bal", "inv", "pay", "eq", "loans", "mkt"];
+  const [rawTab, setTab] = useDeepTab<FinanceTab | "books" | "funding">("finance", "fc");
+  // Old deep links that pointed at the former grouped wrappers still land on a useful view.
+  const tab: FinanceTab = rawTab === "books" ? "pnl" : rawTab === "funding" ? "eq" : FIN_TABS.includes(rawTab) ? rawTab : "fc";
   const [caseId, setCaseId] = useState("");
   const selectedCase = caseId ? (s.suits ?? []).find((x) => x.id === caseId) : undefined;
   const c = credit(s);
@@ -619,44 +612,22 @@ function FinanceBody({ s, go }: Props) {
       <Tabs
         tabs={[
           ["fc", tr("Overview")],
-          ["books", tr("Books")],
+          ["pnl", tr("Ledger")],
+          ["tx", tr("Transactions")],
+          ["bud", tr("Budget")],
+          ["bal", tr("Balance & history")],
           ["inv", tr("Invoices{{v0}}", { v0: s.receivables.length ? ` (${s.receivables.length})` : "" })],
           ["pay", tr("Payroll & taxes")],
-          ["funding", tr("Funding")],
+          ["eq", s.termSheet ? tr("Investors · term sheet!") : tr("Investors")],
+          [
+            "loans",
+            tr("Loans & credit{{v0}}", { v0: s.loanApps.length ? tr(" ({{length}} pending)", { length: s.loanApps.length }) : "" }),
+          ],
+          ["mkt", s.stock ? tr("Markets · {{ticker}}", { ticker: s.stock.ticker }) : tr("Markets")],
         ]}
-        cur={primary}
-        set={pickPrimary}
+        cur={tab}
+        set={(v) => setTab(v)}
       />
-      {primary === "books" && (
-        <div className="subtabs" style={{ marginBottom: 12 }}>
-          <Tabs
-            tabs={[
-              ["pnl", tr("Ledger")],
-              ["tx", tr("Transactions")],
-              ["bud", tr("Budget")],
-              ["bal", tr("Balance & history")],
-            ]}
-            cur={tab}
-            set={(v) => setTab(v as FinanceTab)}
-          />
-        </div>
-      )}
-      {primary === "funding" && (
-        <div className="subtabs" style={{ marginBottom: 12 }}>
-          <Tabs
-            tabs={[
-              ["eq", tr("Investors")],
-              [
-                "loans",
-                tr("Loans & credit{{v0}}", { v0: s.loanApps.length ? tr(" ({{length}} pending)", { length: s.loanApps.length }) : "" }),
-              ],
-              ["mkt", s.stock ? tr("Markets · {{ticker}}", { ticker: s.stock.ticker }) : tr("Markets")],
-            ]}
-            cur={tab}
-            set={(v) => setTab(v as FinanceTab)}
-          />
-        </div>
-      )}
       {tab === "fc" && (
         <div className="stack" style={{ gap: 14 }}>
           <FootprintReview s={s} />

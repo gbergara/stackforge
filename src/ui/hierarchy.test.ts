@@ -44,27 +44,41 @@ beforeEach(() => mem.clear());
 afterEach(() => setLang("en"));
 
 describe("[#254] Finance and Team hierarchy", () => {
-  it("Finance opens on Overview with the forecast before the accountant detail and groups the secondary views", () => {
+  it("Finance opens on Overview with every Books/Funding view directly in the main menu", () => {
     const html = viewFinance();
     expect(html).toContain('aria-selected="true">Overview<');
-    expect(html).toContain('aria-selected="false">Books<');
-    expect(html).toContain('aria-selected="false">Funding<');
+    for (const t of [
+      "Ledger",
+      "Transactions",
+      "Budget",
+      "Balance &amp; history",
+      "Invoices",
+      "Payroll &amp; taxes",
+      "Investors",
+      "Loans &amp; credit",
+      "Markets",
+    ])
+      expect(html, t).toContain(`aria-selected="false">${t}`);
+    expect(html).not.toContain('aria-selected="false">Books<');
+    expect(html).not.toContain('aria-selected="false">Funding<');
     expect(html).toContain("expected result");
     expect(html.indexOf("expected result")).toBeLessThan(html.indexOf("What an accountant would do"));
   });
 
-  it("keeps Finance deep links working inside their primary group", () => {
+  it("keeps Finance deep links working, including old Books/Funding wrapper links", () => {
     mem.set("sf.deep.finance", "eq");
     let html = viewFinance();
-    expect(html).toContain('aria-selected="true">Funding<');
     expect(html).toContain('aria-selected="true">Investors<');
     expect(html).toContain("Next round");
 
     mem.set("sf.deep.finance", "tx");
     html = viewFinance();
-    expect(html).toContain('aria-selected="true">Books<');
     expect(html).toContain('aria-selected="true">Transactions<');
     expect(html).toContain('aria-selected="false">Ledger<');
+
+    mem.set("sf.deep.finance", "books");
+    html = viewFinance();
+    expect(html).toContain('aria-selected="true">Ledger<');
   });
 
   it("Company opens on Leadership, groups secondary tabs under More, and Legal puts lawsuits before team detail", () => {

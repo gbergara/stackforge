@@ -699,10 +699,11 @@ input[type="checkbox"] {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 16px;
-  overflow-x: auto;
+  overflow-x: visible;
 }
 .tabs button {
   flex: 0 0 auto;
