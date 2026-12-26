@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.1](https://github.com/gbergara/stackforge/compare/v0.114.0...v0.114.1) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** index people and cache hot-path scans (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([7f41dc7](https://github.com/gbergara/stackforge/commit/7f41dc7127de19994515df81110edd47b6e8423b))
+
 ## [0.114.0](https://github.com/gbergara/stackforge/compare/v0.113.1...v0.114.0) (2026-12-26)
 
 ### ✨ Features
