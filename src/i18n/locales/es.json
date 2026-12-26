@@ -7304,5 +7304,8 @@
  "The team changed.": "El equipo ha cambiado.",
  "Everyone that team was for has left.": "Todos los que formaban ese equipo se han ido.",
  "The term sheet is gone.": "La hoja de condiciones ya no está.",
- "The office is gone.": "La oficina ya no existe."
+ "The office is gone.": "La oficina ya no existe.",
+ "{{unread}} unread · {{pend}} waiting for your decision · {{alerts}} alerts": "{{unread}} sin leer · {{pend}} esperando tu decisión · {{alerts}} alertas",
+ "Mail, decisions, important news and money/people alerts in one place.": "Correo, decisiones, noticias importantes y alertas de dinero y personas en un solo lugar.",
+ "No notifications yet": "Aún no hay notificaciones"
 }

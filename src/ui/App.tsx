@@ -56,7 +56,6 @@ import { Industries } from "./screens/Industries";
 import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
-import { Inbox, Attention } from "./screens/Inbox";
 import { t, useLang, setLang, LANGS, lang } from "../i18n";
 
 /** [M133] Language: a flag for each, in the sidebar and the game menu. */
@@ -904,10 +903,9 @@ export function App() {
   const [route, go] = useRoute();
   const [pal, setPal] = useState(false),
     [menu, setMenu] = useState(false),
-    [rep, setRep] = useState(false),
-    [drawer, setDrawer] = useState(false);
+    [rep, setRep] = useState(false);
+
   const ins = insights(s);
-  const open = s.feed.filter((f) => f.choices && !f.done).length;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (document.querySelector("dialog[open]")) return;
@@ -934,7 +932,7 @@ export function App() {
     team: s.inbound.length + s.jobs.reduce((a, j) => a + j.apps.length, 0),
   };
   const body = {
-    mail: <Mail s={s} />,
+    mail: <Mail s={s} go={go} />,
     overview: <Overview s={s} go={go} />,
     work: <Work s={s} go={go} />,
     products: <Products s={s} go={go} />,
@@ -965,7 +963,7 @@ export function App() {
         s={s}
         openPal={() => setPal(true)}
         openRep={() => setRep(true)}
-        openInbox={() => setDrawer((x) => !x)}
+        openInbox={() => go("mail")}
         openMenu={() => setMenu(true)}
         inboxN={unseen(s, ins).filter((i) => i.level !== "tip").length}
       />
@@ -994,25 +992,6 @@ export function App() {
           </a>
         </footer>
       </main>
-      {drawer && (
-        <aside className="drawer" aria-label={tr("Inbox")}>
-          <div className="row between">
-            <span className="eyebrow">{t("Inbox & alerts")}</span>
-            <button className="btn sm ghost" onClick={() => setDrawer(false)}>
-              {t("Close")}
-            </button>
-          </div>
-          <Attention
-            s={s}
-            go={(x) => {
-              setDrawer(false);
-              go(x);
-            }}
-            items={ins}
-          />
-          <Inbox s={s} open={open} />
-        </aside>
-      )}
 
       <nav className="mobilebar" aria-label={t("Screens")}>
         {SCREENS.filter(([k]) => k !== "engine").map(([k, l]) => (

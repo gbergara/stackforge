@@ -7,17 +7,22 @@ import { useState } from "react";
 import { shortDate, year, type GameState } from "../../engine";
 import { MAIL_CATS, mailCat, type MailCat } from "../../engine/core";
 import { dispatch } from "../store";
+import { Attention } from "./Inbox";
+import { insights } from "../../engine/insights";
 
 /** Important messages as email: decisions, money, people. Kept after the news feed moves on. */
-export function Mail({ s }: { s: GameState }) {
+export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
   const [f, setF] = useState<"all" | "unread" | "decide">("all"),
     [sel, setSel] = useState("");
   // [M120] folders: one category at a time, combined with All / Unread / To decide
   const [cat, setCat] = useState<MailCat | "">("");
   const all = s.feed
-    .filter((x) => x.mail || x.choices?.length)
+    .filter((x) => !x.quiet)
     .map(displayFeed)
     .map((x) => (x.done && !x.read ? { ...x, read: true } : x));
+  const quiet = s.feed.filter((x) => x.quiet && s.day - x.day < 7).map(displayFeed);
+  const alerts = insights(s);
+  const goTo = go ?? ((x: string) => (typeof location !== "undefined" ? (location.hash = x) : undefined));
   const decide = (x: (typeof all)[number]) => !!x.choices?.length && !x.done;
   const byF = all.filter((x) => f === "all" || (f === "unread" ? !x.read : decide(x)));
   const list = byF.filter((x) => !cat || mailCat(x) === cat);
@@ -37,8 +42,17 @@ export function Mail({ s }: { s: GameState }) {
     <>
       <div className="head slim">
         <div>
-          <div className="eyebrow">{tr("{{unread}} unread · {{pend}} waiting for your decision", { unread, pend })}</div>
-          <h1>{tr("Mail")}</h1>
+          <div className="eyebrow">
+            {tr("{{unread}} unread · {{pend}} waiting for your decision · {{alerts}} alerts", {
+              unread,
+              pend,
+              alerts: alerts.length,
+            })}
+          </div>
+          <h1>{tr("Inbox")}</h1>
+          <p className="small mute" style={{ margin: 0 }}>
+            {tr("Mail, decisions, important news and money/people alerts in one place.")}
+          </p>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <div className="seg" role="group" aria-label={tr("Filter")}>
@@ -69,7 +83,7 @@ export function Mail({ s }: { s: GameState }) {
       </div>
       {!all.length ? (
         <div className="empty">
-          <b>{tr("No mail yet")}</b>
+          <b>{tr("No notifications yet")}</b>
           {tr(
             "Decisions, money matters and news about your people arrive here: the pay review, budgets, resignations, offers, the bank and the tax office.",
           )}
@@ -77,6 +91,21 @@ export function Mail({ s }: { s: GameState }) {
       ) : (
         <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
           <div className="stack" style={{ gap: 8 }}>
+            <div className="card stack" style={{ gap: 6, padding: 10 }}>
+              <Attention s={s} go={goTo} items={alerts} />
+            </div>
+            {quiet.length > 0 && (
+              <details className="card small">
+                <summary>{tr("{{n}} routine updates this week", { n: quiet.length })}</summary>
+                <ul className="stack" style={{ gap: 2, margin: "6px 0 0", paddingLeft: 18 }}>
+                  {quiet.map((f) => (
+                    <li key={f.id}>
+                      <span className="dim">{shortDate(s, f.day)}</span> {tx(f.title)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label={tr("Category")}>
               <button className={"btn sm" + (!cat ? " primary" : " ghost")} onClick={() => setCat("")}>
                 {tr("Everything ({{length}})", { length: byF.length })}

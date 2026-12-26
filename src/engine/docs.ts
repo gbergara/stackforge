@@ -1137,6 +1137,16 @@ export const DOCS: Doc[] = [
     links: [],
   },
   {
+    id: "notification_center",
+    grp: "Company",
+    name: "Unified notification center (Inbox)",
+    drives: "Mail / Inbox sidebar screen and header Inbox bell; decisions, alerts, mail and news",
+    f: "[#259] one Inbox screen merges the former Mail archive and the header Inbox/alerts drawer: all non-routine feed items (mail, decisions, important news) are listed with folders People/Money/Clients/Products/Leadership/Market/Offices/Company, filters All/Unread/To decide, mark-read/mark-category-read and full message detail; the header bell opens this screen instead of a separate drawer. Insights from the existing alert rules (cash, runway, pay, equipment, etc.) appear once in Needs attention with Open/Dismiss; quiet routine news from the last week stays grouped separately; read/unread, decision answers/expiry, WhoLinks/GoLink and readMail/resolve actions are unchanged and old saves keep their feed flags.",
+    ref: "Existing insight/alert model and mailCat rules; notification center follows the field/decision-queue pattern described in issue #259.",
+    p: [],
+    links: [],
+  },
+  {
     id: "combobox",
     grp: "Team",
     name: "Searchable grouped dropdowns (teams, people, roles)",
