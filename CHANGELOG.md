@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.122.0](https://github.com/gbergara/stackforge/compare/v0.121.1...v0.122.0) (2026-12-26)
+
+### ✨ Features
+
+* **worker:** wire experimental worker dashboard with projections and checkpoints (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([81a208c](https://github.com/gbergara/stackforge/commit/81a208cdfb9fc8ecf7159af7494a1a549e04d5b9))
+
 ## [0.121.1](https://github.com/gbergara/stackforge/compare/v0.121.0...v0.121.1) (2026-12-26)
 
 ### 🐛 Fixes
