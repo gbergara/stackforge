@@ -395,7 +395,8 @@ export function deptScores(s: GameState): Map<string, { pct: number; peers: numb
       n = ps.length - 1;
     ps.forEach((p, i) => {
       const m = (S1 - xs[i]) / n,
-        sd = Math.sqrt(Math.max(0, (S2 - xs[i] ** 2) / n - m * m)) || m * 0.2 || 1;
+        raw = Math.sqrt(Math.max(0, (S2 - xs[i] ** 2) / n - m * m)),
+        sd = Math.max(raw, m * 0.25) || 1;
       out.set(p.id, { pct: phi((xs[i] - m) / sd), peers: n });
     });
   }

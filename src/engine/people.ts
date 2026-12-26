@@ -595,15 +595,37 @@ export const outputRate = (p: Person) =>
     .filter(([k]) => !COUNTERS.has(k))
     .reduce((a, [, v]) => a + v, 0) / Math.max(20, p.workDays);
 export const phi = (z: number) => 1 / (1 + Math.exp(-1.702 * z)); // logistic approximation of the normal CDF (Bowling et al. 2009)
-/** [M37] Calibration: z-score of output per day against peers in the same discipline. */
-export function perfOf(s: GameState, p: Person): { pct: number; peers: number } | null {
+/** [M37] Calibration: z-score of output per day against peers in the same discipline. The peer spread is
+ * regularised to at least 25% of their mean so tiny or near-identical peer groups don't turn ordinary differences
+ * into 0th/100th percentiles. */
+export function perfOf(s: GameState, p: Person): { pct: number; peers: number; mean: number; rate: number } | null {
   const d = roleOf(p.role).d;
   const peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
   if (peers.length < 2 || p.workDays < 20) return null;
   const xs = peers.map(outputRate),
-    m = xs.reduce((a, b) => a + b, 0) / xs.length;
-  const sd = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length) || m * 0.2 || 1;
-  return { pct: phi((outputRate(p) - m) / sd), peers: peers.length };
+    m = xs.reduce((a, b) => a + b, 0) / xs.length,
+    raw = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length),
+    sd = Math.max(raw, m * 0.25) || 1,
+    rate = outputRate(p);
+  return { pct: phi((rate - m) / sd), peers: peers.length, mean: m, rate };
+}
+/** Expected output factor from a person's craft skill in the same form as the work model (0.3 + skill ÷ 100), so
+ * probation can compare a junior with senior peers on their own scale. */
+export const productivityScale = (p: Person) => 0.3 + craft(p).v / 100;
+/** [M120] Probation calibration: output per day against peers in the same discipline, divided by each person's
+ * expected skill factor (a junior is not failed for producing less than a senior). Peer spread is regularised to at
+ * least 25% of the mean so tiny or near-identical peer groups never yield 0th/100th percentiles. */
+export function probationPerf(s: GameState, p: Person): { pct: number; peers: number; mean: number; rate: number } | null {
+  const d = roleOf(p.role).d;
+  const peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
+  if (peers.length < 2 || p.workDays < 20) return null;
+  const adjusted = (x: Person) => outputRate(x) / productivityScale(x),
+    xs = peers.map(adjusted),
+    m = xs.reduce((a, b) => a + b, 0) / xs.length,
+    raw = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length),
+    sd = Math.max(raw, m * 0.25) || 1,
+    rate = adjusted(p);
+  return { pct: phi((rate - m) / sd), peers: peers.length, mean: m, rate };
 }
 /** The case a person makes for their promotion, from their actual work. */
 export function promoCase(s: GameState, p: Person): string {

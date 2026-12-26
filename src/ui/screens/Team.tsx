@@ -68,7 +68,7 @@ import {
   workCc,
 } from "../../engine/hiring";
 import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, promoRounds } from "../../engine/people";
-import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead, teamForRole, dutyOfRole } from "../../engine/leadership";
+import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead, teamForRole } from "../../engine/leadership";
 import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
@@ -1184,25 +1184,26 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     from: string;
     mgr: boolean;
     office: string;
-  }>({
-    office:
-      (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : defaultHireOffice(s, pre?.remote ?? "hybrid")) ||
-      s.hq ||
-      "",
-    mgr: pre?.mgr ?? false,
-    role: pre?.role ?? "backend",
-    lvl: pre?.lvl ?? 1,
-    sal: jobMarket(s, { lvl: pre?.lvl ?? 1, remote: pre?.remote ?? "hybrid", role: pre?.role ?? "backend" }),
-    remote: pre?.remote ?? "hybrid",
-    lang: pre?.lang ?? "",
-    chan: deptCap(s, "people").cap ? "inhouse" : "board",
-    from: "",
+  }>(() => {
+    const role = pre?.role ?? "backend",
+      lvl = pre?.lvl ?? 1,
+      remote = pre?.remote ?? "hybrid",
+      office = (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : defaultHireOffice(s, remote)) || s.hq || "";
+    // the offer follows the office the hire lands in: a full HQ must not price a Kyiv desk at Barcelona pay
+    return {
+      office,
+      mgr: pre?.mgr ?? false,
+      role,
+      lvl,
+      sal: jobMarket(s, { lvl, remote, role, office: office || undefined }),
+      remote,
+      lang: pre?.lang ?? "",
+      chan: deptCap(s, "people").cap ? "inhouse" : "board",
+      from: "",
+    };
   });
   const [pickedTeam, setPickedTeam] = useState(() => s.teams.find((t) => t.id === pre?.team)?.id);
-  const duty = dutyOfRole(f.role);
-  const team =
-    pickedTeam ??
-    (duty === "security" || duty === "sre" || duty === "legal" || duty === "product" ? teamForRole(s, f.role) : (s.teams[0]?.id ?? ""));
+  const team = pickedTeam ?? teamForRole(s, f.role);
   // [M119] keep the chosen office one with room for this way of working
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the way of working or the office changes (the state object is changed in place)
   useEffect(() => {
@@ -1798,11 +1799,11 @@ function RecruitingCapacity({ s, onHire }: { s: GameState; onHire: () => void })
 function Hiring({ s }: { s: GameState }) {
   const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
-  const [team, setTeam] = useState(s.teams[0]?.id ?? "");
+  const [team, setTeam] = useState("");
   // [M120] the inbox of applications folds away (remembered between visits)
   const [inOpen, setInOpen] = useState(() => localStorage.getItem("sf.inboundOpen") !== "0");
   const openRecruiter = () => {
-    const peopleTeam = s.teams.find((t) => t.duties?.includes("people"))?.id ?? s.teams[0]?.id;
+    const peopleTeam = teamForRole(s, "recruiter") || s.teams[0]?.id;
     sessionStorage.setItem("sf.jobpos", JSON.stringify({ role: "recruiter", lvl: 1, team: peopleTeam }));
     setForm(false);
     setTimeout(() => setForm(true));
@@ -1924,14 +1925,23 @@ function Hiring({ s }: { s: GameState }) {
                     label={a.intern ? tr("Offer internship") : tr("Make offer")}
                     negotiate
                     role={a.role}
-                    onOffer={(sal, mode) => dispatch({ t: "hireInbound", id: a.id, team, salary: sal, mode })}
+                    onOffer={(sal, mode) =>
+                      dispatch({ t: "hireInbound", id: a.id, team: team || teamForRole(s, a.role), salary: sal, mode })
+                    }
                   />
                 )}
               </div>
             ))}
             <div className="row small">
               <span className="mute">{tr("New people join")}</span>
-              <TeamPicker s={s} label={tr("New people join")} value={team} onChange={setTeam} allowNone={false} style={{ width: 220 }} />
+              <TeamPicker
+                s={s}
+                label={tr("New people join")}
+                value={team || (s.inbound[0] ? teamForRole(s, s.inbound[0].role) : "")}
+                onChange={setTeam}
+                allowNone={false}
+                style={{ width: 220 }}
+              />
             </div>
           </div>
         ) : (

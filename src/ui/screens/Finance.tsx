@@ -240,7 +240,7 @@ export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
 
 const sg = (n: number) => (Math.round(n) === 0 ? "±" : n > 0 ? "+" : "−") + fmt$(Math.abs(Math.round(n))).replace("−", "");
 
-function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
+function Forecast({ s }: { s: GameState }) {
   const tier = financeTier(s),
     me = monthEnd(s),
     pj = projection(s),
@@ -380,7 +380,13 @@ function Forecast({ s, go }: { s: GameState; go: Props["go"] }) {
             {tr(
               "An accountant adds the likely range (80% band), expected client work, a month-by-month table, invoice chasing and advice.",
             )}{" "}
-            <button className="btn sm" onClick={() => go("team")}>
+            <button
+              className="btn sm"
+              onClick={() => {
+                sessionStorage.setItem("sf.jobpos", "accountant");
+                openDeep("team", { team: "hiring" });
+              }}
+            >
               {tr("Hire an accountant")}
             </button>
           </div>
@@ -632,7 +638,7 @@ function FinanceBody({ s, go }: Props) {
         <div className="stack" style={{ gap: 14 }}>
           <FootprintReview s={s} />
           <CollectionsOverviewCard s={s} openInvoices={() => setTab("inv")} />
-          <Forecast s={s} go={go} />
+          <Forecast s={s} />
           <RelocReview s={s} />
           {s.company && <BackOfficeCard s={s} d="finance" />}
         </div>

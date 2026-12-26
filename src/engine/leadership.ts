@@ -21,7 +21,18 @@ import { LV, marketPay, roleOf } from "./data/people";
 import { ticketRate } from "./products";
 import { hireBlock, postJob, jobMarket } from "./hiring";
 import { localMarket } from "./people";
-import { leadShare, titleOf, perfOf, promote, refusePromo, nextTitle, retain, depart, eligible as eligibleFor } from "./people";
+import {
+  leadShare,
+  titleOf,
+  perfOf,
+  probationPerf,
+  promote,
+  refusePromo,
+  nextTitle,
+  retain,
+  depart,
+  eligible as eligibleFor,
+} from "./people";
 import { burn, mrr } from "./ledger";
 import { answerVacation } from "./vacation";
 import { rng } from "./core";
@@ -283,6 +294,7 @@ export function delegatedAsks(s: GameState): string[] {
   return out;
 }
 export function leadershipTick(s: GameState) {
+  rehomeJobs(s);
   if (s.day % 7 === 3) {
     closeCoveredAsks(s);
     delegatedAsks(s);
@@ -625,7 +637,7 @@ export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) =>
 export function probationStats(s: GameState, p: Person): Omit<ProbationReview, "by" | "why"> {
   const sum = (x: Person) => Object.values(x.rec ?? {}).reduce((a: number, v) => a + (typeof v === "number" ? v : 0), 0);
   const peers = s.people.filter((x) => x !== p && x.role === p.role && !x.founder),
-    pf = perfOf(s, p);
+    pf = probationPerf(s, p);
   const roleWork = peers.length
     ? (peers.reduce((a, x) => a + sum(x) / Math.max(1, x.workDays), 0) / peers.length) * Math.max(1, p.workDays)
     : undefined;
@@ -662,7 +674,7 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
   if (!s.delegate.probation || p.founder) return false;
   const m = deptDecider(s, p);
   if (!m || m === p) return false;
-  const pf = perfOf(s, p),
+  const pf = probationPerf(s, p),
     f = m.name.split(" ")[0],
     n = p.name.split(" ")[0],
     st = probationStats(s, p);
@@ -671,10 +683,12 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
   // did nothing: hardly showed up, or recorded no work while colleagues in the same role do (roles that log no output are never judged on it)
   const idle =
     p.workDays < (0.25 * (s.day - p.hired) * 5) / 7 || (sum(p) <= 0 && s.people.some((x) => x !== p && x.role === p.role && sum(x) > 0));
+  // probation compares output only when the gap is material (at least 30% below peers), as well as a low percentile
+  const lowOutput = !!pf && pf.rate < pf.mean * 0.7 && pf.pct + judgment(s, m) < 0.1;
   const why = idle
     ? "did next to no work in probation"
-    : pf && pf.pct + judgment(s, m) < 0.1
-      ? `output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department`
+    : lowOutput
+      ? `output at the ${Math.round(pf!.pct * 100)}th percentile of ${pf!.peers + 1} in their department`
       : pf && pay > 1.3 && pf.pct < 0.2
         ? `paid ${Math.round((pay - 1) * 100)}% over market with output in the bottom fifth`
         : "";
@@ -877,6 +891,7 @@ export function rehomeJobs(s: GameState): number {
     const to = s.teams.find((x) => x.id === teamForRole(s, j.role, pid));
     if (to && to.id !== j.team && to.duties?.includes(duty)) {
       j.team = to.id;
+      j.brief = undefined;
       n++;
     }
   }
