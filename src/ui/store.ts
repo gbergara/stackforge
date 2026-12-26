@@ -180,11 +180,22 @@ export function slotInfo(key: string): Meta | null {
 }
 let warned = "",
   saveSeq = 0,
-  forceSeq = 0;
+  forceSeq = 0,
+  autoEpoch = 0;
 const saveSeqByKey = new Map<string, number>(),
   saveSeqByGame = new Map<string, number>(),
-  pendingForce = new Map<string, number>();
+  pendingForce = new Map<string, number>(),
+  dbQueues = new Map<string, Promise<void>>();
 const forceGame = (gameId: string) => pendingForce.set(gameId, ++forceSeq);
+/** [#322] One ordered DB writer per game: a queued snapshot checks rollback permission only when its turn starts. */
+function enqueueDb(gameId: string, job: () => Promise<void>): void {
+  const prev = dbQueues.get(gameId) ?? Promise.resolve();
+  const next = prev.then(job, job).catch(() => {});
+  dbQueues.set(gameId, next);
+  void next.finally(() => {
+    if (dbQueues.get(gameId) === next) dbQueues.delete(gameId);
+  });
+}
 const warn = (t: string) => {
   if (warned !== t) {
     warned = t;
@@ -252,8 +263,8 @@ export function save(key = SAVE): boolean {
   const meta = metaOf(S),
     data = serialize(S),
     seq = ++saveSeq,
-    forceToken = pendingForce.get(meta.gameId),
-    force = forceToken !== undefined;
+    autoGen = autoEpoch,
+    forceToken = pendingForce.get(meta.gameId);
   saveSeqByKey.set(key, seq);
   saveSeqByGame.set(meta.gameId, seq);
   if (landingFor === null)
@@ -266,14 +277,22 @@ export function save(key = SAVE): boolean {
       `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
     );
   const switched = () => key === AUTO && S.gameId !== meta.gameId,
-    staleLocal = () => saveSeqByKey.get(key) !== seq || switched(),
-    staleDb = () => saveSeqByGame.get(meta.gameId) !== seq || switched();
+    // Explicit load/rollback invalidates older autosaves, while an independently requested manual save still lands.
+    rolledBack = () => key === AUTO && autoEpoch !== autoGen,
+    staleLocal = () => saveSeqByKey.get(key) !== seq || switched() || rolledBack(),
+    staleDb = () => saveSeqByGame.get(meta.gameId) !== seq || switched() || rolledBack();
   const inDb = (n: number, v: string) => {
     if (staleDb()) return;
-    void dbPut({ ...meta, at: Date.now(), data: v }, force).then((ok) => {
-      // Only clear the rollback request this snapshot carried; a newer load/import may have replaced it.
-      if (ok && forceToken !== undefined && pendingForce.get(meta.gameId) === forceToken) pendingForce.delete(meta.gameId);
-      if (!ok) tooBig(n);
+    enqueueDb(meta.gameId, async () => {
+      // Once queued, an older snapshot still commits before newer work so a rollback token is consumed in order;
+      // only an explicit load/rollback or switching away from the autosaved game cancels it.
+      if (switched() || rolledBack()) return;
+      // Check rollback permission when this queued write starts, after any earlier commit consumed its token.
+      const canForce = forceToken !== undefined && pendingForce.get(meta.gameId) === forceToken;
+      const ok = await dbPut({ ...meta, at: Date.now(), data: v }, canForce);
+      if (ok) {
+        if (canForce && pendingForce.get(meta.gameId) === forceToken) pendingForce.delete(meta.gameId);
+      } else if (!switched() && !rolledBack()) tooBig(n);
     }); // localStorage full: the database copy is the safety net
   };
   if (data.length <= RAW_MAX || typeof CompressionStream === "undefined") {
@@ -322,6 +341,7 @@ async function read(key: string): Promise<GameState | null> {
 export async function loadSlot(key: string): Promise<boolean> {
   const g = await read(key);
   if (!g) return false;
+  autoEpoch++;
   S = g;
   forceGame(g.gameId);
   setMeta(key, { ...metaOf(g), at: Date.now() });
@@ -366,6 +386,7 @@ export async function loadDb(id: string): Promise<boolean> {
     return false;
   }
   setAside(AUTO);
+  autoEpoch++;
   S = g;
   forceGame(g.gameId);
   save(AUTO);
@@ -579,6 +600,7 @@ export async function saveToFile(): Promise<void> {
 export async function importText(text: string): Promise<boolean> {
   try {
     const t = text.trim();
+    autoEpoch++;
     S = deserialize(t.startsWith(GZ) ? await gunzip(t) : t);
     forceGame(S.gameId);
     save(AUTO);
@@ -596,12 +618,14 @@ export async function loadLatest() {
     toast("No saved game in this browser yet.");
     return;
   }
+  autoEpoch++;
   S = g;
   toast(`Loaded your game: ${g.company?.name ?? "freelancer"}, day ${g.day}.`);
   emit();
 }
 export function startNew(city?: string, name?: string) {
   setAside(AUTO);
+  autoEpoch++;
   S = newGame(undefined, city, name);
   forceGame(S.gameId);
   save(AUTO);
@@ -613,6 +637,7 @@ export function exportSave() {
 }
 export function importSave(json: string): boolean {
   try {
+    autoEpoch++;
     S = deserialize(json.trim());
     forceGame(S.gameId);
     save(AUTO);
