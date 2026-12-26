@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.108.1](https://github.com/gbergara/stackforge/compare/v0.108.0...v0.108.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **people:** delegate holidays for teamless C-levels ([97f3b4f](https://github.com/gbergara/stackforge/commit/97f3b4fa99dc31e6474667d8b782ce177174178c)), closes [#297](https://github.com/gbergara/stackforge/issues/297)
+
 ## [0.108.0](https://github.com/gbergara/stackforge/compare/v0.107.0...v0.108.0) (2026-12-26)
 
 ### ✨ Features
