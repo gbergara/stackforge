@@ -375,6 +375,36 @@ describe("holidays", () => {
   });
 });
 
+describe("delegated holidays for teamless C-levels (#297)", () => {
+  it("keeps C-levels teamless and routes requests through the teamless Head of People and hired CEO", async () => {
+    const L = await import("./leadership");
+    const s = newGame98(429);
+    company(s);
+    act(s, { t: "newTeam", name: "People" });
+    act(s, { t: "newTeam", name: "Builders" });
+    const ppl = s.teams.find((t) => t.name === "People")!,
+      builders = s.teams.find((t) => t.name === "Builders")!;
+    hire(s, "recruiter", ppl.id, [20, 20, 40, 50]);
+    const head = hire(s, "recruiter", builders.id, [30, 30, 80, 85], { track: "mgr", level: 5, lead: 85 }),
+      cmo = hire(s, "marketer", builders.id, [30, 30, 80, 80], { track: "mgr", level: 5, lead: 80 }),
+      ic = hire(s, "backend", builders.id, [50, 50, 70, 70], { level: 5 }),
+      ceo = hire(s, "ceo", builders.id, [50, 50, 80, 80], { lead: 75 });
+    for (const p of [head, cmo, ceo]) for (const t of s.teams) t.members = t.members.filter((id) => id !== p.id);
+    expect([head, cmo, ceo].some((p) => s.teams.some((t) => t.members.includes(p.id)))).toBe(false);
+    expect(builders.members).toContain(ic.id);
+    s.delegate.vacation = true;
+    expect(L.backOfficeLead(s, "people")?.id).toBe(head.id);
+    expect(L.vacationApprover(s, cmo)?.id).toBe(head.id);
+    expect(L.vacationApprover(s, ic)?.id).toBe(head.id);
+    expect(L.vacationApprover(s, head)?.id).toBe(ceo.id);
+    cmo.vacReq = { from: s.day + 14, days: 5 };
+    expect(L.delegatedVacation(s, cmo)).toBe(true);
+    expect(cmo.vacReq).toBeUndefined();
+    expect(cmo.vac).toBeTruthy();
+    expect(s.feed.some((f) => f.title.includes(`${head.name.split(" ")[0]} approved ${cmo.name.split(" ")[0]}`))).toBe(true);
+  });
+});
+
 describe("finance: forecast, accountant, CFO", () => {
   it("the month-end estimate made mid-month matches the closed month", () => {
     const s = newGame98(51);

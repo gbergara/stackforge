@@ -150,7 +150,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Delegated resignations and outside offers",
     drives: "Who stays when someone hands in their notice or gets a rival's offer, if you delegate it (Team → Teams)",
-    f: "decider: the person's manager, else the People team lead\nworth keeping = 21% of a year's pay × (2 top 20%, 1.2 above median, 0.8 below, 0.3 bottom quarter)\nnotice: promote if eligible and percentile + noise > 0.5; else counter +15% if P(stay)·(worth − 12 × raise) + noise > 0; else accept\noffer: the best of match / meet halfway by P(stay | counter)·(worth − 12 × raise), or let go if not positive\nnoise ~ N(0, (100 − leadership)/250), as for every delegated call",
+    f: "decider: the person's manager, else the People lead\nworth keeping = 21% of a year's pay × (2 top 20%, 1.2 above median, 0.8 below, 0.3 bottom quarter)\nnotice: promote if eligible and percentile + noise > 0.5; else counter +15% if P(stay)·(worth − 12 × raise) + noise > 0; else accept\noffer: the best of match / meet halfway by P(stay | counter)·(worth − 12 × raise), or let go if not positive\nnoise ~ N(0, (100 − leadership)/250), as for every delegated call",
     p: [
       ["replacement", "21% of a year"],
       ["counter", "+15%"],
@@ -660,7 +660,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Holidays: seasonal Poisson requests",
     drives: "When people ask for time off; how rest restores them",
-    f: "λ(t) = 0.0128 × season(month) × (days left ÷ 22) × (2 if fatigue > 60)\nseason: Jan .5 · Jun 1.2 · Jul 2.2 · Aug 3.5 · Dec 2.0\nrequest: 5 or 10 working days, starting 10–35 days later\nrefuse: morale −6 · move two weeks: −2 · back from holiday: +4\nunused > 6 days on 1 January: morale −5\non holiday hours = 0, so fatigue decays with Banister's τ = 7 days",
+    f: "λ(t) = 0.0128 × season(month) × (days left ÷ 22) × (2 if fatigue > 60)\nseason: Jan .5 · Jun 1.2 · Jul 2.2 · Aug 3.5 · Dec 2.0\nrequest: 5 or 10 working days, starting 10–35 days later\nrefuse: morale −6 · move two weeks: −2 · back from holiday: +4\nunused > 6 days on 1 January: morale −5\non holiday hours = 0, so fatigue decays with Banister's τ = 7 days\nwhen delegated: the person's manager, else the People lead (the Head of People even outside a team, else the People team's lead); the People lead's own request goes to the hired CEO",
     p: [["allowance", "22 working days (30 calendar days, Spain)"]],
     ref: "Lewis, P. A. W. & Shedler, G. S. (1979). Simulation of nonhomogeneous Poisson processes by thinning. Naval Research Logistics Quarterly 26(3). Estatuto de los Trabajadores, art. 38.",
   },

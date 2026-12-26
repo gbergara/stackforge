@@ -44,13 +44,15 @@ export interface Need {
 }
 
 /** What a team is missing, judged from the products and contracts it works on. */
-/** The lead of a dedicated back-office team (Finance or People), if there is one. */
+/** The lead of Finance or People: the senior lead in a dedicated team, else the department head even when teamless
+ * (C-levels sit in Leadership, not in teams). */
 export function backOfficeLead(s: GameState, duty: "finance" | "people"): Person | null {
-  const ls = s.teams
+  const inTeams = s.teams
     .filter((t) => t.duties?.includes(duty))
     .flatMap((t) => t.members.map((id) => person(s, id)))
     .filter((p): p is Person => !!p && !p.founder && leadShare(p) > 0 && !p.notice);
-  return ls.sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ?? null;
+  const deptHeads = s.people.filter((p) => !p.founder && !p.notice && leadShare(p) > 0 && p.level >= 4 && roleOf(p.role).d === duty);
+  return [...new Set([...inTeams, ...deptHeads])].sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ?? null;
 }
 export function teamNeeds(s: GameState, t: Team): Need[] {
   const out: Need[] = [];
@@ -439,10 +441,17 @@ export function managerOf(s: GameState, p: Person): Person | null {
 /** [M42] A manager's call is the right call plus noise that shrinks with leadership: σ = (100 − lead)/250. */
 const judgment = (s: GameState, m: Person) => rng(s).gauss(0, (100 - m.lead) / 250);
 
+/** Who decides a holiday request when vacation is delegated: the person's manager, else the People lead (the
+ * Head of People even when teamless); the People lead's own request goes to the hired CEO. */
+export function vacationApprover(s: GameState, p: Person): Person | null {
+  if (!s.delegate.vacation || p.founder) return null;
+  let m = managerOf(s, p) ?? backOfficeLead(s, "people");
+  if (m === p) m = s.people.find((x) => x.role === "ceo" && !x.founder) ?? null;
+  return m && m !== p ? m : null;
+}
 export function delegatedVacation(s: GameState, p: Person): boolean {
-  // anyone without a manager: the People team's lead decides
-  const m = s.delegate.vacation ? (managerOf(s, p) ?? backOfficeLead(s, "people")) : null;
-  if (!m || m === p || !p.vacReq) return false;
+  const m = vacationApprover(s, p);
+  if (!m || !p.vacReq) return false;
   const t = s.teams.find((x) => x.members.includes(p.id));
   const from = p.vacReq.from,
     to = from + Math.ceil((p.vacReq.days * 7) / 5);

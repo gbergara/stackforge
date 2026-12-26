@@ -827,7 +827,7 @@ function Teams({ s }: { s: GameState }) {
                       ? (k as string) === "budget"
                         ? tr("Needs an accountant (or a Finance team with a lead)")
                         : k === "payreview"
-                          ? tr("Needs a People team (a team responsible for People (HR)) with a Team Lead in it")
+                          ? tr("Needs the Head of People or a People team with a Team Lead in it")
                           : undefined
                       : undefined
                   }
@@ -844,7 +844,7 @@ function Teams({ s }: { s: GameState }) {
             </div>
             <p className="mute small" style={{ margin: 0 }}>
               {tr(
-                "Leads decide for their own team; a Manager or Director decides for leads. Better leadership means fewer bad calls. Anyone without a manager still comes to you, unless a People team has a lead: then holidays go to them.",
+                "Leads decide for their own team; a Manager or Director decides for leads. Better leadership means fewer bad calls. Anyone without a manager still comes to you, unless there is a People lead (the Head of People, or a People team with a lead): then holidays go to them, and the People lead's own go to a hired CEO.",
               )}
             </p>
           </div>
