@@ -804,7 +804,14 @@ function Menu({ close }: { close: () => void }) {
       const me = g.people.find((p) => p.founder);
       return me && me.name !== "You" ? me.name : "";
     });
-  const revealExport = (text: string) => setExp(text);
+  const revealExport = (text: string) => {
+    const el = expRef.current;
+    if (el) {
+      el.focus();
+      el.select();
+    }
+    setExp(text);
+  };
   useEffect(() => {
     if (exp == null) return;
     expRef.current?.focus();

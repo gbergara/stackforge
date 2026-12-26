@@ -180,6 +180,7 @@ export function slotInfo(key: string): Meta | null {
 }
 let warned = "",
   saveSeq = 0;
+const saveSeqByKey = new Map<string, number>();
 const warn = (t: string) => {
   if (warned !== t) {
     warned = t;
@@ -201,9 +202,9 @@ function setAside(key: string): boolean {
     return false;
   }
 }
-function put(key: string, v: string): boolean {
+function put(key: string, v: string, meta = metaOf(S)): boolean {
   const cur = slotInfo(key);
-  if (cur && (cur.broken || (cur.gameId && cur.gameId !== S.gameId && (cur.day ?? 0) > S.day))) {
+  if (cur && (cur.broken || (cur.gameId && meta.gameId && cur.gameId !== meta.gameId && (cur.day ?? 0) > meta.day))) {
     if (!setAside(key)) {
       warn(
         `Not saved: the ${key === AUTO ? "autosave" : "saved"} slot holds ${cur.name ?? "another game"} (day ${cur.day ?? "?"}), and there's no room to set it aside. Game menu → Saves in this browser.`,
@@ -213,7 +214,7 @@ function put(key: string, v: string): boolean {
   }
   try {
     localStorage.setItem(key, v);
-    setMeta(key, { ...metaOf(S), at: Date.now() });
+    setMeta(key, { ...meta, at: Date.now() });
     return true;
   } catch {
     return false;
@@ -240,15 +241,22 @@ void dbOk().then((v) => {
 });
 onDbReady(() => {
   dbUp = true;
+  void savedGames().then((rows) => {
+    if (rows.length && !hadSave) {
+      hadSave = true;
+      emit();
+    }
+  });
 });
-const toDb = (v: string) => {
-  const f = dbForce;
-  dbForce = false;
-  return dbPut({ ...metaOf(S), at: Date.now(), data: v }, f);
-};
 export function save(key = SAVE): boolean {
-  const data = serialize(S),
-    seq = ++saveSeq;
+  // [#322] Snapshot the save's metadata and force flag with its bytes. Late compression must never write game A's
+  // bytes under the ID of a game B that became current while gzip was running.
+  const meta = metaOf(S),
+    data = serialize(S),
+    seq = ++saveSeq,
+    force = dbForce;
+  dbForce = false;
+  saveSeqByKey.set(key, seq);
   if (landingFor === null)
     try {
       sessionStorage.setItem("sf.inGame", S.gameId); // [#107] a reload comes back to this game
@@ -258,22 +266,30 @@ export function save(key = SAVE): boolean {
     warn(
       `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
     );
-  const inDb = (n: number, v: string) =>
-    void toDb(v).then((ok) => {
+  const stale = () => saveSeqByKey.get(key) !== seq || (key === AUTO && S.gameId !== meta.gameId);
+  const inDb = (n: number, v: string) => {
+    if (stale()) return;
+    void dbPut({ ...meta, at: Date.now(), data: v }, force).then((ok) => {
       if (!ok) tooBig(n);
     }); // localStorage full: the database copy is the safety net
+  };
   if (data.length <= RAW_MAX || typeof CompressionStream === "undefined") {
-    const ok = put(key, data);
+    if (stale()) return false;
+    const ok = put(key, data, meta);
     inDb(data.length, data);
     return ok || dbUp;
   }
   gzip(data).then(
     (z) => {
-      if (seq !== saveSeq && key === AUTO) return; /* a newer save is on its way */
-      put(key, z);
+      if (stale()) return; /* a newer save or game took over while compressing */
+      put(key, z, meta);
       inDb(z.length, z);
     },
-    () => inDb(data.length, data),
+    () => {
+      if (stale()) return;
+      put(key, data, meta);
+      inDb(data.length, data);
+    },
   );
   return true;
 }

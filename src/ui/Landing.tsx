@@ -3,6 +3,7 @@ import { tr, tx } from "../i18n";
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
 import { importText, startNew, leaveLanding, landingHasSave, savedGames, openSaved, deleteSaved, useGame } from "./store";
+import { onDbReady } from "./idb";
 import { PlacePicker, placeOfCity } from "./place";
 import { cityById, HOME_CITY } from "../engine/data/offices";
 import { START_YEAR } from "../engine/state";
@@ -18,7 +19,19 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
     [del, setDel] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload the list of saves when another game is loaded or started
   useEffect(() => {
-    void savedGames().then(setSaves);
+    let alive = true;
+    const load = () => {
+      void savedGames().then((rows) => {
+        if (alive) setSaves(rows);
+      });
+    };
+    load();
+    // [#322] a blocked IndexedDB upgrade can finish after the title screen appeared: refresh recovered saves in place
+    const off = onDbReady(load);
+    return () => {
+      alive = false;
+      off();
+    };
   }, [g.gameId]);
   const has = landingHasSave(),
     cur = g.company?.name ?? g.people.find((p) => p.founder)?.name ?? t("Freelancer");
