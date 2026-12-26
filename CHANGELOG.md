@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.121.1](https://github.com/gbergara/stackforge/compare/v0.121.0...v0.121.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **subsidiaries:** make the suggested trim clear the thin-margin recommendation (fixes [#334](https://github.com/gbergara/stackforge/issues/334)) ([2f43a7a](https://github.com/gbergara/stackforge/commit/2f43a7a43b43a4c0e7d9a7253345029dc429cea3))
+
 ## [0.121.0](https://github.com/gbergara/stackforge/compare/v0.120.0...v0.121.0) (2026-12-26)
 
 ### ✨ Features
