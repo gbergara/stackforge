@@ -177,15 +177,40 @@ export function teamNeeds(s: GameState, t: Team): Need[] {
       }
     }
   }
-  const onProd = (pid: string, duty: Duty) =>
-    s.teams.filter((o) => covers(o, duty) && o.alloc.some((a) => a.target.kind === "product" && a.target.id === pid));
+  const onProdCache = new Map<string, Team[]>(),
+    hasCache = new Map<string, number>(),
+    mineCache = new Map<string, boolean>();
+  const onProd = (pid: string, duty: Duty) => {
+    const k = `${pid}|${duty}`;
+    let r = onProdCache.get(k);
+    if (!r) {
+      r = s.teams.filter((o) => covers(o, duty) && o.alloc.some((a) => a.target.kind === "product" && a.target.id === pid));
+      onProdCache.set(k, r);
+    }
+    return r;
+  };
   /** [M83] people of a department covering this duty on the product, across every team; and whether this team is the one to ask */
-  const has = (pid: string, duty: Duty, d: string) =>
-    onProd(pid, duty).reduce((n, o) => n + o.members.map((id) => person(s, id)).filter((p) => p && roleOf(p.role).d === d).length, 0);
+  const has = (pid: string, duty: Duty, d: string) => {
+    const k = `${pid}|${duty}|${d}`;
+    let n = hasCache.get(k);
+    if (n == null) {
+      n = onProd(pid, duty).reduce((q, o) => q + o.members.map((id) => person(s, id)).filter((p) => p && roleOf(p.role).d === d).length, 0);
+      hasCache.set(k, n);
+    }
+    return n;
+  };
   const mine = (pid: string, duty: Duty) => {
-    if (!covers(t, duty)) return false;
-    const spec = onProd(pid, duty).filter((o) => o.duties?.includes(duty));
-    return !spec.length || spec.includes(t);
+    const k = `${pid}|${duty}`;
+    let v = mineCache.get(k);
+    if (v == null) {
+      if (!covers(t, duty)) v = false;
+      else {
+        const spec = onProd(pid, duty).filter((o) => o.duties?.includes(duty));
+        v = !spec.length || spec.includes(t);
+      }
+      mineCache.set(k, v);
+    }
+    return v;
   };
   for (const a of t.alloc) {
     if (a.target.kind !== "product") continue;

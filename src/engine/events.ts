@@ -97,10 +97,11 @@ export function eventCost(s: GameState, k: EventKind, team?: string) {
  * 90 days before it (habituation); at most +10 in all. */
 export function eventGlow(s: GameState, p: Person): number {
   let v = 0;
-  // the people who were there (older events: the team as it is now)
-  const mine = (s.events ?? []).filter((e) =>
-    e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false),
-  );
+  const events = s.events ?? [];
+  // [#321] one pass: only attended events can affect this person; expired ones still count for habituation below.
+  const mine: CoEvent[] = [];
+  for (const e of events)
+    if (e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false)) mine.push(e);
   for (const e of mine) {
     const d = defOf(e.k),
       age = s.day - e.day;

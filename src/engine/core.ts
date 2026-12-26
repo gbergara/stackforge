@@ -219,7 +219,21 @@ export const fmtK = (n: number) => {
 export const fmtN = (n: number) =>
   n >= 1e6 ? n1().format(n / 1e6) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : nint().format(Math.round(n));
 
-export const person = (s: GameState, id: string) => s.people.find((p) => p.id === id);
+// [#321] Person lookups are on nearly every hot path. Cache one map per people array until its length changes;
+// the engine mutates the roster by push/pop/filter/reassignment, never by swapping an element in place.
+const peopleCache = new WeakMap<Person[], { len: number; map: Map<string, Person> }>();
+export function peopleById(s: GameState): Map<string, Person> {
+  const arr = s.people;
+  let c = peopleCache.get(arr);
+  if (!c || c.len !== arr.length) {
+    const map = new Map<string, Person>();
+    for (const p of arr) if (!map.has(p.id)) map.set(p.id, p);
+    c = { len: arr.length, map };
+    peopleCache.set(arr, c);
+  }
+  return c.map;
+}
+export const person = (s: GameState, id: string) => peopleById(s).get(id);
 export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
 export const teamOf = (s: GameState, pid: string): Team | undefined => s.teams.find((t) => t.members.includes(pid));
 export const product = (s: GameState, id: string): Product | undefined => s.products.find((p) => p.id === id);

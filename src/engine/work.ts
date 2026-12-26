@@ -18,7 +18,7 @@ import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
 import { migrationTick } from "./migration";
 import { stackOpt, ticketRate, FROZEN_KEEP } from "./products";
 import type { Duty, Activity, Allocation, Contract, GameState, Person, Product, Sk, Task, Team, TaskKind, TargetRef } from "./types";
-import { person, rng, teamOf, year } from "./core";
+import { peopleById, person, rng, teamOf, year } from "./core";
 import { channels, hungarian } from "./models";
 import { roleOf, SIDE } from "./data/people";
 import { TECH } from "./data/tech";
@@ -1107,13 +1107,15 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
     t.assign = undefined;
     return {};
   }
-  const ms = t.members.filter((id) => s.people.some((p) => p.id === id));
+  const byPerson = peopleById(s),
+    ms = t.members.filter((id) => byPerson.has(id));
   // more projects than slots (a team that follows every product, too small for them): everyone juggles all, as before
   if (proj.length > PER_PERSON * ms.length) {
     t.assign = undefined;
     return {};
   }
-  const sig = `${ms.join(",")}|${proj.map((a) => targetKey(a.target)).join(",")}`;
+  // [#321] include shares: a mid-day allocation change can change the optimal split even when targets and members do not.
+  const sig = `${ms.join(",")}|${proj.map((a) => `${targetKey(a.target)}@${a.share}`).join(",")}`;
   if (t.assign && t.assign.sig === sig && s.day - t.assign.day < 7) return t.assign.map;
   const old = t.assign?.map ?? {};
   // capacities: 2 slots per person, split over projects by share (largest remainder), each at least 1

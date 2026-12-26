@@ -78,7 +78,10 @@ export const ROLES: Role[] = [
 ];
 /** [#131] the jobs that exist in a year */
 export const rolesIn = <T extends { from?: number }>(rs: T[], y: number) => rs.filter((r) => !r.from || y >= r.from);
-export const roleOf = (id: RoleId) => ROLES.find((r) => r.id === id)!;
+export const roleOf = (
+  (m: Map<RoleId, Role>) => (id: RoleId) =>
+    m.get(id)!
+)(new Map(ROLES.map((r) => [r.id, r])));
 
 /** Skill weights of each task kind over [code, design, ops, sales]. */
 export const TASK_W: Record<TaskKind, [number, number, number, number]> = {

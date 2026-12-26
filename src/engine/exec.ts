@@ -1622,14 +1622,31 @@ export function clevelsOutOfTeams(s: GameState): number {
 const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
 /** [M116] Functional leadership: a C-level over a discipline lifts its people's output by up to +4% (their leadership
  * skill), the same management-practices evidence as the CEO's (Bloom & Van Reenen 2007). */
-const fnCache = new WeakMap<GameState, [string, Record<string, number>]>();
+type DeptCache = { key: string; map: Record<string, number> };
+const fnCache = new WeakMap<GameState, DeptCache>();
+/** [#321] A small stable signature of only the inputs deptBoost reads: the founder, C-levels (not the whole roster)
+ * and the founder's own seat. Mutating a person's lead/role/track/level, changing the founder or the seat changes it. */
+function deptKey(s: GameState): string {
+  let key = `${s.meSeat === undefined ? "exec" : s.meSeat}|`,
+    founderSeen = false;
+  for (const x of s.people) {
+    if (x.founder) {
+      if (!founderSeen) {
+        key += `f:${x.id}:${x.lead ?? 0}|`;
+        founderSeen = true;
+      }
+    } else if (isCLevel(x)) key += `c:${x.id}:${x.lead ?? 0}:${x.role}:${x.track}:${x.level}|`;
+  }
+  return key;
+}
 export function deptBoost(s: GameState, p: Person): number {
-  const ms = mySeat(s),
-    me = s.people.find((x) => x.founder),
-    key = `${s.day}:${s.people.map((x) => `${x.id}:${x.lead ?? 0}:${x.role}:${x.track}:${x.level}`).join("|")}:${ms ?? ""}:${me?.lead ?? 0}`;
+  if (isCLevel(p)) return 1;
+  const key = deptKey(s);
   let c = fnCache.get(s);
-  if (!c || c[0] !== key) {
-    const m: Record<string, number> = {};
+  if (!c || c.key !== key) {
+    const ms = mySeat(s),
+      me = s.people.find((x) => x.founder),
+      m: Record<string, number> = {};
     for (const x of s.people)
       if (isCLevel(x) && x.role !== "ceo" && x.role !== "coo") {
         const k = fam(roleOf(x.role).d);
@@ -1639,10 +1656,10 @@ export function deptBoost(s: GameState, p: Person): number {
       const k = fam(ms);
       m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (me.lead ?? 0)) / 100);
     }
-    c = [key, m];
+    c = { key, map: m };
     fnCache.set(s, c);
   }
-  return isCLevel(p) ? 1 : (c[1][fam(roleOf(p.role).d)] ?? 1);
+  return c.map[fam(roleOf(p.role).d)] ?? 1;
 }
 /** [M116] What a person's output is multiplied by: the hired CEO's management boost and their department head's boost. */
 export const outputBoost = (s: GameState, p: Person) => mgmtBoost(s) * deptBoost(s, p);
