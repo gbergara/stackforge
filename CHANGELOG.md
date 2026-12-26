@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.103.0](https://github.com/gbergara/stackforge/compare/v0.102.0...v0.103.0) (2026-12-26)
+
+### ✨ Features
+
+* **people:** celebrate company size-stage transitions in all-hands ([550dc84](https://github.com/gbergara/stackforge/commit/550dc841c22759d3b0edfc5144edebc40d062912)), closes [#264](https://github.com/gbergara/stackforge/issues/264)
+
+### 🐛 Fixes
+
+* **finance:** show all finance views directly in the main menu ([89e1618](https://github.com/gbergara/stackforge/commit/89e1618e116a0ca821cb02f68d3f5aae5adb45d5)), closes [#291](https://github.com/gbergara/stackforge/issues/291)
+* **ui:** integrate alerts into the mail stream and keep the reader visible ([2b9f485](https://github.com/gbergara/stackforge/commit/2b9f485fc0c234843351e74e50966cc73a06646d)), closes [#290](https://github.com/gbergara/stackforge/issues/290)
+
 ## [0.102.0](https://github.com/gbergara/stackforge/compare/v0.101.0...v0.102.0) (2026-12-26)
 
 ### ✨ Features
