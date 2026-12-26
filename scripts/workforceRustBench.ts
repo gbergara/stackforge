@@ -8,14 +8,30 @@ import { FEATURES } from "../src/engine/features";
 import { Workforce, type WorkforceColumns } from "../src/engine/workforce";
 import { instantiateRustWorkforce, type RustWorkforceKernel } from "../src/engine/workforceRust";
 
+interface BenchConfig {
+  rows: number;
+  groups?: number;
+  holeEvery?: number;
+  salaryBase?: number;
+  salaryMod?: number;
+  salaryStep?: number;
+  label?: string;
+}
+const cfg = process.env.SF_BENCH_CONFIG ? (JSON.parse(process.env.SF_BENCH_CONFIG) as BenchConfig) : null;
 const args = process.argv.slice(2);
 const flagOn = args.includes("--rust") || process.env.SF_WORKFORCE_RUST === "1";
 if (flagOn) FEATURES.rustWorkforce = true;
 const numeric = args.filter((a) => !a.startsWith("--"));
-const sizes = (numeric[0] ?? "1000,10000,100000,1000000,5000000").split(",").map(Number);
-const fixedGroups = numeric[1] ? Number(numeric[1]) : undefined;
+const sizes = cfg ? [cfg.rows] : (numeric[0] ?? "1000,10000,100000,1000000,5000000").split(",").map(Number);
+const fixedGroups = cfg?.groups ?? (numeric[1] ? Number(numeric[1]) : undefined);
 if (!sizes.length || sizes.some((n) => !Number.isInteger(n) || n < 1)) throw new Error("Sizes must be positive integers");
 if (fixedGroups !== undefined && (!Number.isInteger(fixedGroups) || fixedGroups < 1)) throw new Error("Groups must be a positive integer");
+const holeEvery = cfg?.holeEvery ?? 100,
+  salaryBase = cfg?.salaryBase ?? 1500,
+  salaryMod = cfg?.salaryMod ?? 6000,
+  salaryStep = cfg?.salaryStep ?? 2654435761;
+if (![holeEvery, salaryBase, salaryMod, salaryStep].every((n) => Number.isInteger(n)) || salaryBase < 0 || salaryMod < 1)
+  throw new Error("Invalid workload parameters");
 
 const wasmPath = fileURLToPath(new URL("../src/engine/rust/workforce_kernel.wasm", import.meta.url));
 const kernel: RustWorkforceKernel | null = FEATURES.rustWorkforce
@@ -63,14 +79,16 @@ for (const rows of sizes) {
   const groups = fixedGroups ?? Math.min(5000, Math.max(20, rows));
   const w = new Workforce();
   const tAdd = performance.now();
-  for (let i = 0; i < rows; i++)
-    w.add({ role: i % 20, team: i % groups, office: i % 200, salary: 1500 + (i % 6000), status: i % 17 === 0 ? 1 : 0 });
-  // 1% holes so both kernels exercise the active flag, not only full contiguous rows.
-  for (let i = 0; i < rows; i += 100) w.remove(i);
+  for (let i = 0; i < rows; i++) {
+    const h = Math.imul(i + 1, salaryStep) >>> 0;
+    w.add({ role: i % 20, team: i % groups, office: i % 200, salary: salaryBase + (h % salaryMod), status: i % 17 === 0 ? 1 : 0 });
+  }
+  // Holes so both kernels exercise the active flag, not only full contiguous rows.
+  if (holeEvery > 0) for (let i = 0; i < rows; i += holeEvery) w.remove(i);
   const addMs = +(performance.now() - tAdd).toFixed(1);
 
   const tCols = performance.now();
-  const cols = w.columns();
+  const cols = w.columns(["team"]);
   const columnsMs = +(performance.now() - tCols).toFixed(1);
   const reps = rows <= 10_000 ? 50 : rows <= 100_000 ? 20 : rows <= 1_000_000 ? 7 : 3;
   const tsSalaryMs = bench(() => w.scanSalary(), reps),
@@ -80,6 +98,8 @@ for (const rows of sizes) {
     rows,
     groups,
     active: w.count,
+    label: cfg?.label,
+    params: { holeEvery, salaryBase, salaryMod, salaryStep },
     residentMB: +(w.approxBytes() / 1e6).toFixed(1),
     columnsMB: +((cols.active.byteLength + cols.salary.byteLength + cols.team.byteLength) / 1e6).toFixed(1),
     addMs,

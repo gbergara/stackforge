@@ -326,15 +326,16 @@ export class Workforce {
     return bytes;
   }
 
-  /** Copy the hot columns into contiguous arrays (used by the Rust/WASM challenger and differential checks). */
-  columns(): WorkforceColumns {
+  /** Copy the hot columns into contiguous arrays (used by the Rust/WASM challenger and differential checks).
+   * Pass only the dimensions needed by the caller to avoid copying unused columns at multi-million-row scale. */
+  columns(dims: readonly WorkforceDimension[] = ["role", "team", "office"]): WorkforceColumns {
     const n = this.rows,
       out: WorkforceColumns = {
         active: new Uint8Array(n),
         salary: new Float64Array(n),
-        role: new Uint32Array(n),
-        team: new Uint32Array(n),
-        office: new Uint32Array(n),
+        role: new Uint32Array(dims.includes("role") ? n : 0),
+        team: new Uint32Array(dims.includes("team") ? n : 0),
+        office: new Uint32Array(dims.includes("office") ? n : 0),
       };
     for (let ci = 0; ci < this.chunks.length; ci++) {
       const c = this.chunks[ci],
@@ -342,9 +343,9 @@ export class Workforce {
         len = Math.min(this.chunkSize, n - base);
       out.active.set(c.active.subarray(0, len), base);
       out.salary.set(c.salary.subarray(0, len), base);
-      out.role.set(c.role.subarray(0, len), base);
-      out.team.set(c.team.subarray(0, len), base);
-      out.office.set(c.office.subarray(0, len), base);
+      if (out.role.length) out.role.set(c.role.subarray(0, len), base);
+      if (out.team.length) out.team.set(c.team.subarray(0, len), base);
+      if (out.office.length) out.office.set(c.office.subarray(0, len), base);
     }
     return out;
   }
