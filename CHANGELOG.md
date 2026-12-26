@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.10](https://github.com/gbergara/stackforge/compare/v0.114.9...v0.114.10) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** add seeded 21-case Rust/WASM scale sweep (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([14cafee](https://github.com/gbergara/stackforge/commit/14cafeeec4a8b269c8b570998e7d3ffaa9f0c3cc))
+
 ## [0.114.9](https://github.com/gbergara/stackforge/compare/v0.114.8...v0.114.9) (2026-12-26)
 
 ### ⚡ Performance
