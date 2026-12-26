@@ -4330,6 +4330,59 @@ details.stmtmonth > summary > b {
   align-self: center;
   flex: none;
 }
+.ahpulsenav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ahpulsesections {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1 1 240px;
+}
+.ahpulsesection {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.ahpulsesection[aria-pressed="true"] {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+  font-weight: 600;
+}
+.ahpulsesection:focus-visible,
+.ahpulsenav .btn:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.ahpulsecount {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 11px;
+}
+.ahpulseslide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
 
 /* [#264] company size-stage milestone celebration */
 .ahstage {

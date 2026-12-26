@@ -9320,5 +9320,20 @@
  "Z'' = 6.56·WC/TA + 3.26·RE/TA + 6.72·EBIT/TA + 1.05·Equity/Debt\nsafe > 2.6, distress < 1.1": "Z'' = 6.56·WC/TA + 3.26·RE/TA + 6.72·EBIT/TA + 1.05·Equity/Debt\nseguro > 2.6, dificultades < 1.1",
  "payment = P·r / (1 − (1 + r)^−n)": "payment = P·r / (1 − (1 + r)^−n)",
  "find i: P(1 − fee) = Σ payment_k/(1 + i)^k;  APR_eff = (1 + i)¹² − 1": "hallar i: P(1 − fee) = Σ payment_k/(1 + i)^k;  APR_eff = (1 + i)¹² − 1",
- "max payment = operating income / 1.25 − current payments;  max loan = PV of that annuity": "pago máximo = operating income / 1.25 − pagos actuales;  préstamo máximo = PV de esa anualidad"
+ "max payment = operating income / 1.25 − current payments;  max loan = PV of that annuity": "pago máximo = operating income / 1.25 − pagos actuales;  préstamo máximo = PV de esa anualidad",
+ "New hires": "Nuevas contrataciones",
+ "Anniversaries": "Aniversarios",
+ "Awards": "Premios",
+ "Launches": "Lanzamientos",
+ "Client wins": "Encargos de clientes",
+ "Funding rounds": "Rondas de financiación",
+ "Acquisitions": "Adquisiciones",
+ "Company milestones": "Hitos de la empresa",
+ "Celebrations": "Celebraciones",
+ "Previous": "Anterior",
+ "Previous section": "Sección anterior",
+ "Next section": "Sección siguiente",
+ "Pulse sections": "Secciones del pulso",
+ "Section {{current}} of {{total}}": "Sección {{current}} de {{total}}",
+ "{{n}} total": "{{n}} en total"
 }

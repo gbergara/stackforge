@@ -7,6 +7,7 @@ import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { setLang } from "../i18n";
 import { AllHands } from "./screens/AllHands";
+import { companyPulse, pulseSections } from "../engine/pulse";
 
 const mem = new Map<string, string>();
 const store = {
@@ -32,6 +33,10 @@ function setup(seed = 248): GameState {
   Object.assign(p, { hours: 8, office: s.hq, mode: "onsite" });
   p.hired = s.day - 2;
   s.people.push(p);
+  const veteran = makePerson(s, { name: "Ada Lovelace", cc: "ES", sk: [60, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 4000);
+  veteran.hired = s.day - 366;
+  veteran.log = [{ d: s.day - 1, k: "promo", t: "Promoted to Senior", sal: 4000 }];
+  s.people.push(veteran);
   return s;
 }
 afterEach(() => setLang("en"));
@@ -47,5 +52,28 @@ describe("[#248] company pulse hub", () => {
     expect(es).toContain("Pulso de la empresa");
     expect(es).toContain("Últimos 30 días");
     expect(es).toContain("Nova Reed se ha unido");
+  });
+
+  it("groups moments into slides with sections and previous/next navigation", () => {
+    const s = setup();
+    expect(pulseSections(companyPulse(s, 30)).map((x) => x.kind)).toEqual(["join", "tenure", "promotion"]);
+    const html = renderToStaticMarkup(createElement(AllHands, { s, go: () => {} } as never));
+    expect(html).toContain('data-pulse-slide="join"');
+    expect(html).toContain("Section 1 of 3");
+    expect(html).toContain("New hires");
+    expect(html).toContain("Anniversaries");
+    expect(html).toContain("Promotions");
+    expect(html).toContain("Nova Reed joined");
+    expect(html).not.toContain("Ada Lovelace was promoted");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Previous section"/);
+    expect(html).toMatch(/<button[^>]*aria-label="Next section"/);
+    setLang("es");
+    const es = renderToStaticMarkup(createElement(AllHands, { s, go: () => {} } as never));
+    expect(es).toContain("Nuevas contrataciones");
+    expect(es).toContain("Aniversarios");
+    expect(es).toContain("Ascensos");
+    expect(es).toContain("Sección 1 de 3");
+    expect(es).toContain("Anterior");
+    expect(es).toContain("Siguiente");
   });
 });

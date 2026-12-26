@@ -17,7 +17,7 @@ import {
   type QReport,
 } from "../../engine/allhands";
 import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } from "../../engine/events";
-import { companyPulse, pulseSummary } from "../../engine/pulse";
+import { companyPulse, pulseSections, pulseSummary, type PulseKind } from "../../engine/pulse";
 import { shortDate } from "../../engine/core";
 import { CNAME } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
@@ -77,13 +77,35 @@ function MonthBars({ r }: { r: QReport }) {
   );
 }
 
-/** [#248] Year-round pulse: rolling celebration hub of moments between quarterly all-hands. */
+/** [#248] Year-round pulse: rolling celebration hub of moments between quarterly all-hands.
+ * Sliding sections keep one category in view at a time (new hires, anniversaries, promotions…) with
+ * previous/next controls and section tabs. */
+const PULSE_LABEL: Record<PulseKind, string> = {
+  join: "New hires",
+  tenure: "Anniversaries",
+  promotion: "Promotions",
+  medal: "Awards",
+  launch: "Launches",
+  client: "Client wins",
+  funding: "Funding rounds",
+  acquisition: "Acquisitions",
+  stage: "Company milestones",
+  event: "Celebrations",
+};
 function PulseHub({ s }: { s: GameState }) {
   const [days, setDays] = useState<30 | 90>(30);
+  const [active, setActive] = useState<PulseKind | null>(null);
   const sum = pulseSummary(s, days);
   const items = companyPulse(s, days);
+  const sections = pulseSections(items);
+  const current = sections.find((x) => x.kind === active) ?? sections[0];
+  const idx = current ? sections.findIndex((x) => x.kind === current.kind) : 0;
+  const go = (delta: number) => {
+    const next = sections[idx + delta];
+    if (next) setActive(next.kind);
+  };
   return (
-    <section className="card stack ahpulse" data-pulse="">
+    <section className="card stack ahpulse" data-pulse="" aria-label={tr("Company pulse")}>
       <div className="row between" style={{ gap: 10, flexWrap: "wrap" }}>
         <div>
           <div className="eyebrow">{tr("Between all-hands")}</div>
@@ -98,34 +120,78 @@ function PulseHub({ s }: { s: GameState }) {
           ))}
         </div>
       </div>
-      {items.length ? (
-        <div className="ahpulsegrid">
-          {items.map((x) => {
-            const p = x.personId ? s.people.find((q) => q.id === x.personId) : undefined;
-            return (
-              <div key={x.id} className={"ahpulsecard " + x.kind}>
-                <span className="ahpulseic" aria-hidden="true">
-                  {x.icon}
-                </span>
-                <div className="stack" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-                  <b>{x.title}</b>
-                  <span className="small muted">{x.detail}</span>
-                  <span className="tiny muted">{shortDate(s, x.day)}</span>
-                </div>
-                {p && (
-                  <button type="button" className="btn sm ghost" onClick={() => openPerson(p.id)}>
-                    {tr("Open")}
-                  </button>
-                )}
-                {!p && x.productId && (
-                  <button type="button" className="btn sm ghost" onClick={() => openDeep("products", {}, x.productId)}>
-                    {tr("Open")}
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
+      {current ? (
+        <>
+          <div className="ahpulsenav">
+            <div className="row" style={{ gap: 6, flex: "none" }}>
+              <button type="button" className="btn sm" disabled={idx <= 0} onClick={() => go(-1)} aria-label={tr("Previous section")}>
+                ‹ {tr("Previous")}
+              </button>
+              <button
+                type="button"
+                className="btn sm"
+                disabled={idx >= sections.length - 1}
+                onClick={() => go(1)}
+                aria-label={tr("Next section")}
+              >
+                {tr("Next")} ›
+              </button>
+            </div>
+            <div className="ahpulsesections" role="group" aria-label={tr("Pulse sections")}>
+              {sections.map((sec) => (
+                <button
+                  key={sec.kind}
+                  type="button"
+                  className="ahpulsesection"
+                  aria-pressed={sec.kind === current.kind}
+                  onClick={() => setActive(sec.kind)}
+                >
+                  <span aria-hidden="true">{sec.items[0]?.icon}</span>
+                  {tr(PULSE_LABEL[sec.kind])}
+                  <span className="ahpulsecount">{sec.items.length}</span>
+                </button>
+              ))}
+            </div>
+            <span className="small mute" aria-live="polite">
+              {tr("Section {{current}} of {{total}}", { current: idx + 1, total: sections.length })}
+            </span>
+          </div>
+          <section className="ahpulseslide" aria-label={tr(PULSE_LABEL[current.kind])} data-pulse-slide={current.kind}>
+            <div className="row" style={{ gap: 8, alignItems: "center" }}>
+              <h4 style={{ margin: 0 }}>
+                <span aria-hidden="true">{current.items[0]?.icon}</span> {tr(PULSE_LABEL[current.kind])}
+              </h4>
+              <span className="small mute">{tr("{{n}} total", { n: current.items.length })}</span>
+            </div>
+            <div className="ahpulsegrid">
+              {current.items.map((x) => {
+                const p = x.personId ? s.people.find((q) => q.id === x.personId) : undefined;
+                return (
+                  <div key={x.id} className={"ahpulsecard " + x.kind}>
+                    <span className="ahpulseic" aria-hidden="true">
+                      {x.icon}
+                    </span>
+                    <div className="stack" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+                      <b>{x.title}</b>
+                      <span className="small muted">{x.detail}</span>
+                      <span className="tiny muted">{shortDate(s, x.day)}</span>
+                    </div>
+                    {p && (
+                      <button type="button" className="btn sm ghost" onClick={() => openPerson(p.id)}>
+                        {tr("Open")}
+                      </button>
+                    )}
+                    {!p && x.productId && (
+                      <button type="button" className="btn sm ghost" onClick={() => openDeep("products", {}, x.productId)}>
+                        {tr("Open")}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </>
       ) : (
         <p className="small mute" style={{ margin: 0 }}>
           {tr("No milestones in this window yet. The next launch, hire or win will show up here.")}
@@ -134,6 +200,7 @@ function PulseHub({ s }: { s: GameState }) {
     </section>
   );
 }
+
 export function AllHands({ s }: Props) {
   const qs = quarters(s);
   const [q, setQ] = useState(qs.includes(allHandsQ(s)) ? allHandsQ(s) : qs[0]);

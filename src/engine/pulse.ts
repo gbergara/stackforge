@@ -215,6 +215,24 @@ function tx(x: string): string {
   return tr(x);
 }
 
+/** [#248] Pulse sections in presentation order: new hires, anniversaries, promotions, awards, launches, client wins,
+ * funding, acquisitions, stage milestones and celebrations. Only sections with at least one moment are returned. */
+export const PULSE_SECTION_ORDER: PulseKind[] = [
+  "join",
+  "tenure",
+  "promotion",
+  "medal",
+  "launch",
+  "client",
+  "funding",
+  "acquisition",
+  "stage",
+  "event",
+];
+export function pulseSections(items: PulseItem[]): { kind: PulseKind; items: PulseItem[] }[] {
+  return PULSE_SECTION_ORDER.map((kind) => ({ kind, items: items.filter((x) => x.kind === kind) })).filter((s) => s.items.length);
+}
+
 export interface PulseSummary {
   days: number;
   items: PulseItem[];
