@@ -2607,7 +2607,6 @@
  "Nothing left to negotiate.": "No queda nada que negociar.",
  "{{name}} now promises {{v1}}% uptime.": "{{name}} ahora promete un {{v1}}% de disponibilidad.",
  "{{name}} promises no uptime.": "{{name}} no promete disponibilidad.",
- "That's a lot of teams.": "Son muchos equipos.",
  "{{name}} is responsible for {{v1}}. Change it on the team's card.": "{{name}} se encarga de {{v1}}. Cámbialo en la tarjeta del equipo.",
  "Move everyone out first.": "Saca primero a todo el mundo.",
  "{{name}} is a C-level: they lead a department from the leadership team, not from inside a team.": "{{name}} es directivo: dirige un departamento desde el equipo directivo, no desde dentro de un equipo.",

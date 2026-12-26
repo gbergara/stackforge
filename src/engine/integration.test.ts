@@ -405,6 +405,17 @@ describe("delegated holidays for teamless C-levels (#297)", () => {
   });
 });
 
+describe("team creation past the old 12-team cap (#300)", () => {
+  it("creates as many teams as the player needs", () => {
+    const s = newGame98(431);
+    company(s);
+    const before = s.teams.length;
+    for (let i = 0; i < 15; i++) expect(act(s, { t: "newTeam", name: `Studio ${i}` } as never)).not.toMatch(/lot of teams/);
+    expect(s.teams.some((t) => t.name === "Studio 14")).toBe(true);
+    expect(s.teams.length).toBe(before + 15);
+  });
+});
+
 describe("hiring-country preferences (#298)", () => {
   it("steers automatic posts, seating and remote candidates by preferred and avoided countries", async () => {
     const O = await import("./offices");

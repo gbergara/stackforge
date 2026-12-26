@@ -890,7 +890,6 @@ function run(s: GameState, a: Action): string {
       return "";
     }
     case "newTeam": {
-      if (s.teams.length >= 12) return tr("That's a lot of teams.");
       const id = uid(s, "tm"),
         name = a.name.trim() || "New team";
       s.teams.push({ id, name, color: COLORS[s.teams.length % COLORS.length], members: [], alloc: [] });
