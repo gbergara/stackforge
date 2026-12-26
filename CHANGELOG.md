@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.11](https://github.com/gbergara/stackforge/compare/v0.114.10...v0.114.11) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** port full Workforce store to optional Rust/WASM challenger (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([03d5324](https://github.com/gbergara/stackforge/commit/03d532477e5a936fa65c9aefbd2d8ea76e4aec8c))
+
 ## [0.114.10](https://github.com/gbergara/stackforge/compare/v0.114.9...v0.114.10) (2026-12-26)
 
 ### ⚡ Performance
