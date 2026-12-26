@@ -53,6 +53,9 @@ describe("[#259] unified notification center", () => {
       "To decide (1)",
       "Everything (",
       "Mark all read",
+      "mailrow alertrow",
+      "mailrow",
+      "maillist",
     ])
       expect(html, text).toContain(text);
     // marked decision is resolved/read consistently and stored
@@ -64,6 +67,16 @@ describe("[#259] unified notification center", () => {
     expect(after).toContain("Supplier asks for a decision");
     expect(after).toContain("✓ Answered");
     expect(f.answerIndex).toBe(0);
+  });
+
+  it("marks non-mail important news read when it is opened", () => {
+    const s = setup(261);
+    feed(s, "good", msg("A product shipped"), msg("Important news for the team."));
+    const news = s.feed.find((x) => x.title === "A product shipped")!;
+    expect(news.mail).toBeFalsy();
+    expect(news.read).toBeFalsy();
+    act(s, { t: "readMail", id: news.id });
+    expect(news.read).toBe(true);
   });
 
   it("is translated to Spanish", () => {

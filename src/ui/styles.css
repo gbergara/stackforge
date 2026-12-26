@@ -4384,3 +4384,138 @@ details.stmtmonth > summary > b {
     animation: none;
   }
 }
+
+/* [#290] Unified mail stream + fixed reader: alerts are email-like rows, reading never needs scrolling up */
+.mailwrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 60px - 50px);
+  min-height: 560px;
+}
+.mailcenter {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: stretch;
+}
+.mailpane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.maillist {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mailrow {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.mailrow:hover {
+  background: var(--panel2);
+}
+.mailrow[aria-current="true"] {
+  background: var(--panel2);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.mailrow.alertrow {
+  border-left: 3px solid var(--info);
+  background: color-mix(in srgb, var(--info) 6%, var(--panel));
+}
+.mailrow.alertrow.bad {
+  border-left-color: var(--bad);
+  background: color-mix(in srgb, var(--bad) 6%, var(--panel));
+}
+.mailrow.alertrow.warn {
+  border-left-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 7%, var(--panel));
+}
+.mailrow.alertrow[aria-current="true"] {
+  background: color-mix(in srgb, var(--acc) 10%, var(--panel));
+}
+.mailrow.alertrow.acked {
+  background: var(--panel);
+}
+.mailfrom {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.mailfrom.unread,
+.mailrow .unread {
+  font-weight: 700;
+}
+.unreaddot,
+.alertdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--acc);
+}
+.alertdot {
+  background: var(--info);
+}
+.alertdot.bad {
+  background: var(--bad);
+}
+.alertdot.warn {
+  background: var(--warn);
+}
+.mailreader {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.mailreader.alertdetail {
+  border-left: 4px solid var(--info);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--info) 7%, transparent), transparent 38%), var(--panel);
+}
+.mailreader.alertdetail.bad {
+  border-left-color: var(--bad);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--bad) 7%, transparent), transparent 38%), var(--panel);
+}
+.mailreader.alertdetail.warn {
+  border-left-color: var(--warn);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--warn) 8%, transparent), transparent 38%), var(--panel);
+}
+.mailbody {
+  white-space: pre-wrap;
+  line-height: 1.6;
+  max-width: 78ch;
+}
+.mailquiet {
+  flex: none;
+}
+.mailquiet summary {
+  cursor: pointer;
+}
+@media (max-width: 900px) {
+  .mailwrap {
+    height: auto;
+    min-height: 0;
+  }
+  .mailcenter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .maillist {
+    max-height: 55vh;
+  }
+  .mailreader {
+    overflow: visible;
+  }
+}

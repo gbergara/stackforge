@@ -1039,7 +1039,7 @@ function run(s: GameState, a: Action): string {
         : tr("You're back to full-time hands-on work.");
     }
     case "readMail":
-      for (const f of s.feed) if (f.mail && (a.all || f.id === a.id)) f.read = true;
+      for (const f of s.feed) if ((f.mail || (!f.choices?.length && !f.quiet)) && (a.all || f.id === a.id)) f.read = true;
       return "";
     case "moveEveryone":
       return moveEveryone(s, a.from, a.to);

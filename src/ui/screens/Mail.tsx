@@ -3,43 +3,72 @@ import { tr, tx } from "../../i18n";
 import { afterChoice } from "../links";
 import { openDeep } from "../kit";
 import { GoLink, WhoLinks } from "../kit";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { shortDate, year, type GameState } from "../../engine";
 import { MAIL_CATS, mailCat, type MailCat } from "../../engine/core";
 import { dispatch } from "../store";
-import { Attention } from "./Inbox";
-import { insights } from "../../engine/insights";
+import { ACK_DAYS, alertKey, insights, unseen, type Insight } from "../../engine/insights";
+
+type FeedRow = ReturnType<typeof displayFeed>;
+type MailEntry =
+  | { id: string; kind: "alert"; alert: Insight; key: string; unseen: boolean }
+  | { id: string; kind: "mail"; item: FeedRow; decision: boolean; unread: boolean };
 
 /** Important messages as email: decisions, money, people. Kept after the news feed moves on. */
 export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
   const [f, setF] = useState<"all" | "unread" | "decide">("all"),
     [sel, setSel] = useState("");
   // [M120] folders: one category at a time, combined with All / Unread / To decide
-  const [cat, setCat] = useState<MailCat | "">("");
+  const [cat, setCat] = useState<MailCat | "alerts" | "">("");
+  const [showAcked, setShowAcked] = useState(false);
+  const readerRef = useRef<HTMLElement>(null);
   const all = s.feed
     .filter((x) => !x.quiet)
     .map(displayFeed)
     .map((x) => (x.done && !x.read ? { ...x, read: true } : x));
   const quiet = s.feed.filter((x) => x.quiet && s.day - x.day < 7).map(displayFeed);
   const alerts = insights(s);
+  const freshAlerts = unseen(s, alerts);
+  const ackedN = alerts.length - freshAlerts.length;
   const goTo = go ?? ((x: string) => (typeof location !== "undefined" ? (location.hash = x) : undefined));
-  const decide = (x: (typeof all)[number]) => !!x.choices?.length && !x.done;
+  const decide = (x: FeedRow) => !!x.choices?.length && !x.done;
   const byF = all.filter((x) => f === "all" || (f === "unread" ? !x.read : decide(x)));
-  const list = byF.filter((x) => !cat || mailCat(x) === cat);
+  const alertBase = f === "decide" ? [] : f === "all" && showAcked ? alerts : freshAlerts;
+  const alertEntries: MailEntry[] = alertBase.map((a, i) => {
+    const key = alertKey(a);
+    return { id: `alert:${key}:${i}`, kind: "alert", alert: a, key, unseen: freshAlerts.includes(a) };
+  });
+  const mailEntries: MailEntry[] = byF.map((x) => ({
+    id: `mail:${x.id}`,
+    kind: "mail",
+    item: x,
+    decision: decide(x),
+    unread: !x.read,
+  }));
+  const entries =
+    cat === "alerts"
+      ? alertEntries
+      : cat
+        ? mailEntries.filter((e) => e.kind === "mail" && mailCat(e.item) === cat)
+        : [...alertEntries, ...mailEntries];
+  const cur = entries.find((x) => x.id === sel) ?? entries.find((e) => e.kind === "mail") ?? entries[0];
   const cats = MAIL_CATS.map((c) => {
     const xs = byF.filter((x) => mailCat(x) === c);
     return { c, n: xs.length, un: xs.filter((x) => !x.read).length };
   }).filter((x) => x.n || x.c === cat);
-  const cur = all.find((x) => x.id === sel) ?? list[0];
-  const open = (id: string) => {
-    setSel(id);
-    const m = all.find((x) => x.id === id);
-    if (m && !m.read && !decide(m)) dispatch({ t: "readMail", id });
-  };
+  const totalByF = alertEntries.length + mailEntries.length;
   const unread = all.filter((x) => !x.read).length,
     pend = all.filter(decide).length;
+  const ackAlert = (a: Insight) => dispatch({ t: "ack", key: alertKey(a), level: a.level });
+  const openEntry = (e: MailEntry) => {
+    if (readerRef.current) readerRef.current.scrollTop = 0;
+    setSel(e.id);
+    if (e.kind === "mail" && !e.item.read && !e.decision) dispatch({ t: "readMail", id: e.item.id });
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px)").matches)
+      requestAnimationFrame(() => readerRef.current?.scrollIntoView({ block: "start" }));
+  };
   return (
-    <>
+    <div className="mailwrap">
       <div className="head slim">
         <div>
           <div className="eyebrow">
@@ -68,20 +97,22 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
               </button>
             ))}
           </div>
-          <button
-            className="btn sm ghost"
-            disabled={!unread}
-            onClick={() =>
-              cat
-                ? list.filter((x) => !x.read && !decide(x)).forEach((x) => dispatch({ t: "readMail", id: x.id }))
-                : dispatch({ t: "readMail", id: "", all: true })
-            }
-          >
-            {cat ? tr("Mark {{cat}} read", { cat }) : tr("Mark all read")}
-          </button>
+          {cat !== "alerts" && (
+            <button
+              className="btn sm ghost"
+              disabled={!unread}
+              onClick={() =>
+                cat
+                  ? byF.filter((x) => mailCat(x) === cat && !x.read && !decide(x)).forEach((x) => dispatch({ t: "readMail", id: x.id }))
+                  : dispatch({ t: "readMail", id: "", all: true })
+              }
+            >
+              {cat ? tr("Mark {{cat}} read", { cat }) : tr("Mark all read")}
+            </button>
+          )}
         </div>
       </div>
-      {!all.length ? (
+      {!all.length && !alerts.length && !quiet.length ? (
         <div className="empty">
           <b>{tr("No notifications yet")}</b>
           {tr(
@@ -89,27 +120,20 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
           )}
         </div>
       ) : (
-        <div className="grid" style={{ gridTemplateColumns: "minmax(280px, 380px) 1fr", gap: 14, alignItems: "start" }}>
-          <div className="stack" style={{ gap: 8 }}>
-            <div className="card stack" style={{ gap: 6, padding: 10 }}>
-              <Attention s={s} go={goTo} items={alerts} />
-            </div>
-            {quiet.length > 0 && (
-              <details className="card small">
-                <summary>{tr("{{n}} routine updates this week", { n: quiet.length })}</summary>
-                <ul className="stack" style={{ gap: 2, margin: "6px 0 0", paddingLeft: 18 }}>
-                  {quiet.map((f) => (
-                    <li key={f.id}>
-                      <span className="dim">{shortDate(s, f.day)}</span> {tx(f.title)}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
+        <div className="mailcenter">
+          <div className="mailpane">
             <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label={tr("Category")}>
               <button className={"btn sm" + (!cat ? " primary" : " ghost")} onClick={() => setCat("")}>
-                {tr("Everything ({{length}})", { length: byF.length })}
+                {tr("Everything ({{length}})", { length: totalByF })}
               </button>
+              {alerts.length > 0 && (alertEntries.length > 0 || cat === "alerts") && (
+                <button
+                  className={"btn sm mailalertfilter" + (cat === "alerts" ? " primary" : " ghost")}
+                  onClick={() => setCat(cat === "alerts" ? "" : "alerts")}
+                >
+                  {tr("Needs attention")} ({alertEntries.length})
+                </button>
+              )}
               {cats.map(({ c, n, un }) => (
                 <button
                   key={c}
@@ -121,104 +145,169 @@ export function Mail({ s, go }: { s: GameState; go?: (x: string) => void }) {
                 </button>
               ))}
             </div>
-            <div className="card pad0" style={{ maxHeight: "70vh", overflow: "auto" }}>
-              {list.map((x) => (
-                <button
-                  key={x.id}
-                  onClick={() => open(x.id)}
-                  className="mailrow"
-                  aria-current={cur?.id === x.id}
-                  style={{
-                    display: "grid",
-                    gap: 2,
-                    width: "100%",
-                    textAlign: "left",
-                    padding: "10px 12px",
-                    border: 0,
-                    borderBottom: "1px solid var(--line)",
-                    background: cur?.id === x.id ? "var(--panel2)" : "transparent",
-                    color: "inherit",
-                    cursor: "pointer",
-                  }}
-                >
-                  <span className="row between small">
-                    <span style={{ fontWeight: x.read ? 400 : 700 }}>
-                      {!x.read && <span style={{ color: "var(--acc)" }}>● </span>}
-                      {x.from ? tx(x.from) : tr("Stackforge")}
+            <div className="card pad0 maillist">
+              {entries.map((e) =>
+                e.kind === "alert" ? (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => openEntry(e)}
+                    className={"mailrow alertrow " + e.alert.level + (e.unseen ? "" : " acked")}
+                    aria-current={cur?.id === e.id}
+                  >
+                    <span className="row between small">
+                      <span className={"mailfrom" + (e.unseen ? " unread" : "")}>
+                        <span className={"alertdot " + e.alert.level} aria-hidden="true" />
+                        {e.unseen && <span className="sr-only">{tr("Unread")} · </span>}
+                        {tr("Needs attention")}
+                      </span>
+                      <span className="dim tiny">{shortDate(s, s.day)}</span>
                     </span>
-                    <span className="dim tiny">
-                      {shortDate(s, x.day)}
-                      {year(s, x.day) !== year(s) ? ` ${year(s, x.day)}` : ""}
+                    <span className={"small ell" + (e.unseen ? " unread" : "")}>{tx(e.alert.title)}</span>
+                    <span className="dim tiny ell">{tx(e.alert.text)}</span>
+                  </button>
+                ) : (
+                  <button
+                    key={e.id}
+                    type="button"
+                    onClick={() => openEntry(e)}
+                    className={"mailrow" + (e.unread ? " unread" : "")}
+                    aria-current={cur?.id === e.id}
+                  >
+                    <span className="row between small">
+                      <span className={"mailfrom" + (e.unread ? " unread" : "")}>
+                        {e.unread && <span className="unreaddot" aria-hidden="true" />}
+                        {e.unread && <span className="sr-only">{tr("Unread")} · </span>}
+                        {e.item.from ? tx(e.item.from) : tr("Stackforge")}
+                      </span>
+                      <span className="dim tiny">
+                        {shortDate(s, e.item.day)}
+                        {year(s, e.item.day) !== year(s) ? ` ${year(s, e.item.day)}` : ""}
+                      </span>
                     </span>
-                  </span>
-                  <span className="small ell" style={{ fontWeight: x.read ? 400 : 600 }}>
-                    {tx(x.title)}
-                  </span>
-                  <span className="dim tiny ell">
-                    {!cat && <span className="mute">{tr(mailCat(x))} · </span>}
-                    {decide(x)
-                      ? tr("⚑ Needs your decision · ")
-                      : x.expired
-                        ? tr("Expired · ")
-                        : x.choices?.length
-                          ? tr("✓ Answered · ")
-                          : ""}
-                    {tx(x.text)}
-                  </span>
-                </button>
-              ))}
-              {!list.length && (
+                    <span className={"small ell" + (e.unread ? " unread" : "")}>{tx(e.item.title)}</span>
+                    <span className="dim tiny ell">
+                      {!cat && <span className="mute">{tr(mailCat(e.item))} · </span>}
+                      {e.decision
+                        ? tr("⚑ Needs your decision · ")
+                        : e.item.expired
+                          ? tr("Expired · ")
+                          : e.item.choices?.length
+                            ? tr("✓ Answered · ")
+                            : ""}
+                      {tx(e.item.text)}
+                    </span>
+                  </button>
+                ),
+              )}
+              {!entries.length && (
                 <p className="mute small" style={{ padding: 12 }}>
                   {tr("Nothing here.")}
                 </p>
               )}
             </div>
+            {f === "all" && ackedN > 0 && (
+              <button className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => setShowAcked(!showAcked)}>
+                {showAcked ? tr("Hide acknowledged") : tr("{{hidden}} acknowledged, still true", { hidden: ackedN })}
+              </button>
+            )}
+            {quiet.length > 0 && (
+              <details className="card small mailquiet">
+                <summary>{tr("{{n}} routine updates this week", { n: quiet.length })}</summary>
+                <ul className="stack" style={{ gap: 2, margin: "6px 0 0", paddingLeft: 18 }}>
+                  {quiet.map((f) => (
+                    <li key={f.id}>
+                      <span className="dim">{shortDate(s, f.day)}</span> {tx(f.title)}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
-          {cur && (
-            <article className="card stack" style={{ gap: 10 }}>
+          {cur && cur.kind === "alert" ? (
+            <article ref={readerRef} key={cur.id} className={"card stack mailreader alertdetail " + cur.alert.level}>
               <div className="row between">
                 <span className="small">
-                  <span className="mute">{tr("From")}</span> <b>{cur.from ?? tr("Stackforge")}</b>
+                  <span className="mute">{tr("From")}</span> <b>{tr("Needs attention")}</b>
+                </span>
+                <span className="dim small">{shortDate(s, s.day)}</span>
+              </div>
+              <h2 style={{ margin: 0 }}>{tx(cur.alert.title)}</h2>
+              <p className="mailbody">{tx(cur.alert.text)}</p>
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {cur.alert.go && (
+                  <button
+                    type="button"
+                    className="btn sm primary"
+                    onClick={() => {
+                      ackAlert(cur.alert);
+                      goTo(cur.alert.go!);
+                    }}
+                  >
+                    {tr("Open")}
+                  </button>
+                )}
+                {cur.unseen && (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    aria-label={tr("Dismiss: {{title}}", { title: cur.alert.title })}
+                    title={tr("Hide for {{ACK_DAYS}} days, or until it gets worse", { ACK_DAYS })}
+                    onClick={() => {
+                      ackAlert(cur.alert);
+                      setSel("");
+                    }}
+                  >
+                    {tr("Dismiss")}
+                  </button>
+                )}
+              </div>
+            </article>
+          ) : cur ? (
+            <article ref={readerRef} key={cur.id} className="card stack mailreader">
+              <div className="row between">
+                <span className="small">
+                  <span className="mute">{tr("From")}</span> <b>{cur.item.from ?? tr("Stackforge")}</b>
                 </span>
                 <span className="dim small">
-                  {shortDate(s, cur.day)} {year(s, cur.day)}
+                  {shortDate(s, cur.item.day)} {year(s, cur.item.day)}
                 </span>
               </div>
-              <h2 style={{ margin: 0 }}>{tx(cur.title)}</h2>
-              <p style={{ whiteSpace: "pre-wrap", lineHeight: 1.6 }}>{tx(cur.text)}</p>
+              <h2 style={{ margin: 0 }}>{tx(cur.item.title)}</h2>
+              <p className="mailbody">{tx(cur.item.text)}</p>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <WhoLinks s={s} f={cur} />
-                <GoLink s={s} f={cur} />
+                <WhoLinks s={s} f={cur.item} />
+                <GoLink s={s} f={cur.item} />
               </div>
-              {decide(cur) ? (
+              {cur.decision ? (
                 <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  {cur.choices!.map((c, i) => (
+                  {cur.item.choices!.map((c, i) => (
                     <button
                       key={i}
                       className={"btn" + (i === 0 ? " primary" : "")}
                       onClick={() => {
                         const nx = afterChoice(c.action as never);
-                        dispatch({ t: "resolve", feed: cur.id, choice: i });
-                        if (nx && s.feed.some((item) => item.id === cur.id && item.done)) openDeep(nx.go, nx.tabs);
+                        dispatch({ t: "resolve", feed: cur.item.id, choice: i });
+                        if (nx && s.feed.some((item) => item.id === cur.item.id && item.done)) openDeep(nx.go, nx.tabs);
                       }}
                     >
                       {tx(c.label)}
                     </button>
                   ))}
                 </div>
-              ) : cur.expired ? (
+              ) : cur.item.expired ? (
                 <span className="dim small">{tr("Expired: nobody answered in time")}</span>
-              ) : cur.choices?.length ? (
+              ) : cur.item.choices?.length ? (
                 <span className="dim small">
-                  {cur.answerIndex != null && cur.choices[cur.answerIndex]
-                    ? tr("Your reply: {{reply}}", { reply: tx(cur.choices[cur.answerIndex].label) })
+                  {cur.item.answerIndex != null && cur.item.choices[cur.item.answerIndex]
+                    ? tr("Your reply: {{reply}}", { reply: tx(cur.item.choices[cur.item.answerIndex].label) })
                     : tr("✓ Answered")}
                 </span>
               ) : null}
             </article>
-          )}
+          ) : null}
         </div>
       )}
-    </>
+    </div>
   );
 }
