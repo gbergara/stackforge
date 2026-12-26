@@ -3,6 +3,21 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.111.0](https://github.com/gbergara/stackforge/compare/v0.110.4...v0.111.0) (2026-12-26)
+
+### ✨ Features
+
+* **allhands:** turn company pulse into section slides with prev/next navigation ([c199030](https://github.com/gbergara/stackforge/commit/c199030c111cb741f7eef8e8a04387524bc8a88f))
+* **subsidiaries:** add CFO-led portfolio review advice (fixes [#311](https://github.com/gbergara/stackforge/issues/311)) ([5ec218c](https://github.com/gbergara/stackforge/commit/5ec218cdb41176fde468ffde5eabee97a4072a81))
+
+### 🐛 Fixes
+
+* **i18n:** translate Engine entries in Spanish (refs [#173](https://github.com/gbergara/stackforge/issues/173)) ([832e1af](https://github.com/gbergara/stackforge/commit/832e1afed3e695f64e312d77ee4708f01682da1b))
+* **i18n:** translate Overview headcount and prevent Spanish leak (fixes [#312](https://github.com/gbergara/stackforge/issues/312)) ([132afc4](https://github.com/gbergara/stackforge/commit/132afc4905a6304e8f72c87d75dd41e3a6b660ef))
+* **insights:** use salespeople in B2B sales advice and match role naming (fixes [#313](https://github.com/gbergara/stackforge/issues/313)) ([0c1298b](https://github.com/gbergara/stackforge/commit/0c1298bd08766bbdd07a1368d40efac68b86e5d9))
+* **offices:** backfill listing neighbourhoods for old saves (refs [#314](https://github.com/gbergara/stackforge/issues/314)) ([35d4891](https://github.com/gbergara/stackforge/commit/35d4891d80cbecf229e5b58cd1e0183882a40a8b))
+* **offices:** use real city districts for listings and show neighbourhood (fixes [#314](https://github.com/gbergara/stackforge/issues/314)) ([68fb01a](https://github.com/gbergara/stackforge/commit/68fb01a6e8de78127eaceaa00653244240f52bbd))
+
 ## [0.110.4](https://github.com/gbergara/stackforge/compare/v0.110.3...v0.110.4) (2026-12-26)
 
 ### 🐛 Fixes
