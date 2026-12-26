@@ -4772,6 +4772,101 @@ describe("executive meetings", () => {
   });
 });
 
+describe("[#327] revenue goals use operating revenue and keep baseline, target and copy consistent", () => {
+  const month = (label: string, rev: number, assetSale = 0) => ({
+    label,
+    rev: rev + assetSale,
+    cost: 0,
+    books: {
+      rev: { "Subscriptions|Core": rev, ...(assetSale ? { "Asset sales|Old": assetSale } : {}) },
+      exp: {},
+      capex: 0,
+      fin: 0,
+      days: 30,
+    },
+    day: 0,
+  });
+  const fillMonths = (s: GameState, extra?: (i: number) => ReturnType<typeof month> | undefined, rev = 100_000) => {
+    s.monthly = Array.from({ length: 12 }, (_, i) => extra?.(i) ?? month(`M${i}`, rev)) as never;
+  };
+
+  it("excludes one-off asset sales from the target; a sale rolling out of TTM does not reset progress", async () => {
+    const X = await import("./exec"),
+      R = await import("./ranking");
+    const s = newGame98(327);
+    company(s, 500_000);
+    fillMonths(s);
+    s.monthly[0] = month("M0", 100_000, 7_360_000) as never;
+    expect(R.myRevenue(s).ttm).toBeCloseTo(8_560_000);
+    expect(R.operatingRevenue(s)).toBeCloseTo(1_200_000);
+    const rev = X.proposals(s).find((o) => o.kind === "rev")!;
+    expect(rev.revBasis).toBe("operating");
+    expect(rev.base).toBeCloseTo(1_200_000);
+    expect(rev.target).toBeCloseTo(1_380_000);
+    expect(rev.title).toContain("operating revenue");
+    expect(rev.why).toContain("excluding one-off asset sales");
+    s.exec = { q: "2011 Q3", day: s.day, props: [rev], picked: [], held: false, hist: [] };
+    expect(act(s, { t: "execPick", ids: [rev.id] } as never)).toBe("");
+    // next month: the sale leaves the 12-month window, ordinary revenue rises to €200k
+    s.monthly.shift();
+    s.monthly.push(month("M12", 200_000) as never);
+    expect(R.myRevenue(s).ttm).toBeCloseTo(1_300_000);
+    expect(R.operatingRevenue(s)).toBeCloseTo(1_300_000);
+    expect(X.measure(s, rev)).toBeCloseTo(1_300_000);
+    expect(X.scoreOf(s, rev)).toBeCloseTo((1_300_000 - 1_200_000) / (1_380_000 - 1_200_000), 6);
+  });
+
+  it("approving later refreshes base, target, title and explanation together", async () => {
+    const X = await import("./exec");
+    const s = newGame98(328);
+    company(s, 500_000);
+    fillMonths(s, undefined, 100_000);
+    const rev = X.proposals(s).find((o) => o.kind === "rev")!;
+    const oldTarget = rev.target;
+    s.monthly[11] = month("M11", 200_000) as never; // approved later: operating revenue is now €1.3M
+    s.exec = { q: "2011 Q3", day: s.day, props: [rev], picked: [], held: false, hist: [] };
+    expect(act(s, { t: "execPick", ids: [rev.id] } as never)).toBe("");
+    expect(rev.revBasis).toBe("operating");
+    expect(rev.base).toBeCloseTo(1_300_000);
+    expect(rev.target).toBeCloseTo(1_495_000);
+    expect(rev.target).not.toBeCloseTo(oldTarget);
+    expect(rev.title).toContain("€1.5M");
+    expect(rev.why).toContain("€1.3M");
+    expect(rev.why).not.toContain("€1.2M");
+  });
+
+  it("loads an old revenue goal on the operating basis, replacing the inflated baseline and stale copy", async () => {
+    const R = await import("./ranking"),
+      X = await import("./exec");
+    const s = newGame98(329);
+    company(s, 500_000);
+    fillMonths(s, undefined, 100_000);
+    s.monthly[0] = month("M0", 100_000, 7_360_000) as never;
+    const me = s.people.find((p) => p.founder)!;
+    const old = {
+      id: "old",
+      who: me.id,
+      seat: "CEO",
+      title: "Grow revenue to €47.2M a year",
+      why: "Revenue over the last 12 months is €41.0M.",
+      kind: "rev",
+      base: 41_000_000,
+      target: 47_150_000,
+      dir: 1,
+      start: s.day,
+    } as never as import("./exec").Okr;
+    s.exec = { q: "2011 Q3", day: s.day, props: [old], picked: ["old"], held: true, hist: [] };
+    const up = deserialize(serialize(s));
+    const goal = up.exec!.props[0];
+    expect(goal.revBasis).toBe("operating");
+    expect(goal.base).toBeCloseTo(R.operatingRevenue(up));
+    expect(goal.target).toBeCloseTo(Math.max(R.operatingRevenue(up) * 1.15, R.operatingRevenue(up) + 20000));
+    expect(goal.title).toContain("operating revenue");
+    expect(goal.why).not.toContain("€41.0M");
+    expect(X.scoreOf(up, goal)).toBe(0);
+  });
+});
+
 describe("buying companies", () => {
   it("deals near your size, due diligence reveals the margin, a purchase adds revenue and staff to your rank, selling works", async () => {
     const A = await import("./acquisitions"),

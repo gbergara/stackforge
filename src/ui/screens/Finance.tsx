@@ -28,7 +28,7 @@ import { suitForTx } from "../../engine/founders";
 import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
 import { expectPay } from "../../engine/forecast";
-import { myRevenue } from "../../engine/ranking";
+import { myRevenue, operatingRevenue } from "../../engine/ranking";
 import { climate, multiple, needs, nextRound, valuation, fundingAdvice, roundProgress, pitchOdds } from "../../engine/funding";
 import { canChase, courtCost, courtName } from "../../engine/collections";
 import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
@@ -1538,6 +1538,7 @@ function Balance({ s }: { s: GameState }) {
           net = m - burn(s),
           byP = s.products.filter((p) => p.mrr > 0).sort((a, b) => b.mrr - a.mrr),
           ttm = myRevenue(s).ttm,
+          op = operatingRevenue(s),
           prof = profitStreak(s);
         return (
           <div className="grid g4">
@@ -1556,7 +1557,14 @@ function Balance({ s }: { s: GameState }) {
             <Kpi
               l={tr("Revenue, last 12 months")}
               v={fmt$(ttm)}
-              sub={tr("all income in the last 12 closed months; the ranking uses this")}
+              sub={
+                <>
+                  {tr("all income in the last 12 closed months; the ranking uses this")}
+                  {ttm - op > 1 && (
+                    <div>{tr("Operating revenue (last 12 months, excluding one-off asset sales): {{v0}}", { v0: fmt$(op) })}</div>
+                  )}
+                </>
+              }
             />
             <Kpi
               l={tr("Runway")}

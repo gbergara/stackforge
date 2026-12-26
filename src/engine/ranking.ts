@@ -301,6 +301,17 @@ export function myRevenue(s: GameState) {
     prev = m.slice(-24, -12).reduce((a, x) => a + x.rev, 0);
   return { ttm, growth: prev > 0 && m.length >= 24 ? ttm / prev - 1 : 0 };
 }
+/** [#327] Operating revenue over the last 12 closed months: all revenue except one-off asset sales (subsidiary
+ * disposals). Under IFRS 5 / IAS 1, disposal proceeds are not operating revenue; growth goals use this so a
+ * single sale doesn't inflate the base and target when it rolls out of the 12-month window. */
+export function operatingRevenue(s: GameState) {
+  let total = 0;
+  for (const m of s.monthly.slice(-12)) {
+    const oneOff = Object.entries(m.books?.rev ?? {}).reduce((a, [k, v]) => a + (k.startsWith("Asset sales|") ? v : 0), 0);
+    total += m.rev - oneOff;
+  }
+  return total;
+}
 /** OECD-Eurostat (2007). Compare two month-end counts 36 months apart.
  * Turnover needs two full 12-month totals ending on those same dates. */
 export function growth3(s: GameState) {

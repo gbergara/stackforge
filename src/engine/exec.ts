@@ -20,7 +20,7 @@ import { opsCover } from "./reliability";
 import { opportunities } from "./rivals";
 import { jobMarket } from "./hiring";
 import { mrr, burn } from "./ledger";
-import { myRevenue, stageOf, stageMetrics, STAGES, fmtRev } from "./ranking";
+import { myRevenue, operatingRevenue, stageOf, stageMetrics, STAGES, fmtRev } from "./ranking";
 import { mgrTitle, logCareer } from "./people";
 import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
@@ -79,6 +79,8 @@ export interface Okr {
   start?: number;
   score?: number;
   end?: number /** [M117] how we get there */;
+  /** [#327] revenue goals: "operating" excludes one-off asset sales; older plans had no basis (all revenue) */
+  revBasis?: "operating";
   steps?: Step[];
 }
 /** One step of a goal's action plan: an action the game can take (act), or a place where you decide (go). */
@@ -512,7 +514,7 @@ export function measure(s: GameState, o: Okr): number {
       return live.length ? Math.min(...live.map(opsCover)) : 1;
     }
     case "rev":
-      return myRevenue(s).ttm;
+      return o.revBasis === "operating" ? operatingRevenue(s) : myRevenue(s).ttm;
     case "mrr":
       return mrr(s);
     case "runway": {
@@ -612,6 +614,25 @@ export const fmtOkr = (o: Okr, v: number) =>
                 : "no"
               : Math.round(v).toLocaleString(numLoc());
 
+/** [#327] The CEO's revenue goal from today's operating revenue: +15%, never less than €20k. */
+function revenueGoal(s: GameState) {
+  const m = stageMetrics(s),
+    st = stageOf(s, m),
+    next = STAGES[st.k + 1],
+    base = operatingRevenue(s),
+    target = Math.max(base * 1.15, base + 20000);
+  return {
+    base,
+    target,
+    revBasis: "operating" as const,
+    title: tr("Grow operating revenue to {{v0}} a year", { v0: fmtRev(target) }),
+    why: tr(
+      "Starting from {{v0}} a year in operating revenue (last 12 months, excluding one-off asset sales).{{v1}} +15% in a quarter is a stretch; 0.7 is a good result.",
+      { v0: fmtRev(base), v1: next ? tr(" Next stage: {{l}}.", { l: next.l }) : "" },
+    ),
+  };
+}
+
 /** Each executive's proposals, from the company's numbers now. */
 export function proposals(s: GameState): Okr[] {
   const out: Okr[] = [],
@@ -670,22 +691,7 @@ export function proposals(s: GameState): Okr[] {
     for (const k of domains) {
       cur = k;
       if (k === "ceo") {
-        const m = stageMetrics(s),
-          st = stageOf(s, m),
-          next = STAGES[st.k + 1],
-          rev = myRevenue(s).ttm;
-        const t = Math.max(rev * 1.15, rev + 20000);
-        add(x, {
-          title: tr("Grow revenue to {{v0}} a year", { v0: fmtRev(t) }),
-          why: tr("Revenue over the last 12 months is {{v0}}.{{v1}} +15% in a quarter is a stretch; 0.7 is a good result.", {
-            v0: fmtRev(rev),
-            v1: next ? tr(" Next stage: {{l}}.", { l: next.l }) : "",
-          }),
-          kind: "rev",
-          base: rev,
-          target: t,
-          dir: 1,
-        });
+        add(x, { kind: "rev", dir: 1, ...revenueGoal(s) });
       } else if (k === "eng" || k === "ops" || k === "qa") {
         const buggy = [...live].sort((a, b) => b.bugs - a.bugs)[0];
         if (buggy && buggy.bugs > 8)
@@ -1246,7 +1252,15 @@ export function execPick(s: GameState, ids: string[]): string {
   for (const o of e.props)
     if (ok.includes(o.id)) {
       o.start = s.day;
-      o.base = o.kind === "clientRev" || o.kind === "gigs" ? 0 : measure(s, o);
+      if (o.kind === "rev") {
+        // [#327] a late approval freezes the starting point, target and copy together from today's numbers
+        const r = revenueGoal(s);
+        o.revBasis = r.revBasis;
+        o.base = r.base;
+        o.target = r.target;
+        o.title = r.title;
+        o.why = r.why;
+      } else o.base = o.kind === "clientRev" || o.kind === "gigs" ? 0 : measure(s, o);
     }
   // [M118] the meeting mail is answered
   for (const f of s.feed) if (f.choices && !f.done && (f.en ?? f.title) === `${e.q} executive meeting`) f.done = true;
@@ -1485,6 +1499,7 @@ export function reconcileGoals(s: GameState): string[] {
   for (const o of e.props.filter((x) => e.picked.includes(x.id) && x.end == null)) {
     const same = fresh.find((f) => f.kind === o.kind && (f.cat ?? "") === (o.cat ?? "") && (f.seat === o.seat || f.who === o.who));
     if (same) {
+      if (o.kind === "rev") continue; // [#327] a revenue goal keeps its agreed starting point and target for the quarter
       if (same.title !== o.title) {
         for (const j of s.jobs) if (j.src?.startsWith(o.title)) j.src = same.title + j.src.slice(o.title.length);
         out.push(`${o.title} → ${same.title}`);
@@ -2692,6 +2707,22 @@ export function jobsProgress(s: GameState, role: string): { hired: number; open:
     hired: s.people.filter((p) => p.role === role && p.hired >= since).length,
     open: (s.jobs ?? []).filter((j) => j.role === role).reduce((q, j) => q + (j.count ?? 1), 0),
   };
+}
+
+/** [#327] Open revenue plans saved before revenue goals excluded one-off asset sales: put them on the operating
+ * basis with a fresh, consistent baseline, target and explanation. Closed quarters and their scores stay as they were. */
+export function fixRevenueGoals(s: GameState) {
+  const e = s.exec;
+  if (!e) return;
+  for (const o of e.props) {
+    if (o.kind !== "rev" || o.end != null || o.revBasis === "operating") continue;
+    const r = revenueGoal(s);
+    o.revBasis = r.revBasis;
+    o.base = r.base;
+    o.target = r.target;
+    o.title = r.title;
+    o.why = r.why;
+  }
 }
 
 /** [M119] One-off: headcount goals planned before counted hiring steps get their steps rebuilt (ticked ones kept). */

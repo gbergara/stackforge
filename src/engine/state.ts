@@ -11,7 +11,7 @@ import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { baseEntities, engOf } from "./ledger";
 import { backfillMedals } from "./allhands";
-import { fixHeadsPlans } from "./exec";
+import { fixHeadsPlans, fixRevenueGoals } from "./exec";
 import { releaseFrozen } from "./work";
 import { clevelsOutOfTeams } from "./exec";
 import { setHasCeo, setFounderSeat } from "./people";
@@ -437,6 +437,7 @@ export function upgrade(raw: unknown): GameState {
   if (s.company) setFounderSeat(founderTitle(s));
   for (const p of s.products) if (p.frozen != null && p.thawTeams == null) releaseFrozen(s, p); // [M118] frozen products leave development teams
   fixHeadsPlans(s); // [M119] hiring goals: one counted step per role for the whole gap
+  fixRevenueGoals(s); // [#327] open revenue goals from before one-off asset sales were excluded
   rehomeJobs(s); // [M118] open positions in a team that doesn't do that work move to one that does
   if (s.exec) refreshPlans(s); // [M117] goals approved before plans existed get their steps
   clevelsOutOfTeams(s);

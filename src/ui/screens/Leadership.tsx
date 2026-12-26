@@ -167,15 +167,23 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
         </div>
       )}
       {live ? (
-        <div className="row small" style={{ gap: 10 }}>
-          <div style={{ flex: 1 }}>
-            <Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} />
+        <>
+          <div className="row small" style={{ gap: 10 }}>
+            <div style={{ flex: 1 }}>
+              <Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} />
+            </div>
+            <span className="num">
+              {fmtOkr(o, v)} / {fmtOkr(o, o.target)}
+            </span>
+            <b className="num">{Math.round(sc * 100)}%</b>
           </div>
-          <span className="num">
-            {fmtOkr(o, v)} / {fmtOkr(o, o.target)}
-          </span>
-          <b className="num">{Math.round(sc * 100)}%</b>
-        </div>
+          <div className="tiny mute">{tr("Plan start {{v0}} → target {{v1}}", { v0: fmtOkr(o, o.base), v1: fmtOkr(o, o.target) })}</div>
+          {(v - o.base) * o.dir < 0 && (
+            <div className="tiny bad">
+              {tr("Behind the starting point ({{v0}}): progress stays at 0% until it recovers.", { v0: fmtOkr(o, o.base) })}
+            </div>
+          )}
+        </>
       ) : (
         <div className="small">{tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, v), v1: fmtOkr(o, o.target) })}</div>
       )}

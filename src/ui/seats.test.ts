@@ -6,6 +6,7 @@ import { act, deserialize, newGame, serialize, type GameState, type Person, type
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
+import { proposals } from "../engine/exec";
 import { setLang } from "../i18n";
 import { Leadership } from "./screens/Leadership";
 import { OrgChart, Orgs } from "./screens/Orgs";
@@ -152,5 +153,30 @@ describe("[#269] CPO and the Product organization in the org chart", () => {
     const chart = renderToStaticMarkup(createElement(OrgChart, { s: withOrg }));
     expect(chart).toContain("No director");
     expect(chart).toContain("Product discovery");
+  });
+});
+
+describe("[#327] revenue goals show baseline, target and why progress is 0%", () => {
+  it("renders start, target and the below-start explanation in English and Spanish", () => {
+    const s = setup(327);
+    s.monthly = Array.from({ length: 12 }, (_, i) => ({
+      label: `M${i}`,
+      rev: 100_000,
+      cost: 0,
+      books: { rev: { "Subscriptions|Ledger": 100_000 }, exp: {}, capex: 0, fin: 0, days: 30 },
+      day: 0,
+    })) as never;
+    const rev = proposals(s).find((o) => o.kind === "rev")!;
+    s.exec = { q: "2012 Q1", day: s.day, props: [rev], picked: [rev.id], held: true, hist: [] };
+    // revenue falls below the plan's starting point
+    s.monthly[11] = { ...s.monthly[11], rev: 50_000, books: { ...s.monthly[11].books, rev: { "Subscriptions|Ledger": 50_000 } } } as never;
+    const html = renderToStaticMarkup(createElement(Leadership, { s }));
+    expect(html).toContain("Plan start €1.2M → target €1.4M");
+    expect(html).toContain("Behind the starting point (€1.2M): progress stays at 0% until it recovers.");
+    expect(html).toContain("excluding one-off asset sales");
+    setLang("es");
+    const es = renderToStaticMarkup(createElement(Leadership, { s }));
+    expect(es).toContain("Inicio del plan €1.2M → objetivo €1.4M");
+    expect(es).toContain("Por detrás del punto de partida (€1.2M)");
   });
 });
