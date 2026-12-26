@@ -1393,8 +1393,8 @@ export const DOCS: Doc[] = [
   {
     id: "letting",
     grp: "Office & gear",
-    name: "Renting out an office you own",
-    drives: "Tenant offers, lease income, empty months",
+    name: "Renting out an owned office or subletting a rented one",
+    drives: "Tenant offers, lease or sublease income, empty months",
     f: "market rent = local rent per m² (with the property cycle) × m² × condition factor (0.75 needs work → 1.35 prime)\nweekly chance a tenant offers = min(60%, 10% × (ask ÷ market)^−5 × the local cycle)\nexpected wait = 1 ÷ that chance (≈ 10 weeks at market, ≈ 16 at +10%)\nleases of 3–10 years; ending one early costs 3 months' rent\nyou keep paying the mortgage, property tax (0.6%/yr) and upkeep\na rented office can be sublet whole (with the landlord's consent): subleases of 1–3 years, and you keep paying your rent\nwith an accountant: an office empty for 30 days is flagged (then every 90) with their suggested ask, or selling / giving it up",
     p: [],
     ref: "Wheaton & Torto (1988), Vacancy rates and the future of office rents; Rosen & Smith (1983), The price-adjustment process for rental housing and the natural vacancy rate.",

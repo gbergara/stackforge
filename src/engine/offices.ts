@@ -533,7 +533,7 @@ export const letWaitWeeks = (s: GameState, o: Office, ask: number) =>
   1 / Math.min(0.6, 0.1 * Math.pow(ask / marketLetRent(s, o), -5) * Math.min(1.4, cycle(s, o.city)));
 export function whyCantLet(s: GameState, o: Office): string {
   if (o.kind === "cowork") return tr("Coworking desks can't be let.");
-  if (o.sublet?.whole) return tr("It's already let.");
+  if (o.sublet?.whole) return o.own ? tr("It's already let.") : tr("It's already sublet.");
   if (o.sublet && !o.sublet.flex) return tr("{{who}} sublets desks there: end that first.", { who: o.sublet.who });
   if (o.renoUntil && s.day < o.renoUntil) return tr("Wait for the builders to finish.");
   const n = occupants(s, o).filter((p) => p.mode !== "remote").length;
@@ -551,24 +551,29 @@ export function listForRent(s: GameState, id: string, ask: number): string {
   if (!o) return "";
   if (ask <= 0) {
     o.letting = undefined;
-    return tr("{{name}} is off the rental market.", { name: o.name });
+    return o.own
+      ? tr("{{name}} is off the rental market.", { name: o.name })
+      : tr("{{name}} is off the sublease market.", { name: o.name });
   }
   const why = whyCantLet(s, o);
   if (why) return why;
   o.letting = { ask: Math.round(ask / 50) * 50, since: o.letting?.since ?? s.day };
   const mk = marketLetRent(s, o),
-    r = ask / mk;
-  return tr("{{name}} listed at {{v1}} a month (market ≈ {{v2}}). {{v3}}", {
-    name: o.name,
-    v1: fmt$(o.letting.ask),
-    v2: fmt$(mk),
-    v3:
+    r = ask / mk,
+    v3 =
       r > 1.15
         ? tr("That's well above market: expect a long wait.")
         : r < 0.9
           ? tr("Below market: it should go quickly.")
-          : tr("Typically a tenant within 2–3 months."),
-  });
+          : tr("Typically a tenant within 2–3 months.");
+  return o.own
+    ? tr("{{name}} listed at {{v1}} a month (market ≈ {{v2}}). {{v3}}", { name: o.name, v1: fmt$(o.letting.ask), v2: fmt$(mk), v3 })
+    : tr("{{name}} listed for sublease at {{v1}} a month (market ≈ {{v2}}). {{v3}}", {
+        name: o.name,
+        v1: fmt$(o.letting.ask),
+        v2: fmt$(mk),
+        v3,
+      });
 }
 /** Once an office has a tenant, every other pending offer for it (whole office or desks) is declined at once. */
 export function declineOfficeOffers(s: GameState, id: string, why: FeedText) {

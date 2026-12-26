@@ -786,24 +786,40 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
   const mk = marketLetRent(s, o),
     [ask, setAsk] = useState(0),
     [open, setOpen] = useState(false),
-    why = whyCantLet(s, o);
+    why = whyCantLet(s, o),
+    sub = !o.own;
   if (o.sublet?.whole)
     return (
       <div className="alert tip">
         <div>
-          <b>{tr("Let to {{who}}", { who: o.sublet.who })}</b>
+          <b>{sub ? tr("Sublet to {{who}}", { who: o.sublet.who }) : tr("Let to {{who}}", { who: o.sublet.who })}</b>
           {o.sublet.kind ? <span className="dim"> · {o.sublet.kind}</span> : null}
           <p>
-            {tr("{{v0}}+{{v1}}/month until {{v2}} {{v3}} (market today ≈ {{v4}}). You still pay the mortgage, property tax and upkeep.", {
-              v0:
-                o.sublet.since != null
-                  ? tr("Tenant since {{v0}} {{v1}} · ", { v0: shortDate(s, o.sublet.since), v1: year(s, o.sublet.since) })
-                  : "",
-              v1: fmt$(o.sublet.rent),
-              v2: shortDate(s, o.sublet.until),
-              v3: year(s, o.sublet.until),
-              v4: fmt$(mk),
-            })}
+            {sub
+              ? tr("{{v0}}+{{v1}}/month until {{v2}} {{v3}} (market today ≈ {{v4}}). You still pay your rent of {{v5}} a month.", {
+                  v0:
+                    o.sublet.since != null
+                      ? tr("Subtenant since {{v0}} {{v1}} · ", { v0: shortDate(s, o.sublet.since), v1: year(s, o.sublet.since) })
+                      : "",
+                  v1: fmt$(o.sublet.rent),
+                  v2: shortDate(s, o.sublet.until),
+                  v3: year(s, o.sublet.until),
+                  v4: fmt$(mk),
+                  v5: fmt$(o.rent),
+                })
+              : tr(
+                  "{{v0}}+{{v1}}/month until {{v2}} {{v3}} (market today ≈ {{v4}}). You still pay the mortgage, property tax and upkeep.",
+                  {
+                    v0:
+                      o.sublet.since != null
+                        ? tr("Tenant since {{v0}} {{v1}} · ", { v0: shortDate(s, o.sublet.since), v1: year(s, o.sublet.since) })
+                        : "",
+                    v1: fmt$(o.sublet.rent),
+                    v2: shortDate(s, o.sublet.until),
+                    v3: year(s, o.sublet.until),
+                    v4: fmt$(mk),
+                  },
+                )}
           </p>
         </div>
         <button
@@ -811,7 +827,9 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
           title={tr("Commercial leases can't be ended for free")}
           onClick={() => dispatch({ t: "endSublet", id: o.id })}
         >
-          {tr("End the lease early · {{v0}}", { v0: fmt$(o.sublet.rent * 3) })}
+          {sub
+            ? tr("Break the sublease early · {{v0}}", { v0: fmt$(o.sublet.rent * 3) })
+            : tr("End the lease early · {{v0}}", { v0: fmt$(o.sublet.rent * 3) })}
         </button>
       </div>
     );
@@ -819,12 +837,21 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
     return (
       <div className="alert tip">
         <div>
-          <b>{tr("For rent at {{v0}}/month", { v0: fmt$(o.letting.ask) })}</b>
+          <b>
+            {sub
+              ? tr("For sublease at {{v0}}/month", { v0: fmt$(o.letting.ask) })
+              : tr("For rent at {{v0}}/month", { v0: fmt$(o.letting.ask) })}
+          </b>
           <p>
-            {tr(
-              "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a tenant at this price. Offers arrive in the inbox.",
-              { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(letWaitWeeks(s, o, o.letting.ask)) },
-            )}
+            {sub
+              ? tr(
+                  "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a subtenant at this price. Offers arrive in the inbox.",
+                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(letWaitWeeks(s, o, o.letting.ask)) },
+                )
+              : tr(
+                  "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a tenant at this price. Offers arrive in the inbox.",
+                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(letWaitWeeks(s, o, o.letting.ask)) },
+                )}
           </p>
         </div>
         <div className="row" style={{ gap: 4 }}>
@@ -847,8 +874,8 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
   if (!open)
     return (
       <div className="row small" style={{ gap: 8 }}>
-        <button className="btn sm" onClick={() => setOpen(true)}>
-          {tr("Rent it out…")}
+        <button className="btn sm" disabled={!!why} title={why || undefined} onClick={() => setOpen(true)}>
+          {sub ? tr("Sublet it out…") : tr("Rent it out…")}
         </button>
         <span className="dim tiny">
           {why ||
@@ -859,7 +886,7 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
   return (
     <div className="stack small" style={{ gap: 6, background: "var(--panel2)", borderRadius: 8, padding: 10 }}>
       <div className="row between">
-        <b>{tr("Rent out {{name}}", { name: officeName(o) })}</b>
+        <b>{sub ? tr("Sublet {{name}}", { name: officeName(o) }) : tr("Rent out {{name}}", { name: officeName(o) })}</b>
         <button className="btn sm ghost" onClick={() => setOpen(false)}>
           {tr("Close")}
         </button>
@@ -890,7 +917,9 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
             <div className="row" style={{ gap: 8 }}>
               <span className="mute">
                 {tr("{{who}} suggests asking", { who: adv.who })} <b className="num">{fmt$(adv.ask)}</b>
-                {tr(": the best rent over a 5-year lease once the wait is counted.")}
+                {sub
+                  ? tr(": the best rent over the sublease once the wait is counted.")
+                  : tr(": the best rent over a 5-year lease once the wait is counted.")}
               </span>
               {a !== adv.ask && (
                 <button className="btn sm ghost" onClick={() => setAsk(adv.ask)}>
@@ -907,7 +936,7 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
             </span>
           </div>
           <div className="row between">
-            <span className="mute">{tr("Net once let")}</span>
+            <span className="mute">{sub ? tr("Net once sublet") : tr("Net once let")}</span>
             <b className={"num " + (a - cost >= 0 ? "good" : "warn")}>
               {a - cost >= 0 ? "+" : "−"}
               {fmt$(Math.abs(a - cost))}/month
@@ -921,13 +950,17 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
                 setOpen(false);
               }}
             >
-              {tr("List it at {{v0}}/month", { v0: fmt$(a) })}
+              {sub ? tr("Offer it for sublease at {{v0}}/month", { v0: fmt$(a) }) : tr("List it at {{v0}}/month", { v0: fmt$(a) })}
             </button>
           </div>
           <span className="dim tiny">
-            {tr(
-              "Tenants sign 3–10 year leases. The higher you ask above market, the longer it sits empty (each 10% over roughly halves the chance per week). Ending a lease early costs three months' rent.",
-            )}
+            {sub
+              ? tr(
+                  "Subleases need your landlord's consent and run 1–3 years. The higher you ask above market, the longer it sits empty (each 10% over roughly halves the chance per week). Ending a sublease early costs three months' rent.",
+                )
+              : tr(
+                  "Tenants sign 3–10 year leases. The higher you ask above market, the longer it sits empty (each 10% over roughly halves the chance per week). Ending a lease early costs three months' rent.",
+                )}
           </span>
         </>
       )}
@@ -963,9 +996,11 @@ function OfficeList({ s }: { s: GameState }) {
                 ppl = occupants(s, x),
                 net = officeMonthly(s, x) - (x.sublet?.rent ?? 0);
               const st = x.sublet?.whole ? (
-                <Pill k="good">{tr("Let to {{who}}", { who: x.sublet.who })}</Pill>
+                <Pill k="good">{x.own ? tr("Let to {{who}}", { who: x.sublet.who }) : tr("Sublet to {{who}}", { who: x.sublet.who })}</Pill>
               ) : x.letting ? (
-                <Pill k="info">{tr("For rent · {{v0}}", { v0: fmt$(x.letting.ask) })}</Pill>
+                <Pill k="info">
+                  {x.own ? tr("For rent · {{v0}}", { v0: fmt$(x.letting.ask) }) : tr("For sublease · {{v0}}", { v0: fmt$(x.letting.ask) })}
+                </Pill>
               ) : x.renoUntil && s.day < x.renoUntil ? (
                 <Pill k="warn">{tr("Renovating")}</Pill>
               ) : x.sublet ? (

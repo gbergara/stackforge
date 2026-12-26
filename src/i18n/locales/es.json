@@ -7435,5 +7435,19 @@
  "Prefer": "Preferir",
  "Avoid": "Evitar",
  "Hiring preferences updated.": "Preferencias de contratación actualizadas.",
- ": the best rent over the sublease once the wait is counted.": ": el mejor alquiler durante el subarriendo contando la espera."
+ "{{v0}}+{{v1}}/month until {{v2}} {{v3}} (market today ≈ {{v4}}). You still pay your rent of {{v5}} a month.": "{{v0}}+{{v1}}/mes hasta {{v2}} {{v3}} (mercado hoy ≈ {{v4}}). Sigues pagando tu alquiler de {{v5}} al mes.",
+ "Subtenant since {{v0}} {{v1}} · ": "Subarrendatario desde {{v0}} {{v1}} · ",
+ "Break the sublease early · {{v0}}": "Terminar el subarriendo antes · {{v0}}",
+ "For sublease at {{v0}}/month": "En subarriendo a {{v0}}/mes",
+ "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a subtenant at this price. Offers arrive in the inbox.": "Anunciada hace {{v0}} semanas · mercado ≈ {{v1}} · suele tardar {{v2}} semanas en encontrar un subarrendatario a este precio. Las ofertas llegan a la bandeja de entrada.",
+ "Sublet it out…": "Subarrendarla…",
+ "Sublet {{name}}": "Subarrendar {{name}}",
+ ": the best rent over the sublease once the wait is counted.": ": el mejor alquiler durante el subarriendo contando la espera.",
+ "Net once sublet": "Neto una vez subarrendada",
+ "Offer it for sublease at {{v0}}/month": "Ofrecerla en subarriendo a {{v0}}/mes",
+ "Subleases need your landlord's consent and run 1–3 years. The higher you ask above market, the longer it sits empty (each 10% over roughly halves the chance per week). Ending a sublease early costs three months' rent.": "Los subarriendos necesitan el consentimiento del casero y duran de 1 a 3 años. Cuanto más pidas por encima del mercado, más tiempo estará vacía (cada 10% de más reduce a la mitad la probabilidad semanal). Terminar un subarriendo antes cuesta tres meses de alquiler.",
+ "For sublease · {{v0}}": "En subarriendo · {{v0}}",
+ "It's already sublet.": "Ya está subarrendada.",
+ "{{name}} is off the sublease market.": "{{name}} ya no está en el mercado de subarriendo.",
+ "{{name}} listed for sublease at {{v1}} a month (market ≈ {{v2}}). {{v3}}": "{{name}} anunciada en subarriendo a {{v1}} al mes (mercado ≈ {{v2}}). {{v3}}"
 }
