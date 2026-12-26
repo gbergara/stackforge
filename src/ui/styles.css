@@ -5295,3 +5295,85 @@ details.stmtmonth > summary > b {
   flex-wrap: wrap;
   margin-left: auto;
 }
+/* [#335] Dedicated outsourcing subsidiary workspace (subgame). */
+.subworkspace {
+  max-width: 1180px;
+}
+.subworkspace .subhero {
+  align-items: flex-start;
+}
+.subworkspace .subback {
+  margin-left: -8px;
+  color: var(--mute);
+}
+.subworkspace .subkpis {
+  margin-bottom: 12px;
+}
+.subteamgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.subteam {
+  border-left: 3px solid var(--acc);
+}
+.subteam .subperson {
+  padding: 4px 0;
+  border-top: 1px solid var(--line);
+}
+.subteam .subperson:first-child {
+  border-top: 0;
+}
+.subcontract {
+  display: grid;
+  gap: 4px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.subcontract:first-child {
+  border-top: 0;
+}
+.suboffer {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.suboffer:first-of-type {
+  border-top: 0;
+}
+.subteamrow {
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.subteamrow:first-of-type {
+  border-top: 0;
+}
+.advisor-finding {
+  border-left: 4px solid var(--line2);
+}
+.advisor-critical {
+  border-left-color: var(--bad);
+}
+.advisor-warn {
+  border-left-color: var(--warn);
+}
+.advisor-info {
+  border-left-color: var(--info);
+}
+.advisor-good {
+  border-left-color: var(--good);
+}
+.advisor-evidence {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+}
+@media (max-width: 700px) {
+  .subworkspace .subhero {
+    flex-direction: column;
+  }
+  .subteamgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

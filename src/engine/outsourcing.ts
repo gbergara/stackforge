@@ -118,6 +118,26 @@ export function moveTeamIntoSub(s: GameState, teamId: string, subId: string): st
   return tr("{{team}} now works for {{name}}.", { team: plan.team.name, name: x.name });
 }
 
+/** Move one subsidiary team back under the parent company. Its client contracts go with it. */
+export function returnTeamToParent(s: GameState, teamId: string): string {
+  const t = s.teams.find((v) => v.id === teamId);
+  if (!t?.sub) return "";
+  const x = (s.subs ?? []).find((v) => v.id === t.sub && isOutsourcingSub(v));
+  if (!x) {
+    t.sub = undefined;
+    return "";
+  }
+  if (s.teams.filter((v) => v.sub === x.id).length <= 1)
+    return tr("{{name}} needs at least one team: close the subsidiary instead.", { name: x.name });
+  const contractIds = new Set(
+    t.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
+  );
+  t.sub = undefined;
+  for (const c of s.contracts) if (contractIds.has(c.id)) c.sub = undefined;
+  refreshOutsourcingSub(s, x);
+  return tr("{{team}} returned to the parent company.", { team: t.name });
+}
+
 /** Close an outsourcing subsidiary: its teams return to the parent; the people are never silently sold or removed. */
 export function dissolveOutsourcingSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id && isOutsourcingSub(v));

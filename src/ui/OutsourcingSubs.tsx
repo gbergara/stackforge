@@ -5,7 +5,7 @@ import type { Sub } from "../engine/acquisitions";
 import { outsourcingStats, outsourcingSubs, spinOutPlan } from "../engine/outsourcing";
 import { tr, tx } from "../i18n";
 import { Flag } from "./face";
-import { Pill, openDeep } from "./kit";
+import { Pill } from "./kit";
 import { dispatch } from "./store";
 import { TeamPicker } from "./TeamPicker";
 import { cityById } from "../engine/data/offices";
@@ -34,8 +34,15 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
           </div>
         </div>
         <div className="row" style={{ gap: 4 }}>
-          <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "teams" })}>
-            {tr("Manage teams")}
+          <button
+            type="button"
+            className="btn sm primary"
+            onClick={() => {
+              location.hash = `sub?sub=${encodeURIComponent(x.id)}`;
+              document.querySelector(".main")?.scrollTo(0, 0);
+            }}
+          >
+            {tr("Open subsidiary")} ›
           </button>
           <button
             type="button"

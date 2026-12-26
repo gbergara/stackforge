@@ -10,6 +10,7 @@ import { outsourcingSubs } from "../engine/outsourcing";
 import { OutsourcingSubs } from "./OutsourcingSubs";
 import { Subsidiaries } from "./screens/Acquire";
 import { TeamCard } from "./screens/Team";
+import { Subsidiary } from "./screens/Subsidiary";
 
 function setup() {
   const s = newGame(266, "mad", "OutCo", 2012);
@@ -66,5 +67,11 @@ describe("[#266] outsourcing UI", () => {
     html = renderToStaticMarkup(createElement(Subsidiaries, { s }));
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Close subsidiary");
+
+    html = renderToStaticMarkup(createElement(Subsidiary, { s, subId: x.id, go: () => {} }));
+    expect(html).toContain("Standalone P&amp;L");
+    expect(html).toContain("DeliveryCo");
+    expect(html).toContain("Client Squad");
+    expect(html).not.toContain("Just me");
   });
 });

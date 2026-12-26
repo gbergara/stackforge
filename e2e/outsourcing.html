@@ -24,14 +24,39 @@ f.onload = async () => {
     const main = W.document.querySelector("main").innerText;
     if (!/Outsourcing/.test(main) || !/Revenue \(12m\)/.test(main) || !main.includes(team.name)) throw new Error("subsidiary card missing after spin-out");
     if (!sf.S().subs?.some((x) => x.kind === "outsourcing" && x.name === team.name + " Delivery")) throw new Error("subsidiary not created in state");
-    W.sessionStorage.setItem("sf.deep.company", "subs"); W.location.hash = "#overview"; await wait(50); W.location.hash = "#company"; await wait(250);
+    const open = [...W.document.querySelectorAll("button")].find((b) => /Open subsidiary/.test(b.textContent));
+    if (!open) throw new Error("Open subsidiary button missing");
+    open.click(); await wait(300);
+    if (!W.location.hash.startsWith("#sub?sub=")) throw new Error("subsidiary route not opened: " + W.location.hash);
+    let sub = W.document.querySelector("main").innerText;
+    if (!/Standalone P&L/.test(sub) || !sub.includes(team.name + " Delivery")) throw new Error("subsidiary workspace missing P&L/name");
+    const teamTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Teams & people/.test(b.textContent));
+    if (!teamTab) throw new Error("subsidiary teams tab missing");
+    teamTab.click(); await wait(200);
+    sub = W.document.querySelector("main").innerText;
+    if (!sub.includes(team.name) || W.document.querySelectorAll("[data-sub-team]").length !== 1) throw new Error("subsidiary workspace is not scoped to its own teams");
+    const edit = [...W.document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Edit team");
+    if (!edit) throw new Error("edit team action missing");
+    edit.click(); await wait(150);
+    if (!W.document.querySelector('[role="dialog"]')) throw new Error("team editor did not open");
+    W.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Escape" })); await wait(100);
+    const axe = async (where) => {
+      const r = await W.axe.run(W.document.getElementById("root"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] } });
+      if (r.violations.length) throw new Error("axe " + where + ": " + r.violations.map((v) => v.id).join(", "));
+    };
+    await axe("subsidiary workspace");
+    const clientsTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Client work/.test(b.textContent));
+    if (!clientsTab) throw new Error("subsidiary client work tab missing");
+    clientsTab.click(); await wait(150);
+    await axe("subsidiary client work");
+    const summaryTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Overview/.test(b.textContent));
+    if (summaryTab) { summaryTab.click(); await wait(100); }
+    const back = [...W.document.querySelectorAll("button")].find((b) => /Subsidiaries/.test(b.textContent));
+    if (!back) throw new Error("back to Subsidiaries missing");
+    back.click(); await wait(250);
     const comp = W.document.querySelector("main").innerText;
     if (!/Close subsidiary/.test(comp) || !comp.includes(team.name + " Delivery")) throw new Error("Company → Subsidiaries missing the arm");
-    W.sessionStorage.setItem("sf.deep.team", "teams"); W.location.hash = "#overview"; await wait(50); W.location.hash = "#team"; await wait(250);
-    const teams = W.document.querySelector("main").innerText;
-    if (!/Outsourcing:/.test(teams)) throw new Error("team list missing subsidiary badge");
-    const r = await W.axe.run(W.document.getElementById("root"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] } });
-    if (r.violations.length) throw new Error("axe: " + r.violations.map((v) => v.id + " " + v.nodes.map((n) => n.target.join(" ") + " " + (n.any?.[0]?.message || "")).join(" | ")).join("; "));
+    await axe("subsidiaries");
     out.textContent = "NO ERRORS";
   } catch (e) { out.textContent = String(e); }
 };

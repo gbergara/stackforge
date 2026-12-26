@@ -3,7 +3,7 @@ import { DecisionInbox } from "./DecisionInbox";
 import { tr, perLang, tx } from "../i18n";
 import { Landing } from "./Landing";
 
-import { openDeep } from "./kit";
+import { openDeep, hashParam } from "./kit";
 import { World } from "./screens/World";
 import { STAGES, fmtRank } from "../engine/ranking";
 import { Research } from "./screens/Research";
@@ -48,6 +48,7 @@ import {
 import { desktop, DIR } from "./savefile";
 import { Backdrop, Icon } from "./kit";
 import { Overview } from "./screens/Overview";
+import { Subsidiary } from "./screens/Subsidiary";
 import { WorkerPilot } from "./WorkerPilot";
 import { Work } from "./screens/Work";
 import { Products } from "./screens/Products";
@@ -80,8 +81,8 @@ const SCREENS = perLang(
       ["engine", tr("Engine")],
     ] as const,
 );
-type Screen = (typeof SCREENS)[number][0];
-const isScreen = (h: string): h is Screen => SCREENS.some(([k]) => k === h);
+type Screen = (typeof SCREENS)[number][0] | "sub";
+const isScreen = (h: string): h is Screen => h === "sub" || SCREENS.some(([k]) => k === h);
 
 const routeNow = (): Screen => {
   const h = location.hash.slice(1).split("?")[0];
@@ -993,6 +994,7 @@ export function App() {
     countries: <Countries s={s} />,
     industries: <Industries s={s} />,
     engine: <Engine s={s} go={go} />,
+    sub: <Subsidiary key={hashParam("sub") ?? ""} s={s} subId={hashParam("sub") ?? ""} go={go} />,
   }[route];
   return (
     <div className="app">

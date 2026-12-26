@@ -205,7 +205,10 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(act(s, { t: "moveTeamToSub", team: "t2", sub: x.id })).toContain("Squad Two");
     expect(s.teams.find((t) => t.id === "t2")!.sub).toBe(x.id);
     expect(subHeads(s, x)).toBe(3);
-    expect(act(s, { t: "moveMember", person: s.people.find((p) => p.founder)!.id, team: "t2" })).not.toBe("");
+    expect(act(s, { t: "returnTeam", team: "t2" })).toContain("returned to the parent");
+    expect(s.teams.find((t) => t.id === "t2")!.sub).toBeUndefined();
+    expect(act(s, { t: "returnTeam", team: "t1" })).toContain("at least one team");
+    expect(act(s, { t: "moveMember", person: s.people.find((p) => p.founder)!.id, team: "t1" })).not.toBe("");
     expect(act(s, { t: "dissolveSub", id: x.id })).toContain("DeliveryCo");
     expect(outsourcingSubs(s)).toHaveLength(0);
     expect(s.teams.find((t) => t.id === "t1")!.sub).toBeUndefined();
