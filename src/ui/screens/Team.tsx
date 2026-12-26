@@ -34,7 +34,7 @@ import { deptCap, recruiterFor, peopleCare, topPerformers, recruitingAdvice } fr
 import { Roles } from "./Roles";
 import { BackOfficeCard } from "./Budget";
 import { JobMarket } from "./JobMarket";
-import { AddMember, DutyPicker, PeopleList, TeamCalendar, Unassigned } from "./TeamViews";
+import { AddMember, DutyPicker, Pager, PeopleList, TeamCalendar, Unassigned } from "./TeamViews";
 import { isBackOffice, projectsOf, switchKeep, maxProducts, targetKey, spreadThin, balancer } from "../../engine/work";
 import { Fragment, useEffect, useState } from "react";
 import { roomIn, officesWithRoom, deskNeed, capacityAll, desksUsedAll, hiringPrefs, defaultHireOffice } from "../../engine/offices";
@@ -184,170 +184,187 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
   );
 }
 
+const CARD_PAGE = 24;
 function People({ s }: { s: GameState }) {
   const [armed, setArmed] = useState("");
-  const [open, setOpen] = useState("");
+  const [open, setOpen] = useState(""),
+    [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(s.people.length / CARD_PAGE)),
+    curPage = Math.min(page, pages),
+    from = s.people.length ? (curPage - 1) * CARD_PAGE + 1 : 0,
+    to = Math.min(curPage * CARD_PAGE, s.people.length),
+    shown = s.people.slice(from ? from - 1 : 0, to);
+  const goPage = (p: number) => {
+    if (curPage === p) return;
+    setPage(p);
+    setOpen("");
+    document.getElementById("main")?.scrollTo(0, 0);
+  };
   return (
-    <div className="ptiles">
-      {s.people.map((p) => {
-        const t = s.teams.find((x) => x.members.includes(p.id));
-        const techs = Object.entries(p.tp)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 6);
-        return (
-          <article key={p.id} className="ptile" style={t?.color ? { borderTopColor: t.color } : undefined}>
-            <div className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
-              <Av p={p} lg shirt={t?.color} />
-              <div style={{ minWidth: 0, flex: 1 }}>
-                <button className="linkbtn" onClick={() => openPerson(p.id)}>
-                  <b>
-                    <Flag cc={p.cc} /> {p.founder ? tr("You") : p.name}
-                  </b>
-                </button>
-                {(() => {
-                  const w = workPlace(s, p);
-                  return (
-                    <div className="dim tiny" title={tr("From {{v0}}; works from {{l}}", { v0: tx(CNAME[p.cc] ?? p.cc), l: tx(w.l) })}>
-                      {tr("works from")} <Flag cc={w.cc} /> {tx(w.l)}
-                    </div>
-                  );
-                })()}
-                <div className="mute small">
-                  {titleOf(p)}
-                  {p.internUntil != null
-                    ? tr(" · {{v0}}d left", { v0: Math.max(0, p.internUntil - s.day) })
-                    : onProbation(s, p)
-                      ? tr(" · probation")
-                      : ""}
-                </div>
-                <div className="dim tiny">
-                  {p.founder
-                    ? tr("Since {{v0}} {{v1}}", { v0: shortDate(s, 0), v1: year(s, 0) })
-                    : tr("Joined {{v0}} {{v1}} · {{trait}}", { v0: shortDate(s, p.hired), v1: year(s, p.hired), trait: p.trait })}
-                </div>
-              </div>
-              <span className="num small" title={tr("Monthly salary")}>
-                {fmt$(p.salary)}
-              </span>
-            </div>
-            {(p.notice || (p.readySince != null && eligible(p))) && (
-              <div>
-                {p.notice ? (
-                  <Pill k="bad">{tr("Leaving in {{v0}}d", { v0: p.notice - s.day })}</Pill>
-                ) : (
-                  <Pill k="acc">{tr("Wants promotion")}</Pill>
-                )}
-              </div>
-            )}
-            <div className="small mute ell">{statusOf(s, p)}</div>
-            <div className="stack" style={{ gap: 4 }}>
-              <SkillRows p={p} sm />
-            </div>
-            <div className="chips">
-              {techs.map(([k, v]) => (
-                <span key={k} className={"tchip" + (v >= 80 ? " exp" : "")} title={`${k}: ${techRank(v)} (${Math.round(v)})`}>
-                  {k}
-                  <i style={{ width: `${v}%` }} />
-                </span>
-              ))}
-            </div>
-            <div className="row" style={{ gap: 12 }}>
-              <div
-                className="mini"
-                title={tr("Morale {{current}}, heading to {{target}}\n{{factors}}", {
-                  current: Math.round(p.morale),
-                  target: Math.round(moraleTarget(s, p)),
-                  factors: moraleParts(s, p)
-                    .filter((q) => q.k !== "Base")
-                    .sort((q, r) => Math.abs(r.v) - Math.abs(q.v))
-                    .slice(0, 4)
-                    .map((q) => `${tr(q.k)} ${q.v > 0 ? "+" : "−"}${Math.abs(Math.round(q.v))}`)
-                    .join("\n"),
-                })}
-              >
-                <span>{tr("Morale")}</span>
-                <Bar v={p.morale} c={p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : "var(--good)"} />
-              </div>
-              <div className="mini">
-                <span>{tr("Fatigue")}</span>
-                <Bar
-                  v={p.fatigue}
-                  c={p.fatigue > 70 ? "var(--bad)" : p.fatigue > SUSTAIN ? "var(--warn)" : "var(--info)"}
-                  title={tr("Fatigue {{v0}}", { v0: Math.round(p.fatigue) })}
-                />
-              </div>
-            </div>
-            <div className="row" style={{ gap: 4 }}>
-              <button className="btn sm" onClick={() => openPerson(p.id)}>
-                {p.founder ? tr("Card") : tr("Card · salary · promote")}
-              </button>
-              {!p.founder && eligible(p) && (
-                <button
-                  className="btn sm primary"
-                  title={tr("{{v0}} Opens the card to agree the salary.", { v0: promoCase(s, p) })}
-                  onClick={() => openPerson(p.id)}
-                >
-                  {tr("Promote to {{v0}}…", { v0: nextTitle(p) })}
-                </button>
-              )}
-              <button
-                className="btn sm ghost"
-                style={{ marginLeft: "auto" }}
-                onClick={() => setOpen(open === p.id ? "" : p.id)}
-                aria-expanded={open === p.id}
-                aria-label={tr("More for {{name}}", { name: p.name })}
-              >
-                {p.founder ? tr("Team") : tr("Manage")} ⋯
-              </button>
-            </div>
-            {open === p.id && (
-              <div className="stack" style={{ background: "var(--panel2)", borderRadius: 8, padding: 10, gap: 8 }}>
-                {isCLevel(p) ? (
-                  <span className="small mute">
-                    {tr("{{v0}}: C-levels lead from the leadership team, not inside a team.", { v0: leaderPlace(s, p) })}
-                  </span>
-                ) : (
-                  <TeamPicker
-                    s={s}
-                    label={tr("Team of {{name}}", { name: p.name })}
-                    value={t?.id ?? ""}
-                    onChange={(v) => dispatch({ t: "moveMember", person: p.id, team: v })}
-                  />
-                )}
-                {!p.founder && (
-                  <div className="row" style={{ gap: 4 }}>
-                    {canLeadTrack(p) && (
-                      <button
-                        className="btn sm"
-                        onClick={() => dispatch({ t: "toManagement", id: p.id })}
-                        title={tr("Moves them to the management track")}
-                      >
-                        {tr("Make Team Lead")}
-                      </button>
-                    )}
-                    <RaiseButton id={p.id} pct={10} salary={p.salary} label={tr("Raise 10%")} title={tr("+10% salary")} />
-                    <button
-                      className={"btn sm" + (armed === p.id ? " primary" : " ghost")}
-                      onClick={() => {
-                        if (armed === p.id) {
-                          dispatch({ t: "letGo", id: p.id });
-                          setArmed("");
-                        } else setArmed(p.id);
-                      }}
-                    >
-                      {armed === p.id
-                        ? tr("Confirm{{v0}}", { v0: severanceOf(s, p) ? ` · ${fmt$(severanceOf(s, p))}` : "" })
-                        : tr("Let go")}
-                    </button>
+    <>
+      <Pager page={curPage} pages={pages} from={from} to={to} total={s.people.length} onPage={goPage} />
+      <div className="ptiles">
+        {shown.map((p) => {
+          const t = s.teams.find((x) => x.members.includes(p.id));
+          const techs = Object.entries(p.tp)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6);
+          return (
+            <article key={p.id} className="ptile" style={t?.color ? { borderTopColor: t.color } : undefined}>
+              <div className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                <Av p={p} lg shirt={t?.color} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <button className="linkbtn" onClick={() => openPerson(p.id)}>
+                    <b>
+                      <Flag cc={p.cc} /> {p.founder ? tr("You") : p.name}
+                    </b>
+                  </button>
+                  {(() => {
+                    const w = workPlace(s, p);
+                    return (
+                      <div className="dim tiny" title={tr("From {{v0}}; works from {{l}}", { v0: tx(CNAME[p.cc] ?? p.cc), l: tx(w.l) })}>
+                        {tr("works from")} <Flag cc={w.cc} /> {tx(w.l)}
+                      </div>
+                    );
+                  })()}
+                  <div className="mute small">
+                    {titleOf(p)}
+                    {p.internUntil != null
+                      ? tr(" · {{v0}}d left", { v0: Math.max(0, p.internUntil - s.day) })
+                      : onProbation(s, p)
+                        ? tr(" · probation")
+                        : ""}
                   </div>
-                )}
-                {!p.founder && <Record s={s} p={p} />}
+                  <div className="dim tiny">
+                    {p.founder
+                      ? tr("Since {{v0}} {{v1}}", { v0: shortDate(s, 0), v1: year(s, 0) })
+                      : tr("Joined {{v0}} {{v1}} · {{trait}}", { v0: shortDate(s, p.hired), v1: year(s, p.hired), trait: p.trait })}
+                  </div>
+                </div>
+                <span className="num small" title={tr("Monthly salary")}>
+                  {fmt$(p.salary)}
+                </span>
               </div>
-            )}
-          </article>
-        );
-      })}
-    </div>
+              {(p.notice || (p.readySince != null && eligible(p))) && (
+                <div>
+                  {p.notice ? (
+                    <Pill k="bad">{tr("Leaving in {{v0}}d", { v0: p.notice - s.day })}</Pill>
+                  ) : (
+                    <Pill k="acc">{tr("Wants promotion")}</Pill>
+                  )}
+                </div>
+              )}
+              <div className="small mute ell">{statusOf(s, p)}</div>
+              <div className="stack" style={{ gap: 4 }}>
+                <SkillRows p={p} sm />
+              </div>
+              <div className="chips">
+                {techs.map(([k, v]) => (
+                  <span key={k} className={"tchip" + (v >= 80 ? " exp" : "")} title={`${k}: ${techRank(v)} (${Math.round(v)})`}>
+                    {k}
+                    <i style={{ width: `${v}%` }} />
+                  </span>
+                ))}
+              </div>
+              <div className="row" style={{ gap: 12 }}>
+                <div
+                  className="mini"
+                  title={tr("Morale {{current}}, heading to {{target}}\n{{factors}}", {
+                    current: Math.round(p.morale),
+                    target: Math.round(moraleTarget(s, p)),
+                    factors: moraleParts(s, p)
+                      .filter((q) => q.k !== "Base")
+                      .sort((q, r) => Math.abs(r.v) - Math.abs(q.v))
+                      .slice(0, 4)
+                      .map((q) => `${tr(q.k)} ${q.v > 0 ? "+" : "−"}${Math.abs(Math.round(q.v))}`)
+                      .join("\n"),
+                  })}
+                >
+                  <span>{tr("Morale")}</span>
+                  <Bar v={p.morale} c={p.morale < 50 ? "var(--bad)" : p.morale < 65 ? "var(--warn)" : "var(--good)"} />
+                </div>
+                <div className="mini">
+                  <span>{tr("Fatigue")}</span>
+                  <Bar
+                    v={p.fatigue}
+                    c={p.fatigue > 70 ? "var(--bad)" : p.fatigue > SUSTAIN ? "var(--warn)" : "var(--info)"}
+                    title={tr("Fatigue {{v0}}", { v0: Math.round(p.fatigue) })}
+                  />
+                </div>
+              </div>
+              <div className="row" style={{ gap: 4 }}>
+                <button className="btn sm" onClick={() => openPerson(p.id)}>
+                  {p.founder ? tr("Card") : tr("Card · salary · promote")}
+                </button>
+                {!p.founder && eligible(p) && (
+                  <button
+                    className="btn sm primary"
+                    title={tr("{{v0}} Opens the card to agree the salary.", { v0: promoCase(s, p) })}
+                    onClick={() => openPerson(p.id)}
+                  >
+                    {tr("Promote to {{v0}}…", { v0: nextTitle(p) })}
+                  </button>
+                )}
+                <button
+                  className="btn sm ghost"
+                  style={{ marginLeft: "auto" }}
+                  onClick={() => setOpen(open === p.id ? "" : p.id)}
+                  aria-expanded={open === p.id}
+                  aria-label={tr("More for {{name}}", { name: p.name })}
+                >
+                  {p.founder ? tr("Team") : tr("Manage")} ⋯
+                </button>
+              </div>
+              {open === p.id && (
+                <div className="stack" style={{ background: "var(--panel2)", borderRadius: 8, padding: 10, gap: 8 }}>
+                  {isCLevel(p) ? (
+                    <span className="small mute">
+                      {tr("{{v0}}: C-levels lead from the leadership team, not inside a team.", { v0: leaderPlace(s, p) })}
+                    </span>
+                  ) : (
+                    <TeamPicker
+                      s={s}
+                      label={tr("Team of {{name}}", { name: p.name })}
+                      value={t?.id ?? ""}
+                      onChange={(v) => dispatch({ t: "moveMember", person: p.id, team: v })}
+                    />
+                  )}
+                  {!p.founder && (
+                    <div className="row" style={{ gap: 4 }}>
+                      {canLeadTrack(p) && (
+                        <button
+                          className="btn sm"
+                          onClick={() => dispatch({ t: "toManagement", id: p.id })}
+                          title={tr("Moves them to the management track")}
+                        >
+                          {tr("Make Team Lead")}
+                        </button>
+                      )}
+                      <RaiseButton id={p.id} pct={10} salary={p.salary} label={tr("Raise 10%")} title={tr("+10% salary")} />
+                      <button
+                        className={"btn sm" + (armed === p.id ? " primary" : " ghost")}
+                        onClick={() => {
+                          if (armed === p.id) {
+                            dispatch({ t: "letGo", id: p.id });
+                            setArmed("");
+                          } else setArmed(p.id);
+                        }}
+                      >
+                        {armed === p.id
+                          ? tr("Confirm{{v0}}", { v0: severanceOf(s, p) ? ` · ${fmt$(severanceOf(s, p))}` : "" })
+                          : tr("Let go")}
+                      </button>
+                    </div>
+                  )}
+                  {!p.founder && <Record s={s} p={p} />}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+      <Pager page={curPage} pages={pages} from={from} to={to} total={s.people.length} onPage={goPage} />
+    </>
   );
 }
 

@@ -11,7 +11,8 @@ import { leaderPlace } from "../../engine/placement";
 import { useState } from "react";
 import { dateOf, fmt$, shortDate, year, type GameState, type Person, type Team } from "../../engine";
 import { CNAME, roleOf } from "../../engine/data/people";
-import { eligible, perfOf, quitHazard, statusOf, titleOf, workPlace } from "../../engine/people";
+import { deptScores } from "../../engine/allhands";
+import { eligible, quitHazard, statusOf, titleOf, workPlace } from "../../engine/people";
 import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
 import { holidayName, onHoliday } from "../../engine/holidays";
 import { marketRole, payWhere, percentileIn } from "../../engine/wages";
@@ -19,7 +20,8 @@ import { orgOf } from "../../engine/orgs";
 import { hrRetention } from "../../engine/hr";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
-import { Av, Pill } from "../kit";
+import { Av, CardModal, Pill } from "../kit";
+import { TeamPicker } from "../TeamPicker";
 import { Flag, openPerson } from "../face";
 import { dispatch } from "../store";
 
@@ -55,6 +57,43 @@ type PRow = {
   away: boolean;
 };
 
+/** Shared pagination for long Team lists so 300+ people don't build tens of thousands of DOM nodes. */
+export function Pager({
+  page,
+  pages,
+  from,
+  to,
+  total,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  from: number;
+  to: number;
+  total: number;
+  onPage: (p: number) => void;
+}) {
+  if (!total) return null;
+  return (
+    <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }} data-pager="">
+      <span className="dim">{tr("{{v0}}–{{v1}} of {{v2}}", { v0: from, v1: to, v2: total })}</span>
+      {pages > 1 && (
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn sm" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+            {tr("Previous")}
+          </button>
+          <span className="mute">{tr("Page {{v0}} of {{v1}}", { v0: page, v1: pages })}</span>
+          <button type="button" className="btn sm" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+            {tr("Next")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const LIST_PAGE = 50;
+
 /* ---------------- People list ---------------- */
 export function PeopleList({ s }: { s: GameState }) {
   const [q, setQ] = useState(""),
@@ -63,9 +102,12 @@ export function PeopleList({ s }: { s: GameState }) {
     [cc, setCc] = useState(""),
     [flt, setFlt] = useState("");
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: "risk", d: -1 }),
-    [sel, setSel] = useState<string[]>([]);
+    [sel, setSel] = useState<string[]>([]),
+    [page, setPage] = useState(1),
+    [move, setMove] = useState("");
   // Precompute everything the columns, filters, sort and rows need once per render (300 people: big difference).
   const retention = hrRetention(s),
+    perf = deptScores(s),
     teamByPerson = new Map<string, Team>();
   for (const t of s.teams) for (const id of t.members) if (!teamByPerson.has(id)) teamByPerson.set(id, t);
   const rows: PRow[] = s.people.map((p) => {
@@ -85,7 +127,7 @@ export function PeopleList({ s }: { s: GameState }) {
       whereL: tx(w.l.replace(/^.*, /, "")),
       med,
       pos: p.founder ? -1 : percentileIn(p.salary, med, p.level),
-      pf: perfOf(s, p)?.pct ?? -1,
+      pf: perf.get(p.id)?.pct ?? -1,
       rk: risk,
       st: statusOf(s, p),
       vac: vacLeft(p, s),
@@ -149,6 +191,12 @@ export function PeopleList({ s }: { s: GameState }) {
       y = col.v(b);
     return (typeof x === "string" ? x.localeCompare(y as string) : x - (y as number)) * sort.d;
   });
+  const resetPage = () => setPage(1);
+  const pages = Math.max(1, Math.ceil(list.length / LIST_PAGE)),
+    curPage = Math.min(page, pages),
+    from = list.length ? (curPage - 1) * LIST_PAGE + 1 : 0,
+    to = Math.min(curPage * LIST_PAGE, list.length),
+    shown = list.slice(from ? from - 1 : 0, to);
   const pc = (v: number) => (v < 0 ? "—" : `P${Math.max(1, Math.min(99, Math.round(v * 100)))}`);
   return (
     <div className="stack" style={{ gap: 10 }}>
@@ -157,14 +205,20 @@ export function PeopleList({ s }: { s: GameState }) {
           type="search"
           placeholder={tr("Search name, title or tech…")}
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            resetPage();
+          }}
           style={{ width: 230 }}
           aria-label={tr("Search people")}
         />
         <Combobox
           label={tr("Team")}
           value={team}
-          onChange={setTeam}
+          onChange={(v) => {
+            setTeam(v);
+            resetPage();
+          }}
           style={{ width: 200 }}
           options={[
             { value: "", label: tr("All teams"), group: tr("All teams") },
@@ -181,25 +235,44 @@ export function PeopleList({ s }: { s: GameState }) {
         <Combobox
           label={tr("Department")}
           value={dept}
-          onChange={setDept}
+          onChange={(v) => {
+            setDept(v);
+            resetPage();
+          }}
           style={{ width: 190 }}
           options={[
             { value: "", label: tr("All departments") },
             ...DEPTS.filter(([d]) => rows.some((r) => r.dept === d)).map(([d, l]) => ({ value: d, label: l })),
           ]}
         />
-        <PlaceSearch allowed={ccs} pick={(cc) => setCc(cc)} />
+        <PlaceSearch
+          allowed={ccs}
+          pick={(v) => {
+            setCc(v);
+            resetPage();
+          }}
+        />
         <Combobox
           label={tr("Country")}
           value={cc}
-          onChange={setCc}
+          onChange={(v) => {
+            setCc(v);
+            resetPage();
+          }}
           style={{ width: 200 }}
           options={[{ value: "", label: tr("All countries") }, ...ccs.map((c) => ({ value: c, label: countryLabel(c) }))]}
         />
         <div className="row" style={{ gap: 4 }}>
           {filterCounts.map(({ k, l, n }) =>
             n ? (
-              <button key={k} className={"pill" + (flt === k ? " info" : "")} onClick={() => setFlt(flt === k ? "" : k)}>
+              <button
+                key={k}
+                className={"pill" + (flt === k ? " info" : "")}
+                onClick={() => {
+                  setFlt(flt === k ? "" : k);
+                  resetPage();
+                }}
+              >
                 {l} {n}
               </button>
             ) : null,
@@ -239,6 +312,14 @@ export function PeopleList({ s }: { s: GameState }) {
           </button>
         </div>
       )}
+      <Pager
+        page={curPage}
+        pages={pages}
+        from={from}
+        to={to}
+        total={list.length}
+        onPage={(p) => curPage !== p && (setPage(p), document.getElementById("main")?.scrollTo(0, 0))}
+      />
       <div className="card pad0 scroll">
         <SortableTable className="table">
           <thead>
@@ -246,9 +327,12 @@ export function PeopleList({ s }: { s: GameState }) {
               <th style={{ width: 28 }}>
                 <input
                   type="checkbox"
-                  aria-label={tr("Select all shown")}
-                  checked={list.length > 0 && list.every((r) => sel.includes(r.p.id))}
-                  onChange={(e) => setSel(e.target.checked ? list.map((r) => r.p.id) : [])}
+                  aria-label={tr("Select all on this page")}
+                  checked={shown.length > 0 && shown.every((r) => sel.includes(r.p.id))}
+                  onChange={(e) => {
+                    const ids = shown.map((r) => r.p.id);
+                    setSel((cur) => (e.target.checked ? [...new Set([...cur, ...ids])] : cur.filter((id) => !ids.includes(id))));
+                  }}
                 />
               </th>
               {cols.map((c) => (
@@ -258,9 +342,10 @@ export function PeopleList({ s }: { s: GameState }) {
                   title={tx(c.tip)}
                   style={{ cursor: "pointer", whiteSpace: "nowrap" }}
                   aria-sort={sort.k === c.k ? (sort.d > 0 ? "ascending" : "descending") : "none"}
-                  onClick={() =>
-                    setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 })
-                  }
+                  onClick={() => {
+                    setSort(sort.k === c.k ? { k: c.k, d: (sort.d * -1) as 1 | -1 } : { k: c.k, d: c.r || c.k === "level" ? -1 : 1 });
+                    resetPage();
+                  }}
                 >
                   {tx(c.l)}
                 </th>
@@ -268,7 +353,7 @@ export function PeopleList({ s }: { s: GameState }) {
             </tr>
           </thead>
           <tbody>
-            {list.map((r) => {
+            {shown.map((r) => {
               const { p, t, leader, w, pos, pf, rk, st } = r;
               return (
                 <tr
@@ -276,7 +361,7 @@ export function PeopleList({ s }: { s: GameState }) {
                   style={{ cursor: "pointer" }}
                   onClick={() => openPerson(p.id)}
                   tabIndex={0}
-                  onKeyDown={(e) => e.key === "Enter" && openPerson(p.id)}
+                  onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && openPerson(p.id)}
                 >
                   {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops a click on the checkbox from opening the person; the checkbox has its own keys */}
                   <td onClick={(e) => e.stopPropagation()}>
@@ -321,26 +406,23 @@ export function PeopleList({ s }: { s: GameState }) {
                         {leader}
                       </Pill>
                     ) : (
-                      <select
-                        aria-label={tr("Team of {{name}}", { name: p.name })}
-                        value={t?.id ?? ""}
-                        onChange={(e) => dispatch({ t: "moveMember", person: p.id, team: e.target.value })}
+                      <button
+                        type="button"
+                        className="linkbtn"
+                        aria-label={tr("Team of {{name}}: {{team}}. Change team", {
+                          name: p.name,
+                          team: t ? teamLabel(t) : tr("No team"),
+                        })}
                         style={{
-                          width: "auto",
-                          maxWidth: 140,
-                          padding: "3px 6px",
-                          minHeight: 0,
+                          whiteSpace: "nowrap",
                           borderLeft: `3px solid ${t?.color ?? "var(--warn)"}`,
+                          paddingLeft: 6,
                           color: t ? undefined : "var(--warn)",
                         }}
+                        onClick={() => setMove(p.id)}
                       >
-                        <option value="">{!t && leader ? leader : tr("No team")}</option>
-                        {s.teams.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {tx(x.name)}
-                          </option>
-                        ))}
-                      </select>
+                        {t ? tx(t.name) : tr("No team")}
+                      </button>
                     )}
                   </td>
                   <td className="small" style={{ whiteSpace: "nowrap" }}>
@@ -378,6 +460,36 @@ export function PeopleList({ s }: { s: GameState }) {
           </p>
         )}
       </div>
+      <Pager
+        page={curPage}
+        pages={pages}
+        from={from}
+        to={to}
+        total={list.length}
+        onPage={(p) => curPage !== p && (setPage(p), document.getElementById("main")?.scrollTo(0, 0))}
+      />
+      {move &&
+        (() => {
+          const p = s.people.find((x) => x.id === move);
+          if (!p) return null;
+          const t = teamByPerson.get(p.id);
+          return (
+            <CardModal title={tr("Move {{name}} to a team", { name: p.name })} close={() => setMove("")}>
+              <div className="stack" style={{ gap: 10 }}>
+                <TeamPicker
+                  s={s}
+                  label={tr("Team of {{name}}", { name: p.name })}
+                  value={t?.id ?? ""}
+                  onChange={(v) => {
+                    dispatch({ t: "moveMember", person: p.id, team: v });
+                    setMove("");
+                  }}
+                />
+                <span className="small mute">{tr("Moving someone between teams doesn't change their pay or role.")}</span>
+              </div>
+            </CardModal>
+          );
+        })()}
     </div>
   );
 }
@@ -385,13 +497,24 @@ export function PeopleList({ s }: { s: GameState }) {
 /* ---------------- Team calendar ---------------- */
 export function TeamCalendar({ s }: { s: GameState }) {
   const [team, setTeam] = useState(""),
-    [off, setOff] = useState(0);
+    [off, setOff] = useState(0),
+    [page, setPage] = useState(1);
   const WEEKS = 9,
     start = s.day - ((dateOf(s).getDay() + 6) % 7) + off * 7 - 7,
     days = Array.from({ length: WEEKS * 7 }, (_, i) => start + i);
   const dow = (d: number) => dateOf(s, d).getDay(),
     wk = (d: number) => dow(d) === 0 || dow(d) === 6;
   const ppl = s.people.filter((p) => !team || s.teams.find((t) => t.id === team)?.members.includes(p.id));
+  const pages = Math.max(1, Math.ceil(ppl.length / LIST_PAGE)),
+    curPage = Math.min(page, pages),
+    from = ppl.length ? (curPage - 1) * LIST_PAGE + 1 : 0,
+    to = Math.min(curPage * LIST_PAGE, ppl.length),
+    shown = ppl.slice(from ? from - 1 : 0, to);
+  const goPage = (p: number) => {
+    if (curPage === p) return;
+    setPage(p);
+    document.getElementById("main")?.scrollTo(0, 0);
+  };
   type St = "" | "vac" | "req" | "sick" | "gone" | "pub";
   const state = (p: Person, d: number): St => {
     if (p.notice && d >= p.notice) return "gone";
@@ -467,7 +590,10 @@ export function TeamCalendar({ s }: { s: GameState }) {
             <Combobox
               label={tr("Team")}
               value={team}
-              onChange={setTeam}
+              onChange={(v) => {
+                setTeam(v);
+                setPage(1);
+              }}
               style={{ width: 200 }}
               options={[
                 { value: "", label: tr("Everyone") },
@@ -493,6 +619,7 @@ export function TeamCalendar({ s }: { s: GameState }) {
             </div>
           </div>
         </div>
+        <Pager page={curPage} pages={pages} from={from} to={to} total={ppl.length} onPage={goPage} />
         <div className="scroll">
           <div
             style={{
@@ -520,7 +647,7 @@ export function TeamCalendar({ s }: { s: GameState }) {
             <span className="dim r" style={{ textAlign: "right" }}>
               {tr("days left")}
             </span>
-            {ppl.map((p) => (
+            {shown.map((p) => (
               <PRow key={p.id} s={s} p={p} days={days} state={state} wk={wk} C={C} />
             ))}
             <span className="dim">{tr("Away")}</span>

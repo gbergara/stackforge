@@ -9432,5 +9432,11 @@
  "Plan start {{v0}} → target {{v1}}": "Inicio del plan {{v0}} → objetivo {{v1}}",
  "Behind the starting point ({{v0}}): progress stays at 0% until it recovers.": "Por detrás del punto de partida ({{v0}}): el progreso sigue en 0% hasta que se recupere.",
  "Grow operating revenue to {{v0}} a year": "Hacer crecer los ingresos operativos hasta {{v0}} al año",
- "Starting from {{v0}} a year in operating revenue (last 12 months, excluding one-off asset sales).{{v1}} +15% in a quarter is a stretch; 0.7 is a good result.": "Se parte de {{v0}} al año en ingresos operativos (últimos 12 meses, sin ventas puntuales de activos).{{v1}} Un +15% en un trimestre es ambicioso; 0,7 es un buen resultado."
+ "Starting from {{v0}} a year in operating revenue (last 12 months, excluding one-off asset sales).{{v1}} +15% in a quarter is a stretch; 0.7 is a good result.": "Se parte de {{v0}} al año en ingresos operativos (últimos 12 meses, sin ventas puntuales de activos).{{v1}} Un +15% en un trimestre es ambicioso; 0,7 es un buen resultado.",
+ "{{v0}}–{{v1}} of {{v2}}": "{{v0}}–{{v1}} de {{v2}}",
+ "Page {{v0}} of {{v1}}": "Página {{v0}} de {{v1}}",
+ "Select all on this page": "Seleccionar todos en esta página",
+ "Team of {{name}}: {{team}}. Change team": "Equipo de {{name}}: {{team}}. Cambiar de equipo",
+ "Move {{name}} to a team": "Mover a {{name}} a un equipo",
+ "Moving someone between teams doesn't change their pay or role.": "Mover a alguien entre equipos no cambia su sueldo ni su rol."
 }
