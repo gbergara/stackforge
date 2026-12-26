@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.109.0](https://github.com/gbergara/stackforge/compare/v0.108.1...v0.109.0) (2026-12-26)
+
+### ✨ Features
+
+* **hiring:** add country hiring preferences ([f8c7ab9](https://github.com/gbergara/stackforge/commit/f8c7ab915f52defcabdd012d0d9a6dcef860926f)), closes [#298](https://github.com/gbergara/stackforge/issues/298)
+
+### 🐛 Fixes
+
+* **offices:** use sublease wording for rented offices ([62c659d](https://github.com/gbergara/stackforge/commit/62c659db3c25bfcd8637b33b855b37fac819e4cf)), closes [#299](https://github.com/gbergara/stackforge/issues/299)
+
 ## [0.108.1](https://github.com/gbergara/stackforge/compare/v0.108.0...v0.108.1) (2026-12-26)
 
 ### 🐛 Fixes
