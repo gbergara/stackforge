@@ -67,7 +67,21 @@ export function subsidiaryReview(s: GameState): SubsidiaryReview | null {
   return { advisor: adv.p, seat: adv.seat, confidence: confidenceOf(adv.skill), legal, coo, items };
 }
 
-/** Suggested trim size for the UI shortcut: 10% of the subsidiary's people, at least one. */
+/** Suggested trim size for the UI shortcut: the smallest cut that clears the review's thin-margin threshold
+ *  (including the first-year integration penalty), so one click actually moves the subsidiary off "Trim staff". */
 export function suggestedTrim(s: GameState, x: Sub) {
-  return trimPlan(s, x, Math.max(1, Math.round(x.heads * 0.1)));
+  if (x.heads < 2) return trimPlan(s, x, 0);
+  const penalty = s.day - x.since < 365 ? 0.06 : 0,
+    clears = (n: number) => {
+      const p = trimPlan(s, x, n);
+      return p.margin - penalty >= 0.05 - 1e-9 || p.n >= x.heads - 1;
+    };
+  let lo = 1,
+    hi = x.heads - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (clears(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  return trimPlan(s, x, lo);
 }

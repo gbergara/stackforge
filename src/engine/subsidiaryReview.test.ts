@@ -3,8 +3,9 @@ import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
-import { MERGE_MAX, subValue, type Sub } from "./acquisitions";
+import { MERGE_MAX, subValue, trimPlan, type Sub } from "./acquisitions";
 import { subsidiaryAdvice, subsidiaryReview, suggestedTrim } from "./subsidiaryReview";
+import { act } from "./actions";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 311) {
@@ -80,7 +81,9 @@ describe("[#311] subsidiary portfolio review", () => {
     expect(review.items.map((x) => x.sub.id)).toEqual(["SellCo", "TrimCo", "MergeCo", "KeepCo", "BigCo"]);
     expect(by.SellCo.sellPrice).toBe(Math.round((subValue(s, sell) * 0.9) / 1000) * 1000);
     expect(by.SellCo.monthlyProfit).toBeLessThan(0);
-    expect(suggestedTrim(s, trim)).toMatchObject({ n: 1 });
+    const trimPlan1 = suggestedTrim(s, trim);
+    expect(trimPlan1.n).toBe(2);
+    expect(trimPlan1.margin).toBeGreaterThanOrEqual(0.05);
     expect(by.TrimCo.sub.id).toBe(trim.id);
   });
 
@@ -95,5 +98,24 @@ describe("[#311] subsidiary portfolio review", () => {
     expect(a.young).toBe(true);
     expect(a.effectiveMargin).toBeCloseTo(0.02, 5);
     expect(a.action).toBe("trim");
+  });
+
+  it("[#334] one suggested trim clears the thin-margin recommendation even with the first-year penalty", () => {
+    const s = setup(334);
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Person");
+    const x = sub(s, "EndlessCo", {
+      rev: 3_590_709,
+      margin: -0.0224,
+      heads: 39,
+      g: 0.04,
+      since: s.day - 182,
+    });
+    expect(subsidiaryAdvice(s, x).action).toBe("trim");
+    const plan = suggestedTrim(s, x);
+    expect(plan.n).toBeGreaterThan(1);
+    if (plan.n > 1) expect(trimPlan(s, x, plan.n - 1).margin - 0.06).toBeLessThan(0.05);
+    expect(plan.margin - 0.06).toBeGreaterThanOrEqual(0.05);
+    act(s, { t: "trimSub", id: x.id, n: plan.n });
+    expect(subsidiaryAdvice(s, x).action).not.toBe("trim");
   });
 });
