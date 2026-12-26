@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.12](https://github.com/gbergara/stackforge/compare/v0.114.11...v0.114.12) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** index teams, aggregate calibration and transpose large task assignment (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([3ec66bb](https://github.com/gbergara/stackforge/commit/3ec66bbc9cde4c5c8c7280951df4356d2c35447a))
+
+### ⏪ Reverts
+
+* **design:** remove Copybook design prompt guidance (refs [#325](https://github.com/gbergara/stackforge/issues/325)) ([8f7edf3](https://github.com/gbergara/stackforge/commit/8f7edf3bd3154fedbfd208ec215b02697a506fe9))
+
 ## [0.114.11](https://github.com/gbergara/stackforge/compare/v0.114.10...v0.114.11) (2026-12-26)
 
 ### ⚡ Performance
