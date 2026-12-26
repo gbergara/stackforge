@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.99.1](https://github.com/gbergara/stackforge/compare/v0.99.0...v0.99.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **real-estate:** show derived maps for old-save market listings and rentals ([2161a26](https://github.com/gbergara/stackforge/commit/2161a26fabbc750523114df34ab1f1cee6f7a521)), closes [#289](https://github.com/gbergara/stackforge/issues/289)
+* **real-estate:** stack map cards in narrow listings and diversify building picks ([db77ca4](https://github.com/gbergara/stackforge/commit/db77ca40a80d1119a5f2794223a2ca7062dd7953)), closes [#288](https://github.com/gbergara/stackforge/issues/288)
+
 ## [0.99.0](https://github.com/gbergara/stackforge/compare/v0.98.0...v0.99.0) (2026-12-25)
 
 ### ✨ Features
