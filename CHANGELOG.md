@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.8](https://github.com/gbergara/stackforge/compare/v0.114.7...v0.114.8) (2026-12-26)
+
+### 🐛 Fixes
+
+* **ui:** paginate Team lists and remove per-row team selects (fixes [#328](https://github.com/gbergara/stackforge/issues/328)) ([423a07c](https://github.com/gbergara/stackforge/commit/423a07ca867a357e881c005c843a3095fafaa67c))
+
 ## [0.114.7](https://github.com/gbergara/stackforge/compare/v0.114.6...v0.114.7) (2026-12-26)
 
 ### 🐛 Fixes
