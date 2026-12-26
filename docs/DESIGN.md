@@ -42,6 +42,54 @@ The game is played for decades at a time, so clarity under long data matters mor
   secondary labels when the layout can explain the screen; put longer explanations in a tooltip or expandable detail.
   Keep the restrained, practical tone and avoid generic AI-landing-page filler.
 
+## Unslop rules — do not look AI-made
+
+Stackforge should read as a long-lived operator tool made by people who play and maintain it, not a generated
+template. These rules are a gate on every visual/redesign task (adapted from Copybook's Unslop and senior-designer
+audit prompts).
+
+### Five-line direction before touching UI
+
+Write this in the issue/PR and get approval before changing visuals:
+
+1. **Product:** one sentence on what it does and who it is for.
+2. **Character:** two or three concrete words — never *clean, modern, sleek, minimal* or *premium*.
+3. **World:** the setting or material the product naturally belongs to.
+4. **Focus:** one or two spots that get rich colour/detail; everything else stays quiet.
+5. **Signature:** one small detail only this product would have.
+
+`Stackforge` baseline until a direction is approved: **Product** — a browser management sim for running a software
+company from 1996 in any of 321 cities, played over decades. **Character** — dense, dry, procedural, ledger-like,
+late-90s/2000s business software. **World** — a pragmatic founder's operating console: ledgers, payroll tables,
+memos, leases and market lists beside a live game clock. **Focus** — the current company numbers/clock and the active
+decision or workspace; everything else stays quiet. **Signature** — real dated company records and exact tabular
+numbers/labels, not generic dashboard cards.
+
+### Audit: AI-slop signs to remove
+
+- purple/blue gradients, gradient text, glows or coloured shadows;
+- emoji used as UI icons or labels (country flags are domain data, not decorative icons);
+- “New ✨”/exclamation marks, vague AI copy (`seamless`, `supercharge`, `your all-in-one workspace`);
+- wide-tracked all-caps labels used as decoration;
+- looping/decorative motion, `transition-all`, hover scale-ups;
+- border + shadow + background stacked on one element; drifting type scale, spacing rhythm or radii;
+- invented metrics, testimonials, logos or fake activity.
+
+### Pass order after approval (one pass at a time, whole page before next)
+
+**Spacing → colour → icons → copy → type → layout → details → visuals → motion.**
+
+- **Spacing:** existing 4/8px rhythm; things of the same kind use the same size/gap.
+- **Colour:** existing semantic tokens only; no hue gradients/glows; keep the theme's text levels quiet.
+- **Icons:** existing `Icon` line set, consistent size/stroke; no decorative emoji.
+- **Copy:** plain, specific to running a software company; no exclamation marks, no “Welcome back!”, no hero
+  taglines; cut explanatory filler that tells the player about the system instead of helping them act.
+- **Type:** use defined token sizes/weights only; no ad-hoc new weights or sizes.
+- **Motion:** intentional only (brief fades/ring); respect `prefers-reduced-motion`; remove endless loops and hover
+  scale-ups.
+- **Check:** swap another company name/product into the screen. If it still makes sense as a generic SaaS page, push
+  its World and Signature further.
+
 ## Visual review workflow
 
 Before calling a UI change done:

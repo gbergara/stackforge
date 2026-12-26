@@ -55,8 +55,14 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   before/after measurements.
 - **Save/storage work is ordering work.** Test delayed async writes, reloads, rollbacks and interrupted transactions,
   not only the happy path; a late write must never overwrite a newer save or a different game.
-- **UI work follows [`docs/DESIGN.md`](docs/DESIGN.md).** Check desktop and 375px, night and day themes, and empty,
-  long-data and error states, plus keyboard and axe accessibility.
+- **UI work follows [`docs/DESIGN.md`](docs/DESIGN.md), including its Unslop rules.** Before any visual/redesign
+  pass, post the five-line direction (Product / Character / World / Focus / Signature) and wait for approval; audit
+  and remove AI-slop signs; after approval work in passes (spacing → colour → icons → copy → type → layout → details
+  → visuals → motion). Check desktop and 375px, night and day themes, and empty, long-data and error states, plus
+  keyboard and axe accessibility.
+- **Screens:** Cut taglines, helper text and secondary labels. If a screen needs them to make sense, fix the layout.
+- **Decisions:** Make the best decision that will elevate all three: the user experience (UX), developer experience
+  (DX), and agent experience (AX) always, without breaking anything.
 
 ## Checks before every push
 
