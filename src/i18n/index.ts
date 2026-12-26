@@ -9,6 +9,10 @@ const sub = (f: () => void) => {
 };
 /** In a component: re-renders when the language changes. */
 export function useLang() {
-  const lang = useSyncExternalStore(sub, () => i18next.language as Lang);
+  const lang = useSyncExternalStore(
+    sub,
+    () => i18next.language as Lang,
+    () => i18next.language as Lang,
+  );
   return { t, lang };
 }

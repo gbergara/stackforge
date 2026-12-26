@@ -15,6 +15,7 @@ import { BACK_OFFICE, targetKey } from "../../engine/work";
 import { titleOf, craft } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 import { ClientPolicyCard } from "../ClientPolicy";
+import { OrgMap } from "./OrgMap";
 
 const DUTY_L: Partial<Record<Duty, string>> = perLang(() => ({
   build: tr("builds the products"),
@@ -293,6 +294,7 @@ export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
  * seats do not take up full columns. */
 export function OrgChart({ s }: { s: GameState }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<"map" | "list">(() => (typeof window === "undefined" ? "list" : "map"));
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const toggle = (key: string) => setClosed((c) => ({ ...c, [key]: !c[key] }));
   const orgs = s.orgs ?? [],
@@ -558,46 +560,62 @@ export function OrgChart({ s }: { s: GameState }) {
         })()}
       <div className="cardh">
         <h3>{tr("Org chart")}</h3>
-        <span className="row small mute" style={{ gap: 4, flexWrap: "wrap" }}>
-          <span>{peopleTxt(total)}</span>·
-          <span>
-            {orgs.length} {orgs.length === 1 ? tr("organization") : tr("organizations")}
+        <div className="row" style={{ gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+          <span className="row small mute" style={{ gap: 4, flexWrap: "wrap" }}>
+            <span>{peopleTxt(total)}</span>·
+            <span>
+              {orgs.length} {orgs.length === 1 ? tr("organization") : tr("organizations")}
+            </span>
+            ·
+            <span>
+              {teamCount} {teamCount === 1 ? tr("team") : tr("teams")}
+            </span>
           </span>
-          ·
-          <span>
-            {teamCount} {teamCount === 1 ? tr("team") : tr("teams")}
-          </span>
-        </span>
+          <div className="seg" role="group" aria-label={tr("View")}>
+            <button type="button" aria-pressed={view === "map"} onClick={() => setView("map")}>
+              {tr("Map")}
+            </button>
+            <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
+              {tr("List")}
+            </button>
+          </div>
+        </div>
       </div>
-      <div className="org-tree">
-        {root}
-        {mainHasChildren && (
-          <div className="org-tree-main" role="list" aria-label={tr("Leadership and organizations")}>
-            {ceoOrgs.length > 0 && (
-              <div role="listitem" className="org-node org-ceo-orgs-node" data-org-ceo-orgs="">
-                <span className="tiny mute org-group-label">{tr("Reports to the CEO")}</span>
-                <div className="org-tree-children" role="list">
-                  {ceoOrgs.map(orgCard)}
-                </div>
-              </div>
-            )}
-            {withOrgs.map(execNode)}
-            {free.length > 0 && (
-              <div role="listitem" data-org-unassigned="" className="org-node org-unassigned-node">
-                <div className="gitem org-node-card stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
-                  <b>{tr("Not in an organization")}</b>
-                  <span className="tiny mute">
-                    {free.length === 1 ? tr("1 team you steer by hand") : tr("{{length}} teams you steer by hand", { length: free.length })}
-                  </span>
-                  <div className="org-tree-children org-teams-children" role="list">
-                    {free.map((t) => teamNode(t))}
+      {view === "map" ? (
+        <OrgMap s={s} onOpenTeam={setOpen} />
+      ) : (
+        <div className="org-tree">
+          {root}
+          {mainHasChildren && (
+            <div className="org-tree-main" role="list" aria-label={tr("Leadership and organizations")}>
+              {ceoOrgs.length > 0 && (
+                <div role="listitem" className="org-node org-ceo-orgs-node" data-org-ceo-orgs="">
+                  <span className="tiny mute org-group-label">{tr("Reports to the CEO")}</span>
+                  <div className="org-tree-children" role="list">
+                    {ceoOrgs.map(orgCard)}
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+              )}
+              {withOrgs.map(execNode)}
+              {free.length > 0 && (
+                <div role="listitem" data-org-unassigned="" className="org-node org-unassigned-node">
+                  <div className="gitem org-node-card stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
+                    <b>{tr("Not in an organization")}</b>
+                    <span className="tiny mute">
+                      {free.length === 1
+                        ? tr("1 team you steer by hand")
+                        : tr("{{length}} teams you steer by hand", { length: free.length })}
+                    </span>
+                    <div className="org-tree-children org-teams-children" role="list">
+                      {free.map((t) => teamNode(t))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       {emptyExecs.length > 0 && (
         <div className="stack" style={{ gap: 4 }} data-org-empty-execs="">
           <span className="tiny mute">{tr("Executives without organizations yet")}</span>

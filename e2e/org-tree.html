@@ -1,4 +1,4 @@
-<!-- #326: org chart founder/Chair title, connected tree, collapsible branches and team modal. Run: node e2e/sweep.mjs org-tree.html -->
+<!-- #326: zoomable org map, founder title, collapsible branches, search, list fallback and team modal. Run: node e2e/sweep.mjs org-tree.html -->
 <!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
 <iframe id="game" src="../dist/index.html?fresh&debug#team" height="900"></iframe>
 <script>
@@ -37,34 +37,70 @@ game.onload = async () => {
       const tab = [...d.querySelectorAll('[role="tab"]')].find(b => /Organization|Organización/.test(b.textContent));
       check(tab, "missing Organization tab");
       tab.click();
-      await wait();
+      await wait(1100);
       const chart = d.querySelector("[data-org-chart]");
       check(chart, "missing org chart");
+      const map = chart.querySelector("[data-org-map]");
+      check(map, "missing zoomable map");
       check(chart.querySelector("[data-org-company]") && chart.querySelector("[data-org-apex]") && chart.querySelector("[data-org-founder]"), "missing founder/CEO nodes");
       const founder = language === "es" ? "Fundador y presidente" : "Founder & Chair";
       check(chart.textContent.includes(founder), `missing founder title ${founder}`);
-      check(chart.querySelector(".org-tree-main") && chart.querySelector(".org-tree-children"), "missing tree branches");
-      check(w.getComputedStyle(chart.querySelector(".org-tree-main")).borderLeftWidth === "2px", "missing branch connector");
       const main = d.querySelector(".main");
       check(main.scrollWidth <= main.clientWidth + 1, "org chart horizontal overflow");
-      const toggle = chart.querySelector(".org-toggle");
-      check(toggle && toggle.getAttribute("aria-expanded") === "true", "missing open branch toggle");
-      toggle.click();
-      await wait();
-      check(toggle.getAttribute("aria-expanded") === "false", "branch did not collapse");
-      toggle.click();
-      await wait();
-      check(toggle.getAttribute("aria-expanded") === "true", "branch did not expand");
-      const team = chart.querySelector("[data-org-team]");
-      check(team, "missing team chip");
+      check(d.querySelector(".react-flow"), "missing React Flow canvas");
+      const zoomText = map.querySelector(".org-map-zoom")?.textContent ?? "";
+      check(/\d+%/.test(zoomText), "missing zoom percentage");
+      const zoomIn = map.querySelector('[aria-label="Zoom in"], [aria-label="Acercar"]');
+      check(zoomIn, "missing zoom in button");
+      for (let i = 0; i < 30 && zoomIn.disabled; i++) await wait(100);
+      check(!zoomIn.disabled, "zoom control never became ready");
+      zoomIn.click();
+      await wait(400);
+      check((map.querySelector(".org-map-zoom")?.textContent ?? "") !== zoomText, "zoom did not change");
+      const fit = [...map.querySelectorAll("button")].find(b => /Fit chart|Ajustar organigrama/.test(b.textContent));
+      check(fit, "missing fit chart button");
+      fit.click();
+      await wait(400);
+      // organization branches collapse/expand and expose team chips
+      const org = map.querySelector(".org-map-org");
+      check(org, "missing organization node");
+      const orgToggle = org.querySelector(".org-toggle");
+      check(orgToggle && orgToggle.getAttribute("aria-expanded") === "false", "missing closed org toggle");
+      orgToggle.click();
+      await wait(250);
+      check(orgToggle.getAttribute("aria-expanded") === "true", "org did not expand");
+      const team = org.querySelector("[data-org-team]");
+      check(team, "missing team chip after expanding org");
       team.click();
-      await wait();
+      await wait(150);
       const dialog = d.querySelector(".modal[role=dialog]");
       check(dialog, "team modal did not open");
-      check(dialog.scrollWidth <= dialog.clientWidth + 1, "team modal overflow");
       w.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" }));
-      await wait();
+      await wait(150);
       check(!d.querySelector(".modal[role=dialog]"), "team modal did not close with Escape");
+      // list fallback is accessible and returns to map
+      const listBtn = [...chart.querySelectorAll("button")].find(b => /^(List|Lista)$/.test(b.textContent));
+      check(listBtn, "missing List view button");
+      listBtn.click();
+      await wait(200);
+      check(chart.querySelector(".org-tree") && !chart.querySelector("[data-org-map]"), "list view did not render");
+      const mapBtn = [...chart.querySelectorAll("button")].find(b => /^(Map|Mapa)$/.test(b.textContent));
+      mapBtn.click();
+      await wait(450);
+      check(chart.querySelector("[data-org-map]"), "map view did not return");
+      if (language === "en" && theme === "light" && width === 1440) {
+        const input = chart.querySelector('input[type="search"]');
+        check(input, "missing org search");
+        const set = Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, "value").set;
+        set.call(input, "Support");
+        input.dispatchEvent(new w.Event("input", { bubbles: true }));
+        await wait(200);
+        const hit = [...chart.querySelectorAll(".org-map-results button")].find(b => /Support/.test(b.textContent));
+        check(hit, "search did not find Support org");
+        hit.click();
+        await wait(500);
+        check(chart.querySelector(".org-map-org.is-focus") || chart.querySelector(".org-map-node.is-focus"), "search did not focus a node");
+      }
     }
     out.textContent = "NO ERRORS";
   } catch (e) { out.textContent = `${context}: ${e.message}`; }

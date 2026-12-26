@@ -818,6 +818,226 @@ input[type="checkbox"] {
   }
 }
 
+/* [#326] interactive org map */
+.org-map-wrap {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.org-map-toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.org-map-search {
+  position: relative;
+  flex: 1 1 220px;
+  max-width: 340px;
+  min-width: 0;
+}
+.org-map-search input {
+  width: 100%;
+}
+.org-map-results {
+  position: absolute;
+  z-index: 6;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: grid;
+  gap: 2px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+.org-map-results button {
+  display: block;
+  width: 100%;
+  padding: 6px 8px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.org-map-results button:hover,
+.org-map-results button:focus-visible {
+  background: var(--panel2);
+}
+.org-map-noresult {
+  display: block;
+  padding: 6px 8px;
+}
+.org-map-actions {
+  align-items: center;
+}
+.org-map-canvas {
+  position: relative;
+  height: clamp(480px, 62vh, 720px);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel2);
+  min-width: 0;
+}
+.org-map-canvas .react-flow {
+  background: transparent;
+}
+.org-map-canvas .react-flow__pane {
+  cursor: grab;
+}
+.org-map-canvas .react-flow__pane.dragging {
+  cursor: grabbing;
+}
+.org-map-canvas .react-flow__handle {
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.org-map-canvas .react-flow__edge-path {
+  stroke: var(--line2);
+  stroke-width: 2;
+}
+.org-map-canvas .react-flow__minimap {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.org-map-node {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-family: var(--f);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  overflow: hidden;
+}
+.org-map-node.is-focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.org-map-company,
+.org-map-ceo,
+.org-map-exec {
+  border-top: 3px solid var(--acc);
+}
+.org-map-org {
+  background: var(--panel2);
+}
+.org-map-unassigned {
+  border-style: dashed;
+}
+.org-map-head {
+  min-width: 0;
+}
+.org-map-title {
+  display: block;
+  font-family: var(--fd);
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org-map-meta {
+  display: flex;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  min-width: 0;
+}
+.org-map-teams {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 4px;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 2px;
+}
+.org-map-team {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  height: 48px;
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  overflow: hidden;
+}
+.org-map-team:hover {
+  border-color: var(--acc);
+}
+.org-map-team.is-focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--acc-soft);
+}
+.org-map-team-top {
+  display: flex;
+  gap: 5px;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+.org-map-team-top b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.org-map-team-top > span:last-child {
+  margin-left: auto;
+  font-size: 11px;
+}
+.org-map-team-sub {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.org-toggle {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px 6px;
+  line-height: 1;
+}
+@media (max-width: 700px) {
+  .org-map-canvas {
+    height: 460px;
+  }
+  .org-map-search {
+    max-width: none;
+  }
+}
+
 .chip {
   display: inline-flex;
   align-items: center;

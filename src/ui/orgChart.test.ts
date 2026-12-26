@@ -7,6 +7,7 @@ import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { setLang } from "../i18n";
 import { OrgChart } from "./screens/Orgs";
+import { OrgMap } from "./screens/OrgMap";
 
 const mem = new Map<string, string>();
 const store = {
@@ -113,6 +114,21 @@ describe("[#310] org chart hierarchy and readability", () => {
     expect(cooSeg).toContain('data-org-duty="support"');
     const ctoSeg2 = withCoo.slice(withCoo.indexOf('data-org-exec="CTO"'), withCoo.indexOf('data-org-exec="COO"'));
     expect(ctoSeg2).not.toContain('data-org-duty="support"');
+  });
+
+  it("renders the zoomable org map controls, search and accessible list fallback", () => {
+    const s = setup(315);
+    const map = renderToStaticMarkup(createElement(OrgMap, { s, onOpenTeam: () => {} }));
+    expect(map).toContain("data-org-map");
+    expect(map).toContain("Search org or team");
+    expect(map).toContain("Fit chart");
+    expect(map).toContain("Expand all teams");
+    expect(map).toContain("Collapse all teams");
+    const chart = renderToStaticMarkup(createElement(OrgChart, { s }));
+    expect(chart).toContain(">Map<");
+    expect(chart).toContain(">List<");
+    expect(chart).toContain('class="org-tree"');
+    expect(chart).toContain("CEO &amp; Founder");
   });
 
   it("works with old saves (no organizations) and is translated", () => {

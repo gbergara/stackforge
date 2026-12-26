@@ -9448,5 +9448,20 @@
  "Actions": "Acciones",
  "{{v0}} days ago": "hace {{v0}} días",
  "CEO & Founder": "CEO y fundador",
- "Toggle {{name}}": "Mostrar u ocultar {{name}}"
+ "Toggle {{name}}": "Mostrar u ocultar {{name}}",
+ "team in {{name}}": "equipo en {{name}}",
+ "executive": "directivo",
+ "Org chart node": "Nodo del organigrama",
+ "Org chart link": "Enlace del organigrama",
+ "Chart controls": "Controles del organigrama",
+ "Zoom in": "Acercar",
+ "Zoom out": "Alejar",
+ "Fit chart": "Ajustar organigrama",
+ "Org chart minimap": "Minimapa del organigrama",
+ "Org chart connector": "Conector del organigrama",
+ "Search org or team": "Buscar organización o equipo",
+ "Expand all teams": "Desplegar todos los equipos",
+ "Collapse all teams": "Contraer todos los equipos",
+ "Org chart map": "Mapa del organigrama",
+ "Map": "Mapa"
 }

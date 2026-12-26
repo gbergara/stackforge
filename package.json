@@ -24,6 +24,7 @@
     "check": "biome ci --error-on-warnings ."
   },
   "dependencies": {
+    "@xyflow/react": "^13.1.0",
     "i18next": "^25.10.10",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
