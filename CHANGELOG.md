@@ -3,6 +3,17 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.110.0](https://github.com/gbergara/stackforge/compare/v0.109.0...v0.110.0) (2026-12-26)
+
+### ✨ Features
+
+* **hiring:** advise adding recruiters when hiring is stretched ([520596d](https://github.com/gbergara/stackforge/commit/520596de30d02b32d2fa480e5d45617d3bb9df11)), closes [#301](https://github.com/gbergara/stackforge/issues/301)
+* **product:** give the CPO a product organization and a fuller role ([21a44f9](https://github.com/gbergara/stackforge/commit/21a44f94d88a15288c1f2521d051c00fde95e274)), closes [#302](https://github.com/gbergara/stackforge/issues/302)
+
+### 🐛 Fixes
+
+* **team:** remove the arbitrary 12-team creation cap ([d766cd0](https://github.com/gbergara/stackforge/commit/d766cd076f10b96ef7f5eac38288402a4daac9bb)), closes [#300](https://github.com/gbergara/stackforge/issues/300)
+
 ## [0.109.0](https://github.com/gbergara/stackforge/compare/v0.108.1...v0.109.0) (2026-12-26)
 
 ### ✨ Features
