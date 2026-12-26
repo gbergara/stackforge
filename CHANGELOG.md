@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.104.0](https://github.com/gbergara/stackforge/compare/v0.103.0...v0.104.0) (2026-12-26)
+
+### ✨ Features
+
+* **offices:** add living offices with local scenes, avatars and remote team ([963b9c7](https://github.com/gbergara/stackforge/commit/963b9c7cb861d91bcceaa291fa42b58c9bc6f3fd)), closes [#267](https://github.com/gbergara/stackforge/issues/267)
+
 ## [0.103.0](https://github.com/gbergara/stackforge/compare/v0.102.0...v0.103.0) (2026-12-26)
 
 ### ✨ Features
