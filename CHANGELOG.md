@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.106.0](https://github.com/gbergara/stackforge/compare/v0.105.0...v0.106.0) (2026-12-26)
+
+### ✨ Features
+
+* **world:** expand real-estate city coverage to 3,161 searchable places ([0400dce](https://github.com/gbergara/stackforge/commit/0400dce82ccba93f63269ff4093dfbd9c4f6f3c1)), closes [#287](https://github.com/gbergara/stackforge/issues/287)
+
 ## [0.105.0](https://github.com/gbergara/stackforge/compare/v0.104.0...v0.105.0) (2026-12-26)
 
 ### ✨ Features
