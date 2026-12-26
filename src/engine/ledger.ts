@@ -8,7 +8,7 @@ import { perksMonthly } from "./gear";
 // month's books by category; the books close on the 1st.
 import type { Books, GameState } from "./types";
 import { dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
-import { hostBill } from "./hosting";
+import { channelFee, hostBill, productAnnualRevenue } from "./hosting";
 import { pushPtx, stmtAdd } from "./statement";
 const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
 import { cuota, informalIncome } from "./tax";
@@ -216,6 +216,8 @@ export function accrueDay(s: GameState) {
     if (p.mrr) {
       add("rev", (p.model === "ads" ? "Advertising|" : "Subscriptions|") + p.name, p.mrr); // ads aren't subscriptions
       if (!s.company) informalIncome(s, "online:" + p.name, p.mrr * scale);
+      const fee = channelFee(p, yf(s), p.mrr, productAnnualRevenue(s, p));
+      if (fee > 0) add("exp", "Products|Store and platform fees", fee);
     }
     // [#98] no company: it all lands in your own account, so name it on your statement
     if (!s.company) {

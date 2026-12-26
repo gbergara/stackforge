@@ -20,7 +20,8 @@ import { CATS, MODELS, MODEL_HOW, ELASTICITY, type CategoryId, type Model } from
 import { STACKS } from "./data/tech";
 import { dateOf, feed, repAdd, rng, uid, year, yearFrac } from "./core";
 import { adbudg, bassStep, bayesAvg, clamp, goelOkumotoFound, kanoDelight, logistic, normCdf } from "./models";
-import { earn } from "./ledger";
+import { earn, spend } from "./ledger";
+import { channelFee, mediaCost, productAnnualRevenue } from "./hosting";
 
 export const COLORS = ["#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#f2c94c", "#ff6b9e", "#8fb3ff"];
 const PTS: Record<string, number> = { Design: 4, Backend: 8, Frontend: 6, Mobile: 8, QA: 3, Ops: 2 };
@@ -41,7 +42,8 @@ export const hypeFactor = (s: GameState, cat: CategoryId) => 0.5 + hypeAt(CATS[c
 
 export function makeTasks(s: GameState, p: Product, f: Feature): Task[] {
   const r = rng(s);
-  const kinds = ["Design", "Backend"];
+  const kinds = ["Design"];
+  if (p.tech.backend) kinds.push("Backend");
   if (p.tech.frontend) kinds.push("Frontend");
   if (p.tech.client) kinds.push("Mobile");
   kinds.push("QA");
@@ -504,6 +506,12 @@ export function productDay(s: GameState, p: Product) {
         const v = buyers * p.price;
         p.revenue += v;
         earn(s, "Licence sales|" + p.name, v, "");
+        const fy = yearFrac(s),
+          annual = productAnnualRevenue(s, p),
+          fee = channelFee(p, fy, v, annual),
+          media = mediaCost(p, fy, buyers, annual);
+        if (fee > 0) spend(s, "Products|Store and platform fees", fee, `${p.name} channel commission`);
+        if (media > 0) spend(s, "Products|Physical media and retail boxes", media, `${p.name} boxed copies`);
       }
     } else {
       // customers convert and cancel over time: paying moves a tenth of the way to its target each day

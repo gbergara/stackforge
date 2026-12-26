@@ -373,7 +373,9 @@ export function stackAdvice(s: GameState, cat: CategoryId, team?: string) {
     let opts = STACKS[g].filter((o) => o.yr <= yr);
     if (C.need?.group === g)
       opts = opts.filter((o) => C.need!.any.includes(o.v)); // the client this category needs
-    else if (g === "client") opts = opts.filter((o) => o.v === "none"); // web products don't need an installed client
+    else if (g === "client")
+      opts = opts.filter((o) => o.v === "none"); // web products don't need an installed client
+    else if (g === "backend" && !["desktop", "mobile", "game"].includes(cat)) opts = opts.filter((o) => o.v !== "none"); // web products need a server backend; offline apps may run without one
     const sc = opts
       .map((o) => {
         const knows = !!o.skill && crew.some((p) => p.techs.includes(o.skill)),

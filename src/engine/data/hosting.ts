@@ -70,5 +70,37 @@ export const LICENCE: Record<string, Series> = {
 export const AI_USER: Series = r("2023:2 2024:1 2026:0.5");
 /** per-request charges on serverless, € per active user a month */
 export const SERVERLESS_USER = 0.002;
+/** API gateway + compute per million requests, € (AWS API Gateway REST $3.50/M, 2015 on; Lambda $0.20/M + duration) */
+export const API_REQ_COST: Series = r("2005:3.5 2015:3.5 2024:3.5");
+/** calls an active user makes a month (API: integrations; AI: chats and tool calls) */
+export const API_CALLS: Record<string, number> = { api: 5000, ai: 60 };
 /** active users a small server handles in 1995 */
 export const CAP0 = 5000;
+/** download and update traffic a month, MB per active user, for apps distributed directly (not via app stores) */
+export const DIST_MB: Record<"desktop" | "game", Series> = {
+  desktop: r("1990:1 1995:2 2000:8 2005:25 2010:50 2015:100 2020:200 2024:250"),
+  game: r("1990:1 1995:2 2000:10 2005:100 2010:300 2015:600 2020:1000 2024:1200"),
+};
+/** share of copies sold in boxed retail (the rest: direct download or digital storefronts) */
+export const BOX_SHARE: Record<"desktop" | "game", Series> = {
+  desktop: r("1990:1 1995:1 1997:0.95 1999:0.85 2001:0.6 2003:0.35 2005:0.2 2008:0.08 2010:0.03 2013:0"),
+  game: r("1990:1 2002:1 2004:0.9 2006:0.78 2008:0.65 2010:0.55 2013:0.4 2016:0.25 2019:0.12 2022:0.04 2024:0"),
+};
+/** physical media, box, manual and shipping per boxed copy, €.
+ * 1993: CD replication $1.40 + jewel box $0.30 + shipping $0.75 = $2.45 (Library Systems Newsletter, Feb 1993),
+ * plus the printed box and manual (estimated $1–2); falling with volume and print costs to about €2 by 2010. */
+export const MEDIA_COST: Series = r("1990:3.5 1995:3.2 2000:2.7 2005:2.3 2010:2 2024:1.8");
+/** retail + distributor share of the shelf price for boxed software (retail margins cited at 30–50%, 1990s–2000s) */
+export const RETAIL_CUT = 0.35;
+/** digital storefront share: Steam 70/30 from 2003; console stores and app stores around 30% */
+export const PLATFORM_CUT = 0.3;
+/** small-developer share: Apple Small Business Program (Jan 2021) and Google Play first $1M (Jul 2021) */
+export const SMALL_DEV_CUT = 0.15;
+export const SMALL_DEV_LIMIT = 1_000_000;
+export const STORE_FROM = 2008;
+export const SMALL_DEV_FROM = 2021;
+export const GAME_DIGITAL_FROM = 2003;
+/** features that turn a desktop app or a game into an online service, and pages a cloud desktop app loads */
+export const CLOUD_FEATURES = new Set(["cloud sync", "collaboration"]);
+export const ONLINE_GAME_FEATURES = new Set(["multiplayer", "leaderboards", "cloud saves"]);
+export const CLOUD_PAGES = 30;

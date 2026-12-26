@@ -14,6 +14,7 @@ import { dateOf, feed, fmt$, numLoc, repAdd, rng, MONTHS } from "./core";
 import { spend } from "./ledger";
 import { roleOf } from "./data/people";
 import { jobMarket } from "./hiring";
+import { isOfflineProduct } from "./hosting";
 
 export interface Incident {
   d: number;
@@ -42,6 +43,7 @@ export const opsCover = (p: Product) => Math.min(1, opsEffort(p) / opsNeedEffort
 export const mttrMedian = (p: Product) => 0.6 + 8.5 * Math.pow(1 - opsCover(p), 1.5);
 /** Expected incidents a day. */
 export function failRate(s: GameState, p: Product) {
+  if (isOfflineProduct(p)) return 0; // runs on the customer's device: no servers to go down
   const hostRl = STACKS.host.find((o) => o.v === p.stack.host)?.rl ?? 5;
   const rho = Math.min(0.95, (p.users / 15000 + 0.05) / (0.25 + p.gtm.ops + hostRl / 20));
   const recent = p.features.some((f) => f.status === "done" && f.shipped != null && s.day - f.shipped <= 3);
@@ -176,7 +178,7 @@ const engVoice = (s: GameState) => {
 /** Is reliability hurting this product enough to need (more) ops people? Long or repeated downtime, a missed SLA, or a
  * big user base with thin on-call coverage. Returns the reason, or "". */
 export function opsNeed(s: GameState, p: Product): string {
-  if (p.stage === "dev") return "";
+  if (p.stage === "dev" || isOfflineProduct(p)) return "";
   const cover = opsCover(p);
   if (cover >= 0.7) return "";
   // ops hired in the last few weeks are still ramping up: wait for them before asking for more

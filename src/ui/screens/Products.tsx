@@ -61,7 +61,7 @@ import {
   hypeFactor,
 } from "../../engine/products";
 import { hostingOf } from "../../engine/ledger";
-import { hostBill, perUserCost } from "../../engine/hosting";
+import { appStoreProduct, channelOf, hostBill, isOfflineProduct, perUserCost, productAnnualRevenue } from "../../engine/hosting";
 import { sqrtStaffing, SUPPORT_MU } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
@@ -82,7 +82,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const [model, setModel] = useState<Model>("sub");
   const [ind, setInd] = useState<IndustryId | "">("");
   const pick0 = (g: StackGroup) =>
-    (STACKS[g].find((o) => o.yr <= yr && (o.v === "php" || o.v === "ssr" || o.v === "none" || o.v === "mysql" || o.v === "closet")) ??
+    (STACKS[g].find((o) => o.yr <= yr && (o.v === "php" || o.v === "ssr" || o.v === "none" || o.v === "mysql" || o.v === "shared")) ??
       STACKS[g].find((o) => o.yr <= yr))!.v;
   const [stack, setStack] = useState<Record<StackGroup, string>>({
     backend: pick0("backend"),
@@ -107,7 +107,16 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
   const gaps = chosen.filter((o) => !crew.some((p) => p.techs.includes(o.skill)));
   const need = CATS[cat].need;
   const needErr = need && !need.any.includes(stack[need.group]) ? need.msg : "";
-  const host = Math.max(150, chosen.reduce((a, o) => a + o.cost, 0) * 120);
+  const preview = {
+    stack: stack as Product["stack"],
+    users: 0,
+    cat,
+    model,
+    features: feats.map((name) => ({ id: name, name, status: "done" as const, origin: "mvp" as const, votes: 0 })),
+  };
+  const host = hostBill(preview, year(s)).total;
+  const previewAppStore = appStoreProduct(preview, year(s));
+  const previewOffline = isOfflineProduct(preview);
   const bars: [string, number, string][] = [
     [tr("Dev speed"), avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"],
     [tr("Performance"), avg("pf") * 10, "var(--violet)"],
@@ -326,7 +335,12 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
           </div>
         ))}
         <div className="small">
-          <span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span> {tr("+ more as users grow")}
+          <span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span>{" "}
+          {previewAppStore
+            ? tr("distributed by app stores, no servers")
+            : previewOffline
+              ? tr("downloads and updates only")
+              : tr("+ more as users grow")}
         </div>
         {gaps.length > 0 && (
           <div className="small warn">
@@ -1086,6 +1100,17 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 <span className="mute">{tr("Hosting")}</span>
                 <span className="num">{fmt$(hostingOf(p, s))}/mo</span>
               </div>
+              {(() => {
+                const yr = year(s) + dateOf(s).getMonth() / 12,
+                  ch = channelOf(p, yr, productAnnualRevenue(s, p)),
+                  fee = p.mrr > 0 ? p.mrr * ch.feeRate : 0;
+                return fee > 0 ? (
+                  <div className="row between small">
+                    <span className="mute">{tr("Store and platform fees")}</span>
+                    <span className="num">−{fmt$(fee)}/mo</span>
+                  </div>
+                ) : null;
+              })()}
               {p.model === "ads" &&
                 (() => {
                   const yr = year(s) + dateOf(s).getMonth() / 12,
@@ -1293,8 +1318,17 @@ export function HostPicker({
     out: failRate(s, { ...p, stack: { ...p.stack, host: o.v } }) * 30,
     cur: o.v === p.stack.host,
   }));
+  const offline = isOfflineProduct(p),
+    appStore = appStoreProduct(p, yr);
   return (
     <div className="scroll">
+      {offline && (
+        <p className="small mute" style={{ marginBottom: 8 }}>
+          {appStore
+            ? tr("Distributed by app stores: there are no servers to host.")
+            : tr("Runs on the customer's device: this only pays for the download and update site.")}
+        </p>
+      )}
       <table className="table">
         <caption className="sr-only">{tr("Hosting options")}</caption>
         <thead>
@@ -1606,6 +1640,83 @@ function LegacyPanel({ s, p }: { s: GameState; p: Product }) {
     </div>
   );
 }
+function HostCosts({ s, p }: { s: GameState; p: Product }) {
+  const yr = year(s) + dateOf(s).getMonth() / 12;
+  const bill = hostBill(p, yr);
+  const ch = channelOf(p, yr, productAnnualRevenue(s, p));
+  const feeNow = p.mrr > 0 ? p.mrr * ch.feeRate : 0;
+  const rows: [string, string][] = [];
+  if (bill.mode === "hosted") {
+    if (p.stack.host === "serverless") rows.push([tr("Serverless base"), fmt$(bill.base)]);
+    else rows.push([tr("App servers ({{n}})", { n: bill.servers }), fmt$(bill.base)]);
+    if (bill.traffic > 0.005) rows.push([tr("Traffic ({{gb}} GB)", { gb: bill.gb.toFixed(1) }), fmt$(bill.traffic)]);
+    if (bill.licence > 0) rows.push([tr("Server licences"), fmt$(bill.licence)]);
+    if (bill.ai > 0) rows.push([tr("AI inference"), fmt$(bill.ai)]);
+    if (bill.requests > 0.005) rows.push([tr("Per-request charges"), fmt$(bill.requests)]);
+    if (bill.serverless > 0) rows.push([tr("Serverless requests"), fmt$(bill.serverless)]);
+  } else if (bill.mode === "distribution") {
+    rows.push([tr("Download and update site"), fmt$(bill.base)]);
+    if (bill.traffic > 0.005) rows.push([tr("Downloads and updates ({{gb}} GB)", { gb: bill.gb.toFixed(1) }), fmt$(bill.traffic)]);
+  }
+  const notes: string[] = [];
+  if (bill.mode === "none") notes.push(tr("No servers: it runs on the customer's device; the app store distributes it."));
+  else if (bill.mode === "distribution") notes.push(tr("No app servers: it runs on the customer's device."));
+  if (ch.appStore) {
+    if (ch.platformRate === 0) notes.push(tr("Ads sold directly: no app store fee."));
+    else notes.push(tr("App store fee ({{rate}}%)", { rate: Math.round(ch.platformRate * 100) }));
+  } else if (p.cat === "game") {
+    if (ch.boxedShare > 0.001)
+      notes.push(
+        tr("Boxed retail: {{share}}% of copies · {{retail}}% retail cut + {{media}} per box", {
+          share: Math.round(ch.boxedShare * 100),
+          retail: Math.round(ch.retailRate * 100),
+          media: fmt$(ch.mediaPerCopy),
+        }),
+      );
+    if (ch.platformRate > 0) notes.push(tr("Digital platform fee ({{rate}}%)", { rate: Math.round(ch.platformRate * 100) }));
+    if (ch.feeRate === 0) notes.push(tr("Direct sales: no store fee."));
+  } else if (p.cat === "desktop") {
+    if (ch.boxedShare > 0.001)
+      notes.push(
+        tr("Boxed retail: {{share}}% of copies · {{retail}}% retail cut + {{media}} per box", {
+          share: Math.round(ch.boxedShare * 100),
+          retail: Math.round(ch.retailRate * 100),
+          media: fmt$(ch.mediaPerCopy),
+        }),
+      );
+    else if (p.model === "once") notes.push(tr("Direct downloads: no store fee."));
+  }
+  if (p.model === "once" && bill.mode !== "hosted") notes.push(tr("One-off licence: no recurring server cost per user."));
+  return (
+    <div className="stack" style={{ gap: 6, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }} data-host-costs="">
+      <div className="row between small">
+        <b>{tr("Hosting and distribution")}</b>
+        <span className="num">{fmt$(bill.total)}/mo</span>
+      </div>
+      {rows.length > 0 && (
+        <div className="stack small" style={{ gap: 3 }}>
+          {rows.map(([l, v]) => (
+            <div key={l} className="row between">
+              <span className="mute">{l}</span>
+              <span className="num">{v}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {notes.map((n, i) => (
+        <div key={`${i}-${n}`} className="small mute">
+          {n}
+        </div>
+      ))}
+      {feeNow > 0 && (
+        <div className="row between small">
+          <span className="mute">{tr("Store fees on current revenue")}</span>
+          <span className="num">−{fmt$(feeNow)}/mo</span>
+        </div>
+      )}
+    </div>
+  );
+}
 export function Tech({ s, p }: { s: GameState; p: Product }) {
   const [g, setG] = useState<StackGroup | null>(null),
     [to, setTo] = useState("");
@@ -1679,6 +1790,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
           );
         })}
       </div>
+      <HostCosts s={s} p={p} />
       {g && !m && (
         <div className="stack" style={{ gap: 8, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
           {g === "host" && <HostPicker s={s} p={p} opts={opts} to={to} setTo={setTo} />}
