@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.116.0](https://github.com/gbergara/stackforge/compare/v0.115.0...v0.116.0) (2026-12-26)
+
+### ✨ Features
+
+* **team:** show founder title and render org chart as proper tree (fixes [#326](https://github.com/gbergara/stackforge/issues/326)) ([08e5401](https://github.com/gbergara/stackforge/commit/08e5401968c3d6631c5f87e4e0f53ae98f956c8e))
+
 ## [0.115.0](https://github.com/gbergara/stackforge/compare/v0.114.12...v0.115.0) (2026-12-26)
 
 ### ✨ Features
