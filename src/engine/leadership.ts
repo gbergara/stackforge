@@ -418,6 +418,7 @@ export function approveHeadcount(s: GameState, role: RoleId, team: string, lvl: 
       chan: "community",
       team,
       office,
+      auto: true,
     }) || tr("Job posted: {{v0}} {{l}}.", { v0: LV[lvl], l: roleOf(role).l })
   );
 }

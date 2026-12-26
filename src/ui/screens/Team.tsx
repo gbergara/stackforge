@@ -2942,6 +2942,7 @@ function TeamAsks({ s }: { s: GameState }) {
                             role,
                             lvl: 3,
                             mgr: true,
+                            auto: true,
                             sal: jobMarket(s, { lvl: 3, remote: "hybrid", role }),
                             remote: "hybrid",
                             lang: "",
