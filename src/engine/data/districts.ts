@@ -117,3 +117,8 @@ export function genericAreas(cc: string): [string, number][] {
     [g[3], 0.75],
   ];
 }
+/** [#314] Office/shop neighbourhood names for a city: real districts first, then any city list, then the country-language fallback. */
+export function cityAreas(city: string, cc: string, streets?: Record<string, string[]>): string[] {
+  const named = DISTRICTS[city]?.map(([n]) => n) ?? streets?.[city];
+  return named?.length ? named : genericAreas(cc).map(([n]) => n);
+}

@@ -101,6 +101,8 @@ export interface OfficeListing {
   id: string;
   city: string;
   kind: "cowork" | "office";
+  /** [#314] neighbourhood chosen for the listing (optional for old saves) */
+  area?: string;
   name: string;
   m2: number;
   desks: number;

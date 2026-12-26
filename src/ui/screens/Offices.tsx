@@ -365,7 +365,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
         <span className="dim tiny">{tr("{{v0}}d left", { v0: l.expires - s.day })}</span>
       </div>
       <b>{tx(l.name)}</b>
-      <OsmMap city={l.city} seed={`${l.kind}:${l.m2}:${l.name}`} kind="office" osmId={l.osmId} />
+      <OsmMap city={l.city} seed={`${l.kind}:${l.m2}:${l.name}`} area={l.area} kind="office" osmId={l.osmId} />
       {l.url && (
         <>
           {" "}

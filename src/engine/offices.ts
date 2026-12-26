@@ -15,6 +15,7 @@ import { interp } from "./data/life";
 import { PREPAY_FEE, annuity, prepay } from "./life";
 import { homeCity, officeNearHome } from "./homes";
 import { pickOsmBuilding } from "./data/osm";
+import { cityAreas } from "./data/districts";
 import { spend, earn, financing } from "./ledger";
 import { officeValue, propertyTips, valuationMonth } from "./valuation";
 
@@ -278,7 +279,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
         : weightedCity(r, home));
   const k = kind ?? (r.chance(s.people.length < 4 ? 0.6 : 0.3) ? "cowork" : "office");
   const cond = Math.round(Math.max(20, Math.min(98, r.gauss(62, 18))));
-  const area = r.pick(STREETS[c] ?? ["Centre"]);
+  const area = r.pick(cityAreas(c, cityById(c).cc, STREETS));
   if (k === "cowork") {
     const desks = r.int(2, 12);
     return {
@@ -286,6 +287,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
       osmId: pickOsmBuilding(c, `${k}:${area}:${cond}`, "office")?.id,
       city: c,
       kind: k,
+      area,
       name: `${r.pick(["The Hive", "Nest", "Loft", "Hub", "Commons", "Garage"])} ${area}`,
       m2: desks * 6,
       desks,
@@ -303,6 +305,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     osmId: pickOsmBuilding(c, `${k}:${m2}:${area}`, "office")?.id,
     city: c,
     kind: k,
+    area,
     name: `${m2} m² ${r.pick(["office floor", "loft", "studio office", "former warehouse", "corner office"])}, ${area}`,
     m2,
     desks,
