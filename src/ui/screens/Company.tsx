@@ -20,6 +20,7 @@ import { Employment } from "./Employment";
 import { Leadership } from "./Leadership";
 import { CareerPaths } from "./CareerPaths";
 import { Subsidiaries } from "./Acquire";
+import { Advisor } from "../Advisor";
 import { useDeepTab } from "../kit";
 import { useRef, useState } from "react";
 import { fmt$ } from "../../engine";
@@ -685,9 +686,10 @@ const Step = ({ done, title, children }: { done: boolean; title: string; childre
 );
 export function Company({ s, go }: Props) {
   type CompanyTab =
-    "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "career" | "subs" | "ma" | "allhands" | "employment" | "legal";
+    "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "career" | "subs" | "ma" | "allhands" | "employment" | "legal" | "advisor";
   const ALL: CompanyTab[] = [
     "lead",
+    "advisor",
     "career",
     "legal",
     "employment",
@@ -732,6 +734,7 @@ export function Company({ s, go }: Props) {
             ? [["paper", tr("Paperwork")]]
             : [
                 ["lead", tr("Leadership")],
+                ["advisor", tr("Advisor")],
                 ["career", tr("Career paths")],
                 ["legal", tr("Legal")],
                 ["employment", tr("Employment")],
@@ -754,6 +757,8 @@ export function Company({ s, go }: Props) {
         <AllHands s={s} go={go} />
       ) : tab === "lead" ? (
         <Leadership s={s} />
+      ) : tab === "advisor" ? (
+        <Advisor s={s} go={go} />
       ) : tab === "career" ? (
         <CareerPaths s={s} />
       ) : tab === "subs" ? (

@@ -313,6 +313,17 @@ export function ratingParts(s: GameState, p: Product) {
 /** support tickets per day: from users, more when buggy */
 export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);
 
+/** A product's share-based demand ceiling: category market × industry share × hype × our share × platform reach. */
+export function productMarket(s: GameState, p: Product) {
+  const cat = CATS[p.cat],
+    h = hypeFactor(s, p.cat),
+    rp = rivalPressure(s, p), // [M102] rivals share the market and pull users away
+    pr = platformReach(p, yearFrac(s)); // [#28] only the people on the devices it runs on
+  // [#33] one industry: its share of the buyers, none while a rule there isn't met
+  const M = cat.M * indMarket(s, p) * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
+  return { M, cat, h, rp, pr };
+}
+
 /** One day of market and quality dynamics for a product in beta or live. */
 export function productDay(s: GameState, p: Product) {
   if (p.stage !== "dev" && !(s.rivals ?? []).some((x) => x.cat === p.cat)) seedRivals(s, p.cat);
@@ -328,14 +339,8 @@ export function productDay(s: GameState, p: Product) {
     if (nx) startFeature(s, p, nx);
   }
   if (p.stage === "dev") return;
-  const cat = CATS[p.cat];
-  const h = hypeFactor(s, p.cat);
-  const rp = rivalPressure(s, p); // [M102] rivals share the market and pull users away
-  // [#28] only the people on the devices it runs on
-  const pr = platformReach(p, yearFrac(s));
   if (p.industry) ensureCompliance(s, p);
-  // [#33] one industry: its share of the buyers, none while a rule there isn't met
-  const M = cat.M * indMarket(s, p) * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
+  const { M, cat, h, rp, pr } = productMarket(s, p);
   if (pr.reach < 0.8 && !p.reachWarned && p.stage === "live") {
     p.reachWarned = s.day;
     feed(
