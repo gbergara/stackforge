@@ -9349,5 +9349,8 @@
  "General Counsel {{name}}: check the local entity, transfer of undertakings and severance before merging.": "{{name}} (Director jurídico): revisa la entidad local, la subrogación de contratos y las indemnizaciones antes de fusionar.",
  "No General Counsel: the legal entity, tenure and severance checks are on you.": "Sin Director jurídico: las comprobaciones de entidad, antigüedad e indemnizaciones corren por tu cuenta.",
  "COO {{name}}: plan the team, office and product integration before merging.": "{{name}} (COO): planifica la integración del equipo, la oficina y los productos antes de fusionar.",
- "No COO: you would run the integration yourself.": "Sin COO: tú llevarías la integración."
+ "No COO: you would run the integration yourself.": "Sin COO: tú llevarías la integración.",
+ "{{name}} sells to businesses, but none of your salespeople work on it": "{{name}} vende a empresas, pero ninguno de tus comerciales trabaja en ello",
+ "Sales people lift paid conversion (up to +150%) and close multi-seat deals. Allocate your salespeople to it.": "Los comerciales suben la conversión de pago (hasta +150%) y cierran acuerdos de varias licencias. Asigna tus comerciales a ello.",
+ "Sales people lift paid conversion (up to +150%) and close multi-seat deals. Hire a salesperson (account executive).": "Los comerciales suben la conversión de pago (hasta +150%) y cierran acuerdos de varias licencias. Contrata a un comercial (ejecutivo de cuentas)."
 }

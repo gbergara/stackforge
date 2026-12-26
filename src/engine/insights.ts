@@ -305,13 +305,19 @@ export function insights(s: GameState): Insight[] {
         }),
         go: "team",
       });
-    if (p.stage === "live" && CATS[p.cat].b2b && p.gtm.sales < 0.05)
+    if (p.stage === "live" && CATS[p.cat].b2b && p.gtm.sales < 0.05) {
+      const hasSales = hasRole(s, "sales");
       out.push({
         level: "tip",
-        title: tr("{{name}} sells to businesses, but nobody sells it", { name: p.name }),
-        text: tr("Sales people lift paid conversion (up to +150%) and close multi-seat deals. Hire an account executive."),
+        title: hasSales
+          ? tr("{{name}} sells to businesses, but none of your salespeople work on it", { name: p.name })
+          : tr("{{name}} sells to businesses, but nobody sells it", { name: p.name }),
+        text: hasSales
+          ? tr("Sales people lift paid conversion (up to +150%) and close multi-seat deals. Allocate your salespeople to it.")
+          : tr("Sales people lift paid conversion (up to +150%) and close multi-seat deals. Hire a salesperson (account executive)."),
         go: "team",
       });
+    }
     if (p.bugs > 15 + p.users / 1000)
       out.push({
         level: p.bugs > 40 ? "bad" : "warn",
