@@ -757,6 +757,66 @@ input[type="checkbox"] {
 .scroll {
   overflow-x: auto;
 }
+/* [#324] compact open-positions board: table on desktop, stacked rows on small screens */
+.jobsboard .jobs-group + .jobs-group {
+  border-top: 1px solid var(--line);
+}
+.jobs-table td {
+  vertical-align: top;
+}
+.jobs-table td:last-child {
+  white-space: nowrap;
+}
+.jobs-table .linkbtn {
+  text-align: left;
+}
+.jobs-table .job-plan {
+  max-width: 280px;
+}
+.jobdetail .candidate:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+@media (max-width: 700px) {
+  .jobs-table,
+  .jobs-table tbody,
+  .jobs-table tr,
+  .jobs-table td {
+    display: block;
+    width: 100%;
+  }
+  .jobs-table thead {
+    display: none;
+  }
+  .jobs-table tr {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin: 8px 12px 0;
+    padding: 6px 10px;
+  }
+  .jobs-table td,
+  .jobs-table td.r {
+    border: 0;
+    padding: 4px 0;
+    text-align: left;
+  }
+  .jobs-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--mute);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .jobs-table td:last-child {
+    white-space: normal;
+  }
+  .jobs-table .job-plan {
+    max-width: none;
+  }
+  .jobsboard .jobs-group {
+    padding-bottom: 10px;
+  }
+}
 
 .chip {
   display: inline-flex;

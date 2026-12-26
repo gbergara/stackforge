@@ -9438,5 +9438,13 @@
  "Select all on this page": "Seleccionar todos en esta página",
  "Team of {{name}}: {{team}}. Change team": "Equipo de {{name}}: {{team}}. Cambiar de equipo",
  "Move {{name}} to a team": "Mover a {{name}} a un equipo",
- "Moving someone between teams doesn't change their pay or role.": "Mover a alguien entre equipos no cambia su sueldo ni su rol."
+ "Moving someone between teams doesn't change their pay or role.": "Mover a alguien entre equipos no cambia su sueldo ni su rol.",
+ "Close post": "Cerrar oferta",
+ "{{v0}} Open positions ({{n}})": "{{v0}} Puestos abiertos ({{n}})",
+ "{{v0}} post{{v1}} · {{apps}} applicant{{v3}}": "{{v0}} oferta{{v1}} · {{apps}} candidato{{v3}}",
+ "No open positions.": "No hay puestos abiertos.",
+ "Posted": "Publicada",
+ "Plan": "Plan",
+ "Actions": "Acciones",
+ "{{v0}} days ago": "hace {{v0}} días"
 }

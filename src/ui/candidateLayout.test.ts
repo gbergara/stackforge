@@ -19,7 +19,7 @@ const store = {
 globalThis.localStorage ??= store;
 globalThis.sessionStorage ??= store;
 globalThis.location ??= { hash: "" } as Location;
-import { Team } from "./screens/Team";
+import { JobDetail, Team } from "./screens/Team";
 
 it("[#249] renders each applicant in a consistent candidate card", () => {
   const s = newGame(7, "lis", "Testco");
@@ -33,8 +33,12 @@ it("[#249] renders each applicant in a consistent candidate card", () => {
   a.screened = true;
   j.apps.push(a);
   sessionStorage.setItem("sf.deep.team", "hiring");
-  const html = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+  const board = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
   sessionStorage.removeItem("sf.deep.team");
+  // [#324] applicants live in the job detail modal; the board itself stays a compact table.
+  expect(board).toContain('class="table jobs-table"');
+  expect(board).not.toContain('class="candidate"');
+  const html = renderToStaticMarkup(createElement(JobDetail, { s, j }));
   expect(html.match(/class="candidate"/g)).toHaveLength(1);
   expect(html).toContain('class="candidate-head"');
   expect(html).toContain('class="row candidate-actions"');

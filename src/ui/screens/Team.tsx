@@ -1087,6 +1087,179 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   );
 }
 
+function jobPlanInfo(s: GameState, j: JobPost, stale: boolean): { text: string; title?: string; cls: string } | null {
+  if (stale)
+    return {
+      text: tr("Not part of this quarter's plan"),
+      title: tr("{{v0}}The {{q}} plan doesn't ask for this role: hire only if you still want it.", {
+        v0: j.src ? tr("Asked for by an earlier plan ({{src}}). ", { src: j.src }) : tr("Posted before this quarter's plan. "),
+        q: s.exec?.q,
+      }),
+      cls: "warn",
+    };
+  if (j.src) return { text: tr("Asked for by: {{src}}", { src: j.src }), title: tr("What asked for this post"), cls: "good" };
+  const g = jobGoal(s, j.role);
+  if (g)
+    return {
+      text: tr("For the quarter's plan: {{title}} ({{seat}})", { title: g.title, seat: g.seat }),
+      cls: "good",
+    };
+  return s.exec?.held ? { text: tr("Not part of this quarter's plan"), cls: "dim" } : null;
+}
+
+function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
+  return j.apps.length ? (
+    <div className="stack" style={{ gap: 12 }}>
+      {j.apps.map((a) => (
+        <div key={a.id} className="candidate">
+          <div className="candidate-head">
+            <div className="who">
+              <Av p={a} />
+              <div>
+                <b>
+                  {flag(a.cc)} {tx(a.name)}
+                </b>
+                {a.techs.length > 0 && (
+                  <div className="small dim">
+                    {a.techs
+                      .map((tool) =>
+                        a.iv && a.tp?.[tool] != null ? tr("{{tool}}: {{stage}}", { tool, stage: techRank(a.tp[tool]) }) : tool,
+                      )
+                      .join(" · ")}
+                  </div>
+                )}
+                <small>
+                  {a.screened && (
+                    <>
+                      <span className="good" title={tr("Your recruiter met two candidates and sent you the stronger one")}>
+                        {tr("✓ screened")}
+                      </span>{" "}
+                      ·{" "}
+                    </>
+                  )}
+                  {tx(CNAME[a.cc])} · {a.trait} ·{" "}
+                  {a.iv && a.pref ? (
+                    <span
+                      className={a.pref === j.remote ? "good" : "warn"}
+                      title={tr("Where they want to work from. Offering it makes them cheaper to sign; the opposite end costs you")}
+                    >
+                      {tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}
+                    </span>
+                  ) : null}
+                  {/* [#183] an interview shows the three skills the ad asks for */}
+                  {a.iv
+                    ? (() => {
+                        const sx = applicantSkills(j.role, a.sk, a.lead);
+                        return adSkills(j.role, roleOf(j.role).w)
+                          .map((k) => `${tr(SKILL_DEF[k].l)} ${Math.round(sx[k])}`)
+                          .join(" · ");
+                      })()
+                    : tr("skill ~{{v0}}–{{v1}}", { v0: Math.max(1, core(a) - 12), v1: core(a) + 12 })}{" "}
+                  ·{" "}
+                  {a.counter ? (
+                    <>
+                      {tr("would sign for")} <b>{fmt$(a.counter)}</b>
+                    </>
+                  ) : knowsAsk(a) ? (
+                    <>
+                      asks <b>{fmt$(askFor(s, a, j.remote, true, jobCountry(s, j)))}</b>
+                    </>
+                  ) : (
+                    <span title={tr("Interview them to learn their real number: other offers, and how they feel about the work mode")}>
+                      {tr("would likely sign for ~{{v0}}", { v0: fmt$(askFor(s, a, j.remote, false, jobCountry(s, j))) })}
+                    </span>
+                  )}
+                </small>
+              </div>
+            </div>
+            <div className="row candidate-actions">
+              {!a.iv && (
+                <button className="btn sm" onClick={() => dispatch({ t: "interview", job: j.id, app: a.id })}>
+                  {tr("Interview")}
+                </button>
+              )}
+              <button className="btn sm ghost" onClick={() => dispatch({ t: "pass", job: j.id, app: a.id })}>
+                {tr("Pass")}
+              </button>
+            </div>
+          </div>
+          <OfferBox
+            s={s}
+            a={a}
+            remote={j.remote}
+            where={jobCountry(s, j)}
+            base={a.counter ?? askFor(s, a, j.remote, knowsAsk(a), jobCountry(s, j))}
+            label={tr("Make offer")}
+            negotiate
+            offCc={offCcOf(s, j.office)}
+            role={j.role}
+            office={j.office}
+            onOffer={(sal, mode, eng, provider) => dispatch({ t: "hire", job: j.id, app: a.id, salary: sal, mode, eng, provider })}
+          />
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="mute small">{tr("No applicants yet. They arrive over the next days.")}</p>
+  );
+}
+
+/** Detail card for one open post, shown in the job-board modal (#324). */
+export function JobDetail({ s, j }: { s: GameState; j: JobPost }) {
+  const plan = jobPlanInfo(
+      s,
+      j,
+      staleJobs(s).some((x) => x.id === j.id),
+    ),
+    teamName = s.teams.find((t) => t.id === j.team)?.name ?? tr("No team");
+  return (
+    <div className="stack jobdetail" style={{ gap: 12 }}>
+      <div className="stack" style={{ gap: 4 }}>
+        <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div>
+            <h2 style={{ margin: 0 }}>
+              {postTitle(j.role, j.lvl, j.mgr)}
+              {(j.count ?? 1) > 1 && <span className="mute"> ×{j.count}</span>}
+            </h2>
+            <p className="small mute" style={{ margin: "4px 0 0" }}>
+              {tr("{{v0}}/mo · {{remote}} · {{place}} · {{v3}} · posted {{v4}} days ago", {
+                v0: fmt$(j.sal),
+                remote: j.remote,
+                place: jobPlace(s, j),
+                v3: teamName,
+                v4: s.day - j.posted,
+              })}
+            </p>
+          </div>
+          <button className="btn sm ghost" onClick={() => dispatch({ t: "closeJob", id: j.id })}>
+            {tr("Close post")}
+          </button>
+        </div>
+        <p className="small" style={{ margin: 0 }}>
+          {j.lang && <b>{tr("Must know {{tool}}", { tool: j.lang })} · </b>}
+          {tr("Asks for: {{skills}}", {
+            skills: adSkills(j.role, roleOf(j.role).w)
+              .map((k) => tr(SKILL_DEF[k].l))
+              .join(", "),
+          })}
+        </p>
+        {plan && (
+          <p className={"small " + plan.cls} style={{ margin: 0 }} title={plan.title}>
+            {plan.text}
+          </p>
+        )}
+        <BriefLine s={s} j={j} />
+      </div>
+      <div className="stack" style={{ gap: 8 }}>
+        <h3>
+          {tr("Applicants")} <span className="mute">({j.apps.length})</span>
+        </h3>
+        <JobApplicants s={s} j={j} />
+      </div>
+    </div>
+  );
+}
+
 const MON = perLang(() => [
   tr("Jan"),
   tr("Feb"),
@@ -1828,6 +2001,14 @@ function Hiring({ s }: { s: GameState }) {
   const [team, setTeam] = useState("");
   // [M120] the inbox of applications folds away (remembered between visits)
   const [inOpen, setInOpen] = useState(() => localStorage.getItem("sf.inboundOpen") !== "0");
+  // [#324] the open-positions board folds away too, and each post opens in a detail modal instead of inline cards
+  const [jobsOpen, setJobsOpen] = useState(() => localStorage.getItem("sf.jobsOpen") !== "0");
+  const [openJobId, setOpenJobId] = useState<string | null>(null);
+  const openJob = openJobId ? s.jobs.find((j) => j.id === openJobId) : undefined;
+  const stale = staleJobs(s),
+    duplicates = duplicateJobs(s),
+    openCount = s.jobs.reduce((n, j) => n + (j.count ?? 1), 0),
+    openApps = s.jobs.reduce((n, j) => n + j.apps.length, 0);
   const openRecruiter = () => {
     const peopleTeam = teamForRole(s, "recruiter") || s.teams[0]?.id;
     sessionStorage.setItem("sf.jobpos", JSON.stringify({ role: "recruiter", lvl: 1, team: peopleTeam }));
@@ -1994,236 +2175,185 @@ function Hiring({ s }: { s: GameState }) {
           <button className="btn primary" disabled={!!why} onClick={() => setForm(true)}>
             {tr("Post a job")}
           </button>
-          {staleJobs(s).length > 0 && (
+          {stale.length > 0 && (
             <button
               className="btn"
               title={tr("Posted before the {{q}} plan, which doesn't ask for: {{v1}}", {
                 q: s.exec?.q,
-                v1: staleJobs(s)
-                  .map((j) => j.role)
-                  .join(", "),
+                v1: stale.map((j) => j.role).join(", "),
               })}
               onClick={() => dispatch({ t: "closeStaleJobs" })}
             >
-              {tr("Close posts the plan no longer needs ({{length}})", { length: staleJobs(s).length })}
+              {tr("Close posts the plan no longer needs ({{length}})", { length: stale.length })}
             </button>
           )}
-          {duplicateJobs(s).length > 0 && (
+          {duplicates.length > 0 && (
             <button
               className="btn"
               title={tr("Same role for the same team posted more than once: keeps the post with the most applicants")}
               onClick={() => dispatch({ t: "closeDupJobs" })}
             >
-              {tr("Close duplicate posts ({{length}})", { length: duplicateJobs(s).length })}
+              {tr("Close duplicate posts ({{length}})", { length: duplicates.length })}
             </button>
           )}
         </div>
       )}
-      {/* [M118] open positions grouped by the team they join */}
-      {[...s.teams, null].map((tm) => {
-        const js = s.jobs.filter((j) => (tm ? j.team === tm.id : !s.teams.some((t) => t.id === j.team)));
-        if (!js.length) return null;
-        const apps = js.reduce((n, j) => n + j.apps.length, 0);
-        return (
-          <div key={tm?.id ?? "none"} className="stack" style={{ gap: 8 }}>
-            <div className="row between" style={{ borderBottom: `2px solid ${tm?.color ?? "var(--line)"}`, paddingBottom: 4 }}>
-              <h3 style={{ margin: 0 }}>{tm?.name ?? tr("No team")}</h3>
-              <span className="small mute">
-                {tr("{{v0}} open position{{v1}} · {{apps}} applicant{{v3}} · {{v4}}", {
-                  v0: js.reduce((q, j) => q + (j.count ?? 1), 0),
-                  v1: js.reduce((q, j) => q + (j.count ?? 1), 0) === 1 ? "" : "s",
-                  apps,
-                  v3: apps === 1 ? "" : "s",
-                  v4: tm ? tr("{{length}} people now", { length: tm.members.length }) : tr("pick a team when you hire"),
-                })}
-              </span>
-            </div>
-            {s.delegate.hiring &&
-              (() => {
-                const mine = js.filter((j) => !hiringManager(s, j));
-                const ts = [...new Set(mine.map((j) => s.teams.find((t) => t.id === j.team)?.name ?? "no team"))];
-                return mine.length ? (
-                  <div className="alert warn" style={{ gridColumn: "1 / -1" }}>
-                    <div>
-                      <b>{tr("{{length}} post{{v1}} still with you", { length: mine.length, v1: mine.length === 1 ? "" : "s" })}</b>
-                      <p>
-                        {tr("No team lead to hire for")} {ts.join(", ")}
-                        {tr(
-                          ". Pick the applicants yourself, hand the post to a recruiter, or promote a lead (Team → Top performers or the org chart's suggested leads).",
-                        )}
-                      </p>
-                    </div>
-                  </div>
-                ) : null;
-              })()}
-            {js.map((j) => (
-              <div key={j.id} className="card">
-                <div className="cardh">
-                  <div>
-                    <h3>
-                      {postTitle(j.role, j.lvl, j.mgr)}
-                      {(j.count ?? 1) > 1 && <span className="mute"> ×{j.count}</span>} <Pill k="info">{j.apps.length} applicants</Pill>
-                      {(j.count ?? 1) > 1 && <span className="tiny dim"> {tr("· {{count}} still to hire", { count: j.count })}</span>}
-                    </h3>
-                    <p className="small">
-                      {j.lang && <b>{tr("Must know {{tool}}", { tool: j.lang })} · </b>}
-                      {tr("Asks for: {{skills}}", {
-                        skills: adSkills(j.role, roleOf(j.role).w)
-                          .map((k) => tr(SKILL_DEF[k].l))
-                          .join(", "),
+      {/* [M118] open positions grouped by the team they join; [#324] compact table + detail modal */}
+      <div className="card pad0 jobsboard">
+        <div className="cardh" style={{ padding: "12px 14px" }}>
+          <h3 style={{ margin: 0 }}>
+            <button
+              type="button"
+              className="linkbtn"
+              aria-expanded={jobsOpen}
+              title={jobsOpen ? tr("Collapse") : tr("Expand")}
+              onClick={() => {
+                const v = !jobsOpen;
+                setJobsOpen(v);
+                localStorage.setItem("sf.jobsOpen", v ? "1" : "0");
+              }}
+            >
+              {tr("{{v0}} Open positions ({{n}})", { v0: jobsOpen ? "▾" : "▸", n: openCount })}
+            </button>
+          </h3>
+          <span className="mute small">
+            {tr("{{v0}} post{{v1}} · {{apps}} applicant{{v3}}", {
+              v0: openCount,
+              v1: openCount === 1 ? "" : "s",
+              apps: openApps,
+              v3: openApps === 1 ? "" : "s",
+            })}
+          </span>
+        </div>
+        {!jobsOpen ? null : !s.jobs.length ? (
+          <p className="mute small" style={{ padding: "0 14px 12px", margin: 0 }}>
+            {tr("No open positions.")}
+          </p>
+        ) : (
+          <div className="stack" style={{ gap: 0 }}>
+            {[...s.teams, null].map((tm) => {
+              const js = s.jobs.filter((j) => (tm ? j.team === tm.id : !s.teams.some((t) => t.id === j.team)));
+              if (!js.length) return null;
+              const apps = js.reduce((n, j) => n + j.apps.length, 0);
+              return (
+                <section key={tm?.id ?? "none"} className="jobs-group">
+                  <div
+                    className="row between jobs-group-head"
+                    style={{ borderBottom: `2px solid ${tm?.color ?? "var(--line)"}`, padding: "10px 14px 4px" }}
+                  >
+                    <h3 style={{ margin: 0 }}>{tm?.name ?? tr("No team")}</h3>
+                    <span className="small mute">
+                      {tr("{{v0}} open position{{v1}} · {{apps}} applicant{{v3}} · {{v4}}", {
+                        v0: js.reduce((q, j) => q + (j.count ?? 1), 0),
+                        v1: js.reduce((q, j) => q + (j.count ?? 1), 0) === 1 ? "" : "s",
+                        apps,
+                        v3: apps === 1 ? "" : "s",
+                        v4: tm ? tr("{{length}} people now", { length: tm.members.length }) : tr("pick a team when you hire"),
                       })}
-                    </p>
-                    <p className="mute small">
-                      {tr("{{v0}}/mo · {{remote}} · {{place}} · {{v3}} · posted {{v4}} days ago", {
-                        v0: fmt$(j.sal),
-                        remote: j.remote,
-                        place: jobPlace(s, j),
-                        v3: s.teams.find((t) => t.id === j.team)?.name ?? tr("no team"),
-                        v4: s.day - j.posted,
-                      })}
-                    </p>
-                    {staleJobs(s).some((x) => x.id === j.id) ? (
-                      <p className="tiny warn" style={{ margin: "2px 0 0" }}>
-                        {tr("{{v0}}The {{q}} plan doesn't ask for this role: hire only if you still want it.", {
-                          v0: j.src
-                            ? tr("Asked for by an earlier plan ({{src}}). ", { src: j.src })
-                            : tr("Posted before this quarter's plan. "),
-                          q: s.exec?.q,
-                        })}
-                      </p>
-                    ) : j.src ? (
-                      <p className="tiny good" style={{ margin: "2px 0 0" }} title={tr("What asked for this post")}>
-                        {tr("Asked for by: {{src}}", { src: j.src })}
-                      </p>
-                    ) : (
-                      (() => {
-                        const g = jobGoal(s, j.role);
-                        return g ? (
-                          <p className="tiny good" style={{ margin: "2px 0 0" }}>
-                            {tr("For the quarter's plan: {{title}} ({{seat}})", { title: g.title, seat: g.seat })}
-                          </p>
-                        ) : s.exec?.held ? (
-                          <p className="tiny dim" style={{ margin: "2px 0 0" }}>
-                            {tr("Not part of this quarter's plan")}
-                          </p>
-                        ) : null;
-                      })()
-                    )}
-                    <BriefLine s={s} j={j} />
+                    </span>
                   </div>
-                  <button className="btn sm ghost" onClick={() => dispatch({ t: "closeJob", id: j.id })}>
-                    {tr("Close")}
-                  </button>
-                </div>
-                {j.apps.length ? (
-                  <div className="stack">
-                    {j.apps.map((a) => (
-                      <div key={a.id} className="candidate">
-                        <div className="candidate-head">
-                          <div className="who">
-                            <Av p={a} />
-                            <div>
-                              <b>
-                                {flag(a.cc)} {tx(a.name)}
-                              </b>
-                              {a.techs.length > 0 && (
-                                <div className="small dim">
-                                  {a.techs
-                                    .map((tool) =>
-                                      a.iv && a.tp?.[tool] != null
-                                        ? tr("{{tool}}: {{stage}}", { tool, stage: techRank(a.tp[tool]) })
-                                        : tool,
-                                    )
-                                    .join(" · ")}
-                                </div>
+                  {s.delegate.hiring &&
+                    (() => {
+                      const mine = js.filter((j) => !hiringManager(s, j));
+                      const ts = [...new Set(mine.map((j) => s.teams.find((t) => t.id === j.team)?.name ?? "no team"))];
+                      return mine.length ? (
+                        <div className="alert warn" style={{ margin: "8px 14px 0" }}>
+                          <div>
+                            <b>{tr("{{length}} post{{v1}} still with you", { length: mine.length, v1: mine.length === 1 ? "" : "s" })}</b>
+                            <p>
+                              {tr("No team lead to hire for")} {ts.join(", ")}
+                              {tr(
+                                ". Pick the applicants yourself, hand the post to a recruiter, or promote a lead (Team → Top performers or the org chart's suggested leads).",
                               )}
-                              <small>
-                                {a.screened && (
-                                  <>
-                                    <span className="good" title={tr("Your recruiter met two candidates and sent you the stronger one")}>
-                                      {tr("✓ screened")}
-                                    </span>{" "}
-                                    ·{" "}
-                                  </>
-                                )}
-                                {tx(CNAME[a.cc])} · {a.trait} ·{" "}
-                                {a.iv && a.pref ? (
-                                  <span
-                                    className={a.pref === j.remote ? "good" : "warn"}
-                                    title={tr(
-                                      "Where they want to work from. Offering it makes them cheaper to sign; the opposite end costs you",
-                                    )}
-                                  >
-                                    {tr("wants {{v0}} ·", { v0: a.pref === "onsite" ? "on-site" : a.pref })}{" "}
-                                  </span>
-                                ) : null}
-                                {/* [#183] an interview shows the three skills the ad asks for */}
-                                {a.iv
-                                  ? (() => {
-                                      const sx = applicantSkills(j.role, a.sk, a.lead);
-                                      return adSkills(j.role, roleOf(j.role).w)
-                                        .map((k) => `${tr(SKILL_DEF[k].l)} ${Math.round(sx[k])}`)
-                                        .join(" · ");
-                                    })()
-                                  : tr("skill ~{{v0}}–{{v1}}", { v0: Math.max(1, core(a) - 12), v1: core(a) + 12 })}{" "}
-                                ·{" "}
-                                {a.counter ? (
-                                  <>
-                                    {tr("would sign for")} <b>{fmt$(a.counter)}</b>
-                                  </>
-                                ) : knowsAsk(a) ? (
-                                  <>
-                                    asks <b>{fmt$(askFor(s, a, j.remote, true, jobCountry(s, j)))}</b>
-                                  </>
-                                ) : (
-                                  <span
-                                    title={tr(
-                                      "Interview them to learn their real number: other offers, and how they feel about the work mode",
-                                    )}
-                                  >
-                                    {tr("would likely sign for ~{{v0}}", { v0: fmt$(askFor(s, a, j.remote, false, jobCountry(s, j))) })}
-                                  </span>
-                                )}
-                              </small>
-                            </div>
-                          </div>
-                          <div className="row candidate-actions">
-                            {!a.iv && (
-                              <button className="btn sm" onClick={() => dispatch({ t: "interview", job: j.id, app: a.id })}>
-                                {tr("Interview")}
-                              </button>
-                            )}
-                            <button className="btn sm ghost" onClick={() => dispatch({ t: "pass", job: j.id, app: a.id })}>
-                              {tr("Pass")}
-                            </button>
+                            </p>
                           </div>
                         </div>
-                        <OfferBox
-                          s={s}
-                          a={a}
-                          remote={j.remote}
-                          where={jobCountry(s, j)}
-                          base={a.counter ?? askFor(s, a, j.remote, knowsAsk(a), jobCountry(s, j))}
-                          label={tr("Make offer")}
-                          negotiate
-                          offCc={offCcOf(s, j.office)}
-                          role={j.role}
-                          office={j.office}
-                          onOffer={(sal, mode, eng, provider) =>
-                            dispatch({ t: "hire", job: j.id, app: a.id, salary: sal, mode, eng, provider })
-                          }
-                        />
-                      </div>
-                    ))}
+                      ) : null;
+                    })()}
+                  <div className="scroll">
+                    <table className="table jobs-table">
+                      <thead>
+                        <tr>
+                          <th>{tr("Role")}</th>
+                          <th>{tr("Team")}</th>
+                          <th>{tr("Level")}</th>
+                          <th>{tr("Location")}</th>
+                          <th className="r">{tr("Salary")}</th>
+                          <th className="r">{tr("Applicants")}</th>
+                          <th className="r">{tr("Posted")}</th>
+                          <th>{tr("Plan")}</th>
+                          <th>{tr("Actions")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {js.map((j) => {
+                          const plan = jobPlanInfo(
+                              s,
+                              j,
+                              stale.some((x) => x.id === j.id),
+                            ),
+                            team = s.teams.find((t) => t.id === j.team),
+                            level = j.mgr ? (j.lvl >= 5 ? "Director / C-level" : j.lvl === 4 ? "Manager" : "Team Lead") : LV[j.lvl];
+                          return (
+                            <tr key={j.id}>
+                              <td data-label={tr("Role")}>
+                                <button type="button" className="linkbtn" aria-haspopup="dialog" onClick={() => setOpenJobId(j.id)}>
+                                  {postTitle(j.role, j.lvl, j.mgr)}
+                                </button>
+                                {(j.count ?? 1) > 1 && <span className="mute"> ×{j.count}</span>}
+                                {(j.count ?? 1) > 1 && (
+                                  <div className="tiny dim">{tr("· {{count}} still to hire", { count: j.count })}</div>
+                                )}
+                                {j.lang && <div className="tiny dim">{tr("Must know {{tool}}", { tool: j.lang })}</div>}
+                              </td>
+                              <td data-label={tr("Team")}>{team?.name ?? tr("No team")}</td>
+                              <td data-label={tr("Level")}>{level}</td>
+                              <td data-label={tr("Location")}>{jobPlace(s, j)}</td>
+                              <td data-label={tr("Salary")} className="r num">
+                                {fmt$(j.sal)}
+                                <span className="mute">/mo</span>
+                              </td>
+                              <td data-label={tr("Applicants")} className="r num">
+                                {j.apps.length}
+                              </td>
+                              <td data-label={tr("Posted")} className="r">
+                                {tr("{{v0}} days ago", { v0: Math.max(0, s.day - j.posted) })}
+                              </td>
+                              <td data-label={tr("Plan")} className={"job-plan " + (plan?.cls ?? "")} title={plan?.title}>
+                                {plan?.text ?? "—"}
+                              </td>
+                              <td data-label={tr("Actions")}>
+                                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                                  <button
+                                    type="button"
+                                    className="btn sm primary"
+                                    aria-haspopup="dialog"
+                                    onClick={() => setOpenJobId(j.id)}
+                                  >
+                                    {tr("Open")}
+                                  </button>
+                                  <button type="button" className="btn sm ghost" onClick={() => dispatch({ t: "closeJob", id: j.id })}>
+                                    {tr("Close")}
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
                   </div>
-                ) : (
-                  <p className="mute small">{tr("No applicants yet. They arrive over the next days.")}</p>
-                )}
-              </div>
-            ))}
+                </section>
+              );
+            })}
           </div>
-        );
-      })}
+        )}
+      </div>
+      {openJob && (
+        <CardModal title={postTitle(openJob.role, openJob.lvl, openJob.mgr)} close={() => setOpenJobId(null)} wide>
+          <JobDetail s={s} j={openJob} />
+        </CardModal>
+      )}{" "}
     </div>
   );
 }
