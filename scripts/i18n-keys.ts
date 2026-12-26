@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync, globSync } from "node:fs";
 import { CATS, MODEL_HOW, MODELS } from "../src/engine/data/categories";
 import { STACKS } from "../src/engine/data/tech";
 import { INDUSTRY } from "../src/engine/data/industries";
+import { DOCS } from "../src/engine/docs";
+import { splitRefs } from "../src/ui/refs";
 export function usedKeys(): Set<string> {
   const keys = new Set<string>();
   // catalogue labels shown through tx()/tr() with dynamic keys
@@ -30,6 +32,19 @@ export function usedKeys(): Set<string> {
       if (o.short) keys.add(o.short);
     }
   for (const i of Object.values(INDUSTRY)) keys.add(i.l);
+  // Engine entries are shown through tx()/tr() with dynamic keys
+  for (const d of DOCS) {
+    keys.add(d.grp);
+    keys.add(d.name);
+    keys.add(d.drives);
+    keys.add(d.f);
+    for (const [k, v] of d.p) {
+      keys.add(k);
+      if (typeof v === "string") keys.add(v);
+    }
+    for (const r of splitRefs(d.ref)) keys.add(r);
+    for (const [l] of d.links ?? []) keys.add(l);
+  }
   for (const f of globSync("src/**/*.{ts,tsx}").filter((f) => !f.includes(".test."))) {
     const sf = ts.createSourceFile(
       f,
