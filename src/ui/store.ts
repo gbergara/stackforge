@@ -180,7 +180,8 @@ export function slotInfo(key: string): Meta | null {
 }
 let warned = "",
   saveSeq = 0;
-const saveSeqByKey = new Map<string, number>();
+const saveSeqByGame = new Map<string, number>(),
+  pendingForce = new Set<string>();
 const warn = (t: string) => {
   if (warned !== t) {
     warned = t;
@@ -234,29 +235,22 @@ async function gunzip(t: string): Promise<string> {
 }
 /** [M127] the browser database copy (one record per game; see idb.ts). After you load or start a game on purpose, the
  *  next write may go back in time for that game; otherwise it never does. */
-let dbForce = false,
-  dbUp = false;
+let dbUp = false;
 void dbOk().then((v) => {
   dbUp = v;
 });
 onDbReady(() => {
   dbUp = true;
-  void savedGames().then((rows) => {
-    if (rows.length && !hadSave) {
-      hadSave = true;
-      emit();
-    }
-  });
 });
 export function save(key = SAVE): boolean {
   // [#322] Snapshot the save's metadata and force flag with its bytes. Late compression must never write game A's
-  // bytes under the ID of a game B that became current while gzip was running.
+  // bytes under the ID of a game B that became current while gzip was running, nor let an older snapshot overwrite
+  // a newer save of the same game. Rollback intent survives replacement snapshots until a commit succeeds.
   const meta = metaOf(S),
     data = serialize(S),
     seq = ++saveSeq,
-    force = dbForce;
-  dbForce = false;
-  saveSeqByKey.set(key, seq);
+    force = pendingForce.has(meta.gameId);
+  saveSeqByGame.set(meta.gameId, seq);
   if (landingFor === null)
     try {
       sessionStorage.setItem("sf.inGame", S.gameId); // [#107] a reload comes back to this game
@@ -266,11 +260,12 @@ export function save(key = SAVE): boolean {
     warn(
       `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
     );
-  const stale = () => saveSeqByKey.get(key) !== seq || (key === AUTO && S.gameId !== meta.gameId);
+  const stale = () => saveSeqByGame.get(meta.gameId) !== seq || (key === AUTO && S.gameId !== meta.gameId);
   const inDb = (n: number, v: string) => {
     if (stale()) return;
     void dbPut({ ...meta, at: Date.now(), data: v }, force).then((ok) => {
-      if (!ok) tooBig(n);
+      if (ok) pendingForce.delete(meta.gameId);
+      else tooBig(n);
     }); // localStorage full: the database copy is the safety net
   };
   if (data.length <= RAW_MAX || typeof CompressionStream === "undefined") {
@@ -323,7 +318,7 @@ export async function loadSlot(key: string): Promise<boolean> {
   const g = await read(key);
   if (!g) return false;
   S = g;
-  dbForce = true;
+  pendingForce.add(g.gameId);
   setMeta(key, { ...metaOf(g), at: Date.now() });
   toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
   emit();
@@ -361,13 +356,13 @@ export const dbGames = dbMetaAll;
 export async function loadDb(id: string): Promise<boolean> {
   const d = await dbGet(id),
     g = d && (await fromDb(d));
-  if (!g) {
+  if (!g || !d || d.gameId !== id || g.gameId !== d.gameId || g.day !== d.day) {
     toast("That game didn't load.");
     return false;
   }
   setAside(AUTO);
   S = g;
-  dbForce = true;
+  pendingForce.add(g.gameId);
   save(AUTO);
   toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
   emit();
@@ -580,7 +575,7 @@ export async function importText(text: string): Promise<boolean> {
   try {
     const t = text.trim();
     S = deserialize(t.startsWith(GZ) ? await gunzip(t) : t);
-    dbForce = true;
+    pendingForce.add(S.gameId);
     save(AUTO);
     emit();
     toast(`Loaded ${S.company?.name ?? "your game"} from the file.`);
@@ -603,7 +598,7 @@ export async function loadLatest() {
 export function startNew(city?: string, name?: string) {
   setAside(AUTO);
   S = newGame(undefined, city, name);
-  dbForce = true;
+  pendingForce.add(S.gameId);
   save(AUTO);
   toast(`New game: January ${year(S)}. Good luck.`);
   emit();
@@ -614,7 +609,7 @@ export function exportSave() {
 export function importSave(json: string): boolean {
   try {
     S = deserialize(json.trim());
-    dbForce = true;
+    pendingForce.add(S.gameId);
     save(AUTO);
     emit();
     toast("Save imported.");
