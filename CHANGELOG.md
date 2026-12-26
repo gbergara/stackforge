@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.101.0](https://github.com/gbergara/stackforge/compare/v0.100.0...v0.101.0) (2026-12-26)
+
+### ✨ Features
+
+* **ui:** merge Mail and Inbox/alerts into one notification center ([a5c7dd2](https://github.com/gbergara/stackforge/commit/a5c7dd2935a9f73935ff3098b7e9af912ecf0024)), closes [#259](https://github.com/gbergara/stackforge/issues/259)
+
 ## [0.100.0](https://github.com/gbergara/stackforge/compare/v0.99.1...v0.100.0) (2026-12-26)
 
 ### ✨ Features
