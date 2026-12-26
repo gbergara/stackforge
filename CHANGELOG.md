@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.112.0](https://github.com/gbergara/stackforge/compare/v0.111.0...v0.112.0) (2026-12-26)
+
+### ✨ Features
+
+* **offices:** advise when office space runs short and allow up to five quarter goals (fixes [#315](https://github.com/gbergara/stackforge/issues/315)) ([258144a](https://github.com/gbergara/stackforge/commit/258144a740f6dc45ea89e539d4ae7ecc2b512da8))
+
 ## [0.111.0](https://github.com/gbergara/stackforge/compare/v0.110.4...v0.111.0) (2026-12-26)
 
 ### ✨ Features
