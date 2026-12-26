@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.108.0](https://github.com/gbergara/stackforge/compare/v0.107.0...v0.108.0) (2026-12-26)
+
+### ✨ Features
+
+* **rivals:** get price-war advice from the responsible C-level ([b270f00](https://github.com/gbergara/stackforge/commit/b270f003f21c4d431e84ea39954b26ddf28a0e89)), closes [#296](https://github.com/gbergara/stackforge/issues/296)
+
 ## [0.107.0](https://github.com/gbergara/stackforge/compare/v0.106.0...v0.107.0) (2026-12-26)
 
 ### ✨ Features
