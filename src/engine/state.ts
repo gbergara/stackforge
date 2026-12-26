@@ -27,10 +27,10 @@ import { dutiesFromName, setTeamDuties } from "./work";
 // Creating, saving and restoring a game. A save is the whole state as JSON, including the RNG
 // state, so a loaded game continues exactly where it left off.
 import { careStart, moraleTarget, relStart, secStart, dbStart } from "./people";
-import { rebalanceSeats } from "./offices";
+import { listingAreas, rebalanceSeats } from "./offices";
 import { repairAlloc, targetValid } from "./work";
 import type { GameState, Person } from "./types";
-import { Rng } from "./rng";
+import { fnv, Rng } from "./rng";
 import { feed, fmt$, rng } from "./core";
 import { HOME_CITY, cityById } from "./data/offices";
 import { newBooks } from "./ledger";
@@ -444,6 +444,25 @@ export function upgrade(raw: unknown): GameState {
   if (!s.mig?.productOrg) {
     s.mig = { ...(s.mig ?? {}), productOrg: true };
     ensureProductOrg(s);
+  }
+  // [#314] old office listings fell back to a generic "Centre": give them a real district and keep it for the map card
+  if (!s.mig?.officeAreas) {
+    s.mig = { ...(s.mig ?? {}), officeAreas: true };
+    for (const l of s.officeMarket ?? []) {
+      if (l.area || l.url) continue;
+      const areas = listingAreas(l.city),
+        found = areas.find((a) => l.name.endsWith(` ${a}`) || l.name.endsWith(`, ${a}`));
+      if (found) {
+        l.area = found;
+        continue;
+      }
+      const m = l.name.match(/^(.*?)(,? )Centre$/);
+      if (m) {
+        const a = areas[fnv(`${l.id}:${l.city}`) % areas.length];
+        l.area = a;
+        l.name = `${m[1]}${m[2]}${a}`;
+      }
+    }
   }
   // [M111] the world ranking: existing games get the league table straight away
   if (s.company && s.world?.v !== 2) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one

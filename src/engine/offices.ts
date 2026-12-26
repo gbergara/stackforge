@@ -222,6 +222,8 @@ const STREETS: Record<string, string[]> = {
   mex: ["Roma Norte", "Polanco", "Condesa"],
   bue: ["Palermo", "San Telmo", "Puerto Madero"],
 };
+/** [#314] Neighbourhood names for an office listing: real districts first, then curated streets, then localized generic areas. */
+export const listingAreas = (city: string) => cityAreas(city, cityById(city).cc, STREETS);
 const weightedCity = (r: ReturnType<typeof rng>, not: string) => {
   const cs = CITIES.filter((x) => x.id !== not),
     w = cs.map((c) => (POOL[c.cc] ?? 0.3) / Math.max(1, citiesIn(c.cc).length)),
@@ -279,7 +281,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
         : weightedCity(r, home));
   const k = kind ?? (r.chance(s.people.length < 4 ? 0.6 : 0.3) ? "cowork" : "office");
   const cond = Math.round(Math.max(20, Math.min(98, r.gauss(62, 18))));
-  const area = r.pick(cityAreas(c, cityById(c).cc, STREETS));
+  const area = r.pick(listingAreas(c));
   if (k === "cowork") {
     const desks = r.int(2, 12);
     return {
