@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stackforge · The case for Rust</title>
+<style>
+:root{color-scheme:dark;--bg:#070d19;--card:#101c31;--line:#25354e;--ink:#f2f6ff;--dim:#afc0da;--cyan:#68deec;--mint:#87f0bf;--pink:#ff98bd;--gold:#ffce85;--purple:#b7a5ff;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.58 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1150px,91%);margin:auto}
+header{background:radial-gradient(ellipse at 77% 40%,#28235388,transparent 52%),radial-gradient(ellipse at 12% 0%,#122c48,transparent 58%),linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:auto,auto,38px 38px,38px 38px}
+.top,.row,nav .wrap,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top,.row{justify-content:space-between}
+.top{padding:24px 0;border-bottom:1px solid var(--line);font-size:14px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:750;letter-spacing:.02em}
+.hero{display:grid;grid-template-columns:1.16fr 1fr;align-items:center;padding:46px 0 42px;gap:18px}
+h1,h2,h3,p{margin:0 0 14px}
+h1,h2,h3{letter-spacing:-.04em;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(48px,5.65vw,82px);margin:18px 0 22px;letter-spacing:-.062em}
+h1 span{background:linear-gradient(105deg,var(--cyan),var(--purple) 54%,var(--pink));background-clip:text;color:transparent}
+h2{font-size:clamp(30px,3.2vw,45px);margin-top:11px}
+h3{font-size:21px;letter-spacing:-.025em}
+p,li,td{color:var(--dim)}strong,b{color:var(--ink)}p:last-child{margin-bottom:0}
+.lead{font-size:clamp(17px,1.5vw,20px);max-width:820px}
+.eyebrow,small,.pill,.num,.label,code{font:12px/1.6 var(--mono)}
+.eyebrow,.label{color:var(--cyan);text-transform:uppercase;letter-spacing:.12em;font-weight:600}
+small{color:var(--dim)}code{color:var(--cyan);font-size:.88em;overflow-wrap:anywhere}
+a{color:var(--cyan);text-underline-offset:4px}a:hover{color:white}
+.pill{display:inline-block;border:1px solid #87f0bf55;background:#87f0bf0b;color:var(--mint);padding:6px 12px;border-radius:20px;margin-top:12px}
+.art{width:100%;display:block}
+nav{position:sticky;top:0;z-index:5;background:#080f1ef5;backdrop-filter:blur(16px);border-block:1px solid var(--line)}
+nav .wrap{overflow:auto;flex-wrap:nowrap;gap:6px;padding:10px 0}
+nav a,button{font:600 13px/1.4 system-ui;white-space:nowrap;color:var(--dim);text-decoration:none;padding:9px 13px;border-radius:8px}
+button{cursor:pointer;background:#14223a;border:1px solid #344665}
+nav a:hover,nav a.active,button:hover{background:#1b2b44;color:white}
+button[aria-pressed=true]{color:#071524;background:var(--cyan);border-color:var(--cyan)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+section{padding:56px 0;border-bottom:1px solid var(--line)}
+.grid,.metrics,.flow,.lanes{display:grid;gap:16px;margin-top:24px}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.metrics{grid-template-columns:repeat(4,1fr)}
+.card,.metric,.diagram{border-radius:16px;border:1px solid var(--line);background:linear-gradient(130deg,#12213a,#0c1628);padding:24px;min-width:0}
+.metric{padding:20px}
+.metric b,.big{display:block;font-size:clamp(27px,3vw,42px);line-height:1.2;letter-spacing:-.045em;margin:4px 0 8px}
+.metric p,.card p,.note,li,td,th{font-size:14.5px}
+.mint{color:var(--mint)}.pink{color:var(--pink)}.purple{color:var(--purple)}.gold{color:var(--gold)}
+.note{margin-top:18px;padding:15px 20px;border-left:3px solid var(--cyan);background:#102036;color:#c7d7ec;border-radius:0 9px 9px 0}
+.bars{margin:22px 0}
+.bar{display:grid;grid-template-columns: minmax(100px,1fr) 1.65fr 68px;gap:12px;align-items:center;font-size:14px;margin:12px 0}
+.bar b{text-align:right;font:13px var(--mono)}
+.track{background:#23324a;border-radius:4px;height:12px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--color,var(--cyan));width:var(--w);border-radius:4px}
+.controls{gap:7px;margin:20px 0 10px}
+.diagram{background:radial-gradient(#253651 1px,transparent 1px) 0 0/19px 19px,#0b1425;padding:28px}
+.lanes{grid-template-columns:1fr .65fr 1fr;gap:14px;align-items:center}
+.lane{border:1px solid #68deec66;background:#0d2435ef;border-radius:14px;padding:18px;display:grid;gap:12px;text-align:center}
+.lane.alt{background:#211e3aef;border-color:#b7a5ff88}
+.node{border:1px solid #415575;background:#101b30;border-radius:9px;padding:14px;font-weight:700;line-height:1.4}
+.node small{display:block;margin-top:5px;font-weight:400}
+.bridge{text-align:center;font:12px/1.5 var(--mono);color:var(--cyan)}
+.arrow{display:block;height:2px;background:currentColor;margin:14px 5px 25px;position:relative}
+.arrow:after{content:"";position:absolute;right:0;top:-4px;width:8px;height:8px;border-top:2px solid;border-right:2px solid;transform:rotate(45deg)}
+.reverse{transform:rotate(180deg);margin:14px 5px}
+.flow{grid-template-columns:1fr 30px 1fr 30px 1.25fr;align-items:center;text-align:center}
+.flow .arrow{color:var(--cyan);margin:0}
+.stack{display:grid;gap:12px}
+.table{overflow:auto;border-radius:12px;border:1px solid var(--line);margin-top:22px}
+table{width:100%;border-collapse:collapse;text-align:left;background:#0e192c}
+th,td{padding:15px 18px;vertical-align:top;border-bottom:1px solid var(--line)}
+th{color:var(--cyan);background:#152640;font:12px var(--mono)}
+tr:last-child td{border:0}td:first-child{color:white;font-weight:650}
+.table table{min-width:630px}
+input{width:100%;accent-color:var(--cyan);margin:14px 0 22px}
+label,output{font-size:14px}output{color:var(--cyan);font-family:var(--mono)}
+details{padding:18px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:650}
+details p{margin:12px 0 0;max-width:940px;font-size:15px}
+footer{padding:34px 0 64px}
+.step{padding:22px 0;display:grid;grid-template-columns:55px 1fr;gap:16px;border-bottom:1px solid var(--line)}
+.num{color:var(--cyan);font-size:20px}
+.step h3{margin:4px 0 10px}.step p{max-width:880px}
+.response{background:radial-gradient(ellipse at 88% 0%,#173149,transparent 46%),linear-gradient(145deg,#0c1b2e,#0a1322 62%,#14142b);border:1px solid #87f0bf44;border-radius:22px;padding:38px;margin:32px 0;box-shadow:0 20px 70px #00000026}
+.response .eyebrow{color:var(--mint)}
+.response .card{background:#0a1628cc}
+.response .card h3{margin-top:6px}
+.response .note{background:#0d2030}
+.response .table{background:#0a1628}
+.response .metrics .metric{background:#0c192b}
+.response .pill{margin:0}
+nav .wrap{gap:3px;padding:8px 0}
+nav a{padding:8px 8px;font-size:12px}
+@media(max-width:850px){.hero,.grid{grid-template-columns:1fr}.art{max-width:460px;margin:auto}.metrics{grid-template-columns:repeat(2,1fr)}.hero{padding-bottom:20px}.lanes,.flow{grid-template-columns:1fr}.flow .arrow{width:24px;margin:10px auto;transform:rotate(90deg)}.bridge .arrow{display:none}.bridge div:first-child:after{content:" ↓"}.bridge div:last-child:after{content:" ↑"}.diagram{padding:16px}.response{padding:26px 20px}}
+@media(max-width:520px){.metric,.card{padding:16px}.metrics{gap:9px}.top small{display:none}section{padding:38px 0}.bar{gap:7px;font-size:12px;grid-template-columns:96px 1fr 58px}.bar b{font-size:12px}.step{grid-template-columns:32px 1fr}.label{font-size:11px}.hero{padding-top:30px}.controls button{padding:8px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{body{print-color-adjust:exact;-webkit-print-color-adjust:exact}nav,button{display:none}section{padding:24px 0}.card,.diagram,.step,tr{break-inside:avoid}.table{overflow:visible}.table table{min-width:0}td,th{font-size:11px;padding:7px}.hero{grid-template-columns:1.2fr 1fr}.lanes{grid-template-columns:1fr .65fr 1fr}details>p{display:block}}
+</style>
+</head>
+<body>
+<header id="top"><div class="wrap">
+<div class="top"><div class="brand"><svg width="26" height="28" viewBox="0 0 26 28" aria-hidden="true"><path fill="#68deec" d="M0 7 13 0 26 7 13 14Z"/><path stroke="#b7a5ff" stroke-width="3" fill="none" d="m1 13 12 6 12-6m-24 6 12 6 12-6"/></svg>STACKFORGE <small> / ENGINEERING</small></div><small>26 DEC 2026 &nbsp; · &nbsp; ARCHITECTURE REVIEW</small><button onclick="window.print()">Print / Save PDF</button></div>
+<div class="hero"><div>
+<div class="eyebrow">Decision brief &nbsp; / &nbsp; Simulation engine</div>
+<h1>Should we start<br>porting to <span>Rust?</span></h1>
+<p class="lead">Start separating the simulation from the interface. Keep TypeScript in charge of the game state. Give Rust one well-defined calculation to prove its value, once we know what still runs slowly.</p>
+<div class="pill">Recommendation &nbsp; / &nbsp; Defer the port</div>
+<p style="margin-top:16px"><strong>Audience:</strong> 1–6 players, each running a local game. Five million employees is a target per company.</p>
+<p style="margin-top:16px"><a href="#scale">Explore the five-million-employee design ↓</a></p>
+<p><a href="#pages">Hosting priority: GitHub Pages → Vercel Hobby ↓</a></p>
+<p><a href="#proposal">Read the maintainer proposal ↓</a></p>
+</div>
+<svg class="art" viewBox="0 0 510 405" role="img" aria-label="Exploded view of three proposed layers: React interface, TypeScript worker, optional WebAssembly calculation.">
+<defs>
+<linearGradient id="glass" x2="1" y2="1"><stop stop-color="currentColor" stop-opacity=".42"/><stop offset="1" stop-color="currentColor" stop-opacity=".07"/></linearGradient>
+<pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .5 -1 .5 0 0)"><path d="M0 32V0H32" fill="none" stroke="#fff" stroke-opacity=".19"/></pattern>
+<g id="chip" stroke="currentColor" stroke-linejoin="round"><path d="m64 102 160 80 160-80v15l-160 80-160-80Z" fill="#10182d"/><path d="m64 102 160-80 160 80-160 80Z" fill="#10182d"/><path d="m64 102 160-80 160 80-160 80Z" fill="url(#glass)"/><path d="m64 102 160-80 160 80-160 80Z" fill="url(#grid)"/><path d="m160 102 64-32 64 32-64 32Z" fill="#0c1930" stroke-width="2"/><path d="m172 102 52-26 52 26-52 26Z" fill="url(#glass)"/><path d="m384 102 36-18h65M64 102 30 85H4" fill="none"/><circle cx="384" cy="102" r="4" fill="currentColor"/></g>
+</defs>
+<g stroke="#889fc5" stroke-dasharray="4 6" fill="none"><path d="M64 102v186M224 22v188M384 102v186M224 182v186"/></g>
+<g font-family="monospace" font-size="12" font-weight="bold">
+<g color="#ff98bd" transform="translate(0 186)"><use href="#chip"/><text x="404" y="71" fill="currentColor">03 / WASM?</text></g>
+<g color="#b7a5ff" transform="translate(0 93)"><use href="#chip"/><text x="404" y="71" fill="currentColor">02 / WORKER</text></g>
+<g color="#68deec"><use href="#chip"/><text x="404" y="71" fill="currentColor">01 / REACT</text><path d="m205 101 19-9 19 9-19 9Zm0 6 19 9 19-9" fill="none" stroke="currentColor" stroke-width="2"/></g>
+</g></svg>
+</div></div></header>
+<nav aria-label="Report"><div class="wrap">
+<a href="#evidence">01 Evidence</a><a href="#experiment">02 Experiment</a><a href="#architecture">03 Architecture</a><a href="#pages">04 Pages</a><a href="#vercel">04b Vercel</a><a href="#server">04c Last resort</a><a href="#languages">05 Languages</a><a href="#model">06 Speed model</a><a href="#scale">07 Five million</a><a href="#plan">08 Rollout</a><a href="#proposal">09 Proposal</a><a href="#sources">Methods</a>
+</div></nav>
+<main class="wrap">
+<section id="evidence">
+<div class="eyebrow">01 &nbsp; / &nbsp; Production build · Apple M1 · Chrome 154</div>
+<h2>A busy company can stall the interface.</h2>
+<p class="lead">At day 5,551, the player’s company had 243 people, 26 teams, 11 organisations and 16 products. Over the next 120 simulated days, 90 updates took longer than 50 ms each.</p>
+<div class="metrics">
+<div class="metric"><div class="label">Mean day</div><b>95.7 ms</b><p>85.4 ms median</p></div>
+<div class="metric"><div class="label">95th percentile</div><b class="gold">291 ms</b><p>About 1 in 20 days took at least this long.</p></div>
+<div class="metric"><div class="label">Slowest day</div><b class="pink">616 ms</b><p>Over half a second on the UI thread.</p></div>
+<div class="metric"><div class="label">Save size</div><b>5.24 MB</b><p>37–41 ms of synchronous autosave work.</p></div>
+</div>
+<div class="grid">
+<div class="card"><h3>How often does the game need a day?</h3>
+<p>Change the clock speed. Each bar shows the fraction of a game day spent computing the next one.</p>
+<div class="controls" id="speed"><button data-ms="14400">1×</button><button data-ms="1440">10×</button><button data-ms="480">30×</button><button data-ms="120" aria-pressed="true">30× + 4×</button></div>
+<div id="clock" aria-live="polite"></div><small>4× applies outside work hours when scheduled fast-forward is enabled. Bars stop at 100%; labels show the full ratio.</small>
+</div>
+<div class="card"><h3>Where the CPU time goes</h3><p>Separate 90-day Node profile of the same save. Shares cover each phase and the functions it calls.</p>
+<div class="bars" id="profile"></div><small>These percentages identify functions to investigate. Browser timing can differ.</small></div>
+</div>
+<p class="note"><strong>Two performance goals.</strong> Throughput determines whether the simulation keeps up with the clock. Responsiveness determines whether a click can be handled while a day runs. A worker can improve responsiveness even when it takes just as long to compute a day.</p>
+<div class="table"><table><thead><tr><th>Starting state</th><th>Days</th><th>Mean</th><th>p95</th><th>Maximum</th></tr></thead><tbody>
+<tr><td>New game</td><td>1,095</td><td>0.15 ms</td><td>0.5 ms</td><td>6.5 ms</td></tr>
+<tr><td>300 hires · synthetic</td><td>365</td><td>65.5 ms</td><td>252.9 ms</td><td>947.8 ms</td></tr>
+<tr><td>243 people · player save</td><td>120</td><td>95.7 ms</td><td>290.8 ms</td><td>616.0 ms</td></tr>
+</tbody></table></div>
+<p class="note">The smaller real company runs slower on average. Its product mix, history and active systems differ from the synthetic setup. Employee count alone is a poor benchmark.</p>
+</section>
+<section id="experiment">
+<div class="eyebrow">02 &nbsp; / &nbsp; Controlled experiment</div>
+<h2>One smaller cache key saved 20%.</h2>
+<p class="lead">The department bonus depends on executives and the founder. Every lookup built a string describing the whole workforce, even when the previous bonus was still valid.</p>
+<div class="grid">
+<div class="card"><div class="label">Mean time per day · two runs per version</div><b class="big mint">75.3 → 60.4 ms</b>
+<div class="bars" id="ab"></div>
+<p>Both 60-day comparisons finished with <strong>byte-identical serialised states</strong>. The trial used a temporary engine bundle; the game code is unchanged by this experiment.</p></div>
+<div class="card"><h3>Why this helps</h3>
+<p><code>deptBoost()</code> accounted for 26.6% of sampled engine time across several phases. The trial filtered the roster through <code>isCLevel</code> before building the key, retaining the founder’s seat and leadership inputs.</p>
+<p>It still scans the roster on each call. A stronger design computes bonuses once per stable phase, then refreshes them after a promotion, departure, leadership change or reassignment.</p>
+<p class="gold">The trial’s p95 remained above 225 ms. Spikes need separate investigation.</p></div>
+</div>
+<p class="note"><strong>Compare within the experiment.</strong> These runs used the isolated engine, the same first 60 days and reversed execution order. The 120-day production benchmark includes a store notification and covers a different time window. Subtracting 60.4 from 95.7 would overstate the improvement.</p>
+<div class="grid three">
+<div class="card"><h3>Team requirements</h3><p><code>teamNeeds</code> appeared in 11.3% of samples. Build a person-by-ID index and compute role coverage once per team per stable phase. Preserve roster order when selecting candidates.</p></div>
+<div class="card"><h3>Morale history</h3><p><code>eventGlow</code> appeared in 6.2%. Discard expired effects before checking attendance. Retain the fallback to current membership for older events without attendee IDs.</p></div>
+<div class="card"><h3>Work assignments</h3><p><code>assignmentOf</code> appeared in 6.3%. Reuse an assignment index during allocation. Rebuild when a manager changes a team or an allocation mid-day.</p></div>
+</div>
+<p class="note">Function shares overlap the phase chart above. Adding both sets would count the same CPU samples twice.</p>
+</section>
+<section id="architecture">
+<div class="eyebrow">03 &nbsp; / &nbsp; Interactive architecture</div>
+<h2>One owner for the simulation.</h2>
+<p class="lead">The browser already runs the entire game. The important decision is where the authoritative state lives and how much data crosses the boundary.</p>
+<div class="controls" id="modes"><button>Today</button><button aria-pressed="true">Proposed worker</button><button>Optional Rust pilot</button></div>
+<div class="diagram" id="map" aria-live="polite"></div>
+<div class="grid">
+<div class="card"><h3>The cost of a worker message</h3><div class="label">Mean send → acknowledgement</div>
+<div class="bars" id="clone"></div>
+<p>The full object blocked the sender for <strong>13.64 ms</strong> just to post it. A summary containing day, cash and 243 ID/morale/salary rows took about 0.025 ms to post.</p>
+<p>These are local message tests with a tiny reply. A real screen needs additional fields, rendering and error handling. The summary is an illustration of payload size.</p></div>
+<div class="card"><h3>The difficult part is the UI contract.</h3>
+<p><code>useGame()</code> exposes the whole mutable state. <code>dispatch()</code> returns a string synchronously. A worker changes both assumptions.</p>
+<p>Start with a read-only dashboard projection. Send commands with increasing IDs. Return a revision, the outcome and changed fields. Ignore replies from a previous game. Request a fresh projection if a revision is missed.</p>
+<p>Queue at most one advance request at a time. Yield between days so pause, save and player decisions can interrupt catch-up.</p></div>
+</div>
+<details open><summary>Save safety, localisation and recovery</summary>
+<p>Keep the current JSON schema and upgrade path. The worker serialises a committed revision; a browser adapter persists it using the existing protection for autosaves, manual saves and set-aside copies. Keep localStorage and file permissions on the main thread. Sequence writes so a late compression result cannot replace a newer save. Checkpoint before page exit: an unload handler cannot reliably wait for a worker response.</p>
+<p>Send the active language before simulation starts and on every language change. Test the English and Spanish runs for numerical equality. After a worker crash, restore the latest acknowledged checkpoint, disclose any unsaved interval and avoid replaying a command twice. Do not start a second simulation while the first still owns the state.</p></details>
+</section>
+<section id="pages">
+<div class="eyebrow">04 &nbsp; / &nbsp; Deployment audit</div>
+<h2>Build for the hosted game first.</h2>
+<p class="note"><strong>Hosting priority across all architecture changes:</strong> keep GitHub Pages as the production default. Use Vercel Hobby for previews and capabilities that Pages lacks, within the €0 limit. Design the five-million-employee engine to run on player devices with either static host. Reserve Dokploy for a last resort.</p>
+<p class="lead">Share one stable Pages link. A standalone HTML download is optional. The current workflow already publishes the entire <code>dist/</code> directory, so the hosted game can load a separate worker and any future Wasm module.</p>
+<div class="diagram" style="margin-top:24px">
+<div class="label">Current workflow &nbsp; · &nbsp; .github/workflows/release.yml</div>
+<div class="flow">
+<div class="node">Push to main<small>Except Markdown-only pushes<br>or manual dispatch</small></div><span class="arrow"></span>
+<div class="node">Test job<small>Node 26 · npm ci<br>Biome · types · Vitest<br>build · bot · browser sweep</small></div><span class="arrow"></span>
+<div class="stack"><div class="node purple">Release job<small>semantic-release → version tag when eligible → rebuild → attach stackforge-v….html</small></div><div class="node mint">↓ Pages job<small>After test + release succeed<br>checkout main → rebuild → upload dist/ → deploy-pages</small></div></div>
+</div></div>
+<div class="grid">
+<div class="card"><h3>Verified on the live site</h3><p><a href="https://gbergara.github.io/stackforge/">/stackforge/</a> returned <strong>HTTP 200</strong>, HTML and a 600-second cache lifetime. The response advertised 3,805,438 bytes. The local production build measured 3.81 MB raw and 1.34 MB gzip.</p>
+<p>The live response lacked the COOP and COEP headers used for cross-origin isolation. Use ordinary message passing and single-threaded Wasm inside a worker. Avoid depending on shared Wasm memory or a thread pool.</p></div>
+<div class="card"><h3>Let Vite package the worker</h3><p>The current build uses <code>viteSingleFile()</code>. For the worker pilot, try a normal Vite build with <code>base: "./"</code> and a module worker resolved through <code>import.meta.url</code>.</p>
+<p>Test asset loading under <code>/stackforge/</code> and at the Vercel root. If the build splits, link the release to the hosted game or attach a complete static archive with serving instructions. Avoid publishing a lone HTML file with missing dependencies.</p></div>
+</div>
+<div class="table"><table><thead><tr><th>Packaging choice</th><th>Hosted game</th><th>Downloaded game</th><th>Verdict</th></tr></thead><tbody>
+<tr><td>Inline worker + embedded Wasm</td><td>One HTML response</td><td>Self-contained if verified offline</td><td>Optional convenience</td></tr>
+<tr><td>Separate worker and optional .wasm files</td><td>Use relative paths, hashed assets and verify application/wasm for streaming.</td><td>Serve the complete static directory over HTTP.</td><td class="mint">Preferred worker pilot</td></tr>
+<tr><td>Native Rust service</td><td>Requires compute elsewhere, an API and operations.</td><td>Online dependency and a new privacy model</td><td class="pink">Reject for this game</td></tr>
+</tbody></table></div>
+<details><summary>How the CI pipeline would change for a Rust pilot</summary><p>Pin the Rust toolchain, <code>wasm32-unknown-unknown</code> target and binding generator. Commit the Cargo lockfile. Build the module before Vite and before tests that import its output. Use one shared build script across CI and development.</p><p>Serve the built directory over HTTP in CI. Fail on missing assets, worker startup errors or silent fallback during the Wasm test. Test the fallback independently. Check the deployed revision against the release. Test standalone launch only when offering a standalone artifact.</p></details>
+</section>
+<section id="vercel">
+<div class="eyebrow">04b &nbsp; / &nbsp; Hosting decision · €0 maximum</div>
+<h2>Vercel Hobby as a parallelism lab</h2>
+<p class="note"><strong>Six-player scenario:</strong> one full 1.34 MB compressed download per player each day for 30 days totals 180 downloads or about 241 MB, roughly 0.24% of 100 GB. Even the raw 3.81 MB file would total only 686 MB. Actual traffic depends on caching and other visitors: the Pages URL is public. Keep one stable link for friends. Vercel is optional.</p>
+<p class="lead">Vercel Hobby could give us isolated browser threads and preview URLs for free, subject to eligibility and quotas. Moving the same HTML to another CDN would leave the simulation running on the same player hardware.</p>
+<div class="metrics">
+<div class="metric"><div class="label">Hobby plan</div><b class="mint">€0</b><p>Personal or non-commercial use only. Confirm eligibility before deploying.</p></div>
+<div class="metric"><div class="label">Data transfer</div><b>100 GB</b><p>Monthly Fast Data Transfer. Pages also lists 100 GB as a soft limit.</p></div>
+<div class="metric"><div class="label">CDN requests</div><b>1 million</b><p>Monthly Hobby allowance. Includes requests beyond game downloads.</p></div>
+<div class="metric"><div class="label">Functions</div><b class="gold">4 CPU h</b><p>Monthly active CPU allowance. Keep simulation on the device.</p></div>
+</div>
+<p class="note"><strong>Cost policy:</strong> use only Hobby and the supplied vercel.app address. No Pro trial, paid domain, metered add-ons, database or server functions. Treat a quota warning as a reason to suspend the experiment. Vercel can pause Hobby service; access may require a 30-day wait and manual recovery. A zero bill cannot guarantee uninterrupted hosting.</p>
+<div class="table"><table><thead><tr><th>Decision</th><th>GitHub Pages today</th><th>Vercel Hobby option</th></tr></thead><tbody>
+<tr><td>Game speed</td><td>Local JS, ordinary workers and single-threaded Wasm already work.</td><td>Same execution speed for unchanged code. Configurable headers enable a separate shared-memory experiment.</td></tr>
+<tr><td>Publishing</td><td>Existing tests and release job gate publication. Custom Actions workflow is exempt from the Pages soft limit of ten builds per hour.</td><td>Unique previews for branches and pull requests. 100 deployments per day, one concurrent build. Avoid publishing main before existing checks finish.</td></tr>
+<tr><td>Delivery</td><td>Current live HTML has a 600-second cache lifetime. Published site limit: 1 GB.</td><td>Set per-route cache rules, revalidate HTML and cache versioned assets if split later. No measured cold-load advantage yet.</td></tr>
+<tr><td>Player saves</td><td>Current origin retains localStorage and IndexedDB saves.</td><td>A new hostname has separate storage. Even different preview URLs can look like new games. Export and import are required for migration.</td></tr>
+<tr><td>Eligibility</td><td>Pages restricts online businesses, commercial transactions and commercial SaaS.</td><td>Hobby limits use to personal or non-commercial projects. The repository is public and user-owned; that alone does not establish eligibility.</td></tr>
+<tr><td>Five million employees</td><td>Employee records stay on the device. Grouping and incremental updates work here.</td><td>Potentially parallelise independent batches. No extra device RAM, browser storage or automatic increase in supported headcount.</td></tr>
+</tbody></table></div>
+<div class="grid">
+<div class="card"><h3>How far does the allowance go?</h3>
+<div class="row"><label for="loads">Full downloads per month</label><output id="oloads" for="loads"></output></div><input id="loads" type="range" min="1" max="1800" value="180">
+<div class="row"><label for="payload">Transferred MB per download</label><output id="opayload" for="payload"></output></div><input id="payload" type="range" min=".5" max="8" step=".01" value="1.34">
+<div class="controls"><button id="solo">Solo · daily</button><button id="friends">Six · daily</button><button id="gzip">Local gzip size</button><button id="raw">Raw HTML size</button></div>
+<div id="traffic" aria-live="polite"></div>
+<small>Decimal GB. Counts full transfers, not players. Excludes preview traffic, retries, other projects and overhead. Use actual provider usage for decisions. The default 80 GB operating threshold reserves 20% headroom.</small>
+</div>
+<div class="card"><h3>Why server simulation fails the €0 test</h3>
+<p>Four active CPU hours equal 14,400 CPU seconds per month. If a day took 100 ms of server CPU, that would buy 144,000 simulated days across all players, about 394 game years. At 30× with fourfold fast-forward, that is only 4.8 hours of continuous play across the entire service.</p>
+<p>This is a hypothetical capacity calculation. The browser measurement is elapsed time, not a server benchmark. Hobby also limits function invocations to one million, provisioned memory to 360 GB-hours and Fast Origin Transfer to 10 GB per month.</p>
+<p class="mint">Static hosting leaves the per-day server CPU requirement at zero. A player can simulate decades after one download.</p>
+</div>
+</div>
+<div class="diagram" style="margin-top:24px">
+<div class="label">Proposed €0 pilot · no production switch</div>
+<div class="flow">
+<div class="node">Existing GitHub Actions<small>Tests pass → select one exact build<br>Static dist/ only</small></div><span class="arrow"></span>
+<div class="stack"><div class="node mint">Pages · production<small>Current URL and saves<br>Standard worker</small></div><div class="node purple">Vercel · isolated preview<small>Custom response headers<br>Parallel worker experiment</small></div></div><span class="arrow"></span>
+<div class="node">Same benchmark<small>Same device, fixture and revision<br>Compare p95, memory, load and replay</small></div>
+</div></div>
+<details open><summary>What custom headers unlock</summary>
+<p>For the Vercel preview, configure <code>Cross-Origin-Opener-Policy: same-origin</code> and <code>Cross-Origin-Embedder-Policy: require-corp</code> on the game via the Vercel project’s <code>headers</code> configuration. Verify HTTPS, <code>crossOriginIsolated</code> and <code>SharedArrayBuffer</code> at runtime. Check external resources and popups: isolation can block unapproved third-party assets and sever opener relationships.</p>
+<p>Partition read-only numeric columns by employee range. Each worker writes to a separate result buffer. Merge partial totals in a fixed order on the simulation worker. Keep decisions and random draws deterministic. Benchmark one, two and four workers against ordinary transferable buffers on Pages. Shared memory may lose to a simple scan when memory bandwidth or coordination dominates.</p>
+<p>Keep a single-worker path for downloaded HTML and unsupported browsers. The hosted headers do not follow a downloaded file. Only consider migration after a measured improvement over the best Pages-compatible implementation, including mobile tests, exact replay and a memory budget.</p></details>
+<details open><summary>Safe rollout and rollback</summary>
+<p>Use a separate preview project, ideally deploying only the tested static output with a reviewed header configuration. Do not upload the workspace, reports, player saves or secrets. Use synthetic fixtures. A direct Git integration can build before GitHub checks pass and can see a different commit after semantic-release. Pin the tested revision and verify the displayed version.</p>
+<p>For a possible switch, retain the Pages game as an accessible export point. Explain the origin change before linking out. Export a save, import it at the new origin, reload and verify game ID, date, payroll and cash before continuing. Never silently redirect existing players or overwrite their old copies. To roll back, export the latest compatible save from Vercel and import it on Pages. Keep offline backups in case the preview becomes unavailable.</p></details>
+<details><summary>Hosting references · checked 26 December 2026</summary><p><a href="https://vercel.com/legal/terms">Vercel terms</a> · <a href="https://vercel.com/docs/plans/hobby">Hobby quotas</a> · <a href="https://vercel.com/docs/limits/fair-use-guidelines">Fair use and pauses</a> · <a href="https://vercel.com/docs/limits">Deployment limits</a> · <a href="https://vercel.com/docs/deployments/environments">Preview environments</a> · <a href="https://vercel.com/docs/project-configuration/vercel-json#headers">Response headers</a> · <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits">GitHub Pages limits</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/Security/Same-origin_policy">Origin boundaries</a>. Prices and plan rules can change. No Vercel account, deployment or speed test was created for this review.</p></details>
+<h3 style="margin-top:34px" id="infra">Three infrastructure designs under a €0 ceiling</h3>
+<p>Choose an architecture to see where each task runs. Designs B and C can be tested independently inside A. None requires a paid API, domain, cloud database or function.</p>
+<div class="controls" id="infraModes"><button>A · Preview lab</button><button>B · Static data packs</button><button>C · Parallel engine</button></div>
+<div class="diagram" id="infraMap" aria-live="polite"></div>
+<div class="table"><table><thead><tr><th>Architecture</th><th>What it buys</th><th>What Pages already covers</th><th>When to stop</th></tr></thead><tbody>
+<tr><td>A · Preview lab</td><td>Test isolated headers on a stable preview address without moving current players. Deploy selected builds manually after CI.</td><td>Public production, downloads and current save origin remain unchanged.</td><td>Stop if Hobby eligibility changes, usage approaches limits or preview maintenance outweighs the experiment.</td></tr>
+<tr><td>B · Static data packs</td><td>Smaller repeat downloads when game logic changes but most reference data stays identical. Precomputed lookups can also reduce startup work.</td><td>Pages serves static chunks too. Vercel adds direct cache-header control. This design alone gives little reason to move.</td><td>Measure cold start and repeat transfer. No expected improvement in daily simulation from caching alone.</td></tr>
+<tr><td>C · Parallel engine</td><td>Share one resident copy of workforce columns across browser workers. Avoid repeated whole-buffer copies when multiple tasks need the same data.</td><td>Ordinary workers can own separate shards and exchange transferable buffers. Establish that baseline first.</td><td>Reject if single-worker performance wins or if memory, battery or determinism regress.</td></tr>
+</tbody></table></div>
+<div class="grid">
+<div class="card"><h3>Move fixed work to build time</h3><p>In the existing CI build, generate versioned indexes for cities, roles and historical tables from the same source data. Bundle essential simulation data locally. Load optional documentation or additional languages on demand in the hosted edition only. Never fetch reference data mid-tick.</p><p>Revalidate the entry HTML and manifest. Give immutable, content-hashed assets a long browser cache lifetime. Pin each session to a coherent version and verify all required files before activation. Keep the downloaded edition self-contained.</p></div>
+<div class="card"><h3>Keep the operating cost bounded</h3><p>Use a dedicated Hobby project on the free subdomain, with deployment restricted to selected experiments. Monitor the whole team’s transfer, requests and deployments. An 80% warning is an operating rule, not an automatic provider spending cap. Stop publishing and disable the preview before exhausting the free allocation.</p><p>Keep play independent of cloud services. A hosted leaderboard, cloud saves or remote simulation would add abuse, privacy and availability concerns. Use local exports and offline play as the recovery path.</p></div>
+</div>
+<p class="note"><strong>Suggested decision:</strong> start with A, test C against transferable buffers, and pursue B only if repeat downloads become a problem. Keep Pages as production unless parallel execution produces a material, repeatable gain on the five-million-person test. No infrastructure has been provisioned.</p>
+</section>
+<section id="server">
+<div class="eyebrow">04c &nbsp; / &nbsp; Existing infrastructure · read-only inspection</div>
+<h2>Dokploy is the last resort.</h2>
+<p class="lead">Keep Ukraine Tracker’s server out of routine previews, testing and production. Reconsider it only if both Pages and Vercel Hobby fail a documented requirement after browser-side alternatives have been tested, and zero additional cost can be verified.</p>
+<div class="metrics">
+<div class="metric"><div class="label">Processors</div><b>8</b><p>Logical CPUs · x86-64. Sampled CPU busy time averaged 10.2%.</p></div>
+<div class="metric"><div class="label">Available RAM</div><b class="mint">15.6 GiB</b><p>Seven-day average. Minimum observed: 9.0 GiB out of 31 GiB total.</p></div>
+<div class="metric"><div class="label">Root volume</div><b>99 GiB</b><p>Available at inspection. 53% used, 30 containers running.</p></div>
+<div class="metric"><div class="label">Swap occupied</div><b class="gold">~100%</b><p>511 MiB allocated. No swap traffic during two one-second samples.</p></div>
+</div>
+<div class="diagram" style="margin-top:24px">
+<div class="label">Contingency only &nbsp; / &nbsp; Existing server · separate static preview</div>
+<div class="flow">
+<div class="node">Tested release artifact<small>Build once in Actions<br>Verify revision and checksum</small></div><span class="arrow"></span>
+<div class="stack"><div class="node mint">Pages + GitHub Release<small>Public game and offline download</small></div><div class="node purple">Dokploy → Traefik → static files<small>New hostname · TLS · COOP/COEP<br>Dedicated resource limits</small></div></div><span class="arrow"></span>
+<div class="node">Player’s browser<small>Worker pool · local saves<br>No calls per simulation day</small></div>
+</div></div>
+<div class="grid">
+<div class="card"><h3>Verified on production</h3>
+<p>Dokploy 0.29.2 and Traefik 3.6.7 were running. Both Ukraine Tracker frontend and backend containers had Traefik routing and TLS labels. Prometheus returned one node-memory series and 168 hourly observations across the last seven days.</p>
+<p>CPU busy time averaged 10.2% and peaked at 13.9% in ten-minute averages sampled every 30 minutes. Short bursts can fall between samples. Full swap can reflect old inactive pages; it warrants investigation before adding memory-intensive services.</p></div>
+<div class="card"><h3>What still needs confirmation</h3><p>The existing server has a baseline cost. <strong>€0 additional spend</strong> depends on included outbound traffic, overage policy, existing DNS rights, certificate provisioning and any provider charges for storage or backups. The SSH inspection did not establish these terms.</p><p>The six-player estimate is well within both static hosts’ published allowances. There is no traffic-based reason to involve the existing server.</p></div>
+</div>
+<div class="table"><table><thead><tr><th>Where to run it</th><th>Best use</th><th>Cost and operational risk</th><th>Recommendation</th></tr></thead><tbody>
+<tr><td>Pages + Releases</td><td>Stable public URL, local saves, offline distribution</td><td>Existing workflow; soft bandwidth limit</td><td class="mint">Keep production here</td></tr>
+<tr><td>Vercel Hobby</td><td>Public parallelism preview with configurable headers</td><td>Eligibility and quota pauses; isolated from Tracker</td><td>Prefer for external testers if eligible</td></tr>
+<tr><td>Existing Dokploy</td><td>Contingency for unmet hosting requirements</td><td>Shares host, disk and network with Tracker; bandwidth terms unknown</td><td>Last resort only</td></tr>
+<tr><td>Server-side engine</td><td>Potential future batch experiments on synthetic data</td><td>CPU and RAM scale with concurrent sessions. Adds persistent state, abuse controls and a shared failure domain.</td><td class="pink">Avoid on production</td></tr>
+</tbody></table></div>
+<details open><summary>How to protect Ukraine Tracker</summary>
+<p>Use a separate Dokploy project, unique routing rule and isolated service network. Expose only the static web server through the existing proxy. No Tracker database, app volumes, credentials, Docker socket or privileged runtime access. Set isolation headers on the new route only. Keep the dashboard and monitoring endpoints private.</p>
+<p>Serve prebuilt, precompressed assets from a read-only container. Start with a proposed 0.25 CPU and 128 MiB memory limit, bounded logs, health checks and a pinned rollback artifact. Verify effective cgroup limits after deployment. Watch disk, egress, memory pressure and Tracker response times. Stop the preview if it affects the existing service. These are suggested settings, not measured capacity guarantees.</p>
+<p>Test header behaviour and worker throughput on client devices. Avoid load tests on the shared production host. For a strict no-spend experiment, a local development server on localhost can test isolation before using any hosted service.</p></details>
+<p class="note"><strong>Inspection scope · 26 December 2026.</strong> Read-only SSH checks, container routing metadata, host statistics and aggregate Prometheus queries. No deployment, configuration edits, service restarts or load testing. The report omits server addresses, access details and private configuration.</p>
+</section>
+<section id="languages">
+<div class="eyebrow">05 &nbsp; / &nbsp; Technology choice</div>
+<h2>Which pieces deserve a second language?</h2>
+<p class="lead">A good first candidate consumes a batch of numbers, performs enough work to repay conversion costs and returns a small result. Most of today’s expensive work is searching objects and building strings.</p>
+<div class="table"><table><thead><tr><th>Option</th><th>Where it fits</th><th>Cost or limitation</th><th>Decision</th></tr></thead><tbody>
+<tr><td>TypeScript + V8</td><td>State, events, policy, strings, indexes and save upgrades</td><td>Repeated allocation and scans still cost time. V8 is Chrome’s engine; verify Safari separately.</td><td class="mint">Keep as default</td></tr>
+<tr><td>TypeScript worker</td><td>Separating simulation from input and painting</td><td>Requires asynchronous commands, screen projections and recovery.</td><td class="mint">Prototype first</td></tr>
+<tr><td>Rust → Wasm</td><td>Dense numerical loops with stable inputs; strong type and memory checks</td><td>Second toolchain, buffer ownership, data conversion and parity testing</td><td class="purple">Preferred challenger</td></tr>
+<tr><td>AssemblyScript</td><td>Small numeric kernels with familiar syntax</td><td>Different type system and runtime; existing TypeScript modules need rewriting.</td><td>Consider if tooling dominates</td></tr>
+<tr><td>Zig or C++ → Wasm</td><td>Explicit memory layout or reuse of a proven native library</td><td>More manual memory and integration work. No existing library advantage identified.</td><td>Low priority</td></tr>
+</tbody></table></div>
+<div class="grid"><div class="card"><h3 class="mint">Pilot: batched work contribution</h3><p>First extract a pure TypeScript function from work allocation. Prepare ordered numeric rows for worker ID, product index, hours, share, skill, morale and precomputed bonuses. Reuse typed arrays. Return contributions in the same order.</p><p>Only proceed if profiling shows this arithmetic is expensive after indexing. Benchmark the same buffers in optimised TypeScript and Rust, including copying into Wasm memory and reading results.</p></div>
+<div class="card"><h3 class="pink">Keep these together in TypeScript</h3><p>Scheduling, random draws, decisions, notifications, ledger updates, save migration and localised text should retain one source of truth. Crossing the JS/Wasm boundary for every person or passing the entire JSON state would undermine the pilot.</p><p>Use 64-bit floats and preserve operation order. Test rounding, ties, NaN handling and any transcendental functions across engines. A tiny difference can change a hiring decision and every later random draw.</p></div></div>
+</section>
+<section id="model">
+<div class="eyebrow">06 &nbsp; / &nbsp; Interactive estimate</div>
+<h2>What would a faster kernel buy?</h2>
+<p class="lead">Use Amdahl’s law to test a proposed port. The starting share assumes all work allocation could move, an optimistic ceiling for the narrower pilot. No Rust speedup has been measured.</p>
+<div class="grid">
+<div class="card">
+<div class="row"><label for="share">Share of total runtime moved</label><output id="os" for="share"></output></div><input id="share" type="range" min="1" max="100" value="33">
+<div class="row"><label for="factor">Speed of the moved code</label><output id="of" for="factor"></output></div><input id="factor" type="range" min="1" max="20" value="4" step=".5">
+<div class="row"><label for="cost">Extra conversion time per day</label><output id="oc" for="cost"></output></div><input id="cost" type="range" min="0" max="40" value="3" step=".5">
+<button id="reset">Reset assumptions</button>
+</div>
+<div class="card" aria-live="polite"><div class="label">Projected mean · illustrative only</div><b class="big mint" id="projected"></b><div class="bars" id="projection"></div><p id="gain"></p><small>Time = 95.66 × (1 − share + share / speed) + conversion. Uses the production baseline, independently of the cache experiment.</small></div>
+</div>
+<p class="note"><strong>Why the upper bound matters:</strong> even eliminating an entire 33% phase would leave about 64 ms per day before transfers. The Node profile is a proxy for this example. Re-measure the actual browser share before funding a port.</p>
+</section>
+<section id="scale">
+<div class="eyebrow">07 &nbsp; / &nbsp; Scale study · 5,000,000 employees</div>
+<h2>Five million jobs. How many daily decisions?</h2>
+<p class="lead">Design for five million employees on the payroll. Preserve individual identities and exact financial records. Simulate routine work in groups wherever the rules allow it. Running every current employee behaviour five million times per day is a separate, unproven requirement.</p>
+<div class="metrics">
+<div class="metric"><div class="label">Typed columns</div><b>60 MB</b><p>Four fields per person at 12 bytes. No names, history or game objects.</p></div>
+<div class="metric"><div class="label">Full scan</div><b>9.5 ms</b><p>Median for two integer totals across five million rows.</p></div>
+<div class="metric"><div class="label">5,000 groups</div><b class="mint">~0.015 ms</b><p>Per reduction in timed batches, after grouping.</p></div>
+<div class="metric"><div class="label">Exact match</div><b class="mint">5,000 / 5,000</b><p>All pay and work totals matched in this uniform fixture.</p></div>
+</div>
+<p class="note"><strong>Measured in Chrome on the M1.</strong> The test covers addition and multiplication only. The 5,000 groups were uniform by construction. Real salaries, locations, morale, leave and assignments can create many more groups. No five-million-person game, save, UI or Rust implementation has passed a full test.</p>
+<div class="diagram" style="margin-top:24px">
+<div class="label">Proposed workforce model &nbsp; / &nbsp; inside the simulation worker</div>
+<div class="flow">
+<div class="node">Identity registry<small>Stable employee IDs<br>Chunked typed columns<br>Indexed by team and role</small></div><span class="arrow"></span>
+<div class="stack"><div class="node mint">Routine workforce<small>Counts · pay sums · work totals<br>Group by applicable rule</small></div><div class="node purple">Individual exceptions<small>Executives · leave · disputes<br>Unique contracts · rare events</small></div></div><span class="arrow"></span>
+<div class="node">Reconciled results<small>Headcount · payroll · output<br>Ledger and organisation totals<br>Visible rows on request</small></div>
+</div></div>
+<div class="grid">
+<div class="card"><h3>What stays exact?</h3><p>Give each employee a permanent ID. Keep contracts, salary, legal jurisdiction, employment dates, leave and recorded decisions authoritative. Each employee belongs to exactly one payroll bucket or the individual exception set. Move them atomically so payroll cannot count them twice.</p><p>For linear rules, maintain exact sums. For pay bands and thresholds, split at rule boundaries or evaluate the affected people individually. Applying a progressive tax schedule to average salary can change the total. Preserve per-person rounding, caps and currency rules.</p></div>
+<div class="card"><h3>What would change gameplay?</h3><p>A group average cannot reproduce five million distinct careers. Keep anyone with unique state on the individual path for rules that need it. Promotion into detailed simulation must preserve history and must never depend on whether the player opens a profile.</p><p>Sampling departures or compressing skill distributions changes the random sequence and potentially the game balance. Treat this as a versioned simulation mode requiring explicit design approval. Keep legacy saves on their existing rules until migration is validated.</p></div>
+</div>
+<h3 style="margin-top:32px">Algorithms worth testing</h3>
+<div class="table"><table><thead><tr><th>Technique</th><th>Use in Stackforge</th><th>Trade-off and failure case</th></tr></thead><tbody>
+<tr><td>Columnar storage</td><td>Chunked typed arrays for IDs, salary, status and skill values. Dictionary-encode repeated roles and locations. Keep cold history separate.</td><td>A full scan remains O(N). Avoid constructing five million JS objects on load. Use integer ranges validated against actual contracts.</td></tr>
+<tr><td>Incremental aggregation</td><td>Maintain pay and capacity by site, team and legal entity. A transfer subtracts the old contribution and adds the new one. Propagate changes up the org tree.</td><td>Updates scale with changed records and tree depth. Global policy changes may require a full rebuild. Reconcile against a reference scan on a schedule.</td></tr>
+<tr><td>Rule-specific cohorts</td><td>Group workers by the inputs a particular rule actually reads. Use separate payroll and production indexes. Apply common modifiers once per equivalent group.</td><td>O(G) for G groups after construction. A key containing every attribute can make G approach N. Track group count and fall back to a column scan when fragmentation is high.</td></tr>
+<tr><td>Timing wheel + priority queue</td><td>Bucket known dates for leave, reviews and contract expiry by game day. Keep distant events in a heap. Resolve ties by a stable ordering key.</td><td>Visit due records instead of all people. Cancellation needs a generation ID. Five million simultaneous renewals still need batch processing.</td></tr>
+<tr><td>Lazy evaluation</td><td>Store the last update day and apply elapsed time in one operation only when mathematically equivalent. Split intervals at changes in work conditions.</td><td>Daily caps, feedback loops, thresholds and random draws can invalidate this shortcut. Check against daily stepping.</td></tr>
+<tr><td>Binomial or multinomial sampling</td><td>For independent workers with identical event probabilities, draw the number affected, then sample unique IDs uniformly. Use mutually exclusive categories for competing outcomes.</td><td>Distributional equivalence requires the stated assumptions. Shared shocks, dependencies and different probabilities need separate treatment. Does not preserve the old seeded trajectory.</td></tr>
+<tr><td>Fenwick tree</td><td>For proportional selection, store non-negative group weights. Locate a weighted random rank and adjust weights in O(log G), then select within the group using the correct conditional weights.</td><td>Useful for sparse weighted events. Uniform selection from a dense ID list is simpler. Remove selected weight before sampling without replacement.</td></tr>
+<tr><td>Indexed views + windowing</td><td>Return only visible employees and matching counts. Page by a stable sort key plus ID. Update the search index on hires, transfers and exits.</td><td>Rendering 50 rows helps only if the worker avoids repeatedly sorting or cloning the other 4,999,950. Exports must stream in chunks.</td></tr>
+</tbody></table></div>
+<div class="grid">
+<div class="card"><h3>Memory at five million</h3>
+<div class="row"><label for="bytes">Resident bytes per employee</label><output id="obytes" for="bytes"></output></div><input id="bytes" type="range" min="12" max="1024" value="64" step="4">
+<b class="big purple" id="memory" aria-live="polite"></b><p id="copies"></p><small>Decimal units. Excludes worker code, indexes, strings, histories, rendering and browser overhead. The 64-byte starting point is hypothetical.</small></div>
+<div class="card"><h3>Save in chunks from day one</h3><p>At 64 bytes per employee, the base columns alone occupy 320 MB. A single JSON stringify, clone and gzip pipeline can create several concurrent copies. A conventional 32-bit Wasm memory also has a 4 GiB address ceiling; usable device memory can be much lower.</p>
+<p>Persist changed chunks in IndexedDB or OPFS where available. Write a new revision manifest only after every chunk is durable. Preserve older manifests, test interrupted writes and quota exhaustion, and provide portable streamed export. Keep the existing JSON importer and test offline file origins separately.</p></div>
+</div>
+<details open><summary>Definition of success for five million employees</summary>
+<p><strong>Proposed gates:</strong> simulate a year at 5 million on the minimum supported device. At 30× plus 4×, target p95 below 100 ms per day, average below 120 ms with no growing backlog, no simulation-caused main-thread tasks over 50 ms, and p95 input-to-paint under 100 ms. Record per-device peak memory and storage headroom, including save, export and reload. These targets have not been achieved or validated yet.</p>
+<p>Test 10k → 100k → 1m → 5m, with high and low group diversity, a mass transfer, annual pay review, quarter close, strike, simultaneous leave and a large layoff. Require exact headcount and payroll reconciliation, stable IDs, deterministic replay, save/resume equality, successful recovery from a failed save and no lost decisions. Compare exact algorithms with the original on small fixtures; validate any approved stochastic approximation separately over many seeds.</p>
+<p><strong>Decision gate:</strong> if the product requires all current per-person behaviours on every day, benchmark that exact path separately. If it misses the target, either change the fidelity requirement or revisit hardware and hosting. A compiled language alone provides no guarantee.</p></details>
+<details><summary>Five-million-row test method and references</summary>
+<p>Chrome 154, Apple M1, typed arrays: Uint32 ID and pay, Uint16 group and work units. For row i, group g = i mod 5,000; synthetic pay = 200,000 + 100g; work units = 50 + (g mod 50). These are test inputs, not game formulas. Initial allocation and population took 24.2 ms. The full loop added pay and work to two Float64 arrays by group. After five warm-ups, 40 scans had a 9.5 ms median, 10.7 ms p95 and 11.5 ms maximum.</p>
+<p>Each group had exactly 1,000 identical contributions. The grouped loop multiplied one representative by the known count. Reported time is the median of 25 batches of 100 reductions divided by 100. Group formation, membership maintenance, random events, history, persistence and rendering were excluded. All group sums were compared. No general speedup ratio is inferred.</p>
+<p>Further reading: <a href="https://arrow.apache.org/docs/format/Columnar.html">Apache Arrow columnar layout</a> · <a href="https://doi.org/10.1145/170035.170066">Incremental view maintenance</a> · <a href="https://doi.org/10.1109/90.650142">Varghese &amp; Lauck, timing wheels</a> · <a href="https://doi.org/10.1002/spe.4380240306">Fenwick, cumulative frequency tables</a> · <a href="https://www.itl.nist.gov/div898/handbook/eda/section3/eda366i.htm">NIST, binomial distribution</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria">Browser storage limits</a>.</p></details>
+</section>
+<section id="plan">
+<div class="eyebrow">08 &nbsp; / &nbsp; Proposed engineering sequence</div>
+<h2>Start with reversible changes.</h2>
+<p class="note"><strong>Release gate:</strong> verify the hosted Pages build, including save import and export. Test optional enhancements on Vercel Hobby within its free limits. Standalone HTML is optional. No stage depends on the private server.</p>
+<p class="lead">Each stage has a stopping point. Ship an improvement only when it preserves game outcomes and makes a measured difference.</p>
+<div class="step"><div class="num">01</div><div><h3>Establish a repeatable performance test</h3><p>Generate public fixtures at 100, 300, 500 and 1,000 people with a mix of products, history and decisions. Keep player saves local. Record mean, p95, max, longest UI task, memory, save latency and bundle size. Label month-end and quarter-end spikes. Repeat on Chrome, Safari and a slower mobile device.</p></div></div>
+<div class="step"><div class="num">02</div><div><h3>Fix the repeated scans and re-profile</h3><p>Test cache invalidation across same-day promotions, title changes, founder changes, departures and save reloads. Compare every day against the reference engine. Recheck the separate clock subscription already in progress in the working tree. Target a p95 below the 120 ms fast-forward interval, with margin for other work.</p></div></div>
+<div class="step"><div class="num">03</div><div><h3>Prove the worker with one screen</h3><p>Run a dashboard-only experimental mode. Measure input latency during fast-forward, action acknowledgement, pause, autosave, reload and hosted launch. Keep the existing mode selectable. Stop if full-state copying or duplicated UI calculations erase the benefit. Aim for no simulation-induced main-thread tasks over 50 ms.</p></div></div>
+<div class="step"><div class="num">04</div><div><h3>Run one Rust comparison only if the profile warrants it</h3><p>Choose a pure kernel responsible for at least 20% of browser time after optimisation. Require at least 15% lower end-to-end mean day time versus the best TypeScript version, no p95 regression, identical daily results and successful hosted tests. These are proposed acceptance criteria. If the trial misses them, remove it.</p></div></div>
+<div class="step"><div class="num">05</div><div><h3>Expand by evidence, one calculation at a time</h3><p>Retain the TypeScript reference implementation for differential testing. Verify determinism, old saves, save/resume, both languages, bot invariants and the full UI sweep. Keep a build switch that removes Wasm without changing the save format. Re-evaluate the remaining CPU profile before choosing another calculation.</p></div></div>
+</section>
+<section id="proposal" class="response">
+<p class="note"><strong>Updated hosting decision:</strong> the original proposal below predates the clarification that standalone HTML is optional. Its performance and save checks still apply. Separate worker and Wasm files are acceptable; verify hosted launch in place of the proposed single-file requirement.</p>
+<div class="row"><div class="eyebrow">09 &nbsp; / &nbsp; Maintainer response · after #320</div><div class="pill">Proposal &nbsp; / &nbsp; TypeScript now · worker next · Rust gated</div></div>
+<h2>Make TypeScript fast first. Give the engine a clean boundary next.</h2>
+<p class="lead">I agree with the report’s central call: do not start a Rust port. The worst problems were work re-running on the UI thread and repeated whole-roster calculations. Since this review was prepared, #320 has landed. What remains is an engine throughput problem and a main-thread ownership problem — two separate projects with separate gates.</p>
+<div class="metrics">
+<div class="metric"><div class="label">#320 shipped · Team</div><b class="mint">5,443 → 97 ms</b><p>Local synthetic 296-person fixture. Row metrics are computed once instead of inside filters, sorting and every row.</p></div>
+<div class="metric"><div class="label">#320 shipped · People ops</div><b class="mint">518 → 1.4 ms</b><p><code>peopleCare</code> and Job market now share one HR retention multiplier instead of recomputing it per person.</p></div>
+<div class="metric"><div class="label">#320 shipped · Render loop</div><b>150 ms clock</b><p>The whole app renders only when a day closes or an action changes state; the header and offices use a light clock subscription.</p></div>
+<div class="metric"><div class="label">Still real · player save baseline</div><b class="gold">95.7 ms mean<br>291 ms p95</b><p>Engine work per day from the report. UI fixes do not reduce this number, and a worker would hide it rather than shorten it.</p></div>
+</div>
+<p class="note"><strong>Why these numbers do not contradict the report.</strong> UI rendering, UI economy and engine tick time are separate budgets. The report’s 95.7 ms player-save baseline remains the right target for simulation work. On my public synthetic fixture the untouched tick is about 54 ms, with serialise/deserialise near 5 ms. I would re-baseline on current <code>main</code> with the report’s fixtures before changing architecture, but I would not wait for a worker to start removing the obvious engine scans.</p>
+<div class="grid three">
+<div class="card"><div class="label">Now &nbsp; / &nbsp; TypeScript engine</div><h3>Remove repeated roster work</h3>
+<p>This is the cheapest meaningful win and has no new runtime, toolchain or save format.</p>
+<ul>
+<li><strong>Department and leadership bonuses:</strong> the report’s smaller <code>deptBoost()</code> key already saves 20%. Go further: cache the small set of C-level/founder contributions per stable phase instead of scanning every person to build a key on every lookup. Invalidate on promotions, departures, seat or founder changes — not just on <code>s.day</code>.</li>
+<li><strong>Teams and morale:</strong> keep person-by-ID and per-team role/coverage indexes; compute <code>teamNeeds</code> once per team per phase; in <code>eventGlow</code>, drop expired events before checking membership, preserving the old-save member fallback.</li>
+<li><strong>Work allocation:</strong> reuse an <code>assignmentOf</code> map inside one allocation pass and invalidate only when a team, member or allocation changes.</li>
+</ul>
+<p class="gold">Gate: 60-day outputs stay byte-identical, old saves load, and fast-forward p95 falls below 120 ms per day with margin.</p></div>
+<div class="card"><div class="label">Next &nbsp; / &nbsp; Worker boundary</div><h3>Move ownership, keep the formulas</h3>
+<p>The engine is already pure and separated in source. Put the existing TypeScript engine behind an asynchronous adapter rather than rewriting it.</p>
+<ul>
+<li>Worker owns authoritative state; UI sends commands with revision IDs and receives outcomes plus compact screen projections. Do not clone the full 5 MB state per action — the report measured 13.64 ms just to post it.</li>
+<li>The worker serialises committed revisions; the main thread keeps the existing save protections, localStorage/IDB access and file permissions, sequenced so late compression cannot overwrite a newer save.</li>
+<li>Send language changes to the worker and keep deterministic replay tests equal in English and Spanish. Restore the latest acknowledged checkpoint after a crash.</li>
+</ul>
+<p class="gold">Go/no-go: removes simulation-caused main-thread stalls over 50 ms during fast-forward; keep the main-thread mode as fallback. Stop if projections or duplicated screen maths erase the gain. A worker improves responsiveness, not throughput.</p></div>
+<div class="card"><div class="label">Conditional &nbsp; / &nbsp; Rust → Wasm</div><h3>One measured kernel, or no port</h3>
+<p>Re-profile after indexing and the worker pilot. Most current hotspots are object searches, string building and allocation costs — exactly what TypeScript indexing should remove first.</p>
+<ul>
+<li>Only consider a dense, stable numerical batch that still takes at least 20% of browser simulation time after those fixes.</li>
+<li>Start with one pure function over ordered typed rows; keep TypeScript as the reference implementation and test identical outcomes, rounding and seeded replay.</li>
+<li>Require at least 15% lower end-to-end mean day time versus the best TypeScript version, no p95 regression, and inline Wasm bytes that work offline in one HTML file.</li>
+</ul>
+<p class="gold">If a typed-array TypeScript version is within the measurement noise, do not add the Rust toolchain. Rust is a challenger, not an architectural destination.</p></div>
+</div>
+<div class="table"><table>
+<thead><tr><th>Order</th><th>Workstream</th><th>What to ship</th><th>Stopping point</th></tr></thead>
+<tbody>
+<tr><td>0 &nbsp; Baseline</td><td>Repeatable fixtures and profile</td><td>Public fixtures at 100–1,000 people plus the report fixture; record tick mean/p95/max, long tasks, save time, memory and bundle size on Chrome and Safari. Keep real player saves local and untracked.</td><td>Same revision and fixture used for every comparison; month-end and quarter-end spikes labelled separately.</td></tr>
+<tr><td>1 &nbsp; Now</td><td>Engine indexing and stable-phase caches</td><td>Target <code>deptBoost</code>, <code>teamNeeds</code>, <code>eventGlow</code>, <code>assignmentOf</code> and remaining repeated <code>quitHazard</code>/retention work. Keep caches out of serialised state.</td><td>Byte-identical replay and saves. If p95 is still above the clock budget, continue profiling before adding a worker.</td></tr>
+<tr><td>2 &nbsp; Next</td><td>Worker adapter around the unchanged engine</td><td>Experimental dashboard mode with revisions, compact projections, off-main-thread serialisation and recovery. Inline worker in the single HTML build; keep the synchronous path selectable.</td><td>No simulation-induced main-thread task over 50 ms, input-to-paint within budget, no duplicated work that cancels the benefit.</td></tr>
+<tr><td>3 &nbsp; Later</td><td>Rust pilot</td><td>Only if one pure kernel clears the 20% share gate. Wrap it behind a build switch and differential tests.</td><td>15% end-to-end improvement with identical results and offline launch; otherwise remove it.</td></tr>
+</tbody></table></div>
+<p class="note"><strong>On five million employees.</strong> Treat that as a separate scale track, not a reason to choose Rust today. Rows and columns, incremental totals and chunked saves change how the game stores and simulates people, and approximations can change outcomes. The current game should first make 300–1,000-person companies cheap and responsive; then decide whether the product needs the five-million fidelity model. Keep the existing JSON loader and a reference exact path while testing any scale design.</p>
+<p class="note"><strong>My recommendation to the maintainers:</strong> approve the TypeScript hot-path work now and a worker-boundary spike next. Keep production on GitHub Pages, keep saves and <code>file://</code> offline play intact, and do not open the Rust or Vercel tracks unless their gates are met. The report’s evidence supports fixing the code before changing the language.</p>
+</section>
+<section id="sources"><div class="eyebrow">Appendix &nbsp; / &nbsp; Evidence trail</div><h2>Methods &amp; limitations</h2>
+<details open><summary>What was measured</summary><p>Local Apple M1, headless Chrome 154, Vite production HTML, debug interface. Each timed <code>__sf.days(1)</code> includes a tick and synchronous store notification. React layout and timed saves were separate. The reported 120-day repeat was run without concurrent benchmarks. Another run averaged 113.9 ms under load. A zero-day notification through a microtask and forced layout averaged 5.88 ms on the player dashboard versus 0.91 ms on a new game. These are proxies, not frame-rate measurements.</p><p>The 300-hire fixture used <code>scripts/scale.ts</code>, seed 77. Populations changed during play. The player simulation used a private local copy and no manual actions. Four synchronous save calls excluded eventual compression and storage completion. The CPU profile used a separate Node V8 sampling run. Timings describe the local snapshot; concurrent development has since touched the store and engine.</p></details>
+<details><summary>How to reproduce the two experiments</summary><p>Bundle the engine twice from the same source. In the experimental bundle only, change the roster portion of the department bonus cache key from <code>s.people.map(…)</code> to <code>s.people.filter(isCLevel).map(…)</code>. Warm up both for five days. Deserialize identical input per run, measure 60 ticks, compare serialised outputs, then reverse order. Baseline means: 75.485 and 75.048 ms. Experimental means: 61.155 and 59.682 ms. This narrow comparison cannot prove general equivalence.</p><p>For the message test, post the deserialised object to a local blob worker, which replies with the day. Repeat with the smaller projection. Discard three warm-ups per payload, average 20 replies, time sender and total separately. Approximate JSON lengths: 5,215,665 and 7,633 characters. Structured clone uses its own representation. Very small measurements approach timer resolution.</p></details>
+<details><summary>Repository and external references</summary><p>Local files: <a href="../.github/workflows/release.yml">release workflow</a> · <a href="../.github/workflows/ci.yml">PR workflow</a> · <a href="../.github/workflows/stability.yml">stability workflow</a> · <a href="../vite.config.ts">Vite config</a> · <a href="../src/ui/store.ts">store</a> · <a href="../src/engine/tick.ts">tick</a> · <a href="../src/engine/exec.ts">department bonuses</a> · <a href="../src/engine/work.ts">allocation</a> · <a href="../scripts/stability.ts">replay tests</a>.</p><p>Platform references: <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages">GitHub Pages</a> · <a href="https://vite.dev/guide/features.html#web-workers">Vite workers</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Structured_clone_algorithm">Structured clone</a> · <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/crossOriginIsolated">Cross-origin isolation</a> · <a href="https://developer.mozilla.org/en-US/docs/WebAssembly/Reference/JavaScript_interface/instantiate_static">Wasm from bytes</a> · <a href="https://doc.rust-lang.org/rustc/platform-support/wasm32-unknown-unknown.html">Rust browser target</a> · <a href="https://doi.org/10.1145/1465482.1465560">Amdahl, 1967</a>.</p></details>
+</section>
+</main>
+<footer class="wrap row"><small>STACKFORGE &nbsp; / &nbsp; LOCAL REVIEW · No save data embedded</small><a href="#top">Back to top ↑</a></footer>
+<script>
+const $=id=>document.getElementById(id);
+function memory(){
+ const bytes=Number($('bytes').value);
+ $('obytes').value=bytes+' B';
+ $('memory').textContent=(bytes*5).toLocaleString('en')+' MB';
+ $('copies').textContent='One additional full copy would bring employee data alone to '+(bytes*10).toLocaleString('en')+' MB.';
+}
+$('bytes').oninput=memory;memory();
+function bar(label,value,max,text,color='cyan'){
+ return `<div class="bar"><span>${label}</span><div class="track"><i style="--w:${Math.min(100,100*value/max)}%;--color:var(--${color})"></i></div><b>${text}</b></div>`;
+}
+function traffic(){
+ const n=Number($('loads').value),size=Number($('payload').value),gb=n*size/1000;
+ $('oloads').value=n.toLocaleString('en');$('opayload').value=size.toFixed(2)+' MB';
+ $('traffic').innerHTML=bar('Transfer',gb,100,gb<1?(gb*1000).toFixed(1)+' MB':gb.toFixed(2)+' GB',gb>100?'pink':gb>80?'gold':'mint')+
+ `<p><strong>${gb>100?'Over the allowance':gb>80?'Above the operating threshold':'Within the operating threshold'}.</strong> About ${Math.floor(80000/size).toLocaleString('en')} full transfers fit in 80 GB at this size.</p>`;
+}
+$('loads').oninput=$('payload').oninput=traffic;
+$('solo').onclick=()=>{$('loads').value=30;traffic()};
+$('friends').onclick=()=>{$('loads').value=180;traffic()};
+$('gzip').onclick=()=>{$('payload').value=1.34;traffic()};
+$('raw').onclick=()=>{$('payload').value=3.81;traffic()};
+traffic();
+function controls(id,initial,update){
+ const buttons=[...$(id).querySelectorAll('button')];
+ function select(i){buttons.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));update(i,buttons[i]);}
+ buttons.forEach((b,i)=>b.onclick=()=>select(i));select(initial);
+}
+controls('speed',3,(_,button)=>{
+ const ms=Number(button.dataset.ms);
+ $('clock').innerHTML=`<b class="big">${ms.toLocaleString('en')} ms</b><small>Available per day</small><div class="bars">`+[['Mean',95.66],['p95',290.8],['Worst',616]].map(([l,v])=>bar(l,v,ms,(100*v/ms).toFixed(1)+'%',v>ms?'pink':'cyan')).join('')+'</div>';
+});
+$('profile').innerHTML=[['Work allocation',33],['Morale & careers',16.2],['Leadership',9.3],['Learning',9.3],['Auto clients',8.4],['People ops',5.6],['Remaining phases',18.2]].map(([l,v],i)=>bar(l,v,33,v+'%',i===0?'cyan':i===6?'purple':'mint')).join('');
+$('ab').innerHTML=[['A · original',75.485],['B · filtered',61.155],['B · filtered',59.682],['A · original',75.048]].map(([l,v])=>bar(l,v,80,v.toFixed(2),l[0]==='A'?'purple':'mint')).join('');
+$('clone').innerHTML=bar('Full state',34.505,35,'34.5 ms','pink')+bar('Summary',.055,35,'~0.06 ms','mint');
+const node=(a,b)=>`<div class="node">${a}<small>${b}</small></div>`;
+const lane=(title,body,alt=false)=>`<div class="lane ${alt?'alt':''}"><div class="label ${alt?'purple':''}">${title}</div>${body}</div>`;
+const designs=[
+ ['A / Recommended first experiment','Existing Actions','Selected tested revision','Pages · production','Stable origin and saves','Vercel · preview','Isolated headers · synthetic data','Compare in browser','Same fixture · same version','A preview outage affects only the experiment. Keep separate storage for each origin; no player data needs to move.'],
+ ['B / Optimise startup and updates','Build-time compiler','Generate indexes and hash assets','GitHub Pages','Static directory under /stackforge/','Vercel static CDN','Same assets with custom headers','Browser cache','Download only missing versions','For six players, the bandwidth savings alone do not justify a second build. Reconsider only if startup measurements on the slowest device show a problem.'],
+ ['C / Optimise on-device simulation','Vercel static CDN','HTML + isolation headers + worker code','Coordinator worker','Owns state · sequences decisions','Compute workers','Read shared columns · write partials','React + local saves','Merge in fixed order · persist locally','The network delivers code at startup. The coordinator and compute workers run on the player’s device. Start with two workers; choose the ordinary worker path when shared memory is unavailable.']
+];
+controls('infraModes',0,i=>{
+ const [title,a,b,c,d,e,f,g,h,note]=designs[i];
+ $('infraMap').innerHTML=`<div class="label">${title}</div><div class="flow">${node(a,b)}<span class="arrow"></span><div class="stack">${node(c,d)}${node(e,f)}</div><span class="arrow"></span>${node(g,h)}</div><p class="note">${note}</p>`;
+});
+controls('modes',1,i=>{
+ const current=i===0,rust=i===2;
+ const left=lane('Main thread',node('React screens',current?'useGame() · full state':'Read-only screen data')+node('UI store',current?'Clock · dispatch · emit':'Clock · command queue · revisions')+node('Browser storage',current?'Serialise · compress · persist':'Persist acknowledged saves'));
+ const right=lane(current?'Same main thread':'Dedicated worker',node('TypeScript engine','act() · tick() · seeded randomness')+node('GameState','One authoritative copy')+(rust?node('Rust / WebAssembly','One typed-array batch per phase'):node(current?'Day processing':'Projection & save adapter',current?'Allocation · morale · leadership':'Changed fields · serialised checkpoint')),true);
+ const bridge=`<div class="bridge"><div>${current?'Direct calls':'Actions + advance'}</div><span class="arrow"></span><div>${current?'Shared objects':'Updates + outcome'}</div><span class="arrow reverse"></span></div>`;
+ $('map').innerHTML=`<div class="label">${['Current · synchronous','Proposal · message passing','Conditional · Wasm inside the worker'][i]}</div><div class="lanes">${left}${bridge}${right}</div><p class="note">${['A long tick occupies the same thread that receives clicks and paints frames. The engine is already separated in source, but it runs synchronously.','The worker owns the state and computes each day. The UI requests only what the active screen needs. No shared-memory headers required.','A small Wasm module runs inside the existing worker. TypeScript packs an ordered batch, calls it once and applies the results. No second game state or extra worker.'][i]}</p>`;
+});
+function model(){
+ const f=+$('share').value/100,k=+$('factor').value,c=+$('cost').value,t=95.66*(1-f+f/k)+c,d=100*(1-t/95.66),max=Math.max(t,95.66);
+ $('os').value=$('share').value+'%';$('of').value=k+'×';$('oc').value=c+' ms';
+ $('projected').textContent=t.toFixed(1)+' ms';$('projected').className='big '+(d>=0?'mint':'pink');
+ $('projection').innerHTML=bar('Baseline',95.66,max,'95.7 ms','purple')+bar('Estimate',t,max,t.toFixed(1)+' ms',d>=0?'mint':'pink');
+ $('gain').textContent=`${Math.abs(d).toFixed(1)}% ${d>=0?'less':'more'} time per day. The calculation saves ${(95.66*f*(1-1/k)).toFixed(1)} ms before conversion costs.`;
+}
+document.querySelectorAll('#model input').forEach(x=>x.oninput=model);
+$('reset').onclick=()=>{['share','factor','cost'].forEach(id=>$(id).value=$(id).defaultValue);model()};model();
+const links=[...document.querySelectorAll('nav a')];
+function active(){let current=links.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<=120).pop()||links[0];if(innerHeight+scrollY>=document.documentElement.scrollHeight-2)current=links.at(-1);links.forEach(a=>a.classList.toggle('active',a===current))}
+addEventListener('scroll',active,{passive:true});active();
+</script>
+</body>
+</html>
