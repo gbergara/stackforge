@@ -1274,6 +1274,7 @@ export function splitTeam(s: GameState, id: string): string {
     mobileOnly: t.mobileOnly,
     manual: t.manual,
     scope: t.scope,
+    sub: t.sub,
   } as Team;
   t.members = keepers();
   t.alloc = [...t.alloc.filter((a) => !isProj(a.target)), ...A.map((a) => ({ ...a, share: a.share / (wa || 1) }))];

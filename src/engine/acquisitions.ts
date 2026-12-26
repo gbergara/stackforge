@@ -26,6 +26,7 @@ import { clamp } from "./models";
 import { footprintAfterAcquisition } from "./footprintReview";
 import { acquisitionRationale, recordMaEvent } from "./maHistory";
 import { dealItems, makeTargetProducts, productFromTarget, type TargetProduct } from "./dealProducts";
+import { isOutsourcingSub, outsourcingStats, refreshOutsourcingSub } from "./outsourcing";
 
 export interface Deal {
   id: string;
@@ -68,6 +69,12 @@ export interface Sub {
   /** [#277] product records carried from the deal, preserved on merge */
   items?: TargetProduct[];
   founded?: number;
+  /** [#266] an outsourcing arm staffed by real teams in s.teams */
+  kind?: "outsourcing";
+  /** [#266] dated client receipts for the standalone P&L and trailing growth */
+  revLog?: { d: number; amt: number }[];
+  /** [#266] cumulative client receipts */
+  earnedRev?: number;
 }
 
 const NICHE = [
@@ -301,6 +308,7 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
 export function sellSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id);
   if (!x) return "";
+  if (isOutsourcingSub(x)) return tr("An outsourcing subsidiary is staffed by your own teams: move its people back and close it instead.");
   const v = Math.round((worth(s, x.rev, x.g, x.margin) * 0.9) / 1000) * 1000; // a buyer's discount, no control premium for you
   earn(s, "Asset sales|" + x.name, v, "sold a subsidiary");
   recordMaEvent(s, {
@@ -323,12 +331,21 @@ export function sellSub(s: GameState, id: string): string {
   feed(s, "", feedMsg("You sold {{name}}", { name: x.name }), feedMsg("{{v0}} (you paid {{v1}}).", { v0: fmt$(v), v1: fmt$(x.paid) }));
   return "";
 }
-export const subValue = (s: GameState, x: Sub) => worth(s, x.rev, x.g, x.margin);
+export const subValue = (s: GameState, x: Sub) => {
+  if (isOutsourcingSub(x)) {
+    const st = outsourcingStats(s, x);
+    return worth(s, st.revenue, st.growth, st.margin);
+  }
+  return worth(s, x.rev, x.g, x.margin);
+};
 /** Monthly: each subsidiary's revenue and costs land in your books; it grows by Gibrat with momentum. */
 export function subsMonth(s: GameState) {
-  if (!s.subs?.length || !s.world) return;
+  if (!s.subs?.length) return;
+  for (const x of s.subs) if (isOutsourcingSub(x)) refreshOutsourcingSub(s, x);
+  if (!s.world) return;
   const r = drng(s);
   for (const x of s.subs) {
+    if (isOutsourcingSub(x)) continue;
     const young = s.day - x.since < 365,
       m = x.margin - (young ? 0.06 : 0);
     const rev = x.rev / 12,
@@ -368,6 +385,8 @@ export function trimPlan(s: GameState, x: Sub, n: number) {
 export function trimSub(s: GameState, id: string, n: number): string {
   const x = (s.subs ?? []).find((v) => v.id === id);
   if (!x) return "";
+  if (isOutsourcingSub(x))
+    return tr("Its staff are real people in your teams: manage them from Team instead of the acquired-company trimmer.");
   const p = trimPlan(s, x, n);
   if (!p.n) return tr("Keep at least one person.");
   if (s.cash < p.cost) return tr("Severance would cost {{v0}}. Your business has {{v1}}.", { v0: fmt$(p.cost), v1: fmt$(s.cash) });
@@ -412,6 +431,7 @@ const MIX: [RoleId, number][] = [
 export function mergeSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id);
   if (!x) return "";
+  if (isOutsourcingSub(x)) return tr("An outsourcing subsidiary already shares your people and offices; there is nothing to merge in.");
   if (x.heads > MERGE_MAX)
     return tr("{{name}} has {{heads}} people: too many to fold in at once (up to {{MERGE_MAX}}). Keep it as a subsidiary.", {
       name: x.name,

@@ -4,6 +4,7 @@ import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
+import { groupSubHeads } from "./outsourcing";
 import { marketLetRent } from "./offices";
 import { fundingAdvice, nextRound } from "./funding";
 // [M113] Quarterly executive meetings: each C-level brings proposals with measurable key results; you (the CEO) pick
@@ -524,7 +525,7 @@ export function measure(s: GameState, o: Okr): number {
     case "profit":
       return profitStreak(s);
     case "heads":
-      return s.people.length + (s.subs ?? []).reduce((a, x) => a + x.heads, 0); // the group, as the ranking counts it
+      return s.people.length + groupSubHeads(s); // the group, as the ranking counts it
     case "rpe": {
       const m = stageMetrics(s);
       return m.rev / Math.max(1, m.heads);
@@ -2581,7 +2582,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
         save: 0,
       });
   for (const x of s.subs ?? [])
-    if (x.margin < 0)
+    if (x.kind !== "outsourcing" && x.margin < 0)
       out.push({
         l: `Sell ${x.name}`,
         why: tr("It loses ≈{{v0}} a month.", { v0: fmt$(Math.round((-x.margin * x.rev) / 12)) }),

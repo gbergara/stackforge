@@ -2923,6 +2923,11 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
         />
         <span className="dim tiny">{ms.length ? tr("overhead ×{{v0}}", { v0: teamOverhead(s, ms[0].id).toFixed(2) }) : ""}</span>
       </div>
+      {t.sub && s.subs?.find((sub) => sub.id === t.sub) ? (
+        <span className="small mute">
+          {tr("Outsourcing subsidiary: {{name}}", { name: tx(s.subs.find((sub) => sub.id === t.sub)!.name) })}
+        </span>
+      ) : null}
       {!t.manual && t.alloc.length > 0 && !isBackOffice(t) && (
         <span
           className="dim tiny"
@@ -2987,7 +2992,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
           </div>
         ) : null;
       })()}
-      {!ms.length && (
+      {!ms.length && !t.sub && (
         <button className="btn sm ghost" onClick={() => dispatch({ t: "deleteTeam", id: t.id })}>
           {tr("Delete team")}
         </button>
@@ -3030,6 +3035,11 @@ function TeamList({ s }: { s: GameState }) {
                 >
                   <td style={{ whiteSpace: "nowrap" }}>
                     <b style={{ borderLeft: `4px solid ${x.color ?? "var(--line)"}`, paddingLeft: 8 }}>{tx(x.name)}</b>
+                    {x.sub && s.subs?.find((sub) => sub.id === x.sub) ? (
+                      <div className="tiny mute">
+                        {tr("Outsourcing: {{name}}", { name: tx(s.subs.find((sub) => sub.id === x.sub)!.name) })}
+                      </div>
+                    ) : null}
                   </td>
                   <td>
                     <div className="row" style={{ gap: 2, flexWrap: "nowrap" }}>

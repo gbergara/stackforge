@@ -1,3 +1,4 @@
+import { groupSubHeads } from "../../engine/outsourcing";
 import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
@@ -208,7 +209,7 @@ export function AllHands({ s }: Props) {
   const r = quarterReport(s, q),
     pi = qs.indexOf(q),
     prev = qs[pi + 1] ? quarterReport(s, qs[pi + 1]) : undefined;
-  const subHeads = (s.subs ?? []).reduce((a, x) => a + x.heads, 0);
+  const subHeads = groupSubHeads(s);
   const heads = highlights(s, r, prev),
     G = quarterGoals(s, q),
     notes = execNotes(s, r, prev);

@@ -25,6 +25,7 @@ import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
 import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisitions";
+import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub } from "./outsourcing";
 import {
   execPick,
   execMeet,
@@ -183,6 +184,9 @@ export type Action =
   | { t: "okrMark"; okr: string; step: string; v: boolean }
   | { t: "mergeSub"; id: string }
   | { t: "trimSub"; id: string; n: number }
+  | { t: "spinOut"; team: string; name: string }
+  | { t: "moveTeamToSub"; team: string; sub: string }
+  | { t: "dissolveSub"; id: string }
   | { t: "keepAcquired"; id: string }
   | { t: "buyCompany"; id: string; merge?: boolean }
   | { t: "dueDiligence"; id: string }
@@ -590,6 +594,12 @@ function run(s: GameState, a: Action): string {
       return mergeSub(s, a.id);
     case "trimSub": // [#81]
       return trimSub(s, a.id, a.n);
+    case "spinOut": // [#266]
+      return spinOutSub(s, a.team, a.name);
+    case "moveTeamToSub":
+      return moveTeamIntoSub(s, a.team, a.sub);
+    case "dissolveSub":
+      return dissolveOutsourcingSub(s, a.id);
     case "keepAcquired": {
       const p = person(s, a.id);
       if (p) p.acqKept = true;
@@ -933,6 +943,7 @@ function run(s: GameState, a: Action): string {
     case "deleteTeam": {
       const t = s.teams.find((x) => x.id === a.id);
       if (!t) return "";
+      if (t.sub) return tr("This team belongs to a subsidiary: close the subsidiary or move its people first.");
       if (t.members.length) return tr("Move everyone out first.");
       s.teams = s.teams.filter((x) => x !== t);
       // open roles for that team go to the first team, so a new hire never lands nowhere
@@ -946,8 +957,9 @@ function run(s: GameState, a: Action): string {
           return tr("{{name}} is a C-level: they lead a department from the leadership team, not from inside a team.", { name: q.name });
       }
       const was = s.teams.find((x) => x.members.includes(a.person));
-      for (const t of s.teams) t.members = t.members.filter((m) => m !== a.person);
       const t = s.teams.find((x) => x.id === a.team);
+      if (t?.sub && person(s, a.person)?.founder) return tr("You stay in the parent company.");
+      for (const tm of s.teams) tm.members = tm.members.filter((m) => m !== a.person);
       if (t) t.members.push(a.person);
       const p = person(s, a.person);
       if (p && t && t !== was) logCareer(s, p, "team", `Moved to ${t.name}${was ? ` from ${was.name}` : ""}`);
@@ -1478,6 +1490,7 @@ function run(s: GameState, a: Action): string {
       const c = s.contracts.find((x) => x.id === a.id),
         t = s.teams.find((x) => x.id === a.team);
       if (!c || !t) return "";
+      c.sub = t.sub;
       for (const x of s.teams) x.alloc = x.alloc.filter((y) => !(y.target.kind === "contract" && y.target.id === c.id));
       const me = s.people.find((p) => p.founder)!;
       if (!t.members.length && !s.teams.some((x) => x.members.includes(me.id))) t.members.push(me.id); // you, if you're on no team

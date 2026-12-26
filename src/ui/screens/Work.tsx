@@ -51,6 +51,7 @@ import { extensionP, flexKnown, flexLabel, typeFlex } from "../../engine/extensi
 import { dispatch } from "../store";
 import { ClientPolicyCard } from "../ClientPolicy";
 import { TeamPicker } from "../TeamPicker";
+import { OutsourcingSubs } from "../OutsourcingSubs";
 
 function Traits({ s, name }: { s: GameState; name: string }) {
   if (!knowsClient(s, name))
@@ -943,7 +944,7 @@ function WorkBriefing({ s, go }: { s: GameState; go: (tab: string) => void }) {
 }
 
 export function Work({ s }: Props) {
-  type WorkTab = "offers" | "active" | "clients" | "stats" | "jobs" | "cv";
+  type WorkTab = "offers" | "active" | "clients" | "stats" | "delivery" | "jobs" | "cv";
   const initial: WorkTab = s.contracts.length ? "active" : s.receivables.length ? "clients" : "offers";
   const [tab, setTab] = useDeepTab<WorkTab>("work", initial);
   const e = s.employment;
@@ -1016,6 +1017,7 @@ export function Work({ s }: Props) {
           ["offers", tr("Open offers ({{length}})", { length: s.offers.length })],
           ["clients", tr("Clients and invoices")],
           ["stats", tr("Stats")],
+          ["delivery", tr("Outsourcing")],
         ]}
         cur={tab}
         set={setTab}
@@ -1060,6 +1062,9 @@ export function Work({ s }: Props) {
                       <h3>{tx(c.title)}</h3>
                       <p className="mute small">
                         {c.client} · {fmt$(c.pay)} · {team ? teamLabel(team) : <span className="warn">{tr("no team on it")}</span>}
+                        {c.sub && s.subs?.find((x) => x.id === c.sub)
+                          ? ` · ${tr("subsidiary {{name}}", { name: tx(s.subs!.find((x) => x.id === c.sub)!.name) })}`
+                          : ""}
                       </p>
                     </div>
                     <div className="stack" style={{ gap: 4, alignItems: "flex-end" }}>
@@ -1158,6 +1163,7 @@ export function Work({ s }: Props) {
           </div>
         ))}
       {tab === "stats" && <ClientStats s={s} />}
+      {tab === "delivery" && <OutsourcingSubs s={s} />}
       {tab === "clients" && (
         <div className="stack" style={{ gap: 14 }}>
           {/* the same invoices and chase steps as Finance → Invoices (remind, formal demand, court, agency): first and

@@ -36,7 +36,9 @@ export function TeamPicker({
     opts.push({
       value: t.id,
       label: teamLabel(t),
-      hint: tr("{{n}} people", { n: t.members.length }),
+      hint: t.sub
+        ? tr("{{n}} people · {{sub}} subsidiary", { n: t.members.length, sub: s.subs?.find((x) => x.id === t.sub)?.name ?? "?" })
+        : tr("{{n}} people", { n: t.members.length }),
       group: cur ? tr("Current team") : tr("Other teams"),
       color: t.color,
     });

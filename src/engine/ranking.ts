@@ -15,6 +15,7 @@ import { numLoc } from "./core";
 // Stages: the EU SME definition (96/280/EC, then 2003/361/EC from 2005) and the OECD-Eurostat
 // high-growth enterprise (>20% annualised over three years, 10+ employees at the start).
 import type { GameState } from "./types";
+import { groupSubHeads } from "./outsourcing";
 import { CATS, type CategoryId } from "./data/categories";
 import { citiesIn, cityById } from "./data/offices";
 import { MEGAS, megaTrend, type Mega } from "./data/megacorps";
@@ -405,7 +406,7 @@ export function ranking(s: GameState): RankRow[] {
       city: s.hq ? (cityById(s.offices.find((o) => o.id === s.hq)?.city ?? "")?.l ?? "") : "",
       founded: s.company.founded ?? y,
       rev: ttm,
-      heads: s.people.length + subs.reduce((a, x) => a + x.heads, 0),
+      heads: s.people.length + groupSubHeads(s),
       products: s.products.filter((p) => p.stage !== "dev").length + subs.reduce((a, x) => a + x.products, 0),
       users: Math.round(s.products.reduce((a, p) => a + p.users, 0)),
       value: valueOf(s, ttm, growth),

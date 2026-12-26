@@ -1,0 +1,188 @@
+// [#266] Outsourcing arms: real teams and people delivering Client work through their own subsidiary company.
+import { useState } from "react";
+import { fmt$, shortDate, type GameState } from "../engine";
+import type { Sub } from "../engine/acquisitions";
+import { outsourcingStats, outsourcingSubs, spinOutPlan } from "../engine/outsourcing";
+import { tr, tx } from "../i18n";
+import { Flag } from "./face";
+import { Pill, openDeep } from "./kit";
+import { dispatch } from "./store";
+import { TeamPicker } from "./TeamPicker";
+import { cityById } from "../engine/data/offices";
+
+function SubCard({ s, x }: { s: GameState; x: Sub }) {
+  const st = outsourcingStats(s, x);
+  const parentTeams = s.teams.filter((t) => !t.sub),
+    moveOptions = parentTeams.filter((t) => spinOutPlan(s, t.id).ok);
+  const [moveTeam, setMoveTeam] = useState(moveOptions[0]?.id ?? "");
+  const [armed, setArmed] = useState(false);
+  return (
+    <section className="card stack" style={{ gap: 8 }} data-outsourcing-sub={x.id}>
+      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+        <div>
+          <b>
+            {x.cc && <Flag cc={x.cc} />} {tx(x.name)}
+          </b>{" "}
+          <Pill>{tr("Outsourcing")}</Pill>
+          <div className="tiny mute">
+            {tr("{{what}} · since {{when}} · {{teams}} teams · {{heads}} people", {
+              what: tx(x.what ?? ""),
+              when: shortDate(s, x.since),
+              teams: st.teams.length,
+              heads: st.heads,
+            })}
+          </div>
+        </div>
+        <div className="row" style={{ gap: 4 }}>
+          <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "teams" })}>
+            {tr("Manage teams")}
+          </button>
+          <button
+            type="button"
+            className={"btn sm " + (armed ? "danger" : "ghost")}
+            onBlur={() => setArmed(false)}
+            onClick={() => {
+              if (armed) {
+                dispatch({ t: "dissolveSub", id: x.id });
+                setArmed(false);
+              } else setArmed(true);
+            }}
+          >
+            {armed ? tr("Sure? Close it") : tr("Close subsidiary")}
+          </button>
+        </div>
+      </div>
+      <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>
+        <span>
+          {tr("Revenue (12m)")}: <b className="num">{fmt$(Math.round(st.revenue))}</b>
+        </span>
+        <span>
+          {tr("Payroll/mo")}: <b className="num">{fmt$(Math.round(st.monthlyPayroll))}</b>
+        </span>
+        <span>
+          {tr("Office share/mo")}: <b className="num">{fmt$(Math.round(st.monthlyOffice))}</b>
+        </span>
+        <span>
+          {tr("Profit/mo")}: <b className={"num " + (st.monthlyProfit >= 0 ? "good" : "bad")}>{fmt$(Math.round(st.monthlyProfit))}</b>
+        </span>
+        <span>
+          {tr("Margin")}: {st.revenue > 0 ? `${st.margin < 0 ? "−" : ""}${Math.abs(Math.round(st.margin * 100))}%` : "—"}
+        </span>
+        <span>
+          {tr("Active contracts")}: <b className="num">{st.contracts}</b>
+        </span>
+        <span>
+          {tr("Pipeline")}: <b className="num">{fmt$(Math.round(st.pipeline))}</b>
+        </span>
+        <span>
+          {tr("Owed")}: <b className="num">{fmt$(Math.round(st.owed))}</b>
+        </span>
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {st.teams.map((t) => (
+          <span key={t.id} className="pill">
+            {tx(t.name)} · {tr("{{n}} people", { n: t.members.length })}
+          </span>
+        ))}
+        {!st.teams.length && <span className="warn small">{tr("No teams assigned. Add one below.")}</span>}
+      </div>
+      {moveOptions.length ? (
+        <div className="row small" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span className="mute">{tr("Move a parent team in")}</span>
+          <TeamPicker
+            s={s}
+            teams={moveOptions}
+            value={moveOptions.some((t) => t.id === moveTeam) ? moveTeam : moveOptions[0].id}
+            onChange={setMoveTeam}
+            label={tr("Team")}
+            style={{ width: 220 }}
+          />
+          <button
+            type="button"
+            className="btn sm"
+            disabled={!moveTeam}
+            onClick={() => dispatch({ t: "moveTeamToSub", team: moveTeam, sub: x.id })}
+          >
+            {tr("Add team")}
+          </button>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+export function OutsourcingSubs({ s }: { s: GameState }) {
+  const subs = outsourcingSubs(s);
+  const eligible = s.teams.filter((t) => spinOutPlan(s, t.id).ok);
+  const [teamId, setTeamId] = useState(() => eligible[0]?.id ?? "");
+  const [name, setName] = useState("");
+  const selected = eligible.find((t) => t.id === teamId) ?? eligible[0];
+  const plan = selected ? spinOutPlan(s, selected.id) : null;
+  const cost = plan?.ok ? plan.cost : 0;
+  if (!s.company)
+    return <div className="card mute small">{tr("Register a company first to create an outsourcing subsidiary for Client work.")}</div>;
+  return (
+    <div className="stack" style={{ gap: 10 }}>
+      {subs.map((x) => (
+        <SubCard key={x.id} s={s} x={x} />
+      ))}
+      <section className="card stack" style={{ gap: 8 }}>
+        <div>
+          <h3 style={{ margin: 0 }}>{tr("Spin out a client team")}</h3>
+          <span className="small mute">
+            {tr(
+              "Move a real team and its people into a wholly owned outsourcing subsidiary. The team keeps its people, tenure and contracts; the subsidiary gets its own P&L from the client work it delivers.",
+            )}
+          </span>
+        </div>
+        {selected && plan?.ok ? (
+          <>
+            <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+              <TeamPicker
+                s={s}
+                teams={eligible}
+                value={selected.id}
+                onChange={setTeamId}
+                label={tr("Team to spin out")}
+                style={{ width: 240 }}
+              />
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={`${selected.name} Delivery`}
+                aria-label={tr("Subsidiary name")}
+                style={{ width: 200 }}
+              />
+              <button
+                type="button"
+                className="btn primary"
+                disabled={s.cash < cost}
+                title={tr("Legal set-up for the subsidiary in {{cc}}: {{cost}}", { cc: plan.cc, cost: fmt$(cost) })}
+                onClick={() => {
+                  dispatch({ t: "spinOut", team: selected.id, name: name.trim() || `${selected.name} Delivery` });
+                  setName("");
+                }}
+              >
+                {tr("Spin out · {{cost}} set-up", { cost: fmt$(cost) })}
+              </button>
+            </div>
+            <span className="tiny mute">
+              {tr("{{heads}} people · based in {{city}}. The team's current client work moves with it.", {
+                heads: plan.members.length,
+                city: tx(cityById(plan.city).l),
+              })}
+              {s.cash < cost ? ` · ${tr("Not enough cash ({{v0}}).", { v0: fmt$(s.cash) })}` : ""}
+            </span>
+          </>
+        ) : (
+          <p className="small mute">
+            {tr(
+              "No team can be spun out right now. A team needs at least one person, no founder or C-level, and no product work; move its product work elsewhere first.",
+            )}
+          </p>
+        )}
+      </section>
+    </div>
+  );
+}

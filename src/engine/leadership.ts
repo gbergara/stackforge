@@ -547,6 +547,7 @@ export function createTeamFor(s: GameState, name: string, people0: string[], fro
     color: COLORS[s.teams.length % COLORS.length],
     members: [],
     alloc: src ? src.alloc.filter((a) => a.target.kind === "product").map((a) => ({ ...a })) : [],
+    sub: src?.sub,
   };
   // [#148] only the product work is copied: rescale it so the split still adds up to 100%
   const tot = t.alloc.reduce((a, x) => a + x.share, 0);

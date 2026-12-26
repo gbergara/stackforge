@@ -2335,6 +2335,26 @@ export const DOCS: Doc[] = [
       `${(s.world?.deals ?? []).length} for sale · you own ${(s.subs ?? []).length}${s.subs?.length ? ` (${fmtRev(s.subs.reduce((a, x) => a + x.rev, 0))} a year)` : ""}`,
   },
   {
+    id: "outsourcing",
+    grp: "Company",
+    name: "Outsourcing subsidiaries",
+    drives: "Company → Subsidiaries and Client work → Outsourcing: spin-out cost, standalone P&L, trailing revenue and margin",
+    f: "spin-out set-up = entity set-up cost for the country (same model as any local subsidiary)\nthe team's people, tenure and contracts stay; contracts delivered by a subsidiary team are attributed to it\nrevenue = client deposits and invoices actually paid in the last 365 days\ncost/month = Σ salary × (1 + employer social security) + office share\noffice share = office monthly cost × subsidiary desks ÷ total occupied desks\nprofit/month = revenue ÷ 12 − cost/month; margin = profit ÷ revenue; growth = last 12 months ÷ previous 12 months − 1",
+    p: [
+      ["cost allocation", "activity-based costing by occupied desk (Cooper & Kaplan 1988)"],
+      ["spin-out set-up", "entitySetupCost(country) already used for local entities"],
+    ],
+    ref: "Cooper, R. & Kaplan, R. S. (1988). Measure Costs Right: Make the Right Decisions. Harvard Business Review 66(5), 96–103. Payroll and employer social security use the existing cited country model.",
+    links: [
+      ["Activity-based costing", "https://en.wikipedia.org/wiki/Activity-based_costing"],
+      ["Transfer pricing (OECD)", "https://www.oecd.org/tax/transfer-pricing/"],
+    ],
+    live: (s) => {
+      const out = (s.subs ?? []).filter((x) => x.kind === "outsourcing");
+      return out.length ? out.map((x) => `${x.name}: ${fmtRev(x.rev)} / 12m`).join(" · ") : tr("no outsourcing subsidiaries yet");
+    },
+  },
+  {
     id: "industry",
     grp: "Products",
     get name() {

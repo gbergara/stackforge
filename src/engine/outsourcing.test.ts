@@ -1,0 +1,214 @@
+// [#266] Outsourcing subsidiaries staffed by real teams, people, client contracts and their own management P&L.
+import { describe, expect, it } from "vitest";
+import { newGame, type GameState, type Offer, type Person } from "./index";
+import { makePerson } from "./hiring";
+import { registerNow } from "./incorporation";
+import { act } from "./actions";
+import { contractsTick, receivablesTick } from "./contracts";
+import { employerSS } from "./ledger";
+import { desksUsed, officeMonthly } from "./offices";
+import { entitySetupCost } from "./employment";
+import { groupSubHeads, isOutsourcingSub, outsourcingStats, outsourcingSubs, spinOutPlan, subHeads } from "./outsourcing";
+import { mergeSub, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
+import { subsidiaryReview } from "./subsidiaryReview";
+import { ranking } from "./ranking";
+
+function setup(seed = 266) {
+  const s = newGame(seed, "mad", "OutCo", 2012);
+  s.savings += 3000;
+  registerNow(s, "OutCo", "llc");
+  s.cash = 500_000;
+  const founder = s.people.find((p) => p.founder)!;
+  s.offices = [
+    {
+      id: "of0",
+      city: "mad",
+      kind: "office",
+      name: "HQ",
+      m2: 200,
+      desks: 20,
+      cond: 70,
+      own: false,
+      rent: 2000,
+      value: 0,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    },
+  ];
+  s.hq = "of0";
+  founder.office = "of0";
+  return s;
+}
+function hire(s: GameState, name: string, role: Person["role"] = "backend", salary = 3000) {
+  const p = makePerson(
+    s,
+    { name, cc: "ES", sk: [80, 70, 60, 50], techs: ["PHP", "MySQL", "HTML/CSS", "JavaScript", "Linux"], trait: "Calm" },
+    role,
+    salary,
+  );
+  Object.assign(p, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite", morale: 70 });
+  s.people.push(p);
+  return p;
+}
+function team(s: GameState, id: string, name: string, members: Person[]) {
+  s.teams.push({ id, name, color: "#888", members: members.map((p) => p.id), alloc: [] });
+}
+function offer(pay = 10_000, dep = 0.5): Offer {
+  return {
+    id: "test-offer",
+    key: "k1",
+    client: "Acme",
+    ctype: "startup",
+    big: false,
+    kind: "project",
+    title: "Client portal",
+    desc: "",
+    d: 10,
+    need: 0,
+    tech: null,
+    mix: { Backend: 1 },
+    pay,
+    res: pay,
+    patience: 1,
+    exp: 99999,
+    dl: 10,
+    dep,
+    net: 0,
+    rep: 0,
+    arr: 0,
+    replies: [],
+    neg: {},
+  };
+}
+
+describe("[#266] outsourcing subsidiary", () => {
+  it("spins out a real client team into a subsidiary and moves its active contract", () => {
+    const s = setup();
+    const [a, b] = [hire(s, "Ana Dev"), hire(s, "Boss Dev")];
+    team(s, "t1", "Client Squad", [a, b]);
+    s.offers.push(offer());
+    expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
+    const cost = entitySetupCost("ES", s),
+      cash = s.cash;
+    const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
+    expect(msg).toContain("DeliveryCo");
+    const x = outsourcingSubs(s)[0]!;
+    expect(isOutsourcingSub(x)).toBe(true);
+    expect(x).toMatchObject({ name: "DeliveryCo", cc: "ES", city: "mad", kind: "outsourcing" });
+    expect(s.teams.find((t) => t.id === "t1")!.sub).toBe(x.id);
+    expect(s.contracts[0]!.sub).toBe(x.id);
+    expect(cash - s.cash).toBe(cost);
+    expect(s.ledger.some((t) => t.cat === "Admin|Entity set-up" && t.note?.includes("DeliveryCo"))).toBe(true);
+  });
+
+  it("rejects founder/C-level, product work, empty teams and bad setup", () => {
+    const s = setup();
+    const founder = s.people.find((p) => p.founder)!;
+    expect(spinOutPlan(s, "t0")).toMatchObject({ ok: false });
+    const [a] = [hire(s, "Ana Dev")];
+    team(s, "empty", "Empty", []);
+    expect(spinOutPlan(s, "empty")).toMatchObject({ ok: false });
+    team(s, "prod", "Product", [a]);
+    s.teams.find((t) => t.id === "prod")!.alloc = [{ target: { kind: "product", id: "p1" }, share: 1 }];
+    expect(spinOutPlan(s, "prod")).toMatchObject({ ok: false });
+    team(s, "t1", "Client Squad", [a]);
+    const plan = spinOutPlan(s, "t1");
+    expect(plan).toMatchObject({ ok: true, cc: "ES", city: "mad" });
+    s.cash = 0;
+    expect(act(s, { t: "spinOut", team: "t1", name: "NoCash" })).toContain("costs");
+    s.cash = 500_000;
+    expect(act(s, { t: "spinOut", team: "t1", name: "OutCo" })).toContain("already a company");
+    expect(act(s, { t: "spinOut", team: "t1", name: "OkCo" })).toContain("OkCo");
+    expect(spinOutPlan(s, "t1")).toMatchObject({ ok: false });
+    expect(founder.founder).toBe(true);
+  });
+
+  it("routes client deposits and invoices to the subsidiary's standalone P&L", () => {
+    const s = setup();
+    const [a, b] = [hire(s, "Ana Dev", "backend", 3000), hire(s, "Boss Dev", "frontend", 4000)];
+    team(s, "t1", "Client Squad", [a, b]);
+    const cost = entitySetupCost("ES", s),
+      cash = s.cash;
+    act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
+    const x = outsourcingSubs(s)[0]!;
+    s.cash = cash - cost + 50_000; // keep the setup fee checked above; test P&L independently
+    s.offers.push(offer(10_000, 0.5));
+    expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
+    const c = s.contracts.find((c) => c.sub === x.id)!;
+    expect(c.paidDep).toBe(5000);
+    let st = outsourcingStats(s, x);
+    expect(st.revenue).toBe(5000);
+    expect(x.earnedRev).toBe(5000);
+    expect(st.heads).toBe(2);
+    expect(st.monthlyPayroll).toBeCloseTo(3000 * (1 + employerSS(s, a)) + 4000 * (1 + employerSS(s, b)), 2);
+    // the founder shares the HQ office, so the subsidiary is allocated the desks its people occupy
+    const founder = s.people.find((p) => p.founder)!;
+    founder.office = "of0";
+    const used = desksUsed(s, s.offices[0]!);
+    st = outsourcingStats(s, x);
+    expect(st.monthlyOffice).toBeCloseTo((officeMonthly(s, s.offices[0]!) * 2) / used, 5);
+
+    // Finish the work: the unpaid invoice belongs to the subsidiary too.
+    for (const t of c.tasks) t.done = t.total;
+    contractsTick(s);
+    const inv = s.receivables.find((r) => r.sub === x.id)!;
+    expect(inv.amt).toBe(5000);
+    inv.pays = s.day;
+    inv.bad = false;
+    receivablesTick(s);
+    expect(s.receivables.some((r) => r.id === inv.id)).toBe(false);
+    expect(x.earnedRev).toBe(10_000);
+    st = outsourcingStats(s, x);
+    expect(st.revenue).toBe(10_000);
+    expect(st.monthlyProfit).toBeCloseTo(10_000 / 12 - st.monthlyCost, 5);
+    expect(st.margin).toBeCloseTo(Math.max(-0.5, (10_000 - st.monthlyCost * 12) / 10_000), 5);
+    expect(st.contracts).toBe(0);
+    expect(subsidiaryReview({ ...s, subs: [x] } as GameState)).toBeNull();
+  });
+
+  it("moves teams in, closes the subsidiary, and protects against passive-sub actions", () => {
+    const s = setup();
+    const [a, b, c] = [hire(s, "Ana Dev"), hire(s, "Boss Dev"), hire(s, "Cid Dev")];
+    team(s, "t1", "Squad One", [a, b]);
+    team(s, "t2", "Squad Two", [c]);
+    act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
+    const x = outsourcingSubs(s)[0]!;
+    expect(subHeads(s, x)).toBe(2);
+
+    // An outsourcing arm cannot be merged, trimmed, or sold like an abstract acquired business.
+    const cfo = hire(s, "Cfo Person", "accountant");
+    Object.assign(cfo, { track: "mgr", level: 7, lead: 90 });
+    s.subs!.push({
+      ...x,
+      id: "acq",
+      name: "Acquired",
+      kind: undefined,
+      heads: 10,
+      rev: 1_000_000,
+      margin: 0.2,
+      g: 0.05,
+      since: s.day - 500,
+      paid: 1,
+    } as Sub);
+    expect(mergeSub(s, x.id)).toContain("nothing to merge");
+    expect(trimSub(s, x.id, 1)).toContain("real people");
+    expect(sellSub(s, x.id)).toContain("own teams");
+    expect(s.subs!.some((v) => v.id === x.id)).toBe(true);
+    expect(subsidiaryReview(s)?.items.map((i) => i.sub.id)).toEqual(["acq"]);
+    expect(subValue(s, x)).toBe(0);
+
+    const headsBefore = s.people.length + groupSubHeads(s);
+    expect(ranking(s).find((r) => r.id === "me")!.heads).toBe(headsBefore);
+    expect(groupSubHeads(s)).toBe(10); // only the acquired subsidiary adds extra group heads
+
+    expect(act(s, { t: "moveTeamToSub", team: "t2", sub: x.id })).toContain("Squad Two");
+    expect(s.teams.find((t) => t.id === "t2")!.sub).toBe(x.id);
+    expect(subHeads(s, x)).toBe(3);
+    expect(act(s, { t: "moveMember", person: s.people.find((p) => p.founder)!.id, team: "t2" })).not.toBe("");
+    expect(act(s, { t: "dissolveSub", id: x.id })).toContain("DeliveryCo");
+    expect(outsourcingSubs(s)).toHaveLength(0);
+    expect(s.teams.find((t) => t.id === "t1")!.sub).toBeUndefined();
+    expect(s.teams.find((t) => t.id === "t2")!.sub).toBeUndefined();
+  });
+});

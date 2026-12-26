@@ -56,7 +56,7 @@ export function subsidiaryReview(s: GameState): SubsidiaryReview | null {
   if (!s.company) return null;
   const adv = financeAdvisor(s);
   if (!adv) return null;
-  const subs = s.subs ?? [];
+  const subs = (s.subs ?? []).filter((x) => x.kind !== "outsourcing");
   if (!subs.length) return null;
   const legal = seatHolder(s, "legal").who,
     coo = s.people.find((p) => p.role === "coo" && !p.notice) ?? null;

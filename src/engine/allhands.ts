@@ -4,6 +4,7 @@ import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
+import { groupSubHeads } from "./outsourcing";
 import type { GameState, Person } from "./types";
 import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
 import { atRisk, legalCov } from "./employment";
@@ -548,7 +549,7 @@ export interface GoalLine {
 /** [M120] Headcount goals count the group, as the world ranking does: say so, so it doesn't clash with "Employees". */
 export function groupNote(s: GameState): string {
   const emp = s.people.filter((p) => !p.founder).length,
-    sub = (s.subs ?? []).reduce((a, x) => a + x.heads, 0);
+    sub = groupSubHeads(s);
   return tr("Counts the whole group, as the world ranking does: {{emp}} employees + you{{v1}}.", {
     emp,
     v1: sub ? tr(" + {{sub}} at companies you acquired", { sub }) : "",

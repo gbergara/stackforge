@@ -255,6 +255,8 @@ export interface Team {
   scope?: "all" | "chosen";
   /** by workload: share of time always kept for products, however many client deadlines there are (0–0.7) */
   keep?: number;
+  /** [#266] outsourcing subsidiary that owns this team and the people in it */
+  sub?: string;
 }
 export type Duty = "build" | "product" | "support" | "growth" | "ops" | "sre" | "security" | "clients" | "finance" | "people" | "legal";
 
@@ -479,6 +481,8 @@ export interface Contract {
   cl?: Clauses /** [M109] the deadline as agreed, in working days (dl = the calendar days it spans) */;
   wdl?: number /** taken by the sales autopilot [M105] */;
   auto?: boolean;
+  /** [#266] outsourcing subsidiary delivering the contract (unset = parent company) */
+  sub?: string;
 }
 export interface Client {
   /** [#116] where the client is: your country and city when you first worked for them */
@@ -549,6 +553,8 @@ export interface Receivable {
   resolve?: number;
   win?: boolean;
   extra?: number;
+  /** [#266] outsourcing subsidiary that earned this invoice */
+  sub?: string;
 }
 export interface Clauses {
   late?: boolean;
@@ -940,6 +946,8 @@ export interface GameState {
     pd?: number;
     auto?: boolean;
     tech?: string;
+    /** [#266] outsourcing subsidiary that delivered it */
+    sub?: string;
   }[];
   prospectUntil: number;
   referral: boolean;

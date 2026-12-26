@@ -1,0 +1,70 @@
+// [#266] Engine → action → state → UI for real outsourcing subsidiaries.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { act, newGame } from "../engine";
+import { makePerson } from "../engine/hiring";
+import { registerNow } from "../engine/incorporation";
+import { earn } from "../engine/ledger";
+import { outsourcingSubs } from "../engine/outsourcing";
+import { OutsourcingSubs } from "./OutsourcingSubs";
+import { Subsidiaries } from "./screens/Acquire";
+import { TeamCard } from "./screens/Team";
+
+function setup() {
+  const s = newGame(266, "mad", "OutCo", 2012);
+  s.savings += 2000;
+  registerNow(s, "OutCo", "llc");
+  s.cash = 500_000;
+  s.offers = [];
+  s.offices = [
+    {
+      id: "of0",
+      city: "mad",
+      kind: "office",
+      name: "HQ",
+      m2: 100,
+      desks: 10,
+      cond: 70,
+      own: false,
+      rent: 1000,
+      value: 0,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    },
+  ];
+  s.hq = "of0";
+  s.people.find((p) => p.founder)!.office = "of0";
+  const p = makePerson(s, { name: "Ada Dev", cc: "ES", sk: [80, 60, 50, 40], techs: ["PHP", "MySQL"], trait: "Calm" }, "backend", 3000);
+  Object.assign(p, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite" });
+  s.people.push(p);
+  s.teams.push({ id: "t1", name: "Client Squad", color: "#888", members: [p.id], alloc: [] });
+  return s;
+}
+
+describe("[#266] outsourcing UI", () => {
+  it("shows the spin-out form, then the real team's subsidiary P&L and team badges", () => {
+    const s = setup();
+    let html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
+    expect(html).toContain("Spin out a client team");
+    expect(html).toContain("Spin out ·");
+
+    const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
+    expect(msg).toContain("DeliveryCo");
+    const x = outsourcingSubs(s)[0]!;
+    earn(s, "Client work|Invoices", 24_000, "client invoice", x.id);
+    html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
+    expect(html).toContain("DeliveryCo");
+    expect(html).toContain("Revenue (12m)");
+    expect(html).toContain("€24,000");
+    expect(html).toContain("Client Squad");
+
+    html = renderToStaticMarkup(createElement(TeamCard, { s, t: s.teams.find((t) => t.id === "t1")! }));
+    expect(html).toContain("Outsourcing subsidiary: DeliveryCo");
+
+    html = renderToStaticMarkup(createElement(Subsidiaries, { s }));
+    expect(html).toContain("DeliveryCo");
+    expect(html).toContain("Close subsidiary");
+  });
+});

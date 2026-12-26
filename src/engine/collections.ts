@@ -169,6 +169,7 @@ export function collectionsTick(s: GameState) {
         "Client work|Invoices",
         total,
         `${inv.note || inv.title} · recovered${st === "court" ? " through the court" : st === "agency" ? " by the agency" : " after a burofax"}`,
+        inv.sub,
       );
       if (st === "agency") spend(s, "Legal & admin|Collections", Math.round(total * AGENCY_FEE), `Agency fee (${AGENCY_FEE * 100}%)`);
       logCollection(s, inv, st, {
@@ -275,7 +276,7 @@ export function askClause(s: GameState, offerId: string, kind: "late" | "keep" |
     const p = owes.some((i) => i.bad) ? 0.4 : 0.75;
     if (!r.chance(p)) return say("“We'll sort that out, but separately.”");
     for (const inv of owes) {
-      earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`);
+      earn(s, "Client work|Invoices", inv.amt, `${inv.note || inv.title} · paid before the new job`, inv.sub);
       if (s.clients[inv.client]) s.clients[inv.client].paid += inv.amt; // [#178]
     }
     s.receivables = s.receivables.filter((i) => !owes.includes(i));

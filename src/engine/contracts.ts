@@ -400,13 +400,14 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
     net: o.net,
     rep: o.rep,
     cl: o.cl,
+    sub: t.sub,
   };
   s.contracts.push(c);
   s.offers = s.offers.filter((x) => x !== o);
   if (o.kind === "gig") s.referral = false;
   if (c.dep) {
     c.paidDep = Math.round(pay * c.dep);
-    earn(s, "Client work|Deposits", c.paidDep, `Deposit (${Math.round(c.dep * 100)}%): ${c.title}`);
+    earn(s, "Client work|Deposits", c.paidDep, `Deposit (${Math.round(c.dep * 100)}%): ${c.title}`, c.sub);
   }
   // the team splits its time: the contract gets `share`, existing work keeps the rest
   t.alloc = t.alloc.filter((a) => targetValid(s, a.target));
@@ -475,6 +476,7 @@ export function contractsTick(s: GameState) {
         bad: r.chance(badP),
         cl: c.cl,
         note: `${c.title}${late ? ` · ${Math.round(penPct * 100)}% late penalty` : ""}`,
+        sub: c.sub,
       });
     // [M78] good work moves reputation toward a ceiling set by the size of the work (partial adjustment):
     // small gigs alone make you known locally (≈35), projects regionally (≈65), big-client work nationally (≈85)
@@ -512,6 +514,7 @@ export function contractsTick(s: GameState) {
       pd: Math.round(c.tasks.reduce((a, t) => a + t.total, 0)),
       auto: c.auto,
       tech: c.tech ?? undefined,
+      sub: c.sub,
     });
     if (s.gigHist.length > 600) s.gigHist.shift();
     // a gig can teach the people who did it the technology
@@ -569,6 +572,7 @@ export function contractsTick(s: GameState) {
           pays: s.day + 45,
           bad: false,
           note: tr("{{title}} · cancelled, partial payment", { title: c.title }),
+          sub: c.sub,
         });
       const cl = s.clients[c.client];
       if (cl) {
@@ -624,6 +628,7 @@ export function receivablesTick(s: GameState) {
         "Client work|Invoices",
         inv.amt,
         s.day > inv.due ? tr("{{note}} · paid {{days}} days late", { note: inv.note, days: s.day - inv.due }) : inv.note,
+        inv.sub,
       );
       if (c) c.paid += inv.amt; // [#178] cash received
       if (s.day > inv.due && c) c.latePay++;

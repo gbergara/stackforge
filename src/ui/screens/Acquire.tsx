@@ -12,6 +12,8 @@ import { CardModal, Pill, openDeep } from "../kit";
 import { DealProductDetail, DealProductsList } from "../DealProducts";
 import { dealItems } from "../../engine/dealProducts";
 import { Flag } from "../face";
+import { OutsourcingSubs } from "../OutsourcingSubs";
+import { isOutsourcingSub } from "../../engine/outsourcing";
 import { FootprintReview } from "../FootprintReview";
 import { SubsidiaryReviewCard } from "../SubsidiaryReview";
 
@@ -305,13 +307,14 @@ function TrimSub({ s, x }: { s: GameState; x: Sub }) {
   );
 }
 export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
-  const subs = s.subs ?? [];
+  const subs = (s.subs ?? []).filter((x) => !isOutsourcingSub(x));
   const total = subs.reduce((a, x) => a + x.rev, 0),
     profit = subs.reduce((a, x) => a + x.rev * (x.margin - (s.day - x.since < 365 ? 0.06 : 0)), 0);
   return (
     <div className="stack" style={{ gap: 10 }}>
       {buy && <FootprintReview s={s} />}
       <SubsidiaryReviewCard s={s} />
+      <OutsourcingSubs s={s} />
       <AcquiredStaff s={s} />
       {buy && (
         <div className="card row between">
