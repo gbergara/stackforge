@@ -470,12 +470,11 @@ export function OrgChart({ s }: { s: GameState }) {
           </span>
         </span>
       </div>
-      <div className="stack" style={{ gap: 10 }} role="list" aria-label={tr("Org chart")}>
+      <div className="stack" style={{ gap: 10 }}>
         {hiredCeo ? (
           <div className="stack" style={{ gap: 0, alignItems: "center" }}>
             <div
               className="gitem"
-              role="listitem"
               data-org-company=""
               style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
             >
@@ -493,7 +492,6 @@ export function OrgChart({ s }: { s: GameState }) {
             <span style={{ height: 12, borderLeft: "2px solid var(--line)" }} />
             <div
               className="gitem"
-              role="listitem"
               data-org-apex=""
               style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 340px)" }}
             >
@@ -509,7 +507,6 @@ export function OrgChart({ s }: { s: GameState }) {
         ) : (
           <div
             className="gitem"
-            role="listitem"
             data-org-apex=""
             style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
           >
@@ -526,7 +523,7 @@ export function OrgChart({ s }: { s: GameState }) {
           </div>
         )}
         {ceoOrgs.length > 0 && (
-          <div className="stack" role="listitem" data-org-ceo-orgs="" style={{ gap: 5 }}>
+          <div className="stack" data-org-ceo-orgs="" style={{ gap: 5 }}>
             <span className="tiny mute">{tr("Reports to the CEO")}</span>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, alignItems: "start" }}>
               {ceoOrgs.map(orgCard)}
