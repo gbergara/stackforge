@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.115.0](https://github.com/gbergara/stackforge/compare/v0.114.12...v0.115.0) (2026-12-26)
+
+### ✨ Features
+
+* **team:** compact collapsible job board with detail modal (fixes [#324](https://github.com/gbergara/stackforge/issues/324)) ([87ab4f4](https://github.com/gbergara/stackforge/commit/87ab4f4f1939d353f62a54f7f3a9f1264cd67063))
+
 ## [0.114.12](https://github.com/gbergara/stackforge/compare/v0.114.11...v0.114.12) (2026-12-26)
 
 ### ⚡ Performance
