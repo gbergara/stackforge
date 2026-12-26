@@ -28,6 +28,15 @@ export interface Bucket {
 
 export type WorkforceDimension = "role" | "team" | "office";
 
+/** Contiguous copies of the prototype columns for the optional Rust/WASM challenger and cross-checks. */
+export interface WorkforceColumns {
+  active: Uint8Array;
+  salary: Float64Array;
+  role: Uint32Array;
+  team: Uint32Array;
+  office: Uint32Array;
+}
+
 export interface WorkforceTotals {
   count: number;
   salary: number;
@@ -315,6 +324,29 @@ export class Workforce {
         c.active.byteLength +
         c.skills.byteLength;
     return bytes;
+  }
+
+  /** Copy the hot columns into contiguous arrays (used by the Rust/WASM challenger and differential checks). */
+  columns(): WorkforceColumns {
+    const n = this.rows,
+      out: WorkforceColumns = {
+        active: new Uint8Array(n),
+        salary: new Float64Array(n),
+        role: new Uint32Array(n),
+        team: new Uint32Array(n),
+        office: new Uint32Array(n),
+      };
+    for (let ci = 0; ci < this.chunks.length; ci++) {
+      const c = this.chunks[ci],
+        base = ci * this.chunkSize,
+        len = Math.min(this.chunkSize, n - base);
+      out.active.set(c.active.subarray(0, len), base);
+      out.salary.set(c.salary.subarray(0, len), base);
+      out.role.set(c.role.subarray(0, len), base);
+      out.team.set(c.team.subarray(0, len), base);
+      out.office.set(c.office.subarray(0, len), base);
+    }
+    return out;
   }
 
   private locate(id: number): { chunk: Chunk; off: number } | undefined {

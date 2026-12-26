@@ -5,8 +5,11 @@ export interface FeatureFlags {
   cfoRelocationAdvice: boolean;
   /** [#279] CFO/Finance footprint and integration review card, mail and actions */
   cfoFootprintReview: boolean;
+  /** [#321] experimental Rust/WASM workforce scan; off in normal play, enabled only by the benchmark/challenger */
+  rustWorkforce: boolean;
 }
 export const FEATURES: FeatureFlags = {
   cfoRelocationAdvice: false,
   cfoFootprintReview: false,
+  rustWorkforce: false,
 };

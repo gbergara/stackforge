@@ -1,6 +1,10 @@
 // [#321] Columnar workforce foundation: stable IDs, chunk boundaries, incremental totals and exact reconciliation.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { FEATURES } from "./features";
 import { CodeDictionary, WORKFORCE_SKILLS, Workforce, workforceTotals } from "./workforce";
+import { instantiateRustWorkforce } from "./workforceRust";
 
 describe("[#321] columnar workforce", () => {
   it("dictionary-encodes repeated values and allocates typed chunks", () => {
@@ -135,5 +139,31 @@ describe("[#321] columnar workforce", () => {
     expect(() => w.add({ role: 1, team: 100_000, office: 3, salary: 1 })).not.toThrow();
     expect(() => w.add({ role: 1, team: 2, office: 3, salary: 1, status: 256 })).toThrow(/Status/);
     expect(() => new Workforce(0)).toThrow(/chunk/);
+  });
+
+  it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
+    expect(FEATURES.rustWorkforce).toBe(false);
+    const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));
+    const kernel = await instantiateRustWorkforce(bytes as unknown as BufferSource);
+    const w = new Workforce(7),
+      groups = 17;
+    for (let i = 0; i < 500; i++) w.add({ role: i % 5, team: i % groups, office: i % 3, salary: 1500 + (i % 4000) });
+    for (let i = 0; i < 500; i += 13) w.remove(i);
+    const cols = w.columns(),
+      expectedSalary = w.scanSalary(),
+      expectedTeam = w.scan("team");
+    expect(kernel.scanSalary(cols.active, cols.salary)).toEqual(expectedSalary);
+    const oneShot = kernel.scanGrouped(cols.active, cols.team, cols.salary, groups);
+    expect(oneShot.count).toBe(expectedSalary.count);
+    const steady = kernel.createColumns(cols.active, cols.team, cols.salary, groups);
+    expect(steady.scanSalary()).toEqual(expectedSalary);
+    expect(steady.scanGrouped().counts).toEqual(oneShot.counts);
+    expect(steady.scanGrouped().salaries).toEqual(oneShot.salaries);
+    for (let g = 0; g < groups; g++) {
+      expect({ count: oneShot.counts[g], salary: oneShot.salaries[g] }).toEqual(expectedTeam.get(g) ?? { count: 0, salary: 0 });
+    }
+    steady.dispose();
+    expect(() => steady.scanSalary()).toThrow(/disposed/);
+    expect(() => kernel.scanGrouped(cols.active, cols.team, cols.salary, 10)).toThrow(/out of range/);
   });
 });
