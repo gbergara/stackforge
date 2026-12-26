@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.110.4](https://github.com/gbergara/stackforge/compare/v0.110.3...v0.110.4) (2026-12-26)
+
+### 🐛 Fixes
+
+* **hiring:** keep Finance hires in Finance and stop false probation exits (fixes [#307](https://github.com/gbergara/stackforge/issues/307)) ([72c4e86](https://github.com/gbergara/stackforge/commit/72c4e868b9e154b405ccabfb530e41c3503e5d13))
+
 ## [0.110.3](https://github.com/gbergara/stackforge/compare/v0.110.2...v0.110.3) (2026-12-26)
 
 ### 🐛 Fixes
