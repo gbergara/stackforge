@@ -9335,5 +9335,19 @@
  "Next section": "Sección siguiente",
  "Pulse sections": "Secciones del pulso",
  "Section {{current}} of {{total}}": "Sección {{current}} de {{total}}",
- "{{n}} total": "{{n}} en total"
+ "{{n}} total": "{{n}} en total",
+ "Trim staff": "Recortar plantilla",
+ "Small enough to merge in (up to {{max}} people) and healthy: its products would join your roadmap and its team your payroll. Expect lower morale and higher attrition for two years.": "Lo bastante pequeña para fusionarla (hasta {{max}} personas) y rentable: sus productos entrarían en tu hoja de ruta y su equipo en tu nómina. Espera moral más baja y más rotación durante dos años.",
+ "Too big to merge in ({{heads}} people; limit {{max}}): keep it running as a subsidiary or sell it.": "Demasiado grande para fusionarla ({{heads}} personas; límite {{max}}): mantenla como filial o véndela.",
+ "Strong passive performer: it grows well on its own; merging would add management load.": "Buen activo pasivo: crece bien por su cuenta; fusionarla añadiría carga de gestión.",
+ "Weak growth or thin margin: selling returns ≈{{price}} (90% of worth) and removes the drag.": "Crecimiento débil o margen escaso: venderla devuelve ≈{{price}} (90% de su valor) y elimina el lastre.",
+ "Thin margin while still growing: cutting staff can restore margin; revenue follows kept share^0.75, with severance up front.": "Margen escaso pero todavía en crecimiento: recortar plantilla puede recuperar margen; los ingresos siguen la parte conservada^0,75, con indemnizaciones por adelantado.",
+ "Subsidiary portfolio review": "Revisión de la cartera de filiales",
+ "Company → Subsidiaries": "Empresa → Filiales",
+ "{{name}} · {{seat}} · {{confidence}}": "{{name}} · {{seat}} · {{confidence}}",
+ "{{heads}} people · {{rev}} revenue · growth {{g}} · margin {{m}} after integration · {{profit}}/month": "{{heads}} personas · {{rev}} de ingresos · crecimiento {{g}} · margen {{m}} tras la integración · {{profit}}/mes",
+ "General Counsel {{name}}: check the local entity, transfer of undertakings and severance before merging.": "{{name}} (Director jurídico): revisa la entidad local, la subrogación de contratos y las indemnizaciones antes de fusionar.",
+ "No General Counsel: the legal entity, tenure and severance checks are on you.": "Sin Director jurídico: las comprobaciones de entidad, antigüedad e indemnizaciones corren por tu cuenta.",
+ "COO {{name}}: plan the team, office and product integration before merging.": "{{name}} (COO): planifica la integración del equipo, la oficina y los productos antes de fusionar.",
+ "No COO: you would run the integration yourself.": "Sin COO: tú llevarías la integración."
 }

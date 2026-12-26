@@ -13,6 +13,7 @@ import { DealProductDetail, DealProductsList } from "../DealProducts";
 import { dealItems } from "../../engine/dealProducts";
 import { Flag } from "../face";
 import { FootprintReview } from "../FootprintReview";
+import { SubsidiaryReviewCard } from "../SubsidiaryReview";
 
 function pc(v: number) {
   const rounded = Math.round(v * 100);
@@ -310,6 +311,7 @@ export function Subsidiaries({ s, buy }: { s: GameState; buy?: boolean }) {
   return (
     <div className="stack" style={{ gap: 10 }}>
       {buy && <FootprintReview s={s} />}
+      <SubsidiaryReviewCard s={s} />
       <AcquiredStaff s={s} />
       {buy && (
         <div className="card row between">
