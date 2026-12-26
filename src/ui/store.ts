@@ -8,6 +8,11 @@ import { act as engineAct, deserialize, newGame, year, serialize, tick, type Act
 import { dow } from "../engine/core";
 import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
+import { createBrowserEngineClient } from "./engineWorker";
+import type { EngineClient } from "../engine/workerClient";
+import type { DashboardProjection, ProjectionEnvelope, ProjectionRequest } from "../engine/projection";
+import i18next from "i18next";
+import { lang as currentLang } from "../i18n/core";
 
 const AUTO = "stackforge.v2.autosave",
   SAVE = "stackforge.v2.save";
@@ -27,6 +32,44 @@ declare global {
 
 let S: GameState = null as unknown as GameState;
 let version = 0;
+export type EngineMode = "sync" | "worker";
+const MODE_KEY = "sf.engine";
+let engineMode: EngineMode = "sync";
+let workerClient: EngineClient | null = null;
+let workerProjection: DashboardProjection | null = null;
+let workerCheckpoint: { revision: number; data: string; meta: SaveMeta; reason: string } | null = null;
+let workerCheckpointRevision = -1;
+let workerError: string | null = null;
+let workerQueue: Promise<unknown> = Promise.resolve();
+let workerLoopTimer: ReturnType<typeof setTimeout> | undefined;
+let workerSaveTimer: ReturnType<typeof setTimeout> | undefined;
+const savedEngineMode = (): EngineMode => {
+  try {
+    return localStorage.getItem(MODE_KEY) === "worker" ? "worker" : "sync";
+  } catch {
+    return "sync";
+  }
+};
+export function engineModeSaved(): EngineMode {
+  return savedEngineMode();
+}
+export const getEngineMode = () => engineMode;
+export function useEngineMode(): EngineMode {
+  useSyncExternalStore(subscribe, () => version);
+  return engineMode;
+}
+export function useWorkerProjection(): DashboardProjection | null {
+  useSyncExternalStore(subscribe, () => version);
+  return workerProjection;
+}
+export function useWorkerError(): string | null {
+  useSyncExternalStore(subscribe, () => version);
+  return workerError;
+}
+export function useWorkerCheckpointDay(): number | null {
+  useSyncExternalStore(subscribe, () => version);
+  return workerCheckpoint?.meta.day ?? null;
+}
 let toastMsg: { text: string; id: number } | null = null;
 const subs = new Set<() => void>();
 const emit = () => {
@@ -104,7 +147,7 @@ let last = performance.now(),
 function loop(now: number) {
   const dt = Math.min(1000, now - last);
   last = now;
-  if (S && S.speed > 0 && !onLanding()) {
+  if (S && S.speed > 0 && !onLanding() && engineMode !== "worker") {
     const ff = S.sched.ffw && !inWorkHours(S) ? 4 : 1;
     S.acc += (dt * S.speed * ff) / DAY_MS;
     let n = 0;
@@ -141,14 +184,16 @@ export const SLOTS: [string, string][] = perLang(() => [
   [KEEP, tr("Set aside")],
 ]);
 type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string; who?: string; yr?: number };
+export type SaveMeta = { gameId: string; day: number; name: string; who?: string; yr: number };
 /** [M142] what the saves list shows: company, player, game year */
-const metaOf = (g: GameState) => ({
+const metaOf = (g: GameState): SaveMeta => ({
   gameId: g.gameId,
   day: g.day,
   name: g.company?.name ?? "Freelancer",
   who: g.people.find((p) => p.founder)?.name,
   yr: year(g),
 });
+const activeGameId = () => (engineMode === "worker" ? (workerProjection?.gameId ?? workerCheckpoint?.meta.gameId ?? S.gameId) : S.gameId);
 const metas = (): Record<string, Meta> => {
   try {
     return JSON.parse(localStorage.getItem(META) ?? "{}");
@@ -256,27 +301,27 @@ void dbOk().then((v) => {
 onDbReady(() => {
   dbUp = true;
 });
-export function save(key = SAVE): boolean {
+/** Write a serialised game snapshot through the existing save protections. Worker checkpoints and the main-thread
+ *  save path share this one adapter, so a late compression result can never overwrite a newer save of another game. */
+export function saveBytes(key: string, data: string, meta: SaveMeta): boolean {
   // [#322] Snapshot the save's metadata and force flag with its bytes. Late compression must never write game A's
   // bytes under the ID of a game B that became current while gzip was running, nor let an older snapshot overwrite
   // a newer save of the same game. Rollback intent survives replacement snapshots until a commit succeeds.
-  const meta = metaOf(S),
-    data = serialize(S),
-    seq = ++saveSeq,
+  const seq = ++saveSeq,
     autoGen = autoEpoch,
     forceToken = pendingForce.get(meta.gameId);
   saveSeqByKey.set(key, seq);
   saveSeqByGame.set(meta.gameId, seq);
   if (landingFor === null)
     try {
-      sessionStorage.setItem("sf.inGame", S.gameId); // [#107] a reload comes back to this game
+      sessionStorage.setItem("sf.inGame", meta.gameId); // [#107] a reload comes back to this game
     } catch {}
-  toFiles(data);
+  toFiles(data, meta);
   const tooBig = (n: number) =>
     warn(
       `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
     );
-  const switched = () => key === AUTO && S.gameId !== meta.gameId,
+  const switched = () => key === AUTO && activeGameId() !== meta.gameId,
     // Explicit load/rollback invalidates older autosaves, while an independently requested manual save still lands.
     rolledBack = () => key === AUTO && autoEpoch !== autoGen,
     staleLocal = () => saveSeqByKey.get(key) !== seq || switched() || rolledBack(),
@@ -312,10 +357,348 @@ export function save(key = SAVE): boolean {
   );
   return true;
 }
+export function save(key = SAVE): boolean {
+  return saveBytes(key, serialize(S), metaOf(S));
+}
+let langWired = false;
 let q: ReturnType<typeof setTimeout> | undefined;
 function queueSave() {
   clearTimeout(q);
   q = setTimeout(() => save(AUTO), 500);
+}
+
+// [#321] Experimental worker mode: the worker owns the authoritative GameState and the main thread receives only
+// compact dashboard/people/jobs projections plus explicit serialized checkpoints for the existing save adapter.
+function workerJob<T>(job: () => Promise<T>): Promise<T> {
+  const next = workerQueue.then(job, job);
+  workerQueue = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  return next;
+}
+function clearWorkerTimers() {
+  clearTimeout(workerLoopTimer);
+  clearTimeout(workerSaveTimer);
+}
+function recordWorkerCheckpoint(revision: number, data: string, meta: SaveMeta, reason: string): boolean {
+  if (revision < workerCheckpointRevision) return false;
+  if (workerCheckpoint && workerCheckpoint.meta.gameId !== meta.gameId) workerCheckpoint = null;
+  workerCheckpointRevision = revision;
+  if (!workerCheckpoint || revision >= workerCheckpoint.revision) workerCheckpoint = { revision, data, meta, reason };
+  return true;
+}
+function persistWorkerCheckpoint(revision: number, data: string, meta: SaveMeta, reason: string, key = AUTO): boolean {
+  if (!recordWorkerCheckpoint(revision, data, meta, reason)) return false;
+  return saveBytes(key, data, meta);
+}
+async function loadWorkerProjection(
+  client: EngineClient,
+  screenRequest: ProjectionRequest = { screen: "dashboard" },
+): Promise<ProjectionEnvelope | null> {
+  const r = await client.project(screenRequest);
+  if (workerClient !== client) return null;
+  if (r.projection.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
+  return r.projection;
+}
+async function bootWorker(game: string): Promise<boolean> {
+  const client = createBrowserEngineClient(handleWorkerCrash);
+  if (!client) return false;
+  workerClient = client;
+  workerProjection = null;
+  workerCheckpoint = null;
+  workerCheckpointRevision = -1;
+  workerError = null;
+  workerQueue = Promise.resolve();
+  const initLang = currentLang();
+  const ready = await client.init({ game, lang: initLang });
+  if (workerClient !== client) {
+    client.dispose?.();
+    return false;
+  }
+  if (currentLang() !== initLang) await client.lang(currentLang());
+  persistWorkerCheckpoint(ready.revision, ready.checkpoint, ready.meta, "autosave", AUTO);
+  await loadWorkerProjection(client);
+  return workerClient === client;
+}
+function scheduleWorkerLoop() {
+  clearTimeout(workerLoopTimer);
+  if (engineMode !== "worker" || !workerClient || !workerProjection) return;
+  const { speed, ff } = workerProjection;
+  if (speed <= 0) return;
+  const wait = Math.max(50, DAY_MS / (speed * Math.max(1, ff)));
+  workerLoopTimer = setTimeout(() => {
+    void workerTickDay();
+  }, wait);
+}
+function queueWorkerSave() {
+  if (engineMode !== "worker" || !workerClient) return;
+  clearTimeout(workerSaveTimer);
+  workerSaveTimer = setTimeout(() => {
+    void workerSnapshot("autosave");
+  }, 500);
+}
+function failWorkerToSync(message: string, ck: { data: string; meta: SaveMeta } | null) {
+  clearWorkerTimers();
+  try {
+    if (ck) {
+      S = deserialize(ck.data);
+      saveBytes(AUTO, ck.data, ck.meta);
+      hadSave = true;
+    }
+    workerCheckpoint = null;
+    workerCheckpointRevision = -1;
+    workerClient = null;
+    workerProjection = null;
+    workerError = null;
+    engineMode = "sync";
+    try {
+      localStorage.setItem(MODE_KEY, "sync");
+    } catch {}
+    emit();
+    toast(tr("The simulation worker stopped ({{v0}}). Continuing on the main thread from day {{day}}.", { v0: message, day: S.day }));
+  } catch (e) {
+    toast(tr("The simulation worker stopped and the checkpoint didn't load: {{v0}}", { v0: String((e as Error)?.message ?? e) }));
+  }
+}
+function handleWorkerCrash(message: string) {
+  if (engineMode !== "worker") return;
+  const lastSeen = workerProjection?.day ?? null;
+  const previous = workerCheckpoint;
+  const old = workerClient;
+  const lastRevision = old?.revision() ?? previous?.revision ?? 0;
+  workerClient = null;
+  workerProjection = null;
+  workerError = message;
+  clearWorkerTimers();
+  old?.dispose?.();
+  emit();
+  if (!previous) {
+    failWorkerToSync(message, null);
+    return;
+  }
+  const client = createBrowserEngineClient(handleWorkerCrash);
+  if (!client) {
+    failWorkerToSync(message, previous);
+    return;
+  }
+  workerClient = client;
+  workerQueue = Promise.resolve();
+  emit();
+  void (async () => {
+    try {
+      await client.recover(previous.data);
+      if (workerClient !== client) return;
+      workerCheckpoint = { revision: 0, data: previous.data, meta: previous.meta, reason: "recovered" };
+      workerCheckpointRevision = 0;
+      await loadWorkerProjection(client);
+      if (workerClient !== client) return;
+      workerError = null;
+      const lost = lastSeen != null ? Math.max(0, lastSeen - previous.meta.day) : 0,
+        lostRevs = Math.max(0, lastRevision - previous.revision);
+      if (lost > 0)
+        toast(
+          lost === 1
+            ? tr("The worker restarted from day {{day}}: 1 unsaved day was lost.", { day: previous.meta.day })
+            : tr("The worker restarted from day {{day}}: {{n}} unsaved days were lost.", { day: previous.meta.day, n: lost }),
+        );
+      else if (lostRevs > 0)
+        toast(
+          lostRevs === 1
+            ? tr("The worker restarted from day {{day}}: 1 unsaved change was lost.", { day: previous.meta.day })
+            : tr("The worker restarted from day {{day}}: {{n}} unsaved changes were lost.", { day: previous.meta.day, n: lostRevs }),
+        );
+      else toast(tr("The worker restarted from the latest saved checkpoint."));
+      emit();
+      scheduleWorkerLoop();
+    } catch {
+      if (workerClient !== client) return;
+      client.dispose?.();
+      failWorkerToSync(message, previous);
+    }
+  })();
+}
+export async function setEngineMode(mode: EngineMode): Promise<void> {
+  if (mode === engineMode && (mode === "sync" || workerClient)) return;
+  if (mode === "worker") {
+    const snapshot = serialize(S);
+    const prev = engineMode;
+    engineMode = "worker";
+    workerError = null;
+    workerProjection = null;
+    clearWorkerTimers();
+    emit();
+    try {
+      const ok = await bootWorker(snapshot);
+      if (!ok || engineMode !== "worker") throw new Error("worker init failed");
+      try {
+        localStorage.setItem(MODE_KEY, "worker");
+      } catch {}
+      emit();
+      scheduleWorkerLoop();
+      if (prev !== "worker") toast(tr("Worker mode: the simulation now runs off the main thread (dashboard pilot)."));
+    } catch (e) {
+      if (engineMode !== "worker") return;
+      workerClient?.dispose?.();
+      workerClient = null;
+      workerProjection = null;
+      workerCheckpoint = null;
+      workerCheckpointRevision = -1;
+      workerError = null;
+      engineMode = prev === "worker" ? "sync" : prev;
+      try {
+        localStorage.setItem(MODE_KEY, engineMode);
+      } catch {}
+      emit();
+      toast(
+        tr("The simulation worker couldn't start ({{v0}}). Continuing on the main thread.", { v0: String((e as Error)?.message ?? e) }),
+      );
+    }
+    return;
+  }
+  if (engineMode !== "worker") return;
+  clearWorkerTimers();
+  const client = workerClient;
+  let data = workerCheckpoint?.data ?? null;
+  if (client) {
+    try {
+      const snap = await client.snapshot("manual");
+      data = snap.data;
+      persistWorkerCheckpoint(snap.revision, snap.data, snap.meta, "manual", AUTO);
+    } catch {
+      /* fall back to the latest acknowledged checkpoint */
+    }
+    client.dispose?.();
+  }
+  if (!data) {
+    toast(tr("Couldn't leave worker mode: there is no checkpoint to restore."));
+    return;
+  }
+  try {
+    S = deserialize(data);
+  } catch (e) {
+    toast(tr("Couldn't leave worker mode: the checkpoint didn't load ({{v0}}).", { v0: String((e as Error)?.message ?? e) }));
+    return;
+  }
+  hadSave = true;
+  workerClient = null;
+  workerProjection = null;
+  workerCheckpoint = null;
+  workerCheckpointRevision = -1;
+  workerError = null;
+  workerQueue = Promise.resolve();
+  engineMode = "sync";
+  try {
+    localStorage.setItem(MODE_KEY, "sync");
+  } catch {}
+  emit();
+  toast(tr("Back on the main thread."));
+}
+export async function workerCommand(action: Action): Promise<string> {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") return "";
+  return workerJob(async () => {
+    if (workerClient !== client) return "";
+    try {
+      const r = await client.command(action, { screen: "dashboard" });
+      if (workerClient !== client) return "";
+      if (r.projection?.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
+      if (r.outcome) toast(r.outcome);
+      emit();
+      scheduleWorkerLoop();
+      queueWorkerSave();
+      return r.outcome;
+    } catch (e) {
+      if (workerClient === client) {
+        workerError = String((e as Error)?.message ?? e);
+        emit();
+      }
+      return "";
+    }
+  });
+}
+export async function workerTickDay(): Promise<void> {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") return;
+  return workerJob(async () => {
+    if (workerClient !== client) return;
+    try {
+      const nextDay = (workerProjection?.day ?? 0) + 1;
+      const r = await client.tick(1, true, { screen: "dashboard" });
+      if (workerClient !== client) return;
+      if (r.projection?.screen === "dashboard") workerProjection = r.projection.projection as DashboardProjection;
+      if (r.checkpoint && r.meta) {
+        recordWorkerCheckpoint(r.revision, r.checkpoint, r.meta, "autosave");
+        if (nextDay % 30 === 0) saveBytes(AUTO, r.checkpoint, r.meta);
+      }
+      emit();
+      scheduleWorkerLoop();
+    } catch (e) {
+      if (workerClient === client) {
+        workerError = String((e as Error)?.message ?? e);
+        emit();
+      }
+    }
+  });
+}
+export async function workerProject(request: ProjectionRequest): Promise<ProjectionEnvelope> {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") throw new Error("worker mode is not active");
+  return workerJob(async () => {
+    if (workerClient !== client) throw new Error("the worker changed");
+    const r = await client.project(request);
+    if (workerClient !== client) throw new Error("the worker changed");
+    if (request.screen === "dashboard" && r.projection.screen === "dashboard") {
+      workerProjection = r.projection.projection as DashboardProjection;
+      emit();
+      scheduleWorkerLoop();
+    }
+    return r.projection;
+  });
+}
+export async function workerSnapshot(reason: "autosave" | "manual" | "exit" = "autosave"): Promise<boolean> {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") return false;
+  return workerJob(async () => {
+    if (workerClient !== client) return false;
+    try {
+      const snap = await client.snapshot(reason);
+      if (workerClient !== client) return false;
+      persistWorkerCheckpoint(snap.revision, snap.data, snap.meta, reason, reason === "manual" ? SAVE : AUTO);
+      emit();
+      return true;
+    } catch (e) {
+      if (workerClient === client) {
+        workerError = String((e as Error)?.message ?? e);
+        emit();
+      }
+      return false;
+    }
+  });
+}
+export async function setWorkerLang(next: string) {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") return;
+  await workerJob(async () => {
+    if (workerClient !== client) return;
+    try {
+      await client.lang(next);
+      if (workerClient !== client) return;
+      await loadWorkerProjection(client);
+      emit();
+      scheduleWorkerLoop();
+    } catch {
+      /* the crash handler reports a dead worker */
+    }
+  });
+}
+function saveOnExit() {
+  if (engineMode === "worker" && workerClient) {
+    if (workerCheckpoint) saveBytes(AUTO, workerCheckpoint.data, workerCheckpoint.meta);
+    else if (S) save(AUTO);
+    return;
+  }
+  save(AUTO);
 }
 /** The text of a slot (uncompressed JSON), or null. */
 export async function slotText(key: string): Promise<string | null> {
@@ -398,17 +781,16 @@ export { usage as storageUsage, persist as askPersist };
 /** [M120] In the desktop app, every save also goes to files (at most every 20 s). */
 let lastFile = 0,
   fileTimer: ReturnType<typeof setTimeout> | undefined;
-export const gameFileName = (g: GameState) =>
-  `${(g.company?.name ?? "Freelancer").replace(/[^A-Za-z0-9 _-]+/g, "").trim() || "Game"} (${g.gameId.slice(-6)})`;
-function toFiles(data: string) {
+export const gameFileName = (g: { name?: string; company?: { name?: string } | null; gameId: string }) =>
+  `${(g.name ?? g.company?.name ?? "Freelancer").replace(/[^A-Za-z0-9 _-]+/g, "").trim() || "Game"} (${g.gameId.slice(-6)})`;
+function toFiles(data: string, meta: SaveMeta) {
   if (!filesReady) return;
   const go = () => {
     lastFile = Date.now();
-    const y = new Date(new Date(S.start).getTime() + S.day * 864e5).getFullYear();
-    void fileAutosave(gameFileName(S), y, data).then((f) => {
+    void fileAutosave(gameFileName(meta), meta.yr, data).then((f) => {
       if (f) {
         try {
-          localStorage.setItem(FILEK, JSON.stringify({ gameId: S.gameId, day: S.day, auto: true }));
+          localStorage.setItem(FILEK, JSON.stringify({ gameId: meta.gameId, day: meta.day, auto: true }));
         } catch {
           /* */
         }
@@ -442,7 +824,7 @@ export function toLanding() {
   emit();
 }
 /** The game being played now (the saves list marks it and doesn't offer to delete it). */
-export const currentGameId = () => S.gameId;
+export const currentGameId = () => activeGameId();
 export function leaveLanding() {
   landingFor = null;
   try {
@@ -661,6 +1043,7 @@ export function boot(onReady: () => void) {
       }
     if (!g && !/[?&]fresh/.test(location.search)) g = await latestSave();
     fresh = !g;
+    engineMode = savedEngineMode();
     S = g || newGame();
     hadSave = !fresh;
     // after an update reloads the page (hot snapshot), go straight back into the game
@@ -669,11 +1052,19 @@ export function boot(onReady: () => void) {
       back = !fresh && sessionStorage.getItem(IN_GAME) === S.gameId;
     } catch {}
     if (typeof data.game !== "string" && !/[?&]debug/.test(location.search) && !back) landingFor = S.gameId;
+    if (!langWired) {
+      langWired = true;
+      i18next.on("languageChanged", (l) => {
+        void setWorkerLang(l);
+      });
+    }
     addEventListener("visibilitychange", () => {
-      if (document.hidden) save(AUTO);
+      if (!document.hidden) return;
+      if (engineMode === "worker" && workerClient) void workerSnapshot("autosave");
+      else save(AUTO);
     });
     void persist(); // [M127] ask the browser to keep this site's storage
-    addEventListener("pagehide", () => save(AUTO));
+    addEventListener("pagehide", () => saveOnExit());
     window.claude?.hot?.snapshot?.(() => ({ game: serialize(S) }));
     if (/[?&]debug/.test(location.search))
       Object.assign(window, {
@@ -694,6 +1085,7 @@ export function boot(onReady: () => void) {
           lang: setLang,
           translatedKeys,
           jobTitles,
+          worker: createBrowserEngineClient,
         },
       });
     requestAnimationFrame(loop);

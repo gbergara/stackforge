@@ -2,7 +2,6 @@ import { Hints } from "./kit";
 import { DecisionInbox } from "./DecisionInbox";
 import { tr, perLang, tx } from "../i18n";
 import { Landing } from "./Landing";
-import { useTheme, setTheme, type ThemePref } from "./theme";
 
 import { openDeep } from "./kit";
 import { World } from "./screens/World";
@@ -43,10 +42,13 @@ import {
   slotInfo,
   loadSlot,
   SLOTS,
+  useEngineMode,
+  setEngineMode,
 } from "./store";
 import { desktop, DIR } from "./savefile";
 import { Backdrop, Icon } from "./kit";
 import { Overview } from "./screens/Overview";
+import { WorkerPilot } from "./WorkerPilot";
 import { Work } from "./screens/Work";
 import { Products } from "./screens/Products";
 import { Team } from "./screens/Team";
@@ -57,39 +59,8 @@ import { Industries } from "./screens/Industries";
 import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
-import { t, useLang, setLang, LANGS, lang } from "../i18n";
-
-/** [M133] Language: a flag for each, in the sidebar and the game menu. */
-/** [M136] Day / night / follow the system: three icon buttons, each with a name for screen readers. */
-function ThemePicker() {
-  const cur = useTheme();
-  const opts: [ThemePref, string, string][] = [
-    ["auto", "◐", t("Automatic (follows your system)")],
-    ["light", "☀", t("Day mode")],
-    ["dark", "☾", t("Night mode")],
-  ];
-  return (
-    <div className="seg themepick" role="group" aria-label={t("Theme")}>
-      {opts.map(([v, ic, l]) => (
-        <button key={v} aria-pressed={cur === v} aria-label={l} title={l} onClick={() => setTheme(v)}>
-          <span aria-hidden="true">{ic}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-function LangPicker() {
-  const { lang } = useLang();
-  return (
-    <span className="langpick" role="group" aria-label={t("Language")}>
-      {LANGS.map((l) => (
-        <button key={l.id} className="linkbtn" aria-pressed={lang === l.id} title={l.name} onClick={() => setLang(l.id)}>
-          <span aria-hidden="true">{l.flag}</span> {tx(l.name)}
-        </button>
-      ))}
-    </span>
-  );
-}
+import { t, useLang, lang } from "../i18n";
+import { LangPicker, ThemePicker } from "./pickers";
 
 const SCREENS = perLang(
   () =>
@@ -835,6 +806,20 @@ function Menu({ close }: { close: () => void }) {
           <span className="mute">{t("Theme")}</span>
           <ThemePicker />
         </div>
+        <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
+          <span className="mute">{t("Simulation engine")}</span>
+          <span className="small">{t("Main thread")}</span>
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => {
+              close();
+              void setEngineMode("worker");
+            }}
+          >
+            {t("Open worker dashboard (experimental)")}
+          </button>
+        </div>
         <p className="mute small">
           {t("The game saves itself in this browser every month and when you leave. Saves stay on this device.")}
         </p>
@@ -947,6 +932,7 @@ function Menu({ close }: { close: () => void }) {
 
 export function App() {
   const s = useGame();
+  const engineMode = useEngineMode();
   useLang();
   const tst = useToast();
   const [route, go] = useRoute();
@@ -954,9 +940,9 @@ export function App() {
     [menu, setMenu] = useState(false),
     [rep, setRep] = useState(false);
 
-  const ins = insights(s);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (engineMode === "worker") return;
       if (document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -974,7 +960,20 @@ export function App() {
     };
     addEventListener("keydown", k);
     return () => removeEventListener("keydown", k);
-  }, [s.speed]);
+  }, [s.speed, engineMode]);
+  if (onLanding())
+    return (
+      <Landing
+        pickers={
+          <>
+            <LangPicker />
+            <ThemePicker />
+          </>
+        }
+      />
+    );
+  if (engineMode === "worker") return <WorkerPilot />;
+  const ins = insights(s);
   const badge: Record<string, number> = {
     mail: s.feed.filter((f) => f.mail && !f.read && !f.done).length,
     work: s.offers.length,
@@ -995,17 +994,6 @@ export function App() {
     industries: <Industries s={s} />,
     engine: <Engine s={s} go={go} />,
   }[route];
-  if (onLanding())
-    return (
-      <Landing
-        pickers={
-          <>
-            <LangPicker />
-            <ThemePicker />
-          </>
-        }
-      />
-    );
   return (
     <div className="app">
       <Top

@@ -28,6 +28,7 @@ export interface TickMessage {
   revision: number;
   days: number;
   snapshot?: boolean;
+  project?: ProjectionRequest;
 }
 export interface ProjectMessage {
   kind: "project";
@@ -51,6 +52,13 @@ export interface SnapshotMessage {
 }
 export type WorkerRequest = InitMessage | CommandMessage | TickMessage | ProjectMessage | LangMessage | SnapshotMessage;
 
+export interface CheckpointMeta {
+  gameId: string;
+  day: number;
+  name: string;
+  who?: string;
+  yr: number;
+}
 export interface ReadyReply {
   kind: "ready";
   requestId: number;
@@ -59,6 +67,7 @@ export interface ReadyReply {
   gameId: string;
   day: number;
   checkpoint: string;
+  meta: CheckpointMeta;
 }
 export interface CommandReply {
   kind: "command";
@@ -75,6 +84,8 @@ export interface TickReply {
   revision: number;
   day: number;
   checkpoint?: string;
+  meta?: CheckpointMeta;
+  projection?: ProjectionEnvelope;
 }
 export interface ProjectionReply {
   kind: "projection";
@@ -95,6 +106,7 @@ export interface CheckpointReply {
   epoch: number;
   revision: number;
   data: string;
+  meta: CheckpointMeta;
   reason: "autosave" | "manual" | "exit";
 }
 export interface StaleReply {

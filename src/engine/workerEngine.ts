@@ -3,10 +3,11 @@
 import { act, type Action } from "./actions";
 import { tick } from "./tick";
 import { deserialize, newGame, serialize } from "./state";
+import { year } from "./core";
 import { setLang } from "../i18n/core";
 import { buildProjection } from "./projection";
 import type { GameState } from "./types";
-import type { WorkerReply, WorkerRequest } from "./workerProtocol";
+import type { CheckpointMeta, WorkerReply, WorkerRequest } from "./workerProtocol";
 
 export interface WorkerEngine {
   handle(msg: WorkerRequest): void;
@@ -22,6 +23,13 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
     epoch = 0;
 
   const reply = (m: WorkerReply) => post(m);
+  const meta = (): CheckpointMeta => ({
+    gameId: S.gameId,
+    day: S.day,
+    name: S.company?.name ?? "Freelancer",
+    who: S.people.find((p) => p.founder)?.name,
+    yr: year(S),
+  });
 
   return {
     handle(raw) {
@@ -42,6 +50,7 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
             gameId: S.gameId,
             day: S.day,
             checkpoint: serialize(S),
+            meta: meta(),
           });
         } catch (e) {
           reply({ kind: "error", requestId: msg.requestId, epoch, revision, message: String((e as Error)?.message ?? e) });
@@ -86,6 +95,8 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
               revision,
               day: S.day,
               checkpoint: msg.snapshot ? serialize(S) : undefined,
+              meta: msg.snapshot ? meta() : undefined,
+              projection: msg.project ? buildProjection(S, msg.project) : undefined,
             });
             return;
           }
@@ -113,7 +124,7 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
               reply({ kind: "stale", requestId: msg.requestId, epoch, revision, reason: "revision" });
               return;
             }
-            reply({ kind: "checkpoint", requestId: msg.requestId, epoch, revision, data: serialize(S), reason: msg.reason });
+            reply({ kind: "checkpoint", requestId: msg.requestId, epoch, revision, data: serialize(S), meta: meta(), reason: msg.reason });
             return;
           }
         }

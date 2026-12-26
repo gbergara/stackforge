@@ -4,9 +4,10 @@ import { act, type Action } from "./actions";
 import { tick } from "./tick";
 import { deserialize, newGame, serialize } from "./state";
 import { setLang } from "../i18n/core";
+import { year } from "./core";
 import { buildProjection, type ProjectionEnvelope, type ProjectionRequest } from "./projection";
 import type { GameState } from "./types";
-import type { WorkerReply, WorkerRequest } from "./workerProtocol";
+import type { CheckpointMeta, WorkerReply, WorkerRequest } from "./workerProtocol";
 
 export interface EngineClient {
   init(o: {
@@ -15,15 +16,20 @@ export interface EngineClient {
     city?: string;
     name?: string;
     lang?: string;
-  }): Promise<{ revision: number; gameId: string; checkpoint: string }>;
+  }): Promise<{ revision: number; gameId: string; checkpoint: string; meta: CheckpointMeta }>;
   command(action: Action, project?: ProjectionRequest): Promise<{ outcome: string; revision: number; projection?: ProjectionEnvelope }>;
-  tick(days: number, snapshot?: boolean): Promise<{ revision: number; day: number; checkpoint?: string }>;
+  tick(
+    days: number,
+    snapshot?: boolean,
+    project?: ProjectionRequest,
+  ): Promise<{ revision: number; day: number; checkpoint?: string; meta?: CheckpointMeta; projection?: ProjectionEnvelope }>;
   project(request: ProjectionRequest, revision?: number): Promise<{ revision: number; projection: ProjectionEnvelope }>;
   lang(lang: string): Promise<number>;
-  snapshot(reason?: "autosave" | "manual" | "exit"): Promise<{ revision: number; data: string; reason: string }>;
-  recover(checkpoint: string): Promise<{ revision: number; gameId: string }>;
+  snapshot(reason?: "autosave" | "manual" | "exit"): Promise<{ revision: number; data: string; meta: CheckpointMeta; reason: string }>;
+  recover(checkpoint: string): Promise<{ revision: number; gameId: string; meta: CheckpointMeta }>;
   revision(): number;
   epoch(): number;
+  dispose?(): void;
 }
 
 const DEFAULT_LANG = () => (typeof document !== "undefined" ? document.documentElement.lang || "en" : "en");
@@ -40,17 +46,36 @@ export function createSyncClient(): EngineClient {
       lang = o.lang ?? DEFAULT_LANG();
       setLang(lang);
       S = o.game ? deserialize(o.game) : newGame(o.seed, o.city, o.name);
-      return { revision, gameId: S.gameId, checkpoint: serialize(S) };
+      return {
+        revision,
+        gameId: S.gameId,
+        checkpoint: serialize(S),
+        meta: {
+          gameId: S.gameId,
+          day: S.day,
+          name: S.company?.name ?? "Freelancer",
+          who: S.people.find((p) => p.founder)?.name,
+          yr: year(S),
+        },
+      };
     },
     async command(action, project) {
       const outcome = act(S, action);
       revision++;
       return { outcome, revision, projection: project ? buildProjection(S, project) : undefined };
     },
-    async tick(days, snapshot) {
+    async tick(days, snapshot, project) {
       for (let i = 0; i < Math.max(0, days); i++) tick(S);
       revision++;
-      return { revision, day: S.day, checkpoint: snapshot ? serialize(S) : undefined };
+      return {
+        revision,
+        day: S.day,
+        checkpoint: snapshot ? serialize(S) : undefined,
+        meta: snapshot
+          ? { gameId: S.gameId, day: S.day, name: S.company?.name ?? "Freelancer", who: S.people.find((p) => p.founder)?.name, yr: year(S) }
+          : undefined,
+        projection: project ? buildProjection(S, project) : undefined,
+      };
     },
     async project(request) {
       return { revision, projection: buildProjection(S, request) };
@@ -61,14 +86,35 @@ export function createSyncClient(): EngineClient {
       return revision;
     },
     async snapshot(reason = "manual") {
-      return { revision, data: serialize(S), reason };
+      return {
+        revision,
+        data: serialize(S),
+        meta: {
+          gameId: S.gameId,
+          day: S.day,
+          name: S.company?.name ?? "Freelancer",
+          who: S.people.find((p) => p.founder)?.name,
+          yr: year(S),
+        },
+        reason,
+      };
     },
     async recover(checkpoint) {
       epoch++;
       revision = 0;
       S = deserialize(checkpoint);
       if (lang) setLang(lang);
-      return { revision, gameId: S.gameId };
+      return {
+        revision,
+        gameId: S.gameId,
+        meta: {
+          gameId: S.gameId,
+          day: S.day,
+          name: S.company?.name ?? "Freelancer",
+          who: S.people.find((p) => p.founder)?.name,
+          yr: year(S),
+        },
+      };
     },
     revision: () => revision,
     epoch: () => epoch,
@@ -78,6 +124,7 @@ export function createSyncClient(): EngineClient {
 export interface EngineTransport {
   send(msg: WorkerRequest): void;
   subscribe(handler: (msg: WorkerReply) => void): () => void;
+  subscribeError?(handler: (message: string) => void): () => void;
 }
 
 /** Worker client. Every request has a monotonic id; replies from an older game epoch are ignored. */
@@ -109,6 +156,10 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
     pending.delete(msg.requestId);
     if (msg.kind === "error") p.reject(new Error(msg.message));
     else p.resolve(msg);
+  });
+  transport.subscribeError?.((message) => {
+    for (const [, p] of pending) p.reject(new Error(message));
+    pending.clear();
   });
 
   const request = (make: (requestId: number, epoch: number) => WorkerRequest) =>
@@ -142,7 +193,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       const r = await request((requestId, e) => ({ kind: "init", requestId, epoch: e, ...o, lang: lastLang! }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected init reply");
-      return { revision, gameId: msg.gameId, checkpoint: msg.checkpoint };
+      return { revision, gameId: msg.gameId, checkpoint: msg.checkpoint, meta: msg.meta };
     },
     async command(action, project) {
       const r = await request((requestId, e) => ({
@@ -157,7 +208,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       if (msg.kind !== "command") throw new Error("unexpected command reply");
       return { outcome: msg.outcome, revision, projection: msg.projection };
     },
-    async tick(days, snapshot) {
+    async tick(days, snapshot, project) {
       const r = await request((requestId, e) => ({
         kind: "tick",
         requestId,
@@ -165,10 +216,11 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
         revision,
         days,
         snapshot,
+        project,
       }));
       const msg = accept(r, revision);
       if (msg.kind !== "tick") throw new Error("unexpected tick reply");
-      return { revision, day: msg.day, checkpoint: msg.checkpoint };
+      return { revision, day: msg.day, checkpoint: msg.checkpoint, meta: msg.meta, projection: msg.projection };
     },
     async project(req, rev) {
       const r = await request((requestId, e) => ({
@@ -193,7 +245,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       const r = await request((requestId, e) => ({ kind: "snapshot", requestId, epoch: e, revision, reason }));
       const msg = accept(r, revision);
       if (msg.kind !== "checkpoint") throw new Error("unexpected snapshot reply");
-      return { revision, data: msg.data, reason: msg.reason };
+      return { revision, data: msg.data, meta: msg.meta, reason: msg.reason };
     },
     async recover(checkpoint) {
       epoch++;
@@ -209,7 +261,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected recover reply");
-      return { revision, gameId: msg.gameId };
+      return { revision, gameId: msg.gameId, meta: msg.meta };
     },
     revision: () => revision,
     epoch: () => epoch,

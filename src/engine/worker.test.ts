@@ -99,9 +99,27 @@ describe("[#321] simulation worker boundary", () => {
     const slow = client.init({ seed: 3, city: "mad", name: "Slow", lang: "en" }).catch((e) => String(e));
     const fast = client.init({ seed: 4, city: "mad", name: "Fast", lang: "en" });
     expect(sent).toHaveLength(2);
-    reply({ kind: "ready", requestId: sent[0].requestId, epoch: sent[0].epoch, revision: 99, gameId: "old", day: 99, checkpoint: "{}" });
+    reply({
+      kind: "ready",
+      requestId: sent[0].requestId,
+      epoch: sent[0].epoch,
+      revision: 99,
+      gameId: "old",
+      day: 99,
+      checkpoint: "{}",
+      meta: { gameId: "old", day: 99, name: "Old", yr: 1996 },
+    });
     expect(client.revision()).toBe(0);
-    reply({ kind: "ready", requestId: sent[1].requestId, epoch: sent[1].epoch, revision: 0, gameId: "fast", day: 0, checkpoint: "{}" });
+    reply({
+      kind: "ready",
+      requestId: sent[1].requestId,
+      epoch: sent[1].epoch,
+      revision: 0,
+      gameId: "fast",
+      day: 0,
+      checkpoint: "{}",
+      meta: { gameId: "fast", day: 0, name: "Fast", yr: 1996 },
+    });
     expect((await fast).gameId).toBe("fast");
     expect(String(await slow)).toMatch(/superseded/);
     expect(client.revision()).toBe(0);
@@ -132,7 +150,12 @@ describe("[#321] simulation worker boundary", () => {
     const found = projectPeople(s, { q: "worker 1", pageSize: 50 });
     expect(found.matched).toBe(10);
     expect(found.rows.every((r) => r.name.includes("Worker 1"))).toBe(true);
-    expect(projectDashboard(s)).toMatchObject({ gameId: s.gameId, people: 26, day: s.day });
+    const dash = projectDashboard(s);
+    expect(dash).toMatchObject({ gameId: s.gameId, people: 26, day: s.day, speed: s.speed, mrr: 0, liveProducts: 0 });
+    expect(Array.isArray(dash.products)).toBe(true);
+    expect(Array.isArray(dash.decisions)).toBe(true);
+    expect(JSON.stringify(dash)).not.toContain("ledger");
+    expect(JSON.stringify(dash)).not.toContain("world");
     expect(projectJobs(s).openJobs).toBe(0);
   });
 
@@ -149,7 +172,39 @@ describe("[#321] simulation worker boundary", () => {
     const fresh = wire(),
       restored = await fresh.client.init({ game: cp.data, lang: "en" });
     expect(restored.checkpoint).toBe(cp.data);
+    expect(cp.meta).toMatchObject({ gameId: deserialize(cp.data).gameId, day: deserialize(cp.data).day, yr: 1996 });
+    const tick = await fresh.client.tick(1, true, { screen: "dashboard" });
+    expect(tick.meta?.day).toBe(tick.day);
+    expect(tick.projection?.screen).toBe("dashboard");
     const d = (await fresh.client.project({ screen: "dashboard" })).projection.projection as { gameId?: string };
     expect(d.gameId).toBe(deserialize(cp.data).gameId);
+  });
+
+  it("returns checkpoint metadata and tick projections without sending the full state", async () => {
+    const w = wire();
+    const ready = await w.client.init({ seed: 921, city: "mad", name: "MetaCo", lang: "en" });
+    expect(ready.meta).toMatchObject({ gameId: ready.gameId, day: 0, name: "Freelancer", yr: 1996 });
+    const tick = await w.client.tick(2, true, { screen: "dashboard" });
+    expect(tick.day).toBe(2);
+    expect(tick.meta?.day).toBe(2);
+    expect(tick.projection?.screen).toBe("dashboard");
+    expect(JSON.stringify(tick.projection)).not.toContain('"world"');
+    const snap = await w.client.snapshot("manual");
+    expect(snap.meta).toMatchObject({ gameId: ready.gameId, day: 2, name: "Freelancer" });
+  });
+
+  it("rejects pending worker requests when the worker transport fails", async () => {
+    let fail: ((message: string) => void) | undefined;
+    const client = createWorkerClient({
+      send: () => {},
+      subscribe: () => () => {},
+      subscribeError: (handler) => {
+        fail = handler;
+        return () => {};
+      },
+    });
+    const pending = client.init({ seed: 8, city: "mad", name: "Crash", lang: "en" }).catch((e) => String(e));
+    fail?.("worker crashed");
+    expect(String(await pending)).toMatch(/worker crashed/);
   });
 });
