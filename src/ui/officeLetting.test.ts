@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, newGame, type Office } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
-import { Offices } from "./screens/Offices";
+import { Mine } from "./screens/Offices";
 
 const mem = new Map<string, string>();
 const store = {
@@ -55,6 +55,8 @@ function setup(seed = 299) {
   s.hq = "of-sub";
   return s;
 }
+const cards = (s: ReturnType<typeof setup>) =>
+  renderToStaticMarkup(createElement("div", null, ...s.offices.map((o) => createElement(Mine, { s, o } as never))));
 afterEach(() => {
   setLang("en");
   mem.clear();
@@ -63,19 +65,19 @@ afterEach(() => {
 describe("[#299] rented office subletting UI", () => {
   it("offers subletting (disabled while blocked) for a rented office, and renting out for an owned one", () => {
     const s = setup();
-    const html = renderToStaticMarkup(createElement(Offices, { s } as never));
+    const html = cards(s);
     expect(html).toContain('disabled="" title="Acme Studio sublets desks there: end that first."');
     expect(html).toMatch(/disabled=""[^>]*>Sublet it out…/);
     expect(html).toContain("Rent it out…");
     const o = s.offices.find((x) => x.id === "of-own")!;
     o.letting = { ask: 2500, since: s.day - 7 };
-    const listed = renderToStaticMarkup(createElement(Offices, { s } as never));
+    const listed = cards(s);
     expect(listed).toContain("For rent at");
     o.letting = undefined;
     const rented = s.offices.find((x) => x.id === "of-sub")!;
     rented.sublet = undefined;
     rented.letting = { ask: 1500, since: s.day - 7 };
-    const subLet = renderToStaticMarkup(createElement(Offices, { s } as never));
+    const subLet = cards(s);
     expect(subLet).toContain("For sublease at");
   });
 
@@ -83,12 +85,12 @@ describe("[#299] rented office subletting UI", () => {
     const s = setup(300);
     const o = s.offices.find((x) => x.id === "of-sub")!;
     o.sublet = { who: "Big Tenant", desks: o.desks, rent: 3500, until: s.day + 400, since: s.day, whole: true };
-    const html = renderToStaticMarkup(createElement(Offices, { s } as never));
+    const html = cards(s);
     expect(html).toContain("Sublet to Big Tenant");
     expect(html).toContain("You still pay your rent of");
     expect(html).toContain("Break the sublease early");
     setLang("es");
-    const es = renderToStaticMarkup(createElement(Offices, { s } as never));
+    const es = cards(s);
     expect(es).toContain("Subarrendada a Big Tenant");
     expect(es).toContain("Sigues pagando tu alquiler");
   });

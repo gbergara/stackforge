@@ -503,7 +503,8 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
 const MODE_ORD: Record<string, number> = { onsite: 0, hybrid: 1, remote: 2 };
 export function Offices({ s }: { s: GameState }) {
   const [tab, setTab] = useDeepTab<"mine" | "living" | "market" | "prices">("offices", s.offices.length ? "mine" : "market");
-  const [view, setView] = useState<"list" | "cards">(() => (s.offices.length > 1 ? "cards" : "list"));
+  // The Offices deep link starts in the compact list; cards are an explicit choice.
+  const [view, setView] = useState<"list" | "cards">("list");
   const [pl, setPl] = useState<Place>({}),
     [kind, setKind] = useState<"all" | "office" | "cowork">("all"),
     [down, setDown] = useState(40),
