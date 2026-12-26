@@ -13,6 +13,35 @@ game.onload = async () => {
     input.value = value;
     input.dispatchEvent(new w.Event("change", { bubbles: true }));
   };
+  const selectedTeam = async () => {
+    const jt = d.getElementById("jt");
+    jt.blur();
+    await wait(30);
+    jt.focus();
+    let id;
+    for (let i = 0; i < 8 && !id; i++) {
+      await wait(50);
+      const sel = d.querySelector('[id^="jt-opt-"][aria-selected="true"]');
+      id = sel?.id.replace(/^jt-opt-/, "");
+    }
+    jt.blur();
+    await wait(40);
+    return id;
+  };
+  const chooseTeam = async (id) => {
+    const jt = d.getElementById("jt");
+    jt.blur();
+    await wait(30);
+    jt.focus();
+    let opt;
+    for (let i = 0; i < 8 && !opt; i++) {
+      await wait(50);
+      opt = d.getElementById(`jt-opt-${id}`);
+    }
+    check(opt, `team option ${id}`);
+    opt.click();
+    await wait(120);
+  };
   try {
     const state = STATES.map(JSON.parse).find(s => s.company && s.products.length && s.teams.length);
     Object.assign(state, { speed: 0, cash: 500000, start: "2005-01-08T12:00:00Z", employment: null, jobs: [], orgs: [] });
@@ -22,7 +51,7 @@ game.onload = async () => {
     for (const team of state.teams) team.duties = ["build"];
     const founder = state.people.find(p => p.founder);
     const specialist = { ...founder, id: "sec-engineer", name: "Test Security Engineer", founder: false, role: "security", track: "ic", level: 2 };
-    const ciso = { ...specialist, id: "sec-ciso", name: "Test Security Director", track: "mgr", level: 5 };
+    const ciso = { ...specialist, id: "sec-ciso", name: "Test Security Director", track: "mgr", level: 7 };
     state.people = [founder, specialist, ciso];
     for (const team of state.teams) team.members = [];
     state.teams[0].members = [founder.id];
@@ -47,7 +76,7 @@ game.onload = async () => {
       select("jr", role);
       await wait();
       const team = sf.S().teams.find(t => t.duties.includes(duty));
-      check(d.getElementById("jt").value === team.id, `${role} default team`);
+      check((await selectedTeam()) === team.id, `${role} default team`);
     }
     select("jw", "remote");
     await wait();
@@ -58,30 +87,36 @@ game.onload = async () => {
     await wait();
     select("jr", "sre");
     await wait();
-    select("jt", first.id);
-    await wait();
+    await chooseTeam(first.id);
     select("jr", "security");
     await wait();
     select("jw", "remote");
     await wait();
-    check(d.getElementById("jt").value === first.id, "explicit team survives a role change");
+    const keptTeam = await selectedTeam();
+    check(keptTeam === first.id, `explicit team survives a role change (${JSON.stringify(keptTeam)} vs ${JSON.stringify(first.id)})`);
     button("Post the job").click();
     await wait();
     check(
       sf.S().jobs.length === 2 && sf.S().jobs[0].role === "security" && sf.S().jobs[0].team === first.id,
       "post uses the explicitly selected team",
     );
-    [...d.querySelectorAll("[role=tab]")].find(t => t.textContent === "Organization").click();
+    [...d.querySelectorAll("[role=tab]")].find(t => /Org chart|Organigrama/.test(t.textContent)).click();
     sf.lang("es");
-    await wait();
-    const heading = [...d.querySelectorAll("h3")].find(h => h.textContent === "Organigrama");
-    const branch = [...heading.closest(".card").querySelectorAll(".gitem > .row b")]
-      .find(b => b.textContent === "CISO").closest(".gitem").parentElement;
-    const orgBranch = branch.querySelector(":scope > .stack > div > .stack");
-    check(orgBranch?.querySelector(":scope > .gitem b")?.textContent === "Seguridad", "Security organization reports to the CISO");
-    const teamNode = orgBranch.querySelector(":scope > .stack > div > .gitem");
-    check(teamNode?.querySelector("b")?.textContent === security.name, "Security team belongs to the Security organization");
-    check(teamNode.textContent.includes("equilibrado"), "chart workload status is in Spanish");
+    await wait(300);
+    const chart = d.querySelector("[data-org-chart]");
+    check(chart, "missing Org chart tab");
+    const listBtn = [...chart.querySelectorAll("button")].find(b => /^(List|Lista)$/.test(b.textContent.trim()));
+    check(listBtn, "missing List view button");
+    listBtn.click();
+    await wait(200);
+    check(chart.querySelector(".org-tree"), "list org chart did not render");
+    const cisoNode = chart.querySelector('[data-org-exec="CISO"]');
+    check(cisoNode, "CISO not shown as an executive");
+    const secOrg = cisoNode.querySelector('[data-org-duty="security"]');
+    check(secOrg, "Security organization reports to the CISO");
+    const teamChip = secOrg.querySelector(`[data-org-team="${security.id}"]`);
+    check(teamChip, "Security team belongs to the Security organization");
+    check(teamChip.textContent.includes("equilibrado"), "chart workload status is in Spanish");
     out.textContent = "NO ERRORS";
   } catch (e) { out.textContent = String(e); }
 };
