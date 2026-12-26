@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.7](https://github.com/gbergara/stackforge/compare/v0.114.6...v0.114.7) (2026-12-26)
+
+### 🐛 Fixes
+
+* **exec:** base revenue OKRs on operating revenue and clarify progress (fixes [#327](https://github.com/gbergara/stackforge/issues/327)) ([d3219ff](https://github.com/gbergara/stackforge/commit/d3219ff487fa4cbd80af16e338a63d84396a7256))
+
 ## [0.114.6](https://github.com/gbergara/stackforge/compare/v0.114.5...v0.114.6) (2026-12-26)
 
 ### ⚡ Performance
