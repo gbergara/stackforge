@@ -288,78 +288,15 @@ export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
   );
 }
 
-/** [M120] The company as a tree: you and the CEO, each organization with its director, each team with its lead,
- * people and how much work per person it carries against the organization's average. */
-// [#88] the org chart's pieces live outside the component, so they aren't remounted on every render
-const OrgNode = ({ children, w = 220, accent, onClick }: { children: ReactNode; w?: number; accent?: string; onClick?: () => void }) => (
-  // biome-ignore lint/a11y/noStaticElementInteractions: when clickable it's a button (role, tabIndex, Enter and Space); otherwise a box
-  // biome-ignore lint/a11y/useKeyWithClickEvents: it has onKeyDown when clickable
-  <div
-    className="gitem"
-    onClick={onClick}
-    title={onClick ? tr("Click to see the people") : undefined}
-    style={{
-      width: w,
-      flex: "0 0 auto",
-      boxSizing: "border-box",
-      overflow: "hidden",
-      overflowWrap: "anywhere",
-      padding: "8px 10px",
-      borderTop: `3px solid ${accent ?? "var(--line)"}`,
-      cursor: onClick ? "pointer" : undefined,
-    }}
-  >
-    {children}
-  </div>
-);
-const OrgBranch = ({ head, kids }: { head: ReactNode; kids: ReactNode[] }) => (
-  <div className="stack" style={{ gap: 8, alignItems: "flex-start", flex: "0 0 auto" }}>
-    {head}
-    {kids.length > 0 && (
-      <div className="stack" style={{ gap: 8, marginLeft: 18, paddingLeft: 14, borderLeft: "2px solid var(--line)", flex: "0 0 auto" }}>
-        {kids.map((k, i) => (
-          <div key={i} style={{ position: "relative" }}>
-            <span style={{ position: "absolute", left: -14, top: 18, width: 12, borderTop: "2px solid var(--line)" }} />
-            {k}
-          </div>
-        ))}
-      </div>
-    )}
-  </div>
-);
-const OrgTree = ({ root, cols }: { root: ReactNode; cols: ReactNode[] }) => (
-  <div className="stack" style={{ gap: 0, alignItems: "flex-start", width: "max-content", paddingBottom: 6 }}>
-    {root}
-    <span style={{ height: 14, marginLeft: 24, borderLeft: "2px solid var(--line)" }} />
-    <div
-      className="row"
-      style={{ gap: 24, alignItems: "flex-start", flexWrap: "nowrap", position: "relative", paddingTop: 14, width: "max-content" }}
-    >
-      {cols.map((c, i) => (
-        <div key={i} style={{ position: "relative", flex: "0 0 auto" }}>
-          {cols.length > 1 && (
-            <span
-              style={{
-                position: "absolute",
-                top: -14,
-                left: i === 0 ? 24 : -12,
-                ...(i === cols.length - 1 ? { width: 36 + (i === 0 ? -24 : 0) } : { right: -12 }),
-                borderTop: "2px solid var(--line)",
-              }}
-            />
-          )}
-          <span style={{ position: "absolute", top: -14, left: 24, height: 14, borderLeft: "2px solid var(--line)" }} />
-          {c}
-        </div>
-      ))}
-    </div>
-  </div>
-);
+/** [M120] The company as a tree: company/CEO apex, C-levels, each organization with its director, and compact team
+ * chips. [#310] Readable without horizontal scroll; Support reports to COO, else CTO, else the CEO; empty executive
+ * seats do not take up full columns. */
 export function OrgChart({ s }: { s: GameState }) {
   const [open, setOpen] = useState<string | null>(null);
   const orgs = s.orgs ?? [],
-    me = s.people.find((p) => p.founder);
-  const free = s.teams.filter((t) => t.members.length && !orgs.some((o) => o.teams.includes(t.id)));
+    me = s.people.find((p) => p.founder),
+    hiredCeo = s.people.find((p) => p.role === "ceo" && !p.founder),
+    free = s.teams.filter((t) => t.members.length && !orgs.some((o) => o.teams.includes(t.id)));
   // [M120] a team's lead: its own manager, not the org's director who happens to sit in it (they lead only if nobody else does)
   const leadOf = (t: GameState["teams"][number]) => {
     const dir = (s.orgs ?? []).find((o) => o.teams.includes(t.id))?.director;
@@ -374,16 +311,23 @@ export function OrgChart({ s }: { s: GameState }) {
       .map((a) => s.products.find((p) => p.id === (a.target as { id: string }).id)?.name)
       .filter(Boolean) as string[];
   const tone = (r: number) => (r > 1.4 ? "var(--bad)" : r > 1.15 ? "var(--warn)" : r < 0.6 ? "var(--info, #6aa9ff)" : "var(--good)");
-  const teamNode = (t: GameState["teams"][number], r?: { ratio: number }) => {
+  const teamChip = (t: GameState["teams"][number], r?: { ratio: number }) => {
     const l = leadOf(t),
       ps = prods(t);
     return (
-      <OrgNode key={t.id} w={190} accent={r ? tone(r.ratio) : undefined} onClick={() => setOpen(t.id)}>
-        <div className="row between small">
-          <b style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{teamLabel(t)}</b>
-          <span className="num mute">{t.members.length} 👤</span>
-        </div>
-        <div className="tiny mute">
+      <button
+        key={t.id}
+        type="button"
+        className="btn sm"
+        data-org-team={t.id}
+        onClick={() => setOpen(t.id)}
+        title={tr("Click to see the people")}
+        style={{ display: "grid", gap: 2, textAlign: "left", height: "auto", whiteSpace: "normal", alignItems: "flex-start" }}
+      >
+        <span>
+          <b>{teamLabel(t)}</b> <span className="num mute">{t.members.length} 👤</span>
+        </span>
+        <span className="tiny mute" style={{ whiteSpace: "normal" }}>
           {l
             ? tr("Lead: {{name}}", { name: l.name })
             : (() => {
@@ -399,94 +343,106 @@ export function OrgChart({ s }: { s: GameState }) {
               {tr("· too big to run well")}
             </span>
           )}
-        </div>
-        {ps.length > 0 && (
-          <div className="tiny dim" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={ps.join(", ")}>
-            {ps.join(", ")}
-          </div>
-        )}
-        {r && (
-          <div className="tiny" style={{ color: tone(r.ratio) }} title={tr("Work per person against the organization's average (1.0×)")}>
-            {r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ·{" "}
-            {r.ratio.toFixed(2)}×
-          </div>
-        )}
-      </OrgNode>
+          {r && (
+            <span style={{ color: tone(r.ratio) }} title={tr("Work per person against the organization's average (1.0×)")}>
+              {" "}
+              · {r.ratio > 1.4 ? tr("overloaded") : r.ratio > 1.15 ? tr("busy") : r.ratio < 0.6 ? tr("spare hands") : tr("balanced")} ·{" "}
+              {r.ratio.toFixed(2)}×
+            </span>
+          )}
+          {ps.length > 0 && <span> · {ps.join(", ")}</span>}
+        </span>
+      </button>
     );
   };
-  const orgBranch = (o: (typeof orgs)[number]) => {
+  const orgCard = (o: (typeof orgs)[number]) => {
     const d = s.people.find((p) => p.id === o.director),
       loads = teamLoads(s, o),
       ppl = o.teams.reduce((a, id) => a + (s.teams.find((t) => t.id === id)?.members.length ?? 0), 0);
     const worst = Math.max(0, ...[...loads.values()].map((x) => x.ratio)),
       best = Math.min(9, ...[...loads.values()].map((x) => x.ratio));
     return (
-      <OrgBranch
-        key={o.id}
-        head={
-          <OrgNode w={210} accent="var(--info, #6aa9ff)">
-            <div className="row" style={{ gap: 8 }}>
-              {d && <Av p={d} />}
-              <div>
-                <b>{tx(o.name)}</b>
-                <div className="tiny mute">
-                  {tr("{{v0}} · {{ppl}} people", { v0: d ? tr("Director: {{name}}", { name: d.name }) : tr("No director"), ppl })}
-                </div>
-                {loads.size > 1 && (
-                  <div className="tiny" style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>
-                    {worst / Math.max(0.01, best) > 1.5
-                      ? tr("uneven: {{v0}}×–{{v1}}×{{v2}}", {
-                          v0: best.toFixed(1),
-                          v1: worst.toFixed(1),
-                          v2: d ? tr(", the director moves people monthly") : "",
-                        })
-                      : tr("work evenly spread")}
-                  </div>
-                )}
-              </div>
-            </div>
-          </OrgNode>
-        }
-        kids={o.teams
-          .map((id) => s.teams.find((t) => t.id === id))
-          .filter((t): t is NonNullable<typeof t> => !!t)
-          .map((t) => teamNode(t, loads.get(t.id)))}
-      />
+      <div key={o.id} className="gitem stack" data-org-duty={o.duty} style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
+        <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
+          <b>{tx(o.name)}</b>
+          <span className="tiny mute">{ppl === 1 ? tr("1 person") : tr("{{ppl}} people", { ppl })}</span>
+        </div>
+        <div className="tiny" style={{ color: d ? undefined : "var(--mute)" }}>
+          {d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}
+          {loads.size > 1 && (
+            <span style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>
+              {" "}
+              ·{" "}
+              {worst / Math.max(0.01, best) > 1.5
+                ? tr("uneven: {{v0}}×–{{v1}}×{{v2}}", {
+                    v0: best.toFixed(1),
+                    v1: worst.toFixed(1),
+                    v2: d ? tr(", the director moves people monthly") : "",
+                  })
+                : tr("work evenly spread")}
+            </span>
+          )}
+        </div>
+        {o.teams.length > 0 ? (
+          <div className="row" style={{ gap: 5, flexWrap: "wrap", alignItems: "stretch" }}>
+            {o.teams
+              .map((id) => s.teams.find((t) => t.id === id))
+              .filter((t): t is NonNullable<typeof t> => !!t)
+              .map((t) => teamChip(t, loads.get(t.id)))}
+          </div>
+        ) : (
+          <span className="tiny mute">{tr("No teams yet")}</span>
+        )}
+      </div>
     );
   };
-  // [M120] the C-suite under the company; each organization reports to the executive whose area it is (else the CEO)
-  const AREA: [RegExp, Duty[]][] = [
-    [/CTO|Head of Infrastructure/, ["build", "ops", "sre"]],
-    [/CISO|Chief Information Security Officer/, ["security"]],
-    [/General Counsel|Head of Legal/, ["legal"]],
-    [/CMO/, ["growth"]],
-    [/VP of Sales/, ["clients", "growth"]],
-    [/CFO/, ["finance"]],
-    [/Head of People/, ["people"]],
-    [/CPO|Chief Product Officer|Head of Product/, ["product"]],
-    [/Customer Success/, ["support"]],
-  ];
+  // [#310] C-levels under the CEO, excluding the founder and the hired CEO shown at the apex.
   const execs = s.people
-    .filter((p) => p.role === "ceo" || (p.track === "mgr" && p.level >= 5) || (p.founder && !/Chair/.test(seatOf(p, s) ?? "")))
+    .filter((p) => !p.founder && p !== hiredCeo && !!seatOf(p, s))
     .map((p) => ({ p, title: (seatOf(p, s) ?? "").replace(/^Founder & /, "") }));
-  if (!execs.some((x) => /CEO/.test(x.title))) {
-    const f = s.people.find((p) => p.founder);
-    if (f && !execs.some((x) => x.p === f)) execs.unshift({ p: f, title: "CEO" });
+  const findExec = (re: RegExp) => execs.find((x) => re.test(x.title))?.p;
+  // Each organization reports to the executive whose area it is. Support falls back to the CTO, then the CEO.
+  const orgExec = (o: (typeof orgs)[number]) => {
+    switch (o.duty) {
+      case "build":
+      case "ops":
+      case "sre":
+        return findExec(/CTO|Head of Infrastructure/);
+      case "security":
+        return findExec(/CISO|Chief Information Security Officer/) ?? findExec(/CTO|Head of Infrastructure/);
+      case "legal":
+        return findExec(/General Counsel|Head of Legal/);
+      case "growth":
+        return findExec(/CMO/) ?? findExec(/VP of Sales/) ?? findExec(/COO/);
+      case "clients":
+        return findExec(/VP of Sales/) ?? findExec(/CMO/) ?? findExec(/COO/);
+      case "finance":
+        return findExec(/CFO/);
+      case "people":
+        return findExec(/Head of People/);
+      case "product":
+        return findExec(/CPO|Chief Product Officer|Head of Product/);
+      case "support":
+        return findExec(/^COO\b/) ?? findExec(/CTO|Head of Infrastructure/);
+      default:
+        return undefined;
+    }
+  };
+  const byExec = new Map<string, typeof orgs>(),
+    ceoOrgs: typeof orgs = [];
+  for (const o of orgs) {
+    const e = orgExec(o);
+    if (e) byExec.set(e.id, [...(byExec.get(e.id) ?? []), o]);
+    else ceoOrgs.push(o);
   }
-  execs.sort((a, b) => (/CEO/.test(b.title) ? 1 : 0) - (/CEO/.test(a.title) ? 1 : 0));
-  const claimed = new Set<string>();
-  const execCols = execs.map((x) => {
-    const duties = AREA.find(([r]) => r.test(x.title))?.[1] ?? [];
-    const mine = orgs.filter((o) => !claimed.has(o.id) && duties.includes(o.duty));
-    mine.forEach((o) => claimed.add(o.id));
-    return { ...x, mine };
-  });
-  const boss = execCols.find((x) => /CEO/.test(x.title)) ?? execCols[0];
-  if (boss) boss.mine.push(...orgs.filter((o) => !claimed.has(o.id)));
-  const total = s.people.length;
-  // root centred on top, organizations as columns joined by a bar, teams hanging under each
+  const withOrgs = execs.filter((x) => (byExec.get(x.p.id) ?? []).length),
+    emptyExecs = execs.filter((x) => !(byExec.get(x.p.id) ?? []).length);
+  const total = s.people.length,
+    teamCount = s.teams.filter((t) => t.members.length).length;
+  const peopleTxt = (n: number) => (n === 1 ? tr("1 person") : tr("{{ppl}} people", { ppl: n }));
+  const apexTitle = hiredCeo ? "CEO" : me ? ((seatOf(me, s) ?? "CEO").includes("CEO") ? seatOf(me, s)! : `CEO · ${seatOf(me, s)}`) : "CEO";
   return (
-    <div className="card stack" style={{ gap: 12, overflowX: "auto" }}>
+    <section className="card stack" style={{ gap: 10 }} data-org-chart="" aria-label={tr("Org chart")}>
       {open &&
         (() => {
           const t = s.teams.find((x) => x.id === open);
@@ -503,63 +459,126 @@ export function OrgChart({ s }: { s: GameState }) {
         })()}
       <div className="cardh">
         <h3>{tr("Org chart")}</h3>
-        <span className="mute small">
-          {tr("{{total}} people · {{length}} organizations · {{v2}} teams", {
-            total,
-            length: orgs.length,
-            v2: s.teams.filter((t) => t.members.length).length,
-          })}
+        <span className="row small mute" style={{ gap: 4, flexWrap: "wrap" }}>
+          <span>{peopleTxt(total)}</span>·
+          <span>
+            {orgs.length} {orgs.length === 1 ? tr("organization") : tr("organizations")}
+          </span>
+          ·
+          <span>
+            {teamCount} {teamCount === 1 ? tr("team") : tr("teams")}
+          </span>
         </span>
       </div>
-      <OrgTree
-        root={
-          <OrgNode w={260} accent="var(--accent, #f5b942)">
-            <div className="row" style={{ gap: 8 }}>
-              {me && <Av p={me} />}
-              <div>
-                <b>{s.company?.name ?? tr("Your company")}</b>
-                <div className="tiny mute">
-                  {tr("{{ppl}} people", { ppl: total })}
-                  {me && /Chair/.test(seatOf(me, s) ?? "") ? tr(" · {{name}}, Founder & Chair", { name: me.name }) : ""}
+      <div className="stack" style={{ gap: 10 }} role="list" aria-label={tr("Org chart")}>
+        {hiredCeo ? (
+          <div className="stack" style={{ gap: 0, alignItems: "center" }}>
+            <div
+              className="gitem"
+              role="listitem"
+              data-org-company=""
+              style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
+            >
+              <div className="row" style={{ gap: 8 }}>
+                {me && <Av p={me} />}
+                <div style={{ minWidth: 0 }}>
+                  <b>{s.company?.name ?? tr("Your company")}</b>
+                  <div className="tiny mute">
+                    {peopleTxt(total)}
+                    {me ? tr(" · {{name}}, Founder & Chair", { name: me.name }) : ""}
+                  </div>
                 </div>
               </div>
             </div>
-          </OrgNode>
-        }
-        cols={[
-          ...execCols.map(({ p, title, mine }) => (
-            <OrgBranch
-              key={p.id}
-              head={
-                <OrgNode w={230} accent="var(--accent, #f5b942)">
-                  <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                    <Av p={p} />
-                    <div style={{ minWidth: 0 }}>
-                      <b>{title}</b>
-                      <div className="tiny mute">{p.founder ? tr("You") : p.name}</div>
-                    </div>
+            <span style={{ height: 12, borderLeft: "2px solid var(--line)" }} />
+            <div
+              className="gitem"
+              role="listitem"
+              data-org-apex=""
+              style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 340px)" }}
+            >
+              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+                <Av p={hiredCeo} />
+                <div style={{ minWidth: 0 }}>
+                  <b>{apexTitle}</b>
+                  <div className="tiny mute">{hiredCeo.name}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            className="gitem"
+            role="listitem"
+            data-org-apex=""
+            style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
+          >
+            <div className="row" style={{ gap: 8 }}>
+              {me && <Av p={me} />}
+              <div style={{ minWidth: 0 }}>
+                <b>{s.company?.name ?? tr("Your company")}</b>
+                <div className="tiny mute">
+                  {me ? `${me.name} · ` : ""}
+                  {apexTitle} · {peopleTxt(total)}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+        {ceoOrgs.length > 0 && (
+          <div className="stack" role="listitem" data-org-ceo-orgs="" style={{ gap: 5 }}>
+            <span className="tiny mute">{tr("Reports to the CEO")}</span>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, alignItems: "start" }}>
+              {ceoOrgs.map(orgCard)}
+            </div>
+          </div>
+        )}
+        <div
+          role="list"
+          aria-label={tr("Leadership and organizations")}
+          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, alignItems: "start" }}
+        >
+          {withOrgs.map(({ p, title }) => (
+            <div key={p.id} role="listitem" data-org-exec={title} className="stack" style={{ gap: 5, minWidth: 0 }}>
+              <div className="gitem" style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)" }}>
+                <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+                  <Av p={p} />
+                  <div style={{ minWidth: 0 }}>
+                    <b>{title}</b>
+                    <div className="tiny mute">{p.name}</div>
                   </div>
-                </OrgNode>
-              }
-              kids={mine.map(orgBranch)}
-            />
-          )),
-          ...(free.length
-            ? [
-                <OrgBranch
-                  key="free"
-                  head={
-                    <OrgNode w={210}>
-                      <b>{tr("Not in an organization")}</b>
-                      <div className="tiny mute">{tr("{{length}} teams you steer by hand", { length: free.length })}</div>
-                    </OrgNode>
-                  }
-                  kids={free.map((t) => teamNode(t))}
-                />,
-              ]
-            : []),
-        ]}
-      />
+                </div>
+              </div>
+              <div className="stack" style={{ gap: 5, marginLeft: 8, paddingLeft: 8, borderLeft: "2px solid var(--line)" }}>
+                {(byExec.get(p.id) ?? []).map(orgCard)}
+              </div>
+            </div>
+          ))}
+          {free.length > 0 && (
+            <div role="listitem" data-org-unassigned="" className="gitem stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
+              <b>{tr("Not in an organization")}</b>
+              <span className="tiny mute">
+                {free.length === 1 ? tr("1 team you steer by hand") : tr("{{length}} teams you steer by hand", { length: free.length })}
+              </span>
+              <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
+                {free.map((t) => teamChip(t))}
+              </div>
+            </div>
+          )}
+        </div>
+        {emptyExecs.length > 0 && (
+          <div className="stack" style={{ gap: 4 }} data-org-empty-execs="">
+            <span className="tiny mute">{tr("Executives without organizations yet")}</span>
+            <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
+              {emptyExecs.map(({ p, title }) => (
+                <span key={p.id} className="pill" data-org-exec={title}>
+                  <b>{title}</b> · {p.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
       <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
         <span className="mute">{tr("Team colour, work per person against its organization:")}</span>
         {(
@@ -576,7 +595,7 @@ export function OrgChart({ s }: { s: GameState }) {
           </span>
         ))}
       </div>
-    </div>
+    </section>
   );
 }
 
