@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.117.0](https://github.com/gbergara/stackforge/compare/v0.116.0...v0.117.0) (2026-12-26)
+
+### ✨ Features
+
+* **team:** make org chart a zoomable interactive map with search and list fallback (fixes [#326](https://github.com/gbergara/stackforge/issues/326)) ([04a866a](https://github.com/gbergara/stackforge/commit/04a866a9c0f43295e416cda30249085e45db96cb))
+
 ## [0.116.0](https://github.com/gbergara/stackforge/compare/v0.115.0...v0.116.0) (2026-12-26)
 
 ### ✨ Features
