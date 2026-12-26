@@ -9,6 +9,7 @@ import { opsNeed } from "./reliability";
 import { logCareer } from "./people";
 import { deptCap, hrCov, recruitCov } from "./hr";
 import { teamHeadroom } from "./budget";
+import { autoHirePlacement, hiringPrefs } from "./offices";
 // Leads, managers and directors run part of the company for you. Every month each lead looks at
 // what their team works on and asks for the people it lacks, with a reason; directors propose
 // new teams when a team gets too big to manage or mixes unrelated jobs.
@@ -369,9 +370,27 @@ export function approveHeadcount(s: GameState, role: RoleId, team: string, lvl: 
       v1: s.teams.find((t) => t.id === team)?.name ?? tr("the team"),
     });
   }
-  // hire where most of the team sits (a branch team hires locally)
+  // hire where most of the team sits (a branch team hires locally), unless country hiring preferences decide
   const t = s.teams.find((x) => x.id === team),
-    seats = new Map<string, number>();
+    prefs = hiringPrefs(s);
+  if (prefs.prefer.length || prefs.avoid.length) {
+    const place = autoHirePlacement(s, "hybrid");
+    return (
+      postJob(s, {
+        role,
+        lvl,
+        sal: jobMarket(s, { lvl, remote: place.remote, role, office: place.office, from: place.from }),
+        remote: place.remote,
+        from: place.from,
+        lang: "",
+        chan: "community",
+        team,
+        office: place.office,
+        auto: true,
+      }) || tr("Job posted: {{v0}} {{l}}.", { v0: LV[lvl], l: roleOf(role).l })
+    );
+  }
+  const seats = new Map<string, number>();
   for (const id of t?.members ?? []) {
     const p = s.people.find((x) => x.id === id);
     if (p?.office && p.mode !== "remote") seats.set(p.office, (seats.get(p.office) ?? 0) + 1);

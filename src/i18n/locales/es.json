@@ -7428,5 +7428,12 @@
  "Perks in this office": "Ventajas en esta oficina",
  "No office perks yet.": "Todavía no hay ventajas de oficina.",
  "Local time {{time}} · {{tz}} · {{period}}": "Hora local {{time}} · {{tz}} · {{period}}",
- "{{m2}} m² · {{desks}} desks": "{{m2}} m² · {{desks}} mesas"
+ "{{m2}} m² · {{desks}} desks": "{{m2}} m² · {{desks}} mesas",
+ "Hiring countries": "Países de contratación",
+ "Automatic job posts use preferred countries first and avoid the rest. Manual posts can still choose any office.": "Las ofertas automáticas usan primero los países preferidos y evitan el resto. Las ofertas manuales pueden seguir eligiendo cualquier oficina.",
+ "Hiring preference for {{country}}": "Preferencia de contratación para {{country}}",
+ "Prefer": "Preferir",
+ "Avoid": "Evitar",
+ "Hiring preferences updated.": "Preferencias de contratación actualizadas.",
+ ": the best rent over the sublease once the wait is counted.": ": el mejor alquiler durante el subarriendo contando la espera."
 }

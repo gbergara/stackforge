@@ -17,7 +17,18 @@ import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } 
 import { heatApplicants, marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
 import { careStart, relStart, secStart, dbStart, craftOf, postTitle, logCareer, titleOf } from "./people";
-import { deskNeed, desksUsedAll, seatNew, roomIn, officesWithRoom, officeCap, desksUsed } from "./offices";
+import {
+  autoHirePlacement,
+  defaultHireOffice,
+  deskNeed,
+  desksUsedAll,
+  hiringPrefs,
+  seatNew,
+  roomIn,
+  officesWithRoom,
+  officeCap,
+  desksUsed,
+} from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk, Team } from "./types";
 import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
 import { roleTools } from "./data/roleTools";
@@ -105,7 +116,9 @@ function roleTech(s: GameState, role: RoleId): string[] {
 
 export function genApp(s: GameState, j: JobPost): Applicant {
   const r = rng(s);
-  const ccs = Object.keys(NAMES);
+  const ccs = Object.keys(NAMES),
+    avoid = new Set(hiringPrefs(s).avoid),
+    pickable = ccs.filter((c) => !avoid.has(c));
   // [M88] remote applicants come from each country in proportion to its developer pool
   const of = s.offices.find((o) => o.id === j.office) ?? s.offices.find((o) => o.id === s.hq),
     local = of ? cityById(of.city).cc : HQ,
@@ -113,13 +126,14 @@ export function genApp(s: GameState, j: JobPost): Applicant {
   // [M122] remote applicants: pool size × closeness (same continent full weight, elsewhere a third: time zones, language)
   const near = (c: string) => (POOL[c] ?? 0.5) * (CONTINENT_OF[c] === CONTINENT_OF[local] ? 1 : 0.33);
   const pickCc = () => {
-    const tot = ccs.reduce((a, c) => a + near(c), 0);
+    const pool = pickable.length ? pickable : ccs,
+      tot = pool.reduce((a, c) => a + near(c), 0);
     let x = r.next() * tot;
-    for (const c of ccs) {
+    for (const c of pool) {
       x -= near(c);
       if (x <= 0) return c;
     }
-    return ccs[0];
+    return pool[0];
   };
   // remote posts aimed at one country draw from it; hybrid ones mostly (people living near an office or travelling in)
   const cc =
@@ -209,6 +223,11 @@ export function postJob(
     if (!s.teams[0]) return tr("You have no team to hire into.");
     o = { ...o, team: s.teams[0].id };
   }
+  // [#298] automatic posts follow the country preferences: preferred/allowed office with room, else remote
+  if (o.auto) {
+    const place = autoHirePlacement(s, o.remote, o.office);
+    o = { ...o, office: place.office, remote: place.remote, from: o.from ?? place.from };
+  }
   // a leader's or advice's post with no desk anywhere hires remote instead of failing
   if (o.auto && o.remote !== "remote" && hireBlock(s, o.remote) && !hireBlock(s, "remote"))
     o = { ...o, remote: "remote", office: undefined };
@@ -226,6 +245,8 @@ export function postJob(
   if (!ch) return tr("Pick a channel.");
   if (o.chan === "inhouse" && !deptCap(s, "people").cap)
     return tr("You have no recruiter to source this. Hire one, or post on a job board.");
+  // automatic posts pay the market where they finally hire (office, or target country for remote)
+  if (o.auto) o = { ...o, sal: jobMarket(s, o) };
   const floor = Math.max(50, Math.round((jobMarket(s, o) * 0.4) / 50) * 50);
   if (!(o.sal >= floor)) return tr("Set a monthly salary of at least {{v0}} (40% of the market here).", { v0: fmt$(floor) });
   if (o.from && o.remote === "onsite") o = { ...o, from: undefined };
@@ -241,9 +262,10 @@ export function postJob(
     const want = s.offices.find((x) => x.id === (o.office ?? s.hq)),
       room = officesWithRoom(s, o.remote);
     if (!want || roomIn(s, want) < deskNeed(o.remote) * (o.auto ? 1 : n) - 1e-9) {
-      if (o.auto && room.length) o = { ...o, office: room[0].id };
-      else if (o.auto) o = { ...o, remote: "remote", office: undefined };
-      else
+      if (o.auto) {
+        const place = autoHirePlacement(s, o.remote, o.office);
+        o = { ...o, office: place.office, remote: place.remote, from: o.from ?? place.from };
+      } else
         return room.length
           ? tr("{{v0}} is full (counting the posts already hiring for it). Pick {{v1}}, or post it remote.", {
               v0: want?.name ?? tr("That office"),
@@ -562,7 +584,7 @@ export function hireInbound(s: GameState, id: string, team: string, salary?: num
   const h: PendingHire = { src: "inbound", a, role: a.role, sal, mode, team };
   // [#18] people who'd move here from a country without free movement join when their permit is granted
   {
-    const dest = workCc(s),
+    const dest = workCc(s, mode === "remote" ? undefined : defaultHireOffice(s, mode)),
       need = hireNeed(s, a, a.role, sal, mode, dest);
     if (need) return waitForPermit(s, h, dest, need);
   }

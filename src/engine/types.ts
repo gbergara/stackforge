@@ -1073,6 +1073,8 @@ export interface GameState {
   autoClients?: { on: boolean; minDay: number; maxJobs: number; neg?: { price?: boolean; time?: boolean; pay?: boolean } };
   /** [#275] client work intake/capacity policy set by the VP of Sales or Client work director */
   clientPolicy?: import("./contracts").ClientPolicy;
+  /** [#298] automatic hiring preference by country: preferred countries first, avoided countries skipped */
+  hiringPrefs?: { prefer?: string[]; avoid?: string[] };
   ack: Record<string, { day: number; level: "bad" | "warn" | "tip" }>;
   /** homes you let out (see property.ts) */
   props?: import("./property").Property[];

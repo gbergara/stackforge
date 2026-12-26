@@ -405,6 +405,93 @@ describe("delegated holidays for teamless C-levels (#297)", () => {
   });
 });
 
+describe("hiring-country preferences (#298)", () => {
+  it("steers automatic posts, seating and remote candidates by preferred and avoided countries", async () => {
+    const O = await import("./offices");
+    const s = newGame98(430);
+    company(s, 10_000_000);
+    const base = s.offices[0]!,
+      bcn = {
+        ...base,
+        id: "of-bcn",
+        name: "Barcelona",
+        city: "bcn",
+        kind: "office" as const,
+        own: false,
+        rent: 3000,
+        desks: 10,
+        m2: 120,
+        sublet: undefined,
+        renoUntil: undefined,
+      },
+      ber = {
+        ...base,
+        id: "of-ber",
+        name: "Berlin",
+        city: "ber",
+        kind: "office" as const,
+        own: false,
+        rent: 2000,
+        desks: 2,
+        m2: 40,
+        sublet: undefined,
+        renoUntil: undefined,
+      };
+    s.offices = [bcn, ber];
+    s.hq = bcn.id;
+    s.people.find((p) => p.founder)!.office = bcn.id;
+    hire(s, "backend", "t0", [60, 60, 60, 60], { office: ber.id, mode: "onsite" });
+    hire(s, "backend", "t0", [60, 60, 60, 60], { office: ber.id, mode: "onsite" });
+    const autoPost = () =>
+      act(s, { t: "postJob", role: "frontend", lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "auto::0" } as never);
+    expect(autoPost()).not.toMatch(/Not enough|full/);
+    expect(s.jobs[0].office).toBe(bcn.id); // old rule: HQ first
+    s.jobs = [];
+    act(s, { t: "hiringPref", cc: "ES", pref: "avoid" });
+    autoPost();
+    expect(s.jobs[0]).toMatchObject({ remote: "remote", office: undefined });
+    s.jobs = [];
+    act(s, { t: "hiringPref", cc: "ES", pref: "" });
+    act(s, { t: "hiringPref", cc: "DE", pref: "prefer" });
+    autoPost();
+    expect(s.jobs[0]).toMatchObject({ remote: "remote", from: "DE", office: undefined });
+    s.jobs = [];
+    ber.desks = 4;
+    autoPost();
+    expect(s.jobs[0]).toMatchObject({ office: ber.id, remote: "hybrid" });
+    // manual posts may override the preference and pick any office
+    act(s, { t: "hiringPref", cc: "ES", pref: "avoid" });
+    s.jobs = [];
+    expect(
+      act(s, {
+        t: "postJob",
+        role: "designer",
+        lvl: 1,
+        sal: 3000,
+        remote: "hybrid",
+        lang: "",
+        chan: "board",
+        team: s.teams[0].id,
+        office: bcn.id,
+      } as never),
+    ).toMatch(/Job posted/);
+    expect(s.jobs[0].office).toBe(bcn.id);
+    // inbound seating follows the preferred country
+    const newbie = makePerson(s, { name: "Inbound Pref", cc: "ES", sk: [60, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 3000);
+    newbie.mode = "onsite";
+    O.seatNew(s, newbie);
+    expect(newbie.office).toBe(ber.id);
+    // random remote candidates skip avoided countries
+    s.jobs = [];
+    expect(
+      act(s, { t: "postJob", role: "support", lvl: 1, sal: 3000, remote: "remote", lang: "", chan: "board", team: s.teams[0].id } as never),
+    ).toMatch(/Job posted/);
+    const remoteJob = s.jobs.find((j) => j.role === "support")!;
+    const { genApp } = await import("./hiring");
+    for (let i = 0; i < 40; i++) expect(genApp(s, remoteJob).cc).not.toBe("ES");
+  });
+});
+
 describe("finance: forecast, accountant, CFO", () => {
   it("the month-end estimate made mid-month matches the closed month", () => {
     const s = newGame98(51);

@@ -29,7 +29,7 @@ import { JobMarket } from "./JobMarket";
 import { AddMember, DutyPicker, PeopleList, TeamCalendar, Unassigned } from "./TeamViews";
 import { isBackOffice, projectsOf, switchKeep, maxProducts, targetKey, spreadThin, balancer } from "../../engine/work";
 import { Fragment, useEffect, useState } from "react";
-import { roomIn, officesWithRoom, deskNeed, capacityAll, desksUsedAll } from "../../engine/offices";
+import { roomIn, officesWithRoom, deskNeed, capacityAll, desksUsedAll, hiringPrefs, defaultHireOffice } from "../../engine/offices";
 import {
   teamOf,
   fmt$,
@@ -1177,7 +1177,10 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     mgr: boolean;
     office: string;
   }>({
-    office: (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : s.hq) ?? "",
+    office:
+      (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : defaultHireOffice(s, pre?.remote ?? "hybrid")) ||
+      s.hq ||
+      "",
     mgr: pre?.mgr ?? false,
     role: pre?.role ?? "backend",
     lvl: pre?.lvl ?? 1,
@@ -1690,6 +1693,53 @@ export function RelocHolds({ s }: { s: GameState }) {
     </div>
   );
 }
+/** [#298] Country hiring preferences: marked countries steer automatic posts and inbound hires. */
+function HiringCountries({ s }: { s: GameState }) {
+  const prefs = hiringPrefs(s);
+  if (!s.offices.length && !prefs.prefer.length && !prefs.avoid.length) return null;
+  const ccs = [...new Set([...s.offices.map((o) => cityById(o.city).cc), ...s.people.map((p) => p.cc), ...prefs.prefer, ...prefs.avoid])]
+    .filter((cc) => !!cc && !!CNAME[cc])
+    .sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)));
+  return (
+    <div className="card stack" style={{ gap: 8 }}>
+      <div>
+        <h3>{tr("Hiring countries")}</h3>
+        <span className="small mute">
+          {tr("Automatic job posts use preferred countries first and avoid the rest. Manual posts can still choose any office.")}
+        </span>
+      </div>
+      <div className="grid g2" style={{ gap: "6px 16px" }}>
+        {ccs.map((cc) => {
+          const cur = prefs.prefer.includes(cc) ? "prefer" : prefs.avoid.includes(cc) ? "avoid" : "";
+          return (
+            <div key={cc} className="row between" style={{ gap: 8 }}>
+              <span className="small">
+                <Flag cc={cc} /> {countryLabel(cc)}
+              </span>
+              <div className="seg" role="group" aria-label={tr("Hiring preference for {{country}}", { country: countryLabel(cc) })}>
+                <button
+                  type="button"
+                  aria-pressed={cur === "prefer"}
+                  onClick={() => dispatch({ t: "hiringPref", cc, pref: cur === "prefer" ? "" : "prefer" })}
+                >
+                  {tr("Prefer")}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={cur === "avoid"}
+                  onClick={() => dispatch({ t: "hiringPref", cc, pref: cur === "avoid" ? "" : "avoid" })}
+                >
+                  {tr("Avoid")}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function Hiring({ s }: { s: GameState }) {
   const why = hireBlock(s, "remote"); // no desk free? you can still offer remote
   const [form, setForm] = useState(() => !!sessionStorage.getItem("sf.jobpos"));
@@ -1698,6 +1748,7 @@ function Hiring({ s }: { s: GameState }) {
   const [inOpen, setInOpen] = useState(() => localStorage.getItem("sf.inboundOpen") !== "0");
   return (
     <div className="stack" style={{ gap: 16 }}>
+      <HiringCountries s={s} />
       <TeamAsks s={s} />
       <Permits s={s} />
       <RelocHolds s={s} />

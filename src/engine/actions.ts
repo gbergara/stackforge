@@ -328,6 +328,7 @@ export type Action =
   | { t: "applyLoan"; lid: string; amt: number; term: number }
   | { t: "repayLoan"; id: string }
   | { t: "interviewInbound"; id: string }
+  | { t: "hiringPref"; cc: string; pref: "prefer" | "avoid" | "" }
   | { t: "hireInbound"; id: string; team: string; salary?: number; mode?: "onsite" | "hybrid" | "remote" }
   | { t: "dismissInbound"; id: string }
   | { t: "keepIntern"; id: string; salary: number }
@@ -1234,6 +1235,16 @@ function run(s: GameState, a: Action): string {
       return "";
     case "hireInbound":
       return hireInbound(s, a.id, a.team, a.salary, a.mode);
+    case "hiringPref": {
+      if (!/^[A-Z]{2}$/.test(a.cc)) return "";
+      const p = (s.hiringPrefs ??= {});
+      p.prefer = (p.prefer ?? []).filter((x) => x !== a.cc);
+      p.avoid = (p.avoid ?? []).filter((x) => x !== a.cc);
+      if (a.pref === "prefer") p.prefer.push(a.cc);
+      else if (a.pref === "avoid") p.avoid.push(a.cc);
+      if (!p.prefer.length && !p.avoid.length) s.hiringPrefs = undefined;
+      return tr("Hiring preferences updated.");
+    }
     case "dismissInbound":
       s.inbound = s.inbound.filter((x) => x.id !== a.id);
       return "";

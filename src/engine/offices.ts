@@ -77,10 +77,58 @@ export function moveInFirst(s: GameState, o: Office) {
       }),
     );
 }
-/** The office for a new hire: the one asked for if it has room, then HQ, then any office with room. */
+/** [#298] Where automatic hiring looks: preferred countries first, avoided countries skipped. */
+export function hiringPrefs(s: GameState): { prefer: string[]; avoid: string[] } {
+  const ok = (cc: unknown): cc is string => typeof cc === "string" && /^[A-Z]{2}$/.test(cc);
+  const prefer = [...new Set((s.hiringPrefs?.prefer ?? []).filter(ok))],
+    avoid = [...new Set((s.hiringPrefs?.avoid ?? []).filter((cc) => ok(cc) && !prefer.includes(cc)))];
+  return { prefer, avoid };
+}
+export function hiringCountryAllowed(s: GameState, cc: string) {
+  const p = hiringPrefs(s);
+  return !p.avoid.includes(cc) && (!p.prefer.length || p.prefer.includes(cc));
+}
+export interface HirePlacement {
+  office?: string;
+  remote: "onsite" | "hybrid" | "remote";
+  from?: string;
+}
+const officeCc = (o: Office) => cityById(o.city).cc;
+/** [#298] Where an automatic job or incoming hire lands: preferred/allowed office with room, else remote (targeting a
+ * preferred country when set). With no preference, the old rule holds: asked office, HQ, any office with room, remote. */
+export function autoHirePlacement(s: GameState, mode: "onsite" | "hybrid" | "remote", want?: string): HirePlacement {
+  const prefs = hiringPrefs(s);
+  if (mode === "remote")
+    return { remote: "remote", office: undefined, from: prefs.prefer.length ? prefs.prefer.find((cc) => !!CNAME[cc]) : undefined };
+  if (prefs.prefer.length || prefs.avoid.length) {
+    const allowed = officesWithRoom(s, mode).filter((o) => hiringCountryAllowed(s, officeCc(o)));
+    if (allowed.length) return { remote: mode, office: allowed[0].id };
+    if (prefs.prefer.length) return { remote: "remote", from: prefs.prefer.find((cc) => !!CNAME[cc]) };
+    return { remote: "remote" };
+  }
+  const need = deskNeed(mode),
+    w = want ? s.offices.find((o) => o.id === want) : hq(s);
+  if (w && roomIn(s, w) >= need - 1e-9) return { remote: mode, office: w.id };
+  const room = officesWithRoom(s, mode);
+  return room.length ? { remote: mode, office: room[0].id } : { remote: "remote" };
+}
+/** Default office for manual job forms: first preferred/allowed with room, else first allowed, else HQ. */
+export function defaultHireOffice(s: GameState, mode: "onsite" | "hybrid" | "remote", want?: string): string {
+  const place = autoHirePlacement(s, mode, want);
+  if (place.office) return place.office;
+  const allowed = s.offices.filter((o) => !o.sublet?.whole && hiringCountryAllowed(s, officeCc(o)));
+  return allowed.find((o) => roomIn(s, o) >= deskNeed(mode) - 1e-9)?.id ?? allowed[0]?.id ?? s.hq ?? "";
+}
+
+/** The office for a new hire: the one asked for if it has room, then preferred/allowed offices, then HQ/any. */
 export function seatFor(s: GameState, mode: string | undefined, want?: string): string | undefined {
   const need = deskNeed(mode),
-    fits = (o: Office) => officeCap(s, o) - desksUsed(s, o) >= need - 1e-9;
+    fits = (o: Office) => officeCap(s, o) - desksUsed(s, o) >= need - 1e-9,
+    prefs = hiringPrefs(s);
+  if (!want && (prefs.prefer.length || prefs.avoid.length)) {
+    const allowed = s.offices.filter((o) => hiringCountryAllowed(s, officeCc(o)));
+    return (allowed.find(fits) ?? allowed[0])?.id;
+  }
   const pref = [s.offices.find((o) => o.id === want), hq(s), ...s.offices].filter((o): o is Office => !!o);
   return (pref.find(fits) ?? pref[0])?.id;
 }
@@ -90,7 +138,15 @@ export function seatNew(s: GameState, p: Person, want?: string) {
   const id = seatFor(s, p.mode, want),
     o = s.offices.find((x) => x.id === id);
   p.office = id;
-  if (!o || p.founder) return;
+  if (!o) {
+    const prefs = hiringPrefs(s);
+    if (!p.founder && p.mode !== "remote" && (prefs.prefer.length || prefs.avoid.length)) {
+      p.mode = "remote";
+      (p.log ??= []).push({ d: s.day, k: "mode", t: "Now works remote (no allowed hiring office)", sal: p.salary });
+    }
+    return;
+  }
+  if (p.founder) return;
   const mine = s.people.includes(p) ? deskNeed(p.mode) : 0,
     free = officeCap(s, o) - (desksUsed(s, o) - mine);
   if (free >= deskNeed(p.mode) - 1e-9) return;
