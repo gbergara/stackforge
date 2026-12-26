@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.102.0](https://github.com/gbergara/stackforge/compare/v0.101.0...v0.102.0) (2026-12-26)
+
+### ✨ Features
+
+* **people:** add year-round company pulse and celebration hub ([5413ca7](https://github.com/gbergara/stackforge/commit/5413ca7d2017c9524d25c83e66080894024d8e0f)), closes [#248](https://github.com/gbergara/stackforge/issues/248)
+
 ## [0.101.0](https://github.com/gbergara/stackforge/compare/v0.100.0...v0.101.0) (2026-12-26)
 
 ### ✨ Features
