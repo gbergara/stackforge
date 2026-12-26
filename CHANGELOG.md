@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.6](https://github.com/gbergara/stackforge/compare/v0.114.5...v0.114.6) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** reuse typed buffers in Hungarian assignment (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([3186f77](https://github.com/gbergara/stackforge/commit/3186f77c1693f08eaef569a4a8b34f650987aa7a))
+
 ## [0.114.5](https://github.com/gbergara/stackforge/compare/v0.114.4...v0.114.5) (2026-12-26)
 
 ### 🐛 Fixes
