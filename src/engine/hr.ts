@@ -145,13 +145,23 @@ export interface CareItem {
 }
 export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]; leavers: number; cost: number; morale: number } {
   const staff = s.people.filter((p) => !p.founder);
+  const retention = hrRetention(s),
+    riskCache = new Map<string, number>(),
+    riskOf = (p: Person) => {
+      let r = riskCache.get(p.id);
+      if (r === undefined) {
+        r = 1 - Math.pow(1 - quitHazard(s, p, retention), 12);
+        riskCache.set(p.id, r);
+      }
+      return r;
+    };
   const by =
     s.people.filter((p) => roleOf(p.role).d === "people" && p.track === "mgr").sort((a, b) => b.level - a.level)[0] ??
     s.people.filter((p) => roleOf(p.role).d === "people").sort((a, b) => b.level - a.level)[0] ??
     null;
   const items: CareItem[] = [];
   for (const p of staff) {
-    const risk = 1 - Math.pow(1 - quitHazard(s, p), 12),
+    const risk = riskOf(p),
       overdue = p.readySince != null && s.day - p.readySince > 60;
     if (risk < 0.2 && p.morale >= 55 && !overdue) continue;
     const why: string[] = [],
@@ -179,7 +189,7 @@ export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]
     items.push({ p, risk, why, fixes });
   }
   items.sort((a, b) => b.risk - a.risk);
-  const leavers = staff.reduce((a, p) => a + 1 - Math.pow(1 - quitHazard(s, p), 12), 0);
+  const leavers = staff.reduce((a, p) => a + riskOf(p), 0);
   const cost = items.reduce((a, x) => a + x.risk * x.p.salary * 6, 0);
   return { by, items, leavers, cost, morale: staff.reduce((a, p) => a + p.morale, 0) / Math.max(1, staff.length) };
 }
@@ -199,13 +209,14 @@ export interface StarItem {
   fixes: { l: string; act: Action }[];
 }
 export function topPerformers(s: GameState, min = 0.8): StarItem[] {
-  const out: StarItem[] = [];
+  const out: StarItem[] = [],
+    retention = hrRetention(s);
   for (const p of s.people) {
     if (p.founder) continue;
     const pf = perfOf(s, p);
     if (!pf || pf.pct < min) continue;
     const pay = p.salary / localMarket(s, p),
-      risk = 1 - Math.pow(1 - quitHazard(s, p), 12),
+      risk = 1 - Math.pow(1 - quitHazard(s, p, retention), 12),
       promo = canPromote(s, p);
     const flags: string[] = [],
       fixes: StarItem["fixes"] = [];

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useClock } from "./store";
 import { tr, tx } from "../i18n";
 import { Av, Pill, Tabs, useDeepTab } from "./kit";
 import { Flag, openPerson } from "./face";
@@ -99,6 +100,7 @@ function PersonRow({
 
 /** [#267] Living offices: one animated scene per office, local time, real avatars, desks/gear and remote strip. */
 export function LivingOffices({ s }: { s: GameState }) {
+  useClock();
   const [sel, setSel] = useState("");
   const [view, setView] = useDeepTab<"offices" | "remote">("livingoffice", "offices");
   const [paused, setPaused] = useState(

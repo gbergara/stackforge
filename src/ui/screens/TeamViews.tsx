@@ -16,6 +16,7 @@ import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
 import { holidayName, onHoliday } from "../../engine/holidays";
 import { marketRole, payWhere, percentileIn } from "../../engine/wages";
 import { orgOf } from "../../engine/orgs";
+import { hrRetention } from "../../engine/hr";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
 import { Av, Pill } from "../kit";
@@ -33,7 +34,26 @@ const DEPTS: [string, string][] = perLang(() => [
   ["finance", tr("Finance")],
   ["people", tr("People (HR)")],
 ]);
-type Col = { k: string; l: string; v: (p: Person) => number | string; r?: boolean; tip?: string };
+type Col = { k: string; l: string; v: (r: PRow) => number | string; r?: boolean; tip?: string };
+type PRow = {
+  p: Person;
+  t?: Team;
+  leader: string;
+  dept: string;
+  teamName: string;
+  w: ReturnType<typeof workPlace>;
+  whereL: string;
+  med: number;
+  pos: number;
+  pf: number;
+  rk: number;
+  st: string;
+  vac: number;
+  allow: number;
+  search: string;
+  eligible: boolean;
+  away: boolean;
+};
 
 /* ---------------- People list ---------------- */
 export function PeopleList({ s }: { s: GameState }) {
@@ -44,61 +64,84 @@ export function PeopleList({ s }: { s: GameState }) {
     [flt, setFlt] = useState("");
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: "risk", d: -1 }),
     [sel, setSel] = useState<string[]>([]);
-  const teamOf = (p: Person) => s.teams.find((t) => t.members.includes(p.id));
-  const med = (p: Person) => marketRole(s, payWhere(s, p), p.role, p.level);
-  const risk = (p: Person) => (p.founder ? 0 : 1 - Math.pow(1 - quitHazard(s, p), 12));
+  // Precompute everything the columns, filters, sort and rows need once per render (300 people: big difference).
+  const retention = hrRetention(s),
+    teamByPerson = new Map<string, Team>();
+  for (const t of s.teams) for (const id of t.members) if (!teamByPerson.has(id)) teamByPerson.set(id, t);
+  const rows: PRow[] = s.people.map((p) => {
+    const t = teamByPerson.get(p.id),
+      leader = leaderPlace(s, p) ?? "",
+      role = roleOf(p.role),
+      w = workPlace(s, p),
+      med = p.founder ? 0 : marketRole(s, payWhere(s, p), p.role, p.level),
+      risk = p.founder ? 0 : 1 - Math.pow(1 - quitHazard(s, p, retention), 12);
+    return {
+      p,
+      t,
+      leader,
+      dept: role.d,
+      teamName: t ? teamLabel(t) : leader || "~",
+      w,
+      whereL: tx(w.l.replace(/^.*, /, "")),
+      med,
+      pos: p.founder ? -1 : percentileIn(p.salary, med, p.level),
+      pf: perfOf(s, p)?.pct ?? -1,
+      rk: risk,
+      st: statusOf(s, p),
+      vac: vacLeft(p, s),
+      allow: vacAllow(s, p),
+      search: `${tx(p.name)} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase(),
+      eligible: !p.founder && eligible(p),
+      away: onVacation(s, p) || p.sick > 0,
+    };
+  });
   const cols: Col[] = [
-    { k: "name", l: tr("Name"), v: (p) => p.name },
-    { k: "level", l: tr("Title"), v: (p) => (p.founder ? 99 : p.level * 10 + (p.track === "mgr" ? 5 : 0)) },
-    {
-      k: "team",
-      l: tr("Team"),
-      v: (p) => {
-        const t = teamOf(p);
-        return t ? teamLabel(t) : (leaderPlace(s, p) ?? "~");
-      },
-    },
-    { k: "where", l: tr("Works from"), v: (p) => tx(workPlace(s, p).l) },
-    { k: "salary", l: tr("Salary"), r: true, v: (p) => p.salary },
+    { k: "name", l: tr("Name"), v: (r) => r.p.name },
+    { k: "level", l: tr("Title"), v: (r) => (r.p.founder ? 99 : r.p.level * 10 + (r.p.track === "mgr" ? 5 : 0)) },
+    { k: "team", l: tr("Team"), v: (r) => r.teamName },
+    { k: "where", l: tr("Works from"), v: (r) => r.whereL },
+    { k: "salary", l: tr("Salary"), r: true, v: (r) => r.p.salary },
     {
       k: "pos",
       l: tr("Pay pos."),
       r: true,
       tip: tr("Percentile in the market range for their role, level and place"),
-      v: (p) => (p.founder ? -1 : percentileIn(p.salary, med(p), p.level)),
+      v: (r) => r.pos,
     },
     {
       k: "perf",
       l: tr("Output"),
       r: true,
       tip: tr("Output percentile against peers in the same department"),
-      v: (p) => perfOf(s, p)?.pct ?? -1,
+      v: (r) => r.pf,
     },
-    { k: "morale", l: tr("Morale"), r: true, v: (p) => p.morale },
-    { k: "fatigue", l: tr("Fatigue"), r: true, v: (p) => p.fatigue },
-    { k: "risk", l: tr("Risk"), r: true, tip: tr("Chance they resign within 12 months"), v: risk },
-    { k: "vac", l: tr("Holiday"), r: true, v: (p) => vacLeft(p, s) },
-    { k: "hired", l: tr("Joined"), r: true, v: (p) => -(p.founder ? 1e9 : p.hired) },
+    { k: "morale", l: tr("Morale"), r: true, v: (r) => r.p.morale },
+    { k: "fatigue", l: tr("Fatigue"), r: true, v: (r) => r.p.fatigue },
+    { k: "risk", l: tr("Risk"), r: true, tip: tr("Chance they resign within 12 months"), v: (r) => r.rk },
+    { k: "vac", l: tr("Holiday"), r: true, v: (r) => r.vac },
+    { k: "hired", l: tr("Joined"), r: true, v: (r) => -(r.p.founder ? 1e9 : r.p.hired) },
   ];
-  const ccs = [...new Set(s.people.map((p) => workPlace(s, p).cc))];
-  const FLT: [string, string, (p: Person) => boolean][] = [
-    ["noteam", tr("No team"), (p) => !teamOf(p) && !leaderPlace(s, p)],
-    ["promo", tr("Wants promotion"), (p) => !p.founder && p.readySince != null && eligible(p)],
-    ["risk", tr("At risk"), (p) => risk(p) > 0.2],
-    ["under", tr("Underpaid"), (p) => !p.founder && percentileIn(p.salary, med(p), p.level) < 0.25],
-    ["tired", tr("Tired"), (p) => p.fatigue > 60],
-    ["away", tr("Away"), (p) => onVacation(s, p) || p.sick > 0],
-    ["hybrid", tr("Hybrid"), (p) => p.mode === "hybrid"],
-    ["remote", tr("Remote"), (p) => p.mode === "remote"],
-    ["leaving", tr("Leaving"), (p) => !!p.notice],
+  const ccs = [...new Set(rows.map((r) => r.w.cc))];
+  const FLT: [string, string, (r: PRow) => boolean][] = [
+    ["noteam", tr("No team"), (r) => !r.t && !r.leader],
+    ["promo", tr("Wants promotion"), (r) => !r.p.founder && r.p.readySince != null && r.eligible],
+    ["risk", tr("At risk"), (r) => r.rk > 0.2],
+    ["under", tr("Underpaid"), (r) => !r.p.founder && r.pos < 0.25],
+    ["tired", tr("Tired"), (r) => r.p.fatigue > 60],
+    ["away", tr("Away"), (r) => r.away],
+    ["hybrid", tr("Hybrid"), (r) => r.p.mode === "hybrid"],
+    ["remote", tr("Remote"), (r) => r.p.mode === "remote"],
+    ["leaving", tr("Leaving"), (r) => !!r.p.notice],
   ];
-  let list = s.people.filter(
-    (p) =>
-      (!q || `${tx(p.name)} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase().includes(q.toLowerCase())) &&
-      (!team || (team === "-" ? !teamOf(p) && !leaderPlace(s, p) : teamOf(p)?.id === team)) &&
-      (!dept || roleOf(p.role).d === dept) &&
-      (!cc || workPlace(s, p).cc === cc) &&
-      (!flt || FLT.find((f) => f[0] === flt)![2](p)),
+  const filterCounts = FLT.map(([k, l, f]) => ({ k, l, n: rows.filter(f).length }));
+  const activeFilter = FLT.find((f) => f[0] === flt)?.[2];
+  let list = rows.filter(
+    (r) =>
+      (!q || r.search.includes(q.toLowerCase())) &&
+      (!team || (team === "-" ? !r.t && !r.leader : r.t?.id === team)) &&
+      (!dept || r.dept === dept) &&
+      (!cc || r.w.cc === cc) &&
+      (!activeFilter || activeFilter(r)),
   );
   const col = cols.find((c) => c.k === sort.k)!;
   list = [...list].sort((a, b) => {
@@ -142,7 +185,7 @@ export function PeopleList({ s }: { s: GameState }) {
           style={{ width: 190 }}
           options={[
             { value: "", label: tr("All departments") },
-            ...DEPTS.filter(([d]) => s.people.some((p) => roleOf(p.role).d === d)).map(([d, l]) => ({ value: d, label: l })),
+            ...DEPTS.filter(([d]) => rows.some((r) => r.dept === d)).map(([d, l]) => ({ value: d, label: l })),
           ]}
         />
         <PlaceSearch allowed={ccs} pick={(cc) => setCc(cc)} />
@@ -154,17 +197,16 @@ export function PeopleList({ s }: { s: GameState }) {
           options={[{ value: "", label: tr("All countries") }, ...ccs.map((c) => ({ value: c, label: countryLabel(c) }))]}
         />
         <div className="row" style={{ gap: 4 }}>
-          {FLT.map(([k, l, f]) => {
-            const n = s.people.filter(f).length;
-            return n ? (
+          {filterCounts.map(({ k, l, n }) =>
+            n ? (
               <button key={k} className={"pill" + (flt === k ? " info" : "")} onClick={() => setFlt(flt === k ? "" : k)}>
                 {l} {n}
               </button>
-            ) : null;
-          })}
+            ) : null,
+          )}
         </div>
         <span className="dim small" style={{ marginLeft: "auto" }}>
-          {tr("{{v0}} of {{v1}}", { v0: list.length, v1: s.people.length })}
+          {tr("{{v0}} of {{v1}}", { v0: list.length, v1: rows.length })}
         </span>
       </div>
       {sel.length > 0 && (
@@ -205,8 +247,8 @@ export function PeopleList({ s }: { s: GameState }) {
                 <input
                   type="checkbox"
                   aria-label={tr("Select all shown")}
-                  checked={list.length > 0 && list.every((p) => sel.includes(p.id))}
-                  onChange={(e) => setSel(e.target.checked ? list.map((p) => p.id) : [])}
+                  checked={list.length > 0 && list.every((r) => sel.includes(r.p.id))}
+                  onChange={(e) => setSel(e.target.checked ? list.map((r) => r.p.id) : [])}
                 />
               </th>
               {cols.map((c) => (
@@ -226,13 +268,8 @@ export function PeopleList({ s }: { s: GameState }) {
             </tr>
           </thead>
           <tbody>
-            {list.map((p) => {
-              const t = teamOf(p),
-                w = workPlace(s, p),
-                pos = p.founder ? -1 : percentileIn(p.salary, med(p), p.level),
-                pf = perfOf(s, p)?.pct ?? -1,
-                rk = risk(p),
-                st = statusOf(s, p);
+            {list.map((r) => {
+              const { p, t, leader, w, pos, pf, rk, st } = r;
               return (
                 <tr
                   key={p.id}
@@ -270,7 +307,7 @@ export function PeopleList({ s }: { s: GameState }) {
                         {" "}
                         <Pill k="bad">{tr("Leaving")}</Pill>
                       </>
-                    ) : !p.founder && p.readySince != null && eligible(p) ? (
+                    ) : r.eligible && p.readySince != null ? (
                       <>
                         {" "}
                         <Pill k="acc">{tr("Promo")}</Pill>
@@ -279,9 +316,9 @@ export function PeopleList({ s }: { s: GameState }) {
                   </td>
                   {/* biome-ignore lint/a11y/useKeyWithClickEvents: only stops a click on the controls in this cell from opening the person */}
                   <td className="small" onClick={(e) => e.stopPropagation()}>
-                    {!t && leaderPlace(s, p) && !p.founder ? (
+                    {!t && leader && !p.founder ? (
                       <Pill k="info" title={tr("Leads from above the teams")}>
-                        {leaderPlace(s, p)}
+                        {leader}
                       </Pill>
                     ) : (
                       <select
@@ -297,7 +334,7 @@ export function PeopleList({ s }: { s: GameState }) {
                           color: t ? undefined : "var(--warn)",
                         }}
                       >
-                        <option value="">{!t && leaderPlace(s, p) ? leaderPlace(s, p) : tr("No team")}</option>
+                        <option value="">{!t && leader ? leader : tr("No team")}</option>
                         {s.teams.map((x) => (
                           <option key={x.id} value={x.id}>
                             {tx(x.name)}
@@ -307,7 +344,7 @@ export function PeopleList({ s }: { s: GameState }) {
                     )}
                   </td>
                   <td className="small" style={{ whiteSpace: "nowrap" }}>
-                    <Flag cc={w.cc} /> {tx(w.l.replace(/^.*, /, ""))}
+                    <Flag cc={w.cc} /> {r.whereL}
                   </td>
                   <td data-sort={p.salary} className="r num">
                     {fmt$(p.salary)}
@@ -320,8 +357,8 @@ export function PeopleList({ s }: { s: GameState }) {
                     {p.founder ? "—" : `${Math.round(rk * 100)}%`}
                   </td>
                   <td className="r num">
-                    {vacLeft(p, s)}
-                    <span className="dim tiny">/{vacAllow(s, p)}</span>
+                    {r.vac}
+                    <span className="dim tiny">/{r.allow}</span>
                   </td>
                   <td
                     className="r num dim small"

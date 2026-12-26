@@ -687,7 +687,7 @@ export function refusePromo(s: GameState, id: string): string {
   return tr("{{v0}} is disappointed.", { v0: firstName(p) });
 }
 /** [M38] Voluntary turnover as a discrete-time hazard (Allison 1982) driven by morale, pay and refused promotions. */
-export function quitHazard(s: GameState, p: Person): number {
+export function quitHazard(s: GameState, p: Person, retention = hrRetention(s)): number {
   if (p.founder || p.internUntil != null || p.notice || p.poach) return 0;
   const pay = p.salary / localMarket(s, p);
   // [M73] hybrid work cut quits by a third (Bloom, Han & Liang 2024); fully remote as well (Bloom et al. 2015)
@@ -696,7 +696,7 @@ export function quitHazard(s: GameState, p: Person): number {
   const acq = p.acquired != null && s.day - p.acquired < 730 ? 2 : 1;
   return (
     acq *
-    hrRetention(s) *
+    retention *
     wfh *
     Math.min(
       0.35,

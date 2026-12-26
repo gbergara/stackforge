@@ -41,6 +41,25 @@ export function useGame(): GameState {
   useSyncExternalStore(subscribe, () => version);
   return S;
 }
+// The clock ticks every animation frame while time runs, but the whole app only re-renders when a day closes or an
+// action changes the game; the header clock and living offices subscribe to this lighter counter instead.
+let clockV = 0;
+const clockSubs = new Set<() => void>();
+const emitClock = () => {
+  clockV++;
+  clockSubs.forEach((f) => f());
+};
+const subscribeClock = (f: () => void) => {
+  clockSubs.add(f);
+  return () => clockSubs.delete(f);
+};
+export function useClock(): number {
+  return useSyncExternalStore(
+    subscribeClock,
+    () => clockV,
+    () => clockV,
+  );
+}
 export const game = () => S;
 export function useToast() {
   useSyncExternalStore(subscribe, () => version);
@@ -80,7 +99,8 @@ export function inWorkHours(s: GameState) {
   return wd && h >= a && h < b;
 }
 
-let last = performance.now();
+let last = performance.now(),
+  lastClock = 0;
 function loop(now: number) {
   const dt = Math.min(1000, now - last);
   last = now;
@@ -94,8 +114,13 @@ function loop(now: number) {
       n++;
     }
     if (S.acc > 1) S.acc = 0.99;
-    if (n && S.day % 30 === 0) save(AUTO);
-    emit();
+    if (n) {
+      if (S.day % 30 === 0) save(AUTO);
+      emit(); // a full day changed the game state
+    } else if (now - lastClock >= 150) {
+      lastClock = now;
+      emitClock(); // only the header clock (and living offices) follow the time of day
+    }
   }
   requestAnimationFrame(loop);
 }

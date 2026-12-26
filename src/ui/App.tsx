@@ -31,6 +31,7 @@ import {
   startNew,
   toast,
   useGame,
+  useClock,
   useToast,
   saveToFile,
   importText,
@@ -175,6 +176,7 @@ function Top({
   openMenu: () => void;
   inboxN: number;
 }) {
+  useClock();
   const h = clockHour(),
     d = dateOf(s);
   const net = mrr(s) - burn(s);
@@ -601,8 +603,8 @@ function SaveFiles({ close }: { close: () => void }) {
 /** [M120] What this browser holds: each slot's game, day and size, with Load. */
 function BrowserSaves({ close }: { close: () => void }) {
   const [del, setDel] = useState(""),
-    [, redraw] = useState(0);
-  const rows = SLOTS.map(([k, l]) => ({ k, l, m: slotInfo(k), n: localStorage.getItem(k)?.length ?? 0 })).filter((r) => r.n);
+    readSlots = () => SLOTS.map(([k, l]) => ({ k, l, m: slotInfo(k), n: localStorage.getItem(k)?.length ?? 0 })).filter((r) => r.n),
+    [rows, setRows] = useState(readSlots);
   return (
     <div className="card stack" style={{ gap: 4 }}>
       <b>{t("Saves in this browser")}</b>
@@ -636,7 +638,7 @@ function BrowserSaves({ close }: { close: () => void }) {
                     if (del === r.k) {
                       setDel("");
                       deleteSlot(r.k);
-                      redraw((x) => x + 1);
+                      setRows(readSlots());
                     } else setDel(r.k);
                   }}
                   onBlur={() => setDel((x) => (x === r.k ? "" : x))}
@@ -779,6 +781,7 @@ function Menu({ close }: { close: () => void }) {
     [armed, setArmed] = useState(false),
     [city, setCity] = useState("bcn"),
     g = useGame(),
+    [exp] = useState(() => exportSave()),
     [nm, setNm] = useState(() => {
       const me = g.people.find((p) => p.founder);
       return me && me.name !== "You" ? me.name : "";
@@ -865,7 +868,7 @@ function Menu({ close }: { close: () => void }) {
         </button>
         <div className="field">
           <label htmlFor="exp">{t("Export (copy this text to keep a backup)")}</label>
-          <textarea id="exp" readOnly rows={3} value={exportSave()} onFocus={(e) => e.target.select()} />
+          <textarea id="exp" readOnly rows={3} value={exp} onFocus={(e) => e.target.select()} />
         </div>
         <button
           className="btn"
