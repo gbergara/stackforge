@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.119.0](https://github.com/gbergara/stackforge/compare/v0.118.0...v0.119.0) (2026-12-26)
+
+### ✨ Features
+
+* **people:** split management ladder into five ranks and restore pay bands ([3ca711d](https://github.com/gbergara/stackforge/commit/3ca711d0bf42256db7d20e1da2355f757b56748d)), closes [#332](https://github.com/gbergara/stackforge/issues/332) [#331](https://github.com/gbergara/stackforge/issues/331)
+
 ## [0.118.0](https://github.com/gbergara/stackforge/compare/v0.117.2...v0.118.0) (2026-12-26)
 
 ### ✨ Features
