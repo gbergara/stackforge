@@ -135,7 +135,7 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "Retention report (Head of People)",
     drives: "Team → People care",
-    f: "risk in 12 months = 1 − (1 − h)^12, h = the monthly quit hazard (morale exponential, pay < 90% of market, promotion overdue > 60 days, refused promotion, acquired < 2 years; hybrid/remote ×0.67)\nlisted: risk ≥ 20% or morale < 55; fixes: raise to market (≤ 50%), promote, offer hybrid, open the card\ncost if they go ≈ risk × 6 months' pay (replacement cost)",
+    f: "risk in 12 months = 1 − (1 − h)^12, h = the monthly quit hazard (morale exponential, pay < 90% of market, promotion overdue > 60 days, refused promotion, acquired < 2 years; hybrid/remote ×0.67)\nlisted: risk ≥ 20%, morale < 55 or ready for promotion > 60 days; fixes: raise to market (≤ 50%), promote, offer hybrid, open the card\ncost if they go ≈ risk × 6 months' pay (replacement cost)",
     p: [
       ["listed from", "20% risk"],
       [
@@ -618,7 +618,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Promotion cases and calibration",
     drives: "What people cite when they ask for a promotion; how they rank against peers",
-    f: 'promotion bar = role skill: Σ wᵢ·skillᵢ / Σ wᵢ with the role\'s skill mix (backend: Programming; full-stack 80% Programming + 20% Design; ops 20% Programming + 80% Operations; marketer 40% Design + 60% Sales; support staff: Support)\n[M95] promotion rounds: asks happen only in the round months you set (default March and September), once per person per round; between rounds nobody asks and the "waiting for a promotion" morale hit can\'t start; "any time" = ask when ready, again 120 days after a no\nrecord = output per kind of work since the last promotion (feature work, bug fixing, support, sales…) + features shipped, bugs fixed, contracts delivered\nrate = Σ output ÷ working days\nz = (rate − mean of peers) ÷ sd of peers;  sd = max(peer sd, 25% of the peer mean);  percentile = Φ(z) ≈ 1/(1+e^(−1.702z))\nprobation compares skill-adjusted rates: (rate ÷ (0.3 + craft skill ÷ 100))\nthey ask when skill (or leadership) meets the bar and they\'ve served the usual time; you can promote earlier\nrefusing: morale −7 (−14 for a top-30% performer); they ask again after 120 days',
+    f: 'promotion bar = role skill: Σ wᵢ·skillᵢ / Σ wᵢ with the role\'s skill mix (backend: Programming; full-stack 80% Programming + 20% Design; ops 20% Programming + 80% Operations; marketer 40% Design + 60% Sales; support staff: Support)\n[M95] promotion rounds: asks happen only in the round months you set (default March and September), once per person per round while still ready (if passed over or unanswered, they ask again next round); between rounds nobody asks and the "waiting for a promotion" morale hit can\'t start; "any time" = ask when ready, again 120 days after a no\nrecord = output per kind of work since the last promotion (feature work, bug fixing, support, sales…) + features shipped, bugs fixed, contracts delivered\nrate = Σ output ÷ working days\nz = (rate − mean of peers) ÷ sd of peers;  sd = max(peer sd, 25% of the peer mean);  percentile = Φ(z) ≈ 1/(1+e^(−1.702z))\nprobation compares skill-adjusted rates: (rate ÷ (0.3 + craft skill ÷ 100))\nthey ask when skill (or leadership) meets the bar and they\'ve served the usual time; you can promote earlier\nrefusing: morale −7 (−14 for a top-30% performer); they ask again after 120 days',
     p: [["peers", "same discipline, 20+ working days"]],
     ref: "Calibration by standard scores, as in performance-review practice. Bowling, S. R. et al. (2009). A logistic approximation to the cumulative normal distribution. J. Industrial Eng. & Management 2(1).",
     live: (s) =>
@@ -636,7 +636,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Resignations: discrete-time hazard",
     drives: "Who hands in their notice each month",
-    f: "h = 0.004 · e^((60 − morale)/9)\n  + 0.03 if you refused their promotion in the last 180 days\n  + 0.02 if paid under 90% of market\n  + 0.02 if waiting 60+ days for a promotion\n(capped at 35% a month)\ncounter-offer works with P = 0.35 + raise%/40 (− 0.25 after a refused promotion)",
+    f: "h = 0.004 · e^((60 − morale)/9)\n  + 0.03 if you refused their promotion in the last 180 days\n  + 0.02 if paid under 90% of market\n  + 0.02 if waiting 60+ days for a promotion\n(capped at 35% a month)\ncounter-offer works with P = 0.35 + raise%/40 (− 0.25 after a refused promotion)\n[#181] notice review: the notice decision lists sole contracts (their team has nobody else) with % done and days left or overdue, products where they are the only builder in their teams, and live products where they are on the on-call rota; options: move the best internal fit into their team (role-weight skill fit), post a replacement job (same role and team, remote fallback), ask up to two sole clients for 7 more days; letting them go stays the last option",
     p: [["notice", "14 days"]],
     ref: "Allison, P. D. (1982). Discrete-time methods for the analysis of event histories. Sociological Methodology 13.",
     live: (s) =>

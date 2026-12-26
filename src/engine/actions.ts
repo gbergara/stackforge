@@ -61,6 +61,7 @@ import { applyPayReview, applyRaises, giveRaise } from "./payreview";
 import { companyClosure } from "./vacation";
 import { relocate, resolveRelocHold } from "./relocation";
 import { cityById } from "./data/offices";
+import { TECH } from "./data/tech";
 import { acceptSale, sellProduct, shutDown } from "./sunset";
 // Commands: the only way the UI changes the game. Each returns a message for a toast ("" = silent).
 import {
@@ -416,6 +417,7 @@ export type Action =
   | { t: "refusePromo"; id: string }
   | { t: "retain"; id: string; pct: number }
   | { t: "acceptResignation"; id: string }
+  | { t: "replaceNotice"; id: string; team?: string }
   | { t: "approveHeadcount"; role: RoleId; team: string; lvl: number }
   | { t: "createTeamFor"; name: string; people: string[]; from: string; duty?: Duty }
   | { t: "resolve"; feed: string; choice: number };
@@ -1482,6 +1484,33 @@ function run(s: GameState, a: Action): string {
       return retain(s, a.id, a.pct);
     case "acceptResignation":
       return depart(s, a.id, "resigned");
+    case "replaceNotice": {
+      const p = person(s, a.id);
+      if (!p || p.founder) return tr("They are no longer on the team.");
+      const team = s.teams.find((t) => t.id === a.team)?.id ?? s.teams.find((t) => t.members.includes(p.id))?.id ?? s.teams[0]?.id;
+      if (!team) return tr("You have no team to hire into.");
+      const lvl = Math.max(1, Math.min(4, p.level || 1)),
+        mgr = p.track === "mgr" && p.level >= 3 && p.level < 5,
+        lang = p.techs.find((t) => TECH[t] && TECH[t].y <= year(s)) ?? "",
+        mode = p.mode ?? "hybrid",
+        office = p.office && s.offices.some((o) => o.id === p.office) ? p.office : s.hq || s.offices[0]?.id,
+        key = `${p.id}@${p.notice}`;
+      const err = postJob(s, {
+        role: p.role,
+        lvl,
+        mgr,
+        sal: 0,
+        remote: mode,
+        lang,
+        chan: "board",
+        team,
+        office,
+        auto: true,
+      });
+      if (err) return err;
+      markReplaced(s, key);
+      return tr("Job posted. Applicants arrive over the next days.");
+    }
     case "approveHeadcount":
       return approveHeadcount(s, a.role, a.team, a.lvl);
     case "createTeamFor":

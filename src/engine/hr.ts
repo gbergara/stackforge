@@ -151,8 +151,9 @@ export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]
     null;
   const items: CareItem[] = [];
   for (const p of staff) {
-    const risk = 1 - Math.pow(1 - quitHazard(s, p), 12);
-    if (risk < 0.2 && p.morale >= 55) continue;
+    const risk = 1 - Math.pow(1 - quitHazard(s, p), 12),
+      overdue = p.readySince != null && s.day - p.readySince > 60;
+    if (risk < 0.2 && p.morale >= 55 && !overdue) continue;
     const why: string[] = [],
       fixes: CareItem["fixes"] = [],
       pay = p.salary / localMarket(s, p);

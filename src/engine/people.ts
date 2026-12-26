@@ -33,6 +33,7 @@ import { marketRole, payWhere, setPerf } from "./wages";
 import { severance } from "./labour";
 import { holidayGlow } from "./vacation";
 import { delegatedPromotion, delegatedNotice, delegatedProbation } from "./leadership";
+import { noticeImpact, noticeImpactMsg, noticeExtraChoices } from "./noticeReview";
 /** [M120] set by actions.ts (avoids an import cycle): let someone go, as the "letGo" action does */
 export let letGoHook: (s: GameState, id: string) => string = () => "";
 export const setLetGoHook = (f: typeof letGoHook) => {
@@ -764,6 +765,34 @@ export function depart(s: GameState, id: string, why: string): string {
   departureNews(s, p, feedMsg("{{reason}} Their work is now on the rest of the team.{{exit}}", { reason, exit }));
   return tr("{{v0}} has left.", { v0: firstName(p) });
 }
+/** [#181] The notice decision: why they are leaving, what depends on them, and one-click cover options. */
+export function noticeDecision(s: GameState, p: Person) {
+  const why =
+    p.refused && s.day - p.refused < 180
+      ? feedMsg("You turned down their promotion.")
+      : p.salary < 0.9 * localMarket(s, p)
+        ? feedMsg("They're paid below market ({{v0}}).", { v0: fmt$(localMarket(s, p)) })
+        : p.fatigue > 60
+          ? feedMsg("They're burned out.")
+          : feedMsg("Morale has been low.");
+  const impact = noticeImpact(s, p);
+  return feed(
+    s,
+    "decision",
+    feedMsg("{{name}} hands in their notice", { name: p.name }),
+    feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}{{impact}}", {
+      v0: titleOf(p),
+      why,
+      impact: noticeImpactMsg(impact),
+    }),
+    [
+      { label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } },
+      ...(eligible(p) ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []),
+      ...noticeExtraChoices(p, impact),
+      { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } },
+    ],
+  );
+}
 function attritionTick(s: GameState) {
   // [M91] probation review: HR asks you to confirm each new hire ten days before probation ends, while letting go is still cheap
   if (deptCap(s, "people").cap)
@@ -805,27 +834,7 @@ function attritionTick(s: GameState) {
     p.notice = s.day + 14;
     logCareer(s, p, "notice", "Handed in their notice: another offer");
     if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) continue;
-    const why =
-      p.refused && s.day - p.refused < 180
-        ? "You turned down their promotion."
-        : p.salary < 0.9 * localMarket(s, p)
-          ? `They're paid below market (${fmt$(localMarket(s, p))}).`
-          : p.fatigue > 60
-            ? "They're burned out."
-            : "Morale has been low.";
-    feed(
-      s,
-      "decision",
-      feedMsg("{{name}} hands in their notice", { name: p.name }),
-      feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}", { v0: titleOf(p), why }),
-      [
-        { label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } },
-        ...(eligible(p)
-          ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const]
-          : []),
-        { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } },
-      ],
-    );
+    noticeDecision(s, p);
   }
 }
 /** [M120] A colleague leaving hurts the people who worked with them (turnover contagion: Felps et al. 2009, AMJ 52(3)):
@@ -969,9 +978,7 @@ export function moraleAndCareers(s: GameState) {
     if (p.founder) continue;
     // they ask when ready, and ask again 120 days after a refusal
     const may =
-      round == null
-        ? p.readySince == null || (p.refused != null && s.day - p.refused === 120)
-        : round >= 0 && p.askedRound !== round && (p.readySince == null || p.refused != null);
+      round == null ? p.readySince == null || (p.refused != null && s.day - p.refused === 120) : round >= 0 && p.askedRound !== round;
     if (canPromote(s, p) && !p.notice && p.workDays >= 40 && may) {
       p.readySince = s.day;
       if (round != null) p.askedRound = round;
