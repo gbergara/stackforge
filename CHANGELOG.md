@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.112.1](https://github.com/gbergara/stackforge/compare/v0.112.0...v0.112.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **exec:** name the product in the quarter-plan rating goal (fixes [#316](https://github.com/gbergara/stackforge/issues/316)) ([0cb3b40](https://github.com/gbergara/stackforge/commit/0cb3b40b8a7ac6981e41f5ae69dc506a56e2915c))
+
 ## [0.112.0](https://github.com/gbergara/stackforge/compare/v0.111.0...v0.112.0) (2026-12-26)
 
 ### ✨ Features
