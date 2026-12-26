@@ -7,11 +7,12 @@ export interface EmployeeInput {
   role: number;
   team: number;
   office: number;
-  /** monthly salary in whole currency units; kept in Float64 to preserve exact sums */
+  /** monthly salary in whole currency units (a non-negative safe integer), kept in Float64 to preserve exact sums */
   salary: number;
-  /** employment / presence status code (active, leave, notice, …) */
+  /** employment / presence status code (0–255; active, leave, notice, …) */
   status?: number;
-  /** first 13 skill values (0–100), stored as bytes in the prototype */
+  /** first 13 skill values (0–100), stored as coarse bytes in the prototype. Fractional-skill fidelity is an open
+   *  decision before this column can replace the engine's authoritative skill values. */
   skills?: readonly number[];
 }
 
@@ -40,13 +41,15 @@ export const WORKFORCE_SKILLS = 13;
 
 interface Chunk {
   salary: Float64Array;
-  role: Uint16Array;
-  team: Uint16Array;
-  office: Uint16Array;
+  role: Uint32Array;
+  team: Uint32Array;
+  office: Uint32Array;
   status: Uint8Array;
   active: Uint8Array;
   skills: Uint8Array;
 }
+const MAX_CODE = 0xffffffff;
+const isCode = (v: number): boolean => Number.isInteger(v) && v >= 0 && v <= MAX_CODE;
 
 /** Compact code book: store a repeated string once and keep numeric dictionary codes in the columns. */
 export class CodeDictionary {
@@ -57,6 +60,7 @@ export class CodeDictionary {
     let c = this.codes.get(name);
     if (c === undefined) {
       c = this.names.length;
+      if (c > MAX_CODE) throw new Error("Dictionary code out of Uint32 range");
       this.codes.set(name, c);
       this.names.push(name);
     }
@@ -72,9 +76,9 @@ export class CodeDictionary {
 
 const emptyChunk = (chunk: number): Chunk => ({
   salary: new Float64Array(chunk),
-  role: new Uint16Array(chunk),
-  team: new Uint16Array(chunk),
-  office: new Uint16Array(chunk),
+  role: new Uint32Array(chunk),
+  team: new Uint32Array(chunk),
+  office: new Uint32Array(chunk),
   status: new Uint8Array(chunk),
   active: new Uint8Array(chunk),
   skills: new Uint8Array(chunk * WORKFORCE_SKILLS),
@@ -123,9 +127,11 @@ export class Workforce {
   }
 
   add(input: EmployeeInput): number {
-    if (!Number.isFinite(input.salary) || input.salary < 0) throw new Error("Salary must be a non-negative number");
-    if (input.role < 0 || input.role > 65535 || input.team < 0 || input.team > 65535 || input.office < 0 || input.office > 65535)
-      throw new Error("Dictionary code out of Uint16 range");
+    if (!Number.isSafeInteger(input.salary) || input.salary < 0) throw new Error("Salary must be a non-negative safe integer");
+    if (!Number.isSafeInteger(this.payroll + input.salary)) throw new Error("Salary total exceeds exact safe integer range");
+    if (!isCode(input.role) || !isCode(input.team) || !isCode(input.office)) throw new Error("Dictionary code out of Uint32 range");
+    if (input.status !== undefined && (!Number.isInteger(input.status) || input.status < 0 || input.status > 255))
+      throw new Error("Status must be an integer between 0 and 255");
     const id = this.rows++;
     const ci = Math.floor(id / this.chunkSize),
       off = id % this.chunkSize;
@@ -160,10 +166,11 @@ export class Workforce {
 
   /** Update a salary and all incremental totals; returns the change in monthly payroll. */
   setSalary(id: number, salary: number): number {
-    if (!Number.isFinite(salary) || salary < 0) throw new Error("Salary must be a non-negative number");
+    if (!Number.isSafeInteger(salary) || salary < 0) throw new Error("Salary must be a non-negative safe integer");
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return 0;
     const delta = salary - c.chunk.salary[c.off];
+    if (!Number.isSafeInteger(this.payroll + delta)) throw new Error("Salary total exceeds exact safe integer range");
     c.chunk.salary[c.off] = salary;
     this.payroll += delta;
     this.bump("role", c.chunk.role[c.off], 0, delta);
@@ -174,7 +181,7 @@ export class Workforce {
 
   /** Move a person to another team, updating both team buckets. */
   setTeam(id: number, team: number): boolean {
-    if (team < 0 || team > 65535) throw new Error("Dictionary code out of Uint16 range");
+    if (!isCode(team)) throw new Error("Dictionary code out of Uint32 range");
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
     const old = c.chunk.team[c.off];
@@ -187,7 +194,7 @@ export class Workforce {
   }
 
   setRole(id: number, role: number): boolean {
-    if (role < 0 || role > 65535) throw new Error("Dictionary code out of Uint16 range");
+    if (!isCode(role)) throw new Error("Dictionary code out of Uint32 range");
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
     const old = c.chunk.role[c.off];
@@ -200,6 +207,7 @@ export class Workforce {
   }
 
   setStatus(id: number, status: number): boolean {
+    if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error("Status must be an integer between 0 and 255");
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
     c.chunk.status[c.off] = status;
@@ -319,7 +327,7 @@ export class Workforce {
     const base = off * WORKFORCE_SKILLS;
     for (let k = 0; k < WORKFORCE_SKILLS; k++) {
       const v = values[k] ?? 0;
-      c.skills[base + k] = Math.max(0, Math.min(255, Math.round(v)));
+      c.skills[base + k] = Math.max(0, Math.min(100, Math.round(v)));
     }
   }
 

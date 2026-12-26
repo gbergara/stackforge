@@ -70,12 +70,18 @@ export function backOfficeLead(s: GameState, duty: "finance" | "people"): Person
 export interface TeamNeedsContext {
   onProd: Map<string, Team[]>;
   has: Map<string, number>;
+  staff?: number;
 }
 export const teamNeedsContext = (): TeamNeedsContext => ({ onProd: new Map(), has: new Map() });
 export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNeedsContext()): Need[] {
   const out: Need[] = [];
   // [M91] dedicated back-office teams ask for people when the company outgrows them
-  const staff = s.people.filter((p) => !p.founder).length;
+  let staff = ctx.staff;
+  if (staff == null) {
+    staff = 0;
+    for (const p of s.people) if (!p.founder) staff++;
+    ctx.staff = staff;
+  }
   if (t.duties?.includes("people")) {
     if (staff >= 25 && hrCov(s) < 0.6)
       out.push({

@@ -1115,9 +1115,12 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
     return {};
   }
   // Keep the legacy signature for this performance pass: weekly schedule and cached maps must match the parent
-  // revision byte-for-byte. Immediate re-solving on a share change is a separate gameplay decision.
-  const sig = `${ms.join(",")}|${proj.map((a) => targetKey(a.target)).join(",")}`;
-  if (t.assign && t.assign.sig === sig && s.day - t.assign.day < 7) return t.assign.map;
+  // revision byte-for-byte. Also accept the `@share` signature written by v0.114.1 so those saves keep their remaining
+  // week instead of refreshing early. Immediate re-solving on a share change is a separate gameplay decision.
+  const members = ms.join(","),
+    sig = `${members}|${proj.map((a) => targetKey(a.target)).join(",")}`,
+    v1141 = `${members}|${proj.map((a) => `${targetKey(a.target)}@${a.share}`).join(",")}`;
+  if (t.assign && (t.assign.sig === sig || t.assign.sig === v1141) && s.day - t.assign.day < 7) return t.assign.map;
   const old = t.assign?.map ?? {};
   // capacities: 2 slots per person, split over projects by share (largest remainder), each at least 1
   const S = PER_PERSON * ms.length,

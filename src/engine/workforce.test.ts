@@ -83,20 +83,33 @@ describe("[#321] columnar workforce", () => {
     expect(totals.byOffice).toEqual(w.scan("office"));
   });
 
+  it("accepts 32-bit team codes and keeps fractional or unsafe salaries out", () => {
+    const w = new Workforce(3);
+    const id = w.add({ role: 1, team: 100_000, office: 20_000, salary: 1500, status: 255 });
+    expect(w.get(id)?.team).toBe(100_000);
+    expect(w.buckets("team").get(100_000)).toEqual({ count: 1, salary: 1500 });
+    expect(() => w.setSalary(id, 1500.5)).toThrow(/Salary/);
+    expect(() => w.setTeam(id, 2.5)).toThrow(/range/);
+    expect(w.reconcile().ok).toBe(true);
+  });
+
   it("materialises rows lazily and rejects invalid input", () => {
     const w = new Workforce(2);
-    w.add({ role: 1, team: 2, office: 3, salary: 1234.5, skills: [1, 2, 300] });
+    w.add({ role: 1, team: 2, office: 3, salary: 1235, skills: [1, 2, 300] });
     expect(w.get(0)).toEqual({
       id: 0,
-      salary: 1234.5,
+      salary: 1235,
       role: 1,
       team: 2,
       office: 3,
       status: 0,
-      skills: [1, 2, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      skills: [1, 2, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
     });
     expect(() => w.add({ role: 1, team: 2, office: 3, salary: -1 })).toThrow(/Salary/);
-    expect(() => w.add({ role: 70000, team: 2, office: 3, salary: 1 })).toThrow(/range/);
+    expect(() => w.add({ role: 1, team: 2, office: 3, salary: 1.5 })).toThrow(/Salary/);
+    expect(() => w.add({ role: 1.5, team: 2, office: 3, salary: 1 })).toThrow(/range/);
+    expect(() => w.add({ role: 1, team: 100_000, office: 3, salary: 1 })).not.toThrow();
+    expect(() => w.add({ role: 1, team: 2, office: 3, salary: 1, status: 256 })).toThrow(/Status/);
     expect(() => new Workforce(0)).toThrow(/chunk/);
   });
 });

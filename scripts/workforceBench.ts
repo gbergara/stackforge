@@ -63,14 +63,27 @@ time("update 100k salaries + team moves", () => {
     w.setTeam(id, (i + 1) % groups);
   }
 });
-time("remove + rehire 10k rows", () => {
-  for (let i = 0; i < 10_000; i++) {
-    const id = (i * 101) % (rows - 10_000);
-    if (w.remove(id)) w.add({ role: 0, team: i % groups, office: 0, salary: 1800 });
+let removed = 0;
+const removeN = Math.min(10_000, Math.floor(rows / 10)),
+  step = Math.max(1, Math.floor(rows / removeN));
+time(`remove + rehire ${removeN.toLocaleString("en")} rows`, () => {
+  for (let i = 0; i < removeN; i++) {
+    const id = i * step;
+    if (w.remove(id)) {
+      removed++;
+      w.add({ role: 0, team: i % groups, office: 0, salary: 1800 });
+    }
   }
 });
+if (removed !== removeN) {
+  console.error(`expected ${removeN} removals, got ${removed}`);
+  process.exitCode = 1;
+}
 time("reconcile against full scans", () => {
   const r = w.reconcile();
   console.log(`  ok=${r.ok}, errors=${r.errors.length}`);
-  if (!r.ok) console.log(r.errors.slice(0, 5));
+  if (!r.ok) {
+    console.log(r.errors.slice(0, 5));
+    process.exitCode = 1;
+  }
 });

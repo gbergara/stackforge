@@ -137,5 +137,14 @@ describe("[#321] engine caches and indexes", () => {
     const next = assignmentOf(s, t);
     expect(next).not.toBe(first);
     expect(new Set(Object.values(next).flat()).size).toBe(4);
+
+    // A save written by v0.114.1 (the brief @share signature) keeps its remaining week instead of refreshing early.
+    const [members, targets] = t.assign!.sig.split("|");
+    const shareSig = `${members}|${targets
+      .split(",")
+      .map((k, i) => `${k}@${t.alloc[i].share}`)
+      .join(",")}`;
+    t.assign!.sig = shareSig;
+    expect(assignmentOf(s, t)).toBe(next);
   });
 });

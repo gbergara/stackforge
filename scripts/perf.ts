@@ -7,7 +7,7 @@ import { veteran } from "../src/engine/state";
 import { makePerson } from "../src/engine/hiring";
 import { createProduct } from "../src/engine/products";
 import { deptBoost } from "../src/engine/exec";
-import { teamNeeds } from "../src/engine/leadership";
+import { teamNeeds, teamNeedsContext } from "../src/engine/leadership";
 import { peopleCare } from "../src/engine/hr";
 
 const sizes = (process.argv[2] ?? "100,300,500,1000").split(",").map(Number);
@@ -115,7 +115,11 @@ for (const people of sizes) {
       tickP95Ms: +pct(sorted, 95).toFixed(2),
       tickMaxMs: +Math.max(...tickTimes).toFixed(2),
       deptBoostAllMs: +ms(() => s.people.map((p) => deptBoost(s, p)), 3).toFixed(2),
-      teamNeedsAllMs: +ms(() => s.teams.map((t) => teamNeeds(s, t)), 3).toFixed(2),
+      teamNeedsFreshMs: +ms(() => s.teams.map((t) => teamNeeds(s, t)), 3).toFixed(2),
+      teamNeedsSharedMs: +ms(() => {
+        const ctx = teamNeedsContext();
+        s.teams.map((t) => teamNeeds(s, t, ctx));
+      }, 3).toFixed(2),
       peopleCareMs: +ms(() => peopleCare(s), 3).toFixed(2),
     }),
   );
