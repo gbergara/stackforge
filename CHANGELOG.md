@@ -3,6 +3,21 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.4](https://github.com/gbergara/stackforge/compare/v0.114.3...v0.114.4) (2026-12-26)
+
+### 🐛 Fixes
+
+* **ui:** isolate save rollback tokens and reject stale latest saves (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([f907e08](https://github.com/gbergara/stackforge/commit/f907e0841c32e268c7d1e7b63d8bfc01e04f70d9))
+* **ui:** make IndexedDB save upgrades recoverable and transactional (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([ef99a88](https://github.com/gbergara/stackforge/commit/ef99a88d33faf42cdea85cc2459751fd4285f893))
+* **ui:** preserve pending save snapshots and recover title saves (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([f1f3ef1](https://github.com/gbergara/stackforge/commit/f1f3ef1ba410564b1d29609f71b5d1042ccf6ca5))
+* **ui:** validate loaded saves and preserve rollback intent (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([1720d36](https://github.com/gbergara/stackforge/commit/1720d36900238bedc0c59799c587eef65e1d06ce))
+
+### ⚡ Performance
+
+* **engine:** add parity fixture and validate 5M workforce prototype (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([dbedd42](https://github.com/gbergara/stackforge/commit/dbedd4286e8ae82fe218d59f60dad887f4858ccc))
+* **engine:** remove mentee and office scans and stabilize parity digest (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([9e21dd5](https://github.com/gbergara/stackforge/commit/9e21dd510df875ae951965efcb28408dcb9de17d))
+* **engine:** stabilize parity oracle and trim remaining roster scans (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([cfa8995](https://github.com/gbergara/stackforge/commit/cfa8995ef5accc7d85804f45076a4169aa2e3bd8))
+
 ## [0.114.3](https://github.com/gbergara/stackforge/compare/v0.114.2...v0.114.3) (2026-12-26)
 
 ### 🐛 Fixes
