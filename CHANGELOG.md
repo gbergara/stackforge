@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.3](https://github.com/gbergara/stackforge/compare/v0.114.2...v0.114.3) (2026-12-26)
+
+### 🐛 Fixes
+
+* **ui:** stop backup menu blocking on large saves (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([f171f64](https://github.com/gbergara/stackforge/commit/f171f6454881f1e740975d6eabc2ed4c9d74e9f3))
+
 ## [0.114.2](https://github.com/gbergara/stackforge/compare/v0.114.1...v0.114.2) (2026-12-26)
 
 ### ⚡ Performance
