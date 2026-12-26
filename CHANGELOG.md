@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.117.1](https://github.com/gbergara/stackforge/compare/v0.117.0...v0.117.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **team:** show org teams and avatars by default and split Org chart tab (refs [#326](https://github.com/gbergara/stackforge/issues/326)) ([4215375](https://github.com/gbergara/stackforge/commit/421537538d85ed0c69a2e6f3010e237c2b46e90c))
+
 ## [0.117.0](https://github.com/gbergara/stackforge/compare/v0.116.0...v0.117.0) (2026-12-26)
 
 ### ✨ Features
