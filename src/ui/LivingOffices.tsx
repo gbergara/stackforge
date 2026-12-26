@@ -12,6 +12,7 @@ import { titleOf } from "../engine/people";
 import { gearById, PERKS } from "../engine/data/gear";
 import { engOf } from "../engine/ledger";
 import { ENG_L } from "../engine/employment";
+import { fmt$ } from "../engine";
 import type { GameState, Office as OfficeRec, Person } from "../engine";
 
 const toneK = (t: PresenceTone) => (t === "good" ? "good" : t === "warn" ? "warn" : t === "bad" ? "bad" : t === "info" ? "info" : "");
@@ -120,8 +121,15 @@ export function LivingOffices({ s }: { s: GameState }) {
   const off = roster.filter((x) => x.status.kind === "off").length;
   const remotes = remoteGroups(s, hour);
   const remoteCount = remotes.reduce((a, g) => a + g.members.length, 0);
-  const seats = office ? officeSceneShape(office).desks : 1;
+  const shape = office ? officeSceneShape(office) : null;
+  const tenant = summary?.tenant ?? null;
+  const seats = shape ? shape.ownDesks : 1;
   const overflow = Math.max(0, present - seats);
+  const tenantLabel = tenant
+    ? tenant.whole
+      ? tr("Let to {{who}} · {{desks}} desks", { who: tenant.who, desks: tenant.desks })
+      : tr("{{desks}} desks sublet to {{who}}", { desks: tenant.desks, who: tenant.who })
+    : "";
   const city = cityById(office ? office.city : homeCityOf(s));
   const kind = office ? kindOf(s, office) : tr("Home office");
   const sceneName = office ? officeName(office) : tr("Home office");
@@ -163,6 +171,13 @@ export function LivingOffices({ s }: { s: GameState }) {
                       <b>{officeName(o)}</b>
                       <small>
                         {tx(c.l)} · {kindOf(s, o)}
+                        {o.sublet
+                          ? ` · ${
+                              o.sublet.whole
+                                ? tr("Let to {{who}} · {{desks}} desks", { who: o.sublet.who, desks: o.sublet.desks })
+                                : tr("{{desks}} desks sublet to {{who}}", { desks: o.sublet.desks, who: o.sublet.who })
+                            }`
+                          : ""}
                       </small>
                     </span>
                   </button>
@@ -185,7 +200,8 @@ export function LivingOffices({ s }: { s: GameState }) {
                   })}
                 </span>
               </div>
-              <div className="row" style={{ gap: 8, alignItems: "center" }}>
+              <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {tenant && <Pill k="info">{tenantLabel}</Pill>}
                 <Pill k={local.working ? "good" : ""}>{local.working ? tr("Open") : tr("Closed")}</Pill>
                 <button type="button" className="btn sm" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
                   {paused ? tr("Play animation") : tr("Pause animation")}
@@ -197,6 +213,7 @@ export function LivingOffices({ s }: { s: GameState }) {
             </div>
             <div className="living-counts">
               {office && <span>{tr("{{m2}} m² · {{desks}} desks", { m2: Math.round(office.m2), desks: office.desks })}</span>}
+              {tenant && <span className="good">{tenantLabel}</span>}
               <span>{tr("{{n}} at desks", { n: present })}</span>
               <span>{tr("{{n}} away", { n: away })}</span>
               {off > 0 && <span>{tr("{{n}} after hours", { n: off })}</span>}
@@ -210,6 +227,13 @@ export function LivingOffices({ s }: { s: GameState }) {
                 </span>
               )}
             </div>
+            {tenant && office?.sublet && (
+              <div className="living-sublet">
+                <b>{tenantLabel}</b>
+                <span className="good">{tr("+{{v0}}/month", { v0: fmt$(office.sublet.rent) })}</span>
+                {office.sublet.kind ? <span className="dim">{office.sublet.kind}</span> : null}
+              </div>
+            )}
             <div className="living-perks">
               <div className="eyebrow">{tr("Perks in this office")}</div>
               {ownedPerks.length ? (

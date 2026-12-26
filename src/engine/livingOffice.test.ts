@@ -164,6 +164,30 @@ describe("[#267] living offices engine", () => {
     expect(cow.m2).toBe(180);
   });
 
+  it("marks sublet desks as the tenant's and keeps them out of our seats", () => {
+    const s = setup();
+    const o = office("of-mad", "mad", "office", {
+      desks: 12,
+      sublet: { who: "Acme", desks: 4, rent: 450, until: s.day + 100, since: s.day },
+    });
+    s.offices = [o];
+    s.hq = o.id;
+    const shape = officeSceneShape(o);
+    expect(shape.desks).toBe(12);
+    expect(shape.subletDesks).toBe(4);
+    expect(shape.ownDesks).toBe(8);
+    expect(shape.tenant).toEqual({ who: "Acme", desks: 4, whole: false });
+    expect(officeSummary(s, o).tenant).toEqual({ who: "Acme", desks: 4, whole: false });
+    const whole = office("of-let", "mad", "office", {
+      desks: 12,
+      sublet: { who: "Big Tenant", desks: 12, rent: 3000, until: s.day + 300, since: s.day, whole: true },
+    });
+    const ws = officeSceneShape(whole);
+    expect(ws.subletDesks).toBe(12);
+    expect(ws.ownDesks).toBe(0);
+    expect(ws.tenant).toEqual({ who: "Big Tenant", desks: 12, whole: true });
+  });
+
   it("handles hundreds of staff cheaply and treats everyone as home-based remote when there are no offices", () => {
     const s = setup(268);
     s.offices = [];

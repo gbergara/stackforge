@@ -14,6 +14,7 @@ import { clockHour, game, inWorkHours, workWindow } from "./store";
 import { looks } from "./face";
 
 type V = [number, number];
+type Desk = { x: number; y: number; tenant?: boolean };
 const EMOTE: Record<string, string> = {
   Flow: "⚡",
   Stuck: "?",
@@ -59,7 +60,7 @@ const tierOf = (p: Person) => {
 
 interface Q {
   p: Person;
-  d: { x: number; y: number };
+  d: Desk;
   lay: string;
   x: number;
   y: number;
@@ -212,10 +213,11 @@ export function Office({
       gw: number;
       gh: number;
       zones: { x: number; y: number; w: number; d: number; c: string; n: string; plank?: number }[];
-      desks: { x: number; y: number }[];
+      desks: Desk[];
       door: V;
       wins: [number, number, number][];
       wander: [number, number, number][];
+      tenant?: { who: string; desks: number; whole: boolean; x: number; y: number };
       sign?: string;
       whiteboard?: boolean;
       deco?: () => void;
@@ -434,8 +436,8 @@ export function Office({
       },
     };
     const makeOfficeLayout = (off: OfficeRec): Lay => {
-      const { gw, gh, cols, rows, desks, m2 } = officeSceneShape(off);
-      const positions: { x: number; y: number }[] = [];
+      const { gw, gh, cols, rows, desks, m2, ownDesks, tenant } = officeSceneShape(off);
+      const positions: Desk[] = [];
       const rowH = 3,
         spanY = (rows - 1) * rowH,
         y0 = Math.max(1.8, (gh - 2.2 - spanY) / 2);
@@ -448,6 +450,16 @@ export function Office({
         for (let c = 0; c < n; c++) positions.push({ x: x0 + c * 2.7, y });
         left -= n;
       }
+      for (let i = ownDesks; i < positions.length; i++) positions[i].tenant = true;
+      const tenantDesks = positions.filter((p) => p.tenant);
+      const tenantSpot =
+        tenant && tenantDesks.length
+          ? {
+              ...tenant,
+              x: tenantDesks.reduce((a, d) => a + d.x, 0) / tenantDesks.length,
+              y: tenantDesks.reduce((a, d) => a + d.y, 0) / tenantDesks.length,
+            }
+          : undefined;
       const cowork = off.kind === "cowork",
         floorColor = cowork ? "#6f8fa8" : "#b8895b",
         winBands = gw > 26 ? 4 : gw > 16 ? 3 : 2,
@@ -474,6 +486,7 @@ export function Office({
           },
         ],
         desks: positions,
+        tenant: tenantSpot,
         door: [gw * 0.5, gh - 0.4],
         wins,
         wander: [
@@ -540,11 +553,16 @@ export function Office({
       };
     };
     const generated = new Map<string, Lay>();
-    const seat = (d: { x: number; y: number }): V => [d.x + 0.8, d.y + 1.15];
+    const seat = (d: Desk): V => [d.x + 0.8, d.y + 1.15];
     let people: Q[] = [];
     const sync = (crew: Person[], layout: string, L: Lay) => {
+      const own = L.desks.filter((d) => !d.tenant);
+      if (!own.length) {
+        people = [];
+        return;
+      }
       people = crew.map((p, i) => {
-        const d = L.desks[i % L.desks.length],
+        const d = own[i % own.length],
           st = seat(d),
           old = people.find((q) => q.p.id === p.id);
         if (old) {
@@ -575,14 +593,15 @@ export function Office({
       if (officeId !== undefined) {
         const off = s.offices.find((o) => o.id === officeId);
         if (!off) return { crew: [], L: LAYOUTS.office, key: "office" };
-        const key = `office:${off.kind}:${Math.round(off.m2)}:${off.desks}`;
+        const key = `office:${off.kind}:${Math.round(off.m2)}:${off.desks}:${off.sublet?.who ?? ""}:${off.sublet?.desks ?? 0}:${off.sublet?.whole ? 1 : 0}`;
         let L = generated.get(key);
         if (!L) {
           L = makeOfficeLayout(off);
           generated.set(key, L);
         }
+        const ownDesks = L.desks.filter((d) => !d.tenant).length;
         return {
-          crew: s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)).slice(0, L.desks.length),
+          crew: s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)).slice(0, ownDesks),
           L,
           key,
           off,
@@ -764,7 +783,23 @@ export function Office({
       cx.fill();
       cx.restore();
     };
-    function drawDesk(d: { x: number; y: number }, i: number, occ: { q?: Q; npc?: boolean; mood: string } | null) {
+    function drawDesk(d: Desk, i: number, occ: { q?: Q; npc?: boolean; mood: string } | null) {
+      if (d.tenant) {
+        box(d.x, d.y, 1.6, 0.8, 19, "#6f89a8");
+        const [mx, my] = P(d.x + 0.8, d.y + 0.28, 19);
+        cx.fillStyle = "#2a3448";
+        rrect(mx - 10, my - 8, 20, 7, 1.5);
+        cx.fill();
+        cx.fillStyle = "#d9e2ef";
+        rrect(mx - 10, my - 8, 20, 2.5, 1);
+        cx.fill();
+        const [kx, ky] = P(d.x + 0.8, d.y + 0.62, 19);
+        cx.fillStyle = "#e9e4da";
+        cx.beginPath();
+        cx.ellipse(kx, ky, 8, 2.6, 0, 0, 7);
+        cx.fill();
+        return;
+      }
       const owner = people.find((q) => q.d === d)?.p;
       const stand = owner && gearById(owner.gear.desk).stand;
       box(d.x, d.y, 1.6, 0.8, stand ? 22 : 19, owner && owner.gear.desk === "kitchen" ? "#a0784c" : "#c99c68");
@@ -1052,6 +1087,31 @@ export function Office({
           480,
           520,
         );
+        cx.restore();
+      }
+      if (L.tenant) {
+        const [wx, wy] = P(L.tenant.x + 0.8, L.tenant.y + 0.4, 34);
+        const label = L.tenant.whole
+          ? tr("Let to {{who}} · {{desks}} desks", { who: L.tenant.who, desks: L.tenant.desks })
+          : tr("{{desks}} desks sublet to {{who}}", { desks: L.tenant.desks, who: L.tenant.who });
+        cx.save();
+        cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        cx.font = "700 13px IBM Plex Sans, sans-serif";
+        const w = cx.measureText(label).width + 20,
+          bx = Math.max(w / 2 + 10, Math.min(950 - w / 2, wx * VIEW.k + VIEW.tx)),
+          by = Math.max(22, Math.min(518, wy * VIEW.k + VIEW.ty));
+        cx.fillStyle = "rgba(13,18,32,.92)";
+        rrect(bx - w / 2, by - 12, w, 24, 12);
+        cx.fill();
+        cx.strokeStyle = "#8fb8d8";
+        cx.lineWidth = 1;
+        cx.stroke();
+        cx.fillStyle = "#e6e9f2";
+        cx.textAlign = "center";
+        cx.textBaseline = "middle";
+        cx.fillText(label, bx, by + 0.5);
+        cx.textAlign = "left";
+        cx.textBaseline = "alphabetic";
         cx.restore();
       }
       if (hover && people.includes(hover) && hover.hx != null) {

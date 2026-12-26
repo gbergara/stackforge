@@ -1569,6 +1569,7 @@
  "Pay it all · {{v0}}": "Pagarlo todo · {{v0}}",
  "From the business account ({{v0}}). Early repayment fee 0.25%. Lower payment keeps the end date; shorter term keeps the payment and saves more interest.": "Desde la cuenta de la empresa ({{v0}}). Comisión por amortización anticipada del 0,25%. Cuota más baja mantiene la fecha final; plazo más corto mantiene la cuota y ahorra más intereses.",
  "Let to {{who}}": "Alquilada a {{who}}",
+ "Let to {{who}} · {{desks}} desks": "Alquilada a {{who}} · {{desks}} mesas",
  "{{v0}}+{{v1}}/month until {{v2}} {{v3}} (market today ≈ {{v4}}). You still pay the mortgage, property tax and upkeep.": "{{v0}}+{{v1}}/mes hasta {{v2}} {{v3}} (mercado hoy ≈ {{v4}}). Sigues pagando la hipoteca, el IBI y el mantenimiento.",
  "Tenant since {{v0}} {{v1}} · ": "Inquilino desde {{v0}} {{v1}} · ",
  "Commercial leases can't be ended for free": "Los arrendamientos comerciales no se pueden terminar gratis",

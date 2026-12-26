@@ -11,6 +11,20 @@ import { dow } from "./core";
 import { onVacation } from "./vacation";
 import { SCHED_DAYS } from "./people";
 
+/** Tenant desks in an office: sublet desks (or the whole office when let). */
+export interface OfficeTenant {
+  who: string;
+  desks: number;
+  whole: boolean;
+}
+export function officeTenant(o: Pick<Office, "desks"> & { sublet?: Office["sublet"] }): OfficeTenant | null {
+  if (!o.sublet) return null;
+  const desks = Math.max(1, Math.round(o.desks || 1)),
+    n = Math.max(0, Math.min(desks, Math.round(o.sublet.desks || 0)));
+  if (n <= 0) return null;
+  return { who: o.sublet.who, desks: n, whole: !!o.sublet.whole || n >= desks };
+}
+
 /** Shape of a generated living-office scene: more m² expands the floor, and every desk is drawn. */
 export interface OfficeSceneShape {
   gw: number;
@@ -18,11 +32,19 @@ export interface OfficeSceneShape {
   cols: number;
   rows: number;
   desks: number;
+  /** Desks reserved for a subtenant (whole-office lets count every desk). */
+  subletDesks: number;
+  /** Desks our own staff can use. */
+  ownDesks: number;
   m2: number;
+  tenant: OfficeTenant | null;
 }
-export function officeSceneShape(o: Pick<Office, "kind" | "m2" | "desks">): OfficeSceneShape {
+export function officeSceneShape(o: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Office["sublet"] }): OfficeSceneShape {
   const desks = Math.max(1, Math.round(o.desks || 1)),
     m2 = Math.max(20, Math.round(o.m2 || 80)),
+    tenant = officeTenant(o),
+    subletDesks = tenant?.desks ?? 0,
+    ownDesks = Math.max(0, desks - subletDesks),
     cols = Math.max(1, Math.ceil(Math.sqrt(desks * (o.kind === "cowork" ? 1.25 : 1.45)))),
     rows = Math.ceil(desks / cols),
     deskW = 2.7,
@@ -37,7 +59,10 @@ export function officeSceneShape(o: Pick<Office, "kind" | "m2" | "desks">): Offi
     cols,
     rows,
     desks,
+    subletDesks,
+    ownDesks,
     m2,
+    tenant,
   };
 }
 
@@ -150,6 +175,8 @@ export interface OfficeSummary {
   atDesk: LivingPerson[];
   away: LivingPerson[];
   off: LivingPerson[];
+  /** Sublet desks, or the whole office when let, and the tenant's name. */
+  tenant: OfficeTenant | null;
 }
 /** Everything the living office scene and its accessible text alternative show for one office. */
 export function officeSummary(s: GameState, o: Office, hour = s.acc * 24): OfficeSummary {
@@ -161,7 +188,7 @@ export function officeSummary(s: GameState, o: Office, hour = s.acc * 24): Offic
     atDesk = roster.filter((x) => x.status.atDesk),
     away = roster.filter((x) => !x.status.atDesk && x.status.kind !== "off"),
     off = roster.filter((x) => x.status.kind === "off");
-  return { office: o, local, occupants, localStaff, remote, roster, atDesk, away, off };
+  return { office: o, local, occupants, localStaff, remote, roster, atDesk, away, off, tenant: officeTenant(o) };
 }
 
 export interface RemoteGroup {

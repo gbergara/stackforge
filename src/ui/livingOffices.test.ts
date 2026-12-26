@@ -160,6 +160,28 @@ describe("[#267] living offices UI", () => {
     expect(html).toContain("Desk 23");
   });
 
+  it("shows sublet desks and the tenant, and a whole let as rented out", () => {
+    const { s, mad } = setup(272);
+    mad.desks = 12;
+    mad.m2 = 110;
+    mad.sublet = { who: "Acme", desks: 4, rent: 450, until: s.day + 200, since: s.day, kind: "design studio" };
+    for (let i = 0; i < 10; i++) person(s, `Seat ${i}`, "backend", "ES", { office: mad.id, mode: "onsite" });
+    const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
+    expect(html).toContain("4 desks sublet to Acme");
+    expect(html).toContain("Showing 8 of 14 at desks");
+    expect(html).toContain("Acme");
+    const rented = office("of-let", "lis", "office", {
+      desks: 24,
+      m2: 180,
+      sublet: { who: "Big Tenant", desks: 24, rent: 5000, until: s.day + 400, since: s.day, whole: true },
+    });
+    s.offices = [rented];
+    s.hq = rented.id;
+    const whole = renderToStaticMarkup(createElement(LivingOffices, { s }));
+    expect(whole).toContain("Let to Big Tenant · 24 desks");
+    expect(whole).toContain("180 m² · 24 desks");
+  });
+
   it("renders the Living offices tab from Company → Offices and the scene canvas label", () => {
     const { s } = setup(269);
     mem.set("sf.deep.offices", "living");
@@ -174,6 +196,7 @@ describe("[#267] living offices UI", () => {
 
   it("is translated into Spanish and keeps old saves working", () => {
     const { s } = setup(270);
+    s.offices[0].sublet = { who: "Acme", desks: 6, rent: 600, until: s.day + 200, since: s.day };
     const old = deserialize(serialize(JSON.parse(JSON.stringify(s))));
     setLang("es");
     const html = renderToStaticMarkup(createElement(LivingOffices, { s: old }));
@@ -187,6 +210,7 @@ describe("[#267] living offices UI", () => {
       "De baja",
       "Ventajas en esta oficina",
       "Contratista",
+      "6 mesas subarrendadas a Acme",
     ])
       expect(html, text).toContain(text);
     mem.set("sf.deep.livingoffice", "remote");
