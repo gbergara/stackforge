@@ -32,6 +32,32 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   translates: show an engine table's label with `tx(x.l)`, not `{x.l}`. Job titles and role names stay in English.
 - **Private.** Never put personal data (names, emails) in code, issues, commits or requests to outside services.
 
+## Working on a task
+
+- **Write the brief first.** For an issue or agent task, fill four lines: **Goal / Done means / Leave alone / Ask
+  before**. Read the relevant code, tests and docs before asking; answer repository-discoverable questions yourself.
+- **Match the process to the risk.** Small reversible changes: do the minimum complete change, run the narrowest
+  proof and show the diff. One-way doors — save/storage schema, migrations, deleting behavior or data, releases and
+  public actions — get a short plan first: outcome, non-goals, files, load-bearing assumptions and the check that will
+  prove it. Stop for approval instead of switching designs silently.
+- **Scope guard.** Reuse existing helpers, patterns and test setup. Add a dependency, abstraction or config layer only
+  for a second real caller or a stated requirement; remove code you replace unless old-save compatibility is an
+  explicit requirement (here it is). Preserve behavior outside the task.
+- **Stop after two failed fixes** for the same symptom and report what you tried. Do not keep stacking patches on a
+  wrong premise.
+- **Tests are proof.** New regression tests should fail on the parent and pass on the fix when practical; extend the
+  closest existing test file before creating a new one. Test the reported case, not just a nearby path.
+- **Reports.** Lead with what changed, the exact checks run (command and result), decisions made without asking and
+  any remaining unverified risk. Don't say fixed unless the reported scenario was checked.
+- **Performance work is profile-first.** Report the slowest spots with file/line and expected gain before changing
+  them. Do not add a speculative cache; ask whether an existing cache is hiding a slow design. Prefer indexed/flat
+  arrays (`peopleById`, `person(s, id)`) and structure-of-arrays to another object scan, and keep replay parity plus
+  before/after measurements.
+- **Save/storage work is ordering work.** Test delayed async writes, reloads, rollbacks and interrupted transactions,
+  not only the happy path; a late write must never overwrite a newer save or a different game.
+- **UI work follows [`docs/DESIGN.md`](docs/DESIGN.md).** Check desktop and 375px, night and day themes, and empty,
+  long-data and error states, plus keyboard and axe accessibility.
+
 ## Checks before every push
 
 ```bash
@@ -127,6 +153,7 @@ gh issue create -R gbergara/stackforge --label bug --label P1 --title "…" --bo
 | `src/engine/data/` | game data: countries, cities, names, equipment, cars, companies |
 | `src/engine/docs.ts` | the formula reference shown in the game |
 | `src/ui/` | React screens and components; `styles.css` has both themes |
+| `docs/DESIGN.md` | design tokens, layout, content and visual-review rules for the interface |
 | `src/i18n/` | the translation setup; `locales/*.json` holds one file per language |
 | `scripts/` | bots (`monkey.ts`, `sim.ts`, `report.ts`) and helpers |
 | `prototype/` | the original prototype: keep it unchanged |

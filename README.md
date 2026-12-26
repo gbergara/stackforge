@@ -1,11 +1,13 @@
 # 🏗️ Stackforge
 
-**Build a software company from nothing into the biggest in the world.**
+**Stackforge is a free browser tycoon game: build a software company from nothing into the biggest in the world.**
 
 It's January 1996. You've just left school, you live with your parents, you have a little money saved from summer jobs
 and **no computer**. Buy a second-hand PC, fix websites for the bakery round the corner, register a company,
 build your first product, hire your first person… and keep going for decades, through the dot-com boom and bust,
 smartphones, the cloud, the 2008 crisis, COVID and the AI era.
+
+**Play now:** https://gbergara.github.io/stackforge/ — free, no install, and your game stays in your browser.
 
 🌍 Start in Spain or in any city in the world · 💶 money in euros · 🕹️ plays in your browser, even offline ·
 🆓 free, nothing to install
