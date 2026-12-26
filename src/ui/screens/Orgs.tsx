@@ -293,10 +293,14 @@ export function FocusRow({ s, pid }: { s: GameState; pid: string }) {
  * seats do not take up full columns. */
 export function OrgChart({ s }: { s: GameState }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const toggle = (key: string) => setClosed((c) => ({ ...c, [key]: !c[key] }));
   const orgs = s.orgs ?? [],
     me = s.people.find((p) => p.founder),
     hiredCeo = s.people.find((p) => p.role === "ceo" && !p.founder),
     free = s.teams.filter((t) => t.members.length && !orgs.some((o) => o.teams.includes(t.id)));
+  const founderSeat = me ? (seatOf(me, s) ?? titleOf(me) ?? tr("Founder")) : tr("Founder"),
+    founderLabel = founderSeat === "CEO" ? tr("CEO & Founder") : tr(founderSeat);
   // [M120] a team's lead: its own manager, not the org's director who happens to sit in it (they lead only if nobody else does)
   const leadOf = (t: GameState["teams"][number]) => {
     const dir = (s.orgs ?? []).find((o) => o.teams.includes(t.id))?.director;
@@ -318,7 +322,7 @@ export function OrgChart({ s }: { s: GameState }) {
       <button
         key={t.id}
         type="button"
-        className="btn sm"
+        className="btn sm org-team-chip"
         data-org-team={t.id}
         onClick={() => setOpen(t.id)}
         title={tr("Click to see the people")}
@@ -355,44 +359,71 @@ export function OrgChart({ s }: { s: GameState }) {
       </button>
     );
   };
+  const teamNode = (t: GameState["teams"][number], r?: { ratio: number }) => (
+    <div key={t.id} role="listitem" className="org-node org-team-node">
+      {teamChip(t, r)}
+    </div>
+  );
+  const toggleButton = (key: string, name: string) => {
+    const isClosed = !!closed[key];
+    return (
+      <button
+        type="button"
+        className="btn sm ghost org-toggle"
+        aria-expanded={!isClosed}
+        aria-label={tr("Toggle {{name}}", { name })}
+        title={isClosed ? tr("Expand") : tr("Collapse")}
+        onClick={() => toggle(key)}
+      >
+        <span aria-hidden="true">{isClosed ? "▸" : "▾"}</span>
+      </button>
+    );
+  };
   const orgCard = (o: (typeof orgs)[number]) => {
-    const d = s.people.find((p) => p.id === o.director),
+    const key = `org:${o.id}`,
+      isClosed = !!closed[key],
+      d = s.people.find((p) => p.id === o.director),
       loads = teamLoads(s, o),
       ppl = o.teams.reduce((a, id) => a + (s.teams.find((t) => t.id === id)?.members.length ?? 0), 0);
     const worst = Math.max(0, ...[...loads.values()].map((x) => x.ratio)),
-      best = Math.min(9, ...[...loads.values()].map((x) => x.ratio));
+      best = Math.min(9, ...[...loads.values()].map((x) => x.ratio)),
+      teams = o.teams.map((id) => s.teams.find((t) => t.id === id)).filter((t): t is NonNullable<typeof t> => !!t);
     return (
-      <div key={o.id} className="gitem stack" data-org-duty={o.duty} style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
-        <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
-          <b>{tx(o.name)}</b>
-          <span className="tiny mute">{ppl === 1 ? tr("1 person") : tr("{{ppl}} people", { ppl })}</span>
-        </div>
-        <div className="tiny" style={{ color: d ? undefined : "var(--mute)" }}>
-          {d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}
-          {loads.size > 1 && (
-            <span style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>
-              {" "}
-              ·{" "}
-              {worst / Math.max(0.01, best) > 1.5
-                ? tr("uneven: {{v0}}×–{{v1}}×{{v2}}", {
-                    v0: best.toFixed(1),
-                    v1: worst.toFixed(1),
-                    v2: d ? tr(", the director moves people monthly") : "",
-                  })
-                : tr("work evenly spread")}
+      <div key={o.id} role="listitem" className="org-node org-org-node" data-org-duty={o.duty}>
+        <div className="gitem org-node-card stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
+          <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
+            <b>{tx(o.name)}</b>
+            <span className="row" style={{ gap: 4, alignItems: "center" }}>
+              <span className="tiny mute">{peopleTxt(ppl)}</span>
+              {teams.length > 0 && toggleButton(key, tx(o.name))}
             </span>
+          </div>
+          <div className="tiny" style={{ color: d ? undefined : "var(--mute)" }}>
+            {d ? tr("Director: {{name}}", { name: d.name }) : tr("No director")}
+            {loads.size > 1 && (
+              <span style={{ color: worst / Math.max(0.01, best) > 1.5 ? "var(--warn)" : "var(--good)" }}>
+                {" "}
+                ·{" "}
+                {worst / Math.max(0.01, best) > 1.5
+                  ? tr("uneven: {{v0}}×–{{v1}}×{{v2}}", {
+                      v0: best.toFixed(1),
+                      v1: worst.toFixed(1),
+                      v2: d ? tr(", the director moves people monthly") : "",
+                    })
+                  : tr("work evenly spread")}
+              </span>
+            )}
+          </div>
+          {teams.length > 0 ? (
+            !isClosed ? (
+              <div className="org-tree-children org-teams-children" role="list">
+                {teams.map((t) => teamNode(t, loads.get(t.id)))}
+              </div>
+            ) : null
+          ) : (
+            <span className="tiny mute">{tr("No teams yet")}</span>
           )}
         </div>
-        {o.teams.length > 0 ? (
-          <div className="row" style={{ gap: 5, flexWrap: "wrap", alignItems: "stretch" }}>
-            {o.teams
-              .map((id) => s.teams.find((t) => t.id === id))
-              .filter((t): t is NonNullable<typeof t> => !!t)
-              .map((t) => teamChip(t, loads.get(t.id)))}
-          </div>
-        ) : (
-          <span className="tiny mute">{tr("No teams yet")}</span>
-        )}
       </div>
     );
   };
@@ -440,7 +471,75 @@ export function OrgChart({ s }: { s: GameState }) {
   const total = s.people.length,
     teamCount = s.teams.filter((t) => t.members.length).length;
   const peopleTxt = (n: number) => (n === 1 ? tr("1 person") : tr("{{ppl}} people", { ppl: n }));
-  const apexTitle = hiredCeo ? "CEO" : me ? ((seatOf(me, s) ?? "CEO").includes("CEO") ? seatOf(me, s)! : `CEO · ${seatOf(me, s)}`) : "CEO";
+  const execNode = ({ p, title }: (typeof execs)[number]) => {
+    const key = `exec:${p.id}`,
+      isClosed = !!closed[key],
+      kids = byExec.get(p.id) ?? [];
+    return (
+      <div key={p.id} role="listitem" data-org-exec={title} className="org-node org-exec-node">
+        <div className="gitem org-node-card" style={{ padding: "8px 10px" }}>
+          <div className="row between" style={{ gap: 6, alignItems: "flex-start" }}>
+            <div className="row" style={{ gap: 8, alignItems: "flex-start", minWidth: 0 }}>
+              <Av p={p} />
+              <div style={{ minWidth: 0 }}>
+                <b>{title}</b>
+                <div className="tiny mute">{p.name}</div>
+              </div>
+            </div>
+            {kids.length > 0 && toggleButton(key, title)}
+          </div>
+        </div>
+        {kids.length > 0 && !isClosed && (
+          <div className="org-tree-children" role="list">
+            {kids.map(orgCard)}
+          </div>
+        )}
+      </div>
+    );
+  };
+  const mainHasChildren = ceoOrgs.length > 0 || withOrgs.length > 0 || free.length > 0;
+  const root = hiredCeo ? (
+    <div className="org-tree-root has-children">
+      <div className="gitem org-node-card org-founder-card" data-org-company="" data-org-founder="">
+        <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          {me && <Av p={me} />}
+          <div style={{ minWidth: 0 }}>
+            <b>{s.company?.name ?? tr("Your company")}</b>
+            <div className="tiny mute">{peopleTxt(total)}</div>
+            <div className="small">
+              <b>{founderLabel}</b>
+              {me ? ` · ${me.name}` : ""}
+            </div>
+          </div>
+        </div>
+      </div>
+      <span className="org-apex-link" aria-hidden="true" />
+      <div className="gitem org-node-card org-ceo-card" data-org-apex="">
+        <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          <Av p={hiredCeo} />
+          <div style={{ minWidth: 0 }}>
+            <b>CEO</b>
+            <div className="tiny mute">{hiredCeo.name}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div className={"org-tree-root" + (mainHasChildren ? " has-children" : "")}>
+      <div className="gitem org-node-card org-founder-card" data-org-apex="" data-org-founder="">
+        <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
+          {me && <Av p={me} />}
+          <div style={{ minWidth: 0 }}>
+            <b>{s.company?.name ?? tr("Your company")}</b>
+            {me && <div className="tiny mute">{me.name}</div>}
+            <div className="small">
+              <b>{founderLabel}</b> <span className="mute">· {peopleTxt(total)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
   return (
     <section className="card stack" style={{ gap: 10 }} data-org-chart="" aria-label={tr("Org chart")}>
       {open &&
@@ -470,112 +569,47 @@ export function OrgChart({ s }: { s: GameState }) {
           </span>
         </span>
       </div>
-      <div className="stack" style={{ gap: 10 }}>
-        {hiredCeo ? (
-          <div className="stack" style={{ gap: 0, alignItems: "center" }}>
-            <div
-              className="gitem"
-              data-org-company=""
-              style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
-            >
-              <div className="row" style={{ gap: 8 }}>
-                {me && <Av p={me} />}
-                <div style={{ minWidth: 0 }}>
-                  <b>{s.company?.name ?? tr("Your company")}</b>
-                  <div className="tiny mute">
-                    {peopleTxt(total)}
-                    {me ? tr(" · {{name}}, Founder & Chair", { name: me.name }) : ""}
+      <div className="org-tree">
+        {root}
+        {mainHasChildren && (
+          <div className="org-tree-main" role="list" aria-label={tr("Leadership and organizations")}>
+            {ceoOrgs.length > 0 && (
+              <div role="listitem" className="org-node org-ceo-orgs-node" data-org-ceo-orgs="">
+                <span className="tiny mute org-group-label">{tr("Reports to the CEO")}</span>
+                <div className="org-tree-children" role="list">
+                  {ceoOrgs.map(orgCard)}
+                </div>
+              </div>
+            )}
+            {withOrgs.map(execNode)}
+            {free.length > 0 && (
+              <div role="listitem" data-org-unassigned="" className="org-node org-unassigned-node">
+                <div className="gitem org-node-card stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
+                  <b>{tr("Not in an organization")}</b>
+                  <span className="tiny mute">
+                    {free.length === 1 ? tr("1 team you steer by hand") : tr("{{length}} teams you steer by hand", { length: free.length })}
+                  </span>
+                  <div className="org-tree-children org-teams-children" role="list">
+                    {free.map((t) => teamNode(t))}
                   </div>
                 </div>
               </div>
-            </div>
-            <span style={{ height: 12, borderLeft: "2px solid var(--line)" }} />
-            <div
-              className="gitem"
-              data-org-apex=""
-              style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 340px)" }}
-            >
-              <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                <Av p={hiredCeo} />
-                <div style={{ minWidth: 0 }}>
-                  <b>{apexTitle}</b>
-                  <div className="tiny mute">{hiredCeo.name}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div
-            className="gitem"
-            data-org-apex=""
-            style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)", width: "min(100%, 420px)" }}
-          >
-            <div className="row" style={{ gap: 8 }}>
-              {me && <Av p={me} />}
-              <div style={{ minWidth: 0 }}>
-                <b>{s.company?.name ?? tr("Your company")}</b>
-                <div className="tiny mute">
-                  {me ? `${me.name} · ` : ""}
-                  {apexTitle} · {peopleTxt(total)}
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-        {ceoOrgs.length > 0 && (
-          <div className="stack" data-org-ceo-orgs="" style={{ gap: 5 }}>
-            <span className="tiny mute">{tr("Reports to the CEO")}</span>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, alignItems: "start" }}>
-              {ceoOrgs.map(orgCard)}
-            </div>
-          </div>
-        )}
-        <div
-          role="list"
-          aria-label={tr("Leadership and organizations")}
-          style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10, alignItems: "start" }}
-        >
-          {withOrgs.map(({ p, title }) => (
-            <div key={p.id} role="listitem" data-org-exec={title} className="stack" style={{ gap: 5, minWidth: 0 }}>
-              <div className="gitem" style={{ padding: "8px 10px", borderTop: "3px solid var(--accent, #f5b942)" }}>
-                <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
-                  <Av p={p} />
-                  <div style={{ minWidth: 0 }}>
-                    <b>{title}</b>
-                    <div className="tiny mute">{p.name}</div>
-                  </div>
-                </div>
-              </div>
-              <div className="stack" style={{ gap: 5, marginLeft: 8, paddingLeft: 8, borderLeft: "2px solid var(--line)" }}>
-                {(byExec.get(p.id) ?? []).map(orgCard)}
-              </div>
-            </div>
-          ))}
-          {free.length > 0 && (
-            <div role="listitem" data-org-unassigned="" className="gitem stack" style={{ padding: "8px 10px", gap: 5, minWidth: 0 }}>
-              <b>{tr("Not in an organization")}</b>
-              <span className="tiny mute">
-                {free.length === 1 ? tr("1 team you steer by hand") : tr("{{length}} teams you steer by hand", { length: free.length })}
-              </span>
-              <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
-                {free.map((t) => teamChip(t))}
-              </div>
-            </div>
-          )}
-        </div>
-        {emptyExecs.length > 0 && (
-          <div className="stack" style={{ gap: 4 }} data-org-empty-execs="">
-            <span className="tiny mute">{tr("Executives without organizations yet")}</span>
-            <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
-              {emptyExecs.map(({ p, title }) => (
-                <span key={p.id} className="pill" data-org-exec={title}>
-                  <b>{title}</b> · {p.name}
-                </span>
-              ))}
-            </div>
+            )}
           </div>
         )}
       </div>
+      {emptyExecs.length > 0 && (
+        <div className="stack" style={{ gap: 4 }} data-org-empty-execs="">
+          <span className="tiny mute">{tr("Executives without organizations yet")}</span>
+          <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
+            {emptyExecs.map(({ p, title }) => (
+              <span key={p.id} className="pill" data-org-exec={title}>
+                <b>{title}</b> · {p.name}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
         <span className="mute">{tr("Team colour, work per person against its organization:")}</span>
         {(

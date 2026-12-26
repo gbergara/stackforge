@@ -64,7 +64,11 @@ describe("[#310] org chart hierarchy and readability", () => {
     expect(html).not.toContain("overflow-x:auto");
     expect(html).not.toContain("width:max-content");
     expect(html).not.toContain("1 people");
-    expect(html).toContain("grid-template-columns:repeat(auto-fit");
+    expect(html).toContain('class="org-tree"');
+    expect(html).toContain('class="org-tree-main"');
+    expect(html).toContain("data-org-founder");
+    expect(html).toContain("CEO &amp; Founder");
+    expect(html).toContain('data-org-team="');
   });
 
   it("shows a hired CEO between the company and the C-levels", () => {
@@ -78,6 +82,20 @@ describe("[#310] org chart hierarchy and readability", () => {
     expect(html.indexOf("data-org-apex")).toBeLessThan(html.indexOf('data-org-exec="CTO"'));
     expect(html).toContain("Founder &amp; Chair");
     expect(html).toContain(ceo.name);
+    expect(html).toContain("data-org-founder");
+  });
+
+  it("draws connected branches and exposes collapsible branch toggles", () => {
+    const s = setup(314);
+    const cto = hire(s, "backend");
+    const team = orgTeam(s, "build", "Engineering");
+    const o = org(s, "build", team);
+    act(s, { t: "orgDirector", org: o.id, who: cto.id });
+    const html = renderToStaticMarkup(createElement(OrgChart, { s }));
+    expect(html).toContain('class="org-tree-children"');
+    expect(html).toContain('role="list"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-label="Toggle Engineering"');
   });
 
   it("reports the Support organization under the COO when there is one, else under the CTO", () => {

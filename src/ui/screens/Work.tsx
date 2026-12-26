@@ -44,7 +44,8 @@ import { SKILL_DEF, SKILL_IDS, skillsOf } from "../../engine/data/skills";
 import { knowsYou, nextStep } from "../../engine/career";
 export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
-import { core } from "../../engine/people";
+import { core, titleOf } from "../../engine/people";
+import { seatOf } from "../../engine/exec";
 import { demand } from "../../engine/macro";
 import { extensionP, flexKnown, flexLabel, typeFlex } from "../../engine/extensions";
 import { dispatch } from "../store";
@@ -179,7 +180,7 @@ export function CV({ s }: { s: GameState }) {
             {me.name === "You" ? tr("You") : me.name} · <Flag cc={me.cc} />{" "}
             {tr("Spain · {{v0}}", {
               v0: s.company
-                ? `${s.myRoles?.[s.myRoles.length - 1]?.title ?? "Founder"} of ${tx(s.company.name)}`
+                ? `${seatOf(me, s) ?? titleOf(me) ?? tr("Founder")} of ${tx(s.company.name)}`
                 : s.employment
                   ? `${roleLabel(s.employment)} at ${s.employment.client}`
                   : tr("Available"),

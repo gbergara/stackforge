@@ -9446,5 +9446,7 @@
  "Posted": "Publicada",
  "Plan": "Plan",
  "Actions": "Acciones",
- "{{v0}} days ago": "hace {{v0}} días"
+ "{{v0}} days ago": "hace {{v0}} días",
+ "CEO & Founder": "CEO y fundador",
+ "Toggle {{name}}": "Mostrar u ocultar {{name}}"
 }

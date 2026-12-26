@@ -1,0 +1,72 @@
+<!-- #326: org chart founder/Chair title, connected tree, collapsible branches and team modal. Run: node e2e/sweep.mjs org-tree.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="game" src="../dist/index.html?fresh&debug#team" height="900"></iframe>
+<script>
+const game = document.querySelector("iframe"), out = document.querySelector("pre");
+const wait = (ms = 150) => new Promise(resolve => setTimeout(resolve, ms));
+const check = (v, why) => { if (!v) throw Error(why); };
+game.onload = async () => {
+  const w = game.contentWindow, d = w.document, sf = w.__sf;
+  let context = "fixture";
+  try {
+    const state = STATES.map(JSON.parse).find(s => s.people.some(p => p.role === "ceo" && !p.founder));
+    state.speed = 0;
+    state.cash = Math.max(state.cash, 1_000_000);
+    state.company.form = "llc";
+    state.bank = true;
+    sf.load(JSON.stringify(state));
+    await wait();
+    for (const duty of ["finance", "support"]) {
+      const team = sf.S().teams.find(t => t.duties?.includes(duty));
+      const created = sf.act({ t: "newOrg", duty });
+      check(created === "", `new ${duty} org: ${created}`);
+      const org = sf.S().orgs.find(o => o.duty === duty);
+      const added = sf.act({ t: "orgTeam", org: org.id, team: team.id, on: true });
+      check(added === "", `add ${duty} team: ${added}`);
+    }
+    const snapshot = JSON.stringify(sf.S());
+    for (const language of ["en", "es"]) for (const theme of ["light", "dark"]) for (const width of [1440, 390, 375]) {
+      context = `${language} ${theme} ${width}px`;
+      game.width = width;
+      sf.lang(language);
+      d.documentElement.dataset.theme = theme;
+      sf.load(snapshot);
+      await wait();
+      w.location.hash = "#team";
+      await wait();
+      const tab = [...d.querySelectorAll('[role="tab"]')].find(b => /Organization|Organización/.test(b.textContent));
+      check(tab, "missing Organization tab");
+      tab.click();
+      await wait();
+      const chart = d.querySelector("[data-org-chart]");
+      check(chart, "missing org chart");
+      check(chart.querySelector("[data-org-company]") && chart.querySelector("[data-org-apex]") && chart.querySelector("[data-org-founder]"), "missing founder/CEO nodes");
+      const founder = language === "es" ? "Fundador y presidente" : "Founder & Chair";
+      check(chart.textContent.includes(founder), `missing founder title ${founder}`);
+      check(chart.querySelector(".org-tree-main") && chart.querySelector(".org-tree-children"), "missing tree branches");
+      check(w.getComputedStyle(chart.querySelector(".org-tree-main")).borderLeftWidth === "2px", "missing branch connector");
+      const main = d.querySelector(".main");
+      check(main.scrollWidth <= main.clientWidth + 1, "org chart horizontal overflow");
+      const toggle = chart.querySelector(".org-toggle");
+      check(toggle && toggle.getAttribute("aria-expanded") === "true", "missing open branch toggle");
+      toggle.click();
+      await wait();
+      check(toggle.getAttribute("aria-expanded") === "false", "branch did not collapse");
+      toggle.click();
+      await wait();
+      check(toggle.getAttribute("aria-expanded") === "true", "branch did not expand");
+      const team = chart.querySelector("[data-org-team]");
+      check(team, "missing team chip");
+      team.click();
+      await wait();
+      const dialog = d.querySelector(".modal[role=dialog]");
+      check(dialog, "team modal did not open");
+      check(dialog.scrollWidth <= dialog.clientWidth + 1, "team modal overflow");
+      w.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape" }));
+      await wait();
+      check(!d.querySelector(".modal[role=dialog]"), "team modal did not close with Escape");
+    }
+    out.textContent = "NO ERRORS";
+  } catch (e) { out.textContent = `${context}: ${e.message}`; }
+};
+</script>
