@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.123.0](https://github.com/gbergara/stackforge/compare/v0.122.0...v0.123.0) (2026-12-26)
+
+### ✨ Features
+
+* **outsourcing:** add controllable outsourcing subsidiaries for client teams (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([0a3edc7](https://github.com/gbergara/stackforge/commit/0a3edc7df403d457cbec97780b7a9b3fefd0fc3a))
+
 ## [0.122.0](https://github.com/gbergara/stackforge/compare/v0.121.1...v0.122.0) (2026-12-26)
 
 ### ✨ Features
