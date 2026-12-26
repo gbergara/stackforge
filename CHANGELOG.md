@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.113.1](https://github.com/gbergara/stackforge/compare/v0.113.0...v0.113.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **pulse:** name the job title, team and organization for new hires and anniversaries (fixes [#317](https://github.com/gbergara/stackforge/issues/317)) ([552de49](https://github.com/gbergara/stackforge/commit/552de493e377289b2ab6c0c68842092d682242b9))
+
 ## [0.113.0](https://github.com/gbergara/stackforge/compare/v0.112.1...v0.113.0) (2026-12-26)
 
 ### ✨ Features
