@@ -296,6 +296,13 @@ a {
 .seg button + button {
   border-left: 1px solid var(--line);
 }
+.seg.wrap {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.seg.wrap button {
+  border-left: 1px solid var(--line);
+}
 .seg button[aria-pressed="true"] {
   background: var(--acc);
   color: var(--acc-ink);

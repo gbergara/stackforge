@@ -18,6 +18,7 @@ import { GearPic } from "../pics";
 import { StatBars, scale, type Stat } from "../statbars";
 import { Employment } from "./Employment";
 import { Leadership } from "./Leadership";
+import { CareerPaths } from "./CareerPaths";
 import { Subsidiaries } from "./Acquire";
 import { useDeepTab } from "../kit";
 import { useRef, useState } from "react";
@@ -683,8 +684,22 @@ const Step = ({ done, title, children }: { done: boolean; title: string; childre
   </div>
 );
 export function Company({ s, go }: Props) {
-  type CompanyTab = "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "subs" | "ma" | "allhands" | "employment" | "legal";
-  const ALL: CompanyTab[] = ["lead", "legal", "employment", "offices", "allhands", "gear", "perks", "subs", "ma", "paper", "record"];
+  type CompanyTab =
+    "offices" | "paper" | "record" | "gear" | "perks" | "lead" | "career" | "subs" | "ma" | "allhands" | "employment" | "legal";
+  const ALL: CompanyTab[] = [
+    "lead",
+    "career",
+    "legal",
+    "employment",
+    "offices",
+    "allhands",
+    "gear",
+    "perks",
+    "subs",
+    "ma",
+    "paper",
+    "record",
+  ];
   const [raw, setRaw] = useDeepTab<CompanyTab>("company", s.company ? "lead" : "paper");
   const tab = s.company ? (ALL.includes(raw) ? raw : "paper") : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
@@ -717,6 +732,7 @@ export function Company({ s, go }: Props) {
             ? [["paper", tr("Paperwork")]]
             : [
                 ["lead", tr("Leadership")],
+                ["career", tr("Career paths")],
                 ["legal", tr("Legal")],
                 ["employment", tr("Employment")],
                 ["offices", tr("Offices")],
@@ -738,6 +754,8 @@ export function Company({ s, go }: Props) {
         <AllHands s={s} go={go} />
       ) : tab === "lead" ? (
         <Leadership s={s} />
+      ) : tab === "career" ? (
+        <CareerPaths s={s} />
       ) : tab === "subs" ? (
         <Subsidiaries s={s} buy />
       ) : tab === "ma" ? (

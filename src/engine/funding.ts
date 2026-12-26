@@ -105,7 +105,7 @@ export const arr = (s: GameState) => mrr(s) * 12;
 export const valuation = (s: GameState) => Math.round(Math.max(arr(s) * multiple(s), s.lastPost ?? 0) / 1e4) * 1e4;
 export const nextRound = (s: GameState) => ROUNDS.find((r) => !(s.rounds ?? []).some((x) => x.k === r.k)) ?? null;
 
-const hasCFO = (s: GameState) => s.people.some((p) => p.role === "accountant" && p.level >= 4);
+const hasCFO = (s: GameState) => s.people.some((p) => p.role === "accountant" && p.track === "mgr" && p.level >= 4);
 /** Last three closed quarters all in profit. */
 export function profitQuarters(s: GameState) {
   const m = s.monthly.slice(-9);

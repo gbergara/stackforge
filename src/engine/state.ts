@@ -182,6 +182,27 @@ export function upgrade(raw: unknown): GameState {
   const s = raw as GameState;
   if (s?.v !== 2) throw new Error("Not a Stackforge v2 save");
   s.cv ??= [];
+  // [#308] old six-level ladder -> nine levels: old Principal (4) becomes new Principal (5), old Distinguished (5)
+  // becomes Distinguished (7); management levels (3/4/5) stay put. Runs before any level-based default is derived.
+  if (!s.mig?.levels2) {
+    const remap = (lvl: number) => (lvl === 4 ? 5 : lvl === 5 ? 7 : lvl);
+    for (const p of s.people ?? [])
+      if (!p.founder && p.track !== "mgr" && p.role !== "ceo" && p.role !== "coo" && (p.level === 4 || p.level === 5))
+        p.level = remap(p.level);
+    for (const j of s.jobs ?? []) if (!j.mgr && (j.lvl === 4 || j.lvl === 5)) j.lvl = remap(j.lvl);
+    for (const o of s.jobBoard ?? []) if (o.lvl === 4 || o.lvl === 5) o.lvl = remap(o.lvl);
+    for (const a of s.applications ?? [])
+      if (a.opening && (a.opening.lvl === 4 || a.opening.lvl === 5)) a.opening.lvl = remap(a.opening.lvl);
+    if (s.jobOffer?.lvl === 4 || s.jobOffer?.lvl === 5) s.jobOffer.lvl = remap(s.jobOffer.lvl);
+    if (s.employment?.lvl === 4 || s.employment?.lvl === 5) s.employment.lvl = remap(s.employment.lvl);
+    for (const e of s.exits ?? []) {
+      if (e.track !== "mgr" && (e.level === 4 || e.level === 5)) e.level = remap(e.level);
+      if (e.snap && !e.snap.founder && e.snap.track !== "mgr" && (e.snap.level === 4 || e.snap.level === 5))
+        e.snap.level = remap(e.snap.level);
+    }
+    for (const a of s.inbound ?? []) if (a.lvl === 4 || a.lvl === 5) a.lvl = remap(a.lvl);
+    s.mig = { ...(s.mig ?? {}), levels2: true };
+  }
   // [#77] prices used to have no upper limit: bring a runaway price back into range, and cap enterprise MRR booked at it
   // (at most every user on a 25×-reference seat), so the game goes on from a sane state. Past revenue stays as booked.
   for (const p of s.products ?? []) {

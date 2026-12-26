@@ -22,7 +22,7 @@ import { isHoliday, onHoliday, holidayName } from "./holidays";
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, peopleRevision, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
-import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
+import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, roleOf } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, lifeTick, outgoings } from "./life";
 import { TECH_K } from "./work";
@@ -122,6 +122,78 @@ export function mgrTitle(role: string, level: number): string {
 /** [#146] Job titles and role names stay in English (the maintainer's choice): the Spanish sweep skips them. */
 export const jobTitles = () => [
   ...ROLES.map((r) => r.l),
+  ...LV,
+  ...MG.filter(Boolean),
+  ...[
+    "Junior web developer",
+    "Software engineer",
+    "Senior software engineer",
+    "Staff engineer",
+    "Senior Staff engineer",
+    "Principal engineer",
+    "Senior Principal engineer",
+    "Distinguished engineer",
+    "Engineering Fellow",
+    "Junior web designer",
+    "Web designer",
+    "UX/UI designer",
+    "Senior designer",
+    "Lead designer",
+    "Senior Staff designer",
+    "Design director",
+    "Principal designer",
+    "Head of design",
+    "Design Fellow",
+    "IT technician",
+    "Systems administrator",
+    "DevOps engineer",
+    "Senior sysadmin",
+    "Senior DevOps engineer",
+    "Infrastructure lead",
+    "Senior Staff infrastructure engineer",
+    "Head of IT",
+    "Principal infrastructure engineer",
+    "CTO",
+    "Infrastructure Fellow",
+    "Sales assistant",
+    "Account executive",
+    "Senior account manager",
+    "Sales lead",
+    "Senior Staff account manager",
+    "Sales director",
+    "Principal account manager",
+    "VP of sales",
+    "Sales Fellow",
+    "Operations engineer",
+    "Site reliability engineer",
+    "Senior SRE",
+    "Staff SRE",
+    "Senior Staff SRE",
+    "SRE manager",
+    "Principal SRE",
+    "Head of reliability",
+    "Reliability Fellow",
+    "Security analyst",
+    "Security engineer",
+    "Senior security engineer",
+    "Security architect",
+    "Senior Staff security engineer",
+    "Security manager",
+    "Principal security engineer",
+    "CISO",
+    "Security Fellow",
+    "Junior DBA",
+    "Database administrator",
+    "Database reliability engineer",
+    "Senior DBA",
+    "Senior database reliability engineer",
+    "Lead DBA",
+    "Senior Staff database engineer",
+    "Head of data platform",
+    "Principal database engineer",
+    "Director of data infrastructure",
+    "Database Fellow",
+  ],
   ...["Engineering Manager", "CTO", "Head of Infrastructure", "QA Manager", "Head of Quality", "Design Manager", "Head of Design"],
   ...["Head of Product", "Chief Product Officer", "Security Manager", "CISO", "Sales Manager", "VP of Sales", "Marketing Manager"],
   ...["CMO", "Support Manager", "Head of Customer Success", "Finance Manager", "CFO", "People Manager", "Head of People"],
@@ -129,7 +201,7 @@ export const jobTitles = () => [
 ];
 /** The title a job post advertises. */
 export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
-  mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[lvl]} ${roleOf(role as never).l}`;
+  mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[Math.min(TOP_IC, Math.max(0, lvl))]} ${roleOf(role as never).l}`;
 export const titleOf = (p: Person) =>
   p.role === "ceo" || p.role === "coo"
     ? p.role.toUpperCase()
@@ -146,8 +218,8 @@ export const titleOf = (p: Person) =>
             : p.internUntil != null
               ? `Intern · ${roleOf(p.role).l}`
               : p.track === "mgr" && p.level >= 3
-                ? `${MG[p.level]} · ${roleOf(p.role).l}`
-                : `${LV[p.level]} ${roleOf(p.role).l}`;
+                ? `${MG[Math.min(TOP_MGR, p.level)]} · ${roleOf(p.role).l}`
+                : `${LV[Math.min(TOP_IC, Math.max(0, p.level))]} ${roleOf(p.role).l}`;
 /** [M120] The title someone joined with: stored at hire; for people hired before that, worked back from the
  * promotions in their log (one level each; a move to management came later, so they joined as an individual contributor). */
 export const joinedTitle = (p: Person): string => {
@@ -556,14 +628,21 @@ export function moraleTarget(s: GameState, p: Person): number {
   );
 }
 
-const tenureLeft = (s: GameState, p: Person) => (p.level >= 5 ? Infinity : Math.max(0, TENURE[p.level] - (s.day - p.levelSince)));
+export const maxLevel = (p: Pick<Person, "track">) => (p.track === "mgr" ? TOP_MGR : TOP_IC);
+export const hasNextLevel = (p: Pick<Person, "track" | "level">) => p.level < maxLevel(p);
+const tenureLeft = (s: GameState, p: Person) => {
+  if (!hasNextLevel(p)) return Infinity;
+  return Math.max(0, (TENURE[Math.min(TENURE.length - 1, p.level)] ?? 1095) - (s.day - p.levelSince));
+};
 /** Management levels (Team Lead 3, Manager 4, Director 5) need leadership instead of craft skill. */
 export const LEAD_MIN = [0, 0, 0, 40, 60, 75];
 export const barFor = (p: Person, lvl: number): { k: string; v: number; need: number; mix?: string } =>
-  p.track === "mgr" && lvl >= 3 ? { k: "Leadership", v: p.lead, need: LEAD_MIN[lvl] } : { ...craft(p), need: LV_MIN[lvl] };
+  p.track === "mgr" && lvl >= 3
+    ? { k: "Leadership", v: p.lead, need: LEAD_MIN[Math.min(TOP_MGR, lvl)] }
+    : { ...craft(p), need: LV_MIN[Math.min(TOP_IC, lvl)] };
 /** Meets the skill (or leadership) bar for the next level: you may promote them now. */
 export const eligible = (p: Person) =>
-  !p.founder && p.internUntil == null && p.level < 5 && barFor(p, p.level + 1).v >= barFor(p, p.level + 1).need;
+  !p.founder && p.internUntil == null && hasNextLevel(p) && barFor(p, p.level + 1).v >= barFor(p, p.level + 1).need;
 /** Eligible and has served the usual time at this level: they will ask. */
 export const canPromote = (s: GameState, p: Person) => eligible(p) && tenureLeft(s, p) === 0 && !seatTaken(s, p);
 /** A company has one CTO, one CFO, one Head of People…: the top seat of a department can't be doubled. */
@@ -610,8 +689,8 @@ export const nextTitle = (p: Person, track = p.track) =>
       ? p.level + 1 >= 5
         ? "CFO"
         : "Finance Manager"
-      : MG[p.level + 1]
-    : LV[p.level + 1];
+      : (MG[Math.min(TOP_MGR, p.level + 1)] ?? "Director")
+    : (LV[Math.min(TOP_IC, p.level + 1)] ?? LV[TOP_IC]);
 
 const COUNTERS = new Set(["Bugs fixed", "Features shipped", "Contracts delivered"]);
 /** Output per working day since the last promotion. */
@@ -935,7 +1014,7 @@ export function leaverShock(s: GameState, leaver: { id: string }, hit: number, t
 /** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Director 90%. */
 // the founder can lead their own team too (Team Lead time), but never decides "for you" (see leadership.ts)
 export const leadShare = (p: Person) =>
-  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? [0, 0, 0, 0.3, 0.7, 0.9][p.level] : 0;
+  p.founder ? (p.leads ? 0.3 : 0) : p.track === "mgr" && p.level >= 3 ? ([0, 0, 0, 0.3, 0.7, 0.9][p.level] ?? 0) : 0;
 export const canLeadTrack = (p: Person) => !p.founder && p.track === "ic" && p.level >= 2 && p.lead >= LEAD_MIN[3];
 export function moveToManagement(s: GameState, id: string): string {
   const p = s.people.find((x) => x.id === id);
@@ -945,7 +1024,7 @@ export function moveToManagement(s: GameState, id: string): string {
   if (p.level < 3) {
     p.level = 3;
     p.salary = Math.round((p.salary * BAND[3]) / BAND[2] / 100) * 100;
-  }
+  } else if (p.level > 4) p.level = 4; // top IC levels enter management as Manager, never as a C-level
   p.levelSince = s.day;
   p.readySince = null;
   p.morale = clamp(p.morale + 10, 0, 100);
@@ -966,7 +1045,7 @@ export function moveToManagement(s: GameState, id: string): string {
  * for the new level, whichever is more (pay then catches up over later raises); ambitious people ask a bit more. Promotion raises in
  * practice run 5–15%, larger when pay lags the market (Gibbs & Hendricks 2004; WorldatWork salary budget surveys). */
 export function promoWant(s: GameState, p: Person) {
-  const mkt = localMarket(s, p, Math.min(5, p.level + 1));
+  const mkt = localMarket(s, p, Math.min(maxLevel(p), p.level + 1));
   const want = Math.max(p.salary * 1.1, p.salary + 0.5 * (0.9 * mkt - p.salary)) * (p.trait === "Ambitious" ? 1.05 : 1);
   return Math.round(Math.min(want, p.salary * 1.4) / 50) * 50;
 }
@@ -980,7 +1059,7 @@ export const promoAcceptP = (s: GameState, p: Person, sal: number) =>
 export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?: number): string {
   const p = s.people.find((x) => x.id === id);
   if (!p || !eligible(p)) return "";
-  if (track === "mgr" && p.track === "ic" && p.level === 2) {
+  if (track === "mgr" && p.track === "ic") {
     moveToManagement(s, id);
     return "";
   }

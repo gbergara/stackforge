@@ -7,7 +7,7 @@ import { tr } from "../i18n/core";
 import type { GameState, Inbound, Sk } from "./types";
 import type { ExitRec } from "./exits";
 import { feed, fmt$, rng, uid, dateOf } from "./core";
-import { roleOf, LV, marketPay } from "./data/people";
+import { roleOf, LV, TOP_IC, TOP_MGR, marketPay } from "./data/people";
 import { clamp } from "./models";
 import { year } from "./core";
 
@@ -33,7 +33,7 @@ function asApplicant(s: GameState, e: ExitRec, note: string): Inbound {
     Math.round(clamp(v + (v === Math.max(...p.sk) || i === p.sk.indexOf(Math.max(...p.sk)) ? grow : grow * 0.3), 1, 100)),
   ) as Sk;
   const promoted = months > 14 && r.chance(0.35);
-  const lvl = Math.min(5, p.level + (promoted ? 1 : 0));
+  const lvl = Math.min(p.track === "mgr" ? TOP_MGR : TOP_IC, p.level + (promoted ? 1 : 0));
   const market = marketPay(lvl, year(s)),
     payReason = (e.reasons ?? []).some((x) => /pay|salary|money/i.test(x.k) && x.v >= 25);
   const ask = Math.round(Math.max(market, p.salary * (1.08 + (payReason ? 0.1 : 0) + (promoted ? 0.12 : 0))) / 50) * 50;

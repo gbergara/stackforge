@@ -9,7 +9,7 @@ import type { GameState, Opening } from "./types";
 import { dateStr, feed, fmt$, isSolo, rng, uid, year } from "./core";
 import { BIG_CLIENTS, CLIENTS } from "./data/gigs";
 import { localFirms } from "./localNames";
-import { BAND, JOB_NEED, NAMES, TRACK_SKILLS, trackSkill, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
+import { BAND, JOB_NEED, NAMES, TOP_IC, TRACK_SKILLS, trackSkill, jobStack, jobTitle, marketPay, payDraw } from "./data/people";
 import { core } from "./people";
 import { demand } from "./macro";
 import { salaryStr, payday, personal } from "./life";
@@ -81,7 +81,7 @@ function opening(s: GameState): Opening | null {
     track++;
   }
   while (track > 0 && !odds[track]) track--;
-  const raw = clamp(Math.round(r.gauss(levelIn(trackSkill(me, track)), 0.6)), -1, 4),
+  const raw = clamp(Math.round(r.gauss(levelIn(trackSkill(me, track)), 0.6)), -1, TOP_IC),
     intern = raw < 0,
     lvl = Math.max(0, raw);
   // happy clients you've freelanced for post openings too, and think of you first
@@ -253,11 +253,11 @@ export function nextStep(s: GameState) {
   const to = e.intern ? 0 : lvl + 1;
   return {
     to,
-    need: JOB_NEED[Math.min(5, to)],
+    need: JOB_NEED[Math.min(TOP_IC, to)],
     have: mySkill(s, track),
     skill: TRACK_SKILLS[track],
     title: jobTitle(track, to, false, year(s)),
-    top: !e.intern && lvl >= 5,
+    top: !e.intern && lvl >= TOP_IC,
   };
 }
 function promote(s: GameState, why: string) {

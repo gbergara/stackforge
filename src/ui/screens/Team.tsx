@@ -100,6 +100,7 @@ import {
   quitHazard,
   barFor,
   LEAD_MIN,
+  hasNextLevel,
 } from "../../engine/people";
 import { teamOverhead, buildsOnly } from "../../engine/work";
 import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
@@ -120,7 +121,7 @@ const sameT = (a: TargetRef, b: TargetRef) => JSON.stringify(a) === JSON.stringi
 
 function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
   const pf = perfOf(s, p),
-    b = p.level < 5 ? barFor(p, p.level + 1) : null,
+    b = hasNextLevel(p) ? barFor(p, p.level + 1) : null,
     q = quitHazard(s, p);
   const rows = Object.entries(p.rec).sort((x, y) => y[1] - x[1]);
   return (
@@ -1500,7 +1501,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                 setF({ ...f, lvl: l, sal: jobMarket(s, { ...f, lvl: l }) });
               }}
             >
-              {LV.slice(0, 5).map((l, i) => (
+              {LV.map((l, i) => (
                 <option key={l} value={i}>
                   {l}
                 </option>

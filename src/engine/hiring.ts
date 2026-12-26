@@ -40,7 +40,7 @@ import { equipNewHire } from "./gear";
 import { capacity, levelFor, core, dowIsWeekday, leadShare } from "./people";
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
-import { LV_MIN } from "./data/people";
+import { TOP_IC, LV_MIN } from "./data/people";
 
 /** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
 export function execTaken(s: GameState, role: string, ignoreJobs = false): string {
@@ -162,7 +162,7 @@ export function genApp(s: GameState, j: JobPost): Applicant {
   }
   const w = roleOf(j.role).w,
     ch = CHANNELS.find((c) => c[0] === j.chan)!;
-  const top = clamp(Math.round(r.gauss(LV_MIN[j.mgr ? Math.max(2, j.lvl - 1) : j.lvl] + 5 + ch[4], 7)), 5, 99); // [M2] managers: strong in the craft, a level below
+  const top = clamp(Math.round(r.gauss(LV_MIN[Math.min(TOP_IC, j.mgr ? Math.max(2, j.lvl - 1) : j.lvl)] + 5 + ch[4], 7)), 5, 99); // [M2] managers: strong in the craft, a level below
   const sk = [0, 1, 2, 3].map((i) =>
     w[i] >= 0.5 ? top : w[i] > 0 ? Math.round(top * r.range(0.5, 0.85)) : Math.round(r.range(5, 30)),
   ) as Sk;
@@ -330,7 +330,7 @@ export const freeDesks = (s: GameState, j: JobPost) => {
  * 25 + 12 × level (a Mid ≈ 37, a Senior ≈ 49); everyone else 90% of the level's minimum (mixed roles like full-stack
  * blend in a weaker skill). Less 3 points: an interviewer's read is noisy. */
 export const hireBar = (role: string, lvl: number) =>
-  Math.max(1, Math.round((role === "support" ? 25 + 12 * lvl : (LV_MIN[lvl] ?? 40) * 0.9) - 3));
+  Math.max(1, Math.round((role === "support" ? Math.min(99, 25 + 12 * lvl) : (LV_MIN[Math.min(TOP_IC, lvl)] ?? 40) * 0.9) - 3));
 /** [M120] Delegated hiring: every post of a team with a lead gets a brief from that lead: the level's minimum
  * skill, and the cautious ceiling above. */
 export function delegateBriefs(s: GameState) {
@@ -909,7 +909,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     p.mode = h.mode === "onsite" ? undefined : h.mode;
     if (h.mgr && (h.lvl ?? 0) >= 3) {
       p.track = "mgr";
-      p.level = Math.max(p.level, h.lvl!);
+      p.level = h.lvl!; // management hires enter at the post's level (Team Lead 3, Manager 4, Director 5)
       p.levelSince = s.day;
     }
     seatNew(s, p, h.office);

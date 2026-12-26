@@ -13,7 +13,7 @@ import { CURRENCIES } from "./data/currency";
 //     with a random shock. So market pay also falls: dot-com bust, 2009, 2023 tech layoffs.
 import type { GameState, Person } from "./types";
 import { citiesIn, cityById } from "./data/offices";
-import { PAY_SD, marketPay } from "./data/people";
+import { PAY_SD, TOP_IC, marketPay } from "./data/people";
 import { dateOf, rng, year } from "./core";
 import { demand } from "./macro";
 
@@ -304,7 +304,7 @@ export const marketRole = (s: GameState, where: { cc?: string; city?: string }, 
   return exact ? v : Math.round(v / 50) * 50;
 };
 /** Pay range around the median: lognormal, spread by level (asks we see in hiring + firm-to-firm differences). */
-export const bandSd = (lvl: number) => Math.sqrt(PAY_SD[Math.max(0, Math.min(5, lvl))] ** 2 + 0.08 ** 2);
+export const bandSd = (lvl: number) => Math.sqrt(PAY_SD[Math.max(0, Math.min(TOP_IC, lvl))] ** 2 + 0.08 ** 2);
 const Z = { p10: -1.2816, p25: -0.6745, p50: 0, p75: 0.6745, p90: 1.2816 };
 export function bandOf(median: number, lvl: number) {
   const sd = bandSd(lvl);

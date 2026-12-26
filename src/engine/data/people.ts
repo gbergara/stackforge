@@ -97,25 +97,29 @@ export const TASK_W: Record<TaskKind, [number, number, number, number]> = {
 };
 export const SKILLS = ["Programming", "Design", "Operations", "Sales"] as const;
 
-export const LV = ["Junior", "Regular", "Senior", "Staff", "Principal", "Distinguished"];
+export const LV = ["Junior", "Regular", "Senior", "Staff", "Senior Staff", "Principal", "Senior Principal", "Distinguished", "Fellow"];
 export const MG = ["", "", "", "Team Lead", "Manager", "Director"];
-export const LV_MIN = [1, 40, 60, 80, 90, 97];
-/** Typical pay by level relative to Junior, Spain 1998: Junior €950, Regular €1,350, Senior €2,500, Staff €4,500, Principal €6,500, Distinguished €9,000 a month. */
-export const BAND = [1, 1.42, 2.63, 4.74, 6.84, 9.47];
+/** Top steps of the individual-contributor and management ladders. */
+export const TOP_IC = LV.length - 1;
+export const TOP_MGR = MG.length - 1;
+export const LV_MIN = [1, 40, 60, 80, 85, 90, 94, 97, 99];
+/** Typical pay by level relative to Junior, Spain 1998: Junior €950, Regular €1,350, Senior €2,500, Staff €4,500, Senior Staff €5,450, Principal €6,500, Senior Principal €7,650, Distinguished €9,000, Fellow €11,250 a month. */
+export const BAND = [1, 1.42, 2.63, 4.74, 5.75, 6.84, 8.05, 9.47, 11.84];
 /** Spread of asks around the typical pay (log-sd): narrow for juniors, wide for seniors. */
-export const PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.18, 0.2];
+export const PAY_SD = [0.04, 0.08, 0.2, 0.15, 0.16, 0.18, 0.19, 0.2, 0.22];
 /** One person's pay draw: log-normal around the level's pay, plus the odd surprise (5% stars asking +25–50%, 5% bargains at 70–85%). */
 export function payDraw(
   r: { gauss: (m: number, s: number) => number; chance: (p: number) => boolean; range: (a: number, b: number) => number },
   lvl: number,
 ) {
-  const base = Math.exp(r.gauss(0, PAY_SD[Math.max(0, Math.min(5, lvl))]));
+  const base = Math.exp(r.gauss(0, PAY_SD[Math.max(0, Math.min(TOP_IC, lvl))]));
   return base * (r.chance(0.05) ? r.range(1.25, 1.5) : r.chance(0.05) ? r.range(0.7, 0.85) : 1);
 }
-export const TENURE = [180, 365, 540, 730, 1095];
+/** Typical days at a level before the next step (the old Principal cadence stays at its migrated level). */
+export const TENURE = [180, 365, 540, 730, 1095, 1095, 1460, 1825];
 /** Typical monthly salary for a level: €950 for a Junior in 1998, rising ≈1.8% a year (INE Encuesta de Estructura Salarial trend). */
 /** Skill bar to be hired at each level (index −1 = intern: no bar). */
-export const JOB_NEED = [15, 40, 60, 80, 90, 97];
+export const JOB_NEED = [15, 40, 60, 80, 85, 90, 94, 97, 99];
 /** Job families by your strongest skills: Code, Design, Ops, Sales. Titles by level, with names of the time. */
 export function jobTitle(track: number, lvl: number, intern: boolean, yr: number): string {
   if (intern)
@@ -134,39 +138,81 @@ export function jobTitle(track: number, lvl: number, intern: boolean, yr: number
       "Software engineer",
       "Senior software engineer",
       "Staff engineer",
+      "Senior Staff engineer",
       "Principal engineer",
+      "Senior Principal engineer",
       "Distinguished engineer",
+      "Engineering Fellow",
     ],
     [
       "Junior web designer",
       yr >= 2008 ? "UX/UI designer" : "Web designer",
       "Senior designer",
       "Lead designer",
+      "Senior Staff designer",
       "Design director",
+      "Principal designer",
       "Head of design",
+      "Design Fellow",
     ],
     [
       "IT technician",
       yr >= 2012 ? "DevOps engineer" : "Systems administrator",
       yr >= 2012 ? "Senior DevOps engineer" : "Senior sysadmin",
       "Infrastructure lead",
+      "Senior Staff infrastructure engineer",
       "Head of IT",
+      "Principal infrastructure engineer",
       "CTO",
+      "Infrastructure Fellow",
     ],
-    ["Sales assistant", "Account executive", "Senior account manager", "Sales lead", "Sales director", "VP of sales"],
+    [
+      "Sales assistant",
+      "Account executive",
+      "Senior account manager",
+      "Sales lead",
+      "Senior Staff account manager",
+      "Sales director",
+      "Principal account manager",
+      "VP of sales",
+      "Sales Fellow",
+    ],
     // [#131] jobs by the three specialist skills: reliability, security, databases
-    ["Operations engineer", "Site reliability engineer", "Senior SRE", "Staff SRE", "SRE manager", "Head of reliability"],
-    ["Security analyst", "Security engineer", "Senior security engineer", "Security architect", "Security manager", "CISO"],
+    [
+      "Operations engineer",
+      "Site reliability engineer",
+      "Senior SRE",
+      "Staff SRE",
+      "Senior Staff SRE",
+      "SRE manager",
+      "Principal SRE",
+      "Head of reliability",
+      "Reliability Fellow",
+    ],
+    [
+      "Security analyst",
+      "Security engineer",
+      "Senior security engineer",
+      "Security architect",
+      "Senior Staff security engineer",
+      "Security manager",
+      "Principal security engineer",
+      "CISO",
+      "Security Fellow",
+    ],
     [
       "Junior DBA",
       yr >= 2016 ? "Database reliability engineer" : "Database administrator",
       yr >= 2016 ? "Senior database reliability engineer" : "Senior DBA",
       "Lead DBA",
+      "Senior Staff database engineer",
       "Head of data platform",
+      "Principal database engineer",
       "Director of data infrastructure",
+      "Database Fellow",
     ],
   ];
-  return T[track][Math.min(5, lvl)];
+  return T[track][Math.min(TOP_IC, lvl)];
 }
 /** Technologies a job of this family asks for, by era: [main options, extras]. */
 export function jobStack(track: number, yr: number): [string[], string[]] {

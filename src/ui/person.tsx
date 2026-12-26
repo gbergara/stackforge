@@ -29,6 +29,8 @@ import {
   promoWant,
   barFor,
   canLeadTrack,
+  hasNextLevel,
+  maxLevel,
   core,
   eligible,
   learnSpeed,
@@ -291,7 +293,7 @@ function AcquisitionNote({ s, p }: { s: GameState; p: Person }) {
 export function PersonCard({ s, p }: { s: GameState; p: Person }) {
   const t = teamOf(s, p.id),
     perf = perfOf(s, p),
-    bar = p.level < 5 && !p.founder ? barFor(p, p.level + 1) : null;
+    bar = !p.founder && hasNextLevel(p) ? barFor(p, p.level + 1) : null;
   const techs = Object.keys({ ...Object.fromEntries(p.techs.map((x) => [x, 1])), ...p.tp })
     .map((k) => [k, techLevel(p, k)] as [string, number])
     .filter((x) => x[1] > 0)
@@ -677,7 +679,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
     where = p.mode === "remote" ? (CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
   const mkt = localMarket(s, p),
     gap = p.salary / Math.max(1, mkt) - 1;
-  const next = p.level < 5 && p.internUntil == null ? barFor(p, p.level + 1) : null,
+  const next = p.internUntil == null && hasNextLevel(p) ? barFor(p, p.level + 1) : null,
     sev = severanceOf(s, p),
     prob = onProbation(s, p);
   return (
@@ -780,7 +782,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
         eligible(p) &&
         (() => {
           const want = promoWant(s, p),
-            nm = localMarket(s, p, Math.min(5, p.level + 1)),
+            nm = localMarket(s, p, Math.min(maxLevel(p), p.level + 1)),
             pa = promoAcceptP(s, p, offer),
             pct = Math.round((offer / p.salary - 1) * 100);
           return (

@@ -165,7 +165,7 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Delegated hiring: team leads hire",
     drives: "Team → Hiring: who picks applicants and what they may pay, when you delegate hiring",
-    f: "team: a new job post or direct hire defaults to the team that does its role's duty (accountant → Finance, recruiter → PeopleOps, support → Support…) unless you pick another; a post parked in a team that does not do that duty is moved to one that does, clearing its old brief\nwho: the team's own lead; a team without one keeps its posts with you (flagged in Hiring)\nbar, in the skill the role is judged on: support = 25 + 12 × level − 3 (Mid 34, Senior 46); others = 90% of the level minimum − 3 (Mid 33, Senior 51)\ninterview rounds twice a week (Mon, Thu); every fitting applicant within the ceiling gets an offer until the openings are filled; a counter-offer inside the ceiling is accepted on the spot\nceiling = min(post × 1.10, max(post, market median × 1.05)), at most 10% above the best-paid colleague in the same role and level, within the team's salary budget\neach round: interview every applicant (read of skill ± 15 × (1 − leadership/100)), offer the strongest over the bar their own number (capped by the ceiling), not the post's figure\nwith headcount delegated too, each lead posts their team's whole ask weekly (net of open posts, market salary, hybrid) while 6 months of runway survive the cost and the team budget has room (or the budget is delegated); teams without a lead stay on the Hiring card for you\nheld (told once) when the office has no free desk for an on-site or hybrid hire, or the team budget is used up",
+    f: "team: a new job post or direct hire defaults to the team that does its role's duty (accountant → Finance, recruiter → PeopleOps, support → Support…) unless you pick another; a post parked in a team that does not do that duty is moved to one that does, clearing its old brief\nwho: the team's own lead; a team without one keeps its posts with you (flagged in Hiring)\nbar, in the skill the role is judged on: support = 25 + 12 × level − 3 (Regular 34, Senior 46); others = 90% of the level minimum − 3 (Regular 33, Senior 51)\ninterview rounds twice a week (Mon, Thu); every fitting applicant within the ceiling gets an offer until the openings are filled; a counter-offer inside the ceiling is accepted on the spot\nceiling = min(post × 1.10, max(post, market median × 1.05)), at most 10% above the best-paid colleague in the same role and level, within the team's salary budget\neach round: interview every applicant (read of skill ± 15 × (1 − leadership/100)), offer the strongest over the bar their own number (capped by the ceiling), not the post's figure\nwith headcount delegated too, each lead posts their team's whole ask weekly (net of open posts, market salary, hybrid) while 6 months of runway survive the cost and the team budget has room (or the budget is delegated); teams without a lead stay on the Hiring card for you\nheld (told once) when the office has no free desk for an on-site or hybrid hire, or the team budget is used up",
     p: [
       ["over market", "+5%"],
       ["over peers", "+10%"],
@@ -2000,9 +2000,21 @@ export const DOCS: Doc[] = [
     grp: "People",
     name: "Salaries and what employees really cost",
     drives: "Asking pay, job offers, payroll, morale vs pay",
-    f: "typical pay (a month) = €950 × band[level] × 1.018^(year − 1998)\n1998: Junior €950 · Regular €1,350 · Senior €2,500 · Staff €4,500 · Principal €6,500 · Distinguished €9,000\neach person asks typical × e^N(0, σ), σ = 4% Junior, 8% Regular, 20% Senior, 15–20% above\nsurprises: 5% ask +25–50% (stars), 5% ask 70–85% (bargains)\nbranches and remote hires: × local salary index (Bangalore 0.3 … London 1.8)\ncompany cost = gross × 1.30 (employer social security ≈ 30%); founders pay RETA instead",
+    f: "typical pay (a month) = €950 × band[level] × 1.018^(year − 1998)\n1998: Junior €950 · Regular €1,350 · Senior €2,500 · Staff €4,500 · Senior Staff €5,450 · Principal €6,500 · Senior Principal €7,650 · Distinguished €9,000 · Fellow €11,250\neach person asks typical × e^N(0, σ), σ = 4% Junior, 8% Regular, 20% Senior, 15–22% above\nsurprises: 5% ask +25–50% (stars), 5% ask 70–85% (bargains)\nbranches and remote hires: × local salary index (Bangalore 0.3 … London 1.8)\ncompany cost = gross × 1.30 (employer social security ≈ 30%); founders pay RETA instead",
     p: [],
     ref: "INE, Encuesta de Estructura Salarial (1995, 2002, 2006 …) and Encuesta Anual de Estructura Salarial; employer contribution rates: Seguridad Social, Régimen General (contingencias comunes 23.6%, desempleo 5.5%, FOGASA 0.2%, formación 0.6%).",
+  },
+  {
+    id: "ladder",
+    grp: "People",
+    name: "Career levels: nine steps from Junior to Fellow",
+    drives: "Skill bars, usual time at each level, pay bands, and how the management track differs",
+    f: "individual-contributor ladder: Junior, Regular, Senior, Staff, Senior Staff, Principal, Senior Principal, Distinguished, Fellow\nskill bar for the role's craft skill (or leadership on the management track): 1, 40, 60, 80, 85, 90, 94, 97, 99\nusual time before the next step: 6, 12, 18, 24 months, then 36–60 months near the top; it is a prompt, not a gate: you can promote earlier\npay multiple of a Junior at Spain 1998 prices: ×1.00, ×1.42, ×2.63, ×4.74, ×5.75, ×6.84, ×8.05, ×9.47, ×11.84 (see salaries)\nmanagement is a separate three-step ladder: Team Lead (3), Manager (4), Director / C-level (5); one holder per top seat; an individual contributor never holds a C-level seat\nold six-level saves keep their titles: old Principal (4) becomes Principal (5), old Distinguished (5) becomes Distinguished (7); management levels do not move",
+    p: [
+      ["skill bars", "1 · 40 · 60 · 80 · 85 · 90 · 94 · 97 · 99"],
+      ["tenure before next step (days)", "180 · 365 · 540 · 730 · 1095 · 1095 · 1460 · 1825"],
+    ],
+    ref: "Engineering career ladders from Junior to Fellow follow common industry leveling frameworks (Radford and Mercer level guides; public levels on Levels.fyi). Promotion timing and pay spreads follow Gibbs, M. & Hendricks, W. (2004), Do formal salary systems really matter? ILR Review 57(1); pay multiples follow Spain's INE Encuesta de Estructura Salarial (see salaries).",
   },
   {
     id: "techskill",

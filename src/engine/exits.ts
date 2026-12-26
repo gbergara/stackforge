@@ -5,7 +5,7 @@
 import type { GameState, Person } from "./types";
 import { feedMsg, type FeedText } from "../i18n/messages";
 import { dateOf, feed } from "./core";
-import { ROLES, roleOf } from "./data/people";
+import { ROLES, TOP_IC, TOP_MGR, roleOf } from "./data/people";
 import { craftOf, titleOf } from "./people";
 
 /** Keep actual departures visible in both the HQ inbox and People mail. */
@@ -207,7 +207,7 @@ export function replacementOf(e: ExitRec) {
   return {
     ...range,
     role: rid,
-    lvl: Math.max(1, Math.min(5, e.level || 1)),
+    lvl: Math.max(1, Math.min(e.track === "mgr" ? TOP_MGR : TOP_IC, e.level || 1)),
     mgr,
     team: e.team,
     remote: e.mode ?? "hybrid",

@@ -132,7 +132,7 @@ describe("[#321] reference replay parity", () => {
     for (let d = 0; d < 58; d++) tick(reloaded);
     const digest = roundedDigest(reloaded);
     expect(reloaded.day).toBe(s.day + 58);
-    expect(digest).toBe("c6c55f466a4570e274bee5173300759f2a1eb2633b01c0820e0d1e5998ce2b3c");
+    expect(digest).toBe("1a6c8c8634064697fe862947baa29b5eb2d42751dad517441144a5ce59604f5a");
     expect(products.length).toBe(4);
   });
 

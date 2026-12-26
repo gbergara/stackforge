@@ -175,7 +175,7 @@ export function JobPage({ s }: { s: GameState }) {
             {tr("Ask for a promotion")}
           </button>
         </div>
-        {[1, 2, 3, 4, 5].map((l) => (
+        {JOB_NEED.map((_, l) => (
           <div key={l} className="row small" style={{ gap: 10 }}>
             <span style={{ width: 200 }}>
               {l === lvl ? <b>{jobTitle(track, l, false, year(s))}</b> : <span className="mute">{jobTitle(track, l, false, year(s))}</span>}

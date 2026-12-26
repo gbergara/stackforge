@@ -423,8 +423,8 @@ function Markets({ s }: { s: GameState }) {
                 </option>
               ))}
             </select>
-            <div className="seg" role="group" aria-label={tr("Level")}>
-              {LV.slice(0, 5).map((l, i) => (
+            <div className="seg wrap" role="group" aria-label={tr("Level")}>
+              {LV.map((l, i) => (
                 <button key={l} aria-pressed={lvl === i} onClick={() => setLvl(i)}>
                   {l}
                 </button>
@@ -870,8 +870,8 @@ export function Where({ s }: { s: GameState }) {
               </option>
             ))}
           </select>
-          <div className="seg" role="group" aria-label={tr("Level")}>
-            {LV.slice(0, 5).map((l, i) => (
+          <div className="seg wrap" role="group" aria-label={tr("Level")}>
+            {LV.map((l, i) => (
               <button key={l} aria-pressed={lvl === i} onClick={() => setLvl(i)}>
                 {l}
               </button>

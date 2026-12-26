@@ -43,6 +43,7 @@ import { askBack } from "./boomerang";
 import { markReplaced } from "./exits";
 import { dayRate } from "./data/gigs";
 import { priceLevel } from "./data/offices";
+import { TOP_IC } from "./data/people";
 import { setResearch, setRd, rdQueue, rdSettings } from "./research";
 import { departureNews, recordExit } from "./exits";
 import { deptCap } from "./hr";
@@ -1489,8 +1490,8 @@ function run(s: GameState, a: Action): string {
       if (!p || p.founder) return tr("They are no longer on the team.");
       const team = s.teams.find((t) => t.id === a.team)?.id ?? s.teams.find((t) => t.members.includes(p.id))?.id ?? s.teams[0]?.id;
       if (!team) return tr("You have no team to hire into.");
-      const lvl = Math.max(1, Math.min(4, p.level || 1)),
-        mgr = p.track === "mgr" && p.level >= 3 && p.level < 5,
+      const mgr = p.track === "mgr" && p.level >= 3 && p.level < 5,
+        lvl = p.track === "mgr" ? Math.max(1, Math.min(4, p.level || 1)) : Math.max(1, Math.min(TOP_IC, p.level || 1)),
         lang = p.techs.find((t) => TECH[t] && TECH[t].y <= year(s)) ?? "",
         mode = p.mode ?? "hybrid",
         office = p.office && s.offices.some((o) => o.id === p.office) ? p.office : s.hq || s.offices[0]?.id,
