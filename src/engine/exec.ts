@@ -13,7 +13,7 @@ import { fundingAdvice, nextRound } from "./funding";
 // Morale: being heard matters a little: participative decisions raise satisfaction modestly (Wagner 1994, meta-analysis).
 import type { JobPost, GameState, Person, RoleId } from "./types";
 import type { Action } from "./actions";
-import { dateOf, feed, fmt$, teamOf } from "./core";
+import { dateOf, feed, fmt$, peopleRevision, teamOf } from "./core";
 import { roleOf } from "./data/people";
 import { CATS, type CategoryId } from "./data/categories";
 import { opsCover } from "./reliability";
@@ -1622,41 +1622,77 @@ export function clevelsOutOfTeams(s: GameState): number {
 const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
 /** [M116] Functional leadership: a C-level over a discipline lifts its people's output by up to +4% (their leadership
  * skill), the same management-practices evidence as the CEO's (Bloom & Van Reenen 2007). */
-type DeptCache = { key: string; map: Record<string, number> };
+type DeptLead = { p: Person; lead: number; role: Person["role"]; track: Person["track"]; level: number };
+type DeptCache = {
+  arr: Person[];
+  len: number;
+  first?: Person;
+  last?: Person;
+  rev: number;
+  meSeat: string | null;
+  founder?: Person;
+  founderLead: number;
+  leaders: DeptLead[];
+  map: Record<string, number>;
+};
 const fnCache = new WeakMap<GameState, DeptCache>();
-/** [#321] A small stable signature of only the inputs deptBoost reads: the founder, C-levels (not the whole roster)
- * and the founder's own seat. Mutating a person's lead/role/track/level, changing the founder or the seat changes it. */
-function deptKey(s: GameState): string {
-  let key = `${s.meSeat === undefined ? "exec" : s.meSeat}|`,
-    founderSeen = false;
-  for (const x of s.people) {
-    if (x.founder) {
-      if (!founderSeen) {
-        key += `f:${x.id}:${x.lead ?? 0}|`;
-        founderSeen = true;
-      }
-    } else if (isCLevel(x)) key += `c:${x.id}:${x.lead ?? 0}:${x.role}:${x.track}:${x.level}|`;
-  }
-  return key;
-}
+/** [#321] Stable-phase cache: build the department bonus table once from a roster scan, then validate only the
+ * founder and C-levels on later calls. Same-day promotions, seat changes, lead changes, departures, hires and save
+ * reloads all invalidate it; ordinary employees never trigger a rebuild. */
 export function deptBoost(s: GameState, p: Person): number {
   if (isCLevel(p)) return 1;
-  const key = deptKey(s);
-  let c = fnCache.get(s);
-  if (!c || c.key !== key) {
+  const arr = s.people,
+    meSeat: string | null = s.meSeat === undefined ? "exec" : s.meSeat,
+    rev = peopleRevision(s);
+  let c = fnCache.get(s),
+    valid =
+      !!c &&
+      c.arr === arr &&
+      c.len === arr.length &&
+      c.first === arr[0] &&
+      c.last === arr[arr.length - 1] &&
+      c.rev === rev &&
+      c.meSeat === meSeat;
+  if (valid && c) {
+    if (c.founder && (!c.founder.founder || c.founder.lead !== c.founderLead)) valid = false;
+    if (valid)
+      for (const x of c.leaders) {
+        const q = x.p;
+        if (q.founder || q.lead !== x.lead || q.role !== x.role || q.track !== x.track || q.level !== x.level) {
+          valid = false;
+          break;
+        }
+      }
+  }
+  if (!valid || !c) {
     const ms = mySeat(s),
-      me = s.people.find((x) => x.founder),
-      m: Record<string, number> = {};
-    for (const x of s.people)
-      if (isCLevel(x) && x.role !== "ceo" && x.role !== "coo") {
-        const k = fam(roleOf(x.role).d);
-        m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
+      me = arr.find((x) => x.founder),
+      m: Record<string, number> = {},
+      leaders: DeptLead[] = [];
+    for (const x of arr)
+      if (isCLevel(x)) {
+        leaders.push({ p: x, lead: x.lead ?? 0, role: x.role, track: x.track, level: x.level });
+        if (x.role !== "ceo" && x.role !== "coo") {
+          const k = fam(roleOf(x.role).d);
+          m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
+        }
       }
     if (ms && ms !== "exec" && me) {
       const k = fam(ms);
       m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (me.lead ?? 0)) / 100);
     }
-    c = { key, map: m };
+    c = {
+      arr,
+      len: arr.length,
+      first: arr[0],
+      last: arr[arr.length - 1],
+      rev,
+      meSeat,
+      founder: me,
+      founderLead: me?.lead ?? 0,
+      leaders,
+      map: m,
+    };
     fnCache.set(s, c);
   }
   return c.map[fam(roleOf(p.role).d)] ?? 1;

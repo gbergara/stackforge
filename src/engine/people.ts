@@ -20,7 +20,7 @@ import { hrRetention } from "./hr";
 import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
-import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, year } from "./core";
+import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
 import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
@@ -566,6 +566,7 @@ export function oneTopSeat(s: GameState) {
     for (const p of rest) {
       p.level = 4;
       p.levelSince = s.day;
+      touchPeople(s);
       logCareer(s, p, "seat", `Became ${mgrTitle(p.role, 4)}: ${keep.name} is ${t}`);
       feed(
         s,
@@ -862,6 +863,7 @@ export function moveToManagement(s: GameState, id: string): string {
   p.levelSince = s.day;
   p.readySince = null;
   p.morale = clamp(p.morale + 10, 0, 100);
+  touchPeople(s);
   logCareer(s, p, "mgr", `Moved to management as ${titleOf(p)}`, wasM);
   feed(
     s,
@@ -930,6 +932,7 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
   p.levelSince = s.day;
   if (track) p.track = track;
   p.salary = sal;
+  touchPeople(s);
   logCareer(s, p, "promo", `Promoted to ${titleOf(p)}`, before);
   if (p.track === "mgr" && p.level >= 5) for (const t of s.teams) t.members = t.members.filter((id) => id !== p.id); // [M116] a C-level joins Leadership
   p.morale = clamp(p.morale + clamp(12 + 60 * Math.log(sal / want), 2, 22), 0, 100);

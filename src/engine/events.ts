@@ -98,10 +98,16 @@ export function eventCost(s: GameState, k: EventKind, team?: string) {
 export function eventGlow(s: GameState, p: Person): number {
   let v = 0;
   const events = s.events ?? [];
-  // [#321] one pass: only attended events can affect this person; expired ones still count for habituation below.
+  // [#321] Bound history before checking attendance. An event can affect morale for at most its own duration
+  // (max 90 days) or count as habituation for a newer active event within 90 days before it.
+  const maxAge = Math.max(90, ...EVENTS.map((d) => d.days)) + 90;
+  // Only attended events can affect this person; expired ones inside the bound still count for habituation below.
   const mine: CoEvent[] = [];
-  for (const e of events)
+  for (const e of events) {
+    const age = s.day - e.day;
+    if (age < 0 || age >= maxAge) continue;
     if (e.who ? e.who.includes(p.id) : !e.team || (s.teams.find((t) => t.id === e.team)?.members.includes(p.id) ?? false)) mine.push(e);
+  }
   for (const e of mine) {
     const d = defOf(e.k),
       age = s.day - e.day;

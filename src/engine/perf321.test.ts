@@ -7,6 +7,7 @@ import { createProduct } from "./products";
 import { person, peopleById } from "./core";
 import { deptBoost } from "./exec";
 import { eventGlow } from "./events";
+import { promote } from "./people";
 import { assignmentOf } from "./work";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -47,10 +48,20 @@ describe("[#321] engine caches and indexes", () => {
     expect(person(s, a.id)).toBeUndefined();
     expect(person(s, c.id)).toBe(c);
 
+    // pop + push a new person on the same array without a lookup in between: last-person sentinel catches it
+    const before = s.people.length,
+      oldLast = s.people[before - 1];
+    s.people.pop();
+    const d = hire(s, "designer");
+    expect(s.people.length).toBe(before);
+    expect(s.people[before - 1]).not.toBe(oldLast);
+    expect(person(s, oldLast.id)).toBeUndefined();
+    expect(person(s, d.id)).toBe(d);
+
     const reloaded = deserialize(serialize(s));
-    const saved = reloaded.people.find((p) => p.id === c.id);
+    const saved = reloaded.people.find((p) => p.id === d.id);
     expect(saved).toBeDefined();
-    expect(person(reloaded, c.id)).toBe(saved);
+    expect(person(reloaded, d.id)).toBe(saved);
   });
 
   it("invalidates deptBoost on same-day leadership, seat and founder changes without a day change", () => {
@@ -61,14 +72,17 @@ describe("[#321] engine caches and indexes", () => {
     const dev = hire(s, "backend");
     expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
 
-    // A hired CTO takes the engineering seat, so the founder no longer contributes it.
-    const cto = hire(s, "backend", { track: "mgr", level: 5, lead: 40 });
-    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.4, 9);
-    // Same day, the CTO's leadership improves.
-    cto.lead = 100;
+    // A manager below level 5 is not a C-level yet; promoting them to C-level must invalidate the stable table.
+    const mgr = hire(s, "backend", { track: "mgr", level: 4, lead: 100 });
+    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
+    expect(promote(s, mgr.id)).toBe("");
     expect(deptBoost(s, dev)).toBeCloseTo(1.04, 9);
-    // Same day, the CTO steps down: the founder's seat boost comes back.
-    cto.track = "ic";
+    expect(deptBoost(s, mgr)).toBe(1);
+
+    // Same day, the CTO's leadership changes (cached leader reference detects it) and then they step down.
+    mgr.lead = 40;
+    expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.4, 9);
+    mgr.track = "ic";
     expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.8, 9);
     // Founder leadership changes same day.
     founder.lead = 20;
@@ -79,8 +93,8 @@ describe("[#321] engine caches and indexes", () => {
     const dev2 = reloaded.people.find((p) => p.id === dev.id)!;
     expect(deptBoost(reloaded, dev2)).toBeCloseTo(deptBoost(s, dev), 12);
 
-    // Back on the original state, removing the CTO also invalidates (roster length changes).
-    s.people = s.people.filter((p) => p.id !== cto.id);
+    // Back on the original state, removing a person (new array) also invalidates.
+    s.people = s.people.filter((p) => p.id !== mgr.id);
     expect(deptBoost(s, dev)).toBeCloseTo(1 + 0.04 * 0.2, 9);
   });
 
@@ -101,7 +115,7 @@ describe("[#321] engine caches and indexes", () => {
     expect(eventGlow(s, other)).toBe(0);
   });
 
-  it("recomputes assignmentOf when a team's allocation shares change on the same day", () => {
+  it("keeps the legacy weekly assignment schedule on an in-week share change", () => {
     const s = company(324);
     const t = s.teams[0];
     t.members = [];
@@ -111,12 +125,16 @@ describe("[#321] engine caches and indexes", () => {
     );
     t.alloc = products.map((p) => ({ target: { kind: "product" as const, id: p.id }, share: 0.25 }));
     const first = assignmentOf(s, t);
-    expect(assignmentOf(s, t)).toBe(first); // cache hit while the signature is unchanged
-    const oldSig = t.assign!.sig;
+    expect(assignmentOf(s, t)).toBe(first); // cache hit while the legacy signature is unchanged
+    const firstSig = t.assign!.sig;
 
     t.alloc[0].share = 0.7; // same day, same members and targets, different split
+    expect(assignmentOf(s, t)).toBe(first);
+    expect(t.assign!.sig).toBe(firstSig);
+
+    // Once the weekly schedule is due, it recomputes (and still covers all four projects).
+    t.assign!.day -= 10;
     const next = assignmentOf(s, t);
-    expect(t.assign!.sig).not.toBe(oldSig);
     expect(next).not.toBe(first);
     expect(new Set(Object.values(next).flat()).size).toBe(4);
   });

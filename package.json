@@ -9,6 +9,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "sim": "vite-node scripts/sim.ts",
+    "perf": "vite-node scripts/perf.ts",
+    "perf:rows": "vite-node scripts/workforceBench.ts",
     "e2e": "DUMP=e2e/states.js STRICT=1 vite-node scripts/monkey.ts 1,2 3 && npm run build && node e2e/sweep.mjs && node e2e/sweep.mjs decisions.html && node e2e/sweep.mjs a11y.html && node e2e/sweep.mjs es.html",
     "play": "npm run build && vite preview --port 4173 --strictPort --open",
     "update": "git pull --ff-only && npm install --no-audit --no-fund",

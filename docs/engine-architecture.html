@@ -110,6 +110,7 @@ nav a{padding:8px 8px;font-size:12px}
 <p style="margin-top:16px"><a href="#scale">Explore the five-million-employee design ↓</a></p>
 <p><a href="#pages">Hosting priority: GitHub Pages → Vercel Hobby ↓</a></p>
 <p><a href="#proposal">Read the maintainer proposal ↓</a></p>
+<p><a href="#progress">Review #321: faster days, different outcomes ↓</a></p>
 </div>
 <svg class="art" viewBox="0 0 510 405" role="img" aria-label="Exploded view of three proposed layers: React interface, TypeScript worker, optional WebAssembly calculation.">
 <defs>
@@ -125,7 +126,7 @@ nav a{padding:8px 8px;font-size:12px}
 </g></svg>
 </div></div></header>
 <nav aria-label="Report"><div class="wrap">
-<a href="#evidence">01 Evidence</a><a href="#experiment">02 Experiment</a><a href="#architecture">03 Architecture</a><a href="#pages">04 Pages</a><a href="#vercel">04b Vercel</a><a href="#server">04c Last resort</a><a href="#languages">05 Languages</a><a href="#model">06 Speed model</a><a href="#scale">07 Five million</a><a href="#plan">08 Rollout</a><a href="#proposal">09 Proposal</a><a href="#sources">Methods</a>
+<a href="#evidence">01 Evidence</a><a href="#experiment">02 Experiment</a><a href="#architecture">03 Architecture</a><a href="#pages">04 Pages</a><a href="#vercel">04b Vercel</a><a href="#server">04c Last resort</a><a href="#languages">05 Languages</a><a href="#model">06 Speed model</a><a href="#scale">07 Five million</a><a href="#plan">08 Rollout</a><a href="#proposal">09 Proposal</a><a href="#progress">10 Progress</a><a href="#sources">Methods</a>
 </div></nav>
 <main class="wrap">
 <section id="evidence">
@@ -469,6 +470,42 @@ nav a{padding:8px 8px;font-size:12px}
 </tbody></table></div>
 <p class="note"><strong>How five million changes the plan.</strong> The immediate <code>deptBoost</code>/<code>teamNeeds</code> fixes are still worth doing: they relieve current players and make the reference oracle cheap enough to run differential tests against. But they are not the scale architecture. Five million requires changing storage and simulation rules — columnar chunks, indexes, incremental totals, grouped linear work and exact exception paths — and proving it at 10k → 100k → 1m → 5m. A worker only moves the same cost off the UI thread; it does not make that cost fit in memory or time. Design the worker payloads and the columnar model together so screens request visible rows instead of serialising an object graph. Keep the existing JSON loader, old-save migration and an exact reference path while the new model is validated.</p>
 <p class="note"><strong>My recommendation to the maintainers:</strong> run the TypeScript hot-path work and the five-million data-model design as the P1 architecture track, with the worker boundary alongside them so the UI contract is right from the start. Keep production on GitHub Pages, preserve old saves and streaming import/export, and do not open the Rust or Vercel tracks unless their gates are met. The report’s evidence supports fixing the code and data model before changing the language.</p>
+</section>
+<section id="progress">
+<div class="eyebrow">10 &nbsp; / &nbsp; P1 · 26 Dec 2026 · through 7f41dc7</div>
+<h2>Faster days, different outcomes.</h2>
+<p class="lead">Both browser replays beat the 120 ms p95 target on the 243-person save. One team’s assignments also changed on the first day. Resolve that difference before using this revision as the reference for five-million-employee tests.</p>
+<div class="metrics">
+<div class="metric"><div class="label">Mean · two runs</div><b class="mint">39.5 ms</b><p>Previously 86.3 ms. About 54% less elapsed time across both runs.</p></div>
+<div class="metric"><div class="label">p95 · new engine</div><b>55–75 ms</b><p>One day exceeded 120 ms per run. Both peaks fell on replay day 11.</p></div>
+<div class="metric"><div class="label">Replay parity</div><b class="pink">Day 1</b><p>First gameplay difference. Cash diverged on day 2. Random draws differed by day 60.</p></div>
+<div class="metric"><div class="label">Control run</div><b class="mint">Match</b><p>Restoring only the old assignment key produced a byte-identical day-60 save.</p></div>
+</div>
+<div class="table"><table><thead><tr><th>60-day engine replay</th><th>Mean</th><th>p95</th><th>Worst</th><th>Days &gt;120 ms</th></tr></thead><tbody>
+<tr><td>Run 1 · parent b0c54a4</td><td>101.3 ms</td><td>337.2 ms</td><td>597.9 ms</td><td>10</td></tr>
+<tr><td>Run 1 · 7f41dc7</td><td>42.1 ms</td><td>75.3 ms</td><td>204.3 ms</td><td>1</td></tr>
+<tr><td>Run 2 · 7f41dc7 first</td><td>36.8 ms</td><td>55.4 ms</td><td>169.4 ms</td><td>1</td></tr>
+<tr><td>Run 2 · parent b0c54a4</td><td>71.3 ms</td><td>264.1 ms</td><td>404.5 ms</td><td>3</td></tr>
+<tr><td>Control · 7f41dc7 with old key</td><td>39.6 ms</td><td>66.6 ms</td><td>211.0 ms</td><td>—</td></tr>
+</tbody></table></div>
+<p class="note"><strong>Why the control matters.</strong> The revisions do different work once their states diverge. The control retained the speed improvement on the original trajectory. This suggests the engine can keep most of the gain independently of the assignment rule change.</p>
+<div class="grid">
+<div class="card"><h3>What changed in the save?</h3><p><a href="../src/engine/work.ts">work.ts · assignmentOf</a> now includes allocation shares in the persisted signature. All seven existing signatures missed on the first tick. The parent refreshed one team; the new engine refreshed seven. One assignment map changed, followed by product and reputation differences.</p>
+<p>Filling in the starting shares on the seven saved keys reduced first-day refreshes to three, but the final state still differed. Later share changes can trigger earlier recalculation than the original weekly schedule.</p></div>
+<div class="card"><h3>Separate the gameplay decision</h3><p>For exact replay, retain the previous assignment semantics for legacy games. If immediate reallocation is desirable, approve and test it separately under a versioned rule.</p>
+<p>Build a public fixture with three or more active projects, a recent cached assignment and changing shares. Compare each day’s assignment counts, product state, ledger and random draws across revisions, including a save and reload mid-week.</p></div>
+</div>
+<h3 style="margin-top:28px">What has landed and what remains</h3>
+<div class="table"><table><thead><tr><th>Area</th><th>Implemented</th><th>Remaining work</th></tr></thead><tbody>
+<tr><td>#320 · interface</td><td>The header and offices use a separate clock subscription. Team metrics are precomputed.</td><td>Check the menu while time advances. The export text is captured on mount, but Copy save serialises live state. Make the two backup paths agree.</td></tr>
+<tr><td>Roster lookup</td><td>A WeakMap reuses an ID index while the array and length stay the same.</td><td>A removal followed by a hire before the next lookup can leave the same array length. Test that sequence explicitly before adding bulk edits.</td></tr>
+<tr><td>Leadership</td><td>The department key now includes only founder and executive details.</td><td>Computing that key still visits the entire roster on every ordinary lookup. Build the bonus table once per stable phase and invalidate on leadership changes.</td></tr>
+<tr><td>Team coverage</td><td>Product and duty results are cached inside each call to <code>teamNeeds</code>.</td><td>Share one coverage index across a stable pass over teams. On assignment misses, reuse the existing person index instead of constructing a second full map.</td></tr>
+<tr><td>Event history</td><td>The attendance loop preserves older saves and the effect of prior events on later morale bonuses.</td><td>It still checks membership for every event. Index relevant attendance while retaining the 90-day history each active event needs. Dropping every expired event would change outcomes.</td></tr>
+<tr><td>Scale and workers</td><td>Issue #321 defines the scale targets and staged design.</td><td>Benchmark public fixtures, agree on the reference rules, then design worker messages and chunked storage together. Five million remains unverified.</td></tr>
+</tbody></table></div>
+<details><summary>Review method and limits</summary><p>Two independent Vite library builds from the named Git revisions, local headless Chrome on Apple M1. Both started from the same private save. Five warm-up days per engine, then two 60-day comparisons with execution order reversed. Timed <code>tick()</code> only; p95 uses sorted index 57 of 60. The control changed one expression in a temporary bundle. These short tests exclude UI, storage and worker overhead. Compare within this table, separately from the earlier 120-day production benchmark.</p><p>All five tests in <code>perf.test.ts</code> and <code>perf321.test.ts</code> passed. They cover individual cache behaviours but do not establish cross-version equivalence. The observed difference is between revisions; it does not demonstrate nondeterminism within a revision.</p></details>
+<p class="note"><a href="https://github.com/gbergara/stackforge/issues/321#issuecomment-8092790071">Read the review and follow the discussion on issue #321 ↗</a></p>
 </section>
 <section id="sources"><div class="eyebrow">Appendix &nbsp; / &nbsp; Evidence trail</div><h2>Methods &amp; limitations</h2>
 <details open><summary>What was measured</summary><p>Local Apple M1, headless Chrome 154, Vite production HTML, debug interface. Each timed <code>__sf.days(1)</code> includes a tick and synchronous store notification. React layout and timed saves were separate. The reported 120-day repeat was run without concurrent benchmarks. Another run averaged 113.9 ms under load. A zero-day notification through a microtask and forced layout averaged 5.88 ms on the player dashboard versus 0.91 ms on a new game. These are proxies, not frame-rate measurements.</p><p>The 300-hire fixture used <code>scripts/scale.ts</code>, seed 77. Populations changed during play. The player simulation used a private local copy and no manual actions. Four synchronous save calls excluded eventual compression and storage completion. The CPU profile used a separate Node V8 sampling run. Timings describe the local snapshot; concurrent development has since touched the store and engine.</p></details>

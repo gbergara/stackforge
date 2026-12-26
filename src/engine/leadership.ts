@@ -67,7 +67,12 @@ export function backOfficeLead(s: GameState, duty: "finance" | "people"): Person
   const deptHeads = s.people.filter((p) => !p.founder && !p.notice && leadShare(p) > 0 && p.level >= 4 && roleOf(p.role).d === duty);
   return [...new Set([...inTeams, ...deptHeads])].sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ?? null;
 }
-export function teamNeeds(s: GameState, t: Team): Need[] {
+export interface TeamNeedsContext {
+  onProd: Map<string, Team[]>;
+  has: Map<string, number>;
+}
+export const teamNeedsContext = (): TeamNeedsContext => ({ onProd: new Map(), has: new Map() });
+export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNeedsContext()): Need[] {
   const out: Need[] = [];
   // [M91] dedicated back-office teams ask for people when the company outgrows them
   const staff = s.people.filter((p) => !p.founder).length;
@@ -177,8 +182,8 @@ export function teamNeeds(s: GameState, t: Team): Need[] {
       }
     }
   }
-  const onProdCache = new Map<string, Team[]>(),
-    hasCache = new Map<string, number>(),
+  const onProdCache = ctx.onProd,
+    hasCache = ctx.has,
     mineCache = new Map<string, boolean>();
   const onProd = (pid: string, duty: Duty) => {
     const k = `${pid}|${duty}`;
@@ -283,11 +288,12 @@ export function rebalanceTeams(s: GameState) {
     .filter((p) => !p.founder && leadShare(p) > 0 && p.level >= 4 && !p.notice)
     .sort((a, b) => b.level - a.level || b.lead - a.lead)[0];
   if (!m || !rng(s).chance(0.5 + m.lead / 200)) return;
+  const ctx = teamNeedsContext();
   for (const t of s.teams) {
-    const need = teamNeeds(s, t)[0];
+    const need = teamNeeds(s, t, ctx)[0];
     if (!need) continue;
     for (const o of s.teams) {
-      if (o === t || teamNeeds(s, o).some((n) => n.role === need.role)) continue;
+      if (o === t || teamNeeds(s, o, ctx).some((n) => n.role === need.role)) continue;
       const same = o.members.map((id) => person(s, id)).filter((p): p is Person => !!p && p.role === need.role);
       const mover = same.filter((p) => !p.founder && leadShare(p) === 0 && p.notice == null).sort((a, b) => a.hired - b.hired)[0];
       if (!mover || same.length < 2) continue;
@@ -828,6 +834,7 @@ export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, tea
 export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = false): string {
   const d = roleOf(role).d;
   const duty = dutyOfRole(role);
+  const ctx = teamNeedsContext();
   const score = (t: Team) => {
     let v = 0;
     if (t.duties?.length) v += t.duties.includes(duty) ? 6 : -6;
@@ -835,7 +842,7 @@ export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = 
     if (t.focus === "clients" || t.duties?.includes("clients")) v += clients ? 8 : duty === "build" || d === "sales" ? -1 : -4;
     else if (clients) v -= 2;
     if (pid && (t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid) || allProducts(t))) v += 3;
-    if (teamNeeds(s, t).some((n) => n.role === role)) v += 4;
+    if (teamNeeds(s, t, ctx).some((n) => n.role === role)) v += 4;
     return v - t.members.length * 0.05;
   };
   return [...s.teams].sort((a, b) => score(b) - score(a))[0]?.id ?? "";
@@ -1015,9 +1022,10 @@ export function closeDuplicateJobs(s: GameState): string {
 /** [M120] The company's needs, once each: a product's need is shared by every team on it (the most urgent asker
  * keeps it), a company-wide one (HR, finance) counts once. */
 export function pooledNeeds(s: GameState): { team: Team; role: RoleId; n: number; why: string; pid?: string; w: number }[] {
-  const all = s.teams.flatMap((t) =>
-    teamNeeds(s, t).map((nd) => ({ team: t, role: nd.role, n: nd.n ?? 1, why: nd.why, pid: nd.pid, w: nd.weight })),
-  );
+  const ctx = teamNeedsContext(),
+    all = s.teams.flatMap((t) =>
+      teamNeeds(s, t, ctx).map((nd) => ({ team: t, role: nd.role, n: nd.n ?? 1, why: nd.why, pid: nd.pid, w: nd.weight })),
+    );
   const seen = new Set<string>();
   return all
     .sort((a, b) => b.w - a.w)

@@ -219,16 +219,25 @@ export const fmtK = (n: number) => {
 export const fmtN = (n: number) =>
   n >= 1e6 ? n1().format(n / 1e6) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : nint().format(Math.round(n));
 
-// [#321] Person lookups are on nearly every hot path. Cache one map per people array until its length changes;
-// the engine mutates the roster by push/pop/filter/reassignment, never by swapping an element in place.
-const peopleCache = new WeakMap<Person[], { len: number; map: Map<string, Person> }>();
+// [#321] Person lookups are on nearly every hot path. Cache one map per people array until its shape changes
+// (identity, length, first or last person). Engine roster edits go through push/pop/filter/reassignment; role edits
+// keep the map valid because objects are mutated in place. Call touchPeople() when an existing person changes fields
+// that other stable-phase caches derive (promotion, new C-level, seat change).
+const peopleCache = new WeakMap<Person[], { len: number; first?: Person; last?: Person; map: Map<string, Person> }>();
+const peopleRev = new WeakMap<GameState, number>();
+export function touchPeople(s: GameState): void {
+  peopleRev.set(s, (peopleRev.get(s) ?? 0) + 1);
+}
+export function peopleRevision(s: GameState): number {
+  return peopleRev.get(s) ?? 0;
+}
 export function peopleById(s: GameState): Map<string, Person> {
   const arr = s.people;
   let c = peopleCache.get(arr);
-  if (!c || c.len !== arr.length) {
+  if (!c || c.len !== arr.length || c.first !== arr[0] || c.last !== arr[arr.length - 1]) {
     const map = new Map<string, Person>();
     for (const p of arr) if (!map.has(p.id)) map.set(p.id, p);
-    c = { len: arr.length, map };
+    c = { len: arr.length, first: arr[0], last: arr[arr.length - 1], map };
     peopleCache.set(arr, c);
   }
   return c.map;

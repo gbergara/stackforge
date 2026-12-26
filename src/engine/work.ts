@@ -1114,8 +1114,9 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
     t.assign = undefined;
     return {};
   }
-  // [#321] include shares: a mid-day allocation change can change the optimal split even when targets and members do not.
-  const sig = `${ms.join(",")}|${proj.map((a) => `${targetKey(a.target)}@${a.share}`).join(",")}`;
+  // Keep the legacy signature for this performance pass: weekly schedule and cached maps must match the parent
+  // revision byte-for-byte. Immediate re-solving on a share change is a separate gameplay decision.
+  const sig = `${ms.join(",")}|${proj.map((a) => targetKey(a.target)).join(",")}`;
   if (t.assign && t.assign.sig === sig && s.day - t.assign.day < 7) return t.assign.map;
   const old = t.assign?.map ?? {};
   // capacities: 2 slots per person, split over projects by share (largest remainder), each at least 1
@@ -1138,9 +1139,8 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
   });
   const rows: string[] = [];
   for (const id of ms) for (let k = 0; k < PER_PERSON; k++) rows.push(id);
-  const byId = new Map(s.people.map((x) => [x.id, x]));
   const fit = (id: string, j: number) => {
-    const p = byId.get(id)!,
+    const p = byPerson.get(id)!,
       tg = proj[j].target,
       key = targetKey(tg);
     let f = (old[id] ?? []).includes(key) ? 3 : 0;

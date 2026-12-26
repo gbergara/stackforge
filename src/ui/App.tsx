@@ -873,7 +873,7 @@ function Menu({ close }: { close: () => void }) {
         <button
           className="btn"
           onClick={() => {
-            navigator.clipboard?.writeText(exportSave()).then(
+            navigator.clipboard?.writeText(exp).then(
               () => toast(t("Copied.")),
               () => toast(t("Select the text and copy it.")),
             );

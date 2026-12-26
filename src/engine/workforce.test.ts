@@ -1,0 +1,102 @@
+// [#321] Columnar workforce foundation: stable IDs, chunk boundaries, incremental totals and exact reconciliation.
+import { describe, expect, it } from "vitest";
+import { CodeDictionary, WORKFORCE_SKILLS, Workforce, workforceTotals } from "./workforce";
+
+describe("[#321] columnar workforce", () => {
+  it("dictionary-encodes repeated values and allocates typed chunks", () => {
+    const roles = new CodeDictionary(),
+      teams = new CodeDictionary();
+    const backend = roles.code("backend"),
+      support = roles.code("support");
+    expect(roles.code("backend")).toBe(backend);
+    expect(roles.name(support)).toBe("support");
+    expect(roles.size).toBe(2);
+
+    const w = new Workforce(4);
+    for (let i = 0; i < 10; i++) w.add({ role: i % 2 ? support : backend, team: teams.code(`t${i % 3}`), office: 0, salary: 1000 + i });
+    expect(w.chunkCount).toBe(3);
+    expect(w.count).toBe(10);
+    expect(w.capacityUsed).toBe(10);
+    expect(w.totalSalary).toBe(10_045);
+    expect(w.buckets("role").get(backend)).toEqual({ count: 5, salary: 5020 });
+    expect(w.buckets("role").get(support)).toEqual({ count: 5, salary: 5025 });
+    expect(w.reconcile().ok).toBe(true);
+  });
+
+  it("keeps ids stable and totals exact across salary changes, moves, skill edits, departures and chunk boundaries", () => {
+    const w = new Workforce(7);
+    const expected = new Map<number, { salary: number; role: number; team: number; office: number; status: number; skills: number[] }>();
+    let seed = 42;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed;
+    };
+    for (let i = 0; i < 500; i++) {
+      const row = {
+        salary: 1500 + (next() % 4000),
+        role: next() % 12,
+        team: next() % 40,
+        office: next() % 6,
+        status: next() % 4,
+        skills: Array.from({ length: WORKFORCE_SKILLS }, () => next() % 101),
+      };
+      const id = w.add(row);
+      expect(id).toBe(i);
+      expected.set(id, { ...row, skills: [...row.skills] });
+    }
+    // churn on existing rows, including the first and last rows and a chunk boundary
+    for (const id of [0, 6, 7, 13, 250, 499]) {
+      const row = expected.get(id)!;
+      const delta = (next() % 2000) - 1000;
+      expect(w.setSalary(id, row.salary + delta)).toBe(delta);
+      row.salary += delta;
+      const team = (row.team + 7) % 40;
+      expect(w.setTeam(id, team)).toBe(true);
+      row.team = team;
+      const role = (row.role + 5) % 12;
+      expect(w.setRole(id, role)).toBe(true);
+      row.role = role;
+      row.status = 3;
+      w.setStatus(id, 3);
+      row.skills[0] = (row.skills[0] + 17) % 101;
+      w.setSkills(id, row.skills);
+      expect(w.get(id)).toMatchObject({ id, ...row, skills: row.skills });
+    }
+    for (const id of [2, 9, 14, 15, 100, 498]) {
+      expect(w.remove(id)).toBe(true);
+      expected.delete(id);
+      expect(w.remove(id)).toBe(false);
+      expect(w.get(id)).toBeUndefined();
+    }
+    // a departed slot is never overwritten by the next hire
+    expect(w.add({ role: 0, team: 0, office: 0, salary: 900 })).toBe(500);
+    expected.set(500, { role: 0, team: 0, office: 0, salary: 900, status: 0, skills: Array(WORKFORCE_SKILLS).fill(0) });
+
+    const scan = w.scanSalary();
+    expect(scan.count).toBe(expected.size);
+    expect(scan.salary).toBe([...expected.values()].reduce((a, x) => a + x.salary, 0));
+    expect(w.reconcile()).toEqual({ ok: true, errors: [] });
+    const totals = workforceTotals(w);
+    expect(totals.count).toBe(expected.size);
+    expect(totals.byTeam).toEqual(w.scan("team"));
+    expect(totals.byRole).toEqual(w.scan("role"));
+    expect(totals.byOffice).toEqual(w.scan("office"));
+  });
+
+  it("materialises rows lazily and rejects invalid input", () => {
+    const w = new Workforce(2);
+    w.add({ role: 1, team: 2, office: 3, salary: 1234.5, skills: [1, 2, 300] });
+    expect(w.get(0)).toEqual({
+      id: 0,
+      salary: 1234.5,
+      role: 1,
+      team: 2,
+      office: 3,
+      status: 0,
+      skills: [1, 2, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    });
+    expect(() => w.add({ role: 1, team: 2, office: 3, salary: -1 })).toThrow(/Salary/);
+    expect(() => w.add({ role: 70000, team: 2, office: 3, salary: 1 })).toThrow(/range/);
+    expect(() => new Workforce(0)).toThrow(/chunk/);
+  });
+});

@@ -68,7 +68,16 @@ import {
   workCc,
 } from "../../engine/hiring";
 import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, promoRounds } from "../../engine/people";
-import { backOfficeLead, teamNeeds, duplicateJobs, teamAsks, askHold, teamLead, teamForRole } from "../../engine/leadership";
+import {
+  backOfficeLead,
+  teamNeeds,
+  teamNeedsContext,
+  duplicateJobs,
+  teamAsks,
+  askHold,
+  teamLead,
+  teamForRole,
+} from "../../engine/leadership";
 import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
@@ -2788,7 +2797,8 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
 /** Teams as a list: click a row to open the full card. */
 function TeamList({ s }: { s: GameState }) {
   const [open, setOpen] = useState("");
-  const t = s.teams.find((x) => x.id === open);
+  const t = s.teams.find((x) => x.id === open),
+    needsCtx = teamNeedsContext();
   return (
     <>
       <div className="card pad0 scroll">
@@ -2807,7 +2817,7 @@ function TeamList({ s }: { s: GameState }) {
             {s.teams.map((x) => {
               const ms = x.members.map((id) => s.people.find((p) => p.id === id)).filter(Boolean) as Person[],
                 tot = x.alloc.reduce((a, q) => a + q.share, 0) || 1,
-                nd = teamNeeds(s, x);
+                nd = teamNeeds(s, x, needsCtx);
               return (
                 <tr
                   key={x.id}
