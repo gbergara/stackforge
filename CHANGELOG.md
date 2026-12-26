@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.110.2](https://github.com/gbergara/stackforge/compare/v0.110.1...v0.110.2) (2026-12-26)
+
+### 🐛 Fixes
+
+* **hiring:** quick team-ask job posts find an office with room (fixes [#304](https://github.com/gbergara/stackforge/issues/304)) ([cd5309d](https://github.com/gbergara/stackforge/commit/cd5309da556855b9be1c180684302e77c57ea178))
+* **hiring:** show office, city and country on job posts and sublet offers (fixes [#305](https://github.com/gbergara/stackforge/issues/305)) ([19bbfbd](https://github.com/gbergara/stackforge/commit/19bbfbd213f752f9455aa5cefcb0ceb03d949c4c))
+
 ## [0.110.1](https://github.com/gbergara/stackforge/compare/v0.110.0...v0.110.1) (2026-12-26)
 
 ### 🐛 Fixes
