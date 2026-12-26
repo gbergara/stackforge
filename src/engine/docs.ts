@@ -1199,6 +1199,26 @@ export const DOCS: Doc[] = [
     ],
   },
   {
+    id: "expanded_cities",
+    grp: "Home",
+    name: "Expanded city and town coverage",
+    drives: "Place search, office/housing market pickers, listings, OSM city-centre maps and local office scenes for 3,161 places",
+    f: "[#287] 2,840 additional towns/cities from GeoNames cities15000 (CC BY 4.0, downloaded 2026-12-26) are bundled with id x<geonameid>, name, country, lat/lon, population, admin-1 region name and business language (firmLang). Selection: every candidate with population >= 200,000, every national capital, the five most populous remaining places per game country, plus requested Ivano-Frankivsk and Bern. Coordinates/population/regions are real GeoNames data; no place-specific rent or price is invented: rent €/m², sale €/m², coworking desk and pay index are inverse-distance weighted from the curated city anchors in the same country using Shepard (1968) weights 1/(distance_km + 20)²; the historical price cycle is copied from the nearest curated anchor; countries with one anchor reuse its values. District names use the existing documented genericAreas fallback in the country's business language. Detailed OSM building footprints stay limited to the 15 featured cities; all expanded towns get the city-centre OSM tile map (zoom 13) and address/neighbourhood fallbacks; existing 321 curated city ids and market data are unchanged (ten wrong curated coordinates corrected). Old saves keep loading; expanded ids are stable.",
+    ref: "GeoNames cities15000 and admin1CodesASCII (https://download.geonames.org/export/dump/, CC BY 4.0); Shepard, D. (1968). A two-dimensional interpolation function for irregularly-spaced data. Proceedings of the 23rd ACM National Conference, 517–524. Curated market anchors: CBRE/JLL/Cushman & Wakefield 2019 and the national sources described in City markets / Atlas entries.",
+    p: [
+      ["expanded places", "2,840"],
+      ["total searchable places", "3,161"],
+      ["IDW weights", "1 / (distance km + 20)²"],
+      ["detailed OSM buildings", "15 curated cities"],
+      ["expanded map", "OSM city-centre tiles, zoom 13"],
+    ],
+    links: [
+      ["GeoNames cities15000", "https://download.geonames.org/export/dump/"],
+      ["GeoNames CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/"],
+      ["Shepard (1968)", "https://doi.org/10.1145/800186.810616"],
+    ],
+  },
+  {
     id: "skills10",
     grp: "People",
     name: "Thirteen skills, rated from O*NET",

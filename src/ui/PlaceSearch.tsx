@@ -12,7 +12,7 @@ const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 const cities = perLang(() =>
   CITIES.map((c) => {
     const name = tr(c.l);
-    return { ...c, name, aliases: [fold(name), fold(c.l)] };
+    return { ...c, name, aliases: [fold(name), fold(c.l), ...(c.region ? [fold(c.region)] : [])] };
   }),
 );
 const countries = [...new Set(CITIES.map((c) => c.cc))];
@@ -32,9 +32,9 @@ export function searchPlaces(query: string, allowed: readonly string[] = countri
       matches.push({ cc: c.cc, city: c.id, label: tr("{{city}}, {{country}}", { city: c.name, country: countryLabel(c.cc) }) });
     }
   }
-  return matches.sort(
-    (a, b) => Number(fold(b.label).startsWith(q)) - Number(fold(a.label).startsWith(q)) || a.label.localeCompare(b.label, locale()),
-  );
+  return matches
+    .sort((a, b) => Number(fold(b.label).startsWith(q)) - Number(fold(a.label).startsWith(q)) || a.label.localeCompare(b.label, locale()))
+    .slice(0, 80);
 }
 
 export function PlaceSearch({ allowed, pick }: { allowed?: readonly string[]; pick: (cc: string, city?: string) => void }) {

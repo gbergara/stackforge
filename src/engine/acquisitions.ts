@@ -20,7 +20,7 @@ import { fnv } from "./rng";
 import { dateOf, feed, fmt$, year } from "./core";
 import { earn, spend } from "./ledger";
 import { Rng } from "./rng";
-import { CITIES } from "./data/offices";
+import { citiesIn, cityById } from "./data/offices";
 import { psMultiple, myRevenue, fmtRev } from "./ranking";
 import { clamp } from "./models";
 import { footprintAfterAcquisition } from "./footprintReview";
@@ -153,7 +153,7 @@ export function dealsMonth(s: GameState) {
   while (w.deals.length < 4 + (r.chance(0.5) ? 1 : 0)) {
     const rev = Math.round((me * Math.exp(r.gauss(Math.log(0.4), 0.9))) / 1000) * 1000,
       cc = r.pick(CC),
-      cs = CITIES.filter((c) => c.cc === cc);
+      cs = citiesIn(cc);
     const margin = clamp(r.gauss(0.08, 0.14), -0.35, 0.4),
       g = clamp(r.gauss(0.1, 0.18), -0.3, 0.8),
       spread = 0.08 + r.next() * 0.1;
@@ -447,7 +447,7 @@ export function mergeSub(s: GameState, id: string): string {
   // [#81] its office becomes yours: leased, with the rest of the lease to run (commercial leases of about 5 years);
   // about 10 m² per desk (British Council for Offices, occupier density study 2018: ≈ 9.6 m² per workstation)
   const rT = rng(s),
-    city = (CITIES.some((c) => c.id === x.city) ? x.city : undefined) ?? CITIES.find((c) => c.cc === x.cc)?.id,
+    city = (x.city && cityById(x.city) ? x.city : undefined) ?? citiesIn(x.cc ?? "")[0]?.id,
     o: Office | undefined = city
       ? {
           id: uid(s, "of"),
@@ -470,7 +470,7 @@ export function mergeSub(s: GameState, id: string): string {
     s.offices.push(o);
     if (!s.hq) s.hq = o.id;
     // the company you bought is a local entity: no set-up to pay
-    const cc = CITIES.find((c) => c.id === city)!.cc;
+    const cc = cityById(city).cc;
     // [#149] not hasEntity(): it counts the very subsidiary being merged, which is about to go
     if (s.company) {
       s.entities ??= baseEntities(s).map((e) => ({ ...e }));

@@ -1,6 +1,9 @@
-// [#270] Real city coordinates (lat, lon) for every game city, matched from GeoNames/lutangar cities.json
-// (https://github.com/lutangar/cities.json, GeoNames data CC BY 4.0) by city + country; used for OSM tile maps
-// and external links in every city, not only the 14 with detailed building snapshots.
+// [#270] Real city coordinates (lat, lon) for the 321 curated cities, from GeoNames/lutangar cities.json
+// (https://github.com/lutangar/cities.json, CC BY 4.0); [#287] 2,840 expanded towns from GeoNames cities15000
+// (also CC BY 4.0) are merged from expandedCities.ts. Ten clearly misplaced curated coordinates (for example
+// New York, Boston, Denver, Austin, Bangalore, San Sebastián and Seville) were corrected from GeoNames.
+// Used for OSM tile maps, local time and external links in every city, not only the 15 featured map cities.
+import { EXPANDED_PLACES } from "./expandedCities";
 export const CITY_COORDS: Record<string, [number, number]> = {
   bcn: [41.38879, 2.15899],
   mad: [40.4165, -3.70256],
@@ -14,7 +17,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   iev: [50.45466, 30.5238],
   lwo: [49.83826, 24.02324],
   hrk: [49.98177, 36.25475],
-  blr: [31.18874, 75.99495],
+  blr: [12.97194, 77.59369],
   mex: [19.42847, -99.12766],
   bue: [-34.61315, -58.37723],
   opo: [41.1485, -8.61097],
@@ -47,8 +50,8 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   ist: [41.01384, 28.94966],
   tlv: [32.08088, 34.78057],
   sfo: [37.77493, -122.41942],
-  nyc: [46.51802, -95.37615],
-  aus: [34.99842, -91.98376],
+  nyc: [40.71427, -74.00597],
+  aus: [30.26715, -97.74306],
   yto: [43.65333, -79.38389],
   yvr: [49.24966, -123.11934],
   bog: [4.60971, -74.08175],
@@ -64,7 +67,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   nbo: [-1.28333, 36.81667],
   cai: [30.06263, 31.24967],
   dxb: [25.07725, 55.30927],
-  eas: [37.65376, -4.82409],
+  eas: [43.31283, -1.97499],
   noi: [42.78583, -8.88734],
   ods: [46.48572, 30.74383],
   dnk: [48.46664, 35.04066],
@@ -109,7 +112,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   evn: [40.17765, 44.5126],
   gyd: [40.37767, 49.89201],
   bio: [43.26271, -2.92528],
-  svq: [39.57488, -4.96387],
+  svq: [37.38283, -5.97317],
   agp: [36.72016, -4.42034],
   zaz: [41.65606, -0.87734],
   scq: [42.88052, -8.54569],
@@ -165,7 +168,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   pus: [35.10168, 129.03004],
   fnj: [39.03385, 125.75432],
   jkt: [-6.21462, 106.84513],
-  bdo: [-8.1676, 111.7844],
+  bdo: [-6.92222, 107.60694],
   kul: [3.1412, 101.68653],
   bkk: [13.75398, 100.50144],
   cnx: [18.79038, 98.98468],
@@ -194,7 +197,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   fuk: [33.6, 130.41667],
   han: [21.0245, 105.84117],
   dad: [16.06778, 108.22083],
-  ceb: [6.38794, 124.96841],
+  ceb: [10.31672, 123.89071],
   auh: [24.45118, 54.39696],
   hfa: [32.81303, 34.99928],
   abv: [9.05785, 7.49508],
@@ -298,18 +301,18 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   inu: [-0.55085, 166.9252],
   fun: [-8.52425, 179.19417],
   sea: [47.60621, -122.33207],
-  bos: [30.79186, -83.78989],
+  bos: [42.35843, -71.05977],
   chi: [41.85003, -87.65005],
   lax: [34.05223, -118.24368],
   mia: [25.77427, -80.19366],
-  den: [35.53125, -81.0298],
+  den: [39.73915, -104.9847],
   atl: [33.749, -84.38798],
   wdc: [38.89511, -77.03637],
   yul: [45.50884, -73.58781],
   yyc: [51.05011, -114.08529],
   yow: [45.41117, -75.69812],
   gdl: [20.67738, -103.34749],
-  mty: [16.06112, -93.36898],
+  mty: [25.68435, -100.31721],
   cor: [-31.40648, -64.18853],
   ros: [-32.94682, -60.63932],
   clo: [3.43054, -76.5199],
@@ -324,4 +327,5 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   gnd: [12.0561, -61.7488],
   anu: [17.1185, -61.8457],
 };
+for (const p of EXPANDED_PLACES) CITY_COORDS[p.id] = [p.lat, p.lon];
 export const cityCoord = (id: string): [number, number] | undefined => CITY_COORDS[id];

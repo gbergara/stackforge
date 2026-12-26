@@ -4,7 +4,7 @@
 import type { GameState, Person } from "./types";
 import { fmt$, year } from "./core";
 import { COUNTRIES, countryOf, citRate, ssRate } from "./data/countries";
-import { CITIES } from "./data/offices";
+import { citiesIn } from "./data/offices";
 import { CONTINENT_OF, type Continent } from "./data/atlas/parse";
 import { CURRENCIES, type Cur } from "./data/currency";
 import { personalTax, selfMonthly, selfScheme, idx } from "./pit";
@@ -89,7 +89,7 @@ export function countryRows(s: GameState, y = year(s)): CountryRow[] {
   return Object.values(COUNTRIES).map((c) => {
     const dev = Math.round(idx(c.cc, y) / 10) * 10,
       ss = ssRate(c.cc, y),
-      cities = CITIES.filter((x) => x.cc === c.cc);
+      cities = citiesIn(c.cc);
     return {
       cc: c.cc,
       l: c.l,
@@ -113,7 +113,7 @@ const at = (t: [number, number][], y: number) => t.reduce((v, [yr, x]) => (y >= 
 export function countryFacts(s: GameState, cc: string, y = year(s)) {
   const c = countryOf(cc),
     dev = idx(cc, y),
-    cities = CITIES.filter((x) => x.cc === cc);
+    cities = citiesIn(cc);
   const pay = [0.5, 1, 2].map((k) => Math.round((dev * k) / 50) * 50);
   const scheme = selfScheme(cc, y);
   const d = y * 10000 + 701;

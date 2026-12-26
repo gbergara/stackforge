@@ -12,7 +12,7 @@ import { tr } from "../i18n/core";
 //    brief's area while it runs, the fee is due anyway (that's what exclusivity means).
 import type { GameState } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
-import { CITIES, cityById } from "./data/offices";
+import { citiesIn, cityById } from "./data/offices";
 import { CNAME } from "./data/people";
 import { HOMES } from "./data/life";
 import { personal, priceOf, rentOf } from "./life";
@@ -333,7 +333,7 @@ export function cancelBrief(s: GameState, id: string): string {
 export function runSearch(s: GameState, b: Brief) {
   const ag = agencyById(b.ag, b.cc, year(s))!,
     r = rng(s);
-  const cities = b.city ? [b.city] : CITIES.filter((c) => c.cc === b.cc).map((c) => c.id);
+  const cities = b.city ? [b.city] : citiesIn(b.cc).map((c) => c.id);
   const cands: (HomeListing | OfficeListing)[] = [];
   for (let i = 0; i < ag.pool * 3 && cands.length < ag.pool; i++) {
     const c = r.pick(cities)!;

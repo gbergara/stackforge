@@ -1,5 +1,7 @@
 import { tr } from "../../i18n/core";
 import { WORLD_CITIES } from "./world";
+import { CITY_COORDS } from "./cityCoords";
+import { deriveExpandedCities } from "./expandedCities";
 // Office markets. Figures are typical B-grade office space around 2019 (agency market reports:
 // CBRE, JLL, Cushman & Wakefield), scaled through the years by the local cycle.
 export interface City {
@@ -11,6 +13,12 @@ export interface City {
   desk: number;
   pay: number;
   cycle: [number, number][];
+  /** [#287] GeoNames region name, population and business language for expanded cities */
+  region?: string;
+  pop?: number;
+  lang?: string;
+  /** [#287] true for the GeoNames expanded dataset (derived market data, not curated anchor) */
+  expanded?: boolean;
 }
 /** rent €/m²/month, price €/m², coworking desk €/month (2019); pay = local salaries vs Spain */
 const SPAIN: [number, number][] = [
@@ -101,7 +109,24 @@ CITIES.push(
     cycle: { SPAIN, STEADY, BOOM, UA, UA_WEST, UA_EAST }[c.cycle],
   })),
 );
-export const cityById = (id: string) => CITIES.find((c) => c.id === id)!;
+// [#287] Wider town dataset: derive market fields from the 321 curated anchors with inverse-distance weighting.
+{
+  const anchors = CITIES.map((c) => {
+    const [lat, lon] = CITY_COORDS[c.id] ?? [0, 0];
+    return { id: c.id, cc: c.cc, lat, lon, rent: c.rent, price: c.price, desk: c.desk, pay: c.pay, cycle: c.cycle };
+  });
+  CITIES.push(...deriveExpandedCities(anchors));
+}
+const CITY_BY_ID = new Map(CITIES.map((c) => [c.id, c] as const)),
+  CITY_BY_CC = new Map<string, City[]>();
+for (const c of CITIES) {
+  const list = CITY_BY_CC.get(c.cc);
+  if (list) list.push(c);
+  else CITY_BY_CC.set(c.cc, [c]);
+}
+export const cityById = (id: string): City => CITY_BY_ID.get(id)!;
+/** [#287] Cached cities of a country (never refilter the full expanded list in hot loops). */
+export const citiesIn = (cc: string): City[] => CITY_BY_CC.get(cc) ?? [];
 /** [M120] Cities sorted by country, then name (for pickers). */
 export const citiesByCountry = (cname: (cc: string) => string = (c) => c) =>
   [...CITIES].sort((a, b) => cname(a.cc).localeCompare(cname(b.cc)) || a.l.localeCompare(b.l));

@@ -1,6 +1,6 @@
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
-import { priceLevel, cityById, CITIES, homeCityOf } from "./data/offices";
+import { priceLevel, citiesIn, cityById, homeCityOf } from "./data/offices";
 import { CONTINENT_OF } from "./data/atlas/parse";
 /** [M122] markets that hire remote developers from abroad, biggest first */
 const ABROAD = ["US", "GB", "DE", "NL", "CH", "IE", "CA", "SE", "IL", "AU", "FR", "DK", "NO", "SG", "AE", "FI", "AT", "BE", "LU", "JP"];
@@ -59,7 +59,7 @@ export function clientPlace(s: GameState, c: { cc?: string; city?: string; name:
   if (c.cc && c.city) return { cc: c.cc, city: c.city };
   if ([...CLIENTS, ...BIG_CLIENTS].some(([, n]) => n === c.name)) {
     const own = (s.props ?? []).map((p) => (p as { city?: string }).city).find((x) => x && cityById(x).cc === "ES");
-    return { cc: "ES", city: own ?? (cityById(homeCityOf(s)).cc === "ES" ? homeCityOf(s) : CITIES.find((x) => x.cc === "ES")!.id) };
+    return { cc: "ES", city: own ?? (cityById(homeCityOf(s)).cc === "ES" ? homeCityOf(s) : citiesIn("ES")[0].id) };
   }
   const h = homeCityOf(s);
   return { cc: cityById(h).cc, city: h };
@@ -110,14 +110,14 @@ function opening(s: GameState): Opening | null {
   if (u2 < remoteP * 0.35 && !intern) {
     const big = ABROAD.filter((cc) => cc !== home.cc && (y >= 2008 || CONTINENT_OF[cc] === CONTINENT_OF[home.cc]));
     const cc = big.length ? big[Math.min(big.length - 1, Math.floor(Math.pow(r.next(), 1.6) * big.length))] : home.cc; // the biggest markets most often
-    const c = r.pick(CITIES.filter((x) => x.cc === cc));
+    const c = r.pick(citiesIn(cc));
     if (c && c.cc !== home.cc) {
       city = c.id;
       remote = true;
       sal = Math.max(sal, Math.round((marketPay(lvl, y) * c.pay * 0.8 * payDraw(r, lvl)) / 50) * 50);
     }
   } else if (u2 < remoteP) {
-    const c = r.pick(CITIES.filter((x) => x.cc === home.cc && x.id !== home.id));
+    const c = r.pick(citiesIn(home.cc).filter((x) => x.id !== home.id));
     if (c) {
       city = c.id;
       remote = true;

@@ -7,7 +7,7 @@ import { tr } from "../i18n/core";
 import type { GameState } from "./types";
 import { feed, fmt$, rng, uid } from "./core";
 import { CNAME } from "./data/people";
-import { CITIES, cityById, homeCc } from "./data/offices";
+import { citiesIn, cityById, homeCc } from "./data/offices";
 import { BUY_RULES, type BuyRule } from "./data/propertyRules";
 import { inEea, ymd } from "./permits";
 import { citizenship, mayLive } from "./residence";
@@ -73,7 +73,7 @@ export const buyTax = (s: GameState, city: string, type: string, price: number, 
 
 /** apply for a permit to buy there (the permit for a house, which covers flats too) */
 export function applyBuyPermit(s: GameState, cc: string): string {
-  const city = CITIES.find((c) => c.cc === cc);
+  const city = citiesIn(cc)[0];
   const pm = city ? buyCheck(s, city.id, "house").permit?.permit : undefined;
   if (!pm) return tr("You don't need a permit to buy there.");
   if ((s.permits ?? []).some((x) => x.kind === "prop" && x.dest === cc)) return tr("You have an application waiting.");

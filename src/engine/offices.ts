@@ -10,7 +10,7 @@ import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
 import type { Person, GameState, Office, OfficeListing } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
-import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, cityById, condOf } from "./data/offices";
+import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, citiesIn, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
 import { PREPAY_FEE, annuity, prepay } from "./life";
 import { homeCity, officeNearHome } from "./homes";
@@ -154,7 +154,7 @@ const STREETS: Record<string, string[]> = {
 };
 const weightedCity = (r: ReturnType<typeof rng>, not: string) => {
   const cs = CITIES.filter((x) => x.id !== not),
-    w = cs.map((c) => (POOL[c.cc] ?? 0.3) / CITIES.filter((x) => x.cc === c.cc).length),
+    w = cs.map((c) => (POOL[c.cc] ?? 0.3) / Math.max(1, citiesIn(c.cc).length)),
     tot = w.reduce((a, b) => a + b, 0);
   let x = r.next() * tot;
   for (let i = 0; i < cs.length; i++) {
@@ -205,7 +205,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     (r.chance(0.65)
       ? home
       : r.chance(0.5)
-        ? (r.pick(CITIES.filter((x) => x.id !== home && x.cc === cityById(home).cc)) ?? r.pick(CITIES)).id
+        ? (r.pick(citiesIn(cityById(home).cc).filter((x) => x.id !== home)) ?? r.pick(CITIES)).id
         : weightedCity(r, home));
   const k = kind ?? (r.chance(s.people.length < 4 ? 0.6 : 0.3) ? "cowork" : "office");
   const cond = Math.round(Math.max(20, Math.min(98, r.gauss(62, 18))));
@@ -931,13 +931,13 @@ export function payOfficeLoan(s: GameState, id: string, amt?: number, mode: "pay
 
 /** [M94] A commercial agent's search fee: about one month's rent of a 50 m² office there (a fixed retainer; success fees are the landlord's). */
 export const agentFee = (s: GameState, cc: string, city?: string) => {
-  const cs = city ? [cityById(city)] : CITIES.filter((c) => c.cc === cc);
+  const cs = city ? [cityById(city)] : citiesIn(cc);
   return cs.length ? Math.max(150, Math.round((50 * Math.min(...cs.map((c) => rentM2(s, c.id)))) / 50) * 50) : 0;
 };
 /** [M94] Ask an agent to search a country (or one city): three listings there within the week, offices mostly. */
 /** [M122] Free search on the listing portals for one country or city: a few public listings there (a hot deal now and then). */
 export function browseListings(s: GameState, cc: string, city: string | undefined, kind: "office" | "cowork" | undefined): string {
-  const cs = city ? CITIES.filter((c) => c.id === city) : CITIES.filter((c) => c.cc === cc);
+  const cs = city ? [cityById(city)] : citiesIn(cc);
   if (!cs.length) return "";
   const here = s.officeMarket.filter((l) => cs.some((c) => c.id === l.city) && !l.agent);
   if (here.length >= 4) return tr("Those are all the listings there right now. New ones come every week.");
@@ -949,7 +949,7 @@ export function browseListings(s: GameState, cc: string, city: string | undefine
 export function agentSearch(s: GameState, cc: string, city: string | undefined, kind: "office" | "cowork" | undefined): string {
   if (!s.company) return tr("Register a company first.");
   if (!s.bank) return tr("Open a business bank account first.");
-  const cs = city ? CITIES.filter((c) => c.id === city) : CITIES.filter((c) => c.cc === cc);
+  const cs = city ? [cityById(city)] : citiesIn(cc);
   if (!cs.length) return "";
   const fee = agentFee(s, cc, city);
   if (s.cash < fee) return tr("The agent wants {{v0}} upfront.", { v0: fmt$(fee) });

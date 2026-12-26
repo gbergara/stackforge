@@ -16,7 +16,7 @@ import { numLoc } from "./core";
 // high-growth enterprise (>20% annualised over three years, 10+ employees at the start).
 import type { GameState } from "./types";
 import { CATS, type CategoryId } from "./data/categories";
-import { CITIES, cityById } from "./data/offices";
+import { citiesIn, cityById } from "./data/offices";
 import { MEGAS, megaTrend, type Mega } from "./data/megacorps";
 import { dateOf, feed, fmt$, year, MONTHS } from "./core";
 import { Rng } from "./rng";
@@ -233,7 +233,7 @@ function firmName(r: R, taken: Set<string>) {
   return `Firm ${taken.size}`;
 }
 const cityIn = (r: R, cc: string) => {
-  const cs = CITIES.filter((c) => c.cc === cc);
+  const cs = citiesIn(cc);
   return cs.length ? r.pick(cs).l : "";
 };
 /** The league's own random stream (seeded once from the game's, without drawing from it). */

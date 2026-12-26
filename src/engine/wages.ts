@@ -12,7 +12,7 @@ import { CURRENCIES } from "./data/currency";
 //     toward a target set by the tech cycle ("wage curve": pay rises when labour is tight, Blanchflower & Oswald 1994),
 //     with a random shock. So market pay also falls: dot-com bust, 2009, 2023 tech layoffs.
 import type { GameState, Person } from "./types";
-import { CITIES, cityById } from "./data/offices";
+import { citiesIn, cityById } from "./data/offices";
 import { PAY_SD, marketPay } from "./data/people";
 import { dateOf, rng, year } from "./core";
 import { demand } from "./macro";
@@ -194,11 +194,16 @@ for (const w of WORLD) {
 /** Structural pay level of a country relative to Spain, at a (fractional) year. */
 export const countryPath = (cc: string, y: number) => interp(PATH[cc] ?? [[1998, 0.7]], y);
 /** Today's level of a city inside its country (Madrid pays a bit more than Valencia). */
+const CITY_REL = new Map<string, number>();
 const cityRel = (cityId: string) => {
+  const hit = CITY_REL.get(cityId);
+  if (hit != null) return hit;
   const c = cityById(cityId),
-    first = CITIES.find((x) => x.cc === c.cc)!;
+    first = citiesIn(c.cc)[0];
   const anchor = BASE[c.cc];
-  return anchor ? c.pay / interp(anchor, 2024) : c.pay / first.pay;
+  const rel = anchor ? c.pay / interp(anchor, 2024) : first ? c.pay / first.pay : 1;
+  CITY_REL.set(cityId, rel);
+  return rel;
 };
 
 /** The cyclical multiplier for a country (OU state, log). */

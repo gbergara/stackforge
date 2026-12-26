@@ -6,7 +6,7 @@ import { tr } from "../i18n/core";
 import type { GameState, Office, Person } from "./types";
 import { CNAME } from "./data/people";
 import { CITY_COORDS } from "./data/cityCoords";
-import { CITIES } from "./data/offices";
+import { citiesIn } from "./data/offices";
 import { dow } from "./core";
 import { onVacation } from "./vacation";
 import { SCHED_DAYS } from "./people";
@@ -48,7 +48,7 @@ export function cityOffset(cityId: string): number {
 }
 /** UTC offset for a country's first mapped city; used for remote groups by country/timezone. */
 export function countryOffset(cc: string): number {
-  const c = CITIES.find((x) => x.cc === cc && CITY_COORDS[x.id]);
+  const c = citiesIn(cc).find((x) => CITY_COORDS[x.id]);
   return c ? cityOffset(c.id) : 0;
 }
 /** The packed game work window from the schedule preference (same thresholds as the Overview office). */

@@ -5,7 +5,7 @@ import { bizBank, financeRuns, myBank, odRate } from "./banks";
 import { diyDays, firmsNow } from "./gestoria";
 import { eresReady, runAbroad, taxHome } from "./eresidency";
 import { regPlaces } from "./incorporation";
-import { CITIES } from "./data/offices";
+import { CITIES, cityById } from "./data/offices";
 import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
 // and checked against the systems it is supposed to feed.
@@ -3085,7 +3085,7 @@ describe("office search by country", () => {
       fee = agentFee(s, "UA");
     expect(agentSearch(s, "UA", undefined, "office")).toMatch(/found 3 places/);
     expect(s.officeMarket.length).toBe(n + 3);
-    expect(s.officeMarket.slice(-3).every((l) => ["iev", "lwo", "hrk", "ods", "dnk"].includes(l.city) && l.kind === "office")).toBe(true);
+    expect(s.officeMarket.slice(-3).every((l) => cityById(l.city).cc === "UA" && l.kind === "office")).toBe(true);
     expect(cash - s.cash).toBe(fee);
     agentSearch(s, "UA", "hrk", undefined);
     expect(s.officeMarket.slice(-3).every((l) => l.city === "hrk")).toBe(true);

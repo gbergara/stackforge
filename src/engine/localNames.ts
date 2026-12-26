@@ -1,7 +1,7 @@
 // [#89] Local clients and employers: names in the language of the country you live and work in, built from the kits in
 // data/localFirms.ts and the country's own names and places. Lists are seeded by the country code, so they're stable
 // between sessions; Spain keeps its original lists.
-import { CITIES } from "./data/offices";
+import { citiesIn } from "./data/offices";
 import { WORLD_CITIES, worldOf } from "./data/world";
 import { NAMES } from "./data/people";
 import { MORE_NAMES } from "./data/names";
@@ -63,7 +63,7 @@ const LOCAL_CITY: Record<string, string> = {
 };
 const local = (l: string) => LOCAL_CITY[l] ?? l;
 function placesOf(cc: string) {
-  const cities = CITIES.filter((c) => c.cc === cc).map((c) => local(c.l));
+  const cities = citiesIn(cc).map((c) => local(c.l));
   const areas = WORLD_CITIES.filter((c) => c.cc === cc).flatMap((c) => (c.areas ?? []).map(([a]) => a));
   return { cities: cities.length ? cities : [worldOf(cc)?.l ?? cc], places: [...new Set([...areas, ...cities])] };
 }

@@ -33,7 +33,7 @@ import { HOME_CITY } from "../../engine/data/offices";
 import { condLabel, homeCities, homeCity, listingLabel, cityPriceF, cityRentF } from "../../engine/homes";
 import { Flag } from "../face";
 import { CNAME } from "../../engine/data/people";
-import { cityById, CITIES } from "../../engine/data/offices";
+import { cityById, citiesIn } from "../../engine/data/offices";
 import {
   priceOf,
   lodgers,
@@ -982,7 +982,7 @@ export function Market({ s }: { s: GameState }) {
   const hotN = all0.filter((x) => x.l.hot).length;
   const pick = (p: Place) => {
     setPl(p);
-    const c = p.city ?? (p.cc ? CITIES.find((x) => x.cc === p.cc)?.id : undefined);
+    const c = p.city ?? (p.cc ? citiesIn(p.cc)[0]?.id : undefined);
     if (c && !cities.includes(c)) dispatch({ t: "lookHomes", city: c });
   };
   const count = (p: Place) => mk.filter((l) => (mode === "sale") === l.sale && inPlace(p, l.city)).length;

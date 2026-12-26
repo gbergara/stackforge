@@ -11,7 +11,7 @@ import type { GameState } from "./types";
 import { feed, rng, uid } from "./core";
 import { officeCap, desksUsed, deskNeed } from "./offices";
 import { HOMES } from "./data/life";
-import { CITIES, HOME_CITY, cityById, condOf } from "./data/offices";
+import { HOME_CITY, cityById, condOf } from "./data/offices";
 
 export interface HomeListing {
   id: string;
@@ -122,10 +122,10 @@ export const cityRentF = (city: string) => cityById(city).rent / cityById(HOME_C
 export const homeCity = (s: GameState) => s.home.city ?? HOME_CITY;
 /** Cities with a housing market for you: where you live, and where you have offices. */
 export const homeCities = (s: GameState) =>
-  [...new Set([homeCity(s), ...s.offices.map((o) => o.city), ...(s.homeLook ?? [])])].filter((c) => CITIES.some((x) => x.id === c));
+  [...new Set([homeCity(s), ...s.offices.map((o) => o.city), ...(s.homeLook ?? [])])].filter((c) => !!cityById(c));
 /** [M120] Look at homes in any city (like offices): it joins your markets (up to 6 extra cities) with fresh listings. */
 export function lookHomes(s: GameState, city: string): string {
-  if (!CITIES.some((c) => c.id === city)) return "";
+  if (!cityById(city)) return "";
   const had = homeCities(s).includes(city);
   s.homeLook = [...(s.homeLook ?? []).filter((c) => c !== city), city].slice(-6);
   if (!had || !(s.homeMarket ?? []).some((l) => l.city === city)) {

@@ -1,6 +1,6 @@
 import { tr } from "../i18n";
 // [M122] Pick a place: continent → country → city. Used wherever you choose where to live, open an office or look at listings.
-import { CITIES, cityById } from "../engine/data/offices";
+import { CITIES, citiesIn, cityById } from "../engine/data/offices";
 import { PlaceSearch, countryLabel as nm } from "./PlaceSearch";
 import { flag } from "../engine/data/people";
 import { CONTINENT_OF, type Continent } from "../engine/data/atlas/parse";
@@ -59,14 +59,14 @@ export function PlacePicker({
   const ccs = [...new Set(CITIES.map((c) => c.cc))]
     .filter((cc) => !value.cont || contOf(cc) === value.cont)
     .sort((a, b) => nm(a).localeCompare(nm(b)));
-  const cities = value.cc ? CITIES.filter((c) => c.cc === value.cc).sort((a, b) => tr(a.l).localeCompare(tr(b.l))) : [];
+  const cities = value.cc ? [...citiesIn(value.cc)].sort((a, b) => tr(a.l).localeCompare(tr(b.l))) : [];
   const n = (p: Place) => {
     const k = count?.(p);
     return k ? ` (${k})` : "";
   };
   const pickCc = (cc: string) => {
     if (!cc) return onChange({ cont: value.cont });
-    const cs = CITIES.filter((c) => c.cc === cc);
+    const cs = citiesIn(cc);
     onChange({ cont: contOf(cc), cc, city: all ? undefined : cs[0].id });
   };
   return (
@@ -80,7 +80,7 @@ export function PlacePicker({
           if (all || !c) onChange({ cont: c });
           else {
             const cc = [...new Set(CITIES.map((x) => x.cc))].filter((x) => contOf(x) === c).sort((a, b) => nm(a).localeCompare(nm(b)))[0];
-            onChange({ cont: c, cc, city: CITIES.find((x) => x.cc === cc)!.id });
+            onChange({ cont: c, cc, city: citiesIn(cc)[0].id });
           }
         }}
         style={{ width: "auto" }}

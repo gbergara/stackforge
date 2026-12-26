@@ -17,7 +17,7 @@ import type { GameState, Person } from "./types";
 import { dateStr, feed, fmt$, firstName, rng, year } from "./core";
 import { at, countryOf, ssRate } from "./data/countries";
 import { CNAME, POOL } from "./data/people";
-import { CITIES } from "./data/offices";
+import { CITIES, citiesIn, cityById } from "./data/offices";
 import { baseEntities, engOf, hasEntity, hqCountry, spend, workCountry } from "./ledger";
 import { managerOf } from "./leadership";
 import { deptCap } from "./hr";
@@ -118,7 +118,7 @@ export const strictness = (cc: string, y: number) => (STRICT[cc] ? at(STRICT[cc]
 import { probation } from "./data/probation";
 export { probation };
 const payIndex = (cc: string) => {
-  const cs = CITIES.filter((c) => c.cc === cc);
+  const cs = citiesIn(cc);
   return cs.length ? Math.max(...cs.map((c) => c.pay)) : 0.5;
 };
 /** Registering a subsidiary: lawyers, notary, translations, payroll and tax registration (scaled to local prices). */
@@ -402,7 +402,7 @@ export function closeEntity(s: GameState, cc: string): string {
   const staff = s.people.filter((p) => !p.founder && engOf(s, p) === "employee" && workCountry(s, p) === cc).length;
   if (staff)
     return tr("{{staff}} {{v1}} employed there: move them first.", { staff, v1: staff === 1 ? tr("person is") : tr("people are") });
-  if (s.offices.some((o) => CITIES.find((c) => c.id === o.city)?.cc === cc)) return tr("You still have an office there.");
+  if (s.offices.some((o) => cityById(o.city)?.cc === cc)) return tr("You still have an office there.");
   const cost = Math.round(entitySetupCost(cc, s) * 0.6);
   spend(s, "Admin|Entity set-up", cost, `Winding up the ${CNAME[cc] ?? cc} subsidiary`);
   s.entities = s.entities.filter((x) => x !== e);
