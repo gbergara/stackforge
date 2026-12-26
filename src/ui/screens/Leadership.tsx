@@ -29,6 +29,7 @@ import {
   seatHolder,
   mySeat,
   hasExecTeam,
+  EXEC_PICK_MAX,
   type Okr,
 } from "../../engine/exec";
 import { fmt$ } from "../../engine";
@@ -306,7 +307,7 @@ export function Leadership({ s }: { s: GameState }) {
     sessionStorage.setItem("sf.jobpos", JOB[d]);
     openDeep("team", { team: "hiring" });
   };
-  const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= 3 ? p : [...p, id]));
+  const toggle = (id: string) => setPick((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= EXEC_PICK_MAX ? p : [...p, id]));
   return (
     <div className="stack" style={{ gap: 14 }}>
       {ceo && e?.strategy && (
@@ -350,7 +351,8 @@ export function Leadership({ s }: { s: GameState }) {
           <div className="row between">
             <h3>{tr("{{q}} executive meeting", { q: e.q })}</h3>
             <span className="small mute">
-              {tr("{{length}}/3 picked{{v1}} · focus beats doing everything", {
+              {tr("{{length}}/{{max}} picked{{v1}} · focus beats doing everything", {
+                max: EXEC_PICK_MAX,
                 length: pick.length,
                 v1: e.strategy ? tr(' · pre-picked to fit "{{title}}"', { title: e.strategy.title }) : "",
               })}
@@ -403,7 +405,7 @@ export function Leadership({ s }: { s: GameState }) {
         <div className="row between">
           <h3>{tr("The executive team")}</h3>
           <span className="small mute">
-            {tr("Every quarter they meet, propose goals with measurable targets, and you pick up to three (OKRs)")}
+            {tr("Every quarter they meet, propose goals with measurable targets, and you pick up to five (OKRs)")}
           </span>
         </div>
         <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>

@@ -76,7 +76,7 @@ export function insights(s: GameState): Insight[] {
     out.push({
       level: "warn",
       title: tr("{{q}} executive meeting: pick the plan", { q: s.exec.q }),
-      text: tr("{{length}} proposals wait. Until you pick up to three, nobody works on a plan and the execs feel unheard.", {
+      text: tr("{{length}} proposals wait. Until you pick up to five, nobody works on a plan and the execs feel unheard.", {
         length: s.exec.props.length,
       }),
       go: "company",

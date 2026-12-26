@@ -39,6 +39,7 @@ import { Av, Bar, CardModal, Pill, Tabs } from "../kit";
 import { Flag } from "../face";
 import { dispatch } from "../store";
 import { OsmMap } from "../OsmMap";
+import { OfficeAdviceCard } from "../OfficeAdvice";
 import { placeAddress } from "../../engine/data/osm";
 import { LivingOffices } from "../LivingOffices";
 
@@ -540,6 +541,7 @@ export function Offices({ s }: { s: GameState }) {
         cur={tab}
         set={setTab}
       />
+      <OfficeAdviceCard s={s} onListings={() => setTab("market")} />
       {tab === "mine" &&
         s.offices.length > 0 &&
         (() => {

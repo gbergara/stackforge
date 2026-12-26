@@ -63,6 +63,7 @@ import { loanPayments, loanTick } from "./finance";
 import { accrueDay, closeMonth, mrr } from "./ledger";
 import { feed } from "./core";
 import { officeTick, officeMonthEnd } from "./offices";
+import { officeAdviceTick } from "./officeAdvice";
 import { foldWork } from "./life";
 import { taxTick } from "./tax";
 
@@ -134,6 +135,7 @@ function tickDay(s: GameState) {
   personalTick(s);
   taxTick(s);
   officeTick(s);
+  officeAdviceTick(s); // [#315] office-space shortage advice by People + CFO
   propHistTick(s);
   accrueDay(s);
   const closed = closeMonth(s);

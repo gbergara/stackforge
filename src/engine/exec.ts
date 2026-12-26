@@ -7,7 +7,7 @@ import { profitStreak } from "./ledger";
 import { marketLetRent } from "./offices";
 import { fundingAdvice, nextRound } from "./funding";
 // [M113] Quarterly executive meetings: each C-level brings proposals with measurable key results; you (the CEO) pick
-// up to three; at quarter end every key result is scored 0–1 and reviewed.
+// up to five; at quarter end every key result is scored 0–1 and reviewed.
 // Method: OKRs (Grove 1983, High Output Management; Doerr 2018, Measure What Matters): few objectives (3–5), each with
 // a measurable target; Google's grading, 0.7 = a good stretch result (re:Work guide to OKRs).
 // Morale: being heard matters a little: participative decisions raise satisfaction modestly (Wagner 1994, meta-analysis).
@@ -28,6 +28,7 @@ import { adbudg } from "./models";
 import { newTeamNeed, pooledNeeds, teamAsks } from "./leadership";
 import { localMarket } from "./people";
 import { officeMonthly, occupants } from "./offices";
+import { officeDesks, officeShortage } from "./officeAdvice";
 import { hostingOf } from "./ledger";
 import { PERKS } from "./data/gear";
 import { atRisk, legalCov } from "./employment";
@@ -57,7 +58,8 @@ export type OkrKind =
   | "contracts"
   | "launch"
   | "features"
-  | "pay";
+  | "pay"
+  | "desks";
 export interface Okr {
   /** [M120] plan version (2: headcount split by real needs) */ planV?: number /** [M118] steps a fresh plan would add (shown, not added: plans are fixed for the quarter) */;
   extra?: number;
@@ -110,6 +112,9 @@ export interface ExecState {
   /** [M115] the CEO's strategy, and whether the CEO approves and runs each quarter's plan */ strategy?: Strategy;
   delegate?: boolean;
 }
+
+/** Maximum goals a quarter plan can pick: up to five, never forced. */
+export const EXEC_PICK_MAX = 5;
 
 const qOf = (s: GameState) => {
   const d = dateOf(s);
@@ -544,6 +549,8 @@ export function measure(s: GameState, o: Okr): number {
       return p?.features.filter((f) => f.status === "done").length ?? 0;
     case "pay":
       return underpaidStaff(s).length;
+    case "desks":
+      return officeDesks(s);
   }
 }
 /** Product managers doing discovery: people with the PM role, not a C-level holding the CPO seat. */
@@ -886,6 +893,24 @@ export function proposals(s: GameState): Okr[] {
             actL: "Post a job: full-stack developer",
           });
         }
+        const space = officeShortage(s);
+        if (space.short)
+          add(x, {
+            title: tr("Make room for the team: {{v0}} more desks", { v0: space.needed }),
+            why: tr(
+              "{{free}} desks free for {{people}} people{{posts}}. People and Finance recommend buying or renting about {{v0}} more desks for the team's own use (not an investment).",
+              {
+                free: space.free,
+                people: s.people.length,
+                posts: space.openPosts ? tr(" ({{n}} already promised to open posts)", { n: space.openPosts.toFixed(1) }) : "",
+                v0: space.needed,
+              },
+            ),
+            kind: "desks",
+            base: officeDesks(s),
+            target: officeDesks(s) + space.needed,
+            dir: 1,
+          });
         const under = underpaidStaff(s);
         if (under.length && mor >= 75)
           add(x, {
@@ -1166,7 +1191,7 @@ export function execQuarter(s: GameState) {
     s,
     "decision",
     feedMsg("{{v0}} executive meeting", { v0: qOf(s) }),
-    feedMsg("{{v0}} bring {{length}} proposals. Pick up to three for the quarter (Company → Leadership). Recommended:\n\n{{v2}}", {
+    feedMsg("{{v0}} bring {{length}} proposals. Pick up to five for the quarter (Company → Leadership). Recommended:\n\n{{v2}}", {
       v0: [...execs(s).map((x) => `${x.name.split(" ")[0]} (${seatOf(x)})`), ...(mySeat(s) && mySeat(s) !== "exec" ? ["you"] : [])].join(
         ", ",
       ),
@@ -1175,32 +1200,32 @@ export function execQuarter(s: GameState) {
     }),
     [
       {
-        label: feedMsg("Approve the top three: {{v0}}", { v0: rec.map((o) => o.title).join("; ") }),
+        label: feedMsg("Approve the top five: {{v0}}", { v0: rec.map((o) => o.title).join("; ") }),
         action: { t: "execPick", ids: rec.map((o) => o.id) } as never,
       },
       { label: feedMsg("I'll choose myself"), action: { t: "noop" } as never },
     ],
   );
 }
-/** One per executive first, the CEO's last: three in all. */
+/** One per executive first, the CEO's last: up to five in all. */
 export function recommended(props: Okr[], st?: Strategy) {
   if (st) {
     const fit = props.filter((o) => st.kinds.includes(o.kind)).sort((a, b) => st.kinds.indexOf(a.kind) - st.kinds.indexOf(b.kind));
     const rest = props.filter((o) => !fit.includes(o));
     const out: Okr[] = [];
-    for (const o of [...fit, ...rest]) if (out.length < 3 && !out.some((x) => x.kind === o.kind)) out.push(o);
+    for (const o of [...fit, ...rest]) if (out.length < EXEC_PICK_MAX && !out.some((x) => x.kind === o.kind)) out.push(o);
     return out;
   }
   const by = new Map<string, Okr>();
   for (const o of props) if (!by.has(o.who)) by.set(o.who, o);
   const first = [...by.values()].sort((a, b) => (a.seat === "CEO" ? 1 : 0) - (b.seat === "CEO" ? 1 : 0));
   const rest = props.filter((o) => !first.includes(o));
-  return [...first, ...rest].slice(0, 3);
+  return [...first, ...rest].slice(0, EXEC_PICK_MAX);
 }
 export function execPick(s: GameState, ids: string[]): string {
   const e = s.exec;
   if (!e) return tr("No meeting this quarter.");
-  const ok = ids.filter((id) => e.props.some((o) => o.id === id)).slice(0, 3);
+  const ok = ids.filter((id) => e.props.some((o) => o.id === id)).slice(0, EXEC_PICK_MAX);
   if (!ok.length) return tr("Pick at least one.");
   e.picked = ok;
   e.held = true;
@@ -2155,6 +2180,32 @@ export function planFor(s: GameState, o: Okr): Step[] {
         go: ["company", { company: "legal" }],
       });
       break;
+    case "desks": {
+      const sp = officeShortage(s),
+        top = sp.candidates[0];
+      if (top)
+        add({
+          l: tr("Buy {{name}} for the team ({{desks}} desks)", { name: top.listing.name, desks: top.listing.desks }),
+          why: tr(
+            "For your team's own use, not as an investment: {{desks}} desks for {{price}} ({{upfront}} upfront, {{monthly}}/month). It adds the desks this plan needs.",
+            {
+              desks: top.listing.desks,
+              price: fmt$(top.listing.price),
+              upfront: fmt$(top.upfront),
+              monthly: fmt$(top.monthly),
+            },
+          ),
+          key: `buyoffice:${top.listing.id}`,
+          act: { t: "buyOffice", id: top.listing.id, down: 0.4, years: 15 } as never,
+        });
+      add({
+        l: tr("Compare office listings"),
+        why: tr("Company → Offices: rent desks or buy a space for your team to use."),
+        key: "nav:offices",
+        go: ["company", { company: "offices" }],
+      });
+      break;
+    }
     case "pay": {
       const under = underpaidStaff(s)
         .sort((a, b) => a.salary / localMarket(s, a) - b.salary / localMarket(s, b))
@@ -2300,6 +2351,8 @@ export function stepDone(s: GameState, st: Step): boolean {
         return !o || !!o.letting || !!o.sublet?.whole;
       }
       return a === "enter" ? s.products.some((q) => q.cat === b) : false; // you started one (in development counts)
+    case "buyoffice":
+      return !s.officeMarket.some((l) => l.id === a);
     case "office":
       return !s.offices.some((o) => o.id === a);
     // [M120] letting an office: listed for rent counts (tenants take weeks to come), let or gone too
@@ -2495,6 +2548,8 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
       return { go: "work", tabs: {}, l: "Client work" };
     case "rpe":
       return { go: "ranking", tabs: {}, l: "Ranking (revenue ÷ employees)" };
+    case "desks":
+      return { go: "company", tabs: { company: "offices" }, l: "Company · Offices" };
     case "heads":
     case "morale":
     case "pay":

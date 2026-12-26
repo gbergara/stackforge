@@ -4728,7 +4728,7 @@ describe("moving out of a home you own", () => {
 });
 
 describe("executive meetings", () => {
-  it("a C-level brings measurable proposals each quarter; you approve three; the quarter is scored", async () => {
+  it("a C-level brings measurable proposals each quarter; you approve up to five; the quarter is scored", async () => {
     const X = await import("./exec");
     const s = newGame98(357);
     company(s, 800_000);
@@ -4754,8 +4754,9 @@ describe("executive meetings", () => {
     expect(props.some((o) => o.seat === "CFO")).toBe(true);
     expect(props.some((o) => o.seat === "CEO" && o.kind === "rev")).toBe(true);
     const rec = X.recommended(props);
-    expect(rec.length).toBe(3);
-    expect(new Set(rec.map((o) => o.who)).size).toBe(3); // one per person
+    expect(rec.length).toBeGreaterThanOrEqual(3);
+    expect(rec.length).toBeLessThanOrEqual(X.EXEC_PICK_MAX);
+    expect(new Set(rec.map((o) => o.who)).size).toBe(3); // one per person before the rest
     expect(act(s, { t: "execPick", ids: rec.map((o) => o.id) } as never)).toBe("");
     const bug = props.find((o) => o.kind === "bugs")!;
     act(s, bug.act!);
@@ -4886,7 +4887,7 @@ describe("hiring a CEO", () => {
     expect(W.rate(s, dev, 80)).toBeCloseTo(before * X.mgmtBoost(s), 9); // every rate carries the boost
     expect(act(s, { t: "execDelegate", v: true } as never)).toBe("");
     expect(s.exec!.held).toBe(true);
-    expect(s.exec!.picked.length).toBe(3);
+    expect(s.exec!.picked.length).toBe(X.EXEC_PICK_MAX);
     expect(p.priorities.bugs).toBeGreaterThan(0.5); // the CEO acted on the bug goal
     expect(s.feed.some((f) => /plan approved by .*\(CEO\)/.test(f.title) && !!f.choices)).toBe(true);
     expect(X.gaps(s).some((g) => g.seat === "CEO")).toBe(false);

@@ -806,6 +806,8 @@ export interface GameState {
   peopleOpsMonth?: string;
   /** [#248] last month a monthly company pulse was sent (YYYY-MM) */
   pulseMonth?: string;
+  /** [#315] last day an office-space shortage mail was sent */
+  officeAdviceAt?: number;
   /** [#279/#276] permanent M&A and footprint decision history (structured events) */
   maHistory?: import("./maHistory").MaEvent[];
   /** [#278] how the Finance/Legal team chases overdue invoices automatically */
