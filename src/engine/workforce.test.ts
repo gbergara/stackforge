@@ -166,4 +166,76 @@ describe("[#321] columnar workforce", () => {
     expect(() => steady.scanSalary()).toThrow(/disposed/);
     expect(() => kernel.scanGrouped(cols.active, cols.team, cols.salary, 10)).toThrow(/out of range/);
   });
+
+  it("[#321] full Rust/WASM Workforce store matches every TS operation", async () => {
+    const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));
+    const kernel = await instantiateRustWorkforce(bytes as unknown as BufferSource);
+    const ts = new Workforce(7),
+      rust = kernel.createWorkforce(7);
+    const norm = (m: Map<number, { count: number; salary: number }>) => [...m].sort((a, b) => a[0] - b[0]);
+    const expectSame = () => {
+      expect(rust.count).toBe(ts.count);
+      expect(rust.capacityUsed).toBe(ts.capacityUsed);
+      expect(rust.totalSalary).toBe(ts.totalSalary);
+      expect(rust.chunkCount).toBe(ts.chunkCount);
+      expect(rust.approxBytes()).toBe(ts.approxBytes());
+      expect(rust.scanSalary()).toEqual(ts.scanSalary());
+      for (const dim of ["role", "team", "office"] as const) {
+        expect(norm(rust.buckets(dim))).toEqual(norm(ts.buckets(dim)));
+        expect(norm(rust.scan(dim))).toEqual(norm(ts.scan(dim)));
+      }
+      expect(rust.reconcile()).toEqual({ ok: true, errors: [] });
+    };
+    let seed = 42;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed;
+    };
+    for (let i = 0; i < 500; i++) {
+      const row = {
+        salary: 1500 + (next() % 4000),
+        role: next() % 12,
+        team: next() % 40,
+        office: next() % 6,
+        status: next() % 4,
+        skills: Array.from({ length: WORKFORCE_SKILLS }, () => next() % 101),
+      };
+      expect(rust.add(row)).toBe(ts.add(row));
+      if (i === 0 || i === 6 || i === 499) expect(rust.get(i)).toEqual(ts.get(i));
+    }
+    expectSame();
+    for (const id of [0, 6, 7, 13, 250, 499]) {
+      const row = ts.get(id)!,
+        delta = (next() % 2000) - 1000;
+      expect(rust.setSalary(id, row.salary + delta)).toBe(ts.setSalary(id, row.salary + delta));
+      const team = (row.team + 7) % 40;
+      expect(rust.setTeam(id, team)).toBe(ts.setTeam(id, team));
+      const role = (row.role + 5) % 12;
+      expect(rust.setRole(id, role)).toBe(ts.setRole(id, role));
+      expect(rust.setStatus(id, 3)).toBe(ts.setStatus(id, 3));
+      const skills = row.skills.map((v, k) => (k === 0 ? Math.min(100, v + 17) : v));
+      expect(rust.setSkills(id, skills)).toBe(ts.setSkills(id, skills));
+      expect(rust.get(id)).toEqual(ts.get(id));
+    }
+    for (const id of [2, 9, 14, 15, 100, 498]) {
+      expect(rust.remove(id)).toBe(ts.remove(id));
+      expect(rust.remove(id)).toBe(ts.remove(id));
+      expect(rust.get(id)).toEqual(ts.get(id));
+    }
+    const extra = { salary: 900, role: 0, team: 0, office: 0 };
+    expect(rust.add(extra)).toBe(ts.add(extra));
+    expectSame();
+    expect(rust.scanSalary()).toEqual({ count: 495, salary: ts.totalSalary });
+    expect(() => rust.setSalary(1, 1.5)).toThrow(/Salary/);
+    expect(() => rust.setTeam(1, 2.5)).toThrow(/range/);
+    expect(() => rust.add({ role: 5e9, team: 0, office: 0, salary: 1 })).toThrow(/range/);
+    expect(() => rust.add({ role: 0, team: 0, office: 0, salary: 1, status: 256 })).toThrow(/Status/);
+    const huge = kernel.createWorkforce(2);
+    expect(huge.add({ role: 0, team: 0, office: 0, salary: Number.MAX_SAFE_INTEGER })).toBe(0);
+    expect(() => huge.add({ role: 0, team: 0, office: 0, salary: 1 })).toThrow(/safe integer/);
+    expect(huge.reconcile().ok).toBe(true);
+    huge.dispose();
+    expect(() => huge.count).toThrow(/disposed/);
+    rust.dispose();
+  });
 });

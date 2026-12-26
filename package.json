@@ -13,6 +13,8 @@
     "perf:rows": "vite-node scripts/workforceBench.ts",
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
+    "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",
+    "perf:webgpu": "node scripts/webgpuWorkforceBench.mjs",
     "build:rust-workforce": "sh scripts/build-rust-workforce.sh",
     "e2e": "DUMP=e2e/states.js STRICT=1 vite-node scripts/monkey.ts 1,2 3 && npm run build && node e2e/sweep.mjs && node e2e/sweep.mjs decisions.html && node e2e/sweep.mjs a11y.html && node e2e/sweep.mjs es.html",
     "play": "npm run build && vite preview --port 4173 --strictPort --open",

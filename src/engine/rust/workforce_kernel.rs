@@ -4,6 +4,8 @@
 use std::alloc::{alloc as std_alloc, dealloc, Layout};
 use std::ptr;
 
+mod workforce_store;
+
 const ALIGN: usize = 8;
 
 #[no_mangle]
