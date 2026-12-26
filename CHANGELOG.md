@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.117.2](https://github.com/gbergara/stackforge/compare/v0.117.1...v0.117.2) (2026-12-26)
+
+### 🐛 Fixes
+
+* **team:** close notice decision when the person leaves (fixes [#330](https://github.com/gbergara/stackforge/issues/330)) ([c6021ab](https://github.com/gbergara/stackforge/commit/c6021ab2d399d85b07520f4d66fd9a8cff0a223e))
+
 ## [0.117.1](https://github.com/gbergara/stackforge/compare/v0.117.0...v0.117.1) (2026-12-26)
 
 ### 🐛 Fixes
