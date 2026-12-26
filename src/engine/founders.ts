@@ -15,18 +15,20 @@
 // settle; the court finds for the claimant half the time (Priest & Klein's 50% rule for cases that reach a verdict).
 // Defending costs €15,000 + 4% of the claim (1998 euros, +2.5% a year), paid up front; the loser pays the winner's costs,
 // at most a third of the claim (Spain's Ley de Enjuiciamiento Civil, art. 394). No answer in 30 days: judgement in default.
-import type { GameState, Product, Tx } from "./types";
+import type { GameState, Person, Product, Tx } from "./types";
 import { feed, fmt$, rng, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { spend, earn, hqCountry } from "./ledger";
 import { NAMES, fullName } from "./data/people";
+import { CATS } from "./data/categories";
 import { refPrice } from "./products";
 import { saleValue } from "./sunset";
-import { rivalsIn, type Rival } from "./rivals";
+import { attraction, rivalsIn, shares, type Rival } from "./rivals";
 import { officesOf, originFor } from "./expansion";
 import { rivalRev } from "./ranking";
 import { legalCov } from "./employment";
+import { hashGauss, leaderSkill, seatHolder } from "./exec";
 
 /** [#123] The countries where a rival has offices: home first; from its users a year ago (Uppsala: step by step). */
 export function rivalOffices(s: GameState, x: Rival): string[] {
@@ -114,18 +116,96 @@ export function foundersMonth(s: GameState) {
   }
 }
 
+/** [M...] Who owns pricing in a price war: CMO first, then VP of Sales, then CEO. */
+export function priceWarAdvisor(s: GameState): { p: Person; seat: "CMO" | "VP of Sales" | "CEO" } | null {
+  for (const [seatKey, seat] of [
+    ["marketing", "CMO"],
+    ["sales", "VP of Sales"],
+    ["exec", "CEO"],
+  ] as const) {
+    const h = seatHolder(s, seatKey);
+    if (h.who) return { p: h.who, seat };
+  }
+  return null;
+}
+export interface PriceWarAdvice {
+  who: Person;
+  seat: "CMO" | "VP of Sales" | "CEO";
+  skill: number;
+  confidence: "confident" | "fairly sure" | "a hunch";
+  match: boolean;
+  matchPrice: number;
+  /** Estimated monthly revenue matching ÷ holding, after the adviser's skill noise. */
+  ratio: number;
+  deltaPct: number;
+}
+/** Read the price war through the existing attraction model (Cooper & Nakanishi 1988; Tellis 1988 elasticity):
+ * compare our market share × price at the rival's new price against holding today's price. The estimate is seen
+ * through noise σ = 0.3·(1 − skill/100) (judgement under noise as in market advice). */
+export function priceWarAdvice(s: GameState, p: Product, x: Rival): PriceWarAdvice | null {
+  const ad = priceWarAdvisor(s);
+  if (!ad) return null;
+  const matchPrice = Math.round(refPrice(p) * x.price * 100) / 100;
+  const sh = shares(s, p.cat),
+    me = sh.find((q) => q.id === p.id);
+  if (!me || p.price <= 0 || matchPrice <= 0) return null;
+  const total = sh.reduce((a, q) => a + q.a, 0),
+    brand = (0.7 + Math.min(100, s.rep) / 150) * Math.min(2, Math.max(0.5, p.fx?.p ?? 1)),
+    matchA = attraction(p.rating || 3, x.price, CATS[p.cat].b2b, p.model === "ads", brand),
+    matchShare = matchA / Math.max(1e-9, total - me.a + matchA),
+    raw = (matchShare / Math.max(1e-9, me.share)) * (matchPrice / p.price),
+    skill = leaderSkill(ad.p),
+    seen = raw * Math.exp(0.3 * (1 - skill / 100) * hashGauss(`${s.day}:${p.id}:pricewar`)),
+    confidence = skill >= 75 ? "confident" : skill >= 50 ? "fairly sure" : "a hunch";
+  return {
+    who: ad.p,
+    seat: ad.seat,
+    skill,
+    confidence,
+    match: seen >= 1,
+    matchPrice,
+    ratio: seen,
+    deltaPct: Math.max(1, Math.round(Math.abs(seen - 1) * 100)),
+  };
+}
+const seatName = (seat: "CMO" | "VP of Sales" | "CEO") =>
+  seat === "CMO" ? tr("CMO") : seat === "VP of Sales" ? tr("VP of Sales") : tr("CEO");
+
 function priceWar(s: GameState, x: Rival, f: Founder, p: Product) {
   x.war = s.day;
   x.price = Math.round(x.price * 0.75 * 100) / 100;
   const match = Math.round(refPrice(p) * x.price * 100) / 100;
+  const base = feedMsg(
+    "{{founder}}, its founder, cut prices by 25% to win back users from {{name}}: they now charge ×{{v0}} the market price. Matching keeps your users but earns less from each; holding keeps your margin while price-sensitive users drift away. Price cuts fade over the months.",
+    { founder: f.name, name: p.name, v0: x.price.toFixed(2) },
+  );
+  const advice = priceWarAdvice(s, p, x);
+  const adviceMsg = advice
+    ? advice.match
+      ? feedMsg(
+          "{{name}} ({{seat}}), reading the market ({{conf}}), recommends matching: it keeps an estimated {{v0}}% more monthly revenue than holding your price.",
+          {
+            name: advice.who.name.split(" ")[0],
+            seat: seatName(advice.seat),
+            conf: feedMsg(advice.confidence),
+            v0: advice.deltaPct,
+          },
+        )
+      : feedMsg(
+          "{{name}} ({{seat}}), reading the market ({{conf}}), recommends holding your price: matching would bring an estimated {{v0}}% less monthly revenue.",
+          {
+            name: advice.who.name.split(" ")[0],
+            seat: seatName(advice.seat),
+            conf: feedMsg(advice.confidence),
+            v0: advice.deltaPct,
+          },
+        )
+    : null;
   feed(
     s,
     "decision",
     feedMsg("{{rival}} started a price war", { rival: x.name }),
-    feedMsg(
-      "{{founder}}, its founder, cut prices by 25% to win back users from {{name}}: they now charge ×{{v0}} the market price. Matching keeps your users but earns less from each; holding keeps your margin while price-sensitive users drift away. Price cuts fade over the months.",
-      { founder: f.name, name: p.name, v0: x.price.toFixed(2) },
-    ),
+    adviceMsg ? feedMsg("{{base}}\n\n{{advice}}", { base, advice: adviceMsg }) : base,
     [
       { label: feedMsg("Match · {{v0}}", { v0: fmt$(match) }), action: { t: "price", id: p.id, price: match } },
       { label: feedMsg("Hold your price"), action: { t: "noop" } },
