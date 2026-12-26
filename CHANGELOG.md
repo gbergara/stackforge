@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.119.2](https://github.com/gbergara/stackforge/compare/v0.119.1...v0.119.2) (2026-12-26)
+
+### 🐛 Fixes
+
+* **hiring:** use one salary basis for asks, counters and acceptance (fixes [#285](https://github.com/gbergara/stackforge/issues/285)) ([4071b60](https://github.com/gbergara/stackforge/commit/4071b60c82620738f8000594864a9e2e8d068b76))
+
 ## [0.119.1](https://github.com/gbergara/stackforge/compare/v0.119.0...v0.119.1) (2026-12-26)
 
 ### 🐛 Fixes
