@@ -106,7 +106,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
       .filter(Boolean) ?? [];
   const gaps = chosen.filter((o) => !crew.some((p) => p.techs.includes(o.skill)));
   const need = CATS[cat].need;
-  const needErr = need && !need.any.includes(stack[need.group]) ? need.msg : "";
+  const needErr = need && !need.any.includes(stack[need.group]) ? tr(need.msg) : "";
   const preview = {
     stack: stack as Product["stack"],
     users: 0,
@@ -153,14 +153,14 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                 {cats.map((c) => (
                   <button key={c} className="chip" aria-pressed={cat === c} onClick={() => setCat(c)}>
                     {tr(CATS[c].l)}
-                    <span className="yr">{CATS[c].b2b ? "B2B" : "consumers"}</span>
+                    <span className="yr">{CATS[c].b2b ? "B2B" : tr("consumers")}</span>
                   </button>
                 ))}
               </div>
               <p className="mute small" style={{ marginTop: 8 }}>
                 {tr("Market of about {{v0}} {{v1}} · churn {{v2}}%/month · hype now ×{{v3}}", {
                   v0: fmtN(CATS[cat].M),
-                  v1: CATS[cat].b2b ? "businesses" : "people",
+                  v1: CATS[cat].b2b ? tr("businesses") : tr("consumers"),
                   v2: Math.round(CATS[cat].churn * 100),
                   v3: hypeFactor(s, cat).toFixed(2),
                 })}
@@ -178,7 +178,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                     aria-pressed={feats.includes(f)}
                     onClick={() => setFeats(feats.includes(f) ? feats.filter((x) => x !== f) : feats.length < 3 ? [...feats, f] : feats)}
                   >
-                    {f}
+                    {tx(f)}
                   </button>
                 ))}
               </div>
@@ -213,7 +213,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                             className="chip"
                             disabled={lock}
                             aria-pressed={stack[g] === o.v}
-                            title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : o.note}
+                            title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : tx(o.note)}
                             onClick={() => setStack({ ...stack, [g]: o.v })}
                           >
                             {tx(o.l)}
@@ -257,15 +257,15 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
               <div className="grid g2" style={{ marginTop: 10 }}>
                 <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                   {MODEL_HOW[model].how.map((h) => (
-                    <li key={h}>{h}</li>
+                    <li key={h}>{tr(h)}</li>
                   ))}
                 </ul>
                 <div className="stack small" style={{ gap: 6 }}>
                   <span>
-                    <b className="good">{tr("Good:")}</b> {MODEL_HOW[model].good}
+                    <b className="good">{tr("Good:")}</b> {tr(MODEL_HOW[model].good)}
                   </span>
                   <span>
-                    <b className="bad">{tr("Watch out:")}</b> {MODEL_HOW[model].bad}
+                    <b className="bad">{tr("Watch out:")}</b> {tr(MODEL_HOW[model].bad)}
                   </span>
                   <span className="mute">
                     {tr("Starting price {{v0}}{{v1}} · growth reach ×{{reach}}", {
@@ -812,7 +812,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 features: tr("New features"),
                 bugs: tr("Fixing bugs"),
                 debt: tr("Refactoring"),
-                mig: tr("Moving to {{v0}}", { v0: p.mig ? stackOpt(p.mig.g, p.mig.to)?.short : "" }),
+                mig: tr("Moving to {{v0}}", { v0: p.mig ? (tx(stackOpt(p.mig.g, p.mig.to)?.short) ?? "") : "" }),
                 ops: tr("Keeping it running"),
               };
               return keys.map((k) => (
@@ -852,7 +852,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               <span className="dim tiny">
                 {tr(
                   "Raise “{{v0}}” to finish the move sooner: features slow down meanwhile. Only engineers who can do the move's tasks work on it.",
-                  { v0: tr("Moving to {{short}}", { short: stackOpt(p.mig.g, p.mig.to)?.short }) },
+                  { v0: tr("Moving to {{short}}", { short: tx(stackOpt(p.mig.g, p.mig.to)?.short) ?? "" }) },
                 )}
               </span>
             )}
@@ -1607,7 +1607,7 @@ function LegacyPanel({ s, p }: { s: GameState; p: Product }) {
   return (
     <div className="alert" style={{ marginBottom: 10 }}>
       <div style={{ flex: 1 }} className="stack small">
-        <b>{tr("The old {{v0}} app is still running", { v0: o?.short ?? l.from })}</b>
+        <b>{tr("The old {{v0}} app is still running", { v0: tx(o?.short) ?? l.from })}</b>
         <div className="row" style={{ gap: 8, alignItems: "center" }}>
           <span className="num" style={{ minWidth: 54 }}>{`${Math.round(l.share * 100)}%`}</span>
           <div style={{ flex: 1 }}>

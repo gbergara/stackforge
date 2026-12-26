@@ -127,7 +127,7 @@ export function MaRecord({ s }: { s: GameState }) {
                     <div className="tiny mute">
                       {tr("Tech")}:{" "}
                       {(["backend", "frontend", "client", "db", "host"] as StackGroup[])
-                        .map((g) => STACKS[g].find((o) => o.v === p.stack[g])?.short)
+                        .map((g) => tx(STACKS[g].find((o) => o.v === p.stack[g])?.short))
                         .filter(Boolean)
                         .join(" · ")}
                     </div>

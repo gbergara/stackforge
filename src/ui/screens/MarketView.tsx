@@ -416,10 +416,10 @@ export function MarketResearch({
                 "About {{v0}} potential {{v1}}, {{v2}}. {{rivals}} {{v4}}{{v5}}; a good newcomer could take ≈{{v6}}%. Launch at the market price{{v7}}. Worth ≈{{v8}}/month once it's established.",
                 {
                   v0: fmtN(top.size),
-                  v1: CATS[top.cat].b2b ? "businesses" : "users",
-                  v2: top.momentum > 1.1 ? tr("and growing") : top.momentum < 0.9 ? tr("though interest is fading") : "steady",
+                  v1: CATS[top.cat].b2b ? tr("businesses") : tr("users"),
+                  v2: top.momentum > 1.1 ? tr("and growing") : top.momentum < 0.9 ? tr("though interest is fading") : tr("steady"),
                   rivals: top.rivals,
-                  v4: top.rivals === 1 ? "rival" : "rivals",
+                  v4: top.rivals === 1 ? tr("rival") : tr("rivals"),
                   v5: top.guessed ? tr(" (estimated)") : "",
                   v6: Math.round(top.share * 100),
                   v7: top.rivals >= 3 ? tr(", or 10% under it to win early users from crowded incumbents") : "",
@@ -453,7 +453,7 @@ export function MarketResearch({
                 {fmtN(o.size)}
               </td>
               <td data-sort={o.momentum} className={o.momentum > 1.1 ? "good" : o.momentum < 0.9 ? "bad" : "mute"}>
-                {o.momentum > 1.1 ? tr("▲ growing") : o.momentum < 0.9 ? tr("▼ fading") : "steady"}
+                {o.momentum > 1.1 ? tr("▲ growing") : o.momentum < 0.9 ? tr("▼ fading") : tr("steady")}
               </td>
               <td className="r num">
                 {o.rivals}
@@ -507,7 +507,7 @@ export function Outlook({ s, cat }: { s: GameState; cat: CategoryId }) {
         h={150}
         fmt={fmtN}
         zero
-        series={lines.map((o, i) => ({ v: o.pts.map((p) => p.fc), c: LINE_C[i], name: CATS[cats[i]].l, dash: i > 0 }))}
+        series={lines.map((o, i) => ({ v: o.pts.map((p) => p.fc), c: LINE_C[i], name: tr(CATS[cats[i]].l), dash: i > 0 }))}
         band={{ lo: sel.pts.map((p) => p.lo), hi: sel.pts.map((p) => p.hi), c: LINE_C[0] }}
         xl={(i) => (i % 2 === 0 ? String(y0 + i / 2) : "")}
       />

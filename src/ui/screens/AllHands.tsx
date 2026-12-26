@@ -527,7 +527,7 @@ export function AllHands({ s }: Props) {
                   d: f.day,
                   t: (
                     <>
-                      <b>{f.feature}</b> {tr("shipped in {{product}}", { product: f.product })}
+                      <b>{tx(f.feature)}</b> {tr("shipped in {{product}}", { product: tx(f.product) })}
                     </>
                   ),
                   k: "",
