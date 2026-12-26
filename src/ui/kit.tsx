@@ -193,14 +193,38 @@ export function Stars({ r }: { r: number }) {
   );
 }
 
-export function Tabs<T extends string>({ tabs, cur, set }: { tabs: [T, ReactNode][]; cur: T; set: (t: T) => void }) {
+export function Tabs<T extends string>({
+  tabs,
+  cur,
+  set,
+  disabled,
+}: {
+  tabs: [T, ReactNode][];
+  cur: T;
+  set: (t: T) => void;
+  /** reason a tab is off (focusable, aria-disabled, click ignored); keep it visible so the player knows it exists */
+  disabled?: Partial<Record<T, ReactNode>>;
+}) {
   return (
     <div className="tabs" role="tablist">
-      {tabs.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={cur === k} onClick={() => set(k)}>
-          {l}
-        </button>
-      ))}
+      {tabs.map(([k, l]) => {
+        const why = disabled?.[k];
+        return (
+          <button
+            key={k}
+            role="tab"
+            aria-selected={cur === k}
+            aria-disabled={why ? "true" : undefined}
+            title={why ? String(why) : undefined}
+            onClick={() => {
+              if (!why) set(k);
+            }}
+          >
+            {l}
+            {why && <span className="sr-only"> — {why}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }

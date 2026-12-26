@@ -98,6 +98,34 @@ describe("[#254] Finance and Team hierarchy", () => {
     expect(legal.indexOf("Lawsuits")).toBeLessThan(legal.indexOf("Legal team"));
   });
 
+  it("[#147] before a company only the freelancer Team tabs work; disabled tabs stay focusable with a reason and deep links fall back", () => {
+    const solo = newGame(147, undefined, undefined, 2006);
+    let html = renderToStaticMarkup(createElement(Team, { s: solo, go: () => {} } as never));
+    expect(html).toContain('aria-selected="true">People<');
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).toContain('title="Register a company first"');
+    expect(html.match(/aria-disabled="true"/g)?.length).toBe(9);
+    expect(html).toContain("Click anyone to open their card.");
+    // a deep link to a disabled tab opens the first usable one
+    mem.set("sf.deep.team", "orgs");
+    html = renderToStaticMarkup(createElement(Team, { s: solo, go: () => {} } as never));
+    expect(html).toContain('aria-selected="true">People<');
+    expect(html).not.toContain("Client work intake policy");
+    // once registered every Team tab is usable again
+    const s = company(147);
+    html = renderToStaticMarkup(createElement(Team, { s, go: () => {} } as never));
+    expect(html).not.toContain('title="Register a company first"');
+    expect(html).not.toContain('aria-disabled="true"');
+    expect(html).toContain('aria-selected="false">Hiring<');
+    // Company and Finance already show only usable content before registration
+    html = renderToStaticMarkup(createElement(Company, { s: solo, go: () => {} } as never));
+    expect(html).toContain('aria-selected="true">Paperwork<');
+    expect(html.match(/role="tab"/g)?.length).toBe(1);
+    html = renderToStaticMarkup(createElement(Finance, { s: solo, go: () => {}, dispatch: () => {} } as never));
+    expect(html).toContain("Nothing to account for yet");
+    expect(html).not.toContain('role="tablist"');
+  });
+
   it("Client work leads with action and opens invoices when money is overdue", () => {
     const s = newGame(254, undefined, undefined, 2006);
     s.day = 200;

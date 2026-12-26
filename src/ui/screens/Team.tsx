@@ -2598,7 +2598,9 @@ export function Team({ s }: Props) {
     "market",
   ];
   const [raw, setTab] = useDeepTab<TeamTab>("team", "people");
-  const tab = ALL.includes(raw) ? raw : "people";
+  const disabled: Partial<Record<TeamTab, string>> = {};
+  if (!s.company) for (const k of ALL) if (!["people", "market", "roles"].includes(k)) disabled[k] = tr("Register a company first");
+  const tab = (ALL.includes(raw) && !disabled[raw] ? raw : "people") as TeamTab;
   const [view, setView] = useState<"list" | "cards">("list");
   const payroll = s.people.reduce((a, p) => a + p.salary, 0);
   return (
@@ -2639,6 +2641,7 @@ export function Team({ s }: Props) {
         ]}
         cur={tab}
         set={(v) => setTab(v as TeamTab)}
+        disabled={disabled}
       />
       {tab === "people" && (
         <div className="stack" style={{ gap: 14 }}>

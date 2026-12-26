@@ -729,6 +729,11 @@ input[type="checkbox"] {
   color: var(--ink);
   border-color: var(--acc);
 }
+.tabs button[aria-disabled="true"] {
+  cursor: not-allowed;
+  border-bottom-style: dashed;
+  border-bottom-color: var(--line2);
+}
 
 .table {
   width: 100%;
