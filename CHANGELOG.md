@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.2](https://github.com/gbergara/stackforge/compare/v0.114.1...v0.114.2) (2026-12-26)
+
+### ⚡ Performance
+
+* **engine:** share coverage passes and add 5M workforce foundation (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([cb19d3b](https://github.com/gbergara/stackforge/commit/cb19d3b785ac58d345fac6cede3f571b98fdeeaa))
+
 ## [0.114.1](https://github.com/gbergara/stackforge/compare/v0.114.0...v0.114.1) (2026-12-26)
 
 ### ⚡ Performance
