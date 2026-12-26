@@ -7,7 +7,7 @@ import { createProduct } from "./products";
 import { person, peopleById } from "./core";
 import { deptBoost } from "./exec";
 import { eventGlow } from "./events";
-import { promote } from "./people";
+import { menteeCounts, promote, setMentor } from "./people";
 import { assignmentOf } from "./work";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -157,5 +157,16 @@ describe("[#321] engine caches and indexes", () => {
     // Expiry still recomputes after the remaining week.
     it.assign!.day -= 7;
     expect(assignmentOf(imported, it)).not.toBe(importedMap2);
+  });
+  it("updates cached mentee counts on mentor changes and removals", () => {
+    const s = company(325);
+    const mentor = hire(s, "backend", { level: 4, track: "ic", sk: [95, 40, 40, 40] });
+    const mentee = hire(s, "backend", { level: 1, track: "ic", sk: [20, 20, 20, 20], mentor: undefined });
+    expect(menteeCounts(s).get(mentor.id) ?? 0).toBe(0);
+    expect(setMentor(s, mentee.id, mentor.id)).toMatch(/mentors/);
+    expect(menteeCounts(s).get(mentor.id)).toBe(1);
+    expect(menteeCounts(s).get(mentor.id)).toBe(1); // cached read
+    expect(setMentor(s, mentee.id, "")).toMatch(/no longer mentors/);
+    expect(menteeCounts(s).get(mentor.id) ?? 0).toBe(0);
   });
 });

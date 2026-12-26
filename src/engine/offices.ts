@@ -9,7 +9,7 @@ import { ensureEntity } from "./employment";
 import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
 import type { Person, GameState, Office, OfficeListing } from "./types";
-import { feed, fmt$, rng, uid, year } from "./core";
+import { person, feed, fmt$, rng, uid, year } from "./core";
 import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, citiesIn, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
 import { PREPAY_FEE, annuity, prepay } from "./life";
@@ -191,7 +191,7 @@ export const officesMonthly = (s: GameState) => s.offices.reduce((a, o) => a + o
 export const subletIncome = (s: GameState) => s.offices.reduce((a, o) => a + (o.sublet ? o.sublet.rent : 0), 0);
 /** Morale from the place you work: coworking +2, own office +4, ± condition. */
 export function officeMorale(s: GameState, pid: string) {
-  const p = s.people.find((x) => x.id === pid);
+  const p = person(s, pid);
   const o = s.offices.find((x) => x.id === (p?.office ?? s.hq)) ?? hq(s);
   if (!o || p?.mode === "remote") return 0;
   const reno = o.renoUntil && s.day < o.renoUntil ? -3 : 0;

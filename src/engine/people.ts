@@ -20,7 +20,7 @@ import { hrRetention } from "./hr";
 import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
-import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, rng, teamOf, touchPeople, year } from "./core";
+import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, peopleRevision, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
 import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
@@ -192,7 +192,7 @@ export function hoursToday(s: GameState, p: Person): number {
   if (p.vac && s.day >= p.vac.from && s.day <= p.vac.to) return 0;
   if (p.training && p.training.kind !== "books" && s.day >= p.training.from && s.day <= p.training.until) return 0; // away on a course
   if (!p.founder && workday(s) && onHoliday(s, p)) return 0; // [M89] public holiday where they work
-  const mentees = p.founder && s.employment ? 0 : s.people.filter((x) => x.mentor === p.id).length;
+  const mentees = p.founder && s.employment ? 0 : (menteeCounts(s).get(p.id) ?? 0);
   if (mentees && workday(s)) return s.sched.hours * (1 - MENTOR_TIME * mentees); // [M74] time spent mentoring
   if (p.founder && s.employment) {
     const job = employerHours(s);
@@ -200,6 +200,24 @@ export function hoursToday(s: GameState, p: Person): number {
   }
   return workday(s) ? s.sched.hours : 0;
 }
+/** [#321] Mentee counts are read for every person in fatigue, learning and the UI. Cache them per people revision. */
+const menteeCache = new WeakMap<
+  GameState,
+  { arr: Person[]; len: number; first?: Person; last?: Person; rev: number; map: Map<string, number> }
+>();
+export function menteeCounts(s: GameState): Map<string, number> {
+  const arr = s.people,
+    rev = peopleRevision(s);
+  let c = menteeCache.get(s);
+  if (!c || c.arr !== arr || c.len !== arr.length || c.first !== arr[0] || c.last !== arr[arr.length - 1] || c.rev !== rev) {
+    const map = new Map<string, number>();
+    for (const x of arr) if (x.mentor) map.set(x.mentor, (map.get(x.mentor) ?? 0) + 1);
+    c = { arr, len: arr.length, first: arr[0], last: arr[arr.length - 1], rev, map };
+    menteeCache.set(s, c);
+  }
+  return c.map;
+}
+
 /** Effective person-days of work today: hours/8 × fatigue efficiency. */
 export const labor = (p: Person) => (p.hours / 8) * effOf(p.fatigue);
 
@@ -278,11 +296,12 @@ export function activityW(a: Activity): Sk {
 }
 
 export function learnFactors(s: GameState, p: Person): [string, number][] {
-  const t = teamOf(s, p.id);
+  const t = teamOf(s, p.id),
+    byId = peopleById(s);
   const mentor =
     !!t &&
     t.members.some((id) => {
-      const m = s.people.find((x) => x.id === id);
+      const m = byId.get(id);
       return m && m !== p && craft(m).v > craft(p).v + 15;
     });
   return (
@@ -292,7 +311,7 @@ export function learnFactors(s: GameState, p: Person): [string, number][] {
         // [M73] proximity (Emanuel, Harrington & Pallais 2023): sitting together means more feedback; remote people get half the mentoring benefit, hybrid three quarters
         const prox = p.mode === "remote" ? 0.5 : p.mode === "hybrid" ? 0.75 : 1,
           adj = (m: number) => 1 + (m - 1) * prox;
-        const m = p.mentor ? s.people.find((x) => x.id === p.mentor) : undefined;
+        const m = p.mentor ? byId.get(p.mentor) : undefined;
         const mode = (p.mode === "remote" ? tr("Remote") : tr("Hybrid")).toLowerCase();
         if (m)
           return [
@@ -368,7 +387,8 @@ export function learnTick(s: GameState) {
         tech: year(s) < 2005 ? "HTML/CSS" : "JavaScript",
       });
     }
-    const r = LEARN_R * learnSpeed(s, p) * Math.min(1.5, p.hours / 8);
+    const r = LEARN_R * learnSpeed(s, p) * Math.min(1.5, p.hours / 8),
+      mentees = menteeCounts(s).get(p.id) ?? 0;
     for (const a of p.activities) {
       // [#183] work on named skills trains those skills; the rest (courses, teaching, support…) the four families
       const named = a.sk ?? (a.task ? TASK_SK[a.task] : a.w ? undefined : DUTY_SK[a.detail?.kind ?? ""]);
@@ -388,10 +408,11 @@ export function learnTick(s: GameState) {
       for (let k = 0; k < 4; k++) e[k] += g[k];
     }
     // [M57] languages and tools: practice raises proficiency; a new one is added the first time it's used
+    const techSpeed = learnSpeed(s, p);
     for (const a of p.activities) {
       if (!a.tech || !a.share) continue;
       const cur = p.tp[a.tech] ?? 0;
-      p.tp[a.tech] = Math.min(100, cur + TECH_K * learnSpeed(s, p) * a.share * Math.min(1.5, p.hours / 8) * (100 - cur));
+      p.tp[a.tech] = Math.min(100, cur + TECH_K * techSpeed * a.share * Math.min(1.5, p.hours / 8) * (100 - cur));
       if (!p.techs.includes(a.tech) && p.tp[a.tech] >= 5) p.techs.push(a.tech);
     }
     // [#183] a mentor passes on the skill of the mentee's job where they're furthest ahead, in the tenth of a day
@@ -412,7 +433,6 @@ export function learnTick(s: GameState) {
     const gl = (r * (leading + informal) * (100 - p.lead)) / 100;
     p.lead = Math.min(100, p.lead + gl);
     // [M74] mentors grow as leaders too: teaching is leading on a small scale
-    const mentees = s.people.filter((x) => x.mentor === p.id).length;
     if (mentees) p.lead = Math.min(100, p.lead + (r * 0.15 * mentees * (100 - p.lead)) / 100);
     // [M67] support skill: same curve, fast while answering customers, a little from any customer-facing work
     const supporting = p.activities
@@ -1037,6 +1057,7 @@ export function setMentor(s: GameState, id: string, mentor: string): string {
   if (!mentor) {
     const was = s.people.find((x) => x.id === p.mentor);
     p.mentor = undefined;
+    touchPeople(s);
     return was ? tr("{{v0}} no longer mentors {{v1}}.", { v0: firstName(was), v1: firstName(p) }) : "";
   }
   const m = s.people.find((x) => x.id === mentor);
@@ -1050,6 +1071,7 @@ export function setMentor(s: GameState, id: string, mentor: string): string {
       ? tr("You already mentor {{n}} people.", { n: MAX_MENTEES })
       : tr("{{mentor}} already mentors {{n}} people.", { mentor: firstName(m), n: MAX_MENTEES });
   p.mentor = m.id;
+  touchPeople(s);
   p.morale = clamp(p.morale + 3, 1, 100);
   logCareer(s, p, "mentor", `${m.founder ? "You" : m.name} started mentoring them`);
   const same = firstName(m) === firstName(p);
@@ -1150,6 +1172,12 @@ setPerf(perfOf);
 export function dropRefs(s: GameState, leaver: Person) {
   returnGear(s, leaver);
   const id = leaver.id;
-  for (const x of s.people) if (x.mentor === id) x.mentor = undefined;
+  let changed = false;
+  for (const x of s.people)
+    if (x.mentor === id) {
+      x.mentor = undefined;
+      changed = true;
+    }
+  if (changed) touchPeople(s);
   for (const t of s.teams) t.members = t.members.filter((m) => m !== id);
 }
