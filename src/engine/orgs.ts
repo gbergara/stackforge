@@ -13,7 +13,7 @@ import { tr } from "../i18n/core";
  * Re-balanced monthly, weekly with a director, and at once when products, contracts or teams change.
  */
 import type { Duty, GameState, Person, Product, RoleId, TargetRef, TaskKind, Team } from "./types";
-import { ticketRate } from "./products";
+import { COLORS, ticketRate } from "./products";
 import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
 import { opsNeedEffort } from "./reliability";
 import { uid, feed } from "./core";
@@ -370,6 +370,61 @@ export function placeTeam(s: GameState, t: Team, src?: Team): Org | undefined {
   applyOrg(s, o);
   return o;
 }
+/** [#302] Old saves: give a CPO / product managers their Product organization and Product discovery team. C-levels
+ * stay out of teams; only non-C-level PMs move in. */
+export function ensureProductOrg(s: GameState): boolean {
+  const cpo =
+      s.people.find((p) => !p.founder && p.role === "pm" && p.track === "mgr" && p.level >= 5 && (!p.notice || p.notice > s.day)) ?? null,
+    pms = s.people.filter((p) => !p.founder && p.role === "pm" && !(p.track === "mgr" && p.level >= 5) && (!p.notice || p.notice > s.day));
+  if (!cpo && !pms.length) return false;
+  let changed = false;
+  let org = (s.orgs ??= []).find((o) => o.duty === "product");
+  if (!org) {
+    org = { id: uid(s, "org"), name: "Product", duty: "product", teams: [], scope: "all" };
+    s.orgs.push(org);
+    changed = true;
+  }
+  const head =
+    cpo ??
+    pms.filter((p) => p.track === "mgr" && p.level >= 4).sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ??
+    null;
+  if (!org.director && head) {
+    org.director = head.id;
+    changed = true;
+  }
+  let team = s.teams.find((t) => t.duties?.includes("product"));
+  if (!team && pms.length) {
+    const ids = pms.map((p) => p.id);
+    for (const t of s.teams) {
+      const n = t.members.length;
+      t.members = t.members.filter((id) => !ids.includes(id));
+      if (t.members.length !== n) changed = true;
+    }
+    for (const p of pms) p.teamDay = s.day;
+    team = {
+      id: uid(s, "tm"),
+      name: "Product discovery",
+      color: COLORS[s.teams.length % COLORS.length],
+      members: ids,
+      alloc: [],
+      duties: ["product"],
+      scope: "chosen",
+      userNamed: true,
+    };
+    s.teams.push(team);
+    changed = true;
+  }
+  if (team && !org.teams.includes(team.id) && orgFits(org, team)) {
+    org.teams.push(team.id);
+    changed = true;
+  }
+  if (changed) {
+    applyOrg(s, org);
+    for (const j of s.jobs ?? []) if (j.role === "pm" && team && j.team !== team.id) j.team = team.id;
+  }
+  return changed;
+}
+
 /** One click: an organization per duty, with the teams that do it (a general team building products joins Engineering). */
 export function autoOrgs(s: GameState): string {
   const made: string[] = [];

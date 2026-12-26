@@ -1007,16 +1007,29 @@ export function proposals(s: GameState): Okr[] {
       } else if (k === "product") {
         // [#35] the CPO: product managers and idea testing; with no PM on a product the CPO tests it themselves
         const pms = productManagers(s),
-          cpo = seatHolder(s, "product").who;
-        const uncovered = s.products.filter((p) => !pmCovers(s, p));
-        const testers = pms + (cpo && uncovered.length ? 1 : 0);
-        if (live.length && !pms)
+          cpo = seatHolder(s, "product").who,
+          testers = pms + (cpo && s.products.length ? 1 : 0),
+          untested = s.products.reduce(
+            (a, p) =>
+              a + p.features.filter((f) => f.status === "todo" && f.origin !== "compliance" && f.origin !== "mvp" && f.seen == null).length,
+            0,
+          );
+        if (live.length && (!pms || untested > 3 * testers))
           add(x, {
-            title: tr("Hire a product manager"),
-            why: tr("About a third of the ideas in a backlog are never used. A PM tests them before the team builds them."),
+            title: pms ? tr("Hire another product manager") : tr("Hire a product manager"),
+            why: pms
+              ? tr(
+                  "{{n}} untested backlog ideas for {{testers}} tester{{v1}} (about 3 ideas each a quarter): another PM tests more before the team builds.",
+                  {
+                    n: untested,
+                    testers,
+                    v1: testers === 1 ? "" : "s",
+                  },
+                )
+              : tr("About a third of the ideas in a backlog are never used. A PM tests them before the team builds them."),
             kind: "pms",
-            base: 0,
-            target: 1,
+            base: pms,
+            target: pms + 1,
             dir: 1,
             act: job("pm"),
             actL: "Post a job: product manager",

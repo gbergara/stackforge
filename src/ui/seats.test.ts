@@ -2,7 +2,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
+import { act, deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
@@ -119,6 +119,23 @@ describe("[#269] CPO and the Product organization in the org chart", () => {
     const chart = renderToStaticMarkup(createElement(OrgChart, { s }));
     expect(chart).toContain("<b>Chief Product Officer</b>");
     expect(chart).toContain(pteam.name);
+  });
+
+  it("[#302] loaded old saves put product managers into a Product team under the CPO", () => {
+    const s = setup(302);
+    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 90 });
+    const pm = hire(s, "pm", { track: "ic", level: 3 });
+    s.teams[0].members.push(pm.id);
+    s.orgs = [];
+    s.teams = s.teams.filter((t) => !t.duties?.includes("product"));
+    const raw = JSON.parse(serialize(s));
+    delete raw.mig?.productOrg;
+    const loaded = deserialize(JSON.stringify(raw));
+    expect(loaded.teams.some((t) => t.members.includes(cpo.id))).toBe(false);
+    expect(loaded.teams.find((t) => t.duties?.includes("product"))?.members).toContain(pm.id);
+    const chart = renderToStaticMarkup(createElement(OrgChart, { s: loaded }));
+    expect(chart).toContain("<b>Chief Product Officer</b>");
+    expect(chart).toContain("Product discovery");
   });
 
   it("works with no CPO yet: the Product org preset and director hint are shown", () => {

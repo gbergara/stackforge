@@ -87,13 +87,11 @@ export function discoveryTick(s: GameState) {
     const isCpo = isCLevel(pm) && cpo.who?.id === pm.id;
     if (isCLevel(pm) && !isCpo) continue;
     const t = teamOf(s, pm.id);
-    // [#272] with no PM on a product's team, the CPO tests its backlog themselves
-    const mine = isCpo
-      ? s.products.filter((p) => !hasPm(s, p))
-      : s.products.filter((p) => t?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id));
+    // [#302] the CPO always tests across the whole portfolio, prioritising products no PM covers
+    const mine = isCpo ? s.products : s.products.filter((p) => t?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id));
     const cands = mine.flatMap((p) => p.features.filter(testable).map((f) => ({ p, f })));
     if (!cands.length) continue;
-    const { p, f } = cands.sort((a, b) => b.f.votes - a.f.votes)[0];
+    const { p, f } = cands.sort((a, b) => (isCpo ? Number(hasPm(s, a.p)) - Number(hasPm(s, b.p)) : 0) || b.f.votes - a.f.votes)[0];
     const plan = testPlanFor(s, p, pm);
     f.test = { from: s.day, days: plan.days, how: plan.how, by: pm.id };
   }

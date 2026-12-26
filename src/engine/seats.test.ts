@@ -525,6 +525,46 @@ describe("[#272] C-level seats have real, visible effects", () => {
   });
 });
 
+describe("[#302] old saves get a product organization and a CPO across the portfolio", () => {
+  it("moves existing PMs into Product discovery under the CPO and keeps C-levels out of teams", () => {
+    const s = setup(303);
+    liveProduct(s, 1000);
+    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+    cpo.hours = 8;
+    const pm = hire(s, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
+    s.teams[0].members.push(pm.id);
+    s.orgs = [];
+    s.teams = s.teams.filter((t) => !t.duties?.includes("product"));
+    const raw = JSON.parse(serialize(s));
+    delete raw.mig?.productOrg;
+    const loaded = deserialize(JSON.stringify(raw));
+    const org = loaded.orgs!.find((o) => o.duty === "product")!;
+    expect(org).toBeTruthy();
+    expect(org.director).toBe(cpo.id);
+    const pteam = loaded.teams.find((t) => t.duties?.includes("product"))!;
+    expect(pteam.members).toContain(pm.id);
+    expect(pteam.members).not.toContain(cpo.id);
+    expect(loaded.teams.some((t) => t.members.includes(cpo.id))).toBe(false);
+    expect(O.planOrg(loaded, org).size).toBeGreaterThan(0);
+  });
+
+  it("CPO tests alongside covering PMs and asks for another PM when backlog outruns testing capacity", () => {
+    const s = setup(304);
+    const p = liveProduct(s, 100_000);
+    const a = addIdea(p, "A", 99),
+      b = addIdea(p, "B", 80);
+    const pm = hire(s, "pm", { track: "ic", level: 2, sk: [30, 60, 30, 90] as Sk });
+    onProduct(s, p, pm);
+    const cpo = hire(s, "pm", { track: "mgr", level: 5, lead: 100, sk: [30, 60, 30, 90] as Sk });
+    cpo.hours = 8;
+    discoveryTick(s);
+    expect(a.test?.by ?? b.test?.by).toBe(pm.id);
+    expect([a, b].some((f) => f.test?.by === cpo.id)).toBe(true);
+    for (let i = 0; i < 8; i++) addIdea(p, `Idea ${i}`, 10);
+    expect(X.proposals(s).some((o) => o.seat === "Chief Product Officer" && o.kind === "pms" && o.base === 1)).toBe(true);
+  });
+});
+
 describe("[#269] CPO has a product organization and product managers under them", () => {
   it("maps PMs to the product duty and creates a Product discovery team when none covers it", () => {
     const s = setup(269);

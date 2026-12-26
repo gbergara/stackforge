@@ -17,6 +17,7 @@ import { clevelsOutOfTeams } from "./exec";
 import { setHasCeo, setFounderSeat } from "./people";
 import { founderTitle, refreshPlans } from "./exec";
 import { rehomeJobs } from "./leadership";
+import { ensureProductOrg } from "./orgs";
 import { seedWorld } from "./ranking";
 import { dateOf, year } from "./core";
 import { archiveBudget } from "./budget";
@@ -439,6 +440,11 @@ export function upgrade(raw: unknown): GameState {
   rehomeJobs(s); // [M118] open positions in a team that doesn't do that work move to one that does
   if (s.exec) refreshPlans(s); // [M117] goals approved before plans existed get their steps
   clevelsOutOfTeams(s);
+  // [#302] old saves: put product managers under their Product organization and CPO
+  if (!s.mig?.productOrg) {
+    s.mig = { ...(s.mig ?? {}), productOrg: true };
+    ensureProductOrg(s);
+  }
   // [M111] the world ranking: existing games get the league table straight away
   if (s.company && s.world?.v !== 2) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one
   if (s.offices?.length && !s.mig?.seats) {

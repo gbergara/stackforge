@@ -6048,6 +6048,8 @@
  "Proposes hiring and morale goals (raises for the most underpaid); lifts recruiters' output by up to 4%.": "Propone objetivos de contratación y de moral (subidas para los peor pagados); sube el rendimiento de los reclutadores hasta un 4%.",
  "Turnover and pay gaps go unnoticed until people quit.": "La rotación y las diferencias de sueldo pasan desapercibidas hasta que la gente se va.",
  "Hire a product manager": "Contratar a un product manager",
+ "Hire another product manager": "Contratar a otro product manager",
+ "{{n}} untested backlog ideas for {{testers}} tester{{v1}} (about 3 ideas each a quarter): another PM tests more before the team builds.": "{{n}} ideas pendientes sin probar para {{testers}} probador{{v1}} (unas 3 ideas por trimestre cada uno): otro PM prueba más antes de que el equipo construya.",
  "About a third of the ideas in a backlog are never used. A PM tests them before the team builds them.": "Alrededor de un tercio de las ideas pendientes nunca se usan. Un PM las prueba antes de que el equipo las construya.",
  "Test {{v0}} backlog ideas this quarter": "Probar {{v0}} ideas pendientes este trimestre",
  "{{v0}} product managers, about three tests each a quarter: build the hits, skip the duds.": "{{v0}} product managers, unas tres pruebas cada uno por trimestre: construir los éxitos y saltarse los fiascos.",
