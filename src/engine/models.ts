@@ -49,23 +49,28 @@ export function hungarian(C: number[][]): number[] {
   if (!n) return [];
   const m = C[0].length,
     INF = 1e18;
-  const u = Array(n + 1).fill(0),
-    v = Array(m + 1).fill(0),
-    p = Array(m + 1).fill(0),
-    way = Array(m + 1).fill(0);
+  // [#321] Typed arrays and reused row buffers cut allocations in the O(n²m) loop; arithmetic and tie order stay
+  // identical so assignments match the reference implementation.
+  const u = new Float64Array(n + 1),
+    v = new Float64Array(m + 1),
+    p = new Int32Array(m + 1),
+    way = new Int32Array(m + 1),
+    minv = new Float64Array(m + 1),
+    used = new Uint8Array(m + 1);
   for (let i = 1; i <= n; i++) {
     p[0] = i;
     let j0 = 0;
-    const minv = Array(m + 1).fill(INF),
-      used = Array(m + 1).fill(false);
+    minv.fill(INF);
+    used.fill(0);
     do {
-      used[j0] = true;
-      const i0 = p[j0];
+      used[j0] = 1;
+      const i0 = p[j0],
+        row = C[i0 - 1];
       let d = INF,
         j1 = 0;
       for (let j = 1; j <= m; j++)
         if (!used[j]) {
-          const cur = C[i0 - 1][j - 1] - u[i0] - v[j];
+          const cur = row[j - 1] - u[i0] - v[j];
           if (cur < minv[j]) {
             minv[j] = cur;
             way[j] = j0;
