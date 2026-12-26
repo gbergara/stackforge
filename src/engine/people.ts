@@ -20,7 +20,7 @@ import { hrRetention } from "./hr";
 import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
-import { dateOf, dateStr, dow, feed, firstName, fmt$, rng, teamOf, touchPeople, year } from "./core";
+import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
 import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, roleOf } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
@@ -487,8 +487,11 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
     const t = teamOf(s, p.id);
     let best = 0;
     if (t) {
-      const mem = new Set(t.members);
-      for (const x of s.people) if (x !== p && mem.has(x.id) && x.lead > best && leadShare(x) > 0) best = x.lead;
+      const byId = peopleById(s);
+      for (const id of t.members) {
+        const x = byId.get(id);
+        if (x && x !== p && x.lead > best && leadShare(x) > 0) best = x.lead;
+      }
     }
     add("A good lead", best ? 2 + 6 * (best / 100) : 0, "Someone on their team leads it; better leadership, more");
     const wait = p.readySince != null ? s.day - p.readySince : 0;

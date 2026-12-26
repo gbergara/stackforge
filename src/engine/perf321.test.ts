@@ -138,13 +138,24 @@ describe("[#321] engine caches and indexes", () => {
     expect(next).not.toBe(first);
     expect(new Set(Object.values(next).flat()).size).toBe(4);
 
-    // A save written by v0.114.1 (the brief @share signature) keeps its remaining week instead of refreshing early.
-    const [members, targets] = t.assign!.sig.split("|");
-    const shareSig = `${members}|${targets
-      .split(",")
-      .map((k, i) => `${k}@${t.alloc[i].share}`)
-      .join(",")}`;
-    t.assign!.sig = shareSig;
-    expect(assignmentOf(s, t)).toBe(next);
+    // A v0.114.1 save (the brief @share signature) keeps its remaining week through reload, with both unchanged
+    // and changed shares: match ordered members/targets independently of the old share suffix.
+    const [members, targets] = t.assign!.sig.split("|"),
+      withShares = (shares: number[]) =>
+        `${members}|${targets
+          .split(",")
+          .map((k, i) => `${k}@${shares[i]}`)
+          .join(",")}`;
+    t.assign!.sig = withShares([0.25, 0.25, 0.25, 0.25]); // changed since the saved signature
+    const imported = deserialize(serialize(s)),
+      it = imported.teams[0];
+    const importedMap = it.assign!.map;
+    expect(assignmentOf(imported, it)).toBe(importedMap);
+    it.assign!.sig = withShares([0.7, 0.25, 0.25, 0.25]); // same current shares
+    const importedMap2 = it.assign!.map;
+    expect(assignmentOf(imported, it)).toBe(importedMap2);
+    // Expiry still recomputes after the remaining week.
+    it.assign!.day -= 7;
+    expect(assignmentOf(imported, it)).not.toBe(importedMap2);
   });
 });

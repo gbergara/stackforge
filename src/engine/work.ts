@@ -1101,6 +1101,19 @@ const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";
  * of the team's time (at least one). The fit of a person-slot to a project: staying where they were (continuity, so
  * nobody bounces around), knowing the product's tech, and a little more for builders on products than on client jobs.
  * Re-solved weekly, or at once when the team's people or projects change. Returns personId → target keys (1–2). */
+/** [#321] Match the persisted v0.114.1 signature (target keys with an @share suffix) by ordered members and targets,
+ *  so importing one keeps the remaining week instead of refreshing early when shares changed. */
+function sameAssignSig(oldSig: string, members: string, targets: string[]): boolean {
+  const sep = oldSig.indexOf("|");
+  if (sep < 0 || oldSig.slice(0, sep) !== members) return false;
+  const keys = oldSig.slice(sep + 1).split(",");
+  if (keys.length !== targets.length) return false;
+  return keys.every((k, i) => {
+    if (k === targets[i]) return true;
+    const at = k.lastIndexOf("@");
+    return at > 0 && Number.isFinite(Number(k.slice(at + 1))) && k.slice(0, at) === targets[i];
+  });
+}
 export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
   const proj = t.alloc.filter((a) => a.share > 0 && isProj(a.target) && targetValid(s, a.target));
   if (proj.length <= PER_PERSON) {
@@ -1115,12 +1128,11 @@ export function assignmentOf(s: GameState, t: Team): Record<string, string[]> {
     return {};
   }
   // Keep the legacy signature for this performance pass: weekly schedule and cached maps must match the parent
-  // revision byte-for-byte. Also accept the `@share` signature written by v0.114.1 so those saves keep their remaining
-  // week instead of refreshing early. Immediate re-solving on a share change is a separate gameplay decision.
+  // revision byte-for-byte. A save written by v0.114.1 keeps its remaining week too, even if shares changed meanwhile.
   const members = ms.join(","),
-    sig = `${members}|${proj.map((a) => targetKey(a.target)).join(",")}`,
-    v1141 = `${members}|${proj.map((a) => `${targetKey(a.target)}@${a.share}`).join(",")}`;
-  if (t.assign && (t.assign.sig === sig || t.assign.sig === v1141) && s.day - t.assign.day < 7) return t.assign.map;
+    targets = proj.map((a) => targetKey(a.target)),
+    sig = `${members}|${targets.join(",")}`;
+  if (t.assign && s.day - t.assign.day < 7 && sameAssignSig(t.assign.sig, members, targets)) return t.assign.map;
   const old = t.assign?.map ?? {};
   // capacities: 2 slots per person, split over projects by share (largest remainder), each at least 1
   const S = PER_PERSON * ms.length,

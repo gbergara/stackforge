@@ -134,7 +134,17 @@ export function seatOf(p: Person, s?: GameState): string | null {
 }
 export const execs = (s: GameState) => s.people.filter((p) => !p.founder && seatOf(p));
 /** [M115] A hired CEO (the founder then chairs the board and keeps their own role). */
-export const ceoOf = (s: GameState) => s.people.find((p) => p.role === "ceo" && !p.founder);
+const ceoCache = new WeakMap<GameState, { arr: Person[]; len: number; first?: Person; last?: Person; rev: number; ceo?: Person }>();
+export const ceoOf = (s: GameState): Person | undefined => {
+  const arr = s.people,
+    rev = peopleRevision(s);
+  let c = ceoCache.get(s);
+  if (!c || c.arr !== arr || c.len !== arr.length || c.first !== arr[0] || c.last !== arr[arr.length - 1] || c.rev !== rev) {
+    c = { arr, len: arr.length, first: arr[0], last: arr[arr.length - 1], rev, ceo: arr.find((p) => p.role === "ceo" && !p.founder) };
+    ceoCache.set(s, c);
+  }
+  return c.ceo;
+};
 /** A CEO's management skill: business (sales) and operations skill (0–100). */
 export const ceoSkill = (p: Person) => 0.6 * p.sk[3] + 0.4 * p.sk[2];
 /** Seats a company of this size should have: [domain, seat, from staff, why]. */

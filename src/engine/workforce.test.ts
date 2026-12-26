@@ -93,6 +93,30 @@ describe("[#321] columnar workforce", () => {
     expect(w.reconcile().ok).toBe(true);
   });
 
+  it("enforces exact safe payroll sums, Uint32 code bounds and reconciliation after removal", () => {
+    const w = new Workforce(4);
+    const maxId = w.add({ role: 0xffffffff, team: 0xffffffff, office: 0, salary: 0 });
+    expect(w.get(maxId)).toMatchObject({ role: 0xffffffff, team: 0xffffffff, salary: 0 });
+    expect(() => w.add({ role: 0x100000000, team: 0, office: 0, salary: 0 })).toThrow(/range/);
+    expect(() => w.add({ role: 0, team: -1, office: 0, salary: 0 })).toThrow(/range/);
+
+    const empty = new Workforce(2);
+    const a = empty.add({ role: 0, team: 0, office: 0, salary: Number.MAX_SAFE_INTEGER });
+    expect(empty.totalSalary).toBe(Number.MAX_SAFE_INTEGER);
+    expect(() => empty.add({ role: 0, team: 0, office: 0, salary: 1 })).toThrow(/safe integer/);
+    const b = empty.add({ role: 0, team: 0, office: 0, salary: 0 });
+    expect(empty.count).toBe(2); // failed add did not mutate the roster
+    expect(() => empty.setSalary(b, 1)).toThrow(/safe integer/);
+    expect(empty.get(b)?.salary).toBe(0); // failed update did not mutate the row
+    expect(empty.reconcile().ok).toBe(true);
+
+    const c = empty.add({ role: 0, team: 0, office: 0, salary: 0 });
+    expect(empty.remove(a)).toBe(true);
+    expect(empty.remove(c)).toBe(true);
+    expect(empty.count).toBe(1);
+    expect(empty.totalSalary).toBe(0);
+    expect(empty.reconcile()).toEqual({ ok: true, errors: [] });
+  });
   it("materialises rows lazily and rejects invalid input", () => {
     const w = new Workforce(2);
     w.add({ role: 1, team: 2, office: 3, salary: 1235, skills: [1, 2, 300] });
