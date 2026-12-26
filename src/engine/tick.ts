@@ -46,6 +46,7 @@ import { allocateDay } from "./work";
 import { productDay } from "./products";
 import { launchReadinessTick } from "./launchAdvice";
 import { peopleOpsTick } from "./hr";
+import { pulseTick } from "./pulse";
 import { contractsTick, employmentTick, offerMarket, autoClientsTick, receivablesTick } from "./contracts";
 import { jobsTick, inboundTick, internTick } from "./hiring";
 import { leadershipTick } from "./leadership";
@@ -125,6 +126,7 @@ function tickDay(s: GameState) {
   eresTick(s); // [M148] e-Residency card, the yearly legal address
   permitTick(s); // [#18] work permits decided today, EU accessions
   peopleOpsTick(s); // [#257] monthly People Ops retention warning
+  pulseTick(s); // [#248] monthly company pulse summary
   relocTick(s); // [#18] held relocations: free desks, new local offices or expiry
   relocReviewTick(s); // [#280] quarterly C-level relocation review
   footprintReviewTick(s); // [#279] CFO footprint / integration review

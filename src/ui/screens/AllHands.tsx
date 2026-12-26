@@ -2,7 +2,7 @@ import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
 // [M120] Company → All hands: the quarter in one page, plus company events.
 import { useState, type ReactNode } from "react";
-import { fmt$, fmtK, fmtN, year } from "../../engine";
+import { fmt$, fmtK, fmtN, year, type GameState } from "../../engine";
 import { dispatch } from "../store";
 import {
   quarters,
@@ -17,6 +17,7 @@ import {
   type QReport,
 } from "../../engine/allhands";
 import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } from "../../engine/events";
+import { companyPulse, pulseSummary } from "../../engine/pulse";
 import { shortDate } from "../../engine/core";
 import { CNAME } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
@@ -75,6 +76,63 @@ function MonthBars({ r }: { r: QReport }) {
   );
 }
 
+/** [#248] Year-round pulse: rolling celebration hub of moments between quarterly all-hands. */
+function PulseHub({ s }: { s: GameState }) {
+  const [days, setDays] = useState<30 | 90>(30);
+  const sum = pulseSummary(s, days);
+  const items = companyPulse(s, days);
+  return (
+    <section className="card stack ahpulse" data-pulse="">
+      <div className="row between" style={{ gap: 10, flexWrap: "wrap" }}>
+        <div>
+          <div className="eyebrow">{tr("Between all-hands")}</div>
+          <h3 style={{ margin: "2px 0 0" }}>{tr("Company pulse")}</h3>
+          <span className="small mute">{sum.headline}</span>
+        </div>
+        <div className="seg" role="group" aria-label={tr("Pulse period")}>
+          {([30, 90] as const).map((d) => (
+            <button key={d} aria-pressed={days === d} onClick={() => setDays(d)}>
+              {d === 30 ? tr("Last 30 days") : tr("Last 90 days")}
+            </button>
+          ))}
+        </div>
+      </div>
+      {items.length ? (
+        <div className="ahpulsegrid">
+          {items.map((x) => {
+            const p = x.personId ? s.people.find((q) => q.id === x.personId) : undefined;
+            return (
+              <div key={x.id} className={"ahpulsecard " + x.kind}>
+                <span className="ahpulseic" aria-hidden="true">
+                  {x.icon}
+                </span>
+                <div className="stack" style={{ gap: 2, minWidth: 0, flex: 1 }}>
+                  <b>{x.title}</b>
+                  <span className="small muted">{x.detail}</span>
+                  <span className="tiny muted">{shortDate(s, x.day)}</span>
+                </div>
+                {p && (
+                  <button type="button" className="btn sm ghost" onClick={() => openPerson(p.id)}>
+                    {tr("Open")}
+                  </button>
+                )}
+                {!p && x.productId && (
+                  <button type="button" className="btn sm ghost" onClick={() => openDeep("products", {}, x.productId)}>
+                    {tr("Open")}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="small mute" style={{ margin: 0 }}>
+          {tr("No milestones in this window yet. The next launch, hire or win will show up here.")}
+        </p>
+      )}
+    </section>
+  );
+}
 export function AllHands({ s }: Props) {
   const qs = quarters(s);
   const [q, setQ] = useState(qs.includes(allHandsQ(s)) ? allHandsQ(s) : qs[0]);
@@ -138,6 +196,8 @@ export function AllHands({ s }: Props) {
             ))}
         </div>
       </section>
+
+      <PulseHub s={s} />
 
       {r.rounds.map((x) => (
         <section key={x.l} className="ahround">
@@ -684,8 +744,8 @@ export function AllHands({ s }: Props) {
             {recent.map((e) => (
               <div key={e.id} className="row between small">
                 <span>
-                  {EVENTS.find((x) => x.k === e.k)?.l}
-                  {e.team ? ` · ${s.teams.find((t) => t.id === e.team)?.name ?? "a team"}` : ""}
+                  {tx(EVENTS.find((x) => x.k === e.k)?.l ?? "")}
+                  {e.team ? ` · ${s.teams.find((t) => t.id === e.team)?.name ?? tr("a team")}` : ""}
                 </span>
                 <span className="mute">{tr("{{v0}} · {{n}} people · {{v2}}", { v0: shortDate(s, e.day), n: e.n, v2: fmt$(e.cost) })}</span>
               </div>

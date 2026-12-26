@@ -225,7 +225,12 @@ export const DOCS: Doc[] = [
     name: "The quarterly all-hands",
     drives: "Company → All hands",
     f: "per quarter: revenue, costs and profit from the monthly books; recurring revenue and users at the start and end (product history); people at the start and end, who joined, was promoted, left and why; launches, betas and shipped features; client work; funding rounds; world ranking; the executive plan's score\ndeltas against the quarter before\ntop performers: top fifth of their department by output per day, up to 3 per organization (else per department), saved at each quarter's close; each medal (🥇🥈🥉 = top 1, 2, 3 in the organization) also goes in the person's career history, worded the same\nrecognition: gold +6, silver +5, bronze +4 morale, fading to 0 over 91 days\non the 1st of each quarter a mail invites you to hold it: +3 morale for everyone, fading over the quarter",
-    p: [["stars", "3 / org"]],
+    p: [
+      [
+        "stars",
+        "3 / org\n[#248] year-round company pulse: rolling 45-day (UI 30/90-day) hub of hires, promotions, work anniversaries, launches/betas, funding rounds, acquisitions, quarterly medals, on-time client wins and company events; monthly pulse mail on the 1st when there is something to celebrate; existing quarterly all-hands, goals, exec notes and morale rules stay unchanged",
+      ],
+    ],
     ref: "Men (2014), transparent internal communication and employee engagement, Management Communication Quarterly 28(2); open-book management (Stack 1992); Bradler, Dur, Neckermann & Non (2016), Employee recognition and performance: a field experiment, Management Science 62(11).",
     links: [["Open-book management", "https://en.wikipedia.org/wiki/Open-book_management"]],
   },

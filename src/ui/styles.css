@@ -4286,3 +4286,46 @@ details.stmtmonth > summary > b {
     height: 100%;
   }
 }
+
+/* [#248] year-round company pulse hub */
+.ahpulse {
+  border-color: var(--acc);
+  background: radial-gradient(90% 120% at 100% 0%, var(--acc-soft), transparent 55%), var(--panel);
+}
+.ahpulsegrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 8px;
+}
+.ahpulsecard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+}
+.ahpulseic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  font-size: 19px;
+  background: var(--acc-soft);
+}
+.ahpulsecard.launch .ahpulseic,
+.ahpulsecard.funding .ahpulseic,
+.ahpulsecard.acquisition .ahpulseic {
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+}
+.ahpulsecard.medal .ahpulseic,
+.ahpulsecard.tenure .ahpulseic {
+  background: color-mix(in srgb, var(--warn) 22%, transparent);
+}
+.ahpulsecard .btn {
+  align-self: center;
+  flex: none;
+}
