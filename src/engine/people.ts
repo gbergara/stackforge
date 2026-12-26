@@ -623,16 +623,80 @@ export const phi = (z: number) => 1 / (1 + Math.exp(-1.702 * z)); // logistic ap
 /** [M37] Calibration: z-score of output per day against peers in the same discipline. The peer spread is
  * regularised to at least 25% of their mean so tiny or near-identical peer groups don't turn ordinary differences
  * into 0th/100th percentiles. */
-export function perfOf(s: GameState, p: Person): { pct: number; peers: number; mean: number; rate: number } | null {
-  const d = roleOf(p.role).d;
-  const peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
-  if (peers.length < 2 || p.workDays < 20) return null;
-  const xs = peers.map(outputRate),
-    m = xs.reduce((a, b) => a + b, 0) / xs.length,
-    raw = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length),
-    sd = Math.max(raw, m * 0.25) || 1,
-    rate = outputRate(p);
-  return { pct: phi((rate - m) / sd), peers: peers.length, mean: m, rate };
+export interface PerfEntry {
+  pct: number;
+  peers: number;
+  mean: number;
+  rate: number;
+}
+type PerfGroup = { rates: Map<Person, number>; sum: number; sumSq: number };
+type PerfCache = {
+  day: number;
+  rev: number;
+  arr: Person[];
+  len: number;
+  first?: Person;
+  last?: Person;
+  groups: Map<string, Map<string, PerfGroup>>;
+};
+// [#321] Peer calibration is read for every person during reviews and poaching. The peers of one discipline share
+// the same mean and spread: aggregate each discipline once per day/roster revision instead of scanning the roster
+// again for every person (startup poach day was O(n²)). The arithmetic matches the direct per-person formula.
+const perfCache = new WeakMap<GameState, PerfCache>();
+function perfGroups(s: GameState, variant: string, valueOf: (p: Person) => number): Map<string, PerfGroup> {
+  const arr = s.people,
+    rev = peopleRevision(s);
+  let c = perfCache.get(s);
+  if (
+    !c ||
+    c.day !== s.day ||
+    c.rev !== rev ||
+    c.arr !== arr ||
+    c.len !== arr.length ||
+    c.first !== arr[0] ||
+    c.last !== arr[arr.length - 1]
+  ) {
+    c = { day: s.day, rev, arr, len: arr.length, first: arr[0], last: arr[arr.length - 1], groups: new Map() };
+    perfCache.set(s, c);
+  }
+  let groups = c.groups.get(variant);
+  if (!groups) {
+    groups = new Map();
+    c.groups.set(variant, groups);
+  }
+  if (!groups.size) {
+    for (const x of arr)
+      if (!x.founder && x.workDays >= 20) {
+        const d = roleOf(x.role).d,
+          g = groups.get(d) ?? { rates: new Map(), sum: 0, sumSq: 0 },
+          v = valueOf(x);
+        g.rates.set(x, v);
+        g.sum += v;
+        g.sumSq += v * v;
+        groups.set(d, g);
+      }
+  }
+  return groups;
+}
+function perfEntry(s: GameState, p: Person, variant: string, valueOf: (p: Person) => number): PerfEntry | null {
+  if (p.workDays < 20) return null;
+  const groups = perfGroups(s, variant, valueOf),
+    g = groups.get(roleOf(p.role).d);
+  if (!g) return null;
+  const own = g.rates.get(p),
+    inGroup = own !== undefined,
+    peers = g.rates.size - (inGroup ? 1 : 0);
+  if (peers < 2) return null;
+  const rate = inGroup ? own! : valueOf(p),
+    sum = g.sum - (inGroup ? rate : 0),
+    sumSq = g.sumSq - (inGroup ? rate * rate : 0),
+    m = sum / peers,
+    raw = Math.sqrt(Math.max(0, sumSq / peers - m * m)),
+    sd = Math.max(raw, m * 0.25) || 1;
+  return { pct: phi((rate - m) / sd), peers, mean: m, rate };
+}
+export function perfOf(s: GameState, p: Person): PerfEntry | null {
+  return perfEntry(s, p, "work", outputRate);
 }
 /** Expected output factor from a person's craft skill in the same form as the work model (0.3 + skill ÷ 100), so
  * probation can compare a junior with senior peers on their own scale. */
@@ -640,17 +704,8 @@ export const productivityScale = (p: Person) => 0.3 + craft(p).v / 100;
 /** [M120] Probation calibration: output per day against peers in the same discipline, divided by each person's
  * expected skill factor (a junior is not failed for producing less than a senior). Peer spread is regularised to at
  * least 25% of the mean so tiny or near-identical peer groups never yield 0th/100th percentiles. */
-export function probationPerf(s: GameState, p: Person): { pct: number; peers: number; mean: number; rate: number } | null {
-  const d = roleOf(p.role).d;
-  const peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
-  if (peers.length < 2 || p.workDays < 20) return null;
-  const adjusted = (x: Person) => outputRate(x) / productivityScale(x),
-    xs = peers.map(adjusted),
-    m = xs.reduce((a, b) => a + b, 0) / xs.length,
-    raw = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length),
-    sd = Math.max(raw, m * 0.25) || 1,
-    rate = adjusted(p);
-  return { pct: phi((rate - m) / sd), peers: peers.length, mean: m, rate };
+export function probationPerf(s: GameState, p: Person): PerfEntry | null {
+  return perfEntry(s, p, "probation", (x) => outputRate(x) / productivityScale(x));
 }
 /** The case a person makes for their promotion, from their actual work. */
 export function promoCase(s: GameState, p: Person): string {
@@ -848,16 +903,24 @@ function attritionTick(s: GameState) {
         ],
       );
     }
+  let retention = 0;
   for (const p of s.people.slice()) {
     if (p.notice && s.day >= p.notice) {
       depart(s, p.id, "resigned");
+      retention = 0;
       continue;
     }
     if (s.day % 30 !== 7) continue;
-    if (!rng(s).chance(quitHazard(s, p))) continue;
+    // [#321] hrRetention scans the People department; reuse it until this loop changes the roster or a delegated
+    // decision changes someone (departures, promotions, counter-offers).
+    if (!retention) retention = hrRetention(s);
+    if (!rng(s).chance(quitHazard(s, p, retention))) continue;
     p.notice = s.day + 14;
     logCareer(s, p, "notice", "Handed in their notice: another offer");
-    if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) continue;
+    if (delegatedNotice(s, p, Math.max(0.05, Math.min(0.9, 0.35 + 15 / 40 - (p.refused && s.day - p.refused < 180 ? 0.25 : 0))))) {
+      retention = 0;
+      continue;
+    }
     noticeDecision(s, p);
   }
 }

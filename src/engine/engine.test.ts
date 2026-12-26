@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
 import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
-import { hungarian, annuity, bisect } from "./models";
+import { hungarian, hungarianSlots, annuity, bisect } from "./models";
 import { makePerson } from "./hiring";
 import { createProduct, launch } from "./products";
 import { contractsTick, makeOffer } from "./contracts";
@@ -50,6 +50,34 @@ describe("models", () => {
         [3, 2, 2],
       ]),
     ).toEqual([1, 0, 2]);
+  });
+  it("hungarianSlots picks the same maximum total gain as the dense solver", () => {
+    let seed = 321;
+    const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+    for (let t = 0; t < 80; t++) {
+      const n = 1 + Math.floor(rnd() * 37),
+        s = 1 + Math.floor(rnd() * 6),
+        vals = [0, 1, 2, 3, 5];
+      const G = Array.from({ length: n }, () =>
+        Array.from({ length: s }, () => (rnd() < 0.25 ? 0 : vals[Math.floor(rnd() * vals.length)])),
+      );
+      const dense = hungarian(G.map((row) => row.map((g) => (g > 0 ? -g : 0)).concat(new Array(n).fill(0))));
+      let denseGain = 0;
+      dense.forEach((c, i) => {
+        if (c >= 0 && c < s) denseGain += G[i][c];
+      });
+      const fast = hungarianSlots(G),
+        slotsUsed = new Set<number>();
+      let fastGain = 0;
+      fast.forEach((c, i) => {
+        if (c < 0) return;
+        expect(c).toBeLessThan(s);
+        expect(slotsUsed.has(c)).toBe(false);
+        slotsUsed.add(c);
+        fastGain += G[i][c];
+      });
+      expect(fastGain).toBe(denseGain);
+    }
   });
   it("annuity repays the principal", () => {
     const pmt = annuity(10000, 0.005, 24);

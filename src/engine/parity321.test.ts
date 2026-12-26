@@ -8,6 +8,8 @@ import { setLang } from "../i18n/core";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";
+import { outputRate, perfOf, phi } from "./people";
+import { roleOf } from "./data/people";
 
 afterEach(() => setLang("en"));
 
@@ -99,6 +101,27 @@ function roundedDigest(s: ReturnType<typeof newGame>): string {
 }
 
 describe("[#321] reference replay parity", () => {
+  it("aggregates peer calibration once per discipline with the same percentiles", () => {
+    const { s } = parityCompany(false);
+    for (let d = 0; d < 40; d++) tick(s);
+    for (const p of s.people) {
+      const d = roleOf(p.role).d,
+        peers = s.people.filter((x) => !x.founder && x !== p && roleOf(x.role).d === d && x.workDays >= 20);
+      const got = perfOf(s, p);
+      if (peers.length < 2 || p.workDays < 20) {
+        expect(got).toBeNull();
+        continue;
+      }
+      const xs = peers.map(outputRate),
+        m = xs.reduce((a, b) => a + b, 0) / xs.length,
+        raw = Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length),
+        sd = Math.max(raw, m * 0.25) || 1,
+        pct = phi((outputRate(p) - m) / sd);
+      expect(got?.peers).toBe(peers.length);
+      expect(got?.mean).toBeCloseTo(m, 10);
+      expect(got?.pct).toBeCloseTo(pct, 10);
+    }
+  });
   it("keeps a 60-day automatic-schedule save identical through a share change and reload", async () => {
     await i18next.changeLanguage("en");
     const { s, t, products } = parityCompany(false);

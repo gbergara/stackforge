@@ -244,7 +244,34 @@ export function peopleById(s: GameState): Map<string, Person> {
 }
 export const person = (s: GameState, id: string) => peopleById(s).get(id);
 export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
-export const teamOf = (s: GameState, pid: string): Team | undefined => s.teams.find((t) => t.members.includes(pid));
+// [#321] People look up their team on every work, morale and payroll calculation. Index teams by member once per
+// roster shape; engine edits either reassign `members` or push/splice it, so array identity, length and team order
+// are enough to detect a stale index without touching every caller.
+type TeamIndex = { teams: Team[]; refs: Team[]; members: string[][]; lens: number[]; map: Map<string, Team> };
+const teamCache = new WeakMap<GameState, TeamIndex>();
+export const teamOf = (s: GameState, pid: string): Team | undefined => {
+  const teams = s.teams;
+  let c = teamCache.get(s);
+  let valid = !!c && c.teams === teams && c.teams.length === teams.length;
+  if (valid && c)
+    for (let i = 0; i < teams.length; i++) {
+      const t = teams[i];
+      if (t !== c.refs[i] || t.members !== c.members[i] || t.members.length !== c.lens[i]) {
+        valid = false;
+        break;
+      }
+    }
+  if (!valid) {
+    const map = new Map<string, Team>(),
+      refs = teams.slice(),
+      members = teams.map((t) => t.members),
+      lens = teams.map((t) => t.members.length);
+    for (const t of teams) for (const id of t.members) if (!map.has(id)) map.set(id, t);
+    c = { teams, refs, members, lens, map };
+    teamCache.set(s, c);
+  }
+  return c!.map.get(pid);
+};
 export const product = (s: GameState, id: string): Product | undefined => s.products.find((p) => p.id === id);
 export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
 export const isSolo = (s: GameState) => s.people.length === 1;

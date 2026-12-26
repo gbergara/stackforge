@@ -19,7 +19,7 @@ import { migrationTick } from "./migration";
 import { stackOpt, ticketRate, FROZEN_KEEP } from "./products";
 import type { Duty, Activity, Allocation, Contract, GameState, Person, Product, Sk, Task, Team, TaskKind, TargetRef } from "./types";
 import { peopleById, person, rng, teamOf, year } from "./core";
-import { channels, hungarian } from "./models";
+import { channels, hungarian, hungarianSlots } from "./models";
 import { roleOf, SIDE } from "./data/people";
 import { TECH } from "./data/tech";
 import { labor, leadShare, stressMult } from "./people";
@@ -66,8 +66,11 @@ export function teamOverhead(s: GameState, pid: string): number {
   const n = near + 0.25 * (N - near);
   let lead = 0;
   {
-    const mem = new Set(t.members);
-    for (const p of s.people) if (p.lead > lead && mem.has(p.id) && leadShare(p) > 0) lead = p.lead;
+    const byId = peopleById(s);
+    for (const id of t.members) {
+      const p = byId.get(id);
+      if (p && p.lead > lead && leadShare(p) > 0) lead = p.lead;
+    }
   }
   // [M120] an organization's director coordinates too (at 70% of a team lead's effect: one step removed)
   const og = orgOf(s, t),
@@ -284,10 +287,13 @@ function runTasks(
     t.db ? (p.db ?? 0) * techMult(p, t.tech) * (p.role === "dba" ? 1 : 0.5) : taskFit(p, t.kind, t.tech) * pace(p, t.kind);
   const mayT = (p: Person, t: Task) => may0(p, t.kind) || (!restricted.has(p) && !!t.db && p.role === "dba");
   const may = may0;
-  const C = ppl.map((x) => slots.map(([t, f]) => (mayT(x.p, t) ? -fitOf(x.p, t) * f : 0)).concat(ppl.map(() => 0)));
+  const fast = ppl.length > 32,
+    pick = fast
+      ? hungarianSlots(ppl.map((x) => slots.map(([t, f]) => (mayT(x.p, t) ? fitOf(x.p, t) * f : 0))))
+      : hungarian(ppl.map((x) => slots.map(([t, f]) => (mayT(x.p, t) ? -fitOf(x.p, t) * f : 0)).concat(ppl.map(() => 0))));
   let total = 0;
   const assigned = new Set<Person>();
-  hungarian(C).forEach((j, i) => {
+  pick.forEach((j, i) => {
     if (j < 0 || j >= slots.length) return;
     const [t, f] = slots[j];
     const x = ppl[i];

@@ -41,10 +41,43 @@ export function bisect(f: (x: number) => number, a: number, b: number, it = 60):
 }
 
 /**
+ * Maximum-gain assignment of people (rows of G) to task slots (columns): each person and each slot used at most
+ * once, unmatched allowed (gain 0). [#321] Run on the transposed matrix (slots as rows, dummy columns first then
+ * people), so S task slots × P people costs O(S²·(P+S)) instead of dense person-rows O(P²·S). Both give the same
+ * maximum total gain; only equal-gain ties can differ, so callers keep the dense Hungarian for small matrices
+ * (including the reference parity fixtures) and use this when people outnumber slots.
+ */
+export function hungarianSlots(G: number[][]): number[] {
+  const n = G.length;
+  const out = new Array<number>(n).fill(-1);
+  if (!n) return out;
+  const s = G[0]?.length ?? 0;
+  if (!s) return out;
+  const m = s + n,
+    rows = Array.from({ length: s }, () => new Float64Array(m));
+  for (let j = 0; j < s; j++) {
+    const row = rows[j];
+    for (let i = 0; i < n; i++) {
+      const g = G[i][j];
+      if (g > 0) row[s + i] = -g;
+    }
+  }
+  const pick = hungarianRows(rows);
+  for (let j = 0; j < s; j++) {
+    const c = pick[j];
+    if (c >= s && c < s + n) out[c - s] = j;
+  }
+  return out;
+}
+
+/**
  * [M13] Hungarian algorithm (Kuhn 1955, Munkres 1957), O(n²m).
  * Minimum-cost assignment of n rows to m ≥ n columns. Returns the column for each row.
  */
-export function hungarian(C: number[][]): number[] {
+export function hungarian(C: ArrayLike<number>[]): number[] {
+  return hungarianRows(C);
+}
+function hungarianRows(C: ArrayLike<number>[]): number[] {
   const n = C.length;
   if (!n) return [];
   const m = C[0].length,
