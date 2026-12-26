@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.119.1](https://github.com/gbergara/stackforge/compare/v0.119.0...v0.119.1) (2026-12-26)
+
+### 🐛 Fixes
+
+* **team:** show full candidate names in the member picker and keep its list in the modal (fixes [#303](https://github.com/gbergara/stackforge/issues/303)) ([e57098e](https://github.com/gbergara/stackforge/commit/e57098e7dbe5151557c0780a035867d57e3d49bc))
+
 ## [0.119.0](https://github.com/gbergara/stackforge/compare/v0.118.0...v0.119.0) (2026-12-26)
 
 ### ✨ Features
