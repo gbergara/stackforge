@@ -304,6 +304,7 @@ const PERSON_ACTS = new Set([
   "keepIntern",
   "raise",
   "relocate",
+  "replaceNotice",
 ]);
 /** Why a choice action is no longer valid ("" when valid). */
 export function actionInvalidReason(s: GameState, a: { t: string }): string {
@@ -337,6 +338,11 @@ export function actionInvalidReason(s: GameState, a: { t: string }): string {
       if (!people.some((id) => s.people.some((p) => p.id === id))) return tr("Everyone that team was for has left.");
       return "";
     }
+    case "moveMember": {
+      const p = typeof x.person === "string" ? s.people.find((q) => q.id === x.person) : undefined;
+      if (!p) return tr("The person is no longer on the team.");
+      return s.teams.some((t) => t.id === x.team) ? "" : tr("The team is gone.");
+    }
     case "termSheet":
       return s.termSheet ? "" : tr("The term sheet is gone.");
     case "letOffice":
@@ -353,7 +359,11 @@ export function decisionInvalidReason(s: GameState, f: FeedItem): string {
   const choices = (f.choices ?? []).filter((c) => c.action.t !== "noop");
   if (!choices.length) return "";
   const reasons = choices.map((c) => actionInvalidReason(s, c.action));
-  return reasons.every(Boolean) ? (reasons.find(Boolean) ?? "") : "";
+  if (reasons.every(Boolean)) return reasons.find(Boolean) ?? "";
+  // A decision about a person closes as soon as one of their own actions is no longer valid (they left, their
+  // internship ended, they are no longer considering an offer), even if cover options for others remain.
+  const gone = choices.findIndex((c, i) => reasons[i] && PERSON_ACTS.has(c.action.t));
+  return gone >= 0 ? reasons[gone] : "";
 }
 export function expireDecisions(s: GameState) {
   const y = dateOf(s).getFullYear();

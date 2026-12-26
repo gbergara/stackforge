@@ -1,6 +1,6 @@
 // [#181] When someone gives notice: list what depends on them, offer one-click cover, and surface long-overdue promotions.
 import { describe, expect, it } from "vitest";
-import { act, newGame, type GameState } from "./index";
+import { act, newGame, tick, type GameState } from "./index";
 import { registerNow } from "./incorporation";
 import { dateOf } from "./core";
 import { makePerson } from "./hiring";
@@ -159,6 +159,18 @@ describe("[#181] notice review", () => {
     expect(act(s, { t: "resolve", feed: f3.id, choice: post })).toMatch(/Job posted/);
     expect(s.jobs.some((j) => j.team === "t9" && j.role === "backend")).toBe(true);
     expect(p.replacing).toBe(true);
+  });
+
+  it("closes the notice decision as soon as the person leaves, even with cover options still open", () => {
+    const { s, p } = setup(184);
+    const f = noticeDecision(s, p);
+    expect(f.choices?.some((c) => c.action.t === "moveMember")).toBe(true);
+    p.notice = s.day + 1;
+    tick(s);
+    tick(s);
+    expect(s.people.some((x) => x.id === p.id)).toBe(false);
+    expect(f.done).toBe(true);
+    expect(f.expired).toBe(true);
   });
 
   it("shows a long passed-over promotion in the retention report and lets them ask again in the next round", () => {
