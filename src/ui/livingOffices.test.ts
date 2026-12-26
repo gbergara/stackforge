@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, deserialize, newGame, serialize, type GameState, type Office, type Person, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
+import { gearById } from "../engine/data/gear";
 import { setLang } from "../i18n";
 import { LivingOffices } from "./LivingOffices";
 import { Office as OfficeScene } from "./office";
@@ -66,19 +67,27 @@ function setup(seed = 267) {
   s.hq = mad.id;
   const founder = s.people[0];
   founder.office = mad.id;
-  person(s, "Ana Onsite", "backend", "ES", { office: mad.id, mode: "onsite" });
+  s.perks = ["drip", "plants", "foosball", "library"];
+  const ana = person(s, "Ana Onsite", "backend", "ES", { office: mad.id, mode: "onsite" });
   const hy = person(s, "Hugo Hybrid", "frontend", "ES", { office: mad.id, mode: "hybrid" });
   const sick = person(s, "Sam Sick", "qa", "ES", { office: mad.id, sick: 2 });
+  const contractor = person(s, "Carlos Contractor", "ops", "ES", {
+    office: mad.id,
+    mode: "onsite",
+    eng: "contractor",
+  });
   person(s, "Rita Remote", "sales", "ES", { office: mad.id, mode: "remote" });
   person(s, "Greta Remote", "backend", "DE", { office: ber.id, mode: "remote" });
+  person(s, "Fi Freelance", "designer", "DE", { office: ber.id, mode: "remote", eng: "freelance" });
+  person(s, "Ira EOR", "support", "IN", { office: mad.id, mode: "remote", eng: "eor" });
   person(s, "Bruno Berlin", "backend", "DE", { office: ber.id, mode: "onsite" });
-  return { s, mad, ber, cow, hy, sick };
+  return { s, mad, ber, cow, hy, sick, ana, contractor };
 }
 afterEach(() => setLang("en"));
 
 describe("[#267] living offices UI", () => {
   it("renders office switcher, scene, roster and remote strip with real statuses", () => {
-    const { s, mad } = setup();
+    const { s, mad, ana } = setup();
     const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
     for (const text of [
       'data-living-office="of-mad"',
@@ -93,11 +102,15 @@ describe("[#267] living offices UI", () => {
       "Hybrid · shared desk",
       "Sam Sick",
       "Sick",
-      "Rita Remote",
-      "Greta Remote",
-      "Remote team (2)",
-      "Grouped by country and timezone",
-      "UTC+1",
+      "Carlos Contractor",
+      "Contractor",
+      "Office scenes",
+      "Remote team (4)",
+      "Perks in this office",
+      "Drip coffee maker",
+      "Office plants",
+      "Foosball table",
+      "Tech library",
       "Office of-ber",
       "Acquired office",
       "Coworking",
@@ -105,23 +118,45 @@ describe("[#267] living offices UI", () => {
     ])
       expect(html, text).toContain(text);
     expect(html).toContain(`aria-pressed="true"`);
-    expect(html).toContain("Rita Remote");
-    // remote people are not in the desk roster
-    const rosterStart = html.indexOf('class="card stack living-roster-card"');
-    const remoteStart = html.indexOf('class="card stack living-remote"');
-    const roster = html.slice(rosterStart, remoteStart);
-    expect(roster).toContain("Ana Onsite");
-    expect(roster).not.toContain("Rita Remote");
-    expect(roster).not.toContain("Greta Remote");
+    expect(html).toContain(gearById(ana.gear.pc).name);
+    // remote team is on its own tab, not repeated in every office scene
+    expect(html).not.toContain("Rita Remote");
+    expect(html).not.toContain("Greta Remote");
+    expect(html).not.toContain("Grouped by country and timezone");
     // selecting another office is reflected via deep link/default selection (SSR fallback picks HQ)
     expect(mad.id).toBe(s.hq);
   });
 
-  it("caps the drawn desks and says so while listing everybody", () => {
+  it("puts remote workers, their equipment and engagement badges on their own tab", () => {
+    const { s } = setup(271);
+    mem.set("sf.deep.livingoffice", "remote");
+    const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
+    mem.delete("sf.deep.livingoffice");
+    for (const text of [
+      "Remote team (4)",
+      "Grouped by country and timezone",
+      "UTC+1",
+      "Rita Remote",
+      "Greta Remote",
+      "Fi Freelance",
+      "Ira EOR",
+      "Freelancer",
+      "EOR",
+    ])
+      expect(html, text).toContain(text);
+    expect(html).not.toContain("data-living-office");
+    const remote = s.people.find((p) => p.name === "Rita Remote")!;
+    expect(html).toContain(gearById(remote.gear.pc).name);
+  });
+
+  it("reflects the office m²/desk count and caps the drawn desks while listing everybody", () => {
     const { s, mad } = setup(268);
+    mad.desks = 12;
+    mad.m2 = 110;
     for (let i = 0; i < 24; i++) person(s, `Desk ${i}`, "backend", "ES", { office: mad.id, mode: "onsite" });
     const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
-    expect(html).toContain("Showing 19 of");
+    expect(html).toContain("110 m² · 12 desks");
+    expect(html).toContain("Showing 12 of");
     expect(html).toContain("Desk 23");
   });
 
@@ -146,13 +181,17 @@ describe("[#267] living offices UI", () => {
       "Escena de oficina en vivo",
       "Hora local",
       "Pausar animación",
-      "Equipo remoto",
-      "Agrupado por país y zona horaria",
       "Personas en esta oficina",
       "Oficina adquirida",
       "Híbrido · mesa compartida",
       "De baja",
+      "Ventajas en esta oficina",
+      "Contratista",
     ])
       expect(html, text).toContain(text);
+    mem.set("sf.deep.livingoffice", "remote");
+    const remote = renderToStaticMarkup(createElement(LivingOffices, { s: old }));
+    mem.delete("sf.deep.livingoffice");
+    for (const text of ["Equipo remoto", "Agrupado por país y zona horaria", "Autónomo", "EOR"]) expect(remote, text).toContain(text);
   });
 });

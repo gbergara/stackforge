@@ -7417,5 +7417,11 @@
  "Remote · on a course": "Remoto · en un curso",
  "At a conference": "En una conferencia",
  "Working notice": "Trabajando el preaviso",
- "Hybrid · shared desk": "Híbrido · mesa compartida"
+ "Hybrid · shared desk": "Híbrido · mesa compartida",
+ "Office scenes": "Escenas de oficina",
+ "Current equipment and presence for this office.": "Equipamiento actual y presencia en esta oficina.",
+ "Perks in this office": "Ventajas en esta oficina",
+ "No office perks yet.": "Todavía no hay ventajas de oficina.",
+ "Local time {{time}} · {{tz}} · {{period}}": "Hora local {{time}} · {{tz}} · {{period}}",
+ "{{m2}} m² · {{desks}} desks": "{{m2}} m² · {{desks}} mesas"
 }

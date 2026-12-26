@@ -11,8 +11,35 @@ import { dow } from "./core";
 import { onVacation } from "./vacation";
 import { SCHED_DAYS } from "./people";
 
-/** Desks drawn by each bundled scene; the roster below lists everyone even when an office has more staff. */
-export const SCENE_SEATS = { home: 1, cowork: 6, office: 19 } as const;
+/** Shape of a generated living-office scene: more m² expands the floor, and every desk is drawn. */
+export interface OfficeSceneShape {
+  gw: number;
+  gh: number;
+  cols: number;
+  rows: number;
+  desks: number;
+  m2: number;
+}
+export function officeSceneShape(o: Pick<Office, "kind" | "m2" | "desks">): OfficeSceneShape {
+  const desks = Math.max(1, Math.round(o.desks || 1)),
+    m2 = Math.max(20, Math.round(o.m2 || 80)),
+    cols = Math.max(1, Math.ceil(Math.sqrt(desks * (o.kind === "cowork" ? 1.25 : 1.45)))),
+    rows = Math.ceil(desks / cols),
+    deskW = 2.7,
+    deskH = 3,
+    needW = cols * deskW + 4,
+    needH = rows * deskH + 4,
+    // m² adds floor space around the desks so two same-sized teams in bigger offices get a visibly bigger scene.
+    extra = Math.max(1, Math.sqrt((m2 * 1.1) / (needW * needH)));
+  return {
+    gw: Math.max(12, Math.ceil(needW * extra)),
+    gh: Math.max(9, Math.ceil(needH * extra)),
+    cols,
+    rows,
+    desks,
+    m2,
+  };
+}
 
 /** UTC offset in whole hours from a city's longitude (solar-time approximation; ambience only). */
 export function cityOffset(cityId: string): number {

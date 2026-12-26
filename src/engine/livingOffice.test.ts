@@ -5,13 +5,13 @@ import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { dow } from "./core";
 import {
-  SCENE_SEATS,
   cityOffset,
   countryOffset,
   isRemotePerson,
   livingStatus,
   officeLocalTime,
   officeSummary,
+  officeSceneShape,
   offsetLocalTime,
   remoteGroups,
   scheduleWindow,
@@ -146,8 +146,22 @@ describe("[#267] living offices engine", () => {
     expect(groups[1].members.map((x) => x.p.id)).toEqual([germany.id]);
     expect(groups[0].offset).toBe(0);
     expect(groups[1].offset).toBe(1);
-    expect(SCENE_SEATS).toEqual({ home: 1, cowork: 6, office: 19 });
     expect(officeSummary(s, hq, 23).off.map((x) => x.p).length).toBeGreaterThan(0);
+  });
+
+  it("reflects each office's m² and desk count in its scene layout", () => {
+    const small = officeSceneShape({ kind: "office", m2: 80, desks: 8 });
+    const sameDesksBigger = officeSceneShape({ kind: "office", m2: 240, desks: 8 });
+    const moreDesks = officeSceneShape({ kind: "office", m2: 80, desks: 24 });
+    const cow = officeSceneShape({ kind: "cowork", m2: 180, desks: 16 });
+    expect(small.desks).toBe(8);
+    expect(small.cols * small.rows).toBeGreaterThanOrEqual(8);
+    expect(sameDesksBigger.gw * sameDesksBigger.gh).toBeGreaterThan(small.gw * small.gh);
+    expect(moreDesks.desks).toBe(24);
+    expect(moreDesks.cols * moreDesks.rows).toBeGreaterThanOrEqual(24);
+    expect(moreDesks.gw * moreDesks.gh).toBeGreaterThan(small.gw * small.gh);
+    expect(cow.desks).toBe(16);
+    expect(cow.m2).toBe(180);
   });
 
   it("handles hundreds of staff cheaply and treats everyone as home-based remote when there are no offices", () => {

@@ -2,13 +2,13 @@ import { tr } from "../i18n";
 // Isometric office view, ported from the prototype. It reads the live game every frame and draws
 // people at their desks with their real computer, screens and chair, the office perks, the sky and night.
 import { useEffect, useRef } from "react";
-import type { GameState, Person } from "../engine";
+import type { GameState, Office as OfficeRec, Person } from "../engine";
 import { fnv } from "../engine/rng";
 import { dow, WD } from "../engine";
 import { gearById } from "../engine/data/gear";
 import { eligible, titleOf, workday } from "../engine/people";
 import { onVacation } from "../engine/vacation";
-import { livingStatus, officeLocalTime, isRemotePerson } from "../engine/livingOffice";
+import { livingStatus, officeLocalTime, officeSceneShape, isRemotePerson } from "../engine/livingOffice";
 import { cityById, homeCityOf } from "../engine/data/offices";
 import { clockHour, game, inWorkHours, workWindow } from "./store";
 import { looks } from "./face";
@@ -433,10 +433,116 @@ export function Office({
         },
       },
     };
+    const makeOfficeLayout = (off: OfficeRec): Lay => {
+      const { gw, gh, cols, rows, desks, m2 } = officeSceneShape(off);
+      const positions: { x: number; y: number }[] = [];
+      const rowH = 3,
+        spanY = (rows - 1) * rowH,
+        y0 = Math.max(1.8, (gh - 2.2 - spanY) / 2);
+      let left = desks;
+      for (let r = 0; r < rows; r++) {
+        const n = Math.min(cols, left),
+          rowW = (n - 1) * 2.7 + 1.6,
+          x0 = Math.max(0.8, (gw - rowW) / 2),
+          y = y0 + r * rowH;
+        for (let c = 0; c < n; c++) positions.push({ x: x0 + c * 2.7, y });
+        left -= n;
+      }
+      const cowork = off.kind === "cowork",
+        floorColor = cowork ? "#6f8fa8" : "#b8895b",
+        winBands = gw > 26 ? 4 : gw > 16 ? 3 : 2,
+        wins: [number, number, number][] = [];
+      for (let i = 0; i < winBands; i++) {
+        const w = Math.min(3.4, Math.max(1.2, gw * 0.16)),
+          step = gw / winBands,
+          a = i * step + (step - w) / 2;
+        wins.push([a, a + w, 0]);
+      }
+      if (gh > 10) wins.push([gh * 0.28, Math.min(gh * 0.55, gh * 0.28 + 2.8), 1]);
+      return {
+        gw,
+        gh,
+        zones: [
+          {
+            x: 0,
+            y: 0,
+            w: gw,
+            d: gh,
+            c: floorColor,
+            n: `${m2} M² · ${desks} DESKS`,
+            plank: cowork ? undefined : 1,
+          },
+        ],
+        desks: positions,
+        door: [gw * 0.5, gh - 0.4],
+        wins,
+        wander: [
+          [gw * 0.5 - 1.6, gw * 0.5 + 1.6, gh - 1.3],
+          [gw * 0.35, gw * 0.65, 1.1],
+        ],
+        sign: cowork ? "COWORKING" : "COMPANY",
+        whiteboard: false,
+        wall() {
+          if (has("ac")) {
+            const ax = Math.max(0.8, Math.min(gw - 6, gw * 0.25));
+            poly([P(ax, 0, 62), P(ax + 1.6, 0, 62), P(ax + 1.6, 0, 74), P(ax, 0, 74)], "#f4f6f8", "#9aa3b5");
+          }
+          if (has("plants") && gh >= 10) {
+            poly([P(gw * 0.55, 0, 8), P(gw * 0.72, 0, 8), P(gw * 0.72, 0, 72), P(gw * 0.55, 0, 72)], "#3f8f5a");
+          }
+        },
+        props(D) {
+          const corner = 0.5;
+          if (has("library"))
+            D.push([
+              corner + corner,
+              () => {
+                box(corner, 0.18, 2.2, 0.36, 56, "#8a6b4e");
+                shelfBooks(corner + 0.05, 0.55, 2.1, 3, 8);
+              },
+            ]);
+          if (has("games"))
+            D.push([
+              gw - 2.4 + corner + 0.5,
+              () => {
+                box(gw - 2.4, corner, 1.8, 0.95, 12, S.perks.includes("foosball") ? "#2f7d55" : "#3a4fb0");
+              },
+            ]);
+          if (has("booths"))
+            D.push([
+              gw - 2 + gh - 2.4,
+              () => {
+                cx.globalAlpha = 0.55;
+                box(gw - 1.9, gh - 2.4, 1.15, 0.9, 40, "#9fd8e6");
+                cx.globalAlpha = 1;
+              },
+            ]);
+          if (has("coffee"))
+            D.push([
+              gw - 2.2 + gh - 1,
+              () => {
+                box(gw - 2.5, gh - 1.2, 1.5, 0.6, 26, "#8a6b4e");
+                const c = coffeeLvl();
+                if (c) {
+                  const big = c >= 2;
+                  box(gw - 2.2, gh - 1.1, big ? 0.85 : 0.6, 0.45, big ? 26 : 20, big ? "#c9ced8" : "#d0d4dc", 26);
+                  steam(gw - 1.85, gh - 0.85, big ? 52 : 46);
+                }
+              },
+            ]);
+          if (has("plants"))
+            [
+              [0.35, gh - 1.15],
+              [gw - 0.95, 0.45],
+              [gw - 0.95, gh - 1.2],
+            ].forEach(([x, y]) => D.push([x + y + 0.5, () => drawPlant(x, y)]));
+        },
+      };
+    };
+    const generated = new Map<string, Lay>();
     const seat = (d: { x: number; y: number }): V => [d.x + 0.8, d.y + 1.15];
     let people: Q[] = [];
-    const sync = (crew: Person[], layout: string) => {
-      const L = LAYOUTS[layout];
+    const sync = (crew: Person[], layout: string, L: Lay) => {
       people = crew.map((p, i) => {
         const d = L.desks[i % L.desks.length],
           st = seat(d),
@@ -465,22 +571,26 @@ export function Office({
         };
       });
     };
-    const crewAndLayout = (
-      s: GameState,
-    ): { crew: Person[]; layout: "home" | "cowork" | "office"; off?: ReturnType<typeof s.offices.find> } => {
+    const crewAndLayout = (s: GameState): { crew: Person[]; L: Lay; key: string; off?: OfficeRec } => {
       if (officeId !== undefined) {
         const off = s.offices.find((o) => o.id === officeId);
-        if (!off) return { crew: [], layout: "office" };
-        const layout = off.kind === "cowork" ? "cowork" : "office";
-        const max = LAYOUTS[layout].desks.length;
+        if (!off) return { crew: [], L: LAYOUTS.office, key: "office" };
+        const key = `office:${off.kind}:${Math.round(off.m2)}:${off.desks}`;
+        let L = generated.get(key);
+        if (!L) {
+          L = makeOfficeLayout(off);
+          generated.set(key, L);
+        }
         return {
-          crew: s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)).slice(0, max),
-          layout,
+          crew: s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)).slice(0, L.desks.length),
+          L,
+          key,
           off,
         };
       }
-      if (home) return { crew: s.people.filter((p) => p.founder), layout: "home" };
-      return { crew: s.people, layout: s.layout };
+      if (home) return { crew: s.people.filter((p) => p.founder), L: LAYOUTS.home, key: "home" };
+      const key = LAYOUTS[s.layout] ? s.layout : "office";
+      return { crew: s.people, L: LAYOUTS[key], key };
     };
     const teamColor = (p: Person) => S.teams.find((t) => t.members.includes(p.id))?.color;
     const STARS = Array.from({ length: 40 }, (_, i) => [fnv("s" + i) % 960, fnv("t" + i) % 120, (fnv("u" + i) % 3) / 2 + 0.5]);
@@ -747,10 +857,11 @@ export function Office({
     function draw() {
       frame++;
       S = game();
-      const { crew, layout, off } = crewAndLayout(S);
-      const L = LAYOUTS[layout] || LAYOUTS.office;
+      const { crew, L, key, off } = crewAndLayout(S);
+      const layout = key;
       LG = L;
-      if (people.length !== crew.length || people.some((q, i) => q.p.id !== crew[i]?.id) || people[0]?.lay !== layout) sync(crew, layout);
+      if (people.length !== crew.length || people.some((q, i) => q.p.id !== crew[i]?.id) || people[0]?.lay !== layout)
+        sync(crew, layout, L);
       else people.forEach((q, i) => (q.p = crew[i]));
       const city = officeId !== undefined ? off?.city : home ? homeCityOf(S) : undefined;
       local = living && city ? officeLocalTime(S, city, clockHour()) : null;
@@ -823,7 +934,7 @@ export function Office({
       const working = living ? (home ? (local ? local.working : true) : !!local?.working) : S.layout === "home" || inWorkHours(S);
       const D: [number, () => void][] = [];
       const here = (q: Q) => (living ? livingStatus(S, q.p, working).atDesk : !(q.p.sick > 0) && !onVacation(S, q.p) && working);
-      const npcs = layout === "cowork" && working ? NPC.slice(0, Math.max(0, Math.min(3, L.desks.length - crew.length))) : [];
+      const npcs = !living && layout === "cowork" && working ? NPC.slice(0, Math.max(0, Math.min(3, L.desks.length - crew.length))) : [];
       L.desks.forEach((d, i) =>
         D.push([
           d.x + d.y + 1.2,
