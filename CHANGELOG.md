@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.114.5](https://github.com/gbergara/stackforge/compare/v0.114.4...v0.114.5) (2026-12-26)
+
+### 🐛 Fixes
+
+* **ui:** order queued saves per game and cancel stale autosaves on load (fixes [#322](https://github.com/gbergara/stackforge/issues/322)) ([3c6bb62](https://github.com/gbergara/stackforge/commit/3c6bb62353b3d146603ffadb0a2a849fa58485d1))
+
 ## [0.114.4](https://github.com/gbergara/stackforge/compare/v0.114.3...v0.114.4) (2026-12-26)
 
 ### 🐛 Fixes
