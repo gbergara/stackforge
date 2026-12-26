@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.107.0](https://github.com/gbergara/stackforge/compare/v0.106.0...v0.107.0) (2026-12-26)
+
+### ✨ Features
+
+* **offices:** show sublet desks and tenant in living offices ([b880b11](https://github.com/gbergara/stackforge/commit/b880b112b3e91a4ae6efaef33ff2549967adeebc)), closes [#295](https://github.com/gbergara/stackforge/issues/295)
+
+### 🐛 Fixes
+
+* **plan:** keep deal-backed steps in sync with the live market ([cef1b68](https://github.com/gbergara/stackforge/commit/cef1b6886d8e1dce6c828040957b45ffc58e7417)), closes [#294](https://github.com/gbergara/stackforge/issues/294)
+
 ## [0.106.0](https://github.com/gbergara/stackforge/compare/v0.105.0...v0.106.0) (2026-12-26)
 
 ### ✨ Features
