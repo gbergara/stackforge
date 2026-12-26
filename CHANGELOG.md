@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.120.0](https://github.com/gbergara/stackforge/compare/v0.119.2...v0.120.0) (2026-12-26)
+
+### ✨ Features
+
+* **team:** disable Team tabs that need a company and keep their reason (fixes [#147](https://github.com/gbergara/stackforge/issues/147)) ([590616d](https://github.com/gbergara/stackforge/commit/590616d196296e4660c42ad105b1a3c97b6e6b7a))
+
+### 🐛 Fixes
+
+* **org:** make director avatars open their person card (fixes [#333](https://github.com/gbergara/stackforge/issues/333)) ([0a13f4f](https://github.com/gbergara/stackforge/commit/0a13f4fd71c905da5d17286383891c81490de059))
+
 ## [0.119.2](https://github.com/gbergara/stackforge/compare/v0.119.1...v0.119.2) (2026-12-26)
 
 ### 🐛 Fixes
