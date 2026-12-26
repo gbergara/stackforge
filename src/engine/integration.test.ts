@@ -5243,6 +5243,83 @@ describe("quarter plans are fixed", () => {
     s.jobs = [];
     expect(E.stepDone(s, o.steps![0])).toBe(true);
   });
+
+  it("refreshes or drops deal-backed steps when the market changes (#294)", async () => {
+    const E = await import("./exec");
+    const s = newGame98(411);
+    company(s, 500_000);
+    const { seedWorld } = await import("./ranking");
+    if (!s.world) seedWorld(s);
+    const deal = (id: string, name: string, price: number) =>
+      ({
+        id,
+        name,
+        price,
+        rev: price / 2,
+        cc: "ES",
+        city: "mad",
+        what: "a small software firm",
+        margin: 0.1,
+        lo: 0.05,
+        hi: 0.15,
+        g: 0.1,
+        heads: 5,
+        products: 1,
+        expires: s.day + 30,
+        founded: s.day - 1000,
+      }) as never;
+    s.world!.deals = [deal("d1", "Dundock", 20_000)];
+    const rev = {
+      id: "o1",
+      who: "",
+      seat: "CEO",
+      title: "Grow revenue",
+      why: "",
+      kind: "rev",
+      base: 0,
+      target: 1,
+      dir: 1,
+    } as never as import("./exec").Okr;
+    s.exec = { q: "x", day: s.day, props: [rev], picked: ["o1"], held: true, hist: [] } as never;
+    rev.steps = E.planFor(s, rev);
+    expect(rev.steps.find((x) => x.key === "nav:deals")?.l).toContain("Dundock");
+    // a different affordable deal replaces it in the same step
+    s.world!.deals = [deal("d2", "Yarloop", 30_000)];
+    E.refreshPlans(s);
+    const moved = rev.steps.filter((x) => x.key === "nav:deals");
+    expect(moved).toHaveLength(1);
+    expect(moved[0].l).toContain("Yarloop");
+    expect(moved[0].l).not.toContain("Dundock");
+    // when nothing is affordable any more, the stale suggestion is dropped
+    s.world!.deals = [];
+    E.refreshPlans(s);
+    expect(rev.steps.some((x) => x.key === "nav:deals")).toBe(false);
+    expect(rev.steps.some((x) => x.l.includes("Yarloop") || x.l.includes("Dundock"))).toBe(false);
+    // an acquire goal whose target expired loses its due-diligence and buy steps
+    s.world!.deals = [deal("d3", "Pimsoft", 25_000)];
+    const acq = {
+      id: "o2",
+      who: "",
+      seat: "CEO",
+      title: "Acquire Pimsoft",
+      why: "",
+      kind: "acquire",
+      base: 0,
+      target: 1,
+      dir: 1,
+      act: { t: "dueDiligence", id: "d3" },
+    } as never as import("./exec").Okr;
+    (s.exec as unknown as { props: unknown[]; picked: string[] }).props.push(acq);
+    (s.exec as unknown as { props: unknown[]; picked: string[] }).picked.push("o2");
+    acq.steps = E.planFor(s, acq);
+    expect(acq.steps.some((x) => x.key === "dd:d3")).toBe(true);
+    expect(acq.steps.some((x) => x.key === "buy:Pimsoft")).toBe(true);
+    s.world!.deals = [];
+    E.refreshPlans(s);
+    expect(acq.steps.some((x) => x.key.startsWith("dd:") || x.key.startsWith("buy:"))).toBe(false);
+    expect(acq.steps.find((x) => x.key === "nav:deals")?.l).toBe("Compare the companies for sale");
+    expect(acq.steps.some((x) => x.l.includes("Pimsoft"))).toBe(false);
+  });
 });
 
 describe("job posts remember what asked for them", () => {
@@ -5436,6 +5513,8 @@ describe("invariants: plans, hiring and team assignment over 2 years", () => {
     let lastQ = "",
       lastSteps = new Map<string, number>(),
       maxJobs = 0;
+    const stableSteps = (o: import("./exec").Okr) =>
+      (o.steps ?? []).filter((x) => x.key !== "nav:deals" && !x.key.startsWith("dd:") && !x.key.startsWith("buy:")).length; // [#294] deal-backed steps follow the live market
     for (let d = 0; d < 730; d++) {
       step(s);
       const e = s.exec;
@@ -5443,10 +5522,10 @@ describe("invariants: plans, hiring and team assignment over 2 years", () => {
       if (e?.held) {
         if (e.q !== lastQ) {
           lastQ = e.q;
-          lastSteps = new Map(e.props.map((o) => [o.id, o.steps?.length ?? 0]));
+          lastSteps = new Map(e.props.map((o) => [o.id, stableSteps(o)]));
         } else
           for (const o of e.props)
-            if (o.end == null && lastSteps.has(o.id)) expect(o.steps?.length ?? 0, `${e.q} ${o.title}`).toBe(lastSteps.get(o.id));
+            if (o.end == null && lastSteps.has(o.id)) expect(stableSteps(o), `${e.q} ${o.title}`).toBe(lastSteps.get(o.id));
       }
       maxJobs = Math.max(maxJobs, s.jobs.length);
       if (d % 30 === 0)

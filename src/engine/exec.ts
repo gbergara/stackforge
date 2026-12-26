@@ -1386,17 +1386,37 @@ function leadersWork(s: GameState, okrs: Okr[], only?: Person): { done: string[]
   return { done, failed, by };
 }
 const ceoWork = (s: GameState, okrs: Okr[]) => leadersWork(s, okrs);
+const dealStep = (key: string) => key === "nav:deals" || key.startsWith("dd:") || key.startsWith("buy:");
+/** Deal targets expire every month: keep their steps on today's market instead of naming a company that is gone. */
+function refreshDealSteps(o: Okr, fresh: Step[]) {
+  if (!o.steps?.some((st) => !st.done && dealStep(st.key))) return;
+  const byKey = new Map(fresh.map((st) => [st.key, st]));
+  o.steps = o.steps.flatMap((st) => {
+    if (st.done || !dealStep(st.key)) return [st];
+    const now = byKey.get(st.key);
+    if (!now) return [];
+    st.l = now.l;
+    st.why = now.why;
+    if (now.go) st.go = now.go;
+    else delete st.go;
+    if (now.act) st.act = now.act;
+    else delete st.act;
+    return [st];
+  });
+}
 /** [M117] Plans adjust as the quarter goes: new steps the numbers now call for are added (finished ones stay ticked). */
 export function refreshPlans(s: GameState) {
   const e = s.exec;
   if (!e) return;
   for (const o of e.props) {
     if (o.end != null) continue;
+    const hadSteps = !!o.steps?.length;
     if (o.steps) o.steps = o.steps.filter((x) => x.done || x.key !== "enter"); // pre-M118 key without the category
-    const fresh = planFor(s, o),
-      have = new Set((o.steps ?? []).map((x) => x.key));
+    const fresh = planFor(s, o);
+    refreshDealSteps(o, fresh);
+    const have = new Set((o.steps ?? []).map((x) => x.key));
     // [M118] a plan is fixed for its quarter: new ideas are only counted, and join it when you press Re-plan
-    if (!o.steps?.length) {
+    if (!o.steps?.length && !hadSteps) {
       o.steps = fresh;
       o.extra = 0;
     } else o.extra = fresh.filter((st) => !have.has(st.key)).length;
