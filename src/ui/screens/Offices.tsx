@@ -40,6 +40,7 @@ import { Flag } from "../face";
 import { dispatch } from "../store";
 import { OsmMap } from "../OsmMap";
 import { placeAddress } from "../../engine/data/osm";
+import { LivingOffices } from "../LivingOffices";
 
 const flagOf = (city: string) => <Flag cc={cityById(city).cc} />;
 
@@ -500,7 +501,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
 
 const MODE_ORD: Record<string, number> = { onsite: 0, hybrid: 1, remote: 2 };
 export function Offices({ s }: { s: GameState }) {
-  const [tab, setTab] = useDeepTab<"mine" | "market" | "prices">("offices", s.offices.length ? "mine" : "market");
+  const [tab, setTab] = useDeepTab<"mine" | "living" | "market" | "prices">("offices", s.offices.length ? "mine" : "market");
   const [view, setView] = useState<"list" | "cards">(() => (s.offices.length > 1 ? "cards" : "list"));
   const [pl, setPl] = useState<Place>({}),
     [kind, setKind] = useState<"all" | "office" | "cowork">("all"),
@@ -532,6 +533,7 @@ export function Offices({ s }: { s: GameState }) {
       <Tabs
         tabs={[
           ["mine", tr("Your offices ({{length}})", { length: s.offices.length })],
+          ["living", tr("Living offices")],
           ["market", tr("Listings ({{length}})", { length: s.officeMarket.length })],
           ["prices", tr("Cities & prices")],
         ]}
@@ -600,6 +602,7 @@ export function Offices({ s }: { s: GameState }) {
           </div>
         ))}
       {tab === "mine" && <PropArchive s={s} kinds={["office", "cowork"]} />}
+      {tab === "living" && <LivingOffices s={s} />}
       {tab === "market" && (
         <>
           <div className="row" style={{ gap: 10 }}>

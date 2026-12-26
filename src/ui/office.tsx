@@ -8,16 +8,12 @@ import { dow, WD } from "../engine";
 import { gearById } from "../engine/data/gear";
 import { eligible, titleOf, workday } from "../engine/people";
 import { onVacation } from "../engine/vacation";
+import { livingStatus, officeLocalTime, isRemotePerson } from "../engine/livingOffice";
+import { cityById, homeCityOf } from "../engine/data/offices";
 import { clockHour, game, inWorkHours, workWindow } from "./store";
+import { looks } from "./face";
 
 type V = [number, number];
-const SKIN = ["#ffdcb8", "#f3c48c", "#e0ac69", "#c68642", "#8d5524", "#5e3b22"],
-  HAIRC = ["#2b1b12", "#5a3825", "#9c5a2c", "#d9a441", "#141414", "#a9a9b3", "#b83a2b"];
-const SHIRTS = ["#3b6ea5", "#6b4fa0", "#2f8f6b", "#a55b3b", "#4a5568", "#b0892f"];
-const looks = (n: string) => {
-  const h = fnv(n);
-  return { skin: SKIN[h % 6], hair: HAIRC[(h >>> 3) % 7], style: (h >>> 6) % 6, shirt: SHIRTS[(h >>> 13) % 6] };
-};
 const EMOTE: Record<string, string> = {
   Flow: "⚡",
   Stuck: "?",
@@ -75,9 +71,26 @@ interface Q {
   front?: boolean;
 }
 
-export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
+export function Office({
+  onPerson,
+  officeId,
+  home = false,
+  paused = false,
+  label,
+}: {
+  onPerson?: (id: string) => void;
+  /** [#267] draw one office's crew when provided; labels and local sky follow that city */
+  officeId?: string;
+  /** [#267] draw the home office (founder only) when there are no offices */
+  home?: boolean;
+  /** [#267] pause animation (reduced motion or explicit control) */
+  paused?: boolean;
+  /** accessible label for the scene, e.g. with office name and local time */
+  label?: string;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
+    const living = officeId !== undefined || home;
     const cv = ref.current!,
       cx = cv.getContext("2d")!;
     const DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -91,7 +104,8 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       frame = 0,
       hover: Q | null = null,
       raf = 0;
-    let S = game();
+    let S = game(),
+      local: ReturnType<typeof officeLocalTime> | null = null;
     const P = (x: number, y: number, z = 0): V => [((x - y) * TW) / 2 + (LG.gh * TW) / 2, ((x + y) * TH) / 2 + WH - z];
     const shade = (hex: string, f: number) => {
       const n = parseInt(hex.slice(1), 16);
@@ -421,26 +435,52 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
     };
     const seat = (d: { x: number; y: number }): V => [d.x + 0.8, d.y + 1.15];
     let people: Q[] = [];
-    const sync = () => {
-      const L = LAYOUTS[S.layout];
-      people = S.people.map((p, i) => {
+    const sync = (crew: Person[], layout: string) => {
+      const L = LAYOUTS[layout];
+      people = crew.map((p, i) => {
         const d = L.desks[i % L.desks.length],
           st = seat(d),
           old = people.find((q) => q.p.id === p.id);
         if (old) {
           old.p = p;
           old.d = d;
-          if (old.lay !== S.layout) {
+          if (old.lay !== layout) {
             old.x = st[0];
             old.y = st[1];
-            old.lay = S.layout;
+            old.lay = layout;
           }
           old.tx = st[0];
           old.ty = st[1];
           return old;
         }
-        return { p, d, lay: S.layout, x: L.door[0], y: L.door[1], tx: st[0], ty: st[1], t: Math.floor(Math.random() * 400) };
+        return {
+          p,
+          d,
+          lay: layout,
+          x: living ? st[0] : L.door[0],
+          y: living ? st[1] : L.door[1],
+          tx: st[0],
+          ty: st[1],
+          t: Math.floor(Math.random() * 400),
+        };
       });
+    };
+    const crewAndLayout = (
+      s: GameState,
+    ): { crew: Person[]; layout: "home" | "cowork" | "office"; off?: ReturnType<typeof s.offices.find> } => {
+      if (officeId !== undefined) {
+        const off = s.offices.find((o) => o.id === officeId);
+        if (!off) return { crew: [], layout: "office" };
+        const layout = off.kind === "cowork" ? "cowork" : "office";
+        const max = LAYOUTS[layout].desks.length;
+        return {
+          crew: s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)).slice(0, max),
+          layout,
+          off,
+        };
+      }
+      if (home) return { crew: s.people.filter((p) => p.founder), layout: "home" };
+      return { crew: s.people, layout: s.layout };
     };
     const teamColor = (p: Person) => S.teams.find((t) => t.members.includes(p.id))?.color;
     const STARS = Array.from({ length: 40 }, (_, i) => [fnv("s" + i) % 960, fnv("t" + i) % 120, (fnv("u" + i) % 3) / 2 + 0.5]);
@@ -479,10 +519,35 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       cx.fill();
       cx.fillStyle = L.hair;
       if (front) {
-        if (L.style !== 4) {
+        if (L.beard) {
           cx.beginPath();
-          cx.arc(sx, hy - 1, 9.4, Math.PI * 1.02, Math.PI * 1.98);
+          cx.moveTo(sx - 8.5, hy + 2.5);
+          cx.quadraticCurveTo(sx - 6, hy + 11, sx, hy + 11);
+          cx.quadraticCurveTo(sx + 6, hy + 11, sx + 8.5, hy + 2.5);
+          cx.quadraticCurveTo(sx + 5, hy + 7.5, sx, hy + 7.5);
+          cx.quadraticCurveTo(sx - 5, hy + 7.5, sx - 8.5, hy + 2.5);
+          cx.closePath();
           cx.fill();
+        }
+        if (L.style !== 4) {
+          if (L.style === 3) {
+            (
+              [
+                [-6, -5],
+                [-2, -8],
+                [3, -8],
+                [7, -4],
+              ] as const
+            ).forEach(([dx, dy]) => {
+              cx.beginPath();
+              cx.arc(sx + dx, hy + dy, 3.5, 0, 7);
+              cx.fill();
+            });
+          } else {
+            cx.beginPath();
+            cx.arc(sx, hy - 1, 9.4, Math.PI * 1.02, Math.PI * 1.98);
+            cx.fill();
+          }
           if (L.style === 1) {
             rrect(sx - 10, hy - 3, 4, 11, 2);
             cx.fill();
@@ -493,6 +558,17 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
             cx.beginPath();
             cx.arc(sx, hy - 11, 3.5, 0, 7);
             cx.fill();
+          }
+          if (L.style === 5) {
+            for (let k = 0; k < 5; k++) {
+              const dx = -7 + k * 3.5;
+              cx.beginPath();
+              cx.moveTo(sx + dx, hy - 5);
+              cx.lineTo(sx + dx + 1.8, hy - 11 - (k % 2));
+              cx.lineTo(sx + dx + 3.2, hy - 5);
+              cx.closePath();
+              cx.fill();
+            }
           }
         }
         cx.fillStyle = "#1b1b24";
@@ -510,6 +586,15 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
           cx.lineTo(sx + 2, hy + 4.5);
         } else cx.arc(sx, hy + 6.5, 2.6, 1.2 * Math.PI, 1.8 * Math.PI);
         cx.stroke();
+        if (L.glasses) {
+          cx.beginPath();
+          cx.lineWidth = 1;
+          cx.arc(sx - 3.2, hy + 0.5, 3.1, 0, 7);
+          cx.arc(sx + 3.2, hy + 0.5, 3.1, 0, 7);
+          cx.moveTo(sx - 0.1, hy + 0.5);
+          cx.lineTo(sx + 0.1, hy + 0.5);
+          cx.stroke();
+        }
       } else if (L.style !== 4) {
         cx.beginPath();
         cx.arc(sx, hy - 0.5, 9.3, 0, 7);
@@ -626,7 +711,7 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       cx.ellipse(kx, ky, 8, 2.6, 0, 0, 7);
       cx.fill();
     }
-    const hour = () => clockHour();
+    const hour = () => (local ? local.hour : clockHour());
     const skyCols = () => {
       const h = hour();
       return h < 6 || h >= 21
@@ -662,10 +747,13 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
     function draw() {
       frame++;
       S = game();
-      const L = LAYOUTS[S.layout] || LAYOUTS.office;
+      const { crew, layout, off } = crewAndLayout(S);
+      const L = LAYOUTS[layout] || LAYOUTS.office;
       LG = L;
-      if (people.length !== S.people.length || people.some((q, i) => q.p.id !== S.people[i]?.id) || people[0]?.lay !== S.layout) sync();
-      else people.forEach((q, i) => (q.p = S.people[i]));
+      if (people.length !== crew.length || people.some((q, i) => q.p.id !== crew[i]?.id) || people[0]?.lay !== layout) sync(crew, layout);
+      else people.forEach((q, i) => (q.p = crew[i]));
+      const city = officeId !== undefined ? off?.city : home ? homeCityOf(S) : undefined;
+      local = living && city ? officeLocalTime(S, city, clockHour()) : null;
       cx.setTransform(DPR, 0, 0, DPR, 0, 0);
       const day = document.documentElement.dataset.theme === "light"; // [M136] day mode: a pale backdrop, no stars
       const g = cx.createLinearGradient(0, 0, 0, 540);
@@ -697,7 +785,8 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
         cx.transform(1, 0.5, 0, 1, 0, 0);
         cx.fillStyle = "#8c7b66";
         cx.font = "700 15px Chakra Petch, sans-serif";
-        cx.fillText(L.sign === "COMPANY" ? (S.company?.name ?? "").toUpperCase() : L.sign, 0, 0);
+        const signRaw = L.sign === "COMPANY" ? (living && off ? cityById(off.city).l : (S.company?.name ?? "")) : L.sign;
+        cx.fillText((signRaw.length > 22 ? `${signRaw.slice(0, 21)}…` : signRaw).toUpperCase(), 0, 0);
         cx.restore();
       }
       L.wall?.();
@@ -731,32 +820,33 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
         }
       });
       L.deco?.();
-      const working = S.layout === "home" || inWorkHours(S);
+      const working = living ? (home ? (local ? local.working : true) : !!local?.working) : S.layout === "home" || inWorkHours(S);
       const D: [number, () => void][] = [];
-      const here = (q: Q) => !(q.p.sick > 0) && !onVacation(S, q.p) && working;
-      const npcs = S.layout === "cowork" && working ? NPC.slice(0, Math.max(0, Math.min(3, L.desks.length - S.people.length))) : [];
+      const here = (q: Q) => (living ? livingStatus(S, q.p, working).atDesk : !(q.p.sick > 0) && !onVacation(S, q.p) && working);
+      const npcs = layout === "cowork" && working ? NPC.slice(0, Math.max(0, Math.min(3, L.desks.length - crew.length))) : [];
       L.desks.forEach((d, i) =>
         D.push([
           d.x + d.y + 1.2,
           () => {
             const q = people.find((x) => here(x) && x.d === d && Math.hypot(x.x - seat(d)[0], x.y - seat(d)[1]) < 0.3);
-            const ni = i - S.people.length;
+            const ni = i - crew.length;
             drawDesk(d, i, q ? { q, mood: moodOf(S, q.p) } : ni >= 0 && ni < npcs.length ? { npc: true, mood: "" } : null);
           },
         ]),
       );
       L.props(D);
       npcs.forEach((nm, i) => {
-        const d = L.desks[S.people.length + i];
+        const d = L.desks[crew.length + i];
         if (!d) return;
         const st = seat(d);
         D.push([
           st[0] + st[1],
           () => {
             const [sx, sy] = P(st[0], st[1]);
+            const proto = crew[0] ?? S.people[0];
             drawPerson(
               {
-                p: { ...S.people[0], name: nm, founder: false, morale: 72, gear: S.people[0].gear },
+                p: { ...proto, name: nm, founder: false, morale: 72, gear: proto.gear },
                 d,
                 lay: "",
                 x: 0,
@@ -781,10 +871,10 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
           q.y = seat(q.d)[1];
           continue;
         }
-        if (S.layout === "home" && !inWorkHours(S)) {
+        if (layout === "home" && !working) {
           q.tx = 3.4;
           q.ty = 3.6;
-        } else if (S.layout === "home" && q.tx === 3.4) {
+        } else if (layout === "home" && q.tx === 3.4) {
           q.tx = seat(q.d)[0];
           q.ty = seat(q.d)[1];
         }
@@ -839,13 +929,15 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
         cx.fillStyle = "rgba(230,233,242,.85)";
         cx.font = "600 14px IBM Plex Sans, sans-serif";
         cx.textAlign = "center";
-        const [a] = workWindow(S.sched.hours);
+        const [a] = local?.hours ?? workWindow(S.sched.hours);
+        const isWorkday = local ? local.workday : workday(S);
+        const wd = local ? local.weekday : dow(S);
         cx.fillText(
-          workday(S)
+          isWorkday
             ? hour() < a
-              ? `Nobody in yet. Work starts at ${a}:00.`
-              : "Everyone has gone home."
-            : `${WD[dow(S)]}: the office is closed.`,
+              ? tr("Nobody in yet · work starts at {{h}}:00", { h: a })
+              : tr("Everyone has gone home.")
+            : tr("{{day}}: the office is closed.", { day: WD[wd] }),
           480,
           520,
         );
@@ -867,7 +959,6 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
         cx.fillText(label, q.hx!, q.hy! - 31);
         cx.textAlign = "left";
       }
-      raf = requestAnimationFrame(loop);
     }
     const mm = (e: MouseEvent) => {
       const r = cv.getBoundingClientRect(),
@@ -888,8 +979,8 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
         draw();
       } catch (e) {
         cv.dataset.err = String((e as Error).stack ?? e);
-        raf = requestAnimationFrame(loop);
       }
+      if (!paused) raf = requestAnimationFrame(loop);
     };
     loop();
     return () => {
@@ -898,14 +989,17 @@ export function Office({ onPerson }: { onPerson?: (id: string) => void }) {
       cv.removeEventListener("mouseleave", ml);
       cv.removeEventListener("click", cl);
     };
-  }, [onPerson]);
+  }, [onPerson, officeId, home, paused]);
   return (
     <div className="office">
       <canvas
         ref={ref}
-        aria-label={tr(
-          "Isometric view of your workplace: people at their desks with their equipment. Screens glow green in flow, amber when stuck, red when burning out. Hover a person to see who it is.",
-        )}
+        aria-label={
+          label ??
+          tr(
+            "Isometric view of your workplace: people at their desks with their equipment. Screens glow green in flow, amber when stuck, red when burning out. Hover a person to see who it is.",
+          )
+        }
       />
       <div className="legend2">
         <span>

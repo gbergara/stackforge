@@ -1,0 +1,158 @@
+// [#267] Living offices UI: office switcher, scene, roster and remote team in English and Spanish.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it } from "vitest";
+import { act, deserialize, newGame, serialize, type GameState, type Office, type Person, type Sk } from "../engine";
+import { registerNow } from "../engine/incorporation";
+import { makePerson } from "../engine/hiring";
+import { setLang } from "../i18n";
+import { LivingOffices } from "./LivingOffices";
+import { Office as OfficeScene } from "./office";
+import { Offices } from "./screens/Offices";
+
+const mem = new Map<string, string>();
+const store = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, String(v)),
+  removeItem: (k: string) => void mem.delete(k),
+  clear: () => mem.clear(),
+  key: (i: number) => [...mem.keys()][i] ?? null,
+  get length() {
+    return mem.size;
+  },
+} as Storage;
+Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+Object.defineProperty(globalThis, "sessionStorage", { value: store, configurable: true });
+Object.defineProperty(globalThis, "location", { value: { hash: "" }, configurable: true });
+
+const SK: Sk = [60, 60, 60, 60];
+function office(id: string, city: string, kind: "office" | "cowork" = "office", extra: Partial<Office> = {}): Office {
+  return {
+    id,
+    city,
+    kind,
+    name: `Office ${id}`,
+    m2: 120,
+    desks: 30,
+    cond: 80,
+    own: false,
+    rent: 2000,
+    value: 0,
+    deposit: 0,
+    since: 0,
+    loan: null,
+    ...extra,
+  };
+}
+function person(s: GameState, name: string, role: string, cc: string, extra: Partial<Person> = {}): Person {
+  const p = makePerson(s, { name, cc, sk: SK, techs: ["PHP"], trait: "Calm" }, role as never, 3000);
+  p.hired = s.day - 90;
+  Object.assign(p, extra);
+  s.people.push(p);
+  return p;
+}
+function setup(seed = 267) {
+  const s = newGame(seed, "mad", "LivingCo", 2012);
+  s.savings += 2000;
+  registerNow(s, "LivingCo", "llc");
+  s.cash = 200_000;
+  act(s, { t: "bank" });
+  s.sched = { ...s.sched, days: "all", hours: 8 };
+  s.acc = 10 / 24;
+  const mad = office("of-mad", "mad");
+  const ber = office("of-ber", "ber", "office", { leaseTo: s.day + 200 });
+  const cow = office("of-bcn", "bcn", "cowork");
+  s.offices = [mad, ber, cow];
+  s.hq = mad.id;
+  const founder = s.people[0];
+  founder.office = mad.id;
+  person(s, "Ana Onsite", "backend", "ES", { office: mad.id, mode: "onsite" });
+  const hy = person(s, "Hugo Hybrid", "frontend", "ES", { office: mad.id, mode: "hybrid" });
+  const sick = person(s, "Sam Sick", "qa", "ES", { office: mad.id, sick: 2 });
+  person(s, "Rita Remote", "sales", "ES", { office: mad.id, mode: "remote" });
+  person(s, "Greta Remote", "backend", "DE", { office: ber.id, mode: "remote" });
+  person(s, "Bruno Berlin", "backend", "DE", { office: ber.id, mode: "onsite" });
+  return { s, mad, ber, cow, hy, sick };
+}
+afterEach(() => setLang("en"));
+
+describe("[#267] living offices UI", () => {
+  it("renders office switcher, scene, roster and remote strip with real statuses", () => {
+    const { s, mad } = setup();
+    const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
+    for (const text of [
+      'data-living-office="of-mad"',
+      "Living office scene",
+      "Madrid",
+      "HQ",
+      "Local time",
+      "Pause animation",
+      "at desks",
+      "Ana Onsite",
+      "Hugo Hybrid",
+      "Hybrid · shared desk",
+      "Sam Sick",
+      "Sick",
+      "Rita Remote",
+      "Greta Remote",
+      "Remote team (2)",
+      "Grouped by country and timezone",
+      "UTC+1",
+      "Office of-ber",
+      "Acquired office",
+      "Coworking",
+      "Open",
+    ])
+      expect(html, text).toContain(text);
+    expect(html).toContain(`aria-pressed="true"`);
+    expect(html).toContain("Rita Remote");
+    // remote people are not in the desk roster
+    const rosterStart = html.indexOf('class="card stack living-roster-card"');
+    const remoteStart = html.indexOf('class="card stack living-remote"');
+    const roster = html.slice(rosterStart, remoteStart);
+    expect(roster).toContain("Ana Onsite");
+    expect(roster).not.toContain("Rita Remote");
+    expect(roster).not.toContain("Greta Remote");
+    // selecting another office is reflected via deep link/default selection (SSR fallback picks HQ)
+    expect(mad.id).toBe(s.hq);
+  });
+
+  it("caps the drawn desks and says so while listing everybody", () => {
+    const { s, mad } = setup(268);
+    for (let i = 0; i < 24; i++) person(s, `Desk ${i}`, "backend", "ES", { office: mad.id, mode: "onsite" });
+    const html = renderToStaticMarkup(createElement(LivingOffices, { s }));
+    expect(html).toContain("Showing 19 of");
+    expect(html).toContain("Desk 23");
+  });
+
+  it("renders the Living offices tab from Company → Offices and the scene canvas label", () => {
+    const { s } = setup(269);
+    mem.set("sf.deep.offices", "living");
+    const html = renderToStaticMarkup(createElement(Offices, { s } as never));
+    mem.delete("sf.deep.offices");
+    expect(html).toContain('aria-selected="true">Living offices<');
+    expect(html).toContain("data-living-office");
+    const scene = renderToStaticMarkup(createElement(OfficeScene, { officeId: s.hq, paused: true, label: "Living scene test" }));
+    expect(scene).toContain('aria-label="Living scene test"');
+    expect(scene).toContain("<canvas");
+  });
+
+  it("is translated into Spanish and keeps old saves working", () => {
+    const { s } = setup(270);
+    const old = deserialize(serialize(JSON.parse(JSON.stringify(s))));
+    setLang("es");
+    const html = renderToStaticMarkup(createElement(LivingOffices, { s: old }));
+    for (const text of [
+      "Escena de oficina en vivo",
+      "Hora local",
+      "Pausar animación",
+      "Equipo remoto",
+      "Agrupado por país y zona horaria",
+      "Personas en esta oficina",
+      "Oficina adquirida",
+      "Híbrido · mesa compartida",
+      "De baja",
+    ])
+      expect(html, text).toContain(text);
+  });
+});

@@ -1152,6 +1152,20 @@ export const DOCS: Doc[] = [
     links: [],
   },
   {
+    id: "living_offices",
+    grp: "Company",
+    name: "Living offices",
+    drives: "Company → Offices → Living offices: per-office animated scenes, local time, roster and remote team",
+    f: "[#267] each owned/coworking/acquired office and the home office gets an animated isometric scene with the real crew assigned there (on-site and hybrid; remote staff are separated into a remote strip grouped by country/timezone). Presence reuses existing engine rules: sick, holiday, armed service, training course/conference away, notice, work mode and the schedule. Local clock is approximated from city longitude as UTC offset = round(lon / 15 h) (no DST or political timezone database; ambience only), giving each office its own sky, daylight/night darkness and local working hours. Characters reuse the shared avatar look hash (skin, hair style including curly/bun/spiky/bald, glasses, beard and team shirt); gear, chair, desk and office perks come from the same records as the HQ office view. Scenes draw up to the bundled layout desks (home 1, coworking 6, office 19) and the accessible roster lists everyone; animation can be paused, defaults to paused under prefers-reduced-motion, and all people are buttons that open their card. No new save fields; old saves derive everything from existing offices and people.",
+    ref: "City coordinates from GeoNames/lutangar cities.json (CC BY 4.0) as bundled for #270; existing game rules for work mode, schedule, vacation, sickness, service, training and notice; shared Face/looks avatar generator; WCAG 2.2 AA (pause, keyboard-accessible list alternative).",
+    p: [
+      ["local UTC offset", "round(longitude / 15 h)"],
+      ["scene desks", "home 1 · coworking 6 · office 19"],
+      ["Sky phases", "night < 06 / >= 21 · dawn 06–08 · day 08–17 · dusk 17–21"],
+    ],
+    links: [["GeoNames cities.json (CC BY 4.0)", "https://github.com/lutangar/cities.json"]],
+  },
+  {
     id: "combobox",
     grp: "Team",
     name: "Searchable grouped dropdowns (teams, people, roles)",
