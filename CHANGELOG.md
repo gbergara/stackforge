@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.105.0](https://github.com/gbergara/stackforge/compare/v0.104.0...v0.105.0) (2026-12-26)
+
+### ✨ Features
+
+* **offices:** refine living offices with remote tab, equipment, perks and true floor sizes ([9a02d9b](https://github.com/gbergara/stackforge/commit/9a02d9bfbb11435480105fea96172a15357e016d)), closes [#293](https://github.com/gbergara/stackforge/issues/293)
+
 ## [0.104.0](https://github.com/gbergara/stackforge/compare/v0.103.0...v0.104.0) (2026-12-26)
 
 ### ✨ Features
