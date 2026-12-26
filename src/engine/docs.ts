@@ -228,7 +228,7 @@ export const DOCS: Doc[] = [
     p: [
       [
         "stars",
-        "3 / org\n[#248] year-round company pulse: rolling 45-day (UI 30/90-day) hub of hires, promotions, work anniversaries, launches/betas, funding rounds, acquisitions, quarterly medals, on-time client wins and company events; monthly pulse mail on the 1st when there is something to celebrate; existing quarterly all-hands, goals, exec notes and morale rules stay unchanged",
+        "3 / org\n[#248] year-round company pulse: rolling 45-day (UI 30/90-day) hub of hires, promotions, work anniversaries, launches/betas, funding rounds, acquisitions, quarterly medals, on-time client wins and company events; monthly pulse mail on the 1st when there is something to celebrate; existing quarterly all-hands, goals, exec notes and morale rules stay unchanged\n[#264] size-stage milestones: whenever the highest stage rises (STAGES: Freelancer, Startup, Scale-up, Mid-size, Corporation, Multinational, Megacorp, World #1), ranking stores day, from/to stage and snapshot metrics in stageHistory (optional, old saves load); the all-hands of the quarter shows a milestone hero with timeline, leadership note, before/after metrics and credited teams, and the year-round pulse includes the stage moment",
       ],
     ],
     ref: "Men (2014), transparent internal communication and employee engagement, Management Communication Quarterly 28(2); open-book management (Stack 1992); Bradler, Dur, Neckermann & Non (2016), Employee recognition and performance: a field experiment, Management Science 62(11).",

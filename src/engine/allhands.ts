@@ -41,6 +41,19 @@ export interface QReport {
   rounds: { l: string; inv: number; pre: number; by: string; day: number }[];
   /** offices taken, bought, given up or sold, and subsidiaries registered, in the quarter */
   places?: { what: "leased" | "bought" | "cowork" | "closed" | "sold" | "entity"; name: string; city?: string; cc?: string; day: number }[];
+  /** [#264] company size-stage transitions in the quarter */
+  stageTransitions?: {
+    day: number;
+    from: number;
+    to: number;
+    heads: number;
+    rev: number;
+    users: number;
+    mrr: number;
+    countries: number;
+    value: number;
+    rank: number;
+  }[];
   /** [#276] acquisitions, mergers, sales and closures in the quarter */
   acquisitions?: {
     key: string;
@@ -199,6 +212,10 @@ export function quarterReport(s: GameState, q: string): QReport {
     });
   }
   acquisitions.sort((a, b) => a.day - b.day);
+  const stageTransitions = (s.stageHistory ?? [])
+    .filter((e) => in_(e.day))
+    .slice()
+    .sort((a, b) => a.day - b.day);
   const okrQ = (s.exec?.hist ?? []).find((h) => h.q === q);
   const cur = live && s.exec?.q === q ? (s.exec.props ?? []).filter((o) => s.exec!.picked.includes(o.id)) : null;
   return {
@@ -230,6 +247,7 @@ export function quarterReport(s: GameState, q: string): QReport {
     },
     places,
     acquisitions,
+    stageTransitions,
     rounds: (s.rounds ?? []).filter((r) => in_(r.day)).map((r) => ({ l: r.l, inv: r.inv, pre: r.pre, by: r.by, day: r.day })),
     rankStart: rb?.[1],
     rankEnd: re?.[1],

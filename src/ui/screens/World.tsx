@@ -341,7 +341,7 @@ export function World({ s, go }: Props) {
                 {MILESTONES.map(([k, l]) => (
                   <Pill key={k} k={reached(k) ? "good" : ""} title={reached(k) ? tr("Reached") : tr("Not yet")}>
                     {reached(k) ? "✓ " : ""}
-                    {l}
+                    {tx(l)}
                   </Pill>
                 ))}
               </div>

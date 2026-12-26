@@ -4329,3 +4329,58 @@ details.stmtmonth > summary > b {
   align-self: center;
   flex: none;
 }
+
+/* [#264] company size-stage milestone celebration */
+.ahstage {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  border-color: var(--acc);
+  background:
+    radial-gradient(100% 160% at 0% 0%, var(--acc-soft), transparent 58%),
+    radial-gradient(100% 140% at 100% 100%, var(--info-soft), transparent 55%), var(--panel);
+  animation: stagereveal 0.55s ease-out both;
+}
+.ahstageic {
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 0 12px var(--acc));
+}
+.ahmilestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ahms {
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--mute);
+}
+.ahms.reached {
+  border-color: var(--acc);
+  color: var(--ink);
+  background: var(--acc-soft);
+  font-weight: 600;
+}
+@keyframes stagereveal {
+  from {
+    transform: scale(0.985);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ahstage {
+    animation: none;
+  }
+}

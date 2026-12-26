@@ -24,6 +24,7 @@ import { cityById } from "../../engine/data/offices";
 import { Av, Pill, openDeep, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
 import { TeamPicker } from "../TeamPicker";
+import { STAGES } from "../../engine/ranking";
 
 const delta = (a: number, b: number, money = false) => {
   if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
@@ -196,6 +197,95 @@ export function AllHands({ s }: Props) {
             ))}
         </div>
       </section>
+
+      {(r.stageTransitions ?? []).map((t) => {
+        const from = STAGES[t.from],
+          to = STAGES[t.to],
+          teams = s.teams.filter((x) => x.members.length),
+          note =
+            s.exec?.strategy?.why ??
+            tr(
+              "We set out to build something lasting. This milestone belongs to everyone who shipped, sold, supported and kept the lights on.",
+            );
+        return (
+          <section
+            key={`${t.day}-${t.to}`}
+            className="ahhero ahstage"
+            aria-label={tr("Company milestone: {{from}} to {{to}}", { from: tx(from?.l ?? "Start"), to: tx(to?.l ?? "New stage") })}
+          >
+            <div className="row between" style={{ gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+              <div className="row" style={{ gap: 12, alignItems: "center" }}>
+                <span className="ahstageic" aria-hidden="true">
+                  🌟
+                </span>
+                <div>
+                  <div className="eyebrow">{tr("Company milestone · {{date}}", { date: shortDate(s, t.day) })}</div>
+                  <h2>{tr("{{from}} → {{to}}", { from: tx(from?.l ?? "Start"), to: tx(to?.l ?? "New stage") })}</h2>
+                  <span className="small mute">
+                    {tr("{{company}} crossed a size-stage milestone. Next: {{next}}.", {
+                      company: s.company?.name ?? tr("Your company"),
+                      next: tx(STAGES[t.to + 1]?.l ?? "stay on top"),
+                    })}
+                  </span>
+                </div>
+              </div>
+              <button type="button" className="btn sm" onClick={() => openDeep("world", { world: "league" })}>
+                {tr("See ranking path")}
+              </button>
+            </div>
+            <ol className="ahmilestones" aria-label={tr("Milestone timeline")}>
+              {STAGES.slice(0, t.to + 1).map((st) => (
+                <li key={st.k} className={"ahms" + (st.k <= t.to ? " reached" : "")}>
+                  {st.k > 0 && st.k < t.to ? "✓ " : st.k === t.to ? "★ " : ""}
+                  {tx(st.l)}
+                </li>
+              ))}
+            </ol>
+            <div className="ahacqgrid">
+              <div>
+                <span>{tr("People")}</span>
+                <b>
+                  {r.headsStart} → {r.headsEnd}
+                </b>
+              </div>
+              <div>
+                <span>{tr("MRR")}</span>
+                <b>
+                  {fmtK(r.mrrStart)} → {fmtK(r.mrrEnd)}
+                </b>
+              </div>
+              <div>
+                <span>{tr("Users")}</span>
+                <b>
+                  {fmtN(r.usersStart)} → {fmtN(r.users)}
+                </b>
+              </div>
+              <div>
+                <span>{tr("Milestone snapshot")}</span>
+                <b>
+                  {t.heads} {tr("people")} · {fmtK(t.rev)} {tr("revenue")}
+                  {t.rank ? ` · #${t.rank.toLocaleString(numLoc())}` : ""}
+                </b>
+              </div>
+            </div>
+            <div className="small">
+              <b>{tr("Leadership note:")}</b> {tx(note)}
+            </div>
+            <div className="stack" style={{ gap: 4 }}>
+              <span className="tiny muted">{tr("Teams and people who got us here")}</span>
+              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {teams.slice(0, 8).map((tm) => (
+                  <Pill key={tm.id} k="acc">
+                    {tm.name} · {tm.members.length}
+                  </Pill>
+                ))}
+                {teams.length > 8 && <Pill>{tr("+{{n}} more teams", { n: teams.length - 8 })}</Pill>}
+                {!teams.length && <span className="small muted">{tr("The whole team: {{n}} people", { n: s.people.length })}</span>}
+              </div>
+            </div>
+          </section>
+        );
+      })}
 
       <PulseHub s={s} />
 

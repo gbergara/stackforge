@@ -799,7 +799,24 @@ function stageCheck(s: GameState, rows: RankRow[]) {
   const w = s.world!,
     st = stageOf(s, stageMetrics(s, rows));
   if (st.k > (w.stage ?? 0)) {
+    const from = w.stage ?? 0,
+      m = stageMetrics(s, rows);
     w.stage = st.k;
+    s.stageHistory = [
+      ...(s.stageHistory ?? []),
+      {
+        day: s.day,
+        from,
+        to: st.k,
+        heads: m.heads,
+        rev: m.rev,
+        users: s.products.reduce((a, p) => a + p.users, 0),
+        mrr: s.products.reduce((a, p) => a + p.mrr, 0),
+        countries: m.countries,
+        value: m.value,
+        rank: m.rank,
+      },
+    ].slice(-40);
     if (st.k >= 2)
       feed(
         s,

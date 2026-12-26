@@ -5,8 +5,9 @@ import { feedMsg } from "../i18n/messages";
 import { dateOf, feed, fmt$ } from "./core";
 import { medalLabel } from "./allhands";
 import type { GameState } from "./types";
+import { STAGES } from "./ranking";
 
-export type PulseKind = "join" | "promotion" | "tenure" | "launch" | "funding" | "acquisition" | "medal" | "client" | "event";
+export type PulseKind = "join" | "promotion" | "tenure" | "launch" | "funding" | "acquisition" | "medal" | "client" | "event" | "stage";
 export interface PulseItem {
   id: string;
   day: number;
@@ -28,6 +29,7 @@ const ICON: Record<PulseKind, string> = {
   medal: "🏅",
   client: "✅",
   event: "🎉",
+  stage: "🌟",
 };
 export function companyPulse(s: GameState, days = 45): PulseItem[] {
   const out: PulseItem[] = [];
@@ -155,6 +157,21 @@ export function companyPulse(s: GameState, days = 45): PulseItem[] {
       detail: tr("{{amount}} earned for the team", { amount: fmt$(pay) }),
     });
   }
+  // Company size-stage transitions
+  for (const e of s.stageHistory ?? []) {
+    if (inWin(e.day))
+      add({
+        id: `stage-${e.day}-${e.to}`,
+        day: e.day,
+        kind: "stage",
+        title: tr("Company reached {{stage}}", { stage: tr(STAGES[e.to]?.l ?? "New stage") }),
+        detail: tr("From {{from}} · {{heads}} people · {{rev}} revenue", {
+          from: tr(STAGES[e.from]?.l ?? "start"),
+          heads: e.heads,
+          rev: fmt$(e.rev),
+        }),
+      });
+  }
   // Recent company events
   for (const e of s.events ?? []) {
     if (!inWin(e.day)) continue;
@@ -178,7 +195,20 @@ export function companyPulse(s: GameState, days = 45): PulseItem[] {
         : tr("{{n}} people celebrated together", { n: e.n }),
     });
   }
-  return out.sort((a, b) => b.day - a.day || a.id.localeCompare(b.id)).slice(0, 30);
+  // Keep the largest milestones in the window even when many smaller items share the same day.
+  const weight: Record<PulseKind, number> = {
+    stage: 0,
+    acquisition: 1,
+    funding: 2,
+    launch: 3,
+    client: 4,
+    promotion: 5,
+    tenure: 6,
+    medal: 7,
+    event: 8,
+    join: 9,
+  };
+  return out.sort((a, b) => b.day - a.day || weight[a.kind] - weight[b.kind] || a.id.localeCompare(b.id)).slice(0, 30);
 }
 
 function tx(x: string): string {
@@ -203,6 +233,7 @@ export function pulseSummary(s: GameState, days = 30): PulseSummary {
     medal: 0,
     client: 0,
     event: 0,
+    stage: 0,
   };
   for (const x of items) counts[x.kind]++;
   const bits: string[] = [];
@@ -215,6 +246,7 @@ export function pulseSummary(s: GameState, days = 30): PulseSummary {
   if (counts.medal) bits.push(tr("{{n}} medals", { n: counts.medal }));
   if (counts.tenure) bits.push(tr("{{n}} anniversaries", { n: counts.tenure }));
   if (counts.event) bits.push(tr("{{n}} celebrations", { n: counts.event }));
+  if (counts.stage) bits.push(tr("{{n}} stage milestone{{v1}}", { n: counts.stage, v1: counts.stage === 1 ? "" : "s" }));
   return { days, items, counts, headline: bits.join(" · ") || tr("A quiet spell: keep building.") };
 }
 

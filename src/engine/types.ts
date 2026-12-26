@@ -787,11 +787,24 @@ export interface GameState {
   relocReview?: import("./relocationReview").RelocReviewState;
   /** [#279] CFO/Finance footprint and integration review: last review, acquisition trigger, dismissals */
   footprintReview?: import("./footprintReview").FootprintReviewState;
-  /** [#279/#276] permanent M&A and footprint decision history (structured events) */
+  /** [#264] persisted company stage transitions with from/to stage and milestones at the moment */
+  stageHistory?: {
+    day: number;
+    from: number;
+    to: number;
+    heads: number;
+    rev: number;
+    users: number;
+    mrr: number;
+    countries: number;
+    value: number;
+    rank: number;
+  }[];
   /** [#257] last month a monthly People Ops retention warning was checked (YYYY-MM) */
   peopleOpsMonth?: string;
   /** [#248] last month a monthly company pulse was sent (YYYY-MM) */
   pulseMonth?: string;
+  /** [#279/#276] permanent M&A and footprint decision history (structured events) */
   maHistory?: import("./maHistory").MaEvent[];
   /** [#278] how the Finance/Legal team chases overdue invoices automatically */
   collections?: import("./collectionsPolicy").CollectionsPolicy;
