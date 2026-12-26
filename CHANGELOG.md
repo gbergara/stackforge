@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.100.0](https://github.com/gbergara/stackforge/compare/v0.99.1...v0.100.0) (2026-12-26)
+
+### ✨ Features
+
+* **products,hr,decisions:** launch council, monthly People Ops warning and stale decision expiry ([2019919](https://github.com/gbergara/stackforge/commit/201991983e930162b093c9467df788b870661af0)), closes [#265](https://github.com/gbergara/stackforge/issues/265) [#257](https://github.com/gbergara/stackforge/issues/257) [#251](https://github.com/gbergara/stackforge/issues/251)
+
 ## [0.99.1](https://github.com/gbergara/stackforge/compare/v0.99.0...v0.99.1) (2026-12-26)
 
 ### 🐛 Fixes
