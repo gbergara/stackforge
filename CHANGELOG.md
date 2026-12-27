@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.146.0](https://github.com/gbergara/stackforge/compare/v0.145.0...v0.146.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add feature-flagged column payroll cutover (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([ba1502c](https://github.com/gbergara/stackforge/commit/ba1502c51c2c8f07d16deaa806729b2de3e41b87))
+
 ## [0.145.0](https://github.com/gbergara/stackforge/compare/v0.144.0...v0.145.0) (2026-12-27)
 
 ### ✨ Features
