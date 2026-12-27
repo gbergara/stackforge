@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.126.0](https://github.com/gbergara/stackforge/compare/v0.125.0...v0.126.0) (2026-12-27)
+
+### ✨ Features
+
+* **advisor:** make the CPO own advisor goals and guard delegated hiring (refs [#286](https://github.com/gbergara/stackforge/issues/286)) ([0ad6967](https://github.com/gbergara/stackforge/commit/0ad6967b18d8812afe81712a1042e6874e7b547a))
+
 ## [0.125.0](https://github.com/gbergara/stackforge/compare/v0.124.0...v0.125.0) (2026-12-27)
 
 ### ✨ Features
