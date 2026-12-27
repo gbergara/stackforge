@@ -3,6 +3,15 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.130.1](https://github.com/gbergara/stackforge/compare/v0.130.0...v0.130.1) (2026-12-27)
+
+### 🐛 Fixes
+
+* **build:** bundle fonts so the single-file game makes no external requests (fixes [#336](https://github.com/gbergara/stackforge/issues/336)) ([4ee75b4](https://github.com/gbergara/stackforge/commit/4ee75b4e30f09bacb46647e49e30926b277c3dc8))
+* **e2e:** check offer button alignment only in the horizontal layout (fixes [#346](https://github.com/gbergara/stackforge/issues/346)) ([3aca468](https://github.com/gbergara/stackforge/commit/3aca46875ee71c1d8f5745a2ba7ad1c6e2e922d0))
+* **e2e:** repair and gate the 10 orphaned scenario pages (fixes [#337](https://github.com/gbergara/stackforge/issues/337)) ([7c5c148](https://github.com/gbergara/stackforge/commit/7c5c14894424feb065fce9e0a4a782eff4bf03c3))
+* **meta:** remove stale Claude artifact metadata and fix the 1996 description (fixes [#338](https://github.com/gbergara/stackforge/issues/338)) ([7b00801](https://github.com/gbergara/stackforge/commit/7b00801019b21403d46ab094c3dd2fd34c1e6a7b))
+
 ## [0.130.0](https://github.com/gbergara/stackforge/compare/v0.129.0...v0.130.0) (2026-12-27)
 
 ### ✨ Features
