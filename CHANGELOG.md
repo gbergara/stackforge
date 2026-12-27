@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.142.0](https://github.com/gbergara/stackforge/compare/v0.141.0...v0.142.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add four primary family skills with configurable precision (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([4598479](https://github.com/gbergara/stackforge/commit/45984791d5195d8ebf37f62ae87660bd9bfd659c))
+
 ## [0.141.0](https://github.com/gbergara/stackforge/compare/v0.140.0...v0.141.0) (2026-12-27)
 
 ### ✨ Features
