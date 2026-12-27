@@ -13,6 +13,8 @@ import { kitFor, pcSpeed, perksMonthly } from "./gear";
 import { deptCap, valuationSd } from "./hr";
 import { financeTier } from "./forecast";
 import { ssRate } from "./data/countries";
+import { FEATURES } from "./features";
+import { columnTeamPayroll } from "./workforceCutover";
 
 export type Budget = NonNullable<GameState["budget"]>;
 const FIXED = ["Recruiting", "Office", "Equipment", "Infrastructure", "Training", "Legal & admin", "Finance", "Other"] as const;
@@ -151,6 +153,7 @@ export const budgetNow = (s: GameState) => (s.budget && s.budget.y === dateOf(s)
 /** Monthly headroom on a team's salary line: its budget minus today's payroll. Infinity when there's no budget. */
 /** A team's monthly payroll today, with employer social security. */
 export function teamPayroll(s: GameState, team: string) {
+  if (FEATURES.workforceCutover) return columnTeamPayroll(s, team);
   const t = s.teams.find((x) => x.id === team);
   return s.people.filter((p) => t?.members.includes(p.id)).reduce((a, p) => a + p.salary * (p.founder ? 1 : 1 + employerSS(s, p)), 0);
 }

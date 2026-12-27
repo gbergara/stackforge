@@ -18,6 +18,7 @@
     "perf:skills": "vite-node scripts/skillEncodingBench.ts",
     "perf:gamechunks": "vite-node scripts/gameChunksBench.ts",
     "shadow:workforce": "vite-node scripts/workforceShadow.ts",
+    "perf:cutover": "vite-node scripts/workforceCutoverBench.ts",
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
     "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",

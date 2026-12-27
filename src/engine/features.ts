@@ -7,9 +7,12 @@ export interface FeatureFlags {
   cfoFootprintReview: boolean;
   /** [#321] experimental Rust/WASM workforce scan; off in normal play, enabled only by the benchmark/challenger */
   rustWorkforce: boolean;
+  /** [#321] Phase 2 feature-flag cutover: read budget/team payroll through the columnar Workforce model */
+  workforceCutover: boolean;
 }
 export const FEATURES: FeatureFlags = {
   cfoRelocationAdvice: false,
   cfoFootprintReview: false,
   rustWorkforce: false,
+  workforceCutover: false,
 };

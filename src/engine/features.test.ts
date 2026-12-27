@@ -74,6 +74,7 @@ describe("[flags] C-level advice experiments are off by default", () => {
     expect(FEATURES.cfoRelocationAdvice).toBe(false);
     expect(FEATURES.cfoFootprintReview).toBe(false);
     expect(FEATURES.rustWorkforce).toBe(false);
+    expect(FEATURES.workforceCutover).toBe(false);
     const s = setup();
     relocReviewTick(s);
     footprintReviewTick(s);
