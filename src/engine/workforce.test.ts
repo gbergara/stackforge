@@ -264,6 +264,25 @@ describe("[#321] columnar workforce", () => {
     expect(() => new Workforce(2, { skillEncoding: "nope" as never })).toThrow(/skill encoding/);
   });
 
+  it("stores 4 primary family skills with the same configurable precision", () => {
+    const fam = [42.123456789, 0, 100, 50.0004];
+    const byte = new Workforce(2),
+      f32 = new Workforce(2, { skillEncoding: "float32" }),
+      f64 = new Workforce(2, { skillEncoding: "float64" });
+    for (const w of [byte, f32, f64]) w.add({ role: 1, team: 2, office: 3, salary: 1000, familySkills: fam });
+    expect(f64.getExtended(0)!.familySkills).toEqual(fam);
+    expect(byte.getExtended(0)!.familySkills).toEqual([42, 0, 100, 50]);
+    const f32Fam = f32.getExtended(0)!.familySkills;
+    expect(f32Fam.some((v, k) => v !== fam[k])).toBe(true);
+    expect(Math.max(...f32Fam.map((v, k) => Math.abs(v - fam[k])))).toBeLessThan(1e-4);
+    expect([byte.approxBytes(), f32.approxBytes(), f64.approxBytes()]).toEqual([78, 180, 316]);
+    const next = [1.25, 2.5, 3.75, 4.125];
+    expect(f64.setFamilySkills(0, next)).toBe(true);
+    expect(f64.getExtended(0)!.familySkills).toEqual(next);
+    expect(byte.setFamilySkills(0, next)).toBe(true);
+    expect(byte.getExtended(0)!.familySkills).toEqual([1, 3, 4, 4]);
+  });
+
   it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
     expect(FEATURES.rustWorkforce).toBe(false);
     const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));

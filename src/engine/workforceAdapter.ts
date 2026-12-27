@@ -29,10 +29,14 @@ export interface WorkforceMapping {
   offices: CodeDictionary;
   entities: CodeDictionary;
   rowById: Map<string, number>;
-  /** Largest absolute difference between an exact named skill and its stored byte (0–0.5). */
+  /** Largest absolute difference between an exact named skill and its stored value. */
   skillRoundingMax: number;
-  /** Employees with at least one named skill changed by byte rounding. */
+  /** Employees with at least one named skill changed by byte/float32 rounding. */
   skillRoundingRows: number;
+  /** Largest absolute difference between an exact family skill and its stored value. */
+  familyRoundingMax: number;
+  /** Employees with at least one family skill changed by rounding. */
+  familyRoundingRows: number;
 }
 
 const isOnLeave = (s: GameState, p: Person) => p.service != null || p.sick > 0 || (!!p.vac && p.vac.from <= s.day && s.day <= p.vac.to);
@@ -78,7 +82,9 @@ export function workforceFromGame(s: GameState, chunkSize?: number, skillEncodin
     entities = new CodeDictionary(),
     rowById = new Map<string, number>();
   let skillRoundingMax = 0,
-    skillRoundingRows = 0;
+    skillRoundingRows = 0,
+    familyRoundingMax = 0,
+    familyRoundingRows = 0;
   const fallbackOffice = s.hq ?? s.offices?.[0]?.id ?? "";
   for (const p of s.people) {
     if (!Number.isSafeInteger(p.salary) || p.salary < 0) throw new Error(`Person ${p.id} has a non-integer salary: ${p.salary}`);
@@ -95,9 +101,11 @@ export function workforceFromGame(s: GameState, chunkSize?: number, skillEncodin
         flags: flagsOfPerson(s, p),
         externalId: p.id,
         skills: exact,
+        familySkills: p.sk,
       };
     const row = workforce.add(input),
-      stored = workforce.getExtended(row)!.skills;
+      ext = workforce.getExtended(row)!,
+      stored = ext.skills;
     rowById.set(p.id, row);
     let rounded = false;
     for (let k = 0; k < WORKFORCE_SKILLS; k++) {
@@ -106,6 +114,24 @@ export function workforceFromGame(s: GameState, chunkSize?: number, skillEncodin
       if (diff > 0) rounded = true;
     }
     if (rounded) skillRoundingRows++;
+    let familyRounded = false;
+    for (let k = 0; k < 4; k++) {
+      const diff = Math.abs(ext.familySkills[k] - p.sk[k]);
+      if (diff > familyRoundingMax) familyRoundingMax = diff;
+      if (diff > 0) familyRounded = true;
+    }
+    if (familyRounded) familyRoundingRows++;
   }
-  return { workforce, roles, teams, offices, entities, rowById, skillRoundingMax, skillRoundingRows };
+  return {
+    workforce,
+    roles,
+    teams,
+    offices,
+    entities,
+    rowById,
+    skillRoundingMax,
+    skillRoundingRows,
+    familyRoundingMax,
+    familyRoundingRows,
+  };
 }

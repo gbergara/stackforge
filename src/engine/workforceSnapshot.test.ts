@@ -49,6 +49,7 @@ describe("[#321] workforce chunk snapshots", () => {
     w.setEntity(ids[4], (w.getExtended(ids[4])!.entity + 1) % 5);
     w.setFlags(ids[4], 69);
     w.setSkills(ids[4], [42.123456789, ...Array.from({ length: 12 }, (_, i) => i + 0.25)]);
+    w.setFamilySkills(ids[4], [61.123456789, 22.25, 33.5, 44.75]);
     const added = w.add({
       role: 1,
       team: 2,
@@ -82,6 +83,7 @@ describe("[#321] workforce chunk snapshots", () => {
     expect(restored.rowOfId(w.externalIdOf(ids[3])!)).toBe(ids[3]);
     for (const id of [...ids, added]) expect(restored.rowSnapshot(id)).toEqual(w.rowSnapshot(id));
     expect(restored.rowSnapshot(added)!.skills).toEqual([9.5, 8.5, 7.5, 6.5, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    expect(restored.rowSnapshot(ids[4])!.familySkills).toEqual([61.123456789, 22.25, 33.5, 44.75]);
   });
 
   it("writes only changed column chunks on a salary delta and keeps all operations working after reload", async () => {

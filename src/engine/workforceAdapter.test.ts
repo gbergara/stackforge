@@ -92,6 +92,8 @@ describe("[#321] GameState → Workforce adapter", () => {
     expect(m.skillRoundingRows).toBe(roundedRows);
     expect(m.skillRoundingMax).toBeLessThanOrEqual(0.5);
     expect(m.skillRoundingMax).toBeGreaterThan(0); // byte skills stay visibly lossy until the fidelity decision
+    expect(m.familyRoundingMax).toBeLessThanOrEqual(0.5);
+    expect(m.familyRoundingRows).toBeGreaterThan(0);
 
     const founder = w.getExtended(m.rowById.get(s.people.find((p) => p.founder)!.id)!)!;
     expect(founder.flags & EMPLOYEE_FLAGS.founder).toBeTruthy();
@@ -115,13 +117,18 @@ describe("[#321] GameState → Workforce adapter", () => {
     expect(exact.workforce.skillEncoding).toBe("float64");
     expect(exact.skillRoundingMax).toBe(0);
     expect(exact.skillRoundingRows).toBe(0);
+    expect(exact.familyRoundingMax).toBe(0);
+    expect(exact.familyRoundingRows).toBe(0);
     for (const p of s.people.slice(0, 20)) {
       const got = exact.workforce.getExtended(exact.rowById.get(p.id)!)!;
       expect(got.skills).toEqual(exactSkillsOf(p));
+      expect(got.familySkills).toEqual([...p.sk]);
     }
     const f32 = workforceFromGame(s, undefined, "float32");
     expect(f32.skillRoundingMax).toBeLessThanOrEqual(1e-4);
     expect(f32.skillRoundingMax).toBeGreaterThan(0);
+    expect(f32.familyRoundingMax).toBeLessThanOrEqual(1e-4);
+    expect(f32.familyRoundingMax).toBeGreaterThan(0);
     expect(f32.workforce.approxBytes()).toBeGreaterThan(workforceFromGame(s).workforce.approxBytes());
   });
 

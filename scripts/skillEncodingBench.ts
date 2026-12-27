@@ -1,11 +1,14 @@
 // [#321] Stage 3 skill-fidelity benchmark: byte vs float32 vs float64 skill columns.
 // Usage: npx vite-node scripts/skillEncodingBench.ts [rows=1000000] [encodings=byte,float32,float64]
-import { Workforce, WORKFORCE_SKILLS, type SkillEncoding } from "../src/engine/workforce";
+import { Workforce, WORKFORCE_FAMILY_SKILLS, WORKFORCE_SKILLS, type SkillEncoding } from "../src/engine/workforce";
 
 const rows = Number(process.argv[2] ?? 1_000_000);
 const encodings = (process.argv[3] ?? "byte,float32,float64").split(",") as SkillEncoding[];
 const templates = Array.from({ length: 32 }, (_, t) =>
   Array.from({ length: WORKFORCE_SKILLS }, (_, k) => ((t * 997 + k * 131) % 10000) / 100 + 0.123456789),
+);
+const familyTemplates = Array.from({ length: 32 }, (_, t) =>
+  Array.from({ length: WORKFORCE_FAMILY_SKILLS }, (_, k) => ((t * 613 + k * 211) % 10000) / 100 + 0.234567891),
 );
 for (const skillEncoding of encodings) {
   const w = new Workforce(4096, { skillEncoding });
@@ -20,6 +23,7 @@ for (const skillEncoding of encodings) {
       entity: i % 20,
       flags: i % 7,
       skills: templates[i % templates.length],
+      familySkills: familyTemplates[i % familyTemplates.length],
     });
   const addMs = performance.now() - t0;
   let checksum = 0;

@@ -11,8 +11,10 @@ export interface EmployeeInput {
   salary: number;
   /** employment / presence status code (0–255; active, leave, notice, …) */
   status?: number;
-  /** first 13 skill values (0–100); storage precision follows `WorkforceOptions.skillEncoding` (default coarse bytes) */
+  /** first 13 named skill values (0–100); storage precision follows `WorkforceOptions.skillEncoding` (default bytes) */
   skills?: readonly number[];
+  /** 4 primary family skills [code, design, ops, sales] (0–100), stored with the same precision setting */
+  familySkills?: readonly number[];
   /** stable engine/UI identifier (e.g. Person.id); unique for the life of the store and lookup-indexed */
   externalId?: string;
   /** legal entity / employer code (dictionary-encoded; totals maintained incrementally) */
@@ -21,7 +23,7 @@ export interface EmployeeInput {
   flags?: number;
 }
 
-export interface EmployeeRow extends Omit<Required<EmployeeInput>, "externalId" | "entity" | "flags"> {
+export interface EmployeeRow extends Omit<Required<EmployeeInput>, "externalId" | "entity" | "flags" | "familySkills"> {
   id: number;
   skills: number[];
 }
@@ -30,6 +32,7 @@ export interface EmployeeRowExtended extends EmployeeRow {
   externalId?: string;
   entity: number;
   flags: number;
+  familySkills: number[];
 }
 
 export const EMPLOYEE_FLAGS = {
@@ -53,6 +56,7 @@ export interface WorkforceRowSnapshot {
   flags: number;
   externalId?: string;
   skills: number[];
+  familySkills: number[];
 }
 
 export type WorkforceChange =
@@ -86,6 +90,7 @@ export interface WorkforceTotals {
 
 export const WORKFORCE_CHUNK = 4096;
 export const WORKFORCE_SKILLS = 13;
+export const WORKFORCE_FAMILY_SKILLS = 4;
 export type SkillEncoding = "byte" | "float32" | "float64";
 
 export interface WorkforceOptions {
@@ -114,6 +119,9 @@ interface Chunk {
   skills: Uint8Array;
   skillsF32?: Float32Array;
   skillsF64?: Float64Array;
+  family?: Uint8Array;
+  familyF32?: Float32Array;
+  familyF64?: Float64Array;
 }
 
 interface IndexChunk {
@@ -292,6 +300,7 @@ export class Workforce {
     c.status[off] = input.status ?? 0;
     c.active[off] = 1;
     if (input.skills) this.writeSkills(c, off, input.skills);
+    if (input.familySkills) this.writeFamily(c, off, input.familySkills);
     this.activeCount++;
     this.payroll += input.salary;
     this.bump("role", input.role, 1, input.salary);
@@ -471,6 +480,15 @@ export class Workforce {
     return true;
   }
 
+  setFamilySkills(id: number, familySkills: readonly number[]): boolean {
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return false;
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
+    this.writeFamily(c.chunk, c.off, familySkills);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
+    return true;
+  }
+
   /** Materialise one employee row on demand; screens should call this only for visible rows. */
   get(id: number): EmployeeRow | undefined {
     const c = this.locate(id);
@@ -501,7 +519,13 @@ export class Workforce {
     const c = this.locate(id)!,
       extra = this.extras[Math.floor(id / this.chunkSize)],
       externalId = extra.idCode[c.off] ? this.idDictionary.name(extra.idCode[c.off] - 1) : undefined;
-    return { ...base, ...(externalId ? { externalId } : {}), entity: extra.entity[c.off], flags: extra.flags[c.off] };
+    return {
+      ...base,
+      ...(externalId ? { externalId } : {}),
+      entity: extra.entity[c.off],
+      flags: extra.flags[c.off],
+      familySkills: this.readFamily(c.chunk, c.off),
+    };
   }
 
   /** Incremental per-dimension totals (copies, safe for callers to read). */
@@ -660,7 +684,10 @@ export class Workforce {
         c.active.byteLength +
         c.skills.byteLength +
         (c.skillsF32?.byteLength ?? 0) +
-        (c.skillsF64?.byteLength ?? 0);
+        (c.skillsF64?.byteLength ?? 0) +
+        (c.family?.byteLength ?? 0) +
+        (c.familyF32?.byteLength ?? 0) +
+        (c.familyF64?.byteLength ?? 0);
     return bytes;
   }
 
@@ -725,6 +752,9 @@ export class Workforce {
       if (this.skillEncoding === "byte") put(p + "skills", c.skills);
       else if (this.skillEncoding === "float32") put(p + "skillsF32", c.skillsF32!);
       else put(p + "skillsF64", c.skillsF64!);
+      if (c.family) put(p + "family", c.family);
+      if (c.familyF32) put(p + "familyF32", c.familyF32);
+      if (c.familyF64) put(p + "familyF64", c.familyF64);
       const extra = this.extras[ci];
       put(p + "idCode", extra.idCode);
       put(p + "entity", extra.entity);
@@ -778,6 +808,13 @@ export class Workforce {
       if (meta.skillEncoding === "byte") copy("skills", c.skills);
       else if (meta.skillEncoding === "float32") copy("skillsF32", c.skillsF32!);
       else copy("skillsF64", c.skillsF64!);
+      const famKey = meta.skillEncoding === "byte" ? "family" : meta.skillEncoding === "float32" ? "familyF32" : "familyF64";
+      if (chunks[p + famKey] instanceof Uint8Array) {
+        if (meta.skillEncoding === "byte") copy("family", (c.family = new Uint8Array(meta.chunkSize * WORKFORCE_FAMILY_SKILLS)));
+        else if (meta.skillEncoding === "float32")
+          copy("familyF32", (c.familyF32 = new Float32Array(meta.chunkSize * WORKFORCE_FAMILY_SKILLS)));
+        else copy("familyF64", (c.familyF64 = new Float64Array(meta.chunkSize * WORKFORCE_FAMILY_SKILLS)));
+      }
       copy("idCode", extra.idCode);
       copy("entity", extra.entity);
       copy("flags", extra.flags);
@@ -851,6 +888,7 @@ export class Workforce {
       flags: extra.flags[c.off],
       ...(externalId ? { externalId } : {}),
       skills,
+      familySkills: this.readFamily(c.chunk, c.off),
     };
   }
 
@@ -912,6 +950,34 @@ export class Workforce {
     if (m.head === -1) idx.heads.delete(code);
     else if (m.tail === -1) idx.heads.delete(code);
     this.setIndexLink(idx, row, -1, -1);
+  }
+
+  private readFamily(c: Chunk, off: number): number[] {
+    const out = new Array<number>(WORKFORCE_FAMILY_SKILLS).fill(0),
+      src = this.skillEncoding === "byte" ? c.family : this.skillEncoding === "float32" ? c.familyF32 : c.familyF64;
+    if (!src) return out;
+    const base = off * WORKFORCE_FAMILY_SKILLS;
+    for (let k = 0; k < WORKFORCE_FAMILY_SKILLS; k++) out[k] = src[base + k];
+    return out;
+  }
+
+  private writeFamily(c: Chunk, off: number, values: readonly number[]): void {
+    const size = this.chunkSize * WORKFORCE_FAMILY_SKILLS;
+    if (this.skillEncoding === "byte") {
+      const dst = (c.family ??= new Uint8Array(size)),
+        base = off * WORKFORCE_FAMILY_SKILLS;
+      for (let k = 0; k < WORKFORCE_FAMILY_SKILLS; k++) {
+        const v = values[k] ?? 0;
+        dst[base + k] = Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : 0;
+      }
+      return;
+    }
+    const dst = this.skillEncoding === "float32" ? (c.familyF32 ??= new Float32Array(size)) : (c.familyF64 ??= new Float64Array(size)),
+      base = off * WORKFORCE_FAMILY_SKILLS;
+    for (let k = 0; k < WORKFORCE_FAMILY_SKILLS; k++) {
+      const v = values[k] ?? 0;
+      dst[base + k] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
+    }
   }
 
   private writeSkills(c: Chunk, off: number, values: readonly number[]): void {
