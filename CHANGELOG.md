@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.140.0](https://github.com/gbergara/stackforge/compare/v0.139.0...v0.140.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add grouped routine rules with threshold splits and exact exceptions (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([2bc058f](https://github.com/gbergara/stackforge/commit/2bc058f3d55f1816fd88cf20b53ca7a3f1e0db31))
+
 ## [0.139.0](https://github.com/gbergara/stackforge/compare/v0.138.0...v0.139.0) (2026-12-27)
 
 ### ✨ Features
