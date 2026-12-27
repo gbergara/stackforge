@@ -16,7 +16,7 @@
     "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",
     "perf:webgpu": "node scripts/webgpuWorkforceBench.mjs",
     "build:rust-workforce": "sh scripts/build-rust-workforce.sh",
-    "e2e": "DUMP=e2e/states.js STRICT=1 vite-node scripts/monkey.ts 1,2 3 && npm run build && node e2e/sweep.mjs && node e2e/sweep.mjs decisions.html && node e2e/sweep.mjs a11y.html && node e2e/sweep.mjs es.html && node e2e/sweep.mjs outsourcing.html && node e2e/sweep.mjs team-delete.html && node e2e/worker.mjs",
+    "e2e": "DUMP=e2e/states.js STRICT=1 vite-node scripts/monkey.ts 1,2 3 && npm run build && node e2e/sweep.mjs && node e2e/sweep.mjs decisions.html && node e2e/sweep.mjs a11y.html && node e2e/sweep.mjs es.html && node e2e/sweep.mjs outsourcing.html && node e2e/sweep.mjs team-delete.html && node e2e/offline.mjs && node e2e/worker.mjs",
     "play": "npm run build && vite preview --port 4173 --strictPort --open",
     "update": "git pull --ff-only && npm install --no-audit --no-fund",
     "lint": "biome lint --error-on-warnings .",
