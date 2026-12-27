@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.135.0](https://github.com/gbergara/stackforge/compare/v0.134.0...v0.135.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add external id, legal entity and flag columns (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([5e423c2](https://github.com/gbergara/stackforge/commit/5e423c29ed3dcbc1c8bafa3bc8038d2511e3a5a2))
+
 ## [0.134.0](https://github.com/gbergara/stackforge/compare/v0.133.0...v0.134.0) (2026-12-27)
 
 ### ✨ Features
