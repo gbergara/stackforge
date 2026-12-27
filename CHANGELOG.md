@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.129.0](https://github.com/gbergara/stackforge/compare/v0.128.0...v0.129.0) (2026-12-27)
+
+### ✨ Features
+
+* **outsourcing:** add capacity, utilization and bench board (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([56aa13f](https://github.com/gbergara/stackforge/commit/56aa13fc739957e88af1cd6edfed9dc37d55beb4))
+
 ## [0.128.0](https://github.com/gbergara/stackforge/compare/v0.127.0...v0.128.0) (2026-12-27)
 
 ### ✨ Features
