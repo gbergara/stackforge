@@ -14,7 +14,8 @@ import { deptCap, valuationSd } from "./hr";
 import { financeTier } from "./forecast";
 import { ssRate } from "./data/countries";
 import { FEATURES } from "./features";
-import { columnTeamPayroll } from "./workforceCutover";
+import { columnTeamPayroll, workforceMappingFor, workforceTeamPayroll } from "./workforceCutover";
+import type { WorkforceMapping } from "./workforceAdapter";
 
 export type Budget = NonNullable<GameState["budget"]>;
 const FIXED = ["Recruiting", "Office", "Equipment", "Infrastructure", "Training", "Legal & admin", "Finance", "Other"] as const;
@@ -151,17 +152,22 @@ export const budgetTotal = (b: { lines: Record<string, number> }) => Object.valu
 /** This year's budget, if you set one. */
 export const budgetNow = (s: GameState) => (s.budget && s.budget.y === dateOf(s).getFullYear() ? s.budget : null);
 /** Monthly headroom on a team's salary line: its budget minus today's payroll. Infinity when there's no budget. */
-/** A team's monthly payroll today, with employer social security. */
-export function teamPayroll(s: GameState, team: string) {
-  if (FEATURES.workforceCutover) return columnTeamPayroll(s, team);
+function referenceTeamPayroll(s: GameState, team: string) {
   const t = s.teams.find((x) => x.id === team);
   return s.people.filter((p) => t?.members.includes(p.id)).reduce((a, p) => a + p.salary * (p.founder ? 1 : 1 + employerSS(s, p)), 0);
 }
-export function teamHeadroom(s: GameState, team: string) {
+function teamPayrollWith(s: GameState, team: string, mapping: WorkforceMapping | null) {
+  return mapping ? workforceTeamPayroll(s, mapping, team) : referenceTeamPayroll(s, team);
+}
+/** A team's monthly payroll today, with employer social security. */
+export function teamPayroll(s: GameState, team: string) {
+  return FEATURES.workforceCutover ? columnTeamPayroll(s, team) : referenceTeamPayroll(s, team);
+}
+export function teamHeadroom(s: GameState, team: string, mapping: WorkforceMapping | null = null) {
   const b = budgetNow(s),
     k = "team:" + team;
   if (!b || b.lines[k] == null) return Infinity;
-  return b.lines[k] - teamPayroll(s, team);
+  return b.lines[k] - (mapping ? workforceTeamPayroll(s, mapping, team) : teamPayroll(s, team));
 }
 /** [M120] Record a budget change (kept for the year, newest last). */
 export function logBudget(s: GameState, k: string, from: number, to: number, by: string, why: string) {
@@ -209,7 +215,8 @@ export function reviseBudget(s: GameState) {
   const mk = s.monthly.length;
   if (b.rev === mk) return [];
   b.rev = mk;
-  const who = fl.name,
+  const mapping = FEATURES.workforceCutover ? workforceMappingFor(s) : null,
+    who = fl.name,
     f = fl.name.split(" ")[0],
     ms = s.monthly
       .filter((m) => m.label.endsWith(" " + b.y))
@@ -223,13 +230,14 @@ export function reviseBudget(s: GameState) {
     if (cur == null) continue;
     const posts = s.jobs.filter((j) => j.team === t.id),
       postsCost = posts.reduce((a, j) => a + j.sal * (j.count ?? 1) * (1 + employerSS(s, { office: j.office, mode: j.remote })), 0);
-    const need = Math.ceil((teamPayroll(s, t.id) + postsCost) / 50) * 50;
+    const payroll = teamPayrollWith(s, t.id, mapping),
+      need = Math.ceil((payroll + postsCost) / 50) * 50;
     if (need > cur)
       want.push({
         k,
         to: need,
         why: tr("payroll {{v0}}{{v1}} no longer fit", {
-          v0: fmt$(teamPayroll(s, t.id)),
+          v0: fmt$(payroll),
           v1: posts.length
             ? tr(" + {{v0}} open post{{v1}}", {
                 v0: posts.reduce((a, j) => a + (j.count ?? 1), 0),

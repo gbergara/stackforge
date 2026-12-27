@@ -21,7 +21,8 @@ import { TOP_MGR, roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
 import { clientPolicy } from "./contracts";
 import { FEATURES } from "./features";
-import { columnTeamCapacity } from "./workforceCutover";
+import { columnTeamCapacity, workforceMappingFor, workforceTeamCapacity } from "./workforceCutover";
+import type { WorkforceMapping } from "./workforceAdapter";
 
 export interface Org {
   id: string;
@@ -104,16 +105,17 @@ export function focusOf(p: Product, d: Duty): number {
 }
 const members = (s: GameState, t: Team) => t.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
 /** [M120] capacity in steady terms (people × morale factor), not today's output: today's rate is 0 on weekends and nights */
-const capOf = (s: GameState, t: Team) =>
-  FEATURES.workforceCutover
-    ? columnTeamCapacity(s, t)
-    : Math.max(
-        0.3,
-        members(s, t).reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
-      );
+const referenceCapacity = (s: GameState, t: Team) =>
+  Math.max(
+    0.3,
+    members(s, t).reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
+  );
+const capOf = (s: GameState, t: Team, mapping: WorkforceMapping | null = null) =>
+  mapping ? workforceTeamCapacity(mapping, t) : FEATURES.workforceCutover ? columnTeamCapacity(s, t) : referenceCapacity(s, t);
 
 /** The split: target key → team ids (one owner; a team with nothing shares the busiest item). */
-export function planOrg(s: GameState, o: Org): Map<string, string[]> {
+export function planOrg(s: GameState, o: Org, mapping: WorkforceMapping | null = null): Map<string, string[]> {
+  const map = mapping ?? (FEATURES.workforceCutover ? workforceMappingFor(s) : null);
   const pol = o.duty === "clients" ? clientPolicy(s) : null;
   const all = o.teams.flatMap((id) => {
     const t = s.teams.find((x) => x.id === id);
@@ -125,7 +127,7 @@ export function planOrg(s: GameState, o: Org): Map<string, string[]> {
   if (!teams.length || !items.length) return out;
   const load = new Map(teams.map((t) => [t.id, 0])),
     n = new Map(teams.map((t) => [t.id, 0])),
-    cap = new Map(teams.map((t) => [t.id, capOf(s, t)]));
+    cap = new Map(teams.map((t) => [t.id, capOf(s, t, map)]));
   const owner = (k: string) => teams.find((t) => t.alloc.some((a) => targetKey(a.target) === k && a.share > 0));
   const tol = o.director && s.people.some((p) => p.id === o.director) ? 1.1 : 1.2;
   for (const it of items) {
@@ -559,8 +561,9 @@ export function directorTitles(o: Org): { role: RoleId; mgr: string; exec: strin
 /** [M120] Work per person for each team of an org (load ÷ capacity, 1 = the org's average) and its fair headcount. */
 export function teamLoads(s: GameState, o: Org): Map<string, { load: number; cap: number; ratio: number }> {
   if (BACK_OFFICE.includes(o.duty)) return new Map();
+  const mapping = FEATURES.workforceCutover ? workforceMappingFor(s) : null;
   const teams = o.teams.map((id) => s.teams.find((t) => t.id === id)).filter((t): t is Team => !!t);
-  const plan = planOrg(s, o),
+  const plan = planOrg(s, o, mapping),
     items = orgItems(s, o),
     out = new Map<string, { load: number; cap: number; ratio: number }>();
   const loadOf = (t: Team) =>
@@ -568,11 +571,11 @@ export function teamLoads(s: GameState, o: Org): Map<string, { load: number; cap
       .filter(([, ts]) => ts.includes(t.id))
       .reduce((a, [k, ts]) => a + (items.find((i) => targetKey(i.target) === k)?.load ?? 0) / ts.length, 0);
   const L = teams.reduce((a, t) => a + loadOf(t), 0),
-    C = teams.reduce((a, t) => a + capOf(s, t), 0),
+    C = teams.reduce((a, t) => a + capOf(s, t, mapping), 0),
     avg = L / Math.max(0.01, C);
   for (const t of teams) {
     const l = loadOf(t),
-      c = capOf(s, t);
+      c = capOf(s, t, mapping);
     out.set(t.id, { load: l, cap: c, ratio: avg > 0 ? l / c / avg : 0 });
   }
   return out;

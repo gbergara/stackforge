@@ -3,6 +3,7 @@
 import { fixture } from "./perfFixture";
 import { teamPayroll } from "../src/engine/budget";
 import { FEATURES } from "../src/engine/features";
+import { planOrg, teamLoads } from "../src/engine/orgs";
 import { workforceMappingFor, workforceTeamCapacity, workforceTeamPayroll } from "../src/engine/workforceCutover";
 
 const people = Number(process.argv[2] ?? 1000);
@@ -33,6 +34,16 @@ const referenceCapacity = (team: (typeof s.teams)[number]) =>
 const capRef = time(() => s.teams.map(referenceCapacity));
 const capCol = time(() => s.teams.map((t) => workforceTeamCapacity(mapping, t)));
 const capSame = capRef.value.every((v, i) => v === capCol.value[i]);
+FEATURES.workforceCutover = false;
+const plansRef = time(() => (s.orgs ?? []).map((o) => planOrg(s, o)));
+const loadsRef = time(() => (s.orgs ?? []).map((o) => teamLoads(s, o)));
+FEATURES.workforceCutover = true;
+const plansOn = time(() => (s.orgs ?? []).map((o) => planOrg(s, o)));
+const loadsOn = time(() => (s.orgs ?? []).map((o) => teamLoads(s, o)));
+FEATURES.workforceCutover = false;
+const planSame = JSON.stringify([...plansRef.value]) === JSON.stringify([...plansOn.value]);
+const loadSame = JSON.stringify([...loadsRef.value]) === JSON.stringify([...loadsOn.value]);
+
 console.log(
   JSON.stringify({
     people: s.people.length,
@@ -45,6 +56,12 @@ console.log(
     capacityReferenceMs: capRef.ms,
     capacityPrebuiltQueryMs: capCol.ms,
     capacityExactParity: capSame,
+    planOrgReferenceMs: plansRef.ms,
+    planOrgFlagOnMs: plansOn.ms,
+    planOrgParity: planSame,
+    teamLoadsReferenceMs: loadsRef.ms,
+    teamLoadsFlagOnMs: loadsOn.ms,
+    teamLoadsParity: loadSame,
   }),
 );
-if (!same || !capSame) process.exitCode = 1;
+if (!same || !capSame || !planSame || !loadSame) process.exitCode = 1;
