@@ -26,6 +26,8 @@ const fileUrl = "file://" + resolve("dist/index.html");
 const html = readFileSync(resolve("dist/index.html"), "utf8");
 assert(!/fonts\.googleapis|fonts\.gstatic/.test(html), "dist/index.html still references Google Fonts");
 assert(!/<link[^>]+href=["']https?:/i.test(html), "dist/index.html still links an external stylesheet or asset");
+assert(!/claude-artifacts-manifest|name="claude:search"/.test(html), "dist/index.html still ships stale Claude artifact metadata");
+assert(/<meta\s+name="description"\s+content="[^"]*1996/.test(html), "dist/index.html description does not state the 1996 start year");
 
 const browser = await chromium.launch({ executablePath: chrome, args: ["--allow-file-access-from-files"] });
 
