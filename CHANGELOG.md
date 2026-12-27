@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.133.0](https://github.com/gbergara/stackforge/compare/v0.132.0...v0.133.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add generation-cancelled due-date timing wheel prototype (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([6cfacc3](https://github.com/gbergara/stackforge/commit/6cfacc37b3ed2dc396c19c7e26da95224502b9b7))
+* **workforce:** maintain team/role/office member indexes incrementally (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([cd9f5a9](https://github.com/gbergara/stackforge/commit/cd9f5a95660a881a76428a2ff731b27589a681e2))
+
 ## [0.132.0](https://github.com/gbergara/stackforge/compare/v0.131.1...v0.132.0) (2026-12-27)
 
 ### ✨ Features
