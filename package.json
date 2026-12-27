@@ -11,6 +11,7 @@
     "test": "vitest run",
     "sim": "vite-node scripts/sim.ts",
     "perf": "vite-node scripts/perf.ts",
+    "perf:browser": "vite-node scripts/perfBrowser.ts",
     "perf:rows": "vite-node scripts/workforceBench.ts",
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
