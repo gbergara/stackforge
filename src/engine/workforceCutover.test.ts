@@ -66,6 +66,23 @@ describe("[#321] workforce Phase 2 cutover flag", () => {
     const loaded = deserialize(serialize(s));
     expect(teamPayroll(loaded, t0.id)).toBe(beforeOff[0]);
     expect(teamPayroll(loaded, t1.id)).toBe(beforeOff[1]);
+
+    // Mirror add/remove in place: hire appends a row; departure removes it without disturbing counters.
+    const extra = { ...s.people[2], id: "extra-mirror-row", name: "Extra Person", founder: false, salary: 2222, morale: 70 };
+    s.people.push(extra);
+    t1.members.push(extra.id);
+    FEATURES.workforceCutover = false;
+    const addedOff = [teamPayroll(s, t0.id), teamPayroll(s, t1.id)];
+    FEATURES.workforceCutover = true;
+    expect([teamPayroll(s, t0.id), teamPayroll(s, t1.id)]).toEqual(addedOff);
+    expect([columnTeamCapacity(s, t0), columnTeamCapacity(s, t1)]).toEqual([referenceCapacity(s, t0), referenceCapacity(s, t1)]);
+    s.people = s.people.filter((p) => p.id !== extra.id);
+    t1.members = t1.members.filter((id) => id !== extra.id);
+    FEATURES.workforceCutover = false;
+    const removedOff = [teamPayroll(s, t0.id), teamPayroll(s, t1.id)];
+    FEATURES.workforceCutover = true;
+    expect([teamPayroll(s, t0.id), teamPayroll(s, t1.id)]).toEqual(removedOff);
+    expect([columnTeamCapacity(s, t0), columnTeamCapacity(s, t1)]).toEqual([referenceCapacity(s, t0), referenceCapacity(s, t1)]);
   });
 
   it("works before company registration (founder salary counted once) and on a save/reload", () => {

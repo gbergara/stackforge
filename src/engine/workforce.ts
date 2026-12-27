@@ -468,6 +468,17 @@ export class Workforce {
     return this.extras[Math.floor(id / this.chunkSize)].flags[c.off];
   }
 
+  salaryOf(id: number): number | undefined {
+    const c = this.locate(id);
+    return c?.chunk.active[c.off] ? c.chunk.salary[c.off] : undefined;
+  }
+
+  moraleOf(id: number): number | undefined {
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return undefined;
+    return this.extras[Math.floor(id / this.chunkSize)].morale?.[c.off] ?? 0;
+  }
+
   entityOf(id: number): number | undefined {
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return undefined;
