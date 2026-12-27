@@ -7,7 +7,7 @@ import type { Sub } from "./acquisitions";
 import { employerSS, spend } from "./ledger";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
-import { cityById, homeCityOf } from "./data/offices";
+import { citiesIn, cityById, homeCityOf } from "./data/offices";
 import { TOP_MGR } from "./data/people";
 import { clamp } from "./models";
 import { feed, fmt$, uid } from "./core";
@@ -26,6 +26,15 @@ export interface SpinPlan {
   cc: string;
   cost: number;
 }
+export interface SpinLocation {
+  /** stable key: `${country}:${city}` */
+  key: string;
+  cc: string;
+  city: string;
+  members: number;
+  officeMembers: number;
+  remoteMembers: number;
+}
 export type SpinCheck = SpinPlan | { ok: false; error: string };
 
 const isLeader = (p: Person) => p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
@@ -35,8 +44,50 @@ export const isClientDeliveryTeam = (t: Team) =>
   !!t.duties?.includes("clients") ||
   t.alloc.some((a) => (a.target.kind === "contract" || a.target.kind === "bizdev") && (a.share ?? 0) > 0.001);
 
+/** Places where this team can base its outsourcing subsidiary: where its people already work from an office, or
+ * where remote members live (their country). To open in another office, move the team there first; to open in
+ * another country, put someone remote there first. */
+export function spinLocations(s: GameState, teamId: string): SpinLocation[] {
+  const team = s.teams.find((t) => t.id === teamId);
+  if (!team) return [];
+  const map = new Map<string, SpinLocation>();
+  const add = (city: string, cc: string, remote: boolean) => {
+    const key = `${cc}:${city}`;
+    const l = map.get(key) ?? { key, cc, city, members: 0, officeMembers: 0, remoteMembers: 0 };
+    l.members++;
+    if (remote) l.remoteMembers++;
+    else l.officeMembers++;
+    map.set(key, l);
+  };
+  for (const id of team.members) {
+    const p = s.people.find((x) => x.id === id);
+    if (!p) continue;
+    if (p.mode === "remote" && p.cc) {
+      const pc = p.city ? cityById(p.city) : undefined;
+      const homeOffice = s.offices.find((o) => cityById(o.city).cc === p.cc)?.city;
+      const city =
+        (pc && pc.cc === p.cc && pc.id) ||
+        homeOffice ||
+        citiesIn(p.cc)[0]?.id ||
+        (cityById(homeCityOf(s)).cc === p.cc ? homeCityOf(s) : "");
+      if (city) add(city, p.cc, true);
+      continue;
+    }
+    const o = s.offices.find((x) => x.id === (p.office ?? s.hq)) ?? s.offices.find((x) => x.id === s.hq);
+    if (o) {
+      add(o.city, cityById(o.city).cc, false);
+      continue;
+    }
+    const fallback = s.company?.city ?? homeCityOf(s);
+    if (fallback) add(fallback, cityById(fallback).cc, false);
+  }
+  return [...map.values()].sort(
+    (a, b) => b.members - a.members || b.officeMembers - a.officeMembers || a.cc.localeCompare(b.cc) || a.city.localeCompare(b.city),
+  );
+}
+
 /** Check whether a team can become (or move into) an outsourcing subsidiary, and what it costs to set up. */
-export function spinOutPlan(s: GameState, teamId: string): SpinCheck {
+export function spinOutPlan(s: GameState, teamId: string, place?: string): SpinCheck {
   if (!s.company) return { ok: false, error: tr("Register a business first.") };
   const team = s.teams.find((t) => t.id === teamId);
   if (!team) return { ok: false, error: tr("That team is gone.") };
@@ -61,15 +112,16 @@ export function spinOutPlan(s: GameState, teamId: string): SpinCheck {
       ok: false,
       error: tr("Move its product work to another team first: an outsourcing subsidiary delivers client work and services."),
     };
-  const counts = new Map<string, number>();
-  for (const p of members) {
-    const oid = p.office ?? s.hq;
-    if (oid) counts.set(oid, (counts.get(oid) ?? 0) + 1);
-  }
-  const topOffice = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
-    office = s.offices.find((o) => o.id === topOffice) ?? s.offices.find((o) => o.id === s.hq),
-    city = office?.city ?? s.company.city ?? homeCityOf(s),
-    cc = cityById(city)?.cc ?? s.company.cc ?? "ES";
+  const locations = spinLocations(s, teamId),
+    chosen = place ? locations.find((l) => l.key === place) : locations[0];
+  if (place && !chosen)
+    return {
+      ok: false,
+      error: tr("The subsidiary can't start there yet: move someone to an office there first, or make them remote in that country."),
+    };
+  const fallback = s.company.city ?? homeCityOf(s),
+    city = chosen?.city ?? fallback,
+    cc = chosen?.cc ?? cityById(city)?.cc ?? s.company.cc ?? "ES";
   return { ok: true, team, members, city, cc, cost: entitySetupCost(cc, s) };
 }
 
@@ -82,8 +134,8 @@ function detachFromOrgs(s: GameState, teamId: string) {
 export const defaultOutsourcingName = (s: GameState, teamName: string) => `${s.company?.name ?? teamName} ${teamName}`.trim().slice(0, 40);
 
 /** Create an outsourcing subsidiary around a real team (people stay in their team and keep their tenure). */
-export function spinOutSub(s: GameState, teamId: string, rawName: string): string {
-  const plan = spinOutPlan(s, teamId);
+export function spinOutSub(s: GameState, teamId: string, rawName: string, place?: string): string {
+  const plan = spinOutPlan(s, teamId, place);
   if (!plan.ok) return plan.error;
   const name = rawName.trim().slice(0, 40) || defaultOutsourcingName(s, plan.team.name);
   if ((s.subs ?? []).some((x) => x.name.toLowerCase() === name.toLowerCase()) || s.company?.name.toLowerCase() === name.toLowerCase())

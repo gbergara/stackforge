@@ -8,7 +8,7 @@ import { contractsTick, receivablesTick } from "./contracts";
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
-import { groupSubHeads, isOutsourcingSub, outsourcingStats, outsourcingSubs, spinOutPlan, subHeads } from "./outsourcing";
+import { groupSubHeads, isOutsourcingSub, outsourcingStats, outsourcingSubs, spinLocations, spinOutPlan, subHeads } from "./outsourcing";
 import { mergeSub, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
@@ -253,5 +253,41 @@ describe("[#266] outsourcing subsidiary", () => {
       true,
     );
     expect(s.contracts.find((v) => v.id === contract.id)!.sub).toBe(x.id);
+  });
+
+  it("chooses the subsidiary location only where the team works or is remote, and uses its country's set-up cost", () => {
+    const s = setup();
+    const [a, b, c] = [hire(s, "Ana Dev"), hire(s, "Boss Dev"), hire(s, "Cid Dev")];
+    team(s, "t1", "Client Squad", [a, b, c]);
+    s.offices.push({
+      id: "of1",
+      city: "lis",
+      kind: "office",
+      name: "Lisbon HQ",
+      m2: 100,
+      desks: 10,
+      cond: 70,
+      own: false,
+      rent: 1000,
+      value: 0,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    });
+    b.office = "of1";
+    c.mode = "remote";
+    c.cc = "EE";
+    c.office = "of0";
+    const locs = spinLocations(s, "t1");
+    expect(locs.map((l) => `${l.cc}:${l.city}`)).toEqual(expect.arrayContaining(["ES:mad", "PT:lis", "EE:tll"]));
+    const lis = locs.find((l) => l.key === "PT:lis")!;
+    expect(lis).toMatchObject({ officeMembers: 1 });
+    expect(locs.find((l) => l.key === "EE:tll")).toMatchObject({ remoteMembers: 1 });
+    const plan = spinOutPlan(s, "t1", "PT:lis");
+    expect(plan).toMatchObject({ ok: true, cc: "PT", city: "lis", cost: entitySetupCost("PT", s) });
+    expect(spinOutPlan(s, "t1", "DE:ber")).toMatchObject({ ok: false });
+    const msg = act(s, { t: "spinOut", team: "t1", name: "Lisbon Delivery", place: "PT:lis" });
+    expect(msg).toContain("Lisbon Delivery");
+    expect(outsourcingSubs(s)[0]).toMatchObject({ cc: "PT", city: "lis" });
   });
 });

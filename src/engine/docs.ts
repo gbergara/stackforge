@@ -2344,6 +2344,10 @@ export const DOCS: Doc[] = [
     p: [
       ["cost allocation", "activity-based costing by occupied desk (Cooper & Kaplan 1988)"],
       ["spin-out set-up", "entitySetupCost(country) already used for local entities"],
+      [
+        "spin-out location",
+        "an office city where team members already work, or a country where team members are remote; move the team there first",
+      ],
     ],
     ref: "Cooper, R. & Kaplan, R. S. (1988). Measure Costs Right: Make the Right Decisions. Harvard Business Review 66(5), 96–103. Payroll and employer social security use the existing cited country model.",
     links: [

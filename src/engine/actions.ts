@@ -187,7 +187,7 @@ export type Action =
   | { t: "okrMark"; okr: string; step: string; v: boolean }
   | { t: "mergeSub"; id: string }
   | { t: "trimSub"; id: string; n: number }
-  | { t: "spinOut"; team: string; name: string }
+  | { t: "spinOut"; team: string; name: string; place?: string }
   | { t: "moveTeamToSub"; team: string; sub: string }
   | { t: "dissolveSub"; id: string }
   | { t: "returnTeam"; team: string }
@@ -607,7 +607,7 @@ function run(s: GameState, a: Action): string {
     case "trimSub": // [#81]
       return trimSub(s, a.id, a.n);
     case "spinOut": // [#266]
-      return spinOutSub(s, a.team, a.name);
+      return spinOutSub(s, a.team, a.name, a.place);
     case "moveTeamToSub":
       return moveTeamIntoSub(s, a.team, a.sub);
     case "dissolveSub":

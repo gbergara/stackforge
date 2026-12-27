@@ -2,13 +2,21 @@
 import { useState } from "react";
 import { fmt$, shortDate, type GameState } from "../engine";
 import type { Sub } from "../engine/acquisitions";
-import { defaultOutsourcingName, isClientDeliveryTeam, outsourcingStats, outsourcingSubs, spinOutPlan } from "../engine/outsourcing";
+import {
+  defaultOutsourcingName,
+  isClientDeliveryTeam,
+  outsourcingStats,
+  outsourcingSubs,
+  spinLocations,
+  spinOutPlan,
+} from "../engine/outsourcing";
 import { tr, tx } from "../i18n";
 import { Flag } from "./face";
 import { Pill, openDeep } from "./kit";
 import { dispatch } from "./store";
 import { TeamPicker } from "./TeamPicker";
 import { cityById } from "../engine/data/offices";
+import { CNAME } from "../engine/data/people";
 
 function SubCard({ s, x }: { s: GameState; x: Sub }) {
   const st = outsourcingStats(s, x);
@@ -118,8 +126,11 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
   const eligible = parentClientTeams.filter((t) => spinOutPlan(s, t.id).ok);
   const [teamId, setTeamId] = useState(() => eligible[0]?.id ?? "");
   const [name, setName] = useState("");
+  const [place, setPlace] = useState("");
   const selected = eligible.find((t) => t.id === teamId) ?? eligible[0];
-  const plan = selected ? spinOutPlan(s, selected.id) : null;
+  const locations = selected ? spinLocations(s, selected.id) : [];
+  const chosenPlace = locations.some((l) => l.key === place) ? place : (locations[0]?.key ?? "");
+  const plan = selected ? spinOutPlan(s, selected.id, chosenPlace || undefined) : null;
   const cost = plan?.ok ? plan.cost : 0;
   const selectedContracts = selected
     ? s.contracts.filter((c) => selected.alloc.some((a) => a.target.kind === "contract" && a.target.id === c.id)).length
@@ -186,6 +197,21 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
                 label={tr("Team to spin out")}
                 style={{ width: 240 }}
               />
+              {locations.length > 0 && (
+                <select
+                  value={chosenPlace}
+                  onChange={(e) => setPlace(e.target.value)}
+                  aria-label={tr("Where the subsidiary is based")}
+                  style={{ width: 235 }}
+                >
+                  {locations.map((l) => (
+                    <option key={l.key} value={l.key}>
+                      {tx(cityById(l.city).l)}, {tr(CNAME[l.cc] ?? l.cc)} ·{" "}
+                      {l.members === 1 ? tr("1 team member") : tr("{{n}} team members", { n: l.members })}
+                    </option>
+                  ))}
+                </select>
+              )}
               <input
                 type="text"
                 value={name}
@@ -200,8 +226,14 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
                 disabled={s.cash < cost}
                 title={tr("Legal set-up for the subsidiary in {{cc}}: {{cost}}", { cc: plan.cc, cost: fmt$(cost) })}
                 onClick={() => {
-                  dispatch({ t: "spinOut", team: selected.id, name: name.trim() || defaultOutsourcingName(s, selected.name) });
+                  dispatch({
+                    t: "spinOut",
+                    team: selected.id,
+                    name: name.trim() || defaultOutsourcingName(s, selected.name),
+                    place: chosenPlace,
+                  });
                   setName("");
+                  setPlace("");
                 }}
               >
                 {tr("Spin out · {{cost}} set-up", { cost: fmt$(cost) })}
@@ -215,6 +247,13 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
               })}
               {s.cash < cost ? ` · ${tr("Not enough cash ({{v0}}).", { v0: fmt$(s.cash) })}` : ""}
             </span>
+            {locations.length > 0 && (
+              <span className="tiny mute">
+                {tr(
+                  "Available places are where this team already works: an office city (move the team there first) or a country where members are remote. Set-up cost follows the chosen country.",
+                )}
+              </span>
+            )}
           </>
         ) : (
           <p className="small mute">

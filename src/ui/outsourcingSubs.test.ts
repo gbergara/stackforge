@@ -109,4 +109,32 @@ describe("[#266] outsourcing UI", () => {
     expect(html).toContain("stay in the parent company");
     expect(html).not.toContain("Finance Delivery");
   });
+
+  it("shows the eligible starting locations for the spun-out company", () => {
+    const s = setup();
+    const p2 = makePerson(s, { name: "Boss Dev", cc: "ES", sk: [70, 60, 50, 40], techs: ["PHP"], trait: "Calm" }, "frontend", 3000);
+    Object.assign(p2, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite" });
+    s.people.push(p2);
+    s.teams.find((t) => t.id === "t1")!.members.push(p2.id);
+    s.offices.push({
+      id: "of1",
+      city: "lis",
+      kind: "office",
+      name: "Lisbon HQ",
+      m2: 100,
+      desks: 10,
+      cond: 70,
+      own: false,
+      rent: 1000,
+      value: 0,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    });
+    p2.office = "of1";
+    const html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
+    expect(html).toContain("Where the subsidiary is based");
+    expect(html).toContain("Lisbon");
+    expect(html).toContain("Available places are where this team already works");
+  });
 });
