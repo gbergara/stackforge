@@ -11,6 +11,8 @@ import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./save
 import { createBrowserEngineClient } from "./engineWorker";
 import type { EngineClient } from "../engine/workerClient";
 import { isNewerVersion, setStoredChannel, switchChannelUrl } from "./versions";
+import { createIdbChunkBackend } from "./chunkIdb";
+import { exportChunkArchive, importChunkArchive, readChunkSnapshot, writeChunkSnapshot } from "../engine/chunkSave";
 import type { DashboardProjection, ProjectionEnvelope, ProjectionRequest } from "../engine/projection";
 import i18next from "i18next";
 import { lang as currentLang } from "../i18n/core";
@@ -1262,6 +1264,13 @@ export function boot(onReady: () => void) {
           workerProjection: (request: ProjectionRequest) => workerProject(request),
           workerCommand: (action: Action) => workerCommand(action),
           workerSnapshot: (reason?: "autosave" | "manual" | "exit") => workerSnapshot(reason),
+          chunks: {
+            open: (name?: string) => createIdbChunkBackend(name),
+            write: writeChunkSnapshot,
+            read: readChunkSnapshot,
+            export: exportChunkArchive,
+            import: importChunkArchive,
+          },
         },
       });
     requestAnimationFrame(loop);
