@@ -14,12 +14,33 @@ export interface EmployeeInput {
   /** first 13 skill values (0–100), stored as coarse bytes in the prototype. Fractional-skill fidelity is an open
    *  decision before this column can replace the engine's authoritative skill values. */
   skills?: readonly number[];
+  /** stable engine/UI identifier (e.g. Person.id); unique for the life of the store and lookup-indexed */
+  externalId?: string;
+  /** legal entity / employer code (dictionary-encoded; totals maintained incrementally) */
+  entity?: number;
+  /** 16-bit status flag mask (e.g. founder, manager, on notice, on leave) */
+  flags?: number;
 }
 
-export interface EmployeeRow extends Required<EmployeeInput> {
+export interface EmployeeRow extends Omit<Required<EmployeeInput>, "externalId" | "entity" | "flags"> {
   id: number;
   skills: number[];
 }
+
+export interface EmployeeRowExtended extends EmployeeRow {
+  externalId?: string;
+  entity: number;
+  flags: number;
+}
+
+export const EMPLOYEE_FLAGS = {
+  founder: 1,
+  manager: 2,
+  onNotice: 4,
+  onLeave: 8,
+  remote: 16,
+  contractor: 32,
+} as const;
 
 export interface Bucket {
   count: number;
@@ -74,6 +95,11 @@ interface DimIndex {
   heads: Map<number, Membership>;
   chunks: IndexChunk[];
 }
+interface ExtraChunk {
+  idCode: Uint32Array;
+  entity: Uint32Array;
+  flags: Uint16Array;
+}
 const emptyIndexChunk = (chunk: number): IndexChunk => {
   const prev = new Int32Array(chunk),
     next = new Int32Array(chunk);
@@ -81,6 +107,11 @@ const emptyIndexChunk = (chunk: number): IndexChunk => {
   next.fill(-1);
   return { prev, next };
 };
+const emptyExtraChunk = (chunk: number): ExtraChunk => ({
+  idCode: new Uint32Array(chunk),
+  entity: new Uint32Array(chunk),
+  flags: new Uint16Array(chunk),
+});
 const MAX_CODE = 0xffffffff;
 const isCode = (v: number): boolean => Number.isInteger(v) && v >= 0 && v <= MAX_CODE;
 
@@ -141,6 +172,10 @@ export class Workforce {
   };
   private readonly indexedDims: readonly WorkforceDimension[];
   private readonly indexes = new Map<WorkforceDimension, DimIndex>();
+  private readonly extras: ExtraChunk[] = [];
+  private readonly idDictionary = new CodeDictionary();
+  private readonly idRows = new Map<string, number>();
+  private readonly entityTotals = new Map<number, Bucket>();
 
   constructor(chunkSize = WORKFORCE_CHUNK, options: WorkforceOptions = {}) {
     if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 65535) throw new Error("Invalid workforce chunk size");
@@ -177,10 +212,27 @@ export class Workforce {
     if (!isCode(input.role) || !isCode(input.team) || !isCode(input.office)) throw new Error("Dictionary code out of Uint32 range");
     if (input.status !== undefined && (!Number.isInteger(input.status) || input.status < 0 || input.status > 255))
       throw new Error("Status must be an integer between 0 and 255");
+    const entity = input.entity ?? 0;
+    if (!isCode(entity)) throw new Error("Dictionary code out of Uint32 range");
+    const flags = input.flags ?? 0;
+    if (!Number.isInteger(flags) || flags < 0 || flags > 0xffff) throw new Error("Flags must be an integer between 0 and 65535");
+    if (input.externalId !== undefined) {
+      if (typeof input.externalId !== "string" || !input.externalId) throw new Error("External id must be a non-empty string");
+      if (this.idRows.has(input.externalId)) throw new Error(`Duplicate external id: ${input.externalId}`);
+    }
     const id = this.rows++;
     const ci = Math.floor(id / this.chunkSize),
       off = id % this.chunkSize;
-    const c = (this.chunks[ci] ??= emptyChunk(this.chunkSize));
+    const c = (this.chunks[ci] ??= emptyChunk(this.chunkSize)),
+      extra = (this.extras[ci] ??= emptyExtraChunk(this.chunkSize));
+    if (input.externalId !== undefined) {
+      // code 0 means no external id, so dictionary codes start at 1 in this column
+      extra.idCode[off] = this.idDictionary.code(input.externalId) + 1;
+      this.idRows.set(input.externalId, id);
+    }
+    extra.entity[off] = entity;
+    extra.flags[off] = flags;
+    this.bumpMap(this.entityTotals, entity, 1, input.salary);
     c.salary[off] = input.salary;
     c.role[off] = input.role;
     c.team[off] = input.team;
@@ -205,12 +257,14 @@ export class Workforce {
       team = c.chunk.team[c.off],
       office = c.chunk.office[c.off];
     for (const dim of this.indexedDims) this.unlinkIndex(dim, dim === "role" ? role : dim === "team" ? team : office, id);
+    const extra = this.extras[Math.floor(id / this.chunkSize)];
     c.chunk.active[c.off] = 0;
     this.activeCount--;
     this.payroll -= old;
     this.bump("role", role, -1, -old);
     this.bump("team", team, -1, -old);
     this.bump("office", office, -1, -old);
+    this.bumpMap(this.entityTotals, extra.entity[c.off], -1, -old);
     return true;
   }
 
@@ -226,6 +280,7 @@ export class Workforce {
     this.bump("role", c.chunk.role[c.off], 0, delta);
     this.bump("team", c.chunk.team[c.off], 0, delta);
     this.bump("office", c.chunk.office[c.off], 0, delta);
+    this.bumpMap(this.entityTotals, this.extras[Math.floor(id / this.chunkSize)].entity[c.off], 0, delta);
     return delta;
   }
 
@@ -275,6 +330,61 @@ export class Workforce {
     return true;
   }
 
+  /** Change a row's legal entity/employer code and keep entity totals incremental. */
+  setEntity(id: number, entity: number): boolean {
+    if (!isCode(entity)) throw new Error("Dictionary code out of Uint32 range");
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return false;
+    const extra = this.extras[Math.floor(id / this.chunkSize)],
+      old = extra.entity[c.off];
+    if (old === entity) return false;
+    const salary = c.chunk.salary[c.off];
+    this.bumpMap(this.entityTotals, old, -1, -salary);
+    extra.entity[c.off] = entity;
+    this.bumpMap(this.entityTotals, entity, 1, salary);
+    return true;
+  }
+
+  /** Replace the 16-bit status flag mask for a row (see EMPLOYEE_FLAGS). */
+  setFlags(id: number, flags: number): boolean {
+    if (!Number.isInteger(flags) || flags < 0 || flags > 0xffff) throw new Error("Flags must be an integer between 0 and 65535");
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return false;
+    const extra = this.extras[Math.floor(id / this.chunkSize)];
+    if (extra.flags[c.off] === flags) return false;
+    extra.flags[c.off] = flags;
+    return true;
+  }
+
+  /** Active or departed row bound to a stable external ID (e.g. Person.id). */
+  rowOfId(externalId: string): number | undefined {
+    return this.idRows.get(externalId);
+  }
+
+  externalIdOf(row: number): string | undefined {
+    const c = this.locate(row);
+    if (!c) return undefined;
+    const code = this.extras[Math.floor(row / this.chunkSize)]?.idCode[c.off] ?? 0;
+    return code ? this.idDictionary.name(code - 1) : undefined;
+  }
+
+  flagsOf(id: number): number | undefined {
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return undefined;
+    return this.extras[Math.floor(id / this.chunkSize)].flags[c.off];
+  }
+
+  entityOf(id: number): number | undefined {
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return undefined;
+    return this.extras[Math.floor(id / this.chunkSize)].entity[c.off];
+  }
+
+  /** Incremental headcount/salary totals by legal entity/employer code. */
+  entityBuckets(): Map<number, Bucket> {
+    return copyBuckets(this.entityTotals);
+  }
+
   setStatus(id: number, status: number): boolean {
     if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error("Status must be an integer between 0 and 255");
     const c = this.locate(id);
@@ -305,6 +415,16 @@ export class Workforce {
       status: c.chunk.status[c.off],
       skills,
     };
+  }
+
+  /** Materialise a row with identity, legal entity and status flags included. */
+  getExtended(id: number): EmployeeRowExtended | undefined {
+    const base = this.get(id);
+    if (!base) return undefined;
+    const c = this.locate(id)!,
+      extra = this.extras[Math.floor(id / this.chunkSize)],
+      externalId = extra.idCode[c.off] ? this.idDictionary.name(extra.idCode[c.off] - 1) : undefined;
+    return { ...base, ...(externalId ? { externalId } : {}), entity: extra.entity[c.off], flags: extra.flags[c.off] };
   }
 
   /** Incremental per-dimension totals (copies, safe for callers to read). */
@@ -434,6 +554,19 @@ export class Workforce {
         for (let i = 0; i < this.chunkSize; i++, rowId++) if (c.active[i] && !seen[rowId]) errors.push(`${dim} index missing row ${rowId}`);
       }
     }
+    // Verify legal-entity totals against a full scan of the extra entity column.
+    const expectedEntities = new Map<number, Bucket>();
+    let extraRow = 0;
+    for (const c of this.chunks) {
+      const extra = this.extras[Math.floor(extraRow / this.chunkSize)];
+      for (let i = 0; i < this.chunkSize; i++, extraRow++) if (c.active[i]) this.bumpMap(expectedEntities, extra.entity[i], 1, c.salary[i]);
+    }
+    for (const [code, want] of expectedEntities) {
+      const got = this.entityTotals.get(code);
+      if (!got || got.count !== want.count || got.salary !== want.salary)
+        errors.push(`entity[${code}] ${got ? `${got.count}/${got.salary}` : "missing"} != ${want.count}/${want.salary}`);
+    }
+    for (const code of this.entityTotals.keys()) if (!expectedEntities.has(code)) errors.push(`entity[${code}] only in incremental totals`);
     return { ok: errors.length === 0, errors };
   }
 
@@ -459,9 +592,16 @@ export class Workforce {
     return bytes;
   }
 
-  /** Resident bytes of all column arrays, including member indexes. */
+  /** Resident bytes of identity/entity/flag columns. */
+  extraBytes(): number {
+    let bytes = 0;
+    for (const c of this.extras) bytes += c.idCode.byteLength + c.entity.byteLength + c.flags.byteLength;
+    return bytes;
+  }
+
+  /** Resident bytes of all column arrays, including member indexes and extra columns. */
   totalBytes(): number {
-    return this.approxBytes() + this.indexBytes();
+    return this.approxBytes() + this.indexBytes() + this.extraBytes();
   }
 
   /** Copy the hot columns into contiguous arrays (used by the Rust/WASM challenger and differential checks).
@@ -563,7 +703,10 @@ export class Workforce {
   }
 
   private bump(dim: WorkforceDimension, code: number, dCount: number, dSalary: number): void {
-    const map = this.dimensions[dim];
+    this.bumpMap(this.dimensions[dim], code, dCount, dSalary);
+  }
+
+  private bumpMap(map: Map<number, Bucket>, code: number, dCount: number, dSalary: number): void {
     let b = map.get(code);
     if (!b) {
       if (!dCount && !dSalary) return;

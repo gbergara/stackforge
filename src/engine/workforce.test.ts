@@ -185,7 +185,7 @@ describe("[#321] columnar workforce", () => {
       expect(w.buckets(dim).size).toBe(codes.size);
     }
     expect(w.indexBytes()).toBeGreaterThan(0);
-    expect(w.totalBytes()).toBe(w.approxBytes() + w.indexBytes());
+    expect(w.totalBytes()).toBe(w.approxBytes() + w.indexBytes() + w.extraBytes());
     expect(w.reconcile()).toEqual({ ok: true, errors: [] });
 
     const teamOnly = new Workforce(2, { indexedDims: ["team"] });
@@ -194,6 +194,53 @@ describe("[#321] columnar workforce", () => {
     expect([...teamOnly.members("team", 4)]).toEqual([id]);
     expect(() => [...teamOnly.members("role", 0)]).toThrow(/not enabled/);
     expect(teamOnly.reconcile()).toEqual({ ok: true, errors: [] });
+  });
+
+  it("stores stable external ids, legal entities and status flags with incremental entity totals", () => {
+    const w = new Workforce(3);
+    const a = w.add({ role: 1, team: 2, office: 0, salary: 2000, externalId: "me", entity: 4, flags: 1 | 2 });
+    const b = w.add({ role: 1, team: 2, office: 0, salary: 1500, externalId: "p1", entity: 4 });
+    const c = w.add({ role: 2, team: 2, office: 0, salary: 1000, externalId: "p2", entity: 9, flags: 16 });
+    expect(w.rowOfId("me")).toBe(a);
+    expect(w.rowOfId("missing")).toBeUndefined();
+    expect(w.externalIdOf(a)).toBe("me");
+    expect(w.externalIdOf(b)).toBe("p1");
+    expect(w.getExtended(a)).toMatchObject({ id: a, salary: 2000, externalId: "me", entity: 4, flags: 3 });
+    expect(w.getExtended(b)).toMatchObject({ externalId: "p1", entity: 4, flags: 0 });
+    expect(w.entityOf(a)).toBe(4);
+    expect(w.flagsOf(c)).toBe(16);
+    expect(w.entityBuckets()).toEqual(
+      new Map([
+        [4, { count: 2, salary: 3500 }],
+        [9, { count: 1, salary: 1000 }],
+      ]),
+    );
+
+    expect(() => w.add({ role: 0, team: 0, office: 0, salary: 900, externalId: "p1" })).toThrow(/Duplicate external id/);
+    expect(w.count).toBe(3);
+    expect(w.capacityUsed).toBe(3);
+    expect(w.totalSalary).toBe(4500);
+    expect(() => w.add({ role: 0, team: 0, office: 0, salary: 900, flags: 65536 })).toThrow(/Flags/);
+    expect(() => w.add({ role: 0, team: 0, office: 0, salary: 900, entity: -1 })).toThrow(/range/);
+
+    expect(w.setSalary(b, 1800)).toBe(300);
+    expect(w.setEntity(c, 4)).toBe(true);
+    expect(w.setEntity(c, 4)).toBe(false);
+    expect(w.setFlags(c, 4 | 16)).toBe(true);
+    expect(w.setFlags(c, 4 | 16)).toBe(false);
+    expect(w.entityBuckets()).toEqual(new Map([[4, { count: 3, salary: 4800 }]]));
+    expect(w.setEntity(999, 1)).toBe(false);
+    expect(w.reconcile()).toEqual({ ok: true, errors: [] });
+
+    expect(w.remove(a)).toBe(true);
+    expect(w.getExtended(a)).toBeUndefined();
+    expect(w.entityOf(a)).toBeUndefined();
+    expect(w.flagsOf(a)).toBeUndefined();
+    expect(w.externalIdOf(a)).toBe("me"); // identity stays reserved and stable after departure
+    expect(w.rowOfId("me")).toBe(a);
+    expect(() => w.add({ role: 0, team: 0, office: 0, salary: 100, externalId: "me" })).toThrow(/Duplicate external id/);
+    expect(w.entityBuckets()).toEqual(new Map([[4, { count: 2, salary: 2800 }]]));
+    expect(w.reconcile()).toEqual({ ok: true, errors: [] });
   });
 
   it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
