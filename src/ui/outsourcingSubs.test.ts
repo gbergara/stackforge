@@ -81,6 +81,7 @@ describe("[#266] outsourcing UI", () => {
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Client Squad");
     expect(html).toContain("Growth");
+    expect(html).toContain("Capacity");
     expect(html).toContain("Customers (1)");
     expect(html).toContain("Run client work automatically");
     expect(html).not.toContain("Just me");

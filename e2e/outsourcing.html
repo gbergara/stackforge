@@ -52,6 +52,12 @@ f.onload = async () => {
     const growth = W.document.querySelector("main").innerText;
     if (!/Monthly client receipts/.test(growth) || !/Monthly profit/.test(growth)) throw new Error("growth charts missing");
     await axe("subsidiary growth");
+    const capacityTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Capacity/.test(b.textContent));
+    if (!capacityTab) throw new Error("subsidiary capacity tab missing");
+    capacityTab.click(); await wait(150);
+    const capacity = W.document.querySelector("main").innerText;
+    if (!/Utilization/.test(capacity) || !/Bench/.test(capacity)) throw new Error("capacity metrics missing");
+    await axe("subsidiary capacity");
     const customersTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Customers/.test(b.textContent));
     if (!customersTab) throw new Error("subsidiary customers tab missing");
     customersTab.click(); await wait(150);

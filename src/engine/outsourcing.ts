@@ -10,7 +10,7 @@ import { entitySetupCost } from "./employment";
 import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
 import { TOP_MGR } from "./data/people";
 import { dayRate } from "./data/gigs";
-import { contractShare, gigPayFor, offerEta, takeOffer, teamMeetsBar } from "./contracts";
+import { contractPct, contractShare, gigPayFor, offerEta, takeOffer, teamFreeIn, teamMeetsBar } from "./contracts";
 import { clamp } from "./models";
 import { dateOf, dow, feed, fmt$, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
@@ -301,6 +301,80 @@ export function outsourcingStats(s: GameState, x: Sub): OutsourcingStats {
     owed,
     clients,
     received: x.earnedRev ?? 0,
+  };
+}
+
+export interface OutsourceTeamCapacity {
+  team: Team;
+  members: Person[];
+  payroll: number;
+  committed: number;
+  utilization: number;
+  billable: number;
+  bench: number;
+  benchCost: number;
+  contracts: { id: string; client: string; title: string; pay: number; pct: number; daysLeft: number; endingSoon: boolean }[];
+  endingSoon: number;
+}
+export interface OutsourcingCapacity {
+  teams: OutsourceTeamCapacity[];
+  heads: number;
+  payroll: number;
+  utilization: number;
+  billable: number;
+  bench: number;
+  benchCost: number;
+  endingSoon: number;
+}
+
+/** Capacity and bench view for an outsourcing arm: contract share of each team's time, idle people and cost. */
+export function outsourcingCapacity(s: GameState, x: Sub): OutsourcingCapacity {
+  const teams: OutsourceTeamCapacity[] = s.teams
+    .filter((t) => t.sub === x.id)
+    .map((team) => {
+      const members = team.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p),
+        payroll = members.reduce((a, p) => a + (p.service != null ? 0 : p.salary * (1 + employerSS(s, p))), 0),
+        committed = clamp(teamFreeIn(s, team.id).committed, 0, 1),
+        contracts = s.contracts
+          .filter((c) => contractShare(s, c)?.team === team.id)
+          .map((c) => {
+            const daysLeft = Math.max(0, c.dl - (s.day - c.start));
+            return {
+              id: c.id,
+              client: c.client,
+              title: c.title,
+              pay: c.pay,
+              pct: contractPct(c),
+              daysLeft,
+              endingSoon: daysLeft <= 30,
+            };
+          });
+      return {
+        team,
+        members,
+        payroll,
+        committed,
+        utilization: committed,
+        billable: members.length * committed,
+        bench: members.length * (1 - committed),
+        benchCost: payroll * (1 - committed),
+        contracts,
+        endingSoon: contracts.filter((c) => c.endingSoon).length,
+      };
+    })
+    .sort((a, b) => b.utilization - a.utilization || b.payroll - a.payroll || a.team.name.localeCompare(b.team.name));
+  const heads = teams.reduce((a, t) => a + t.members.length, 0),
+    payroll = teams.reduce((a, t) => a + t.payroll, 0),
+    utilization = payroll > 0 ? teams.reduce((a, t) => a + t.payroll * t.utilization, 0) / payroll : 0;
+  return {
+    teams,
+    heads,
+    payroll,
+    utilization,
+    billable: heads * utilization,
+    bench: heads * (1 - utilization),
+    benchCost: payroll * (1 - utilization),
+    endingSoon: teams.reduce((a, t) => a + t.endingSoon, 0),
   };
 }
 

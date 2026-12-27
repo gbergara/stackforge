@@ -12,6 +12,7 @@ import {
   autoOutsourcingTick,
   groupSubHeads,
   isOutsourcingSub,
+  outsourcingCapacity,
   outsourcingClients,
   outsourcingMonths,
   outsourcingStats,
@@ -332,5 +333,24 @@ describe("[#266] outsourcing subsidiary", () => {
     s.offers.push(o2);
     autoOutsourcingTick(s);
     expect(s.contracts.some((c) => c.client === "Beta LLC")).toBe(false);
+  });
+
+  it("reports team utilization, bench cost and contracts ending soon", () => {
+    const s = setup();
+    const [a, b] = [hire(s, "Ana Dev", "backend", 3000), hire(s, "Boss Dev", "frontend", 4000)];
+    team(s, "t1", "Client Squad", [a, b]);
+    act(s, { t: "spinOut", team: "t1", name: "BenchCo" });
+    const x = outsourcingSubs(s)[0]!;
+    let cap = outsourcingCapacity(s, x);
+    expect(cap).toMatchObject({ heads: 2, billable: 0, bench: 2, endingSoon: 0 });
+    expect(cap.utilization).toBe(0);
+    expect(cap.benchCost).toBeCloseTo(cap.payroll, 4);
+    s.offers.push(offer(20_000, 0.5));
+    expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
+    cap = outsourcingCapacity(s, x);
+    expect(cap.utilization).toBeCloseTo(1, 4);
+    expect(cap.bench).toBeCloseTo(0, 4);
+    expect(cap.endingSoon).toBe(1);
+    expect(cap.teams[0].contracts[0]).toMatchObject({ client: "Acme", endingSoon: true });
   });
 });

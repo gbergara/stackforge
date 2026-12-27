@@ -5,6 +5,7 @@ import { fmt$, shortDate, type GameState, type Offer, type Team } from "../../en
 import { MONTHS } from "../../engine/core";
 import {
   isOutsourcingSub,
+  outsourcingCapacity,
   outsourcingClients,
   outsourcingMonths,
   outsourcingStats,
@@ -22,7 +23,7 @@ import { TeamCard } from "./Team";
 import { TeamPicker } from "../TeamPicker";
 import { dispatch } from "../store";
 
-type SubTab = "overview" | "growth" | "customers" | "teams" | "contracts";
+type SubTab = "overview" | "growth" | "capacity" | "customers" | "teams" | "contracts";
 
 const peopleLabel = (n: number) => (n === 1 ? tr("1 person") : tr("{{n}} people", { n }));
 const teamsLabel = (n: number) => (n === 1 ? tr("1 team") : tr("{{n}} teams", { n }));
@@ -104,6 +105,7 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
       </div>
     );
   const st = outsourcingStats(s, sub),
+    cap = outsourcingCapacity(s, sub),
     hist = outsourcingMonths(s, sub, 12),
     customers = outsourcingClients(s, sub),
     monthLabel = (h: { y: number; m: number }) => `${tr(MONTHS[h.m])} ${String(h.y).slice(2)}`,
@@ -205,6 +207,7 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
         tabs={[
           ["overview", tr("Overview")],
           ["growth", tr("Growth")],
+          ["capacity", tr("Capacity")],
           ["customers", tr("Customers ({{n}})", { n: customers.rows.length })],
           ["teams", tr("Teams & people ({{n}})", { n: st.heads })],
           ["contracts", tr("Contracts & offers ({{n}})", { n: contracts.length + offersCount(s, sub.id) })],
@@ -436,6 +439,98 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
               </div>
             </section>
           </div>
+        </div>
+      )}
+      {tab === "capacity" && (
+        <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+          <div className="ktiles hqkpis">
+            <div className="ktile">
+              <span>{tr("Utilization")}</span>
+              <b className={cap.utilization >= 0.7 ? "good" : cap.utilization >= 0.4 ? "warn" : "bad"}>
+                {Math.round(cap.utilization * 100)}%
+              </b>
+              <small>{tr("{{v0}} billable of {{v1}} people", { v0: cap.billable.toFixed(1), v1: cap.heads })}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Bench")}</span>
+              <b className={cap.benchCost > 0 ? "warn" : "good"}>{cap.bench.toFixed(1)}</b>
+              <small>{tr("{{v0}}/mo idle payroll", { v0: fmt$(Math.round(cap.benchCost)) })}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Ending soon")}</span>
+              <b className={cap.endingSoon > 0 ? "warn" : "good"}>{cap.endingSoon}</b>
+              <small>{tr("contract{{v1}} within 30 days", { v1: cap.endingSoon === 1 ? "" : "s" })}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Team payroll")}</span>
+              <b>{fmt$(Math.round(cap.payroll))}</b>
+              <small>{tr("{{n}} team{{v1}}", { n: cap.teams.length, v1: cap.teams.length === 1 ? "" : "s" })}</small>
+            </div>
+          </div>
+          {cap.benchCost > 0 && cap.utilization < 0.8 && (
+            <div className="callout warn small">
+              {tr(
+                "Bench is {{p}}% of payroll ({{cost}}/month). Turn on automatic client work, take an offer, or move people to another team.",
+                { p: Math.round((1 - cap.utilization) * 100), cost: fmt$(Math.round(cap.benchCost)) },
+              )}
+            </div>
+          )}
+          {cap.teams.length ? (
+            <div className="grid g2" style={{ alignItems: "start" }}>
+              {cap.teams.map((tc) => (
+                <section key={tc.team.id} className="card stack" style={{ gap: 8 }} data-sub-capacity={tc.team.id}>
+                  <div className="row between" style={{ gap: 8 }}>
+                    <div>
+                      <b style={{ borderLeft: `4px solid ${tc.team.color ?? "var(--line)"}`, paddingLeft: 8 }}>{tx(tc.team.name)}</b>
+                      <div className="tiny mute">
+                        {tr("{{n}} people · {{cost}}/mo payroll", { n: tc.members.length, cost: fmt$(Math.round(tc.payroll)) })}
+                      </div>
+                    </div>
+                    <b className={tc.utilization >= 0.7 ? "good" : tc.utilization >= 0.4 ? "warn" : "bad"}>
+                      {Math.round(tc.utilization * 100)}%
+                    </b>
+                  </div>
+                  <Bar
+                    v={Math.round(tc.utilization * 100)}
+                    c={tc.utilization >= 0.7 ? "var(--good)" : tc.utilization >= 0.4 ? "var(--warn)" : "var(--bad)"}
+                  />
+                  <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
+                    <span>{tr("{{v0}} billable", { v0: tc.billable.toFixed(1) })}</span>
+                    <span className={tc.benchCost > 0 ? "warn" : "mute"}>
+                      {tr("{{v0}} bench · {{v1}}/mo", { v0: tc.bench.toFixed(1), v1: fmt$(Math.round(tc.benchCost)) })}
+                    </span>
+                    <span className="mute">
+                      {tr("{{n}} active contract{{v1}}", { n: tc.contracts.length, v1: tc.contracts.length === 1 ? "" : "s" })}
+                    </span>
+                  </div>
+                  {tc.contracts.length ? (
+                    <div className="stack" style={{ gap: 6 }}>
+                      {tc.contracts.map((c) => (
+                        <div key={c.id}>
+                          <div className="row between small" style={{ gap: 8 }}>
+                            <span>
+                              <b>{tx(c.title)}</b> <span className="mute">· {c.client}</span>
+                            </span>
+                            <span className="num">{fmt$(c.pay)}</span>
+                          </div>
+                          <Bar v={Math.round(c.pct)} />
+                          <div className="row between tiny mute">
+                            <span className={c.endingSoon ? "warn" : ""}>{tr("{{left}} days left", { left: c.daysLeft })}</span>
+                            <span>{Math.round(c.pct)}% done</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="small mute">{tr("No active contracts: this whole team is on the bench.")}</p>
+                  )}
+                  <div className="tiny mute">{tc.members.map((p) => `${p.name} (${tx(roleOf(p.role).l)})`).join(" · ")}</div>
+                </section>
+              ))}
+            </div>
+          ) : (
+            <p className="small mute">{tr("No teams assigned yet. Add one in Teams & people.")}</p>
+          )}
         </div>
       )}
       {tab === "customers" && (
