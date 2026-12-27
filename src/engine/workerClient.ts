@@ -16,6 +16,7 @@ export interface EngineClient {
     city?: string;
     name?: string;
     lang?: string;
+    app?: string;
   }): Promise<{ revision: number; gameId: string; checkpoint: string; meta: CheckpointMeta }>;
   command(action: Action, project?: ProjectionRequest): Promise<{ outcome: string; revision: number; projection?: ProjectionEnvelope }>;
   tick(
@@ -46,6 +47,7 @@ export function createSyncClient(): EngineClient {
       lang = o.lang ?? DEFAULT_LANG();
       setLang(lang);
       S = o.game ? deserialize(o.game) : newGame(o.seed, o.city, o.name);
+      if (o.app) S.app = o.app;
       return {
         revision,
         gameId: S.gameId,
@@ -132,7 +134,8 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
   let epoch = 0,
     nextId = 1,
     revision = 0,
-    lastLang: string | undefined;
+    lastLang: string | undefined,
+    lastApp: string | undefined;
   let latestCheckpoint: { epoch: number; revision: number; data: string } | null = null;
   type Pending = {
     id: number;
@@ -190,6 +193,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       cancelOld(epoch);
       revision = 0;
       lastLang = o.lang ?? DEFAULT_LANG();
+      lastApp = o.app;
       const r = await request((requestId, e) => ({
         kind: "init",
         requestId,
@@ -197,6 +201,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
         ...o,
         lang: lastLang!,
         localeData: localeBundle(lastLang!),
+        app: lastApp,
       }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected init reply");
@@ -266,6 +271,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
         game: checkpoint,
         lang: lastLang!,
         localeData: localeBundle(lastLang!),
+        app: lastApp,
       }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected recover reply");

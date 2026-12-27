@@ -62,6 +62,7 @@ import { Life } from "./screens/Life";
 import { HiredHost, PersonHost } from "./person";
 import { t, useLang, lang } from "../i18n";
 import { LangPicker, ThemePicker } from "./pickers";
+import { NewerSaveModal, VersionPicker } from "./versionsUi";
 
 const SCREENS = perLang(
   () =>
@@ -807,6 +808,7 @@ function Menu({ close }: { close: () => void }) {
           <span className="mute">{t("Theme")}</span>
           <ThemePicker />
         </div>
+        <VersionPicker />
         <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
           <span className="mute">{t("Simulation engine")}</span>
           <span className="small">{t("Main thread")}</span>
@@ -964,16 +966,25 @@ export function App() {
   }, [s.speed, engineMode]);
   if (onLanding())
     return (
-      <Landing
-        pickers={
-          <>
-            <LangPicker />
-            <ThemePicker />
-          </>
-        }
-      />
+      <>
+        <Landing
+          pickers={
+            <>
+              <LangPicker />
+              <ThemePicker />
+            </>
+          }
+        />
+        <NewerSaveModal />
+      </>
     );
-  if (engineMode === "worker") return <WorkerPilot />;
+  if (engineMode === "worker")
+    return (
+      <>
+        <WorkerPilot />
+        <NewerSaveModal />
+      </>
+    );
   const ins = insights(s);
   const badge: Record<string, number> = {
     mail: s.feed.filter((f) => f.mail && !f.read && !f.done).length,
@@ -1049,6 +1060,7 @@ export function App() {
       {rep && <RepModal s={s} close={() => setRep(false)} />}
       <PersonHost s={s} go={go} />
       <HiredHost s={s} />
+      <NewerSaveModal />
       {tst && (
         <div className="toast" role="status" key={tst.id}>
           {tx(tst.text)}

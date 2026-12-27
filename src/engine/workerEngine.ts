@@ -47,6 +47,7 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
         try {
           applyLang(msg.lang, msg.localeData);
           S = msg.game ? deserialize(msg.game) : newGame(msg.seed, msg.city, msg.name);
+          if (msg.app) S.app = msg.app;
           reply({
             kind: "ready",
             requestId: msg.requestId,

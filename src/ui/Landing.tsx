@@ -2,7 +2,9 @@ import { tr, tx } from "../i18n";
 // [M137] The first screen on a first visit: the title, New game (your name and where you grow up) or load a save.
 import { useEffect, useState } from "react";
 import { t } from "../i18n";
-import { importText, startNew, leaveLanding, landingHasSave, savedGames, openSaved, deleteSaved, useGame } from "./store";
+import { importText, startNew, leaveLanding, landingHasSave, savedGames, openSaved, deleteSaved, newerSaveBlocked, useGame } from "./store";
+import { VersionPicker } from "./versionsUi";
+import { siteVersions } from "./versions";
 import { onDbReady } from "./idb";
 import { PlacePicker, placeOfCity } from "./place";
 import { cityById, HOME_CITY } from "../engine/data/offices";
@@ -66,7 +68,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
                 className="sr-only"
                 onChange={async (e) => {
                   const f = e.target.files?.[0];
-                  if (f && !(await importText(await f.text()))) setErr(t("That file isn't a Stackforge save."));
+                  if (f && !(await importText(await f.text())) && !newerSaveBlocked()) setErr(t("That file isn't a Stackforge save."));
                 }}
               />
             </label>
@@ -99,7 +101,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
                           className="btn sm"
                           onClick={() =>
                             void openSaved(r.id).then((ok) => {
-                              if (!ok) setErr(t("That game didn't load."));
+                              if (!ok && !newerSaveBlocked()) setErr(t("That game didn't load."));
                             })
                           }
                           aria-label={`${t("Load")} ${tx(r.name)}`}
@@ -182,9 +184,13 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
         )}
       </div>
       <footer className="landfoot small mute">
-        <a href={`https://github.com/gbergara/stackforge/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noopener noreferrer">
-          {t("Version {{v}}", { v: __APP_VERSION__ })}
-        </a>
+        {siteVersions()?.stable && siteVersions()?.stable !== siteVersions()?.latest ? (
+          <VersionPicker />
+        ) : (
+          <a href={`https://github.com/gbergara/stackforge/releases/tag/v${__APP_VERSION__}`} target="_blank" rel="noopener noreferrer">
+            {t("Version {{v}}", { v: __APP_VERSION__ })}
+          </a>
+        )}
         {" · "}
         <a href="https://github.com/gbergara/stackforge/releases" target="_blank" rel="noopener noreferrer">
           {t("What's new")}

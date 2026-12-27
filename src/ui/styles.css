@@ -3420,6 +3420,21 @@ select.selsm {
   background: var(--panel2);
   font-weight: 600;
 }
+/* [#187] release channel switch (stable / latest) */
+.verpick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.landfoot .verpick .seg {
+  vertical-align: middle;
+}
+.landfoot .verpick .seg button {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12px;
+}
 .navfoot {
   display: flex;
   flex-direction: column;

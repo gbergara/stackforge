@@ -15,6 +15,8 @@ export interface InitMessage {
   lang: string;
   /** [#345] the language's translation table, so the worker does not bundle every locale */
   localeData?: LocaleFile;
+  /** [#187] app version that writes this worker's checkpoints */
+  app?: string;
 }
 export interface CommandMessage {
   kind: "command";

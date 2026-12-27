@@ -1,6 +1,8 @@
 // [M127] Saves also go to IndexedDB (W3C Indexed Database API 3.0): a quota of a share of the disk instead of localStorage's ~5 MB.
 // One record per game (key = gameId), so a game never writes over another one, and nothing here is ever deleted by the game.
 // navigator.storage.persist() (WHATWG Storage Standard) asks the browser not to clear it under storage pressure.
+import { isNewerVersion } from "./versions";
+
 export interface DbSave {
   gameId: string;
   day: number;
@@ -9,6 +11,8 @@ export interface DbSave {
   data: string /** [M142] the player's name and the game year, for the saves list */;
   who?: string;
   yr?: number;
+  /** [#187] app version that wrote this save */
+  app?: string;
 }
 /** [#322] Listing games must not transfer every multi-MB save body through IndexedDB. Metadata lives in its own store. */
 export type DbMeta = Omit<DbSave, "data"> & { size: number };
@@ -22,6 +26,7 @@ const metaOf = (s: DbSave): DbMeta => ({
   at: s.at,
   who: s.who,
   yr: s.yr,
+  app: s.app,
   size: s.data.length,
 });
 let dbp: Promise<IDBDatabase | null> | null = null,
@@ -145,7 +150,8 @@ export async function dbPut(s: DbSave, force = false): Promise<boolean> {
     };
     q.onsuccess = () => {
       const cur = q.result as DbMeta | undefined;
-      if (cur && cur.day > s.day && !force) {
+      // [#187] a save written by a newer version is never overwritten by an older build
+      if (cur && (cur.day > s.day || isNewerVersion(cur.app, s.app)) && !force) {
         set(true); // older copy: leave both records untouched and let the transaction commit
         return;
       }

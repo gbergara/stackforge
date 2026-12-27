@@ -86,8 +86,13 @@ Push straight to `main`, with history kept linear (`git pull --rebase`). Commit 
 | `docs`, `ci`, `chore`, `refactor`, `test`, `style`, `build` | none |
 
 Each push to `main` runs `.github/workflows/release.yml`: tests, then semantic-release (tag, `CHANGELOG.md`,
-GitHub Release with the built game), then the game is published to https://gbergara.github.io/stackforge/.
-Don't edit `CHANGELOG.md` by hand; the commit subject becomes its entry.
+GitHub Release with the built game), then `.github/workflows/deploy-pages.yml` publishes two builds to
+https://gbergara.github.io/stackforge/: `/` serves the newest release marked stable (`stable/vX.Y.Z`), and
+`/latest/` serves the newest build from `main`. Until a release is marked stable, `/` serves the latest build too.
+Players switch between stable and latest in the Game menu's Version setting (remembered per browser in
+`sf.channel`); the root page redirects a player who chose latest to `/latest/`. Saves record the app version that
+wrote them: a newer save in an older build is never overwritten and offers to switch to latest or load a copy as a
+new game. Don't edit `CHANGELOG.md` by hand; the commit subject becomes its entry.
 
 **Stable releases.** The *Stability* workflow (`.github/workflows/stability.yml`, run by hand from the Actions tab)
 tests one release (default: the latest) the way game studios test a build: lint, types, tests, build, e2e; the
@@ -96,7 +101,8 @@ bot (`BOT=ceo`: it decides by searching ahead on copies of the game); determinis
 (`scripts/stability.ts`); a 300-person company within a time budget per game day; the bug sweep; and a long simulated
 playthrough. Each soak seed keeps its bot log and screenshots of every screen at the end of its game
 (`e2e/shots.mjs`, Playwright) as an artifact: a day when it passes, 30 days when it fails. If everything passes and you ticked *Mark the release stable* (off by default), it marks that release stable: a tag `stable/vX.Y.Z`, "✅ stable" on its GitHub Release
-and on its heading in `CHANGELOG.md` (the one automated edit to it). Run `scripts/stability.ts` locally after changes
+and on its heading in `CHANGELOG.md` (the one automated edit to it), then it calls `deploy-pages.yml` to republish
+Pages with that release at `/`. Run `scripts/stability.ts` locally after changes
 to the save format or anything random.
 
 **Pull requests** (agents working in parallel may use them instead of pushing): branch from `main` and open a PR to

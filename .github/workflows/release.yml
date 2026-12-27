@@ -85,28 +85,11 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # The game itself, always the latest main, at https://gbergara.github.io/stackforge/
+  # [#187] The game at https://gbergara.github.io/stackforge/: stable at /, latest main at /latest/
   pages:
     needs: [test, release] # the page is only built when the tests, bot play and UI sweep pass
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
     permissions:
-      pages: write     # publish to GitHub Pages
-      id-token: write  # prove the deploy comes from this workflow
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main  # includes the release commit, so the game shows its new version number
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-          cache: npm
-      - run: npm ci && npm run build
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: dist
-      - id: deploy
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml

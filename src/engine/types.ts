@@ -826,6 +826,8 @@ export interface GameState {
   buyPermits?: Record<string, number>;
   /** [#90] residence permits the founder holds, by country */
   residence?: Record<string, { name: string; kind: import("./data/residence").Stay; since: number }>;
+  /** [#187] app version that wrote this save (older saves lack it; never overwritten by an older build) */
+  app?: string;
   v: 2;
   gameId: string;
   seed: number;

@@ -106,6 +106,17 @@ describe("[#321] simulation worker boundary", () => {
     }
   });
 
+  it("[#187] worker checkpoints record the app version sent with init", () => {
+    const seen: WorkerReply[] = [],
+      raw = createWorkerEngine((m) => seen.push(m));
+    raw.handle({ kind: "init", requestId: 1, epoch: 1, seed: 5, city: "mad", name: "Ver", lang: "en", app: "9.9.9" });
+    const ready = seen.find((m) => m.kind === "ready") as { checkpoint: string } | undefined;
+    expect(ready && JSON.parse(ready.checkpoint).app).toBe("9.9.9");
+    raw.handle({ kind: "snapshot", requestId: 2, epoch: 1, revision: 0, reason: "manual" });
+    const cp = seen.find((m) => m.kind === "checkpoint") as { data: string } | undefined;
+    expect(cp && JSON.parse(cp.data).app).toBe("9.9.9");
+  });
+
   it("rejects stale command revisions and ignores replies from a previous game epoch", async () => {
     // direct worker protocol: a second command with the same revision is stale
     const seen: WorkerReply[] = [],

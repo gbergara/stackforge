@@ -173,6 +173,16 @@ jobs:
       - name: Simulated playthrough over ${{ inputs.years }} years
         run: npx vite-node scripts/sim.ts 5 ${{ inputs.years }} | tail -30
 
+  # [#187] Marking stable moves / from the latest build to this release: republish Pages with both builds
+  deploy:
+    needs: [mark-stable]
+    if: ${{ inputs.mark }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/deploy-pages.yml
+
   mark-stable:
     needs: [resolve, quality, soak, scale]
     if: ${{ inputs.mark }} # off by default: a run only tests unless you tick the box

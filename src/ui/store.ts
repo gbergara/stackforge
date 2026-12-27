@@ -10,6 +10,7 @@ import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
 import { createBrowserEngineClient } from "./engineWorker";
 import type { EngineClient } from "../engine/workerClient";
+import { isNewerVersion, setStoredChannel, switchChannelUrl } from "./versions";
 import type { DashboardProjection, ProjectionEnvelope, ProjectionRequest } from "../engine/projection";
 import i18next from "i18next";
 import { lang as currentLang } from "../i18n/core";
@@ -83,6 +84,63 @@ export const subscribe = (f: () => void) => {
 export function useGame(): GameState {
   useSyncExternalStore(subscribe, () => version);
   return S;
+}
+/** [#187] the newer-version save prompt, or null. */
+export function useNewerSave(): NewerSaveInfo | null {
+  useSyncExternalStore(subscribe, () => version);
+  return newerSave;
+}
+export const newerSaveBlocked = () => newerSave !== null;
+export const newerSaveInfo = (): NewerSaveInfo | null => newerSave;
+function noticeNewer(info: NewerSaveInfo) {
+  newerSave = info;
+  emit();
+}
+function blockedByNewer(t: string, g: GameState, source: string): boolean {
+  if (g.app && isNewerVersion(g.app, __APP_VERSION__)) {
+    noticeNewer({ app: g.app, data: t, source, originalId: g.gameId });
+    return true;
+  }
+  return false;
+}
+export function dismissNewerSave() {
+  if (!newerSave) return;
+  newerSave = null;
+  emit();
+}
+/** [#187] Switch to the latest build (the modal's primary action when hosted). */
+export function switchToLatestBuild(): boolean {
+  const url = switchChannelUrl("latest");
+  if (!url) return false;
+  setStoredChannel("latest");
+  location.assign(url);
+  return true;
+}
+/** [#187] Open the blocked newer save as a copy with a new game id: the original stays untouched in its slot. */
+export function loadNewerCopy(): boolean {
+  const cur = newerSave;
+  if (!cur) return false;
+  try {
+    const g = deserialize(cur.data);
+    g.gameId = `${g.gameId || "game"}-copy-${Date.now().toString(36)}`;
+    g.app = __APP_VERSION__;
+    newerSave = null;
+    autoEpoch++;
+    S = g;
+    forceGame(g.gameId);
+    hadSave = true;
+    landingFor = null;
+    try {
+      sessionStorage.setItem(IN_GAME, g.gameId);
+    } catch {}
+    save(AUTO);
+    toast(tr("Loaded a copy as a new game. The original save was left untouched."));
+    emit();
+    return true;
+  } catch (e) {
+    toast(tr("That newer save didn't load: {{v0}}", { v0: String((e as Error)?.message ?? e).slice(0, 80) }));
+    return false;
+  }
 }
 // The clock ticks every animation frame while time runs, but the whole app only re-renders when a day closes or an
 // action changes the game; the header clock and living offices subscribe to this lighter counter instead.
@@ -183,15 +241,25 @@ export const SLOTS: [string, string][] = perLang(() => [
   [SAVE, tr("Saved by you")],
   [KEEP, tr("Set aside")],
 ]);
-type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string; who?: string; yr?: number };
-export type SaveMeta = { gameId: string; day: number; name: string; who?: string; yr: number };
-/** [M142] what the saves list shows: company, player, game year */
+type Meta = { gameId?: string; day?: number; name?: string; at?: number; broken?: string; who?: string; yr?: number; app?: string };
+export type SaveMeta = { gameId: string; day: number; name: string; who?: string; yr: number; app?: string };
+/** [#187] A save written by a newer app version: blocked until the player switches or loads a copy. */
+export interface NewerSaveInfo {
+  app: string;
+  data: string;
+  source: string;
+  /** the blocked save's game id, so a copy made in an older build can be found on the next boot */
+  originalId?: string;
+}
+let newerSave: NewerSaveInfo | null = null;
+/** [#187] what the saves list shows: company, player, game year */
 const metaOf = (g: GameState): SaveMeta => ({
   gameId: g.gameId,
   day: g.day,
   name: g.company?.name ?? "Freelancer",
   who: g.people.find((p) => p.founder)?.name,
   yr: year(g),
+  app: g.app,
 });
 const activeGameId = () => (engineMode === "worker" ? (workerProjection?.gameId ?? workerCheckpoint?.meta.gameId ?? S.gameId) : S.gameId);
 const metas = (): Record<string, Meta> => {
@@ -247,12 +315,14 @@ const warn = (t: string) => {
     toast(t);
   }
 };
-/** Move what's in a slot to KEEP, unless KEEP already holds a game that got further. */
+/** Move what's in a slot to KEEP, unless KEEP already holds a game that got further or the slot was written by a
+ *  newer version (#187: never touch a newer save). */
 function setAside(key: string): boolean {
   const raw = localStorage.getItem(key);
   if (!raw) return true;
   const m = slotInfo(key) ?? {},
     k = slotInfo(KEEP);
+  if (m.app && isNewerVersion(m.app, __APP_VERSION__)) return false;
   if (k && (k.day ?? 0) >= (m.day ?? 0) && k.gameId !== m.gameId) return false; // KEEP is taken by something more valuable
   try {
     localStorage.setItem(KEEP, raw);
@@ -264,6 +334,13 @@ function setAside(key: string): boolean {
 }
 function put(key: string, v: string, meta = metaOf(S)): boolean {
   const cur = slotInfo(key);
+  // [#187] never overwrite a save written by a newer version
+  if (cur?.app && isNewerVersion(cur.app, __APP_VERSION__)) {
+    warn(
+      tr("Not saved: this browser's save was written by v{{v0}}, a newer version than this build. It was left untouched.", { v0: cur.app }),
+    );
+    return false;
+  }
   if (cur && (cur.broken || (cur.gameId && meta.gameId && cur.gameId !== meta.gameId && (cur.day ?? 0) > meta.day))) {
     if (!setAside(key)) {
       warn(
@@ -303,7 +380,9 @@ onDbReady(() => {
 });
 /** Write a serialised game snapshot through the existing save protections. Worker checkpoints and the main-thread
  *  save path share this one adapter, so a late compression result can never overwrite a newer save of another game. */
-export function saveBytes(key: string, data: string, meta: SaveMeta): boolean {
+export function saveBytes(key: string, data: string, metaIn: SaveMeta): boolean {
+  if (newerSave) return false; // [#187] no writes until the newer-save prompt is resolved
+  const meta: SaveMeta = { ...metaIn, app: __APP_VERSION__ };
   // [#322] Snapshot the save's metadata and force flag with its bytes. Late compression must never write game A's
   // bytes under the ID of a game B that became current while gzip was running, nor let an older snapshot overwrite
   // a newer save of the same game. Rollback intent survives replacement snapshots until a commit succeeds.
@@ -357,7 +436,13 @@ export function saveBytes(key: string, data: string, meta: SaveMeta): boolean {
   );
   return true;
 }
+function stamp() {
+  // [#187] record the version that writes this save; older builds check it before loading or overwriting
+  if (S) S.app = __APP_VERSION__;
+  return S;
+}
 export function save(key = SAVE): boolean {
+  stamp();
   return saveBytes(key, serialize(S), metaOf(S));
 }
 let langWired = false;
@@ -411,7 +496,7 @@ async function bootWorker(game: string): Promise<boolean> {
   workerError = null;
   workerQueue = Promise.resolve();
   const initLang = currentLang();
-  const ready = await client.init({ game, lang: initLang });
+  const ready = await client.init({ game, lang: initLang, app: __APP_VERSION__ });
   if (workerClient !== client) {
     client.dispose?.();
     return false;
@@ -710,7 +795,13 @@ async function read(key: string): Promise<GameState | null> {
   try {
     t = await slotText(key);
     if (t == null) return null;
-    return deserialize(t);
+    const g = deserialize(t),
+      stored = g.app ?? slotInfo(key)?.app;
+    if (stored && isNewerVersion(stored, __APP_VERSION__)) {
+      noticeNewer({ app: stored, data: t, source: "slot:" + key, originalId: g.gameId }); // [#187] keep it untouched
+      return null;
+    }
+    return g;
   } catch (e) {
     // keep it: mark it so nothing writes over it, and say why
     if (localStorage.getItem(key) != null)
@@ -735,26 +826,70 @@ export async function loadSlot(key: string): Promise<boolean> {
 const dateLabel = (g: GameState) =>
   new Date(new Date(g.start).getTime() + g.day * 864e5).toLocaleDateString(dateLoc(), { month: "short", year: "numeric" });
 export async function latestSave(): Promise<GameState | null> {
+  // [#187] a save written by a newer version is never auto-loaded or overwritten. If an older build made a copy
+  // in the database (loadNewerCopy), that loadable copy wins over the blocked original.
+  const before = newerSave;
   const a = await read(SAVE),
     b = await read(AUTO);
-  const ls = a && b ? (a.gameId === b.gameId ? (a.day >= b.day ? a : b) : a.day > b.day ? a : b) : a || b || (await read(KEEP));
+  const blockedLocal = newerSave !== before ? newerSave : null;
+  const ls = blockedLocal
+    ? null
+    : a && b
+      ? a.gameId === b.gameId
+        ? a.day >= b.day
+          ? a
+          : b
+        : a.day > b.day
+          ? a
+          : b
+      : a || b || (await read(KEEP));
   // [M127] the database copy wins if it's the same game further along, or if this browser's small storage lost it
   try {
-    const all = await dbMetaAll(),
-      m = all ? (ls ? all.find((x) => x.gameId === ls.gameId && x.day > ls.day) : all[0]) : null,
-      d = m ? await dbGet(m.gameId) : null,
-      g = d ? await fromDb(d) : null;
-    // [#322] the body can change between the metadata read and dbGet: only accept the decoded game if it still
-    // matches that game and, when a local copy exists, is genuinely ahead of it.
-    if (g && m && g.gameId === m.gameId && g.day === m.day && (!ls || (g.gameId === ls.gameId && g.day > ls.day))) return g;
+    const all = await dbMetaAll();
+    if (all) {
+      if (ls) {
+        const m = all.find((x) => x.gameId === ls.gameId && x.day > ls.day),
+          d = m ? await dbGet(m.gameId) : null,
+          g = d ? await fromDb(d) : null;
+        // [#322] the body can change between the metadata read and dbGet: only accept the decoded game if it still
+        // matches that game and, when a local copy exists, is genuinely ahead of it.
+        if (g && m && g.gameId === m.gameId && g.day === m.day && g.gameId === ls.gameId && g.day > ls.day) return g;
+        if (newerSave !== before) return null; // a newer DB copy exists: prompt instead of loading the old local one
+      } else {
+        const candidates = blockedLocal
+          ? all.filter((m) => blockedLocal.originalId && m.gameId.startsWith(`${blockedLocal.originalId}-copy-`))
+          : all;
+        for (const m of candidates) {
+          const d = await dbGet(m.gameId);
+          if (!d) continue;
+          const g = await fromDb(d);
+          if (g && g.gameId === m.gameId && g.day === m.day) {
+            if (newerSave !== before) {
+              newerSave = before; // loadable copy wins; clear the prompt set by a blocked slot
+              emit();
+            }
+            return g;
+          }
+        }
+      }
+    }
   } catch {
     /* the database is optional */
   }
+  if (blockedLocal) return null;
+  if (newerSave !== before) return null;
   return ls;
 }
 async function fromDb(d: DbSave): Promise<GameState | null> {
   try {
-    return deserialize(d.data.startsWith(GZ) ? await gunzip(d.data) : d.data);
+    const t = d.data.startsWith(GZ) ? await gunzip(d.data) : d.data,
+      g = deserialize(t),
+      stored = g.app ?? d.app;
+    if (stored && isNewerVersion(stored, __APP_VERSION__)) {
+      noticeNewer({ app: stored, data: t, source: "db:" + d.gameId, originalId: g.gameId }); // [#187] keep it untouched
+      return null;
+    }
+    return g;
   } catch {
     return null;
   }
@@ -765,7 +900,7 @@ export async function loadDb(id: string): Promise<boolean> {
   const d = await dbGet(id),
     g = d && (await fromDb(d));
   if (!g || !d || d.gameId !== id || g.gameId !== d.gameId || g.day !== d.day) {
-    toast("That game didn't load.");
+    if (!newerSave) toast("That game didn't load.");
     return false;
   }
   setAside(AUTO);
@@ -918,6 +1053,7 @@ export async function enableFiles(): Promise<string> {
   const d = await desktop();
   if (!d?.fs) return tr("Automatic file saves need the desktop app.");
   filesReady = true;
+  stamp();
   const y = new Date(new Date(S.start).getTime() + S.day * 864e5).getFullYear();
   const f = await fileAutosave(gameFileName(S), y, serialize(S));
   emit();
@@ -966,6 +1102,7 @@ export function snoozeFile() {
 export async function saveToFile(): Promise<void> {
   const d = new Date(new Date(S.start).getTime() + S.day * 864e5),
     name = `stackforge-${(S.company?.name ?? "freelancer").replace(/[^A-Za-z0-9]+/g, "-").toLowerCase()}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}.json`;
+  stamp();
   const msg = await downloadFile(name, serialize(S));
   if (/^Saved/.test(msg)) {
     try {
@@ -981,9 +1118,12 @@ export async function saveToFile(): Promise<void> {
 /** Load a game from a save file's text (plain or compressed). */
 export async function importText(text: string): Promise<boolean> {
   try {
-    const t = text.trim();
+    const t = text.trim(),
+      raw = t.startsWith(GZ) ? await gunzip(t) : t,
+      g = deserialize(raw);
+    if (blockedByNewer(raw, g, "file")) return false; // [#187] newer save: warn, keep it untouched
     autoEpoch++;
-    S = deserialize(t.startsWith(GZ) ? await gunzip(t) : t);
+    S = g;
     forceGame(S.gameId);
     save(AUTO);
     emit();
@@ -997,7 +1137,7 @@ export async function importText(text: string): Promise<boolean> {
 export async function loadLatest() {
   const g = await latestSave();
   if (!g) {
-    toast("No saved game in this browser yet.");
+    if (!newerSave) toast("No saved game in this browser yet.");
     return;
   }
   autoEpoch++;
@@ -1015,12 +1155,16 @@ export function startNew(city?: string, name?: string) {
   emit();
 }
 export function exportSave() {
+  stamp();
   return serialize(S);
 }
 export function importSave(json: string): boolean {
   try {
+    const raw = json.trim(),
+      g = deserialize(raw);
+    if (blockedByNewer(raw, g, "file")) return false; // [#187] newer save: warn, keep it untouched
     autoEpoch++;
-    S = deserialize(json.trim());
+    S = g;
     forceGame(S.gameId);
     save(AUTO);
     emit();
@@ -1037,7 +1181,8 @@ export function boot(onReady: () => void) {
     let g: GameState | null = null;
     if (typeof data.game === "string")
       try {
-        g = deserialize(data.game);
+        const parsed = deserialize(data.game);
+        g = blockedByNewer(data.game, parsed, "hot") ? null : parsed;
       } catch {
         g = null;
       }
@@ -1065,7 +1210,7 @@ export function boot(onReady: () => void) {
     });
     void persist(); // [M127] ask the browser to keep this site's storage
     addEventListener("pagehide", () => saveOnExit());
-    window.claude?.hot?.snapshot?.(() => ({ game: serialize(S) }));
+    window.claude?.hot?.snapshot?.(() => ({ game: serialize(stamp()) }));
     if (/[?&]debug/.test(location.search))
       Object.assign(window, {
         __sf: {
@@ -1105,6 +1250,7 @@ export function boot(onReady: () => void) {
         }
         try {
           const g = deserialize(t);
+          if (blockedByNewer(t, g, "file")) return; // [#187] newer file: warn, keep it untouched
           if ((g.gameId === S.gameId && g.day > S.day) || (fresh && g.day > S.day)) {
             S = g;
             emit();
