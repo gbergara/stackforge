@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.136.0](https://github.com/gbergara/stackforge/compare/v0.135.0...v0.136.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** map GameState roster into columnar prototype adapter (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([ded64ce](https://github.com/gbergara/stackforge/commit/ded64ceaf06410f1d5ab639928022444b4a0471d))
+
 ## [0.135.0](https://github.com/gbergara/stackforge/compare/v0.134.0...v0.135.0) (2026-12-27)
 
 ### ✨ Features
