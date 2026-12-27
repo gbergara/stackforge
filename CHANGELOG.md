@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.130.2](https://github.com/gbergara/stackforge/compare/v0.130.1...v0.130.2) (2026-12-27)
+
+### ⚡ Performance
+
+* **i18n:** send locale tables to the worker instead of bundling them (fixes [#345](https://github.com/gbergara/stackforge/issues/345)) ([9ef6e7b](https://github.com/gbergara/stackforge/commit/9ef6e7bbe4d2e2cbc379236ac689d3ec62edf38d))
+
 ## [0.130.1](https://github.com/gbergara/stackforge/compare/v0.130.0...v0.130.1) (2026-12-27)
 
 ### 🐛 Fixes
