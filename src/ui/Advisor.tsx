@@ -118,6 +118,9 @@ export function Advisor({ s, go }: Props) {
         </div>
         <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
           <Pill k={critical ? "bad" : warn ? "warn" : "good"}>{tr("{{critical}} critical · {{warn}} watch", { critical, warn })}</Pill>
+          <button type="button" className="btn sm primary" onClick={() => dispatch({ t: "advisorAdopt" })}>
+            {tr("Add to quarterly goals")}
+          </button>
           <button type="button" className="btn sm" onClick={() => go("products")}>
             {tr("Open Products")}
           </button>
@@ -132,7 +135,7 @@ export function Advisor({ s, go }: Props) {
         <span className="mute">
           {" · "}
           {tr(
-            "The CPO owns this portfolio review when appointed; the advisor never changes the game by itself unless you click a one-click action.",
+            "The CPO owns this portfolio review when appointed; add it to quarterly goals and the CPO (or you) carries out its steps. The advisor never changes the game by itself unless you click an action.",
           )}
         </span>
       </div>

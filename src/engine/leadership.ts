@@ -14,12 +14,12 @@ import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
 // Leads, managers and directors run part of the company for you. Every month each lead looks at
 // what their team works on and asks for the people it lacks, with a reason; directors propose
 // new teams when a team gets too big to manage or mixes unrelated jobs.
-import type { Duty, GameState, JobPost, Person, RoleId, Team } from "./types";
-import { covers, allProducts } from "./work";
+import type { Duty, GameState, JobPost, Person, Product, RoleId, Team } from "./types";
+import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY } from "./work";
 import { feed, fmt$, person, uid, year } from "./core";
 import { CATS } from "./data/categories";
 import { LV, TOP_MGR, marketPay, roleOf } from "./data/people";
-import { ticketRate } from "./products";
+import { productMarket, ticketRate } from "./products";
 import { hireBlock, postJob, jobMarket } from "./hiring";
 import { localMarket } from "./people";
 import {
@@ -46,7 +46,45 @@ export const sqrtStaffing = (lambda: number, mu: number, beta = 0.5) => {
   const R = lambda / mu;
   return R + beta * Math.sqrt(R);
 };
-export const SUPPORT_MU = 40 * 0.55; // tickets a Regular support specialist answers per working day (40 × skill pace ≈ 0.55)
+/** [M35] Effective support agents a product needs on a working day: square-root staffing with μ = 40 tickets per
+ * effective agent-day ([M67]; each support person counts by supportQ × their share of time on the product). */
+export const supportNeed = (p: Product) => sqrtStaffing((ticketRate(p) * 7) / 5, TICKETS_PER_DAY);
+/** Effective support agents already answering a product: actual work allocation when the day has run, else an
+ * estimate from the support rosters so weekend ticks and fresh saves use the same capacity model. */
+export function supportHave(s: GameState, p: Product): number {
+  if ((p.gtm?.support ?? 0) > 0) return p.gtm.support;
+  let n = 0;
+  for (const x of s.people) {
+    if (x.founder || roleOf(x.role).d !== "support") continue;
+    const share = sharesOf(s, x).find((a) => a.target.kind === "product" && a.target.id === p.id)?.share ?? 0;
+    if (share > 0) n += share * supportQ(x) * Math.min(1.15, x.morale / 75);
+  }
+  return n;
+}
+/** Support capacity against ticket demand in calendar-day tickets, using the same effective-agent model as work. */
+export function supportLoad(s: GameState) {
+  let capacity = 0,
+    demand = 0,
+    need = 0;
+  for (const p of s.products) {
+    if (p.stage === "dev") continue;
+    const lam = ticketRate(p);
+    demand += lam;
+    capacity += supportHave(s, p) * TICKETS_PER_DAY * (5 / 7);
+    if (lam > 0.8) need += supportNeed(p);
+  }
+  return { capacity, demand, ratio: demand > 0 ? capacity / demand : 0, need };
+}
+export const supportOverstaffed = (s: GameState) => {
+  const x = supportLoad(s);
+  return x.demand > 0 && x.capacity >= x.demand;
+};
+/** Products past their demand ceiling and already well rated do not need more builders: move them to new markets,
+ * growth or new products instead of hiring developers to pile features into a saturated product. */
+export const BUILD_SATURATION_RATING = 4.3;
+export const saturatedForBuild = (s: GameState, p: Product) =>
+  p.stage !== "dev" && p.frozen == null && p.users >= productMarket(s, p).M && p.rating >= BUILD_SATURATION_RATING;
+export const buildHasRoom = (s: GameState) => s.products.some((p) => p.stage === "dev" || (p.frozen == null && !saturatedForBuild(s, p)));
 
 export interface Need {
   role: RoleId;
@@ -71,6 +109,9 @@ export interface TeamNeedsContext {
   onProd: Map<string, Team[]>;
   has: Map<string, number>;
   staff?: number;
+  supportOver?: boolean;
+  /** rebalancing may move an existing support person even when the company already has enough capacity overall */
+  rebalance?: boolean;
 }
 export const teamNeedsContext = (): TeamNeedsContext => ({ onProd: new Map(), has: new Map() });
 export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNeedsContext()): Need[] {
@@ -229,18 +270,19 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
     if (!p) continue;
     const n0 = out.length;
     if (p.stage !== "dev") {
-      const need = sqrtStaffing((ticketRate(p) * 7) / 5, SUPPORT_MU),
-        sup = has(p.id, "support", "support");
-      if (mine(p.id, "support") && need > sup + 0.4 && ticketRate(p) > 0.8)
+      const need = supportNeed(p),
+        sup = supportHave(s, p),
+        over = (ctx.supportOver ??= supportOverstaffed(s));
+      if (mine(p.id, "support") && (!over || ctx.rebalance) && need > sup + 0.4 && ticketRate(p) > 0.8)
         out.push({
           role: "support",
           weight: 3 + need - sup,
           n: Math.max(1, Math.ceil(need - sup)),
-          why: tr("{{name}} gets {{v1}} support tickets a day; square-root staffing says {{v2}} people, {{v3}}", {
+          why: tr("{{name}} gets {{v1}} support tickets a day; square-root staffing needs {{v2}} effective agents, {{v3}}", {
             name: p.name,
             v1: ticketRate(p).toFixed(1),
             v2: need.toFixed(1),
-            v3: sup ? `there ${sup === 1 ? "is" : "are"} ${sup}` : tr("there are none"),
+            v3: sup ? tr("{{n}} answer now", { n: sup.toFixed(1) }) : tr("there are none"),
           }),
         });
       if (mine(p.id, "growth") && !has(p.id, "growth", "marketing") && p.users < CATS[p.cat].M * 0.2)
@@ -264,8 +306,9 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
       continue;
     } // frozen: no builders wanted
     const req = p.features.filter((f) => f.status === "todo" && f.origin === "request").length;
-    const eng = has(p.id, "build", "eng") + has(p.id, "build", "founder");
-    if (req >= 3 && eng < 6)
+    const eng = has(p.id, "build", "eng") + has(p.id, "build", "founder"),
+      saturated = saturatedForBuild(s, p);
+    if (!saturated && req >= 3 && eng < 6)
       out.push({
         role: p.tech.client ? "mobile" : p.tech.frontend ? "fullstack" : "backend",
         weight: 1 + req / 3,
@@ -273,7 +316,7 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         why: tr("{{req}} feature requests are waiting on {{name}}", { req, name: p.name }),
       });
     const stuck = (p.tasks || []).filter((x) => x.done < x.total && !x.who.length).map((x) => x.kind);
-    if (stuck.includes("Design") && !has(p.id, "build", "design"))
+    if (!saturated && stuck.includes("Design") && !has(p.id, "build", "design"))
       out.push({
         role: "designer",
         weight: 1.5,
@@ -295,6 +338,7 @@ export function rebalanceTeams(s: GameState) {
     .sort((a, b) => b.level - a.level || b.lead - a.lead)[0];
   if (!m || !rng(s).chance(0.5 + m.lead / 200)) return;
   const ctx = teamNeedsContext();
+  ctx.rebalance = true;
   for (const t of s.teams) {
     const need = teamNeeds(s, t, ctx)[0];
     if (!need) continue;

@@ -2,6 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { advisorReport } from "./advisor";
 import { act } from "./actions";
+import { teamNeeds } from "./leadership";
+import { proposals, planFor, executor, type Okr } from "./exec";
 import { newGame } from "./index";
 import { registerNow } from "./incorporation";
 import { createProduct } from "./products";
@@ -218,5 +220,120 @@ describe("[#335] company advisor", () => {
     expect(r.findings.map((f) => f.id)).toContain("client-work-return");
     expect(r.metrics.clientPeople).toBe(6);
     expect(r.metrics.clientRevenue).toBe(1000);
+  });
+
+  it("delegated managers stop asking for overstaffed support and saturated-product builders", () => {
+    const s = base();
+    const p = liveProduct(s, "Saturated", { rating: 4.8, ratingNow: 4.8 });
+    p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
+    for (let i = 0; i < 5; i++) p.features.push({ ...p.features[0], id: `req${i}`, status: "todo", origin: "request" } as never);
+    const mk = (name: string, role: "support" | "backend") =>
+      makePerson(s, { name, cc: "ES", sk: [60, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, role, 2500);
+    const sup = [mk("Sup One", "support"), mk("Sup Two", "support")],
+      dev = mk("Dev One", "backend");
+    for (const x of [...sup, dev]) {
+      x.hired = s.day - 200;
+      x.eng = "employee";
+      s.people.push(x);
+    }
+    const tsup = {
+      id: "tsup",
+      name: "Support",
+      color: "#888",
+      members: sup.map((x) => x.id),
+      duties: ["support"],
+      alloc: [{ target: { kind: "product", id: p.id }, share: 1 }],
+    } as never;
+    const tdev = {
+      id: "tdev",
+      name: "Product squad",
+      color: "#888",
+      members: [dev.id],
+      duties: ["build"],
+      alloc: [{ target: { kind: "product", id: p.id }, share: 1 }],
+    } as never;
+    s.teams.push(tsup, tdev);
+    expect(teamNeeds(s, tsup).some((n) => n.role === "support")).toBe(false);
+    expect(["backend", "fullstack", "designer"].some((r) => teamNeeds(s, tdev).some((n) => n.role === r))).toBe(false);
+    // A stale large headcount target must not fill its gap with the current support/build mix.
+    const old = {
+      id: "hold",
+      who: "",
+      seat: "Head of People",
+      title: "Grow the team to 70 people",
+      why: "",
+      kind: "heads",
+      base: 60,
+      target: 75,
+      dir: 1,
+    } as Okr;
+    const jobs = planFor(s, old).filter((st) => st.key.startsWith("jobs:"));
+    expect(jobs.some((st) => st.key.startsWith("jobs:support:"))).toBe(false);
+    expect(jobs).toHaveLength(0);
+  });
+
+  it("the CPO owns the advisor goal and adopting it puts actionable steps in the quarterly plan", () => {
+    const s = base();
+    const p = liveProduct(s, "CPOApp");
+    p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
+    const cpo = makePerson(s, { name: "Ada Product", cc: "ES", sk: [70, 80, 70, 90], techs: ["PHP"], trait: "Calm" }, "pm", 7000);
+    Object.assign(cpo, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
+    s.people.push(cpo);
+    expect(advisorReport(s).chair).toMatchObject({ seat: "CPO", name: cpo.name, held: true });
+    const advProp = proposals(s).find((o) => o.kind === "advisor");
+    expect(advProp).toMatchObject({ seat: "Chief Product Officer", who: cpo.id });
+    s.jobs.push({
+      id: "js1",
+      role: "support",
+      lvl: 1,
+      sal: 900,
+      remote: "hybrid",
+      lang: "",
+      chan: "board",
+      team: "t0",
+      posted: s.day - 20,
+      apps: [],
+    } as never);
+    s.exec = { q: "2013 Q1", day: s.day, props: [], picked: [], held: true, hist: [] };
+    const msg = act(s, { t: "advisorAdopt" });
+    expect(msg).toContain("Advisor plan added");
+    const goal = s.exec!.props.find((o) => o.kind === "advisor")!;
+    expect(goal).toMatchObject({ who: cpo.id, seat: "Chief Product Officer" });
+    expect(s.exec!.picked).toContain(goal.id);
+    const close = goal.steps!.find((st) => st.key === "advisor:close-support-posts")!;
+    expect(executor(s, close)?.id).toBe(cpo.id);
+    expect(act(s, { t: "okrStep", okr: goal.id, step: close.id })).toContain("Closed 1");
+    expect(s.jobs).toHaveLength(0);
+    expect(close.done).toBe(true);
+    // Adopting again refreshes instead of duplicating and keeps completed ticks on actions still in the plan.
+    const ind = goal.steps!.find((st) => st.key.startsWith("advisor:industry-"))!;
+    act(s, { t: "okrMark", okr: goal.id, step: ind.id, v: true });
+    act(s, { t: "advisorAdopt" });
+    const again = s.exec!.props.filter((o) => o.kind === "advisor");
+    expect(again).toHaveLength(1);
+    expect(again[0].steps!.find((st) => st.key === ind.key)?.done).toBe(true);
+  });
+
+  it("adopting the advisor plan into a full quarter replaces a headcount goal first", () => {
+    const s = base();
+    s.meSeat = "product";
+    liveProduct(s, "PlanApp");
+    const picked: Okr[] = [0, 1, 2, 3, 4].map((i) => ({
+      id: `d${i}`,
+      who: s.people[0].id,
+      seat: "CEO",
+      title: i === 2 ? "Grow the team to 90 people" : `Goal ${i}`,
+      why: "",
+      kind: i === 2 ? "heads" : "rev",
+      base: 0,
+      target: 1,
+      dir: 1,
+    }));
+    s.exec = { q: "2013 Q1", day: s.day, props: picked, picked: picked.map((o) => o.id), held: true, hist: [] };
+    const msg = act(s, { t: "advisorAdopt" });
+    expect(msg).toContain("Grow the team to 90 people");
+    expect(s.exec!.props.some((o) => o.id === "d2")).toBe(false);
+    expect(s.exec!.picked).toHaveLength(5);
+    expect(s.exec!.props.some((o) => o.kind === "advisor" && s.exec!.picked.includes(o.id))).toBe(true);
   });
 });

@@ -62,4 +62,12 @@ describe("[#226] next hire for growth", () => {
     p.fx.churn = 1.4;
     expect(gtmAdvice(s, p)!.pick).toBe("support");
   });
+  it("does not recommend more support when effective support capacity already covers the tickets", () => {
+    const { s, p } = live(true);
+    p.users = 40000;
+    p.fx.backlog = 200;
+    p.fx.churn = 1.4;
+    p.gtm.support = 20;
+    expect(gtmAdvice(s, p)!.pick).not.toBe("support");
+  });
 });

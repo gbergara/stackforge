@@ -149,6 +149,7 @@ import { askExtension } from "./extensions";
 import { personal } from "./life";
 import { buyToLet, sellLet, letProp, stopLetting, payPropLoan, endLeaseEarly } from "./property";
 import { closeAcct, openAcct, setRoute, transfer } from "./accounts";
+import { adoptAdvisorGoal } from "./advisor";
 import { COLORS } from "./products";
 
 export type Action =
@@ -168,6 +169,7 @@ export type Action =
   | { t: "dropPerk"; id: string }
   | { t: "mySeat"; d: string | null }
   | { t: "execReplan" }
+  | { t: "advisorAdopt" }
   | { t: "closeDupJobs" }
   | { t: "closeStaleJobs" }
   | { t: "closeJobs"; ids: string[] }
@@ -541,6 +543,8 @@ function run(s: GameState, a: Action): string {
       return runStep(s, a.okr, a.step);
     case "execReplan":
       return replan(s);
+    case "advisorAdopt":
+      return adoptAdvisorGoal(s);
     case "closeDupJobs":
       return closeDuplicateJobs(s);
     case "closeStaleJobs":

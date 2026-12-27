@@ -5529,6 +5529,7 @@ describe("goals link to where their number lives", () => {
   it("every goal kind has a screen", async () => {
     const E = await import("./exec");
     for (const k of [
+      "advisor",
       "users",
       "bugs",
       "cover",

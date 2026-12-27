@@ -11,10 +11,9 @@ import { shares } from "./rivals";
 import { burn, employerSS, payroll } from "./ledger";
 import { operatingRevenue, ranking, stageMetrics, stageOf, myRevenue, STAGES } from "./ranking";
 import { peopleCare } from "./hr";
-import { TICKETS_PER_DAY } from "./work";
 import { subsidiaryAdvice, suggestedTrim } from "./subsidiaryReview";
-import { seatHolder, staleJobs } from "./exec";
-import { sqrtStaffing } from "./leadership";
+import { EXEC_PICK_MAX, hasExecTeam, seatHolder, staleJobs, type Okr, type Step } from "./exec";
+import { supportLoad } from "./leadership";
 import type { Action } from "./actions";
 
 export type AdvisorSeverity = "critical" | "warn" | "info" | "good";
@@ -197,9 +196,10 @@ export function advisorReport(s: GameState): AdvisorReport {
   const mrrNow = live.reduce((a, p) => a + p.mrr, 0),
     baseMrr = live.reduce((a, p) => a + p.paying * p.price, 0),
     bonusMrr = live.reduce((a, p) => a + (p.bonusMrr ?? 0), 0);
-  const supportCapacity = live.reduce((a, p) => a + p.gtm.support * TICKETS_PER_DAY, 0),
-    supportDemand = live.reduce((a, p) => a + ticketRate(p), 0),
-    supportRatio = supportDemand > 0 ? supportCapacity / supportDemand : 0;
+  const load = supportLoad(s),
+    supportCapacity = load.capacity,
+    supportDemand = load.demand,
+    supportRatio = load.ratio;
   const teamPeople = (duty: string) =>
     new Set(s.teams.filter((t) => (t.duties?.length ? t.duties.includes(duty as never) : true)).flatMap((t) => t.members)).size;
   const buildPeople = teamPeople("build"),
@@ -244,7 +244,7 @@ export function advisorReport(s: GameState): AdvisorReport {
       saturation: ceiling > 0 ? users / ceiling : 0,
     };
   });
-  const supportStaffingNeed = live.reduce((a, p) => a + (ticketRate(p) > 0.8 ? sqrtStaffing((ticketRate(p) * 7) / 5, 40 * 0.55) : 0), 0),
+  const supportStaffingNeed = load.need,
     delegated = Object.entries(s.delegate ?? {})
       .filter(([, v]) => v)
       .map(([k]) => k),
@@ -253,9 +253,10 @@ export function advisorReport(s: GameState): AdvisorReport {
     supportRoleShare = supportRoles / Math.max(1, s.people.length - 1),
     staleList = staleJobs(s);
   const cpo = seatHolder(s, "product"),
+    cpoHeld = cpo.who && !cpo.you ? cpo.who : null,
     founder = s.people.find((p) => p.founder),
-    chair: AdvisorChair = cpo.who
-      ? { seat: "CPO", name: cpo.who.name, held: true }
+    chair: AdvisorChair = cpoHeld
+      ? { seat: "CPO", name: cpoHeld.name, held: true }
       : { seat: "Founder", name: founder?.name ?? "You", held: false };
   const metrics: AdvisorMetrics = {
     year: dateOf(s).getFullYear(),
@@ -633,11 +634,10 @@ export function advisorReport(s: GameState): AdvisorReport {
       severity: "warn",
       title: tr("{{n}} people decisions run on delegated automatic rules", { n: delegated.length }),
       detail: tr(
-        "Delegated: {{list}}. The automatic rules explain the misallocation: the headcount goal falls back to the current role mix (support is {{support}}% of staff); team leads request support with square-root staffing at 22 effective tickets/day, asking for about {{need}} people while live capacity is {{ratio}}× ticket demand; builders get requests whenever features wait, with no market-ceiling check. There are {{slots}} open support slots ({{stale}} stale posts).",
+        "Delegated: {{list}}. Advisor guardrails now keep those rules honest: support requests compare square-root staffing (40 tickets per effective support agent-day) with real effective support capacity, builders are not requested for products at their market ceiling with a rating of 4.3 or more, and headcount plans past 50 people only hire for the work that asks instead of filling gaps with the current mix (support is {{support}}% of staff). This save still has {{slots}} open support slots ({{stale}} stale posts) and {{ratio}}× ticket capacity against demand.",
         {
           list: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", "),
           support: Math.round(supportRoleShare * 100),
-          need: Math.ceil(supportStaffingNeed),
           ratio: supportRatio.toFixed(1),
           slots: supportSlots,
           stale: staleList.length,
@@ -646,7 +646,7 @@ export function advisorReport(s: GameState): AdvisorReport {
       evidence: [
         { label: tr("Delegated controls"), value: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", ") },
         { label: tr("Open support slots"), value: String(supportSlots) },
-        { label: tr("Square-root staffing asks for"), value: tr("{{n}} people", { n: Math.ceil(supportStaffingNeed) }) },
+        { label: tr("Square-root staffing needs"), value: tr("{{n}} effective agents", { n: Math.ceil(supportStaffingNeed) }) },
         { label: tr("Stale job posts"), value: String(staleList.length) },
       ],
       go: "team:teams",
@@ -923,4 +923,103 @@ export function advisorReport(s: GameState): AdvisorReport {
   const order: Record<AdvisorSeverity, number> = { critical: 0, warn: 1, info: 2, good: 3 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
   return { day: s.day, year: dateOf(s).getFullYear(), chair, metrics, products, categories: categoryRows, findings, actions };
+}
+
+/** Turn the advisor's priority actions into steps for a quarterly goal. */
+function advisorPlanFields(r: AdvisorReport): Omit<Okr, "id" | "who" | "seat"> | null {
+  const acts = r.actions.filter((a) => a.horizon === "now").slice(0, 12);
+  if (!acts.length) return null;
+  const steps: Step[] = acts.map((a) => {
+    const [screen, tab] = a.go?.split(":") ?? [];
+    const st: Step = {
+      id: a.id,
+      l: a.title,
+      why: tr("{{detail}} Effect: {{effect}}", { detail: a.detail, effect: a.effect }),
+      key: `advisor:${a.id}`,
+    };
+    if (a.act) st.act = a.act;
+    else if (screen) st.go = [screen, tab ? { [screen]: tab } : undefined];
+    return st;
+  });
+  return {
+    title: tr("Fix the company advisor's {{n}} priority actions", { n: steps.length }),
+    why: tr("Prioritized fixes from the company advisor: portfolio ceilings, growth coverage, support, hiring and cash."),
+    kind: "advisor",
+    base: 0,
+    target: steps.length,
+    dir: 1,
+    steps,
+  };
+}
+/** The advisor's current action plan as OKR fields (for the CPO's quarterly proposals). */
+export function advisorProposal(s: GameState): Omit<Okr, "id" | "who" | "seat"> | null {
+  return advisorPlanFields(advisorReport(s));
+}
+/** Fresh steps for an advisor goal (stable step keys match advisor action ids). */
+export function advisorSteps(s: GameState): Step[] {
+  return advisorPlanFields(advisorReport(s))?.steps ?? [];
+}
+/** The advisor's plan as an owned goal: CPO when appointed, otherwise the founder/CEO. */
+export function advisorPlanOkr(s: GameState, id?: string, start?: number): Okr | null {
+  const fields = advisorPlanFields(advisorReport(s));
+  if (!fields) return null;
+  const cpo = seatHolder(s, "product"),
+    cpoHeld = cpo.who && !cpo.you ? cpo.who : null,
+    who = cpoHeld ?? s.people.find((p) => p.founder);
+  if (!who) return null;
+  return {
+    ...fields,
+    id: id ?? `adv${s.day}`,
+    who: who.id,
+    seat: cpoHeld ? "Chief Product Officer" : "CEO",
+    ...(start != null ? { start } : {}),
+  };
+}
+/** Put the advisor review into the current quarter's goals (idempotent). If the plan is full, a headcount goal is
+ * replaced first, else the last picked goal. */
+export function adoptAdvisorGoal(s: GameState): string {
+  if (!hasExecTeam(s)) return tr("Hire a C-level or take a seat first: quarterly goals need an executive team.");
+  const fresh = advisorPlanOkr(s);
+  if (!fresh) return tr("The advisor has no priority actions for this quarter.");
+  const e = (s.exec ??= { q: "", day: s.day, props: [], picked: [], held: false, hist: [] });
+  if (!e.props.length && !e.held) {
+    const d = dateOf(s);
+    e.q = `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
+    e.day = s.day;
+  }
+  const existing = e.props.find((o) => o.kind === "advisor" && o.end == null);
+  let goal = fresh;
+  if (existing) {
+    const done = new Map((existing.steps ?? []).filter((st) => st.done).map((st) => [st.key, st]));
+    goal = { ...fresh, id: existing.id, start: existing.start };
+    for (const st of goal.steps ?? []) {
+      const was = done.get(st.key);
+      if (was) Object.assign(st, { done: true, by: was.by });
+    }
+    Object.assign(existing, goal);
+  } else {
+    if (e.props.some((o) => o.id === goal.id)) goal.id = `${goal.id}-${e.props.length}`;
+    if (e.held) goal.start = s.day;
+    e.props.unshift(goal);
+  }
+  if (!e.held)
+    return existing ? tr("Advisor plan refreshed for this quarter's meeting.") : tr("Advisor plan added to this quarter's meeting.");
+  let replaced = "";
+  if (!e.picked.includes(goal.id)) {
+    if (e.picked.length >= EXEC_PICK_MAX) {
+      const picked = e.props.filter((o) => e.picked.includes(o.id) && o.end == null && o.kind !== "advisor");
+      const drop = picked.find((o) => o.kind === "heads") ?? picked[picked.length - 1];
+      if (drop) {
+        replaced = drop.title;
+        e.picked = e.picked.filter((id) => id !== drop.id);
+        e.props = e.props.filter((o) => o !== drop);
+      }
+    }
+    e.picked.push(goal.id);
+  }
+  return replaced
+    ? tr('Advisor plan added to this quarter\'s goals (replaced "{{title}}").', { title: replaced })
+    : existing
+      ? tr("Advisor plan refreshed in this quarter's goals.")
+      : tr("Advisor plan added to this quarter's goals.");
 }

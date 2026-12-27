@@ -26,7 +26,8 @@ import { mgrTitle, logCareer } from "./people";
 import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
 import { adbudg } from "./models";
-import { newTeamNeed, pooledNeeds, teamAsks } from "./leadership";
+import { buildHasRoom, dutyOfRole, newTeamNeed, pooledNeeds, supportOverstaffed, teamAsks } from "./leadership";
+import { advisorProposal, advisorSteps } from "./advisor";
 import { localMarket } from "./people";
 import { officeMonthly, occupants } from "./offices";
 import { officeDesks, officeShortage } from "./officeAdvice";
@@ -35,6 +36,7 @@ import { PERKS } from "./data/gear";
 import { atRisk, legalCov } from "./employment";
 
 export type OkrKind =
+  | "advisor"
   | "users"
   | "bugs"
   | "cover"
@@ -504,6 +506,8 @@ const dom = (p: Person) => roleOf(p.role).d;
 export function measure(s: GameState, o: Okr): number {
   const p = o.pid ? s.products.find((x) => x.id === o.pid) : undefined;
   switch (o.kind) {
+    case "advisor":
+      return (o.steps ?? []).filter((st) => stepDone(s, st)).length;
     case "users":
       return p?.users ?? 0;
     case "bugs":
@@ -595,25 +599,27 @@ export const scoreOf = (s: GameState, o: Okr) => {
   return span <= 0 ? (v * o.dir >= o.target * o.dir ? 1 : 0) : Math.max(0, Math.min(1, ((v - o.base) * o.dir) / span));
 };
 export const fmtOkr = (o: Okr, v: number) =>
-  o.kind === "raise"
-    ? v >= 1
-      ? "raised"
-      : "not yet"
-    : ["rev", "mrr", "clientRev", "rpe"].includes(o.kind)
-      ? fmtRev(v)
-      : o.kind === "cover" || o.kind === "legalCov"
-        ? `${Math.round(v * 100)}%`
-        : o.kind === "runway"
-          ? v >= 99
-            ? "∞"
-            : `${v.toFixed(1)} mo`
-          : o.kind === "rating"
-            ? v.toFixed(1)
-            : o.kind === "enter" || o.kind === "launch"
-              ? v
-                ? "yes"
-                : "no"
-              : Math.round(v).toLocaleString(numLoc());
+  o.kind === "advisor"
+    ? String(Math.round(v))
+    : o.kind === "raise"
+      ? v >= 1
+        ? "raised"
+        : "not yet"
+      : ["rev", "mrr", "clientRev", "rpe"].includes(o.kind)
+        ? fmtRev(v)
+        : o.kind === "cover" || o.kind === "legalCov"
+          ? `${Math.round(v * 100)}%`
+          : o.kind === "runway"
+            ? v >= 99
+              ? "∞"
+              : `${v.toFixed(1)} mo`
+            : o.kind === "rating"
+              ? v.toFixed(1)
+              : o.kind === "enter" || o.kind === "launch"
+                ? v
+                  ? "yes"
+                  : "no"
+                : Math.round(v).toLocaleString(numLoc());
 
 /** [#327] The CEO's revenue goal from today's operating revenue: +15%, never less than €20k. */
 function revenueGoal(s: GameState) {
@@ -1115,6 +1121,8 @@ export function proposals(s: GameState): Okr[] {
             target: top.features.filter((f) => f.status === "done").length + 2,
             dir: 1,
           });
+        const adv = advisorProposal(s);
+        if (adv) add(x, adv);
       } else if (k === "support" || k === "design") {
         const top = [...live].sort((a, b) => b.users - a.users)[0];
         if (top)
@@ -1319,6 +1327,7 @@ export function planText(s: GameState, okrs: Okr[]): string {
 /** [M118] Which seat owns a step: marketing steps belong to the CMO, hiring to the Head of People, and so on. */
 export function stepSeat(st: Step): string {
   const [k, a] = st.key.split(":");
+  if (k === "advisor") return "product";
   if (k === "job")
     return a === "mkt" || a === "marketing"
       ? "marketing"
@@ -1426,9 +1435,17 @@ function leadersWork(s: GameState, okrs: Okr[], only?: Person): { done: string[]
       if (st.key.startsWith("jobs:")) {
         // [M119] post for the rest of the count, within the monthly hiring limits
         // one post for everyone still missing (hired since the plan + already posted count)
-        const [, role, want] = st.key.split(":"),
-          g = jobsProgress(s, role),
-          need = +want - g.hired - g.open;
+        const [, role, wantRaw] = st.key.split(":"),
+          g = jobsProgress(s, role);
+        // Guardrails: an old plan step cannot re-create support overstaffing or hire builders into saturated products.
+        if (role === "support" && supportOverstaffed(s)) continue;
+        if (dutyOfRole(role as RoleId) === "build" && !buildHasRoom(s)) continue;
+        let want = +wantRaw;
+        if (o.kind === "heads" && (o.base ?? 0) >= 50) {
+          const demand = headDemand(s).roles.get(role) ?? 0;
+          want = Math.min(want, demand);
+        }
+        const need = want - g.hired - g.open;
         if (need <= 0 || s.jobs.length >= 4 + Math.ceil(s.people.length / 15)) continue;
         st.act = { ...(st.act as object), count: need } as unknown as Action;
         const k = s.jobs.length;
@@ -1907,6 +1924,9 @@ export function planFor(s: GameState, o: Okr): Step[] {
       });
   };
   switch (o.kind) {
+    case "advisor":
+      for (const st of advisorSteps(s)) out.push({ ...st, id: `${o.id}-${st.id}` });
+      break;
     case "bugs":
     case "rating":
       if (p && p.bugs > 8)
@@ -2115,21 +2135,25 @@ export function planFor(s: GameState, o: Okr): Step[] {
         why.set(r, "Your team leads ask for this role.");
         left -= k;
       }
-      if (left > 0) {
-        const PRODUCT = ["eng", "qa", "design", "support", "marketing", "sales", "ops"];
-        const mix = new Map<string, number>();
+      // Past 50 people the headcount target is built from measured needs, so a stale target must not fill the gap
+      // with the current mix (that is how support overstaffing used to compound). Smaller targets still grow by mix.
+      if (left > 0 && (o.base ?? 0) < 50) {
+        const PRODUCT = ["eng", "qa", "design", "support", "marketing", "sales", "ops"],
+          overSup = supportOverstaffed(s),
+          mix = new Map<string, number>();
         for (const p of s.people)
           if (!p.founder && !isCLevel(p) && PRODUCT.includes(roleOf(p.role).d)) mix.set(p.role, (mix.get(p.role) ?? 0) + 1);
         if (!mix.size) mix.set("fullstack", 1);
-        const tot = [...mix.values()].reduce((a, x) => a + x, 0),
-          ent = [...mix.entries()],
-          raw = ent.map(([, x]) => (x / tot) * left),
+        const allowed = ([r]: [string, number]) => !(overSup && roleOf(r as RoleId).d === "support"),
+          ent = [...mix.entries()].filter(allowed),
+          tot = ent.reduce((a, [, x]) => a + x, 0),
+          raw = ent.map(([, x]) => (tot > 0 ? (x / tot) * left : 0)),
           fl = raw.map(Math.floor);
         for (const i of raw
           .map((x, i) => [x - Math.floor(x), i] as const)
           .sort((a, b) => b[0] - a[0])
           .map(([, i]) => i)
-          .slice(0, left - fl.reduce((a, x) => a + x, 0)))
+          .slice(0, tot > 0 ? left - fl.reduce((a, x) => a + x, 0) : 0))
           fl[i]++;
         ent.forEach(([r], i) => {
           if (fl[i] > 0) {
@@ -2469,6 +2493,17 @@ export function stepDone(s: GameState, st: Step): boolean {
       return !(s.subs ?? []).some((x) => x.id === a);
     case "freeze":
       return !!p && p.frozen != null;
+    case "advisor": {
+      const id = st.key.slice("advisor:".length);
+      if (id.startsWith("industry-")) return !s.products.find((x) => x.id === id.slice("industry-".length))?.industry;
+      if (id === "close-support-posts") return !s.jobs.some((j) => j.role === "support");
+      if (id === "close-stale-jobs") return staleJobs(s).length === 0;
+      if (id.startsWith("ad-rate-")) {
+        const x = s.products.find((q) => q.id === id.slice("ad-rate-".length));
+        return !!x && Math.abs(x.price - bestAdRate(x)) < 0.005;
+      }
+      return false;
+    }
     default:
       return false;
   }
@@ -2614,6 +2649,8 @@ export function jobGoal(s: GameState, role: string): Okr | null {
 /** [M118] Where a goal's number is shown, so the card can link to it: [screen, deep tabs, product id]. */
 export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; prod?: string; l: string } {
   switch (o.kind) {
+    case "advisor":
+      return { go: "company", tabs: { company: "advisor" }, l: tr("Company · Advisor") };
     case "users":
     case "bugs":
     case "rating":

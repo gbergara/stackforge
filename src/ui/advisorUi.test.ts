@@ -6,6 +6,9 @@ import { newGame } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { createProduct } from "../engine/products";
 import { Advisor } from "./Advisor";
+import { Leadership } from "./screens/Leadership";
+import { adoptAdvisorGoal } from "../engine/advisor";
+import { makePerson } from "../engine/hiring";
 
 describe("[#335] advisor screen", () => {
   it("renders the report, finding cards and portfolio tables", () => {
@@ -34,5 +37,33 @@ describe("[#335] advisor screen", () => {
     expect(html).toContain("LockedApp");
     expect(html).toContain("Category headroom");
     expect(html).toContain("Action plan");
+    expect(html).toContain("Add to quarterly goals");
+  });
+
+  it("shows an adopted advisor goal in the quarterly plan owned by the CPO", () => {
+    const s = newGame(2, "mad", "UiPlan", 2013);
+    s.savings += 2000;
+    registerNow(s, "UiPlan", "llc");
+    s.cash = 30_000_000;
+    const cpo = makePerson(s, { name: "Ada Product", cc: "ES", sk: [70, 80, 70, 90], techs: ["PHP"], trait: "Calm" }, "pm", 7000);
+    Object.assign(cpo, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
+    s.people.push(cpo);
+    const p = createProduct(s, {
+      name: "Saturated",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "shared" },
+      features: ["Invoicing"],
+      industry: "utilities",
+    } as never);
+    Object.assign(p, { stage: "live", users: 100_000, mrr: 100_000, rating: 4.8, ratingNow: 4.8 });
+    p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
+    s.products.push(p);
+    s.exec = { q: "2013 Q1", day: s.day, props: [], picked: [], held: true, hist: [] };
+    expect(adoptAdvisorGoal(s)).toContain("Advisor plan added");
+    const html = renderToStaticMarkup(createElement(Leadership, { s }));
+    expect(html).toContain("Fix the company advisor");
+    expect(html).toContain("Chief Product Officer");
+    expect(html).toContain("Company · Advisor");
   });
 });

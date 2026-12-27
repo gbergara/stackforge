@@ -11,7 +11,7 @@ import { roleOf } from "./data/people";
 import { hashGauss, leaderSkill } from "./exec";
 import { advisor } from "./advice";
 import { jobMarket } from "./hiring";
-import { SUPPORT_MU, sqrtStaffing } from "./leadership";
+import { supportHave, supportNeed } from "./leadership";
 import { hqCountry } from "./ledger";
 import { adbudg } from "./models";
 import { canPay, ticketRate } from "./products";
@@ -96,13 +96,9 @@ export function gtmAdvice(s: GameState, p: Product): GtmAdvice | null {
     cost: cost("sales"),
   };
 
-  // support: square-root staffing against who answers tickets today
-  const need = sqrtStaffing((ticketRate(p) * 7) / 5, SUPPORT_MU),
-    sup = new Set(
-      peopleOn(s, { kind: "product", id: p.id })
-        .filter((x) => roleOf(x.p.role).d === "support")
-        .map((x) => x.p.id),
-    ).size,
+  // support: square-root staffing against effective support capacity on the product today
+  const need = supportNeed(p),
+    sup = supportHave(s, p),
     wait = p.fx.backlog / Math.max(0.1, ticketRate(p));
   const support: GtmOption = { role: "support", gain: 0, users: 0, cost: cost("support") };
 
@@ -111,8 +107,8 @@ export function gtmAdvice(s: GameState, p: Product): GtmAdvice | null {
   if (ticketRate(p) > 0.8 && need > sup + 0.4 && (wait > 1 || churn > cat.churn * 1.1)) {
     pick = "support";
     why = tr(
-      "Support first: customers wait {{wait}} days and leave faster for it. {{need}} people would keep up with the tickets; {{have}} answer them now. New users would leave as fast as they come.",
-      { wait: wait.toFixed(1), need: need.toFixed(1), have: sup },
+      "Support first: customers wait {{wait}} days and leave faster for it. {{need}} effective agents would keep up with the tickets; {{have}} answer them now. New users would leave as fast as they come.",
+      { wait: wait.toFixed(1), need: need.toFixed(1), have: sup.toFixed(1) },
     );
   } else {
     const best = mkt.gain - mkt.cost >= sales.gain - sales.cost ? mkt : sales,

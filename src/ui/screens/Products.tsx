@@ -62,7 +62,7 @@ import {
 } from "../../engine/products";
 import { hostingOf } from "../../engine/ledger";
 import { appStoreProduct, channelOf, hostBill, isOfflineProduct, perUserCost, productAnnualRevenue } from "../../engine/hosting";
-import { sqrtStaffing, SUPPORT_MU } from "../../engine/leadership";
+import { supportNeed } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
 import { dispatch } from "../store";
@@ -1000,7 +1000,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                     "support",
                     p.stage !== "dev" && lam > 0.3
                       ? (() => {
-                          const need = Math.max(1, Math.round(sqrtStaffing((lam * 7) / 5, SUPPORT_MU) * 10) / 10),
+                          const need = Math.max(1, Math.round(supportNeed(p) * 10) / 10),
                             v = { need, wait: wait.toFixed(1), churn: p.fx.churn.toFixed(2) };
                           return need === 1
                             ? tr("needs ≈ 1 full-time person · wait {{wait}} days · churn ×{{churn}}", v)
