@@ -1,6 +1,7 @@
 // [#321] Message contract between the UI/main thread and the simulation worker. Commands carry an id and the
 // revision they expect; replies carry the game epoch and committed revision so stale replies are discarded.
 import type { Action } from "./actions";
+import type { LocaleFile } from "../i18n/core";
 import type { ProjectionEnvelope, ProjectionRequest } from "./projection";
 
 export interface InitMessage {
@@ -12,6 +13,8 @@ export interface InitMessage {
   city?: string;
   name?: string;
   lang: string;
+  /** [#345] the language's translation table, so the worker does not bundle every locale */
+  localeData?: LocaleFile;
 }
 export interface CommandMessage {
   kind: "command";
@@ -42,6 +45,8 @@ export interface LangMessage {
   requestId: number;
   epoch: number;
   lang: string;
+  /** [#345] the language's translation table */
+  localeData?: LocaleFile;
 }
 export interface SnapshotMessage {
   kind: "snapshot";

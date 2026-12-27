@@ -2,18 +2,19 @@
 //   node scripts/bundleBudget.mjs
 // Also runs inside `npm run e2e` (and so CI, Release and Stability). When an intentional feature grows the bundle,
 // raise the matching budget in the same commit and say why.
-// Baseline 2026-12-27 game audit: 6,996,271 B raw / 2,536,304 B gzip (level 9); cold start median ~1.5 s at 4x CPU
+// Baseline 2026-12-27 after #345: 5,733,010 B raw / 2,095,636 B gzip (level 9); cold start median ~1.3 s at 4x CPU
 // throttle (Apple M1, headless Chrome, dist/index.html via file://). The 5 s cold-start budget leaves room for slower
 // CI runners while still catching parse/boot regressions. Largest JS contributors measured with Rollup: the inline
-// engine worker 2.55 MB (duplicates the engine and Spanish locale), es.json 1.30 MB, docs.ts 269 kB (@xyflow/react 321 kB).
+// engine worker no longer bundles the Spanish locale (#345); main chunk still carries es.json (1.30 MB) and docs.ts
+// (269 kB) plus @xyflow/react 321 kB.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 const BUDGET = {
-  rawBytes: 7_500_000, // 7.50 MB
-  gzipBytes: 2_750_000, // 2.75 MB
+  rawBytes: 6_000_000, // 6.00 MB
+  gzipBytes: 2_200_000, // 2.20 MB
   coldStartMs: 5_000, // median at 4x CPU throttle, 3 runs (generous ceiling for shared CI runners)
 };
 

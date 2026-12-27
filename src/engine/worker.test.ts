@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { deserialize } from "./state";
 import { createWorkerEngine } from "./workerEngine";
 import { createCheckpointJournal, createSyncClient, createWorkerClient, type EngineTransport } from "./workerClient";
-import type { WorkerReply, WorkerRequest } from "./workerProtocol";
+import type { InitMessage, WorkerReply, WorkerRequest } from "./workerProtocol";
+import { locale, localeBundle, setLang, t } from "../i18n/core";
 import { projectDashboard, projectJobs, projectPeople } from "./projection";
 import { newGame } from "./index";
 
@@ -73,6 +74,36 @@ describe("[#321] simulation worker boundary", () => {
     for (const step of steps) await step(en);
     await en.tick(16, true);
     expect(numericState(esW.data)).toEqual(numericState((await en.snapshot("manual")).data));
+  });
+
+  it("[#345] sends and registers the locale table with init/lang instead of bundling locales in the worker", () => {
+    try {
+      const localeData = {
+        _lang: { name: "Test", flag: "T", locale: "zz-ZZ" },
+        Advance: "Avanzar",
+      };
+      const seen: WorkerReply[] = [],
+        raw = createWorkerEngine((m) => seen.push(m));
+      raw.handle({ kind: "init", requestId: 1, epoch: 1, seed: 5, city: "mad", name: "R", lang: "zz", localeData });
+      expect(t("Advance")).toBe("Avanzar");
+      expect(locale()).toBe("zz-ZZ");
+      raw.handle({
+        kind: "lang",
+        requestId: 2,
+        epoch: 1,
+        lang: "yy",
+        localeData: { _lang: { name: "Other", flag: "Y", locale: "yy-YY" }, Advance: "Avanzar dos" },
+      });
+      expect(t("Advance")).toBe("Avanzar dos");
+      expect(locale()).toBe("yy-YY");
+
+      const sent: WorkerRequest[] = [];
+      const client = createWorkerClient({ send: (m) => sent.push(m), subscribe: () => () => {} });
+      void client.init({ seed: 1, city: "mad", name: "Locale", lang: "es" });
+      expect((sent[0] as InitMessage).localeData).toBe(localeBundle("es"));
+    } finally {
+      setLang("en");
+    }
   });
 
   it("rejects stale command revisions and ignores replies from a previous game epoch", async () => {

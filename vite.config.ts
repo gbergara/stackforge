@@ -11,5 +11,5 @@ export default defineConfig({
   // the release workflow sets package.json's version; the game shows it in the sidebar
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: { target: "es2020", assetsInlineLimit: 100_000_000, cssCodeSplit: false },
-  test: { include: ["src/**/*.test.ts"] },
+  test: { include: ["src/**/*.test.ts"], setupFiles: ["./src/testSetup.ts"] },
 });

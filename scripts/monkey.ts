@@ -25,7 +25,7 @@ import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { LENDERS } from "../src/engine/data/finance";
 import { HOMES } from "../src/engine/data/life";
-import { setLang } from "../src/i18n/core";
+import { setLang } from "../src/i18n";
 // LANG=es plays in Spanish: the game must come out exactly the same in every language
 if (process.env.SF_LANG) setLang(process.env.SF_LANG);
 const log: string[] = [];

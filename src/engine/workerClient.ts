@@ -3,7 +3,7 @@
 import { act, type Action } from "./actions";
 import { tick } from "./tick";
 import { deserialize, newGame, serialize } from "./state";
-import { setLang } from "../i18n/core";
+import { localeBundle, setLang } from "../i18n/core";
 import { year } from "./core";
 import { buildProjection, type ProjectionEnvelope, type ProjectionRequest } from "./projection";
 import type { GameState } from "./types";
@@ -190,7 +190,14 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
       cancelOld(epoch);
       revision = 0;
       lastLang = o.lang ?? DEFAULT_LANG();
-      const r = await request((requestId, e) => ({ kind: "init", requestId, epoch: e, ...o, lang: lastLang! }));
+      const r = await request((requestId, e) => ({
+        kind: "init",
+        requestId,
+        epoch: e,
+        ...o,
+        lang: lastLang!,
+        localeData: localeBundle(lastLang!),
+      }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected init reply");
       return { revision, gameId: msg.gameId, checkpoint: msg.checkpoint, meta: msg.meta };
@@ -236,7 +243,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
     },
     async lang(next) {
       lastLang = next;
-      const r = await request((requestId, e) => ({ kind: "lang", requestId, epoch: e, lang: next }));
+      const r = await request((requestId, e) => ({ kind: "lang", requestId, epoch: e, lang: next, localeData: localeBundle(next) }));
       const msg = accept(r, revision);
       if (msg.kind !== "lang") throw new Error("unexpected lang reply");
       return revision;
@@ -258,6 +265,7 @@ export function createWorkerClient(transport: EngineTransport): EngineClient {
         epoch: e,
         game: checkpoint,
         lang: lastLang!,
+        localeData: localeBundle(lastLang!),
       }));
       const msg = accept(r, 0);
       if (msg.kind !== "ready") throw new Error("unexpected recover reply");

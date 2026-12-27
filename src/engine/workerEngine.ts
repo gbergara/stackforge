@@ -4,10 +4,15 @@ import { act, type Action } from "./actions";
 import { tick } from "./tick";
 import { deserialize, newGame, serialize } from "./state";
 import { year } from "./core";
-import { setLang } from "../i18n/core";
+import { registerLocale, setLang, type LocaleFile } from "../i18n/core";
 import { buildProjection } from "./projection";
 import type { GameState } from "./types";
 import type { CheckpointMeta, WorkerReply, WorkerRequest } from "./workerProtocol";
+
+function applyLang(lang?: string, data?: LocaleFile) {
+  if (lang && data) registerLocale(lang, data);
+  if (lang) setLang(lang);
+}
 
 export interface WorkerEngine {
   handle(msg: WorkerRequest): void;
@@ -40,7 +45,7 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
         epoch = msg.epoch;
         revision = 0;
         try {
-          if (msg.lang) setLang(msg.lang);
+          applyLang(msg.lang, msg.localeData);
           S = msg.game ? deserialize(msg.game) : newGame(msg.seed, msg.city, msg.name);
           reply({
             kind: "ready",
@@ -115,7 +120,7 @@ export function createWorkerEngine(post: (msg: WorkerReply) => void): WorkerEngi
             return;
           }
           case "lang": {
-            if (msg.lang) setLang(msg.lang);
+            applyLang(msg.lang, msg.localeData);
             reply({ kind: "lang", requestId: msg.requestId, epoch, revision });
             return;
           }

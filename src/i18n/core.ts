@@ -1,21 +1,39 @@
 // [M139] The translation core, with no UI code, so the engine can translate its messages too.
 // Languages: i18next with the English text as the key (the gettext convention), so a string that isn't translated
-// yet simply shows in English. Each language is a JSON file in ./locales. The choice is kept in localStorage and starts from the
-// browser's language.
+// yet simply shows in English. The locale JSON files are loaded through ./resources (main thread and tests) or
+// registered from the locale bundle the worker client sends with the language (#345), so the inline worker does
+// not carry a second copy of every language file.
 import i18next from "i18next";
 
-/** [M138] Each language is one JSON file in ./locales (English text → translation), with its name and flag under
- *  "_lang". Drop in a new file to add a language; English is the keys themselves. */
-type LocaleFile = { _lang: { name: string; flag: string; locale?: string } } & Record<string, unknown>;
-const FILES = import.meta.glob<LocaleFile>("./locales/*.json", { eager: true, import: "default" });
-const LOCALES = Object.fromEntries(Object.entries(FILES).map(([p, d]) => [p.replace(/^.*\/|\.json$/g, ""), d]));
-export const LANGS = [
-  { id: "en", flag: "🇬🇧", name: "English" },
-  ...Object.entries(LOCALES).map(([id, d]) => ({ id, flag: d._lang.flag, name: d._lang.name })),
-];
-export const LOCALE_DATA = LOCALES;
+/** [M138] One language file in ./locales (English text → translation), with its name and flag under "_lang". */
+export type LocaleFile = { _lang: { name: string; flag: string; locale?: string } } & Record<string, unknown>;
+/** Registered locale files by id; filled by ./resources or by registerLocale() in the worker. */
+export const LOCALE_DATA: Record<string, LocaleFile> = {};
+export const LANGS = [{ id: "en", flag: "🇬🇧", name: "English" }];
 export type Lang = string;
 const KEY = "sf.lang";
+
+void i18next.init({
+  lng: "en",
+  fallbackLng: "en",
+  resources: { en: { translation: {} } },
+  keySeparator: false,
+  nsSeparator: false, // keys are whole English sentences, with dots and colons in them
+  interpolation: { escapeValue: false }, // React escapes already
+  returnEmptyString: false,
+});
+
+/** Add one language's table to i18next and the language picker. Safe to call more than once. */
+export function registerLocale(id: string, data: LocaleFile) {
+  if (id === "en") return;
+  const existed = id in LOCALE_DATA;
+  LOCALE_DATA[id] = data;
+  if (!existed) LANGS.push({ id, flag: data._lang.flag, name: data._lang.name });
+  const { _lang, ...tx } = data;
+  void _lang;
+  i18next.addResourceBundle(id, "translation", tx, true, true);
+}
+
 function initial(): Lang {
   try {
     const v = localStorage.getItem(KEY);
@@ -31,25 +49,12 @@ function initial(): Lang {
   }
   return "en";
 }
-void i18next.init({
-  lng: initial(),
-  fallbackLng: "en",
-  resources: {
-    en: { translation: {} },
-    ...Object.fromEntries(
-      Object.entries(LOCALES).map(([id, d]) => {
-        const { _lang, ...tx } = d;
-        void _lang;
-        return [id, { translation: tx }];
-      }),
-    ),
-  },
-  keySeparator: false,
-  nsSeparator: false, // keys are whole English sentences, with dots and colons in them
-  interpolation: { escapeValue: false }, // React escapes already
-  returnEmptyString: false,
-});
-if (typeof document !== "undefined") document.documentElement.lang = i18next.language; // WCAG 3.1.1: the page says its language
+/** Apply the stored/system language once the locale files are registered. */
+export function initLang() {
+  const l = initial();
+  if (l !== i18next.language) void i18next.changeLanguage(l);
+  if (typeof document !== "undefined") document.documentElement.lang = l; // WCAG 3.1.1: the page says its language
+}
 export function setLang(l: Lang) {
   try {
     localStorage.setItem(KEY, l);
@@ -60,6 +65,8 @@ export function setLang(l: Lang) {
   if (typeof document !== "undefined") document.documentElement.lang = l;
 }
 export const lang = () => i18next.language as Lang;
+/** The raw locale file for a language, sent to the simulation worker with init/lang messages. */
+export const localeBundle = (l: Lang) => LOCALE_DATA[l];
 /** [#146] Show a text kept in English by the engine (a table's label or note) in the player's language; nothing stays nothing. */
 export const tx = <T extends string | null | undefined>(v: T): T => (v ? (tr(v) as T) : v);
 /** [#146] For the Spanish sweep (e2e/es.html): the English texts this language translates differently. */
@@ -85,7 +92,7 @@ export function tr(k: string, o?: Record<string, unknown>): string {
 export const en = (s: string) => EN.get(s) ?? s;
 /** Locale-aware formatting for the current language (BCP 47 tag from the locale file, e.g. es-ES). */
 export const locale = () =>
-  (LOCALES[i18next.language]?._lang.locale as string | undefined) ?? (i18next.language === "en" ? "en-GB" : i18next.language);
+  (LOCALE_DATA[i18next.language]?._lang.locale as string | undefined) ?? (i18next.language === "en" ? "en-GB" : i18next.language);
 
 /** [M139] A table of UI text built once per language: the text inside is translated with tr() for the language in use
  *  whenever it's read, so module-level data (role descriptions, option lists…) follows a language switch. The proxy

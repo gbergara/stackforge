@@ -1,6 +1,7 @@
 // Languages for the UI: the core (pure, also used by the engine) plus a React hook that re-renders on a change.
 import { useSyncExternalStore } from "react";
 import i18next from "i18next";
+import "./resources";
 export * from "./core";
 import { t, type Lang } from "./core";
 const sub = (f: () => void) => {
