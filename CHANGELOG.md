@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.131.0](https://github.com/gbergara/stackforge/compare/v0.130.2...v0.131.0) (2026-12-27)
+
+### ✨ Features
+
+* **release:** publish stable at /, latest at /latest/, with version switch and save guard (fixes [#187](https://github.com/gbergara/stackforge/issues/187)) ([3b4fa90](https://github.com/gbergara/stackforge/commit/3b4fa905c0b0578b3aa27dd49617efc3df27c0e3))
+
 ## [0.130.2](https://github.com/gbergara/stackforge/compare/v0.130.1...v0.130.2) (2026-12-27)
 
 ### ⚡ Performance
