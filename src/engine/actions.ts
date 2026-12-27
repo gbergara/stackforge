@@ -999,8 +999,10 @@ function run(s: GameState, a: Action): string {
         ot = other.reduce((x, y) => x + y.share, 0);
       t.jobShare = v;
       if (jobs.length) {
-        for (const x of jobs) x.share = jt > 0 ? (x.share / jt) * v : v / jobs.length;
-        for (const x of other) x.share = ot > 0 ? (x.share / ot) * (1 - v) : (1 - v) / other.length;
+        // [#348] with no other work every running job keeps 100%: there is nothing to reserve for
+        for (const x of jobs)
+          x.share = other.length ? (jt > 0 ? (x.share / jt) * v : v / jobs.length) : jt > 0 ? x.share / jt : 1 / jobs.length;
+        if (other.length) for (const x of other) x.share = ot > 0 ? (x.share / ot) * (1 - v) : (1 - v) / other.length;
       }
       return "";
     }

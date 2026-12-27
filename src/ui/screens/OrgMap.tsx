@@ -163,7 +163,11 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
                 type="button"
                 className="btn sm ghost org-toggle nodrag"
                 aria-expanded={!!d.expanded}
-                aria-label={tr("Toggle {{name}}", { name: d.orgName ?? "" })}
+                aria-label={tr("Toggle {{name}}, {{n}} {{team}}", {
+                  name: d.orgName ?? "",
+                  n: d.teamCount,
+                  team: d.teamCount === 1 ? tr("team") : tr("teams"),
+                })}
                 title={d.expanded ? tr("Collapse") : tr("Expand")}
                 onClick={d.onToggle}
               >

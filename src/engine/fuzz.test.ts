@@ -67,6 +67,39 @@ function apply(s: GameState, { k, i, j, x }: Step) {
     () => p && act(s, { t: "raise", id: p.id, pct: x % 20 } as never),
     () => p && act(s, { t: "workMode", id: p.id, mode: (["onsite", "hybrid", "remote"] as const)[j % 3] } as never),
     () => t && act(s, { t: "createTeamFor", people: s.people.slice(0, 1 + (i % 3)).map((q) => q.id), name: `C${j}`, from: t.id } as never),
+    // [#348] strategy advisor, executive seats, organizations, policies and team shares
+    () => act(s, { t: "advisorAdopt" } as never),
+    () => act(s, { t: "execMeet" } as never),
+    () => act(s, { t: "execPick", ids: (s.exec?.props ?? []).slice(0, (i % 5) + 1).map((o) => o.id) } as never),
+    () => act(s, { t: "execDelegate", v: i % 2 === 0 } as never),
+    () => act(s, { t: "execReplan" } as never),
+    () =>
+      act(s, {
+        t: "mySeat",
+        d: (["exec", "eng", "marketing", "sales", "finance", "people", "legal", "product", "coo", "security"] as const)[i % 10],
+      } as never),
+    () => act(s, { t: "autoOrgs" } as never),
+    () =>
+      act(s, {
+        t: "newOrg",
+        duty: (["build", "product", "support", "growth", "ops", "security", "sre", "clients", "finance", "people", "legal"] as const)[
+          i % 11
+        ],
+      } as never),
+    () => t && act(s, { t: "orgTeam", org: s.orgs?.[0]?.id ?? "", team: t.id, on: j % 2 === 0 } as never),
+    () => pr && act(s, { t: "prodFocus", id: pr.id, duty: (["build", "support", "marketing", "sales"] as const)[j % 4], v: 1 } as never),
+    () => act(s, { t: "teamJobShare", team: s.teams[0].id, v: 0.2 + (x % 7) * 0.1 } as never),
+    () => act(s, { t: "teamFocus", team: s.teams[0].id, clients: j % 2 === 0 } as never),
+    () => act(s, { t: "teamMode", team: s.teams[0].id, manual: i % 2 === 0 } as never),
+    () => act(s, { t: "setClauses", nc: x % 12, ip: i % 2 === 0, conf: j % 2 === 0 } as never),
+    () => act(s, { t: "updateClauses" } as never),
+    () =>
+      act(s, {
+        t: "clientPolicy",
+        v: { maxJobs: x % 5, maxShare: 0.3 + (j % 7) * 0.1, risk: (["strict", "balanced", "bold"] as const)[i % 3] },
+      } as never),
+    () => act(s, { t: "collectionsPolicy", v: { enabled: i % 2 === 0, remindAfter: x % 30, demandAfter: j % 30 } } as never),
+    () => pr && act(s, { t: "freeze", id: pr.id, on: j % 2 === 0 } as never),
   ];
   A[k % A.length]();
 }

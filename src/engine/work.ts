@@ -821,6 +821,24 @@ export function peopleOn(s: GameState, t: TargetRef): { p: Person; a: Activity }
 
 /** Give a team a new piece of work. "All our time" (100%) with other work running means an equal split, never
  * starving what's already there; a partial share scales the rest down to make room. */
+/** Add a product to a team's work split without exceeding 100%: normalizes an all-zero or partial split first.
+ *  The new product takes an equal share next to the existing entries (thawing a frozen product, a job hire). */
+export function addProductAlloc(t: { alloc: Allocation[] }, target: TargetRef, why?: string) {
+  const tot = t.alloc.reduce((a, x) => a + x.share, 0);
+  if (tot > 0) for (const a of t.alloc) a.share /= tot;
+  const n = t.alloc.length;
+  if (!n) {
+    t.alloc = [{ target, share: 1, ...(why ? { why } : {}) }];
+    return;
+  }
+  if (tot <= 0) {
+    for (const a of t.alloc) a.share = 0;
+    t.alloc.push({ target, share: 1, ...(why ? { why } : {}) });
+    return;
+  }
+  for (const a of t.alloc) a.share = (a.share * n) / (n + 1);
+  t.alloc.push({ target, share: 1 / (n + 1), ...(why ? { why } : {}) });
+}
 export function addAlloc(t: { alloc: { target: TargetRef; share: number }[] }, target: TargetRef, share: number) {
   const others = t.alloc.filter((a) => JSON.stringify(a.target) !== JSON.stringify(target));
   if (!others.length) {
@@ -916,6 +934,9 @@ export function setTeamFocus(s: GameState, id: string, clients: boolean): string
   const dropped = t.alloc.filter((a) => a.target.kind === "product").length;
   t.alloc = t.alloc.filter((a) => a.target.kind !== "product");
   if (!t.alloc.some((a) => a.target.kind === "bizdev")) t.alloc.push({ target: { kind: "bizdev" }, share: t.alloc.length ? 0 : 1 });
+  // [#348] dropping product work rescales what is left to 100% instead of leaving the old partial total
+  const tot = t.alloc.reduce((a, x) => a + x.share, 0);
+  if (tot > 0) for (const a of t.alloc) a.share /= tot;
   repairAlloc(t);
   if (!t.manual) workloadShares(s, t);
   return tr("{{name}} is your client team: new gigs go to it by default, and between gigs it looks for clients.{{v1}}", {
@@ -1092,9 +1113,7 @@ export function thawFrozen(s: GameState, p: Product): string {
   for (const id of p.thawTeams ?? []) {
     const t = s.teams.find((x) => x.id === id);
     if (!t || t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id)) continue;
-    const n = t.alloc.length;
-    for (const a of t.alloc) a.share = (a.share * n) / (n + 1);
-    t.alloc.push({ target: { kind: "product", id: p.id }, share: n ? 1 / (n + 1) : 1 });
+    addProductAlloc(t, { kind: "product", id: p.id });
     back.push(t.name);
   }
   p.thawTeams = undefined;

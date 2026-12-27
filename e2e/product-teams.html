@@ -10,9 +10,15 @@ game.onload = async () => {
   const check = (v, why) => { if (!v) throw Error(why); };
   let context;
   try {
-    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length > 2 && s.products[0].stage === "live");
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.filter(x => x.stage === "live").length >= 2);
     state.speed = 0;
-    const [p,q]=state.products;
+    const lives = state.products.filter(x => x.stage === "live");
+    const [p,q]=lives;
+    // Keep the live products first so the portfolio table's first row is p.
+    state.products = [...lives, ...state.products.filter(x => x.stage !== "live")];
+    // Synthetic fixture teams: ignore any outsourcing subsidiary from the saved state.
+    for (const team of state.teams) team.sub = undefined;
+    state.subs = [];
     // Keep a visible rating regression even if the snapshot's product is mature.
     p.features=p.features.filter(f=>f.status!=="done");
     const t=state.teams[0];

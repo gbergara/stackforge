@@ -79,6 +79,8 @@ export function acceptSale(s: GameState, id: string, price: number): string {
 function remove(s: GameState, p: Product) {
   s.retired = [...(s.retired ?? []), { name: p.name, from: p.created ?? 0, to: s.day, revenue: Math.round(p.revenue) }];
   s.products = s.products.filter((x) => x !== p);
+  // [#348] a sold or closed product leaves every organization's chosen scope too
+  for (const o of s.orgs ?? []) if (Array.isArray(o.scope)) o.scope = o.scope.filter((id) => id !== p.id);
   for (const t of s.teams) {
     const had = t.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id);
     t.alloc = t.alloc.filter((a) => !(a.target.kind === "product" && a.target.id === p.id));

@@ -2589,6 +2589,18 @@ describe("a team for client work", () => {
     expect(t.alloc.map((a) => a.target.kind)).toEqual(["bizdev"]);
     void p;
   });
+  it("[#348] keeps the team's shares at 100% when it drops product work and keeps finding clients", () => {
+    const s = newGame98(1801);
+    const p = createProduct(s, { name: "P", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
+    const t = s.teams[0];
+    t.alloc = [
+      { target: { kind: "product", id: p.id }, share: 0.66 },
+      { target: { kind: "bizdev" }, share: 0.34 },
+    ];
+    act(s, { t: "teamFocus", team: t.id, clients: true });
+    expect(t.alloc.some((a) => a.target.kind === "product")).toBe(false);
+    expect(t.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
+  });
 });
 describe("promotion messages", () => {
   it("after a later offer is accepted, the old 'wants more' message is closed and dismissing it doesn't hurt", () => {
@@ -6065,6 +6077,44 @@ describe("organizations (M120)", () => {
     const np = createProduct(s, { name: "O9", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
     step(s);
     expect(owners(np.id).length).toBe(1);
+  });
+  it("[#348] grouping keeps a team's shares at 100% when its other work (finding clients) stays", () => {
+    const s = newGame98(396);
+    company(s, 900_000);
+    const p = createProduct(s, { name: "Growth", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
+    p.stage = "live";
+    s.teams[0].duties = ["growth"];
+    s.teams[0].alloc = [{ target: { kind: "bizdev" }, share: 1 }];
+    act(s, { t: "autoOrgs" } as never);
+    const t = s.teams[0];
+    expect(t.alloc.some((a) => a.target.kind === "product")).toBe(true);
+    expect(t.alloc.some((a) => a.target.kind === "bizdev")).toBe(true);
+    expect(t.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
+  });
+  it("[#348] removing a director clears the organization's directorship at once", async () => {
+    const O = await import("./orgs");
+    const s = newGame98(398);
+    company(s, 900_000);
+    const d = hire(s, "backend");
+    Object.assign(d, { track: "mgr", level: 4, lead: 80 });
+    O.newOrg(s, "build");
+    const o = s.orgs![0];
+    o.teams = [s.teams[0].id];
+    o.director = d.id;
+    expect(act(s, { t: "letGo", id: d.id })).toMatch(/left/);
+    expect(o.director).toBeUndefined();
+  });
+  it("[#348] a sold or shut-down product leaves organization scopes", () => {
+    const s = newGame98(397);
+    company(s, 900_000);
+    const p = createProduct(s, { name: "Gone", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
+    act(s, { t: "newOrg", duty: "build" } as never);
+    const o = s.orgs![0];
+    act(s, { t: "orgScope", org: o.id, scope: [p.id] } as never);
+    expect(o.scope).toEqual([p.id]);
+    act(s, { t: "shutDown", id: p.id } as never);
+    expect(s.products.some((x) => x.id === p.id)).toBe(false);
+    expect(o.scope).toEqual([]);
   });
   it("a product's priority weighs its load; Group my teams makes organizations per duty", async () => {
     const O = await import("./orgs");

@@ -9970,5 +9970,6 @@
  "Load a copy as a new game": "Cargar una copia como partida nueva",
  "Not saved: this browser's save was written by v{{v0}}, a newer version than this build. It was left untouched.": "No guardado: esta partida del navegador la escribió la v{{v0}}, una versión más reciente que esta compilación. Se ha dejado intacta.",
  "Loaded a copy as a new game. The original save was left untouched.": "Copia cargada como partida nueva. La partida original se ha dejado intacta.",
- "That newer save didn't load: {{v0}}": "Esa partida más reciente no se pudo cargar: {{v0}}"
+ "That newer save didn't load: {{v0}}": "Esa partida más reciente no se pudo cargar: {{v0}}",
+ "Toggle {{name}}, {{n}} {{team}}": "Mostrar u ocultar {{name}}, {{n}} {{team}}"
 }

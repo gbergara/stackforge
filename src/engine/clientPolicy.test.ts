@@ -160,6 +160,21 @@ describe("[#275] client work intake policy", () => {
     expect(teamFreeIn(s2, s2.teams[0].id).committed).toBeLessThanOrEqual(0.51);
   });
 
+  it("[#348] autopick max share keeps the team's split at 100% when the other work has no time", () => {
+    const s = clientSetup(281);
+    const t = s.teams[0];
+    t.alloc = [{ target: { kind: "bizdev" }, share: 0 }];
+    act(s, { t: "autoClients", v: { on: true, minDay: 0, maxJobs: 1 } });
+    act(s, { t: "clientPolicy", v: { maxShare: 0.5, risk: "balanced" } });
+    bigOffer(s, 50_000, 20, 200);
+    for (let i = 0; i < 5 && !s.contracts.length; i++) {
+      s.day = 1 + i;
+      autoClientsTick(s);
+    }
+    expect(s.contracts).toHaveLength(1);
+    expect(contractShare(s, s.contracts[0])!.share).toBeCloseTo(0.5, 5);
+    expect(t.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
+  });
   it("client organization auto-assignment only picks allowed teams", () => {
     const s = clientSetup(280);
     const t = s.teams[0];

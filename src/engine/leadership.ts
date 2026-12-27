@@ -15,7 +15,7 @@ import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
 // what their team works on and asks for the people it lacks, with a reason; directors propose
 // new teams when a team gets too big to manage or mixes unrelated jobs.
 import type { Duty, GameState, JobPost, Person, Product, RoleId, Team } from "./types";
-import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY } from "./work";
+import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY, addProductAlloc } from "./work";
 import { feed, fmt$, person, uid, year } from "./core";
 import { CATS } from "./data/categories";
 import { LV, TOP_MGR, marketPay, roleOf } from "./data/people";
@@ -1019,9 +1019,7 @@ export function ensureWorksOn(s: GameState, teamId: string, pid?: string) {
     t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid)
   )
     return;
-  const n = t.alloc.length;
-  for (const a of t.alloc) a.share = (a.share * n) / (n + 1);
-  t.alloc.push({ target: { kind: "product", id: p.id }, share: 1 / (n + 1), why: tr("hiring for it") } as never);
+  addProductAlloc(t, { kind: "product", id: p.id }, tr("hiring for it"));
 }
 /** [M118] Open positions sitting in a team that doesn't do that kind of work move to one that does (your choices
  * that fit are kept). Returns how many moved. */

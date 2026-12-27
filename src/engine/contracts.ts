@@ -1202,8 +1202,15 @@ function enforceMaxShare(s: GameState, teamId: string, maxShare: number) {
   if (jtot <= maxShare + 0.001) return;
   const scaled = jobs.map((a) => ({ ...a, share: (a.share / jtot) * maxShare }));
   if (other.length) {
-    const otot = other.reduce((a, x) => a + x.share, 0) || 1;
-    t.alloc = [...scaled, ...other.map((a) => ({ ...a, share: (a.share / otot) * (1 - maxShare) }))];
+    const otot = other.reduce((a, x) => a + x.share, 0);
+    if (otot > 0) t.alloc = [...scaled, ...other.map((a) => ({ ...a, share: (a.share / otot) * (1 - maxShare) }))];
+    else {
+      // [#348] other work exists but all at 0%: give the remainder to a bizdev entry instead of dropping it
+      const rest = other.map((a) => ({ ...a, share: 0 })),
+        bd = rest.find((a) => a.target.kind === "bizdev");
+      if (bd) bd.share = 1 - maxShare;
+      t.alloc = bd ? [...scaled, ...rest] : [...scaled, ...rest, { target: { kind: "bizdev" } as TargetRef, share: 1 - maxShare }];
+    }
   } else t.alloc = [...scaled, { target: { kind: "bizdev" } as TargetRef, share: 1 - maxShare }];
 }
 

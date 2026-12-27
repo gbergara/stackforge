@@ -19,12 +19,14 @@ game.onload = async () => {
     product.priorities.mig=1;
     const [source,dest]=state.teams;
     for(const team of state.teams){
+      team.sub=undefined;
       team.members=team===source?[founder.id]:team===dest?[]:state.people.filter(p=>!p.founder).map(p=>p.id);
       team.alloc=[{target:{kind:"product",id:team===dest?product.id:other.id},share:1}];
       team.manual=true;
       team.duties=["build"];
       team.scope="chosen";
     }
+    state.subs=[];
     const snapshot=JSON.stringify(state);
     for(const language of ["en","es"]) for(const theme of ["light","dark"]) for(const width of [1440,390]){
       context=language+" "+theme+" "+width;

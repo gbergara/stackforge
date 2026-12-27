@@ -79,6 +79,23 @@ export function checks(s: GameState): string[] {
       if (k.startsWith("team:") && !s.teams.some((t) => "team:" + t.name === k || "team:" + t.id === k)) {
         /* renamed teams */
       }
+  // [#348] organization, outsourcing and advisor/exec references
+  {
+    const pids = new Set(s.products.map((p) => p.id)),
+      sids = new Set((s.subs ?? []).map((x) => x.id)),
+      inOrg = new Set<string>();
+    for (const o of s.orgs ?? []) {
+      if (o.director && !ids.has(o.director)) out.push("organization director points to someone gone");
+      for (const id of o.teams) {
+        if (!s.teams.some((t) => t.id === id)) out.push("organization lists a missing team");
+        if (inOrg.has(id)) out.push("team belongs to two organizations");
+        inOrg.add(id);
+      }
+      if (Array.isArray(o.scope)) for (const id of o.scope) if (!pids.has(id)) out.push("organization scope lists a missing product");
+    }
+    for (const t of s.teams) if (t.sub && !sids.has(t.sub)) out.push("team belongs to a missing subsidiary");
+    for (const c of s.contracts) if (c.sub && !sids.has(c.sub)) out.push("contract belongs to a missing subsidiary");
+  }
   for (const pr of s.products) {
     if (pr.users < 0) out.push("users<0");
     if ((pr.paying ?? 0) > pr.users + 1) out.push("paying>users");

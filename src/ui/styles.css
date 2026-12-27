@@ -1182,6 +1182,29 @@ input[type="checkbox"] {
   font-size: 12px;
 }
 
+.team-asks .cardh {
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.team-asks .cardh > div {
+  flex: 1 1 170px;
+  min-width: 0;
+}
+.team-asks .cardh > .btn {
+  flex: none;
+}
+@media (max-width: 460px) {
+  .team-asks .alert {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
+  .team-asks .alert > .btn {
+    grid-column: 2;
+    justify-self: start;
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+}
 .alert {
   display: grid;
   grid-template-columns: 8px minmax(0, 1fr) auto;

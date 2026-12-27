@@ -219,7 +219,9 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
                   onChange={(x) => dispatch({ t: "okrMark", okr: o.id, step: st.id, v: x.target.checked })}
                 />
                 <div style={{ flex: 1 }}>
-                  <span style={{ textDecoration: ok ? "line-through" : undefined, opacity: ok ? 0.6 : 1 }}>{tx(st.l)}</span>
+                  <span className={ok ? "faded" : undefined} style={{ textDecoration: ok ? "line-through" : undefined }}>
+                    {tx(st.l)}
+                  </span>
                   {st.key.startsWith("jobs:") &&
                     (() => {
                       const [, r, n] = st.key.split(":"),

@@ -14,6 +14,7 @@ game.onload = async () => {
     state.cash = Math.max(state.cash, 1_000_000);
     state.company.form = "llc";
     state.bank = true;
+    state.meSeat = undefined; // fixture: a hired CEO leaves the founder as Chair (Founder & Chair)
     sf.load(JSON.stringify(state));
     await wait();
     const S = sf.S();
@@ -35,9 +36,13 @@ game.onload = async () => {
     }
     for (const duty of ["finance", "support"]) {
       const team = sf.S().teams.find(t => t.duties?.includes(duty) && (duty !== "support" || !supportLead || t.members.includes(supportLead.id))) || sf.S().teams.find(t => t.duties?.includes(duty));
-      const created = sf.act({ t: "newOrg", duty });
-      check(created === "", `new ${duty} org: ${created}`);
-      const org = sf.S().orgs.find(o => o.duty === duty);
+      let org = (sf.S().orgs ?? []).find(o => o.duty === duty);
+      if (!org) {
+        const created = sf.act({ t: "newOrg", duty });
+        check(created === "", `new ${duty} org: ${created}`);
+        org = sf.S().orgs.find(o => o.duty === duty);
+        check(org, `missing ${duty} org`);
+      }
       const added = sf.act({ t: "orgTeam", org: org.id, team: team.id, on: true });
       check(added === "", `add ${duty} team: ${added}`);
       if (duty === "support" && supportLead) {
@@ -87,11 +92,12 @@ game.onload = async () => {
       fit.click();
       await wait(400);
       // organization branches collapse/expand and expose team chips
-      const org = [...map.querySelectorAll(".org-map-org")].find(o => o.querySelector(".org-map-meta .av"));
+      const orgs = [...map.querySelectorAll(".org-map-org")].filter(o => o.querySelector(".org-map-meta .av"));
+      const org = orgs.find(o => o.querySelector("[data-org-team] .av")) ?? orgs[0];
       check(org, "missing organization node with director avatar");
       const orgToggle = org.querySelector(".org-toggle");
       check(orgToggle && orgToggle.getAttribute("aria-expanded") === "true", "teams should be visible by default");
-      const team = org.querySelector("[data-org-team]");
+      const team = org.querySelector("[data-org-team] .av")?.closest("[data-org-team]") ?? org.querySelector("[data-org-team]");
       check(team, "missing team chip in expanded org");
       const dirAv = org.querySelector(".org-map-meta .av");
       check(dirAv, "missing director avatar");

@@ -170,7 +170,10 @@ export function applyOrg(s: GameState, o: Org): number {
       return { ...(old ?? {}), target: it.target, share: Math.max(0.05, it.load / tot), why: old?.why ?? `from ${o.name}` };
     });
     moved += next.filter((a) => !had.some((h) => targetKey(h.target) === targetKey(a.target))).length;
-    t.alloc = [...next, ...keep];
+    // [#348] keep finding-clients or other work without pushing the team's shares above 100%
+    const merged = [...next, ...keep],
+      total = merged.reduce((a, x) => a + x.share, 0);
+    t.alloc = total > 0 && Math.abs(total - 1) > 1e-9 ? merged.map((x) => ({ ...x, share: x.share / total })) : merged;
     t.duties = [o.duty];
     if (o.duty === "clients") t.focus = "clients";
     else {

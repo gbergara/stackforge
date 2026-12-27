@@ -3145,7 +3145,7 @@ function TeamAsks({ s }: { s: GameState }) {
   for (const x of asks) byTeam.set(x.team.id, [...(byTeam.get(x.team.id) ?? []), x]);
   const go = (a: { team?: string; role?: string }) => setMsg(dispatch({ t: "postAsks", ...a } as never) || "");
   return (
-    <div className="card stack" style={{ gap: 8 }}>
+    <div className="card stack team-asks" style={{ gap: 8 }}>
       <div className="cardh">
         <div>
           <h3>{tr("Your teams ask for {{total}} {{v1}}", { total, v1: total === 1 ? "person" : "people" })}</h3>
@@ -3183,7 +3183,7 @@ function TeamAsks({ s }: { s: GameState }) {
               }
               const role = ([...cnt.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? xs[0].role) as RoleId;
               return (
-                <div className="alert warn" style={{ padding: "6px 10px" }}>
+                <div className="alert warn team-ask" style={{ padding: "6px 10px" }}>
                   <div className="small">
                     <b>{tr("{{name}} doesn't have a team lead.", { name: teamLabel(t) })}</b>{" "}
                     {open

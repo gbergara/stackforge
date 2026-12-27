@@ -210,7 +210,11 @@ export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedTe
   return it;
 }
 
-export const fmt$ = (n: number) => (n < 0 ? "−" : "") + eur(nint().format(Math.round(Math.abs(n))));
+export const fmt$ = (n: number) => {
+  const r = Math.round(Math.abs(n));
+  // a tiny negative expense rounded to the euro is €0, not −€0
+  return (n < 0 && r > 0 ? "−" : "") + eur(nint().format(r));
+};
 export const fmtK = (n: number) => {
   const a = Math.abs(n),
     sg = n < 0 ? "−" : "";

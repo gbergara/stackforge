@@ -1343,4 +1343,5 @@ export function dropRefs(s: GameState, leaver: Person) {
     }
   if (changed) touchPeople(s);
   for (const t of s.teams) t.members = t.members.filter((m) => m !== id);
+  for (const o of s.orgs ?? []) if (o.director === id) o.director = undefined; // [#348] no stale director reference
 }

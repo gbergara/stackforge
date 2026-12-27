@@ -15,6 +15,9 @@ import { burn } from "../src/engine/ledger";
 import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
+import { advise, playKey } from "../src/engine/advice";
+import { ceoOf, hasExecTeam, mySeat } from "../src/engine/exec";
+import { TOP_MGR } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act as engineAct, dateStr, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
@@ -87,6 +90,13 @@ const ROLES = [
   "recruiter",
   "lawyer",
   "qa",
+  "pm",
+  "security",
+  "sre",
+  "dba",
+  "mobile",
+  "coo",
+  "ceo",
 ] as const;
 const issues = new Map<string, string>();
 const note = (k: string, d: string) => {
@@ -244,7 +254,14 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   if (!s.autoClients?.on) A(s, { t: "autoClients", v: { on: true } } as never);
   for (const p of s.products.filter((x) => !x.autoPick)) A(s, { t: "autoPick", id: p.id, v: true } as never);
   if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
-  if (s.people.length >= 15 && d % 365 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, once a year
+  if (s.people.length >= 15 && d % 30 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, as teams grow (#348)
+  if (s.products.length && s.people.length >= 15 && mySeat(s) === "exec" && !ceoOf(s)) A(s, { t: "mySeat", d: "product" } as never); // [#348] hold the CPO seat until a PM reaches Executive
+  if (hasExecTeam(s) && !s.exec?.props.some((o) => o.kind === "advisor" && o.end == null)) A(s, { t: "advisorAdopt" } as never); // [#348] exercise the strategic advisor plan
+  {
+    const goal = s.exec?.props.find((o) => o.kind === "advisor" && o.end == null),
+      step = goal?.steps?.find((st) => !st.done && st.act);
+    if (goal && step) A(s, { t: "okrStep", okr: goal.id, step: step.id } as never);
+  }
   if (s.products.some((p) => p.stage === "live") && s.people.length >= 8 && !s.teams.some((t) => t.duties?.includes("support")))
     A(s, { t: "newDutyTeam", name: "Support", duties: ["support", "sre"] } as never);
   const cap = s.offices.reduce((a, o) => a + officeCap(s, o), 0),
@@ -262,12 +279,18 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
   // joins the product team that has none, else the client-work team
   const n = (r: string) => s.people.filter((p) => p.role === r).length,
     eng = n("fullstack") + n("backend") + n("frontend"),
-    cap: Record<string, number> = { sales: Math.max(1, eng / 3), marketer: Math.max(1, eng / 2), support: Math.max(1, eng / 2) },
+    cap: Record<string, number> = {
+      sales: Math.max(1, eng / 3),
+      marketer: Math.max(1, eng / 2),
+      support: Math.max(1, eng / 2),
+      pm: Math.max(1, eng / 6),
+      security: Math.max(1, eng / 6),
+    },
     isEng = (id: string) => ["backend", "frontend", "fullstack"].includes(s.people.find((q) => q.id === id)?.role ?? ""),
     starved = s.teams.find((t) => t.alloc.some((x) => x.target.kind === "product") && !t.members.some(isEng) && t.name !== "Client work"),
     engTeam = (starved ?? s.teams.find((t) => t.name === "Client work") ?? s.teams[0]).id;
   if (s.jobs.length < 2)
-    for (const role of ["fullstack", "sales", "support", "marketer"].filter((r) => r === "fullstack" || n(r) < cap[r]))
+    for (const role of ["fullstack", "sales", "support", "marketer", "pm", "security"].filter((r) => r === "fullstack" || n(r) < cap[r]))
       out.push({
         l: "hire " + role,
         a: [
@@ -361,6 +384,10 @@ function ceoCandidates(s: GameState, d: number): { l: string; a: object[] }[] {
       ],
     });
   if (acct && acct.track !== "mgr" && s.people.length >= 12) out.push({ l: "CFO", a: [{ t: "promote", id: acct.id, track: "mgr" }] });
+  // [#348] a PM team and a CPO: the PM moves to management and climbs to Executive when ready
+  const pm = s.people.find((q) => q.role === "pm" && !q.founder);
+  if (pm && pm.track !== "mgr" && s.people.length >= 18) out.push({ l: "PM manager", a: [{ t: "toManagement", id: pm.id }] });
+  else if (pm && pm.track === "mgr" && pm.level < TOP_MGR) out.push({ l: "promote PM", a: [{ t: "promote", id: pm.id }] });
   // technology: for each live product, the layer whose newer option would raise code quality the most
   for (const p of s.products.filter((x) => x.stage === "live" && !x.mig)) {
     const q0 = stackQuality(p.stack);
@@ -410,7 +437,7 @@ function utility(s: GameState, l: string) {
   if (l.startsWith("let go")) return logistic(6 - months); // short runway
   if (l.startsWith("pitch")) return logistic((12 - months) / 3); // under a year of cash
   if (l.startsWith("product")) return logistic(months - 9); // money to carry a product to launch
-  if (l.startsWith("manager") || l.startsWith("split") || l === "CFO") return 0.6; // structure: always worth a look once due
+  if (l.startsWith("manager") || l.startsWith("split") || l === "CFO" || l.startsWith("PM")) return 0.6; // structure: always worth a look once due
   if (l === "hire accountant") return logistic(months - 6);
   if (l.startsWith("migrate")) return logistic(months - 6); // a rewrite needs a cushion
   if (l.startsWith("equipment")) return logistic(months - 6); // money to spare for computers
@@ -913,6 +940,241 @@ for (const seed of seeds) {
         const p = pick(s.people.filter((x) => !x.founder)),
           m = pick(s.people);
         if (p && m && p !== m) act(s, { t: "mentor", id: p.id, mentor: m.id } as never);
+      },
+      // [#348] strategy advisor, executive plan, seats and events
+      () => act(s, { t: "advisorAdopt" }),
+      () => {
+        const p = pick(s.products),
+          ad = p ? advise(s, p) : null,
+          play = pick((ad?.items ?? []).flatMap((i) => i.plays).filter((x) => x.act && x.k));
+        if (p && play?.act && play.k) act(s, { t: "advicePlay", key: playKey(p, play), act: play.act } as never);
+      },
+      () => act(s, { t: "execMeet" }),
+      () => {
+        const e = s.exec;
+        if (!e?.props.length) return;
+        const ids = e.props
+          .filter(() => rnd() < 0.6)
+          .slice(0, 5)
+          .map((o) => o.id);
+        if (!ids.length) ids.push(e.props[0].id);
+        act(s, { t: "execPick", ids } as never);
+      },
+      () => {
+        if (s.exec) act(s, { t: "execDelegate", v: rnd() < 0.5 } as never);
+      },
+      () => act(s, { t: "execReplan" }),
+      () => {
+        const o = pick(s.exec?.props ?? []),
+          st = pick((o?.steps ?? []).filter((x) => !x.done && x.act));
+        if (o && st) act(s, { t: "okrStep", okr: o.id, step: st.id } as never);
+      },
+      () => {
+        const o = pick(s.exec?.props ?? []),
+          st = pick((o?.steps ?? []).filter((x) => x.act));
+        if (o && st) act(s, { t: "okrMark", okr: o.id, step: st.id, v: rnd() < 0.5 } as never);
+      },
+      () =>
+        act(s, {
+          t: "mySeat",
+          d: pick([null, "exec", "eng", "marketing", "sales", "finance", "people", "legal", "product", "coo", "security"]),
+        } as never),
+      () => act(s, { t: "postAsks" } as never),
+      () => act(s, { t: "holdEvent", k: pick(["lunch", "offsite", "party", "hackathon", "allhands"]), team: pick(s.teams)?.id } as never),
+      () => {
+        const id = pick(s.perks);
+        if (id) act(s, { t: "dropPerk", id } as never);
+      },
+      () =>
+        act(s, {
+          t: "family",
+          a: pick(["look", "stopLook", "moveIn", "tryMe", "tryPartner", "stopTry", "takeLeave", "skipLeave"]),
+        } as never),
+      // [#348] organizations, CPO/product orgs and outsourcing subsidiaries
+      () =>
+        act(s, {
+          t: "newOrg",
+          duty: pick(["build", "product", "support", "growth", "ops", "security", "sre", "clients", "finance", "people", "legal"]),
+        } as never),
+      () => act(s, { t: "autoOrgs" }),
+      () => {
+        const o = pick(s.orgs ?? []),
+          tm = pick(s.teams);
+        if (o && tm) act(s, { t: "orgTeam", org: o.id, team: tm.id, on: rnd() < 0.7 } as never);
+      },
+      () => {
+        const o = pick(s.orgs ?? []);
+        if (o)
+          act(s, { t: "orgScope", org: o.id, scope: rnd() < 0.5 ? "all" : s.products.filter(() => rnd() < 0.5).map((p) => p.id) } as never);
+      },
+      () => {
+        const o = pick(s.orgs ?? []),
+          who = pick(s.people.filter((p) => !p.founder));
+        if (o) act(s, { t: "orgDirector", org: o.id, who: rnd() < 0.8 ? who?.id : undefined } as never);
+      },
+      () => {
+        const o = pick(s.orgs ?? []);
+        if (o) act(s, { t: "orgBalance", org: o.id } as never);
+      },
+      () => {
+        const o = pick(s.orgs ?? []);
+        if (o && rnd() < 0.3) act(s, { t: "deleteOrg", org: o.id } as never);
+      },
+      () => {
+        const leader = (p: { founder?: boolean; role: string; track?: string; level: number }) =>
+          p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
+        let tm = pick(
+          s.teams.filter(
+            (t) =>
+              !t.sub &&
+              t.members.length > 0 &&
+              t.members.every((id) => {
+                const p = s.people.find((q) => q.id === id);
+                return p && !leader(p);
+              }) &&
+              (t.focus === "clients" || t.duties?.includes("clients") || t.alloc.some((a) => a.target.kind === "contract")),
+          ),
+        );
+        if (!tm) {
+          const p = pick(s.people.filter((x) => !leader(x)));
+          if (p) {
+            act(s, { t: "newTeam", name: `Delivery ${s.day}` } as never);
+            const nt = s.teams[s.teams.length - 1];
+            if (nt) {
+              act(s, { t: "moveMember", person: p.id, team: nt.id } as never);
+              act(s, { t: "teamFocus", team: nt.id, clients: true } as never);
+              tm = nt;
+            }
+          }
+        }
+        if (tm && rnd() < 0.4) act(s, { t: "spinOut", team: tm.id, name: `Outsource ${s.day}` } as never);
+      },
+      () => {
+        const tm = pick(s.teams.filter((t) => !t.sub)),
+          sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
+        if (tm && sub) act(s, { t: "moveTeamToSub", team: tm.id, sub: sub.id } as never);
+      },
+      () => {
+        const tm = pick(s.teams.filter((t) => t.sub));
+        if (tm) act(s, { t: "returnTeam", team: tm.id } as never);
+      },
+      () => {
+        const sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
+        if (sub) act(s, { t: "outSubAuto", id: sub.id, v: rnd() < 0.5 } as never);
+      },
+      () => {
+        const sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
+        if (sub && rnd() < 0.25) act(s, { t: "dissolveSub", id: sub.id } as never);
+      },
+      () => {
+        const sub = pick((s.subs ?? []).filter((x) => !x.kind));
+        if (sub) act(s, { t: "sellSub", id: sub.id } as never);
+      },
+      () => {
+        const d = pick(s.world?.deals ?? []);
+        if (d) act(s, { t: "dueDiligence", id: d.id } as never);
+      },
+      // [#348] client/collections policy, legal and team controls
+      () =>
+        act(s, {
+          t: "clientPolicy",
+          v: {
+            maxJobs: Math.floor(rnd() * 6),
+            maxShare: 0.4 + rnd() * 0.6,
+            risk: pick(["strict", "balanced", "bold"]),
+            spread: pick(["even", "fill"]),
+            neg: { price: rnd() < 0.5, time: rnd() < 0.5, pay: rnd() < 0.5 },
+          },
+        } as never),
+      () =>
+        act(s, {
+          t: "collectionsPolicy",
+          v: {
+            enabled: rnd() < 0.8,
+            remindAfter: Math.floor(rnd() * 35),
+            demandAfter: Math.floor(rnd() * 35),
+            escalateAfter: Math.floor(rnd() * 70),
+            escalateTo: pick(["court", "agency"]),
+            minAmount: Math.floor(rnd() * 500),
+            writeOffAfter: Math.floor(rnd() * 300),
+          },
+        } as never),
+      () => {
+        const r = pick(s.receivables);
+        if (r) act(s, { t: "chase", id: r.id, stage: pick(["letter", "court", "agency"] as const)! } as never);
+      },
+      () => {
+        const o = pick(s.offers);
+        if (o) act(s, { t: "clause", id: o.id, kind: pick(["late", "keep", "settle"] as const)! } as never);
+      },
+      () => {
+        const x = pick((s.suits ?? []).filter((v) => v.done == null && v.ends == null));
+        if (x) act(s, { t: "suit", id: x.id, a: rnd() < 0.5 ? "settle" : "fight" } as never);
+      },
+      () => act(s, { t: "exploreSale" }),
+      () => {
+        const tm = pick(s.teams);
+        if (tm) act(s, { t: "teamFocus", team: tm.id, clients: rnd() < 0.5 } as never);
+      },
+      () => {
+        const tm = pick(s.teams);
+        if (tm) act(s, { t: "teamMobileOnly", team: tm.id, on: rnd() < 0.5 } as never);
+      },
+      () => {
+        const tm = pick(s.teams);
+        if (tm) act(s, { t: "teamJobShare", team: tm.id, v: 0.1 + rnd() * 0.8 } as never);
+      },
+      () => {
+        const tm = pick(s.teams);
+        if (tm) act(s, { t: "teamKeep", team: tm.id, keep: rnd() * 0.5 } as never);
+      },
+      () =>
+        act(s, {
+          t: "hiringPref",
+          cc: pick(["ES", "PL", "DE", "FR", "US", "PT", "RO", "EE"]),
+          pref: pick(["prefer", "avoid", ""] as const),
+        } as never),
+      () => {
+        const a = pick(s.inbound);
+        if (a) act(s, { t: rnd() < 0.5 ? "interviewInbound" : "dismissInbound", id: a.id } as never);
+      },
+      () => act(s, { t: "closeDupJobs" }),
+      () => act(s, { t: "closeStaleJobs" }),
+      () => {
+        const p = pick(s.products);
+        if (p) act(s, { t: "freeze", id: p.id, on: p.frozen == null } as never);
+      },
+      () => {
+        const p = pick(s.products);
+        if (p) act(s, { t: "sunsetLegacy", id: p.id } as never);
+      },
+      () => {
+        const p = pick(s.products),
+          f = pick((p?.features ?? []).filter((x) => x.status === "todo"));
+        if (p && f) act(s, { t: "pickFeature", id: p.id, feature: f.id } as never);
+      },
+      () => act(s, { t: "setClauses", nc: Math.floor(rnd() * 12), ip: rnd() < 0.5, conf: rnd() < 0.5 } as never),
+      () => act(s, { t: "updateClauses" } as never),
+      () => {
+        const p = pick(s.products);
+        if (p) act(s, { t: "ebPolicy", id: p.id, on: rnd() < 0.5 } as never);
+      },
+      () => {
+        const p = pick(s.products);
+        if (p) act(s, { t: "slo", id: p.id, v: pick([null, 0.99, 0.995, 0.999]) } as never);
+      },
+      () => {
+        const h = pick(s.relocHolds ?? []);
+        if (h) act(s, { t: "relocHold", id: h.id, op: pick(["wait", "cancel"] as const) } as never);
+      },
+      () => act(s, { t: "relocReview", op: "skip" } as never),
+      () => act(s, { t: "footprintReview", op: "skip" } as never),
+      () => act(s, { t: "applyEres" }),
+      () => act(s, { t: "bankAuto" }),
+      () => act(s, { t: "ipClaim", name: "Former contractor", amt: Math.round(rnd() * 5000), fight: rnd() < 0.5 } as never),
+      () => {
+        const p = pick(s.products);
+        if (p) act(s, { t: "prodFocus", id: p.id, duty: pick(["build", "support", "marketing", "sales"]), v: pick([0.5, 1, 2]) } as never);
       },
     ];
     const n = CEO ? 1 : rnd() < 0.3 ? 1 + Math.floor(rnd() * 3) : 0;
