@@ -95,6 +95,15 @@ export interface WorkforceOptions {
   skillEncoding?: SkillEncoding;
 }
 
+export interface WorkforceChunkMeta {
+  format: 1;
+  chunkSize: number;
+  rows: number;
+  skillEncoding: SkillEncoding;
+  indexedDims: WorkforceDimension[];
+  idNames: string[];
+}
+
 interface Chunk {
   salary: Float64Array;
   role: Uint32Array;
@@ -159,6 +168,9 @@ export class CodeDictionary {
   }
   get size(): number {
     return this.names.length;
+  }
+  namesList(): string[] {
+    return [...this.names];
   }
 }
 
@@ -693,6 +705,108 @@ export class Workforce {
       if (out.office.length) out.office.set(c.office.subarray(0, len), base);
     }
     return out;
+  }
+
+  /** Serialize all row/chunk columns to per-chunk byte arrays plus a JSON meta object (indexes are rebuilt on load). */
+  exportChunks(): { meta: WorkforceChunkMeta; chunks: Record<string, Uint8Array> } {
+    const chunks: Record<string, Uint8Array> = {},
+      put = (key: string, arr: ArrayBufferView) => {
+        chunks[key] = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength).slice();
+      };
+    for (let ci = 0; ci < this.chunks.length; ci++) {
+      const c = this.chunks[ci],
+        p = `c${ci}.`;
+      put(p + "salary", c.salary);
+      put(p + "role", c.role);
+      put(p + "team", c.team);
+      put(p + "office", c.office);
+      put(p + "status", c.status);
+      put(p + "active", c.active);
+      if (this.skillEncoding === "byte") put(p + "skills", c.skills);
+      else if (this.skillEncoding === "float32") put(p + "skillsF32", c.skillsF32!);
+      else put(p + "skillsF64", c.skillsF64!);
+      const extra = this.extras[ci];
+      put(p + "idCode", extra.idCode);
+      put(p + "entity", extra.entity);
+      put(p + "flags", extra.flags);
+    }
+    return {
+      meta: {
+        format: 1,
+        chunkSize: this.chunkSize,
+        rows: this.rows,
+        skillEncoding: this.skillEncoding,
+        indexedDims: [...this.indexedDims],
+        idNames: this.idDictionary.namesList(),
+      },
+      chunks,
+    };
+  }
+
+  /** Rebuild a Workforce from exported chunk bytes (validates sizes and reconciles derived totals/indexes). */
+  static fromChunks(meta: WorkforceChunkMeta, chunks: Record<string, Uint8Array>): Workforce {
+    if (meta?.format !== 1) throw new Error("Unsupported workforce chunk format");
+    if (!Number.isInteger(meta.chunkSize) || meta.chunkSize < 1 || meta.chunkSize > 65535) throw new Error("Invalid workforce chunk size");
+    if (!Number.isSafeInteger(meta.rows) || meta.rows < 0) throw new Error("Invalid workforce row count");
+    if (!Array.isArray(meta.idNames) || meta.idNames.some((x) => typeof x !== "string" || !x))
+      throw new Error("Invalid workforce id names");
+    const w = new Workforce(meta.chunkSize, { skillEncoding: meta.skillEncoding, indexedDims: meta.indexedDims }),
+      cc = Math.ceil(meta.rows / meta.chunkSize);
+    for (const key of Object.keys(chunks)) {
+      const m = /^c(\d+)\./.exec(key);
+      if (m && Number(m[1]) >= cc) throw new Error(`Unexpected workforce chunk ${key}`);
+    }
+    for (let ci = 0; ci < cc; ci++) {
+      const c = (w.chunks[ci] = emptyChunk(meta.chunkSize, meta.skillEncoding)),
+        extra = (w.extras[ci] = emptyExtraChunk(meta.chunkSize)),
+        p = `c${ci}.`,
+        bytes = (key: string, len: number) => {
+          const b = chunks[p + key];
+          if (!(b instanceof Uint8Array) || b.byteLength !== len) throw new Error(`Missing or invalid workforce chunk ${p + key}`);
+          return b;
+        },
+        copy = (key: string, arr: ArrayBufferView) => {
+          const b = bytes(key, arr.byteLength);
+          new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength).set(b);
+        };
+      copy("salary", c.salary);
+      copy("role", c.role);
+      copy("team", c.team);
+      copy("office", c.office);
+      copy("status", c.status);
+      copy("active", c.active);
+      if (meta.skillEncoding === "byte") copy("skills", c.skills);
+      else if (meta.skillEncoding === "float32") copy("skillsF32", c.skillsF32!);
+      else copy("skillsF64", c.skillsF64!);
+      copy("idCode", extra.idCode);
+      copy("entity", extra.entity);
+      copy("flags", extra.flags);
+    }
+    w.rows = meta.rows;
+    for (const name of meta.idNames) w.idDictionary.code(name);
+    for (let id = 0; id < meta.rows; id++) {
+      const ci = Math.floor(id / meta.chunkSize),
+        off = id % meta.chunkSize,
+        c = w.chunks[ci],
+        extra = w.extras[ci],
+        idCode = extra.idCode[off];
+      if (idCode) {
+        const name = w.idDictionary.name(idCode - 1);
+        if (!name) throw new Error(`Invalid workforce external id code ${idCode} at row ${id}`);
+        w.idRows.set(name, id);
+      }
+      if (!c.active[off]) continue;
+      w.activeCount++;
+      w.payroll += c.salary[off];
+      w.bump("role", c.role[off], 1, c.salary[off]);
+      w.bump("team", c.team[off], 1, c.salary[off]);
+      w.bump("office", c.office[off], 1, c.salary[off]);
+      w.bumpMap(w.entityTotals, extra.entity[off], 1, c.salary[off]);
+      for (const dim of w.indexedDims) w.linkIndex(dim, dim === "role" ? c.role[off] : dim === "team" ? c.team[off] : c.office[off], id);
+    }
+    const rec = w.reconcile();
+    if (!rec.ok) throw new Error(`Restored workforce failed reconciliation: ${rec.errors.slice(0, 3).join("; ")}`);
+    return w;
   }
 
   private locate(id: number): { chunk: Chunk; off: number } | undefined {
