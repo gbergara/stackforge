@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.124.0](https://github.com/gbergara/stackforge/compare/v0.123.0...v0.124.0) (2026-12-27)
+
+### ✨ Features
+
+* **advisor:** add deterministic company advisor report and screen (refs [#286](https://github.com/gbergara/stackforge/issues/286)) ([904e563](https://github.com/gbergara/stackforge/commit/904e563baa181a060db14864d6a0e4c092c781df))
+
+### 🐛 Fixes
+
+* **outsourcing:** give each subsidiary a dedicated workspace page (fixes [#335](https://github.com/gbergara/stackforge/issues/335)) ([5424a72](https://github.com/gbergara/stackforge/commit/5424a72be3d8e9bd13bb48954d28d095a5a78e30))
+
 ## [0.123.0](https://github.com/gbergara/stackforge/compare/v0.122.0...v0.123.0) (2026-12-26)
 
 ### ✨ Features
