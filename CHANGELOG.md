@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.125.0](https://github.com/gbergara/stackforge/compare/v0.124.0...v0.125.0) (2026-12-27)
+
+### ✨ Features
+
+* **advisor:** add prioritized action plan with safe one-click fixes (refs [#286](https://github.com/gbergara/stackforge/issues/286)) ([cb47c72](https://github.com/gbergara/stackforge/commit/cb47c72fe291905c6d67cb9f9671fbc3e2de48e5))
+
 ## [0.124.0](https://github.com/gbergara/stackforge/compare/v0.123.0...v0.124.0) (2026-12-27)
 
 ### ✨ Features
