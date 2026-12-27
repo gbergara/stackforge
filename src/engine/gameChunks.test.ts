@@ -47,12 +47,42 @@ describe("[#321] GameState chunk snapshots", () => {
     const sideText = new TextDecoder().decode(snap.chunks[GAME_PEOPLE_SIDE_CHUNK]);
     expect(sideText).not.toContain('"salary"');
     expect(sideText).not.toContain('"sk"');
+    expect(sideText).not.toContain('"office"');
     expect(sideText).toContain("log");
+    const parsedSide = JSON.parse(sideText) as { fields: Record<string, unknown>; hasOffice: boolean; hasSkills: boolean }[];
+    expect(parsedSide.every((x) => !("office" in x.fields) && !("skills" in x.fields))).toBe(true);
+    expect(parsedSide.some((x) => x.hasOffice)).toBe(true);
+    expect(parsedSide.some((x) => x.hasSkills)).toBe(true);
 
     const restored = gameStateFromChunkSnapshot(snap);
     expect(stateJson(restored)).toEqual(stateJson(s));
     expect(restored.people.length).toBe(s.people.length);
     expect(restored.people[2].log).toEqual(s.people[2].log);
+  });
+
+  it("preserves absent office and absent/partial skill objects exactly", () => {
+    const s = fixture(12);
+    delete s.people[0].office;
+    s.people[1].office = "explicit-office";
+    delete s.people[2].skills;
+    s.people[3].skills = { prog: 50 } as never;
+    const snap = gameStateToChunkSnapshot(s);
+    const parsedSide = JSON.parse(new TextDecoder().decode(snap.chunks[GAME_PEOPLE_SIDE_CHUNK])) as {
+      fields: Record<string, unknown>;
+      hasOffice: boolean;
+      hasSkills: boolean;
+    }[];
+    expect(parsedSide[0].hasOffice).toBe(false);
+    expect(parsedSide[1].hasOffice).toBe(true);
+    expect(parsedSide[2].hasSkills).toBe(false);
+    expect(parsedSide[3].hasSkills).toBe(false);
+    expect(parsedSide[3].fields.skills).toEqual({ prog: 50 });
+    const restored = gameStateFromChunkSnapshot(snap);
+    expect(stateJson(restored)).toEqual(stateJson(s));
+    expect("office" in restored.people[0]).toBe(false);
+    expect(restored.people[1].office).toBe("explicit-office");
+    expect("skills" in restored.people[2]).toBe(false);
+    expect(restored.people[3].skills).toEqual({ prog: 50 });
   });
 
   it("writes a one-chunk delta when only one person's salary changes", async () => {

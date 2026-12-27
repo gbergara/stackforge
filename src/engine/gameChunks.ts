@@ -3,6 +3,7 @@
 // chunks. Restoring rebuilds the exact GameState for the existing JSON/deserializer path. Not wired into store saves.
 import { deserialize } from "./state";
 import type { GameState, Person } from "./types";
+import { SKILL_IDS } from "./data/skills";
 import { workforceFromGame } from "./workforceAdapter";
 import { workforceChunkSnapshot, workforceFromChunkSnapshot } from "./workforceSnapshot";
 import type { ChunkSnapshot } from "./chunkSave";
@@ -20,20 +21,31 @@ interface GameCodebooks {
   entities: string[];
 }
 
+interface GameSideRecord {
+  fields: Record<string, unknown>;
+  hasOffice: boolean;
+  hasSkills: boolean;
+}
+
 export function gameStateToChunkSnapshot(s: GameState, header: { meta?: ChunkSnapshot["meta"] } = {}): ChunkSnapshot {
   const mapping = workforceFromGame(s, undefined, "float64"),
     w = mapping.workforce,
-    side: (Omit<Person, "id" | "salary" | "role" | "sk"> | null)[] = new Array(w.capacityUsed).fill(null);
+    side: (GameSideRecord | null)[] = new Array(w.capacityUsed).fill(null);
   for (const p of s.people) {
     const row = mapping.rowById.get(p.id);
     if (row === undefined) throw new Error(`Person ${p.id} missing from workforce mapping`);
-    // Keep every non-hot field exact in the side record; skills/office stay there until their engine paths migrate.
-    const { id: _id, salary: _salary, role: _role, sk: _sk, ...rest } = p;
+    const { id: _id, salary: _salary, role: _role, sk: _sk, office, skills, ...rest } = p;
     void _id;
     void _salary;
     void _role;
     void _sk;
-    side[row] = rest;
+    // Strip office and canonical 13-skill objects when the columns can reproduce them exactly. Absent/partial
+    // skills stay in the exact side record (old saves may not have them).
+    const hasOffice = office !== undefined,
+      hasSkills = !!skills && SKILL_IDS.every((k) => typeof (skills as Record<string, unknown>)[k] === "number"),
+      fields: Record<string, unknown> = { ...rest };
+    if (!hasSkills && skills !== undefined) fields.skills = skills;
+    side[row] = { fields, hasOffice, hasSkills };
   }
   for (let i = 0; i < side.length; i++) if (!side[i]) throw new Error(`Legacy GameState has a departed slot at row ${i}`);
   const core: GameState = { ...s, people: [] },
@@ -63,10 +75,10 @@ export function gameStateFromChunkSnapshot(snapshot: Pick<ChunkSnapshot, "chunks
     if (!bytes) throw new Error(`Game snapshot is missing chunk ${key}`);
     return bytes;
   };
-  let core: GameState, side: (Omit<Person, "id" | "salary" | "role" | "sk"> | null)[], codebooks: GameCodebooks;
+  let core: GameState, side: (GameSideRecord | null)[], codebooks: GameCodebooks;
   try {
     core = JSON.parse(dec.decode(need(GAME_CORE_CHUNK))) as GameState;
-    side = JSON.parse(dec.decode(need(GAME_PEOPLE_SIDE_CHUNK))) as (Omit<Person, "id" | "salary" | "role" | "sk"> | null)[];
+    side = JSON.parse(dec.decode(need(GAME_PEOPLE_SIDE_CHUNK))) as (GameSideRecord | null)[];
     codebooks = JSON.parse(dec.decode(need(GAME_CODEBOOKS_CHUNK))) as GameCodebooks;
   } catch (e) {
     throw new Error(`Invalid game side chunks: ${String((e as Error)?.message ?? e)}`);
@@ -78,17 +90,28 @@ export function gameStateFromChunkSnapshot(snapshot: Pick<ChunkSnapshot, "chunks
     const snap = w.rowSnapshot(row);
     if (!snap) continue;
     const record = side[row];
-    if (!record) throw new Error(`Missing person side record for row ${row}`);
+    if (record?.fields == null || typeof record.fields !== "object") throw new Error(`Missing person side record for row ${row}`);
     const role = codebooks.roles[snap.role];
     if (role === undefined) throw new Error(`Unknown role code ${snap.role} for row ${row}`);
     if (!snap.externalId) throw new Error(`Missing external id for row ${row}`);
-    people.push({
-      ...record,
+    const person = {
+      ...record.fields,
       id: snap.externalId,
       salary: snap.salary,
       role: role as Person["role"],
       sk: [...snap.familySkills] as Person["sk"],
-    });
+    } as Person;
+    if (record.hasOffice) {
+      const office = codebooks.offices[snap.office];
+      if (office === undefined) throw new Error(`Unknown office code ${snap.office} for row ${row}`);
+      person.office = office;
+    }
+    if (record.hasSkills) {
+      const skills: Record<string, number> = {};
+      for (let k = 0; k < SKILL_IDS.length; k++) skills[SKILL_IDS[k]] = snap.skills[k];
+      person.skills = skills as Person["skills"];
+    }
+    people.push(person);
   }
   return { ...core, people };
 }
