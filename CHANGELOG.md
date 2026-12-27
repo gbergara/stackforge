@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.144.0](https://github.com/gbergara/stackforge/compare/v0.143.0...v0.144.0) (2026-12-27)
+
+### ✨ Features
+
+* **save:** strip office and canonical skills from GameState side chunks (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([86865c0](https://github.com/gbergara/stackforge/commit/86865c041db58939e7e0fd7cce08d8cd2ea7d3c0))
+
+### ⚡ Performance
+
+* **workforce:** store only used rows in tail chunks and add GameState chunk benchmark (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([2c61198](https://github.com/gbergara/stackforge/commit/2c6119806025e0d1a0a5877f061af17df999c59b))
+
 ## [0.143.0](https://github.com/gbergara/stackforge/compare/v0.142.0...v0.143.0) (2026-12-27)
 
 ### ✨ Features
