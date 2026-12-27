@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.131.1](https://github.com/gbergara/stackforge/compare/v0.131.0...v0.131.1) (2026-12-27)
+
+### 🐛 Fixes
+
+* **bot:** exercise advisor, CPO, orgs, outsourcing and policy flows (fixes [#348](https://github.com/gbergara/stackforge/issues/348)) ([efe45dd](https://github.com/gbergara/stackforge/commit/efe45dd6a52eccdea7f83935da0c060a8eabe8cd))
+
 ## [0.131.0](https://github.com/gbergara/stackforge/compare/v0.130.2...v0.131.0) (2026-12-27)
 
 ### ✨ Features
