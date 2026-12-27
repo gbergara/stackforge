@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.147.0](https://github.com/gbergara/stackforge/compare/v0.146.0...v0.147.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add morale column and feature-flagged capacity cutover (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([8b638c8](https://github.com/gbergara/stackforge/commit/8b638c8384bbe401e5eb27b486c098c6cb9808f0))
+
 ## [0.146.0](https://github.com/gbergara/stackforge/compare/v0.145.0...v0.146.0) (2026-12-27)
 
 ### ✨ Features
