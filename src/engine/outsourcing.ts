@@ -471,7 +471,7 @@ export function setOutsourcingAuto(s: GameState, id: string, v: boolean): string
 export function autoOutsourcingTick(s: GameState) {
   if (dow(s) === 0 || dow(s) === 6) return;
   for (const x of s.subs ?? []) {
-    if (!isOutsourcingSub(x) || !x.auto) continue;
+    if (!isOutsourcingSub(x) || x.auto === false) continue;
     const teams = s.teams.filter((t) => t.sub === x.id && t.members.length),
       offers = s.offers.filter((o) => !o.skip);
     if (!teams.length || !offers.length) continue;
