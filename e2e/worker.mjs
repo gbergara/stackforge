@@ -75,10 +75,28 @@ try {
     await page.getByText("No people match that search.").waitFor({ timeout: 10000 });
     await page.getByRole("searchbox", { name: "Search people" }).fill("");
 
+    await page.getByRole("tab", { name: "Finance" }).click();
+    await page.getByRole("heading", { name: "Closed months" }).waitFor({ timeout: 10000 });
+    await page.getByRole("img", { name: /Cash and MRR over the last/ }).waitFor({ timeout: 10000 });
+    await page.getByText("No month has closed yet").waitFor({ timeout: 10000 });
+
+    await page.getByRole("tab", { name: "Products" }).click();
+    await page.getByRole("searchbox", { name: "Search products" }).waitFor({ timeout: 10000 });
+    await page.getByText("No products yet.").waitFor({ timeout: 10000 });
+
+    await page.getByRole("tab", { name: "Teams" }).click();
+    await page.getByRole("searchbox", { name: "Search teams" }).waitFor({ timeout: 10000 });
+    await page.getByRole("table").waitFor({ timeout: 10000 });
+    const teamRows = await page.locator("tbody tr").count();
+    assert(teamRows >= 1, "teams projection has no rows");
+    await page.getByRole("searchbox", { name: "Search teams" }).fill("zzzz-no-match");
+    await page.getByText("No teams match that search.").waitFor({ timeout: 10000 });
+    await page.getByRole("searchbox", { name: "Search teams" }).fill("");
+
     await page.getByRole("tab", { name: "Jobs" }).click();
     await page.getByText("Open positions", { exact: true }).waitFor({ timeout: 10000 });
 
-    // The pilot follows the same WCAG 2.2 A/AA checks as the main shell.
+    // The worker dashboard follows the same WCAG 2.2 A/AA checks as the main shell.
     await page.addScriptTag({ path: resolve("node_modules/axe-core/axe.min.js") });
     const axe = await page.evaluate(async () => {
       const r = await window.axe.run(document, {
@@ -86,7 +104,7 @@ try {
       });
       return r.violations.map((v) => v.id);
     });
-    assert(!axe.length, `worker pilot accessibility violations: ${axe.join(", ")}`);
+    assert(!axe.length, `worker dashboard accessibility violations: ${axe.join(", ")}`);
 
     await page.getByTitle("Español").click();
     await page.getByRole("banner").getByRole("button", { name: "Volver al hilo principal" }).waitFor({ timeout: 10000 });

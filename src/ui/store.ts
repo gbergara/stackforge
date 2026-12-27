@@ -761,6 +761,30 @@ export async function workerSnapshot(reason: "autosave" | "manual" | "exit" = "a
     }
   });
 }
+/** Replace the worker's game from a serialized checkpoint (debug/perf harness and staged game loading). */
+export async function workerLoadCheckpoint(data: string): Promise<boolean> {
+  const client = workerClient;
+  if (!client || engineMode !== "worker") return false;
+  return workerJob(async () => {
+    if (workerClient !== client) return false;
+    const ready = await client.recover(data);
+    if (workerClient !== client) return false;
+    workerCheckpoint = { revision: 0, data, meta: ready.meta, reason: "manual" };
+    workerCheckpointRevision = 0;
+    await loadWorkerProjection(client);
+    if (workerClient !== client) return false;
+    emit();
+    scheduleWorkerLoop();
+    return true;
+  });
+}
+/** Advance the authoritative worker by whole days, waiting for each committed projection. */
+export async function workerAdvance(days: number): Promise<number> {
+  if (engineMode !== "worker" || !workerClient) return 0;
+  const n = Math.max(0, Math.min(100000, Math.floor(days)));
+  for (let i = 0; i < n; i++) await workerTickDay();
+  return workerProjection?.day ?? 0;
+}
 export async function setWorkerLang(next: string) {
   const client = workerClient;
   if (!client || engineMode !== "worker") return;
@@ -1231,6 +1255,13 @@ export function boot(onReady: () => void) {
           translatedKeys,
           jobTitles,
           worker: createBrowserEngineClient,
+          mode: () => engineMode,
+          loadWorker: (json: string) => workerLoadCheckpoint(json),
+          workerDays: (n: number) => workerAdvance(n),
+          workerTick: () => workerTickDay(),
+          workerProjection: (request: ProjectionRequest) => workerProject(request),
+          workerCommand: (action: Action) => workerCommand(action),
+          workerSnapshot: (reason?: "autosave" | "manual" | "exit") => workerSnapshot(reason),
         },
       });
     requestAnimationFrame(loop);

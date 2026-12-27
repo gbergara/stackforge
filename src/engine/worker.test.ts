@@ -5,7 +5,8 @@ import { createWorkerEngine } from "./workerEngine";
 import { createCheckpointJournal, createSyncClient, createWorkerClient, type EngineTransport } from "./workerClient";
 import type { InitMessage, WorkerReply, WorkerRequest } from "./workerProtocol";
 import { locale, localeBundle, setLang, t } from "../i18n/core";
-import { projectDashboard, projectJobs, projectPeople } from "./projection";
+import { projectDashboard, projectFinance, projectJobs, projectPeople, projectProducts, projectTeams } from "./projection";
+import { createProduct } from "./products";
 import { newGame } from "./index";
 
 function wire() {
@@ -57,7 +58,15 @@ describe("[#321] simulation worker boundary", () => {
     const a = await w.client.project({ screen: "people", query: { q: "you", page: 1, pageSize: 5 } });
     const b = await sync.project({ screen: "people", query: { q: "you", page: 1, pageSize: 5 } });
     expect(a.projection).toEqual(b.projection);
-    expect((await w.client.project({ screen: "dashboard" })).projection).toEqual((await sync.project({ screen: "dashboard" })).projection);
+    for (const req of [
+      { screen: "dashboard" as const },
+      { screen: "finance" as const },
+      { screen: "products" as const, query: { page: 1, pageSize: 5 } },
+      { screen: "teams" as const, query: { q: "", page: 1, pageSize: 5 } },
+      { screen: "jobs" as const },
+    ]) {
+      expect((await w.client.project(req)).projection).toEqual((await sync.project(req)).projection);
+    }
     const ws = await w.client.snapshot("manual"),
       ss = await sync.snapshot("manual");
     expect(ws.data).toBe(ss.data);
@@ -199,6 +208,82 @@ describe("[#321] simulation worker boundary", () => {
     expect(JSON.stringify(dash)).not.toContain("ledger");
     expect(JSON.stringify(dash)).not.toContain("world");
     expect(projectJobs(s).openJobs).toBe(0);
+  });
+
+  it("projects finance, paged products and paginated teams without cloning the state", () => {
+    const s = newGame(77, "mad", "ProjCo");
+    s.hist.cash = [100, 200, 300];
+    s.hist.mrr = [10, 20, 30];
+    s.monthly.push({
+      label: "Jan 1996",
+      rev: 1200,
+      cost: 700,
+      books: { rev: {}, exp: {}, capex: 0, fin: 0, days: 30 },
+      day: 30,
+      cash: 900,
+      mrr: 240,
+    } as never);
+    s.loans.push({
+      id: "l1",
+      lid: "bank",
+      lender: "Bank",
+      kind: "loan",
+      P: 5000,
+      bal: 4200,
+      apr: 6.5,
+      term: 24,
+      left: 18,
+      grace: 0,
+      pmt: 215,
+      start: 0,
+      missed: 0,
+    } as never);
+    const fin = projectFinance(s);
+    expect(fin).toMatchObject({ gameId: s.gameId, day: s.day, cash: s.cash, mrr: 0, debt: 4200, loanPayment: 215 });
+    expect(fin.cashHistory).toEqual([100, 200, 300]);
+    expect(fin.monthly).toHaveLength(1);
+    expect(fin.monthly[0]).toMatchObject({ revenue: 1200, costs: 700, profit: 500, cash: 900, mrr: 240 });
+    expect(fin.loans[0]).toMatchObject({ id: "l1", balance: 4200, payment: 215, left: 18 });
+    const finJson = JSON.stringify(fin);
+    for (const key of ["ledger", "world", "books", "people", "feed"]) expect(finJson).not.toContain(`"${key}"`);
+
+    s.products = Array.from({ length: 15 }, (_, i) => {
+      const p = createProduct(s, {
+        name: `Product ${String(i).padStart(2, "0")}`,
+        cat: "saas",
+        model: "sub",
+        stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+        features: ["Invoicing"],
+      });
+      p.stage = i < 3 ? "live" : "dev";
+      p.users = 100 + i;
+      p.mrr = 50 * i;
+      p.bugs = i % 4;
+      p.rating = 4.2;
+      return p;
+    });
+    const page = projectProducts(s, { page: 2, pageSize: 5 });
+    expect(page).toMatchObject({ total: 15, matched: 15, page: 2, pages: 3, live: 3 });
+    expect(page.rows).toHaveLength(5);
+    expect(page.rows[0].name).toBe("Product 05");
+    expect(page.rows[0].stage).toBe("In development");
+    const found = projectProducts(s, { q: "product 1", pageSize: 50 });
+    expect(found.matched).toBe(5);
+    expect(found.rows.every((r) => r.name.startsWith("Product 1"))).toBe(true);
+    const prodJson = JSON.stringify(page);
+    for (const key of ["ledger", "world", "stack", 'features"']) expect(prodJson).not.toContain(`"${key}`);
+
+    const teamBase = s.teams.length;
+    for (let i = 0; i < 12; i++)
+      s.teams.push({ id: `team${i}`, name: `Alpha ${String(i).padStart(2, "0")}`, color: "#888", members: [], alloc: [] } as never);
+    const teams = projectTeams(s, { page: 2, pageSize: 5 });
+    expect(teams.total).toBe(teamBase + 12);
+    expect(teams.matched).toBe(teamBase + 12);
+    expect(teams.pages).toBe(Math.ceil((teamBase + 12) / 5));
+    expect(teams.rows).toHaveLength(Math.min(5, teamBase + 12 - 5));
+    const teamMatch = projectTeams(s, { q: "Alpha 11", pageSize: 50 });
+    expect(teamMatch.matched).toBe(1);
+    expect(teamMatch.rows[0].name).toBe("Alpha 11");
   });
 
   it("checkpoints are serialized by the worker, ordered by revision, and restore after a crash", async () => {
