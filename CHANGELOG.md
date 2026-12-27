@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.141.0](https://github.com/gbergara/stackforge/compare/v0.140.0...v0.141.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** serialize columnar workforce through chunked save snapshots (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([a52a979](https://github.com/gbergara/stackforge/commit/a52a979d2e97dbdaca896c91d1cb2303f294b7f4))
+
 ## [0.140.0](https://github.com/gbergara/stackforge/compare/v0.139.0...v0.140.0) (2026-12-27)
 
 ### ✨ Features
