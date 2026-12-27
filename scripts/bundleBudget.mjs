@@ -1,0 +1,79 @@
+// [#339] Single-file payload and cold-start budget for the built game. Run after `npm run build`:
+//   node scripts/bundleBudget.mjs
+// Also runs inside `npm run e2e` (and so CI, Release and Stability). When an intentional feature grows the bundle,
+// raise the matching budget in the same commit and say why.
+// Baseline 2026-12-27 game audit: 6,996,271 B raw / 2,536,304 B gzip (level 9); cold start median ~1.5 s at 4x CPU
+// throttle (Apple M1, headless Chrome, dist/index.html via file://). The 5 s cold-start budget leaves room for slower
+// CI runners while still catching parse/boot regressions. Largest JS contributors measured with Rollup: the inline
+// engine worker 2.55 MB (duplicates the engine and Spanish locale), es.json 1.30 MB, docs.ts 269 kB (@xyflow/react 321 kB).
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { gzipSync } from "node:zlib";
+import { chromium } from "playwright";
+
+const BUDGET = {
+  rawBytes: 7_500_000, // 7.50 MB
+  gzipBytes: 2_750_000, // 2.75 MB
+  coldStartMs: 5_000, // median at 4x CPU throttle, 3 runs (generous ceiling for shared CI runners)
+};
+
+const CHROMES = [
+  process.env.CHROME,
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/bin/chromium",
+];
+const chrome = CHROMES.find((c) => c && existsSync(c));
+if (!chrome) {
+  console.error("Chrome not found: set CHROME=/path/to/chrome");
+  process.exit(2);
+}
+
+const file = resolve("dist/index.html");
+if (!existsSync(file)) {
+  console.error("dist/index.html not found: run `npm run build` first");
+  process.exit(2);
+}
+const bytes = readFileSync(file);
+const gz = gzipSync(bytes, { level: 9 }).length;
+const failures = [];
+const mb = (n) => `${(n / 1_000_000).toFixed(2)} MB`;
+const pct = (n, cap) => `${((n / cap) * 100).toFixed(1)}% of budget`;
+
+console.log(
+  `payload: ${bytes.length} B (${mb(bytes.length)}, ${pct(bytes.length, BUDGET.rawBytes)}) raw, ${gz} B (${mb(gz)}, ${pct(gz, BUDGET.gzipBytes)}) gzip`,
+);
+if (bytes.length > BUDGET.rawBytes) failures.push(`raw payload ${bytes.length} B exceeds budget ${BUDGET.rawBytes} B`);
+if (gz > BUDGET.gzipBytes) failures.push(`gzip payload ${gz} B exceeds budget ${BUDGET.gzipBytes} B`);
+
+const browser = await chromium.launch({ executablePath: chrome, args: ["--allow-file-access-from-files"] });
+try {
+  const url = "file://" + file + "?fresh&debug#overview";
+  const samples = [];
+  for (let run = 0; run < 3; run++) {
+    const context = await browser.newContext({ viewport: { width: 1288, height: 900 } });
+    const page = await context.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+    await page.goto(url);
+    await page.waitForFunction(() => !!window.__sf && !!document.querySelector("#root")?.children.length, null, { timeout: 20000 });
+    samples.push(Math.round(await page.evaluate(() => performance.now())));
+    if (errors.length) failures.push(`cold-start run ${run + 1} page errors: ${errors.join(" | ")}`);
+    await context.close();
+  }
+  const sorted = [...samples].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  console.log(`cold start (4x CPU throttle): median ${median} ms, runs [${samples.join(", ")}] ms (${pct(median, BUDGET.coldStartMs)})`);
+  if (median > BUDGET.coldStartMs) failures.push(`cold start median ${median} ms exceeds budget ${BUDGET.coldStartMs} ms`);
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  console.error(failures.map((f) => "BUDGET: " + f).join("\n"));
+  process.exit(1);
+}
+console.log("WITHIN BUDGET");

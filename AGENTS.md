@@ -63,6 +63,7 @@ npm run check                      # lint + format (Biome), fails on any warning
 npx tsc -p . --noEmit              # types
 npx vitest run                     # unit + integration tests
 npm run build                      # dist/index.html
+npm run budget                     # single-file payload + cold-start budget (also inside npm run e2e)
 npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty ISSUES list and 0 cash mismatches
 ```
 
