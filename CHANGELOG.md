@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.147.1](https://github.com/gbergara/stackforge/compare/v0.147.0...v0.147.1) (2026-12-27)
+
+### ⚡ Performance
+
+* **workforce:** reuse one column mapping across rule loops (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([197d892](https://github.com/gbergara/stackforge/commit/197d892ba1175f563d8aa57dd65c85cb0d6583fa))
+
 ## [0.147.0](https://github.com/gbergara/stackforge/compare/v0.146.0...v0.147.0) (2026-12-27)
 
 ### ✨ Features
