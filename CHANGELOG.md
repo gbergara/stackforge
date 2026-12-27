@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.137.0](https://github.com/gbergara/stackforge/compare/v0.136.0...v0.137.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** propagate incremental org-tree totals with rebuild path (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([6abf4af](https://github.com/gbergara/stackforge/commit/6abf4af9b624785a66c85b616bc9d38413569a36))
+
 ## [0.136.0](https://github.com/gbergara/stackforge/compare/v0.135.0...v0.136.0) (2026-12-27)
 
 ### ✨ Features
