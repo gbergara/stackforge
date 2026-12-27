@@ -63,8 +63,12 @@ game.onload = async () => {
       query("#save-menu").click();
       await wait();
       const menu=query(".modal[role=dialog]");
-      check(menu&&menu.querySelector("#exp"),"save and export");
-      menu.querySelector(".btn").click();
+      const showExport=[...(menu?.querySelectorAll("button")??[])].find(b=>b.textContent.trim()===(lang==="en"?"Show export text":"Mostrar texto de exportación"));
+      check(menu&&showExport,"save and export");
+      showExport.click();
+      await wait();
+      check(query(".modal[role=dialog] #exp"),"export text shown");
+      query(".modal[role=dialog] .btn").click();
       await wait();
       check(!sf.S().feed[0].done && state.day===sf.S().day && state.cash===sf.S().cash,"save menu changed state");
     }

@@ -14,15 +14,25 @@ game.onload = async () => {
     state.cash = Math.max(state.cash, 1_000_000);
     state.company.form = "llc";
     state.bank = true;
-    const supportLead = state.people.find(p => !p.founder && p.role === "support");
-    if (supportLead) Object.assign(supportLead, { track: "mgr", level: 4, lead: 85 });
-    const supportTeam = state.teams.find(t => t.duties?.includes("support"));
-    if (supportLead && supportTeam) {
-      for (const t of state.teams) t.members = t.members.filter(id => id !== supportLead.id);
-      supportTeam.members.push(supportLead.id);
-    }
     sf.load(JSON.stringify(state));
     await wait();
+    const S = sf.S();
+    const supportLead = S.people.find(p => !p.founder && p.role === "support");
+    if (supportLead) Object.assign(supportLead, { track: "mgr", level: 4, lead: 85 });
+    // Small saves can be missing those teams: create them so the org chart has a team for each organization.
+    for (const duty of ["finance", "support"]) {
+      if (!sf.S().teams.some(t => t.duties?.includes(duty))) {
+        const made = sf.act({ t: "newDutyTeam", name: duty === "finance" ? "Finance" : "Support", duties: [duty] });
+        check(made === "", `new ${duty} team: ${made}`);
+      }
+    }
+    if (supportLead) {
+      const supportTeam = sf.S().teams.find(t => t.duties?.includes("support"));
+      if (supportTeam) {
+        for (const t of sf.S().teams) t.members = t.members.filter(id => id !== supportLead.id);
+        supportTeam.members.push(supportLead.id);
+      }
+    }
     for (const duty of ["finance", "support"]) {
       const team = sf.S().teams.find(t => t.duties?.includes(duty) && (duty !== "support" || !supportLead || t.members.includes(supportLead.id))) || sf.S().teams.find(t => t.duties?.includes(duty));
       const created = sf.act({ t: "newOrg", duty });

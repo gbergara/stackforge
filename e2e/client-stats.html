@@ -10,7 +10,7 @@ game.onload = async () => {
   const check = (v, why) => { if (!v) throw Error(why); };
   let context;
   try {
-    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length);
+    const state = STATES.map(JSON.parse).find(s => s.company && s.products.length && Object.keys(s.clients ?? {}).length);
     state.speed = 0;
     const client=Object.values(state.clients)[0];
     Object.assign(client,{gigs:116,onTime:34,late:197,cancelled:0});
