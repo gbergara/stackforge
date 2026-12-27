@@ -353,4 +353,19 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(cap.endingSoon).toBe(1);
     expect(cap.teams[0].contracts[0]).toMatchObject({ client: "Acme", endingSoon: true });
   });
+
+  it("deletes a subsidiary team while another remains, and refuses the last one", () => {
+    const s = setup();
+    const [a, b] = [hire(s, "Ana Dev"), hire(s, "Bea Dev")];
+    team(s, "t1", "Client Squad", [a]);
+    team(s, "t2", "Second Squad", [b]);
+    act(s, { t: "spinOut", team: "t1", name: "TwoTeamsCo" });
+    const x = outsourcingSubs(s)[0]!;
+    expect(act(s, { t: "moveTeamToSub", team: "t2", sub: x.id })).toContain("TwoTeamsCo");
+    expect(act(s, { t: "deleteTeam", id: "t1" })).toBe("");
+    expect(s.teams.some((t) => t.id === "t1")).toBe(false);
+    expect(s.teams.some((t) => t.members.includes(a.id))).toBe(false);
+    expect(act(s, { t: "deleteTeam", id: "t2" })).toContain("needs at least one team");
+    expect(s.teams.some((t) => t.id === "t2" && t.members.includes(b.id))).toBe(true);
+  });
 });

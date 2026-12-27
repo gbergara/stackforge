@@ -800,6 +800,7 @@ function Teams({ s }: { s: GameState }) {
     [view, setView] = useState<"list" | "cards">("list");
   return (
     <div className="stack">
+      <Unassigned s={s} />
       {(s.orgs ?? []).length > 0 && (
         <p className="small mute" style={{ margin: 0 }}>
           {tr("Organizations, directors and the org chart:")}{" "}
@@ -898,7 +899,6 @@ function Teams({ s }: { s: GameState }) {
           "A team splits its time across products, client contracts and new business: by workload (client deadlines first, then products by priority and work waiting), or by fixed percentages. Inside a product, each person does what their role allows: engineers build and fix, ops runs servers, support answers customers, marketing brings users, sales closes deals.",
         )}
       </p>
-      <Unassigned s={s} />
       <LeadershipGroup s={s} />
       <div className="row between">
         <span className="dim small">
@@ -2907,7 +2907,9 @@ function TeamSkills({ ms, duties }: { ms: Person[]; duties?: string[] }) {
 }
 
 export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const ms = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean);
+  const canDelete = !t.sub || s.teams.filter((x) => x.sub === t.sub).length > 1;
   return (
     <div className="card stack" style={{ boxShadow: "none", border: 0, padding: 0 }}>
       <div className="row between">
@@ -2992,10 +2994,33 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
           </div>
         ) : null;
       })()}
-      {!ms.length && !t.sub && (
-        <button className="btn sm ghost" onClick={() => dispatch({ t: "deleteTeam", id: t.id })}>
-          {tr("Delete team")}
-        </button>
+      {canDelete && (
+        <div className="stack" style={{ gap: 6 }}>
+          {confirmDelete && (
+            <div className="callout warn small">
+              {ms.length ? tr("Members move to No team and sit idle until you assign them to a team.") : tr("This team is empty.")}
+            </div>
+          )}
+          <div className="row" style={{ gap: 4 }}>
+            <button
+              type="button"
+              className={"btn sm " + (confirmDelete ? "danger" : "ghost")}
+              onClick={() => {
+                if (confirmDelete) {
+                  dispatch({ t: "deleteTeam", id: t.id });
+                  setConfirmDelete(false);
+                } else setConfirmDelete(true);
+              }}
+            >
+              {confirmDelete ? tr("Confirm delete") : tr("Delete team")}
+            </button>
+            {confirmDelete && (
+              <button type="button" className="btn sm ghost" onClick={() => setConfirmDelete(false)}>
+                {tr("Cancel")}
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );

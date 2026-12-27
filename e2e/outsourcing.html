@@ -12,10 +12,20 @@ f.onload = async () => {
     const sc = W.document.createElement("script"); sc.src = "../node_modules/axe-core/axe.min.js";
     await new Promise((ok, no) => { sc.onload = ok; sc.onerror = () => no(new Error("axe-core not found")); W.document.head.appendChild(sc); });
     const s = JSON.parse(window.STATES[window.STATES.length - 1]);
-    const founder = s.people.find((p) => p.founder);
-    const team = s.teams.find((t) => t.members.length && !t.members.includes(founder.id));
-    if (!team) throw new Error("no eligible team in fixture");
-    team.alloc = []; team.focus = "clients"; team.duties = ["clients"]; s.cash = Math.max(s.cash, 500000); s.speed = 0;
+    if (!s.company) throw new Error("fixture has no company");
+    const isLeader = (p) => p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 4);
+    const worker = s.people.find((p) => !isLeader(p) && p.notice == null) ?? s.people.find((p) => !isLeader(p));
+    if (!worker) throw new Error("no eligible worker in fixture");
+    s.subs = [];
+    for (const t of s.teams) {
+      delete t.sub; t.focus = undefined; t.alloc = []; t.members = t.members.filter((id) => id !== worker.id);
+      if (t.duties) { t.duties = t.duties.filter((d) => d !== "clients"); if (!t.duties.length) t.duties = undefined; }
+    }
+    for (const c of s.contracts ?? []) delete c.sub;
+    for (const inv of s.receivables ?? []) delete inv.sub;
+    const team = { id: "tm_outsource_e2e", name: "Delivery Pod", color: "#888", members: [worker.id], alloc: [], focus: "clients", duties: ["clients"] };
+    s.teams.unshift(team);
+    s.cash = Math.max(s.cash, 500000); s.speed = 0;
     sf.lang("en"); sf.load(JSON.stringify(s)); await wait(250);
     W.sessionStorage.setItem("sf.deep.work", "delivery"); W.location.hash = "#work"; W.location.hash = "#overview"; await wait(50); W.location.hash = "#work"; await wait(250);
     const spin = [...W.document.querySelectorAll("button")].find((b) => /^Spin out ·/.test(b.textContent.trim()));

@@ -3615,6 +3615,37 @@ describe("bugs found by the monkey bot", () => {
     act(s, { t: "deleteTeam", id: t.id });
     expect(s.jobs[0].team).toBe(s.teams[0].id);
   });
+  it("deleting a team sends its people to no team and detaches its jobs, org and client policy", () => {
+    const s = newGame98(95);
+    company(s, 200000);
+    const p = hire(s, "backend");
+    act(s, { t: "newTeam", name: "Temp Squad" });
+    const t = s.teams[s.teams.length - 1];
+    act(s, { t: "moveMember", person: p.id, team: t.id });
+    s.jobs.push({
+      id: "j-delete",
+      role: "backend",
+      lvl: 1,
+      sal: 2000,
+      remote: "remote",
+      lang: "en",
+      chan: "board",
+      team: t.id,
+      posted: s.day,
+      apps: [],
+    } as never);
+    act(s, { t: "newOrg", duty: "support" });
+    const org = s.orgs!.find((o) => o.duty === "support")!;
+    act(s, { t: "orgTeam", org: org.id, team: t.id, on: true });
+    s.clientPolicy = { teams: [t.id] };
+    expect(act(s, { t: "deleteTeam", id: t.id })).toBe("");
+    expect(s.teams.some((x) => x.id === t.id)).toBe(false);
+    expect(s.people.some((x) => x.id === p.id)).toBe(true);
+    expect(s.teams.some((x) => x.members.includes(p.id))).toBe(false);
+    expect(s.jobs.find((j) => j.id === "j-delete")!.team).toBe(s.teams[0].id);
+    expect(s.orgs!.find((o) => o.id === org.id)!.teams).not.toContain(t.id);
+    expect(s.clientPolicy.teams).not.toContain(t.id);
+  });
   it("new work for a team whose other work is all at 0% gets the whole team", async () => {
     const { addAlloc } = await import("./work");
     const t = { alloc: [{ target: { kind: "bizdev" } as never, share: 0 }] };

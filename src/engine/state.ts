@@ -423,7 +423,7 @@ export function upgrade(raw: unknown): GameState {
   // mentors who left (firing didn't clear it), and jobs for deleted teams or offices
   for (const x of s.people ?? []) if (x.mentor && !s.people.some((q) => q.id === x.mentor)) x.mentor = undefined;
   for (const j of s.jobs ?? []) {
-    if (!s.teams.some((t) => t.id === j.team)) j.team = s.teams[0]?.id ?? j.team;
+    if (!s.teams.some((t) => t.id === j.team)) j.team = s.teams[0]?.id ?? "";
     if (j.office && !s.offices.some((o) => o.id === j.office)) j.office = s.hq || undefined;
   }
   // budgets: file any past year that wasn't archived

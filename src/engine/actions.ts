@@ -960,11 +960,17 @@ function run(s: GameState, a: Action): string {
     case "deleteTeam": {
       const t = s.teams.find((x) => x.id === a.id);
       if (!t) return "";
-      if (t.sub) return tr("This team belongs to a subsidiary: close the subsidiary or move its people first.");
-      if (t.members.length) return tr("Move everyone out first.");
+      if (t.sub) {
+        const sub = (s.subs ?? []).find((x) => x.id === t.sub);
+        if (sub && s.teams.filter((x) => x.sub === t.sub).length <= 1)
+          return tr("{{name}} needs at least one team: close the subsidiary instead.", { name: sub.name });
+      }
+      // People stay employed with no team: Team → Teams lists them with one-click assignment.
       s.teams = s.teams.filter((x) => x !== t);
-      // open roles for that team go to the first team, so a new hire never lands nowhere
-      for (const j of s.jobs) if (j.team === t.id) j.team = s.teams[0]?.id ?? j.team;
+      // open roles for that team go to the first team left; with no teams they wait unassigned
+      for (const j of s.jobs) if (j.team === t.id) j.team = s.teams[0]?.id ?? "";
+      for (const o of s.orgs ?? []) o.teams = o.teams.filter((id) => id !== t.id);
+      if (s.clientPolicy?.teams) s.clientPolicy.teams = s.clientPolicy.teams.filter((id) => id !== t.id);
       return "";
     }
     case "moveMember": {

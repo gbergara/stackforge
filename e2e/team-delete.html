@@ -1,0 +1,73 @@
+<!-- Team deletion smoke test: delete a staffed team, see the no-team notice, open its list and assign a team. Run: node e2e/sweep.mjs team-delete.html -->
+<!doctype html><meta charset="utf-8"><pre id="out">running</pre><script src="states.js"></script>
+<iframe id="f" src="../dist/index.html?fresh&debug#team" style="width:1288px;height:900px;border:0"></iframe>
+<script>
+const f = document.getElementById("f"), out = document.getElementById("out"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+f.onload = async () => {
+  const W = f.contentWindow, sf = W.__sf;
+  try {
+    const st = W.document.createElement("style");
+    st.textContent = "*,*::before,*::after{animation:none!important;transition:none!important}";
+    W.document.head.appendChild(st);
+    const sc = W.document.createElement("script"); sc.src = "../node_modules/axe-core/axe.min.js";
+    await new Promise((ok, no) => { sc.onload = ok; sc.onerror = () => no(new Error("axe-core not found")); W.document.head.appendChild(sc); });
+
+    const s = JSON.parse(window.STATES[window.STATES.length - 1]);
+    s.speed = 0;
+    const directors = new Set((s.orgs ?? []).map((o) => o.director).filter(Boolean));
+    const victim = s.people.find((p) => !p.founder && !directors.has(p.id) && p.track !== "mgr" && !["ceo", "coo"].includes(p.role));
+    if (!victim) throw new Error("no staff member to test with");
+    for (const t of s.teams) t.members = t.members.filter((id) => id !== victim.id);
+    const keep = s.teams.find((t) => !t.sub) ?? s.teams[0];
+    const id = "tm_delete_e2e";
+    s.teams.push({ id, name: "Delete Me", color: "#888", members: [victim.id], alloc: [] });
+    sf.lang("en"); sf.load(JSON.stringify(s)); await wait(250);
+
+    const teamsTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Teams/.test(b.textContent));
+    if (!teamsTab) throw new Error("Teams tab missing");
+    teamsTab.click(); await wait(250);
+    const row = [...W.document.querySelectorAll("tbody tr")].find((r) => r.innerText.includes("Delete Me"));
+    if (!row) throw new Error("staffed team row missing");
+    row.click(); await wait(200);
+    const dialog = W.document.querySelector('[role="dialog"]');
+    if (!dialog) throw new Error("team card dialog missing");
+    const del = [...dialog.querySelectorAll("button")].find((b) => b.textContent.trim() === "Delete team");
+    if (!del) throw new Error("Delete team button missing on a staffed team");
+    del.click(); await wait(100);
+    const armed = W.document.querySelector('[role="dialog"]');
+    if (!armed || !armed.innerText.includes("Members move to No team")) throw new Error("delete confirmation warning missing");
+    if (!/Confirm delete/.test(armed.innerText)) throw new Error("confirm delete button missing");
+    const confirm = [...armed.querySelectorAll("button")].find((b) => b.textContent.trim() === "Confirm delete");
+    confirm.click(); await wait(250);
+
+    const now = sf.S();
+    if (now.teams.some((t) => t.id === id)) throw new Error("team still exists after delete");
+    if (now.teams.some((t) => t.members.includes(victim.id))) throw new Error("employee still belongs to a team after delete");
+    if (!now.people.some((p) => p.id === victim.id)) throw new Error("employee was removed with the team");
+    const notice = W.document.querySelector("[data-unassigned]");
+    if (!notice || !/(\d+) employees? (?:is|are) with no team/.test(notice.innerText)) throw new Error("no-team notification missing");
+    const link = [...notice.querySelectorAll("button")].find((b) => /See them and assign a team/.test(b.textContent));
+    if (!link) throw new Error("assign link missing");
+    if (W.document.querySelector("[data-unassigned-list]")) throw new Error("assignment list should start hidden");
+    link.click(); await wait(150);
+    const list = W.document.querySelector("[data-unassigned-list]");
+    if (!list || !list.innerText.includes(victim.name)) throw new Error("clicking the link did not show the teamless employee");
+    const select = list.querySelector(`select[aria-label="Team for ${victim.name}"]`) ?? [...list.querySelectorAll("select")].find((x) => x.getAttribute("aria-label") === `Team for ${victim.name}`);
+    if (!select) throw new Error("team assignment control missing");
+    select.value = keep.id;
+    select.dispatchEvent(new W.Event("change", { bubbles: true }));
+    await wait(250);
+    const moved = sf.S().teams.find((t) => t.id === keep.id);
+    if (!moved || !moved.members.includes(victim.id)) throw new Error("employee was not assigned to the chosen team");
+    const shown = W.document.querySelector("[data-unassigned-list]");
+    if (shown && shown.innerText.includes(victim.name)) throw new Error("assigned employee still listed as teamless");
+
+    const axe = async (where) => {
+      const r = await W.axe.run(W.document.getElementById("root"), { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"] } });
+      if (r.violations.length) throw new Error("axe " + where + ": " + r.violations.map((v) => v.id + " @ " + v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")).join("; "));
+    };
+    await axe("teams after delete and assign");
+    out.textContent = "NO ERRORS";
+  } catch (e) { out.textContent = String(e); }
+};
+</script>

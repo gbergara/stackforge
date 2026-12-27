@@ -984,44 +984,59 @@ function Closure({ s }: { s: GameState }) {
   );
 }
 
-/** Teams tab: everyone without a team, with a one-click way to place them. */
+/** Teams tab: everyone without a team, with a notification and a link to see and assign them. */
 export function Unassigned({ s }: { s: GameState }) {
+  const [open, setOpen] = useState(false);
   const free = s.people.filter((p) => !leaderPlace(s, p) && !s.teams.some((t) => t.members.includes(p.id)));
   if (!free.length) return null;
   return (
-    <div className="card stack" style={{ gap: 8, borderColor: "var(--warn)" }}>
-      <div className="row between">
-        <h3>{tr("Without a team ({{length}})", { length: free.length })}</h3>
-        <span className="dim small">{tr("People without a team sit idle: nobody points them at work.")}</span>
+    <section className="card stack" style={{ gap: 8, borderColor: "var(--warn)" }} data-unassigned={free.length}>
+      <div className="row between" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <b className="warn">
+            {free.length === 1 ? tr("1 employee is with no team") : tr("{{n}} employees are with no team", { n: free.length })}
+          </b>
+          <button type="button" className="alink" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+            {open ? tr("Hide the list") : tr("See them and assign a team")}
+          </button>
+        </div>
+        <span className="small mute">{tr("They sit idle until they have a team.")}</span>
       </div>
-      <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-        {free.map((p) => (
-          <div
-            key={p.id}
-            className="row small"
-            style={{ gap: 6, background: "var(--panel2)", borderRadius: 999, padding: "3px 6px 3px 3px" }}
-          >
-            <Av p={p} />
-            <button className="linkbtn" onClick={() => openPerson(p.id)}>
-              <b>{p.founder ? tr("You") : p.name.split(" ")[0]}</b> <span className="dim">{p.founder ? tr("Founder") : titleOf(p)}</span>
-            </button>
-            <select
-              aria-label={tr("Team for {{name}}", { name: p.name })}
-              value=""
-              onChange={(e) => e.target.value && dispatch({ t: "moveMember", person: p.id, team: e.target.value })}
-              style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}
+      {open && (
+        <div className="stack" style={{ gap: 6 }} data-unassigned-list="">
+          {free.map((p) => (
+            <div
+              key={p.id}
+              className="row between"
+              style={{ gap: 8, flexWrap: "wrap", background: "var(--panel2)", borderRadius: 8, padding: "4px 8px" }}
             >
-              <option value="">{tr("Add to…")}</option>
-              {s.teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {teamLabel(t)}
-                </option>
-              ))}
-            </select>
-          </div>
-        ))}
-      </div>
-    </div>
+              <button type="button" className="linkbtn row" style={{ gap: 6, minWidth: 0 }} onClick={() => openPerson(p.id)}>
+                <Av p={p} plain />
+                <span>
+                  <b>{p.founder ? tr("You") : p.name}</b> <span className="mute small">{p.founder ? tr("Founder") : titleOf(p)}</span>
+                </span>
+              </button>
+              <select
+                aria-label={tr("Team for {{name}}", { name: p.name })}
+                value=""
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v) dispatch({ t: "moveMember", person: p.id, team: v });
+                }}
+                style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}
+              >
+                <option value="">{tr("Add to…")}</option>
+                {s.teams.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {teamLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 /** On a team card: add anyone from another team or from nowhere. */
