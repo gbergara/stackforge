@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.134.0](https://github.com/gbergara/stackforge/compare/v0.133.0...v0.134.0) (2026-12-27)
+
+### ✨ Features
+
+* **save:** add chunked-save manifest codec and streamed archive prototype (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([c785087](https://github.com/gbergara/stackforge/commit/c7850870af7f801ca0ff325cc875a5459322dc9c))
+
 ## [0.133.0](https://github.com/gbergara/stackforge/compare/v0.132.0...v0.133.0) (2026-12-27)
 
 ### ✨ Features
