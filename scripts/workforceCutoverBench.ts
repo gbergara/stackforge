@@ -3,7 +3,7 @@
 import { fixture } from "./perfFixture";
 import { teamPayroll } from "../src/engine/budget";
 import { FEATURES } from "../src/engine/features";
-import { workforceMappingFor, workforceTeamPayroll } from "../src/engine/workforceCutover";
+import { workforceMappingFor, workforceTeamCapacity, workforceTeamPayroll } from "../src/engine/workforceCutover";
 
 const people = Number(process.argv[2] ?? 1000);
 const s = fixture(people),
@@ -22,6 +22,17 @@ const map = time(() => workforceMappingFor(s));
 const mapping = workforceMappingFor(s);
 const pre = time(() => teams.map((id) => workforceTeamPayroll(s, mapping, id)));
 const same = ref.value.every((v, i) => v === on.value[i] && v === pre.value[i]);
+const referenceCapacity = (team: (typeof s.teams)[number]) =>
+  Math.max(
+    0.3,
+    team.members
+      .map((id) => s.people.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
+  );
+const capRef = time(() => s.teams.map(referenceCapacity));
+const capCol = time(() => s.teams.map((t) => workforceTeamCapacity(mapping, t)));
+const capSame = capRef.value.every((v, i) => v === capCol.value[i]);
 console.log(
   JSON.stringify({
     people: s.people.length,
@@ -31,6 +42,9 @@ console.log(
     prebuiltMappingQueryMs: pre.ms,
     mappingBuildMs: map.ms,
     flagOnTeamPayrollMs: on.ms, // builds a mapping per call (pre-mirror-maintenance)
+    capacityReferenceMs: capRef.ms,
+    capacityPrebuiltQueryMs: capCol.ms,
+    capacityExactParity: capSame,
   }),
 );
-if (!same) process.exitCode = 1;
+if (!same || !capSame) process.exitCode = 1;

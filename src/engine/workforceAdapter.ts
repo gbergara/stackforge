@@ -102,6 +102,7 @@ export function workforceFromGame(s: GameState, chunkSize?: number, skillEncodin
         externalId: p.id,
         skills: exact,
         familySkills: p.sk,
+        morale: p.morale,
       };
     const row = workforce.add(input),
       ext = workforce.getExtended(row)!,

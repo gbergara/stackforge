@@ -5,6 +5,7 @@ import type { GameState } from "./types";
 import { person } from "./core";
 import { employerSS } from "./ledger";
 import { EMPLOYEE_FLAGS } from "./workforce";
+import type { Team } from "./types";
 import { workforceFromGame, type WorkforceMapping } from "./workforceAdapter";
 
 export function workforceMappingFor(s: GameState): WorkforceMapping {
@@ -31,4 +32,23 @@ export function workforceTeamPayroll(s: GameState, mapping: WorkforceMapping, te
 /** Feature-flag entry point used by budget.ts: one mapping build per call, exact parity with the object path. */
 export function columnTeamPayroll(s: GameState, team: string): number {
   return workforceTeamPayroll(s, workforceMappingFor(s), team);
+}
+
+/** Exact team capacity using column morale values in the team's member order (the same order as orgs.ts capOf). */
+export function workforceTeamCapacity(mapping: WorkforceMapping, team: Team): number {
+  const w = mapping.workforce;
+  let sum = 0;
+  for (const id of team.members) {
+    const row = w.rowOfId(id);
+    if (row === undefined) continue;
+    const rowSnapshot = w.rowSnapshot(row);
+    if (!rowSnapshot) continue;
+    sum += Math.min(1.15, Math.max(0.3, rowSnapshot.morale / 75));
+  }
+  return Math.max(0.3, sum);
+}
+
+/** Feature-flag entry point used by orgs.ts capOf: one mapping build per call. */
+export function columnTeamCapacity(s: GameState, team: Team): number {
+  return workforceTeamCapacity(workforceMappingFor(s), team);
 }

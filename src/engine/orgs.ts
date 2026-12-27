@@ -20,6 +20,8 @@ import { uid, feed } from "./core";
 import { TOP_MGR, roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
 import { clientPolicy } from "./contracts";
+import { FEATURES } from "./features";
+import { columnTeamCapacity } from "./workforceCutover";
 
 export interface Org {
   id: string;
@@ -103,10 +105,12 @@ export function focusOf(p: Product, d: Duty): number {
 const members = (s: GameState, t: Team) => t.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
 /** [M120] capacity in steady terms (people × morale factor), not today's output: today's rate is 0 on weekends and nights */
 const capOf = (s: GameState, t: Team) =>
-  Math.max(
-    0.3,
-    members(s, t).reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
-  );
+  FEATURES.workforceCutover
+    ? columnTeamCapacity(s, t)
+    : Math.max(
+        0.3,
+        members(s, t).reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
+      );
 
 /** The split: target key → team ids (one owner; a team with nothing shares the busiest item). */
 export function planOrg(s: GameState, o: Org): Map<string, string[]> {

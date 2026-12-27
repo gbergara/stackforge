@@ -5,7 +5,24 @@ import { act, deserialize, newGame, serialize, tick } from "./index";
 import { FEATURES } from "./features";
 import { registerNow } from "./incorporation";
 import { teamPayroll, proposeBudget } from "./budget";
-import { columnTeamPayroll, workforceMappingFor, workforceTeamPayroll } from "./workforceCutover";
+import { planOrg } from "./orgs";
+import {
+  columnTeamCapacity,
+  columnTeamPayroll,
+  workforceMappingFor,
+  workforceTeamPayroll,
+  workforceTeamCapacity,
+} from "./workforceCutover";
+import type { Team } from "./types";
+
+const referenceCapacity = (s: ReturnType<typeof fixture>, t: Team) =>
+  Math.max(
+    0.3,
+    t.members
+      .map((id) => s.people.find((p) => p.id === id))
+      .filter((p): p is NonNullable<typeof p> => !!p)
+      .reduce((a, p) => a + Math.min(1.15, Math.max(0.3, p.morale / 75)), 0),
+  );
 
 afterEach(() => {
   FEATURES.workforceCutover = false;
@@ -62,6 +79,33 @@ describe("[#321] workforce Phase 2 cutover flag", () => {
     const beforeOff = teamPayroll(s, "t0");
     FEATURES.workforceCutover = false;
     expect(teamPayroll(s, "t0")).toBe(beforeOff);
+  });
+
+  it("keeps team capacity and organization plans bit-identical with the flag off or on", () => {
+    const s = fixture(80);
+    const orgs = s.orgs ?? [];
+    expect(orgs.length).toBeGreaterThan(0);
+    s.people[2].morale = 91.23456789;
+    s.people[3].morale = 12.5;
+    const mapping = workforceMappingFor(s),
+      refOff = orgs.map((o) => [...planOrg(s, o)]);
+    for (const t of s.teams) {
+      const ref = referenceCapacity(s, t);
+      expect(workforceTeamCapacity(mapping, t)).toBe(ref);
+      expect(columnTeamCapacity(s, t)).toBe(ref);
+    }
+    FEATURES.workforceCutover = true;
+    for (const t of s.teams) expect(columnTeamCapacity(s, t)).toBe(referenceCapacity(s, t));
+    orgs.forEach((o, i) => expect([...planOrg(s, o)]).toEqual(refOff[i]));
+    // Reordering team members keeps the same member-order sum and matches the reference.
+    const team = s.teams[0];
+    team.members = [...team.members].reverse();
+    const ref = referenceCapacity(s, team);
+    expect(columnTeamCapacity(s, team)).toBe(ref);
+    expect(workforceTeamCapacity(workforceMappingFor(s), team)).toBe(ref);
+    // Saved/loaded state behaves identically.
+    const loaded = deserialize(serialize(s));
+    expect(columnTeamCapacity(loaded, loaded.teams[0])).toBe(referenceCapacity(loaded, loaded.teams[0]));
   });
 
   it("keeps 10 simulated days identical between flag states", () => {

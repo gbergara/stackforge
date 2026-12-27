@@ -15,6 +15,8 @@ export interface EmployeeInput {
   skills?: readonly number[];
   /** 4 primary family skills [code, design, ops, sales] (0–100), stored with the same precision setting */
   familySkills?: readonly number[];
+  /** current morale (0–100, exact float64) */
+  morale?: number;
   /** stable engine/UI identifier (e.g. Person.id); unique for the life of the store and lookup-indexed */
   externalId?: string;
   /** legal entity / employer code (dictionary-encoded; totals maintained incrementally) */
@@ -23,7 +25,7 @@ export interface EmployeeInput {
   flags?: number;
 }
 
-export interface EmployeeRow extends Omit<Required<EmployeeInput>, "externalId" | "entity" | "flags" | "familySkills"> {
+export interface EmployeeRow extends Omit<Required<EmployeeInput>, "externalId" | "entity" | "flags" | "familySkills" | "morale"> {
   id: number;
   skills: number[];
 }
@@ -33,6 +35,7 @@ export interface EmployeeRowExtended extends EmployeeRow {
   entity: number;
   flags: number;
   familySkills: number[];
+  morale: number;
 }
 
 export const EMPLOYEE_FLAGS = {
@@ -57,6 +60,7 @@ export interface WorkforceRowSnapshot {
   externalId?: string;
   skills: number[];
   familySkills: number[];
+  morale: number;
 }
 
 export type WorkforceChange =
@@ -140,6 +144,7 @@ interface ExtraChunk {
   idCode: Uint32Array;
   entity: Uint32Array;
   flags: Uint16Array;
+  morale?: Float64Array;
 }
 const emptyIndexChunk = (chunk: number): IndexChunk => {
   const prev = new Int32Array(chunk),
@@ -276,6 +281,7 @@ export class Workforce {
     if (!isCode(entity)) throw new Error("Dictionary code out of Uint32 range");
     const flags = input.flags ?? 0;
     if (!Number.isInteger(flags) || flags < 0 || flags > 0xffff) throw new Error("Flags must be an integer between 0 and 65535");
+    if (input.morale !== undefined && !Number.isFinite(input.morale)) throw new Error("Morale must be finite");
     if (input.externalId !== undefined) {
       if (typeof input.externalId !== "string" || !input.externalId) throw new Error("External id must be a non-empty string");
       if (this.idRows.has(input.externalId)) throw new Error(`Duplicate external id: ${input.externalId}`);
@@ -292,6 +298,7 @@ export class Workforce {
     }
     extra.entity[off] = entity;
     extra.flags[off] = flags;
+    if (input.morale !== undefined) this.writeMorale(extra, off, input.morale);
     this.bumpMap(this.entityTotals, entity, 1, input.salary);
     c.salary[off] = input.salary;
     c.role[off] = input.role;
@@ -431,6 +438,18 @@ export class Workforce {
     return true;
   }
 
+  setMorale(id: number, morale: number): boolean {
+    if (!Number.isFinite(morale)) throw new Error("Morale must be finite");
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return false;
+    const extra = this.extras[Math.floor(id / this.chunkSize)];
+    if (extra.morale?.[c.off] === morale) return false;
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
+    this.writeMorale(extra, c.off, morale);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
+    return true;
+  }
+
   /** Active or departed row bound to a stable external ID (e.g. Person.id). */
   rowOfId(externalId: string): number | undefined {
     return this.idRows.get(externalId);
@@ -525,6 +544,7 @@ export class Workforce {
       entity: extra.entity[c.off],
       flags: extra.flags[c.off],
       familySkills: this.readFamily(c.chunk, c.off),
+      morale: extra.morale?.[c.off] ?? 0,
     };
   }
 
@@ -762,6 +782,7 @@ export class Workforce {
       put(p + "idCode", extra.idCode);
       put(p + "entity", extra.entity);
       put(p + "flags", extra.flags);
+      if (extra.morale) put(p + "morale", extra.morale);
     }
     return {
       meta: {
@@ -823,6 +844,10 @@ export class Workforce {
       copy("idCode", extra.idCode);
       copy("entity", extra.entity);
       copy("flags", extra.flags);
+      if (chunks[p + "morale"] instanceof Uint8Array) {
+        extra.morale = new Float64Array(meta.chunkSize);
+        copy("morale", extra.morale);
+      }
     }
     w.rows = meta.rows;
     for (const name of meta.idNames) w.idDictionary.code(name);
@@ -894,6 +919,7 @@ export class Workforce {
       ...(externalId ? { externalId } : {}),
       skills,
       familySkills: this.readFamily(c.chunk, c.off),
+      morale: extra.morale?.[c.off] ?? 0,
     };
   }
 
@@ -955,6 +981,11 @@ export class Workforce {
     if (m.head === -1) idx.heads.delete(code);
     else if (m.tail === -1) idx.heads.delete(code);
     this.setIndexLink(idx, row, -1, -1);
+  }
+
+  private writeMorale(extra: ExtraChunk, off: number, morale: number): void {
+    const arr = (extra.morale ??= new Float64Array(this.chunkSize));
+    arr[off] = morale;
   }
 
   private readFamily(c: Chunk, off: number): number[] {

@@ -78,6 +78,7 @@ export function shadowWorkforceCheck(s: GameState, encoding: SkillEncoding = "fl
     if (ext.entity !== entity) fail(`${p.id}: entity ${ext.entity} != ${entity}`);
     if (ext.status !== status) fail(`${p.id}: status ${ext.status} != ${status}`);
     if (ext.flags !== flags) fail(`${p.id}: flags ${ext.flags} != ${flags}`);
+    if (ext.morale !== p.morale) fail(`${p.id}: morale ${ext.morale} != ${p.morale}`);
     const wantSkills = exactSkillsOf(p);
     for (let k = 0; k < ext.skills.length; k++) {
       const want = expectedSkillValue(wantSkills[k], encoding);
