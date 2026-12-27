@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.148.0](https://github.com/gbergara/stackforge/compare/v0.147.1...v0.148.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** maintain incremental hot-column mirror for cutover rules (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([fb727f9](https://github.com/gbergara/stackforge/commit/fb727f900b85784f749902ade63fa24cd4a1e2c6))
+
 ## [0.147.1](https://github.com/gbergara/stackforge/compare/v0.147.0...v0.147.1) (2026-12-27)
 
 ### ⚡ Performance
