@@ -47,6 +47,10 @@ export interface WorkforceTotals {
 
 export const WORKFORCE_CHUNK = 4096;
 export const WORKFORCE_SKILLS = 13;
+export interface WorkforceOptions {
+  /** Dimensions with incremental member linked lists. Defaults to role, team and office. */
+  indexedDims?: readonly WorkforceDimension[];
+}
 
 interface Chunk {
   salary: Float64Array;
@@ -57,6 +61,26 @@ interface Chunk {
   active: Uint8Array;
   skills: Uint8Array;
 }
+
+interface IndexChunk {
+  prev: Int32Array;
+  next: Int32Array;
+}
+interface Membership {
+  head: number;
+  tail: number;
+}
+interface DimIndex {
+  heads: Map<number, Membership>;
+  chunks: IndexChunk[];
+}
+const emptyIndexChunk = (chunk: number): IndexChunk => {
+  const prev = new Int32Array(chunk),
+    next = new Int32Array(chunk);
+  prev.fill(-1);
+  next.fill(-1);
+  return { prev, next };
+};
 const MAX_CODE = 0xffffffff;
 const isCode = (v: number): boolean => Number.isInteger(v) && v >= 0 && v <= MAX_CODE;
 
@@ -115,10 +139,22 @@ export class Workforce {
     team: new Map(),
     office: new Map(),
   };
+  private readonly indexedDims: readonly WorkforceDimension[];
+  private readonly indexes = new Map<WorkforceDimension, DimIndex>();
 
-  constructor(chunkSize = WORKFORCE_CHUNK) {
+  constructor(chunkSize = WORKFORCE_CHUNK, options: WorkforceOptions = {}) {
     if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 65535) throw new Error("Invalid workforce chunk size");
     this.chunkSize = chunkSize;
+    const dims = options.indexedDims ?? (["role", "team", "office"] as const);
+    for (const dim of dims) {
+      if (dim !== "role" && dim !== "team" && dim !== "office") throw new Error(`Unknown workforce dimension: ${String(dim)}`);
+      if (!this.indexes.has(dim)) this.indexes.set(dim, { heads: new Map(), chunks: [] });
+    }
+    this.indexedDims = [...this.indexes.keys()];
+  }
+  /** Dimensions that maintain an O(1) member linked list. */
+  get indexedDimensions(): readonly WorkforceDimension[] {
+    return this.indexedDims;
   }
 
   get count(): number {
@@ -157,19 +193,24 @@ export class Workforce {
     this.bump("role", input.role, 1, input.salary);
     this.bump("team", input.team, 1, input.salary);
     this.bump("office", input.office, 1, input.salary);
+    for (const dim of this.indexedDims) this.linkIndex(dim, input[dim], id);
     return id;
   }
 
   remove(id: number): boolean {
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
-    const old = c.chunk.salary[c.off];
+    const old = c.chunk.salary[c.off],
+      role = c.chunk.role[c.off],
+      team = c.chunk.team[c.off],
+      office = c.chunk.office[c.off];
+    for (const dim of this.indexedDims) this.unlinkIndex(dim, dim === "role" ? role : dim === "team" ? team : office, id);
     c.chunk.active[c.off] = 0;
     this.activeCount--;
     this.payroll -= old;
-    this.bump("role", c.chunk.role[c.off], -1, -old);
-    this.bump("team", c.chunk.team[c.off], -1, -old);
-    this.bump("office", c.chunk.office[c.off], -1, -old);
+    this.bump("role", role, -1, -old);
+    this.bump("team", team, -1, -old);
+    this.bump("office", office, -1, -old);
     return true;
   }
 
@@ -196,9 +237,11 @@ export class Workforce {
     const old = c.chunk.team[c.off];
     if (old === team) return false;
     const salary = c.chunk.salary[c.off];
+    this.unlinkIndex("team", old, id);
     this.bump("team", old, -1, -salary);
     c.chunk.team[c.off] = team;
     this.bump("team", team, 1, salary);
+    this.linkIndex("team", team, id);
     return true;
   }
 
@@ -209,9 +252,26 @@ export class Workforce {
     const old = c.chunk.role[c.off];
     if (old === role) return false;
     const salary = c.chunk.salary[c.off];
+    this.unlinkIndex("role", old, id);
     this.bump("role", old, -1, -salary);
     c.chunk.role[c.off] = role;
     this.bump("role", role, 1, salary);
+    this.linkIndex("role", role, id);
+    return true;
+  }
+
+  setOffice(id: number, office: number): boolean {
+    if (!isCode(office)) throw new Error("Dictionary code out of Uint32 range");
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return false;
+    const old = c.chunk.office[c.off];
+    if (old === office) return false;
+    const salary = c.chunk.salary[c.off];
+    this.unlinkIndex("office", old, id);
+    this.bump("office", old, -1, -salary);
+    c.chunk.office[c.off] = office;
+    this.bump("office", office, 1, salary);
+    this.linkIndex("office", office, id);
     return true;
   }
 
@@ -250,6 +310,19 @@ export class Workforce {
   /** Incremental per-dimension totals (copies, safe for callers to read). */
   buckets(dim: WorkforceDimension): Map<number, Bucket> {
     return copyBuckets(this.dimensions[dim]);
+  }
+
+  /** Iterate the active row IDs of one team/role/office in insertion order (O(members), not O(roster)). */
+  *members(dim: WorkforceDimension, code: number): Generator<number> {
+    const idx = this.indexes.get(dim);
+    if (!idx) throw new Error(`${dim} index is not enabled`);
+    let row = idx.heads.get(code)?.head ?? -1,
+      steps = 0;
+    while (row !== -1) {
+      if (++steps > this.activeCount) throw new Error(`${dim} index cycle at row ${row}`);
+      yield row;
+      row = this.indexNext(idx, row);
+    }
   }
 
   /**
@@ -291,14 +364,15 @@ export class Workforce {
     return { count, salary };
   }
 
-  /** Check that every incremental bucket matches a full scan and the payroll total is exact. */
+  /** Check that every incremental bucket, member index and the payroll total match full scans. */
   reconcile(): { ok: boolean; errors: string[] } {
     const errors: string[] = [];
     const scan = this.scanSalary();
     if (scan.count !== this.activeCount) errors.push(`headcount ${this.activeCount} != scan ${scan.count}`);
     if (scan.salary !== this.payroll) errors.push(`payroll ${this.payroll} != scan ${scan.salary}`);
+    const scans = {} as Record<WorkforceDimension, Map<number, Bucket>>;
     for (const dim of ["role", "team", "office"] as const) {
-      const expected = this.scan(dim),
+      const expected = (scans[dim] = this.scan(dim)),
         actual = this.dimensions[dim];
       if (expected.size !== actual.size) errors.push(`${dim} keys ${actual.size} != scan ${expected.size}`);
       for (const [code, want] of expected) {
@@ -307,6 +381,58 @@ export class Workforce {
           errors.push(`${dim}[${code}] ${got ? `${got.count}/${got.salary}` : "missing"} != ${want.count}/${want.salary}`);
       }
       for (const code of actual.keys()) if (!expected.has(code)) errors.push(`${dim}[${code}] only in incremental totals`);
+    }
+    for (const dim of this.indexedDims) {
+      const idx = this.indexes.get(dim)!,
+        expected = scans[dim],
+        seen = new Uint8Array(this.rows);
+      for (const [code, want] of expected) {
+        const m = idx.heads.get(code);
+        if (!m) {
+          errors.push(`${dim} index missing members for ${code}`);
+          continue;
+        }
+        let row = m.head,
+          prev = -1,
+          count = 0,
+          salary = 0,
+          guard = 0;
+        while (row !== -1) {
+          if (!Number.isInteger(row) || row < 0 || row >= this.rows) {
+            errors.push(`${dim} index[${code}] invalid row ${row}`);
+            break;
+          }
+          if (++guard > this.activeCount) {
+            errors.push(`${dim} index[${code}] cycle at row ${row}`);
+            break;
+          }
+          if (seen[row]) {
+            errors.push(`${dim} index[${code}] duplicate row ${row}`);
+            break;
+          }
+          const at = this.locate(row)!;
+          if (!at.chunk.active[at.off] || at.chunk[dim][at.off] !== code) {
+            errors.push(`${dim} index[${code}] stale row ${row}`);
+            break;
+          }
+          const link = this.indexAt(idx, row);
+          if (link.prev !== prev) errors.push(`${dim} index[${code}] bad prev at row ${row}`);
+          seen[row] = 1;
+          count++;
+          salary += at.chunk.salary[at.off];
+          prev = row;
+          row = link.next;
+        }
+        if (m.tail !== prev) errors.push(`${dim} index[${code}] tail ${m.tail} != ${prev}`);
+        if (count !== want.count || salary !== want.salary)
+          errors.push(`${dim} index[${code}] ${count}/${salary} != ${want.count}/${want.salary}`);
+      }
+      for (const code of idx.heads.keys()) if (!expected.has(code)) errors.push(`${dim} index[${code}] only in member lists`);
+      // Verify that every active row is present in the index.
+      let rowId = 0;
+      for (const c of this.chunks) {
+        for (let i = 0; i < this.chunkSize; i++, rowId++) if (c.active[i] && !seen[rowId]) errors.push(`${dim} index missing row ${rowId}`);
+      }
     }
     return { ok: errors.length === 0, errors };
   }
@@ -324,6 +450,18 @@ export class Workforce {
         c.active.byteLength +
         c.skills.byteLength;
     return bytes;
+  }
+
+  /** Resident bytes of the member-index linked lists (prev/next columns), excluding map heads. */
+  indexBytes(): number {
+    let bytes = 0;
+    for (const idx of this.indexes.values()) for (const c of idx.chunks) bytes += c.prev.byteLength + c.next.byteLength;
+    return bytes;
+  }
+
+  /** Resident bytes of all column arrays, including member indexes. */
+  totalBytes(): number {
+    return this.approxBytes() + this.indexBytes();
   }
 
   /** Copy the hot columns into contiguous arrays (used by the Rust/WASM challenger and differential checks).
@@ -354,6 +492,66 @@ export class Workforce {
     if (!Number.isInteger(id) || id < 0 || id >= this.rows) return undefined;
     const ci = Math.floor(id / this.chunkSize);
     return { chunk: this.chunks[ci], off: id % this.chunkSize };
+  }
+
+  private ensureIndexChunk(idx: DimIndex, ci: number): IndexChunk {
+    return (idx.chunks[ci] ??= emptyIndexChunk(this.chunkSize));
+  }
+
+  private indexAt(idx: DimIndex, row: number): { prev: number; next: number } {
+    const ci = Math.floor(row / this.chunkSize),
+      off = row % this.chunkSize,
+      c = idx.chunks[ci];
+    return c ? { prev: c.prev[off], next: c.next[off] } : { prev: -1, next: -1 };
+  }
+
+  private indexPrev(idx: DimIndex, row: number): number {
+    return idx.chunks[Math.floor(row / this.chunkSize)]?.prev[row % this.chunkSize] ?? -1;
+  }
+
+  private indexNext(idx: DimIndex, row: number): number {
+    return idx.chunks[Math.floor(row / this.chunkSize)]?.next[row % this.chunkSize] ?? -1;
+  }
+
+  private setIndexLink(idx: DimIndex, row: number, prev: number, next: number): void {
+    const ci = Math.floor(row / this.chunkSize),
+      off = row % this.chunkSize,
+      c = this.ensureIndexChunk(idx, ci);
+    c.prev[off] = prev;
+    c.next[off] = next;
+  }
+
+  private linkIndex(dim: WorkforceDimension, code: number, row: number): void {
+    const idx = this.indexes.get(dim);
+    if (!idx) return;
+    let m = idx.heads.get(code);
+    if (!m) {
+      m = { head: row, tail: row };
+      idx.heads.set(code, m);
+    } else {
+      const tail = m.tail;
+      this.setIndexLink(idx, row, tail, -1);
+      this.setIndexLink(idx, tail, this.indexPrev(idx, tail), row);
+      m.tail = row;
+      return;
+    }
+    this.setIndexLink(idx, row, -1, -1);
+  }
+
+  private unlinkIndex(dim: WorkforceDimension, code: number, row: number): void {
+    const idx = this.indexes.get(dim);
+    if (!idx) return;
+    const m = idx.heads.get(code);
+    if (!m) return;
+    const prev = this.indexPrev(idx, row),
+      next = this.indexNext(idx, row);
+    if (prev !== -1) this.setIndexLink(idx, prev, this.indexPrev(idx, prev), next);
+    else m.head = next;
+    if (next !== -1) this.setIndexLink(idx, next, prev, this.indexNext(idx, next));
+    else m.tail = prev;
+    if (m.head === -1) idx.heads.delete(code);
+    else if (m.tail === -1) idx.heads.delete(code);
+    this.setIndexLink(idx, row, -1, -1);
   }
 
   private writeSkills(c: Chunk, off: number, values: readonly number[]): void {

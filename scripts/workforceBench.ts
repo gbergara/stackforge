@@ -47,7 +47,9 @@ for (let i = 0; i < rows; i++)
 const addMs = performance.now() - t;
 console.log(`rows: ${rows.toLocaleString("en")}, groups: ${groups.toLocaleString("en")}`);
 console.log(`add: ${addMs.toFixed(1)} ms (${(addMs / (rows / 1000)).toFixed(3)} ms/1k)`);
-console.log(`resident columns: ${(w.approxBytes() / 1e6).toFixed(1)} MB, chunks: ${w.chunkCount}, payroll: ${w.totalSalary.toFixed(0)}`);
+console.log(
+  `resident columns: ${(w.approxBytes() / 1e6).toFixed(1)} MB, member indexes: ${(w.indexBytes() / 1e6).toFixed(1)} MB, chunks: ${w.chunkCount}, payroll: ${w.totalSalary.toFixed(0)}`,
+);
 time("scan payroll", () => {
   const s = w.scanSalary();
   console.log(`  count ${s.count.toLocaleString("en")}, salary ${s.salary.toFixed(0)}`);

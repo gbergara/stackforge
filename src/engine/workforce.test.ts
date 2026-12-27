@@ -141,6 +141,61 @@ describe("[#321] columnar workforce", () => {
     expect(() => new Workforce(0)).toThrow(/chunk/);
   });
 
+  it("maintains O(1) team/role/office member indexes through moves, departures and rehires", () => {
+    const w = new Workforce(3),
+      expected = new Map<number, { role: number; team: number; office: number }>();
+    let seed = 7;
+    const next = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed;
+    };
+    for (let i = 0; i < 60; i++) {
+      const row = { role: next() % 5, team: next() % 7, office: next() % 3 };
+      const id = w.add({ ...row, salary: 1000 + i });
+      expected.set(id, row);
+    }
+    for (const id of [0, 9, 15, 31, 59]) {
+      const row = expected.get(id)!;
+      const team = (row.team + 3) % 7,
+        role = (row.role + 2) % 5,
+        office = (row.office + 1) % 3;
+      expect(w.setTeam(id, team)).toBe(true);
+      expect(w.setRole(id, role)).toBe(true);
+      expect(w.setOffice(id, office)).toBe(true);
+      expected.set(id, { team, role, office });
+    }
+    for (const id of [2, 8, 14, 27, 43]) {
+      expect(w.remove(id)).toBe(true);
+      expected.delete(id);
+      expect([...w.members("team", expected.get(id)?.team ?? 0)]).not.toContain(id);
+    }
+    const rehire = w.add({ role: 1, team: 2, office: 0, salary: 1800 });
+    expected.set(rehire, { role: 1, team: 2, office: 0 });
+
+    for (const dim of ["role", "team", "office"] as const) {
+      const codes = new Set([...expected.values()].map((r) => r[dim]));
+      let total = 0;
+      for (const code of codes) {
+        const want = [...expected].filter(([, r]) => r[dim] === code).map(([id]) => id);
+        const got = [...w.members(dim, code)].sort((a, b) => a - b);
+        expect(got).toEqual(want);
+        total += got.length;
+      }
+      expect(total).toBe(expected.size);
+      expect(w.buckets(dim).size).toBe(codes.size);
+    }
+    expect(w.indexBytes()).toBeGreaterThan(0);
+    expect(w.totalBytes()).toBe(w.approxBytes() + w.indexBytes());
+    expect(w.reconcile()).toEqual({ ok: true, errors: [] });
+
+    const teamOnly = new Workforce(2, { indexedDims: ["team"] });
+    expect(teamOnly.indexedDimensions).toEqual(["team"]);
+    const id = teamOnly.add({ role: 0, team: 4, office: 0, salary: 1200 });
+    expect([...teamOnly.members("team", 4)]).toEqual([id]);
+    expect(() => [...teamOnly.members("role", 0)]).toThrow(/not enabled/);
+    expect(teamOnly.reconcile()).toEqual({ ok: true, errors: [] });
+  });
+
   it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
     expect(FEATURES.rustWorkforce).toBe(false);
     const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));
