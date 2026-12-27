@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.139.0](https://github.com/gbergara/stackforge/compare/v0.138.0...v0.139.0) (2026-12-27)
+
+### ✨ Features
+
+* **save:** add IndexedDB chunk backend and browser persistence check (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([87d10da](https://github.com/gbergara/stackforge/commit/87d10dabebb6b02569bd702c1d875b89a1ff5d9b))
+
 ## [0.138.0](https://github.com/gbergara/stackforge/compare/v0.137.0...v0.138.0) (2026-12-27)
 
 ### ✨ Features
