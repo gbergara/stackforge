@@ -40,6 +40,7 @@ export const EMPLOYEE_FLAGS = {
   onLeave: 8,
   remote: 16,
   contractor: 32,
+  eor: 64,
 } as const;
 
 export interface Bucket {
