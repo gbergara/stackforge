@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.130.0](https://github.com/gbergara/stackforge/compare/v0.129.0...v0.130.0) (2026-12-27)
+
+### ✨ Features
+
+* **team:** delete staffed teams and assign employees left without one ([c7471c6](https://github.com/gbergara/stackforge/commit/c7471c69600c970e248e02f9aef8fbefaed132e6))
+
 ## [0.129.0](https://github.com/gbergara/stackforge/compare/v0.128.0...v0.129.0) (2026-12-27)
 
 ### ✨ Features
