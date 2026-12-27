@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.126.1](https://github.com/gbergara/stackforge/compare/v0.126.0...v0.126.1) (2026-12-27)
+
+### 🐛 Fixes
+
+* **outsourcing:** restrict spin-outs to client teams and fix workspace UX (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([c0a5d02](https://github.com/gbergara/stackforge/commit/c0a5d029c1c7343e6bc4754bb4417fce555ba1ff))
+
 ## [0.126.0](https://github.com/gbergara/stackforge/compare/v0.125.0...v0.126.0) (2026-12-27)
 
 ### ✨ Features
