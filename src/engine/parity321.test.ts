@@ -10,8 +10,12 @@ import { makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { outputRate, perfOf, phi } from "./people";
 import { roleOf } from "./data/people";
+import { FEATURES } from "./features";
 
-afterEach(() => setLang("en"));
+afterEach(() => {
+  setLang("en");
+  FEATURES.workforceCutover = false;
+});
 
 function parityCompany(manual: boolean): { s: GameState; t: Team; products: ReturnType<typeof createProduct>[] } {
   const s = newGame(77, "mad", "ParityCo", 2012);
@@ -133,6 +137,20 @@ describe("[#321] reference replay parity", () => {
     const digest = roundedDigest(reloaded);
     expect(reloaded.day).toBe(s.day + 58);
     expect(digest).toBe("b788bd2979bbe86a52f5294287e9adbe4a1e9b570245b5195e1bf4c28f6f8d6e");
+    expect(products.length).toBe(4);
+  });
+
+  it("keeps the 60-day automatic-schedule digest identical with the column cutover flag on", async () => {
+    await i18next.changeLanguage("en");
+    FEATURES.workforceCutover = true;
+    const { s, t, products } = parityCompany(false);
+    tick(s);
+    setSplit(t);
+    tick(s);
+    const reloaded = deserialize(serialize(s));
+    for (let d = 0; d < 58; d++) tick(reloaded);
+    expect(roundedDigest(reloaded)).toBe("b788bd2979bbe86a52f5294287e9adbe4a1e9b570245b5195e1bf4c28f6f8d6e");
+    expect(reloaded.day).toBe(s.day + 58);
     expect(products.length).toBe(4);
   });
 

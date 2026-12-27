@@ -30,8 +30,10 @@ import { LENDERS } from "../src/engine/data/finance";
 import { HOMES } from "../src/engine/data/life";
 import { setLang } from "../src/i18n";
 import { ShadowWorkforceMonitor } from "../src/engine/workforceShadow";
+import { FEATURES } from "../src/engine/features";
 // LANG=es plays in Spanish: the game must come out exactly the same in every language
 if (process.env.SF_LANG) setLang(process.env.SF_LANG);
+if (process.env.CUTOVER) FEATURES.workforceCutover = true;
 const log: string[] = [];
 // [bot log] every action the bot takes, by name and arguments, so a failure can be traced and replayed. BOTLOG=dir
 // writes, per seed, the full action log and the game state at the first issue (CI attaches them to a failed run).
