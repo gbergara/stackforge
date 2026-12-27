@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.143.0](https://github.com/gbergara/stackforge/compare/v0.142.0...v0.143.0) (2026-12-27)
+
+### ✨ Features
+
+* **save:** convert legacy GameState saves into chunked workforce + side snapshots (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([0b8e831](https://github.com/gbergara/stackforge/commit/0b8e8312126c6e6a5ee00b539fe3cd8595961106))
+
 ## [0.142.0](https://github.com/gbergara/stackforge/compare/v0.141.0...v0.142.0) (2026-12-27)
 
 ### ✨ Features
