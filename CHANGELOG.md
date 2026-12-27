@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.132.0](https://github.com/gbergara/stackforge/compare/v0.131.1...v0.132.0) (2026-12-27)
+
+### ✨ Features
+
+* **worker:** extend compact projections to finance, products and teams (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([23d82d0](https://github.com/gbergara/stackforge/commit/23d82d0269b1ca49cdc1c67ed86cae15fb1b966e))
+
 ## [0.131.1](https://github.com/gbergara/stackforge/compare/v0.131.0...v0.131.1) (2026-12-27)
 
 ### 🐛 Fixes
