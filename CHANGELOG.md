@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.145.0](https://github.com/gbergara/stackforge/compare/v0.144.0...v0.145.0) (2026-12-27)
+
+### ✨ Features
+
+* **workforce:** add Phase 1 shadow parity checks across bot games and fixtures (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([ea02c0d](https://github.com/gbergara/stackforge/commit/ea02c0dba283d8f64a9dd2e21f4d787bcf04db1e))
+
 ## [0.144.0](https://github.com/gbergara/stackforge/compare/v0.143.0...v0.144.0) (2026-12-27)
 
 ### ✨ Features
