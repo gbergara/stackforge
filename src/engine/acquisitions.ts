@@ -71,10 +71,14 @@ export interface Sub {
   founded?: number;
   /** [#266] an outsourcing arm staffed by real teams in s.teams */
   kind?: "outsourcing";
-  /** [#266] dated client receipts for the standalone P&L and trailing growth */
-  revLog?: { d: number; amt: number }[];
+  /** [#266] dated client receipts for the standalone P&L and trailing growth; client is set from new receipts */
+  revLog?: { d: number; amt: number; client?: string }[];
   /** [#266] cumulative client receipts */
   earnedRev?: number;
+  /** [#266] monthly cost snapshots for growth charts: day, monthly payroll + office share, heads */
+  costLog?: { d: number; amt: number; heads: number }[];
+  /** [#266] outsourcing arm finds and takes fitting client work on its own */
+  auto?: boolean;
 }
 
 const NICHE = [

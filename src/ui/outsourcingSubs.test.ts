@@ -62,7 +62,7 @@ describe("[#266] outsourcing UI", () => {
     const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     expect(msg).toContain("DeliveryCo");
     const x = outsourcingSubs(s)[0]!;
-    earn(s, "Client work|Invoices", 24_000, "client invoice", x.id);
+    earn(s, "Client work|Invoices", 24_000, "client invoice", x.id, "Acme");
     html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Revenue (12m)");
@@ -80,6 +80,9 @@ describe("[#266] outsourcing UI", () => {
     expect(html).toContain("Standalone P&amp;L");
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Client Squad");
+    expect(html).toContain("Growth");
+    expect(html).toContain("Customers (1)");
+    expect(html).toContain("Run client work automatically");
     expect(html).not.toContain("Just me");
   });
 

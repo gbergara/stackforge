@@ -48,6 +48,7 @@ import { launchReadinessTick } from "./launchAdvice";
 import { peopleOpsTick } from "./hr";
 import { pulseTick } from "./pulse";
 import { contractsTick, employmentTick, offerMarket, autoClientsTick, receivablesTick } from "./contracts";
+import { autoOutsourcingTick } from "./outsourcing";
 import { jobsTick, inboundTick, internTick } from "./hiring";
 import { leadershipTick } from "./leadership";
 import { vacationTick } from "./vacation";
@@ -105,6 +106,7 @@ function tickDay(s: GameState) {
   freelanceNotices(s); // [#221]
   offerMarket(s);
   autoClientsTick(s);
+  autoOutsourcingTick(s);
   boomerangMonth(s);
   receivablesTick(s);
   fundingTick(s);

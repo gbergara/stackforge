@@ -407,7 +407,7 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
   if (o.kind === "gig") s.referral = false;
   if (c.dep) {
     c.paidDep = Math.round(pay * c.dep);
-    earn(s, "Client work|Deposits", c.paidDep, `Deposit (${Math.round(c.dep * 100)}%): ${c.title}`, c.sub);
+    earn(s, "Client work|Deposits", c.paidDep, `Deposit (${Math.round(c.dep * 100)}%): ${c.title}`, c.sub, c.client);
   }
   // the team splits its time: the contract gets `share`, existing work keeps the rest
   t.alloc = t.alloc.filter((a) => targetValid(s, a.target));
@@ -629,6 +629,7 @@ export function receivablesTick(s: GameState) {
         inv.amt,
         s.day > inv.due ? tr("{{note}} · paid {{days}} days late", { note: inv.note, days: s.day - inv.due }) : inv.note,
         inv.sub,
+        inv.client,
       );
       if (c) c.paid += inv.amt; // [#178] cash received
       if (s.day > inv.due && c) c.latePay++;

@@ -7,10 +7,12 @@ import type { Sub } from "./acquisitions";
 import { employerSS, spend } from "./ledger";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
-import { citiesIn, cityById, homeCityOf } from "./data/offices";
+import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
 import { TOP_MGR } from "./data/people";
+import { dayRate } from "./data/gigs";
+import { contractShare, gigPayFor, offerEta, takeOffer, teamMeetsBar } from "./contracts";
 import { clamp } from "./models";
-import { feed, fmt$, uid } from "./core";
+import { dateOf, dow, feed, fmt$, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 
@@ -159,6 +161,8 @@ export function spinOutSub(s: GameState, teamId: string, rawName: string, place?
     earned: 0,
     earnedRev: 0,
     revLog: [],
+    costLog: [],
+    auto: true,
     kind: "outsourcing",
   };
   (s.subs ??= []).push(x);
@@ -308,7 +312,192 @@ export function refreshOutsourcingSub(s: GameState, x: Sub): OutsourcingStats {
   x.g = st.growth;
   x.heads = st.heads;
   x.products = 0;
+  const key = monthKey(s, s.day),
+    log = (x.costLog ??= []);
+  if (!log.some((e) => monthKey(s, e.d) === key)) log.push({ d: s.day, amt: Math.round(st.monthlyCost), heads: st.heads });
+  if (log.length > 24) x.costLog = log.slice(-24);
   return st;
+}
+
+const monthKey = (s: GameState, day: number) => {
+  const d = dateOf(s, day);
+  return `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+};
+
+export interface OutsourceMonth {
+  key: string;
+  y: number;
+  m: number;
+  revenue: number;
+  cost: number;
+  profit: number;
+  payments: number;
+  clients: number;
+  heads: number;
+}
+
+/** Last N calendar months for the growth charts: client receipts by month, monthly team cost snapshot, profit. */
+export function outsourcingMonths(s: GameState, x: Sub, months = 12): OutsourceMonth[] {
+  const now = dateOf(s),
+    stats = outsourcingStats(s, x),
+    map = new Map<string, OutsourceMonth>();
+  for (let i = months - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1),
+      key = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, "0")}`;
+    map.set(key, {
+      key,
+      y: d.getFullYear(),
+      m: d.getMonth(),
+      revenue: 0,
+      cost: 0,
+      profit: 0,
+      payments: 0,
+      clients: 0,
+      heads: x.heads ?? stats.heads,
+    });
+  }
+  const costByMonth = new Map<string, { amt: number; heads: number }>();
+  for (const e of x.costLog ?? []) costByMonth.set(monthKey(s, e.d), { amt: e.amt, heads: e.heads });
+  const startKey = monthKey(s, x.since);
+  for (const row of map.values()) {
+    if (row.key < startKey) {
+      row.cost = 0;
+      row.heads = 0;
+      continue;
+    }
+    const c = costByMonth.get(row.key);
+    row.cost = c ? c.amt : stats.monthlyCost;
+    row.heads = c ? c.heads : stats.heads;
+  }
+  const clientsByMonth = new Map<string, Set<string>>();
+  for (const e of x.revLog ?? []) {
+    const row = map.get(monthKey(s, e.d));
+    if (!row) continue;
+    row.revenue += e.amt;
+    row.payments++;
+    if (e.client) {
+      const set = clientsByMonth.get(row.key) ?? new Set<string>();
+      set.add(e.client);
+      clientsByMonth.set(row.key, set);
+    }
+  }
+  for (const row of map.values()) {
+    row.clients = clientsByMonth.get(row.key)?.size ?? 0;
+    row.profit = row.revenue - row.cost;
+  }
+  return [...map.values()];
+}
+
+export interface OutsourceCustomer {
+  name: string;
+  revenue: number;
+  historical: number;
+  share: number;
+  payments: number;
+  lastPaid: number | null;
+  contracts: number;
+  contractTitles: string[];
+  pipeline: number;
+  owed: number;
+  overdue: number;
+  satisfaction: number | null;
+  since: number | null;
+  gigs: number;
+  latePay: number;
+  cc?: string;
+  city?: string;
+}
+
+/** Customer-level revenue and relationship detail for an outsourcing subsidiary. */
+export function outsourcingClients(
+  s: GameState,
+  x: Sub,
+): { total: number; rows: OutsourceCustomer[]; unassigned: number; unassignedHistorical: number } {
+  const log = x.revLog ?? [],
+    recent = log.filter((e) => e.d > s.day - 365),
+    total = recent.reduce((a, e) => a + e.amt, 0),
+    unassigned = recent.filter((e) => !e.client).reduce((a, e) => a + e.amt, 0),
+    unassignedHistorical = log.filter((e) => !e.client).reduce((a, e) => a + e.amt, 0),
+    names = new Set<string>();
+  for (const e of log) if (e.client) names.add(e.client);
+  for (const c of s.contracts) if (c.sub === x.id) names.add(c.client);
+  for (const r of s.receivables) if (r.sub === x.id) names.add(r.client);
+  const rows: OutsourceCustomer[] = [...names].map((name) => {
+    const entries = log.filter((e) => e.client === name),
+      revEntries = entries.filter((e) => e.d > s.day - 365),
+      revenue = revEntries.reduce((a, e) => a + e.amt, 0),
+      historical = entries.reduce((a, e) => a + e.amt, 0),
+      contracts = s.contracts.filter((c) => c.sub === x.id && c.client === name),
+      invoices = s.receivables.filter((r) => r.sub === x.id && r.client === name),
+      rel = s.clients[name];
+    return {
+      name,
+      revenue,
+      historical,
+      share: total > 0 ? revenue / total : 0,
+      payments: entries.length,
+      lastPaid: entries.length ? Math.max(...entries.map((e) => e.d)) : null,
+      contracts: contracts.length,
+      contractTitles: contracts.map((c) => c.title),
+      pipeline: contracts.reduce((a, c) => a + Math.max(0, c.pay - (c.paidDep ?? 0)), 0),
+      owed: invoices.filter((r) => !r.bad).reduce((a, r) => a + r.amt, 0),
+      overdue: invoices.filter((r) => !r.bad && r.due < s.day).length,
+      satisfaction: rel ? Math.round(rel.sat) : null,
+      since: rel ? rel.since : null,
+      gigs: rel ? rel.gigs : 0,
+      latePay: rel ? rel.latePay : 0,
+      cc: rel?.cc,
+      city: rel?.city,
+    };
+  });
+  rows.sort(
+    (a, b) =>
+      b.revenue - a.revenue || b.historical - a.historical || b.pipeline - a.pipeline || b.owed - a.owed || a.name.localeCompare(b.name),
+  );
+  return { total, rows, unassigned, unassignedHistorical };
+}
+
+/** Let an outsourcing arm take fitting client offers by itself (default on for newly spun-out arms). */
+export function setOutsourcingAuto(s: GameState, id: string, v: boolean): string {
+  const x = (s.subs ?? []).find((z) => z.id === id && isOutsourcingSub(z));
+  if (!x) return "";
+  x.auto = v;
+  return v
+    ? tr("{{name}} will take fitting client work automatically.", { name: x.name })
+    : tr("{{name}} paused automatic client work.", { name: x.name });
+}
+
+/** Daily: each auto outsourcing arm takes at most one fitting offer, within team capacity and at a safe day rate. */
+export function autoOutsourcingTick(s: GameState) {
+  if (dow(s) === 0 || dow(s) === 6) return;
+  for (const x of s.subs ?? []) {
+    if (!isOutsourcingSub(x) || !x.auto) continue;
+    const teams = s.teams.filter((t) => t.sub === x.id && t.members.length),
+      offers = s.offers.filter((o) => !o.skip);
+    if (!teams.length || !offers.length) continue;
+    const city = cityById(x.city ?? homeCityOf(s)),
+      floor = dayRate(year(s)) * (city?.pay ?? priceLevel(s)) * 0.75;
+    const picks: { t: Team; o: (typeof offers)[number]; score: number }[] = [];
+    for (const t of teams) {
+      const lim = Math.max(1, Math.ceil(t.members.length / 3)),
+        mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length;
+      if (mine >= lim) continue;
+      for (const o of offers) {
+        const day = gigPayFor(s, o) / Math.max(1, o.d);
+        if (day < floor || !teamMeetsBar(s, t.id, o).ok || offerEta(s, o, t.id, 1) > o.dl * 1.5) continue;
+        picks.push({ t, o, score: day });
+      }
+    }
+    picks.sort((a, b) => b.score - a.score || a.o.exp - b.o.exp);
+    for (const p of picks.slice(0, 8)) {
+      if (!s.offers.includes(p.o)) continue;
+      if (!takeOffer(s, p.o.id, p.t.id, 1)) {
+        const c = s.contracts[s.contracts.length - 1];
+        if (c) c.auto = true;
+        break;
+      }
+    }
+  }
 }
 
 /** People in outsourcing subsidiaries are already in s.people; acquired subsidiaries add abstract heads on top. */

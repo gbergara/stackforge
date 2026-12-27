@@ -8,7 +8,18 @@ import { contractsTick, receivablesTick } from "./contracts";
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
 import { entitySetupCost } from "./employment";
-import { groupSubHeads, isOutsourcingSub, outsourcingStats, outsourcingSubs, spinLocations, spinOutPlan, subHeads } from "./outsourcing";
+import {
+  autoOutsourcingTick,
+  groupSubHeads,
+  isOutsourcingSub,
+  outsourcingClients,
+  outsourcingMonths,
+  outsourcingStats,
+  outsourcingSubs,
+  spinLocations,
+  spinOutPlan,
+  subHeads,
+} from "./outsourcing";
 import { mergeSub, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
@@ -178,6 +189,13 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(x.earnedRev).toBe(10_000);
     st = outsourcingStats(s, x);
     expect(st.revenue).toBe(10_000);
+    const detail = outsourcingClients(s, x);
+    expect(detail.rows[0]).toMatchObject({ name: "Acme", revenue: 10_000, payments: 2, contracts: 0 });
+    expect(detail.rows[0].satisfaction).not.toBeNull();
+    const months = outsourcingMonths(s, x, 12);
+    expect(months).toHaveLength(12);
+    expect(months.at(-1)!.revenue).toBe(10_000);
+    expect(months.at(-1)!.profit).toBeCloseTo(10_000 - months.at(-1)!.cost, 5);
     expect(st.monthlyProfit).toBeCloseTo(10_000 / 12 - st.monthlyCost, 5);
     expect(st.margin).toBeCloseTo(Math.max(-0.5, (10_000 - st.monthlyCost * 12) / 10_000), 5);
     expect(st.contracts).toBe(0);
@@ -289,5 +307,30 @@ describe("[#266] outsourcing subsidiary", () => {
     const msg = act(s, { t: "spinOut", team: "t1", name: "Lisbon Delivery", place: "PT:lis" });
     expect(msg).toContain("Lisbon Delivery");
     expect(outsourcingSubs(s)[0]).toMatchObject({ cc: "PT", city: "lis" });
+  });
+
+  it("runs client work automatically for a spun-out arm and pauses on request", () => {
+    const s = setup();
+    const [a] = [hire(s, "Ana Dev")];
+    team(s, "t1", "Client Squad", [a]);
+    act(s, { t: "spinOut", team: "t1", name: "AutoCo" });
+    s.day = 1; // Monday: the arm's automatic intake runs on weekdays
+    const x = outsourcingSubs(s)[0]!;
+    expect(x.auto).toBe(true);
+    const o = offer(20_000, 0.5);
+    o.id = "auto-offer";
+    o.dl = 300;
+    s.offers.push(o);
+    autoOutsourcingTick(s);
+    expect(s.contracts.some((c) => c.sub === x.id && c.client === o.client)).toBe(true);
+    expect(s.contracts.find((c) => c.client === o.client)?.auto).toBe(true);
+    expect(act(s, { t: "outSubAuto", id: x.id, v: false })).toContain("paused");
+    const o2 = offer(20_000, 0.5);
+    o2.id = "auto-offer-2";
+    o2.client = "Beta LLC";
+    o2.dl = 300;
+    s.offers.push(o2);
+    autoOutsourcingTick(s);
+    expect(s.contracts.some((c) => c.client === "Beta LLC")).toBe(false);
   });
 });

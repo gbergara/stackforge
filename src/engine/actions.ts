@@ -25,7 +25,7 @@ import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
 import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisitions";
-import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent } from "./outsourcing";
+import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcingAuto } from "./outsourcing";
 import {
   execPick,
   execMeet,
@@ -191,6 +191,7 @@ export type Action =
   | { t: "moveTeamToSub"; team: string; sub: string }
   | { t: "dissolveSub"; id: string }
   | { t: "returnTeam"; team: string }
+  | { t: "outSubAuto"; id: string; v: boolean }
   | { t: "keepAcquired"; id: string }
   | { t: "buyCompany"; id: string; merge?: boolean }
   | { t: "dueDiligence"; id: string }
@@ -614,6 +615,8 @@ function run(s: GameState, a: Action): string {
       return dissolveOutsourcingSub(s, a.id);
     case "returnTeam":
       return returnTeamToParent(s, a.team);
+    case "outSubAuto":
+      return setOutsourcingAuto(s, a.id, a.v);
     case "keepAcquired": {
       const p = person(s, a.id);
       if (p) p.acqKept = true;

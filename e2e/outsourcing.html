@@ -46,10 +46,20 @@ f.onload = async () => {
       if (r.violations.length) throw new Error("axe " + where + ": " + r.violations.map((v) => v.id).join(", "));
     };
     await axe("subsidiary workspace");
-    const clientsTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Client work/.test(b.textContent));
-    if (!clientsTab) throw new Error("subsidiary client work tab missing");
-    clientsTab.click(); await wait(150);
-    await axe("subsidiary client work");
+    const growthTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Growth/.test(b.textContent));
+    if (!growthTab) throw new Error("subsidiary growth tab missing");
+    growthTab.click(); await wait(150);
+    const growth = W.document.querySelector("main").innerText;
+    if (!/Monthly client receipts/.test(growth) || !/Monthly profit/.test(growth)) throw new Error("growth charts missing");
+    await axe("subsidiary growth");
+    const customersTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Customers/.test(b.textContent));
+    if (!customersTab) throw new Error("subsidiary customers tab missing");
+    customersTab.click(); await wait(150);
+    await axe("subsidiary customers");
+    const contractsTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /^Contracts/.test(b.textContent));
+    if (!contractsTab) throw new Error("subsidiary contracts tab missing");
+    contractsTab.click(); await wait(150);
+    await axe("subsidiary contracts");
     const summaryTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Overview/.test(b.textContent));
     if (summaryTab) { summaryTab.click(); await wait(100); }
     const back = [...W.document.querySelectorAll("button")].find((b) => /Subsidiaries/.test(b.textContent));

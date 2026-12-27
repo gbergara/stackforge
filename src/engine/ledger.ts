@@ -31,14 +31,14 @@ export function logTx(s: GameState, cat: string, amt: number, note = "", kind: "
   s.ledger.push({ day: s.day, cat, amt, note, kind });
   if (s.ledger.length > 500) s.ledger.shift();
 }
-export function earn(s: GameState, cat: string, amt: number, note = "", subId = "") {
+export function earn(s: GameState, cat: string, amt: number, note = "", subId = "", client = "") {
   if (amt <= 0) return;
   if (subId) {
     // [#266] attribute client receipts to the outsourcing subsidiary that actually delivered the work.
     const x = (s.subs ?? []).find((v) => v.id === subId && v.kind === "outsourcing");
     if (x) {
       const log = (x.revLog ??= []);
-      log.push({ d: s.day, amt });
+      log.push({ d: s.day, amt, ...(client ? { client } : {}) });
       if (log.length && log[0].d < s.day - 730) x.revLog = log.filter((e) => e.d >= s.day - 730);
       x.earnedRev = (x.earnedRev ?? 0) + amt;
       x.rev = (x.revLog ?? []).filter((e) => e.d > s.day - 365).reduce((a, e) => a + e.amt, 0);

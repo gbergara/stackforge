@@ -2,19 +2,27 @@
 // P&L and client work — never the full parent company Team screen.
 import { useState } from "react";
 import { fmt$, shortDate, type GameState, type Offer, type Team } from "../../engine";
-import { isOutsourcingSub, outsourcingStats, spinOutPlan, type OutsourceSub } from "../../engine/outsourcing";
+import { MONTHS } from "../../engine/core";
+import {
+  isOutsourcingSub,
+  outsourcingClients,
+  outsourcingMonths,
+  outsourcingStats,
+  spinOutPlan,
+  type OutsourceSub,
+} from "../../engine/outsourcing";
 import { contractPct, contractShare, gigPayFor, teamMeetsBar } from "../../engine/contracts";
 import { employerSS } from "../../engine/ledger";
 import { roleOf } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
 import { tr, tx } from "../../i18n";
-import { Av, Bar, CardModal, Tabs, openDeep } from "../kit";
+import { Av, Bar, CardModal, Chart, Tabs, openDeep } from "../kit";
 import { Flag } from "../face";
 import { TeamCard } from "./Team";
 import { TeamPicker } from "../TeamPicker";
 import { dispatch } from "../store";
 
-type SubTab = "overview" | "teams" | "clients";
+type SubTab = "overview" | "growth" | "customers" | "teams" | "contracts";
 
 const peopleLabel = (n: number) => (n === 1 ? tr("1 person") : tr("{{n}} people", { n }));
 const teamsLabel = (n: number) => (n === 1 ? tr("1 team") : tr("{{n}} teams", { n }));
@@ -68,7 +76,12 @@ function OfferRow({ s, o, teams }: { s: GameState; o: Offer; teams: Team[] }) {
   );
 }
 
-export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: (screen: string) => void }) {
+function offersCount(s: GameState, subId: string) {
+  const teams = new Set(s.teams.filter((t) => t.sub === subId).map((t) => t.id));
+  return s.offers.filter((o) => [...teams].some((id) => teamMeetsBar(s, id, o).ok)).length;
+}
+
+export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (screen: string) => void }) {
   const sub = (s.subs ?? []).find((x) => x.id === subId && isOutsourcingSub(x)) as OutsourceSub | undefined;
   const [tab, setTab] = useState<SubTab>("overview");
   const [editing, setEditing] = useState("");
@@ -90,7 +103,11 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
         <p className="small mute">{tr("This subsidiary was closed or does not exist in this save.")}</p>
       </div>
     );
-  const st = outsourcingStats(s, sub);
+  const st = outsourcingStats(s, sub),
+    hist = outsourcingMonths(s, sub, 12),
+    customers = outsourcingClients(s, sub),
+    monthLabel = (h: { y: number; m: number }) => `${tr(MONTHS[h.m])} ${String(h.y).slice(2)}`,
+    topShare = customers.rows[0]?.share ?? 0;
   const teams = st.teams,
     teamIds = new Set(teams.map((t) => t.id)),
     contracts = s.contracts.filter((c) => c.sub === sub.id),
@@ -120,10 +137,19 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
             {tr("since {{when}}", { when: shortDate(s, sub.since) })} · {peopleLabel(st.heads)} · {teamsLabel(teams.length)}
           </span>
         </div>
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <button type="button" className="btn sm" onClick={() => go("work")}>
-            {tr("Client work")}
-          </button>
+        <div className="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <label
+            className="row small"
+            style={{ gap: 5 }}
+            title={tr("The subsidiary finds and takes fitting offers by itself, within team capacity and at a safe day rate.")}
+          >
+            <input
+              type="checkbox"
+              checked={sub.auto !== false}
+              onChange={(e) => dispatch({ t: "outSubAuto", id: sub.id, v: e.target.checked })}
+            />
+            {tr("Run client work automatically")}
+          </label>
           <button
             type="button"
             className={"btn sm " + (armed ? "danger" : "ghost")}
@@ -159,16 +185,29 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
           </small>
         </div>
         <div className="ktile">
-          <span>{tr("Client work")}</span>
-          <b>{st.contracts}</b>
-          <small>{tr("pipeline {{v0}} · owed {{v1}}", { v0: fmt$(Math.round(st.pipeline)), v1: fmt$(Math.round(st.owed)) })}</small>
+          <span>{tr("Customers")}</span>
+          <b>{customers.rows.length}</b>
+          <small>
+            {tr("{{v0}}% top client · {{v1}} active job{{v2}}", {
+              v0: Math.round(topShare * 100),
+              v1: st.contracts,
+              v2: st.contracts === 1 ? "" : "s",
+            })}
+          </small>
+        </div>
+        <div className="ktile">
+          <span>{tr("Pipeline")}</span>
+          <b>{fmt$(Math.round(st.pipeline))}</b>
+          <small>{tr("owed {{v0}}", { v0: fmt$(Math.round(st.owed)) })}</small>
         </div>
       </div>
       <Tabs
         tabs={[
           ["overview", tr("Overview")],
+          ["growth", tr("Growth")],
+          ["customers", tr("Customers ({{n}})", { n: customers.rows.length })],
           ["teams", tr("Teams & people ({{n}})", { n: st.heads })],
-          ["clients", tr("Client work ({{n}})", { n: contracts.length + receivables.length })],
+          ["contracts", tr("Contracts & offers ({{n}})", { n: contracts.length + offersCount(s, sub.id) })],
         ]}
         cur={tab}
         set={(v) => setTab(v as SubTab)}
@@ -209,7 +248,10 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
                   <span className="lbl">{tr("Recent receipts")}</span>
                   {recent.slice(0, 5).map((r, i) => (
                     <div key={i} className="row between tiny">
-                      <span className="mute">{shortDate(s, r.d)}</span>
+                      <span className="mute">
+                        {shortDate(s, r.d)}
+                        {r.client ? ` · ${r.client}` : ""}
+                      </span>
                       <span className="num">{fmt$(Math.round(r.amt))}</span>
                     </div>
                   ))}
@@ -243,8 +285,8 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
           <section className="card stack" style={{ gap: 8 }}>
             <div className="cardh">
               <h2>{tr("Active client work ({{n}})", { n: contracts.length })}</h2>
-              <button type="button" className="btn sm ghost" onClick={() => go("work")}>
-                {tr("Open Client work")} ›
+              <button type="button" className="btn sm ghost" onClick={() => setTab("contracts")}>
+                {tr("View contracts")} ›
               </button>
             </div>
             {contracts.length ? (
@@ -274,6 +316,226 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
               </div>
             ) : (
               <p className="small mute">{tr("No active contracts for this subsidiary. Take work in Client work.")}</p>
+            )}
+          </section>
+        </div>
+      )}
+      {tab === "growth" && (
+        <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+          <div className="ktiles hqkpis">
+            <div className="ktile">
+              <span>{tr("Revenue (12m)")}</span>
+              <b>{fmt$(Math.round(st.revenue))}</b>
+              <small className={st.growth >= 0 ? "good" : "bad"}>
+                {tr("vs prior 12m: {{v0}}{{v1}}%", { v0: st.growth >= 0 ? "+" : "−", v1: Math.abs(Math.round(st.growth * 100)) })}
+              </small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Profit/mo")}</span>
+              <b className={st.monthlyProfit >= 0 ? "good" : "bad"}>{fmt$(Math.round(st.monthlyProfit))}</b>
+              <small>{st.revenue > 0 ? tr("margin {{v0}}%", { v0: Math.round(st.margin * 100) }) : tr("no revenue yet")}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Avg revenue / client")}</span>
+              <b>{fmt$(customers.rows.length ? Math.round(st.revenue / customers.rows.length) : 0)}</b>
+              <small>{tr("{{n}} client{{v1}}", { n: customers.rows.length, v1: customers.rows.length === 1 ? "" : "s" })}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Revenue / head")}</span>
+              <b>{fmt$(st.heads ? Math.round(st.revenue / st.heads) : 0)}</b>
+              <small>{tr("{{n}} people", { n: st.heads })}</small>
+            </div>
+            <div className="ktile">
+              <span>{tr("Unassigned old receipts")}</span>
+              <b>{fmt$(Math.round(customers.unassignedHistorical))}</b>
+              <small>{tr("before client tracking")}</small>
+            </div>
+          </div>
+          <div className="grid g2" style={{ alignItems: "start" }}>
+            <section className="card stack" style={{ gap: 8 }}>
+              <div className="cardh">
+                <h2>{tr("Monthly client receipts")}</h2>
+                <span className="tiny mute">{tr("cash received, last 12 months")}</span>
+              </div>
+              <Chart
+                label={tr("Monthly client receipts, last 12 months")}
+                series={[{ name: "Client receipts", v: hist.map((h) => h.revenue), c: "var(--acc)", area: true }]}
+                fmt={(v) => fmt$(Math.round(v))}
+                labels={[monthLabel(hist[0]), monthLabel(hist[hist.length - 1])]}
+                xl={(i) => monthLabel(hist[i])}
+              />
+            </section>
+            <section className="card stack" style={{ gap: 8 }}>
+              <div className="cardh">
+                <h2>{tr("Monthly profit")}</h2>
+                <span className="tiny mute">{tr("receipts − team cost snapshot")}</span>
+              </div>
+              <Chart
+                label={tr("Monthly profit, last 12 months")}
+                series={[
+                  { name: "Client receipts", v: hist.map((h) => h.revenue), c: "var(--acc)" },
+                  { name: "Team cost", v: hist.map((h) => h.cost), c: "var(--warn)", dash: true },
+                ]}
+                fmt={(v) => fmt$(Math.round(v))}
+                labels={[monthLabel(hist[0]), monthLabel(hist[hist.length - 1])]}
+                xl={(i) => monthLabel(hist[i])}
+              />
+            </section>
+          </div>
+          <div className="grid g2" style={{ alignItems: "start" }}>
+            <section className="card stack" style={{ gap: 8 }}>
+              <div className="cardh">
+                <h2>{tr("Paying customers")}</h2>
+                <span className="tiny mute">{tr("distinct clients with a receipt that month")}</span>
+              </div>
+              {hist.some((h) => h.clients > 0) ? (
+                <Chart
+                  label={tr("Paying customers by month")}
+                  series={[
+                    { name: "Paying customers", v: hist.map((h) => h.clients), c: "var(--good)", area: true },
+                    { name: "Headcount", v: hist.map((h) => h.heads), c: "var(--acc)", dash: true },
+                  ]}
+                  fmt={(v) => String(Math.round(v))}
+                  labels={[monthLabel(hist[0]), monthLabel(hist[hist.length - 1])]}
+                  xl={(i) => monthLabel(hist[i])}
+                />
+              ) : (
+                <p className="small mute">
+                  {tr("Customer history starts from new payments: older receipts were recorded without a client name.")}
+                </p>
+              )}
+            </section>
+            <section className="card stack" style={{ gap: 8 }}>
+              <div className="cardh">
+                <h2>{tr("Monthly ledger")}</h2>
+                <span className="tiny mute">{tr("receipts, cost, profit")}</span>
+              </div>
+              <div className="scroll" style={{ overflowX: "auto" }}>
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>{tr("Month")}</th>
+                      <th className="r">{tr("Receipts")}</th>
+                      <th className="r">{tr("Cost")}</th>
+                      <th className="r">{tr("Profit")}</th>
+                      <th className="r">{tr("Customers")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...hist].reverse().map((h) => (
+                      <tr key={h.key}>
+                        <td>{monthLabel(h)}</td>
+                        <td className="r num">{fmt$(Math.round(h.revenue))}</td>
+                        <td className="r num">{fmt$(Math.round(h.cost))}</td>
+                        <td className={"r num " + (h.profit >= 0 ? "good" : "bad")}>{fmt$(Math.round(h.profit))}</td>
+                        <td className="r num">{h.clients}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+        </div>
+      )}
+      {tab === "customers" && (
+        <div className="stack" style={{ gap: 12, marginTop: 12 }}>
+          {topShare > 0.4 && customers.rows.length > 1 && (
+            <div className="callout warn small">
+              {tr("Concentration risk: {{name}} is {{p}}% of receipts. Win a second large client before renewing.", {
+                name: customers.rows[0].name,
+                p: Math.round(topShare * 100),
+              })}
+            </div>
+          )}
+          <section className="card stack" style={{ gap: 8 }}>
+            <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+              <div>
+                <h2 style={{ margin: 0 }}>{tr("Customer detail")}</h2>
+                <span className="small mute">
+                  {tr("Revenue, open work, payment history and relationship for each client of {{name}}.", { name: tx(sub.name) })}
+                </span>
+              </div>
+              <span className="small mute">
+                {tr("{{n}} clients · {{v}} receipts last 12m", { n: customers.rows.length, v: fmt$(Math.round(customers.total)) })}
+              </span>
+            </div>
+            {customers.rows.length ? (
+              <div className="scroll" style={{ overflowX: "auto" }}>
+                <table className="table" data-customer-detail>
+                  <thead>
+                    <tr>
+                      <th>{tr("Client")}</th>
+                      <th className="r">{tr("Revenue (12m)")}</th>
+                      <th>{tr("Share")}</th>
+                      <th>{tr("Open work")}</th>
+                      <th className="r">{tr("Owed")}</th>
+                      <th>{tr("Relationship")}</th>
+                      <th className="r">{tr("Last paid")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {customers.rows.map((c) => (
+                      <tr key={c.name} data-customer={c.name}>
+                        <td>
+                          <b>
+                            {c.cc && <Flag cc={c.cc} />} {c.name}
+                          </b>
+                          <div className="tiny mute">
+                            {c.city ? `${tx(cityById(c.city)?.l ?? c.city)} · ` : ""}
+                            {c.payments} payment{c.payments === 1 ? "" : "s"} · all-time {fmt$(Math.round(c.historical))}
+                          </div>
+                        </td>
+                        <td className="r num">{fmt$(Math.round(c.revenue))}</td>
+                        <td style={{ minWidth: 110 }}>
+                          <Bar v={Math.round(c.share * 100)} />
+                          <span className="tiny mute">{Math.round(c.share * 100)}%</span>
+                        </td>
+                        <td className="small">
+                          {c.contracts > 0 ? (
+                            <>
+                              <b>{c.contracts}</b> active · pipeline <b>{fmt$(Math.round(c.pipeline))}</b>
+                              <div className="tiny mute">{c.contractTitles.join(" · ")}</div>
+                            </>
+                          ) : (
+                            <span className="mute">{tr("No active contracts")}</span>
+                          )}
+                        </td>
+                        <td className={"r num " + (c.overdue > 0 ? "bad" : "")}>
+                          {c.owed > 0 ? fmt$(Math.round(c.owed)) : "—"}
+                          {c.overdue > 0 && <div className="tiny">{tr("{{n}} overdue", { n: c.overdue })}</div>}
+                        </td>
+                        <td className="small">
+                          {c.satisfaction != null ? (
+                            <>
+                              {tr("Satisfaction {{v0}}%", { v0: c.satisfaction })}
+                              <div className="tiny mute">
+                                {tr("{{n}} job{{v1}}{{v2}}", {
+                                  n: c.gigs,
+                                  v1: c.gigs === 1 ? "" : "s",
+                                  v2: c.latePay ? tr(" · {{n}} late payment{{v1}}", { n: c.latePay, v1: c.latePay === 1 ? "" : "s" }) : "",
+                                })}
+                              </div>
+                            </>
+                          ) : (
+                            <span className="mute">{tr("New client")}</span>
+                          )}
+                        </td>
+                        <td className="r num">{c.lastPaid != null ? shortDate(s, c.lastPaid) : "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="small mute">{tr("No customers yet. Turn on automatic client work or take an offer in Contracts.")}</p>
+            )}
+            {customers.unassigned > 0 && (
+              <p className="tiny mute">
+                {tr("Plus {{v0}} of receipts in the last 12m from before client-level tracking (no client name).", {
+                  v0: fmt$(Math.round(customers.unassigned)),
+                })}
+              </p>
             )}
           </section>
         </div>
@@ -423,7 +685,7 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
           </section>
         </div>
       )}
-      {tab === "clients" && (
+      {tab === "contracts" && (
         <div className="stack" style={{ gap: 12, marginTop: 12 }}>
           <section className="card stack" style={{ gap: 8 }}>
             <div className="cardh">
