@@ -1,8 +1,9 @@
 // [#335] Company advisor: a deterministic strategy review generated from the live GameState.
-import { advisorReport, type AdvisorFinding, type AdvisorSeverity } from "../engine/advisor";
+import { advisorReport, type AdvisorAction, type AdvisorFinding, type AdvisorSeverity } from "../engine/advisor";
 import { fmt$, fmtN, shortDate } from "../engine";
 import { tr, tx } from "../i18n";
 import { Pill, openDeep, type Props } from "./kit";
+import { dispatch } from "./store";
 import { CATS, MODELS } from "../engine/data/categories";
 import { INDUSTRY } from "../engine/data/industries";
 
@@ -12,6 +13,10 @@ const GO_LABEL: Record<string, string> = {
   finance: "Finance",
   team: "Team",
   work: "Client work",
+  "team:hiring": "Hiring",
+  "team:care": "People care",
+  "team:teams": "Teams",
+  "work:delivery": "Client work",
   "company:subs": "Subsidiaries",
   "company:lead": "Leadership",
 };
@@ -23,11 +28,50 @@ const SEV_LABEL: Record<AdvisorSeverity, string> = {
 };
 const pct = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n * 100))}%`;
 
-function goPlace(spec?: string) {
+function goPlace(spec?: string, product?: string) {
   if (!spec) return;
   const [screen, tab] = spec.split(":");
-  if (tab) openDeep(screen, { [screen]: tab });
+  if (product) openDeep(screen, tab ? { [screen]: tab } : {}, product);
+  else if (tab) openDeep(screen, { [screen]: tab });
   else openDeep(screen);
+}
+
+function ActionCard({ a }: { a: AdvisorAction }) {
+  return (
+    <article className={"card stack advisor-action advisor-h-" + a.horizon} style={{ gap: 5 }} data-advisor-action={a.id}>
+      <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
+        <Pill k={a.horizon === "now" ? "warn" : a.horizon === "next" ? "info" : ""}>
+          {tr(a.horizon === "now" ? "Now" : a.horizon === "next" ? "Next" : "Later")}
+        </Pill>
+        {a.act && <span className="tiny good">{tr("one-click")}</span>}
+      </div>
+      <b>{a.title}</b>
+      <p className="small" style={{ margin: 0 }}>
+        {a.detail}
+      </p>
+      <span className="tiny mute">
+        {tr("Effect")}: <b>{a.effect}</b>
+      </span>
+      <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
+        {a.act && (
+          <button
+            type="button"
+            className="btn sm primary"
+            onClick={() => {
+              dispatch(a.act!);
+            }}
+          >
+            {tr("Do it")}
+          </button>
+        )}
+        {a.go && (
+          <button type="button" className="btn sm" onClick={() => goPlace(a.go, a.product)}>
+            {tr("Open")} ›
+          </button>
+        )}
+      </div>
+    </article>
+  );
 }
 
 function FindingCard({ f }: { f: AdvisorFinding }) {
@@ -79,11 +123,40 @@ export function Advisor({ s, go }: Props) {
           </button>
         </div>
       </div>
+      <div className="callout small" style={{ marginTop: 0 }}>
+        <b>
+          {report.chair.held
+            ? tr("Chaired by CPO {{name}}", { name: report.chair.name === "You" ? tr("You") : report.chair.name })
+            : tr("Chaired by you — the CPO seat is empty")}
+        </b>
+        <span className="mute">
+          {" · "}
+          {tr(
+            "The CPO owns this portfolio review when appointed; the advisor never changes the game by itself unless you click a one-click action.",
+          )}
+        </span>
+      </div>
       <p className="small mute">
         {tr(
           "This review is calculated from your live save with the same formulas as the simulation: no external AI, no network. It checks product ceilings, one-off revenue, staffing, pricing, clients, hiring, retention and subsidiaries.",
         )}
       </p>
+      <section className="stack" style={{ gap: 8, marginBottom: 14 }} aria-label={tr("Action plan")}>
+        <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+          <h2 style={{ margin: 0 }}>{tr("Action plan")}</h2>
+          <span className="small mute">
+            {tr("{{n}} prioritized actions · {{now}} do now", {
+              n: report.actions.length,
+              now: report.actions.filter((x) => x.horizon === "now").length,
+            })}
+          </span>
+        </div>
+        <div className="advisor-actions">
+          {report.actions.map((a) => (
+            <ActionCard key={a.id} a={a} />
+          ))}
+        </div>
+      </section>
       <div className="ktiles hqkpis" style={{ marginBottom: 12 }}>
         <div className="ktile">
           <span>{tr("Cash")}</span>

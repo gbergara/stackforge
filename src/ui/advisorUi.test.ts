@@ -33,5 +33,6 @@ describe("[#335] advisor screen", () => {
     expect(html).toContain("Industry lock");
     expect(html).toContain("LockedApp");
     expect(html).toContain("Category headroom");
+    expect(html).toContain("Action plan");
   });
 });

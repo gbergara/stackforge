@@ -1,6 +1,7 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
 import { describe, expect, it } from "vitest";
 import { advisorReport } from "./advisor";
+import { act } from "./actions";
 import { newGame } from "./index";
 import { registerNow } from "./incorporation";
 import { createProduct } from "./products";
@@ -91,6 +92,45 @@ describe("[#335] company advisor", () => {
       duties: ["build"],
       alloc: [{ target: { kind: "product", id: p.id }, share: 1 }],
     } as never);
+    s.jobs.push(
+      {
+        id: "js1",
+        role: "support",
+        lvl: 1,
+        sal: 900,
+        remote: "hybrid",
+        lang: "",
+        chan: "board",
+        team: "tsupport",
+        posted: s.day - 200,
+        apps: [],
+      } as never,
+      {
+        id: "js2",
+        role: "support",
+        lvl: 1,
+        sal: 900,
+        remote: "hybrid",
+        lang: "",
+        chan: "board",
+        team: "tsupport",
+        posted: s.day - 20,
+        apps: [],
+      } as never,
+      {
+        id: "js3",
+        role: "backend",
+        lvl: 1,
+        sal: 1200,
+        remote: "hybrid",
+        lang: "",
+        chan: "board",
+        team: "tsupport",
+        posted: s.day - 20,
+        apps: [],
+      } as never,
+    );
+    Object.assign(s.delegate, { vacation: true, promotions: true, headcount: true, budget: true });
     s.monthly = [
       month("May 2012", 4_000_000),
       month("Jun 2012", 4_000_000),
@@ -117,8 +157,19 @@ describe("[#335] company advisor", () => {
     expect(ids).toContain("no-new-product");
     expect(r.metrics.oneOffTTM).toBe(10_000_000);
     expect(r.products[0]).toMatchObject({ name: "LockedApp", atCeiling: true, industry: "realestate", marketing: 0 });
+    expect(r.chair).toMatchObject({ seat: "Founder", held: false });
+    expect(ids).toContain("no-cpo");
+    expect(ids).toContain("management-delegation");
     const again = advisorReport(s);
     expect(again.findings.map((f) => [f.id, f.title])).toEqual(r.findings.map((f) => [f.id, f.title]));
+    const switchAction = r.actions.find((a) => a.id === `industry-${p.id}`);
+    expect(switchAction).toMatchObject({ horizon: "now", act: { t: "industry", industry: "" } });
+    expect(act(s, switchAction!.act!)).toBe("");
+    expect(s.products.find((x) => x.id === p.id)!.industry).toBeUndefined();
+    const closePosts = r.actions.find((a) => a.id === "close-support-posts");
+    expect(closePosts?.act).toMatchObject({ t: "closeJobs" });
+    expect(act(s, closePosts!.act!)).toContain("Closed 2");
+    expect(s.jobs.map((j) => j.id)).toEqual(["js3"]);
   });
 
   it("gives a clean bill when products have headroom, marketing and manageable support", () => {

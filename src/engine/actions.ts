@@ -170,6 +170,7 @@ export type Action =
   | { t: "execReplan" }
   | { t: "closeDupJobs" }
   | { t: "closeStaleJobs" }
+  | { t: "closeJobs"; ids: string[] }
   | { t: "splitTeam"; id: string }
   | { t: "newOrg"; duty: Duty }
   | { t: "orgTeam"; org: string; team: string; on: boolean }
@@ -544,6 +545,12 @@ function run(s: GameState, a: Action): string {
       return closeDuplicateJobs(s);
     case "closeStaleJobs":
       return closeStaleJobs(s);
+    case "closeJobs": {
+      const ids = new Set(a.ids);
+      const n = s.jobs.filter((j) => ids.has(j.id)).length;
+      s.jobs = s.jobs.filter((j) => !ids.has(j.id));
+      return n ? tr("Closed {{n}} open post{{v1}}.", { n, v1: n === 1 ? "" : "s" }) : "";
+    }
     case "newOrg":
       return newOrg(s, a.duty);
     case "orgTeam":

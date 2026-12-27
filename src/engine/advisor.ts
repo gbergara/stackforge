@@ -13,6 +13,9 @@ import { operatingRevenue, ranking, stageMetrics, stageOf, myRevenue, STAGES } f
 import { peopleCare } from "./hr";
 import { TICKETS_PER_DAY } from "./work";
 import { subsidiaryAdvice, suggestedTrim } from "./subsidiaryReview";
+import { seatHolder, staleJobs } from "./exec";
+import { sqrtStaffing } from "./leadership";
+import type { Action } from "./actions";
 
 export type AdvisorSeverity = "critical" | "warn" | "info" | "good";
 export interface AdvisorEvidence {
@@ -91,18 +94,56 @@ export interface AdvisorMetrics {
   clientRevenue: number;
   clientCost: number;
   highRisk: number;
+  delegated: string[];
+  supportSlots: number;
+  supportRoleShare: number;
+  supportStaffingNeed: number;
+  stalePosts: number;
+}
+export type AdvisorHorizon = "now" | "next" | "later";
+export interface AdvisorAction {
+  id: string;
+  horizon: AdvisorHorizon;
+  title: string;
+  detail: string;
+  effect: string;
+  /** screen to open: "screen" or "screen:tab" */
+  go?: string;
+  /** product selected on the Products screen */
+  product?: string;
+  /** a safe, reversible action the player can execute directly from the advisor */
+  act?: Action;
+}
+export interface AdvisorChair {
+  seat: "CPO" | "Founder";
+  name: string;
+  held: boolean;
 }
 export interface AdvisorReport {
   day: number;
   year: number;
+  chair: AdvisorChair;
   metrics: AdvisorMetrics;
   products: AdvisorProduct[];
   categories: AdvisorCategory[];
   findings: AdvisorFinding[];
+  actions: AdvisorAction[];
 }
 
 const assetSales = (m: GameState["monthly"][number]) =>
   Object.entries(m.books?.rev ?? {}).reduce((a, [k, v]) => a + (k.startsWith("Asset sales|") ? v : 0), 0);
+const DELEG_LABEL: Record<string, string> = {
+  vacation: "Vacations",
+  promotions: "Promotions",
+  headcount: "Headcount",
+  budget: "Budget",
+  retention: "Retention",
+  probation: "Probation",
+  rebalance: "Team rebalancing",
+  hiring: "Hiring",
+  employment: "Employment",
+  payreview: "Pay review",
+};
 
 function productRow(s: GameState, p: Product): AdvisorProduct {
   const pm = productMarket(s, p),
@@ -203,6 +244,19 @@ export function advisorReport(s: GameState): AdvisorReport {
       saturation: ceiling > 0 ? users / ceiling : 0,
     };
   });
+  const supportStaffingNeed = live.reduce((a, p) => a + (ticketRate(p) > 0.8 ? sqrtStaffing((ticketRate(p) * 7) / 5, 40 * 0.55) : 0), 0),
+    delegated = Object.entries(s.delegate ?? {})
+      .filter(([, v]) => v)
+      .map(([k]) => k),
+    supportSlots = s.jobs.filter((j) => j.role === "support").reduce((a, j) => a + (j.count ?? 1), 0),
+    supportRoles = s.people.filter((p) => !p.founder && p.role === "support").length,
+    supportRoleShare = supportRoles / Math.max(1, s.people.length - 1),
+    staleList = staleJobs(s);
+  const cpo = seatHolder(s, "product"),
+    founder = s.people.find((p) => p.founder),
+    chair: AdvisorChair = cpo.who
+      ? { seat: "CPO", name: cpo.who.name, held: true }
+      : { seat: "Founder", name: founder?.name ?? "You", held: false };
   const metrics: AdvisorMetrics = {
     year: dateOf(s).getFullYear(),
     day: s.day,
@@ -231,6 +285,11 @@ export function advisorReport(s: GameState): AdvisorReport {
     clientRevenue,
     clientCost,
     highRisk,
+    delegated,
+    supportSlots,
+    supportRoleShare,
+    supportStaffingNeed,
+    stalePosts: staleList.length,
   };
   const findings: AdvisorFinding[] = [];
   const add = (f: AdvisorFinding) => findings.push(f);
@@ -567,7 +626,301 @@ export function advisorReport(s: GameState): AdvisorReport {
       go: "products",
     });
   }
+  // 17. Delegated management rules: explain who caused the misallocation.
+  if (delegated.length >= 4 && (supportRatio > 1.5 || buildPeople >= 20)) {
+    add({
+      id: "management-delegation",
+      severity: "warn",
+      title: tr("{{n}} people decisions run on delegated automatic rules", { n: delegated.length }),
+      detail: tr(
+        "Delegated: {{list}}. The automatic rules explain the misallocation: the headcount goal falls back to the current role mix (support is {{support}}% of staff); team leads request support with square-root staffing at 22 effective tickets/day, asking for about {{need}} people while live capacity is {{ratio}}× ticket demand; builders get requests whenever features wait, with no market-ceiling check. There are {{slots}} open support slots ({{stale}} stale posts).",
+        {
+          list: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", "),
+          support: Math.round(supportRoleShare * 100),
+          need: Math.ceil(supportStaffingNeed),
+          ratio: supportRatio.toFixed(1),
+          slots: supportSlots,
+          stale: staleList.length,
+        },
+      ),
+      evidence: [
+        { label: tr("Delegated controls"), value: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", ") },
+        { label: tr("Open support slots"), value: String(supportSlots) },
+        { label: tr("Square-root staffing asks for"), value: tr("{{n}} people", { n: Math.ceil(supportStaffingNeed) }) },
+        { label: tr("Stale job posts"), value: String(staleList.length) },
+      ],
+      go: "team:teams",
+    });
+  }
+  if (s.people.filter((p) => !p.founder).length >= 25 && !chair.held) {
+    add({
+      id: "no-cpo",
+      severity: "info",
+      title: tr("No CPO owns the product portfolio"),
+      detail: tr(
+        "The CPO seat is empty, so portfolio ceilings, build allocation and the new-product pipeline have no executive owner. Hire or appoint a CPO in Company → Leadership; the CPO can chair this advisor review and turn product bottlenecks into goals.",
+      ),
+      evidence: [
+        { label: tr("Product seat"), value: tr("Empty") },
+        { label: tr("Advisor chair"), value: tr("Founder (acting)") },
+      ],
+      go: "company:lead",
+    });
+  }
+  // 18. Action plan: concrete, prioritized steps with safe one-click actions where available.
+  const actions: AdvisorAction[] = [];
+  const addAction = (a: AdvisorAction) => {
+    if (!actions.some((x) => x.id === a.id)) actions.push(a);
+  };
+  if (oneOffTTM > Math.max(500_000, reportedTTM * 0.05))
+    addAction({
+      id: "track-operating-revenue",
+      horizon: "now",
+      title: tr("Manage to operating revenue, not reported TTM"),
+      detail: tr(
+        "Reported TTM includes {{one}} of one-off asset sales; operating TTM is {{op}}. Judge plans, investment and rank against operating revenue.",
+        { one: fmt$(oneOffTTM), op: fmt$(operatingTTM) },
+      ),
+      effect: tr("Avoids decisions based on revenue that will disappear"),
+      go: "finance",
+    });
+  if (staleList.length > 0)
+    addAction({
+      id: "close-stale-jobs",
+      horizon: "now",
+      title: tr("Close {{n}} stale job posts", { n: staleList.length }),
+      detail: tr(
+        "These posts predate this quarter's plan or are no longer needed. Closing them removes outdated roles from the hiring pipeline without firing anyone.",
+      ),
+      effect: tr("Removes stale roles from the hiring pipeline"),
+      go: "team:hiring",
+      act: { t: "closeStaleJobs" },
+    });
+  const supportPosts = s.jobs.filter((j) => j.role === "support"),
+    supportPostSlots = supportPosts.reduce((a, j) => a + (j.count ?? 1), 0);
+  if (supportRatio > 1.5 && supportPosts.length)
+    addAction({
+      id: "close-support-posts",
+      horizon: "now",
+      title: tr("Cancel {{n}} open support posts ({{slots}} slots)", { n: supportPosts.length, slots: supportPostSlots }),
+      detail: tr(
+        "Support already has {{ratio}}× the ticket capacity it needs; filling these posts would lock in the overhang. Close them, then reallocate existing support people before posting selectively.",
+        { ratio: supportRatio.toFixed(1) },
+      ),
+      effect: tr("Stops the support overhang from being hired"),
+      go: "team:hiring",
+      act: { t: "closeJobs", ids: supportPosts.map((j) => j.id) },
+    });
+  for (const p of products.filter((x) => x.industry && x.mrr > 0)) {
+    const raw = s.products.find((x) => x.id === p.id)!,
+      ind = INDUSTRY[p.industry!],
+      value = p.model === "ads" ? 1 : (ind?.value ?? 1),
+      newRef = p.model === "ads" ? refPrice(raw) : refPrice(raw) / Math.max(0.01, value),
+      oldRef = refPrice(raw),
+      share = ind?.share ?? 0.01;
+    if (newRef >= oldRef * 0.95)
+      addAction({
+        id: `industry-${p.id}`,
+        horizon: "now",
+        title: tr("Switch {{name}} to Every industry", { name: p.name }),
+        detail: tr(
+          "It is limited to {{ind}} ({{share}}% of buyers, {{value}}× spending). The broad market's expected price is {{price}}; recheck the price after switching.",
+          {
+            ind: tr(ind?.l ?? p.industry ?? ""),
+            share: (share * 100).toFixed(1),
+            value: value.toFixed(2),
+            price: fmt$(newRef),
+          },
+        ),
+        effect: tr("Opens the full category (~{{x}}× addressable spending)", { x: (1 / Math.max(0.001, share * value)).toFixed(0) }),
+        go: "products",
+        product: p.id,
+        act: { t: "industry", id: p.id, industry: "" },
+      });
+    else
+      addAction({
+        id: `keep-niche-${p.id}`,
+        horizon: "next",
+        title: tr("Keep {{name}} as a high-value niche for now", { name: p.name }),
+        detail: tr(
+          "{{ind}} pays {{value}}× the reference price; switching lowers the expected price to {{price}} and can cut revenue while enterprise deals dominate. Plan a broad-market successor instead.",
+          { ind: tr(ind?.l ?? p.industry ?? ""), value: value.toFixed(2), price: fmt$(newRef) },
+        ),
+        effect: tr("Protects current high-price enterprise revenue"),
+        go: "products",
+        product: p.id,
+      });
+  }
+  if (noMkt.length)
+    addAction({
+      id: "assign-marketing",
+      horizon: "now",
+      title: tr("Assign marketing to {{n}} products", { n: noMkt.length }),
+      detail: tr(
+        "{{names}} have zero current marketing and carry {{mrr}}/month. Move growth time or a growth team there before hiring more people.",
+        { names: noMkt.map((p) => p.name).join(", "), mrr: fmt$(noMktMrr) },
+      ),
+      effect: tr("Unblocks new-user acquisition on {{p}}% of MRR", { p: Math.round((noMktMrr / totalMrr) * 100) }),
+      go: "team:teams",
+    });
+  if (supportRatio > 1.5 && supportDemand > 0) {
+    const excess = Math.max(1, Math.round(supportPeople * (1 - 1 / supportRatio)));
+    addAction({
+      id: "rebalance-support",
+      horizon: "now",
+      title: tr("Move up to {{n}} support people to growth or new products", { n: excess }),
+      detail: tr(
+        "Effective support answers {{cap}} tickets/day against {{demand}} coming in ({{ratio}}× demand). Keep cover for waits over 2 days, then move excess people to sales/marketing or new-product squads.",
+        { cap: supportCapacity.toFixed(0), demand: supportDemand.toFixed(0), ratio: supportRatio.toFixed(1) },
+      ),
+      effect: tr("Adds growth or product capacity with no hiring cost"),
+      go: "team:teams",
+    });
+  }
+  if (buildPeople >= 20 && atCeiling.length >= 3)
+    addAction({
+      id: "pause-feature-work",
+      horizon: "now",
+      title: tr("Pause feature work on products at their ceiling"),
+      detail: tr(
+        "{{n}} products are above their share-based ceiling ({{mrr}}/month, {{p}}% of MRR); average rating is already {{rating}}. Move builders to new products, sales or a broader market play.",
+        {
+          n: atCeiling.length,
+          mrr: fmt$(ceilingMrr),
+          p: Math.round(ceilingShare * 100),
+          rating: avgRating.toFixed(2),
+        },
+      ),
+      effect: tr("Frees builder time from products that cannot acquire users"),
+      go: "team:teams",
+    });
+  if (clientPeople >= 3 && clientCost > 0 && clientRevenue < clientCost * 1.15 && clientRevenue < operatingTTM * 0.1)
+    addAction({
+      id: "fix-client-work",
+      horizon: "now",
+      title: tr("Spin out or redeploy the client-work team"),
+      detail: tr(
+        "{{n}} people generate {{rev}}/year against {{cost}} of direct salary and employer cost. Open the Outsourcing workspace to spin the team into its own subsidiary, or move people to product growth.",
+        { n: clientPeople, rev: fmt$(clientRevenue), cost: fmt$(clientCost) },
+      ),
+      effect: tr("Stops a loss-making distraction or gives it a standalone P&L"),
+      go: "work:delivery",
+    });
+  for (const x of s.subs ?? []) {
+    if (x.kind === "outsourcing") continue;
+    const adv = subsidiaryAdvice(s, x),
+      trim = suggestedTrim(s, x);
+    if ((x.margin < -0.02 || x.g < -0.05) && (adv.action === "sell" || adv.action === "trim"))
+      addAction({
+        id: `subsidiary-${x.id}`,
+        horizon: "now",
+        title: tr("Decide {{name}}: sell or trim", { name: x.name }),
+        detail: tr(
+          "Sell for about {{sell}}, or trim {{trim}} people ({{cost}} severance) to restore margin. The portfolio review suggests {{action}}.",
+          {
+            sell: fmt$(adv.sellPrice),
+            trim: trim.n,
+            cost: fmt$(trim.cost),
+            action: adv.action === "sell" ? tr("sell") : tr("trim staff"),
+          },
+        ),
+        effect: tr("Stops value erosion and refocuses management"),
+        go: "company:subs",
+      });
+  }
+  for (const p of badAds) {
+    const rp = s.products.find((x) => x.id === p.id)!;
+    addAction({
+      id: `ad-rate-${p.id}`,
+      horizon: "now",
+      title: tr("Set {{name}} ad rate to €{{price}}", { name: p.name, price: bestAdRate(rp).toFixed(2) }),
+      detail: tr("Current €{{v0}}/user vs the long-run optimum €{{v1}}/user. This is the one-click Set on the product page.", {
+        v0: rp.price.toFixed(2),
+        v1: bestAdRate(rp).toFixed(2),
+      }),
+      effect: tr("More ad revenue over each user's lifetime"),
+      go: "products",
+      product: p.id,
+      act: { t: "price", id: p.id, price: bestAdRate(rp) },
+    });
+  }
+  if (products.length >= 6 && dev === 0) {
+    const openCats = categoryRows
+      .filter((c) => c.headroom > 0)
+      .sort((a, b) => b.headroom - a.headroom)
+      .slice(0, 4)
+      .map((c) => tr(c.label));
+    addAction({
+      id: "fund-new-products",
+      horizon: "next",
+      title: tr("Start 2–3 new products in categories with headroom"),
+      detail: tr(
+        "No product is in development and {{n}} are at their ceiling. Headroom remains in {{cats}}. Fund a small discovery/builder squad and launch before the cash cows decline further.",
+        { n: atCeiling.length, cats: openCats.join(", ") },
+      ),
+      effect: tr("Creates new S-curves outside saturated products"),
+      go: "products",
+    });
+  }
+  if (growthPeople < Math.max(10, supportPeople * 0.6))
+    addAction({
+      id: "rebuild-growth",
+      horizon: "next",
+      title: tr("Rebuild sales and marketing capacity"),
+      detail: tr(
+        "Growth has {{g}} people vs {{s}} in support; {{p}}% of MRR is enterprise deals that decay and need selling. Add sales/marketers from the rebalanced pool and give big growth teams managers.",
+        { g: growthPeople, s: supportPeople, p: Math.round((bonusMrr / Math.max(1, mrrNow)) * 100) },
+      ),
+      effect: tr("Raises new-user acquisition and enterprise renewals"),
+      go: "team:hiring",
+    });
+  if (s.jobs.length || s.inbound.length)
+    addAction({
+      id: "refresh-hiring",
+      horizon: "next",
+      title: tr("Refresh roles and unblock held hires"),
+      detail: tr(
+        "There are {{jobs}} open posts and {{inbound}} inbound candidates. Post for sales, marketing and new-product roles; check held hires for manager, free desk or salary budget.",
+        { jobs: s.jobs.length, inbound: s.inbound.length },
+      ),
+      effect: tr("Turns the headcount budget into the roles growth needs"),
+      go: "team:hiring",
+    });
+  if (highRisk >= 5)
+    addAction({
+      id: "fix-retention",
+      horizon: "next",
+      title: tr("Fix the top {{n}} retention risks", { n: highRisk }),
+      detail: tr("Review promotions, pay and acquired-company friction in Team → People care before key people leave."),
+      effect: tr("Protects team knowledge and avoids replacement costs"),
+      go: "team:care",
+    });
+  if (hist.length >= 2 && hist.reduce((a, h) => a + h.avg, 0) / hist.length < 0.55)
+    addAction({
+      id: "reset-plan",
+      horizon: "next",
+      title: tr("Reset the quarterly plan around the binding constraints"),
+      detail: tr(
+        "Recent plan scores are low. Pick 2–3 goals tied to portfolio ceilings, growth coverage and new products instead of long-shot targets.",
+      ),
+      effect: tr("Makes executive effort visible and measurable"),
+      go: "company:lead",
+    });
+  if (s.cash > 5_000_000 && monthsCash > 12)
+    addAction({
+      id: "deploy-cash",
+      horizon: "later",
+      title: tr("Put idle cash to work"),
+      detail: tr(
+        "Cash is {{cash}} (about {{m}} months of burn). Fund new product squads, sales expansion or acquisitions while keeping a reserve; IPO needs a corporation form, ~€50M ARR recurring and profitable quarters.",
+        { cash: fmt$(s.cash), m: Math.round(monthsCash) },
+      ),
+      effect: tr("Uses the balance sheet as growth fuel instead of leaving it idle"),
+      go: "finance",
+    });
+  const hOrder: Record<AdvisorHorizon, number> = { now: 0, next: 1, later: 2 };
+  actions.sort((a, b) => hOrder[a.horizon] - hOrder[b.horizon]);
   const order: Record<AdvisorSeverity, number> = { critical: 0, warn: 1, info: 2, good: 3 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
-  return { day: s.day, year: dateOf(s).getFullYear(), metrics, products, categories: categoryRows, findings };
+  return { day: s.day, year: dateOf(s).getFullYear(), chair, metrics, products, categories: categoryRows, findings, actions };
 }
