@@ -243,6 +243,27 @@ describe("[#321] columnar workforce", () => {
     expect(w.reconcile()).toEqual({ ok: true, errors: [] });
   });
 
+  it("supports byte, float32 and exact float64 skill encodings with honest memory accounting", () => {
+    const vals = [42.123456789, 0, 100, 99.999, 50.0004, 12.5, 73.3333333, 0.125, 88.8888, 1.0001, 64.647, 33.3333, 7.77777];
+    const byte = new Workforce(2),
+      f32 = new Workforce(2, { skillEncoding: "float32" }),
+      f64 = new Workforce(2, { skillEncoding: "float64" });
+    expect([byte.skillEncoding, f32.skillEncoding, f64.skillEncoding]).toEqual(["byte", "float32", "float64"]);
+    for (const w of [byte, f32, f64]) w.add({ role: 1, team: 2, office: 3, salary: 1000, skills: vals });
+    expect(f64.get(0)!.skills).toEqual(vals);
+    expect(byte.get(0)!.skills).toEqual(vals.map((v) => Math.max(0, Math.min(100, Math.round(v)))));
+    const f32Skills = f32.get(0)!.skills;
+    expect(f32Skills.some((v, k) => v !== vals[k])).toBe(true);
+    expect(Math.max(...f32Skills.map((v, k) => Math.abs(v - vals[k])))).toBeLessThan(1e-4);
+    expect([byte.approxBytes(), f32.approxBytes(), f64.approxBytes()]).toEqual([70, 148, 252]); // 2 rows × (base + 13 skill values)
+    const next = vals.map((v, k) => (k === 0 ? 11.111111 : v));
+    expect(f64.setSkills(0, next)).toBe(true);
+    expect(f64.get(0)!.skills).toEqual(next);
+    expect(f32.setSkills(0, next)).toBe(true);
+    expect(f32.get(0)!.skills[0]).toBeCloseTo(11.111111, 5);
+    expect(() => new Workforce(2, { skillEncoding: "nope" as never })).toThrow(/skill encoding/);
+  });
+
   it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
     expect(FEATURES.rustWorkforce).toBe(false);
     const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));

@@ -4,7 +4,15 @@
 // The 13 named skills are stored in the prototype's coarse byte column for now; `skillRoundingMax` reports the loss.
 import type { GameState, Person } from "./types";
 import { teamOf } from "./core";
-import { CodeDictionary, EMPLOYEE_FLAGS, Workforce, WORKFORCE_SKILLS, type EmployeeInput } from "./workforce";
+import {
+  CodeDictionary,
+  EMPLOYEE_FLAGS,
+  Workforce,
+  WORKFORCE_CHUNK,
+  WORKFORCE_SKILLS,
+  type EmployeeInput,
+  type SkillEncoding,
+} from "./workforce";
 import { engOf, hasEntity, isContractor, workCountry } from "./ledger";
 import { SKILL_IDS, skillsOf } from "./data/skills";
 
@@ -62,8 +70,8 @@ export function exactSkillsOf(p: Person): number[] {
   return SKILL_IDS.map((k) => sx[k]);
 }
 
-export function workforceFromGame(s: GameState, chunkSize?: number): WorkforceMapping {
-  const workforce = chunkSize === undefined ? new Workforce() : new Workforce(chunkSize),
+export function workforceFromGame(s: GameState, chunkSize?: number, skillEncoding: SkillEncoding = "byte"): WorkforceMapping {
+  const workforce = new Workforce(chunkSize ?? WORKFORCE_CHUNK, { skillEncoding }),
     roles = new CodeDictionary(),
     teams = new CodeDictionary(),
     offices = new CodeDictionary(),

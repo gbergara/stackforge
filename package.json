@@ -15,6 +15,7 @@
     "perf:rows": "vite-node scripts/workforceBench.ts",
     "perf:wheel": "vite-node scripts/timingWheelBench.ts",
     "perf:chunks": "vite-node scripts/chunkSaveBench.ts",
+    "perf:skills": "vite-node scripts/skillEncodingBench.ts",
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
     "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",

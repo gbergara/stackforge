@@ -11,8 +11,7 @@ export interface EmployeeInput {
   salary: number;
   /** employment / presence status code (0–255; active, leave, notice, …) */
   status?: number;
-  /** first 13 skill values (0–100), stored as coarse bytes in the prototype. Fractional-skill fidelity is an open
-   *  decision before this column can replace the engine's authoritative skill values. */
+  /** first 13 skill values (0–100); storage precision follows `WorkforceOptions.skillEncoding` (default coarse bytes) */
   skills?: readonly number[];
   /** stable engine/UI identifier (e.g. Person.id); unique for the life of the store and lookup-indexed */
   externalId?: string;
@@ -69,9 +68,13 @@ export interface WorkforceTotals {
 
 export const WORKFORCE_CHUNK = 4096;
 export const WORKFORCE_SKILLS = 13;
+export type SkillEncoding = "byte" | "float32" | "float64";
+
 export interface WorkforceOptions {
   /** Dimensions with incremental member linked lists. Defaults to role, team and office. */
   indexedDims?: readonly WorkforceDimension[];
+  /** Skill precision: byte = rounded 0–100 (default), float32 = 4-byte approximate, float64 = exact doubles. */
+  skillEncoding?: SkillEncoding;
 }
 
 interface Chunk {
@@ -82,6 +85,8 @@ interface Chunk {
   status: Uint8Array;
   active: Uint8Array;
   skills: Uint8Array;
+  skillsF32?: Float32Array;
+  skillsF64?: Float64Array;
 }
 
 interface IndexChunk {
@@ -139,14 +144,16 @@ export class CodeDictionary {
   }
 }
 
-const emptyChunk = (chunk: number): Chunk => ({
+const emptyChunk = (chunk: number, encoding: SkillEncoding): Chunk => ({
   salary: new Float64Array(chunk),
   role: new Uint32Array(chunk),
   team: new Uint32Array(chunk),
   office: new Uint32Array(chunk),
   status: new Uint8Array(chunk),
   active: new Uint8Array(chunk),
-  skills: new Uint8Array(chunk * WORKFORCE_SKILLS),
+  skills: encoding === "byte" ? new Uint8Array(chunk * WORKFORCE_SKILLS) : new Uint8Array(0),
+  skillsF32: encoding === "float32" ? new Float32Array(chunk * WORKFORCE_SKILLS) : undefined,
+  skillsF64: encoding === "float64" ? new Float64Array(chunk * WORKFORCE_SKILLS) : undefined,
 });
 
 const copyBuckets = (src: Map<number, Bucket>): Map<number, Bucket> => {
@@ -162,6 +169,7 @@ const copyBuckets = (src: Map<number, Bucket>): Map<number, Bucket> => {
  */
 export class Workforce {
   readonly chunkSize: number;
+  readonly skillEncoding: SkillEncoding;
   private readonly chunks: Chunk[] = [];
   private rows = 0;
   private activeCount = 0;
@@ -180,7 +188,11 @@ export class Workforce {
 
   constructor(chunkSize = WORKFORCE_CHUNK, options: WorkforceOptions = {}) {
     if (!Number.isInteger(chunkSize) || chunkSize < 1 || chunkSize > 65535) throw new Error("Invalid workforce chunk size");
+    const encoding = options.skillEncoding ?? "byte";
+    if (encoding !== "byte" && encoding !== "float32" && encoding !== "float64")
+      throw new Error(`Unknown skill encoding: ${String(encoding)}`);
     this.chunkSize = chunkSize;
+    this.skillEncoding = encoding;
     const dims = options.indexedDims ?? (["role", "team", "office"] as const);
     for (const dim of dims) {
       if (dim !== "role" && dim !== "team" && dim !== "office") throw new Error(`Unknown workforce dimension: ${String(dim)}`);
@@ -224,7 +236,7 @@ export class Workforce {
     const id = this.rows++;
     const ci = Math.floor(id / this.chunkSize),
       off = id % this.chunkSize;
-    const c = (this.chunks[ci] ??= emptyChunk(this.chunkSize)),
+    const c = (this.chunks[ci] ??= emptyChunk(this.chunkSize, this.skillEncoding)),
       extra = (this.extras[ci] ??= emptyExtraChunk(this.chunkSize));
     if (input.externalId !== undefined) {
       // code 0 means no external id, so dictionary codes start at 1 in this column
@@ -406,7 +418,8 @@ export class Workforce {
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return undefined;
     const skills: number[] = [];
-    for (let k = 0; k < WORKFORCE_SKILLS; k++) skills.push(c.chunk.skills[c.off * WORKFORCE_SKILLS + k]);
+    const src = this.skillEncoding === "byte" ? c.chunk.skills : this.skillEncoding === "float32" ? c.chunk.skillsF32! : c.chunk.skillsF64!;
+    for (let k = 0; k < WORKFORCE_SKILLS; k++) skills.push(src[c.off * WORKFORCE_SKILLS + k]);
     return {
       id,
       salary: c.chunk.salary[c.off],
@@ -582,7 +595,9 @@ export class Workforce {
         c.office.byteLength +
         c.status.byteLength +
         c.active.byteLength +
-        c.skills.byteLength;
+        c.skills.byteLength +
+        (c.skillsF32?.byteLength ?? 0) +
+        (c.skillsF64?.byteLength ?? 0);
     return bytes;
   }
 
@@ -697,9 +712,17 @@ export class Workforce {
 
   private writeSkills(c: Chunk, off: number, values: readonly number[]): void {
     const base = off * WORKFORCE_SKILLS;
+    if (this.skillEncoding === "byte") {
+      for (let k = 0; k < WORKFORCE_SKILLS; k++) {
+        const v = values[k] ?? 0;
+        c.skills[base + k] = Math.max(0, Math.min(100, Math.round(v)));
+      }
+      return;
+    }
+    const dst = this.skillEncoding === "float32" ? c.skillsF32! : c.skillsF64!;
     for (let k = 0; k < WORKFORCE_SKILLS; k++) {
       const v = values[k] ?? 0;
-      c.skills[base + k] = Math.max(0, Math.min(100, Math.round(v)));
+      dst[base + k] = Number.isFinite(v) ? Math.max(0, Math.min(100, v)) : 0;
     }
   }
 

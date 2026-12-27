@@ -109,6 +109,22 @@ describe("[#321] GameState → Workforce adapter", () => {
     expect(w.getExtended(m.rowById.get(staff[8].id)!)!.status).toBe(EMPLOYEE_STATUS.active);
   });
 
+  it("can preserve exact fractional skills with float64 encoding", () => {
+    const s = fixture(60),
+      exact = workforceFromGame(s, undefined, "float64");
+    expect(exact.workforce.skillEncoding).toBe("float64");
+    expect(exact.skillRoundingMax).toBe(0);
+    expect(exact.skillRoundingRows).toBe(0);
+    for (const p of s.people.slice(0, 20)) {
+      const got = exact.workforce.getExtended(exact.rowById.get(p.id)!)!;
+      expect(got.skills).toEqual(exactSkillsOf(p));
+    }
+    const f32 = workforceFromGame(s, undefined, "float32");
+    expect(f32.skillRoundingMax).toBeLessThanOrEqual(1e-4);
+    expect(f32.skillRoundingMax).toBeGreaterThan(0);
+    expect(f32.workforce.approxBytes()).toBeGreaterThan(workforceFromGame(s).workforce.approxBytes());
+  });
+
   it("supports small chunk sizes identically", () => {
     const s = fixture(60);
     const full = workforceFromGame(s),
