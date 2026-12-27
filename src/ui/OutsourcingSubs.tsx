@@ -2,10 +2,10 @@
 import { useState } from "react";
 import { fmt$, shortDate, type GameState } from "../engine";
 import type { Sub } from "../engine/acquisitions";
-import { outsourcingStats, outsourcingSubs, spinOutPlan } from "../engine/outsourcing";
+import { defaultOutsourcingName, isClientDeliveryTeam, outsourcingStats, outsourcingSubs, spinOutPlan } from "../engine/outsourcing";
 import { tr, tx } from "../i18n";
 import { Flag } from "./face";
-import { Pill } from "./kit";
+import { Pill, openDeep } from "./kit";
 import { dispatch } from "./store";
 import { TeamPicker } from "./TeamPicker";
 import { cityById } from "../engine/data/offices";
@@ -15,6 +15,7 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
   const parentTeams = s.teams.filter((t) => !t.sub),
     moveOptions = parentTeams.filter((t) => spinOutPlan(s, t.id).ok);
   const [moveTeam, setMoveTeam] = useState(moveOptions[0]?.id ?? "");
+  const effectiveMove = moveOptions.some((t) => t.id === moveTeam) ? moveTeam : (moveOptions[0]?.id ?? "");
   const [armed, setArmed] = useState(false);
   return (
     <section className="card stack" style={{ gap: 8 }} data-outsourcing-sub={x.id}>
@@ -95,20 +96,13 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
       </div>
       {moveOptions.length ? (
         <div className="row small" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-          <span className="mute">{tr("Move a parent team in")}</span>
-          <TeamPicker
-            s={s}
-            teams={moveOptions}
-            value={moveOptions.some((t) => t.id === moveTeam) ? moveTeam : moveOptions[0].id}
-            onChange={setMoveTeam}
-            label={tr("Team")}
-            style={{ width: 220 }}
-          />
+          <span className="mute">{tr("Move a parent client team in")}</span>
+          <TeamPicker s={s} teams={moveOptions} value={effectiveMove} onChange={setMoveTeam} label={tr("Team")} style={{ width: 220 }} />
           <button
             type="button"
             className="btn sm"
-            disabled={!moveTeam}
-            onClick={() => dispatch({ t: "moveTeamToSub", team: moveTeam, sub: x.id })}
+            disabled={!effectiveMove}
+            onClick={() => dispatch({ t: "moveTeamToSub", team: effectiveMove, sub: x.id })}
           >
             {tr("Add team")}
           </button>
@@ -120,12 +114,16 @@ function SubCard({ s, x }: { s: GameState; x: Sub }) {
 
 export function OutsourcingSubs({ s }: { s: GameState }) {
   const subs = outsourcingSubs(s);
-  const eligible = s.teams.filter((t) => spinOutPlan(s, t.id).ok);
+  const parentClientTeams = s.teams.filter((t) => !t.sub && isClientDeliveryTeam(t));
+  const eligible = parentClientTeams.filter((t) => spinOutPlan(s, t.id).ok);
   const [teamId, setTeamId] = useState(() => eligible[0]?.id ?? "");
   const [name, setName] = useState("");
   const selected = eligible.find((t) => t.id === teamId) ?? eligible[0];
   const plan = selected ? spinOutPlan(s, selected.id) : null;
   const cost = plan?.ok ? plan.cost : 0;
+  const selectedContracts = selected
+    ? s.contracts.filter((c) => selected.alloc.some((a) => a.target.kind === "contract" && a.target.id === c.id)).length
+    : 0;
   if (!s.company)
     return <div className="card mute small">{tr("Register a company first to create an outsourcing subsidiary for Client work.")}</div>;
   return (
@@ -133,6 +131,41 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
       {subs.map((x) => (
         <SubCard key={x.id} s={s} x={x} />
       ))}
+      {parentClientTeams.length > 0 && (
+        <section className="card stack" style={{ gap: 8 }} data-client-delivery-teams>
+          <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ margin: 0 }}>{tr("Client-delivery teams in the parent")}</h3>
+              <span className="small mute">
+                {tr("Only client-delivery teams can be spun out. Product, Finance, PeopleOps and Legal teams stay in the parent company.")}
+              </span>
+            </div>
+            {parentClientTeams.some((t) => !spinOutPlan(s, t.id).ok) && (
+              <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "teams" })}>
+                {tr("Team → Teams")} ›
+              </button>
+            )}
+          </div>
+          <div className="stack" style={{ gap: 6 }}>
+            {parentClientTeams.map((t) => {
+              const p = spinOutPlan(s, t.id),
+                active = s.contracts.filter((c) => t.alloc.some((a) => a.target.kind === "contract" && a.target.id === c.id)).length;
+              return (
+                <div key={t.id} className="row between outclientrow" data-client-team={t.id} style={{ gap: 8, alignItems: "flex-start" }}>
+                  <div>
+                    <b>{tx(t.name)}</b>{" "}
+                    <span className="small mute">
+                      · {tr("{{n}} people", { n: t.members.length })} · {tr("{{n}} active client jobs", { n: active })}
+                    </span>
+                    {!p.ok && <div className="tiny warn">{p.error}</div>}
+                  </div>
+                  <Pill k={p.ok ? "good" : "warn"}>{p.ok ? tr("Ready to spin out") : tr("Blocked")}</Pill>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <section className="card stack" style={{ gap: 8 }}>
         <div>
           <h3 style={{ margin: 0 }}>{tr("Spin out a client team")}</h3>
@@ -157,7 +190,7 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={`${selected.name} Delivery`}
+                placeholder={defaultOutsourcingName(s, selected.name)}
                 aria-label={tr("Subsidiary name")}
                 style={{ width: 200 }}
               />
@@ -167,7 +200,7 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
                 disabled={s.cash < cost}
                 title={tr("Legal set-up for the subsidiary in {{cc}}: {{cost}}", { cc: plan.cc, cost: fmt$(cost) })}
                 onClick={() => {
-                  dispatch({ t: "spinOut", team: selected.id, name: name.trim() || `${selected.name} Delivery` });
+                  dispatch({ t: "spinOut", team: selected.id, name: name.trim() || defaultOutsourcingName(s, selected.name) });
                   setName("");
                 }}
               >
@@ -175,8 +208,9 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
               </button>
             </div>
             <span className="tiny mute">
-              {tr("{{heads}} people · based in {{city}}. The team's current client work moves with it.", {
+              {tr("{{heads}} people · {{jobs}} active client jobs · based in {{city}}. The team's current client work moves with it.", {
                 heads: plan.members.length,
+                jobs: selectedContracts,
                 city: tx(cityById(plan.city).l),
               })}
               {s.cash < cost ? ` · ${tr("Not enough cash ({{v0}}).", { v0: fmt$(s.cash) })}` : ""}
@@ -185,7 +219,7 @@ export function OutsourcingSubs({ s }: { s: GameState }) {
         ) : (
           <p className="small mute">
             {tr(
-              "No team can be spun out right now. A team needs at least one person, no founder or C-level, and no product work; move its product work elsewhere first.",
+              "No client team can be spun out right now. Fix the blocked reason above: a team needs at least one person, no founder or C-level, and no product work.",
             )}
           </p>
         )}

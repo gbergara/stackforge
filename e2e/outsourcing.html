@@ -15,7 +15,7 @@ f.onload = async () => {
     const founder = s.people.find((p) => p.founder);
     const team = s.teams.find((t) => t.members.length && !t.members.includes(founder.id));
     if (!team) throw new Error("no eligible team in fixture");
-    team.alloc = []; s.cash = Math.max(s.cash, 500000); s.speed = 0;
+    team.alloc = []; team.focus = "clients"; team.duties = ["clients"]; s.cash = Math.max(s.cash, 500000); s.speed = 0;
     sf.lang("en"); sf.load(JSON.stringify(s)); await wait(250);
     W.sessionStorage.setItem("sf.deep.work", "delivery"); W.location.hash = "#work"; W.location.hash = "#overview"; await wait(50); W.location.hash = "#work"; await wait(250);
     const spin = [...W.document.querySelectorAll("button")].find((b) => /^Spin out ·/.test(b.textContent.trim()));
@@ -23,13 +23,14 @@ f.onload = async () => {
     spin.click(); await wait(250);
     const main = W.document.querySelector("main").innerText;
     if (!/Outsourcing/.test(main) || !/Revenue \(12m\)/.test(main) || !main.includes(team.name)) throw new Error("subsidiary card missing after spin-out");
-    if (!sf.S().subs?.some((x) => x.kind === "outsourcing" && x.name === team.name + " Delivery")) throw new Error("subsidiary not created in state");
+    const expectedName = ((s.company?.name ?? team.name) + " " + team.name).trim().slice(0, 40);
+    if (!sf.S().subs?.some((x) => x.kind === "outsourcing" && x.name === expectedName)) throw new Error("subsidiary not created in state");
     const open = [...W.document.querySelectorAll("button")].find((b) => /Open subsidiary/.test(b.textContent));
     if (!open) throw new Error("Open subsidiary button missing");
     open.click(); await wait(300);
     if (!W.location.hash.startsWith("#sub?sub=")) throw new Error("subsidiary route not opened: " + W.location.hash);
     let sub = W.document.querySelector("main").innerText;
-    if (!/Standalone P&L/.test(sub) || !sub.includes(team.name + " Delivery")) throw new Error("subsidiary workspace missing P&L/name");
+    if (!/Standalone P&L/.test(sub) || !sub.includes(expectedName)) throw new Error("subsidiary workspace missing P&L/name");
     const teamTab = [...W.document.querySelectorAll('[role="tab"]')].find((b) => /Teams & people/.test(b.textContent));
     if (!teamTab) throw new Error("subsidiary teams tab missing");
     teamTab.click(); await wait(200);
@@ -55,7 +56,7 @@ f.onload = async () => {
     if (!back) throw new Error("back to Subsidiaries missing");
     back.click(); await wait(250);
     const comp = W.document.querySelector("main").innerText;
-    if (!/Close subsidiary/.test(comp) || !comp.includes(team.name + " Delivery")) throw new Error("Company → Subsidiaries missing the arm");
+    if (!/Close subsidiary/.test(comp) || !comp.includes(expectedName)) throw new Error("Company → Subsidiaries missing the arm");
     await axe("subsidiaries");
     out.textContent = "NO ERRORS";
   } catch (e) { out.textContent = String(e); }

@@ -73,10 +73,12 @@ export function dutyLoad(p: Product, d: Duty): number {
 export function orgItems(s: GameState, o: Org): { target: TargetRef; load: number }[] {
   if (BACK_OFFICE.includes(o.duty)) return [];
   if (o.duty === "clients")
-    return s.contracts.map((c) => ({
-      target: { kind: "contract", id: c.id } as TargetRef,
-      load: 0.3 + c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0) / 20,
-    }));
+    return s.contracts
+      .filter((c) => !c.sub)
+      .map((c) => ({
+        target: { kind: "contract", id: c.id } as TargetRef,
+        load: 0.3 + c.tasks.reduce((x, k) => x + Math.max(0, k.total - k.done), 0) / 20,
+      }));
   return s.products
     .filter(
       (p) =>
@@ -192,7 +194,7 @@ export function orgsTick(s: GameState) {
   // [M120] weekly: a director adopts teams left outside any organization (new teams, splits, acquisitions)
   if (s.day % 7 === 0)
     for (const t of s.teams) {
-      if (t.noOrg || !t.members.length || (s.orgs ?? []).some((o) => o.teams.includes(t.id))) continue;
+      if (t.sub || t.noOrg || !t.members.length || (s.orgs ?? []).some((o) => o.teams.includes(t.id))) continue;
       const o = (s.orgs ?? []).find((x) => x.director && orgFits(x, t));
       if (!o) continue;
       o.teams.push(t.id);
@@ -213,7 +215,10 @@ export function orgsTick(s: GameState) {
       );
     }
   for (const o of s.orgs ?? []) {
-    o.teams = o.teams.filter((id) => s.teams.some((t) => t.id === id));
+    o.teams = o.teams.filter((id) => {
+      const t = s.teams.find((x) => x.id === id);
+      return !!t && !t.sub;
+    });
     if (o.director && !s.people.some((p) => p.id === o.director)) o.director = undefined;
     // [M120] no director: the best free candidate takes it (a specialist manager before the CEO)
     if (!o.director && o.teams.length >= 2 && s.day % 7 === 0) {
@@ -358,7 +363,10 @@ export function orgTeam(s: GameState, orgId: string, teamId: string, on: boolean
 }
 /** [M120] Does a team belong in this organization? Client teams in client work; others by their first duty (no duty = building). */
 export const orgFits = (o: Org, t: Team) =>
-  o.duty === "clients" ? t.focus === "clients" : t.focus !== "clients" && (t.duties?.length ? t.duties[0] === o.duty : o.duty === "build");
+  !t.sub &&
+  (o.duty === "clients"
+    ? t.focus === "clients"
+    : t.focus !== "clients" && (t.duties?.length ? t.duties[0] === o.duty : o.duty === "build"));
 /** [M120] A new team joins an organization: the one its source team is in when it does the same work (a split),
  * else the organization for its duty. The director then shares out the work and names it. */
 export function placeTeam(s: GameState, t: Team, src?: Team): Org | undefined {

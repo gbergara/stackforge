@@ -96,7 +96,8 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
     contracts = s.contracts.filter((c) => c.sub === sub.id),
     receivables = s.receivables.filter((r) => r.sub === sub.id),
     jobs = s.jobs.filter((j) => teamIds.has(j.team)),
-    recent = (sub.revLog ?? []).slice(-8).reverse();
+    recentPayments = (sub.revLog ?? []).filter((r) => r.d > s.day - 365),
+    recent = recentPayments.slice(-8).reverse();
   const moveOptions = s.teams.filter((t) => !t.sub && spinOutPlan(s, t.id).ok);
   const selectedMove = moveOptions.find((t) => t.id === moveTeam) ?? moveOptions[0];
   const editingTeam = teams.find((t) => t.id === editing);
@@ -199,8 +200,8 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
                 </div>
               </div>
               <span className="tiny mute">
-                {tr("Last 12 months receipts: {{n}} payments. Enterprise deals and client invoices are attributed when paid.", {
-                  n: (sub.revLog ?? []).length,
+                {tr("Last 12 months receipts: {{n}} payments. Client deposits and invoices are attributed when paid after spin-out.", {
+                  n: recentPayments.length,
                 })}
               </span>
               {recent.length > 0 && (
@@ -285,31 +286,37 @@ export function Subsidiary({ s, subId, go }: { s: GameState; subId: string; go: 
                 <h2 style={{ margin: 0 }}>{tr("Subsidiary teams")}</h2>
                 <span className="small mute">{tr("Only this subsidiary's teams and people are shown here.")}</span>
               </div>
-              <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <span className="small mute">{tr("Add team")}</span>
-                <TeamPicker
-                  s={s}
-                  teams={moveOptions}
-                  value={selectedMove?.id ?? ""}
-                  onChange={setMoveTeam}
-                  label={tr("Team")}
-                  style={{ width: 190 }}
-                />
-                <button
-                  type="button"
-                  className="btn sm"
-                  disabled={!selectedMove}
-                  onClick={() => selectedMove && dispatch({ t: "moveTeamToSub", team: selectedMove.id, sub: sub.id })}
-                >
-                  {tr("Add team")}
-                </button>
-              </div>
+              {moveOptions.length > 0 ? (
+                <div className="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <span className="small mute">{tr("Add team")}</span>
+                  <TeamPicker
+                    s={s}
+                    teams={moveOptions}
+                    value={selectedMove?.id ?? ""}
+                    onChange={setMoveTeam}
+                    label={tr("Team")}
+                    style={{ width: 190 }}
+                  />
+                  <button
+                    type="button"
+                    className="btn sm"
+                    disabled={!selectedMove}
+                    onClick={() => selectedMove && dispatch({ t: "moveTeamToSub", team: selectedMove.id, sub: sub.id })}
+                  >
+                    {tr("Add team")}
+                  </button>
+                </div>
+              ) : (
+                <span className="small mute">
+                  {tr("No other client-delivery team in the parent can be added yet: move its leaders or product work out first.")}
+                </span>
+              )}
             </div>
             {jobs.length > 0 && (
               <div className="row between small">
                 <span className="mute">{tr("Open roles in this subsidiary")}</span>
                 <span>
-                  {jobs.map((j) => `${j.role} (${j.apps.length})`).join(" · ")}{" "}
+                  {jobs.map((j) => `${tx(roleOf(j.role).l)} (${j.apps.length})`).join(" · ")}{" "}
                   <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "hiring" })}>
                     {tr("Hiring")} ›
                   </button>

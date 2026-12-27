@@ -12,6 +12,7 @@ import { groupSubHeads, isOutsourcingSub, outsourcingStats, outsourcingSubs, spi
 import { mergeSub, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
+import { applyOrg, type Org } from "./orgs";
 
 function setup(seed = 266) {
   const s = newGame(seed, "mad", "OutCo", 2012);
@@ -51,8 +52,15 @@ function hire(s: GameState, name: string, role: Person["role"] = "backend", sala
   s.people.push(p);
   return p;
 }
-function team(s: GameState, id: string, name: string, members: Person[]) {
-  s.teams.push({ id, name, color: "#888", members: members.map((p) => p.id), alloc: [] });
+function team(s: GameState, id: string, name: string, members: Person[], client = true) {
+  s.teams.push({
+    id,
+    name,
+    color: "#888",
+    members: members.map((p) => p.id),
+    alloc: [],
+    ...(client ? { focus: "clients" as const, duties: ["clients" as const] } : { duties: ["finance" as const] }),
+  });
 }
 function offer(pay = 10_000, dep = 0.5): Offer {
   return {
@@ -102,11 +110,20 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(s.ledger.some((t) => t.cat === "Admin|Entity set-up" && t.note?.includes("DeliveryCo"))).toBe(true);
   });
 
-  it("rejects founder/C-level, product work, empty teams and bad setup", () => {
+  it("rejects founder/C-level, product work, back-office teams, empty teams and bad setup", () => {
     const s = setup();
     const founder = s.people.find((p) => p.founder)!;
     expect(spinOutPlan(s, "t0")).toMatchObject({ ok: false });
     const [a] = [hire(s, "Ana Dev")];
+    // Back-office teams have no product allocation; they must never appear as outsourcing candidates.
+    team(s, "fin", "Finance", [a], false);
+    const finPlan = spinOutPlan(s, "fin");
+    expect(finPlan).toMatchObject({ ok: false });
+    if (!finPlan.ok) expect(finPlan.error).toMatch(/Only client-delivery teams/);
+    team(s, "leaders", "Founder Client Team", [founder, a], true);
+    const leaderPlan = spinOutPlan(s, "leaders");
+    expect(leaderPlan).toMatchObject({ ok: false });
+    if (!leaderPlan.ok) expect(leaderPlan.error).toContain(founder.name);
     team(s, "empty", "Empty", []);
     expect(spinOutPlan(s, "empty")).toMatchObject({ ok: false });
     team(s, "prod", "Product", [a]);
@@ -213,5 +230,28 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(outsourcingSubs(s)).toHaveLength(0);
     expect(s.teams.find((t) => t.id === "t1")!.sub).toBeUndefined();
     expect(s.teams.find((t) => t.id === "t2")!.sub).toBeUndefined();
+  });
+
+  it("detaches a spun-out team from the parent client org and leaves its contracts alone", () => {
+    const s = setup();
+    const [a, b, c] = [hire(s, "Ana Dev"), hire(s, "Boss Dev"), hire(s, "Cid Dev")];
+    team(s, "t1", "Client Squad", [a, b]);
+    team(s, "t2", "Other Clients", [c]);
+    s.offers.push(offer());
+    act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 });
+    const org: Org = { id: "orgc", name: "Client work", duty: "clients", teams: ["t1", "t2"], scope: "all" };
+    s.orgs = [org];
+    const contract = s.contracts[0]!;
+    expect(act(s, { t: "spinOut", team: "t1", name: "" })).toContain("Client Squad");
+    const x = outsourcingSubs(s)[0]!;
+    expect(x.name).toBe(`${s.company!.name} Client Squad`.slice(0, 40));
+    expect(s.orgs![0].teams).not.toContain("t1");
+    expect(s.teams.find((t) => t.id === "t1")!.sub).toBe(x.id);
+    expect(contract.sub).toBe(x.id);
+    applyOrg(s, s.orgs![0]);
+    expect(s.teams.find((t) => t.id === "t1")!.alloc.some((a2) => a2.target.kind === "contract" && a2.target.id === contract.id)).toBe(
+      true,
+    );
+    expect(s.contracts.find((v) => v.id === contract.id)!.sub).toBe(x.id);
   });
 });

@@ -29,6 +29,11 @@ export interface SpinPlan {
 export type SpinCheck = SpinPlan | { ok: false; error: string };
 
 const isLeader = (p: Person) => p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
+/** Only client-delivery teams can become an outsourcing subsidiary: back-office and product teams stay in the parent. */
+export const isClientDeliveryTeam = (t: Team) =>
+  t.focus === "clients" ||
+  !!t.duties?.includes("clients") ||
+  t.alloc.some((a) => (a.target.kind === "contract" || a.target.kind === "bizdev") && (a.share ?? 0) > 0.001);
 
 /** Check whether a team can become (or move into) an outsourcing subsidiary, and what it costs to set up. */
 export function spinOutPlan(s: GameState, teamId: string): SpinCheck {
@@ -36,11 +41,22 @@ export function spinOutPlan(s: GameState, teamId: string): SpinCheck {
   const team = s.teams.find((t) => t.id === teamId);
   if (!team) return { ok: false, error: tr("That team is gone.") };
   if (team.sub) return { ok: false, error: tr("This team already belongs to a subsidiary.") };
+  if (!isClientDeliveryTeam(team))
+    return {
+      ok: false,
+      error: tr("Only client-delivery teams can be spun out; product, Finance, PeopleOps and Legal teams stay in the parent company."),
+    };
   const members = team.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
   if (!members.length) return { ok: false, error: tr("This team has nobody in it.") };
-  if (members.some(isLeader))
-    return { ok: false, error: tr("You and C-levels stay in the parent company: move them to another team first.") };
-  if (team.alloc.some((a) => a.target.kind === "product"))
+  const leaders = members.filter(isLeader);
+  if (leaders.length)
+    return {
+      ok: false,
+      error: tr("{{names}} must stay in the parent company: move them to another team first.", {
+        names: leaders.map((p) => p.name).join(", "),
+      }),
+    };
+  if (team.alloc.some((a) => a.target.kind === "product" && (a.share ?? 0) > 0.001))
     return {
       ok: false,
       error: tr("Move its product work to another team first: an outsourcing subsidiary delivers client work and services."),
@@ -57,11 +73,19 @@ export function spinOutPlan(s: GameState, teamId: string): SpinCheck {
   return { ok: true, team, members, city, cc, cost: entitySetupCost(cc, s) };
 }
 
+/** A spun-out team leaves its parent organization: parent directors must not reassign its work or contracts. */
+function detachFromOrgs(s: GameState, teamId: string) {
+  for (const o of s.orgs ?? []) o.teams = o.teams.filter((id) => id !== teamId);
+}
+
+/** Suggested legal name for the spun-out arm: the parent company + the team name, trimmed to the name limit. */
+export const defaultOutsourcingName = (s: GameState, teamName: string) => `${s.company?.name ?? teamName} ${teamName}`.trim().slice(0, 40);
+
 /** Create an outsourcing subsidiary around a real team (people stay in their team and keep their tenure). */
 export function spinOutSub(s: GameState, teamId: string, rawName: string): string {
   const plan = spinOutPlan(s, teamId);
   if (!plan.ok) return plan.error;
-  const name = rawName.trim().slice(0, 40) || `${plan.team.name} Delivery`;
+  const name = rawName.trim().slice(0, 40) || defaultOutsourcingName(s, plan.team.name);
   if ((s.subs ?? []).some((x) => x.name.toLowerCase() === name.toLowerCase()) || s.company?.name.toLowerCase() === name.toLowerCase())
     return tr("There's already a company with that name.");
   if (s.cash < plan.cost)
@@ -87,6 +111,7 @@ export function spinOutSub(s: GameState, teamId: string, rawName: string): strin
   };
   (s.subs ??= []).push(x);
   plan.team.sub = x.id;
+  detachFromOrgs(s, plan.team.id);
   // Existing contracts allocated to this team become contracts of the subsidiary from now on.
   const contractIds = new Set(
     plan.team.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
@@ -111,6 +136,7 @@ export function moveTeamIntoSub(s: GameState, teamId: string, subId: string): st
   const plan = spinOutPlan(s, teamId);
   if (!plan.ok) return plan.error;
   plan.team.sub = x.id;
+  detachFromOrgs(s, plan.team.id);
   const contractIds = new Set(
     plan.team.alloc.filter((a) => a.target.kind === "contract").map((a) => (a.target.kind === "contract" ? a.target.id : "")),
   );

@@ -40,7 +40,15 @@ function setup() {
   const p = makePerson(s, { name: "Ada Dev", cc: "ES", sk: [80, 60, 50, 40], techs: ["PHP", "MySQL"], trait: "Calm" }, "backend", 3000);
   Object.assign(p, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite" });
   s.people.push(p);
-  s.teams.push({ id: "t1", name: "Client Squad", color: "#888", members: [p.id], alloc: [] });
+  s.teams.push({
+    id: "t1",
+    name: "Client Squad",
+    color: "#888",
+    members: [p.id],
+    alloc: [],
+    focus: "clients",
+    duties: ["clients"],
+  });
   return s;
 }
 
@@ -73,5 +81,32 @@ describe("[#266] outsourcing UI", () => {
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Client Squad");
     expect(html).not.toContain("Just me");
+  });
+
+  it("only offers client-delivery teams and explains why a client team is blocked", () => {
+    const s = setup();
+    const founder = s.people.find((p) => p.founder)!;
+    const p2 = makePerson(s, { name: "Boss Dev", cc: "ES", sk: [70, 60, 50, 40], techs: ["PHP"], trait: "Calm" }, "backend", 3000);
+    Object.assign(p2, { hired: s.day - 200, eng: "employee", office: "of0", mode: "onsite" });
+    s.people.push(p2);
+    s.teams.push(
+      { id: "fin", name: "Finance", color: "#888", members: [p2.id], alloc: [], duties: ["finance"] } as never,
+      {
+        id: "blocked",
+        name: "Founder Client Team",
+        color: "#888",
+        members: [founder.id, p2.id],
+        alloc: [],
+        focus: "clients",
+        duties: ["clients"],
+      } as never,
+    );
+    const html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
+    expect(html).toContain("Client-delivery teams in the parent");
+    expect(html).toContain("Ready to spin out");
+    expect(html).toContain("Blocked");
+    expect(html).toContain(founder.name);
+    expect(html).toContain("stay in the parent company");
+    expect(html).not.toContain("Finance Delivery");
   });
 });
