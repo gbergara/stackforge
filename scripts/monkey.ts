@@ -29,6 +29,7 @@ import { GEAR, PERKS } from "../src/engine/data/gear";
 import { LENDERS } from "../src/engine/data/finance";
 import { HOMES } from "../src/engine/data/life";
 import { setLang } from "../src/i18n";
+import { ShadowWorkforceMonitor } from "../src/engine/workforceShadow";
 // LANG=es plays in Spanish: the game must come out exactly the same in every language
 if (process.env.SF_LANG) setLang(process.env.SF_LANG);
 const log: string[] = [];
@@ -98,6 +99,7 @@ const ROLES = [
   "coo",
   "ceo",
 ] as const;
+const shadow = process.env.SHADOW ? new ShadowWorkforceMonitor("float64") : null;
 const issues = new Map<string, string>();
 const note = (k: string, d: string) => {
   if (!issues.has(k)) {
@@ -1214,6 +1216,10 @@ for (const seed of seeds) {
       note("TICK CRASH " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n").slice(1, 3).join(" ")}`);
       break;
     }
+    if (shadow) {
+      const errors = shadow.check(s);
+      if (errors.length) note(`SHADOW WORKFORCE: ${errors[0]}`, `seed ${seed} day ${s.day}: ${errors.join(" | ").slice(0, 360)}`);
+    }
     if (d === 0) for (const p of s.people) if (p.office) p.mode = "remote";
     {
       const pre = d % 15 === 0 ? new Set<string>() : null;
@@ -1245,6 +1251,7 @@ for (const seed of seeds) {
   );
 }
 console.log("ISSUES:");
+if (shadow) console.log(shadow.summary());
 for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);
 if (process.env.DUMP) {
