@@ -283,6 +283,23 @@ describe("[#321] columnar workforce", () => {
     expect(byte.getExtended(0)!.familySkills).toEqual([1, 3, 4, 4]);
   });
 
+  it("stores only used rows in the tail chunk and restores full chunk capacity", () => {
+    const w = new Workforce(5);
+    for (let i = 0; i < 7; i++)
+      w.add({ role: i, team: i % 2, office: 0, salary: 1000 + i, skills: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] });
+    const exported = w.exportChunks();
+    expect(exported.chunks["c0.salary"].byteLength).toBe(5 * 8);
+    expect(exported.chunks["c1.salary"].byteLength).toBe(2 * 8);
+    expect(exported.chunks["c1.role"].byteLength).toBe(2 * 4);
+    expect(exported.chunks["c1.skills"].byteLength).toBe(2 * WORKFORCE_SKILLS);
+    expect(exported.chunks["c1.flags"].byteLength).toBe(2 * 2);
+    const restored = Workforce.fromChunks(exported.meta, exported.chunks);
+    expect(restored.capacityUsed).toBe(7);
+    expect(restored.chunkCount).toBe(2);
+    expect(restored.reconcile()).toEqual({ ok: true, errors: [] });
+    for (let i = 0; i < 7; i++) expect(restored.rowSnapshot(i)).toEqual(w.rowSnapshot(i));
+  });
+
   it("[#321] optional Rust/WASM kernel matches the TS reference exactly and stays behind a flag", async () => {
     expect(FEATURES.rustWorkforce).toBe(false);
     const bytes = readFileSync(fileURLToPath(new URL("./rust/workforce_kernel.wasm", import.meta.url)));

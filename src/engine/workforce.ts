@@ -736,13 +736,16 @@ export class Workforce {
 
   /** Serialize all row/chunk columns to per-chunk byte arrays plus a JSON meta object (indexes are rebuilt on load). */
   exportChunks(): { meta: WorkforceChunkMeta; chunks: Record<string, Uint8Array> } {
-    const chunks: Record<string, Uint8Array> = {},
-      put = (key: string, arr: ArrayBufferView) => {
-        chunks[key] = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength).slice();
-      };
+    const chunks: Record<string, Uint8Array> = {};
     for (let ci = 0; ci < this.chunks.length; ci++) {
       const c = this.chunks[ci],
-        p = `c${ci}.`;
+        p = `c${ci}.`,
+        used = Math.min(this.chunkSize, this.rows - ci * this.chunkSize),
+        put = (key: string, arr: ArrayBufferView) => {
+          // Only the used tail of the last chunk is stored; padding rows in full chunks are never persisted.
+          const byteLength = (arr.byteLength / this.chunkSize) * used;
+          chunks[key] = new Uint8Array(arr.buffer, arr.byteOffset, byteLength).slice();
+        };
       put(p + "salary", c.salary);
       put(p + "role", c.role);
       put(p + "team", c.team);
@@ -790,13 +793,15 @@ export class Workforce {
       const c = (w.chunks[ci] = emptyChunk(meta.chunkSize, meta.skillEncoding)),
         extra = (w.extras[ci] = emptyExtraChunk(meta.chunkSize)),
         p = `c${ci}.`,
-        bytes = (key: string, len: number) => {
-          const b = chunks[p + key];
-          if (!(b instanceof Uint8Array) || b.byteLength !== len) throw new Error(`Missing or invalid workforce chunk ${p + key}`);
+        used = Math.min(meta.chunkSize, meta.rows - ci * meta.chunkSize),
+        bytes = (key: string, arr: ArrayBufferView) => {
+          const b = chunks[p + key],
+            expected = (arr.byteLength / meta.chunkSize) * used;
+          if (!(b instanceof Uint8Array) || b.byteLength !== expected) throw new Error(`Missing or invalid workforce chunk ${p + key}`);
           return b;
         },
         copy = (key: string, arr: ArrayBufferView) => {
-          const b = bytes(key, arr.byteLength);
+          const b = bytes(key, arr);
           new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength).set(b);
         };
       copy("salary", c.salary);
