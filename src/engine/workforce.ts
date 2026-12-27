@@ -42,6 +42,24 @@ export const EMPLOYEE_FLAGS = {
   eor: 64,
 } as const;
 
+export interface WorkforceRowSnapshot {
+  id: number;
+  salary: number;
+  role: number;
+  team: number;
+  office: number;
+  entity: number;
+  status: number;
+  flags: number;
+  externalId?: string;
+  skills: number[];
+}
+
+export type WorkforceChange =
+  | { kind: "add"; id: number; next: WorkforceRowSnapshot }
+  | { kind: "remove"; id: number; prev: WorkforceRowSnapshot }
+  | { kind: "update"; id: number; prev: WorkforceRowSnapshot; next: WorkforceRowSnapshot };
+
 export interface Bucket {
   count: number;
   salary: number;
@@ -184,6 +202,7 @@ export class Workforce {
   private readonly extras: ExtraChunk[] = [];
   private readonly idDictionary = new CodeDictionary();
   private readonly idRows = new Map<string, number>();
+  private readonly listeners = new Set<(change: WorkforceChange) => void>();
   private readonly entityTotals = new Map<number, Bucket>();
 
   constructor(chunkSize = WORKFORCE_CHUNK, options: WorkforceOptions = {}) {
@@ -217,6 +236,14 @@ export class Workforce {
   }
   get chunkCount(): number {
     return this.chunks.length;
+  }
+
+  /** Subscribe to row add/remove/update events (used by incremental derived rules/indexes). */
+  subscribe(listener: (change: WorkforceChange) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   add(input: EmployeeInput): number {
@@ -259,6 +286,7 @@ export class Workforce {
     this.bump("team", input.team, 1, input.salary);
     this.bump("office", input.office, 1, input.salary);
     for (const dim of this.indexedDims) this.linkIndex(dim, input[dim], id);
+    if (this.listeners.size) this.emit({ kind: "add", id, next: this.snapshot(id)! });
     return id;
   }
 
@@ -278,6 +306,7 @@ export class Workforce {
     this.bump("team", team, -1, -old);
     this.bump("office", office, -1, -old);
     this.bumpMap(this.entityTotals, extra.entity[c.off], -1, -old);
+    if (this.listeners.size) this.emit({ kind: "remove", id, prev: this.snapshotFrom(role, team, office, extra, c, id)! });
     return true;
   }
 
@@ -288,12 +317,14 @@ export class Workforce {
     if (!c?.chunk.active[c.off]) return 0;
     const delta = salary - c.chunk.salary[c.off];
     if (!Number.isSafeInteger(this.payroll + delta)) throw new Error("Salary total exceeds exact safe integer range");
+    const prev = this.listeners.size && delta !== 0 ? this.snapshot(id) : undefined;
     c.chunk.salary[c.off] = salary;
     this.payroll += delta;
     this.bump("role", c.chunk.role[c.off], 0, delta);
     this.bump("team", c.chunk.team[c.off], 0, delta);
     this.bump("office", c.chunk.office[c.off], 0, delta);
     this.bumpMap(this.entityTotals, this.extras[Math.floor(id / this.chunkSize)].entity[c.off], 0, delta);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return delta;
   }
 
@@ -305,11 +336,13 @@ export class Workforce {
     const old = c.chunk.team[c.off];
     if (old === team) return false;
     const salary = c.chunk.salary[c.off];
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     this.unlinkIndex("team", old, id);
     this.bump("team", old, -1, -salary);
     c.chunk.team[c.off] = team;
     this.bump("team", team, 1, salary);
     this.linkIndex("team", team, id);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -320,11 +353,13 @@ export class Workforce {
     const old = c.chunk.role[c.off];
     if (old === role) return false;
     const salary = c.chunk.salary[c.off];
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     this.unlinkIndex("role", old, id);
     this.bump("role", old, -1, -salary);
     c.chunk.role[c.off] = role;
     this.bump("role", role, 1, salary);
     this.linkIndex("role", role, id);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -335,11 +370,13 @@ export class Workforce {
     const old = c.chunk.office[c.off];
     if (old === office) return false;
     const salary = c.chunk.salary[c.off];
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     this.unlinkIndex("office", old, id);
     this.bump("office", old, -1, -salary);
     c.chunk.office[c.off] = office;
     this.bump("office", office, 1, salary);
     this.linkIndex("office", office, id);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -352,9 +389,11 @@ export class Workforce {
       old = extra.entity[c.off];
     if (old === entity) return false;
     const salary = c.chunk.salary[c.off];
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     this.bumpMap(this.entityTotals, old, -1, -salary);
     extra.entity[c.off] = entity;
     this.bumpMap(this.entityTotals, entity, 1, salary);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -365,7 +404,9 @@ export class Workforce {
     if (!c?.chunk.active[c.off]) return false;
     const extra = this.extras[Math.floor(id / this.chunkSize)];
     if (extra.flags[c.off] === flags) return false;
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     extra.flags[c.off] = flags;
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -402,14 +443,19 @@ export class Workforce {
     if (!Number.isInteger(status) || status < 0 || status > 255) throw new Error("Status must be an integer between 0 and 255");
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
+    if (c.chunk.status[c.off] === status) return true;
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     c.chunk.status[c.off] = status;
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
   setSkills(id: number, skills: readonly number[]): boolean {
     const c = this.locate(id);
     if (!c?.chunk.active[c.off]) return false;
+    const prev = this.listeners.size ? this.snapshot(id) : undefined;
     this.writeSkills(c.chunk, c.off, skills);
+    if (prev) this.emit({ kind: "update", id, prev, next: this.snapshot(id)! });
     return true;
   }
 
@@ -429,6 +475,11 @@ export class Workforce {
       status: c.chunk.status[c.off],
       skills,
     };
+  }
+
+  /** Full row snapshot for incremental subscribers and derived rules. */
+  rowSnapshot(id: number): WorkforceRowSnapshot | undefined {
+    return this.snapshot(id);
   }
 
   /** Materialise a row with identity, legal entity and status flags included. */
@@ -648,6 +699,45 @@ export class Workforce {
     if (!Number.isInteger(id) || id < 0 || id >= this.rows) return undefined;
     const ci = Math.floor(id / this.chunkSize);
     return { chunk: this.chunks[ci], off: id % this.chunkSize };
+  }
+
+  private emit(change: WorkforceChange): void {
+    for (const listener of [...this.listeners]) listener(change);
+  }
+
+  private snapshot(id: number): WorkforceRowSnapshot | undefined {
+    const c = this.locate(id);
+    if (!c?.chunk.active[c.off]) return undefined;
+    const extra = this.extras[Math.floor(id / this.chunkSize)];
+    return this.snapshotFrom(c.chunk.role[c.off], c.chunk.team[c.off], c.chunk.office[c.off], extra, c, id);
+  }
+
+  private snapshotFrom(
+    role: number,
+    team: number,
+    office: number,
+    extra: ExtraChunk,
+    c: { chunk: Chunk; off: number },
+    id: number,
+  ): WorkforceRowSnapshot {
+    const skills: number[] = [],
+      src = this.skillEncoding === "byte" ? c.chunk.skills : this.skillEncoding === "float32" ? c.chunk.skillsF32! : c.chunk.skillsF64!,
+      base = c.off * WORKFORCE_SKILLS;
+    for (let k = 0; k < WORKFORCE_SKILLS; k++) skills.push(src[base + k]);
+    const idCode = extra.idCode[c.off],
+      externalId = idCode ? this.idDictionary.name(idCode - 1) : undefined;
+    return {
+      id,
+      salary: c.chunk.salary[c.off],
+      role,
+      team,
+      office,
+      entity: extra.entity[c.off],
+      status: c.chunk.status[c.off],
+      flags: extra.flags[c.off],
+      ...(externalId ? { externalId } : {}),
+      skills,
+    };
   }
 
   private ensureIndexChunk(idx: DimIndex, ci: number): IndexChunk {
