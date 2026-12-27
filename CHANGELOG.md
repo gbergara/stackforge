@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.127.0](https://github.com/gbergara/stackforge/compare/v0.126.1...v0.127.0) (2026-12-27)
+
+### ✨ Features
+
+* **outsourcing:** let players choose the subsidiary location from team work locations (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([3741a7a](https://github.com/gbergara/stackforge/commit/3741a7a4292749a585650fa01fc9a6a1b5071d62))
+
 ## [0.126.1](https://github.com/gbergara/stackforge/compare/v0.126.0...v0.126.1) (2026-12-27)
 
 ### 🐛 Fixes
