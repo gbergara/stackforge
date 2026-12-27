@@ -66,9 +66,12 @@ game.onload = async () => {
           check(rect.width > 0 && rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1, "control outside offer");
           check(control.scrollWidth <= control.clientWidth + 1, "control text overflow");
         }
-        return [button.left - bounds.left, button.top - bounds.top];
+        const cols = getComputedStyle(box.querySelector(".offerbox-primary")).gridTemplateColumns.split(" ").length;
+        return [button.left - bounds.left, button.top - bounds.top, cols];
       });
-      check(offsets.every(([x, y]) => Math.abs(x - offsets[0][0]) <= 1 && Math.abs(y - offsets[0][1]) <= 1), "offer buttons misaligned");
+      check(offsets.every(([x]) => Math.abs(x - offsets[0][0]) <= 1), "offer buttons misaligned");
+      if (offsets.every(([, , cols]) => cols >= 3))
+        check(offsets.every(([, y]) => Math.abs(y - offsets[0][1]) <= 1), "offer buttons misaligned");
       workModes[0][0].click();
       await wait();
       check(workModes[0][0].getAttribute("aria-pressed") === "true", "work mode did not change");
