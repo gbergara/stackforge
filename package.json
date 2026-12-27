@@ -13,6 +13,7 @@
     "perf": "vite-node scripts/perf.ts",
     "perf:browser": "vite-node scripts/perfBrowser.ts",
     "perf:rows": "vite-node scripts/workforceBench.ts",
+    "perf:wheel": "vite-node scripts/timingWheelBench.ts",
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
     "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",
