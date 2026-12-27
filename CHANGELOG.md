@@ -3,6 +3,16 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.128.0](https://github.com/gbergara/stackforge/compare/v0.127.0...v0.128.0) (2026-12-27)
+
+### ✨ Features
+
+* **outsourcing:** give subsidiaries growth charts, customer detail and automatic client work (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([a1eac95](https://github.com/gbergara/stackforge/commit/a1eac95c059f45f067028dd2aaa4fc491917640e))
+
+### 🐛 Fixes
+
+* **outsourcing:** default old arms to automatic client work when the flag is unset (refs [#266](https://github.com/gbergara/stackforge/issues/266)) ([a984740](https://github.com/gbergara/stackforge/commit/a98474011cad16da151f5271c3fc16fc450df7ed))
+
 ## [0.127.0](https://github.com/gbergara/stackforge/compare/v0.126.1...v0.127.0) (2026-12-27)
 
 ### ✨ Features
