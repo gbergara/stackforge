@@ -319,7 +319,7 @@ fn tenant(r: &mut Rng, cc: &str, whole: bool) -> (String, &'static str) {
     let brand = r.pick(&BRANDS).unwrap_or(&BRANDS[0]);
     (format!("{brand} {end}"), kind)
 }
-fn name(o: &Office) -> &str {
+pub fn name(o: &Office) -> &str {
     let label = o.label.as_deref().filter(|l| !l.is_empty());
     label.unwrap_or(&o.name)
 }

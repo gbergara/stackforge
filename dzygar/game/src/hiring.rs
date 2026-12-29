@@ -58,7 +58,7 @@ pub fn market(s: &GameState, j: &JobPost, mode: &str, from: Option<&str>) -> f64
 }
 
 /// Why nobody can be hired.
-fn blocked(s: &GameState, mode: &str) -> Option<FeedMessage> {
+pub fn blocked(s: &GameState, mode: &str) -> Option<FeedMessage> {
     let why = |key: &str| Some(msg(key, &[]));
     if let Some(e) = &s.employment {
         return Some(msg(
@@ -97,7 +97,7 @@ fn blocked(s: &GameState, mode: &str) -> Option<FeedMessage> {
     )
 }
 /// There is one CEO and one COO.
-fn seat_taken(s: &GameState, role: &str) -> Option<FeedMessage> {
+pub fn seat_taken(s: &GameState, role: &str) -> Option<FeedMessage> {
     if role != "ceo" && role != "coo" {
         return None;
     }
@@ -112,7 +112,7 @@ fn seat_taken(s: &GameState, role: &str) -> Option<FeedMessage> {
 }
 
 /// The clauses new staff sign.
-fn clauses(s: &GameState) -> JobClauses {
+pub fn clauses(s: &GameState) -> JobClauses {
     s.job_clauses.clone().unwrap_or_default()
 }
 /// How much a non-compete puts people off, as a part of the pay.

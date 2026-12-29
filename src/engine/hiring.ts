@@ -288,8 +288,8 @@ export function postJob(
           modes: o.brief.modes?.length ? [...new Set([o.remote, ...o.brief.modes])] : [o.remote],
         }
       : undefined;
-  const { auto: _a, ...post } = o;
-  void _a;
+  // the action's own fields don't belong in the post
+  const { auto: _a, t: _t, replaces: _r, ...post } = o as typeof o & { t?: string; replaces?: string };
   s.jobs.unshift({ id: uid(s, "j"), ...post, count: n > 1 ? n : undefined, brief, posted: s.day, apps: [] });
   return "";
 }

@@ -3,7 +3,7 @@ import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
 import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
 import { numLoc } from "./core";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 import type { ProbationReview } from "./exits";
 import { craftOf } from "./people";
 import { orgOf, applyOrg, placeTeam } from "./orgs";
@@ -1019,7 +1019,7 @@ export function ensureWorksOn(s: GameState, teamId: string, pid?: string) {
     t.alloc.some((a) => a.target.kind === "product" && a.target.id === pid)
   )
     return;
-  addProductAlloc(t, { kind: "product", id: p.id }, tr("hiring for it"));
+  addProductAlloc(t, { kind: "product", id: p.id }, kept("hiring for it"));
 }
 /** [M118] Open positions sitting in a team that doesn't do that kind of work move to one that does (your choices
  * that fit are kept). Returns how many moved. */

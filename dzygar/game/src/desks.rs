@@ -24,7 +24,7 @@ pub fn room(s: &GameState, o: &Office) -> f64 {
 }
 /// Who belongs to an office; people without one are at the headquarters.
 pub fn occupants<'a>(s: &'a GameState, o: &'a Office) -> impl Iterator<Item = &'a Person> {
-    let main = s.headquarters().map(|h| &h.id);
+    let main = s.headquarters().or(s.offices.first()).map(|h| &h.id);
     let here = move |p: &&Person| p.office.as_ref().or(main) == Some(&o.id);
     s.people.iter().filter(here)
 }
@@ -69,7 +69,7 @@ impl Preferences {
     pub fn any(&self) -> bool {
         !self.prefer.is_empty() || !self.avoid.is_empty()
     }
-    fn allows(&self, cc: &str) -> bool {
+    pub fn allows(&self, cc: &str) -> bool {
         let on = |all: &[String]| all.iter().any(|x| x == cc);
         !on(&self.avoid) && (self.prefer.is_empty() || on(&self.prefer))
     }

@@ -471,6 +471,8 @@ pub struct Model {
     /// share of users who pay
     pub conv: f64,
     pub reach: f64,
+    /// how it earns, in a sentence
+    pub note: String,
 }
 #[derive(Deserialize)]
 pub struct Rule {

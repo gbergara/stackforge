@@ -2,6 +2,8 @@ import { CATS } from "./data/categories";
 import { activity, type ProductWork, type TaskContext } from "./activity";
 import { DUTY_SK, TASK_SK, skillMix, sv } from "./data/skills";
 import { tr, kept } from "../i18n/core";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
+
 import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
@@ -1105,8 +1107,8 @@ export function buildsOnly(s: GameState, t: Team): boolean {
 }
 /** [M118] Freezing a product takes it off development teams' lists. A team left with nothing picks the unfrozen product
  * with the fewest builders on it. Returns a sentence for the feed. */
-export function releaseFrozen(s: GameState, p: Product): string {
-  const out: string[] = [];
+export function releaseFrozen(s: GameState, p: Product): FeedMessage | "" {
+  const out: FeedMessage[] = [];
   p.thawTeams = [];
   const builders = (pid: string) =>
     s.teams
@@ -1120,19 +1122,19 @@ export function releaseFrozen(s: GameState, p: Product): string {
     const tot = t.alloc.reduce((a, x) => a + x.share, 0);
     if (tot > 0) {
       for (const a of t.alloc) a.share /= tot;
-      out.push(tr("{{v0}} drops it", { v0: t.name }));
+      out.push(feedMsg("{{v0}} drops it", { v0: t.name }));
       continue;
     }
     const next = s.products.filter((x) => x.id !== p.id && x.frozen == null).sort((a, b) => builders(a.id) - builders(b.id))[0];
     if (next) {
       t.alloc = [{ target: { kind: "product", id: next.id }, share: 1 }];
-      out.push(tr("{{v0}} moves to {{v1}}", { v0: t.name, v1: next.name }));
-    } else out.push(tr("{{v0}} has nothing left to build", { v0: t.name }));
+      out.push(feedMsg("{{v0}} moves to {{v1}}", { v0: t.name, v1: next.name }));
+    } else out.push(feedMsg("{{v0}} has nothing left to build", { v0: t.name }));
   }
-  return out.length ? ` ${out.join("; ")}.` : "";
+  return out.length ? feedMsg(" {{all}}.", { all: out.reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })) }) : "";
 }
 /** [M118] Resuming development: the teams that dropped it pick it up again (if they still exist). */
-export function thawFrozen(s: GameState, p: Product): string {
+export function thawFrozen(s: GameState, p: Product): FeedMessage | "" {
   const back: string[] = [];
   for (const id of p.thawTeams ?? []) {
     const t = s.teams.find((x) => x.id === id);
@@ -1141,7 +1143,7 @@ export function thawFrozen(s: GameState, p: Product): string {
     back.push(t.name);
   }
   p.thawTeams = undefined;
-  return back.length ? tr(" {{v0}} pick{{v1}} it up again.", { v0: back.join(", "), v1: back.length === 1 ? "s" : "" }) : "";
+  return back.length ? feedMsg(" {{v0}} pick{{v1}} it up again.", { v0: back.join(", "), v1: back.length === 1 ? "s" : "" }) : "";
 }
 
 const isProj = (t: TargetRef) => t.kind === "product" || t.kind === "contract";

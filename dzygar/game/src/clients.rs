@@ -195,7 +195,8 @@ fn add_fixed(t: &mut Team, target: &ActivityTarget) -> bool {
     t.alloc = jobs;
     true
 }
-fn add(t: &mut Team, target: ActivityTarget) {
+/// Gives a team new work with a share of its time, all the rest keeping its proportions; 1 for an equal part.
+pub fn add(t: &mut Team, target: ActivityTarget, share: f64) {
     let mut all = std::mem::take(&mut t.alloc);
     all.retain(|a| a.target != target);
     if all.is_empty() {
@@ -206,8 +207,10 @@ fn add(t: &mut Team, target: ActivityTarget) {
     // the rest had no time: the new work gets all of it
     let share = if total <= 0.0 {
         1.0
-    } else {
+    } else if share >= 0.999 {
         1.0 / (all.len() + 1) as f64
+    } else {
+        share
     };
     for a in &mut all {
         a.share = Num(if total > 0.0 {
@@ -346,7 +349,7 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize) -> bool {
         id: Some(id),
     };
     if !add_fixed(&mut s.teams[t], &target) {
-        add(&mut s.teams[t], target);
+        add(&mut s.teams[t], target, 1.0);
     }
     know(s, &o.client, &o.ctype, o.big);
     *s.clients[&o.client].paid += deposit;
@@ -354,11 +357,13 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize) -> bool {
 }
 
 /// The player's rules for client work, with the usual ones where they set nothing.
-struct Policy {
+pub struct Policy {
     most_jobs: f64,
-    most_share: f64,
-    day: f64,
-    days: (f64, f64),
+    pub most_share: f64,
+    /// the least a day
+    pub day: f64,
+    /// the shortest and longest jobs
+    pub days: (f64, f64),
     risk: String,
     price: bool,
     time: bool,
@@ -366,7 +371,7 @@ struct Policy {
     teams: Vec<String>,
     fill: bool,
 }
-fn policy(s: &GameState) -> Policy {
+pub fn policy(s: &GameState) -> Policy {
     let p = s.client_policy.clone().unwrap_or_default();
     let a = s.auto_clients.clone().unwrap_or_default();
     let old = s.auto_clients.as_ref();
@@ -410,7 +415,7 @@ impl Policy {
     fn allows(&self, t: &Team) -> bool {
         self.teams.is_empty() || self.teams.contains(&t.id)
     }
-    fn limit(&self, t: &Team) -> f64 {
+    pub fn limit(&self, t: &Team) -> f64 {
         if self.most_jobs > 0.0 {
             self.most_jobs
         } else {

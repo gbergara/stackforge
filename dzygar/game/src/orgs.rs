@@ -207,7 +207,7 @@ fn signature(s: &GameState, o: &Org) -> String {
     )
 }
 /// Shares out the work between the teams, in proportion to its load.
-fn apply(s: &mut GameState, o: &mut Org) {
+pub fn apply(s: &mut GameState, o: &mut Org) {
     let plan = plan(s, o);
     for id in &o.teams {
         let Some(at) = team(s, id) else {

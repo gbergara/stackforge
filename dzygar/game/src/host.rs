@@ -7,9 +7,11 @@ use dzygar_flow::{
 use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
+use crate::actions::{Action, act};
 use crate::careers::morale_and_careers;
 use crate::discovery::discovery;
 use crate::fatigue::fatigue;
+use crate::feed::render;
 use crate::home::{family, founder_seat};
 use crate::learn::{learn, sync_all};
 use crate::products::{launch_ready, product_day};
@@ -34,7 +36,15 @@ const PROFILE: GameProfile = GameProfile::new(
     b"stackforge.loc.v1",
 );
 
-pub struct World(pub GameState);
+/// The game, and what the last action answered.
+pub struct World(pub GameState, Option<String>);
+
+/// What a command asks for.
+#[derive(Clone)]
+pub enum Order {
+    Step(usize),
+    Act(Box<Action>),
+}
 
 impl CanonicalState for World {
     fn write_canonical(&self, w: &mut CanonicalHasher) {
@@ -137,7 +147,7 @@ impl RuleSet for Rules {
     type World = World;
     type Shard = ();
     type Patch = ();
-    type Cmd = usize;
+    type Cmd = Order;
     const PHASES: usize = 1;
 
     fn phase_key(_: usize) -> &'static str {
@@ -153,8 +163,11 @@ impl RuleSet for Rules {
     fn merge_phase(_: &mut World, _: usize, _: Vec<()>, _: &TickCtx) -> MergeOutcome {
         MergeOutcome::default()
     }
-    fn apply_command(w: &mut World, c: &Command<usize>, _: &TickCtx) -> Result<(), RejectCode> {
-        STEPS[c.action](&mut w.0);
+    fn apply_command(w: &mut World, c: &Command<Order>, _: &TickCtx) -> Result<(), RejectCode> {
+        match &c.action {
+            Order::Step(n) => STEPS[*n](&mut w.0),
+            Order::Act(a) => w.1 = act(&mut w.0, (**a).clone()).map(|m| render(&m)),
+        }
         Ok(())
     }
     fn hash_due(_: &TickCtx) -> bool {
@@ -165,7 +178,7 @@ impl RuleSet for Rules {
     }
     fn decode_snapshot(bytes: &[u8]) -> Result<World, SimError> {
         serde_json::from_slice(bytes)
-            .map(World)
+            .map(|s| World(s, None))
             .map_err(|_| SimError::Unsupported("game.badSave"))
     }
 }
@@ -179,22 +192,24 @@ impl WasmGame for Rules {
     fn config(_: &[u8]) -> Result<TickConfig, &'static str> {
         Ok(TickConfig::new(1, 1).with_profile(PROFILE))
     }
-    /// Day `u64`, step `u8`.
-    fn command(b: &[u8]) -> Result<Command<usize>, &'static str> {
+    /// Day `u64`, then a step's `u8`, or 255 and an action in JSON.
+    fn command(b: &[u8]) -> Result<Command<Order>, &'static str> {
         let (day, rest) = b.split_first_chunk::<8>().ok_or("game.badCommand")?;
-        let &[step] = rest else {
-            return Err("game.badCommand");
+        let order = match rest {
+            [255, action @ ..] => {
+                let action = serde_json::from_slice(action);
+                Order::Act(Box::new(action.map_err(|_| "game.badAction")?))
+            }
+            &[step] if usize::from(step) < STEPS.len() => Order::Step(step.into()),
+            _ => return Err("game.badCommand"),
         };
-        let step = usize::from(step);
-        if step >= STEPS.len() {
-            return Err("game.badCommand");
-        }
-        Ok(Command::new(0, 0, u64::from_le_bytes(*day), step))
+        Ok(Command::new(0, 0, u64::from_le_bytes(*day), order))
     }
-    /// 0: the whole state as JSON.
+    /// 0: the whole state as JSON. 1: what the last action answered.
     fn query(w: &World, kind: u32, _: &[u8]) -> Result<Vec<u8>, &'static str> {
         match kind {
             0 => Ok(Self::encode_snapshot(w)),
+            1 => Ok(w.1.clone().unwrap_or_default().into_bytes()),
             _ => Err("game.unknownQuery"),
         }
     }

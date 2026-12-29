@@ -197,7 +197,7 @@ fn page_at_night(s: &mut GameState, at: usize, h: f64) -> Option<usize> {
 }
 
 /// Why this product needs more people on operations, if it does.
-fn ops_need(s: &GameState, p: &Product) -> Option<FeedMessage> {
+pub fn ops_need(s: &GameState, p: &Product) -> Option<FeedMessage> {
     if p.stage == "dev" || !needs_servers(p) {
         return None;
     }

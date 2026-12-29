@@ -114,18 +114,18 @@ fn has_mobile(s: &GameState, at: &Places, t: &ActivityTarget) -> bool {
     })
 }
 
-fn duties(t: &Team) -> &[String] {
+pub fn duties(t: &Team) -> &[String] {
     t.duties.as_deref().unwrap_or_default()
 }
-fn covers(t: &Team, d: &str) -> bool {
+pub fn covers(t: &Team, d: &str) -> bool {
     duties(t).is_empty() || duties(t).iter().any(|x| x == d)
 }
-fn back_office(t: &Team) -> bool {
+pub fn back_office(t: &Team) -> bool {
     let office = |d: &String| matches!(d.as_str(), "finance" | "people" | "legal");
     !duties(t).is_empty() && duties(t).iter().all(office)
 }
 /// Teams that follow every product rather than a list of them.
-fn all_products(t: &Team) -> bool {
+pub fn all_products(t: &Team) -> bool {
     let scope = t.scope.as_deref();
     !back_office(t)
         && (scope == Some("all")
@@ -134,7 +134,7 @@ fn all_products(t: &Team) -> bool {
                 && !covers(t, "build")
                 && !covers(t, "clients")))
 }
-fn builds_only(s: &GameState, crew: &Crew, t: &Team) -> bool {
+pub fn builds_only(s: &GameState, crew: &Crew, t: &Team) -> bool {
     if back_office(t) || t.focus.as_deref() == Some("clients") {
         return false;
     }
@@ -183,7 +183,7 @@ pub fn follow_products(s: &mut GameState, crew: &Crew, t: usize) {
     }
 }
 /// Work left at nothing gets an equal part, taken from the rest.
-fn give_share(alloc: &mut [Allocation]) {
+pub fn give_share(alloc: &mut [Allocation]) {
     let n = alloc.len() as f64;
     let none = alloc.iter().filter(|a| *a.share < 0.01).count() as f64;
     if none == 0.0 {

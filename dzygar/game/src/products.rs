@@ -108,6 +108,12 @@ impl Market {
         }
     }
 }
+impl Product {
+    /// Everybody who could use it today.
+    pub fn market_size(&self, s: &GameState) -> f64 {
+        Market::of(s, self).size
+    }
+}
 /// How marketing, sales and support change the day.
 struct Effects {
     convert: f64,
@@ -128,7 +134,7 @@ fn missing_rules<'a>(s: &GameState, p: &'a Product) -> impl Iterator<Item = &'st
     p.rules().filter(move |r| r.from <= y && !met(r))
 }
 /// Adds the features new rules ask for, a year ahead.
-fn compliance(s: &mut GameState, at: usize) {
+pub fn compliance(s: &mut GameState, at: usize) {
     let y = s.year();
     let rules: Vec<&'static Rule> = s.products[at].rules().collect();
     for r in rules {
@@ -144,6 +150,9 @@ fn compliance(s: &mut GameState, at: usize) {
             origin: "compliance".into(),
             ..Default::default()
         });
+        if p.stage == "dev" {
+            continue;
+        }
         let industry = p
             .industry
             .as_deref()
@@ -217,7 +226,7 @@ fn next_feature(p: &Product) -> Option<usize> {
     let best = wanted.reduce(|a, b| if rank(b.1) > rank(a.1) { b } else { a });
     best.map(|(i, _)| i)
 }
-fn start_feature(s: &mut GameState, at: usize, feature: usize) {
+pub fn start_feature(s: &mut GameState, at: usize, feature: usize) {
     let p = &mut s.products[at];
     for f in &mut p.features {
         if f.status == "wip" {
@@ -409,7 +418,7 @@ fn press_score(s: &GameState, p: &Product, noise: f64) -> f64 {
     let score = 2.0 * rating_now(s, p) + 2.5 * worth.min(1.3) + noise;
     (round(score * 10.0) / 10.0).clamp(1.0, 10.0)
 }
-fn press_review(s: &mut GameState, at: usize) {
+pub fn press_review(s: &mut GameState, at: usize) {
     const OUTLETS: [(f64, &str); 6] = [
         (1990.0, "PC Semana magazine"),
         (1998.0, "Byte Ibérica"),

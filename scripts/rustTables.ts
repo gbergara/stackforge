@@ -259,6 +259,7 @@ const tables = {
     price: m.price,
     conv: m.conv,
     reach: MODEL_HOW[id as keyof typeof MODEL_HOW].reach,
+    note: m.note,
   })),
   industries: Object.values(INDUSTRY).map((i) => ({
     id: i.id,

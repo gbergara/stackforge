@@ -74,11 +74,13 @@ const TIMES_SALES: [(f64, f64); 16] = [
 /// What a buyer pays on top (Betton, Eckbo & Thorburn 2008).
 const PREMIUM: f64 = 0.3;
 
+/// What buyers pay for a euro of a software company's yearly sales.
+pub fn times_sales(at: f64) -> f64 {
+    line(&TIMES_SALES, at)
+}
 /// The value of a company from its sales, growth and margin.
 pub fn worth(at: f64, rev: f64, g: f64, margin: f64) -> f64 {
-    rev * line(&TIMES_SALES, at)
-        * (1.0 + 2.5 * g).clamp(0.5, 3.0)
-        * (0.6 + 2.0 * margin).clamp(0.3, 1.4)
+    rev * times_sales(at) * (1.0 + 2.5 * g).clamp(0.5, 3.0) * (0.6 + 2.0 * margin).clamp(0.3, 1.4)
 }
 
 pub fn deals(s: &mut GameState) {
@@ -328,7 +330,7 @@ fn claims(m: &TargetMetrics, key: &str) -> TargetMetrics {
 }
 
 const PARTS: [&str; 6] = ["Core", "Pro", "Go", "Cloud", "Studio", "Plus"];
-const COLORS: [&str; 8] = [
+pub const COLORS: [&str; 8] = [
     "#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#f2c94c", "#ff6b9e", "#8fb3ff",
 ];
 

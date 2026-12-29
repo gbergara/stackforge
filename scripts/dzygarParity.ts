@@ -3,10 +3,11 @@
 // Saved games given as files are played on instead of the public fixtures.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { deserialize, serialize, tick, type GameState } from "../src/engine";
+import { act, deserialize, serialize, tick, type Action, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { dateOf, rng } from "../src/engine/core";
+import { Rng } from "../src/engine/rng";
 import { depart, fatigueTick, learnTick, moraleAndCareers } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
 import { launchReadinessTick } from "../src/engine/launchAdvice";
@@ -75,6 +76,7 @@ import {
   scrambleProducts,
   scrambleRest,
 } from "./dzygarScramble";
+import { ACTIONS } from "./dzygarActions";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -103,7 +105,9 @@ const COUNTRIES_ALL = [...new Set(CITIES.map((c) => c.cc))];
 const same = () => false;
 interface Step {
   ts: (s: GameState) => void;
-  command: () => Uint8Array;
+  command: (s: GameState) => Uint8Array;
+  /** what an action answered, to compare too */
+  reply?: () => string;
   /** what isn't ported yet */
   skip: (s: GameState) => boolean;
   prepare?: (s: GameState, n: number) => void;
@@ -232,8 +236,40 @@ const small = Object.fromEntries(
     ];
   }),
 );
+/** what the player and the leaders do, one of each kind a day on an unusual game */
+const actions = Object.fromEntries(
+  Object.entries(ACTIONS).map(([t, make], k) => {
+    let a: Action = { t: "noop" },
+      said = "";
+    const step: Step = {
+      prepare: (s, d) => {
+        const seed = s.people.length * 1000 + d * 7 + k,
+          n = 66;
+        scramble(s, seed);
+        scrambleProducts(s, seed);
+        scrambleRest(s, seed);
+        scrambleCareers(s, seed);
+        scrambleStaff(s, seed, n);
+        scrambleClients(s, seed, n);
+        scrambleMonth(s, seed, n);
+        scrambleOwned(s, seed, n);
+        scrambleMoney(s, seed, n);
+        scrambleWorld(s, seed, n);
+        s.people.forEach(syncSkills);
+        a = make(s, new Rng(seed * 86_028_121 + 17));
+      },
+      command: () => new Uint8Array([255, ...new TextEncoder().encode(JSON.stringify(a))]),
+      ts: drawing((s) => void (said = act(s, structuredClone(a)))),
+      reply: () => said,
+      skip: same,
+      seen: (s) => [...news(s), `${t}: ${said.replace(/[\d.,]+/g, "#").slice(0, 60)}`],
+    };
+    return [`Action ${t}`, step];
+  }),
+);
 const steps: Record<string, Step> = {
   ...small,
+  ...actions,
   "A day of the products": products,
   "A day of the products, anything goes": {
     ...products,
@@ -339,7 +375,7 @@ for (const make of games) {
         a.people.forEach(syncSkills);
       }
       const init = json(a),
-        what = step.command();
+        what = step.command(a);
       let t0 = performance.now();
       step.ts(a);
       t.ts.push(performance.now() - t0);
@@ -351,7 +387,11 @@ for (const make of games) {
       game.advance();
       t.dzygar.push(performance.now() - t0);
       for (const k of step.seen?.(a) ?? []) seen.set(k, (seen.get(k) ?? 0) + 1);
-      const diff = differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
+      const answer = step.reply && new TextDecoder().decode(game.query(1)),
+        diff =
+          step.reply && step.reply() !== answer
+            ? `answered "${answer}", not "${step.reply()}"`
+            : differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
       if (diff) {
         bad++;
         if (bad <= 5) console.log(`${people} people, day ${s.day}, ${name}: ${diff}`);
