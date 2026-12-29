@@ -25,6 +25,7 @@ import { setLetGoHook, leaverShock, dropRefs } from "./people";
 import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
+import { announceLayoff, cancelLayoff } from "./layoffs";
 import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisitions";
 import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcing, setOutsourcingAuto } from "./outsourcing";
 import { declineRequest, endAgreement, setSeat, signRequest } from "./staffing";
@@ -193,6 +194,8 @@ export type Action =
   | { t: "buyCompany"; id: string; merge?: boolean }
   | { t: "dueDiligence"; id: string }
   | { t: "sellSub"; id: string }
+  | { t: "layoff"; ids: string[]; care?: boolean }
+  | { t: "layoffCancel" }
   | { t: "dismissExit"; id: string }
   | { t: "slo"; id: string; v: number }
   | { t: "ebPolicy"; id: string; on: boolean }
@@ -653,6 +656,10 @@ function run(s: GameState, a: Action): string {
       return buyCompany(s, a.id, a.merge);
     case "dueDiligence":
       return dueDiligence(s, a.id);
+    case "layoff": // [#355]
+      return announceLayoff(s, a.ids, a.care);
+    case "layoffCancel":
+      return cancelLayoff(s);
     case "sellSub":
       return sellSub(s, a.id);
     case "leaseOffice":

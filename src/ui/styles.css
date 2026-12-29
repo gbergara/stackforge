@@ -5161,11 +5161,14 @@ details.stmtmonth > summary > b {
   gap: 8px;
   align-content: start;
 }
-.seatcard.need {
+.planstep > .row {
+  flex: none;
+}
+.seatcard.wanted {
   border-style: dashed;
   border-color: var(--warn);
 }
-.seatcard.empty {
+.seatcard.free {
   border-style: dashed;
 }
 .seatfree {
@@ -5204,4 +5207,32 @@ details.stmtmonth > summary > b {
   .pacebar i {
     transition: none;
   }
+}
+/* [#355] staff cuts */
+.cutfacts {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+.cutlist {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+.cutrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--card2, var(--bg2));
+  cursor: pointer;
+}
+.cutrow > .cutname {
+  flex: 1 1 140px;
+}
+.cutrow small {
+  display: block;
 }

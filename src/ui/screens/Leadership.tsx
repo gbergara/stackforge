@@ -20,9 +20,8 @@ import {
   gaps,
   mgmtBoost,
   stepDone,
-  executor,
-  failChance,
-  leaderSkill,
+  executors,
+  stepChance,
   SEATS,
   SEAT_INFO,
   seatHolder,
@@ -33,7 +32,8 @@ import {
   type Okr,
 } from "../../engine/exec";
 import { fmt$ } from "../../engine";
-import { seatStatus, type SeatFact } from "../../engine/seatStatus";
+import { directorStatus, seatStatus, type SeatFact } from "../../engine/seatStatus";
+import { Cuts, CutsCard } from "../Layoffs";
 import { openDeep } from "../kit";
 import { Av, Pill } from "../kit";
 import { openPerson } from "../face";
@@ -112,6 +112,7 @@ const goFinding = (f: AdvisorFinding) => {
 
 /** A goal's steps: who does each one, what is done and what waits for you. */
 function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
+  const [cuts, setCuts] = useState(false);
   if (!o.steps?.length) return null;
   const saves = o.steps.reduce((a, x) => a + (stepDone(s, x) ? 0 : (x.save ?? 0)), 0);
   return (
@@ -119,7 +120,8 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
       {saves > 0 && <span className="tiny good">{tr("Saves up to {{v0}}/month", { v0: fmt$(saves) })}</span>}
       {o.steps.map((st) => {
         const ok = stepDone(s, st),
-          ex = executor(s, st);
+          [ex, back] = executors(s, st),
+          gap = st.key.startsWith("nav:costgap");
         return (
           <div key={st.id} className="planstep small">
             {live && (
@@ -152,30 +154,93 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
                   className={"planwho tiny " + (ex ? "good" : "warn")}
                   title={
                     ex
-                      ? tr("Gets ≈{{v0}}% of what they try done", { v0: Math.round((1 - failChance(leaderSkill(ex))) * 100) })
+                      ? tr("About {{v0}}% likely to get it done at each weekly try", { v0: Math.round(stepChance(s, st) * 100) })
                       : tr("Needs your decision")
                   }
                 >
-                  {ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s)}` : tr("You")}
+                  {ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s) ?? tr("director")}` : tr("You")}
                 </span>
               )}
+              {!ok && back && <span className="tiny dim"> {tr("· backed up by {{who}}", { who: back.name.split(" ")[0] })}</span>}
               {ok && st.by && <span className="tiny dim"> {tr("· done by {{by}}", { by: tx(st.by) })}</span>}
               <div className="tiny mute">{tx(st.why)}</div>
               {st.hold && !ok && <div className="tiny warn">{tr("On hold: {{why}}.", { why: tx(st.hold) })}</div>}
               {st.fail && !ok && <div className="tiny warn">{tr("Tried: {{fail}}.", { fail: tx(st.fail) })}</div>}
             </div>
             {live && !ok && (st.act || st.go) && (
-              <button
-                type="button"
-                className={"btn sm" + (st.act ? "" : " ghost")}
-                onClick={() => (st.act ? dispatch({ t: "okrStep", okr: o.id, step: st.id }) : openDeep(st.go![0], st.go![1] ?? {}))}
-              >
-                {st.act ? tr("Do it") : tr("Open")}
-              </button>
+              <div className="row" style={{ gap: 6 }}>
+                {st.go && (
+                  <button
+                    type="button"
+                    className="btn sm ghost"
+                    onClick={() => (gap ? setCuts(true) : openDeep(st.go![0], st.go![1] ?? {}))}
+                  >
+                    {gap ? tr("Staff cuts…") : tr("Open")}
+                  </button>
+                )}
+                {st.act && (
+                  <button type="button" className="btn sm" onClick={() => dispatch({ t: "okrStep", okr: o.id, step: st.id })}>
+                    {tr("Do it")}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         );
       })}
+      {cuts && <Cuts s={s} close={() => setCuts(false)} />}
+    </div>
+  );
+}
+
+/** [#357] The directors: who stands behind each chief, and what they do in this quarter's plan. */
+function Directors({ s }: { s: GameState }) {
+  const list = directorStatus(s);
+  if (!list.length) return null;
+  return (
+    <div className="card stack" style={{ gap: 10 }}>
+      <div className="row between wrap">
+        <h3>{tr("Directors")}</h3>
+        <span className="small mute">{tr("They do the plan's steps when there is no chief, and try again when a chief fails.")}</span>
+      </div>
+      <div className="seats">
+        {list.map((d) => (
+          <div key={d.org} className={"gitem stack seatcard" + (d.who ? "" : " free")} style={{ gap: 6 }}>
+            <div className="row" style={{ gap: 8 }}>
+              {d.who ? <Av p={d.who} /> : <span className="seatfree" aria-hidden="true" />}
+              <div>
+                <b>{tx(d.name)}</b>
+                <div className="tiny mute">{d.who ? d.who.name : tr("No director")}</div>
+              </div>
+            </div>
+            <span className="tiny mute">{tr("Teams: {{n}} · people: {{m}}", { n: d.teams, m: d.people })}</span>
+            {d.who ? (
+              <>
+                <span className="small">
+                  {d.chief
+                    ? tr("Backs up the {{seat}}", { seat: d.seat })
+                    : tr("Does the {{seat}}'s steps: that seat is empty", { seat: d.seat })}
+                </span>
+                <span className="tiny mute">{tr("Plan steps: {{open}} open, {{done}} done", { open: d.open, done: d.done })}</span>
+              </>
+            ) : (
+              <>
+                <span className="tiny warn">
+                  {tr(
+                    "Work is shared out monthly instead of weekly, nobody moves people between its teams, and no one backs up the {{seat}}.",
+                    {
+                      seat: d.seat,
+                    },
+                  )}
+                </span>
+                <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "orgs" })}>
+                  {tr("Choose a director")}
+                </button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -480,7 +545,7 @@ function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
       .filter(Boolean),
     free = !h.who || h.you;
   return (
-    <div className={"gitem stack seatcard" + (h.who ? "" : need ? " need" : " empty")}>
+    <div className={"gitem stack seatcard" + (h.who ? "" : need ? " wanted" : " free")}>
       <div className="row" style={{ gap: 8, alignItems: "flex-start" }}>
         {h.who ? <Av p={h.who} /> : <span className="seatfree" aria-hidden="true" />}
         <div style={{ flex: 1 }}>
@@ -517,9 +582,11 @@ function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
             <span className="tiny good">
               {d === "exec"
                 ? tr("Active now: +{{pct}}% output for {{n}} people.", { pct: st.boostPct, n })
-                : n > 0
-                  ? tr("Active now: +{{pct}}% output for {{n}} people in the department.", { pct: st.boostPct, n })
-                  : tr("Active now: +{{pct}}% output boost; no department staff to boost yet.", { pct: st.boostPct })}
+                : d === "coo"
+                  ? tr("Active now: +{{pct}}% output for {{n}} people in departments without a chief.", { pct: st.boostPct, n })
+                  : n > 0
+                    ? tr("Active now: +{{pct}}% output for {{n}} people in the department.", { pct: st.boostPct, n })
+                    : tr("Active now: +{{pct}}% output boost; no department staff to boost yet.", { pct: st.boostPct })}
             </span>
           )}
           {facts.length > 0 && <span className="tiny mute">{facts.join(" · ")}</span>}
@@ -563,6 +630,7 @@ function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
 }
 
 export function Leadership({ s }: { s: GameState }) {
+  const [cuts, setCuts] = useState(false);
   const e = s.exec,
     ceo = ceoOf(s),
     me = s.people.find((p) => p.founder)!,
@@ -719,6 +787,8 @@ export function Leadership({ s }: { s: GameState }) {
         </div>
       )}
 
+      <CutsCard s={s} open={() => setCuts(true)} />
+      {cuts && <Cuts s={s} close={() => setCuts(false)} />}
       <RelocReview s={s} />
 
       <div className="card stack" style={{ gap: 10 }}>
@@ -738,6 +808,8 @@ export function Leadership({ s }: { s: GameState }) {
           )}
         </span>
       </div>
+
+      <Directors s={s} />
 
       {e && e.hist.length > 0 && (
         <div className="card pad0">

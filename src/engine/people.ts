@@ -31,6 +31,7 @@ import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
 import { marketRole, payWhere, setPerf } from "./wages";
 import { severance } from "./labour";
+import { layoffMorale } from "./layoffs";
 import { holidayGlow } from "./vacation";
 import { delegatedPromotion, delegatedNotice, delegatedProbation } from "./leadership";
 import { noticeImpact, noticeImpactMsg, noticeExtraChoices } from "./noticeReview";
@@ -630,6 +631,8 @@ export function moraleParts(s: GameState, p: Person, tips = true): { k: string; 
         count: s.insolv?.late ?? 0,
       }),
     );
+  if (!p.founder && (s.layoffs?.length || s.layoffNotice))
+    add("Job cuts", layoffMorale(s), "People were let go, or will be soon. The memory fades over a year; a second round adds to it");
   if (!p.founder)
     add(
       "Recognition",
@@ -1300,6 +1303,8 @@ export const moraleLabels = () => [
   tr("Wages paid late"),
   tr("Recognition"),
   tr("Events"),
+  tr("Job cuts"),
+  tr("People were let go, or will be soon. The memory fades over a year; a second round adds to it"),
   // the tips
   tr("Your own company: you start motivated"),
   tr("What you take home against living costs, your home and your car"),

@@ -13,7 +13,8 @@ export interface Severance {
   parts: string[];
 }
 const M = (n: number) => n; // months of pay
-export function severance(s: GameState, p: Person, probation: boolean): Severance {
+/** `economic`: a dismissal because the company loses money, which Spanish law prices lower. */
+export function severance(s: GameState, p: Person, probation: boolean, economic = false): Severance {
   const m = p.salary,
     d = (m * 12) / 365,
     yrs = Math.max(0, (s.day - p.hired) / 365),
@@ -30,6 +31,12 @@ export function severance(s: GameState, p: Person, probation: boolean): Severanc
   switch (cc) {
     case "ES": {
       law = "Spanish law (Estatuto de los Trabajadores)";
+      if (economic) {
+        // art. 53.1: objective dismissal for economic reasons. Notice was 30 days until Law 35/2010
+        add("20 days' pay per year worked (dismissal for economic reasons), up to 12 months", Math.min(12 * m, 20 * d * yrs));
+        add("Notice paid in lieu", (y < 2011 ? 30 : 15) * d);
+        break;
+      }
       const pre = y < 2012,
         days = pre ? 45 : 33,
         cap = pre ? 42 : 24;

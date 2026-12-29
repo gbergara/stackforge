@@ -877,6 +877,10 @@ export interface GameState {
   breaches?: { d: number; prod: string; records: number; cost: number; fine: number; law: string; days?: number }[];
   /** [M100] everyone who has left, for the retention report */
   exits?: import("./exits").ExitRec[];
+  /** [#355] rounds of staff cuts, cuts announced and waiting, and the last time the CFO raised it */
+  layoffs?: import("./layoffs").LayoffRound[];
+  layoffNotice?: import("./layoffs").LayoffNotice;
+  layoffAsk?: number;
   /** [M97] history of every office, home and rental (see prophist.ts) */
   propHist?: Record<string, import("./prophist").PropRec>;
   /** [M85] last yearly pay review */

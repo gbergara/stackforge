@@ -441,8 +441,8 @@ describe("[#272] C-level seats have real, visible effects", () => {
     expect(X.cooWork(s).pending).toBe(1);
     for (let i = 0; i < 10 && !st.done; i++) {
       s.day++;
-      s.exec!.day = s.day - 1;
-      X.execMonth(s);
+      s.exec!.day = s.day - 7;
+      X.execWeek(s);
     }
     expect(st.done).toBe(true);
     expect(st.by).toContain("(COO)");

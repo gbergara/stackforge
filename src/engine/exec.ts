@@ -36,7 +36,12 @@ import { officeMonthly, occupants } from "./offices";
 import { officeDesks, officeShortage } from "./officeAdvice";
 import { hostingOf } from "./ledger";
 import { PERKS } from "./data/gear";
-import { atRisk, legalCov } from "./employment";
+import { atRisk, legalCov, riskOf } from "./employment";
+import { hasEntity, workCountry } from "./ledger";
+import { hiringFreeze } from "./layoffs";
+import { launchAdvice } from "./launchAdvice";
+import { buildersMissing, CREW, freeBuilders, productDraft } from "./productDraft";
+import { ratingParts } from "./products";
 
 export type OkrKind =
   | "advisor"
@@ -103,6 +108,8 @@ export interface Step {
   by?: string;
   /** [#352] why its owner is waiting (a hire the money doesn't allow yet) */
   hold?: string;
+  /** [#357] trying again before this day is pointless: the last attempt changed nothing */
+  next?: number;
 }
 export interface Strategy {
   focus: "survive" | "foundations" | "enter" | "grow" | "acquire" | "scale" | "profit";
@@ -122,6 +129,8 @@ export interface ExecState {
   hist: { q: string; okrs: Okr[]; avg: number; misread?: string; skipped?: string[] }[];
   /** [M115] the CEO's strategy, and whether the CEO approves and runs each quarter's plan */ strategy?: Strategy;
   delegate?: boolean;
+  /** [#357] what your leaders did and failed to do since the last monthly note */
+  work?: { done: [string, string][]; failed: [string, string][] };
 }
 
 /** Maximum goals a quarter plan can pick: up to five, never forced. */
@@ -959,27 +968,31 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
               dir: 1,
             });
         } else {
-          const goal = m.heads < 10 ? 10 : Math.min(50, m.heads + 8);
-          add(x, {
-            title: tr("Grow the team to {{goal}} people", { goal }),
-            why: tr("{{v0}} now. {{v1}}", {
-              v0: m.heads,
-              v1:
-                goal === 10
-                  ? tr("10 people is the scale-up mark.")
-                  : goal === 50
-                    ? tr("50 people makes you a mid-size company.")
-                    : goal === 250
-                      ? tr("250 people makes you a corporation.")
-                      : tr("Growth needs hands."),
-            }),
-            kind: "heads",
-            base: m.heads,
-            target: goal,
-            dir: 1,
-            act: job("fullstack"),
-            actL: tr("Post a job: full-stack developer"),
-          });
+          // [#357] headcount follows the work here too: what leads ask for, up to 8 a quarter. Below ten, growing is the point
+          const goal = m.heads < 10 ? 10 : Math.min(50, m.heads + Math.min(8, hd.n));
+          if (goal > m.heads)
+            add(x, {
+              title: tr("Grow the team to {{goal}} people", { goal }),
+              why: tr("{{v0}} now. {{v1}}", {
+                v0: m.heads,
+                v1:
+                  goal === 10
+                    ? tr("10 people is the scale-up mark.")
+                    : hd.n > 0 && goal !== 50
+                      ? tr("The work asks for {{n}} more: {{why}}.", { n: hd.n, why: hd.why })
+                      : goal === 50
+                        ? tr("50 people makes you a mid-size company.")
+                        : goal === 250
+                          ? tr("250 people makes you a corporation.")
+                          : tr("Growth needs hands."),
+              }),
+              kind: "heads",
+              base: m.heads,
+              target: goal,
+              dir: 1,
+              act: job("fullstack"),
+              actL: tr("Post a job: full-stack developer"),
+            });
         }
         const space = officeShortage(s);
         if (space.short)
@@ -1384,8 +1397,10 @@ export function ceoRuns(s: GameState, rec: Okr[]) {
     feedMsg("Focus: {{v0}}.\n\n{{v1}}{{v2}}{{v3}}", {
       v0: s.exec.strategy?.title ?? "growth",
       v1: planText(s, rec),
-      v2: done.length ? feedMsg("\n\nDone already: {{v0}}.", { v0: done.join(", ") }) : "",
-      v3: failed.length ? feedMsg("\nDidn't get done: {{v0}} (still on the plan; you can do it yourself).", { v0: failed.join(", ") }) : "",
+      v2: done.length ? feedMsg("\n\nDone already: {{v0}}.", { v0: done.map((x) => x[1]).join(", ") }) : "",
+      v3: failed.length
+        ? feedMsg("\nDidn't get done: {{v0}} (still on the plan; you can do it yourself).", { v0: failed.map((x) => x[1]).join(", ") })
+        : "",
     }),
     [{ label: feedMsg("Got it"), action: { t: "noop" } as never }],
   );
@@ -1400,7 +1415,7 @@ export function planText(s: GameState, okrs: Okr[]): string {
           .filter((st) => !stepDone(s, st))
           .map((st) => {
             const ex = executor(s, st);
-            return `\n   – ${st.l}: ${ex ? `${ex.name.split(" ")[0]} (${seatOf(ex, s)})` : "YOU"}`;
+            return `\n   – ${st.l}: ${ex ? byLine(s, ex) : tr("You")}`;
           })
           .join("")}`,
     )
@@ -1426,16 +1441,20 @@ export function stepSeat(st: Step): string {
                 : ["qa", "ops", "design"].includes(a)
                   ? "eng"
                   : a === "support"
-                    ? "exec"
+                    ? "support"
                     : "people";
   if (["prio", "feat", "autopick", "platform", "freeze"].includes(k)) return "eng";
-  if (k === "closeposts") return "people";
+  if (k === "jobs" || k === "closeposts" || k === "addperk" || st.key === "nav:closestale") return "people"; // [#357]
+  if (st.key.startsWith("nav:enter") || k === "launch") return "product";
+  if (st.key.startsWith("nav:focus")) return "sales";
+  if (k === "contract") return "legal";
+  if (k === "opsduty" || k === "debt") return "eng";
   if (k === "clauses") return "legal";
   if (k === "newteam") return "exec";
   if (k === "price") return "marketing";
   if (k === "autoclients") return "sales";
   if (k === "raise") return "people";
-  if (["perk", "office", "sub", "dd", "buy"].includes(k)) return "finance";
+  if (["perk", "office", "let", "sub", "dd", "buy"].includes(k)) return "finance";
   return "you";
 }
 /** A leader's skill at getting things done in their seat (0–100): leadership and the craft of the seat. */
@@ -1446,18 +1465,99 @@ export const leaderSkill = (p: Person) =>
       0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
 /** Chance a leader's attempt at a step fails: 5% for the best, 35% for the weakest. */
 export const failChance = (skill: number) => 0.05 + 0.3 * (1 - clamp(skill, 0, 100) / 100);
-/** Who carries out a step on their own: the hired holder of its seat; for an empty seat, a CEO you delegated to; else you. */
-export function executor(s: GameState, st: Step): Person | null {
-  if (!st.act || (st.act as { t: string }).t === "buyCompany") return null;
-  const seat = st.key.startsWith("advisor:") ? advisorSeat(s, st.key.slice("advisor:".length)) : stepSeat(st);
-  if (seat !== "you" && seat !== "exec") {
-    const h = seatHolder(s, seat);
-    if (h.who && !h.you) return h.who;
+/** [#357] The seats each kind of organization works for: its director stands in for that chief, or backs them up. */
+export const ORG_SEATS: Record<string, string[]> = {
+  build: ["eng"],
+  ops: ["eng"],
+  sre: ["eng"],
+  security: ["security"],
+  product: ["product"],
+  growth: ["marketing", "sales"],
+  support: ["support"],
+  clients: ["sales"],
+  finance: ["finance"],
+  people: ["people"],
+  legal: ["legal"],
+};
+/** The hired director of an organization that works for a seat. A chief who also directs one doesn't count twice. */
+export function directorOf(s: GameState, seat: string): Person | null {
+  for (const o of s.orgs ?? []) {
+    if (!o.director || !ORG_SEATS[o.duty]?.includes(seat)) continue;
+    const p = s.people.find((x) => x.id === o.director);
+    if (p && !p.founder && !isCLevel(p)) return p;
   }
-  const ceo = ceoOf(s);
-  if (ceo && s.exec?.delegate) return ceo;
+  return null;
+}
+/** Everyone who can carry a step out on their own, in order: the seat's chief, its director, the Head of People (hiring),
+ * the CMO (new markets), a CEO you delegated to, the COO. */
+export function executors(s: GameState, st: Step): Person[] {
+  const t = (st.act as { t: string } | undefined)?.t;
+  if (!t || t === "buyCompany" || t === "buyOffice") return []; // big cheques stay yours
+  const seat = st.key.startsWith("advisor:") ? advisorSeat(s, st.key.slice("advisor:".length)) : stepSeat(st),
+    out: Person[] = [],
+    add = (p: Person | null | undefined) => {
+      if (p && !p.founder && !out.includes(p)) out.push(p);
+    };
+  if (seat !== "you" && seat !== "exec") {
+    const seats = [seat, ...(t === "postJob" ? ["people"] : t === "newProduct" ? ["marketing"] : seat === "legal" ? ["people"] : [])];
+    for (const d of seats) {
+      const h = seatHolder(s, d);
+      if (!h.you) add(h.who);
+      add(directorOf(s, d));
+    }
+  }
+  if (s.exec?.delegate) add(ceoOf(s));
   // [#35] a COO carries out the steps nobody else owns (Bennett & Miles 2006: the COO as the executor of the plan)
-  return s.people.find((p) => p.role === "coo") ?? null;
+  add(s.people.find((p) => p.role === "coo"));
+  return out;
+}
+/** Who carries out a step on their own; null when it waits for you. */
+export const executor = (s: GameState, st: Step): Person | null => executors(s, st)[0] ?? null;
+/** Chance a step gets done at one attempt: its owner tries, and if that fails whoever stands behind them tries too
+ * (two independent units in parallel: 1 − p₁·p₂, Barlow & Proschan 1975). */
+export const stepChance = (s: GameState, st: Step) =>
+  1 -
+  executors(s, st)
+    .slice(0, 2)
+    .reduce((a, p) => a * failChance(leaderSkill(p)), 1);
+/** [#357] Why nobody should start a step now, or undefined when it can go ahead. */
+function stepHold(s: GameState, okrs: Okr[], o: Okr, st: Step, jobs: number): string | undefined {
+  const a = st.act as { t: string; sal?: number; role?: RoleId; id?: string };
+  if (a.t === "postJob") {
+    if (hiringFreeze(s)) return tr("no new posts within three months of job cuts");
+    if (s.jobs.length >= 4 + Math.ceil(s.people.length / 15) || jobs >= 2 + Math.floor(s.people.length / 25))
+      return tr("enough posts are open already; this one goes out when there's room");
+    if (a.role === "support" && st.key.startsWith("jobs:") && supportOverstaffed(s))
+      return tr("support already keeps up with every ticket");
+    if (st.key.startsWith("jobs:") && dutyOfRole(a.role as RoleId) === "build" && o.kind !== "enter" && !buildHasRoom(s))
+      return tr("your products don't need more builders now");
+    if (!canAfford(s, promised(s) + (a.sal ?? 0) * 1.3))
+      return tr("waiting: this salary would leave less than {{n}} months of money", { n: SAFE_MONTHS }); // [#352]
+  }
+  if (a.t === "dueDiligence" && s.cash < 20000) return tr("not enough cash for the due diligence");
+  if (a.t === "raise") {
+    const p = s.people.find((x) => x.id === a.id);
+    if (p && !canAfford(s, p.salary * ((a as { pct?: number }).pct ?? 10) * 0.013))
+      return tr("waiting: this salary would leave less than {{n}} months of money", { n: SAFE_MONTHS });
+  }
+  if (a.t === "newProduct") {
+    if (runway(s) < SAFE_MONTHS) return tr("a new product needs six months of money first");
+    if (s.products.some((p) => p.stage === "dev" && p.frozen == null && p.closing == null))
+      return tr("one new product at a time: finish the one being built");
+    if (!freeBuilders(s)) return tr("another product needs three engineers of its own; hire builders first");
+  }
+  if (a.t === "launch") {
+    const p = s.products.find((x) => x.id === a.id),
+      adv = p && launchAdvice(s, p);
+    if (adv && adv.next !== "launch") return tr("not ready to launch yet");
+  }
+  // two goals asking for opposite things on the same product: bugs first while they hurt
+  if (st.key.startsWith("feat:")) {
+    const p = s.products.find((x) => x.id === a.id);
+    if (p && p.bugs > 8 && okrs.some((x) => x !== o && x.end == null && (x.steps ?? []).some((y) => y.key.startsWith(`prio:${p.id}:`))))
+      return tr("another goal has {{name}} on bugs first", { name: p.name });
+  }
+  return undefined;
 }
 /** [#130] the security maturity of the least secure live product, 0–1 */
 export const secFloor = (s: GameState) => {
@@ -1496,70 +1596,59 @@ export function cooWork(s: GameState, q?: string): { who: Person | null; pending
 /** Monthly cost of the posts already open, with employer costs. */
 const promised = (s: GameState) => s.jobs.reduce((a, j) => a + j.sal * (j.count ?? 1) * 1.3, 0);
 /** Each leader works through the steps they own; each attempt can fail, more often for a weaker leader. */
-function leadersWork(s: GameState, okrs: Okr[], only?: Person): { done: string[]; failed: string[]; by: Map<string, string[]> } {
-  const done: string[] = [],
-    failed: string[] = [],
-    by = new Map<string, string[]>();
+function leadersWork(s: GameState, okrs: Okr[]): { done: [string, string][]; failed: [string, string][] } {
+  const done: [string, string][] = [],
+    failed: [string, string][] = [];
   let jobs = 0;
   for (const o of okrs)
     for (const st of o.steps ?? []) {
       if (!st.act || stepDone(s, st)) continue;
-      const ex = executor(s, st);
-      if (!ex || (only && ex !== only)) continue;
+      const crew = executors(s, st).slice(0, 2);
+      if (!crew.length || s.day < (st.next ?? 0)) continue;
       const t = (st.act as { t: string }).t;
-      if (t === "postJob" && (s.jobs.length >= 4 + Math.ceil(s.people.length / 15) || jobs >= 2 + Math.floor(s.people.length / 25)))
-        continue; // not while hiring is already busy
-      if (t === "dueDiligence" && s.cash < 20000) continue;
-      st.hold = undefined;
-      if (t === "postJob" && !canAfford(s, promised(s) + (st.act as { sal?: number }).sal! * 1.3)) {
-        st.hold = tr("waiting: this salary would leave less than {{n}} months of money", { n: SAFE_MONTHS }); // [#352]
-        continue;
-      }
-      if (t === "postJob") jobs++;
-      const who = `${ex.name.split(" ")[0]} (${seatOf(ex, s)})`;
-      if (hashGauss(`${s.day}:${st.id}:x`) > normInv(1 - failChance(leaderSkill(ex)))) {
-        st.fail = `${who} ${FAILS[Math.abs(Math.floor(hashGauss(st.id) * 1000)) % FAILS.length]}`;
-        failed.push(`${st.l} (${who})`);
-        continue;
+      st.hold = stepHold(s, okrs, o, st, jobs);
+      if (st.hold) continue;
+      if (t === "newProduct") {
+        const d = productDraft(s, (st.act as { cat: CategoryId }).cat); // today's team, name and technology
+        if (!d) continue;
+        st.act = { t: "newProduct", ...d } as Action;
       }
       if (st.key.startsWith("jobs:")) {
-        // [M119] post for the rest of the count, within the monthly hiring limits
-        // one post for everyone still missing (hired since the plan + already posted count)
+        // [M119] one post for everyone still missing (hired since the plan + already posted count)
         const [, role, wantRaw] = st.key.split(":"),
           g = jobsProgress(s, role);
-        // Guardrails: an old plan step cannot re-create support overstaffing or hire builders into saturated products.
-        if (role === "support" && supportOverstaffed(s)) continue;
-        if (dutyOfRole(role as RoleId) === "build" && !buildHasRoom(s)) continue;
         let want = +wantRaw;
-        if (o.kind === "heads" && (o.base ?? 0) >= 50) {
-          const demand = headDemand(s).roles.get(role) ?? 0;
-          want = Math.min(want, demand);
-        }
+        if (o.kind === "heads" && (o.base ?? 0) >= 50) want = Math.min(want, headDemand(s).roles.get(role) ?? 0);
         let need = want - g.hired - g.open;
         while (need > 1 && !canAfford(s, promised(s) + (st.act as { sal?: number }).sal! * 1.3 * need)) need--;
-        if (need <= 0 || s.jobs.length >= 4 + Math.ceil(s.people.length / 15)) continue;
+        if (need <= 0) {
+          st.hold = tr("the work doesn't ask for them any more");
+          continue;
+        }
         st.act = { ...(st.act as object), count: need } as unknown as Action;
-        const k = s.jobs.length;
-        runStep(s, o.id, st.id);
-        if (s.jobs.length <= k) continue;
-        const n = need;
-        jobs++;
-        const l = `${st.l}: posted ${n}`;
-        done.push(l);
-        st.fail = undefined;
-        st.by = who;
-        by.set(who, [...(by.get(who) ?? []), l]);
+      }
+      // the owner tries; if it fails, whoever stands behind them does
+      const ex = crew.find((p, i) => hashGauss(`${s.day}:${st.id}:x${i || ""}`) <= normInv(1 - failChance(leaderSkill(p))));
+      if (!ex) {
+        st.fail = FAILS[Math.abs(Math.floor(hashGauss(st.id) * 1000)) % FAILS.length](byLine(s, crew[0]));
+        failed.push([byLine(s, crew[0]), st.l]);
         continue;
       }
-      runStep(s, o.id, st.id);
-      if (!st.done) continue;
-      done.push(st.l);
+      const posts = s.jobs.length,
+        why = runStep(s, o.id, st.id);
+      if (t === "postJob" && s.jobs.length > posts) jobs++;
+      if (!st.done && s.jobs.length <= posts) {
+        st.hold = why ? why.replace(/\.$/, "") : tr("nothing to change today");
+        st.next = s.day + 28;
+        continue;
+      }
       st.fail = undefined;
-      st.by = who;
-      by.set(who, [...(by.get(who) ?? []), st.l]);
+      st.by = byLine(s, ex);
+      done.push([st.by, st.l]);
     }
-  return { done, failed, by };
+  return { done, failed };
 }
+const byLine = (s: GameState, p: Person) => `${p.name.split(" ")[0]} (${seatOf(p, s) ?? mgrTitle(p.role, p.level)})`;
 const ceoWork = (s: GameState, okrs: Okr[]) => leadersWork(s, okrs);
 const dealStep = (key: string) => key === "nav:deals" || key.startsWith("dd:") || key.startsWith("buy:");
 /** Deal targets expire every month: keep their steps on today's market instead of naming a company that is gone. */
@@ -1668,29 +1757,51 @@ export function replan(s: GameState): string {
   }
   return "";
 }
-/** [M117] Monthly: plans adjust; a CEO you delegated to keeps working through the steps. */
+/** [#357] Every week your leaders work on the plan: a failed attempt costs a week, not a month. */
+export function execWeek(s: GameState) {
+  const e = s.exec;
+  if (!e?.held || !e.picked.length || s.day === e.day || (s.day - e.day) % 7) return;
+  const w = leadersWork(
+    s,
+    e.props.filter((o) => e.picked.includes(o.id)),
+  );
+  if (!w.done.length && !w.failed.length) return;
+  e.work ??= { done: [], failed: [] };
+  e.work.done.push(...w.done);
+  e.work.failed.push(...w.failed);
+}
+/** [M117] Monthly: plans adjust, and you hear what your leaders got done. */
 export function execMonth(s: GameState) {
   const e = s.exec;
   if (!e?.props.length) return;
   refreshPlans(s);
-  if (!e.held || e.day === s.day) return;
-  const { by, failed } = leadersWork(
+  if (!e.held || e.day === s.day || !e.work) return;
+  const { done, failed } = e.work,
+    open = new Set(e.props.flatMap((o) => (o.steps ?? []).filter((st) => !stepDone(s, st)).map((st) => st.l))),
+    group = (l: [string, string][]) => {
+      const m = new Map<string, Set<string>>();
+      for (const [who, what] of l) m.set(who, (m.get(who) ?? new Set()).add(what));
+      return [...m].map(([who, x]) => `${who}: ${[...x].join(", ")}.`).join(" ");
+    },
+    late = group(failed.filter(([, l]) => open.has(l))); // what failed and was done a week later is no news
+  e.work = undefined;
+  if (!done.length && !late) return;
+  feed(
     s,
-    e.props.filter((o) => e.picked.includes(o.id)),
+    done.length ? "good" : "",
+    feedMsg("The executive team worked on the plan"),
+    done.length && late
+      ? feedMsg("{{done}} Still not done: {{late}} They try again every week; you can do it yourself too.", { done: group(done), late })
+      : done.length
+        ? group(done)
+        : feedMsg("Still not done: {{late}} They try again every week; you can do it yourself too.", { late }),
   );
-  if (by.size || failed.length)
-    feed(
-      s,
-      by.size ? "good" : "",
-      feedMsg("The executive team worked on the plan"),
-      `${[...by.entries()].map(([w, l]) => `${w}: ${l.join(", ")}.`).join(" ")}${failed.length ? ` Didn't get done: ${failed.join(", ")} (still on the plan; you can do it yourself).` : ""}`,
-    );
 }
 const FAILS = [
-  "got stuck waiting on someone's sign-off",
-  "slipped behind other fires this week",
-  "was started, then dropped",
-  "was handed to someone who never followed up",
+  (who: string) => tr("{{who}} got stuck waiting for someone to sign off", { who }),
+  (who: string) => tr("other problems came first for {{who}} this week", { who }),
+  (who: string) => tr("{{who}} started and then dropped it", { who }),
+  (who: string) => tr("{{who}} handed it to someone who never followed up", { who }),
 ];
 /** Inverse of the standard normal CDF (Acklam's rational approximation). */
 function normInv(p: number): number {
@@ -1773,6 +1884,8 @@ type DeptCache = {
   founderLead: number;
   leaders: DeptLead[];
   map: Record<string, number>;
+  /** departments nobody heads: the COO's lift, or 1 */
+  rest: number;
 };
 const fnCache = new WeakMap<GameState, DeptCache>();
 /** [#321] Stable-phase cache: build the department bonus table once from a roster scan, then validate only the
@@ -1820,6 +1933,8 @@ export function deptBoost(s: GameState, p: Person): number {
       const k = fam(ms);
       m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (me.lead ?? 0)) / 100);
     }
+    // [#357] a COO runs the departments nobody heads, at half a chief's effect
+    const coo = leaders.find((x) => x.role === "coo");
     c = {
       arr,
       len: arr.length,
@@ -1831,10 +1946,11 @@ export function deptBoost(s: GameState, p: Person): number {
       founderLead: me?.lead ?? 0,
       leaders,
       map: m,
+      rest: coo ? 1 + (0.02 * coo.lead) / 100 : 1,
     };
     fnCache.set(s, c);
   }
-  return c.map[fam(roleOf(p.role).d)] ?? 1;
+  return c.map[fam(roleOf(p.role).d)] ?? c.rest;
 }
 /** [M116] What a person's output is multiplied by: the hired CEO's management boost and their department head's boost. */
 export const outputBoost = (s: GameState, p: Person) => mgmtBoost(s) * deptBoost(s, p);
@@ -1843,6 +1959,16 @@ export const outputBoost = (s: GameState, p: Person) => mgmtBoost(s) * deptBoost
 // Steps follow the levers the game models: priorities (bugs vs features), price against the reference price
 // (elasticity), the ad rate's churn, hiring by need, the client autopilot and negotiation, platform/ops coverage.
 const prodOf = (s: GameState, id?: string) => s.products.find((p) => p.id === id);
+/** Ops duty for the team with the most ops people, when it already has a list of duties. */
+function opsDutyAct(s: GameState): Action | undefined {
+  const n = (ids: string[]) => ids.filter((id) => s.people.some((p) => p.id === id && roleOf(p.role).d === "ops")).length,
+    t = s.teams.filter((x) => !x.sub && x.duties?.length && n(x.members)).sort((a, b) => n(b.members) - n(a.members))[0];
+  return t ? ({ t: "teamDuties", team: t.id, duties: [...t.duties!, "ops"] } as Action) : undefined;
+}
+function draftAct(s: GameState, cat: CategoryId): Action | undefined {
+  const d = CATS[cat] && productDraft(s, cat);
+  return d ? ({ t: "newProduct", ...d } as Action) : undefined;
+}
 export function planFor(s: GameState, o: Okr): Step[] {
   const out: Step[] = [],
     live = s.products.filter((p) => p.stage !== "dev");
@@ -2046,6 +2172,32 @@ export function planFor(s: GameState, o: Okr): Step[] {
           key: "job:qa",
           act: job("qa"),
         });
+      if (o.kind === "rating" && p) {
+        // [#357] what pulls the rating down most, from the rating formula itself
+        const worst = ratingParts(s, p).parts.reduce((a, x) => (x.stars < a.stars ? x : a)),
+          v1 = Math.abs(worst.stars).toFixed(1);
+        if (worst.k === "quality" && worst.stars < -0.05)
+          add({
+            l: tr("Pay down technical debt on {{v0}}", { v0: p.name }),
+            why: tr("Code quality takes {{v1}} stars off the rating: more than anything else.", { v1 }),
+            key: `debt:${p.id}`,
+            act: { t: "priorities", id: p.id, debt: 0.4, bugs: 0.3, features: 0.3 } as never,
+          });
+        if (worst.k === "features" && worst.stars < -0.05 && p.bugs <= 8)
+          add({
+            l: tr("Set {{v0}} to features first", { v0: p.name }),
+            why: tr("Users expect more than it does: missing features take {{v1}} stars off the rating.", { v1 }),
+            key: `feat:${p.id}`,
+            act: { t: "priorities", id: p.id, features: 0.7, bugs: 0.2, debt: 0.1 } as never,
+          });
+        if (worst.k === "support" && worst.stars < -0.05)
+          add({
+            l: tr("Hire support for {{v0}}", { v0: p.name }),
+            why: tr("Slow answers take {{v1}} stars off the rating.", { v1 }),
+            key: `job:support:${p.id}`,
+            act: job("support"),
+          });
+      }
       if (o.kind === "rating" && p && !p.autoPick)
         add({
           l: tr("Build what users vote for on {{v0}}", { v0: p.name }),
@@ -2076,6 +2228,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           why: tr("A Platform team with the Ops duty covers every product with one on-call rota."),
           key: "platform",
           go: ["team", { team: "teams" }],
+          act: opsDutyAct(s),
         });
       for (let i = 0; i < Math.min(2, need); i++)
         add({
@@ -2347,10 +2500,22 @@ export function planFor(s: GameState, o: Okr): Step[] {
     case "enter":
       add({
         l: tr("Design a {{v0}}", { v0: CATS[o.cat as CategoryId] ? tr(CATS[o.cat as CategoryId].l).toLowerCase() : tr("new product") }),
-        why: tr("Products → New product: the designer shows the market research and stack advice."),
+        why: tr("Your CPO or CMO drafts it with a team that has room; or design it yourself in Products → New product."),
         key: `nav:enter:${o.cat}`,
         go: ["products", {}],
+        act: draftAct(s, o.cat as CategoryId),
       });
+      {
+        // [#357] a second product needs engineers of its own: the plan hires them first
+        const n = buildersMissing(s);
+        if (n > 0)
+          add({
+            l: tr("Hire engineers for it: {{n}}", { n }),
+            why: tr("Each product needs about {{n}} engineers of its own; with fewer, the new one starves the old one.", { n: CREW }),
+            key: `jobs:fullstack:${n}`,
+            act: job("fullstack", 2, s.products.find((q) => q.frozen == null && q.closing == null)?.id),
+          });
+      }
       if (!has("design"))
         add({
           l: tr("Hire a product designer"),
@@ -2390,6 +2555,13 @@ export function planFor(s: GameState, o: Okr): Step[] {
       });
       break;
     case "tested":
+      for (const x of s.products.filter((q) => !q.autoPick && q.frozen == null && q.closing == null).slice(0, 3))
+        add({
+          l: tr("Build what {{v0}}'s users vote for", { v0: x.name }),
+          why: tr("Tested hits first, then the most-voted requests."),
+          key: `autopick:${x.id}`,
+          act: { t: "autoPick", id: x.id, v: true } as never,
+        });
       add({
         l: tr("Let the backlog build the tested hits"),
         why: tr("Products → Backlog: keep “Build the most-wanted next” on, so hits go first and duds wait."),
@@ -2422,8 +2594,9 @@ export function planFor(s: GameState, o: Okr): Step[] {
         add({
           l: tr("Sort out {{name}}'s contract", { name: x.name.split(" ")[0] }),
           why: tr("Move them onto an employee or EOR contract before an inspection does it for you."),
-          key: `nav:contractor:${x.id}`,
+          key: `contract:${x.id}`,
           go: ["company", { company: "employment" }],
+          act: { t: "setEng", id: x.id, eng: hasEntity(s, x.mode === "remote" ? x.cc : workCountry(s, x)) ? "employee" : "eor" } as never,
         });
       add({
         l: tr("Review every contract in Company → Employment"),
@@ -2518,12 +2691,12 @@ export function planFor(s: GameState, o: Okr): Step[] {
           key: `autopick:${p.id}`,
           act: { t: "autoPick", id: p.id, v: true } as never,
         });
-      if (p && p.stage === "beta")
+      if (p && p.stage !== "live")
         add({
-          l: tr("Open {{name}} to launch 1.0", { name: p.name }),
-          why: tr("The launch button is on the product's overview."),
-          key: `nav:launch-now:${p.id}`,
-          go: ["products", {}],
+          l: tr("Launch {{name}} 1.0", { name: p.name }),
+          why: tr("Your CPO launches it once the beta is good enough. You can launch it sooner."),
+          key: `launch:${p.id}`,
+          act: { t: "launch", id: p.id } as never,
         });
       break;
     }
@@ -2635,7 +2808,20 @@ export function stepDone(s: GameState, st: Step): boolean {
       const o = s.offices.find((x) => x.id === a);
       return !o || !!o.letting || !!o.sublet?.whole;
     }
+    case "launch":
+      return !p || p.stage === "live";
+    case "debt":
+      return !!p && p.priorities.debt / Math.max(0.01, p.priorities.features + p.priorities.bugs + p.priorities.debt) >= 0.35;
+    case "contract": {
+      const x = s.people.find((q) => q.id === a);
+      return !x || riskOf(s, x) < 0.08;
+    }
     case "raise":
+      if (st.act) {
+        // [#357] a pay rise (a funding round has no action): done however it was given
+        const x = s.people.find((q) => q.id === a);
+        return !x || x.salary >= localMarket(s, x) * 0.92;
+      }
       return (s.rounds ?? []).some((r) => r.k === a);
     case "jobs": {
       const n = +b || 1;

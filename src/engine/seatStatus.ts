@@ -1,7 +1,22 @@
 // [#272] What each C-level seat is doing for the company right now: the boost it gives its department,
 // how many people that covers, and the numbers its own seat moves. Used by Leadership and the tests.
-import type { GameState } from "./types";
-import { cooWork, gaps, isCLevel, mgmtBoost, pmCovers, productManagers, seatHolder, secFloor, testedCount } from "./exec";
+import type { GameState, Person } from "./types";
+import {
+  directorOf,
+  executors,
+  ORG_SEATS,
+  SEATS,
+  stepDone,
+  cooWork,
+  gaps,
+  isCLevel,
+  mgmtBoost,
+  pmCovers,
+  productManagers,
+  seatHolder,
+  secFloor,
+  testedCount,
+} from "./exec";
 import { opsCover } from "./reliability";
 import { opportunities } from "./rivals";
 import { hrCov, recruitCov } from "./hr";
@@ -52,15 +67,17 @@ export function seatStatus(s: GameState, d: string): SeatStatus {
     boostPct =
       d === "exec"
         ? Math.round((mgmtBoost(s) - 1) * 1000) / 10
-        : d === "coo" || !h.who
+        : !h.who
           ? 0
-          : Math.round(0.04 * (h.who.lead ?? 0) * 10) / 10,
+          : d === "coo"
+            ? Math.round(0.02 * (h.who.lead ?? 0) * 10) / 10
+            : Math.round(0.04 * (h.who.lead ?? 0) * 10) / 10,
     key = domainOf(d),
     staff =
       d === "exec"
         ? s.people.filter((p) => !p.founder).length
         : d === "coo"
-          ? 0
+          ? s.people.filter((p) => !p.founder && !isCLevel(p) && !seatHolder(s, fanOf(p)).who).length
           : s.people.filter((p) => !p.founder && !isCLevel(p) && fanOf(p) === key).length,
     facts: SeatFact[] = [];
   const push = (k: SeatFactKey, v: number, opt = false) => {
@@ -104,11 +121,51 @@ export function seatStatus(s: GameState, d: string): SeatStatus {
     push("breaches", (s.breaches ?? []).length);
   } else if (d === "coo") {
     const w = cooWork(s);
+    push("staff", staff);
     push("pendingSteps", w.pending);
     push("doneSteps", w.done);
     push("emptySeats", gaps(s).filter((g) => g.d !== "exec" && !g.you).length);
   }
   return { boostPct, staff, facts };
+}
+
+/** [#357] One organization's director at work: who they stand behind, their teams, and their part of the plan. */
+export interface DirectorStatus {
+  org: string;
+  name: string;
+  who: Person | null;
+  /** the chief's title for that area, and whether that chief exists */
+  seat: string;
+  chief: boolean;
+  teams: number;
+  people: number;
+  /** plan steps they own or back up, still open; and done by them */
+  open: number;
+  done: number;
+}
+export function directorStatus(s: GameState): DirectorStatus[] {
+  const e = s.exec,
+    steps = e?.held ? e.props.filter((o) => e.picked.includes(o.id)).flatMap((o) => o.steps ?? []) : [];
+  return (s.orgs ?? [])
+    .filter((o) => o.teams.length)
+    .map((o) => {
+      const seats = ORG_SEATS[o.duty] ?? [],
+        who = s.people.find((p) => p.id === o.director) ?? null,
+        acts = !!who && seats.some((d) => directorOf(s, d) === who),
+        by = who ? who.name.split(" ")[0] + " (" : "",
+        inTeams = new Set(s.teams.filter((t) => o.teams.includes(t.id)).flatMap((t) => t.members));
+      return {
+        org: o.id,
+        name: o.name,
+        who,
+        seat: SEATS.find((x) => x[0] === seats[0])?.[1] ?? "CEO",
+        chief: seats.some((d) => !!seatHolder(s, d).who),
+        teams: o.teams.length,
+        people: inTeams.size,
+        open: acts ? steps.filter((st) => !stepDone(s, st) && executors(s, st).slice(0, 2).includes(who)).length : 0,
+        done: acts ? steps.filter((st) => st.done && st.by?.startsWith(by)).length : 0,
+      };
+    });
 }
 
 function fanOf(p: { role: string }): string {

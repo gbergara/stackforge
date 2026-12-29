@@ -850,7 +850,9 @@ function Teams({ s }: { s: GameState }) {
                   ],
                   [
                     "hiring",
-                    tr("Hiring: team leads interview and make offers on their team's posts (teams without a lead stay with you)"),
+                    tr(
+                      "Hiring: team leads interview and make offers. Teams without a lead: their director, the role's chief, the Head of People, the COO or your CEO",
+                    ),
                     !leads.length,
                   ],
                   ["budget", tr("Budget: yearly plan and monthly revisions (Finance lead or senior accountant)"), !financeLead(s)],

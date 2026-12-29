@@ -5293,12 +5293,15 @@ describe("plans for goals approved before plans existed", () => {
     expect(up.exec!.props.every((o) => (o.steps ?? []).length > 0)).toBe(true);
     X.refreshPlans(s);
     e.delegate = true;
-    e.day = s.day - 30;
+    e.day = s.day;
     const before = e.props
       .filter((o) => e.picked.includes(o.id))
       .flatMap((o) => o.steps!)
       .filter((st) => st.act && X.stepDone(s, st)).length;
-    X.execMonth(s);
+    for (let i = 1; i <= 21; i++) {
+      s.day++;
+      X.execWeek(s); // [#357] leaders work weekly
+    }
     const after = e.props
       .filter((o) => e.picked.includes(o.id))
       .flatMap((o) => o.steps!)

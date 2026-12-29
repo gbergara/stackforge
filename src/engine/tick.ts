@@ -1,4 +1,5 @@
 import { oneTopSeat } from "./people";
+import { layoffTick } from "./layoffs";
 import { uniqueTeamNames } from "./teamNames";
 import { syncSkills } from "./data/skills";
 import { stallMonth } from "./migration";
@@ -20,7 +21,7 @@ import { employmentMonth, freelanceNotices } from "./employment";
 import { allHandsTick } from "./allhands";
 import { orgsTick } from "./orgs";
 import { subsMonth, dealsMonth } from "./acquisitions";
-import { execQuarter, execMonth, latchSteps } from "./exec";
+import { execQuarter, execMonth, execWeek, latchSteps } from "./exec";
 import { worldMonth } from "./ranking";
 import { boomerangMonth } from "./boomerang";
 import { rivalsMonth } from "./rivals";
@@ -121,6 +122,7 @@ function tickDay(s: GameState) {
   loanTick(s);
   learnTick(s);
   moraleAndCareers(s);
+  layoffTick(s); // [#355]
   leadershipTick(s);
   orgsTick(s);
   vacationTick(s);
@@ -144,6 +146,7 @@ function tickDay(s: GameState) {
   accrueDay(s);
   const closed = closeMonth(s);
   latchSteps(s);
+  execWeek(s); // [#357]
   if (closed) {
     loanPayments(s);
     officeMonthEnd(s);

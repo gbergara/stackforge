@@ -1,3 +1,4 @@
+import { hiringFreeze } from "./layoffs";
 import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
 import { feedMsg, renderMessage } from "../i18n/messages";
@@ -395,6 +396,7 @@ export function askHold(s: GameState, x: { team: Team; role: RoleId; n: number }
   if (!lead) return tr("no team lead: post it yourself");
   const hb = hireBlock(s);
   if (hb) return hb;
+  if (hiringFreeze(s)) return tr("no new posts within three months of job cuts");
   const sal = jobMarket(s, { lvl: 1, remote: "hybrid", role: x.role }),
     cost = sal * x.n * 1.3;
   if (!canAfford(s, cost)) return tr("{{v0}} holds it: less than 6 months of runway after the cost", { v0: lead.name.split(" ")[0] });
@@ -403,7 +405,7 @@ export function askHold(s: GameState, x: { team: Team; role: RoleId; n: number }
   return "";
 }
 export function delegatedAsks(s: GameState): string[] {
-  if (!s.delegate.headcount || hireBlock(s)) return [];
+  if (!s.delegate.headcount || hireBlock(s) || hiringFreeze(s)) return [];
   const out: string[] = [];
   for (const x of teamAsks(s)) {
     const lead = teamLead(s, x.team);
@@ -862,7 +864,7 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
 export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, team: string, lvl: number): boolean {
   if (!s.delegate.headcount) return false;
   // [M93] leads stay inside their team's salary budget
-  const ok = canAfford(s, marketPay(lvl, year(s))) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
+  const ok = !hiringFreeze(s) && canAfford(s, marketPay(lvl, year(s))) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
   if (ok) {
     const m = approveHeadcount(s, role, team, lvl);
     feed(

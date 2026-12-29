@@ -7,7 +7,7 @@ import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
-import { ceoArrives, isCLevel } from "./exec";
+import { ceoArrives, isCLevel, seatHolder } from "./exec";
 import { welcomeBack } from "./boomerang";
 import { homeCc } from "./data/offices";
 import { mgrTitle } from "./people";
@@ -294,16 +294,27 @@ export function postJob(
 /** [M91] Jobs handed to your recruiters: once a week they interview every new applicant (their read of skill has an
  * error that shrinks with their own skill), offer the strongest who clears your bar at their real number if it's within
  * your maximum, ask you about strong ones who want more, and tell you when nobody fits. */
-/** [M120] Who hires for a job when you delegate hiring: the team's own lead (a manager in the team). A team without
- * one keeps its posts with you. */
-export function hiringManager(s: GameState, j: { team: string }): Person | null {
+/** [M120] Who hires for a job when you delegate hiring: the team's own lead (a manager in the team). [#357] Without one:
+ * the director of the team's organization, the role's chief, the Head of People, the COO, then a hired CEO (often the only manager in a
+ * small company). With none of them, posts stay with you. */
+export function hiringManager(s: GameState, j: { team: string; role: RoleId }): Person | null {
   const t = s.teams.find((x) => x.id === j.team);
-  return (
+  const lead =
     (t?.members ?? [])
       .map((id) => s.people.find((p) => p.id === id))
       .filter((p): p is Person => !!p && !p.founder && leadShare(p) > 0)
-      .sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ?? null
-  );
+      .sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ?? null;
+  if (lead || !t) return lead;
+  const org = s.orgs?.find((o) => o.teams.includes(t.id)),
+    dir = org?.director ? s.people.find((p) => p.id === org.director && !p.founder) : undefined;
+  if (dir) return dir;
+  const d = roleOf(j.role).d,
+    seat = ["ops", "qa", "design"].includes(d) ? "eng" : d;
+  for (const k of [seat, "people", "coo", "exec"]) {
+    const h = seatHolder(s, k);
+    if (h.who && !h.you) return h.who;
+  }
+  return null;
 }
 /** [M120] What a manager may pay: the post's salary up to +5% over the local market median for the level, never
  * more than 10% above the best-paid colleague in the same role and level (internal equity: Adams 1963), and within
