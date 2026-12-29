@@ -16,6 +16,7 @@ dzygar-flow = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
 dzygar-wasm = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
 dzygar-world = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
 indexmap = { version = "2", features = ["serde"] }
+regex-lite = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 

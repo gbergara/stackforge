@@ -4,8 +4,10 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { deserialize, serialize, tick, type GameState } from "../src/engine";
+import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
-import { learnTick, livingCost, moneyStress } from "../src/engine/people";
+import { rng } from "../src/engine/core";
+import { fatigueTick, learnTick, livingCost, moneyStress } from "../src/engine/people";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -20,14 +22,44 @@ const { loadDzygar } = (await import(/* @vite-ignore */ new URL(web + "dzygar.mj
   loadDzygar(b: Uint8Array): Promise<Game>;
 };
 const game = await loadDzygar(readFileSync(fileURLToPath(new URL(web + "stackforge_game.wasm", import.meta.url))));
+// Browsers and processors disagree on the last digit of these, so for the comparison TypeScript borrows Dzygar's.
+const wasm = readFileSync(fileURLToPath(new URL(web + "stackforge_game.wasm", import.meta.url)));
+const { js_math } = (await WebAssembly.instantiate(wasm, {})).instance.exports as { js_math(k: number, a: number, b: number): number };
+const shared = ["exp", "log", "log10", "log2", "pow", "sin", "cos", "cbrt", "log1p", "asin"];
+shared.forEach((f, k) => Object.assign(Math, { [f]: (a: number, b = 0) => js_math(k, a, b) }));
 const days = Number(process.argv[2] ?? 60);
 const json = (s: GameState) => new TextEncoder().encode(serialize(s));
 
+const COUNTRIES_ALL = [...new Set(CITIES.map((c) => c.cc))];
+const same = () => false;
+/** a step that draws random numbers: the count is written back as the end of the day does */
+const drawing = (step: (s: GameState) => void) => (s: GameState) => {
+  step(s);
+  s.draws = rng(s).draws;
+};
 const steps = {
+  "Tiredness, overworked abroad": {
+    // long hours, and everyone at home in some country on a random day: sick days, news and every holiday list
+    prepare: (s: GameState, n: number) => {
+      s.day += (n * 397) % 10_000;
+      s.sched = { ...s.sched, days: "all", hours: 16 };
+      s.people.forEach((p, i) => {
+        p.fatigue = 60 + ((i * 7 + n) % 60);
+        p.sick = i % 11 ? 0 : 2;
+        if (p.founder) return;
+        p.mode = "remote";
+        p.cc = COUNTRIES_ALL[(i + n * 13) % COUNTRIES_ALL.length];
+      });
+    },
+    ts: drawing((s) => fatigueTick(s, rng(s))),
+    command: () => new Uint8Array([2]),
+    skip: same,
+  },
+  Tiredness: { ts: drawing((s) => fatigueTick(s, rng(s))), command: () => new Uint8Array([2]), skip: same },
   "Skills in step": {
     ts: (s: GameState) => s.people.forEach(syncSkills),
     command: () => new Uint8Array([0]),
-    skip: () => false,
+    skip: same,
   },
   Learning: {
     ts: learnTick,
@@ -81,8 +113,9 @@ for (const make of games) {
         t.skipped++;
         continue;
       }
-      const a = deserialize(saved),
-        init = json(a),
+      const a = deserialize(saved);
+      if ("prepare" in step) step.prepare(a, d);
+      const init = json(a),
         what = step.command(a);
       let t0 = performance.now();
       step.ts(a);

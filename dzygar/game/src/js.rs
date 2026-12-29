@@ -33,14 +33,69 @@ impl Date {
     pub fn weekday(self) -> u32 {
         (self.days + 4).rem_euclid(7) as u32
     }
-    pub fn year(self) -> i64 {
+    pub fn civil(y: i64, m: i64, d: i64) -> Self {
+        // like JavaScript's Date.UTC, a month or day out of range moves into the next or previous one
+        let (y, m) = (y + (m - 1).div_euclid(12), (m - 1).rem_euclid(12) + 1);
+        Self {
+            days: days_from_civil(y, m, 1) + d - 1,
+        }
+    }
+    pub fn plus(self, days: i64) -> Self {
+        Self {
+            days: self.days + days,
+        }
+    }
+    /// Year, month (from 1) and day of the month.
+    pub fn parts(self) -> (i64, i64, i64) {
         let z = self.days + 719_468;
         let era = z.div_euclid(146_097);
         let doe = z - era * 146_097;
         let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
         let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
         // March-based years: January and February belong to the next one
-        yoe + era * 400 + i64::from(doy >= 306)
+        (yoe + era * 400 + i64::from(m <= 2), m, d)
+    }
+    pub fn year(self) -> i64 {
+        self.parts().0
+    }
+}
+
+/// How JavaScript writes a number.
+pub fn text(x: f64) -> String {
+    if x == 0.0 {
+        "0".into()
+    } else if x.is_infinite() {
+        if x > 0.0 { "Infinity" } else { "-Infinity" }.into()
+    } else if x.abs() >= 1e21 || x.abs() < 1e-6 {
+        let s = format!("{x:e}");
+        if x.abs() >= 1.0 {
+            s.replace('e', "e+")
+        } else {
+            s
+        }
+    } else {
+        x.to_string()
+    }
+}
+
+/// The browser's `Math` functions as this build computes them, so the comparison can run both engines on the same ones.
+#[unsafe(no_mangle)]
+pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
+    match k {
+        0 => a.exp(),
+        1 => a.ln(),
+        2 => a.log10(),
+        3 => a.log2(),
+        4 => a.powf(b),
+        5 => a.sin(),
+        6 => a.cos(),
+        7 => a.cbrt(),
+        8 => a.ln_1p(),
+        9 => a.asin(),
+        _ => f64::NAN,
     }
 }
 
@@ -57,6 +112,16 @@ mod tests {
         assert_eq!(at("2000-02-28", 2).year(), 2000);
         assert_eq!(at("1999-12-31", 1).year(), 2000);
         assert!(Date::new("soon", 0.0).is_none());
+        assert_eq!(at("1996-01-08", 0).parts(), (1996, 1, 8));
+        assert_eq!(at("1996-02-28", 1).parts(), (1996, 2, 29));
+        assert_eq!(Date::civil(1999, 13, 0).parts(), (1999, 12, 31));
+    }
+
+    #[test]
+    fn numbers_read_like_javascript() {
+        let all = [1.0, -0.0, 0.1, 1e21, 1.5e-7, 123_456_789.25];
+        let want = ["1", "0", "0.1", "1e+21", "1.5e-7", "123456789.25"];
+        assert_eq!(all.map(text), want);
     }
 
     #[test]

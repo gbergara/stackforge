@@ -7,6 +7,7 @@ use dzygar_flow::{
 use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
+use crate::fatigue::fatigue;
 use crate::learn::{Outside, course_ends, learn, sync_all};
 use crate::state::GameState;
 
@@ -33,6 +34,7 @@ impl CanonicalState for World {
 pub enum Step {
     Sync,
     Learn(Outside),
+    Fatigue,
 }
 
 pub struct Rules;
@@ -61,6 +63,7 @@ impl RuleSet for Rules {
         match &c.action {
             Step::Sync => sync_all(&mut w.0),
             Step::Learn(_) if course_ends(&w.0) => return Err(RejectCode::Unsupported),
+            Step::Fatigue => fatigue(&mut w.0),
             Step::Learn(outside) => learn(&mut w.0, outside),
         }
         Ok(())
@@ -92,6 +95,7 @@ impl WasmGame for Rules {
         let (day, rest) = b.split_first_chunk::<8>().ok_or("game.badCommand")?;
         let step = match rest {
             [0] => Step::Sync,
+            [2] => Step::Fatigue,
             [1, cost @ .., stress] => Step::Learn(Outside {
                 living_cost: f64::from_le_bytes(cost.try_into().map_err(|_| "game.badCommand")?),
                 money_stress: *stress != 0,

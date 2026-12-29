@@ -762,6 +762,8 @@ pub struct ExitRecSnap {
     pub potential: Option<Num>,
     #[serde(rename = "internUntil", default, skip_serializing_if = "Option::is_none")]
     pub intern_until: Option<Num>,
+    #[serde(rename = "internAsk", default, skip_serializing_if = "Option::is_none")]
+    pub intern_ask: Option<Num>,
     pub lead: Num,
     #[serde(rename = "lastAsk", default, skip_serializing_if = "Option::is_none")]
     pub last_ask: Option<Num>,
@@ -1126,6 +1128,8 @@ pub struct Person {
     pub potential: Option<Num>,
     #[serde(rename = "internUntil", default, skip_serializing_if = "Option::is_none")]
     pub intern_until: Option<Num>,
+    #[serde(rename = "internAsk", default, skip_serializing_if = "Option::is_none")]
+    pub intern_ask: Option<Num>,
     pub lead: Num,
     #[serde(rename = "lastAsk", default, skip_serializing_if = "Option::is_none")]
     pub last_ask: Option<Num>,
@@ -2037,6 +2041,8 @@ pub struct Loan {
     pub pmt: Num,
     pub start: Num,
     pub missed: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guar: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -3308,6 +3314,10 @@ pub struct GameState {
     pub bbank: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bfin: Option<bool>,
+    #[serde(rename = "pbankDay", default, skip_serializing_if = "Option::is_none")]
+    pub pbank_day: Option<Num>,
+    #[serde(rename = "bbankDay", default, skip_serializing_if = "Option::is_none")]
+    pub bbank_day: Option<Num>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gestor: Option<String>,
     #[serde(rename = "paperUntil", default, skip_serializing_if = "Option::is_none")]
