@@ -113,7 +113,9 @@ export function askBack(s: GameState, id: string): string {
       s,
       "",
       feedMsg("{{name}} said not now", { name: e.name }),
-      feedMsg("Happy where they are{{v0}}. You can ask again in six months.", { v0: e.to ? ` at ${e.to}` : "" }),
+      e.to
+        ? feedMsg("Happy where they are, at {{company}}. You can ask again in six months.", { company: e.to })
+        : feedMsg("Happy where they are. You can ask again in six months."),
     );
     return tr("{{v0}} said not now.", { v0: e.name.split(" ")[0] });
   }

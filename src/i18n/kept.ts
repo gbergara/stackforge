@@ -46,6 +46,7 @@ export const KEPT = [
   "{{xt}} · paid before the new job",
   "Deposit ({{n}}%): {{xt}}",
   "“Fair enough. We've just paid the {{v}} we owed you.”",
+  "“Fine, take {{n}} days.”",
   "“We can give you {{n}} more days, not more.”",
   "“Our accounts department pays Net {{n}}. No exceptions.”",
   "Accepted {{v}}.",

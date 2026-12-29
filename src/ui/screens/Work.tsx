@@ -515,7 +515,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         <div className="stack" style={{ gap: 4 }}>
           {o.replies.map((r, i) => (
             <div key={i} className="quote">
-              {r}
+              {tx(r)}
             </div>
           ))}
         </div>

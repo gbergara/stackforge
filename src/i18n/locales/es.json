@@ -11953,5 +11953,9 @@
   "Books and tutorials for {{n}}": "Libros y tutoriales para {{n}}",
   "A training course for {{n}}": "Un curso de formación para {{n}}",
   "A conference for {{n}}": "Un congreso para {{n}}",
-  "Depreciation (non-cash)": "Amortización (no es dinero)"
+  "Depreciation (non-cash)": "Amortización (no es dinero)",
+  "Happy where they are, at {{company}}. You can ask again in six months.": "A gusto donde está, en {{company}}. Puedes volver a preguntar dentro de seis meses.",
+  "Happy where they are. You can ask again in six months.": "A gusto donde está. Puedes volver a preguntar dentro de seis meses.",
+  "Before you bought it": "Antes de que lo compraras",
+  "“Fine, take {{n}} days.”": "«Vale, tómate {{n}} días»."
 }

@@ -1,6 +1,6 @@
 // [#248] Year-round company pulse: rolling milestones, launches, funding, joins, promotions, medals,
 // anniversaries, acquisitions, client wins and events, plus a monthly summary mail.
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 import { feedMsg } from "../i18n/messages";
 import { dateOf, feed, fmt$, teamOf } from "./core";
 import { medalLabel } from "./allhands";
@@ -221,10 +221,6 @@ export function companyPulse(s: GameState, days = 45): PulseItem[] {
     join: 9,
   };
   return out.sort((a, b) => b.day - a.day || weight[a.kind] - weight[b.kind] || a.id.localeCompare(b.id)).slice(0, 30);
-}
-
-function tx(x: string): string {
-  return tr(x);
 }
 
 /** [#248] Pulse sections in presentation order: new hires, anniversaries, promotions, awards, launches, client wins,

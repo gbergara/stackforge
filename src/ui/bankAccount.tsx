@@ -196,7 +196,7 @@ export function lineText(s: GameState, e: Pick<Ptx, "note" | "dd" | "k">): strin
   if (e.k === "xto") return tr("Transfer to {{n}}", { n: e.note }); // [#118]
   if (e.k === "xfrom") return tr("Transfer from {{n}}", { n: e.note });
   if (e.k === "xfee") return tr("{{n}}: transfer fee", { n: e.note });
-  if (!e.dd) return tr(e.note);
+  if (!e.dd) return tx(e.note);
   const [k, name] = e.note.split("|");
   const own = s.home.own;
   switch (k) {

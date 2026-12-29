@@ -1,3 +1,4 @@
+import { HistoryEvent } from "../DealProducts";
 import { ProductTeams } from "./ProductTeams";
 import { LEGACY_CHURN, LEGACY_MAINT, LEGACY_NOTICE, legacyUsers } from "../../engine/oldVersion";
 import { TestPill } from "../testPill";
@@ -1180,6 +1181,16 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 </div>
               ))}
               {!done.length && <span className="mute small">{tr("Nothing shipped yet.")}</span>}
+              {p.acquired != null && !!p.changelog?.length && (
+                <>
+                  <h4 style={{ margin: "8px 0 0" }}>{tr("Before you bought it")}</h4>
+                  {[...p.changelog]
+                    .sort((a, b) => a.agoDays - b.agoDays)
+                    .map((h, i) => (
+                      <HistoryEvent key={`${h.kind}-${h.agoDays}-${i}`} s={s} h={h} on={p.acquired} />
+                    ))}
+                </>
+              )}
               {done.length > 12 && (
                 <button
                   type="button"

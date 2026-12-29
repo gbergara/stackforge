@@ -154,7 +154,8 @@ function RiskList({ s, t }: { s: GameState; t: TargetProduct }) {
   );
 }
 
-function HistoryEvent({ s, h }: { s: GameState; h: TargetHistoryEvent }) {
+/** One line of a product's history; `on` is the day the "days ago" count from (the deal, for a product you bought). */
+export function HistoryEvent({ s, h, on = s.day }: { s: GameState; h: TargetHistoryEvent; on?: number }) {
   const what =
     h.kind === "launch"
       ? tr("Launched version {{version}}", { version: h.version ?? "1.0" })
@@ -171,7 +172,7 @@ function HistoryEvent({ s, h }: { s: GameState; h: TargetHistoryEvent }) {
               : tr("Security review: {{n}}%", { n: h.detail ?? 0 });
   return (
     <div className="tiny">
-      <span className="mute">{shortDate(s, Math.max(0, s.day - h.agoDays))}</span> · {what}
+      <span className="mute">{shortDate(s, Math.max(0, on - h.agoDays))}</span> · {what}
     </div>
   );
 }

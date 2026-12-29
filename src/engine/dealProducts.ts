@@ -352,7 +352,7 @@ export function productFromTarget(s: GameState, t: TargetProduct): Product {
     0,
   ];
   p.created = s.day - 365 * 3;
-  p.launchDay = s.day - 365 * 2;
+  p.launchDay = s.day - (t.history.find((h) => h.kind === "launch")?.agoDays ?? 365 * 2);
   if (t.stage === "beta") p.betaDay = s.day - 60;
   p.acquired = s.day;
   p.hist = t.weeks.map((w) => ({
