@@ -1043,7 +1043,10 @@ export function Unassigned({ s }: { s: GameState }) {
 export function AddMember({ s, t }: { s: GameState; t: Team }) {
   const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(p));
   if (!others.length) return null;
-  const teamName = (p: Person) => s.teams.find((x) => x.members.includes(p.id))?.name;
+  const teamName = (p: Person) => {
+    const t = s.teams.find((x) => x.members.includes(p.id));
+    return t && teamLabel(t);
+  };
   const opts: ComboOption[] = others
     .sort((a, b) => (teamName(a) ? 1 : 0) - (teamName(b) ? 1 : 0))
     .map((p) => ({

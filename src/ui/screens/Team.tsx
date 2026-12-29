@@ -1237,7 +1237,8 @@ export function JobDetail({ s, j }: { s: GameState; j: JobPost }) {
       j,
       staleJobs(s).some((x) => x.id === j.id),
     ),
-    teamName = s.teams.find((t) => t.id === j.team)?.name ?? tr("No team");
+    team = s.teams.find((t) => t.id === j.team),
+    teamName = team ? teamLabel(team) : tr("No team");
   return (
     <div className="stack jobdetail" style={{ gap: 12 }}>
       <div className="stack" style={{ gap: 4 }}>
@@ -2278,7 +2279,7 @@ function Hiring({ s }: { s: GameState }) {
                     className="row between jobs-group-head"
                     style={{ borderBottom: `2px solid ${tm?.color ?? "var(--line)"}`, padding: "10px 14px 4px" }}
                   >
-                    <h3 style={{ margin: 0 }}>{tm?.name ?? tr("No team")}</h3>
+                    <h3 style={{ margin: 0 }}>{tm ? teamLabel(tm) : tr("No team")}</h3>
                     <span className="small mute">
                       {tr("{{v0}} open position{{v1}} · {{apps}} applicant{{v3}} · {{v4}}", {
                         v0: js.reduce((q, j) => q + (j.count ?? 1), 0),
@@ -2292,7 +2293,14 @@ function Hiring({ s }: { s: GameState }) {
                   {s.delegate.hiring &&
                     (() => {
                       const mine = js.filter((j) => !hiringManager(s, j));
-                      const ts = [...new Set(mine.map((j) => s.teams.find((t) => t.id === j.team)?.name ?? "no team"))];
+                      const ts = [
+                        ...new Set(
+                          mine.map((j) => {
+                            const t = s.teams.find((x) => x.id === j.team);
+                            return t ? teamLabel(t) : tr("no team");
+                          }),
+                        ),
+                      ];
                       return mine.length ? (
                         <div className="alert warn" style={{ margin: "8px 14px 0" }}>
                           <div>
@@ -2343,7 +2351,7 @@ function Hiring({ s }: { s: GameState }) {
                                 )}
                                 {j.lang && <div className="tiny dim">{tr("Must know {{tool}}", { tool: j.lang })}</div>}
                               </td>
-                              <td data-label={tr("Team")}>{team?.name ?? tr("No team")}</td>
+                              <td data-label={tr("Team")}>{team ? teamLabel(team) : tr("No team")}</td>
                               <td data-label={tr("Level")}>{level}</td>
                               <td data-label={tr("Location")}>{jobPlace(s, j)}</td>
                               <td data-label={tr("Salary")} className="r num">
@@ -3213,7 +3221,7 @@ function TeamAsks({ s }: { s: GameState }) {
                             lang: "",
                             chan: "board",
                             team: t.id,
-                          } as never) || `Team Lead post opened for ${tx(t.name)}.`,
+                          } as never) || tr("Team Lead post opened for {{name}}.", { name: teamLabel(t) }),
                         )
                       }
                     >

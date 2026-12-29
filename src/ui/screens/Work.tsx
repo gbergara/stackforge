@@ -541,7 +541,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         return f.days > 0 ? (
           <p className="small mute">
             {tr("{{name}} is {{v1}}% committed to client work and free again in ≈{{days}} days.", {
-              name: s.teams.find((t) => t.id === team)?.name,
+              name: teamLabel(s.teams.find((t) => t.id === team) ?? { name: "" }),
               v1: Math.round(f.committed * 100),
               days: f.days,
             })}
@@ -1080,7 +1080,7 @@ export function Work({ s }: Props) {
                             {sh
                               ? tr(" · {{v0}}% of {{name}}", {
                                   v0: Math.round(sh.share * 100),
-                                  name: s.teams.find((t) => t.id === sh.team)?.name,
+                                  name: teamLabel(s.teams.find((t) => t.id === sh.team) ?? { name: "" }),
                                 })
                               : ""}
                           </span>

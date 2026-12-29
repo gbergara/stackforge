@@ -1,3 +1,4 @@
+import { teamLabel } from "../../engine/teamNames";
 import { groupSubHeads } from "../../engine/outsourcing";
 import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
@@ -27,6 +28,10 @@ import { Flag, openPerson } from "../face";
 import { TeamPicker } from "../TeamPicker";
 import { STAGES } from "../../engine/ranking";
 
+const eventTeam = (s: GameState, id: string) => {
+  const t = s.teams.find((x) => x.id === id);
+  return t ? teamLabel(t) : tr("a team");
+};
 const delta = (a: number, b: number, money = false) => {
   if (!Number.isFinite(a) || !Number.isFinite(b) || (a === 0 && b === 0)) return null;
   const d = a - b,
@@ -903,7 +908,7 @@ export function AllHands({ s }: Props) {
               <div key={e.id} className="row between small">
                 <span>
                   {tx(EVENTS.find((x) => x.k === e.k)?.l ?? "")}
-                  {e.team ? ` · ${s.teams.find((t) => t.id === e.team)?.name ?? tr("a team")}` : ""}
+                  {e.team ? ` · ${eventTeam(s, e.team)}` : ""}
                 </span>
                 <span className="mute">{tr("{{v0}} · {{n}} people · {{v2}}", { v0: shortDate(s, e.day), n: e.n, v2: fmt$(e.cost) })}</span>
               </div>
