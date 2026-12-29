@@ -186,7 +186,7 @@ fn accepts(s: &GameState, a: &Applicant, pay: f64, mode: &str, place: &str) -> f
 }
 
 /// Contractors ask for the social security they pay themselves; freelancers for a bit more.
-fn invoice_rate(kind: &str, cc: &str, y: f64) -> f64 {
+pub fn invoice_rate(kind: &str, cc: &str, y: f64) -> f64 {
     let own = 1.0 + 0.5 * security_rate(cc, y);
     match kind {
         "contractor" => own,
@@ -194,7 +194,7 @@ fn invoice_rate(kind: &str, cc: &str, y: f64) -> f64 {
         _ => 1.0,
     }
 }
-fn covers(p: &Provider, cc: &str, y: f64) -> bool {
+pub fn covers(p: &Provider, cc: &str, y: f64) -> bool {
     let banned = matches!(cc, "KP" | "IR" | "SY" | "CU")
         || (y >= 2_022.0 && matches!(cc, "RU" | "BY"))
         || (y >= 2_021.0 && cc == "AF");
@@ -209,7 +209,7 @@ fn covers(p: &Provider, cc: &str, y: f64) -> bool {
     let n = round(p.n * grown) as usize;
     tables().pool.iter().take(n).any(|(c, _)| c == cc)
 }
-fn fee(s: &GameState, p: &Provider) -> f64 {
+pub fn fee(s: &GameState, p: &Provider) -> f64 {
     let ours = |x: &&Person| x.eor.as_ref() == Some(&p.id) && engaged(s, x) == "eor";
     let heads = s.people.iter().filter(ours).count();
     let plan = s.eor_acc.as_ref().and_then(|a| a.get(&p.id));

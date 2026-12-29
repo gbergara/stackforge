@@ -71,16 +71,14 @@ pub fn office_monthly(o: &Office) -> f64 {
         *o.rent
     }
 }
+/// Pay in the best-paid city of a country, against Spain.
+pub fn best_pay(cc: &str) -> f64 {
+    let cities = tables().cities.rows.iter().filter(|c| c.cc == cc);
+    cities.map(|c| c.pay).reduce(f64::max).unwrap_or(0.5)
+}
 /// Accounts and filings of a company in another country.
-fn entity_monthly(cc: &str) -> f64 {
-    let pay = tables()
-        .cities
-        .rows
-        .iter()
-        .filter(|c| c.cc == cc)
-        .map(|c| c.pay);
-    let pay = pay.reduce(f64::max).unwrap_or(0.5);
-    round((250.0 + 450.0 * pay.clamp(0.2, 3.0)) / 10.0) * 10.0
+pub fn entity_monthly(cc: &str) -> f64 {
+    round((250.0 + 450.0 * best_pay(cc).clamp(0.2, 3.0)) / 10.0) * 10.0
 }
 
 /// What a company costs a month today: pay, its part of the offices and its own accounts.

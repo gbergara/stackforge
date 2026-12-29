@@ -193,6 +193,14 @@ fn credit(rule: &str, v: f64, g: f64) -> f64 {
 pub fn net_monthly(cc: &str, y: f64, monthly: f64) -> f64 {
     round(net_yearly(cc, y, monthly * 12.0) / 12.0)
 }
+/// The part of a year's income that goes in contributions and tax.
+pub fn tax_rate(cc: &str, y: f64, gross: f64) -> f64 {
+    if gross > 0.0 {
+        1.0 - net_yearly(cc, y, gross) / gross
+    } else {
+        0.0
+    }
+}
 /// A year's pay after social security and income tax.
 pub fn net_yearly(cc: &str, y: f64, gross: f64) -> f64 {
     let own = tables().pit.get(cc);

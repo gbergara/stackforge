@@ -31,9 +31,14 @@ pub struct Channel {
 #[derive(Deserialize)]
 pub struct Provider {
     pub id: String,
+    pub name: String,
     pub from: f64,
     pub fee: f64,
     pub n: f64,
+    /// how often a month's payroll is right, over three months
+    pub q: f64,
+    /// monthly fee for running a contractor's contract
+    pub cm: f64,
 }
 /// Dates as numbers: 20040501.
 #[derive(Deserialize)]
@@ -93,6 +98,31 @@ pub struct City {
     pub cc: String,
     /// pay level against Spain
     pub pay: f64,
+    /// a square metre of office, in 2019
+    pub price: f64,
+    /// which of the price paths
+    pub cycle: usize,
+}
+/// Tax returns in a country: who takes them, what they're called, and when they're due (month, day).
+#[derive(Deserialize)]
+pub struct Filing {
+    pub cc: String,
+    pub office: String,
+    pub adviser: String,
+    pub ret: String,
+    pub per: Vec<(i64, i64)>,
+    #[serde(rename = "ySole")]
+    pub sole: (i64, i64),
+    #[serde(rename = "yCo")]
+    pub company: (i64, i64),
+    /// hours a year a company spends on them
+    pub hours: f64,
+}
+/// A stock exchange and its index at the end of each year.
+#[derive(Deserialize)]
+pub struct Exchange {
+    pub id: String,
+    pub close: Path,
 }
 #[derive(Deserialize)]
 pub struct Gear {
@@ -116,6 +146,7 @@ pub struct Gear {
 #[derive(Deserialize)]
 pub struct Home {
     pub id: String,
+    pub l: String,
     pub m2: f64,
     pub share: f64,
     pub parents: bool,
@@ -135,6 +166,7 @@ pub struct Perk {
     pub id: String,
     pub group: String,
     pub morale: f64,
+    pub monthly: f64,
 }
 /// Paid holidays by law: from which year, and how many working days.
 #[derive(Deserialize)]
@@ -170,6 +202,8 @@ pub struct LocalFirms {
     pub cc: String,
     pub small: Vec<(String, Vec<String>)>,
     pub big: Vec<(String, Vec<String>)>,
+    /// other employers
+    pub emp: Vec<(String, String)>,
 }
 /// Clients: Spain's by name, and the parts new names are made of.
 #[derive(Deserialize)]
@@ -180,6 +214,73 @@ pub struct Firms {
     pub last: Vec<String>,
     pub place: Vec<String>,
     pub local: Vec<LocalFirms>,
+    /// other employers in Spain
+    pub emp: Vec<(String, String)>,
+}
+/// A bank for private and business accounts.
+#[derive(Deserialize, Clone)]
+pub struct Bank {
+    pub id: String,
+    pub n: String,
+    /// `*` for any country
+    pub cc: String,
+    pub kind: String,
+    pub from: f64,
+    pub to: Option<f64>,
+    /// where its accounts go when it closes
+    pub next: Option<String>,
+    /// monthly fees in 1998 euros: private, business
+    pub fee: f64,
+    pub biz: f64,
+    /// overdraft rate a year
+    pub od: f64,
+}
+/// The terms of a loan.
+#[derive(Deserialize, Clone)]
+pub struct Terms {
+    pub prod: String,
+    pub kind: String,
+    pub guar: String,
+    /// months of interest alone
+    pub grace: f64,
+    /// arrangement fee, as a part of the loan
+    pub fee: f64,
+    /// the least credit score
+    pub min: f64,
+    pub req: Vec<String>,
+}
+#[derive(Deserialize)]
+pub struct BankLoans {
+    pub kind: String,
+    pub all: Vec<Terms>,
+}
+#[derive(Deserialize)]
+pub struct Lender {
+    pub id: String,
+    pub n: String,
+    pub from: f64,
+    #[serde(flatten)]
+    pub terms: Terms,
+}
+/// What hosting costs, by kind and year.
+#[derive(Deserialize)]
+pub struct Hosting {
+    pub base: HashMap<String, Path>,
+    pub gb: HashMap<String, Path>,
+    /// megabytes a page
+    pub page: Path,
+    /// pages a user opens a month, by product category
+    pub pages: HashMap<String, f64>,
+    /// gigabytes an office line carries a month
+    pub line: Path,
+    pub licence: HashMap<String, Path>,
+    /// AI models, per user
+    pub ai: Path,
+    /// a million requests
+    pub request: Path,
+    pub calls: HashMap<String, f64>,
+    /// megabytes of a download
+    pub download: HashMap<String, Path>,
 }
 /// Job titles as they are called from a year on: by kind of work, then level.
 #[derive(Deserialize)]
@@ -196,6 +297,8 @@ pub struct EmployerRate {
     pub ss: Path,
     /// tax on company profits, in percent
     pub cit: Path,
+    /// days to register a company
+    pub setup: Path,
     /// from this year, profits kept in the company pay nothing
     pub kept: Option<f64>,
 }
@@ -206,6 +309,8 @@ pub struct SelfScheme {
     pub name: String,
     pub bands: Vec<(f64, Option<f64>, f64)>,
     pub min: f64,
+    /// a cheaper start: months and monthly fee
+    pub start: Option<(f64, f64)>,
 }
 #[derive(Deserialize)]
 pub struct SelfEmployed {
@@ -322,6 +427,7 @@ pub struct Category {
     pub churn: f64,
     /// a wave (height, peak year, width) and a lasting level (height, steepness, middle year)
     pub hype: [f64; 6],
+    pub features: Vec<String>,
     pub requests: Vec<String>,
     /// the part of the stack it needs, and which options will do
     pub group: String,
@@ -388,6 +494,10 @@ struct Lists {
     #[serde(rename = "techYears")]
     tech_years: HashMap<String, f64>,
     channels: Vec<Channel>,
+    banks: Vec<Bank>,
+    loans: Vec<BankLoans>,
+    lenders: Vec<Lender>,
+    hosting: Hosting,
     pool: Vec<(String, f64)>,
     continents: HashMap<String, String>,
     providers: Vec<Provider>,
@@ -395,6 +505,12 @@ struct Lists {
     roles: Vec<RoleName>,
     countries: Vec<Country>,
     cities: Vec<City>,
+    cycles: Vec<Path>,
+    strict: HashMap<String, Path>,
+    filings: Vec<Filing>,
+    online: HashMap<String, String>,
+    exchanges: Vec<Exchange>,
+    registries: HashMap<String, String>,
     gear: Vec<Gear>,
     homes: Vec<Home>,
     cars: Vec<Car>,
@@ -463,6 +579,10 @@ pub struct Tables {
     /// the year each technology appeared
     pub tech_years: HashMap<String, f64>,
     pub channels: Table<Channel>,
+    pub banks: Table<Bank>,
+    pub loans: Vec<BankLoans>,
+    pub lenders: Vec<Lender>,
+    pub hosting: Hosting,
     /// developers by country, the biggest pools first
     pub pool: Vec<(String, f64)>,
     pub continents: HashMap<String, String>,
@@ -471,6 +591,17 @@ pub struct Tables {
     pub roles: Table<RoleName>,
     pub countries: Table<Country>,
     pub cities: Table<City>,
+    /// office prices by year against 2019
+    pub cycles: Vec<Path>,
+    /// how hard each country looks for employees disguised as contractors
+    pub strict: HashMap<String, Path>,
+    /// the row for `*` is for the rest
+    pub filings: Table<Filing>,
+    /// what the online accountant is called, where not in English
+    pub online: HashMap<String, String>,
+    pub exchanges: Vec<Exchange>,
+    /// where companies are registered; without a country, for the rest
+    pub registries: HashMap<String, String>,
     pub gear: Table<Gear>,
     pub homes: Table<Home>,
     pub cars: Table<Car>,
@@ -573,6 +704,10 @@ pub fn tables() -> &'static Tables {
         Tables {
             tech_years: l.tech_years,
             channels: Table::new(l.channels, |c| &c.id),
+            banks: Table::new(l.banks, |b| &b.id),
+            loans: l.loans,
+            lenders: l.lenders,
+            hosting: l.hosting,
             pool: l.pool,
             continents: l.continents,
             providers: l.providers,
@@ -580,6 +715,12 @@ pub fn tables() -> &'static Tables {
             roles: Table::new(l.roles, |r| &r.id),
             countries: Table::new(l.countries, |c| &c.cc),
             cities: Table::new(l.cities, |c| &c.id),
+            cycles: l.cycles,
+            strict: l.strict,
+            filings: Table::new(l.filings, |f| &f.cc),
+            online: l.online,
+            exchanges: l.exchanges,
+            registries: l.registries,
             gear: Table::new(l.gear, |g| &g.id),
             homes: Table::new(l.homes, |h| &h.id),
             cars: Table::new(l.cars, |c| &c.id),

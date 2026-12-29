@@ -1,0 +1,475 @@
+//! How people are employed in each country, month by month (`employmentMonth` in `src/engine/employment.ts`).
+use crate::careers::is_lead;
+use crate::crew::is_founder;
+use crate::feed::{Value, feed, join, msg};
+use crate::hiring::{covers, fee, invoice_rate};
+use crate::hr::legal;
+use crate::js::{euros, pow, round};
+use crate::json::Num;
+use crate::leavers::{depart, first_word};
+use crate::managers::manager;
+use crate::money::spend;
+use crate::outsourcing::{best_pay, entity_monthly, security_rate};
+use crate::severance::{employment_country, engaged, has_entity, has_or_awaits, office_country};
+use crate::state::{FeedMessage, GameState, GameStateEntitie, GameStateEorAcc, Person};
+use crate::tables::{Provider, tables};
+
+/// The highest risk a year of being taken for an employee that HR lets pass.
+const RISKY: f64 = 0.08;
+const HALF_YEAR: f64 = 182.0;
+
+/// Whether Legal or People can handle contracts.
+fn handled(s: &GameState) -> bool {
+    let can = |p: &Person| p.role == "recruiter" || p.role == "lawyer";
+    s.delegate.employment == Some(true) && s.people.iter().any(can)
+}
+fn on_invoice(kind: &str) -> bool {
+    matches!(kind, "contractor" | "freelance")
+}
+fn provider(id: Option<&String>) -> Option<&'static Provider> {
+    tables().providers.iter().find(|p| Some(&p.id) == id)
+}
+/// The cheapest provider that employs people in a country.
+fn cheapest(s: &GameState, cc: &str) -> Option<&'static Provider> {
+    let y = s.year();
+    let all = tables().providers.iter().filter(|p| covers(p, cc, y));
+    all.min_by(|a, b| fee(s, a).total_cmp(&fee(s, b)))
+}
+fn through(s: &GameState, id: &str) -> f64 {
+    let ours = |p: &&Person| p.eor.as_deref() == Some(id) && engaged(s, p) == "eor";
+    s.people.iter().filter(ours).count() as f64
+}
+fn account(s: &mut GameState, id: &str) {
+    let day = s.day;
+    let all = s.eor_acc.get_or_insert_default();
+    all.entry(id.into()).or_insert_with(|| GameStateEorAcc {
+        since: day,
+        plan: "monthly".into(),
+        ..Default::default()
+    });
+}
+
+/// Chance a year that an inspector finds someone on invoices works like an employee.
+fn risk(s: &GameState, p: &Person) -> f64 {
+    if !on_invoice(engaged(s, p)) {
+        return 0.0;
+    }
+    let (cc, y) = (employment_country(s, p), s.year());
+    let laws = tables().strict.get(cc);
+    let strict = laws.map_or(0.35, |t| {
+        let now = t.iter().rev().find(|(from, _)| y >= *from);
+        now.unwrap_or(&t[0]).1
+    });
+    let years = (*s.day - *p.hired) / 365.0;
+    let reports = |x: &Person| x.id != p.id && manager(s, x).is_some_and(|m| m.id == p.id);
+    let manages = p.track == "mgr" || (is_lead(p) && s.people.iter().any(reports));
+    let or = |yes: bool, k: f64| if yes { k } else { 1.0 };
+    let mut r = 0.1
+        * strict
+        * or(years > 1.0, 1.5)
+        * or(years > 3.0, 1.4)
+        * or(manages, 2.0)
+        * or(p.mode.as_deref() != Some("remote"), 2.2);
+    if engaged(s, p) == "freelance" && years < 1.0 {
+        r *= 0.2;
+    }
+    if p.cman.as_ref().is_some_and(|c| !c.is_empty()) {
+        r *= 0.6;
+    }
+    (r * (1.0 - 0.5 * legal(s))).min(0.6)
+}
+/// What it costs then: social security for the months worked, and a fine.
+fn exposure(s: &GameState, p: &Person) -> f64 {
+    let months = ((*s.day - *p.hired) / 30.4).clamp(1.0, 48.0);
+    let rate = security_rate(employment_country(s, p), s.year());
+    round(*p.salary * rate * months * (1.3 - 0.25 * legal(s)))
+}
+
+/// Registering a company in Estonia as an e-resident is cheap and quick.
+fn as_eresident(s: &GameState, cc: &str) -> bool {
+    let ready = s.eres.as_ref().is_some_and(|e| *s.day >= *e.ready);
+    let home = s.company.as_ref().and_then(|c| c.cc.as_deref());
+    cc == "EE" && ready && home != Some("EE")
+}
+fn setup_cost(s: &GameState, cc: &str) -> f64 {
+    if as_eresident(s, cc) {
+        return 465.0;
+    }
+    let base = 2_500.0 + 4_000.0 * best_pay(cc).clamp(0.25, 3.0);
+    round((base * (1.0 - 0.4 * legal(s))) / 100.0) * 100.0
+}
+fn setup_days(s: &GameState, cc: &str) -> f64 {
+    if as_eresident(s, cc) {
+        return 11.0;
+    }
+    let (all, y) = (&tables().employers, s.year());
+    let law = all.get(cc).or_else(|| all.get("ES")).map(|c| &c.setup);
+    let days = law.map_or(0.0, |t| {
+        let now = t.iter().rev().find(|(from, _)| y >= *from);
+        now.unwrap_or(&t[0]).1
+    });
+    round((days + 35.0) * (1.0 - 0.3 * legal(s)))
+}
+fn can_open(s: &GameState, cc: &str) -> bool {
+    let y = s.year();
+    let banned = matches!(cc, "KP" | "IR" | "SY" | "CU")
+        || (y >= 2_022.0 && matches!(cc, "RU" | "BY"))
+        || (y >= 2_021.0 && cc == "AF");
+    !banned && tables().cities.rows.iter().any(|c| c.cc == cc)
+}
+/// The companies a game had before it kept a list: at home, and wherever there's an office.
+fn known_entities(s: &GameState) -> Vec<GameStateEntitie> {
+    let home = s.company.as_ref().map(|_| s.head_country());
+    let offices = s.offices.iter().map(|o| tables().city_country(&o.city));
+    let mut all: Vec<GameStateEntitie> = Vec::new();
+    for cc in home.into_iter().chain(offices) {
+        if !all.iter().any(|e| e.cc == cc) {
+            all.push(GameStateEntitie {
+                cc: cc.into(),
+                kind: if all.is_empty() { "hq" } else { "sub" }.into(),
+                ..Default::default()
+            });
+        }
+    }
+    all
+}
+/// Pays for the paperwork of a subsidiary and starts it.
+fn open_entity(s: &mut GameState, cc: &str, cost: f64) -> FeedMessage {
+    let name = tables().country_name(cc);
+    let note = format!("Registering a subsidiary in {name}");
+    spend(s, "Admin|Entity set-up", cost, note, false);
+    let days = setup_days(s, cc);
+    let new = GameStateEntitie {
+        cc: cc.into(),
+        kind: "sub".into(),
+        opened: s.day,
+        ready: Num(*s.day + days),
+    };
+    if s.entities.is_none() {
+        s.entities = Some(known_entities(s));
+    }
+    s.entities.get_or_insert_default().push(new);
+    msg(
+        "Registering your {{v0}} subsidiary: about {{days}} days, then {{v2}} a month to keep it.",
+        &[
+            ("v0", name.into()),
+            ("days", days.into()),
+            ("v2", euros(entity_monthly(cc)).into()),
+        ],
+    )
+}
+/// A company where you now need one, if you can pay for it.
+fn ensure_entity(s: &mut GameState, cc: &str) -> Option<FeedMessage> {
+    if s.company.is_none() || has_or_awaits(s, cc) || !can_open(s, cc) {
+        return None;
+    }
+    let cost = setup_cost(s, cc);
+    (*s.cash >= cost).then(|| open_entity(s, cc, cost))
+}
+
+/// Changes how someone is employed, if the law and the providers allow it.
+fn employ(s: &mut GameState, i: usize, kind: &str) {
+    let p = &s.people[i];
+    let cc = if p.mode.as_deref() == Some("remote") {
+        p.cc.clone()
+    } else {
+        office_country(s, p).to_owned()
+    };
+    let was = engaged(s, p).to_owned();
+    let by = match kind {
+        "employee" if !has_entity(s, &cc) => return,
+        "eor" => match cheapest(s, &cc) {
+            None => return,
+            by => by,
+        },
+        _ => None,
+    };
+    if let Some(by) = by {
+        account(s, &by.id);
+    }
+    let rate = invoice_rate(&was, &cc, s.year());
+    let p = &mut s.people[i];
+    p.eor = by.map(|x| x.id.clone());
+    if on_invoice(&was) {
+        // an invoice includes their own social security: pay on a contract doesn't
+        p.salary = Num(round(*p.salary / rate / 50.0) * 50.0);
+    }
+    p.eng = Some(kind.into());
+    p.until = None;
+    p.cman = None;
+}
+/// A proper contract for someone on invoices: your own, or a provider's.
+fn proper(s: &GameState, cc: &str) -> Option<&'static str> {
+    if has_entity(s, cc) {
+        return Some("employee");
+    }
+    cheapest(s, cc).map(|_| "eor")
+}
+fn called(kind: &str) -> &'static str {
+    match kind {
+        "employee" => "employee",
+        _ => "through an EOR",
+    }
+}
+
+pub fn employment_month(s: &mut GameState) {
+    let day = *s.day;
+    let due = |a: &GameStateEorAcc| a.plan == "annual" && a.until.is_some_and(|d| day >= *d);
+    let accounts = s.eor_acc.iter().flatten().filter(|(_, a)| due(a));
+    let accounts: Vec<(String, f64)> = accounts
+        .map(|(id, _)| (id.clone(), through(s, id)))
+        .collect();
+    for (id, n) in accounts {
+        if let Some(a) = s.eor_acc.as_mut().and_then(|all| all.get_mut(&id)) {
+            a.until = Some(Num(day + 365.0));
+            a.seats = Some(Num(n.max(3.0)));
+        }
+    }
+    if s.entities.is_some() {
+        misplaced(s);
+    }
+    let ids: Vec<String> = s.people.iter().map(|p| p.id.clone()).collect();
+    for id in ids {
+        if let Some(i) = s.people.iter().position(|p| p.id == id && !is_founder(p)) {
+            one_month(s, i);
+        }
+    }
+    if handled(s) {
+        tidy(s);
+    }
+}
+
+/// A move can leave an employee working where you have no company: put it right.
+fn misplaced(s: &mut GameState) {
+    for i in 0..s.people.len() {
+        let p = &s.people[i];
+        if is_founder(p) || engaged(s, p) != "employee" {
+            continue;
+        }
+        let cc = employment_country(s, p).to_owned();
+        if has_or_awaits(s, &cc) {
+            continue;
+        }
+        let name = p.name.clone();
+        let country = tables().country_name(&cc);
+        if let Some(reg) = ensure_entity(s, &cc) {
+            let head = msg("Registered a {{v0}} subsidiary", &[("v0", country.into())]);
+            let body = msg(
+                "{{name}} works there now and needs a local employer. {{reg}}",
+                &[("name", name.into()), ("reg", reg.into())],
+            );
+            feed(s, "", head, body, None, None);
+            continue;
+        }
+        let by = cheapest(s, &cc);
+        if let Some(by) = by {
+            s.people[i].eng = Some("eor".into());
+            s.people[i].eor = Some(by.id.clone());
+            account(s, &by.id);
+        } else {
+            s.people[i].eng = Some("contractor".into());
+        }
+        let head = msg(
+            "{{name}} now works in {{v1}}, where you have no entity",
+            &[("name", name.into()), ("v1", country.into())],
+        );
+        let body = match by {
+            Some(by) => msg(
+                "Employed through {{name}} from now on ({{v1}} a month). Register a subsidiary there to employ them directly.",
+                &[
+                    ("name", by.name.as_str().into()),
+                    ("v1", euros(fee(s, by)).into()),
+                ],
+            ),
+            None => msg(
+                "Moved to a contractor agreement: no EOR provider covers that country yet.",
+                &[],
+            ),
+        };
+        feed(s, "bad", head, body, None, None);
+    }
+}
+
+fn one_month(s: &mut GameState, i: usize) {
+    let kind = engaged(s, &s.people[i]).to_owned();
+    if kind == "eor" {
+        if let Some(by) = provider(s.people[i].eor.as_ref())
+            && !s.rng().chance(pow(by.q, 1.0 / 3.0))
+        {
+            let p = &mut s.people[i];
+            p.morale = Num((*p.morale - 6.0).max(1.0));
+            let first: Value = first_word(&p.name).into();
+            let head = msg(
+                "{{name}} got {{v1}}'s pay wrong",
+                &[("name", by.name.as_str().into()), ("v1", first)],
+            );
+            let body = msg(
+                "A payroll mistake: {{v0}} was paid late or short this month. {{name}} is fixing it, but it hurt (morale −6).",
+                &[
+                    ("v0", first_word(&p.name).into()),
+                    ("name", by.name.as_str().into()),
+                ],
+            );
+            feed(s, "bad", head, body, None, None);
+        }
+        return;
+    }
+    if !on_invoice(&kind) {
+        return;
+    }
+    let odds = risk(s, &s.people[i]) / 12.0;
+    if s.rng().chance(odds) {
+        inspected(s, i);
+        return;
+    }
+    let p = &s.people[i];
+    let Some(until) = p.until.filter(|_| kind == "freelance") else {
+        return;
+    };
+    if handled(s) && *until - *s.day < 31.0 {
+        s.people[i].until = Some(Num(*until + HALF_YEAR));
+        return;
+    }
+    if *s.day >= *until {
+        let (id, name) = (p.id.clone(), p.name.clone());
+        let head = msg(
+            "{{v0}}'s freelance contract ended",
+            &[("v0", first_word(&name).into())],
+        );
+        let body = msg(
+            "{{name}} has moved on. Renew contracts before they end (Company → Employment).",
+            &[("name", name.into())],
+        );
+        feed(s, "", head, body, None, None);
+        depart(s, &id, "contract ended");
+    }
+}
+/// The inspectors rule that someone on invoices is an employee.
+fn inspected(s: &mut GameState, i: usize) {
+    let p = &s.people[i];
+    let (id, name, cost) = (p.id.clone(), p.name.clone(), exposure(s, p));
+    let cc = employment_country(s, p).to_owned();
+    let note = format!("Disguised employment: {name}");
+    spend(s, "Taxes|Labour inspection", cost, note, false);
+    let to = proper(s, &cc);
+    if let Some(to) = to {
+        employ(s, i, to);
+    }
+    let after = match to {
+        Some(to) => msg("They're now {{v0}}.", &[("v0", called(to).into())]),
+        None => msg("With no way to employ them there, the contract ends.", &[]),
+    };
+    let head = msg(
+        "Labour inspection: {{v0}} was a disguised employee",
+        &[("v0", first_word(&name).into())],
+    );
+    let body = msg(
+        "{{v0}}'s inspectors ruled that {{name}} works for you like an employee. You pay {{v2}}: back social security and a fine. {{v3}}",
+        &[
+            ("v0", tables().country_name(&cc).into()),
+            ("name", name.into()),
+            ("v2", euros(cost).into()),
+            ("v3", after.into()),
+        ],
+    );
+    feed(s, "bad", head, body, None, None);
+    if to.is_none() {
+        depart(s, &id, "contract ended");
+    }
+}
+
+/// HR or Legal puts contracts in order: proper ones for risky contractors, your own where you have a company,
+/// yearly plans, and a subsidiary where providers' fees cost more than running one.
+fn tidy(s: &mut GameState) {
+    let mut done = Vec::new();
+    for i in 0..s.people.len() {
+        let p = &s.people[i];
+        if is_founder(p) {
+            continue;
+        }
+        let cc = if p.mode.as_deref() == Some("remote") {
+            p.cc.clone()
+        } else {
+            office_country(s, p).to_owned()
+        };
+        let kind = engaged(s, p);
+        let name = first_word(&p.name);
+        if kind == "contractor" && risk(s, p) >= RISKY {
+            if let Some(to) = proper(s, &cc) {
+                employ(s, i, to);
+                done.push(msg(
+                    "{{name}} → {{to}}",
+                    &[("name", name.into()), ("to", called(to).into())],
+                ));
+            }
+        } else if kind == "eor" && has_entity(s, &cc) {
+            employ(s, i, "employee");
+            let country = tables().country_name(&cc);
+            done.push(msg(
+                "{{name}} → your {{cc}} entity",
+                &[("name", name.into()), ("cc", country.into())],
+            ));
+        }
+    }
+    let y = s.year();
+    for by in &tables().providers {
+        let n = through(s, &by.id);
+        let day = *s.day;
+        let own = s.eor_acc.as_mut().and_then(|all| all.get_mut(&by.id));
+        let Some(a) = own.filter(|a| n >= 3.0 && a.plan == "monthly") else {
+            continue;
+        };
+        if by.from <= y {
+            a.plan = "annual".into();
+            a.seats = Some(Num(n));
+            a.until = Some(Num(day + 365.0));
+        }
+        done.push(msg(
+            "{{name}}: annual plan",
+            &[("name", by.name.as_str().into())],
+        ));
+    }
+    if legal(s) > 0.0 {
+        subsidiaries(s, &mut done);
+    }
+    let who = if legal(s) > 0.0 { "Legal" } else { "HR" };
+    let Some(list) = join("{{a}}; {{b}}", done) else {
+        return;
+    };
+    let head = msg(
+        "{{v0}} sorted out employment contracts",
+        &[("v0", msg(who, &[]).into())],
+    );
+    let body = msg("{{list}}.", &[("list", list.into())]);
+    feed(s, "", head, body, None, None);
+}
+fn subsidiaries(s: &mut GameState, done: &mut Vec<FeedMessage>) {
+    let mut countries: Vec<String> = Vec::new();
+    for p in s.people.iter().filter(|p| engaged(s, p) == "eor") {
+        if !countries.contains(&p.cc) {
+            countries.push(p.cc.clone());
+        }
+    }
+    for cc in countries {
+        let there = |p: &&Person| p.cc == cc && engaged(s, p) == "eor";
+        let there: Vec<&Person> = s.people.iter().filter(there).collect();
+        if !can_open(s, &cc) || there.len() < 4 {
+            continue;
+        }
+        let n = there.len() as f64;
+        let each = |p: &&Person| provider(p.eor.as_ref()).map_or(0.0, |x| fee(s, x));
+        let fees = there.iter().map(each).fold(0.0, |a, v| a + v);
+        let cost = setup_cost(s, &cc);
+        let worth = fees > 1.5 * entity_monthly(&cc) && *s.cash > 3.0 * cost;
+        if worth && !has_or_awaits(s, &cc) {
+            if s.company.is_some() {
+                open_entity(s, &cc, cost);
+            }
+            let name = tables().country_name(&cc);
+            done.push(msg(
+                "a {{cc}} subsidiary for {{n}} people",
+                &[("cc", name.into()), ("n", n.into())],
+            ));
+        }
+    }
+}

@@ -29,6 +29,11 @@ fn sum(all: &Map<Num>) -> f64 {
 pub fn recurring(s: &GameState) -> f64 {
     s.products.iter().fold(0.0, |a, p| a + *p.mrr)
 }
+/// A month's profit before corporate tax.
+pub fn before_tax(m: &MonthClose) -> f64 {
+    let tax = m.books.exp.get(CORPORATE_TAX);
+    *m.rev - *m.cost + tax.map_or(0.0, |v| v.0)
+}
 fn debts(s: &GameState) -> f64 {
     let loans = s.loans.iter().fold(0.0, |a, l| a + *l.bal);
     let homes = s.offices.iter().filter_map(|o| o.loan.as_ref());

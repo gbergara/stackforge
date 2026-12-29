@@ -70,7 +70,7 @@ pub fn unregistered(s: &mut GameState) {
 }
 
 /// The back bill, with a surcharge on contributions and a penalty on tax. Returns the total.
-fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64 {
+pub fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64 {
     let (y, cc) = (s.year(), s.home_country());
     let (owed, untaxed) = (*s.informal.owed, *s.informal.untaxed);
     let full = contribution(cc, y, untaxed / 12.0);
@@ -112,6 +112,18 @@ fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64 {
     contributions + tax
 }
 
+/// Your company is a legal entity at home.
+pub fn first_entity(s: &mut GameState) {
+    if s.entities.is_none() {
+        s.entities = Some(vec![GameStateEntitie {
+            cc: s.head_country().into(),
+            kind: "hq".into(),
+            opened: s.day,
+            ready: s.day,
+        }]);
+    }
+}
+
 fn inspection(s: &mut GameState) {
     let total = settle(s, 0.2, 0.5, "surcharge");
     let name = s.founder().map(|i| s.people[i].name.clone());
@@ -121,14 +133,7 @@ fn inspection(s: &mut GameState) {
         founded: Num(s.year()),
         ..Default::default()
     });
-    if s.entities.is_none() {
-        s.entities = Some(vec![GameStateEntitie {
-            cc: s.head_country().into(),
-            kind: "hq".into(),
-            opened: s.day,
-            ready: s.day,
-        }]);
-    }
+    first_entity(s);
     s.reg_day = Some(s.day);
     s.no_plana = true;
     if let Some(t) = s.teams.first_mut().filter(|t| t.name == "Just me") {

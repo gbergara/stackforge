@@ -39,12 +39,33 @@ import { SELF } from "../src/engine/data/selfemp";
 import { SKILL_DEF } from "../src/engine/data/skills";
 import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
+import { MORE } from "../src/engine/career";
+import { BANKS } from "../src/engine/data/banks";
+import { BANK_LOANS, LENDERS, type Lender } from "../src/engine/data/finance";
+import {
+  AI_USER,
+  API_CALLS,
+  API_REQ_COST,
+  DIST_MB,
+  HOST_BASE,
+  HOST_GB,
+  LICENCE,
+  LINE_GB,
+  PAGE_MB,
+  PAGES,
+} from "../src/engine/data/hosting";
 import { localFirms } from "../src/engine/localNames";
 import { womenPoints } from "../src/engine/sex";
 import { PROVIDERS } from "../src/engine/employment";
 import { roleTools } from "../src/engine/data/roleTools";
 import { CONTINENT_OF } from "../src/engine/data/atlas/parse";
 import * as permits from "../src/engine/data/permits";
+import { FILING } from "../src/engine/data/gestorias";
+import { firmLang } from "../src/engine/data/localFirms";
+import { STRICT } from "../src/engine/employment";
+import { ONLINE } from "../src/engine/gestoria";
+import { EXCHANGES } from "../src/engine/market";
+import { GENERIC, REG } from "../src/engine/registry";
 import { holidayList } from "../src/engine/holidays";
 
 /** a holiday as [code, first year, last year] */
@@ -94,12 +115,26 @@ const byType = (all: [string, string][]) => {
   }
   return out;
 };
+/** what matters of a loan's terms once you've asked for it */
+const terms = (l: Pick<Lender, "kind" | "guar" | "grace" | "fee" | "zMin" | "req"> & { prod?: string }) => ({
+  prod: l.prod ?? "",
+  kind: l.kind,
+  guar: l.guar,
+  grace: l.grace ?? 0,
+  fee: l.fee,
+  min: l.zMin,
+  req: l.req,
+});
 /** the kinds of work a job title belongs to */
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
+const cycles = [...new Set(CITIES.map((c) => JSON.stringify(c.cycle)))];
 const tables = {
   roles: ROLES.map((r) => ({ id: r.id, l: r.l, from: r.from ?? 0, tools: roleTools(r.id, 9999) })),
   countries: codes.map((cc) => ({ cc, name: CNAME[cc] ?? cc, hol: hol(cc) })),
-  cities: CITIES.map((c) => ({ id: c.id, l: c.l, cc: c.cc, pay: c.pay })),
+  // thousands of them: the values alone, in the order of the Rust struct
+  cities: CITIES.map((c) => [c.id, c.l, c.cc, c.pay, c.price, cycles.indexOf(JSON.stringify(c.cycle))]),
+  /** office prices against 2019, by year: most cities share one */
+  cycles: cycles.map((c) => JSON.parse(c)),
   gear: GEAR.map((g) => ({
     id: g.id,
     name: g.name,
@@ -114,9 +149,9 @@ const tables = {
     brand: g.brand,
     to: g.to,
   })),
-  homes: HOMES.map((h) => ({ id: h.id, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
+  homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
   cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
-  perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale })),
+  perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale, monthly: p.monthly })),
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
@@ -131,7 +166,9 @@ const tables = {
     place: NC_PLACE,
     local: [...new Set(CITIES.map((c) => c.cc))]
       .filter((cc) => cc !== "ES")
-      .map((cc) => ({ cc, small: byType(localFirms(cc).small), big: byType(localFirms(cc).big) })),
+      .map((cc) => ({ cc, small: byType(localFirms(cc).small), big: byType(localFirms(cc).big), emp: localFirms(cc).emp })),
+    /** more employers in Spain */
+    emp: MORE,
   },
   jobs: [1990, 2008, 2012, 2016].map((from) => ({
     from,
@@ -144,13 +181,20 @@ const tables = {
     l: c.l,
     ss: c.ss,
     cit: c.cit,
+    setup: c.setup,
     // the first year in which only profits paid out are taxed
     kept: Array.from({ length: 80 }, (_, i) => 1990 + i).find((y) => c.distributed?.(y)) ?? null,
   })),
   selfBase: SELF_BASE,
   selfEmployed: Object.entries(SELF).map(([cc, all]) => ({
     cc,
-    all: all.map((x) => ({ from: x.from, name: x.name, bands: x.bands.map((b) => [b.from, b.to, b.rate]), min: x.min })),
+    all: all.map((x) => ({
+      from: x.from,
+      name: x.name,
+      bands: x.bands.map((b) => [b.from, b.to, b.rate]),
+      min: x.min,
+      start: x.start ? [x.start.months, x.start.fee] : null,
+    })),
   })),
   news: NEWS.map(([day, title, text]) => [day, title.key, text.key]),
   skillNames: Object.values(SKILL_DEF).map((d) => d.l),
@@ -173,6 +217,7 @@ const tables = {
     q: c.q,
     churn: c.churn,
     hype: c.hype,
+    features: c.features,
     requests: c.requests,
     group: c.need?.group ?? "",
     any: c.need?.any ?? [],
@@ -204,12 +249,48 @@ const tables = {
   })),
   geo: Object.entries(GEO).map(([cc, g]) => ({ cc, ...g })),
   names: Object.entries(NAMES).map(([cc, [first, last]]) => ({ cc, first, last, women: womenPoints(cc) })),
+  banks: BANKS.map((b) => ({
+    id: b.id,
+    n: b.n,
+    cc: b.cc,
+    kind: b.kind,
+    from: b.from,
+    to: b.to ?? null,
+    next: b.next ?? null,
+    fee: b.fee,
+    biz: b.biz,
+    od: b.od,
+  })),
+  /** what each kind of bank lends */
+  loans: Object.entries(BANK_LOANS).map(([kind, all]) => ({ kind, all: all.map(terms) })),
+  /** lenders that aren't banks, and those of old saves */
+  lenders: LENDERS.map((l) => ({ id: l.id, n: l.n, from: l.from, ...terms(l) })),
+  hosting: {
+    base: HOST_BASE,
+    gb: HOST_GB,
+    page: PAGE_MB,
+    pages: PAGES,
+    line: LINE_GB,
+    licence: LICENCE,
+    ai: AI_USER,
+    request: API_REQ_COST,
+    calls: API_CALLS,
+    download: DIST_MB,
+  },
   techYears: Object.fromEntries(Object.entries(TECH).map(([id, x]) => [id, x.y])),
   channels: CHANNELS.map(([id, , cost, rate, bonus]) => ({ id, cost, rate, bonus })),
   /** the biggest pools of developers first */
   pool: Object.entries(POOL).sort((a, b) => b[1] - a[1]),
   continents: CONTINENT_OF,
-  providers: PROVIDERS.map((p) => ({ id: p.id, from: p.from, fee: p.fee, n: p.n })),
+  providers: PROVIDERS.map((p) => ({ id: p.id, name: p.name, from: p.from, fee: p.fee, n: p.n, q: p.q, cm: p.cm })),
+  strict: STRICT,
+  filings: Object.entries(FILING).map(([cc, f]) => ({ cc, ...f })),
+  /** the online accountant in the country's language */
+  online: Object.fromEntries(
+    codes.filter((cc) => (ONLINE[firmLang(cc)] ?? "TaxDesk") !== "TaxDesk").map((cc) => [cc, ONLINE[firmLang(cc)]]),
+  ),
+  exchanges: EXCHANGES.map((e) => ({ id: e.id, close: Object.entries(e.close).map(([y, v]) => [+y, v]) })),
+  registries: { ...Object.fromEntries(Object.entries(REG).map(([cc, r]) => [cc, r.registry])), "": GENERIC.registry },
   permits: {
     eeaFrom: permits.EEA_FROM,
     eeaTo: permits.EEA_TO,

@@ -33,7 +33,7 @@ const FIRMS: [(f64, f64); 5] = [
 /// Zipf's law for firm sizes (Axtell 2001).
 const ZIPF: f64 = 1.05;
 
-fn line(t: &[(f64, f64)], y: f64) -> f64 {
+pub fn line(t: &[(f64, f64)], y: f64) -> f64 {
     if y <= t[0].0 {
         return t[0].1;
     }

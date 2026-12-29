@@ -5,14 +5,21 @@ use crate::state::{GameState, Person};
 use crate::tables::tables;
 
 /// The country of someone's office, or of the main one.
-fn office_country<'a>(s: &'a GameState, p: &Person) -> &'a str {
+pub fn office_country<'a>(s: &'a GameState, p: &Person) -> &'a str {
     let id = p.office.as_ref().filter(|id| !id.is_empty());
     let own = id.and_then(|id| s.offices.iter().find(|o| o.id == *id));
     own.map_or_else(|| s.head_country(), |o| tables().city_country(&o.city))
 }
 /// Whether the company can employ people in a country: a registered company there, its own or one it bought.
 pub fn has_entity(s: &GameState, cc: &str) -> bool {
-    let day = *s.day;
+    entity(s, cc, true)
+}
+/// The same, or one whose papers are still on their way.
+pub fn has_or_awaits(s: &GameState, cc: &str) -> bool {
+    entity(s, cc, false)
+}
+fn entity(s: &GameState, cc: &str, ready: bool) -> bool {
+    let day = if ready { *s.day } else { f64::INFINITY };
     let own = match &s.entities {
         Some(all) => {
             if all.iter().any(|e| e.cc == cc) {

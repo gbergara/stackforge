@@ -7,7 +7,7 @@ import { deserialize, serialize, tick, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { rng } from "../src/engine/core";
-import { fatigueTick, learnTick, moraleAndCareers } from "../src/engine/people";
+import { depart, fatigueTick, learnTick, moraleAndCareers } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
 import { launchReadinessTick } from "../src/engine/launchAdvice";
 import { productDay } from "../src/engine/products";
@@ -21,7 +21,7 @@ import { wageTick } from "../src/engine/wages";
 import { endingTick } from "../src/engine/ending";
 import { payReviewTick } from "../src/engine/payreview";
 import { poachTick } from "../src/engine/poach";
-import { freelanceNotices } from "../src/engine/employment";
+import { employmentMonth, freelanceNotices } from "../src/engine/employment";
 import { employmentTick } from "../src/engine/contracts";
 import { noticeTick } from "../src/engine/jobContract";
 import { inboundTick, internTick, jobsTick } from "../src/engine/hiring";
@@ -41,12 +41,27 @@ import { privacyMonth } from "../src/engine/privacy";
 import { peopleOpsTick } from "../src/engine/hr";
 import { rivalsMonth } from "../src/engine/rivals";
 import { taxTick } from "../src/engine/tax";
-import { subsMonth } from "../src/engine/acquisitions";
+import { dealsMonth, subsMonth } from "../src/engine/acquisitions";
 import { officeAdviceTick } from "../src/engine/officeAdvice";
 import { insolvencyDay, insolvencyMonth } from "../src/engine/insolvency";
 import { dayEnd, entitiesReady } from "../src/engine/tick";
+import { gestoriaTick } from "../src/engine/gestoria";
+import { marketDay } from "../src/engine/market";
+import { officeMonthEnd } from "../src/engine/offices";
+import { pulseTick } from "../src/engine/pulse";
+import { propHistTick } from "../src/engine/prophist";
+import { incorpTick } from "../src/engine/incorporation";
 import { closeMonth, workCountry } from "../src/engine/ledger";
-import { scramble, scrambleCareers, scrambleClients, scrambleMonth, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
+import {
+  scramble,
+  scrambleCareers,
+  scrambleClients,
+  scrambleMonth,
+  scrambleOwned,
+  scrambleStaff,
+  scrambleProducts,
+  scrambleRest,
+} from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -159,6 +174,14 @@ const small = Object.fromEntries(
       ["Insolvency", 47, insolvencyDay],
       ["Companies abroad ready", 48, entitiesReady],
       ["End of the day", 49, dayEnd],
+      ["Tax returns", 50, gestoriaTick],
+      ["Companies for sale", 51, dealsMonth],
+      ["Stock markets", 52, marketDay],
+      ["Offices and homes you own", 53, officeMonthEnd],
+      ["The month in good news", 54, pulseTick],
+      ["History of offices and homes", 55, propHistTick],
+      ["Registering the company", 56, incorpTick],
+      ["How people are employed", 57, (s: GameState) => employmentMonth(s, (p, why) => depart(s, p.id, why))],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -172,6 +195,7 @@ const small = Object.fromEntries(
       if (n >= 13) scrambleStaff(s, seed, n);
       if (n >= 22) scrambleClients(s, seed, n);
       if (n >= 33) scrambleMonth(s, seed, n);
+      if (n >= 50) scrambleOwned(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [
