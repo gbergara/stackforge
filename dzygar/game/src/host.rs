@@ -9,6 +9,7 @@ use dzygar_world::CanonicalState;
 
 use crate::fatigue::fatigue;
 use crate::learn::{course_ends, learn, sync_all};
+use crate::products::{launch_ready, product_day};
 use crate::state::GameState;
 use crate::work::work;
 
@@ -37,6 +38,7 @@ pub enum Step {
     Learn,
     Fatigue,
     Work,
+    Products,
 }
 
 pub struct Rules;
@@ -69,6 +71,12 @@ impl RuleSet for Rules {
             Step::Learn => learn(&mut w.0),
             Step::Work => {
                 work(&mut w.0);
+            }
+            Step::Products => {
+                for p in 0..w.0.products.len() {
+                    product_day(&mut w.0, p);
+                    launch_ready(&mut w.0, p);
+                }
             }
         }
         Ok(())
@@ -103,6 +111,7 @@ impl WasmGame for Rules {
             [2] => Step::Fatigue,
             [1] => Step::Learn,
             [3] => Step::Work,
+            [4] => Step::Products,
             _ => return Err("game.badCommand"),
         };
         Ok(Command::new(0, 0, u64::from_le_bytes(*day), step))

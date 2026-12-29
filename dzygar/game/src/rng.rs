@@ -1,7 +1,7 @@
 //! Seeded randomness (`src/engine/rng.ts`): the 128-bit state is part of the save.
 use core::f64::consts::PI;
 
-use crate::js::round;
+use crate::js::{exp, ln, round};
 use crate::json::Num;
 use crate::state::GameState;
 
@@ -63,7 +63,7 @@ impl<'a> Rng<'a> {
     }
     /// Lognormal deviate: e^N(ln median, sigma).
     pub fn lognormal(&mut self, median: f64, sigma: f64) -> f64 {
-        self.gauss(median.ln(), sigma).exp()
+        exp(self.gauss(ln(median), sigma))
     }
     /// [M3] Poisson count, Knuth's multiplication method; normal approximation above λ = 30.
     pub fn poisson(&mut self, lambda: f64) -> f64 {

@@ -2,16 +2,23 @@
 // Dzygar, so both engines read the same data. Usage: npx vite-node scripts/rustTables.ts
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CNAME, ROLES } from "../src/engine/data/people";
+import { CNAME, FEMALE, NAMES, ROLES } from "../src/engine/data/people";
 import { CITIES } from "../src/engine/data/offices";
-import { CATS } from "../src/engine/data/categories";
+import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
+import { CURRENCIES } from "../src/engine/data/currency";
+import { GEO } from "../src/engine/data/geo";
+import { BOX_SHARE, MEDIA_COST } from "../src/engine/data/hosting";
+import { INDUSTRY } from "../src/engine/data/industries";
+import { PLATFORM_SHARE } from "../src/engine/data/platforms";
 import { GEAR } from "../src/engine/data/gear";
 import { CARS, HOMES, RENT_M2 } from "../src/engine/data/life";
 import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
-import { PATH } from "../src/engine/wages";
+import { GDP, TECH as TECH_MOOD } from "../src/engine/macro";
+import { SMI } from "../src/engine/tax";
+import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
 import { holidayList } from "../src/engine/holidays";
 
@@ -60,10 +67,45 @@ const tables = {
   rent: RENT_M2,
   child: COST,
   pit: Object.entries(PIT).map(([cc, all]) => ({ cc, all: all.map((p) => pit(cc, p)) })),
-  wages: Object.entries(PATH).map(([cc, path]) => ({ cc, path })),
+  wages: Object.entries(PATH).map(([cc, path]) => ({ cc, path, own: !!BASE[cc] })),
   stacks: Object.entries(STACKS).flatMap(([g, all]) => all.map((o) => ({ g, ...o, lang: undefined }))),
   langs: Object.entries(TECH).flatMap(([id, x]) => (x.lang ? [{ id, lang: x.lang }] : [])),
   techs: TECHS.map((x) => ({ id: x.id, g: x.g, v: x.o.v, cost: x.cost })),
-  cats: Object.entries(CATS).map(([id, c]) => ({ id, l: c.l, group: c.need?.group ?? "", any: c.need?.any ?? [] })),
+  cats: Object.entries(CATS).map(([id, c]) => ({
+    id,
+    l: c.l,
+    from: c.from,
+    b2b: c.b2b,
+    size: c.M,
+    p: c.p,
+    q: c.q,
+    churn: c.churn,
+    hype: c.hype,
+    requests: c.requests,
+    group: c.need?.group ?? "",
+    any: c.need?.any ?? [],
+  })),
+  models: Object.entries(MODELS).map(([id, m]) => ({ id, price: m.price, reach: MODEL_HOW[id as keyof typeof MODEL_HOW].reach })),
+  industries: Object.values(INDUSTRY).map((i) => ({
+    id: i.id,
+    l: i.l,
+    share: i.share,
+    value: i.value,
+    rules: i.rules.map((r) => ({ from: r.from, l: r.l, f: r.f ?? "" })),
+  })),
+  devices: PLATFORM_SHARE,
+  boxes: { desktop: BOX_SHARE.desktop, game: BOX_SHARE.game, media: MEDIA_COST },
+  gdp: Object.entries(GDP).map(([y, v]) => [+y, v]),
+  mood: Object.entries(TECH_MOOD).map(([y, v]) => [+y, v]),
+  minimum: Object.entries(SMI).map(([y, v]) => [+y, v]),
+  currencies: Object.entries(CURRENCIES).map(([cc, c]) => ({
+    cc,
+    rate: c.rate ?? [],
+    peg: c.peg ?? null,
+    euro: c.euroFrom ?? null,
+  })),
+  geo: Object.entries(GEO).map(([cc, g]) => ({ cc, ...g })),
+  names: Object.entries(NAMES).map(([cc, [first, last]]) => ({ cc, first, last })),
+  female: [...FEMALE],
 };
 writeFileSync(fileURLToPath(new URL("../dzygar/game/src/tables.json", import.meta.url)), JSON.stringify(tables));

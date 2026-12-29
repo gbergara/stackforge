@@ -1,7 +1,9 @@
 // [#321] Turns a normal game into an unusual but valid one, the same way for the same seed, so the comparison of both
 // engines (scripts/dzygarParity.ts) reaches rules an ordinary company rarely does.
 import type { GameState } from "../src/engine";
-import { CATS } from "../src/engine/data/categories";
+import { dateOf } from "../src/engine/core";
+import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
+import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { GEAR } from "../src/engine/data/gear";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
@@ -211,4 +213,104 @@ export function scramble(s: GameState, seed: number) {
     } as unknown as Sub,
   ];
   if (r.chance(0.3)) for (const t of s.teams) t.members = t.members.filter((id) => !s.people.find((p) => p.id === id)?.founder);
+}
+
+/** What a product's day depends on: how it sells, who uses it, its servers, its rivals and the law. */
+export function scrambleProducts(s: GameState, seed: number) {
+  const r = new Rng(seed * 104_729 + 7);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  // often the 1st of a month, when service credits are paid, or a day the history is written
+  if (r.chance(0.4)) while (dateOf(s).getDate() !== 1) s.day++;
+  else if (r.chance(0.5)) while (s.day % 7) s.day++;
+  const day = s.day,
+    y = dateOf(s).getFullYear();
+  s.rep = r.range(0, 100);
+  if (r.chance(0.4)) {
+    s.company = null;
+    s.informal = { yr: r.chance(0.7) ? y : y - 1, inc: r.range(0, 20_000), by: {}, owed: 0, untaxed: 0 };
+    s.home = { ...s.home, city: r.pick(CITIES).id };
+  }
+  if (r.chance(0.7)) s.jobs = s.jobs.filter((j) => j.role !== "ops");
+  s.opsAsked = maybe(0.4, day - r.int(0, 90));
+  if (r.chance(0.5)) for (const p of s.people) p.hired = day - r.int(31, 900);
+  const cats = Object.keys(CATS) as CategoryId[],
+    industries = Object.keys(INDUSTRY) as IndustryId[];
+  for (const p of s.products) {
+    p.cat = r.pick(cats);
+    const cat = CATS[p.cat];
+    p.model = r.pick(["sub", "freemium", "once", "ads"] as const);
+    p.price = MODELS[p.model].price * r.pick([0.3, 0.8, 1, 1.5, 6]);
+    p.industry = maybe(0.6, r.pick(industries)) as typeof p.industry;
+    p.betaDay = p.stage === "dev" ? undefined : day - r.int(0, 2_500);
+    p.launchDay = p.stage === "live" ? day - r.int(0, 2_000) : undefined;
+    p.ver = [r.int(0, 3), r.int(0, 9), r.int(0, 2)];
+    p.frozen = undefined;
+    p.stackQuality = r.range(30, 95);
+    p.launchReadyNotice = undefined;
+    p.reachWarned = undefined;
+    const names = [...cat.requests, "Cloud sync", "Multiplayer", "Cloud saves", "Log in", "Reports 2.0"];
+    p.features = names
+      .filter(() => r.chance(r.pick([0.4, 0.95])))
+      .map((name, i) => {
+        const status = r.pick(["done", "done", "done", "todo"] as const);
+        return {
+          id: `y${i}`,
+          name,
+          status,
+          origin: r.pick(["mvp", "request", "request", "request"] as const),
+          votes: r.int(0, 30),
+          shipped: status === "done" ? day - r.pick([1, 40, 900]) : undefined,
+          seen: maybe(0.3, r.pick([0, 1, 2] as const)),
+        };
+      }) as typeof p.features;
+    if (r.chance(0.5)) for (const f of p.features) if (f.status === "todo") f.status = "done";
+    const wip = p.features.find((f) => f.status === "todo");
+    if (wip && r.chance(0.7)) wip.status = "wip";
+    if (p.tasks && r.chance(0.5)) for (const t of p.tasks) t.done = t.total;
+    p.autoPick = r.chance(0.7);
+    p.users = r.chance(0.1) ? 0 : r.lognormal(6_000, 2);
+    p.paying = r.chance(0.2) ? 0 : p.users * r.range(0, 0.1);
+    p.conv = r.range(0.005, 0.1);
+    p.mrr = r.chance(0.2) ? 0 : r.int(1, 90_000);
+    p.bonusMrr = r.range(0, 4_000);
+    p.latent = r.range(0, 90);
+    p.bugsFixed = r.int(0, 30);
+    p.rating = r.chance(0.1) ? 0 : r.range(1, 5);
+    p.votes = r.range(1, 900);
+    p.rsum = p.votes * r.range(1, 5);
+    p.outageDays = r.pick([0, 0, 1, 3]);
+    p.lastNews = day - r.int(0, 60);
+    p.slo = maybe(0.6, r.pick([0, 0.99, 0.995, 0.999, 0.9995]));
+    p.ebPolicy = maybe(0.2, false);
+    p.ebHalt = maybe(0.4, day - r.int(1, 30));
+    p.opsAvg = maybe(0.8, r.range(0, 1));
+    p.gtm = { marketing: r.range(0, 4), sales: r.pick([0, r.range(0, 6)]), support: r.range(0, 3), ops: r.pick([0, r.range(0, 1)]) };
+    p.gtm.sre = maybe(0.5, r.range(0, 1));
+    p.gtm.sec = maybe(0.5, r.range(0, 1));
+    p.gtmAvg = maybe(0.7, { marketing: r.range(0, 4), sales: r.range(0, 4) });
+    p.fx.backlog = r.chance(0.5) ? 0 : r.range(0, 5_000);
+    if (r.chance(0.3)) p.fx.why = undefined;
+    p.legacy = maybe(0.5, {
+      from: r.pick(["ios", "win32", "electron"]),
+      start: day - 90,
+      share: r.pick([0.0001, r.range(0, 1)]),
+      off: maybe(0.4, day - r.int(-3, 3)),
+    }) as typeof p.legacy;
+    p.incidents = maybe(
+      0.8,
+      Array.from({ length: r.pick([0, 2, 9, 80]) }, () => ({
+        d: day - r.int(0, 60),
+        h: Math.round(r.lognormal(2, 1.2) * 10) / 10,
+        users: 10,
+        cause: "a full disk",
+        credit: maybe(0.2, 50),
+      })),
+    );
+    // the servers go down much more often than they would
+    if (r.chance(0.5)) {
+      p.debt = 9_000;
+      p.users = r.lognormal(20_000, 1);
+    }
+  }
+  if (r.chance(0.5)) s.rivals = s.rivals?.filter(() => r.chance(0.3));
 }

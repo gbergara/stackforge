@@ -20,9 +20,72 @@ pub fn market_pay(level: f64, year: f64, manager: bool) -> f64 {
     round((950.0 * band(level, manager) * pow(1.018, year - 1998.0)) / 50.0) * 50.0
 }
 
-fn pay_index(cc: &str, y: f64) -> f64 {
+pub fn pay_index(cc: &str, y: f64) -> f64 {
     let path = tables().wages.get(cc);
     market_pay(1.0, y, false) * path.map_or(OTHER_COUNTRY, |p| interp(&p.path, y))
+}
+
+/// How a city's pay compares with its country's.
+fn city_pay(id: &str) -> f64 {
+    let t = tables();
+    let Some(c) = t.cities.get(id) else {
+        return 1.0;
+    };
+    let own = t.wages.get(&c.cc).filter(|w| w.own);
+    let first = || t.cities.rows.iter().find(|x| x.cc == c.cc);
+    match own {
+        Some(w) => c.pay / interp(&w.path, TAX_YEAR),
+        None => first().map_or(1.0, |f| c.pay / f.pay),
+    }
+}
+
+/// What a role earns against a back-end developer that year.
+fn role_pay(role: &str, y: f64) -> f64 {
+    let base = match role {
+        "frontend" => 0.95,
+        "ops" => 1.02,
+        "qa" | "marketer" => 0.85,
+        "designer" | "accountant" => 0.9,
+        "sales" => 0.88,
+        "support" => 0.72,
+        "recruiter" => 0.8,
+        "lawyer" => 1.05,
+        "coo" => 1.35,
+        "security" | "sre" => 1.1,
+        "ceo" => 1.5,
+        _ => 1.0,
+    };
+    base * match role {
+        "mobile" if y >= 2017.0 => 1.05,
+        "mobile" if y >= 2009.0 => 1.12,
+        "ops" if y >= 2014.0 => 1.08,
+        "designer" if y >= 2012.0 => 1.06,
+        _ => 1.0,
+    }
+}
+
+impl GameState {
+    pub fn headquarters(&self) -> Option<&crate::state::Office> {
+        self.offices.iter().find(|o| o.id == self.hq)
+    }
+    /// A month's pay for a job at the main office today, or where the founder lives.
+    pub fn job_market(&self, role: &str, level: f64) -> f64 {
+        let city = self.headquarters().map(|o| o.city.as_str());
+        let cc = city.map_or(self.home_country(), |c| tables().city_country(c));
+        let (year, month, day) = self.date().map_or((1996, 1, 1), |d| d.parts());
+        let y = year as f64;
+        let part = (y + (month - 1) as f64 / 12.0 + day as f64 / 365.0).min(2030.0);
+        let path = tables().wages.get(cc);
+        let country = path.map_or(OTHER_COUNTRY, |p| interp(&p.path, part));
+        let cycle = self
+            .wages
+            .as_ref()
+            .and_then(|w| w.x.get(cc))
+            .map_or(0.0, |v| v.0);
+        let place = country * city.map_or(1.0, city_pay) * cycle.exp();
+        let pay = market_pay(level, y, false) * place * role_pay(role, y);
+        round(pay / 50.0) * 50.0
+    }
 }
 
 fn on_brackets(base: f64, br: &Brackets, k: f64) -> f64 {

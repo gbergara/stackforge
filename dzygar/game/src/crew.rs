@@ -12,6 +12,16 @@ use crate::tables::tables;
 const SUSTAIN: f64 = 45.0;
 pub const TOP_MANAGER: f64 = 7.0;
 
+/// The department of a role; unknown ones count as developers.
+pub fn department(role: &str) -> &'static str {
+    let all = &crate::data::ROLES;
+    all.iter()
+        .find(|(r, _)| *r == role)
+        .unwrap_or(&all[0])
+        .1
+        .dept
+}
+
 pub fn is_founder(p: &Person) -> bool {
     p.founder == Some(true)
 }

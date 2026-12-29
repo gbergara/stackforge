@@ -28,7 +28,7 @@ impl ProductStack {
         };
         part.replace(v.to_owned())
     }
-    fn options(&self) -> impl Iterator<Item = &'static StackOption> {
+    pub fn options(&self) -> impl Iterator<Item = &'static StackOption> {
         let used = GROUPS.map(|g| tables().stack(g, self.part(g)));
         used.into_iter().flatten().filter(|o| o.v != "none")
     }

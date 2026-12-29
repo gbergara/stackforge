@@ -14,6 +14,20 @@ fn option(t: &Tech) -> &'static StackOption {
     let o = tables().stack(&t.g, Some(&t.v));
     o.unwrap_or(&tables().stacks[0])
 }
+/// Bugs a new feature brings: fewer with technology we researched, more with the very newest.
+pub fn bug_mult(s: &GameState, p: &Product) -> f64 {
+    let now = s.year_frac();
+    p.stack.options().fold(1.0, |m, o| {
+        if is_done(s, &format!("{}:{}", o.g, o.v)) {
+            m * 0.85
+        } else if now - o.yr < 3.0 {
+            m * 1.25
+        } else {
+            m
+        }
+    })
+}
+
 fn is_done(s: &GameState, id: &str) -> bool {
     s.research
         .as_ref()

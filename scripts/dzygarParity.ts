@@ -9,7 +9,9 @@ import { syncSkills } from "../src/engine/data/skills";
 import { rng } from "../src/engine/core";
 import { fatigueTick, learnTick } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
-import { scramble } from "./dzygarScramble";
+import { launchReadinessTick } from "../src/engine/launchAdvice";
+import { productDay } from "../src/engine/products";
+import { scramble, scrambleProducts } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -45,7 +47,32 @@ const work = {
   command: () => new Uint8Array([3]),
   skip: same,
 };
+const products = {
+  ts: drawing((s) => {
+    for (const p of s.products) {
+      productDay(s, p);
+      launchReadinessTick(s, p);
+    }
+  }),
+  command: () => new Uint8Array([4]),
+  skip: same,
+};
 const steps = {
+  "A day of the products": products,
+  "A day of the products, anything goes": {
+    ...products,
+    prepare: (s: GameState, n: number) => {
+      const seed = s.people.length * 1000 + n;
+      scramble(s, seed);
+      scrambleProducts(s, seed);
+      s.people.forEach(syncSkills);
+      allocateDay(s);
+      s.draws = rng(s).draws;
+    },
+    // the news each game made: titles and texts without their values
+    seen: (s: GameState) =>
+      s.feed.filter((f) => f.day === s.day).flatMap((f) => [f.titleMsg?.key ?? "", f.textMsg?.key.slice(0, 60) ?? ""]),
+  },
   "Work of the day, anything goes": {
     ...work,
     prepare: (s: GameState, n: number) => {

@@ -81,18 +81,65 @@ pub fn text(x: f64) -> String {
     }
 }
 
-/// `Math.pow`. Kept as one real call, so it gives the comparison and the rules the same last digit.
+/// `x.toFixed(places)`: exact halves go up.
+pub fn fixed(x: f64, places: usize) -> String {
+    let short = format!("{x:.places$}");
+    // a number that ends exactly halfway shows as a 5 and only zeros after it
+    let long = format!("{:.60}", x.abs());
+    let rest = long.find('.').map_or("", |dot| &long[dot + 1 + places..]);
+    if !rest.starts_with('5') || rest[1..].bytes().any(|b| b != b'0') {
+        return short;
+    }
+    let up = x.abs() + 0.1 * 10f64.powi(-(places as i32));
+    format!("{}{up:.places$}", if x < 0.0 { "-" } else { "" })
+}
+/// `+x.toFixed(places)`.
+pub fn to_places(x: f64, places: usize) -> f64 {
+    fixed(x, places).parse().unwrap_or(x)
+}
+
+/// A whole number with commas: 12,345.
+pub fn grouped(n: f64) -> String {
+    let digits = format!("{:.0}", n.abs());
+    let mut out = String::from(if n < 0.0 { "-" } else { "" });
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+/// An amount in whole euros: €12,345.
+pub fn euros(n: f64) -> String {
+    let r = round(n.abs());
+    let sign = if n < 0.0 && r > 0.0 { "−" } else { "" };
+    format!("{sign}€{}", grouped(r))
+}
+
+// Real calls, never worked out by the compiler: its maths can end in another digit than the game's.
+/// `Math.pow`.
 #[inline(never)]
 pub fn pow(a: f64, b: f64) -> f64 {
     a.powf(b)
+}
+/// `Math.exp`.
+#[inline(never)]
+pub fn exp(x: f64) -> f64 {
+    x.exp()
+}
+/// `Math.log`.
+#[inline(never)]
+pub fn ln(x: f64) -> f64 {
+    x.ln()
 }
 
 /// The browser's `Math` functions as this build computes them, so the comparison can run both engines on the same ones.
 #[unsafe(no_mangle)]
 pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
     match k {
-        0 => a.exp(),
-        1 => a.ln(),
+        0 => exp(a),
+        1 => ln(a),
         2 => a.log10(),
         3 => a.log2(),
         4 => pow(a, b),
@@ -128,6 +175,20 @@ mod tests {
         let all = [1.0, -0.0, 0.1, 1e21, 1.5e-7, 123_456_789.25];
         let want = ["1", "0", "0.1", "1e+21", "1.5e-7", "123456789.25"];
         assert_eq!(all.map(text), want);
+    }
+
+    #[test]
+    fn decimals_match_javascript() {
+        let two = [0.125, 1.005, 2.5, 99.995, -0.125].map(|x| fixed(x, 2));
+        assert_eq!(two, ["0.13", "1.00", "2.50", "100.00", "-0.13"]);
+        assert_eq!(
+            [0.25, 0.35, 10.0].map(|x| fixed(x, 1)),
+            ["0.3", "0.3", "10.0"]
+        );
+        assert_eq!(
+            [0.0, 999.4, 1_234_567.0].map(euros),
+            ["€0", "€999", "€1,234,567"]
+        );
     }
 
     #[test]
