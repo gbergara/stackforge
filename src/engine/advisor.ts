@@ -1,6 +1,8 @@
 // [#335] Deterministic company advisor: reads the same GameState as the simulation and produces a prioritized
 // diagnosis (portfolio ceilings, one-off roll-off, allocation, pricing, hiring, retention, subsidiaries).
 // Pure engine code: no UI, no network, no model; every number comes from the existing cited models.
+import { goalSolves } from "./planning";
+import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$ } from "./core";
 import { tr } from "../i18n/core";
@@ -168,13 +170,6 @@ const DELEG_LABEL: Record<string, string> = {
   payreview: "Pay review",
 };
 
-/** Months until the money runs out at the average pace of the last three closed months, leaving one-off asset sales out. */
-export function cashRunway(s: GameState): number {
-  const m = s.monthly.slice(-3),
-    net = m.length ? m.reduce((a, x) => a + x.rev - assetSales(x) - x.cost, 0) / m.length : baseMrrOf(s) - burn(s);
-  return net >= 0 ? Infinity : Math.max(0, s.cash) / -net;
-}
-const baseMrrOf = (s: GameState) => s.products.reduce((a, p) => a + (p.stage === "dev" ? 0 : p.mrr), 0);
 /** Conditions shared by a finding, its action and the check that the action worked. */
 const SUPPORT_OVER = 1.5,
   SUPPORT_SHORT = 0.8,
@@ -236,7 +231,7 @@ export function advisorDone(s: GameState, id: string): boolean {
     case "track-operating-revenue": // not something you can do: goals from older saves count it as read
       return true;
     case "stop-cash-drain":
-      return cashRunway(s) >= 6;
+      return runway(s) >= 6;
     case "chase-invoices":
       return overdue(s).reduce((a, i) => a + i.amt, 0) < burn(s) * 0.5;
     case "earn-something":
@@ -414,7 +409,7 @@ export function advisorReport(s: GameState): AdvisorReport {
     growthPeople,
     clientPeople,
     clientRevenue,
-    runway: cashRunway(s),
+    runway: runway(s),
     clientCost,
     highRisk,
     delegated,
@@ -445,19 +440,19 @@ export function advisorReport(s: GameState): AdvisorReport {
     staff = s.people.length - 1;
 
   // ── Money ────────────────────────────────────────────────────────────────────────────────────────────────────────
-  const runway = metrics.runway;
-  if (s.company && runway < 12) {
-    const loss = s.cash > 0 ? s.cash / Math.max(0.01, runway) : 0,
+  const months = metrics.runway;
+  if (s.company && months < EASY_MONTHS) {
+    const loss = -cashPace(s).net,
       cuts = costCuts(s).slice(0, 3);
     add(
       {
         id: "runway",
         area: "money",
-        severity: runway < 6 ? "critical" : "warn",
+        severity: months < 6 ? "critical" : "warn",
         title:
-          runway < 0.5 ? tr("The money is running out now") : tr("Money for {{n}} more months", { n: runway.toFixed(runway < 3 ? 1 : 0) }),
+          months < 0.5 ? tr("The money is running out now") : tr("Money for {{n}} more months", { n: months.toFixed(months < 3 ? 1 : 0) }),
         detail: tr(
-          "The last closed months lost {{v0}} each on average, and {{v1}} is left in the bank. Hiring and new bets wait until income covers more of it, or new money comes in.",
+          "At today's pace {{v0}} more goes out than comes in each month, and {{v1}} is left in the bank. Hiring and new bets wait until income covers more of it, or new money comes in.",
           { v0: fmt$(Math.round(loss)), v1: fmt$(Math.round(s.cash)) },
         ),
         evidence: [
@@ -1347,8 +1342,9 @@ export function advisorSeat(s: GameState, id: string): string {
 }
 
 /** Turn the advisor's priority actions into steps for a quarterly goal. */
-function advisorPlanFields(r: AdvisorReport): Omit<Okr, "id" | "who" | "seat"> | null {
-  const acts = r.actions.filter((a) => a.horizon === "now").slice(0, 6); // a quarter fits a handful of fixes
+function advisorPlanFields(r: AdvisorReport, skip?: (finding: string) => boolean): Omit<Okr, "id" | "who" | "seat"> | null {
+  const urgent = new Set(r.findings.filter((f) => f.severity === "critical").map((f) => f.id)), // [#352] a critical problem can't wait
+    acts = r.actions.filter((a) => (a.horizon === "now" || urgent.has(a.solves)) && !skip?.(a.solves)).slice(0, 6); // a quarter fits a handful of fixes
   if (!acts.length) return null;
   const steps: Step[] = acts.map((a) => {
     const [screen, tab] = a.go?.split(":") ?? [];
@@ -1372,13 +1368,14 @@ function advisorPlanFields(r: AdvisorReport): Omit<Okr, "id" | "who" | "seat"> |
     steps,
   };
 }
-/** The advisor's current action plan as OKR fields (for the CPO's quarterly proposals). */
-export function advisorProposal(s: GameState): Omit<Okr, "id" | "who" | "seat"> | null {
-  return advisorPlanFields(advisorReport(s));
+/** [#352] What no chief's own goal answers, as one goal for the quarterly meeting. */
+export function advisorProposal(r: AdvisorReport, goals: Okr[]): Omit<Okr, "id" | "who" | "seat"> | null {
+  return advisorPlanFields(r, (id) => goals.some((o) => goalSolves(o, id, r)));
 }
 /** Fresh steps for an advisor goal (stable step keys match advisor action ids). */
-export function advisorSteps(s: GameState): Step[] {
-  return advisorPlanFields(advisorReport(s))?.steps ?? [];
+export function advisorSteps(s: GameState, others: Okr[] = []): Step[] {
+  const r = advisorReport(s);
+  return advisorPlanFields(r, (id) => others.some((o) => o.kind !== "advisor" && goalSolves(o, id, r)))?.steps ?? [];
 }
 /** The advisor's plan as an owned goal: CPO when appointed, otherwise the founder/CEO. */
 export function advisorPlanOkr(s: GameState, id?: string, start?: number): Okr | null {

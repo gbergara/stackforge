@@ -1,3 +1,4 @@
+import { recommended } from "./planning";
 import { sunsetLegacy } from "./oldVersion";
 import { ensureCompliance } from "./industry";
 import type { IndustryId } from "./data/industries";
@@ -28,19 +29,7 @@ import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisit
 import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcing, setOutsourcingAuto } from "./outsourcing";
 import { declineRequest, endAgreement, setSeat, signRequest } from "./staffing";
 import type { Stance } from "./placements";
-import {
-  execPick,
-  execMeet,
-  ceoOf,
-  ceoRuns,
-  recommended,
-  setCeoAct,
-  runStep,
-  founderTitle,
-  replan,
-  markStep,
-  closeStaleJobs,
-} from "./exec";
+import { execPick, execMeet, ceoOf, ceoRuns, setFocus, setCeoAct, runStep, founderTitle, replan, markStep, closeStaleJobs } from "./exec";
 import { salesNegotiate } from "./contracts";
 import { askBack } from "./boomerang";
 import { markReplaced } from "./exits";
@@ -166,6 +155,7 @@ export type Action =
   | { t: "postAsks"; team?: string; role?: RoleId }
   | { t: "execPick"; ids: string[] }
   | { t: "execMeet" }
+  | { t: "execFocus"; focus: import("./exec").Strategy["focus"] }
   | { t: "execDelegate"; v: boolean }
   | { t: "okrStep"; okr: string; step: string }
   | { t: "dropPerk"; id: string }
@@ -545,6 +535,8 @@ function run(s: GameState, a: Action): string {
       return "";
     case "execPick":
       return execPick(s, a.ids);
+    case "execFocus":
+      return setFocus(s, a.focus);
     case "execMeet":
       return execMeet(s);
     case "okrStep":
@@ -654,7 +646,7 @@ function run(s: GameState, a: Action): string {
     case "execDelegate": {
       if (!s.exec) return tr("No executive team yet.");
       s.exec.delegate = a.v;
-      if (a.v && !s.exec.held && s.exec.props.length && ceoOf(s)) ceoRuns(s, recommended(s.exec.props, s.exec.strategy));
+      if (a.v && !s.exec.held && s.exec.props.length && ceoOf(s)) ceoRuns(s, recommended(s, s.exec.props));
       return "";
     }
     case "buyCompany":

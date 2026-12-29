@@ -1,6 +1,9 @@
+import { advisorReport } from "./advisor";
+import { seatWorries } from "./planning";
+import { runway } from "./runway";
 import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
-import { tr } from "../i18n/core";
+import { tr, tx } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
@@ -8,7 +11,6 @@ import { groupSubHeads } from "./outsourcing";
 import type { GameState, Person } from "./types";
 import { measure, scoreOf, fmtOkr, SEATS, SEAT_INFO, seatHolder, cooWork, productManagers, secFloor, testedCount } from "./exec";
 import { atRisk, legalCov } from "./employment";
-import { burn, mrr } from "./ledger";
 import { dateOf, fmt$, fmtN, feed } from "./core";
 import { maDeals, type MaRationale } from "./maHistory";
 import { logCareer, outputRate, phi } from "./people";
@@ -604,8 +606,8 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
   const bugs = Math.round(s.products.reduce((a, p) => a + p.bugs, 0));
   const staff = s.people.filter((p) => !p.founder),
     morale = staff.length ? Math.round(staff.reduce((a, p) => a + p.morale, 0) / staff.length) : 0;
-  const net = mrr(s) - burn(s),
-    run = net >= 0 ? null : s.cash / -net;
+  const run = runway(s),
+    worries = seatWorries(advisorReport(s));
   const out: ExecNote[] = [];
   for (const [d, seat, from] of SEATS) {
     const h = seatHolder(s, d),
@@ -614,43 +616,58 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
     const lines: string[] = [];
     if (d === "exec") {
       const st = s.exec?.strategy;
-      if (st) lines.push(`Our focus: ${st.title.toLowerCase()}. ${st.why}`);
+      if (st) lines.push(tr("Our focus: {{v0}}. {{why}}", { v0: tx(st.title), why: tx(st.why) }));
       lines.push(
-        `${r.q}: ${fmt$(r.rev)} revenue${prev ? ` (${pc(r.rev, prev.rev)} on ${prev.q})` : ""}, ${r.profit >= 0 ? `${fmt$(r.profit)} profit` : `${fmt$(-r.profit)} loss`}.`,
+        r.profit >= 0
+          ? tr("{{q}}: {{rev}} revenue, {{v0}} profit.", { q: r.q, rev: fmt$(r.rev), v0: fmt$(r.profit) })
+          : tr("{{q}}: {{rev}} revenue, {{v0}} loss.", { q: r.q, rev: fmt$(r.rev), v0: fmt$(-r.profit) }),
       );
-      if (r.rankEnd)
+      if (prev?.rev) lines.push(tr("Revenue is {{v0}} on {{q}}.", { v0: pc(r.rev, prev.rev), q: prev.q }));
+      if (r.rankEnd) {
+        const n = r.rankEnd.toLocaleString(numLoc()),
+          by = Math.abs((r.rankStart || r.rankEnd) - r.rankEnd).toLocaleString(numLoc());
         lines.push(
-          `We're #${r.rankEnd.toLocaleString(numLoc())} in the world${r.rankStart && r.rankStart !== r.rankEnd ? `, ${r.rankEnd < r.rankStart ? "up" : "down"} ${Math.abs(r.rankStart - r.rankEnd).toLocaleString(numLoc())} places` : ""}.`,
+          !r.rankStart || r.rankStart === r.rankEnd
+            ? tr("We're #{{n}} in the world.", { n })
+            : r.rankEnd < r.rankStart
+              ? tr("We're #{{n}} in the world, up {{by}} places.", { n, by })
+              : tr("We're #{{n}} in the world, down {{by}} places.", { n, by }),
         );
+      }
     } else if (d === "eng") {
-      lines.push(
-        `${r.shipped.length} feature${r.shipped.length === 1 ? "" : "s"} shipped${
-          r.launches.filter((l) => l.what === "launched").length
-            ? ` and ${r.launches
-                .filter((l) => l.what === "launched")
-                .map((l) => l.name)
-                .join(", ")} launched`
-            : ""
-        }.`,
-      );
-      lines.push(`${bugs} open bugs across ${s.products.length} product${s.products.length === 1 ? "" : "s"}.`);
+      const out = r.launches.filter((l) => l.what === "launched").map((l) => l.name);
+      lines.push(tr("Features shipped: {{n}}.", { n: r.shipped.length }));
+      if (out.length) lines.push(tr("We launched {{names}}.", { names: out.join(", ") }));
+      lines.push(tr("Open bugs across our products: {{n}}.", { n: bugs }));
     } else if (d === "marketing") {
-      lines.push(`Users ${fmtN(r.usersStart)} → ${fmtN(r.users)}${r.usersStart ? ` (${pc(r.users, r.usersStart)})` : ""}.`);
-      lines.push(`Recurring revenue ${fmt$(r.mrrStart)} → ${fmt$(r.mrrEnd)} a month.`);
+      lines.push(tr("Users {{a}} → {{b}}.", { a: fmtN(r.usersStart), b: fmtN(r.users) }));
+      lines.push(tr("Recurring revenue {{a}} → {{b}} a month.", { a: fmt$(r.mrrStart), b: fmt$(r.mrrEnd) }));
     } else if (d === "sales") {
       lines.push(
-        `${r.gigs.n} client job${r.gigs.n === 1 ? "" : "s"} delivered for ${fmt$(r.gigs.pay)}${r.gigs.late ? `, ${r.gigs.late} late` : ", all on time"}.`,
+        tr("Client jobs delivered: {{n}}, for {{pay}}. Late: {{late}}.", { n: r.gigs.n, pay: fmt$(r.gigs.pay), late: r.gigs.late }),
       );
-      if (r.gigs.biggest) lines.push(`Biggest: ${r.gigs.biggest.client}, ${fmt$(r.gigs.biggest.pay)}.`);
+      if (r.gigs.biggest)
+        lines.push(tr("The biggest: {{client}}, {{pay}}.", { client: r.gigs.biggest.client, pay: fmt$(r.gigs.biggest.pay) }));
     } else if (d === "finance") {
-      lines.push(`Costs ${fmt$(r.cost)} against ${fmt$(r.rev)} revenue; cash today ${fmt$(s.cash)}.`);
-      lines.push(run == null ? "We cover our costs every month." : `Runway: ${run.toFixed(1)} months at today's burn.`);
-      for (const x of r.rounds) lines.push(`We closed the ${x.l}: ${fmt$(x.inv)} from ${x.by}.`);
+      lines.push(tr("Costs {{a}} against {{b}} revenue; cash today {{c}}.", { a: fmt$(r.cost), b: fmt$(r.rev), c: fmt$(s.cash) }));
+      lines.push(
+        run === Infinity
+          ? tr("We cover our costs every month.")
+          : tr("Runway: {{v0}} months at today's pace.", { v0: run > 120 ? "120+" : run.toFixed(1) }),
+      );
+      for (const x of r.rounds) lines.push(tr("We closed the {{l}}: {{v0}} from {{by}}.", { l: tr(x.l), v0: fmt$(x.inv), by: x.by }));
     } else if (d === "people") {
       lines.push(
-        `${r.headsStart} → ${r.headsEnd} people: ${r.hires.length} joined, ${r.leavers.length} left, ${r.promos.length} promoted.`,
+        tr("{{a}} → {{b}} people. Joined {{v0}}, left {{v1}}, promoted {{v2}}.", {
+          a: r.headsStart,
+          b: r.headsEnd,
+          v0: r.hires.length,
+          v1: r.leavers.length,
+          v2: r.promos.length,
+        }),
       );
-      lines.push(`Average morale ${morale}%.${morale < 45 ? " That's my top worry: pay against market and workload first." : ""}`);
+      lines.push(tr("Average morale {{v0}}%.", { v0: morale }));
+      if (morale < 45) lines.push(tr("That's my top worry: pay against market and workload first."));
     } else if (d === "legal") {
       const risky = atRisk(s).length,
         open = (s.suits ?? []).filter((x) => x.done == null).length;
@@ -696,7 +713,10 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
       if (w.seats) lines.push(tr("Covering {{v0}} empty seat{{v1}} on the executive team.", { v0: w.seats, v1: w.seats === 1 ? "" : "s" }));
     }
     const gs = h.who ? allGoals.filter((g) => g.whoId === h.who!.id) : [];
-    if (gs.length) lines.push(`My goals: ${gs.map((g) => `${g.title} ${Math.round(g.pct * 100)}%`).join("; ")}.`);
+    if (gs.length) lines.push(tr("My goals: {{v0}}.", { v0: gs.map((g) => `${tx(g.title)} ${Math.round(g.pct * 100)}%`).join("; ") }));
+    // [#352] the same worry the advisor and the Leadership screen show for this seat
+    const w = h.who ? worries.get(d) : undefined;
+    if (w) lines.push(tr("What worries me now: {{v0}}.", { v0: w.title }));
     out.push({ d, seat, who: h.who, you: h.you, scope: info?.is ?? "", lines, lack: h.who ? undefined : info?.lack });
   }
   return out;

@@ -1,3 +1,4 @@
+import { recommended } from "./planning";
 import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
 import { incSteps, incTotal } from "./incorporation";
@@ -4916,7 +4917,7 @@ describe("executive meetings", () => {
     expect(props.some((o) => o.seat === "CTO" && o.kind === "bugs")).toBe(true);
     expect(props.some((o) => o.seat === "CFO")).toBe(true);
     expect(props.some((o) => o.seat === "CEO" && o.kind === "rev")).toBe(true);
-    const rec = X.recommended(props);
+    const rec = recommended(s, props);
     expect(rec.length).toBeGreaterThanOrEqual(3);
     expect(rec.length).toBeLessThanOrEqual(X.EXEC_PICK_MAX);
     expect(new Set(rec.map((o) => o.who)).size).toBe(3); // one per person before the rest
@@ -5145,7 +5146,8 @@ describe("hiring a CEO", () => {
     expect(W.rate(s, dev, 80)).toBeCloseTo(before * X.mgmtBoost(s), 9); // every rate carries the boost
     expect(act(s, { t: "execDelegate", v: true } as never)).toBe("");
     expect(s.exec!.held).toBe(true);
-    expect(s.exec!.picked.length).toBe(X.EXEC_PICK_MAX);
+    expect(s.exec!.picked.length).toBeGreaterThan(0); // [#352] as many as are worth it, never padded
+    expect(s.exec!.picked.length).toBeLessThanOrEqual(X.EXEC_PICK_MAX);
     expect(p.priorities.bugs).toBeGreaterThan(0.5); // the CEO acted on the bug goal
     expect(s.feed.some((f) => /plan approved by .*\(CEO\)/.test(f.title) && !!f.choices)).toBe(true);
     expect(X.gaps(s).some((g) => g.seat === "CEO")).toBe(false);

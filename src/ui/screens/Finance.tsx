@@ -1,3 +1,4 @@
+import { cashPace } from "../../engine/runway";
 import { dateLoc, dateOf, ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
 import { CompanyHistory } from "./CompanyHistory";
@@ -1535,7 +1536,7 @@ function Balance({ s }: { s: GameState }) {
       {/* [M118] the numbers the leadership goals are measured on */}
       {(() => {
         const m = mrr(s),
-          net = m - burn(s),
+          pace = cashPace(s),
           byP = s.products.filter((p) => p.mrr > 0).sort((a, b) => b.mrr - a.mrr),
           ttm = myRevenue(s).ttm,
           op = operatingRevenue(s),
@@ -1568,9 +1569,13 @@ function Balance({ s }: { s: GameState }) {
             />
             <Kpi
               l={tr("Runway")}
-              v={net >= 0 ? "∞" : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}
-              sub={tr("MRR {{v0}} the burn by {{v1}}/mo", { v0: net >= 0 ? "covers" : "misses", v1: fmt$(Math.abs(net)) })}
-              c={net >= 0 ? "var(--good)" : undefined}
+              v={pace.months === Infinity ? "∞" : tr("{{n}} mo", { n: pace.months.toFixed(1) })}
+              sub={
+                pace.net >= 0
+                  ? tr("income beats costs by {{v1}} a month, client work included", { v1: fmt$(Math.round(pace.net)) })
+                  : tr("costs beat income by {{v1}} a month, client work included", { v1: fmt$(Math.round(-pace.net)) })
+              }
+              c={pace.net >= 0 ? "var(--good)" : undefined}
             />
             <Kpi
               l={tr("Profitable months in a row")}

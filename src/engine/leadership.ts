@@ -1,3 +1,4 @@
+import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
 import { feedMsg, renderMessage } from "../i18n/messages";
 import { numLoc } from "./core";
@@ -34,7 +35,6 @@ import {
   depart,
   eligible as eligibleFor,
 } from "./people";
-import { burn, mrr } from "./ledger";
 import { answerVacation } from "./vacation";
 import { rng } from "./core";
 import { COLORS } from "./products";
@@ -396,10 +396,8 @@ export function askHold(s: GameState, x: { team: Team; role: RoleId; n: number }
   const hb = hireBlock(s);
   if (hb) return hb;
   const sal = jobMarket(s, { lvl: 1, remote: "hybrid", role: x.role }),
-    cost = sal * x.n * 1.3,
-    net = mrr(s) - burn(s) - cost;
-  if (!(net >= 0 || s.cash / -net >= 6))
-    return tr("{{v0}} holds it: less than 6 months of runway after the cost", { v0: lead.name.split(" ")[0] });
+    cost = sal * x.n * 1.3;
+  if (!canAfford(s, cost)) return tr("{{v0}} holds it: less than 6 months of runway after the cost", { v0: lead.name.split(" ")[0] });
   if (!s.delegate.budget && teamHeadroom(s, x.team.id) < cost)
     return tr("{{v0}} holds it: the team's salary budget has no room (raise it, or delegate the budget)", { v0: lead.name.split(" ")[0] });
   return "";
@@ -412,8 +410,7 @@ export function delegatedAsks(s: GameState): string[] {
     if (!lead) continue;
     const sal = jobMarket(s, { lvl: 1, remote: "hybrid", role: x.role }),
       cost = sal * x.n * 1.3;
-    const net = mrr(s) - burn(s) - cost;
-    if (!(net >= 0 || s.cash / -net >= 6)) continue;
+    if (!canAfford(s, cost)) continue;
     if (!s.delegate.budget && teamHeadroom(s, x.team.id) < cost) continue;
     const err = postJob(s, {
       role: x.role,
@@ -864,9 +861,8 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
 /** Headcount: auto-approve when six months of runway survive the extra salary. */
 export function delegatedHeadcount(s: GameState, lead: Person, role: RoleId, team: string, lvl: number): boolean {
   if (!s.delegate.headcount) return false;
-  const net = mrr(s) - burn(s) - marketPay(lvl, year(s));
   // [M93] leads stay inside their team's salary budget
-  const ok = (net >= 0 || s.cash / -net >= 6) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
+  const ok = canAfford(s, marketPay(lvl, year(s))) && teamHeadroom(s, team) >= marketPay(lvl, year(s)) * 1.25;
   if (ok) {
     const m = approveHeadcount(s, role, team, lvl);
     feed(

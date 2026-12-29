@@ -1,3 +1,4 @@
+import { cashPace } from "./runway";
 import { tr } from "../i18n/core";
 import { feedMsg } from "../i18n/messages";
 import type { Action } from "./actions";
@@ -7,7 +8,6 @@ import { leaderSkill, seatHolder } from "./exec";
 import { missingRules } from "./industry";
 import { deliveredValue, expectedFeatures, launchEligible, pressScore, ratingParts, SOLID_REVIEW } from "./products";
 import type { GameState, Person, Product } from "./types";
-import { mrr, burn } from "./ledger";
 import { refPrice, ticketRate } from "./products";
 import { fmt$ } from "./core";
 
@@ -199,8 +199,7 @@ export function launchCouncil(s: GameState, p: Product): LaunchCouncil | null {
     { parts } = ratingParts(s, p),
     weakest = parts.reduce((worst, part) => (part.stars < worst.stars ? part : worst)).k,
     wait = p.fx.backlog / Math.max(0.1, ticketRate(p)),
-    net = mrr(s) - burn(s),
-    run = net >= 0 ? 99 : s.cash / -net,
+    { net, months: run } = cashPace(s),
     ref = refPrice(p),
     missing: string[] = [],
     voices: CouncilVoice[] = [];

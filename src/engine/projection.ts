@@ -1,5 +1,6 @@
 // [#321] Compact, indexed projections for the active screen. The worker owns GameState; the UI receives only
 // these small row sets (never a full-state clone) and asks for pages as the player scrolls or searches.
+import { runway } from "./runway";
 import type { GameState, JobPost, Person, Team } from "./types";
 import { dateLoc, dateOf, dateStr, dow, peopleRevision, teamOf, year } from "./core";
 import { leadShare, postTitle, titleOf, SCHED_DAYS } from "./people";
@@ -254,7 +255,6 @@ export function projectDashboard(s: GameState): DashboardProjection {
     morale = Math.round(avg.reduce((a, p) => a + p.morale, 0) / Math.max(1, avg.length)),
     revenue = mrr(s),
     costs = burn(s),
-    net = revenue - costs,
     pending = s.feed.filter((f) => f.choices?.length && !f.done),
     decisions = pending.slice(0, 4).map(displayFeed),
     recent = s.feed.slice(-6).reverse().map(displayFeed);
@@ -277,7 +277,7 @@ export function projectDashboard(s: GameState): DashboardProjection {
     morale,
     mrr: Math.round(revenue),
     burn: Math.round(costs),
-    runway: net < 0 ? Math.round((s.cash / -net) * 10) / 10 : null,
+    runway: runway(s) === Infinity ? null : Math.round(runway(s) * 10) / 10,
     liveProducts: s.products.filter((p) => p.stage === "live").length,
     bugs: Math.round(s.products.reduce((a, p) => a + p.bugs, 0)),
     products: s.products
@@ -402,7 +402,7 @@ export function projectFinance(s: GameState): FinanceProjection {
     mrr: Math.round(revenue),
     burn: Math.round(costs),
     net: Math.round(net),
-    runway: net < 0 ? Math.round((s.cash / -net) * 10) / 10 : null,
+    runway: runway(s) === Infinity ? null : Math.round(runway(s) * 10) / 10,
     payroll: Math.round(payroll(s)),
     debt: Math.round(debt),
     loanPayment: Math.round(s.loans.reduce((a, l) => a + l.pmt, 0)),

@@ -1,3 +1,4 @@
+import { runway } from "../engine/runway";
 import { Hints } from "./kit";
 import { DecisionInbox } from "./DecisionInbox";
 import { tr, perLang, tx } from "../i18n";
@@ -14,7 +15,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dateOf, fmtK, shortDate, type GameState } from "../engine";
 import { weekday } from "../engine/core";
 import { launchEligible } from "../engine/products";
-import { mrr, burn } from "../engine/ledger";
+import { mrr } from "../engine/ledger";
 import { insights, unseen } from "../engine/insights";
 import { monthEnd } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
@@ -165,7 +166,7 @@ function Top({
   const h = clockHour(),
     d = dateOf(s),
     q = Math.floor(d.getMonth() / 3) + 1;
-  const net = mrr(s) - burn(s);
+  const left = runway(s);
   const due = fileBackupDue();
   const prev = s.hist.cash[Math.max(0, s.hist.cash.length - 31)] ?? s.cash;
   return (
@@ -229,8 +230,8 @@ function Top({
           <>
             <div className="tstat">
               <span>{t("Runway")}</span>
-              <b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>
-                {net >= 0 ? "∞" : s.cash / -net > 120 ? tr("10+ yrs") : tr("{{n}} mo", { n: Math.max(0, s.cash / -net).toFixed(1) })}
+              <b className={left < 6 ? "bad" : left < 12 ? "warn" : "good"}>
+                {left === Infinity ? "∞" : left > 120 ? tr("10+ yrs") : tr("{{n}} mo", { n: left.toFixed(1) })}
               </b>
             </div>
             {(() => {

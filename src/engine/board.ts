@@ -1,3 +1,4 @@
+import { runway } from "./runway";
 import { dropRefs, localMarket } from "./people";
 import { departureNews, recordExit } from "./exits";
 // [#27] A board of directors after a priced round.
@@ -157,10 +158,8 @@ function rebuild(s: GameState) {
 
 /** The yearly growth investors expect, by years since the first priced round (T2D3). */
 export const expectedGrowth = (years: number) => (years < 2 ? 3 : 2);
-export const runwayMonths = (s: GameState, monthly = burn(s)) => {
-  const net = monthly - mrr(s);
-  return net <= 0 ? 99 : s.cash / net;
-};
+/** Months of money if running costs were `monthly` (today's by default). */
+export const runwayMonths = (s: GameState, monthly = burn(s)) => Math.min(99, runway(s, monthly - burn(s)));
 
 /** Monthly, after the books close: a board meeting when a quarter has ended. */
 export function boardMonth(s: GameState) {

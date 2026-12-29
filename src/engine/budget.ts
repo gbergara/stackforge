@@ -1,3 +1,4 @@
+import { EASY_MONTHS, runway } from "./runway";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { isCLevel } from "./exec";
@@ -7,7 +8,7 @@ import { backOfficeLead } from "./leadership";
 // (variance analysis, Horngren et al.); the draft starts from the current run rate (incremental budgeting, Wildavsky 1964).
 import type { Books, GameState } from "./types";
 import { dateOf, feed, fmt$ } from "./core";
-import { employerSS, hostingNow, hqCountry, rentNow, burn, mrr } from "./ledger";
+import { employerSS, hostingNow, hqCountry, rentNow } from "./ledger";
 import { roleOf } from "./data/people";
 import { kitFor, pcSpeed, perksMonthly } from "./gear";
 import { deptCap, valuationSd } from "./hr";
@@ -265,8 +266,7 @@ export function reviseBudget(s: GameState) {
         });
     }
   const up = want.filter((w) => w.to > (b.lines[w.k] ?? 0)).reduce((a, w) => a + w.to - (b.lines[w.k] ?? 0), 0);
-  const net = mrr(s) - burn(s) - up,
-    ok = net >= 0 || s.cash / -net >= 12;
+  const ok = runway(s, up) >= EASY_MONTHS;
   const done: string[] = [],
     held: string[] = [];
   for (const w of want) {

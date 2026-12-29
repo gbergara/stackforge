@@ -1,3 +1,4 @@
+import { cashPace } from "./runway";
 import { homeCc } from "./data/offices";
 import { tr } from "../i18n/core";
 import { OVERDRAFT, odLimit, DEBT_STEPS } from "./life";
@@ -20,7 +21,6 @@ import { roleOf } from "./data/people";
 import { dateOf, fmt$, founder, teamOf } from "./core";
 import { teamLabel } from "./teamNames";
 import { jobHolidays } from "./vacation";
-import { burn, mrr } from "./ledger";
 import { ticketRate } from "./products";
 import { backBill, informalLimit, inspectLambda } from "./tax";
 import { hireBlock } from "./hiring";
@@ -229,7 +229,6 @@ export function insights(s: GameState): Insight[] {
         go: "company",
       });
   }
-  const monthlyNet = mrr(s) - burn(s);
   // [M61] unused holidays at your job: remind from September, or when you're worn out; they're lost on 31 Dec
   if (s.employment && !founder(s).vac) {
     const h = jobHolidays(s),
@@ -251,13 +250,13 @@ export function insights(s: GameState): Insight[] {
         go: "work",
       });
   }
-  const cashNow = s.company ? s.cash : s.savings; // [#93] before a company, your money is your own account
-  if (monthlyNet < 0 && cashNow / -monthlyNet < 3)
+  const pace = cashPace(s);
+  if (pace.months < 3)
     out.push({
       level: "bad",
-      title: tr("Runway: {{v0}} months", { v0: Math.max(0, cashNow / -monthlyNet).toFixed(1) }),
-      text: tr("You spend {{v0}} more than recurring income each month. Take client work, cut costs, or look at a loan.", {
-        v0: fmt$(-monthlyNet),
+      title: tr("Runway: {{v0}} months", { v0: pace.months.toFixed(1) }),
+      text: tr("You spend {{v0}} more than you earn each month. Take client work, cut costs, or look at a loan.", {
+        v0: fmt$(Math.round(-pace.net)),
       }),
       go: "finance",
     });

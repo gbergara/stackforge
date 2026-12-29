@@ -4,7 +4,8 @@ import { newGame, type GameState, type Person, type RoleId, type Sk } from "./in
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { officeAdviceTick, officeShortage } from "./officeAdvice";
-import { proposals, recommended, EXEC_PICK_MAX, execPick, type Okr } from "./exec";
+import { recommended } from "./planning";
+import { proposals, EXEC_PICK_MAX, execPick, type Okr } from "./exec";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 315): GameState {
@@ -138,7 +139,7 @@ describe("[#315] office shortage advice", () => {
       held: false,
       hist: [],
     };
-    expect(recommended(s.exec.props)).toHaveLength(5);
+    expect(recommended(s, s.exec.props)).toHaveLength(1); // [#352] six copies of one goal are worth one place
     expect(
       execPick(
         s,

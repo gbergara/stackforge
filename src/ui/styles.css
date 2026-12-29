@@ -4994,3 +4994,214 @@ details.stmtmonth > summary > b {
     padding-left: 0;
   }
 }
+
+/* [#352] Leadership: the quarter's focus, the meeting, the live plan and the seats around the table. */
+.boardhero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 20px;
+  align-items: start;
+  border-left: 4px solid var(--acc);
+}
+.boardhero h2,
+.boardhero p {
+  margin: 0;
+}
+.boardfacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(96px, auto));
+  gap: 10px 22px;
+  margin: 0;
+}
+.boardfacts dt {
+  color: var(--mute);
+  font-size: 12px;
+}
+.boardfacts dd {
+  margin: 0;
+  font: 600 20px / 1.2 var(--fm);
+}
+.board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+.planside {
+  position: sticky;
+  top: 12px;
+  gap: 10px;
+  padding: 14px;
+  background: var(--panel2);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+}
+.planside .btn {
+  justify-content: center;
+}
+.planlist {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+.covers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.covers li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  gap: 8px;
+}
+.covers li > span:last-child {
+  display: grid;
+  justify-items: start;
+}
+.covers .alink {
+  color: var(--ink);
+  text-align: left;
+}
+.goalrows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 8px;
+}
+.goalrow {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.goalrow.on {
+  border-color: var(--acc);
+  background: var(--acc-soft);
+}
+.goalrow > label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  cursor: pointer;
+}
+.goalrow > label > span {
+  display: grid;
+}
+.goalrow > div:empty {
+  display: none;
+}
+.goalrow .pill {
+  white-space: normal;
+}
+.goalrow summary,
+.livegoal summary,
+.seatcard summary {
+  cursor: pointer;
+  color: var(--mute);
+}
+.planstep {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.planstep > div {
+  flex: 1;
+  min-width: 0;
+}
+.planstep > input {
+  margin-top: 3px;
+}
+.planwho {
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.plangrid {
+  columns: 320px 3;
+  column-gap: 12px;
+}
+.livegoal {
+  break-inside: avoid;
+  margin-bottom: 12px;
+}
+.livegoal .pill {
+  flex: none;
+}
+.pacebar {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line2);
+}
+.pacebar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.3s;
+}
+.pacebar em {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.seats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.seatcard {
+  gap: 8px;
+  align-content: start;
+}
+.seatcard.need {
+  border-style: dashed;
+  border-color: var(--warn);
+}
+.seatcard.empty {
+  border-style: dashed;
+}
+.seatfree {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 2px dashed var(--line2);
+  border-radius: 50%;
+}
+.seatworry {
+  padding: 6px 8px;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid currentcolor;
+  border-radius: 6px;
+  cursor: pointer;
+}
+@media (max-width: 1000px) {
+  .board,
+  .boardhero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .planside {
+    position: static;
+  }
+}
+@media (max-width: 420px) {
+  .goalrows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pacebar i {
+    transition: none;
+  }
+}

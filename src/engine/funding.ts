@@ -1,3 +1,4 @@
+import { runway } from "./runway";
 import { ownPct } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { boardAfterRound, vote } from "./board";
@@ -15,7 +16,7 @@ import { fmtK } from "./core";
  *  Limited companies (an SL in Spain, OÜ in Estonia, GmbH…) can raise equity; listing on an exchange needs a public company (SA, AS, AG…). */
 import type { GameState, Person } from "./types";
 import { feed, fmt$, rng, year } from "./core";
-import { financing, mrr, burn, preTax } from "./ledger";
+import { financing, mrr, preTax } from "./ledger";
 import { clamp, logistic } from "./models";
 import { listCompany } from "./market";
 import { hqCountry } from "./ledger";
@@ -348,12 +349,12 @@ export function fundingAdvice(
   const skill = who === ceo ? 0.5 * who.sk[3] + 0.5 * who.sk[2] : 0.5 * who.sk[3] + 0.5 * (who.lead ?? 0);
   const [cl] = climate(s),
     seen = cl * Math.exp(0.25 * (1 - skill / 100) * hashG(`${s.day >> 5}:${who.id}:fund`));
-  const net = mrr(s) - burn(s),
-    run = net >= 0 ? 99 : s.cash / -net,
+  const run = Math.min(99, runway(s)),
     ok = needs(s, r.k).every((x) => x[1]);
   const name = `${who.name.split(" ")[0]} (${who === ceo ? "CEO" : "CFO"})`;
   if (ok) {
-    const raise = seen >= 0.6 || run < 12;
+    const rich = run >= 24 && s.cash > r.inv; // [#352] two years of money and more than the round brings: nothing to raise for
+    const raise = !rich && (seen >= 0.6 || run < 12);
     return {
       who,
       raise,
@@ -374,10 +375,12 @@ export function fundingAdvice(
               v3: Math.round((pitchOdds(s)?.p ?? 0) * 100),
             },
           )
-        : tr(
-            "You qualify, but the market for funding looks cold this year and you have {{v0}}. A better climate means a better price and less of the company given away.",
-            { v0: run >= 99 ? tr("no money worries") : tr("{{v0}} months of runway", { v0: run.toFixed(0) }) },
-          ),
+        : rich
+          ? tr("You qualify, but the company has more money than this round would bring. Raising now only gives shares away.")
+          : tr(
+              "You qualify, but the market for funding looks cold this year and you have {{v0}}. A better climate means a better price and less of the company given away.",
+              { v0: run >= 99 ? tr("no money worries") : tr("{{v0}} months of runway", { v0: run.toFixed(0) }) },
+            ),
     };
   }
   const miss = needs(s, r.k)

@@ -1,4 +1,5 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
+import { runway } from "./runway";
 import { describe, expect, it } from "vitest";
 import { ADVISOR_AREAS, advisorDone, advisorReport, advisorSeat } from "./advisor";
 import { act } from "./actions";
@@ -342,27 +343,34 @@ describe("[#335] company advisor", () => {
   const ids = (s: ReturnType<typeof base>) => advisorReport(s).findings.map((f) => f.id);
   const lossy = (s: ReturnType<typeof base>, cash: number) => {
     s.cash = cash;
-    s.monthly = [1, 2, 3].map((i) => ({ ...month(`M${i}`, 10_000), cost: 30_000 }));
+    s.people.forEach((p, i) => (p.salary = i ? 0 : 30_000)); // [#352] costs are today's; client work is the 3-month average
+    s.monthly = [1, 2, 3].map((i) => month(`M${i}`, 10_000));
   };
   it("warns about cash before it runs out, and not when the company makes money", () => {
     const s = base();
     lossy(s, 40_000);
     let r = advisorReport(s);
-    expect(r.metrics.runway).toBeCloseTo(2, 5);
+    expect(r.metrics.runway).toBeCloseTo(runway(s), 5);
+    expect(r.metrics.runway).toBeGreaterThan(1);
+    expect(r.metrics.runway).toBeLessThan(2);
     expect(r.findings[0]).toMatchObject({ id: "runway", severity: "critical", area: "money" });
     expect(r.actions[0]).toMatchObject({ id: "stop-cash-drain", solves: "runway" });
-    lossy(s, 160_000);
+    lossy(s, 250_000);
     expect(advisorReport(s).findings.find((f) => f.id === "runway")?.severity).toBe("warn");
-    s.monthly = [1, 2, 3].map((i) => month(`M${i}`, 10_000));
+    s.monthly = [1, 2, 3].map((i) => ({
+      ...month(`M${i}`, 90_000),
+      books: { rev: { "Client work|Invoices": 90_000 }, exp: {}, fin: 0, capex: 0, days: 30 },
+    }));
     r = advisorReport(s);
     expect(r.metrics.runway).toBe(Infinity);
     expect(r.findings.some((f) => f.id === "runway")).toBe(false);
   });
   it("an asset sale doesn't hide that the business loses money", () => {
     const s = base();
-    s.cash = 60_000;
-    s.monthly = [1, 2, 3].map((i) => ({ ...month(`M${i}`, 500_000, 495_000), cost: 25_000 }));
-    expect(advisorReport(s).metrics.runway).toBeCloseTo(3, 5);
+    lossy(s, 60_000);
+    const before = advisorReport(s).metrics.runway;
+    s.monthly = [1, 2, 3].map((i) => month(`M${i}`, 505_000, 495_000));
+    expect(advisorReport(s).metrics.runway).toBeCloseTo(before, 5);
   });
   it("a founder on the first day isn't told to build a sales department", () => {
     const s = newGame(1, "mad", "", 1996);

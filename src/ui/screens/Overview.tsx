@@ -1,10 +1,11 @@
+import { cashPace } from "../../engine/runway";
 import { Staffing } from "./Staffing";
 import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
 import { Bar, openDeep, useDeepTab } from "../kit";
 import { tr, tx } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
-import { oneOffSales, burn, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
+import { oneOffSales, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
 import { displayFeed } from "../../engine/feedText";
 import { fmtOkr, measure, scoreOf } from "../../engine/exec";
@@ -57,8 +58,9 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 export function Overview({ s, go }: Props) {
   const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "office");
   const stalled = s.products.filter((p) => p.mig && s.day - (p.mig.moved ?? p.mig.start) >= 21).length;
-  const net = mrr(s) - burn(s);
-  const runway = net < 0 ? s.cash / -net : null;
+  const pace = cashPace(s),
+    net = pace.net,
+    left = pace.months;
   const ins = insights(s);
   const staff = s.people.filter((p) => !p.founder);
   const morale = Math.round(
@@ -91,11 +93,11 @@ export function Overview({ s, go }: Props) {
             c="var(--acc)"
             data={s.hist.cash}
             sub={
-              runway != null
-                ? runway > 120
+              left === Infinity
+                ? tr("covered")
+                : left > 120
                   ? tr("10+ years of runway")
-                  : tr("{{v0}} months runway", { v0: runway.toFixed(1) })
-                : tr("covered")
+                  : tr("{{v0}} months runway", { v0: left.toFixed(1) })
             }
           />
           <Tile
@@ -336,6 +338,8 @@ export function Overview({ s, go }: Props) {
                   [ssLabel(s), -cuota(s)],
                   [tr("Rent"), -rentNow(s)],
                   [tr("Hosting"), -hostingNow(s)],
+                  [tr("Client work and other income (3-month average)"), pace.earned],
+                  [tr("Loan payments"), -pace.debt],
                 ]
                   .filter((x) => x[1])
                   .map(([l, v]) => (
@@ -348,16 +352,16 @@ export function Overview({ s, go }: Props) {
                     </div>
                   ))}
                 <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
-                  <b>{tr("Recurring net")}</b>
+                  <b>{tr("Cash change a month")}</b>
                   <b className={"num " + (net >= 0 ? "good" : "bad")}>
                     {net >= 0 ? "+" : "−"}
                     {fmt$(Math.abs(net)).replace("−", "")}
                   </b>
                 </div>
                 <p className="mute small">
-                  {runway != null
-                    ? tr("Without client work, cash lasts {{v0}} months.", { v0: runway.toFixed(1) })
-                    : tr("Recurring income covers recurring costs.")}{" "}
+                  {left !== Infinity
+                    ? tr("At this pace, the money lasts {{v0}} months.", { v0: left.toFixed(1) })
+                    : tr("Income covers the costs.")}{" "}
                   {owedTotal(s) ? tr("Clients owe you {{v0}}.", { v0: fmt$(owedTotal(s)) }) : ""}
                 </p>
                 <button className="btn sm" onClick={() => go("finance")}>
