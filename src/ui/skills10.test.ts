@@ -30,6 +30,17 @@ describe("[#183] thirteen stored skills", () => {
     expect(dev.prog).toBe(80);
     expect(dev.test).toBeCloseTo(80 * (2.75 / 4.0), 9);
   });
+  it("reading skills again changes nothing, even with one of them at 100", () => {
+    const p = { ...(P("qa", [70, 20, 40, 10]) as object) } as Parameters<typeof syncSkills>[0];
+    syncSkills(p);
+    Object.assign(p.skills!, { test: 100, prog: 30 });
+    p.sk[0] = 95;
+    syncSkills(p);
+    expect(familyOf(p.skills as never, "qa", 0)).toBeCloseTo(95, 9);
+    const once = { ...p.skills };
+    for (let i = 0; i < 5; i++) syncSkills(p);
+    expect(p.skills).toEqual(once);
+  });
   it("whatever moves an older value moves the skills with it, the next day", () => {
     const p = { ...(P("qa", [50, 20, 40, 10]) as object) } as Parameters<typeof syncSkills>[0];
     syncSkills(p);

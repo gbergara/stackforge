@@ -128,16 +128,49 @@ pub fn sync(p: &mut Person, r: &RoleInfo) -> Skills {
         if (now - want).abs() < 1e-9 {
             continue;
         }
-        for k in converts(f) {
-            x[k] = if now > 0.0 {
-                ((x[k] * want) / now).min(100.0)
+        if now > 0.0 {
+            if converts(f).any(|k| (x[k] * want) / now > 100.0) {
+                scale_family(&mut x, r, f, want);
             } else {
-                r.older_value(p, k)
-            };
+                for k in converts(f) {
+                    x[k] = (x[k] * want) / now;
+                }
+            }
+        } else {
+            for k in converts(f) {
+                x[k] = r.older_value(p, k);
+            }
         }
     }
     p.skills = Some(write(&x));
     x
+}
+
+/// Scales a family's skills in proportion until its summary equals a value. What a skill at 100 can't take goes to the
+/// others at once (water-filling), so doing it again changes nothing.
+fn scale_family(x: &mut Skills, r: &RoleInfo, f: usize, want: f64) {
+    let im = &r.role.importance;
+    let mut free: Vec<usize> = converts(f).collect();
+    let mut left = want * r.norm[f];
+    loop {
+        let sum = free.iter().fold(0.0, |a, k| a + x[*k] * im[*k]);
+        if sum <= 0.0 {
+            return;
+        }
+        let (over, fits): (Vec<usize>, Vec<usize>) =
+            free.iter().partition(|k| (x[**k] * left) / sum > 100.0);
+        if over.is_empty() {
+            for k in fits {
+                x[k] = (x[k] * left) / sum;
+            }
+            return;
+        }
+        for k in over {
+            x[k] = 100.0;
+            left -= 100.0 * im[k];
+        }
+        free = fits;
+    }
 }
 
 /// Practice on named skills (Newell & Rosenbloom 1981), with transfer to the rest of the family (Thorndike &

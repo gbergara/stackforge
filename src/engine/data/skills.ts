@@ -132,6 +132,28 @@ export function familyOf(sx: Skills, role: string, f: number): number {
 /** A person's skills: the stored ones, or (before the first sync) read from the older values. */
 export const skillsOf = (p: Src): Skills => (p.skills as Skills | undefined) ?? toSkills(p);
 
+/** [#375] Scale a family's skills in proportion until its summary equals a value. What a skill at 100 can't take goes to
+ *  the others at once (water-filling), so doing it again changes nothing. */
+function scaleFamily(sx: Skills, role: string, f: number, want: number) {
+  const im = importance(role),
+    top = topOf(im, f);
+  let free = CONV(f),
+    left = want * free.reduce((a, k) => a + (im[k] * im[k]) / top, 0);
+  for (;;) {
+    const sum = free.reduce((a, k) => a + sx[k] * im[k], 0);
+    if (sum <= 0) return;
+    const over = free.filter((k) => (sx[k] * left) / sum > 100);
+    if (!over.length) {
+      for (const k of free) sx[k] = (sx[k] * left) / sum;
+      return;
+    }
+    for (const k of over) {
+      sx[k] = 100;
+      left -= 100 * im[k];
+    }
+    free = free.filter((k) => !over.includes(k));
+  }
+}
 /** Keep the thirteen skills and the older values in step. A new person gets their skills; afterwards whatever
  *  changed an older value (practice, training, a test) moves the skills with it: a kept value is copied, and a family's
  *  convertible skills are scaled so the family's summary equals its value again. */
@@ -150,8 +172,13 @@ export function syncSkills(p: Person) {
     const want = p.sk[f] ?? 0,
       now = familyOf(sx, p.role, f);
     if (Math.abs(now - want) < 1e-9) continue;
-    const base = toSkills(p);
-    for (const k of CONV(f)) sx[k] = now > 0 ? Math.min(100, (sx[k] * want) / now) : base[k];
+    if (now > 0) {
+      if (CONV(f).some((k) => (sx[k] * want) / now > 100)) scaleFamily(sx, p.role, f, want);
+      else for (const k of CONV(f)) sx[k] = (sx[k] * want) / now;
+    } else {
+      const base = toSkills(p);
+      for (const k of CONV(f)) sx[k] = base[k];
+    }
   }
 }
 
