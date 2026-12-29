@@ -31,6 +31,9 @@ pub struct Profile {
     pub deposit: u8,
     pub terms: u8,
     pays: u8,
+    /// how much over the offer they would go, and how long they wait
+    pub price: u8,
+    pub patience: u8,
 }
 fn hash(s: &GameState, before: &str) -> u32 {
     fnv(&format!("{before}{}", crate::js::text(*s.seed)))
@@ -42,10 +45,12 @@ pub fn profile(s: &GameState, client: &str) -> Profile {
         deposit: of(2),
         terms: of(3),
         pays: of(4),
+        price: of(0),
+        patience: of(1),
     }
 }
 /// The chance that a client pays on time.
-fn reliability(s: &GameState, client: &str) -> f64 {
+pub fn reliability(s: &GameState, client: &str) -> f64 {
     let usual = [0.98, 0.85, 0.6][usize::from(profile(s, client).pays)];
     let own = f64::from(hash(s, &format!("{client}r")) % 100) / 100.0 - 0.5;
     (usual + own * 0.06).clamp(0.5, 0.99)
@@ -355,7 +360,7 @@ fn deliver(s: &mut GameState, i: usize) {
 }
 
 /// The best level someone's skill reaches; none is an internship.
-fn level_in(skill: f64) -> f64 {
+pub fn level_in(skill: f64) -> f64 {
     NEED.iter()
         .rposition(|need| skill >= *need)
         .map_or(-1.0, |i| i as f64)

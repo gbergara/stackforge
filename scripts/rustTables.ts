@@ -10,7 +10,17 @@ import { CURRENCIES } from "../src/engine/data/currency";
 import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
 import { PROBATION } from "../src/engine/data/probation";
 import { BASE_RATE } from "../src/engine/data/finance";
-import { BIG_TYPES } from "../src/engine/data/gigs";
+import {
+  BIG_CLIENTS,
+  BIG_TYPES,
+  CLIENTS,
+  GIG_KINDS,
+  NC_FIRST,
+  NC_PLACE,
+  NC_SUR,
+  PROJECT_KINDS,
+  type GigKind,
+} from "../src/engine/data/gigs";
 import { GEO } from "../src/engine/data/geo";
 import { BOX_SHARE, MEDIA_COST } from "../src/engine/data/hosting";
 import { INDUSTRY } from "../src/engine/data/industries";
@@ -27,6 +37,7 @@ import { GDP, TECH as TECH_MOOD } from "../src/engine/macro";
 import { SMI } from "../src/engine/tax";
 import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
+import { localFirms } from "../src/engine/localNames";
 import { holidayList } from "../src/engine/holidays";
 
 /** a holiday as [code, first year, last year] */
@@ -61,6 +72,17 @@ const vac = (v: (typeof WORLD)[number]["vac"]) => {
   return all.filter(([, d], i) => !i || d !== all[i - 1][1]);
 };
 const codes = [...new Set([...Object.keys(CNAME), ...WORLD.map((w) => w.cc), ...CITIES.map((c) => c.cc)])];
+const gig = (k: GigKind) => ({ ...k, rep: k.rep ?? 0, tail: k.tail ?? "", to: k.to, mix: Object.entries(k.mix) });
+/** the clients of each type, in order */
+const byType = (all: [string, string][]) => {
+  const out: [string, string[]][] = [];
+  for (const [type, name] of all) {
+    const last = out[out.length - 1];
+    if (last?.[0] === type) last[1].push(name);
+    else out.push([type, [name]]);
+  }
+  return out;
+};
 /** the kinds of work a job title belongs to */
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
 const tables = {
@@ -86,6 +108,18 @@ const tables = {
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
   bigTypes: [...BIG_TYPES],
+  gigs: { gig: GIG_KINDS.map(gig), project: PROJECT_KINDS.map(gig) },
+  languages: ["PHP", "Perl", "Python", "JavaScript", "Java"].map((l) => [l, TECH[l].y]),
+  firms: {
+    small: CLIENTS,
+    big: BIG_CLIENTS,
+    first: NC_FIRST,
+    last: NC_SUR,
+    place: NC_PLACE,
+    local: [...new Set(CITIES.map((c) => c.cc))]
+      .filter((cc) => cc !== "ES")
+      .map((cc) => ({ cc, small: byType(localFirms(cc).small), big: byType(localFirms(cc).big) })),
+  },
   jobs: [1990, 2008, 2012, 2016].map((from) => ({
     from,
     intern: TRACKS.map((t) => jobTitle(t, 0, true, from)),

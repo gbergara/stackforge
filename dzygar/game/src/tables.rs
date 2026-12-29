@@ -69,6 +69,45 @@ pub struct PaidHolidays {
     pub cc: String,
     pub days: Path,
 }
+/// A kind of client work.
+#[derive(Deserialize)]
+pub struct Gig {
+    pub t: String,
+    pub alt: Vec<String>,
+    pub desc: String,
+    /// person-days, from and to
+    pub d: (f64, f64),
+    pub need: f64,
+    pub from: f64,
+    pub to: f64,
+    pub tech: Option<String>,
+    pub rep: f64,
+    pub w: f64,
+    pub mix: Vec<(String, f64)>,
+    pub tail: String,
+}
+#[derive(Deserialize)]
+pub struct Gigs {
+    pub gig: Vec<Gig>,
+    pub project: Vec<Gig>,
+}
+/// Clients of a country, by type.
+#[derive(Deserialize)]
+pub struct LocalFirms {
+    pub cc: String,
+    pub small: Vec<(String, Vec<String>)>,
+    pub big: Vec<(String, Vec<String>)>,
+}
+/// Clients: Spain's by name, and the parts new names are made of.
+#[derive(Deserialize)]
+pub struct Firms {
+    pub small: Vec<(String, String)>,
+    pub big: Vec<(String, String)>,
+    pub first: Vec<String>,
+    pub last: Vec<String>,
+    pub place: Vec<String>,
+    pub local: Vec<LocalFirms>,
+}
 /// Job titles as they are called from a year on: by kind of work, then level.
 #[derive(Deserialize)]
 pub struct JobTitles {
@@ -266,6 +305,9 @@ struct Lists {
     employers: Vec<EmployerRate>,
     #[serde(rename = "bigTypes")]
     big_types: Vec<String>,
+    gigs: Gigs,
+    languages: Vec<(String, f64)>,
+    firms: Firms,
     jobs: Vec<JobTitles>,
     base: Path,
     giants: Vec<Giant>,
@@ -326,6 +368,10 @@ pub struct Tables {
     pub employers: Table<EmployerRate>,
     /// kinds of client that are large organisations
     pub big_types: HashSet<String>,
+    pub gigs: Gigs,
+    /// languages clients ask for, with the year each appeared
+    pub languages: Vec<(String, f64)>,
+    pub firms: Firms,
     pub jobs: Vec<JobTitles>,
     /// the central bank's rate by year (%)
     pub base: Path,
@@ -416,6 +462,9 @@ pub fn tables() -> &'static Tables {
             holidays: Table::new(l.holidays, |x| &x.cc),
             employers: Table::new(l.employers, |x| &x.cc),
             big_types: l.big_types.into_iter().collect(),
+            gigs: l.gigs,
+            languages: l.languages,
+            firms: l.firms,
             jobs: l.jobs,
             base: l.base,
             giants: l.giants,

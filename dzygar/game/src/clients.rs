@@ -255,16 +255,16 @@ fn task_tech(o: &Offer, kind: &str) -> Option<String> {
     }
 }
 /// A client you hadn't worked for.
-fn know(s: &mut GameState, o: &Offer) {
-    if s.clients.contains_key(&o.client) {
+pub fn know(s: &mut GameState, name: &str, kind: &str, big: bool) {
+    if s.clients.contains_key(name) {
         return;
     }
     let client = Client {
         cc: Some(s.head_country().to_owned()),
         city: Some(s.home_city().to_owned()),
-        name: o.client.clone(),
-        type_: o.ctype.clone(),
-        big: o.big,
+        name: name.to_owned(),
+        type_: kind.to_owned(),
+        big,
         sat: Num(60.0),
         since: s.day,
         last: Num(-99.0),
@@ -273,7 +273,7 @@ fn know(s: &mut GameState, o: &Offer) {
         courted: Num(-1.0),
         ..Client::default()
     };
-    s.clients.insert(o.client.clone(), client);
+    s.clients.insert(name.to_owned(), client);
 }
 
 /// Signs an offer for a team; false when it can't.
@@ -348,7 +348,7 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize) -> bool {
     if !add_fixed(&mut s.teams[t], &target) {
         add(&mut s.teams[t], target);
     }
-    know(s, &o);
+    know(s, &o.client, &o.ctype, o.big);
     *s.clients[&o.client].paid += deposit;
     true
 }

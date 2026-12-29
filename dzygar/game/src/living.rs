@@ -110,6 +110,9 @@ impl GameState {
     }
     /// What the market pays for a role and level in a place today, to the nearest 50.
     pub fn market_role(&self, place: Place, role: &str, level: f64, manager: bool) -> f64 {
+        round(self.market_exact(place, role, level, manager) / 50.0) * 50.0
+    }
+    pub fn market_exact(&self, place: Place, role: &str, level: f64, manager: bool) -> f64 {
         let (cc, city) = match place {
             Place::City(c) => (tables().city_country(c), city_pay(c)),
             Place::Country(cc) => (cc, 1.0),
@@ -121,8 +124,7 @@ impl GameState {
         let country = path.map_or(OTHER_COUNTRY, |p| interp(&p.path, part));
         let cycle = self.wages.as_ref().and_then(|w| w.x.get(cc));
         let level_here = country * city * exp(cycle.map_or(0.0, |v| **v));
-        let pay = market_pay(level, y, manager) * level_here * role_pay(role, y);
-        round(pay / 50.0) * 50.0
+        market_pay(level, y, manager) * level_here * role_pay(role, y)
     }
 }
 

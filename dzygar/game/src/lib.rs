@@ -28,6 +28,7 @@ pub mod market;
 pub mod money;
 pub mod morale;
 pub mod notice;
+pub mod offers;
 pub mod outsourcing;
 pub mod payreview;
 pub mod poach;
@@ -41,6 +42,7 @@ pub mod skills;
 pub mod split;
 pub mod stack;
 pub mod staff;
+pub mod staffing;
 #[rustfmt::skip]
 pub mod state;
 pub mod suits;

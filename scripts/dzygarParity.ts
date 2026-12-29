@@ -28,9 +28,10 @@ import { internTick } from "../src/engine/hiring";
 import { founderRoleTick } from "../src/engine/exec";
 import { vacationTick } from "../src/engine/vacation";
 import { eresTick } from "../src/engine/eresidency";
-import { contractsTick, receivablesTick, autoClientsTick } from "../src/engine/contracts";
+import { autoClientsTick, contractsTick, offerMarket, receivablesTick } from "../src/engine/contracts";
 import { autoOutsourcingTick } from "../src/engine/outsourcing";
 import { boomerangMonth } from "../src/engine/boomerang";
+import { staffingTick } from "../src/engine/staffing";
 import { fundingTick } from "../src/engine/funding";
 import { warRussia } from "../src/engine/war";
 import { workCountry } from "../src/engine/ledger";
@@ -126,6 +127,8 @@ const small = Object.fromEntries(
       ["Former staff coming back", 26, boomerangMonth],
       ["Term sheet", 27, fundingTick],
       ["Staff in Russia", 28, (s: GameState) => warRussia(s, (p) => workCountry(s, p) === "RU")],
+      ["New client offers", 29, offerMarket],
+      ["Staffing agreements", 30, staffingTick],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };

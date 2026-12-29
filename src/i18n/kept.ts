@@ -175,6 +175,8 @@ export const KEPT = [
   "{{c}} · Software consultancy and supply",
   "{{c}} · Computer programming activities",
   "Delivered: {{xt}}",
+  "Staffing, {{days}} days at {{rate}}",
+  "{{role}}: {{days}} days",
   "{{xt}} · {{n}}% late penalty",
   "{{xt}} · cancelled, partial payment",
   "{{xt}} · paid {{n}} days late",

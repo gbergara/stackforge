@@ -232,13 +232,13 @@ function billAgreement(s: GameState, x: Sub, a: Agreement) {
   s.receivables.push({
     id: uid(s, "inv"),
     client: a.client,
-    title: tr("{{role}}: {{days}} days", { role: roleOf(a.role).l, days: a.days }),
+    title: `${roleOf(a.role).l}: ${a.days} days`,
     amt,
     issued: s.day,
     due,
     pays: due + (r.chance(rel) ? 0 : Math.round(r.exponential(20)) + 3),
     bad: r.chance((1 - rel) * 0.15),
-    note: tr("Staffing, {{days}} days at {{rate}}", { days: a.days, rate: fmt$(a.rate) }),
+    note: `Staffing, ${a.days} days at ${fmt$(a.rate)}`,
     sub: x.id,
   });
   a.billed += amt;

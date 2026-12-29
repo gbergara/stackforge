@@ -30,21 +30,22 @@ fn ukrainian_minimum(s: &GameState) -> f64 {
     let now = wages.iter().rev().find(|(from, _)| day >= *from);
     now.unwrap_or(&wages[0]).1 / exchange("UA", s.year()).unwrap_or(45.0)
 }
+/// What employers pay in a country and year, as a part of the pay.
+pub fn security_rate(cc: &str, y: f64) -> f64 {
+    let all = &tables().employers;
+    let law = all.get(cc).or_else(|| all.get("ES"));
+    let steps = &law.expect("Spain is listed").ss;
+    let now = steps.iter().rev().find(|(from, _)| y >= *from);
+    now.unwrap_or(&steps[0]).1 / 100.0
+}
 /// What the employer pays in social security for someone, as a part of their pay.
 pub fn employer_security(s: &GameState, p: &Person) -> f64 {
     if !is_founder(p) && matches!(engaged(s, p), "contractor" | "freelance") {
         return 0.0;
     }
     let cc = employment_country(s, p);
-    let all = &tables().employers;
-    let steps = &all
-        .get(cc)
-        .or_else(|| all.get("ES"))
-        .expect("Spain is listed")
-        .ss;
     let y = s.year();
-    let rate = steps.iter().rev().find(|(from, _)| y >= *from);
-    let rate = rate.unwrap_or(&steps[0]).1 / 100.0;
+    let rate = security_rate(cc, y);
     match cc {
         "RU" if s.it_acc.is_some() => RUSSIAN_IT,
         "UA" if s.diia.is_some() => rate.min((0.22 * ukrainian_minimum(s)) / p.salary.max(1.0)),

@@ -602,7 +602,7 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
     return Array.from({ length: Math.min(n, left.length) }, () => left.splice(r.int(0, left.length - 1), 1)[0]);
   };
   if (step === 22 && r.chance(0.7)) s.day += 7 - (s.day % 7);
-  if (step === 26 && r.chance(0.8)) while (dateOf(s).getDate() !== 1) s.day++;
+  if ((step === 26 && r.chance(0.8)) || (step === 30 && r.chance(0.5))) while (dateOf(s).getDate() !== 1) s.day++;
   if (step === 28 && r.chance(0.8)) {
     const month = r.pick([2, 9]);
     while (dateOf(s).getFullYear() < 2022) s.day += 300;
@@ -830,6 +830,65 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
     snap: maybe(0.9, structuredClone(p)),
     back: maybe(0.1, day),
   })) as typeof s.exits;
+  if (step === 29 || step === 30) {
+    s.today = { ...s.today, bizdev: r.pick([0, 1, 6]), brand: r.pick([0, 2]) };
+    s.prospectUntil = day + r.pick([-1, 5]);
+    s.offers = s.offers.slice(0, r.int(0, 4));
+    if (r.chance(0.6)) for (const o of s.offices) o.city = r.pick(CITIES).id;
+  }
+  if (step === 30) {
+    const roles = ["backend", "frontend", "fullstack", "designer", "ops", "qa", "mobile"] as const;
+    const crew = s.teams.filter((t) => t.sub === "s1").flatMap((t) => t.members);
+    for (const p of s.people)
+      if (crew.includes(p.id) && !p.founder)
+        Object.assign(p, { role: r.pick(roles), skills: undefined, notice: undefined, service: maybe(0.03, 5) });
+    const terms = () => ({
+      client: r.pick(names),
+      ctype: "bank",
+      big: r.chance(0.3),
+      role: r.pick(roles),
+      need: r.int(15, 90),
+      rate: r.int(80, 700),
+      term: r.pick([3, 6, 9, 12]),
+    });
+    const deal = (id: string) => {
+      const people = r.chance(0.8) ? sample(crew, r.int(0, 3)) : ["gone"];
+      return {
+        id,
+        ...terms(),
+        seats: people.length + r.int(0, 2),
+        start: ago(300),
+        end: day + r.pick([-1, 0, 40, 200]),
+        people,
+        sat: r.int(0, 100),
+        days: r.int(0, 60),
+        billed: 0,
+        empty: maybe(0.4, day - r.pick([3, 30])),
+        renewals: maybe(0.4, 1),
+      };
+    };
+    Object.assign(sub, {
+      kind: "outsourcing",
+      stance: maybe(0.6, r.pick(["value", "market", "premium"] as const)),
+      rep: maybe(0.6, r.int(0, 100)),
+      sales: maybe(0.5, r.range(0, 5)),
+      deals: maybe(
+        0.9,
+        Array.from({ length: r.int(0, 5) }, (_, i) => deal(`g${i}`)),
+      ),
+      requests: maybe(
+        0.8,
+        Array.from({ length: r.int(0, 5) }, (_, i) => ({ id: `q${i}`, ...terms(), seats: r.int(1, 4), arr: day, exp: day + r.int(0, 9) })),
+      ),
+      util: maybe(0.7, { b: 3.5, c: r.pick([0, 9]), log: Array.from({ length: r.pick([1, 24]) }, () => ({ d: 1, b: 1, c: 2 })) }),
+      staffLog: maybe(0.5, [
+        { d: day - 900, amt: 1 },
+        { d: day - 30, amt: 2 },
+      ]),
+    });
+    for (const p of s.people)
+      if (r.chance(0.2)) p.activities = p.activities.map((a) => ({ ...a, detail: { ...a.detail, kind: "bizdev" } as never }));
+  }
   if (step === 26) s.inbound = s.inbound.slice(0, r.pick([0, 3, 7]));
   if (step === 28)
     for (const p of others) {
