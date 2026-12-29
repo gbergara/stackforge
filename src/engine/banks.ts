@@ -56,6 +56,14 @@ export const bizBank = (s: GameState) =>
 /** personal overdraft rate a year, set by your bank */
 export const odRate = (s: GameState) => myBank(s)?.od ?? 0.2;
 export const bankFee = (s: GameState, b: Bank, biz: boolean) => Math.round((biz ? b.biz : b.fee) * cpi(s) * 100) / 100;
+/** The country your money is in: the company's, or yours before you have one. */
+export const moneyCc = (s: GameState) => (s.company ? hqCountry(s) : homeCc(s));
+/** [#366] Days with an account before the bank knows you. */
+export const KNOW_DAYS = 180;
+/** [#366] Does this bank know you? It has held your personal or business account for half a year. */
+export const knownBy = (s: GameState, bank: string) =>
+  (myBank(s).id === bank && s.day - (s.pbankDay ?? 0) >= KNOW_DAYS) ||
+  (!!s.company && s.bank && bizBank(s).id === bank && s.day - (s.bbankDay ?? 0) >= KNOW_DAYS);
 /** does the company have someone to run its banking? */
 export const financeRuns = (s: GameState) =>
   !!backOfficeLead(s, "finance") || s.people.some((p) => !p.founder && roleOf(p.role).d === "finance");
@@ -64,16 +72,18 @@ export function pickBank(s: GameState, who: "me" | "biz", id: string): string {
   const b = bankById(id);
   if (!b) return tr("Unknown bank.");
   const cc = who === "me" ? homeCc(s) : hqCountry(s);
-  if (!banksNow(s, cc).includes(b)) return tr("{{n}} doesn't open accounts there this year.", { n: b.n });
+  if (!banksNow(s, cc).some((x) => x.id === id)) return tr("{{n}} doesn't open accounts there this year.", { n: b.n });
   if (who === "me") {
     // [#117] mortgages stay with the bank that lent them: an older loan without a recorded lender keeps your old bank
     const old = myBank(s).id;
     for (const L of [s.home.loan, ...(s.props ?? []).map((p) => (p as { loan?: { bank?: string } | null }).loan)])
       if (L && !L.bank) L.bank = old;
+    if (b.id !== old) s.pbankDay = s.day;
     s.pbank = b.id;
     return tr("Your personal account moves to {{n}}.", { n: b.n });
   }
   if (!s.company) return tr("Register a business first.");
+  if (b.id !== bizBank(s).id) s.bbankDay = s.day;
   s.bbank = b.id;
   s.bfin = false;
   return tr("The business account moves to {{n}}.", { n: b.n });
@@ -114,6 +124,7 @@ export function bankTick(s: GameState) {
       cur = bizBank(s);
     if (best && cur && best.id !== cur.id && bankFee(s, cur, true) - bankFee(s, best, true) >= 3) {
       s.bbank = best.id;
+      s.bbankDay = s.day;
       feed(
         s,
         "",

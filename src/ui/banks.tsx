@@ -3,12 +3,19 @@ import { SortableTable } from "./SortableTable";
 import { tr, tx } from "../i18n";
 import type { GameState } from "../engine";
 import { fmt$ } from "../engine";
-import { banksNow, bankFee, bizBank, financeRuns, myBank } from "../engine/banks";
+import { banksNow, bankFee, bizBank, financeRuns, knownBy, myBank } from "../engine/banks";
 import { hqCountry } from "../engine/ledger";
 import { cityById, homeCityOf } from "../engine/data/offices";
 import { dispatch } from "./store";
 
 const KIND = () => ({ bank: tr("Bank"), savings: tr("Savings bank"), online: tr("Online bank"), neo: tr("Mobile bank") });
+/** [#366] what each kind of bank is good and bad for, when you need to borrow */
+const LOANS = () => ({
+  bank: tr("Lends companies up to €250,000 after a year of accounts"),
+  savings: tr("Lends companies up to €60,000 after six months, slowly"),
+  online: tr("Quick personal loans without an arrangement fee; nothing for companies"),
+  neo: tr("Small personal loans in a day; nothing for companies"),
+});
 export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
   const biz = who === "biz",
     cc = biz ? hqCountry(s) : (cityById(homeCityOf(s))?.cc ?? "ES"),
@@ -51,11 +58,15 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
                 <td>
                   <b>{tx(b.n)}</b>
                 </td>
-                <td className="small">{K[b.kind]}</td>
+                <td className="small" title={LOANS()[b.kind]}>
+                  {K[b.kind]}
+                </td>
                 <td className="r num">{fmt$(bankFee(s, b, biz))}</td>
                 {!biz && <td className="r num">{Math.round(b.od * 100)}%</td>}
                 {biz && <td className="r num">{tr("{{d}} days", { d: b.open })}</td>}
-                <td className="r num">{b.web}</td>
+                <td data-sort={b.web ?? 0} className="r num">
+                  {b.web ?? "—"}
+                </td>
                 <td className="r">
                   {b.id === cur.id ? (
                     <span className="small">✓ {tr("Yours")}</span>
@@ -76,6 +87,18 @@ export function BankPicker({ s, who }: { s: GameState; who: "me" | "biz" }) {
           </tbody>
         </SortableTable>
       </div>
+      <ul className="small mute" style={{ margin: 0, paddingLeft: 18 }}>
+        {[...new Set(banksNow(s, cc).map((b) => b.kind))].map((k) => (
+          <li key={k}>
+            <b>{K[k]}</b>: {LOANS()[k]}
+          </li>
+        ))}
+      </ul>
+      <p className="small" style={{ margin: 0 }}>
+        {knownBy(s, cur.id)
+          ? tr("{{n}} knows you: it asks for less history when you want a loan. Moving your account starts that again.", { n: tx(cur.n) })
+          : tr("Keep your account at one bank for six months and it gets to know you: loans need less history and are answered sooner.")}
+      </p>
       <p className="tiny mute">
         {tr(
           "Fees and rates are typical for each kind of bank in its time, not the bank's exact tariff. Mergers move your account by themselves.",

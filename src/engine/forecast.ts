@@ -8,7 +8,7 @@ import { MONTHS, dateOf, fmt$ } from "./core";
 import { burn, employerSS, hostingOf, hqCountry, mrr, payroll, rentNow, hostingNow, sumO } from "./ledger";
 import { citRate, countryOf } from "./data/countries";
 import { suggestedBudget } from "./payreview";
-import { debtService, lendersNow, reqs } from "./finance";
+import { bestLender, debtService } from "./finance";
 import { CATS } from "./data/categories";
 import { roleOf } from "./data/people";
 import { contractPct, reliability } from "./contracts";
@@ -279,7 +279,7 @@ export function advice(s: GameState): Advice[] {
       }),
     });
   if ((pj.outDate || s.cash < burn(s) * 3) && !s.loans.length) {
-    const L = lendersNow(s).find((l) => reqs(s, l).every((r) => r.ok));
+    const L = bestLender(s);
     if (L)
       out.push({
         level: "warn",

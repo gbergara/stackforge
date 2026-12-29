@@ -29,7 +29,7 @@ describe("[#91] banks in every country", () => {
     expect(banksNow(gb, "GB").some((b) => b.id === "monzo")).toBe(false);
   });
   it("a country without a list gets a high-street bank with a local name", () => {
-    const s = newGame(7, "prg", undefined, 2005);
+    const s = newGame(7, "beg", undefined, 2005);
     expect(myBank(s).id).toBe("local");
     expect(myBank(s).n).not.toBe("A high-street bank");
   });

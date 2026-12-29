@@ -13,9 +13,10 @@ import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { owedTotal } from "../../engine/contracts";
 import { businessAssets, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
-import { credit, debt, debtService, lendersNow, loanQuote, maxLoan, reqs } from "../../engine/finance";
+import { credit, debt, debtService, isGuaranteed, lendersNow, loanLender, loanOffer, loanQuote, maxLoan, reqs } from "../../engine/finance";
 import { baseRate, type Lender } from "../../engine/data/finance";
 import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
+import { knownBy } from "../../engine/banks";
 import { perksMonthly } from "../../engine/gear";
 import { cuota } from "../../engine/tax";
 import { subletIncome } from "../../engine/offices";
@@ -120,6 +121,107 @@ function Books({ s }: { s: GameState }) {
         </tbody>
       </SortableTable>
       {periods.length === 1 && <div className="empty">{tr("No month has closed yet")}</div>}
+    </div>
+  );
+}
+/** [#366] Compare what every lender would give you, then open one to apply. */
+function LoanMarket({ s }: { s: GameState }) {
+  const kinds = [
+    ["biz", tr("For the company")],
+    ["pers", tr("For you")],
+    ["card", tr("Credit cards")],
+    ["other", tr("Other lenders")],
+  ] as const;
+  const [prod, setProd] = useState<string>(s.company && s.company.form !== "sole" ? "biz" : "pers");
+  const [pick, setPick] = useState("");
+  const list = lendersNow(s)
+    .filter((L) => L.prod === prod)
+    .map((L) => ({ L, o: loanOffer(s, L), known: !!L.bank && knownBy(s, L.bank) }))
+    .sort((a, b) => Number(b.o.ok) - Number(a.o.ok) || Number(b.known) - Number(a.known) || a.o.eff - b.o.eff);
+  const sel = list.find((x) => x.L.id === pick) ?? list[0];
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="row" role="group" aria-label={tr("Kind of loan")} style={{ gap: 6, flexWrap: "wrap" }}>
+        {kinds.map(([k, l]) => (
+          <button
+            type="button"
+            key={k}
+            className={"btn sm" + (prod === k ? " primary" : "")}
+            aria-pressed={prod === k}
+            onClick={() => setProd(k)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <p className="small mute" style={{ margin: 0 }}>
+        {prod === "biz"
+          ? tr(
+              "Big banks lend the most and look hardest at the accounts. Savings and cooperative banks lend less, but to younger companies.",
+            )
+          : prod === "pers"
+            ? tr("You answer for a personal loan yourself, company or no company. Online banks are quick and charge no arrangement fee.")
+            : prod === "card"
+              ? tr("Quick and easy to get, and the dearest money there is.")
+              : tr("Not banks: a public lender for new companies with a product, and online lenders that look only at your sales.")}{" "}
+        {prod !== "other" && tr("A bank that has held your account for six months knows you: it asks for less history and answers sooner.")}
+      </p>
+      {!list.length && <div className="empty">{tr("Nobody offers this here yet.")}</div>}
+      {sel && (
+        <div className="grid g2" style={{ alignItems: "start" }}>
+          <div className="card pad0 scroll" style={{ maxHeight: 460 }}>
+            <SortableTable className="table">
+              <caption className="sr-only">{tr("Lenders")}</caption>
+              <thead>
+                <tr>
+                  <th>{tr("Lender")}</th>
+                  <th className="r">{tr("Up to")}</th>
+                  <th className="r">{tr("Effective rate")}</th>
+                  <th className="r">{tr("Answer in")}</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {list.map(({ L, o, known }) => (
+                  <tr key={L.id} aria-current={L.id === sel.L.id ? "true" : undefined}>
+                    <td>
+                      <b>{tx(L.n)}</b>
+                      {known && (
+                        <>
+                          {" "}
+                          <Pill k="info">{tr("Knows you")}</Pill>
+                        </>
+                      )}
+                      <div className="tiny mute">{o.ok ? tr("Eligible to apply") : tr("Not yet")}</div>
+                    </td>
+                    <td data-sort={o.ok ? o.cap : 0} className="r num">
+                      {o.ok ? fmt$(o.cap) : "—"}
+                    </td>
+                    <td data-sort={o.eff} className="r num">
+                      {o.eff.toFixed(1)}%
+                    </td>
+                    <td data-sort={known ? L.days[0] : L.days[1]} className="r num">
+                      {tr("{{d}} days", { d: known ? L.days[0] : L.days[1] })}
+                    </td>
+                    <td className="r">
+                      <button
+                        type="button"
+                        className="btn sm"
+                        aria-pressed={L.id === sel.L.id}
+                        aria-label={tr("See the loan from {{n}}", { n: tx(L.n) })}
+                        onClick={() => setPick(L.id)}
+                      >
+                        {tr("See")}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </SortableTable>
+          </div>
+          <LenderCard key={sel.L.id} s={s} L={sel.L} />
+        </div>
+      )}
     </div>
   );
 }
@@ -775,8 +877,11 @@ function FinanceBody({ s, go }: Props) {
                   {s.loans.map((l) => (
                     <tr key={l.id}>
                       <td>
-                        <b>{l.lender}</b>
-                        <div className="dim tiny">{tx(l.kind)}</div>
+                        <b>{loanLender(s, l)}</b>
+                        <div className="dim tiny">
+                          {tx(l.kind)}
+                          {s.company && isGuaranteed(s, l) && ` · ${tr("you answer for it yourself")}`}
+                        </div>
                       </td>
                       <td data-sort={l.P} className="r num">
                         {fmt$(l.P)}
@@ -800,11 +905,7 @@ function FinanceBody({ s, go }: Props) {
               </SortableTable>
             </div>
           )}
-          <div className="grid g2">
-            {lendersNow(s).map((L) => (
-              <LenderCard key={L.id} s={s} L={L} />
-            ))}
-          </div>
+          <LoanMarket s={s} />
         </div>
       )}
       {selectedCase && (

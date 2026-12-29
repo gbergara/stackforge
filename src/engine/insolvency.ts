@@ -9,9 +9,11 @@ import { tr } from "../i18n/core";
 // directors two months to file (Ley Concursal, RDL 1/2020 art. 5) — raise money, borrow, cut or sell to get out of it.
 // If cash is still below zero at the deadline, a court-appointed administrator winds the company up: staff are let
 // go (the wage guarantee fund, FOGASA, pays what's owed them), products, offices and debts go to the creditors. A
-// limited company's debts die with it; a sole trader answers with their own savings (Código Civil art. 1911).
+// limited company's debts die with it, except the loans you guaranteed yourself; a sole trader answers with their own
+// savings (Código Civil art. 1911; a personal guarantee, the fianza of art. 1822, survives the company).
 import type { GameState } from "./types";
 import { feed, fmt$, year } from "./core";
+import { isGuaranteed } from "./finance";
 import { recordExit } from "./exits";
 import { expireDecisions } from "./core";
 
@@ -82,7 +84,12 @@ export function insolvencyMonth(s: GameState) {
             month: "short",
             year: "numeric",
           }),
-          v2: s.company.form === "sole" ? feedMsg(", and as a sole trader you answer for its debts with your own savings") : "",
+          v2:
+            s.company.form === "sole"
+              ? feedMsg(", and as a sole trader you answer for its debts with your own savings")
+              : s.loans.some((l) => isGuaranteed(s, l))
+                ? feedMsg(", and you still have to repay the loans you guaranteed")
+                : "",
         },
       ),
     );
@@ -164,7 +171,8 @@ export function windUp(s: GameState): string {
   s.offers = [];
   s.contracts = [];
   s.receivables = [];
-  s.loans = [];
+  s.loans = s.loans.filter((l) => isGuaranteed(s, l));
+  const owed = s.loans.reduce((a, l) => a + l.bal, 0); // yours to repay, from your own account
   s.loanApps = [];
   s.assets = [];
   s.kit = {};
@@ -230,7 +238,7 @@ export function windUp(s: GameState): string {
     "bad",
     feedMsg("{{name}} was wound up", { name: c.name }),
     feedMsg(
-      "An administrator closed the company in {{v0}}. {{v1}}{{v2}}{{v3}} You can start again: take client work, then register a new company.",
+      "An administrator closed the company in {{v0}}. {{v1}}{{v2}}{{v3}}{{v4}} You can start again: take client work, then register a new company.",
       {
         v0: year(s),
         v1: staff.length
@@ -240,6 +248,11 @@ export function windUp(s: GameState): string {
         v3: sole
           ? feedMsg("As a sole trader you answer for the debts: {{v0}} came out of your savings.", { v0: fmt$(debt) })
           : feedMsg("It was a limited company: its {{v0}} of debts died with it. Your savings are yours.", { v0: fmt$(debt) }),
+        v4: owed
+          ? feedMsg(" You still owe {{v0}} on loans you signed for yourself: the payments now come out of your own account.", {
+              v0: fmt$(owed),
+            })
+          : "",
       },
     ),
   );

@@ -312,13 +312,27 @@ export const DOCS: Doc[] = [
     grp: "Money",
     name: "Your banks: personal and business accounts",
     drives: "Personal → Bank account, Company → Paperwork: the bank tables",
-    f: "each bank: monthly fee (personal, business) × price index 1.025^(year − 1998), personal overdraft rate, online banking from its launch year, days to open a business account\ndaily overdraft interest = −balance × your bank's rate ÷ 365\nmergers and renames move accounts on the 1st of the month: BBV → BBVA (2000), Santander → BSCH (1999) → Banco Santander (2007), la Caixa → CaixaBank (2011), Caja Madrid → Bankia (2011) → CaixaBank (2021), Popular → Santander (2017); elsewhere: Crédit Lyonnais → LCL (2005), BNP → BNP Paribas (2000), Dresdner → Commerzbank (2009), Credito Italiano → UniCredit (1998), Banca Intesa → Intesa Sanpaolo (2007), Midland → HSBC (1999), Lloyds TSB → Lloyds (2013), Postbank → ING (2009), Fortis → BNP Paribas Fortis (2009), Dexia → Belfius (2012), BES → Novo Banco (2014)\nthe main real banks of 15 countries; elsewhere a high-street bank with a local name and a local savings bank\nwith a Finance team (a finance lead or anyone in finance): each month the business account moves to the bank with the lowest business fee (then overdraft rate) when it saves ≥ €3 a month, unless you picked a bank yourself",
+    f: "each bank: monthly fee (personal, business) × price index 1.025^(year − 1998), personal overdraft rate, online banking from its launch year, days to open a business account\ndaily overdraft interest = −balance × your bank's rate ÷ 365\nmergers and renames move accounts on the 1st of the month: BBV → BBVA (2000), Santander → BSCH (1999) → Banco Santander (2007), la Caixa → CaixaBank (2011), Caja Madrid → Bankia (2011) → CaixaBank (2021), Popular → Santander (2017); elsewhere: Crédit Lyonnais → LCL (2005), BNP → BNP Paribas (2000), Dresdner → Commerzbank (2009), Credito Italiano → UniCredit (1998), Banca Intesa → Intesa Sanpaolo (2007), Midland → HSBC (1999), Lloyds TSB → Lloyds (2013), Postbank → ING (2009), Fortis → BNP Paribas Fortis (2009), Dexia → Belfius (2012), BES → Novo Banco (2014)\nthe main real banks of over 70 countries; elsewhere a high-street bank with a local name and a local savings bank\nwith a Finance team (a finance lead or anyone in finance): each month the business account moves to the bank with the lowest business fee (then overdraft rate) when it saves ≥ €3 a month, unless you picked a bank yourself",
     ref: "Banco de España, Memoria de Reclamaciones and Portal del Cliente Bancario (typical commissions by kind of bank); bank histories: BBVA (merger of BBV and Argentaria, 2000), Banco Santander annual reports (BSCH 1999, Popular 2017), CaixaBank (2011; Bankia merger 2021), FROB/SRB resolution of Banco Popular (7 June 2017); ING Direct España (1999), EVO Banco (2012), N26 (German banking licence 2016), Revolut (Bank of Lithuania licence 2018); each bank's own history and the financial press for merger dates; ECB and national central bank surveys of current-account fees and overdraft rates",
     p: [["Finance switches at", "≥ €3/month saved"]],
     links: [
       ["Banco de España: Portal del Cliente Bancario", "https://clientebancario.bde.es/"],
       ["SRB decision on Banco Popular (2017)", "https://www.srb.europa.eu/en/content/banco-popular"],
     ],
+  },
+  {
+    id: "lending",
+    grp: "Money",
+    name: "Who lends: banks, relationships and guarantees",
+    drives: "Finance → Loans & credit: the lenders and what each offers",
+    f: "each bank of your country lends by its kind: big banks €10k–250k to companies (Z'' ≥ 1.1, 12 months of income); savings and cooperative banks €5k–60k (Z'' ≥ 0.6, 6 months); online and mobile banks only personal loans, answered in 0–3 days without a fee\na bank that has held your account for 180 days: 12 → 6 and 6 → 3 months of history, 3 → none, and the quick end of its answering time\ncards and personal loans: limit − what you owe or have asked for on the same kind at any bank\nloans you signed for (personal guarantee, personal loan, card, or any loan of a sole trader) stay yours when the company closes",
+    ref: "Petersen, M. A. & Rajan, R. G. (1994). The Benefits of Lending Relationships: Evidence from Small Business Data. J. Finance 49(1), 3–37 (relationships widen access to credit, with a smaller effect on its price). Berger, A. N., Miller, N. H., Petersen, M. A., Rajan, R. G. & Stein, J. C. (2005). Does Function Follow Organizational Form? Evidence from the Lending Practices of Large and Small Banks. J. Financial Economics 76(2), 237–269. Jappelli, T. & Pagano, M. (2002). Information Sharing, Lending and Defaults: Cross-Country Evidence. J. Banking & Finance 26(10), 2017–2045; Banco de España, CIRBE. Código Civil art. 1822 (guarantee) and 1911 (personal liability). ENISA, Línea Emprendedores (€25,000–300,000, no guarantees). Amounts, terms and fees are typical game settings, not a bank's tariff.",
+    p: [
+      ["a bank knows you after", "180 days"],
+      ["companies, big bank", "€10,000–250,000"],
+      ["companies, savings bank", "€5,000–60,000"],
+    ],
+    links: [["Petersen & Rajan (1994)", "https://ideas.repec.org/a/bla/jfinan/v49y1994i1p3-37.html"]],
   },
   {
     id: "incorp",
@@ -558,9 +572,9 @@ export const DOCS: Doc[] = [
     grp: "Work",
     name: "Unsolicited applications and internships",
     drives: "People who write to you asking for a job or an internship",
-    f: "job applications ~ Poisson(0.01 + rep/2500 + team/400) per weekday\ninternships ~ Poisson(0.006 + rep/5000) per weekday\nintern skill ≈ 45% of a junior's; pay 35% of junior market",
+    f: "job applications ~ Poisson(0.01 + rep/2500 + team/400) per weekday\ninternships ~ Poisson(0.006 + rep/5000) per weekday\nintern skill ≈ 45% of a junior's; pay 35% of junior market\nan internship lasts 120 days; without an answer in 14 more days, they leave",
     p: [["requires", "a limited company or corporation"]],
-    ref: "Poisson arrival process (see Knuth's sampler).",
+    ref: "Poisson arrival process (see Knuth's sampler). Length: inside the six-month caps of Spain's Real Decreto 592/2014 and France's Code de l'éducation, art. L124-5.",
     live: (s) => {
       const l = inboundLambda(s);
       return `λ jobs ${l.job.toFixed(3)} · interns ${l.intern.toFixed(3)} per weekday`;

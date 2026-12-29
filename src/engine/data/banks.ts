@@ -2,6 +2,7 @@
 // Spanish banks with their real founding, merger and rename years; fees and rates are typical of each kind of bank
 // in its era (Banco de España, Memoria de Reclamaciones and Portal del Cliente Bancario fee surveys), not exact tariffs.
 import { perLang, tr } from "../../i18n/core";
+import { moreBanks } from "./banksMore";
 import { worldBanks, WORLD_BANK_COLOR } from "./banksWorld";
 export interface Bank {
   id: string;
@@ -14,7 +15,7 @@ export interface Bank {
   /** monthly fee, personal / business (€ of 1998, × price index) */ fee: number;
   biz: number;
   /** personal overdraft rate, a year */ od: number;
-  /** online banking from (year) */ web: number;
+  /** online banking from (year), where we know it */ web?: number;
   /** days to open a business account */ open: number;
   note: string;
 }
@@ -309,6 +310,7 @@ export const BANKS: Bank[] = perLang(() => [
     note: tr("A savings or cooperative bank: close to small firms, slower online."),
   },
   ...worldBanks(), // [#91] the main real banks of other countries
+  ...moreBanks(), // [#366]
 ]);
 export const bankById = (id?: string) => BANKS.find((b) => b.id === id);
 /** [#98] brand colours, for the bank's mark on your account (colours only: no logos) */

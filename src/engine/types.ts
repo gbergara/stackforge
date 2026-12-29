@@ -189,6 +189,8 @@ export interface Person {
   /** hidden learning multiplier (true score); interns can have a lot of it */
   potential?: number;
   internUntil?: number;
+  /** [#160] the day you were asked whether to keep them */
+  internAsk?: number;
   /** leadership 1–100: grows with seniority, much faster while leading a team */
   lead: number;
   lastAsk?: number /** [M118] day they joined through an acquisition */;
@@ -663,6 +665,8 @@ export interface Loan {
   pmt: number;
   start: number;
   missed: number;
+  /** [#366] who answers for it, as signed */
+  guar?: string;
 }
 export interface LoanApp {
   id: string;
@@ -919,6 +923,9 @@ export interface GameState {
   pbank?: string;
   bbank?: string;
   bfin?: boolean;
+  /** [#366] the day your personal and business accounts moved to the bank they are at (none: from the start) */
+  pbankDay?: number;
+  bbankDay?: number;
   /** [M147] your outside accountant (firm kind), and the day your own paperwork ends */
   gestor?: string;
   paperUntil?: number;

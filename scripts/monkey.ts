@@ -26,7 +26,7 @@ import { deskNeed, roomIn } from "../src/engine/offices";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
-import { LENDERS } from "../src/engine/data/finance";
+import { lendersNow } from "../src/engine/finance";
 import { HOMES } from "../src/engine/data/life";
 import { setLang } from "../src/i18n";
 import { ShadowWorkforceMonitor } from "../src/engine/workforceShadow";
@@ -861,7 +861,7 @@ for (const seed of seeds) {
         if (p) act(s, { t: "raise", id: p.id, pct: Math.round(rnd() * 15) });
       },
       () => {
-        const L = pick(LENDERS);
+        const L = pick(lendersNow(s));
         if (L) act(s, { t: "applyLoan", lid: L.id, amt: L.min + rnd() * (L.max - L.min) * 0.3, term: L.terms[0] });
       },
       () => {

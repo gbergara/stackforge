@@ -2,9 +2,12 @@ import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { demand } from "./macro";
 // Loans, credit scoring and lending decisions.
-import type { GameState, LoanApp } from "./types";
-import { LENDERS, REQ_LABEL, baseRate, type Lender, type ReqKey } from "./data/finance";
+import type { GameState, Loan, LoanApp } from "./types";
+import { BANK_LOANS, LENDERS, REQ_LABEL, baseRate, type Lender, type ReqKey } from "./data/finance";
+import { bankById, type Bank } from "./data/banks";
+import { banksNow, knownBy, localBank, moneyCc, resolveBank } from "./banks";
 import { dateStr, feed, fmt$, rng, uid, year, repAdd } from "./core";
+import { pushPtx } from "./statement";
 import { altmanZ2, annuity, bisect, clamp, logistic, pvAnnuity } from "./models";
 import { financing, logTx, spend } from "./ledger";
 import { owedTotal } from "./contracts";
@@ -34,7 +37,17 @@ export function reqOk(s: GameState, k: ReqKey): boolean {
       return false;
   }
 }
-export const reqs = (s: GameState, L: Lender) => L.req.map((k) => ({ label: REQ_LABEL[k], ok: reqOk(s, k) }));
+/** [#366] A bank that has held your account for a while has seen the money come and go, so it asks for less history.
+ *  Relationships widen the access to credit more than they lower its price (Petersen & Rajan 1994). */
+const KNOWN: Partial<Record<ReqKey, ReqKey>> = { hist12: "hist6", hist6: "hist3" };
+export const reqs = (s: GameState, L: Lender) => {
+  const known = !!L.bank && knownBy(s, L.bank);
+  return L.req.flatMap((k) => {
+    if (known && k === "hist3") return [];
+    const need = (known && KNOWN[k]) || k;
+    return [{ label: REQ_LABEL[need], ok: reqOk(s, need) }];
+  });
+};
 
 /** [M20] Altman Z''-score (private, non-manufacturing) + debt service coverage. */
 export function credit(s: GameState) {
@@ -71,8 +84,18 @@ export type Credit = ReturnType<typeof credit>;
 
 export const rateFor = (s: GameState, L: Lender, c: Credit) =>
   Math.max(0.5, baseRate(year(s)) + L.spread + (L.zMin < -50 ? 0 : Math.max(0, 2.6 - c.z) * 1.2));
+/** [#366] What you already owe, or have asked for, on this kind of loan at any bank. Lenders see it in the credit register
+ *  (Spain's CIRBE; Jappelli & Pagano 2002), so ten banks don't mean ten times the credit. */
+const prodOf = (lid: string) => lid.split("/").pop();
+const sameKind = (s: GameState, L: Lender) =>
+  L.prod === "biz" || L.prod === "other"
+    ? s.loanApps.reduce((a, x) => a + (x.lid !== L.id ? x.amt : 0), 0)
+    : [...s.loans.map((l) => ({ lid: l.lid, v: l.bal })), ...s.loanApps.map((x) => ({ lid: x.lid, v: x.amt }))].reduce(
+        (a, x) => a + (prodOf(x.lid) === L.prod ? x.v : 0),
+        0,
+      );
 export function maxLoan(s: GameState, L: Lender, c: Credit, term: number): number {
-  let cap = L.max;
+  let cap = L.max - sameKind(s, L);
   const r = rateFor(s, L, c) / 1200;
   if (L.dscr) {
     const room = Math.max(0, c.noi) / 1.25 - c.svc;
@@ -119,11 +142,50 @@ export function loanQuote(s: GameState, L: Lender, c: Credit, amt: number, term:
     p: approveP(s, L, c),
   };
 }
-export const lendersNow = (s: GameState) => LENDERS.filter((L) => year(s) >= L.from);
+const NON_BANKS = ["online", "gov"];
+const offers = (b: Bank): Lender[] => BANK_LOANS[b.kind].map((o) => ({ ...o, id: `${b.id}/${o.prod}`, n: b.n, from: b.from, bank: b.id }));
+/** [#366] Who lends to you this year: every bank of the country your money is in, and the lenders that aren't banks. */
+export const lendersNow = (s: GameState): Lender[] => {
+  const cc = moneyCc(s);
+  return [
+    ...banksNow(s, cc).flatMap(offers),
+    ...LENDERS.filter((L) => NON_BANKS.includes(L.id) && year(s) >= L.from).map((L) => ({
+      ...L,
+      prod: "other" as const,
+      n: L.id === "gov" && cc === "ES" ? "ENISA" : L.n, // Spain's public lender to new firms
+    })),
+  ];
+};
+/** A lender by the id kept on a loan or an application, following the bank through mergers. */
+export const lenderById = (s: GameState, id: string): Lender | undefined => {
+  const [bank, prod] = id.split("/");
+  if (!prod) return lendersNow(s).find((L) => L.id === id) ?? LENDERS.find((L) => L.id === id);
+  const b = bankById(resolveBank(bank, year(s)));
+  if (!b) return undefined;
+  const at = (x: Bank) => offers(localBank(x, moneyCc(s))).find((L) => L.prod === prod);
+  return at(b) ?? at({ ...b, kind: "bank" });
+};
+/** Who a loan is owed to now: banks merge and change their names. */
+export const loanLender = (s: GameState, l: Loan) => (l.lid.includes("/") ? (lenderById(s, l.lid)?.n ?? l.lender) : l.lender);
+/** What a lender asks for and offers you, for the comparison table: the longest loan it would give you, and its price. */
+export function loanOffer(s: GameState, L: Lender) {
+  const c = credit(s),
+    term = L.terms[L.terms.length - 1],
+    cap = Math.min(L.max, maxLoan(s, L, c, term)),
+    ok = s.creditBan <= s.day && cap >= L.min && reqs(s, L).every((r) => r.ok),
+    q = loanQuote(s, L, c, Math.max(L.min, Math.min(cap, 10000)), term);
+  return { cap, ok, apr: q.apr, eff: q.eff, p: ok ? q.p : 0 };
+}
+/** The cheapest business loan you could ask for today (for a sole trader or a freelancer, a personal one). */
+export const bestLender = (s: GameState) =>
+  lendersNow(s)
+    .map((L) => ({ L, o: loanOffer(s, L) }))
+    .filter((x) => x.o.ok && x.L.prod !== "card")
+    .sort((a, b) => Number(b.L.prod !== "pers") - Number(a.L.prod !== "pers") || a.o.eff - b.o.eff)[0]?.L;
 
 /** Apply for a loan. Returns an error message, or "" when the application was sent. */
 export function applyLoan(s: GameState, lid: string, amt: number, term: number): string {
-  const L = LENDERS.find((x) => x.id === lid);
+  const L = lendersNow(s).find((x) => x.id === lid);
   if (!L) return tr("Unknown lender.");
   if (s.loanApps.some((a) => a.lid === lid)) return tr("You already have an application pending at {{n}}.", { n: L.n });
   if (s.creditBan > s.day) return tr("After a default, lenders won't talk to you for a while.");
@@ -142,7 +204,8 @@ export function applyLoan(s: GameState, lid: string, amt: number, term: number):
     amt,
     term,
     day: s.day,
-    decide: s.day + L.days[0] + r.int(0, L.days[1] - L.days[0]),
+    // your own bank already has your papers: it answers at the quick end
+    decide: s.day + L.days[0] + (L.bank && knownBy(s, L.bank) ? 0 : r.int(0, L.days[1] - L.days[0])),
     p: q.p,
     apr: q.apr,
   };
@@ -167,7 +230,8 @@ export function loanTick(s: GameState) {
   for (const a of s.loanApps.slice()) {
     if (s.day < a.decide) continue;
     s.loanApps = s.loanApps.filter((x) => x !== a);
-    const L = LENDERS.find((x) => x.id === a.lid)!;
+    const L = lenderById(s, a.lid);
+    if (!L) continue;
     const c = credit(s);
     if (r.chance(approveP(s, L, c))) {
       const pmt = L.grace ? schedule(a.amt, a.apr, a.term, L.grace)[0] : annuity(a.amt, a.apr / 1200, a.term);
@@ -176,6 +240,7 @@ export function loanTick(s: GameState) {
         lid: L.id,
         lender: L.n,
         kind: L.kind,
+        guar: L.guar,
         P: a.amt,
         bal: a.amt,
         apr: a.apr,
@@ -210,9 +275,26 @@ export function loanTick(s: GameState) {
   }
 }
 
+/** Whether you answer for a loan yourself: you signed for it, or you trade as yourself (Código Civil art. 1911). */
+const YOURS = new Set(["Personal guarantee from you", "Personal guarantee", "You are personally liable"]);
+export const isGuaranteed = (s: GameState, l: Loan) =>
+  !s.company || s.company.form === "sole" || YOURS.has(l.guar ?? LENDERS.find((x) => x.id === l.lid)?.guar ?? "");
+
 /** Monthly payments on the 1st. Three missed payments and the loan defaults. */
 export function loanPayments(s: GameState) {
+  if (s.company || !s.loans.length) return payLoans(s);
+  // without a company the money is all in your own account
+  const before = s.savings;
+  s.cash += s.savings;
+  s.savings = 0;
+  payLoans(s);
+  s.savings += s.cash;
+  s.cash = 0;
+  if (s.savings !== before) pushPtx(s, { day: s.day, amt: s.savings - before, note: "Loan payments" });
+}
+function payLoans(s: GameState) {
   for (const l of s.loans) {
+    l.lender = loanLender(s, l);
     const r = l.apr / 1200,
       i = l.bal * r,
       grace = s.day - l.start < l.grace * 30;
@@ -265,7 +347,7 @@ export function loanPayments(s: GameState) {
 export function repayLoan(s: GameState, id: string): string {
   const l = s.loans.find((x) => x.id === id);
   if (!l) return "";
-  const fee = l.lid === "card" ? 0 : Math.round(l.bal * 0.01),
+  const fee = /(^|\/)card$/.test(l.lid) ? 0 : Math.round(l.bal * 0.01),
     tot = l.bal + fee;
   if (s.cash < tot) return tr("You need {{v0}} to repay it.", { v0: fmt$(tot) });
   if (fee) spend(s, "Finance|Early repayment fees", fee, `${l.lender}: 1% early repayment fee`);

@@ -56,7 +56,138 @@ export interface Lender {
   grace?: number;
   match?: number;
   req: ReqKey[];
+  /** [#366] the bank that lends, and what it is: a business loan, a personal loan or a card */
+  bank?: string;
+  prod?: LoanProduct;
 }
+export type LoanProduct = "biz" | "pers" | "card" | "other";
+type Terms = Omit<Lender, "id" | "n" | "from">;
+/** [#366] What each kind of bank lends. Big banks lend the most and look hardest at the accounts; savings and
+ *  cooperative banks lend less, but to younger firms, because they know them (Berger, Miller, Petersen, Rajan & Stein
+ *  2005); online and mobile banks answer in a day or two, without an arrangement fee, but only to you as a person. */
+export const BANK_LOANS: Record<"bank" | "savings" | "online" | "neo", Terms[]> = {
+  bank: [
+    {
+      prod: "biz",
+      kind: "Business loan",
+      min: 10000,
+      max: 250000,
+      terms: [24, 36, 60],
+      spread: 3.5,
+      fee: 0.01,
+      zMin: 1.1,
+      days: [7, 14],
+      guar: "Personal guarantee from you",
+      dscr: true,
+      req: ["business", "hist12"],
+    },
+    {
+      prod: "pers",
+      kind: "Personal loan",
+      min: 1000,
+      max: 20000,
+      terms: [12, 24, 36],
+      spread: 6,
+      fee: 0.015,
+      zMin: -99,
+      days: [3, 7],
+      guar: "You are personally liable",
+      dscr: true,
+      req: ["hist3"],
+    },
+    {
+      prod: "card",
+      kind: "Credit card balance",
+      min: 500,
+      max: 5000,
+      terms: [12],
+      spread: 17,
+      fee: 0,
+      zMin: -99,
+      days: [0, 1],
+      guar: "You are personally liable",
+      dscr: false,
+      req: [],
+    },
+  ],
+  savings: [
+    {
+      prod: "biz",
+      kind: "Cooperative business loan",
+      min: 5000,
+      max: 60000,
+      terms: [24, 36, 48],
+      spread: 2.5,
+      fee: 0.005,
+      zMin: 0.6,
+      days: [10, 20],
+      guar: "Personal guarantee",
+      dscr: true,
+      req: ["registered", "hist6"],
+    },
+    {
+      prod: "pers",
+      kind: "Personal loan",
+      min: 1000,
+      max: 12000,
+      terms: [12, 24, 36],
+      spread: 5,
+      fee: 0.01,
+      zMin: -99,
+      days: [5, 10],
+      guar: "You are personally liable",
+      dscr: true,
+      req: ["hist3"],
+    },
+    {
+      prod: "card",
+      kind: "Credit card balance",
+      min: 500,
+      max: 3000,
+      terms: [12],
+      spread: 14,
+      fee: 0,
+      zMin: -99,
+      days: [0, 1],
+      guar: "You are personally liable",
+      dscr: false,
+      req: [],
+    },
+  ],
+  online: [
+    {
+      prod: "pers",
+      kind: "Personal loan",
+      min: 1000,
+      max: 30000,
+      terms: [12, 24, 48],
+      spread: 4.5,
+      fee: 0,
+      zMin: -99,
+      days: [1, 3],
+      guar: "You are personally liable",
+      dscr: true,
+      req: ["hist6"],
+    },
+  ],
+  neo: [
+    {
+      prod: "pers",
+      kind: "Personal loan",
+      min: 500,
+      max: 10000,
+      terms: [6, 12, 24],
+      spread: 7,
+      fee: 0,
+      zMin: -99,
+      days: [0, 1],
+      guar: "You are personally liable",
+      dscr: true,
+      req: ["hist3"],
+    },
+  ],
+};
+/** Lenders that aren't banks, plus the four made-up ones that old saves still owe money to. */
 export const LENDERS: Lender[] = [
   {
     id: "med",
@@ -124,7 +255,7 @@ export const LENDERS: Lender[] = [
   },
   {
     id: "online",
-    n: "NetCredit",
+    n: "Online lender",
     kind: "Online business loan",
     from: 2005,
     min: 2000,

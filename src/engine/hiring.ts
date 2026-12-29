@@ -37,7 +37,7 @@ import { feed, fmt$, rng, uid, year } from "./core";
 import { clamp } from "./models";
 import { spend } from "./ledger";
 import { equipNewHire } from "./gear";
-import { capacity, levelFor, core, dowIsWeekday, leadShare } from "./people";
+import { letGoHook, capacity, levelFor, core, dowIsWeekday, leadShare } from "./people";
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
 import { TOP_IC, TOP_MGR, LV_MIN, M_MIN } from "./data/people";
@@ -639,31 +639,40 @@ export function hireInbound(
   admitHire(s, h);
   return "";
 }
-/** Internships end after six months with a decision. */
+/** Internships last four months (inside the six-month caps of Spain's RD 592/2014 and France's Code de l'éducation
+ *  L124-5) and end with a decision. Leave it unanswered for two weeks and they say goodbye. */
+export const INTERN_DAYS = 120;
+const INTERN_ANSWER = 14;
 export function internTick(s: GameState) {
-  for (const p of s.people)
-    if (p.internUntil != null && s.day === p.internUntil) {
-      const g = Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
-      const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, p.potential ?? 1))) / 100) * 100;
-      feed(
-        s,
-        "decision",
-        feedMsg("{{name}}'s internship is over", { name: p.name }),
-        feedMsg(
-          "They gained {{v0}} skill points in six months (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month?",
-          { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer) },
-        ),
-        [
-          { label: feedMsg("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } },
-          { label: feedMsg("Let them go"), action: { t: "letGo", id: p.id } },
-        ],
-      );
+  for (const p of s.people.slice()) {
+    if (p.internUntil == null || s.day < p.internUntil) continue;
+    if (p.internAsk != null) {
+      if (s.day >= p.internAsk + INTERN_ANSWER) letGoHook(s, p.id);
+      continue;
     }
+    p.internAsk = s.day;
+    const g = Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
+    const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, p.potential ?? 1))) / 100) * 100;
+    feed(
+      s,
+      "decision",
+      feedMsg("{{name}}'s internship is over", { name: p.name }),
+      feedMsg(
+        "They gained {{v0}} skill points with you (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month? Without an answer in {{days}} days, they leave.",
+        { v0: g.toFixed(1), v1: (p.potential ?? 1).toFixed(2), v2: fmt$(offer), days: INTERN_ANSWER },
+      ),
+      [
+        { label: feedMsg("Offer a job ({{v0}})", { v0: fmt$(offer) }), action: { t: "keepIntern", id: p.id, salary: offer } },
+        { label: feedMsg("Let them go"), action: { t: "letGo", id: p.id } },
+      ],
+    );
+  }
 }
 export function keepIntern(s: GameState, id: string, salary: number) {
   const p = s.people.find((x) => x.id === id);
   if (!p) return;
   p.internUntil = undefined;
+  p.internAsk = undefined;
   const wasI = p.salary;
   p.salary = salary;
   logCareer(s, p, "intern", "Internship turned into a permanent job", wasI);
@@ -950,7 +959,7 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     seatNew(s, p);
     p.potential = a.potential;
     if (a.intern) {
-      p.internUntil = s.day + 182;
+      p.internUntil = s.day + INTERN_DAYS;
       p.level = 0;
     }
     if (a.back) welcomeBack(s, a, p);
