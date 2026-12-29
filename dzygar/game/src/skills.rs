@@ -54,7 +54,7 @@ impl RoleInfo {
         converts(f).fold(0.0, |a, k| a + x[k] * self.role.importance[k]) / self.norm[f]
     }
 
-    fn from_older(&self, p: &Person, k: usize) -> f64 {
+    fn older_value(&self, p: &Person, k: usize) -> f64 {
         match KEEP[k] {
             Some(old) => kept(p, old).unwrap_or(0.0),
             None => {
@@ -64,8 +64,8 @@ impl RoleInfo {
         }
     }
 
-    pub fn all_from_older(&self, p: &Person) -> Skills {
-        core::array::from_fn(|k| self.from_older(p, k))
+    pub fn all_older_values(&self, p: &Person) -> Skills {
+        core::array::from_fn(|k| self.older_value(p, k))
     }
 }
 
@@ -108,14 +108,14 @@ by_number!(
 /// Bring a person's skills in step with whatever changed their older values, and return them.
 pub fn sync(p: &mut Person, r: &RoleInfo) -> Skills {
     let Some(stored) = &p.skills else {
-        let x = r.all_from_older(p);
+        let x = r.all_older_values(p);
         p.skills = Some(write(&x));
         return x;
     };
     let stored = read(stored);
     let mut x: Skills = core::array::from_fn(|k| match KEEP[k] {
         Some(old) => kept(p, old).or(stored[k].map(|v| v.0)).unwrap_or(0.0),
-        None => stored[k].map_or_else(|| r.from_older(p, k), |v| v.0),
+        None => stored[k].map_or_else(|| r.older_value(p, k), |v| v.0),
     });
     for f in 0..4 {
         let (want, now) = (*p.sk[f], r.family(&x, f));
@@ -126,7 +126,7 @@ pub fn sync(p: &mut Person, r: &RoleInfo) -> Skills {
             x[k] = if now > 0.0 {
                 ((x[k] * want) / now).min(100.0)
             } else {
-                r.from_older(p, k)
+                r.older_value(p, k)
             };
         }
     }
