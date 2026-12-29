@@ -7,10 +7,15 @@ use dzygar_flow::{
 use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
+use crate::discovery::discovery;
 use crate::fatigue::fatigue;
+use crate::home::{family, founder_seat};
 use crate::learn::{course_ends, learn, sync_all};
 use crate::products::{launch_ready, product_day};
 use crate::state::GameState;
+use crate::suits::suits;
+use crate::sunset::{market_view, sunset};
+use crate::wages::wages;
 use crate::work::work;
 
 const PROFILE: GameProfile = GameProfile::new(
@@ -32,14 +37,29 @@ impl CanonicalState for World {
 }
 
 /// One ported step of a day, run on request while the port is compared with TypeScript.
-#[derive(Clone, Copy, Debug)]
-pub enum Step {
-    Sync,
-    Learn,
-    Fatigue,
-    Work,
-    Products,
-}
+type Step = fn(&mut GameState);
+/// By the number the comparison asks for (`scripts/dzygarParity.ts`).
+const STEPS: [Step; 12] = [
+    sync_all,
+    learn,
+    fatigue,
+    |s| drop(work(s)),
+    |s| {
+        for p in 0..s.products.len() {
+            product_day(s, p);
+            launch_ready(s, p);
+        }
+    },
+    market_view,
+    sunset,
+    suits,
+    family,
+    discovery,
+    wages,
+    founder_seat,
+];
+/// Its news about finished courses is not ported yet.
+const LEARN: usize = 1;
 
 pub struct Rules;
 
@@ -47,7 +67,7 @@ impl RuleSet for Rules {
     type World = World;
     type Shard = ();
     type Patch = ();
-    type Cmd = Step;
+    type Cmd = usize;
     const PHASES: usize = 1;
 
     fn phase_key(_: usize) -> &'static str {
@@ -63,22 +83,11 @@ impl RuleSet for Rules {
     fn merge_phase(_: &mut World, _: usize, _: Vec<()>, _: &TickCtx) -> MergeOutcome {
         MergeOutcome::default()
     }
-    fn apply_command(w: &mut World, c: &Command<Step>, _: &TickCtx) -> Result<(), RejectCode> {
-        match &c.action {
-            Step::Sync => sync_all(&mut w.0),
-            Step::Learn if course_ends(&w.0) => return Err(RejectCode::Unsupported),
-            Step::Fatigue => fatigue(&mut w.0),
-            Step::Learn => learn(&mut w.0),
-            Step::Work => {
-                work(&mut w.0);
-            }
-            Step::Products => {
-                for p in 0..w.0.products.len() {
-                    product_day(&mut w.0, p);
-                    launch_ready(&mut w.0, p);
-                }
-            }
+    fn apply_command(w: &mut World, c: &Command<usize>, _: &TickCtx) -> Result<(), RejectCode> {
+        if c.action == LEARN && course_ends(&w.0) {
+            return Err(RejectCode::Unsupported);
         }
+        STEPS[c.action](&mut w.0);
         Ok(())
     }
     fn hash_due(_: &TickCtx) -> bool {
@@ -104,16 +113,15 @@ impl WasmGame for Rules {
         Ok(TickConfig::new(1, 1).with_profile(PROFILE))
     }
     /// Day `u64`, step `u8`.
-    fn command(b: &[u8]) -> Result<Command<Step>, &'static str> {
+    fn command(b: &[u8]) -> Result<Command<usize>, &'static str> {
         let (day, rest) = b.split_first_chunk::<8>().ok_or("game.badCommand")?;
-        let step = match rest {
-            [0] => Step::Sync,
-            [2] => Step::Fatigue,
-            [1] => Step::Learn,
-            [3] => Step::Work,
-            [4] => Step::Products,
-            _ => return Err("game.badCommand"),
+        let &[step] = rest else {
+            return Err("game.badCommand");
         };
+        let step = usize::from(step);
+        if step >= STEPS.len() {
+            return Err("game.badCommand");
+        }
         Ok(Command::new(0, 0, u64::from_le_bytes(*day), step))
     }
     /// 0: the whole state as JSON.

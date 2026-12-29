@@ -1,6 +1,7 @@
 //! Port of `learnTick` in `src/engine/people.ts`: what everybody learns in a day.
 use std::collections::HashMap;
 
+use crate::crew::is_founder;
 use crate::data::{
     DB_TECHS, LEARN_R, MENTOR_TIME, TEACHING, TECH_K, duty_skills, schedule_days, task_families,
     task_skills, training,
@@ -76,10 +77,6 @@ impl Index {
             }
         }
     }
-}
-
-fn is_founder(p: &Person) -> bool {
-    p.founder == Some(true)
 }
 
 /// How fast someone learns: the product of every factor that matters by more than half a percent.

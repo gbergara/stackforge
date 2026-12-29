@@ -11,7 +11,14 @@ import { fatigueTick, learnTick } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
 import { launchReadinessTick } from "../src/engine/launchAdvice";
 import { productDay } from "../src/engine/products";
-import { scramble, scrambleProducts } from "./dzygarScramble";
+import { discoveryTick } from "../src/engine/discovery";
+import { familyTick } from "../src/engine/family";
+import { suitsTick } from "../src/engine/founders";
+import { founderSeat } from "../src/engine/relocation";
+import { reputationDay } from "../src/engine/reputation";
+import { sunsetTick } from "../src/engine/sunset";
+import { wageTick } from "../src/engine/wages";
+import { scramble, scrambleProducts, scrambleRest } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -36,6 +43,14 @@ const json = (s: GameState) => new TextEncoder().encode(serialize(s));
 
 const COUNTRIES_ALL = [...new Set(CITIES.map((c) => c.cc))];
 const same = () => false;
+interface Step {
+  ts: (s: GameState) => void;
+  command: () => Uint8Array;
+  /** what isn't ported yet */
+  skip: (s: GameState) => boolean;
+  prepare?: (s: GameState, n: number) => void;
+  seen?: (s: GameState) => string[];
+}
 /** a step that draws random numbers: the count is written back as the end of the day does */
 const drawing = (step: (s: GameState) => void) => (s: GameState) => {
   step(s);
@@ -57,7 +72,39 @@ const products = {
   command: () => new Uint8Array([4]),
   skip: same,
 };
-const steps = {
+/** the news each game made: titles and texts without their values */
+const news = (s: GameState) =>
+  s.feed.filter((f) => f.day === s.day).flatMap((f) => [f.titleMsg?.key ?? "", f.textMsg?.key.slice(0, 60) ?? ""]);
+/** the smaller steps, each on a normal game and on an unusual one */
+const small = Object.fromEntries(
+  (
+    [
+      ["What users think of the company", 5, reputationDay],
+      ["Products sold or shut down", 6, sunsetTick],
+      ["Lawsuits", 7, suitsTick],
+      ["Family", 8, familyTick],
+      ["Testing ideas", 9, discoveryTick],
+      ["Pay in each country", 10, wageTick],
+      ["Where the founder works", 11, founderSeat],
+    ] as const
+  ).flatMap(([name, n, run]) => {
+    const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
+    const prepare = (s: GameState, d: number) => {
+      const seed = s.people.length * 1000 + d * 7 + n;
+      scramble(s, seed);
+      scrambleProducts(s, seed);
+      if (n === 10) s.day -= s.day % (d % 2 ? 28 : 7);
+      scrambleRest(s, seed);
+      s.people.forEach(syncSkills);
+    };
+    return [
+      [name, step],
+      [`${name}, anything goes`, { ...step, prepare }],
+    ];
+  }),
+);
+const steps: Record<string, Step> = {
+  ...small,
   "A day of the products": products,
   "A day of the products, anything goes": {
     ...products,
@@ -154,7 +201,7 @@ for (const make of games) {
         continue;
       }
       const a = deserialize(saved);
-      if ("prepare" in step) step.prepare(a, d);
+      step.prepare?.(a, d);
       const init = json(a),
         what = step.command();
       let t0 = performance.now();
@@ -167,7 +214,7 @@ for (const make of games) {
       t0 = performance.now();
       game.advance();
       t.dzygar.push(performance.now() - t0);
-      if ("seen" in step) for (const k of step.seen(a)) seen.set(k, (seen.get(k) ?? 0) + 1);
+      for (const k of step.seen?.(a) ?? []) seen.set(k, (seen.get(k) ?? 0) + 1);
       const diff = differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
       if (diff) {
         bad++;

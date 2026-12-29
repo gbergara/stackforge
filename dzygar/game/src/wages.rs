@@ -1,0 +1,50 @@
+//! Pay moves with demand for software (`wageTick` in `src/engine/wages.ts`).
+use crate::crew::is_founder;
+use crate::js::{ln, round};
+use crate::json::Num;
+use crate::money::demand;
+use crate::state::{GameState, GameStateWagesH};
+use crate::tables::tables;
+
+/// [#91] An Ornstein–Uhlenbeck process around the technology cycle: pull, noise and how much demand counts.
+const PULL: f64 = 1.2;
+const NOISE: f64 = 0.05;
+const DEMAND: f64 = 0.18;
+/// Points of history kept, one every four weeks.
+const HISTORY: usize = 420;
+
+pub fn wages(s: &mut GameState) {
+    if *s.day % 7.0 != 0.0 {
+        return;
+    }
+    let mut w = s.wages.take().unwrap_or_default();
+    let dt = 7.0 / 365.0;
+    let target = DEMAND * ln(demand(s.year()).max(0.3));
+    for c in tables().wages.rows.iter().filter(|c| c.own) {
+        let x = w.x.get(&c.cc).map_or(target, |v| **v);
+        let next = x + PULL * (target - x) * dt + NOISE * dt.sqrt() * s.rng().gauss(0.0, 1.0);
+        w.x.insert(c.cc.clone(), Num(next));
+    }
+    s.wages = Some(w);
+    if *s.day % 28.0 != 0.0 {
+        return;
+    }
+    let staff: Vec<_> = s.people.iter().filter(|p| !is_founder(p)).collect();
+    let against = |p: &crate::state::Person| {
+        let manages = p.track == "mgr" && *p.level >= 3.0;
+        *p.salary
+            / s.market_role(s.pay_place(p), &p.role, *p.level, manages)
+                .max(1.0)
+    };
+    let mean = staff.iter().fold(0.0, |a, p| a + against(p)) / staff.len() as f64;
+    let short = |v: f64| Num(round(v * 1e4) / 1e4);
+    let compa = (!staff.is_empty()).then(|| short(mean));
+    let d = s.day;
+    if let Some(w) = &mut s.wages {
+        let x = w.x.iter().map(|(cc, v)| (cc.clone(), short(**v))).collect();
+        w.h.push(GameStateWagesH { d, x, compa });
+        if w.h.len() > HISTORY {
+            w.h.remove(0);
+        }
+    }
+}

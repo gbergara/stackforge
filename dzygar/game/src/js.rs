@@ -134,6 +134,12 @@ pub fn ln(x: f64) -> f64 {
     x.ln()
 }
 
+/// `Math.log1p`.
+#[inline(never)]
+pub fn ln_1p(x: f64) -> f64 {
+    x.ln_1p()
+}
+
 /// The browser's `Math` functions as this build computes them, so the comparison can run both engines on the same ones.
 #[unsafe(no_mangle)]
 pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
@@ -146,7 +152,7 @@ pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
         5 => a.sin(),
         6 => a.cos(),
         7 => a.cbrt(),
-        8 => a.ln_1p(),
+        8 => ln_1p(a),
         9 => a.asin(),
         _ => f64::NAN,
     }

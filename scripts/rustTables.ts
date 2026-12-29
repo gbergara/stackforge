@@ -16,6 +16,7 @@ import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
+import { MULT } from "../src/engine/funding";
 import { GDP, TECH as TECH_MOOD } from "../src/engine/macro";
 import { SMI } from "../src/engine/tax";
 import { BASE, PATH } from "../src/engine/wages";
@@ -85,7 +86,12 @@ const tables = {
     group: c.need?.group ?? "",
     any: c.need?.any ?? [],
   })),
-  models: Object.entries(MODELS).map(([id, m]) => ({ id, price: m.price, reach: MODEL_HOW[id as keyof typeof MODEL_HOW].reach })),
+  models: Object.entries(MODELS).map(([id, m]) => ({
+    id,
+    price: m.price,
+    conv: m.conv,
+    reach: MODEL_HOW[id as keyof typeof MODEL_HOW].reach,
+  })),
   industries: Object.values(INDUSTRY).map((i) => ({
     id: i.id,
     l: i.l,
@@ -95,6 +101,7 @@ const tables = {
   })),
   devices: PLATFORM_SHARE,
   boxes: { desktop: BOX_SHARE.desktop, game: BOX_SHARE.game, media: MEDIA_COST },
+  multiples: Object.entries(MULT).map(([y, v]) => [+y, v]),
   gdp: Object.entries(GDP).map(([y, v]) => [+y, v]),
   mood: Object.entries(TECH_MOOD).map(([y, v]) => [+y, v]),
   minimum: Object.entries(SMI).map(([y, v]) => [+y, v]),

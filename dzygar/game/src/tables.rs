@@ -142,6 +142,8 @@ pub struct Category {
 pub struct Model {
     pub id: String,
     pub price: f64,
+    /// share of users who pay
+    pub conv: f64,
     pub reach: f64,
 }
 #[derive(Deserialize)]
@@ -209,6 +211,7 @@ struct Lists {
     industries: Vec<Industry>,
     devices: Vec<[f64; 6]>,
     boxes: Boxes,
+    multiples: Path,
     gdp: Path,
     mood: Path,
     minimum: Path,
@@ -259,6 +262,8 @@ pub struct Tables {
     /// year; use on computers, phones, tablets; phones on iOS, Android (%)
     pub devices: Vec<[f64; 6]>,
     pub boxes: Boxes,
+    /// what a software company is worth against its yearly revenue, by year
+    pub multiples: Path,
     /// growth of the economy by year (%)
     pub gdp: Path,
     /// how the technology sector does on top of it
@@ -332,6 +337,7 @@ pub fn tables() -> &'static Tables {
             industries: Table::new(l.industries, |i| &i.id),
             devices: l.devices,
             boxes: l.boxes,
+            multiples: l.multiples,
             gdp: l.gdp,
             mood: l.mood,
             minimum: l.minimum,

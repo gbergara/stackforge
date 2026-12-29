@@ -70,8 +70,8 @@ export function discoveryTick(s: GameState) {
           s,
           f.seen === 2 ? "good" : "",
           f.seen === 2
-            ? feedMsg("{{name}}: “{{f}}” tested well", { name: p.name, f: f.name })
-            : feedMsg("{{name}}: users wouldn't use “{{f}}”", { name: p.name, f: f.name }),
+            ? feedMsg("{{name}}: “{{f}}” tested well", { name: p.name, f: feedMsg(f.name) })
+            : feedMsg("{{name}}: users wouldn't use “{{f}}”", { name: p.name, f: feedMsg(f.name) }),
           f.seen === 2
             ? feedMsg("{{pm}}'s test says it's worth about twice an average feature. It goes to the top of the backlog.", { pm: by })
             : feedMsg("{{pm}}'s test says it wouldn't be used. It stays in the backlog, but the team won't build it unless you pick it.", {

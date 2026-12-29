@@ -361,7 +361,7 @@ fn ship(s: &mut GameState, at: usize, points: f64) {
 }
 
 /// [M12] How well a feature fits what users want: a third miss, a third do, a third delight.
-fn fit(p: &Product, f: &Feature) -> f64 {
+pub fn fit(p: &Product, f: &Feature) -> f64 {
     if f.origin == "compliance" || f.origin == "mvp" {
         return 1.0;
     }

@@ -5,10 +5,12 @@ pub mod assign;
 pub mod crew;
 #[rustfmt::skip]
 pub mod data;
+pub mod discovery;
 pub mod fatigue;
 pub mod feed;
 pub mod founders;
 pub mod holidays;
+pub mod home;
 mod host;
 pub mod js;
 pub mod json;
@@ -25,5 +27,8 @@ pub mod split;
 pub mod stack;
 #[rustfmt::skip]
 pub mod state;
+pub mod suits;
+pub mod sunset;
 pub mod tables;
+pub mod wages;
 pub mod work;

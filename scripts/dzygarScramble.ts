@@ -314,3 +314,62 @@ export function scrambleProducts(s: GameState, seed: number) {
   }
   if (r.chance(0.5)) s.rivals = s.rivals?.filter(() => r.chance(0.3));
 }
+
+/** What the smaller steps of a day depend on: sales and closures, lawsuits, family, tests of ideas, pay and homes. */
+export function scrambleRest(s: GameState, seed: number) {
+  const r = new Rng(seed * 15_485_863 + 3);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  const day = s.day;
+  for (const p of s.products) {
+    p.created = r.int(0, day);
+    p.closing = maybe(0.3, day + r.int(-2, 2));
+    p.sale = maybe(0.6, day - r.int(-1, 3));
+    for (const f of p.features)
+      if (r.chance(0.6)) {
+        f.seen = undefined;
+        f.status = "todo";
+        f.test = maybe(0.6, {
+          from: day - r.int(1, 40),
+          days: 14,
+          how: r.pick(["ab", "talk"] as const),
+          by: r.pick(s.people).id,
+        });
+      }
+  }
+  for (const o of s.orgs ?? []) if (r.chance(0.5)) o.scope = s.products.filter(() => r.chance(0.6)).map((p) => p.id);
+  s.suits = Array.from({ length: r.int(0, 3) }, (_, i) => ({
+    id: `l${i}`,
+    rival: `Rival ${i}`,
+    founder: "Ana Gil",
+    prod: "Reports",
+    claim: r.int(1_000, 90_000),
+    demand: 5_000,
+    fees: r.int(500, 50_000),
+    filed: day - 400,
+    due: day - r.int(-2, 5),
+    ends: maybe(0.5, day - r.int(-2, 5)),
+    done: maybe(0.2, day - 9),
+  }));
+  for (const p of s.people) {
+    if (p.founder) continue;
+    if (r.chance(0.2)) p.role = "pm";
+    if (p.role === "pm" && r.chance(0.1)) {
+      p.track = "mgr";
+      p.level = 7;
+    }
+  }
+  s.age0 = maybe(0.7, r.pick([17, 22, 27, 33, 38, 44]));
+  s.home = { ...s.home, city: r.chance(0.5) && s.offices.length ? r.pick(s.offices).city : r.pick(CITIES).id };
+  const me = s.people.find((p) => p.founder);
+  if (me) me.mode = undefined;
+  const partner = maybe(0.6, { name: "Ana", since: 0 });
+  s.family = maybe(0.9, {
+    looking: partner ? undefined : maybe(0.8, 0),
+    partner,
+    trying: maybe(0.7, { since: 0, carrier: r.pick(["me", "partner"] as const) }),
+    due: maybe(0.4, { day: day - r.int(-1, 1), carrier: r.pick(["me", "partner"] as const) }),
+    kids: [],
+  }) as typeof s.family;
+  if (r.chance(0.2)) s.wages = undefined;
+  if (s.wages && r.chance(0.3)) s.wages.h = Array.from({ length: 420 }, (_, i) => ({ d: i, x: {} }));
+}

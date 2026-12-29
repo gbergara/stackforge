@@ -1,8 +1,9 @@
 //! What the founder earns, pays in tax and spends (`src/engine/life.ts`, `family.ts`, `pit.ts`, `wages.ts`).
+use crate::crew::is_founder;
 use crate::data::{BAND, M_BAND};
 use crate::holidays::holidays_in;
-use crate::js::{pow, round};
-use crate::state::GameState;
+use crate::js::{exp, pow, round};
+use crate::state::{GameState, Person};
 use crate::tables::{Brackets, Home, Tax, interp, tables};
 
 /// The year tax bands are written in; other years scale them with pay.
@@ -64,26 +65,51 @@ fn role_pay(role: &str, y: f64) -> f64 {
     }
 }
 
+pub enum Place<'a> {
+    City(&'a str),
+    Country(&'a str),
+}
+
 impl GameState {
     pub fn headquarters(&self) -> Option<&crate::state::Office> {
         self.offices.iter().find(|o| o.id == self.hq)
     }
     /// A month's pay for a job at the main office today, or where the founder lives.
     pub fn job_market(&self, role: &str, level: f64) -> f64 {
-        let city = self.headquarters().map(|o| o.city.as_str());
-        let cc = city.map_or(self.home_country(), |c| tables().city_country(c));
+        let place = match self.headquarters() {
+            Some(o) => Place::City(&o.city),
+            None => Place::Country(self.home_country()),
+        };
+        self.market_role(place, role, level, false)
+    }
+    /// Where someone's pay is compared: at home if they work remotely, or their office's city.
+    pub fn pay_place<'a>(&'a self, p: &'a Person) -> Place<'a> {
+        if p.mode.as_deref() == Some("remote") && !is_founder(p) {
+            return Place::Country(&p.cc);
+        }
+        let own = self
+            .offices
+            .iter()
+            .find(|o| Some(&o.id) == p.office.as_ref());
+        match own.or_else(|| self.headquarters()) {
+            Some(o) => Place::City(&o.city),
+            None => Place::Country(self.home_country()),
+        }
+    }
+    /// What the market pays for a role and level in a place today, to the nearest 50.
+    pub fn market_role(&self, place: Place, role: &str, level: f64, manager: bool) -> f64 {
+        let (cc, city) = match place {
+            Place::City(c) => (tables().city_country(c), city_pay(c)),
+            Place::Country(cc) => (cc, 1.0),
+        };
         let (year, month, day) = self.date().map_or((1996, 1, 1), |d| d.parts());
         let y = year as f64;
         let part = (y + (month - 1) as f64 / 12.0 + day as f64 / 365.0).min(2030.0);
         let path = tables().wages.get(cc);
         let country = path.map_or(OTHER_COUNTRY, |p| interp(&p.path, part));
-        let cycle = self
-            .wages
-            .as_ref()
-            .and_then(|w| w.x.get(cc))
-            .map_or(0.0, |v| v.0);
-        let place = country * city.map_or(1.0, city_pay) * cycle.exp();
-        let pay = market_pay(level, y, false) * place * role_pay(role, y);
+        let cycle = self.wages.as_ref().and_then(|w| w.x.get(cc));
+        let level_here = country * city * exp(cycle.map_or(0.0, |v| **v));
+        let pay = market_pay(level, y, manager) * level_here * role_pay(role, y);
         round(pay / 50.0) * 50.0
     }
 }
@@ -285,7 +311,7 @@ impl GameState {
 }
 
 /// A month's cost of a child, growing 2.5% a year outside the known years.
-fn child_cost(y: f64) -> f64 {
+pub fn child_cost(y: f64) -> f64 {
     let path = &tables().child;
     let (first, last) = (path[0], path[path.len() - 1]);
     if y <= first.0 {

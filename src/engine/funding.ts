@@ -65,7 +65,7 @@ const CLIMATE: Record<number, [number, string]> = {
   2024: [0.65, kept("AI attracts the money, others struggle.")],
   2025: [0.7, kept("A selective market.")],
 };
-const MULT: Record<number, number> = {
+export const MULT: Record<number, number> = {
   1998: 8,
   1999: 15,
   2000: 20,
