@@ -46,7 +46,7 @@ function claim(want) {
   return n;
 }
 /** Fields of one object type, or of a union of object types merged (a field missing from any member becomes optional). */
-function struct(key, name, members) {
+function struct(name, members) {
   const props = new Map();
   for (const m of members)
     for (const p of ck.getPropertiesOfType(m)) {
@@ -91,7 +91,7 @@ function rust(t, at) {
       const key = m.map((x) => x.id).join();
       if (!names.has(key)) {
         names.set(key, claim(t.aliasSymbol?.name ?? at));
-        struct(key, names.get(key), m);
+        struct(names.get(key), m);
       }
       return names.get(key);
     }
@@ -112,7 +112,7 @@ function rust(t, at) {
   if (index.length) return `Map<${rust(index[0].type, at)}>`;
   if (!names.has(t.id)) {
     names.set(t.id, claim(ownName(t) ?? at));
-    struct(t.id, names.get(t.id), [t]);
+    struct(names.get(t.id), [t]);
   }
   return names.get(t.id);
 }
