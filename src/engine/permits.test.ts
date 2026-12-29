@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
 import { act, newGame, tick, serialize, deserialize, type GameState } from "./index";
-import { makePerson, genApp } from "./hiring";
+import { briefTick, makePerson, genApp } from "./hiring";
 import { accession, freeToWork, hireNeed, inEea, moveNeed, permitLine, permitNeed, blueMin } from "./permits";
 import { CANDIDATES } from "./data/permits";
 import { DOCS } from "./docs";
@@ -128,6 +128,53 @@ describe("[#18] hires and moves wait for their permit", () => {
     while (s.day < pm.ready) tick(s);
     expect(s.people.some((p) => p.name === "Ana Souza")).toBe(false);
     expect(s.feed.some((f) => /refused/.test(f.title))).toBe(true);
+  });
+  it("[#376] a delegated hire who waits for a permit isn't announced as hired", () => {
+    const s = newGame(37);
+    company(s);
+    s.offices[0].desks = 1000;
+    const all = Array.from({ length: 80 }, (_, i) => {
+      const id = `j${i}`,
+        a = {
+          ...genApp(s, {
+            id,
+            role: "backend",
+            lvl: 2,
+            sal: 9000,
+            remote: "onsite",
+            lang: "",
+            chan: "board",
+            team: "t0",
+            posted: 1,
+            apps: [],
+          }),
+        };
+      // they had already named a number
+      const app = { ...a, id: `a${i}`, name: `Li Wei${i}`, cc: "CN", ask: 1000, counter: 1200 };
+      const brief = { minSk: 0, maxSal: 9000, day: s.day, by: "f1" };
+      return {
+        id,
+        role: "backend" as const,
+        lvl: 2,
+        sal: 9000,
+        remote: "onsite" as const,
+        lang: "",
+        chan: "board",
+        team: "t0",
+        posted: 1,
+        apps: [app],
+        brief,
+      };
+    });
+    s.jobs = all;
+    s.people.push({
+      ...makePerson(s, { name: "Boss", cc: "ES", sk: [60, 40, 40, 60], techs: [], trait: "Calm" }, "recruiter", 3000),
+      id: "f1",
+    });
+    while (s.day % 7 !== 1) s.day++;
+    briefTick(s);
+    expect(s.permits?.length).toBeGreaterThan(0);
+    for (const p of s.permits!) expect(s.feed.some((f) => f.title.endsWith(`hired ${p.name}`))).toBe(false);
   });
   it("EU citizens and remote hires join at once", () => {
     const s = newGame(33, "bcn", undefined, 2005);

@@ -12034,5 +12034,9 @@
   "Same salary": "Mismo sueldo",
   "Morale is up.": "Sube la moral.",
   "Glad of the title, less of the pay.": "Contento con el puesto, no tanto con el sueldo.",
-  "{{f}} promoted {{n}}": "{{f}} ha ascendido a {{n}}"
+  "{{f}} promoted {{n}}": "{{f}} ha ascendido a {{n}}",
+  "{{first}}: {{text}}": "{{first}}: {{text}}",
+  "{{first}} hired {{name}}": "{{first}} ha contratado a {{name}}",
+  "{{first}} hired {{n}} people": "{{first}} ha contratado a {{n}} personas",
+  "{{name}} (skill about {{v1}}, {{v2}}/month)": "{{name}} (nivel aproximado {{v1}}, {{v2}}/mes)"
 }
