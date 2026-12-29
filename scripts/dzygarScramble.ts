@@ -559,9 +559,12 @@ export function scrambleStaff(s: GameState, seed: number, step: number) {
     []) as typeof s.cv;
   s.paccts = maybe(0.7, [{ id: "p1", bank: "b", cc: "ES", bal: 10, tx: [] }]);
   s.route = maybe(0.7, { pay: r.pick(["p1", "gone"]) });
+  // sometimes most of a team is away at once, and sometimes the company is one of the largest in the world
+  const away = r.chance(0.3);
+  if (r.chance(0.3)) for (const m of s.monthly) m.rev = r.range(1e7, 9e9);
   for (const p of s.people) {
     p.vacUsed = maybe(0.9, r.int(0, 20));
-    p.vac = maybe(0.2, { from: ago(5), to: day + r.int(-1, 30), days: 5 });
+    p.vac = maybe(away ? 0.6 : 0.2, { from: ago(5), to: day + r.int(-1, away ? 60 : 30), days: 5 });
     p.vacReq = maybe(0.2, { from: day + r.int(-1, 20), days: 5 });
     if (p.founder) continue;
     p.eng = r.pick([undefined, "employee", "freelance", "contractor", "eor"] as const);
