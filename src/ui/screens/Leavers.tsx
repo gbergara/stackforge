@@ -13,6 +13,7 @@ const KIND: Record<string, [string, string]> = perLang(() => ({
   "let go": [tr("Let go"), ""],
   probation: [tr("Failed probation"), ""],
   "contract ended": [tr("Contract ended"), ""],
+  sold: [tr("Went with a company you sold"), ""],
 }));
 const yrs = (d: number) => (d >= 365 ? `${(d / 365).toFixed(1)} yr` : `${Math.round(d / 30)} mo`);
 

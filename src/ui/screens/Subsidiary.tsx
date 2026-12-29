@@ -1,4 +1,5 @@
 // [#335] [#350] An outsourcing company of the group, shown as the company it is: its office, clients, people and money.
+import { salePrice } from "../../engine/acquisitions";
 import { useState, type ReactNode } from "react";
 import { fmt$, shortDate, type GameState, type Offer, type Team } from "../../engine";
 import { MONTHS } from "../../engine/core";
@@ -368,6 +369,7 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
   const [editing, setEditing] = useState("");
   const [settings, setSettings] = useState(false);
   const [moveTeam, setMoveTeam] = useState("");
+  const [selling, setSelling] = useState(false);
   const [armed, setArmed] = useState(false);
   const back = () => openDeep("company", { company: "subs" });
   if (!x)
@@ -381,6 +383,7 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
       </div>
     );
   const st = outsourcingStats(s, x),
+    price = salePrice(s, x),
     cap = outsourcingCapacity(s, x),
     deals = agreementsOf(x),
     reqs = x.requests ?? [],
@@ -624,6 +627,38 @@ export function Subsidiary({ s, subId }: { s: GameState; subId: string; go: (scr
             })}
           </div>
           <TeamsSection s={s} x={x} teams={st.teams} edit={setEditing} moveTeam={moveTeam} setMoveTeam={setMoveTeam} />
+          <section className="card row between" style={{ gap: 10, flexWrap: "wrap" }}>
+            <span className="small">
+              {price > 0 ? (
+                <>
+                  <b>{tr("A buyer would pay {{v0}}", { v0: money(price) })}</b>
+                  <br />
+                  <span className="mute">
+                    {tr(
+                      "Its {{n}} people, teams, agreements and unfinished work go with it, and everyone keeps their contract. Invoices already sent ({{v0}}) are still paid to you.",
+                      { n: st.members.filter((p) => !p.founder).length, v0: money(st.owed) },
+                    )}
+                  </span>
+                </>
+              ) : (
+                <span className="mute">{tr("Nobody would pay for it yet: it needs a record of paid work.")}</span>
+              )}
+            </span>
+            {price > 0 && (
+              <button
+                type="button"
+                className={"btn sm " + (selling ? "danger" : "ghost")}
+                onBlur={() => setSelling(false)}
+                onClick={() => {
+                  if (!selling) return setSelling(true);
+                  dispatch({ t: "sellSub", id: x.id });
+                  back();
+                }}
+              >
+                {selling ? tr("Sure? Sell it") : tr("Sell the company")}
+              </button>
+            )}
+          </section>
           <section className="card row between" style={{ gap: 10, flexWrap: "wrap" }}>
             <span className="small mute">
               {tr("Closing it ends its agreements early and brings its people back to the parent. Nobody loses their job.")}

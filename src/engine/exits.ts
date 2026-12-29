@@ -27,7 +27,7 @@ export interface ExitRec {
   role: string;
   level: number;
   days: number;
-  kind: "resigned" | "poached" | "let go" | "probation" | "contract ended";
+  kind: "resigned" | "poached" | "let go" | "probation" | "contract ended" | "sold";
   to?: string;
   reasons?: { k: string; v: number }[];
   pay: number;
@@ -108,6 +108,7 @@ export function turnover(s: GameState) {
   for (const x of s.exits ?? []) {
     const y = dateOf(s, x.d).getFullYear();
     const e = years.get(y) ?? { left: 0, quit: 0, heads: [] };
+    if (x.kind === "sold") continue; // [#356] went with a company you sold: not turnover
     e.left++;
     if (x.kind === "resigned" || x.kind === "poached") e.quit++;
     years.set(y, e);

@@ -4,7 +4,10 @@
 // and handles spinning teams in and out.
 import type { GameState, Person, Team } from "./types";
 import type { Sub } from "./acquisitions";
-import { employerSS, hasEntity, spend } from "./ledger";
+import { earn, employerSS, hasEntity, spend } from "./ledger";
+import { recordExit } from "./exits";
+import { recordMaEvent } from "./maHistory";
+import { dropRefs, localMarket } from "./people";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
 import { entityMonthly, entitySetupCost, entitySetupDays } from "./employment";
 import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
@@ -14,7 +17,7 @@ import { contractShare, gigPayFor, offerEta, slowdown, takeOffer, teamMeetsBar }
 import { agreementsOf, placedMap, placementOf, type Stance } from "./placements";
 import { BILL_DAYS, STAFF_ROLES, STANCES, endAllAgreements, rosterOf, utilizationOf } from "./staffing";
 import { clamp } from "./models";
-import { dateOf, dow, feed, fmt$, person, uid, year } from "./core";
+import { dateOf, dow, expireDecisions, feed, fmt$, person, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 
@@ -242,6 +245,58 @@ export function dissolveOutsourcingSub(s: GameState, id: string): string {
   s.subs = (s.subs ?? []).filter((v) => v !== x);
   feed(s, "", feedMsg("Closed {{name}}", { name: x.name }), feedMsg("Its teams and client contracts moved back to the parent company."));
   return tr("{{name}} closed; its teams are back in the parent company.", { name: x.name });
+}
+
+/** [#356] Sell the company as a going concern. Its people go with it on the contracts they have, tenure included (transfer of
+ * undertakings: Directive 2001/23/EC; Spain ET art. 44), so nobody is owed severance. The buyer takes on its clients and
+ * unfinished work; invoices already sent are still paid to you. */
+export function sellOutsourcingSub(s: GameState, x: OutsourceSub, price: number): string {
+  const teams = s.teams.filter((t) => t.sub === x.id),
+    ids = new Set(teams.flatMap((t) => t.members)),
+    people = s.people.filter((p) => ids.has(p.id) && !p.founder),
+    st = outsourcingStats(s, x);
+  recordMaEvent(s, {
+    kind: "sold",
+    targetId: x.id,
+    targetName: x.name,
+    targetCc: x.cc,
+    targetCity: x.city,
+    founded: x.founded,
+    what: x.what,
+    price,
+    rev: Math.round(st.revenue),
+    heads: people.length,
+    products: 0,
+    subId: x.id,
+    status: "sold",
+  });
+  for (const p of people) {
+    recordExit(s, p, "sold", { pay: p.salary / Math.max(1, localMarket(s, p)) });
+    Object.assign(s.exits!.at(-1)!, { to: x.name, replaced: true });
+  }
+  const gone = new Set(people),
+    out = new Set(s.contracts.filter((c) => c.sub === x.id).map((c) => c.id));
+  s.people = s.people.filter((p) => !gone.has(p));
+  for (const p of people) dropRefs(s, p);
+  for (const t of teams) detachFromOrgs(s, t.id);
+  s.teams = s.teams.filter((t) => !teams.includes(t));
+  s.jobs = s.jobs.filter((j) => !teams.some((t) => t.id === j.team));
+  s.contracts = s.contracts.filter((c) => !out.has(c.id));
+  for (const t of s.teams) t.alloc = t.alloc.filter((a) => a.target.kind !== "contract" || !out.has(a.target.id));
+  for (const inv of s.receivables) if (inv.sub === x.id) inv.sub = undefined;
+  s.subs = (s.subs ?? []).filter((v) => v !== x);
+  earn(s, "Asset sales|" + x.name, price, "sold a subsidiary");
+  expireDecisions(s);
+  feed(
+    s,
+    "",
+    feedMsg("You sold {{name}}", { name: x.name }),
+    feedMsg("{{v0}}. Its {{n}} people went with it and keep their contracts. Invoices already sent are still paid to you.", {
+      v0: fmt$(price),
+      n: people.length,
+    }),
+  );
+  return tr("{{name}} sold for {{v0}}.", { name: x.name, v0: fmt$(price) });
 }
 
 export interface OutsourcingStats {

@@ -27,7 +27,7 @@ import { clamp } from "./models";
 import { footprintAfterAcquisition } from "./footprintReview";
 import { acquisitionRationale, recordMaEvent } from "./maHistory";
 import { dealItems, makeTargetProducts, productFromTarget, type TargetProduct } from "./dealProducts";
-import { isOutsourcingSub, outsourcingStats, refreshOutsourcingSub } from "./outsourcing";
+import { sellOutsourcingSub, isOutsourcingSub, outsourcingStats, refreshOutsourcingSub } from "./outsourcing";
 
 export interface Deal {
   id: string;
@@ -342,8 +342,11 @@ export function buyCompany(s: GameState, id: string, merge = false): string {
 export function sellSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id);
   if (!x) return "";
-  if (isOutsourcingSub(x)) return tr("An outsourcing subsidiary is staffed by your own teams: move its people back and close it instead.");
-  const v = Math.round((worth(s, x.rev, x.g, x.margin) * 0.9) / 1000) * 1000; // a buyer's discount, no control premium for you
+  if (isOutsourcingSub(x)) {
+    if (!salePrice(s, x)) return tr("Nobody would pay for it yet: it needs a record of paid work. You can close it instead.");
+    return sellOutsourcingSub(s, x, salePrice(s, x));
+  }
+  const v = salePrice(s, x);
   earn(s, "Asset sales|" + x.name, v, "sold a subsidiary");
   recordMaEvent(s, {
     kind: "sold",
@@ -372,6 +375,8 @@ export const subValue = (s: GameState, x: Sub) => {
   }
   return worth(s, x.rev, x.g, x.margin);
 };
+/** What a buyer pays you today: its worth less a tenth, no control premium for you. */
+export const salePrice = (s: GameState, x: Sub) => Math.max(0, Math.round((subValue(s, x) * 0.9) / 1000) * 1000);
 /** Monthly: each subsidiary's revenue and costs land in your books; it grows by Gibrat with momentum. */
 export function subsMonth(s: GameState) {
   if (!s.subs?.length) return;

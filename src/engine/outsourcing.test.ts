@@ -1,6 +1,6 @@
 // [#266] Outsourcing subsidiaries staffed by real teams, people, client contracts and their own management P&L.
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Offer, type Person } from "./index";
+import { deserialize, newGame, serialize, tick, type GameState, type Offer, type Person } from "./index";
 import { makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
 import { act } from "./actions";
@@ -21,9 +21,10 @@ import {
   spinOutPlan,
   subHeads,
 } from "./outsourcing";
-import { mergeSub, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
+import { mergeSub, salePrice, sellSub, subValue, trimSub, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
+import { toReplace, turnover } from "./exits";
 import { applyOrg, type Org } from "./orgs";
 
 function setup(seed = 266) {
@@ -214,7 +215,7 @@ describe("[#266] outsourcing subsidiary", () => {
     const x = outsourcingSubs(s)[0]!;
     expect(subHeads(s, x)).toBe(2);
 
-    // An outsourcing arm cannot be merged, trimmed, or sold like an abstract acquired business.
+    // An outsourcing arm cannot be merged or trimmed like an acquired business, nor sold before it has earned anything.
     const cfo = hire(s, "Cfo Person", "accountant");
     Object.assign(cfo, { track: "mgr", level: 7, lead: 90 });
     s.subs!.push({
@@ -231,7 +232,7 @@ describe("[#266] outsourcing subsidiary", () => {
     } as Sub);
     expect(mergeSub(s, x.id)).toContain("nothing to merge");
     expect(trimSub(s, x.id, 1)).toContain("real people");
-    expect(sellSub(s, x.id)).toContain("own teams");
+    expect(sellSub(s, x.id)).toContain("Nobody would pay"); // [#356] no paid work yet
     expect(s.subs!.some((v) => v.id === x.id)).toBe(true);
     expect(subsidiaryReview(s)?.items.map((i) => i.sub.id)).toEqual(["acq"]);
     expect(subValue(s, x)).toBe(0);
@@ -366,5 +367,36 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(s.teams.some((t) => t.members.includes(a.id))).toBe(false);
     expect(act(s, { t: "deleteTeam", id: "t2" })).toContain("needs at least one team");
     expect(s.teams.some((t) => t.id === "t2" && t.members.includes(b.id))).toBe(true);
+  });
+
+  it("[#356] is sold with its people, teams and work; the parent keeps the invoices already sent", () => {
+    const s = setup();
+    const founder = s.people.find((p) => p.founder)!,
+      crew = [hire(s, "Ana Dev"), hire(s, "Boss Dev"), hire(s, "Cid Dev")],
+      kept = hire(s, "Dee Dev");
+    team(s, "t1", "Squad One", crew);
+    team(s, "t2", "Home team", [kept]);
+    act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
+    const x = outsourcingSubs(s)[0]!;
+    s.teams.find((t) => t.id === "t1")!.members.push(founder.id);
+    s.day += 400;
+    x.revLog = Array.from({ length: 12 }, (_, i) => ({ d: s.day - 30 * i, amt: 25_000 })) as never;
+    x.costLog = Array.from({ length: 12 }, (_, i) => ({ d: s.day - 30 * i, amt: 15_000 })) as never;
+    s.receivables.push({ id: "i1", client: "Acme", amt: 5000, due: s.day + 10, sub: x.id } as never);
+    const price = salePrice(s, x),
+      cash = s.cash;
+    expect(price).toBeGreaterThan(0);
+    expect(act(s, { t: "sellSub", id: x.id })).toContain("DeliveryCo sold");
+    expect(s.cash - cash).toBe(price);
+    expect(s.people.map((p) => p.id).sort()).toEqual([founder.id, kept.id].sort()); // you never go with it
+    expect(s.teams.map((t) => t.id)).not.toContain("t1");
+    expect(outsourcingSubs(s)).toHaveLength(0);
+    expect(s.receivables.find((r) => r.id === "i1")!.sub).toBeUndefined();
+    expect(s.exits!.filter((e) => e.kind === "sold")).toHaveLength(3);
+    expect(turnover(s).every((y) => y.left === 0)).toBe(true); // they didn't quit
+    expect(toReplace(s)).toHaveLength(0);
+    for (let i = 0; i < 40; i++) tick(s); // the game goes on without dangling references
+    const back = deserialize(serialize(s));
+    expect(back.people.length).toBe(s.people.length);
   });
 });
