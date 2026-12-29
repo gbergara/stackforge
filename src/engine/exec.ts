@@ -384,8 +384,8 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "survive",
-            "Survive: reach break-even",
-            `The money lasts ${run.toFixed(1)} months. Everything else waits: cut burn, raise prices, win client work.`,
+            tr("Survive: reach break-even"),
+            tr("The money lasts {{v0}} months. Everything else waits: cut burn, raise prices, win client work.", { v0: run.toFixed(1) }),
             ["runway", "profit", "clientRev", "mrr"],
           ),
       ]);
@@ -398,8 +398,10 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "foundations",
-            "Fix the foundations",
-            `${buggy ? "Bugs are piling up" : "Servers are barely watched"}: users leave faster than marketing brings them. Quality first.`,
+            tr("Fix the foundations"),
+            buggy
+              ? tr("Bugs are piling up: users leave faster than marketing brings them. Quality first.")
+              : tr("Servers are barely watched: users leave faster than marketing brings them. Quality first."),
             ["bugs", "cover", "rating"],
           ),
       ]);
@@ -413,8 +415,10 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "enter",
-            `Enter ${CATS[op!.cat].l.toLowerCase()}`,
-            `The best opening on the market: ≈${fmtRev(op!.rev * 12)} a year for a good product, and growing. Build for it now, before it's crowded.`,
+            tr("Enter {{v0}}", { v0: tr(CATS[op!.cat].l).toLowerCase() }),
+            tr("The best opening on the market: ≈{{v0}} a year for a good product, and growing. Build for it now, before it's crowded.", {
+              v0: fmtRev(op!.rev * 12),
+            }),
             ["enter", "heads", "rev"],
           ),
       ]);
@@ -427,8 +431,11 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "acquire",
-            "Buy growth",
-            `We have the cash for ${deal!.name} (${fmtRev(deal!.rev)} a year) and similar deals: faster than building.`,
+            tr("Buy growth"),
+            tr("We have the cash for {{v0}} ({{v1}} a year) and similar deals: faster than building.", {
+              v0: deal!.name,
+              v1: fmtRev(deal!.rev),
+            }),
             ["acquire", "rev", "profit"],
           ),
       ]);
@@ -441,8 +448,8 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "profit",
-            "Grow, but profitably",
-            `Burn is ${fmtRev(-net)} a month and runway ${run.toFixed(1)} months: growth must pay for itself.`,
+            tr("Grow, but profitably"),
+            tr("Burn is {{v0}} a month and runway {{v1}} months: growth must pay for itself.", { v0: fmtRev(-net), v1: run.toFixed(1) }),
             ["profit", "mrr", "runway", "rev"],
           ),
       ]);
@@ -455,8 +462,10 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "grow",
-            `Grow ${[...live].sort((a, b) => b.users - a.users)[0].name}`,
-            `Our best product is where growth is cheapest.${next ? ` Next stage: ${next.l}.` : ""}`,
+            tr("Grow {{v0}}", { v0: [...live].sort((a, b) => b.users - a.users)[0].name }),
+            next
+              ? tr("Our best product is where growth is cheapest. Next stage: {{v0}}.", { v0: tr(next.l) })
+              : tr("Our best product is where growth is cheapest."),
             ["users", "mrr", "rev", "rating"],
           ),
       ]);
@@ -469,8 +478,8 @@ export function strategyOf(s: GameState): Strategy {
         () =>
           mk(
             "scale",
-            next ? `Scale to ${next.l.toLowerCase()}` : "Stay on top",
-            next ? `${next.d}` : "Keep the lead: grow faster than the giants.",
+            next ? tr("Scale to {{v0}}", { v0: tr(next.l).toLowerCase() }) : tr("Stay on top"),
+            next ? tr(next.d) : tr("Keep the lead: grow faster than the giants."),
             ["heads", "rev", "mrr", "acquire", "clientRev"],
           ),
       ]);
@@ -715,7 +724,7 @@ export function proposals(s: GameState): Okr[] {
             target: Math.round(buggy.bugs * 0.4),
             dir: -1,
             act: { t: "priorities", id: buggy.id, bugs: 0.6, features: 0.3, debt: 0.1 } as never,
-            actL: `Set ${buggy.name} to bugs first`,
+            actL: tr("Set {{v0}} to bugs first", { v0: buggy.name }),
           });
         const low = live.length ? Math.min(...live.map(opsCover)) : 1;
         if (live.length && low < 0.7)
@@ -729,7 +738,7 @@ export function proposals(s: GameState): Okr[] {
             target: 0.7,
             dir: 1,
             act: job("ops"),
-            actL: "Post a job: ops engineer",
+            actL: tr("Post a job: ops engineer"),
           });
         const top = [...live].sort((a, b) => b.users - a.users)[0];
         if (top && top.rating < 5 && (!buggy || buggy.bugs <= 8))
@@ -766,7 +775,7 @@ export function proposals(s: GameState): Okr[] {
           op = opportunities(s).find((o) => !mine.has(o.cat));
         if (op)
           add(x, {
-            title: `Enter ${CATS[op.cat].l.toLowerCase()}`,
+            title: tr("Enter {{v0}}", { v0: tr(CATS[op.cat].l).toLowerCase() }),
             why: tr(
               "Market research ranks it the best opening: ≈{{v0}}/month for a good product, momentum ×{{v1}}. Start building one (Products → New product).",
               { v0: fmt$(Math.round(op.rev)), v1: op.momentum.toFixed(2) },
@@ -829,7 +838,7 @@ export function proposals(s: GameState): Okr[] {
           .sort((a, b) => b.rev / b.price - a.rev / a.price)[0];
         if (deal)
           add(x, {
-            title: `Acquire ${deal.name}`,
+            title: tr("Acquire {{v0}}", { v0: deal.name }),
             why: tr("{{what}}: {{v1}} a year for {{v2}}, growing {{v3}}%. We can afford it. Do the due diligence first.", {
               what: deal.what,
               v1: fmtRev(deal.rev),
@@ -841,7 +850,7 @@ export function proposals(s: GameState): Okr[] {
             target: (s.subs ?? []).length + 1,
             dir: 1,
             act: { t: "dueDiligence", id: deal.id } as never,
-            actL: "Start due diligence",
+            actL: tr("Start due diligence"),
           });
         if (live.length)
           add(x, {
@@ -911,13 +920,23 @@ export function proposals(s: GameState): Okr[] {
           const goal = m.heads < 10 ? 10 : Math.min(50, m.heads + 8);
           add(x, {
             title: tr("Grow the team to {{goal}} people", { goal }),
-            why: `${m.heads} now. ${goal === 10 ? "10 people is the scale-up mark." : goal === 50 ? "50 people makes you a mid-size company." : goal === 250 ? "250 people makes you a corporation." : "Growth needs hands."}`,
+            why: tr("{{v0}} now. {{v1}}", {
+              v0: m.heads,
+              v1:
+                goal === 10
+                  ? tr("10 people is the scale-up mark.")
+                  : goal === 50
+                    ? tr("50 people makes you a mid-size company.")
+                    : goal === 250
+                      ? tr("250 people makes you a corporation.")
+                      : tr("Growth needs hands."),
+            }),
             kind: "heads",
             base: m.heads,
             target: goal,
             dir: 1,
             act: job("fullstack"),
-            actL: "Post a job: full-stack developer",
+            actL: tr("Post a job: full-stack developer"),
           });
         }
         const space = officeShortage(s);
@@ -962,7 +981,7 @@ export function proposals(s: GameState): Okr[] {
             target: 60,
             dir: 1,
             act: job("lawyer"),
-            actL: "Post a job: legal counsel",
+            actL: tr("Post a job: legal counsel"),
           });
         if (risky.length)
           add(x, {
@@ -989,7 +1008,7 @@ export function proposals(s: GameState): Okr[] {
             target: 0,
             dir: -1,
             act: { t: "updateClauses" } as never,
-            actL: "Update all contracts",
+            actL: tr("Update all contracts"),
           });
       } else if (k === "coo") {
         const net = mrr(s) - burn(s),
@@ -1009,7 +1028,7 @@ export function proposals(s: GameState): Okr[] {
             target: 0.7,
             dir: 1,
             act: job("ops"),
-            actL: "Post a job: ops engineer",
+            actL: tr("Post a job: ops engineer"),
           });
         else if (m.heads >= 20 && rpe < bench * 0.8)
           add(x, {
@@ -1053,7 +1072,7 @@ export function proposals(s: GameState): Okr[] {
               target: Math.min(100, now + 30),
               dir: 1,
               act: job("security"),
-              actL: "Post a job: security engineer",
+              actL: tr("Post a job: security engineer"),
             });
         }
       } else if (k === "product") {
@@ -1084,7 +1103,7 @@ export function proposals(s: GameState): Okr[] {
             target: pms + 1,
             dir: 1,
             act: job("pm"),
-            actL: "Post a job: product manager",
+            actL: tr("Post a job: product manager"),
           });
         if (testers > 0 && s.products.length)
           add(x, {
@@ -1761,7 +1780,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         nt = newTeamNeed(s, a.role, pid || undefined, cl === "1");
       if (nt && !s.teams.some((t) => t.name === nt.name))
         push({
-          l: `Create a ${nt.name} team`,
+          l: tr("Create a {{v0}} team", { v0: nt.name }),
           why: nt.why,
           key: `newteam:${nt.name}`,
           act: { t: "newDutyTeam", name: nt.name, duties: nt.duties, pid: nt.pid } as never,
@@ -1788,7 +1807,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       const ref = refPrice(x);
       if (x.model === "ads" && x.price > bestAdRate(x) * 1.1)
         add({
-          l: `Lower ${x.name}'s ad rate to €${bestAdRate(x)}`,
+          l: tr("Lower {{v0}}'s ad rate to €{{v1}}", { v0: x.name, v1: bestAdRate(x) }),
           why: tr("Heavy ads drive users away (churn ×{{v0}}); this rate earns the most over a user's lifetime.", {
             v0: adChurn(x).toFixed(1),
           }),
@@ -1797,7 +1816,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         });
       else if (x.model !== "ads" && x.price < ref * 0.75)
         add({
-          l: `Raise ${x.name}'s price to €${Math.round(ref * 0.9)}`,
+          l: tr("Raise {{v0}}'s price to €{{v1}}", { v0: x.name, v1: Math.round(ref * 0.9) }),
           why: tr("€{{price}} is well under the market's ≈€{{v1}}: you lose revenue on every customer for little extra demand.", {
             price: x.price,
             v1: Math.round(ref),
@@ -1807,7 +1826,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         });
       else if (o.kind === "users" && x.model !== "ads" && x.price > ref * 1.25)
         add({
-          l: `Lower ${x.name}'s price to €${Math.round(ref)}`,
+          l: tr("Lower {{v0}}'s price to €{{v1}}", { v0: x.name, v1: Math.round(ref) }),
           why: tr("At €{{price}} vs the market's €{{v1}}, price is what holds growth back.", { price: x.price, v1: Math.round(ref) }),
           key: `price:${x.id}:${Math.round(ref)}`,
           act: { t: "price", id: x.id, price: Math.round(ref) } as never,
@@ -1825,7 +1844,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       reach2 = 1 + adbudg(m + 0.8, 0, 4, 1.4, 0.6);
     if (mode !== "mrr" && reach2 / reach > 1.08)
       add({
-        l: `Another marketer on ${x.name}`,
+        l: tr("Another marketer on {{v0}}", { v0: x.name }),
         why: tr(
           "Marketing multiplies the people who hear of {{name}} by ×{{v1}} now; one more full-time marketer takes it to ≈×{{v2}} (diminishing returns past ≈×4).",
           { name: x.name, v1: reach.toFixed(1), v2: reach2.toFixed(1) },
@@ -1837,7 +1856,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       conv2 = 1 + adbudg(sa + 0.8, 0, b2b ? 1.5 : 0.4, 1.2, 0.8);
     if (b2b && mode !== "users" && conv2 / conv > 1.06)
       add({
-        l: `Another salesperson on ${x.name}`,
+        l: tr("Another salesperson on {{v0}}", { v0: x.name }),
         why: tr("Sales lifts paid conversion ×{{v0}} now; one more takes it to ≈×{{v1}}, and closes business deals.", {
           v0: conv.toFixed(2),
           v1: conv2.toFixed(2),
@@ -1855,7 +1874,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       if (top[1] / tot > 0.12 || W > 2) {
         if (top[0] === "support" || W > 2)
           add({
-            l: `Hire support for ${x.name}`,
+            l: tr("Hire support for {{v0}}", { v0: x.name }),
             why: tr(
               "{{v0}}% of the users {{name}} loses leave over unanswered tickets (≈{{v2}} days' wait). Each agent answers ≈40 a day.",
               { v0: pc(why.support), name: x.name, v2: W.toFixed(1) },
@@ -1865,7 +1884,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           });
         else if (top[0] === "rating")
           add({
-            l: `Bugs first on ${x.name}`,
+            l: tr("Bugs first on {{v0}}", { v0: x.name }),
             why: tr("{{v0}}% of lost users leave over the rating ({{v1}}★): fix what annoys them before adding more.", {
               v0: pc(why.rating),
               v1: x.rating.toFixed(1),
@@ -1875,7 +1894,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           });
         else if (top[0] === "rivals")
           add({
-            l: `Ship features faster on ${x.name}`,
+            l: tr("Ship features faster on {{v0}}", { v0: x.name }),
             why: tr("{{v0}}% of lost users switch to rivals: priorities 70% features, built in the order users vote for.", {
               v0: pc(why.rivals),
             }),
@@ -1884,7 +1903,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           });
         else
           add({
-            l: `Lower ${x.name}'s ad rate to €${bestAdRate(x)}`,
+            l: tr("Lower {{v0}}'s ad rate to €{{v1}}", { v0: x.name, v1: bestAdRate(x) }),
             why: tr("{{v0}}% of lost users leave over the ads.", { v0: pc(why.ads) }),
             key: `price:${x.id}:${bestAdRate(x)}`,
             act: { t: "price", id: x.id, price: bestAdRate(x) } as never,
@@ -1893,7 +1912,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
     }
     if (!x.autoPick)
       add({
-        l: `Build what ${x.name}'s users vote for`,
+        l: tr("Build what {{v0}}'s users vote for", { v0: x.name }),
         why: tr("The most-voted features win and keep the most users."),
         key: `autopick:${x.id}`,
         act: { t: "autoPick", id: x.id, v: true } as never,
@@ -1904,7 +1923,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       op = opportunities(s).find((q) => !mine.has(q.cat));
     if (op)
       add({
-        l: `Start a ${CATS[op.cat].l.toLowerCase()}`,
+        l: tr("Start a {{v0}}", { v0: tr(CATS[op.cat].l).toLowerCase() }),
         why: tr("The best open market: ≈{{v0}}/month for a good product. Takes a quarter or two to pay, so start now.", {
           v0: fmt$(Math.round(op.rev)),
         }),
@@ -1914,7 +1933,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
     const deal = (s.world?.deals ?? []).filter((d) => d.price < s.cash * 0.6).sort((a, b) => b.rev - a.rev)[0];
     if (deal)
       add({
-        l: `Look at buying ${deal.name}`,
+        l: tr("Look at buying {{v0}}", { v0: deal.name }),
         why: tr("{{v0}} a year of revenue for {{v1}}: the fastest revenue there is (Ranking → Buy companies).", {
           v0: fmtRev(deal.rev),
           v1: fmt$(deal.price),
@@ -1931,29 +1950,34 @@ export function planFor(s: GameState, o: Okr): Step[] {
     case "rating":
       if (p && p.bugs > 8)
         add({
-          l: `Bugs first on ${p.name}`,
+          l: tr("Bugs first on {{v0}}", { v0: p.name }),
           why: tr("Priorities 60% bugs, 30% features, 10% tech debt for the quarter."),
           key: `prio:${p.id}:0.6`,
           act: { t: "priorities", id: p.id, bugs: 0.6, features: 0.3, debt: 0.1 } as never,
         });
       if (!has("qa") && (p?.bugs ?? 0) > 15)
-        add({ l: "Hire a QA engineer", why: tr("Testers catch bugs before users do; nobody tests now."), key: "job:qa", act: job("qa") });
+        add({
+          l: tr("Hire a QA engineer"),
+          why: tr("Testers catch bugs before users do; nobody tests now."),
+          key: "job:qa",
+          act: job("qa"),
+        });
       if (o.kind === "rating" && p && !p.autoPick)
         add({
-          l: `Build what users vote for on ${p.name}`,
+          l: tr("Build what users vote for on {{v0}}", { v0: p.name }),
           why: tr("Let the team pick the most-voted features automatically."),
           key: `autopick:${p.id}`,
           act: { t: "autoPick", id: p.id, v: true } as never,
         });
       if (o.kind === "rating" && !has("design"))
         add({
-          l: "Hire a product designer",
+          l: tr("Hire a product designer"),
           why: tr("Ratings follow how the product feels to use."),
           key: "job:design",
           act: job("designer"),
         });
       add({
-        l: "Check who works on it",
+        l: tr("Check who works on it"),
         why: tr("More engineers on the product, fewer elsewhere (Team → Teams → work split)."),
         key: "nav:team",
         go: ["team", { team: "teams" }],
@@ -1964,14 +1988,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
         need = Math.max(1, live.length - ops);
       if (!s.teams.some((t) => t.duties?.includes("ops")))
         add({
-          l: "Make one team responsible for Ops",
+          l: tr("Make one team responsible for Ops"),
           why: tr("A Platform team with the Ops duty covers every product with one on-call rota."),
           key: "platform",
           go: ["team", { team: "teams" }],
         });
       for (let i = 0; i < Math.min(2, need); i++)
         add({
-          l: `Hire an ops engineer${need > 1 ? ` (${i + 1} of ${need})` : ""}`,
+          l: tr("Hire an ops engineer{{v0}}", { v0: need > 1 ? tr(" ({{v0}} of {{v1}})", { v0: i + 1, v1: need }) : "" }),
           why: tr("About one ops engineer per live product; you have {{ops}} for {{length}}.", { ops, length: live.length }),
           key: `job:ops:${i}`,
           act: job("ops"),
@@ -1983,20 +2007,20 @@ export function planFor(s: GameState, o: Okr): Step[] {
       if (p) grow(p, "users");
       if (!has("marketing"))
         add({
-          l: "Hire a marketer",
+          l: tr("Hire a marketer"),
           why: tr("Nobody markets it: users only come by word of mouth."),
           key: "job:marketing",
           act: job("marketer"),
         });
       if (p && p.bugs > 20)
         add({
-          l: `Bugs first on ${p.name}`,
+          l: tr("Bugs first on {{v0}}", { v0: p.name }),
           why: tr("Bugs make new users leave in the first weeks."),
           key: `prio:${p.id}:0.5`,
           act: { t: "priorities", id: p.id, bugs: 0.5, features: 0.4, debt: 0.1 } as never,
         });
       add({
-        l: "Read the market advice",
+        l: tr("Read the market advice"),
         why: tr("Rivals, pricing and the marketer's outlook (Products → Market & rivals)."),
         key: "nav:market",
         go: ["products", { prodtab: "market" }],
@@ -2016,14 +2040,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
       if (o.kind === "rev") bigMoves();
       if (o.kind !== "mrr" && !s.autoClients?.on && (s.people.some((x) => x.role === "sales") || has("sales")))
         add({
-          l: "Turn on the client-work autopilot",
+          l: tr("Turn on the client-work autopilot"),
           why: tr("Sales takes the jobs that fit your teams, without you picking each one."),
           key: "autoclients",
           act: { t: "autoClients", v: { on: true, neg: { price: true, time: true, pay: true } } } as never,
         });
       if (o.kind !== "mrr" && !has("sales"))
         add({
-          l: "Hire a salesperson",
+          l: tr("Hire a salesperson"),
           why: tr("Client work and business customers need someone selling."),
           key: "job:sales",
           act: job("sales"),
@@ -2032,7 +2056,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         const worst = [...live].sort((a, b) => b.bugs - a.bugs)[0];
         if (worst && worst.bugs > 20)
           add({
-            l: `Bugs first on ${worst.name}`,
+            l: tr("Bugs first on {{v0}}", { v0: worst.name }),
             why: tr("Fewer cancellations keep recurring revenue."),
             key: `prio:${worst.id}:0.5`,
             act: { t: "priorities", id: worst.id, bugs: 0.5, features: 0.4, debt: 0.1 } as never,
@@ -2041,14 +2065,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
       if (o.kind === "profit" || o.kind === "runway") for (const c of costCuts(s).slice(0, 4)) add(c);
       if (o.kind === "profit" || o.kind === "runway")
         add({
-          l: "Review the budget line by line",
+          l: tr("Review the budget line by line"),
           why: tr("Finance → Budget shows where the money goes; empty offices and idle teams first."),
           key: "nav:budget",
           go: ["finance", { fin: "budget" }],
         });
       if (o.kind === "runway")
         add({
-          l: "Line up money: a loan or a funding round",
+          l: tr("Line up money: a loan or a funding round"),
           why: tr("If cutting isn't enough, raise before you need it (Finance)."),
           key: "nav:funding",
           go: ["finance", {}],
@@ -2056,7 +2080,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       break;
     case "rpe":
       add({
-        l: "Hire only what the plan asks for: close the other posts",
+        l: tr("Hire only what the plan asks for: close the other posts"),
         why: tr("Every hire that doesn't bring work or revenue lowers revenue per employee."),
         key: "nav:closestale",
         act: { t: "closeStaleJobs" } as never,
@@ -2065,7 +2089,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         const op = opportunities(s).find((q) => !s.products.some((p) => p.cat === q.cat));
         if (op)
           add({
-            l: `Start a product in ${CATS[op.cat].l.toLowerCase()}`,
+            l: tr("Start a product in {{v0}}", { v0: tr(CATS[op.cat].l).toLowerCase() }),
             why: tr("The best opening in market research (≈{{v0}}/month for a good product). Teams with spare hands can build it.", {
               v0: fmt$(Math.round(op.rev)),
             }),
@@ -2075,7 +2099,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       }
       for (const p of s.products.filter((q) => q.stage === "live" && CATS[q.cat].b2b && q.frozen == null).slice(0, 2))
         add({
-          l: `Sales priority High on ${p.name}`,
+          l: tr("Sales priority High on {{v0}}", { v0: p.name }),
           why: tr("Business customers buy through salespeople: the cheapest revenue per head."),
           key: `nav:focus:${p.id}`,
           act: { t: "prodFocus", id: p.id, duty: "sales", v: 2 } as never,
@@ -2084,20 +2108,20 @@ export function planFor(s: GameState, o: Okr): Step[] {
     case "clientRev":
       if (!s.autoClients?.on)
         add({
-          l: "Turn on the client-work autopilot",
+          l: tr("Turn on the client-work autopilot"),
           why: tr("Sales takes fitting jobs automatically and negotiates price, time and pay."),
           key: "autoclients",
           act: { t: "autoClients", v: { on: true, neg: { price: true, time: true, pay: true } } } as never,
         });
       if (!has("sales"))
         add({
-          l: "Hire a salesperson",
+          l: tr("Hire a salesperson"),
           why: tr("Bigger clients and better deals need someone selling."),
           key: "job:sales",
           act: job("sales"),
         });
       add({
-        l: "Check the offers",
+        l: tr("Check the offers"),
         why: tr("Client work: take the big ones your teams can deliver on time."),
         key: "nav:work",
         go: ["work", {}],
@@ -2132,7 +2156,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         if (left <= 0) break;
         const k = Math.min(x.n, left);
         cnt.set(r, k);
-        why.set(r, "Your team leads ask for this role.");
+        why.set(r, tr("Your team leads ask for this role."));
         left -= k;
       }
       // Past 50 people the headcount target is built from measured needs, so a stale target must not fill the gap
@@ -2158,13 +2182,13 @@ export function planFor(s: GameState, o: Okr): Step[] {
         ent.forEach(([r], i) => {
           if (fl[i] > 0) {
             cnt.set(r, (cnt.get(r) ?? 0) + fl[i]);
-            if (!why.has(r)) why.set(r, "Keeps the company's current mix of roles.");
+            if (!why.has(r)) why.set(r, tr("Keeps the company's current mix of roles."));
           }
         });
       }
       for (const [r, n] of [...cnt.entries()].sort((a, b) => b[1] - a[1]))
         add({
-          l: `Hire ${n} ${roleOf(r as never).l.toLowerCase()}${n === 1 ? "" : "s"}`,
+          l: tr("Hire {{v0}} {{v1}}{{v2}}", { v0: n, v1: roleOf(r as never).l.toLowerCase(), v2: n === 1 ? "" : "s" }),
           why: tr("{{v0}} {{gap}} people needed in all.", { v0: why.get(r), gap }),
           key: `jobs:${r}:${n}`,
           act: job(r),
@@ -2178,7 +2202,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
         .slice(0, 3);
       for (const x of under)
         add({
-          l: `Raise ${x.name.split(" ")[0]} 10%`,
+          l: tr("Raise {{v0}} 10%", { v0: x.name.split(" ")[0] }),
           why: tr("Paid {{v0}}% under market: the likeliest to be unhappy and leave.", {
             v0: Math.round((1 - x.salary / localMarket(s, x)) * 100),
           }),
@@ -2186,7 +2210,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
           act: { t: "raise", id: x.id, pct: 10 } as never,
         });
       add({
-        l: "Look at perks and workload",
+        l: tr("Look at perks and workload"),
         why: tr("Company → Perks; Team → Schedule for overtime."),
         key: "nav:perks",
         go: ["company", { company: "perks" }],
@@ -2195,18 +2219,23 @@ export function planFor(s: GameState, o: Okr): Step[] {
     }
     case "enter":
       add({
-        l: `Design a ${CATS[o.cat as CategoryId]?.l.toLowerCase() ?? "new product"}`,
+        l: tr("Design a {{v0}}", { v0: CATS[o.cat as CategoryId] ? tr(CATS[o.cat as CategoryId].l).toLowerCase() : tr("new product") }),
         why: tr("Products → New product: the designer shows the market research and stack advice."),
         key: `nav:enter:${o.cat}`,
         go: ["products", {}],
       });
       if (!has("design"))
-        add({ l: "Hire a product designer", why: tr("A new product needs design from day one."), key: "job:design", act: job("designer") });
+        add({
+          l: tr("Hire a product designer"),
+          why: tr("A new product needs design from day one."),
+          key: "job:design",
+          act: job("designer"),
+        });
       break;
     case "raise": {
       // [M120] the founder pitches; the CFO/CEO prepares
       add({
-        l: "Pitch the investors (Finance → Investors)",
+        l: tr("Pitch the investors (Finance → Investors)"),
         why: tr("Raising money is the founders' call: you pitch, they negotiate."),
         key: `raise:${o.cat}`,
         go: ["finance", { finance: "eq" }],
@@ -2324,7 +2353,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
       for (const x of under) {
         const pct = Math.max(5, Math.min(30, Math.ceil((0.95 / Math.max(0.1, x.salary / localMarket(s, x)) - 1) * 100)));
         add({
-          l: `Raise ${x.name.split(" ")[0]} ${pct}%`,
+          l: tr("Raise {{v0}} {{v1}}%", { v0: x.name.split(" ")[0], v1: pct }),
           why: tr("Paid {{v0}}% under market: the likeliest to be unhappy and leave.", {
             v0: Math.round((1 - x.salary / localMarket(s, x)) * 100),
           }),
@@ -2350,14 +2379,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
         });
       if (p?.stage === "beta" && p.bugs > 8)
         add({
-          l: `Bugs first on ${p.name}`,
+          l: tr("Bugs first on {{v0}}", { v0: p.name }),
           why: tr("Bugs hold the projected press score down before launch."),
           key: `prio:${p.id}:0.6`,
           act: { t: "priorities", id: p.id, bugs: 0.6, features: 0.3, debt: 0.1 } as never,
         });
       if (p && !p.autoPick)
         add({
-          l: `Build what ${p.name}'s users vote for`,
+          l: tr("Build what {{v0}}'s users vote for", { v0: p.name }),
           why: tr("The most-voted features make a stronger launch."),
           key: `autopick:${p.id}`,
           act: { t: "autoPick", id: p.id, v: true } as never,
@@ -2374,14 +2403,14 @@ export function planFor(s: GameState, o: Okr): Step[] {
     case "features":
       if (p) {
         add({
-          l: `Set ${p.name} to features first`,
+          l: tr("Set {{v0}} to features first", { v0: p.name }),
           why: tr("Priorities 70% features, 20% bugs, 10% tech debt for the quarter."),
           key: `feat:${p.id}`,
           act: { t: "priorities", id: p.id, features: 0.7, bugs: 0.2, debt: 0.1 } as never,
         });
         if (!p.autoPick)
           add({
-            l: `Build what ${p.name}'s users vote for`,
+            l: tr("Build what {{v0}}'s users vote for", { v0: p.name }),
             why: tr("Tested hits first, then the most-voted requests."),
             key: `autopick:${p.id}`,
             act: { t: "autoPick", id: p.id, v: true } as never,
@@ -2399,25 +2428,30 @@ export function planFor(s: GameState, o: Okr): Step[] {
         deal = s.world?.deals?.find((x) => x.id === d);
       if (deal) {
         add({
-          l: `Due diligence on ${deal.name}`,
+          l: tr("Due diligence on {{v0}}", { v0: deal.name }),
           why: tr("Learn the real margin before paying."),
           key: `dd:${deal.id}`,
           act: { t: "dueDiligence", id: deal.id } as never,
         });
         add({
-          l: `Buy ${deal.name} for ${fmt$(deal.price)}`,
+          l: tr("Buy {{v0}} for {{v1}}", { v0: deal.name, v1: fmt$(deal.price) }),
           why: tr("If the margin checks out."),
           key: `buy:${deal.name}`,
           act: { t: "buyCompany", id: deal.id } as never,
         });
       }
-      add({ l: "Compare the companies for sale", why: tr("Ranking → Buy companies."), key: "nav:deals", go: ["world", { world: "buy" }] });
+      add({
+        l: tr("Compare the companies for sale"),
+        why: tr("Ranking → Buy companies."),
+        key: "nav:deals",
+        go: ["world", { world: "buy" }],
+      });
       break;
     }
   }
   if (!out.length)
     add({
-      l: "Check prices, rivals and the marketer's outlook",
+      l: tr("Check prices, rivals and the marketer's outlook"),
       why: tr("Nothing obvious to fix: look for the next lever (Products → Market & rivals)."),
       key: "nav:market",
       go: ["products", { prodtab: "market" }],
@@ -2553,7 +2587,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
         cost = officeMonthly(s, o);
       if (o.id !== s.hq && !o.own && used / Math.max(1, o.desks) < 0.4 && cost > 0)
         out.push({
-          l: `Leave ${officeName(o)}`,
+          l: tr("Leave {{v0}}", { v0: officeName(o) }),
           why: tr("{{used}} of {{desks}} desks used; {{v2}}.", {
             used,
             desks: o.desks,
@@ -2567,7 +2601,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
         });
       else if (o.own && used / Math.max(1, o.desks) < 0.25)
         out.push({
-          l: `List ${officeName(o)} for rent`,
+          l: tr("List {{v0}} for rent", { v0: officeName(o) }),
           why: tr(
             "{{used}} of {{desks}} desks used: a tenant pays you rent instead. Listed at the market rent; offers come over the next weeks (Company → Offices), and you accept the one you like.{{v2}}",
             {
@@ -2591,7 +2625,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
     const k = PERKS.find((x) => x.id === id);
     if (k && k.monthly > 0)
       out.push({
-        l: `Drop the perk: ${k.name}`,
+        l: tr("Drop the perk: {{v0}}", { v0: k.name }),
         why: tr("Saves its monthly cost; morale dips a little."),
         key: `perk:${id}`,
         act: { t: "dropPerk", id } as never,
@@ -2601,7 +2635,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
   for (const p of s.products)
     if (p.stage !== "dev" && p.mrr < hostingOf(p, s) * 0.8 && p.users < 2000)
       out.push({
-        l: `Shut down ${p.name}`,
+        l: tr("Shut down {{v0}}", { v0: p.name }),
         why: tr("It earns {{v0}} a month and its servers cost {{v1}}.", { v0: fmt$(Math.round(p.mrr)), v1: fmt$(hostingOf(p, s)) }),
         key: `nav:shut:${p.id}`,
         go: ["products", {}],
@@ -2610,7 +2644,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
   for (const p of s.products)
     if (p.frozen == null && p.stage !== "dev" && p.mrr < 200 && s.products.length > 1)
       out.push({
-        l: `Freeze development on ${p.name}`,
+        l: tr("Freeze development on {{v0}}", { v0: p.name }),
         why: tr("Its builders move to work that pays; it stays live."),
         key: `freeze:${p.id}`,
         act: { t: "freeze", id: p.id, on: true } as never,
@@ -2619,7 +2653,7 @@ export function costCuts(s: GameState): Omit<Step, "id">[] {
   for (const x of s.subs ?? [])
     if (x.kind !== "outsourcing" && x.margin < 0)
       out.push({
-        l: `Sell ${x.name}`,
+        l: tr("Sell {{v0}}", { v0: x.name }),
         why: tr("It loses ≈{{v0}} a month.", { v0: fmt$(Math.round((-x.margin * x.rev) / 12)) }),
         key: `sub:${x.id}`,
         act: { t: "sellSub", id: x.id } as never,
@@ -2658,45 +2692,55 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
         go: "products",
         tabs: { prodtab: o.kind === "rating" ? "rating" : "now" },
         prod: o.pid,
-        l: o.kind === "users" ? "Products · users" : o.kind === "rating" ? "Products · rating" : "Products · bugs and priorities",
+        l:
+          o.kind === "users"
+            ? tr("Products · users")
+            : o.kind === "rating"
+              ? tr("Products · rating")
+              : tr("Products · bugs and priorities"),
       };
     case "cover":
-      return { go: "products", tabs: { prodtab: "reliability" }, prod: o.pid, l: "Products · reliability" };
+      return { go: "products", tabs: { prodtab: "reliability" }, prod: o.pid, l: tr("Products · reliability") };
     case "mrr":
     case "rev":
     case "profit":
     case "runway":
-      return { go: "finance", tabs: { finance: "bal" }, l: "Finance · Balance & history (goal numbers)" };
+      return { go: "finance", tabs: { finance: "bal" }, l: tr("Finance · Balance & history (goal numbers)") };
     case "clientRev":
     case "gigs":
-      return { go: "work", tabs: {}, l: "Client work" };
+      return { go: "work", tabs: {}, l: tr("Client work") };
     case "rpe":
-      return { go: "ranking", tabs: {}, l: "Ranking (revenue ÷ employees)" };
+      return { go: "ranking", tabs: {}, l: tr("Ranking (revenue ÷ employees)") };
     case "desks":
-      return { go: "company", tabs: { company: "offices" }, l: "Company · Offices" };
+      return { go: "company", tabs: { company: "offices" }, l: tr("Company · Offices") };
     case "heads":
     case "morale":
     case "pay":
       return {
         go: "team",
         tabs: { team: "people" },
-        l: o.kind === "heads" ? "Team · people" : o.kind === "pay" ? "Team · people (salary vs market)" : "Team · people (morale column)",
+        l:
+          o.kind === "heads"
+            ? tr("Team · people")
+            : o.kind === "pay"
+              ? tr("Team · people (salary vs market)")
+              : tr("Team · people (morale column)"),
       };
     case "enter":
-      return { go: "products", tabs: {}, l: "Products" };
+      return { go: "products", tabs: {}, l: tr("Products") };
     case "launch":
     case "features":
-      return { go: "products", tabs: {}, prod: o.pid, l: o.kind === "features" ? "Products · backlog" : "Products" };
+      return { go: "products", tabs: {}, prod: o.pid, l: o.kind === "features" ? tr("Products · backlog") : tr("Products") };
     case "raise":
-      return { go: "finance", tabs: { finance: "eq" }, l: "Finance · Investors" };
+      return { go: "finance", tabs: { finance: "eq" }, l: tr("Finance · Investors") };
     case "acquire":
-      return { go: "company", tabs: { company: "subs" }, l: "Company · subsidiaries" };
+      return { go: "company", tabs: { company: "subs" }, l: tr("Company · subsidiaries") };
     case "pms":
-      return { go: "team", tabs: { team: "people" }, l: "Team · people" };
+      return { go: "team", tabs: { team: "people" }, l: tr("Team · people") };
     case "tested":
-      return { go: "products", tabs: { prodtab: "backlog" }, l: "Products · backlog" };
+      return { go: "products", tabs: { prodtab: "backlog" }, l: tr("Products · backlog") };
     case "security":
-      return { go: "products", tabs: { prodtab: "security" }, l: "Products · security" };
+      return { go: "products", tabs: { prodtab: "security" }, l: tr("Products · security") };
     case "legalCov":
     case "contractors":
     case "contracts":
@@ -2705,10 +2749,10 @@ export function okrWhere(o: Okr): { go: string; tabs: Record<string, string>; pr
         tabs: { company: "legal" },
         l:
           o.kind === "legalCov"
-            ? "Company · Legal (coverage)"
+            ? tr("Company · Legal (coverage)")
             : o.kind === "contractors"
-              ? "Company · Legal (contractors at risk)"
-              : "Company · Legal (contracts)",
+              ? tr("Company · Legal (contractors at risk)")
+              : tr("Company · Legal (contracts)"),
       };
   }
 }

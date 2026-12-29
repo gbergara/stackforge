@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { act, newGame, tick, type GameState } from "../engine";
 import { setLang } from "./core";
 import { mailCat } from "../engine/core";
+import { planFor, proposals } from "../engine/exec";
 
 function play(lang: string) {
   setLang(lang);
@@ -36,5 +37,21 @@ describe("[M139] the same game in every language", () => {
     expect(es.feed.map((f) => (f.from ? "m" : ""))).toEqual(en.feed.map((f) => (f.from ? "m" : "")));
     const changed = es.feed.filter((f, i) => f.title !== en.feed[i].title).length;
     expect(changed).toBeGreaterThan(0);
+  });
+
+  it("the quarterly goals, their steps and reasons are written in the language you play in", () => {
+    const s = play("en");
+    const texts = (lang: string) => {
+      setLang(lang);
+      const out = proposals(s).flatMap((o) => [o.title, o.why, ...planFor(s, o).flatMap((x) => [x.l, x.why])]);
+      setLang("en");
+      return out.filter((x) => /[a-z]{3}/i.test(x));
+    };
+    const en = texts("en"),
+      es = texts("es");
+    expect(en.length).toBeGreaterThan(4);
+    expect(es.length).toBe(en.length);
+    expect(es.filter((x, i) => x === en[i])).toEqual([]);
+    expect(es.filter((x) => /\b(the|your|and|with|hire|for)\b/i.test(x))).toEqual([]);
   });
 });

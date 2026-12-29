@@ -254,7 +254,7 @@ function OkrCard({ s, o, live, sel, toggle }: { s: GameState; o: Okr; live?: boo
                             color: ex ? "var(--good)" : "var(--warn)",
                           }}
                         >
-                          {ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s)}` : "you"}
+                          {ex ? `${ex.name.split(" ")[0]} · ${seatOf(ex, s)}` : tr("You")}
                         </span>
                       );
                     })()}

@@ -754,7 +754,7 @@ export function Company({ s, go }: Props) {
                 ["employment", tr("Employment")],
                 ["paper", tr("Paperwork")],
                 ["subs", tr("Subsidiaries")],
-                ["ma", tr("Mergers & acquisitions")],
+                ["ma", tr("Acquisitions")],
                 ["record", tr("Company record")],
               ]
         }
