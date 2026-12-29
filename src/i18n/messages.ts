@@ -12,6 +12,11 @@ export function feedMsg(key: string, params?: FeedMessage["params"]): FeedMessag
   return params ? { key, params } : { key };
 }
 
+/** Several messages as one: a list, a paragraph of sentences, or paragraphs. */
+export const listMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}}, {{b}}", { a, b }));
+export const sentencesMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}} {{b}}", { a, b }));
+export const paragraphsMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}}\n\n{{b}}", { a, b }));
+
 export function renderMessage(message: FeedText, english = false): string {
   if (typeof message === "string") return message;
   if (!message.params) return english ? message.key : tr(message.key);

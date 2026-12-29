@@ -602,7 +602,7 @@ function AllocEditor({ s, t }: { s: GameState; t: TeamT }) {
           <div key={i} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) auto 44px 30px" }}>
             <span className="small" style={{ minWidth: 0 }}>
               {fzName(s, a.target)}
-              <div className="dim tiny ell">{a.why ?? ""}</div>
+              <div className="dim tiny ell">{tx(a.why) ?? ""}</div>
             </span>
             <div className="seg" role="group" aria-label={tr("Priority of {{v0}}", { v0: fzName(s, a.target) })}>
               {(

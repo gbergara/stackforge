@@ -505,7 +505,7 @@ export function workloadShares(s: GameState, t: Team) {
     const pr = a.prio ?? 1,
       tg = a.target;
     if (t.mobileOnly && !mobileTarget(s, tg)) {
-      out.set(a, { need: 0, why: tr("No open mobile tasks"), reserve: false });
+      out.set(a, { need: 0, why: kept("No open mobile tasks"), reserve: false });
       continue;
     }
     if (tg.kind === "contract") {
@@ -523,7 +523,7 @@ export function workloadShares(s: GameState, t: Team) {
         need = Math.min(1, (1.25 * left) / days / Math.max(0.05, pace)) * (pr >= 2 ? 1.25 : pr <= 0.5 ? 0.8 : 1);
       out.set(a, {
         need: left > 0 ? Math.max(0.05, need) : 0,
-        why: left > 0 ? tr("{{v0}}% keeps the deadline", { v0: Math.round(Math.min(1, need) * 100) }) : "done",
+        why: left > 0 ? `${Math.round(Math.min(1, need) * 100)}% keeps the deadline` : kept("done"),
         reserve: true,
       });
     } else if (tg.kind === "product") {
@@ -552,19 +552,23 @@ export function workloadShares(s: GameState, t: Team) {
           (does("growth") ? grow * fg : 0) +
           (live ? 0.05 : 0);
       const parts = [
-        does("build") && feat > 0 && "features",
-        does("build") && mig > 0 && "the move",
-        does("build") && p.bugs >= 0.5 && "bugs",
-        does("build") && p.debt > 0.5 && "debt",
-        does("support") && sup > 0.05 && "support",
-        t.duties?.length && does("ops") && ops > 0 && "servers",
-        t.duties?.length && does("growth") && grow > 0 && "users and sales",
+        does("build") && feat > 0 && kept("features"),
+        does("build") && mig > 0 && kept("the move"),
+        does("build") && p.bugs >= 0.5 && kept("bugs"),
+        does("build") && p.debt > 0.5 && kept("debt"),
+        does("support") && sup > 0.05 && kept("support"),
+        t.duties?.length && does("ops") && ops > 0 && kept("servers"),
+        t.duties?.length && does("growth") && grow > 0 && kept("users and sales"),
       ].filter(Boolean);
-      out.set(a, { need: w * pr, why: parts.length ? parts.join(", ") : live ? tr("running it") : tr("nothing to do"), reserve: false });
+      out.set(a, {
+        need: w * pr,
+        why: parts.length ? parts.join(" · ") : live ? kept("running it") : kept("nothing to do"),
+        reserve: false,
+      });
     } else
       out.set(a, {
         need: (t.focus === "clients" && tg.kind === "bizdev" ? 3 : 0.3) * pr,
-        why: tg.kind === "bizdev" ? tr("finding clients") : "",
+        why: tg.kind === "bizdev" ? kept("finding clients") : "",
         reserve: false,
       });
   }
@@ -600,10 +604,7 @@ export function workloadShares(s: GameState, t: Team) {
   // [#176] the explanation follows the share it really gets
   for (const [a, x] of out)
     if (x.reserve && x.need > 0 && a.share < Math.min(1, x.need) - 0.005)
-      a.why = tr("needs {{need}}% to keep the deadline, gets {{got}}%: it will be late", {
-        need: Math.round(Math.min(1, x.need) * 100),
-        got: Math.round(a.share * 100),
-      });
+      a.why = `needs ${Math.round(Math.min(1, x.need) * 100)}% to keep the deadline, gets ${Math.round(a.share * 100)}%: it will be late`;
 }
 /** [M96] Who re-tunes a team's split of work, and every how many days. You do it daily in your own team; a lead does it
  * more often the better they lead (every 14·(1 − leadership/100) days, at least daily); a team with no lead adjusts at its

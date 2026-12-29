@@ -4,6 +4,8 @@
 import { keepPatterns } from "./core";
 
 export const KEPT = [
+  "{{v0}}% keeps the deadline",
+  "needs {{need}}% to keep the deadline, gets {{got}}%: it will be late",
   "{{n}}: account fee",
   "bought by {{n}}",
   "Severance at {{n}}",

@@ -1,4 +1,4 @@
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, listMsg, paragraphsMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M103] Research: your engineers study a technology before you bet a product on it.
 //  - which: any stack option from 2000 on, once it exists (historical years in data/tech.ts);
@@ -47,33 +47,38 @@ const GROUP_WHAT: Record<StackGroup, string> = {
   host: "where your servers run: uptime, outages and the hosting bill",
 };
 /** What a technology is for, in plain words: its layer, what it's good and bad at, and which products need it. */
-export function purposeOf(t: Tech): string {
+export function purposeMsg(t: Tech): FeedMessage {
   const o = t.o,
     good = [
-      o.sp >= 8 && tr("fast to build with"),
-      o.pf >= 8 && tr("high performance"),
-      o.rl >= 8 && tr("very reliable"),
-      o.pool >= 8 && tr("easy to hire for"),
-      o.cost <= 1 && tr("cheap to run"),
-    ].filter(Boolean),
+      o.sp >= 8 && feedMsg("fast to build with"),
+      o.pf >= 8 && feedMsg("high performance"),
+      o.rl >= 8 && feedMsg("very reliable"),
+      o.pool >= 8 && feedMsg("easy to hire for"),
+      o.cost <= 1 && feedMsg("cheap to run"),
+    ].filter((x) => x !== false),
     bad = [
-      o.sp <= 4 && tr("slow to build with"),
-      o.rl <= 4 && tr("fragile"),
-      o.pool <= 3 && tr("hard to hire for"),
-      o.cost >= 5 && tr("expensive to run"),
-    ].filter(Boolean);
+      o.sp <= 4 && feedMsg("slow to build with"),
+      o.rl <= 4 && feedMsg("fragile"),
+      o.pool <= 3 && feedMsg("hard to hire for"),
+      o.cost >= 5 && feedMsg("expensive to run"),
+    ].filter((x) => x !== false);
   const needs = (Object.entries(CATS) as [string, (typeof CATS)[keyof typeof CATS]][])
     .filter(([, c]) => c.need?.group === t.g && c.need.any.includes(o.v))
-    .map(([, c]) => tr(c.l).toLowerCase());
-  return [
-    tr("{{group}}: {{description}}. {{note}}", { group: tr(GROUP_L[t.g]), description: tr(GROUP_WHAT[t.g]), note: tr(o.note) }),
-    good.length && tr("Good: {{traits}}.", { traits: good.join(", ") }),
-    bad.length && tr("Watch out: {{traits}}.", { traits: bad.join(", ") }),
-    needs.length && tr("Lets you build {{products}}.", { products: needs.join(", ") }),
-  ]
-    .filter(Boolean)
-    .join(" ");
+    .map(([, c]) => feedMsg(c.l));
+  return sentencesMsg(
+    [
+      feedMsg("{{group}}: {{description}}. {{note}}", {
+        group: feedMsg(GROUP_L[t.g]),
+        description: feedMsg(GROUP_WHAT[t.g]),
+        note: feedMsg(o.note),
+      }),
+      good.length > 0 && feedMsg("Good: {{traits}}.", { traits: listMsg(good) }),
+      bad.length > 0 && feedMsg("Watch out: {{traits}}.", { traits: listMsg(bad) }),
+      needs.length > 0 && feedMsg("Products that need it: {{products}}.", { products: listMsg(needs) }),
+    ].filter((x) => x !== false),
+  );
 }
+export const purposeOf = (t: Tech) => renderMessage(purposeMsg(t));
 export const techOf = (id: string) => TECHS.find((t) => t.id === id);
 export const isDone = (s: GameState, id: string) => !!s.research?.done.includes(id);
 export const canResearch = (s: GameState, t: Tech) => t.o.yr <= Math.floor(yearFrac(s)) && !isDone(s, t.id);
@@ -167,27 +172,27 @@ export function researchDay(s: GameState, p: Person, frac = 1): number {
     const nx = rdNext(s);
     const fresh = yearFrac(s) - t.o.yr < 3;
     const users = s.products.filter((p) => p.stack[t.g] === t.o.v).map((p) => p.name);
-    const benefit = tr(
+    const benefit = feedMsg(
       "What you get: every feature built on {{tech}} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it.",
       { tech: t.o.l },
     );
     const impact = users.length
-      ? tr("It helps {{products}} right away.", { products: users.join(", ") })
-      : tr("None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it).");
+      ? feedMsg("It helps {{products}} right away.", { products: users.join(", ") })
+      : feedMsg("None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it).");
     const queue = nx
-      ? tr("Next up: {{tech}}.", { tech: nx.o.l })
+      ? feedMsg("Next up: {{tech}}.", { tech: nx.o.l })
       : R.auto === false
-        ? tr("Nothing queued: pick the next one on the Research screen, or turn on automatic picks.")
-        : tr("Nothing left to research for now.");
-    const details = [
-      benefit,
-      fresh && tr("You're ahead of most companies: it's barely out."),
-      impact,
-      tr("Pick the next technology on the Research screen."),
-    ]
-      .filter(Boolean)
-      .join(" ");
-    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), [purposeOf(t), details, queue].join("\n\n"));
+        ? feedMsg("Nothing queued: pick the next one on the Research screen, or turn on automatic picks.")
+        : feedMsg("Nothing left to research for now.");
+    const details = sentencesMsg(
+      [
+        benefit,
+        fresh && feedMsg("You're ahead of most companies: it's barely out."),
+        impact,
+        feedMsg("Pick the next technology on the Research screen."),
+      ].filter((x) => x !== false),
+    );
+    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), paragraphsMsg([purposeMsg(t), details, queue]));
   }
   return pts;
 }

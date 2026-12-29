@@ -79,3 +79,28 @@ it("replays dated headlines in the selected language after reload", async () => 
   expect(news.title).toBe("Nace el euro");
   expect(news.text).toContain("Los precios siguen en pesetas");
 });
+
+it("[#370] shows finished research and a team's split in the language chosen later", async () => {
+  const { researchDay, techOf } = await import("../engine/research");
+  const { workloadShares } = await import("../engine/work");
+  const { tx } = await import("../i18n/core");
+  const s = newGame(7);
+  s.start = "2012-01-08T12:00:00";
+  const me = s.people[0];
+  Object.assign(me, { hours: 8, sk: [80, 20, 20, 20] });
+  s.research = { prog: { "client:android": techOf("client:android")!.cost }, done: [], cur: "client:android", auto: false };
+  researchDay(s, me);
+  const team = { id: "t1", name: "Web", color: "#fff", members: [me.id], alloc: [{ target: { kind: "bizdev" as const }, share: 0 }] };
+  s.teams = [team];
+  workloadShares(s, team);
+  const why = (team.alloc[0] as { why?: string }).why;
+  expect(why).toBe("finding clients");
+  setLang("es");
+  const news = displayFeed(deserialize(serialize(s)).feed[0]);
+  expect(news.title).toContain("Android");
+  expect(news.text).toContain("Productos que la necesitan: Aplicación móvil");
+  expect(news.text).not.toMatch(/What you get|Nothing queued|Good:|None of your/);
+  expect(tx(why)).toBe("buscando clientes");
+  expect(tx("40% keeps the deadline")).toBe("el 40% mantiene el plazo");
+  expect(tx("features · the move · bugs")).toBe("funciones · la mudanza · errores");
+});
