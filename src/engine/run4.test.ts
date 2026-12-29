@@ -59,6 +59,7 @@ describe("Stability run 4 findings", () => {
   it("[#379] people who write in are moving to your city, not always to Barcelona", () => {
     const s = company("krk"),
       notes = new Set<string>();
+    s.company!.form = "llc"; // nobody writes in to a sole trader
     for (let d = 0; d < 3000; d++) {
       s.day++;
       inboundTick(s);
