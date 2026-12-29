@@ -841,7 +841,7 @@ export function AllHands({ s }: Props) {
           </div>
           <div className="stack" style={{ gap: 4 }}>
             <div className="eyebrow">{tr("Moved on ({{length}})", { length: r.leavers.length })}</div>
-            {(["resigned", "poached", tr("let go"), "probation"] as const).map((k) => {
+            {(["resigned", "poached", "let go", "probation"] as const).map((k) => {
               const n = r.leavers.filter((l) => l.kind === k).length;
               return n ? (
                 <div key={k} className="row between small">

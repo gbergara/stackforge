@@ -10579,5 +10579,6 @@
   "comfortable": "holgado",
   "Net burn and runway as investors define them (cash ÷ monthly net burn). The 6 and 12 months are set for play.": "Gasto neto y autonomía tal como los definen los inversores (caja ÷ gasto neto mensual). Los 6 y 12 meses están ajustados para el juego.",
   "That's what the company loses in a month today, besides the cuts listed here.": "Es lo que la empresa pierde hoy en un mes, aparte de los recortes de esta lista.",
-  "Team Lead post opened for {{name}}.": "Puesto de Team Lead abierto para {{name}}."
+  "Team Lead post opened for {{name}}.": "Puesto de Team Lead abierto para {{name}}.",
+  "Slows {{title}}: already {{d}} days late": "Frena {{title}}: ya lleva {{d}} días de retraso"
 }

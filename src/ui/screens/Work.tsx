@@ -603,7 +603,9 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
                     d: after - left,
                   })
                 : tr("Slows {{title}}: ≈{{now}}d → ≈{{after}}d, {{d}} days to spare", { title: c.title, now, after, d: left - after })
-              : tr("Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)", { title: c.title, left })}
+              : left < 0
+                ? tr("Slows {{title}}: already {{d}} days late", { title: c.title, d: -left })
+                : tr("Slows {{title}}: {{left}} days to its deadline (not enough progress yet to estimate)", { title: c.title, left })}
           </span>
         ))}
     </article>
