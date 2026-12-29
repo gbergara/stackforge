@@ -17,6 +17,7 @@ import { clevelsOutOfTeams } from "./exec";
 import { setHasCeo, setFounderSeat } from "./people";
 import { founderTitle, refreshPlans } from "./exec";
 import { rehomeJobs } from "./leadership";
+import { ensureMarket } from "./market";
 import { ensureProductOrg } from "./orgs";
 import { seedWorld } from "./ranking";
 import { dateOf, year } from "./core";
@@ -545,6 +546,7 @@ export function upgrade(raw: unknown): GameState {
         if (t > p.morale) p.morale = p.morale + 0.6 * (t - p.morale);
       }
   }
+  if (s.mkt) ensureMarket(s); // [#91] an older save lacks the newer indices
   return s;
 }
 export const serialize = (s: GameState) => JSON.stringify(s);

@@ -1,5 +1,5 @@
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 // [M114] Buying companies. A rolling market of companies for sale near your size (and, once you're big, ranked firms
 // open to offers). Price = revenue × the era's software EV/Sales × a growth factor × a control premium of ≈30%
 // (Mergerstat / Damodaran: median control premiums 25–35%). The seller knows the margin, you see a range until you pay
@@ -232,7 +232,7 @@ export function dealsMonth(s: GameState) {
       name: small.name,
       cc: small.cc,
       city: small.city,
-      what: tr("a large software firm (ranked)"),
+      what: kept("a large software firm (ranked)"),
       rev: small.rev,
       margin,
       lo: margin - 0.05,

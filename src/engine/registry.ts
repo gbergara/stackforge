@@ -80,7 +80,7 @@ const NACE: By<string> = [
   [2008, "NACE Rev.2 62.01 · Computer programming activities"],
 ];
 const pts = (n: number): Capital => ({ amt: n, cur: "ESP", eur: Math.round((n / 166.386) * 100) / 100 });
-const REG: Record<string, Reg> = {
+export const REG: Record<string, Reg> = {
   ES: {
     forms: {
       sole: "Empresario individual (autónomo)",
@@ -309,7 +309,7 @@ const REG: Record<string, Reg> = {
     ],
   },
 };
-const GENERIC: Reg = {
+export const GENERIC: Reg = {
   forms: { sole: "Sole trader", llc: "Limited company", corp: "Public limited company" },
   registry: "National companies register, {city}",
   soleRegistry: "Tax office",

@@ -2,7 +2,7 @@
 // gestoría, Germany's Steuerberater, France's expert-comptable… Firms are fictional, named with local surnames.
 // Fees follow typical small-business rates (≈€40–60 a month for a sole trader, €100–200 for a small company in the
 // 2010s, in 1998 euros × each country's pay level); error rates are assumptions per kind of firm.
-import { perLang, tr } from "../../i18n/core";
+import { kept, perLang, tr } from "../../i18n/core";
 export interface FirmKind {
   id: string;
   from: number;
@@ -64,11 +64,11 @@ const Q = (d: number, off = 1): MD[] => [
   [9 + off, d],
   [((12 + off - 1) % 12) + 1, d],
 ];
-export const FILING: Record<string, Filing> = perLang(() => ({
+export const FILING: Record<string, Filing> = {
   ES: {
     office: "Agencia Tributaria",
-    adviser: tr("gestoría"),
-    ret: tr("VAT (IVA) and income-tax returns"),
+    adviser: kept("gestoría"),
+    ret: kept("VAT (IVA) and income-tax returns"),
     per: [
       [4, 20],
       [7, 20],
@@ -81,8 +81,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   DE: {
     office: "Finanzamt",
-    adviser: tr("Steuerberater"),
-    ret: tr("VAT pre-return (Umsatzsteuer-Voranmeldung)"),
+    adviser: kept("Steuerberater"),
+    ret: kept("VAT pre-return (Umsatzsteuer-Voranmeldung)"),
     per: Q(10),
     ySole: [5, 31],
     yCo: [5, 31],
@@ -90,8 +90,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   FR: {
     office: "Service des impôts des entreprises",
-    adviser: tr("expert-comptable"),
-    ret: tr("VAT return (CA3)"),
+    adviser: kept("expert-comptable"),
+    ret: kept("VAT return (CA3)"),
     per: Q(24),
     ySole: [5, 31],
     yCo: [5, 3],
@@ -99,8 +99,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   IT: {
     office: "Agenzia delle Entrate",
-    adviser: tr("commercialista"),
-    ret: tr("quarterly VAT settlement"),
+    adviser: kept("commercialista"),
+    ret: kept("quarterly VAT settlement"),
     per: [
       [5, 16],
       [8, 20],
@@ -113,8 +113,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   PT: {
     office: "Autoridade Tributária",
-    adviser: tr("certified accountant"),
-    ret: tr("VAT return (IVA)"),
+    adviser: kept("certified accountant"),
+    ret: kept("VAT return (IVA)"),
     per: [
       [5, 20],
       [8, 20],
@@ -127,8 +127,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   GB: {
     office: "HM Revenue & Customs",
-    adviser: tr("accountant"),
-    ret: tr("VAT return"),
+    adviser: kept("accountant"),
+    ret: kept("VAT return"),
     per: [
       [5, 7],
       [8, 7],
@@ -139,11 +139,11 @@ export const FILING: Record<string, Filing> = perLang(() => ({
     yCo: [12, 31],
     hours: 114,
   },
-  IE: { office: "Revenue", adviser: tr("accountant"), ret: tr("VAT return"), per: Q(19), ySole: [10, 31], yCo: [9, 23], hours: 82 },
+  IE: { office: "Revenue", adviser: kept("accountant"), ret: kept("VAT return"), per: Q(19), ySole: [10, 31], yCo: [9, 23], hours: 82 },
   NL: {
     office: "Belastingdienst",
-    adviser: tr("bookkeeper"),
-    ret: tr("VAT return (btw-aangifte)"),
+    adviser: kept("bookkeeper"),
+    ret: kept("VAT return (btw-aangifte)"),
     per: [
       [4, 30],
       [7, 31],
@@ -156,8 +156,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   EE: {
     office: "Maksu- ja Tolliamet",
-    adviser: tr("accountant"),
-    ret: tr("monthly VAT return"),
+    adviser: kept("accountant"),
+    ret: kept("monthly VAT return"),
     per: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((m) => [m, 20] as MD),
     ySole: [4, 30],
     yCo: [6, 30],
@@ -165,8 +165,8 @@ export const FILING: Record<string, Filing> = perLang(() => ({
   },
   US: {
     office: "IRS",
-    adviser: tr("accountant (CPA)"),
-    ret: tr("estimated tax payment"),
+    adviser: kept("accountant (CPA)"),
+    ret: kept("estimated tax payment"),
     per: [
       [4, 15],
       [6, 15],
@@ -178,9 +178,9 @@ export const FILING: Record<string, Filing> = perLang(() => ({
     hours: 175,
   },
   "*": {
-    office: tr("the tax office"),
-    adviser: tr("accountant"),
-    ret: tr("VAT and income-tax returns"),
+    office: kept("the tax office"),
+    adviser: kept("accountant"),
+    ret: kept("VAT and income-tax returns"),
     per: [
       [4, 30],
       [7, 31],
@@ -191,5 +191,5 @@ export const FILING: Record<string, Filing> = perLang(() => ({
     yCo: [6, 30],
     hours: 234,
   },
-}));
+};
 export const filingOf = (cc: string) => FILING[cc] ?? FILING["*"];

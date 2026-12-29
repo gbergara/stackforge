@@ -105,7 +105,7 @@ function MortgageRow({ s, m }: { s: GameState; m: MyMortgage }) {
     <div className="stack" style={{ gap: 4 }}>
       <div className="row between small">
         <span className="stack" style={{ gap: 0 }}>
-          <b>{m.let ? tr("Buy-to-let mortgage · {{home}}", { home: tr(m.home) }) : tr("Mortgage · {{home}}", { home: tr(m.home) })}</b>
+          <b>{m.let ? tr("Buy-to-let mortgage · {{home}}", { home: tx(m.home) }) : tr("Mortgage · {{home}}", { home: tx(m.home) })}</b>
           <span className="tiny mute">
             {tr("{{pay}} a month at {{r}}% · {{left}} months left of {{all}}", {
               pay: fmt$(L.pay),

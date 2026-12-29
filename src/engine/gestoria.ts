@@ -5,7 +5,7 @@ import { feedMsg } from "../i18n/messages";
 // Mistakes cost a fixed fine. Sources in docs.ts ("gestoria").
 import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, year } from "./core";
-import { tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 import { spend, hqCountry } from "./ledger";
 import { financeRuns } from "./banks";
 import { payLevel } from "./wages";
@@ -14,7 +14,7 @@ import { NAMES } from "./data/people";
 import { fnv } from "./rng";
 import { firmLang } from "./data/localFirms";
 /** invented online-accountant brands, one per language (no real company: the game charges fees and makes mistakes in its name) */
-const ONLINE: Record<string, string> = {
+export const ONLINE: Record<string, string> = {
   es: "Cuentafácil",
   pt: "ContaFácil",
   fr: "ComptaClair",
@@ -80,7 +80,7 @@ function dueToday(s: GameState): ["p" | "y", string] | null {
     f = filingOf(cc(s));
   if (f.per.some(([pm, pd]) => pm === m && pd === day)) return ["p", f.ret];
   const [ym, yd] = isSole(s) ? f.ySole : f.yCo;
-  if (m === ym && day === yd) return ["y", isSole(s) ? tr("yearly income-tax return") : tr("corporate tax return and annual accounts")];
+  if (m === ym && day === yd) return ["y", isSole(s) ? kept("yearly income-tax return") : kept("corporate tax return and annual accounts")];
   return null;
 }
 export function pickGestor(s: GameState, id: string): string {
@@ -107,7 +107,7 @@ export function gestoriaTick(s: GameState) {
   if (financeRuns(s)) {
     const best = Math.max(50, ...s.people.filter((p) => !p.founder && p.role === "accountant").map((p) => p.sk[3]));
     err = 0.1 * (1 - best / 100);
-    by = tr("your Finance team");
+    by = kept("your Finance team");
   } else if (myGestor(s)) {
     const g = myGestor(s)!;
     spend(s, "Legal & admin|Accountant", gestFee(s, g, kind), `${g.n}: ${what}`);
@@ -117,7 +117,7 @@ export function gestoriaTick(s: GameState) {
     const days = diyDays(s, kind);
     s.paperUntil = Math.max(s.paperUntil ?? 0, s.day + 1) + days;
     err = diyErr(s);
-    by = tr("you");
+    by = kept("you");
     feed(
       s,
       "",

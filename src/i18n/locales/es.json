@@ -12037,5 +12037,16 @@
   "{{first}}: {{text}}": "{{first}}: {{text}}",
   "{{first}} hired {{name}}": "{{first}} ha contratado a {{name}}",
   "{{first}} hired {{n}} people": "{{first}} ha contratado a {{n}} personas",
-  "{{name}} (skill about {{v1}}, {{v2}}/month)": "{{name}} (nivel aproximado {{v1}}, {{v2}}/mes)"
+  "{{name}} (skill about {{v1}}, {{v2}}/month)": "{{name}} (nivel aproximado {{v1}}, {{v2}}/mes)",
+  "{{xhome}} in {{xarea}}": "{{xhome}} en {{xarea}}",
+  "{{xhome}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{xarea}}": "{{xhome}} · {{rooms}} habitaciones · {{baths}} baños · {{m2}} m² en {{xarea}}",
+  "{{xwhat}}: mistake": "{{xwhat}}: error",
+  "{{name}} works there now and needs a local employer. {{reg}}": "{{name}} trabaja allí ahora y necesita un empleador local. {{reg}}",
+  "{{name}} → {{to}}": "{{name}} → {{to}}",
+  "{{name}} → your {{cc}} entity": "{{name}} → tu empresa en {{cc}}",
+  "{{name}}: annual plan": "{{name}}: plan anual",
+  "a {{cc}} subsidiary for {{n}} people": "una filial en {{cc}} para {{n}} personas",
+  "{{list}}.": "{{list}}.",
+  "{{a}} · {{b}}": "{{a}} · {{b}}",
+  "• {{icon}} {{title}} — {{detail}}": "• {{icon}} {{title}} — {{detail}}"
 }

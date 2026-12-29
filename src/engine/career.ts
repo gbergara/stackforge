@@ -16,7 +16,7 @@ import { salaryStr, payday, personal } from "./life";
 import { techLevel } from "./work";
 import { clamp, logistic } from "./models";
 
-const MORE: [string, string][] = [
+export const MORE: [string, string][] = [
   ["consultancy", "Accenda Consulting"],
   ["software house", "Indra Soluciones"],
   ["e-commerce", "TiendaRed"],
@@ -300,7 +300,7 @@ function reviewTick(s: GameState) {
         feedMsg("{{client}} extends your internship", { client: e.client }),
         feedMsg("{{title}} needs {{skill}} {{need}}; you're at {{v3}}. Another six months.", {
           title: n.title,
-          skill: n.skill,
+          skill: feedMsg(n.skill),
           need: n.need,
           v3: Math.round(n.have),
         }),

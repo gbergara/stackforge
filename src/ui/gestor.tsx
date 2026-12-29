@@ -17,7 +17,7 @@ export function GestorPicker({ s }: { s: GameState }) {
     <div className="card stack" style={{ gap: 8 }}>
       <div className="cardh">
         <h3>{tr("Who files your tax returns")}</h3>
-        <span className="small mute">{fin ? tr("Your Finance team does it") : cur ? cur.n : tr("You do")}</span>
+        <span className="small mute">{fin ? tr("Your Finance team does it") : cur ? tx(cur.n) : tr("You do")}</span>
       </div>
       <p className="small mute">
         {tr(

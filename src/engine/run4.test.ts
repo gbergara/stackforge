@@ -7,6 +7,8 @@ import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
 import { setMentor } from "./people";
 import { execTaken, inboundTick } from "./hiring";
+import { CITIES } from "./data/offices";
+import { employmentMonth } from "./employment";
 
 const company = (city = "mad") => {
   const s = newGame(1, city);
@@ -67,6 +69,30 @@ describe("Stability run 4 findings", () => {
     }
     expect(notes).toContain("Moving to Kraków soon.");
     expect(notes).not.toContain("Moving to Barcelona soon.");
+  });
+  it("[#380] a subsidiary is never announced in a country where none can be opened", () => {
+    const s = company();
+    s.day = 365 * 27 + 200; // summer 2023: Russia is under sanctions
+    s.cash = 1e7;
+    s.people.push({
+      ...s.people[0],
+      id: "pR",
+      founder: false,
+      name: "Olga Petrova",
+      mode: "onsite",
+      office: "oR",
+      eng: "employee",
+    } as never);
+    s.offices.push({ id: "oR", name: "Moscow office", kind: "office", city: CITIES.find((c) => c.cc === "RU")!.id } as never);
+    s.entities = [{ cc: "ES", kind: "hq", opened: 1, ready: 1 }];
+    s.feed = [];
+    for (let m = 0; m < 3; m++) {
+      s.day += 30;
+      employmentMonth(s, () => {});
+    }
+    expect(s.feed.filter((f) => f.titleMsg?.key === "Registered a {{v0}} subsidiary")).toEqual([]);
+    expect(s.entities?.some((e) => e.cc === "RU")).toBe(false);
+    expect(s.people.find((p) => p.id === "pR")!.eng).not.toBe("employee"); // no longer on a contract you can't give
   });
   it("one CEO: nobody writes in for it, and a second one can't be posted or hired", () => {
     const s = company();

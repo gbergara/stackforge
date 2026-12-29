@@ -463,7 +463,7 @@ function Account({ s }: { s: GameState }) {
             return (
               <div key={p.id} className="row between small">
                 <span className="mute">
-                  {title(label(p))}
+                  {title(tx(label(p)))}
                   {p.tenant ? tr(" (let)") : isLet(p) ? tr(" (looking for a tenant)") : tr(" (empty)")}
                 </span>
                 <span className="num">{sg(m.net)}</span>
@@ -740,7 +740,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
             <Pill k={status[0]}>{status[1]}</Pill>
             {p.noRenew && t && <Pill k="warn">{tr("not renewing")}</Pill>}
           </div>
-          <b>{title(label(p))}</b>
+          <b>{title(tx(label(p)))}</b>
           <span className="small mute">
             {place(p.city)}
             {tr(" · bought {{v1}} {{v2}} for {{v3}}", { v1: shortDate(s, p.since), v2: year(s, p.since), v3: fmtK(p.paid) })}

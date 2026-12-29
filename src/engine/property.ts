@@ -171,18 +171,12 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
 }
 export const label = (p: Property) => {
   const base = HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat",
-    home = tr(base).toLowerCase();
-  if (!p.m2 || p.type === "room") return tr("{{home}} in {{area}}", { home, area: tr(p.area) });
+    home = base.toLowerCase();
+  if (!p.m2 || p.type === "room") return `${home} in ${p.area}`;
   const rb = roomsOf(p.type, p.m2),
     rooms = p.rooms ?? rb.rooms,
     baths = p.baths ?? rb.baths;
-  return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
-    home,
-    rooms,
-    baths,
-    m2: p.m2,
-    area: tr(p.area),
-  });
+  return `${home} · ${rooms} rooms · ${baths} baths · ${p.m2} m² in ${p.area}`;
 };
 /** What selling a property brings: price less ≈3% costs, less the mortgage and 19% tax on the gain. */
 export function letSale(p: Property) {

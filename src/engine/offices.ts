@@ -688,13 +688,13 @@ export function leaseOffice(s: GameState, id: string, desks?: number): string {
     moveInFirst(s, o);
   }
   syncLayout(s);
-  const ent = ensureEntity(s, cityById(o.city).cc); // [M123] an office abroad needs a local company to employ people there
+  const reg = ensureEntity(s, cityById(o.city).cc); // [M123] an office abroad needs a local company to employ people there
   return tr("{{name}} is yours from today: {{n}} desks, {{v2}} a month.{{v3}}{{ent}}", {
     name: o.name,
     n,
     v2: fmt$(monthly),
     v3: s.offices.length > 1 ? tr(" Assign people to it on the Company screen.") : "",
-    ent,
+    ent: reg ? ` ${renderMessage(reg)}` : "",
   });
 }
 /** Commercial mortgage: at least 40% down, 5–20 years; the bank wants the payment under 40% of monthly revenue. */
@@ -782,7 +782,8 @@ export function buyOffice(s: GameState, id: string, down = 0.4, years = 15): str
         })
       : feedMsg("{{v0}}, paid in cash.", { v0: fmt$(l.price) }),
   );
-  return tr("{{name}} is the company's.{{v1}}", { name: o.name, v1: ensureEntity(s, cityById(o.city).cc) });
+  const reg = ensureEntity(s, cityById(o.city).cc);
+  return tr("{{name}} is the company's.{{v1}}", { name: o.name, v1: reg ? ` ${renderMessage(reg)}` : "" });
 }
 /** Month end: office mortgages amortise; property values follow the market. */
 export function officeMonthEnd(s: GameState) {
