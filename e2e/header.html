@@ -15,6 +15,8 @@ game.onload = async () => {
     state.feed = [{id:"review",day:state.day,type:"decision",mail:true,title:"Q4",text:"Quarterly all-hands",
       choices:[{label:"Hold the all-hands",action:{t:"holdEvent",k:"allhands"}},{label:"Not this time",action:{t:"noop"}}]}];
     state.company.name="A long software company name for narrow screens";
+    state.cash=26060; state.savings=36000; // the widest figures seen in a 70-person company
+    if(state.world){state.world.stage=3;state.world.rankHist=[[state.day,30114]];}
     const snapshot=JSON.stringify(state);
     for(const lang of ["en","es"]) for(const theme of ["light","dark"]){
       sf.lang(lang);

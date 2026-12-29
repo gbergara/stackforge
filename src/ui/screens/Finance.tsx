@@ -859,7 +859,7 @@ function FinanceBody({ s, go }: Props) {
             <Kpi
               l={tr("Credit score (Altman Z'')")}
               v={c.z.toFixed(2)}
-              sub={c.zone}
+              sub={tx(c.zone)}
               c={c.z > 2.6 ? "var(--good)" : c.z > 1.1 ? "var(--warn)" : "var(--bad)"}
             />
             <Kpi l={tr("Base rate")} v={`${baseRate(year(s)).toFixed(2)}%`} sub={tr("central bank, {{v0}}", { v0: year(s) })} />

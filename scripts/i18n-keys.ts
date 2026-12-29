@@ -86,6 +86,11 @@ export function usedKeys(): Set<string> {
       }
       if (/engine\/holidays\.ts$/.test(f) && ts.isPropertyAssignment(n) && ts.isStringLiteral(n.initializer) && n.initializer.text)
         keys.add(n.initializer.text);
+      // ledger lines ("Client work|Invoices"): both parts are shown
+      if (/src\/engine\//.test(f) && ts.isStringLiteralLike(n)) {
+        const m = /^([A-Z][A-Za-z &]+)\|([A-Z][^|\n]+[^|\s])$/.exec(n.text);
+        if (m) for (const k of m.slice(1)) keys.add(k);
+      }
       if (SEV.test(f) && ts.isStringLiteral(n) && / (?:[Ll]aw|Code|Act|CLT)\b/.test(n.text) && !ts.isImportDeclaration(n.parent))
         keys.add(n.text);
       ts.forEachChild(n, v);

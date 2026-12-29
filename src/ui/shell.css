@@ -507,6 +507,13 @@ button.tstat:hover {
   }
 }
 @media (max-width: 1599px) {
+  /* the longest stage name and three-digit forecasts still fit next to the decision button */
+  .topstats {
+    gap: 0;
+  }
+  .tstat {
+    padding: 0 5px;
+  }
   .hudbtns #save-menu .lbl {
     display: none;
   }
