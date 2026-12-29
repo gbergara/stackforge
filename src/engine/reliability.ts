@@ -1,5 +1,5 @@
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
+import { kept } from "../i18n/core";
 // [M106] Reliability: incidents measured in hours, availability, SLOs and SLAs, error budgets.
 // Failures arrive as a Poisson process whose rate rises with load (M/M/1, [M28]), tech debt and recent releases
 // (change failure rate, DORA: Forsgren, Humble & Kim 2018). Time to restore (MTTR) is lognormal; its median falls with
@@ -173,58 +173,63 @@ const engVoice = (s: GameState) => {
   const e = s.people
     .filter((p) => !p.founder && (roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops"))
     .sort((a, b) => b.level - a.level || b.sk[2] - a.sk[2])[0];
-  return e && e.level >= 3 ? e.name.split(" ")[0] : tr("Your engineers");
+  return e && e.level >= 3 ? e.name.split(" ")[0] : kept("Your engineers");
 };
 /** Is reliability hurting this product enough to need (more) ops people? Long or repeated downtime, a missed SLA, or a
  * big user base with thin on-call coverage. Returns the reason, or "". */
-export function opsNeed(s: GameState, p: Product): string {
-  if (p.stage === "dev" || isOfflineProduct(p)) return "";
+export function opsNeedMsg(s: GameState, p: Product): FeedMessage | null {
+  if (p.stage === "dev" || isOfflineProduct(p)) return null;
   const cover = opsCover(p);
-  if (cover >= 0.7) return "";
+  if (cover >= 0.7) return null;
   // ops hired in the last few weeks are still ramping up: wait for them before asking for more
   const ops = s.people.filter((x) => roleOf(x.role).d === "ops");
-  if (ops.some((x) => s.day - x.hired < 30)) return "";
+  if (ops.some((x) => s.day - x.hired < 30)) return null;
   const h30 = downHours(s, p, 30),
     eb = errorBudget(s, p),
     misses = (p.incidents ?? []).filter((i) => i.credit && s.day - i.d < 90).length;
-  const nums = tr("on-call coverage {{v0}}%: ops effort {{v1}} of {{v2}} needed{{v3}}", {
+  const nums = feedMsg("on-call coverage {{v0}}%: ops effort {{v1}} of {{v2}} needed{{v3}}", {
     v0: Math.round(cover * 100),
     v1: opsEffort(p).toFixed(2),
     v2: opsNeedEffort(p).toFixed(2),
     v3:
       ops.length && opsEffort(p) < 0.05
-        ? tr("; none of your {{n}} ops engineers works on it (put them in a team responsible for Ops on it, e.g. a Platform team)", {
+        ? feedMsg("; none of your {{n}} ops engineers works on it (put them in a team responsible for Ops on it, e.g. a Platform team)", {
             n: ops.length,
           })
         : "",
   });
-  if (misses) return tr("{{name}} missed its SLA recently and paid service credits ({{nums}})", { name: p.name, nums });
+  if (misses) return feedMsg("{{name}} missed its SLA recently and paid service credits ({{nums}})", { name: p.name, nums });
   if (eb && eb.left < 0)
-    return tr("{{name}} used its whole error budget: {{v1}} down in 30 days ({{nums}})", { name: p.name, v1: fmtH(h30), nums });
+    return feedMsg("{{name}} used its whole error budget: {{v1}} down in 30 days ({{nums}})", { name: p.name, v1: fmtH(h30), nums });
   if (h30 >= 4)
-    return tr("{{name}} was down {{v1}} in the last 30 days; it takes ≈{{v2}} to restore ({{nums}})", {
+    return feedMsg("{{name}} was down {{v1}} in the last 30 days; it takes ≈{{v2}} to restore ({{nums}})", {
       name: p.name,
       v1: fmtH(h30),
       v2: fmtH(mttrMedian(p)),
       nums,
     });
   if (p.users > 5000 && cover < 0.4)
-    return tr("{{name}} has {{v1}}k users ({{nums}})", { name: p.name, v1: Math.round(p.users / 1000), nums });
-  return "";
+    return feedMsg("{{name}} has {{v1}}k users ({{nums}})", { name: p.name, v1: Math.round(p.users / 1000), nums });
+  return null;
 }
+export function opsNeed(s: GameState, p: Product): string {
+  const m = opsNeedMsg(s, p);
+  return m ? renderMessage(m) : "";
+}
+
 /** After an outage that hurt (2 h or more, or thousands of users), engineering asks for an ops engineer: a decision that
  * posts the job at the market rate. At most every 60 days, and not while an ops job is open. */
 function suggestOps(s: GameState, p: Product, h: number) {
   if (!s.company || (h < 2 && p.users < 2000)) return;
   const why =
-    opsNeed(s, p) ||
+    opsNeedMsg(s, p) ??
     (opsCover(p) < 0.5
-      ? tr("{{v0}} was just down {{v1}} and {{v2}} watch the servers", {
+      ? feedMsg("{{v0}} was just down {{v1}} and {{v2}} watch the servers", {
           v0: p.name,
           v1: fmtH(h),
-          v2: opsCover(p) < 0.2 ? tr("nobody") : tr("too few people"),
+          v2: opsCover(p) < 0.2 ? feedMsg("nobody") : feedMsg("too few people"),
         })
-      : "");
+      : null);
   if (!why || s.jobs.some((j) => j.role === "ops") || (s.opsAsked != null && s.day - s.opsAsked < 60)) return;
   s.opsAsked = s.day;
   const platform = s.teams.find((t) => t.duties?.includes("ops")),

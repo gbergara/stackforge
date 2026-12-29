@@ -16,7 +16,7 @@ export function industryEra(s: GameState, stack: Product["stack"]) {
     label = tr("Industry demand");
   function consider(cat: "saas" | "mobile" | "ai", name: string) {
     const [amplitude, peak, width] = CATS[cat].hype;
-    const pulse = 1 + (amplitude / 100) * Math.exp(-((yearFrac(s) - peak) ** 2) / (2 * width ** 2));
+    const pulse = 1 + (amplitude / 100) * Math.exp(-Math.pow(yearFrac(s) - peak, 2) / (2 * width * width));
     if (pulse > platform) {
       platform = pulse;
       label = name;

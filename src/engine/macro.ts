@@ -38,7 +38,7 @@ export const GDP: Record<number, number> = {
   2025: 2.8,
 };
 /** Tech-sector sentiment on top of GDP: the dot-com bust hit software harder than the economy. */
-const TECH: Record<number, number> = {
+export const TECH: Record<number, number> = {
   1999: 0.15,
   2000: 0.2,
   2001: -0.3,

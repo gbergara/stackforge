@@ -133,7 +133,7 @@ export const PATH: Record<string, [number, number][]> = {
 export const SURVEYED = Object.keys(PATH);
 for (const w of WORLD) PATH[w.cc] ??= w.path;
 /** The paths before the floor below: cities' pay indexes are relative to these. */
-const BASE: Record<string, [number, number][]> = { ...PATH };
+export const BASE: Record<string, [number, number][]> = { ...PATH };
 export const WAGE_COUNTRIES = Object.keys(PATH);
 const interp = (pts: [number, number][], y: number) => {
   if (y <= pts[0][0]) return pts[0][1];

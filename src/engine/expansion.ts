@@ -24,7 +24,7 @@ export function distKm(a: string, b: string) {
   if (a === b) return 0.67 * Math.sqrt(A.area / Math.PI);
   const dl = rad(B.lat - A.lat),
     dn = rad(B.lon - A.lon);
-  const h = Math.sin(dl / 2) ** 2 + Math.cos(rad(A.lat)) * Math.cos(rad(B.lat)) * Math.sin(dn / 2) ** 2;
+  const h = Math.pow(Math.sin(dl / 2), 2) + Math.cos(rad(A.lat)) * Math.cos(rad(B.lat)) * Math.pow(Math.sin(dn / 2), 2);
   return 2 * R_EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 /** GDP in US$ bn in a (fractional) year, interpolated. */

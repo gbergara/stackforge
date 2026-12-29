@@ -20,7 +20,7 @@ export const LEGACY_NOTICE = 90;
 export const LEGACY_CHURN = 0.1127;
 /** the daily share of old-version users who move to the new one */
 export const legacyRate = (from: string) =>
-  PHONE_CLIENT.includes(from) ? 1 - 0.5 ** (1 / LEGACY_HALF_PHONE) : 1 - LEGACY_DESK_LEFT ** (1 / LEGACY_DESK_DAYS);
+  PHONE_CLIENT.includes(from) ? 1 - Math.pow(0.5, 1 / LEGACY_HALF_PHONE) : 1 - Math.pow(LEGACY_DESK_LEFT, 1 / LEGACY_DESK_DAYS);
 
 /** After the client layer is rebuilt: everyone starts on the old version, if it was an installed app with users. */
 export function startLegacy(s: GameState, p: Product, from: string | null | undefined) {

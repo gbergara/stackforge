@@ -4,7 +4,7 @@ import { INDUSTRY, type IndustryId } from "./data/industries";
 import { ensureCompliance, indMarket, indValue } from "./industry";
 import { fitOf } from "./discovery";
 import { platformReach } from "./platforms";
-import { tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 import { industryEra } from "./eras";
 import { fmt$ } from "./core";
 import { bugMul } from "./research";
@@ -37,7 +37,7 @@ export const stackOpt = (g: StackGroup, v: string | null) => (v ? STACKS[g].find
 
 /** [M29] hype cycle: H(t) = A·N(t; t_peak, sd) + B·σ(k(t − t₀)); factor h = 0.5 + H/100. */
 export const hypeAt = ([A, tp, sd, B, k, t0]: number[], t: number) =>
-  A * Math.exp(-((t - tp) ** 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
+  A * Math.exp(-Math.pow(t - tp, 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
 export const hypeFactor = (s: GameState, cat: CategoryId) => 0.5 + hypeAt(CATS[cat].hype, yearFrac(s)) / 100;
 
 export function makeTasks(s: GameState, p: Product, f: Feature): Task[] {
@@ -147,7 +147,10 @@ export function nextFeature(p: Product): Feature | undefined {
   // [#34] tested hits first, tested duds never (you can still pick one)
   return todo
     .filter((f) => f.seen !== 0)
-    .sort((a, b) => (b.seen === 2 ? 1 : 0) - (a.seen === 2 ? 1 : 0) || b.votes - a.votes || (a.origin === "request" ? -1 : 1))[0];
+    .sort(
+      (a, b) =>
+        (b.seen === 2 ? 1 : 0) - (a.seen === 2 ? 1 : 0) || b.votes - a.votes || +(b.origin === "request") - +(a.origin === "request"),
+    )[0];
 }
 export function startFeature(s: GameState, p: Product, f: Feature) {
   for (const x of p.features) if (x.status === "wip") x.status = "todo";
@@ -199,7 +202,7 @@ function shipFeature(s: GameState, p: Product, pts: number) {
     feed(
       s,
       "good",
-      `${p.name} shipped ${f.name}`,
+      feedMsg("{{name}} shipped {{feature}}", { name: p.name, feature: feedMsg(f.name) }),
       p.stage === "dev"
         ? feedMsg("One step closer to the beta.")
         : feedMsg("Now {{v0}}. Users notice new features; tech debt rose a little.", { v0: verStr(p) }),
@@ -229,12 +232,12 @@ export function launch(s: GameState, p: Product) {
 
 /** Review outlets by era (fictional). */
 const OUTLETS: [number, string][] = [
-  [1990, "PC Semana magazine"],
+  [1990, kept("PC Semana magazine")],
   [1998, "Byte Ibérica"],
-  [2004, "the Bitácora Tech blog"],
+  [2004, kept("the Bitácora Tech blog")],
   [2008, "Startup Digest"],
-  [2012, "the Frontpage newsletter"],
-  [2018, "the Stack Weekly podcast"],
+  [2012, kept("the Frontpage newsletter")],
+  [2018, kept("the Stack Weekly podcast")],
 ];
 export const SOLID_REVIEW = 6.5;
 
@@ -270,7 +273,7 @@ export function pressReview(s: GameState, p: Product) {
     s,
     score >= SOLID_REVIEW ? "good" : score < 5 ? "bad" : "",
     feedMsg("{{outlet}} reviews {{name}} {{v2}}: {{score}}/10", { outlet, name: p.name, v2: verStr(p), score }),
-    `“${quote}”`,
+    feedMsg("“{{quote}}”", { quote: feedMsg(quote) }),
   );
 }
 export const pressBoost = (s: GameState, p: Product) => (p.press ? 1 + p.press.boost * Math.max(0, 1 - (s.day - p.press.day) / 30) : 1);
@@ -461,7 +464,7 @@ export function productDay(s: GameState, p: Product) {
   p.rating = +bayesAvg(p.rsum / p.votes, p.votes, 3.5, 30).toFixed(2);
 
   // users ask for features (Poisson, more users → more requests, votes ∝ users)
-  if (r.chance(Math.min(0.5, 0.004 * Math.log10(1 + p.users) ** 2))) {
+  if (r.chance(Math.min(0.5, 0.004 * Math.pow(Math.log10(1 + p.users), 2)))) {
     const pool = cat.requests.filter((x) => !p.features.some((f) => f.name === x));
     const existing = p.features.filter((f) => f.status === "todo");
     if (pool.length && r.chance(0.6)) {

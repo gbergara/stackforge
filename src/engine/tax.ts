@@ -12,7 +12,7 @@ import { feed, fmt$, rng, year, dateOf } from "./core";
 import { spend } from "./ledger";
 
 /** Spanish minimum wage (SMI), € per month, paid 14 times a year (BOE royal decrees). */
-const SMI: Record<number, number> = {
+export const SMI: Record<number, number> = {
   1996: 390.18,
   1997: 400.45,
   1998: 408.93,
