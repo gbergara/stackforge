@@ -127,33 +127,33 @@ export function needs(s: GameState, k: string): [string, boolean][] {
   switch (k) {
     case "angel":
       return [
-        ["A limited company or a corporation: investors buy shares", form === "llc" || form === "corp"],
-        ["A product in development or launched", s.products.length > 0],
+        [tr("A limited company or a corporation: investors buy shares"), form === "llc" || form === "corp"],
+        [tr("A product in development or launched"), s.products.length > 0],
       ];
     // [M120] each test shows where you are now
     case "seed":
       return [
-        [`€5k MRR (now ${fmtK(m)})`, m >= 5000],
-        [`3 or more people (now ${team})`, team >= 3],
+        [tr("{{goal}} MRR (now {{now}})", { goal: "€5k", now: fmtK(m) }), m >= 5000],
+        [tr("{{n}} or more people (now {{now}})", { n: 3, now: team }), team >= 3],
       ];
     case "A":
       return [
-        [`€50k MRR (now ${fmtK(m)})`, m >= 50_000],
-        [`8 or more people (now ${team})`, team >= 8],
+        [tr("{{goal}} MRR (now {{now}})", { goal: "€50k", now: fmtK(m) }), m >= 50_000],
+        [tr("{{n}} or more people (now {{now}})", { n: 8, now: team }), team >= 8],
       ];
     case "B":
       return [
-        [`€2M ARR (now ${fmtK(m * 12)})`, m * 12 >= 2e6],
-        [`25 or more people (now ${team})`, team >= 25],
+        [tr("{{goal}} ARR (now {{now}})", { goal: "€2M", now: fmtK(m * 12) }), m * 12 >= 2e6],
+        [tr("{{n}} or more people (now {{now}})", { n: 25, now: team }), team >= 25],
       ];
     case "C":
-      return [[`€10M ARR (now ${fmtK(m * 12)})`, m * 12 >= 1e7]];
+      return [[tr("{{goal}} ARR (now {{now}})", { goal: "€10M", now: fmtK(m * 12) }), m * 12 >= 1e7]];
     case "ipo":
       return [
-        [`€50M ARR (now ${fmtK(m * 12)})`, m * 12 >= 5e7],
-        ["3 profitable quarters in a row", profitQuarters(s) >= 3],
-        ["A CFO (Finance Manager or above)", hasCFO(s)],
-        ["A corporation (SA): only an SA can list", form === "corp"],
+        [tr("{{goal}} ARR (now {{now}})", { goal: "€50M", now: fmtK(m * 12) }), m * 12 >= 5e7],
+        [tr("3 profitable quarters in a row"), profitQuarters(s) >= 3],
+        [tr("A CFO (Finance Manager or above)"), hasCFO(s)],
+        [tr("A corporation (SA): only an SA can list"), form === "corp"],
       ];
   }
   return [];

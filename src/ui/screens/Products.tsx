@@ -1041,7 +1041,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 <div className={"alert " + (p.press.score >= 6.5 ? "tip" : p.press.score < 5 ? "bad" : "warn")}>
                   <div>
                     <b>
-                      {p.press.outlet}: {p.press.score}/10
+                      {tx(p.press.outlet)}: {p.press.score}/10
                     </b>
                     <p>
                       “{tx(p.press.quote)}”{" "}

@@ -12048,5 +12048,13 @@
   "a {{cc}} subsidiary for {{n}} people": "una filial en {{cc}} para {{n}} personas",
   "{{list}}.": "{{list}}.",
   "{{a}} · {{b}}": "{{a}} · {{b}}",
-  "• {{icon}} {{title}} — {{detail}}": "• {{icon}} {{title}} — {{detail}}"
+  "• {{icon}} {{title}} — {{detail}}": "• {{icon}} {{title}} — {{detail}}",
+  "A limited company or a corporation: investors buy shares": "Una sociedad limitada o anónima: los inversores compran participaciones",
+  "A product in development or launched": "Un producto en desarrollo o lanzado",
+  "{{goal}} MRR (now {{now}})": "{{goal}} de MRR (ahora {{now}})",
+  "{{goal}} ARR (now {{now}})": "{{goal}} de ARR (ahora {{now}})",
+  "{{n}} or more people (now {{now}})": "{{n}} personas o más (ahora {{now}})",
+  "3 profitable quarters in a row": "3 trimestres seguidos con beneficios",
+  "A CFO (Finance Manager or above)": "Un CFO (Finance Manager o superior)",
+  "A corporation (SA): only an SA can list": "Una sociedad anónima (SA): solo una SA puede cotizar"
 }
