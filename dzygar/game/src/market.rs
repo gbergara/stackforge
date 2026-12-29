@@ -378,11 +378,15 @@ pub struct Channel {
     pub boxed: f64,
     pub media: f64,
 }
+/// Whether an app store sells it.
+pub fn in_app_store(p: &Product, y: f64) -> bool {
+    let phone = PHONES.contains(&p.stack.part("client").unwrap_or_default());
+    p.cat == "mobile" || (p.cat == "game" && y >= 2008.0 && phone)
+}
 /// For products sold once; `annual` is what this one sells in a year.
 pub fn channel(p: &Product, y: f64, annual: f64) -> Channel {
     let (retail, platform) = (0.35, 0.3);
-    let phone = PHONES.contains(&p.stack.part("client").unwrap_or_default());
-    if p.cat == "mobile" || (p.cat == "game" && y >= 2008.0 && phone) {
+    if in_app_store(p, y) {
         let small = y >= 2021.0 && annual <= 1_000_000.0;
         let cut = if small { 0.15 } else { platform };
         let fee = if y >= 2008.0 { cut } else { 0.0 };

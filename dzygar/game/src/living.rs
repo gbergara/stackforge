@@ -257,7 +257,8 @@ impl GameState {
         if works { 8.0 } else { 0.0 }
     }
 
-    fn cpi(&self) -> f64 {
+    /// Prices against 1998.
+    pub fn cpi(&self) -> f64 {
         pow(1.025, self.year_part() - 1998.0)
     }
     fn home_kind(&self) -> Option<&'static Home> {
@@ -302,6 +303,11 @@ impl GameState {
             Some(c) => round(if c.ev { 70.0 } else { 140.0 } * pow(1.02, years) + c.price * 0.002),
             None => round(30.0 * pow(1.025, years)),
         }
+    }
+    /// Food, bills, the car and rent: what's paid day to day.
+    pub fn running_costs(&self) -> f64 {
+        let rent = if self.home.own { 0.0 } else { self.housing() };
+        self.base_living() + self.car_cost() + rent
     }
     /// Living with a partner, who pays half.
     fn together(&self) -> bool {

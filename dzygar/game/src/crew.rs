@@ -424,11 +424,8 @@ impl Crew {
     }
 }
 
-/// [M57] Output from knowing a technology, or the language behind it: 0.45 for nothing, 1.1 for an expert.
-pub fn tech_mult(p: &Person, tech: Option<&str>) -> f64 {
-    let Some(tech) = tech.filter(|t| !t.is_empty()) else {
-        return 1.0;
-    };
+/// [M57] How well someone knows a technology, or half as well the language behind it, out of 100.
+pub fn tech_level(p: &Person, tech: &str) -> f64 {
     let known = |t: &str| {
         let listed = || {
             if p.techs.iter().any(|x| x == t) {
@@ -440,7 +437,14 @@ pub fn tech_mult(p: &Person, tech: Option<&str>) -> f64 {
         p.tp.get(t).map_or_else(listed, |v| v.0)
     };
     let base = tables().langs.get(tech).map_or(0.0, |l| known(&l.lang));
-    0.45 + 0.65 * (known(tech).max(base * 0.5) / 100.0).sqrt()
+    known(tech).max(base * 0.5)
+}
+/// [M57] Output from knowing a technology, or the language behind it: 0.45 for nothing, 1.1 for an expert.
+pub fn tech_mult(p: &Person, tech: Option<&str>) -> f64 {
+    let Some(tech) = tech.filter(|t| !t.is_empty()) else {
+        return 1.0;
+    };
+    0.45 + 0.65 * (tech_level(p, tech) / 100.0).sqrt()
 }
 
 pub fn task_number(task: &str) -> Option<usize> {

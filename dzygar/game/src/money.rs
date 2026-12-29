@@ -207,6 +207,12 @@ pub fn earn(s: &mut GameState, cat: &str, amount: f64, note: &str) {
     **s.books.rev.entry(cat.to_owned()).or_default() += amount;
 }
 
+/// Money that isn't income or a cost: loans, investment, dividends.
+pub fn financing(s: &mut GameState, cat: &str, amount: f64, note: String) {
+    *s.cash += amount;
+    *s.books.fin += amount;
+    log(s, cat, amount, note, "fin");
+}
 pub fn spend(s: &mut GameState, cat: &str, amount: f64, note: String, asset: bool) {
     if amount <= 0.0 {
         return;

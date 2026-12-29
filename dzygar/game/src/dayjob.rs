@@ -4,7 +4,7 @@ use crate::feed::{feed_by, msg};
 use crate::js::{euros, round, text};
 use crate::json::Num;
 use crate::living::net_monthly;
-use crate::state::{GameState, GameStatePacctTx};
+use crate::state::{GameState, GameStatePacct, GameStatePacctTx};
 use crate::vacations::job_holidays;
 
 /// Movements kept in the main private account, and in each of the others.
@@ -16,6 +16,18 @@ pub fn personal(s: &mut GameState, amount: f64, note: String) {
     *s.savings += amount;
     let day = s.day;
     book(&mut s.ptx, day, amount, note, MAIN);
+}
+/// Writes a movement in the main private account that was already counted.
+pub fn note_private(s: &mut GameState, amount: f64, note: String) {
+    let day = s.day;
+    book(&mut s.ptx, day, amount, note, MAIN);
+}
+/// Writes a movement in another private account; `dd` is 1 for a month of daily ones.
+pub fn book_other(a: &mut GameStatePacct, day: f64, amount: f64, note: String, dd: Option<f64>) {
+    book(&mut a.tx, Num(day), amount, note, OTHER);
+    if let Some(x) = a.tx.last_mut() {
+        x.dd = dd.map(Num);
+    }
 }
 fn book(tx: &mut Vec<GameStatePacctTx>, day: Num, amount: f64, note: String, most: usize) {
     tx.push(GameStatePacctTx {

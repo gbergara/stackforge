@@ -51,12 +51,16 @@ import { officeMonthEnd } from "../src/engine/offices";
 import { pulseTick } from "../src/engine/pulse";
 import { propHistTick } from "../src/engine/prophist";
 import { incorpTick } from "../src/engine/incorporation";
-import { closeMonth, workCountry } from "../src/engine/ledger";
+import { bankTick } from "../src/engine/banks";
+import { careerTick } from "../src/engine/career";
+import { loanPayments, loanTick } from "../src/engine/finance";
+import { accrueDay, closeMonth, workCountry } from "../src/engine/ledger";
 import {
   scramble,
   scrambleCareers,
   scrambleClients,
   scrambleMonth,
+  scrambleMoney,
   scrambleOwned,
   scrambleStaff,
   scrambleProducts,
@@ -182,6 +186,11 @@ const small = Object.fromEntries(
       ["History of offices and homes", 55, propHistTick],
       ["Registering the company", 56, incorpTick],
       ["How people are employed", 57, (s: GameState) => employmentMonth(s, (p, why) => depart(s, p.id, why))],
+      ["The day's income and costs", 58, accrueDay],
+      ["Banks and their fees", 59, bankTick],
+      ["Answers to loan applications", 60, loanTick],
+      ["Loan payments", 61, loanPayments],
+      ["Looking for a job", 62, careerTick],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -196,6 +205,7 @@ const small = Object.fromEntries(
       if (n >= 22) scrambleClients(s, seed, n);
       if (n >= 33) scrambleMonth(s, seed, n);
       if (n >= 50) scrambleOwned(s, seed, n);
+      if (n >= 58) scrambleMoney(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [

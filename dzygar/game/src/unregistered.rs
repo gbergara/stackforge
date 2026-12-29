@@ -14,13 +14,13 @@ const REPORTED: f64 = 3_005.06;
 const SCHEME_YEAR: f64 = 2_024.0;
 
 /// What the self-employed pay in a country that year, and how pay there compares with the scheme's year.
-fn scheme(cc: &str, y: f64) -> Option<(&'static SelfScheme, f64)> {
+pub fn scheme(cc: &str, y: f64) -> Option<(&'static SelfScheme, f64)> {
     let list = &tables().self_employed.get(cc)?.all;
     let now = list.iter().rev().find(|x| x.from <= y).unwrap_or(&list[0]);
     Some((now, pay_index(cc, y) / pay_index(cc, SCHEME_YEAR)))
 }
 /// A month's full contribution for someone who earns that much.
-fn contribution(cc: &str, y: f64, monthly: f64) -> f64 {
+pub fn contribution(cc: &str, y: f64, monthly: f64) -> f64 {
     let base = interp(&tables().self_base, y);
     if cc == "ES" {
         let rate = match y {

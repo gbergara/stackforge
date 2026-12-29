@@ -243,6 +243,7 @@ const tables = {
   minimum: Object.entries(SMI).map(([y, v]) => [+y, v]),
   currencies: Object.entries(CURRENCIES).map(([cc, c]) => ({
     cc,
+    code: c.code,
     rate: c.rate ?? [],
     peg: c.peg ?? null,
     euro: c.euroFrom ?? null,

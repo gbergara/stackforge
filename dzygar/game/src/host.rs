@@ -18,6 +18,7 @@ use crate::suits::suits;
 use crate::sunset::{market_view, sunset};
 use crate::wages::wages;
 use crate::work::work;
+use crate::{accounts, banks, jobhunt};
 use crate::{applicants, clients, collections, contracts, offers, outsourcing, staffing, visits};
 use crate::{closing, insolvency, office_advice, privacy, relocation, retention, rivals, stalls};
 use crate::{dayjob, payreview, poach, ranking, staff, subsidiaries, unregistered, vacations};
@@ -44,7 +45,7 @@ impl CanonicalState for World {
 /// One ported step of a day, run on request while the port is compared with TypeScript.
 type Step = fn(&mut GameState);
 /// By the number the comparison asks for (`scripts/dzygarParity.ts`).
-const STEPS: [Step; 58] = [
+const STEPS: [Step; 63] = [
     sync_all,
     learn,
     fatigue,
@@ -113,6 +114,11 @@ const STEPS: [Step; 58] = [
     prop_history::prop_history,
     registration::registration,
     employment::employment_month,
+    accounts::accrue,
+    banks::bank_month,
+    banks::loan_answers,
+    banks::loan_payments,
+    jobhunt::job_hunt,
 ];
 
 pub struct Rules;

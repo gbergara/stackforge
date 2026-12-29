@@ -468,6 +468,7 @@ pub struct Boxes {
 #[derive(Deserialize)]
 pub struct Currency {
     pub cc: String,
+    pub code: String,
     pub rate: Path,
     /// fixed to another country's, times this
     pub peg: Option<(String, f64)>,

@@ -12,6 +12,7 @@ import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
+import { BANKS } from "../src/engine/data/banks";
 import { FILING, filingOf } from "../src/engine/data/gestorias";
 import { NEWS } from "../src/engine/macro";
 import { ensureMarket } from "../src/engine/market";
@@ -1690,6 +1691,238 @@ export function scrambleOwned(s: GameState, seed: number, step: number) {
         role: r.chance(0.04) ? r.pick(["recruiter", "lawyer"]) : p.role,
         skills: undefined,
       });
+    }
+  }
+}
+
+/** The day's accounts, banks, loans and job hunting. */
+export function scrambleMoney(s: GameState, seed: number, step: number) {
+  const r = new Rng(seed * 49_979_687 + 7);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  const day1 = () => {
+    while (dateOf(s).getDate() !== 1) s.day++;
+  };
+  s.day += r.pick([0, 0, 1_500, 4_000, 8_000]);
+  const day = s.day;
+  const place = r.pick(["ES", "ES", "PL", "GB", "UA", "RU", "US", "PT", "IN", "SE", "DE"]);
+  if (r.chance(0.7)) s.home = { ...s.home, city: r.pick(CITIES.filter((c) => c.cc === place)).id };
+  if (r.chance(0.4)) s.company = null;
+  else if (s.company && r.chance(0.5)) s.company.cc = r.pick(["ES", "PL", "GB", "UA", "US", "EE"]);
+  const loan = () => ({ bal: 90_000.5, rate: 0.045, pay: r.pick([300, 721.5]), left: 90, months: 180, bank: maybe(0.7, r.pick(BANKS).id) });
+  if (step === 58) {
+    s.cash = r.pick([0, -500, 3.5, 90_000]);
+    s.regDay = r.chance(0.8) ? day - r.int(0, 700) : null;
+    s.noPlana = r.chance(0.2);
+    s.itAcc = maybe(0.3, 1);
+    s.diia = maybe(0.3, 1) as GameState["diia"];
+    s.stmtAcc = maybe(0.5, { "sub|x": 1 });
+    s.perks = PERKS.filter(() => r.chance(0.3)).map((p) => p.id);
+    s.firstRevDay = r.pick([null, 5]);
+    s.entities = maybe(
+      0.8,
+      ["ES", "PL", "US"].map((cc, i) => ({ cc, kind: i ? "sub" : "hq", opened: 1, ready: 1 })),
+    ) as GameState["entities"];
+    s.assets.push({ cost: 900, day: day - 1_079, life: 1_080 }, { cost: 900, day: day - 1_080, life: 1_080 });
+    for (const o of s.offices)
+      Object.assign(o, {
+        own: r.chance(0.4),
+        loan: r.chance(0.5) ? loan() : null,
+        sublet: maybe(0.4, { who: "T", desks: 1, rent: 400, until: day + 9 }),
+      });
+    for (const p of s.products) {
+      Object.assign(p, {
+        cat: r.pick(["website", "saas", "shop", "community", "mobile", "api", "game", "ai", "desktop"]),
+        model: r.pick(["sub", "freemium", "once", "ads"]),
+        stage: r.pick(["dev", "beta", "live", "live"]),
+        users: r.pick([0, 40, 9_000, 3_000_000]),
+        mrr: r.pick([0, 0, 800.5, 200_000]),
+      });
+      p.stack = {
+        ...p.stack,
+        host: r.pick(["closet", "shared", "dedicated", "coloc", "vps", "paas", "cloud", "serverless", undefined, "odd"]),
+        backend: r.pick(["none", "asp", "dotnet", "php", undefined]),
+        db: r.pick(["oracle", "mysql", "none"]),
+        client: r.pick(["ios", "win32", undefined]),
+      } as typeof p.stack;
+      if (r.chance(0.4))
+        p.features.push({
+          ...p.features[0],
+          id: "on",
+          name: r.pick(["Cloud sync", "Multiplayer"]),
+          status: "done",
+        } as (typeof p.features)[number]);
+    }
+    for (const p of s.people) {
+      p.logSal = r.pick([undefined, p.salary, p.salary, p.salary - 100, p.salary + 100]);
+      p.service = maybe(0.1, day + 5);
+      p.paid = maybe(0.7, 5);
+      if (!p.founder)
+        Object.assign(p, {
+          eng: r.pick([undefined, "employee", "eor", "contractor", "freelance"]),
+          eor: r.pick(["globehire", "meridian", undefined]),
+          cman: maybe(0.3, "globehire"),
+        });
+    }
+    s.eorAcc = maybe(0.7, {
+      globehire: { since: 1, plan: r.pick(["annual", "monthly"]), seats: maybe(0.7, 30), until: day + 9 },
+    }) as GameState["eorAcc"];
+  }
+  if (step === 59 || step === 60 || step === 61) {
+    s.pbank = maybe(0.7, r.pick(BANKS).id);
+    s.bbank = maybe(0.7, r.pick(BANKS).id);
+    s.pbankDay = maybe(0.6, day - r.int(0, 400));
+    s.bbankDay = maybe(0.6, day - r.int(0, 400));
+    s.bank = r.chance(0.8);
+    s.bfin = r.pick([undefined, true, false]);
+  }
+  if (step === 59) {
+    if (r.chance(0.95)) day1();
+    s.fxNotice = r.pick([undefined, "ES", place]);
+    s.home = { ...s.home, own: r.chance(0.5), loan: r.chance(0.6) ? loan() : null };
+    s.props = [0, 1, 2].slice(0, r.int(0, 3)).map((i) => ({
+      id: `pp${i}`,
+      type: "studio",
+      area: "Old town",
+      value: 1,
+      paid: 1,
+      since: 1,
+      loan: r.chance(0.7) ? loan() : null,
+      tenant: null,
+      vacantSince: 1,
+      city: maybe(0.8, r.pick(CITIES).id),
+    })) as unknown as Property[];
+    const ids = ["a1", "a2", "gone"];
+    s.paccts = maybe(
+      0.8,
+      ids.slice(0, r.int(0, 2)).map((id) => ({
+        id,
+        bank: r.pick(BANKS).id,
+        cc: r.pick(["ES", "PL", "GB"]),
+        bal: r.pick([0, 900]),
+        tx: Array.from({ length: r.pick([0, 200]) }, () => ({ day: 1, amt: 1, note: "x" })),
+        acc: maybe(0.7, { "Living costs": -90.123, Tiny: 0.2 }),
+      })),
+    ) as GameState["paccts"];
+    s.route = maybe(0.7, {
+      living: maybe(0.7, r.pick(ids)),
+      props: maybe(0.7, { pp0: r.pick(ids), pp1: r.pick(ids) }),
+    }) as GameState["route"];
+    if (r.chance(0.5)) for (const p of s.people.slice(1, 4)) p.role = "accountant";
+  }
+  const lid = () =>
+    r.chance(0.7)
+      ? `${r.pick(BANKS).id}/${r.pick(["biz", "pers", "card", "odd"])}`
+      : r.pick(["med", "coop", "pers", "card", "online", "gov", "gone"]);
+  if (step === 60) {
+    s.firstRevDay = r.pick([null, day - 60, day - 100, day - 200, day - 900]);
+    s.creditBan = r.pick([0, 0, 0, day + 5]);
+    if (r.chance(0.7)) s.cash = 4e6;
+    s.loanApps = Array.from({ length: r.int(1, 4) }, (_, i) => ({
+      id: `la${i}`,
+      lid: r.chance(0.3) && s.pbank ? `${s.pbank}/pers` : lid(),
+      amt: r.pick([1_000, 25_000]),
+      term: r.pick([12, 60]),
+      day: 1,
+      decide: day + r.int(-1, 1),
+      p: 0.5,
+      apr: r.pick([0, 7.25, 19.999]),
+    }));
+    s.ledger.push({ day: day - 5, cat: "Finance|Interest", amt: -40, note: "x", kind: "" } as GameState["ledger"][number]);
+  }
+  if (step === 60 || step === 61) {
+    if (step === 61 && r.chance(0.5)) s.cash = r.pick([0, 700, 9e6]);
+    if (r.chance(0.5)) s.savings = r.pick([0, 800, 90_000]);
+    if (!s.company) s.cash = 0;
+    s.loans = Array.from({ length: r.int(0, 4) }, (_, i) => ({
+      id: `l${i}`,
+      lid: lid(),
+      lender: "Old name",
+      kind: "Personal loan",
+      P: 9_000,
+      bal: r.pick([0.4, 300, 9_000.25]),
+      apr: r.pick([0, 7.25]),
+      term: 36,
+      left: r.pick([0, 1, 20]),
+      grace: r.pick([0, 0, 24]),
+      pmt: 290.5,
+      start: day - r.int(0, 900),
+      missed: r.int(0, 2),
+      guar: maybe(0.5, "None"),
+    })) as GameState["loans"];
+  }
+  if (step === 62) {
+    const me = s.people.find((p) => p.founder)!;
+    while (r.chance(0.85) && s.day % 7 !== 3) s.day++;
+    if (r.chance(0.3)) while (s.day % 30 !== 20) s.day++;
+    if (r.chance(0.5)) me.sk = [r.int(0, 100), r.int(0, 100), r.int(0, 100), r.int(0, 100)];
+    Object.assign(me, { rel: maybe(0.6, r.int(0, 99)), sec: maybe(0.6, r.int(0, 99)), db: maybe(0.6, r.int(0, 99)) });
+    const job = r.chance(0.5);
+    const track = maybe(0.8, r.int(0, 6)),
+      intern = r.pick([undefined, false, true]);
+    s.employment = (
+      job
+        ? {
+            client: r.pick(["Forn", "Banca Litoral", "Kubo Labs"]),
+            salary: r.pick([900, 1_350, 5_000]),
+            since: s.day - r.int(0, 1_500),
+            sideShare: 0.2,
+            raiseAt: s.day + r.pick([1, 1, 1, 9]),
+            lvl: maybe(0.8, r.int(0, 8)),
+            role: "Dev",
+            reviews: maybe(0.5, 2),
+            intern,
+            track,
+            accrued: 300.5,
+          }
+        : null
+    ) as GameState["employment"];
+    s.cv = job ? [{ company: "Forn", ctype: "bakery", from: 1, roles: [{ day: 1, title: "Dev" }], to: maybe(0.2, 5) }] : [];
+    const client = (name: string, cc?: string) => ({
+      ...(Object.values(s.clients)[0] as GameState["clients"][string] | undefined),
+      name,
+      type: "bank",
+      big: false,
+      gigs: r.int(0, 4),
+      sat: r.int(40, 100),
+      cc,
+      city: cc && r.pick(CITIES.filter((c) => c.cc === cc)).id,
+    });
+    for (const c of [client("Banca Litoral"), client("Sweet Crumbs"), client("Far Away", "US"), client("Elsewhere", "PL"), client("Forn")])
+      if (r.chance(0.7))
+        s.clients[c.name] = Object.assign(
+          { paid: 1, days: 1, onTime: 1, late: 0, latePay: 0, since: 1, last: 1, lastOffer: 1, asked: 0, courted: 0 },
+          c,
+        ) as GameState["clients"][string];
+    if (r.chance(0.3))
+      s.props = [
+        { id: "pp0", type: "studio", area: "x", value: 1, paid: 1, since: 1, loan: null, tenant: null, vacantSince: 1, city: "mad" },
+      ] as unknown as Property[];
+    const post = (i: number) => ({
+      id: `op${i}`,
+      city: maybe(0.7, "mad"),
+      company: r.pick(["Forn", "Banca Litoral", "Kubo Labs"]),
+      ctype: "bank",
+      role: "Dev",
+      lvl: 1,
+      intern: maybe(0.7, r.chance(0.3)),
+      track: maybe(0.8, r.int(0, 6)),
+      techs: r.pick([undefined, [], ["PHP", "SQL"], ["Linux"]]),
+      salary: 1_400,
+      need: r.pick([0, 40, 80]),
+      expires: s.day + r.int(-1, 9),
+      remote: r.chance(0.5),
+    });
+    s.jobBoard = Array.from({ length: r.int(0, 6) }, (_, i) => post(i)) as GameState["jobBoard"];
+    s.applications = Array.from({ length: r.int(0, 3) }, (_, i) => ({
+      id: `ap${i}`,
+      opening: post(i),
+      decide: s.day + r.int(-1, 1),
+    })) as GameState["applications"];
+    if (job && r.chance(0.25)) {
+      // the start of the numbers that ends in a layoff
+      s.applications = [];
+      while (s.day % 30 !== 20 || s.day % 7 === 3) s.day++;
+      for (let k = seed; ; k++) if (new Rng(k).next() < 0.002) return void (s.rng = [...new Rng(k).s] as GameState["rng"]);
     }
   }
 }
