@@ -8,8 +8,8 @@ import { ownPct } from "./core";
 import { setMentor } from "./people";
 import { execTaken, inboundTick } from "./hiring";
 
-const company = () => {
-  const s = newGame(1, "mad");
+const company = (city = "mad") => {
+  const s = newGame(1, city);
   s.age0 = 25;
   s.savings = 1e6;
   act(s, { t: "register", name: "Testco", form: "sole" });
@@ -55,6 +55,17 @@ describe("Stability run 4 findings", () => {
     const msg = setMentor(s, "pB", "pM");
     expect(msg).toBe("Aline now mentors José. José learns 60% faster; mentoring takes 10% of Aline's time.");
     expect(a).toBeTruthy();
+  });
+  it("[#379] people who write in are moving to your city, not always to Barcelona", () => {
+    const s = company("krk"),
+      notes = new Set<string>();
+    for (let d = 0; d < 3000; d++) {
+      s.day++;
+      inboundTick(s);
+      for (const a of s.inbound.splice(0)) notes.add(a.note);
+    }
+    expect(notes).toContain("Moving to Kraków soon.");
+    expect(notes).not.toContain("Moving to Barcelona soon.");
   });
   it("one CEO: nobody writes in for it, and a second one can't be posted or hired", () => {
     const s = company();

@@ -89,7 +89,7 @@ export function privacyMonth(s: GameState) {
       p = x;
       break;
     }
-  breach(s, p, Math.min(p.users, Math.round(AVG_RECORDS * Math.exp(r.gauss(-0.32, 0.8)))));
+  breach(s, p, Math.round(Math.min(p.users, AVG_RECORDS * Math.exp(r.gauss(-0.32, 0.8)))));
 }
 
 export function breach(s: GameState, p: Product, records: number) {
@@ -106,7 +106,7 @@ export function breach(s: GameState, p: Product, records: number) {
     feedMsg("Data breach at {{name}}", { name: p.name }),
     law === "gdpr"
       ? feedMsg(
-          "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. Under the GDPR you notified the AEPD within 72 hours; its fine: {{v2}}.",
+          "{{v0}} users' personal data leaked. The response, the letters to users and the customers who leave cost {{v1}}. Under the GDPR you notified the data protection authority within 72 hours; its fine: {{v2}}.",
           { v0: records.toLocaleString(numLoc()), v1: fmt$(cost), v2: fmt$(fine) },
         )
       : law === "none"

@@ -47,6 +47,13 @@ describe("[#20] data protection", () => {
     expect(html).toContain("Ledgerly");
   });
 
+  it("[#378] the news doesn't name Spain's authority in every country", () => {
+    const s = co(2019);
+    breach(s, s.products[0], 20000);
+    expect(s.feed[0].text).toContain("the data protection authority");
+    expect(s.feed[0].text).not.toContain("AEPD");
+  });
+
   it("over many months breaches happen at about the published rate", () => {
     const s = co(2019);
     let n = 0;

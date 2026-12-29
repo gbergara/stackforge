@@ -9,7 +9,7 @@ import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
 import { ceoArrives, isCLevel, seatHolder } from "./exec";
 import { welcomeBack } from "./boomerang";
-import { homeCc } from "./data/offices";
+import { homeCc, homeCityOf } from "./data/offices";
 import { mgrTitle } from "./people";
 import { hqCountry } from "./ledger";
 import { deptCap, hrScreen, hrSourcing, recruitCov, recruiterFor, officeSkill } from "./hr";
@@ -568,7 +568,7 @@ export function inboundTick(s: GameState) {
           "Saw your products and wants to join.",
           "Heard about you from a client.",
           "Leaving a big company, wants a smaller one.",
-          "Moving to Barcelona soon.",
+          `Moving to ${cityById(s.offices.find((o) => o.id === s.hq)?.city ?? homeCityOf(s)).l} soon.`,
         ]);
     const it: Inbound = { ...a, role, intern, exp: s.day + 21, arr: s.day, note };
     s.inbound.push(it);
