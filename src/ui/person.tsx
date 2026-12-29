@@ -178,7 +178,7 @@ export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
               stayed {yrs >= 1 ? tr("{{v0}} years", { v0: yrs.toFixed(1) }) : tr("{{v0}} months", { v0: Math.round(e.days / 30) })}
             </Pill>
             {e.regret ? <Pill k="warn">{tr("a top performer")}</Pill> : null}
-            {e.replaced ? <Pill k="good">replaced</Pill> : null}
+            {e.replaced ? <Pill k="good">{tr("replaced")}</Pill> : null}
           </div>
         </div>
       </div>
@@ -279,7 +279,6 @@ function AcquisitionNote({ s, p }: { s: GameState; p: Person }) {
     : tr("Joined your company through an acquisition");
   return (
     <div className="alert tip small">
-      <div />
       <div>
         <b>{text}</b>{" "}
         <span className="mute">

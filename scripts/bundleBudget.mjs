@@ -7,14 +7,17 @@
 // CI runners while still catching parse/boot regressions. Largest JS contributors measured with Rollup: the inline
 // engine worker no longer bundles the Spanish locale (#345); main chunk still carries es.json (1.30 MB) and docs.ts
 // (269 kB) plus @xyflow/react 321 kB.
+// Raised 2026-12-29 (6.0/2.2 MB → 7.2/2.85 MB) for the living office (refs #325): the PixiJS renderer and three WebP
+// images rendered in Blender (the sprite atlas and the title screen by night and by day, 452 kB before base64).
+// Measured 6,863,949 B raw / 2,702,358 B gzip, cold start median 1.6 s: the renderer only runs when an office is shown.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 const BUDGET = {
-  rawBytes: 6_000_000, // 6.00 MB
-  gzipBytes: 2_200_000, // 2.20 MB
+  rawBytes: 7_200_000, // 7.20 MB
+  gzipBytes: 2_850_000, // 2.85 MB
   coldStartMs: 5_000, // median at 4x CPU throttle, 3 runs (generous ceiling for shared CI runners)
 };
 

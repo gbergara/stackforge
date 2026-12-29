@@ -915,7 +915,7 @@ export function Company({ s, go }: Props) {
               {s.company && <EresBox s={s} />}
               <div className="row between">
                 <span className="mute">{tr("Bank account")}</span>
-                <Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Open") : tr("No")}</Pill>
+                <Pill k={s.bank ? "good" : ""}>{s.bank ? tr("Opened") : tr("No")}</Pill>
               </div>
               <div className="row between">
                 <span className="mute">{tr("Workplace")}</span>

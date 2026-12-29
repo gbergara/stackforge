@@ -16,7 +16,7 @@ export const resolved = (p = themePref()): "light" | "dark" => (p === "auto" ? (
 export function applyTheme() {
   const t = resolved();
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#f3f5f9" : "#0d1220");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", t === "light" ? "#fafcfb" : "#0e1d21");
   subs.forEach((f) => f());
 }
 export function setTheme(p: ThemePref) {

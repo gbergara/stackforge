@@ -204,7 +204,7 @@ export function LivingOffices({ s }: { s: GameState }) {
               </div>
               <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
                 {tenant && <Pill k="info">{tenantLabel}</Pill>}
-                <Pill k={local.working ? "good" : ""}>{local.working ? tr("Open") : tr("Closed")}</Pill>
+                <Pill k={local.working ? "good" : ""}>{local.working ? tr("Open now") : tr("Closed")}</Pill>
                 <button type="button" className="btn sm" aria-pressed={paused} onClick={() => setPaused((p) => !p)}>
                   {paused ? tr("Play animation") : tr("Pause animation")}
                 </button>

@@ -154,7 +154,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
   return (
     <>
       <section className="lfhero">
-        <div className="stack" style={{ gap: 6, flex: 1.4 }}>
+        <div className="stack lfmain">
           {/* your age, at a glance: name, age and birth year */}
           <span className="lfage">
             {tr("{{name}}, {{age}} years old · born {{year}}", {
@@ -1065,7 +1065,7 @@ export function Market({ s }: { s: GameState }) {
                     {l.via ? (
                       <>
                         {" "}
-                        <Pill k="info">via {agencyById(l.via, cityById(l.city).cc, year(s))?.name}</Pill>
+                        <Pill k="info">{tr("via {{name}}", { name: agencyById(l.via, cityById(l.city).cc, year(s))?.name ?? "" })}</Pill>
                       </>
                     ) : null}
                     {l.hot ? (
@@ -1246,7 +1246,6 @@ export function Market({ s }: { s: GameState }) {
                   };
                   return (
                     <div className="alert tip">
-                      <div />
                       <div>
                         <b>{tr("And your {{curName}}?", { curName })}</b>
                         <p>

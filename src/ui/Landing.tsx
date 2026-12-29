@@ -9,6 +9,9 @@ import { onDbReady } from "./idb";
 import { PlacePicker, placeOfCity } from "./place";
 import { cityById, HOME_CITY } from "../engine/data/offices";
 import { START_YEAR } from "../engine/state";
+import roomDay from "./art/room-day.webp";
+import roomNight from "./art/room-night.webp";
+import { resolved, useTheme } from "./theme";
 
 export function Landing({ pickers }: { pickers: React.ReactNode }) {
   const [step, setStep] = useState<"home" | "new">("home"),
@@ -16,7 +19,8 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
     [city, setCity] = useState(HOME_CITY),
     [err, setErr] = useState("");
   const c = cityById(city),
-    g = useGame();
+    g = useGame(),
+    theme = useTheme();
   const [saves, setSaves] = useState<Awaited<ReturnType<typeof savedGames>> | null>(null),
     [del, setDel] = useState("");
   // biome-ignore lint/correctness/useExhaustiveDependencies: reload the list of saves when another game is loaded or started
@@ -42,12 +46,9 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
     return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
   };
   return (
-    <main className="landing">
+    <main className="landing" style={{ "--room": `url(${resolved(theme) === "light" ? roomDay : roomNight})` } as React.CSSProperties}>
       <div className="landtop">{pickers}</div>
       <div className="landcard" role="region" aria-labelledby="landh">
-        <div className="landlogo" aria-hidden="true">
-          S
-        </div>
         <h1 id="landh">{tr("Stackforge")}</h1>
         <p className="landtag">{t("Start a software company in {{y}} and make it the biggest in the world.", { y: START_YEAR })}</p>
         {step === "home" ? (

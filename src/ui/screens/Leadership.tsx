@@ -469,7 +469,6 @@ export function Leadership({ s }: { s: GameState }) {
         )}
         {!hasExecTeam(s) && (
           <div className="alert tip">
-            <div />
             <div>
               <b>{tr("No other executives yet")}</b>
               <p>

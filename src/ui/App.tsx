@@ -10,7 +10,7 @@ import { Research } from "./screens/Research";
 import { cityById } from "../engine/data/offices";
 import { PlacePicker, placeOfCity } from "./place";
 import { Mail } from "./screens/Mail";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dateOf, fmtK, shortDate, type GameState } from "../engine";
 import { weekday } from "../engine/core";
 import { launchEligible } from "../engine/products";
@@ -22,6 +22,7 @@ import { onDbReady, type DbMeta } from "./idb";
 import {
   onLanding,
   clockHour,
+  inWorkHours,
   dispatch,
   exportSave,
   importSave,
@@ -46,7 +47,7 @@ import {
   setEngineMode,
 } from "./store";
 import { desktop, DIR } from "./savefile";
-import { Backdrop, Icon } from "./kit";
+import { Backdrop, CardModal, Icon } from "./kit";
 import { Overview } from "./screens/Overview";
 import { Subsidiary } from "./screens/Subsidiary";
 import { WorkerPilot } from "./WorkerPilot";
@@ -83,6 +84,17 @@ const SCREENS = perLang(
     ] as const,
 );
 type Screen = (typeof SCREENS)[number][0] | "sub";
+/** the menu in groups: what you check, what you make, the company, the world outside, you */
+const NAV: { l?: () => string; k: Screen[] }[] = [
+  { k: ["overview", "mail"] },
+  { l: () => tr("Make and sell"), k: ["work", "products", "research"] },
+  { l: () => tr("Run the company"), k: ["team", "company", "finance"] },
+  { l: () => tr("Outside world"), k: ["world", "countries", "industries"] },
+  { l: () => tr("You"), k: ["life", "engine"] },
+];
+/** the four screens always at hand on a phone; the rest are under More */
+const PHONE: Screen[] = ["overview", "mail", "products", "team"];
+const labelOf = (k: Screen) => SCREENS.find((x) => x[0] === k)?.[1] ?? k;
 const isScreen = (h: string): h is Screen => h === "sub" || SCREENS.some(([k]) => k === h);
 
 const routeNow = (): Screen => {
@@ -151,7 +163,8 @@ function Top({
 }) {
   useClock();
   const h = clockHour(),
-    d = dateOf(s);
+    d = dateOf(s),
+    q = Math.floor(d.getMonth() / 3) + 1;
   const net = mrr(s) - burn(s);
   const due = fileBackupDue();
   const prev = s.hist.cash[Math.max(0, s.hist.cash.length - 31)] ?? s.cash;
@@ -217,7 +230,7 @@ function Top({
             <div className="tstat">
               <span>{t("Runway")}</span>
               <b className={net >= 0 ? "good" : s.cash / -net < 3 ? "bad" : "warn"}>
-                {net >= 0 ? "∞" : s.cash / -net > 120 ? tr("10+ yrs") : `${Math.max(0, s.cash / -net).toFixed(1)} mo`}
+                {net >= 0 ? "∞" : s.cash / -net > 120 ? tr("10+ yrs") : tr("{{n}} mo", { n: Math.max(0, s.cash / -net).toFixed(1) })}
               </b>
             </div>
             {(() => {
@@ -282,33 +295,30 @@ function Top({
         <button
           type="button"
           id="save-menu"
-          className={due ? "btn sm" : "btn sm ghost"}
+          className="btn"
           onClick={openMenu}
+          aria-label={due ? tr("Back up") : tr("Save & menu")}
           title={t("Save, load, new game")}
         >
           <Icon name="menu" size={17} />
-          {due ? tr("Back up") : tr("Save & menu")}
+          <span className="lbl">{due ? tr("Back up") : tr("Save & menu")}</span>
+          {due ? <span className="dotn">!</span> : null}
         </button>
       </div>
       <div className="console" title={t("Game time")}>
         <DayRing s={s} />
-        <span className="date" style={{ whiteSpace: "nowrap" }}>
+        <span className="date">
           {weekday(s)} {shortDate(s)}
-          {lang() === "en" ? "," : ""} {d.getFullYear()}{" "}
-          <span
-            className="dim"
-            style={{ whiteSpace: "nowrap" }}
+          {lang() === "en" ? "," : ""} {d.getFullYear()}
+          <small
             title={tr("Quarter {{v0}} of {{v1}}: the leadership plan runs until {{v2}}", {
-              v0: Math.floor(d.getMonth() / 3) + 1,
+              v0: q,
               v1: d.getFullYear(),
-              v2: ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][Math.floor(d.getMonth() / 3)],
+              v2: ["Mar 31", "Jun 30", "Sep 30", "Dec 31"][q - 1],
             })}
           >
-            · Q{Math.floor(d.getMonth() / 3) + 1}
-          </span>
-          <small className={s.speed ? "on" : ""}>
-            {String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} ·{" "}
-            {s.speed ? (clockHour() >= 9 && clockHour() < 18 ? tr("working hours") : tr("after hours")) : "paused"}
+            Q{q} · {String(Math.floor(h)).padStart(2, "0")}:{String(Math.floor((h % 1) * 4) * 15).padStart(2, "0")} ·{" "}
+            {s.speed ? (inWorkHours(s) ? tr("working hours") : tr("after hours")) : tr("paused")}
           </small>
         </span>
         <div className="seg" role="group" aria-label={t("Game speed")}>
@@ -941,6 +951,7 @@ export function App() {
   const [route, go] = useRoute();
   const [pal, setPal] = useState(false),
     [menu, setMenu] = useState(false),
+    [more, setMore] = useState(false),
     [rep, setRep] = useState(false);
 
   useEffect(() => {
@@ -1018,12 +1029,17 @@ export function App() {
         inboxN={unseen(s, ins).filter((i) => i.level !== "tip").length}
       />
       <nav className="nav" aria-label={t("Screens")}>
-        {SCREENS.map(([k, l]) => (
-          <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}>
-            <Icon name={k} />
-            {t(l)}
-            {badge[k] ? <span className="badge mute">{badge[k]}</span> : null}
-          </a>
+        {NAV.map((g) => (
+          <Fragment key={g.k[0]}>
+            {g.l && <div className="navh">{g.l()}</div>}
+            {g.k.map((k) => (
+              <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}>
+                <Icon name={k} />
+                {t(labelOf(k))}
+                {badge[k] ? <span className="badge mute">{badge[k]}</span> : null}
+              </a>
+            ))}
+          </Fragment>
         ))}
         <div className="navfoot">
           <Hints items={[t("Space pauses"), t("1–4 change the speed"), t("⌘K opens commands"), `v${__APP_VERSION__}`]} />
@@ -1044,17 +1060,56 @@ export function App() {
       </main>
 
       <nav className="mobilebar" aria-label={t("Screens")}>
-        {SCREENS.filter(([k]) => k !== "engine").map(([k, l]) => (
+        {PHONE.map((k) => (
           <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined}>
-            <Icon name={k} />
-            {t(l).split(" ")[0]}
+            <Icon name={k} size={21} />
+            {t(labelOf(k))}
+            {k === "mail" && badge.mail ? <span className="dotn">{badge.mail > 99 ? "99+" : badge.mail}</span> : null}
           </a>
         ))}
-        <button type="button" className="mbtn" onClick={() => setMenu(true)}>
-          <Icon name="engine" />
-          {t("Game")}
+        <button
+          type="button"
+          className={"mbtn" + (PHONE.includes(route) ? "" : " on")}
+          aria-haspopup="dialog"
+          aria-expanded={more}
+          onClick={() => setMore(true)}
+        >
+          <Icon name="more" size={21} />
+          {tr("More")}
         </button>
       </nav>
+      {more && (
+        <CardModal title={tr("All screens")} close={() => setMore(false)}>
+          <nav className="moregrid" aria-label={tr("All screens")}>
+            {SCREENS.map(([k, l]) => (
+              <a key={k} href={"#" + k} aria-current={route === k ? "page" : undefined} onClick={() => setMore(false)}>
+                <Icon name={k} size={21} />
+                {t(l)}
+              </a>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                setMore(false);
+                setPal(true);
+              }}
+            >
+              <Icon name="search" size={21} />
+              {tr("Search")}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMore(false);
+                setMenu(true);
+              }}
+            >
+              <Icon name="menu" size={21} />
+              {tr("Save & menu")}
+            </button>
+          </nav>
+        </CardModal>
+      )}
       {pal && <Palette s={s} close={() => setPal(false)} go={go} />}
       {menu && <Menu close={() => setMenu(false)} />}
       {rep && <RepModal s={s} close={() => setRep(false)} />}

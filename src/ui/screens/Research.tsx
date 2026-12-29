@@ -28,6 +28,10 @@ export function Research({ s }: Props) {
   const leftL = left > 730 ? tr("≈ {{v0}} years left", { v0: (left / 365).toFixed(1) }) : tr("≈ {{left}} days left", { left });
   return (
     <div className="stack" style={{ gap: 14, width: "100%" }}>
+      <div>
+        <h1>{tr("Research")}</h1>
+        <p className="mute small">{tr("Study a technology before you build on it.")}</p>
+      </div>
       <Tabs
         tabs={[
           ["overview", tr("Overview")],
@@ -37,9 +41,7 @@ export function Research({ s }: Props) {
         set={setTab}
       />
       {tab === "overview" && (
-        <div
-          style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.2fr) minmax(0, 1fr)", gap: 14, alignItems: "start", width: "100%" }}
-        >
+        <div className="resgrid">
           <div className="card stack" style={{ gap: 8 }}>
             <div className="cardh">
               <h3>{cur ? tr("Researching {{l}}", { l: cur.o.l }) : tr("Nothing being researched")}</h3>
@@ -211,11 +213,11 @@ export function Research({ s }: Props) {
                           <div className="row between">
                             <b className="small">{tx(t.o.l)}</b>
                             {done ? (
-                              <Pill k="good">researched</Pill>
+                              <Pill k="good">{tr("researched")}</Pill>
                             ) : R.cur === t.id ? (
-                              <Pill k="info">researching</Pill>
+                              <Pill k="info">{tr("researching")}</Pill>
                             ) : !can ? (
-                              <Pill>from {t.o.yr}</Pill>
+                              <Pill>{tr("from {{v0}}", { v0: t.o.yr })}</Pill>
                             ) : fresh ? (
                               <Pill k="warn">{tr("bleeding edge")}</Pill>
                             ) : null}

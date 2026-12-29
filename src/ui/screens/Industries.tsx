@@ -111,8 +111,8 @@ export function Industries({ s }: { s: GameState }) {
         ])}
       </div>
       <div className="grid ind-body" style={{ gridTemplateColumns: "minmax(0, 1.7fr) minmax(0, 1fr)", alignItems: "start" }}>
-        <div className="card">
-          <table className="tbl">
+        <div className="card scroll">
+          <table className="table indtable">
             <caption className="sr-only">{tr("Industries: who buys business software")}</caption>
             <thead>
               <tr>
@@ -136,12 +136,12 @@ export function Industries({ s }: { s: GameState }) {
                     {r.mine.length ? <span className="small mute"> {tr("· {{n}} of yours", { n: r.mine.length })}</span> : null}
                   </th>
                   {(["share", "value", "market"] as const).map((k) => (
-                    <td key={k} style={{ minWidth: 120 }}>
-                      <div className="row" style={{ gap: 6, alignItems: "center" }}>
-                        <span className="num" style={{ minWidth: 54 }}>
+                    <td key={k}>
+                      <div className="row" style={{ gap: 6, alignItems: "center", flexWrap: "nowrap" }}>
+                        <span className="num" style={{ minWidth: 46 }}>
                           {k === "value" ? `${r.value.toFixed(2)}×` : pct(r[k])}
                         </span>
-                        <div style={{ flex: 1, minWidth: 48 }}>
+                        <div style={{ flex: 1, minWidth: 34 }}>
                           <Bar v={(100 * r[k]) / max[k]} />
                         </div>
                       </div>

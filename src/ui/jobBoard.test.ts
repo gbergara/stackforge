@@ -106,7 +106,7 @@ describe("[#324] compact job board", () => {
     const board = viewHiring(s);
     for (const text of ["Puestos abiertos (1)", "Puesto", "Equipo", "Nivel", "Ubicación", "Sueldo", "Candidatos", "Publicada", "Acciones"])
       expect(board, text).toContain(text);
-    expect(board).toContain("Abierta");
+    expect(board).toContain("Abrir");
     const detail = renderToStaticMarkup(createElement(JobDetail, { s, j }));
     expect(detail).toContain("Cerrar oferta");
     expect(detail).toContain("Candidatos");

@@ -1,0 +1,768 @@
+/* The game's frame: HUD, navigation, HQ, the office scene and the title screen. Screens' own styles are in styles.css.
+   Heights: --hud is the header's height, so full-height screens can subtract it. */
+:root {
+  --hud: 64px;
+}
+.app {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 208px minmax(0, 1fr);
+  height: 100%;
+}
+
+/* ---------- HUD ---------- */
+.top {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: var(--hud);
+  padding: 0 14px 0 12px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 186px;
+}
+.logo {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #ffb547, #ff7a45);
+  color: #1a1206;
+  font: 700 17px var(--fd);
+}
+.brand b,
+.brand small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand b {
+  font: 700 15px / 1.2 var(--fd);
+}
+.brand small {
+  color: var(--mute);
+  font-size: 12px;
+}
+.topstats {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: stretch;
+  gap: 2px;
+}
+.tstat {
+  display: grid;
+  align-content: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+}
+a.tstat,
+button.tstat {
+  cursor: pointer;
+}
+a.tstat:hover,
+button.tstat:hover {
+  background: var(--panel2);
+}
+.tstat span {
+  order: -1;
+  color: var(--mute);
+  font: 500 11px / 1.3 var(--f);
+}
+.tstat b {
+  font: 600 15px / 1.25 var(--fm);
+  letter-spacing: -0.03em;
+}
+.tstat b .dim {
+  display: none;
+}
+.hudbtns {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.iconbtn,
+.hudbtns .btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+}
+.hudbtns .btn.primary {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--acc-ink);
+}
+.iconbtn:hover,
+.hudbtns .btn:hover {
+  border-color: var(--line2);
+}
+.iconbtn.hot {
+  color: var(--acc);
+}
+.dotn {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--bad);
+  color: var(--on);
+  font: 600 11px / 18px var(--fm);
+  text-align: center;
+}
+/* the clock: the control you use most, so it is the only filled block in the header */
+.console {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 4px 4px 4px 10px;
+  border-radius: 12px;
+  background: var(--panel2);
+}
+.dayring {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+.console .date {
+  display: grid;
+  min-width: 118px;
+  font: 600 13.5px / 1.3 var(--fm);
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+.console .date small {
+  color: var(--mute);
+  font: 500 11.5px / 1.3 var(--f);
+  letter-spacing: 0;
+}
+.console .seg {
+  border: 0;
+  border-radius: 9px !important;
+  background: var(--panel);
+}
+.console .seg button {
+  min-width: 34px;
+  min-height: 36px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 9px;
+}
+.console .seg button svg {
+  display: block;
+  margin: auto;
+}
+
+/* ---------- navigation ---------- */
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 8px 12px;
+  overflow-y: auto;
+  background: var(--bg2);
+  border-right: 1px solid var(--line);
+}
+.navh {
+  margin: 12px 10px 3px;
+  color: var(--dim);
+  font: 500 12px / 1.4 var(--f);
+}
+.nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  color: var(--mute);
+  font-weight: 500;
+  text-decoration: none;
+}
+.nav a:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+.nav a[aria-current="page"] {
+  background: var(--panel2);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nav a[aria-current="page"] svg {
+  color: var(--acc);
+}
+.nav svg {
+  flex: none;
+}
+.nav .badge {
+  margin-left: auto;
+}
+.navfoot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 6px 0;
+}
+.mobilebar {
+  display: none;
+}
+.main {
+  padding: 20px clamp(16px, 2.2vw, 32px) 28px;
+  overflow-y: auto;
+}
+
+/* ---------- HQ ---------- */
+.hqwrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: calc(100dvh - var(--hud) - 42px);
+  min-height: 520px;
+}
+.hqtop {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+.hqtop h1 {
+  font-size: 24px;
+}
+.hqtop .eyebrow {
+  margin: 0;
+}
+.hqtitle {
+  flex: 0 1 auto;
+  max-width: 300px;
+}
+.ktiles {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.ktile {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  padding: 8px 12px 9px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.ktile span,
+.ktile small {
+  color: var(--mute);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ktile b {
+  font: 600 20px / 1.2 var(--fm);
+  letter-spacing: -0.04em;
+}
+.ktile svg {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  width: 38%;
+  height: 26px;
+}
+.hq {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 392px);
+  gap: 14px;
+  min-height: 0;
+}
+.hqmain {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+/* the office fills the whole card; its tabs float on top */
+.hqmain.stage {
+  padding: 0;
+}
+.hqmain.stage > .tabs {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px #0003;
+}
+.hqmain.stage > .tabs button {
+  margin: 0;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 8px;
+}
+.hqmain.stage > .tabs button[aria-selected="true"] {
+  background: var(--panel2);
+}
+.hqoffice {
+  flex: 1;
+  min-height: 0;
+}
+.hqscroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  align-content: start;
+}
+.hqside {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* ---------- the office scene ---------- */
+.office {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #163238;
+  touch-action: pan-y;
+}
+:root[data-theme="light"] .office {
+  background: #c8dbd8;
+}
+.office canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+.living-scene .office {
+  height: min(540px, 62vw);
+}
+.officetip,
+.officemsg {
+  position: absolute;
+  left: 50%;
+  margin: 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #0b1a1df0;
+  color: #eaf3f1;
+  font: 600 12.5px / 1.4 var(--f);
+  text-align: center;
+  pointer-events: none;
+}
+.officetip {
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+.officetip.tenant {
+  background: #17434af0;
+}
+.officemsg {
+  bottom: 44px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+}
+.officezoom {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: grid;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px #0003;
+}
+.officezoom button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.officezoom button:hover:not(:disabled) {
+  background: var(--panel2);
+}
+.officezoom button:disabled {
+  color: var(--dim);
+  cursor: default;
+}
+.office .legend2 {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 5px 11px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 2px 10px #0003;
+  color: var(--ink);
+  font-size: 12px;
+}
+.office .legend2 i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+
+/* ---------- the title screen: the room where it starts, by day or by night ---------- */
+.landing {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 16px;
+  height: 100%;
+  padding: 16px clamp(16px, 7vw, 110px);
+  overflow: auto;
+  background: #0b1a20 var(--room) 72% 50% / cover no-repeat;
+}
+.landtop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-self: end;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.landcard {
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 30px;
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: 0 24px 60px #0006;
+}
+.landing h1 {
+  font-size: clamp(36px, 5vw, 48px);
+  letter-spacing: -0.02em;
+}
+.landtag {
+  color: var(--mute);
+  font-size: 17px;
+  line-height: 1.45;
+  text-wrap: balance;
+}
+.landfoot {
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+/* ---------- smaller windows ---------- */
+@media (min-width: 1700px) {
+  .tstat {
+    padding: 0 12px;
+  }
+  .tstat b .dim {
+    display: inline;
+  }
+}
+@media (max-width: 1599px) {
+  .hudbtns #save-menu .lbl {
+    display: none;
+  }
+}
+@media (max-width: 1439px) {
+  .tstat.hide-sm {
+    display: none;
+  }
+}
+@media (max-width: 1180px) {
+  .top {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    padding-block: 8px;
+  }
+  .brand {
+    flex: 1 1 auto;
+  }
+  .topstats {
+    order: 3;
+    flex: 1 0 100%;
+  }
+  :root {
+    --hud: 108px;
+  }
+}
+@media (max-width: 1100px) {
+  .hqwrap {
+    height: auto;
+  }
+  .hq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hqoffice {
+    flex: none;
+    height: clamp(300px, 66vw, 560px);
+  }
+  .hqtop {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .hqtitle {
+    max-width: none;
+  }
+}
+@media (max-width: 900px) {
+  .app {
+    grid-template: auto minmax(0, 1fr) 60px / minmax(0, 1fr);
+  }
+  .nav {
+    display: none;
+  }
+  .top {
+    gap: 4px 8px;
+    padding: 8px 12px 4px;
+  }
+  .brand {
+    flex: 0 0 auto;
+  }
+  .brand > div:last-child {
+    display: none;
+  }
+  .hudbtns {
+    margin-left: auto;
+  }
+  .topstats {
+    justify-content: space-between;
+  }
+  .tstat {
+    min-height: 38px;
+    padding: 0 4px;
+  }
+  .tstat b {
+    font-size: 14px;
+  }
+  .main {
+    padding: 14px 14px 24px;
+  }
+  .mobilebar {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    background: var(--bg2);
+    border-top: 1px solid var(--line);
+  }
+  .mobilebar a,
+  .mobilebar .mbtn {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 2px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--mute);
+    font: 500 12px / 1.2 var(--f);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .mobilebar [aria-current="page"],
+  .mobilebar .mbtn.on {
+    color: var(--acc);
+  }
+  .mobilebar .dotn {
+    top: 4px;
+    right: calc(50% - 24px);
+  }
+  .ktiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  /* one row for what you tap (decisions, alerts, menu), one for the clock, one for the money */
+  .console {
+    order: 2;
+    flex: 1 0 100%;
+    justify-content: space-between;
+  }
+  .hqoffice {
+    height: 86vw;
+  }
+  .office .legend2 {
+    right: 58px;
+    padding: 4px 9px;
+    font-size: 11.5px;
+    gap: 2px 10px;
+  }
+  .landing {
+    background-position: 62% 0;
+    padding: 12px;
+  }
+  .landcard {
+    align-self: end;
+    padding: 22px;
+  }
+}
+/* the narrowest phones: the clock text says what the ring draws */
+@media (max-width: 385px) {
+  .topstats {
+    justify-content: space-between;
+    gap: 0;
+  }
+  .tstat {
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
+    padding: 0 3px;
+  }
+  .tstat span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tstat b {
+    font-size: 14px;
+  }
+  .dayring {
+    display: none;
+  }
+  .console {
+    gap: 4px;
+  }
+  .console .date {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .console .date small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .console .seg {
+    flex: none;
+  }
+  .console .seg button {
+    min-width: 30px;
+    padding: 0 3px;
+  }
+}
+@media (max-height: 780px) and (min-width: 1101px) {
+  .hqwrap {
+    height: calc(100dvh - var(--hud) - 28px);
+    min-height: 0;
+    gap: 10px;
+  }
+}
+@media (max-height: 780px) and (min-width: 901px) {
+  .main {
+    padding-block: 12px 16px;
+  }
+  .nav a {
+    min-height: 31px;
+    padding-block: 3px;
+  }
+  .navh {
+    margin-top: 7px;
+  }
+  .navfoot ul {
+    display: none;
+  }
+}
+@media (max-height: 640px) and (min-width: 901px) {
+  .ktile small,
+  .office .legend2 {
+    display: none;
+  }
+}
+
+/* a phone shows one row of tabs that scrolls sideways; the fade says there is more */
+@media (max-width: 700px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    mask-image: linear-gradient(90deg, #0000, #000 14px calc(100% - 28px), #0000);
+  }
+  .card .tabs,
+  .hqmain.stage > .tabs {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .hqmain.stage > .tabs {
+    right: 12px;
+    padding: 3px;
+    mask-image: none;
+  }
+  .hqmain.stage > .tabs button {
+    padding-inline: 10px;
+  }
+}
+
+/* every screen, from the mobile "More" button */
+.moregrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.moregrid a,
+.moregrid button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 6px;
+  min-height: 76px;
+  padding: 8px 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  color: var(--ink);
+  font: 500 13px / 1.25 var(--f);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+.moregrid [aria-current="page"] {
+  border-color: var(--acc);
+}

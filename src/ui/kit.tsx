@@ -32,6 +32,16 @@ export const ICONS: Record<string, ReactNode> = {
   life: <>{P("M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z")}</>,
   search: <>{P("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-4.3-4.3")}</>,
   pause: <>{P("M8 5v14M16 5v14")}</>,
+  plus: <>{P("M12 5v14M5 12h14")}</>,
+  minus: <>{P("M5 12h14")}</>,
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </g>
+  ),
+  industries: <>{P("M3 21V10l6 4v-4l6 4V4h5v17zM8 17h.01M12 17h.01M16 17h.01")}</>,
 };
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
@@ -207,8 +217,16 @@ export function Tabs<T extends string>({
   /** reason a tab is off (focusable, aria-disabled, click ignored); keep it visible so the player knows it exists */
   disabled?: Partial<Record<T, ReactNode>>;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  // on a phone the row scrolls sideways: bring the open tab into view without moving the page
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the open tab changes
+  useEffect(() => {
+    const el = list.current,
+      on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [cur]);
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={list}>
       {tabs.map(([k, l]) => {
         const why = disabled?.[k];
         return (

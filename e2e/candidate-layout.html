@@ -42,7 +42,7 @@ game.onload = async () => {
       check(d.querySelector(".jobs-table"), "missing compact job table");
       const main = d.querySelector(".main");
       check(main.scrollWidth <= main.clientWidth + 1, "hiring screen overflow");
-      const open = [...d.querySelectorAll(".jobs-table button")].find(b => ["Open", "Abierta"].includes(b.textContent.trim()));
+      const open = [...d.querySelectorAll(".jobs-table button")].find(b => ["Open", "Abrir"].includes(b.textContent.trim()));
       check(open, "missing open job button");
       open.click();
       await wait();

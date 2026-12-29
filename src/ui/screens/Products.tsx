@@ -477,7 +477,6 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         </div>
         {p.frozen != null && (
           <div className="alert tip" style={{ marginTop: 10 }}>
-            <div />
             <div>
               <b>{tr("❄ Development frozen since {{v0}}", { v0: shortDate(s, p.frozen) })}</b>
               <p>
@@ -1176,7 +1175,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                     {f.ver ?? "pre-1.0"}
                   </span>
                   <span>{tx(f.name)}</span>
-                  {f.origin === "request" && <Pill k="acc">requested</Pill>}
+                  {f.origin === "request" && <Pill k="acc">{tr("requested")}</Pill>}
                 </div>
               ))}
               {!done.length && <span className="mute small">{tr("Nothing shipped yet.")}</span>}

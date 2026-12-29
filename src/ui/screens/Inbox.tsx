@@ -26,12 +26,12 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
         list.slice(0, 8).map((i) => {
           const seen = !fresh.includes(i);
           return (
-            <div key={i.title} className={"alert " + i.level} style={seen ? { opacity: 0.6 } : undefined}>
+            <div key={i.title} className={"alert " + i.level + (seen ? " faded" : "")}>
               <div>
                 <b>{tx(i.title)}</b>
                 <p>{tx(i.text)}</p>
               </div>
-              <div className="stack" style={{ gap: 4 }}>
+              <div className="alertacts">
                 {i.go && (
                   <button
                     className="btn sm"
@@ -46,7 +46,7 @@ export function Attention({ s, go, items }: { s: GameState; go: Go; items: Insig
                 {!seen && (
                   <button
                     className="btn sm ghost"
-                    aria-label={tr("Dismiss: {{title}}", { title: i.title })}
+                    aria-label={tr("Dismiss: {{title}}", { title: tx(i.title) })}
                     title={tr("Hide for {{ACK_DAYS}} days, or until it gets worse", { ACK_DAYS })}
                     onClick={() => ack(i)}
                   >

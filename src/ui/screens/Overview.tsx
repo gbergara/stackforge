@@ -55,7 +55,7 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 }
 
 export function Overview({ s, go }: Props) {
-  const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "today");
+  const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "office");
   const stalled = s.products.filter((p) => p.mig && s.day - (p.mig.moved ?? p.mig.start) >= 21).length;
   const net = mrr(s) - burn(s);
   const runway = net < 0 ? s.cash / -net : null;
@@ -76,58 +76,57 @@ export function Overview({ s, go }: Props) {
   const overdue = s.receivables.filter((i) => s.day > i.due);
   return (
     <div className="hqwrap">
-      <div className="head slim">
-        <div>
-          <div className="eyebrow">
-            {STAGE(s)} · {tr(LAYOUTS[s.layout].l)}
-          </div>
+      <div className="hqtop">
+        <div className="hqtitle">
           <h1>{tr("Company command")}</h1>
-        </div>
-        <div className="row">
-          <span className="eyebrow">
-            {s.company ? tr("{{name}} · since {{founded}}", { name: s.company.name, founded: s.company.founded }) : tr("no company yet")}
+          <div className="small mute">
+            {STAGE(s)} · {tr(LAYOUTS[s.layout].l)}
             {s.employment ? tr(" · employed at {{client}}", { client: s.employment.client }) : ""}
-          </span>
+          </div>
         </div>
-      </div>
-      <div className="ktiles hqkpis">
-        <Tile
-          l={tr("Cash")}
-          v={fmtK(s.cash)}
-          c="var(--acc)"
-          data={s.hist.cash}
-          sub={
-            runway != null ? (runway > 120 ? tr("10+ years of runway") : tr("{{v0}} months runway", { v0: runway.toFixed(1) })) : "covered"
-          }
-        />
-        <Tile
-          l={tr("MRR")}
-          v={fmtK(mrr(s))}
-          c="var(--good)"
-          data={s.hist.mrr}
-          sub={tr("{{length}} live", { length: s.products.filter((p) => p.stage === "live").length })}
-        />
-        <Tile
-          l={tr("Users")}
-          v={fmtN(s.products.reduce((a, p) => a + p.users, 0))}
-          c="var(--cyan)"
-          data={s.hist.users}
-          sub={tr("{{bugs}} open bugs", { bugs })}
-        />
-        <Tile
-          l={staff.length ? tr("Team morale") : tr("Your morale")}
-          v={`${morale}%`}
-          c={morale < 45 ? "var(--bad)" : "var(--violet)"}
-          data={[morale, morale]}
-          sub={tr(s.people.length === 1 ? "{{n}} person" : "{{n}} people", { n: s.people.length })}
-        />
+        <div className="ktiles hqkpis">
+          <Tile
+            l={tr("Cash")}
+            v={fmtK(s.cash)}
+            c="var(--acc)"
+            data={s.hist.cash}
+            sub={
+              runway != null
+                ? runway > 120
+                  ? tr("10+ years of runway")
+                  : tr("{{v0}} months runway", { v0: runway.toFixed(1) })
+                : tr("covered")
+            }
+          />
+          <Tile
+            l={tr("MRR")}
+            v={fmtK(mrr(s))}
+            c="var(--good)"
+            data={s.hist.mrr}
+            sub={tr("{{length}} live", { length: s.products.filter((p) => p.stage === "live").length })}
+          />
+          <Tile
+            l={tr("Users")}
+            v={fmtN(s.products.reduce((a, p) => a + p.users, 0))}
+            c="var(--cyan)"
+            data={s.hist.users}
+            sub={tr("{{bugs}} open bugs", { bugs })}
+          />
+          <Tile
+            l={staff.length ? tr("Team morale") : tr("Your morale")}
+            v={`${morale}%`}
+            c={morale < 45 ? "var(--bad)" : "var(--violet)"}
+            data={[morale, morale]}
+            sub={tr(s.people.length === 1 ? "{{n}} person" : "{{n}} people", { n: s.people.length })}
+          />
+        </div>
       </div>
       <div className="hq">
-        <section className="card hqmain">
+        <section className={"card hqmain" + (tab === "office" ? " stage" : "")}>
           <Tabs
             tabs={[
-              ["today", tr("Briefing")],
               ["office", tr("Office")],
+              ["today", tr("Briefing")],
               ["money", tr("Money")],
               ["moves", stalled ? tr("Migrations ({{n}} stalled)", { n: stalled }) : tr("Migrations")],
             ]}

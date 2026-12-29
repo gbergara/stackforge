@@ -88,7 +88,6 @@ export function Acquire({ s }: { s: GameState }) {
           )}
         </p>
         <div className="alert tip">
-          <div />
           <div>
             <b>{tr("Due diligence: check before you pay")}</b>
             <p>

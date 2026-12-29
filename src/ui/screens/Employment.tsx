@@ -369,7 +369,7 @@ export function Employment({ s }: { s: GameState }) {
                         </Pill>
                       ) : null
                     ) : (
-                      <Pill>from {pv.from}</Pill>
+                      <Pill>{tr("from {{v0}}", { v0: pv.from })}</Pill>
                     )}
                   </div>
                   {on && (
