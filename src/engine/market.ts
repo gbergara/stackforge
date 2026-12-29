@@ -1,7 +1,7 @@
 import { ownPct } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
 //  - Index paths: each index passes through its real year-end close (approximate, from the exchanges' published
@@ -46,7 +46,7 @@ export const EXCHANGES: Exchange[] = [
     cc: "US",
     ccy: "$",
     from: 1971,
-    note: tr("Where tech companies list: Microsoft, Apple, Amazon, Google…"),
+    note: kept("Where tech companies list: Microsoft, Apple, Amazon, Google…"),
     close: {
       1995: 1052,
       1996: 1291,
@@ -88,7 +88,7 @@ export const EXCHANGES: Exchange[] = [
     cc: "ES",
     ccy: "€",
     from: 1992,
-    note: tr("Spain's main market. Tech firms listed on its Nuevo Mercado in 2000–2007."),
+    note: kept("Spain's main market. Tech firms listed on its Nuevo Mercado in 2000–2007."),
     close: {
       1995: 3631,
       1996: 4558,
@@ -130,7 +130,7 @@ export const EXCHANGES: Exchange[] = [
     cc: "DE",
     ccy: "€",
     from: 1988,
-    note: tr("Germany's market; its Neuer Markt was Europe's tech board in 1997–2003."),
+    note: kept("Germany's market; its Neuer Markt was Europe's tech board in 1997–2003."),
     close: {
       1995: 2254,
       1996: 2889,
@@ -172,7 +172,7 @@ export const EXCHANGES: Exchange[] = [
     cc: "GB",
     ccy: "£",
     from: 1984,
-    note: tr("Europe's biggest exchange by value for most of these years."),
+    note: kept("Europe's biggest exchange by value for most of these years."),
     close: {
       1995: 3689,
       1996: 4119,
@@ -214,7 +214,7 @@ export const EXCHANGES: Exchange[] = [
     cc: "FR",
     ccy: "€",
     from: 1987,
-    note: tr(
+    note: kept(
       "The Paris Bourse until 2000, when it merged with Amsterdam and Brussels into Euronext; Lisbon, Dublin, Oslo and Milan joined later.",
     ),
     close: {

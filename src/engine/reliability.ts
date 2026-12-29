@@ -187,7 +187,17 @@ export function opsNeed(s: GameState, p: Product): string {
   const h30 = downHours(s, p, 30),
     eb = errorBudget(s, p),
     misses = (p.incidents ?? []).filter((i) => i.credit && s.day - i.d < 90).length;
-  const nums = `on-call coverage ${Math.round(cover * 100)}%: ops effort ${opsEffort(p).toFixed(2)} of ${opsNeedEffort(p).toFixed(2)} needed${ops.length && opsEffort(p) < 0.05 ? `; none of your ${ops.length} ops engineer${ops.length === 1 ? "" : "s"} works on it (put them in a team responsible for Ops on it, e.g. a Platform team)` : ""}`;
+  const nums = tr("on-call coverage {{v0}}%: ops effort {{v1}} of {{v2}} needed{{v3}}", {
+    v0: Math.round(cover * 100),
+    v1: opsEffort(p).toFixed(2),
+    v2: opsNeedEffort(p).toFixed(2),
+    v3:
+      ops.length && opsEffort(p) < 0.05
+        ? tr("; none of your {{n}} ops engineers works on it (put them in a team responsible for Ops on it, e.g. a Platform team)", {
+            n: ops.length,
+          })
+        : "",
+  });
   if (misses) return tr("{{name}} missed its SLA recently and paid service credits ({{nums}})", { name: p.name, nums });
   if (eb && eb.left < 0)
     return tr("{{name}} used its whole error budget: {{v1}} down in 30 days ({{nums}})", { name: p.name, v1: fmtH(h30), nums });
@@ -209,7 +219,11 @@ function suggestOps(s: GameState, p: Product, h: number) {
   const why =
     opsNeed(s, p) ||
     (opsCover(p) < 0.5
-      ? `${p.name} was just down ${fmtH(h)} and ${opsCover(p) < 0.2 ? "nobody" : "too few people"} watch the servers`
+      ? tr("{{v0}} was just down {{v1}} and {{v2}} watch the servers", {
+          v0: p.name,
+          v1: fmtH(h),
+          v2: opsCover(p) < 0.2 ? tr("nobody") : tr("too few people"),
+        })
       : "");
   if (!why || s.jobs.some((j) => j.role === "ops") || (s.opsAsked != null && s.day - s.opsAsked < 60)) return;
   s.opsAsked = s.day;

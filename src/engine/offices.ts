@@ -308,7 +308,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     city: c,
     kind: k,
     area,
-    name: `${m2} m² ${r.pick(["office floor", "loft", "studio office", "former warehouse", "corner office"])}, ${area}`,
+    name: `${m2} m² ${r.pick([tr("office floor"), "loft", tr("studio office"), tr("former warehouse"), tr("corner office")])}, ${area}`,
     m2,
     desks,
     cond,

@@ -1,3 +1,4 @@
+import { kept, tx } from "../i18n/core";
 import { fmt$ } from "./core";
 import { worldOf } from "./data/world";
 // [M81] Letting someone go without cause, by the labour law of the country where they work, as it stood in that year.
@@ -21,8 +22,9 @@ export function severance(s: GameState, p: Person, probation: boolean, economic 
     y = year(s),
     cc = workCountry(s, p),
     big = s.people.length;
-  if (probation) return { amt: 0, law: "probation", parts: ["On probation: no notice, no severance"] };
-  if (isContractor(s, p)) return { amt: m, law: "their contractor agreement", parts: ["One month's notice under the contract"] };
+  if (probation) return { amt: 0, law: "probation", parts: [tx(kept("On probation: no notice, no severance"))] };
+  if (isContractor(s, p))
+    return { amt: m, law: kept("their contractor agreement"), parts: [tx(kept("One month's notice under the contract"))] };
   const out: [string, number][] = [];
   const add = (l: string, v: number) => {
     if (v > 0.5) out.push([l, v]);
@@ -153,9 +155,16 @@ export function severance(s: GameState, p: Person, probation: boolean, economic 
         law = w.sev(yrs, m, d, y, add);
         break;
       }
-      law = "local law";
+      law = kept("local law");
       add("One month per year worked", Math.max(1, Math.floor(yrs)) * m);
     }
   }
-  return { amt: Math.round(out.reduce((a, [, v]) => a + v, 0)), law, parts: out.map(([l, v]) => `${l}: ${fmt$(v)}`) };
+  return {
+    amt: Math.round(out.reduce((a, [, v]) => a + v, 0)),
+    law,
+    // only read where one person's exit is shown: a big company adds up thousands of these
+    get parts() {
+      return out.map(([l, v]) => `${tx(l)}: ${fmt$(v)}`);
+    },
+  };
 }

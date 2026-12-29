@@ -743,7 +743,7 @@ function DbSaves({ close }: { close: () => void }) {
               toast(
                 ok
                   ? t("The browser will keep your saves.")
-                  : "The browser said no (it decides by how much you use the site). Keep saving to a file.",
+                  : tr("The browser said no (it decides by how much you use the site). Keep saving to a file."),
               );
               void storageUsage().then(setU);
             })

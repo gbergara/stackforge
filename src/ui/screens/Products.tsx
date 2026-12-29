@@ -335,7 +335,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
           </div>
         ))}
         <div className="small">
-          <span className="mute">{tr("Hosting:")}</span> <span className="num">{fmt$(host)}/mo</span>{" "}
+          <span className="mute">{tr("Hosting:")}</span> <span className="num">{tr("{{v0}}/mo", { v0: fmt$(host) })}</span>{" "}
           {previewAppStore
             ? tr("distributed by app stores, no servers")
             : previewOffline
@@ -1043,7 +1043,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                       {p.press.outlet}: {p.press.score}/10
                     </b>
                     <p>
-                      “{p.press.quote}”{" "}
+                      “{tx(p.press.quote)}”{" "}
                       {s.day - p.press.day < 30
                         ? tr("New users ×{{v0}} for another {{v1}} days.", {
                             v0: (1 + p.press.boost * (1 - (s.day - p.press.day) / 30)).toFixed(2),
@@ -1057,7 +1057,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               <label className="field">
                 <span className="lbl">
                   {tr("Price per {{v0}}", {
-                    v0: p.model === "once" ? "licence" : p.model === "ads" ? tr("user per month (ad revenue)") : "month",
+                    v0: p.model === "once" ? tr("licence") : p.model === "ads" ? tr("user per month (ad revenue)") : tr("month"),
                   })}
                 </span>
                 <input
@@ -1085,7 +1085,8 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               {p.model === "ads" && Math.abs(p.price - bestAdRate(p)) > 0.01 && (
                 <div className="row between small">
                   <span className="mute">
-                    {tr("Best long-run ad rate ≈")} <b className="num">{fmt$2(bestAdRate(p))}</b>/user
+                    {tr("Best long-run ad rate ≈")} <b className="num">{fmt$2(bestAdRate(p))}</b>
+                    {tr("/user")}
                     {p.price > bestAdRate(p)
                       ? tr(": fewer ads, users stay longer, more earned over their stay")
                       : tr(": more ads would earn more per user")}
@@ -1097,7 +1098,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               )}
               <div className="row between small">
                 <span className="mute">{tr("Hosting")}</span>
-                <span className="num">{fmt$(hostingOf(p, s))}/mo</span>
+                <span className="num">{tr("{{v0}}/mo", { v0: fmt$(hostingOf(p, s)) })}</span>
               </div>
               {(() => {
                 const yr = year(s) + dateOf(s).getMonth() / 12,
@@ -1106,7 +1107,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 return fee > 0 ? (
                   <div className="row between small">
                     <span className="mute">{tr("Store and platform fees")}</span>
-                    <span className="num">−{fmt$(fee)}/mo</span>
+                    <span className="num">−{tr("{{v0}}/mo", { v0: fmt$(fee) })}</span>
                   </div>
                 ) : null;
               })()}
@@ -1135,7 +1136,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                 })()}
               <div className="row between small">
                 <span className="mute">{tr("Enterprise contracts")}</span>
-                <span className="num">{fmt$(p.bonusMrr)}/mo</span>
+                <span className="num">{tr("{{v0}}/mo", { v0: fmt$(p.bonusMrr) })}</span>
               </div>
               <div className="small">{eraReadout(s, p.stack)}</div>
               <div className="row between small">
@@ -1172,7 +1173,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               {(allChanges ? done : done.slice(0, 12)).map((f) => (
                 <div key={f.id} className="row small">
                   <span className="num dim" style={{ width: 70 }}>
-                    {f.ver ?? "pre-1.0"}
+                    {f.ver ?? tr("pre-1.0")}
                   </span>
                   <span>{tx(f.name)}</span>
                   {f.origin === "request" && <Pill k="acc">{tr("requested")}</Pill>}
@@ -1473,8 +1474,8 @@ export function Products({ s, go }: Props) {
                 <Pill k="info">{s.products.length}</Pill>
               </div>
               <div className="row small mute" style={{ gap: 10, flexWrap: "wrap" }}>
-                <span>{fmtN(s.products.reduce((a, x) => a + x.users, 0))} users</span>
-                <span className="good num">{fmtK(monthly)}/mo</span>
+                <span>{tr("{{v0}} users", { v0: fmtN(s.products.reduce((a, x) => a + x.users, 0)) })}</span>
+                <span className="good num">{tr("{{v0}}/mo", { v0: fmtK(monthly) })}</span>
                 <span className="dim num">{tr("{{amount}} this month", { amount: fmtK(receipts.total) })}</span>
               </div>
             </button>
@@ -1486,11 +1487,11 @@ export function Products({ s, go }: Props) {
                 <Pill k={x.stage === "live" ? "good" : x.stage === "beta" ? "info" : ""}>{stageLabel(x)}</Pill>
               </div>
               <div className="row small mute" style={{ gap: 10 }}>
-                <span>{fmtN(x.users)} users</span>
+                <span>{tr("{{v0}} users", { v0: fmtN(x.users) })}</span>
                 {x.model === "once" && x.stage === "live" && (
                   <span className="good num">{tr("{{amount}} this month", { amount: fmtK(oneOffSales(s, x.name).total) })}</span>
                 )}
-                {x.model !== "once" && x.mrr > 0 && <span className="good num">{fmtK(x.mrr)}/mo</span>}
+                {x.model !== "once" && x.mrr > 0 && <span className="good num">{tr("{{v0}}/mo", { v0: fmtK(x.mrr) })}</span>}
                 <Stars r={x.rating} />
               </div>
               {x.tasks && <Bar v={featurePct(x)} />}
@@ -1690,7 +1691,7 @@ function HostCosts({ s, p }: { s: GameState; p: Product }) {
     <div className="stack" style={{ gap: 6, marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }} data-host-costs="">
       <div className="row between small">
         <b>{tr("Hosting and distribution")}</b>
-        <span className="num">{fmt$(bill.total)}/mo</span>
+        <span className="num">{tr("{{v0}}/mo", { v0: fmt$(bill.total) })}</span>
       </div>
       {rows.length > 0 && (
         <div className="stack small" style={{ gap: 3 }}>
@@ -1710,7 +1711,7 @@ function HostCosts({ s, p }: { s: GameState; p: Product }) {
       {feeNow > 0 && (
         <div className="row between small">
           <span className="mute">{tr("Store fees on current revenue")}</span>
-          <span className="num">−{fmt$(feeNow)}/mo</span>
+          <span className="num">−{tr("{{v0}}/mo", { v0: fmt$(feeNow) })}</span>
         </div>
       )}
     </div>
@@ -1773,7 +1774,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
           return (
             <div key={x} className="row between small" style={{ flexWrap: "nowrap" }}>
               <span>
-                <span className="mute">{l}</span> · <b>{tx(o?.l)}</b> <span className="dim tiny">since {o?.yr}</span>
+                <span className="mute">{l}</span> · <b>{tx(o?.l)}</b> <span className="dim tiny">{tr("since {{d}}", { d: o?.yr })}</span>
               </span>
               <button
                 className="btn sm"
@@ -1815,7 +1816,7 @@ export function Tech({ s, p }: { s: GameState; p: Product }) {
                     <b>
                       {p.stackQuality} → <span className={q > p.stackQuality ? "good" : q < p.stackQuality ? "bad" : ""}>{q}</span>
                     </b>{" "}
-                    · ≈ <b>{Math.round(z.main + z.qa)} person-days</b>{" "}
+                    · ≈ <b>{tr("{{d}} person-days", { d: Math.round(z.main + z.qa) })}</b>{" "}
                     {tr("for {{v0}} shipped features{{v1}} · a few regressions after the switch.", {
                       v0: shipped(p),
                       v1: g !== "host" ? tr(" · sheds much of the debt") : "",
@@ -1924,7 +1925,7 @@ function History({ s, p }: { s: GameState; p: Product }) {
           true,
         )}
       {card(
-        "Users",
+        tr("Users"),
         <>
           {fmtN(b.users)} · {ch(a.users, b.users, fmtN)}
         </>,
@@ -1932,14 +1933,14 @@ function History({ s, p }: { s: GameState; p: Product }) {
           xl={xl}
           labels={labels}
           series={[
-            { v: col("users"), c: "var(--info)", name: "Users", area: true },
-            ...(sub && H.some((h) => h.paying != null) ? [{ v: col("paying"), c: "var(--good)", name: "Paying" }] : []),
+            { v: col("users"), c: "var(--info)", name: tr("Users"), area: true },
+            ...(sub && H.some((h) => h.paying != null) ? [{ v: col("paying"), c: "var(--good)", name: tr("Paying") }] : []),
           ]}
           fmt={(v) => fmtN(v)}
         />,
       )}
       {card(
-        "Rating",
+        tr("Rating"),
         <>
           {b.rating.toFixed(2)}★ · {ch(a.rating, b.rating, (v) => v.toFixed(2))}
         </>,
@@ -1948,58 +1949,58 @@ function History({ s, p }: { s: GameState; p: Product }) {
           labels={labels}
           lo={1}
           hi={5}
-          series={[{ v: col("rating"), c: "var(--warn)", name: "Rating" }]}
+          series={[{ v: col("rating"), c: "var(--warn)", name: tr("Rating") }]}
           fmt={(v) => v.toFixed(1) + "★"}
         />,
       )}
       {card(
-        "Support",
+        tr("Support"),
         <>{tr("{{v0}} d wait · {{v1}} tickets/day", { v0: (b.wait ?? 0).toFixed(1), v1: (b.tickets ?? 0).toFixed(1) })}</>,
         <Chart
           xl={xl}
           labels={labels}
           series={[
-            { v: col("wait"), c: "var(--bad)", name: "Wait (days)" },
-            { v: col("tickets"), c: "var(--info)", name: "Tickets/day", dash: true },
+            { v: col("wait"), c: "var(--bad)", name: tr("Wait (days)") },
+            { v: col("tickets"), c: "var(--info)", name: tr("Tickets/day"), dash: true },
           ]}
           fmt={(v) => v.toFixed(1)}
         />,
       )}
       {card(
-        "Bugs and tech debt",
+        tr("Bugs and tech debt"),
         <>
-          {b.bugs} {b.bugs === 1 ? "bug" : "bugs"} · {ch(a.bugs, b.bugs, (v) => String(Math.round(v)), -1)}
+          {b.bugs === 1 ? tr("1 bug") : tr("{{n}} bugs", { n: b.bugs })} · {ch(a.bugs, b.bugs, (v) => String(Math.round(v)), -1)}
         </>,
         <Chart
           xl={xl}
           labels={labels}
           series={[
-            { v: col("bugs"), c: "var(--bad)", name: "Open bugs" },
-            { v: col("debt"), c: "var(--warn)", name: "Tech debt %", dash: true },
+            { v: col("bugs"), c: "var(--bad)", name: tr("Open bugs") },
+            { v: col("debt"), c: "var(--warn)", name: tr("Tech debt %"), dash: true },
           ]}
           fmt={(v) => v.toFixed(0)}
         />,
       )}
       {sub &&
         card(
-          "Churn",
+          tr("Churn"),
           <>{tr("{{v0}}% a month", { v0: (b.churn ?? 0).toFixed(1) })}</>,
           <Chart
             xl={xl}
             labels={labels}
-            series={[{ v: col("churn"), c: "var(--bad)", name: "Churn %/month", area: true }]}
+            series={[{ v: col("churn"), c: "var(--bad)", name: tr("Churn %/month"), area: true }]}
             fmt={(v) => v.toFixed(1) + "%"}
           />,
         )}
       {card(
-        "Team effort on growth",
+        tr("Team effort on growth"),
         <span className="mute">{tr("10-day average")}</span>,
         <Chart
           xl={xl}
           labels={labels}
           series={[
-            { v: col("mkt"), c: "var(--info)", name: "Marketing" },
-            { v: col("sales"), c: "var(--good)", name: "Sales" },
+            { v: col("mkt"), c: "var(--info)", name: tr("Marketing") },
+            { v: col("sales"), c: "var(--good)", name: tr("Sales") },
           ]}
           fmt={(v) => v.toFixed(2)}
         />,
@@ -2011,15 +2012,15 @@ function History({ s, p }: { s: GameState; p: Product }) {
             last = others.reduce((m, x) => Math.max(m, x.hist[x.hist.length - 1].d), 0);
           const days = Array.from({ length: n }, (_, k) => last - (n - 1 - k) * 7);
           return card(
-            "MRR, all products",
-            <span className="mute">{others.length} products</span>,
+            tr("MRR, all products"),
+            <span className="mute">{tr("{{n}} products", { n: others.length })}</span>,
             <Chart
-              xl={(i) => `Week of ${when(days[i])}`}
+              xl={(i) => tr("Week of {{v0}}", { v0: when(days[i]) })}
               labels={[when(days[0]), when(days[n - 1])]}
               series={others.map((x, k) => ({
                 v: days.map((d) => x.hist.find((h) => h.d === d)?.mrr ?? 0),
                 c: PCOL[k % PCOL.length],
-                name: x.name + (x.id === p.id ? " (this)" : ""),
+                name: x.name + (x.id === p.id ? tr(" (this)") : ""),
               }))}
               fmt={(v) => fmtK(v)}
             />,
@@ -2279,7 +2280,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
                 <Chart
                   xl={xl}
                   labels={labels}
-                  series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: "Total", area: true }, ...per("mrr")]}
+                  series={[{ v: total("mrr"), c: "var(--text, #e5e7eb)", name: tr("Total"), area: true }, ...per("mrr")]}
                   fmt={(v) => fmtK(v)}
                 />
               </div>
@@ -2289,7 +2290,7 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
                   <Chart
                     xl={xl}
                     labels={labels}
-                    series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: "Total", dash: true }, ...per("users")]}
+                    series={[{ v: total("users"), c: "var(--text, #e5e7eb)", name: tr("Total"), dash: true }, ...per("users")]}
                     fmt={(v) => fmtN(v)}
                   />
                 </div>
@@ -2522,7 +2523,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
                   <td data-sort={i.h} className={i.h >= 4 ? "bad" : ""}>
                     {fmtH(i.h)}
                   </td>
-                  <td>{i.cause}</td>
+                  <td>{tx(i.cause)}</td>
                   <td data-sort={i.users} className="r num">
                     {i.users.toLocaleString()}
                   </td>

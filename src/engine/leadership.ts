@@ -832,15 +832,15 @@ export function delegatedProbation(s: GameState, p: Person, letGo: () => string)
   // probation compares output only when the gap is material (at least 30% below peers), as well as a low percentile
   const lowOutput = !!pf && pf.rate < pf.mean * 0.7 && pf.pct + judgment(s, m) < 0.1;
   const why = idle
-    ? "did next to no work in probation"
+    ? tr("did next to no work in probation")
     : lowOutput
-      ? `output at the ${Math.round(pf!.pct * 100)}th percentile of ${pf!.peers + 1} in their department`
+      ? tr("output at the {{v0}}th percentile of {{v1}} in their department", { v0: Math.round(pf!.pct * 100), v1: pf!.peers + 1 })
       : pf && pay > 1.3 && pf.pct < 0.2
-        ? `paid ${Math.round((pay - 1) * 100)}% over market with output in the bottom fifth`
+        ? tr("paid {{v0}}% over market with output in the bottom fifth", { v0: Math.round((pay - 1) * 100) })
         : "";
   const note = pf
-    ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department`
-    : "Too new to compare with peers";
+    ? tr("Output at the {{v0}}th percentile of {{v1}} in their department", { v0: Math.round(pf.pct * 100), v1: pf.peers + 1 })
+    : tr("Too new to compare with peers");
   if (why) {
     const id = p.id,
       r = letGo();

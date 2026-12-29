@@ -148,8 +148,8 @@ export function ClientStats({ s }: { s: GameState }) {
             fmt={fmtK}
             zero
             series={[
-              { v: ms.map((m) => m.rev), c: "var(--good)", name: "Earned", area: true },
-              { v: ma, c: "var(--info)", name: "12-month average", dash: true },
+              { v: ms.map((m) => m.rev), c: "var(--good)", name: tr("Earned"), area: true },
+              { v: ma, c: "var(--info)", name: tr("12-month average"), dash: true },
             ]}
             xl={(i) => ms[i]?.l ?? ""}
           />
@@ -161,7 +161,7 @@ export function ClientStats({ s }: { s: GameState }) {
           <Chart
             h={110}
             zero
-            series={[{ v: ms.map((m) => jobsBy.get(m.l) ?? 0), c: "var(--acc)", name: "Jobs", area: true }]}
+            series={[{ v: ms.map((m) => jobsBy.get(m.l) ?? 0), c: "var(--acc)", name: tr("Jobs"), area: true }]}
             xl={(i) => ms[i]?.l ?? ""}
           />
         </div>

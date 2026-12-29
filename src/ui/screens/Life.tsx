@@ -225,7 +225,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
           <Art type={s.home.id} cond={s.home.cond} m2={s.home.m2} seed={(s.home.area ?? "") + s.home.id} />
           <div className="stack" style={{ gap: 2 }}>
             <span className="eyebrow">{tr("Where you live")}</span>
-            <b>{s.home.area ? title(listingLabel({ type: s.home.id, area: s.home.area, m2: s.home.m2 })) : cur.l}</b>
+            <b>{s.home.area ? title(listingLabel({ type: s.home.id, area: s.home.area, m2: s.home.m2 })) : tx(cur.l)}</b>
             <span className="small mute">
               {place(homeCity(s))} ·{" "}
               {s.home.own
@@ -295,7 +295,7 @@ function Overview({ s, go }: { s: GameState; go: (t: "account" | "homes" | "car"
         </div>
         <Chart
           h={120}
-          series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: "Your account", area: true }]}
+          series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: tr("Your account"), area: true }]}
           fmt={(v) => fmtK(v)}
         />
       </section>
@@ -362,7 +362,7 @@ function Account({ s }: { s: GameState }) {
         </div>
         <Chart
           h={130}
-          series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: "Your account", area: true }]}
+          series={[{ v: s.hist.savings.length ? s.hist.savings : [s.savings], c: "var(--violet)", name: tr("Your account"), area: true }]}
           fmt={(v) => fmtK(v)}
         />
         {e && (
@@ -555,16 +555,16 @@ function Equity({ value, owed, paid }: { value: number; owed: number; paid?: num
       </div>
       <div className="row between tiny">
         <span>
-          <b className="num good">{fmtK(eq)}</b> <span className="mute">yours</span>
+          <b className="num good">{fmtK(eq)}</b> <span className="mute">{tr("yours")}</span>
           {owed > 0 && (
             <>
               {" "}
-              · <b className="num">{fmtK(owed)}</b> <span className="mute">owed</span>
+              · <b className="num">{fmtK(owed)}</b> <span className="mute">{tr("owed")}</span>
             </>
           )}
         </span>
         <span className="mute">
-          worth{" "}
+          {tr("worth")}{" "}
           <b className="num" style={{ color: "var(--ink)" }}>
             {fmt$(value)}
           </b>
@@ -593,11 +593,11 @@ function MyHome({ s }: { s: GameState }) {
           <div className="row between">
             <Pill k="acc">{tr("You live here")}</Pill>
             <Pill k={lifeMorale(s) >= 0 ? "good" : "warn"}>
-              morale {lifeMorale(s) >= 0 ? "+" : ""}
+              {tr("morale")} {lifeMorale(s) >= 0 ? "+" : ""}
               {lifeMorale(s)}
             </Pill>
           </div>
-          <b>{s.home.area ? title(listingLabel({ type: s.home.id, area: s.home.area, m2: s.home.m2 })) : cur.l}</b>
+          <b>{s.home.area ? title(listingLabel({ type: s.home.id, area: s.home.area, m2: s.home.m2 })) : tx(cur.l)}</b>
           <span className="small mute">
             {place(homeCity(s))}
             {tr(", {{v1}}{{v2}} · since {{v3}} {{v4}}", {
@@ -1114,14 +1114,14 @@ export function Market({ s }: { s: GameState }) {
                         tip: tr("Against the city average for this size (neighbourhood and condition explain the rest)"),
                       },
                       {
-                        l: "Morale",
+                        l: tr("Morale"),
                         v: scale(mor, -4, 8),
                         txt: `${mor >= 0 ? "+" : ""}${mor}`,
                         good: true,
-                        tip: "What living there does to your morale",
+                        tip: tr("What living there does to your morale"),
                       },
                       { l: tr("Condition"), v: l.cond / 100, txt: tx(condLabel(l.cond)), good: true },
-                      { l: "Size", v: scale(l.m2, 30, 200), txt: `${l.m2} m²`, good: true },
+                      { l: tr("Size"), v: scale(l.m2, 30, 200), txt: `${l.m2} m²`, good: true },
                     ]}
                   />
                 );
@@ -1144,7 +1144,7 @@ export function Market({ s }: { s: GameState }) {
                           : tr("in cash"),
                       })}
                     </span>
-                    <span className="num">{fmtK(m.upfront)} upfront</span>
+                    <span className="num">{tr("{{v0}} upfront", { v0: fmtK(m.upfront) })}</span>
                   </div>
                   <div className="row between small">
                     <span className="mute">
@@ -1152,7 +1152,7 @@ export function Market({ s }: { s: GameState }) {
                         v0: inv.loan ? tr("{{v0}}/mo at {{v1}}%", { v0: fmt$(inv.pay), v1: (inv.rate * 100).toFixed(1) }) : tr("in cash"),
                       })}
                     </span>
-                    <span className="num">{fmtK(inv.upfront)} upfront</span>
+                    <span className="num">{tr("{{v0}} upfront", { v0: fmtK(inv.upfront) })}</span>
                   </div>
                   <div className="row between small">
                     <span className="mute">
@@ -1166,7 +1166,8 @@ export function Market({ s }: { s: GameState }) {
               ) : (
                 <div className="lfbox row between">
                   <span>
-                    {tr("Rent")} <b className="num">{fmt$(rent)}</b>/mo
+                    {tr("Rent")} <b className="num">{fmt$(rent)}</b>
+                    {tr("/mo")}
                   </span>
                   <span className="tiny mute">{tr("agency fee one month · listed until {{v0}}", { v0: shortDate(s, l.expires) })}</span>
                 </div>
@@ -1350,14 +1351,14 @@ function Car({ s }: { s: GameState }) {
               <StatBars
                 compact
                 stats={[
-                  { l: "Price", v: scale(c.price, 0, 130000), txt: fmt$(c.price), good: false },
-                  { l: "Morale", v: scale(c.mor, 0, 6), txt: `+${c.mor}`, good: true },
+                  { l: tr("Price"), v: scale(c.price, 0, 130000), txt: fmt$(c.price), good: false },
+                  { l: tr("Morale"), v: scale(c.mor, 0, 6), txt: `+${c.mor}`, good: true },
                   {
-                    l: "Value in 3y",
+                    l: tr("Value in 3y"),
                     v: 0.85 ** 3,
                     txt: fmt$(Math.round(c.price * 0.85 ** 3)),
                     good: true,
-                    tip: "Cars lose about 15% a year",
+                    tip: tr("Cars lose about 15% a year"),
                   },
                 ]}
               />

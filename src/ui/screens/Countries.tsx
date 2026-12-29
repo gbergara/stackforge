@@ -4,7 +4,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { GameState } from "../../engine";
 import { fmt$, year } from "../../engine/core";
-import { locale, tr, tx } from "../../i18n/core";
+import { locale, region, tr, tx } from "../../i18n/core";
 import { countryFacts, countryRows, countrySeries, fxRate, localStr, money, type CountryRow } from "../../engine/countryInfo";
 import { hqCountry } from "../../engine/ledger";
 import { workPlace } from "../../engine/people";
@@ -32,21 +32,8 @@ const CONTS: Continent[] = [
 ];
 /** comparison colours, always in this order (identity, never rank) */
 const SER = ["var(--acc)", "var(--cyan)", "var(--violet)", "var(--good)"];
-let dn: Intl.DisplayNames | null = null,
-  dnLoc = "";
 /** the country's name in the player's language (the browser's own region names), else its English name */
-export function cname(cc: string, en: string) {
-  try {
-    const l = locale();
-    if (dnLoc !== l) {
-      dn = new Intl.DisplayNames([l], { type: "region" });
-      dnLoc = l;
-    }
-    return dn!.of(cc) ?? en;
-  } catch {
-    return en;
-  }
-}
+export const cname = (cc: string, en: string) => region(cc) ?? en;
 /** euros, with the local amount on a small line underneath */
 function Mo({ cc, y, v }: { cc: string; y: number; v: number }) {
   const l = localStr(cc, y, v);
@@ -669,7 +656,7 @@ function Profile({ s, cc, hq }: { s: GameState; cc: string; hq: string }) {
               {f.company.forms.map((x) => (
                 <tr key={x.form}>
                   <td>
-                    {x.local}
+                    {tx(x.local)}
                     {x.notary && <div className="tiny mute">{tr("needs a notary")}</div>}
                   </td>
                   <td

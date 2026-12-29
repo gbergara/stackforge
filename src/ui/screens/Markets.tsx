@@ -241,12 +241,18 @@ export function Markets({ s }: { s: GameState }) {
             g = p.cost > 0 ? v / p.cost - 1 : 0;
           return (
             <div key={id} className="row between small">
-              <span>{exById(id).index} fund</span>
+              <span>{tr("{{index}} fund", { index: exById(id).index })}</span>
               <StatBars
                 compact
                 stats={[
-                  { l: "Value", v: scale(v, 0, Math.max(v, p.cost) * 1.2), txt: fmt$(Math.round(v)), good: true },
-                  { l: "Gain", v: scale(g, -0.5, 0.5), txt: pct(g), good: true, tip: `You put in ${fmt$(Math.round(p.cost))}` },
+                  { l: tr("Value"), v: scale(v, 0, Math.max(v, p.cost) * 1.2), txt: fmt$(Math.round(v)), good: true },
+                  {
+                    l: tr("Gain"),
+                    v: scale(g, -0.5, 0.5),
+                    txt: pct(g),
+                    good: true,
+                    tip: tr("You put in {{v0}}", { v0: fmt$(Math.round(p.cost)) }),
+                  },
                 ]}
               />
               <button className="btn sm ghost" onClick={() => dispatch({ t: "investIndex", ex: id, amt: -1e12 })}>

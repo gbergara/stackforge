@@ -56,7 +56,7 @@ export function PropHistory({ s, id, open: start = false }: { s: GameState; id: 
               <span className="dim num" style={{ minWidth: 92 }}>
                 {shortDate(s, e.d)} {year(s, e.d)}
               </span>
-              <span>{e.t}</span>
+              <span>{tx(e.t)}</span>
             </li>
           ))}
       </ol>
@@ -219,7 +219,7 @@ function Result({ s, r, owned }: { s: GameState; r: PropRec; owned: boolean }) {
     [r.kind === "rental" ? tr("Rent from tenants") : tr("Rent from tenants and sublets"), cf.inc],
     [owned ? tr("Sale, after repaying the mortgage") : tr("Deposit back"), cf.back],
   ];
-  if (worth) rows.push(["Worth today, minus the mortgage left (if you sold now, before fees)", worth, "est."]);
+  if (worth) rows.push([tr("Worth today, minus the mortgage left (if you sold now, before fees)"), worth, "est."]);
   const verdict = cf.part
     ? tr("Net cash since {{v0}} {{v1}}: {{v2}}{{v3}}", {
         v0: shortDate(s, cf.from),

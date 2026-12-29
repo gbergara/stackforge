@@ -22,7 +22,7 @@ const stackLabel = (g: StackGroup, v: string | null) => {
 
 export function dealMetricSummary(m: TargetMetrics, model: TargetProduct["model"]): string {
   return model === "once"
-    ? `${fmtN(m.users)} ${tr("users")} · ${fmtK(m.revenue)}/yr · ${m.rating.toFixed(2)}★`
+    ? `${fmtN(m.users)} ${tr("users")} · ${tr("{{v0}}/yr", { v0: fmtK(m.revenue) })} · ${m.rating.toFixed(2)}★`
     : `${fmtN(m.users)} ${tr("users")} · ${fmtK(m.mrr)}/mo · ${m.rating.toFixed(2)}★`;
 }
 

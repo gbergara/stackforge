@@ -91,7 +91,7 @@ export function Acquire({ s }: { s: GameState }) {
           <div>
             <b>{tr("Due diligence: check before you pay")}</b>
             <p>
-              {tr("The")} <b>margin</b>{" "}
+              {tr("The")} <b>{tr("margin")}</b>{" "}
               {tr(
                 "is the share of revenue a company keeps as profit. The seller only tells you a range, and prices the company on its middle, but the real margin can be anywhere in it, sometimes near the bottom.",
               )}{" "}
@@ -126,7 +126,8 @@ export function Acquire({ s }: { s: GameState }) {
                 </div>
                 <div className="row small" style={{ gap: 12, flexWrap: "wrap" }}>
                   <span>
-                    {tr("Revenue")} <b className="num">{fmtRev(d.rev)}</b>/yr
+                    {tr("Revenue")} <b className="num">{fmtRev(d.rev)}</b>
+                    {tr("/yr")}
                   </span>
                   <span>
                     {tr("Growth")} <b className={d.g >= 0 ? "good" : "bad"}>{pc(d.g)}</b>

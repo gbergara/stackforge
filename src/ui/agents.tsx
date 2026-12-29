@@ -12,7 +12,7 @@ import { dispatch } from "./store";
 import { StatBars, scale, type Stat } from "./statbars";
 import { PlacePicker, type Place } from "./place";
 
-const REACH = perLang(() => ({ city: "your city only", country: "a whole country", world: tr("anywhere in the world") }) as const);
+const REACH = perLang(() => ({ city: tr("your city only"), country: tr("a whole country"), world: tr("anywhere in the world") }) as const);
 const W_L: [keyof BriefW, string][] = perLang(() => [
   ["price", tr("Price")],
   ["morale", tr("Morale boost")],
@@ -189,7 +189,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
                 </span>
               </span>
               <span className="tiny mute" style={{ textAlign: "left" }}>
-                {x.note.split(". ")[0]}.
+                {tx(x.note).split(". ")[0]}.
               </span>
               {on && <StatBars compact stats={stats(x, kind, all)} />}
             </button>
@@ -234,7 +234,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
                 onChange={(e) => setMinSize(+e.target.value)}
                 style={{ width: 70 }}
               />
-              {kind === "home" ? "m²" : "desks"}
+              {kind === "home" ? "m²" : tr("desks")}
             </label>
             <label className="row" style={{ gap: 6 }}>
               <span className="mute">{tr("Condition from")}</span>
@@ -247,7 +247,7 @@ export function AgentDesk({ s, kind, place }: { s: GameState; kind: AgKind; plac
                 onChange={(e) => setMinCond(+e.target.value)}
                 style={{ width: 100 }}
               />
-              <b className="num">{minCond || "any"}</b>
+              <b className="num">{minCond || tr("any")}</b>
             </label>
           </div>
           <div className="row small" style={{ gap: 14, flexWrap: "wrap" }}>

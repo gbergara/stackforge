@@ -1,3 +1,4 @@
+import { keepCountries } from "../../i18n/core";
 import { MORE_NAMES } from "./names";
 import { WORLD } from "./world";
 import type { RoleId, TaskKind } from "../types";
@@ -413,6 +414,7 @@ export const CNAME: Record<string, string> = {
   RO: "Romania",
   MX: "Mexico",
 };
+keepCountries(CNAME); // [#365] translated wherever a text names a country
 export const HQ = "ES";
 export const flag = (cc: string) => String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 

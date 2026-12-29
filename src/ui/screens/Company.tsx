@@ -233,7 +233,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                         {m.brand} {tx(m.name)}
                       </td>
                       <td className="small">
-                        {gearById(p.gear.desk).name} · {gearById(p.gear.chair).name} · {gearById(p.gear.per).name}
+                        {tx(gearById(p.gear.desk).name)} · {tx(gearById(p.gear.chair).name)} · {tx(gearById(p.gear.per).name)}
                         <div className="dim tiny">{tr("ergonomics {{v0}}/8", { v0: ergo(p) })}</div>
                       </td>
                       <td
@@ -464,20 +464,20 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                     compact
                     stats={[
                       {
-                        l: "Price",
+                        l: tr("Price"),
                         v: scale(k.price, 0, Math.max(...PERKS.filter((x) => x.from <= yr).map((x) => x.price))),
                         txt: fmt$(k.price),
                         good: false,
-                        tip: "One-off cost",
+                        tip: tr("One-off cost"),
                       },
                       {
-                        l: "Monthly",
+                        l: tr("Monthly"),
                         v: scale(k.monthly ?? 0, 0, Math.max(1, ...PERKS.filter((x) => x.from <= yr).map((x) => x.monthly ?? 0))),
                         txt: k.monthly ? `${fmt$(k.monthly)}/mo` : "none",
                         good: false,
                         tip: tr("Running costs"),
                       },
-                      { l: "Morale", v: scale(k.morale, 0, Math.max(...PERKS.map((x) => x.morale))), txt: `+${k.morale}`, good: true },
+                      { l: tr("Morale"), v: scale(k.morale, 0, Math.max(...PERKS.map((x) => x.morale))), txt: `+${k.morale}`, good: true },
                     ]}
                   />
                   <button
@@ -565,7 +565,8 @@ function TaxBox({ s }: { s: GameState }) {
         {tr("Once registered you pay self-employed social security ({{scheme}}):", { scheme: fee.name })}{" "}
         {pl ? (
           <>
-            <b>{fmt$(pl.fee)}/month</b> {tr("for {{months}} months (new-registrant flat rate), then", { months: pl.months })}{" "}
+            <b>{tr("{{cost}}/month", { cost: fmt$(pl.fee) })}</b>{" "}
+            {tr("for {{months}} months (new-registrant flat rate), then", { months: pl.months })}{" "}
           </>
         ) : null}
         <b>{tr("{{v}}/month", { v: fmt$(fee.v) })}</b>.

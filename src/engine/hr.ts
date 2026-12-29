@@ -169,23 +169,23 @@ export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]
       pay = p.salary / localMarket(s, p);
     if (pay < 0.9) {
       const pct = Math.min(50, Math.ceil((1 / pay - 1) * 100) + 1);
-      why.push(`paid ${Math.round((1 - pay) * 100)}% under market`);
-      fixes.push({ l: `Raise ${pct}% to market`, act: { t: "raise", id: p.id, pct } as never });
+      why.push(tr("paid {{v0}}% under market", { v0: Math.round((1 - pay) * 100) }));
+      fixes.push({ l: tr("Raise {{v0}}% to market", { v0: pct }), act: { t: "raise", id: p.id, pct } as never });
     }
     if (p.readySince != null && s.day - p.readySince > 60) {
-      why.push(`ready for promotion for ${s.day - p.readySince} days`);
+      why.push(tr("ready for promotion for {{v0}} days", { v0: s.day - p.readySince }));
       fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never });
     }
-    if (p.refused && s.day - p.refused < 180) why.push("you turned down their promotion");
-    if (p.acquired != null && s.day - p.acquired < 730) why.push("joined through an acquisition (they leave twice as often at first)");
+    if (p.refused && s.day - p.refused < 180) why.push(tr("you turned down their promotion"));
+    if (p.acquired != null && s.day - p.acquired < 730) why.push(tr("joined through an acquisition (they leave twice as often at first)"));
     if (p.fatigue > 60) why.push(`exhausted (fatigue ${Math.round(p.fatigue)})`);
     if ((p.mode ?? "onsite") === "onsite" && p.morale < 60) {
-      why.push("works on-site every day");
-      fixes.push({ l: "Offer hybrid", act: { t: "workMode", id: p.id, mode: "hybrid" } as never });
+      why.push(tr("works on-site every day"));
+      fixes.push({ l: tr("Offer hybrid"), act: { t: "workMode", id: p.id, mode: "hybrid" } as never });
     }
-    if (p.morale < 55) why.unshift(`low morale (${Math.round(p.morale)})`);
+    if (p.morale < 55) why.unshift(tr("low morale ({{v0}})", { v0: Math.round(p.morale) }));
     if (p.morale < 55 && fixes.length === 0) fixes.push({ l: "Perks", act: undefined, open: false, go: true } as never);
-    fixes.push({ l: "Open their card", open: true });
+    fixes.push({ l: tr("Open their card"), open: true });
     items.push({ p, risk, why, fixes });
   }
   items.sort((a, b) => b.risk - a.risk);
@@ -221,17 +221,19 @@ export function topPerformers(s: GameState, min = 0.8): StarItem[] {
     const flags: string[] = [],
       fixes: StarItem["fixes"] = [];
     if (pay < 1) {
-      flags.push(`paid ${Math.round((1 - pay) * 100)}% under market`);
+      flags.push(tr("paid {{v0}}% under market", { v0: Math.round((1 - pay) * 100) }));
       fixes.push({
-        l: `Raise to market +5% (${Math.min(50, Math.ceil((1.05 / pay - 1) * 100))}%)`,
+        l: tr("Raise to market +5% ({{v0}}%)", { v0: Math.min(50, Math.ceil((1.05 / pay - 1) * 100)) }),
         act: { t: "raise", id: p.id, pct: Math.min(50, Math.ceil((1.05 / pay - 1) * 100)) } as never,
       });
     }
     if (promo) {
-      flags.push(p.readySince != null ? `ready for promotion for ${s.day - p.readySince} days` : "ready for promotion");
+      flags.push(
+        p.readySince != null ? tr("ready for promotion for {{v0}} days", { v0: s.day - p.readySince }) : tr("ready for promotion"),
+      );
       fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never });
     }
-    if (risk >= 0.2) flags.push(`${Math.round(risk * 100)}% risk of leaving this year`);
+    if (risk >= 0.2) flags.push(tr("{{v0}}% risk of leaving this year", { v0: Math.round(risk * 100) }));
     out.push({ p, pct: pf.pct, peers: pf.peers, pay, risk, promo, why: promoCase(s, p), flags, fixes });
   }
   return out.sort((a, b) => b.pct - a.pct);

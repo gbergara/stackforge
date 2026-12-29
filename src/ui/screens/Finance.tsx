@@ -395,7 +395,7 @@ function Forecast({ s }: { s: GameState }) {
                 </div>
                 {one.slice(0, 5).map(([k, v]) => (
                   <div key={k} className="row between small">
-                    <span className="mute">{k.replace("|", " · ")}</span>
+                    <span className="mute">{tx(k.replace("|", " · "))}</span>
                     <span className="num">−{fmt$(v)}</span>
                   </div>
                 ))}
@@ -471,7 +471,14 @@ function Forecast({ s }: { s: GameState }) {
           series={[
             { v: [s.cash, ...pj.rows.map((r) => r.committed)], c: "var(--acc)", name: "Committed: recurring, invoices, contracts" },
             ...(tier
-              ? [{ v: [s.cash, ...pj.rows.map((r) => r.expected)], c: "var(--info)", name: "Expected, with usual client work", dash: true }]
+              ? [
+                  {
+                    v: [s.cash, ...pj.rows.map((r) => r.expected)],
+                    c: "var(--info)",
+                    name: tr("Expected, with usual client work"),
+                    dash: true,
+                  },
+                ]
               : []),
           ]}
           band={
@@ -764,8 +771,8 @@ function FinanceBody({ s, go }: Props) {
               <h3>{tr("Revenue and costs by month")}</h3>
               <Chart
                 series={[
-                  { v: s.monthly.map((m) => m.rev), c: "var(--good)", name: "Revenue" },
-                  { v: s.monthly.map((m) => m.cost), c: "var(--bad)", name: "Costs" },
+                  { v: s.monthly.map((m) => m.rev), c: "var(--good)", name: tr("Revenue") },
+                  { v: s.monthly.map((m) => m.cost), c: "var(--bad)", name: tr("Costs") },
                 ]}
                 fmt={fmtK}
                 labels={[s.monthly[0].label, last.label]}
@@ -803,7 +810,7 @@ function FinanceBody({ s, go }: Props) {
                       <td data-sort={t.day} className="num dim">
                         {shortDate(s, t.day)}
                       </td>
-                      <td>{t.cat.replace("|", " · ")}</td>
+                      <td>{tx(t.cat.replace("|", " · "))}</td>
                       <td className="mute small">
                         {tx(t.note)}
                         {suit && (
@@ -856,7 +863,7 @@ function FinanceBody({ s, go }: Props) {
               c={c.z > 2.6 ? "var(--good)" : c.z > 1.1 ? "var(--warn)" : "var(--bad)"}
             />
             <Kpi l={tr("Base rate")} v={`${baseRate(year(s)).toFixed(2)}%`} sub={tr("central bank, {{v0}}", { v0: year(s) })} />
-            <Kpi l={tr("Debt")} v={fmt$(debt(s))} sub={`${fmt$(debtService(s))}/month`} />
+            <Kpi l={tr("Debt")} v={fmt$(debt(s))} sub={tr("{{cost}}/month", { cost: fmt$(debtService(s)) })} />
             <Kpi l={tr("Operating income")} v={fmt$(c.noi)} sub={tr("per month, last 12 months")} />
           </div>
           {s.loans.length > 0 && (
@@ -1004,7 +1011,7 @@ export function Invoices({ s }: { s: GameState }) {
                     )}
                     {(i.cl?.late || i.cl?.keep) && (
                       <div className="dim tiny">
-                        {[i.cl.late && "late fees agreed", i.cl.keep && "code held until paid"].filter(Boolean).join(" · ")}
+                        {[i.cl.late && tr("late fees agreed"), i.cl.keep && tr("code held until paid")].filter(Boolean).join(" · ")}
                       </div>
                     )}
                   </td>
@@ -1056,7 +1063,7 @@ function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) 
     rem = i.reminded != null && s.day - i.reminded < 14;
   if (over <= 0) return <span className="dim tiny">{tr("not due")}</span>;
   if (i.stage === "court" || i.stage === "agency" || (i.stage === "letter" && i.resolve != null))
-    return <span className="dim tiny">waiting</span>;
+    return <span className="dim tiny">{tr("waiting")}</span>;
   const steps: [string, string, Parameters<typeof canChase>[2] | null, string][] = [
     [
       tr("Remind"),
@@ -1215,7 +1222,7 @@ function Investors({ s }: { s: GameState }) {
                       {tr("Why you can't pitch the {{l}} yet:", { l: r.l })}{" "}
                       {pr
                         .filter((x) => x.now < x.need)
-                        .map((x) => `${tx(x.l)} ${x.money ? fmtK(x.now) : x.now} of ${x.money ? fmtK(x.need) : x.need}`)
+                        .map((x) => `${tx(x.l)} ${x.money ? fmtK(x.now) : x.now}/${x.money ? fmtK(x.need) : x.need}`)
                         .join(", ")}
                       .
                     </p>
@@ -1295,7 +1302,7 @@ function Investors({ s }: { s: GameState }) {
               {cl >= 1.2 ? tr("Euphoric") : cl >= 0.9 ? tr("Hot") : cl >= 0.6 ? tr("Normal") : cl >= 0.4 ? tr("Cautious") : tr("Frozen")}
             </b>
           </div>
-          <p className="small">{mood}</p>
+          <p className="small">{tx(mood)}</p>
           <p className="small">
             {tr("Strongest live platform · investor interest ×{{factor}}", { factor: investorInterest(s).toFixed(2) })}
           </p>
@@ -1340,9 +1347,7 @@ function Investors({ s }: { s: GameState }) {
                     {shortDate(s, x.day)} {year(s, x.day)} · {x.by}
                   </span>
                 </span>
-                <span className="num">
-                  {fmtK(x.inv)} at {fmtK(x.pre)}
-                </span>
+                <span className="num">{tr("{{inv}} at {{pre}}", { inv: fmtK(x.inv), pre: fmtK(x.pre) })}</span>
               </div>
             ))
           ) : (
@@ -1680,7 +1685,7 @@ function Balance({ s }: { s: GameState }) {
             />
             <Kpi
               l={tr("Profitable months in a row")}
-              v={`${prof} of 3`}
+              v={tr("{{a}} of {{b}}", { a: prof, b: 3 })}
               sub={tr("closed months in a row in profit (before the yearly corporate tax)")}
             />
           </div>
@@ -1690,9 +1695,9 @@ function Balance({ s }: { s: GameState }) {
         <div className="card stack" style={{ gap: 6 }}>
           <h3>{tr("Balance sheet today")}</h3>
           <b className="small">{tr("What the business owns")}</b>
-          {line("Cash in the bank", s.cash)}
-          {recv > 0 && line("Invoices owed to you", recv)}
-          {owned > 0 && line("Offices you own", owned, "market value")}
+          {line(tr("Cash in the bank"), s.cash)}
+          {recv > 0 && line(tr("Invoices owed to you"), recv)}
+          {owned > 0 && line(tr("Offices you own"), owned, tr("market value"))}
           {gear > 0 && line(tr("Equipment"), gear, tr("after depreciation"))}
           <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>
             <b>{tr("Total")}</b>
@@ -1701,9 +1706,9 @@ function Balance({ s }: { s: GameState }) {
           <b className="small" style={{ marginTop: 6 }}>
             {tr("What it owes")}
           </b>
-          {loans > 0 && line("Loans", loans)}
-          {morts > 0 && line("Office mortgages", morts)}
-          {tax > 0 && line("Corporate tax so far this year", tax, "due in January")}
+          {loans > 0 && line(tr("Loans"), loans)}
+          {morts > 0 && line(tr("Office mortgages"), morts)}
+          {tax > 0 && line(tr("Corporate tax so far this year"), tax, tr("due in January"))}
           {L === 0 && <span className="mute small">{tr("Nothing.")}</span>}
           <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 6 }}>
             <b>{tr("Total")}</b>
@@ -1731,7 +1736,7 @@ function Balance({ s }: { s: GameState }) {
             xl={cashX}
             labels={cashL}
             zero
-            series={[{ v: cashV, c: "var(--info)", name: "Cash", area: true }]}
+            series={[{ v: cashV, c: "var(--info)", name: tr("Cash"), area: true }]}
             fmt={(v) => fmtK(v)}
           />
           {monthsWithBal.length < 2 && (
@@ -1751,9 +1756,9 @@ function Balance({ s }: { s: GameState }) {
               labels={[first, lastL]}
               zero
               series={[
-                { v: M.map((m) => m.rev), c: "var(--good)", name: "Revenue" },
-                { v: M.map((m) => m.cost), c: "var(--bad)", name: "Costs" },
-                { v: M.map((m) => m.rev - m.cost), c: "var(--warn)", name: "Profit", dash: true },
+                { v: M.map((m) => m.rev), c: "var(--good)", name: tr("Revenue") },
+                { v: M.map((m) => m.cost), c: "var(--bad)", name: tr("Costs") },
+                { v: M.map((m) => m.rev - m.cost), c: "var(--warn)", name: tr("Profit"), dash: true },
               ]}
               fmt={(v) => fmtK(v)}
             />
@@ -1828,7 +1833,7 @@ function Balance({ s }: { s: GameState }) {
                 <Chart
                   xl={(i) => monthsWithBal[i]?.label ?? ""}
                   labels={[monthsWithBal[0].label, monthsWithBal[monthsWithBal.length - 1].label]}
-                  series={[{ v: monthsWithBal.map((m) => m.savings ?? 0), c: "var(--info)", name: "Savings", area: true }]}
+                  series={[{ v: monthsWithBal.map((m) => m.savings ?? 0), c: "var(--info)", name: tr("Savings"), area: true }]}
                   fmt={(v) => fmtK(v)}
                 />
               </div>

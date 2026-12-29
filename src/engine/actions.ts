@@ -952,7 +952,7 @@ function run(s: GameState, a: Action): string {
         setTeamDuties(s, id, ds);
         return tr("{{name}} is responsible for {{v1}}. Change it on the team's card.", {
           name,
-          v1: ds.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", "),
+          v1: ds.map((d) => tr(DUTIES.find((x) => x.id === d)!.l).toLowerCase()).join(", "),
         });
       }
       return "";

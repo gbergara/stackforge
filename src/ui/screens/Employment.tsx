@@ -277,49 +277,49 @@ export function Employment({ s }: { s: GameState }) {
                         v: scale(entitySetupCost(cc, s), 1500, 14500),
                         txt: fmt$(entitySetupCost(cc, s)),
                         good: false,
-                        tip: "Lawyers, notary, registration and capital paperwork, once",
+                        tip: tr("Lawyers, notary, registration and capital paperwork, once"),
                       },
                       {
-                        l: "Takes",
+                        l: tr("Takes"),
                         v: scale(entitySetupDays(s, cc), 20, 160),
                         txt: `≈${entitySetupDays(s, cc)} days`,
                         good: false,
-                        tip: "Until you can employ people there",
+                        tip: tr("Until you can employ people there"),
                       },
                       {
-                        l: "Upkeep",
+                        l: tr("Upkeep"),
                         v: scale(entityMonthly(cc), 200, 1700),
                         txt: `${fmt$(entityMonthly(cc))}/mo`,
                         good: false,
-                        tip: "Local accounting, payroll, filings and a registered address",
+                        tip: tr("Local accounting, payroll, filings and a registered address"),
                       },
                       {
                         l: "Employer SS",
                         v: scale(ssRate(cc, y), 0, 0.45),
                         txt: `${Math.round(ssRate(cc, y) * 100)}%`,
                         good: false,
-                        tip: "Social security you pay on top of each salary there",
+                        tip: tr("Social security you pay on top of each salary there"),
                       },
                       {
-                        l: "Probation",
+                        l: tr("Probation"),
                         v: scale(probation(cc), 1, 6),
                         txt: `${probation(cc)} months`,
                         good: true,
-                        tip: "How long a new hire can be let go easily",
+                        tip: tr("How long a new hire can be let go easily"),
                       },
                       {
-                        l: "Strictness",
+                        l: tr("Strictness"),
                         v: strictness(cc, y),
                         txt: strictL(strictness(cc, y)),
                         good: false,
-                        tip: "How hard inspectors look at contractors who are really employees",
+                        tip: tr("How hard inspectors look at contractors who are really employees"),
                       },
                       {
-                        l: "EOR cover",
+                        l: tr("EOR cover"),
                         v: scale(providersNow(s).filter((p) => covers(s, p, cc)).length, 0, PROVIDERS.length),
                         txt: `${providersNow(s).filter((p) => covers(s, p, cc)).length} providers`,
                         good: true,
-                        tip: "The alternative: employ through a provider instead",
+                        tip: tr("The alternative: employ through a provider instead"),
                       },
                     ]}
                   />
@@ -360,7 +360,7 @@ export function Employment({ s }: { s: GameState }) {
                 <div className="stack" style={{ gap: 1, flex: 1, minWidth: 0 }}>
                   <div className="row between" style={{ gap: 6 }}>
                     <span>
-                      <b>{tx(pv.name)}</b> <span className="tiny mute">{pv.note.split(". ")[0].replace(/\.$/, "")}</span>
+                      <b>{tx(pv.name)}</b> <span className="tiny mute">{tx(pv.note).split(". ")[0].replace(/\.$/, "")}</span>
                     </span>
                     {on ? (
                       acc ? (
@@ -385,29 +385,35 @@ export function Employment({ s }: { s: GameState }) {
                           ),
                           txt: `${fmt$(feeOf(s, pv))}/person`,
                           good: false,
-                          tip: "A month, per person employed through them (volume and annual discounts included)",
+                          tip: tr("A month, per person employed through them (volume and annual discounts included)"),
                         },
-                        { l: "Countries", v: scale(cov, 0, 160), txt: `${cov}`, good: true, tip: "Where they can employ people for you" },
                         {
-                          l: "Payroll",
+                          l: tr("Countries"),
+                          v: scale(cov, 0, 160),
+                          txt: `${cov}`,
+                          good: true,
+                          tip: tr("Where they can employ people for you"),
+                        },
+                        {
+                          l: tr("Payroll"),
                           v: scale(pv.q, 0.85, 1),
                           txt: `${Math.round(pv.q * 100)}% right`,
                           good: true,
-                          tip: "Months without a payroll mistake (a mistake costs morale)",
+                          tip: tr("Months without a payroll mistake (a mistake costs morale)"),
                         },
                         {
-                          l: "Contractors",
+                          l: tr("Contractors"),
                           v: pv.cm ? 1 - scale(pv.cm, 0, 60) : 0,
                           txt: pv.cm ? `${fmt$(pv.cm)}/mo` : "no",
                           good: true,
-                          tip: "Compliant contractor agreements and invoicing: lower inspection risk",
+                          tip: tr("Compliant contractor agreements and invoicing: lower inspection risk"),
                         },
                         {
-                          l: "Own entities",
+                          l: tr("Own entities"),
                           v: pv.own ? 1 : 0.15,
                           txt: pv.own ? "yes" : "partners",
                           good: true,
-                          tip: "Their own companies in each country are safer than a network of partners",
+                          tip: tr("Their own companies in each country are safer than a network of partners"),
                         },
                       ]}
                     />

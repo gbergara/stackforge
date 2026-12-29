@@ -71,11 +71,11 @@ export function CompanyRecord({ s }: { s: GameState }) {
   const owners = (s.cap ?? []).filter((x) => x.pct > 0.05);
   const who = r.form === "sole" ? tr("Owner") : owners.length > 1 ? tr("Shareholders") : tr("Sole shareholder and director");
   const rows: [string, string][] = [
-    [tr("Legal form"), r.formName],
+    [tr("Legal form"), tx(r.formName)],
     [tr("Registered office"), `${cityL(s, r.city)}, ${country}`],
     [r.form === "sole" ? tr("Tax ID") : tr("Company number"), r.id],
     [tr("Registered on"), dateStr(s, r.day)],
-    [tr("Activity"), r.activity],
+    [tr("Activity"), tx(r.activity)],
     ...(r.capital
       ? [[tr("Minimum share capital"), money(r.capital)] as [string, string]]
       : r.form !== "sole"
@@ -96,7 +96,7 @@ export function CompanyRecord({ s }: { s: GameState }) {
           </div>
         </header>
         <div className="deedtitle">
-          <i lang={r.known ? r.cc.toLowerCase() : undefined}>{r.deed}</i>
+          <i lang={r.known ? r.cc.toLowerCase() : undefined}>{tx(r.deed)}</i>
           <span>{tr("Founding document")}</span>
         </div>
         <h2 className="deedname">{tx(r.name)}</h2>
@@ -117,7 +117,7 @@ export function CompanyRecord({ s }: { s: GameState }) {
             : tr("{{who}} founds {{name}}, a {{form}}, to develop, sell and support software. {{how}}", {
                 who: me?.name ?? tr("You"),
                 name: r.name,
-                form: r.formName,
+                form: tx(r.formName),
                 how: r.notary
                   ? tr("Signed before a notary in {{city}} and filed with the registry.", { city: cityL(s, r.city) })
                   : tr("Filed with the registry without a notary."),
@@ -142,7 +142,7 @@ export function CompanyRecord({ s }: { s: GameState }) {
             {r.hist.map((h, i) => (
               <li key={i}>
                 <b>{dateStr(s, h.day)}</b>
-                <span>{i === 0 ? tr("Registered as {{f}}", { f: h.formName }) : tr("Became a {{f}}", { f: h.formName })}</span>
+                <span>{i === 0 ? tr("Registered as {{f}}", { f: tx(h.formName) }) : tr("Became a {{f}}", { f: tx(h.formName) })}</span>
               </li>
             ))}
             {s.bank && (

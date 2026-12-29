@@ -1,3 +1,4 @@
+import { keepPatterns } from "../../i18n/core";
 import type { TaskKind } from "../types";
 
 // Kinds of client work. `mix` says how the job splits across disciplines; `d` is the client's
@@ -477,6 +478,10 @@ export const PROJECT_KINDS: GigKind[] = [
     12,
   ),
 ];
+
+/** [#365] the titles a job can have, as sentences with the client left open (kept in English, translated when shown) */
+export const gigTitles = (k: GigKind) => [`${k.t} {{client}}${k.tail || ""}`, ...k.alt.map((a) => a.replace("{c}", "{{client}}"))];
+keepPatterns([...GIG_KINDS, ...PROJECT_KINDS].flatMap(gigTitles));
 
 export const CLIENTS: [string, string][] = [
   ["bakery", "Sweet Crumbs"],

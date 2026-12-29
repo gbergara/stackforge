@@ -1,5 +1,5 @@
 import { dateLoc } from "../engine/core";
-import { tr, perLang, setLang, translatedKeys } from "../i18n";
+import { tr, tx, perLang, setLang, translatedKeys } from "../i18n";
 import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, onDbReady, persist, usage, type DbSave, type DbMeta } from "./idb";
@@ -346,7 +346,10 @@ function put(key: string, v: string, meta = metaOf(S)): boolean {
   if (cur && (cur.broken || (cur.gameId && meta.gameId && cur.gameId !== meta.gameId && (cur.day ?? 0) > meta.day))) {
     if (!setAside(key)) {
       warn(
-        `Not saved: the ${key === AUTO ? "autosave" : "saved"} slot holds ${cur.name ?? "another game"} (day ${cur.day ?? "?"}), and there's no room to set it aside. Game menu → Saves in this browser.`,
+        tr(
+          "Not saved: the {{v0}} slot holds {{v1}} (day {{v2}}), and there's no room to set it aside. Game menu → Saves in this browser.",
+          { v0: key === AUTO ? "autosave" : "saved", v1: cur.name ?? "another game", v2: cur.day ?? "?" },
+        ),
       );
       return false;
     }
@@ -400,7 +403,9 @@ export function saveBytes(key: string, data: string, metaIn: SaveMeta): boolean 
   toFiles(data, meta);
   const tooBig = (n: number) =>
     warn(
-      `Your game (${(n / 1e6).toFixed(1)} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.`,
+      tr("Your game ({{v0}} MB) doesn't fit in this browser's storage, so it isn't being saved. Game menu → Copy save keeps a copy.", {
+        v0: (n / 1e6).toFixed(1),
+      }),
     );
   const switched = () => key === AUTO && activeGameId() !== meta.gameId,
     // Explicit load/rollback invalidates older autosaves, while an independently requested manual save still lands.
@@ -833,7 +838,9 @@ async function read(key: string): Promise<GameState | null> {
     if (localStorage.getItem(key) != null)
       setMeta(key, { ...(slotInfo(key) ?? {}), broken: String((e as Error)?.message ?? e).slice(0, 200) });
     warn(
-      `A saved game in this browser didn't load (${String((e as Error)?.message ?? e).slice(0, 80)}). It's kept, not overwritten: Game menu → Saves in this browser.`,
+      tr("A saved game in this browser didn't load ({{v0}}). It's kept, not overwritten: Game menu → Saves in this browser.", {
+        v0: String((e as Error)?.message ?? e).slice(0, 80),
+      }),
     );
     return null;
   }
@@ -845,7 +852,7 @@ export async function loadSlot(key: string): Promise<boolean> {
   S = g;
   forceGame(g.gameId);
   setMeta(key, { ...metaOf(g), at: Date.now() });
-  toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
+  toast(tr("Loaded {{v0}}, {{v1}}.", { v0: g.company?.name ?? "your game", v1: dateLabel(g) }));
   emit();
   return true;
 }
@@ -934,7 +941,7 @@ export async function loadDb(id: string): Promise<boolean> {
   S = g;
   forceGame(g.gameId);
   save(AUTO);
-  toast(`Loaded ${g.company?.name ?? "your game"}, ${dateLabel(g)}.`);
+  toast(tr("Loaded {{v0}}, {{v1}}.", { v0: g.company?.name ?? "your game", v1: dateLabel(g) }));
   emit();
   return true;
 }
@@ -1071,7 +1078,7 @@ export async function deleteSaved(id: string) {
     landingFor = S.gameId;
   }
   hadSave = (await savedGames()).length > 0;
-  toast("Game deleted.");
+  toast(tr("Game deleted."));
   emit();
 }
 /** Turn on file saves (from a click: the desktop app asks the player once). */
@@ -1153,22 +1160,22 @@ export async function importText(text: string): Promise<boolean> {
     forceGame(S.gameId);
     save(AUTO);
     emit();
-    toast(`Loaded ${S.company?.name ?? "your game"} from the file.`);
+    toast(tr("Loaded {{v0}} from the file.", { v0: S.company?.name ?? "your game" }));
     return true;
   } catch (e) {
-    toast(`That file didn't load (${String((e as Error)?.message ?? e).slice(0, 80)}).`);
+    toast(tr("That file didn't load ({{v0}}).", { v0: String((e as Error)?.message ?? e).slice(0, 80) }));
     return false;
   }
 }
 export async function loadLatest() {
   const g = await latestSave();
   if (!g) {
-    if (!newerSave) toast("No saved game in this browser yet.");
+    if (!newerSave) toast(tr("No saved game in this browser yet."));
     return;
   }
   autoEpoch++;
   S = g;
-  toast(`Loaded your game: ${g.company?.name ?? "freelancer"}, day ${g.day}.`);
+  toast(tr("Loaded your game: {{v0}}, day {{v1}}.", { v0: g.company?.name ?? "freelancer", v1: g.day }));
   emit();
 }
 export function startNew(city?: string, name?: string) {
@@ -1177,7 +1184,7 @@ export function startNew(city?: string, name?: string) {
   S = newGame(undefined, city, name);
   forceGame(S.gameId);
   save(AUTO);
-  toast(`New game: January ${year(S)}. Good luck.`);
+  toast(tr("New game: January {{v0}}. Good luck.", { v0: year(S) }));
   emit();
 }
 export function exportSave() {
@@ -1194,10 +1201,10 @@ export function importSave(json: string): boolean {
     forceGame(S.gameId);
     save(AUTO);
     emit();
-    toast("Save imported.");
+    toast(tr("Save imported."));
     return true;
   } catch {
-    toast("That doesn't look like a Stackforge save.");
+    toast(tr("That doesn't look like a Stackforge save."));
     return false;
   }
 }
@@ -1255,6 +1262,7 @@ export function boot(onReady: () => void) {
           raw: () => localStorage.getItem(AUTO),
           lang: setLang,
           translatedKeys,
+          tx,
           jobTitles,
           worker: createBrowserEngineClient,
           mode: () => engineMode,
@@ -1294,7 +1302,7 @@ export function boot(onReady: () => void) {
           if ((g.gameId === S.gameId && g.day > S.day) || (fresh && g.day > S.day)) {
             S = g;
             emit();
-            toast(`Loaded ${g.company?.name ?? "your game"} from your save files.`);
+            toast(tr("Loaded {{v0}} from your save files.", { v0: g.company?.name ?? "your game" }));
           }
         } catch {
           /* a broken file: keep playing what loaded */

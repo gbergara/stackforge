@@ -394,12 +394,12 @@ export function moveEveryone(s: GameState, from: string, to: string): string {
     else no++;
   }
   const parts = [
-    moved && `${moved} moved desks`,
-    yes && `${yes} agreed to relocate`,
-    no && `${no} said no or were asked too recently and stay`,
-    full && `${full} didn't fit (${pl.b.name} is full)`,
-    broke && `${broke} couldn't be paid a relocation`,
-    founder && `you'd need a home in ${cityById(pl.b.city).l} first`,
+    moved && tr("{{v0}} moved desks", { v0: moved }),
+    yes && tr("{{v0}} agreed to relocate", { v0: yes }),
+    no && tr("{{v0}} said no or were asked too recently and stay", { v0: no }),
+    full && tr("{{v0}} didn't fit ({{v1}} is full)", { v0: full, v1: pl.b.name }),
+    broke && tr("{{v0}} couldn't be paid a relocation", { v0: broke }),
+    founder && tr("you'd need a home in {{v0}} first", { v0: cityById(pl.b.city).l }),
   ].filter(Boolean);
   const left = s.people.filter((p) => (p.office ?? s.hq) === from).length;
   return tr("To {{name}}: {{v1}}.{{v2}}", {

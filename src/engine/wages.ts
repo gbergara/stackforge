@@ -1,3 +1,4 @@
+import { kept } from "../i18n/core";
 import { officeName } from "./offices";
 import { homeCc } from "./data/offices";
 import { WORLD } from "./data/world";
@@ -354,14 +355,14 @@ export function heat(s: GameState, cc: string): { v: number; l: string; k: "bad"
     x = s.wages?.x[cc] ?? tg,
     v = x; // log level vs normal (0)
   return v > 0.05
-    ? { v, l: "Hot", k: "bad" }
+    ? { v, l: kept("Hot"), k: "bad" }
     : v > 0.015
-      ? { v, l: "Warm", k: "warn" }
+      ? { v, l: kept("Warm"), k: "warn" }
       : v < -0.05
-        ? { v, l: "Cold", k: "good" }
+        ? { v, l: kept("Cold"), k: "good" }
         : v < -0.015
-          ? { v, l: "Cool", k: "good" }
-          : { v, l: "Balanced", k: "" };
+          ? { v, l: kept("Cool"), k: "good" }
+          : { v, l: kept("Balanced"), k: "" };
 }
 /** Applicants per post scale down in hot markets and up in cold ones. */
 export const heatApplicants = (s: GameState, cc: string) => Math.exp(-4 * heat(s, cc).v);

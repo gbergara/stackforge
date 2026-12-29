@@ -185,7 +185,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
             )}
             {gone.length > 0 && (
               <p className="dim tiny">
-                {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${x.fate})`).join(", ")}.
+                {tr("Gone:")} {gone.map((x) => `${tx(x.name)} (${tx(x.fate)})`).join(", ")}.
               </p>
             )}
             <Suits s={s} p={p} />
@@ -270,7 +270,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                     <div className="stack" style={{ gap: 6 }}>
                       <b className="small">
                         {A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? tr("marketing lead")})`}{" "}
-                        recommends{" "}
+                        {tr("recommends")}{" "}
                         <span className="tiny dim" style={{ fontWeight: 400 }}>
                           {tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", {
                             v0: tr(confidence(A.skill)),
@@ -306,7 +306,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                                 openDeep(cov.go![0], cov.go![1] ?? {});
                                               }}
                                             >
-                                              open
+                                              {tr("open")}
                                             </button>
                                           </>
                                         )}
@@ -403,7 +403,7 @@ export function MarketResearch({
     <div className="card stack" style={{ gap: 8 }}>
       <div className="cardh">
         <h3>{tr("Market research")}</h3>
-        <span className="mute small">by {first}</span>
+        <span className="mute small">{tr("by {{who}}", { who: first })}</span>
       </div>
       {tier === 2 && top && (
         <div className="alert tip">

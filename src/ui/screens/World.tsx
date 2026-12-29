@@ -449,7 +449,7 @@ export function World({ s, go }: Props) {
                 <Chart
                   h={140}
                   fmt={(v) => fmtRank(Math.pow(10, -v))}
-                  series={[{ v: rh.map((x) => -Math.log10(Math.max(1, x[1]))), c: "var(--acc)", name: "Rank" }]}
+                  series={[{ v: rh.map((x) => -Math.log10(Math.max(1, x[1]))), c: "var(--acc)", name: tr("Rank") }]}
                   xl={(i) => String(yrOf(s.start, rh[i]?.[0] ?? 0))}
                 />
               ) : (
@@ -557,8 +557,8 @@ export function World({ s, go }: Props) {
                             <span>{tx(x.name)}</span>
                             {x.me && <Pill k="good">{tr("You")}</Pill>}
                             {x.mega && (
-                              <Pill k="info" title={x.mega}>
-                                giant
+                              <Pill k="info" title={tx(x.mega)}>
+                                {tr("giant")}
                               </Pill>
                             )}
                             {x.rival && <Pill title={tr("Competes with products in {{rival}}", { rival: x.rival })}>{x.rival}</Pill>}
@@ -626,7 +626,7 @@ function FirmCard({ s, x, rows, close }: { s: GameState; x: RankRow; rows: RankR
               </span>
             </>
           )}
-          <span className="mute">founded {x.founded}</span>
+          <span className="mute">{tr("founded {{y}}", { y: x.founded })}</span>
           {x.rival && <Pill>{tr("Your rival in {{rival}}", { rival: x.rival })}</Pill>}
           {x.me && <Pill k="good">{tr("You")}</Pill>}
           {mg && <Pill k="info">{tr("giant")}</Pill>}

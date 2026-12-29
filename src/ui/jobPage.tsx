@@ -124,12 +124,12 @@ export function JobPage({ s }: { s: GameState }) {
         <Row
           l={tr("Your notice to resign")}
           v={c.notice.days ? tr("{{n}} days", { n: c.notice.days }) : tr("None")}
-          sub={tr(c.notice.law)}
+          sub={tx(c.notice.law)}
         />
         <Row
           l={tr("If they let you go")}
           v={c.severance.amt ? fmt$(c.severance.amt) : tr("Nothing")}
-          sub={c.severance.parts.length ? c.severance.parts.join(" · ") : tr(c.severance.law)}
+          sub={c.severance.parts.length ? c.severance.parts.join(" · ") : tx(c.severance.law)}
         />
         <Row l={tr("Unused holidays")} v={tr("{{n}} days, paid out when you leave", { n: c.holidays.left })} />
         <p className="small mute" style={{ margin: 0 }}>

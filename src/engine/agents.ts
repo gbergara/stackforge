@@ -1,5 +1,5 @@
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 // [M125] Estate agents. You pick an agency (each with its own terms) and give it a brief; after a few days it
 // brings a shortlist. Models:
 //  · search: the agent screens `pool` candidates in the area (search theory, Stigler 1961: more search = better best offer)
@@ -64,7 +64,7 @@ export const AGENCIES: Agency[] = [
     neg: 0.02,
     offMkt: 0.1,
     excl: 0,
-    note: tr("The high-street agency round the corner. Knows the neighbourhood and the owners; slow and small, but no upfront fee."),
+    note: kept("The high-street agency round the corner. Knows the neighbourhood and the owners; slow and small, but no upfront fee."),
   },
   {
     id: "cardinal",
@@ -83,7 +83,7 @@ export const AGENCIES: Agency[] = [
     neg: 0.05,
     offMkt: 0.35,
     excl: 60,
-    note: tr("Premium buyer's agent. Off-market homes and tough negotiators. Expensive, and exclusive for 60 days."),
+    note: kept("Premium buyer's agent. Off-market homes and tough negotiators. Expensive, and exclusive for 60 days."),
   },
   {
     id: "atlas",
@@ -102,7 +102,9 @@ export const AGENCIES: Agency[] = [
     neg: 0.08,
     offMkt: 0.25,
     excl: 90,
-    note: tr("Corporate tenant representation, any country. The landlord pays their commission; you pay a retainer. Best at lease terms."),
+    note: kept(
+      "Corporate tenant representation, any country. The landlord pays their commission; you pay a retainer. Best at lease terms.",
+    ),
   },
   {
     id: "relocate",
@@ -121,7 +123,7 @@ export const AGENCIES: Agency[] = [
     neg: 0.03,
     offMkt: 0.15,
     excl: 0,
-    note: tr("Relocation specialists: a home anywhere in the world, viewings done for you. A fee up front."),
+    note: kept("Relocation specialists: a home anywhere in the world, viewings done for you. A fee up front."),
   },
   {
     id: "pisoya",
@@ -141,7 +143,7 @@ export const AGENCIES: Agency[] = [
     neg: 0,
     offMkt: 0,
     excl: 0,
-    note: tr("Online agency: a flat fee if you close, and fast. Filters by numbers, so it misjudges condition and feel. No haggling."),
+    note: kept("Online agency: a flat fee if you close, and fast. Filters by numbers, so it misjudges condition and feel. No haggling."),
   },
   {
     id: "brickdata",
@@ -160,7 +162,7 @@ export const AGENCIES: Agency[] = [
     neg: 0.02,
     offMkt: 0.05,
     excl: 0,
-    note: tr("Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock."),
+    note: kept("Data-driven search across every listing and price history. Quick, cheap and good, but little off-market stock."),
   },
 ];
 /** [#91] online agencies by language: a made-up brand in the local words for "home" and "now" */

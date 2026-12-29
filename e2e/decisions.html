@@ -25,7 +25,7 @@ game.onload = async () => {
       await wait(300);
       context = language + " " + theme;
       check(d.body.innerText.includes(language==="es"?"Avalas personalmente":"You personally guarantee"),"guarantee");
-      const terms = query("#term-med"), trigger = query(".hudbtns [aria-haspopup=dialog]");
+      const terms = query('select[id^="term-"]'), trigger = query(".hudbtns [aria-haspopup=dialog]");
       check(terms && trigger && !query("dialog[open],.eventpop"),"loan terms should be unobscured");
       terms.value = "36";
       terms.dispatchEvent(new w.Event("change",{bubbles:true}));

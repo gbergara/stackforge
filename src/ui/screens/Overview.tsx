@@ -323,7 +323,12 @@ export function Overview({ s, go }: Props) {
                     <Chart
                       h={150}
                       series={[
-                        { v: h.length ? h : [v], c: own ? "var(--violet)" : "var(--acc)", name: own ? "Your account" : "Cash", area: true },
+                        {
+                          v: h.length ? h : [v],
+                          c: own ? "var(--violet)" : "var(--acc)",
+                          name: own ? tr("Your account") : tr("Cash"),
+                          area: true,
+                        },
                       ]}
                       fmt={(x) => fmtK(x)}
                     />

@@ -1,5 +1,5 @@
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 // [M120] Company events and the quarterly all-hands.
 // Morale effect: team-building and social events have a moderate, positive effect on how people feel about their team
 // (Klein, DiazGranados, Salas et al. 2009, meta-analysis of team building, Small Group Research 40(2)). The lift fades
@@ -21,7 +21,15 @@ export interface EventDef {
   what: string;
 }
 export const EVENTS: EventDef[] = [
-  { k: "lunch", l: "Team lunch", team: true, perHead: 30, lift: 3, days: 30, what: tr("One team, an afternoon out. Cheap, and it shows.") },
+  {
+    k: "lunch",
+    l: "Team lunch",
+    team: true,
+    perHead: 30,
+    lift: 3,
+    days: 30,
+    what: kept("One team, an afternoon out. Cheap, and it shows."),
+  },
   {
     k: "offsite",
     l: "Team offsite",
@@ -29,7 +37,7 @@ export const EVENTS: EventDef[] = [
     perHead: 300,
     lift: 7,
     days: 60,
-    what: tr("Two days away for one team: planning by day, dinner by night."),
+    what: kept("Two days away for one team: planning by day, dinner by night."),
   },
   {
     k: "party",
@@ -38,7 +46,7 @@ export const EVENTS: EventDef[] = [
     perHead: 90,
     lift: 4,
     days: 45,
-    what: tr("Everyone, drinks and food. Best after a good quarter."),
+    what: kept("Everyone, drinks and food. Best after a good quarter."),
   },
   {
     k: "hackathon",
@@ -47,7 +55,7 @@ export const EVENTS: EventDef[] = [
     perHead: 60,
     lift: 3,
     days: 45,
-    what: tr("Two days to build anything. People like making things they chose."),
+    what: kept("Two days to build anything. People like making things they chose."),
   },
   {
     k: "allhands",
@@ -56,7 +64,7 @@ export const EVENTS: EventDef[] = [
     perHead: 10,
     lift: 3,
     days: 90,
-    what: tr("The quarter's numbers, products and people, shared with everyone."),
+    what: kept("The quarter's numbers, products and people, shared with everyone."),
   },
 ];
 export interface CoEvent {

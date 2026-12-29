@@ -1,4 +1,5 @@
-import { t, tr } from "./core";
+import { phraseIn, t, tr } from "./core";
+import "./kept";
 
 /** A JSON-safe translation, with values captured on the day of the event. */
 export interface FeedMessage {
@@ -14,7 +15,10 @@ export function feedMsg(key: string, params?: FeedMessage["params"]): FeedMessag
 export function renderMessage(message: FeedText, english = false): string {
   if (typeof message === "string") return message;
   if (!message.params) return english ? message.key : tr(message.key);
-  const values = Object.entries(message.params).map(([k, v]) => [k, v && typeof v === "object" ? renderMessage(v, english) : v]);
+  const values = Object.entries(message.params).map(([k, v]) => [
+    k,
+    v && typeof v === "object" ? renderMessage(v, english) : typeof v === "string" && !english ? phraseIn(v) : v,
+  ]);
   const params = Object.fromEntries(values);
   return english ? t(message.key, { ...params, lng: "en" }) : tr(message.key, params);
 }

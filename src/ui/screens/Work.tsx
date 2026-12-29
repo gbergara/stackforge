@@ -63,7 +63,7 @@ function Traits({ s, name }: { s: GameState; name: string }) {
       {t.length ? (
         t.map(([k, v]) => (
           <Pill key={k} k={TRAIT_GOOD.has(v) ? "good" : "bad"}>
-            {TRAIT_LABEL[k][v]}
+            {tx(TRAIT_LABEL[k][v])}
           </Pill>
         ))
       ) : (
@@ -80,7 +80,7 @@ function FlexLine({ s, client, type, big }: { s: GameState; client: string; type
   const k = c ? flexKnown(c) : { f: typeFlex(type, big), known: false };
   return (
     <span className="small mute" title={tr("How readily they move a deadline if you ask")}>
-      {tr("Deadlines:")} <b className={k.f >= 0.45 ? "good" : k.f < 0.28 ? "bad" : "warn"}>{flexLabel(k.f)}</b>
+      {tr("Deadlines:")} <b className={k.f >= 0.45 ? "good" : k.f < 0.28 ? "bad" : "warn"}>{tx(flexLabel(k.f))}</b>
       {k.known ? "" : tr(" (typical for a {{type}}; you'll know after working with them)", { type: tx(type) })}
     </span>
   );
@@ -181,7 +181,7 @@ export function CV({ s }: { s: GameState }) {
             {me.name === "You" ? tr("You") : me.name} · <Flag cc={me.cc} />{" "}
             {tr("Spain · {{v0}}", {
               v0: s.company
-                ? `${seatOf(me, s) ?? titleOf(me) ?? tr("Founder")} of ${tx(s.company.name)}`
+                ? tr("{{role}} of {{n}}", { role: seatOf(me, s) ?? titleOf(me) ?? tr("Founder"), n: tx(s.company.name) })
                 : s.employment
                   ? `${roleLabel(s.employment)} at ${s.employment.client}`
                   : tr("Available"),
@@ -227,7 +227,7 @@ export function CV({ s }: { s: GameState }) {
                 <div className="row between">
                   <b>{j.company}</b>
                   <span className="mute small num">
-                    {my(j.from)} – {j.to != null ? my(j.to) : "now"} · {span(j.from, j.to)}
+                    {my(j.from)} – {j.to != null ? my(j.to) : tr("now")} · {span(j.from, j.to)}
                   </span>
                 </div>
                 {j.roles
@@ -422,7 +422,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         </div>
         <div className="price">
           <b>{fmt$(pay)}</b>
-          <span className="mute small num">{fmt$(pay / o.d)}/person-day</span>
+          <span className="mute small num">{tr("{{v0}} a person-day", { v0: fmt$(pay / o.d) })}</span>
         </div>
       </div>
       <p className="mute small">{tx(o.desc)}</p>
@@ -444,7 +444,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
           {tr("More time")}
         </button>
         <button className="btn sm" disabled={o.neg.d || o.dep >= 0.5} onClick={() => dispatch({ t: "negotiate", id: o.id, kind: "dep" })}>
-          50% upfront
+          {tr("50% upfront")}
         </button>
         <button className="btn sm" disabled={o.neg.n || !o.net} onClick={() => dispatch({ t: "negotiate", id: o.id, kind: "net" })}>
           {tr("Pay on delivery")}
@@ -521,7 +521,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
         </div>
       )}
       <p className="small">
-        <b>{tr("Payment:")}</b> {o.dep ? tr("{{v0}}% upfront, the rest ", { v0: Math.round(o.dep * 100) }) : "all "}
+        <b>{tr("Payment:")}</b> {o.dep ? tr("{{v0}}% upfront, the rest ", { v0: Math.round(o.dep * 100) }) : tr("all ")}
         {o.net ? tr("{{net}} days after delivery", { net: o.net }) : tr("on delivery")} · <b>{tr("Deadline")}</b>{" "}
         {tr("{{dl}} working days", { dl: o.dl })}{" "}
         <span className="dim">
@@ -676,7 +676,7 @@ export function JobTime({ s }: { s: GameState }) {
           onChange={(x) => dispatch({ t: "sideShare", v: +x.target.value / 100 })}
           style={{ width: 160 }}
         />
-        <span className="num">{(e.sideShare * 10).toFixed(1)} h/day</span>
+        <span className="num">{tr("{{h}} h/day", { h: (e.sideShare * 10).toFixed(1) })}</span>
         <span className="dim">{tr("more hours, more fatigue")}</span>
       </label>
     </>
@@ -692,7 +692,7 @@ export function MyJob({ s }: { s: GameState }) {
           <div className="row between">
             <div>
               <h3>
-                {roleLabel(e)} at {e.client} <WorkPlace s={s} remote={e.remote} city={e.city} />
+                {tr("{{role}} at {{client}}", { role: roleLabel(e), client: e.client })} <WorkPlace s={s} remote={e.remote} city={e.city} />
               </h3>
               <p className="mute small">
                 {(() => {

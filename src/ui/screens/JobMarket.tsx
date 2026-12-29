@@ -99,13 +99,13 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
           l={tr("Pay vs market (compa-ratio)")}
           v={`${Math.round(compa * 100)}%`}
           k={compa < 0.92 ? "warn" : compa > 1.12 ? "info" : "good"}
-          d="average salary ÷ market median for each person's role, level and place"
+          d={tr("average salary ÷ market median for each person's role, level and place")}
         />
         <Kpi
           l={tr("Median position")}
           v={P(medPc)}
           k={medPc < 0.3 ? "warn" : ""}
-          d="half your people are paid below this percentile of their market"
+          d={tr("half your people are paid below this percentile of their market")}
         />
         <Kpi
           l={tr("Below P25")}
@@ -118,7 +118,7 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
           }
         />
         <Kpi
-          l="Likely to leave (>20%/yr)"
+          l={tr("Likely to leave (>20%/yr)")}
           v={String(atRisk.length)}
           k={atRisk.length ? "bad" : "good"}
           d={
@@ -127,7 +127,7 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
                   .map((r) => r.p.name.split(" ")[0])
                   .slice(0, 4)
                   .join(", ")
-              : "nobody at high risk"
+              : tr("nobody at high risk")
           }
         />
       </div>
@@ -168,8 +168,8 @@ function Overview({ s, rows }: { s: GameState; rows: Row[] }) {
               <Chart
                 h={110}
                 series={[
-                  { v: compaH.map((e) => e.compa! * 100), c: "var(--acc)", name: "You", area: true },
-                  { v: compaH.map(() => 100), c: "var(--mute)", name: "Market median", dash: true },
+                  { v: compaH.map((e) => e.compa! * 100), c: "var(--acc)", name: tr("You"), area: true },
+                  { v: compaH.map(() => 100), c: "var(--mute)", name: tr("Market median"), dash: true },
                 ]}
                 fmt={(v) => `${Math.round(v)}%`}
                 lo={60}
@@ -674,7 +674,7 @@ function Planner({ s }: { s: GameState }) {
           </div>
           <div className="row between small">
             <span className="mute">{tr("Payroll")}</span>
-            <span className="num">{fmt$(plan.payroll)}/month</span>
+            <span className="num">{tr("{{cost}}/month", { cost: fmt$(plan.payroll) })}</span>
           </div>
           <div className="row between small">
             <span className="mute">{tr("This plan")}</span>
@@ -699,7 +699,7 @@ function Planner({ s }: { s: GameState }) {
           </div>
           <div className="row between small">
             <span className="mute">{tr("Last review")}</span>
-            <span className="num">{s.review ? `${s.review.y}${s.review.done ? "" : tr(" (open in the inbox)")}` : "never"}</span>
+            <span className="num">{s.review ? `${s.review.y}${s.review.done ? "" : tr(" (open in the inbox)")}` : tr("never")}</span>
           </div>
           <span className="dim tiny">
             {tr(
@@ -905,7 +905,7 @@ export function Where({ s }: { s: GameState }) {
               <td data-sort={x.pay} className="r num">
                 {fmt$(x.pay)}
               </td>
-              <td className="r num dim">{x.ss ? `+${Math.round(x.ss * 100)}%` : "none"}</td>
+              <td className="r num dim">{x.ss ? `+${Math.round(x.ss * 100)}%` : tr("none")}</td>
               <td>
                 <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                   <div style={{ flex: 1, height: 8, background: "var(--line)", borderRadius: 4 }}>

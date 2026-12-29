@@ -25,6 +25,7 @@ void i18next.init({
 
 /** Add one language's table to i18next and the language picker. Safe to call more than once. */
 export function registerLocale(id: string, data: LocaleFile) {
+  phrases.clear();
   if (id === "en") return;
   const existed = id in LOCALE_DATA;
   LOCALE_DATA[id] = data;
@@ -68,23 +69,122 @@ export const lang = () => i18next.language as Lang;
 /** The raw locale file for a language, sent to the simulation worker with init/lang messages. */
 export const localeBundle = (l: Lang) => LOCALE_DATA[l];
 /** [#146] Show a text kept in English by the engine (a table's label or note) in the player's language; nothing stays nothing. */
-export const tx = <T extends string | null | undefined>(v: T): T => (v ? (tr(v) as T) : v);
+export const tx = <T extends string | null | undefined>(v: T): T => (v ? (phrase(v) as T) : v);
+/** [#365] Marks a text the game keeps in English, so it gets a translation; it's shown with tx(). */
+export const kept = (k: string) => k;
+/** [#365] English sentences the game keeps with values already filled in ("Books and tutorials for Ana"), as
+ *  {{placeholder}} patterns. A placeholder whose name starts with x holds text to translate as well. */
+type Pattern = { key: string; re: RegExp; names: string[]; lit: string };
+const PATTERNS: Pattern[] = [];
+export function keepPatterns(keys: string[]) {
+  for (const key of keys) {
+    const parts = key.split(/\{\{(\w+)\}\}/),
+      lits = parts.filter((_, i) => i % 2 === 0),
+      esc = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    PATTERNS.push({
+      key,
+      names: parts.filter((_, i) => i % 2 === 1),
+      re: new RegExp(`^${parts.map((x, i) => (i % 2 ? (x === "role" ? "(.+)" : "(.+?)") : esc(x))).join("")}$`, "s"),
+      lit: lits.reduce((a, b) => (b.length > a.length ? b : a), ""),
+    });
+  }
+  // on a tie, the most specific sentence wins
+  const size = (p: Pattern) => p.key.replace(/\{\{\w+\}\}/g, "").length;
+  PATTERNS.sort((a, b) => size(b) - size(a));
+  phrases.clear();
+}
+/** a text in the player's language, and how many of its letters no translation explained */
+type Phrase = { out: string; left: number };
+const phrases = new Map<string, Phrase>();
+const phrase = (v: string) => (i18next.language === "en" ? v : explain(v).out);
+/** A kept English text in the player's language: word for word, by its sentence pattern, or part by part around " · ". */
+function explain(v: string): Phrase {
+  const k = `${i18next.language}\n${v}`,
+    hit = phrases.get(k);
+  if (hit) return hit;
+  const x = explained(v);
+  if (phrases.size > 20000) phrases.clear();
+  phrases.set(k, x);
+  if (x.out !== v) remember(x.out, v);
+  return x;
+}
+function explained(v: string): Phrase {
+  const has = (k: string) => i18next.exists(k, { lng: i18next.language, fallbackLng: false }),
+    raw = (k: string, o?: Record<string, string>) => i18next.t(k, o) as string;
+  if (!v.trim()) return { out: v, left: 0 };
+  if (has(v)) return { out: raw(v), left: 0 };
+  if (COUNTRY[v]) return { out: region(COUNTRY[v]) ?? v, left: 0 };
+  const cap = v[0].toUpperCase() + v.slice(1);
+  if (cap !== v && has(cap)) {
+    const x = raw(cap); // the same text in the middle of a sentence
+    return { out: x[0].toLowerCase() + x.slice(1), left: 0 };
+  }
+  // several patterns can match ("Deposit (25%): Ana's website…"): the one that leaves the least English unexplained
+  let best: Phrase = { out: v, left: v.length };
+  const parts = v.includes(" · ") ? v.split(" · ").map(explain) : [];
+  if (parts.length) best = { out: parts.map((x) => x.out).join(" · "), left: parts.reduce((a, x) => a + x.left, 0) };
+  for (const p of PATTERNS) {
+    if (!v.includes(p.lit)) continue;
+    const m = p.re.exec(v);
+    if (!m) continue;
+    const vs = p.names.map((n, i) => (n[0] === "x" ? explain(m[i + 1]) : { out: m[i + 1], left: m[i + 1].length })),
+      left = vs.reduce((a, x) => a + x.left, 0);
+    // straight to i18next: tr() would translate the values once more
+    if (left < best.left) best = { out: raw(p.key, Object.fromEntries(p.names.map((n, i) => [n, vs[i].out]))), left };
+  }
+  return best;
+}
+/** A value inside a message: a phrase is translated, a name (starts with a capital, one word) stays as it is. */
+export const phraseIn = (v: string) => (/ |^[a-z]/.test(v) || COUNTRY[v] ? phrase(v) : v);
+/** The values of a message, with the texts among them translated. */
+function vals(o?: Record<string, unknown>) {
+  if (!o || i18next.language === "en" || o.lng) return o;
+  let out = o;
+  for (const [k, v] of Object.entries(o)) {
+    if (typeof v !== "string") continue;
+    const x = phraseIn(v);
+    if (x !== v) out = { ...out, [k]: x };
+  }
+  return out;
+}
+/** [#365] Country names in English, by code: shown with the browser's own region names. */
+const COUNTRY: Record<string, string> = Object.create(null);
+export function keepCountries(names: Record<string, string>) {
+  for (const [cc, n] of Object.entries(names)) COUNTRY[n] = cc;
+}
+let regions: Intl.DisplayNames | null = null,
+  regionsLang = "";
+export function region(cc: string): string | undefined {
+  try {
+    const l = locale();
+    if (regionsLang !== l) {
+      regions = new Intl.DisplayNames([l], { type: "region" });
+      regionsLang = l;
+    }
+    return regions!.of(cc);
+  } catch {
+    return undefined;
+  }
+}
 /** [#146] For the Spanish sweep (e2e/es.html): the English texts this language translates differently. */
 export const translatedKeys = (l: Lang) =>
   Object.entries((i18next.getResourceBundle(l, "translation") ?? {}) as Record<string, unknown>)
     .filter(([k, v]) => typeof v === "string" && v !== k)
     .map(([k]) => k);
 /** Translate outside React (re-rendered by the component that calls useLang). */
-export const t = (k: string, o?: Record<string, unknown>) => i18next.t(k, o) as string;
+export const t = (k: string, o?: Record<string, unknown>) => i18next.t(k, vals(o)) as string;
 /** [M139] Translated text remembers its English original, so code that sorts messages by their English wording
  *  (who sent it, which folder, which button to show) works in every language. Bounded: the newest 3,000. */
 const EN = new Map<string, string>();
+function remember(out: string, english: string) {
+  EN.set(out, english);
+  if (EN.size > 3000) EN.delete(EN.keys().next().value!);
+}
 /** the same as t(), under a name no local variable uses (the codemod writes tr); records the English version */
 export function tr(k: string, o?: Record<string, unknown>): string {
-  const out = i18next.t(k, o) as string;
+  const out = i18next.t(k, vals(o)) as string;
   if (i18next.language !== "en" && out !== k) {
-    EN.set(out, i18next.t(k, { ...o, lng: "en" }) as string);
-    if (EN.size > 3000) EN.delete(EN.keys().next().value!);
+    remember(out, i18next.t(k, { ...o, lng: "en" }) as string);
   }
   return out;
 }

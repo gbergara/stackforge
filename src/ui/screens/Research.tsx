@@ -100,7 +100,8 @@ export function Research({ s }: Props) {
                   engs.map((p) => (
                     <label key={p.id} className="row" style={{ gap: 4 }}>
                       <input type="checkbox" checked={!!p.rd} onChange={(e) => dispatch({ t: "setRd", id: p.id, on: e.target.checked })} />{" "}
-                      {p.founder ? tr("You") : p.name.split(" ")[0]} <span className="dim tiny">code {Math.round(p.sk[0])}</span>
+                      {p.founder ? tr("You") : p.name.split(" ")[0]}{" "}
+                      <span className="dim tiny">{tr("code {{v}}", { v: Math.round(p.sk[0]) })}</span>
                     </label>
                   ))
                 ) : (
@@ -172,14 +173,14 @@ export function Research({ s }: Props) {
             <div className="small stack" style={{ gap: 3, marginTop: 6 }}>
               <b>{tr("What research gives you")}</b>
               <span className="mute">
-                {tr("· Products on researched technologies are built")} <b>4% faster per researched layer</b> {tr("(up to +20%) and ship")}{" "}
-                <b>15% fewer hidden bugs</b> {tr("per layer.")}
+                {tr("· Products on researched technologies are built")} <b>{tr("4% faster per researched layer")}</b>{" "}
+                {tr("(up to +20%) and ship")} <b>{tr("15% fewer hidden bugs")}</b> {tr("per layer.")}
               </span>
               <span className="mute">
-                {tr("· Moving a product to a researched technology is")} <b>25% less work</b>.
+                {tr("· Moving a product to a researched technology is")} <b>{tr("25% less work")}</b>.
               </span>
               <span className="mute">
-                {tr("· Building on a technology in its first three years without research means")} <b>25% more bugs</b>
+                {tr("· Building on a technology in its first three years without research means")} <b>{tr("25% more bugs")}</b>
                 {tr(": research lets you adopt it early and safely.")}
               </span>
             </div>

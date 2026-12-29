@@ -60,7 +60,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
         x0 = 60 - W / 2,
         y0 = 8 + (1 - sc) * 22;
       return (
-        <Frame label={g.name} size={size}>
+        <Frame label={tx(g.name)} size={size}>
           <g>
             <rect x={x0} y={y0} width={W} height={H} rx={3} fill={body} />
             <rect x={x0 + bez} y={y0 + bez} width={W - 2 * bez} height={H - 2 * bez} rx={1.5} fill={y < 2005 ? "#26405c" : "#173a63"} />
@@ -80,7 +80,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     if (g.look === 1 && /iMac/.test(g.name))
       // translucent all-in-one
       return (
-        <Frame label={g.name} size={size}>
+        <Frame label={tx(g.name)} size={size}>
           <path d="M30 12 h60 q6 0 6 6 v34 q0 8 -10 10 h-52 q-10 -2 -10 -10 v-34 q0 -6 6 -6z" fill="#14b8c4" opacity={0.85} />
           <rect x={38} y={18} width={44} height={32} rx={3} fill="#173a63" />
           <rect x={44} y={64} width={32} height={6} rx={2} fill="#14b8c4" opacity={0.7} />
@@ -88,7 +88,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
       );
     if (/mini/i.test(g.name))
       return (
-        <Frame label={g.name} size={size}>
+        <Frame label={tx(g.name)} size={size}>
           <rect x={35} y={42} width={50} height={14} rx={4} fill="#d7dbe2" />
           <rect x={35} y={54} width={50} height={2} fill="#9aa1ab" />
           <circle cx={78} cy={49} r={1.2} fill="#fff" />
@@ -97,7 +97,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     const beige = y < 2002,
       col = beige ? "#d9cfb8" : g.brand === "Apple" ? "#c9ced6" : "#2b2f36";
     return (
-      <Frame label={g.name} size={size}>
+      <Frame label={tx(g.name)} size={size}>
         <rect x={44} y={10} width={32} height={60} rx={3} fill={col} />
         {[0, 1, 2].map((i) => (
           <rect key={i} x={48} y={15 + i * 7} width={24} height={5} rx={1} fill={beige ? "#bfb49a" : "#454b55"} />
@@ -122,7 +122,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     const screen = g.panel === "OLED" ? "#0b1220" : g.panel === "5K" ? "#1d3557" : g.panel === "IPS" ? "#1e3a5f" : "#24405f";
     if (g.panel === "CRT")
       return (
-        <Frame label={g.name} size={size}>
+        <Frame label={tx(g.name)} size={size}>
           <rect x={x0 + w * 0.2} y={y0 + 4} width={w * 0.6} height={h} rx={4} fill={y < 2001 ? "#bfb49a" : "#9aa1ab"} />
           <rect x={x0} y={y0} width={w} height={h} rx={5} fill={y < 2001 ? "#d9cfb8" : "#c3c8cf"} />
           <rect x={x0 + 5} y={y0 + 4} width={w - 10} height={h - 11} rx={5} fill={screen} />
@@ -132,7 +132,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     const bez = y < 2012 ? 3 : 1.5,
       frame = g.panel === "5K" || g.brand === "Apple" ? "#c9ced6" : "#22262d";
     return (
-      <Frame label={g.name} size={size}>
+      <Frame label={tx(g.name)} size={size}>
         <rect x={x0} y={y0} width={w} height={h} rx={2} fill={frame} />
         <rect x={x0 + bez} y={y0 + bez} width={w - 2 * bez} height={h - 2 * bez} fill={screen} />
         <path
@@ -149,7 +149,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     const e = g.ergo ?? 0;
     if (e === 0)
       return (
-        <Frame label={g.name} size={size}>
+        <Frame label={tx(g.name)} size={size}>
           <rect x={44} y={18} width={32} height={26} rx={3} fill="#a16207" />
           <rect x={40} y={44} width={40} height={6} rx={2} fill="#ca8a04" />
           <path d="M43 50 l-3 22 M77 50 l3 22 M50 50 l-1 22 M70 50 l1 22" stroke="#713f12" strokeWidth={3} />
@@ -158,7 +158,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     const col = pick(g.id, ["#334155", "#1f2937", "#3f3f46", "#14532d", "#1e3a8a"]),
       mesh = e >= 2;
     return (
-      <Frame label={g.name} size={size}>
+      <Frame label={tx(g.name)} size={size}>
         <g>
           {e >= 3 && <rect x={50} y={6} width={20} height={9} rx={4} fill={col} />}
           <rect x={42} y={e >= 3 ? 16 : 14} width={36} height={30} rx={8} fill={col} />
@@ -186,7 +186,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
       col = e === 0 ? "#d6d3c4" : pick(g.id, ["#1f2937", "#334155", "#3f3f46"]),
       split = /Natural|Kinesis|Advantage/.test(g.name + g.brand);
     return (
-      <Frame label={g.name} size={size}>
+      <Frame label={tx(g.name)} size={size}>
         {split ? (
           <>
             <rect x={14} y={44} width={38} height={22} rx={5} fill={col} transform="rotate(-8 33 55)" />
@@ -219,7 +219,7 @@ export function GearPic({ g, size = 56 }: { g: Gear; size?: number }) {
     top = g.stand ? 30 : 40,
     wood = e === 0 ? "#b45309" : pick(g.id, ["#d6c3a1", "#e5e7eb", "#a8a29e", "#78350f"]);
   return (
-    <Frame label={g.name} size={size}>
+    <Frame label={tx(g.name)} size={size}>
       <rect x={18} y={top} width={84} height={6} rx={2} fill={wood} />
       {g.stand ? (
         <>

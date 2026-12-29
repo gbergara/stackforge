@@ -109,7 +109,7 @@ export function Orgs({ s }: { s: GameState }) {
                     const ts = directorTitles(o);
                     return (
                       <span className="tiny dim" style={{ flexBasis: "100%" }}>
-                        {tr("Can direct it:")} {ts.map((x) => `${x.mgr} or ${x.exec}`).join(", ")}
+                        {tr("Can direct it:")} {ts.map((x) => tr("{{a}} or {{b}}", { a: x.mgr, b: x.exec })).join(", ")}
                         {tr(", or your CEO.")}{" "}
                         {!dirs.length && (
                           <button
@@ -210,7 +210,7 @@ export function Orgs({ s }: { s: GameState }) {
                     <div key={id}>
                       <b>{teamLabel(t)}</b>:{" "}
                       {mine.length ? (
-                        mine.map((k) => `${nameOf(k)}${(plan.get(k)?.length ?? 1) > 1 ? " (shared)" : ""}`).join(", ")
+                        mine.map((k) => `${nameOf(k)}${(plan.get(k)?.length ?? 1) > 1 ? tr(" (shared)") : ""}`).join(", ")
                       ) : (
                         <span className="mute">{tr("nothing yet")}</span>
                       )}

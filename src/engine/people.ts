@@ -982,8 +982,8 @@ function attritionTick(s: GameState) {
       if (delegatedProbation(s, p, () => letGoHook(s, p.id))) continue;
       const pf = perfOf(s, p),
         note = pf
-          ? `Output at the ${Math.round(pf.pct * 100)}th percentile of ${pf.peers + 1} in their department`
-          : "Too new to compare with peers";
+          ? tr("Output at the {{v0}}th percentile of {{v1}} in their department", { v0: Math.round(pf.pct * 100), v1: pf.peers + 1 })
+          : tr("Too new to compare with peers");
       feed(
         s,
         "decision",

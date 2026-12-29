@@ -294,7 +294,7 @@ export function pulseTick(s: GameState) {
   if (!sum.items.length) return;
   const top = sum.items
     .slice(0, 4)
-    .map((x) => `• ${x.icon} ${x.title} — ${x.detail}`)
+    .map((x) => `• ${x.icon} ${tx(x.title)} — ${tx(x.detail)}`)
     .join("\n");
   feed(
     s,

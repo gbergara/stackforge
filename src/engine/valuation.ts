@@ -40,22 +40,26 @@ export function homeValue(s: GameState, h: Res, tenant?: { arrears: number } | n
   const d = drift(s, h.city);
   h.cyc0 ??= d;
   if (h.city && Math.abs(d / h.cyc0 - 1) > 0.001)
-    parts.push({ l: `${cityById(h.city).l} market`, f: d / h.cyc0, why: tr("the city's property cycle against Spain's since you bought") });
+    parts.push({
+      l: tr("{{city}} market", { city: tr(cityById(h.city).l) }),
+      f: d / h.cyc0,
+      why: tr("the city's property cycle against Spain's since you bought"),
+    });
   const yrs = Math.max(0, (s.day - (h.since ?? s.day)) / 365);
   if (yrs >= 0.5)
     parts.push({
-      l: "Wear and age",
+      l: tr("Wear and age"),
       f: Math.max(0.85, 1 - 0.01 * yrs),
       why: tr("{{v0}} years: ≈1% a year (Harding, Rosenthal & Sirmans 2007)", { v0: yrs.toFixed(1) }),
     });
   if (tenant)
     parts.push(
       tenant.arrears
-        ? { l: "Tenant not paying", f: 0.85, why: tr("buyers price in a slow eviction") }
-        : { l: "Sitting tenant", f: 0.93, why: tr("a buyer can't move in until the lease ends") },
+        ? { l: tr("Tenant not paying"), f: 0.85, why: tr("buyers price in a slow eviction") }
+        : { l: tr("Sitting tenant"), f: 0.93, why: tr("a buyer can't move in until the lease ends") },
     );
   if (h.idio)
-    parts.push({ l: "This street", f: Math.exp(h.idio), why: tr("its own ups and downs around the index (Case & Shiller 1987)") });
+    parts.push({ l: tr("This street"), f: Math.exp(h.idio), why: tr("its own ups and downs around the index (Case & Shiller 1987)") });
   return { base, parts, value: round(parts.reduce((a, p) => a * p.f, base)) };
 }
 
@@ -64,7 +68,7 @@ export function officeValue(s: GameState, o: Office & { idio?: number }): Val {
     parts: ValPart[] = [];
   const c = condOf(o.cond);
   parts.push({
-    l: `Condition: ${c.l.toLowerCase()}`,
+    l: tr("Condition: {{v}}", { v: tr(c.l).toLowerCase() }),
     f: c.f,
     why: tr("{{v0}}/100; wears ≈3 points a year, renovate to restore", { v0: Math.round(o.cond) }),
   });
@@ -73,7 +77,7 @@ export function officeValue(s: GameState, o: Office & { idio?: number }): Val {
       mkt = base * c.f,
       f = Math.max(0.8, Math.min(1.3, 0.5 + (0.5 * inv) / mkt));
     parts.push({
-      l: `Let to ${o.sublet.who}`,
+      l: tr("Let to {{v0}}", { v0: o.sublet.who }),
       f,
       why: tr("investors pay for the income: {{v0}}k a year at a {{v1}}% yield is worth {{v2}}k", {
         v0: Math.round((o.sublet.rent * 12) / 1000),
@@ -83,7 +87,11 @@ export function officeValue(s: GameState, o: Office & { idio?: number }): Val {
     });
   }
   if (o.idio)
-    parts.push({ l: "This building", f: Math.exp(o.idio), why: tr("its own ups and downs around the city index (Case & Shiller 1987)") });
+    parts.push({
+      l: tr("This building"),
+      f: Math.exp(o.idio),
+      why: tr("its own ups and downs around the city index (Case & Shiller 1987)"),
+    });
   return { base, parts, value: round(parts.reduce((a, p) => a * p.f, base)) };
 }
 

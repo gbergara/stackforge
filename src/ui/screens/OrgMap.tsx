@@ -394,6 +394,7 @@ function OrgMapInner({ s, onOpenTeam }: { s: GameState; onOpenTeam: (id: string)
     };
     const addEdge = (source: string, target: string) =>
       edges.push({
+        ariaLabel: tr("Org chart link"),
         id: `e-${source}-${target}`,
         source,
         target,

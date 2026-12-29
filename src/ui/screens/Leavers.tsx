@@ -55,7 +55,7 @@ export function Leavers({ s }: { s: GameState }) {
         <Kpi l={tr("Regretted")} v={why.regret} sub={tr("top third of their department")} c={why.regret ? "var(--warn)" : undefined} />
         <Kpi
           l={tr("Underpaid when they quit")}
-          v={why.quits ? `${why.underpaid} of ${why.quits}` : "—"}
+          v={why.quits ? tr("{{a}} of {{b}}", { a: why.underpaid, b: why.quits }) : "—"}
           sub={tr("under 90% of their local market")}
         />
       </div>
@@ -70,7 +70,7 @@ export function Leavers({ s }: { s: GameState }) {
           {why.told ? (
             why.reasons.map((r) => (
               <div key={r.k} className="hbar" style={{ gridTemplateColumns: "minmax(0, 1fr) 120px 40px" }}>
-                <span className="small">{r.k}</span>
+                <span className="small">{tx(r.k)}</span>
                 <span className="pbar">
                   <i style={{ width: `${(r.n / maxN) * 100}%`, background: "var(--bad)" }} />
                 </span>
@@ -273,20 +273,20 @@ export function Leavers({ s }: { s: GameState }) {
                     <>
                       {" "}
                       <Pill k="warn" title={tr("Top third of their department's output")}>
-                        regretted
+                        {tr("regretted")}
                       </Pill>
                     </>
                   ) : null}
                 </td>
                 <td>
                   <Pill k={KIND[x.kind][1]}>{KIND[x.kind][0]}</Pill>
-                  {x.to ? <span className="dim small"> to {x.to}</span> : null}
+                  {x.to ? <span className="dim small"> {tr("to {{n}}", { n: x.to })}</span> : null}
                 </td>
                 <td className="r num">{yrs(x.days)}</td>
                 <td className={"r num " + (x.pay < 0.9 ? "bad" : x.pay > 1.1 ? "good" : "")}>{Math.round(x.pay * 100)}%</td>
                 <td className="small">
                   {x.reasons?.length ? (
-                    x.reasons.map((r) => `${r.k.toLowerCase()} (${r.v})`).join(", ")
+                    x.reasons.map((r) => `${tx(r.k).toLowerCase()} (${r.v})`).join(", ")
                   ) : x.kind === "resigned" || x.kind === "poached" ? (
                     <span className="dim">{tr("no interview")}</span>
                   ) : (

@@ -3128,7 +3128,8 @@ export function fixHeadsPlans(s: GameState) {
       const cur = s.exec.props.filter((o) => s.exec!.picked.includes(o.id)).map((o) => o.title),
         before = s.jobs.length;
       s.jobs = s.jobs.filter((j) => !j.src?.startsWith("Grow the team to") || cur.some((t) => j.src!.startsWith(t)));
-      if (s.jobs.length < before) ch.push(`closed ${before - s.jobs.length} posts left over from earlier quarters' headcount goals`);
+      if (s.jobs.length < before)
+        ch.push(tr("closed {{v0}} posts left over from earlier quarters' headcount goals", { v0: before - s.jobs.length }));
     }
     if (ch.length) {
       feed(s, "", feedMsg("Plan re-checked against today's numbers"), ch.join(". ") + ".");
@@ -3163,7 +3164,7 @@ export function headDemand(s: GameState): { n: number; why: string; roles: Map<s
     why: string[] = [];
   for (const nd of pooledNeeds(s)) roles.set(nd.role, (roles.get(nd.role) ?? 0) + nd.n);
   const needN = [...roles.values()].reduce((a, x) => a + x, 0);
-  if (needN) why.push(`${needN} that team leads ask for`);
+  if (needN) why.push(tr("{{v0}} that team leads ask for", { v0: needN }));
   const building = s.products.filter((p) => p.stage === "dev" && p.frozen == null);
   for (const p of building) {
     const on = s.teams
@@ -3173,7 +3174,7 @@ export function headDemand(s: GameState): { n: number; why: string; roles: Map<s
     if (k) {
       roles.set("fullstack", (roles.get("fullstack") ?? 0) + Math.ceil(k * 0.7));
       roles.set("designer", (roles.get("designer") ?? 0) + k - Math.ceil(k * 0.7));
-      why.push(`${k} to staff ${p.name}, being built`);
+      why.push(tr("{{v0}} to staff {{v1}}, being built", { v0: k, v1: p.name }));
     }
   }
   return { n: [...roles.values()].reduce((a, x) => a + x, 0), why: why.join(", "), roles };

@@ -1,7 +1,7 @@
 import { CATS } from "./data/categories";
 import { activity, type ProductWork, type TaskContext } from "./activity";
 import { DUTY_SK, TASK_SK, skillMix, sv } from "./data/skills";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
@@ -985,32 +985,32 @@ export const supportQ = (p: { care?: number; sk: number[] }) =>
  * Ownership follows the "you build it, you run it" / functional split debate (Skelton & Pais 2019, Team Topologies:
  * stream-aligned vs. platform/enabling teams). */
 export const DUTIES: { id: Duty; l: string; d: string[]; tip: string }[] = [
-  { id: "build", l: "Build", d: ["eng", "design", "qa", "founder"], tip: tr("Features, bugs, tech debt, migrations") },
+  { id: "build", l: "Build", d: ["eng", "design", "qa", "founder"], tip: kept("Features, bugs, tech debt, migrations") },
   {
     id: "product",
     l: "Product",
     d: ["product"],
-    tip: tr("Product discovery: testing backlog ideas on every product it covers before the team builds them"),
+    tip: kept("Product discovery: testing backlog ideas on every product it covers before the team builds them"),
   },
-  { id: "support", l: "Support", d: ["support"], tip: tr("Answer customers' tickets") },
-  { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: tr("Marketing brings users, sales closes deals") },
-  { id: "ops", l: "Ops", d: ["ops"], tip: tr("Run the servers, keep it up") },
+  { id: "support", l: "Support", d: ["support"], tip: kept("Answer customers' tickets") },
+  { id: "growth", l: "Sales & marketing", d: ["marketing", "sales"], tip: kept("Marketing brings users, sales closes deals") },
+  { id: "ops", l: "Ops", d: ["ops"], tip: kept("Run the servers, keep it up") },
   {
     id: "security",
     l: "Security",
     d: ["security", "eng", "ops"],
-    tip: tr("Security work on every product it covers: cheaper, shorter breaches"),
+    tip: kept("Security work on every product it covers: cheaper, shorter breaches"),
   },
-  { id: "sre", l: "SRE", d: ["ops", "eng"], tip: tr("Reliability engineering: fewer failed releases, every live product") },
+  { id: "sre", l: "SRE", d: ["ops", "eng"], tip: kept("Reliability engineering: fewer failed releases, every live product") },
   {
     id: "clients",
     l: "Client work",
     d: ["eng", "design", "qa", "founder"],
-    tip: tr("Takes new gigs by default; finds clients between them"),
+    tip: kept("Takes new gigs by default; finds clients between them"),
   },
-  { id: "finance", l: "Finance", d: ["finance"], tip: tr("Books, budgets, collections, the property desk. Company-wide, no products") },
-  { id: "people", l: "People (HR)", d: ["people"], tip: tr("Recruiting, onboarding, reviews, holidays. Company-wide, no products") },
-  { id: "legal", l: "Legal", d: ["legal"], tip: tr("Contracts, subsidiaries, compliance, disputes. Company-wide, no products") },
+  { id: "finance", l: "Finance", d: ["finance"], tip: kept("Books, budgets, collections, the property desk. Company-wide, no products") },
+  { id: "people", l: "People (HR)", d: ["people"], tip: kept("Recruiting, onboarding, reviews, holidays. Company-wide, no products") },
+  { id: "legal", l: "Legal", d: ["legal"], tip: kept("Contracts, subsidiaries, compliance, disputes. Company-wide, no products") },
 ];
 /** Back-office duties serve the whole company, not products. */
 export const BACK_OFFICE: Duty[] = ["finance", "people", "legal"];
@@ -1067,8 +1067,8 @@ export function setTeamDuties(s: GameState, id: string, duties: Duty[], scope?: 
   else if (!t.alloc.length) t.alloc = [{ target: { kind: "bizdev" }, share: 1 }];
   repairAlloc(t);
   if (!t.manual) workloadShares(s, t);
-  const what = t.duties?.length ? t.duties.map((d) => DUTIES.find((x) => x.id === d)!.l.toLowerCase()).join(", ") : "everything";
-  return `${t.name}: ${what}${allProducts(t) ? ", on every product" : ""}.`;
+  const what = t.duties?.length ? t.duties.map((d) => tr(DUTIES.find((x) => x.id === d)!.l).toLowerCase()).join(", ") : tr("everything");
+  return `${t.name}: ${what}${allProducts(t) ? tr(", on every product") : ""}.`;
 }
 
 const BUCKET_DUTY: Record<string, Duty> = {
@@ -1119,14 +1119,14 @@ export function releaseFrozen(s: GameState, p: Product): string {
     const tot = t.alloc.reduce((a, x) => a + x.share, 0);
     if (tot > 0) {
       for (const a of t.alloc) a.share /= tot;
-      out.push(`${t.name} drops it`);
+      out.push(tr("{{v0}} drops it", { v0: t.name }));
       continue;
     }
     const next = s.products.filter((x) => x.id !== p.id && x.frozen == null).sort((a, b) => builders(a.id) - builders(b.id))[0];
     if (next) {
       t.alloc = [{ target: { kind: "product", id: next.id }, share: 1 }];
-      out.push(`${t.name} moves to ${next.name}`);
-    } else out.push(`${t.name} has nothing left to build`);
+      out.push(tr("{{v0}} moves to {{v1}}", { v0: t.name, v1: next.name }));
+    } else out.push(tr("{{v0}} has nothing left to build", { v0: t.name }));
   }
   return out.length ? ` ${out.join("; ")}.` : "";
 }

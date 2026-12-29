@@ -286,7 +286,7 @@ export function PeopleList({ s }: { s: GameState }) {
       </div>
       {sel.length > 0 && (
         <div className="row small" style={{ gap: 8, background: "var(--panel2)", borderRadius: 8, padding: "6px 10px" }}>
-          <b>{sel.length} selected</b>
+          <b>{tr("{{n}} selected", { n: sel.length })}</b>
           <Combobox
             label={tr("Move selected to team")}
             value=""
@@ -740,7 +740,7 @@ function PRow({
         return (
           <span
             key={d}
-            title={`${shortDate(s, d)}${st ? `: ${{ vac: "on holiday", req: "requested", sick: "sick", gone: "gone", pub: `${holidayName(s, p, d)} (${CNAME[workPlace(s, p).cc] ?? ""})` }[st]}` : ""}`}
+            title={`${shortDate(s, d)}${st ? `: ${{ vac: tr("on holiday"), req: tr("requested"), sick: tr("sick"), gone: tr("gone"), pub: `${tx(holidayName(s, p, d))} (${tx(CNAME[workPlace(s, p).cc] ?? "")})` }[st]}` : ""}`}
             style={{
               height: 18,
               borderRadius: 2,

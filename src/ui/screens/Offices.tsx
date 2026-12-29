@@ -90,9 +90,10 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           </div>
         </div>
         <div className="stack" style={{ gap: 2, alignItems: "flex-end" }}>
-          <b className="num">{fmt$(officeMonthly(s, o) - (o.sublet?.rent ?? 0))}/mo</b>
+          <b className="num">{tr("{{v0}}/mo", { v0: fmt$(officeMonthly(s, o) - (o.sublet?.rent ?? 0)) })}</b>
           <span className="dim tiny">
-            total{ppl.length ? tr(" · {{v0}} per person", { v0: fmt$((officeMonthly(s, o) - (o.sublet?.rent ?? 0)) / ppl.length) }) : ""}
+            {tr("total")}
+            {ppl.length ? tr(" · {{v0}} per person", { v0: fmt$((officeMonthly(s, o) - (o.sublet?.rent ?? 0)) / ppl.length) }) : ""}
           </span>
         </div>
       </div>
@@ -126,7 +127,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           {o.renoUntil && s.day < o.renoUntil ? tr(" · half closed for works") : ""}
         </span>
         <Pill k="info">
-          morale {officeMorale(s, ppl[0]?.id ?? "") >= 0 ? "+" : ""}
+          {tr("morale")} {officeMorale(s, ppl[0]?.id ?? "") >= 0 ? "+" : ""}
           {o.kind === "cowork" ? 2 : 4}
           {o.cond >= 60 ? "+" : ""}
           {Math.round((o.cond - 60) / 10)}
@@ -429,14 +430,14 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
               },
               { l: tr("Condition"), v: l.cond / 100, txt: tx(condOf(l.cond).l), good: true },
               {
-                l: "Morale",
+                l: tr("Morale"),
                 v: scale(mor, -2, 8),
                 txt: `${mor >= 0 ? "+" : ""}${mor.toFixed(0)}`,
                 good: true,
-                tip: "What working here does to people's morale (own office +4, coworking +2, ±1 per 10 points of condition)",
+                tip: tr("What working here does to people's morale (own office +4, coworking +2, ±1 per 10 points of condition)"),
               },
               {
-                l: "Desks",
+                l: tr("Desks"),
                 v: scale(l.desks, 0, 60),
                 txt: l.kind === "cowork" ? `up to ${l.desks}` : `${l.desks} · ${l.m2} m²`,
                 good: true,
@@ -448,7 +449,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
       <div className="row between small">
         <span>
           {tr("Rent")} <b className="num">{fmt$(monthly)}</b>
-          {l.kind === "cowork" ? "/desk" : ""}/mo
+          {l.kind === "cowork" ? tr("/desk per month") : tr("/mo")}
         </span>
         {l.kind === "office" && (
           <span>
@@ -553,7 +554,7 @@ export function Offices({ s }: { s: GameState }) {
               <span>
                 <span className="mute">{tr("All offices")}</span>{" "}
                 {tot >= 0 ? (
-                  <b className="num">{fmt$(tot)}/month</b>
+                  <b className="num">{tr("{{cost}}/month", { cost: fmt$(tot) })}</b>
                 ) : (
                   <b className="num good">{tr("+{{v0}}/month net income", { v0: fmt$(-tot) })}</b>
                 )}
@@ -737,9 +738,7 @@ function OfficeLoan({ s, o }: { s: GameState; o: Office }) {
         <span className="mute">
           {tr("{{v0}} still owed · {{left}} of {{months}} payments left", { v0: fmt$(L.bal), left: L.left, months: L.months })}
         </span>
-        <span>
-          ends {shortDate(s, end)} {year(s, end)}
-        </span>
+        <span>{tr("ends {{d}}", { d: `${shortDate(s, end)} ${year(s, end)}` })}</span>
       </div>
       <div className="row" style={{ gap: 6 }}>
         <input
@@ -935,14 +934,14 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
           <div className="row between">
             <span className="mute">{tr("Your costs on it")}</span>
             <span className="num">
-              {fmt$(cost)}/month {o.own ? tr("(mortgage, tax, upkeep)") : tr("(your rent to the landlord)")}
+              {tr("{{cost}}/month", { cost: fmt$(cost) })} {o.own ? tr("(mortgage, tax, upkeep)") : tr("(your rent to the landlord)")}
             </span>
           </div>
           <div className="row between">
             <span className="mute">{sub ? tr("Net once sublet") : tr("Net once let")}</span>
             <b className={"num " + (a - cost >= 0 ? "good" : "warn")}>
               {a - cost >= 0 ? "+" : "−"}
-              {fmt$(Math.abs(a - cost))}/month
+              {tr("{{cost}}/month", { cost: fmt$(Math.abs(a - cost)) })}
             </b>
           </div>
           <div className="row">
@@ -1042,7 +1041,7 @@ function OfficeList({ s }: { s: GameState }) {
                       v1: ppl.filter((p) => p.mode === "hybrid").length,
                     })}
                   >
-                    {x.sublet?.whole ? <span className="dim">let</span> : `${+used.toFixed(1)}/${cap}`}
+                    {x.sublet?.whole ? <span className="dim">{tr("let")}</span> : `${+used.toFixed(1)}/${cap}`}
                   </td>
                   <td className="r">
                     <div className="row" style={{ gap: 2, justifyContent: "flex-end", flexWrap: "nowrap" }}>

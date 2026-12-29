@@ -200,16 +200,16 @@ export function homeMarketTick(s: GameState) {
 }
 export const listingLabel = (l: { type: string; area: string; m2?: number; rooms?: number; baths?: number }) => {
   const base = HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home";
-  if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: base, area: l.area });
+  if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: tr(base), area: tr(l.area) });
   const rb = roomsOf(l.type, l.m2),
     rooms = l.rooms ?? rb.rooms,
     baths = l.baths ?? rb.baths;
   return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
-    home: base,
+    home: tr(base),
     rooms,
     baths,
     m2: l.m2,
-    area: l.area,
+    area: tr(l.area),
   });
 };
 export const condLabel = (c: number) => condOf(c).l;

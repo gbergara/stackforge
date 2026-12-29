@@ -82,7 +82,7 @@ export function BudgetView({ s }: { s: GameState }) {
     }
     const spentNow = nowA[k] ?? 0,
       yearLeft = bud * 12 - (ytd[k] ?? 0) - spentNow;
-    return { v: bud - spentNow, sub: tr("{{v0}} left for {{y}}", { v0: fmt$(yearLeft), y }), unit: " this month" };
+    return { v: bud - spentNow, sub: tr("{{v0}} left for {{y}}", { v0: fmt$(yearLeft), y }), unit: tr(" this month") };
   };
   const teamFree = keys.filter((k) => k.startsWith("team:")).reduce((a, k) => a + Math.max(0, left(k).v), 0);
   const yearLeftAll = b ? tot * 12 - ytdTot - keys.reduce((a, k) => a + (nowA[k] ?? 0), 0) : 0;
@@ -511,8 +511,8 @@ function YearChart({ s, lines, months }: { s: GameState; lines: Record<string, n
         </div>
         <Chart
           series={[
-            { v: act, c: "var(--acc)", name: "Spent", area: true },
-            { v: months.map(() => tot), c: "var(--info)", name: "Budget", dash: true },
+            { v: act, c: "var(--acc)", name: tr("Spent"), area: true },
+            { v: months.map(() => tot), c: "var(--info)", name: tr("Budget"), dash: true },
           ]}
           fmt={fmt$}
           xl={(i) => months[i]?.label.split(" ")[0] ?? ""}
@@ -523,13 +523,13 @@ function YearChart({ s, lines, months }: { s: GameState; lines: Record<string, n
         <div className="cardh">
           <h3>{tr("Year to date")}</h3>
           <span className={"small " + (ca > cb ? "bad" : "good")}>
-            {ca > cb ? "over" : "under"} by {fmt$(Math.abs(ca - cb))}
+            {ca > cb ? tr("over by {{v}}", { v: fmt$(Math.abs(ca - cb)) }) : tr("under by {{v}}", { v: fmt$(Math.abs(ca - cb)) })}
           </span>
         </div>
         <Chart
           series={[
-            { v: cumA, c: "var(--acc)", name: "Spent so far", area: true },
-            { v: cumB, c: "var(--info)", name: "Budget so far", dash: true },
+            { v: cumA, c: "var(--acc)", name: tr("Spent so far"), area: true },
+            { v: cumB, c: "var(--info)", name: tr("Budget so far"), dash: true },
           ]}
           fmt={fmt$}
           xl={(i) => months[i]?.label.split(" ")[0] ?? ""}
@@ -564,8 +564,8 @@ function History({ s }: { s: GameState }) {
       {h.length > 1 && (
         <Chart
           series={[
-            { v: ta, c: "var(--acc)", name: "Spent", area: true },
-            { v: tb, c: "var(--info)", name: "Budget", dash: true },
+            { v: ta, c: "var(--acc)", name: tr("Spent"), area: true },
+            { v: tb, c: "var(--info)", name: tr("Budget"), dash: true },
           ]}
           fmt={fmt$}
           xl={(i) => String(h[i]?.y ?? "")}
@@ -608,8 +608,8 @@ function History({ s }: { s: GameState }) {
                     {Math.round(v * 100)}%
                   </td>
                   <td className="small mute">
-                    {x.by ?? "you"}
-                    {x.method ? ` · ${x.method}` : ""}
+                    {x.by ?? tr("you")}
+                    {x.method ? ` · ${tx(x.method)}` : ""}
                   </td>
                   <td>
                     <button className="btn sm ghost" onClick={() => setOpen(open === x.y ? null : x.y)}>
@@ -625,7 +625,7 @@ function History({ s }: { s: GameState }) {
         <SortableTable className="table">
           <thead>
             <tr>
-              <th>{sel.y} line</th>
+              <th>{tr("{{y}} line", { y: sel.y })}</th>
               <th className="r">{tr("Budget / mo")}</th>
               <th className="r">{tr("Spent / mo")}</th>
               <th className="r">{tr("Off by")}</th>

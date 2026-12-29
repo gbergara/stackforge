@@ -1,0 +1,52 @@
+// [#365] Sentences the game keeps in English are shown in the player's language, also in old saves.
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import "../engine"; // registers the country names
+import { BIG_CLIENTS, CLIENTS, GIG_KINDS, PROJECT_KINDS, gigTitles } from "../engine/data/gigs";
+import { WORLD } from "../engine/data/world";
+import { en, setLang, tr, tx } from "./index";
+import { KEPT } from "./kept";
+import { feedMsg, renderMessage } from "./messages";
+
+describe("kept English sentences in Spanish", () => {
+  beforeAll(() => setLang("es"));
+  afterAll(() => setLang("en"));
+  it("finds the sentence and keeps the names", () => {
+    expect(tx("Books and tutorials for Ana Ruiz")).toBe("Libros y tutoriales para Ana Ruiz");
+    expect(tx("Deposit (50%): Build a website for Café Nemby")).toBe("Anticipo (50 %): Crear una web para Café Nemby");
+    expect(tx("Final pay from Acme (incl. 3 unused holiday days)")).toContain("3 días de vacaciones");
+    expect(tx("Winding up the France subsidiary")).toBe("Cierre de la filial de Francia");
+  });
+  it("translates the texts inside a message, not the names", () => {
+    expect(renderMessage(feedMsg("{{v0}} shut down", { v0: "Build" }))).toBe("Build ha cerrado");
+    expect(tr("{{a}} of {{b}}", { a: "your parents' place", b: "Ana" })).toBe("casa de tus padres de Ana");
+    expect(en(tx("Mortgage paid off"))).toBe("Mortgage paid off");
+  });
+  it("leaves Spanish and unknown texts alone", () => {
+    for (const x of ["Libros y tutoriales para Ana", "The Uddin Arms", "Ana (Madrid)", "a · b", ""]) expect(tx(x)).toBe(x);
+  });
+  it("every job title and pattern comes out translated, with its values", () => {
+    const client = `${CLIENTS[0][1]} & ${BIG_CLIENTS[0][1]}`;
+    for (const k of [...GIG_KINDS, ...PROJECT_KINDS])
+      for (const key of gigTitles(k)) {
+        const out = tx(key.replace("{{client}}", client));
+        expect(out, key).not.toBe(key.replace("{{client}}", client));
+        expect(out).toContain(client);
+      }
+    for (const key of KEPT) {
+      let i = 1;
+      const v = key.replace(/\{\{\w+\}\}/g, () => `Zq${i++}`),
+        out = tx(v);
+      expect(out, v).not.toContain("{{");
+      while (--i) expect(out, v).toContain(`Zq${i}`);
+    }
+  });
+  it("names every country with the browser's own names", () => {
+    expect(tx("Germany")).toBe("Alemania");
+    expect(WORLD.length).toBeGreaterThan(100);
+  });
+});
+describe("in English nothing changes", () => {
+  it("shows the text as it is", () => {
+    expect(tx("Books and tutorials for Ana Ruiz")).toBe("Books and tutorials for Ana Ruiz");
+  });
+});

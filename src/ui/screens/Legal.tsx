@@ -289,7 +289,7 @@ export function Legal({ s }: { s: GameState }) {
                   <td data-sort={t.day} className="num dim">
                     {shortDate(s, t.day)} {year(s, t.day)}
                   </td>
-                  <td>{t.cat.replace("|", " · ")}</td>
+                  <td>{tx(t.cat.replace("|", " · "))}</td>
                   <td className="mute small">{tx(t.note)}</td>
                   <td data-sort={t.amt} className={"r num " + (t.amt >= 0 ? "good" : "")}>
                     {fmt$(t.amt)}

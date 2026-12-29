@@ -925,8 +925,8 @@ function Money({ s, x }: { s: GameState; x: OutsourceSub }) {
         <Chart
           label={tr("Income and costs by month, last 12 months")}
           series={[
-            { name: "Income", v: hist.map((h) => h.revenue), c: "var(--acc)", area: true },
-            { name: "Costs", v: hist.map((h) => h.cost), c: "var(--warn)", dash: true },
+            { name: tr("Income"), v: hist.map((h) => h.revenue), c: "var(--acc)", area: true },
+            { name: tr("Costs"), v: hist.map((h) => h.cost), c: "var(--warn)", dash: true },
           ]}
           fmt={money}
           labels={[lab(hist[0]), lab(hist[hist.length - 1])]}

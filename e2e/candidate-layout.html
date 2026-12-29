@@ -20,9 +20,11 @@ game.onload = async () => {
       t: "postJob", role: "backend", lvl: 2, sal: 9000, remote: "remote", lang: "", chan: "board", team: state.teams[0].id,
     });
     check(sf.S().jobs.length === 1, result || "missing job");
-    for (let i = 0; i < 30 && sf.S().jobs[0]?.apps.length < 3; i++) sf.days(1);
+    const id = sf.S().jobs[0].id, mine = (s) => s.jobs.find(j => j.id === id); // a chief may post jobs of their own meanwhile
+    for (let i = 0; i < 30 && mine(sf.S())?.apps.length < 3; i++) sf.days(1);
     const saved = JSON.parse(JSON.stringify(sf.S()));
-    const job = saved.jobs[0];
+    const job = mine(saved);
+    saved.jobs = [job];
     check(job?.apps.length >= 3, "need three applicants");
     job.apps = job.apps.slice(0, 3);
     job.apps[0].iv = false;

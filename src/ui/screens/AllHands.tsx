@@ -179,7 +179,7 @@ function PulseHub({ s }: { s: GameState }) {
                     </span>
                     <div className="stack" style={{ gap: 2, minWidth: 0, flex: 1 }}>
                       <b>{x.title}</b>
-                      <span className="small muted">{x.detail}</span>
+                      <span className="small muted">{tx(x.detail)}</span>
                       <span className="tiny muted">{shortDate(s, x.day)}</span>
                     </div>
                     {p && (
@@ -546,8 +546,8 @@ export function AllHands({ s }: Props) {
           <div className="row between">
             <h3>{tr("Money")}</h3>
             <span className="small mute">
-              <i className="ahsw" style={{ background: "var(--good)" }} /> revenue{" "}
-              <i className="ahsw" style={{ background: "var(--bad)" }} /> costs
+              <i className="ahsw" style={{ background: "var(--good)" }} /> {tr("revenue")}{" "}
+              <i className="ahsw" style={{ background: "var(--bad)" }} /> {tr("costs")}
             </span>
           </div>
           <MonthBars r={r} />
@@ -662,7 +662,7 @@ export function AllHands({ s }: Props) {
             <h3>{tr("Leadership goals")}</h3>
             {G.avg != null && (
               <Pill k={G.avg >= 0.7 ? "good" : G.avg >= 0.4 ? "warn" : "bad"}>
-                {Math.round(G.avg * 100)}% {r.live ? tr("so far") : "delivered"}
+                {Math.round(G.avg * 100)}% {r.live ? tr("so far") : tr("delivered")}
               </Pill>
             )}
           </div>
@@ -783,7 +783,7 @@ export function AllHands({ s }: Props) {
                               peers: x.peers,
                             })}
                           >
-                            {medalLabel(i, g)} · {x.role}
+                            {tx(medalLabel(i, g))} · {x.role}
                             {p ? "" : tr(" · has left")}
                           </small>
                         </span>

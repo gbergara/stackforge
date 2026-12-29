@@ -1,3 +1,5 @@
+import { tr } from "../i18n/core";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { numLoc } from "./core";
 // [M102] Rivals: every product category is a market shared with competitors.
 //  - market shares from an attraction model (Cooper & Nakanishi 1988, "Market-Share Analysis"): share_i = A_i ÷ Σ A_j,
@@ -148,7 +150,7 @@ export function rivalsMonth(s: GameState) {
   const r = rng(s),
     mine = new Set(s.products.filter((p) => p.stage !== "dev").map((p) => p.cat));
   const cats = [...new Set(s.rivals.filter((x) => x.gone == null).map((x) => x.cat))];
-  const news = (cat: CategoryId, kind: "" | "bad" | "good", t: string, b: string) => {
+  const news = (cat: CategoryId, kind: "" | "bad" | "good", t: FeedMessage, b: FeedMessage) => {
     if (mine.has(cat)) feed(s, kind, t, b);
   };
   for (const cat of cats) {
@@ -173,24 +175,31 @@ export function rivalsMonth(s: GameState) {
         news(
           cat,
           "bad",
-          `${x.name} cut its prices by 20%`,
-          `A rival to ${ours}. Cheaper rivals pull price-sensitive users away; ${CATS[cat].b2b ? "business buyers care less about price than consumers" : "consumers switch quickly on price"}.`,
+          feedMsg("{{v0}} cut its prices by 20%", { v0: x.name }),
+          feedMsg("A rival to {{v0}}. Cheaper rivals pull price-sensitive users away; {{v1}}.", {
+            v0: ours,
+            v1: CATS[cat].b2b
+              ? feedMsg("business buyers care less about price than consumers")
+              : feedMsg("consumers switch quickly on price"),
+          }),
         );
       } else if (r.chance(0.03)) {
         x.rating = Math.min(4.9, x.rating + 0.3);
         news(
           cat,
           "bad",
-          `${x.name} shipped a big release`,
-          `Their rating rose to ${x.rating.toFixed(1)}. Users compare: keep ${ours} better than theirs.`,
+          feedMsg("{{v0}} shipped a big release", { v0: x.name }),
+          feedMsg("Their rating rose to {{v0}}. Users compare: keep {{v1}} better than theirs.", { v0: x.rating.toFixed(1), v1: ours }),
         );
       } else if (r.chance(0.015 * hypeFactor(s, cat))) {
         x.brand = Math.round(x.brand * 1.4 * 100) / 100;
         news(
           cat,
           "bad",
-          `${x.name} raised money`,
-          `${fmt$(Math.round((r.range(0.5, 6) * 1e6) / 1e5) * 1e5)} from investors: expect them on every billboard. Their marketing pull is up 40%.`,
+          feedMsg("{{v0}} raised money", { v0: x.name }),
+          feedMsg("{{v0}} from investors: expect them on every billboard. Their marketing pull is up 40%.", {
+            v0: fmt$(Math.round((r.range(0.5, 6) * 1e6) / 1e5) * 1e5),
+          }),
         );
       }
       // shakeout: the smallest leave, or are bought by a bigger rival
@@ -202,14 +211,22 @@ export function rivalsMonth(s: GameState) {
         if (big && r.chance(0.5)) {
           x.fate = `bought by ${big.name}`;
           big.users += Math.round(x.users * 0.5);
-          news(cat, "good", `${big.name} bought ${x.name}`, `One fewer rival for ${ours}, but ${big.name} is bigger now.`);
+          news(
+            cat,
+            "good",
+            feedMsg("{{v0}} bought {{v1}}", { v0: big.name, v1: x.name }),
+            feedMsg("One fewer rival for {{v0}}, but {{v1}} is bigger now.", { v0: ours, v1: big.name }),
+          );
         } else {
           x.fate = "shut down";
           news(
             cat,
             "good",
-            `${x.name} shut down`,
-            `A rival to ${ours} closed. Its ${Math.round(x.users).toLocaleString(numLoc())} users are looking for a new home.`,
+            feedMsg("{{v0}} shut down", { v0: x.name }),
+            feedMsg("A rival to {{v0}} closed. Its {{v1}} users are looking for a new home.", {
+              v0: ours,
+              v1: Math.round(x.users).toLocaleString(numLoc()),
+            }),
           );
         }
       }
@@ -221,8 +238,13 @@ export function rivalsMonth(s: GameState) {
       news(
         cat,
         "",
-        `New rival: ${n.name}`,
-        `A new ${CATS[cat].l.toLowerCase()} competing with ${ours}: rated ${n.rating.toFixed(1)}, priced ${n.price < 0.95 ? "below" : n.price > 1.05 ? "above" : "at"} the market.`,
+        feedMsg("New rival: {{v0}}", { v0: n.name }),
+        feedMsg("A new {{v0}} competing with {{v1}}: rated {{v2}}, priced {{v3}} the market.", {
+          v0: CATS[cat].l.toLowerCase(),
+          v1: ours,
+          v2: n.rating.toFixed(1),
+          v3: n.price < 0.95 ? "below" : n.price > 1.05 ? "above" : "at",
+        }),
       );
     }
   }
@@ -252,33 +274,56 @@ export function marketAdvice(s: GameState, p: Product): string[] {
     top = sh.filter((x) => !x.mine).sort((a, b) => b.share - a.share)[0];
   if (net < 0 && full > 0.6)
     out.push(
-      `The market is nearly full: ${Math.round(full * 100)}% of the ${Math.round(w.M).toLocaleString(numLoc())} people who'd use a product like this, at your share, already do. Growth now means a new product or category, not more marketing.`,
+      tr(
+        "The market is nearly full: {{v0}}% of the {{v1}} people who'd use a product like this, at your share, already do. Growth now means a new product or category, not more marketing.",
+        { v0: Math.round(full * 100), v1: Math.round(w.M).toLocaleString(numLoc()) },
+      ),
     );
   if (w.hype < 0.9)
     out.push(
-      `Interest in ${CATS[p.cat].l.toLowerCase()}s is past its peak (market at ${Math.round(w.hype * 100)}% of normal). Expect the ceiling to keep falling; milk it, don't invest heavily.`,
+      tr(
+        "Interest in {{v0}}s is past its peak (market at {{v1}}% of normal). Expect the ceiling to keep falling; milk it, don't invest heavily.",
+        { v0: CATS[p.cat].l.toLowerCase(), v1: Math.round(w.hype * 100) },
+      ),
     );
   if (w.support > leave * 0.2)
     out.push(
-      `Slow support drives ${Math.round((w.support / leave) * 100)}% of the people who leave. Another support person is the cheapest growth you can buy.`,
+      tr("Slow support drives {{v0}}% of the people who leave. Another support person is the cheapest growth you can buy.", {
+        v0: Math.round((w.support / leave) * 100),
+      }),
     );
   if (w.ads > leave * 0.2)
     out.push(
-      `The ad load drives ${Math.round((w.ads / leave) * 100)}% of leavers: your ad rate is ×${(p.price / refPrice(p)).toFixed(1)} the normal one. Each user is worth most over their stay at about ${fmt$(bestAdRate(p))} a month (×1.25): set it under Pricing and costs below.`,
+      tr(
+        "The ad load drives {{v0}}% of leavers: your ad rate is ×{{v1}} the normal one. Each user is worth most over their stay at about {{v2}} a month (×1.25): set it under Pricing and costs below.",
+        { v0: Math.round((w.ads / leave) * 100), v1: (p.price / refPrice(p)).toFixed(1), v2: fmt$(bestAdRate(p)) },
+      ),
     );
   if (w.rivals > leave * 0.2 && top)
     out.push(
-      `${top.name} is pulling your users away (${Math.round(top.share * 100)}% of the market vs your ${Math.round((me?.share ?? 0) * 100)}%). Match their price or ship what makes yours better.`,
+      tr("{{v0}} is pulling your users away ({{v1}}% of the market vs your {{v2}}%). Match their price or ship what makes yours better.", {
+        v0: top.name,
+        v1: Math.round(top.share * 100),
+        v2: Math.round((me?.share ?? 0) * 100),
+      }),
     );
   if (me && me.share < 0.2 && top && top.a > me.a * 2)
     out.push(
-      `Buyers prefer ${top.name} by a wide margin. Rating, price and marketing all count; your rating is ${(p.rating || 3).toFixed(1)}.`,
+      tr("Buyers prefer {{v0}} by a wide margin. Rating, price and marketing all count; your rating is {{v1}}.", {
+        v0: top.name,
+        v1: (p.rating || 3).toFixed(1),
+      }),
     );
   if (!out.length)
     out.push(
       net >= 0
-        ? `Healthy: about ${Math.round(w.gain)} people join a month and ${Math.round(leave)} leave. Keep the rating up and the market grows with you.`
-        : `Normal churn: even happy users drift away (${(CATS[p.cat].churn * 100).toFixed(0)}% a month in this category). Arrivals have slowed as the market fills.`,
+        ? tr("Healthy: about {{v0}} people join a month and {{v1}} leave. Keep the rating up and the market grows with you.", {
+            v0: Math.round(w.gain),
+            v1: Math.round(leave),
+          })
+        : tr("Normal churn: even happy users drift away ({{v0}}% a month in this category). Arrivals have slowed as the market fills.", {
+            v0: (CATS[p.cat].churn * 100).toFixed(0),
+          }),
     );
   return out;
 }
@@ -384,13 +429,13 @@ export function stackAdvice(s: GameState, cat: CategoryId, team?: string) {
         const v =
           0.35 * o.sp + 0.2 * o.rl + 0.15 * o.pf + 0.15 * o.pool - 0.5 * o.cost + (knows ? 2 : 0) + (done ? 1.5 : 0) - (edge ? 1.5 : 0);
         const why = [
-          knows ? "your team knows it" : "",
-          done ? "researched" : "",
-          edge ? "bleeding edge" : "",
-          o.sp >= 8 ? "fast to build" : "",
-          o.rl >= 8 ? "reliable" : "",
-          o.pool >= 8 ? "easy to hire for" : "",
-          o.cost >= 4 ? "costly to run" : "",
+          knows ? tr("your team knows it") : "",
+          done ? tr("researched") : "",
+          edge ? tr("bleeding edge") : "",
+          o.sp >= 8 ? tr("fast to build") : "",
+          o.rl >= 8 ? tr("reliable") : "",
+          o.pool >= 8 ? tr("easy to hire for") : "",
+          o.cost >= 4 ? tr("costly to run") : "",
         ].filter(Boolean);
         return { o, v, why };
       })

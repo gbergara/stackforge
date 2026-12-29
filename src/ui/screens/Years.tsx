@@ -102,9 +102,9 @@ export function Years({ s }: { s: GameState }) {
         <tbody>
           {view === "sum" && (
             <>
-              {row("Revenue", (y) => sumO(y.rev), "good", true)}
-              {row("Costs", (y) => -sumO(y.exp), "", true, "Everything booked as a cost, including corporate tax and depreciation")}
-              {row("Profit", (y) => sumO(y.rev) - sumO(y.exp), "pl", true)}
+              {row(tr("Revenue"), (y) => sumO(y.rev), "good", true)}
+              {row(tr("Costs"), (y) => -sumO(y.exp), "", true, tr("Everything booked as a cost, including corporate tax and depreciation"))}
+              {row(tr("Profit"), (y) => sumO(y.rev) - sumO(y.exp), "pl", true)}
               <tr>
                 <td className="mute">{tr("Margin")}</td>
                 {ys.map((y) => {
@@ -117,17 +117,17 @@ export function Years({ s }: { s: GameState }) {
                   );
                 })}
               </tr>
-              {row("Corporate tax paid", (y) => -(y.exp["Taxes|Corporate tax"] ?? 0))}
-              {row("Depreciation (not cash)", (y) => -(y.exp["Office|Depreciation (non-cash)"] ?? 0))}
+              {row(tr("Corporate tax paid"), (y) => -(y.exp["Taxes|Corporate tax"] ?? 0))}
+              {row(tr("Depreciation (not cash)"), (y) => -(y.exp["Office|Depreciation (non-cash)"] ?? 0))}
               {row(
                 "Investments (equipment, renovations, property)",
                 (y) => -y.capex,
                 "",
                 false,
-                "Spent on things that last: not a cost in the year, depreciated over time",
+                tr("Spent on things that last: not a cost in the year, depreciated over time"),
               )}
-              {row("Loans and investors (net)", (y) => y.fin, "", false, "Money borrowed or raised, minus repayments")}
-              {row("Cash at year end", (y) => y.cash)}
+              {row(tr("Loans and investors (net)"), (y) => y.fin, "", false, tr("Money borrowed or raised, minus repayments"))}
+              {row(tr("Cash at year end"), (y) => y.cash)}
               <tr>
                 <td className="mute">{tr("Employees at year end")}</td>
                 {ys.map((y) => (
@@ -141,13 +141,13 @@ export function Years({ s }: { s: GameState }) {
           {view === "in" && (
             <>
               {cats("rev").map((c) => row(c, (y) => group(y.rev)[c] ?? 0))}
-              {row("Total in", (y) => sumO(y.rev), "good", true)}
+              {row(tr("Total in"), (y) => sumO(y.rev), "good", true)}
             </>
           )}
           {view === "out" && (
             <>
               {cats("exp").map((c) => row(c, (y) => -(group(y.exp)[c] ?? 0)))}
-              {row("Total out", (y) => -sumO(y.exp), "", true)}
+              {row(tr("Total out"), (y) => -sumO(y.exp), "", true)}
             </>
           )}
         </tbody>

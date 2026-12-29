@@ -485,7 +485,8 @@ function OfferBox({
           </div>
           {opt && (
             <span className="tiny mute" title={tx(opt.note)}>
-              {tr("costs you")} <b className="num">{fmt$(opt.cost)}</b>/mo
+              {tr("costs you")} <b className="num">{fmt$(opt.cost)}</b>
+              {tr("/mo")}
               {opt.eng === "contractor" || opt.eng === "freelance" ? tr(" (their rate includes their own social security)") : ""}
             </span>
           )}
@@ -1054,7 +1055,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
         ))}
         {modes.some((m) => m !== "remote") && desks.length > 1 && (
           <>
-            <span className="mute">at</span>
+            <span className="mute">{tr("at")}</span>
             <select aria-label={tr("Office")} value={office} onChange={(e) => setOffice(e.target.value)} style={{ width: "auto" }}>
               {desks.map((o) => (
                 <option key={o.id} value={o.id}>
@@ -1188,7 +1189,7 @@ function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
                       </>
                     ) : knowsAsk(a) ? (
                       <>
-                        asks <b>{fmt$(ask)}</b>
+                        {tr("asks")} <b>{fmt$(ask)}</b>
                       </>
                     ) : (
                       <span title={tr("Interview them to learn their real number: other offers, and how they feel about the work mode")}>
@@ -1610,7 +1611,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                     <option key={o.id} value={o.id} disabled={!ok}>
                       {officeName(o)} · {tx(cityById(o.city).l)}, {countryLabel(cityById(o.city).cc)}
                       {o.id === s.hq ? tr(" (HQ)") : ""} ·{" "}
-                      {r > 0 ? tr("{{v0}} desk{{v1}} free", { v0: Math.floor(r * 2) / 2, v1: r === 1 ? "" : "s" }) : "full"}
+                      {r > 0 ? tr("{{v0}} desk{{v1}} free", { v0: Math.floor(r * 2) / 2, v1: r === 1 ? "" : "s" }) : tr("full")}
                     </option>
                   );
                 })}
@@ -2107,11 +2108,13 @@ function Hiring({ s }: { s: GameState }) {
                           {tx(a.note)} {roleOf(a.role).l} ·{" "}
                           {a.counter ? (
                             <>
-                              {tr("would sign for")} <b>{fmt$(ask)}</b>/mo
+                              {tr("would sign for")} <b>{fmt$(ask)}</b>
+                              {tr("/mo")}
                             </>
                           ) : knowsAsk(a) ? (
                             <>
-                              asks <b>{fmt$(ask)}</b>/mo
+                              {tr("asks")} <b>{fmt$(ask)}</b>
+                              {tr("/mo")}
                             </>
                           ) : (
                             <span
@@ -2421,7 +2424,7 @@ function Schedule({ s }: { s: GameState }) {
         <div className="seg">
           {(Object.keys(SCHED_DAYS) as (keyof typeof SCHED_DAYS)[]).map((k) => (
             <button key={k} aria-pressed={s.sched.days === k} onClick={() => dispatch({ t: "sched", days: k })}>
-              {SCHED_DAYS[k].l}
+              {tx(SCHED_DAYS[k].l)}
             </button>
           ))}
         </div>
@@ -2462,7 +2465,7 @@ function Schedule({ s }: { s: GameState }) {
           <thead>
             <tr>
               <th>{tr("Schedule")}</th>
-              <th className="r">h/week</th>
+              <th className="r">{tr("h/week")}</th>
               <th className="r">{tr("Fatigue")}</th>
               <th className="r">{tr("Efficiency")}</th>
               <th className="r">{tr("Output")}</th>
@@ -2472,7 +2475,7 @@ function Schedule({ s }: { s: GameState }) {
             {rows.map((r) => (
               <tr key={r.dk + r.h} style={r.dk === s.sched.days && r.h === s.sched.hours ? { background: "var(--panel2)" } : undefined}>
                 <td className="small">
-                  {SCHED_DAYS[r.dk].l} · {r.h} h
+                  {tx(SCHED_DAYS[r.dk].l)} · {r.h} h
                 </td>
                 <td className="r num">{SCHED_DAYS[r.dk].d.length * r.h}</td>
                 <td className={"r num " + (r.F > 70 ? "bad" : r.F > SUSTAIN ? "warn" : "")}>{r.F.toFixed(0)}</td>
@@ -2972,7 +2975,9 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
           {tr("The whole company:")}{" "}
           {t
             .duties!.map((d) =>
-              d === "finance" ? "books, budgets, collections and the property desk" : "recruiting, onboarding, reviews and holidays",
+              d === "finance"
+                ? tr("books, budgets, collections and the property desk")
+                : tr("recruiting, onboarding, reviews and holidays"),
             )
             .join("; ")}
           .{" "}
@@ -3310,7 +3315,7 @@ function PeopleCare({ s }: { s: GameState }) {
                   const f = x.fixes.find((y) => y.l.startsWith("Raise"))!;
                   dispatch(f.act as never);
                 }
-                setMsg(`Raised ${under.length} people to market.`);
+                setMsg(tr("Raised {{v0}} people to market.", { v0: under.length }));
               }}
             >
               {tr("Raise all {{length}} underpaid to market", { length: under.length })}
@@ -3374,7 +3379,8 @@ function PeopleCare({ s }: { s: GameState }) {
                       onClick={() => {
                         if ((f as { go?: boolean }).go) openDeep("company", { company: "perks" });
                         else if (f.open) openPerson(x.p.id);
-                        else setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`);
+                        else
+                          setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: tx(f.l), v1: x.p.name.split(" ")[0] }));
                       }}
                     >
                       {tx(f.l)}
@@ -3470,7 +3476,7 @@ function TopPerformers({ s }: { s: GameState }) {
                     dispatch(f.act as never);
                     n++;
                   }
-                setMsg(`${n} raises and promotions done.`);
+                setMsg(tr("{{v0}} raises and promotions done.", { v0: n }));
               }}
             >
               {tr("Fix all ({{v0}})", { v0: atRisk.reduce((a, x) => a + x.fixes.length, 0) })}
@@ -3525,7 +3531,7 @@ function TopPerformers({ s }: { s: GameState }) {
                   title={tr("Better than {{v0}}% of {{peers}} peers in {{v2}}", {
                     v0: Math.round(x.pct * 100),
                     peers: x.peers,
-                    v2: DEPT_L[roleOf(x.p.role).d] ?? "the department",
+                    v2: DEPT_L[roleOf(x.p.role).d] ?? tr("the department"),
                   })}
                 >
                   <div className="tiny mute">{tr("Top {{v0}}%", { v0: Math.max(1, Math.round((1 - x.pct) * 100)) })}</div>
@@ -3549,7 +3555,9 @@ function TopPerformers({ s }: { s: GameState }) {
                     <button
                       key={f.l}
                       className="btn sm"
-                      onClick={() => setMsg(dispatch(f.act as never) || `${tx(f.l)}: done for ${x.p.name.split(" ")[0]}.`)}
+                      onClick={() =>
+                        setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: tx(f.l), v1: x.p.name.split(" ")[0] }))
+                      }
                     >
                       {tx(f.l)}
                     </button>

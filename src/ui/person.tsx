@@ -176,7 +176,9 @@ export function FormerCard({ s, e }: { s: GameState; e: ExitRec }) {
               {shortDate(s, e.d)} {year(s, e.d)}
             </Pill>
             <Pill>
-              stayed {yrs >= 1 ? tr("{{v0}} years", { v0: yrs.toFixed(1) }) : tr("{{v0}} months", { v0: Math.round(e.days / 30) })}
+              {tr("stayed {{t}}", {
+                t: yrs >= 1 ? tr("{{v0}} years", { v0: yrs.toFixed(1) }) : tr("{{v0}} months", { v0: Math.round(e.days / 30) }),
+              })}
             </Pill>
             {e.regret ? <Pill k="warn">{tr("a top performer")}</Pill> : null}
             {e.replaced ? <Pill k="good">{tr("replaced")}</Pill> : null}
@@ -448,7 +450,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
         </div>
         <div>
           <span>{p.founder ? tr("You pay yourself") : tr("Salary")}</span>
-          <b>{fmt$(p.salary)}/mo</b>
+          <b>{tr("{{v0}}/mo", { v0: fmt$(p.salary) })}</b>
         </div>
         <div>
           <span>{tr("Morale")}</span>
@@ -629,7 +631,11 @@ function MyWork({ s, p }: { s: GameState; p: Person }) {
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
         <span>
           <span className="mute">{tr("You work")}</span>{" "}
-          {{ onsite: "on-site, a desk of your own", hybrid: "hybrid, a shared desk", remote: "remote, from home" }[p.mode ?? "onsite"]}
+          {
+            { onsite: tr("on-site, a desk of your own"), hybrid: tr("hybrid, a shared desk"), remote: tr("remote, from home") }[
+              p.mode ?? "onsite"
+            ]
+          }
           {p.mode !== "remote" && s.offices.find((o) => o.id === p.office) ? ` at ${s.offices.find((o) => o.id === p.office)!.name}` : ""}
         </span>
         <div className="seg" role="group" aria-label={tr("How you work")}>
@@ -676,7 +682,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
   const [armed, setArmed] = useState(false),
     [offer, setOffer] = useState<number | null>(null);
   const of = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq),
-    where = p.mode === "remote" ? (CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
+    where = p.mode === "remote" ? tx(CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
   const mkt = localMarket(s, p),
     gap = p.salary / Math.max(1, mkt) - 1;
   const next = p.internUntil == null && hasNextLevel(p) ? barFor(p, p.level + 1) : null,
@@ -687,7 +693,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
       <div className="eyebrow">{tr("Manage {{v0}}", { v0: p.name.split(" ")[0] })}</div>
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
         <span>
-          <span className="mute">{tr("Salary")}</span> <b className="num">{fmt$(p.salary)}/mo</b>{" "}
+          <span className="mute">{tr("Salary")}</span> <b className="num">{tr("{{v0}}/mo", { v0: fmt$(p.salary) })}</b>{" "}
           <span className={gap < -0.08 ? "warn" : gap > 0.1 ? "good" : "mute"}>
             {tr("· market for {{v0}} in {{where}} ≈ {{v2}}{{v3}}", {
               v0: titleOf(p),
@@ -712,7 +718,11 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
         <span>
           <span className="mute">{tr("Works")}</span>{" "}
-          {tx({ onsite: "on-site, a desk of their own", hybrid: "hybrid, shares a desk", remote: "remote, no desk" }[p.mode ?? "onsite"])}
+          {
+            { onsite: tr("on-site, a desk of their own"), hybrid: tr("hybrid, shares a desk"), remote: tr("remote, no desk") }[
+              p.mode ?? "onsite"
+            ]
+          }
         </span>
         <div className="seg" role="group" aria-label={tr("How they work")}>
           {(["onsite", "hybrid", "remote"] as const).map((m) => (
@@ -789,7 +799,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
             <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
               <div className="row between small">
                 <span>
-                  {tr("Offer as")} <b>{nextTitle(p)}</b>: <b className="num">{fmt$(offer)}/mo</b>{" "}
+                  {tr("Offer as")} <b>{nextTitle(p)}</b>: <b className="num">{tr("{{v0}}/mo", { v0: fmt$(offer) })}</b>{" "}
                   <span className="mute">
                     {tr("(+{{pct}}% · market ≈ {{v1}}{{v2}})", {
                       pct,
@@ -851,7 +861,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
             <span title={severanceInfo(s, p).parts.join("\n")}>
               {tr("Letting them go costs {{v0}} under {{law}}{{v2}}.", {
                 v0: fmt$(sev),
-                law: severanceInfo(s, p).law,
+                law: tx(severanceInfo(s, p).law),
                 v2: severanceInfo(s, p).parts.length
                   ? ` (${severanceInfo(s, p)
                       .parts.map((x) => x.split(":")[0].toLowerCase())
@@ -900,7 +910,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
       <div className="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
         <span>
           <span className="mute">{tr("Mentor")}</span>{" "}
-          {mentor ? <b>{mentor.founder ? tr("You") : firstName(mentor)}</b> : p.founder ? "—" : "nobody"}
+          {mentor ? <b>{mentor.founder ? tr("You") : firstName(mentor)}</b> : p.founder ? "—" : tr("nobody")}
           {mentees.length ? (
             <span className="mute">
               {" "}
@@ -1046,12 +1056,12 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
       <div className="facts">
         <div>
           <span>{tr("Started at")}</span>
-          <b>{fmt$(first)}/mo</b>
+          <b>{tr("{{v0}}/mo", { v0: fmt$(first) })}</b>
         </div>
         <div>
           <span>{gone ? tr("Last salary") : tr("Now")}</span>
           <b>
-            {fmt$(p.salary)}/mo
+            {tr("{{v0}}/mo", { v0: fmt$(p.salary) })}
             {ch != null && Math.abs(ch) >= 0.005 ? (
               <span className={ch > 0 ? "good" : "bad"}>
                 {" "}
@@ -1064,7 +1074,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
         {!p.founder && !gone && (
           <div>
             <span>{tr("Market for {{v0}}", { v0: titleOf(p).split(" ")[0] })}</span>
-            <b>{fmt$(localMarket(s, p))}/mo</b>
+            <b>{tr("{{v0}}/mo", { v0: fmt$(localMarket(s, p)) })}</b>
           </div>
         )}
         <div>
@@ -1080,14 +1090,14 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
         <Chart
           h={90}
           series={[
-            { v: days.map(salAt), c: "var(--acc)", name: "Salary" },
+            { v: days.map(salAt), c: "var(--acc)", name: tr("Salary") },
             ...(p.founder
               ? []
               : [
                   {
                     v: days.map((d) => localMarket(s, p, Math.max(0, lvlAt(d)), d)),
                     c: "var(--mute)",
-                    name: "Market pay for their level",
+                    name: tr("Market pay for their level"),
                     dash: true,
                   },
                 ]),
@@ -1120,7 +1130,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
             >
               {EV_ICON[e.k]}
             </span>
-            <span style={{ flex: 1 }}>{e.t}</span>
+            <span style={{ flex: 1 }}>{tx(e.t)}</span>
             {e.was != null && (
               <span className="num">
                 {fmt$(e.was)} → <b>{fmt$(e.sal)}</b>
@@ -1395,8 +1405,8 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
             <Chart
               h={120}
               series={[
-                { v: mh.map((x) => x[1]), c: "var(--acc)", name: "Morale" },
-                { v: mh.map((x) => x[2]), c: "var(--mute)", name: "Heading to", dash: true },
+                { v: mh.map((x) => x[1]), c: "var(--acc)", name: tr("Morale") },
+                { v: mh.map((x) => x[2]), c: "var(--mute)", name: tr("Heading to"), dash: true },
               ]}
               lo={0}
               hi={100}
@@ -1451,7 +1461,7 @@ export function HiredHost({ s }: { s: GameState }) {
           <Av p={p} xl shirt={t?.color} />
         </div>
         <h2 style={{ margin: 0 }}>
-          <Flag cc={p.cc} /> {tx(p.name)} joins {s.company?.name ?? "you"}
+          <Flag cc={p.cc} /> {tr("{{name}} joins {{company}}", { name: tx(p.name), company: s.company?.name ?? tr("your company") })}
         </h2>
         <p className="mute">
           {tr("{{v0}}{{v1}} · {{v2}}/month · works from {{l}}{{v4}}", {

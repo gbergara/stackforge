@@ -402,7 +402,7 @@ export function Roles({ s }: { s: GameState }) {
                     ) : (
                       <span className="dim small">{tr("none yet")}</span>
                     )}
-                    {jobs > 0 && <Pill k="info">{jobs} open</Pill>}
+                    {jobs > 0 && <Pill k="info">{tr("{{n}} open", { n: jobs })}</Pill>}
                     <span className="num small">{fmt$(base * rolePay(r.id, y))}</span>
                   </span>
                 </button>

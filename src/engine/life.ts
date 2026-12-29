@@ -555,7 +555,7 @@ export function moveHome(
       return tr("You bought the place you were renting.{{v0}}", {
         v0: m.loan ? tr(" Mortgage {{v0}}/month.", { v0: fmt$(m.pay) }) : tr(" Paid in full."),
       });
-    return done(m.loan ? `Welcome home. Mortgage ${fmt$(m.pay)}/month.` : "Welcome home. Paid in full.");
+    return done(m.loan ? tr("Welcome home. Mortgage {{v0}}/month.", { v0: fmt$(m.pay) }) : tr("Welcome home. Paid in full."));
   }
   const rentNew = Math.round((rentOf(s, id) * (where.fr ?? 1)) / 5) * 5,
     fee = rentNew,
@@ -575,7 +575,11 @@ export function moveHome(
           : tr("Back to your old room. Your home is now on Properties, looking for a tenant."),
       );
     return done(
-      `You moved into a ${home.l.toLowerCase()}${li ? ` in ${li.area}` : ""}. Rent ${fmt$(rentNew)}/month. Your old home is now on Properties, looking for a tenant.`,
+      tr("You moved into a {{v0}}{{v1}}. Rent {{v2}}/month. Your old home is now on Properties, looking for a tenant.", {
+        v0: tr(home.l).toLowerCase(),
+        v1: li ? tr(" in {{area}}", { area: tr(li.area) }) : "",
+        v2: fmt$(rentNew),
+      }),
     );
   }
   const sale = sellCurrent(s);
@@ -593,7 +597,12 @@ export function moveHome(
         : tr("Back to your old room. Your parents are delighted. Mostly."),
     );
   return done(
-    `You moved into a ${home.l.toLowerCase()}${li ? ` in ${li.area}` : ""}. Rent ${fmt$(rentNew)}/month.${sale ? ` Your old home sold for ${fmt$(sale)} after the mortgage.` : ""}`,
+    tr("You moved into a {{v0}}{{v1}}. Rent {{v2}}/month.{{v3}}", {
+      v0: tr(home.l).toLowerCase(),
+      v1: li ? tr(" in {{area}}", { area: tr(li.area) }) : "",
+      v2: fmt$(rentNew),
+      v3: sale ? tr(" Your old home sold for {{v0}} after the mortgage.", { v0: fmt$(sale) }) : "",
+    }),
   );
 }
 

@@ -5,11 +5,34 @@ import ts from "typescript";
 import { readFileSync, writeFileSync, globSync } from "node:fs";
 import { CATS, MODEL_HOW, MODELS } from "../src/engine/data/categories";
 import { STACKS } from "../src/engine/data/tech";
+import { BIG_CLIENTS, CLIENTS, GIG_KINDS, PROJECT_KINDS, gigTitles } from "../src/engine/data/gigs";
+import * as GEAR_DATA from "../src/engine/data/gear";
+import { COUNTRIES } from "../src/engine/data/countries";
+import { WORLD } from "../src/engine/data/world";
+import { KEPT, KEPT_EXACT } from "../src/i18n/kept";
 import { INDUSTRY } from "../src/engine/data/industries";
 import { DOCS } from "../src/engine/docs";
 import { splitRefs } from "../src/ui/refs";
+/** [#365] severance law and its parts, by country: `add("Notice paid in lieu", …)` and the name of the law */
+const SEV = /labour\.ts$|data\/world\.ts$/;
 export function usedKeys(): Set<string> {
-  const keys = new Set<string>();
+  const keys = new Set<string>([...KEPT, ...KEPT_EXACT]);
+  for (const k of [...GIG_KINDS, ...PROJECT_KINDS]) {
+    for (const x of gigTitles(k)) keys.add(x);
+    keys.add(k.desc);
+  }
+  // game data shown with tx(): equipment, homes, countries, companies
+  const notes = (o: unknown) => {
+    if (Array.isArray(o)) o.forEach(notes);
+    else if (o && typeof o === "object")
+      for (const [k, v] of Object.entries(o))
+        if (k === "note" && typeof v === "string" && v) keys.add(v);
+        else notes(v);
+  };
+  notes(Object.values(GEAR_DATA));
+  for (const c of Object.values(COUNTRIES)) for (const y of [1996, 2002, 2008, 2014, 2024]) for (const n of c.notes(y)) if (n) keys.add(n);
+  for (const w of WORLD) for (const y of [1996, 2002, 2008, 2014, 2024]) for (const n of w.notes?.(y) ?? []) if (n) keys.add(n);
+  for (const [c] of [...CLIENTS, ...BIG_CLIENTS]) keys.add(c);
   // catalogue labels shown through tx()/tr() with dynamic keys
   for (const c of Object.values(CATS)) {
     keys.add(c.l);
@@ -54,10 +77,17 @@ export function usedKeys(): Set<string> {
       f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
     const v = (n: ts.Node) => {
-      if (ts.isCallExpression(n) && /^(t|tr|feedMsg)$/.test(n.expression.getText())) {
+      if (
+        ts.isCallExpression(n) &&
+        (/^(t|tr|feedMsg|kept)$/.test(n.expression.getText()) || (n.expression.getText() === "add" && SEV.test(f)))
+      ) {
         const a = n.arguments[0];
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) keys.add(a.text);
       }
+      if (/engine\/holidays\.ts$/.test(f) && ts.isPropertyAssignment(n) && ts.isStringLiteral(n.initializer) && n.initializer.text)
+        keys.add(n.initializer.text);
+      if (SEV.test(f) && ts.isStringLiteral(n) && / (?:[Ll]aw|Code|Act|CLT)\b/.test(n.text) && !ts.isImportDeclaration(n.parent))
+        keys.add(n.text);
       ts.forEachChild(n, v);
     };
     v(sf);

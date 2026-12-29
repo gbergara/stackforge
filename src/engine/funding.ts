@@ -3,7 +3,7 @@ import { ownPct } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { boardAfterRound, vote } from "./board";
 import { investorInterest } from "./eras";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 import { fmtK } from "./core";
 /** [M70] Venture funding: rounds, term sheets, valuation and dilution, in the investor climate of each year.
  *  - Valuation: ARR × the revenue multiple investors paid that year (bubble 1999–2000, crash 2001–02, 2008–09,
@@ -36,34 +36,34 @@ export const ROUNDS: RoundDef[] = [
   { k: "ipo", l: "IPO", inv: 150_000_000, floor: 800_000_000 },
 ];
 const CLIMATE: Record<number, [number, string]> = {
-  1998: [0.5, "Venture capital is scarce outside the US, but the internet is the talk of the town."],
-  1999: [1.1, "Dot-com fever: investors fund anything with .com in the name."],
-  2000: [1.3, "The bubble's peak. Money is everywhere, until it isn't."],
-  2001: [0.3, "The dot-com crash: funds have frozen and want profits."],
-  2002: [0.25, "Nuclear winter for startups. Very few deals."],
-  2003: [0.4, "Slowly thawing. Investors want revenue."],
-  2004: [0.5, "Web 2.0 is stirring."],
-  2005: [0.6, "Web 2.0: investors are back, carefully."],
-  2006: [0.7, "Social networks are hot."],
-  2007: [0.8, "A good year to raise."],
-  2008: [0.5, "The financial crisis: rounds are pulled at the last minute."],
-  2009: [0.3, "Europe's debt crisis bites. Little money around."],
-  2010: [0.4, "Apps and the cloud are attracting money again."],
-  2011: [0.45, "European startups look to the US for funding."],
-  2012: [0.4, "Southern Europe's credit crunch: angels are cautious."],
-  2013: [0.55, "European startup scenes are picking up."],
-  2014: [0.7, "Unicorn hunting begins."],
-  2015: [0.85, "Plenty of money for growth."],
-  2016: [0.85, "Investors want a path to profit."],
-  2017: [0.95, "Large funds, large rounds."],
-  2018: [1.0, "Record funding."],
-  2019: [1.05, "Mega-rounds everywhere."],
-  2020: [1.0, "The pandemic: software is booming."],
-  2021: [1.5, "Peak frenzy: the easiest year ever to raise."],
-  2022: [0.9, "Rates are rising: valuations are falling."],
-  2023: [0.6, "Funding winter: profit over growth."],
-  2024: [0.65, "AI attracts the money, others struggle."],
-  2025: [0.7, "A selective market."],
+  1998: [0.5, kept("Venture capital is scarce outside the US, but the internet is the talk of the town.")],
+  1999: [1.1, kept("Dot-com fever: investors fund anything with .com in the name.")],
+  2000: [1.3, kept("The bubble's peak. Money is everywhere, until it isn't.")],
+  2001: [0.3, kept("The dot-com crash: funds have frozen and want profits.")],
+  2002: [0.25, kept("Nuclear winter for startups. Very few deals.")],
+  2003: [0.4, kept("Slowly thawing. Investors want revenue.")],
+  2004: [0.5, kept("Web 2.0 is stirring.")],
+  2005: [0.6, kept("Web 2.0: investors are back, carefully.")],
+  2006: [0.7, kept("Social networks are hot.")],
+  2007: [0.8, kept("A good year to raise.")],
+  2008: [0.5, kept("The financial crisis: rounds are pulled at the last minute.")],
+  2009: [0.3, kept("Europe's debt crisis bites. Little money around.")],
+  2010: [0.4, kept("Apps and the cloud are attracting money again.")],
+  2011: [0.45, kept("European startups look to the US for funding.")],
+  2012: [0.4, kept("Southern Europe's credit crunch: angels are cautious.")],
+  2013: [0.55, kept("European startup scenes are picking up.")],
+  2014: [0.7, kept("Unicorn hunting begins.")],
+  2015: [0.85, kept("Plenty of money for growth.")],
+  2016: [0.85, kept("Investors want a path to profit.")],
+  2017: [0.95, kept("Large funds, large rounds.")],
+  2018: [1.0, kept("Record funding.")],
+  2019: [1.05, kept("Mega-rounds everywhere.")],
+  2020: [1.0, kept("The pandemic: software is booming.")],
+  2021: [1.5, kept("Peak frenzy: the easiest year ever to raise.")],
+  2022: [0.9, kept("Rates are rising: valuations are falling.")],
+  2023: [0.6, kept("Funding winter: profit over growth.")],
+  2024: [0.65, kept("AI attracts the money, others struggle.")],
+  2025: [0.7, kept("A selective market.")],
 };
 const MULT: Record<number, number> = {
   1998: 8,
@@ -208,8 +208,12 @@ export function pitchOdds(s: GameState): { p: number; cl: number; fit: number; b
   const p = r.k === "ipo" ? clamp(cl, 0.2, 0.95) : clamp(cl * (0.45 + 0.5 * fit), 0.05, 0.95);
   const why =
     r.k === "ipo"
-      ? `the market's mood (${cl})`
-      : `investor climate ${cl} × (0.45 + 0.5 × traction ${fit.toFixed(2)})${fit < 1 ? `: traction maxes out at MRR ${fmt$(bar * 2)} (2× the bar)` : ": traction is maxed"}`;
+      ? tr("the market's mood ({{v0}})", { v0: cl })
+      : tr("investor climate {{v0}} × (0.45 + 0.5 × traction {{v1}}){{v2}}", {
+          v0: cl,
+          v1: fit.toFixed(2),
+          v2: fit < 1 ? tr(": traction maxes out at MRR {{v0}} (2× the bar)", { v0: fmt$(bar * 2) }) : tr(": traction is maxed"),
+        });
   return { p, cl, fit, bar, why };
 }
 export function pitch(s: GameState): string {

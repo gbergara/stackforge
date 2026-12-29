@@ -206,6 +206,8 @@ export const mrr = (s: GameState) => s.products.reduce((a, p) => a + p.mrr, 0);
 export const SS_KEY = "Social security (RETA)";
 export const ssLabel = (s: GameState) => (hqCountry(s) === "ES" ? tr("Social security (RETA)") : tr("Self-employed social security"));
 export const bookLabel = (s: GameState, c: string) => (c === SS_KEY ? ssLabel(s) : tr(c));
+/** the ledger lines with no other label in the code */
+export const ledgerLabels = () => [tr("Depreciation (non-cash)")];
 export const burn = (s: GameState) => payroll(s) + rentNow(s) + hostingNow(s) + perksMonthly(s) + cuota(s) - subletIncome(s);
 export const deprMonthly = (s: GameState) => s.assets.reduce((a, x) => a + (s.day - x.day < x.life ? (x.cost / x.life) * 30 : 0), 0);
 

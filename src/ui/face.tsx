@@ -75,7 +75,7 @@ export const openPerson = (id: string) => dispatchEvent(new CustomEvent("sf:pers
 /** [#123] A company's office countries as flags, the first few shown and the rest counted; every name in the label. */
 export function Flags({ list, max = 8 }: { list: string[]; max?: number }) {
   if (!list.length) return null;
-  const names = list.map((cc) => CNAME[cc] || cc).join(", ");
+  const names = list.map((cc) => tx(CNAME[cc] || cc)).join(", ");
   return (
     <span className="flags" title={names}>
       <span className="sr-only">{tr("Offices in {{n}} countries: {{names}}", { n: list.length, names })}</span>

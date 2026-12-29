@@ -426,22 +426,22 @@ a {
   border: 1px solid var(--line);
 }
 .pill.good {
-  background: var(--good-soft);
+  background: color-mix(in srgb, var(--good) 10%, var(--panel)); /* solid: readable on a highlighted card too */
   color: var(--good);
   border-color: transparent;
 }
 .pill.bad {
-  background: var(--bad-soft);
+  background: color-mix(in srgb, var(--bad) 10%, var(--panel)); /* solid: readable on a highlighted card too */
   color: var(--bad);
   border-color: transparent;
 }
 .pill.warn {
-  background: var(--warn-soft);
+  background: color-mix(in srgb, var(--warn) 10%, var(--panel)); /* solid: readable on a highlighted card too */
   color: var(--warn);
   border-color: transparent;
 }
 .pill.info {
-  background: var(--info-soft);
+  background: color-mix(in srgb, var(--info) 10%, var(--panel)); /* solid: readable on a highlighted card too */
   color: var(--info);
   border-color: transparent;
 }

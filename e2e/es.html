@@ -1,3 +1,5 @@
+<!doctype html>
+<meta charset="utf-8">
 <!-- [#146] Spanish sweep: loads each bot-played game from states.js in Spanish, opens every screen and tab, and fails on
      any piece of text that is exactly an English text the Spanish file translates (an engine label shown without tr()).
      Run: npm run e2e -->
@@ -13,14 +15,17 @@ f.onload = async () => {
   try {
     sf.lang("es"); await wait(200);
     const titles = new Set(sf.jobTitles()), EN = new Set(sf.translatedKeys("es").filter((k) => worth(k) && !titles.has(k)));
+    // [#365] a whole English sentence with values in it ("Books and tutorials for Ana"), or parts joined by a dot
+    // (not a job title with its Spanish name, nor the name of a reference work)
+    const raw = (t) => EN.has(t) || (/ /.test(t) && worth(t) && t.length < 160 && !/\((C[A-Z]O|VP|General|compa|teletrabajo|20\d\d)|all-hands|HTML/.test(t) && !t.split(" · ").some((x) => titles.has(x)) && sf.tx(t) !== t);
     const scan = (where) => {
       const root = W.document.getElementById("root"); if (!root) return;
       const tw = W.document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
       for (let n = tw.nextNode(); n; n = tw.nextNode()) {
         const t = n.textContent.trim();
-        if (t && EN.has(t) && !n.parentElement.closest("[lang=en], .ascii, code")) if (!found.has(t)) found.set(t, where + " <" + n.parentElement.tagName.toLowerCase() + "." + (n.parentElement.className || "") + " in ." + (n.parentElement.parentElement?.className || "") + ">");
+        if (t && raw(t) && !n.parentElement.closest("[lang=en], .ascii, code, .live")) if (!found.has(t)) found.set(t, where + " <" + n.parentElement.tagName.toLowerCase() + "." + (n.parentElement.className || "") + " in ." + (n.parentElement.parentElement?.className || "") + ">");
       }
-      for (const el of root.querySelectorAll("[aria-label],[title]")) for (const a of ["aria-label", "title"]) { const t = el.getAttribute(a)?.trim(); if (t && EN.has(t) && !found.has(t)) found.set(t, where + " (" + a + ")"); }
+      for (const el of root.querySelectorAll("[aria-label],[title]")) for (const a of ["aria-label", "title"]) { const t = el.getAttribute(a)?.trim(); if (t && raw(t) && !found.has(t)) found.set(t, where + " (" + a + ")"); }
     };
     let n = 0;
     for (const json of window.STATES) {

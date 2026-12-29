@@ -170,17 +170,18 @@ export function buyToLet(s: GameState, type: string, years = 25, down = 1 - LET_
     : tr("It's yours. Let it, move in, or keep it empty: Personal → Homes.");
 }
 export const label = (p: Property) => {
-  const base = (HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat").toLowerCase();
-  if (!p.m2 || p.type === "room") return tr("{{home}} in {{area}}", { home: base, area: p.area });
+  const base = HOMES.find((h) => h.id === p.type)?.l.split(",")[0] ?? "flat",
+    home = tr(base).toLowerCase();
+  if (!p.m2 || p.type === "room") return tr("{{home}} in {{area}}", { home, area: tr(p.area) });
   const rb = roomsOf(p.type, p.m2),
     rooms = p.rooms ?? rb.rooms,
     baths = p.baths ?? rb.baths;
   return tr("{{home}} · {{rooms}} rooms · {{baths}} baths · {{m2}} m² in {{area}}", {
-    home: base,
+    home,
     rooms,
     baths,
     m2: p.m2,
-    area: p.area,
+    area: tr(p.area),
   });
 };
 /** What selling a property brings: price less ≈3% costs, less the mortgage and 19% tax on the gain. */

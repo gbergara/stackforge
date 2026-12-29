@@ -1,5 +1,5 @@
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { tr, kept } from "../i18n/core";
 // [M123] Employing people legally, country by country.
 //  - You can employ people yourself only where you have a legal entity: your company's own country (the headquarters)
 //    and countries where you register a subsidiary (set-up days from World Bank Doing Business plus payroll and tax
@@ -165,7 +165,7 @@ export const PROVIDERS: Provider[] = [
     q: 0.93,
     cm: 0,
     own: false,
-    note: tr("The old way: a network of local payroll firms. Expensive and slow to answer, but it covers the main markets."),
+    note: kept("The old way: a network of local payroll firms. Expensive and slow to answer, but it covers the main markets."),
   },
   {
     id: "globehire",
@@ -178,7 +178,7 @@ export const PROVIDERS: Provider[] = [
     q: 0.97,
     cm: 0,
     own: true,
-    note: tr("The first global platform with its own entities. Reliable; enterprise prices."),
+    note: kept("The first global platform with its own entities. Reliable; enterprise prices."),
   },
   {
     id: "borderless",
@@ -191,7 +191,7 @@ export const PROVIDERS: Provider[] = [
     q: 0.95,
     cm: 39,
     own: false,
-    note: tr("Huge coverage and a slick app; contractor management too. Some countries through partners."),
+    note: kept("Huge coverage and a slick app; contractor management too. Some countries through partners."),
   },
   {
     id: "anywhere",
@@ -204,7 +204,7 @@ export const PROVIDERS: Provider[] = [
     q: 0.985,
     cm: 29,
     own: true,
-    note: tr("Owns every entity it uses: the safest choice, with fewer countries."),
+    note: kept("Owns every entity it uses: the safest choice, with fewer countries."),
   },
   {
     id: "lowfee",
@@ -217,7 +217,7 @@ export const PROVIDERS: Provider[] = [
     q: 0.88,
     cm: 0,
     own: false,
-    note: tr("Cheapest per head. Payroll mistakes are more common."),
+    note: kept("Cheapest per head. Payroll mistakes are more common."),
   },
 ];
 const SANCTIONED = (cc: string, y: number) =>
