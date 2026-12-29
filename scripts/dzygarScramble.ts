@@ -7,6 +7,7 @@ import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { probationDays } from "../src/engine/people";
 import { marketRole, payWhere } from "../src/engine/wages";
+import { dayRate } from "../src/engine/data/gigs";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
@@ -590,4 +591,251 @@ export function scrambleStaff(s: GameState, seed: number, step: number) {
         text: "",
         choices: [{ label: "Yes", action: { t: k, id: r.pick(s.people).id } as never }],
       });
+}
+
+/** Client work: offers, jobs and invoices at every stage, the rules for them, former staff, and people in Russia. */
+export function scrambleClients(s: GameState, seed: number, step: number) {
+  const r = new Rng(seed * 67_867_967 + 9);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  const sample = <T>(all: readonly T[], n: number): T[] => {
+    const left = all.slice();
+    return Array.from({ length: Math.min(n, left.length) }, () => left.splice(r.int(0, left.length - 1), 1)[0]);
+  };
+  if (step === 22 && r.chance(0.7)) s.day += 7 - (s.day % 7);
+  if (step === 26 && r.chance(0.8)) while (dateOf(s).getDate() !== 1) s.day++;
+  if (step === 28 && r.chance(0.8)) {
+    const month = r.pick([2, 9]);
+    while (dateOf(s).getFullYear() < 2022) s.day += 300;
+    while (dateOf(s).getFullYear() > 2022) s.day -= 300;
+    while (dateOf(s).getMonth() < month) s.day++;
+    while (dateOf(s).getMonth() > month) s.day--;
+    s.day += (month === 2 ? 24 : 1) - dateOf(s).getDate();
+  }
+  const day = s.day,
+    ago = (n: number) => day - r.int(0, n);
+  s.seed = r.int(0, 1e6);
+  if (r.chance(0.7)) s.company ??= { form: "sl", name: "Co", founded: 1, regDay: 1 } as unknown as GameState["company"];
+  if (r.chance(0.8)) s.employment = null;
+  if (r.chance(0.6)) s.jobOffer = null;
+  s.cash = r.pick([10, 5e4, 5e6]);
+  s.bank = r.chance(0.5);
+  s.referral = r.chance(0.3);
+  s.itAcc = maybe(0.3, 100) as typeof s.itAcc;
+  s.diia = maybe(0.5, 100) as typeof s.diia;
+  s.today.finance = r.pick([0, 0.5, 3]);
+  s.sched = { ...s.sched, days: r.pick(["wk", "six", "all"] as const) };
+  if (step === 22 && r.chance(0.5)) {
+    s.people = s.people.filter((p) => p.founder);
+    s.people[0].sk = s.people[0].sk.map(() => r.int(5, 100)) as (typeof s.people)[number]["sk"];
+  }
+  // many small jobs at once: a client's job offer is rare
+  if (step === 22 && s.people.length === 1)
+    for (let i = 0; i < 30; i++) s.contracts.push({ ...structuredClone(r.pick(s.contracts)), id: `n${i}` });
+  const kinds: TaskKind[] = ["Backend", "Frontend", "Design", "QA", "Ops", "Mobile", "Bugfix", "Refactor"];
+  const types = ["law firm", "bank", "bakery", "startup"];
+  const names = ["Banca Litoral", "Forn Puig", "bank", "Nordic Bank", "Ñandú & Co", "Tienda Sol"];
+  const clauses = () => maybe(0.5, { late: maybe(0.5, true), keep: maybe(0.5, true) });
+  const now = (kind: string) => ({ by: "p1", byName: "Ana Ruiz", byRole: "CFO", auto: true, kind });
+  for (const name of names) {
+    if (r.chance(0.2)) {
+      delete s.clients[name];
+      continue;
+    }
+    s.clients[name] = {
+      name,
+      type: r.pick(types),
+      big: r.chance(0.4),
+      gigs: r.int(0, 6),
+      paid: r.int(0, 9_000),
+      days: r.int(0, 90),
+      onTime: 1,
+      late: 1,
+      latePay: 0,
+      sat: r.int(0, 100),
+      since: ago(400),
+      last: ago(90),
+      lastOffer: ago(90),
+      asked: ago(90),
+      courted: -1,
+      unpaid: maybe(0.3, r.int(0, 2)),
+      dunning: maybe(
+        0.5,
+        Array.from({ length: r.pick([1, 3, 120]) }, (_, i) => ({
+          id: `d${i}`,
+          day: ago(60),
+          invId: `i${i % 9}`,
+          ...now(r.pick(["letter", "court", "agency"])),
+        })) as never,
+      ),
+    };
+  }
+  // jobs: some done, some about to be, some far too late
+  for (const c of s.contracts) {
+    c.client = r.pick(names);
+    s.clients[c.client] ??= { ...s.clients[Object.keys(s.clients)[0]], name: c.client, sat: 80, gigs: 3 };
+    c.kind = r.pick(["gig", "project"]);
+    c.title = r.pick(["A website", `Shop of ${c.client}`]);
+    c.big = maybe(0.7, r.chance(0.5));
+    c.tech = r.pick([null, "PHP", "Java"]);
+    c.pay = r.pick([400, 2_500, 40_000]);
+    c.dep = r.pick([0, 0.5]);
+    c.paidDep = Math.round(c.pay * c.dep);
+    c.net = r.pick([0, 15, 60]);
+    c.cl = clauses();
+    c.dl = r.int(1, 60);
+    c.start = day - r.pick([c.dl + 1, c.dl + 12, r.int(1, 120), 4]);
+    c.auto = maybe(0.3, true);
+    c.sub = maybe(0.2, "s1");
+    c.lateWarned = maybe(0.2, 5);
+    c.pace = maybe(0.6, r.range(0, 5));
+    c.paceN = maybe(0.8, r.int(0, 6));
+    c.doneY = maybe(0.7, 0);
+    if (step === 22 && r.chance(0.5))
+      for (const t of c.tasks) Object.assign(t, { done: t.total, who: sample(s.people, 3).map((p) => p.id) });
+    if (r.chance(0.4))
+      for (const p of s.people.slice(0, 5))
+        p.activities = [...p.activities, { target: { kind: "contract", id: c.id }, label: "Work", share: 0.5 } as never];
+  }
+  if (step === 22)
+    s.gigHist = Array.from({ length: r.pick([0, 599, 600]) }, () => ({ title: "Old", client: "X", pay: 1, late: false, day: 1, team: "" }));
+  s.receivables = Array.from({ length: r.int(0, 25) }, (_, i) => {
+    const due = day + r.pick([-1, 0, 3, -r.int(1, 200)]),
+      stage = maybe(0.4, r.pick(["letter", "court", "agency"] as const));
+    return {
+      id: `i${i}`,
+      client: r.pick(names),
+      title: "A website",
+      amt: r.pick([50, 900, 2_500, 30_000]),
+      issued: due - 30,
+      due,
+      pays: r.chance(0.3) ? day : day + r.int(1, 30),
+      bad: r.chance(0.3),
+      note: r.pick(["A website", ""]),
+      reminded: maybe(0.3, ago(20)),
+      cl: clauses(),
+      stage,
+      resolve: stage && maybe(0.7, day + r.int(-1, 2)),
+      win: stage && r.chance(0.5),
+      extra: stage && r.pick([undefined, 0, 45]),
+      sub: maybe(0.2, "s1"),
+    };
+  });
+  s.collections = maybe(0.8, {
+    enabled: maybe(0.8, r.chance(0.9)),
+    remindAfter: maybe(0.8, r.int(0, 20)),
+    demandAfter: maybe(0.8, r.pick([0, 3, 14])),
+    escalateAfter: maybe(0.8, r.pick([0, 10, 40])),
+    escalateTo: r.pick([undefined, "court", "agency"]),
+    minAmount: maybe(0.7, r.pick([0, 100, 1_000])),
+    writeOffAfter: maybe(0.7, r.pick([0, 20, 100])),
+  });
+  // the teams that sell, and what they are offered
+  const others = s.people.filter((p) => !p.founder);
+  for (const [role, n] of [
+    ["sales", 3],
+    ["accountant", 2],
+    ["lawyer", 1],
+  ] as const)
+    if (r.chance(0.7) && ROLES.some((x) => x.id === role))
+      for (const p of sample(others, r.int(1, n))) Object.assign(p, { role, skills: undefined });
+  const sub = s.subs![0];
+  Object.assign(sub, {
+    kind: r.pick(["outsourcing", "outsourcing", "staffing"]),
+    cc: maybe(0.6, r.pick(CITIES).cc),
+    city: maybe(0.6, r.pick(CITIES).id),
+    since: ago(900),
+    auto: maybe(0.3, false),
+    md: maybe(0.5, r.pick(s.people).id),
+    acct: maybe(0.6, r.range(-1e4, 1e5)),
+    earnedRev: maybe(0.6, 9_000),
+    revLog: maybe(0.6, [
+      { d: day - 900, amt: 5 },
+      { d: day - 300, amt: 700 },
+    ]),
+    costLog: maybe(0.6, [
+      { d: day - 500, amt: 5, heads: 1 },
+      { d: day - 30, amt: 4_000, heads: 2 },
+    ]),
+  });
+  for (const t of s.teams) {
+    t.sub = maybe(0.35, "s1");
+    t.focus = maybe(0.6, "clients" as const);
+    t.jobShare = maybe(0.5, r.range(0.1, 0.9));
+    if (r.chance(0.5))
+      t.alloc = t.alloc.filter((a) => a.target.kind !== "contract").map((a) => ({ ...a, share: r.chance(0.3) ? 0 : a.share }));
+  }
+  s.autoClients = maybe(0.85, {
+    on: r.chance(0.95),
+    minDay: r.pick([0, 50]),
+    maxJobs: r.int(0, 6),
+    neg: maybe(0.3, { price: true, time: r.chance(0.5), pay: true }),
+  });
+  s.clientPolicy = maybe(0.6, {
+    maxJobs: maybe(0.5, r.int(0, 9)),
+    maxShare: maybe(0.5, r.range(0.2, 1.1)),
+    minDay: maybe(0.5, r.pick([0, 90, 300])),
+    minDays: maybe(0.3, 2),
+    maxDays: maybe(0.3, r.pick([0, 60])),
+    risk: maybe(0.7, r.pick(["strict", "balanced", "bold"] as const)),
+    neg: maybe(0.4, { price: maybe(0.7, true), time: maybe(0.7, r.chance(0.6)), pay: maybe(0.7, r.chance(0.8)) }),
+    teams: maybe(0.3, [r.pick(s.teams)?.id ?? "gone", "gone"]),
+    spread: maybe(0.5, r.pick(["fill", "even"] as const)),
+  });
+  s.offers = Array.from({ length: r.int(0, 14) }, (_, i) => {
+    const d = r.pick([2, 5, 12, 40]),
+      pay = Math.round((d * dayRate(dateOf(s).getFullYear()) * r.range(0.5, 2.5)) / 10) * 10,
+      mix = sample(kinds, r.int(1, 3));
+    return {
+      id: `o${i}`,
+      key: "k",
+      client: r.pick([...names, "Someone New"]),
+      ctype: r.pick(types),
+      big: r.chance(0.3),
+      kind: r.pick(["gig", "project"] as const),
+      title: "A website",
+      desc: "",
+      d,
+      need: r.int(0, 60),
+      tech: r.pick([null, "PHP", "Linux", "Java"]),
+      mix: Object.fromEntries(mix.map((k) => [k, Math.round(100 / mix.length) / 100])),
+      pay,
+      res: pay * r.range(0.95, 1.5),
+      patience: r.range(0, 1),
+      exp: day + r.int(1, 9),
+      dl: Math.ceil(d * r.range(0.3, 4)),
+      dep: r.pick([0, 0, 0.25, 0.5]),
+      net: r.pick([0, 15, 60]),
+      rep: 1,
+      arr: day,
+      replies: [],
+      neg: { p: maybe(0.2, true), t: maybe(0.2, true), d: maybe(0.2, true), n: maybe(0.2, true) },
+      skip: maybe(0.1, true),
+      cl: clauses(),
+    } as unknown as GameState["offers"][number];
+  });
+  s.termSheet = maybe(0.7, { k: "seed", l: "Seed", by: "Ventura Capital", inv: 1, pre: 2, expires: day + r.int(-1, 1), countered: false });
+  // people who left, and people in Russia
+  s.exits = others.slice(0, 60).map((p, i) => ({
+    d: ago(r.pick([200, 1_600])),
+    id: r.chance(0.2) ? p.id : `x${i}`,
+    name: p.name,
+    role: p.role,
+    level: p.level,
+    days: 300,
+    kind: r.pick(["resigned", "poached", "contract ended", "let go", "probation"] as const),
+    to: maybe(0.5, "Nubetec"),
+    reasons: maybe(0.6, [{ k: r.pick(["Low pay", "Morale"]), v: r.pick([10, 40]) }]),
+    pay: 0,
+    morale: r.int(10, 100),
+    snap: maybe(0.9, structuredClone(p)),
+    back: maybe(0.1, day),
+  })) as typeof s.exits;
+  if (step === 26) s.inbound = s.inbound.slice(0, r.pick([0, 3, 7]));
+  if (step === 28)
+    for (const p of others) {
+      p.mode = "remote";
+      p.cc = r.pick(["RU", "RU", "ES"]);
+      p.sex = r.pick([undefined, "m", "f"]);
+      p.service = maybe(0.05, ago(90));
+    }
 }

@@ -1,9 +1,10 @@
 //! Money in and out, and what working without a company leads to (`src/engine/ledger.ts`, `src/engine/tax.ts`).
+use crate::dayjob::personal;
 use crate::feed::{feed, msg};
 use crate::js::{euros, pow, round};
 use crate::json::{Map, Num};
 use crate::living::pay_index;
-use crate::state::{GameState, GameStateAsset, GameStateRepLog, Tx};
+use crate::state::{GameState, GameStateAsset, GameStateRepLog, Sub, SubRevLog, Tx};
 use crate::tables::{Path, tables};
 
 /// Movements kept in the ledger.
@@ -13,7 +14,7 @@ const REPUTATION_LOG: usize = 300;
 const ASSET_LIFE: f64 = 1_080.0;
 
 /// The value for a year, or for the first or last known one.
-fn of_year(t: &Path, y: f64) -> f64 {
+pub fn of_year(t: &Path, y: f64) -> f64 {
     let known = |y: f64| t.iter().find(|(at, _)| *at == y).map(|(_, v)| *v);
     let (first, last) = (t[0], t[t.len() - 1]);
     known(y.clamp(first.0, last.0)).unwrap_or(last.1)
@@ -80,7 +81,7 @@ fn informal_limit(y: f64, cc: &str) -> f64 {
 }
 
 /// Income without a company: near the limit you're warned, above it you should have registered.
-fn informal_income(s: &mut GameState, client: String, amount: f64) {
+pub fn informal_income(s: &mut GameState, client: String, amount: f64) {
     if s.company.is_some() {
         return;
     }
@@ -128,7 +129,7 @@ fn informal_income(s: &mut GameState, client: String, amount: f64) {
     }
 }
 
-fn log(s: &mut GameState, cat: &str, amount: f64, note: String, kind: &str) {
+pub fn log(s: &mut GameState, cat: &str, amount: f64, note: String, kind: &str) {
     s.ledger.push(Tx {
         day: s.day,
         cat: cat.to_owned(),
@@ -141,7 +142,38 @@ fn log(s: &mut GameState, cat: &str, amount: f64, note: String, kind: &str) {
     }
 }
 
-/// Product income: licences and sponsorships.
+/// What a client paid for work, credited to the subsidiary that did it.
+pub fn earn_from(
+    s: &mut GameState,
+    cat: &str,
+    amount: f64,
+    note: &str,
+    sub: Option<&str>,
+    client: &str,
+) {
+    let day = *s.day;
+    let own = |x: &&mut Sub| Some(x.id.as_str()) == sub && x.kind.as_deref() == Some("outsourcing");
+    let sub = s.subs.iter_mut().flatten().find(own);
+    if let Some(x) = sub.filter(|_| amount > 0.0) {
+        let log = x.rev_log.get_or_insert_default();
+        log.push(SubRevLog {
+            d: s.day,
+            amt: Num(amount),
+            client: (!client.is_empty()).then(|| client.to_owned()),
+        });
+        if *log[0].d < day - 730.0 {
+            log.retain(|e| *e.d >= day - 730.0);
+        }
+        let year = log.iter().filter(|e| *e.d > day - 365.0);
+        x.rev = Num(year.fold(0.0, |a, e| a + *e.amt));
+        x.earned_rev = Some(Num(x.earned_rev.map_or(0.0, |v| v.0) + amount));
+        if let Some(a) = &mut x.acct {
+            **a += amount;
+        }
+    }
+    earn(s, cat, amount, note);
+}
+/// Income from products or clients.
 pub fn earn(s: &mut GameState, cat: &str, amount: f64, note: &str) {
     if amount <= 0.0 {
         return;
@@ -157,6 +189,18 @@ pub fn earn(s: &mut GameState, cat: &str, amount: f64, note: &str) {
         if let Some(client) = client {
             informal_income(s, client, amount);
         }
+    }
+    if s.company.is_none() && cat.starts_with("Client work") {
+        // no business yet: clients pay into your own account
+        let what = if note.is_empty() {
+            cat.split('|').nth(1).unwrap_or_default()
+        } else {
+            note
+        };
+        personal(s, amount, what.to_owned());
+        let note = format!("{note} · to your personal account");
+        log(s, cat, amount, note, "fin");
+        return;
     }
     *s.cash += amount;
     log(s, cat, amount, note.to_owned(), "");

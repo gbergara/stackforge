@@ -3,6 +3,9 @@
 pub mod activity;
 pub mod assign;
 pub mod careers;
+pub mod clients;
+pub mod collections;
+pub mod contracts;
 pub mod crew;
 #[rustfmt::skip]
 pub mod data;
@@ -25,6 +28,7 @@ pub mod market;
 pub mod money;
 pub mod morale;
 pub mod notice;
+pub mod outsourcing;
 pub mod payreview;
 pub mod poach;
 pub mod products;
@@ -43,5 +47,6 @@ pub mod suits;
 pub mod sunset;
 pub mod tables;
 pub mod vacations;
+pub mod visits;
 pub mod wages;
 pub mod work;

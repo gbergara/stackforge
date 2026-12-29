@@ -2,7 +2,7 @@
 //! (`src/engine/employment.ts`, `src/engine/hiring.ts`, `src/engine/exec.ts`, `src/engine/eresidency.ts`).
 use serde_json::json;
 
-use crate::careers::log_career;
+use crate::careers::{log_career, title};
 use crate::crew::{department, is_c_level, is_founder};
 use crate::feed::{feed, feed_by, msg};
 use crate::js::{euros, fixed, pow, round};
@@ -145,21 +145,41 @@ pub fn my_seat(s: &GameState) -> Option<&str> {
     };
     (!taken).then_some(seat)
 }
+/// The title of someone in the executive team: the founder always has one.
+pub fn seat_title(s: &GameState, p: &Person) -> Option<String> {
+    Some(match p.role.as_str() {
+        "ceo" => "CEO".into(),
+        "coo" => "COO".into(),
+        _ if !is_founder(p) => return is_c_level(p).then(|| title(p)),
+        _ => match my_seat(s).filter(|x| !x.is_empty()) {
+            Some("exec") => "CEO".into(),
+            Some(seat) => format!("Founder & {}", seat_name(seat).unwrap_or("Chair")),
+            None => "Founder & Chair".into(),
+        },
+    })
+}
+/// Who answers for a seat: a hire, or the founder. A related head stands in when nobody has the title.
+pub fn seat_holder<'a>(s: &'a GameState, seat: &str) -> Option<&'a Person> {
+    let me = || s.people.iter().find(|p| is_founder(p));
+    if seat == "exec" {
+        let ceo = |p: &&Person| p.role == "ceo" && !is_founder(p);
+        return s.people.iter().find(ceo).or_else(me);
+    }
+    let heads = || {
+        let all = s.people.iter().filter(|p| is_c_level(p));
+        all.filter(|p| in_seat(p, seat))
+    };
+    let named = heads().find(|p| seat_title(s, p).as_deref() == seat_name(seat));
+    let hired = named.or_else(|| heads().next());
+    hired.or_else(|| (my_seat(s) == Some(seat)).then(me).flatten())
+}
 /// Keeps the titles the founder has held in the company.
 pub fn founder_title(s: &mut GameState) {
     let (Some(c), Some(i)) = (&s.company, s.founder()) else {
         return;
     };
     let name = c.name.clone();
-    let title = match s.people[i].role.as_str() {
-        "ceo" => "CEO".to_owned(),
-        "coo" => "COO".into(),
-        _ => match my_seat(s).filter(|x| !x.is_empty()) {
-            Some("exec") => "CEO".into(),
-            Some(seat) => format!("Founder & {}", seat_name(seat).unwrap_or("Chair")),
-            None => "Founder & Chair".into(),
-        },
-    };
+    let held = seat_title(s, &s.people[i]).unwrap_or_default();
     let day = s.day;
     let from = s.reg_day.unwrap_or(day);
     let roles = s.my_roles.get_or_insert_default();
@@ -167,18 +187,18 @@ pub fn founder_title(s: &mut GameState) {
         let first = if *day - *from > 1.0 {
             "Founder".into()
         } else {
-            title.clone()
+            held.clone()
         };
         roles.push(GameStateMyRole {
             day: from,
             title: first,
         });
     }
-    if roles.last().is_some_and(|r| r.title == title) {
+    if roles.last().is_some_and(|r| r.title == held) {
         return;
     }
-    let text = format!("Now {title} of {name}");
-    roles.push(GameStateMyRole { day, title });
+    let text = format!("Now {held} of {name}");
+    roles.push(GameStateMyRole { day, title: held });
     log_career(s, i, "seat", text, None);
 }
 

@@ -1,0 +1,216 @@
+//! Small things that happen on their own: former staff who come back, a term sheet that runs out, and Russia's war
+//! (`src/engine/boomerang.ts`, `src/engine/funding.ts`, `src/engine/war.ts`).
+use crate::careers::{level_name, role_label};
+use crate::crew::is_founder;
+use crate::feed::{feed, msg};
+use crate::js::{euros, fixed, round, text};
+use crate::json::Num;
+use crate::leavers::{depart, first_word};
+use crate::living::market_pay;
+use crate::severance::employment_country;
+use crate::state::{ExitRec, GameState, Inbound, Person};
+
+/// The last level of each ladder.
+const TOP: (f64, f64) = (8.0, 7.0);
+/// People waiting for an answer: no more come after this many.
+const WAITING: usize = 8;
+
+fn key(e: &ExitRec) -> String {
+    format!("{}@{}", e.id, text(*e.d))
+}
+fn away(s: &GameState, e: &ExitRec) -> String {
+    let months = round((*s.day - *e.d) / 30.0);
+    if months >= 18.0 {
+        format!("{} years", fixed(months / 12.0, 1))
+    } else {
+        format!("{} months", text(months))
+    }
+}
+
+/// On the 1st: people who left and would like to come back.
+pub fn returning(s: &mut GameState) {
+    let first = s.date().is_some_and(|d| d.parts().2 == 1);
+    if s.company.is_none() || !first {
+        return;
+    }
+    for i in 0..s.exits.as_ref().map_or(0, Vec::len) {
+        let Some(e) = s.exits.as_ref().map(|all| &all[i]) else {
+            return;
+        };
+        let gone = *s.day - *e.d;
+        let left = !matches!(e.kind.as_str(), "probation" | "let go");
+        let free = e.snap.is_some() && left && e.back.is_none_or(|b| *b == 0.0);
+        if !free || !(120.0..=1_460.0).contains(&gone) || s.inbound.len() >= WAITING {
+            continue;
+        }
+        let k = key(e);
+        let here = s.people.iter().any(|p| p.id == e.id);
+        if here || s.inbound.iter().any(|a| a.back.as_ref() == Some(&k)) {
+            continue;
+        }
+        let chance = 0.006 * (*e.morale / 60.0).clamp(0.4, 1.5);
+        if s.rng().chance(chance) {
+            come_back(s, i, k);
+        }
+    }
+}
+fn come_back(s: &mut GameState, i: usize, back: String) {
+    let Some(e) = s.exits.as_ref().map(|all| all[i].clone()) else {
+        return;
+    };
+    let e = &e;
+    let Some(p) = e.snap.clone() else { return };
+    let months = (*s.day - *e.d) / 30.0;
+    let grown = (months * 0.35).min(10.0);
+    let best = p.sk.iter().fold(f64::MIN, |a, v| a.max(v.0));
+    let sk = p.sk.map(|v| {
+        let more = if *v == best { grown } else { grown * 0.3 };
+        Num(round((*v + more).clamp(1.0, 100.0)))
+    });
+    let promoted = months > 14.0 && s.rng().chance(0.35);
+    let top = if p.track == "mgr" { TOP.1 } else { TOP.0 };
+    let level = (*p.level + if promoted { 1.0 } else { 0.0 }).min(top);
+    let about_pay = e.reasons.iter().flatten().any(|x| {
+        let k = x.k.to_lowercase();
+        *x.v >= 25.0 && ["pay", "salary", "money"].iter().any(|w| k.contains(w))
+    });
+    let more = 1.08 + if about_pay { 0.1 } else { 0.0 } + if promoted { 0.12 } else { 0.0 };
+    let ask = market_pay(level, s.year(), false).max(*p.salary * more);
+    let ask = round(ask / 50.0) * 50.0;
+    let gone = away(s, e);
+    let to = e.to.as_ref().filter(|t| !t.is_empty());
+    let new_job = to.map_or_else(String::new, |t| format!(" for {t}"));
+    let note = format!(
+        "Used to work here ({}); left {gone} ago{new_job}. Would like to come back.",
+        e.role
+    );
+    let id = s.uid("a");
+    s.inbound.push(Inbound {
+        id,
+        name: p.name,
+        cc: p.cc,
+        sk,
+        techs: p.techs,
+        tp: Some(p.tp),
+        ask: Num(ask),
+        trait_: p.trait_,
+        iv: true,
+        potential: p.potential,
+        signal: p.potential,
+        lead: Some(p.lead),
+        cmp: Some(Num(1.02)),
+        pref: Some(p.mode.unwrap_or_else(|| "onsite".into())),
+        role: p.role.clone(),
+        exp: Num(*s.day + 30.0),
+        arr: s.day,
+        note,
+        back: Some(back),
+        lvl: Some(Num(level)),
+        ..Inbound::default()
+    });
+    let how = match e.kind.as_str() {
+        "poached" => {
+            let who =
+                e.to.clone()
+                    .map_or_else(|| msg("a rival", &[]).into(), Into::into);
+            msg("left for {{v0}}", &[("v0", who)])
+        }
+        "contract ended" => msg("left when their contract ended", &[]),
+        _ => msg("resigned", &[]),
+    };
+    let head = msg(
+        "{{name}} would like to come back",
+        &[("name", e.name.clone().into())],
+    );
+    let body = msg(
+        "{{v0}} {{v1}} {{v2}} ago. {{v3}} {{l}}, asks {{v5}}/month (was {{v6}}). You know their work: no interview needed. See Team → Hiring.",
+        &[
+            ("v0", first_word(&e.name).into()),
+            ("v1", how.into()),
+            ("v2", gone.into()),
+            ("v3", level_name(level).into()),
+            ("l", role_label(&p.role).into()),
+            ("v5", euros(ask).into()),
+            ("v6", euros(*p.salary).into()),
+        ],
+    );
+    feed(s, "good", head, body, None, None);
+}
+
+/// An investor's offer runs out.
+pub fn term_sheet(s: &mut GameState) {
+    let day = *s.day;
+    let Some(t) = s.term_sheet.take_if(|t| day >= *t.expires) else {
+        return;
+    };
+    let head = msg("{{by}}'s term sheet expired", &[("by", t.by.into())]);
+    let body = msg("You can pitch again in 30 days.", &[]);
+    feed(s, "bad", head, body, None, None);
+    s.pitch_after = Some(Num(day + 30.0));
+}
+
+/// Part of the men in IT, and of them the reservists who can be called up.
+const MEN: f64 = 0.76;
+const LIABLE: f64 = 150.0 / 307.0;
+const CALLED_UP: f64 = 300_000.0 / 25e6;
+const EMIGRATED: f64 = 0.1 * 0.2;
+/// The same number for the same person every time, from 0 to 1.
+fn draw(p: &Person) -> f64 {
+    let mut h = p.id.chars().fold(2_166_136_261u32, |h, c| {
+        let mut unit = [0; 2];
+        (h ^ u32::from(c.encode_utf16(&mut unit)[0])).wrapping_mul(16_777_619)
+    });
+    h ^= h >> 16;
+    h = h.wrapping_mul(0x85eb_ca6b);
+    h ^= h >> 13;
+    h = h.wrapping_mul(0xc2b2_ae35);
+    h ^= h >> 16;
+    f64::from(h) / 4_294_967_296.0
+}
+/// Whether someone can be called up.
+pub fn liable(p: &Person) -> bool {
+    let man = match p.sex.as_deref().filter(|x| !x.is_empty()) {
+        Some(x) => x == "m",
+        None => draw(p) < MEN,
+    };
+    man && draw(p) < LIABLE / MEN
+}
+/// Staff in Russia in 2022: some emigrate, and in the autumn some are called up.
+pub fn russia(s: &mut GameState) {
+    let wave = match s.date().map(|d| d.parts()) {
+        Some((2022, 3, 24)) => false,
+        Some((2022, 10, 1)) => true,
+        _ => return,
+    };
+    let ids: Vec<String> = s.people.iter().map(|p| p.id.clone()).collect();
+    for id in ids {
+        let Some(i) = s.people.iter().position(|p| p.id == id) else {
+            continue;
+        };
+        let p = &s.people[i];
+        if is_founder(p) || p.service.is_some() || employment_country(s, p) != "RU" {
+            continue;
+        }
+        let name = p.name.clone();
+        let short = first_word(&name);
+        if s.rng().chance(EMIGRATED / 2.0) {
+            let head = msg("{{v0}} has emigrated", &[("v0", name.into())]);
+            let body = msg(
+                "Like many developers in Russia in 2022, {{v0}} has left the country and quit.",
+                &[("v0", short.into())],
+            );
+            feed(s, "bad", head, body, None, None);
+            depart(s, &id, "resigned");
+            continue;
+        }
+        if wave && s.it_acc.is_none() && liable(&s.people[i]) && s.rng().chance(CALLED_UP) {
+            s.people[i].service = Some(s.day);
+            let head = msg("{{v0}} has been called up", &[("v0", name.into())]);
+            let body = msg(
+                "{{v0}} is called up in the partial mobilisation. His job is kept for him while he serves and he can't be dismissed. Accredited IT companies' staff are deferred.",
+                &[("v0", short.into())],
+            );
+            feed(s, "bad", head, body, None, None);
+        }
+    }
+}

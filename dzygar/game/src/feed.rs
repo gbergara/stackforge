@@ -196,6 +196,17 @@ pub fn feed_by(s: &mut GameState, kind: &str, title: FeedMessage, body: FeedMess
     let from = Sender::Named(from.to_owned());
     post(s, kind, title, body, None, Some(from));
 }
+/// An email from a client that asks for an answer.
+pub fn ask_by(
+    s: &mut GameState,
+    title: FeedMessage,
+    body: FeedMessage,
+    choices: Vec<(FeedMessage, Json)>,
+    from: &str,
+) {
+    let from = Sender::Named(from.to_owned());
+    post(s, "decision", title, body, Some(choices), Some(from));
+}
 fn post(
     s: &mut GameState,
     kind: &str,

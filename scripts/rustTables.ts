@@ -2,12 +2,15 @@
 // Dzygar, so both engines read the same data. Usage: npx vite-node scripts/rustTables.ts
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { CNAME, FEMALE, NAMES, ROLES } from "../src/engine/data/people";
+import { COUNTRIES } from "../src/engine/data/countries";
+import { CNAME, FEMALE, LV, NAMES, ROLES, jobTitle } from "../src/engine/data/people";
 import { CITIES } from "../src/engine/data/offices";
 import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
 import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
 import { PROBATION } from "../src/engine/data/probation";
+import { BASE_RATE } from "../src/engine/data/finance";
+import { BIG_TYPES } from "../src/engine/data/gigs";
 import { GEO } from "../src/engine/data/geo";
 import { BOX_SHARE, MEDIA_COST } from "../src/engine/data/hosting";
 import { INDUSTRY } from "../src/engine/data/industries";
@@ -58,6 +61,8 @@ const vac = (v: (typeof WORLD)[number]["vac"]) => {
   return all.filter(([, d], i) => !i || d !== all[i - 1][1]);
 };
 const codes = [...new Set([...Object.keys(CNAME), ...WORLD.map((w) => w.cc), ...CITIES.map((c) => c.cc)])];
+/** the kinds of work a job title belongs to */
+const TRACKS = [0, 1, 2, 3, 4, 5, 6];
 const tables = {
   roles: ROLES.map((r) => ({ id: r.id, l: r.l })),
   countries: codes.map((cc) => ({ cc, name: CNAME[cc] ?? cc, hol: hol(cc) })),
@@ -80,6 +85,14 @@ const tables = {
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
+  bigTypes: [...BIG_TYPES],
+  jobs: [1990, 2008, 2012, 2016].map((from) => ({
+    from,
+    intern: TRACKS.map((t) => jobTitle(t, 0, true, from)),
+    titles: TRACKS.map((t) => LV.map((_, l) => jobTitle(t, l, false, from))),
+  })),
+  base: Object.entries(BASE_RATE).map(([y, v]) => [+y, v]),
+  employers: Object.entries(COUNTRIES).map(([cc, c]) => ({ cc, ss: c.ss })),
   holidays: WORLD.map((w) => ({ cc: w.cc, days: vac(w.vac) })),
   giants: MEGAS.map((m) => ({ id: m.id, name: m.name, cc: m.cc, founded: m.founded, arc: m.arc })),
   rent: RENT_M2,

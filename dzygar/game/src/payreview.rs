@@ -11,6 +11,7 @@ use crate::js::{euros, exp, fixed, ln, round, text};
 use crate::json::{Json, Num};
 use crate::leavers::first_word;
 use crate::managers::back_office_lead;
+use crate::rng::Rng;
 use crate::state::{FeedMessage, GameState, GameStateReview, Person};
 use crate::wages::next_year;
 
@@ -30,10 +31,24 @@ const TOP_OF_RANGE: f64 = 1.2;
 pub fn manages(p: &Person) -> bool {
     p.track == "mgr" && *p.level >= 3.0
 }
+fn level_spread(level: f64, manager: bool) -> f64 {
+    let list: &[f64] = if manager { &MANAGER_SPREAD } else { &SPREAD };
+    list[(level.max(0.0) as usize).min(list.len() - 1)]
+}
+/// Someone's own pay against the median of their level: mostly near it, now and then far.
+pub fn pay_draw(r: &mut Rng, level: f64, manager: bool) -> f64 {
+    let base = exp(r.gauss(0.0, level_spread(level, manager)));
+    base * if r.chance(0.05) {
+        r.range(1.25, 1.5)
+    } else if r.chance(0.05) {
+        r.range(0.7, 0.85)
+    } else {
+        1.0
+    }
+}
 /// The spread of pay at someone's level, with the noise of any survey on top.
 pub fn pay_spread(p: &Person) -> f64 {
-    let list: &[f64] = if manages(p) { &MANAGER_SPREAD } else { &SPREAD };
-    let sd = list[(p.level.max(0.0) as usize).min(list.len() - 1)];
+    let sd = level_spread(*p.level, manages(p));
     (sd * sd + 0.08 * 0.08).sqrt()
 }
 /// The error function, Abramowitz & Stegun 7.1.26.

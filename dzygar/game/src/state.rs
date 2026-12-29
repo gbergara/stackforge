@@ -1659,28 +1659,6 @@ pub struct Product {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct OfferMix {
-    #[serde(rename = "Design", default, skip_serializing_if = "Option::is_none")]
-    pub design: Option<Num>,
-    #[serde(rename = "Backend", default, skip_serializing_if = "Option::is_none")]
-    pub backend: Option<Num>,
-    #[serde(rename = "Frontend", default, skip_serializing_if = "Option::is_none")]
-    pub frontend: Option<Num>,
-    #[serde(rename = "Mobile", default, skip_serializing_if = "Option::is_none")]
-    pub mobile: Option<Num>,
-    #[serde(rename = "QA", default, skip_serializing_if = "Option::is_none")]
-    pub qa: Option<Num>,
-    #[serde(rename = "Ops", default, skip_serializing_if = "Option::is_none")]
-    pub ops: Option<Num>,
-    #[serde(rename = "Bugfix", default, skip_serializing_if = "Option::is_none")]
-    pub bugfix: Option<Num>,
-    #[serde(rename = "Refactor", default, skip_serializing_if = "Option::is_none")]
-    pub refactor: Option<Num>,
-    #[serde(rename = "Run", default, skip_serializing_if = "Option::is_none")]
-    pub run: Option<Num>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfferNeg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p: Option<bool>,
@@ -1715,7 +1693,7 @@ pub struct Offer {
     pub d: Num,
     pub need: Num,
     pub tech: Option<String>,
-    pub mix: OfferMix,
+    pub mix: Map<Num>,
     pub pay: Num,
     pub res: Num,
     pub patience: Num,

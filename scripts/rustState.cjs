@@ -108,6 +108,8 @@ function rust(t, at) {
     return new Set(parts).size === 1 ? `[${parts[0]}; ${parts.length}]` : `(${parts.join(", ")},)`;
   }
   if (ck.isArrayType(t)) return `Vec<${rust(ck.getTypeArguments(t)[0], at.replace(/s$/, ""))}>`;
+  // shares by kind of task: their order decides the order of the tasks
+  if (t.aliasSymbol?.name === "Partial" && / mix$/.test(at)) return "Map<Num>";
   const index = ck.getIndexInfosOfType(t);
   if (index.length) return `Map<${rust(index[0].type, at)}>`;
   if (!names.has(t.id)) {

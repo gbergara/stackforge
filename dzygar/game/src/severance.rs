@@ -48,7 +48,7 @@ pub fn engaged<'a>(s: &GameState, p: &'a Person) -> &'a str {
     }
 }
 /// The country whose labour law applies.
-fn law_country<'a>(s: &'a GameState, p: &'a Person) -> &'a str {
+pub fn employment_country<'a>(s: &'a GameState, p: &'a Person) -> &'a str {
     if !p.cc.is_empty() {
         let own = match p.eng.as_deref() {
             Some("eor") => true,
@@ -81,7 +81,7 @@ pub fn severance(s: &GameState, p: &Person, probation: bool, economic: bool) -> 
     let d = (m * 12.0) / 365.0;
     let yrs = ((*s.day - *p.hired) / 365.0).max(0.0);
     let parts = owed(
-        law_country(s, p),
+        employment_country(s, p),
         yrs,
         m,
         d,

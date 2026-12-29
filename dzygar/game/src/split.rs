@@ -44,7 +44,7 @@ impl Places {
         let id = t.id.as_ref().filter(|_| t.kind == "contract")?;
         self.contracts.get(id).copied()
     }
-    fn valid(&self, s: &GameState, t: &ActivityTarget) -> bool {
+    pub fn valid(&self, s: &GameState, t: &ActivityTarget) -> bool {
         match t.kind.as_str() {
             "product" => self.product(t).is_some(),
             "contract" => self.contract(t).is_some(),

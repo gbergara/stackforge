@@ -28,7 +28,7 @@ pub fn first_name(p: &Person) -> String {
     }
 }
 /// Paid holidays a year by law, in working days.
-fn allowance(s: &GameState, p: &Person) -> f64 {
+pub fn allowance(s: &GameState, p: &Person) -> f64 {
     let (cc, y) = (work_country(s, p), s.year());
     let years = (*s.day - *p.hired) / 365.0;
     match cc {

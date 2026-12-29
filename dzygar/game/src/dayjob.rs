@@ -30,6 +30,14 @@ fn book(tx: &mut Vec<GameStatePacctTx>, day: Num, amount: f64, note: String, mos
 fn net(s: &GameState, monthly: f64) -> f64 {
     net_monthly(s.home_country(), s.year(), monthly)
 }
+/// A salary, in words.
+pub fn pay_text(s: &GameState, monthly: f64) -> String {
+    format!(
+        "{} gross a year (≈ {} net a month)",
+        euros(monthly * 12.0),
+        euros(net(s, monthly))
+    )
+}
 /// Pays what the job owes; at the end, unused holidays too.
 pub fn payday(s: &mut GameState, last: bool) {
     let Some(e) = &s.employment else { return };
@@ -100,11 +108,7 @@ pub fn employment(s: &mut GameState) {
             "{{client}} gave you a raise",
             &[("client", client.clone().into())],
         );
-        let pay = format!(
-            "{} gross a year (≈ {} net a month)",
-            euros(pay * 12.0),
-            euros(net(s, pay))
-        );
+        let pay = pay_text(s, pay);
         let body = msg("Now {{v0}}.", &[("v0", pay.into())]);
         feed_by(s, "good", head, body, &client);
     }

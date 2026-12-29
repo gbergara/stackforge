@@ -69,6 +69,19 @@ pub struct PaidHolidays {
     pub cc: String,
     pub days: Path,
 }
+/// Job titles as they are called from a year on: by kind of work, then level.
+#[derive(Deserialize)]
+pub struct JobTitles {
+    pub from: f64,
+    pub intern: Vec<String>,
+    pub titles: Vec<Vec<String>>,
+}
+/// What employers pay in social security on top of pay, in percent, from each year.
+#[derive(Deserialize)]
+pub struct EmployerRate {
+    pub cc: String,
+    pub ss: Path,
+}
 /// A software giant, and its yearly revenue in billions along the years.
 #[derive(Deserialize)]
 pub struct Giant {
@@ -250,6 +263,11 @@ struct Lists {
     probation: HashMap<String, f64>,
     severance: Vec<Severance>,
     holidays: Vec<PaidHolidays>,
+    employers: Vec<EmployerRate>,
+    #[serde(rename = "bigTypes")]
+    big_types: Vec<String>,
+    jobs: Vec<JobTitles>,
+    base: Path,
     giants: Vec<Giant>,
     rent: Path,
     child: Path,
@@ -305,6 +323,12 @@ pub struct Tables {
     pub probation: HashMap<String, f64>,
     pub severance: Table<Severance>,
     pub holidays: Table<PaidHolidays>,
+    pub employers: Table<EmployerRate>,
+    /// kinds of client that are large organisations
+    pub big_types: HashSet<String>,
+    pub jobs: Vec<JobTitles>,
+    /// the central bank's rate by year (%)
+    pub base: Path,
     pub giants: Vec<Giant>,
     /// monthly rent of a square metre
     pub rent: Path,
@@ -390,6 +414,10 @@ pub fn tables() -> &'static Tables {
             probation: l.probation,
             severance: Table::new(l.severance, |x| &x.cc),
             holidays: Table::new(l.holidays, |x| &x.cc),
+            employers: Table::new(l.employers, |x| &x.cc),
+            big_types: l.big_types.into_iter().collect(),
+            jobs: l.jobs,
+            base: l.base,
             giants: l.giants,
             rent: l.rent,
             child: l.child,

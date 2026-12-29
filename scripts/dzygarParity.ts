@@ -28,7 +28,13 @@ import { internTick } from "../src/engine/hiring";
 import { founderRoleTick } from "../src/engine/exec";
 import { vacationTick } from "../src/engine/vacation";
 import { eresTick } from "../src/engine/eresidency";
-import { scramble, scrambleCareers, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
+import { contractsTick, receivablesTick, autoClientsTick } from "../src/engine/contracts";
+import { autoOutsourcingTick } from "../src/engine/outsourcing";
+import { boomerangMonth } from "../src/engine/boomerang";
+import { fundingTick } from "../src/engine/funding";
+import { warRussia } from "../src/engine/war";
+import { workCountry } from "../src/engine/ledger";
+import { scramble, scrambleCareers, scrambleClients, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -49,7 +55,7 @@ const { js_math } = (await WebAssembly.instantiate(wasm, {})).instance.exports a
 const shared = ["exp", "log", "log10", "log2", "pow", "sin", "cos", "cbrt", "log1p", "asin"];
 shared.forEach((f, k) => Object.assign(Math, { [f]: (a: number, b = 0) => js_math(k, a, b) }));
 const days = Number(process.argv[2] ?? 60);
-/** --only=text: just the steps with this text in their name */
+/** --only=text: just the steps with one of these texts in their name */
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 const json = (s: GameState) => new TextEncoder().encode(serialize(s));
 
@@ -113,6 +119,13 @@ const small = Object.fromEntries(
       ["Internships ending", 19, internTick],
       ["Your title", 20, founderRoleTick],
       ["Holidays and e-Residency", 21, holidays],
+      ["Client jobs", 22, contractsTick],
+      ["Invoices", 23, receivablesTick],
+      ["Sales autopilot", 24, autoClientsTick],
+      ["Outsourcing company", 25, autoOutsourcingTick],
+      ["Former staff coming back", 26, boomerangMonth],
+      ["Term sheet", 27, fundingTick],
+      ["Staff in Russia", 28, (s: GameState) => warRussia(s, (p) => workCountry(s, p) === "RU")],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -124,6 +137,7 @@ const small = Object.fromEntries(
       scrambleRest(s, seed);
       if (n >= 12 || n === 1) scrambleCareers(s, seed);
       if (n >= 13) scrambleStaff(s, seed, n);
+      if (n >= 22) scrambleClients(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [
@@ -222,7 +236,7 @@ for (const make of games) {
     tick(s);
     const saved = serialize(s);
     for (const [name, step] of Object.entries(steps)) {
-      if (only && !name.includes(only)) continue;
+      if (only && !only.split(",").some((x) => name.includes(x))) continue;
       const t = (time[name] ??= { ts: [], dzygar: [], same: 0, skipped: 0 });
       if (step.skip(s)) {
         t.skipped++;
@@ -232,6 +246,7 @@ for (const make of games) {
       if (step.prepare) {
         step.prepare(a, d);
         a = deserialize(serialize(a)); // what TypeScript remembered about the game before it was changed is out of date
+        a.people.forEach(syncSkills);
       }
       const init = json(a),
         what = step.command();

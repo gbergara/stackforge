@@ -36,8 +36,12 @@ const MANAGERS: [&str; 8] = [
     "Executive",
 ];
 const TOP_LEVEL: f64 = 8.0;
+/// The name of an expert level.
+pub fn level_name(level: f64) -> &'static str {
+    LEVELS.get(level as usize).copied().unwrap_or_default()
+}
 /// The skill each level asks for.
-const LEVEL_BAR: [f64; 9] = [1.0, 40.0, 60.0, 80.0, 85.0, 90.0, 94.0, 97.0, 99.0];
+pub const LEVEL_BAR: [f64; 9] = [1.0, 40.0, 60.0, 80.0, 85.0, 90.0, 94.0, 97.0, 99.0];
 /// The leadership each management level asks for.
 const LEAD_BAR: [f64; 8] = [0.0, 0.0, 0.0, 40.0, 60.0, 70.0, 80.0, 90.0];
 /// Days in a level before the next.
