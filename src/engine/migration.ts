@@ -135,7 +135,7 @@ export function stallMonth(s: GameState) {
         feedMsg("{{name}}'s move to {{l}} has stalled", { name: p.name, l: stackOpt(m.g, m.to)?.l ?? m.to }),
         feedMsg(
           "Nothing has moved on it for {{d}} days: nobody working on {{name}} can do the {{kind}} work left. Put someone who can on its team, or cancel the move in the product's Technology section.",
-          { name: p.name, d: s.day - (m.moved ?? m.start), kind: tr(left?.kind ?? "QA") },
+          { name: p.name, d: s.day - (m.moved ?? m.start), kind: feedMsg(left?.kind ?? "QA") },
         ),
       );
     }
@@ -176,10 +176,10 @@ export function stallMonth(s: GameState) {
         feed(
           s,
           "bad",
-          feedMsg("Nobody on {{name}} is good at {{skill}}", { name: p.name, skill: tr(SKILL_DEF[need].l) }),
+          feedMsg("Nobody on {{name}} is good at {{skill}}", { name: p.name, skill: feedMsg(SKILL_DEF[need].l) }),
           feedMsg(
             "The {{kind}} work on {{name}} needs {{skill}}, and the best at it on its teams has {{v}}. It will go very slowly: hire someone with it, or send someone on a course.",
-            { name: p.name, kind: tr(t.kind), skill: tr(SKILL_DEF[need].l), v: Math.round(best) },
+            { name: p.name, kind: feedMsg(t.kind), skill: feedMsg(SKILL_DEF[need].l), v: Math.round(best) },
           ),
         );
         break;

@@ -168,8 +168,7 @@ export function priceWarAdvice(s: GameState, p: Product, x: Rival): PriceWarAdvi
     deltaPct: Math.max(1, Math.round(Math.abs(seen - 1) * 100)),
   };
 }
-const seatName = (seat: "CMO" | "VP of Sales" | "CEO") =>
-  seat === "CMO" ? tr("CMO") : seat === "VP of Sales" ? tr("VP of Sales") : tr("CEO");
+export const adviserLabels = () => [tr("CMO"), tr("VP of Sales"), tr("CEO"), tr("confident"), tr("fairly sure"), tr("a hunch")];
 
 function priceWar(s: GameState, x: Rival, f: Founder, p: Product) {
   x.war = s.day;
@@ -186,7 +185,7 @@ function priceWar(s: GameState, x: Rival, f: Founder, p: Product) {
           "{{name}} ({{seat}}), reading the market ({{conf}}), recommends matching: it keeps an estimated {{v0}}% more monthly revenue than holding your price.",
           {
             name: advice.who.name.split(" ")[0],
-            seat: seatName(advice.seat),
+            seat: feedMsg(advice.seat),
             conf: feedMsg(advice.confidence),
             v0: advice.deltaPct,
           },
@@ -195,7 +194,7 @@ function priceWar(s: GameState, x: Rival, f: Founder, p: Product) {
           "{{name}} ({{seat}}), reading the market ({{conf}}), recommends holding your price: matching would bring an estimated {{v0}}% less monthly revenue.",
           {
             name: advice.who.name.split(" ")[0],
-            seat: seatName(advice.seat),
+            seat: feedMsg(advice.seat),
             conf: feedMsg(advice.confidence),
             v0: advice.deltaPct,
           },

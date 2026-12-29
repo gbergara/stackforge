@@ -100,7 +100,7 @@ export function officeAdviceTick(s: GameState) {
   feed(
     s,
     "bad",
-    feedMsg("Office space is running short", {}),
+    feedMsg("Office space is running short"),
     feedMsg(
       "{{who}}: {{free}} desks free for {{people}} people{{posts}}. You need about {{needed}} more desks for open roles and planned growth. {{cand}} Buy for your team to use, not as an investment. Open Company → Offices.",
       {

@@ -3358,7 +3358,7 @@ function PeopleCare({ s }: { s: GameState }) {
                 <Av p={x.p} />
                 <div style={{ minWidth: 0 }}>
                   <b>{tx(x.p.name)}</b> <span className="mute">· {titleOf(x.p)}</span>
-                  <div className="tiny mute">{x.why.join(" · ") || tr("low morale")}</div>
+                  <div className="tiny mute">{x.why.map(tx).join(" · ") || tr("low morale")}</div>
                 </div>
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>

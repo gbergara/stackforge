@@ -36,7 +36,7 @@ pub fn promise_sells(p: &Product) -> f64 {
     1.0 + 0.08 * step as f64 - if slo == 0.0 { 0.1 } else { 0.0 }
 }
 
-fn ops_needed(p: &Product) -> f64 {
+pub fn ops_needed(p: &Product) -> f64 {
     0.2 + 0.15 * (1.0 + *p.users / 2_000.0).log10()
 }
 fn ops_effort(p: &Product) -> f64 {

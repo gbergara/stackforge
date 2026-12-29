@@ -13,8 +13,8 @@ import { launchReadinessTick } from "../src/engine/launchAdvice";
 import { productDay } from "../src/engine/products";
 import { discoveryTick } from "../src/engine/discovery";
 import { familyTick } from "../src/engine/family";
-import { suitsTick } from "../src/engine/founders";
-import { founderSeat } from "../src/engine/relocation";
+import { foundersMonth, suitsTick } from "../src/engine/founders";
+import { founderSeat, relocTick } from "../src/engine/relocation";
 import { reputationDay } from "../src/engine/reputation";
 import { sunsetTick } from "../src/engine/sunset";
 import { wageTick } from "../src/engine/wages";
@@ -33,9 +33,20 @@ import { autoOutsourcingTick } from "../src/engine/outsourcing";
 import { boomerangMonth } from "../src/engine/boomerang";
 import { staffingTick } from "../src/engine/staffing";
 import { fundingTick } from "../src/engine/funding";
-import { warRussia } from "../src/engine/war";
-import { workCountry } from "../src/engine/ledger";
-import { scramble, scrambleCareers, scrambleClients, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
+import { warMonth, warRussia } from "../src/engine/war";
+import { foldWork } from "../src/engine/life";
+import { macroTick } from "../src/engine/macro";
+import { stallMonth } from "../src/engine/migration";
+import { privacyMonth } from "../src/engine/privacy";
+import { peopleOpsTick } from "../src/engine/hr";
+import { rivalsMonth } from "../src/engine/rivals";
+import { taxTick } from "../src/engine/tax";
+import { subsMonth } from "../src/engine/acquisitions";
+import { officeAdviceTick } from "../src/engine/officeAdvice";
+import { insolvencyDay, insolvencyMonth } from "../src/engine/insolvency";
+import { dayEnd, entitiesReady } from "../src/engine/tick";
+import { closeMonth, workCountry } from "../src/engine/ledger";
+import { scramble, scrambleCareers, scrambleClients, scrambleMonth, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -131,6 +142,23 @@ const small = Object.fromEntries(
       ["Staffing agreements", 30, staffingTick],
       ["Job posts", 31, jobsTick],
       ["People who write in", 32, inboundTick],
+      ["Money from work before a company", 33, foldWork],
+      ["Staff in Ukraine", 34, (s: GameState) => warMonth(s, (p) => workCountry(s, p) === "UA")],
+      ["Closing the month", 35, (s: GameState) => void closeMonth(s)],
+      ["The economy and the news", 36, macroTick],
+      ["Products nobody works on", 37, stallMonth],
+      ["People moving to another city", 38, relocTick],
+      ["Data breaches", 39, privacyMonth],
+      ["Who may leave", 40, peopleOpsTick],
+      ["Rival companies", 41, rivalsMonth],
+      ["Working unregistered", 42, taxTick],
+      ["Companies you own", 43, subsMonth],
+      ["Running out of desks", 44, officeAdviceTick],
+      ["Money below zero", 45, insolvencyMonth],
+      ["What rival founders do", 46, foundersMonth],
+      ["Insolvency", 47, insolvencyDay],
+      ["Companies abroad ready", 48, entitiesReady],
+      ["End of the day", 49, dayEnd],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -143,6 +171,7 @@ const small = Object.fromEntries(
       if (n >= 12 || n === 1) scrambleCareers(s, seed);
       if (n >= 13) scrambleStaff(s, seed, n);
       if (n >= 22) scrambleClients(s, seed, n);
+      if (n >= 33) scrambleMonth(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [
@@ -222,7 +251,11 @@ function differ(a: unknown, b: unknown, at = "s"): string | null {
     }
     return null;
   }
-  return Object.is(a, b) || (a == null && b == null) ? null : `${at}: TypeScript ${a}, Dzygar ${b}`;
+  if (Object.is(a, b) || (a == null && b == null)) return null;
+  if (typeof a !== "string" || typeof b !== "string") return `${at}: TypeScript ${a}, Dzygar ${b}`;
+  // long texts: from just before the first letter that differs
+  const from = Math.max(0, [...a].findIndex((c, i) => c !== b[i]) - 40);
+  return `${at}: TypeScript …${a.slice(from, from + 120)}, Dzygar …${b.slice(from, from + 120)}`;
 }
 const median = (t: number[]) => t.sort((a, b) => a - b)[t.length >> 1];
 let bad = 0;

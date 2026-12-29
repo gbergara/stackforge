@@ -37,7 +37,7 @@ impl Product {
         rules.iter().filter(|r| !r.f.is_empty())
     }
     /// The usual price of a product like this.
-    fn usual_price(&self) -> f64 {
+    pub fn usual_price(&self) -> f64 {
         let base = tables().models.get(&self.model).map_or(1.0, |m| m.price);
         let business = if self.category().b2b && !self.ads() {
             1.5
@@ -195,7 +195,7 @@ pub fn bass(users: f64, size: f64, alone: f64, others: f64, dt: f64) -> f64 {
 }
 
 /// [M102] How attractive a product is (Huff 1964, McFadden 1974): quality, price and brand.
-fn attraction(rating: f64, price: f64, b2b: bool, ads: bool, brand: f64) -> f64 {
+pub fn attraction(rating: f64, price: f64, b2b: bool, ads: bool, brand: f64) -> f64 {
     let e = if b2b { ELASTIC_B2B } else { ELASTIC_CONSUMER };
     let price = if ads {
         pow(price.max(0.2), -0.7)
@@ -256,12 +256,12 @@ pub fn pressure(s: &GameState, p: &Product) -> Pressure {
 }
 
 /// [M9] Share of the market that has joined after `t` years.
-fn adopted(c: &Category, t: f64) -> f64 {
+pub fn adopted(c: &Category, t: f64) -> f64 {
     let e = (-(c.p + c.q) * 12.0 * t.max(0.0)).exp();
     (1.0 - e) / (1.0 + (c.q / c.p) * e)
 }
 
-fn years(s: &GameState) -> f64 {
+pub fn years(s: &GameState) -> f64 {
     let (y, m, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
     y as f64 + (m - 1) as f64 / 12.0
 }

@@ -557,7 +557,7 @@ pub fn retain(s: &mut GameState, i: usize, pct: f64) -> String {
 }
 
 /// Chance of quitting this month (see the Engine screen).
-fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
+pub fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
     let leaving = p.notice.is_some_and(|d| *d != 0.0) || p.poach.is_some();
     if is_founder(p) || p.intern_until.is_some() || leaving {
         return 0.0;

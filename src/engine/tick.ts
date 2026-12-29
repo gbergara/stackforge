@@ -85,6 +85,33 @@ export function tick(s: GameState) {
     stmtEnd(s);
   }
 }
+/** [M123] companies in other countries whose papers are ready today */
+export function entitiesReady(s: GameState) {
+  for (const e of s.entities ?? [])
+    if (e.kind === "sub" && e.ready === s.day)
+      feed(
+        s,
+        "good",
+        feedMsg("Your {{v0}} subsidiary is ready", { v0: CNAME[e.cc] ?? e.cc }),
+        feedMsg(
+          "You can now employ people there directly, with local contracts. Company → Employment: move EOR staff or contractors there to save fees and risk.",
+        ),
+      );
+}
+/** a warning the day the money runs out, and today's point on the charts */
+export function dayEnd(s: GameState) {
+  if (s.cash < 0 && s.hist.cash[s.hist.cash.length - 1] >= 0)
+    feed(
+      s,
+      "bad",
+      feedMsg("You're out of money"),
+      s.company ? feedMsg("Cut costs, take client work, or borrow to stay alive.") : feedMsg("Take a freelance gig fast."),
+    );
+  s.hist.cash.push(Math.round(s.cash));
+  s.hist.mrr.push(mrr(s));
+  s.hist.users.push(Math.round(s.products.reduce((a, p) => a + p.users, 0)));
+  for (const k of ["cash", "mrr", "users"] as const) if (s.hist[k].length > 180) s.hist[k].shift();
+}
 function tickDay(s: GameState) {
   const r = rng(s);
   fatigueTick(s, r);
@@ -167,31 +194,12 @@ function tickDay(s: GameState) {
   }
   insolvencyDay(s);
   agentsDay(s); // [M125]
-  for (const e of s.entities ?? [])
-    if (e.kind === "sub" && e.ready === s.day)
-      feed(
-        s,
-        "good",
-        feedMsg("Your {{v0}} subsidiary is ready", { v0: CNAME[e.cc] ?? e.cc }),
-        feedMsg(
-          "You can now employ people there directly, with local contracts. Company → Employment: move EOR staff or contractors there to save fees and risk.",
-        ),
-      ); // [M123]
+  entitiesReady(s); // [M123]
   founderRoleTick(s);
   budgetTick(s, closed);
   expireDecisions(s); // close decisions whose target changed/gone (also weekly age/expiry logic inside)
   foldWork(s);
-  if (s.cash < 0 && s.hist.cash[s.hist.cash.length - 1] >= 0)
-    feed(
-      s,
-      "bad",
-      feedMsg("You're out of money"),
-      s.company ? feedMsg("Cut costs, take client work, or borrow to stay alive.") : feedMsg("Take a freelance gig fast."),
-    );
-  s.hist.cash.push(Math.round(s.cash));
-  s.hist.mrr.push(mrr(s));
-  s.hist.users.push(Math.round(s.products.reduce((a, p) => a + p.users, 0)));
-  for (const k of ["cash", "mrr", "users"] as const) if (s.hist[k].length > 180) s.hist[k].shift();
+  dayEnd(s);
   s.draws = r.draws;
   void dateOf;
 }

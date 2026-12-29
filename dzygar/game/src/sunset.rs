@@ -41,7 +41,7 @@ pub fn multiple(y: f64) -> f64 {
     all.iter().find(|(at, _)| *at == y).map_or(1.0, |(_, v)| *v)
 }
 /// What a buyer would pay for a product.
-fn sale_value(s: &GameState, p: &Product) -> f64 {
+pub fn sale_value(s: &GameState, p: &Product) -> f64 {
     let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
     let ours = last.iter().flat_map(|m| &m.books.rev);
     let ours = ours.filter(|(k, _)| k.split('|').nth(1) == Some(&p.name));

@@ -122,7 +122,7 @@ pub fn monthly_cost(s: &GameState, x: &Sub, at: &HashMap<&str, usize>) -> f64 {
             .map_or(0.0, entity_monthly);
     pay + rent + entity
 }
-fn is_outsourcing(x: &Sub) -> bool {
+pub fn is_outsourcing(x: &Sub) -> bool {
     x.kind.as_deref() == Some("outsourcing")
 }
 /// Its account pays a day of its costs.

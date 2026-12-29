@@ -20,6 +20,18 @@ impl<'a> Rng<'a> {
     pub fn of(s: &'a mut [Num; 4], draws: &'a mut Num) -> Self {
         Self { s, draws }
     }
+    /// [M1] SplitMix32 (Steele, Lea & Flood 2014): the state a seed starts from.
+    pub fn seeded(seed: u32) -> [Num; 4] {
+        let mut a = seed;
+        [(); 4].map(|()| {
+            a = a.wrapping_add(0x9e37_79b9);
+            let mut t = a ^ (a >> 16);
+            t = t.wrapping_mul(0x21f0_aaad);
+            t ^= t >> 15;
+            t = t.wrapping_mul(0x735a_2d97);
+            Num(f64::from(t ^ (t >> 15)))
+        })
+    }
     /// Uniform in [0, 1).
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> f64 {
@@ -124,6 +136,15 @@ fn base36(mut n: u64) -> String {
     }
     out.reverse();
     String::from_utf8(out).unwrap_or_default()
+}
+
+/// A normal draw that is always the same for a text: how someone misjudges the same thing on the same day.
+pub fn hash_gauss(key: &str) -> f64 {
+    let part = |h: u32| (f64::from(h % 1_000_000) + 0.5) / 1e6;
+    let mut h = fnv(key);
+    let u1 = part(h);
+    h = (h ^ (h >> 13)).wrapping_mul(0x5bd1_e995);
+    (-2.0 * ln(u1)).sqrt() * (2.0 * PI * part(h)).cos()
 }
 
 /// FNV-1a 32-bit hash over UTF-16 units, for traits derived from names.

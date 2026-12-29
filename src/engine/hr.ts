@@ -169,23 +169,23 @@ export function peopleCare(s: GameState): { by: Person | null; items: CareItem[]
       pay = p.salary / localMarket(s, p);
     if (pay < 0.9) {
       const pct = Math.min(50, Math.ceil((1 / pay - 1) * 100) + 1);
-      why.push(tr("paid {{v0}}% under market", { v0: Math.round((1 - pay) * 100) }));
-      fixes.push({ l: tr("Raise {{v0}}% to market", { v0: pct }), act: { t: "raise", id: p.id, pct } as never });
+      why.push(`paid ${Math.round((1 - pay) * 100)}% under market`);
+      fixes.push({ l: `Raise ${pct}% to market`, act: { t: "raise", id: p.id, pct } as never });
     }
     if (p.readySince != null && s.day - p.readySince > 60) {
-      why.push(tr("ready for promotion for {{v0}} days", { v0: s.day - p.readySince }));
+      why.push(`ready for promotion for ${s.day - p.readySince} days`);
       fixes.push({ l: "Promote", act: { t: "promote", id: p.id } as never });
     }
-    if (p.refused && s.day - p.refused < 180) why.push(tr("you turned down their promotion"));
-    if (p.acquired != null && s.day - p.acquired < 730) why.push(tr("joined through an acquisition (they leave twice as often at first)"));
+    if (p.refused && s.day - p.refused < 180) why.push("you turned down their promotion");
+    if (p.acquired != null && s.day - p.acquired < 730) why.push("joined through an acquisition (they leave twice as often at first)");
     if (p.fatigue > 60) why.push(`exhausted (fatigue ${Math.round(p.fatigue)})`);
     if ((p.mode ?? "onsite") === "onsite" && p.morale < 60) {
-      why.push(tr("works on-site every day"));
-      fixes.push({ l: tr("Offer hybrid"), act: { t: "workMode", id: p.id, mode: "hybrid" } as never });
+      why.push("works on-site every day");
+      fixes.push({ l: "Offer hybrid", act: { t: "workMode", id: p.id, mode: "hybrid" } as never });
     }
-    if (p.morale < 55) why.unshift(tr("low morale ({{v0}})", { v0: Math.round(p.morale) }));
+    if (p.morale < 55) why.unshift(`low morale (${Math.round(p.morale)})`);
     if (p.morale < 55 && fixes.length === 0) fixes.push({ l: "Perks", act: undefined, open: false, go: true } as never);
-    fixes.push({ l: tr("Open their card"), open: true });
+    fixes.push({ l: "Open their card", open: true });
     items.push({ p, risk, why, fixes });
   }
   items.sort((a, b) => b.risk - a.risk);
@@ -259,17 +259,6 @@ export function peopleOpsSender(s: GameState): Person | null {
   const mgr = s.people.filter((p) => !p.founder && p.track === "mgr").sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0];
   return mgr ?? s.people.find((p) => p.founder) ?? null;
 }
-function reasonLabel(w: string): string {
-  let m: RegExpMatchArray | null;
-  if ((m = w.match(/^low morale \((\d+)\)$/))) return tr("Low morale ({{v0}})", { v0: m[1] });
-  if ((m = w.match(/^paid (\d+)% under market$/))) return tr("paid {{v0}}% under market", { v0: m[1] });
-  if ((m = w.match(/^ready for promotion for (\d+) days$/))) return tr("ready for promotion for {{v0}} days", { v0: m[1] });
-  if (/^you turned down their promotion$/.test(w)) return tr("you turned down their promotion");
-  if (/joined through an acquisition/.test(w)) return tr("joined through an acquisition");
-  if ((m = w.match(/^exhausted \(fatigue (\d+)\)$/))) return tr("exhausted (fatigue {{v0}})", { v0: m[1] });
-  if (/^works on-site every day$/.test(w)) return tr("works on-site every day");
-  return w;
-}
 export function peopleOpsDigest(s: GameState): PeopleOpsDigest {
   const care = peopleCare(s);
   return {
@@ -292,15 +281,15 @@ export function peopleOpsTick(s: GameState) {
   const by = d.by;
   const lines = d.items
     .map((x) =>
-      tr("{{name}} ({{role}}): {{pct}}% risk — {{reasons}}{{fixes}}", {
+      feedMsg("{{name}} ({{role}}): {{pct}}% risk — {{reasons}}{{fixes}}", {
         name: x.p.name,
-        role: x.p.role,
+        role: roleOf(x.p.role).l,
         pct: Math.round(x.risk * 100),
-        reasons: x.why.map(reasonLabel).join("; "),
-        fixes: x.fixes.length ? tr(". Help: {{list}}", { list: x.fixes.slice(0, 2).join("; ") }) : "",
+        reasons: x.why.join("; "),
+        fixes: x.fixes.length ? feedMsg(". Help: {{list}}", { list: x.fixes.slice(0, 2).join("; ") }) : "",
       }),
     )
-    .join("\n");
+    .reduce((a, b) => feedMsg("{{a}}\n{{b}}", { a, b }));
   const high = d.items.some((x) => x.risk >= 0.5);
   feed(
     s,

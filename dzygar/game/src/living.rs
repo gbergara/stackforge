@@ -191,14 +191,17 @@ fn credit(rule: &str, v: f64, g: f64) -> f64 {
 
 /// A month's pay after social security and income tax.
 pub fn net_monthly(cc: &str, y: f64, monthly: f64) -> f64 {
+    round(net_yearly(cc, y, monthly * 12.0) / 12.0)
+}
+/// A year's pay after social security and income tax.
+pub fn net_yearly(cc: &str, y: f64, gross: f64) -> f64 {
     let own = tables().pit.get(cc);
     let Some(list) = own.or_else(|| tables().pit.get("ES")).map(|c| &c.all) else {
-        return monthly;
+        return gross;
     };
     let p: &Tax = list.iter().rev().find(|x| x.from <= y).unwrap_or(&list[0]);
     let whose = if own.is_some() { cc } else { "ES" };
     let k = pay_index(cc, y) / pay_index(whose, TAX_YEAR);
-    let gross = monthly * 12.0;
     let ss = p.ss.iter().fold(0.0, |a, (from, to, rate)| {
         let top = gross.min(to.unwrap_or(f64::INFINITY) * k);
         a + (top - from * k).max(0.0) * rate
@@ -216,7 +219,7 @@ pub fn net_monthly(cc: &str, y: f64, monthly: f64) -> f64 {
         tax *= 1.0 + p.on;
     }
     let levy = on_brackets(gross, &p.levy, k);
-    round((gross - ss - tax - levy) / 12.0)
+    gross - ss - tax - levy
 }
 
 impl GameState {
@@ -227,7 +230,7 @@ impl GameState {
         self.date().map_or(0.0, |d| d.year() as f64)
     }
     /// Years with a fraction, for costs that grow through the year.
-    fn year_part(&self) -> f64 {
+    pub fn year_part(&self) -> f64 {
         self.year() + (*self.day % 365.0) / 365.0
     }
     /// Years with the month and day, for when things come out.

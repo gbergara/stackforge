@@ -3,7 +3,7 @@
 use crate::careers::{level_name, role_label};
 use crate::crew::is_founder;
 use crate::feed::{feed, msg};
-use crate::js::{euros, fixed, round, text};
+use crate::js::{euros, fixed, pow, round, text};
 use crate::json::Num;
 use crate::leavers::{depart, first_word};
 use crate::living::market_pay;
@@ -175,6 +175,41 @@ pub fn liable(p: &Person) -> bool {
     };
     man && draw(p) < LIABLE / MEN
 }
+/// Ukraine calls up part of its reservists every year of the war; some of them work for a protected company.
+const MOBILISED: f64 = 5_000.0 / 150_000.0 / 1.72;
+/// Staff in Ukraine during the war: each month some are called up, and their job waits for them.
+pub fn ukraine(s: &mut GameState) {
+    let Some((y, m, d)) = s.date().map(|d| d.parts()) else {
+        return;
+    };
+    let today = y * 10_000 + m * 100 + d;
+    if today < 20_220_224 {
+        return;
+    }
+    let reserved = s.diia.is_some_and(|v| *v != 0.0) && today >= 20_230_127;
+    let odds = 1.0
+        - pow(
+            1.0 - MOBILISED * if reserved { 0.5 } else { 1.0 },
+            1.0 / 12.0,
+        );
+    for i in 0..s.people.len() {
+        let p = &s.people[i];
+        let there = !is_founder(p) && p.service.is_none() && employment_country(s, p) == "UA";
+        if !there || !liable(p) || !s.rng().chance(odds) {
+            continue;
+        }
+        s.people[i].service = Some(s.day);
+        let name = s.people[i].name.clone();
+        let short = name.split(' ').next().unwrap_or_default().to_owned();
+        let head = msg("{{v0}} has been called up", &[("v0", name.into())]);
+        let body = msg(
+            "{{v0}} is mobilised into the armed forces. By law his job is kept for him while he serves, unpaid, and he can't be dismissed. His team works without him.",
+            &[("v0", short.into())],
+        );
+        feed(s, "bad", head, body, None, None);
+    }
+}
+
 /// Staff in Russia in 2022: some emigrate, and in the autumn some are called up.
 pub fn russia(s: &mut GameState) {
     let wave = match s.date().map(|d| d.parts()) {

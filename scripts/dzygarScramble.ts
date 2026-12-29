@@ -12,6 +12,7 @@ import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
+import { NEWS } from "../src/engine/macro";
 import { TECHS } from "../src/engine/research";
 import { Rng } from "../src/engine/rng";
 import type { Sub } from "../src/engine/acquisitions";
@@ -1043,4 +1044,350 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
       p.sex = r.pick([undefined, "m", "f"]);
       p.service = maybe(0.05, ago(90));
     }
+}
+/** the end of the month, rivals, insolvency and working unregistered */
+export function scrambleMonth(s: GameState, seed: number, step: number) {
+  const r = new Rng(seed * 49_979_687 + 11);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  const to = (month: number, date: number) => {
+    while (dateOf(s).getMonth() !== month || dateOf(s).getDate() !== date) s.day++;
+  };
+  /** starts the game's random numbers where the first one is that small: rare things happen now */
+  const lucky = (below: number) => {
+    for (let k = seed * 1_000; ; k++) {
+      const x = new Rng(k);
+      const start = [...x.s] as GameState["rng"];
+      if (x.next() < below) {
+        s.rng = start;
+        return;
+      }
+    }
+  };
+  const staff = s.people.filter((p) => !p.founder);
+  if (step === 34) {
+    while (dateOf(s).getFullYear() < 2022) s.day += 300;
+    s.day += r.int(0, 900);
+    for (const p of staff)
+      Object.assign(p, { mode: "remote", cc: r.pick(["UA", "UA", "UA", "ES"]), sex: r.pick([undefined, "m", "f"]), service: undefined });
+  }
+  if (step === 35) {
+    if (r.chance(0.6)) to(0, 1);
+    else while (dateOf(s).getDate() !== 1) s.day++;
+  }
+  if (step === 36) {
+    if (r.chance(0.4)) to(0, 2);
+    else {
+      const [day] = r.pick(NEWS.filter(([d]) => d > "1999-02"));
+      s.day += Math.round((Date.parse(day) - Date.parse(dateOf(s).toISOString().slice(0, 10))) / 864e5);
+      if (s.day < 0) s.day = 400;
+    }
+  }
+  if (step === 40 && r.chance(0.95)) while (dateOf(s).getDate() !== 1) s.day++;
+  if (step === 39) s.day += r.pick([0, 0, 4_000, 8_000]);
+  const day = s.day,
+    y = dateOf(s).getFullYear(),
+    ago = (n: number) => day - r.int(0, n);
+  const none = step === 33 || step === 42 ? 0.9 : 0.03;
+  if (r.chance(none)) s.company = null;
+  else
+    s.company = {
+      name: "Nimbus",
+      founded: 1,
+      regDay: 1,
+      ...s.company,
+      form: r.pick(["llc", "llc", "llc", "corp", "sole"]),
+    } as GameState["company"];
+  if (s.company && r.chance(0.3)) s.company.cc = r.pick(["ES", "EE", "DE", "GB", "US"]);
+  s.cash = r.pick([0, 12.5, 4e4, -8_000, -250_000]);
+  for (const o of s.offices) if (r.chance(0.5)) o.city = r.pick(CITIES).id;
+  s.home = { ...s.home, city: r.pick(CITIES).id };
+  s.loans = Array.from({ length: r.int(0, 4) }, (_, i) => ({
+    id: `ln${i}`,
+    lid: r.pick(["med", "coop", "pers", "card", "online", "gov", "other"]),
+    lender: "Banco",
+    kind: "Business loan",
+    P: 9_000,
+    bal: r.pick([0, 850.5, 12_000]),
+    apr: 5,
+    term: 24,
+    left: 9,
+    grace: 0,
+    pmt: 400,
+    start: 1,
+    missed: 0,
+    guar: maybe(0.5, r.pick(["None", "Personal guarantee", "You are personally liable"])),
+  })) as unknown as GameState["loans"];
+  if (step === 35) {
+    if (r.chance(0.3)) for (const o of s.offices) o.city = r.pick(CITIES.filter((c) => c.cc === "EE" || c.cc === "LV")).id;
+    const month = (i: number, extra: number) => {
+      const d = new Date(y, dateOf(s).getMonth() - i, 0);
+      const label = `${d.toLocaleString("en-US", { month: "short" })} ${d.getFullYear()}`;
+      const rev = r.int(0, 60_000),
+        cost = r.int(0, 45_000);
+      return {
+        label,
+        rev,
+        cost,
+        books: { rev: { "Subscriptions|A": rev }, exp: { "Taxes|Corporate tax": extra }, capex: 0, fin: 0, days: 30 },
+      };
+    };
+    s.monthly = Array.from({ length: r.pick([5, 14, 240]) }, (_, i) => month(i + 1, r.pick([0, 700]))).reverse() as GameState["monthly"];
+    s.taxLoss = maybe(0.5, r.pick([0, 9_000, 2e6]));
+    s.profitYears = maybe(0.6, r.int(0, 3));
+    s.books.rev = { ...s.books.rev, "Subscriptions|Zed": 900.25, "Employment|Job": 1_200, "Office|Sublet x": 300, "Office|Other": 1 };
+    s.books.exp = {
+      ...s.books.exp,
+      "Salaries|Team": 9_000,
+      "Salaries|Severance": 50,
+      "Living costs|Food": 80,
+      "Office|Rent": 700,
+      "Taxes|Social security (RETA)": 250,
+    };
+  }
+  if (step === 37)
+    for (const p of s.products) {
+      p.closing = maybe(0.1, day + 9);
+      p.idleWarn = maybe(0.4, ago(200));
+      p.stage = r.pick(["dev", "live", "live", "beta"]);
+      if (r.chance(0.4)) for (const t of s.teams) t.alloc = t.alloc.filter((a) => (a.target as { id?: string }).id !== p.id);
+      if (r.chance(0.3))
+        for (const t of s.teams)
+          if (t.alloc.some((a) => (a.target as { id?: string }).id === p.id)) t.members = t.members.slice(0, r.int(0, 2));
+      for (const t of p.tasks ?? []) t.kind = r.pick(KINDS);
+      const g = r.pick(["db", "backend", "host"] as const);
+      p.mig = maybe(0.7, {
+        g,
+        to: r.chance(0.9) ? r.pick(STACKS[g]).v : "gone",
+        start: ago(200),
+        moved: maybe(0.6, ago(60)),
+        warned: maybe(0.3, ago(200)),
+        tasks: KINDS.map((kind, i) => ({ id: `m${i}`, kind, total: 5, done: r.pick([0, 5]), who: [] })),
+      }) as typeof p.mig;
+    }
+  if (step === 37 && r.chance(0.6)) for (const p of staff) p.sk = p.sk.map(() => r.int(1, 14)) as typeof p.sk;
+  if (step === 38 || step === 44) {
+    for (const o of s.offices) {
+      if (r.chance(0.7)) o.desks = r.int(0, Math.ceil(s.people.length * 1.6));
+      o.renoUntil = maybe(0.1, day + 9);
+      o.sublet = r.chance(0.15) ? { who: "Tenant", desks: 1, rent: 500, until: day + 90, whole: maybe(0.5, true) } : undefined;
+      o.since = ago(300);
+    }
+    for (const p of staff)
+      if (r.chance(0.3)) Object.assign(p, { mode: r.pick(["onsite", "hybrid", "remote", undefined]), city: maybe(0.4, r.pick(CITIES).id) });
+  }
+  if (step === 38) {
+    const f = s.feed[0]?.id;
+    s.relocHolds = Array.from({ length: r.int(1, 7) }, (_, i) => ({
+      id: `rh${i}`,
+      pid: r.chance(0.9) ? r.pick(s.people).id : "gone",
+      office: r.chance(0.9) && s.offices.length ? r.pick(s.offices).id : "gone",
+      salary: r.int(900, 6_000),
+      since: ago(200),
+      until: day + r.int(-3, 6),
+      permit: false,
+      feedId: maybe(0.5, r.chance(0.8) ? f : "gone"),
+    }));
+  }
+  if (step === 39) {
+    for (const p of s.products)
+      Object.assign(p, {
+        users: r.pick([400, 12_000.5, 90_000, 5e6]),
+        secAvg: maybe(0.7, r.range(0, 1)),
+        stage: r.pick(["live", "live", "dev"]),
+      });
+    if (r.chance(0.9)) lucky(0.013);
+  }
+  if (step === 40) {
+    s.peopleOpsMonth = maybe(0.1, `${y}-${String(dateOf(s).getMonth() + 1).padStart(2, "0")}`);
+    for (const p of staff)
+      Object.assign(p, {
+        morale: r.int(1, 100),
+        salary: Math.round(p.salary * r.range(0.4, 1.6)),
+        acquired: maybe(0.2, ago(900)),
+        refused: maybe(0.2, ago(300)),
+        readySince: maybe(0.3, ago(200)),
+        fatigue: r.int(0, 100),
+        notice: maybe(0.05, day + 9),
+        mode: r.pick([undefined, "onsite", "hybrid", "remote"]),
+      });
+    if (r.chance(0.3)) for (const p of staff) if (p.role === "recruiter") p.role = "backend";
+  }
+  if (step === 41 || step === 46) {
+    const cats = Object.keys(CATS) as CategoryId[];
+    const mine = s.products.map((p) => p.cat);
+    const make = (i: number): NonNullable<GameState["rivals"]>[number] => ({
+      id: `rx${i}`,
+      name: `Rivalia ${i}`,
+      cat: r.chance(0.7) && mine.length ? r.pick(mine) : r.pick(cats),
+      model: r.pick(["ads", "sub", "once", "freemium"] as const),
+      since: ago(900),
+      users: r.pick([0, 40, 9_000, 2e6]),
+      rating: r.int(15, 48) / 10,
+      price: r.int(40, 160) / 100,
+      brand: r.int(30, 290) / 100,
+      gone: maybe(0.15, ago(1_500)),
+      hist: maybe(
+        0.7,
+        Array.from({ length: r.pick([1, 119, 120]) }, (_, k) => [k, 5] as [number, number]),
+      ),
+      founder: maybe(0.8, { name: "Ada Byrne", cc: "IE", style: r.pick(["defender", "prospector", "analyzer", "reactor"] as const) }),
+      war: maybe(0.3, ago(300)),
+      sued: maybe(0.2, ago(300)),
+    });
+    s.rivals = Array.from({ length: r.pick([2, 9, 30, 95]) }, (_, i) => make(i));
+    for (const p of s.products) {
+      p.users = r.pick([0, 900, 40_000, 3e6]);
+      p.stage = r.pick(["live", "live", "live", "dev"]);
+      p.bid = maybe(0.2, ago(500));
+      p.sale = maybe(0.1, day + 9);
+      p.closing = maybe(0.1, day + 9);
+      p.price = r.pick([0, 4.99, 30]);
+      if (r.chance(0.5)) p.revenue = r.int(0, 3e6);
+    }
+    if (r.chance(0.7)) for (const x of s.suits ?? []) x.done = 1;
+    if (step === 46) lucky(r.pick([0.019, 0.03, 0.14]));
+  }
+  if (step === 42) {
+    for (const o of s.offices) o.city = r.pick(CITIES).id;
+    const cc = r.pick(["ES", "PL", "GB", "FR", "DE", "PT", "UA", "US", "AR", "NL", "IE"]);
+    s.home = { ...s.home, city: r.pick(CITIES.filter((c) => c.cc === cc)).id };
+    s.informal = {
+      yr: r.chance(0.8) ? y : y - 1,
+      inc: r.pick([500, 9_000, 80_000]),
+      by: { Forn: r.pick([100, 4_000]), "Tienda Sol": 5_500, "online:Zed": r.pick([100, 2_500]) },
+      owed: r.pick([0, 0.4, 7.35]),
+      untaxed: r.pick([0, 900, 45_000]),
+    };
+    if (r.chance(0.5)) s.teams[0].name = "Just me";
+    s.entities = maybe(0.5, s.entities ?? []);
+    if (r.chance(0.85)) lucky(0.0002);
+  }
+  if (step === 43 || step === 47) {
+    const names = ["Alba Soft", "Norte Data", "Lumen"];
+    s.subs = [
+      ...s.subs!,
+      ...names.map(
+        (name, i) =>
+          ({
+            id: `z${i}`,
+            name,
+            cc: maybe(0.7, "DE"),
+            city: maybe(0.5, "ber"),
+            what: maybe(0.7, "Billing software"),
+            rev: r.pick([0, 90_000, 4e6]),
+            margin: r.range(-0.3, 0.4),
+            heads: 9,
+            products: 1,
+            since: ago(700),
+            paid: 1e5,
+            g: r.range(-0.4, 0.9),
+            earned: maybe(0.5, 40),
+            lean: maybe(0.4, 0.8),
+          }) as Sub,
+      ),
+    ];
+    if (s.world && r.chance(0.5)) s.world.drng = undefined;
+    if (r.chance(0.1)) s.world = undefined;
+    const own = s.subs[0];
+    if (r.chance(0.5)) own.costLog = Array.from({ length: 24 }, (_, i) => ({ d: day - 30 * (24 - i) - 40, amt: 900 + i, heads: 2 }));
+  }
+  if (step === 44) {
+    s.officeAdviceAt = maybe(0.3, ago(200));
+    s.officeMarket = Array.from({ length: r.int(0, 9) }, (_, i) => ({
+      id: `of${i}`,
+      city: r.chance(0.4) && s.offices.length ? r.pick(s.offices).city : r.pick(CITIES).id,
+      kind: r.pick(["office", "office", "cowork"]),
+      name: `Building ${i}`,
+      m2: 90,
+      desks: r.pick([0, 6, 20, 90, 400]),
+      cond: 80,
+      rent: 900,
+      price: r.pick([90_000, 90_000, 1_250_000]),
+      expires: day + r.int(-1, 9),
+    })) as GameState["officeMarket"];
+    for (const [role, level] of [
+      ["recruiter", 7],
+      ["accountant", 7],
+    ] as const)
+      for (const p of staff.slice(r.int(0, 3), r.int(3, 9)))
+        if (r.chance(0.4)) Object.assign(p, { role, skills: undefined, ...(r.chance(0.5) ? { track: "mgr", level } : {}) });
+    s.jobs = Array.from({ length: r.int(0, 4) }, (_, i) => ({
+      id: `jo${i}`,
+      role: "backend",
+      lvl: 1,
+      sal: 2_000,
+      remote: r.pick(["onsite", "hybrid", "remote"]),
+      lang: "",
+      chan: "board",
+      team: s.teams[0].id,
+      office: maybe(0.5, s.offices.length ? r.pick(s.offices).id : "gone"),
+      count: maybe(0.4, 3),
+      posted: day,
+      apps: [],
+    })) as GameState["jobs"];
+    const permit = { cc: "IN", dest: "ES", route: "x", routeName: "x", start: 1, ready: day + 60, refuse: 0, fee: 0, name: "Asha" };
+    s.permits = maybe(0.6, [
+      { id: "pm1", kind: "move", pid: r.pick(s.people).id, office: s.offices[0]?.id, ...permit },
+      {
+        id: "pm2",
+        kind: "hire",
+        hire: {
+          src: "job",
+          a: { id: "q", name: "Asha", cc: "IN", sk: [9, 9, 9, 9], techs: [], trait: "Calm", ask: 1_000, iv: true },
+          role: "backend",
+          sal: 1,
+          mode: r.pick(["onsite", "hybrid", "remote"]),
+          office: maybe(0.5, s.offices[0]?.id),
+          team: "t0",
+        },
+        ...permit,
+      },
+    ]) as unknown as GameState["permits"];
+  }
+  if (step === 45 || step === 47) {
+    s.insolv = maybe(0.8, { late: r.int(0, 3), deadline: maybe(0.6, r.pick([day - 3, day, day + 20])), since: maybe(0.6, ago(90)) });
+    if (r.chance(0.6)) s.cash = r.pick([-300, -90_000.4]);
+  }
+  if (step === 47) {
+    if (r.chance(0.8) && s.insolv) s.insolv.deadline = day;
+    s.myRoles = r.pick([
+      undefined,
+      [],
+      [
+        { day: 40, title: "CEO" },
+        { day: 90, title: "Founder" },
+      ],
+    ]);
+    s.savings = r.pick([0, 5_000]);
+    s.pastCos = maybe(0.4, [{ name: "Old", founded: 1, closed: 2, staff: 0, products: 0, debt: 0 }]) as GameState["pastCos"];
+    if (r.chance(0.3))
+      s.stock = {
+        ex: "X",
+        ticker: "NMB",
+        shares: 1e6,
+        price: 3,
+        ipoDay: 1,
+        ipoPrice: 2,
+        lockUntil: 1,
+        hist: [],
+        div: 0,
+        nextEarn: day + 9,
+      } as unknown as GameState["stock"];
+    s.maHistory = maybe(
+      0.5,
+      Array.from({ length: r.pick([2, 399]) }, (_, i) => ({ id: `h${i}`, day: 1, kind: "closed" })),
+    ) as GameState["maHistory"];
+    if (r.chance(0.3)) s.people = s.people.filter((p) => p.founder);
+  }
+  if (step === 48)
+    s.entities = Array.from({ length: r.int(0, 4) }, () => ({
+      cc: r.pick(["DE", "EE", "PL", "ZZ"]),
+      kind: r.pick(["sub", "hq"]),
+      opened: 1,
+      ready: r.pick([day, day, day + 1]),
+    }));
+  if (step === 49) {
+    const line = (v: number) => Array.from({ length: r.pick([0, 9, 180]) }, () => v);
+    s.hist = { ...s.hist, cash: line(r.pick([5, -5])), mrr: line(3), users: line(4) };
+  }
 }

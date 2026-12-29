@@ -84,7 +84,7 @@ export function regFee(s: GameState): { name: string; v: number } {
 export const M347 = 3005.06;
 
 /** Minimum RETA contribution base (€/month), interpolated between official anchor years, and the rate. */
-const BASE: [number, number][] = [
+export const BASE: [number, number][] = [
   [1998, 677],
   [2003, 756],
   [2008, 817],
@@ -218,7 +218,7 @@ function settle(s: GameState, surcharge: number, penalty: number, why: string) {
       s,
       "Taxes|Back social security",
       b.ss,
-      `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : (selfScheme(homeCc(s), year(s))?.sch.name ?? tr("self-employed contributions"))} + ${Math.round(surcharge * 100)}% ${why}`,
+      `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : (selfScheme(homeCc(s), year(s))?.sch.name ?? "self-employed contributions")} + ${Math.round(surcharge * 100)}% ${why}`,
     );
   if (b.irpf)
     spend(

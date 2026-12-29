@@ -858,11 +858,11 @@ const INTERN_NOTES: [&str; 4] = [
     "Self-taught, building things since age twelve.",
     "Changing careers and willing to learn anything.",
 ];
-const NOTES: [&str; 4] = [
+/// One more says they're moving to your city.
+const NOTES: [&str; 3] = [
     "Saw your products and wants to join.",
     "Heard about you from a client.",
     "Leaving a big company, wants a smaller one.",
-    "Moving to Barcelona soon.",
 ];
 /// People who write to you without a post.
 pub fn inbound(s: &mut GameState) {
@@ -918,8 +918,16 @@ fn write_in(s: &mut GameState, intern: bool) {
     }
     let (middle, spread) = if intern { (1.15, 0.3) } else { (1.0, 0.15) };
     let potential = s.rng().lognormal(middle, spread).clamp(0.6, 2.4);
-    let notes = if intern { &INTERN_NOTES } else { &NOTES };
-    let note = notes[s.rng().index(notes.len())];
+    let k = s.rng().index(4);
+    let note = if intern {
+        INTERN_NOTES[k].to_string()
+    } else if let Some(note) = NOTES.get(k) {
+        note.to_string()
+    } else {
+        let city = s.headquarters().map_or(s.home_city(), |o| &o.city);
+        let city = tables().cities.get(city).map_or("", |c| &c.l);
+        format!("Moving to {city} soon.")
+    };
     let head = if intern {
         "{{name}} asked for an internship"
     } else {
@@ -944,7 +952,7 @@ fn write_in(s: &mut GameState, intern: bool) {
         intern,
         exp: Num(*s.day + 21.0),
         arr: s.day,
-        note: note.into(),
+        note,
         id: a.id,
         name: a.name,
         sex: a.sex,

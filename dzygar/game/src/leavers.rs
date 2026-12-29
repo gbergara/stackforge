@@ -111,14 +111,15 @@ pub fn expire_decisions(s: &mut GameState) {
     }
 }
 
-struct Why {
-    kind: &'static str,
-    reasons: Option<Vec<ExitRecReason>>,
-    hr: Option<String>,
-    pay: f64,
-    regret: Option<bool>,
+#[derive(Default)]
+pub struct Why {
+    pub kind: &'static str,
+    pub reasons: Option<Vec<ExitRecReason>>,
+    pub hr: Option<String>,
+    pub pay: f64,
+    pub regret: Option<bool>,
 }
-fn record(s: &mut GameState, i: usize, why: Why) {
+pub fn record(s: &mut GameState, i: usize, why: Why) {
     let p = &s.people[i];
     let team = s.teams.iter().find(|t| t.members.contains(&p.id));
     let mut best: Option<(&String, f64)> = None;
@@ -279,6 +280,11 @@ fn remove(s: &mut GameState, i: usize) -> (Person, Vec<String>) {
     expire_decisions(s);
     let team = s.teams.iter().find(|t| t.members.contains(&p.id));
     let mates = team.map_or_else(Vec::new, |t| t.members.clone());
+    forget(s, &p);
+    (p, mates)
+}
+/// Their kit goes back to the store; mentees, teams and organisations forget them.
+pub fn forget(s: &mut GameState, p: &Person) {
     let g = &p.gear;
     let kit = [
         ("pc", Some(&g.pc)),
@@ -307,7 +313,6 @@ fn remove(s: &mut GameState, i: usize) -> (Person, Vec<String>) {
     for o in led.filter(|o| o.director.as_ref() == me) {
         o.director = None;
     }
-    (p, mates)
 }
 /// Morale after someone leaves: a hit for their team, less for everybody else in a big company.
 fn shock(s: &mut GameState, mates: &[String], hit: f64) {

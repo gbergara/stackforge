@@ -56,7 +56,7 @@ export const demand = (s: GameState) => {
   return Math.exp(0.06 * (gdpAt(y) - 2.5)) * (1 + (TECH[y] ?? 0));
 };
 
-const NEWS: [string, FeedMessage, FeedMessage][] = [
+export const NEWS: [string, FeedMessage, FeedMessage][] = [
   ["1999-01-01", feedMsg("The euro is born"), feedMsg("Prices are still in pesetas, but banks now count in euros. Coins arrive in 2002.")],
   ["2000-03-10", feedMsg("The Nasdaq peaks above 5,000"), feedMsg("Investors throw money at anything ending in .com. It won't last.")],
   ["2001-04-01", feedMsg("The dot-com bubble has burst"), feedMsg("Clients cut budgets: fewer gigs for a couple of years.")],

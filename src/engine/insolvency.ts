@@ -1,7 +1,6 @@
 import { dropRefs } from "./people";
 import { feedMsg } from "../i18n/messages";
 import { recordMaEvent } from "./maHistory";
-import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M120] Running out of money. Business cash below zero at a month's close means that month's wages went out late
 // (or in part): morale falls hard, and keeps falling while it lasts (unpaid wages are the strongest single driver of
@@ -12,7 +11,7 @@ import { tr } from "../i18n/core";
 // limited company's debts die with it, except the loans you guaranteed yourself; a sole trader answers with their own
 // savings (Código Civil art. 1911; a personal guarantee, the fianza of art. 1822, survives the company).
 import type { GameState } from "./types";
-import { feed, fmt$, year } from "./core";
+import { dateStr, feed, fmt$, year } from "./core";
 import { isGuaranteed } from "./finance";
 import { recordExit } from "./exits";
 import { expireDecisions } from "./core";
@@ -79,11 +78,7 @@ export function insolvencyMonth(s: GameState) {
         "Two month-ends below zero ({{v0}} now). The law gives you two months, until {{v1}}, to get back above zero: raise a round, take a loan, move your own money in, pay yourself less, cut costs or sell a product. After that an administrator winds the company up{{v2}}.",
         {
           v0: fmt$(s.cash),
-          v1: new Date(new Date(s.start).getTime() + v.deadline * 864e5).toLocaleDateString(dateLoc(), {
-            day: "numeric",
-            month: "short",
-            year: "numeric",
-          }),
+          v1: dateStr(s, v.deadline),
           v2:
             s.company.form === "sole"
               ? feedMsg(", and as a sole trader you answer for its debts with your own savings")
@@ -210,7 +205,7 @@ export function windUp(s: GameState): string {
     ctype: "Your company",
     from: s.myRoles?.[0]?.day ?? s.regDay ?? 0,
     to: s.day,
-    why: tr("Wound up"),
+    why: "Wound up",
     roles: (s.myRoles?.length ? s.myRoles : [{ day: s.regDay ?? 0, title: "Founder" }]).map((r) => ({ ...r })),
     city: hqCity,
   });

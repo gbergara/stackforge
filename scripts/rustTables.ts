@@ -33,8 +33,10 @@ import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
 import { MULT } from "../src/engine/funding";
-import { GDP, TECH as TECH_MOOD } from "../src/engine/macro";
-import { SMI } from "../src/engine/tax";
+import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
+import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
+import { SELF } from "../src/engine/data/selfemp";
+import { SKILL_DEF } from "../src/engine/data/skills";
 import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
 import { localFirms } from "../src/engine/localNames";
@@ -137,7 +139,21 @@ const tables = {
     titles: TRACKS.map((t) => LV.map((_, l) => jobTitle(t, l, false, from))),
   })),
   base: Object.entries(BASE_RATE).map(([y, v]) => [+y, v]),
-  employers: Object.entries(COUNTRIES).map(([cc, c]) => ({ cc, ss: c.ss })),
+  employers: Object.entries(COUNTRIES).map(([cc, c]) => ({
+    cc,
+    l: c.l,
+    ss: c.ss,
+    cit: c.cit,
+    // the first year in which only profits paid out are taxed
+    kept: Array.from({ length: 80 }, (_, i) => 1990 + i).find((y) => c.distributed?.(y)) ?? null,
+  })),
+  selfBase: SELF_BASE,
+  selfEmployed: Object.entries(SELF).map(([cc, all]) => ({
+    cc,
+    all: all.map((x) => ({ from: x.from, name: x.name, bands: x.bands.map((b) => [b.from, b.to, b.rate]), min: x.min })),
+  })),
+  news: NEWS.map(([day, title, text]) => [day, title.key, text.key]),
+  skillNames: Object.values(SKILL_DEF).map((d) => d.l),
   holidays: WORLD.map((w) => ({ cc: w.cc, days: vac(w.vac) })),
   giants: MEGAS.map((m) => ({ id: m.id, name: m.name, cc: m.cc, founded: m.founded, arc: m.arc })),
   rent: RENT_M2,

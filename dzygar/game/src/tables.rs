@@ -192,7 +192,25 @@ pub struct JobTitles {
 #[derive(Deserialize)]
 pub struct EmployerRate {
     pub cc: String,
+    pub l: String,
     pub ss: Path,
+    /// tax on company profits, in percent
+    pub cit: Path,
+    /// from this year, profits kept in the company pay nothing
+    pub kept: Option<f64>,
+}
+/// What the self-employed pay from a year on: slices of the year's income, and the least a month.
+#[derive(Deserialize)]
+pub struct SelfScheme {
+    pub from: f64,
+    pub name: String,
+    pub bands: Vec<(f64, Option<f64>, f64)>,
+    pub min: f64,
+}
+#[derive(Deserialize)]
+pub struct SelfEmployed {
+    pub cc: String,
+    pub all: Vec<SelfScheme>,
 }
 /// A software giant, and its yearly revenue in billions along the years.
 #[derive(Deserialize)]
@@ -386,6 +404,13 @@ struct Lists {
     severance: Vec<Severance>,
     holidays: Vec<PaidHolidays>,
     employers: Vec<EmployerRate>,
+    #[serde(rename = "selfBase")]
+    self_base: Path,
+    #[serde(rename = "selfEmployed")]
+    self_employed: Vec<SelfEmployed>,
+    news: Vec<(String, String, String)>,
+    #[serde(rename = "skillNames")]
+    skill_names: Vec<String>,
     #[serde(rename = "bigTypes")]
     big_types: Vec<String>,
     gigs: Gigs,
@@ -457,6 +482,12 @@ pub struct Tables {
     pub severance: Table<Severance>,
     pub holidays: Table<PaidHolidays>,
     pub employers: Table<EmployerRate>,
+    /// Spain's least contribution base for the self-employed
+    pub self_base: Path,
+    pub self_employed: Table<SelfEmployed>,
+    /// what happened in the world: day, title, text
+    pub news: Vec<(String, String, String)>,
+    pub skill_names: Vec<String>,
     /// kinds of client that are large organisations
     pub big_types: HashSet<String>,
     pub gigs: Gigs,
@@ -558,6 +589,10 @@ pub fn tables() -> &'static Tables {
             severance: Table::new(l.severance, |x| &x.cc),
             holidays: Table::new(l.holidays, |x| &x.cc),
             employers: Table::new(l.employers, |x| &x.cc),
+            self_base: l.self_base,
+            self_employed: Table::new(l.self_employed, |x| &x.cc),
+            news: l.news,
+            skill_names: l.skill_names,
             big_types: l.big_types.into_iter().collect(),
             gigs: l.gigs,
             languages: l.languages,

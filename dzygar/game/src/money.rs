@@ -50,7 +50,7 @@ pub fn exchange(cc: &str, y: f64) -> Option<f64> {
 }
 
 /// What someone may earn a year on their own account before they must register.
-fn informal_limit(y: f64, cc: &str) -> f64 {
+pub fn informal_limit(y: f64, cc: &str) -> f64 {
     let spain = round(of_year(&tables().minimum, y) * 14.0);
     match cc {
         "ES" => spain,
