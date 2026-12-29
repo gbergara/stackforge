@@ -1,0 +1,30 @@
+[workspace]
+
+[package]
+name = "stackforge-game"
+description = "Stackforge's rules on the Dzygar kernel"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dzygar-core = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
+dzygar-flow = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
+dzygar-wasm = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
+dzygar-world = { git = "https://github.com/gbergara/dzygar", tag = "v0.2.0" }
+indexmap = { version = "2", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+serde_path_to_error = "0.1"
