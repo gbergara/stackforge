@@ -3,7 +3,7 @@
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COUNTRIES } from "../src/engine/data/countries";
-import { CNAME, FEMALE, LV, NAMES, ROLES, jobTitle } from "../src/engine/data/people";
+import { CHANNELS, CNAME, FEMALE, LV, NAMES, POOL, ROLES, jobTitle } from "../src/engine/data/people";
 import { CITIES } from "../src/engine/data/offices";
 import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
@@ -38,6 +38,11 @@ import { SMI } from "../src/engine/tax";
 import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
 import { localFirms } from "../src/engine/localNames";
+import { womenPoints } from "../src/engine/sex";
+import { PROVIDERS } from "../src/engine/employment";
+import { roleTools } from "../src/engine/data/roleTools";
+import { CONTINENT_OF } from "../src/engine/data/atlas/parse";
+import * as permits from "../src/engine/data/permits";
 import { holidayList } from "../src/engine/holidays";
 
 /** a holiday as [code, first year, last year] */
@@ -73,6 +78,10 @@ const vac = (v: (typeof WORLD)[number]["vac"]) => {
 };
 const codes = [...new Set([...Object.keys(CNAME), ...WORLD.map((w) => w.cc), ...CITIES.map((c) => c.cc)])];
 const gig = (k: GigKind) => ({ ...k, rep: k.rep ?? 0, tail: k.tail ?? "", to: k.to, mix: Object.entries(k.mix) });
+const route = (r: permits.Route) => {
+  const min = typeof r.need === "object" ? r.need.min : [];
+  return { ...r, need: min.length ? "min" : r.need, min };
+};
 /** the clients of each type, in order */
 const byType = (all: [string, string][]) => {
   const out: [string, string[]][] = [];
@@ -86,7 +95,7 @@ const byType = (all: [string, string][]) => {
 /** the kinds of work a job title belongs to */
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
 const tables = {
-  roles: ROLES.map((r) => ({ id: r.id, l: r.l })),
+  roles: ROLES.map((r) => ({ id: r.id, l: r.l, from: r.from ?? 0, tools: roleTools(r.id, 9999) })),
   countries: codes.map((cc) => ({ cc, name: CNAME[cc] ?? cc, hol: hol(cc) })),
   cities: CITIES.map((c) => ({ id: c.id, l: c.l, cc: c.cc, pay: c.pay })),
   gear: GEAR.map((g) => ({
@@ -100,6 +109,8 @@ const tables = {
     crt: g.panel === "CRT",
     cat: g.cat,
     price: g.price,
+    brand: g.brand,
+    to: g.to,
   })),
   homes: HOMES.map((h) => ({ id: h.id, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
   cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
@@ -133,7 +144,7 @@ const tables = {
   child: COST,
   pit: Object.entries(PIT).map(([cc, all]) => ({ cc, all: all.map((p) => pit(cc, p)) })),
   wages: Object.entries(PATH).map(([cc, path]) => ({ cc, path, now: BASE[cc] ? interp(BASE[cc], 2024) : null })),
-  stacks: Object.entries(STACKS).flatMap(([g, all]) => all.map((o) => ({ g, ...o, lang: undefined }))),
+  stacks: Object.entries(STACKS).flatMap(([g, all]) => all.map((o) => ({ g, ...o }))),
   langs: Object.entries(TECH).flatMap(([id, x]) => (x.lang ? [{ id, lang: x.lang }] : [])),
   techs: TECHS.map((x) => ({ id: x.id, g: x.g, v: x.o.v, cost: x.cost })),
   cats: Object.entries(CATS).map(([id, c]) => ({
@@ -176,7 +187,25 @@ const tables = {
     euro: c.euroFrom ?? null,
   })),
   geo: Object.entries(GEO).map(([cc, g]) => ({ cc, ...g })),
-  names: Object.entries(NAMES).map(([cc, [first, last]]) => ({ cc, first, last })),
+  names: Object.entries(NAMES).map(([cc, [first, last]]) => ({ cc, first, last, women: womenPoints(cc) })),
+  techYears: Object.fromEntries(Object.entries(TECH).map(([id, x]) => [id, x.y])),
+  channels: CHANNELS.map(([id, , cost, rate, bonus]) => ({ id, cost, rate, bonus })),
+  /** the biggest pools of developers first */
+  pool: Object.entries(POOL).sort((a, b) => b[1] - a[1]),
+  continents: CONTINENT_OF,
+  providers: PROVIDERS.map((p) => ({ id: p.id, from: p.from, fee: p.fee, n: p.n })),
+  permits: {
+    eeaFrom: permits.EEA_FROM,
+    eeaTo: permits.EEA_TO,
+    transitions: permits.TRANSITIONS.map((x) => ({ ...x, gaps: x.gaps ?? [] })),
+    candidates: permits.CANDIDATES,
+    routes: Object.fromEntries([...Object.keys(permits.ROUTES), "DK"].map((cc) => [cc, permits.routesOf(cc, true).map(route)])),
+    eu: permits.routesOf("", true).map(route),
+    other: permits.routesOf("", false).map(route),
+    blue: permits.BLUE_DE,
+    km: permits.KM_NL,
+    h1b: Array.from({ length: 60 }, (_, i) => [1990 + i, permits.h1bOdds(1990 + i)]),
+  },
   female: [...FEMALE],
 };
 writeFileSync(fileURLToPath(new URL("../dzygar/game/src/tables.json", import.meta.url)), JSON.stringify(tables));

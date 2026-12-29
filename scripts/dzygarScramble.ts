@@ -11,7 +11,7 @@ import { dayRate } from "../src/engine/data/gigs";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
-import { STACKS, type StackGroup } from "../src/engine/data/tech";
+import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { TECHS } from "../src/engine/research";
 import { Rng } from "../src/engine/rng";
 import type { Sub } from "../src/engine/acquisitions";
@@ -611,6 +611,9 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
     while (dateOf(s).getMonth() > month) s.day--;
     s.day += (month === 2 ? 24 : 1) - dateOf(s).getDate();
   }
+  if (step === 31 || step === 32) {
+    if (r.chance(0.85)) while (s.day % 7 !== r.pick([1, 4])) s.day++;
+  }
   const day = s.day,
     ago = (n: number) => day - r.int(0, n);
   s.seed = r.int(0, 1e6);
@@ -830,6 +833,149 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
     snap: maybe(0.9, structuredClone(p)),
     back: maybe(0.1, day),
   })) as typeof s.exits;
+  if (step === 31 || step === 32) {
+    const ccs = [
+      "ES",
+      "DE",
+      "FR",
+      "PL",
+      "RO",
+      "HR",
+      "BG",
+      "UA",
+      "IN",
+      "BR",
+      "US",
+      "GB",
+      "CH",
+      "NO",
+      "IE",
+      "CZ",
+      "LV",
+      "RU",
+      "AL",
+      "NL",
+      "DK",
+    ];
+    const cc = () => r.pick(ccs);
+    s.rep = r.pick([0, 40, 100]);
+    s.bank = r.chance(0.9);
+    if (r.chance(0.85)) s.employment = null;
+    if (s.company) s.company = { ...s.company, form: r.chance(0.95) ? "llc" : "sole" };
+    for (const o of s.offices) {
+      if (r.chance(0.6)) o.city = r.pick(CITIES).id;
+      if (r.chance(0.6)) o.desks = r.int(0, s.people.length * 2);
+      o.renoUntil = maybe(0.2, day + 9);
+      o.sublet = r.chance(0.2) ? { who: "Tenant", desks: r.int(1, 3), rent: 500, until: day + 90, whole: maybe(0.4, true) } : undefined;
+    }
+    s.delegate = { ...s.delegate, hiring: r.chance(0.6), employment: r.chance(0.6) };
+    s.hiringPrefs = maybe(0.5, { prefer: maybe(0.4, [cc(), "x"]), avoid: maybe(0.6, [cc(), cc()]) }) as typeof s.hiringPrefs;
+    s.jobClauses = maybe(0.5, { nc: r.pick([0, 6, 12]), ip: r.chance(0.5), conf: r.chance(0.5) });
+    s.eorAcc = maybe(0.5, { meridian: { since: 1, plan: r.pick(["annual", "monthly"] as const) } }) as typeof s.eorAcc;
+    s.entities = maybe(
+      0.6,
+      [cc(), cc(), cc()].map((c) => ({ cc: c, kind: "sub" as const, opened: 1, ready: day + r.pick([-5, 5]) })),
+    );
+    const roles = [
+      "backend",
+      "frontend",
+      "fullstack",
+      "mobile",
+      "ops",
+      "sre",
+      "qa",
+      "designer",
+      "support",
+      "pm",
+      "dba",
+      "security",
+      "recruiter",
+      "coo",
+      "sales",
+      "lawyer",
+    ] as const;
+    const langs = Object.keys(TECH);
+    // what each role's own people can do, so a post often finds somebody who fits
+    const app = (id: string) => {
+      const techs = sample(langs, r.int(0, 3));
+      return {
+        id,
+        name: `${r.pick(["Ana", "Tom", "Olga", "Piotr"])} ${id}`,
+        cc: cc(),
+        sk: [0, 1, 2, 3].map(() => r.int(5, 99)) as (typeof s.people)[number]["sk"],
+        techs,
+        tp: maybe(0.7, Object.fromEntries(techs.map((t) => [t, r.int(10, 95)]))),
+        ask: r.int(5, 60) * 50,
+        iv: r.chance(0.4),
+        signal: maybe(0.4, 1.1),
+        potential: maybe(0.3, 1.2),
+        trait: r.pick(["Ambitious", "Eager", "Calm"]),
+        lead: maybe(0.8, r.int(1, 95)),
+        cmp: maybe(0.8, r.range(0.85, 1.3)),
+        counter: maybe(0.2, r.int(10, 60) * 50),
+        flagged: maybe(0.2, true),
+        pref: maybe(0.8, r.pick(["onsite", "hybrid", "remote"] as const)),
+        sex: maybe(0.7, "f" as const),
+      };
+    };
+    const mode = () => r.pick(["onsite", "hybrid", "remote"] as const);
+    const bosses = s.people.filter((p) => !p.founder);
+    s.jobs = Array.from({ length: r.int(1, 6) }, (_, i) => {
+      const mgr = maybe(0.2, true),
+        remote = mode();
+      return {
+        id: `j${i}`,
+        role: r.pick(roles),
+        lvl: mgr ? r.int(3, 7) : r.int(0, 5),
+        mgr,
+        sal: r.int(20, 160) * 50,
+        remote,
+        lang: r.chance(0.5) ? r.pick(langs) : "",
+        chan: r.pick(["board", "community", "recruiter", "inhouse"]),
+        team: r.chance(0.9) ? r.pick(s.teams).id : "gone",
+        office: maybe(0.5, r.chance(0.9) && s.offices.length ? r.pick(s.offices).id : "gone"),
+        from: maybe(0.3, cc()),
+        count: maybe(0.4, r.int(2, 4)),
+        posted: ago(60),
+        rec: maybe(0.2, r.pick(s.people).id),
+        apps: Array.from({ length: r.int(0, 8) }, (_, k) => app(`a${i}x${k}`)),
+        brief: maybe(0.75, {
+          minSk: r.int(5, 70),
+          maxSal: r.int(30, 200) * 50,
+          day: ago(90),
+          modes: maybe(0.7, [
+            remote,
+            ...sample(
+              (["onsite", "hybrid", "remote"] as const).filter((m) => m !== remote),
+              r.int(0, 2),
+            ),
+          ]),
+          by: maybe(0.4, bosses.length ? r.pick(bosses).id : "gone"),
+          told: maybe(0.2, true),
+          held: maybe(0.2, true),
+        }),
+      };
+    }) as typeof s.jobs;
+    const lines = Object.fromEntries(s.teams.filter(() => r.chance(0.5)).map((t) => [`team:${t.id}`, r.pick([0, 1e5, 1e7])]));
+    s.budget = maybe(0.6, { y: dateOf(s).getFullYear(), lines, day: 1 }) as typeof s.budget;
+    for (const t of s.teams)
+      if (r.chance(0.5))
+        Object.assign(t, {
+          name: r.pick(["Product 2", "Zed support 3", "Zed squad", "Finance", "Mine 4", "Support"]),
+          userNamed: maybe(0.2, true),
+        });
+    if (step === 32) {
+      const n = r.pick([0, 0, 2, 6]);
+      s.inbound = Array.from({ length: n }, (_, i) => ({
+        ...app(`w${i}`),
+        role: r.pick(roles),
+        intern: false,
+        exp: day + r.pick([-1, 9]),
+        arr: 1,
+        note: "",
+      }));
+    }
+  }
   if (step === 29 || step === 30) {
     s.today = { ...s.today, bizdev: r.pick([0, 1, 6]), brand: r.pick([0, 2]) };
     s.prospectUntil = day + r.pick([-1, 5]);

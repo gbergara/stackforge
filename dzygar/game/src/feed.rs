@@ -238,7 +238,7 @@ fn post(
         0,
         FeedItem {
             title_msg: Some(title),
-            text_msg: Some(body),
+            text_msg: (!body.key.is_empty()).then_some(body),
             from_msg,
             id,
             day: s.day,

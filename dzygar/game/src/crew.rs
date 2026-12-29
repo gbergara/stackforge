@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use crate::data::{Role, SKILLS, TASKS, task_skills};
 use crate::js::pow;
+use crate::json::Num;
 use crate::skills::{RoleInfo, Roles, Skills, read, sync};
 use crate::state::{GameState, Person, Team};
 use crate::tables::tables;
@@ -23,12 +24,15 @@ pub fn department(role: &str) -> &'static str {
 impl Role {
     /// The skill someone in this role is judged on.
     pub fn craft(&self, p: &Person) -> f64 {
+        self.craft_of(&p.sk, p.care.map_or(0.0, |v| v.0))
+    }
+    pub fn craft_of(&self, sk: &[Num; 4], care: f64) -> f64 {
         match self.dept {
-            "support" => p.care.map_or(0.0, |v| v.0),
-            "founder" => p.sk.iter().fold(f64::MIN, |a, v| a.max(v.0)),
+            "support" => care,
+            "founder" => sk.iter().fold(f64::MIN, |a, v| a.max(v.0)),
             _ => {
                 let total = self.w.iter().fold(0.0, |a, x| a + x);
-                let sum = (0..4).fold(0.0, |a, k| a + *p.sk[k] * self.w[k]);
+                let sum = (0..4).fold(0.0, |a, k| a + *sk[k] * self.w[k]);
                 sum / if total == 0.0 { 1.0 } else { total }
             }
         }

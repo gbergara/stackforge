@@ -10,8 +10,9 @@ import { FEMALE } from "./data/people";
 export type Sex = "f" | "m";
 const EXTRA: Record<string, [number, number][]> = { UA: [[2023, 24]] };
 /** Women as a share of ICT specialists in a country and year (0–1). */
+export const womenPoints = (cc: string) => (EXTRA[cc] ?? ICT_WOMEN[cc] ?? ICT_WOMEN.EU).filter(([yy]) => yy >= 2011 || EXTRA[cc]);
 export function womenShare(cc: string, y: number): number {
-  const pts = (EXTRA[cc] ?? ICT_WOMEN[cc] ?? ICT_WOMEN.EU).filter(([yy]) => yy >= 2011 || EXTRA[cc]);
+  const pts = womenPoints(cc);
   if (!pts.length) return 0.19;
   if (y <= pts[0][0]) return pts[0][1] / 100;
   for (let i = 1; i < pts.length; i++)

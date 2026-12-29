@@ -15,10 +15,10 @@ const TOP: (f64, f64) = (8.0, 7.0);
 /// People waiting for an answer: no more come after this many.
 const WAITING: usize = 8;
 
-fn key(e: &ExitRec) -> String {
+pub fn key(e: &ExitRec) -> String {
     format!("{}@{}", e.id, text(*e.d))
 }
-fn away(s: &GameState, e: &ExitRec) -> String {
+pub fn away(s: &GameState, e: &ExitRec) -> String {
     let months = round((*s.day - *e.d) / 30.0);
     if months >= 18.0 {
         format!("{} years", fixed(months / 12.0, 1))

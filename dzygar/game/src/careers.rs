@@ -142,6 +142,13 @@ fn manager_title(role: &str, level: f64) -> String {
     };
     step(&titles, level - 4.0).into()
 }
+/// The title of a job post.
+pub fn post_title(role: &str, level: f64, manager: bool) -> String {
+    if manager && level >= 3.0 {
+        return manager_title(role, level);
+    }
+    format!("{} {}", step(&LEVELS, level), role_label(role))
+}
 /// Someone's job title. The founder's depends on the seat they hold, so it is not for them.
 pub fn title(p: &Person) -> String {
     let role = role_label(&p.role);

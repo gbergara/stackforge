@@ -8,6 +8,76 @@ use serde::Deserialize;
 pub struct RoleName {
     pub id: String,
     pub l: String,
+    /// first year of the job
+    pub from: f64,
+    pub tools: RoleTools,
+}
+/// Tools a job asks for (O*NET): in demand, hot technologies, others.
+#[derive(Deserialize)]
+pub struct RoleTools {
+    pub demand: Vec<String>,
+    pub hot: Vec<String>,
+    pub other: Vec<String>,
+}
+/// Where a job is posted: what it costs, people a day, and how much better they are.
+#[derive(Deserialize)]
+pub struct Channel {
+    pub id: String,
+    pub cost: f64,
+    pub rate: f64,
+    pub bonus: f64,
+}
+/// A company that employs people for others: monthly fee, and how many countries it covers.
+#[derive(Deserialize)]
+pub struct Provider {
+    pub id: String,
+    pub from: f64,
+    pub fee: f64,
+    pub n: f64,
+}
+/// Dates as numbers: 20040501.
+#[derive(Deserialize)]
+pub struct Gap {
+    pub cc: String,
+    pub dest: String,
+    pub from: f64,
+    pub to: f64,
+}
+/// When workers from new members could work in each country.
+#[derive(Deserialize)]
+pub struct Transition {
+    pub group: Vec<String>,
+    pub dflt: f64,
+    pub at: HashMap<String, f64>,
+    pub gaps: Vec<Gap>,
+}
+/// A kind of work permit.
+#[derive(Deserialize)]
+pub struct Route {
+    pub id: String,
+    pub name: String,
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub days: (f64, f64),
+    pub fee: f64,
+    pub refuse: f64,
+    pub need: Option<String>,
+    pub min: Path,
+    pub months: Option<f64>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Permits {
+    pub eea_from: HashMap<String, f64>,
+    pub eea_to: HashMap<String, f64>,
+    pub transitions: Vec<Transition>,
+    pub candidates: Vec<(String, f64)>,
+    pub routes: HashMap<String, Vec<Route>>,
+    pub eu: Vec<Route>,
+    pub other: Vec<Route>,
+    pub blue: Path,
+    pub km: Path,
+    pub h1b: Path,
 }
 #[derive(Deserialize)]
 pub struct Country {
@@ -39,6 +109,9 @@ pub struct Gear {
     /// pc, mon, desk, chair or per (peripherals)
     pub cat: String,
     pub price: f64,
+    pub brand: String,
+    /// last year on sale
+    pub to: f64,
 }
 #[derive(Deserialize)]
 pub struct Home {
@@ -199,6 +272,7 @@ pub struct StackOption {
     pub cost: f64,
     pub note: String,
     pub skill: String,
+    pub lang: Option<String>,
 }
 #[derive(Deserialize)]
 pub struct Lang {
@@ -288,9 +362,18 @@ pub struct Names {
     pub cc: String,
     pub first: Vec<String>,
     pub last: Vec<String>,
+    /// women among its developers by year (%)
+    pub women: Path,
 }
 #[derive(Deserialize)]
 struct Lists {
+    #[serde(rename = "techYears")]
+    tech_years: HashMap<String, f64>,
+    channels: Vec<Channel>,
+    pool: Vec<(String, f64)>,
+    continents: HashMap<String, String>,
+    providers: Vec<Provider>,
+    permits: Permits,
     roles: Vec<RoleName>,
     countries: Vec<Country>,
     cities: Vec<City>,
@@ -352,6 +435,14 @@ impl<T> Table<T> {
 }
 
 pub struct Tables {
+    /// the year each technology appeared
+    pub tech_years: HashMap<String, f64>,
+    pub channels: Table<Channel>,
+    /// developers by country, the biggest pools first
+    pub pool: Vec<(String, f64)>,
+    pub continents: HashMap<String, String>,
+    pub providers: Vec<Provider>,
+    pub permits: Permits,
     pub roles: Table<RoleName>,
     pub countries: Table<Country>,
     pub cities: Table<City>,
@@ -449,6 +540,12 @@ pub fn tables() -> &'static Tables {
         let l: Lists = serde_json::from_str(include_str!("tables.json"))
             .expect("tables.json is generated with these fields");
         Tables {
+            tech_years: l.tech_years,
+            channels: Table::new(l.channels, |c| &c.id),
+            pool: l.pool,
+            continents: l.continents,
+            providers: l.providers,
+            permits: l.permits,
             roles: Table::new(l.roles, |r| &r.id),
             countries: Table::new(l.countries, |c| &c.cc),
             cities: Table::new(l.cities, |c| &c.id),

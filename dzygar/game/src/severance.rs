@@ -11,7 +11,7 @@ fn office_country<'a>(s: &'a GameState, p: &Person) -> &'a str {
     own.map_or_else(|| s.head_country(), |o| tables().city_country(&o.city))
 }
 /// Whether the company can employ people in a country: a registered company there, its own or one it bought.
-fn has_entity(s: &GameState, cc: &str) -> bool {
+pub fn has_entity(s: &GameState, cc: &str) -> bool {
     let day = *s.day;
     let own = match &s.entities {
         Some(all) => {

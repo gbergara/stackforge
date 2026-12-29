@@ -41,7 +41,7 @@ fn city_pay(id: &str) -> f64 {
 }
 
 /// What a role earns against a back-end developer that year.
-fn role_pay(role: &str, y: f64) -> f64 {
+pub fn role_pay(role: &str, y: f64) -> f64 {
     let base = match role {
         "frontend" => 0.95,
         "ops" => 1.02,
@@ -113,6 +113,11 @@ impl GameState {
         round(self.market_exact(place, role, level, manager) / 50.0) * 50.0
     }
     pub fn market_exact(&self, place: Place, role: &str, level: f64, manager: bool) -> f64 {
+        let y = self.year();
+        market_pay(level, y, manager) * self.pay_level(place) * role_pay(role, y)
+    }
+    /// Pay in a place against Spain in 2024.
+    pub fn pay_level(&self, place: Place) -> f64 {
         let (cc, city) = match place {
             Place::City(c) => (tables().city_country(c), city_pay(c)),
             Place::Country(cc) => (cc, 1.0),
@@ -123,8 +128,7 @@ impl GameState {
         let path = tables().wages.get(cc);
         let country = path.map_or(OTHER_COUNTRY, |p| interp(&p.path, part));
         let cycle = self.wages.as_ref().and_then(|w| w.x.get(cc));
-        let level_here = country * city * exp(cycle.map_or(0.0, |v| **v));
-        market_pay(level, y, manager) * level_here * role_pay(role, y)
+        country * city * exp(cycle.map_or(0.0, |v| **v))
     }
 }
 

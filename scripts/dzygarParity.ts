@@ -24,7 +24,7 @@ import { poachTick } from "../src/engine/poach";
 import { freelanceNotices } from "../src/engine/employment";
 import { employmentTick } from "../src/engine/contracts";
 import { noticeTick } from "../src/engine/jobContract";
-import { internTick } from "../src/engine/hiring";
+import { inboundTick, internTick, jobsTick } from "../src/engine/hiring";
 import { founderRoleTick } from "../src/engine/exec";
 import { vacationTick } from "../src/engine/vacation";
 import { eresTick } from "../src/engine/eresidency";
@@ -129,6 +129,8 @@ const small = Object.fromEntries(
       ["Staff in Russia", 28, (s: GameState) => warRussia(s, (p) => workCountry(s, p) === "RU")],
       ["New client offers", 29, offerMarket],
       ["Staffing agreements", 30, staffingTick],
+      ["Job posts", 31, jobsTick],
+      ["People who write in", 32, inboundTick],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
