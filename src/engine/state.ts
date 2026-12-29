@@ -470,7 +470,7 @@ export function upgrade(raw: unknown): GameState {
   fixHeadsPlans(s); // [M119] hiring goals: one counted step per role for the whole gap
   fixRevenueGoals(s); // [#327] open revenue goals from before one-off asset sales were excluded
   rehomeJobs(s); // [M118] open positions in a team that doesn't do that work move to one that does
-  if (s.exec) refreshPlans(s); // [M117] goals approved before plans existed get their steps
+  if (s.exec) refreshPlans(s, true); // [M117] goals approved before plans existed get their steps
   clevelsOutOfTeams(s);
   // [#302] old saves: put product managers under their Product organization and CPO
   if (!s.mig?.productOrg) {

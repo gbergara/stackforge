@@ -1214,6 +1214,7 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
       who = cpo.who && !cpo.you ? cpo.who : (ceo ?? me);
     keep.push({ ...adv, id: `o${s.day}-${n++}`, who: who.id, seat: who.founder ? "CEO" : (seatOf(who) ?? "") });
   }
+  for (const o of keep) if (o.kind === "heads") o.planV = 4; // [#353] made by today's rules: fixHeadsPlans has nothing to repair
   for (const o of keep) if (o !== keep.at(-1) || !adv) o.steps = planFor(s, o); // the advisor's goal came with its steps
   return keep;
 }
@@ -1579,13 +1580,14 @@ function refreshDealSteps(o: Okr, fresh: Step[]) {
   });
 }
 /** [M117] Plans adjust as the quarter goes: new steps the numbers now call for are added (finished ones stay ticked). */
-export function refreshPlans(s: GameState) {
+export function refreshPlans(s: GameState, loading = false) {
   const e = s.exec;
   if (!e) return;
   for (const o of e.props) {
     if (o.end != null) continue;
     const hadSteps = !!o.steps?.length;
     if (o.steps) o.steps = o.steps.filter((x) => x.done || x.key !== "enter"); // pre-M118 key without the category
+    if (loading && hadSteps) continue; // [#353] loading a game changes nothing in a plan that has its steps
     const fresh = planFor(s, o);
     refreshDealSteps(o, fresh);
     const have = new Set((o.steps ?? []).map((x) => x.key));

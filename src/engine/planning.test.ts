@@ -239,3 +239,21 @@ describe("[#352] the meeting", () => {
     expect(s.exec!.props.some((o) => o.kind === "advisor")).toBe(true);
   });
 });
+
+describe("[#353] loading a save", () => {
+  it("leaves the quarter's goals and their steps as they were", () => {
+    chief("ceo");
+    chief("accountant");
+    for (let i = 0; i < 6; i++) hire("backend");
+    s.cash = 6_000_000;
+    act(s, { t: "execMeet" });
+    const heads = s.exec!.props.find((o) => o.kind === "heads")!;
+    expect(heads.steps?.some((x) => x.key.startsWith("jobs:"))).toBe(true);
+    // the company moves on after the meeting, so a plan rebuilt on loading would come out different
+    s.day += 40;
+    for (let i = 0; i < 4; i++) hire("support");
+    s.products[0].users = 40_000;
+    const before = JSON.parse(JSON.stringify(s.exec!.props));
+    expect(JSON.parse(JSON.stringify(deserialize(serialize(s)).exec!.props))).toEqual(before);
+  });
+});
