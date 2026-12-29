@@ -1,3 +1,4 @@
+import { BIG_CLIENTS } from "./data/gigs";
 import { acctMonth } from "./accounts";
 import { feedMsg } from "../i18n/messages";
 // [M146] Your banks (fixes #15): one for your personal account and one for the business account, each with its own
@@ -32,7 +33,8 @@ export const banksNow = (s: GameState, cc: string) => {
 /** [#91] where there's no list of real banks, the high-street bank gets a local name ("Banque de Lyon", "Banca di Torino") */
 export function localBank(b: Bank, cc: string): Bank {
   if (b.id !== "local") return b;
-  const n = localFirms(cc).big.find(([t]) => t === "bank")?.[1];
+  // [#382] Spain's companies have their own list: the names made up for other countries are in English there
+  const n = (cc === "ES" ? BIG_CLIENTS : localFirms(cc).big).find(([t]) => t === "bank")?.[1];
   return n ? { ...b, n } : b;
 }
 /** follow mergers and renames to the bank that holds the account in year y */

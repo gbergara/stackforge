@@ -8,6 +8,8 @@ import { ownPct } from "./core";
 import { setMentor } from "./people";
 import { execTaken, inboundTick } from "./hiring";
 import { CITIES } from "./data/offices";
+import { localBank } from "./banks";
+import { BANKS } from "./data/banks";
 import { employmentMonth } from "./employment";
 
 const company = (city = "mad") => {
@@ -69,6 +71,11 @@ describe("Stability run 4 findings", () => {
     }
     expect(notes).toContain("Moving to Kraków soon.");
     expect(notes).not.toContain("Moving to Barcelona soon.");
+  });
+  it("[#382] a high-street bank kept after moving to Spain has a Spanish name", () => {
+    const bank = BANKS.find((b) => b.id === "local")!;
+    expect(localBank(bank, "ES").n).toBe("Banca Litoral");
+    expect(localBank(bank, "KE").n).not.toBe(bank.n);
   });
   it("[#380] a subsidiary is never announced in a country where none can be opened", () => {
     const s = company();
