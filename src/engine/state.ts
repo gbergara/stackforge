@@ -98,7 +98,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     seed,
     rng: new Rng(seed).s,
     draws: 0,
-    start: (startYear === 1998 ? new Date(1998, 0, 5) : new Date(startYear, 0, 8)).toISOString(),
+    start: startYear === 1998 ? "1998-01-05T12:00:00" : `${startYear}-01-08T12:00:00`,
     day: 0,
     acc: 0.375,
     speed: 1,
@@ -178,9 +178,14 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
 }
 
 /** Fill in fields that older v2 saves may lack, so they still load. */
+/** The first day as a plain date at noon, the same in every time zone. Older saves kept midnight where they were made,
+ * written in UTC ("1996-01-07T23:00:00.000Z" for 8 January in Spain): half a day later is that day again, from UTC−11 to +12. */
+export const zoneless = (start: string) =>
+  start.endsWith("Z") ? `${new Date(Date.parse(start) + 12 * 36e5).toISOString().slice(0, 10)}T12:00:00` : start;
 export function upgrade(raw: unknown): GameState {
   const s = raw as GameState;
   if (s?.v !== 2) throw new Error("Not a Stackforge v2 save");
+  if (s.start) s.start = zoneless(s.start);
   s.cv ??= [];
   // [#308] old six-level ladder -> nine levels: old Principal (4) becomes new Principal (5), old Distinguished (5)
   // becomes Distinguished (7); management levels (3/4/5) stay put. Runs before any level-based default is derived.
