@@ -3,6 +3,29 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.149.0](https://github.com/gbergara/stackforge/compare/v0.148.0...v0.149.0) (2026-12-29)
+
+### ✨ Features
+
+* **finance:** the banks of your country lend, 150 more of them, and loans you signed for stay yours ([a425ac8](https://github.com/gbergara/stackforge/commit/a425ac8bcf5cb9e6cc7aac2dc97073106e5f795e)), closes [#364](https://github.com/gbergara/stackforge/issues/364) [#366](https://github.com/gbergara/stackforge/issues/366)
+* **leadership:** chiefs and directors carry out the plan and hire, and a staff-cuts plan with its real price ([2c43528](https://github.com/gbergara/stackforge/commit/2c435286c264f0c56227da96863fc882d3b1129c)), closes [#357](https://github.com/gbergara/stackforge/issues/357) [#355](https://github.com/gbergara/stackforge/issues/355)
+* **leadership:** make strategy, advisor, chiefs and the quarterly plan work as one system ([e06b3b6](https://github.com/gbergara/stackforge/commit/e06b3b673e447285ef2f2bee6dfdac95f268cae2)), closes [#352](https://github.com/gbergara/stackforge/issues/352)
+* **outsourcing:** make the outsourcing company a real company, and an advisor that covers the whole business ([69af4d3](https://github.com/gbergara/stackforge/commit/69af4d3f693c4a14d259cf5d0a6b5f9a77e66aff)), closes [#350](https://github.com/gbergara/stackforge/issues/350) [#266](https://github.com/gbergara/stackforge/issues/266) [#351](https://github.com/gbergara/stackforge/issues/351)
+* **outsourcing:** sell an outsourcing company together with its people (fixes [#356](https://github.com/gbergara/stackforge/issues/356)) ([5413827](https://github.com/gbergara/stackforge/commit/5413827194e890bb54bad54d1105a12fb7153c0a))
+* **ui:** captioned tab groups and office looks by size and period (refs [#325](https://github.com/gbergara/stackforge/issues/325), refs [#32](https://github.com/gbergara/stackforge/issues/32)) ([b6cd036](https://github.com/gbergara/stackforge/commit/b6cd0363a98b6539419a622559d4482a3e85fde8))
+* **ui:** living office, new title screen and a redesigned shell (refs [#325](https://github.com/gbergara/stackforge/issues/325), refs [#32](https://github.com/gbergara/stackforge/issues/32)) ([3520b8b](https://github.com/gbergara/stackforge/commit/3520b8bd3ea59997da2555594d1519b373aee822))
+
+### 🐛 Fixes
+
+* **i18n:** list people let go on All hands in every language, and say how late a job is (fixes [#359](https://github.com/gbergara/stackforge/issues/359)) ([83e1f91](https://github.com/gbergara/stackforge/commit/83e1f91208b1bcaee207ab0504453017a7b974d2))
+* **i18n:** name every ledger line in Spanish and keep Reputation clear of the decision button (refs [#365](https://github.com/gbergara/stackforge/issues/365)) ([869d86e](https://github.com/gbergara/stackforge/commit/869d86ed0acee23f457282e79e60f89f776f0db1))
+* **i18n:** no English left on the Spanish screens, whole sentences and country names included (fixes [#365](https://github.com/gbergara/stackforge/issues/365)) ([688e4e5](https://github.com/gbergara/stackforge/commit/688e4e571acf61f81783122b28055c88f194bcb5))
+* **i18n:** show default team names in the player's language everywhere (fixes [#354](https://github.com/gbergara/stackforge/issues/354)) ([2716766](https://github.com/gbergara/stackforge/commit/2716766fe27d767312208a002ac91613a67d2dde))
+* **i18n:** write the quarterly plan and CEO strategy in the player's language (refs [#325](https://github.com/gbergara/stackforge/issues/325)) ([d05e257](https://github.com/gbergara/stackforge/commit/d05e25704557a55ad64eb431f76b376033021e9c))
+* **products:** show a bought product's earlier history, and negotiation replies in your language (fixes [#367](https://github.com/gbergara/stackforge/issues/367)) ([288c34d](https://github.com/gbergara/stackforge/commit/288c34d61500de9ebeb648c87c7a935e8031a33d))
+* **save:** keep the quarter's plan unchanged when a game is loaded (refs [#353](https://github.com/gbergara/stackforge/issues/353)) ([46c9aca](https://github.com/gbergara/stackforge/commit/46c9acafc40bd877346a96ba63057d76ea1f88fb))
+* **save:** loading a game changes nothing in it (fixes [#353](https://github.com/gbergara/stackforge/issues/353)) ([55669f1](https://github.com/gbergara/stackforge/commit/55669f1c970e41393d8126771f27c08fe31a05cb))
+
 ## [0.148.0](https://github.com/gbergara/stackforge/compare/v0.147.1...v0.148.0) (2026-12-27)
 
 ### ✨ Features
