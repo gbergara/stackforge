@@ -1,6 +1,7 @@
 import { EASY_MONTHS, runway } from "./runway";
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { feedMsg, listMsg, renderMessage, type FeedMessage } from "../i18n/messages";
+import { teamMsg } from "./teamNames";
+import { kept, tr } from "../i18n/core";
 import { isCLevel } from "./exec";
 import { suggestedBudget } from "./payreview";
 import { backOfficeLead } from "./leadership";
@@ -33,10 +34,16 @@ export function budgetLines(s: GameState): string[] {
   if (s.people.some((p) => !p.founder && !isCLevel(p) && !s.teams.some((t) => t.members.includes(p.id)))) out.push("unassigned");
   return [...out, ...FIXED];
 }
-export function lineLabel(s: GameState, k: string) {
-  if (k.startsWith("team:")) return tr("{{v0}} · salaries", { v0: s.teams.find((t) => "team:" + t.id === k)?.name ?? tr("Old team") });
-  return k === "unassigned" ? tr("No team · salaries") : k === "leadership" ? tr("Leadership (C-levels) · salaries") : tr(k);
+export function lineMsg(s: GameState, k: string): FeedMessage {
+  if (!k.startsWith("team:"))
+    return feedMsg(k === "unassigned" ? "No team · salaries" : k === "leadership" ? "Leadership (C-levels) · salaries" : k);
+  const t = s.teams.find((t) => "team:" + t.id === k);
+  return feedMsg("{{v0}} · salaries", { v0: t ? teamMsg(t) : feedMsg("Old team") });
 }
+export const lineLabel = (s: GameState, k: string) => renderMessage(lineMsg(s, k));
+/** The names of the lines, listed so the language files get them. */
+export const lineLabels = () => [tr("No team · salaries"), tr("Leadership (C-levels) · salaries"), tr("Old team"), tr("{{v0}} · salaries")];
+const dotted = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}} · {{b}}", { a, b }));
 /** Which line an expense category belongs to; null for what you don't budget (taxes, your living costs). */
 export function lineOfCat(s: GameState, cat: string): string | null {
   const [top, sub] = cat.split("|");
@@ -125,7 +132,12 @@ export function proposeBudget(s: GameState): { lines: Record<string, number>; wh
     if (k.startsWith("team:") || k === "unassigned" || k === "leadership") {
       const t = s.teams.find((x) => "team:" + x.id === k);
       const ms = s.people.filter(
-        (p) => (t ? t.members.includes(p.id) : !p.founder && !s.teams.some((x) => x.members.includes(p.id))) && !(p.founder && !s.company),
+        (p) =>
+          // [#383] C-levels without a team have their own line
+          (t
+            ? t.members.includes(p.id)
+            : !p.founder && isCLevel(p) === (k === "leadership") && !s.teams.some((x) => x.members.includes(p.id))) &&
+          !(p.founder && !s.company),
       );
       v = ms.reduce((a, p) => a + p.salary * (p.founder ? 1 : (1 + employerSS(s, p)) * (1 + merit)), 0);
       if (tier >= 2 && t) v += s.jobs.filter((j) => j.team === t.id).reduce((a, j) => a + j.sal * (1 + ssRate(hqCountry(s), y)) * 0.5, 0);
@@ -233,19 +245,12 @@ export function reviseBudget(s: GameState) {
       postsCost = posts.reduce((a, j) => a + j.sal * (j.count ?? 1) * (1 + employerSS(s, { office: j.office, mode: j.remote })), 0);
     const payroll = teamPayrollWith(s, t.id, mapping),
       need = Math.ceil((payroll + postsCost) / 50) * 50;
+    const n = posts.reduce((a, j) => a + (j.count ?? 1), 0);
     if (need > cur)
       want.push({
         k,
         to: need,
-        why: tr("payroll {{v0}}{{v1}} no longer fit", {
-          v0: fmt$(payroll),
-          v1: posts.length
-            ? tr(" + {{v0}} open post{{v1}}", {
-                v0: posts.reduce((a, j) => a + (j.count ?? 1), 0),
-                v1: posts.length === 1 && (posts[0].count ?? 1) === 1 ? "" : "s",
-              })
-            : "",
-        }),
+        why: `payroll ${fmt$(payroll)}${n === 1 ? " + 1 open post" : n ? ` + ${n} open posts` : ""} no longer fits`,
       });
   }
   if (last)
@@ -256,27 +261,27 @@ export function reviseBudget(s: GameState) {
         want.push({
           k,
           to: Math.ceil((a * 1.05) / 50) * 50,
-          why: tr("spent {{v0}} last month, {{v1}}% over", { v0: fmt$(a), v1: Math.round((a / Math.max(1, v) - 1) * 100) }),
+          why: `spent ${fmt$(a)} last month, ${Math.round((a / Math.max(1, v) - 1) * 100)}% over`,
         });
       else if (ms.length >= 3 && v > 500 && ms.every((m) => (m[k] ?? 0) < v * 0.6))
         want.push({
           k,
           to: Math.ceil((Math.max(...ms.map((m) => m[k] ?? 0)) * 1.1) / 50) * 50,
-          why: tr("under 60% spent three months running: released"),
+          why: kept("under 60% spent three months running: released"),
         });
     }
   const up = want.filter((w) => w.to > (b.lines[w.k] ?? 0)).reduce((a, w) => a + w.to - (b.lines[w.k] ?? 0), 0);
   const ok = runway(s, up) >= EASY_MONTHS;
-  const done: string[] = [],
-    held: string[] = [];
+  const done: FeedMessage[] = [],
+    held: FeedMessage[] = [];
   for (const w of want) {
     const from = b.lines[w.k] ?? 0;
     if (w.to > from && !ok) {
-      held.push(`${lineLabel(s, w.k)} (+${fmt$(w.to - from)})`);
+      held.push(feedMsg("{{line}} (+{{v}})", { line: lineMsg(s, w.k), v: fmt$(w.to - from) }));
       continue;
     }
     setBudgetLine(s, w.k, w.to, who, w.why);
-    done.push(`${lineLabel(s, w.k)} ${fmt$(from)} → ${fmt$(w.to)}`);
+    done.push(feedMsg("{{line}} {{a}} → {{b}}", { line: lineMsg(s, w.k), a: fmt$(from), b: fmt$(w.to) }));
   }
   if (done.length)
     feed(
@@ -284,7 +289,7 @@ export function reviseBudget(s: GameState) {
       "",
       feedMsg("{{f}} revised the budget", { f }),
       feedMsg("{{v0}}{{v1}}. Each change and its reason is in Finance → Budget. You delegated the budget.", {
-        v0: done.slice(0, 5).join(" · "),
+        v0: dotted(done.slice(0, 5)),
         v1: done.length > 5 ? feedMsg(" · and {{v0}} more", { v0: done.length - 5 }) : "",
       }),
     );
@@ -294,7 +299,7 @@ export function reviseBudget(s: GameState) {
       "bad",
       feedMsg("{{f}} held back budget increases", { f }),
       feedMsg("{{v0}}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.", {
-        v0: held.slice(0, 4).join(", "),
+        v0: listMsg(held.slice(0, 4)),
       }),
     );
   return done;
@@ -348,11 +353,15 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
   const { cap, who } = deptCap(s, "finance");
   if (!cap) return;
   const act = actualOf(s, last.books),
-    over: string[] = [];
+    over: FeedMessage[] = [];
   for (const [k, v] of Object.entries(b.lines)) {
     const a = act[k] ?? 0;
     if (a > v * 1.1 && a - v > 300)
-      over.push(`${lineLabel(s, k)} ${fmt$(a)} vs ${fmt$(v)} (+${v ? Math.round((a / v - 1) * 100) + "%" : "new"})`);
+      over.push(
+        v
+          ? feedMsg("{{line}} {{a}} vs {{b}} (+{{n}}%)", { line: lineMsg(s, k), a: fmt$(a), b: fmt$(v), n: Math.round((a / v - 1) * 100) })
+          : feedMsg("{{line}} {{a}} vs {{b}} (new)", { line: lineMsg(s, k), a: fmt$(a), b: fmt$(v) }),
+      );
   }
   if (over.length)
     feed(
@@ -360,7 +369,7 @@ export function budgetTick(s: GameState, monthClosed: boolean) {
       "bad",
       feedMsg("{{who}}: over budget in {{label}}", { who, label: last.label }),
       over.length > 4
-        ? feedMsg("{{items}} · and {{more}} more. Finance → Budget.", { items: over.slice(0, 4).join(" · "), more: over.length - 4 })
-        : feedMsg("{{items}}. Finance → Budget.", { items: over.join(" · ") }),
+        ? feedMsg("{{items}} · and {{more}} more. Finance → Budget.", { items: dotted(over.slice(0, 4)), more: over.length - 4 })
+        : feedMsg("{{items}}. Finance → Budget.", { items: dotted(over) }),
     );
 }

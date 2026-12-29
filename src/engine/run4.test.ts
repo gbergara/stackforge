@@ -9,6 +9,7 @@ import { setMentor } from "./people";
 import { execTaken, inboundTick } from "./hiring";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
+import { proposeBudget } from "./budget";
 import { BANKS } from "./data/banks";
 import { employmentMonth } from "./employment";
 
@@ -76,6 +77,28 @@ describe("Stability run 4 findings", () => {
     const bank = BANKS.find((b) => b.id === "local")!;
     expect(localBank(bank, "ES").n).toBe("Banca Litoral");
     expect(localBank(bank, "KE").n).not.toBe(bank.n);
+  });
+  it("[#383] the proposed budget pays each person outside a team once", () => {
+    const s = company();
+    const hire = (id: string, role: string, salary: number) =>
+      s.people.push({
+        ...s.people[0],
+        id,
+        founder: false,
+        role,
+        track: role === "ceo" ? "mgr" : "ic",
+        level: role === "ceo" ? 8 : 4,
+        salary,
+        hired: s.day,
+      } as never);
+    const lines = () => proposeBudget(s)?.lines ?? {};
+    hire("pStaff", "accountant", 2_000);
+    const alone = lines().unassigned;
+    expect(alone).toBeGreaterThan(0);
+    hire("pCeo", "ceo", 9_000);
+    expect(lines().unassigned).toBe(alone); // the CEO is on the leadership line, and only there
+    expect(lines().leadership).toBeGreaterThan(alone);
+    expect(lines().leadership).toBeLessThan(alone * 6);
   });
   it("[#380] a subsidiary is never announced in a country where none can be opened", () => {
     const s = company();
