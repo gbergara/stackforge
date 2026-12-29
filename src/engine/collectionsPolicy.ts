@@ -3,8 +3,7 @@
 // court/agency escalation and write-off timing are opt-in. Every action records who did it and its outcome in the
 // customer's timeline (#271).
 import type { GameState, Person, Receivable } from "./types";
-import { tr } from "../i18n/core";
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, listMsg, type FeedMessage } from "../i18n/messages";
 import { year } from "./core";
 import { feed } from "./core";
 import { seatHolder, seatOf } from "./exec";
@@ -201,15 +200,15 @@ export function collectionsAutoTick(s: GameState): AutoCollectionResult[] {
   if (out.length) {
     const names = [...new Set(out.map((x) => x.actor))].map((n) => n.split(" ")[0]);
     const counts = (k: AutoCollectionResult["kind"]) => out.filter((x) => x.kind === k).length;
-    const bits: string[] = [];
-    if (counts("remind")) bits.push(tr("{{n}} reminder{{v1}}", { n: counts("remind"), v1: counts("remind") === 1 ? "" : "s" }));
-    if (counts("letter")) bits.push(tr("{{n}} formal demand{{v1}}", { n: counts("letter"), v1: counts("letter") === 1 ? "" : "s" }));
-    if (counts("court")) bits.push(tr("{{n}} court claim{{v1}}", { n: counts("court"), v1: counts("court") === 1 ? "" : "s" }));
-    if (counts("agency")) bits.push(tr("{{n}} agency handoff{{v1}}", { n: counts("agency"), v1: counts("agency") === 1 ? "" : "s" }));
+    const bits: FeedMessage[] = [];
+    if (counts("remind")) bits.push(feedMsg("{{n}} reminder{{v1}}", { n: counts("remind"), v1: counts("remind") === 1 ? "" : "s" }));
+    if (counts("letter")) bits.push(feedMsg("{{n}} formal demand{{v1}}", { n: counts("letter"), v1: counts("letter") === 1 ? "" : "s" }));
+    if (counts("court")) bits.push(feedMsg("{{n}} court claim{{v1}}", { n: counts("court"), v1: counts("court") === 1 ? "" : "s" }));
+    if (counts("agency")) bits.push(feedMsg("{{n}} agency handoff{{v1}}", { n: counts("agency"), v1: counts("agency") === 1 ? "" : "s" }));
     feed(
       s,
       "",
-      feedMsg("Collections policy: {{list}}", { list: bits.join(", ") }),
+      feedMsg("Collections policy: {{list}}", { list: listMsg(bits) }),
       feedMsg("{{who}} worked {{n}} overdue invoice{{v1}} automatically. See Finance → Invoices for the timeline and policy.", {
         who: names.join(" & "),
         n: out.length,

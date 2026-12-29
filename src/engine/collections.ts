@@ -183,8 +183,12 @@ export function collectionsTick(s: GameState) {
       feed(
         s,
         "good",
-        `${inv.client} paid`,
-        `${fmt$(total)}${extra ? ` including ${fmt$(extra)} of late interest` : ""}${st === "agency" ? `, minus the agency's ${fmt$(Math.round(total * AGENCY_FEE))}` : ""}.`,
+        feedMsg("{{client}} paid", { client: inv.client }),
+        feedMsg("{{v0}}{{v1}}{{v2}}.", {
+          v0: fmt$(total),
+          v1: extra ? feedMsg(" including {{v0}} of late interest", { v0: fmt$(extra) }) : "",
+          v2: st === "agency" ? feedMsg(", minus the agency's {{v0}}", { v0: fmt$(Math.round(total * AGENCY_FEE)) }) : "",
+        }),
       );
       if (c) {
         c.latePay++;

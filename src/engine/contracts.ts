@@ -547,7 +547,7 @@ export function contractsTick(s: GameState) {
     feed(
       s,
       "good",
-      `Delivered: ${c.title}`,
+      feedMsg("Delivered: {{title}}", { title: c.title }),
       feedMsg("{{client}} will pay {{v1}}{{v2}}{{v3}}.", {
         client: c.client,
         v1: fmt$(pay),
@@ -589,7 +589,7 @@ export function contractsTick(s: GameState) {
           due: s.day + 30,
           pays: s.day + 45,
           bad: false,
-          note: tr("{{title}} · cancelled, partial payment", { title: c.title }),
+          note: `${c.title} · cancelled, partial payment`,
           sub: c.sub,
         });
       const cl = s.clients[c.client];
@@ -645,7 +645,7 @@ export function receivablesTick(s: GameState) {
         s,
         "Client work|Invoices",
         inv.amt,
-        s.day > inv.due ? tr("{{note}} · paid {{days}} days late", { note: inv.note, days: s.day - inv.due }) : inv.note,
+        s.day > inv.due ? `${inv.note} · paid ${s.day - inv.due} days late` : inv.note,
         inv.sub,
         inv.client,
       );
@@ -711,7 +711,7 @@ function maybeJobOffer(s: GameState, c: Client) {
     feedMsg("{{name}} wants to hire you full time", { name: c.name }),
     feedMsg(
       "They loved your work and offer a permanent job: {{v0}}, steady, no invoices to chase. You'd stop freelancing; your own products only get your evenings.",
-      { v0: salaryStr(salary) },
+      { v0: salaryStr(salary, s) },
     ),
     [
       { label: feedMsg("Accept ({{v0}}/yr)", { v0: fmt$(salary * 12) }), action: { t: "acceptJob" } },
@@ -1343,7 +1343,7 @@ export function autoClientsTick(s: GameState) {
   feed(
     s,
     "good",
-    `${sp.name.split(" ")[0]} signed ${o.client}`,
+    feedMsg("{{name}} signed {{client}}", { name: sp.name.split(" ")[0], client: o.client }),
     feedMsg(
       "{{title}}: {{v1}} for about {{d}} person-days ({{v3}} a day), due in {{dl}} days. {{name}} is on it.{{v6}}\n\nThe sales autopilot took it: it fits your rules (at least {{v7}} a day, up to {{maxJobs}} jobs at once, on time without delaying other work). Change the rules on Client work.",
       {
@@ -1355,7 +1355,7 @@ export function autoClientsTick(s: GameState) {
         name: t.name,
         v6: notes.length ? feedMsg("\n\nNegotiated: {{v0}}.", { v0: notes.join("; ") }) : "",
         v7: fmt$(pol.minDay),
-        maxJobs: pol.maxJobs || tr("auto"),
+        maxJobs: pol.maxJobs || "auto",
       },
     ),
   );
