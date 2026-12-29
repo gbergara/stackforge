@@ -90,7 +90,7 @@ fn rent_tax(cc: &str, gross: f64, net: f64, y: f64, equity: f64) -> f64 {
     }
 }
 
-fn rooms_of(kind: &str, m2: f64) -> (f64, f64) {
+pub fn rooms_of(kind: &str, m2: f64) -> (f64, f64) {
     let size = m2.max(0.0);
     match kind {
         "room" | "studio" => (1.0, 1.0),

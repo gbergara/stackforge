@@ -4,7 +4,12 @@ import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COUNTRIES } from "../src/engine/data/countries";
 import { CHANNELS, CNAME, FEMALE, LV, NAMES, POOL, ROLES, jobTitle } from "../src/engine/data/people";
-import { CITIES } from "../src/engine/data/offices";
+import { CITIES, REAL_SPACES } from "../src/engine/data/offices";
+import { OSM_CITIES, osmPool } from "../src/engine/data/osm";
+import { AGENCIES, agencyById, localAgency } from "../src/engine/agents";
+import { HOUSE_AREAS, areasOf } from "../src/engine/homes";
+import { genericAreas } from "../src/engine/data/districts";
+import { listingAreas } from "../src/engine/offices";
 import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
 import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
@@ -33,6 +38,7 @@ import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
 import { MULT } from "../src/engine/funding";
+import { SECTOR_MULT } from "../src/engine/ranking";
 import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
 import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
 import { SELF } from "../src/engine/data/selfemp";
@@ -128,13 +134,39 @@ const terms = (l: Pick<Lender, "kind" | "guar" | "grace" | "fee" | "zMin" | "req
 /** the kinds of work a job title belongs to */
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
 const cycles = [...new Set(CITIES.map((c) => JSON.stringify(c.cycle)))];
+const ownAreas = (c: (typeof CITIES)[number]) =>
+  listingAreas(c.id).join() !==
+  genericAreas(c.cc)
+    .map(([n]) => n)
+    .join();
 const tables = {
   roles: ROLES.map((r) => ({ id: r.id, l: r.l, from: r.from ?? 0, tools: roleTools(r.id, 9999) })),
   countries: codes.map((cc) => ({ cc, name: CNAME[cc] ?? cc, hol: hol(cc) })),
   // thousands of them: the values alone, in the order of the Rust struct
-  cities: CITIES.map((c) => [c.id, c.l, c.cc, c.pay, c.price, cycles.indexOf(JSON.stringify(c.cycle))]),
+  cities: CITIES.map((c) => [c.id, c.l, c.cc, c.pay, c.price, cycles.indexOf(JSON.stringify(c.cycle)), c.rent, c.desk]),
   /** office prices against 2019, by year: most cities share one */
   cycles: cycles.map((c) => JSON.parse(c)),
+  areas: Object.fromEntries(CITIES.filter(ownAreas).map((c) => [c.id, listingAreas(c.id)])),
+  genericAreas: Object.fromEntries([...new Set(CITIES.map((c) => c.cc))].map((cc) => [cc, genericAreas(cc).map(([n]) => n)])),
+  osmOffices: Object.fromEntries(Object.keys(OSM_CITIES).map((id) => [id, osmPool(id).map((b) => b.id)])),
+  osmHomes: Object.fromEntries(Object.keys(OSM_CITIES).map((id) => [id, osmPool(id, "home").map((b) => b.id)])),
+  homeAreas: Object.fromEntries(
+    CITIES.filter((c) => JSON.stringify(areasOf(c.id, false)) !== JSON.stringify(genericAreas(c.cc))).map((c) => [
+      c.id,
+      areasOf(c.id, false),
+    ]),
+  ),
+  houseAreas: HOUSE_AREAS,
+  agencies: AGENCIES.map((a) => ({ id: a.id, name: a.name, pool: a.pool, skill: a.skill, neg: a.neg, off: a.offMkt })),
+  agencyNames: Object.fromEntries(
+    codes.map((cc) => [
+      cc,
+      Object.fromEntries(
+        AGENCIES.map((a) => [a.id, localAgency(a, cc, 2024).name] as const).filter(([id, n]) => n !== agencyById(id)?.name),
+      ),
+    ]),
+  ),
+  spaces: REAL_SPACES,
   gear: GEAR.map((g) => ({
     id: g.id,
     name: g.name,
@@ -149,7 +181,7 @@ const tables = {
     brand: g.brand,
     to: g.to,
   })),
-  homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
+  homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor, buy: h.buy })),
   cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
   perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale, monthly: p.monthly })),
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
@@ -199,7 +231,7 @@ const tables = {
   news: NEWS.map(([day, title, text]) => [day, title.key, text.key]),
   skillNames: Object.values(SKILL_DEF).map((d) => d.l),
   holidays: WORLD.map((w) => ({ cc: w.cc, days: vac(w.vac) })),
-  giants: MEGAS.map((m) => ({ id: m.id, name: m.name, cc: m.cc, founded: m.founded, arc: m.arc })),
+  giants: MEGAS.map((m) => ({ id: m.id, name: m.name, cc: m.cc, founded: m.founded, arc: m.arc, enters: m.enters })),
   rent: RENT_M2,
   child: COST,
   pit: Object.entries(PIT).map(([cc, all]) => ({ cc, all: all.map((p) => pit(cc, p)) })),
@@ -237,6 +269,8 @@ const tables = {
   })),
   devices: PLATFORM_SHARE,
   boxes: { desktop: BOX_SHARE.desktop, game: BOX_SHARE.game, media: MEDIA_COST },
+  /** what the stock market pays for a software company's yearly sales */
+  sector: SECTOR_MULT,
   multiples: Object.entries(MULT).map(([y, v]) => [+y, v]),
   gdp: Object.entries(GDP).map(([y, v]) => [+y, v]),
   mood: Object.entries(TECH_MOOD).map(([y, v]) => [+y, v]),
@@ -290,7 +324,7 @@ const tables = {
   online: Object.fromEntries(
     codes.filter((cc) => (ONLINE[firmLang(cc)] ?? "TaxDesk") !== "TaxDesk").map((cc) => [cc, ONLINE[firmLang(cc)]]),
   ),
-  exchanges: EXCHANGES.map((e) => ({ id: e.id, close: Object.entries(e.close).map(([y, v]) => [+y, v]) })),
+  exchanges: EXCHANGES.map((e) => ({ id: e.id, index: e.index, from: e.from, close: Object.entries(e.close).map(([y, v]) => [+y, v]) })),
   registries: { ...Object.fromEntries(Object.entries(REG).map(([cc, r]) => [cc, r.registry])), "": GENERIC.registry },
   permits: {
     eeaFrom: permits.EEA_FROM,

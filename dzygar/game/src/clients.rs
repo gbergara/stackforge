@@ -402,6 +402,10 @@ fn policy(s: &GameState) -> Policy {
         fill: p.spread.as_deref() == Some("fill"),
     }
 }
+/// The teams chosen to work for clients.
+pub fn client_teams(s: &GameState) -> Vec<String> {
+    policy(s).teams
+}
 impl Policy {
     fn allows(&self, t: &Team) -> bool {
         self.teams.is_empty() || self.teams.contains(&t.id)

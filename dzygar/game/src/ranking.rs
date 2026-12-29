@@ -31,7 +31,7 @@ const FIRMS: [(f64, f64); 5] = [
     (2030.0, 2_300_000.0),
 ];
 /// Zipf's law for firm sizes (Axtell 2001).
-const ZIPF: f64 = 1.05;
+pub const ZIPF: f64 = 1.05;
 
 pub fn line(t: &[(f64, f64)], y: f64) -> f64 {
     if y <= t[0].0 {
@@ -77,21 +77,34 @@ pub fn rival_revenue(x: &Rival, users: f64) -> f64 {
     users * *x.price * pays * 12.0
 }
 
-struct Row<'a> {
-    name: &'a str,
-    revenue: f64,
-    me: bool,
-    rank: f64,
+/// What the largest firm earns by Zipf's law.
+fn largest(y: f64) -> f64 {
+    0.035 * (line(&WORLD, y) * 1e9)
+}
+pub fn revenue_at(y: f64, rank: f64) -> f64 {
+    largest(y) * pow(rank.max(1.0), -ZIPF)
+}
+
+pub struct Row<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+    pub revenue: f64,
+    pub me: bool,
+    /// a rival in one of the markets
+    pub rival: bool,
+    pub rank: f64,
 }
 /// Everyone by revenue, with their place in the world: below the simulated firms, Zipf's law says how many are ahead.
-fn ranking(s: &GameState) -> Vec<Row<'_>> {
+pub fn ranking(s: &GameState) -> Vec<Row<'_>> {
     let y = year_month(s);
     let mut rows = Vec::new();
-    let mut add = |name, revenue, me| {
+    let mut add = |id, name, revenue, rival| {
         rows.push(Row {
+            id,
             name,
             revenue,
-            me,
+            me: id == "me",
+            rival,
             rank: 0.0,
         });
     };
@@ -100,28 +113,33 @@ fn ranking(s: &GameState) -> Vec<Row<'_>> {
         let now = world.and_then(|w| w.mega.as_ref()?.get(&g.id));
         let revenue = giant_revenue(g, y) * exp(now.map_or(0.0, |m| *m.f));
         if revenue >= 1e5 {
-            add(g.name.as_str(), revenue, false);
+            add(g.id.as_str(), g.name.as_str(), revenue, false);
         }
     }
     let firms = || world.into_iter().flat_map(|w| &w.firms);
     for f in firms().filter(|f| f.gone.is_none()) {
-        add(&f.name, *f.rev, false);
+        add(&f.id, &f.name, *f.rev, false);
     }
     for x in s.rivals.iter().flatten() {
         let revenue = rival_revenue(x, *x.users);
         let own = x.parent.as_ref().is_none_or(String::is_empty);
         if x.gone.is_none() && own && revenue >= 1e4 {
-            add(&x.name, revenue, false);
+            add(&x.id, &x.name, revenue, true);
         }
     }
     if let Some(c) = &s.company {
         let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
-        add(&c.name, last.iter().fold(0.0, |a, m| a + *m.rev), true);
+        add(
+            "me",
+            &c.name,
+            last.iter().fold(0.0, |a, m| a + *m.rev),
+            false,
+        );
     }
     rows.sort_by(|a, b| b.revenue.total_cmp(&a.revenue));
     let floor = firms().filter(|f| f.gone.is_none());
     let floor = floor.fold(f64::INFINITY, |a, f| a.min(*f.rev));
-    let largest = 0.035 * (line(&WORLD, y) * 1e9);
+    let largest = largest(y);
     let most = line(&FIRMS, y);
     let mut before = 0.0;
     for (i, x) in rows.iter_mut().enumerate() {

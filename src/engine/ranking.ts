@@ -1,4 +1,4 @@
-import { tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 import { businessAssets } from "./ledger";
 import { feedMsg } from "../i18n/messages";
 import { officesOf } from "./expansion";
@@ -111,7 +111,7 @@ export const rankAtRev = (s: GameState, rev: number) => Math.min(firmCount(s), M
 /** Revenue per employee of an established software firm: ≈ €150k in 1998, rising ≈2.5% a year (annual reports). */
 export const revPerHead = (y: number) => 150000 * Math.pow(1.025, y - 1998);
 /** Software EV/Sales by era (Damodaran): the dot-com bubble, its crash, 2008, the cheap-money peak of 2021. */
-const MULT: [number, number][] = [
+export const SECTOR_MULT: [number, number][] = [
   [1998, 6],
   [1999, 11],
   [2000, 14],
@@ -129,7 +129,7 @@ const MULT: [number, number][] = [
   [2022, 6],
   [2024, 7],
 ];
-export const psMultiple = (yf: number) => lerp(MULT, yf);
+export const psMultiple = (yf: number) => lerp(SECTOR_MULT, yf);
 const valueOf = (s: GameState, rev: number, growth: number) => rev * psMultiple(yfOf(s)) * clamp(1 + 2.5 * growth, 0.5, 3);
 export const fmtRev = (v: number) =>
   v >= 1e9 ? `€${(v / 1e9).toFixed(v >= 1e11 ? 0 : 1)}B` : v >= 1e6 ? `€${(v / 1e6).toFixed(1)}M` : fmt$(Math.round(v));
@@ -543,7 +543,7 @@ export function worldMonth(s: GameState) {
     ] as const)
       if (w.at1 === yrs * 360 && !w.seen.includes(-yrs)) {
         w.seen.push(-yrs);
-        feed(s, "good", `#1 for ${l}`, feedMsg("The world's biggest software company for {{l}} running.", { l }));
+        feed(s, "good", feedMsg("#1 for {{l}}", { l }), feedMsg("The world's biggest software company for {{l}} running.", { l }));
       }
   } else w.at1 = 0;
   if (prev && rank < prev) {
@@ -627,7 +627,7 @@ export function megaEntries(s: GameState) {
         feed(
           s,
           "bad",
-          `${m.name} enters ${CATS[cat as CategoryId].l.toLowerCase()}`,
+          feedMsg("{{name}} enters {{cat}}", { name: m.name, cat: CATS[cat as CategoryId].l.toLowerCase() }),
           feedMsg("{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.", {
             name: x.name,
             v1: m.name,
@@ -707,18 +707,14 @@ export const STAGES: Stage[] = [
     k: 1,
     id: "startup",
     l: "Startup",
-    get d() {
-      return tr("A registered company finding its market.");
-    },
+    d: kept("A registered company finding its market."),
     need: (m) => [["Register a business", m.company ? 1 : 0, 1, (v) => (v ? "done" : "not yet")]],
   },
   {
     k: 2,
     id: "scaleup",
     l: "Scale-up",
-    get d() {
-      return tr("Revenue or employment grew more than 20% a year over three years, starting with at least 10 employees.");
-    },
+    d: kept("Revenue or employment grew more than 20% a year over three years, starting with at least 10 employees."),
     need: (m) => [
       [tr("Months of growth history"), Math.max(0, m.months - 1), 36, n0],
       [tr("Employees three years ago"), m.startHeads ?? 0, 10, m.startHeads == null ? (v) => (v === 0 ? "—" : n0(v)) : n0],
@@ -729,9 +725,7 @@ export const STAGES: Stage[] = [
     k: 3,
     id: "sme",
     l: "Mid-size company",
-    get d() {
-      return tr("At least 50 staff or both financial limits for small companies exceeded.");
-    },
+    d: kept("At least 50 staff or both financial limits for small companies exceeded."),
     staffOrBoth: true,
     need: (m) => sizeNeeds(m, 50),
   },
@@ -739,9 +733,7 @@ export const STAGES: Stage[] = [
     k: 4,
     id: "corp",
     l: "Corporation",
-    get d() {
-      return tr("At least 250 staff or both financial limits for medium-sized companies exceeded.");
-    },
+    d: kept("At least 250 staff or both financial limits for medium-sized companies exceeded."),
     staffOrBoth: true,
     need: (m) => sizeNeeds(m, 250),
   },

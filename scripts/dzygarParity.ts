@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { deserialize, serialize, tick, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
-import { rng } from "../src/engine/core";
+import { dateOf, rng } from "../src/engine/core";
 import { depart, fatigueTick, learnTick, moraleAndCareers } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
 import { launchReadinessTick } from "../src/engine/launchAdvice";
@@ -51,15 +51,24 @@ import { officeMonthEnd } from "../src/engine/offices";
 import { pulseTick } from "../src/engine/pulse";
 import { propHistTick } from "../src/engine/prophist";
 import { incorpTick } from "../src/engine/incorporation";
+import { budgetTick } from "../src/engine/budget";
+import { layoffTick } from "../src/engine/layoffs";
+import { officeTick } from "../src/engine/offices";
 import { bankTick } from "../src/engine/banks";
 import { careerTick } from "../src/engine/career";
 import { loanPayments, loanTick } from "../src/engine/finance";
 import { accrueDay, closeMonth, workCountry } from "../src/engine/ledger";
+import { orgsTick } from "../src/engine/orgs";
+import { worldMonth } from "../src/engine/ranking";
+import { personalTick } from "../src/engine/people";
+import { agentsDay } from "../src/engine/agents";
 import {
   scramble,
   scrambleCareers,
   scrambleClients,
   scrambleMonth,
+  scrambleCompany,
+  scrambleWorld,
   scrambleMoney,
   scrambleOwned,
   scrambleStaff,
@@ -191,6 +200,13 @@ const small = Object.fromEntries(
       ["Answers to loan applications", 60, loanTick],
       ["Loan payments", 61, loanPayments],
       ["Looking for a job", 62, careerTick],
+      ["Staff cuts", 63, layoffTick],
+      ["The office market and tenants", 64, officeTick],
+      ["The budget", 65, (s: GameState) => budgetTick(s, dateOf(s).getDate() === 1)],
+      ["Organizations", 66, orgsTick],
+      ["The world's companies", 67, worldMonth],
+      ["Your own money", 68, personalTick],
+      ["Estate agencies", 69, agentsDay],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -206,6 +222,8 @@ const small = Object.fromEntries(
       if (n >= 33) scrambleMonth(s, seed, n);
       if (n >= 50) scrambleOwned(s, seed, n);
       if (n >= 58) scrambleMoney(s, seed, n);
+      if (n >= 63 && n < 66) scrambleCompany(s, seed, n);
+      if (n >= 66) scrambleWorld(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [

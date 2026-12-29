@@ -2228,15 +2228,19 @@ export function osmBuilding(city: string, id?: string): OsmBuilding | null {
   if (!c?.buildings.length) return null;
   return (id && c.buildings.find((b) => b.id === id)) || null;
 }
-/** Deterministic real building for a listing/home/office: seed = its id/name; prefers compatible building types. */
-export function pickOsmBuilding(city: string, seed: string, kind: "office" | "home" = "office"): OsmBuilding | null {
+/** A city's buildings for offices or homes: the compatible types, or all of them when there are too few. */
+export function osmPool(city: string, kind: "office" | "home" = "office"): OsmBuilding[] {
   const c = OSM_CITIES[city];
-  if (!c?.buildings.length) return null;
+  if (!c) return [];
   const homeish = new Set(["apartments", "residential", "house", "terrace"]);
   const officeish = new Set(["office", "commercial", "retail", "hotel", "public", "civic"]);
   const pref = c.buildings.filter((b) => (kind === "home" ? homeish.has(b.type ?? "") : officeish.has(b.type ?? "")));
-  const pool = pref.length >= 2 ? pref : c.buildings;
-  return pool[fnv(seed + ":" + kind) % pool.length];
+  return pref.length >= 2 ? pref : c.buildings;
+}
+/** Deterministic real building for a listing/home/office: seed = its id/name; prefers compatible building types. */
+export function pickOsmBuilding(city: string, seed: string, kind: "office" | "home" = "office"): OsmBuilding | null {
+  const pool = osmPool(city, kind);
+  return pool[fnv(seed + ":" + kind) % pool.length] ?? null;
 }
 /** Street and number, falling back to the tagged address parts. */
 export function buildingAddress(b: OsmBuilding): string {

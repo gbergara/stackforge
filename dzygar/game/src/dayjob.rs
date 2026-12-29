@@ -29,6 +29,21 @@ pub fn book_other(a: &mut GameStatePacct, day: f64, amount: f64, note: String, d
         x.dd = dd.map(Num);
     }
 }
+/// The same with the kind of movement, so the account can group them.
+pub fn note_kind(s: &mut GameState, amount: f64, note: String, k: &str) {
+    note_private(s, amount, note);
+    if let Some(x) = s.ptx.last_mut() {
+        x.k = Some(k.into());
+    }
+}
+/// Moves money in another private account.
+pub fn book_kind(a: &mut GameStatePacct, day: f64, amount: f64, note: String, k: &str) {
+    *a.bal += amount;
+    book_other(a, day, amount, note, None);
+    if let Some(x) = a.tx.last_mut() {
+        x.k = Some(k.into());
+    }
+}
 fn book(tx: &mut Vec<GameStatePacctTx>, day: Num, amount: f64, note: String, most: usize) {
     tx.push(GameStatePacctTx {
         day,

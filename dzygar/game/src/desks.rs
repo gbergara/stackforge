@@ -22,13 +22,14 @@ pub fn room(s: &GameState, o: &Office) -> f64 {
         .floor()
         .max(0.0)
 }
-pub fn used(s: &GameState, o: &Office) -> f64 {
+/// Who belongs to an office; people without one are at the headquarters.
+pub fn occupants<'a>(s: &'a GameState, o: &'a Office) -> impl Iterator<Item = &'a Person> {
     let main = s.headquarters().map(|h| &h.id);
-    let here = s
-        .people
-        .iter()
-        .filter(|p| p.office.as_ref().or(main) == Some(&o.id));
-    here.fold(0.0, |a, p| a + need(p.mode.as_deref()))
+    let here = move |p: &&Person| p.office.as_ref().or(main) == Some(&o.id);
+    s.people.iter().filter(here)
+}
+pub fn used(s: &GameState, o: &Office) -> f64 {
+    occupants(s, o).fold(0.0, |a, p| a + need(p.mode.as_deref()))
 }
 pub fn used_all(s: &GameState) -> f64 {
     s.people

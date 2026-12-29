@@ -118,7 +118,7 @@ fn yearly_sales(s: &GameState, p: &Product) -> f64 {
 }
 
 /// What the self-employed pay a month, with the cheaper start of new ones.
-fn self_employed(s: &GameState) -> f64 {
+pub fn self_employed(s: &GameState) -> f64 {
     if s.company.is_none() {
         return 0.0;
     }
@@ -148,7 +148,7 @@ fn self_employed(s: &GameState) -> f64 {
     contribution(cc, y, pay)
 }
 /// Fees of the companies that employ people for you, or run contractors' contracts.
-fn providers(s: &GameState) -> f64 {
+pub fn providers(s: &GameState) -> f64 {
     let mut total = 0.0;
     for by in &tables().providers {
         let kind = |k: &str| {
@@ -168,6 +168,37 @@ fn providers(s: &GameState) -> f64 {
     }
     total
 }
+/// What your companies abroad cost to keep, outsourcing companies included.
+pub fn entities(s: &GameState) -> f64 {
+    let subs = s.entities.iter().flatten().filter(|e| e.kind == "sub");
+    let subs = subs.fold(0.0, |a, e| a + entity_monthly(&e.cc));
+    let owned = s.subs.iter().flatten().filter(|x| is_outsourcing(x));
+    let owned = owned.filter_map(|x| x.cc.as_ref());
+    let owned = owned.filter(|cc| !cc.is_empty());
+    subs + owned.fold(0.0, |a, cc| a + entity_monthly(cc))
+}
+pub fn rent(s: &GameState) -> f64 {
+    s.offices.iter().fold(0.0, |a, o| a + office_monthly(o))
+}
+pub fn sublets(s: &GameState) -> f64 {
+    let all = s.offices.iter().filter_map(|o| o.sublet.as_ref());
+    all.fold(0.0, |a, x| a + *x.rent)
+}
+pub fn hosting_now(s: &GameState) -> f64 {
+    let y = month_year(s);
+    s.products.iter().fold(0.0, |a, p| a + hosting(p, y))
+}
+pub fn perks_monthly(s: &GameState) -> f64 {
+    let all = s.perks.iter().filter_map(|id| tables().perks.get(id));
+    all.fold(0.0, |a, p| a + p.monthly)
+}
+/// The year with its month as a fraction: what prices of the month go by.
+pub fn month_year(s: &GameState) -> f64 {
+    s.date().map_or(0.0, |d| {
+        let (y, m, _) = d.parts();
+        y as f64 + (m - 1) as f64 / 12.0
+    })
+}
 fn statement(s: &mut GameState, k: String, v: f64) {
     if v != 0.0 {
         **s.stmt_acc.get_or_insert_default().entry(k).or_default() += v;
@@ -175,11 +206,7 @@ fn statement(s: &mut GameState, k: String, v: f64) {
 }
 
 pub fn accrue(s: &mut GameState) {
-    let Some(date) = s.date() else {
-        return;
-    };
-    let (year, month, _) = date.parts();
-    let y = year as f64 + (month - 1) as f64 / 12.0;
+    let y = month_year(s);
     let business = s.company.is_some();
     for i in 0..s.products.len() {
         let p = &s.products[i];
@@ -223,24 +250,16 @@ pub fn accrue(s: &mut GameState) {
     pay(s);
     let fees = providers(s);
     cost(s, "People|EOR and contractor fees", fees);
-    let subs = s.entities.iter().flatten().filter(|e| e.kind == "sub");
-    let entities = subs.fold(0.0, |a, e| a + entity_monthly(&e.cc));
-    let owned = s.subs.iter().flatten().filter(|x| is_outsourcing(x));
-    let owned = owned
-        .filter_map(|x| x.cc.as_ref())
-        .filter(|cc| !cc.is_empty());
-    let owned = owned.fold(0.0, |a, cc| a + entity_monthly(cc));
-    cost(s, "Admin|Local entities", entities + owned);
-    let rent = s.offices.iter().fold(0.0, |a, o| a + office_monthly(o));
-    cost(s, "Office|Rent", rent);
-    let lets = s.offices.iter().filter_map(|o| o.sublet.as_ref());
-    let lets = lets.fold(0.0, |a, x| a + *x.rent);
-    earned(s, "Office|Sublet income", lets);
-    let bills = s.products.iter().fold(0.0, |a, p| a + hosting(p, y));
-    cost(s, "Infrastructure|Hosting", bills);
-    let perks = s.perks.iter().filter_map(|id| tables().perks.get(id));
-    let perks = perks.fold(0.0, |a, p| a + p.monthly);
-    cost(s, "Office|Perks running costs", perks);
+    let all = entities(s);
+    cost(s, "Admin|Local entities", all);
+    let all = rent(s);
+    cost(s, "Office|Rent", all);
+    let all = sublets(s);
+    earned(s, "Office|Sublet income", all);
+    let all = hosting_now(s);
+    cost(s, "Infrastructure|Hosting", all);
+    let all = perks_monthly(s);
+    cost(s, "Office|Perks running costs", all);
     let own = self_employed(s);
     cost(s, "Taxes|Social security (RETA)", own);
     let day = *s.day;

@@ -69,11 +69,11 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
                 key={o.id + ":" + (o.label ?? "")}
                 type="text"
                 aria-label={tr("Name of {{name}}", { name: o.name })}
-                defaultValue={officeName(o)}
-                placeholder={o.name}
+                defaultValue={tx(officeName(o))}
+                placeholder={tx(o.name)}
                 maxLength={40}
                 onBlur={(e) => {
-                  if (e.target.value.trim() !== officeName(o)) dispatch({ t: "nameOffice", id: o.id, name: e.target.value });
+                  if (e.target.value.trim() !== tx(officeName(o))) dispatch({ t: "nameOffice", id: o.id, name: e.target.value });
                 }}
                 style={{
                   font: "inherit",
@@ -1019,7 +1019,7 @@ function OfficeList({ s }: { s: GameState }) {
                   onKeyDown={(e) => e.key === "Enter" && setOpen(x.id)}
                 >
                   <td>
-                    <b>{officeName(x)}</b>
+                    <b>{tx(officeName(x))}</b>
                     <div className="dim tiny">
                       {x.label ? <>{tx(x.name)} · </> : null}
                       <Flag cc={cityById(x.city).cc} /> {tx(cityById(x.city).l)}
@@ -1078,7 +1078,7 @@ function OfficeList({ s }: { s: GameState }) {
         </p>
       </div>
       {o && (
-        <CardModal title={officeName(o)} close={() => setOpen("")}>
+        <CardModal title={tx(officeName(o))} close={() => setOpen("")}>
           <Mine s={s} o={o} />
         </CardModal>
       )}

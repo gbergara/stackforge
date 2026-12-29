@@ -75,7 +75,7 @@ fn choice(cc: &str, y: f64) -> Vec<Bank> {
     out.extend(rest.map(|b| local(b, cc)));
     out
 }
-fn yours(s: &GameState) -> Bank {
+pub fn yours(s: &GameState) -> Bank {
     let (cc, y) = (s.home_country(), s.year());
     named(s.pbank.as_deref().unwrap_or_else(|| usual(cc, y)), y, cc)
 }

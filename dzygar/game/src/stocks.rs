@@ -86,6 +86,16 @@ fn open(s: &GameState, date: Date) -> MarketState {
     }
     m
 }
+/// An index's level today, opening the markets if nobody has looked yet.
+pub fn ensure(s: &mut GameState, id: &str) -> f64 {
+    if s.mkt.is_none()
+        && let Some(date) = s.date()
+    {
+        s.mkt = Some(open(s, date));
+    }
+    let m = s.mkt.get_or_insert_default();
+    **line(&mut m.lvl, &mut m.hist, id).0
+}
 fn keep(hist: &mut Vec<[Num; 2]>, day: Num, v: f64) {
     hist.push([day, Num(v)]);
     if hist.len() > KEPT {

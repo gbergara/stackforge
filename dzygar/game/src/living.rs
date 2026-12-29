@@ -265,17 +265,25 @@ impl GameState {
         tables().homes.get(&self.home.id)
     }
     fn base_living(&self) -> f64 {
-        let price = tables().cities.get(self.home_city()).map_or(1.0, |c| c.pay);
-        let (cpi, home) = (self.cpi(), self.home_kind());
-        let parents = home.is_some_and(|h| h.parents);
-        let daily = round((if parents { 150.0 } else { 330.0 } * cpi * price) / 10.0) * 10.0;
-        let bills = home.filter(|h| !h.parents).map_or(0.0, |h| {
+        self.daily_living() + self.utilities()
+    }
+    fn city_prices(&self) -> f64 {
+        tables().cities.get(self.home_city()).map_or(1.0, |c| c.pay)
+    }
+    pub fn daily_living(&self) -> f64 {
+        let (cpi, price) = (self.cpi(), self.city_prices());
+        let parents = self.home_kind().is_some_and(|h| h.parents);
+        round((if parents { 150.0 } else { 330.0 } * cpi * price) / 10.0) * 10.0
+    }
+    pub fn utilities(&self) -> f64 {
+        let (cpi, price) = (self.cpi(), self.city_prices());
+        let home = self.home_kind();
+        home.filter(|h| !h.parents).map_or(0.0, |h| {
             let m2 = self.home.m2.map_or(h.m2, |v| v.0);
             round(((40.0 + 0.4 * m2) * h.share * cpi * price) / 5.0) * 5.0
-        });
-        daily + bills
+        })
     }
-    fn rent_of(&self, id: &str) -> f64 {
+    pub fn rent_of(&self, id: &str) -> f64 {
         tables()
             .homes
             .get(id)
@@ -285,7 +293,7 @@ impl GameState {
                 round((h.m2 * m2 * h.share) / 5.0) * 5.0
             })
     }
-    fn housing(&self) -> f64 {
+    pub fn housing(&self) -> f64 {
         let h = &self.home;
         if !h.own {
             return round((self.rent_of(&h.id) * h.fr.map_or(1.0, |v| v.0)) / 5.0) * 5.0;
@@ -297,7 +305,7 @@ impl GameState {
         };
         h.loan.as_ref().map_or(0.0, |l| *l.pay) + round((*h.value * 0.004) / 12.0) - lodgers
     }
-    fn car_cost(&self) -> f64 {
+    pub fn car_cost(&self) -> f64 {
         let years = self.year_part() - 1998.0;
         match self.car.as_ref().and_then(|c| tables().cars.get(&c.id)) {
             Some(c) => round(if c.ev { 70.0 } else { 140.0 } * pow(1.02, years) + c.price * 0.002),
@@ -314,17 +322,20 @@ impl GameState {
         let partner = self.family.as_ref().and_then(|f| f.partner.as_ref());
         partner.is_some_and(|p| p.home.is_some()) && self.home.id != "parents"
     }
-    fn kids_cost(&self) -> f64 {
+    pub fn kids_cost(&self) -> f64 {
         let n = self.family.as_ref().map_or(0, |f| f.kids.len());
         if n == 0 {
             return 0.0;
         }
         (n as f64 * child_cost(self.year())) / if self.together() { 2.0 } else { 1.0 }
     }
+    pub fn partner_share(&self, housing: f64) -> f64 {
+        if self.together() { housing / 2.0 } else { 0.0 }
+    }
     /// What the founder spends a month.
     pub fn living_cost(&self) -> f64 {
         let housing = self.housing();
-        let theirs = if self.together() { housing / 2.0 } else { 0.0 };
+        let theirs = self.partner_share(housing);
         self.base_living() + housing + self.car_cost() + self.kids_cost() - theirs
     }
     /// What the founder earns a month, after tax for a day job.

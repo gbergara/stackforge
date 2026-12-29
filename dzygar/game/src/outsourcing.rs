@@ -43,12 +43,14 @@ pub fn employer_security(s: &GameState, p: &Person) -> f64 {
     if !is_founder(p) && matches!(engaged(s, p), "contractor" | "freelance") {
         return 0.0;
     }
-    let cc = employment_country(s, p);
-    let y = s.year();
-    let rate = security_rate(cc, y);
+    security_for(s, employment_country(s, p), *p.salary)
+}
+/// The same for an employee in a country, on some pay.
+pub fn security_for(s: &GameState, cc: &str, salary: f64) -> f64 {
+    let rate = security_rate(cc, s.year());
     match cc {
         "RU" if s.it_acc.is_some() => RUSSIAN_IT,
-        "UA" if s.diia.is_some() => rate.min((0.22 * ukrainian_minimum(s)) / p.salary.max(1.0)),
+        "UA" if s.diia.is_some() => rate.min((0.22 * ukrainian_minimum(s)) / salary.max(1.0)),
         _ => rate,
     }
 }

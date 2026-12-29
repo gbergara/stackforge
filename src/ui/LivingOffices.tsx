@@ -134,7 +134,7 @@ export function LivingOffices({ s }: { s: GameState }) {
     : "";
   const city = cityById(office ? office.city : homeCityOf(s));
   const kind = office ? kindOf(s, office) : tr("Home office");
-  const sceneName = office ? officeName(office) : tr("Home office");
+  const sceneName = office ? tx(officeName(office)) : tr("Home office");
   const ownedPerks = PERKS.filter((k) => s.perks.includes(k.id));
   const period = !local.workday ? tr("Weekend") : local.working ? tr("Working hours") : tr("After hours");
   const sceneLabel = tr("Living office scene for {{name}}: {{present}} at desks, local time {{time}}", {
@@ -170,7 +170,7 @@ export function LivingOffices({ s }: { s: GameState }) {
                   >
                     <Flag cc={c.cc} />
                     <span className="living-officetext">
-                      <b>{officeName(o)}</b>
+                      <b>{tx(officeName(o))}</b>
                       <small>
                         {tx(c.l)} · {kindOf(s, o)}
                         {o.sublet

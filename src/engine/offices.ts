@@ -1,5 +1,5 @@
-import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
-import { locale, tr } from "../i18n/core";
+import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
+import { kept, locale, tr } from "../i18n/core";
 import { hasEntity } from "./ledger";
 import { CNAME } from "./data/people";
 import { deptCap, suggestAsk } from "./hr";
@@ -167,9 +167,9 @@ export function countryName(cc: string): string {
   }
 }
 /** Office, city and country: "Office · City, Country". */
-export function officePlace(o: Office): string {
+export function officePlace(o: Office): FeedMessage {
   const c = cityById(o.city);
-  return `${officeName(o)} · ${tr(c.l)}, ${countryName(c.cc)}`;
+  return feedMsg("{{office}} · {{city}}, {{country}}", { office: officeName(o), city: feedMsg(c.l), country: CNAME[c.cc] ?? c.cc });
 }
 /** [#75] Name an office; an empty name goes back to the listing's. */
 export function nameOffice(s: GameState, id: string, label: string): string {
@@ -268,6 +268,8 @@ export function makeListing(s: GameState, city?: string, kind?: "cowork" | "offi
   } // [M122] motivated sellers
   return l;
 }
+/** Kept in English in the name of a listing, and shown with tx(). */
+const OFFICE_KINDS = [kept("office floor"), kept("loft"), kept("studio office"), kept("former warehouse"), kept("corner office")];
 function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): OfficeListing {
   const r = rng(s);
   const home = hq(s)?.city ?? s.home?.city ?? HOME_CITY;
@@ -308,7 +310,7 @@ function makeListing0(s: GameState, city?: string, kind?: "cowork" | "office"): 
     city: c,
     kind: k,
     area,
-    name: `${m2} m² ${r.pick([tr("office floor"), "loft", tr("studio office"), tr("former warehouse"), tr("corner office")])}, ${area}`,
+    name: `${m2} m² ${r.pick(OFFICE_KINDS)}, ${area}`,
     m2,
     desks,
     cond,
@@ -340,7 +342,7 @@ export function officeTick(s: GameState) {
       feed(
         s,
         "good",
-        feedMsg("{{who}} found a property deal in {{l}}", { who: d.who, l: cityById(l.city).l }),
+        feedMsg("{{who}} found a property deal in {{l}}", { who: d.who, l: feedMsg(cityById(l.city).l) }),
         feedMsg(
           "{{name}}: {{v1}}, about {{v2}}% under market by {{who}}'s estimate (an estate or forced sale). Let out, it would yield ≈{{v4}}% a year gross. Company → Offices → Listings.",
           { name: l.name, v1: fmt$(l.price), v2: Math.round(d.est * 100), who: d.who, v4: (l.deal.yield * 100).toFixed(1) },
@@ -354,7 +356,7 @@ export function officeTick(s: GameState) {
         s,
         "good",
         feedMsg("{{name}}: renovation finished", { name: o.name }),
-        feedMsg("Condition {{v0}}/100 ({{l}}). The team has its office back.", { v0: Math.round(o.cond), l: condOf(o.cond).l }),
+        feedMsg("Condition {{v0}}/100 ({{l}}). The team has its office back.", { v0: Math.round(o.cond), l: feedMsg(condOf(o.cond).l) }),
       );
     }
     if (s.day % 30 === 0) o.cond = Math.max(10, o.cond - 0.25); // wear: ≈3 points a year

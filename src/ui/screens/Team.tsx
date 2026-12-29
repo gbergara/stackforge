@@ -1012,7 +1012,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
   const desks = s.offices.filter((o) => !o.sublet?.whole),
     at = (id?: string) => {
       const o = s.offices.find((x) => x.id === (id ?? s.hq));
-      return o ? `${officeName(o)}, ${tx(cityById(o.city).l)}` : "home";
+      return o ? `${tx(officeName(o))}, ${tx(cityById(o.city).l)}` : "home";
     };
   const bym = j.brief?.by ? s.people.find((p) => p.id === j.brief!.by) : undefined;
   if (!hr.cap && !bym)
@@ -1059,7 +1059,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
             <select aria-label={tr("Office")} value={office} onChange={(e) => setOffice(e.target.value)} style={{ width: "auto" }}>
               {desks.map((o) => (
                 <option key={o.id} value={o.id}>
-                  {officeName(o)} · {tx(cityById(o.city).l)}
+                  {tx(officeName(o))} · {tx(cityById(o.city).l)}
                   {o.id === s.hq ? tr(" (HQ)") : ""}
                 </option>
               ))}
@@ -1609,7 +1609,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                     ok = f.remote === "remote" || r >= deskNeed(f.remote) - 1e-9;
                   return (
                     <option key={o.id} value={o.id} disabled={!ok}>
-                      {officeName(o)} · {tx(cityById(o.city).l)}, {countryLabel(cityById(o.city).cc)}
+                      {tx(officeName(o))} · {tx(cityById(o.city).l)}, {countryLabel(cityById(o.city).cc)}
                       {o.id === s.hq ? tr(" (HQ)") : ""} ·{" "}
                       {r > 0 ? tr("{{v0}} desk{{v1}} free", { v0: Math.floor(r * 2) / 2, v1: r === 1 ? "" : "s" }) : tr("full")}
                     </option>
@@ -1835,7 +1835,7 @@ function SubletDesks({ s }: { s: GameState }) {
           return (
             <div key={o.id} className="row between small" style={{ gap: 10 }}>
               <span>
-                <b>{officeName(o)}</b>
+                <b>{tx(officeName(o))}</b>
                 {tr(": {{who}} rents {{v1}} for {{v2}}/mo{{v3}}. Ending it frees {{desks}} desks{{v5}}; you lose {{v6}}/mo of income.", {
                   who: u.who,
                   v1: u.whole ? tr("the whole office") : `${u.desks} desks`,
@@ -1900,7 +1900,7 @@ export function RelocHolds({ s }: { s: GameState }) {
           <div key={h.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
             <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
               <span>
-                <b>{p.name}</b> · {officeName(o)} ({tx(cityById(o.city).l)}) {h.permit && <Pill k="info">{tr("permit granted")}</Pill>}
+                <b>{p.name}</b> · {tx(officeName(o))} ({tx(cityById(o.city).l)}) {h.permit && <Pill k="info">{tr("permit granted")}</Pill>}
               </span>
               <span className="mute">{tr("{{days}} days left", { days: Math.max(0, h.until - s.day) })}</span>
             </div>

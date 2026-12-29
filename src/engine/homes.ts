@@ -98,7 +98,7 @@ const AREAS: Record<string, [string, number][]> = {
     ["Saltivka", 0.7],
   ],
 };
-const HOUSE_AREAS: Record<string, [string, number][]> = {
+export const HOUSE_AREAS: Record<string, [string, number][]> = {
   bcn: [
     ["Sant Cugat", 1.15],
     ["Castelldefels", 1.0],
@@ -110,7 +110,7 @@ const HOUSE_AREAS: Record<string, [string, number][]> = {
     ["Getafe", 0.75],
   ],
 };
-const areasOf = (city: string, house: boolean) =>
+export const areasOf = (city: string, house: boolean) =>
   (house && HOUSE_AREAS[city]) ||
   AREAS[city] ||
   DISTRICTS[city] || // [#91]

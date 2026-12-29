@@ -5,7 +5,7 @@ import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
 // a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
 import type { GameState } from "./types";
-import { dateOf, feed, fmt$, rng, uid, year } from "./core";
+import { dateOf, dateStr, feed, fmt$, rng, uid, year } from "./core";
 import { HOMES } from "./data/life";
 import { roomsOf } from "./homes";
 import { homeValue } from "./valuation";
@@ -279,7 +279,7 @@ export function propertyTick(s: GameState) {
           "",
           feedMsg("Your tenant in {{area}} is moving out", { area: p.area }),
           feedMsg("You didn't renew the lease: they leave on {{v0}}.", {
-            v0: dateOf(s, t.out).toLocaleDateString(dateLoc(), { day: "numeric", month: "short", year: "numeric" }),
+            v0: dateStr(s, t.out),
           }),
         );
       }

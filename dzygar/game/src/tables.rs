@@ -102,6 +102,9 @@ pub struct City {
     pub price: f64,
     /// which of the price paths
     pub cycle: usize,
+    /// a square metre rented for a month, and a coworking desk, in 2019
+    pub rent: f64,
+    pub desk: f64,
 }
 /// Tax returns in a country: who takes them, what they're called, and when they're due (month, day).
 #[derive(Deserialize)]
@@ -122,7 +125,18 @@ pub struct Filing {
 #[derive(Deserialize)]
 pub struct Exchange {
     pub id: String,
+    pub index: String,
+    pub from: f64,
     pub close: Path,
+}
+#[derive(Deserialize)]
+pub struct Space {
+    pub city: String,
+    pub name: String,
+    pub from: f64,
+    pub desks: f64,
+    pub cond: f64,
+    pub url: String,
 }
 #[derive(Deserialize)]
 pub struct Gear {
@@ -152,6 +166,20 @@ pub struct Home {
     pub parents: bool,
     /// what it adds to the founder's morale
     pub mor: f64,
+    /// can be bought
+    pub buy: bool,
+}
+#[derive(Deserialize)]
+pub struct Agency {
+    pub id: String,
+    pub name: String,
+    /// places it looks at
+    pub pool: usize,
+    pub skill: f64,
+    /// what it takes off the price
+    pub neg: f64,
+    /// share of places that aren't on the market
+    pub off: f64,
 }
 #[derive(Deserialize)]
 pub struct Car {
@@ -325,6 +353,8 @@ pub struct Giant {
     pub cc: String,
     pub founded: f64,
     pub arc: Path,
+    /// markets it enters, and when
+    pub enters: Vec<(String, f64)>,
 }
 /// Severance in countries with a simple rule: months of notice, weeks of pay per year worked, and the most months
 /// (0: no limit).
@@ -507,6 +537,21 @@ struct Lists {
     countries: Vec<Country>,
     cities: Vec<City>,
     cycles: Vec<Path>,
+    areas: HashMap<String, Vec<String>>,
+    #[serde(rename = "genericAreas")]
+    generic_areas: HashMap<String, Vec<String>>,
+    #[serde(rename = "osmOffices")]
+    osm_offices: HashMap<String, Vec<String>>,
+    #[serde(rename = "osmHomes")]
+    osm_homes: HashMap<String, Vec<String>>,
+    #[serde(rename = "homeAreas")]
+    home_areas: HashMap<String, Vec<(String, f64)>>,
+    #[serde(rename = "houseAreas")]
+    house_areas: HashMap<String, Vec<(String, f64)>>,
+    agencies: Vec<Agency>,
+    #[serde(rename = "agencyNames")]
+    agency_names: HashMap<String, HashMap<String, String>>,
+    spaces: Vec<Space>,
     strict: HashMap<String, Path>,
     filings: Vec<Filing>,
     online: HashMap<String, String>,
@@ -549,6 +594,7 @@ struct Lists {
     devices: Vec<[f64; 6]>,
     boxes: Boxes,
     multiples: Path,
+    sector: Path,
     gdp: Path,
     mood: Path,
     minimum: Path,
@@ -594,6 +640,22 @@ pub struct Tables {
     pub cities: Table<City>,
     /// office prices by year against 2019
     pub cycles: Vec<Path>,
+    /// neighbourhoods by city, and by country for the cities without their own
+    pub areas: HashMap<String, Vec<String>>,
+    pub generic_areas: HashMap<String, Vec<String>>,
+    /// real buildings for offices, by city (OpenStreetMap)
+    pub osm_offices: HashMap<String, Vec<String>>,
+    pub osm_homes: HashMap<String, Vec<String>>,
+    /// neighbourhoods for homes and what each does to prices, by city; and those with houses
+    pub home_areas: HashMap<String, Vec<(String, f64)>>,
+    pub house_areas: HashMap<String, Vec<(String, f64)>>,
+    /// estate agencies, and their names by country where not the usual ones
+    pub agencies: Vec<Agency>,
+    pub agency_names: HashMap<String, HashMap<String, String>>,
+    /// real coworking spaces
+    pub spaces: Vec<Space>,
+    /// by country: the chance of one of its cities, by its developers
+    weights: HashMap<String, f64>,
     /// how hard each country looks for employees disguised as contractors
     pub strict: HashMap<String, Path>,
     /// the row for `*` is for the rest
@@ -648,6 +710,8 @@ pub struct Tables {
     pub boxes: Boxes,
     /// what a software company is worth against its yearly revenue, by year
     pub multiples: Path,
+    /// what the stock market pays for a software company's yearly sales
+    pub sector: Path,
     /// growth of the economy by year (%)
     pub gdp: Path,
     /// how the technology sector does on top of it
@@ -664,6 +728,9 @@ pub const HOME_CITY: &str = "bcn";
 const NO_KIT: &str = "nokit";
 
 impl Tables {
+    pub fn city_weight(&self, cc: &str) -> f64 {
+        self.weights.get(cc).copied().unwrap_or(0.0)
+    }
     pub fn gear(&self, id: &str) -> &Gear {
         let known = self.gear.get(id).or_else(|| self.gear.get(NO_KIT));
         known.unwrap_or(&self.gear.rows[0])
@@ -702,6 +769,14 @@ pub fn tables() -> &'static Tables {
     TABLES.get_or_init(|| {
         let l: Lists = serde_json::from_str(include_str!("tables.json"))
             .expect("tables.json is generated with these fields");
+        let mut weights: HashMap<String, f64> = HashMap::new();
+        for c in &l.cities {
+            *weights.entry(c.cc.clone()).or_default() += 1.0;
+        }
+        for (cc, n) in &mut weights {
+            let pool = l.pool.iter().find(|p| p.0 == *cc);
+            *n = pool.map_or(0.3, |p| p.1) / *n;
+        }
         Tables {
             tech_years: l.tech_years,
             channels: Table::new(l.channels, |c| &c.id),
@@ -717,6 +792,16 @@ pub fn tables() -> &'static Tables {
             countries: Table::new(l.countries, |c| &c.cc),
             cities: Table::new(l.cities, |c| &c.id),
             cycles: l.cycles,
+            areas: l.areas,
+            generic_areas: l.generic_areas,
+            osm_offices: l.osm_offices,
+            osm_homes: l.osm_homes,
+            home_areas: l.home_areas,
+            house_areas: l.house_areas,
+            agencies: l.agencies,
+            agency_names: l.agency_names,
+            spaces: l.spaces,
+            weights,
             strict: l.strict,
             filings: Table::new(l.filings, |f| &f.cc),
             online: l.online,
@@ -755,6 +840,7 @@ pub fn tables() -> &'static Tables {
             devices: l.devices,
             boxes: l.boxes,
             multiples: l.multiples,
+            sector: l.sector,
             gdp: l.gdp,
             mood: l.mood,
             minimum: l.minimum,

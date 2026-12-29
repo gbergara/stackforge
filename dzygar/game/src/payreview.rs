@@ -76,7 +76,7 @@ fn reviewed(p: &Person) -> bool {
     !is_founder(p) && !leaving(p) && p.intern_until.is_none()
 }
 /// The budget to keep up with the market, plus 1.5% for merit.
-fn suggested_budget(s: &GameState) -> f64 {
+pub fn suggested_budget(s: &GameState) -> f64 {
     let staff = || s.people.iter().filter(|p| reviewed(p));
     let pay = staff().fold(0.0, |a, p| a + *p.salary);
     if pay == 0.0 {

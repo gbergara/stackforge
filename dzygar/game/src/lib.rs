@@ -1,11 +1,12 @@
 //! Stackforge's rules in Rust. The TypeScript engine in `src/engine` stays the reference until every
 //! rule here gives the same results; `scripts/dzygarParity.ts` compares them on real games.
+pub mod accounts;
 pub mod activity;
+pub mod agents;
 pub mod applicants;
 pub mod assign;
-pub mod accounts;
 pub mod banks;
-pub mod jobhunt;
+pub mod budget;
 pub mod careers;
 pub mod clients;
 pub mod closing;
@@ -14,12 +15,20 @@ pub mod contracts;
 pub mod crew;
 pub mod deals;
 pub mod employment;
+mod homes;
+pub mod jobhunt;
+pub mod layoffs;
+mod offices;
+mod orgs;
+mod personal;
 pub mod prop_history;
 pub mod property;
 pub mod pulse;
 pub mod registration;
+pub mod runway;
 pub mod stocks;
 pub mod tax_returns;
+mod world;
 #[rustfmt::skip]
 pub mod data;
 pub mod dayjob;

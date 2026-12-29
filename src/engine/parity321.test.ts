@@ -141,7 +141,7 @@ describe("[#321] reference replay parity", () => {
     s.mig = { ...reloaded.mig }; // which one-off repairs a save has been through: not part of the game
     expect(digest).toBe(roundedDigest(s)); // [#353] the same game, whether or not it was saved and loaded
     expect(reloaded.day).toBe(s.day);
-    expect(digest).toBe("1f1f2463eb1a5f484b0f534a8f7d314c198c1723c7889a8efafa8f8fcb0b09c1");
+    expect(digest).toBe("5ce134819f96bb5ac3fc13c8568c470acafa8d0fb8ca34afb6fc2f27202ec3c5");
     expect(products.length).toBe(4);
   });
 
@@ -154,7 +154,7 @@ describe("[#321] reference replay parity", () => {
     tick(s);
     const reloaded = deserialize(serialize(s));
     for (let d = 0; d < 58; d++) tick(reloaded);
-    expect(roundedDigest(reloaded)).toBe("1f1f2463eb1a5f484b0f534a8f7d314c198c1723c7889a8efafa8f8fcb0b09c1");
+    expect(roundedDigest(reloaded)).toBe("5ce134819f96bb5ac3fc13c8568c470acafa8d0fb8ca34afb6fc2f27202ec3c5");
     expect(reloaded.day).toBe(s.day + 58);
     expect(products.length).toBe(4);
   });

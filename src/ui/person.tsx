@@ -661,7 +661,7 @@ function MyWork({ s, p }: { s: GameState; p: Person }) {
           >
             {near.map((o) => (
               <option key={o.id} value={o.id}>
-                {officeName(o)}
+                {tx(officeName(o))}
               </option>
             ))}
           </select>
