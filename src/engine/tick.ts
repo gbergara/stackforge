@@ -49,6 +49,7 @@ import { peopleOpsTick } from "./hr";
 import { pulseTick } from "./pulse";
 import { contractsTick, employmentTick, offerMarket, autoClientsTick, receivablesTick } from "./contracts";
 import { autoOutsourcingTick } from "./outsourcing";
+import { staffingTick } from "./staffing";
 import { jobsTick, inboundTick, internTick } from "./hiring";
 import { leadershipTick } from "./leadership";
 import { vacationTick } from "./vacation";
@@ -107,6 +108,7 @@ function tickDay(s: GameState) {
   offerMarket(s);
   autoClientsTick(s);
   autoOutsourcingTick(s);
+  staffingTick(s); // [#266] staffing agreements
   boomerangMonth(s);
   receivablesTick(s);
   fundingTick(s);

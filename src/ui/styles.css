@@ -4607,35 +4607,258 @@ details.stmtmonth > summary > b {
   flex-wrap: wrap;
   margin-left: auto;
 }
-/* [#335] Dedicated outsourcing subsidiary workspace (subgame). */
+/* [#335] [#350] An outsourcing company's own screens. --arm is its brand colour. */
 .subworkspace {
   max-width: 1180px;
 }
-.subworkspace .subhero {
-  align-items: flex-start;
-}
 .subworkspace .subback {
-  margin-left: -8px;
+  margin: 0 0 6px -8px;
   color: var(--mute);
 }
-.subworkspace .subkpis {
-  margin-bottom: 12px;
+.subworkspace h2 {
+  margin: 0;
 }
-.subteamgrid {
+.armlogo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 22%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.armhero {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  border-top: 4px solid var(--arm, var(--acc));
+  margin-bottom: 10px;
+}
+.armid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+.armid h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.armctl {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  text-align: right;
+}
+.armhq {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  gap: 12px;
+  margin-top: 12px;
+  align-items: start;
+}
+.armscene {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  min-height: 300px;
+}
+.armscene .office {
+  height: min(54vh, 470px);
+  min-height: 300px;
+}
+.armaway {
+  display: grid;
+  place-items: center;
+  min-height: 300px;
+  margin: 0;
+}
+.subworkspace .ktiles.armkpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.utilbar {
+  position: relative;
+}
+.utilmark {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.armtodo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 6px 10px;
+  border-left: 3px solid var(--info);
+}
+.armtodo.todo-warn {
+  border-left-color: var(--warn);
+  color: inherit;
+}
+.armtodo.todo-bad {
+  border-left-color: var(--bad);
+  color: inherit;
+}
+.armtodo .btn {
+  flex: none;
+}
+.armcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
   gap: 10px;
   align-items: start;
 }
-.subteam {
-  border-left: 3px solid var(--acc);
+.armcard {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
 }
-.subteam .subperson {
-  padding: 4px 0;
+.armcard .r {
+  text-align: right;
+  flex: none;
+}
+.armpick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.armpick button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 9px 3px 4px;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.armpick button[aria-pressed="true"] {
+  border-color: var(--acc);
+  box-shadow: inset 0 0 0 1px var(--acc);
+  font-weight: 600;
+}
+.armpick button:disabled {
+  cursor: not-allowed;
+  color: var(--mute);
+}
+.armpick small {
+  color: var(--warn);
+}
+.armseats {
+  display: grid;
+  gap: 4px;
+}
+.armseat {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+}
+.armseat > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.armseat.empty {
+  justify-content: space-between;
+  border: 1px dashed var(--line2);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.armmeters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.armmeters > span {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.armstates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 10px;
+  align-items: start;
+}
+.armperson {
+  gap: 8px;
+}
+.armperson > span:nth-child(2) {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.armperson b,
+.armperson small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.armswatch {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+.armswatch[aria-pressed="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.armline {
+  padding: 5px 0;
   border-top: 1px solid var(--line);
 }
-.subteam .subperson:first-child {
-  border-top: 0;
+.armline.total {
+  border-top: 2px solid var(--line2);
+}
+.armrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-left: 4px solid var(--arm, var(--acc));
+}
+.armfacts {
+  display: flex;
+  gap: 18px;
+  margin: 0;
+}
+.armfacts dt {
+  color: var(--mute);
+  font-size: 12px;
+}
+.armfacts dd {
+  margin: 0;
+  font-weight: 700;
+}
+.armfound {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 14px;
+  align-items: end;
+}
+.armfound .armlogo {
+  align-self: center;
+}
+.armform {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.armnote {
+  grid-column: 1 / -1;
 }
 .subcontract {
   display: grid;
@@ -4643,24 +4866,81 @@ details.stmtmonth > summary > b {
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
-.subcontract:first-child {
-  border-top: 0;
-}
 .suboffer {
   padding: 8px 0;
   border-top: 1px solid var(--line);
-}
-.suboffer:first-of-type {
-  border-top: 0;
 }
 .subteamrow {
   padding: 5px 0;
   border-top: 1px solid var(--line);
 }
-.subteamrow:first-of-type {
-  border-top: 0;
+@media (max-width: 900px) {
+  .armhq,
+  .armform {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .armhero {
+    flex-wrap: wrap;
+  }
+  .armctl {
+    width: 100%;
+    justify-items: start;
+    text-align: left;
+  }
+  .armfound {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .armfound > .stack {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 700px) {
+  .armrow {
+    flex-wrap: wrap;
+  }
+}
+
+.subworkspace .armkpis small {
+  white-space: normal;
+}
+
+/* [#335] [#351] Company advisor: areas on top, then one card per problem with its fix next to it. */
+.advareas {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.advarea {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  text-align: left;
+  color: var(--ink);
+  font: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--good);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.advarea.warn {
+  border-top-color: var(--warn);
+}
+.advarea.bad {
+  border-top-color: var(--bad);
+}
+.advarea[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.advarea .row {
+  flex-wrap: wrap;
+  gap: 4px;
 }
 .advisor-finding {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 18px;
   border-left: 4px solid var(--line2);
 }
 .advisor-critical {
@@ -4675,42 +4955,42 @@ details.stmtmonth > summary > b {
 .advisor-good {
   border-left-color: var(--good);
 }
+.advisor-do {
+  border-left: 1px solid var(--line);
+  padding-left: 16px;
+  justify-items: start;
+  align-content: start;
+}
+.advisor-action + .advisor-action {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
 .advisor-evidence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 2px;
 }
-@media (max-width: 700px) {
-  .subworkspace .subhero {
-    flex-direction: column;
+.advisor-evidence dt {
+  color: var(--mute);
+  font-size: 12px;
+}
+.advisor-evidence dd {
+  margin: 0;
+  font-weight: 600;
+}
+@media (max-width: 1000px) {
+  .advareas {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   }
-  .subteamgrid {
+}
+@media (max-width: 760px) {
+  .advisor-finding {
     grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
   }
-}
-
-/* [#335] Advisor action plan cards. */
-.advisor-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  align-items: start;
-}
-.advisor-action {
-  border-left: 4px solid var(--line2);
-}
-.advisor-h-now {
-  border-left-color: var(--warn);
-}
-.advisor-h-next {
-  border-left-color: var(--info);
-}
-.advisor-h-later {
-  border-left-color: var(--line2);
-}
-@media (max-width: 820px) {
-  .advisor-actions {
-    grid-template-columns: minmax(0, 1fr);
+  .advisor-do {
+    border-left: 0;
+    padding-left: 0;
   }
 }

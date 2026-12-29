@@ -2332,32 +2332,57 @@ export const DOCS: Doc[] = [
       ["Control premium", "https://en.wikipedia.org/wiki/Control_premium"],
       ["Due diligence", "https://en.wikipedia.org/wiki/Due_diligence"],
     ],
-    live: (s) =>
-      `${(s.world?.deals ?? []).length} for sale · you own ${(s.subs ?? []).length}${s.subs?.length ? ` (${fmtRev(s.subs.reduce((a, x) => a + x.rev, 0))} a year)` : ""}`,
+    live: (s) => {
+      const bought = (s.subs ?? []).filter((x) => x.kind !== "outsourcing");
+      return `${(s.world?.deals ?? []).length} for sale · you own ${bought.length}${bought.length ? ` (${fmtRev(bought.reduce((a, x) => a + x.rev, 0))} a year)` : ""}`;
+    },
   },
   {
     id: "outsourcing",
     grp: "Company",
-    name: "Outsourcing subsidiaries",
-    drives: "Company → Subsidiaries and Client work → Outsourcing: spin-out cost, standalone P&L, trailing revenue and margin",
-    f: "spin-out set-up = entity set-up cost for the country (same model as any local subsidiary)\nonly client-delivery teams can be spun out (clients duty/focus or active contract/bizdev work); founder/C-levels, product work and Finance/PeopleOps/Legal teams stay in the parent company\na spun-out team leaves its parent organization, so its contracts are not reassigned by parent org auto-balancing\nthe team's people, tenure and contracts stay; contracts delivered by a subsidiary team are attributed to it\nrevenue = client deposits and invoices actually paid in the last 365 days\ncost/month = Σ salary × (1 + employer social security) + office share\noffice share = office monthly cost × subsidiary desks ÷ total occupied desks\nprofit/month = revenue ÷ 12 − cost/month; margin = profit ÷ revenue; growth = last 12 months ÷ previous 12 months − 1\nnew receipts record the client name and monthly cost snapshots feed the 12-month growth charts (receipts, profit, paying customers, headcount)\nauto client work (on for newly spun-out arms): each weekday an arm takes at most one offer that fits one of its teams, keeps teams to max(1, ceil(members ÷ 3)) active jobs, meets the team skill bar, bills at least 0.75 × the local reference day rate, and can finish within 1.5× the deadline\ncapacity view: team utilization = active contract share of the team's time; billable people = heads × utilization; bench = heads × (1 − utilization); bench cost = payroll × (1 − utilization); ending soon = active contracts with ≤ 30 days left",
+    name: "Outsourcing companies",
+    drives: "Client work → Outsourcing and each company's own screen: prices, requests, agreements, time billed, reputation and accounts",
+    f: "founding = entity set-up cost of the country; a country without your own entity waits for the registration; the entity's yearly upkeep is paid monthly\nonly client teams can become a company (no founder, C-level or product work)\n[#350] day price = (½·cost here + ½·cost at HQ) ÷ (1 − 25.5%) ÷ 21 × price level; cost = market salary for the level asked (interpolated) × (1 + employer social security); price level: low 0.9, market 1, premium 1.15\nrequests per working day ~ Poisson(demand × (0.01 + reputation/1500 + ADBUDG(sales) + 0.003 × happy clients) × level^−2)\nsales = output of its own people looking for clients + half of the director's time × (½·leadership + ½·business)\nwho can go: their skill in the role ≥ 90% of the level asked; the company itself never sends someone a running project needs\nclient satisfaction each month: S ← S + 0.35·(62 + performance − level asked − S); an empty seat scores 20; the client cancels it after 30 days\nrenewal at the end of the term: P = 1 ÷ (1 + e^(−0.08·(S − 52))); reputation moves 15% of the way to S when an agreement ends (never up below 50)\ninvoice on the 1st: days worked × day price, due in 30 days\ntime billed = billable days ÷ available days over the last three months\nprojects by itself: at most one a day per company, only if it fits the team, pays 0.75 × the local day rate, finishes with a quarter of the deadline to spare and doesn't make another job late\nprofit/month = received ÷ months (up to 12) − average monthly cost; cost = salaries + social security + office share by desks + entity upkeep\nvalue = sales × 1.48, scaled by growth (within ±20%) and margin",
     p: [
+      ["gross margin", "25.5% (Kforce, staffing business, 2024)"],
+      ["price elasticity", "−2"],
+      ["time billed, healthy", "75% (SPI Research; 66% average in 2025)"],
+      ["working days", "21 a month"],
+      ["sales multiple", "EV/Sales 1.48 (Damodaran, Computer Services)"],
       ["cost allocation", "activity-based costing by occupied desk (Cooper & Kaplan 1988)"],
-      ["spin-out set-up", "entitySetupCost(country) already used for local entities"],
-      [
-        "spin-out location",
-        "an office city where team members already work, or a country where team members are remote; move the team there first",
-      ],
     ],
-    ref: "Cooper, R. & Kaplan, R. S. (1988). Measure Costs Right: Make the Right Decisions. Harvard Business Review 66(5), 96–103. Payroll and employer social security use the existing cited country model.",
+    ref: "Little (1970), Models and Managers: The Concept of a Decision Calculus (ADBUDG); Marshall (1890), constant price elasticity; Oliver (1980), expectancy disconfirmation; Brown (1959), exponential smoothing; McFadden (1974), logit choice; Cooper & Kaplan (1988), Measure Costs Right, HBR 66(5). The elasticity and the request rate's scale are set for play, not measured.",
     links: [
+      [
+        "Kforce 2024 results",
+        "https://investor.kforce.com/news-and-events/news/news-details/2025/Kforce-Reports-Fourth-Quarter-2024-Revenue-of-343.8-Million-Full-Year-2024-EPS-of-2.68-Per-Share-Board-of-Directors-Approves-Increase-in-Quarterly-Dividend-for-Sixth-Consecutive-Year/default.aspx",
+      ],
+      [
+        "Utilization in services firms (SPI, Deltek)",
+        "https://www.deltek.com/resources/articles/professional-services-billable-utilization-historic-low/",
+      ],
+      ["Price-to-sales by industry (Damodaran)", "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/psdata.html"],
+      ["Expectancy disconfirmation", "https://doi.org/10.1177/002224378001700405"],
       ["Activity-based costing", "https://en.wikipedia.org/wiki/Activity-based_costing"],
-      ["Transfer pricing (OECD)", "https://www.oecd.org/tax/transfer-pricing/"],
     ],
     live: (s) => {
       const out = (s.subs ?? []).filter((x) => x.kind === "outsourcing");
       return out.length ? out.map((x) => `${x.name}: ${fmtRev(x.rev)} / 12m`).join(" · ") : tr("no outsourcing subsidiaries yet");
     },
+  },
+  {
+    id: "advisor",
+    grp: "Company",
+    name: "Company advisor",
+    drives: "Company → Advisor: findings by area, their fixes and the goal they become",
+    f: "[#351] each finding compares one measure of the simulation with a limit; nothing is random\nmonths of cash = cash ÷ average loss of the last three closed months, one-off asset sales left out; under 6 critical, under 12 watch\noverdue invoices > half a month of costs; services firm with < 65% of time billed\nsupport: capacity ÷ tickets over 1.5 or under 0.8\nfull market: users ≥ the product's market at your share (Bass ceiling); marketing isn't advised there\nprice under 75% of the market price; technical debt ≥ 50; more than 15 bugs and a rating under 3.8★; operations cover < 50% from 1,000 users; security < 25% from 5,000 users\npeople close to leaving: yearly quit risk ≥ 30%\ngrowth compares the last six months with the six before, once there are twelve\neach area belongs to a seat: money CFO, products CPO, technology CTO, people Head of People, client services COO; an empty seat falls to the CPO, else you\na step is done when its problem is gone, however you solved it",
+    p: [
+      ["cash", "6 and 12 months"],
+      ["support", "0.8–1.5× tickets"],
+      ["steps in a goal", "6 at most"],
+    ],
+    ref: "Management by exception (Taylor 1903, Shop Management); every measure uses the model listed for it on this screen. The limits are set for play.",
+    links: [["Management by exception", "https://en.wikipedia.org/wiki/Management_by_exception"]],
   },
   {
     id: "industry",

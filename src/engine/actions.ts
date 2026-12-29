@@ -25,7 +25,9 @@ import { delegateBriefs } from "./hiring";
 import { newOrg, orgTeam, applyOrg, autoOrgs } from "./orgs";
 import { advicePlay } from "./advice";
 import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisitions";
-import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcingAuto } from "./outsourcing";
+import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcing, setOutsourcingAuto } from "./outsourcing";
+import { declineRequest, endAgreement, setSeat, signRequest } from "./staffing";
+import type { Stance } from "./placements";
 import {
   execPick,
   execMeet,
@@ -189,6 +191,11 @@ export type Action =
   | { t: "trimSub"; id: string; n: number }
   | { t: "spinOut"; team: string; name: string; place?: string }
   | { t: "moveTeamToSub"; team: string; sub: string }
+  | { t: "armSet"; id: string; name?: string; color?: string; md?: string; stance?: Stance }
+  | { t: "armSign"; id: string; req: string; people?: string[] }
+  | { t: "armDecline"; id: string; req: string }
+  | { t: "armSeat"; id: string; deal: string; person: string; on: boolean }
+  | { t: "armEnd"; id: string; deal: string }
   | { t: "dissolveSub"; id: string }
   | { t: "returnTeam"; team: string }
   | { t: "outSubAuto"; id: string; v: boolean }
@@ -611,6 +618,16 @@ function run(s: GameState, a: Action): string {
       return spinOutSub(s, a.team, a.name, a.place);
     case "moveTeamToSub":
       return moveTeamIntoSub(s, a.team, a.sub);
+    case "armSet":
+      return setOutsourcing(s, a.id, a);
+    case "armSign":
+      return signRequest(s, a.id, a.req, a.people);
+    case "armDecline":
+      return declineRequest(s, a.id, a.req);
+    case "armSeat":
+      return setSeat(s, a.id, a.deal, a.person, a.on);
+    case "armEnd":
+      return endAgreement(s, a.id, a.deal);
     case "dissolveSub":
       return dissolveOutsourcingSub(s, a.id);
     case "returnTeam":

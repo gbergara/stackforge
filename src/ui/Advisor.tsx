@@ -1,204 +1,226 @@
-// [#335] Company advisor: a deterministic strategy review generated from the live GameState.
-import { advisorReport, type AdvisorAction, type AdvisorFinding, type AdvisorSeverity } from "../engine/advisor";
-import { fmt$, fmtN, shortDate } from "../engine";
+// [#335] [#351] Company advisor: what holds the company back today, area by area, with who answers for it and what to do.
+import { useState } from "react";
+import {
+  ADVISOR_AREAS,
+  advisorReport,
+  type AdvisorAction,
+  type AdvisorArea,
+  type AdvisorFinding,
+  type AdvisorReport,
+  type AdvisorSeverity,
+} from "../engine/advisor";
+import { hasExecTeam } from "../engine/exec";
+import { fmt$, fmtN } from "../engine";
 import { tr, tx } from "../i18n";
-import { Pill, openDeep, type Props } from "./kit";
+import { Av, Pill, openDeep, useDeepTab, type Props } from "./kit";
 import { dispatch } from "./store";
 import { CATS, MODELS } from "../engine/data/categories";
 import { INDUSTRY } from "../engine/data/industries";
 
 const SEV_PILL: Record<AdvisorSeverity, string> = { critical: "bad", warn: "warn", info: "info", good: "good" };
-const GO_LABEL: Record<string, string> = {
-  products: "Products",
-  finance: "Finance",
-  team: "Team",
-  work: "Client work",
-  "team:hiring": "Hiring",
-  "team:care": "People care",
-  "team:teams": "Teams",
-  "work:delivery": "Client work",
-  "company:subs": "Subsidiaries",
-  "company:lead": "Leadership",
+const SEV_LABEL: Record<AdvisorSeverity, string> = { critical: "Critical", warn: "Watch", info: "Note", good: "Strength" };
+const AREA: Record<AdvisorArea, { l: string; seat: string }> = {
+  money: { l: "Money", seat: "CFO" },
+  products: { l: "Products", seat: "CPO" },
+  tech: { l: "Technology", seat: "CTO" },
+  people: { l: "People", seat: "Head of People" },
+  services: { l: "Client services", seat: "COO" },
 };
-const SEV_LABEL: Record<AdvisorSeverity, string> = {
-  critical: "Critical",
-  warn: "Watch",
-  info: "Note",
-  good: "Strength",
-};
+export const advisorLabels = () => [tr("Money"), tr("Products"), tr("Technology"), tr("People"), tr("Client services")];
 const pct = (n: number) => `${n < 0 ? "−" : ""}${Math.abs(Math.round(n * 100))}%`;
 
 function goPlace(spec?: string, product?: string) {
   if (!spec) return;
-  const [screen, tab] = spec.split(":");
-  if (product) openDeep(screen, tab ? { [screen]: tab } : {}, product);
-  else if (tab) openDeep(screen, { [screen]: tab });
-  else openDeep(screen);
+  const [screen, tab] = spec.split(":"),
+    key = screen.startsWith("sub?") ? "arm" : screen;
+  openDeep(screen, tab ? { [key]: tab } : {}, product);
 }
 
-function ActionCard({ a }: { a: AdvisorAction }) {
+/** One area: how it's doing and who answers for it. Pressing it shows only that area. */
+function AreaTile({ r, a, on, set }: { r: AdvisorReport; a: AdvisorArea; on: boolean; set: () => void }) {
+  const f = r.findings.filter((x) => x.area === a),
+    crit = f.filter((x) => x.severity === "critical").length,
+    warn = f.filter((x) => x.severity === "warn").length,
+    who = r.owners[a],
+    k = crit ? "bad" : warn ? "warn" : "good";
   return (
-    <article className={"card stack advisor-action advisor-h-" + a.horizon} style={{ gap: 5 }} data-advisor-action={a.id}>
-      <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
-        <Pill k={a.horizon === "now" ? "warn" : a.horizon === "next" ? "info" : ""}>
-          {tr(a.horizon === "now" ? "Now" : a.horizon === "next" ? "Next" : "Later")}
-        </Pill>
-        {a.act && <span className="tiny good">{tr("one-click")}</span>}
-      </div>
-      <b>{a.title}</b>
-      <p className="small" style={{ margin: 0 }}>
-        {a.detail}
-      </p>
-      <span className="tiny mute">
-        {tr("Effect")}: <b>{a.effect}</b>
+    <button type="button" className={"advarea " + k} aria-pressed={on} onClick={set} data-advisor-area={a}>
+      <span className="row between">
+        <b>{tr(AREA[a].l)}</b>
+        <Pill k={k}>{crit ? tr("Critical: {{n}}", { n: crit }) : warn ? tr("Watch: {{n}}", { n: warn }) : tr("Fine")}</Pill>
       </span>
-      <div className="row" style={{ gap: 5, flexWrap: "wrap" }}>
-        {a.act && (
-          <button
-            type="button"
-            className="btn sm primary"
-            onClick={() => {
-              dispatch(a.act!);
-            }}
-          >
-            {tr("Do it")}
-          </button>
+      <span className="row tiny mute" style={{ gap: 5 }}>
+        {who ? (
+          <>
+            <Av p={who} plain /> {tr("{{name}}, {{seat}}", { name: who.name, seat: AREA[a].seat })}
+          </>
+        ) : (
+          tr("You (no {{seat}})", { seat: AREA[a].seat })
         )}
-        {a.go && (
-          <button type="button" className="btn sm" onClick={() => goPlace(a.go, a.product)}>
-            {tr("Open")} ›
-          </button>
-        )}
-      </div>
-    </article>
+      </span>
+    </button>
   );
 }
 
-function FindingCard({ f }: { f: AdvisorFinding }) {
+function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) {
   return (
-    <article className={"card stack advisor-finding advisor-" + f.severity} style={{ gap: 6 }} data-advisor-finding={f.id}>
-      <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
-        <h3 style={{ margin: 0 }}>{f.title}</h3>
-        <Pill k={SEV_PILL[f.severity]}>{tr(SEV_LABEL[f.severity])}</Pill>
-      </div>
-      <p className="small" style={{ margin: 0 }}>
-        {f.detail}
-      </p>
-      {f.evidence.length > 0 && (
-        <ul className="advisor-evidence small">
-          {f.evidence.map((e, i) => (
-            <li key={i}>
-              <span className="mute">{e.label}:</span> <b>{e.value}</b>
-            </li>
-          ))}
-        </ul>
-      )}
-      {f.go && (
-        <div className="row">
-          <button type="button" className="btn sm" onClick={() => goPlace(f.go)}>
-            {tr("Open {{screen}}", { screen: tr(GO_LABEL[f.go] ?? "Company") })} ›
-          </button>
+    <article className={"card advisor-finding advisor-" + f.severity} data-advisor-finding={f.id}>
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Pill k={SEV_PILL[f.severity]}>{tr(SEV_LABEL[f.severity])}</Pill>
+          <span className="tiny mute">{tr(AREA[f.area].l)}</span>
         </div>
-      )}
+        <h3 style={{ margin: 0 }}>{f.title}</h3>
+        <p className="small" style={{ margin: 0 }}>
+          {f.detail}
+        </p>
+        {f.evidence.length > 0 && (
+          <dl className="advisor-evidence small">
+            {f.evidence.map((e, i) => (
+              <div key={i}>
+                <dt>{e.label}</dt>
+                <dd className="num">{e.value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      <div className="stack advisor-do" style={{ gap: 8 }}>
+        {acts.map((a) => (
+          <div key={a.id} className="stack advisor-action" style={{ gap: 4 }} data-advisor-action={a.id}>
+            <b className="small">{a.title}</b>
+            <span className="small mute">{a.detail}</span>
+            <span className="tiny good">{a.effect}</span>
+            <div className="row" style={{ gap: 5 }}>
+              {a.act && (
+                <button type="button" className="btn sm primary" onClick={() => dispatch(a.act!)}>
+                  {tr("Do it")}
+                </button>
+              )}
+              {a.go && (
+                <button
+                  type="button"
+                  className={"btn sm" + (a.act ? " ghost" : "")}
+                  aria-label={tr("Go there: {{title}}", { title: a.title })}
+                  onClick={() => goPlace(a.go, a.product)}
+                >
+                  {tr("Go there")} ›
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+        {!acts.length && f.go && (
+          <button type="button" className="btn sm" aria-label={tr("Go there: {{title}}", { title: f.title })} onClick={() => goPlace(f.go)}>
+            {tr("Go there")} ›
+          </button>
+        )}
+      </div>
     </article>
   );
 }
 
-export function Advisor({ s, go }: Props) {
+export function Advisor({ s }: Props) {
   const report = advisorReport(s),
     m = report.metrics;
-  const critical = report.findings.filter((f) => f.severity === "critical").length,
-    warn = report.findings.filter((f) => f.severity === "warn").length;
+  const [area, setArea] = useDeepTab<AdvisorArea | "all">("advisor", "all");
+  const [all, setAll] = useState(false);
+  const shown = report.findings.filter((f) => area === "all" || f.area === area),
+    urgent = shown.filter((f) => f.severity === "critical" || f.severity === "warn"),
+    rest = shown.filter((f) => f.severity === "info" || f.severity === "good"),
+    team = hasExecTeam(s),
+    why = !team
+      ? tr("Quarterly goals need an executive team: hire a C-level or take a seat first.")
+      : !report.actions.length
+        ? tr("There is nothing to add: the advisor has no actions today.")
+        : "";
+  const row = (f: AdvisorFinding) => <FindingCard key={f.id} f={f} acts={report.actions.filter((a) => a.solves === f.id)} />;
   return (
     <>
       <div className="head slim">
         <div>
-          <div className="eyebrow">{tr("Deterministic strategy review · {{date}}", { date: shortDate(s, s.day) })}</div>
           <h1>{tr("Company advisor")}</h1>
-        </div>
-        <div className="row small" style={{ gap: 8, flexWrap: "wrap" }}>
-          <Pill k={critical ? "bad" : warn ? "warn" : "good"}>{tr("{{critical}} critical · {{warn}} watch", { critical, warn })}</Pill>
-          <button type="button" className="btn sm primary" onClick={() => dispatch({ t: "advisorAdopt" })}>
-            {tr("Add to quarterly goals")}
-          </button>
-          <button type="button" className="btn sm" onClick={() => go("products")}>
-            {tr("Open Products")}
-          </button>
-        </div>
-      </div>
-      <div className="callout small" style={{ marginTop: 0 }}>
-        <b>
-          {report.chair.held
-            ? tr("Chaired by CPO {{name}}", { name: report.chair.name === "You" ? tr("You") : report.chair.name })
-            : tr("Chaired by you — the CPO seat is empty")}
-        </b>
-        <span className="mute">
-          {" · "}
-          {tr(
-            "The CPO owns this portfolio review when appointed; add it to quarterly goals and the CPO (or you) carries out its steps. The advisor never changes the game by itself unless you click an action.",
-          )}
-        </span>
-      </div>
-      <p className="small mute">
-        {tr(
-          "This review is calculated from your live save with the same formulas as the simulation: no external AI, no network. It checks product ceilings, one-off revenue, staffing, pricing, clients, hiring, retention and subsidiaries.",
-        )}
-      </p>
-      <section className="stack" style={{ gap: 8, marginBottom: 14 }} aria-label={tr("Action plan")}>
-        <div className="row between" style={{ gap: 8, flexWrap: "wrap" }}>
-          <h2 style={{ margin: 0 }}>{tr("Action plan")}</h2>
           <span className="small mute">
-            {tr("{{n}} prioritized actions · {{now}} do now", {
-              n: report.actions.length,
-              now: report.actions.filter((x) => x.horizon === "now").length,
-            })}
+            {tr("What holds the company back today, worst first. Nothing changes until you press a button.")}
           </span>
         </div>
-        <div className="advisor-actions">
-          {report.actions.map((a) => (
-            <ActionCard key={a.id} a={a} />
-          ))}
-        </div>
-      </section>
+        <button
+          type="button"
+          className="btn primary"
+          aria-disabled={why ? "true" : undefined}
+          title={why || tr("The most urgent actions become steps of one goal; each area's chief works on theirs.")}
+          onClick={() => !why && dispatch({ t: "advisorAdopt" })}
+        >
+          {tr("Add to quarterly goals")}
+        </button>
+      </div>
+      {why && report.actions.length > 0 && <p className="tiny mute">{why}</p>}
+      <div className="advareas" role="group" aria-label={tr("Areas")}>
+        {ADVISOR_AREAS.map((a) => (
+          <AreaTile key={a} r={report} a={a} on={area === a} set={() => setArea(area === a ? "all" : a)} />
+        ))}
+      </div>
       <div className="ktiles hqkpis" style={{ marginBottom: 12 }}>
         <div className="ktile">
           <span>{tr("Cash")}</span>
           <b>{fmt$(Math.round(m.cash))}</b>
-          <small>{tr("{{v0}}/mo profit", { v0: fmt$(Math.round(m.monthlyProfit)) })}</small>
+          <small>
+            {m.runway === Infinity
+              ? tr("not shrinking")
+              : tr("lasts {{n}} months at this pace", { n: m.runway.toFixed(m.runway < 10 ? 1 : 0) })}
+          </small>
         </div>
         <div className="ktile">
           <span>{tr("MRR")}</span>
           <b>{fmt$(Math.round(m.mrr))}</b>
-          <small>{tr("base {{v0}} · enterprise {{v1}}", { v0: fmt$(Math.round(m.baseMrr)), v1: fmt$(Math.round(m.bonusMrr)) })}</small>
+          <small>{tr("{{v0}} from enterprise deals", { v0: fmt$(Math.round(m.bonusMrr)) })}</small>
         </div>
         <div className="ktile">
           <span>{tr("Operating revenue (12m)")}</span>
           <b>{fmt$(Math.round(m.operatingTTM))}</b>
-          <small>
-            {tr("reported {{v0}} · one-offs {{v1}}", { v0: fmt$(Math.round(m.reportedTTM)), v1: fmt$(Math.round(m.oneOffTTM)) })}
-          </small>
+          <small>{tr("plus {{v0}} of one-off sales", { v0: fmt$(Math.round(m.oneOffTTM)) })}</small>
         </div>
         <div className="ktile">
           <span>{tr("Stage / rank")}</span>
           <b>{tr(m.stage)}</b>
-          <small>
-            {tr("#{{rank}} · {{heads}} people", { rank: m.rank, heads: m.heads })}
-            {m.nextStage ? ` → ${tr(m.nextStage)}` : ""}
-          </small>
+          <small>{tr("#{{rank}} · {{heads}} people", { rank: m.rank, heads: m.heads })}</small>
         </div>
       </div>
-      <div className="stack" style={{ gap: 10, marginBottom: 16 }}>
-        {report.findings.map((f) => (
-          <FindingCard key={f.id} f={f} />
-        ))}
-      </div>
+      <section className="stack" style={{ gap: 10, marginBottom: 16 }} aria-label={tr("Findings")}>
+        {urgent.map(row)}
+        {!urgent.length && (
+          <div className="card stack" style={{ gap: 4 }} data-advisor-clear>
+            <h2 className="good">{tr("Nothing urgent")}</h2>
+            <p className="small mute" style={{ margin: 0 }}>
+              {s.company
+                ? tr("No problem needs you now. Come back after a change of plans, or when a month closes.")
+                : tr("There is no company to review yet. Once it has people, clients or a product, this page says what to fix first.")}
+            </p>
+          </div>
+        )}
+        {rest.length > 0 && (
+          <button type="button" className="btn sm ghost" aria-expanded={all || !urgent.length} onClick={() => setAll(!all)}>
+            {tr("Notes and strengths ({{n}})", { n: rest.length })}
+          </button>
+        )}
+        {(all || !urgent.length) && rest.map(row)}
+      </section>
+      {report.products.length > 0 && (area === "all" || area === "products") && <Portfolio report={report} />}
+      <p className="tiny mute">
+        {tr("Calculated from your own game with the same formulas as the simulation, all listed on the Engine screen.")}
+      </p>
+    </>
+  );
+}
+
+function Portfolio({ report }: { report: AdvisorReport }) {
+  return (
+    <>
       <section className="card stack" style={{ gap: 8, marginBottom: 14 }}>
         <div>
           <h2 style={{ margin: 0 }}>{tr("Product portfolio diagnosis")}</h2>
           <span className="small mute">
-            {tr(
-              "Ceiling = category market × industry share × hype × our share × platform reach. At or above it, new-user adoption is zero.",
-            )}
+            {tr("The ceiling is everyone who would use it at your share of the market. At the ceiling, nobody new signs up.")}
           </span>
         </div>
         <div className="scroll" style={{ overflowX: "auto" }}>
@@ -284,14 +306,6 @@ export function Advisor({ s, go }: Props) {
             </tbody>
           </table>
         </div>
-      </section>
-      <section className="card stack" style={{ gap: 6, marginTop: 14 }}>
-        <h2>{tr("Advisor method")}</h2>
-        <p className="small mute" style={{ margin: 0 }}>
-          {tr(
-            "The advisor compares your products with their share-based Bass ceiling, separates one-off asset sales from operating revenue, measures support capacity against ticket demand, checks sales/marketing coverage, direct cost of client work, acquisition performance, hiring and retention risk. Every measure uses the existing Engine formulas; it only proposes places to inspect, never changes the game by itself.",
-          )}
-        </p>
       </section>
     </>
   );

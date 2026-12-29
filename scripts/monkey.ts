@@ -1066,6 +1066,25 @@ for (const seed of seeds) {
         const sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
         if (sub) act(s, { t: "outSubAuto", id: sub.id, v: rnd() < 0.5 } as never);
       },
+      // [#350] run the company by hand: prices, director, requests, seats and early exits
+      () => {
+        const sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
+        if (!sub) return;
+        const crew = s.teams.filter((v) => v.sub === sub.id).flatMap((v) => v.members),
+          req = pick(sub.requests ?? []),
+          deal = pick(sub.deals ?? []);
+        act(s, {
+          t: "armSet",
+          id: sub.id,
+          stance: pick(["value", "market", "premium"]),
+          md: rnd() < 0.3 ? (pick(crew) ?? "") : undefined,
+        } as never);
+        if (req) act(s, rnd() < 0.8 ? { t: "armSign", id: sub.id, req: req.id } : { t: "armDecline", id: sub.id, req: req.id });
+        if (deal) {
+          act(s, { t: "armSeat", id: sub.id, deal: deal.id, person: pick(crew) ?? "", on: rnd() < 0.6 });
+          if (rnd() < 0.1) act(s, { t: "armEnd", id: sub.id, deal: deal.id });
+        }
+      },
       () => {
         const sub = pick((s.subs ?? []).filter((x) => x.kind === "outsourcing"));
         if (sub && rnd() < 0.25) act(s, { t: "dissolveSub", id: sub.id } as never);

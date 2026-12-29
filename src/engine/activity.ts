@@ -8,7 +8,7 @@ export type ActivityDetail =
   | { kind: ProductWork; product: string }
   | { kind: "task"; context: TaskContext; task: TaskKind; tech?: string | null; pace?: number }
   | { kind: "waiting"; context: TaskContext; tasks: TaskKind[]; busy: boolean }
-  | { kind: "account" | "employer"; client: string }
+  | { kind: "account" | "employer" | "placed"; client: string }
   | { kind: "teaching" | "paperwork" | "finance" | "brand" | "prospecting" | "bizdev" }
   | { kind: "hr"; openings: number }
   | { kind: "research" | "innovation"; topic?: string }
@@ -41,6 +41,8 @@ function format(detail: ActivityDetail, t: typeof tr, compact = false): string {
       return t("Account management: {{client}}", d);
     case "employer":
       return t("Day job: {{client}}", d);
+    case "placed":
+      return t("At the client: {{client}}", d);
     case "teaching":
       return t("Teaching yourself");
     case "paperwork":

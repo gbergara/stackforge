@@ -779,6 +779,14 @@ export const BADGES = (m: StageM) =>
     ["Public company", m.public, "Listed on a stock exchange"],
     ["Decacorn", m.value >= 1e10, "Valued at €10B or more"],
   ] as [string, boolean, string][];
+export const badgeLabels = () => [
+  tr("Unicorn"),
+  tr("Public company"),
+  tr("Decacorn"),
+  tr("Valued at €1B or more"),
+  tr("Listed on a stock exchange"),
+  tr("Valued at €10B or more"),
+];
 export function stageMetrics(s: GameState, rows = ranking(s)): StageM {
   const me = rows.find((x) => x.me);
   return {

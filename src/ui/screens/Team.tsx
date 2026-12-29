@@ -102,7 +102,7 @@ import {
   LEAD_MIN,
   hasNextLevel,
 } from "../../engine/people";
-import { teamOverhead, buildsOnly } from "../../engine/work";
+import { DUTIES, teamOverhead, buildsOnly } from "../../engine/work";
 import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
 import { techRank } from "../../engine/data/roleTools";
@@ -3080,15 +3080,12 @@ function TeamList({ s }: { s: GameState }) {
                         </span>
                       ))}
                       {ms.length > 8 && <span className="dim small">+{ms.length - 8}</span>}
-                      {!ms.length && <span className="warn small">nobody</span>}
+                      {!ms.length && <span className="warn small">{tr("nobody")}</span>}
                     </div>
                   </td>
                   <td className="small">
                     {x.duties?.length ? (
-                      x.duties
-                        .map((d) => d[0].toUpperCase() + d.slice(1))
-                        .join(", ")
-                        .replace("Clients", "Client work")
+                      x.duties.map((d) => tr(DUTIES.find((v) => v.id === d)?.l ?? d)).join(", ")
                     ) : (
                       <span className="dim">{tr("Everything")}</span>
                     )}

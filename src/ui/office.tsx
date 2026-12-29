@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GameState, Person } from "../engine";
 import { dow, WD, year } from "../engine";
+import { placedMap } from "../engine/placements";
 import { homeCityOf, cityById } from "../engine/data/offices";
 import { isRemotePerson, livingStatus, officeLocalTime, officeTenant } from "../engine/livingOffice";
 import { eligible, titleOf, workday } from "../engine/people";
@@ -32,17 +33,29 @@ export function moodOf(s: GameState, p: Person): string {
 const officeOf = (s: GameState, id: string | undefined, home: boolean) => (home ? undefined : s.offices.find((o) => o.id === (id ?? s.hq)));
 
 /** What the scene draws right now. `local` follows the clock of that office's city; the HQ view uses the game clock. */
-export function sceneInput(s: GameState, officeId: string | undefined, home: boolean, still: boolean) {
+export function sceneInput(s: GameState, officeId: string | undefined, home: boolean, still: boolean, sub?: string) {
+  // [#350] an outsourcing company's own office: its people who are not working at a client, under its own sign
+  const arm = sub ? s.subs?.find((x) => x.id === sub) : undefined,
+    away = arm ? placedMap(s) : null,
+    ours = arm ? new Set(s.teams.filter((t) => t.sub === arm.id).flatMap((t) => t.members)) : null;
   const off = officeOf(s, officeId, home),
     living = officeId !== undefined || home,
     local = living ? officeLocalTime(s, off?.city ?? homeCityOf(s), clockHour()) : null,
     // the founder's room has no opening hours: you work when you want
     working = !off || (local ? local.working : inWorkHours(s)),
-    crew = off ? s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p)) : s.people.filter((p) => p.founder);
+    crew = off
+      ? s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p) && (!ours || (ours.has(p.id) && !away!.has(p.id))))
+      : s.people.filter((p) => p.founder);
   const input: SceneInput = {
     perks: s.perks,
     office: off,
-    sign: !off ? "" : off.kind === "cowork" ? "THE HIVE" : (living ? cityById(off.city).l : (s.company?.name ?? "")).toUpperCase(),
+    sign: !off
+      ? ""
+      : arm
+        ? arm.name.toUpperCase()
+        : off.kind === "cowork"
+          ? "THE HIVE"
+          : (living ? cityById(off.city).l : (s.company?.name ?? "")).toUpperCase(),
     crew: crew.map((p) => ({
       p,
       here: livingStatus(s, p, working).atDesk,
@@ -75,6 +88,7 @@ export function Office({
   home = false,
   paused = false,
   label,
+  sub,
 }: {
   onPerson?: (id: string) => void;
   /** [#267] draw one office's crew; the labels and the sky follow that city's clock */
@@ -85,6 +99,8 @@ export function Office({
   paused?: boolean;
   /** accessible label for the scene, e.g. with office name and local time */
   label?: string;
+  /** [#350] only this outsourcing company's people */
+  sub?: string;
 }) {
   const host = useRef<HTMLDivElement>(null),
     canvas = useRef<HTMLCanvasElement>(null),
@@ -93,8 +109,8 @@ export function Office({
     closed = useRef<HTMLDivElement>(null),
     scene = useRef<OfficeScene | null>(null);
   // the running loop reads these, so a new prop never restarts the scene
-  const now = useRef({ onPerson, officeId, home, paused });
-  now.current = { onPerson, officeId, home, paused };
+  const now = useRef({ onPerson, officeId, home, paused, sub });
+  now.current = { onPerson, officeId, home, paused, sub };
   const [failed, setFailed] = useState(false),
     [zoom, setZoom] = useState(1);
   useEffect(() => {
@@ -129,7 +145,7 @@ export function Office({
       const dt = Math.min(0.1, (t - last) / 1000);
       last = drawn = t;
       const s = game(),
-        { input, local, off } = sceneInput(s, now.current.officeId, now.current.home, still);
+        { input, local, off } = sceneInput(s, now.current.officeId, now.current.home, still, now.current.sub);
       S.frame(input, dt);
       say(closed.current, input.working ? "" : closedText(s, local));
       const ten = off ? officeTenant(off) : null;

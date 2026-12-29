@@ -1,6 +1,6 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
 import { describe, expect, it } from "vitest";
-import { advisorReport } from "./advisor";
+import { ADVISOR_AREAS, advisorDone, advisorReport, advisorSeat } from "./advisor";
 import { act } from "./actions";
 import { teamNeeds } from "./leadership";
 import { proposals, planFor, executor, type Okr } from "./exec";
@@ -153,7 +153,7 @@ describe("[#335] company advisor", () => {
     expect(ids).toContain("organic-stall");
     expect(ids).toContain("portfolio-ceiling");
     expect(ids).toContain("industry-locks");
-    expect(ids).toContain("no-marketing");
+    expect(ids).not.toContain("no-marketing"); // [#351] full markets: marketing would bring nobody
     expect(ids).toContain("support-overcapacity");
     expect(ids).toContain("build-overcapacity");
     expect(ids).toContain("no-new-product");
@@ -276,6 +276,7 @@ describe("[#335] company advisor", () => {
     const s = base();
     const p = liveProduct(s, "CPOApp");
     p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
+    s.products.push(p);
     const cpo = makePerson(s, { name: "Ada Product", cc: "ES", sk: [70, 80, 70, 90], techs: ["PHP"], trait: "Calm" }, "pm", 7000);
     Object.assign(cpo, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
     s.people.push(cpo);
@@ -335,5 +336,76 @@ describe("[#335] company advisor", () => {
     expect(s.exec!.props.some((o) => o.id === "d2")).toBe(false);
     expect(s.exec!.picked).toHaveLength(5);
     expect(s.exec!.props.some((o) => o.kind === "advisor" && s.exec!.picked.includes(o.id))).toBe(true);
+  });
+
+  // [#351]
+  const ids = (s: ReturnType<typeof base>) => advisorReport(s).findings.map((f) => f.id);
+  const lossy = (s: ReturnType<typeof base>, cash: number) => {
+    s.cash = cash;
+    s.monthly = [1, 2, 3].map((i) => ({ ...month(`M${i}`, 10_000), cost: 30_000 }));
+  };
+  it("warns about cash before it runs out, and not when the company makes money", () => {
+    const s = base();
+    lossy(s, 40_000);
+    let r = advisorReport(s);
+    expect(r.metrics.runway).toBeCloseTo(2, 5);
+    expect(r.findings[0]).toMatchObject({ id: "runway", severity: "critical", area: "money" });
+    expect(r.actions[0]).toMatchObject({ id: "stop-cash-drain", solves: "runway" });
+    lossy(s, 160_000);
+    expect(advisorReport(s).findings.find((f) => f.id === "runway")?.severity).toBe("warn");
+    s.monthly = [1, 2, 3].map((i) => month(`M${i}`, 10_000));
+    r = advisorReport(s);
+    expect(r.metrics.runway).toBe(Infinity);
+    expect(r.findings.some((f) => f.id === "runway")).toBe(false);
+  });
+  it("an asset sale doesn't hide that the business loses money", () => {
+    const s = base();
+    s.cash = 60_000;
+    s.monthly = [1, 2, 3].map((i) => ({ ...month(`M${i}`, 500_000, 495_000), cost: 25_000 }));
+    expect(advisorReport(s).metrics.runway).toBeCloseTo(3, 5);
+  });
+  it("a founder on the first day isn't told to build a sales department", () => {
+    const s = newGame(1, "mad", "", 1996);
+    expect(advisorReport(s).actions).toEqual([]);
+  });
+  it("compares half-years only when both are complete", () => {
+    const s = base();
+    for (let i = 0; i < 9; i++) s.monthly.push(month(`M${i}`, i < 3 ? 1_000_000 : 100_000));
+    expect(ids(s)).not.toContain("organic-stall");
+  });
+  it("flags missing marketing for a product with room, tech debt and bugs, with a one-click fix that clears them", () => {
+    const s = base();
+    const p = liveProduct(s, "RoomApp", { users: 500, mrr: 5000, industry: undefined, debt: 80, bugs: 40, ratingNow: 2.8 });
+    s.products.push(p);
+    const r = advisorReport(s);
+    expect(r.findings.map((f) => f.id)).toEqual(expect.arrayContaining(["no-marketing", `debt-${p.id}`, `bugs-${p.id}`]));
+    for (const pre of ["pay-debt-", "fix-bugs-"]) {
+      const a = r.actions.find((x) => x.id === pre + p.id)!;
+      expect(advisorDone(s, a.id)).toBe(false);
+      act(s, a.act!);
+      expect(advisorDone(s, a.id)).toBe(true);
+    }
+  });
+  it("every action solves a listed finding, isn't done yet, and every finding has an area with an owner entry", () => {
+    const s = base();
+    s.products.push(liveProduct(s, "A1", { debt: 90 }), liveProduct(s, "A2"), liveProduct(s, "A3", { price: 5 }));
+    lossy(s, 40_000);
+    const r = advisorReport(s),
+      f = new Set(r.findings.map((x) => x.id));
+    expect(r.actions.length).toBeGreaterThan(3);
+    for (const a of r.actions) {
+      expect(f.has(a.solves)).toBe(true);
+      expect([a.id, advisorDone(s, a.id)]).toEqual([a.id, false]);
+    }
+    for (const x of r.findings) expect(ADVISOR_AREAS).toContain(x.area);
+  });
+  it("steps go to the seat that owns the area, or the CPO when it's empty", () => {
+    const s = base();
+    expect(advisorSeat(s, "pay-debt-p1")).toBe("product");
+    const cto = makePerson(s, { name: "Tess Tech", cc: "ES", sk: [90, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 9000);
+    Object.assign(cto, { track: "mgr", level: 7, lead: 90, hired: s.day - 200, eng: "employee" });
+    s.people.push(cto);
+    expect(advisorReport(s).owners.tech?.id).toBe(cto.id);
+    expect(advisorSeat(s, "pay-debt-p1")).toBe("eng");
   });
 });

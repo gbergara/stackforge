@@ -41,6 +41,7 @@ export function earn(s: GameState, cat: string, amt: number, note = "", subId = 
       log.push({ d: s.day, amt, ...(client ? { client } : {}) });
       if (log.length && log[0].d < s.day - 730) x.revLog = log.filter((e) => e.d >= s.day - 730);
       x.earnedRev = (x.earnedRev ?? 0) + amt;
+      if (x.acct != null) x.acct += amt;
       x.rev = (x.revLog ?? []).filter((e) => e.d > s.day - 365).reduce((a, e) => a + e.amt, 0);
     }
   }
@@ -145,7 +146,7 @@ export function entities(s: GameState): Ent[] {
   // [#82] a company you bought is a registered company in its own country: you can employ people there through it
   const acq = (s.subs ?? [])
     .filter((x) => x.cc && !base.some((e) => e.cc === x.cc))
-    .map((x) => ({ cc: x.cc!, kind: "sub" as const, opened: x.since, ready: x.since, acq: x.name }));
+    .map((x) => ({ cc: x.cc!, kind: "sub" as const, opened: x.since, ready: x.ready ?? x.since, acq: x.name }));
   return acq.length ? [...base, ...acq.filter((x, i) => acq.findIndex((y) => y.cc === x.cc) === i)] : base;
 }
 export const hasEntity = (s: GameState, cc: string, ready = true) => entities(s).some((e) => e.cc === cc && (!ready || e.ready <= s.day));

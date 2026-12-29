@@ -135,7 +135,9 @@ export const entitySetupDays = (s: GameState, cc: string) =>
 /** Upkeep of a subsidiary a month: local accountant, registered office, filings, payroll provider. */
 export const entityMonthly = (cc: string) => Math.round((250 + 450 * Math.min(3, Math.max(0.2, payIndex(cc)))) / 10) * 10;
 export const entitiesMonthly = (s: GameState) =>
-  (s.entities ?? []).filter((e) => e.kind === "sub").reduce((a, e) => a + entityMonthly(e.cc), 0);
+  (s.entities ?? []).filter((e) => e.kind === "sub").reduce((a, e) => a + entityMonthly(e.cc), 0) +
+  // [#350] an outsourcing company is a legal entity like any other: its own accounts, filings and registered office
+  (s.subs ?? []).reduce((a, x) => a + (x.kind === "outsourcing" && x.cc ? entityMonthly(x.cc) : 0), 0);
 
 // ---------- EOR providers (invented) ----------
 export interface Provider {

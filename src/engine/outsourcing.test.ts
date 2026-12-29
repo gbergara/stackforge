@@ -197,8 +197,10 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(months).toHaveLength(12);
     expect(months.at(-1)!.revenue).toBe(10_000);
     expect(months.at(-1)!.profit).toBeCloseTo(10_000 - months.at(-1)!.cost, 5);
-    expect(st.monthlyProfit).toBeCloseTo(10_000 / 12 - st.monthlyCost, 5);
-    expect(st.margin).toBeCloseTo(Math.max(-0.5, (10_000 - st.monthlyCost * 12) / 10_000), 5);
+    // [#350] founded today: measured over the one month it has existed, not over twelve
+    expect(st.months).toBe(1);
+    expect(st.monthlyProfit).toBeCloseTo(10_000 - st.avgCost, 5);
+    expect(st.margin).toBeCloseTo((10_000 - st.avgCost) / 10_000, 5);
     expect(st.contracts).toBe(0);
     expect(subsidiaryReview({ ...s, subs: [x] } as GameState)).toBeNull();
   });
@@ -342,16 +344,13 @@ describe("[#266] outsourcing subsidiary", () => {
     act(s, { t: "spinOut", team: "t1", name: "BenchCo" });
     const x = outsourcingSubs(s)[0]!;
     let cap = outsourcingCapacity(s, x);
-    expect(cap).toMatchObject({ heads: 2, billable: 0, bench: 2, endingSoon: 0 });
-    expect(cap.utilization).toBe(0);
-    expect(cap.benchCost).toBeCloseTo(cap.payroll, 4);
+    expect(cap).toMatchObject({ billable: 2, bench: 2, client: 0, project: 0, endingSoon: 0, utilization: null });
+    expect(cap.benchCost).toBeCloseTo(outsourcingStats(s, x).monthlyPayroll, 4);
     s.offers.push(offer(20_000, 0.5));
     expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
     cap = outsourcingCapacity(s, x);
-    expect(cap.utilization).toBeCloseTo(1, 4);
-    expect(cap.bench).toBeCloseTo(0, 4);
-    expect(cap.endingSoon).toBe(1);
-    expect(cap.teams[0].contracts[0]).toMatchObject({ client: "Acme", endingSoon: true });
+    expect(cap).toMatchObject({ project: 2, bench: 0, benchCost: 0, endingSoon: 1 });
+    expect(cap.people.map((v) => v.on)).toEqual(["Acme", "Acme"]);
   });
 
   it("deletes a subsidiary team while another remains, and refuses the last one", () => {

@@ -266,7 +266,7 @@ function Top({
         )}
         {s.company && s.world ? (
           <a className="tstat hide-sm" href="#world" title={t("Your company's stage and world rank (by revenue, last 12 months)")}>
-            <span>{STAGES[Math.max(1, s.world.stage ?? 1)].l}</span>
+            <span>{tr(STAGES[Math.max(1, s.world.stage ?? 1)].l)}</span>
             <b className={s.world.rankHist.at(-1)?.[1] === 1 ? "good" : ""}>
               {s.world.rankHist.length ? fmtRank(s.world.rankHist[s.world.rankHist.length - 1][1]) : "–"}
             </b>

@@ -1,7 +1,7 @@
 // [#335] Deterministic company advisor: reads the same GameState as the simulation and produces a prioritized
 // diagnosis (portfolio ceilings, one-off roll-off, allocation, pricing, hiring, retention, subsidiaries).
 // Pure engine code: no UI, no network, no model; every number comes from the existing cited models.
-import type { GameState, Product } from "./types";
+import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$ } from "./core";
 import { tr } from "../i18n/core";
 import { CATS } from "./data/categories";
@@ -12,17 +12,35 @@ import { burn, employerSS, payroll } from "./ledger";
 import { operatingRevenue, ranking, stageMetrics, stageOf, myRevenue, STAGES } from "./ranking";
 import { peopleCare } from "./hr";
 import { subsidiaryAdvice, suggestedTrim } from "./subsidiaryReview";
-import { EXEC_PICK_MAX, hasExecTeam, seatHolder, staleJobs, type Okr, type Step } from "./exec";
+import { EXEC_PICK_MAX, costCuts, hasExecTeam, seatHolder, staleJobs, stepDone, type Okr, type Step } from "./exec";
 import { supportLoad } from "./leadership";
 import type { Action } from "./actions";
+import { groupSubHeads, isOutsourcingSub, outsourcingCapacity, outsourcingClients, outsourcingStats } from "./outsourcing";
+import { UTIL_TARGET, candidatesFor, directorOf } from "./staffing";
+import { agreementsOf } from "./placements";
+import { opsCover } from "./reliability";
+import { isOfflineProduct } from "./hosting";
+import { secLevel } from "./privacy";
+import { opportunities } from "./rivals";
 
 export type AdvisorSeverity = "critical" | "warn" | "info" | "good";
 export interface AdvisorEvidence {
   label: string;
   value: string;
 }
+/** [#351] What part of the company a finding is about, and the seat that answers for it. */
+export type AdvisorArea = "money" | "products" | "tech" | "people" | "services";
+export const AREA_SEAT: Record<AdvisorArea, string> = {
+  money: "finance",
+  products: "product",
+  tech: "eng",
+  people: "people",
+  services: "coo",
+};
+export const ADVISOR_AREAS = Object.keys(AREA_SEAT) as AdvisorArea[];
 export interface AdvisorFinding {
   id: string;
+  area: AdvisorArea;
   severity: AdvisorSeverity;
   title: string;
   detail: string;
@@ -91,6 +109,8 @@ export interface AdvisorMetrics {
   growthPeople: number;
   clientPeople: number;
   clientRevenue: number;
+  /** months of cash at the pace of the last closed months; Infinity when cash isn't shrinking */
+  runway: number;
   clientCost: number;
   highRisk: number;
   delegated: string[];
@@ -102,6 +122,8 @@ export interface AdvisorMetrics {
 export type AdvisorHorizon = "now" | "next" | "later";
 export interface AdvisorAction {
   id: string;
+  /** the finding it solves */
+  solves: string;
   horizon: AdvisorHorizon;
   title: string;
   detail: string;
@@ -122,6 +144,8 @@ export interface AdvisorReport {
   day: number;
   year: number;
   chair: AdvisorChair;
+  /** who answers for each area: a hired chief, or nobody (you) */
+  owners: Record<AdvisorArea, Person | null>;
   metrics: AdvisorMetrics;
   products: AdvisorProduct[];
   categories: AdvisorCategory[];
@@ -143,6 +167,104 @@ const DELEG_LABEL: Record<string, string> = {
   employment: "Employment",
   payreview: "Pay review",
 };
+
+/** Months until the money runs out at the average pace of the last three closed months, leaving one-off asset sales out. */
+export function cashRunway(s: GameState): number {
+  const m = s.monthly.slice(-3),
+    net = m.length ? m.reduce((a, x) => a + x.rev - assetSales(x) - x.cost, 0) / m.length : baseMrrOf(s) - burn(s);
+  return net >= 0 ? Infinity : Math.max(0, s.cash) / -net;
+}
+const baseMrrOf = (s: GameState) => s.products.reduce((a, p) => a + (p.stage === "dev" ? 0 : p.mrr), 0);
+/** Conditions shared by a finding, its action and the check that the action worked. */
+const SUPPORT_OVER = 1.5,
+  SUPPORT_SHORT = 0.8,
+  DEBT_HIGH = 50,
+  PRICE_LOW = 0.75;
+const liveOf = (s: GameState) => s.products.filter((p) => p.stage === "live");
+const isFull = (s: GameState, p: Product) => p.stage !== "dev" && p.users >= productMarket(s, p).M;
+/** Marketing brings nobody to a product whose market is full: only the ones with room count. */
+const noMarketing = (s: GameState) => liveOf(s).filter((p) => p.gtm.marketing <= 0.001 && p.mrr >= 1000 && !isFull(s, p));
+const lowPrice = (p: Product) => p.model !== "ads" && p.price > 0 && p.price < refPrice(p) * PRICE_LOW;
+const deepDebt = (p: Product) => p.frozen == null && p.debt >= DEBT_HIGH;
+const buggy = (p: Product) => p.frozen == null && p.bugs > 15 && p.ratingNow < 3.8;
+const unwatched = (p: Product) => !isOfflineProduct(p) && p.users >= 1000 && opsCover(p) < 0.5;
+const insecure = (p: Product) => !isOfflineProduct(p) && p.users >= 5000 && secLevel(p) < 0.25;
+const overdue = (s: GameState) => s.receivables.filter((i) => i.due < s.day);
+const badAdRate = (p: Product) => p.model === "ads" && p.users > 1000 && Math.abs(p.price - bestAdRate(p)) > 0.02;
+/** [#351] Is this action's problem solved? Cheap checks on the state itself, so a goal's step ticks when you fix it your own way. */
+export function advisorDone(s: GameState, id: string): boolean {
+  const prod = (pre: string) => s.products.find((q) => q.id === id.slice(pre.length)),
+    sub = (pre: string) => (s.subs ?? []).find((x) => x.id === id.slice(pre.length));
+  if (id.startsWith("industry-")) return !prod("industry-")?.industry;
+  if (id.startsWith("ad-rate-")) {
+    const p = prod("ad-rate-");
+    return !p || Math.abs(p.price - bestAdRate(p)) < 0.005;
+  }
+  if (id.startsWith("raise-price-")) {
+    const p = prod("raise-price-");
+    return !p || !lowPrice(p);
+  }
+  if (id.startsWith("pay-debt-")) {
+    const p = prod("pay-debt-");
+    return !p || !deepDebt(p) || p.priorities.debt / Math.max(0.01, p.priorities.debt + p.priorities.bugs + p.priorities.features) >= 0.3;
+  }
+  if (id.startsWith("fix-bugs-")) {
+    const p = prod("fix-bugs-");
+    return !p || !buggy(p) || p.priorities.bugs / Math.max(0.01, p.priorities.debt + p.priorities.bugs + p.priorities.features) >= 0.55;
+  }
+  if (id.startsWith("ease-build-")) {
+    const p = prod("ease-build-");
+    return !p || !isFull(s, p) || p.frozen != null || (p.focus?.build ?? 1) <= 0.5;
+  }
+  if (id.startsWith("subsidiary-")) {
+    const x = sub("subsidiary-");
+    return !x || !["sell", "trim"].includes(subsidiaryAdvice(s, x).action);
+  }
+  if (id.startsWith("arm-bench-")) {
+    const x = sub("arm-bench-");
+    return !x || (outsourcingCapacity(s, x).utilization ?? 1) >= UTIL_TARGET - 0.1 || outsourcingCapacity(s, x).bench === 0;
+  }
+  if (id.startsWith("arm-requests-")) {
+    const x = sub("arm-requests-");
+    return !x || !(x.requests ?? []).some((q) => candidatesFor(s, x, q).length);
+  }
+  if (id.startsWith("arm-director-")) {
+    const x = sub("arm-director-");
+    return !x || !!directorOf(s, x);
+  }
+  switch (id) {
+    case "track-operating-revenue": // not something you can do: goals from older saves count it as read
+      return true;
+    case "stop-cash-drain":
+      return cashRunway(s) >= 6;
+    case "chase-invoices":
+      return overdue(s).reduce((a, i) => a + i.amt, 0) < burn(s) * 0.5;
+    case "earn-something":
+      return s.contracts.length > 0 || liveOf(s).length > 0;
+    case "close-support-posts":
+      return !s.jobs.some((j) => j.role === "support");
+    case "close-stale-jobs":
+      return staleJobs(s).length === 0;
+    case "assign-marketing":
+      return noMarketing(s).length === 0;
+    case "rebalance-support":
+      return supportLoad(s).ratio <= SUPPORT_OVER;
+    case "add-support":
+      return supportLoad(s).ratio >= SUPPORT_SHORT || s.jobs.some((j) => j.role === "support");
+    case "watch-servers":
+      return !liveOf(s).some(unwatched);
+    case "secure-products":
+      return !liveOf(s).some(insecure);
+    case "pause-feature-work":
+      return !liveOf(s).some((p) => isFull(s, p) && p.frozen == null && (p.focus?.build ?? 1) > 0.5);
+    case "fix-client-work":
+      return !s.teams.some((t) => !t.sub && t.members.length && (t.focus === "clients" || t.duties?.includes("clients")));
+    case "fund-new-products":
+      return s.products.some((p) => p.stage === "dev");
+    default:
+      return false;
+  }
+}
 
 function productRow(s: GameState, p: Product): AdvisorProduct {
   const pm = productMarket(s, p),
@@ -205,11 +327,19 @@ export function advisorReport(s: GameState): AdvisorReport {
   const buildPeople = teamPeople("build"),
     supportPeople = new Set(s.teams.filter((t) => t.duties?.includes("support")).flatMap((t) => t.members)).size,
     growthPeople = new Set(s.teams.filter((t) => t.duties?.includes("growth")).flatMap((t) => t.members)).size,
-    clientTeams = s.teams.filter((t) => t.focus === "clients" || t.duties?.includes("clients")),
+    // [#351] an outsourcing company's teams have their own review: they are not "client work in the parent"
+    clientTeams = s.teams.filter((t) => !t.sub && (t.focus === "clients" || t.duties?.includes("clients"))),
     clientPeople = new Set(clientTeams.flatMap((t) => t.members)).size;
-  const clientRevenue = last12.reduce(
-      (a, m) => a + Object.entries(m.books?.rev ?? {}).reduce((b, [k, v]) => b + (k.startsWith("Client work|") ? v : 0), 0),
+  const armRevenue = (s.subs ?? []).reduce(
+      (a, x) => a + (x.kind === "outsourcing" ? (x.revLog ?? []).filter((e) => e.d > s.day - 365).reduce((b, e) => b + e.amt, 0) : 0),
       0,
+    ),
+    clientRevenue = Math.max(
+      0,
+      last12.reduce(
+        (a, m) => a + Object.entries(m.books?.rev ?? {}).reduce((b, [k, v]) => b + (k.startsWith("Client work|") ? v : 0), 0),
+        0,
+      ) - armRevenue,
     ),
     clientCost =
       clientTeams.reduce(
@@ -217,7 +347,7 @@ export function advisorReport(s: GameState): AdvisorReport {
           a +
           t.members.reduce((b, id) => {
             const p = s.people.find((x) => x.id === id);
-            return b + (p ? p.salary * (1 + employerSS(s, p)) : 0);
+            return b + (p && !p.founder ? p.salary * (1 + employerSS(s, p)) : 0);
           }, 0),
         0,
       ) * 12;
@@ -272,7 +402,7 @@ export function advisorReport(s: GameState): AdvisorReport {
     organic6,
     organicPrev6,
     organicGrowth6,
-    heads: s.people.length + (s.subs ?? []).reduce((a, x) => a + x.heads, 0),
+    heads: s.people.length + groupSubHeads(s),
     rank: me?.rank ?? 0,
     stage: st.l,
     nextStage: STAGES[st.k + 1]?.l ?? null,
@@ -284,6 +414,7 @@ export function advisorReport(s: GameState): AdvisorReport {
     growthPeople,
     clientPeople,
     clientRevenue,
+    runway: cashRunway(s),
     clientCost,
     highRisk,
     delegated,
@@ -292,20 +423,122 @@ export function advisorReport(s: GameState): AdvisorReport {
     supportStaffingNeed,
     stalePosts: staleList.length,
   };
-  const findings: AdvisorFinding[] = [];
-  const add = (f: AdvisorFinding) => findings.push(f);
-  const totalMrr = Math.max(1, mrrNow);
+  const findings: AdvisorFinding[] = [],
+    actions: AdvisorAction[] = [];
+  /** One problem, with the ways to solve it. */
+  const add = (f: AdvisorFinding, ...acts: Omit<AdvisorAction, "solves">[]) => {
+    findings.push(f);
+    for (const a of acts) if (!actions.some((x) => x.id === a.id)) actions.push({ ...a, solves: f.id });
+  };
+  const totalMrr = Math.max(1, mrrNow),
+    raw = (id: string) => s.products.find((x) => x.id === id)!,
+    names = (l: { name: string }[], n = 4) =>
+      l.length > n
+        ? tr("{{list}} and {{n}} more", {
+            list: l
+              .slice(0, n)
+              .map((x) => x.name)
+              .join(", "),
+            n: l.length - n,
+          })
+        : l.map((x) => x.name).join(", "),
+    staff = s.people.length - 1;
 
-  // 1. One-off asset sales inflate reported trailing revenue.
-  if (oneOffTTM > Math.max(500_000, reportedTTM * 0.05)) {
-    const organic = reportedTTM - oneOffTTM;
+  // ── Money ────────────────────────────────────────────────────────────────────────────────────────────────────────
+  const runway = metrics.runway;
+  if (s.company && runway < 12) {
+    const loss = s.cash > 0 ? s.cash / Math.max(0.01, runway) : 0,
+      cuts = costCuts(s).slice(0, 3);
+    add(
+      {
+        id: "runway",
+        area: "money",
+        severity: runway < 6 ? "critical" : "warn",
+        title:
+          runway < 0.5 ? tr("The money is running out now") : tr("Money for {{n}} more months", { n: runway.toFixed(runway < 3 ? 1 : 0) }),
+        detail: tr(
+          "The last closed months lost {{v0}} each on average, and {{v1}} is left in the bank. Hiring and new bets wait until income covers more of it, or new money comes in.",
+          { v0: fmt$(Math.round(loss)), v1: fmt$(Math.round(s.cash)) },
+        ),
+        evidence: [
+          { label: tr("Cash"), value: fmt$(Math.round(s.cash)) },
+          { label: tr("Monthly payroll"), value: fmt$(Math.round(payroll(s))) },
+          ...(cuts.length ? [{ label: tr("Could be cut"), value: cuts.map((c) => c.l).join(" · ") }] : []),
+        ],
+        go: "finance",
+      },
+      {
+        id: "stop-cash-drain",
+        horizon: "now",
+        title: tr("Get to six months of cash"),
+        detail: tr(
+          "Take client work, cut the costs listed here, or raise money or a loan before you need it: terms are worse when cash is gone.",
+        ),
+        effect: tr("Buys time for everything else"),
+        go: "finance",
+      },
+    );
+  }
+  if (s.company && staff > 0 && !live.length && !s.contracts.length && !(s.subs ?? []).length)
+    add(
+      {
+        id: "no-income",
+        area: "money",
+        severity: "warn",
+        title: tr("Nothing brings in money yet"),
+        detail: tr("People are on the payroll, but no product is live and no client job is running."),
+        evidence: [
+          { label: tr("Monthly payroll"), value: fmt$(Math.round(payroll(s))) },
+          { label: tr("In development"), value: String(s.products.filter((p) => p.stage !== "live").length) },
+          { label: tr("Open offers"), value: String(s.offers.length) },
+        ],
+        go: "work",
+      },
+      {
+        id: "earn-something",
+        horizon: "now",
+        title: tr("Take a client job or launch"),
+        detail: tr("Client work pays within weeks; a product takes months to find its users."),
+        effect: tr("Pays part of the salaries while the product grows"),
+        go: s.offers.length ? "work:offers" : "products",
+      },
+    );
+  const late = overdue(s),
+    lateAmt = late.reduce((a, i) => a + i.amt, 0);
+  if (lateAmt > burn(s) * 0.5 && lateAmt > 2000)
+    add(
+      {
+        id: "overdue-invoices",
+        area: "money",
+        severity: lateAmt > burn(s) * 2 ? "critical" : "warn",
+        title: tr("Clients owe you {{v0}} past the due date", { v0: fmt$(Math.round(lateAmt)) }),
+        detail: tr("That is {{n}} months of costs you have already earned. Remind them, or let Finance collect with a policy.", {
+          n: (lateAmt / Math.max(1, burn(s))).toFixed(1),
+        }),
+        evidence: [...late]
+          .sort((a, b) => b.amt - a.amt)
+          .slice(0, 4)
+          .map((i) => ({ label: i.client, value: tr("{{v0}}, {{n}} days late", { v0: fmt$(i.amt), n: s.day - i.due }) })),
+        go: "finance:inv",
+      },
+      {
+        id: "chase-invoices",
+        horizon: "now",
+        title: tr("Collect the overdue invoices"),
+        detail: tr("Start with the largest ones."),
+        effect: tr("Cash you don't have to earn again"),
+        go: "finance:inv",
+      },
+    );
+  if (oneOffTTM > Math.max(500_000, reportedTTM * 0.05))
     add({
       id: "one-off-cliff",
-      severity: "critical",
+      area: "money",
+      severity: oneOffTTM > reportedTTM * 0.25 ? "critical" : "warn",
       title: tr("Reported revenue includes {{v0}} of one-off asset sales", { v0: fmt$(oneOffTTM) }),
       detail: tr(
         "Trailing revenue is {{v1}}, but {{v2}} is organic operations. As those sales roll out of the 12-month window, reported revenue and valuation drop unless organic revenue grows.",
-        { v1: fmt$(reportedTTM), v2: fmt$(organic) },
+        { v1: fmt$(reportedTTM), v2: fmt$(reportedTTM - oneOffTTM) },
       ),
       evidence: [
         { label: tr("Reported TTM"), value: fmt$(reportedTTM) },
@@ -314,13 +547,13 @@ export function advisorReport(s: GameState): AdvisorReport {
       ],
       go: "finance",
     });
-  }
-  // 2. Organic revenue trend.
-  if (organicPrev6 > 0 && organicGrowth6 < 0.05) {
+  // half-years are only compared once both are complete
+  if (s.monthly.length >= 12 && organicPrev6 > 0 && organicGrowth6 < 0.05)
     add({
       id: "organic-stall",
-      severity: organicGrowth6 < -0.02 ? "critical" : "warn",
-      title: tr("Organic revenue is flat or falling"),
+      area: "money",
+      severity: organicGrowth6 < -0.1 ? "critical" : "warn",
+      title: organicGrowth6 < -0.02 ? tr("Organic revenue is falling") : tr("Organic revenue has stopped growing"),
       detail: tr("The last six months produced {{v0}} of operating revenue versus {{v1}} in the previous six ({{v2}}).", {
         v0: fmt$(organic6),
         v1: fmt$(organicPrev6),
@@ -331,603 +564,791 @@ export function advisorReport(s: GameState): AdvisorReport {
         { label: tr("Previous 6 months"), value: fmt$(organicPrev6) },
         { label: tr("MRR now"), value: fmt$(mrrNow) },
       ],
-      go: "products",
+      go: live.length ? "products" : "work",
     });
-  }
-  // 3. Products above their market ceiling: organic acquisition is zero there.
+  const burnNow = Math.max(1, burn(s)),
+    monthsCash = s.cash / burnNow;
+  if (s.cash > 1_000_000 && monthsCash > 24)
+    add(
+      {
+        id: "cash-not-constraint",
+        area: "money",
+        severity: "info",
+        title: tr("Idle cash: {{v0}}", { v0: fmt$(Math.round(s.cash)) }),
+        detail: tr(
+          "It covers {{v1}} months of costs. Two years is a careful reserve; the rest earns more in products, people or companies.",
+          {
+            v1: Math.round(monthsCash),
+          },
+        ),
+        evidence: [
+          { label: tr("Monthly burn"), value: fmt$(burnNow) },
+          { label: tr("Free above two years"), value: fmt$(Math.round(s.cash - 24 * burnNow)) },
+        ],
+        go: "finance",
+      },
+      {
+        id: "deploy-cash",
+        horizon: "later",
+        title: tr("Put idle cash to work"),
+        detail: tr("Fund a new product, more sales, or look at the companies for sale."),
+        effect: tr("Growth from money that is doing nothing"),
+        go: "world:buy",
+      },
+    );
+
+  // ── Products ─────────────────────────────────────────────────────────────────────────────────────────────────────
   const atCeiling = products.filter((p) => p.atCeiling),
     ceilingMrr = atCeiling.reduce((a, p) => a + p.mrr, 0),
-    ceilingShare = ceilingMrr / totalMrr;
-  if (atCeiling.length >= 2 && ceilingShare >= 0.2) {
+    ceilingShare = ceilingMrr / totalMrr,
+    dev = s.products.filter((p) => p.stage !== "live").length,
+    avgRating = products.length ? products.reduce((a, p) => a + p.rating, 0) / products.length : 0;
+  if (atCeiling.length >= 2 && ceilingShare >= 0.2)
     add({
       id: "portfolio-ceiling",
+      area: "products",
       severity: ceilingShare >= 0.5 ? "critical" : "warn",
-      title: tr("{{n}} products are above their demand ceiling ({{p}}% of MRR)", {
-        n: atCeiling.length,
-        p: Math.round(ceilingShare * 100),
-      }),
+      title: tr("Full markets: {{n}} products, {{p}}% of MRR", { n: atCeiling.length, p: Math.round(ceilingShare * 100) }),
       detail: tr(
-        "Unless users are below the share-based market ceiling, Bass adoption adds no new users. These products can only shrink or be revived with more share, a wider market/industry, pricing changes or new products.",
+        "Everyone who would use them, at your share of the market, already does: marketing and features bring nobody new. They grow only with more share, a wider industry or new prices; new growth needs new products.",
       ),
       evidence: [
         { label: tr("Products at ceiling"), value: `${atCeiling.length} / ${products.length}` },
         { label: tr("MRR at ceiling"), value: fmt$(ceilingMrr) },
-        {
-          label: tr("Top affected"),
-          value: atCeiling
-            .slice(0, 4)
-            .map((p) => p.name)
-            .join(", "),
-        },
+        { label: tr("Top affected"), value: names(atCeiling) },
       ],
       go: "products",
     });
-  }
-  // 4. Industry-restricted products.
-  const locked = products.filter((p) => p.industry);
+  const locked = products
+    .filter((p) => p.industry)
+    .map((p) => {
+      const q = raw(p.id),
+        ind = INDUSTRY[p.industry!],
+        value = p.model === "ads" ? 1 : (ind?.value ?? 1),
+        ref = refPrice(q);
+      return { p, ind, value, share: ind?.share ?? 0.01, broad: ref / Math.max(0.01, value), open: value <= 1 / 0.95 };
+    });
   if (locked.length) {
-    const lockedMrr = locked.reduce((a, p) => a + p.mrr, 0);
+    const wide = locked.filter((l) => l.open);
+    add(
+      {
+        id: "industry-locks",
+        area: "products",
+        severity: wide.length ? "warn" : "info",
+        title: tr("Sold to one industry only: {{list}}", { list: names(locked.map((l) => l.p)) }),
+        detail: wide.length
+          ? tr("Opening them to every industry reaches many more buyers at about the same price.")
+          : tr(
+              "Their industry pays well above the market: opening them up would cut the price more than it helps. Keep them, and plan a separate product for everyone else.",
+            ),
+        evidence: locked.map((l) => ({
+          label: l.p.name,
+          value: tr("{{ind}}: {{p}}% of buyers, pay ×{{v}}", {
+            ind: tr(l.ind?.l ?? l.p.industry ?? ""),
+            p: (l.share * 100).toFixed(1),
+            v: l.value.toFixed(2),
+          }),
+        })),
+        go: "products",
+      },
+      ...wide.map((l) => ({
+        id: `industry-${l.p.id}`,
+        horizon: "now" as const,
+        title: tr("Switch {{name}} to Every industry", { name: l.p.name }),
+        detail: tr("The broad market expects about {{price}}: check the price after switching.", { price: fmt$(l.broad) }),
+        effect: tr("Opens the full category (~{{x}}× addressable spending)", { x: (1 / Math.max(0.001, l.share * l.value)).toFixed(0) }),
+        go: "products",
+        product: l.p.id,
+        act: { t: "industry", id: l.p.id, industry: "" } as Action,
+      })),
+    );
+  }
+  const noMkt = noMarketing(s),
+    noMktMrr = noMkt.reduce((a, p) => a + p.mrr, 0);
+  if (noMkt.length && noMktMrr / totalMrr >= 0.05)
+    add(
+      {
+        id: "no-marketing",
+        area: "products",
+        severity: "warn",
+        title: tr("Nobody markets {{list}}", { list: names(noMkt) }),
+        detail: tr("They still have room to grow and bring in {{v0}} a month, but new users only find them by word of mouth.", {
+          v0: fmt$(Math.round(noMktMrr)),
+        }),
+        evidence: noMkt.slice(0, 6).map((p) => ({ label: p.name, value: tr("{{v0}} a month", { v0: fmt$(Math.round(p.mrr)) }) })),
+        go: "team:teams",
+      },
+      {
+        id: "assign-marketing",
+        horizon: "now",
+        title: tr("Put a marketer on them"),
+        detail: tr("Give a team the marketing duty for these products, or hire a marketer."),
+        effect: tr("New users for {{p}}% of your MRR", { p: Math.round((noMktMrr / totalMrr) * 100) }),
+        go: "team:teams",
+      },
+    );
+  for (const q of live
+    .filter(lowPrice)
+    .sort((a, b) => b.mrr - a.mrr)
+    .slice(0, 3)) {
+    const ref = refPrice(q),
+      to = Math.round(ref * 0.9 * 100) / 100;
+    add(
+      {
+        id: `low-price-${q.id}`,
+        area: "products",
+        severity: "info",
+        title: tr("{{name}} is priced well under the market", { name: q.name }),
+        detail: tr("You charge {{v0}}; customers expect about {{v1}}. A low price wins users, but it can leave money on the table.", {
+          v0: fmt$(q.price),
+          v1: fmt$(ref),
+        }),
+        evidence: [
+          { label: tr("Your price"), value: fmt$(q.price) },
+          { label: tr("Market price"), value: fmt$(ref) },
+        ],
+        go: "products",
+      },
+      {
+        id: `raise-price-${q.id}`,
+        horizon: "next",
+        title: tr("Raise {{name}} to {{v0}}", { name: q.name, v0: fmt$(to) }),
+        detail: tr("Still 10% under the market."),
+        effect: tr("More revenue from every new customer"),
+        go: "products",
+        product: q.id,
+        act: { t: "price", id: q.id, price: to } as Action,
+      },
+    );
+  }
+  for (const q of live.filter(badAdRate)) {
+    const best = bestAdRate(q);
+    add(
+      {
+        id: `ad-rate-${q.id}`,
+        area: "products",
+        severity: "info",
+        title: tr("{{name}}'s ad rate is not at the long-run optimum", { name: q.name }),
+        detail:
+          q.price > best
+            ? tr("Too many ads: people leave sooner than the extra ads pay.")
+            : tr("You could show more ads before people start to leave over them."),
+        evidence: [{ label: tr("Ad rate per user"), value: `€${q.price.toFixed(2)} → €${best.toFixed(2)}` }],
+        go: "products",
+      },
+      {
+        id: `ad-rate-${q.id}`,
+        horizon: "now",
+        title: tr("Set {{name}} ad rate to €{{price}}", { name: q.name, price: best.toFixed(2) }),
+        detail: tr("Current €{{v0}}/user vs the long-run optimum €{{v1}}/user. This is the one-click Set on the product page.", {
+          v0: q.price.toFixed(2),
+          v1: best.toFixed(2),
+        }),
+        effect: tr("More ad revenue over each user's lifetime"),
+        go: "products",
+        product: q.id,
+        act: { t: "price", id: q.id, price: best } as Action,
+      },
+    );
+  }
+  if (products.length >= 2 && dev === 0 && (ceilingShare >= 0.3 || products.length >= 6)) {
+    const mine = new Set(s.products.map((p) => p.cat)),
+      open = opportunities(s)
+        .filter((o) => !mine.has(o.cat))
+        .slice(0, 3);
+    add(
+      {
+        id: "no-new-product",
+        area: "products",
+        severity: "warn",
+        title: tr("No new product is in development"),
+        detail: tr(
+          "Every product slows down as its market fills. The next one has to start before that shows in revenue: it takes months to build and years to grow.",
+        ),
+        evidence: [
+          { label: tr("Live products"), value: String(products.length) },
+          ...open.map((o) => ({
+            label: tr(CATS[o.cat].l),
+            value: tr("{{v0}} a month for a good product", { v0: fmt$(Math.round(o.rev)) }),
+          })),
+        ],
+        go: "products",
+      },
+      {
+        id: "fund-new-products",
+        horizon: "next",
+        title: open[0] ? tr("Start a product: {{cat}}", { cat: tr(CATS[open[0].cat].l) }) : tr("Start a new product"),
+        detail: tr("Two or three builders are enough for a first version."),
+        effect: tr("The next product that grows"),
+        go: "products",
+      },
+    );
+  }
+  const engines = products.filter((p) => p.growthYoy != null && p.growthYoy >= 0.15 && p.mrr >= 1000);
+  if (engines.length)
     add({
-      id: "industry-locks",
-      severity: "warn",
-      title: tr("{{n}} products are limited to one industry ({{v0}} of MRR)", {
-        n: locked.length,
-        v0: fmt$(lockedMrr),
-      }),
-      detail: tr(
-        "The industry multiplies both the market size and the price customers pay. Broadening to Every industry increases the addressable market but lowers the market reference price; test it product by product and reprice, especially where enterprise deals dominate.",
-      ),
-      evidence: locked.map((p) => ({
+      id: "growth-engines",
+      area: "products",
+      severity: "good",
+      title: tr("Still growing: {{list}}", { list: names(engines) }),
+      detail: tr("Give these marketing and sales people first: they pay back sooner than a new bet."),
+      evidence: engines.slice(0, 6).map((p) => ({
         label: p.name,
-        value: `${INDUSTRY[p.industry!]?.l ?? p.industry} · ${Math.round((INDUSTRY[p.industry!]?.share ?? 0) * 1000) / 10}% of buyers · broad ceiling ~${Math.round(p.ceiling / Math.max(0.001, INDUSTRY[p.industry!]?.share ?? 1)).toLocaleString()}`,
+        value: tr("{{v0}} a month, +{{p}}% in a year", { v0: fmt$(p.mrr), p: Math.round(p.growthYoy! * 100) }),
       })),
       go: "products",
     });
-  }
-  // 5. No marketing on material products.
-  const noMkt = products.filter((p) => p.marketing <= 0.001 && p.mrr >= 1000),
-    noMktMrr = noMkt.reduce((a, p) => a + p.mrr, 0);
-  if (noMkt.length && noMktMrr / totalMrr >= 0.05) {
-    add({
-      id: "no-marketing",
-      severity: "warn",
-      title: tr("{{n}} products worth {{v0}}/month have no marketing", { n: noMkt.length, v0: fmt$(noMktMrr) }),
-      detail: tr(
-        "Marketing raises new-user arrivals (adstock curve). Reassign growth time or teams from overstaffed support/build before buying more capacity.",
-      ),
-      evidence: noMkt.slice(0, 6).map((p) => ({ label: p.name, value: `${fmt$(p.mrr)}/mo · mkt 0` })),
-      go: "team",
-    });
-  }
-  // 6. Support overcapacity.
-  if (supportRatio > 1.5 && supportDemand > 0) {
-    add({
-      id: "support-overcapacity",
-      severity: "warn",
-      title: tr("Support capacity is {{v0}}× ticket demand", { v0: supportRatio.toFixed(1) }),
-      detail: tr(
-        "Effective support answers {{v1}} tickets/day against {{v2}} coming in. Only products with waits over 2 days need more; move excess support people to sales, marketing or new products.",
-        {
+
+  // ── Technology ───────────────────────────────────────────────────────────────────────────────────────────────────
+  for (const q of live.filter(buggy).slice(0, 3))
+    add(
+      {
+        id: `bugs-${q.id}`,
+        area: "tech",
+        severity: q.ratingNow < 3 ? "critical" : "warn",
+        title: tr("Bugs are sinking {{name}}", { name: q.name }),
+        detail: tr("Users rate it {{v0}}★ now and {{n}} bugs are open. Each one also adds support tickets.", {
+          v0: q.ratingNow.toFixed(1),
+          n: Math.round(q.bugs),
+        }),
+        evidence: [
+          { label: tr("Open bugs"), value: String(Math.round(q.bugs)) },
+          { label: tr("Rating"), value: `${q.ratingNow.toFixed(1)}★` },
+        ],
+        go: "products",
+      },
+      {
+        id: `fix-bugs-${q.id}`,
+        horizon: "now",
+        title: tr("Bugs first on {{v0}}", { v0: q.name }),
+        detail: tr("Priorities 60% bugs, 30% features, 10% tech debt."),
+        effect: tr("The rating recovers, and fewer people leave"),
+        go: "products",
+        product: q.id,
+        act: { t: "priorities", id: q.id, bugs: 0.6, features: 0.3, debt: 0.1 } as Action,
+      },
+    );
+  for (const q of live
+    .filter(deepDebt)
+    .sort((a, b) => b.debt - a.debt)
+    .slice(0, 3))
+    add(
+      {
+        id: `debt-${q.id}`,
+        area: "tech",
+        severity: q.debt >= 75 ? "critical" : "warn",
+        title: tr("{{name}} is buried in technical debt", { name: q.name }),
+        detail: tr("Everything on it is slower to build, breaks more often and drags its quality down. It only gets dearer to fix."),
+        evidence: [
+          { label: tr("Technical debt"), value: `${Math.round(q.debt)} / 100` },
+          { label: tr("Uptime"), value: `${q.uptime.toFixed(2)}%` },
+        ],
+        go: "products",
+      },
+      {
+        id: `pay-debt-${q.id}`,
+        horizon: "now",
+        title: tr("Pay down debt on {{name}}", { name: q.name }),
+        detail: tr("Priorities 40% tech debt, 30% features, 30% bugs until it is under control."),
+        effect: tr("Faster features and fewer outages later"),
+        go: "products",
+        product: q.id,
+        act: { t: "priorities", id: q.id, debt: 0.4, features: 0.3, bugs: 0.3 } as Action,
+      },
+    );
+  const dark = live.filter(unwatched);
+  if (dark.length)
+    add(
+      {
+        id: "servers-unwatched",
+        area: "tech",
+        severity: "warn",
+        title: tr("Nobody watches the servers of {{list}}", { list: names(dark) }),
+        detail: tr("With so little ops time an outage is noticed late: hours of downtime instead of minutes."),
+        evidence: dark.slice(0, 5).map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(opsCover(p) * 100) }) })),
+        go: "team:teams",
+      },
+      {
+        id: "watch-servers",
+        horizon: "now",
+        title: tr("Cover operations"),
+        detail: tr("Give a team the operations duty for them, or hire an ops engineer."),
+        effect: tr("Outages end in minutes, not hours"),
+        go: "team:teams",
+      },
+    );
+  const weak = live.filter(insecure);
+  if (weak.length)
+    add(
+      {
+        id: "weak-security",
+        area: "tech",
+        severity: weak.some((p) => p.users > 100_000) ? "critical" : "warn",
+        title: tr("Weak security on {{list}}", { list: names(weak) }),
+        detail: tr("{{n}} people trust you with their data. A breach takes longer to find and costs more when nobody works on security.", {
+          n: weak.reduce((a, p) => a + Math.round(p.users), 0).toLocaleString(),
+        }),
+        evidence: weak.slice(0, 5).map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(secLevel(p) * 100) }) })),
+        go: "team:teams",
+      },
+      {
+        id: "secure-products",
+        horizon: "next",
+        title: tr("Give someone security work"),
+        detail: tr("A team with the security duty, or a security engineer."),
+        effect: tr("Fewer, shorter and cheaper breaches"),
+        go: "team:teams",
+      },
+    );
+  const easing = atCeiling.filter((p) => raw(p.id).frozen == null && (raw(p.id).focus?.build ?? 1) > 0.5);
+  if (buildPeople >= 20 && atCeiling.length >= 3 && avgRating >= 4.3)
+    add(
+      {
+        id: "build-overcapacity",
+        area: "tech",
+        severity: "warn",
+        title: tr("Builders keep improving products that can't grow"),
+        detail: tr("{{n}} people can build, {{v1}} products have full markets and the average rating is already {{v0}}★.", {
+          n: buildPeople,
+          v1: atCeiling.length,
+          v0: avgRating.toFixed(1),
+        }),
+        evidence: [
+          { label: tr("Build people"), value: String(buildPeople) },
+          { label: tr("Growth people"), value: String(growthPeople) },
+          { label: tr("Full markets"), value: names(atCeiling) },
+        ],
+        go: "team:teams",
+      },
+      ...easing.slice(0, 3).map((p) => ({
+        id: `ease-build-${p.id}`,
+        horizon: "now" as const,
+        title: tr("Low development priority on {{name}}", { name: p.name }),
+        detail: tr("Its market is full: teams with other work spend less time on it."),
+        effect: tr("Frees builder time from products that cannot acquire users"),
+        go: "products",
+        product: p.id,
+        act: { t: "prodFocus", id: p.id, duty: "build", v: 0.5 } as Action,
+      })),
+    );
+
+  // ── People ───────────────────────────────────────────────────────────────────────────────────────────────────────
+  const slow = products.filter((p) => p.wait > 2);
+  const posts = s.jobs.filter((j) => j.role === "support");
+  if (supportRatio > SUPPORT_OVER && ((supportDemand > 0 && supportPeople > 0) || (posts.length > 0 && live.length > 0))) {
+    const excess = Math.max(1, Math.round(supportPeople * (1 - 1 / supportRatio)));
+    add(
+      {
+        id: "support-overcapacity",
+        area: "people",
+        severity: supportPeople >= 5 ? "warn" : "info",
+        title:
+          supportPeople > 0 && supportDemand > 0
+            ? tr("Support capacity is {{v0}}× ticket demand", { v0: supportRatio.toFixed(1) })
+            : tr("Open support posts without the tickets for them"),
+        detail: tr("Support can answer {{v1}} tickets a day and {{v2}} come in. Some of these people could do other work.", {
           v1: supportCapacity.toFixed(0),
           v2: supportDemand.toFixed(0),
-        },
-      ),
-      evidence: [
-        { label: tr("Support people"), value: String(supportPeople) },
-        { label: tr("Tickets/day"), value: supportDemand.toFixed(0) },
-        { label: tr("Capacity/day"), value: supportCapacity.toFixed(0) },
-        {
-          label: tr("Products with wait > 2d"),
-          value:
-            products
-              .filter((p) => p.wait > 2)
-              .map((p) => p.name)
-              .join(", ") || "—",
-        },
-      ],
-      go: "team",
-    });
-  }
-  // 7. Feature work is not the bottleneck.
-  const avgRating = products.length ? products.reduce((a, p) => a + p.rating, 0) / products.length : 0;
-  if (buildPeople >= 20 && atCeiling.length >= 3 && avgRating >= 4.3) {
-    add({
-      id: "build-overcapacity",
-      severity: "warn",
-      title: tr("{{n}} builders are improving products that are already at the market ceiling", { n: buildPeople }),
-      detail: tr(
-        "Average rating is {{v0}} and {{v1}} products have no acquisition because users are above their ceiling. Pause feature work on at-ceiling products and move builders to new products, sales or capacity that opens new markets.",
-        { v0: avgRating.toFixed(2), v1: atCeiling.length },
-      ),
-      evidence: [
-        { label: tr("Build people"), value: String(buildPeople) },
-        { label: tr("Growth people"), value: String(growthPeople) },
-        { label: tr("Average rating"), value: avgRating.toFixed(2) },
-      ],
-      go: "team",
-    });
-  }
-  // 8. Client work economics.
-  if (clientPeople >= 3 && clientCost > 0 && clientRevenue < clientCost * 1.15 && clientRevenue < operatingTTM * 0.1) {
-    add({
-      id: "client-work-return",
-      severity: "warn",
-      title: tr("Client work uses {{n}} people for {{v0}} a year", { n: clientPeople, v0: fmt$(clientRevenue) }),
-      detail: tr(
-        "Client work revenue over the last 12 months is {{v0}} against roughly {{v1}} of direct salary and employer cost. Consider spinning the team into an outsourcing subsidiary or redeploying people to product growth.",
-        { v0: fmt$(clientRevenue), v1: fmt$(clientCost) },
-      ),
-      evidence: [
-        { label: tr("Client revenue (12m)"), value: fmt$(clientRevenue) },
-        { label: tr("Direct cost (12m)"), value: fmt$(clientCost) },
-        { label: tr("Client people"), value: String(clientPeople) },
-      ],
-      go: "work",
-    });
-  }
-  // 9. No new product in development.
-  const dev = s.products.filter((p) => p.stage !== "live").length;
-  if (products.length >= 6 && dev === 0) {
-    add({
-      id: "no-new-product",
-      severity: "warn",
-      title: tr("No new product is in development"),
-      detail: tr(
-        "All {{n}} products are live, and {{c}} products are already at their ceiling. Without a new S-curve, new categories or acquisitions, the portfolio can only trade share.",
-        { n: products.length, c: atCeiling.length },
-      ),
-      evidence: [
-        { label: tr("Live products"), value: String(products.length) },
-        { label: tr("In development"), value: "0" },
-        { label: tr("Growth people"), value: String(growthPeople) },
-      ],
-      go: "products",
-    });
-  }
-  // 10. Growth engines worth protecting.
-  const engines = products.filter((p) => p.growthYoy != null && p.growthYoy >= 0.15 && p.mrr >= 1000);
-  if (engines.length) {
-    add({
-      id: "growth-engines",
-      severity: "good",
-      title: tr("{{n}} products are still growing", { n: engines.length }),
-      detail: tr(
-        "These are your current growth engines. Give them marketing and sales people first; they have momentum and can pay back faster than a new bet alone.",
-      ),
-      evidence: engines
-        .slice(0, 6)
-        .map((p) => ({ label: p.name, value: `${fmt$(p.mrr)}/mo · ${Math.round(p.growthYoy! * 100)}% YoY MRR` })),
-      go: "products",
-    });
-  }
-  // 11. Loss-making / shrinking acquired subsidiaries.
-  for (const x of s.subs ?? []) {
-    if (x.kind === "outsourcing") continue;
-    const adv = subsidiaryAdvice(s, x),
-      trim = suggestedTrim(s, x);
-    if ((x.margin < -0.02 || x.g < -0.05) && (adv.action === "sell" || adv.action === "trim")) {
-      add({
-        id: `subsidiary-${x.id}`,
-        severity: "warn",
-        title: tr("{{name}} is losing money or shrinking", { name: x.name }),
+        }),
+        evidence: [
+          { label: tr("Support people"), value: String(supportPeople) },
+          { label: tr("Could move"), value: String(excess) },
+          { label: tr("Products with wait > 2d"), value: slow.length ? names(slow) : "—" },
+        ],
+        go: "team:teams",
+      },
+      ...(posts.length
+        ? [
+            {
+              id: "close-support-posts",
+              horizon: "now" as const,
+              title: tr("Cancel the open support posts ({{n}})", { n: supportSlots }),
+              detail: tr("There is already more support than tickets."),
+              effect: tr("Stops the support overhang from being hired"),
+              go: "team:hiring",
+              act: { t: "closeJobs", ids: posts.map((j) => j.id) } as Action,
+            },
+          ]
+        : []),
+      ...(supportPeople >= 3
+        ? [
+            {
+              id: "rebalance-support",
+              horizon: "now" as const,
+              title: tr("Move spare support people ({{n}}) to growth or new products", { n: excess }),
+              detail: tr("Keep enough of them where people wait over two days."),
+              effect: tr("Adds growth or product capacity with no hiring cost"),
+              go: "team:teams",
+            },
+          ]
+        : []),
+    );
+  } else if (supportDemand >= 5 && supportRatio < SUPPORT_SHORT)
+    add(
+      {
+        id: "support-short",
+        area: "people",
+        severity: supportRatio < 0.5 ? "critical" : "warn",
+        title: tr("Support answers only {{p}}% of the tickets", { p: Math.round(supportRatio * 100) }),
+        detail: tr("{{v2}} tickets come in a day and there is time for {{v1}}. The queue grows, ratings fall and people leave.", {
+          v1: supportCapacity.toFixed(0),
+          v2: supportDemand.toFixed(0),
+        }),
+        evidence: [
+          { label: tr("Support people"), value: String(supportPeople) },
+          { label: tr("Agents needed"), value: String(Math.ceil(supportStaffingNeed)) },
+          { label: tr("Products with wait > 2d"), value: slow.length ? names(slow) : "—" },
+        ],
+        go: "team:hiring",
+      },
+      {
+        id: "add-support",
+        horizon: "now",
+        title: tr("Hire for support, or give a team the support duty"),
+        detail: tr("The cheapest way to keep the users you already have."),
+        effect: tr("Fewer people leave over slow answers"),
+        go: "team:hiring",
+      },
+    );
+  // sales and marketing against the size of the company: only with something to sell, and room to sell it
+  if (staff >= 10 && live.length && atCeiling.length < products.length && growthPeople < Math.max(2, staff * 0.1))
+    add(
+      {
+        id: "thin-growth",
+        area: "people",
+        severity: "info",
+        title: tr("Few people sell: {{g}} of {{n}}", { g: growthPeople, n: staff }),
         detail: tr(
-          "Revenue is {{rev}} a year, margin {{margin}}%, growth {{g}}. The portfolio review suggests {{action}}: sell for about {{sell}} or trim {{trim}} people (about {{cost}} severance).",
+          "Products with room to grow need someone to find their customers. {{p}}% of your MRR is enterprise deals that fade unless somebody renews them.",
           {
-            rev: fmt$(x.rev),
-            margin: Math.round(x.margin * 100),
-            g: `${x.g < 0 ? "−" : "+"}${Math.abs(Math.round(x.g * 100))}%`,
-            action: adv.action === "sell" ? tr("sell") : tr("trim staff"),
-            sell: fmt$(adv.sellPrice),
-            trim: trim.n,
-            cost: fmt$(trim.cost),
+            p: Math.round((bonusMrr / Math.max(1, mrrNow)) * 100),
           },
         ),
         evidence: [
-          { label: tr("Value now"), value: fmt$(Math.round(adv.worth)) },
-          { label: tr("Sale price"), value: fmt$(adv.sellPrice) },
+          { label: tr("Growth people"), value: String(growthPeople) },
+          { label: tr("Support people"), value: String(supportPeople) },
         ],
-        go: "company:subs",
-      });
-    }
-  }
-  // 12. Hiring pipeline.
-  const stale = s.jobs.filter((j) => s.day - j.posted > 180),
-    supportJobs = s.jobs.filter((j) => j.role === "support").length,
+        go: "team:hiring",
+      },
+      {
+        id: "rebuild-growth",
+        horizon: "next",
+        title: tr("Add sales and marketing people"),
+        detail: tr("Move people who have spare time first, then hire."),
+        effect: tr("Raises new-user acquisition and enterprise renewals"),
+        go: "team:hiring",
+      },
+    );
+  const oldPosts = s.jobs.filter((j) => s.day - j.posted > 180),
     hired12 = s.people.filter((p) => s.day - p.hired <= 365).length,
     exits12 = (s.exits ?? []).filter((e) => s.day - e.d <= 365).length;
-  if (s.jobs.length && (stale.length >= 2 || (s.jobs.length >= 5 && supportJobs / s.jobs.length >= 0.5))) {
-    add({
-      id: "hiring-pipeline",
-      severity: "warn",
-      title: tr("Hiring is concentrated in old support posts"),
-      detail: tr(
-        "{{jobs}} open posts, {{old}} older than 180 days; {{support}} are support. Last 12 months: {{hired}} hires and {{leavers}} leavers. Refresh the pipeline and post for sales, marketing and new-product roles; check held hires (manager, desk or budget).",
-        {
-          jobs: s.jobs.length,
-          old: stale.length,
-          support: supportJobs,
-          hired: hired12,
-          leavers: exits12,
-        },
-      ),
-      evidence: [
-        { label: tr("Open posts"), value: String(s.jobs.length) },
-        { label: tr("Over 180 days"), value: String(stale.length) },
-        { label: tr("Candidates waiting"), value: String(s.inbound.length) },
-      ],
-      go: "team:hiring",
-    });
-  }
-  // 13. Retention risk.
-  if (highRisk >= 5) {
-    add({
-      id: "retention-risk",
-      severity: "warn",
-      title: tr("{{n}} people have high flight risk", { n: highRisk }),
-      detail: tr(
-        "Promotions, pay, acquired-company friction and morale are driving attrition risk. Fix the top risks before they cost key people.",
-      ),
-      evidence: [{ label: tr("People high risk"), value: `${highRisk} / ${s.people.filter((p) => !p.founder).length}` }],
-      go: "team:care",
-    });
-  }
-  // 14. Plan execution.
-  const hist = s.exec?.hist?.slice(0, 3) ?? [];
-  if (hist.length >= 2) {
-    const avg = hist.reduce((a, h) => a + h.avg, 0) / hist.length;
-    if (avg < 0.55)
-      add({
-        id: "execution",
-        severity: "info",
-        title: tr("Quarterly plan scores are weak ({{v0}}%)", { v0: Math.round(avg * 100) }),
+  if (staleList.length || oldPosts.length >= 2)
+    add(
+      {
+        id: "hiring-pipeline",
+        area: "people",
+        severity: oldPosts.length >= 2 ? "warn" : "info",
+        title: tr("Old job posts are still open"),
         detail: tr(
-          "Recent plan scores: {{list}}. Pick fewer goals tied directly to the binding constraints (portfolio ceilings, sales/marketing coverage, new products) instead of long-shot targets.",
-          { list: hist.map((h) => `${h.q}: ${Math.round(h.avg * 100)}%`).join(", ") },
+          "{{old}} posts have been open for over six months and {{stale}} no longer fit this quarter's plan. In the last year: {{hired}} hires, {{leavers}} leavers.",
+          {
+            old: oldPosts.length,
+            stale: staleList.length,
+            hired: hired12,
+            leavers: exits12,
+          },
         ),
+        evidence: [
+          { label: tr("Open posts"), value: String(s.jobs.length) },
+          { label: tr("Candidates waiting"), value: String(s.inbound.length) },
+        ],
+        go: "team:hiring",
+      },
+      ...(staleList.length
+        ? [
+            {
+              id: "close-stale-jobs",
+              horizon: "now" as const,
+              title: tr("Close the posts the plan doesn't need ({{n}})", { n: staleList.length }),
+              detail: tr(
+                "These posts predate this quarter's plan or are no longer needed. Closing them removes outdated roles from the hiring pipeline without firing anyone.",
+              ),
+              effect: tr("Removes stale roles from the hiring pipeline"),
+              go: "team:hiring",
+              act: { t: "closeStaleJobs" } as Action,
+            },
+          ]
+        : []),
+    );
+  if (highRisk >= Math.max(2, Math.min(5, Math.ceil(staff * 0.15))))
+    add(
+      {
+        id: "retention-risk",
+        area: "people",
+        severity: highRisk >= staff * 0.3 ? "critical" : "warn",
+        title: tr("People close to leaving: {{n}} of {{of}}", { n: highRisk, of: staff }),
+        detail: tr("Pay, promotions and morale are pushing them out. Replacing someone costs months of work and what they know."),
+        evidence: care.items
+          .filter((x) => x.risk >= 0.3)
+          .sort((a, b) => b.risk - a.risk)
+          .slice(0, 4)
+          .map((x) => ({ label: x.p.name, value: `${Math.round(x.risk * 100)}%` })),
+        go: "team:care",
+      },
+      {
+        id: "fix-retention",
+        horizon: "next",
+        title: tr("Talk to them first"),
+        detail: tr("Team → People care lists what each of them is missing."),
+        effect: tr("Protects team knowledge and avoids replacement costs"),
+        go: "team:care",
+      },
+    );
+  const hist = s.exec?.hist?.slice(0, 3) ?? [],
+    histAvg = hist.length ? hist.reduce((a, h) => a + h.avg, 0) / hist.length : 1;
+  if (hist.length >= 2 && histAvg < 0.55)
+    add(
+      {
+        id: "execution",
+        area: "people",
+        severity: "info",
+        title: tr("Quarterly plan scores are weak ({{v0}}%)", { v0: Math.round(histAvg * 100) }),
+        detail: tr("Fewer goals, chosen for what holds the company back today, get finished more often than long shots."),
         evidence: hist.map((h) => ({ label: h.q, value: `${Math.round(h.avg * 100)}%` })),
         go: "company:lead",
-      });
-  }
-  // 15. Idle cash.
-  const burnNow = Math.max(1, burn(s)),
-    monthsCash = s.cash / burnNow;
-  if (s.cash > 5_000_000 && monthsCash > 12) {
-    add({
-      id: "cash-not-constraint",
-      severity: "info",
-      title: tr("Cash is not the constraint: {{v0}}, about {{v1}} months of burn", {
-        v0: fmt$(s.cash),
-        v1: Math.round(monthsCash),
-      }),
-      detail: tr("Put idle cash to work in new products, sales and marketing or acquisitions; keep a sensible reserve."),
-      evidence: [
-        { label: tr("Cash"), value: fmt$(s.cash) },
-        { label: tr("Monthly burn"), value: fmt$(burnNow) },
-        { label: tr("Monthly payroll"), value: fmt$(payroll(s)) },
-      ],
-      go: "finance",
-    });
-  }
-  // 16. Ad rate check.
-  const badAds = products.filter((p) => {
-    const rp = s.products.find((x) => x.id === p.id);
-    return rp && rp.model === "ads" && Math.abs(rp.price - bestAdRate(rp)) > 0.02 && rp.users > 1000;
-  });
-  for (const p of badAds) {
-    const rp = s.products.find((x) => x.id === p.id)!;
-    add({
-      id: `ad-rate-${p.id}`,
-      severity: "info",
-      title: tr("{{name}}'s ad rate is not at the long-run optimum", { name: p.name }),
-      detail: tr("Current €{{v0}}/user vs long-run optimum €{{v1}}/user. The product page has a one-click Set button.", {
-        v0: rp.price.toFixed(2),
-        v1: bestAdRate(rp).toFixed(2),
-      }),
-      evidence: [{ label: p.name, value: `€${rp.price.toFixed(2)} → €${bestAdRate(rp).toFixed(2)}` }],
-      go: "products",
-    });
-  }
-  // 17. Delegated management rules: explain who caused the misallocation.
-  if (delegated.length >= 4 && (supportRatio > 1.5 || buildPeople >= 20)) {
+      },
+      {
+        id: "reset-plan",
+        horizon: "next",
+        title: tr("Pick two or three goals next quarter"),
+        detail: tr("Start with the problems marked critical here."),
+        effect: tr("Makes executive effort visible and measurable"),
+        go: "company:lead",
+      },
+    );
+  if (delegated.length >= 4 && (supportRatio > SUPPORT_OVER || buildPeople >= 20))
     add({
       id: "management-delegation",
-      severity: "warn",
-      title: tr("{{n}} people decisions run on delegated automatic rules", { n: delegated.length }),
+      area: "people",
+      severity: "info",
+      title: tr("Automatic rules decide a lot here ({{n}})", { n: delegated.length }),
       detail: tr(
-        "Delegated: {{list}}. Advisor guardrails now keep those rules honest: support requests compare square-root staffing (40 tickets per effective support agent-day) with real effective support capacity, builders are not requested for products at their market ceiling with a rating of 4.3 or more, and headcount plans past 50 people only hire for the work that asks instead of filling gaps with the current mix (support is {{support}}% of staff). This save still has {{slots}} open support slots ({{stale}} stale posts) and {{ratio}}× ticket capacity against demand.",
-        {
-          list: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", "),
-          support: Math.round(supportRoleShare * 100),
-          ratio: supportRatio.toFixed(1),
-          slots: supportSlots,
-          stale: staleList.length,
-        },
+        "Hiring and team sizes follow the rules you delegated. If the mix of people looks wrong, check them before moving anyone by hand.",
       ),
-      evidence: [
-        { label: tr("Delegated controls"), value: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", ") },
-        { label: tr("Open support slots"), value: String(supportSlots) },
-        { label: tr("Square-root staffing needs"), value: tr("{{n}} effective agents", { n: Math.ceil(supportStaffingNeed) }) },
-        { label: tr("Stale job posts"), value: String(staleList.length) },
-      ],
+      evidence: [{ label: tr("Delegated controls"), value: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", ") }],
       go: "team:teams",
     });
-  }
-  if (s.people.filter((p) => !p.founder).length >= 25 && !chair.held) {
+  if (staff >= 25 && live.length && !chair.held)
     add({
       id: "no-cpo",
+      area: "people",
       severity: "info",
       title: tr("No CPO owns the product portfolio"),
       detail: tr(
-        "The CPO seat is empty, so portfolio ceilings, build allocation and the new-product pipeline have no executive owner. Hire or appoint a CPO in Company → Leadership; the CPO can chair this advisor review and turn product bottlenecks into goals.",
+        "With this many people and products, someone should decide full-time what to build next. Until then these problems land on your desk.",
       ),
-      evidence: [
-        { label: tr("Product seat"), value: tr("Empty") },
-        { label: tr("Advisor chair"), value: tr("Founder (acting)") },
-      ],
+      evidence: [{ label: tr("Product seat"), value: tr("Empty") }],
       go: "company:lead",
     });
-  }
-  // 18. Action plan: concrete, prioritized steps with safe one-click actions where available.
-  const actions: AdvisorAction[] = [];
-  const addAction = (a: AdvisorAction) => {
-    if (!actions.some((x) => x.id === a.id)) actions.push(a);
-  };
-  if (oneOffTTM > Math.max(500_000, reportedTTM * 0.05))
-    addAction({
-      id: "track-operating-revenue",
-      horizon: "now",
-      title: tr("Manage to operating revenue, not reported TTM"),
-      detail: tr(
-        "Reported TTM includes {{one}} of one-off asset sales; operating TTM is {{op}}. Judge plans, investment and rank against operating revenue.",
-        { one: fmt$(oneOffTTM), op: fmt$(operatingTTM) },
-      ),
-      effect: tr("Avoids decisions based on revenue that will disappear"),
-      go: "finance",
-    });
-  if (staleList.length > 0)
-    addAction({
-      id: "close-stale-jobs",
-      horizon: "now",
-      title: tr("Close {{n}} stale job posts", { n: staleList.length }),
-      detail: tr(
-        "These posts predate this quarter's plan or are no longer needed. Closing them removes outdated roles from the hiring pipeline without firing anyone.",
-      ),
-      effect: tr("Removes stale roles from the hiring pipeline"),
-      go: "team:hiring",
-      act: { t: "closeStaleJobs" },
-    });
-  const supportPosts = s.jobs.filter((j) => j.role === "support"),
-    supportPostSlots = supportPosts.reduce((a, j) => a + (j.count ?? 1), 0);
-  if (supportRatio > 1.5 && supportPosts.length)
-    addAction({
-      id: "close-support-posts",
-      horizon: "now",
-      title: tr("Cancel {{n}} open support posts ({{slots}} slots)", { n: supportPosts.length, slots: supportPostSlots }),
-      detail: tr(
-        "Support already has {{ratio}}× the ticket capacity it needs; filling these posts would lock in the overhang. Close them, then reallocate existing support people before posting selectively.",
-        { ratio: supportRatio.toFixed(1) },
-      ),
-      effect: tr("Stops the support overhang from being hired"),
-      go: "team:hiring",
-      act: { t: "closeJobs", ids: supportPosts.map((j) => j.id) },
-    });
-  for (const p of products.filter((x) => x.industry && x.mrr > 0)) {
-    const raw = s.products.find((x) => x.id === p.id)!,
-      ind = INDUSTRY[p.industry!],
-      value = p.model === "ads" ? 1 : (ind?.value ?? 1),
-      newRef = p.model === "ads" ? refPrice(raw) : refPrice(raw) / Math.max(0.01, value),
-      oldRef = refPrice(raw),
-      share = ind?.share ?? 0.01;
-    if (newRef >= oldRef * 0.95)
-      addAction({
-        id: `industry-${p.id}`,
+
+  // ── Services: client work, the outsourcing company, bought companies ─────────────────────────────────────────────
+  if (clientPeople >= 3 && clientCost > 0 && clientRevenue < clientCost * 1.15 && clientRevenue < Math.max(1, operatingTTM) * 0.5)
+    add(
+      {
+        id: "client-work-return",
+        area: "services",
+        severity: "warn",
+        title: tr("Client work doesn't pay for its people"),
+        detail: tr("{{n}} people brought in {{v0}} in a year and cost about {{v1}}. Short jobs leave gaps between them.", {
+          n: clientPeople,
+          v0: fmt$(Math.round(clientRevenue)),
+          v1: fmt$(Math.round(clientCost)),
+        }),
+        evidence: [
+          { label: tr("Client revenue (12m)"), value: fmt$(Math.round(clientRevenue)) },
+          { label: tr("Direct cost (12m)"), value: fmt$(Math.round(clientCost)) },
+        ],
+        go: "work",
+      },
+      {
+        id: "fix-client-work",
         horizon: "now",
-        title: tr("Switch {{name}} to Every industry", { name: p.name }),
-        detail: tr(
-          "It is limited to {{ind}} ({{share}}% of buyers, {{value}}× spending). The broad market's expected price is {{price}}; recheck the price after switching.",
-          {
-            ind: tr(ind?.l ?? p.industry ?? ""),
-            share: (share * 100).toFixed(1),
-            value: value.toFixed(2),
-            price: fmt$(newRef),
-          },
-        ),
-        effect: tr("Opens the full category (~{{x}}× addressable spending)", { x: (1 / Math.max(0.001, share * value)).toFixed(0) }),
-        go: "products",
-        product: p.id,
-        act: { t: "industry", id: p.id, industry: "" },
-      });
-    else
-      addAction({
-        id: `keep-niche-${p.id}`,
-        horizon: "next",
-        title: tr("Keep {{name}} as a high-value niche for now", { name: p.name }),
-        detail: tr(
-          "{{ind}} pays {{value}}× the reference price; switching lowers the expected price to {{price}} and can cut revenue while enterprise deals dominate. Plan a broad-market successor instead.",
-          { ind: tr(ind?.l ?? p.industry ?? ""), value: value.toFixed(2), price: fmt$(newRef) },
-        ),
-        effect: tr("Protects current high-price enterprise revenue"),
-        go: "products",
-        product: p.id,
-      });
-  }
-  if (noMkt.length)
-    addAction({
-      id: "assign-marketing",
-      horizon: "now",
-      title: tr("Assign marketing to {{n}} products", { n: noMkt.length }),
-      detail: tr(
-        "{{names}} have zero current marketing and carry {{mrr}}/month. Move growth time or a growth team there before hiring more people.",
-        { names: noMkt.map((p) => p.name).join(", "), mrr: fmt$(noMktMrr) },
-      ),
-      effect: tr("Unblocks new-user acquisition on {{p}}% of MRR", { p: Math.round((noMktMrr / totalMrr) * 100) }),
-      go: "team:teams",
-    });
-  if (supportRatio > 1.5 && supportDemand > 0) {
-    const excess = Math.max(1, Math.round(supportPeople * (1 - 1 / supportRatio)));
-    addAction({
-      id: "rebalance-support",
-      horizon: "now",
-      title: tr("Move up to {{n}} support people to growth or new products", { n: excess }),
-      detail: tr(
-        "Effective support answers {{cap}} tickets/day against {{demand}} coming in ({{ratio}}× demand). Keep cover for waits over 2 days, then move excess people to sales/marketing or new-product squads.",
-        { cap: supportCapacity.toFixed(0), demand: supportDemand.toFixed(0), ratio: supportRatio.toFixed(1) },
-      ),
-      effect: tr("Adds growth or product capacity with no hiring cost"),
-      go: "team:teams",
-    });
-  }
-  if (buildPeople >= 20 && atCeiling.length >= 3)
-    addAction({
-      id: "pause-feature-work",
-      horizon: "now",
-      title: tr("Pause feature work on products at their ceiling"),
-      detail: tr(
-        "{{n}} products are above their share-based ceiling ({{mrr}}/month, {{p}}% of MRR); average rating is already {{rating}}. Move builders to new products, sales or a broader market play.",
-        {
-          n: atCeiling.length,
-          mrr: fmt$(ceilingMrr),
-          p: Math.round(ceilingShare * 100),
-          rating: avgRating.toFixed(2),
-        },
-      ),
-      effect: tr("Frees builder time from products that cannot acquire users"),
-      go: "team:teams",
-    });
-  if (clientPeople >= 3 && clientCost > 0 && clientRevenue < clientCost * 1.15 && clientRevenue < operatingTTM * 0.1)
-    addAction({
-      id: "fix-client-work",
-      horizon: "now",
-      title: tr("Spin out or redeploy the client-work team"),
-      detail: tr(
-        "{{n}} people generate {{rev}}/year against {{cost}} of direct salary and employer cost. Open the Outsourcing workspace to spin the team into its own subsidiary, or move people to product growth.",
-        { n: clientPeople, rev: fmt$(clientRevenue), cost: fmt$(clientCost) },
-      ),
-      effect: tr("Stops a loss-making distraction or gives it a standalone P&L"),
-      go: "work:delivery",
-    });
+        title: tr("Found an outsourcing company with this team"),
+        detail: tr("It can rent people to clients by the day for months at a time, which fills the gaps. Or move them to your products."),
+        effect: tr("Steady income instead of one job at a time"),
+        go: "work:delivery",
+      },
+    );
   for (const x of s.subs ?? []) {
-    if (x.kind === "outsourcing") continue;
-    const adv = subsidiaryAdvice(s, x),
-      trim = suggestedTrim(s, x);
-    if ((x.margin < -0.02 || x.g < -0.05) && (adv.action === "sell" || adv.action === "trim"))
-      addAction({
-        id: `subsidiary-${x.id}`,
-        horizon: "now",
-        title: tr("Decide {{name}}: sell or trim", { name: x.name }),
-        detail: tr(
-          "Sell for about {{sell}}, or trim {{trim}} people ({{cost}} severance) to restore margin. The portfolio review suggests {{action}}.",
+    if (!isOutsourcingSub(x)) {
+      const adv = subsidiaryAdvice(s, x),
+        trim = suggestedTrim(s, x);
+      if ((x.margin < -0.02 || x.g < -0.05) && (adv.action === "sell" || adv.action === "trim"))
+        add(
           {
-            sell: fmt$(adv.sellPrice),
-            trim: trim.n,
-            cost: fmt$(trim.cost),
-            action: adv.action === "sell" ? tr("sell") : tr("trim staff"),
+            id: `subsidiary-${x.id}`,
+            area: "services",
+            severity: "warn",
+            title: tr("{{name}} is losing money or shrinking", { name: x.name }),
+            detail: tr("Revenue is {{rev}} a year, margin {{margin}}%, growth {{g}}.", {
+              rev: fmt$(x.rev),
+              margin: Math.round(x.margin * 100),
+              g: `${x.g < 0 ? "−" : "+"}${Math.abs(Math.round(x.g * 100))}%`,
+            }),
+            evidence: [
+              { label: tr("Sale price"), value: fmt$(adv.sellPrice) },
+              { label: tr("Trim instead"), value: tr("{{n}} people, {{cost}} severance", { n: trim.n, cost: fmt$(trim.cost) }) },
+            ],
+            go: "company:subs",
           },
+          {
+            id: `subsidiary-${x.id}`,
+            horizon: "now",
+            title: tr("Decide {{name}}: sell or trim", { name: x.name }),
+            detail: tr("The portfolio review suggests: {{action}}.", { action: adv.action === "sell" ? tr("sell") : tr("trim staff") }),
+            effect: tr("Stops value erosion and refocuses management"),
+            go: "company:subs",
+          },
+        );
+      continue;
+    }
+    const st = outsourcingStats(s, x),
+      cap = outsourcingCapacity(s, x),
+      go = `sub?sub=${x.id}`,
+      age = s.day - x.since,
+      fits = (x.requests ?? []).filter((q) => candidatesFor(s, x, q).length);
+    if (fits.length && x.auto === false)
+      add(
+        {
+          id: `arm-requests-${x.id}`,
+          area: "services",
+          severity: "warn",
+          title: tr("Clients are waiting for an answer from {{name}}", { name: x.name }),
+          detail: tr("You have people who fit. Requests go to a competitor after three weeks."),
+          evidence: fits.slice(0, 4).map((q) => ({
+            label: q.client,
+            value: tr("{{n}} people, {{v0}} a day each", { n: q.seats, v0: fmt$(q.rate) }),
+          })),
+          go,
+        },
+        {
+          id: `arm-requests-${x.id}`,
+          horizon: "now",
+          title: tr("Answer the requests"),
+          detail: tr("Sign them yourself, or let the company run its sales."),
+          effect: tr("Months of steady income"),
+          go,
+        },
+      );
+    if (age > 90 && cap.billable && (cap.utilization ?? 1) < UTIL_TARGET - 0.1 && cap.bench > 0)
+      add(
+        {
+          id: `arm-bench-${x.id}`,
+          area: "services",
+          severity: (cap.utilization ?? 1) < 0.4 ? "critical" : "warn",
+          title: tr("{{name}} bills only {{p}}% of its time", { name: x.name, p: Math.round((cap.utilization ?? 0) * 100) }),
+          detail: tr(
+            "Healthy services firms bill about 75%. People waiting for work cost {{v0}} a month: lower the price, sell more, or give them other work.",
+            {
+              v0: fmt$(Math.round(cap.benchCost)),
+            },
+          ),
+          evidence: [
+            { label: tr("On the bench"), value: `${cap.bench} / ${cap.billable}` },
+            { label: tr("Profit/mo"), value: fmt$(Math.round(st.monthlyProfit)) },
+          ],
+          go,
+        },
+        {
+          id: `arm-bench-${x.id}`,
+          horizon: "now",
+          title: tr("Fill the bench at {{name}}", { name: x.name }),
+          detail: tr("A salesperson or a director in the company brings more requests; a lower price does too."),
+          effect: tr("Turns waiting time into revenue"),
+          go,
+        },
+      );
+    else if (age > 365 && st.monthlyProfit < 0)
+      add({
+        id: `arm-loss-${x.id}`,
+        area: "services",
+        severity: "warn",
+        title: tr("{{name}} loses {{v0}} a month", { name: x.name, v0: fmt$(Math.round(-st.monthlyProfit)) }),
+        detail: tr(
+          "Its people are busy, so the price or the cost is wrong: charge more, or send people whose level matches what clients ask for.",
         ),
-        effect: tr("Stops value erosion and refocuses management"),
-        go: "company:subs",
+        evidence: [
+          { label: tr("Revenue (12m)"), value: fmt$(Math.round(st.revenue)) },
+          { label: tr("Cost/mo"), value: fmt$(Math.round(st.avgCost)) },
+        ],
+        go,
+      });
+    if (cap.billable >= 6 && !directorOf(s, x))
+      add(
+        {
+          id: `arm-director-${x.id}`,
+          area: "services",
+          severity: "info",
+          title: tr("Nobody runs {{name}}", { name: x.name }),
+          detail: tr("A managing director spends half their time finding clients."),
+          evidence: [{ label: tr("People"), value: String(st.heads) }],
+          go,
+        },
+        {
+          id: `arm-director-${x.id}`,
+          horizon: "next",
+          title: tr("Name a managing director"),
+          detail: tr("Pick someone who leads and sells well."),
+          effect: tr("More requests from clients"),
+          go,
+        },
+      );
+    const top = outsourcingClients(s, x).rows[0];
+    if (age > 365 && top && top.share > 0.5 && agreementsOf(x).length > 1)
+      add({
+        id: `arm-client-${x.id}`,
+        area: "services",
+        severity: "info",
+        title: tr("{{name}} depends on one client", { name: x.name }),
+        detail: tr("{{client}} pays {{p}}% of its revenue. If they leave, so does most of the income.", {
+          client: top.name,
+          p: Math.round(top.share * 100),
+        }),
+        evidence: [{ label: top.name, value: fmt$(Math.round(top.revenue)) }],
+        go,
       });
   }
-  for (const p of badAds) {
-    const rp = s.products.find((x) => x.id === p.id)!;
-    addAction({
-      id: `ad-rate-${p.id}`,
-      horizon: "now",
-      title: tr("Set {{name}} ad rate to €{{price}}", { name: p.name, price: bestAdRate(rp).toFixed(2) }),
-      detail: tr("Current €{{v0}}/user vs the long-run optimum €{{v1}}/user. This is the one-click Set on the product page.", {
-        v0: rp.price.toFixed(2),
-        v1: bestAdRate(rp).toFixed(2),
-      }),
-      effect: tr("More ad revenue over each user's lifetime"),
-      go: "products",
-      product: p.id,
-      act: { t: "price", id: p.id, price: bestAdRate(rp) },
-    });
-  }
-  if (products.length >= 6 && dev === 0) {
-    const openCats = categoryRows
-      .filter((c) => c.headroom > 0)
-      .sort((a, b) => b.headroom - a.headroom)
-      .slice(0, 4)
-      .map((c) => tr(c.label));
-    addAction({
-      id: "fund-new-products",
-      horizon: "next",
-      title: tr("Start 2–3 new products in categories with headroom"),
-      detail: tr(
-        "No product is in development and {{n}} are at their ceiling. Headroom remains in {{cats}}. Fund a small discovery/builder squad and launch before the cash cows decline further.",
-        { n: atCeiling.length, cats: openCats.join(", ") },
-      ),
-      effect: tr("Creates new S-curves outside saturated products"),
-      go: "products",
-    });
-  }
-  if (growthPeople < Math.max(10, supportPeople * 0.6))
-    addAction({
-      id: "rebuild-growth",
-      horizon: "next",
-      title: tr("Rebuild sales and marketing capacity"),
-      detail: tr(
-        "Growth has {{g}} people vs {{s}} in support; {{p}}% of MRR is enterprise deals that decay and need selling. Add sales/marketers from the rebalanced pool and give big growth teams managers.",
-        { g: growthPeople, s: supportPeople, p: Math.round((bonusMrr / Math.max(1, mrrNow)) * 100) },
-      ),
-      effect: tr("Raises new-user acquisition and enterprise renewals"),
-      go: "team:hiring",
-    });
-  if (s.jobs.length || s.inbound.length)
-    addAction({
-      id: "refresh-hiring",
-      horizon: "next",
-      title: tr("Refresh roles and unblock held hires"),
-      detail: tr(
-        "There are {{jobs}} open posts and {{inbound}} inbound candidates. Post for sales, marketing and new-product roles; check held hires for manager, free desk or salary budget.",
-        { jobs: s.jobs.length, inbound: s.inbound.length },
-      ),
-      effect: tr("Turns the headcount budget into the roles growth needs"),
-      go: "team:hiring",
-    });
-  if (highRisk >= 5)
-    addAction({
-      id: "fix-retention",
-      horizon: "next",
-      title: tr("Fix the top {{n}} retention risks", { n: highRisk }),
-      detail: tr("Review promotions, pay and acquired-company friction in Team → People care before key people leave."),
-      effect: tr("Protects team knowledge and avoids replacement costs"),
-      go: "team:care",
-    });
-  if (hist.length >= 2 && hist.reduce((a, h) => a + h.avg, 0) / hist.length < 0.55)
-    addAction({
-      id: "reset-plan",
-      horizon: "next",
-      title: tr("Reset the quarterly plan around the binding constraints"),
-      detail: tr(
-        "Recent plan scores are low. Pick 2–3 goals tied to portfolio ceilings, growth coverage and new products instead of long-shot targets.",
-      ),
-      effect: tr("Makes executive effort visible and measurable"),
-      go: "company:lead",
-    });
-  if (s.cash > 5_000_000 && monthsCash > 12)
-    addAction({
-      id: "deploy-cash",
-      horizon: "later",
-      title: tr("Put idle cash to work"),
-      detail: tr(
-        "Cash is {{cash}} (about {{m}} months of burn). Fund new product squads, sales expansion or acquisitions while keeping a reserve; IPO needs a corporation form, ~€50M ARR recurring and profitable quarters.",
-        { cash: fmt$(s.cash), m: Math.round(monthsCash) },
-      ),
-      effect: tr("Uses the balance sheet as growth fuel instead of leaving it idle"),
-      go: "finance",
-    });
   const hOrder: Record<AdvisorHorizon, number> = { now: 0, next: 1, later: 2 };
   actions.sort((a, b) => hOrder[a.horizon] - hOrder[b.horizon]);
   const order: Record<AdvisorSeverity, number> = { critical: 0, warn: 1, info: 2, good: 3 };
   findings.sort((a, b) => order[a.severity] - order[b.severity]);
-  return { day: s.day, year: dateOf(s).getFullYear(), chair, metrics, products, categories: categoryRows, findings, actions };
+  const owners = Object.fromEntries(
+    ADVISOR_AREAS.map((a) => {
+      const h = seatHolder(s, AREA_SEAT[a]);
+      return [a, h.who && !h.you ? h.who : null];
+    }),
+  ) as Record<AdvisorArea, Person | null>;
+  return { day: s.day, year: dateOf(s).getFullYear(), chair, owners, metrics, products, categories: categoryRows, findings, actions };
+}
+
+/** [#351] The seat that carries out an advisor step: the one that owns the area, else the CPO who chairs the review. */
+export function advisorSeat(s: GameState, id: string): string {
+  const area: AdvisorArea = /^(chase|stop|earn|deploy)/.test(id)
+      ? "money"
+      : /^(fix-bugs|pay-debt|ease-build|watch|secure|pause)/.test(id)
+        ? "tech"
+        : /^(close|rebalance|add-support|rebuild|fix-retention)/.test(id)
+          ? "people"
+          : /^(subsidiary|arm|fix-client)/.test(id)
+            ? "services"
+            : "products",
+    h = seatHolder(s, AREA_SEAT[area]);
+  return h.who && !h.you ? AREA_SEAT[area] : "product";
 }
 
 /** Turn the advisor's priority actions into steps for a quarterly goal. */
 function advisorPlanFields(r: AdvisorReport): Omit<Okr, "id" | "who" | "seat"> | null {
-  const acts = r.actions.filter((a) => a.horizon === "now").slice(0, 12);
+  const acts = r.actions.filter((a) => a.horizon === "now").slice(0, 6); // a quarter fits a handful of fixes
   if (!acts.length) return null;
   const steps: Step[] = acts.map((a) => {
     const [screen, tab] = a.go?.split(":") ?? [];
@@ -942,8 +1363,8 @@ function advisorPlanFields(r: AdvisorReport): Omit<Okr, "id" | "who" | "seat"> |
     return st;
   });
   return {
-    title: tr("Fix the company advisor's {{n}} priority actions", { n: steps.length }),
-    why: tr("Prioritized fixes from the company advisor: portfolio ceilings, growth coverage, support, hiring and cash."),
+    title: tr("Fix what the company advisor found"),
+    why: tr("The most urgent problems across money, products, technology, people and services."),
     kind: "advisor",
     base: 0,
     target: steps.length,
@@ -990,12 +1411,11 @@ export function adoptAdvisorGoal(s: GameState): string {
   const existing = e.props.find((o) => o.kind === "advisor" && o.end == null);
   let goal = fresh;
   if (existing) {
-    const done = new Map((existing.steps ?? []).filter((st) => st.done).map((st) => [st.key, st]));
-    goal = { ...fresh, id: existing.id, start: existing.start };
-    for (const st of goal.steps ?? []) {
-      const was = done.get(st.key);
-      if (was) Object.assign(st, { done: true, by: was.by });
-    }
+    // [#351] what you already solved stays in the goal, ticked, even though the advisor no longer lists it
+    const done = (existing.steps ?? []).filter((st) => stepDone(s, st)).map((st) => ({ ...st, done: true })),
+      keys = new Set(done.map((st) => st.key)),
+      steps = [...done, ...(fresh.steps ?? []).filter((st) => !keys.has(st.key))];
+    goal = { ...fresh, id: existing.id, start: existing.start, steps, target: steps.length };
     Object.assign(existing, goal);
   } else {
     if (e.props.some((o) => o.id === goal.id)) goal.id = `${goal.id}-${e.props.length}`;

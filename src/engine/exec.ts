@@ -27,7 +27,7 @@ import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
 import { adbudg } from "./models";
 import { buildHasRoom, dutyOfRole, newTeamNeed, pooledNeeds, supportOverstaffed, teamAsks } from "./leadership";
-import { advisorProposal, advisorSteps } from "./advisor";
+import { advisorDone, advisorProposal, advisorSeat, advisorSteps } from "./advisor";
 import { localMarket } from "./people";
 import { officeMonthly, occupants } from "./offices";
 import { officeDesks, officeShortage } from "./officeAdvice";
@@ -511,6 +511,8 @@ export function mgmtBoost(s: GameState): number {
 }
 const dom = (p: Person) => roleOf(p.role).d;
 
+/** Companies you bought and still own; an outsourcing company you founded isn't one [#350]. */
+const bought = (s: GameState) => (s.subs ?? []).filter((x) => x.kind !== "outsourcing").length;
 /** What an initiative measures now. */
 export function measure(s: GameState, o: Okr): number {
   const p = o.pid ? s.products.find((x) => x.id === o.pid) : undefined;
@@ -546,13 +548,17 @@ export function measure(s: GameState, o: Okr): number {
     case "morale":
       return s.people.length ? s.people.reduce((a, x) => a + x.morale, 0) / s.people.length : 0;
     case "clientRev":
-      return (s.gigHist ?? []).filter((g) => g.day >= (o.start ?? s.day)).reduce((a, g) => a + g.pay, 0);
+      return (
+        (s.gigHist ?? []).filter((g) => g.day >= (o.start ?? s.day)).reduce((a, g) => a + g.pay, 0) +
+        // [#266] and what your outsourcing companies invoiced for staff
+        (s.subs ?? []).reduce((a, x) => a + (x.staffLog ?? []).filter((e) => e.d >= (o.start ?? s.day)).reduce((b, e) => b + e.amt, 0), 0)
+      );
     case "gigs":
       return (s.gigHist ?? []).filter((g) => g.day >= (o.start ?? s.day)).length;
     case "enter":
       return s.products.some((x) => x.cat === o.cat) ? 1 : 0;
     case "acquire":
-      return (s.subs ?? []).length;
+      return bought(s);
     case "raise":
       return (s.rounds ?? []).some((r) => r.k === o.cat) ? 1 : 0;
     case "pms":
@@ -846,8 +852,8 @@ export function proposals(s: GameState): Okr[] {
               v3: Math.round(deal.g * 100),
             }),
             kind: "acquire",
-            base: (s.subs ?? []).length,
-            target: (s.subs ?? []).length + 1,
+            base: bought(s),
+            target: bought(s) + 1,
             dir: 1,
             act: { t: "dueDiligence", id: deal.id } as never,
             actL: tr("Start due diligence"),
@@ -1385,7 +1391,7 @@ export const failChance = (skill: number) => 0.05 + 0.3 * (1 - clamp(skill, 0, 1
 /** Who carries out a step on their own: the hired holder of its seat; for an empty seat, a CEO you delegated to; else you. */
 export function executor(s: GameState, st: Step): Person | null {
   if (!st.act || (st.act as { t: string }).t === "buyCompany") return null;
-  const seat = stepSeat(st);
+  const seat = st.key.startsWith("advisor:") ? advisorSeat(s, st.key.slice("advisor:".length)) : stepSeat(st);
   if (seat !== "you" && seat !== "exec") {
     const h = seatHolder(s, seat);
     if (h.who && !h.you) return h.who;
@@ -2480,7 +2486,7 @@ export function stepDone(s: GameState, st: Step): boolean {
     case "platform":
       return s.teams.some((t) => t.duties?.includes("ops"));
     case "dd":
-      return !!s.world?.deals?.find((x) => x.id === a)?.dd || (s.subs ?? []).length > 0;
+      return !!s.world?.deals?.find((x) => x.id === a)?.dd || bought(s) > 0;
     case "buy":
       return (s.subs ?? []).some((x) => x.name === a);
     case "enter":
@@ -2528,15 +2534,7 @@ export function stepDone(s: GameState, st: Step): boolean {
     case "freeze":
       return !!p && p.frozen != null;
     case "advisor": {
-      const id = st.key.slice("advisor:".length);
-      if (id.startsWith("industry-")) return !s.products.find((x) => x.id === id.slice("industry-".length))?.industry;
-      if (id === "close-support-posts") return !s.jobs.some((j) => j.role === "support");
-      if (id === "close-stale-jobs") return staleJobs(s).length === 0;
-      if (id.startsWith("ad-rate-")) {
-        const x = s.products.find((q) => q.id === id.slice("ad-rate-".length));
-        return !!x && Math.abs(x.price - bestAdRate(x)) < 0.005;
-      }
-      return false;
+      return advisorDone(s, st.key.slice("advisor:".length));
     }
     default:
       return false;

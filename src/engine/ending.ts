@@ -160,7 +160,11 @@ export function story(s: GameState): StoryItem[] {
   for (const p of s.retired ?? [])
     out.push({ d: p.to, t: tr("{{name}} retired after earning {{v0}}", { name: p.name, v0: fmt$(p.revenue) }) });
   for (const r of s.rounds ?? []) out.push({ d: r.day, t: tr("{{l}}: {{v0}} from {{by}}", { l: r.l, v0: fmt$(r.inv), by: r.by }) });
-  for (const x of s.subs ?? []) out.push({ d: x.since, t: tr("Bought {{name}}", { name: x.name }) });
+  for (const x of s.subs ?? [])
+    out.push({
+      d: x.since,
+      t: x.kind === "outsourcing" ? tr("Founded {{name}}", { name: x.name }) : tr("Bought {{name}}", { name: x.name }),
+    });
   if (s.stock) out.push({ d: s.stock.ipoDay, t: tr("Listed on the stock exchange") });
   for (const x of s.suits ?? [])
     if (x.done != null) out.push({ d: x.done, t: tr("The case brought by {{rival}} closes", { rival: x.rival }) });

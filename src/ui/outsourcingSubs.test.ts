@@ -56,8 +56,8 @@ describe("[#266] outsourcing UI", () => {
   it("shows the spin-out form, then the real team's subsidiary P&L and team badges", () => {
     const s = setup();
     let html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
-    expect(html).toContain("Spin out a client team");
-    expect(html).toContain("Spin out ·");
+    expect(html).toContain("Found an outsourcing company");
+    expect(html).toContain("Found it ·");
 
     const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     expect(msg).toContain("DeliveryCo");
@@ -67,23 +67,42 @@ describe("[#266] outsourcing UI", () => {
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Revenue (12m)");
     expect(html).toContain("€24,000");
-    expect(html).toContain("Client Squad");
+    expect(html).toContain("Visit the company");
 
     html = renderToStaticMarkup(createElement(TeamCard, { s, t: s.teams.find((t) => t.id === "t1")! }));
     expect(html).toContain("Outsourcing subsidiary: DeliveryCo");
 
     html = renderToStaticMarkup(createElement(Subsidiaries, { s }));
     expect(html).toContain("DeliveryCo");
-    expect(html).toContain("Close subsidiary");
 
     html = renderToStaticMarkup(createElement(Subsidiary, { s, subId: x.id, go: () => {} }));
-    expect(html).toContain("Standalone P&amp;L");
     expect(html).toContain("DeliveryCo");
-    expect(html).toContain("Client Squad");
-    expect(html).toContain("Growth");
-    expect(html).toContain("Capacity");
-    expect(html).toContain("Customers (1)");
-    expect(html).toContain("Run client work automatically");
+    for (const text of ["Headquarters", "Clients", "People (1)", "Money", "Runs its own sales", "Its account", "Needs you"])
+      expect(html).toContain(text);
+    // [#350] what waits for the player: someone without work, and clients asking when it doesn't sell by itself
+    expect(html).toContain('data-todo="bench"');
+    x.auto = false;
+    x.requests = [
+      {
+        id: "rq1",
+        client: "Hotel Born",
+        ctype: "hotel",
+        big: false,
+        role: "backend",
+        seats: 1,
+        need: 30,
+        rate: 200,
+        term: 3,
+        arr: s.day,
+        exp: s.day + 21,
+      },
+    ];
+    html = renderToStaticMarkup(createElement(Subsidiary, { s, subId: x.id, go: () => {} }));
+    expect(html).toContain('data-todo="req"');
+    expect(html).toContain("Clients (1 asking)");
+    act(s, { t: "armSign", id: x.id, req: "rq1" });
+    html = renderToStaticMarkup(createElement(Subsidiary, { s, subId: x.id, go: () => {} }));
+    expect(html).not.toContain('data-todo="bench"');
     expect(html).not.toContain("Just me");
   });
 
@@ -106,11 +125,11 @@ describe("[#266] outsourcing UI", () => {
       } as never,
     );
     const html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
-    expect(html).toContain("Client-delivery teams in the parent");
-    expect(html).toContain("Ready to spin out");
-    expect(html).toContain("Blocked");
+    expect(html).toContain("Found it ·");
+    expect(html).toContain("Client teams that can&#x27;t yet");
+    expect(html).toContain("Founder Client Team");
     expect(html).toContain(founder.name);
-    expect(html).toContain("stay in the parent company");
+    expect(html).toContain("must stay in the parent company");
     expect(html).not.toContain("Finance Delivery");
   });
 
@@ -137,8 +156,8 @@ describe("[#266] outsourcing UI", () => {
     });
     p2.office = "of1";
     const html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
-    expect(html).toContain("Where the subsidiary is based");
+    expect(html).toContain("Where it is based");
     expect(html).toContain("Lisbon");
-    expect(html).toContain("Available places are where this team already works");
+    expect(html).toContain("It can be based where the team already works");
   });
 });

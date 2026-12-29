@@ -127,7 +127,7 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
         </div>
         <div className="row" style={{ gap: 6 }}>
           {BADGES(m).map(([l, ok, t]) => (
-            <Pill key={l} k={ok ? "good" : ""} title={t}>
+            <Pill key={l} k={ok ? "good" : ""} title={tx(t)}>
               {ok ? "★ " : ""}
               {tx(l)}
             </Pill>
@@ -141,7 +141,7 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
           return (
             <div
               key={st.id}
-              title={st.d}
+              title={tx(st.d)}
               style={{
                 padding: "8px 6px",
                 borderRadius: 8,
@@ -161,7 +161,7 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
         })}
       </div>
       <div className="small">
-        <b>{tx(cur.l)}</b>: {cur.d}
+        <b>{tx(cur.l)}</b>: {tx(cur.d)}
       </div>
       {next && (
         <div className="stack" style={{ gap: 6 }}>

@@ -169,7 +169,7 @@ export function windUp(s: GameState): string {
   s.assets = [];
   s.kit = {};
   s.perks = [];
-  for (const x of s.subs ?? [])
+  for (const x of (s.subs ?? []).filter((v) => v.kind !== "outsourcing"))
     recordMaEvent(s, {
       kind: "closed",
       targetId: x.id,

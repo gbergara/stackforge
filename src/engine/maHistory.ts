@@ -131,6 +131,7 @@ export function maDeals(s: GameState): MaDeal[] {
   }
   // Old saves: current subsidiaries without a recorded purchase event.
   for (const sub of s.subs ?? []) {
+    if (sub.kind === "outsourcing") continue; // [#350] you founded it, you didn't buy it
     const has = [...groups.values()].some((g) => g.some((e) => e.subId === sub.id || e.targetId === sub.id));
     if (has) continue;
     const items = sub.items ?? [];

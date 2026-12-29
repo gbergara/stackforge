@@ -4,15 +4,17 @@
 // and handles spinning teams in and out.
 import type { GameState, Person, Team } from "./types";
 import type { Sub } from "./acquisitions";
-import { employerSS, spend } from "./ledger";
+import { employerSS, hasEntity, spend } from "./ledger";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
-import { entitySetupCost } from "./employment";
+import { entityMonthly, entitySetupCost, entitySetupDays } from "./employment";
 import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
 import { TOP_MGR } from "./data/people";
 import { dayRate } from "./data/gigs";
-import { contractPct, contractShare, gigPayFor, offerEta, takeOffer, teamFreeIn, teamMeetsBar } from "./contracts";
+import { contractShare, gigPayFor, offerEta, slowdown, takeOffer, teamMeetsBar } from "./contracts";
+import { agreementsOf, placedMap, placementOf, type Stance } from "./placements";
+import { BILL_DAYS, STAFF_ROLES, STANCES, endAllAgreements, rosterOf, utilizationOf } from "./staffing";
 import { clamp } from "./models";
-import { dateOf, dow, feed, fmt$, uid, year } from "./core";
+import { dateOf, dow, feed, fmt$, person, uid, year } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 
@@ -144,6 +146,8 @@ export function spinOutSub(s: GameState, teamId: string, rawName: string, place?
     return tr("There's already a company with that name.");
   if (s.cash < plan.cost)
     return tr("Setting up the subsidiary costs {{v0}}. Your business has {{v1}}.", { v0: fmt$(plan.cost), v1: fmt$(s.cash) });
+  // [#350] a country where you have no company yet: employing people there waits for the registration, as everywhere else
+  const waits = !hasEntity(s, plan.cc, false);
   spend(s, "Admin|Entity set-up", plan.cost, `Setting up ${name}`);
   const x: OutsourceSub = {
     id: uid(s, "sub"),
@@ -164,6 +168,13 @@ export function spinOutSub(s: GameState, teamId: string, rawName: string, place?
     costLog: [],
     auto: true,
     kind: "outsourcing",
+    color: plan.team.color,
+    stance: "market",
+    rep: Math.round(s.rep * 0.5),
+    acct: -plan.cost,
+    deals: [],
+    requests: [],
+    ...(waits ? { ready: s.day + entitySetupDays(s, plan.cc) } : {}),
   };
   (s.subs ??= []).push(x);
   plan.team.sub = x.id;
@@ -224,6 +235,7 @@ export function returnTeamToParent(s: GameState, teamId: string): string {
 export function dissolveOutsourcingSub(s: GameState, id: string): string {
   const x = (s.subs ?? []).find((v) => v.id === id && isOutsourcingSub(v));
   if (!x) return "";
+  endAllAgreements(s, x);
   for (const t of s.teams) if (t.sub === id) t.sub = undefined;
   for (const c of s.contracts) if (c.sub === id) c.sub = undefined;
   for (const inv of s.receivables) if (inv.sub === id) inv.sub = undefined;
@@ -249,6 +261,12 @@ export interface OutsourcingStats {
   owed: number;
   clients: number;
   received: number;
+  /** yearly upkeep of the legal entity, a month */
+  monthlyEntity: number;
+  /** months the 12-month figures cover: fewer than 12 for a young company */
+  months: number;
+  /** average monthly cost over those months */
+  avgCost: number;
 }
 
 /** Standalone management P&L for an outsourcing arm, from real people and real client receipts. */
@@ -256,7 +274,7 @@ export function outsourcingStats(s: GameState, x: Sub): OutsourcingStats {
   const teams = s.teams.filter((t) => t.sub === x.id),
     ids = new Set<string>();
   for (const t of teams) for (const id of t.members) ids.add(id);
-  const members = [...ids].map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p);
+  const members = [...ids].map((id) => person(s, id)).filter((p): p is Person => !!p);
   const monthlyPayroll = members.reduce((a, p) => a + (p.service != null ? 0 : p.salary * (1 + employerSS(s, p))), 0);
   // Activity-based costing: office rent is allocated by the desks each subsidiary member uses out of the desks
   // occupied in that office (Cooper & Kaplan, 1988, "Measure Costs Right", HBR).
@@ -273,17 +291,24 @@ export function outsourcingStats(s: GameState, x: Sub): OutsourcingStats {
     const used = Math.max(need, desksUsed(s, o));
     monthlyOffice += (officeMonthly(s, o) * need) / used;
   }
-  const monthlyCost = monthlyPayroll + monthlyOffice;
+  const monthlyEntity = x.cc ? entityMonthly(x.cc) : 0,
+    monthlyCost = monthlyPayroll + monthlyOffice + monthlyEntity;
   const log = x.revLog ?? [],
     recent = log.filter((e) => e.d > s.day - 365).reduce((a, e) => a + e.amt, 0),
     prior = log.filter((e) => e.d <= s.day - 365 && e.d > s.day - 730).reduce((a, e) => a + e.amt, 0);
+  // [#350] a company younger than a year is measured over the months it has existed, against what those months cost
   const revenue = recent,
+    months = clamp((s.day - x.since) / 30.4, 1, 12),
+    costs = (x.costLog ?? []).filter((e) => e.d > s.day - 365),
+    avgCost = costs.length ? (costs.reduce((a, e) => a + e.amt, 0) + monthlyCost) / (costs.length + 1) : monthlyCost,
     growth = prior > 0 ? clamp(recent / prior - 1, -0.5, 1) : 0,
-    margin = revenue > 0 ? clamp((revenue - monthlyCost * 12) / revenue, -0.5, 0.6) : 0;
+    margin = revenue > 0 ? (revenue - avgCost * months) / revenue : 0;
   const contracts = s.contracts.filter((c) => c.sub === x.id),
-    pipeline = contracts.reduce((a, c) => a + Math.max(0, c.pay - (c.paidDep ?? 0)), 0),
+    pipeline =
+      contracts.reduce((a, c) => a + Math.max(0, c.pay - (c.paidDep ?? 0)), 0) +
+      agreementsOf(x).reduce((a, g) => a + (g.days + (Math.max(0, g.end - s.day) / 30.4) * BILL_DAYS * g.people.length) * g.rate, 0),
     owed = s.receivables.filter((inv) => inv.sub === x.id && !inv.bad).reduce((a, inv) => a + inv.amt, 0),
-    clients = new Set(contracts.map((c) => c.client)).size;
+    clients = new Set([...contracts.map((c) => c.client), ...agreementsOf(x).map((a) => a.client)]).size;
   return {
     teams,
     members,
@@ -292,8 +317,11 @@ export function outsourcingStats(s: GameState, x: Sub): OutsourcingStats {
     monthlyOffice,
     monthlyCost,
     revenue,
-    monthlyRevenue: revenue / 12,
-    monthlyProfit: revenue / 12 - monthlyCost,
+    monthlyEntity,
+    months,
+    avgCost,
+    monthlyRevenue: revenue / months,
+    monthlyProfit: revenue / months - avgCost,
     margin,
     growth,
     contracts: contracts.length,
@@ -304,85 +332,110 @@ export function outsourcingStats(s: GameState, x: Sub): OutsourcingStats {
   };
 }
 
-export interface OutsourceTeamCapacity {
-  team: Team;
-  members: Person[];
-  payroll: number;
-  committed: number;
-  utilization: number;
-  billable: number;
-  bench: number;
-  benchCost: number;
-  contracts: { id: string; client: string; title: string; pay: number; pct: number; daysLeft: number; endingSoon: boolean }[];
-  endingSoon: number;
+/** What each person of the company is doing right now. */
+export type ArmState = "client" | "project" | "bench" | "lead" | "other";
+export interface ArmPerson {
+  p: Person;
+  team: Team | null;
+  state: ArmState;
+  /** the client or project they are on */
+  on: string;
+  cost: number;
 }
 export interface OutsourcingCapacity {
-  teams: OutsourceTeamCapacity[];
-  heads: number;
-  payroll: number;
-  utilization: number;
+  people: ArmPerson[];
+  /** people who can be billed: engineers, designers, testers, ops (not the director, sales or back office) */
   billable: number;
+  client: number;
+  project: number;
   bench: number;
   benchCost: number;
+  /** billable ÷ available days, last three months; null before the first working day */
+  utilization: number | null;
+  /** agreements and projects ending within 30 days */
   endingSoon: number;
 }
-
-/** Capacity and bench view for an outsourcing arm: contract share of each team's time, idle people and cost. */
+/** Who is at a client, on a project or waiting for work, and what the waiting costs. */
 export function outsourcingCapacity(s: GameState, x: Sub): OutsourcingCapacity {
-  const teams: OutsourceTeamCapacity[] = s.teams
-    .filter((t) => t.sub === x.id)
-    .map((team) => {
-      const members = team.members.map((id) => s.people.find((p) => p.id === id)).filter((p): p is Person => !!p),
-        payroll = members.reduce((a, p) => a + (p.service != null ? 0 : p.salary * (1 + employerSS(s, p))), 0),
-        committed = clamp(teamFreeIn(s, team.id).committed, 0, 1),
-        contracts = s.contracts
-          .filter((c) => contractShare(s, c)?.team === team.id)
-          .map((c) => {
-            const daysLeft = Math.max(0, c.dl - (s.day - c.start));
-            return {
-              id: c.id,
-              client: c.client,
-              title: c.title,
-              pay: c.pay,
-              pct: contractPct(c),
-              daysLeft,
-              endingSoon: daysLeft <= 30,
-            };
-          });
-      return {
-        team,
-        members,
-        payroll,
-        committed,
-        utilization: committed,
-        billable: members.length * committed,
-        bench: members.length * (1 - committed),
-        benchCost: payroll * (1 - committed),
-        contracts,
-        endingSoon: contracts.filter((c) => c.endingSoon).length,
-      };
-    })
-    .sort((a, b) => b.utilization - a.utilization || b.payroll - a.payroll || a.team.name.localeCompare(b.team.name));
-  const heads = teams.reduce((a, t) => a + t.members.length, 0),
-    payroll = teams.reduce((a, t) => a + t.payroll, 0),
-    utilization = payroll > 0 ? teams.reduce((a, t) => a + t.payroll * t.utilization, 0) / payroll : 0;
+  const at = placedMap(s),
+    people: ArmPerson[] = [];
+  for (const t of s.teams) {
+    if (t.sub !== x.id) continue;
+    const jobs = s.contracts.filter((c) => contractShare(s, c)?.team === t.id);
+    for (const id of t.members) {
+      const p = person(s, id);
+      if (!p) continue;
+      const seat = at.get(id),
+        state: ArmState = seat
+          ? "client"
+          : id === x.md
+            ? "lead"
+            : !STAFF_ROLES[p.role]
+              ? "other"
+              : jobs.length && !p.activities.some((a) => a.detail?.kind === "waiting" && a.share > 0.9)
+                ? "project"
+                : "bench";
+      people.push({
+        p,
+        team: t,
+        state,
+        on: seat ? seat.a.client : state === "project" ? jobs.map((c) => c.client).join(", ") : "",
+        cost: p.service != null ? 0 : p.salary * (1 + employerSS(s, p)),
+      });
+    }
+  }
+  const n = (k: ArmState) => people.filter((v) => v.state === k).length,
+    client = n("client"),
+    project = n("project"),
+    bench = n("bench");
   return {
-    teams,
-    heads,
-    payroll,
-    utilization,
-    billable: heads * utilization,
-    bench: heads * (1 - utilization),
-    benchCost: payroll * (1 - utilization),
-    endingSoon: teams.reduce((a, t) => a + t.endingSoon, 0),
+    people,
+    billable: client + project + bench,
+    client,
+    project,
+    bench,
+    benchCost: people.reduce((a, v) => a + (v.state === "bench" ? v.cost : 0), 0),
+    utilization: utilizationOf(x),
+    endingSoon:
+      agreementsOf(x).filter((a) => a.end - s.day <= 30).length +
+      s.contracts.filter((c) => c.sub === x.id && c.dl - (s.day - c.start) <= 30).length,
   };
+}
+
+/** Name, colour, director and prices of the company. */
+export function setOutsourcing(s: GameState, id: string, v: { name?: string; color?: string; md?: string; stance?: Stance }): string {
+  const x = (s.subs ?? []).find((z) => z.id === id && isOutsourcingSub(z));
+  if (!x) return tr("That subsidiary is gone.");
+  if (v.name != null) {
+    const name = v.name.trim().slice(0, 40);
+    if (!name) return tr("Give the company a name.");
+    if (
+      (s.subs ?? []).some((y) => y !== x && y.name.toLowerCase() === name.toLowerCase()) ||
+      s.company?.name.toLowerCase() === name.toLowerCase()
+    )
+      return tr("There's already a company with that name.");
+    x.name = name;
+  }
+  if (v.color && /^#[0-9a-f]{6}$/i.test(v.color)) x.color = v.color;
+  if (v.stance && STANCES[v.stance]) x.stance = v.stance;
+  if (v.md != null) {
+    if (!v.md) x.md = undefined;
+    else {
+      const p = rosterOf(s, x).find((q) => q.id === v.md);
+      if (!p) return tr("The director must work at the company.");
+      if (placementOf(s, p.id)) return tr("{{name}} works at a client: bring them back before they run the company.", { name: p.name });
+      x.md = p.id;
+      return tr("{{name}} runs {{company}} now.", { name: p.name, company: x.name });
+    }
+  }
+  return "";
 }
 
 /** Update the stored summary fields used by ranking and valuation (called monthly by subsMonth). */
 export function refreshOutsourcingSub(s: GameState, x: Sub): OutsourcingStats {
   const st = outsourcingStats(s, x);
   x.rev = st.revenue;
-  x.margin = st.margin;
+  x.margin = clamp(st.margin, -0.5, 0.6);
   x.g = st.growth;
   x.heads = st.heads;
   x.products = 0;
@@ -471,6 +524,8 @@ export interface OutsourceCustomer {
   lastPaid: number | null;
   contracts: number;
   contractTitles: string[];
+  /** people working there now under staffing agreements */
+  seats: number;
   pipeline: number;
   owed: number;
   overdue: number;
@@ -495,6 +550,7 @@ export function outsourcingClients(
     names = new Set<string>();
   for (const e of log) if (e.client) names.add(e.client);
   for (const c of s.contracts) if (c.sub === x.id) names.add(c.client);
+  for (const a of agreementsOf(x)) names.add(a.client);
   for (const r of s.receivables) if (r.sub === x.id) names.add(r.client);
   const rows: OutsourceCustomer[] = [...names].map((name) => {
     const entries = log.filter((e) => e.client === name),
@@ -514,6 +570,7 @@ export function outsourcingClients(
       contracts: contracts.length,
       contractTitles: contracts.map((c) => c.title),
       pipeline: contracts.reduce((a, c) => a + Math.max(0, c.pay - (c.paidDep ?? 0)), 0),
+      seats: agreementsOf(x).reduce((a, g) => a + (g.client === name ? g.people.length : 0), 0),
       owed: invoices.filter((r) => !r.bad).reduce((a, r) => a + r.amt, 0),
       overdue: invoices.filter((r) => !r.bad && r.due < s.day).length,
       satisfaction: rel ? Math.round(rel.sat) : null,
@@ -541,9 +598,22 @@ export function setOutsourcingAuto(s: GameState, id: string, v: boolean): string
     : tr("{{name}} paused automatic client work.", { name: x.name });
 }
 
+/** Its account in the group's cash pool (notional cash pooling: the group keeps one bank balance and each company's share
+ * of it is tracked): receipts are added when clients pay, and each day takes its share of the monthly cost. */
+function accountDay(s: GameState) {
+  for (const x of s.subs ?? []) {
+    if (!isOutsourcingSub(x)) continue;
+    const st = outsourcingStats(s, x);
+    // older saves start from an estimate: what it received minus today's cost for every month since it was founded
+    x.acct ??= Math.round((x.earnedRev ?? 0) - x.paid - (st.avgCost * (s.day - x.since)) / 30.4);
+    x.acct -= (st.monthlyCost * 12) / 365;
+  }
+}
 /** Daily: each auto outsourcing arm takes at most one fitting offer, within team capacity and at a safe day rate. */
 export function autoOutsourcingTick(s: GameState) {
+  accountDay(s);
   if (dow(s) === 0 || dow(s) === 6) return;
+  const away = placedMap(s);
   for (const x of s.subs ?? []) {
     if (!isOutsourcingSub(x) || x.auto === false) continue;
     const teams = s.teams.filter((t) => t.sub === x.id && t.members.length),
@@ -553,12 +623,17 @@ export function autoOutsourcingTick(s: GameState) {
       floor = dayRate(year(s)) * (city?.pay ?? priceLevel(s)) * 0.75;
     const picks: { t: Team; o: (typeof offers)[number]; score: number }[] = [];
     for (const t of teams) {
-      const lim = Math.max(1, Math.ceil(t.members.length / 3)),
+      const here = t.members.filter((id) => !away.has(id) && id !== x.md).length;
+      if (!here) continue;
+      const lim = Math.max(1, Math.ceil(here / 3)),
         mine = s.contracts.filter((c) => contractShare(s, c)?.team === t.id).length;
       if (mine >= lim) continue;
       for (const o of offers) {
         const day = gigPayFor(s, o) / Math.max(1, o.d);
-        if (day < floor || !teamMeetsBar(s, t.id, o).ok || offerEta(s, o, t.id, 1) > o.dl * 1.5) continue;
+        // [#350] only work it can deliver with a quarter of the time to spare, without making the jobs it already has late
+        const share = 1 / (mine + 1);
+        if (day < floor || !teamMeetsBar(s, t.id, o).ok || offerEta(s, o, t.id, share) > o.dl * 0.75) continue;
+        if (!slowdown(s, t.id, share).every((v) => v.after == null || v.after <= v.left)) continue;
         picks.push({ t, o, score: day });
       }
     }

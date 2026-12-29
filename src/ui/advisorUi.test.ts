@@ -28,6 +28,7 @@ describe("[#335] advisor screen", () => {
     p.users = 5000;
     p.mrr = 50_000;
     p.rating = 4.8;
+    p.debt = 80;
     p.gtm = { marketing: 0, sales: 1, support: 1, ops: 0.5, sre: 0, sec: 0 };
     s.products.push(p);
     const html = renderToStaticMarkup(createElement(Advisor, { s, go: () => {} }));
@@ -36,7 +37,9 @@ describe("[#335] advisor screen", () => {
     expect(html).toContain("Industry lock");
     expect(html).toContain("LockedApp");
     expect(html).toContain("Category headroom");
-    expect(html).toContain("Action plan");
+    for (const a of ["money", "products", "tech", "people", "services"]) expect(html).toContain(`data-advisor-area="${a}"`);
+    expect(html).toContain("Do it");
+    expect(html).toContain("You (no CTO)");
     expect(html).toContain("Add to quarterly goals");
   });
 
@@ -56,13 +59,13 @@ describe("[#335] advisor screen", () => {
       features: ["Invoicing"],
       industry: "utilities",
     } as never);
-    Object.assign(p, { stage: "live", users: 100_000, mrr: 100_000, rating: 4.8, ratingNow: 4.8 });
+    Object.assign(p, { stage: "live", users: 100_000, mrr: 100_000, debt: 80, rating: 4.8, ratingNow: 4.8 });
     p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
     s.products.push(p);
     s.exec = { q: "2013 Q1", day: s.day, props: [], picked: [], held: true, hist: [] };
     expect(adoptAdvisorGoal(s)).toContain("Advisor plan added");
     const html = renderToStaticMarkup(createElement(Leadership, { s }));
-    expect(html).toContain("Fix the company advisor");
+    expect(html).toContain("Fix what the company advisor found");
     expect(html).toContain("Chief Product Officer");
     expect(html).toContain("Company · Advisor");
   });

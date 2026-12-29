@@ -8,6 +8,7 @@ import { tr } from "../i18n/core";
 // and a slight revenue drag, because most acquisitions underdeliver (Christensen et al. 2011, HBR "The New M&A Playbook":
 // 70–90% fail to meet expectations). Growth then follows Gibrat (proportionate random growth with momentum).
 // Goodwill is amortised over 10 years (Spain's PGC since 2016).
+import type { Agreement, StaffRequest, Stance } from "./placements";
 import type { GameState, JobPost, Office, Person, RoleId, Team } from "./types";
 import { severance } from "./labour";
 import { rentM2 } from "./offices";
@@ -79,6 +80,24 @@ export interface Sub {
   costLog?: { d: number; amt: number; heads: number }[];
   /** [#266] outsourcing arm finds and takes fitting client work on its own */
   auto?: boolean;
+  /** [#266] the outsourcing company's own business: brand colour, managing director, pricing, reputation (0–100) */
+  color?: string;
+  md?: string;
+  stance?: Stance;
+  rep?: number;
+  /** [#266] staffing agreements running, and clients asking for people */
+  deals?: Agreement[];
+  requests?: StaffRequest[];
+  /** [#266] billable and available person-days this month, and by closed month */
+  util?: { b: number; c: number; log: { d: number; b: number; c: number }[] };
+  /** [#266] staffing invoices sent, last two years */
+  staffLog?: { d: number; amt: number }[];
+  /** [#266] smoothed sales effort */
+  sales?: number;
+  /** [#266] its account in the group's cash pool: receipts minus its costs since it was founded */
+  acct?: number;
+  /** [#266] the day its registration in a new country is complete */
+  ready?: number;
 }
 
 const NICHE = [
@@ -150,6 +169,17 @@ export function worth(s: GameState, rev: number, g: number, margin: number) {
   const d = dateOf(s),
     m = psMultiple(d.getFullYear() + d.getMonth() / 12);
   return rev * m * clamp(1 + 2.5 * g, 0.5, 3) * clamp(0.6 + 2 * margin, 0.3, 1.4);
+}
+/** [#350] A services firm sells people's time, so it is worth far less than a software firm of the same size: EV/Sales
+ * 1.48 for computer services (Damodaran, January 2026), never above the era's software multiple. */
+export const SERVICES_EV_SALES = 1.48;
+export function servicesWorth(s: GameState, rev: number, g: number, margin: number) {
+  const d = dateOf(s);
+  // growth moves the price of a services firm less: it has to hire for every euro it adds
+  return (
+    worth(s, rev, clamp(g, -0.2, 0.2), margin) *
+    Math.min(1, SERVICES_EV_SALES / Math.max(0.01, psMultiple(d.getFullYear() + d.getMonth() / 12)))
+  );
 }
 export const PREMIUM = 0.3;
 export const ddCost = (d: Deal) => Math.max(5000, Math.round((d.price * 0.01) / 100) * 100);
@@ -338,7 +368,7 @@ export function sellSub(s: GameState, id: string): string {
 export const subValue = (s: GameState, x: Sub) => {
   if (isOutsourcingSub(x)) {
     const st = outsourcingStats(s, x);
-    return worth(s, st.revenue, st.growth, st.margin);
+    return servicesWorth(s, st.revenue, st.growth, st.margin);
   }
   return worth(s, x.rev, x.g, x.margin);
 };

@@ -8,6 +8,7 @@ import { homeCityOf, priceLevel } from "./data/offices";
 // Client work. Offers arrive on a market (gigs for anyone, bigger projects for companies with a
 // team). Any team can take a contract and split its time with products. Finished work becomes an
 // invoice; satisfied clients come back, and very rarely one offers you a full-time job.
+import { placedMap } from "./placements";
 import type { Client, Contract, GameState, Offer, Person, TargetRef, Task, TaskKind } from "./types";
 import { BIG_CLIENTS, BIG_TYPES, CLIENTS, GIG_KINDS, NC_FIRST, NC_PLACE, NC_SUR, PROJECT_KINDS, dayRate, type GigKind } from "./data/gigs";
 import { STACKS, TECH } from "./data/tech";
@@ -30,7 +31,19 @@ import { cvEnd, cvStart, levelIn } from "./career";
 import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
-import { taskFit, addAlloc, addJobFixed, targetValid, releaseContract, rate, switchKeep, projectsOf, nextJobShare } from "./work";
+import {
+  taskFit,
+  canDo,
+  paceOn,
+  addAlloc,
+  addJobFixed,
+  targetValid,
+  releaseContract,
+  rate,
+  switchKeep,
+  projectsOf,
+  nextJobShare,
+} from "./work";
 import { collectionsAutoTick, collectionsPolicy } from "./collectionsPolicy";
 import { collectionsTick, logCollection, remindInvoice } from "./collections";
 export { remindInvoice };
@@ -106,7 +119,7 @@ function newClientName(s: GameState): [string, string] {
   }
   return r.pick(CLIENTS);
 }
-function pickClient(s: GameState, big: boolean, force?: string): [string, string] {
+export function pickClient(s: GameState, big: boolean, force?: string): [string, string] {
   const r = rng(s);
   if (force) return [s.clients[force].type, force];
   const known = Object.entries(s.clients).filter(([, c]) => c.big === big && !c.sued);
@@ -355,11 +368,12 @@ export function tasksFor(s: GameState, o: Offer): Task[] {
 export function teamMeetsBar(s: GameState, teamId: string, o: Offer): { ok: boolean; best: number } {
   const t = s.teams.find((x) => x.id === teamId);
   const main = (Object.entries(o.mix) as [TaskKind, number][]).sort((a, b) => b[1] - a[1])[0][0];
+  const away = t?.sub ? placedMap(s) : null;
   const best = Math.max(
     0,
     ...(t?.members || []).map((id) => {
       const p = s.people.find((x) => x.id === id);
-      return p ? taskFit(p, main, null) : 0;
+      return p && !away?.has(id) ? taskFit(p, main, null) : 0;
     }),
   );
   return { ok: best >= o.need * 0.9, best };
@@ -369,6 +383,29 @@ export function teamMeetsBar(s: GameState, teamId: string, o: Offer): { ok: bool
 export const PEN_CAP = 0.25;
 export const penRate = (c: { big?: boolean; client: string }) => ((c.big ?? BIG_TYPES.has(c.client)) ? 0.02 : 0.01);
 export const latePenalty = (c: { big?: boolean; client: string }, daysLate: number) => Math.min(PEN_CAP, penRate(c) * daysLate);
+/** A client you work for the first time joins your client list. */
+export function ensureClient(s: GameState, o: Pick<Offer, "client" | "ctype" | "big">) {
+  if (!s.clients[o.client])
+    s.clients[o.client] = {
+      cc: hqCountry(s),
+      city: homeCityOf(s),
+      name: o.client,
+      type: o.ctype,
+      big: o.big,
+      gigs: 0,
+      paid: 0,
+      days: 0,
+      onTime: 0,
+      late: 0,
+      latePay: 0,
+      sat: 60,
+      since: s.day,
+      last: -99,
+      lastOffer: s.day,
+      asked: -999,
+      courted: -1,
+    };
+}
 export function takeOffer(s: GameState, id: string, teamId: string, share: number): string {
   const o = s.offers.find((x) => x.id === id);
   const t = s.teams.find((x) => x.id === teamId);
@@ -413,26 +450,7 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
   t.alloc = t.alloc.filter((a) => targetValid(s, a.target));
   // [#220] with fixed percentages, the team's own split for client jobs wins over the one-size default
   if (!(share >= 0.999 && addJobFixed(t, { kind: "contract", id: c.id }))) addAlloc(t, { kind: "contract", id: c.id }, share);
-  if (!s.clients[o.client])
-    s.clients[o.client] = {
-      cc: hqCountry(s),
-      city: homeCityOf(s),
-      name: o.client,
-      type: o.ctype,
-      big: o.big,
-      gigs: 0,
-      paid: 0,
-      days: 0,
-      onTime: 0,
-      late: 0,
-      latePay: 0,
-      sat: 60,
-      since: s.day,
-      last: -99,
-      lastOffer: s.day,
-      asked: -999,
-      courted: -1,
-    };
+  ensureClient(s, o);
   s.clients[o.client].paid += c.paidDep ?? 0; // [#178] what a client paid is cash received: the deposit now, invoices when paid
   return "";
 }
@@ -944,10 +962,17 @@ export function teamFreeIn(s: GameState, teamId: string): { days: number; commit
 export function offerEta(s: GameState, o: Offer, teamId: string, share: number) {
   const t = s.teams.find((x) => x.id === teamId);
   if (!t) return Infinity;
-  const ppl = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean);
+  const away = t.sub ? placedMap(s) : null, // [#266] people at a client's office don't work on projects
+    ppl = t.members.map((id) => s.people.find((p) => p.id === id)!).filter((p) => p && !away?.has(p.id));
   if (!ppl.length) return Infinity;
   const kinds = Object.entries(o.mix) as [TaskKind, number][];
-  const serial = kinds.reduce((a, [k, w]) => a + (o.d * w) / Math.max(0.05, ...ppl.map((p) => rate(s, p, taskFit(p, k, o.tech)))), 0);
+  // [#350] each at the pace their role does that work; with nobody for it, the developers do it at half pace (as in the work itself)
+  const paceFor = (p: Person, k: TaskKind) =>
+    paceOn(p, k) || (!ppl.some((q) => canDo(q, k)) && (p.founder || roleOf(p.role).d === "eng") ? 0.5 : 0);
+  const serial = kinds.reduce(
+    (a, [k, w]) => a + (o.d * w) / Math.max(0.05, ...ppl.map((p) => rate(s, p, taskFit(p, k, o.tech) * paceFor(p, k)))),
+    0,
+  );
   const pace = (o.d / Math.max(1e-6, serial)) * Math.min(ppl.length, kinds.length) * switchKeep(projectsOf(t.alloc) + 1, "eng");
   // a team with other work keeps at least 10% for it (by workload)
   const sh =
@@ -1042,7 +1067,8 @@ export const salesLead = (s: GameState) =>
   s.people.filter((p) => roleOf(p.role).d === "sales").sort((a, b) => sv(b, "sales") - sv(a, "sales"))[0];
 export const clientTeam = (s: GameState) => s.teams.find((t) => t.focus === "clients");
 /** [M120] Every team doing client work (an organization can have several). */
-export const clientTeams = (s: GameState) => s.teams.filter((t) => t.focus === "clients" && t.members.length);
+/** The parent's client teams: an outsourcing company's teams take their work from that company [#350]. */
+export const clientTeams = (s: GameState) => s.teams.filter((t) => t.focus === "clients" && t.members.length && !t.sub);
 
 /** [#275] Client work intake and capacity policy. Optional fields keep old saves loading; legacy autoClients minDay /
  * maxJobs / neg are the fallback until a policy is saved. */

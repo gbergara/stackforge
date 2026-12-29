@@ -269,7 +269,7 @@ export function ClientStats({ s }: { s: GameState }) {
               <h3>{tr("By team")}</h3>
               {byTeam.map(([k, v]) => (
                 <div key={k} className="row between small">
-                  <span>{k}</span>
+                  <span>{tx(k)}</span>
                   <span className="num">{tr("{{n}} jobs · {{v1}}", { n: v.n, v1: fmt$(Math.round(v.pay)) })}</span>
                 </div>
               ))}

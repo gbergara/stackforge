@@ -17,6 +17,7 @@ import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
 // 4. Sales, marketing and support never write code: their time becomes go-to-market effort.
 import { migrationTick } from "./migration";
 import { stackOpt, ticketRate, FROZEN_KEEP } from "./products";
+import { placedMap } from "./placements";
 import type { Duty, Activity, Allocation, Contract, GameState, Person, Product, Sk, Task, Team, TaskKind, TargetRef } from "./types";
 import { peopleById, person, rng, teamOf, year } from "./core";
 import { channels, hungarian, hungarianSlots } from "./models";
@@ -104,6 +105,15 @@ export function targetValid(s: GameState, t: TargetRef): boolean {
   return true;
 }
 
+const STAFF_TASK: Partial<Record<Person["role"], TaskKind>> = {
+  backend: "Backend",
+  frontend: "Frontend",
+  fullstack: "Backend",
+  mobile: "Mobile",
+  designer: "Design",
+  qa: "QA",
+  ops: "Ops",
+};
 /** [M69] Weinberg (1992), Quality Software Management: time left for real work when juggling n projects
  * (1: 100%, 2: 80%, 3: 60%, 4: 40%, 5+: 25%). Go-to-market roles pool their queues and lose half as much; ops run one
  * platform (shared tooling, monitoring and one on-call rota) and lose a quarter. */
@@ -631,9 +641,22 @@ export function allocateDay(s: GameState): Record<string, number> {
   const pools = new Map<string, Pool[]>();
   if (s.research?.cur || s.research?.queue?.length || (s.research?.auto !== false && (s.research?.time || s.people.some((p) => p.rd))))
     rdNext(s); // [M121]
+  const placed = placedMap(s);
   for (const p of s.people) {
     p.activities = [];
     if (!p.hours) continue;
+    const at = placed.get(p.id);
+    if (at) {
+      // [#266] rented to a client by your outsourcing company: a full day at their office, on their work
+      p.activities.push({
+        target: { kind: "bizdev" },
+        w: roleOf(p.role).w,
+        ...activity({ kind: "placed", client: at.a.client }),
+        task: STAFF_TASK[p.role],
+        share: 1,
+      });
+      continue;
+    }
     if (p.founder && s.paperUntil != null && s.day < s.paperUntil) {
       // [M147] filing the returns yourself
       p.activities.push({ target: { kind: "bizdev" }, w: [0, 0, 0.3, 0.7], ...activity({ kind: "paperwork" }), share: 1 });

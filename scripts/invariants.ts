@@ -94,6 +94,11 @@ export function checks(s: GameState): string[] {
       if (Array.isArray(o.scope)) for (const id of o.scope) if (!pids.has(id)) out.push("organization scope lists a missing product");
     }
     for (const t of s.teams) if (t.sub && !sids.has(t.sub)) out.push("team belongs to a missing subsidiary");
+    // [#350] nobody works at two clients at once, and no client gets more people than it asked for
+    const placed = (s.subs ?? []).flatMap((x) => (x.deals ?? []).flatMap((d) => d.people));
+    if (new Set(placed).size !== placed.length) out.push("someone is at two clients at once");
+    for (const x of s.subs ?? [])
+      for (const d of x.deals ?? []) if (d.people.length > d.seats) out.push("an agreement has more people than seats");
     for (const c of s.contracts) if (c.sub && !sids.has(c.sub)) out.push("contract belongs to a missing subsidiary");
   }
   for (const pr of s.products) {
