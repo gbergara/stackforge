@@ -672,7 +672,7 @@ export function delegatedPromotion(s: GameState, p: Person): boolean {
     feed(
       s,
       "",
-      `${m.name.split(" ")[0]} promoted ${p.name.split(" ")[0]}`,
+      feedMsg("{{f}} promoted {{n}}", { f: m.name.split(" ")[0], n: p.name.split(" ")[0] }),
       feedMsg("To {{title}}{{v1}}.", {
         title,
         v1: pf ? feedMsg(", output in the top {{v0}}% of peers", { v0: Math.max(1, Math.round((1 - pf.pct) * 100)) }) : "",
@@ -730,7 +730,7 @@ export function delegatedNotice(s: GameState, p: Person, pStay: number): boolean
     const r = retain(s, p.id, 15);
     feed(
       s,
-      r.includes("stays") ? "good" : "bad",
+      p.notice == null ? "good" : "bad", // they took back their notice
       feedMsg("{{f}} made {{n}} a counter-offer", { f, n }),
       feedMsg("{{r}} Worth trying: replacing them costs about {{v1}}. Delegated: resignations and offers.", { r, v1: fmt$(keep) }),
     );

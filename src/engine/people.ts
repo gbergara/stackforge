@@ -6,7 +6,7 @@ import { probation } from "./data/probation";
 import { onLeave } from "./family";
 import { officeName } from "./offices";
 import { clausesOnExit } from "./clauses";
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, listMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
 import { activity, activityLabel } from "./activity";
 import { tr } from "../i18n/core";
 import { recognitionMorale } from "./allhands";
@@ -445,7 +445,9 @@ export function learnTick(s: GameState) {
       feed(
         s,
         "good",
-        `${p.founder ? "You" : firstName(p)} finished ${TRAINING[t.kind].l.toLowerCase()}`,
+        p.founder
+          ? feedMsg("You finished {{course}}", { course: TRAINING[t.kind].l.toLowerCase() })
+          : feedMsg("{{name}} finished {{course}}", { name: firstName(p), course: TRAINING[t.kind].l.toLowerCase() }),
         feedMsg("{{v0}} is now {{v1}}{{v2}}.", {
           v0: ["Programming", "Design", "Operations", "Sales", "Customer service"][t.sk],
           v1: Math.round(t.sk === 4 ? (p.care ?? 0) : p.sk[t.sk]),
@@ -810,29 +812,27 @@ export function probationPerf(s: GameState, p: Person): PerfEntry | null {
   return perfEntry(s, p, "probation", (x) => outputRate(x) / productivityScale(x));
 }
 /** The case a person makes for their promotion, from their actual work. */
-export function promoCase(s: GameState, p: Person): string {
+export const promoCase = (s: GameState, p: Person) => renderMessage(promoCaseMsg(s, p));
+export function promoCaseMsg(s: GameState, p: Person): FeedMessage {
   const top = Object.entries(p.rec)
     .filter(([k]) => !COUNTERS.has(k))
     .sort((a, b) => b[1] - a[1])
-    .slice(0, 3);
-  const work = top.length
-    ? top.map(([k, v]) => tr("{{days}} days of {{work}}", { days: Math.round(v), work: tr(k).toLowerCase() })).join(", ")
-    : tr("little measurable work");
-  const cnt = [...COUNTERS]
+    .slice(0, 3)
+    .map(([k, v]) => feedMsg("{{days}} days of {{work}}", { days: Math.round(v), work: k.toLowerCase() }));
+  const work = top.length ? listMsg(top) : feedMsg("little measurable work");
+  const counted = [...COUNTERS]
     .filter((k) => p.rec[k] >= 1)
-    .map((k) => `${Math.round(p.rec[k])} ${tr(k).toLowerCase()}`)
-    .join(", ");
+    .map((k) => feedMsg("{{n}} {{things}}", { n: Math.round(p.rec[k]), things: k.toLowerCase() }));
   const b = barFor(p, p.level + 1),
     pf = perfOf(s, p);
-  const months = Math.round((s.day - p.recSince) / 30);
   const lines = [
-    tr("In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).", {
-      months,
-      title: tr(titleOf(p)),
-      record: [work, cnt].filter(Boolean).join("; "),
-      skill: tr(b.k),
+    feedMsg("In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).", {
+      months: Math.round((s.day - p.recSince) / 30),
+      title: titleOf(p),
+      record: counted.length ? feedMsg("{{a}}; {{b}}", { a: work, b: listMsg(counted) }) : work,
+      skill: b.k,
       score: Math.floor(b.v),
-      next: tr(nextTitle(p)),
+      next: nextTitle(p),
       need: b.need,
     }),
   ];
@@ -840,12 +840,12 @@ export function promoCase(s: GameState, p: Person): string {
     const stats = { percent: Math.max(1, Math.round((1 - pf.pct) * 100)), count: pf.peers + 1 };
     lines.push(
       roleOf(p.role).d === "eng"
-        ? tr("Output per day is in the top {{percent}}% of {{count}} engineers.", stats)
-        : tr("Output per day is in the top {{percent}}% of {{count}} peers.", stats),
+        ? feedMsg("Output per day is in the top {{percent}}% of {{count}} engineers.", stats)
+        : feedMsg("Output per day is in the top {{percent}}% of {{count}} peers.", stats),
     );
   }
-  if (p.refused) lines.push(tr("You said no on {{date}}.", { date: dateStr(s, p.refused) }));
-  return lines.join(" ");
+  if (p.refused) lines.push(feedMsg("You said no {{n}} days ago.", { n: s.day - p.refused }));
+  return sentencesMsg(lines);
 }
 /** Close open messages asking about this person's promotion (a newer offer or the promotion itself supersedes them). */
 function closePromoMsgs(s: GameState, id: string) {
@@ -1135,7 +1135,10 @@ export function promote(s: GameState, id: string, track?: "ic" | "mgr", salary?:
     s,
     "good",
     feedMsg("{{name}} promoted to {{v1}}", { name: p.name, v1: titleOf(p) }),
-    `${pct ? `+${pct}% salary, ${fmt$(before)} → ${fmt$(sal)}` : "Same salary"}. ${sal >= want ? "Morale is up." : "Glad of the title, less of the pay."}`,
+    feedMsg("{{pay}}. {{mood}}", {
+      pay: pct ? feedMsg("+{{pct}}% salary, {{before}} → {{now}}", { pct, before: fmt$(before), now: fmt$(sal) }) : feedMsg("Same salary"),
+      mood: sal >= want ? feedMsg("Morale is up.") : feedMsg("Glad of the title, less of the pay."),
+    }),
   );
   return "";
 }
@@ -1175,7 +1178,7 @@ export function moraleAndCareers(s: GameState) {
       if (round != null) p.askedRound = round;
       if (!(p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3]) && delegatedPromotion(s, p)) continue;
       const fork = p.level === 2 && p.track === "ic" && p.lead >= LEAD_MIN[3];
-      feed(s, "decision", feedMsg("{{name}} asks for a promotion", { name: p.name }), promoCase(s, p), [
+      feed(s, "decision", feedMsg("{{name}} asks for a promotion", { name: p.name }), promoCaseMsg(s, p), [
         ...(fork
           ? [
               { label: feedMsg("Promote: {{v0}}", { v0: LV[3] }), action: { t: "promote", id: p.id, track: "ic" } } as const,

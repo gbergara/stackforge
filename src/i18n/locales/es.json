@@ -4824,7 +4824,6 @@
   "In {{months}} months as {{title}}: {{record}}. {{skill}} {{score}} meets the {{next}} bar ({{need}}).": "En {{months}} meses como {{title}} he realizado {{record}}. Mi puntuación de {{score}} en {{skill}} alcanza el mínimo para {{next}} ({{need}}).",
   "Output per day is in the top {{percent}}% of {{count}} engineers.": "Mi producción diaria me sitúa en el {{percent}} % superior de un grupo de {{count}} profesionales de ingeniería.",
   "Output per day is in the top {{percent}}% of {{count}} peers.": "Mi producción diaria me sitúa en el {{percent}} % superior de un grupo de {{count}} colegas.",
-  "You said no on {{date}}.": "Rechazaste mi solicitud el {{date}}.",
   "In development": "En desarrollo",
   "Beta": "Beta",
   "Live": "En producción",
@@ -12015,5 +12014,16 @@
   "Relocation": "Traslados",
   "Product sale": "Venta de producto",
   "Back social security": "Seguridad social atrasada",
-  "Back income tax": "IRPF atrasado"
+  "Back income tax": "IRPF atrasado",
+  "{{n}} {{things}}": "{{n}} {{things}}",
+  "{{a}}; {{b}}": "{{a}}; {{b}}",
+  "You said no {{n}} days ago.": "Rechazaste mi solicitud hace {{n}} días.",
+  "You finished {{course}}": "Has terminado {{course}}",
+  "{{name}} finished {{course}}": "{{name}} ha terminado {{course}}",
+  "{{pay}}. {{mood}}": "{{pay}}. {{mood}}",
+  "+{{pct}}% salary, {{before}} → {{now}}": "+{{pct}} % de sueldo, {{before}} → {{now}}",
+  "Same salary": "Mismo sueldo",
+  "Morale is up.": "Sube la moral.",
+  "Glad of the title, less of the pay.": "Contento con el puesto, no tanto con el sueldo.",
+  "{{f}} promoted {{n}}": "{{f}} ha ascendido a {{n}}"
 }
