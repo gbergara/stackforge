@@ -9,3 +9,6 @@ e2e/states.js
 # the lossless renders art/ works from; the game ships the .webp files
 src/ui/art/*.png
 __pycache__/
+
+# built by scripts/build-dzygar.sh
+dzygar/*/target/
