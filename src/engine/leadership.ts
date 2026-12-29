@@ -894,7 +894,9 @@ export function teamForRole(s: GameState, role: RoleId, pid?: string, clients = 
     if (teamNeeds(s, t, ctx).some((n) => n.role === role)) v += 4;
     return v - t.members.length * 0.05;
   };
-  return [...s.teams].sort((a, b) => score(b) - score(a))[0]?.id ?? "";
+  // each team is scored once: in a company of a thousand a score takes a while
+  const all = s.teams.map((t) => ({ id: t.id, v: score(t) }));
+  return all.sort((a, b) => b.v - a.v)[0]?.id ?? "";
 }
 
 /** [M118] The duty a role's work belongs to. */
