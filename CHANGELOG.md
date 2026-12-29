@@ -3,6 +3,39 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.149.1](https://github.com/gbergara/stackforge/compare/v0.149.0...v0.149.1) (2026-12-29)
+
+### 🐛 Fixes
+
+* **employment:** no subsidiary is announced where none can be opened (fixes [#380](https://github.com/gbergara/stackforge/issues/380)) ([de66ce3](https://github.com/gbergara/stackforge/commit/de66ce3654ccd64d621e40fe62cf758ff5cb72ed))
+* **engine:** a client's job offer shows your own country's take-home pay, and client news follows the language (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([0e0b871](https://github.com/gbergara/stackforge/commit/0e0b8711bbe2fbc2095cfd2b6a060e2a372ec02b))
+* **engine:** a hire waiting for a work permit isn't announced as hired, and hiring news follows the language (fixes [#376](https://github.com/gbergara/stackforge/issues/376)) ([f733114](https://github.com/gbergara/stackforge/commit/f7331145ff852e34a7ffae07ce2e113c085dbd49))
+* **engine:** breach news no longer names Spain's authority everywhere, and people who write in move to your city (fixes [#378](https://github.com/gbergara/stackforge/issues/378), fixes [#379](https://github.com/gbergara/stackforge/issues/379)) ([a686853](https://github.com/gbergara/stackforge/commit/a686853f59959511672912c7953b8e650508b641))
+* **engine:** count calendar days the same whatever the clocks, and translate answers to offers, holidays and pay reviews (fixes [#373](https://github.com/gbergara/stackforge/issues/373), refs [#372](https://github.com/gbergara/stackforge/issues/372)) ([5a7cbee](https://github.com/gbergara/stackforge/commit/5a7cbeea8692e180042fba2b6a14f28637f3b6e2))
+* **engine:** looking at someone's skills no longer changes them (fixes [#375](https://github.com/gbergara/stackforge/issues/375)) ([fa70ff2](https://github.com/gbergara/stackforge/commit/fa70ff2034aeeccf68c775cbb1c2c4e0efd98354))
+* **i18n:** show a team's split and finished research in the player's language (fixes [#370](https://github.com/gbergara/stackforge/issues/370)) ([fbea2e4](https://github.com/gbergara/stackforge/commit/fbea2e40f4b8246b432c23d20038b3bceeeede54))
+* **i18n:** show kept staff as good news and translate promotion and course news (fixes [#372](https://github.com/gbergara/stackforge/issues/372)) ([ee9743b](https://github.com/gbergara/stackforge/commit/ee9743b19457281a96944c277ef891446136ff76))
+* **i18n:** translate shipped features, press quotes and on-call requests (fixes [#371](https://github.com/gbergara/stackforge/issues/371)) ([e58dd37](https://github.com/gbergara/stackforge/commit/e58dd370540949015537e8cbdd147e9fd9a3bf1e))
+* **i18n:** translate what investors want and the magazine in a product review (fixes [#381](https://github.com/gbergara/stackforge/issues/381)) ([31095d2](https://github.com/gbergara/stackforge/commit/31095d21c582b90750339ff4c9ffcd3b4649c82e))
+* **save:** keep the same calendar when a save is opened in another time zone (fixes [#369](https://github.com/gbergara/stackforge/issues/369)) ([c873fe4](https://github.com/gbergara/stackforge/commit/c873fe4d162aa9384c709cfe78fbf57394fa13ba))
+
+### ⚡ Performance
+
+* **engine:** client jobs, invoices, the sales autopilot, the outsourcing company and returning staff on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([15dfcf0](https://github.com/gbergara/stackforge/commit/15dfcf053717e0fb862a6a54ee6a084106a08ccf))
+* **engine:** job posts, interviews, job offers, work permits and people who write in on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([55efa7e](https://github.com/gbergara/stackforge/commit/55efa7eb36cf8ff2610f8ba519b422bc6c389b1c))
+* **engine:** large-company people model on the Dzygar kernel, with a benchmark (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([b082772](https://github.com/gbergara/stackforge/commit/b082772b270ce301802debe34186114cc959aaac))
+* **engine:** loading a big company with a job post from a deleted team is quick (fixes [#377](https://github.com/gbergara/stackforge/issues/377)) ([5c191fa](https://github.com/gbergara/stackforge/commit/5c191fa81127920937b11aa36424136edadca1ab))
+* **engine:** month end, economy, rivals, insolvency, breaches, moves and subsidiaries on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([c810b54](https://github.com/gbergara/stackforge/commit/c810b54851b52de164d3ec1bd13650ec847db9aa))
+* **engine:** morale, promotions, resignations, probation and severance on Dzygar, and city pay as in TypeScript (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([9b2f4dc](https://github.com/gbergara/stackforge/commit/9b2f4dcb8a4dc1b77a7eb9761543d43bdaab6219))
+* **engine:** new client offers and staffing agreements on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([15b8126](https://github.com/gbergara/stackforge/commit/15b8126e800471c0dd50040441d48884d3d642ad))
+* **engine:** pay reviews, poaching, holidays, your day job, interns, freelancers and the Top 100 on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([79dd4f7](https://github.com/gbergara/stackforge/commit/79dd4f72fa0a85f8f70afd3e0372cc0ec4000ff1))
+* **engine:** reputation, product sales, lawsuits, family, idea tests, pay and the founder's desk on Dzygar 0.2.0 (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([ae80d75](https://github.com/gbergara/stackforge/commit/ae80d7509b3a05fb1a3558fc979bce0ecee03b67))
+* **engine:** start the whole engine on Dzygar: the full state, skills and learning (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([1ecbed9](https://github.com/gbergara/stackforge/commit/1ecbed9cb253f37a762483726ab6b81d0aedc2be))
+* **engine:** tax returns, companies for sale, stock markets, property, registering and employment on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([b2b7005](https://github.com/gbergara/stackforge/commit/b2b700549cb8953d2ea8e9c2c56482e28fbf2643))
+* **engine:** the day's work on Dzygar: teams, tasks, research, taxes and living costs (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([0eaf57f](https://github.com/gbergara/stackforge/commit/0eaf57fa5b3e820f9d825ea6d39e28f8fb8b507e))
+* **engine:** the products' day on Dzygar: features, users, sales, outages, reviews and rivals (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([6f689f3](https://github.com/gbergara/stackforge/commit/6f689f32bc3d5b3c3ad0a799086697511e39521a))
+* **engine:** tiredness, random numbers, news and holidays on Dzygar, compared on the same maths (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([8ed7945](https://github.com/gbergara/stackforge/commit/8ed794509835e43dfe96d41483c0794b663eef54))
+
 ## [0.149.0](https://github.com/gbergara/stackforge/compare/v0.148.0...v0.149.0) (2026-12-29)
 
 ### ✨ Features
