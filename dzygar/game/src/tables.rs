@@ -21,6 +21,8 @@ pub struct City {
     pub id: String,
     pub l: String,
     pub cc: String,
+    /// pay level against Spain
+    pub pay: f64,
 }
 #[derive(Deserialize)]
 pub struct Gear {
@@ -28,6 +30,96 @@ pub struct Gear {
     pub name: String,
     pub ergo: f64,
     pub stand: bool,
+    /// first year on sale
+    pub from: f64,
+    /// class multiplier on the year's compute index
+    pub cls: f64,
+    pub inch: f64,
+    pub crt: bool,
+}
+#[derive(Deserialize)]
+pub struct Home {
+    pub id: String,
+    pub m2: f64,
+    pub share: f64,
+    pub parents: bool,
+}
+#[derive(Deserialize)]
+pub struct Car {
+    pub id: String,
+    pub price: f64,
+    pub ev: bool,
+}
+/// Values by year, joined by straight lines.
+pub type Path = Vec<(f64, f64)>;
+#[derive(Deserialize)]
+pub struct CountryPath {
+    pub cc: String,
+    pub path: Path,
+}
+/// Tax by slices: up to an amount (none: no limit), at a rate.
+pub type Brackets = Vec<(Option<f64>, f64)>;
+/// One country's payroll and income tax from a year on.
+#[derive(Deserialize)]
+pub struct Tax {
+    pub from: f64,
+    /// social security: from, to, rate
+    pub ss: Vec<(f64, Option<f64>, f64)>,
+    /// social security comes off the taxed income
+    pub ded: bool,
+    pub allow: f64,
+    pub br: Brackets,
+    /// the German formula instead of brackets
+    pub formula: bool,
+    /// a surcharge on the tax itself
+    pub on: f64,
+    /// a tax credit: whose rule, and its amount or rate
+    pub credit: Option<(String, f64)>,
+    pub levy: Brackets,
+}
+#[derive(Deserialize)]
+pub struct CountryTax {
+    pub cc: String,
+    pub all: Vec<Tax>,
+}
+/// A technology a product can be built on.
+#[derive(Deserialize)]
+pub struct StackOption {
+    /// backend, frontend, client, db or host
+    pub g: String,
+    pub v: String,
+    pub l: String,
+    pub short: String,
+    pub yr: f64,
+    /// 1–10: development speed, performance, reliability, hiring pool, hosting cost
+    pub sp: f64,
+    pub pf: f64,
+    pub rl: f64,
+    pub pool: f64,
+    pub cost: f64,
+    pub note: String,
+    pub skill: String,
+}
+#[derive(Deserialize)]
+pub struct Lang {
+    pub id: String,
+    pub lang: String,
+}
+/// A technology that can be researched.
+#[derive(Deserialize)]
+pub struct Tech {
+    pub id: String,
+    pub g: String,
+    pub v: String,
+    pub cost: f64,
+}
+#[derive(Deserialize)]
+pub struct Category {
+    pub id: String,
+    pub l: String,
+    /// the part of the stack it needs, and which options will do
+    pub group: String,
+    pub any: Vec<String>,
 }
 #[derive(Deserialize)]
 struct Lists {
@@ -35,6 +127,16 @@ struct Lists {
     countries: Vec<Country>,
     cities: Vec<City>,
     gear: Vec<Gear>,
+    homes: Vec<Home>,
+    cars: Vec<Car>,
+    rent: Path,
+    child: Path,
+    pit: Vec<CountryTax>,
+    wages: Vec<CountryPath>,
+    stacks: Vec<StackOption>,
+    langs: Vec<Lang>,
+    techs: Vec<Tech>,
+    cats: Vec<Category>,
 }
 
 /// A list with the position of each id; like JavaScript's `find`, the first of two equal ids wins.
@@ -60,6 +162,19 @@ pub struct Tables {
     pub countries: Table<Country>,
     pub cities: Table<City>,
     pub gear: Table<Gear>,
+    pub homes: Table<Home>,
+    pub cars: Table<Car>,
+    /// monthly rent of a square metre
+    pub rent: Path,
+    /// monthly cost of a child
+    pub child: Path,
+    pub pit: Table<CountryTax>,
+    pub wages: Table<CountryPath>,
+    pub stacks: Vec<StackOption>,
+    /// the language behind each framework
+    pub langs: Table<Lang>,
+    pub techs: Table<Tech>,
+    pub cats: Table<Category>,
 }
 
 pub const HOME_CITY: &str = "bcn";
@@ -70,9 +185,33 @@ impl Tables {
         let known = self.gear.get(id).or_else(|| self.gear.get(NO_KIT));
         known.unwrap_or(&self.gear.rows[0])
     }
+    pub fn city_country(&self, id: &str) -> &str {
+        self.cities.get(id).map_or("", |c| &c.cc)
+    }
+    pub fn stack(&self, group: &str, v: Option<&str>) -> Option<&StackOption> {
+        let v = v?;
+        self.stacks.iter().find(|o| o.g == group && o.v == v)
+    }
     pub fn country_name<'a>(&'a self, cc: &'a str) -> &'a str {
         self.countries.get(cc).map_or(cc, |c| &c.name)
     }
+}
+
+/// Straight lines between the points of a path; flat before the first and after the last.
+pub fn interp(path: &Path, y: f64) -> f64 {
+    let Some(first) = path.first() else {
+        return 0.0;
+    };
+    if y <= first.0 {
+        return first.1;
+    }
+    for w in path.windows(2) {
+        let ((y0, v0), (y1, v1)) = (w[0], w[1]);
+        if y <= y1 {
+            return v0 + ((v1 - v0) * (y - y0)) / (y1 - y0);
+        }
+    }
+    path[path.len() - 1].1
 }
 
 pub fn tables() -> &'static Tables {
@@ -85,6 +224,16 @@ pub fn tables() -> &'static Tables {
             countries: Table::new(l.countries, |c| &c.cc),
             cities: Table::new(l.cities, |c| &c.id),
             gear: Table::new(l.gear, |g| &g.id),
+            homes: Table::new(l.homes, |h| &h.id),
+            cars: Table::new(l.cars, |c| &c.id),
+            rent: l.rent,
+            child: l.child,
+            pit: Table::new(l.pit, |p| &p.cc),
+            wages: Table::new(l.wages, |w| &w.cc),
+            stacks: l.stacks,
+            langs: Table::new(l.langs, |x| &x.id),
+            techs: Table::new(l.techs, |x| &x.id),
+            cats: Table::new(l.cats, |c| &c.id),
         }
     })
 }

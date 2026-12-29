@@ -39,7 +39,7 @@ export function fecundity(age: number) {
   for (const [a, v] of FR) if (age >= a) r = v;
   return FECUND0 * r;
 }
-const COST: [number, number][] = [
+export const COST: [number, number][] = [
   [2018, 587],
   [2022, 672],
   [2024, 758],

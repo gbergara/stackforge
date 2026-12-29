@@ -19,7 +19,7 @@ import { dateOf, rng, year } from "./core";
 import { demand } from "./macro";
 
 /** Developer pay relative to Spain (= 1), anchors by year. The last anchor matches today's city factors. */
-const PATH: Record<string, [number, number][]> = {
+export const PATH: Record<string, [number, number][]> = {
   ES: [
     [1998, 1],
     [2030, 1],

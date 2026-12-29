@@ -10,12 +10,10 @@ use crate::json::Num;
 use crate::skills::{Roles, read, sync, train};
 use crate::state::{Activity, ActivityDetail, ActivityTarget, GameState, Person};
 
-/// What this step still needs from rules that are not ported yet.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Outside {
-    /// The founder's living costs a month (`outgoings`).
-    pub living_cost: f64,
-    pub money_stress: bool,
+/// The founder's own money, which changes how well they learn.
+struct Money {
+    living_cost: f64,
+    stress: bool,
 }
 
 /// Lookups that hold for the whole step: nobody joins, leaves or changes team during it.
@@ -85,7 +83,7 @@ fn is_founder(p: &Person) -> bool {
 }
 
 /// How fast someone learns: the product of every factor that matters by more than half a percent.
-fn speed(s: &GameState, ix: &Index, i: usize, out: &Outside) -> f64 {
+fn speed(s: &GameState, ix: &Index, i: usize, money: &Money) -> f64 {
     let p = &s.people[i];
     let founder = is_founder(p);
     let near = match p.mode.as_deref() {
@@ -119,8 +117,8 @@ fn speed(s: &GameState, ix: &Index, i: usize, out: &Outside) -> f64 {
         p.potential.map_or(1.0, |v| v.0),
         when(founder && s.people.len() <= 2, 1.5),
         when(s.perks.iter().any(|x| x == "library"), 1.05),
-        when(founder && out.money_stress, 0.9),
-        when(founder && *p.salary >= 1.5 * out.living_cost, 1.1),
+        when(founder && money.stress, 0.9),
+        when(founder && *p.salary >= 1.5 * money.living_cost, 1.1),
     ]
     .into_iter()
     .filter(|f| (f - 1.0).abs() > 0.005)
@@ -181,7 +179,11 @@ fn grow(v: Option<Num>, rate: f64) -> Option<Num> {
 
 /// One day of learning by doing. A course that ends today is announced by TypeScript for now, so callers must not
 /// pass a state where [`course_ends`] is true.
-pub fn learn(s: &mut GameState, out: &Outside) {
+pub fn learn(s: &mut GameState) {
+    let money = Money {
+        living_cost: s.living_cost(),
+        stress: s.money_stress(),
+    };
     let ix = Index::new(s);
     let date = Date::new(&s.start, *s.day);
     let works = date.is_some_and(|d| {
@@ -190,7 +192,7 @@ pub fn learn(s: &mut GameState, out: &Outside) {
     let early = date.is_some_and(|d| d.year() < 2005);
     let (day, headcount) = (*s.day, s.people.len() as f64);
     for i in 0..s.people.len() {
-        let fast = speed(s, &ix, i, out);
+        let fast = speed(s, &ix, i, &money);
         let info = ix.roles.get(ix.role[i]);
         let employment = s.employment.is_some();
         let track = s.employment.as_ref().and_then(|e| e.track).map(|t| t.0);
@@ -266,7 +268,7 @@ pub fn learn(s: &mut GameState, out: &Outside) {
             }
         }
 
-        let fast = speed(s, &ix, i, out);
+        let fast = speed(s, &ix, i, &money);
         let p = &mut s.people[i];
         for n in 0..p.activities.len() {
             let a = &mut p.activities[n];

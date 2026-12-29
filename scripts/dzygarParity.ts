@@ -7,7 +7,9 @@ import { deserialize, serialize, tick, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { rng } from "../src/engine/core";
-import { fatigueTick, learnTick, livingCost, moneyStress } from "../src/engine/people";
+import { fatigueTick, learnTick } from "../src/engine/people";
+import { allocateDay } from "../src/engine/work";
+import { scramble } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -37,7 +39,22 @@ const drawing = (step: (s: GameState) => void) => (s: GameState) => {
   step(s);
   s.draws = rng(s).draws;
 };
+/** the day's work, as it starts: everybody's skills are in step */
+const work = {
+  ts: drawing((s) => void allocateDay(s)),
+  command: () => new Uint8Array([3]),
+  skip: same,
+};
 const steps = {
+  "Work of the day, anything goes": {
+    ...work,
+    prepare: (s: GameState, n: number) => {
+      scramble(s, s.people.length * 1000 + n);
+      s.people.forEach(syncSkills);
+    },
+    seen: (s: GameState) => s.people.flatMap((p) => p.activities.map((a) => a.detail?.kind ?? "")),
+  },
+  "Work of the day": { ...work, prepare: (s: GameState) => s.people.forEach(syncSkills) },
   "Tiredness, overworked abroad": {
     // long hours, and everyone at home in some country on a random day: sick days, news and every holiday list
     prepare: (s: GameState, n: number) => {
@@ -63,13 +80,7 @@ const steps = {
   },
   Learning: {
     ts: learnTick,
-    command: (s: GameState) => {
-      const b = new Uint8Array(10);
-      b[0] = 1;
-      new DataView(b.buffer).setFloat64(1, livingCost(s), true);
-      b[9] = moneyStress(s) ? 1 : 0;
-      return b;
-    },
+    command: () => new Uint8Array([1]),
     // a finished course writes news, which is not ported yet
     skip: (s: GameState) => s.people.some((p) => p.training && s.day > p.training.until),
   },
@@ -95,6 +106,8 @@ function differ(a: unknown, b: unknown, at = "s"): string | null {
 }
 const median = (t: number[]) => t.sort((a, b) => a - b)[t.length >> 1];
 let bad = 0;
+/** what the unusual games made people do: a rule nobody reached is not compared */
+const seen = new Map<string, number>();
 const rows = [];
 const files = process.argv.slice(3).filter((f) => f.endsWith(".json"));
 const games = files.length
@@ -116,7 +129,7 @@ for (const make of games) {
       const a = deserialize(saved);
       if ("prepare" in step) step.prepare(a, d);
       const init = json(a),
-        what = step.command(a);
+        what = step.command();
       let t0 = performance.now();
       step.ts(a);
       t.ts.push(performance.now() - t0);
@@ -127,6 +140,7 @@ for (const make of games) {
       t0 = performance.now();
       game.advance();
       t.dzygar.push(performance.now() - t0);
+      if ("seen" in step) for (const k of step.seen(a)) seen.set(k, (seen.get(k) ?? 0) + 1);
       const diff = differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
       if (diff) {
         bad++;
@@ -148,5 +162,6 @@ for (const make of games) {
   }
 }
 if (process.argv.includes("--json")) console.log(JSON.stringify(rows));
+if (process.argv.includes("--seen")) console.log(Object.fromEntries(seen));
 if (bad) console.log(`${bad} differences`);
 process.exit(bad ? 1 : 0);

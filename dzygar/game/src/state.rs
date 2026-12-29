@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::json::{Json, Map, Num, present};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateRetired {
     pub name: String,
     pub from: Num,
@@ -11,7 +11,7 @@ pub struct GameStateRetired {
     pub revenue: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateWagesH {
     pub d: Num,
     pub x: Map<Num>,
@@ -19,13 +19,13 @@ pub struct GameStateWagesH {
     pub compa: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateWages {
     pub x: Map<Num>,
     pub h: Vec<GameStateWagesH>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FundingRound {
     pub k: String,
     pub l: String,
@@ -35,14 +35,14 @@ pub struct FundingRound {
     pub by: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateCap {
     pub n: String,
     pub pct: Num,
     pub color: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateTermSheet {
     pub k: String,
     pub l: String,
@@ -53,7 +53,7 @@ pub struct GameStateTermSheet {
     pub countered: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GuideState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hidden: Option<bool>,
@@ -61,14 +61,14 @@ pub struct GuideState {
     pub skipped: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobClauses {
     pub nc: Num,
     pub ip: bool,
     pub conf: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PendingHireA {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub role: Option<String>,
@@ -115,7 +115,7 @@ pub struct PendingHireA {
     pub pref: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PendingHire {
     pub src: String,
     pub a: PendingHireA,
@@ -135,7 +135,7 @@ pub struct PendingHire {
     pub team: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Permit {
     pub id: String,
     pub kind: String,
@@ -161,7 +161,7 @@ pub struct Permit {
     pub stay: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RelocHold {
     pub id: String,
     pub pid: String,
@@ -174,7 +174,7 @@ pub struct RelocHold {
     pub feed_id: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RelocReviewState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<Num>,
@@ -184,7 +184,7 @@ pub struct RelocReviewState {
     pub dismissed: Option<Map<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FootprintReviewState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last: Option<Num>,
@@ -204,7 +204,7 @@ pub struct FootprintReviewState {
     pub dismissed: Option<Map<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateStageHistory {
     pub day: Num,
     pub from: Num,
@@ -218,7 +218,7 @@ pub struct GameStateStageHistory {
     pub rank: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MaEvent {
     pub id: String,
     pub day: Num,
@@ -283,7 +283,7 @@ pub struct MaEvent {
     pub team_name: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CollectionsPolicy {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
@@ -301,7 +301,7 @@ pub struct CollectionsPolicy {
     pub write_off_after: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PermitLog {
     pub kind: String,
     pub dest: String,
@@ -313,21 +313,21 @@ pub struct PermitLog {
     pub decided: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateResidence {
     pub name: String,
     pub kind: String,
     pub since: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateSched {
     pub days: String,
     pub hours: Num,
     pub ffw: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateResearch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cur: Option<String>,
@@ -343,14 +343,14 @@ pub struct GameStateResearch {
     pub idle: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Founder {
     pub name: String,
     pub cc: String,
     pub style: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Rival {
     pub id: String,
     pub name: String,
@@ -377,7 +377,7 @@ pub struct Rival {
     pub sued: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Suit {
     pub id: String,
     pub rival: String,
@@ -398,7 +398,7 @@ pub struct Suit {
     pub outcome: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Seat {
     pub n: String,
     pub k: String,
@@ -406,14 +406,14 @@ pub struct Seat {
     pub firm: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BoardTarget {
     pub from: Num,
     pub mrr0: Num,
     pub mrr: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BoardHist {
     pub d: Num,
     pub mrr: Num,
@@ -421,7 +421,7 @@ pub struct BoardHist {
     pub conf: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Board {
     pub seats: Vec<Seat>,
     pub conf: Num,
@@ -435,7 +435,7 @@ pub struct Board {
     pub budget_ok: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Ending {
     pub k: String,
     pub day: Num,
@@ -446,14 +446,14 @@ pub struct Ending {
     pub price: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateSaleCo {
     pub price: Num,
     pub by: String,
     pub until: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FamilyPartner {
     pub name: String,
     pub since: Num,
@@ -461,31 +461,31 @@ pub struct FamilyPartner {
     pub home: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FamilyTrying {
     pub since: Num,
     pub carrier: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FamilyDue {
     pub day: Num,
     pub carrier: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FamilyKid {
     pub name: String,
     pub born: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FamilyLeave {
     pub from: Num,
     pub to: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Family {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub looking: Option<Num>,
@@ -504,7 +504,7 @@ pub struct Family {
     pub leave_done: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateBreache {
     pub d: Num,
     pub prod: String,
@@ -516,13 +516,13 @@ pub struct GameStateBreache {
     pub days: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecReason {
     pub k: String,
     pub v: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapPoach {
     pub sal: Num,
     pub by: String,
@@ -531,7 +531,7 @@ pub struct ExitRecSnapPoach {
     pub asked: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CareerEv {
     pub d: Num,
     pub k: String,
@@ -541,7 +541,7 @@ pub struct CareerEv {
     pub was: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapSkills {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ops: Option<Num>,
@@ -571,7 +571,7 @@ pub struct ExitRecSnapSkills {
     pub law: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapTraining {
     pub kind: String,
     pub sk: Num,
@@ -581,7 +581,7 @@ pub struct ExitRecSnapTraining {
     pub tech: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapGear {
     pub pc: String,
     pub mon: String,
@@ -593,20 +593,20 @@ pub struct ExitRecSnapGear {
     pub per: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapVac {
     pub from: Num,
     pub to: Num,
     pub days: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnapVacReq {
     pub from: Num,
     pub days: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TaskContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client: Option<String>,
@@ -618,7 +618,7 @@ pub struct TaskContext {
     pub migration: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ActivityDetail {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -655,14 +655,14 @@ pub struct ActivityDetail {
     pub team: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ActivityTarget {
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Activity {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<ActivityDetail>,
@@ -681,7 +681,7 @@ pub struct Activity {
     pub sk: Option<ExitRecSnapSkills>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRecSnap {
     #[serde(rename = "teamDay", default, skip_serializing_if = "Option::is_none")]
     pub team_day: Option<Num>,
@@ -812,7 +812,7 @@ pub struct ExitRecSnap {
     pub team: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProbationReview {
     pub by: String,
     pub why: String,
@@ -830,7 +830,7 @@ pub struct ProbationReview {
     pub skill: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExitRec {
     pub d: Num,
     pub id: String,
@@ -877,7 +877,7 @@ pub struct ExitRec {
     pub review: Option<ProbationReview>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LayoffRound {
     pub d: Num,
     pub n: Num,
@@ -888,7 +888,7 @@ pub struct LayoffRound {
     pub by: Option<Map<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LayoffNotice {
     pub ids: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -897,7 +897,7 @@ pub struct LayoffNotice {
     pub due: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PropCF {
     pub up: Num,
     pub reno: Num,
@@ -909,7 +909,7 @@ pub struct PropCF {
     pub part: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PropEv {
     pub d: Num,
     pub t: String,
@@ -917,7 +917,7 @@ pub struct PropEv {
     pub v: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PropRec {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cf: Option<PropCF>,
@@ -934,7 +934,7 @@ pub struct PropRec {
     pub snap: Option<Map<Json>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateBudgetLog {
     pub day: Num,
     pub k: String,
@@ -944,7 +944,7 @@ pub struct GameStateBudgetLog {
     pub why: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateBudget {
     pub y: Num,
     pub lines: Map<Num>,
@@ -959,7 +959,7 @@ pub struct GameStateBudget {
     pub rev: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateBudgetHist {
     pub y: Num,
     pub lines: Map<Num>,
@@ -971,7 +971,7 @@ pub struct GameStateBudgetHist {
     pub method: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateReview {
     pub y: Num,
     pub budget: Num,
@@ -985,20 +985,20 @@ pub struct GameStateReview {
     pub cost: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateCompanyHist {
     pub day: Num,
     pub form: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateCompanyStep {
     pub l: String,
     pub day: Num,
     pub fee: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateCompany {
     pub name: String,
     pub form: String,
@@ -1015,7 +1015,7 @@ pub struct GameStateCompany {
     pub steps: Option<Vec<GameStateCompanyStep>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct IncStep {
     pub id: String,
     pub l: String,
@@ -1027,7 +1027,7 @@ pub struct IncStep {
     pub done: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Incorp {
     pub name: String,
     pub form: String,
@@ -1039,7 +1039,7 @@ pub struct Incorp {
     pub conv: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateEres {
     pub applied: Num,
     pub ready: Num,
@@ -1047,7 +1047,7 @@ pub struct GameStateEres {
     pub told: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Person {
     #[serde(rename = "teamDay", default, skip_serializing_if = "Option::is_none")]
     pub team_day: Option<Num>,
@@ -1176,7 +1176,7 @@ pub struct Person {
     pub hist: Vec<Vec<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Allocation {
     pub target: ActivityTarget,
     pub share: Num,
@@ -1186,14 +1186,14 @@ pub struct Allocation {
     pub why: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TeamAssign {
     pub sig: String,
     pub day: Num,
     pub map: Map<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Team {
     pub id: String,
     pub name: String,
@@ -1228,7 +1228,7 @@ pub struct Team {
     pub sub: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Applicant {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub screened: Option<bool>,
@@ -1261,7 +1261,7 @@ pub struct Applicant {
     pub pref: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobPostBrief {
     #[serde(rename = "minSk")]
     pub min_sk: Num,
@@ -1278,7 +1278,7 @@ pub struct JobPostBrief {
     pub modes: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobPost {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rec: Option<String>,
@@ -1306,7 +1306,7 @@ pub struct JobPost {
     pub mgr: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Inbound {
     pub role: String,
     pub intern: bool,
@@ -1348,7 +1348,7 @@ pub struct Inbound {
     pub pref: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductFocus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<Num>,
@@ -1360,13 +1360,13 @@ pub struct ProductFocus {
     pub sales: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductGtmAvg {
     pub marketing: Num,
     pub sales: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductPress {
     pub day: Num,
     pub outlet: String,
@@ -1375,7 +1375,7 @@ pub struct ProductPress {
     pub quote: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductStack {
     pub backend: Option<String>,
     pub frontend: Option<String>,
@@ -1384,7 +1384,7 @@ pub struct ProductStack {
     pub host: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FeatureTest {
     pub from: Num,
     pub days: Num,
@@ -1392,7 +1392,7 @@ pub struct FeatureTest {
     pub by: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Feature {
     pub id: String,
     pub name: String,
@@ -1409,7 +1409,7 @@ pub struct Feature {
     pub test: Option<FeatureTest>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Task {
     pub id: String,
     pub kind: String,
@@ -1421,7 +1421,7 @@ pub struct Task {
     pub db: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductMig {
     pub g: String,
     pub to: String,
@@ -1435,7 +1435,7 @@ pub struct ProductMig {
     pub warned: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductLegacy {
     pub from: String,
     pub start: Num,
@@ -1444,7 +1444,7 @@ pub struct ProductLegacy {
     pub off: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductPriorities {
     pub features: Num,
     pub bugs: Num,
@@ -1455,7 +1455,7 @@ pub struct ProductPriorities {
     pub ops: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Incident {
     pub d: Num,
     pub h: Num,
@@ -1467,7 +1467,7 @@ pub struct Incident {
     pub night: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductGtm {
     pub marketing: Num,
     pub sales: Num,
@@ -1479,7 +1479,7 @@ pub struct ProductGtm {
     pub sec: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductFxWhy {
     pub gain: Num,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1495,7 +1495,7 @@ pub struct ProductFxWhy {
     pub rivals: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductFx {
     pub p: Num,
     pub conv: Num,
@@ -1508,13 +1508,13 @@ pub struct ProductFx {
     pub why: Option<ProductFxWhy>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductSponsorship {
     pub day: Num,
     pub amount: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProductHist {
     pub d: Num,
     pub users: Num,
@@ -1537,7 +1537,7 @@ pub struct ProductHist {
     pub sales: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TargetHistoryEvent {
     #[serde(rename = "agoDays")]
     pub ago_days: Num,
@@ -1550,7 +1550,7 @@ pub struct TargetHistoryEvent {
     pub detail: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Product {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub focus: Option<ProductFocus>,
@@ -1658,7 +1658,7 @@ pub struct Product {
     pub changelog: Option<Vec<TargetHistoryEvent>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfferMix {
     #[serde(rename = "Design", default, skip_serializing_if = "Option::is_none")]
     pub design: Option<Num>,
@@ -1680,7 +1680,7 @@ pub struct OfferMix {
     pub run: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfferNeg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p: Option<bool>,
@@ -1694,7 +1694,7 @@ pub struct OfferNeg {
     pub c: Option<Map<bool>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Clauses {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub late: Option<bool>,
@@ -1702,7 +1702,7 @@ pub struct Clauses {
     pub keep: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Offer {
     pub id: String,
     pub key: String,
@@ -1733,7 +1733,7 @@ pub struct Offer {
     pub cl: Option<Clauses>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Contract {
     pub id: String,
     pub key: String,
@@ -1775,7 +1775,7 @@ pub struct Contract {
     pub sub: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CollectionEvent {
     pub id: String,
     pub day: Num,
@@ -1802,7 +1802,7 @@ pub struct CollectionEvent {
     pub extra: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Client {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cc: Option<String>,
@@ -1843,7 +1843,7 @@ pub struct Client {
     pub dunning: Option<Vec<CollectionEvent>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Receivable {
     pub id: String,
     pub client: String,
@@ -1872,7 +1872,7 @@ pub struct Receivable {
     pub sub: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateGigHist {
     pub title: String,
     pub client: String,
@@ -1900,7 +1900,7 @@ pub struct GameStateGigHist {
     pub sub: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct JobOffer {
     pub id: String,
     pub client: String,
@@ -1925,7 +1925,7 @@ pub struct JobOffer {
     pub city: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Employment {
     pub client: String,
     pub salary: Num,
@@ -1956,13 +1956,13 @@ pub struct Employment {
     pub leaving: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CvJobRole {
     pub day: Num,
     pub title: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CvJob {
     pub company: String,
     pub ctype: String,
@@ -1978,7 +1978,7 @@ pub struct CvJob {
     pub remote: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Tx {
     pub day: Num,
     pub cat: String,
@@ -1987,7 +1987,7 @@ pub struct Tx {
     pub kind: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Books {
     pub rev: Map<Num>,
     pub exp: Map<Num>,
@@ -1998,7 +1998,7 @@ pub struct Books {
     pub capex_by: Option<Map<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MonthClose {
     pub label: String,
     pub rev: Num,
@@ -2018,14 +2018,14 @@ pub struct MonthClose {
     pub day: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateAsset {
     pub cost: Num,
     pub day: Num,
     pub life: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Loan {
     pub id: String,
     pub lid: String,
@@ -2045,7 +2045,7 @@ pub struct Loan {
     pub guar: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LoanApp {
     pub id: String,
     pub lid: String,
@@ -2057,14 +2057,14 @@ pub struct LoanApp {
     pub apr: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FeedMessage {
     pub key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub params: Option<Map<Json>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FeedItemChoice {
     pub label: String,
     #[serde(rename = "labelMsg", default, skip_serializing_if = "Option::is_none")]
@@ -2072,7 +2072,7 @@ pub struct FeedItemChoice {
     pub action: Json,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FeedItem {
     #[serde(rename = "titleMsg", default, skip_serializing_if = "Option::is_none")]
     pub title_msg: Option<FeedMessage>,
@@ -2108,7 +2108,7 @@ pub struct FeedItem {
     pub from_en: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateToday {
     pub bizdev: Num,
     pub brand: Num,
@@ -2119,7 +2119,7 @@ pub struct GameStateToday {
     pub drawn: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateEntitie {
     pub cc: String,
     pub kind: String,
@@ -2127,7 +2127,7 @@ pub struct GameStateEntitie {
     pub ready: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateEorAcc {
     pub since: Num,
     pub plan: String,
@@ -2137,7 +2137,7 @@ pub struct GameStateEorAcc {
     pub until: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateDelegate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub employment: Option<bool>,
@@ -2158,7 +2158,7 @@ pub struct GameStateDelegate {
     pub rebalance: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateKit {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pc: Option<String>,
@@ -2174,7 +2174,7 @@ pub struct GameStateKit {
     pub per: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePacctTx {
     pub day: Num,
     pub amt: Num,
@@ -2185,7 +2185,7 @@ pub struct GameStatePacctTx {
     pub k: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePacct {
     pub id: String,
     pub bank: String,
@@ -2196,7 +2196,7 @@ pub struct GameStatePacct {
     pub acc: Option<Map<Num>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateRoute {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pay: Option<String>,
@@ -2206,14 +2206,14 @@ pub struct GameStateRoute {
     pub props: Option<Map<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateRepLog {
     pub day: Num,
     pub d: Num,
     pub why: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateInformal {
     pub yr: Num,
     pub inc: Num,
@@ -2222,7 +2222,7 @@ pub struct GameStateInformal {
     pub untaxed: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Org {
     pub id: String,
     pub name: String,
@@ -2239,7 +2239,7 @@ pub struct Org {
     pub moved: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Insolv {
     pub late: Num,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2248,7 +2248,7 @@ pub struct Insolv {
     pub since: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePastCoClientWork {
     pub paid: Num,
     pub gigs: Num,
@@ -2258,7 +2258,7 @@ pub struct GameStatePastCoClientWork {
     pub cancelled: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePastCo {
     pub name: String,
     pub founded: Num,
@@ -2278,13 +2278,13 @@ pub struct GameStatePastCo {
     pub client_work: Option<GameStatePastCoClientWork>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateMyRole {
     pub day: Num,
     pub title: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CoEvent {
     pub id: String,
     pub day: Num,
@@ -2299,7 +2299,7 @@ pub struct CoEvent {
     pub who: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct QStar {
     pub id: String,
     pub name: String,
@@ -2310,7 +2310,7 @@ pub struct QStar {
     pub why: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePitche {
     pub day: Num,
     pub round: String,
@@ -2318,7 +2318,7 @@ pub struct GameStatePitche {
     pub ok: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficeLoan {
     pub bal: Num,
     pub rate: Num,
@@ -2329,7 +2329,7 @@ pub struct OfficeLoan {
     pub bank: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficeSublet {
     pub who: String,
     pub desks: Num,
@@ -2345,13 +2345,13 @@ pub struct OfficeSublet {
     pub flex: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficeLetting {
     pub ask: Num,
     pub since: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Office {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -2392,7 +2392,7 @@ pub struct Office {
     pub tip_day: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficeListingDeal {
     pub est: Num,
     pub who: String,
@@ -2400,7 +2400,7 @@ pub struct OfficeListingDeal {
     pub yield_: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OfficeListing {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -2432,7 +2432,7 @@ pub struct OfficeListing {
     pub brief: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Firm {
     pub id: String,
     pub name: String,
@@ -2454,21 +2454,21 @@ pub struct Firm {
     pub fight: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateWorldMega {
     pub f: Num,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fight: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TargetFeature {
     pub name: String,
     pub status: String,
     pub votes: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TargetMetrics {
     pub users: Num,
     pub paying: Num,
@@ -2489,7 +2489,7 @@ pub struct TargetMetrics {
     pub backlog: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TargetWeek {
     #[serde(rename = "agoWeeks")]
     pub ago_weeks: Num,
@@ -2502,7 +2502,7 @@ pub struct TargetWeek {
     pub churn: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TargetProduct {
     pub id: String,
     pub name: String,
@@ -2524,7 +2524,7 @@ pub struct TargetProduct {
     pub headcount: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Deal {
     pub id: String,
     pub name: String,
@@ -2550,7 +2550,7 @@ pub struct Deal {
     pub founded: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateWorld {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub v: Option<Num>,
@@ -2587,7 +2587,7 @@ pub struct GameStateWorld {
     pub drng: Option<[Num; 4]>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Step {
     pub id: String,
     pub l: String,
@@ -2611,7 +2611,7 @@ pub struct Step {
     pub next: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Okr {
     #[serde(rename = "planV", default, skip_serializing_if = "Option::is_none")]
     pub plan_v: Option<Num>,
@@ -2646,7 +2646,7 @@ pub struct Okr {
     pub steps: Option<Vec<Step>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExecStateHist {
     pub q: String,
     pub okrs: Vec<Okr>,
@@ -2657,7 +2657,7 @@ pub struct ExecStateHist {
     pub skipped: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Strategy {
     pub focus: String,
     pub title: String,
@@ -2668,13 +2668,13 @@ pub struct Strategy {
     pub misread: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExecStateWork {
     pub done: Vec<[String; 2]>,
     pub failed: Vec<[String; 2]>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ExecState {
     pub q: String,
     pub day: Num,
@@ -2690,7 +2690,7 @@ pub struct ExecState {
     pub work: Option<ExecStateWork>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubRevLog {
     pub d: Num,
     pub amt: Num,
@@ -2698,14 +2698,14 @@ pub struct SubRevLog {
     pub client: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubCostLog {
     pub d: Num,
     pub amt: Num,
     pub heads: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Agreement {
     pub id: String,
     pub client: String,
@@ -2728,7 +2728,7 @@ pub struct Agreement {
     pub renewals: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StaffRequest {
     pub id: String,
     pub client: String,
@@ -2743,27 +2743,27 @@ pub struct StaffRequest {
     pub exp: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubUtilLog {
     pub d: Num,
     pub b: Num,
     pub c: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubUtil {
     pub b: Num,
     pub c: Num,
     pub log: Vec<SubUtilLog>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SubStaffLog {
     pub d: Num,
     pub amt: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Sub {
     pub id: String,
     pub name: String,
@@ -2822,7 +2822,7 @@ pub struct Sub {
     pub ready: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateAutoClientsNeg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price: Option<bool>,
@@ -2832,7 +2832,7 @@ pub struct GameStateAutoClientsNeg {
     pub pay: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateAutoClients {
     pub on: bool,
     #[serde(rename = "minDay")]
@@ -2843,7 +2843,7 @@ pub struct GameStateAutoClients {
     pub neg: Option<GameStateAutoClientsNeg>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ClientPolicyNeg {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub price: Option<bool>,
@@ -2853,7 +2853,7 @@ pub struct ClientPolicyNeg {
     pub pay: Option<bool>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ClientPolicy {
     #[serde(rename = "maxJobs", default, skip_serializing_if = "Option::is_none")]
     pub max_jobs: Option<Num>,
@@ -2883,7 +2883,7 @@ pub struct ClientPolicy {
     pub set_day: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateHiringPrefs {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefer: Option<Vec<String>>,
@@ -2891,13 +2891,13 @@ pub struct GameStateHiringPrefs {
     pub avoid: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateAck {
     pub day: Num,
     pub level: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PropertyLoan {
     pub bal: Num,
     pub rate: Num,
@@ -2908,7 +2908,7 @@ pub struct PropertyLoan {
     pub bank: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PropertyTenant {
     pub rent: Num,
     pub until: Num,
@@ -2918,7 +2918,7 @@ pub struct PropertyTenant {
     pub out: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Property {
     pub id: String,
     #[serde(rename = "osmId", default, skip_serializing_if = "Option::is_none")]
@@ -2959,7 +2959,7 @@ pub struct Property {
     pub cond: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateHomeLoan {
     pub bal: Num,
     pub rate: Num,
@@ -2970,7 +2970,7 @@ pub struct GameStateHomeLoan {
     pub bank: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateHome {
     pub id: String,
     #[serde(rename = "osmId", default, skip_serializing_if = "Option::is_none")]
@@ -3001,7 +3001,7 @@ pub struct GameStateHome {
     pub cyc0: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct HomeListing {
     pub id: String,
     #[serde(rename = "osmId", default, skip_serializing_if = "Option::is_none")]
@@ -3030,7 +3030,7 @@ pub struct HomeListing {
     pub brief: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarketStateLvl {
     pub nasdaq: Num,
     pub ibex: Num,
@@ -3039,7 +3039,7 @@ pub struct MarketStateLvl {
     pub cac: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarketStateHist {
     pub nasdaq: Vec<[Num; 2]>,
     pub ibex: Vec<[Num; 2]>,
@@ -3048,14 +3048,14 @@ pub struct MarketStateHist {
     pub cac: Vec<[Num; 2]>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct MarketState {
     pub lvl: MarketStateLvl,
     pub hist: MarketStateHist,
     pub day: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StockStateLastQ {
     pub day: Num,
     pub rev: Num,
@@ -3065,7 +3065,7 @@ pub struct StockStateLastQ {
     pub profit: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct StockState {
     pub ex: String,
     pub ticker: String,
@@ -3089,13 +3089,13 @@ pub struct StockState {
     pub issued: Option<Vec<[Num; 2]>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePort {
     pub units: Num,
     pub cost: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePdebtPlan {
     pub left: Num,
     pub monthly: Num,
@@ -3106,7 +3106,7 @@ pub struct GameStatePdebtPlan {
     pub missed: Option<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStatePdebt {
     pub since: Num,
     pub step: Num,
@@ -3114,7 +3114,7 @@ pub struct GameStatePdebt {
     pub plan: Option<GameStatePdebtPlan>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BriefW {
     pub price: Num,
     pub morale: Num,
@@ -3122,7 +3122,7 @@ pub struct BriefW {
     pub size: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Brief {
     pub id: String,
     pub ag: String,
@@ -3147,14 +3147,14 @@ pub struct Brief {
     pub until: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateCar {
     pub id: String,
     pub price: Num,
     pub day: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Opening {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub city: Option<String>,
@@ -3175,14 +3175,14 @@ pub struct Opening {
     pub techs: Option<Vec<String>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateApplication {
     pub id: String,
     pub opening: Opening,
     pub decide: Num,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateHist {
     pub cash: Vec<Num>,
     pub mrr: Vec<Num>,
@@ -3190,7 +3190,7 @@ pub struct GameStateHist {
     pub savings: Vec<Num>,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retired: Option<Vec<GameStateRetired>>,

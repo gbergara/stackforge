@@ -81,6 +81,12 @@ pub fn text(x: f64) -> String {
     }
 }
 
+/// `Math.pow`. Kept as one real call, so it gives the comparison and the rules the same last digit.
+#[inline(never)]
+pub fn pow(a: f64, b: f64) -> f64 {
+    a.powf(b)
+}
+
 /// The browser's `Math` functions as this build computes them, so the comparison can run both engines on the same ones.
 #[unsafe(no_mangle)]
 pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
@@ -89,7 +95,7 @@ pub extern "C" fn js_math(k: u32, a: f64, b: f64) -> f64 {
         1 => a.ln(),
         2 => a.log10(),
         3 => a.log2(),
-        4 => a.powf(b),
+        4 => pow(a, b),
         5 => a.sin(),
         6 => a.cos(),
         7 => a.cbrt(),

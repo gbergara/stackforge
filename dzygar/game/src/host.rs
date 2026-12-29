@@ -8,8 +8,9 @@ use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
 use crate::fatigue::fatigue;
-use crate::learn::{Outside, course_ends, learn, sync_all};
+use crate::learn::{course_ends, learn, sync_all};
 use crate::state::GameState;
+use crate::work::work;
 
 const PROFILE: GameProfile = GameProfile::new(
     Calendar::new(1996, 1, 1),
@@ -33,8 +34,9 @@ impl CanonicalState for World {
 #[derive(Clone, Copy, Debug)]
 pub enum Step {
     Sync,
-    Learn(Outside),
+    Learn,
     Fatigue,
+    Work,
 }
 
 pub struct Rules;
@@ -62,9 +64,12 @@ impl RuleSet for Rules {
     fn apply_command(w: &mut World, c: &Command<Step>, _: &TickCtx) -> Result<(), RejectCode> {
         match &c.action {
             Step::Sync => sync_all(&mut w.0),
-            Step::Learn(_) if course_ends(&w.0) => return Err(RejectCode::Unsupported),
+            Step::Learn if course_ends(&w.0) => return Err(RejectCode::Unsupported),
             Step::Fatigue => fatigue(&mut w.0),
-            Step::Learn(outside) => learn(&mut w.0, outside),
+            Step::Learn => learn(&mut w.0),
+            Step::Work => {
+                work(&mut w.0);
+            }
         }
         Ok(())
     }
@@ -90,16 +95,14 @@ impl WasmGame for Rules {
     fn config(_: &[u8]) -> Result<TickConfig, &'static str> {
         Ok(TickConfig::new(1, 1).with_profile(PROFILE))
     }
-    /// Day `u64`, step `u8`; learning adds the living cost `f64` and money stress `u8`.
+    /// Day `u64`, step `u8`.
     fn command(b: &[u8]) -> Result<Command<Step>, &'static str> {
         let (day, rest) = b.split_first_chunk::<8>().ok_or("game.badCommand")?;
         let step = match rest {
             [0] => Step::Sync,
             [2] => Step::Fatigue,
-            [1, cost @ .., stress] => Step::Learn(Outside {
-                living_cost: f64::from_le_bytes(cost.try_into().map_err(|_| "game.badCommand")?),
-                money_stress: *stress != 0,
-            }),
+            [1] => Step::Learn,
+            [3] => Step::Work,
             _ => return Err("game.badCommand"),
         };
         Ok(Command::new(0, 0, u64::from_le_bytes(*day), step))

@@ -10,6 +10,13 @@ pub const TECH_K: f64 = 0.0115;
 pub const MENTOR_TIME: f64 = 0.1;
 pub const TEACHING: &str = "Teaching yourself";
 pub const DB_TECHS: &[&str] = &["MySQL", "PostgreSQL", "Oracle", "SQLite", "MongoDB", "SQL"];
+/// Kinds of task, numbered in this order everywhere.
+pub const TASKS: [&str; 9] = ["Design", "Backend", "Frontend", "Mobile", "QA", "Ops", "Bugfix", "Refactor", "Run"];
+/// Pay by level, for specialists and for managers.
+pub const BAND: [f64; 9] = [1.0, 1.42, 2.63, 4.74, 5.75, 6.84, 8.05, 9.47, 11.84];
+pub const M_BAND: [f64; 8] = [1.0, 1.42, 2.63, 4.74, 6.84, 8.05, 9.47, 11.84];
+/// What each kind of day job trains.
+pub const JOB_W: [[f64; 4]; 7] = [[0.8, 0.0, 0.1, 0.15], [0.1, 0.85, 0.0, 0.1], [0.15, 0.0, 0.85, 0.05], [0.0, 0.1, 0.0, 0.9], [0.3, 0.0, 0.7, 0.0], [0.5, 0.0, 0.5, 0.0], [0.3, 0.0, 0.7, 0.0]];
 
 pub struct Role {
     pub dept: &'static str,
@@ -17,30 +24,34 @@ pub struct Role {
     pub w: [f64; 4],
     /// O*NET importance of each skill
     pub importance: [f64; 13],
+    /// kinds of task that are its own work
+    pub can: [bool; 9],
+    /// speed at each kind of task: 1 its own, less for nearby work, 0 none
+    pub pace: [f64; 9],
     /// the skills its job ad asks for
     pub ad: &'static [usize],
 }
 pub static ROLES: &[(&str, Role)] = &[
-    ("backend", Role { dept: "eng", w: [1.0, 0.0, 0.0, 0.0], importance: [4.0, 2.75, 2.7, 2.62, 2.75, 0.0, 2.57, 2.75, 2.19, 2.88, 2.25, 1.75, 1.74], ad: &[0,1] }),
-    ("frontend", Role { dept: "eng", w: [0.7, 0.3, 0.0, 0.0], importance: [4.12, 2.75, 2.96, 2.12, 2.25, 0.0, 1.96, 2.88, 2.25, 2.88, 2.38, 1.75, 1.79], ad: &[0,1,2] }),
-    ("fullstack", Role { dept: "eng", w: [0.8, 0.2, 0.0, 0.0], importance: [4.12, 2.75, 2.96, 2.12, 2.25, 0.0, 1.96, 2.88, 2.25, 2.88, 2.38, 1.75, 1.79], ad: &[0,1,2] }),
-    ("mobile", Role { dept: "eng", w: [1.0, 0.0, 0.0, 0.0], importance: [4.0, 2.75, 2.7, 2.62, 2.75, 0.0, 2.57, 2.75, 2.19, 2.88, 2.25, 1.75, 1.74], ad: &[0,1] }),
-    ("ops", Role { dept: "ops", w: [0.2, 0.0, 0.8, 0.0], importance: [3.62, 3.25, 2.79, 3.75, 3.38, 0.0, 2.48, 2.75, 1.69, 3.0, 3.0, 2.0, 2.13], ad: &[3,0,1] }),
-    ("qa", Role { dept: "qa", w: [0.5, 0.0, 0.5, 0.0], importance: [3.62, 3.38, 3.0, 2.88, 3.0, 0.0, 1.76, 2.5, 1.41, 2.5, 2.12, 1.5, 1.59], ad: &[0,1,3] }),
-    ("designer", Role { dept: "design", w: [0.0, 1.0, 0.0, 0.0], importance: [2.12, 1.88, 4.7, 1.0, 2.0, 0.0, 1.7, 3.0, 3.65, 3.0, 2.25, 1.88, 1.8], ad: &[2] }),
-    ("sales", Role { dept: "sales", w: [0.0, 0.0, 0.0, 1.0], importance: [2.0, 1.88, 2.16, 1.0, 1.88, 0.0, 1.66, 4.25, 4.31, 3.75, 2.62, 2.62, 1.93], ad: &[8,7,11] }),
-    ("marketer", Role { dept: "marketing", w: [0.0, 0.4, 0.0, 0.6], importance: [2.12, 1.62, 1.87, 1.0, 1.88, 0.0, 1.61, 3.12, 4.09, 2.88, 2.75, 1.75, 2.65], ad: &[8,7,12] }),
-    ("support", Role { dept: "support", w: [0.2, 0.0, 0.2, 0.6], importance: [1.5, 1.12, 1.29, 1.0, 1.75, 0.0, 2.82, 3.0, 3.45, 4.0, 2.38, 1.38, 1.99], ad: &[9,8,7] }),
-    ("accountant", Role { dept: "finance", w: [0.0, 0.0, 0.3, 0.7], importance: [2.0, 1.88, 1.25, 1.0, 1.75, 0.0, 1.33, 3.0, 1.98, 3.12, 2.75, 2.25, 3.33], ad: &[12,7,11] }),
-    ("recruiter", Role { dept: "people", w: [0.0, 0.0, 0.3, 0.7], importance: [1.62, 1.75, 1.22, 1.0, 1.5, 0.0, 2.19, 2.88, 1.62, 3.38, 2.88, 1.88, 3.3], ad: &[12,7,11] }),
-    ("lawyer", Role { dept: "legal", w: [0.0, 0.0, 0.4, 0.6], importance: [1.5, 1.0, 1.04, 1.0, 1.38, 0.0, 2.35, 4.0, 1.91, 3.12, 2.88, 2.0, 4.98], ad: &[12,7,11] }),
-    ("ceo", Role { dept: "exec", w: [0.0, 0.1, 0.3, 0.6], importance: [1.75, 1.88, 1.91, 1.5, 2.0, 0.0, 3.88, 4.0, 3.81, 3.12, 4.25, 4.25, 3.48], ad: &[11,7,8] }),
-    ("founder", Role { dept: "founder", w: [0.5, 0.2, 0.1, 0.2], importance: [2.75, 2.75, 2.61, 2.5, 2.88, 0.0, 1.94, 3.12, 1.92, 2.88, 3.62, 3.0, 2.12], ad: &[0,1,7] }),
-    ("pm", Role { dept: "product", w: [0.0, 0.4, 0.0, 0.6], importance: [2.75, 2.75, 2.61, 2.5, 2.88, 0.0, 1.94, 3.12, 1.92, 2.88, 3.62, 3.0, 2.12], ad: &[7,11,12] }),
-    ("coo", Role { dept: "exec", w: [0.0, 0.0, 0.6, 0.4], importance: [1.5, 2.38, 2.32, 1.75, 2.25, 0.0, 2.74, 3.62, 2.99, 3.25, 3.75, 3.0, 2.56], ad: &[7,11,8] }),
-    ("security", Role { dept: "security", w: [0.5, 0.0, 0.5, 0.0], importance: [2.62, 3.0, 2.4, 2.12, 3.0, 0.0, 3.27, 2.62, 1.51, 2.88, 2.88, 1.75, 2.7], ad: &[6,1,0] }),
-    ("sre", Role { dept: "ops", w: [0.4, 0.0, 0.6, 0.0], importance: [3.62, 3.25, 2.79, 3.75, 3.38, 0.0, 2.48, 2.75, 1.69, 3.0, 3.0, 2.0, 2.13], ad: &[4,3,0] }),
-    ("dba", Role { dept: "ops", w: [0.3, 0.0, 0.7, 0.0], importance: [3.38, 2.5, 2.8, 2.5, 2.75, 0.0, 2.55, 2.62, 1.71, 2.88, 2.75, 1.75, 2.44], ad: &[5,3,0] }),
+    ("backend", Role { dept: "eng", w: [1.0, 0.0, 0.0, 0.0], importance: [4.0, 2.75, 2.7, 2.62, 2.75, 0.0, 2.57, 2.75, 2.19, 2.88, 2.25, 1.75, 1.74], can: [false, true, false, false, false, false, true, true, false], pace: [0.0, 1.0, 0.5, 0.5, 0.6, 0.7, 1.0, 1.0, 0.0], ad: &[0,1] }),
+    ("frontend", Role { dept: "eng", w: [0.7, 0.3, 0.0, 0.0], importance: [4.12, 2.75, 2.96, 2.12, 2.25, 0.0, 1.96, 2.88, 2.25, 2.88, 2.38, 1.75, 1.79], can: [false, false, true, false, false, false, true, true, false], pace: [0.6, 0.5, 1.0, 0.7, 0.6, 0.3, 1.0, 1.0, 0.0], ad: &[0,1,2] }),
+    ("fullstack", Role { dept: "eng", w: [0.8, 0.2, 0.0, 0.0], importance: [4.12, 2.75, 2.96, 2.12, 2.25, 0.0, 1.96, 2.88, 2.25, 2.88, 2.38, 1.75, 1.79], can: [false, false, false, false, false, false, true, false, false], pace: [0.4, 0.85, 0.85, 0.6, 0.6, 0.6, 1.0, 0.9, 0.0], ad: &[0,1,2] }),
+    ("mobile", Role { dept: "eng", w: [1.0, 0.0, 0.0, 0.0], importance: [4.0, 2.75, 2.7, 2.62, 2.75, 0.0, 2.57, 2.75, 2.19, 2.88, 2.25, 1.75, 1.74], can: [false, false, false, true, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[0,1] }),
+    ("ops", Role { dept: "ops", w: [0.2, 0.0, 0.8, 0.0], importance: [3.62, 3.25, 2.79, 3.75, 3.38, 0.0, 2.48, 2.75, 1.69, 3.0, 3.0, 2.0, 2.13], can: [false, false, false, false, false, true, false, false, true], pace: [0.0, 0.5, 0.0, 0.0, 0.5, 1.0, 0.6, 0.8, 1.0], ad: &[3,0,1] }),
+    ("qa", Role { dept: "qa", w: [0.5, 0.0, 0.5, 0.0], importance: [3.62, 3.38, 3.0, 2.88, 3.0, 0.0, 1.76, 2.5, 1.41, 2.5, 2.12, 1.5, 1.59], can: [false, false, false, false, true, false, false, false, false], pace: [0.0, 0.4, 0.4, 0.4, 1.0, 0.5, 0.6, 0.0, 0.0], ad: &[0,1,3] }),
+    ("designer", Role { dept: "design", w: [0.0, 1.0, 0.0, 0.0], importance: [2.12, 1.88, 4.7, 1.0, 2.0, 0.0, 1.7, 3.0, 3.65, 3.0, 2.25, 1.88, 1.8], can: [true, false, false, false, false, false, false, false, false], pace: [1.0, 0.0, 0.5, 0.0, 0.4, 0.0, 0.0, 0.0, 0.0], ad: &[2] }),
+    ("sales", Role { dept: "sales", w: [0.0, 0.0, 0.0, 1.0], importance: [2.0, 1.88, 2.16, 1.0, 1.88, 0.0, 1.66, 4.25, 4.31, 3.75, 2.62, 2.62, 1.93], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[8,7,11] }),
+    ("marketer", Role { dept: "marketing", w: [0.0, 0.4, 0.0, 0.6], importance: [2.12, 1.62, 1.87, 1.0, 1.88, 0.0, 1.61, 3.12, 4.09, 2.88, 2.75, 1.75, 2.65], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[8,7,12] }),
+    ("support", Role { dept: "support", w: [0.2, 0.0, 0.2, 0.6], importance: [1.5, 1.12, 1.29, 1.0, 1.75, 0.0, 2.82, 3.0, 3.45, 4.0, 2.38, 1.38, 1.99], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0, 0.0], ad: &[9,8,7] }),
+    ("accountant", Role { dept: "finance", w: [0.0, 0.0, 0.3, 0.7], importance: [2.0, 1.88, 1.25, 1.0, 1.75, 0.0, 1.33, 3.0, 1.98, 3.12, 2.75, 2.25, 3.33], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[12,7,11] }),
+    ("recruiter", Role { dept: "people", w: [0.0, 0.0, 0.3, 0.7], importance: [1.62, 1.75, 1.22, 1.0, 1.5, 0.0, 2.19, 2.88, 1.62, 3.38, 2.88, 1.88, 3.3], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[12,7,11] }),
+    ("lawyer", Role { dept: "legal", w: [0.0, 0.0, 0.4, 0.6], importance: [1.5, 1.0, 1.04, 1.0, 1.38, 0.0, 2.35, 4.0, 1.91, 3.12, 2.88, 2.0, 4.98], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[12,7,11] }),
+    ("ceo", Role { dept: "exec", w: [0.0, 0.1, 0.3, 0.6], importance: [1.75, 1.88, 1.91, 1.5, 2.0, 0.0, 3.88, 4.0, 3.81, 3.12, 4.25, 4.25, 3.48], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[11,7,8] }),
+    ("founder", Role { dept: "founder", w: [0.5, 0.2, 0.1, 0.2], importance: [2.75, 2.75, 2.61, 2.5, 2.88, 0.0, 1.94, 3.12, 1.92, 2.88, 3.62, 3.0, 2.12], can: [true, true, true, true, true, true, true, true, true], pace: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], ad: &[0,1,7] }),
+    ("pm", Role { dept: "product", w: [0.0, 0.4, 0.0, 0.6], importance: [2.75, 2.75, 2.61, 2.5, 2.88, 0.0, 1.94, 3.12, 1.92, 2.88, 3.62, 3.0, 2.12], can: [false, false, false, false, false, false, false, false, false], pace: [0.3, 0.0, 0.0, 0.0, 0.4, 0.0, 0.0, 0.0, 0.0], ad: &[7,11,12] }),
+    ("coo", Role { dept: "exec", w: [0.0, 0.0, 0.6, 0.4], importance: [1.5, 2.38, 2.32, 1.75, 2.25, 0.0, 2.74, 3.62, 2.99, 3.25, 3.75, 3.0, 2.56], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], ad: &[7,11,8] }),
+    ("security", Role { dept: "security", w: [0.5, 0.0, 0.5, 0.0], importance: [2.62, 3.0, 2.4, 2.12, 3.0, 0.0, 3.27, 2.62, 1.51, 2.88, 2.88, 1.75, 2.7], can: [false, false, false, false, false, false, false, false, false], pace: [0.0, 0.5, 0.0, 0.0, 0.0, 0.6, 0.6, 0.5, 0.0], ad: &[6,1,0] }),
+    ("sre", Role { dept: "ops", w: [0.4, 0.0, 0.6, 0.0], importance: [3.62, 3.25, 2.79, 3.75, 3.38, 0.0, 2.48, 2.75, 1.69, 3.0, 3.0, 2.0, 2.13], can: [false, false, false, false, false, true, false, false, true], pace: [0.0, 0.6, 0.0, 0.0, 0.6, 1.0, 0.7, 0.9, 1.0], ad: &[4,3,0] }),
+    ("dba", Role { dept: "ops", w: [0.3, 0.0, 0.7, 0.0], importance: [3.38, 2.5, 2.8, 2.5, 2.75, 0.0, 2.55, 2.62, 1.71, 2.88, 2.75, 1.75, 2.44], can: [false, false, false, false, false, false, false, false, true], pace: [0.0, 0.5, 0.0, 0.0, 0.0, 0.6, 0.6, 0.0, 1.0], ad: &[5,3,0] }),
 ];
 /// Each kind of task: the families it trains.
 pub fn task_families(id: &str) -> Option<[f64; 4]> {

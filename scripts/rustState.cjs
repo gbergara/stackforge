@@ -76,7 +76,7 @@ function struct(name, members) {
     } else if (nul) ty = `Option<${inner}>`;
     lines.push(`${attrs.length ? `    #[serde(${attrs.join(", ")})]\n` : ""}    pub ${f}: ${ty},`);
   }
-  out.push(`#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]\npub struct ${name} {\n${lines.join("\n")}\n}\n`);
+  out.push(`#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]\npub struct ${name} {\n${lines.join("\n")}\n}\n`);
 }
 function rust(t, at) {
   if (t.flags & F.Union) {

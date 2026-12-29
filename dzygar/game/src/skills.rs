@@ -36,6 +36,12 @@ impl Roles {
     pub fn index(&self, id: &str) -> usize {
         self.0.iter().position(|(r, _)| *r == id).unwrap_or(0)
     }
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
     pub fn get(&self, i: usize) -> &RoleInfo {
         &self.0[i].1
     }
