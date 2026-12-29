@@ -209,7 +209,8 @@ describe("[#352] the meeting", () => {
     s.exec!.props = [goal];
     s.exec!.picked = ["g"];
     s.exec!.held = true;
-    s.cash = 40_000;
+    s.cash = 25_000;
+    s.bank = true;
     for (let i = 0; i < 35 && !goal.steps![0].hold; i++) tick(s);
     expect(s.exec!.props[0].steps![0].hold).toMatch(/less than 6 months/);
     expect(s.jobs).toHaveLength(0);
@@ -255,5 +256,16 @@ describe("[#353] loading a save", () => {
     s.products[0].users = 40_000;
     const before = JSON.parse(JSON.stringify(s.exec!.props));
     expect(JSON.parse(JSON.stringify(deserialize(serialize(s)).exec!.props))).toEqual(before);
+  });
+  it("changes nothing at all: the whole company is the same after loading", () => {
+    chief("ceo");
+    chief("accountant");
+    for (let i = 0; i < 6; i++) hire("backend");
+    for (let i = 0; i < 45; i++) {
+      tick(s);
+      s.people[1].sk[0] += 0.1; // someone learnt something after the day's start
+      const now = JSON.parse(JSON.stringify(s));
+      expect(JSON.parse(JSON.stringify(deserialize(serialize(s))))).toEqual(now);
+    }
   });
 });

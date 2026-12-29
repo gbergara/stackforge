@@ -327,7 +327,7 @@ export function upgrade(raw: unknown): GameState {
     p.sec ??= secStart(p.role, p.level, p.sk[0], p.sk[2]);
     p.db ??= dbStart(p.role, p.level, p.sk[0], p.sk[2]);
     p.lead ??= p.founder ? 30 : 10 + p.level * 8;
-    syncSkills(p); // [#183] the thirteen skills, from these
+    if (!p.skills) syncSkills(p); // [#183] the thirteen skills, from these; stored ones are left as saved (#353), the day's start syncs them
     p.rec ||= {};
     p.recSince ??= p.levelSince;
     p.workDays ??= 0;
@@ -497,7 +497,8 @@ export function upgrade(raw: unknown): GameState {
     }
   }
   // [M111] the world ranking: existing games get the league table straight away
-  if (s.company && s.world?.v !== 2) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one
+  // [#353] in the first month there is none yet: the month's end creates it, loading must not do it sooner
+  if (s.company && s.world?.v !== 2 && (s.world || s.monthly.length)) seedWorld(s); // the real-scale league (M112) replaces the first, miniature one
   if (s.offices?.length && !s.mig?.seats) {
     s.mig = { ...(s.mig ?? {}), seats: true };
     const moved = rebalanceSeats(s);
