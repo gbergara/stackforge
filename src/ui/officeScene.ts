@@ -30,6 +30,8 @@ export interface SceneInput {
   crew: Actor[];
   hour: number;
   working: boolean;
+  /** decides the decor */
+  year: number;
   /** the interface theme, for the backdrop behind the room */
   light: boolean;
   /** no motion: people stay put and nothing flickers */
@@ -97,6 +99,27 @@ const FLOORS: Record<string, (c: CanvasRenderingContext2D) => void> = {
     c.strokeRect(0.5, 128.5, 128, 128);
     c.strokeRect(128.5, 0.5, 128, 128);
   },
+  concrete(c) {
+    c.fillStyle = "#c9cac6";
+    c.fillRect(0, 0, 256, 256);
+    // soft blotches, drawn on both sides of each edge so the tile repeats without seams
+    for (let i = 0; i < 26; i++) {
+      const x = rnd("cx" + i) * 256,
+        y = rnd("cy" + i) * 256,
+        r = 18 + rnd("cr" + i) * 40;
+      for (const dx of [-256, 0, 256])
+        for (const dy of [-256, 0, 256]) {
+          const g = c.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+          g.addColorStop(0, i % 2 ? "rgba(255,255,255,.08)" : "rgba(70,76,80,.04)");
+          g.addColorStop(1, i % 2 ? "rgba(255,255,255,0)" : "rgba(70,76,80,0)");
+          c.fillStyle = g;
+          c.fillRect(0, 0, 256, 256);
+        }
+    }
+    c.strokeStyle = "rgba(60,66,70,.28)";
+    c.lineWidth = 2;
+    c.strokeRect(0, 0, 256, 256);
+  },
   tile(c) {
     for (let y = 0; y < 4; y++)
       for (let x = 0; x < 4; x++) {
@@ -108,20 +131,22 @@ const FLOORS: Record<string, (c: CanvasRenderingContext2D) => void> = {
       }
   },
 };
-function wallCanvas(side: "x" | "y") {
-  return paint("wall" + side, 64, 256, (c) => {
+/** a hex colour, darkened (k < 1) */
+const shade = (hex: string, k: number) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).join()})`;
+function wallCanvas(side: "x" | "y", look: Lay["look"]) {
+  const k = side === "x" ? 0.88 : 1; // the back wall faces away from the light
+  return paint(`wall${side}${look.wall}${look.dado}`, 64, 256, (c) => {
     const g = c.createLinearGradient(0, 0, 0, 256);
-    const a = side === "x" ? ["#e4ddcd", "#d3c8b2"] : ["#f4eee1", "#e5dbc7"];
-    g.addColorStop(0, a[0]);
-    g.addColorStop(1, a[1]);
+    g.addColorStop(0, shade(look.wall, k));
+    g.addColorStop(1, shade(look.wall, k * 0.93));
     c.fillStyle = g;
     c.fillRect(0, 0, 64, 256);
     // painted lower half with a rail, and a skirting board
-    c.fillStyle = side === "x" ? "#5f9a98" : "#74afac";
+    c.fillStyle = shade(look.dado, k);
     c.fillRect(0, 184, 64, 72);
-    c.fillStyle = side === "x" ? "#cfc4ae" : "#efe7d7";
+    c.fillStyle = shade(look.rail, k);
     c.fillRect(0, 180, 64, 5);
-    c.fillStyle = side === "x" ? "#c4b99f" : "#e4d9c4";
+    c.fillStyle = shade(look.rail, k * 0.95);
     c.fillRect(0, 243, 64, 13);
   });
 }
@@ -406,8 +431,8 @@ export class OfficeScene {
     // walls: ends, faces, caps
     poly([P(-T, gh, 0), P(0, gh, 0), P(0, gh, WALL), P(-T, gh, WALL)], 0xcbbfa8);
     poly([P(gw, -T, 0), P(gw, 0, 0), P(gw, 0, WALL), P(gw, -T, WALL)], 0xa99d86);
-    const wx = this.flat(new Sprite(this.canvasTex(wallCanvas("x"))), 64, 256, P(0, 0, WALL), [gw * TX, gw * TY], [0, WALL * TZ]),
-      wy = this.flat(new Sprite(this.canvasTex(wallCanvas("y"))), 64, 256, P(0, 0, WALL), [-gh * TX, gh * TY], [0, WALL * TZ]);
+    const wx = this.flat(new Sprite(this.canvasTex(wallCanvas("x", L.look))), 64, 256, P(0, 0, WALL), [gw * TX, gw * TY], [0, WALL * TZ]),
+      wy = this.flat(new Sprite(this.canvasTex(wallCanvas("y", L.look))), 64, 256, P(0, 0, WALL), [-gh * TX, gh * TY], [0, WALL * TZ]);
     this.floor.addChild(wx, wy);
     const cap = new Graphics();
     cap.poly([P(-T, -T, WALL), P(gw, -T, WALL), P(gw, 0, WALL), P(0, 0, WALL), P(0, gh, WALL), P(-T, gh, WALL)].flat()).fill(0xfbf6ea);
@@ -422,7 +447,7 @@ export class OfficeScene {
       s.setFromMatrix(new Matrix(TX / 128, TY / 128, -TX / 128, TY / 128, ox, oy));
       this.floor.addChild(s);
     };
-    tiles(0, 0, gw, gh, L.floor, L.tint);
+    tiles(0, 0, gw, gh, L.look.floor, L.look.tint);
     for (const z of L.zones) tiles(z.x, z.y, z.w, z.d, z.floor, z.tint);
     // contact shade where the walls meet the floor
     const ao = new Graphics();
@@ -653,7 +678,7 @@ export class OfficeScene {
   frame(s: SceneInput, dt: number) {
     if (this.dead || !this.w) return;
     this.t += s.still ? 0 : dt;
-    const L = layoutOf({ perks: s.perks }, s.office);
+    const L = layoutOf({ perks: s.perks }, s.office, s.year);
     if (!this.L || this.L.key !== L.key) this.build(L, s.sign);
     if (s.light !== this.isLight) this.backdrop(s.light);
     this.sync(s, dt);

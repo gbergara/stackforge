@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { PERKS } from "../engine/data/gear";
 import atlas from "./art/office.json";
-import { layoutOf, seatOf, walk, WIN } from "./officeLayout";
+import { layoutOf, lookOf, seatOf, walk, WIN } from "./officeLayout";
 
 const office = (o: object) => ({ id: "o", kind: "office", m2: 200, desks: 12, city: "bcn", ...o }) as never;
 const perks = PERKS.map((p) => p.id);
@@ -74,4 +74,14 @@ it("walks along the aisles, never through a desk", () => {
         }
   }
   expect([...bad]).toEqual([]);
+});
+
+it("gives each office size and period its own look, and redraws the room when it changes", () => {
+  const look = (desks: number, year: number) => lookOf(office({ desks }), year);
+  const all = [4, 12, 60].flatMap((d) => [1996, 2004, 2013].map((y) => look(d, y)));
+  expect(new Set(all.map((l) => `${l.floor}${l.tint}${l.wall}${l.dado}`)).size).toBe(9);
+  expect(look(12, 2003)).toEqual(look(12, 1996));
+  const key = (y: number) => layoutOf({ perks: [] }, office({ desks: 12 }), y).key;
+  expect(key(2003)).toBe(key(1996));
+  expect(key(2004)).not.toBe(key(2003));
 });

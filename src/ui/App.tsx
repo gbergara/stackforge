@@ -246,7 +246,7 @@ function Top({
                   })}
                 >
                   <span>
-                    {m.label.split(" ")[0]} {t("forecast")}
+                    {tr(m.label.split(" ")[0])} {t("forecast")}
                   </span>
                   <b className={m.net >= 0 ? "good" : "bad"}>
                     {m.net >= 0 ? "+" : "−"}

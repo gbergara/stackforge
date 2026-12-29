@@ -562,7 +562,7 @@ export function Offices({ s }: { s: GameState }) {
                 {tr("{{desks}} desks · {{length}} {{v2}}{{v3}}", {
                   desks,
                   length: s.people.length,
-                  v2: s.people.length === 1 ? "person" : "people",
+                  v2: s.people.length === 1 ? tr("person") : tr("people"),
                   v3: tot > 0 ? tr(" · {{v0}} a person", { v0: fmt$(tot / Math.max(1, s.people.length)) }) : "",
                 })}
               </span>
@@ -1110,7 +1110,7 @@ function MoveAll({ s, o }: { s: GameState; o: Office }) {
         <span className="dim tiny">
           {tr("{{n}} {{v1}} here · {{length}} other office{{v3}} in {{v4}}", {
             n,
-            v1: n === 1 ? "person" : "people",
+            v1: n === 1 ? tr("person") : tr("people"),
             length: others.length,
             v3: others.length > 1 ? "s" : "",
             v4: CNAME[cc] ?? cc,

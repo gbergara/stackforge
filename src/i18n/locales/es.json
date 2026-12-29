@@ -3888,7 +3888,7 @@
  "marketing": "marketing",
  "customer success": "éxito del cliente",
  "finance": "finanzas",
- "people": "personal",
+ "people": "personas",
  "legal": "asesoría jurídica",
  "exec": "dirección",
  "founder": "fundación",
@@ -10006,5 +10006,11 @@
  "requested": "solicitada",
  "Study a technology before you build on it.": "Estudia una tecnología antes de construir sobre ella.",
  "researching": "investigando",
- "Open now": "Abierta"
+ "Open now": "Abierta",
+ "Direction": "Dirección",
+ "Law and paperwork": "Leyes y papeleo",
+ "Group and history": "Grupo e historia",
+ "Structure": "Estructura",
+ "person": "persona",
+ "offices": "oficinas"
 }

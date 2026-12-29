@@ -210,8 +210,11 @@ export function Tabs<T extends string>({
   cur,
   set,
   disabled,
+  groups,
 }: {
   tabs: [T, ReactNode][];
+  /** captions over runs of tabs, for screens with many: [caption, how many tabs it covers] */
+  groups?: [string, number][];
   cur: T;
   set: (t: T) => void;
   /** reason a tab is off (focusable, aria-disabled, click ignored); keep it visible so the player knows it exists */
@@ -225,26 +228,35 @@ export function Tabs<T extends string>({
       on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && on && el.scrollWidth > el.clientWidth) el.scrollLeft = on.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
   }, [cur]);
+  const btn = ([k, l]: [T, ReactNode]) => {
+    const why = disabled?.[k];
+    return (
+      <button
+        key={k}
+        role="tab"
+        aria-selected={cur === k}
+        aria-disabled={why ? "true" : undefined}
+        title={why ? String(why) : undefined}
+        onClick={() => {
+          if (!why) set(k);
+        }}
+      >
+        {l}
+        {why && <span className="sr-only"> — {why}</span>}
+      </button>
+    );
+  };
+  let at = 0;
   return (
-    <div className="tabs" role="tablist" ref={list}>
-      {tabs.map(([k, l]) => {
-        const why = disabled?.[k];
-        return (
-          <button
-            key={k}
-            role="tab"
-            aria-selected={cur === k}
-            aria-disabled={why ? "true" : undefined}
-            title={why ? String(why) : undefined}
-            onClick={() => {
-              if (!why) set(k);
-            }}
-          >
-            {l}
-            {why && <span className="sr-only"> — {why}</span>}
-          </button>
-        );
-      })}
+    <div className={"tabs" + (groups ? " grouped" : "")} role="tablist" ref={list}>
+      {groups
+        ? groups.map(([label, n]) => (
+            <div key={label} className="tabgroup" role="presentation">
+              <small>{label}</small>
+              <div role="presentation">{tabs.slice(at, (at += n)).map(btn)}</div>
+            </div>
+          ))
+        : tabs.map(btn)}
     </div>
   );
 }

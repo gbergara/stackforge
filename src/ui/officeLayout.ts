@@ -22,13 +22,74 @@ export interface Prop {
   d: number;
   flip?: boolean;
 }
+type Floor = "wood" | "carpet" | "tile" | "concrete";
+/** Decor by office size and period; decoration only, no effect on the game. */
+export interface Look {
+  floor: Floor;
+  tint: number;
+  /** upper wall, lower wall, rail and skirting */
+  wall: string;
+  dado: string;
+  rail: string;
+  /** colour of the rug under the meeting table */
+  rug: number;
+}
+const PERIODS: { until: number; wall: string; rail: string; dado: string[]; floors: [Floor, number][] }[] = [
+  // each list runs small office, medium (10+ desks), large (40+)
+  {
+    until: 2004,
+    wall: "#f1e9da",
+    rail: "#efe7d7",
+    dado: ["#74afac", "#8aa3c4", "#a9b48a"],
+    floors: [
+      ["wood", 0xffffff],
+      ["carpet", 0x8ea4b4],
+      ["carpet", 0x9aa898],
+    ],
+  },
+  {
+    until: 2013,
+    wall: "#f3f2ee",
+    rail: "#ffffff",
+    dado: ["#e0a35c", "#6fa0cf", "#cf7f6a"],
+    floors: [
+      ["wood", 0xffe9cf],
+      ["carpet", 0x6f7d8c],
+      ["carpet", 0x858b95],
+    ],
+  },
+  {
+    until: Infinity,
+    wall: "#f6f5f0",
+    rail: "#d8d3c6",
+    dado: ["#7fa58c", "#4f7f78", "#5b6f9a"],
+    floors: [
+      ["wood", 0xfff4e2],
+      ["concrete", 0xffffff],
+      ["concrete", 0xd9dee4],
+    ],
+  },
+];
+const HOME: Look = { floor: "wood", tint: 0xffffff, wall: "#f1e9da", dado: "#74afac", rail: "#efe7d7", rug: 0x8fc4bd };
+export function lookOf(off: Pick<Office, "kind" | "desks">, year: number): Look {
+  if (off.kind === "cowork") return { ...HOME, floor: "carpet", tint: 0x9db9c9 };
+  const p = PERIODS.find((x) => year < x.until)!,
+    size = off.desks >= 40 ? 2 : off.desks >= 10 ? 1 : 0;
+  return {
+    floor: p.floors[size][0],
+    tint: p.floors[size][1],
+    wall: p.wall,
+    dado: p.dado[size],
+    rail: p.rail,
+    rug: parseInt(p.dado[size].slice(1), 16),
+  };
+}
 export interface Lay {
   key: string;
+  look: Look;
   gw: number;
   gh: number;
-  floor: "wood" | "carpet";
-  tint: number;
-  zones: { x: number; y: number; w: number; d: number; floor: "wood" | "carpet" | "tile"; tint: number }[];
+  zones: { x: number; y: number; w: number; d: number; floor: Floor; tint: number }[];
   desks: Desk[];
   door: V;
   /** left edge of each two-tile window on the back wall (x) and on the left wall (y) */
@@ -65,8 +126,7 @@ function homeLayout(perks: string[]): Lay {
     key: `home:${coffee ? (big ? 2 : 1) : 0}`,
     gw: 6,
     gh: 5,
-    floor: "wood",
-    tint: 0xffffff,
+    look: HOME,
     zones: [],
     desks: [{ x: 0.7, y: 0.75 }],
     door: [5.3, 4.6],
@@ -84,7 +144,7 @@ function homeLayout(perks: string[]): Lay {
 }
 
 /** A generated floor: the desk block on the left, an amenities strip on the right and a lounge along the front. */
-function floorLayout(off: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Office["sublet"] }, perks: string[]): Lay {
+function floorLayout(off: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Office["sublet"] }, perks: string[], look: Look): Lay {
   const cowork = off.kind === "cowork",
     others = cowork ? 3 : 0,
     shape = officeSceneShape({ ...off, desks: Math.max(1, off.desks || 1) + others }),
@@ -123,7 +183,7 @@ function floorLayout(off: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Off
     y += 1.1;
   }
   if (off.desks >= 8 && room(4)) {
-    zones.push({ x: right, y: y + 0.1, w: gw - right, d: 3.9, floor: "carpet", tint: 0x8fc4bd });
+    zones.push({ x: right, y: y + 0.1, w: gw - right, d: 3.9, floor: "carpet", tint: look.rug });
     add("meeting", right + 0.45, y + 0.75, 2.4, 2.6);
     for (const yy of [1.2, 2.1, 3.0]) {
       add("stool", right + 0.2, y + yy, 0.3, 0.3);
@@ -184,8 +244,7 @@ function floorLayout(off: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Off
     key: "",
     gw,
     gh,
-    floor: cowork ? "carpet" : "wood",
-    tint: cowork ? 0x9db9c9 : 0xffffff,
+    look,
     zones,
     desks: seats,
     door: [Math.min(right - 0.4, gw * 0.5), gh - 0.4],
@@ -200,10 +259,11 @@ function floorLayout(off: Pick<Office, "kind" | "m2" | "desks"> & { sublet?: Off
 }
 
 /** The room to draw: one office, or the founder's room when there's none. */
-export function layoutOf(s: Pick<GameState, "perks">, off: Office | undefined): Lay {
+export function layoutOf(s: Pick<GameState, "perks">, off: Office | undefined, year = 1996): Lay {
   if (!off) return homeLayout(s.perks);
-  const L = floorLayout(off, s.perks);
-  L.key = `${off.id}:${off.kind}:${Math.round(off.m2)}:${off.desks}:${off.sublet?.desks ?? 0}:${off.sublet?.whole ? 1 : 0}:${s.perks.join()}`;
+  const look = lookOf(off, year),
+    L = floorLayout(off, s.perks, look);
+  L.key = `${off.id}:${off.kind}:${Math.round(off.m2)}:${off.desks}:${off.sublet?.desks ?? 0}:${off.sublet?.whole ? 1 : 0}:${s.perks.join()}:${look.dado}`;
   return L;
 }
 

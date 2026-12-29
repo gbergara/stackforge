@@ -715,7 +715,7 @@ export function Company({ s, go }: Props) {
             {s.offices.length
               ? tr("{{length}} {{v1}} · {{v2}} desks", {
                   length: s.offices.length,
-                  v1: s.offices.length === 1 ? "office" : "offices",
+                  v1: s.offices.length === 1 ? tr("office") : tr("offices"),
                   v2: capacity(s),
                 })
               : tr("Working from home")}
@@ -729,22 +729,32 @@ export function Company({ s, go }: Props) {
         </p>
       )}
       <Tabs
+        groups={
+          s.company
+            ? [
+                [tr("Direction"), 4],
+                [tr("Workplace"), 3],
+                [tr("Law and paperwork"), 3],
+                [tr("Group and history"), 3],
+              ]
+            : undefined
+        }
         tabs={
           !s.company
             ? [["paper", tr("Paperwork")]]
             : [
                 ["lead", tr("Leadership")],
                 ["advisor", tr("Advisor")],
-                ["career", tr("Career paths")],
-                ["legal", tr("Legal")],
-                ["employment", tr("Employment")],
-                ["offices", tr("Offices")],
                 ["allhands", tr("All hands")],
+                ["career", tr("Career paths")],
+                ["offices", tr("Offices")],
                 ["gear", tr("Equipment")],
                 ["perks", tr("Perks")],
+                ["legal", tr("Legal")],
+                ["employment", tr("Employment")],
+                ["paper", tr("Paperwork")],
                 ["subs", tr("Subsidiaries")],
                 ["ma", tr("Mergers & acquisitions")],
-                ["paper", tr("Paperwork")],
                 ["record", tr("Company record")],
               ]
         }

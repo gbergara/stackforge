@@ -2,7 +2,7 @@
 // sky and the hour. This is the React shell (state in, labels, zoom); officeScene.ts draws it with PixiJS.
 import { useEffect, useRef, useState } from "react";
 import type { GameState, Person } from "../engine";
-import { dow, WD } from "../engine";
+import { dow, WD, year } from "../engine";
 import { homeCityOf, cityById } from "../engine/data/offices";
 import { isRemotePerson, livingStatus, officeLocalTime, officeTenant } from "../engine/livingOffice";
 import { eligible, titleOf, workday } from "../engine/people";
@@ -51,6 +51,7 @@ export function sceneInput(s: GameState, officeId: string | undefined, home: boo
     })),
     hour: local ? local.hour : clockHour(),
     working,
+    year: year(s),
     light: typeof document !== "undefined" && document.documentElement.dataset.theme === "light",
     still,
   };

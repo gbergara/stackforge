@@ -2611,18 +2611,20 @@ export function Team({ s }: Props) {
           <p>
             {tr(
               "{{length}} {{v1}} · payroll {{v2}}/month. As you grow you need more than engineers: someone to answer customers, someone to bring users, someone to sell.",
-              { length: s.people.length, v1: s.people.length === 1 ? "person" : "people", v2: fmt$(payroll) },
+              { length: s.people.length, v1: s.people.length === 1 ? tr("person") : tr("people"), v2: fmt$(payroll) },
             )}
           </p>
         </div>
       </div>
       <Tabs
+        groups={[
+          [tr("Your people"), 4],
+          [tr("Hiring"), 3],
+          [tr("Structure"), 3],
+          [tr("Time"), 2],
+        ]}
         tabs={[
           ["people", tr("People")],
-          ["hiring", tr("Hiring{{v0}}", { v0: s.inbound.length ? ` (${s.inbound.length})` : "" })],
-          ["teams", tr("Teams ({{length}})", { length: s.teams.length })],
-          ["orgchart", tr("Org chart")],
-          ["orgs", tr("Organization")],
           [
             "care",
             tr("People care{{v0}}", {
@@ -2633,11 +2635,15 @@ export function Team({ s }: Props) {
             }),
           ],
           ["stars", tr("Top performers")],
-          ["roles", tr("Roles")],
           ["leavers", tr("Leavers{{v0}}", { v0: s.exits?.length ? ` (${s.exits.length})` : "" })],
+          ["hiring", tr("Hiring{{v0}}", { v0: s.inbound.length ? ` (${s.inbound.length})` : "" })],
+          ["roles", tr("Roles")],
+          ["market", tr("Job market")],
+          ["teams", tr("Teams ({{length}})", { length: s.teams.length })],
+          ["orgchart", tr("Org chart")],
+          ["orgs", tr("Organization")],
           ["calendar", tr("Calendar")],
           ["schedule", tr("Schedule")],
-          ["market", tr("Job market")],
         ]}
         cur={tab}
         set={(v) => setTab(v as TeamTab)}
@@ -3148,7 +3154,7 @@ function TeamAsks({ s }: { s: GameState }) {
     <div className="card stack team-asks" style={{ gap: 8 }}>
       <div className="cardh">
         <div>
-          <h3>{tr("Your teams ask for {{total}} {{v1}}", { total, v1: total === 1 ? "person" : "people" })}</h3>
+          <h3>{tr("Your teams ask for {{total}} {{v1}}", { total, v1: total === 1 ? tr("person") : tr("people") })}</h3>
           <span className="small mute">
             {tr("Not posted yet. Posts go up at the market salary, hybrid (remote if no office has a desk).{{v0}}", {
               v0: s.delegate.headcount
