@@ -14,6 +14,11 @@ export function dateOf(s: GameState, day = s.day): Date {
   d.setDate(d.getDate() + day);
   return d;
 }
+/** Whole days from one calendar date to another, whatever the hour or the clocks changing in between. */
+export function daysBetween(from: Date, to: Date): number {
+  const at = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((at(to) - at(from)) / 864e5);
+}
 export const year = (s: GameState, day = s.day) => dateOf(s, day).getFullYear();
 export const dow = (s: GameState, day = s.day) => dateOf(s, day).getDay();
 export const yearFrac = (s: GameState) => {

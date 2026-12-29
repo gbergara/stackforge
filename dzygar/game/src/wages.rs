@@ -1,15 +1,38 @@
 //! Pay moves with demand for software (`wageTick` in `src/engine/wages.ts`).
 use crate::crew::is_founder;
-use crate::js::{ln, round};
+use crate::js::{exp, ln, pow, round};
 use crate::json::Num;
+use crate::living::OTHER_COUNTRY;
 use crate::money::demand;
 use crate::state::{GameState, GameStateWagesH};
-use crate::tables::tables;
+use crate::tables::{interp, tables};
 
 /// [#91] An Ornstein–Uhlenbeck process around the technology cycle: pull, noise and how much demand counts.
 const PULL: f64 = 1.2;
 const NOISE: f64 = 0.05;
 const DEMAND: f64 = 0.18;
+
+/// Where pay is heading: above normal while software is in demand.
+fn normal(s: &GameState) -> f64 {
+    DEMAND * ln(demand(s.year()).max(0.3))
+}
+/// How far a country's pay is from its trend: people are easier to poach where it is above.
+pub fn heat(s: &GameState, cc: &str) -> f64 {
+    let now = s.wages.as_ref().and_then(|w| w.x.get(cc));
+    now.map_or_else(|| normal(s), |v| **v)
+}
+/// How many times today's pay a year from now, most likely.
+pub fn next_year(s: &GameState, cc: &str) -> f64 {
+    let now = s.wages.as_ref().and_then(|w| w.x.get(cc));
+    let (now, to) = (now.map_or(0.0, |v| **v), normal(s));
+    let then = to + (now - to) * exp(-PULL);
+    let month = s.date().map_or(1, |d| d.parts().1);
+    let y = s.year() + (month - 1) as f64 / 12.0;
+    let path = tables().wages.get(cc);
+    let at = |y: f64| path.map_or(OTHER_COUNTRY, |p| interp(&p.path, y));
+    let trend = (at(y + 1.0) / at(y)) * pow(1.018, 1.0);
+    trend * exp(then - now)
+}
 /// Points of history kept, one every four weeks.
 const HISTORY: usize = 420;
 
@@ -19,7 +42,7 @@ pub fn wages(s: &mut GameState) {
     }
     let mut w = s.wages.take().unwrap_or_default();
     let dt = 7.0 / 365.0;
-    let target = DEMAND * ln(demand(s.year()).max(0.3));
+    let target = normal(s);
     for c in tables().wages.rows.iter().filter(|c| c.now.is_some()) {
         let x = w.x.get(&c.cc).map_or(target, |v| **v);
         let next = x + PULL * (target - x) * dt + NOISE * dt.sqrt() * s.rng().gauss(0.0, 1.0);

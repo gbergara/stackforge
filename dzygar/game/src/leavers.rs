@@ -16,7 +16,7 @@ use crate::severance::severance;
 use crate::state::{
     ExitRec, ExitRecReason, ExitRecSnap, FeedItem, FeedMessage, GameState, Person, ProbationReview,
 };
-use crate::tables::tables;
+use crate::tables::{NonCompete, tables};
 
 /// Leavers on record, and how many keep their whole file.
 const RECORDS: usize = 300;
@@ -182,20 +182,23 @@ pub fn record_review(s: &mut GameState, id: &str, review: ProbationReview) {
     }
 }
 
+/// What the law where someone works says about non-competes.
+pub fn noncompete(s: &GameState, p: &Person) -> Option<&'static NonCompete> {
+    let office = s.offices.iter().find(|o| Some(&o.id) == p.office.as_ref());
+    let cc = match office {
+        _ if p.mode.as_deref() == Some("remote") => p.cc.as_str(),
+        Some(o) => tables().city_country(&o.city),
+        None => s.head_country(),
+    };
+    let law = &tables().noncompete;
+    law.get(cc).or_else(|| law.get(""))
+}
 /// What a leaver's contract still costs or risks: a paid non-compete, code they own, secrets they can tell.
 fn clauses(s: &mut GameState, i: usize) {
     let p = &s.people[i];
     let (name, pay) = (p.name.clone(), *p.salary);
     let agreed = p.clauses.clone().unwrap_or_default();
-    let remote = p.mode.as_deref() == Some("remote");
-    let office = s.offices.iter().find(|o| Some(&o.id) == p.office.as_ref());
-    let cc = match office {
-        _ if remote => p.cc.as_str(),
-        Some(o) => tables().city_country(&o.city),
-        None => s.head_country(),
-    };
-    let law = &tables().noncompete;
-    let law = law.get(cc).or_else(|| law.get(""));
+    let law = noncompete(s, p);
     let (max, rate) = law.map_or((0.0, 0.0), |l| (l.max, l.pay));
     let owed = round(pay * rate * agreed.nc.min(max));
     let independent = matches!(p.eng.as_deref(), Some("contractor" | "freelance"));

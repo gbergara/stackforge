@@ -1,6 +1,5 @@
 import { ncShield } from "./clauses";
-import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
 import { delegatedPoach } from "./leadership";
 import { poacher } from "./founders";
 // [M87] Competing offers. Good people paid low in their range get approached by recruiters, more so in hot markets.
@@ -89,14 +88,14 @@ export function poachTick(s: GameState) {
         s,
         p,
         (x) => poachAcceptP(p, x),
-        (x) => answerPoach(s, p.id, x),
+        (x) => poachAnswer(s, p.id, x),
       )
     )
       continue;
     feed(
       s,
       "decision",
-      `${by} wants ${firstName(p)}`,
+      feedMsg("{{by}} wants {{name}}", { by, name: firstName(p) }),
       feedMsg(
         "{{v0}}. {{by}} offered {{v2}} a month (+{{v3}}%); you pay {{v4}}, the market median is {{v5}}. They'll decide within 7 days. Replacing them costs about {{v6}} in hiring and lost output.",
         {
@@ -131,7 +130,8 @@ function closePoachMsgs(s: GameState, id: string) {
   for (const f of s.feed)
     if (f.choices && !f.done && f.choices.some((c) => c.action.t === "poach" && (c.action as { id: string }).id === id)) f.done = true;
 }
-export function answerPoach(s: GameState, id: string, sal: number): string {
+export const answerPoach = (s: GameState, id: string, sal: number) => renderMessage(poachAnswer(s, id, sal));
+export function poachAnswer(s: GameState, id: string, sal: number): FeedText {
   const p = s.people.find((x) => x.id === id);
   if (!p?.poach) return "";
   const o = p.poach;
@@ -141,7 +141,7 @@ export function answerPoach(s: GameState, id: string, sal: number): string {
     p.poach = undefined;
     p.notice = s.day + 14;
     logCareer(s, p, "notice", `Left for ${o.by}`);
-    return tr("{{v0}} takes the job at {{by}} and leaves in 14 days.", { v0: firstName(p), by: o.by });
+    return feedMsg("{{v0}} takes the job at {{by}} and leaves in 14 days.", { v0: firstName(p), by: o.by });
   }
   const P = poachAcceptP(p, sal);
   p.poach = undefined;
@@ -150,11 +150,11 @@ export function answerPoach(s: GameState, id: string, sal: number): string {
     p.salary = sal;
     logCareer(s, p, "stay", `Turned down ${o.by}: stayed for ${fmt$(sal)}`, was);
     p.morale = clamp(p.morale + 6, 1, 100);
-    return tr("{{v0}} stays for {{v1}} a month.", { v0: firstName(p), v1: fmt$(sal) });
+    return feedMsg("{{v0}} stays for {{v1}} a month.", { v0: firstName(p), v1: fmt$(sal) });
   }
   p.notice = s.day + 14;
   p.leftFor = o.by;
   logCareer(s, p, "notice", `Left for ${o.by}`);
   p.morale = clamp(p.morale - 5, 1, 100);
-  return tr("{{v0}} thanks you, but takes {{by}}'s offer. They leave in 14 days.", { v0: firstName(p), by: o.by });
+  return feedMsg("{{v0}} thanks you, but takes {{by}}'s offer. They leave in 14 days.", { v0: firstName(p), by: o.by });
 }

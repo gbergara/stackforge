@@ -1,5 +1,5 @@
 // [#321] Runs each ported step of a day in both engines on the same games and demands the same result, to the last
-// digit. Build first: sh scripts/build-dzygar.sh game. Then: npx vite-node scripts/dzygarParity.ts [days] [--json] [game.json …]
+// digit. Build first: sh scripts/build-dzygar.sh game. Then: npx vite-node scripts/dzygarParity.ts [days] [--json] [--only=text] [game.json …]
 // Saved games given as files are played on instead of the public fixtures.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -18,7 +18,17 @@ import { founderSeat } from "../src/engine/relocation";
 import { reputationDay } from "../src/engine/reputation";
 import { sunsetTick } from "../src/engine/sunset";
 import { wageTick } from "../src/engine/wages";
-import { scramble, scrambleCareers, scrambleProducts, scrambleRest } from "./dzygarScramble";
+import { endingTick } from "../src/engine/ending";
+import { payReviewTick } from "../src/engine/payreview";
+import { poachTick } from "../src/engine/poach";
+import { freelanceNotices } from "../src/engine/employment";
+import { employmentTick } from "../src/engine/contracts";
+import { noticeTick } from "../src/engine/jobContract";
+import { internTick } from "../src/engine/hiring";
+import { founderRoleTick } from "../src/engine/exec";
+import { vacationTick } from "../src/engine/vacation";
+import { eresTick } from "../src/engine/eresidency";
+import { scramble, scrambleCareers, scrambleStaff, scrambleProducts, scrambleRest } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -39,6 +49,8 @@ const { js_math } = (await WebAssembly.instantiate(wasm, {})).instance.exports a
 const shared = ["exp", "log", "log10", "log2", "pow", "sin", "cos", "cbrt", "log1p", "asin"];
 shared.forEach((f, k) => Object.assign(Math, { [f]: (a: number, b = 0) => js_math(k, a, b) }));
 const days = Number(process.argv[2] ?? 60);
+/** --only=text: just the steps with this text in their name */
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
 const json = (s: GameState) => new TextEncoder().encode(serialize(s));
 
 const COUNTRIES_ALL = [...new Set(CITIES.map((c) => c.cc))];
@@ -75,6 +87,10 @@ const products = {
 /** the news each game made: titles and texts without their values */
 const news = (s: GameState) =>
   s.feed.filter((f) => f.day === s.day).flatMap((f) => [f.titleMsg?.key ?? "", f.textMsg?.key.slice(0, 60) ?? ""]);
+const holidays = (s: GameState) => {
+  vacationTick(s);
+  eresTick(s);
+};
 /** the smaller steps, each on a normal game and on an unusual one */
 const small = Object.fromEntries(
   (
@@ -88,6 +104,15 @@ const small = Object.fromEntries(
       ["Where the founder works", 11, founderSeat],
       ["Morale and careers", 12, moraleAndCareers],
       ["Learning, with news", 1, learnTick],
+      ["Offers for the company, Top 100", 13, endingTick],
+      ["Yearly pay review", 14, payReviewTick],
+      ["Rivals hiring your people away", 15, poachTick],
+      ["Freelance contracts ending", 16, freelanceNotices],
+      ["Your day job", 17, employmentTick],
+      ["Leaving your day job", 18, noticeTick],
+      ["Internships ending", 19, internTick],
+      ["Your title", 20, founderRoleTick],
+      ["Holidays and e-Residency", 21, holidays],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -97,7 +122,8 @@ const small = Object.fromEntries(
       scrambleProducts(s, seed);
       if (n === 10) s.day -= s.day % (d % 2 ? 28 : 7);
       scrambleRest(s, seed);
-      if (n === 12 || n === 1) scrambleCareers(s, seed);
+      if (n >= 12 || n === 1) scrambleCareers(s, seed);
+      if (n >= 13) scrambleStaff(s, seed, n);
       s.people.forEach(syncSkills);
     };
     return [
@@ -196,6 +222,7 @@ for (const make of games) {
     tick(s);
     const saved = serialize(s);
     for (const [name, step] of Object.entries(steps)) {
+      if (only && !name.includes(only)) continue;
       const t = (time[name] ??= { ts: [], dzygar: [], same: 0, skipped: 0 });
       if (step.skip(s)) {
         t.skipped++;

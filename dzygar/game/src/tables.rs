@@ -63,6 +63,21 @@ pub struct Perk {
     pub group: String,
     pub morale: f64,
 }
+/// Paid holidays by law: from which year, and how many working days.
+#[derive(Deserialize)]
+pub struct PaidHolidays {
+    pub cc: String,
+    pub days: Path,
+}
+/// A software giant, and its yearly revenue in billions along the years.
+#[derive(Deserialize)]
+pub struct Giant {
+    pub id: String,
+    pub name: String,
+    pub cc: String,
+    pub founded: f64,
+    pub arc: Path,
+}
 /// Severance in countries with a simple rule: months of notice, weeks of pay per year worked, and the most months
 /// (0: no limit).
 #[derive(Deserialize)]
@@ -78,6 +93,8 @@ pub struct NonCompete {
     pub cc: String,
     pub max: f64,
     pub pay: f64,
+    /// how likely a court upholds one
+    pub enforce: f64,
 }
 /// Values by year, joined by straight lines.
 pub type Path = Vec<(f64, f64)>;
@@ -232,6 +249,8 @@ struct Lists {
     noncompete: Vec<NonCompete>,
     probation: HashMap<String, f64>,
     severance: Vec<Severance>,
+    holidays: Vec<PaidHolidays>,
+    giants: Vec<Giant>,
     rent: Path,
     child: Path,
     pit: Vec<CountryTax>,
@@ -285,6 +304,8 @@ pub struct Tables {
     /// months of probation by country
     pub probation: HashMap<String, f64>,
     pub severance: Table<Severance>,
+    pub holidays: Table<PaidHolidays>,
+    pub giants: Vec<Giant>,
     /// monthly rent of a square metre
     pub rent: Path,
     /// monthly cost of a child
@@ -368,6 +389,8 @@ pub fn tables() -> &'static Tables {
             noncompete: Table::new(l.noncompete, |n| &n.cc),
             probation: l.probation,
             severance: Table::new(l.severance, |x| &x.cc),
+            holidays: Table::new(l.holidays, |x| &x.cc),
+            giants: l.giants,
             rent: l.rent,
             child: l.child,
             pit: Table::new(l.pit, |p| &p.cc),

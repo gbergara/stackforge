@@ -1,0 +1,314 @@
+//! The yearly pay review (`src/engine/payreview.ts`): a merit matrix over where people are in their range.
+use core::f64::consts::SQRT_2;
+
+use serde_json::json;
+
+use crate::careers::{log_career, standings};
+use crate::crew::is_founder;
+use crate::fatigue::work_country;
+use crate::feed::{feed, msg};
+use crate::js::{euros, exp, fixed, ln, round, text};
+use crate::json::{Json, Num};
+use crate::leavers::first_word;
+use crate::managers::back_office_lead;
+use crate::state::{FeedMessage, GameState, GameStateReview, Person};
+use crate::wages::next_year;
+
+/// How much pay varies within each level (log), for experts and for managers.
+const SPREAD: [f64; 9] = [0.04, 0.08, 0.2, 0.15, 0.16, 0.18, 0.19, 0.2, 0.22];
+const MANAGER_SPREAD: [f64; 8] = [0.04, 0.08, 0.2, 0.15, 0.18, 0.19, 0.2, 0.22];
+/// Raise by performance (low, solid, strong, top) and quarter of the pay range.
+const MERIT: [[f64; 4]; 4] = [
+    [1.0, 0.0, 0.0, 0.0],
+    [5.0, 3.0, 2.0, 0.0],
+    [8.0, 5.0, 3.0, 1.0],
+    [12.0, 8.0, 5.0, 2.0],
+];
+/// [#216] Above the market median times this, no merit raise.
+const TOP_OF_RANGE: f64 = 1.2;
+
+pub fn manages(p: &Person) -> bool {
+    p.track == "mgr" && *p.level >= 3.0
+}
+/// The spread of pay at someone's level, with the noise of any survey on top.
+pub fn pay_spread(p: &Person) -> f64 {
+    let list: &[f64] = if manages(p) { &MANAGER_SPREAD } else { &SPREAD };
+    let sd = list[(p.level.max(0.0) as usize).min(list.len() - 1)];
+    (sd * sd + 0.08 * 0.08).sqrt()
+}
+/// The error function, Abramowitz & Stegun 7.1.26.
+fn erf(x: f64) -> f64 {
+    let t = 1.0 / (1.0 + 0.327_591_1 * x.abs());
+    let sum = (((1.061_405_429 * t - 1.453_152_027) * t + 1.421_413_741) * t - 0.284_496_736) * t
+        + 0.254_829_592;
+    let y = 1.0 - sum * t * exp(-x * x);
+    if x >= 0.0 { y } else { -y }
+}
+/// Share of the market someone is paid more than, given the median for their job.
+pub fn percentile(p: &Person, median: f64) -> f64 {
+    let z = ln(p.salary.max(1.0) / median.max(1.0)) / pay_spread(p);
+    0.5 * (1.0 + erf(z / SQRT_2))
+}
+/// Where someone's pay is in the market today.
+pub fn pay_percentile(s: &GameState, p: &Person) -> f64 {
+    percentile(p, s.local_market(p, *p.level))
+}
+
+fn leaving(p: &Person) -> bool {
+    p.notice.is_some_and(|d| *d != 0.0)
+}
+fn reviewed(p: &Person) -> bool {
+    !is_founder(p) && !leaving(p) && p.intern_until.is_none()
+}
+/// The budget to keep up with the market, plus 1.5% for merit.
+fn suggested_budget(s: &GameState) -> f64 {
+    let staff = || s.people.iter().filter(|p| reviewed(p));
+    let pay = staff().fold(0.0, |a, p| a + *p.salary);
+    if pay == 0.0 {
+        return 3.0;
+    }
+    let mut known: Vec<(&str, f64)> = Vec::new();
+    let mut moves = |cc| match known.iter().find(|k| k.0 == cc) {
+        Some(k) => k.1,
+        None => {
+            known.push((cc, next_year(s, cc)));
+            known[known.len() - 1].1
+        }
+    };
+    let moved = staff().fold(0.0, |a, p| {
+        a + *p.salary * (moves(work_country(s, p)) - 1.0)
+    });
+    (round((moved / pay * 100.0 + 1.5) * 2.0) / 2.0).clamp(1.0, 10.0)
+}
+
+/// Who gets what raise, in percent, on a budget.
+pub fn merit_plan(s: &GameState, budget: f64) -> Vec<(usize, f64)> {
+    struct Row {
+        i: usize,
+        pay: f64,
+        base: f64,
+        /// shares in the general increase
+        general: bool,
+    }
+    let peers = standings(s);
+    let mut rows = Vec::new();
+    for (i, p) in s.people.iter().enumerate().filter(|(_, p)| reviewed(p)) {
+        let median = s.local_market(p, *p.level);
+        let quarter = match percentile(p, median) {
+            v if v < 0.25 => 0,
+            v if v < 0.5 => 1,
+            v if v < 0.75 => 2,
+            _ => 3,
+        };
+        let merit = match peers.of(p).map(|x| x.pct) {
+            Some(v) if v >= 0.85 => 3,
+            Some(v) if v >= 0.55 => 2,
+            Some(v) if v < 0.2 => 0,
+            _ => 1,
+        };
+        let over = *p.salary > median * TOP_OF_RANGE;
+        rows.push(Row {
+            i,
+            pay: *p.salary,
+            base: if over { 0.0 } else { MERIT[merit][quarter] },
+            general: merit > 0 && !over,
+        });
+    }
+    let payroll = rows.iter().fold(0.0, |a, r| a + r.pay);
+    let want = rows.iter().fold(0.0, |a, r| a + (r.pay * r.base) / 100.0);
+    let money = (payroll * budget) / 100.0;
+    let scale = if want > 0.0 {
+        (money / want).min(3.0)
+    } else {
+        0.0
+    };
+    // what the matrix can't use goes to everyone but low performers
+    let left = money - want * scale;
+    let general = rows.iter().filter(|r| r.general);
+    let general = general.fold(0.0, |a, r| a + r.pay);
+    let across = if left > 1.0 && general != 0.0 {
+        (left / general) * 100.0
+    } else {
+        0.0
+    };
+    let pct = |r: &Row| {
+        let extra = if r.general { across } else { 0.0 };
+        round((r.base * scale + extra) * 2.0) / 2.0
+    };
+    rows.iter().map(|r| (r.i, pct(r))).collect()
+}
+pub fn raised(salary: f64, pct: f64) -> f64 {
+    if !pct.is_finite() || pct <= 0.0 {
+        return salary;
+    }
+    let more = (salary * pct) / 100.0;
+    salary
+        + if more < 50.0 {
+            round(more).max(1.0)
+        } else {
+            round(more / 50.0) * 50.0
+        }
+}
+pub fn raise(s: &mut GameState, i: usize, pct: f64) {
+    let p = &mut s.people[i];
+    if is_founder(p) || !pct.is_finite() || pct <= 0.0 {
+        return;
+    }
+    let before = *p.salary;
+    p.salary = Num(raised(before, pct));
+    log_career(
+        s,
+        i,
+        "pay",
+        format!("Raise of {}%", text(pct)),
+        Some(before),
+    );
+    let p = &mut s.people[i];
+    *p.morale = (*p.morale + pct / 2.0).min(100.0);
+}
+
+/// Closes the open questions that offer an action.
+pub fn close_questions(s: &mut GameState, about: impl Fn(&Json) -> bool) {
+    for f in s.feed.iter_mut().filter(|f| f.done != Some(true)) {
+        if f.choices.iter().flatten().any(|c| about(&c.action)) {
+            f.done = Some(true);
+        }
+    }
+}
+/// Carries out the year's review on a budget, 0 for none.
+pub fn apply(s: &mut GameState, budget: f64) -> FeedMessage {
+    let y = s.year();
+    if s.review
+        .as_ref()
+        .is_some_and(|r| *r.y == y && r.day.is_some())
+    {
+        return msg(
+            "You already ran the {{v0}} pay review.",
+            &[("v0", y.into())],
+        );
+    }
+    let mut review = GameStateReview {
+        y: Num(y),
+        budget: Num(budget),
+        done: Some(true),
+        day: Some(s.day),
+        n: Some(Num(0.0)),
+        cost: Some(Num(0.0)),
+    };
+    close_questions(s, |a| a["t"] == "payReview");
+    if budget <= 0.0 {
+        s.review = Some(review);
+        let under =
+            |s: &GameState, p: &Person| !is_founder(p) && !leaving(p) && pay_percentile(s, p) < 0.5;
+        let all: Vec<_> = (0..s.people.len())
+            .filter(|i| under(s, &s.people[*i]))
+            .collect();
+        for i in &all {
+            let p = &mut s.people[*i];
+            *p.morale = (*p.morale - 4.0).clamp(1.0, 100.0);
+        }
+        return match all.len() {
+            0 => msg(
+                "No raises this year. Nobody is under the market median, so it passed quietly.",
+                &[],
+            ),
+            1 => msg(
+                "No raises this year. The one person paid under the market median noticed.",
+                &[],
+            ),
+            n => msg(
+                "No raises this year. {{n}} people paid under the market median noticed.",
+                &[("n", (n as f64).into())],
+            ),
+        };
+    }
+    let (mut n, mut cost) = (0.0, 0.0);
+    for (i, pct) in merit_plan(s, budget) {
+        if pct > 0.0 {
+            let before = *s.people[i].salary;
+            raise(s, i, pct);
+            cost += *s.people[i].salary - before;
+            n += 1.0;
+        }
+    }
+    review.n = Some(Num(n));
+    review.cost = Some(Num(cost));
+    s.review = Some(review);
+    msg(
+        "{{n}} raises applied: +{{v1}} a month.",
+        &[("n", n.into()), ("v1", euros(cost).into())],
+    )
+}
+
+/// Every 15 January: the People team runs the review, or asks you.
+pub fn pay_review(s: &mut GameState) {
+    let first = s
+        .date()
+        .is_some_and(|d| (d.parts().1, d.parts().2) == (1, 15));
+    if !first || s.company.is_none() {
+        return;
+    }
+    let (day, y) = (*s.day, s.year());
+    let old = |p: &&Person| reviewed(p) && day - *p.hired > 120.0;
+    let staff = s.people.iter().filter(old).count();
+    let done = s
+        .review
+        .as_ref()
+        .is_some_and(|r| *r.y == y || r.day.is_some_and(|d| day - *d < 300.0));
+    if staff < 2 || done {
+        return;
+    }
+    let b = suggested_budget(s);
+    let cost = merit_plan(s, b).iter().fold(0.0, |a, (i, pct)| {
+        let pay = *s.people[*i].salary;
+        a + raised(pay, *pct) - pay
+    });
+    let under = s.people.iter().filter(old);
+    let under = under.filter(|p| pay_percentile(s, p) < 0.5).count();
+    s.review = Some(GameStateReview {
+        y: Num(y),
+        budget: Num(b),
+        ..GameStateReview::default()
+    });
+    let lead = if s.delegate.payreview == Some(true) {
+        back_office_lead(s, "people").map(|p| first_word(&p.name))
+    } else {
+        None
+    };
+    if let Some(lead) = lead {
+        let m = apply(s, b);
+        let head = msg(
+            "{{v0}} ran the {{v1}} pay review",
+            &[("v0", lead.into()), ("v1", y.into())],
+        );
+        let body = msg(
+            "A {{b}}% merit budget, as you delegated to the People team. {{m}}",
+            &[("b", b.into()), ("m", m.into())],
+        );
+        feed(s, "", head, body, None, None);
+        return;
+    }
+    let lean = round((b / 2.0) * 2.0) / 2.0;
+    let lean = lean.max(1.0);
+    let action = |b: f64| json!({ "t": "payReview", "budget": Num(b) });
+    let choices = vec![
+        (msg("Apply the {{b}}% plan", &[("b", b.into())]), action(b)),
+        (
+            msg("A lean {{v0}}% plan", &[("v0", lean.into())]),
+            action(lean),
+        ),
+        (msg("Skip this year", &[]), action(0.0)),
+    ];
+    let head = msg("Annual pay review {{v0}}", &[("v0", y.into())]);
+    let body = msg(
+        "The market is expected to move about {{v0}}% this year where your people work. A {{b}}% merit budget costs {{v2}} a month: more for strong performers and those low in their range. {{under}} of {{length}} are paid under their market median. Tune it in Team → Job market → Raise planner.",
+        &[
+            ("v0", fixed(b - 1.5, 1).into()),
+            ("b", b.into()),
+            ("v2", euros(cost).into()),
+            ("under", (under as f64).into()),
+            ("length", (staff as f64).into()),
+        ],
+    );
+    feed(s, "decision", head, body, Some(choices), None);
+}

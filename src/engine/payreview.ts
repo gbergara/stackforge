@@ -1,4 +1,4 @@
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { backOfficeLead } from "./leadership";
 import { logCareer } from "./people";
@@ -43,7 +43,7 @@ export function payReviewTick(s: GameState) {
   s.review = { y: year(s), budget: b };
   const pl = s.delegate.payreview ? backOfficeLead(s, "people") : null;
   if (pl) {
-    const m = applyPayReview(s, b, (id, pct) => giveRaise(s, id, pct));
+    const m = payReviewed(s, b, (id, pct) => giveRaise(s, id, pct));
     feed(
       s,
       "",
@@ -96,8 +96,10 @@ export function applyRaises(
   return tr("Pay review {{y}} done: {{n}} raises, +{{v2}} a month.", { y, n, v2: fmt$(cost) });
 }
 /** Apply a merit plan (budget % of payroll); 0 = skip the review. */
-export function applyPayReview(s: GameState, budget: number, raise: (id: string, pct: number) => void): string {
-  if (s.review?.y === year(s) && s.review.day != null) return tr("You already ran the {{v0}} pay review.", { v0: year(s) });
+export const applyPayReview = (s: GameState, budget: number, raise: (id: string, pct: number) => void) =>
+  renderMessage(payReviewed(s, budget, raise));
+export function payReviewed(s: GameState, budget: number, raise: (id: string, pct: number) => void): FeedMessage {
+  if (s.review?.y === year(s) && s.review.day != null) return feedMsg("You already ran the {{v0}} pay review.", { v0: year(s) });
   s.review = { y: year(s), budget, done: true, day: s.day, n: 0, cost: 0 };
   for (const f of s.feed) if (f.choices && !f.done && f.choices.some((c) => c.action.t === "payReview")) f.done = true;
   if (budget <= 0) {
@@ -118,9 +120,9 @@ export function applyPayReview(s: GameState, budget: number, raise: (id: string,
       }
     return n
       ? n === 1
-        ? tr("No raises this year. The one person paid under the market median noticed.")
-        : tr("No raises this year. {{n}} people paid under the market median noticed.", { n })
-      : tr("No raises this year. Nobody is under the market median, so it passed quietly.");
+        ? feedMsg("No raises this year. The one person paid under the market median noticed.")
+        : feedMsg("No raises this year. {{n}} people paid under the market median noticed.", { n })
+      : feedMsg("No raises this year. Nobody is under the market median, so it passed quietly.");
   }
   const plan = meritPlan(s, budget);
   let n = 0,
@@ -134,7 +136,7 @@ export function applyPayReview(s: GameState, budget: number, raise: (id: string,
     }
   s.review.n = n;
   s.review.cost = cost;
-  return tr("{{n}} raises applied: +{{v1}} a month.", { n, v1: fmt$(cost) });
+  return feedMsg("{{n}} raises applied: +{{v1}} a month.", { n, v1: fmt$(cost) });
 }
 
 /** A raise, as from the person's card. */

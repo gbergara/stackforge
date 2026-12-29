@@ -1,10 +1,10 @@
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { worldOf } from "./data/world";
 // Paid holidays: 30 calendar days a year in Spain (Estatuto de los Trabajadores, art. 38) ≈ 22 working days.
 // Requests arrive as a non-homogeneous Poisson process with a seasonal intensity (peaks in August and at Christmas).
 import type { GameState, Person } from "./types";
-import { MONTHS, dateOf, dateStr, feed, firstName, rng, teamOf, year, DIGEST_AT } from "./core";
+import { MONTHS, dateOf, dateStr, feed, firstName, rng, teamOf, year, DIGEST_AT, daysBetween } from "./core";
 import { clamp } from "./models";
 import { dowIsWeekday, workPlace } from "./people";
 import { delegatedVacation } from "./leadership";
@@ -152,7 +152,8 @@ export function vacationTick(s: GameState) {
   }
 }
 
-export function answerVacation(s: GameState, id: string, choice: "ok" | "move" | "no"): string {
+export const answerVacation = (s: GameState, id: string, choice: "ok" | "move" | "no") => renderMessage(vacationAnswer(s, id, choice));
+export function vacationAnswer(s: GameState, id: string, choice: "ok" | "move" | "no"): FeedText {
   const p = s.people.find((x) => x.id === id);
   if (!p?.vacReq) return "";
   const q = p.vacReq;
@@ -160,14 +161,14 @@ export function answerVacation(s: GameState, id: string, choice: "ok" | "move" |
   closeVacMsgs(s, p.id);
   if (choice === "no") {
     p.morale = clamp(p.morale - 6, 1, 100);
-    return tr("{{v0}} isn't happy about it.", { v0: firstName(p) });
+    return feedMsg("{{v0}} isn't happy about it.", { v0: firstName(p) });
   }
   if (choice === "move") {
     q.from += 14;
     p.morale = clamp(p.morale - 2, 1, 100);
   }
   p.vac = { from: q.from, to: q.from + calDays(q.days) - 1, days: q.days };
-  return tr("{{v0}} is off {{v1}} – {{v2}}.", { v0: firstName(p), v1: dateStr(s, p.vac.from), v2: dateStr(s, p.vac.to) });
+  return feedMsg("{{v0}} is off {{v1}} – {{v2}}.", { v0: firstName(p), v1: dateStr(s, p.vac.from), v2: dateStr(s, p.vac.to) });
 }
 
 /** You can take time off too: fatigue falls fast when hours are zero (Banister). */
@@ -177,7 +178,7 @@ export function jobHolidays(s: GameState) {
     p = s.people.find((x) => x.founder);
   if (!e || !p) return { total: 0, left: 0 };
   const d = dateOf(s),
-    jan1 = s.day - Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5);
+    jan1 = s.day - daysBetween(new Date(d.getFullYear(), 0, 1), d);
   const start = Math.max(e.since, jan1),
     yearDays = jan1 + 365 - start;
   const total = Math.round((VAC_DAYS * yearDays) / 365);

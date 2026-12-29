@@ -1,7 +1,7 @@
 import { hiringFreeze } from "./layoffs";
 import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
-import { feedMsg, renderMessage } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import type { ProbationReview } from "./exits";
@@ -36,7 +36,7 @@ import {
   depart,
   eligible as eligibleFor,
 } from "./people";
-import { answerVacation } from "./vacation";
+import { vacationAnswer } from "./vacation";
 import { rng } from "./core";
 import { COLORS } from "./products";
 
@@ -652,7 +652,7 @@ export function delegatedVacation(s: GameState, p: Person): boolean {
       }).length
     : 0;
   const crowded = t ? away / Math.max(1, t.members.length - 1) + judgment(s, m) > 0.34 : false;
-  const msg = answerVacation(s, p.id, crowded ? "move" : "ok");
+  const msg = vacationAnswer(s, p.id, crowded ? "move" : "ok");
   const names = { manager: m.name.split(" ")[0], person: p.name.split(" ")[0] };
   feed(
     s,
@@ -750,7 +750,7 @@ export function delegatedNotice(s: GameState, p: Person, pStay: number): boolean
 }
 /** [M120] An outside offer, delegated: match, meet halfway or let go, whichever has the best expected value
  * P(stay | counter)·(replacement cost − a year of the raise). */
-export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) => number, answer: (sal: number) => string): boolean {
+export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) => number, answer: (sal: number) => FeedText): boolean {
   const m = retentionDecider(s, p);
   if (!m || !p.poach) return false;
   const keep = keepValue(s, p),
@@ -763,7 +763,7 @@ export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) =>
   const r = answer(sal);
   feed(
     s,
-    sal && /stays/.test(r) ? "good" : "",
+    sal && p.notice == null ? "good" : "",
     feedMsg("{{f}} answered {{by}}'s offer to {{v2}}", { f, by: o.by, v2: p.name.split(" ")[0] }),
     feedMsg("{{v0}}{{r}} Replacing them costs about {{v2}}. Delegated: resignations and offers.", {
       v0: sal

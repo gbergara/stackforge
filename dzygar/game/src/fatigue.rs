@@ -22,6 +22,10 @@ impl GameState {
     pub fn date(&self) -> Option<Date> {
         Date::new(&self.start, *self.day)
     }
+    /// Another day of the game, written out.
+    pub fn day_text(&self, day: f64) -> String {
+        Date::new(&self.start, day).map_or_else(String::new, |d| d.to_string())
+    }
     pub fn workday(&self) -> bool {
         self.date().is_some_and(|d| {
             schedule_days(&self.sched.days).is_some_and(|days| days.contains(&d.weekday()))

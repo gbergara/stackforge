@@ -259,48 +259,75 @@ fn output(p: &Person) -> f64 {
         .filter(|(k, _)| !COUNTERS.contains(&k.as_str()));
     days.fold(0.0, |a, (_, v)| a + v.0) / p.work_days.max(20.0)
 }
-fn standing(s: &GameState, p: &Person, value: impl Fn(&Person) -> f64) -> Option<Standing> {
-    if *p.work_days < 20.0 {
-        return None;
-    }
-    let dept = department(&p.role);
-    let (mut n, mut sum, mut squares, mut inside) = (0.0, 0.0, 0.0, false);
-    for x in &s.people {
-        if is_founder(x) || *x.work_days < 20.0 || department(&x.role) != dept {
-            continue;
+/// The output of every department's settled people, added up.
+pub struct Peers<F> {
+    all: Vec<(&'static str, f64, f64, f64)>,
+    value: F,
+}
+fn settled(p: &Person) -> bool {
+    !is_founder(p) && *p.work_days >= 20.0
+}
+impl<F: Fn(&Person) -> f64> Peers<F> {
+    fn new<'a>(people: impl Iterator<Item = &'a Person>, value: F) -> Self {
+        let mut all: Vec<(&'static str, f64, f64, f64)> = Vec::new();
+        for x in people.filter(|x| settled(x)) {
+            let dept = department(&x.role);
+            let at = all.iter().position(|a| a.0 == dept).unwrap_or_else(|| {
+                all.push((dept, 0.0, 0.0, 0.0));
+                all.len() - 1
+            });
+            let v = value(x);
+            let (_, n, sum, squares) = &mut all[at];
+            *n += 1.0;
+            *sum += v;
+            *squares += v * v;
         }
-        let v = value(x);
-        n += 1.0;
-        sum += v;
-        squares += v * v;
-        inside |= x.id == p.id;
+        Self { all, value }
     }
-    let rate = value(p);
-    let (own, own_square) = if inside {
-        (rate, rate * rate)
-    } else {
-        (0.0, 0.0)
-    };
-    let peers = if inside { n - 1.0 } else { n };
-    if peers < 2.0 {
-        return None;
+    /// Someone against the rest of their department.
+    pub fn of(&self, p: &Person) -> Option<Standing> {
+        if *p.work_days < 20.0 {
+            return None;
+        }
+        let dept = department(&p.role);
+        let &(_, n, sum, squares) = self.all.iter().find(|a| a.0 == dept)?;
+        let rate = (self.value)(p);
+        let inside = settled(p);
+        let (own, own_square) = if inside {
+            (rate, rate * rate)
+        } else {
+            (0.0, 0.0)
+        };
+        let peers = if inside { n - 1.0 } else { n };
+        if peers < 2.0 {
+            return None;
+        }
+        let mean = (sum - own) / peers;
+        let spread = ((squares - own_square) / peers - mean * mean)
+            .max(0.0)
+            .sqrt();
+        let sd = match spread.max(mean * 0.25) {
+            0.0 => 1.0,
+            v => v,
+        };
+        // the normal curve, close enough as a logistic one
+        let pct = 1.0 / (1.0 + exp(-1.702 * ((rate - mean) / sd)));
+        Some(Standing {
+            pct,
+            peers,
+            mean,
+            rate,
+        })
     }
-    let mean = (sum - own) / peers;
-    let spread = ((squares - own_square) / peers - mean * mean)
-        .max(0.0)
-        .sqrt();
-    let sd = match spread.max(mean * 0.25) {
-        0.0 => 1.0,
-        v => v,
-    };
-    // the normal curve, close enough as a logistic one
-    let pct = 1.0 / (1.0 + exp(-1.702 * ((rate - mean) / sd)));
-    Some(Standing {
-        pct,
-        peers,
-        mean,
-        rate,
-    })
+}
+fn standing(s: &GameState, p: &Person, value: impl Fn(&Person) -> f64) -> Option<Standing> {
+    let dept = department(&p.role);
+    let near = s.people.iter().filter(|x| department(&x.role) == dept);
+    Peers::new(near, value).of(p)
+}
+/// Everyone's output, for rules that look at the whole company.
+pub fn standings(s: &GameState) -> Peers<fn(&Person) -> f64> {
+    Peers::new(s.people.iter(), output)
 }
 pub fn performance(s: &GameState, p: &Person) -> Option<Standing> {
     standing(s, p, output)

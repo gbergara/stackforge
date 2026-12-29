@@ -144,6 +144,7 @@ const MAIL: &str = r"^New tenant in|^Your tenant in|eviction went through|execut
 
 enum Sender {
     None,
+    /// a name, as it is
     Named(String),
     Message(FeedMessage),
 }
@@ -188,13 +189,25 @@ pub fn feed(
     choices: Option<Vec<(FeedMessage, Json)>>,
     from: Option<FeedMessage>,
 ) {
+    post(s, kind, title, body, choices, from.map(Sender::Message));
+}
+/// News in the name of a client or an office: an email.
+pub fn feed_by(s: &mut GameState, kind: &str, title: FeedMessage, body: FeedMessage, from: &str) {
+    let from = Sender::Named(from.to_owned());
+    post(s, kind, title, body, None, Some(from));
+}
+fn post(
+    s: &mut GameState,
+    kind: &str,
+    title: FeedMessage,
+    body: FeedMessage,
+    choices: Option<Vec<(FeedMessage, Json)>>,
+    from: Option<Sender>,
+) {
     let id = s.uid("f");
     let (title_text, body_text) = (render(&title), render(&body));
     let asks = choices.as_ref().is_some_and(|c| !c.is_empty());
-    let sender = match from {
-        Some(m) => Sender::Message(m),
-        None => mail_sender(s, &title_text, asks),
-    };
+    let sender = from.unwrap_or_else(|| mail_sender(s, &title_text, asks));
     let (from, from_msg) = match sender {
         Sender::None => (None, None),
         Sender::Named(n) => (Some(n), None),

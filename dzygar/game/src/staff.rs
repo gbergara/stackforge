@@ -1,0 +1,208 @@
+//! Freelancers and interns whose time runs out, the founder's own title, and the Estonian e-Residency
+//! (`src/engine/employment.ts`, `src/engine/hiring.ts`, `src/engine/exec.ts`, `src/engine/eresidency.ts`).
+use serde_json::json;
+
+use crate::careers::log_career;
+use crate::crew::{department, is_c_level, is_founder};
+use crate::feed::{feed, feed_by, msg};
+use crate::js::{euros, fixed, pow, round};
+use crate::json::Num;
+use crate::leavers::let_go;
+use crate::living::market_pay;
+use crate::money::spend;
+use crate::severance::engaged;
+use crate::state::{GameState, GameStateMyRole, Person};
+use crate::vacations::first_name;
+
+/// Days an intern waits for an answer.
+const INTERN_ANSWER: f64 = 14.0;
+/// A legal address and contact person in Estonia, a year, in 2015.
+const ADDRESS: f64 = 200.0;
+
+/// [#221] Freelance contracts about to end.
+pub fn freelancers(s: &mut GameState) {
+    let hr = |p: &Person| p.role == "recruiter" || p.role == "lawyer";
+    if s.delegate.employment == Some(true) && s.people.iter().any(hr) {
+        return;
+    }
+    for i in 0..s.people.len() {
+        let p = &s.people[i];
+        let Some(until) = p.until.map(|v| v.0) else {
+            continue;
+        };
+        let left = until - *s.day;
+        if is_founder(p) || engaged(s, p) != "freelance" || (left != 30.0 && left != 7.0) {
+            continue;
+        }
+        let head = msg(
+            "{{v0}}'s contract ends in {{v1}} days",
+            &[("v0", first_name(p).into()), ("v1", left.into())],
+        );
+        let body = msg(
+            "{{name}}'s freelance contract ends on {{date}}. Renew it for six months, or let it end and they leave.",
+            &[
+                ("name", p.name.clone().into()),
+                ("date", s.day_text(until).into()),
+            ],
+        );
+        let choices = vec![
+            (
+                msg("Renew for six months", &[]),
+                json!({ "t": "renewFreelance", "id": p.id }),
+            ),
+            (msg("Let it end", &[]), json!({ "t": "noop" })),
+        ];
+        feed(s, "decision", head, body, Some(choices), None);
+    }
+}
+
+/// Internships that end: you offer a job, or they leave.
+pub fn interns(s: &mut GameState) {
+    let day = *s.day;
+    let over = |p: &&Person| p.intern_until.is_some_and(|d| day >= *d);
+    let ids: Vec<String> = s.people.iter().filter(over).map(|p| p.id.clone()).collect();
+    for id in ids {
+        let Some(i) = s.people.iter().position(|p| p.id == id) else {
+            continue;
+        };
+        if let Some(asked) = s.people[i].intern_ask {
+            if day >= *asked + INTERN_ANSWER {
+                let_go(s, &id);
+            }
+            continue;
+        }
+        let base = market_pay(0.0, s.year(), false);
+        let p = &mut s.people[i];
+        p.intern_ask = Some(Num(day));
+        let gained = p
+            .gains
+            .values()
+            .fold(0.0, |a, v| a + v.iter().fold(0.0, |x, y| x + y.0));
+        let potential = p.potential.map_or(1.0, |v| v.0);
+        let offer = round((base * (0.9 + 0.1 * potential.min(2.0))) / 100.0) * 100.0;
+        let head = msg(
+            "{{name}}'s internship is over",
+            &[("name", p.name.clone().into())],
+        );
+        let body = msg(
+            "They gained {{v0}} skill points with you (learning speed ×{{v1}} from potential). Offer them a junior job at {{v2}}/month? Without an answer in {{days}} days, they leave.",
+            &[
+                ("v0", fixed(gained, 1).into()),
+                ("v1", fixed(potential, 2).into()),
+                ("v2", euros(offer).into()),
+                ("days", INTERN_ANSWER.into()),
+            ],
+        );
+        let choices = vec![
+            (
+                msg("Offer a job ({{v0}})", &[("v0", euros(offer).into())]),
+                json!({ "t": "keepIntern", "id": id, "salary": Num(offer) }),
+            ),
+            (msg("Let them go", &[]), json!({ "t": "letGo", "id": id })),
+        ];
+        feed(s, "decision", head, body, Some(choices), None);
+    }
+}
+
+/// The name of a seat in the executive team.
+fn seat_name(seat: &str) -> Option<&'static str> {
+    Some(match seat {
+        "exec" => "CEO",
+        "eng" => "CTO",
+        "marketing" => "CMO",
+        "sales" => "VP of Sales",
+        "finance" => "CFO",
+        "people" => "Head of People",
+        "legal" => "General Counsel",
+        "product" => "Chief Product Officer",
+        "coo" => "COO",
+        "security" => "CISO",
+        _ => return None,
+    })
+}
+/// Whether someone runs a seat's department.
+fn in_seat(p: &Person, seat: &str) -> bool {
+    let dept = department(&p.role);
+    if seat == "coo" {
+        return p.role == "coo";
+    }
+    p.role != "ceo"
+        && p.role != "coo"
+        && (dept == seat || (seat == "eng" && matches!(dept, "ops" | "qa")))
+}
+/// The seat the founder holds: chief executive unless they chose another or hired one.
+pub fn my_seat(s: &GameState) -> Option<&str> {
+    let seat = match &s.me_seat {
+        None => "exec",
+        Some(chosen) => chosen.as_deref()?,
+    };
+    let taken = if seat == "exec" {
+        let ceo = |p: &Person| p.role == "ceo" && !is_founder(p);
+        s.people.iter().any(ceo)
+    } else {
+        let all = s.people.iter().filter(|p| is_c_level(p));
+        !seat.is_empty() && all.into_iter().any(|p| in_seat(p, seat))
+    };
+    (!taken).then_some(seat)
+}
+/// Keeps the titles the founder has held in the company.
+pub fn founder_title(s: &mut GameState) {
+    let (Some(c), Some(i)) = (&s.company, s.founder()) else {
+        return;
+    };
+    let name = c.name.clone();
+    let title = match s.people[i].role.as_str() {
+        "ceo" => "CEO".to_owned(),
+        "coo" => "COO".into(),
+        _ => match my_seat(s).filter(|x| !x.is_empty()) {
+            Some("exec") => "CEO".into(),
+            Some(seat) => format!("Founder & {}", seat_name(seat).unwrap_or("Chair")),
+            None => "Founder & Chair".into(),
+        },
+    };
+    let day = s.day;
+    let from = s.reg_day.unwrap_or(day);
+    let roles = s.my_roles.get_or_insert_default();
+    if roles.is_empty() {
+        let first = if *day - *from > 1.0 {
+            "Founder".into()
+        } else {
+            title.clone()
+        };
+        roles.push(GameStateMyRole {
+            day: from,
+            title: first,
+        });
+    }
+    if roles.last().is_some_and(|r| r.title == title) {
+        return;
+    }
+    let text = format!("Now {title} of {name}");
+    roles.push(GameStateMyRole { day, title });
+    log_career(s, i, "seat", text, None);
+}
+
+/// [M148] The e-Residency card arrives, and a company in Estonia run from abroad pays for its address each year.
+pub fn eresidency(s: &mut GameState) {
+    let day = *s.day;
+    if let Some(e) = s
+        .eres
+        .as_mut()
+        .filter(|e| e.told != Some(true) && day >= *e.ready)
+    {
+        e.told = Some(true);
+        let head = msg("Your e-Residency card is ready", &[]);
+        let body = msg(
+            "You collected the digital ID card at the Estonian embassy. You can now register an Estonian company (OÜ) online, sign documents and bank remotely.",
+            &[],
+        );
+        feed_by(s, "good", head, body, "e-Residency (Republic of Estonia)");
+    }
+    let c = s.company.as_ref().filter(|c| c.cc.as_deref() == Some("EE"));
+    let since = c.and_then(|c| c.reg_day).map(|d| day - *d);
+    if since.is_some_and(|d| d > 0.0 && d % 365.0 == 0.0) && s.head_country() != "EE" {
+        let fee = round(ADDRESS * pow(1.025, s.year() - 2015.0));
+        let note = "Contact person and legal address in Estonia".into();
+        spend(s, "Legal & admin|Legal address", fee, note, false);
+    }
+}

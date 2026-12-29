@@ -18,6 +18,7 @@ use crate::suits::suits;
 use crate::sunset::{market_view, sunset};
 use crate::wages::wages;
 use crate::work::work;
+use crate::{dayjob, payreview, poach, ranking, staff, vacations};
 
 const PROFILE: GameProfile = GameProfile::new(
     Calendar::new(1996, 1, 1),
@@ -40,7 +41,7 @@ impl CanonicalState for World {
 /// One ported step of a day, run on request while the port is compared with TypeScript.
 type Step = fn(&mut GameState);
 /// By the number the comparison asks for (`scripts/dzygarParity.ts`).
-const STEPS: [Step; 13] = [
+const STEPS: [Step; 22] = [
     sync_all,
     learn,
     fatigue,
@@ -59,6 +60,18 @@ const STEPS: [Step; 13] = [
     wages,
     founder_seat,
     morale_and_careers,
+    ranking::ending,
+    payreview::pay_review,
+    poach::poaching,
+    staff::freelancers,
+    dayjob::employment,
+    dayjob::notice,
+    staff::interns,
+    staff::founder_title,
+    |s| {
+        vacations::vacations(s);
+        staff::eresidency(s);
+    },
 ];
 
 pub struct Rules;

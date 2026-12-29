@@ -1,4 +1,4 @@
-import { ownPct } from "./core";
+import { ownPct, daysBetween } from "./core";
 import { feedMsg } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr, kept } from "../i18n/core";
@@ -286,7 +286,7 @@ function hnorm(seed: number, key: string, day: number) {
   const u2 = (((h >>> 0) % 1e6) + 0.5) / 1e6;
   return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
-const yearEndDay = (s: GameState, y: number) => Math.round((+new Date(y, 11, 31) - +new Date(s.start)) / 864e5);
+const yearEndDay = (s: GameState, y: number) => daysBetween(new Date(s.start), new Date(y, 11, 31));
 
 export interface StockState {
   ex: ExId;
@@ -436,7 +436,7 @@ export function nextEarnDay(s: GameState, from: number) {
   for (let m = d.getMonth(), y = d.getFullYear(), i = 0; i < 6; i++, m++) {
     const q = new Date(y, m, 25);
     if (q.getMonth() % 3 === 0) {
-      const day = Math.round((+q - t0) / 864e5);
+      const day = daysBetween(new Date(t0), q);
       if (day > from) return day;
     }
   }

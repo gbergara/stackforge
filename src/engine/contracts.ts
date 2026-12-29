@@ -829,7 +829,14 @@ export function employmentTick(s: GameState) {
     e.raiseAt += 365;
     e.reviews = (e.reviews ?? 0) + 1;
     e.salary = Math.round((e.salary * 1.03) / 10) * 10;
-    feed(s, "good", feedMsg("{{client}} gave you a raise", { client: e.client }), `Now ${salaryStr(e.salary, s)}.`, undefined, e.client);
+    feed(
+      s,
+      "good",
+      feedMsg("{{client}} gave you a raise", { client: e.client }),
+      feedMsg("Now {{v0}}.", { v0: salaryStr(e.salary, s) }),
+      undefined,
+      e.client,
+    );
   }
   if (s.jobOffer && s.day > s.jobOffer.expires) {
     feed(

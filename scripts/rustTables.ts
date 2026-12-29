@@ -14,6 +14,7 @@ import { INDUSTRY } from "../src/engine/data/industries";
 import { PLATFORM_SHARE } from "../src/engine/data/platforms";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { CARS, HOMES, RENT_M2, interp } from "../src/engine/data/life";
+import { MEGAS } from "../src/engine/data/megacorps";
 import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
@@ -50,6 +51,12 @@ const pit = (cc: string, p: Pit) => {
     levy: p.levy ?? [],
   };
 };
+/** paid holidays by law, as [from year, days] */
+const vac = (v: (typeof WORLD)[number]["vac"]) => {
+  if (typeof v === "number") return [[0, v]];
+  const all = Array.from({ length: 80 }, (_, i) => [1990 + i, v(1990 + i)]);
+  return all.filter(([, d], i) => !i || d !== all[i - 1][1]);
+};
 const codes = [...new Set([...Object.keys(CNAME), ...WORLD.map((w) => w.cc), ...CITIES.map((c) => c.cc)])];
 const tables = {
   roles: ROLES.map((r) => ({ id: r.id, l: r.l })),
@@ -70,9 +77,11 @@ const tables = {
   homes: HOMES.map((h) => ({ id: h.id, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
   cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
   perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale })),
-  noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay })),
+  noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
+  holidays: WORLD.map((w) => ({ cc: w.cc, days: vac(w.vac) })),
+  giants: MEGAS.map((m) => ({ id: m.id, name: m.name, cc: m.cc, founded: m.founded, arc: m.arc })),
   rent: RENT_M2,
   child: COST,
   pit: Object.entries(PIT).map(([cc, all]) => ({ cc, all: all.map((p) => pit(cc, p)) })),

@@ -1593,6 +1593,14 @@ describe("holidays at your job", () => {
     };
     act(s, { t: "acceptJob" });
     expect(jobHolidays(s).total).toBeGreaterThanOrEqual(21); // joined in January
+    // [#373] whole calendar days: hired 59 days before the end of a year, 22 × 59 / 365 = 3.56 → 4 in winter too
+    const day = s.day,
+      since = s.employment!.since;
+    while (dateOf(s).getMonth() !== 11 || dateOf(s).getDate() !== 31) s.day++;
+    s.employment!.since = s.day - 58;
+    expect(jobHolidays(s).total).toBe(4);
+    s.day = day;
+    s.employment!.since = since;
     for (let i = 0; i < 60; i++) step(s);
     const me = s.people[0],
       f0 = me.fatigue,

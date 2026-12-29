@@ -114,6 +114,12 @@ function explained(v: string): Phrase {
   if (!v.trim()) return { out: v, left: 0 };
   if (has(v)) return { out: raw(v), left: 0 };
   if (COUNTRY[v]) return { out: region(COUNTRY[v]) ?? v, left: 0 };
+  // a date kept in English ("Jan 05, 1996")
+  if (/^[A-Z][a-z]{2} \d\d, \d{4}$/.test(v)) {
+    const d = new Date(`${v} UTC`),
+      f = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+    if (!Number.isNaN(+d)) return { out: f.format(d), left: 0 };
+  }
   const cap = v[0].toUpperCase() + v.slice(1);
   if (cap !== v && has(cap)) {
     const x = raw(cap); // the same text in the middle of a sentence

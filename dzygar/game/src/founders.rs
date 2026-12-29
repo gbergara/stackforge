@@ -42,6 +42,28 @@ pub fn economy(g: &Geo, y: f64) -> f64 {
     *last
 }
 
+/// Whether a company from one country has an office in another: it opens one where sales would pay for it
+/// (Melitz 2003 with the gravity model). Borders cost ten times the trade (McCallum 1995).
+pub fn has_office(from: &str, to: &str, revenue: f64, y: f64) -> bool {
+    if from == to {
+        return true;
+    }
+    let geo = |cc: &str| tables().geo.get(cc);
+    let (Some(a), Some(b)) = (geo(from), geo(to)) else {
+        return false;
+    };
+    let pull = |to: &Geo| {
+        let d = distance(a, to);
+        if d > 0.0 {
+            economy(to, y) / pow(d, DISTANCE)
+        } else {
+            0.0
+        }
+    };
+    let home = pull(a);
+    let fee = 1e6 * pow(1.025, y - 1998.0);
+    home != 0.0 && revenue > 0.0 && revenue * (pull(b) / (10.0 * home)) >= fee
+}
 /// A country someone in `home` deals with: large and near ones more often. `u` is a random number under 1.
 pub fn origin(home: &str, y: f64, u: f64) -> &str {
     let Some(from) = tables().geo.get(home) else {

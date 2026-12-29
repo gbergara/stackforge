@@ -3,7 +3,7 @@
 import type { GameState } from "./types";
 import { EXEC_PICK_MAX, scoreOf, type Okr, type OkrKind, type Strategy } from "./exec";
 import { advisorReport, AREA_SEAT, type AdvisorFinding, type AdvisorReport } from "./advisor";
-import { dateOf } from "./core";
+import { dateOf, daysBetween } from "./core";
 import { runway, SAFE_MONTHS } from "./runway";
 
 /** What answers a finding: goal kinds by the start of the finding's id. Findings that aren't here are fixed step by
@@ -89,7 +89,7 @@ export function recommended(s: GameState, props: Okr[], st: Strategy | undefined
 export function goalPace(s: GameState, o: Okr): { score: number; due: number; daysLeft: number; k: "done" | "early" | "ok" | "behind" } {
   const d = dateOf(s),
     end = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 + 3, 1),
-    daysLeft = Math.max(0, Math.round((end.getTime() - d.getTime()) / 864e5)),
+    daysLeft = Math.max(0, daysBetween(d, end)),
     start = o.start ?? s.exec?.day ?? s.day,
     gone = (s.day - start) / Math.max(1, s.day - start + daysLeft),
     score = scoreOf(s, o),

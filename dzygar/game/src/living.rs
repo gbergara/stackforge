@@ -9,7 +9,7 @@ use crate::tables::{Brackets, Home, Tax, interp, tables};
 /// The year tax bands are written in; other years scale them with pay.
 const TAX_YEAR: f64 = 2024.0;
 /// Pay against Spain where no data is known.
-const OTHER_COUNTRY: f64 = 0.7;
+pub const OTHER_COUNTRY: f64 = 0.7;
 
 pub fn band(level: f64, manager: bool) -> f64 {
     let list: &[f64] = if manager { &M_BAND } else { &BAND };

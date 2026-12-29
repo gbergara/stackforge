@@ -159,6 +159,7 @@ export const KEPT = [
   "Tax on {{v}} undeclared + {{r}}% late surcharge",
   "employee at {{n}}",
   "Now {{role}} of {{n}}",
+  "{{v0}} gross a year (≈ {{v1}} net a month)",
   "since {{d}}",
   "Severance: {{xw}} of pay per year worked (up to {{n}} months)",
   "Severance: {{xw}} of pay per year worked",

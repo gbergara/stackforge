@@ -18,7 +18,7 @@ import { pcMult, pcSpeed } from "./gear";
 import type { GameState } from "./types";
 import { CATS } from "./data/categories";
 import { roleOf } from "./data/people";
-import { dateOf, fmt$, founder, teamOf } from "./core";
+import { dateOf, fmt$, founder, teamOf, daysBetween } from "./core";
 import { teamLabel } from "./teamNames";
 import { jobHolidays } from "./vacation";
 import { ticketRate } from "./products";
@@ -233,7 +233,7 @@ export function insights(s: GameState): Insight[] {
   if (s.employment && !founder(s).vac) {
     const h = jobHolidays(s),
       d = dateOf(s),
-      daysLeft = Math.round((new Date(d.getFullYear(), 11, 31).getTime() - d.getTime()) / 864e5),
+      daysLeft = daysBetween(d, new Date(d.getFullYear(), 11, 31)),
       workdaysLeft = Math.round((daysLeft * 5) / 7),
       f = founder(s).fatigue;
     if (h.left >= 3 && (d.getMonth() >= 8 || f > 65 || h.left > workdaysLeft * 0.25))

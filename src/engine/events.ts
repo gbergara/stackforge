@@ -7,7 +7,7 @@ import { tr, kept } from "../i18n/core";
 // All-hands: open-book communication of results raises trust and engagement (Men 2014, transparent internal
 // communication, Management Communication Quarterly 28(2)); once a quarter.
 import type { GameState, Person } from "./types";
-import { feed, fmt$, uid, dateOf } from "./core";
+import { feed, fmt$, uid, dateOf, daysBetween } from "./core";
 import { spend } from "./ledger";
 
 export type EventKind = "lunch" | "offsite" | "party" | "hackathon" | "allhands";
@@ -89,7 +89,7 @@ export const quarterLabel = qOf;
 export function allHandsQ(s: GameState): string {
   const d = dateOf(s),
     q0 = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3, 1);
-  const into = Math.round((d.getTime() - q0.getTime()) / 86400000);
+  const into = daysBetween(q0, d);
   return into < 45 && s.day > into ? qOf(s, s.day - into - 1) : qOf(s);
 }
 const audience = (s: GameState, e: { team?: string }) =>

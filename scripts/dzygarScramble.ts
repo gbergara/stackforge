@@ -6,6 +6,7 @@ import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { GEAR, PERKS } from "../src/engine/data/gear";
 import { probationDays } from "../src/engine/people";
+import { marketRole, payWhere } from "../src/engine/wages";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
@@ -496,4 +497,94 @@ export function scrambleCareers(s: GameState, seed: number) {
       choices: Array.from({ length: r.int(1, 3) }, () => ({ label: "Yes", action: r.pick(acts)() as never })),
       done: maybe(0.1, true),
     });
+}
+
+/** the day job, offers from rivals, holidays, freelancers and interns, and the days some of them happen on */
+export function scrambleStaff(s: GameState, seed: number, step: number) {
+  const r = new Rng(seed * 49_979_687 + 5);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  const on = () => maybe(0.6, true);
+  const until = (ok: (d: Date) => boolean) => {
+    while (!ok(dateOf(s))) s.day++;
+  };
+  s.day += r.int(0, 400);
+  if (r.chance(0.7)) {
+    if (step === 13 || step === 14) until((d) => d.getMonth() === 0 && d.getDate() === 15);
+    if (step === 15) while (s.day % 30 !== 21) s.day++;
+    if (step === 21) until((d) => (r.chance(0.01) ? d.getDay() === 3 : d.getMonth() === 0 && d.getDate() === 1));
+  }
+  const day = s.day,
+    y = dateOf(s).getFullYear(),
+    ago = (n: number) => day - r.int(0, n);
+  s.delegate = { ...s.delegate, payreview: on(), vacation: r.chance(0.5), employment: on(), retention: on() };
+  s.review = maybe(0.5, { y: y - r.int(0, 2), budget: 3, day: maybe(0.7, ago(500)) });
+  s.top100 = maybe(0.4, y - r.int(0, 1));
+  s.saleCoAt = maybe(0.6, day + r.int(-1, 1));
+  s.saleCo = maybe(0.5, { price: 9e6, by: "A larger rival", until: day + r.int(-1, 1) });
+  s.lastPost = maybe(0.3, r.int(1, 90) * 1e5);
+  s.cap = maybe(0.7, [{ n: "You", pct: r.range(20, 100), color: "#000" }]);
+  s.vacNudged = maybe(0.5, true);
+  s.meSeat = r.pick([undefined, null, "exec", "eng", "people", "coo", "product"]);
+  s.myRoles = r.pick([undefined, [], [{ day: 1, title: "CEO" }], [{ day: 1, title: "Founder & CTO" }]]);
+  s.regDay = r.pick([null, day, ago(900)]);
+  s.eres = maybe(0.6, { applied: 1, ready: day + r.int(-1, 1), told: maybe(0.3, true) });
+  if (s.company && r.chance(0.6)) {
+    s.company.cc = "EE";
+    s.company.regDay = day - r.pick([365, 730, 100]);
+  }
+  for (const x of s.rivals ?? []) {
+    if (r.chance(0.3)) x.founder = undefined;
+    else if (x.founder) x.founder.cc = r.pick(CITIES).cc;
+    x.users = r.pick([200, 40_000, 9e6]);
+    x.hist = maybe(0.6, [
+      [day - 500, 100],
+      [ago(364), r.int(100, 9e6)],
+    ]);
+  }
+  // a job elsewhere, now and then with the last day set
+  const client = r.pick(Object.keys(s.clients)) ?? "Nordic Bank";
+  s.employment =
+    maybe(0.8, {
+      client,
+      salary: r.int(10, 80) * 100,
+      since: ago(900),
+      sideShare: 0.2,
+      raiseAt: day + r.int(-1, 1),
+      reviews: maybe(0.5, 2),
+      accrued: r.pick([0, r.range(0, 3_000)]),
+      leaving: maybe(0.7, day + r.int(-1, 1)),
+    }) ?? null;
+  s.jobOffer = maybe(0.6, { id: "o1", client, ctype: "Bank", salary: 2_000, expires: day + r.int(-2, 1), sideShare: 0.2 }) ?? null;
+  s.cv = (maybe(0.8, [{ company: client, ctype: "Bank", from: 1, to: r.pick([null, 5]), roles: [{ day: 1, title: "Developer" }] }]) ??
+    []) as typeof s.cv;
+  s.paccts = maybe(0.7, [{ id: "p1", bank: "b", cc: "ES", bal: 10, tx: [] }]);
+  s.route = maybe(0.7, { pay: r.pick(["p1", "gone"]) });
+  for (const p of s.people) {
+    p.vacUsed = maybe(0.9, r.int(0, 20));
+    p.vac = maybe(0.2, { from: ago(5), to: day + r.int(-1, 30), days: 5 });
+    p.vacReq = maybe(0.2, { from: day + r.int(-1, 20), days: 5 });
+    if (p.founder) continue;
+    p.eng = r.pick([undefined, "employee", "freelance", "contractor", "eor"] as const);
+    p.until = maybe(0.5, day + r.pick([30, 7, 12]));
+    p.hired = ago(4_500);
+    p.poach = maybe(0.15, { sal: Math.round(p.salary * r.range(1, 1.5)), by: "Nubetec", until: day + r.int(-1, 5) });
+    if (p.internUntil != null || r.chance(0.05)) {
+      p.internUntil = day + r.int(-3, 1);
+      p.internAsk = maybe(0.5, ago(20));
+      p.potential = maybe(0.7, r.range(0.5, 2.5));
+    }
+    if (r.chance(0.6)) p.notice = undefined;
+    // pay near the market, so every part of the range is used
+    if (r.chance(0.7)) p.salary = Math.round((marketRole(s, payWhere(s, p), p.role, p.level) * r.range(0.7, 1.4)) / 50) * 50;
+  }
+  for (const k of ["vacation", "payReview", "poach"])
+    if (r.chance(0.5))
+      s.feed.push({
+        id: `y${k}`,
+        day: ago(20),
+        type: "decision",
+        title: "A question",
+        text: "",
+        choices: [{ label: "Yes", action: { t: k, id: r.pick(s.people).id } as never }],
+      });
 }

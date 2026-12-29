@@ -19,7 +19,7 @@ fn members<'a>(s: &'a GameState, t: &'a Team) -> impl Iterator<Item = &'a Person
     t.members.iter().filter_map(find)
 }
 /// The lead of someone's team, or a senior manager above them.
-fn manager<'a>(s: &'a GameState, p: &Person) -> Option<&'a Person> {
+pub fn manager<'a>(s: &'a GameState, p: &Person) -> Option<&'a Person> {
     let above = |x: &&Person| *x.level > *p.level;
     let leads = team_of(s, p).into_iter().flat_map(|t| members(s, t));
     let leads = leads
@@ -40,7 +40,7 @@ pub fn back_office_lead<'a>(s: &'a GameState, duty: &str) -> Option<&'a Person> 
     most_senior(on_teams.chain(heads).filter(stays))
 }
 /// How far off a manager's judgement is today.
-fn judgement(s: &mut GameState, lead: f64) -> f64 {
+pub fn judgement(s: &mut GameState, lead: f64) -> f64 {
     s.rng().gauss(0.0, (100.0 - lead) / 250.0)
 }
 

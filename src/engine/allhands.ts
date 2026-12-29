@@ -2,7 +2,7 @@ import { advisorReport } from "./advisor";
 import { seatWorries } from "./planning";
 import { runway } from "./runway";
 import { feedMsg } from "../i18n/messages";
-import { numLoc } from "./core";
+import { numLoc, daysBetween } from "./core";
 import { tr, tx } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
@@ -82,7 +82,7 @@ export interface QReport {
 }
 
 /** Day number of a calendar date. */
-const dayOfDate = (s: GameState, d: Date) => Math.round((d.getTime() - dateOf(s, 0).getTime()) / 86400000);
+const dayOfDate = (s: GameState, d: Date) => daysBetween(dateOf(s, 0), d);
 const qName = (y: number, qi: number) => `${y} Q${qi + 1}`;
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

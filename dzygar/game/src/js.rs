@@ -40,6 +40,9 @@ impl Date {
             days: days_from_civil(y, m, 1) + d - 1,
         }
     }
+    pub fn days_since(self, other: Self) -> f64 {
+        (self.days - other.days) as f64
+    }
     pub fn plus(self, days: i64) -> Self {
         Self {
             days: self.days + days,
@@ -60,6 +63,17 @@ impl Date {
     }
     pub fn year(self) -> i64 {
         self.parts().0
+    }
+}
+
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+impl core::fmt::Display for Date {
+    /// `Jan 05, 1996`; the game shows it in the player's language.
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let (y, m, d) = self.parts();
+        write!(f, "{} {d:02}, {y}", MONTHS[m as usize - 1])
     }
 }
 
