@@ -32,10 +32,10 @@ fn city_pay(id: &str) -> f64 {
     let Some(c) = t.cities.get(id) else {
         return 1.0;
     };
-    let own = t.wages.get(&c.cc).filter(|w| w.own);
+    let country = t.wages.get(&c.cc).and_then(|w| w.now);
     let first = || t.cities.rows.iter().find(|x| x.cc == c.cc);
-    match own {
-        Some(w) => c.pay / interp(&w.path, TAX_YEAR),
+    match country {
+        Some(now) => c.pay / now,
         None => first().map_or(1.0, |f| c.pay / f.pay),
     }
 }
@@ -73,6 +73,18 @@ pub enum Place<'a> {
 impl GameState {
     pub fn headquarters(&self) -> Option<&crate::state::Office> {
         self.offices.iter().find(|o| o.id == self.hq)
+    }
+    /// The country the company is run from.
+    pub fn head_country(&self) -> &'static str {
+        match self.headquarters() {
+            Some(o) => tables().city_country(&o.city),
+            None => self.home_country(),
+        }
+    }
+    /// What the market pays someone today at a level of their own ladder.
+    pub fn local_market(&self, p: &Person, level: f64) -> f64 {
+        let manages = p.track == "mgr" && level >= 3.0;
+        self.market_role(self.pay_place(p), &p.role, level, manages)
     }
     /// A month's pay for a job at the main office today, or where the founder lives.
     pub fn job_market(&self, role: &str, level: f64) -> f64 {
@@ -293,7 +305,7 @@ impl GameState {
         self.base_living() + housing + self.car_cost() + self.kids_cost() - theirs
     }
     /// What the founder earns a month, after tax for a day job.
-    fn income(&self) -> f64 {
+    pub fn income(&self) -> f64 {
         let own = match &self.company {
             Some(_) => self.founder().map_or(0.0, |i| *self.people[i].salary),
             None => 0.0,

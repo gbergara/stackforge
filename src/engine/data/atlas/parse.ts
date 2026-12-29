@@ -77,6 +77,7 @@ export function parseCountries(raw: string): { countries: WorldCountry[]; cities
       path: steps(path),
       notes: () => (note ? note.split(";").map((x) => x.trim()) : []),
       names: [w.split(","), m.split(","), sur.split(",")],
+      terms: [nm || 0, wpy || 0, cap || 0],
       sev: (yrs, mo, _d, _y, add) => {
         if (nm) add(nm === 1 ? "Notice: one month" : `Notice: ${nm} months`, nm * mo);
         if (wpy) {

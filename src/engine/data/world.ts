@@ -28,6 +28,8 @@ export interface WorldCountry {
   vac: number | ((y: number) => number);
   /** severance + notice in lieu; returns the law's name. m = monthly pay, d = daily pay, yrs = years worked */
   sev: (yrs: number, m: number, d: number, y: number, add: Add) => string;
+  /** the same as numbers, where that says it all: months of notice, weeks of pay per year worked, most months */
+  terms?: [number, number, number];
   /** public holidays: "M-D" fixed dates, Easter codes (GF, EM, AS, WM, CC, HT, CM, CT; O-prefix = Orthodox), nth weekday "2Mon-1" / "LMon-5"; [from, to] years */
   hol: (string | [string, number, number?])[];
   /** relative size of the developer talent pool (weights remote applicants) */

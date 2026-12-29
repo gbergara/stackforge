@@ -1,5 +1,5 @@
 // Usual probation, in months (labour codes; ILO EPLex). A data module of its own so people.ts can use it without an import cycle.
-const PROBATION: Record<string, number> = {
+export const PROBATION: Record<string, number> = {
   ES: 6,
   FR: 4,
   DE: 6,

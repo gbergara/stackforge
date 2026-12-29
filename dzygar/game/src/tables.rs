@@ -36,6 +36,9 @@ pub struct Gear {
     pub cls: f64,
     pub inch: f64,
     pub crt: bool,
+    /// pc, mon, desk, chair or per (peripherals)
+    pub cat: String,
+    pub price: f64,
 }
 #[derive(Deserialize)]
 pub struct Home {
@@ -43,12 +46,38 @@ pub struct Home {
     pub m2: f64,
     pub share: f64,
     pub parents: bool,
+    /// what it adds to the founder's morale
+    pub mor: f64,
 }
 #[derive(Deserialize)]
 pub struct Car {
     pub id: String,
     pub price: f64,
     pub ev: bool,
+    pub mor: f64,
+}
+/// Something the company offers everybody; only the best of each group counts.
+#[derive(Deserialize)]
+pub struct Perk {
+    pub id: String,
+    pub group: String,
+    pub morale: f64,
+}
+/// Severance in countries with a simple rule: months of notice, weeks of pay per year worked, and the most months
+/// (0: no limit).
+#[derive(Deserialize)]
+pub struct Severance {
+    pub cc: String,
+    pub notice: f64,
+    pub weeks: f64,
+    pub cap: f64,
+}
+/// What the law asks for a non-compete clause: the most months, and the share of pay owed meanwhile.
+#[derive(Deserialize)]
+pub struct NonCompete {
+    pub cc: String,
+    pub max: f64,
+    pub pay: f64,
 }
 /// Values by year, joined by straight lines.
 pub type Path = Vec<(f64, f64)>;
@@ -56,8 +85,8 @@ pub type Path = Vec<(f64, f64)>;
 pub struct CountryPath {
     pub cc: String,
     pub path: Path,
-    /// from the country's own pay data, not estimated from its income
-    pub own: bool,
+    /// the country's own pay data for 2024, which its cities are compared with
+    pub now: Option<f64>,
 }
 /// Tax by slices: up to an amount (none: no limit), at a rate.
 pub type Brackets = Vec<(Option<f64>, f64)>;
@@ -199,6 +228,10 @@ struct Lists {
     gear: Vec<Gear>,
     homes: Vec<Home>,
     cars: Vec<Car>,
+    perks: Vec<Perk>,
+    noncompete: Vec<NonCompete>,
+    probation: HashMap<String, f64>,
+    severance: Vec<Severance>,
     rent: Path,
     child: Path,
     pit: Vec<CountryTax>,
@@ -246,6 +279,12 @@ pub struct Tables {
     pub gear: Table<Gear>,
     pub homes: Table<Home>,
     pub cars: Table<Car>,
+    pub perks: Table<Perk>,
+    /// the row without a country is for the rest
+    pub noncompete: Table<NonCompete>,
+    /// months of probation by country
+    pub probation: HashMap<String, f64>,
+    pub severance: Table<Severance>,
     /// monthly rent of a square metre
     pub rent: Path,
     /// monthly cost of a child
@@ -325,6 +364,10 @@ pub fn tables() -> &'static Tables {
             gear: Table::new(l.gear, |g| &g.id),
             homes: Table::new(l.homes, |h| &h.id),
             cars: Table::new(l.cars, |c| &c.id),
+            perks: Table::new(l.perks, |p| &p.id),
+            noncompete: Table::new(l.noncompete, |n| &n.cc),
+            probation: l.probation,
+            severance: Table::new(l.severance, |x| &x.cc),
             rent: l.rent,
             child: l.child,
             pit: Table::new(l.pit, |p| &p.cc),

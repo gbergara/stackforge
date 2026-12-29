@@ -12,14 +12,63 @@ use crate::tables::tables;
 const SUSTAIN: f64 = 45.0;
 pub const TOP_MANAGER: f64 = 7.0;
 
-/// The department of a role; unknown ones count as developers.
-pub fn department(role: &str) -> &'static str {
+/// A role by its id; unknown ones count as developers.
+pub fn role_of(id: &str) -> &'static Role {
     let all = &crate::data::ROLES;
-    all.iter()
-        .find(|(r, _)| *r == role)
-        .unwrap_or(&all[0])
-        .1
-        .dept
+    &all.iter().find(|(r, _)| *r == id).unwrap_or(&all[0]).1
+}
+pub fn department(role: &str) -> &'static str {
+    role_of(role).dept
+}
+impl Role {
+    /// The skill someone in this role is judged on.
+    pub fn craft(&self, p: &Person) -> f64 {
+        match self.dept {
+            "support" => p.care.map_or(0.0, |v| v.0),
+            "founder" => p.sk.iter().fold(f64::MIN, |a, v| a.max(v.0)),
+            _ => {
+                let total = self.w.iter().fold(0.0, |a, x| a + x);
+                let sum = (0..4).fold(0.0, |a, k| a + *p.sk[k] * self.w[k]);
+                sum / if total == 0.0 { 1.0 } else { total }
+            }
+        }
+    }
+}
+
+/// Who is on whose team, by position in the list of people.
+pub struct Roster {
+    at: HashMap<String, usize>,
+    team: Vec<Option<usize>>,
+    members: Vec<Vec<usize>>,
+}
+impl Roster {
+    pub fn new(s: &GameState) -> Self {
+        let mut at = HashMap::with_capacity(s.people.len());
+        for (i, p) in s.people.iter().enumerate() {
+            at.entry(p.id.clone()).or_insert(i);
+        }
+        let mut team = vec![None; s.people.len()];
+        let mut members = Vec::with_capacity(s.teams.len());
+        for (t, x) in s.teams.iter().enumerate() {
+            let known: Vec<usize> = x
+                .members
+                .iter()
+                .filter_map(|m| at.get(m).copied())
+                .collect();
+            for m in &known {
+                team[*m].get_or_insert(t);
+            }
+            members.push(known);
+        }
+        Self { at, team, members }
+    }
+    pub fn person(&self, id: &str) -> Option<usize> {
+        self.at.get(id).copied()
+    }
+    /// Everyone on someone's team, them included; nobody without a team.
+    pub fn mates(&self, i: usize) -> &[usize] {
+        self.team[i].map_or(&[], |t| &self.members[t])
+    }
 }
 
 pub fn is_founder(p: &Person) -> bool {
@@ -59,7 +108,7 @@ pub fn family(dept: &str) -> &str {
 }
 
 /// [M43] Single-thread performance growth by era (Hennessy & Patterson 2017).
-fn compute_index(y: f64) -> f64 {
+pub fn compute_index(y: f64) -> f64 {
     let eras = [
         (1998.0, 2003.0, 1.52),
         (2003.0, 2011.0, 1.23),
@@ -116,7 +165,7 @@ impl Era {
 }
 
 /// How much the chief executive and the department heads add.
-struct Leadership {
+pub struct Leadership {
     company: f64,
     /// by department family; the rest get what the chief operating officer adds
     departments: Vec<(&'static str, f64)>,
@@ -146,7 +195,7 @@ fn founder_seat<'a>(s: &'a GameState, roles: &Roles) -> Option<&'a str> {
 }
 
 impl Leadership {
-    fn new(s: &GameState, roles: &Roles) -> Self {
+    pub fn new(s: &GameState, roles: &Roles) -> Self {
         let ceo = s.people.iter().find(|p| p.role == "ceo" && !is_founder(p));
         let exec = s.exec.as_ref().filter(|e| e.strategy.is_some());
         let company = match (ceo, exec) {
@@ -182,7 +231,7 @@ impl Leadership {
             rest: coo.map_or(1.0, |p| 1.0 + (0.02 * *p.lead) / 100.0),
         }
     }
-    fn of(&self, p: &Person, dept: &str) -> f64 {
+    pub fn of(&self, p: &Person, dept: &str) -> f64 {
         if is_c_level(p) {
             return self.company;
         }

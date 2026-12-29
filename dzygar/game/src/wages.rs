@@ -20,7 +20,7 @@ pub fn wages(s: &mut GameState) {
     let mut w = s.wages.take().unwrap_or_default();
     let dt = 7.0 / 365.0;
     let target = DEMAND * ln(demand(s.year()).max(0.3));
-    for c in tables().wages.rows.iter().filter(|c| c.own) {
+    for c in tables().wages.rows.iter().filter(|c| c.now.is_some()) {
         let x = w.x.get(&c.cc).map_or(target, |v| **v);
         let next = x + PULL * (target - x) * dt + NOISE * dt.sqrt() * s.rng().gauss(0.0, 1.0);
         w.x.insert(c.cc.clone(), Num(next));

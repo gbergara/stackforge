@@ -23,6 +23,12 @@ pub fn msg(key: &str, params: &[(&str, Value)]) -> FeedMessage {
     }
 }
 
+/// Several messages as one, two at a time: `{{a}}, {{b}}`.
+pub fn join(key: &str, all: Vec<FeedMessage>) -> Option<FeedMessage> {
+    let pair = |a: FeedMessage, b: FeedMessage| msg(key, &[("a", a.into()), ("b", b.into())]);
+    all.into_iter().reduce(pair)
+}
+
 pub struct Value(Json);
 impl From<&str> for Value {
     fn from(v: &str) -> Self {

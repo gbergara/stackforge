@@ -1,0 +1,474 @@
+//! People leaving: the record kept of them, their contract's clauses, and what it does to the rest
+//! (`depart` in `src/engine/people.ts`, `src/engine/exits.ts`, `src/engine/clauses.ts`, `letGo` in
+//! `src/engine/actions.ts`).
+use serde_json::json;
+
+use crate::careers::{craft, performance, probation_days, role_label, title};
+use crate::crew::{Roster, is_founder};
+use crate::feed::{feed, msg};
+use crate::hr::capacity;
+use crate::js::{euros, round};
+use crate::json::{Json, Num};
+use crate::managers::evidence;
+use crate::money::spend;
+use crate::morale;
+use crate::severance::severance;
+use crate::state::{
+    ExitRec, ExitRecReason, ExitRecSnap, FeedItem, FeedMessage, GameState, Person, ProbationReview,
+};
+use crate::tables::tables;
+
+/// Leavers on record, and how many keep their whole file.
+const RECORDS: usize = 300;
+const FILES: usize = 150;
+
+pub fn first_word(name: &str) -> String {
+    name.split(' ').next().unwrap_or_default().to_owned()
+}
+
+/// Actions about one person: once impossible, the whole question is closed.
+const ABOUT_SOMEONE: [&str; 11] = [
+    "retain",
+    "promote",
+    "acceptResignation",
+    "poach",
+    "letGo",
+    "vacation",
+    "refusePromo",
+    "keepIntern",
+    "raise",
+    "relocate",
+    "replaceNotice",
+];
+/// Whether a choice can no longer be carried out.
+fn impossible(s: &GameState, a: &Json) -> bool {
+    let text = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or_default();
+    let someone = |id: &str| s.people.iter().find(|p| p.id == id);
+    let team = |id: &str| s.teams.iter().any(|t| t.id == id);
+    let kind = text("t");
+    if ABOUT_SOMEONE.contains(&kind) {
+        return someone(text("id")).is_none_or(|p| match kind {
+            "poach" => p.poach.is_none(),
+            "keepIntern" => p.intern_until.is_none(),
+            _ => false,
+        });
+    }
+    match kind {
+        "hire" => {
+            let job = s.jobs.iter().find(|j| j.id == text("job"));
+            job.is_none_or(|j| !j.apps.iter().any(|x| x.id == text("app")))
+        }
+        "hireInbound" => !s.inbound.iter().any(|x| x.id == text("id")),
+        "approveHeadcount" => {
+            let posted =
+                |j: &crate::state::JobPost| j.team == text("team") && j.role == text("role");
+            !team(text("team")) || s.jobs.iter().any(posted)
+        }
+        "createTeamFor" => {
+            let people = a.get("people").and_then(Json::as_array);
+            let here = |id: &Json| id.as_str().is_some_and(|id| someone(id).is_some());
+            !team(text("from")) || !people.is_some_and(|all| all.iter().any(here))
+        }
+        "moveMember" => someone(text("person")).is_none() || !team(text("team")),
+        "termSheet" => s.term_sheet.is_none(),
+        "letOffice" => !s.offices.iter().any(|o| o.id == text("id")),
+        _ => false,
+    }
+}
+fn stale(s: &GameState, f: &FeedItem) -> bool {
+    let kind = |a: &Json| a.get("t").and_then(Json::as_str).map(str::to_owned);
+    let real = f.choices.iter().flatten().map(|c| &c.action);
+    let real: Vec<_> = real
+        .filter(|a| kind(a).as_deref() != Some("noop"))
+        .map(|a| {
+            let personal = kind(a).is_some_and(|k| ABOUT_SOMEONE.contains(&k.as_str()));
+            (impossible(s, a), personal)
+        })
+        .collect();
+    !real.is_empty() && (real.iter().all(|x| x.0) || real.iter().any(|x| x.0 && x.1))
+}
+/// The year of an annual pay review, from its title.
+fn review_year(title: &str) -> Option<f64> {
+    let rest = title.strip_prefix("Annual pay review ")?;
+    let digits = rest.len() - rest.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    rest[..digits].parse().ok()
+}
+/// Closes open questions that no longer make sense, or are older than 45 days.
+pub fn expire_decisions(s: &mut GameState) {
+    let (day, year) = (*s.day, s.year());
+    for i in 0..s.feed.len() {
+        let f = &s.feed[i];
+        if f.done == Some(true) || f.choices.as_ref().is_none_or(Vec::is_empty) {
+            continue;
+        }
+        let old = day - *f.day > 45.0 || review_year(&f.title).is_some_and(|y| y < year);
+        if old || stale(s, f) {
+            let f = &mut s.feed[i];
+            f.done = Some(true);
+            f.expired = Some(true);
+            f.read = Some(true);
+        }
+    }
+}
+
+struct Why {
+    kind: &'static str,
+    reasons: Option<Vec<ExitRecReason>>,
+    hr: Option<String>,
+    pay: f64,
+    regret: Option<bool>,
+}
+fn record(s: &mut GameState, i: usize, why: Why) {
+    let p = &s.people[i];
+    let team = s.teams.iter().find(|t| t.members.contains(&p.id));
+    let mut best: Option<(&String, f64)> = None;
+    for (k, v) in &p.tp {
+        if best.is_none_or(|(_, b)| v.0 > b) {
+            best = Some((k, v.0));
+        }
+    }
+    // their whole file, as they were on the last day
+    let mut file = p.clone();
+    file.activities = Vec::new();
+    let file = serde_json::to_value(file).and_then(serde_json::from_value::<ExitRecSnap>);
+    let snap = file.ok().map(|x| ExitRecSnap {
+        team: team.map(|t| t.name.clone()),
+        ..x
+    });
+    let exit = ExitRec {
+        d: s.day,
+        id: p.id.clone(),
+        name: p.name.clone(),
+        role: role_label(&p.role).into(),
+        level: p.level,
+        days: Num(*s.day - *p.hired),
+        kind: why.kind.into(),
+        to: p.left_for.clone(),
+        reasons: why.reasons,
+        pay: Num(round(why.pay * 100.0) / 100.0),
+        morale: Num(round(*p.morale)),
+        regret: why.regret,
+        hr: why.hr,
+        rid: Some(p.role.clone()),
+        track: Some(p.track.clone()),
+        team: team.map(|t| t.id.clone()),
+        mode: p.mode.clone(),
+        office: p.office.clone(),
+        tech: best.map(|(k, _)| k.clone()),
+        salary: Some(p.salary),
+        replaced: p.replacing,
+        skill: Some(Num(round(craft(p).1))),
+        snap,
+        asked: None,
+        back: None,
+        review: None,
+    };
+    let exits = s.exits.get_or_insert_default();
+    exits.push(exit);
+    if exits.len() > RECORDS {
+        exits.remove(0);
+    }
+    let files = exits.iter().filter(|e| e.snap.is_some()).count();
+    let oldest = exits.iter_mut().find(|e| e.snap.is_some());
+    if let Some(e) = oldest.filter(|_| files > FILES) {
+        e.snap = None;
+    }
+}
+/// Keeps the evidence of a probation review with the leaver.
+pub fn record_review(s: &mut GameState, id: &str, review: ProbationReview) {
+    let mut all = s.exits.iter_mut().flatten().rev();
+    if let Some(x) = all.find(|e| e.id == id && e.kind == "probation") {
+        x.review = Some(review);
+    }
+}
+
+/// What a leaver's contract still costs or risks: a paid non-compete, code they own, secrets they can tell.
+fn clauses(s: &mut GameState, i: usize) {
+    let p = &s.people[i];
+    let (name, pay) = (p.name.clone(), *p.salary);
+    let agreed = p.clauses.clone().unwrap_or_default();
+    let remote = p.mode.as_deref() == Some("remote");
+    let office = s.offices.iter().find(|o| Some(&o.id) == p.office.as_ref());
+    let cc = match office {
+        _ if remote => p.cc.as_str(),
+        Some(o) => tables().city_country(&o.city),
+        None => s.head_country(),
+    };
+    let law = &tables().noncompete;
+    let law = law.get(cc).or_else(|| law.get(""));
+    let (max, rate) = law.map_or((0.0, 0.0), |l| (l.max, l.pay));
+    let owed = round(pay * rate * agreed.nc.min(max));
+    let independent = matches!(p.eng.as_deref(), Some("contractor" | "freelance"));
+    let rival = p.left_for.clone().filter(|r| !r.is_empty());
+    if owed != 0.0 {
+        let note = format!("Non-compete compensation for {name}");
+        spend(s, "Salaries|Non-compete", owed, note, false);
+        let head = msg("Non-compete: {{name}}", &[("name", name.clone().into())]);
+        let body = msg(
+            "They can't work for a competitor for {{n}} months. The law makes you pay for that: {{v}}.",
+            &[("n", (*agreed.nc).into()), ("v", euros(owed).into())],
+        );
+        feed(s, "", head, body, None, None);
+    }
+    // a contractor without an IP assignment owns what they wrote (Spain LPI art. 51; US 17 U.S.C. §201(b))
+    if independent && !agreed.ip && !s.products.is_empty() && s.rng().chance(0.25) {
+        let amt = round((pay * s.rng().range(2.0, 5.0)) / 100.0) * 100.0;
+        let action =
+            |fight: bool| json!({ "t": "ipClaim", "name": name, "amt": Num(amt), "fight": fight });
+        let choices = vec![
+            (
+                msg("Pay {{amt}}", &[("amt", euros(amt).into())]),
+                action(false),
+            ),
+            (msg("Fight it", &[]), action(true)),
+        ];
+        let head = msg(
+            "{{name}} claims the code they wrote",
+            &[("name", name.clone().into())],
+        );
+        let body = msg(
+            "Their contract had no IP assignment, so they say the copyright on their work is still theirs. They'll sign it over for {{amt}}, or you can fight it in court.",
+            &[("amt", euros(amt).into())],
+        );
+        feed(s, "decision", head, body, Some(choices), None);
+    }
+    let Some(rival) = rival else { return };
+    if agreed.conf || s.products.is_empty() || !s.rng().chance(0.3) {
+        return;
+    }
+    let most = |a: usize, b: usize| {
+        if *s.products[b].users > *s.products[a].users {
+            b
+        } else {
+            a
+        }
+    };
+    let Some(top) = (0..s.products.len()).reduce(most) else {
+        return;
+    };
+    let pr = &mut s.products[top];
+    if *pr.users <= 0.0 {
+        return;
+    }
+    let lost = round(*pr.users * 0.03);
+    *pr.users -= lost;
+    let product = pr.name.clone();
+    let head = msg(
+        "{{rival}} launches something familiar",
+        &[("rival", rival.clone().into())],
+    );
+    let body = msg(
+        "{{v0}} had no confidentiality clause and took what they knew of {{product}} to {{rival}}. Some users try the copy: −{{lost}}.",
+        &[
+            ("v0", first_word(&name).into()),
+            ("product", product.into()),
+            ("rival", rival.into()),
+            ("lost", lost.into()),
+        ],
+    );
+    feed(s, "bad", head, body, None, None);
+}
+
+/// Takes someone off the company: their questions close, their kit goes back to the store, and teams, mentees and
+/// organisations forget them. Returns the person and who was on their team.
+fn remove(s: &mut GameState, i: usize) -> (Person, Vec<String>) {
+    let p = s.people.remove(i);
+    expire_decisions(s);
+    let team = s.teams.iter().find(|t| t.members.contains(&p.id));
+    let mates = team.map_or_else(Vec::new, |t| t.members.clone());
+    let g = &p.gear;
+    let kit = [
+        ("pc", Some(&g.pc)),
+        ("mon", Some(&g.mon)),
+        ("desk", Some(&g.desk)),
+        ("chair", Some(&g.chair)),
+        ("per", g.per.as_ref()),
+    ];
+    for (cat, id) in kit {
+        let item = tables().gear(id.map_or("", |x| x));
+        if item.price == 0.0 || item.cat != cat {
+            continue;
+        }
+        let n = if cat == "mon" { *g.mon_n } else { 1.0 };
+        let stock = s.spares.get_or_insert_default();
+        **stock.entry(item.id.clone()).or_default() += n;
+    }
+    let me = Some(&p.id);
+    for x in s.people.iter_mut().filter(|x| x.mentor.as_ref() == me) {
+        x.mentor = None;
+    }
+    s.teams
+        .iter_mut()
+        .for_each(|t| t.members.retain(|m| *m != p.id));
+    let led = s.orgs.iter_mut().flatten();
+    for o in led.filter(|o| o.director.as_ref() == me) {
+        o.director = None;
+    }
+    (p, mates)
+}
+/// Morale after someone leaves: a hit for their team, less for everybody else in a big company.
+fn shock(s: &mut GameState, mates: &[String], hit: f64) {
+    let staff = s.people.iter().filter(|x| !is_founder(x)).count();
+    let far = (hit * 5.0) / staff.max(5) as f64;
+    for x in s.people.iter_mut().filter(|x| !is_founder(x)) {
+        let near = mates.contains(&x.id);
+        x.morale = Num((*x.morale - if near { hit } else { far }).max(1.0));
+    }
+}
+fn news(s: &mut GameState, p: &Person, reason: FeedMessage, kind: &str) {
+    let head = msg("{{name}} has left", &[("name", p.name.clone().into())]);
+    let body = msg(
+        "{{role}}. {{reason}}",
+        &[("role", title(p).into()), ("reason", reason.into())],
+    );
+    feed(s, kind, head, body, None, Some(msg("People team", &[])));
+}
+
+/// Someone leaves on their own or their contract ends.
+pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
+    let Some(i) = s.people.iter().position(|p| p.id == id) else {
+        return String::new();
+    };
+    if is_founder(&s.people[i]) {
+        return String::new();
+    }
+    // [M91] exit interview: with HR you learn what drove them out (Lee & Mitchell 1994)
+    let hr = (why == "resigned")
+        .then(|| {
+            let p = s.people.remove(i);
+            let hr = capacity(s, "people");
+            s.people.insert(i, p);
+            hr
+        })
+        .filter(|hr| hr.cap > 0.0);
+    let reasons = hr.is_some().then(|| {
+        let mut all = morale::parts(s, &Roster::new(s), i);
+        all.retain(|(k, v)| *v < 0.0 && *k != "Base");
+        all.sort_by(|a, b| a.1.total_cmp(&b.1));
+        all.truncate(2);
+        let reason = |(k, v): (&str, f64)| ExitRecReason {
+            k: k.into(),
+            v: Num(round(v)),
+        };
+        all.into_iter().map(reason).collect::<Vec<_>>()
+    });
+    let p = &s.people[i];
+    let pay = *p.salary / s.local_market(p, *p.level).max(1.0);
+    let ended = why == "contract ended";
+    let to = p.left_for.clone().filter(|x| !x.is_empty());
+    let kind = match &to {
+        _ if ended => "contract ended",
+        Some(_) => "poached",
+        None => "resigned",
+    };
+    let interview = interview(hr.as_ref().map(|h| h.who.as_str()), reasons.as_deref(), pay);
+    let regret = performance(s, p).is_some_and(|x| x.pct >= 0.67);
+    let why = Why {
+        kind,
+        reasons,
+        hr: hr.map(|h| h.who),
+        pay,
+        regret: Some(regret),
+    };
+    record(s, i, why);
+    let reason = match to {
+        _ if ended => msg("Their contract ended.", &[]),
+        Some(c) => msg(
+            "They took a job with {{company}}.",
+            &[("company", c.into())],
+        ),
+        None => msg("They resigned.", &[]),
+    };
+    clauses(s, i);
+    let (p, mates) = remove(s, i);
+    shock(s, &mates, 3.0);
+    let body = msg(
+        "{{reason}} Their work is now on the rest of the team.{{exit}}",
+        &[("reason", reason.into()), ("exit", interview)],
+    );
+    news(s, &p, body, "bad");
+    format!("{} has left.", first_word(&p.name))
+}
+/// What the exit interview found out.
+fn interview(who: Option<&str>, reasons: Option<&[ExitRecReason]>, pay: f64) -> crate::feed::Value {
+    let factor = |r: &ExitRecReason| {
+        msg(
+            "{{factor}} ({{impact}})",
+            &[("factor", msg(&r.k, &[]).into()), ("impact", (*r.v).into())],
+        )
+    };
+    let mut found = reasons.unwrap_or_default().iter().map(factor);
+    let Some(first) = found.next() else {
+        return "".into();
+    };
+    let factors = match found.next() {
+        Some(second) => msg(
+            "{{first}} and {{second}}",
+            &[("first", first.into()), ("second", second.into())],
+        ),
+        None => first,
+    };
+    let below = if pay < 0.9 {
+        let pct = round((1.0 - pay) * 100.0);
+        msg("; pay was {{pct}}% below market", &[("pct", pct.into())]).into()
+    } else {
+        "".into()
+    };
+    msg(
+        " Exit interview with {{interviewer}}: {{factors}}{{pay}}.",
+        &[
+            ("interviewer", who.unwrap_or_default().into()),
+            ("factors", factors.into()),
+            ("pay", below),
+        ],
+    )
+    .into()
+}
+
+/// You, or a manager for you, let someone go: severance by law, and none in probation.
+pub fn let_go(s: &mut GameState, id: &str) -> String {
+    let Some(i) = s.people.iter().position(|p| p.id == id) else {
+        return String::new();
+    };
+    let p = &s.people[i];
+    if is_founder(p) {
+        return String::new();
+    }
+    let name = first_word(&p.name);
+    if p.service.is_some() {
+        return format!("{name} is serving in the armed forces: by law he can't be dismissed.");
+    }
+    let early = p.intern_until.is_some() || *s.day - *p.hired < probation_days(s, p);
+    let owed = severance(s, p, early, false);
+    let review = early.then(|| evidence(s, p));
+    let why = Why {
+        kind: if early { "probation" } else { "let go" },
+        reasons: None,
+        hr: None,
+        pay: *p.salary / s.local_market(p, *p.level).max(1.0),
+        regret: None,
+    };
+    let reason = if p.intern_until.is_some_and(|d| *s.day >= *d) {
+        msg(
+            "Their internship ended and they weren't offered a permanent job.",
+            &[],
+        )
+    } else if early {
+        msg("Let go during probation. No severance.", &[])
+    } else {
+        msg(
+            "They were let go. Severance paid: {{pay}}.",
+            &[("pay", euros(owed).into())],
+        )
+    };
+    let note = format!("Severance for {}", p.name);
+    spend(s, "Salaries|Severance", owed, note, false);
+    record(s, i, why);
+    if let Some(r) = review {
+        record_review(s, id, r);
+    }
+    let (p, mates) = remove(s, i);
+    shock(s, &mates, if early { 1.0 } else { 5.0 });
+    news(s, &p, reason, if early { "" } else { "bad" });
+    format!("{name} has left.")
+}

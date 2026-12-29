@@ -6,12 +6,14 @@ import { CNAME, FEMALE, NAMES, ROLES } from "../src/engine/data/people";
 import { CITIES } from "../src/engine/data/offices";
 import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
+import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
+import { PROBATION } from "../src/engine/data/probation";
 import { GEO } from "../src/engine/data/geo";
 import { BOX_SHARE, MEDIA_COST } from "../src/engine/data/hosting";
 import { INDUSTRY } from "../src/engine/data/industries";
 import { PLATFORM_SHARE } from "../src/engine/data/platforms";
-import { GEAR } from "../src/engine/data/gear";
-import { CARS, HOMES, RENT_M2 } from "../src/engine/data/life";
+import { GEAR, PERKS } from "../src/engine/data/gear";
+import { CARS, HOMES, RENT_M2, interp } from "../src/engine/data/life";
 import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
@@ -62,13 +64,19 @@ const tables = {
     cls: g.cls ?? 1,
     inch: g.inch ?? 0,
     crt: g.panel === "CRT",
+    cat: g.cat,
+    price: g.price,
   })),
-  homes: HOMES.map((h) => ({ id: h.id, m2: h.m2, share: h.share ?? 1, parents: !!h.parents })),
-  cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev })),
+  homes: HOMES.map((h) => ({ id: h.id, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor })),
+  cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
+  perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale })),
+  noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay })),
+  probation: PROBATION,
+  severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
   rent: RENT_M2,
   child: COST,
   pit: Object.entries(PIT).map(([cc, all]) => ({ cc, all: all.map((p) => pit(cc, p)) })),
-  wages: Object.entries(PATH).map(([cc, path]) => ({ cc, path, own: !!BASE[cc] })),
+  wages: Object.entries(PATH).map(([cc, path]) => ({ cc, path, now: BASE[cc] ? interp(BASE[cc], 2024) : null })),
   stacks: Object.entries(STACKS).flatMap(([g, all]) => all.map((o) => ({ g, ...o, lang: undefined }))),
   langs: Object.entries(TECH).flatMap(([id, x]) => (x.lang ? [{ id, lang: x.lang }] : [])),
   techs: TECHS.map((x) => ({ id: x.id, g: x.g, v: x.o.v, cost: x.cost })),

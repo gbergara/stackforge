@@ -1,13 +1,15 @@
 //! Port of `learnTick` in `src/engine/people.ts`: what everybody learns in a day.
-use std::collections::HashMap;
-
-use crate::crew::is_founder;
+use crate::careers::log_career;
+use crate::crew::{Roster, is_founder};
 use crate::data::{
     DB_TECHS, LEARN_R, MENTOR_TIME, TEACHING, TECH_K, duty_skills, schedule_days, task_families,
     task_skills, training,
 };
-use crate::js::{Date, round};
+use crate::feed::{feed, msg};
+use crate::js::{Date, round, text};
 use crate::json::Num;
+use crate::leavers::first_word;
+use crate::morale;
 use crate::skills::{Roles, read, sync, train};
 use crate::state::{Activity, ActivityDetail, ActivityTarget, GameState, Person};
 
@@ -23,36 +25,18 @@ struct Index {
     role: Vec<usize>,
     mentor: Vec<Option<usize>>,
     mentees: Vec<f64>,
-    /// The members of each person's team, in order.
-    team: Vec<Option<usize>>,
-    members: Vec<Vec<usize>>,
+    team: Roster,
 }
 
 impl Index {
     fn new(s: &GameState) -> Self {
         let roles = Roles::default();
-        let mut at = HashMap::with_capacity(s.people.len());
-        for (i, p) in s.people.iter().enumerate() {
-            at.entry(p.id.as_str()).or_insert(i);
-        }
+        let team = Roster::new(s);
         let mut mentees = vec![0.0; s.people.len()];
-        let find = |id: &Option<String>| id.as_deref().and_then(|id| at.get(id).copied());
-        let mentor: Vec<_> = s.people.iter().map(|p| find(&p.mentor)).collect();
+        let find = |p: &Person| p.mentor.as_deref().and_then(|id| team.person(id));
+        let mentor: Vec<_> = s.people.iter().map(find).collect();
         for m in mentor.iter().flatten() {
             mentees[*m] += 1.0;
-        }
-        let mut team = vec![None; s.people.len()];
-        let mut members = Vec::with_capacity(s.teams.len());
-        for (t, x) in s.teams.iter().enumerate() {
-            let known: Vec<usize> = x
-                .members
-                .iter()
-                .filter_map(|m| at.get(m.as_str()).copied())
-                .collect();
-            for m in &known {
-                team[*m].get_or_insert(t);
-            }
-            members.push(known);
         }
         Self {
             role: s.people.iter().map(|p| roles.index(&p.role)).collect(),
@@ -60,22 +44,12 @@ impl Index {
             mentor,
             mentees,
             team,
-            members,
         }
     }
 
     /// The skill a person is judged on.
     fn craft(&self, s: &GameState, i: usize) -> f64 {
-        let (p, role) = (&s.people[i], self.roles.get(self.role[i]).role);
-        match role.dept {
-            "support" => p.care.map_or(0.0, |v| v.0),
-            "founder" => p.sk.iter().fold(f64::MIN, |a, v| a.max(v.0)),
-            _ => {
-                let total = role.w.iter().fold(0.0, |a, x| a + x);
-                let sum = (0..4).fold(0.0, |a, k| a + *p.sk[k] * role.w[k]);
-                sum / if total == 0.0 { 1.0 } else { total }
-            }
-        }
+        self.roles.get(self.role[i]).role.craft(&s.people[i])
     }
 }
 
@@ -94,7 +68,7 @@ fn speed(s: &GameState, ix: &Index, i: usize, money: &Money) -> f64 {
     } else {
         let own = ix.craft(s, i);
         let better = |m: &usize| *m != i && ix.craft(s, *m) > own + 15.0;
-        let on_team = ix.team[i].is_some_and(|t| ix.members[t].iter().any(better));
+        let on_team = ix.team.mates(i).iter().any(better);
         if on_team { taught(1.3) } else { 1.0 }
     };
     let books = p
@@ -174,8 +148,7 @@ fn grow(v: Option<Num>, rate: f64) -> Option<Num> {
     Some(Num((v + (rate * (100.0 - v)) / 100.0).min(100.0)))
 }
 
-/// One day of learning by doing. A course that ends today is announced by TypeScript for now, so callers must not
-/// pass a state where [`course_ends`] is true.
+/// One day of learning by doing.
 pub fn learn(s: &mut GameState) {
     let money = Money {
         living_cost: s.living_cost(),
@@ -189,6 +162,7 @@ pub fn learn(s: &mut GameState) {
     let early = date.is_some_and(|d| d.year() < 2005);
     let (day, headcount) = (*s.day, s.people.len() as f64);
     for i in 0..s.people.len() {
+        course_ends(s, i);
         let fast = speed(s, &ix, i, &money);
         let info = ix.roles.get(ix.role[i]);
         let employment = s.employment.is_some();
@@ -283,17 +257,17 @@ pub fn learn(s: &mut GameState) {
         }
 
         if let Some(m) = ix.mentor[i] {
-            let theirs = sync(&mut s.people[m], ix.roles.get(ix.role[m]));
-            let p = &mut s.people[i];
-            let mine = sync(p, info);
             let mut best = None;
             for k in info.role.ad {
-                let gap = theirs[*k] - mine[*k];
+                // read one by one: a skill at 100 changes a little each time it is brought in step
+                let theirs = sync(&mut s.people[m], ix.roles.get(ix.role[m]))[*k];
+                let gap = theirs - sync(&mut s.people[i], info)[*k];
                 if best.is_none_or(|(_, g)| gap > g) {
                     best = Some((*k, gap));
                 }
             }
             if let Some((k, _)) = best.filter(|(_, gap)| *gap > 0.0) {
+                let p = &mut s.people[i];
                 let g = train(p, info, &[(k, 1.0)], r * MENTOR_TIME);
                 credit(p, "Mentoring", g);
             }
@@ -352,16 +326,17 @@ pub fn learn(s: &mut GameState) {
             credit(p, "Leading people", [0.0; 4]);
         }
         if day % 7.0 == 0.0 {
-            weekly(p, day);
+            let to = morale::target(s, &ix.team, i);
+            weekly(&mut s.people[i], day, to);
         }
     }
 }
 
-/// The week's points on a person's charts. The morale target is left empty until `moraleTarget` is ported.
-fn weekly(p: &mut Person, day: f64) {
+/// The week's points on a person's charts.
+fn weekly(p: &mut Person, day: f64, morale_to: f64) {
     let morale = round(*p.morale);
     let line = p.mh.get_or_insert_default();
-    line.push([day, morale, f64::NAN].map(Num).to_vec());
+    line.push([day, morale, round(morale_to)].map(Num).to_vec());
     if line.len() > 260 {
         line.remove(0);
     }
@@ -408,10 +383,52 @@ fn teaching(share: f64, early: bool) -> Activity {
     }
 }
 
-/// Someone's course finished before today.
-pub fn course_ends(s: &GameState) -> bool {
-    let over = |p: &Person| p.training.as_ref().is_some_and(|t| *s.day > *t.until);
-    s.people.iter().any(over)
+/// Someone's course finished before today: they tell you what they learnt.
+fn course_ends(s: &mut GameState, i: usize) {
+    let day = *s.day;
+    let Some(t) = s.people[i].training.take_if(|t| day > *t.until) else {
+        return;
+    };
+    let course = training(&t.kind).map_or(String::new(), |(name, _)| name.to_lowercase());
+    log_career(s, i, "train", format!("Finished {course}"), None);
+    let p = &s.people[i];
+    let head = if is_founder(p) {
+        msg("You finished {{course}}", &[("course", course.into())])
+    } else {
+        msg(
+            "{{name}} finished {{course}}",
+            &[
+                ("name", first_word(&p.name).into()),
+                ("course", course.into()),
+            ],
+        )
+    };
+    let k = *t.sk as usize;
+    let skill = if k == 4 {
+        p.care.map_or(0.0, |v| v.0)
+    } else {
+        *p.sk[k]
+    };
+    let names = [
+        "Programming",
+        "Design",
+        "Operations",
+        "Sales",
+        "Customer service",
+    ];
+    let tool = t.tech.filter(|x| !x.is_empty()).map(|x| {
+        let known = p.tp.get(&x).map_or(0.0, |v| v.0);
+        format!("; {x} {}", text(round(known)))
+    });
+    let body = msg(
+        "{{v0}} is now {{v1}}{{v2}}.",
+        &[
+            ("v0", names[k].into()),
+            ("v1", round(skill).into()),
+            ("v2", tool.unwrap_or_default().into()),
+        ],
+    );
+    feed(s, "good", head, body, None, None);
 }
 
 /// The first step of a day: everybody's thirteen skills in step with their older values.

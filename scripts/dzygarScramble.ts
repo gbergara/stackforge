@@ -4,7 +4,8 @@ import type { GameState } from "../src/engine";
 import { dateOf } from "../src/engine/core";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
-import { GEAR } from "../src/engine/data/gear";
+import { GEAR, PERKS } from "../src/engine/data/gear";
+import { probationDays } from "../src/engine/people";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
 import { ROLES } from "../src/engine/data/people";
@@ -372,4 +373,127 @@ export function scrambleRest(s: GameState, seed: number) {
   }) as typeof s.family;
   if (r.chance(0.2)) s.wages = undefined;
   if (s.wages && r.chance(0.3)) s.wages.h = Array.from({ length: 420 }, (_, i) => ({ d: i, x: {} }));
+}
+
+/** What morale, promotions, notices and leaving depend on. */
+export function scrambleCareers(s: GameState, seed: number) {
+  const r = new Rng(seed * 32_452_843 + 11);
+  const maybe = <T>(p: number, v: T) => (r.chance(p) ? v : undefined);
+  // often the day of the month notices are handed in, and a month promotions are
+  if (r.chance(0.6)) while (s.day % 30 !== 7) s.day++;
+  const day = s.day,
+    month = dateOf(s).getMonth();
+  s.promoRounds = r.pick([undefined, [], [month], [(month + 1) % 12]]);
+  const on = () => maybe(0.6, true);
+  s.delegate = { ...s.delegate, promotions: r.chance(0.5), retention: on(), probation: on() };
+  s.events = Array.from({ length: r.int(0, 9) }, (_, i) => ({
+    id: `e${i}`,
+    day: day - r.int(0, 200),
+    k: r.pick(["lunch", "offsite", "party", "hackathon", "allhands"] as const),
+    team: maybe(0.4, r.pick(s.teams)?.id),
+    n: 5,
+    cost: 100,
+    who: maybe(
+      0.3,
+      s.people.filter(() => r.chance(0.5)).map((p) => p.id),
+    ),
+  }));
+  s.layoffs = Array.from({ length: r.int(0, 3) }, () => ({ d: day - r.int(0, 500), n: r.int(1, 9), of: r.int(10, 60), care: on() }));
+  s.layoffNotice = maybe(0.2, { ids: [], day: day - 3, due: day + 10 });
+  s.insolv = { late: r.pick([0, 0, 0, 1, 2]) };
+  s.perks = PERKS.filter(() => r.chance(0.3)).map((p) => p.id);
+  s.home.cond = maybe(0.6, r.range(0, 100));
+  s.entities = maybe(
+    0.6,
+    CITIES.filter(() => r.chance(0.05)).map((c) => ({ cc: c.cc, kind: "sub" as const, opened: 0, ready: day + r.int(-5, 5) })),
+  );
+  if (s.subs?.[0]) s.subs[0].cc = r.pick(CITIES).cc;
+  for (const o of s.offices) {
+    o.city = r.pick(CITIES).id;
+    o.cond = r.range(0, 100);
+    o.renoUntil = maybe(0.3, day + r.int(-3, 3));
+  }
+  const kit = (cat: "desk" | "chair" | "per") => r.pick(GEAR.filter((g) => g.cat === cat)).id;
+  const lines = ["Feature work", "Testing", "Design", "Bug fixing", "Bugs fixed", "Features shipped", "Contracts delivered"];
+  const ago = (n: number) => day - r.int(0, n);
+  for (const p of s.people) {
+    p.mode = r.pick(["onsite", "hybrid", "remote"] as const);
+    p.office = r.pick(s.offices)?.id ?? p.office;
+    p.gear = { ...p.gear, desk: kit("desk"), chair: kit("chair"), per: kit("per") };
+    p.vac = maybe(0.1, { from: ago(5), to: day + r.int(-1, 5), days: 5 });
+    p.vacEnd = maybe(0.3, ago(40));
+    p.log = maybe(
+      0.8,
+      Array.from({ length: r.int(0, 5) }, () => {
+        const k = r.pick(["pay", "promo", "star"] as const);
+        return {
+          d: ago(900),
+          k,
+          t: r.pick(["🥇 first", "🥈 second", "🥉 third", "A raise"]),
+          sal: 2_000,
+          was: maybe(0.7, r.pick([1_900, 2_100])),
+        };
+      }),
+    );
+    if (r.chance(0.3))
+      p.training = {
+        kind: r.pick(["books", "course", "conf"] as const),
+        sk: r.int(0, 4),
+        from: day - 9,
+        until: day - r.int(-2, 2),
+        tech: maybe(0.5, "Linux"),
+      };
+    if (p.founder) continue;
+    p.workDays = r.pick([0, 15, 45, 200]);
+    p.rec = Object.fromEntries(lines.filter(() => r.chance(0.6)).map((k) => [k, r.range(0, 90)]));
+    p.recSince = ago(500);
+    p.levelSince = ago(3_000);
+    p.readySince = maybe(0.4, ago(120)) ?? null;
+    p.refused = maybe(0.3, r.pick([day - 120, ago(300)]));
+    p.askedRound = maybe(0.2, dateOf(s).getFullYear() * 12 + month);
+    p.level = r.int(0, 8);
+    if (p.track === "mgr") p.level = Math.min(7, p.level);
+    p.morale = r.pick([r.range(2, 30), r.range(30, 95)]);
+    p.salary = r.int(20, 300) * 50;
+    p.hired = r.chance(0.3) ? day - probationDays(s, p) + 10 : ago(9_000);
+    p.notice = maybe(0.1, day + r.int(-1, 9));
+    p.internUntil = maybe(0.05, day + r.int(-9, 60));
+    p.service = maybe(0.03, day - 9);
+    p.acquired = maybe(0.2, ago(900));
+    p.leftFor = maybe(0.4, "Nordic Bank");
+    p.trait = r.pick(["Ambitious", "Calm"]);
+    p.mentor = maybe(0.2, r.pick(s.people.filter((x) => x !== p)).id);
+    p.clauses = maybe(0.7, { nc: r.pick([0, 6, 40]), ip: r.chance(0.4), conf: r.chance(0.4) });
+  }
+  // contracts and products some team is alone on
+  for (const c of s.contracts) {
+    c.asks = maybe(0.5, r.int(0, 3));
+    if (s.teams.length && r.chance(0.6)) r.pick(s.teams).alloc.push({ target: { kind: "contract", id: c.id }, share: 0.5 });
+  }
+  for (const t of s.teams) if (r.chance(0.3)) t.members = t.members.slice(0, 1);
+  for (const o of s.orgs ?? []) o.director = r.pick(s.people).id;
+  // open questions, some about people who have gone
+  const who = () => (r.chance(0.4) ? "gone" : r.pick(s.people).id),
+    team = () => (r.chance(0.4) ? "gone" : (r.pick(s.teams)?.id ?? "gone"));
+  const acts = [
+    ...["retain", "promote", "poach", "keepIntern", "refusePromo", "raise"].map((t) => () => ({ t, id: who() })),
+    () => ({ t: "hire", job: r.pick(s.jobs)?.id ?? "gone", app: "gone" }),
+    () => ({ t: "hireInbound", id: "gone" }),
+    () => ({ t: "approveHeadcount", team: team(), role: r.pick(ROLES).id }),
+    () => ({ t: "createTeamFor", from: team(), people: [who(), who()] }),
+    () => ({ t: "moveMember", person: who(), team: team() }),
+    () => ({ t: "termSheet" }),
+    () => ({ t: "letOffice", id: r.pick(s.offices)?.id ?? "gone" }),
+    () => ({ t: "noop" }),
+  ];
+  for (let i = r.int(0, 20); i > 0; i--)
+    s.feed.push({
+      id: `z${i}`,
+      day: ago(60),
+      type: "decision",
+      title: r.pick(["A question", `Annual pay review ${dateOf(s).getFullYear() - r.int(0, 1)}`]),
+      text: "",
+      choices: Array.from({ length: r.int(1, 3) }, () => ({ label: "Yes", action: r.pick(acts)() as never })),
+      done: maybe(0.1, true),
+    });
 }

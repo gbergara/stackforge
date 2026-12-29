@@ -7,10 +7,11 @@ use dzygar_flow::{
 use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
+use crate::careers::morale_and_careers;
 use crate::discovery::discovery;
 use crate::fatigue::fatigue;
 use crate::home::{family, founder_seat};
-use crate::learn::{course_ends, learn, sync_all};
+use crate::learn::{learn, sync_all};
 use crate::products::{launch_ready, product_day};
 use crate::state::GameState;
 use crate::suits::suits;
@@ -39,7 +40,7 @@ impl CanonicalState for World {
 /// One ported step of a day, run on request while the port is compared with TypeScript.
 type Step = fn(&mut GameState);
 /// By the number the comparison asks for (`scripts/dzygarParity.ts`).
-const STEPS: [Step; 12] = [
+const STEPS: [Step; 13] = [
     sync_all,
     learn,
     fatigue,
@@ -57,9 +58,8 @@ const STEPS: [Step; 12] = [
     discovery,
     wages,
     founder_seat,
+    morale_and_careers,
 ];
-/// Its news about finished courses is not ported yet.
-const LEARN: usize = 1;
 
 pub struct Rules;
 
@@ -84,9 +84,6 @@ impl RuleSet for Rules {
         MergeOutcome::default()
     }
     fn apply_command(w: &mut World, c: &Command<usize>, _: &TickCtx) -> Result<(), RejectCode> {
-        if c.action == LEARN && course_ends(&w.0) {
-            return Err(RejectCode::Unsupported);
-        }
         STEPS[c.action](&mut w.0);
         Ok(())
     }

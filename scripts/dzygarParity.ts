@@ -7,7 +7,7 @@ import { deserialize, serialize, tick, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { rng } from "../src/engine/core";
-import { fatigueTick, learnTick } from "../src/engine/people";
+import { fatigueTick, learnTick, moraleAndCareers } from "../src/engine/people";
 import { allocateDay } from "../src/engine/work";
 import { launchReadinessTick } from "../src/engine/launchAdvice";
 import { productDay } from "../src/engine/products";
@@ -18,7 +18,7 @@ import { founderSeat } from "../src/engine/relocation";
 import { reputationDay } from "../src/engine/reputation";
 import { sunsetTick } from "../src/engine/sunset";
 import { wageTick } from "../src/engine/wages";
-import { scramble, scrambleProducts, scrambleRest } from "./dzygarScramble";
+import { scramble, scrambleCareers, scrambleProducts, scrambleRest } from "./dzygarScramble";
 import { fixture } from "./perfFixture";
 
 const web = "../dzygar/game/target/web/";
@@ -86,6 +86,8 @@ const small = Object.fromEntries(
       ["Testing ideas", 9, discoveryTick],
       ["Pay in each country", 10, wageTick],
       ["Where the founder works", 11, founderSeat],
+      ["Morale and careers", 12, moraleAndCareers],
+      ["Learning, with news", 1, learnTick],
     ] as const
   ).flatMap(([name, n, run]) => {
     const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
@@ -95,6 +97,7 @@ const small = Object.fromEntries(
       scrambleProducts(s, seed);
       if (n === 10) s.day -= s.day % (d % 2 ? 28 : 7);
       scrambleRest(s, seed);
+      if (n === 12 || n === 1) scrambleCareers(s, seed);
       s.people.forEach(syncSkills);
     };
     return [
@@ -155,15 +158,13 @@ const steps: Record<string, Step> = {
   Learning: {
     ts: learnTick,
     command: () => new Uint8Array([1]),
-    // a finished course writes news, which is not ported yet
-    skip: (s: GameState) => s.people.some((p) => p.training && s.day > p.training.until),
+    skip: same,
   },
 };
-/** The morale target of the week is not ported yet, and two stray fields are in no type: a job keeps the name of the
+/** Two stray fields are in no type: a job keeps the name of the
  *  action that posted it, and old test games a team's `pct`. Leave those out. */
 const plain = (text: string) => {
   const s = JSON.parse(text);
-  for (const p of s.people) for (const m of p.mh ?? []) if (m[0] === s.day) m[2] = null;
   for (const j of s.jobs) delete j.t;
   for (const x of s.teams) for (const a of x.alloc ?? []) delete a.pct;
   return s;
@@ -200,8 +201,11 @@ for (const make of games) {
         t.skipped++;
         continue;
       }
-      const a = deserialize(saved);
-      step.prepare?.(a, d);
+      let a = deserialize(saved);
+      if (step.prepare) {
+        step.prepare(a, d);
+        a = deserialize(serialize(a)); // what TypeScript remembered about the game before it was changed is out of date
+      }
       const init = json(a),
         what = step.command();
       let t0 = performance.now();
