@@ -1,0 +1,119 @@
+// [#321] Runs each ported step of a day in both engines on the same games and demands the same result, to the last
+// digit. Build first: sh scripts/build-dzygar.sh game. Then: npx vite-node scripts/dzygarParity.ts [days] [--json] [game.json …]
+// Saved games given as files are played on instead of the public fixtures.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { deserialize, serialize, tick, type GameState } from "../src/engine";
+import { syncSkills } from "../src/engine/data/skills";
+import { learnTick, livingCost, moneyStress } from "../src/engine/people";
+import { fixture } from "./perfFixture";
+
+const web = "../dzygar/game/target/web/";
+interface Game {
+  start(init: Uint8Array): void;
+  command(bytes: Uint8Array): void;
+  advance(): Uint8Array;
+  query(kind: number): Uint8Array;
+  tick(): number;
+}
+const { loadDzygar } = (await import(/* @vite-ignore */ new URL(web + "dzygar.mjs", import.meta.url).href)) as {
+  loadDzygar(b: Uint8Array): Promise<Game>;
+};
+const game = await loadDzygar(readFileSync(fileURLToPath(new URL(web + "stackforge_game.wasm", import.meta.url))));
+const days = Number(process.argv[2] ?? 60);
+const json = (s: GameState) => new TextEncoder().encode(serialize(s));
+
+const steps = {
+  "Skills in step": {
+    ts: (s: GameState) => s.people.forEach(syncSkills),
+    command: () => new Uint8Array([0]),
+    skip: () => false,
+  },
+  Learning: {
+    ts: learnTick,
+    command: (s: GameState) => {
+      const b = new Uint8Array(10);
+      b[0] = 1;
+      new DataView(b.buffer).setFloat64(1, livingCost(s), true);
+      b[9] = moneyStress(s) ? 1 : 0;
+      return b;
+    },
+    // a finished course writes news, which is not ported yet
+    skip: (s: GameState) => s.people.some((p) => p.training && s.day > p.training.until),
+  },
+};
+/** The morale target of the week is not ported yet, and two stray fields are in no type: a job keeps the name of the
+ *  action that posted it, and old test games a team's `pct`. Leave those out. */
+const plain = (text: string) => {
+  const s = JSON.parse(text);
+  for (const p of s.people) for (const m of p.mh ?? []) if (m[0] === s.day) m[2] = null;
+  for (const j of s.jobs) delete j.t;
+  for (const x of s.teams) for (const a of x.alloc ?? []) delete a.pct;
+  return s;
+};
+function differ(a: unknown, b: unknown, at = "s"): string | null {
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const d = differ((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`);
+      if (d) return d;
+    }
+    return null;
+  }
+  return Object.is(a, b) || (a == null && b == null) ? null : `${at}: TypeScript ${a}, Dzygar ${b}`;
+}
+const median = (t: number[]) => t.sort((a, b) => a - b)[t.length >> 1];
+let bad = 0;
+const rows = [];
+const files = process.argv.slice(3).filter((f) => f.endsWith(".json"));
+const games = files.length
+  ? files.map((f) => () => deserialize(readFileSync(f, "utf8")))
+  : [12, 100, 300, 1000].map((n) => () => fixture(n, 77 + n));
+for (const make of games) {
+  const s = make(),
+    people = s.people.length;
+  const time: Record<string, { ts: number[]; dzygar: number[]; same: number; skipped: number }> = {};
+  for (let d = 0; d < days; d++) {
+    tick(s);
+    const saved = serialize(s);
+    for (const [name, step] of Object.entries(steps)) {
+      const t = (time[name] ??= { ts: [], dzygar: [], same: 0, skipped: 0 });
+      if (step.skip(s)) {
+        t.skipped++;
+        continue;
+      }
+      const a = deserialize(saved),
+        init = json(a),
+        what = step.command(a);
+      let t0 = performance.now();
+      step.ts(a);
+      t.ts.push(performance.now() - t0);
+      game.start(init);
+      const bytes = new Uint8Array(8 + what.length);
+      bytes.set(what, 8);
+      game.command(bytes);
+      t0 = performance.now();
+      game.advance();
+      t.dzygar.push(performance.now() - t0);
+      const diff = differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
+      if (diff) {
+        bad++;
+        if (bad <= 5) console.log(`${people} people, day ${s.day}, ${name}: ${diff}`);
+      } else t.same++;
+    }
+  }
+  for (const [name, t] of Object.entries(time)) {
+    const row = {
+      people: s.people.length,
+      step: name,
+      same: t.same,
+      skipped: t.skipped,
+      tsMs: +median(t.ts).toFixed(3),
+      dzygarMs: +median(t.dzygar).toFixed(3),
+    };
+    rows.push(row);
+    if (!process.argv.includes("--json")) console.log(JSON.stringify(row));
+  }
+}
+if (process.argv.includes("--json")) console.log(JSON.stringify(rows));
+if (bad) console.log(`${bad} differences`);
+process.exit(bad ? 1 : 0);

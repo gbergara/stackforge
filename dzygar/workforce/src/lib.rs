@@ -8,9 +8,10 @@ use dzygar_core::hash::CanonicalHasher;
 use dzygar_core::{Calendar, Cents, GameProfile};
 use dzygar_decimal::{Real, Reals};
 use dzygar_flow::{
-    Cadence, Command, MergeOutcome, RejectCode, RuleSet, SimError, TickConfig, TickCtx,
+    Cadence, Command, MergeOutcome, RejectCode, RuleSet, SimError, SnapshotLoader, TickConfig,
+    TickCtx,
 };
-use dzygar_snapshot::{ByteReader, ByteWriter};
+use dzygar_snapshot::ByteReader;
 use dzygar_wasm::{WasmGame, export_game};
 use dzygar_world::CanonicalState;
 
@@ -24,6 +25,8 @@ const PROFILE: GameProfile = GameProfile::new(
     b"stackforge.loc.v1",
 );
 const RULES: u16 = 1;
+/// People saved at a time.
+const BLOCK: usize = 4096;
 const FULL: f64 = 100.0;
 const LEARN: f64 = 0.05;
 const MORALE_BASE: f64 = 65.0;
@@ -99,42 +102,43 @@ impl RuleSet for Rules {
         Ok(())
     }
     fn encode_snapshot(w: &Workforce) -> Vec<u8> {
-        let mut out = ByteWriter::with_capacity(16 + w.salary.len() * 28);
-        out.write_u32(w.teams);
-        let pay: Vec<i64> = w.salary.iter().map(|c| c.0).collect();
-        // Lengths fit in u32: `start` reads the number of people from one.
-        let _ = out.write_i64_slice(&pay);
-        let _ = out.write_u32_slice(&w.team);
-        for column in [&w.skill, &w.morale] {
-            out.write_raw(&column.encode().unwrap_or_default());
+        let mut out = Vec::with_capacity(20 + w.salary.len() * 28);
+        let mut n = 0;
+        while Self::encode_snapshot_part(w, n, &mut out) {
+            n += 1;
         }
-        out.into_vec()
+        out
+    }
+    /// The number of teams, then each column in blocks, its length first.
+    fn encode_snapshot_part(w: &Workforce, n: u32, out: &mut Vec<u8>) -> bool {
+        if n == 0 {
+            out.extend(w.teams.to_le_bytes());
+            return true;
+        }
+        let rows = w.salary.len();
+        let blocks = rows.div_ceil(BLOCK).max(1);
+        let (column, block) = ((n as usize - 1) / blocks, (n as usize - 1) % blocks);
+        if column < 4 && block == 0 {
+            // `start` reads the number of people from a u32, so it always fits
+            out.extend((rows as u32).to_le_bytes());
+        }
+        let range = (block * BLOCK).min(rows)..((block + 1) * BLOCK).min(rows);
+        match column {
+            0 => out.extend(w.salary[range].iter().flat_map(|v| v.0.to_le_bytes())),
+            1 => out.extend(w.team[range].iter().flat_map(|v| v.to_le_bytes())),
+            2 => out.extend(w.skill[range].iter().flat_map(|v| v.to_le_bytes())),
+            3 => out.extend(w.morale[range].iter().flat_map(|v| v.to_le_bytes())),
+            _ => return false,
+        }
+        true
+    }
+    fn snapshot_loader() -> Option<Box<dyn SnapshotLoader<Workforce>>> {
+        Some(Box::new(Loader::default()))
     }
     fn decode_snapshot(bytes: &[u8]) -> Result<Workforce, SimError> {
-        let bad = |_| SimError::Unsupported("workforce.badSave");
-        let mut r = ByteReader::new(bytes);
-        let teams = r.read_u32().map_err(bad)?;
-        let salary: Vec<Cents> = r
-            .read_i64_vec()
-            .map_err(bad)?
-            .into_iter()
-            .map(Cents)
-            .collect();
-        let team = r.read_u32_vec().map_err(bad)?;
-        let (skill, rest) = Reals::decode(&bytes[r.position()..]).map_err(bad)?;
-        let (morale, rest) = Reals::decode(rest).map_err(bad)?;
-        let n = salary.len();
-        let fits = rest.is_empty()
-            && [team.len(), skill.len(), morale.len()] == [n; 3]
-            && team.iter().all(|t| *t < teams);
-        fits.then_some(Workforce {
-            salary,
-            team,
-            skill,
-            morale,
-            teams,
-        })
-        .ok_or(SimError::Unsupported("workforce.badSave"))
+        let mut loader = Box::new(Loader::default());
+        loader.push(bytes)?;
+        loader.finish()
     }
 }
 
@@ -187,6 +191,93 @@ impl WasmGame for Rules {
             2 => Ok(column(&w.morale)),
             _ => Err("workforce.unknownQuery"),
         }
+    }
+}
+
+/// Fills the columns as the bytes arrive, so a restore never holds the save and the company at once.
+#[derive(Default)]
+struct Loader {
+    world: Workforce,
+    /// Bytes of a value that was cut in two.
+    rest: Vec<u8>,
+    /// 0 is the number of teams; then each column's length and its values.
+    step: u8,
+    left: usize,
+}
+
+const BAD_SAVE: SimError = SimError::Unsupported("workforce.badSave");
+
+impl Loader {
+    fn width(&self) -> usize {
+        if matches!(self.step, 0 | 1 | 3 | 4 | 5 | 7) {
+            4
+        } else {
+            8
+        }
+    }
+    fn take(&mut self, b: &[u8]) -> Result<(), SimError> {
+        let four = || b.try_into().map(u32::from_le_bytes).map_err(|_| BAD_SAVE);
+        let eight = || <[u8; 8]>::try_from(b).map_err(|_| BAD_SAVE);
+        let decimal = || eight().and_then(|b| Real::from_le_bytes(b).ok_or(BAD_SAVE));
+        match self.step {
+            0 => self.world.teams = four()?,
+            2 => self.world.salary.push(Cents(i64::from_le_bytes(eight()?))),
+            4 => {
+                let team = four()?;
+                if team >= self.world.teams {
+                    return Err(BAD_SAVE);
+                }
+                self.world.team.push(team);
+            }
+            6 => self.world.skill.push(decimal()?),
+            8 => self.world.morale.push(decimal()?),
+            1 | 3 | 5 | 7 => {
+                self.left = four()? as usize;
+                // Reserved once, so a growing column is never copied. The save's checksum was checked, and every
+                // column must be as long as the first.
+                match self.step {
+                    1 => self.world.salary.reserve_exact(self.left),
+                    _ if self.left != self.world.salary.len() => return Err(BAD_SAVE),
+                    3 => self.world.team.reserve_exact(self.left),
+                    5 => self.world.skill.reserve_exact(self.left),
+                    _ => self.world.morale.reserve_exact(self.left),
+                }
+                self.step += if self.left == 0 { 2 } else { 1 };
+                return Ok(());
+            }
+            _ => return Err(BAD_SAVE),
+        }
+        self.left = self.left.saturating_sub(1);
+        if self.left == 0 {
+            self.step += 1;
+        }
+        Ok(())
+    }
+}
+
+impl SnapshotLoader<Workforce> for Loader {
+    fn push(&mut self, mut bytes: &[u8]) -> Result<(), SimError> {
+        while !bytes.is_empty() {
+            let width = self.width();
+            if self.rest.is_empty() && bytes.len() >= width {
+                self.take(&bytes[..width])?;
+                bytes = &bytes[width..];
+                continue;
+            }
+            let n = (width - self.rest.len()).min(bytes.len());
+            self.rest.extend_from_slice(&bytes[..n]);
+            bytes = &bytes[n..];
+            if self.rest.len() == width {
+                let value = core::mem::take(&mut self.rest);
+                self.take(&value)?;
+            }
+        }
+        Ok(())
+    }
+    fn finish(self: Box<Self>) -> Result<Workforce, SimError> {
+        (self.step == 9 && self.rest.is_empty())
+            .then_some(self.world)
+            .ok_or(BAD_SAVE)
     }
 }
 

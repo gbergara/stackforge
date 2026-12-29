@@ -45,7 +45,8 @@ export interface ExitRec {
   replaced?: boolean /** their skill in the role (craftOf) */;
   skill?: number;
   /** their record as it was on their last day (career log, pay, skills, technologies), for the former-employee card */
-  snap?: Person /** [M107] when you last asked them back; the day they came back */;
+  /** the person as they left, with the name of their team */
+  snap?: Person & { team?: string } /** [M107] when you last asked them back; the day they came back */;
   asked?: number;
   back?: number;
   /** [M120] a failed probation: who decided, why, and the numbers they had */ review?: ProbationReview;
@@ -88,7 +89,7 @@ export function recordExit(
     ...profileOf(s, p),
     replaced: p.replacing,
   };
-  r.snap = { ...JSON.parse(JSON.stringify({ ...p, activities: [] })), team: s.teams.find((t) => t.members.includes(p.id))?.name } as Person;
+  r.snap = { ...JSON.parse(JSON.stringify({ ...p, activities: [] })), team: s.teams.find((t) => t.members.includes(p.id))?.name };
   (s.exits ??= []).push(r);
   if (s.exits.length > 300) s.exits.shift();
   // keep full records for the latest 150 leavers (the save stays small)
