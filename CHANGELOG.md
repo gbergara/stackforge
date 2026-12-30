@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.152.2](https://github.com/gbergara/stackforge/compare/v0.152.1...v0.152.2) (2026-12-30)
+
+### 🐛 Fixes
+
+* **ui:** clarify what equipment Speed, Output and Gear effect mean (fixes [#284](https://github.com/gbergara/stackforge/issues/284)) ([99c40e7](https://github.com/gbergara/stackforge/commit/99c40e7c878958e9b8aa721d484c7072fa2422ef))
+
 ## [0.152.1](https://github.com/gbergara/stackforge/compare/v0.152.0...v0.152.1) (2026-12-30)
 
 ### ⚡ Performance
