@@ -433,7 +433,7 @@ export function insights(s: GameState): Insight[] {
     out.push({
       level: "tip",
       title: tr("Register a business"),
-      text: tr("Company invoices plus a bank account pay 10% more, and you'll need a company to hire."),
+      text: tr("A registered company and a business bank account unlock larger clients; you'll need a company to hire."),
       go: "company",
     });
   if (s.company && !hireBlock(s) && s.people.length === 1 && s.products.some((p) => p.stage !== "dev"))

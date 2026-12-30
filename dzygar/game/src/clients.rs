@@ -122,13 +122,12 @@ impl Desk {
 
 /// What a job really pays.
 pub fn pay_for(s: &GameState, o: &Offer) -> f64 {
-    let bank = if s.bank { 1.1 } else { 1.0 };
     let known = if s.referral && o.kind == "gig" {
         1.25
     } else {
         1.0
     };
-    round(*o.pay * bank * known)
+    round(*o.pay * known)
 }
 /// Whether the jobs a team has stay on time when a new one takes a share of its time.
 pub fn others_on_time(s: &GameState, t: usize, share: f64) -> bool {
@@ -290,7 +289,11 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize, share: f64) 
     };
     let o = s.offers[at].clone();
     let needs_company = o.kind == "project" || o.big;
-    if s.employment.is_some() || (needs_company && s.company.is_none()) || !desk.skilled(s, t, &o) {
+    if s.employment.is_some()
+        || (needs_company && s.company.is_none())
+        || (o.big && !s.bank)
+        || !desk.skilled(s, t, &o)
+    {
         return false;
     }
     let pay = pay_for(s, &o);

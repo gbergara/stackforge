@@ -398,9 +398,11 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
       ? tr("Projects need a company.")
       : o.big && !s.company
         ? tr("They only hire registered businesses (they need a proper invoice).")
-        : !bar.ok
-          ? tr("Needs skill {{need}} on the main task (best on this team: {{v1}}).", { need: o.need, v1: Math.round(bar.best) })
-          : "";
+        : o.big && !s.bank
+          ? tr("They need a business bank account to pay larger invoices. Open one on Company → Paperwork.")
+          : !bar.ok
+            ? tr("Needs skill {{need}} on the main task (best on this team: {{v1}}).", { need: o.need, v1: Math.round(bar.best) })
+            : "";
   return (
     <article className="card offer">
       <div className="top2">

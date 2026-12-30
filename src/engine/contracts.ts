@@ -315,7 +315,7 @@ export function negotiate(s: GameState, id: string, kind: "p10" | "p25" | "t" | 
 
 // ---------- contracts ----------
 export const contractById = (s: GameState, id: string) => s.contracts.find((c) => c.id === id);
-export const gigPayFor = (s: GameState, o: Offer) => Math.round(o.pay * (s.bank ? 1.1 : 1) * (s.referral && o.kind === "gig" ? 1.25 : 1));
+export const gigPayFor = (s: GameState, o: Offer) => Math.round(o.pay * (s.referral && o.kind === "gig" ? 1.25 : 1));
 
 /** The technology a task of this kind uses on this job (design and testing use none). */
 export const taskTech = (o: { tech: string | null }, k: TaskKind) =>
@@ -416,6 +416,7 @@ export function takeOffer(s: GameState, id: string, teamId: string, share: numbe
     return tr("{{client}} only works with suppliers who can issue a proper invoice. Register as self-employed first.", {
       client: o.client,
     });
+  if (o.big && !s.bank) return tr("{{client}} pays larger invoices through a business bank account. Open one first.", { client: o.client });
   if (!teamMeetsBar(s, teamId, o).ok) return tr("{{name}} isn't skilled enough for this one yet.", { name: t.name });
   const pay = gigPayFor(s, o);
   const c: Contract = {

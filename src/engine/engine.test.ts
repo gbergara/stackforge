@@ -241,6 +241,7 @@ describe("fix 5: clients can hire you full time", () => {
         courted: -1,
       };
       act(s, { t: "register", name: "Me", form: "sole" }); // big clients need a proper invoice
+      act(s, { t: "bank" }); // and a business bank account
       const o = makeOffer(s, "gig", "X")!;
       o.need = 0;
       s.offers.push(o);

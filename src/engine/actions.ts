@@ -753,7 +753,7 @@ function run(s: GameState, a: Action): string {
       if (!s.company) return tr("Register a business first.");
       if (s.bank) return tr("The business already has a bank account."); // [Run4] opening it again changed nothing but said it did
       s.bank = true;
-      return tr("Business bank account opened. Gigs pay 10% more: clients trust company invoices.");
+      return tr("Business bank account opened. You can now take work from larger clients and hire people.");
     case "cowork": {
       if (!s.bank) return tr("Open a bank account first.");
       const l = makeListing(s, hq(s)?.city ?? s.home.city ?? "bcn", "cowork");

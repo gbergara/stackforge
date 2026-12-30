@@ -925,7 +925,7 @@ export function Company({ s, go }: Props) {
               )}
               <Step done={s.bank} title={tr("Open a business bank account")}>
                 <span className="mute small">
-                  {tr("Clients trust company invoices: gigs pay 10% more.{{v0}}", {
+                  {tr("Required for larger clients and hiring.{{v0}}", {
                     v0:
                       s.company && s.cash < 100 ? tr(" Your new business starts with €0: move money in from Personal → Bank account.") : "",
                   })}

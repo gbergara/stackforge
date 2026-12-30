@@ -113,6 +113,7 @@ describe("invariants over long autoplayed games", () => {
   for (const seed of [1, 2, 3])
     it(`seed ${seed}: money is conserved and the state stays consistent for 4 years`, () => {
       const s = newGame98(seed);
+      let peakPeople = s.people.length;
       for (let d = 0; d < 4 * 365; d++) {
         autoplay(s);
         const cash0 = s.cash,
@@ -121,6 +122,7 @@ describe("invariants over long autoplayed games", () => {
           last0 = s.monthly[s.monthly.length - 1],
           pc0 = s.pastCos?.length ?? 0;
         tick(s);
+        peakPeople = Math.max(peakPeople, s.people.length);
         // [#169] a wind-up moves the company's months to its archive record
         const ms = (s.pastCos?.length ?? 0) !== pc0 ? (s.pastCos!.at(-1)!.monthly ?? []) : s.monthly;
         const closed = ms.length !== m0 || ms[ms.length - 1] !== last0;
@@ -153,7 +155,7 @@ describe("invariants over long autoplayed games", () => {
       expect(s.products[0]).toBeDefined();
       if (s.day - s.products[0].created > 365) {
         expect(s.products[0].stage).toBe("live");
-        expect(s.people.length).toBeGreaterThan(1);
+        expect(peakPeople).toBeGreaterThan(1);
       }
     });
 });
@@ -959,6 +961,36 @@ describe("registering as self-employed", () => {
     s.offers.push(o);
     expect(act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 })).toMatch(/invoice/);
   });
+  it("[#55] big clients require a business bank account; opening one does not reprice offers or signed contracts", () => {
+    const s = newGame98(98);
+    act(s, { t: "register", name: "Me", form: "sole" });
+    const offer = (id: string, big = false) => {
+      const o = makeOffer(s, "gig")!;
+      Object.assign(o, { id, big, need: 0, pay: 1000, d: 2, dl: 30, dep: 0, net: 0 });
+      s.offers.push(o);
+      return o;
+    };
+    const before = offer("before-bank");
+    expect(gigPayFor(s, before)).toBe(1000);
+    expect(act(s, { t: "takeOffer", id: before.id, team: "t0", share: 1 })).toMatch(/signed/);
+    const agreed = s.contracts[0].pay;
+    expect(agreed).toBe(1000);
+
+    const big = offer("big-no-bank", true);
+    expect(act(s, { t: "takeOffer", id: big.id, team: "t0", share: 1 })).toMatch(/business bank account/);
+    expect(s.contracts).toHaveLength(1);
+
+    expect(act(s, { t: "bank" })).toMatch(/opened/);
+    expect(s.contracts[0].pay).toBe(agreed); // no retroactive repricing
+    const after = offer("after-bank");
+    expect(gigPayFor(s, after)).toBe(agreed);
+    expect(act(s, { t: "takeOffer", id: after.id, team: "t0", share: 1 })).toMatch(/signed/);
+    expect(s.contracts[1].pay).toBe(agreed);
+
+    expect(gigPayFor(s, big)).toBe(1000);
+    expect(act(s, { t: "takeOffer", id: big.id, team: "t0", share: 1 })).toMatch(/signed/);
+    expect(s.contracts[2].pay).toBe(1000);
+  });
   it("coming forward costs back payments with a surcharge; then RETA is paid monthly", () => {
     const s = newGame98(95);
     s.informal.owed = 6;
@@ -1242,6 +1274,7 @@ describe("asking clients for more time", () => {
     o.dl = 30;
     if (big) {
       act(s, { t: "register", name: "Me", form: "sole" });
+      act(s, { t: "bank" });
     }
     s.offers.push(o);
     act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 });

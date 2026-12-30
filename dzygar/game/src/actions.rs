@@ -1376,7 +1376,7 @@ fn run(s: &mut GameState, a: Action) -> Reply {
                 return say("The business already has a bank account.");
             }
             s.bank = true;
-            say("Business bank account opened. Gigs pay 10% more: clients trust company invoices.")
+            say("Business bank account opened. You can now take work from larger clients and hire people.")
         }
         Action::DismissExit { id } => {
             replaced(s, &id);

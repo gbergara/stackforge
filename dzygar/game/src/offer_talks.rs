@@ -53,6 +53,12 @@ pub fn sign(s: &mut GameState, id: &str, team: &str, share: f64) -> Reply {
             &[("client", o.client.into())],
         ));
     }
+    if o.big && !s.bank {
+        return Some(msg(
+            "{{client}} pays larger invoices through a business bank account. Open one first.",
+            &[("client", o.client.into())],
+        ));
+    }
     let mut desk = Desk::new(s);
     if !take(s, &mut desk, id, t, share) {
         return Some(msg(
