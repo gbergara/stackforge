@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.151.1](https://github.com/gbergara/stackforge/compare/v0.151.0...v0.151.1) (2026-12-30)
+
+### 🐛 Fixes
+
+* **balance:** business deals have a limit: dearer contracts are fewer, and your products share one market (refs [#360](https://github.com/gbergara/stackforge/issues/360)) ([55b7864](https://github.com/gbergara/stackforge/commit/55b7864d665cd44b9b3c642fb1aa26d0cf266fca))
+
 ## [0.151.0](https://github.com/gbergara/stackforge/compare/v0.150.2...v0.151.0) (2026-12-30)
 
 ### ✨ Features
