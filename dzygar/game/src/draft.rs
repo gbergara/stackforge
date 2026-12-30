@@ -69,11 +69,14 @@ pub fn product(s: &GameState, cat: &str) -> Option<Json> {
     let (y, c) = (s.year(), category(cat));
     let last = s.products.last().map(|p| &p.stack);
     let fits = |o: &StackOption| c.any.contains(&o.v);
+    let web = !matches!(cat, "desktop" | "mobile" | "game");
     let mut stack = ProductStack::default();
     for g in GROUPS {
         let now = || tables().stacks.iter().filter(|o| o.g == g && o.yr <= y);
         let used = last.and_then(|x| x.part(g));
-        let known = now().find(|o| Some(o.v.as_str()) == used);
+        // [#391] a web product needs a server and a database, even after one that ran without them
+        let lacks = |o: &&StackOption| web && o.v == "none" && matches!(g, "backend" | "db");
+        let known = now().find(|o| Some(o.v.as_str()) == used && !lacks(o));
         let must = (c.group == g).then(|| now().find(|o| fits(o))).flatten();
         let plain = || now().find(|o| PLAIN.contains(&o.v.as_str()));
         let pick = match must {

@@ -43,10 +43,12 @@ export function productDraft(s: GameState, cat: CategoryId) {
     C = CATS[cat],
     last = s.products.at(-1)?.stack as Record<StackGroup, string> | undefined,
     plain = ["php", "ssr", "none", "mysql", "shared"],
+    web = !["desktop", "mobile", "game"].includes(cat),
     stack = {} as Record<StackGroup, string>;
   for (const g of Object.keys(STACKS) as StackGroup[]) {
     const now = STACKS[g].filter((o) => o.yr <= y),
-      known = now.find((o) => o.v === last?.[g]),
+      // [#391] a web product needs a server and a database, even after one that ran without them
+      known = now.find((o) => o.v === last?.[g] && !(web && o.v === "none" && (g === "backend" || g === "db"))),
       must = C.need?.group === g ? now.find((o) => C.need!.any.includes(o.v)) : undefined;
     stack[g] = (must && !(known && C.need!.any.includes(known.v)) ? must : (known ?? now.find((o) => plain.includes(o.v)) ?? now[0])).v;
   }

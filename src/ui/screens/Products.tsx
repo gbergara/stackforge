@@ -48,7 +48,7 @@ import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, launchEligible, r
 import { confidence } from "../../engine/advice";
 import { launchAdvice, launchCouncil, launchPathLabel } from "../../engine/launchAdvice";
 import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
-import { STACKS, type StackGroup } from "../../engine/data/tech";
+import { needsDb, STACKS, type StackGroup, withDb } from "../../engine/data/tech";
 import {
   NAME_A,
   NAME_B,
@@ -193,7 +193,7 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
         )}
         {step === "stack" && (
           <>
-            <StackAdvice s={s} cat={cat} team={team} apply={(st) => setStack({ ...stack, ...st } as typeof stack)} />
+            <StackAdvice s={s} cat={cat} team={team} apply={(st) => setStack(withDb({ ...stack, ...st } as typeof stack))} />
             <div className="card">
               <h3>
                 {tr("Tech stack")} <span className="mute small">{tr("only what exists in {{yr}}", { yr })}</span>
@@ -207,15 +207,16 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                     </div>
                     <div className="row" style={{ gap: 6 }}>
                       {STACKS[g].map((o) => {
-                        const lock = o.yr > yr;
+                        const lock = o.yr > yr,
+                          server = g === "db" && o.v === "none" && needsDb(stack);
                         return (
                           <button
                             key={o.v}
                             className="chip"
-                            disabled={lock}
+                            disabled={lock || server}
                             aria-pressed={stack[g] === o.v}
                             title={lock ? tr("Doesn't exist until {{yr}}", { yr: o.yr }) : tx(o.note)}
-                            onClick={() => setStack({ ...stack, [g]: o.v })}
+                            onClick={() => setStack(withDb({ ...stack, [g]: o.v }))}
                           >
                             {tx(o.l)}
                             {o.yr ? <span className="yr">{o.yr}</span> : null}
@@ -223,6 +224,11 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
                         );
                       })}
                     </div>
+                    {g === "db" && needsDb(stack) && (
+                      <p className="mute small" style={{ margin: "4px 0 0" }}>
+                        {tr("A product with a backend needs a database. Choose None as the backend to keep the data in local files.")}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>

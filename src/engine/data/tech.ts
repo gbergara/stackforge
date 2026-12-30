@@ -139,6 +139,21 @@ export const STACKS: Record<StackGroup, StackOption[]> = {
     O("oracle", "Oracle", "Oracle", 1995, 5, 9, 9, 6, 6, "SQL", "What banks use. Licence fees to match.", "Oracle"),
     O("sqlite", "SQLite", "SQLite", 2000, 10, 3, 7, 9, 0, null, "Zero setup, a single file.", "SQLite"),
     O("mongo", "MongoDB", "Mongo", 2009, 9, 6, 5, 7, 2, null, "No schema up front. Consistency is on you.", "MongoDB"),
+    // [#391] last, so a new product still starts with a database
+    O(
+      "none",
+      "None (local files)",
+      "None",
+      0,
+      9,
+      9,
+      8,
+      9,
+      0,
+      null,
+      "Saves its data in files on the user's device. For products without a server.",
+      "",
+    ),
   ],
   host: [
     O(
@@ -233,4 +248,9 @@ export const TECH: Record<string, { y: number; lang?: string }> = {
 for (const opts of Object.values(STACKS))
   for (const o of opts) if (o.skill && !TECH[o.skill]) TECH[o.skill] = { y: o.yr, lang: o.lang ?? undefined };
 
+/** [#391] A product with a backend keeps its data in a database; one that runs on the user's device can use local files. */
+export const needsDb = (stack: { backend?: string | null }) => (stack.backend ?? "none") !== "none";
+/** The same stack, with a database back when a backend was chosen. */
+export const withDb = <T extends { backend?: string | null; db?: string | null }>(stack: T): T =>
+  needsDb(stack) && stack.db === "none" ? { ...stack, db: STACKS.db[0].v } : stack;
 export const techInYear = (yr: number) => Object.keys(TECH).filter((t) => TECH[t].y <= yr);

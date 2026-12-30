@@ -343,7 +343,7 @@ export function careStart(role: string, level: number, sales: number) {
 /** [#129] Starting reliability skill: ops engineers come with it (more with seniority); developers have a little from
  *  their ops skill; others none. Learned on the job like support skill (exponential learning curve, [M25]). */
 /** [#131] technologies of database work: the database products and SQL */
-export const DB_TECHS = new Set([...STACKS.db.map((o) => o.skill), "SQL"]);
+export const DB_TECHS = new Set([...STACKS.db.filter((o) => o.v !== "none").map((o) => o.skill), "SQL"]);
 export function relStart(role: string, level: number, ops: number) {
   const d = roleOf(role as never)?.d;
   if (role === "sre") return 40 + level * 10;

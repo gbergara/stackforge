@@ -173,6 +173,12 @@ describe("[#357] entering a market", () => {
     expect(productDraft(s, "shop")!.name).not.toBe(d.name);
     expect(d.stack.frontend).toBe("ssr"); // what the team already uses
   });
+  it("[#391] a web product gets a server and a database after a desktop one that had neither", () => {
+    const local = { backend: "none", frontend: "none", client: "win32", db: "none", host: "closet" };
+    act(s, { t: "newProduct", name: "Meterbook", cat: "desktop", model: "sub", stack: local, features: ["Printing"], team: "" } as never);
+    expect(productDraft(s, "shop")!.stack).toMatchObject({ backend: "php", db: "mysql" });
+    expect(productDraft(s, "desktop")!.stack).toMatchObject({ backend: "none", db: "none", client: "win32" });
+  });
   it("nothing starts without a chief: it waits for you, one click away", () => {
     for (let i = 0; i < 6; i++) hire("backend");
     const o = enter();
