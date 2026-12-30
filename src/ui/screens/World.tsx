@@ -175,7 +175,7 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
           ) : (
             next.need(m).map(([l, v, g, f, strict]) => (
               <div key={l} className="row small" style={{ gap: 10 }}>
-                <span style={{ minWidth: 240 }}>{l}</span>
+                <span style={{ minWidth: 240 }}>{tx(l)}</span>
                 <div style={{ flex: 1, maxWidth: 320 }}>
                   <Bar v={Math.max(0, Math.min(100, (v / g) * 100))} c={meetsTarget(v, g, strict) ? "var(--good)" : "var(--acc)"} />
                 </div>

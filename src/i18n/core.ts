@@ -69,7 +69,7 @@ export const lang = () => i18next.language as Lang;
 /** The raw locale file for a language, sent to the simulation worker with init/lang messages. */
 export const localeBundle = (l: Lang) => LOCALE_DATA[l];
 /** [#146] Show a text kept in English by the engine (a table's label or note) in the player's language; nothing stays nothing. */
-export const tx = <T extends string | null | undefined>(v: T): T => (v ? (phrase(v) as T) : v);
+export const tx = <T extends string | null | undefined>(v: T): T => (v ? (figures(phrase(v)) as T) : v);
 /** [#365] Marks a text the game keeps in English, so it gets a translation; it's shown with tx(). */
 export const kept = (k: string) => k;
 /** [#365] English sentences the game keeps with values already filled in ("Books and tutorials for Ana"), as
@@ -110,6 +110,16 @@ function explain(v: string): Phrase {
   if (x.out !== v) remember(x.out, v);
   return x;
 }
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** An English month-day date written the way the language writes it; an impossible date ("Sep 31") stays as it is. */
+function showDate(text: string, month: string, day: string, year?: string) {
+  const m = MONTHS.indexOf(month),
+    d = new Date(Date.UTC(year ? Number(year) : 2000, m, Number(day)));
+  if (d.getUTCMonth() !== m || d.getUTCDate() !== Number(day)) return text;
+  return new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short", year: year ? "numeric" : undefined, timeZone: "UTC" }).format(
+    d,
+  );
+}
 function explained(v: string): Phrase {
   const has = (k: string) => i18next.exists(k, { lng: i18next.language, fallbackLng: false }),
     raw = (k: string, o?: Record<string, string>) => i18next.t(k, o) as string;
@@ -117,10 +127,10 @@ function explained(v: string): Phrase {
   if (has(v)) return { out: raw(v), left: 0 };
   if (COUNTRY[v]) return { out: region(COUNTRY[v]) ?? v, left: 0 };
   // a date kept in English ("Jan 05, 1996")
-  if (/^[A-Z][a-z]{2} \d\d, \d{4}$/.test(v)) {
-    const d = new Date(`${v} UTC`),
-      f = new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
-    if (!Number.isNaN(+d)) return { out: f.format(d), left: 0 };
+  const fullDate = /^([A-Z][a-z]{2}) (\d\d), (\d{4})$/.exec(v);
+  if (fullDate) {
+    const out = showDate(v, fullDate[1], fullDate[2], fullDate[3]);
+    if (out !== v) return { out, left: 0 };
   }
   const cap = v[0].toUpperCase() + v.slice(1);
   if (cap !== v && has(cap)) {
@@ -147,7 +157,7 @@ function explained(v: string): Phrase {
 }
 /** A value inside a message: a phrase is translated, a name (starts with a capital, one word) stays as it is. */
 export const phraseIn = (v: string) => figures(/ |^[a-z]|^You$/.test(v) || COUNTRY[v] ? phrase(v) : v);
-/** [#321] The rules on Dzygar write amounts and dates in English inside a message ("€1,650", "€1.2M", "12,000", "Jan 05"):
+/** [#321, #387] The rules on Dzygar write amounts and dates in English inside a message ("€1,650", "€1.2M", "12,000", "Jan 05"):
  *  shown the way the player's language writes them. */
 export function figures(v: string): string {
   if (i18next.language === "en" || !/\d/.test(v)) return v;
@@ -158,13 +168,11 @@ export function figures(v: string): string {
   const euros = new Intl.NumberFormat(locale(), { style: "currency", currency: "EUR" }).formatToParts(1),
     first = euros[0].type === "currency";
   return v
-    .replace(/€(\d[\d,]*(?:\.\d+)?)([kM]?)(?![\w.]*[A-Za-z])/g, (_, n, unit) => (first ? `€${show(n)}${unit}` : `${show(n)}\u00a0${unit}€`))
+    .replace(/€(\d[\d,]*(?:\.\d+)?)([kMB]?)(?![\w.]*[A-Za-z])/g, (_, n, unit) =>
+      first ? `€${show(n)}${unit}` : `${show(n)}\u00a0${unit}€`,
+    )
     .replace(/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(?![\d,])/g, show)
-    .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d\d)(?:, (\d{4}))?\b/g, (_, month, day, year) =>
-      new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short", year: year && "numeric", timeZone: "UTC" }).format(
-        new Date(`${month} ${day}, ${year ?? 2000} UTC`),
-      ),
-    );
+    .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d\d)(?:, (\d{4}))?\b/g, showDate);
 }
 /** The values of a message, with the texts among them translated. */
 function vals(o?: Record<string, unknown>) {
@@ -202,7 +210,10 @@ export const translatedKeys = (l: Lang) =>
     .filter(([k, v]) => typeof v === "string" && v !== k)
     .map(([k]) => k);
 /** Translate outside React (re-rendered by the component that calls useLang). */
-export const t = (k: string, o?: Record<string, unknown>) => i18next.t(k, vals(o)) as string;
+export const t = (k: string, o?: Record<string, unknown>) => {
+  const out = i18next.t(k, vals(o)) as string;
+  return i18next.language !== "en" && o?.lng !== "en" ? figures(out) : out;
+};
 /** [M139] Translated text remembers its English original, so code that sorts messages by their English wording
  *  (who sent it, which folder, which button to show) works in every language. Bounded: the newest 3,000. */
 const EN = new Map<string, string>();
@@ -212,7 +223,8 @@ function remember(out: string, english: string) {
 }
 /** the same as t(), under a name no local variable uses (the codemod writes tr); records the English version */
 export function tr(k: string, o?: Record<string, unknown>): string {
-  const out = i18next.t(k, vals(o)) as string;
+  const raw = i18next.t(k, vals(o)) as string;
+  const out = i18next.language !== "en" && o?.lng !== "en" ? figures(raw) : raw;
   if (i18next.language !== "en" && out !== k) {
     remember(out, i18next.t(k, { ...o, lng: "en" }) as string);
   }

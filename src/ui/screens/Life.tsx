@@ -772,7 +772,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
         )}
         <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 3 }}>
           <b>{tr("Each month")}</b>
-          <b className={"num " + (m.net >= 0 ? "good" : "bad")}>{sg(m.net) || "€0"}</b>
+          <b className={"num " + (m.net >= 0 ? "good" : "bad")}>{sg(m.net) || fmt$(0)}</b>
         </div>
         {t && (
           <span className="tiny mute">

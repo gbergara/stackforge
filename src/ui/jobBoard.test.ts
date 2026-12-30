@@ -100,6 +100,16 @@ describe("[#324] compact job board", () => {
     expect(html).toContain('class="offerbox"');
   });
 
+  it("[#387] shows the interview fee in Spanish for people who wrote in", () => {
+    setLang("es");
+    const { s, j } = setup(387);
+    const a = genApp(s, j);
+    s.inbound.push({ ...a, role: "backend", intern: false, exp: s.day + 21, arr: s.day, note: "Saw your products and wants to join." });
+    const html = viewHiring(s);
+    expect(html).toContain("Entrevista · 50 €");
+    expect(html).not.toContain("€50");
+  });
+
   it("translates the board and detail labels in Spanish", () => {
     setLang("es");
     const { s, j } = setup(328);

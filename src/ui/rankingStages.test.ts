@@ -1,11 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import { newGame, serialize, deserialize } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { newBooks } from "../engine/ledger";
 import { stageMetrics, stageOf, type RankRow } from "../engine/ranking";
+import { setLang } from "../i18n";
 import { Path } from "./screens/World";
+
+afterEach(() => setLang("en"));
 
 function fixture(year = 2005) {
   const s = newGame(233, "mad", undefined, year);
@@ -32,6 +35,16 @@ function fixture(year = 2005) {
 }
 const history = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ label: String(i), heads: 10, rev: 100000, cost: 0, books: newBooks() }));
+it("[#387] shows stage requirements and amounts in Spanish", () => {
+  setLang("es");
+  const { row, screen } = fixture();
+  row.heads = 300;
+  const html = screen();
+  expect(html).toContain("1.000 empleados o 500 M€ de ingresos");
+  expect(html).toContain("Oficinas en 3 países");
+  expect(html).not.toMatch(/€\s*\d/);
+});
+
 it("requires three years of growth and ten employees at the start, even with €3M revenue", () => {
   const { s, stage, screen } = fixture();
   s.monthly = history(36);

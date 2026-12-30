@@ -1083,7 +1083,7 @@ function Chase({ s, i }: { s: GameState; i: GameState["receivables"][number] }) 
       canChase(s, i, "court") ||
         tr("{{v0}}: {{v1}}. Takes months; you'll never work with them again.", {
           v0: courtName(s),
-          v1: courtCost(s, i) ? fmt$(courtCost(s, i)) : "no fees below €2,000",
+          v1: courtCost(s, i) ? fmt$(courtCost(s, i)) : tr("no fees below €2,000"),
         }),
       "court",
       "court",

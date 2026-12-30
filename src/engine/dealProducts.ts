@@ -7,7 +7,7 @@ import { CATS, MODELS } from "./data/categories";
 import { STACKS, type StackGroup } from "./data/tech";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { clamp } from "./models";
-import { year, fmtN } from "./core";
+import { year, fmt$, fmtN } from "./core";
 import { uid } from "./core";
 import { createProduct, refPrice, stackQuality } from "./products";
 
@@ -373,4 +373,4 @@ export function productFromTarget(s: GameState, t: TargetProduct): Product {
   return p;
 }
 /** Human-readable summary used by tests/docs/UI: e.g. 1.2k users, €3.4k/mo MRR. */
-export const targetMetricsLine = (m: TargetMetrics) => `${fmtN(m.users)} users · €${Math.round(m.mrr)}/mo · ${m.rating.toFixed(2)}★`;
+export const targetMetricsLine = (m: TargetMetrics) => `${fmtN(m.users)} users · ${fmt$(m.mrr)}/mo · ${m.rating.toFixed(2)}★`;

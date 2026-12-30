@@ -6,7 +6,7 @@ import { feedMsg } from "../i18n/messages";
 // in Estonia. A company is taxed where it's effectively managed (OECD Model Tax Convention art. 4(3); Spain: Ley
 // 27/2014 del Impuesto sobre Sociedades art. 8), so an OÜ run from your flat in Spain pays Spanish corporate tax.
 import type { GameState } from "./types";
-import { dateOf, feed, year } from "./core";
+import { dateOf, feed, fmt$, year } from "./core";
 import { tr } from "../i18n/core";
 import { spend, hqCountry } from "./ledger";
 import { personal } from "./life";
@@ -32,7 +32,7 @@ export function applyEres(s: GameState): string {
   if (s.eres) return eresReady(s) ? tr("You're already an e-resident.") : tr("Your application is being processed.");
   if (hqCountry(s) === "EE") return tr("You live in Estonia: you can register a company there directly.");
   const fee = eresFee(s);
-  if (s.savings < fee) return tr("The state fee is {{v}}.", { v: "€" + fee });
+  if (s.savings < fee) return tr("The state fee is {{v}}.", { v: fmt$(fee) });
   personal(s, -fee, "e-Residency state fee");
   s.eres = { applied: s.day, ready: s.day + 30 + 7 }; // ≈30 days processing, about a week to collect at the embassy
   return tr("Applied for e-Residency. The digital ID card should be ready to collect in about five weeks.");

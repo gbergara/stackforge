@@ -3,7 +3,7 @@ import { businessAssets } from "./ledger";
 import { feedMsg } from "../i18n/messages";
 import { officesOf } from "./expansion";
 import { rivalOffices } from "./founders";
-import { numLoc } from "./core";
+import { fmtMoney, numLoc } from "./core";
 // [M111, M112] The world's software companies, your rank among them, and your company's stage.
 // Industry size: software + IT services worldwide by year (Gartner IT spending; OECD IT Outlook).
 // The giants: fictional megacorps on the revenue arcs of real archetypes (data/megacorps.ts), with noise and momentum.
@@ -132,7 +132,7 @@ export const SECTOR_MULT: [number, number][] = [
 export const psMultiple = (yf: number) => lerp(SECTOR_MULT, yf);
 const valueOf = (s: GameState, rev: number, growth: number) => rev * psMultiple(yfOf(s)) * clamp(1 + 2.5 * growth, 0.5, 3);
 export const fmtRev = (v: number) =>
-  v >= 1e9 ? `€${(v / 1e9).toFixed(v >= 1e11 ? 0 : 1)}B` : v >= 1e6 ? `€${(v / 1e6).toFixed(1)}M` : fmt$(Math.round(v));
+  v >= 1e9 ? fmtMoney(v / 1e9, v >= 1e11 ? 0 : 1, "B") : v >= 1e6 ? fmtMoney(v / 1e6, 1, "M") : fmt$(Math.round(v));
 export const fmtRank = (k: number) => `#${Math.round(k).toLocaleString(numLoc())}`;
 
 const A = [
@@ -741,7 +741,7 @@ export const STAGES: Stage[] = [
     k: 5,
     id: "multi",
     l: "Multinational",
-    d: "A corporation working across borders: 1,000+ staff or €500M revenue, in 3+ countries.",
+    d: kept("A corporation working across borders: 1,000+ staff or €500M revenue, in 3+ countries."),
     need: (m) => [
       ["1,000 staff or €500M revenue", Math.max(m.heads / 1000, m.rev / 5e8), 1, pc],
       ["Offices in 3 countries", m.countries, 3, n0],
@@ -751,7 +751,7 @@ export const STAGES: Stage[] = [
     k: 6,
     id: "mega",
     l: "Megacorp",
-    d: "One of the giants: €10B+ revenue or 10,000+ staff, in the world's top 25.",
+    d: kept("One of the giants: €10B+ revenue or 10,000+ staff, in the world's top 25."),
     need: (m) => [
       ["€10B revenue or 10,000 staff", Math.max(m.rev / 1e10, m.heads / 1e4), 1, pc],
       ["World top 25", m.rank ? 25 / m.rank : 0, 1, () => (m.rank ? fmtRank(m.rank) : "–")],

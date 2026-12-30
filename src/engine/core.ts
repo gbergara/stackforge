@@ -215,11 +215,17 @@ export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedTe
   return it;
 }
 
-export const fmt$ = (n: number) => {
-  const r = Math.round(Math.abs(n));
-  // a tiny negative expense rounded to the euro is €0, not −€0
-  return (n < 0 && r > 0 ? "−" : "") + eur(nint().format(r));
-};
+/** Fixed-decimal money in the player's language, with an optional compact unit (`M`, `B`): €1.20 / 1,20 €; €1.2M / 1,2 M€. */
+export function fmtMoney(n: number, digits = 0, unit = "") {
+  const a = Math.abs(n),
+    r = digits ? Math.round(a * 10 ** digits) / 10 ** digits : Math.round(a),
+    f = digits
+      ? F(`nf${digits}` + nloc(), () => new Intl.NumberFormat(nloc(), { minimumFractionDigits: digits, maximumFractionDigits: digits }))
+      : nint();
+  // a tiny negative amount rounded to zero is €0, not −€0
+  return (n < 0 && r > 0 ? "−" : "") + eur(f.format(r), unit);
+}
+export const fmt$ = (n: number) => fmtMoney(n);
 export const fmtK = (n: number) => {
   const a = Math.abs(n),
     sg = n < 0 ? "−" : "";

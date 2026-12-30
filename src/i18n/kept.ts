@@ -341,6 +341,7 @@ export const KEPT_EXACT = [
   "a traffic spike",
   "the hosting provider",
   "an expired certificate",
+  "1,000 staff or €500M revenue",
   "Offices in 3 countries",
   "€10B revenue or 10,000 staff",
   "World top 25",

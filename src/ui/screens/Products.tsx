@@ -39,7 +39,7 @@ import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { fmt$, fmtK, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
+import { fmt$, fmtK, fmtMoney, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
 import { dateOf } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
@@ -1313,7 +1313,7 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   );
 }
 
-const fmt$2 = (v: number) => "€" + v.toFixed(2);
+const fmt$2 = (v: number) => fmtMoney(v, 2);
 /** [#99] hosting side by side: this month's bill at your traffic, expected outages, and the effort to move */
 export function HostPicker({
   s,

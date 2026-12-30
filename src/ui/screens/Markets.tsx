@@ -1,4 +1,4 @@
-import { ownPct } from "../../engine/core";
+import { fmtMoney, ownPct } from "../../engine/core";
 import { dateLoc } from "../../engine/core";
 import { numLoc } from "../../engine/core";
 import { tr, tx } from "../../i18n";
@@ -29,7 +29,7 @@ import { StatBars, scale } from "../statbars";
 const pct = (x: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x * 100).toFixed(1)}%`;
 const pts = (v: number) => Math.round(v).toLocaleString(numLoc());
 /** A share price: cents under €100. */
-const px = (v: number) => (v < 100 ? `€${v.toFixed(2)}` : fmt$(Math.round(v)));
+const px = (v: number) => (v < 100 ? fmtMoney(v, 2) : fmt$(Math.round(v)));
 
 export function Markets({ s }: { s: GameState }) {
   const m = s.mkt && EXCHANGES.every((e) => s.mkt?.lvl[e.id]) ? s.mkt : ensureMarket(structuredClone(s));

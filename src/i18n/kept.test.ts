@@ -5,7 +5,8 @@ import { BIG_CLIENTS, CLIENTS, GIG_KINDS, PROJECT_KINDS, gigTitles } from "../en
 import { WORLD } from "../engine/data/world";
 import { en, setLang, tr, tx } from "./index";
 import { KEPT } from "./kept";
-import { phraseIn } from "./core";
+import { figures, phraseIn } from "./core";
+import { fmtRev } from "../engine/ranking";
 import { feedMsg, renderMessage } from "./messages";
 
 describe("kept English sentences in Spanish", () => {
@@ -43,6 +44,33 @@ describe("kept English sentences in Spanish", () => {
       while (--i) expect(out, v).toContain(`Zq${i}`);
     }
   });
+  it("[#387] writes Spanish amounts in text and message templates", () => {
+    const flat = (x: string) => x.replaceAll("\u00a0", " ");
+    expect(flat(tr("{{seats}} seats at a 20% volume discount: +€{{v1}}/month.", { seats: 3, v1: 585 }))).toBe(
+      "3 licencias con un 20% de descuento por volumen: +585 €/mes.",
+    );
+    expect(flat(tr("Lower {{v0}}'s ad rate to €{{v1}}", { v0: "App", v1: 3.5 }))).toBe("Bajar la tarifa publicitaria de App a 3,5 €");
+    expect(flat(tr("Set {{name}} ad rate to €{{price}}", { name: "App", price: "3.50" }))).toBe(
+      "Fija la tarifa de anuncios de App en 3,50 €",
+    );
+    expect(tr("Interview · €50")).toBe("Entrevista · 50 €");
+    expect(tr("Formal demand with proof of delivery (€25). Works far better than a reminder; costs goodwill.")).toContain("(25 €)");
+    expect(tr("no fees below €2,000")).toBe("sin tasas por debajo de 2.000 €");
+    expect(tx("1,000 staff or €500M revenue")).toBe("1.000 empleados o 500 M€ de ingresos");
+    expect(tx("€10B revenue or 10,000 staff")).toBe("10.000 M€ de ingresos o 10.000 empleados");
+    expect(flat(figures("€1.7B"))).toBe("1,7 B€");
+    const giant = renderMessage(
+      feedMsg("{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.", {
+        name: "Acme",
+        v1: "Mega",
+        v2: fmtRev(1.7e9),
+      }),
+    );
+    expect(flat(giant)).toContain("(1,7 B€ al año)");
+  });
+  it("[#387] keeps English messages in English while Spanish is selected", () => {
+    expect(renderMessage(feedMsg("Interview · €50"), true)).toBe("Interview · €50");
+  });
   it("names every country with the browser's own names", () => {
     expect(tx("Germany")).toBe("Alemania");
     expect(WORLD.length).toBeGreaterThan(100);
@@ -61,7 +89,7 @@ describe("in English nothing changes", () => {
     expect(phraseIn("12,000")).toBe("12.000");
     expect(phraseIn("Jan 05, 1996")).toBe("05 ene 1996");
     expect(phraseIn("Jan 05")).toBe("05 ene");
-    for (const x of ["1650\u00a0€", "1,2\u00a0M€", "0.75", "Room 12", "v1.250"]) expect(phraseIn(x)).toBe(x);
+    for (const x of ["1650\u00a0€", "1,2\u00a0M€", "0.75", "Room 12", "v1.250", "Sep 31, 1996"]) expect(phraseIn(x)).toBe(x);
     setLang("en");
     expect(phraseIn("€1,650")).toBe("€1,650");
   });

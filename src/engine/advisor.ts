@@ -4,7 +4,7 @@
 import { goalSolves } from "./planning";
 import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
-import { dateOf, fmt$ } from "./core";
+import { dateOf, fmt$, fmtMoney } from "./core";
 import { tr } from "../i18n/core";
 import { type FeedText, feedMsg, say } from "../i18n/messages";
 import { CATS } from "./data/categories";
@@ -731,7 +731,7 @@ export function advisorReport(s: GameState): AdvisorReport {
           q.price > best
             ? tr("Too many ads: people leave sooner than the extra ads pay.")
             : tr("You could show more ads before people start to leave over them."),
-        evidence: [{ label: tr("Ad rate per user"), value: `€${q.price.toFixed(2)} → €${best.toFixed(2)}` }],
+        evidence: [{ label: tr("Ad rate per user"), value: `${fmtMoney(q.price, 2)} → ${fmtMoney(best, 2)}` }],
         go: "products",
       },
       {

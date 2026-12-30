@@ -46,8 +46,8 @@ export function GestorPicker({ s }: { s: GameState }) {
                   {tr("Free, but each return takes your working days: you can't build or do client work on them. Mistakes are likelier.")}
                 </span>
               </td>
-              <td className="r num">€0</td>
-              <td className="r num">€0</td>
+              <td className="r num">{fmt$(0)}</td>
+              <td className="r num">{fmt$(0)}</td>
               <td className="r num">
                 {Math.round(diyErr(s) * 100)}%<br />
                 <span className="tiny mute">{tr("your finance skill")}</span>
