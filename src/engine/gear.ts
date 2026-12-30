@@ -32,7 +32,8 @@ export const pcSpeed = (s: GameState, id: string) => {
   return (computeIndex(g.from) * (g.cls ?? 1)) / computeIndex(yf(s));
 };
 /** [M44] Response time and output (Doherty & Thadani 1982): output × (1 + 0.06·log₂ speed), 0.82–1.08. */
-export const pcMult = (s: GameState, p: Person) => clamp(1 + 0.06 * Math.log2(pcSpeed(s, p.gear.pc)), 0.82, 1.08);
+export const pcMultSpeed = (v: number) => clamp(1 + 0.06 * Math.log2(v), 0.82, 1.08);
+export const pcMult = (s: GameState, p: Person) => pcMultSpeed(pcSpeed(s, p.gear.pc));
 /** Typical screen of the era, in inches. */
 const eraInch = (y: number) => (y < 2003 ? 15 : y < 2006 ? 17 : y < 2009 ? 19 : y < 2013 ? 22 : y < 2018 ? 24 : 27);
 /** [M45] Screen area and output (Czerwinski et al. 2003): × (1 + 0.04·log₂(area ÷ typical area)), 0.94–1.10. */

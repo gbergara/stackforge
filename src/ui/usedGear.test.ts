@@ -24,6 +24,6 @@ describe("second-hand computers", () => {
     const part = html.slice(html.indexOf("Second-hand"));
     expect(part).toContain("Output");
     expect(part.match(/vs now|same as now/g)?.length ?? 0).toBeGreaterThanOrEqual(used.length);
-    expect(part).toContain("against the machine you use now");
+    expect(part).toContain("compared with the machine you use now, computer alone");
   });
 });

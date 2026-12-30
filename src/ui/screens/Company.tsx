@@ -36,6 +36,7 @@ import {
   kitFor,
   monMult,
   pcMult,
+  pcMultSpeed,
   pcSpeed,
   ergo,
   perkMorale,
@@ -60,12 +61,10 @@ const CATS: [GearCat, string][] = perLang(() => [
   ["per", tr("Peripherals")],
 ]);
 /** [M130] Bars for a piece of gear: price within what's on sale, what it does, and the change against what the people picked use now. */
-function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat, pLo: number, pHi: number): Stat[] {
+export function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat, pLo: number, pHi: number): Stat[] {
   const avg = (f: (p: Person) => number) => (ppl.length ? ppl.reduce((t, p) => t + f(p), 0) / ppl.length : 0);
   const vs = (d: number, unit = "%") =>
-    Math.round(d) === 0
-      ? tr("same as now")
-      : tr("{{v0}}{{v1}}{{unit}} vs now", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit });
+    Math.round(d) === 0 ? tr("same as now") : tr("{{v0}}{{v1}}{{unit}}", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit });
   const price: Stat = {
     l: tr("Price"),
     v: scale(g.price * (cat === "mon" ? n : 1), pLo * 0.8, pHi * (cat === "mon" ? n : 1)),
@@ -75,7 +74,7 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
   };
   if (cat === "pc") {
     const v = pcSpeed(s, g.id),
-      d = (pcM(v) - avg((p) => pcM(pcSpeed(s, p.gear.pc)))) * 100;
+      d = (pcMultSpeed(v) - avg((p) => pcMult(s, p))) * 100;
     return [
       price,
       {
@@ -84,15 +83,17 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
         txt: `${Math.round(v * 100)}%`,
         good: true,
         tip: tr(
-          "100% = a standard new machine bought this year. High-end models start above 100%; every machine drops by about half every 1.6–2 years.",
+          "Speed against this year's standard new machine (100%). It falls as years pass; 50% is half as fast. Formula: output ×(1 + 0.06·log₂ speed), clamped 0.82–1.08 (Doherty & Thadani 1982).",
         ),
       },
       {
-        l: tr("Output"),
+        l: tr("Output vs now"),
         v: scale(d, -12, 12),
         txt: vs(d),
         good: true,
-        tip: tr("Work the people you picked would get done, against the machines they use now"),
+        tip: tr(
+          "Work per day compared with the computers the selected people use now, computer alone (not screen or heat): ×(1 + 0.06·log₂ speed), clamped 0.82–1.08.",
+        ),
       },
       {
         l: tr("Portable"),
@@ -115,13 +116,21 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
         tip: tr("Screen space; CRTs show a little less than their size"),
       },
       {
-        l: tr("Output"),
+        l: tr("Output factor"),
         v: scale(avg(m), 0.94, 1.1),
         txt: `×${avg(m).toFixed(2)}`,
         good: true,
-        tip: tr("More screen space, less window juggling (Czerwinski et al. 2003)"),
+        tip: tr(
+          "Absolute screen factor on work per day against the era's typical screen: ×(1 + 0.04·log₂(area ÷ typical area)), clamped 0.94–1.10 (Czerwinski et al. 2003). Not a change against the screens you use now.",
+        ),
       },
-      { l: tr("Vs now"), v: scale(d, -8, 8), txt: vs(d), good: true },
+      {
+        l: tr("Output vs now"),
+        v: scale(d, -8, 8),
+        txt: vs(d),
+        good: true,
+        tip: tr("Work per day compared with the screens the selected people use now, not the absolute factor on the row above."),
+      },
     ];
   }
   const e = g.ergo ?? 0,
@@ -134,16 +143,27 @@ function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: GearCat
       v: e / 3,
       txt: `${e}/3`,
       good: true,
-      tip: tr("Each point slows fatigue by 3% and cuts sick days (Amick et al. 2003)"),
+      tip: tr(
+        "Ergonomics points from chair, desk and peripherals (max 8). Each point slows fatigue build-up by 3% and lowers sick-day odds by 8% (Amick et al. 2003).",
+      ),
     },
     {
       l: tr("Less fatigue"),
       v: fat / 12,
-      txt: fat ? `−${fat}%` : "none",
+      txt: fat ? `−${fat}%` : tr("none"),
       good: true,
-      tip: g.stand ? tr("Sit/stand desks take another 3% off (Pronk et al. 2012)") : tr("How much slower tiredness builds up"),
+      tip: g.stand
+        ? tr("Slows fatigue build-up by 3% per ergonomics point, plus 3% for standing (Pronk et al. 2012).")
+        : tr("Slows fatigue build-up by 3% per ergonomics point."),
     },
-    { l: tr("Vs now"), v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true },
+    {
+      l: tr("Sick days"),
+      v: e / 3,
+      txt: e ? `−${e * 8}%` : tr("none"),
+      good: true,
+      tip: tr("Lowers sick-day odds by 8% per ergonomics point (Amick et al. 2003)."),
+    },
+    { l: tr("Ergonomics vs now"), v: scale(e - now, -3, 3), txt: vs(e - now, " pts"), good: true },
   ];
 }
 function SpareRow({ s, g, count }: { s: GameState; g: Gear; count: number }) {
@@ -203,8 +223,13 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                   <th>{tr("Person")}</th>
                   <th>{tr("Computer")}</th>
                   <th>{tr("Screen")}</th>
-                  <th>{tr("Desk · chair")}</th>
-                  <th className="r">{tr("Gear effect")}</th>
+                  <th>{tr("Desk · chair · peripherals")}</th>
+                  <th
+                    className="r"
+                    title={tr("Gear effect is the output factor: computer × screen × heat. Desk, chair and peripherals are not included.")}
+                  >
+                    {tr("Gear effect")}
+                  </th>
                   <th>{tr("Shop")}</th>
                 </tr>
               </thead>
@@ -222,10 +247,15 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       </td>
                       <td className="small">
                         {c.brand} {tx(c.name)}
-                        <div className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}>
-                          {tr("speed {{v0}}% of a new machine · {{v1}} output", {
+                        <div
+                          className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}
+                          title={tr(
+                            "Speed is against this year's standard new machine. The output factor includes the computer only, before screen and heat.",
+                          )}
+                        >
+                          {tr("Speed {{v0}}% of this year's standard · output ×{{v1}}", {
                             v0: Math.round(pcSpeed(s, p.gear.pc) * 100),
-                            v1: pcOut(pcSpeed(s, p.gear.pc)),
+                            v1: pcMultSpeed(pcSpeed(s, p.gear.pc)).toFixed(2),
                           })}
                         </div>
                       </td>
@@ -235,13 +265,23 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       </td>
                       <td className="small">
                         {tx(gearById(p.gear.desk).name)} · {tx(gearById(p.gear.chair).name)} · {tx(gearById(p.gear.per).name)}
-                        <div className="dim tiny">{tr("ergonomics {{v0}}/8", { v0: ergo(p) })}</div>
+                        <div
+                          className="dim tiny"
+                          title={tr(
+                            "Desk, chair and peripherals add ergonomics. They slow fatigue by 3% per point, cut sick-day odds by 8% per point and add morale; they do not change the output factor.",
+                          )}
+                        >
+                          {tr("ergonomics {{v0}}/8", { v0: ergo(p) })}
+                        </div>
                       </td>
                       <td
                         data-sort={gearOutput(s, p)}
                         className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}
+                        title={tr(
+                          "Output factor = computer × screen × heat. Desk, chair and peripherals are not included: they affect fatigue, sick days and morale.",
+                        )}
                       >
-                        {tr("{{v0}}{{v1}}% output", { v0: gearOutput(s, p) >= 1 ? "+" : "", v1: Math.round((gearOutput(s, p) - 1) * 100) })}
+                        {tr("×{{v0}}", { v0: gearOutput(s, p).toFixed(2) })}
                       </td>
                       <td>
                         <button
@@ -357,7 +397,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                     const v = pcSpeed(s, g.id),
                       tgt = who === "all" ? s.people.find((p) => p.founder)! : s.people.find((p) => p.id === who)!,
                       // the same Output as a new machine's card, for the one person it's for
-                      d = (pcM(v) - pcM(pcSpeed(s, tgt.gear.pc))) * 100;
+                      d = (pcMultSpeed(v) - pcMultSpeed(pcSpeed(s, tgt.gear.pc))) * 100;
                     return (
                       <div key={g.id} className="gitem" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <GearPic g={g} size={64} />
@@ -378,19 +418,21 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                               v: Math.min(1, v),
                               txt: `${Math.round(v * 100)}%`,
                               good: true,
-                              tip: tr("Against a standard new machine this year"),
+                              tip: tr("Speed against this year's standard new machine (100%)."),
                             },
                             {
-                              l: tr("Output"),
+                              l: tr("Output vs now"),
                               v: scale(d, -12, 12),
                               txt:
                                 Math.round(d) === 0
                                   ? tr("same as now")
-                                  : tr("{{v0}}{{v1}}{{unit}} vs now", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit: "%" }),
+                                  : tr("{{v0}}{{v1}}{{unit}}", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit: "%" }),
                               good: true,
                               tip: tgt.founder
-                                ? tr("Work you would get done, against the machine you use now")
-                                : tr("Work {{name}} would get done, against the machine they use now", { name: tgt.name.split(" ")[0] }),
+                                ? tr("Work per day compared with the machine you use now, computer alone.")
+                                : tr("Work per day compared with the machine {{name}} uses now, computer alone.", {
+                                    name: tgt.name.split(" ")[0],
+                                  }),
                             },
                             {
                               l: tr("Age"),
@@ -425,20 +467,28 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
               </p>
             )}
             <p className="mute small">
-              {tr("{{v0}} Your machine: ×{{v1}}.", {
-                v0:
-                  cat === "pc"
-                    ? tr(
-                        "Speed is measured against a standard new machine bought this year (100%), so every computer slowly drops: in the early 2000s by half every 1.6 years. Each halving of speed costs about 6% of a person's output (waiting on builds, tools and the network), down to −18% at most. Work output compares a machine with what the people you picked use now. Gear effect, in the table, adds up computer, screen, desk and chair.",
-                      )
-                    : cat === "mon"
-                      ? tr("More screen space means less window juggling: up to +10% output. You're at ×{{v0}}.", {
-                          v0: monMult(s, s.people[0]).toFixed(2),
-                        })
-                      : tr("Better chairs and desks slow the build-up of fatigue and cut sick days."),
-                v1: pcMult(s, s.people[0]).toFixed(2),
-              })}
+              {cat === "pc"
+                ? tr(
+                    "Speed is 100% for a standard new machine bought this year and drops as years pass. Output vs now is work per day against the computers the selected people use now: ×(1 + 0.06·log₂ speed), clamped 0.82–1.08 (Doherty & Thadani 1982).",
+                  )
+                : cat === "mon"
+                  ? tr(
+                      "Output factor is an absolute screen multiplier against the era's typical screen: ×(1 + 0.04·log₂(area ÷ typical area)), clamped 0.94–1.10 (Czerwinski et al. 2003). Output vs now compares it with the screens the selected people use now.",
+                    )
+                  : tr(
+                      "Ergonomics points come from chair, desk and peripherals (max 8). Each point slows fatigue build-up by 3% and cuts sick-day odds by 8%; standing desks add another 3% fatigue relief. They add 0.5 morale per point.",
+                    )}
             </p>
+            <p className="mute small">
+              {tr("Gear effect in the table is the output factor: computer × screen × heat. Desk, chair and peripherals are not included.")}
+            </p>
+            <span className="mute small">
+              {cat === "pc"
+                ? tr("Your computer output factor: ×{{v0}}.", { v0: pcMult(s, s.people[0]).toFixed(2) })
+                : cat === "mon"
+                  ? tr("Your screen output factor: ×{{v0}}.", { v0: monMult(s, s.people[0]).toFixed(2) })
+                  : tr("Your ergonomics: {{v0}}/8.", { v0: ergo(s.people[0]) })}
+            </span>
           </div>
         </>
       )}
@@ -576,13 +626,6 @@ function TaxBox({ s }: { s: GameState }) {
   );
 }
 
-/** [M44] effect of PC speed on output, as a signed % */
-/** [M44] output multiplier of a machine at relative speed v (Doherty & Thadani 1982). */
-const pcM = (v: number) => Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v)));
-const pcOut = (v: number) => {
-  const m = Math.round((Math.min(1.08, Math.max(0.82, 1 + 0.06 * Math.log2(v))) - 1) * 100);
-  return m === 0 ? "±0%" : `${m > 0 ? "+" : "−"}${Math.abs(m)}%`;
-};
 /** [M148] Estonia's e-Residency: what it's for, applying, the card */
 export function EresBox({ s }: { s: GameState }) {
   if (hqCountry(s) === "EE") return null;
