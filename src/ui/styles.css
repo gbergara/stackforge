@@ -2993,6 +2993,33 @@ select.selsm {
   text-transform: uppercase;
   color: var(--ink2);
 }
+/* [#166] your job as a paper employment contract, beside its pay, leave and career actions */
+.jobcontract {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.deedtitle .deedlaw {
+  margin-top: 4px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.deedsigs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+}
+.deedsigs .deedsign {
+  min-width: 170px;
+}
+@media (max-width: 900px) {
+  .jobcontract {
+    grid-template-columns: 1fr;
+  }
+}
 .deedname {
   text-align: center;
   font-size: 34px;

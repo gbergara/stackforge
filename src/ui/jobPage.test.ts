@@ -1,10 +1,12 @@
 // [#95] [#390] Career → My job: your job read as a contract, and resigning with the country's notice.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, newGame, type FeedItem } from "../engine/index";
 import { tick } from "../engine/tick";
 import { jobContract } from "../engine/jobContract";
+import { contractType } from "../engine/data/contractLaw";
+import { setLang } from "../i18n/core";
 import { Career } from "./screens/Career";
 import { Life } from "./screens/Life";
 import { careerTabOf } from "./careerTabs";
@@ -79,6 +81,66 @@ describe("[#95] the job contract", () => {
     for (let i = 0; i < 200; i++) tick(s);
     expect(jobContract(s)!.notice.days).toBe(28);
     expect(jobContract(s)!.pays).toBe(12);
+  });
+});
+
+describe("[#166] the job contract as a paper document", () => {
+  afterEach(() => setLang("en"));
+  it("draws the contract with its country's own type, law, terms and both signatures", () => {
+    const s = employed();
+    const me = s.people.find((p) => p.founder)!;
+    const html = renderToStaticMarkup(createElement(JobPage, { s }));
+    const paper = html.match(/<article class="deed"[\s\S]*?<\/article>/)![0];
+    for (const t of [
+      "Contrato indefinido",
+      "Estatuto de los Trabajadores",
+      "Madrid, Spain",
+      "Employer",
+      "Acme",
+      "Start date",
+      "Place of work",
+      "Gross a year",
+      "Hours",
+      "Probation",
+      "Paid holidays",
+      "Your notice to resign",
+      "On probation",
+      me.name,
+    ])
+      expect(paper, t).toContain(t);
+    // actions live beside the paper, never inside it
+    expect(paper).not.toContain("<button");
+    expect(html).toContain("Payslip");
+    expect(html).toContain("Ask for a promotion");
+  });
+  it("shows the contract in Spanish with translated labels and local legal terms", () => {
+    setLang("es");
+    const html = renderToStaticMarkup(createElement(JobPage, { s: employed() }));
+    for (const t of [
+      "Contrato de trabajo",
+      "Contrato indefinido",
+      "Estatuto de los Trabajadores",
+      "Fecha de inicio",
+      "Empresa: Acme",
+      "Empleado",
+      "Vacaciones pagadas",
+      "Nómina",
+    ])
+      expect(html, t).toContain(t);
+    expect(html).not.toContain("Employment contract");
+  });
+  it("names the contract type and its law by country and year", () => {
+    expect(contractType("ES", 2010, false)).toEqual({
+      name: "Contrato indefinido",
+      law: "Estatuto de los Trabajadores",
+      lang: "es",
+    });
+    expect(contractType("ES", 2010, true).name).toBe("Contrato de prácticas");
+    expect(contractType("DE", 1999, false).law).toBe("BGB");
+    expect(contractType("DE", 2001, false).law).toBe("BGB · TzBfG");
+    expect(contractType("ZZ", 2010, false).name).toBe("Open-ended contract");
+    setLang("es");
+    expect(contractType("ZZ", 2010, true)).toEqual({ name: "Contrato de prácticas", law: "Ley laboral local" });
   });
 });
 
