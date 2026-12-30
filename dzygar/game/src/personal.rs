@@ -370,7 +370,7 @@ fn seize(s: &mut GameState) {
     }
 }
 /// Selling a home you let: the tax on the gain, and what's left after fees and the mortgage.
-fn net_sale(p: &Property) -> (f64, f64) {
+pub fn net_sale(p: &Property) -> (f64, f64) {
     let gross = round(*p.value * 0.97);
     let gain = (gross - *p.paid * (1.0 + BUYING)).max(0.0);
     let tax = round(gain * GAINS);

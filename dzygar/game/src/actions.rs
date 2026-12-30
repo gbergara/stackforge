@@ -19,9 +19,11 @@ use crate::money::{earn, reputation, spend};
 use crate::needs::team_for;
 use crate::orgs;
 use crate::outsourcing::{is_outsourcing, monthly_cost};
+use crate::own_life::{self, BuyToLet, Move};
 use crate::payreview::{self, raise};
 use crate::personnel;
 use crate::posting::{Post, post_job, replaced};
+use crate::premises::{self, Search, Tenancy};
 use crate::products::{compliance, press_review, start_feature};
 use crate::research;
 use crate::settings;
@@ -468,6 +470,110 @@ pub enum Action {
         #[serde(flatten)]
         terms: Terms,
     },
+    LeaseOffice {
+        id: String,
+        desks: Option<f64>,
+    },
+    BuyOffice {
+        id: String,
+        down: Option<f64>,
+        years: Option<f64>,
+    },
+    SetDesks {
+        id: String,
+        n: f64,
+    },
+    AskExtension {
+        id: String,
+        days: f64,
+    },
+    Renovate {
+        id: String,
+        k: String,
+    },
+    Sublet {
+        #[serde(flatten)]
+        deal: Tenancy,
+    },
+    EndSublet {
+        id: String,
+    },
+    LetOffice {
+        id: String,
+        who: String,
+        rent: f64,
+        years: f64,
+        kind: Option<String>,
+    },
+    PayOfficeLoan {
+        office: String,
+        amt: Option<f64>,
+        mode: Option<String>,
+    },
+    Cowork,
+    Office,
+    HomeBrief {
+        #[serde(flatten)]
+        b: Search,
+    },
+    OfficeBrief {
+        #[serde(flatten)]
+        b: Search,
+    },
+    CancelBrief {
+        id: String,
+    },
+    LookHomes {
+        city: String,
+    },
+    BrowseListings {
+        cc: String,
+        city: Option<String>,
+        kind: Option<String>,
+    },
+    MoveHome {
+        #[serde(flatten)]
+        m: Move,
+    },
+    BuyToLet {
+        #[serde(flatten)]
+        b: BuyToLet,
+    },
+    MoveIntoProp {
+        id: String,
+    },
+    SellLet {
+        id: String,
+    },
+    LetProp {
+        id: String,
+    },
+    StopLetting {
+        id: String,
+    },
+    EndLeaseEarly {
+        id: String,
+    },
+    PayPropLoan {
+        id: String,
+        amt: Option<f64>,
+        mode: Option<String>,
+    },
+    PayMortgage {
+        amt: Option<f64>,
+        mode: Option<String>,
+    },
+    BuyCar {
+        id: String,
+    },
+    SellCar,
+    ApplyResidence {
+        cc: String,
+        route: String,
+    },
+    ApplyBuyPermit {
+        cc: String,
+    },
 }
 pub type Reply = Option<FeedMessage>;
 
@@ -504,17 +610,44 @@ fn kept_apart(s: &GameState) -> f64 {
 /// What an action's movement is called on your statement, when it writes no line of its own.
 fn label(a: &Action) -> &'static str {
     match a {
-        Action::Invest { .. } => "Transfer to your company",
         Action::Train { .. } => "Training",
+        Action::MoveHome { .. } | Action::MoveIntoProp { .. } => "Moving home",
+        Action::BuyCar { .. } => "Car purchase",
+        Action::SellCar => "Car sale",
+        Action::PayMortgage { .. } => "Mortgage payment",
+        Action::BuyToLet { .. } => "Property purchase",
+        Action::SellLet { .. } => "Property sale",
+        Action::PayPropLoan { .. } => "Property loan payment",
+        Action::EndLeaseEarly { .. } => "Paid a tenant to leave",
+        Action::Invest { .. } => "Transfer to your company",
         Action::Withdraw => "Transfer from your company",
         _ => "Other movements",
     }
 }
-/// Actions that already work on your personal account.
+/// What touches your own money, not the company's.
 fn is_personal(a: &Action) -> bool {
     matches!(
         a,
-        Action::Guide { .. } | Action::Invest { .. } | Action::Withdraw | Action::MySalary { .. }
+        Action::Guide { .. }
+            | Action::HomeBrief { .. }
+            | Action::CancelBrief { .. }
+            | Action::LookHomes { .. }
+            | Action::BuyToLet { .. }
+            | Action::SellLet { .. }
+            | Action::LetProp { .. }
+            | Action::StopLetting { .. }
+            | Action::PayPropLoan { .. }
+            | Action::EndLeaseEarly { .. }
+            | Action::MoveIntoProp { .. }
+            | Action::MoveHome { .. }
+            | Action::ApplyResidence { .. }
+            | Action::ApplyBuyPermit { .. }
+            | Action::PayMortgage { .. }
+            | Action::BuyCar { .. }
+            | Action::SellCar
+            | Action::Invest { .. }
+            | Action::Withdraw
+            | Action::MySalary { .. }
     )
 }
 fn lend(s: &mut GameState, a: Action, last: Option<(Num, Num)>) -> Reply {
@@ -646,6 +779,49 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::ListForRent { id, ask, .. } => leases::list(s, &id, ask),
         Action::DueDiligence { id } => due_diligence(s, &id),
         Action::SellSub { id } => sell_sub(s, &id),
+        Action::LeaseOffice { id, desks } => premises::close_deal(s, &id, false, desks, None, None),
+        Action::BuyOffice { id, down, years } => {
+            premises::close_deal(s, &id, true, None, down, years)
+        }
+        Action::SetDesks { id, n } => premises::set_desks(s, &id, n),
+        Action::AskExtension { id, days } => premises::more_time(s, &id, days),
+        Action::Renovate { id, k } => premises::renovate(s, &id, &k),
+        Action::Sublet { deal } => premises::sublet(s, deal),
+        Action::EndSublet { id } => premises::end_sublet(s, &id),
+        Action::LetOffice {
+            id,
+            who,
+            rent,
+            years,
+            kind,
+        } => premises::let_whole(s, &id, who, rent, years, kind),
+        Action::PayOfficeLoan { office, amt, mode } => {
+            premises::pay_loan(s, &office, amt, mode.as_deref())
+        }
+        Action::Cowork => premises::cowork(s),
+        Action::Office => premises::own_office(s),
+        Action::HomeBrief { b } => premises::search(s, true, b),
+        Action::OfficeBrief { b } => premises::search(s, false, b),
+        Action::CancelBrief { id } => premises::cancel_search(s, &id),
+        Action::LookHomes { city } => premises::look_homes(s, &city),
+        Action::BrowseListings { cc, city, kind } => {
+            premises::browse(s, &cc, city.as_deref(), kind.as_deref())
+        }
+        Action::MoveHome { m } => own_life::move_home(s, m),
+        Action::BuyToLet { b } => own_life::buy_to_let(s, b),
+        Action::MoveIntoProp { id } => own_life::move_into(s, &id),
+        Action::SellLet { id } => own_life::sell_let(s, &id),
+        Action::LetProp { id } => own_life::let_out(s, &id),
+        Action::StopLetting { id } => own_life::stop_letting(s, &id),
+        Action::EndLeaseEarly { id } => own_life::end_lease(s, &id),
+        Action::PayPropLoan { id, amt, mode } => {
+            own_life::pay_let_loan(s, &id, amt, mode.as_deref())
+        }
+        Action::PayMortgage { amt, mode } => own_life::pay_mortgage(s, amt, mode.as_deref()),
+        Action::BuyCar { id } => own_life::buy_car(s, &id),
+        Action::SellCar => own_life::sell_car(s),
+        Action::ApplyResidence { cc, route } => own_life::apply_residence(s, &cc, &route),
+        Action::ApplyBuyPermit { cc } => own_life::apply_to_buy(s, &cc),
         Action::Train { id, kind, sk, tech } => personnel::train(s, &id, &kind, sk, tech),
         Action::Mentor { id, mentor } => personnel::mentor(s, &id, &mentor),
         Action::KeepIntern { id, salary } => personnel::keep_intern(s, &id, salary),

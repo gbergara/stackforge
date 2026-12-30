@@ -37,7 +37,7 @@ pub fn train(s: &mut GameState, id: &str, kind: &str, sk: f64, tech: Option<Stri
     let p = &s.people[i];
     let tool = tech.as_deref().filter(|t| !t.is_empty());
     let known = |t: &str| {
-        let from = tables().tool_years.get(t);
+        let from = tables().tech_years.get(t);
         from.is_some_and(|y| *y <= s.year())
     };
     if tool.is_some_and(|t| !known(t)) {
@@ -481,7 +481,7 @@ pub fn replace(s: &mut GameState, id: &str, team: Option<&str>) -> Reply {
     };
     let year = s.year();
     let known = |t: &&String| {
-        let from = tables().tool_years.get(*t);
+        let from = tables().tech_years.get(*t);
         from.is_some_and(|y| *y <= year)
     };
     let seat = p

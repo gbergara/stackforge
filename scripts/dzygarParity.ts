@@ -406,6 +406,8 @@ for (const make of games) {
       if (diff) {
         bad++;
         if (bad <= 5) console.log(`${people} people, day ${s.day}, ${name}: ${diff}`);
+        // --show: what was asked and answered
+        if (bad <= 5 && process.argv.includes("--show")) console.log(new TextDecoder().decode(what.subarray(1)).slice(0, 300), step.reply?.());
       } else t.same++;
     }
   }

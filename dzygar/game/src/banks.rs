@@ -75,6 +75,21 @@ fn choice(cc: &str, y: f64) -> Vec<Bank> {
     out.extend(rest.map(|b| local(b, cc)));
     out
 }
+/// The bank a new mortgage comes from: yours at home, the country's main one abroad.
+pub fn new_lender(s: &GameState, cc: &str) -> String {
+    if cc == s.home_country() {
+        yours(s).id
+    } else {
+        usual(cc, s.year()).into()
+    }
+}
+/// The country whose law a mortgage follows: its bank's.
+pub fn lender_country(s: &GameState, id: Option<&str>, cc: &str) -> String {
+    match id.filter(|x| !x.is_empty()) {
+        Some(id) => named(id, s.year(), cc).cc,
+        None => yours(s).cc,
+    }
+}
 pub fn yours(s: &GameState) -> Bank {
     let (cc, y) = (s.home_country(), s.year());
     named(s.pbank.as_deref().unwrap_or_else(|| usual(cc, y)), y, cc)

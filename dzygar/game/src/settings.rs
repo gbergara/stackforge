@@ -473,7 +473,7 @@ pub fn decline_job(s: &mut GameState) -> Reply {
     None
 }
 
-fn office_name(o: &Office) -> &str {
+pub fn office_name(o: &Office) -> &str {
     let label = o.label.as_deref().filter(|l| !l.is_empty());
     label.unwrap_or(&o.name)
 }

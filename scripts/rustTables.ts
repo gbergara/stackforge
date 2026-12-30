@@ -1,5 +1,7 @@
 // [#321] Writes dzygar/game/src/tables.json: the engine's plain lists (cities, equipment, holidays…) for the rules on
 // Dzygar, so both engines read the same data. Usage: npx vite-node scripts/rustTables.ts
+import { BUY_RULES } from "../src/engine/data/propertyRules";
+import { GENERIC_SELF, RES_ROUTES } from "../src/engine/data/residence";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { COUNTRIES } from "../src/engine/data/countries";
@@ -157,7 +159,26 @@ const tables = {
     ]),
   ),
   houseAreas: HOUSE_AREAS,
-  agencies: AGENCIES.map((a) => ({ id: a.id, name: a.name, pool: a.pool, skill: a.skill, neg: a.neg, off: a.offMkt })),
+  agencies: AGENCIES.map((a) => ({
+    id: a.id,
+    name: a.name,
+    pool: a.pool,
+    skill: a.skill,
+    neg: a.neg,
+    off: a.offMkt,
+    from: a.from,
+    kinds: a.kinds,
+    reach: a.reach,
+    buyFee: a.buyFee,
+    rentFee: a.rentFee,
+    flat: a.flat ?? 0,
+    retainer: a.retainer,
+    days: a.days,
+    excl: a.excl,
+  })),
+  buyRules: BUY_RULES,
+  residence: RES_ROUTES,
+  ownResidence: GENERIC_SELF(0),
   agencyNames: Object.fromEntries(
     codes.map((cc) => [
       cc,
@@ -182,14 +203,13 @@ const tables = {
     to: g.to,
   })),
   homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor, buy: h.buy })),
-  cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
+  cars: CARS.map((c) => ({ id: c.id, brand: c.brand, name: c.name, from: c.from, to: c.to, price: c.price, ev: !!c.ev, mor: c.mor })),
   perks: PERKS.map((p) => ({ id: p.id, name: p.name, group: p.group, morale: p.morale, monthly: p.monthly })),
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
   bigTypes: [...BIG_TYPES],
   gigs: { gig: GIG_KINDS.map(gig), project: PROJECT_KINDS.map(gig) },
-  toolYears: Object.fromEntries(Object.entries(TECH).map(([k, x]) => [k, x.y])),
   languages: ["PHP", "Perl", "Python", "JavaScript", "Java"].map((l) => [l, TECH[l].y]),
   firms: {
     small: CLIENTS,

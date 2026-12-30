@@ -90,6 +90,23 @@ fn rent_tax(cc: &str, gross: f64, net: f64, y: f64, equity: f64) -> f64 {
     }
 }
 
+/// The fee for repaying a mortgage early, as a share of what's repaid.
+pub fn early_rate(cc: &str, y: f64, months: f64, rate: f64) -> f64 {
+    let from = |year: f64, now: f64, before: f64| if y >= year { now } else { before };
+    match cc {
+        "ES" => 0.0025,
+        "PL" if months < 36.0 => 0.03,
+        "FR" => (rate / 2.0).min(0.03),
+        "DE" if months < 120.0 => 0.02,
+        "GB" if months < 60.0 => 0.02,
+        "PL" | "DE" | "GB" | "IE" | "US" => 0.0,
+        "IT" => from(2_007.0, 0.0, 0.01),
+        "PT" => from(2_007.0, 0.005, 0.01),
+        "NL" => 0.01,
+        "RO" => from(2_010.0, 0.0, 0.01),
+        _ => 0.005,
+    }
+}
 pub fn rooms_of(kind: &str, m2: f64) -> (f64, f64) {
     let size = m2.max(0.0);
     match kind {
@@ -162,7 +179,7 @@ pub fn month(s: &GameState, p: &Property) -> Month {
     }
 }
 
-fn mortgage_rate(s: &GameState) -> f64 {
+pub fn mortgage_rate(s: &GameState) -> f64 {
     let path = [
         (1998.0, 5.5),
         (1999.0, 4.7),

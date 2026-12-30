@@ -1,16 +1,26 @@
 // [#321] One action of each kind for an unusual game, so the comparison of both engines (scripts/dzygarParity.ts) tries
 // everything the player and the leaders can do, valid or not. Makers may prepare the game for it.
+import { AGENCIES } from "../src/engine/agents";
+import { BANKS } from "../src/engine/data/banks";
+import { BUY_RULES } from "../src/engine/data/propertyRules";
+import { RES_ROUTES } from "../src/engine/data/residence";
+import { CARS, HOMES } from "../src/engine/data/life";
+import { makeHomeListing } from "../src/engine/homes";
+import { makeListing } from "../src/engine/offices";
+import { residenceInfo } from "../src/engine/residence";
 import type { Action, GameState } from "../src/engine";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
 import { CHANNELS, ROLES } from "../src/engine/data/people";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
-import { CITIES } from "../src/engine/data/offices";
+import { CITIES, cityById } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { PERKS } from "../src/engine/data/gear";
 import { PROVIDERS } from "../src/engine/employment";
 import type { Rng } from "../src/engine/rng";
-import type { Duty, RoleId } from "../src/engine/types";
+import type { Duty, Office, RoleId } from "../src/engine/types";
+import { feed, year } from "../src/engine/core";
+import { feedMsg } from "../src/i18n/messages";
 
 const DUTIES: Duty[] = ["build", "support", "growth", "ops", "sre", "security", "clients", "product", "finance", "people", "legal"];
 type Make = (s: GameState, r: Rng) => Action;
@@ -33,6 +43,159 @@ function own(s: GameState, r: Rng, a: Action): Action {
   if (r.chance(0.5)) s.savings = r.range(0, 5_000);
   return a;
 }
+const rich = (s: GameState, r: Rng) => {
+  s.cash = r.pick([r.range(0, 5e3), r.range(0, 1e5), 5e6]);
+};
+/** an office listing, maybe from an agency or in another country */
+const listing = (s: GameState, r: Rng) => {
+  const l = makeListing(s, r.chance(0.3) ? r.pick(CITIES).id : undefined, r.chance(0.6) ? "office" : "cowork");
+  if (r.chance(0.5)) l.via = r.pick(AGENCIES).id;
+  s.officeMarket.push(l);
+  if (r.chance(0.3)) signed(s, r, "office", l.city);
+  return r.chance(0.03) ? "gone" : l.id;
+};
+/** an exclusive search in the same country */
+const signed = (s: GameState, r: Rng, kind: "home" | "office", city: string) =>
+  (s.briefs ??= []).push({
+    ...brief(s, r),
+    ag: r.pick(AGENCIES.filter((a) => a.excl)).id,
+    id: "br-y",
+    kind,
+    cc: cityById(city).cc,
+    at: s.day - 3,
+    due: s.day + 9,
+    until: s.day + r.int(-3, 60),
+  });
+const brief = (s: GameState, r: Rng) => {
+  const c = cityById(r.pick([s.home.city ?? "bcn", ...s.offices.map((o) => o.city), r.pick(CITIES).id]));
+  return {
+    ag: r.pick(AGENCIES).id,
+    deal: r.pick(["buy", "rent"] as const),
+    cc: c.cc,
+    ...(r.chance(0.6) ? { city: c.id } : {}),
+    ...(r.chance(0.5) ? { max: r.int(500, 5_000), minSize: r.int(20, 80), minCond: 50 } : {}),
+    w: { price: r.int(0, 5), morale: 2, cond: 1, size: 3 },
+  };
+};
+const premises = (s: GameState, r: Rng) => {
+  while (s.offices.length < 2) s.offices.push({ ...structuredClone(s.offices[0] ?? OFFICE), id: `of-x${s.offices.length}` });
+  return r.pick(s.offices);
+};
+const OFFICE = {
+  id: "",
+  city: "bcn",
+  kind: "office",
+  name: "Harbour Works",
+  m2: 120,
+  desks: 12,
+  cond: 60,
+  own: false,
+  rent: 900,
+  value: 0,
+  deposit: 1_800,
+  since: 0,
+  loan: null,
+} as Office;
+/** other tenants asking about an office */
+const asks = (s: GameState, r: Rng, id: string) => {
+  if (r.chance(0.6))
+    feed(s, "decision", feedMsg("They said no."), feedMsg("They said no."), [
+      { label: feedMsg("Not now"), action: { t: "letOffice", id, who: "Other", rent: 900, years: 2 } },
+      { label: feedMsg("Not now"), action: { t: "sublet", office: id, who: "Other", desks: 2, rent: 90, months: 2 } },
+    ]);
+};
+const debt = (r: Rng) => ({
+  bal: r.int(1, 200_000),
+  rate: 0.045,
+  pay: r.int(1_500, 3_000),
+  left: r.int(100, 200),
+  months: 240,
+  ...(r.chance(0.5) ? { bank: r.pick(BANKS).id } : {}),
+});
+const part = (r: Rng) => ({
+  ...(r.chance(0.7) ? { amt: r.pick([0, 0.4, 900, 5_000, 1e6]) } : {}),
+  ...(r.chance(0.6) ? { mode: r.pick(["pay", "term"] as const) } : {}),
+});
+/** somebody with money, maybe a job, a home of their own, debts or homes to let */
+const homeowner = (s: GameState, r: Rng) => {
+  s.savings = r.pick([r.range(-500, 5e3), r.range(0, 1e5), 3e6]);
+  if (r.chance(0.6))
+    s.home = {
+      id: r.pick(["studio", "flat2", "house", s.home.id]),
+      own: true,
+      value: r.int(40_000, 300_000),
+      since: s.day - 90,
+      loan: r.chance(0.7) ? debt(r) : null,
+      city: r.pick(["bcn", s.home.city ?? "bcn", r.pick(CITIES).id]),
+      area: "Centre",
+      f: 1.1,
+      fr: 0.9,
+    };
+  if (!HOMES.some((h) => h.id === s.home.id)) s.home.id = r.pick(HOMES.filter((h) => h.buy)).id;
+  if (r.chance(0.5)) for (const p of s.people) if (p.founder) p.salary = r.int(0, 40_000);
+  if (r.chance(0.1)) s.pdebt = { since: s.day - 90, step: r.int(0, 2) } as never;
+  if (r.chance(0.1)) s.age0 = 2;
+  if (r.chance(0.3)) s.hometown = r.pick(CITIES).id;
+  if (r.chance(0.3)) for (const p of s.people) if (p.founder) [p.mode, s.meAutoRemote] = ["remote", r.chance(0.6)];
+  abroad(s, r);
+};
+const abroad = (s: GameState, r: Rng) => {
+  if (r.chance(0.4)) for (const p of s.people) if (p.founder) p.cc = r.pick(CITIES).cc;
+  if (r.chance(0.3)) s.savings = 5e5;
+  if (r.chance(0.2))
+    (s.permits ??= []).push({
+      id: "x",
+      kind: r.pick(["stay", "prop"]),
+      name: "You",
+      pid: "me",
+      cc: "ES",
+      dest: r.pick(["US", "PL", "HU"]),
+      route: "self",
+      routeName: "Business person visa",
+      start: s.day,
+      ready: s.day + 50,
+      refuse: 0.1,
+      fee: 5,
+    } as never);
+  if (r.chance(0.2)) (s.residence ??= {})[r.pick(CITIES).cc] = { name: "E-2 treaty investor visa", kind: "invest", since: 1 };
+  if (r.chance(0.3)) s.buyPermits = Object.fromEntries(Object.keys(BUY_RULES).map((cc) => [cc, s.day + r.int(-9, 90)]));
+};
+const home = (s: GameState, r: Rng) => {
+  const l = makeHomeListing(
+    s,
+    r.pick(
+      [s.home.city ?? "bcn", s.home.city ?? "bcn", r.pick(CITIES).id, r.pick(["waw", "bud", "zag", "syd"])].filter((c) =>
+        CITIES.some((x) => x.id === c),
+      ),
+    ),
+  );
+  if (r.chance(0.5)) l.via = r.pick(AGENCIES).id;
+  (s.homeMarket ??= []).push(l);
+  if (r.chance(0.3)) signed(s, r, "home", l.city);
+  return l;
+};
+/** a home you let, or keep empty */
+const letHome = (s: GameState, r: Rng) => {
+  homeowner(s, r);
+  const l = home(s, r);
+  (s.props ??= []).push({
+    id: "pr-x",
+    type: l.type,
+    area: l.area,
+    value: r.int(40_000, 300_000),
+    paid: r.int(40_000, 200_000),
+    since: s.day - 90,
+    loan: r.chance(0.7) ? debt(r) : null,
+    tenant: r.chance(0.5)
+      ? { rent: 700, until: s.day + r.int(10, 900), arrears: 0, since: s.day - 60, ...(r.chance(0.2) ? { out: s.day + 9 } : {}) }
+      : null,
+    vacantSince: s.day,
+    ...(r.chance(0.7) ? { city: l.city, m2: l.m2, f: l.f, fr: l.fr, cond: l.cond } : {}),
+    ...(r.chance(0.6) ? { use: r.pick(["let", "empty"] as const), noRenew: r.chance(0.5) } : {}),
+  });
+  if (r.chance(0.1)) s.movedDay = s.day;
+  return r.chance(0.03) ? "gone" : "pr-x";
+};
 const topic = (r: Rng) => {
   const g = r.pick(Object.keys(STACKS) as StackGroup[]);
   return `${g}:${r.pick(STACKS[g]).v}`;
@@ -610,5 +773,173 @@ export const ACTIONS: Record<string, Make> = {
     ready(s, r);
     const a = s.inbound.length ? r.pick(s.inbound) : null;
     return { t: "hireInbound", id: a?.id ?? "nobody", team: one(r, s.teams), ...terms(r, a?.ask ?? 2_000) };
+  },
+
+  // --- offices, homes, cars and moving abroad
+  leaseOffice: (s, r) => {
+    rich(s, r);
+    if (r.chance(0.2)) s.offices = [];
+    s.bank = r.chance(0.95);
+    const l = listing(s, r);
+    return { t: "leaseOffice", id: l, ...(r.chance(0.5) ? { desks: r.int(0, 20) } : {}) };
+  },
+  buyOffice: (s, r) => {
+    rich(s, r);
+    if (r.chance(0.5)) for (const m of s.monthly) m.rev = r.int(0, 200_000);
+    return { t: "buyOffice", id: listing(s, r), ...(r.chance(0.6) ? { down: r.pick([0.2, 0.5, 1]), years: r.pick([5, 10, 20]) } : {}) };
+  },
+  setDesks: (s, r) => {
+    const o = premises(s, r);
+    if (r.chance(0.8)) o.kind = "cowork";
+    if (r.chance(0.5)) o.maxDesks = r.int(4, 40);
+    return { t: "setDesks", id: o.id, n: r.range(0, 40) };
+  },
+  askExtension: (s, r) => {
+    const k = s.contracts.length ? r.pick(s.contracts) : null;
+    if (k && r.chance(0.3)) k.asks = r.int(0, 3);
+    if (k && r.chance(0.4)) k.dl = r.int(5, 400);
+    return { t: "askExtension", id: k?.id ?? "nothing", days: r.pick([1, 3, 5, 7, 14]) };
+  },
+  renovate: (s, r) => {
+    rich(s, r);
+    const o = premises(s, r);
+    [o.cond, o.desks] = [r.int(20, 99), r.pick([o.desks, 1_000])];
+    if (r.chance(0.7)) o.renoUntil = undefined;
+    if (r.chance(0.3)) o.own = true;
+    return { t: "renovate", id: o.id, k: r.pick(["light", "full"] as const) };
+  },
+  sublet: (s, r) => {
+    const o = premises(s, r);
+    if (r.chance(0.7)) [o.sublet, o.desks, o.kind] = [undefined, 1_000, "office"];
+    asks(s, r, o.id);
+    return {
+      t: "sublet",
+      office: o.id,
+      who: "Harbour Notaries",
+      desks: r.int(0, 8),
+      rent: r.int(100, 9_000),
+      months: r.int(1, 24),
+      ...(r.chance(0.5) ? { kind: "notary" } : {}),
+      ...(r.chance(0.5) ? { flex: r.chance(0.6) } : {}),
+    };
+  },
+  endSublet: (s, r) => {
+    rich(s, r);
+    const o = premises(s, r);
+    if (r.chance(0.8))
+      o.sublet = {
+        who: "Harbour Notaries",
+        desks: 3,
+        rent: r.int(100, 9_000),
+        until: s.day + 90,
+        ...(r.chance(0.6) ? { whole: true } : {}),
+      };
+    return { t: "endSublet", id: o.id };
+  },
+  letOffice: (s, r) => {
+    const o = premises(s, r);
+    if (r.chance(0.7)) {
+      o.kind = "office";
+      o.sublet = r.chance(0.5) ? { who: "Harbour Notaries", desks: 3, rent: 300, until: s.day + 90, flex: true } : undefined;
+      o.renoUntil = undefined;
+      const other = s.offices.find((x) => x !== o);
+      if (other) s.hq = other.id;
+      for (const p of s.people) if ((p.office ?? o.id) === o.id) p.office = other?.id;
+    }
+    asks(s, r, o.id);
+    return { t: "letOffice", id: o.id, who: "Delta Press", rent: r.int(500, 20_000), years: r.pick([1, 3, 10]), kind: "newspaper" };
+  },
+  payOfficeLoan: (s, r) => {
+    rich(s, r);
+    const o = premises(s, r);
+    if (r.chance(0.8)) o.loan = debt(r);
+    return { t: "payOfficeLoan", office: o.id, ...part(r) };
+  },
+  cowork: (s, r) => {
+    rich(s, r);
+    if (r.chance(0.4)) s.offices = [];
+    s.bank = r.chance(0.95);
+    return { t: "cowork" };
+  },
+  office: (s, r) => {
+    rich(s, r);
+    if (r.chance(0.6)) for (const o of s.offices) if (r.chance(0.7)) o.kind = "cowork";
+    return { t: "office" };
+  },
+  homeBrief: (s, r) => own(s, r, { t: "homeBrief", ...brief(s, r) }),
+  officeBrief: (s, r) => ({ t: "officeBrief", ...brief(s, r) }),
+  cancelBrief: (s, r) => {
+    const b = brief(s, r);
+    if (r.chance(0.7))
+      (s.briefs ??= []).push({ ...b, id: "br-x", kind: "office", at: s.day - 3, due: s.day + 9, until: s.day + r.int(1, 60) });
+    return { t: "cancelBrief", id: one(r, s.briefs ?? []) };
+  },
+  lookHomes: (s, r) => ({ t: "lookHomes", city: r.pick(["nowhere", s.home.city ?? "bcn", r.pick(CITIES).id, r.pick(CITIES).id]) }),
+  browseListings: (s, r) => {
+    const c = r.pick([...s.offices.map((o) => o.city), r.pick(CITIES).id, r.pick(CITIES).id]),
+      cc = cityById(c).cc;
+    return {
+      t: "browseListings",
+      cc,
+      ...(r.chance(0.5) ? { city: c } : {}),
+      ...(r.chance(0.5) ? { kind: r.pick(["office", "cowork"] as const) } : {}),
+    };
+  },
+  moveHome: (s, r) => {
+    homeowner(s, r);
+    const l = home(s, r),
+      id = l && r.chance(0.7) ? l.type : r.pick(["parents", "parents", ...HOMES.map((h) => h.id)]),
+      free = id === "parents" || r.chance(0.3);
+    return own(s, r, {
+      t: "moveHome",
+      id,
+      buy: free ? r.chance(0.4) : r.chance(0.9) ? l!.sale : !l!.sale,
+      ...(free ? {} : { lid: r.chance(0.05) ? "gone" : l!.id }),
+      ...(r.chance(0.5) ? { keep: r.chance(0.7), empty: r.chance(0.5) } : {}),
+      ...(r.chance(0.5) ? { years: r.pick([10, 20, 30]), down: r.pick([0.1, 0.4, 1]) } : {}),
+    });
+  },
+  buyToLet: (s, r) => {
+    homeowner(s, r);
+    const l = home(s, r);
+    if (l && r.chance(0.7)) l.sale = true;
+    return own(s, r, {
+      t: "buyToLet",
+      type: r.pick(HOMES).id,
+      ...(l && r.chance(0.7) ? { lid: l.id } : {}),
+      ...(r.chance(0.5) ? { use: r.pick(["let", "empty"] as const) } : {}),
+      ...(r.chance(0.5) ? { years: r.pick([10, 20, 25]), down: r.pick([0.1, 0.4, 1]) } : {}),
+    });
+  },
+  moveIntoProp: (s, r) => own(s, r, { t: "moveIntoProp", id: letHome(s, r) }),
+  sellLet: (s, r) => own(s, r, { t: "sellLet", id: letHome(s, r) }),
+  letProp: (s, r) => own(s, r, { t: "letProp", id: letHome(s, r) }),
+  stopLetting: (s, r) => own(s, r, { t: "stopLetting", id: letHome(s, r) }),
+  endLeaseEarly: (s, r) => own(s, r, { t: "endLeaseEarly", id: letHome(s, r) }),
+  payPropLoan: (s, r) => own(s, r, { t: "payPropLoan", id: letHome(s, r), ...part(r) }),
+  payMortgage: (s, r) => {
+    homeowner(s, r);
+    return own(s, r, { t: "payMortgage", ...part(r) });
+  },
+  buyCar: (s, r) => {
+    s.savings = r.int(0, 60_000);
+    if (r.chance(0.2)) s.age0 = 12;
+    const now = CARS.filter((c) => c.from <= year(s) && c.to >= year(s));
+    if (r.chance(0.5)) s.car = { id: r.pick(CARS).id, price: r.int(3_000, 30_000), day: s.day - r.int(0, 2_000) };
+    return own(s, r, { t: "buyCar", id: one(r, r.chance(0.8) ? now : CARS) });
+  },
+  sellCar: (s, r) => {
+    if (r.chance(0.8)) s.car = { id: r.pick(CARS).id, price: r.int(3_000, 30_000), day: s.day - r.int(0, 2_000) };
+    return own(s, r, { t: "sellCar" });
+  },
+  applyResidence: (s, r) => {
+    abroad(s, r);
+    const cc = r.pick(["US", "GB", "CH", "IE", r.pick(Object.keys(RES_ROUTES)), r.pick(CITIES).cc]),
+      open = residenceInfo(s, cc).routes;
+    return own(s, r, { t: "applyResidence", cc, route: r.chance(0.8) && open.length ? r.pick(open).id : "self" });
+  },
+  applyBuyPermit: (s, r) => {
+    abroad(s, r);
+    return own(s, r, { t: "applyBuyPermit", cc: r.chance(0.7) ? r.pick(Object.keys(BUY_RULES)) : r.pick(CITIES).cc });
   },
 };

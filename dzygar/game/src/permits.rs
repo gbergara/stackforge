@@ -39,11 +39,17 @@ fn accession(s: &GameState, cc: &str) -> Option<f64> {
         (y + 1.0) * 10_000.0 + 101.0
     })
 }
-fn in_eea(s: &GameState, cc: &str, d: f64) -> bool {
+pub fn in_eea(s: &GameState, cc: &str, d: f64) -> bool {
     let law = &tables().permits;
     let from = law.eea_from.get(cc).copied().or_else(|| accession(s, cc));
     let to = law.eea_to.get(cc).copied().unwrap_or(99_999_999.0);
     from.is_some_and(|from| d >= from) && d < to
+}
+/// Whether a citizen of one country can live and set up a business in another.
+pub fn free_to_settle(s: &GameState, cc: &str, dest: &str) -> bool {
+    let d = today(s);
+    let union = dest != "CH" && cc != "CH" && in_eea(s, cc, d) && in_eea(s, dest, d);
+    union || free_to_work(s, cc, dest, d)
 }
 /// Whether a citizen of one country can work in another without a permit.
 pub fn free_to_work(s: &GameState, cc: &str, dest: &str, d: f64) -> bool {

@@ -62,7 +62,7 @@ pub fn city(id: &str) -> &'static City {
 pub fn cycle(s: &GameState, c: &City) -> f64 {
     interp(&tables().cycles[c.cycle], s.year_part())
 }
-fn desk_rent(s: &GameState, c: &City) -> f64 {
+pub fn desk_rent(s: &GameState, c: &City) -> f64 {
     round((c.desk * cycle(s, c)) / 5.0) * 5.0
 }
 /// What an office would let for a month.

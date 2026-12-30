@@ -8,7 +8,7 @@ use crate::money::{earn, financing, spend};
 use crate::offices::market_rent;
 use crate::state::{CareerEv, FeedMessage, GameState, Office, OfficeLetting};
 
-fn free(s: &GameState, o: &Office) -> f64 {
+pub fn free(s: &GameState, o: &Office) -> f64 {
     desks::room(s, o) - desks::used(s, o)
 }
 fn find(s: &GameState, id: &str) -> Option<usize> {
@@ -135,7 +135,7 @@ pub fn layout(s: &mut GameState) {
 }
 
 /// Why an office can't be let.
-fn cant_let(s: &GameState, o: &Office) -> Option<FeedMessage> {
+pub fn cant_let(s: &GameState, o: &Office) -> Option<FeedMessage> {
     let why = |key: &str| Some(msg(key, &[]));
     if o.kind == "cowork" {
         return why("Coworking desks can't be let.");

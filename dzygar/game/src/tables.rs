@@ -181,10 +181,65 @@ pub struct Agency {
     pub neg: f64,
     /// share of places that aren't on the market
     pub off: f64,
+    pub from: f64,
+    pub kinds: Vec<String>,
+    /// where it works: a city, a country or the world
+    pub reach: String,
+    /// what it charges when you buy (of the price) and rent (months), or a flat fee
+    #[serde(rename = "buyFee")]
+    pub buy_fee: f64,
+    #[serde(rename = "rentFee")]
+    pub rent_fee: f64,
+    pub flat: f64,
+    pub retainer: f64,
+    pub days: (f64, f64),
+    /// days you can't use another agency
+    pub excl: f64,
+}
+/// A rule for people from abroad who buy a home.
+#[derive(Deserialize)]
+pub struct BuyRule {
+    pub name: String,
+    pub who: String,
+    pub what: String,
+    pub effect: String,
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    #[serde(default)]
+    pub rate: f64,
+    pub permit: Option<BuyPermit>,
+    pub city: Option<String>,
+    #[serde(default)]
+    pub exempt: Vec<String>,
+}
+#[derive(Deserialize)]
+pub struct BuyPermit {
+    pub name: String,
+    pub fee: f64,
+    pub days: (f64, f64),
+    pub refuse: f64,
+}
+/// A permit to live in a country.
+#[derive(Clone, Deserialize)]
+pub struct Stay {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub days: (f64, f64),
+    pub fee: f64,
+    pub funds: f64,
+    pub refuse: f64,
+    pub from: Option<f64>,
+    pub to: Option<f64>,
+    pub only: Option<Vec<String>>,
 }
 #[derive(Deserialize)]
 pub struct Car {
     pub id: String,
+    pub brand: String,
+    pub name: String,
+    pub from: f64,
+    pub to: f64,
     pub price: f64,
     pub ev: bool,
     pub mor: f64,
@@ -553,6 +608,11 @@ struct Lists {
     #[serde(rename = "houseAreas")]
     house_areas: HashMap<String, Vec<(String, f64)>>,
     agencies: Vec<Agency>,
+    #[serde(rename = "buyRules")]
+    buy_rules: HashMap<String, Vec<BuyRule>>,
+    residence: HashMap<String, Vec<Stay>>,
+    #[serde(rename = "ownResidence")]
+    own_residence: Stay,
     #[serde(rename = "agencyNames")]
     agency_names: HashMap<String, HashMap<String, String>>,
     spaces: Vec<Space>,
@@ -581,8 +641,6 @@ struct Lists {
     big_types: Vec<String>,
     gigs: Gigs,
     languages: Vec<(String, f64)>,
-    #[serde(rename = "toolYears")]
-    tool_years: HashMap<String, f64>,
     firms: Firms,
     jobs: Vec<JobTitles>,
     base: Path,
@@ -657,6 +715,9 @@ pub struct Tables {
     pub house_areas: HashMap<String, Vec<(String, f64)>>,
     /// estate agencies, and their names by country where not the usual ones
     pub agencies: Vec<Agency>,
+    pub buy_rules: HashMap<String, Vec<BuyRule>>,
+    pub residence: HashMap<String, Vec<Stay>>,
+    pub own_residence: Stay,
     pub agency_names: HashMap<String, HashMap<String, String>>,
     /// real coworking spaces
     pub spaces: Vec<Space>,
@@ -693,8 +754,6 @@ pub struct Tables {
     pub gigs: Gigs,
     /// languages clients ask for, with the year each appeared
     pub languages: Vec<(String, f64)>,
-    /// the year each tool appeared
-    pub tool_years: HashMap<String, f64>,
     pub firms: Firms,
     pub jobs: Vec<JobTitles>,
     /// the central bank's rate by year (%)
@@ -807,6 +866,9 @@ pub fn tables() -> &'static Tables {
             home_areas: l.home_areas,
             house_areas: l.house_areas,
             agencies: l.agencies,
+            buy_rules: l.buy_rules,
+            residence: l.residence,
+            own_residence: l.own_residence,
             agency_names: l.agency_names,
             spaces: l.spaces,
             weights,
@@ -831,7 +893,6 @@ pub fn tables() -> &'static Tables {
             big_types: l.big_types.into_iter().collect(),
             gigs: l.gigs,
             languages: l.languages,
-            tool_years: l.tool_years,
             firms: l.firms,
             jobs: l.jobs,
             base: l.base,

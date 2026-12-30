@@ -83,7 +83,7 @@ fn areas(at: &str, house: bool) -> Vec<(&'static str, f64)> {
     usual.zip(USUAL).collect()
 }
 /// Cities you look for a home in: yours, the offices' and those you added.
-fn cities(s: &GameState) -> Vec<String> {
+pub fn cities(s: &GameState) -> Vec<String> {
     let offices = s.offices.iter().map(|o| o.city.as_str());
     let own = s.home_look.iter().flatten().map(String::as_str);
     let mut out: Vec<String> = Vec::new();

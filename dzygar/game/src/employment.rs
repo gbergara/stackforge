@@ -160,8 +160,14 @@ fn open_entity(s: &mut GameState, cc: &str, cost: f64) -> FeedMessage {
     )
 }
 /// A company where you now need one, if you can pay for it.
-fn ensure_entity(s: &mut GameState, cc: &str) -> Option<FeedMessage> {
-    if s.company.is_none() || has_or_awaits(s, cc) || !can_open(s, cc) {
+pub fn ensure_entity(s: &mut GameState, cc: &str) -> Option<FeedMessage> {
+    if s.company.is_none() || has_or_awaits(s, cc) {
+        return None;
+    }
+    if s.entities.is_none() {
+        s.entities = Some(known_entities(s));
+    }
+    if !can_open(s, cc) {
         return None;
     }
     let cost = setup_cost(s, cc);
