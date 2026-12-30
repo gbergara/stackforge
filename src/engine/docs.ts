@@ -727,9 +727,9 @@ export const DOCS: Doc[] = [
     grp: "Leadership",
     name: "Your job market",
     drives: "Openings for you, interviews, promotions at an employer, layoffs",
-    f: "openings per week ~ Poisson(0.6 × demand × (1 + rep/100))\nP(pass interview) = logistic(0.18 × (skill − level bar + rep/20))\nannual review: promoted if skill ≥ next bar (pay × band ratio), else +3%\nlayoff hazard per month = 0.4% × max(0, 2 − demand)²",
+    f: "openings per week ~ Poisson(0.6 × demand × (1 + rep/100))\nP(pass interview) = logistic(0.18 × (skill − level bar + rep/20))\nto poach you, an employer offers 10–25% more than you earn, up to the top of its pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2); if that doesn't beat your pay, no offer comes. “Ask for 15% more” stops at the same top\nannual review: promoted if skill ≥ next bar (pay × band ratio), else +3%\nlayoff hazard per month = 0.4% × max(0, 2 − demand)²",
     p: [],
-    ref: "Logit choice as in McFadden (1974); discrete-time hazard as in Allison (1982).",
+    ref: "Logit choice as in McFadden (1974); discrete-time hazard as in Allison (1982). Pay ranges of 80–120% of the midpoint: Milkovich, Newman & Gerhart, Compensation. Moving only for better pay from a fixed spread of offers: Burdett & Mortensen (1998), Wage Differentials, Employer Size, and Unemployment, International Economic Review 39(2).",
     live: (s) => (s.jobBoard[0] ? `best opening: pass ${Math.round(passP(s, s.jobBoard[0]) * 100)}%` : "no openings this week"),
   },
   {
@@ -2659,6 +2659,7 @@ const LINKS: Record<string, [string, string][]> = {
     ["Human capital", "https://en.wikipedia.org/wiki/Human_capital"],
   ],
   career: [
+    ["Compa-ratio", "https://en.wikipedia.org/wiki/Compa-ratio"],
     ["Logistic function", "https://en.wikipedia.org/wiki/Logistic_function"],
     ["Survival analysis", "https://en.wikipedia.org/wiki/Survival_analysis"],
   ],

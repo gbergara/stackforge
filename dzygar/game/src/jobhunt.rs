@@ -175,6 +175,21 @@ fn stack(track: usize, y: f64) -> (&'static [&'static str], &'static [&'static s
     }
 }
 
+/// [#389] The top of an employer's pay range: 120% of the going rate for the level where the job is.
+const RANGE_TOP: f64 = 1.2;
+pub fn range_top(s: &GameState, level: f64, intern: bool, city: Option<&str>, remote: bool) -> f64 {
+    let Some(home) = tables().cities.get(s.home_city()) else {
+        return 0.0;
+    };
+    let at = city.and_then(|c| tables().cities.get(c)).unwrap_or(home);
+    let local = if at.cc == home.cc {
+        home.pay
+    } else {
+        at.pay * if remote { 0.8 } else { 1.0 }
+    };
+    let half = if intern { 0.5 } else { 1.0 };
+    round(market_pay(level, s.year(), false) * local * half * RANGE_TOP / 50.0) * 50.0
+}
 /// A job post, from a client who thinks of you or another employer, here or further away.
 fn opening(s: &mut GameState, me: usize) -> Option<Opening> {
     let track = kind_of_job(s, me);
@@ -204,6 +219,7 @@ fn opening(s: &mut GameState, me: usize) -> Option<Opening> {
     let to_50 = |v: f64| round(v / 50.0) * 50.0;
     let pay = market_pay(level, y, false);
     let mut salary = to_50(pay * home.pay * half * pay_draw(r, level, false));
+    let mut raise = 0.0;
     if let Some((_, now, was_intern, at)) = &yours {
         let least = match was_intern {
             Some(true) => 0.0,
@@ -212,8 +228,8 @@ fn opening(s: &mut GameState, me: usize) -> Option<Opening> {
         if intern || level < least {
             return None;
         }
-        // to poach you they offer at least 10–25% more than you earn
-        salary = salary.max(to_50(now * r.range(1.1, 1.25)));
+        // to poach you they aim for 10–25% more than you earn, as far as their pay range goes
+        raise = to_50(now * r.range(1.1, 1.25));
     }
     // [M122] mostly your own city; some elsewhere in the country, and a few abroad
     let far = match y {
@@ -258,9 +274,16 @@ fn opening(s: &mut GameState, me: usize) -> Option<Opening> {
             city = tables().cities.get(&at)?;
             remote = r.chance(far);
             let part = if remote { 0.8 } else { 1.0 };
-            let pay = to_50(pay * city.pay * half * part * pay_draw(r, level, false));
-            let now = yours.as_ref().map(|e| to_50(e.1 * 1.1));
-            salary = now.map_or(pay, |least| pay.max(least));
+            salary = to_50(pay * city.pay * half * part * pay_draw(r, level, false));
+            raise = yours.as_ref().map_or(0.0, |e| to_50(e.1 * 1.1));
+        }
+    }
+    if let Some((_, now, ..)) = &yours {
+        // [#389] nobody pays over the top of the range to poach you; an offer that doesn't beat your pay isn't made
+        let top = range_top(s, level, intern, Some(&city.id), remote);
+        salary = salary.max(raise.min(top));
+        if salary <= *now {
+            return None;
         }
     }
     let r = &mut s.rng();

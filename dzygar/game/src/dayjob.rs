@@ -4,6 +4,7 @@ use serde_json::json;
 
 use crate::actions::Reply;
 use crate::feed::{ask_by, feed_by, msg};
+use crate::jobhunt::range_top;
 use crate::js::{euros, round, text};
 use crate::json::Num;
 use crate::living::net_monthly;
@@ -330,8 +331,12 @@ pub fn counter(s: &mut GameState) -> Reply {
             (msg("Decline", &[]), json!({ "t": "declineJob" })),
         ]
     };
-    if s.rng().chance(p) {
-        let pay = round((*o.salary * 1.15) / 50.0) * 50.0;
+    // [#389] up to the top of their pay range
+    let level = o.lvl.map_or(1.0, |l| l.0);
+    let (intern, remote) = (o.intern == Some(true), o.remote == Some(true));
+    let top = range_top(s, level, intern, o.city.as_deref(), remote);
+    let pay = (round((*o.salary * 1.15) / 50.0) * 50.0).min(top);
+    if s.rng().chance(p) && pay > *o.salary {
         if let Some(o) = &mut s.job_offer {
             o.salary = Num(pay);
         }

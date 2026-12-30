@@ -27,7 +27,7 @@ const lists = (s: GameState) => {
 import { demand } from "./macro";
 import { informalIncome } from "./tax";
 import { TOP_MGR, jobTitle, marketPay, payDraw, roleOf } from "./data/people";
-import { cvEnd, cvStart, levelIn } from "./career";
+import { cvEnd, cvStart, levelIn, rangeTop } from "./career";
 import { core, SCHED_DAYS, workday } from "./people";
 import { TECH_K, techLevel } from "./work";
 import { salaryStr, payday } from "./life";
@@ -771,9 +771,10 @@ export function counterJob(s: GameState): string {
   const o = s.jobOffer;
   if (!o) return "";
   const r = rng(s);
-  const c = s.clients[o.client];
-  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0))) {
-    o.salary = Math.round((o.salary * 1.15) / 50) * 50;
+  const c = s.clients[o.client],
+    more = Math.min(Math.round((o.salary * 1.15) / 50) * 50, rangeTop(s, o)); // [#389] up to the top of their pay range
+  if (r.chance(0.25 + (c ? (c.sat - 70) / 100 : 0)) && more > o.salary) {
+    o.salary = more;
     feed(
       s,
       "decision",

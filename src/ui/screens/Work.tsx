@@ -42,7 +42,7 @@ import { passP } from "../../engine/career";
 import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
 import { LV, flag } from "../../engine/data/people";
 import { SKILL_DEF, SKILL_IDS, skillsOf } from "../../engine/data/skills";
-import { knowsYou, nextStep } from "../../engine/career";
+import { knowsYou, nextStep, rangeTop } from "../../engine/career";
 export const roleLabel = (x: { role?: string; lvl?: number; track?: number }) =>
   x.track != null ? (x.role ?? "") : `${LV[x.lvl ?? 1]} ${x.role ?? "developer"}`;
 import { core, titleOf } from "../../engine/people";
@@ -799,6 +799,13 @@ export function JobsForYou({ s }: { s: GameState }) {
           },
         )}
       </p>
+      {s.employment && s.employment.salary >= rangeTop(s, s.employment) && (
+        <p className="mute small">
+          {tr("You already earn the most employers pay for your level here ({{pay}}), so few will call. A higher level pays more.", {
+            pay: salaryStr(rangeTop(s, s.employment), s),
+          })}
+        </p>
+      )}
       {s.applications.map((a) => (
         <div key={a.id} className="alert tip">
           <div>

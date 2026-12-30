@@ -70,6 +70,14 @@ export function fixOpenings(s: GameState) {
   for (const o of [...(s.jobBoard ?? []), ...(s.applications ?? []).map((a) => a.opening)])
     if (o && !o.city) o.city = clientPlace(s, s.clients?.[o.company] ?? { name: o.company }).city;
 }
+/** [#389] The top of an employer's pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2). */
+export const RANGE_TOP = 1.2;
+export function rangeTop(s: GameState, o: { lvl?: number; intern?: boolean; city?: string; remote?: boolean }): number {
+  const home = cityById(homeCityOf(s)),
+    at = o.city ? cityById(o.city) : home,
+    local = at.cc === home.cc ? priceLevel(s) : at.pay * (o.remote ? 0.8 : 1);
+  return Math.round((marketPay(o.lvl ?? 1, year(s)) * local * (o.intern ? 0.5 : 1) * RANGE_TOP) / 50) * 50;
+}
 function opening(s: GameState): Opening | null {
   const r = rng(s),
     me = s.people.find((p) => p.founder)!;
@@ -93,11 +101,9 @@ function opening(s: GameState): Opening | null {
   const [ctype, company] = fan ? [fan.type, fan.name] : r.pick(others);
   // interns: Spanish "becas" paid about half a junior wage
   let sal = Math.round((marketPay(lvl, year(s)) * priceLevel(s) * (intern ? 0.5 : 1) * payDraw(r, lvl)) / 50) * 50;
-  if (e) {
-    // recruiters don't pitch a step down; to poach you they offer at least 10–25% more than you earn now
-    if (intern || lvl < (e.intern ? 0 : (e.lvl ?? 0))) return null;
-    sal = Math.max(sal, Math.round((e.salary * r.range(1.1, 1.25)) / 50) * 50);
-  }
+  // recruiters don't pitch a step down; to poach you they aim for 10–25% more than you earn now, as far as their pay range goes
+  if (e && (intern || lvl < (e.intern ? 0 : (e.lvl ?? 0)))) return null;
+  let raise = e ? Math.round((e.salary * r.range(1.1, 1.25)) / 50) * 50 : 0;
   // [M122] where: mostly your own city; some elsewhere in your country (remote, more so after 2010); a few remote roles
   // abroad from the big hiring markets once remote work spreads (Upwork 2005, remote-first firms 2010s, 2020 boom).
   // Pay: the employer's market, with a remote discount for location-based pay (GitLab-style geo pay ≈ ×0.8).
@@ -129,11 +135,15 @@ function opening(s: GameState): Opening | null {
     if (at.cc !== home.cc) {
       city = at.city;
       remote = r.chance(remoteP);
-      // their market's pay (×0.8 remote, as for other roles abroad); a recruiter still beats your current salary
-      const there =
-        Math.round((marketPay(lvl, y) * cityById(at.city).pay * (intern ? 0.5 : 1) * (remote ? 0.8 : 1) * payDraw(r, lvl)) / 50) * 50;
-      sal = e ? Math.max(there, Math.round((e.salary * 1.1) / 50) * 50) : there;
+      // their market's pay (×0.8 remote, as for other roles abroad)
+      sal = Math.round((marketPay(lvl, y) * cityById(at.city).pay * (intern ? 0.5 : 1) * (remote ? 0.8 : 1) * payDraw(r, lvl)) / 50) * 50;
+      if (e) raise = Math.round((e.salary * 1.1) / 50) * 50;
     }
+  }
+  if (e) {
+    // [#389] nobody pays over the top of the range to poach you; an offer that doesn't beat your pay isn't made
+    sal = Math.max(sal, Math.min(raise, rangeTop(s, { lvl, intern, city: city ?? home.id, remote })));
+    if (sal <= e.salary) return null;
   }
   const [main, extra] = jobStack(track, year(s)),
     want = main.length ? [r.pick(main), ...extra.filter(() => r.chance(0.35)).slice(0, 2)] : [];
