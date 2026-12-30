@@ -553,8 +553,8 @@ pub fn stale_jobs(s: &GameState) -> Vec<String> {
     let steps = chosen.flat_map(|o| o.steps.iter().flatten());
     let wanted: Vec<String> = steps.filter_map(|x| role(&x.key)).collect();
     let advised = |j: &crate::state::JobPost| {
-        let src = j.src.as_deref();
-        src.is_some_and(|x| x.starts_with("Market advice"))
+        let src = j.src.as_ref();
+        src.is_some_and(|x| x.plain().starts_with("Market advice"))
     };
     let old = s.jobs.iter();
     let old = old.filter(|j| j.posted < e.day && !advised(j) && !wanted.contains(&j.role));

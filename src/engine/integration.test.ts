@@ -1,3 +1,4 @@
+import { plain } from "../i18n/messages";
 import { recommended } from "./planning";
 import { registerNow } from "./incorporation";
 import { companyRecord } from "./registry";
@@ -643,7 +644,7 @@ describe("recruiting capacity advice (#301)", () => {
       } as never);
     const a = H.recruitingAdvice(s);
     expect(a).toMatchObject({ open: 4, openings: 4, recruiters: 1, short: true });
-    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(n.why))).toBe(true);
+    expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(plain(n.why)))).toBe(true);
     hire(s, "recruiter", ppl.id, [20, 20, 60, 70]);
     expect(H.recruitingAdvice(s).short).toBe(false);
     expect(L.teamNeeds(s, ppl).some((n) => n.role === "recruiter")).toBe(false);
@@ -4975,8 +4976,8 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     expect(rev.revBasis).toBe("operating");
     expect(rev.base).toBeCloseTo(1_200_000);
     expect(rev.target).toBeCloseTo(1_380_000);
-    expect(rev.title).toContain("operating revenue");
-    expect(rev.why).toContain("excluding one-off asset sales");
+    expect(plain(rev.title)).toContain("operating revenue");
+    expect(plain(rev.why)).toContain("excluding one-off asset sales");
     s.exec = { q: "2011 Q3", day: s.day, props: [rev], picked: [], held: false, hist: [] };
     expect(act(s, { t: "execPick", ids: [rev.id] } as never)).toBe("");
     // next month: the sale leaves the 12-month window, ordinary revenue rises to €200k
@@ -5002,9 +5003,9 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     expect(rev.base).toBeCloseTo(1_300_000);
     expect(rev.target).toBeCloseTo(1_495_000);
     expect(rev.target).not.toBeCloseTo(oldTarget);
-    expect(rev.title).toContain("€1.5M");
-    expect(rev.why).toContain("€1.3M");
-    expect(rev.why).not.toContain("€1.2M");
+    expect(plain(rev.title)).toContain("€1.5M");
+    expect(plain(rev.why)).toContain("€1.3M");
+    expect(plain(rev.why)).not.toContain("€1.2M");
   });
 
   it("loads an old revenue goal on the operating basis, replacing the inflated baseline and stale copy", async () => {
@@ -5033,8 +5034,8 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     expect(goal.revBasis).toBe("operating");
     expect(goal.base).toBeCloseTo(R.operatingRevenue(up));
     expect(goal.target).toBeCloseTo(Math.max(R.operatingRevenue(up) * 1.15, R.operatingRevenue(up) + 20000));
-    expect(goal.title).toContain("operating revenue");
-    expect(goal.why).not.toContain("€41.0M");
+    expect(plain(goal.title)).toContain("operating revenue");
+    expect(plain(goal.why)).not.toContain("€41.0M");
     expect(X.scoreOf(up, goal)).toBe(0);
   });
 });
@@ -5215,7 +5216,7 @@ describe("action plans and CEO judgement", () => {
       expect(cuts.some((c) => c.key === "perk:coffee" && c.save === perk.monthly)).toBe(true);
     }
     const price = props.flatMap((o) => o.steps ?? []).find((x) => x.key.startsWith(`price:${p.id}`));
-    expect(price?.l).toMatch(/Raise Core's price/); // €5 is far under the market
+    expect(plain(price?.l)).toMatch(/Raise Core's price/); // €5 is far under the market
     void ceo;
   });
   it("a weak CEO misreads the numbers more often than a strong one", async () => {
@@ -5367,7 +5368,7 @@ describe("growth plans when the basics are fine", () => {
     s.autoClients = { on: true } as never;
     const rev = { id: "o1", who: "x", seat: "CEO", title: "", why: "", kind: "rev", base: 0, target: 1, dir: 1 } as never;
     const steps = X.planFor(s, rev);
-    expect(steps.some((x) => x.key === `job:mkt:${p.id}` && /×\d/.test(x.why))).toBe(true);
+    expect(steps.some((x) => x.key === `job:mkt:${p.id}` && /×\d/.test(plain(x.why)))).toBe(true);
     expect(steps.some((x) => x.key === `feat:${p.id}`)).toBe(true); // rivals are the biggest leak
     expect(steps.filter((x) => x.act).length).toBeGreaterThanOrEqual(2);
     const users = X.planFor(s, { ...(rev as object), kind: "users", pid: p.id } as never);
@@ -5446,7 +5447,7 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     const other = o.steps!.find((x) => !X.stepDone(s, x))!;
     act(s, { t: "okrMark", okr: o.id, step: other.id, v: true } as never);
     expect(X.stepDone(s, other)).toBe(true);
-    expect(X.planText(s, [o])).toContain(o.title);
+    expect(plain(X.planText(s, [o]))).toContain(plain(o.title));
   });
   it("market advice comes with action buttons; a weak advisor's reading is noisier", async () => {
     const A = await import("./advice");
@@ -5714,19 +5715,19 @@ describe("quarter plans are fixed", () => {
     } as never as import("./exec").Okr;
     s.exec = { q: "x", day: s.day, props: [rev], picked: ["o1"], held: true, hist: [] } as never;
     rev.steps = E.planFor(s, rev);
-    expect(rev.steps.find((x) => x.key === "nav:deals")?.l).toContain("Dundock");
+    expect(plain(rev.steps.find((x) => x.key === "nav:deals")?.l)).toContain("Dundock");
     // a different affordable deal replaces it in the same step
     s.world!.deals = [deal("d2", "Yarloop", 30_000)];
     E.refreshPlans(s);
     const moved = rev.steps.filter((x) => x.key === "nav:deals");
     expect(moved).toHaveLength(1);
-    expect(moved[0].l).toContain("Yarloop");
-    expect(moved[0].l).not.toContain("Dundock");
+    expect(plain(moved[0].l)).toContain("Yarloop");
+    expect(plain(moved[0].l)).not.toContain("Dundock");
     // when nothing is affordable any more, the stale suggestion is dropped
     s.world!.deals = [];
     E.refreshPlans(s);
     expect(rev.steps.some((x) => x.key === "nav:deals")).toBe(false);
-    expect(rev.steps.some((x) => x.l.includes("Yarloop") || x.l.includes("Dundock"))).toBe(false);
+    expect(rev.steps.some((x) => plain(x.l).includes("Yarloop") || plain(x.l).includes("Dundock"))).toBe(false);
     // an acquire goal whose target expired loses its due-diligence and buy steps
     s.world!.deals = [deal("d3", "Pimsoft", 25_000)];
     const acq = {
@@ -5749,8 +5750,8 @@ describe("quarter plans are fixed", () => {
     s.world!.deals = [];
     E.refreshPlans(s);
     expect(acq.steps.some((x) => x.key.startsWith("dd:") || x.key.startsWith("buy:"))).toBe(false);
-    expect(acq.steps.find((x) => x.key === "nav:deals")?.l).toBe("Compare the companies for sale");
-    expect(acq.steps.some((x) => x.l.includes("Pimsoft"))).toBe(false);
+    expect(plain(acq.steps.find((x) => x.key === "nav:deals")?.l)).toBe("Compare the companies for sale");
+    expect(acq.steps.some((x) => plain(x.l).includes("Pimsoft"))).toBe(false);
   });
 });
 
@@ -5781,7 +5782,7 @@ describe("job posts remember what asked for them", () => {
     } as never as import("./exec").Okr;
     s.exec = { ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
     E.runStep(s, "o1", "a");
-    expect(s.jobs.find((j) => j.role === "marketer")?.src).toBe("Grow X → Another marketer on X");
+    expect(plain(s.jobs.find((j) => j.role === "marketer")?.src)).toBe("Grow X → Another marketer on X");
   });
 });
 
@@ -6172,12 +6173,12 @@ describe("funding advice (M120)", () => {
     const s = newGame98(395);
     company(s, 900_000);
     s.rounds = [{ k: "angel" }, { k: "seed" }, { k: "A" }] as never;
-    expect(F.needs(s, "B")[0][0]).toMatch(/€2M ARR \(now/);
+    expect(plain(F.needs(s, "B")[0][0])).toMatch(/€2M ARR \(now/);
     expect(F.fundingAdvice(s)).toBeNull();
     hire(s, "accountant", "t0", [10, 10, 60, 70], { track: "mgr", level: 4, lead: 60 } as never);
     const a = F.fundingAdvice(s)!;
-    expect(a.title).toMatch(/Series B: not yet/);
-    expect(a.text).toMatch(/Still missing/);
+    expect(plain(a.title)).toMatch(/Series B: not yet/);
+    expect(plain(a.text)).toMatch(/Still missing/);
   });
 });
 
@@ -6372,7 +6373,7 @@ describe("re-plan drops a headcount goal the work doesn't ask for (M120)", () =>
     if (E.headDemand(s).n === 0) {
       E.replan(s);
       expect((s.exec as unknown as { props: { id: string }[] }).props.some((x) => x.id === "hx")).toBe(false);
-      expect(s.jobs.some((j) => j.src?.startsWith("Grow the team to 70"))).toBe(false);
+      expect(s.jobs.some((j) => plain(j.src).startsWith("Grow the team to 70"))).toBe(false);
     }
   });
 });

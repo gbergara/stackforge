@@ -1,4 +1,4 @@
-import type { FeedMessage } from "../i18n/messages";
+import type { FeedMessage, FeedText } from "../i18n/messages";
 import type { CategoryId, Model } from "./data/categories";
 import type { StackGroup } from "./data/tech";
 import type { RngState } from "./rng";
@@ -713,7 +713,7 @@ export interface Inbound extends Applicant {
 export interface JobPost {
   /** [M120] the recruiter running its brief */ rec?: string /** [M119] openings left on this post (default 1): it closes when the last one is filled */;
   count?: number /** [M118] what asked for it: a plan step or market advice */;
-  src?: string;
+  src?: FeedText;
   id: string;
   role: RoleId;
   lvl: number;

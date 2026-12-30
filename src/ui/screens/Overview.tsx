@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { cashPace } from "../../engine/runway";
 import { Staffing } from "./Staffing";
 import { firstSteps } from "../../engine/guide";
@@ -154,9 +155,9 @@ export function Overview({ s, go }: Props) {
                   </div>
                   {e?.strategy ? (
                     <>
-                      <b>{tx(e.strategy.title)}</b>
+                      <b>{say(e.strategy.title)}</b>
                       <p className="small mute" style={{ margin: 0 }}>
-                        {tx(e.strategy.why)}
+                        {say(e.strategy.why)}
                       </p>
                       {picked.length ? (
                         <div className="stack" style={{ gap: 8 }}>
@@ -166,7 +167,7 @@ export function Overview({ s, go }: Props) {
                             return (
                               <div key={o.id} className="stack" style={{ gap: 3 }}>
                                 <div className="row between small">
-                                  <span>{tx(o.title)}</span>
+                                  <span>{say(o.title)}</span>
                                   <b className="num">{Math.round(sc * 100)}%</b>
                                 </div>
                                 <Bar v={sc * 100} c={sc >= 0.7 ? "var(--good)" : sc >= 0.3 ? "var(--warn)" : "var(--bad)"} />

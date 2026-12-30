@@ -1,4 +1,4 @@
-import { phraseIn, t, tr } from "./core";
+import { phraseIn, t, tr, tx } from "./core";
 import "./kept";
 
 /** A JSON-safe translation, with values captured on the day of the event. */
@@ -13,7 +13,7 @@ export function feedMsg(key: string, params?: FeedMessage["params"]): FeedMessag
 }
 
 /** Several messages as one: a list, a paragraph of sentences, or paragraphs. */
-export const listMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}}, {{b}}", { a, b }));
+export const listMsg = (all: FeedText[]): FeedText => (all.length ? all.reduce((a, b) => feedMsg("{{a}}, {{b}}", { a, b })) : "");
 export const sentencesMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}} {{b}}", { a, b }));
 export const paragraphsMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}}\n\n{{b}}", { a, b }));
 
@@ -27,3 +27,8 @@ export function renderMessage(message: FeedText, english = false): string {
   const params = Object.fromEntries(values);
   return english ? t(message.key, { ...params, lng: "en" }) : tr(message.key, params);
 }
+
+/** A kept text in the player's language, whether it was saved as a message or (in older games) as a sentence. */
+export const say = (x: FeedText | null | undefined): string => (typeof x === "string" ? tx(x) : x ? renderMessage(x) : "");
+/** The same text in English, to compare. */
+export const plain = (x: FeedText | null | undefined): string => (x ? renderMessage(x, true) : "");

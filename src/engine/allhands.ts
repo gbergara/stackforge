@@ -1,9 +1,9 @@
 import { advisorReport } from "./advisor";
 import { seatWorries } from "./planning";
 import { runway } from "./runway";
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, type FeedText, say } from "../i18n/messages";
 import { numLoc, daysBetween } from "./core";
-import { tr, tx } from "../i18n/core";
+import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
 // Built from the records the game keeps (monthly books, career logs, exits, products, client jobs, rounds, the world
 // ranking, the executive team's goal reviews). The current quarter is shown "so far".
@@ -76,7 +76,7 @@ export interface QReport {
   }[];
   rankStart?: number;
   rankEnd?: number;
-  okrs?: { title: string; score: number }[];
+  okrs?: { title: FeedText; score: number }[];
   okrAvg?: number;
   cash: number;
 }
@@ -536,7 +536,7 @@ export function allHandsTick(s: GameState) {
 }
 
 export interface GoalLine {
-  title: string;
+  title: FeedText;
   who: string;
   whoId: string;
   seat: string;
@@ -561,7 +561,7 @@ export function groupNote(s: GameState): string {
 export function quarterGoals(
   s: GameState,
   q: string,
-): { goals: GoalLine[]; avg: number | null; strategy?: string; why?: string; misread?: string } {
+): { goals: GoalLine[]; avg: number | null; strategy?: FeedText; why?: FeedText; misread?: FeedText } {
   const e = s.exec;
   if (!e) return { goals: [], avg: null };
   const h = e.hist.find((x) => x.q === q),
@@ -616,7 +616,7 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
     const lines: string[] = [];
     if (d === "exec") {
       const st = s.exec?.strategy;
-      if (st) lines.push(tr("Our focus: {{v0}}. {{why}}", { v0: tx(st.title), why: tx(st.why) }));
+      if (st) lines.push(tr("Our focus: {{v0}}. {{why}}", { v0: say(st.title), why: say(st.why) }));
       lines.push(
         r.profit >= 0
           ? tr("{{q}}: {{rev}} revenue, {{v0}} profit.", { q: r.q, rev: fmt$(r.rev), v0: fmt$(r.profit) })
@@ -713,7 +713,7 @@ export function execNotes(s: GameState, r: QReport, prev?: QReport): ExecNote[] 
       if (w.seats) lines.push(tr("Covering {{v0}} empty seat{{v1}} on the executive team.", { v0: w.seats, v1: w.seats === 1 ? "" : "s" }));
     }
     const gs = h.who ? allGoals.filter((g) => g.whoId === h.who!.id) : [];
-    if (gs.length) lines.push(tr("My goals: {{v0}}.", { v0: gs.map((g) => `${tx(g.title)} ${Math.round(g.pct * 100)}%`).join("; ") }));
+    if (gs.length) lines.push(tr("My goals: {{v0}}.", { v0: gs.map((g) => `${say(g.title)} ${Math.round(g.pct * 100)}%`).join("; ") }));
     // [#352] the same worry the advisor and the Leadership screen show for this seat
     const w = h.who ? worries.get(d) : undefined;
     if (w) lines.push(tr("What worries me now: {{v0}}.", { v0: w.title }));

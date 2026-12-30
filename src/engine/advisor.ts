@@ -6,6 +6,7 @@ import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$ } from "./core";
 import { tr } from "../i18n/core";
+import { type FeedText, feedMsg, say } from "../i18n/messages";
 import { CATS } from "./data/categories";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { bestAdRate, hypeFactor, priceEffect, productMarket, refPrice, ticketRate } from "./products";
@@ -127,9 +128,9 @@ export interface AdvisorAction {
   /** the finding it solves */
   solves: string;
   horizon: AdvisorHorizon;
-  title: string;
-  detail: string;
-  effect: string;
+  title: FeedText;
+  detail: FeedText;
+  effect: FeedText;
   /** screen to open: "screen" or "screen:tab" */
   go?: string;
   /** product selected on the Products screen */
@@ -458,18 +459,18 @@ export function advisorReport(s: GameState): AdvisorReport {
         evidence: [
           { label: tr("Cash"), value: fmt$(Math.round(s.cash)) },
           { label: tr("Monthly payroll"), value: fmt$(Math.round(payroll(s))) },
-          ...(cuts.length ? [{ label: tr("Could be cut"), value: cuts.map((c) => c.l).join(" · ") }] : []),
+          ...(cuts.length ? [{ label: tr("Could be cut"), value: cuts.map((c) => say(c.l)).join(" · ") }] : []),
         ],
         go: "finance",
       },
       {
         id: "stop-cash-drain",
         horizon: "now",
-        title: tr("Get to six months of cash"),
-        detail: tr(
+        title: feedMsg("Get to six months of cash"),
+        detail: feedMsg(
           "Take client work, cut the costs listed here, or raise money or a loan before you need it: terms are worse when cash is gone.",
         ),
-        effect: tr("Buys time for everything else"),
+        effect: feedMsg("Buys time for everything else"),
         go: "finance",
       },
     );
@@ -492,9 +493,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "earn-something",
         horizon: "now",
-        title: tr("Take a client job or launch"),
-        detail: tr("Client work pays within weeks; a product takes months to find its users."),
-        effect: tr("Pays part of the salaries while the product grows"),
+        title: feedMsg("Take a client job or launch"),
+        detail: feedMsg("Client work pays within weeks; a product takes months to find its users."),
+        effect: feedMsg("Pays part of the salaries while the product grows"),
         go: s.offers.length ? "work:offers" : "products",
       },
     );
@@ -519,9 +520,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "chase-invoices",
         horizon: "now",
-        title: tr("Collect the overdue invoices"),
-        detail: tr("Start with the largest ones."),
-        effect: tr("Cash you don't have to earn again"),
+        title: feedMsg("Collect the overdue invoices"),
+        detail: feedMsg("Start with the largest ones."),
+        effect: feedMsg("Cash you don't have to earn again"),
         go: "finance:inv",
       },
     );
@@ -585,9 +586,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "deploy-cash",
         horizon: "later",
-        title: tr("Put idle cash to work"),
-        detail: tr("Fund a new product, more sales, or look at the companies for sale."),
-        effect: tr("Growth from money that is doing nothing"),
+        title: feedMsg("Put idle cash to work"),
+        detail: feedMsg("Fund a new product, more sales, or look at the companies for sale."),
+        effect: feedMsg("Growth from money that is doing nothing"),
         go: "world:buy",
       },
     );
@@ -649,9 +650,11 @@ export function advisorReport(s: GameState): AdvisorReport {
       ...wide.map((l) => ({
         id: `industry-${l.p.id}`,
         horizon: "now" as const,
-        title: tr("Switch {{name}} to Every industry", { name: l.p.name }),
-        detail: tr("The broad market expects about {{price}}: check the price after switching.", { price: fmt$(l.broad) }),
-        effect: tr("Opens the full category (~{{x}}× addressable spending)", { x: (1 / Math.max(0.001, l.share * l.value)).toFixed(0) }),
+        title: feedMsg("Switch {{name}} to Every industry", { name: l.p.name }),
+        detail: feedMsg("The broad market expects about {{price}}: check the price after switching.", { price: fmt$(l.broad) }),
+        effect: feedMsg("Opens the full category (~{{x}}× addressable spending)", {
+          x: (1 / Math.max(0.001, l.share * l.value)).toFixed(0),
+        }),
         go: "products",
         product: l.p.id,
         act: { t: "industry", id: l.p.id, industry: "" } as Action,
@@ -676,9 +679,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "assign-marketing",
         horizon: "now",
-        title: tr("Put a marketer on them"),
-        detail: tr("Give a team the marketing duty for these products, or hire a marketer."),
-        effect: tr("New users for {{p}}% of your MRR", { p: Math.round((noMktMrr / totalMrr) * 100) }),
+        title: feedMsg("Put a marketer on them"),
+        detail: feedMsg("Give a team the marketing duty for these products, or hire a marketer."),
+        effect: feedMsg("New users for {{p}}% of your MRR", { p: Math.round((noMktMrr / totalMrr) * 100) }),
         go: "team:teams",
       },
     );
@@ -707,9 +710,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: `raise-price-${q.id}`,
         horizon: "next",
-        title: tr("Raise {{name}} to {{v0}}", { name: q.name, v0: fmt$(to) }),
-        detail: tr("Still 10% under the market."),
-        effect: tr("More revenue from every new customer"),
+        title: feedMsg("Raise {{name}} to {{v0}}", { name: q.name, v0: fmt$(to) }),
+        detail: feedMsg("Still 10% under the market."),
+        effect: feedMsg("More revenue from every new customer"),
         go: "products",
         product: q.id,
         act: { t: "price", id: q.id, price: to } as Action,
@@ -734,12 +737,12 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: `ad-rate-${q.id}`,
         horizon: "now",
-        title: tr("Set {{name}} ad rate to €{{price}}", { name: q.name, price: best.toFixed(2) }),
-        detail: tr("Current €{{v0}}/user vs the long-run optimum €{{v1}}/user. This is the one-click Set on the product page.", {
+        title: feedMsg("Set {{name}} ad rate to €{{price}}", { name: q.name, price: best.toFixed(2) }),
+        detail: feedMsg("Current €{{v0}}/user vs the long-run optimum €{{v1}}/user. This is the one-click Set on the product page.", {
           v0: q.price.toFixed(2),
           v1: best.toFixed(2),
         }),
-        effect: tr("More ad revenue over each user's lifetime"),
+        effect: feedMsg("More ad revenue over each user's lifetime"),
         go: "products",
         product: q.id,
         act: { t: "price", id: q.id, price: best } as Action,
@@ -772,9 +775,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "fund-new-products",
         horizon: "next",
-        title: open[0] ? tr("Start a product: {{cat}}", { cat: tr(CATS[open[0].cat].l) }) : tr("Start a new product"),
-        detail: tr("Two or three builders are enough for a first version."),
-        effect: tr("The next product that grows"),
+        title: open[0] ? feedMsg("Start a product: {{cat}}", { cat: feedMsg(CATS[open[0].cat].l) }) : feedMsg("Start a new product"),
+        detail: feedMsg("Two or three builders are enough for a first version."),
+        effect: feedMsg("The next product that grows"),
         go: "products",
       },
     );
@@ -815,9 +818,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: `fix-bugs-${q.id}`,
         horizon: "now",
-        title: tr("Bugs first on {{v0}}", { v0: q.name }),
-        detail: tr("Priorities 60% bugs, 30% features, 10% tech debt."),
-        effect: tr("The rating recovers, and fewer people leave"),
+        title: feedMsg("Bugs first on {{v0}}", { v0: q.name }),
+        detail: feedMsg("Priorities 60% bugs, 30% features, 10% tech debt."),
+        effect: feedMsg("The rating recovers, and fewer people leave"),
         go: "products",
         product: q.id,
         act: { t: "priorities", id: q.id, bugs: 0.6, features: 0.3, debt: 0.1 } as Action,
@@ -843,9 +846,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: `pay-debt-${q.id}`,
         horizon: "now",
-        title: tr("Pay down debt on {{name}}", { name: q.name }),
-        detail: tr("Priorities 40% tech debt, 30% features, 30% bugs until it is under control."),
-        effect: tr("Faster features and fewer outages later"),
+        title: feedMsg("Pay down debt on {{name}}", { name: q.name }),
+        detail: feedMsg("Priorities 40% tech debt, 30% features, 30% bugs until it is under control."),
+        effect: feedMsg("Faster features and fewer outages later"),
         go: "products",
         product: q.id,
         act: { t: "priorities", id: q.id, debt: 0.4, features: 0.3, bugs: 0.3 } as Action,
@@ -866,9 +869,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "watch-servers",
         horizon: "now",
-        title: tr("Cover operations"),
-        detail: tr("Give a team the operations duty for them, or hire an ops engineer."),
-        effect: tr("Outages end in minutes, not hours"),
+        title: feedMsg("Cover operations"),
+        detail: feedMsg("Give a team the operations duty for them, or hire an ops engineer."),
+        effect: feedMsg("Outages end in minutes, not hours"),
         go: "team:teams",
       },
     );
@@ -889,9 +892,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "secure-products",
         horizon: "next",
-        title: tr("Give someone security work"),
-        detail: tr("A team with the security duty, or a security engineer."),
-        effect: tr("Fewer, shorter and cheaper breaches"),
+        title: feedMsg("Give someone security work"),
+        detail: feedMsg("A team with the security duty, or a security engineer."),
+        effect: feedMsg("Fewer, shorter and cheaper breaches"),
         go: "team:teams",
       },
     );
@@ -918,9 +921,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       ...easing.slice(0, 3).map((p) => ({
         id: `ease-build-${p.id}`,
         horizon: "now" as const,
-        title: tr("Low development priority on {{name}}", { name: p.name }),
-        detail: tr("Its market is full: teams with other work spend less time on it."),
-        effect: tr("Frees builder time from products that cannot acquire users"),
+        title: feedMsg("Low development priority on {{name}}", { name: p.name }),
+        detail: feedMsg("Its market is full: teams with other work spend less time on it."),
+        effect: feedMsg("Frees builder time from products that cannot acquire users"),
         go: "products",
         product: p.id,
         act: { t: "prodFocus", id: p.id, duty: "build", v: 0.5 } as Action,
@@ -957,9 +960,9 @@ export function advisorReport(s: GameState): AdvisorReport {
             {
               id: "close-support-posts",
               horizon: "now" as const,
-              title: tr("Cancel the open support posts ({{n}})", { n: supportSlots }),
-              detail: tr("There is already more support than tickets."),
-              effect: tr("Stops the support overhang from being hired"),
+              title: feedMsg("Cancel the open support posts ({{n}})", { n: supportSlots }),
+              detail: feedMsg("There is already more support than tickets."),
+              effect: feedMsg("Stops the support overhang from being hired"),
               go: "team:hiring",
               act: { t: "closeJobs", ids: posts.map((j) => j.id) } as Action,
             },
@@ -970,9 +973,9 @@ export function advisorReport(s: GameState): AdvisorReport {
             {
               id: "rebalance-support",
               horizon: "now" as const,
-              title: tr("Move spare support people ({{n}}) to growth or new products", { n: excess }),
-              detail: tr("Keep enough of them where people wait over two days."),
-              effect: tr("Adds growth or product capacity with no hiring cost"),
+              title: feedMsg("Move spare support people ({{n}}) to growth or new products", { n: excess }),
+              detail: feedMsg("Keep enough of them where people wait over two days."),
+              effect: feedMsg("Adds growth or product capacity with no hiring cost"),
               go: "team:teams",
             },
           ]
@@ -999,9 +1002,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "add-support",
         horizon: "now",
-        title: tr("Hire for support, or give a team the support duty"),
-        detail: tr("The cheapest way to keep the users you already have."),
-        effect: tr("Fewer people leave over slow answers"),
+        title: feedMsg("Hire for support, or give a team the support duty"),
+        detail: feedMsg("The cheapest way to keep the users you already have."),
+        effect: feedMsg("Fewer people leave over slow answers"),
         go: "team:hiring",
       },
     );
@@ -1028,9 +1031,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "rebuild-growth",
         horizon: "next",
-        title: tr("Add sales and marketing people"),
-        detail: tr("Move people who have spare time first, then hire."),
-        effect: tr("Raises new-user acquisition and enterprise renewals"),
+        title: feedMsg("Add sales and marketing people"),
+        detail: feedMsg("Move people who have spare time first, then hire."),
+        effect: feedMsg("Raises new-user acquisition and enterprise renewals"),
         go: "team:hiring",
       },
     );
@@ -1064,11 +1067,11 @@ export function advisorReport(s: GameState): AdvisorReport {
             {
               id: "close-stale-jobs",
               horizon: "now" as const,
-              title: tr("Close the posts the plan doesn't need ({{n}})", { n: staleList.length }),
-              detail: tr(
+              title: feedMsg("Close the posts the plan doesn't need ({{n}})", { n: staleList.length }),
+              detail: feedMsg(
                 "These posts predate this quarter's plan or are no longer needed. Closing them removes outdated roles from the hiring pipeline without firing anyone.",
               ),
-              effect: tr("Removes stale roles from the hiring pipeline"),
+              effect: feedMsg("Removes stale roles from the hiring pipeline"),
               go: "team:hiring",
               act: { t: "closeStaleJobs" } as Action,
             },
@@ -1093,9 +1096,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "fix-retention",
         horizon: "next",
-        title: tr("Talk to them first"),
-        detail: tr("Team → People care lists what each of them is missing."),
-        effect: tr("Protects team knowledge and avoids replacement costs"),
+        title: feedMsg("Talk to them first"),
+        detail: feedMsg("Team → People care lists what each of them is missing."),
+        effect: feedMsg("Protects team knowledge and avoids replacement costs"),
         go: "team:care",
       },
     );
@@ -1115,9 +1118,9 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "reset-plan",
         horizon: "next",
-        title: tr("Pick two or three goals next quarter"),
-        detail: tr("Start with the problems marked critical here."),
-        effect: tr("Makes executive effort visible and measurable"),
+        title: feedMsg("Pick two or three goals next quarter"),
+        detail: feedMsg("Start with the problems marked critical here."),
+        effect: feedMsg("Makes executive effort visible and measurable"),
         go: "company:lead",
       },
     );
@@ -1168,9 +1171,11 @@ export function advisorReport(s: GameState): AdvisorReport {
       {
         id: "fix-client-work",
         horizon: "now",
-        title: tr("Found an outsourcing company with this team"),
-        detail: tr("It can rent people to clients by the day for months at a time, which fills the gaps. Or move them to your products."),
-        effect: tr("Steady income instead of one job at a time"),
+        title: feedMsg("Found an outsourcing company with this team"),
+        detail: feedMsg(
+          "It can rent people to clients by the day for months at a time, which fills the gaps. Or move them to your products.",
+        ),
+        effect: feedMsg("Steady income instead of one job at a time"),
         go: "work:delivery",
       },
     );
@@ -1199,9 +1204,11 @@ export function advisorReport(s: GameState): AdvisorReport {
           {
             id: `subsidiary-${x.id}`,
             horizon: "now",
-            title: tr("Decide {{name}}: sell or trim", { name: x.name }),
-            detail: tr("The portfolio review suggests: {{action}}.", { action: adv.action === "sell" ? tr("sell") : tr("trim staff") }),
-            effect: tr("Stops value erosion and refocuses management"),
+            title: feedMsg("Decide {{name}}: sell or trim", { name: x.name }),
+            detail: feedMsg("The portfolio review suggests: {{action}}.", {
+              action: adv.action === "sell" ? feedMsg("sell") : feedMsg("trim staff"),
+            }),
+            effect: feedMsg("Stops value erosion and refocuses management"),
             go: "company:subs",
           },
         );
@@ -1229,9 +1236,9 @@ export function advisorReport(s: GameState): AdvisorReport {
         {
           id: `arm-requests-${x.id}`,
           horizon: "now",
-          title: tr("Answer the requests"),
-          detail: tr("Sign them yourself, or let the company run its sales."),
-          effect: tr("Months of steady income"),
+          title: feedMsg("Answer the requests"),
+          detail: feedMsg("Sign them yourself, or let the company run its sales."),
+          effect: feedMsg("Months of steady income"),
           go,
         },
       );
@@ -1257,9 +1264,9 @@ export function advisorReport(s: GameState): AdvisorReport {
         {
           id: `arm-bench-${x.id}`,
           horizon: "now",
-          title: tr("Fill the bench at {{name}}", { name: x.name }),
-          detail: tr("A salesperson or a director in the company brings more requests; a lower price does too."),
-          effect: tr("Turns waiting time into revenue"),
+          title: feedMsg("Fill the bench at {{name}}", { name: x.name }),
+          detail: feedMsg("A salesperson or a director in the company brings more requests; a lower price does too."),
+          effect: feedMsg("Turns waiting time into revenue"),
           go,
         },
       );
@@ -1292,9 +1299,9 @@ export function advisorReport(s: GameState): AdvisorReport {
         {
           id: `arm-director-${x.id}`,
           horizon: "next",
-          title: tr("Name a managing director"),
-          detail: tr("Pick someone who leads and sells well."),
-          effect: tr("More requests from clients"),
+          title: feedMsg("Name a managing director"),
+          detail: feedMsg("Pick someone who leads and sells well."),
+          effect: feedMsg("More requests from clients"),
           go,
         },
       );
@@ -1351,7 +1358,7 @@ function advisorPlanFields(r: AdvisorReport, skip?: (finding: string) => boolean
     const st: Step = {
       id: a.id,
       l: a.title,
-      why: tr("{{detail}} Effect: {{effect}}", { detail: a.detail, effect: a.effect }),
+      why: feedMsg("{{detail}} Effect: {{effect}}", { detail: a.detail, effect: a.effect }),
       key: `advisor:${a.id}`,
     };
     if (a.act) st.act = a.act;
@@ -1359,8 +1366,8 @@ function advisorPlanFields(r: AdvisorReport, skip?: (finding: string) => boolean
     return st;
   });
   return {
-    title: tr("Fix what the company advisor found"),
-    why: tr("The most urgent problems across money, products, technology, people and services."),
+    title: feedMsg("Fix what the company advisor found"),
+    why: feedMsg("The most urgent problems across money, products, technology, people and services."),
     kind: "advisor",
     base: 0,
     target: steps.length,
@@ -1427,7 +1434,7 @@ export function adoptAdvisorGoal(s: GameState): string {
       const picked = e.props.filter((o) => e.picked.includes(o.id) && o.end == null && o.kind !== "advisor");
       const drop = picked.find((o) => o.kind === "heads") ?? picked[picked.length - 1];
       if (drop) {
-        replaced = drop.title;
+        replaced = say(drop.title);
         e.picked = e.picked.filter((id) => id !== drop.id);
         e.props = e.props.filter((o) => o !== drop);
       }

@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { SkillRows, skillsOf } from "../skills";
 import { rolesIn } from "../../engine/data/people";
 import { officeName } from "../../engine/offices";
@@ -1114,16 +1115,16 @@ function jobPlanInfo(s: GameState, j: JobPost, stale: boolean): { text: string; 
     return {
       text: tr("Not part of this quarter's plan"),
       title: tr("{{v0}}The {{q}} plan doesn't ask for this role: hire only if you still want it.", {
-        v0: j.src ? tr("Asked for by an earlier plan ({{src}}). ", { src: j.src }) : tr("Posted before this quarter's plan. "),
+        v0: j.src ? tr("Asked for by an earlier plan ({{src}}). ", { src: say(j.src) }) : tr("Posted before this quarter's plan. "),
         q: s.exec?.q,
       }),
       cls: "warn",
     };
-  if (j.src) return { text: tr("Asked for by: {{src}}", { src: j.src }), title: tr("What asked for this post"), cls: "good" };
+  if (j.src) return { text: tr("Asked for by: {{src}}", { src: say(j.src) }), title: tr("What asked for this post"), cls: "good" };
   const g = jobGoal(s, j.role);
   if (g)
     return {
-      text: tr("For the quarter's plan: {{title}} ({{seat}})", { title: g.title, seat: g.seat }),
+      text: tr("For the quarter's plan: {{title}} ({{seat}})", { title: say(g.title), seat: g.seat }),
       cls: "good",
     };
   return s.exec?.held ? { text: tr("Not part of this quarter's plan"), cls: "dim" } : null;
@@ -3009,7 +3010,7 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
             <div className="lbl">{tr("Gaps on this team")}</div>
             {nd.slice(0, 3).map((n) => (
               <div key={n.role} className="small">
-                <b>{roleOf(n.role).l}</b> <span className="mute">· {tx(n.why)}</span>
+                <b>{roleOf(n.role).l}</b> <span className="mute">· {say(n.why)}</span>
               </div>
             ))}
           </div>
@@ -3244,7 +3245,7 @@ function TeamAsks({ s }: { s: GameState }) {
                 <b>
                   {x.n} × {roleOf(x.role).l}
                 </b>{" "}
-                <span className="mute">· {tx(x.why)}</span>
+                <span className="mute">· {say(x.why)}</span>
                 {s.delegate.headcount &&
                   (() => {
                     const h = askHold(s, x);
@@ -3516,7 +3517,7 @@ function TopPerformers({ s }: { s: GameState }) {
                     · {titleOf(x.p)} · {DEPT_L[roleOf(x.p.role).d] ?? ""}
                   </span>
                   <div className="tiny mute" style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
-                    {tx(x.why)}
+                    {say(x.why)}
                   </div>
                   {x.flags.length > 0 && (
                     <div className="tiny" style={{ color: "var(--warn)" }}>

@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { SortableTable } from "../SortableTable";
 import { advisorReport, type AdvisorFinding, type AdvisorReport } from "../../engine/advisor";
 import { cantAfford, goalPace, goalSolves, planCoverage, planSize, recommended, seatWorries } from "../../engine/planning";
@@ -128,14 +129,14 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
               <input
                 type="checkbox"
                 checked={ok}
-                aria-label={tx(st.l)}
+                aria-label={say(st.l)}
                 title={ok ? tr("Untick") : tr("Mark as done")}
                 onChange={(x) => dispatch({ t: "okrMark", okr: o.id, step: st.id, v: x.target.checked })}
               />
             )}
             <div>
               <span className={ok ? "faded" : undefined} style={{ textDecoration: ok ? "line-through" : undefined }}>
-                {tx(st.l)}
+                {say(st.l)}
               </span>
               {st.key.startsWith("jobs:") &&
                 (() => {
@@ -163,9 +164,9 @@ function Steps({ s, o, live }: { s: GameState; o: Okr; live?: boolean }) {
               )}
               {!ok && back && <span className="tiny dim"> {tr("· backed up by {{who}}", { who: back.name.split(" ")[0] })}</span>}
               {ok && st.by && <span className="tiny dim"> {tr("· done by {{by}}", { by: tx(st.by) })}</span>}
-              <div className="tiny mute">{tx(st.why)}</div>
-              {st.hold && !ok && <div className="tiny warn">{tr("On hold: {{why}}.", { why: tx(st.hold) })}</div>}
-              {st.fail && !ok && <div className="tiny warn">{tr("Tried: {{fail}}.", { fail: tx(st.fail) })}</div>}
+              <div className="tiny mute">{say(st.why)}</div>
+              {st.hold && !ok && <div className="tiny warn">{tr("On hold: {{why}}.", { why: say(st.hold) })}</div>}
+              {st.fail && !ok && <div className="tiny warn">{tr("Tried: {{fail}}.", { fail: say(st.fail) })}</div>}
             </div>
             {live && !ok && (st.act || st.go) && (
               <div className="row" style={{ gap: 6 }}>
@@ -280,7 +281,7 @@ function Proposal({
       <label>
         <input type="checkbox" checked={on} onChange={toggle} />
         <span>
-          <b>{tx(o.title)}</b>
+          <b>{say(o.title)}</b>
           <span className="small mute num">
             {tr("Now {{v0}} → target {{v1}}", { v0: fmtOkr(o, measure(s, o)), v1: fmtOkr(o, o.target) })}
           </span>
@@ -294,7 +295,7 @@ function Proposal({
       <details>
         <summary className="small">{tr("Why, and how. Steps: {{n}}", { n: o.steps?.length ?? 0 })}</summary>
         <div className="stack" style={{ gap: 8, paddingTop: 6 }}>
-          <span className="small mute">{tx(o.why)}</span>
+          <span className="small mute">{say(o.why)}</span>
           <Steps s={s} o={o} />
         </div>
       </details>
@@ -391,7 +392,7 @@ function Meeting({ s, r }: { s: GameState; r: AdvisorReport }) {
           {chosen.length ? (
             <ol className="planlist small">
               {chosen.map((o) => (
-                <li key={o.id}>{tx(o.title)}</li>
+                <li key={o.id}>{say(o.title)}</li>
               ))}
             </ol>
           ) : (
@@ -455,7 +456,7 @@ function LiveGoal({ s, o }: { s: GameState; o: Okr }) {
   return (
     <div className="gitem stack livegoal" style={{ gap: 8 }}>
       <div className="row between" style={{ alignItems: "flex-start", flexWrap: "nowrap" }}>
-        <b>{tx(o.title)}</b>
+        <b>{say(o.title)}</b>
         <Pill k={k}>{tr(l)}</Pill>
       </div>
       <div
@@ -518,7 +519,7 @@ function LiveGoal({ s, o }: { s: GameState; o: Okr }) {
       <details open={p.k === "behind"}>
         <summary className="small">{tr("Steps: {{n}} of {{total}} done", { n: done, total: o.steps?.length ?? 0 })}</summary>
         <div className="stack" style={{ gap: 6, paddingTop: 6 }}>
-          <span className="tiny mute">{tx(o.why)}</span>
+          <span className="tiny mute">{say(o.why)}</span>
           <Steps s={s} o={o} live />
           {(o.extra ?? 0) > 0 && (
             <span className="tiny info">{tr("New ideas since the plan was set: {{n}}. Press Re-plan to add them.", { n: o.extra })}</span>
@@ -654,9 +655,9 @@ export function Leadership({ s }: { s: GameState }) {
         <div className="card boardhero">
           <div className="stack" style={{ gap: 6 }}>
             <span className="eyebrow">{tr("Focus of {{q}}", { q: e?.q || tr("the quarter") })}</span>
-            <h2>{e?.strategy ? tx(e.strategy.title) : tr("No focus yet")}</h2>
+            <h2>{e?.strategy ? say(e.strategy.title) : tr("No focus yet")}</h2>
             <p className="small mute">
-              {e?.strategy ? tx(e.strategy.why) : tr("Call the meeting: the chiefs bring their goals and you set the focus.")}
+              {e?.strategy ? say(e.strategy.why) : tr("Call the meeting: the chiefs bring their goals and you set the focus.")}
             </p>
             {ceo && e?.strategy && (
               <div className="row small wrap" style={{ gap: 14 }}>
@@ -687,10 +688,10 @@ export function Leadership({ s }: { s: GameState }) {
                       type="button"
                       className="chip"
                       aria-pressed={x.focus === e?.strategy?.focus}
-                      title={x.why}
+                      title={say(x.why)}
                       onClick={() => dispatch({ t: "execFocus", focus: x.focus })}
                     >
-                      {x.title}
+                      {say(x.title)}
                     </button>
                   ))}
                 </div>
@@ -831,7 +832,7 @@ export function Leadership({ s }: { s: GameState }) {
                   <td className="small">
                     {h.okrs.map((o) => (
                       <div key={o.id}>
-                        {o.seat}: {tx(o.title)} ·{" "}
+                        {o.seat}: {say(o.title)} ·{" "}
                         <span className={(o.score ?? 0) >= 0.7 ? "good" : (o.score ?? 0) < 0.3 ? "bad" : "warn"}>
                           {Math.round((o.score ?? 0) * 100)}%
                         </span>{" "}
@@ -843,7 +844,7 @@ export function Leadership({ s }: { s: GameState }) {
                     <b>{Math.round(h.avg * 100)}%</b>
                     {h.misread && (
                       <div className="tiny warn" style={{ fontWeight: 400 }}>
-                        {tr("focus off: {{misread}}", { misread: tx(h.misread) })}
+                        {tr("focus off: {{misread}}", { misread: say(h.misread) })}
                       </div>
                     )}
                   </td>

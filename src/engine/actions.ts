@@ -1142,7 +1142,7 @@ function run(s: GameState, a: Action): string {
         if (err) errs.push(`${roleOf(x.role).l}: ${err}`);
         else {
           n += x.n;
-          if (s.jobs[0]) s.jobs[0].src = `${x.team.name} asked: ${x.why}`;
+          if (s.jobs[0]) s.jobs[0].src = feedMsg("{{team}} asked: {{why}}", { team: x.team.name, why: x.why });
         }
       }
       return errs.length ? errs.join(" ") : n ? "" : tr("Nothing to post.");

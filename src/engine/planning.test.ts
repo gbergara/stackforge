@@ -1,4 +1,5 @@
 // [#352] Strategy, advisor, chiefs' goals and the quarter's plan work as one system.
+import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, deserialize, newGame, serialize, tick, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
@@ -91,7 +92,7 @@ describe("[#352] the plan answers the problems", () => {
   it("the plan says how much money is missing, stops hiring, and names the round it can raise", () => {
     broke();
     const steps = proposals(s).find((o) => o.kind === "runway")!.steps!;
-    expect(steps.find((x) => x.key === "nav:costgap")?.l).toMatch(/^Find €[\d,]+ a month: about \d+ salaries/);
+    expect(plain(steps.find((x) => x.key === "nav:costgap")?.l)).toMatch(/^Find €[\d,]+ a month: about \d+ salaries/);
     for (const o of proposals(s).filter((x) => ["rev", "mrr", "runway", "profit", "users"].includes(x.kind)))
       expect([o.kind, (o.steps ?? []).filter((x) => (x.act as { t?: string })?.t === "postJob").length]).toEqual([o.kind, 0]);
   });
@@ -212,7 +213,7 @@ describe("[#352] the meeting", () => {
     s.cash = 25_000;
     s.bank = true;
     for (let i = 0; i < 35 && !goal.steps![0].hold; i++) tick(s);
-    expect(s.exec!.props[0].steps![0].hold).toMatch(/less than 6 months/);
+    expect(plain(s.exec!.props[0].steps![0].hold)).toMatch(/less than 6 months/);
     expect(s.jobs).toHaveLength(0);
   });
   it("due diligence on one company isn't done because you bought another", async () => {

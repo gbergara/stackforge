@@ -1,4 +1,5 @@
 //! What someone is doing today, in words (`src/engine/activity.ts`). Labels are English; the game translates them.
+use crate::feed::FeedText;
 use crate::json::Num;
 use crate::state::{Activity, ActivityDetail, ActivityTarget, TaskContext};
 
@@ -71,7 +72,11 @@ fn label(d: &ActivityDetail) -> String {
         },
         "research" => named(&d.topic, "Research", "Research: done"),
         "innovation" => named(&d.topic, "Innovation time", "Innovation time: research"),
-        "strategy" => named(&d.title, "Strategy", "Setting the company's strategy"),
+        "strategy" => named(
+            &d.title.as_ref().map(FeedText::plain),
+            "Strategy",
+            "Setting the company's strategy",
+        ),
         "legal" => match (n(d.pending), n(d.contractors)) {
             (0.0, 0.0) => "Legal: contracts, compliance and IP".into(),
             (0.0, b2b) => format!("Legal: reviewing {b2b} contractor agreements"),

@@ -1,6 +1,6 @@
 import { runway } from "./runway";
 import { ownPct } from "./core";
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, type FeedMessage, say } from "../i18n/messages";
 import { boardAfterRound, vote } from "./board";
 import { investorInterest } from "./eras";
 import { tr, kept } from "../i18n/core";
@@ -120,40 +120,40 @@ export function profitQuarters(s: GameState) {
   return n;
 }
 /** What investors want before they take a meeting. */
-export function needs(s: GameState, k: string): [string, boolean][] {
+export function needs(s: GameState, k: string): [FeedMessage, boolean][] {
   const team = s.people.length,
     m = mrr(s),
     form = s.company?.form;
   switch (k) {
     case "angel":
       return [
-        [tr("A limited company or a corporation: investors buy shares"), form === "llc" || form === "corp"],
-        [tr("A product in development or launched"), s.products.length > 0],
+        [feedMsg("A limited company or a corporation: investors buy shares"), form === "llc" || form === "corp"],
+        [feedMsg("A product in development or launched"), s.products.length > 0],
       ];
     // [M120] each test shows where you are now
     case "seed":
       return [
-        [tr("{{goal}} MRR (now {{now}})", { goal: "€5k", now: fmtK(m) }), m >= 5000],
-        [tr("{{n}} or more people (now {{now}})", { n: 3, now: team }), team >= 3],
+        [feedMsg("{{goal}} MRR (now {{now}})", { goal: "€5k", now: fmtK(m) }), m >= 5000],
+        [feedMsg("{{n}} or more people (now {{now}})", { n: 3, now: team }), team >= 3],
       ];
     case "A":
       return [
-        [tr("{{goal}} MRR (now {{now}})", { goal: "€50k", now: fmtK(m) }), m >= 50_000],
-        [tr("{{n}} or more people (now {{now}})", { n: 8, now: team }), team >= 8],
+        [feedMsg("{{goal}} MRR (now {{now}})", { goal: "€50k", now: fmtK(m) }), m >= 50_000],
+        [feedMsg("{{n}} or more people (now {{now}})", { n: 8, now: team }), team >= 8],
       ];
     case "B":
       return [
-        [tr("{{goal}} ARR (now {{now}})", { goal: "€2M", now: fmtK(m * 12) }), m * 12 >= 2e6],
-        [tr("{{n}} or more people (now {{now}})", { n: 25, now: team }), team >= 25],
+        [feedMsg("{{goal}} ARR (now {{now}})", { goal: "€2M", now: fmtK(m * 12) }), m * 12 >= 2e6],
+        [feedMsg("{{n}} or more people (now {{now}})", { n: 25, now: team }), team >= 25],
       ];
     case "C":
-      return [[tr("{{goal}} ARR (now {{now}})", { goal: "€10M", now: fmtK(m * 12) }), m * 12 >= 1e7]];
+      return [[feedMsg("{{goal}} ARR (now {{now}})", { goal: "€10M", now: fmtK(m * 12) }), m * 12 >= 1e7]];
     case "ipo":
       return [
-        [tr("{{goal}} ARR (now {{now}})", { goal: "€50M", now: fmtK(m * 12) }), m * 12 >= 5e7],
-        [tr("3 profitable quarters in a row"), profitQuarters(s) >= 3],
-        [tr("A CFO (Finance Manager or above)"), hasCFO(s)],
-        [tr("A corporation (SA): only an SA can list"), form === "corp"],
+        [feedMsg("{{goal}} ARR (now {{now}})", { goal: "€50M", now: fmtK(m * 12) }), m * 12 >= 5e7],
+        [feedMsg("3 profitable quarters in a row"), profitQuarters(s) >= 3],
+        [feedMsg("A CFO (Finance Manager or above)"), hasCFO(s)],
+        [feedMsg("A corporation (SA): only an SA can list"), form === "corp"],
       ];
   }
   return [];
@@ -222,7 +222,7 @@ export function pitch(s: GameState): string {
   if (!r) return tr("You're already public.");
   if (s.termSheet) return tr("You already have a term sheet on the table.");
   const miss = needs(s, r.k).filter((x) => !x[1]);
-  if (miss.length) return tr("Investors want: {{v0}}.", { v0: miss.map((x) => x[0]).join(", ") });
+  if (miss.length) return tr("Investors want: {{v0}}.", { v0: miss.map((x) => say(x[0])).join(", ") });
   if ((s.pitchAfter ?? 0) > s.day)
     return tr("Investors remember your last pitch. Try again in {{v0}} days.", { v0: s.pitchAfter! - s.day });
   const g = rng(s),
@@ -343,7 +343,7 @@ export function monthsTo(s: GameState, targetMrr: number): number | null {
  * climate unless runway forces it. Not qualified yet: what's missing and when growth gets you there. */
 export function fundingAdvice(
   s: GameState,
-): { who: Person; title: string; text: string; raise: boolean; level: "good" | "warn" | "tip" } | null {
+): { who: Person; title: FeedMessage; text: FeedMessage; raise: boolean; level: "good" | "warn" | "tip" } | null {
   const r = nextRound(s);
   if (!r || !s.company) return null;
   const cfo = s.people.find((p) => !p.founder && p.role === "accountant" && p.track === "mgr" && p.level >= 4);
@@ -364,26 +364,26 @@ export function fundingAdvice(
       raise,
       level: raise ? "good" : "tip",
       title: raise
-        ? tr("{{name}} recommends raising the {{l}} now", { name, l: r.l })
-        : tr("{{name}} suggests waiting before the {{l}}", { name, l: r.l }),
+        ? feedMsg("{{name}} recommends raising the {{l}} now", { name, l: r.l })
+        : feedMsg("{{name}} suggests waiting before the {{l}}", { name, l: r.l }),
       text: raise
-        ? tr(
+        ? feedMsg(
             "You qualify. {{v0}} Roughly {{v1}} at a valuation near {{v2}}. About {{v3}}% of pitches get a term sheet: expect to try more than once. Pitch in Finance → Investors.",
             {
               v0:
                 run < 12
-                  ? tr("With {{v0}} months of runway, money first.", { v0: run.toFixed(1) })
-                  : tr("Investors are {{v0}} this year.", { v0: seen >= 1 ? "keen" : "open" }),
+                  ? feedMsg("With {{v0}} months of runway, money first.", { v0: run.toFixed(1) })
+                  : feedMsg("Investors are {{v0}} this year.", { v0: seen >= 1 ? "keen" : "open" }),
               v1: fmtK(r.inv),
               v2: fmtK(Math.max(r.floor * Math.min(1.5, Math.max(0.4, cl)), valuation(s))),
               v3: Math.round((pitchOdds(s)?.p ?? 0) * 100),
             },
           )
         : rich
-          ? tr("You qualify, but the company has more money than this round would bring. Raising now only gives shares away.")
-          : tr(
+          ? feedMsg("You qualify, but the company has more money than this round would bring. Raising now only gives shares away.")
+          : feedMsg(
               "You qualify, but the market for funding looks cold this year and you have {{v0}}. A better climate means a better price and less of the company given away.",
-              { v0: run >= 99 ? tr("no money worries") : tr("{{v0}} months of runway", { v0: run.toFixed(0) }) },
+              { v0: run >= 99 ? feedMsg("no money worries") : feedMsg("{{v0}} months of runway", { v0: run.toFixed(0) }) },
             ),
     };
   }
@@ -397,14 +397,14 @@ export function fundingAdvice(
     who,
     raise: false,
     level: "tip",
-    title: tr("{{name}} on the {{l}}: not yet", { name, l: r.l }),
-    text: tr("Still missing: {{v0}}.{{v1}}", {
-      v0: miss.join("; "),
+    title: feedMsg("{{name}} on the {{l}}: not yet", { name, l: r.l }),
+    text: feedMsg("Still missing: {{v0}}.{{v1}}", {
+      v0: miss.reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })),
       v1:
         t != null && t > 0
-          ? tr(" At the recent growth, revenue gets there in about {{t}} month{{v1}}.", { t, v1: t === 1 ? "" : "s" })
+          ? feedMsg(" At the recent growth, revenue gets there in about {{t}} month{{v1}}.", { t, v1: t === 1 ? "" : "s" })
           : arrNeed
-            ? tr(" Recurring revenue isn't growing fast enough to get there on its own: grow it first.")
+            ? feedMsg(" Recurring revenue isn't growing fast enough to get there on its own: grow it first.")
             : "",
     }),
   };

@@ -1,4 +1,5 @@
 // [#335] [#351] Company advisor: what holds the company back today, area by area, with who answers for it and what to do.
+import { say } from "../i18n/messages";
 import { useState } from "react";
 import {
   ADVISOR_AREAS,
@@ -88,9 +89,9 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
       <div className="stack advisor-do" style={{ gap: 8 }}>
         {acts.map((a) => (
           <div key={a.id} className="stack advisor-action" style={{ gap: 4 }} data-advisor-action={a.id}>
-            <b className="small">{a.title}</b>
-            <span className="small mute">{a.detail}</span>
-            <span className="tiny good">{a.effect}</span>
+            <b className="small">{say(a.title)}</b>
+            <span className="small mute">{say(a.detail)}</span>
+            <span className="tiny good">{say(a.effect)}</span>
             <div className="row" style={{ gap: 5 }}>
               {a.act && (
                 <button type="button" className="btn sm primary" onClick={() => dispatch(a.act!)}>
@@ -101,7 +102,7 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
                 <button
                   type="button"
                   className={"btn sm" + (a.act ? " ghost" : "")}
-                  aria-label={tr("Go there: {{title}}", { title: a.title })}
+                  aria-label={tr("Go there: {{title}}", { title: say(a.title) })}
                   onClick={() => goPlace(a.go, a.product)}
                 >
                   {tr("Go there")} ›

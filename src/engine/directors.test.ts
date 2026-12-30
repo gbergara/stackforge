@@ -1,4 +1,5 @@
 // [#357] The quarter's plan gets carried out: by chiefs, by directors behind them, and never silently ignored.
+import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
 import { act, newGame, tick, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
@@ -134,7 +135,7 @@ describe("[#357] no step waits in silence", () => {
     plan(goal([bugs()], "bugs"), goal([feat], "features"));
     weeks(4);
     expect(s.products[0].priorities.bugs).toBe(0.6);
-    expect(feat.hold).toMatch(/bugs first/);
+    expect(plain(feat.hold)).toMatch(/bugs first/);
   });
 });
 
@@ -156,7 +157,7 @@ describe("[#357] entering a market", () => {
     plan(o);
     weeks(3);
     expect(s.products).toHaveLength(1);
-    expect(step(o).hold).toMatch(/three engineers/);
+    expect(plain(step(o).hold)).toMatch(/three engineers/);
     s.teams.find((x) => x.id === "t1")!.members.push(hire("backend").id, hire("backend").id);
     weeks(5);
     expect(s.products).toHaveLength(2);
@@ -228,6 +229,6 @@ it("[#357] the plan's message names a director by title, never as null", async (
   buildOrg(director("backend"));
   const o = goal([bugs()], "bugs");
   plan(o);
-  expect(planText(s, [o])).toMatch(/Bugs first: P\d+ \([^)n]/);
+  expect(plain(planText(s, [o]))).toMatch(/Bugs first: P\d+ \([^)n]/);
   expect(planText(s, [o])).not.toContain("null");
 });

@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { teamLabel } from "../../engine/teamNames";
 import { groupSubHeads } from "../../engine/outsourcing";
 import { numLoc } from "../../engine/core";
@@ -310,7 +311,7 @@ export function AllHands({ s }: Props) {
               {STAGES.slice(0, t.to + 1).map((st) => (
                 <li key={st.k} className={"ahms" + (st.k <= t.to ? " reached" : "")}>
                   {st.k > 0 && st.k < t.to ? "✓ " : st.k === t.to ? "★ " : ""}
-                  {tx(st.l)}
+                  {say(st.l)}
                 </li>
               ))}
             </ol>
@@ -342,7 +343,7 @@ export function AllHands({ s }: Props) {
               </div>
             </div>
             <div className="small">
-              <b>{tr("Leadership note:")}</b> {tx(note)}
+              <b>{tr("Leadership note:")}</b> {say(note)}
             </div>
             <div className="stack" style={{ gap: 4 }}>
               <span className="tiny muted">{tr("Teams and people who got us here")}</span>
@@ -455,7 +456,7 @@ export function AllHands({ s }: Props) {
                 </div>
               </div>
               <div className="small">
-                <b>{tr("Leadership note:")}</b> {tx(note)}
+                <b>{tr("Leadership note:")}</b> {say(note)}
               </div>
               <div className="tiny mute">
                 {tr(
@@ -668,7 +669,7 @@ export function AllHands({ s }: Props) {
           </div>
           {G.strategy && (
             <span className="small">
-              <b>{tr("Focus: {{strategy}}.", { strategy: G.strategy })}</b> <span className="mute">{tx(G.why)}</span>
+              <b>{tr("Focus: {{strategy}}.", { strategy: say(G.strategy) })}</b> <span className="mute">{say(G.why)}</span>
             </span>
           )}
           {G.goals.length ? (
@@ -676,7 +677,7 @@ export function AllHands({ s }: Props) {
               <div key={i} className="ahgoal">
                 <div className="row between small">
                   <span>
-                    <b>{tx(g.title)}</b>{" "}
+                    <b>{say(g.title)}</b>{" "}
                     <span className="mute">
                       · {g.seat} · {g.who}
                     </span>
@@ -710,7 +711,7 @@ export function AllHands({ s }: Props) {
           ) : (
             <span className="mute">{tr("No leadership goals for this quarter. They come with C-level seats (Company → Leadership).")}</span>
           )}
-          {G.misread && <span className="small warn">{tr("The CEO misread the numbers: {{misread}}", { misread: G.misread })}</span>}
+          {G.misread && <span className="small warn">{tr("The CEO misread the numbers: {{misread}}", { misread: say(G.misread) })}</span>}
           {G.goals.length > 0 && <span className="small mute">{tr("0.7 is a good score: goals are meant to stretch.")}</span>}
         </section>
       </div>

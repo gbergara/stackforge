@@ -4,7 +4,7 @@ use serde::Deserialize;
 use crate::careers::post_title;
 use crate::crew::TOP_MANAGER;
 use crate::desks::{self, NEARLY, Preferences};
-use crate::feed::msg;
+use crate::feed::{FeedText, msg};
 use crate::hiring::{blocked, market, seat_taken};
 use crate::hr;
 use crate::js::{euros, round};
@@ -40,7 +40,7 @@ pub struct Post {
     pub brief: Option<Brief>,
     /// the leaver this hire stands in for
     pub replaces: Option<String>,
-    pub src: Option<String>,
+    pub src: Option<FeedText>,
     pub rec: Option<String>,
 }
 

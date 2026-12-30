@@ -1,4 +1,5 @@
 // [#335] [#350] An outsourcing company of the group, shown as the company it is: its office, clients, people and money.
+import { say } from "../../i18n/messages";
 import { salePrice } from "../../engine/acquisitions";
 import { useState, type ReactNode } from "react";
 import { fmt$, shortDate, type GameState, type Offer, type Team } from "../../engine";
@@ -296,7 +297,7 @@ function OfferRow({ s, o, teams }: { s: GameState; o: Offer; teams: Team[] }) {
   return (
     <div className="suboffer row between" data-offer={o.id} style={{ gap: 8, flexWrap: "wrap" }}>
       <div>
-        <b>{tx(o.title)}</b>
+        <b>{say(o.title)}</b>
         <div className="tiny mute">{tr("{{client}} · {{d}} person-days · due in {{dl}} days", { client: o.client, d: o.d, dl: o.dl })}</div>
         {late && <div className="tiny warn">{tr("This team would need about {{n}} days: it would be late.", { n: eta })}</div>}
       </div>

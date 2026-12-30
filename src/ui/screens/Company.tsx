@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { CNAME } from "../../engine/data/people";
 import { homeCc } from "../../engine/data/offices";
 import { formLabel } from "../../engine/incorporation";
@@ -662,7 +663,7 @@ function IncorpList({ s }: { s: GameState }) {
                     : tr("Expected {{d}}", { d: dateStr(s, due) })}
               </b>
               <span>
-                {tx(st.l)}
+                {say(st.l)}
                 {st.fee ? ` · ${fmt$(st.fee)}` : ""}
               </span>
             </li>

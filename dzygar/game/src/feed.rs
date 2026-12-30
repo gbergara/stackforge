@@ -3,6 +3,7 @@
 use std::sync::OnceLock;
 
 use regex_lite::{Regex, RegexBuilder};
+use serde::{Deserialize, Serialize};
 
 use crate::js::text;
 use crate::json::{Json, Map, Num};
@@ -20,6 +21,46 @@ pub fn msg(key: &str, params: &[(&str, Value)]) -> FeedMessage {
     FeedMessage {
         key: key.to_owned(),
         params: (!params.is_empty()).then(map),
+    }
+}
+
+/// Text the game keeps: a message, or plain English from an older game.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FeedText {
+    Msg(FeedMessage),
+    Text(String),
+}
+impl Default for FeedText {
+    fn default() -> Self {
+        Self::Text(String::new())
+    }
+}
+impl From<FeedMessage> for FeedText {
+    fn from(m: FeedMessage) -> Self {
+        Self::Msg(m)
+    }
+}
+impl From<&str> for FeedText {
+    fn from(t: &str) -> Self {
+        Self::Text(t.to_owned())
+    }
+}
+impl From<FeedText> for Value {
+    fn from(t: FeedText) -> Self {
+        Self(serde_json::to_value(t).unwrap_or_default())
+    }
+}
+impl FeedText {
+    /// In English, with its values filled in.
+    pub fn plain(&self) -> String {
+        match self {
+            Self::Msg(m) => render(m),
+            Self::Text(t) => t.clone(),
+        }
+    }
+    pub fn is_empty(&self) -> bool {
+        matches!(self, Self::Text(t) if t.is_empty())
     }
 }
 

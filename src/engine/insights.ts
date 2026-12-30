@@ -1,3 +1,4 @@
+import { say } from "../i18n/messages";
 import { cashPace } from "./runway";
 import { homeCc } from "./data/offices";
 import { tr } from "../i18n/core";
@@ -182,7 +183,7 @@ export function insights(s: GameState): Insight[] {
   }
   {
     const fa = fundingAdvice(s);
-    if (fa?.raise) out.push({ level: "tip", title: fa.title, text: fa.text, go: "finance" });
+    if (fa?.raise) out.push({ level: "tip", title: say(fa.title), text: say(fa.text), go: "finance" });
   }
   for (const t of s.teams) {
     const w = spreadThin(s, t);

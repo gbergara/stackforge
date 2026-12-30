@@ -1,13 +1,13 @@
 import { hiringFreeze } from "./layoffs";
 import { canAfford } from "./runway";
 import { teamMsg } from "./teamNames";
-import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr, kept } from "../i18n/core";
 import type { ProbationReview } from "./exits";
 import { craftOf } from "./people";
 import { orgOf, applyOrg, placeTeam } from "./orgs";
-import { opsNeed } from "./reliability";
+import { opsNeedMsg } from "./reliability";
 import { logCareer } from "./people";
 import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
@@ -89,7 +89,7 @@ export const buildHasRoom = (s: GameState) => s.products.some((p) => p.stage ===
 
 export interface Need {
   role: RoleId;
-  why: string;
+  why: FeedMessage;
   weight: number /** [M120] how many people it takes (default 1) */;
   n?: number /** [M120] the product it is for; company-wide needs (HR, finance) have none */;
   pid?: string;
@@ -130,7 +130,7 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         role: "recruiter",
         weight: 3,
         n: Math.max(1, Math.ceil(((0.8 - hrCov(s)) * staff) / 60)),
-        why: tr("{{staff}} staff and HR covers {{v1}}% of them (about one HR person per 60 is usual)", {
+        why: feedMsg("{{staff}} staff and HR covers {{v1}}% of them (about one HR person per 60 is usual)", {
           staff,
           v1: Math.round(hrCov(s) * 100),
         }),
@@ -141,7 +141,7 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         out.push({
           role: "recruiter",
           weight: 2.5,
-          why: tr(
+          why: feedMsg(
             "{{openings}} open position{{v1}} with {{recruiters}} recruiter{{v3}} (one runs about a dozen at a time); recruiting coverage is {{v2}}%",
             {
               openings: ra.openings,
@@ -161,10 +161,10 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         role: "accountant",
         weight: 2.5,
         n: Math.max(1, Math.ceil(staff / 40 - f)),
-        why: tr("{{staff}} staff for {{v1}} accountants' worth of capacity (payroll, budgets, taxes)", { staff, v1: f.toFixed(1) }),
+        why: feedMsg("{{staff}} staff for {{v1}} accountants' worth of capacity (payroll, budgets, taxes)", { staff, v1: f.toFixed(1) }),
       });
     else if (s.receivables.length > 10 * Math.max(0.5, f))
-      out.push({ role: "accountant", weight: 2, why: tr("{{length}} unpaid invoices to chase", { length: s.receivables.length }) });
+      out.push({ role: "accountant", weight: 2, why: feedMsg("{{length}} unpaid invoices to chase", { length: s.receivables.length }) });
   }
   // Client teams: their work is contracts, not products. When they are at the policy's job or time limit and
   // fitting offers are waiting, they need one more person for the work they actually deliver.
@@ -215,14 +215,14 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
           weight: 3.5 + (atJobs ? 0.5 : 0) + Math.min(1.5, waiting / 2),
           n: 1,
           pid: `clients:${t.id}`,
-          why: tr(
+          why: feedMsg(
             "{{active}} active client job{{v1}} for {{members}} people at a limit of {{lim}}{{waiting}}: another {{role}} adds capacity.",
             {
               active: mine.length,
               v1: mine.length === 1 ? "" : "s",
               members: t.members.length,
               lim,
-              waiting: waiting ? tr(" and {{n}} open offer{{v2}} waiting", { n: waiting, v2: waiting === 1 ? "" : "s" }) : "",
+              waiting: waiting ? feedMsg(" and {{n}} open offer{{v2}} waiting", { n: waiting, v2: waiting === 1 ? "" : "s" }) : "",
               role: roleOf(role).l.toLowerCase(),
             },
           ),
@@ -279,28 +279,37 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
           role: "support",
           weight: 3 + need - sup,
           n: Math.max(1, Math.ceil(need - sup)),
-          why: tr("{{name}} gets {{v1}} support tickets a day; square-root staffing needs {{v2}} effective agents, {{v3}}", {
+          why: feedMsg("{{name}} gets {{v1}} support tickets a day; square-root staffing needs {{v2}} effective agents, {{v3}}", {
             name: p.name,
             v1: ticketRate(p).toFixed(1),
             v2: need.toFixed(1),
-            v3: sup ? tr("{{n}} answer now", { n: sup.toFixed(1) }) : tr("there are none"),
+            v3: sup ? feedMsg("{{n}} answer now", { n: sup.toFixed(1) }) : feedMsg("there are none"),
           }),
         });
       if (mine(p.id, "growth") && !has(p.id, "growth", "marketing") && p.users < CATS[p.cat].M * 0.2)
-        out.push({ role: "marketer", weight: 2, why: tr("nobody markets {{name}}; users only come by word of mouth", { name: p.name }) });
+        out.push({
+          role: "marketer",
+          weight: 2,
+          why: feedMsg("nobody markets {{name}}; users only come by word of mouth", { name: p.name }),
+        });
       if (mine(p.id, "growth") && p.stage === "live" && CATS[p.cat].b2b && !has(p.id, "growth", "sales"))
-        out.push({ role: "sales", weight: 2, why: tr("{{name}} sells to businesses and nobody is selling it", { name: p.name }) });
+        out.push({ role: "sales", weight: 2, why: feedMsg("{{name}} sells to businesses and nobody is selling it", { name: p.name }) });
       {
-        const need = opsNeed(s, p);
+        const need = opsNeedMsg(s, p);
         if (mine(p.id, "ops") && (need || (p.users > 5000 && !has(p.id, "ops", "ops"))))
           out.push({
             role: "ops",
             weight: need ? 3 : 2.5,
-            why: need || tr("{{name}} has {{v1}}k users and no one runs the servers", { name: p.name, v1: Math.round(p.users / 1000) }),
+            why:
+              need || feedMsg("{{name}} has {{v1}}k users and no one runs the servers", { name: p.name, v1: Math.round(p.users / 1000) }),
           });
       }
       if (mine(p.id, "build") && p.frozen == null && p.bugs > 15 + p.users / 1000 && !has(p.id, "build", "qa"))
-        out.push({ role: "qa", weight: 1.5, why: tr("{{v0}} open bugs on {{name}} and no QA", { v0: Math.round(p.bugs), name: p.name }) });
+        out.push({
+          role: "qa",
+          weight: 1.5,
+          why: feedMsg("{{v0}} open bugs on {{name}} and no QA", { v0: Math.round(p.bugs), name: p.name }),
+        });
     }
     if (!mine(p.id, "build") || p.frozen != null) {
       for (let i = n0; i < out.length; i++) out[i].pid = p.id;
@@ -314,14 +323,14 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         role: p.tech.client ? "mobile" : p.tech.frontend ? "fullstack" : "backend",
         weight: 1 + req / 3,
         n: Math.max(1, Math.min(6 - eng, Math.ceil(req / 3))),
-        why: tr("{{req}} feature requests are waiting on {{name}}", { req, name: p.name }),
+        why: feedMsg("{{req}} feature requests are waiting on {{name}}", { req, name: p.name }),
       });
     const stuck = (p.tasks || []).filter((x) => x.done < x.total && !x.who.length).map((x) => x.kind);
     if (!saturated && stuck.includes("Design") && !has(p.id, "build", "design"))
       out.push({
         role: "designer",
         weight: 1.5,
-        why: tr("design work on {{name}} is waiting and nobody designs for it", { name: p.name }),
+        why: feedMsg("design work on {{name}} is waiting and nobody designs for it", { name: p.name }),
       });
     for (let i = n0; i < out.length; i++) out[i].pid = p.id;
   }
@@ -426,7 +435,7 @@ export function delegatedAsks(s: GameState): string[] {
       auto: true,
     } as never);
     if (err) continue;
-    if (s.jobs[0]) s.jobs[0].src = `${x.team.name} asked: ${x.why}`;
+    if (s.jobs[0]) s.jobs[0].src = feedMsg("{{team}} asked: {{why}}", { team: x.team.name, why: x.why });
     out.push(`${lead.name.split(" ")[0]} (${x.team.name}): ${x.n} × ${roleOf(x.role).l}`);
   }
   if (out.length)
@@ -941,20 +950,20 @@ export function newTeamNeed(
   role: RoleId,
   pid?: string,
   clients = false,
-): { name: string; duties: Duty[]; pid?: string; why: string } | null {
+): { name: string; duties: Duty[]; pid?: string; why: FeedMessage } | null {
   if (!s.teams.length) return null;
   const duty: Duty = clients ? "clients" : dutyOfRole(role);
   if (clients && !s.teams.some((t) => t.focus === "clients" || t.duties?.includes("clients")))
     return {
       name: DUTY_TEAM.clients,
       duties: ["clients"],
-      why: tr("Nobody does client work full-time: a team that only takes client jobs delivers on time and sells more."),
+      why: feedMsg("Nobody does client work full-time: a team that only takes client jobs delivers on time and sells more."),
     };
   if (!clients && duty !== "build" && !s.teams.some((t) => covers(t, duty)))
     return {
       name: DUTY_TEAM[duty],
       duties: [duty],
-      why: tr("No team has the {{duty}} duty: the new {{v1}} would have nothing to do in a team that only does other work.", {
+      why: feedMsg("No team has the {{duty}} duty: the new {{v1}} would have nothing to do in a team that only does other work.", {
         duty,
         v1: roleOf(role).l.toLowerCase(),
       }),
@@ -968,7 +977,7 @@ export function newTeamNeed(
         name: `${p.name} squad ${s.teams.filter((x) => x.name.startsWith(p.name)).length + 2}`,
         duties: ["build"],
         pid,
-        why: tr(
+        why: feedMsg(
           "{{name}} already has {{length}} people: past 9, meetings and coordination eat the extra hands (Scrum Guide; Brooks's law). A second team on {{v2}}.",
           { name: t.name, length: t.members.length, v2: p.name },
         ),
@@ -1070,7 +1079,7 @@ export function closeDuplicateJobs(s: GameState): string {
 
 /** [M120] The company's needs, once each: a product's need is shared by every team on it (the most urgent asker
  * keeps it), a company-wide one (HR, finance) counts once. */
-export function pooledNeeds(s: GameState): { team: Team; role: RoleId; n: number; why: string; pid?: string; w: number }[] {
+export function pooledNeeds(s: GameState): { team: Team; role: RoleId; n: number; why: FeedMessage; pid?: string; w: number }[] {
   const ctx = teamNeedsContext(),
     all = s.teams.flatMap((t) =>
       teamNeeds(s, t, ctx).map((nd) => ({ team: t, role: nd.role, n: nd.n ?? 1, why: nd.why, pid: nd.pid, w: nd.weight })),
@@ -1088,7 +1097,7 @@ export function pooledNeeds(s: GameState): { team: Team; role: RoleId; n: number
 /** [M120] What the teams still ask for once the posts already open are counted: each opening covers one need,
  * the asking team's own posts first, then posts of a team on the same product, then posts with no team (any post of
  * the role, for company-wide needs). Recomputed from scratch every time, so it follows hires and closed posts. */
-export function teamAsks(s: GameState): { team: Team; role: RoleId; n: number; why: string }[] {
+export function teamAsks(s: GameState): { team: Team; role: RoleId; n: number; why: FeedMessage }[] {
   const left = new Map(s.jobs.map((j) => [j.id, j.count ?? 1]));
   const onP = (tid: string, pid?: string) =>
     !!pid && !!s.teams.find((t) => t.id === tid)?.alloc.some((a) => a.target.kind === "product" && a.target.id === pid);
@@ -1102,7 +1111,7 @@ export function teamAsks(s: GameState): { team: Team; role: RoleId; n: number; w
     }
     return got;
   };
-  const out: { team: Team; role: RoleId; n: number; why: string }[] = [];
+  const out: { team: Team; role: RoleId; n: number; why: FeedMessage }[] = [];
   for (const nd of pooledNeeds(s)) {
     let n = nd.n;
     n -= take(n, (j) => j.role === nd.role && j.team === nd.team.id);

@@ -1,4 +1,5 @@
 import { t as translate, tr } from "../i18n/core";
+import { type FeedText, plain, say } from "../i18n/messages";
 import type { Activity, TaskKind } from "./types";
 
 export type ProductWork = "sales" | "marketing" | "support" | "ops" | "sre" | "sec" | "bugs" | "refactor";
@@ -12,7 +13,7 @@ export type ActivityDetail =
   | { kind: "teaching" | "paperwork" | "finance" | "brand" | "prospecting" | "bizdev" }
   | { kind: "hr"; openings: number }
   | { kind: "research" | "innovation"; topic?: string }
-  | { kind: "strategy"; title?: string }
+  | { kind: "strategy"; title?: FeedText }
   | { kind: "legal"; pending: number; contractors: number }
   | { kind: "department"; department: string; count: number }
   | { kind: "lead"; team: string }
@@ -66,7 +67,7 @@ function format(detail: ActivityDetail, t: typeof tr, compact = false): string {
     case "innovation":
       return d.topic ? t("Innovation time: {{topic}}", d) : t("Innovation time: research");
     case "strategy":
-      return d.title ? t("Strategy: {{title}}", d) : t("Setting the company's strategy");
+      return d.title ? t("Strategy: {{title}}", { title: t === tr ? say(d.title) : plain(d.title) }) : t("Setting the company's strategy");
     case "legal":
       return d.pending
         ? t("Legal: registering {{v0}}", { v0: d.pending === 1 ? t("a subsidiary") : t("{{pending}} subsidiaries", d) })

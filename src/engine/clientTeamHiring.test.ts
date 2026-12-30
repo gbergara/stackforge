@@ -1,5 +1,6 @@
 // [#318] Client teams ask for headcount when their jobs/time are at the policy limit and fitting offers are waiting;
 // delegated headcount posts the job like any other team's lead does.
+import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import { act, newGame, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -67,10 +68,10 @@ describe("[#318] Client team headcount ask", () => {
     const { s, team } = setup();
     act(s, { t: "clientPolicy", v: { maxJobs: 1, maxShare: 1, minDay: 0, minDays: 0, maxDays: 9999 } });
     const needs = teamNeeds(s, team);
-    expect(needs.some((x) => x.role === "backend" && /active client job/.test(x.why))).toBe(true);
+    expect(needs.some((x) => x.role === "backend" && /active client job/.test(plain(x.why)))).toBe(true);
     expect(teamAsks(s).some((x) => x.team.id === team.id && x.role === "backend")).toBe(true);
     s.offers = [];
-    expect(teamNeeds(s, team).some((x) => /active client job/.test(x.why))).toBe(false);
+    expect(teamNeeds(s, team).some((x) => /active client job/.test(plain(x.why)))).toBe(false);
   });
 
   it("also triggers at the time cap, and posts the job when headcount is delegated", () => {
@@ -82,12 +83,12 @@ describe("[#318] Client team headcount ask", () => {
     const out = delegatedAsks(s);
     expect(out).toHaveLength(1);
     expect(out[0]).toContain("Client squad");
-    expect(s.jobs.some((j) => j.team === team.id && j.role === "backend" && j.src?.includes("Client squad"))).toBe(true);
+    expect(s.jobs.some((j) => j.team === team.id && j.role === "backend" && plain(j.src).includes("Client squad"))).toBe(true);
   });
 
   it("does not ask while below the limit and time cap", () => {
     const { s, team } = setup(320);
     act(s, { t: "clientPolicy", v: { maxJobs: 3, maxShare: 1, minDay: 0, minDays: 0, maxDays: 9999 } });
-    expect(teamAsks(s).some((x) => x.team.id === team.id && /active client job/.test(x.why))).toBe(false);
+    expect(teamAsks(s).some((x) => x.team.id === team.id && /active client job/.test(plain(x.why)))).toBe(false);
   });
 });

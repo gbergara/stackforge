@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { SortableTable, type TableSort } from "../SortableTable";
 import { numLoc } from "../../engine/core";
 import { tr, perLang, tx } from "../../i18n";
@@ -154,7 +155,7 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
               }}
             >
               <div style={{ fontSize: 10.5 }}>{st.k}</div>
-              {tx(st.l)}
+              {say(st.l)}
               {st.k <= peak && !done ? <div className="tiny">{tr("reached before")}</div> : null}
             </div>
           );

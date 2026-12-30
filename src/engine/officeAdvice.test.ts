@@ -1,4 +1,5 @@
 // [#315] Office shortage advice: People + CFO flag full offices, recommend buying for the team, and feed the quarter plan.
+import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
@@ -114,7 +115,7 @@ describe("[#315] office shortage advice", () => {
     const props = proposals(s);
     const o = props.find((x) => x.kind === "desks" && x.seat === "Head of People");
     expect(o).toBeTruthy();
-    expect(o!.title).toContain("more desks");
+    expect(plain(o!.title)).toContain("more desks");
     expect(o!.steps?.some((st) => st.key === "buyoffice:buy-1")).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { cashPace } from "../../engine/runway";
 import { dateLoc, dateOf, ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
@@ -1174,9 +1175,9 @@ function Investors({ s }: { s: GameState }) {
               return fa ? (
                 <div className={`alert ${fa.raise ? "good" : "tip"}`}>
                   <div>
-                    <b>{tx(fa.title)}</b>
+                    <b>{say(fa.title)}</b>
                     <p className="small" style={{ margin: "2px 0 0" }}>
-                      {tx(fa.text)}
+                      {say(fa.text)}
                     </p>
                   </div>
                 </div>
@@ -1237,9 +1238,9 @@ function Investors({ s }: { s: GameState }) {
               })}
             </p>
             {needs(s, r.k).map(([l, ok]) => (
-              <div key={l} className="row small" style={{ gap: 6 }}>
+              <div key={l.key} className="row small" style={{ gap: 6 }}>
                 <span className={ok ? "good" : "mute"}>{ok ? "✓" : "○"}</span>
-                <span className={ok ? "" : "mute"}>{l}</span>
+                <span className={ok ? "" : "mute"}>{say(l)}</span>
               </div>
             ))}
             <button

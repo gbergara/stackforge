@@ -1,4 +1,5 @@
 // [#316] Quarterly plan goals must name the product they measure, not say "the main product".
+import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
 import { registerNow } from "./incorporation";
@@ -28,12 +29,12 @@ describe("[#316] plan goals name their product", () => {
     Object.assign(cto, { track: "mgr", level: 7, lead: 80 });
     s.people.push(cto);
     const rating = proposals(s).find((o) => o.kind === "rating" && o.seat === "CTO");
-    expect(rating?.title).toContain("Atlas");
-    expect(rating?.title).toContain("3.1");
-    expect(rating?.title).toContain("3.3");
-    expect(rating?.title).not.toContain("main product");
-    expect(rating?.why).toContain("Atlas");
+    expect(plain(rating?.title)).toContain("Atlas");
+    expect(plain(rating?.title)).toContain("3.1");
+    expect(plain(rating?.title)).toContain("3.3");
+    expect(plain(rating?.title)).not.toContain("main product");
+    expect(plain(rating?.why)).toContain("Atlas");
     const pms = planFor(s, { id: "x", who: "y", seat: "CTO", title: "", why: "", kind: "pms", base: 0, target: 1, dir: 1 } as never);
-    expect(pms.find((x) => x.key === "job:pm:0")?.why).toContain("Atlas");
+    expect(plain(pms.find((x) => x.key === "job:pm:0")?.why)).toContain("Atlas");
   });
 });

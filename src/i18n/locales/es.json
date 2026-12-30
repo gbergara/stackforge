@@ -12066,5 +12066,13 @@
   "{{n}} or more people (now {{now}})": "{{n}} personas o más (ahora {{now}})",
   "3 profitable quarters in a row": "3 trimestres seguidos con beneficios",
   "A CFO (Finance Manager or above)": "Un CFO (Finance Manager o superior)",
-  "A corporation (SA): only an SA can list": "Una sociedad anónima (SA): solo una SA puede cotizar"
+  "A corporation (SA): only an SA can list": "Una sociedad anónima (SA): solo una SA puede cotizar",
+  "{{team}} asked: {{why}}": "{{team}} pidió: {{why}}",
+  "{{goal}}: {{n}}% ({{value}})": "{{goal}}: {{n}}% ({{value}})",
+  "{{a}} → should have been {{b}}": "{{a}} → debería haber sido {{b}}",
+  "\n   – {{step}}: {{who}}": "\n   – {{step}}: {{who}}",
+  "{{a}}{{b}}": "{{a}}{{b}}",
+  "• {{goal}} ({{seat}}){{steps}}": "• {{goal}} ({{seat}}){{steps}}",
+  "{{who}}: {{list}}.": "{{who}}: {{list}}.",
+  "{{a}} → {{b}}": "{{a}} → {{b}}"
 }
