@@ -351,8 +351,7 @@ export function askPromotion(s: GameState): string {
       need: n.need,
       v3: Math.round(n.have),
     });
-  if (s.day - e.since < (e.intern ? 90 : 180))
-    return tr("Too soon: you joined less than {{v0}} months ago.", { v0: e.intern ? "three" : "six" });
+  if (s.day - e.since < (e.intern ? 90 : 180)) return tr("Too soon: you joined less than {{v0}} months ago.", { v0: e.intern ? 3 : 6 });
   promote(s, "You asked, and your work backs it up.");
   return "";
 }

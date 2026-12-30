@@ -12,7 +12,7 @@
 import type { GameState } from "./types";
 import { dateOf, feed, fmt$, rng, year } from "./core";
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
+import { kept, tr } from "../i18n/core";
 import { extraBalance } from "./accounts";
 import { valuation } from "./funding";
 import { ranking, fmtRank } from "./ranking";
@@ -21,11 +21,17 @@ import { homeEquity, carValue } from "./life";
 import { propEquity } from "./property";
 
 export type EndingKind = "ipo" | "top" | "sale" | "retire";
+const ENDINGS: Record<EndingKind, string> = {
+  ipo: kept("Step down after the IPO"),
+  top: kept("Retire at the top"),
+  sale: kept("Sell the company"),
+  retire: kept("Retire"),
+};
 export const endingLabels = (): Record<EndingKind, string> => ({
-  ipo: tr("Step down after the IPO"),
-  top: tr("Retire at the top"),
-  sale: tr("Sell the company"),
-  retire: tr("Retire"),
+  ipo: tr(ENDINGS.ipo),
+  top: tr(ENDINGS.top),
+  sale: tr(ENDINGS.sale),
+  retire: tr(ENDINGS.retire),
 });
 export interface Ending {
   k: EndingKind;
@@ -138,7 +144,7 @@ export function endGame(s: GameState, k: EndingKind): string {
   feed(
     s,
     "good",
-    feedMsg("The end: {{v0}}", { v0: endingLabels()[k] }),
+    feedMsg("The end: {{v0}}", { v0: feedMsg(ENDINGS[k]) }),
     feedMsg("Your legacy score is {{v0}} in {{y}} euros. You can keep playing: Ranking → Your legacy shows your story.", {
       v0: fmt$(score),
       y: L.from,

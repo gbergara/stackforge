@@ -49,7 +49,7 @@ import { BASE, PATH } from "../src/engine/wages";
 import { WORLD } from "../src/engine/data/world";
 import { MORE } from "../src/engine/career";
 import { BANKS } from "../src/engine/data/banks";
-import { BANK_LOANS, LENDERS, type Lender } from "../src/engine/data/finance";
+import { BANK_LOANS, LENDERS, REG_FEES, type Lender } from "../src/engine/data/finance";
 import {
   AI_USER,
   API_CALLS,
@@ -353,7 +353,16 @@ const tables = {
     from: e.from,
     close: Object.entries(e.close).map(([y, v]) => [+y, v]),
   })),
-  registries: { ...Object.fromEntries(Object.entries(REG).map(([cc, r]) => [cc, r.registry])), "": GENERIC.registry },
+  forming: Object.fromEntries(
+    [...Object.entries(REG), ["", GENERIC] as const].map(([cc, r]) => {
+      const eur = (all: typeof r.cap.llc) => all.map(([y, c]) => [y, c ? (c.eur ?? (c.cur === "EUR" ? c.amt : 0)) : 0]);
+      return [
+        cc,
+        { registry: r.registry, deed: r.deed, notary: r.notary.map(([y, v]) => [y, +v]), llc: eur(r.cap.llc), corp: eur(r.cap.corp) },
+      ];
+    }),
+  ),
+  regFees: REG_FEES,
   permits: {
     eeaFrom: permits.EEA_FROM,
     eeaTo: permits.EEA_TO,

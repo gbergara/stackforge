@@ -283,8 +283,8 @@ pub fn know(s: &mut GameState, name: &str, kind: &str, big: bool) {
     s.clients.insert(name.to_owned(), client);
 }
 
-/// Signs an offer for a team; false when it can't.
-pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize) -> bool {
+/// Signs an offer for a team, with a share of its time; false when it can't.
+pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize, share: f64) -> bool {
     let Some(at) = s.offers.iter().position(|o| o.id == id) else {
         return false;
     };
@@ -352,8 +352,8 @@ pub fn take(s: &mut GameState, desk: &mut Desk, id: &str, t: usize) -> bool {
         kind: "contract".into(),
         id: Some(id),
     };
-    if !add_fixed(&mut s.teams[t], &target) {
-        add(&mut s.teams[t], target, 1.0);
+    if share < 0.999 || !add_fixed(&mut s.teams[t], &target) {
+        add(&mut s.teams[t], target, share);
     }
     know(s, &o.client, &o.ctype, o.big);
     *s.clients[&o.client].paid += deposit;
@@ -547,67 +547,27 @@ fn negotiate(
         });
     }
     let habits = profile(s, &o.client);
-    let mood = s
-        .clients
-        .get(&o.client)
-        .map_or(0.0, |c| (*c.sat - 60.0) / 300.0);
     let good = skill > 0.35;
     if pol.pay && o.neg.d != Some(true) && *o.dep < 0.5 && habits.deposit != 2 && good {
-        s.offers[at].neg.d = Some(true);
-        let p = [0.9, 0.35, 0.0][usize::from(habits.deposit)] + mood;
-        let half = s.rng().chance(p);
-        let quarter =
-            !half && *o.dep < 0.25 && s.rng().chance([1.0, 0.4, 0.0][usize::from(habits.deposit)]);
-        let g = &mut s.offers[at];
-        let (dep, said) = if half {
-            (0.5, "“OK, half upfront.”")
-        } else if quarter {
-            (0.25, "“We can do 25% upfront, not more.”")
-        } else {
-            (*o.dep, "“We'd rather keep the terms as they are.”")
-        };
-        g.dep = Num(dep);
-        g.replies.push(said.into());
-        notes.push(if half || quarter {
+        upfront(s, at);
+        let dep = *s.offers[at].dep;
+        notes.push(if dep > *o.dep {
             format!("deposit {}%", text(round(dep * 100.0)))
         } else {
             "asked for a deposit: no".into()
         });
     }
     if pol.pay && o.neg.n != Some(true) && *o.net != 0.0 && habits.terms != 0 && good {
-        s.offers[at].neg.n = Some(true);
-        let large = if tables().big_types.contains(&o.ctype) {
-            0.1
-        } else {
-            0.0
-        };
-        let p = [0.02, 0.3, 0.85][usize::from(habits.terms)] - large + mood;
-        let now = s.rng().chance(p);
-        let sooner =
-            !now && *o.net > 15.0 && s.rng().chance([0.05, 0.4, 1.0][usize::from(habits.terms)]);
-        let g = &mut s.offers[at];
-        let (net, said, note) = if now {
-            (
-                0.0,
-                "“Fine, we'll pay on delivery.”".into(),
-                "paid on delivery",
-            )
-        } else if sooner {
-            (
-                15.0,
-                "“Net 15 is the best we can do.”".into(),
-                "paid in 15 days",
-            )
-        } else {
-            let said = format!(
-                "“Our accounts department pays Net {}. No exceptions.”",
-                text(*o.net)
-            );
-            (*o.net, said, "asked for faster payment: no")
-        };
-        g.net = Num(net);
-        g.replies.push(said);
-        notes.push(note.into());
+        sooner(s, at);
+        let net = *s.offers[at].net;
+        notes.push(
+            match net {
+                _ if net >= *o.net => "asked for faster payment: no",
+                0.0 => "paid on delivery",
+                _ => "paid in 15 days",
+            }
+            .into(),
+        );
     }
     if pol.price && o.neg.p != Some(true) {
         price(s, at, skill, &mut notes);
@@ -618,7 +578,67 @@ fn negotiate(
     }
     notes
 }
-fn more_time(g: &mut Offer) {
+/// How a client's opinion of you moves what they accept.
+fn mood(s: &GameState, client: &str) -> f64 {
+    let c = s.clients.get(client);
+    c.map_or(0.0, |c| (*c.sat - 60.0) / 300.0)
+}
+/// Asks for half the price upfront. Returns what they say.
+pub fn upfront(s: &mut GameState, at: usize) -> String {
+    s.offers[at].neg.d = Some(true);
+    let o = s.offers[at].clone();
+    let habit = usize::from(profile(s, &o.client).deposit);
+    let p = if habit == 2 {
+        0.0
+    } else {
+        [0.9, 0.35][habit] + mood(s, &o.client)
+    };
+    let (dep, said) = if s.rng().chance(p) {
+        (0.5, "“OK, half upfront.”")
+    } else if *o.dep < 0.25 && s.rng().chance([1.0, 0.4, 0.0][habit]) {
+        (0.25, "“We can do 25% upfront, not more.”")
+    } else if habit == 2 {
+        (
+            *o.dep,
+            "“We never pay before the work is done. Company policy.”",
+        )
+    } else {
+        (*o.dep, "“We'd rather keep the terms as they are.”")
+    };
+    s.offers[at].dep = Num(dep);
+    answered(s, at, said.into())
+}
+/// Asks to be paid sooner after delivery. Returns what they say.
+pub fn sooner(s: &mut GameState, at: usize) -> String {
+    s.offers[at].neg.n = Some(true);
+    let o = s.offers[at].clone();
+    let habit = usize::from(profile(s, &o.client).terms);
+    let large = if tables().big_types.contains(&o.ctype) {
+        0.1
+    } else {
+        0.0
+    };
+    let p = [0.02, 0.3, 0.85][habit] - large + mood(s, &o.client);
+    let (net, said) = if s.rng().chance(p) {
+        (0.0, "“Fine, we'll pay on delivery.”".into())
+    } else if *o.net > 15.0 && s.rng().chance([0.05, 0.4, 1.0][habit]) {
+        (15.0, "“Net 15 is the best we can do.”".into())
+    } else {
+        let said = format!(
+            "“Our accounts department pays Net {}. No exceptions.”",
+            text(*o.net)
+        );
+        (*o.net, said)
+    };
+    s.offers[at].net = Num(net);
+    answered(s, at, said)
+}
+/// Keeps an answer with its offer.
+pub fn answered(s: &mut GameState, at: usize, said: String) -> String {
+    s.offers[at].replies.push(said.clone());
+    said
+}
+pub fn more_time(g: &mut Offer) -> String {
     g.neg.t = Some(true);
     let extra = (*g.dl * 0.5).ceil();
     let said = if *g.patience > 0.45 {
@@ -631,7 +651,8 @@ fn more_time(g: &mut Offer) {
     } else {
         "“We need it on time, sorry.”".into()
     };
-    g.replies.push(said);
+    g.replies.push(said.clone());
+    said
 }
 fn price(s: &mut GameState, at: usize, skill: f64, notes: &mut Vec<String>) {
     let (before, top) = (*s.offers[at].pay, *s.offers[at].res);
@@ -731,6 +752,29 @@ fn seller(s: &mut GameState, crew: &mut Crew) -> Option<usize> {
     best.map(|(i, _)| i)
 }
 
+/// The best seller negotiates an offer for a team, as far as they can.
+pub fn seller_talks(s: &mut GameState, id: &str, team: Option<&str>) -> Vec<String> {
+    let mut desk = Desk::new(s);
+    let Some(who) = seller(s, &mut desk.crew) else {
+        return Vec::new();
+    };
+    let own = |t: &Team| t.focus.as_deref() == Some("clients");
+    let t = match team {
+        Some(id) => s.teams.iter().position(|t| t.id == id),
+        None => s.teams.iter().position(own).or(Some(0)),
+    };
+    let all = Policy {
+        price: true,
+        time: true,
+        pay: true,
+        ..policy(s)
+    };
+    match t.filter(|t| *t < s.teams.len()) {
+        Some(t) => negotiate(s, &mut desk, id, t, who, &all),
+        None => Vec::new(),
+    }
+}
+
 /// The sales autopilot: one job a day, by the rules.
 pub fn autopilot(s: &mut GameState) {
     let sells = |p: &crate::state::Person| department(&p.role) == "sales";
@@ -765,7 +809,7 @@ pub fn autopilot(s: &mut GameState) {
         return;
     }
     let pay = pay_for(s, &o);
-    if !take(s, &mut desk, &o.id, t) {
+    if !take(s, &mut desk, &o.id, t, 1.0) {
         return;
     }
     cap_share(&mut s.teams[t], pol.most_share);

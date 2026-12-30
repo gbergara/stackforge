@@ -390,7 +390,12 @@ for (const make of games) {
       let t0 = performance.now();
       step.ts(a);
       t.ts.push(performance.now() - t0);
-      game.start(init);
+      try {
+        game.start(init);
+      } catch (e) {
+        if (process.env.DUMP) writeFileSync(`${process.env.DUMP}/before.json`, init);
+        throw new Error(`${name}: the game can't be loaded`, { cause: e });
+      }
       const bytes = new Uint8Array(8 + what.length);
       bytes.set(what, 8);
       game.command(bytes);

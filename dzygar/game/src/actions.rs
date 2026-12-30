@@ -3,15 +3,19 @@ use serde::Deserialize;
 
 use crate::careers;
 use crate::clients::{self, city_price, day_rate};
+use crate::collections;
 use crate::companies;
 use crate::crew::is_founder;
-use crate::dayjob::note_private;
+use crate::dayjob::{self, note_private};
 use crate::deals::{COLORS, times_sales, worth};
 use crate::employment;
+use crate::ending;
 use crate::exec;
 use crate::feed::{Value, feed, msg};
 use crate::hiring::{Terms, clauses, covers, fee, invoice_rate};
+use crate::home;
 use crate::insolvency;
+use crate::jobhunt;
 use crate::js::{euros, round};
 use crate::json::{Json, Num};
 use crate::layoffs;
@@ -21,6 +25,8 @@ use crate::leavers::{self, Why, expire_decisions, first_word, forget, record};
 use crate::market::category;
 use crate::money::{earn, reputation, spend};
 use crate::needs::team_for;
+use crate::offer_talks;
+use crate::offices;
 use crate::orgs;
 use crate::outsourcing::{is_outsourcing, monthly_cost};
 use crate::own_life::{self, BuyToLet, Move};
@@ -28,19 +34,23 @@ use crate::payreview::{self, raise};
 use crate::personnel;
 use crate::posting::{Post, post_job, replaced};
 use crate::premises::{self, Search, Tenancy};
+use crate::private_accounts;
 use crate::products::{compliance, press_review, start_feature};
+use crate::registration;
 use crate::relocation;
 use crate::research;
 use crate::settings;
 use crate::severance::{engaged, has_entity, office_country};
-use crate::split::{all_products, back_office};
+use crate::split::all_products;
 use crate::staffing;
 use crate::state::{
-    ActivityTarget, Allocation, ClientPolicy, Feature, FeedMessage, GameState,
+    ActivityTarget, Allocation, ClientPolicy, CollectionsPolicy, Feature, FeedMessage, GameState,
     GameStateAutoClients, GameStateAutoClientsNeg, GameStateEorAcc, JobClauses, MaEvent, Person,
     Product, ProductPriorities, ProductStack, Sub, Team,
 };
+use crate::suits;
 use crate::tables::tables;
+use crate::tax_returns;
 use crate::teams;
 
 /// What a computer services firm is worth against its sales (Damodaran, January 2026).
@@ -667,6 +677,100 @@ pub enum Action {
     ApplyBuyPermit {
         cc: String,
     },
+    Register {
+        name: String,
+        form: String,
+        cc: Option<String>,
+    },
+    CancelRegister,
+    ApplyEres,
+    PickBank {
+        who: String,
+        id: String,
+    },
+    PickGestor {
+        id: String,
+    },
+    Suit {
+        id: String,
+        a: String,
+    },
+    JoinDiia,
+    AccreditIT,
+    IpClaim {
+        name: String,
+        amt: f64,
+        fight: bool,
+    },
+    ExploreSale,
+    EndGame {
+        k: String,
+    },
+    TakeOffer {
+        id: String,
+        team: String,
+        share: f64,
+    },
+    Negotiate {
+        id: String,
+        kind: offer_talks::Ask,
+    },
+    Prospect,
+    Court {
+        name: String,
+    },
+    SalesNegotiate {
+        id: String,
+        team: Option<String>,
+    },
+    RemindInvoice {
+        id: String,
+    },
+    CollectionsPolicy {
+        v: CollectionsPolicy,
+    },
+    Chase {
+        id: String,
+        stage: collections::Stage,
+    },
+    Clause {
+        id: String,
+        kind: offer_talks::Clause,
+    },
+    AcceptJob,
+    CounterJob,
+    QuitJob,
+    Resign,
+    WithdrawNotice,
+    LeaveNow,
+    ApplyJob {
+        id: String,
+    },
+    AskPromotion,
+    Family {
+        a: home::Choice,
+    },
+    AgentSearch {
+        cc: String,
+        city: Option<String>,
+        kind: Option<String>,
+    },
+    OpenAcct {
+        bank: String,
+        cc: Option<String>,
+    },
+    CloseAcct {
+        id: String,
+    },
+    Transfer {
+        from: String,
+        to: String,
+        amt: f64,
+    },
+    SetRoute {
+        what: String,
+        id: String,
+    },
 }
 pub type Reply = Option<FeedMessage>;
 
@@ -741,6 +845,12 @@ fn is_personal(a: &Action) -> bool {
             | Action::Invest { .. }
             | Action::Withdraw
             | Action::MySalary { .. }
+            | Action::ApplyEres
+            | Action::PickBank { .. }
+            | Action::OpenAcct { .. }
+            | Action::CloseAcct { .. }
+            | Action::Transfer { .. }
+            | Action::SetRoute { .. }
     )
 }
 fn lend(s: &mut GameState, a: Action, last: Option<(Num, Num)>) -> Reply {
@@ -786,6 +896,57 @@ fn settle(s: &mut GameState, gap: f64, label: &str) {
 fn run(s: &mut GameState, a: Action) -> Reply {
     match a {
         Action::Noop => None,
+        Action::Register { name, form, cc } => registration::start(s, &name, &form, cc.as_deref()),
+        Action::CancelRegister => registration::cancel(s),
+        Action::ApplyEres => registration::apply_eresidency(s),
+        Action::PickBank { who, id } => private_accounts::pick_bank(s, who == "me", &id),
+        Action::PickGestor { id } => tax_returns::pick_accountant(s, &id),
+        Action::Suit { id, a } => suits::answer(s, &id, a == "settle"),
+        Action::JoinDiia => registration::join_diia(s),
+        Action::AccreditIT => registration::accredit(s),
+        Action::IpClaim { name, amt, fight } => suits::code_claim(s, &name, amt, fight),
+        Action::ExploreSale => ending::look_for_buyers(s),
+        Action::EndGame { k } => ending::end(s, &k),
+        Action::TakeOffer { id, team, share } => {
+            let office = teams::office(s, &team);
+            if office.is_some() {
+                return office;
+            }
+            if no_computer(s) {
+                return Some(msg(
+                    "You need a computer to do the work: {{path}} (second-hand is fine).",
+                    &[("path", msg(equipment_path(s), &[]).into())],
+                ));
+            }
+            offer_talks::sign(s, &id, &team, share)
+        }
+        Action::Negotiate { id, kind } => offer_talks::negotiate(s, &id, kind),
+        Action::Prospect => offer_talks::prospect(s),
+        Action::Court { name } => offer_talks::court(s, &name),
+        Action::SalesNegotiate { id, team } => offer_talks::by_seller(s, &id, team.as_deref()),
+        Action::RemindInvoice { id } => collections::remind_now(s, &id),
+        Action::CollectionsPolicy { v } => collections::set_policy(s, v),
+        Action::Chase { id, stage } => collections::chase_now(s, &id, stage),
+        Action::Clause { id, kind } => offer_talks::clause(s, &id, kind),
+        Action::AcceptJob => dayjob::accept(s),
+        Action::CounterJob => dayjob::counter(s),
+        Action::QuitJob => {
+            dayjob::quit(s);
+            None
+        }
+        Action::Resign => dayjob::resign(s),
+        Action::WithdrawNotice => dayjob::stay(s),
+        Action::LeaveNow => dayjob::leave_now(s),
+        Action::ApplyJob { id } => jobhunt::apply(s, &id),
+        Action::AskPromotion => jobhunt::ask_promotion(s),
+        Action::Family { a } => home::decide(s, a),
+        Action::AgentSearch { cc, city, kind } => {
+            offices::agent_search(s, &cc, city.as_deref(), kind.as_deref())
+        }
+        Action::OpenAcct { bank, cc } => private_accounts::open(s, &bank, cc.as_deref()),
+        Action::CloseAcct { id } => private_accounts::close(s, &id),
+        Action::Transfer { from, to, amt } => private_accounts::transfer(s, &from, &to, amt),
+        Action::SetRoute { what, id } => private_accounts::route(s, &what, &id),
         Action::Price { id, price } => {
             let p = product(s, &id).map(|i| &mut s.products[i])?;
             let before = p.can_pay();
@@ -1156,22 +1317,23 @@ fn sell_to(s: &mut GameState, id: &str, industry: Option<String>) -> Reply {
 }
 
 /// Whether nobody has anything to work on.
+fn equipment_path(s: &GameState) -> &'static str {
+    if s.company.is_some() {
+        "Company → Equipment"
+    } else {
+        "Personal → Equipment"
+    }
+}
 fn no_computer(s: &GameState) -> bool {
     s.people.iter().all(|p| p.gear.pc == "nopc")
 }
 fn new_product(s: &mut GameState, o: NewProduct) -> Reply {
-    if let Some(t) = s.teams.iter().find(|t| t.id == o.team && back_office(t)) {
-        return Some(msg(
-            "{{name}} is a back-office team. Give this work to a product or client team.",
-            &[("name", t.name.clone().into())],
-        ));
+    let office = teams::office(s, &o.team);
+    if office.is_some() {
+        return office;
     }
     if no_computer(s) {
-        let path = if s.company.is_some() {
-            "Company → Equipment"
-        } else {
-            "Personal → Equipment"
-        };
+        let path = equipment_path(s);
         return Some(msg(
             "You need a computer to build anything: {{path}} (second-hand is fine).",
             &[("path", msg(path, &[]).into())],

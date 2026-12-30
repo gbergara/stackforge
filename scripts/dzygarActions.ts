@@ -21,6 +21,9 @@ import { dealsMonth } from "../src/engine/acquisitions";
 import { spinLocations } from "../src/engine/outsourcing";
 import { focusOptions, planFor, proposals, strategyOf } from "../src/engine/exec";
 import { makeRequest } from "../src/engine/staffing";
+import { makeOffer } from "../src/engine/contracts";
+import { banksNow } from "../src/engine/banks";
+import { openable } from "../src/engine/accounts";
 import type { Rng } from "../src/engine/rng";
 import type { Duty, Office, RoleId } from "../src/engine/types";
 import { feed, year } from "../src/engine/core";
@@ -284,6 +287,135 @@ function busy(s: GameState, r: Rng) {
   if (r.chance(0.4)) t.duties = r.chance(0.5) ? undefined : some(r, DUTIES, 0.3);
   return t;
 }
+
+/** the same game some years later or earlier */
+const era = (s: GameState, y: number, m = 1) => {
+  s.start = new Date(Date.UTC(y, m - 1, 15) - s.day * 864e5).toISOString().slice(0, 10) as typeof s.start;
+};
+/** just you, maybe with a job, before or after having a company */
+const alone = (s: GameState, r: Rng, job = 0.9) => {
+  if (r.chance(0.95)) s.people = s.people.filter((p) => p.founder);
+  if (r.chance(0.5)) s.company = null as never;
+  if (r.chance(0.85)) s.contracts = [];
+  const me = s.people.find((p) => p.founder)!;
+  if (r.chance(0.5)) me.sk = [r.int(5, 99), r.int(5, 99), r.int(5, 99), r.int(5, 99)];
+  if (r.chance(0.3)) me.vacUsed = r.int(0, 25);
+  if (!r.chance(job)) return;
+  const o = opening(s, r),
+    since = s.day - r.pick([5, 100, 200, 500, 1_500, 2_500]);
+  s.employment = {
+    client: o.company,
+    salary: o.salary,
+    since,
+    sideShare: 0.2,
+    raiseAt: s.day + 90,
+    lvl: o.lvl,
+    role: o.role,
+    reviews: 0,
+    intern: o.intern,
+    track: o.track,
+    remote: false,
+    accrued: r.range(0, 2_000),
+    ...(r.chance(0.8) ? { city: o.city } : {}),
+    ...(r.chance(0.3) ? { leaving: s.day + r.int(0, 20) } : {}),
+  };
+  s.cv.push({ company: o.company, ctype: o.ctype, from: since, roles: [{ day: since, title: o.role }] });
+};
+const opening = (s: GameState, r: Rng) => {
+  const intern = r.chance(0.2),
+    known = Object.keys(s.clients);
+  return {
+    id: "op-x",
+    company: known.length && r.chance(0.5) ? r.pick(known) : "Harbour Works",
+    ctype: "startup",
+    role: "Web developer",
+    lvl: intern ? 0 : r.int(0, 8),
+    track: r.int(0, 6),
+    intern,
+    techs: ["PHP", "SQL"],
+    salary: r.int(20, 90) * 50,
+    need: 40,
+    expires: s.day + 20,
+    remote: r.chance(0.3),
+    city: r.pick(CITIES).id,
+  };
+};
+const offered = (s: GameState, r: Rng) => {
+  if (r.chance(0.05)) return;
+  const { id, company, need, expires, ...o } = opening(s, r);
+  s.jobOffer = { ...o, id, client: company, expires: s.day + r.int(-1, 9), sideShare: 0.2 };
+};
+/** client work on the table, some of it from people who owe you money */
+const offers = (s: GameState, r: Rng) => {
+  ready(s, r);
+  while (s.offers.length < 5) {
+    const o = makeOffer(s, r.chance(0.4) ? "project" : "gig");
+    if (o) s.offers.push(o);
+  }
+  const o = r.pick(s.offers);
+  if (r.chance(0.5)) o.patience = r.next();
+  if (r.chance(0.5)) o.net = r.pick([0, 15, 60]);
+  if (r.chance(0.3)) o.dl = 2;
+  if (r.chance(0.15)) o.neg = { p: true, t: true, d: true, n: true };
+  if (r.chance(0.5)) {
+    invoice(s, r, o.client);
+    invoice(s, r, o.client);
+  }
+  return r.chance(0.03) ? "gone" : o.id;
+};
+const invoice = (s: GameState, r: Rng, client?: string) => {
+  const known = Object.keys(s.clients),
+    due = s.day - r.pick([-5, 3, 12, 40, 90]);
+  const x = {
+    id: `inv-x${s.receivables.length}`,
+    client: client ?? (known.length ? r.pick(known) : "Harbour Works"),
+    title: "New shop",
+    amt: r.pick([300, 1_500, 9_000]),
+    issued: due - 30,
+    due,
+    pays: due + 60,
+    bad: r.chance(0.4),
+    note: r.chance(0.5) ? "Final invoice" : "",
+    ...(r.chance(0.3) ? { reminded: s.day - r.int(2, 30) } : {}),
+    ...(r.chance(0.3) ? { cl: { late: r.chance(0.6), keep: r.chance(0.6) } } : {}),
+    ...(r.chance(0.3) ? { stage: r.pick(["letter", "letter", "court", "agency"] as const) } : {}),
+  };
+  s.receivables.push(x as GameState["receivables"][number]);
+  if (r.chance(0.3)) s.cash = 10;
+  return r.chance(0.03) ? "gone" : x.id;
+};
+/** other accounts of yours, some of them abroad, that pay for something */
+const accounts = (s: GameState, r: Rng) => {
+  homeowner(s, r);
+  if (r.chance(0.4)) era(s, r.pick([1999, 2003, 2015, 2024]), 8);
+  if (r.chance(0.2)) s.pbank = r.pick(BANKS).id;
+  s.paccts = Array.from({ length: r.int(0, 3) }, (_, i) => {
+    const b = r.pick(BANKS);
+    return { id: `pa-${i}`, bank: b.id, cc: b.cc === "*" ? r.pick(["ES", "GB", "UA"]) : b.cc, bal: r.pick([0, 40, 9_000]), tx: [] };
+  });
+  const id = one(r, s.paccts);
+  if (r.chance(0.6))
+    s.route = { pay: id, ...(r.chance(0.5) ? { living: id } : {}), ...(r.chance(0.6) ? { props: { a: id, b: "pa-1" } } : {}) };
+  return r.chance(0.3) ? "main" : one(r, s.paccts);
+};
+/** a company or an office in a country */
+const present = (s: GameState, r: Rng, cc: string) => {
+  if (r.chance(0.7)) era(s, r.pick([2022, 2023, 2025]), r.pick([1, 3, 11]));
+  if (r.chance(0.7)) (s.entities ??= []).push({ cc, kind: "sub", opened: 0, ready: 0 } as never);
+};
+const relative = (s: GameState, r: Rng) => {
+  if (r.chance(0.7))
+    s.family = {
+      kids: r.chance(0.5) ? [{ name: "Ada", born: s.day - 9 }] : [],
+      ...(r.chance(0.7) ? { partner: { name: "Noa", since: 5, ...(r.chance(0.4) ? { home: 9 } : {}) } } : {}),
+      ...(r.chance(0.2) ? { due: { day: s.day + 50, carrier: "me" as const } } : {}),
+      ...(r.chance(0.5) ? { lastLeave: 112 } : {}),
+      ...(r.chance(0.3) ? { leaveDone: true } : {}),
+      ...(r.chance(0.3) ? { looking: 4 } : {}),
+    };
+  if (r.chance(0.3)) s.age0 = -10;
+  if (r.chance(0.3)) s.home.id = "parents";
+};
 
 export const ACTIONS: Record<string, Make> = {
   price: (s, r) => ({ t: "price", id: one(r, s.products), price: r.pick([0, r.range(0.5, 200), r.range(0, 1e5)]) }),
@@ -1215,5 +1347,229 @@ export const ACTIONS: Record<string, Make> = {
       () => ACTIONS.priorities(s, r),
     ])();
     return { t: "advicePlay", key: `${id}:x`, act };
+  },
+  register: (s, r) => {
+    era(s, r.pick([1996, 2005, 2012, 2016, 2023]), 6);
+    s.incorp = r.chance(0.05) ? s.incorp : undefined;
+    if (r.chance(0.6)) s.company = null as never;
+    if (r.chance(0.7)) s.stock = undefined as never;
+    if (r.chance(0.7)) s.cap = undefined as never;
+    if (r.chance(0.6)) s.eres = { applied: s.day - 50, ready: s.day - 10 };
+    if (r.chance(0.6)) s.offices = [];
+    if (r.chance(0.6)) s.home.city = r.pick(CITIES).id;
+    const cc = cityById(s.home.city ?? "bcn").cc;
+    if (r.chance(0.2)) s.residence = { [cc]: { name: "Visa", kind: "nomad", since: 0 } };
+    if (r.chance(0.6)) s.gestor = r.pick(["small", "firm", "premium", "online"]);
+    if (r.chance(0.1)) s.age0 = -10;
+    if (r.chance(0.8)) s.savings = 90_000;
+    if (r.chance(0.8) && s.company) s.cash = 90_000;
+    return {
+      t: "register",
+      name: r.pick(["", " Tiny Works ", "A company name that is much too long for the door"]),
+      form: r.pick(["sole", "llc", "corp"]),
+      ...(r.chance(0.4) ? { cc: r.pick(["EE", "EE", cc, "FR"]) } : {}),
+    };
+  },
+  cancelRegister: (s, r) => {
+    if (r.chance(0.7)) s.incorp = { name: "x", form: "llc", cc: "ES", city: "bcn", start: 0, steps: [] };
+    return { t: "cancelRegister" };
+  },
+  applyEres: (s, r) => {
+    if (r.chance(0.85)) era(s, r.pick([2014, 2016, 2018, 2022]), 12);
+    if (r.chance(0.2)) s.eres = { applied: 0, ready: s.day + r.int(-5, 5) };
+    if (r.chance(0.8)) s.savings = 3_000;
+    if (r.chance(0.1)) {
+      s.offices = [];
+      s.home.city = "tll";
+    }
+    return own(s, r, { t: "applyEres" });
+  },
+  pickBank: (s, r) => {
+    accounts(s, r);
+    for (const p of s.props ?? []) if (p.loan && r.chance(0.5)) p.loan.bank = undefined;
+    const cc = cityById(s.home.city ?? "bcn").cc;
+    return own(s, r, {
+      t: "pickBank",
+      who: r.chance(0.6) ? "me" : "biz",
+      id: r.chance(0.03) ? "gone" : r.pick(r.chance(0.8) ? banksNow(s, cc) : BANKS).id,
+    });
+  },
+  pickGestor: (s, r) => {
+    if (r.chance(0.5)) era(s, 2019);
+    if (r.chance(0.5) && s.company) s.company.cc = r.pick(CITIES).cc;
+    return { t: "pickGestor", id: r.pick(["", "small", "firm", "premium", "online", "gone"]) };
+  },
+  suit: (s, r) => {
+    s.suits = [0, 1, 2].map((i) => ({
+      id: `su${i}`,
+      rival: "Harbour Works",
+      founder: "Ada",
+      prod: "Boat",
+      claim: 90_000,
+      demand: 20_000,
+      fees: 12_000,
+      filed: s.day - 5,
+      due: s.day + 20,
+      ...(i === 1 ? { ends: s.day + 90 } : {}),
+      ...(i === 2 && r.chance(0.5) ? { done: s.day - 1 } : {}),
+    }));
+    return { t: "suit", id: one(r, s.suits), a: r.pick(["settle", "fight"]) };
+  },
+  joinDiia: (s, r) => {
+    present(s, r, "UA");
+    if (r.chance(0.1)) s.diia = 90;
+    return { t: "joinDiia" };
+  },
+  accreditIT: (s, r) => {
+    present(s, r, "RU");
+    if (r.chance(0.1)) s.itAcc = 90;
+    return { t: "accreditIT" };
+  },
+  ipClaim: (s, r) => {
+    const a = { t: "ipClaim", name: "Ada Works", amt: r.int(500, 9_000), fight: r.chance(0.7) } as const;
+    if (r.chance(0.7)) feed(s, "decision", feedMsg("They said no."), feedMsg("They said no."), [{ label: feedMsg("Not now"), action: a }]);
+    return a;
+  },
+  exploreSale: (s, r) => {
+    if (r.chance(0.8)) s.saleCo = s.saleCoAt = undefined;
+    if (r.chance(0.15)) for (const p of s.products) p.mrr = 0;
+    if (r.chance(0.1)) s.company = null as never;
+    return { t: "exploreSale" };
+  },
+  endGame: (s, r) => {
+    accounts(s, r);
+    if (r.chance(0.8)) s.saleCo = { price: 9e6, by: "Harbour Works", until: s.day + 30 };
+    if (r.chance(0.5) && s.world) s.world.at1Best = 400;
+    if (r.chance(0.5)) s.lastPost = 5e6;
+    if (r.chance(0.4)) s.cap = [{ n: "You", pct: 61.5, color: "#123456" }];
+    if (r.chance(0.5)) s.car = { id: r.pick(CARS).id, price: 9_000, day: s.day - 400 };
+    if (s.board && r.chance(0.7)) s.board.conf = r.int(0, 100);
+    return { t: "endGame", k: r.pick(["ipo", "top", "sale", "sale", "sale", "retire"]) };
+  },
+  takeOffer: (s, r) => {
+    const id = offers(s, r),
+      t = clientTeam(s, r);
+    if (r.chance(0.6)) for (const o of s.offers) o.need = r.int(0, 60);
+    if (r.chance(0.3)) t.jobShare = 0.2;
+    if (r.chance(0.1)) s.company = null as never;
+    if (r.chance(0.05)) for (const p of s.people) p.gear.pc = "nopc";
+    if (r.chance(0.2)) s.referral = true;
+    return { t: "takeOffer", id, team: r.chance(0.03) ? "gone" : t.id, share: r.pick([0.2, 0.5, 1]) };
+  },
+  negotiate: (s, r) => ({ t: "negotiate", id: offers(s, r), kind: r.pick(["p10", "p25", "t", "dep", "dep", "net", "net"]) }),
+  prospect: (s, r) => {
+    if (r.chance(0.7)) s.prospectUntil = 0;
+    return { t: "prospect" };
+  },
+  court: (s, r) => {
+    const all = Object.values(s.clients);
+    for (const c of all) {
+      if (r.chance(0.8)) c.asked = -999;
+      if (r.chance(0.7)) c.sat = r.int(50, 100);
+      if (r.chance(0.3)) c.big = true;
+    }
+    if (r.chance(0.8)) s.offers = s.offers.slice(0, 3);
+    if (r.chance(0.6)) s.rep = 90;
+    return { t: "court", name: all.length && r.chance(0.97) ? r.pick(all).name : "Nobody" };
+  },
+  salesNegotiate: (s, r) => {
+    const id = offers(s, r),
+      t = r.pick(s.teams);
+    if (r.chance(0.8)) for (const p of s.people) if (r.chance(0.2) && !p.founder) p.role = "sales";
+    if (r.chance(0.5)) clientTeam(s, r);
+    return { t: "salesNegotiate", id, ...(r.chance(0.5) ? { team: t.id } : {}) };
+  },
+  remindInvoice: (s, r) => ({ t: "remindInvoice", id: invoice(s, r) }),
+  collectionsPolicy: (s, r) => {
+    const n = () => r.pick([-5, 0, 3, 10.5, 45, 200, 9_999]);
+    const set = () => ({
+      ...(r.chance(0.4) ? { enabled: r.chance(0.5) } : {}),
+      ...(r.chance(0.4) ? { remindAfter: n() } : {}),
+      ...(r.chance(0.4) ? { demandAfter: n() } : {}),
+      ...(r.chance(0.4) ? { escalateAfter: n() } : {}),
+      ...(r.chance(0.4) ? { escalateTo: r.pick(["court", "agency"] as const) } : {}),
+      ...(r.chance(0.4) ? { minAmount: n() } : {}),
+      ...(r.chance(0.4) ? { writeOffAfter: n() } : {}),
+    });
+    if (r.chance(0.5)) s.collections = set() as never;
+    return { t: "collectionsPolicy", v: set() };
+  },
+  chase: (s, r) => {
+    if (r.chance(0.3)) era(s, 1999);
+    return { t: "chase", id: invoice(s, r), stage: r.pick(["letter", "court", "agency"]) };
+  },
+  clause: (s, r) => ({ t: "clause", id: offers(s, r), kind: r.pick(["late", "keep", "settle"]) }),
+  acceptJob: (s, r) => {
+    alone(s, r, 0.4);
+    offered(s, r);
+    return { t: "acceptJob" };
+  },
+  counterJob: (s, r) => {
+    offered(s, r);
+    return { t: "counterJob" };
+  },
+  quitJob: (s, r) => {
+    alone(s, r);
+    return { t: "quitJob" };
+  },
+  resign: (s, r) => {
+    alone(s, r);
+    return { t: "resign" };
+  },
+  withdrawNotice: (s, r) => {
+    alone(s, r);
+    return { t: "withdrawNotice" };
+  },
+  leaveNow: (s, r) => {
+    alone(s, r);
+    return { t: "leaveNow" };
+  },
+  applyJob: (s, r) => {
+    alone(s, r, 0.5);
+    s.jobBoard = [opening(s, r)] as never;
+    if (r.chance(0.2)) s.applications = [{ id: "ap-x", opening: s.jobBoard[0], decide: s.day + 4 }];
+    return { t: "applyJob", id: one(r, s.jobBoard) };
+  },
+  askPromotion: (s, r) => {
+    alone(s, r);
+    return { t: "askPromotion" };
+  },
+  family: (s, r) => {
+    relative(s, r);
+    return {
+      t: "family",
+      a: r.pick(["look", "stopLook", "moveIn", "moveIn", "tryMe", "tryPartner", "stopTry", "takeLeave", "takeLeave", "skipLeave"]),
+    };
+  },
+  agentSearch: (s, r) => {
+    ready(s, r);
+    const c = r.pick(CITIES);
+    if (r.chance(0.1)) s.officeMarket.push(...Array.from({ length: 6 }, () => ({ ...makeListing(s), agent: true })));
+    return {
+      t: "agentSearch",
+      cc: c.cc,
+      ...(r.chance(0.5) ? { city: c.id } : {}),
+      ...(r.chance(0.5) ? { kind: r.pick(["office", "cowork"] as const) } : {}),
+    };
+  },
+  openAcct: (s, r) => {
+    accounts(s, r);
+    if (r.chance(0.7)) s.paccts = s.paccts?.slice(0, 1);
+    const w = r.pick(openable(s));
+    return own(s, r, { t: "openAcct", bank: r.pick(r.chance(0.9) ? w.banks : BANKS).id, ...(r.chance(0.5) ? { cc: w.cc } : {}) });
+  },
+  closeAcct: (s, r) => own(s, r, { t: "closeAcct", id: accounts(s, r) }),
+  transfer: (s, r) => {
+    const from = accounts(s, r);
+    return own(s, r, {
+      t: "transfer",
+      from,
+      to: r.chance(0.5) ? "main" : one(r, s.paccts ?? []),
+      amt: r.pick([0, 12.345, 30, 800, 1e7]),
+    });
+  },
+  setRoute: (s, r) => {
+    const id = accounts(s, r);
+    return own(s, r, { t: "setRoute", what: r.pick(["pay", "living", "a", "home"]), id });
   },
 };

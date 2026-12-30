@@ -1,4 +1,5 @@
 //! Tax returns: your Finance team, an outside accountant or you file them (`src/engine/gestoria.ts`).
+use crate::actions::Reply;
 use crate::crew::{department, is_founder};
 use crate::feed::{feed, feed_by, msg};
 use crate::js::{euros, pow, round};
@@ -10,12 +11,13 @@ use crate::rng::fnv;
 use crate::state::GameState;
 use crate::tables::{Filing, tables};
 
-/// Kinds of accountant: from which year, price against a usual firm, and how often they get a return wrong.
-const KINDS: [(&str, f64, f64, f64); 4] = [
-    ("small", 1990.0, 0.7, 0.06),
-    ("firm", 1990.0, 1.0, 0.03),
-    ("premium", 1990.0, 1.6, 0.01),
-    ("online", 2014.0, 0.55, 0.03),
+/// Kinds of accountant: from which year, price against a usual firm, and how often they get a return wrong, and how
+/// long registering a company takes with them.
+const KINDS: [(&str, f64, f64, f64, f64); 4] = [
+    ("small", 1990.0, 0.7, 0.06, 0.9),
+    ("firm", 1990.0, 1.0, 0.03, 0.75),
+    ("premium", 1990.0, 1.6, 0.01, 0.6),
+    ("online", 2014.0, 0.55, 0.03, 0.8),
 ];
 const FINE: f64 = 200.0;
 const SURNAMES: [&str; 6] = ["Smith", "Garcia", "Novak", "Silva", "Meyer", "Rossi"];
@@ -74,7 +76,7 @@ pub fn tax_returns(s: &mut GameState) {
         let accountants = staff.filter(|p| p.role == "accountant");
         let best = accountants.fold(50.0, |a: f64, p| a.max(*p.sk[3]));
         (0.1 * (1.0 - best / 100.0), "your Finance team".into())
-    } else if let Some((kind, _, k, wrong)) = hired {
+    } else if let Some((kind, _, k, wrong, _)) = hired {
         let name = firm_name(kind, &cc, f);
         let base = match (usual, sole) {
             (true, true) => 45.0,
@@ -130,4 +132,36 @@ pub fn tax_returns(s: &mut GameState) {
             &f.office,
         );
     }
+}
+
+/// Chooses who files your returns; nobody means you.
+pub fn pick_accountant(s: &mut GameState, id: &str) -> Reply {
+    if id.is_empty() {
+        s.gestor = None;
+        return Some(msg("You'll do the paperwork yourself.", &[]));
+    }
+    let y = s.year();
+    let Some(k) = KINDS.iter().find(|k| k.0 == id && y >= k.1) else {
+        return Some(msg("Unknown accountant.", &[]));
+    };
+    let cc = company_country(s);
+    let all = &tables().filings;
+    let f = all.get(&cc).or_else(|| all.get("*"))?;
+    s.gestor = Some(k.0.into());
+    Some(msg(
+        "{{n}} will file your returns from now on.",
+        &[("n", firm_name(k.0, &cc, f).into())],
+    ))
+}
+fn company_country(s: &GameState) -> String {
+    let own = s.company.as_ref().and_then(|c| c.cc.clone());
+    own.unwrap_or_else(|| s.head_country().into())
+}
+/// What your accountant asks for registering a company, and how much of the time it takes with them.
+pub fn registers(s: &GameState) -> Option<(f64, f64)> {
+    let (id, y) = (s.gestor.as_ref()?, s.year());
+    let k = KINDS.iter().find(|k| k.0 == id && y >= k.1)?;
+    let level = s.pay_level(Place::Country(&company_country(s))).max(0.15);
+    let fee = round(250.0 * k.2 * pow(1.025, y - 1998.0) * level);
+    Some((fee, k.4))
 }

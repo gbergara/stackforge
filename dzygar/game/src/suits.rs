@@ -1,9 +1,14 @@
 //! Lawsuits from rivals: deadlines and verdicts (`suitsTick` in `src/engine/founders.ts`).
+use crate::actions::Reply;
 use crate::feed::{feed, msg};
+use crate::hr::legal;
 use crate::js::{euros, round};
+use crate::json::Num;
 use crate::money::{earn, spend};
-use crate::state::GameState;
+use crate::payreview::close_questions;
+use crate::state::{GameState, Suit};
 
+const COURT: &str = "Professional services|Court costs";
 const SETTLEMENTS: &str = "Professional services|IP settlements";
 
 pub fn suits(s: &mut GameState) {
@@ -91,4 +96,59 @@ pub fn suits(s: &mut GameState) {
         };
         feed(s, kind, title, body, None, None);
     }
+}
+
+/// Settles a case, or defends it in court.
+pub fn answer(s: &mut GameState, id: &str, settle: bool) -> Reply {
+    let day = s.day;
+    let open = |x: &&mut Suit| x.id == id && x.done.is_none() && x.ends.is_none();
+    let x = s.suits.iter_mut().flatten().find(open)?;
+    let (rival, demand, fees) = (x.rival.clone(), *x.demand, *x.fees);
+    if settle {
+        x.done = Some(day);
+        x.outcome = Some("settled".into());
+        let why = format!("Settlement with {rival}");
+        spend(s, SETTLEMENTS, demand, why, false);
+        return Some(msg(
+            "You settled with {{rival}} for {{v0}}. The case is closed.",
+            &[("rival", rival.into()), ("v0", euros(demand).into())],
+        ));
+    }
+    let why = format!("Defending the case brought by {rival}");
+    spend(s, COURT, fees, why, false);
+    let ends = *day + s.rng().int(180.0, 365.0);
+    if let Some(x) = s.suits.iter_mut().flatten().find(|x| x.id == id) {
+        x.ends = Some(Num(ends));
+    }
+    Some(msg(
+        "Your lawyers are defending the case. A verdict is expected in 6–12 months.",
+        &[],
+    ))
+}
+/// Someone who worked without a contract says the code is theirs: pay them, or go to court.
+pub fn code_claim(s: &mut GameState, name: &str, amount: f64, fight: bool) -> Reply {
+    close_questions(s, |a| a["t"] == "ipClaim" && a["name"] == name);
+    if !fight {
+        let why = format!("IP assignment from {name}");
+        spend(s, SETTLEMENTS, amount, why, false);
+        return Some(msg(
+            "{{name}} signs the code over to you for {{amt}}.",
+            &[("name", name.into()), ("amt", euros(amount).into())],
+        ));
+    }
+    let (fees, win) = (round(amount * 0.5), 0.45 + 0.3 * legal(s));
+    spend(s, COURT, fees, format!("IP case against {name}"), false);
+    let costs = ("fees", euros(fees).into());
+    if s.rng().chance(win) {
+        return Some(msg(
+            "You won: the court found the work was done for you. Legal costs {{fees}}.",
+            &[costs],
+        ));
+    }
+    let why = format!("IP case lost to {name}");
+    spend(s, SETTLEMENTS, amount * 2.0, why, false);
+    Some(msg(
+        "You lost: you pay {{v0}} for the rights, plus {{fees}} in legal costs.",
+        &[("v0", euros(amount * 2.0).into()), costs],
+    ))
 }

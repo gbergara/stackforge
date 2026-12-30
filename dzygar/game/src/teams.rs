@@ -481,16 +481,22 @@ pub fn job_share(s: &mut GameState, id: &str, v: f64) -> Reply {
     }
     None
 }
+/// Finance and people teams don't build products or work for clients.
+pub fn office(s: &GameState, id: &str) -> Reply {
+    let t = s.teams.iter().find(|t| t.id == id && back_office(t))?;
+    Some(msg(
+        "{{name}} is a back-office team. Give this work to a product or client team.",
+        &[("name", t.name.clone().into())],
+    ))
+}
 /// What the player gives a team to do.
 pub fn set_work(s: &mut GameState, id: &str, work: Vec<Allocation>) -> Reply {
     let t = find(s, id)?;
-    let t = &mut s.teams[t];
-    if !work.is_empty() && back_office(t) {
-        return Some(msg(
-            "{{name}} is a back-office team. Give this work to a product or client team.",
-            &[("name", t.name.as_str().into())],
-        ));
+    let office = office(s, id);
+    if !work.is_empty() && office.is_some() {
+        return office;
     }
+    let t = &mut s.teams[t];
     let products = |all: &[Allocation]| all.iter().filter(|a| a.target.kind == "product").count();
     let most = 2 * t.members.len().max(1);
     let (now, new) = (products(&t.alloc), products(&work));
@@ -587,11 +593,9 @@ pub fn set_focus(s: &mut GameState, id: &str, clients: bool) -> Reply {
 }
 /// Puts a team on a signed job, taking it from the others.
 pub fn assign_job(s: &mut GameState, id: &str, team: &str, share: f64) -> Reply {
-    if let Some(t) = s.teams.iter().find(|t| t.id == team && back_office(t)) {
-        return Some(msg(
-            "{{name}} is a back-office team. Give this work to a product or client team.",
-            &[("name", t.name.as_str().into())],
-        ));
+    let office = office(s, team);
+    if office.is_some() {
+        return office;
     }
     let c = s.contracts.iter().position(|c| c.id == id)?;
     let t = find(s, team)?;

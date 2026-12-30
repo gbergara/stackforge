@@ -1,12 +1,14 @@
 //! The founder's family and where they work from (`src/engine/family.ts`, `founderSeat` in
 //! `src/engine/relocation.ts`).
+use serde::Deserialize;
 use serde_json::json;
 
+use crate::actions::Reply;
 use crate::feed::{feed, msg};
 use crate::js::{euros, pow};
 use crate::json::Num;
 use crate::living::child_cost;
-use crate::state::{FamilyDue, FamilyKid, FamilyPartner, GameState};
+use crate::state::{FamilyDue, FamilyKid, FamilyLeave, FamilyPartner, FamilyTrying, GameState};
 use crate::tables::tables;
 
 /// Chance a month of conceiving by age: at 20, then against it (see the Engine screen).
@@ -176,4 +178,87 @@ pub fn founder_seat(s: &mut GameState) {
         &[("l", city.into()), ("v1", city.into())],
     );
     feed(s, "", msg("You work from home", &[]), body, None, None);
+}
+
+/// What you decide about your family.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Choice {
+    Look,
+    StopLook,
+    MoveIn,
+    TryMe,
+    TryPartner,
+    StopTry,
+    TakeLeave,
+    SkipLeave,
+}
+pub fn decide(s: &mut GameState, what: Choice) -> Reply {
+    let (day, parents) = (s.day, s.home.id == "parents");
+    let age = s.age0.map_or(17.0, |a| *a) + *day / 365.25;
+    let f = s.family.get_or_insert_default();
+    Some(match what {
+        Choice::Look => {
+            if f.partner.is_some() {
+                return None;
+            }
+            f.looking = Some(day);
+            msg("You're open to meeting someone.", &[])
+        }
+        Choice::StopLook => {
+            f.looking = None;
+            return None;
+        }
+        Choice::MoveIn => {
+            let p = f.partner.as_mut().filter(|p| p.home.is_none())?;
+            if parents {
+                let why = "You need a home of your own to move in together.";
+                return Some(msg(why, &[]));
+            }
+            p.home = Some(day);
+            let name = p.name.clone().into();
+            let head = msg("You moved in with {{name}}", &[("name", name)]);
+            let body = msg("You split the home's costs in half.", &[]);
+            feed(s, "good", head, body, None, None);
+            msg("Moved in together.", &[])
+        }
+        Choice::TryMe | Choice::TryPartner => {
+            if f.partner.is_none() {
+                return Some(msg("You need a partner first.", &[]));
+            }
+            if age < 18.0 {
+                return Some(msg("You're under 18.", &[]));
+            }
+            if f.due.is_some() {
+                return None;
+            }
+            let me = matches!(what, Choice::TryMe);
+            f.trying = Some(FamilyTrying {
+                since: day,
+                carrier: if me { "me" } else { "partner" }.into(),
+            });
+            msg("You're trying for a child.", &[])
+        }
+        Choice::StopTry => {
+            f.trying = None;
+            return None;
+        }
+        Choice::TakeLeave => {
+            if f.kids.is_empty() || f.leave_done == Some(true) {
+                return None;
+            }
+            f.leave_done = Some(true);
+            let to = *day + f.last_leave.map_or(0.0, |v| v.0);
+            f.leave = Some(FamilyLeave {
+                from: day,
+                to: Num(to),
+            });
+            let to = s.day_text(to);
+            msg("You're on leave until {{v0}}.", &[("v0", to.into())])
+        }
+        Choice::SkipLeave => {
+            f.leave_done = Some(true);
+            msg("You keep working.", &[])
+        }
+    })
 }

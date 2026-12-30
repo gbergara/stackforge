@@ -1,5 +1,8 @@
 //! [M64] [M65] Invoices: payments, reminders, formal demands, court and agencies (`src/engine/collections.ts`,
 //! `src/engine/collectionsPolicy.ts`, `receivablesTick` in `src/engine/contracts.ts`).
+use serde::Deserialize;
+
+use crate::actions::Reply;
 use crate::careers::role_label;
 use crate::crew::department;
 use crate::feed::{feed, join, msg};
@@ -9,7 +12,7 @@ use crate::json::Num;
 use crate::leavers::first_word;
 use crate::money::{earn_from, log, of_year, spend};
 use crate::staff::{seat_holder, seat_title};
-use crate::state::{CollectionEvent, GameState, Person, Receivable};
+use crate::state::{CollectionEvent, CollectionsPolicy, GameState, Person, Receivable};
 use crate::tables::tables;
 
 const LETTER_COST: f64 = 25.0;
@@ -114,8 +117,9 @@ fn court_cost(s: &GameState, inv: &Receivable, legal: f64) -> f64 {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Stage {
+#[derive(Clone, Copy, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Stage {
     Letter,
     Court,
     Agency,
@@ -138,20 +142,151 @@ impl Stage {
     }
 }
 fn can_chase(s: &GameState, inv: &Receivable, to: Stage, legal: f64) -> bool {
+    refusal(s, inv, to, legal).is_none()
+}
+/// Why a step can't be taken yet.
+fn refusal(s: &GameState, inv: &Receivable, to: Stage, legal: f64) -> Reply {
     let days = *s.day - *inv.due;
-    let far = matches!(Stage::of(inv), Some(Stage::Court | Stage::Agency));
-    if days <= 0.0 || far {
-        return false;
-    }
-    let cost = match to {
-        Stage::Letter if Stage::of(inv) == Some(Stage::Letter) || days < 7.0 => return false,
-        Stage::Letter => LETTER_COST,
-        _ if days < 30.0 => return false,
-        Stage::Court => court_cost(s, inv, legal),
-        Stage::Agency => 0.0,
+    let say = |key: &str| Some(msg(key, &[]));
+    let now = Stage::of(inv);
+    let cost = match (now, to) {
+        _ if days <= 0.0 => return say("It isn't due yet."),
+        (Some(Stage::Court), _) => return say("The court claim is under way."),
+        (Some(Stage::Agency), _) => return say("The agency is on it."),
+        (Some(Stage::Letter), Stage::Letter) => return say("You already sent a formal demand."),
+        (_, Stage::Letter) if days < 7.0 => {
+            return say("Give them a week past the due date first.");
+        }
+        (_, Stage::Letter) => LETTER_COST,
+        _ if days < 30.0 => {
+            return say("Usually after 30 days overdue, and after a formal demand.");
+        }
+        (_, Stage::Court) => court_cost(s, inv, legal),
+        (_, Stage::Agency) => 0.0,
     };
     let own = s.cash.max(0.0) + s.savings.max(0.0);
-    cost <= if s.company.is_some() { *s.cash } else { own }
+    let funds = if s.company.is_some() { *s.cash } else { own };
+    (cost > funds).then(|| msg("It costs {{v0}}.", &[("v0", euros(cost).into())]))
+}
+
+/// You, when you chase an invoice yourself.
+fn you(s: &GameState) -> Actor {
+    let me = s.founder().map(|i| &s.people[i]);
+    Actor {
+        by: me.map(|p| p.id.clone()),
+        name: me.map(|p| p.name.clone()),
+        role: None,
+        auto: Some(false),
+    }
+}
+pub fn remind_now(s: &mut GameState, id: &str) -> Reply {
+    let i = s.receivables.iter().position(|x| x.id == id)?;
+    let inv = &s.receivables[i];
+    if *s.day <= *inv.due {
+        return Some(msg("It isn't due yet.", &[]));
+    }
+    if inv.reminded.is_some_and(|d| *s.day - *d < 14.0) {
+        let wait = "You reminded them recently. Give it two weeks.";
+        return Some(msg(wait, &[]));
+    }
+    let (client, bad, me) = (inv.client.clone(), inv.bad, you(s));
+    let said = match (bad, remind(s, i, me)) {
+        (true, true) => "{{client}} apologised: payment in a few days.",
+        (true, false) => "{{client}} doesn't answer.",
+        (false, true) => "{{client}} says the payment is on its way.",
+        (false, false) => "{{client}} says they'll look into it.",
+    };
+    Some(msg(said, &[("client", client.into())]))
+}
+pub fn chase_now(s: &mut GameState, id: &str, to: Stage) -> Reply {
+    let i = s.receivables.iter().position(|x| x.id == id)?;
+    let (inv, cover) = (s.receivables[i].clone(), legal(s));
+    let why = refusal(s, &inv, to, cover);
+    if why.is_some() {
+        return why;
+    }
+    let (extra, me) = (late_extra(s, &inv), you(s));
+    chase(s, i, to, me, cover);
+    let client = ("client", inv.client.into());
+    Some(match to {
+        Stage::Letter => {
+            let claim = euros(*inv.amt + extra);
+            let claim = match extra {
+                0.0 => "".into(),
+                _ => msg(
+                    ", claiming {{v0}} with late interest",
+                    &[("v0", claim.into())],
+                )
+                .into(),
+            };
+            msg(
+                "Formal demand sent to {{client}} by burofax{{v1}}.",
+                &[client, ("v1", claim)],
+            )
+        }
+        Stage::Agency => msg(
+            "A collections agency is chasing {{client}}. They keep {{v1}}% of what they recover.",
+            &[client, ("v1", (AGENCY_FEE * 100.0).into())],
+        ),
+        Stage::Court if s.year() < 2001.0 => msg(
+            "You sued {{client}}. A judgment takes six months to a year.",
+            &[client],
+        ),
+        Stage::Court => msg(
+            "Claim filed against {{client}}. The court gives them 20 days to pay or object.",
+            &[client],
+        ),
+    })
+}
+/// Changes some of the rules for overdue invoices.
+pub fn set_policy(s: &mut GameState, new: CollectionsPolicy) -> Reply {
+    let old = policy(s);
+    let or = |v: Option<Num>, old: f64| Some(v.unwrap_or(Num(old)));
+    let place = |v: Option<String>| v.filter(|v| v == "court" || v == "agency");
+    s.collections = Some(CollectionsPolicy {
+        enabled: new.enabled.or(Some(old.enabled)),
+        remind_after: or(new.remind_after, old.remind),
+        demand_after: or(new.demand_after, old.demand),
+        escalate_after: or(new.escalate_after, old.escalate),
+        escalate_to: place(new.escalate_to)
+            .or_else(|| Some(if old.court { "court" } else { "agency" }.into())),
+        min_amount: or(new.min_amount, old.least),
+        write_off_after: or(new.write_off_after, old.write_off),
+    });
+    // within safe limits
+    let p = policy(s);
+    if let Some(c) = &mut s.collections {
+        c.remind_after = Some(Num(p.remind));
+        c.demand_after = Some(Num(p.demand));
+        c.escalate_after = Some(Num(p.escalate));
+        c.min_amount = Some(Num(p.least));
+        c.write_off_after = Some(Num(p.write_off));
+    }
+    None
+}
+/// What a client owes you past its date.
+pub fn owed(s: &GameState, client: &str) -> Vec<Receivable> {
+    let far = |i: &Receivable| matches!(Stage::of(i), Some(Stage::Court | Stage::Agency));
+    let late = |i: &&Receivable| i.client == client && *s.day > *i.due && !far(i);
+    s.receivables.iter().filter(late).cloned().collect()
+}
+/// They pay what they owed before giving you more work. Returns the amount.
+pub fn settled(s: &mut GameState, all: &[Receivable]) -> f64 {
+    for inv in all {
+        let what = if inv.note.is_empty() {
+            &inv.title
+        } else {
+            &inv.note
+        };
+        let what = format!("{what} · paid before the new job");
+        let sub = inv.sub.as_deref();
+        earn_from(s, INVOICES, *inv.amt, &what, sub, &inv.client);
+        if let Some(c) = s.clients.get_mut(&inv.client) {
+            *c.paid += *inv.amt;
+        }
+    }
+    s.receivables.retain(|i| all.iter().all(|x| x.id != i.id));
+    all.iter().fold(0.0, |a, i| a + *i.amt)
 }
 
 /// Starts a step; how it ends is drawn now and shows on its date.
@@ -233,7 +368,8 @@ fn chase(s: &mut GameState, i: usize, to: Stage, by: Actor, legal: f64) {
     set(s, win, days);
 }
 
-fn remind(s: &mut GameState, i: usize, by: Actor) {
+/// Asks for the money; true when they say it's coming.
+fn remind(s: &mut GameState, i: usize, by: Actor) -> bool {
     let day = *s.day;
     s.receivables[i].reminded = Some(Num(day));
     let inv = s.receivables[i].clone();
@@ -250,7 +386,8 @@ fn remind(s: &mut GameState, i: usize, by: Actor) {
             s.receivables[i].pays = Num(day + days);
         }
         let result = if sorry { "paidSoon" } else { "ignored" };
-        return note(s, &inv, "remind", by, event(result));
+        note(s, &inv, "remind", by, event(result));
+        return sorry;
     }
     let late = inv.cl.as_ref().is_some_and(|c| c.late == Some(true));
     let p = 0.6 * mood.map_or(0.75, |v| 0.5 + v / 200.0) + if late { 0.15 } else { 0.0 };
@@ -261,6 +398,7 @@ fn remind(s: &mut GameState, i: usize, by: Actor) {
     }
     let result = if soon { "paidSoon" } else { "willCheck" };
     note(s, &inv, "remind", by, event(result));
+    soon
 }
 
 /// Settles the steps that reached their date.

@@ -74,7 +74,7 @@ fn months(s: &GameState, extra: f64) -> f64 {
     pace(s, extra).months.min(99.0)
 }
 /// Founders vote for you, the others with some probability; the chair (you) decides a tie. For and against.
-fn vote(s: &mut GameState, b: &Board, p: f64) -> (f64, f64) {
+pub fn vote(s: &mut GameState, b: &Board, p: f64) -> (f64, f64) {
     let p = p.clamp(0.03, 0.97);
     let yes = b
         .seats

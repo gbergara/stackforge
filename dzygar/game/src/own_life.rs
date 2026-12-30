@@ -128,7 +128,7 @@ struct Rules {
     pending: bool,
     tax: f64,
 }
-fn citizenship(s: &GameState) -> &str {
+pub fn citizenship(s: &GameState) -> &str {
     s.founder().map_or("ES", |i| &s.people[i].cc)
 }
 fn rules(s: &GameState, at: &str, kind: &str, live: bool) -> Rules {
@@ -1014,7 +1014,7 @@ pub fn pay_let_loan(s: &mut GameState, id: &str, amount: Option<f64>, mode: Opti
     Some(done)
 }
 
-fn car_worth(s: &GameState) -> f64 {
+pub fn car_worth(s: &GameState) -> f64 {
     s.car.as_ref().map_or(0.0, |c| {
         round(*c.price * pow(0.85, (*s.day - *c.day) / 365.0))
     })

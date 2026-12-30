@@ -219,7 +219,7 @@ fn look_for_work(s: &mut GameState, desk: &mut Desk, x: &Sub) {
     }
     picks.sort_by(|a, b| b.2.total_cmp(&a.2).then(a.1.exp.total_cmp(&b.1.exp)));
     for (t, o, _) in picks.into_iter().take(8) {
-        if take(s, desk, &o.id, t) {
+        if take(s, desk, &o.id, t, 1.0) {
             if let Some(c) = s.contracts.last_mut() {
                 c.auto = Some(true);
             }

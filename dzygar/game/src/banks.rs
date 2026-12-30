@@ -14,9 +14,9 @@ use crate::tables::{Bank, HOME_CITY, Terms, tables};
 /// Days with a bank before it knows you.
 const KNOWS: f64 = 180.0;
 /// What a card abroad adds to every payment.
-const ABROAD: f64 = 0.02;
+pub const ABROAD: f64 = 0.02;
 
-fn bank(id: &str) -> Option<&'static Bank> {
+pub fn bank(id: &str) -> Option<&'static Bank> {
     tables().banks.get(id)
 }
 fn open(b: &Bank, y: f64) -> bool {
@@ -54,7 +54,7 @@ fn local(b: &Bank, cc: &str) -> Bank {
     b
 }
 /// The bank with an id, as it's called today in a country.
-fn named(id: &str, y: f64, cc: &str) -> Bank {
+pub fn named(id: &str, y: f64, cc: &str) -> Bank {
     let b = bank(now(id, y)).or_else(|| bank("local"));
     local(b.expect("the tables list a local bank"), cc)
 }
@@ -67,7 +67,7 @@ fn usual(cc: &str, y: f64) -> &'static str {
     own.map_or("local", |b| &b.id)
 }
 /// The banks you can choose in a country.
-fn choice(cc: &str, y: f64) -> Vec<Bank> {
+pub fn choice(cc: &str, y: f64) -> Vec<Bank> {
     let all = || tables().banks.rows.iter().filter(|b| open(b, y));
     let mut out: Vec<Bank> = all().filter(|b| b.cc == cc).cloned().collect();
     let some = !out.is_empty();
@@ -94,12 +94,12 @@ pub fn yours(s: &GameState) -> Bank {
     let (cc, y) = (s.home_country(), s.year());
     named(s.pbank.as_deref().unwrap_or_else(|| usual(cc, y)), y, cc)
 }
-fn business(s: &GameState) -> Bank {
+pub fn business(s: &GameState) -> Bank {
     let (cc, y) = (s.head_country(), s.year());
     let id = s.bbank.as_deref().or(s.pbank.as_deref());
     named(id.unwrap_or_else(|| usual(cc, y)), y, cc)
 }
-fn in_money(s: &GameState, fee: f64) -> f64 {
+pub fn in_money(s: &GameState, fee: f64) -> f64 {
     round(fee * s.cpi() * 100.0) / 100.0
 }
 /// Where the money is: the company's country, or yours without one.
@@ -506,7 +506,7 @@ fn cheapest(s: &mut GameState) {
 }
 
 /// A country's money that year.
-fn currency(cc: &str, y: f64) -> &str {
+pub fn currency(cc: &str, y: f64) -> &str {
     match tables().currencies.get(cc) {
         Some(c) if c.euro.is_some_and(|from| y >= from) => "EUR",
         Some(c) => &c.code,

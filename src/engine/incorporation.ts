@@ -167,7 +167,7 @@ export function startIncorp(s: GameState, name: string, form: Form, where?: stri
       form,
       steps.map((x) => ({ ...x, start: s.day, done: s.day })),
     );
-    return `${nm}: ${tr(FORMS[0].l)}`;
+    return tr("{{name}}: {{l}}", { name: nm, l: tr(FORMS[0].l) });
   }
   s.incorp = { name: nm, form, cc, city, start: s.day, steps, conv: !!s.company };
   const st = steps[0];

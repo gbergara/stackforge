@@ -1,6 +1,7 @@
 //! Looking for a job, reviews, promotions and layoffs in your day job (`src/engine/career.ts`).
 use serde_json::json;
 
+use crate::actions::Reply;
 use crate::clients::logistic;
 use crate::contracts::{job_title, level_in};
 use crate::crew::tech_level;
@@ -495,4 +496,76 @@ fn promoted(s: &mut GameState, to: f64, title: String, why: String) {
         &[("why", why.into()), ("v1", pay_text(s, salary).into())],
     );
     feed_by(s, "good", head, body, &client);
+}
+
+/// Applies for a job on the board.
+pub fn apply(s: &mut GameState, id: &str) -> Reply {
+    let Some(at) = s.job_board.iter().position(|x| x.id == id) else {
+        return Some(msg("That opening has closed.", &[]));
+    };
+    if s.people.len() != 1 {
+        let why = "You have employees. You can't take a job and leave them.";
+        return Some(msg(why, &[]));
+    }
+    let opening = s.job_board.remove(at);
+    let company = [("company", opening.company.clone().into())];
+    let here = |c: &String| *c == opening.company;
+    if s.employment.as_ref().is_some_and(|e| here(&e.client)) {
+        return Some(msg(
+            "You already work at {{company}}. Ask for a promotion instead.",
+            &company,
+        ));
+    }
+    if s.applications.iter().any(|a| here(&a.opening.company)) {
+        return Some(msg(
+            "You're already waiting to hear from {{company}}.",
+            &company,
+        ));
+    }
+    let id = s.uid("ap");
+    let decide = Num(*s.day + s.rng().int(5.0, 14.0));
+    s.applications.push(GameStateApplication {
+        id,
+        opening,
+        decide,
+    });
+    Some(msg(
+        "Applied to {{company}}. Interviews take a week or two.",
+        &company,
+    ))
+}
+/// Asks your manager for the next level.
+pub fn ask_promotion(s: &mut GameState) -> Reply {
+    let e = s.employment.as_ref()?;
+    let (intern, level) = (e.intern == Some(true), e.lvl.map_or(1.0, |v| v.0));
+    if !intern && level >= TOP {
+        return Some(msg("You're at the top of the ladder.", &[]));
+    }
+    let track = e.track.map_or(0.0, |t| t.0) as usize;
+    let to = if intern { 0.0 } else { level + 1.0 };
+    let need = NEED[to.min(TOP) as usize];
+    let me = s.founder()?;
+    let have = round(skill(&s.people[me], track));
+    let title = job_title(track, to, false, s.year());
+    if have < need {
+        return Some(msg(
+            "Your manager says not yet: {{title}} needs {{skill}} {{need}} (you're at {{v3}}).",
+            &[
+                ("title", title.into()),
+                ("skill", msg(SKILLS[track], &[]).into()),
+                ("need", need.into()),
+                ("v3", have.into()),
+            ],
+        ));
+    }
+    let (least, months) = if intern { (90.0, 3.0) } else { (180.0, 6.0) };
+    if *s.day - *e.since < least {
+        return Some(msg(
+            "Too soon: you joined less than {{v0}} months ago.",
+            &[("v0", months.into())],
+        ));
+    }
+    let why = "You asked, and your work backs it up.";
+    promoted(s, to, title, why.into());
+    None
 }

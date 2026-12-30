@@ -387,6 +387,15 @@ pub struct EmployerRate {
     /// from this year, profits kept in the company pay nothing
     pub kept: Option<f64>,
 }
+/// How a country registers companies: where, with what document, before a notary or not, and the least capital in euros.
+#[derive(Deserialize)]
+pub struct Forming {
+    pub registry: String,
+    pub deed: String,
+    pub notary: Path,
+    pub llc: Path,
+    pub corp: Path,
+}
 /// What the self-employed pay from a year on: slices of the year's income, and the least a month.
 #[derive(Deserialize)]
 pub struct SelfScheme {
@@ -620,7 +629,9 @@ struct Lists {
     filings: Vec<Filing>,
     online: HashMap<String, String>,
     exchanges: Vec<Exchange>,
-    registries: HashMap<String, String>,
+    forming: HashMap<String, Forming>,
+    #[serde(rename = "regFees")]
+    reg_fees: HashMap<String, [f64; 3]>,
     gear: Vec<Gear>,
     homes: Vec<Home>,
     cars: Vec<Car>,
@@ -731,7 +742,9 @@ pub struct Tables {
     pub online: HashMap<String, String>,
     pub exchanges: Vec<Exchange>,
     /// where companies are registered; without a country, for the rest
-    pub registries: HashMap<String, String>,
+    pub forming: HashMap<String, Forming>,
+    /// what registering costs in 2024: sole trader, limited company, corporation
+    pub reg_fees: HashMap<String, [f64; 3]>,
     pub gear: Table<Gear>,
     pub homes: Table<Home>,
     pub cars: Table<Car>,
@@ -876,7 +889,8 @@ pub fn tables() -> &'static Tables {
             filings: Table::new(l.filings, |f| &f.cc),
             online: l.online,
             exchanges: l.exchanges,
-            registries: l.registries,
+            forming: l.forming,
+            reg_fees: l.reg_fees,
             gear: Table::new(l.gear, |g| &g.id),
             homes: Table::new(l.homes, |h| &h.id),
             cars: Table::new(l.cars, |c| &c.id),

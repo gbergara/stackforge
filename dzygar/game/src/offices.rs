@@ -1,6 +1,7 @@
 //! The office market, tenants and empty offices (`officeTick` in `src/engine/offices.ts`).
 use serde_json::json;
 
+use crate::actions::Reply;
 use crate::budget::{estimate_error, hash_part};
 use crate::desks::{occupants, room, used};
 use crate::feed::{Value, feed, msg};
@@ -640,4 +641,54 @@ fn desk_tenant(s: &mut GameState, i: usize) {
     });
     let choices = vec![(accept, action), noop("No thanks")];
     feed(s, "decision", head, msg(key, &values), Some(choices), None);
+}
+
+/// Hires an agent to find offices in a country or a city.
+pub fn agent_search(s: &mut GameState, cc: &str, at: Option<&str>, kind: Option<&str>) -> Reply {
+    if s.company.is_none() {
+        return Some(msg("Register a company first.", &[]));
+    }
+    if !s.bank {
+        return Some(msg("Open a business bank account first.", &[]));
+    }
+    let all: Vec<&City> = match at.filter(|v| !v.is_empty()) {
+        Some(id) => vec![city(id)],
+        None => tables().cities.rows.iter().filter(|c| c.cc == cc).collect(),
+    };
+    let first = all.first()?;
+    let rents = all.iter().map(|c| c.rent * cycle(s, c));
+    let least = rents.fold(f64::INFINITY, f64::min);
+    let fee = (round((50.0 * least) / 50.0) * 50.0).max(150.0);
+    let price = ("v0", euros(fee).into());
+    if *s.cash < fee {
+        return Some(msg("The agent wants {{v0}} upfront.", &[price]));
+    }
+    let shown = |l: &&OfficeListing| l.agent == Some(true);
+    if s.office_market.iter().filter(shown).count() >= 6 {
+        let why = "Your agents are still showing you the last ones.";
+        return Some(msg(why, &[]));
+    }
+    let named = at.is_some_and(|v| !v.is_empty());
+    let place = if named { &first.l } else { &first.cc };
+    let why = format!("Office search in {place}");
+    crate::money::spend(s, "Office|Agent fees", fee, why, false);
+    for _ in 0..3 {
+        let c = s.rng().pick(&all).copied().unwrap_or(first);
+        let kind = kind.unwrap_or_else(|| {
+            if s.rng().chance(0.8) {
+                "office"
+            } else {
+                "cowork"
+            }
+        });
+        let mut l = listing(s, Some(&c.id), Some(kind));
+        l.agent = Some(true);
+        l.expires = Num(*s.day + s.rng().int(30.0, 60.0));
+        s.office_market.push(l);
+    }
+    let names: Vec<&str> = all.iter().map(|c| c.l.as_str()).collect();
+    Some(msg(
+        "The agent found 3 places in {{v0}} for {{v1}}.",
+        &[("v0", names.join(", ").into()), ("v1", euros(fee).into())],
+    ))
 }

@@ -121,7 +121,8 @@ fn technology(s: &mut GameState, k: &Gig, y: f64) -> Option<String> {
     Some(all[i].to_owned())
 }
 
-fn offer(s: &mut GameState, project: bool) -> Option<Offer> {
+/// A new offer, from a client in particular or whoever calls.
+pub fn offer(s: &mut GameState, project: bool, from: Option<&str>) -> Option<Offer> {
     let y = s.year();
     let gigs = &tables().gigs;
     let all = if project { &gigs.project } else { &gigs.gig };
@@ -146,7 +147,12 @@ fn offer(s: &mut GameState, project: bool) -> Option<Offer> {
     };
     let weights: Vec<f64> = list.iter().map(weight).collect();
     let k = list[s.rng().weighted(&weights)];
-    let (kind, name) = client(s, project);
+    let known = from.and_then(|n| s.clients.get(n));
+    let big = project || known.is_some_and(|c| c.big);
+    let (kind, name) = match known {
+        Some(c) => (c.type_.clone(), c.name.clone()),
+        None => client(s, big),
+    };
     let habits = profile(s, &name);
     let d = round(s.rng().lognormal((k.d.0 + k.d.1) / 2.0, 0.25)).clamp(k.d.0, k.d.1);
     let mood = s.clients.get(&name).map(|c| *c.sat);
@@ -200,7 +206,7 @@ fn offer(s: &mut GameState, project: bool) -> Option<Offer> {
         key: format!("{}|{name}", k.t),
         client: name,
         ctype: kind,
-        big: project,
+        big,
         kind: if project { "project" } else { "gig" }.into(),
         title,
         desc: k.desc.clone(),
@@ -238,7 +244,7 @@ pub fn offers(s: &mut GameState) {
     let count = |s: &GameState, kind: &str| s.offers.iter().filter(|o| o.kind == kind).count();
     let mut k = s.rng().poisson(gigs * part);
     while k > 0.0 && count(s, "gig") < 6 {
-        let o = offer(s, false);
+        let o = offer(s, false, None);
         s.offers.extend(o);
         k -= 1.0;
     }
@@ -251,7 +257,9 @@ pub fn offers(s: &mut GameState) {
     let mut k = s.rng().poisson(projects * part);
     while k > 0.0 && count(s, "project") < 3 {
         k -= 1.0;
-        let Some(o) = offer(s, true) else { continue };
+        let Some(o) = offer(s, true, None) else {
+            continue;
+        };
         let head = msg(
             "{{client}} sent a request for proposal",
             &[("client", o.client.clone().into())],
