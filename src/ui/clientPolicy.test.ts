@@ -1,8 +1,9 @@
 // [#275] Client work intake policy card in Client work and Team → Organization, translated and accessible.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Sk } from "../engine";
+import { newGame, type GameState, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { makeOffer } from "../engine/contracts";

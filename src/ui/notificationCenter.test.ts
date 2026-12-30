@@ -1,8 +1,9 @@
 // [#259] One notification center: Mail, decisions, important news and alerts in one place, read state coherent.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, afterEach } from "vitest";
-import { act, newGame, type GameState } from "../engine";
+import { newGame, type GameState } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { feed } from "../engine/core";
 import { feedMsg as msg } from "../i18n/messages";

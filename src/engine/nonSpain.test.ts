@@ -1,8 +1,9 @@
 // [#91] A year of play outside Spain: the money stays finite, and each game uses its own country's banks, neighbourhoods,
 // stock exchange and self-employed contributions instead of Spain's.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
-import { tick } from "./tick";
+import { newGame } from "./index";
+
 import { myBank } from "./banks";
 import { cuota, fullCuota } from "./tax";
 import { homeExchange } from "./market";

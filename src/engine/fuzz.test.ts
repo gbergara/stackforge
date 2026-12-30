@@ -1,10 +1,11 @@
 // [#150] Model-based testing with fast-check: random sequences of player actions, with days passing between them, must
 // keep every invariant the bots check (scripts/invariants.ts). On a failure fast-check shrinks the sequence to the
 // fewest actions that still break it, and prints them with the seed to replay.
+import { act, tick } from "../testPlay";
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { checks } from "../../scripts/invariants";
-import { act, newGame, tick, type GameState } from "./index";
+import { newGame, type GameState } from "./index";
 import { registerNow } from "./incorporation";
 import { veteran } from "./state";
 
@@ -126,5 +127,5 @@ describe("[#150] model-based testing (fast-check)", () => {
       }),
       { numRuns: 100, seed: 42 },
     );
-  }, 30_000);
+  }, 180_000);
 });

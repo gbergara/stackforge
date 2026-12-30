@@ -1,8 +1,9 @@
 // [#129] SRE: a reliability skill learned on the job, SRE teams, and fewer failed releases as SRE matures.
+import { tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame, tick } from "../engine/index";
+import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";

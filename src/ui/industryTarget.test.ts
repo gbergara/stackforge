@@ -1,9 +1,10 @@
 // [#33] A business product built for one industry: a smaller market at a scaled price, compliance work by year.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { indMarket, missingRules } from "../engine/industry";
 import { refPrice } from "../engine/products";

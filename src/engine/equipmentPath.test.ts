@@ -1,6 +1,7 @@
+import { act } from "../testPlay";
 import { afterEach, expect, it } from "vitest";
 import { setLang } from "../i18n/core";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { registerNow } from "./incorporation";
 import { insights } from "./insights";
 

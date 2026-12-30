@@ -1,5 +1,6 @@
+import { act, tick } from "../testPlay";
 import { expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick } from "./index";
+import { deserialize, newGame, serialize } from "./index";
 import { firstSteps } from "./guide";
 import { usedPCs } from "./gear";
 import { registerNow } from "./incorporation";

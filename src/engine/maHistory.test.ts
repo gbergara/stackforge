@@ -1,6 +1,7 @@
 // [#276] Permanent M&A record, old-save derivation, all-hands report/headline and employee provenance.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, tick, type GameState, type RoleId, type Sk } from "./index";
+import { newGame, type GameState, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { dealsMonth, type Deal } from "./acquisitions";

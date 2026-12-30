@@ -1,5 +1,7 @@
 // [#91] Euronext Paris and the CAC 40: a French company lists there by default; Euronext's later members from the
 // year they joined; an older save without the index gets it filled in.
+import { upgrade } from "../engine/state";
+import { tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,7 +9,7 @@ import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { ensureMarket, homeExchange, listCompany, marketDay } from "../engine/market";
 import { setLang } from "../i18n";
-import { tick } from "../engine/tick";
+
 import { Markets } from "./screens/Markets";
 
 describe("[#91] Euronext", () => {
@@ -25,6 +27,7 @@ describe("[#91] Euronext", () => {
     delete (m.lvl as Record<string, number>).cac;
     delete (m.hist as Record<string, unknown>).cac;
     expect(renderToStaticMarkup(createElement(Markets, { s }))).toContain("CAC 40");
+    upgrade(s); // as when it is loaded
     for (let i = 0; i < 10; i++) tick(s);
     marketDay(s);
     expect(s.mkt!.lvl.cac).toBeGreaterThan(3000);

@@ -1,9 +1,10 @@
 // [#118] Bank account shows your accounts: open one, it appears with its balance, transfers and what it pays.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { openable } from "../engine/accounts";
 import { AccountsCard } from "./accountsCard";
 import { lineText } from "./bankAccount";

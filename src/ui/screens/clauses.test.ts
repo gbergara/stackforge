@@ -1,8 +1,9 @@
 // [#19] Employment → Contract clauses shows the template and the law where you're based.
+import { act } from "../../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { act, newGame } from "../../engine";
+import { newGame } from "../../engine";
 import { registerNow } from "../../engine/incorporation";
 import { ClausesCard } from "./Employment";
 

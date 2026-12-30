@@ -1,7 +1,8 @@
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { act, newGame, serialize, deserialize } from "../engine";
+import { newGame, serialize, deserialize } from "../engine";
 import { depart } from "../engine/people";
 import { gearInYear } from "../engine/data/gear";
 import { ergo, fatigueMult, gearMorale, gearOutput, monMult, pcMult, pcSpeed, sickMult, usedPCs } from "../engine/gear";

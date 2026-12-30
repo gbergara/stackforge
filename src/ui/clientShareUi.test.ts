@@ -1,8 +1,9 @@
 // [#220] A client team with fixed percentages shows one Client work slider, not one per client.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 
 const mem = new Map<string, string>();
 const store = {

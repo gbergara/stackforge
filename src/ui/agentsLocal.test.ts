@@ -1,9 +1,10 @@
 // [#91] Estate agents are local to the country you search in: local names, fees in line with local pay.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { AGENCIES, localAgency } from "../engine/agents";
 import { AgentDesk } from "./agents";
 

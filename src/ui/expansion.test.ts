@@ -1,9 +1,10 @@
 // [#123] Rivals and world companies have a home country (gravity draw) and offices abroad (hierarchical entry).
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { seedRivals, rivalsIn } from "../engine/rivals";
 import { distKm, officesOf, originFor } from "../engine/expansion";

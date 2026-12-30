@@ -1,8 +1,9 @@
 // [#265/#257/#251] Launch council UI, People Ops mail link and stale decision UI record.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Sk } from "../engine";
+import { newGame, type GameState, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { createProduct } from "../engine/products";
 import { makePerson } from "../engine/hiring";

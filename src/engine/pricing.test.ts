@@ -1,7 +1,8 @@
 // [#77] A price nobody can pay brings no revenue: neither self-serve customers nor enterprise deals.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
-import { act, newGame, tick, deserialize, serialize } from "./index";
+import { newGame, deserialize, serialize } from "./index";
 import { makePerson } from "./hiring";
 import { canPay, createProduct, dealPace, launch, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
 
@@ -59,9 +60,10 @@ describe("[#77] prices have a market", () => {
   it("the engine refuses non-finite prices and caps absurd ones", () => {
     const { s, p } = setup(2),
       was = p.price;
-    act(s, { t: "price", id: p.id, price: NaN });
+    // JSON has no such number: the kernel refuses the action, and the price stays
+    expect(() => act(s, { t: "price", id: p.id, price: NaN })).toThrow("game.badAction");
     expect(p.price).toBe(was);
-    act(s, { t: "price", id: p.id, price: Infinity });
+    expect(() => act(s, { t: "price", id: p.id, price: Infinity })).toThrow("game.badAction");
     expect(p.price).toBe(was);
     act(s, { t: "price", id: p.id, price: 5e7 });
     expect(p.price).toBe(maxPrice(p));

@@ -92,6 +92,10 @@ use a real `<button>` (`alink` looks like a link, `linkbtn` like text), a dialog
 `biome-ignore` with a reason only where a mouse shortcut has a keyboard way next to it (a combobox's options, a chart dot).
 
 New features come with tests that check the parts are connected (engine → action → state → what the UI reads).
+Tests play on Dzygar: take `act` and `tick` from `src/testPlay.ts`, not from the engine (after `npm run build:rules`). A
+test company needs every field its type requires, because the kernel refuses an incomplete game (`game.badSave`) or action
+(`game.badAction`). Only the tests that compare both engines, the engine worker's, and those of the switched-off relocation and
+footprint reviews still play the TypeScript rules (#400).
 
 ## Commits and releases
 

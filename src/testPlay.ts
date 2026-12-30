@@ -1,0 +1,85 @@
+// [#400] The tests' `act` and `tick`: the rules on the Dzygar kernel, the ones the game runs. Tests change a game by hand
+// between two steps, so the kernel takes it from them each time, and gives it back into the same objects: a contract or a
+// person that a test holds stays the one in the game.
+import { game } from "../scripts/dzygarGame";
+import type { Action, GameState } from "./engine";
+import { rng, touchPeople } from "./engine/core";
+import { syncTitles } from "./engine/exec";
+import { serialize } from "./engine/state";
+import { renderMessage } from "./i18n/messages";
+
+const text = new TextDecoder(),
+  bytes = new TextEncoder();
+/** the whole day, among the steps the kernel can run (`STEPS` in dzygar/game/src/host.rs) */
+const DAY = 78;
+type Bag = Record<string, unknown>;
+const isBag = (x: unknown): x is Bag => !!x && typeof x === "object" && !Array.isArray(x);
+
+/** What is new, in the objects there were: a list's are found by their id, or by their place when they have none. */
+function into(old: unknown, now: unknown): unknown {
+  if (Array.isArray(old) && Array.isArray(now)) {
+    const before = [...old];
+    old.splice(0, old.length);
+    now.forEach((x, i) => {
+      const at = isBag(x) && x.id != null ? before.findIndex((o) => isBag(o) && o.id === x.id) : -1,
+        was = at < 0 ? (isBag(x) && x.id != null ? undefined : before[i]) : before[at];
+      if (at >= 0) before[at] = null; // some test games use an id twice
+      old.push(into(was, x));
+    });
+    return old;
+  }
+  if (!isBag(old) || !isBag(now)) return now;
+  for (const k of Object.keys(old)) if (!(k in now)) delete old[k];
+  for (const [k, v] of Object.entries(now)) old[k] = into(old[k], v);
+  return old;
+}
+
+type News = { set: Bag; gone?: string[] };
+const update = (it: Bag, { set, gone }: News) => {
+  for (const [k, v] of Object.entries(set)) it[k] = into(it[k], v);
+  for (const k of gone ?? []) delete it[k];
+};
+/** the game the kernel has, as text: nothing to load when no test changed it by hand */
+let known = "";
+
+function send(s: GameState, what: Uint8Array) {
+  s.draws = rng(s).draws;
+  const before = serialize(s);
+  if (before !== known) {
+    game.start(bytes.encode(before));
+    game.query(3); // all of it: the test has it already
+  }
+  known = "";
+  const command = new Uint8Array(8 + what.length);
+  new DataView(command.buffer).setBigUint64(0, BigInt(game.tick()), true);
+  command.set(what, 8);
+  game.command(command);
+  game.advance();
+  const said = text.decode(game.query(2));
+  // what changed, as in `src/ui/rules.ts`
+  const news = JSON.parse(text.decode(game.query(3))) as { game: News; lists: Record<string, { was?: number[]; now: [number, News][] }> };
+  const { acc } = s; // the kernel has no time of day
+  update(s as unknown as Bag, news.game);
+  s.acc = acc;
+  for (const [name, { was, now }] of Object.entries(news.lists)) {
+    const all = (s as unknown as Record<string, Bag[]>)[name];
+    if (was) {
+      const rows = [...all];
+      all.splice(0, all.length, ...was.map((i) => (i < 0 ? {} : rows[i])));
+    }
+    for (const [i, x] of now) update(all[i], x);
+  }
+  syncTitles(s);
+  touchPeople(s); // nothing worked out from the people before is reused
+  rng(s).draws = s.draws; // the same stream goes on, for the rules a test calls itself
+  known = serialize(s);
+  return said ? JSON.parse(said) : null;
+}
+
+/** Does something in the game, and says how it went. */
+export function act(s: GameState, a: Action): string {
+  const said = send(s, new Uint8Array([255, ...bytes.encode(JSON.stringify(a))]));
+  return said ? renderMessage(said) : "";
+}
+/** A day goes by. */
+export const tick = (s: GameState): void => void send(s, new Uint8Array([DAY]));

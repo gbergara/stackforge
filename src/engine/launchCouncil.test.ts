@@ -1,6 +1,7 @@
 // [#265] Cross-functional launch council: voices from real numbers, confidence, missing seats and CEO tie-break.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
+import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";

@@ -1,9 +1,10 @@
 // [#111] Mortgages: partial early repayment on a let home with the fee of its country, the lender recorded on each loan,
 // and Bank account showing each mortgage at the bank that lent it.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { myMortgages } from "../engine/mortgages";
 import { lenderFor, myBank } from "../engine/banks";
 import { BankProducts, OtherLenders } from "./bankAccount";

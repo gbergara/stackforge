@@ -1,9 +1,10 @@
 // [#266] Outsourcing subsidiaries staffed by real teams, people, client contracts and their own management P&L.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, tick, type GameState, type Offer, type Person } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Offer, type Person } from "./index";
 import { makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
-import { act } from "./actions";
+
 import { contractsTick, receivablesTick } from "./contracts";
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
@@ -381,8 +382,19 @@ describe("[#266] outsourcing subsidiary", () => {
     s.teams.find((t) => t.id === "t1")!.members.push(founder.id);
     s.day += 400;
     x.revLog = Array.from({ length: 12 }, (_, i) => ({ d: s.day - 30 * i, amt: 25_000 })) as never;
-    x.costLog = Array.from({ length: 12 }, (_, i) => ({ d: s.day - 30 * i, amt: 15_000 })) as never;
-    s.receivables.push({ id: "i1", client: "Acme", amt: 5000, due: s.day + 10, sub: x.id } as never);
+    x.costLog = Array.from({ length: 12 }, (_, i) => ({ d: s.day - 30 * i, amt: 15_000, heads: 3 })) as never;
+    s.receivables.push({
+      id: "i1",
+      client: "Acme",
+      title: "Site",
+      note: "",
+      amt: 5000,
+      issued: s.day,
+      due: s.day + 10,
+      pays: s.day + 10,
+      bad: false,
+      sub: x.id,
+    } as never);
     const price = salePrice(s, x),
       cash = s.cash;
     expect(price).toBeGreaterThan(0);

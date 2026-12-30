@@ -1,6 +1,7 @@
 // [#248] Year-round company pulse: rolling milestones, summary mail and morale-neutral celebration data.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type RoleId, type Sk } from "./index";
+import { newGame, type GameState, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";

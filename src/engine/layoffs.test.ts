@@ -1,6 +1,7 @@
 // [#355] Staff cuts: chosen by a rule, priced by law, and paid for in morale.
+import { act, tick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState, type Person, type RoleId } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { severance } from "./labour";
@@ -134,7 +135,18 @@ describe("[#355] what it does", () => {
   });
   it("doesn't hire the same jobs back", () => {
     for (let i = 0; i < 6; i++) hire();
-    s.jobs.push({ id: "j1", role: "backend", posted: s.day, apps: [] } as never);
+    s.jobs.push({
+      id: "j1",
+      role: "backend",
+      lvl: 2,
+      sal: 3000,
+      remote: "hybrid",
+      lang: "",
+      chan: "board",
+      team: s.teams[0].id,
+      posted: s.day,
+      apps: [],
+    } as never);
     act(s, { t: "layoff", ids: [layoffOrder(s)[0].id] });
     expect(s.jobs).toHaveLength(0);
     expect(toReplace(s)).toHaveLength(0);

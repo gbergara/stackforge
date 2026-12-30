@@ -1,9 +1,10 @@
 // [#34] Product managers test the backlog: a third hits, a third average, a third unused; tests pick the build order.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { abUsers, discoveryTick, fitOf, testPlan } from "../engine/discovery";

@@ -1,10 +1,11 @@
 // [#114] A Kraków lease set under Spain's 5-year rule is cut back to Poland's year on load; a tenant can be paid to
 // leave early, and then you can move in.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
-import { tick } from "../engine/tick";
+import { newGame } from "../engine/index";
+
 import { buyoutCost, fixLeases, type Property } from "../engine/property";
 import { Homes } from "./screens/Life";
 

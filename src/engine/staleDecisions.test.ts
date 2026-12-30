@@ -1,6 +1,7 @@
 // [#251] Stale decisions expire when their target changes/gone, and resolving a stale choice fails gracefully.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { registerNow } from "./incorporation";
 import { feed, expireDecisions, decisionInvalidReason } from "./core";
 import { feedMsg } from "../i18n/messages";
@@ -39,7 +40,18 @@ describe("[#251] stale decisions", () => {
       { label: feedMsg("Approve: post the job"), action: { t: "approveHeadcount", role: "backend", team, lvl: 2 } },
       { label: feedMsg("Not now"), action: { t: "noop" } },
     ]);
-    s.jobs.push({ id: "j2", role: "backend", lvl: 2, team, apps: [] } as never);
+    s.jobs.push({
+      id: "j2",
+      role: "backend",
+      lvl: 2,
+      sal: 3000,
+      remote: "hybrid",
+      lang: "",
+      chan: "board",
+      posted: 0,
+      team,
+      apps: [],
+    } as never);
     const msg = act(s, { t: "resolve", feed: f.id, choice: 0 });
     expect(msg).toMatch(/no longer available.*already posted/i);
     expect(f.done).toBe(true);

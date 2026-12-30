@@ -1,7 +1,8 @@
 // [#19] Contract clauses: template → new hires → poaching, offers, departures, IP claims.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
-import { act, newGame, tick, serialize, deserialize, type GameState } from "./index";
+import { newGame, serialize, deserialize, type GameState } from "./index";
 import { makePerson, genApp, acceptP } from "./hiring";
 import { ncCost, ncShield, template } from "./clauses";
 import { poachHazard } from "./poach";
@@ -63,8 +64,17 @@ describe("[#19] contract clauses", () => {
   it("a contractor leaving without an IP assignment may claim the code; you settle or go to court", () => {
     const s = newGame(53, "bcn", undefined, 2005);
     company(s);
-    act(s, { t: "newProduct", name: "Thing", cat: "saas" } as never);
-    if (!s.products.length) s.products.push({ id: "pr1", name: "Thing", users: 1000 } as never);
+    s.people[0].gear = { ...s.people[0].gear!, pc: "beige" }; // nobody builds without a computer
+    act(s, {
+      t: "newProduct",
+      name: "Thing",
+      cat: "saas",
+      model: "sub",
+      stack: { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" },
+      features: ["Invoicing"],
+      team: "t0",
+    });
+    expect(s.products).toHaveLength(1);
     let claimed = false;
     for (let i = 0; i < 40 && !claimed; i++) {
       const k = staff(s, { eng: "contractor", salary: 3000 });

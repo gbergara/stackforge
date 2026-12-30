@@ -1,6 +1,7 @@
 // [#278] Finance/CFO/accountants actively work overdue invoices by a safe, player-controlled policy.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
+import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import {

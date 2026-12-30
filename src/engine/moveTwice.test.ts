@@ -1,7 +1,8 @@
 // [#120] Clicking "Move in" again on the same day doesn't move you back and pay the movers twice.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { act } from "./actions";
+
 import { moversCost } from "./life";
 
 describe("[#120] one move a day", () => {
@@ -10,7 +11,20 @@ describe("[#120] one move a day", () => {
     s.savings = 50000;
     s.home = { ...s.home, own: true, value: 14000, loan: null };
     s.props = [
-      { id: "p1", type: s.home.id, value: 30000, loan: null, city: "mad", area: "Centro", m2: 71, use: "empty", since: 0, paid: 30000 },
+      {
+        id: "p1",
+        type: s.home.id,
+        value: 30000,
+        loan: null,
+        city: "mad",
+        area: "Centro",
+        m2: 71,
+        use: "empty",
+        since: 0,
+        paid: 30000,
+        vacantSince: 0,
+        tenant: null,
+      },
     ] as never;
     s.day += 1;
     act(s, { t: "moveIntoProp", id: "p1" });

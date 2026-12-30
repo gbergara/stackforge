@@ -1,6 +1,7 @@
 // [#159] With an on-site job you can't move home to another city; within the job's city, or with a remote job, you can.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { CITIES } from "./data/offices";
 
 const setup = (remote: boolean) => {

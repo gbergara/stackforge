@@ -1,8 +1,9 @@
 // [#219] Two client teams, and a salesperson: the Sales autopilot finds the team and offers no hire.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { Work } from "./screens/Work";
 
 const mem = new Map<string, string>();

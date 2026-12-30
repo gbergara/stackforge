@@ -1,6 +1,7 @@
 // [#76] Noia and its real coworking space appear from the year it opened, at its own price.
+import { tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, tick } from "./index";
+import { newGame } from "./index";
 import { cityById, REAL_SPACES } from "./data/offices";
 import { realListings, deskRent } from "./offices";
 

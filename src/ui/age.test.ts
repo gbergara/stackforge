@@ -1,7 +1,8 @@
 // [#30] You start at 17: until 18 leases, cars, loans and a limited company wait; a sole trader is allowed.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { ageOf, isMinor } from "../engine/age";
 import { firstSteps } from "../engine/guide";
 import { createElement } from "react";

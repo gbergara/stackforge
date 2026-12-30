@@ -1,8 +1,9 @@
 // [#75] The player can name an office; the name shows on top of the listing name everywhere it's shown.
+import { act } from "../../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { act, newGame, serialize, deserialize } from "../../engine";
+import { newGame, serialize, deserialize } from "../../engine";
 import { registerNow } from "../../engine/incorporation";
 import { officeName } from "../../engine/offices";
 import { workPlace } from "../../engine/people";

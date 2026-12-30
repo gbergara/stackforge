@@ -1,9 +1,10 @@
 // [#125] Old versions after an app rewrite: users move over at the old client's pace, the old codebase brings bugs,
 // and switching it off after notice makes some of the rest leave.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { LEGACY_CHURN, LEGACY_NOTICE, legacyDay, legacyRate, startLegacy } from "../engine/oldVersion";
 import { createProduct } from "../engine/products";

@@ -1,8 +1,9 @@
+import { act, tick } from "../testPlay";
 import { say } from "./messages";
 import { registerNow } from "../engine/incorporation";
 // [M139] The engine's messages are translated, but the game itself must not depend on the language.
 import { describe, expect, it } from "vitest";
-import { act, newGame, tick, type GameState } from "../engine";
+import { newGame, type GameState } from "../engine";
 import { setLang } from "./core";
 import { mailCat } from "../engine/core";
 import { planFor, proposals } from "../engine/exec";

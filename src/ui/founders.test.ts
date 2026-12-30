@@ -1,9 +1,10 @@
 // [#26] Rivals with named founders: price wars, bids for your products, lawsuits, poaching; shown on Product → Market.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { seedRivals, rivalsIn } from "../engine/rivals";
 import { foundersMonth, suitsTick, poacher, makeFounder, founderOf, priceWarAdvisor, priceWarAdvice } from "../engine/founders";

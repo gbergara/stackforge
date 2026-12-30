@@ -1,10 +1,11 @@
 // [#101] Anyone technical can keep a product running and move its hosting: the founder with no company, or a
 // developer without an ops engineer. Slower than a specialist, so coverage stays lower.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
-import { tick } from "../engine/tick";
+import { newGame } from "../engine/index";
+
 import { createProduct } from "../engine/products";
 import { opsCover } from "../engine/reliability";
 import { paceOn } from "../engine/work";

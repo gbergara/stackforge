@@ -1,7 +1,8 @@
 // [#221] A freelancer kept on for years can look like an employee: the game says why, counts them on the Freelancer
 // card, and asks a month and a week before a contract ends.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { atRisk, freelanceNotices, riskWhy } from "./employment";
 
 const withFreelancer = (years: number) => {

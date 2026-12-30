@@ -1,5 +1,6 @@
+import { act } from "../testPlay";
 import { expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { pitchOdds } from "./funding";
 import { registerNow } from "./incorporation";
 import { createProduct } from "./products";

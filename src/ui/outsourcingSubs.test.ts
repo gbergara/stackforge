@@ -1,8 +1,9 @@
 // [#266] Engine → action → state → UI for real outsourcing subsidiaries.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine";
+import { newGame } from "../engine";
 import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
 import { earn } from "../engine/ledger";

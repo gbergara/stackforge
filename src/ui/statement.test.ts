@@ -1,10 +1,11 @@
 // [#98] The personal account is a bank statement: every euro in or out has a line, the running balance adds up,
 // and product income and hosting show before you have a company. Mortgages show among your bank products.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
-import { tick } from "../engine/tick";
+import { newGame } from "../engine/index";
+
 import { createProduct } from "../engine/products";
 import { accountNumber, isValidIban } from "../engine/bankAccount";
 import { myBank } from "../engine/banks";
@@ -73,7 +74,7 @@ describe("[#98] the bank statement", () => {
 describe("[#113] a let home's month on the statement", () => {
   it("rent in, then each charge on its own line", async () => {
     const { newGame } = await import("../engine/index");
-    const { tick } = await import("../engine/tick");
+    const { tick } = await import("../testPlay");
     const { lineText } = await import("./bankAccount");
     const s = newGame(9, "noi", undefined, 1998);
     s.props = [

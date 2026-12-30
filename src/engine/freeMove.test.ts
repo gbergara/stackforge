@@ -1,6 +1,7 @@
 // Stability run on 0.72.3: moving back to your parents (free) was refused while overdrawn, so rent kept piling up.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { upgrade } from "./state";
 
 describe("moving back to your parents while overdrawn", () => {

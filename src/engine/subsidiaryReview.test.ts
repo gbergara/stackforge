@@ -1,11 +1,11 @@
 // [#311] CFO-led subsidiary portfolio review: recommendations and why, from the existing acquisition models.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { MERGE_MAX, subValue, trimPlan, type Sub } from "./acquisitions";
 import { subsidiaryAdvice, subsidiaryReview, suggestedTrim } from "./subsidiaryReview";
-import { act } from "./actions";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 311) {

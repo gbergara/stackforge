@@ -1,10 +1,11 @@
 // [#106] Banking across borders: conversion fees when your bank's currency differs from where you live or borrow, none
 // in the euro area from 2002 or with a neobank; an account at a foreign lender with its fee; Bank account shows it.
+import { tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { tick } from "../engine/tick";
+
 import { abroadCosts, converts, curOf } from "../engine/abroad";
 import { lenderFor, myBank } from "../engine/banks";
 import { bankById } from "../engine/data/banks";

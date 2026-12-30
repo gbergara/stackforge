@@ -1,7 +1,8 @@
 // [#357] The quarter's plan gets carried out: by chiefs, by directors behind them, and never silently ignored.
+import { act, tick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
-import { act, newGame, tick, type GameState, type Person, type RoleId } from "./index";
+import { newGame, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
 import { hiringManager, makePerson } from "./hiring";
 import { createProduct } from "./products";

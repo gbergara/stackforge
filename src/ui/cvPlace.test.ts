@@ -1,8 +1,9 @@
 // [#100] The CV says where each job was: the employer's city and country, remote or on site.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { upgrade } from "../engine/state";
 import { CV } from "./screens/Work";
 

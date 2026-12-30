@@ -1,6 +1,7 @@
 // [#277] Target company products: explicit records, seller claims vs due-diligence truth, merge preservation.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, type GameState } from "./index";
+import { newGame, type GameState } from "./index";
 import { registerNow } from "./incorporation";
 import { dealsMonth, mergeSub, type Deal } from "./acquisitions";
 import { seedWorld } from "./ranking";

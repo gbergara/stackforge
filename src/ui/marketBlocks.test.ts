@@ -1,8 +1,9 @@
 // [#105] The home market says why you can't buy or move somewhere before you click, and the buttons are disabled.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { makeHomeListing } from "../engine/homes";
 import { Market } from "./screens/Life";
 

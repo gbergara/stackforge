@@ -1,8 +1,9 @@
 // [#250] Security, SRE and Legal are real duties and organizations: a CISO can direct a Security team.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame, upgrade } from "../engine";
+import { newGame, upgrade } from "../engine";
 import { createProduct } from "../engine/products";
 import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";

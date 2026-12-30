@@ -1,3 +1,4 @@
+import { act, tick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { recommended } from "./planning";
 import { registerNow } from "./incorporation";
@@ -12,7 +13,7 @@ import { upgrade } from "./state";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
 // and checked against the systems it is supposed to feed.
 import { describe, expect, it } from "vitest";
-import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
+import { newGame as freshGame, serialize, deserialize, type GameState } from "./index";
 import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { makePerson, genApp, acceptP } from "./hiring";
@@ -579,12 +580,14 @@ describe("hiring-country preferences (#298)", () => {
     s.jobs = [];
     act(s, { t: "hiringPref", cc: "ES", pref: "avoid" });
     autoPost();
-    expect(s.jobs[0]).toMatchObject({ remote: "remote", office: undefined });
+    expect(s.jobs[0].remote).toBe("remote");
+    expect(s.jobs[0].office).toBeUndefined();
     s.jobs = [];
     act(s, { t: "hiringPref", cc: "ES", pref: "" });
     act(s, { t: "hiringPref", cc: "DE", pref: "prefer" });
     autoPost();
-    expect(s.jobs[0]).toMatchObject({ remote: "remote", from: "DE", office: undefined });
+    expect(s.jobs[0]).toMatchObject({ remote: "remote", from: "DE" });
+    expect(s.jobs[0].office).toBeUndefined();
     s.jobs = [];
     ber.desks = 4;
     autoPost();
@@ -1507,7 +1510,7 @@ describe("personal and work accounts", () => {
     expect(s.savings).toBeGreaterThan(sav);
     expect(act(s, { t: "invest", amt: 1000 })).toMatch(/No business/);
     const before = s.savings;
-    act(s, { t: "buyGear", slot: "mon", id: "crt17" } as never); // work costs come out of your own pocket
+    act(s, { t: "buyGear", who: "me", id: "crt17" }); // work costs come out of your own pocket
     expect(s.savings).toBeLessThanOrEqual(before);
     expect(s.cash).toBe(0);
     act(s, { t: "register", name: "Me", form: "sole" });
@@ -3808,7 +3811,7 @@ describe("the founder can lead", () => {
 
 describe("handing jobs to recruiters", () => {
   it("in-house channel is free and needs a recruiter; a brief gets someone hired within it, with an email", async () => {
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const s = newGame98(101);
     company(s, 300000);
     const base = {
@@ -3845,7 +3848,7 @@ describe("handing jobs to recruiters", () => {
 
 describe("budget history, equipment and accountant skill", () => {
   it("equipment purchases count on the Equipment line; the year is filed in January; skill picks the method", async () => {
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const { actualOf, budgetMethod, proposeBudget } = await import("./budget");
     const s = newGame98(102);
     company(s, 300000);
@@ -3877,7 +3880,7 @@ describe("budget history, equipment and accountant skill", () => {
 
 describe("promotion rounds", () => {
   it("people ask only in a round month, once per round; any-time mode asks at once", async () => {
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const { roundNow } = await import("./people");
     const s = newGame98(103);
     company(s, 300000);
@@ -3993,7 +3996,7 @@ describe("forecast sees January", () => {
 
 describe("property history", () => {
   it("records leasing, renovating, letting and giving up an office, with monthly values", async () => {
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const s = newGame98(107);
     company(s, 5000000);
     const { makeListing } = await import("./offices");
@@ -4260,7 +4263,7 @@ describe("starting country", () => {
 describe("rivals", () => {
   it("a category gets incumbents, shares sum to 1, a better product wins share, and a marketer unlocks analysis", async () => {
     const { seedRivals, shares, rivalPressure, marketTier, rivalsMonth, marketAdvice } = await import("./rivals");
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const s = newGame98(115);
     company(s, 500000);
     act(s, {
@@ -4296,7 +4299,7 @@ describe("rivals", () => {
 describe("research", () => {
   it("an engineer on R&D finishes a technology, which then lowers bugs on products using it", async () => {
     const { setResearch, setRd, bugMul, TECHS } = await import("./research");
-    const { tick } = await import("./tick");
+    const { tick } = await import("../testPlay");
     const s = newGame98(116);
     company(s, 500000);
     while (year(s) < 2006) s.day += 365;
@@ -4362,7 +4365,7 @@ describe("client work never stalls on a task nobody is hired for", () => {
     s.offers.push(o);
     act(s, { t: "takeOffer", id: o.id, team: "tN", share: 1 });
     const c = s.contracts[s.contracts.length - 1];
-    c.tasks = [{ kind: "Design", tech: null, total: 6, done: 0, who: [] } as never];
+    c.tasks = [{ id: "d1", kind: "Design", tech: null, total: 6, done: 0, who: [] } as never];
     let seen = false;
     for (let i = 0; i < 7; i++) {
       tick(s);
@@ -4413,7 +4416,7 @@ describe("sales autopilot", () => {
     });
     hire(s, "fullstack", "tC");
     hire(s, "fullstack", "tC");
-    act(s, { t: "teamFocus", id: "tC", clients: true } as never);
+    act(s, { t: "teamFocus", team: "tC", clients: true });
     s.teams.find((t) => t.id === "tC")!.focus = "clients";
     act(s, { t: "autoClients", v: { on: true, minDay: 0, maxJobs: 1 } });
     expect(autoPick(s).why).toMatch(/salesperson/);
@@ -5614,7 +5617,7 @@ describe("duplicate job posts", () => {
       act(s, { t: "postJob", role: "support", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
     act(s, { t: "postJob", role: "backend", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
     const sup = s.jobs.filter((j) => j.role === "support");
-    sup[1].apps = [{} as never, {} as never];
+    sup[1].apps = [genApp(s, sup[1]), genApp(s, sup[1])];
     expect(L.duplicateJobs(s).length).toBe(2);
     act(s, { t: "closeDupJobs" } as never);
     expect(s.jobs.filter((j) => j.role === "support").map((j) => j.id)).toEqual([sup[1].id]);
@@ -5708,7 +5711,7 @@ describe("quarter plans are fixed", () => {
       dir: 1,
       steps: [{ id: "a", l: "Hire a marketer", why: "", key: "job:marketer" }],
     } as never as import("./exec").Okr;
-    s.exec = { ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
+    s.exec = { q: "Q1 2001", day: s.day, hist: [], ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
     E.refreshPlans(s);
     expect(o.steps!.length).toBe(1);
     act(s, { t: "postJob", role: "marketer", lvl: 3, sal: 4000, remote: "hybrid", lang: "", chan: "board", team: s.teams[0].id } as never);
@@ -5820,7 +5823,7 @@ describe("job posts remember what asked for them", () => {
         },
       ],
     } as never as import("./exec").Okr;
-    s.exec = { ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
+    s.exec = { q: "Q1 2001", day: s.day, hist: [], ...(s.exec ?? {}), props: [o], picked: ["o1"], held: true } as never;
     E.runStep(s, "o1", "a");
     expect(plain(s.jobs.find((j) => j.role === "marketer")?.src)).toBe("Grow X → Another marketer on X");
   });
@@ -5845,7 +5848,7 @@ describe("posts from an earlier plan", () => {
       dir: 1,
       steps: [{ id: "a", l: "Hire support", why: "", key: "job:support" }],
     } as never as import("./exec").Okr;
-    s.exec = { ...(s.exec ?? {}), q: "Q2 2001", day: s.day + 1, props: [o], picked: ["o1"], held: true } as never;
+    s.exec = { ...(s.exec ?? {}), q: "Q2 2001", day: s.day + 1, hist: [], props: [o], picked: ["o1"], held: true } as never;
     expect(E.staleJobs(s).map((j) => j.role)).toEqual(["marketer"]);
     act(s, { t: "closeStaleJobs" } as never);
     expect(s.jobs.map((j) => j.role)).toEqual(["support"]);

@@ -1,7 +1,8 @@
 // [#352] Strategy, advisor, chiefs' goals and the quarter's plan work as one system.
+import { act, tick } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState, type Person, type RoleId } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";

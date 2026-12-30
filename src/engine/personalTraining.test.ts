@@ -1,5 +1,6 @@
+import { act } from "../testPlay";
 import { expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { TRAINING } from "./people";
 
 it("[#231] before registration a course is paid once from personal savings", () => {

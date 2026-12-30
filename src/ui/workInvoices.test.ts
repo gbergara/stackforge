@@ -1,9 +1,10 @@
 // Reported while playing: with overdue invoices from freelancing and then a job, Client work listed the invoices
 // but had no way to chase them (the steps lived only on Finance). Client work → Clients and invoices now has them.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { Work } from "./screens/Work";
 
 const mem = new Map<string, string>();
@@ -33,9 +34,10 @@ describe("chasing a freelance invoice from Client work, while employed", () => {
       title: "Website",
       note: "Website",
       amt: 900,
+      issued: 120,
       due: 150,
       pays: 900,
-      sent: 120,
+      bad: false,
     } as never);
     s.employment = { client: "Acme", salary: 2000, since: 199, sideShare: 0, raiseAt: 560 } as never;
     sessionStorage.setItem("sf.deep.work", "clients");

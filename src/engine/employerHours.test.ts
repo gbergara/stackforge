@@ -1,5 +1,6 @@
+import { act } from "../testPlay";
 import { expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { hoursToday } from "./people";
 import { createProduct } from "./products";
 import { sharesOf } from "./work";

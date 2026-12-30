@@ -1,7 +1,8 @@
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState } from "../engine";
+import { deserialize, newGame, serialize, type GameState } from "../engine";
 import { dateOf, fmt$, mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
 import { genApp, makePerson } from "../engine/hiring";

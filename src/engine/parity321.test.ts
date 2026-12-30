@@ -1,9 +1,10 @@
 // [#321] Sixty-day reference replay: legacy assignment schedule, share change before day 2 and a save/reload before
 // day 4 must match the pre-optimisation oracle b0c54a4 byte-for-byte (gameId pinned for hashing).
+import { act, tick } from "../testPlay";
 import { createHash } from "node:crypto";
 import i18next from "i18next";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState, type Team } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Team } from "./index";
 import { setLang } from "../i18n/core";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
@@ -34,6 +35,7 @@ function parityCompany(manual: boolean): { s: GameState; t: Team; products: Retu
     desks: 400,
     rent: 40000,
     cond: 80,
+    price: 8_000_000,
     expires: 1e9,
   } as never);
   act(s, { t: "leaseOffice", id: "big" });
@@ -95,7 +97,12 @@ function roundedDigest(s: ReturnType<typeof newGame>): string {
       return Number.isInteger(v) ? v : Number(v.toPrecision(12));
     }
     if (Array.isArray(v)) return v.map(norm);
-    if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)]));
+    if (v && typeof v === "object")
+      return Object.fromEntries(
+        Object.entries(v)
+          .sort(([a], [b]) => (a < b ? -1 : 1)) // the same game, whichever field was written first
+          .map(([k, x]) => [k, norm(x)]),
+      );
     return v;
   };
   const state = JSON.parse(serialize(s)) as unknown;
@@ -141,7 +148,7 @@ describe("[#321] reference replay parity", () => {
     s.mig = { ...reloaded.mig }; // which one-off repairs a save has been through: not part of the game
     expect(digest).toBe(roundedDigest(s)); // [#353] the same game, whether or not it was saved and loaded
     expect(reloaded.day).toBe(s.day);
-    expect(digest).toBe("9e42ff0385ff90ef37215bc5bcd9b411a2eee17be610e68a7ee91c33fdd1781b");
+    expect(digest).toBe("4987093db4fa65eb4e2ec3235a48187a780778ee6ed578cb0314c09aa50ab17c");
     expect(products.length).toBe(4);
   });
 
@@ -154,7 +161,7 @@ describe("[#321] reference replay parity", () => {
     tick(s);
     const reloaded = deserialize(serialize(s));
     for (let d = 0; d < 58; d++) tick(reloaded);
-    expect(roundedDigest(reloaded)).toBe("9e42ff0385ff90ef37215bc5bcd9b411a2eee17be610e68a7ee91c33fdd1781b");
+    expect(roundedDigest(reloaded)).toBe("4987093db4fa65eb4e2ec3235a48187a780778ee6ed578cb0314c09aa50ab17c");
     expect(reloaded.day).toBe(s.day + 58);
     expect(products.length).toBe(4);
   });

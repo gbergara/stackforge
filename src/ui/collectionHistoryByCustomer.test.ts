@@ -1,8 +1,9 @@
 // [#271] Collection history grouped per customer with actors, outcomes and next actions, translated.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState } from "../engine";
+import { newGame, type GameState } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { collectionsPolicy } from "../engine/collectionsPolicy";
 import { setLang } from "../i18n";

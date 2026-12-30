@@ -1,6 +1,7 @@
 // [#220] With fixed percentages, the share you give client work survives from one client to the next.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { makeOffer } from "./contracts";
 import { addProductAlloc, releaseContract } from "./work";
 import type { Allocation } from "./types";

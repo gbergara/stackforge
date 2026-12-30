@@ -1,9 +1,10 @@
 // [#91] Banks beyond Spain: each country's real banks by year, mergers move your account, and where there's no list the
 // high-street bank has a local name. The account header uses the bank's colour.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { banksNow, myBank } from "../engine/banks";
 import { BANK_COLOR } from "../engine/data/banks";
 import { BankHead } from "./bankAccount";

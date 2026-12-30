@@ -1,9 +1,10 @@
 // [#80] Ukraine from 2022: the exit ban, call-ups and Diia City, from the engine to the Employment card.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { employerSS, payroll } from "../engine/ledger";
 import { exitBan, isMan, liable, MOBILISE_YEAR, warMonth, warRussia } from "../engine/war";
 import { citEstimate, hqCountry } from "../engine/ledger";

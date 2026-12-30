@@ -1,12 +1,13 @@
 // [#28] Platform shifts: a web-only consumer product loses reach as people move to phones; a phone client wins it back.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { devicesAt, platformReach } from "../engine/platforms";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
-import { tick } from "../engine/tick";
+
 import { MarketView } from "./screens/MarketView";
 
 const web = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };

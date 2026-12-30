@@ -1,3 +1,4 @@
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { BANK_COLOR, BANKS, bankById } from "./data/banks";
 import { knownBy, myBank, pickBank, resolveBank } from "./banks";
@@ -6,7 +7,7 @@ import { INTERN_DAYS, internTick, makePerson } from "./hiring";
 import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
 import { registerNow } from "./incorporation";
 import { feed } from "./core";
-import { type Action, act, newGame, tick, type GameState } from "./index";
+import { type Action, newGame, type GameState } from "./index";
 import { windUp } from "./insolvency";
 import type { Loan } from "./types";
 import { feedMsg } from "../i18n/messages";

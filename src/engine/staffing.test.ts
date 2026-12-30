@@ -1,6 +1,7 @@
 // [#350] Staffing agreements of an outsourcing company: action → state → daily tick → invoices, seats and renewals.
+import { act, tick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState, type Person } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Person } from "./index";
 import { makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
 import { contractsTick, teamMeetsBar } from "./contracts";
@@ -181,7 +182,7 @@ describe("[#350] staffing agreements", () => {
   });
 
   it("doesn't let the parent's autopilot use the company's teams", () => {
-    act(s, { t: "autoClients", v: true } as never);
+    act(s, { t: "autoClients", v: { on: true } });
     for (let i = 0; i < 40; i++) contractsTick(s);
     expect(s.contracts.filter((c) => c.sub === arm().id)).toHaveLength(0);
   });

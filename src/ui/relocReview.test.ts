@@ -1,9 +1,10 @@
 // [#280] The relocation review is visible in Leadership and Finance, translated, and linked from its mail.
+import { act } from "../testPlay";
 import { FEATURES } from "../engine/features";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
+import { newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { relocReviewTick } from "../engine/relocationReview";

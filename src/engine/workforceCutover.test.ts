@@ -1,7 +1,8 @@
 // [#321] Stage 3 Phase 2 feature flag: column-backed team payroll must be bit-identical to the object path.
+import { act, tick } from "../testPlay";
 import { afterEach, describe, expect, it } from "vitest";
 import { fixture } from "../../scripts/perfFixture";
-import { act, deserialize, newGame, serialize, tick } from "./index";
+import { deserialize, newGame, serialize } from "./index";
 import { FEATURES } from "./features";
 import { registerNow } from "./incorporation";
 import { teamPayroll, proposeBudget } from "./budget";

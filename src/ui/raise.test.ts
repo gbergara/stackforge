@@ -1,8 +1,9 @@
 // [#240] Raises apply through the engine, report the new salary, and ask for confirmation in the UI.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine";
+import { newGame } from "../engine";
 import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
 import { PersonCard } from "./person";

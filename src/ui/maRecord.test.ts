@@ -1,8 +1,9 @@
 // [#276] Company M&A record, all-hands celebration and employee acquisition provenance UI.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState } from "../engine";
+import { newGame, type GameState } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { dealsMonth, type Deal } from "../engine/acquisitions";
 import { seedWorld } from "../engine/ranking";

@@ -1,12 +1,13 @@
 // Findings from Stability run 4, seed 1: same-name teams shared a payroll line, the bank opened again and again,
 // a tiny stake showed 0.00%, and the mentoring message glued English pieces.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, tick } from "./index";
+import { newGame } from "./index";
 import { upgrade } from "./state";
 import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
 import { setMentor } from "./people";
-import { execTaken, inboundTick } from "./hiring";
+import { execTaken, genApp, inboundTick } from "./hiring";
 import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
@@ -139,7 +140,26 @@ describe("Stability run 4 findings", () => {
     expect(execTaken(s, "ceo")).toContain("Isabel");
     expect(execTaken(s, "coo")).toBe("");
     expect(execTaken(s, "dev")).toBe("");
-    s.inbound.push({ ...(s.inbound[0] ?? {}), id: "in1", role: "ceo", exp: s.day + 9 } as never);
+    s.inbound.push({
+      ...genApp(s, {
+        role: "backend",
+        lvl: 3,
+        sal: 4000,
+        remote: "remote",
+        lang: "",
+        chan: "board",
+        team: "",
+        id: "j",
+        posted: 0,
+        apps: [],
+      } as never),
+      id: "in1",
+      role: "ceo",
+      intern: false,
+      arr: s.day,
+      note: "",
+      exp: s.day + 9,
+    } as never);
     expect(act(s, { t: "hireInbound", id: "in1", team: s.teams[0].id, mode: "remote" } as never)).toContain("already have a CEO");
   });
 });

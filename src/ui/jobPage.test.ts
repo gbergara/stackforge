@@ -1,9 +1,10 @@
 // [#95] [#390] Career → My job: your job read as a contract, and resigning with the country's notice.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, newGame, type FeedItem } from "../engine/index";
-import { tick } from "../engine/tick";
+import { newGame, type FeedItem } from "../engine/index";
+
 import { jobContract } from "../engine/jobContract";
 import { contractType } from "../engine/data/contractLaw";
 import { setLang } from "../i18n/core";

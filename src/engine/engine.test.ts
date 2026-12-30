@@ -1,8 +1,9 @@
+import { act, tick } from "../testPlay";
 import { myBank } from "./banks";
 import { allocateDay } from "./work";
 import { registerNow } from "./incorporation";
 import { describe, expect, it } from "vitest";
-import { act, newGame as freshGame, tick, serialize, deserialize, type GameState } from "./index";
+import { newGame as freshGame, serialize, deserialize, type GameState } from "./index";
 import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { hungarian, hungarianSlots, annuity, bisect } from "./models";

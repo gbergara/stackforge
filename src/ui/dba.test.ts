@@ -1,8 +1,9 @@
 // [#131] A database skill, DBAs and SREs, and job offers for you in reliability, security and databases.
+import { tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame, tick } from "../engine/index";
+import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson, ROLE_OPTIONS } from "../engine/hiring";
 import { createProduct, productDay } from "../engine/products";

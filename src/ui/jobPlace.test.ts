@@ -1,9 +1,10 @@
 // [#94] Your job says whether it's remote or on site, and where.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { MyJob } from "./screens/Work";
 
 describe("[#94] remote or on site", () => {

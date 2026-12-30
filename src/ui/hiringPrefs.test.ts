@@ -1,8 +1,9 @@
 // [#298] Hiring preferences by country: UI card, preferred defaults and Spanish labels.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type Office, type Person } from "../engine";
+import { newGame, type Office, type Person } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { defaultHireOffice, hiringPrefs } from "../engine/offices";

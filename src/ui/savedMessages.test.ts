@@ -1,7 +1,8 @@
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize } from "../engine";
+import { deserialize, newGame, serialize } from "../engine";
 import { feed, mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
 import { setLang } from "../i18n/core";

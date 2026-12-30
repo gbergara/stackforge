@@ -1,7 +1,8 @@
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { act, newGame, tick } from "../engine";
+import { newGame } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { genApp } from "../engine/hiring";
 import { roleTools, techRank } from "../engine/data/roleTools";

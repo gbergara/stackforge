@@ -1,8 +1,9 @@
 // [#299] Rented offices use sublease wording and cannot be listed while a tenant or occupant blocks it.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type Office } from "../engine";
+import { newGame, type Office } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { Mine } from "./screens/Offices";

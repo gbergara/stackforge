@@ -1,7 +1,8 @@
 // [#321] Stage 3 Phase 1 shadow check: no drift between GameState people and the columnar Workforce mapping.
+import { tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { fixture } from "../../scripts/perfFixture";
-import { tick } from "./tick";
+
 import { serialize, deserialize } from "./state";
 import { shadowWorkforceCheck, ShadowWorkforceMonitor } from "./workforceShadow";
 

@@ -1,8 +1,9 @@
 // [#277] Target products in deals: claimed vs verified product-detail view, portfolio comparison and acquired UI.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, fmtK, newGame } from "../engine";
+import { fmtK, newGame } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { dealsMonth } from "../engine/acquisitions";
 import { seedWorld } from "../engine/ranking";

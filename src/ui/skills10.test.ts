@@ -1,9 +1,10 @@
 // [#183] One stored skill set: engine (toSkills, familyOf, syncSkills) → state (Person.skills, on load and each day)
 // → UI (the CV and the person card's skill list).
+import { tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, tick } from "../engine/index";
+import { deserialize, newGame, serialize } from "../engine/index";
 import { DUTY_SK, familyOf, ROLE_OCC, SKILL_IDS, syncSkills, TASK_SK, toSkills, train } from "../engine/data/skills";
 import { taskFit } from "../engine/work";
 import { salesLead } from "../engine/contracts";

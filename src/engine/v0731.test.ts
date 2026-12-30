@@ -1,6 +1,7 @@
 // Findings from the v0.73.1 stability run: a full office after a move (#211) and people leaving without cleanup (#212).
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "./index";
+import { newGame } from "./index";
 import { afterMove } from "./homes";
 import { replaceCeo } from "./board";
 import { desksUsed, officeCap } from "./offices";

@@ -1,6 +1,7 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
+import { act } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, type GameState, type Person, type Sk } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Person, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";

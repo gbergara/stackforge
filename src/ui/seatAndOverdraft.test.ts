@@ -1,9 +1,10 @@
 // Stability run on 0.72.2: the CTO seat named the Head of Quality while a titled CTO existed; a CISO with no staff
 // was "Leading security (0 people)"; the bank card showed the overdraft's rate but not its limit.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { seatHolder } from "../engine/exec";
 import { activity, activityLabel } from "../engine/activity";
 import { odLimit } from "../engine/life";

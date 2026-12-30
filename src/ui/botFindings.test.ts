@@ -1,11 +1,12 @@
 // Things the random-play bot found in an 80-year game (#151–#155): engine → action → state → what the UI reads.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame, tick } from "../engine/index";
+import { newGame } from "../engine/index";
 import { veteran } from "../engine/state";
 import { createProduct } from "../engine/products";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market";
 import { outsideControl } from "../engine/board";
@@ -60,7 +61,10 @@ describe("bot findings", () => {
   it("[#152] the market prices in future losses, and a bigger offering pushes the price further down", () => {
     const s = listed();
     const before = fundamental(s);
-    s.monthly = Array.from({ length: 12 }, () => ({ rev: 10_000, cost: 1_000_000 }) as never);
+    s.monthly = Array.from(
+      { length: 12 },
+      (_, i) => ({ label: `M${i}`, rev: 10_000, cost: 1_000_000, books: { rev: {}, exp: {}, capex: 0, fin: 0, days: 30 } }) as never,
+    );
     expect(lossDrag(s)).toBeCloseTo(990_000 * 12 * 3.79, -5);
     expect(fundamental(s)).toBeLessThan(before);
     const p0 = s.stock!.price,
@@ -144,7 +148,21 @@ describe("bot findings", () => {
     registerNow(s, "Acme", "llc");
     const cw = s.offices.find((o) => o.kind !== "office");
     if (cw) expect(act(s, { t: "sublet", office: cw.id, who: "X", desks: 1, rent: 99_999, months: 12 } as never)).toMatch(/Coworking/);
-    s.offices.push({ id: "ofb", city: "mad", kind: "office", name: "Big", m2: 400, desks: 40, cond: 70, own: false, rent: 6000 } as never);
+    s.offices.push({
+      id: "ofb",
+      city: "mad",
+      kind: "office",
+      name: "Big",
+      m2: 400,
+      desks: 40,
+      cond: 70,
+      own: false,
+      rent: 6000,
+      value: 0,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    } as never);
     act(s, { t: "sublet", office: "ofb", who: "X", desks: 4, rent: 99_999, months: 12 } as never);
     const o = s.offices.find((x) => x.id === "ofb")!;
     expect(o.sublet).toBeDefined();

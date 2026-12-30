@@ -1,9 +1,10 @@
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { feed } from "../engine/core";
 import { afterChoice, linkOf } from "./links";
-import { act, newGame, deserialize, serialize } from "../engine";
+import { newGame, deserialize, serialize } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { lenderById } from "../engine/finance";
 import { myBank } from "../engine/banks";

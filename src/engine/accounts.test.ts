@@ -1,8 +1,8 @@
 // [#118] Several personal accounts: open one where you live, move money to it, let it pay your bills.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { act } from "./actions";
-import { tick } from "./tick";
+
 import { abroadCosts } from "./abroad";
 import { acctCountries, extraBalance, openable, transferCost, acctOf, WIRE_FEE } from "./accounts";
 import { serialize, deserialize } from "./state";

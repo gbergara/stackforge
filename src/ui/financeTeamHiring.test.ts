@@ -1,8 +1,9 @@
 // [#307] Finance hires default to Finance, mismatched posts rehome, and small-department probation doesn't fire normal hires.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type GameState, type Person } from "../engine";
+import { newGame, type GameState, type Person } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { perfOf } from "../engine/people";

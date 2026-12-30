@@ -1,10 +1,11 @@
 // [#104] Applying for a residence permit or a permit to buy: an email on applying with the date to expect an answer, an
 // email with the decision, and Countries lists the application and how it went.
+import { act, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
-import { tick } from "../engine/tick";
+import { newGame } from "../engine/index";
+
 import { residenceInfo } from "../engine/residence";
 import { MoveThere } from "./screens/Countries";
 

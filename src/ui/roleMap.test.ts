@@ -1,8 +1,9 @@
 // [#132] The role map is generated from the engine's tables: what it shows is what the game does.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { newGame } from "../engine/index";
 import { roleMatrix } from "../engine/roleMatrix";
 import { paceOn } from "../engine/work";
 import { Roles } from "./screens/Roles";

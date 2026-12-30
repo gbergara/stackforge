@@ -1,5 +1,6 @@
+import { tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, tick } from "../engine/index";
+import { newGame } from "../engine/index";
 import { DOCS } from "../engine/docs";
 import { registerNow } from "../engine/incorporation";
 import { repTarget } from "../engine/reputation";

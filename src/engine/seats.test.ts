@@ -1,6 +1,7 @@
 // [#272] Audit every C-level seat: real effects, reachable goals, visible facts. [#269] CPO and product org.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, deserialize, newGame, serialize, tick, type GameState, type Person, type RoleId, type Sk } from "./index";
+import { deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";

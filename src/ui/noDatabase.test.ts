@@ -1,6 +1,7 @@
 // [#391] A product without a server can keep its data in local files instead of a database.
+import { act, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { act, newGame, tick } from "../engine";
+import { newGame } from "../engine";
 import { STACKS, TECH, withDb } from "../engine/data/tech";
 import { GEAR } from "../engine/data/gear";
 import { DB_TECHS } from "../engine/people";

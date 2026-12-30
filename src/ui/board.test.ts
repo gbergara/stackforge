@@ -1,9 +1,10 @@
 // [#27] A board of directors after a priced round: seats, quarterly targets, votes on the CEO, big sales and the IPO.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
-import { act } from "../engine/actions";
+
 import { registerNow } from "../engine/incorporation";
 import { boardMonth, outsideControl } from "../engine/board";
 import { ceoOf } from "../engine/exec";

@@ -1,8 +1,9 @@
 // [#318] Client teams ask for headcount when their jobs/time are at the policy limit and fitting offers are waiting;
 // delegated headcount posts the job like any other team's lead does.
+import { act } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
-import { act, newGame, type Sk } from "./index";
+import { newGame, type Sk } from "./index";
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { makeOffer as makeClientOffer } from "./contracts";

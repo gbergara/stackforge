@@ -1,8 +1,9 @@
 // [#305] Published job posts and sublet/letting offers show the office's city and country.
+import { act } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { act, newGame, type Office } from "../engine";
+import { newGame, type Office } from "../engine";
 import { registerNow } from "../engine/incorporation";
 import { officePlace, officeTick } from "../engine/offices";
 import { setLang } from "../i18n";
