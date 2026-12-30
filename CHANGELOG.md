@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.156.1](https://github.com/gbergara/stackforge/compare/v0.156.0...v0.156.1) (2026-12-30)
+
+### 🐛 Fixes
+
+* **leadership:** your title changes as soon as you take a seat or hire a CEO (fixes [#401](https://github.com/gbergara/stackforge/issues/401)) ([c7b3235](https://github.com/gbergara/stackforge/commit/c7b3235cdda58d07962c4281f744b4ede49ce444))
+
 ## [0.156.0](https://github.com/gbergara/stackforge/compare/v0.155.0...v0.156.0) (2026-12-30)
 
 ### ✨ Features
