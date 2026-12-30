@@ -117,7 +117,7 @@ impl Deal {
 /// Every company you dealt with, the newest first; what older saves don't record is worked out.
 fn deals(s: &GameState) -> Vec<Deal> {
     let mut all: Vec<Deal> = Vec::new();
-    let mut add = |all: &mut Vec<Deal>, key: String, e: MaEvent| match all
+    let add = |all: &mut Vec<Deal>, key: String, e: MaEvent| match all
         .iter_mut()
         .find(|d| d.key == key)
     {
@@ -470,7 +470,7 @@ fn people(s: &GameState, q: &Quarter, h: &mut Vec<(f64, FeedMessage)>) {
     let a = heads(before)
         .or_else(|| heads(ours().next()))
         .unwrap_or(staff);
-    let b = heads(ours().last()).unwrap_or(staff);
+    let b = heads(ours().next_back()).unwrap_or(staff);
     if b - a >= 3.0 {
         let v = [("a", a.into()), ("b", b.into())];
         h.push((60.0, msg("The team grew from {{a}} to {{b}} people.", &v)));

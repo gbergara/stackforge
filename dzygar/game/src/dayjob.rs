@@ -54,6 +54,11 @@ fn book(tx: &mut Vec<GameStatePacctTx>, day: Num, amount: f64, note: String, mos
     let extra = tx.len().saturating_sub(most);
     tx.drain(..extra);
 }
+/// Keeps the newest movements of the main account.
+pub fn trim(tx: &mut Vec<GameStatePacctTx>) {
+    let extra = tx.len().saturating_sub(MAIN);
+    tx.drain(..extra);
+}
 fn net(s: &GameState, monthly: f64) -> f64 {
     net_monthly(s.home_country(), s.year(), monthly)
 }

@@ -1,8 +1,10 @@
 //! [M103] Studying technologies (`src/engine/research.ts`): what to study next, a day's progress and what it brings.
-use crate::crew::Crew;
+use crate::actions::Reply;
+use crate::crew::{Crew, department, is_founder};
 use crate::feed::{Value, feed, msg};
-use crate::js::pow;
+use crate::js::{pow, round};
 use crate::json::Num;
+use crate::leavers::first_word;
 use crate::stack::GROUPS;
 use crate::state::{FeedMessage, GameState, GameStateResearch, Person, Product};
 use crate::tables::{StackOption, Tech, tables};
@@ -251,4 +253,108 @@ fn announce(s: &mut GameState, t: &Tech) {
         None,
         None,
     );
+}
+
+/// Studies something now, or pauses.
+pub fn study_now(s: &mut GameState, id: Option<&str>) -> Reply {
+    let year = s.year_frac().floor();
+    let r = s.research.get_or_insert_with(GameStateResearch::default);
+    let Some(id) = id.filter(|x| !x.is_empty()) else {
+        r.cur = None;
+        return Some(msg("Research paused. Progress is kept.", &[]));
+    };
+    let o = option(tech(id)?);
+    let l = ("l", Value::from(o.l.as_str()));
+    let done = |x: &str| r.done.iter().any(|d| d == x);
+    if done(id) {
+        return Some(msg("{{l}} is already researched.", &[l]));
+    }
+    if o.yr > year {
+        let yr = ("yr", o.yr.into());
+        return Some(msg("{{l}} doesn't exist until {{yr}}.", &[l, yr]));
+    }
+    let mut queue = r.queue.take().unwrap_or_default();
+    let old = r
+        .cur
+        .take()
+        .filter(|c| c != id && !c.is_empty() && !done(c));
+    if let Some(old) = old {
+        queue.retain(|x| *x != old);
+        queue.insert(0, old);
+    }
+    queue.retain(|x| x != id);
+    r.queue = Some(queue);
+    r.cur = Some(id.to_owned());
+    let time = r.time.is_some_and(|t| *t != 0.0);
+    let studies =
+        |p: &Person| p.rd == Some(true) && (is_founder(p) || department(&p.role) == "eng");
+    Some(if time || s.people.iter().any(studies) {
+        msg("Researching {{l}}.", &[l])
+    } else {
+        msg(
+            "Researching {{l}}. Put an engineer on R&D to make progress.",
+            &[l],
+        )
+    })
+}
+pub fn queue(s: &mut GameState, id: &str, op: &str) -> Reply {
+    let r = s.research.get_or_insert_with(GameStateResearch::default);
+    let l = ("l", Value::from(option(tech(id)?).l.as_str()));
+    let mut all = r.queue.clone().unwrap_or_default();
+    all.retain(|x| x != id);
+    if op == "remove" {
+        r.queue = Some(all);
+        return Some(msg("{{l}} taken off the queue.", &[l]));
+    }
+    if r.done.iter().any(|d| d == id) {
+        return Some(msg("{{l}} is already researched.", &[l]));
+    }
+    let at = if op == "top" { 0 } else { all.len() };
+    all.insert(at, id.to_owned());
+    let n = all.len() as f64;
+    r.queue = Some(all);
+    if r.cur.as_ref().is_none_or(|c| c.is_empty()) {
+        next(s);
+    }
+    Some(if op == "top" {
+        msg("{{l}} is next.", &[l])
+    } else {
+        let n = ("length", n.into());
+        msg("{{l}} queued ({{length}} waiting).", &[l, n])
+    })
+}
+pub fn settings(s: &mut GameState, auto: Option<bool>, time: Option<f64>) -> Reply {
+    let r = s.research.get_or_insert_with(GameStateResearch::default);
+    r.auto = auto.or(r.auto);
+    if let Some(t) = time {
+        r.time = Some(Num(t.clamp(0.0, 0.2)));
+    }
+    next(s);
+    Some(match (time, auto) {
+        (Some(t), _) if t != 0.0 => msg(
+            "Engineers now spend {{v0}}% of their time on research.",
+            &[("v0", round(t * 100.0).into())],
+        ),
+        (Some(_), _) => msg(
+            "Innovation time off: engineers work on products full-time.",
+            &[],
+        ),
+        (_, Some(true)) => msg("Research picks the next technology by itself.", &[]),
+        _ => msg("Research waits for you to pick.", &[]),
+    })
+}
+pub fn full_time(s: &mut GameState, id: &str, on: bool) -> Reply {
+    let p = s.people.iter_mut().find(|p| p.id == id)?;
+    if on && !is_founder(p) && department(&p.role) != "eng" {
+        return Some(msg("Only engineers can do research.", &[]));
+    }
+    p.rd = on.then_some(true);
+    let who = ("v0", first_word(&p.name).into());
+    Some(if on {
+        msg("{{v0}} now works on R&D full-time.", &[who])
+    } else if is_founder(p) {
+        msg("You're back on regular work.", &[])
+    } else {
+        msg("{{v0}} is back on regular work.", &[who])
+    })
 }

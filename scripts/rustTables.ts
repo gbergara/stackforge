@@ -189,6 +189,7 @@ const tables = {
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
   bigTypes: [...BIG_TYPES],
   gigs: { gig: GIG_KINDS.map(gig), project: PROJECT_KINDS.map(gig) },
+  toolYears: Object.fromEntries(Object.entries(TECH).map(([k, x]) => [k, x.y])),
   languages: ["PHP", "Perl", "Python", "JavaScript", "Java"].map((l) => [l, TECH[l].y]),
   firms: {
     small: CLIENTS,
@@ -325,7 +326,13 @@ const tables = {
   online: Object.fromEntries(
     codes.filter((cc) => (ONLINE[firmLang(cc)] ?? "TaxDesk") !== "TaxDesk").map((cc) => [cc, ONLINE[firmLang(cc)]]),
   ),
-  exchanges: EXCHANGES.map((e) => ({ id: e.id, index: e.index, from: e.from, close: Object.entries(e.close).map(([y, v]) => [+y, v]) })),
+  exchanges: EXCHANGES.map((e) => ({
+    id: e.id,
+    name: e.name,
+    index: e.index,
+    from: e.from,
+    close: Object.entries(e.close).map(([y, v]) => [+y, v]),
+  })),
   registries: { ...Object.fromEntries(Object.entries(REG).map(([cc, r]) => [cc, r.registry])), "": GENERIC.registry },
   permits: {
     eeaFrom: permits.EEA_FROM,

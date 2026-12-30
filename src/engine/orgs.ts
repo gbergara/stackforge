@@ -467,9 +467,8 @@ export function autoOrgs(s: GameState): string {
       if (d) o.director = d.id;
     }
     applyOrg(s, o);
-    made.push(
-      `${o.name}: ${ts.map((t) => t.name).join(", ")}${o.director ? ` (director ${s.people.find((p) => p.id === o.director)?.name})` : ""}`,
-    );
+    const by = s.people.find((p) => p.id === o.director);
+    made.push(`${o.name}: ${ts.map((t) => t.name).join(", ")}${by ? ` (director ${by.name})` : ""}`);
   }
   if (made.length)
     feed(

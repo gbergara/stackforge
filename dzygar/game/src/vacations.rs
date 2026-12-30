@@ -52,14 +52,14 @@ pub fn allowance(s: &GameState, p: &Person) -> f64 {
 fn zero(v: Option<Num>) -> f64 {
     v.map_or(0.0, |v| v.0)
 }
-fn left(s: &GameState, p: &Person) -> f64 {
+pub fn left(s: &GameState, p: &Person) -> f64 {
     allowance(s, p)
         - zero(p.vac_used)
         - p.vac.as_ref().map_or(0.0, |v| *v.days)
         - p.vac_req.as_ref().map_or(0.0, |v| *v.days)
 }
 /// Calendar days for some working days.
-fn calendar(work: f64) -> f64 {
+pub fn calendar(work: f64) -> f64 {
     ((work * 7.0) / 5.0).ceil()
 }
 /// The day job's holidays, this year and still left, as of `day`.
@@ -77,7 +77,7 @@ pub fn job_holidays(s: &GameState, day: f64) -> f64 {
     (total - zero(p.vac_used) - p.vac.as_ref().map_or(0.0, |v| *v.days)).max(0.0)
 }
 
-fn close(s: &mut GameState, id: &str) {
+pub fn close(s: &mut GameState, id: &str) {
     close_questions(s, |a| a["t"] == "vacation" && a["id"] == id);
 }
 /// Answers a request: `ok`, `move` (two weeks later) or `no`. Returns what comes of it.

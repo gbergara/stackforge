@@ -1,9 +1,10 @@
 //! Small things that happen on their own: former staff who come back, a term sheet that runs out, and Russia's war
 //! (`src/engine/boomerang.ts`, `src/engine/funding.ts`, `src/engine/war.ts`).
+use crate::actions::Reply;
 use crate::careers::{level_name, role_label};
 use crate::crew::is_founder;
 use crate::feed::{feed, msg};
-use crate::js::{euros, fixed, pow, round, text};
+use crate::js::{euros, exp, fixed, pow, round, text};
 use crate::json::Num;
 use crate::leavers::{depart, first_word};
 use crate::living::market_pay;
@@ -50,11 +51,11 @@ pub fn returning(s: &mut GameState) {
         }
         let chance = 0.006 * (*e.morale / 60.0).clamp(0.4, 1.5);
         if s.rng().chance(chance) {
-            come_back(s, i, k);
+            come_back(s, i, k, false);
         }
     }
 }
-fn come_back(s: &mut GameState, i: usize, back: String) {
+fn come_back(s: &mut GameState, i: usize, back: String, asked: bool) {
     let Some(e) = s.exits.as_ref().map(|all| all[i].clone()) else {
         return;
     };
@@ -79,11 +80,17 @@ fn come_back(s: &mut GameState, i: usize, back: String) {
     let ask = round(ask / 50.0) * 50.0;
     let gone = away(s, e);
     let to = e.to.as_ref().filter(|t| !t.is_empty());
-    let new_job = to.map_or_else(String::new, |t| format!(" for {t}"));
-    let note = format!(
-        "Used to work here ({}); left {gone} ago{new_job}. Would like to come back.",
-        e.role
-    );
+    let new_job = |how: &str| to.map_or_else(String::new, |t| format!(" {how} {t}"));
+    let note = if asked {
+        let at = new_job("at");
+        format!("Said yes to coming back. {}, away {gone}{at}.", e.role)
+    } else {
+        format!(
+            "Used to work here ({}); left {gone} ago{}. Would like to come back.",
+            e.role,
+            new_job("for")
+        )
+    };
     let id = s.uid("a");
     s.inbound.push(Inbound {
         id,
@@ -115,11 +122,16 @@ fn come_back(s: &mut GameState, i: usize, back: String) {
                     .map_or_else(|| msg("a rival", &[]).into(), Into::into);
             msg("left for {{v0}}", &[("v0", who)])
         }
+        "let go" => msg("was let go", &[]),
         "contract ended" => msg("left when their contract ended", &[]),
         _ => msg("resigned", &[]),
     };
     let head = msg(
-        "{{name}} would like to come back",
+        if asked {
+            "{{name}} is open to coming back"
+        } else {
+            "{{name}} would like to come back"
+        },
         &[("name", e.name.clone().into())],
     );
     let body = msg(
@@ -248,4 +260,58 @@ pub fn russia(s: &mut GameState) {
             feed(s, "bad", head, body, None, None);
         }
     }
+}
+
+/// Asks someone who left to come back.
+pub fn ask_back(s: &mut GameState, id: &str) -> Reply {
+    let all = s.exits.as_deref().unwrap_or_default();
+    let at = all.iter().rposition(|e| e.id == id);
+    let e = at.and_then(|i| s.exits.as_ref().map(|all| all[i].clone()));
+    let free = |e: &ExitRec| {
+        let k = key(e);
+        e.snap.is_some()
+            && e.kind != "probation"
+            && e.back.is_none_or(|b| *b == 0.0)
+            && !s.people.iter().any(|p| p.id == e.id)
+            && !s.inbound.iter().any(|a| a.back.as_ref() == Some(&k))
+    };
+    let (Some(i), Some(e)) = (at, e.filter(free)) else {
+        return Some(msg("They can't come back.", &[]));
+    };
+    if let Some(d) = e.asked.filter(|d| *s.day - **d < 180.0) {
+        return Some(msg(
+            "You asked {{v0}} months ago. Give it time.",
+            &[("v0", round((*s.day - *d) / 30.0).into())],
+        ));
+    }
+    let day = s.day;
+    if let Some(x) = s.exits.as_mut().map(|all| &mut all[i]) {
+        x.asked = Some(day);
+    }
+    let months = (*day - *e.d) / 30.0;
+    let terms = (*e.morale / 70.0).clamp(0.3, 1.3);
+    let fired = if e.kind == "let go" { 0.3 } else { 1.0 };
+    let settling = if months < 3.0 { 0.4 } else { 1.0 };
+    let odds = 0.45 * terms * fired * settling * exp(-months / 48.0);
+    let first = ("v0", first_word(&e.name).into());
+    if s.rng().chance(odds.clamp(0.02, 0.8)) {
+        come_back(s, i, key(&e), true);
+        return Some(msg(
+            "{{v0}} is open to it: their application is in Team → Hiring.",
+            &[first],
+        ));
+    }
+    let head = msg("{{name}} said not now", &[("name", e.name.into())]);
+    let body = match e.to.filter(|t| !t.is_empty()) {
+        Some(to) => msg(
+            "Happy where they are, at {{company}}. You can ask again in six months.",
+            &[("company", to.into())],
+        ),
+        None => msg(
+            "Happy where they are. You can ask again in six months.",
+            &[],
+        ),
+    };
+    feed(s, "", head, body, None, None);
+    Some(msg("{{v0}} said not now.", &[first]))
 }

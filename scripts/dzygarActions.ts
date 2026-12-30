@@ -6,6 +6,7 @@ import { CHANNELS, ROLES } from "../src/engine/data/people";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { CITIES } from "../src/engine/data/offices";
+import { syncSkills } from "../src/engine/data/skills";
 import { PERKS } from "../src/engine/data/gear";
 import { PROVIDERS } from "../src/engine/employment";
 import type { Rng } from "../src/engine/rng";
@@ -25,6 +26,35 @@ function ready(s: GameState, r: Rng) {
   if (r.chance(0.9)) s.bank = true;
   if (r.chance(0.8)) s.cash = r.range(1_000, 5e6);
   if (r.chance(0.7)) for (const o of s.offices) o.desks += r.int(0, 60);
+}
+/** something about your own money, sometimes before there is a company */
+function own(s: GameState, r: Rng, a: Action): Action {
+  if (r.chance(0.3)) s.company = null as never;
+  if (r.chance(0.5)) s.savings = r.range(0, 5_000);
+  return a;
+}
+const topic = (r: Rng) => {
+  const g = r.pick(Object.keys(STACKS) as StackGroup[]);
+  return `${g}:${r.pick(STACKS[g]).v}`;
+};
+/** what an offer says, or leaves to the post */
+const terms = (r: Rng, ask: number) => ({
+  ...(r.chance(0.8) ? { salary: r.pick([50, ask * 0.8, ask, ask * 1.2, ask * 1.5]) } : {}),
+  ...(r.chance(0.6) ? { mode: r.pick(["onsite", "hybrid", "remote"] as const) } : {}),
+  ...(r.chance(0.6) ? { eng: r.pick(["employee", "contractor", "freelance", "eor"] as const) } : {}),
+  ...(r.chance(0.2) ? { provider: r.pick(PROVIDERS).id } : {}),
+});
+/** a team with several things to do, in all kinds of setups */
+function busy(s: GameState, r: Rng) {
+  const t = r.pick(s.teams);
+  if (r.chance(0.7))
+    t.alloc = [
+      ...some(r, s.products, 0.6).map((p) => ({ target: { kind: "product" as const, id: p.id }, share: r.range(0, 1) })),
+      ...some(r, s.contracts, 0.4).map((c) => ({ target: { kind: "contract" as const, id: c.id }, share: r.range(0, 1) })),
+      ...(r.chance(0.3) ? [{ target: { kind: "bizdev" as const }, share: r.range(0, 1) }] : []),
+    ];
+  if (r.chance(0.4)) t.duties = r.chance(0.5) ? undefined : some(r, DUTIES, 0.3);
+  return t;
 }
 
 export const ACTIONS: Record<string, Make> = {
@@ -182,4 +212,403 @@ export const ACTIONS: Record<string, Make> = {
     return { t: "dueDiligence", id: one(r, s.world?.deals ?? []) };
   },
   sellSub: (s, r) => ({ t: "sellSub", id: one(r, s.subs ?? []) }),
+
+  // --- the company's settings, teams and posts
+  guide: (_, r) =>
+    r.chance(0.5)
+      ? { t: "guide", op: "skip", goal: r.pick(["a", "b"]) as never }
+      : { t: "guide", op: r.pick(["hide", "resume", "reset"] as const) },
+  mySeat: (s, r) => {
+    if (r.chance(0.6)) s.people = s.people.filter((p) => p.role !== "ceo");
+    return { t: "mySeat", d: r.pick(["exec", "eng", "sales", "coo", null]) };
+  },
+  delegate: (s, r) => {
+    ready(s, r);
+    if (r.chance(0.6)) s.jobs = [];
+    if (r.chance(0.5)) s.delegate.budget = true;
+    const key = r.pick([
+      "headcount",
+      "headcount",
+      "hiring",
+      "hiring",
+      "vacation",
+      "promotions",
+      "retention",
+      "probation",
+      "budget",
+      "payreview",
+      "rebalance",
+      "employment",
+    ] as const);
+    for (const j of s.jobs)
+      if (r.chance(0.5))
+        j.brief = { minSk: 30, maxSal: 3_000, day: s.day - 3, modes: ["hybrid"], ...(r.chance(0.6) ? { by: one(r, s.people) } : {}) };
+    return { t: "delegate", key, v: r.chance(0.7) };
+  },
+  briefJob: (s, r) => {
+    if (r.chance(0.8)) for (const p of s.people.slice(-2)) if (!p.founder) p.role = "recruiter";
+    return {
+      t: "briefJob",
+      id: one(r, s.jobs),
+      ...(r.chance(0.85) ? { minSk: r.range(-10, 120) } : {}),
+      ...(r.chance(0.5) ? { maxSal: r.range(500, 12_000) } : {}),
+      ...(r.chance(0.5) ? { modes: some(r, ["onsite", "hybrid", "remote", "x"], 0.5) as never } : {}),
+      ...(r.chance(0.5) ? { office: one(r, s.offices, 0.2) } : {}),
+    };
+  },
+  promoRounds: (_, r) => ({ t: "promoRounds", months: some(r, [11, 3, 3, 0, 6, 12, -1, 2.5], 0.4) }),
+  founderLead: (_, r) => ({ t: "founderLead", v: r.chance(0.6) }),
+  readMail: (s, r) => ({ t: "readMail", id: one(r, s.feed), ...(r.chance(0.3) ? { all: true } : {}) }),
+  postAsks: (s, r) => {
+    ready(s, r);
+    if (r.chance(0.7)) s.jobs = [];
+    return { t: "postAsks", ...(r.chance(0.3) ? { team: one(r, s.teams) } : {}), ...(r.chance(0.2) ? { role: r.pick(roles) } : {}) };
+  },
+  interview: (s, r) => {
+    const j = s.jobs.filter((x) => x.apps.length),
+      k = j.length ? r.pick(j) : null;
+    if (k && r.chance(0.5)) for (const a of k.apps) a.signal = undefined;
+    return { t: "interview", job: k?.id ?? "nothing", app: one(r, k?.apps ?? []) };
+  },
+  hiringPref: (s, r) => {
+    if (r.chance(0.6)) s.hiringPrefs = { prefer: some(r, ["ES", "DE", "PL"], 0.4), avoid: some(r, ["FR", "US"], 0.4) };
+    return { t: "hiringPref", cc: r.pick(["ES", "FR", "DE", "x", "es"]), pref: r.pick(["prefer", "avoid", ""] as const) };
+  },
+  setKit: (_, r) => ({
+    t: "setKit",
+    cat: r.pick(["pc", "mon", "desk", "chair", "per"] as const),
+    id: r.pick(["a", "b"]),
+    ...(r.chance(0.5) ? { n: r.int(1, 3) } : {}),
+  }),
+  ack: (_, r) => ({ t: "ack", key: r.pick(["cash", "team"]), level: r.pick(["bad", "warn", "tip"] as const) }),
+  myName: (_, r) => ({ t: "myName", v: r.pick(["  Ada ", "", "Someone with a very long name that goes on and on and on"]) }),
+  mySalary: (s, r) => own(s, r, { t: "mySalary", v: r.pick([-5, 0, 1_234, 5_000]) }),
+  invest: (s, r) => own(s, r, { t: "invest", amt: r.pick([0, 12.4, 500, 1e7]) }),
+  withdraw: (s, r) => own(s, r, { t: "withdraw", amt: r.pick([0, 500]) }),
+  ipoEx: (s, r) => {
+    if (r.chance(0.8)) s.stock = undefined as never;
+    return { t: "ipoEx", ex: r.pick(["nasdaq", "bme", "lse", "nothing"]) };
+  },
+  setClauses: (_, r) => ({ t: "setClauses", nc: r.pick([-3, 0, 3.4, 6, 12, 24, 99]), ip: r.chance(0.5), conf: r.chance(0.5) }),
+  pickFeature: (s, r) => {
+    const id = one(r, s.products);
+    return { t: "pickFeature", id, feature: one(r, s.products.find((p) => p.id === id)?.features ?? []) };
+  },
+  ebPolicy: (s, r) => ({ t: "ebPolicy", id: one(r, s.products), on: r.chance(0.5) }),
+  slo: (s, r) => ({ t: "slo", id: one(r, s.products), v: r.pick([0, 0.99, 0.999, 0.99955]) }),
+  okrMark: (s, r) => {
+    const o = s.exec?.props.length ? r.pick(s.exec.props) : null;
+    if (o && !o.steps?.length) o.steps = [{ id: "z", l: "x", why: "y", key: "price:1", fail: "no" }];
+    return { t: "okrMark", okr: o?.id ?? "nothing", step: one(r, o?.steps ?? []), v: r.chance(0.6) };
+  },
+  execPick: (s, r) => ({ t: "execPick", ids: some(r, s.exec?.props ?? [], 0.5).map((o) => o.id) }),
+  declineJob: () => ({ t: "declineJob" }),
+  nameOffice: (s, r) => ({
+    t: "nameOffice",
+    id: one(r, s.offices),
+    name: r.pick([" Casa ", "", s.offices[0]?.name ?? "x", "A name far too long to fit on the sign above the door of any office"]),
+  }),
+  makeHQ: (s, r) => {
+    for (const p of s.people) if (r.chance(0.2)) p.office = undefined;
+    return { t: "makeHQ", id: one(r, s.offices) };
+  },
+  assignOffice: (s, r) => {
+    if (r.chance(0.5)) ready(s, r);
+    const p = r.chance(0.3) ? s.people.find((x) => x.founder)! : r.pick(s.people),
+      o = s.offices.length ? r.pick(s.offices) : null;
+    if (o && r.chance(0.5)) p.city = o.city;
+    if (o && p.founder && r.chance(0.6)) s.home.city = o.city;
+    if (r.chance(0.3)) p.mode = "remote";
+    return { t: "assignOffice", person: p.id, office: o?.id ?? "nothing" };
+  },
+  workMode: (s, r) => {
+    if (r.chance(0.5)) ready(s, r);
+    const p = r.chance(0.3) ? s.people.find((x) => x.founder)! : r.pick(s.people);
+    if (p.founder && s.offices.length && r.chance(0.6)) s.home.city = r.pick(s.offices).city;
+    return { t: "workMode", id: p.id, mode: r.pick(["onsite", "hybrid", "remote"] as const) };
+  },
+  letGo: (s, r) => ({ t: "letGo", id: one(r, s.people) }),
+  acceptResignation: (s, r) => ({
+    t: "acceptResignation",
+    id: one(
+      r,
+      s.people.filter((p) => !p.founder),
+    ),
+  }),
+  newOrg: (s, r) => {
+    if (r.chance(0.5)) s.orgs = undefined;
+    return { t: "newOrg", duty: r.pick(DUTIES) };
+  },
+  orgTeam: (s, r) => ({ t: "orgTeam", org: one(r, s.orgs ?? []), team: one(r, s.teams), on: r.chance(0.6) }),
+  orgScope: (s, r) => ({
+    t: "orgScope",
+    org: one(r, s.orgs ?? []),
+    scope: r.chance(0.5) ? "all" : some(r, s.products, 0.5).map((p) => p.id),
+  }),
+  orgDirector: (s, r) => ({
+    t: "orgDirector",
+    org: one(r, s.orgs ?? []),
+    ...(r.chance(0.7) ? { who: r.chance(0.2) ? "" : one(r, s.people) } : {}),
+  }),
+  orgBalance: (s, r) => ({ t: "orgBalance", org: one(r, s.orgs ?? []) }),
+  autoOrgs: (s, r) => {
+    if (r.chance(0.7)) s.orgs = r.chance(0.5) ? undefined : [];
+    return { t: "autoOrgs" };
+  },
+  deleteOrg: (s, r) => ({ t: "deleteOrg", org: one(r, s.orgs ?? []) }),
+  splitTeam: (s, r) => {
+    const t = busy(s, r);
+    if (r.chance(0.5)) t.name += " squad 2";
+    return { t: "splitTeam", id: t.id };
+  },
+  newTeam: (_, r) => ({
+    t: "newTeam",
+    name: r.pick([
+      "  ",
+      "Platform",
+      "Help desk",
+      "Growth & sales",
+      "DevOps",
+      "SRE",
+      "HR",
+      "Legal",
+      "Books",
+      "Mobile app",
+      "Agency security",
+      "Zeta",
+    ]),
+  }),
+  renameTeam: (s, r) => ({
+    t: "renameTeam",
+    id: one(r, s.teams),
+    name: r.pick([" Nova ", "", "A team name that is longer than thirty letters"]),
+  }),
+  deleteTeam: (s, r) => {
+    if (s.clientPolicy && r.chance(0.5)) s.clientPolicy.teams = s.teams.map((t) => t.id);
+    return { t: "deleteTeam", id: one(r, s.teams) };
+  },
+  moveMember: (s, r) => ({ t: "moveMember", person: one(r, s.people), team: r.chance(0.2) ? "" : one(r, s.teams) }),
+  teamJobShare: (s, r) => ({ t: "teamJobShare", team: busy(s, r).id, v: r.pick([0, 0.4, 0.8, 1.5]) }),
+  setAlloc: (s, r) => {
+    const t = busy(s, r);
+    if (r.chance(0.5)) t.manual = r.chance(0.7) || undefined;
+    const alloc = [
+      ...some(r, t.alloc, 0.7),
+      ...some(r, s.products, 0.3).map((p) => ({ target: { kind: "product" as const, id: p.id }, share: 0 })),
+    ].map((a) => ({
+      ...a,
+      share: r.pick([0, 0.0005, 0.2, 0.5, 1]),
+    }));
+    return { t: "setAlloc", team: r.chance(0.1) ? "nothing" : t.id, alloc };
+  },
+  teamKeep: (s, r) => ({ t: "teamKeep", team: busy(s, r).id, keep: r.pick([-1, 0, 0.3, 0.555, 0.9]) }),
+  teamMobileOnly: (s, r) => ({ t: "teamMobileOnly", team: busy(s, r).id, on: r.chance(0.6) }),
+  teamMode: (s, r) => ({ t: "teamMode", team: busy(s, r).id, manual: r.chance(0.5) }),
+  teamFocus: (s, r) => ({ t: "teamFocus", team: busy(s, r).id, clients: r.chance(0.7) }),
+  assignContract: (s, r) => {
+    if (r.chance(0.2)) for (const t of s.teams) t.members = [];
+    return { t: "assignContract", id: one(r, s.contracts), team: one(r, s.teams), share: r.pick([0, 0.4, 1]) };
+  },
+  clientPolicy: (s, r) => {
+    if (r.chance(0.4)) s.clientPolicy = undefined;
+    if (r.chance(0.3)) s.autoClients = undefined;
+    const o = s.orgs?.find((x) => x.duty === "clients");
+    if (o && r.chance(0.5)) o.director = one(r, s.people);
+    return {
+      t: "clientPolicy",
+      v: {
+        ...(r.chance(0.5) ? { maxJobs: r.range(-2, 40) } : {}),
+        ...(r.chance(0.5) ? { maxShare: r.range(0, 1.4) } : {}),
+        ...(r.chance(0.5) ? { minDay: r.int(-10, 900) } : {}),
+        ...(r.chance(0.5) ? { minDays: r.int(-1, 30) } : {}),
+        ...(r.chance(0.5) ? { maxDays: r.int(0, 90) } : {}),
+        ...(r.chance(0.5) ? { risk: r.pick(["careful", "balanced", "bold"]) as never } : {}),
+        ...(r.chance(0.5) ? { neg: { price: r.chance(0.5), ...(r.chance(0.5) ? { pay: false } : {}) } } : {}),
+        ...(r.chance(0.5) ? { teams: some(r, s.teams, 0.6).map((t) => t.id) } : {}),
+        ...(r.chance(0.5) ? { spread: r.pick(["even", "fill"] as const) } : {}),
+      },
+    } as Action;
+  },
+  payReview: (s, r) => {
+    if (r.chance(0.7)) s.review = undefined;
+    return { t: "payReview", budget: r.pick([0, 500, 5_000, 80_000]) };
+  },
+  approveHeadcount: (s, r) => {
+    ready(s, r);
+    return { t: "approveHeadcount", role: r.pick(roles), team: one(r, s.teams), lvl: r.int(0, 3) };
+  },
+  keepAcquired: (s, r) => ({ t: "keepAcquired", id: one(r, s.people) }),
+  speed: (_, r) => ({ t: "speed", v: r.int(0, 4) }),
+  sched: (_, r) => ({
+    t: "sched",
+    ...(r.chance(0.5) ? { days: "all" as never } : {}),
+    ...(r.chance(0.5) ? { hours: r.int(4, 14) } : {}),
+    ...(r.chance(0.5) ? { ffw: r.chance(0.5) } : {}),
+  }),
+  bankAuto: () => ({ t: "bankAuto" }),
+  bank: (s, r) => {
+    if (r.chance(0.6)) s.bank = false;
+    return { t: "bank" };
+  },
+  dismissExit: (s, r) => ({ t: "dismissExit", id: s.exits?.length ? `${r.pick(s.exits).id}@${r.pick(s.exits).d}` : "x" }),
+  sideShare: (_, r) => ({ t: "sideShare", v: r.pick([-1, 0.2, 0.9]) }),
+  pass: (s, r) => {
+    const j = s.jobs.filter((x) => x.apps.length),
+      k = j.length ? r.pick(j) : null;
+    return { t: "pass", job: k?.id ?? "nothing", app: one(r, k?.apps ?? []) };
+  },
+  closeJob: (s, r) => ({ t: "closeJob", id: one(r, s.jobs) }),
+  dismissInbound: (s, r) => ({ t: "dismissInbound", id: one(r, s.inbound) }),
+
+  // --- people: hiring, pay, training, holidays, research, entities
+  train: (s, r) => {
+    const p = r.chance(0.3) ? s.people.find((x) => x.founder)! : r.pick(s.people);
+    if (r.chance(0.7)) p.training = undefined;
+    const kind = r.pick(["books", "course", "conf"] as const);
+    return own(s, r, {
+      t: "train",
+      id: p.id,
+      kind,
+      sk: r.int(0, 3),
+      ...(r.chance(0.5) ? { tech: r.pick(["", ...Object.keys(TECH)]) } : {}),
+    });
+  },
+  mentor: (s, r) => {
+    const p = r.pick(s.people),
+      m = r.chance(0.3) ? s.people.find((x) => x.founder)! : r.pick(s.people);
+    if (r.chance(0.6)) m.sk = m.sk.map(() => 95) as never;
+    if (r.chance(0.3)) p.mentor = m.id;
+    if (r.chance(0.3)) for (const x of s.people.slice(0, 4)) if (x !== m) x.mentor = m.id;
+    if (r.chance(0.3)) p.name = `${m.name.split(" ")[0]} Two`;
+    s.people.forEach(syncSkills);
+    return { t: "mentor", id: p.id, mentor: r.chance(0.2) ? "" : m.id };
+  },
+  keepIntern: (s, r) => ({ t: "keepIntern", id: one(r, s.people), salary: r.int(900, 4_000) }),
+  interviewInbound: (s, r) => {
+    for (const a of s.inbound) if (r.chance(0.6)) [a.iv, a.signal] = [false, undefined];
+    return { t: "interviewInbound", id: one(r, s.inbound) };
+  },
+  applyRaises: (s, r) => {
+    if (r.chance(0.7)) s.review = undefined;
+    return { t: "applyRaises", rows: some(r, s.people, 0.5).map((p) => ({ id: p.id, pct: r.pick([-1, 0, 2, 4.5]) })), budget: 900 };
+  },
+  myVacation: (s, r) => {
+    if (r.chance(0.7)) s.people.find((x) => x.founder)!.vac = undefined;
+    return { t: "myVacation", days: r.pick([1, 5, 10, 40]) };
+  },
+  closure: (s, r) => {
+    for (const p of s.people) if (r.chance(0.3)) p.vacUsed = r.int(10, 25);
+    return { t: "closure", from: s.day + r.int(-1, 30), days: r.pick([0, 1, 5, 10, 15, 16]) };
+  },
+  closeDupJobs: (s, r) => {
+    for (const j of s.jobs) if (r.chance(0.5)) [j.role, j.team] = [s.jobs[0].role, s.jobs[0].team];
+    return { t: "closeDupJobs" };
+  },
+  createTeamFor: (s, r) => ({
+    t: "createTeamFor",
+    name: "Nova",
+    people: r.chance(0.1) ? ["gone"] : some(r, s.people, 0.3).map((p) => p.id),
+    from: busy(s, r).id,
+    ...(r.chance(0.4) ? { duty: r.pick(DUTIES) } : {}),
+  }),
+  replaceNotice: (s, r) => {
+    ready(s, r);
+    const p = r.pick(s.people);
+    if (r.chance(0.7)) p.notice = s.day + 9;
+    return { t: "replaceNotice", id: p.id, ...(r.chance(0.4) ? { team: one(r, s.teams) } : {}) };
+  },
+  vacation: (s, r) => ({
+    t: "vacation",
+    id: one(r, s.people.filter((p) => p.vacReq).concat(s.people.slice(0, 1))),
+    choice: r.pick(["ok", "move", "no"] as const),
+  }),
+  poach: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.8) && !p.founder) p.poach = { by: "Rival", sal: Math.round(p.salary * 1.2), until: s.day + 5 } as never;
+    return { t: "poach", id: p.id, sal: r.pick([0, p.salary, p.salary * 1.1, p.salary * 1.3]) };
+  },
+  promote: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.8)) [p.sk, p.care, p.lead, p.internUntil] = [p.sk.map(() => 97) as never, 97, 97, undefined];
+    if (r.chance(0.2)) p.counter = Math.round(p.salary * 1.05);
+    s.people.forEach(syncSkills);
+    return {
+      t: "promote",
+      id: p.id,
+      ...(r.chance(0.4) ? { track: r.pick(["ic", "mgr"] as const) } : {}),
+      ...(r.chance(0.6) ? { salary: Math.round(p.salary * r.pick([0.8, 1, 1.05, 1.1, 1.3])) } : {}),
+    };
+  },
+  toManagement: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.8)) [p.lead, p.track, p.level] = [r.int(30, 90), "ic", r.int(1, 7)];
+    return { t: "toManagement", id: r.chance(0.05) ? "nobody" : p.id };
+  },
+  refusePromo: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.8)) [p.sk, p.care, p.lead, p.internUntil] = [p.sk.map(() => 97) as never, 97, 97, undefined];
+    s.people.forEach(syncSkills);
+    return { t: "refusePromo", id: p.id };
+  },
+  retain: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.8)) p.notice = s.day + 9;
+    return { t: "retain", id: p.id, pct: r.pick([0, 5, 10, 20]) };
+  },
+  askBack: (s, r) => {
+    const all = s.exits ?? [];
+    for (const e of all) {
+      if (r.chance(0.6)) e.asked = undefined;
+      if (r.chance(0.6)) e.back = undefined;
+      if (e.kind === "probation" && r.chance(0.6)) e.kind = "let go";
+      const p = s.people.find((x) => !x.founder);
+      if (!e.snap && p && r.chance(0.8)) e.snap = structuredClone(p) as never;
+    }
+    return { t: "askBack", id: one(r, all) };
+  },
+  research: (s, r) => {
+    if (r.chance(0.2)) s.research = undefined;
+    return { t: "research", ...(r.chance(0.8) ? { id: topic(r) } : {}) };
+  },
+  rdQueue: (s, r) => {
+    if (r.chance(0.2)) s.research = undefined;
+    return { t: "rdQueue", id: topic(r), op: r.pick(["add", "top", "remove"] as const) };
+  },
+  rdSettings: (_, r) => ({
+    t: "rdSettings",
+    ...(r.chance(0.5) ? { auto: r.chance(0.5) } : {}),
+    ...(r.chance(0.5) ? { time: r.pick([0, 0.1, 0.155, 0.9]) } : {}),
+  }),
+  setRd: (s, r) => ({ t: "setRd", id: one(r, s.people), on: r.chance(0.6) }),
+  openEntity: (s, r) => {
+    if (r.chance(0.3)) s.entities = undefined;
+    if (r.chance(0.7)) s.cash = r.range(0, 1e5);
+    return { t: "openEntity", cc: r.pick(["RU", "CU", "ZZ", r.pick(CITIES).cc, r.pick(CITIES).cc, r.pick(CITIES).cc]) };
+  },
+  closeEntity: (s, r) => {
+    if (r.chance(0.2)) s.entities = undefined;
+    const cc = r.pick(["FR", "PL", s.entities?.length ? r.pick(s.entities).cc : "ES"]);
+    if (s.entities && r.chance(0.5) && !s.entities.some((e) => e.cc === cc)) s.entities.push({ cc, kind: "sub", opened: 0, ready: 0 });
+    if (r.chance(0.5)) for (const p of s.people) if (!p.founder && p.mode === "remote" && p.cc === cc) p.eng = "contractor";
+    return { t: "closeEntity", cc };
+  },
+  eorPlan: (_, r) => ({ t: "eorPlan", id: one(r, PROVIDERS), plan: r.pick(["monthly", "annual", "close"] as const) }),
+  setCman: (s, r) => ({ t: "setCman", id: one(r, s.people), ...(r.chance(0.7) ? { provider: one(r, PROVIDERS) } : {}) }),
+  renewFreelance: (s, r) => {
+    const p = r.pick(s.people);
+    if (r.chance(0.7)) [p.eng, p.until] = ["freelance", r.chance(0.5) ? s.day + 9 : undefined];
+    return { t: "renewFreelance", id: p.id };
+  },
+  hire: (s, r) => {
+    ready(s, r);
+    const j = s.jobs.filter((x) => x.apps.length),
+      k = j.length ? r.pick(j) : null,
+      a = k ? r.pick(k.apps) : null;
+    return { t: "hire", job: k?.id ?? "nothing", app: a?.id ?? "nobody", ...terms(r, a?.ask ?? 2_000) };
+  },
+  hireInbound: (s, r) => {
+    ready(s, r);
+    const a = s.inbound.length ? r.pick(s.inbound) : null;
+    return { t: "hireInbound", id: a?.id ?? "nobody", team: one(r, s.teams), ...terms(r, a?.ask ?? 2_000) };
+  },
 };

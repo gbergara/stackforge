@@ -572,7 +572,7 @@ fn learn(p: &mut Person, score: f64) {
     let more = 0.03 * (0.5 + score) * (100.0 - *p.sk[k]);
     p.sk[k] = Num((*p.sk[k] + more).min(100.0));
     let all = p.gains.entry("Quarterly reviews".into());
-    let all = all.or_insert_with(|| [Num(0.0); 4].into());
+    let all = all.or_insert_with(|| [Num(0.0); 4]);
     all[k] = Num(*all[k] + more);
     let roles = Roles::default();
     let role = roles.index(&p.role);

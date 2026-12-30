@@ -1,8 +1,9 @@
 //! Taking client work: the team's estimate, the sales autopilot and its negotiation (`src/engine/contracts.ts`).
 use std::collections::HashSet;
 
+use crate::actions::Reply;
 use crate::contracts::{eta, profile, share_of, total_share};
-use crate::crew::{Crew, can_do, department, is_founder, pace_on};
+use crate::crew::{Crew, TOP_MANAGER, can_do, department, is_founder, pace_on};
 use crate::feed::{feed, msg};
 use crate::holidays::holidays_in;
 use crate::js::{Date, euros, exp, pow, round, text};
@@ -10,7 +11,10 @@ use crate::json::Num;
 use crate::leavers::first_word;
 use crate::money::earn_from;
 use crate::split::{Places, projects, switch_keep};
-use crate::state::{ActivityTarget, Allocation, Client, Contract, GameState, Offer, Task, Team};
+use crate::state::{
+    ActivityTarget, Allocation, Client, ClientPolicy, ClientPolicyNeg, Contract, GameState,
+    GameStateAutoClients, GameStateAutoClientsNeg, Offer, Person, Task, Team,
+};
 use crate::tables::tables;
 use crate::vacations::allowance;
 
@@ -811,4 +815,88 @@ fn signed(
         ],
     );
     feed(s, "good", head, body, None, None);
+}
+
+/// Who decides about client work: its director, the head of sales, or the best seller.
+fn decides(s: &mut GameState) -> Option<(usize, &'static str)> {
+    let org = s.orgs.iter().flatten().find(|o| o.duty == "clients");
+    let id = org.and_then(|o| o.director.clone());
+    let at = s.people.iter().position(|p| Some(&p.id) == id.as_ref());
+    if let Some(i) = at {
+        return Some((i, "Client work director"));
+    }
+    let head = |p: &Person| {
+        let manager = p.track == "mgr" && *p.level >= TOP_MANAGER;
+        !is_founder(p) && department(&p.role) == "sales" && manager
+    };
+    let worth = |p: &Person| *p.lead + *p.sk[3];
+    let all = s.people.iter().enumerate().filter(|(_, p)| head(p));
+    let best = all.reduce(|a, b| if worth(b.1) > worth(a.1) { b } else { a });
+    if let Some((i, _)) = best {
+        return Some((i, "VP of Sales"));
+    }
+    let mut crew = Crew::new(s);
+    seller(s, &mut crew).map(|i| (i, "Sales lead"))
+}
+/// Changes the rules for client work.
+pub fn set_policy(s: &mut GameState, new: ClientPolicy) -> Reply {
+    let now = policy(s);
+    let old = s.client_policy.take().unwrap_or_default();
+    let auto = s.auto_clients.as_ref().and_then(|a| a.neg.as_ref());
+    let auto = auto.map(|n| ClientPolicyNeg {
+        price: n.price,
+        time: n.time,
+        pay: n.pay,
+    });
+    let mut neg = old.neg.or(auto).unwrap_or(ClientPolicyNeg {
+        price: Some(true),
+        time: Some(true),
+        pay: Some(true),
+    });
+    if let Some(n) = new.neg {
+        neg.price = n.price.or(neg.price);
+        neg.time = n.time.or(neg.time);
+        neg.pay = n.pay.or(neg.pay);
+    }
+    let or = |v: Option<Num>, usual: f64| v.map_or(usual, |v| v.0);
+    let jobs = round(or(new.max_jobs, now.most_jobs)).clamp(0.0, 30.0);
+    let day = or(new.min_day, now.day).max(0.0);
+    let shortest = or(new.min_days, now.days.0);
+    let longest = or(new.max_days, now.days.1).max(shortest);
+    let teams = new.teams.unwrap_or(now.teams).into_iter();
+    let clients = |t: &Team, id: &str| t.id == id && t.focus.as_deref() == Some("clients");
+    let teams = teams.filter(|id| s.teams.iter().any(|t| clients(t, id)));
+    let teams = teams.collect();
+    let who = decides(s);
+    let role = who.map_or("CEO", |w| w.1);
+    let by = who.map(|w| w.0).or_else(|| s.founder());
+    let by = by.map(|i| (s.people[i].id.clone(), s.people[i].name.clone()));
+    let (id, name) = by.unzip();
+    let spread = if now.fill { "fill" } else { "even" };
+    let auto = s
+        .auto_clients
+        .get_or_insert(GameStateAutoClients::default());
+    auto.min_day = Num(day);
+    auto.max_jobs = Num(jobs);
+    auto.neg = Some(GameStateAutoClientsNeg {
+        price: neg.price,
+        time: neg.time,
+        pay: neg.pay,
+    });
+    s.client_policy = Some(ClientPolicy {
+        max_jobs: Some(Num(jobs)),
+        max_share: Some(Num(or(new.max_share, now.most_share).clamp(0.1, 1.0))),
+        min_day: Some(Num(day)),
+        min_days: Some(Num(shortest.max(0.0))),
+        max_days: Some(Num(if longest == 0.0 { 9_999.0 } else { longest })),
+        risk: Some(new.risk.unwrap_or(now.risk)),
+        neg: Some(neg),
+        teams: Some(teams),
+        spread: Some(new.spread.unwrap_or_else(|| spread.into())),
+        set_by: id,
+        set_by_name: name,
+        set_by_role: Some(role.into()),
+        set_day: Some(s.day),
+    });
+    Some(msg("Client work intake policy updated.", &[]))
 }

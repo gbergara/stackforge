@@ -2,12 +2,13 @@
 //! (`src/engine/orgs.ts`).
 use std::collections::HashSet;
 
+use crate::actions::Reply;
 use crate::careers::log_career;
 use crate::clients::client_teams;
 use crate::crew::{department, is_founder, pace_on, role_of};
 use crate::feed::{Value, feed, msg};
 use crate::hiring::team_name;
-use crate::json::Num;
+use crate::json::{Json, Num};
 use crate::leavers::first_word;
 use crate::reliability::ops_needed;
 use crate::split::ticket_rate;
@@ -254,7 +255,7 @@ pub fn apply(s: &mut GameState, o: &mut Org) {
 }
 
 /// The first `n` UTF-16 units of a name.
-fn clip(name: &str, n: usize) -> String {
+pub fn clip(name: &str, n: usize) -> String {
     let mut used = 0;
     let fits = |c: &char| {
         used += c.len_utf16();
@@ -426,15 +427,17 @@ fn adopt(s: &mut GameState, all: &mut [Org]) {
     }
 }
 /// [M120] No director: the best free candidate takes it, a specialist manager before the CEO.
-fn appoint(s: &mut GameState, all: &mut [Org], i: usize) {
+fn candidate<'a>(s: &'a GameState, all: &[Org], i: usize) -> Option<&'a Person> {
     let busy = |p: &&Person| all.iter().any(|o| o.director.as_ref() == Some(&p.id));
     let free = directors(s, &all[i].duty).filter(|p| !busy(p));
     let better = |a: &Person, b: &Person| {
         let (x, y) = (a.role == "ceo", b.role == "ceo");
         if x == y { *a.lead > *b.lead } else { y }
     };
-    let best = free.reduce(|a, b| if better(b, a) { b } else { a });
-    let Some((id, name)) = best.map(|p| (p.id.clone(), p.name.clone())) else {
+    free.reduce(|a, b| if better(b, a) { b } else { a })
+}
+fn appoint(s: &mut GameState, all: &mut [Org], i: usize) {
+    let Some((id, name)) = candidate(s, all, i).map(|p| (p.id.clone(), p.name.clone())) else {
         return;
     };
     all[i].director = Some(id);
@@ -576,4 +579,141 @@ fn mover(s: &GameState, from: usize, to: usize) -> Option<usize> {
         }
     });
     best.map(|b| b.0)
+}
+
+/// Organizations by hand, one for each kind of work.
+const PRESETS: [(&str, &str); 11] = [
+    ("build", "Engineering"),
+    ("product", "Product"),
+    ("support", "Support"),
+    ("growth", "Growth"),
+    ("ops", "Platform"),
+    ("security", "Security"),
+    ("sre", "SRE"),
+    ("clients", "Client work"),
+    ("finance", "Finance"),
+    ("people", "People Ops"),
+    ("legal", "Legal"),
+];
+/// Changes one organization and shares out its work again if asked to.
+fn change(s: &mut GameState, id: &str, split: bool, how: impl FnOnce(&mut Org)) {
+    let Some(mut all) = s.orgs.take() else { return };
+    if let Some(o) = all.iter_mut().find(|o| o.id == id) {
+        how(o);
+        if split {
+            apply(s, o);
+        }
+    }
+    s.orgs = Some(all);
+}
+pub fn create(s: &mut GameState, duty: &str) -> Reply {
+    if s.orgs.iter().flatten().any(|o| o.duty == duty) {
+        return Some(msg("There's already an organization for that.", &[]));
+    }
+    let name = PRESETS.iter().find(|x| x.0 == duty);
+    let o = Org {
+        id: s.uid("org"),
+        name: name.map_or("Organization", |x| x.1).into(),
+        duty: duty.to_owned(),
+        scope: "all".into(),
+        ..Org::default()
+    };
+    s.orgs.get_or_insert_default().push(o);
+    None
+}
+pub fn delete(s: &mut GameState, id: &str) -> Reply {
+    s.orgs.get_or_insert_default().retain(|o| o.id != id);
+    None
+}
+/// Puts a team in an organization or takes it out: by hand, so directors leave it alone.
+pub fn put(s: &mut GameState, id: &str, team: &str, on: bool) -> Reply {
+    let t = s.teams.iter().position(|t| t.id == team)?;
+    let all = s.orgs.as_mut()?;
+    all.iter().find(|o| o.id == id)?;
+    for o in all {
+        o.teams.retain(|x| x != team);
+    }
+    s.teams[t].no_org = (!on).then_some(true);
+    if on {
+        change(s, id, true, |o| o.teams.push(team.to_owned()));
+    }
+    None
+}
+pub fn set_scope(s: &mut GameState, id: &str, scope: Json) -> Reply {
+    change(s, id, true, |o| o.scope = scope);
+    None
+}
+pub fn set_director(s: &mut GameState, id: &str, who: Option<String>) -> Reply {
+    let who = who.filter(|w| !w.is_empty());
+    change(s, id, false, |o| o.director = who);
+    None
+}
+pub fn balance(s: &mut GameState, id: &str) -> Reply {
+    change(s, id, true, |_| {});
+    None
+}
+/// An organization for each kind of work that has teams, with a director if someone can.
+pub fn set_up(s: &mut GameState) -> Reply {
+    let mut made: Vec<String> = Vec::new();
+    for (duty, _) in PRESETS {
+        let like = Org {
+            duty: duty.into(),
+            ..Org::default()
+        };
+        let mut teams: Vec<usize> = Vec::new();
+        for (at, t) in s.teams.iter().enumerate() {
+            let taken = s.orgs.iter().flatten().any(|o| o.teams.contains(&t.id));
+            if !taken && !t.members.is_empty() && !owned(t) && fits(&like, t) {
+                teams.push(at);
+            }
+        }
+        if teams.is_empty() {
+            continue;
+        }
+        create(s, duty);
+        let Some(mut all) = s.orgs.take() else {
+            continue;
+        };
+        if let Some(i) = all.iter().position(|o| o.duty == duty) {
+            let ids = teams.iter().map(|t| s.teams[*t].id.clone());
+            all[i].teams.extend(ids);
+            if all[i].director.as_ref().is_none_or(|d| d.is_empty()) {
+                all[i].director = candidate(s, &all, i).map(|p| p.id.clone());
+            }
+            apply(s, &mut all[i]);
+            let by = directed(s, &all[i]);
+            let by = by.map_or(String::new(), |i| {
+                format!(" (director {})", s.people[i].name)
+            });
+            let names: Vec<&str> = teams.iter().map(|t| s.teams[*t].name.as_str()).collect();
+            made.push(format!("{}: {}{by}", all[i].name, names.join(", ")));
+        }
+        s.orgs = Some(all);
+    }
+    if made.is_empty() {
+        return Some(msg("No teams left to group.", &[]));
+    }
+    let body = msg(
+        "{{v0}}. Each splits its work among its teams by workload; you no longer add products to these teams by hand.",
+        &[("v0", made.join(". ").into())],
+    );
+    let head = msg("Organizations set up", &[]);
+    feed(s, "good", head, body, None, None);
+    None
+}
+/// [M120] A new team joins the organization of the team it comes from, or the one for its work. Returns its name.
+pub fn adopt_team(s: &mut GameState, at: usize, src: Option<usize>) -> Option<String> {
+    let t = &s.teams[at];
+    let all = s.orgs.as_ref()?;
+    if all.iter().any(|o| o.teams.contains(&t.id)) {
+        return None;
+    }
+    let suits = |o: &&Org| !owned(t) && fits(o, t);
+    let from = src.map(|i| &s.teams[i].id);
+    let same = from.and_then(|id| all.iter().find(|o| o.teams.contains(id)));
+    let same = same.filter(|o| suits(o));
+    let o = same.or_else(|| all.iter().find(suits))?;
+    let (id, name, team) = (o.id.clone(), o.name.clone(), t.id.clone());
+    change(s, &id, true, |o| o.teams.push(team));
+    Some(name)
 }

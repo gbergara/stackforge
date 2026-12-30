@@ -7,7 +7,7 @@ import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
-import { uid } from "./core";
+import { feed, uid } from "./core";
 import { employerHours, setHasCeo, setFounderSeat } from "./people";
 import { mgmtBoost, deptBoost, outputBoost, isCLevel, clevelsOutOfTeams, founderTitle } from "./exec";
 import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
@@ -1333,14 +1333,20 @@ export function splitTeam(s: GameState, id: string): string {
     }
   } // [M120] same organization; it re-splits
 
-  return tr("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", {
-    name: nt.name,
-    v1: B.map((a) => targetNameOf(s, a.target)).join(", "),
-    length: movers.length,
-    v3: movers.length === 1 ? "person" : "people",
-    v4: t.name,
-    v5: A.map((a) => targetNameOf(s, a.target)).join(", "),
-  });
+  feed(
+    s,
+    "good",
+    feedMsg("Team split into squads"),
+    feedMsg("{{name}} takes {{v1}} with {{length}} {{v3}}; {{v4}} keeps {{v5}}.", {
+      name: nt.name,
+      v1: B.map((a) => targetNameOf(s, a.target)).join(", "),
+      length: movers.length,
+      v3: movers.length === 1 ? feedMsg("person") : feedMsg("people"),
+      v4: t.name,
+      v5: A.map((a) => targetNameOf(s, a.target)).join(", "),
+    }),
+  );
+  return "";
 }
 const targetNameOf = (s: GameState, t: TargetRef) =>
   t.kind === "product"

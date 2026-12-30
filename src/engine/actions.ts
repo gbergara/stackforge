@@ -591,14 +591,8 @@ function run(s: GameState, a: Action): string {
       for (const o of s.orgs ?? []) applyOrg(s, o);
       return "";
     }
-    case "splitTeam": {
-      const r = splitTeam(s, a.id);
-      if (/ takes /.test(r)) {
-        feed(s, "good", feedMsg("Team split into squads"), r);
-        return "";
-      }
-      return r;
-    }
+    case "splitTeam":
+      return splitTeam(s, a.id);
     case "newDutyTeam":
       return newDutyTeam(s, a.name, a.duties, a.pid);
     case "advicePlay":
@@ -1324,7 +1318,7 @@ function run(s: GameState, a: Action): string {
       return answerPoach(s, a.id, a.sal);
     case "applyRaises":
       return applyRaises(s, a.rows, a.budget, (id, pct) => {
-        act(s, { t: "raise", id, pct });
+        run(s, { t: "raise", id, pct });
       });
     case "teamKeep": {
       const t = s.teams.find((x) => x.id === a.team);
@@ -1337,7 +1331,7 @@ function run(s: GameState, a: Action): string {
     }
     case "payReview":
       return applyPayReview(s, a.budget, (id, pct) => {
-        act(s, { t: "raise", id, pct });
+        run(s, { t: "raise", id, pct });
       });
     case "delegate": {
       s.delegate[a.key] = a.v;

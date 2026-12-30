@@ -1,5 +1,7 @@
 //! Job offers: what a candidate says, on what terms they join, and their first day (`src/engine/hiring.ts`,
 //! `src/engine/clauses.ts`, `src/engine/employment.ts`).
+use serde::Deserialize;
+
 use crate::applicants::applicant;
 use crate::careers::{LEVEL_BAR, title};
 use crate::crew::{department, is_c_level, is_founder, role_of};
@@ -13,10 +15,11 @@ use crate::living::Place;
 use crate::money::spend;
 use crate::outsourcing::security_rate;
 use crate::permits::{self, Way, Worker};
-use crate::severance::{engaged, has_entity};
+use crate::posting::Post;
+use crate::severance::{engaged, has_entity, has_or_awaits};
 use crate::state::{
-    Applicant, CareerEv, ExitRecSnapGear, FeedMessage, GameState, GameStateEorAcc, JobClauses,
-    JobPost, PendingHire, PendingHireA, Person, Team,
+    Applicant, CareerEv, ExitRecSnapGear, FeedMessage, GameState, GameStateEorAcc, Inbound,
+    JobClauses, JobPost, Office, PendingHire, PendingHireA, Person, Team,
 };
 use crate::tables::{Provider, tables};
 use crate::visits::{away, key};
@@ -213,12 +216,14 @@ pub fn covers(p: &Provider, cc: &str, y: f64) -> bool {
 }
 pub fn fee(s: &GameState, p: &Provider) -> f64 {
     let ours = |x: &&Person| x.eor.as_ref() == Some(&p.id) && engaged(s, x) == "eor";
-    let heads = s.people.iter().filter(ours).count();
+    fee_for(s, p, s.people.iter().filter(ours).count() as f64)
+}
+pub fn fee_for(s: &GameState, p: &Provider, heads: f64) -> f64 {
     let plan = s.eor_acc.as_ref().and_then(|a| a.get(&p.id));
     let yearly = plan.is_some_and(|a| a.plan == "annual");
     let volume = match heads {
-        50.. => 0.8,
-        10.. => 0.9,
+        50.0.. => 0.8,
+        10.0.. => 0.9,
         _ => 1.0,
     };
     let year = pow(0.98, (s.year() - p.from).max(0.0));
@@ -241,6 +246,175 @@ fn engagement(s: &GameState, cc: &str) -> (&'static str, Option<String>) {
     ("contractor", None)
 }
 
+/// What someone on invoices gets for a salary: they pay their own social security.
+fn invoiced(s: &GameState, eng: &str, cc: &str, pay: f64) -> f64 {
+    if matches!(eng, "contractor" | "freelance") {
+        round(pay * invoice_rate(eng, cc, s.year()))
+    } else {
+        pay
+    }
+}
+/// Hires someone who wrote to you: they want the job.
+pub fn take_in(s: &mut GameState, id: &str, team: String, terms: Terms) -> Option<FeedMessage> {
+    let a = s.inbound.iter().find(|x| x.id == id)?.clone();
+    let mode = terms.mode.as_deref().unwrap_or("onsite");
+    let taken = |s: &GameState| {
+        let post = Post {
+            role: a.role.clone(),
+            ..Post::default()
+        };
+        crate::posting::taken(s, &post)
+    };
+    if let Some(why) = blocked(s, mode).or_else(|| taken(s)) {
+        return Some(why);
+    }
+    let pay = round(terms.salary.unwrap_or(*a.ask));
+    let remote = mode == "remote";
+    let office = usual_office(s, mode);
+    let own = office.map(|o| tables().city_country(&o.city));
+    let here = own.unwrap_or_else(|| s.head_country()).to_owned();
+    let place = if remote {
+        let hq = s.headquarters().map(|o| tables().city_country(&o.city));
+        hq.unwrap_or_else(|| s.head_country()).to_owned()
+    } else {
+        here.clone()
+    };
+    let cc = if remote { a.cc.clone() } else { here };
+    let own = if terms.eng.is_none() && !has_entity(s, &cc) {
+        // a provider first, then on invoices
+        let by = Terms {
+            eng: Some("eor".into()),
+            ..terms.clone()
+        };
+        let by = by.engagement(s, &cc);
+        by.or_else(|_| Ok(("contractor".into(), None)))
+    } else {
+        let first = terms.eng.clone().or(Some("employee".into()));
+        Terms {
+            eng: first,
+            ..terms.clone()
+        }
+        .engagement(s, &cc)
+    };
+    let (eng, provider) = match own {
+        Ok(x) => x,
+        Err(why) => return Some(why),
+    };
+    let paid = invoiced(s, &eng, &cc, pay);
+    let first = || first_word(&a.name).into();
+    let who = as_applicant(&a);
+    if let Some(c) = named(&who).filter(|c| pay < *c) {
+        return Some(msg(
+            "{{v0}} already turned that down: they'd sign for {{v1}}.",
+            &[("v0", first()), ("v1", euros(c).into())],
+        ));
+    }
+    let odds = accepts(s, &who, pay, mode, &place);
+    if odds < 1.0 && !s.rng().chance((odds + 0.15).min(0.99)) {
+        let want = ask_for(s, &who, mode, a.iv || named(&who).is_some(), &place);
+        if named(&who).is_none() && want > pay {
+            for x in s.inbound.iter_mut().filter(|x| x.id == id) {
+                x.counter = Some(Num(want));
+            }
+            return Some(msg(
+                "{{v0}} turned down {{v1}}, but would sign for {{v2}}.",
+                &[
+                    ("v0", first()),
+                    ("v1", euros(pay).into()),
+                    ("v2", euros(want).into()),
+                ],
+            ));
+        }
+        s.inbound.retain(|x| x.id != id);
+        return Some(msg(
+            "{{v0}} declined and took another job.",
+            &[("v0", first())],
+        ));
+    }
+    s.inbound.retain(|x| x.id != id);
+    let asks = Worker {
+        cc: &a.cc,
+        role: &a.role,
+        salary: paid,
+        tenure: 0.0,
+    };
+    let free = remote || a.intern;
+    let permit = (!free).then(|| permits::needed(s, &asks, &place, false));
+    let h = PendingHire {
+        src: "inbound".into(),
+        role: a.role.clone(),
+        sal: Num(paid),
+        eng: Some(eng),
+        provider,
+        mode: mode.into(),
+        team,
+        a: all_of(a),
+        ..PendingHire::default()
+    };
+    if let Some(way) = permit.flatten() {
+        return Some(wait(s, h, &place, &way, 0.0));
+    }
+    admit(s, h, 0.0);
+    None
+}
+/// Where someone new sits when nobody says.
+fn usual_office<'a>(s: &'a GameState, mode: &str) -> Option<&'a Office> {
+    let by = |id: &str| s.offices.iter().find(|o| o.id == id);
+    if let Some(id) = crate::posting::place(s, mode, None).office {
+        return by(&id);
+    }
+    let prefs = desks::Preferences::new(s);
+    let allowed = |o: &&Office| {
+        let whole = o.sublet.as_ref().is_some_and(|x| x.whole == Some(true));
+        !whole && prefs.allows(tables().city_country(&o.city))
+    };
+    let mut all = s.offices.iter().filter(allowed);
+    let first = all.clone().next();
+    let room = |o: &&Office| crate::posting::room(s, o) >= desks::need(Some(mode)) - desks::NEARLY;
+    all.find(room).or(first).or_else(|| by(&s.hq))
+}
+fn as_applicant(a: &Inbound) -> Applicant {
+    Applicant {
+        cc: a.cc.clone(),
+        ask: a.ask,
+        iv: a.iv,
+        cmp: a.cmp,
+        counter: a.counter,
+        pref: a.pref.clone(),
+        trait_: a.trait_.clone(),
+        ..Applicant::default()
+    }
+}
+fn all_of(a: Inbound) -> PendingHireA {
+    PendingHireA {
+        role: Some(a.role),
+        intern: Some(a.intern),
+        exp: Some(a.exp),
+        arr: Some(a.arr),
+        note: Some(a.note),
+        back: a.back,
+        lvl: a.lvl,
+        screened: a.screened,
+        sex: a.sex,
+        id: a.id,
+        name: a.name,
+        cc: a.cc,
+        sk: a.sk,
+        techs: a.techs,
+        tp: a.tp,
+        ask: a.ask,
+        trait_: a.trait_,
+        iv: a.iv,
+        potential: a.potential,
+        signal: a.signal,
+        lead: a.lead,
+        cmp: a.cmp,
+        counter: a.counter,
+        flagged: a.flagged,
+        pref: a.pref,
+    }
+}
+
 fn job<'a>(s: &'a mut GameState, id: &str) -> Option<&'a mut JobPost> {
     s.jobs.iter_mut().find(|j| j.id == id)
 }
@@ -252,16 +426,81 @@ pub fn offer(
     pay: f64,
     mode: &str,
 ) -> Result<(), FeedMessage> {
+    let terms = Terms {
+        salary: Some(pay),
+        mode: Some(mode.into()),
+        ..Terms::default()
+    };
+    offer_as(s, id, who, terms)
+}
+/// What you put in an offer; the post says the rest.
+#[derive(Clone, Default, Deserialize)]
+pub struct Terms {
+    salary: Option<f64>,
+    mode: Option<String>,
+    eng: Option<String>,
+    provider: Option<String>,
+}
+impl Terms {
+    /// How they are taken on in a country, or why that can't be.
+    fn engagement(&self, s: &GameState, cc: &str) -> Result<(String, Option<String>), FeedMessage> {
+        let Some(eng) = &self.eng else {
+            let (eng, by) = engagement(s, cc);
+            return Ok((
+                eng.into(),
+                self.provider.clone().filter(|_| by.is_some()).or(by),
+            ));
+        };
+        let place = || ("v0", Value::from(tables().country_name(cc)));
+        let (own, y) = (has_entity(s, cc), s.year());
+        if eng == "employee" && !own {
+            return Err(if has_or_awaits(s, cc) {
+                msg("Your {{v0}} entity isn't ready yet", &[place()])
+            } else {
+                msg(
+                    "No entity in {{v0}}: register one (Company → Employment), or use an EOR",
+                    &[place()],
+                )
+            });
+        }
+        if eng != "eor" {
+            return Ok((eng.clone(), None));
+        }
+        if own {
+            return Err(msg(
+                "You have your own entity there: employ them directly",
+                &[],
+            ));
+        }
+        let all = || tables().providers.iter();
+        let open = all().filter(|p| covers(p, cc, y));
+        match open.min_by(|a, b| fee(s, a).total_cmp(&fee(s, b))) {
+            Some(p) => Ok((eng.clone(), self.provider.clone().or(Some(p.id.clone())))),
+            None if y < 1_998.0 => Err(msg("", &[])),
+            None => {
+                let yet = if all().any(|p| p.from <= y) {
+                    "yet"
+                } else {
+                    ""
+                };
+                let yet = ("v1", yet.into());
+                Err(msg("No provider covers {{v0}} {{v1}}", &[place(), yet]))
+            }
+        }
+    }
+}
+pub fn offer_as(s: &mut GameState, id: &str, who: &str, terms: Terms) -> Result<(), FeedMessage> {
     let Some(j) = s.jobs.iter().find(|j| j.id == id).cloned() else {
         return Ok(());
     };
     let Some(a) = j.apps.iter().find(|a| a.id == who).cloned() else {
         return Ok(());
     };
+    let mode = terms.mode.as_deref().unwrap_or(&j.remote);
     if let Some(why) = blocked(s, mode) {
         return Err(why);
     }
-    let pay = round(pay);
+    let pay = round(terms.salary.unwrap_or(*j.sal));
     let remote = mode == "remote";
     let from = if remote {
         Some(a.cc.as_str())
@@ -276,15 +515,11 @@ pub fn offer(
     let office = city(s, j.office.as_deref()).map(|c| tables().city_country(c));
     let work = office.unwrap_or_else(|| s.head_country()).to_owned();
     let cc = if remote { a.cc.clone() } else { work.clone() };
-    let (eng, provider) = engagement(s, &cc);
+    let (eng, provider) = terms.engagement(s, &cc)?;
     let mut post = j.clone();
     post.remote = mode.into();
     let place = country(s, &post).to_owned();
-    let paid = if eng == "contractor" {
-        round(pay * invoice_rate(eng, &cc, s.year()))
-    } else {
-        pay
-    };
+    let paid = invoiced(s, &eng, &cc, pay);
     if let Some(taken) = seat_taken(s, &j.role) {
         return Err(taken);
     }
@@ -347,7 +582,7 @@ pub fn offer(
         a: a.into(),
         role: j.role,
         sal: Num(paid),
-        eng: Some(eng.into()),
+        eng: Some(eng),
         provider,
         mode: mode.into(),
         mgr: j.mgr,

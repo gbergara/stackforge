@@ -361,7 +361,10 @@ const rows = [];
 const files = process.argv.slice(3).filter((f) => f.endsWith(".json"));
 const games = files.length
   ? files.map((f) => () => deserialize(readFileSync(f, "utf8")))
-  : [12, 100, 300, 1000].map((n) => () => fixture(n, 77 + n));
+  : (process.env.PEOPLE ?? "12,100,300,1000")
+      .split(",")
+      .map(Number)
+      .map((n) => () => fixture(n, 77 + n));
 for (const make of games) {
   const s = make(),
     people = s.people.length;

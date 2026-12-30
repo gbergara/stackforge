@@ -138,7 +138,7 @@ fn move_to(s: &GameState, o: &mut Post) {
 }
 
 /// Why a top seat can't be filled again.
-fn taken(s: &GameState, o: &Post) -> Option<FeedMessage> {
+pub fn taken(s: &GameState, o: &Post) -> Option<FeedMessage> {
     if let Some(why) = seat_taken(s, &o.role) {
         return Some(why);
     }

@@ -1,30 +1,36 @@
 //! What the player and the leaders can do (`act` in `src/engine/actions.ts`). Each answers in a sentence, or not at all.
 use serde::Deserialize;
 
+use crate::careers;
 use crate::clients::{self, city_price, day_rate};
 use crate::crew::is_founder;
 use crate::dayjob::note_private;
 use crate::deals::{COLORS, times_sales, worth};
+use crate::employment;
 use crate::feed::{Value, feed, msg};
-use crate::hiring::{clauses, covers, fee, invoice_rate};
+use crate::hiring::{Terms, clauses, covers, fee, invoice_rate};
 use crate::js::{euros, round};
-use crate::json::Num;
+use crate::json::{Json, Num};
+use crate::leadership;
 use crate::leases;
-use crate::leavers::{Why, expire_decisions, first_word, forget, record};
+use crate::leavers::{self, Why, expire_decisions, first_word, forget, record};
 use crate::market::category;
 use crate::money::{earn, reputation, spend};
 use crate::needs::team_for;
 use crate::orgs;
 use crate::outsourcing::{is_outsourcing, monthly_cost};
-use crate::payreview::raise;
+use crate::payreview::{self, raise};
+use crate::personnel;
 use crate::posting::{Post, post_job, replaced};
 use crate::products::{compliance, press_review, start_feature};
+use crate::research;
+use crate::settings;
 use crate::severance::{engaged, has_entity, office_country};
 use crate::split::{all_products, back_office};
 use crate::state::{
-    ActivityTarget, Feature, FeedMessage, GameState, GameStateAutoClients, GameStateAutoClientsNeg,
-    GameStateEorAcc, JobClauses, MaEvent, Person, Product, ProductPriorities, ProductStack, Sub,
-    Team,
+    ActivityTarget, Allocation, ClientPolicy, Feature, FeedMessage, GameState,
+    GameStateAutoClients, GameStateAutoClientsNeg, GameStateEorAcc, JobClauses, MaEvent, Person,
+    Product, ProductPriorities, ProductStack, Sub, Team,
 };
 use crate::tables::tables;
 use crate::teams;
@@ -138,8 +144,332 @@ pub enum Action {
     SellSub {
         id: String,
     },
+    Guide {
+        op: String,
+        goal: Option<String>,
+    },
+    MySeat {
+        d: Option<String>,
+    },
+    Delegate {
+        key: String,
+        v: bool,
+    },
+    BriefJob(settings::Handover),
+    PromoRounds {
+        months: Vec<f64>,
+    },
+    FounderLead {
+        v: bool,
+    },
+    ReadMail {
+        id: String,
+        #[serde(default)]
+        all: bool,
+    },
+    PostAsks {
+        team: Option<String>,
+        role: Option<String>,
+    },
+    Interview {
+        job: String,
+        app: String,
+    },
+    HiringPref {
+        cc: String,
+        pref: String,
+    },
+    SetKit {
+        cat: String,
+        id: String,
+        n: Option<f64>,
+    },
+    Ack {
+        key: String,
+        level: String,
+    },
+    MyName {
+        v: String,
+    },
+    MySalary {
+        v: f64,
+    },
+    Invest {
+        amt: f64,
+    },
+    Withdraw,
+    IpoEx {
+        ex: String,
+    },
+    SetClauses {
+        nc: f64,
+        ip: bool,
+        conf: bool,
+    },
+    PickFeature {
+        id: String,
+        feature: String,
+    },
+    EbPolicy {
+        id: String,
+        on: bool,
+    },
+    Slo {
+        id: String,
+        v: f64,
+    },
+    OkrMark {
+        okr: String,
+        step: String,
+        v: bool,
+    },
+    ExecPick {
+        ids: Vec<String>,
+    },
+    DeclineJob,
+    NameOffice {
+        id: String,
+        name: String,
+    },
+    #[serde(rename = "makeHQ")]
+    MakeHq {
+        id: String,
+    },
+    AssignOffice {
+        person: String,
+        office: String,
+    },
+    WorkMode {
+        id: String,
+        mode: String,
+    },
+    LetGo {
+        id: String,
+    },
+    AcceptResignation {
+        id: String,
+    },
+    NewOrg {
+        duty: String,
+    },
+    OrgTeam {
+        org: String,
+        team: String,
+        on: bool,
+    },
+    OrgScope {
+        org: String,
+        scope: Json,
+    },
+    OrgDirector {
+        org: String,
+        who: Option<String>,
+    },
+    OrgBalance {
+        org: String,
+    },
+    AutoOrgs,
+    DeleteOrg {
+        org: String,
+    },
+    SplitTeam {
+        id: String,
+    },
+    NewTeam {
+        name: String,
+    },
+    RenameTeam {
+        id: String,
+        name: String,
+    },
+    DeleteTeam {
+        id: String,
+    },
+    MoveMember {
+        person: String,
+        team: String,
+    },
+    TeamJobShare {
+        team: String,
+        v: f64,
+    },
+    SetAlloc {
+        team: String,
+        alloc: Vec<Allocation>,
+    },
+    TeamKeep {
+        team: String,
+        keep: f64,
+    },
+    TeamMobileOnly {
+        team: String,
+        on: bool,
+    },
+    TeamMode {
+        team: String,
+        manual: bool,
+    },
+    TeamFocus {
+        team: String,
+        clients: bool,
+    },
+    AssignContract {
+        id: String,
+        team: String,
+        share: f64,
+    },
+    ClientPolicy {
+        v: ClientPolicy,
+    },
+    PayReview {
+        budget: f64,
+    },
+    ApproveHeadcount {
+        role: String,
+        team: String,
+        lvl: f64,
+    },
+    KeepAcquired {
+        id: String,
+    },
+    Speed {
+        v: f64,
+    },
+    Sched {
+        days: Option<String>,
+        hours: Option<f64>,
+        ffw: Option<bool>,
+    },
+    BankAuto,
+    Bank,
+    DismissExit {
+        id: String,
+    },
+    SideShare {
+        v: f64,
+    },
+    Pass {
+        job: String,
+        app: String,
+    },
+    CloseJob {
+        id: String,
+    },
+    DismissInbound {
+        id: String,
+    },
+    Train {
+        id: String,
+        kind: String,
+        sk: f64,
+        tech: Option<String>,
+    },
+    Mentor {
+        id: String,
+        mentor: String,
+    },
+    KeepIntern {
+        id: String,
+        salary: f64,
+    },
+    InterviewInbound {
+        id: String,
+    },
+    ApplyRaises {
+        rows: Vec<personnel::Raise>,
+        budget: f64,
+    },
+    MyVacation {
+        days: f64,
+    },
+    Closure {
+        from: f64,
+        days: f64,
+    },
+    CloseDupJobs,
+    CreateTeamFor {
+        name: String,
+        #[serde(default)]
+        people: Vec<String>,
+        from: String,
+        duty: Option<String>,
+    },
+    ReplaceNotice {
+        id: String,
+        team: Option<String>,
+    },
+    Vacation {
+        id: String,
+        choice: String,
+    },
+    Poach {
+        id: String,
+        sal: f64,
+    },
+    Promote {
+        id: String,
+        track: Option<String>,
+        salary: Option<f64>,
+    },
+    ToManagement {
+        id: String,
+    },
+    RefusePromo {
+        id: String,
+    },
+    Retain {
+        id: String,
+        pct: f64,
+    },
+    AskBack {
+        id: String,
+    },
+    Research {
+        id: Option<String>,
+    },
+    RdQueue {
+        id: String,
+        op: String,
+    },
+    RdSettings {
+        auto: Option<bool>,
+        time: Option<f64>,
+    },
+    SetRd {
+        id: String,
+        on: bool,
+    },
+    OpenEntity {
+        cc: String,
+    },
+    CloseEntity {
+        cc: String,
+    },
+    EorPlan {
+        id: String,
+        plan: String,
+    },
+    SetCman {
+        id: String,
+        provider: Option<String>,
+    },
+    RenewFreelance {
+        id: String,
+    },
+    Hire {
+        job: String,
+        app: String,
+        #[serde(flatten)]
+        terms: Terms,
+    },
+    HireInbound {
+        id: String,
+        team: String,
+        #[serde(flatten)]
+        terms: Terms,
+    },
 }
-type Reply = Option<FeedMessage>;
+pub type Reply = Option<FeedMessage>;
 
 fn say(key: &str) -> Reply {
     Some(msg(key, &[]))
@@ -151,7 +481,47 @@ fn product(s: &GameState, id: &str) -> Option<usize> {
 /// Does something. Before you register a company, work costs come out of your own account.
 pub fn act(s: &mut GameState, a: Action) -> Reply {
     s.stmt_from.get_or_insert(s.day);
-    if s.company.is_some() {
+    let label = label(&a);
+    let (before, known) = (*s.savings, kept_apart(s));
+    let old = std::mem::take(&mut s.ptx);
+    let last = old.last().map(|x| (x.day, x.amt));
+    let reply = lend(s, a, last);
+    let lines = s.ptx.iter().filter(|x| x.dd.is_none_or(|d| *d == 0.0));
+    let lines = lines.fold(0.0, |a, x| a + *x.amt);
+    let new = std::mem::replace(&mut s.ptx, old);
+    s.ptx.extend(new);
+    crate::dayjob::trim(&mut s.ptx);
+    let gap = *s.savings - before - lines - (kept_apart(s) - known);
+    settle(s, gap, label);
+    reply
+}
+fn kept_apart(s: &GameState) -> f64 {
+    s.stmt_acc
+        .iter()
+        .flat_map(|a| a.values())
+        .fold(0.0, |a, v| a + **v)
+}
+/// What an action's movement is called on your statement, when it writes no line of its own.
+fn label(a: &Action) -> &'static str {
+    match a {
+        Action::Invest { .. } => "Transfer to your company",
+        Action::Train { .. } => "Training",
+        Action::Withdraw => "Transfer from your company",
+        _ => "Other movements",
+    }
+}
+/// Actions that already work on your personal account.
+fn is_personal(a: &Action) -> bool {
+    matches!(
+        a,
+        Action::Guide { .. } | Action::Invest { .. } | Action::Withdraw | Action::MySalary { .. }
+    )
+}
+fn lend(s: &mut GameState, a: Action, last: Option<(Num, Num)>) -> Reply {
+    // a founder's own training charges savings; the staff's goes through the work account
+    let mine = |id: &String| s.founder().is_some_and(|i| s.people[i].id == *id);
+    let own = is_personal(&a) || matches!(&a, Action::Train { id, .. } if mine(id));
+    if s.company.is_some() || own {
         return run(s, a);
     }
     let (before, lines) = (*s.savings, s.ledger.len());
@@ -161,7 +531,8 @@ pub fn act(s: &mut GameState, a: Action) -> Reply {
     *s.savings += *s.cash;
     s.cash = Num(0.0);
     let d = round(*s.savings - before);
-    let shown = s.ptx.last().is_some_and(|x| x.day == s.day && *x.amt == d);
+    let last = s.ptx.last().map(|x| (x.day, x.amt)).or(last);
+    let shown = last.is_some_and(|x| x.0 == s.day && *x.1 == d);
     let last = s.ledger.last().filter(|_| s.ledger.len() > lines && !shown);
     if let Some(x) = last.filter(|_| d != 0.0) {
         let note = if x.note.is_empty() {
@@ -170,20 +541,16 @@ pub fn act(s: &mut GameState, a: Action) -> Reply {
             x.note.clone()
         };
         note_private(s, d, note);
-        settle(s, before + d);
-    } else {
-        settle(s, before);
     }
     reply
 }
 /// What changed your account and has no line of its own.
-fn settle(s: &mut GameState, known: f64) {
-    let gap = *s.savings - known;
+fn settle(s: &mut GameState, gap: f64, label: &str) {
     if gap.abs() < 0.005 {
         return;
     }
     if gap.abs() >= 0.5 {
-        note_private(s, round(gap * 100.0) / 100.0, "Other movements".into());
+        note_private(s, round(gap * 100.0) / 100.0, label.into());
         return;
     }
     let all = s.stmt_acc.get_or_insert_default();
@@ -279,6 +646,174 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::ListForRent { id, ask, .. } => leases::list(s, &id, ask),
         Action::DueDiligence { id } => due_diligence(s, &id),
         Action::SellSub { id } => sell_sub(s, &id),
+        Action::Train { id, kind, sk, tech } => personnel::train(s, &id, &kind, sk, tech),
+        Action::Mentor { id, mentor } => personnel::mentor(s, &id, &mentor),
+        Action::KeepIntern { id, salary } => personnel::keep_intern(s, &id, salary),
+        Action::InterviewInbound { id } => personnel::interview_visitor(s, &id),
+        Action::ApplyRaises { rows, budget } => personnel::raises(s, &rows, budget),
+        Action::MyVacation { days } => personnel::my_holiday(s, days),
+        Action::Closure { from, days } => personnel::closure(s, from, days),
+        Action::CloseDupJobs => personnel::close_duplicates(s),
+        Action::CreateTeamFor {
+            name,
+            people,
+            from,
+            duty,
+        } => personnel::team_for(s, name, people, &from, duty),
+        Action::ReplaceNotice { id, team } => personnel::replace(s, &id, team.as_deref()),
+        Action::Vacation { id, choice } => {
+            let i = s.people.iter().position(|p| p.id == id)?;
+            crate::vacations::answer(s, i, &choice)
+        }
+        Action::Poach { id, sal } => {
+            let i = s.people.iter().position(|p| p.id == id)?;
+            crate::poach::answer(s, i, sal)
+        }
+        Action::Promote { id, track, salary } => {
+            let i = s.people.iter().position(|p| p.id == id)?;
+            careers::promote_as(s, i, track, salary)
+        }
+        Action::ToManagement { id } => {
+            let Some(i) = s.people.iter().position(|p| p.id == id) else {
+                return careers::cant_lead();
+            };
+            careers::to_management(s, i)
+        }
+        Action::RefusePromo { id } => {
+            let i = s.people.iter().position(|p| p.id == id)?;
+            if !careers::eligible(&s.people[i]) {
+                return None;
+            }
+            careers::refuse_promotion(s, i);
+            Some(msg(
+                "{{v0}} is disappointed.",
+                &[("v0", first_word(&s.people[i].name).into())],
+            ))
+        }
+        Action::Retain { id, pct } => {
+            let i = s.people.iter().position(|p| p.id == id)?;
+            s.people[i].notice.filter(|d| **d != 0.0)?;
+            settings::told(careers::retain(s, i, pct))
+        }
+        Action::AskBack { id } => crate::visits::ask_back(s, &id),
+        Action::Research { id } => research::study_now(s, id.as_deref()),
+        Action::RdQueue { id, op } => research::queue(s, &id, &op),
+        Action::RdSettings { auto, time } => research::settings(s, auto, time),
+        Action::SetRd { id, on } => research::full_time(s, &id, on),
+        Action::OpenEntity { cc } => employment::start_entity(s, &cc),
+        Action::CloseEntity { cc } => employment::close_entity(s, &cc),
+        Action::EorPlan { id, plan } => employment::provider_plan(s, &id, &plan),
+        Action::SetCman { id, provider } => employment::contract_through(s, &id, provider),
+        Action::RenewFreelance { id } => employment::renew(s, &id),
+        Action::Hire { job, app, terms } => crate::hiring::offer_as(s, &job, &app, terms).err(),
+        Action::HireInbound { id, team, terms } => crate::hiring::take_in(s, &id, team, terms),
+        Action::Guide { op, goal } => settings::guide(s, &op, goal),
+        Action::MySeat { d } => settings::my_seat(s, d),
+        Action::Delegate { key, v } => settings::delegate(s, &key, v),
+        Action::BriefJob(o) => settings::hand_over(s, o),
+        Action::PromoRounds { months } => settings::promotion_rounds(s, months),
+        Action::FounderLead { v } => settings::lead_yourself(s, v),
+        Action::ReadMail { id, all } => settings::read_mail(s, &id, all),
+        Action::PostAsks { team, role } => settings::post_asks(s, team.as_deref(), role.as_deref()),
+        Action::Interview { job, app } => settings::interview(s, &job, &app),
+        Action::HiringPref { cc, pref } => settings::hiring_country(s, cc, &pref),
+        Action::SetKit { cat, id, n } => settings::kit(s, &cat, id, n),
+        Action::Ack { key, level } => settings::acknowledge(s, key, level),
+        Action::MyName { v } => settings::my_name(s, &v),
+        Action::MySalary { v } => settings::my_salary(s, v),
+        Action::Invest { amt } => settings::invest(s, amt),
+        Action::Withdraw => settings::withdraw(s),
+        Action::IpoEx { ex } => settings::listing_exchange(s, &ex),
+        Action::SetClauses { nc, ip, conf } => settings::set_clauses(s, nc, ip, conf),
+        Action::PickFeature { id, feature } => settings::next_feature(s, &id, &feature),
+        Action::EbPolicy { id, on } => settings::error_budget(s, &id, on),
+        Action::Slo { id, v } => settings::promise_uptime(s, &id, v),
+        Action::OkrMark { okr, step, v } => settings::mark_step(s, &okr, &step, v),
+        Action::ExecPick { ids } => crate::exec::pick(s, &ids),
+        Action::DeclineJob => settings::decline_job(s),
+        Action::NameOffice { id, name } => settings::name_office(s, &id, &name),
+        Action::MakeHq { id } => settings::headquarters(s, &id),
+        Action::AssignOffice { person, office } => settings::assign_office(s, &person, &office),
+        Action::WorkMode { id, mode } => settings::work_mode(s, &id, &mode),
+        Action::LetGo { id } => settings::told(leavers::let_go(s, &id)),
+        Action::AcceptResignation { id } => settings::told(leavers::depart(s, &id, "resigned")),
+        Action::NewOrg { duty } => orgs::create(s, &duty),
+        Action::OrgTeam { org, team, on } => orgs::put(s, &org, &team, on),
+        Action::OrgScope { org, scope } => orgs::set_scope(s, &org, scope),
+        Action::OrgDirector { org, who } => orgs::set_director(s, &org, who),
+        Action::OrgBalance { org } => orgs::balance(s, &org),
+        Action::AutoOrgs => orgs::set_up(s),
+        Action::DeleteOrg { org } => orgs::delete(s, &org),
+        Action::SplitTeam { id } => teams::split(s, &id),
+        Action::NewTeam { name } => teams::create(s, &name),
+        Action::RenameTeam { id, name } => teams::rename(s, &id, &name),
+        Action::DeleteTeam { id } => teams::delete(s, &id),
+        Action::MoveMember { person, team } => teams::move_member(s, &person, &team),
+        Action::TeamJobShare { team, v } => teams::job_share(s, &team, v),
+        Action::SetAlloc { team, alloc } => teams::set_work(s, &team, alloc),
+        Action::TeamKeep { team, keep } => teams::keep(s, &team, keep),
+        Action::TeamMobileOnly { team, on } => teams::mobile_only(s, &team, on),
+        Action::TeamMode { team, manual } => teams::by_hand(s, &team, manual),
+        Action::TeamFocus { team, clients } => teams::set_focus(s, &team, clients),
+        Action::AssignContract { id, team, share } => teams::assign_job(s, &id, &team, share),
+        Action::ClientPolicy { v } => clients::set_policy(s, v),
+        Action::PayReview { budget } => Some(payreview::apply(s, budget)),
+        Action::ApproveHeadcount { role, team, lvl } => {
+            Some(leadership::approve(s, &role, &team, lvl))
+        }
+        Action::KeepAcquired { id } => {
+            let p = s.people.iter_mut().find(|p| p.id == id)?;
+            p.acq_kept = Some(true);
+            None
+        }
+        Action::Speed { v } => {
+            s.speed = Num(v);
+            None
+        }
+        Action::Sched { days, hours, ffw } => {
+            let to = &mut s.sched;
+            if let Some(v) = days {
+                to.days = v;
+            }
+            to.hours = hours.map_or(to.hours, Num);
+            to.ffw = ffw.unwrap_or(to.ffw);
+            None
+        }
+        Action::BankAuto => {
+            s.bfin = Some(true);
+            say("Finance runs the business banking again.")
+        }
+        Action::Bank => {
+            if s.company.is_none() {
+                return say("Register a business first.");
+            }
+            if s.bank {
+                return say("The business already has a bank account.");
+            }
+            s.bank = true;
+            say("Business bank account opened. Gigs pay 10% more: clients trust company invoices.")
+        }
+        Action::DismissExit { id } => {
+            replaced(s, &id);
+            None
+        }
+        Action::SideShare { v } => {
+            s.employment.as_mut()?.side_share = Num(v.clamp(0.0, 0.5));
+            None
+        }
+        Action::Pass { job, app } => {
+            let j = s.jobs.iter_mut().find(|j| j.id == job)?;
+            j.apps.retain(|a| a.id != app);
+            None
+        }
+        Action::CloseJob { id } => {
+            s.jobs.retain(|j| j.id != id);
+            say("Position closed.")
+        }
+        Action::DismissInbound { id } => {
+            s.inbound.retain(|x| x.id != id);
+            None
+        }
     }
 }
 fn closed(key: &str, name: &str, n: f64) -> FeedMessage {
@@ -753,7 +1288,6 @@ pub struct Services {
     pub revenue: f64,
     pub growth: f64,
     pub margin: f64,
-    pub monthly_cost: f64,
     /// a month, over the year
     pub usual_cost: f64,
     /// months the figures cover: fewer than 12 for a young company
@@ -794,7 +1328,6 @@ pub fn services(s: &GameState, x: &Sub) -> Services {
         } else {
             0.0
         },
-        monthly_cost,
         usual_cost,
         months,
     }

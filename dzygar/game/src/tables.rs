@@ -125,6 +125,7 @@ pub struct Filing {
 #[derive(Deserialize)]
 pub struct Exchange {
     pub id: String,
+    pub name: String,
     pub index: String,
     pub from: f64,
     pub close: Path,
@@ -580,6 +581,8 @@ struct Lists {
     big_types: Vec<String>,
     gigs: Gigs,
     languages: Vec<(String, f64)>,
+    #[serde(rename = "toolYears")]
+    tool_years: HashMap<String, f64>,
     firms: Firms,
     jobs: Vec<JobTitles>,
     base: Path,
@@ -690,6 +693,8 @@ pub struct Tables {
     pub gigs: Gigs,
     /// languages clients ask for, with the year each appeared
     pub languages: Vec<(String, f64)>,
+    /// the year each tool appeared
+    pub tool_years: HashMap<String, f64>,
     pub firms: Firms,
     pub jobs: Vec<JobTitles>,
     /// the central bank's rate by year (%)
@@ -826,6 +831,7 @@ pub fn tables() -> &'static Tables {
             big_types: l.big_types.into_iter().collect(),
             gigs: l.gigs,
             languages: l.languages,
+            tool_years: l.tool_years,
             firms: l.firms,
             jobs: l.jobs,
             base: l.base,

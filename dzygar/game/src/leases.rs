@@ -120,7 +120,7 @@ fn rehouse(s: &mut GameState, i: usize, left: &str) {
         was: None,
     });
 }
-fn layout(s: &mut GameState) {
+pub fn layout(s: &mut GameState) {
     let h = s.headquarters().or(s.offices.first());
     let kind = h.map(|h| (h.id.clone(), h.kind == "cowork"));
     s.layout = match &kind {

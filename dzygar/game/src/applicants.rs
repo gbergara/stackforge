@@ -434,7 +434,7 @@ fn skill_bar(j: &JobPost) -> f64 {
     round(need - 3.0).max(1.0)
 }
 /// Managers take over their teams' posts, on the terms of the day.
-fn delegate(s: &mut GameState) {
+pub fn delegate(s: &mut GameState) {
     if s.delegate.hiring != Some(true) {
         return;
     }

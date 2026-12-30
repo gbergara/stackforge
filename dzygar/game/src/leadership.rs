@@ -28,7 +28,7 @@ fn is(key: &str) -> FeedMessage {
 fn affords(s: &GameState, extra: f64) -> bool {
     pace(s, extra).months >= SAFE_MONTHS
 }
-fn asked_for(s: &mut GameState) -> Vec<Ask> {
+pub fn asked_for(s: &mut GameState) -> Vec<Ask> {
     let all = pooled(s);
     asks(s, &all)
 }
@@ -110,9 +110,9 @@ fn close_covered(s: &mut GameState) {
 }
 /// [M120] Delegated headcount, weekly: each lead posts what their team still asks for, while six months of money
 /// survive the cost and the team's salary budget has room.
-fn delegated(s: &mut GameState) {
+pub fn delegated(s: &mut GameState) -> usize {
     if !s.delegate.headcount || blocked(s, "onsite").is_some() || hiring_freeze(s) {
-        return;
+        return 0;
     }
     let mut out = Vec::new();
     for x in asked_for(s) {
@@ -160,7 +160,7 @@ fn delegated(s: &mut GameState) {
         out.push(line);
     }
     if out.is_empty() {
-        return;
+        return 0;
     }
     let n = out.len() as f64;
     let head = msg(
@@ -175,6 +175,7 @@ fn delegated(s: &mut GameState) {
         &[("v0", out.join(" · ").into())],
     );
     feed(s, "", head, body, None, None);
+    out.len()
 }
 /// [M96] Once a month the most senior manager moves one person from a team with slack to one short of that role. Their
 /// read is right with probability 0.5 + leadership/200.

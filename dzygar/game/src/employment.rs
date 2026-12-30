@@ -1,8 +1,9 @@
 //! How people are employed in each country, month by month (`employmentMonth` in `src/engine/employment.ts`).
+use crate::actions::Reply;
 use crate::careers::is_lead;
 use crate::crew::is_founder;
 use crate::feed::{Value, feed, join, msg};
-use crate::hiring::{covers, fee, invoice_rate};
+use crate::hiring::{covers, fee, fee_for, invoice_rate};
 use crate::hr::legal;
 use crate::js::{euros, pow, round};
 use crate::json::Num;
@@ -472,4 +473,160 @@ fn subsidiaries(s: &mut GameState, done: &mut Vec<FeedMessage>) {
             ));
         }
     }
+}
+
+/// Registers a company in a country.
+pub fn start_entity(s: &mut GameState, cc: &str) -> Reply {
+    if s.company.is_none() {
+        return Some(msg("Register your company first.", &[]));
+    }
+    if !tables().cities.rows.iter().any(|c| c.cc == cc) {
+        return None;
+    }
+    if s.entities.is_none() {
+        s.entities = Some(known_entities(s));
+    }
+    let place = ("v0", Value::from(tables().country_name(cc)));
+    if s.entities.iter().flatten().any(|e| e.cc == cc) {
+        return Some(msg("You already have an entity in {{v0}}.", &[place]));
+    }
+    let cost = setup_cost(s, cc);
+    if *s.cash < cost {
+        return Some(msg(
+            "Setting up in {{v0}} costs {{v1}}.",
+            &[place, ("v1", euros(cost).into())],
+        ));
+    }
+    if !can_open(s, cc) {
+        return Some(msg(
+            "Sanctions: you can't set up a company in {{v0}}.",
+            &[place],
+        ));
+    }
+    Some(open_entity(s, cc, cost))
+}
+pub fn close_entity(s: &mut GameState, cc: &str) -> Reply {
+    if s.entities.is_none() {
+        s.entities = Some(known_entities(s));
+    }
+    let e = s.entities.iter().flatten().find(|e| e.cc == cc)?;
+    if e.kind == "hq" {
+        return None;
+    }
+    let here = |p: &&Person| {
+        !is_founder(p) && engaged(s, p) == "employee" && employment_country(s, p) == cc
+    };
+    let staff = s.people.iter().filter(here).count() as f64;
+    if staff > 0.0 {
+        let are = msg(
+            if staff == 1.0 {
+                "person is"
+            } else {
+                "people are"
+            },
+            &[],
+        );
+        return Some(msg(
+            "{{staff}} {{v1}} employed there: move them first.",
+            &[("staff", staff.into()), ("v1", are.into())],
+        ));
+    }
+    let there = |o: &crate::state::Office| tables().city_country(&o.city) == cc;
+    if s.offices.iter().any(there) {
+        return Some(msg("You still have an office there.", &[]));
+    }
+    let cost = round(setup_cost(s, cc) * 0.6);
+    let name = tables().country_name(cc);
+    let note = format!("Winding up the {name} subsidiary");
+    spend(s, "Admin|Entity set-up", cost, note, false);
+    let mut first = true;
+    s.entities.get_or_insert_default().retain(|e| {
+        let gone = first && e.cc == cc;
+        first &= !gone;
+        !gone
+    });
+    Some(msg(
+        "{{v0}} subsidiary wound up ({{v1}}).",
+        &[("v0", name.into()), ("v1", euros(cost).into())],
+    ))
+}
+/// How you pay a provider that employs people for you.
+pub fn provider_plan(s: &mut GameState, id: &str, plan: &str) -> Reply {
+    let id = id.to_owned();
+    let pv = provider(Some(&id)).filter(|p| p.from <= s.year())?;
+    let name = ("name", Value::from(pv.name.as_str()));
+    let heads = through(s, &id);
+    if plan == "close" {
+        if heads == 1.0 {
+            return Some(msg("One person is employed through {{name}}.", &[name]));
+        }
+        if heads > 0.0 {
+            return Some(msg(
+                "{{v0}} people are employed through {{name}}.",
+                &[("v0", heads.into()), name],
+            ));
+        }
+        s.eor_acc.get_or_insert_default().shift_remove(&id);
+        return Some(msg("{{name}} account closed.", &[name]));
+    }
+    let (day, yearly, seats) = (s.day, plan == "annual", heads.max(3.0));
+    let all = s.eor_acc.get_or_insert_default();
+    let since = all.get(&id).map_or(day, |a| a.since);
+    let new = GameStateEorAcc {
+        since,
+        plan: plan.into(),
+        seats: yearly.then_some(Num(seats)),
+        until: yearly.then(|| Num(*day + 365.0)),
+    };
+    all.insert(id, new);
+    if !yearly {
+        return Some(msg(
+            "{{name}}: pay as you go, {{v1}} a person a month.",
+            &[name, ("v1", euros(fee(s, pv)).into())],
+        ));
+    }
+    Some(msg(
+        "{{name}}: annual plan for {{seats}} seats at {{v2}} each a month (−15%), for a year.",
+        &[
+            name,
+            ("seats", seats.into()),
+            ("v2", euros(fee_for(s, pv, seats)).into()),
+        ],
+    ))
+}
+/// Runs a contractor's paperwork through a provider, or with your own contract.
+pub fn contract_through(s: &mut GameState, id: &str, by: Option<String>) -> Reply {
+    let y = s.year();
+    let by = by.filter(|b| !b.is_empty());
+    let pv = provider(by.as_ref());
+    let p = s.people.iter_mut().find(|p| p.id == id)?;
+    if by.is_some() && pv.is_none_or(|p| p.cm == 0.0 || p.from > y) {
+        return None;
+    }
+    p.cman = pv.map(|p| p.id.clone());
+    let who = ("v0", crate::vacations::first_name(p).into());
+    Some(match pv {
+        Some(pv) => msg(
+            "{{v0}}'s contract now runs through {{name}} ({{v2}}/month): compliant paperwork, lower risk.",
+            &[
+                who,
+                ("name", pv.name.as_str().into()),
+                ("v2", euros(pv.cm).into()),
+            ],
+        ),
+        None => msg("{{v0}}: back to your own contract.", &[who]),
+    })
+}
+pub fn renew(s: &mut GameState, id: &str) -> Reply {
+    let i = s.people.iter().position(|p| p.id == id)?;
+    if engaged(s, &s.people[i]) != "freelance" {
+        return None;
+    }
+    let day = *s.day;
+    let p = &mut s.people[i];
+    p.until = Some(Num(p.until.map_or(day, |u| u.max(day)) + HALF_YEAR));
+    Some(msg(
+        "{{v0}}'s contract renewed for six months.",
+        &[("v0", crate::vacations::first_name(p).into())],
+    ))
 }

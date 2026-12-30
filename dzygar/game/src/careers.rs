@@ -4,9 +4,10 @@ use serde_json::json;
 use crate::crew::{Roster, TOP_MANAGER, department, is_founder, lead_share, role_of};
 use crate::feed::{feed, join, msg};
 use crate::hr;
-use crate::js::{euros, exp, round};
+use crate::js::{euros, exp, ln, round};
 use crate::json::{Json, Map, Num};
 use crate::leavers::{depart, first_word, let_go};
+use crate::living::band;
 use crate::managers;
 use crate::morale;
 use crate::notice;
@@ -469,14 +470,41 @@ fn wanted_pay(s: &GameState, p: &Person) -> f64 {
 }
 /// Promotes someone one level at the pay they ask for, if they are ready and the job is free.
 pub fn promote(s: &mut GameState, i: usize) {
+    promote_as(s, i, None, None);
+}
+/// The same on a ladder and at a pay you choose: below what they ask, they may say no.
+pub fn promote_as(
+    s: &mut GameState,
+    i: usize,
+    track: Option<String>,
+    salary: Option<f64>,
+) -> Option<FeedMessage> {
     let p = &s.people[i];
-    if !eligible(p) || seat_taken(s, p).is_some() {
-        return;
+    if !eligible(p) {
+        return None;
+    }
+    if track.as_deref() == Some("mgr") && p.track == "ic" {
+        to_management(s, i);
+        return None;
+    }
+    if let Some((who, t)) = seat_taken(s, p) {
+        return Some(msg(
+            "{{name}} is already {{t}}.",
+            &[("name", who.name.as_str().into()), ("t", t.into())],
+        ));
     }
     let want = wanted_pay(s, p);
+    let pay = salary.map_or(want, |v| round(v / 50.0) * 50.0);
     let (id, before) = (p.id.clone(), *p.salary);
-    if want < before {
-        return;
+    if pay < before {
+        return Some(msg("A promotion can't come with a pay cut.", &[]));
+    }
+    let named = p.counter.is_some_and(|c| pay >= *c);
+    if salary.is_some() && pay < want && !named {
+        let odds = 1.0 / (1.0 + exp(-(14.0 * ln(pay / want.max(1.0)) + 2.0)));
+        if !s.rng().chance(odds) {
+            return Some(wants_more(s, i, track, pay, want));
+        }
     }
     close_promotion_questions(s, &id);
     let day = s.day;
@@ -484,7 +512,10 @@ pub fn promote(s: &mut GameState, i: usize) {
     p.counter = None;
     *p.level += 1.0;
     p.level_since = day;
-    p.salary = Num(want);
+    if let Some(t) = track {
+        p.track = t;
+    }
+    p.salary = Num(pay);
     let new_title = title(p);
     let heads = manages(p) && *p.level >= TOP_MANAGER;
     log_career(
@@ -501,7 +532,8 @@ pub fn promote(s: &mut GameState, i: usize) {
             .for_each(|t| t.members.retain(|m| *m != id));
     }
     let p = &mut s.people[i];
-    *p.morale = (*p.morale + 12.0).clamp(0.0, 100.0);
+    let glad = (12.0 + 60.0 * ln(pay / want)).clamp(2.0, 22.0);
+    *p.morale = (*p.morale + glad).clamp(0.0, 100.0);
     p.ready_since = None;
     p.refused = None;
     p.notice = None;
@@ -509,8 +541,13 @@ pub fn promote(s: &mut GameState, i: usize) {
     p.rec_since = day;
     p.work_days = Num(0.0);
     let name = p.name.clone();
-    let pct = round((want / before - 1.0) * 100.0);
-    let pay = if pct == 0.0 {
+    let pct = round((pay / before - 1.0) * 100.0);
+    let mood = if pay >= want {
+        "Morale is up."
+    } else {
+        "Glad of the title, less of the pay."
+    };
+    let change = if pct == 0.0 {
         msg("Same salary", &[])
     } else {
         msg(
@@ -518,7 +555,7 @@ pub fn promote(s: &mut GameState, i: usize) {
             &[
                 ("pct", pct.into()),
                 ("before", euros(before).into()),
-                ("now", euros(want).into()),
+                ("now", euros(pay).into()),
             ],
         )
     };
@@ -528,12 +565,94 @@ pub fn promote(s: &mut GameState, i: usize) {
     );
     let body = msg(
         "{{pay}}. {{mood}}",
-        &[
-            ("pay", pay.into()),
-            ("mood", msg("Morale is up.", &[]).into()),
-        ],
+        &[("pay", change.into()), ("mood", msg(mood, &[]).into())],
     );
     feed(s, "good", title, body, None, None);
+    None
+}
+fn wants_more(
+    s: &mut GameState,
+    i: usize,
+    track: Option<String>,
+    pay: f64,
+    want: f64,
+) -> FeedMessage {
+    let p = &s.people[i];
+    let (id, name, next) = (p.id.clone(), p.name.clone(), next_title(p));
+    let now = *p.salary;
+    let first = p.counter.is_none();
+    close_promotion_questions(s, &id);
+    if first {
+        let (a, b) = (euros(pay), euros(want));
+        let note = format!("Turned down {a} for {next}: wanted {b}");
+        log_career(s, i, "no", note, None);
+    }
+    s.people[i].counter = Some(Num(want));
+    let head = msg(
+        "{{name}} wants more for the new role",
+        &[("name", name.as_str().into())],
+    );
+    let body = msg(
+        "{{v0}} for {{v1}} isn't enough: they'd take it for {{v2}} (now {{v3}}).",
+        &[
+            ("v0", euros(pay).into()),
+            ("v1", next.into()),
+            ("v2", euros(want).into()),
+            ("v3", euros(now).into()),
+        ],
+    );
+    let mut yes = json!({ "t": "promote", "id": id, "salary": Num(want) });
+    if let Some(t) = track {
+        yes["track"] = json!(t);
+    }
+    let choices = vec![
+        (msg("Promote at {{v0}}", &[("v0", euros(want).into())]), yes),
+        (msg("Not now", &[]), json!({ "t": "refusePromo", "id": id })),
+    ];
+    feed(s, "decision", head, body, Some(choices), None);
+    msg(
+        "{{v0}} turned it down: they want {{v1}}.",
+        &[("v0", first_word(&name).into()), ("v1", euros(want).into())],
+    )
+}
+/// From expert to manager: a senior with some leadership.
+pub fn to_management(s: &mut GameState, i: usize) -> Option<FeedMessage> {
+    let p = &s.people[i];
+    if is_founder(p) || p.track != "ic" || *p.level < 2.0 || *p.lead < LEAD_BAR[3] {
+        return cant_lead();
+    }
+    let before = *p.salary;
+    let day = s.day;
+    let p = &mut s.people[i];
+    p.track = "mgr".into();
+    if *p.level < 3.0 {
+        p.level = Num(3.0);
+        p.salary = Num(round(before * band(3.0, false) / band(2.0, false) / 100.0) * 100.0);
+    } else if *p.level > 4.0 {
+        p.level = Num(4.0);
+    }
+    p.level_since = day;
+    p.ready_since = None;
+    *p.morale = (*p.morale + 10.0).clamp(0.0, 100.0);
+    let (name, new) = (p.name.clone(), title(p));
+    let note = format!("Moved to management as {new}");
+    log_career(s, i, "mgr", note, Some(before));
+    let head = msg(
+        "{{name}} is now {{v1}}",
+        &[("name", name.into()), ("v1", new.into())],
+    );
+    let body = msg(
+        "They'll spend part of each day leading: less overhead and better morale on their team. They'll also tell you who the team needs.",
+        &[],
+    );
+    feed(s, "good", head, body, None, None);
+    None
+}
+pub fn cant_lead() -> Option<FeedMessage> {
+    Some(msg(
+        "They need Senior level and leadership {{v0}} first.",
+        &[("v0", LEAD_BAR[3].into())],
+    ))
 }
 
 /// A counter-offer to someone who handed in their notice. Returns what they say.
