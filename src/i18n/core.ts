@@ -131,11 +131,14 @@ function explained(v: string): Phrase {
   let best: Phrase = { out: v, left: v.length };
   const parts = v.includes(" · ") ? v.split(" · ").map(explain) : [];
   if (parts.length) best = { out: parts.map((x) => x.out).join(" · "), left: parts.reduce((a, x) => a + x.left, 0) };
+  // a list whose parts are all known texts ("reviews, support")
+  const items = v.includes(", ") ? v.split(", ").map(explain) : [];
+  if (items.length && items.every((x) => !x.left)) return { out: items.map((x) => x.out).join(", "), left: 0 };
   for (const p of PATTERNS) {
     if (!v.includes(p.lit)) continue;
     const m = p.re.exec(v);
     if (!m) continue;
-    const vs = p.names.map((n, i) => (n[0] === "x" ? explain(m[i + 1]) : { out: m[i + 1], left: m[i + 1].length })),
+    const vs = p.names.map((n, i) => (n[0] === "x" ? explain(m[i + 1]) : { out: figures(m[i + 1]), left: m[i + 1].length })),
       left = vs.reduce((a, x) => a + x.left, 0);
     // straight to i18next: tr() would translate the values once more
     if (left < best.left) best = { out: raw(p.key, Object.fromEntries(p.names.map((n, i) => [n, vs[i].out]))), left };
@@ -143,7 +146,26 @@ function explained(v: string): Phrase {
   return best;
 }
 /** A value inside a message: a phrase is translated, a name (starts with a capital, one word) stays as it is. */
-export const phraseIn = (v: string) => (/ |^[a-z]/.test(v) || COUNTRY[v] ? phrase(v) : v);
+export const phraseIn = (v: string) => figures(/ |^[a-z]|^You$/.test(v) || COUNTRY[v] ? phrase(v) : v);
+/** [#321] The rules on Dzygar write amounts and dates in English inside a message ("€1,650", "€1.2M", "12,000", "Jan 05"):
+ *  shown the way the player's language writes them. */
+export function figures(v: string): string {
+  if (i18next.language === "en" || !/\d/.test(v)) return v;
+  const show = (n: string) => {
+    const digits = n.split(".")[1]?.length ?? 0;
+    return new Intl.NumberFormat(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(+n.replaceAll(",", ""));
+  };
+  const euros = new Intl.NumberFormat(locale(), { style: "currency", currency: "EUR" }).formatToParts(1),
+    first = euros[0].type === "currency";
+  return v
+    .replace(/€(\d[\d,]*(?:\.\d+)?)([kM]?)(?![\w.]*[A-Za-z])/g, (_, n, unit) => (first ? `€${show(n)}${unit}` : `${show(n)}\u00a0${unit}€`))
+    .replace(/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(?![\d,])/g, show)
+    .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d\d)(?:, (\d{4}))?\b/g, (_, month, day, year) =>
+      new Intl.DateTimeFormat(locale(), { day: "2-digit", month: "short", year: year && "numeric", timeZone: "UTC" }).format(
+        new Date(`${month} ${day}, ${year ?? 2000} UTC`),
+      ),
+    );
+}
 /** The values of a message, with the texts among them translated. */
 function vals(o?: Record<string, unknown>) {
   if (!o || i18next.language === "en" || o.lng) return o;

@@ -120,7 +120,7 @@ export function Years({ s }: { s: GameState }) {
               {row(tr("Corporate tax paid"), (y) => -(y.exp["Taxes|Corporate tax"] ?? 0))}
               {row(tr("Depreciation (not cash)"), (y) => -(y.exp["Office|Depreciation (non-cash)"] ?? 0))}
               {row(
-                "Investments (equipment, renovations, property)",
+                tr("Investments (equipment, renovations, property)"),
                 (y) => -y.capex,
                 "",
                 false,

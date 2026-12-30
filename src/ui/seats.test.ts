@@ -176,7 +176,7 @@ describe("[#327] revenue goals show baseline, target and why progress is 0%", ()
     expect(html).toContain("excluding one-off asset sales");
     setLang("es");
     const es = renderToStaticMarkup(createElement(Leadership, { s }));
-    expect(es).toContain("Inicio del plan €1.2M → objetivo €1.4M");
-    expect(es).toContain("Por detrás del punto de partida (€1.2M)");
+    expect(es).toContain("Inicio del plan 1,2\u00a0M€ → objetivo 1,4\u00a0M€");
+    expect(es).toContain("Por detrás del punto de partida (1,2\u00a0M€)");
   });
 });

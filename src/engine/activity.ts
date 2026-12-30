@@ -1,4 +1,4 @@
-import { t as translate, tr } from "../i18n/core";
+import { t as translate, tr, tx } from "../i18n/core";
 import { type FeedText, plain, say } from "../i18n/messages";
 import type { Activity, TaskKind } from "./types";
 
@@ -93,7 +93,7 @@ function format(detail: ActivityDetail, t: typeof tr, compact = false): string {
       else if ("migration" in c)
         work = t("Moving {{product}} to {{migration}}", { product: c.product, migration: c.migration || t("new tech") });
       else {
-        const feature = c.feature ?? t("Feature");
+        const feature = tx(c.feature) ?? t("Feature");
         work = compact ? feature : t("{{feature}} · {{product}}", { feature, product: c.product });
       }
       if (d.kind === "waiting") {

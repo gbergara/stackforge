@@ -29,6 +29,6 @@ it("names a chart after its series and latest values, in each language", () => {
   const el = () => createElement(Chart, { series: [{ v: [1, 2, 3], c: "red", name: "Cash" }], fmt: (v: number) => `€${v}` });
   expect(renderToStaticMarkup(el())).toContain('aria-label="Chart: Cash, latest €3"');
   setLang("es");
-  expect(renderToStaticMarkup(el())).toContain('aria-label="Gráfico: Cash, último valor €3"');
+  expect(renderToStaticMarkup(el())).toContain('aria-label="Gráfico: Cash, último valor 3\u00a0€"');
   expect(renderToStaticMarkup(createElement(Chart, { label: "Own", series: [] }))).toContain('aria-label="Own"');
 });

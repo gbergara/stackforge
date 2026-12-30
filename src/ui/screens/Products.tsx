@@ -2396,7 +2396,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
         />
         <Kpi
           l={tr("Between incidents (MTBF)")}
-          v={mtbf != null ? `${Math.round(mtbf)} days` : "—"}
+          v={mtbf != null ? tr("{{n}} days", { n: Math.round(mtbf) }) : "—"}
           sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })}
         />
         <Kpi

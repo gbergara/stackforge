@@ -5,6 +5,7 @@ import { BIG_CLIENTS, CLIENTS, GIG_KINDS, PROJECT_KINDS, gigTitles } from "../en
 import { WORLD } from "../engine/data/world";
 import { en, setLang, tr, tx } from "./index";
 import { KEPT } from "./kept";
+import { phraseIn } from "./core";
 import { feedMsg, renderMessage } from "./messages";
 
 describe("kept English sentences in Spanish", () => {
@@ -50,5 +51,18 @@ describe("kept English sentences in Spanish", () => {
 describe("in English nothing changes", () => {
   it("shows the text as it is", () => {
     expect(tx("Books and tutorials for Ana Ruiz")).toBe("Books and tutorials for Ana Ruiz");
+  });
+  it("writes the amounts and dates of a message the way the language does", () => {
+    setLang("es");
+    const flat = (x: string) => x.replaceAll("\u00a0", " ");
+    expect(flat(phraseIn("€1,650"))).toBe("1650 €");
+    expect(flat(phraseIn("+€12,345 and −€1.2M"))).toBe("+12.345 € and −1,2 M€");
+    expect(flat(phraseIn("€12k"))).toBe("12 k€");
+    expect(phraseIn("12,000")).toBe("12.000");
+    expect(phraseIn("Jan 05, 1996")).toBe("05 ene 1996");
+    expect(phraseIn("Jan 05")).toBe("05 ene");
+    for (const x of ["1650\u00a0€", "1,2\u00a0M€", "0.75", "Room 12", "v1.250"]) expect(phraseIn(x)).toBe(x);
+    setLang("en");
+    expect(phraseIn("€1,650")).toBe("€1,650");
   });
 });
