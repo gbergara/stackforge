@@ -39,6 +39,7 @@ export const KEPT = [
   "payroll {{v}} + {{n}} open posts no longer fits",
   "spent {{v}} last month, {{n}}% over",
   "{{m2}} m² {{xk}}, {{n}}",
+  "Moved to {{m2}} m² {{xk}}, {{n}}",
   "{{xw}}: your {{xs}} {{a}} meets the bar ({{b}}).",
   "Non-compete compensation for {{n}}",
   "IP assignment from {{xn}}",

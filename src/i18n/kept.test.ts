@@ -15,6 +15,8 @@ describe("kept English sentences in Spanish", () => {
     expect(tx("Deposit (50%): Build a website for Café Nemby")).toBe("Anticipo (50 %): Crear una web para Café Nemby");
     expect(tx("Final pay from Acme (incl. 3 unused holiday days)")).toContain("3 días de vacaciones");
     expect(tx("Winding up the France subsidiary")).toBe("Cierre de la filial de Francia");
+    // [#386] the size of a home is a number: "Moved to 600" isn't one
+    expect(tx("Moved to 600 m² former warehouse, Bairros, Anápolis")).toBe("Se trasladó a antiguo almacén de 600 m², Bairros, Anápolis");
   });
   it("translates the texts inside a message, not the names", () => {
     expect(renderMessage(feedMsg("{{v0}} shut down", { v0: "Build" }))).toBe("Build ha cerrado");

@@ -76,6 +76,8 @@ export const kept = (k: string) => k;
  *  {{placeholder}} patterns. A placeholder whose name starts with x holds text to translate as well. */
 type Pattern = { key: string; re: RegExp; names: string[]; lit: string };
 const PATTERNS: Pattern[] = [];
+/** what some placeholders stand for: a role may have commas in it, and square metres are a number */
+const GROUPS: Record<string, string> = { role: "(.+)", m2: "([\\d.,]+)" };
 export function keepPatterns(keys: string[]) {
   for (const key of keys) {
     const parts = key.split(/\{\{(\w+)\}\}/),
@@ -84,7 +86,7 @@ export function keepPatterns(keys: string[]) {
     PATTERNS.push({
       key,
       names: parts.filter((_, i) => i % 2 === 1),
-      re: new RegExp(`^${parts.map((x, i) => (i % 2 ? (x === "role" ? "(.+)" : "(.+?)") : esc(x))).join("")}$`, "s"),
+      re: new RegExp(`^${parts.map((x, i) => (i % 2 ? (GROUPS[x] ?? "(.+?)") : esc(x))).join("")}$`, "s"),
       lit: lits.reduce((a, b) => (b.length > a.length ? b : a), ""),
     });
   }

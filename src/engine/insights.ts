@@ -221,11 +221,14 @@ export function insights(s: GameState): Insight[] {
     if (mine.length)
       out.push({
         level: "tip",
-        title: tr("{{length}} step{{v1}} of the quarter's plan need you", { length: mine.length, v1: mine.length === 1 ? "" : "s" }),
+        title:
+          mine.length === 1
+            ? tr("1 step of the quarter's plan needs you")
+            : tr("{{length}} steps of the quarter's plan need you", { length: mine.length }),
         text:
           mine
             .slice(0, 3)
-            .map((x) => x.l)
+            .map((x) => say(x.l))
             .join(" · ") + (mine.length > 3 ? " …" : ""),
         go: "company",
       });
