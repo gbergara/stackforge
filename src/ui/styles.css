@@ -4986,12 +4986,27 @@ details.stmtmonth > summary > b {
 .advarea.bad {
   border-top-color: var(--bad);
 }
+.advarea.info {
+  border-top-color: var(--line);
+}
 .advarea[aria-pressed="true"] {
   box-shadow: 0 0 0 2px var(--acc);
 }
 .advarea .row {
   flex-wrap: wrap;
   gap: 4px;
+}
+.adviceways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 12px 24px;
+  align-items: start;
+}
+.adviceoffer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
 }
 .advisor-finding {
   display: grid;

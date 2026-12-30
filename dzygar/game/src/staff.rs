@@ -112,6 +112,10 @@ pub fn interns(s: &mut GameState) {
     }
 }
 
+/// Roles that are a C-level seat by themselves, whatever the ladder. A company has one of each.
+pub fn top_role(role: &str) -> bool {
+    matches!(role, "ceo" | "coo" | "cso")
+}
 /// The name of a seat in the executive team.
 pub fn seat_name(seat: &str) -> Option<&'static str> {
     Some(match seat {
@@ -124,6 +128,7 @@ pub fn seat_name(seat: &str) -> Option<&'static str> {
         "legal" => "General Counsel",
         "product" => "Chief Product Officer",
         "coo" => "COO",
+        "cso" => "CSO",
         "security" => "CISO",
         _ => return None,
     })
@@ -131,12 +136,10 @@ pub fn seat_name(seat: &str) -> Option<&'static str> {
 /// Whether someone runs a seat's department.
 fn in_seat(p: &Person, seat: &str) -> bool {
     let dept = department(&p.role);
-    if seat == "coo" {
-        return p.role == "coo";
+    if matches!(seat, "coo" | "cso") {
+        return p.role == seat;
     }
-    p.role != "ceo"
-        && p.role != "coo"
-        && (dept == seat || (seat == "eng" && matches!(dept, "ops" | "qa")))
+    !top_role(&p.role) && (dept == seat || (seat == "eng" && matches!(dept, "ops" | "qa")))
 }
 /// The seat the founder holds: chief executive unless they chose another or hired one.
 pub fn my_seat(s: &GameState) -> Option<&str> {
@@ -156,8 +159,7 @@ pub fn my_seat(s: &GameState) -> Option<&str> {
 /// The title of someone in the executive team: the founder always has one.
 pub fn seat_title(s: &GameState, p: &Person) -> Option<String> {
     Some(match p.role.as_str() {
-        "ceo" => "CEO".into(),
-        "coo" => "COO".into(),
+        role if top_role(role) => role.to_uppercase(),
         _ if !is_founder(p) => return is_c_level(p).then(|| title(p)),
         _ => match my_seat(s).filter(|x| !x.is_empty()) {
             Some("exec") => "CEO".into(),

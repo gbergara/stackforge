@@ -23,7 +23,7 @@ import { seedWorld } from "./ranking";
 import { dateOf, year } from "./core";
 import { archiveBudget } from "./budget";
 import { mailOf } from "./core";
-import { FEMALE, fullName } from "./data/people";
+import { FEMALE, fullName, topRole } from "./data/people";
 import { dutiesFromName, setTeamDuties } from "./work";
 // Creating, saving and restoring a game. A save is the whole state as JSON, including the RNG
 // state, so a loaded game continues exactly where it left off.
@@ -157,6 +157,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     applications: [],
     hist: { cash: [0], mrr: [0], users: [0], savings: [save0] },
     nextId: 1,
+    mig: { cso: true },
   };
   for (let i = 0; i < 3; i++) {
     const o = makeOffer(s, "gig");
@@ -193,8 +194,7 @@ export function upgrade(raw: unknown): GameState {
   if (!s.mig?.levels2) {
     const remap = (lvl: number) => (lvl === 4 ? 5 : lvl === 5 ? 7 : lvl);
     for (const p of s.people ?? [])
-      if (!p.founder && p.track !== "mgr" && p.role !== "ceo" && p.role !== "coo" && (p.level === 4 || p.level === 5))
-        p.level = remap(p.level);
+      if (!p.founder && p.track !== "mgr" && !topRole(p.role) && (p.level === 4 || p.level === 5)) p.level = remap(p.level);
     for (const j of s.jobs ?? []) if (!j.mgr && (j.lvl === 4 || j.lvl === 5)) j.lvl = remap(j.lvl);
     for (const o of s.jobBoard ?? []) if (o.lvl === 4 || o.lvl === 5) o.lvl = remap(o.lvl);
     for (const a of s.applications ?? [])
@@ -545,6 +545,19 @@ export function upgrade(raw: unknown): GameState {
         const t = moraleTarget(s, p);
         if (t > p.morale) p.morale = p.morale + 0.6 * (t - p.morale);
       }
+  }
+  // [#374] the free advisor became a person: tell games that were already using it
+  if (!s.mig?.cso) {
+    s.mig = { ...(s.mig ?? {}), cso: true };
+    if (s.company && s.company.form !== "sole")
+      feed(
+        s,
+        "",
+        feedMsg("Strategic advice now comes from a person"),
+        feedMsg(
+          "Company → Advisor still warns you about what anyone would notice, such as cash running out. For the rest, buy a review from a consultant, promote a manager to CSO or hire one: the better they are, the more they see. Goals already in your plan stay.",
+        ),
+      );
   }
   if (s.mkt) ensureMarket(s); // [#91] an older save lacks the newer indices
   return s;

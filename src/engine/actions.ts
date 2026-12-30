@@ -152,6 +152,7 @@ import { personal } from "./life";
 import { buyToLet, sellLet, letProp, stopLetting, payPropLoan, endLeaseEarly } from "./property";
 import { closeAcct, openAcct, setRoute, transfer } from "./accounts";
 import { adoptAdvisorGoal } from "./advisor";
+import { appointCso, buyReview, returnCso } from "./strategist";
 import { COLORS } from "./products";
 
 export type Action =
@@ -173,6 +174,10 @@ export type Action =
   | { t: "mySeat"; d: string | null }
   | { t: "execReplan" }
   | { t: "advisorAdopt" }
+  /** [#374] pay a consultant for one look at the company; promote a leader to CSO; give them their old job back */
+  | { t: "buyReview"; kind: string }
+  | { t: "appointCso"; id: string }
+  | { t: "returnCso" }
   | { t: "closeDupJobs" }
   | { t: "closeStaleJobs" }
   | { t: "closeJobs"; ids: string[] }
@@ -561,6 +566,12 @@ function run(s: GameState, a: Action): string {
       return replan(s);
     case "advisorAdopt":
       return adoptAdvisorGoal(s);
+    case "buyReview":
+      return buyReview(s, a.kind);
+    case "appointCso":
+      return appointCso(s, a.id);
+    case "returnCso":
+      return returnCso(s);
     case "closeDupJobs":
       return closeDuplicateJobs(s);
     case "closeStaleJobs":
@@ -642,6 +653,7 @@ function run(s: GameState, a: Action): string {
       return "";
     }
     case "mySeat": {
+      if (a.d === "cso") return tr("A strategic advisor has to be someone else: nobody sees their own blind spots.");
       if (a.d === "exec" && ceoOf(s)) return tr("You've hired a CEO: you can't hold that seat too.");
       s.meSeat = a.d;
       setFounderSeat(founderTitle(s));

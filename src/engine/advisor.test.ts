@@ -160,7 +160,6 @@ describe("[#335] company advisor", () => {
     expect(ids).toContain("no-new-product");
     expect(r.metrics.oneOffTTM).toBe(10_000_000);
     expect(r.products[0]).toMatchObject({ name: "LockedApp", atCeiling: true, industry: "realestate", marketing: 0 });
-    expect(r.chair).toMatchObject({ seat: "Founder", held: false });
     expect(ids).toContain("no-cpo");
     expect(ids).toContain("management-delegation");
     const again = advisorReport(s);
@@ -273,17 +272,16 @@ describe("[#335] company advisor", () => {
     expect(jobs).toHaveLength(0);
   });
 
-  it("the CPO owns the advisor goal and adopting it puts actionable steps in the quarterly plan", () => {
+  it("the CSO owns the advisor goal and adopting it puts actionable steps in the quarterly plan", () => {
     const s = base();
     const p = liveProduct(s, "CPOApp");
     p.gtm = { marketing: 0, sales: 1, support: 20, ops: 0.5, sre: 0, sec: 0 };
     s.products.push(p);
-    const cpo = makePerson(s, { name: "Ada Product", cc: "ES", sk: [70, 80, 70, 90], techs: ["PHP"], trait: "Calm" }, "pm", 7000);
-    Object.assign(cpo, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
-    s.people.push(cpo);
-    expect(advisorReport(s).chair).toMatchObject({ seat: "CPO", name: cpo.name, held: true });
+    const cso = makePerson(s, { name: "Ada Plan", cc: "ES", sk: [70, 80, 99, 99], techs: ["PHP"], trait: "Calm" }, "cso", 7000);
+    Object.assign(cso, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
+    s.people.push(cso);
     const advProp = proposals(s).find((o) => o.kind === "advisor");
-    expect(advProp).toMatchObject({ seat: "Chief Product Officer", who: cpo.id });
+    expect(advProp).toMatchObject({ seat: "CSO", who: cso.id });
     s.jobs.push({
       id: "js1",
       role: "support",
@@ -300,10 +298,10 @@ describe("[#335] company advisor", () => {
     const msg = act(s, { t: "advisorAdopt" });
     expect(msg).toContain("Advisor plan added");
     const goal = s.exec!.props.find((o) => o.kind === "advisor")!;
-    expect(goal).toMatchObject({ who: cpo.id, seat: "Chief Product Officer" });
+    expect(goal).toMatchObject({ who: cso.id, seat: "CSO" });
     expect(s.exec!.picked).toContain(goal.id);
     const close = goal.steps!.find((st) => st.key === "advisor:close-support-posts")!;
-    expect(executor(s, close)?.id).toBe(cpo.id);
+    expect(executor(s, close)?.id).toBe(cso.id);
     expect(act(s, { t: "okrStep", okr: goal.id, step: close.id })).toContain("Closed 1");
     expect(s.jobs).toHaveLength(0);
     expect(close.done).toBe(true);
@@ -320,6 +318,7 @@ describe("[#335] company advisor", () => {
     const s = base();
     s.meSeat = "product";
     liveProduct(s, "PlanApp");
+    s.strat = { review: { day: s.day, kind: "top", ids: advisorReport(s).findings.map((f) => f.id) } };
     const picked: Okr[] = [0, 1, 2, 3, 4].map((i) => ({
       id: `d${i}`,
       who: s.people[0].id,
@@ -407,9 +406,9 @@ describe("[#335] company advisor", () => {
     }
     for (const x of r.findings) expect(ADVISOR_AREAS).toContain(x.area);
   });
-  it("steps go to the seat that owns the area, or the CPO when it's empty", () => {
+  it("steps go to the seat that owns the area, or the CSO when it's empty", () => {
     const s = base();
-    expect(advisorSeat(s, "pay-debt-p1")).toBe("product");
+    expect(advisorSeat(s, "pay-debt-p1")).toBe("cso");
     const cto = makePerson(s, { name: "Tess Tech", cc: "ES", sk: [90, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 9000);
     Object.assign(cto, { track: "mgr", level: 7, lead: 90, hired: s.day - 200, eng: "employee" });
     s.people.push(cto);

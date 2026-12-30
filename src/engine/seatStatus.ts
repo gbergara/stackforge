@@ -73,7 +73,7 @@ export function seatStatus(s: GameState, d: string): SeatStatus {
     boostPct =
       d === "exec"
         ? Math.round((mgmtBoost(s) - 1) * 1000) / 10
-        : !h.who
+        : !h.who || d === "cso"
           ? 0
           : d === "coo"
             ? Math.round(0.02 * (h.who.lead ?? 0) * 10) / 10

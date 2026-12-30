@@ -6,6 +6,7 @@ import { dateOf, feed, fmt$, teamOf } from "./core";
 import { medalLabel } from "./allhands";
 import type { GameState, Person } from "./types";
 import { joinedTitle, titleOf } from "./people";
+import { topRole } from "./data/people";
 import { orgOf } from "./orgs";
 import { teamMsg } from "./teamNames";
 import { STAGES } from "./ranking";
@@ -30,7 +31,7 @@ const shown = (x: FeedText) => (typeof x === "string" ? tx(x) : renderMessage(x)
 /** Where someone works: their organization and team (or their seat for C-levels / no team). */
 function placeOf(s: GameState, p: Person): FeedText {
   const t = teamOf(s, p.id);
-  if (!t) return p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= 4) ? feedMsg("Leadership") : feedMsg("No team");
+  if (!t) return topRole(p.role) || (p.track === "mgr" && p.level >= 4) ? feedMsg("Leadership") : feedMsg("No team");
   const o = orgOf(s, t);
   return o ? feedMsg("{{team}} ({{org}})", { team: teamMsg(t), org: feedMsg(o.name) }) : teamMsg(t);
 }

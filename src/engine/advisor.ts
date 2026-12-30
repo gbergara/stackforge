@@ -2,6 +2,7 @@
 // diagnosis (portfolio ceilings, one-off roll-off, allocation, pricing, hiring, retention, subsidiaries).
 // Pure engine code: no UI, no network, no model; every number comes from the existing cited models.
 import { goalSolves } from "./planning";
+import { seenReport, strategist } from "./strategist";
 import { cashPace, EASY_MONTHS, runway } from "./runway";
 import type { GameState, Person, Product } from "./types";
 import { dateOf, fmt$, fmtMoney } from "./core";
@@ -138,15 +139,9 @@ export interface AdvisorAction {
   /** a safe, reversible action the player can execute directly from the advisor */
   act?: Action;
 }
-export interface AdvisorChair {
-  seat: "CPO" | "Founder";
-  name: string;
-  held: boolean;
-}
 export interface AdvisorReport {
   day: number;
   year: number;
-  chair: AdvisorChair;
   /** who answers for each area: a hired chief, or nobody (you) */
   owners: Record<AdvisorArea, Person | null>;
   metrics: AdvisorMetrics;
@@ -378,12 +373,7 @@ export function advisorReport(s: GameState): AdvisorReport {
     supportRoles = s.people.filter((p) => !p.founder && p.role === "support").length,
     supportRoleShare = supportRoles / Math.max(1, s.people.length - 1),
     staleList = staleJobs(s);
-  const cpo = seatHolder(s, "product"),
-    cpoHeld = cpo.who && !cpo.you ? cpo.who : null,
-    founder = s.people.find((p) => p.founder),
-    chair: AdvisorChair = cpoHeld
-      ? { seat: "CPO", name: cpoHeld.name, held: true }
-      : { seat: "Founder", name: founder?.name ?? "You", held: false };
+  const cpo = seatHolder(s, "product");
   const metrics: AdvisorMetrics = {
     year: dateOf(s).getFullYear(),
     day: s.day,
@@ -1136,7 +1126,7 @@ export function advisorReport(s: GameState): AdvisorReport {
       evidence: [{ label: tr("Delegated controls"), value: delegated.map((d) => tr(DELEG_LABEL[d] ?? d)).join(", ") }],
       go: "team:teams",
     });
-  if (staff >= 25 && live.length && !chair.held)
+  if (staff >= 25 && live.length && (!cpo.who || cpo.you))
     add({
       id: "no-cpo",
       area: "people",
@@ -1330,10 +1320,10 @@ export function advisorReport(s: GameState): AdvisorReport {
       return [a, h.who && !h.you ? h.who : null];
     }),
   ) as Record<AdvisorArea, Person | null>;
-  return { day: s.day, year: dateOf(s).getFullYear(), chair, owners, metrics, products, categories: categoryRows, findings, actions };
+  return { day: s.day, year: dateOf(s).getFullYear(), owners, metrics, products, categories: categoryRows, findings, actions };
 }
 
-/** [#351] The seat that carries out an advisor step: the one that owns the area, else the CPO who chairs the review. */
+/** [#351] The seat that carries out an advisor step: the one that owns the area, else the strategist who brought it. */
 export function advisorSeat(s: GameState, id: string): string {
   const area: AdvisorArea = /^(chase|stop|earn|deploy)/.test(id)
       ? "money"
@@ -1345,7 +1335,7 @@ export function advisorSeat(s: GameState, id: string): string {
             ? "services"
             : "products",
     h = seatHolder(s, AREA_SEAT[area]);
-  return h.who && !h.you ? AREA_SEAT[area] : "product";
+  return h.who && !h.you ? AREA_SEAT[area] : "cso";
 }
 
 /** Turn the advisor's priority actions into steps for a quarterly goal. */
@@ -1380,31 +1370,27 @@ export function advisorProposal(r: AdvisorReport, goals: Okr[]): Omit<Okr, "id" 
   return advisorPlanFields(r, (id) => goals.some((o) => goalSolves(o, id, r)));
 }
 /** Fresh steps for an advisor goal (stable step keys match advisor action ids). */
-export function advisorSteps(s: GameState, others: Okr[] = []): Step[] {
-  const r = advisorReport(s);
+export function advisorSteps(s: GameState, own?: Okr, others: Okr[] = []): Step[] {
+  const r = seenReport(s, advisorReport(s), own);
   return advisorPlanFields(r, (id) => others.some((o) => o.kind !== "advisor" && goalSolves(o, id, r)))?.steps ?? [];
 }
-/** The advisor's plan as an owned goal: CPO when appointed, otherwise the founder/CEO. */
-export function advisorPlanOkr(s: GameState, id?: string, start?: number): Okr | null {
-  const fields = advisorPlanFields(advisorReport(s));
+/** The advisor's plan as an owned goal: the CSO's when there is one, otherwise the founder/CEO's. */
+export function advisorPlanOkr(s: GameState, own?: Okr): Okr | null {
+  const fields = advisorPlanFields(seenReport(s, advisorReport(s), own));
   if (!fields) return null;
-  const cpo = seatHolder(s, "product"),
-    cpoHeld = cpo.who && !cpo.you ? cpo.who : null,
-    who = cpoHeld ?? s.people.find((p) => p.founder);
+  const cso = strategist(s),
+    who = cso ?? s.people.find((p) => p.founder);
   if (!who) return null;
-  return {
-    ...fields,
-    id: id ?? `adv${s.day}`,
-    who: who.id,
-    seat: cpoHeld ? "Chief Product Officer" : "CEO",
-    ...(start != null ? { start } : {}),
-  };
+  return { ...fields, id: `adv${s.day}`, who: who.id, seat: cso ? "CSO" : "CEO" };
 }
 /** Put the advisor review into the current quarter's goals (idempotent). If the plan is full, a headcount goal is
  * replaced first, else the last picked goal. */
 export function adoptAdvisorGoal(s: GameState): string {
   if (!hasExecTeam(s)) return tr("Hire a C-level or take a seat first: quarterly goals need an executive team.");
-  const fresh = advisorPlanOkr(s);
+  const fresh = advisorPlanOkr(
+    s,
+    s.exec?.props.find((o) => o.kind === "advisor" && o.end == null),
+  );
   if (!fresh) return tr("The advisor has no priority actions for this quarter.");
   const e = (s.exec ??= { q: "", day: s.day, props: [], picked: [], held: false, hist: [] });
   if (!e.props.length && !e.held) {

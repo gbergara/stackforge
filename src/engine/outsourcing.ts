@@ -11,7 +11,7 @@ import { dropRefs, localMarket } from "./people";
 import { deskNeed, desksUsed, officeMonthly } from "./offices";
 import { entityMonthly, entitySetupCost, entitySetupDays } from "./employment";
 import { citiesIn, cityById, homeCityOf, priceLevel } from "./data/offices";
-import { TOP_MGR } from "./data/people";
+import { TOP_MGR, topRole } from "./data/people";
 import { dayRate } from "./data/gigs";
 import { contractShare, gigPayFor, offerEta, slowdown, takeOffer, teamMeetsBar } from "./contracts";
 import { agreementsOf, placedMap, placementOf, type Stance } from "./placements";
@@ -44,7 +44,7 @@ export interface SpinLocation {
 }
 export type SpinCheck = SpinPlan | { ok: false; error: string };
 
-const isLeader = (p: Person) => p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
+const isLeader = (p: Person) => p.founder || topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR);
 /** Only client-delivery teams can become an outsourcing subsidiary: back-office and product teams stay in the parent. */
 export const isClientDeliveryTeam = (t: Team) =>
   t.focus === "clients" ||

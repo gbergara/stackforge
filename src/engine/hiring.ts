@@ -30,7 +30,7 @@ import {
   desksUsed,
 } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk, Team } from "./types";
-import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, POOL, fullName, rolesIn } from "./data/people";
+import { CHANNELS, CNAME, HQ, LV, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, topRole, POOL, fullName, rolesIn } from "./data/people";
 import { roleTools } from "./data/roleTools";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
 import { feed, fmt$, rng, uid, year } from "./core";
@@ -45,7 +45,7 @@ import { internDays, INTERN_DEFAULT_DAYS } from "./data/internLaw";
 
 /** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
 function takenMsg(s: GameState, role: string, ignoreJobs = false): FeedMessage | null {
-  if (role !== "ceo" && role !== "coo") return null;
+  if (!topRole(role)) return null;
   const who = s.people.find((p) => p.role === role && !p.founder);
   if (who) return feedMsg("You already have a {{top}}: {{name}}.", { top: role.toUpperCase(), name: who.name });
   if (!ignoreJobs && s.jobs.some((j) => j.role === role)) return feedMsg("You're already hiring a {{top}}.", { top: role.toUpperCase() });
@@ -243,7 +243,7 @@ export function postJob(
     if (s.jobs.some((j) => j.mgr && j.lvl >= TOP_MGR && mgrTitle(j.role, TOP_MGR) === top))
       return tr("You're already hiring a {{top}}.", { top });
   }
-  const n = (o.mgr && (o.lvl ?? 0) >= TOP_MGR) || o.role === "ceo" || o.role === "coo" ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CEO, COO, CTO, CFO…
+  const n = (o.mgr && (o.lvl ?? 0) >= TOP_MGR) || topRole(o.role) ? 1 : clamp(Math.round(o.count ?? 1), 1, 20); // one CEO, COO, CTO, CFO…
   const ch = CHANNELS.find((c) => c[0] === o.chan);
   if (!ch) return tr("Pick a channel.");
   if (o.chan === "inhouse" && !deptCap(s, "people").cap)

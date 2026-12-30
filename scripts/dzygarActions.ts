@@ -10,7 +10,7 @@ import { makeListing } from "../src/engine/offices";
 import { residenceInfo } from "../src/engine/residence";
 import type { Action, GameState } from "../src/engine";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
-import { CHANNELS, ROLES } from "../src/engine/data/people";
+import { CHANNELS, ROLES, topRole } from "../src/engine/data/people";
 import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { CITIES, cityById } from "../src/engine/data/offices";
@@ -229,7 +229,7 @@ const clientTeam = (s: GameState, r: Rng) => {
   if (r.chance(0.8)) t.alloc = t.alloc.filter((a) => a.target.kind !== "product");
   if (r.chance(0.8))
     for (const p of s.people)
-      if (t.members.includes(p.id) && !p.founder && (p.track === "mgr" || p.role === "ceo" || p.role === "coo"))
+      if (t.members.includes(p.id) && !p.founder && (p.track === "mgr" || topRole(p.role)))
         Object.assign(p, { track: "ic", level: Math.min(p.level, 5), role: "backend" });
   if (r.chance(0.8)) t.members = t.members.filter((id) => !s.people.find((p) => p.id === id)?.founder);
   for (const p of s.people) if (r.chance(0.1)) p.mode = "remote";
@@ -566,7 +566,7 @@ export const ACTIONS: Record<string, Make> = {
     ready(s, r);
     const role = r.pick([...roles, "coo", "ceo"]) as RoleId,
       pid = r.chance(0.6) ? one(r, s.products) : "";
-    if (r.chance(0.3)) s.people = s.people.filter((p) => p.role !== "coo" && p.role !== "ceo");
+    if (r.chance(0.3)) s.people = s.people.filter((p) => !topRole(p.role));
     if (r.chance(0.2)) s.hiringPrefs = { prefer: some(r, ["ES", "DE", "PL", "ZZ", "US"], 0.4), avoid: some(r, ["FR", "ES"], 0.4) };
     const gone = s.exits?.length ? r.pick(s.exits) : null;
     return {
@@ -669,7 +669,7 @@ export const ACTIONS: Record<string, Make> = {
       : { t: "guide", op: r.pick(["hide", "resume", "reset"] as const) },
   mySeat: (s, r) => {
     if (r.chance(0.6)) s.people = s.people.filter((p) => p.role !== "ceo");
-    return { t: "mySeat", d: r.pick(["exec", "eng", "sales", "coo", null]) };
+    return { t: "mySeat", d: r.pick(["exec", "eng", "sales", "coo", "cso", null]) };
   },
   delegate: (s, r) => {
     ready(s, r);
@@ -1414,7 +1414,28 @@ export const ACTIONS: Record<string, Make> = {
     }
     return { t: "execReplan" };
   },
+  buyReview: (s, r) => {
+    ready(s, r);
+    return { t: "buyReview", kind: r.pick(["solo", "firm", "top", "top", "none"]) };
+  },
+  appointCso: (s, r) => {
+    if (r.chance(0.7)) s.people = s.people.filter((p) => p.role !== "cso");
+    if (r.chance(0.8)) s.jobs = s.jobs.filter((j) => j.role !== "cso");
+    return { t: "appointCso", id: one(r, r.chance(0.8) ? s.people.filter((p) => p.track === "mgr") : s.people) };
+  },
+  returnCso: (s, r) => {
+    const p = r.pick(s.people);
+    if (!p.founder && r.chance(0.8)) {
+      p.role = "cso";
+      s.strat = {
+        was: { id: r.chance(0.9) ? p.id : "gone", role: r.pick(roles.filter((x) => x !== "founder")), track: "mgr", level: r.int(4, 7) },
+      };
+    }
+    return { t: "returnCso" };
+  },
   advisorAdopt: (s, r) => {
+    if (r.chance(0.5))
+      s.strat = { review: { day: s.day - r.int(0, 120), kind: "top", ids: ["organic-stall", "no-marketing", "weak-security"] } };
     meeting(s, r);
     if (s.exec && r.chance(0.5)) s.exec.props = s.exec.props.filter((o) => o.kind !== "advisor");
     if (s.exec && r.chance(0.5)) s.exec.picked = s.exec.props.slice(0, 5).map((o) => o.id);

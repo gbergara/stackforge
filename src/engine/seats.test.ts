@@ -501,6 +501,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       ["pm", { track: "mgr", level: 7, lead: 100, sk: [30, 60, 30, 90] as Sk }],
       ["security", { track: "mgr", level: 7, lead: 100, sk: [80, 10, 80, 100] as Sk }],
       ["coo", { sk: [60, 60, 90, 90] as Sk }],
+      ["cso", { sk: [60, 60, 90, 90] as Sk }],
     ];
     for (const [r, extra] of seats) hire(s, r, extra);
     const r = quarterReport(s, quarters(s)[0]);

@@ -5,6 +5,7 @@ use crate::feed::{Value, feed, join, msg};
 use crate::hiring::team_name;
 use crate::js::{euros, text};
 use crate::json::Num;
+use crate::staff::top_role;
 use crate::state::{FeedMessage, GameState, Person};
 
 const DAYS: f64 = 30.0;
@@ -118,8 +119,7 @@ impl Pulse {
 /// Where someone works: their team and organization, or their seat.
 fn place(s: &GameState, p: &Person) -> FeedMessage {
     let Some(t) = s.teams.iter().find(|t| t.members.contains(&p.id)) else {
-        let leads =
-            matches!(p.role.as_str(), "ceo" | "coo") || (p.track == "mgr" && *p.level >= 4.0);
+        let leads = top_role(&p.role) || (p.track == "mgr" && *p.level >= 4.0);
         let at = if leads { "Leadership" } else { "No team" };
         return msg(" · {{place}}", &[("place", msg(at, &[]).into())]);
     };

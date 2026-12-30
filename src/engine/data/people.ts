@@ -63,6 +63,8 @@ export const ROLES: Role[] = [
   },
   { id: "pm", l: "Product manager", d: "product", w: [0, 0.4, 0, 0.6], tasks: [], verb: "Testing what users want" },
   { id: "coo", l: "Chief operating officer (COO)", d: "exec", w: [0, 0, 0.6, 0.4], tasks: [], verb: "Running operations" },
+  // [#374] the strategic advisor: a chief of their own, who sees what holds the company back (strategist.ts)
+  { id: "cso", l: "Chief strategy officer (CSO)", d: "exec", w: [0, 0, 0.4, 0.6], tasks: [], verb: "Working out what comes next" },
   { id: "security", l: "Security engineer", d: "security", w: [0.5, 0, 0.5, 0], tasks: [], verb: "Securing the products" },
   // [#131] SRE: the job Google named in 2003 (Treynor; Beyer et al. 2016). DBA: database administrator, renamed database
   // reliability engineer in the 2010s (Campbell & Majors 2017).
@@ -77,6 +79,8 @@ export const ROLES: Role[] = [
   },
   { id: "dba", l: "Database administrator (DBA)", d: "ops", w: [0.3, 0, 0.7, 0], tasks: ["Run"], verb: "Running the databases" },
 ];
+/** Roles that are a C-level seat by themselves, whatever the ladder: CEO, COO and CSO. A company has one of each. */
+export const topRole = (role: string) => ["ceo", "coo", "cso"].includes(role);
 /** [#131] the jobs that exist in a year */
 export const rolesIn = <T extends { from?: number }>(rs: T[], y: number) => rs.filter((r) => !r.from || y >= r.from);
 export const roleOf = (

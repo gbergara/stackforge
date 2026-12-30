@@ -19,6 +19,7 @@ use crate::money::spend;
 use crate::offices::{city, cycle};
 use crate::outsourcing::is_outsourcing;
 use crate::severance::{has_or_awaits, severance};
+use crate::staff::top_role;
 use crate::staffing;
 use crate::state::{
     ActivityTarget, Allocation, Deal, Feature, GameState, GameStateEntitie, JobPost, MaEvent,
@@ -645,9 +646,7 @@ fn plan(s: &GameState, team: &str, place: Option<&str>) -> Result<Plan, Reply> {
         return no("This team has nobody in it.");
     }
     let leads = |p: &&&Person| {
-        is_founder(p)
-            || matches!(p.role.as_str(), "ceo" | "coo")
-            || (p.track == "mgr" && *p.level >= TOP_MANAGER)
+        is_founder(p) || top_role(&p.role) || (p.track == "mgr" && *p.level >= TOP_MANAGER)
     };
     let leaders = members.iter().filter(leads).map(|p| p.name.as_str());
     let leaders: Vec<&str> = leaders.collect();

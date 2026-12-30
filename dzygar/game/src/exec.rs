@@ -26,6 +26,7 @@ use crate::staff::{my_seat, seat_holder, seat_title};
 use crate::state::{
     ExecState, ExecStateHist, ExecStateWork, FeedMessage, GameState, JobPost, Okr, Person, Step,
 };
+use crate::strategist::strategist;
 use crate::strategy::{ceo, focused, quarter, strategy};
 
 /// Quarters of plans kept.
@@ -63,7 +64,7 @@ fn step_seat(key: &str) -> &'static str {
         parts.next().unwrap_or_default(),
     );
     match kind {
-        "advisor" => "product",
+        "advisor" => "cso",
         "job" => match a {
             "mkt" | "marketing" => "marketing",
             "sales" => "sales",
@@ -1109,14 +1110,15 @@ pub fn adopt(s: &mut GameState) -> Reply {
         ));
     }
     let day = s.day;
-    let steps = advisor::Report::new(s).steps(|_| false);
-    let cpo = seat_holder(s, "product").filter(|p| !is_founder(p));
-    let seat = if cpo.is_some() {
-        "Chief Product Officer"
-    } else {
-        "CEO"
-    };
-    let who = cpo.or_else(|| s.people.iter().find(|p| is_founder(p)));
+    let open = |o: &Okr| o.kind == "advisor" && o.end.is_none();
+    let known = goals(s).iter().position(open);
+    let report = advisor::Report::new(s);
+    let steps = report
+        .seen(s, known.map(|at| &goals(s)[at]))
+        .steps(|_| false);
+    let cso = strategist(s);
+    let seat = if cso.is_some() { "CSO" } else { "CEO" };
+    let who = cso.or_else(|| s.people.iter().find(|p| is_founder(p)));
     let who = who.filter(|_| !steps.is_empty());
     let Some(who) = who else {
         return Some(is("The advisor has no priority actions for this quarter."));
@@ -1133,8 +1135,6 @@ pub fn adopt(s: &mut GameState) -> Reply {
         e.day = day;
     }
     let held = e.held;
-    let open = |o: &Okr| o.kind == "advisor" && o.end.is_none();
-    let known = goals(s).iter().position(open);
     if let Some(at) = known {
         // [#351] what you already solved stays in the goal, ticked, even though the advisor no longer lists it
         let old = goals(s)[at].clone();

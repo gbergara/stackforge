@@ -53,7 +53,7 @@ import {
   type Team as TeamT,
   type TargetRef,
 } from "../../engine";
-import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, flag, roleOf } from "../../engine/data/people";
+import { CHANNELS, CNAME, LV, MG, NAMES, TOP_MGR, flag, roleOf, topRole } from "../../engine/data/people";
 import { CITIES, cityById, homeCc } from "../../engine/data/offices";
 import { ToolOptions } from "../ToolOptions";
 import {
@@ -785,7 +785,7 @@ function LeadershipGroup({ s }: { s: GameState }) {
               <b>{tx(p.name)}</b>
               <div className="tiny mute">
                 {titleOf(p)} · {p.activities[0] ? activityLabel(p.activities[0]) : tr("leading")}
-                {p.role !== "ceo" && p.role !== "coo"
+                {!topRole(p.role)
                   ? tr(" · +{{v0}}% for their department", {
                       v0: ((deptBoost(s, s.people.find((x) => !isCLevel(x) && !x.founder && x.role === p.role) ?? p) - 1) * 100).toFixed(1),
                     })

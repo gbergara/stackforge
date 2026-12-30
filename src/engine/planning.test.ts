@@ -112,14 +112,15 @@ describe("[#352] the plan answers the problems", () => {
     expect(k.has("bugs")).toBe(true); // 34 bugs is what the numbers call for
     expect(recommended(s, props.slice(0, 1), undefined)).toHaveLength(1);
   });
-  it("without a CPO the advisor still brings what no chief covers, once", () => {
+  it("the strategist brings what no chief covers, once", () => {
     chief("backend");
+    hire("cso", { track: "mgr", level: 7, sk: [60, 60, 99, 99] });
     s.products[0].debt = 90;
     const props = proposals(s),
       r = advisorReport(s),
       adv = props.filter((o) => o.kind === "advisor");
     expect(adv).toHaveLength(1);
-    expect(adv[0].seat).toBe("CEO");
+    expect(adv[0].seat).toBe("CSO");
     const others = props.filter((o) => o.kind !== "advisor");
     for (const f of problems(r))
       if (goalSolves(adv[0], f.id, r)) expect([f.id, others.some((o) => goalSolves(o, f.id, r))]).toEqual([f.id, false]);

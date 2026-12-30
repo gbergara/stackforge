@@ -8,6 +8,7 @@ use crate::feed::{feed, msg};
 use crate::js::{euros, round};
 use crate::json::Json;
 use crate::leavers::first_word;
+use crate::staff::top_role;
 use crate::state::{Contract, FeedMessage, GameState, Person, Product, Team};
 
 struct Risk<'a> {
@@ -35,7 +36,7 @@ fn builds(p: &Person) -> bool {
         )
 }
 fn runs_company(p: &Person) -> bool {
-    p.role == "ceo" || p.role == "coo" || (p.track == "mgr" && *p.level >= TOP_MANAGER)
+    top_role(&p.role) || (p.track == "mgr" && *p.level >= TOP_MANAGER)
 }
 fn works_on(t: &Team, kind: &str, id: &str) -> bool {
     t.alloc

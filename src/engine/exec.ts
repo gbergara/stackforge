@@ -19,7 +19,7 @@ import { fundingAdvice, nextRound } from "./funding";
 import type { JobPost, GameState, Person, RoleId } from "./types";
 import type { Action } from "./actions";
 import { dateOf, feed, fmt$, peopleRevision, teamOf } from "./core";
-import { TOP_MGR, roleOf } from "./data/people";
+import { TOP_MGR, roleOf, topRole } from "./data/people";
 import { CATS, type CategoryId } from "./data/categories";
 import { opsCover } from "./reliability";
 import { opportunities } from "./rivals";
@@ -31,6 +31,7 @@ import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
 import { adbudg } from "./models";
 import { buildHasRoom, dutyOfRole, newTeamNeed, pooledNeeds, supportOverstaffed, teamAsks } from "./leadership";
+import { seenReport, strategist } from "./strategist";
 import { advisorDone, advisorProposal, advisorReport, advisorSeat, advisorSteps } from "./advisor";
 import { localMarket } from "./people";
 import { officeMonthly, occupants } from "./offices";
@@ -147,8 +148,7 @@ const qOf = (s: GameState) => {
 };
 /** C-level seat of a person: Executive-level managers (7: CTO, CMO, CFO, VP Sales…), and you as CEO plus the seat of your own role. */
 export function seatOf(p: Person, s?: GameState): string | null {
-  if (p.role === "ceo") return "CEO";
-  if (p.role === "coo") return "COO";
+  if (topRole(p.role)) return p.role.toUpperCase();
   if (p.founder) {
     if (!s) return "CEO";
     const m = mySeat(s);
@@ -172,6 +172,9 @@ export const ceoOf = (s: GameState): Person | undefined => {
 };
 /** A CEO's management skill: business (sales) and operations skill (0–100). */
 export const ceoSkill = (p: Person) => 0.6 * p.sk[3] + 0.4 * p.sk[2];
+/** What a leader's judgement is worth, in a word (shown with tr). */
+export const judgement = (skill: number) => (skill >= 80 ? "sharp" : skill >= 60 ? "solid" : skill >= 40 ? "patchy" : "shaky");
+export const judgementLabels = () => [tr("sharp"), tr("solid"), tr("patchy"), tr("shaky")];
 /** Seats a company of this size should have: [domain, seat, from staff, why]. */
 export const SEATS: [string, string, number, string][] = [
   ["exec", "CEO", 15, "runs strategy and the executive team so you don't have to"],
@@ -184,6 +187,7 @@ export const SEATS: [string, string, number, string][] = [
   ["product", "Chief Product Officer", 25, "what to build: product managers and testing ideas"],
   ["coo", "COO", 40, "runs operations: carries out the plan steps of seats nobody holds"],
   ["security", "CISO", 50, "security of the products and their data: cheaper, shorter breaches"],
+  ["cso", "CSO", 40, "strategic advice: sees what holds the company back and brings the plan to fix it"],
 ];
 /** [M117] The seat you hold yourself. Default: CEO until you hire one; with a hired CEO you can't also be CEO. */
 export function mySeat(s: GameState): string | null {
@@ -193,9 +197,9 @@ export function mySeat(s: GameState): string | null {
   return m;
 }
 const inSeat = (p: Person, d: string) =>
-  d === "coo"
-    ? p.role === "coo"
-    : p.role !== "ceo" && p.role !== "coo" && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d)));
+  d === "coo" || d === "cso"
+    ? p.role === d
+    : !topRole(p.role) && (roleOf(p.role).d === d || (d === "eng" && ["ops", "qa"].includes(roleOf(p.role).d)));
 const hiredIn = (s: GameState, d: string) => execs(s).some((p) => inSeat(p, d));
 /** Your title as founder when it isn't plain "Founder" (for titleOf in people.ts). */
 export const founderTitle = (s: GameState): string | null => {
@@ -284,6 +288,12 @@ export const SEAT_INFO: Record<string, { name: string; is: string; does: string;
     is: "Owns security: the security engineers, how products protect their data, and how fast a breach is contained.",
     does: "Proposes raising the security maturity of every live product and hiring security engineers for it; lifts security engineers' output by up to 4%. With no security engineers yet, proposes the hire but no security work happens until one joins.",
     lack: "Security is whatever the teams find time for: breaches cost the average and take months to find.",
+  },
+  cso: {
+    name: "Chief Strategy Officer",
+    is: "The strategic advisor: looks at the whole company, says what holds it back and in which order to fix it.",
+    does: "Fills Company → Advisor and brings one plan to the quarterly meeting. Skill decides how much they see: a weak one misses most of the hard problems. Sharper in the area they come from; someone hired from outside needs three months to know the company.",
+    lack: "The advisor only warns about what anyone would notice, unless you buy a review from a consultant.",
   },
   coo: {
     name: "Chief Operating Officer",
@@ -1230,15 +1240,14 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
     const w = s.people.find((p) => p.id === o.who);
     if (!w || w.founder) return true;
     if (o.kind === focus?.kinds[0]) return true; // [#352] asked for the focus, its chief brings it
-    if (critical.some((f) => goalSolves(o, f.id, report))) return true; // [#352] nobody overlooks what the advisor calls critical
+    if (critical.some((f) => goalSolves(o, f.id, report))) return true; // [#352] no chief overlooks what is critical
     return hashGauss(`${q}:${w.id}:${o.kind}:${o.pid ?? ""}`) <= normInv(1 - failChance(leaderSkill(w)));
   });
   const keep = seen.filter((o) => o.target !== o.base || o.kind === "enter" || o.kind === "clientRev");
-  // [#352] what the advisor found and no chief brings a goal for: the CPO's goal, or the CEO's without one
-  const adv = advisorProposal(report, keep);
+  // [#352] [#374] what the strategist or the last review found and no chief brings a goal for: the CSO's goal, or the CEO's
+  const adv = advisorProposal(seenReport(s, report), keep);
   if (adv) {
-    const cpo = seatHolder(s, "product"),
-      who = cpo.who && !cpo.you ? cpo.who : (ceo ?? me);
+    const who = strategist(s) ?? ceo ?? me;
     keep.push({ ...adv, id: `o${s.day}-${n++}`, who: who.id, seat: who.founder ? "CEO" : (seatOf(who) ?? "") });
   }
   for (const o of keep) if (o.kind === "heads") o.planV = 4; // [#353] made by today's rules: fixHeadsPlans has nothing to repair
@@ -1443,7 +1452,7 @@ export function planText(s: GameState, okrs: Okr[]): FeedText {
 /** [M118] Which seat owns a step: marketing steps belong to the CMO, hiring to the Head of People, and so on. */
 export function stepSeat(st: Step): string {
   const [k, a] = st.key.split(":");
-  if (k === "advisor") return "product";
+  if (k === "advisor") return "cso";
   if (k === "job")
     return a === "mkt" || a === "marketing"
       ? "marketing"
@@ -1478,7 +1487,7 @@ export function stepSeat(st: Step): string {
 }
 /** A leader's skill at getting things done in their seat (0–100): leadership and the craft of the seat. */
 export const leaderSkill = (p: Person) =>
-  p.role === "ceo" || p.role === "coo"
+  topRole(p.role)
     ? ceoSkill(p)
     : 0.5 * (p.lead ?? 0) +
       0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
@@ -1830,7 +1839,7 @@ const FAILS = [
   (who: string) => feedMsg("{{who}} handed it to someone who never followed up", { who }),
 ];
 /** Inverse of the standard normal CDF (Acklam's rational approximation). */
-function normInv(p: number): number {
+export function normInv(p: number): number {
   const a = [-39.6968302866538, 220.946098424521, -275.928510446969, 138.357751867269, -30.6647980661472, 2.50662827745924],
     b = [-54.4760987982241, 161.585836858041, -155.698979859887, 66.8013118877197, -13.2806815528857],
     c = [-0.00778489400243029, -0.322396458041136, -2.40075827716184, -2.54973253934373, 4.37466414146497, 2.93816398269878],
@@ -1880,7 +1889,7 @@ export function ceoArrives(s: GameState) {
 }
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
-export const isCLevel = (p: Person) => !p.founder && (p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR));
+export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));
 /** Take C-levels out of every team (they lead departments, not squads). Returns how many moved. */
 export function clevelsOutOfTeams(s: GameState): number {
   let n = 0;
@@ -1950,7 +1959,7 @@ export function deptBoost(s: GameState, p: Person): number {
     for (const x of arr)
       if (isCLevel(x)) {
         leaders.push({ p: x, lead: x.lead ?? 0, role: x.role, track: x.track, level: x.level });
-        if (x.role !== "ceo" && x.role !== "coo") {
+        if (!topRole(x.role)) {
           const k = fam(roleOf(x.role).d);
           m[k] = Math.max(m[k] ?? 1, 1 + (0.04 * (x.lead ?? 0)) / 100);
         }
@@ -2178,6 +2187,7 @@ export function planFor(s: GameState, o: Okr): Step[] {
     case "advisor":
       for (const st of advisorSteps(
         s,
+        o,
         (s.exec?.props ?? []).filter((x) => x.id !== o.id && !s.exec?.held),
       ))
         out.push({ ...st, id: `${o.id}-${st.id}` });

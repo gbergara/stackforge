@@ -17,6 +17,7 @@ use crate::outsourcing::security_rate;
 use crate::permits::{self, Way, Worker};
 use crate::posting::Post;
 use crate::severance::{engaged, has_entity, has_or_awaits};
+use crate::staff::top_role;
 use crate::state::{
     Applicant, CareerEv, ExitRecSnapGear, FeedMessage, GameState, GameStateEorAcc, Inbound,
     JobClauses, JobPost, Office, PendingHire, PendingHireA, Permit, Person, Team,
@@ -102,9 +103,9 @@ pub fn blocked(s: &GameState, mode: &str) -> Option<FeedMessage> {
         "Every desk is taken. Rent more space or open a branch (Company → Offices), or hire remote.",
     )
 }
-/// There is one CEO and one COO.
+/// There is one CEO, one COO and one CSO.
 pub fn seat_taken(s: &GameState, role: &str) -> Option<FeedMessage> {
-    if role != "ceo" && role != "coo" {
+    if !top_role(role) {
         return None;
     }
     let who = s.people.iter().find(|p| p.role == role && !is_founder(p))?;

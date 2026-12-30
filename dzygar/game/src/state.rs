@@ -1043,6 +1043,29 @@ pub struct Incorp {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameStateStratWas {
+    pub id: String,
+    pub role: String,
+    pub track: String,
+    pub level: Num,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameStateStratReview {
+    pub day: Num,
+    pub kind: String,
+    pub ids: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GameStateStrat {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub was: Option<GameStateStratWas>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<GameStateStratReview>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct GameStateEres {
     pub applied: Num,
     pub ready: Num,
@@ -3305,6 +3328,8 @@ pub struct GameState {
     pub gestor: Option<String>,
     #[serde(rename = "paperUntil", default, skip_serializing_if = "Option::is_none")]
     pub paper_until: Option<Num>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub strat: Option<GameStateStrat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub eres: Option<GameStateEres>,
     pub bank: bool,

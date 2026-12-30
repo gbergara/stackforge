@@ -6,6 +6,7 @@ use crate::ids::{Places, ids, places};
 use crate::js::pow;
 use crate::json::Num;
 use crate::skills::{RoleInfo, Roles, Skills, read, sync};
+use crate::staff::top_role;
 use crate::state::{GameState, Person, Team};
 use crate::tables::tables;
 
@@ -91,8 +92,7 @@ pub fn is_founder(p: &Person) -> bool {
 }
 /// Chief executive, chief operating officer, or the head of a department.
 pub fn is_c_level(p: &Person) -> bool {
-    !is_founder(p)
-        && (p.role == "ceo" || p.role == "coo" || (p.track == "mgr" && *p.level >= TOP_MANAGER))
+    !is_founder(p) && (top_role(&p.role) || (p.track == "mgr" && *p.level >= TOP_MANAGER))
 }
 /// Part of the day spent leading a team.
 pub fn lead_share(p: &Person) -> f64 {
@@ -197,11 +197,10 @@ fn founder_seat<'a>(s: &'a GameState, roles: &Roles) -> Option<&'a str> {
         let dept = roles.get(roles.index(&p.role)).role.dept;
         match seat {
             "exec" => p.role == "ceo" && !is_founder(p),
-            "coo" => p.role == "coo" && !is_founder(p),
+            "coo" | "cso" => p.role == seat && !is_founder(p),
             _ => {
                 is_c_level(p)
-                    && p.role != "ceo"
-                    && p.role != "coo"
+                    && !top_role(&p.role)
                     && (dept == seat || (seat == "eng" && matches!(dept, "ops" | "qa")))
             }
         }
@@ -229,7 +228,7 @@ impl Leadership {
             }
         };
         let heads = || s.people.iter().filter(|p| is_c_level(p));
-        for p in heads().filter(|p| p.role != "ceo" && p.role != "coo") {
+        for p in heads().filter(|p| !top_role(&p.role)) {
             raise(family(roles.get(roles.index(&p.role)).role.dept), *p.lead);
         }
         let seat = founder_seat(s, roles).filter(|seat| *seat != "exec");

@@ -94,6 +94,7 @@ export const ROLE_OCC: Record<string, string> = {
   ceo: "11-1011.00",
   pm: "11-3021.00",
   coo: "11-1021.00",
+  cso: "11-1011.00", // O*NET lists the chief strategy officer among chief executives
   security: "15-1212.00",
   dba: "15-1242.00",
 };

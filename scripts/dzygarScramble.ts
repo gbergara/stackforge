@@ -16,7 +16,7 @@ import { marketRole, payWhere } from "../src/engine/wages";
 import { dayRate } from "../src/engine/data/gigs";
 import { CARS, HOMES } from "../src/engine/data/life";
 import { CITIES } from "../src/engine/data/offices";
-import { ROLES } from "../src/engine/data/people";
+import { ROLES, topRole } from "../src/engine/data/people";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { BANKS } from "../src/engine/data/banks";
 import { FILING, filingOf } from "../src/engine/data/gestorias";
@@ -70,7 +70,7 @@ export function scramble(s: GameState, seed: number) {
     for (const k of ["care", "rel", "sec", "db"] as const) p[k] = maybe(0.7, r.range(0, 100));
     if (p.founder) continue;
     p.hired = day - r.int(0, 60);
-    if (r.chance(0.6)) p.role = r.pick(ROLES.filter((x) => x.id !== "founder" && (i < 30 || (x.id !== "ceo" && x.id !== "coo")))).id;
+    if (r.chance(0.6)) p.role = r.pick(ROLES.filter((x) => x.id !== "founder" && (i < 30 || !topRole(x.id)))).id;
     p.track = r.chance(0.2) ? "mgr" : "ic";
     p.level = r.int(0, r.chance(0.1) ? 7 : 5);
     p.rd = maybe(0.07, true);
@@ -2411,7 +2411,20 @@ export function scrambleExec(s: GameState, seed: number, step: number) {
   const staff = s.people.filter((p) => !p.founder);
   const chiefs = r.pick([0, 1, 3, 9]);
   staff.slice(0, chiefs).forEach((p, i) => {
-    const role = r.pick(["ceo", "coo", "backend", "marketer", "accountant", "recruiter", "lawyer", "sales", "pm", "security", "support"]);
+    const role = r.pick([
+      "ceo",
+      "coo",
+      "cso",
+      "backend",
+      "marketer",
+      "accountant",
+      "recruiter",
+      "lawyer",
+      "sales",
+      "pm",
+      "security",
+      "support",
+    ]);
     Object.assign(p, { track: "mgr", level: r.pick([7, 8]), lead: r.int(0, 99) });
     p.role = (i ? role : r.pick(["ceo", "backend", role])) as typeof p.role;
     p.sk = [r.int(5, 99), r.int(5, 99), r.int(5, 99), r.int(5, 99)];

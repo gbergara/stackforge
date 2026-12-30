@@ -10,6 +10,7 @@ use crate::hr;
 use crate::js::{euros, round};
 use crate::json::Num;
 use crate::money::spend;
+use crate::staff::top_role;
 use crate::state::{FeedMessage, GameState, JobPost, JobPostBrief, Office};
 use crate::tables::tables;
 
@@ -143,7 +144,7 @@ pub fn taken(s: &GameState, o: &Post) -> Option<FeedMessage> {
         return Some(why);
     }
     let hiring = |top: String| msg("You're already hiring a {{top}}.", &[("top", top.into())]);
-    let seat = o.role == "ceo" || o.role == "coo";
+    let seat = top_role(&o.role);
     if seat && s.jobs.iter().any(|j| j.role == o.role) {
         return Some(hiring(o.role.to_uppercase()));
     }
@@ -220,7 +221,7 @@ pub fn post_job(s: &mut GameState, mut o: Post) -> Result<(), FeedMessage> {
         return Err(why);
     }
     let manager = o.mgr == Some(true);
-    let single = (manager && o.lvl >= TOP_MANAGER) || o.role == "ceo" || o.role == "coo";
+    let single = (manager && o.lvl >= TOP_MANAGER) || top_role(&o.role);
     let n = if single {
         1.0
     } else {

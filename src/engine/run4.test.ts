@@ -7,6 +7,7 @@ import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
 import { setMentor } from "./people";
 import { execTaken, inboundTick } from "./hiring";
+import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
 import { proposeBudget } from "./budget";
@@ -129,9 +130,7 @@ describe("Stability run 4 findings", () => {
     for (let d = 0; d < 3000; d++) {
       s.day++;
       inboundTick(s);
-      s.inbound = s.inbound.filter((a) =>
-        a.role !== "ceo" && a.role !== "coo" ? a.exp > s.day : (expect(a.role).not.toMatch(/^c[eo]o$/), false),
-      );
+      s.inbound = s.inbound.filter((a) => (!topRole(a.role) ? a.exp > s.day : (expect(a.role).not.toMatch(/^c[eos]o$/), false)));
     }
     s.company!.form = "llc"; // a company that can hire
     s.bank = true;

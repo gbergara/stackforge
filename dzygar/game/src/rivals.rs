@@ -11,6 +11,7 @@ use crate::json::Num;
 use crate::market::{adopted, attraction, hype, hype_at, new_rival, years};
 use crate::rng::hash_gauss;
 use crate::staff::seat_holder;
+use crate::staff::top_role;
 use crate::state::{Founder, GameState, Person, Product, Rival, Suit};
 use crate::sunset::sale_value;
 use crate::tables::{Category, tables};
@@ -273,7 +274,7 @@ pub fn founders(s: &mut GameState) {
 
 /// How well someone reads a market or runs a company.
 pub fn leader_skill(p: &Person) -> f64 {
-    if p.role == "ceo" || p.role == "coo" {
+    if top_role(&p.role) {
         return 0.6 * *p.sk[3] + 0.4 * *p.sk[2];
     }
     let builds = matches!(department(&p.role), "eng" | "ops" | "qa");

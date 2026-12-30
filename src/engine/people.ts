@@ -22,7 +22,7 @@ import { isHoliday, onHoliday, holidayName } from "./holidays";
 import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
 import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, peopleRevision, rng, teamOf, touchPeople, year } from "./core";
 import { banister, clamp, ewma } from "./models";
-import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, isManagement, roleOf } from "./data/people";
+import { BAND, CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, isManagement, roleOf, topRole } from "./data/people";
 import { returnGear, fatigueMult, sickMult, gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, lifeTick, outgoings } from "./life";
 import { TECH_K } from "./work";
@@ -99,8 +99,7 @@ export const setFounderSeat = (v: string | null) => {
   founderSeat = v;
 };
 export function mgrTitle(role: string, level: number): string {
-  if (role === "ceo") return "CEO";
-  if (role === "coo") return "COO";
+  if (topRole(role)) return role.toUpperCase();
   const d = roleOf(role as never).d;
   if (level < 4) return tr("Team Lead · {{l}}", { l: roleOf(role as never).l });
   const T: Record<string, [string, string, string, string]> = {
@@ -222,13 +221,24 @@ export const jobTitles = () => [
   ...["Engineering Manager", "CTO", "Head of Infrastructure", "QA Manager", "Head of Quality", "Design Manager", "Head of Design"],
   ...["Head of Product", "Chief Product Officer", "Security Manager", "CISO", "Sales Manager", "VP of Sales", "Marketing Manager"],
   ...["CMO", "Support Manager", "Head of Customer Success", "Finance Manager", "CFO", "People Manager", "Head of People"],
-  ...["Head of Legal", "General Counsel", "Manager", "Director", "Founder", "Founder & Chair", "CEO", "COO", "Chief Executive Officer"],
+  ...[
+    "Head of Legal",
+    "General Counsel",
+    "Manager",
+    "Director",
+    "Founder",
+    "Founder & Chair",
+    "CEO",
+    "COO",
+    "CSO",
+    "Chief Executive Officer",
+  ],
 ];
 /** The title a job post advertises. */
 export const postTitle = (role: string, lvl: number, mgr?: boolean) =>
   mgr && lvl >= 3 ? mgrTitle(role, lvl) : `${LV[Math.min(TOP_IC, Math.max(0, lvl))]} ${roleOf(role as never).l}`;
 export const titleOf = (p: Person) =>
-  p.role === "ceo" || p.role === "coo"
+  topRole(p.role)
     ? p.role.toUpperCase()
     : p.founder && founderSeat
       ? founderSeat

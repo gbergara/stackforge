@@ -11,7 +11,15 @@ game.onload = async () => {
   const w = game.contentWindow, d = w.document, sf = w.__sf;
   let context = "fixture";
   try {
-    const state = STATES.map(JSON.parse).find(s => s.people.some(p => p.role === "ceo" && !p.founder));
+    // the bots don't always hire a CEO: without one, somebody in the biggest company takes the job
+    const all = STATES.map(JSON.parse).sort((a, b) => b.people.length - a.people.length);
+    const hasCeo = s => s.people.some(p => p.role === "ceo" && !p.founder);
+    const state = all.find(hasCeo) ?? all[0];
+    if (!hasCeo(state)) {
+      const boss = state.people.find(p => !p.founder && p.role !== "support");
+      Object.assign(boss, { role: "ceo", track: "mgr", level: 7 });
+      for (const t of state.teams) t.members = t.members.filter(id => id !== boss.id);
+    }
     state.speed = 0;
     state.cash = Math.max(state.cash, 1_000_000);
     state.company.form = "llc";

@@ -299,6 +299,21 @@ pub static ROLES: &[(&str, Role)] = &[
         },
     ),
     (
+        "cso",
+        Role {
+            dept: "exec",
+            w: [0.0, 0.0, 0.4, 0.6],
+            importance: [
+                1.75, 1.88, 1.91, 1.5, 2.0, 0.0, 3.88, 4.0, 3.81, 3.12, 4.25, 4.25, 3.48,
+            ],
+            can: [
+                false, false, false, false, false, false, false, false, false,
+            ],
+            pace: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            ad: &[11, 7, 8],
+        },
+    ),
+    (
         "security",
         Role {
             dept: "security",

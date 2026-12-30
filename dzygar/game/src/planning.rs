@@ -71,7 +71,7 @@ fn size(s: &GameState) -> usize {
 /// The plan to propose: the most valuable goals first, counting once what two of them cover (greedy maximum
 /// coverage: Nemhauser, Wolsey & Fisher 1978).
 pub fn recommended(s: &mut GameState, goals: &[Okr]) -> Vec<Okr> {
-    let r = Report::new(s);
+    let r = Report::new(s).seen(s, None);
     let tight = pace(s, 0.0).months < SAFE_MONTHS;
     let plan = s.exec.as_ref().and_then(|e| e.strategy.as_ref());
     let fit = |kind: &str| {

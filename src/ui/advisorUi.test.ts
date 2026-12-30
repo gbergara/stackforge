@@ -7,7 +7,7 @@ import { registerNow } from "../engine/incorporation";
 import { createProduct } from "../engine/products";
 import { Advisor } from "./Advisor";
 import { Leadership } from "./screens/Leadership";
-import { adoptAdvisorGoal } from "../engine/advisor";
+import { adoptAdvisorGoal, advisorReport } from "../engine/advisor";
 import { makePerson } from "../engine/hiring";
 
 describe("[#335] advisor screen", () => {
@@ -31,6 +31,12 @@ describe("[#335] advisor screen", () => {
     p.debt = 80;
     p.gtm = { marketing: 0, sales: 1, support: 1, ops: 0.5, sre: 0, sec: 0 };
     s.products.push(p);
+    const alone = renderToStaticMarkup(createElement(Advisor, { s, go: () => {} }));
+    expect(alone).toContain("Nobody advises you");
+    expect(alone).toContain("Nobody is looking");
+    expect(alone).not.toContain("Industry lock");
+    for (const way of ["review", "promote", "hire"]) expect(alone).toContain(`data-advice-way="${way}"`);
+    s.strat = { review: { day: s.day, kind: "top", ids: advisorReport(s).findings.map((f) => f.id) } };
     const html = renderToStaticMarkup(createElement(Advisor, { s, go: () => {} }));
     expect(html).toContain("Company advisor");
     expect(html).toContain("Product portfolio diagnosis");
@@ -43,14 +49,14 @@ describe("[#335] advisor screen", () => {
     expect(html).toContain("Add to quarterly goals");
   });
 
-  it("shows an adopted advisor goal in the quarterly plan owned by the CPO", () => {
+  it("shows an adopted advisor goal in the quarterly plan owned by the CSO", () => {
     const s = newGame(2, "mad", "UiPlan", 2013);
     s.savings += 2000;
     registerNow(s, "UiPlan", "llc");
     s.cash = 30_000_000;
-    const cpo = makePerson(s, { name: "Ada Product", cc: "ES", sk: [70, 80, 70, 90], techs: ["PHP"], trait: "Calm" }, "pm", 7000);
-    Object.assign(cpo, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
-    s.people.push(cpo);
+    const cso = makePerson(s, { name: "Ada Plan", cc: "ES", sk: [70, 80, 99, 99], techs: ["PHP"], trait: "Calm" }, "cso", 7000);
+    Object.assign(cso, { track: "mgr", level: 7, lead: 100, hired: s.day - 200, eng: "employee" });
+    s.people.push(cso);
     const p = createProduct(s, {
       name: "Saturated",
       cat: "saas",
@@ -66,7 +72,7 @@ describe("[#335] advisor screen", () => {
     expect(adoptAdvisorGoal(s)).toContain("Advisor plan added");
     const html = renderToStaticMarkup(createElement(Leadership, { s }));
     expect(html).toContain("Fix what the company advisor found");
-    expect(html).toContain("Chief Product Officer");
+    expect(html).toContain("CSO");
     expect(html).toContain("Company · Advisor");
   });
 });

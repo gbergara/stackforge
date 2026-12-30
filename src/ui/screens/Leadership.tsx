@@ -1,6 +1,7 @@
 import { say } from "../../i18n/messages";
 import { SortableTable } from "../SortableTable";
-import { advisorReport, type AdvisorFinding, type AdvisorReport } from "../../engine/advisor";
+import { seenReport } from "../../engine/strategist";
+import type { AdvisorFinding, AdvisorReport } from "../../engine/advisor";
 import { cantAfford, goalPace, goalSolves, planCoverage, planSize, recommended, seatWorries } from "../../engine/planning";
 import { runway } from "../../engine/runway";
 import { tr, tx } from "../../i18n";
@@ -28,6 +29,7 @@ import {
   seatHolder,
   mySeat,
   hasExecTeam,
+  judgement,
   EXEC_PICK_MAX,
   focusOptions,
   type Okr,
@@ -99,9 +101,11 @@ const JOB: Record<string, string> = {
   legal: "lawyer:7",
   product: "pm:7",
   coo: "coo:7",
+  cso: "cso:7",
   security: "security:7",
 };
-const hire = (d: string) => {
+/** Opens the hiring screen on the post for a seat. */
+export const hire = (d: string) => {
   sessionStorage.setItem("sf.jobpos", JOB[d]);
   openDeep("team", { team: "hiring" });
 };
@@ -617,8 +621,12 @@ function Seat({ s, d, w }: { s: GameState; d: string; w?: AdvisorFinding }) {
               </button>
             )
           ) : (
-            <button type="button" className="btn sm ghost" onClick={() => dispatch({ t: "mySeat", d })}>
-              {tr("Take this seat")}
+            <button
+              type="button"
+              className="btn sm ghost"
+              onClick={() => (d === "cso" ? openDeep("company", { company: "advisor" }) : dispatch({ t: "mySeat", d }))}
+            >
+              {d === "cso" ? tr("See your options") : tr("Take this seat")}
             </button>
           )}
           <button type="button" className="btn sm" onClick={() => hire(d)}>
@@ -635,7 +643,7 @@ export function Leadership({ s }: { s: GameState }) {
   const e = s.exec,
     ceo = ceoOf(s),
     me = s.people.find((p) => p.founder)!,
-    r = advisorReport(s),
+    r = seenReport(s),
     worries = seatWorries(r),
     live = e?.held ? e.props.filter((o) => e.picked.includes(o.id)) : [],
     pace = live.map((o) => goalPace(s, o)),
@@ -665,7 +673,7 @@ export function Leadership({ s }: { s: GameState }) {
                 <span title={tr("A weaker CEO misreads the numbers more often and drops more of the work")}>
                   {tr("Set by {{name}}, CEO. Judgement: {{v0}} ({{v1}}/100)", {
                     name: ceo.name,
-                    v0: tr(ceoSkill(ceo) >= 80 ? "sharp" : ceoSkill(ceo) >= 60 ? "solid" : ceoSkill(ceo) >= 40 ? "patchy" : "shaky"),
+                    v0: tr(judgement(ceoSkill(ceo))),
                     v1: Math.round(ceoSkill(ceo)),
                   })}
                 </span>

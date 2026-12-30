@@ -52,6 +52,7 @@ pub fn role_pay(role: &str, y: f64) -> f64 {
         "recruiter" => 0.8,
         "lawyer" => 1.05,
         "coo" => 1.35,
+        "cso" => 1.25,
         "security" | "sre" => 1.1,
         "ceo" => 1.5,
         _ => 1.0,

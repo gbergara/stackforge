@@ -16,8 +16,9 @@ import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 import { advise, playKey } from "../src/engine/advice";
-import { ceoOf, hasExecTeam, mySeat } from "../src/engine/exec";
-import { TOP_MGR } from "../src/engine/data/people";
+import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
+import { canLeadStrategy, csoPay, review, reviewFee, REVIEWS, strategist } from "../src/engine/strategist";
+import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
 import { act as engineAct, dateStr, newGame, tick, type GameState } from "../src/engine";
 import { veteran } from "../src/engine/state";
@@ -106,6 +107,7 @@ const ROLES = [
   "dba",
   "mobile",
   "coo",
+  "cso",
   "ceo",
 ] as const;
 const shadow = process.env.SHADOW ? new ShadowWorkforceMonitor("float64") : null;
@@ -267,6 +269,27 @@ function ceoRoutine(s: GameState, d: number, A: Act) {
   if (!s.research?.auto) A(s, { t: "rdSettings", auto: true, time: 0.1 } as never);
   if (s.people.length >= 15 && d % 30 === 0) A(s, { t: "autoOrgs" } as never); // departments and directors, as teams grow (#348)
   if (s.products.length && s.people.length >= 15 && mySeat(s) === "exec" && !ceoOf(s)) A(s, { t: "mySeat", d: "product" } as never); // [#348] hold the CPO seat until a PM reaches Executive
+  // [#374] strategic advice the three ways: a review while small, a promotion, a hire
+  if (d % 45 === 0 && s.company && !strategist(s)) {
+    const lead = s.people.filter(canLeadStrategy).sort((a, b) => ceoSkill(b) - ceoSkill(a))[0];
+    if (lead && s.people.length >= 12) A(s, { t: "appointCso", id: lead.id } as never);
+    else if (s.people.length >= 12 && s.cash > 12 * csoPay(s, s.people[0]) && !s.jobs.some((j) => j.role === "cso"))
+      A(s, {
+        t: "postJob",
+        role: "cso",
+        lvl: TOP_MGR,
+        mgr: true,
+        sal: csoPay(s, s.people[0]),
+        remote: "remote",
+        lang: "",
+        chan: "board",
+        team: "",
+      } as never);
+    else {
+      const k = REVIEWS.filter((x) => reviewFee(s, x) < s.cash * 0.05).at(-1);
+      if (k && !review(s)) A(s, { t: "buyReview", kind: k.id } as never);
+    }
+  }
   if (hasExecTeam(s) && !s.exec?.props.some((o) => o.kind === "advisor" && o.end == null)) A(s, { t: "advisorAdopt" } as never); // [#348] exercise the strategic advisor plan
   {
     const goal = s.exec?.props.find((o) => o.kind === "advisor" && o.end == null),
@@ -954,6 +977,11 @@ for (const seed of seeds) {
       },
       // [#348] strategy advisor, executive plan, seats and events
       () => act(s, { t: "advisorAdopt" }),
+      () => act(s, { t: "buyReview", kind: pick(REVIEWS)!.id }),
+      () => act(s, { t: "appointCso", id: pick(s.people)!.id }),
+      () => {
+        if (rnd() < 0.2) act(s, { t: "returnCso" });
+      },
       () => {
         const p = pick(s.products),
           ad = p ? advise(s, p) : null,
@@ -988,7 +1016,7 @@ for (const seed of seeds) {
       () =>
         act(s, {
           t: "mySeat",
-          d: pick([null, "exec", "eng", "marketing", "sales", "finance", "people", "legal", "product", "coo", "security"]),
+          d: pick([null, "exec", "eng", "marketing", "sales", "finance", "people", "legal", "product", "coo", "cso", "security"]),
         } as never),
       () => act(s, { t: "postAsks" } as never),
       () => act(s, { t: "holdEvent", k: pick(["lunch", "offsite", "party", "hackathon", "allhands"]), team: pick(s.teams)?.id } as never),
@@ -1033,7 +1061,7 @@ for (const seed of seeds) {
       },
       () => {
         const leader = (p: { founder?: boolean; role: string; track?: string; level: number }) =>
-          p.founder || p.role === "ceo" || p.role === "coo" || (p.track === "mgr" && p.level >= TOP_MGR);
+          p.founder || topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR);
         let tm = pick(
           s.teams.filter(
             (t) =>

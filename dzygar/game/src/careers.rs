@@ -13,6 +13,7 @@ use crate::managers;
 use crate::morale;
 use crate::notice;
 use crate::severance::severance;
+use crate::staff::top_role;
 use crate::state::{CareerEv, FeedMessage, GameState, Person};
 use crate::tables::tables;
 
@@ -65,8 +66,7 @@ fn step(names: &[&'static str], level: f64) -> &'static str {
 }
 pub fn manager_title(role: &str, level: f64) -> String {
     let titles = match (role, department(role)) {
-        ("ceo", _) => return "CEO".into(),
-        ("coo", _) => return "COO".into(),
+        (top, _) if top_role(top) => return top.to_uppercase(),
         _ if level < 4.0 => return format!("Team Lead · {}", role_label(role)),
         (_, "eng") => [
             "Engineering Manager",
@@ -154,10 +154,8 @@ pub fn post_title(role: &str, level: f64, manager: bool) -> String {
 /// Someone's job title. The founder's depends on the seat they hold, so it is not for them.
 pub fn title(p: &Person) -> String {
     let role = role_label(&p.role);
-    match p.role.as_str() {
-        "ceo" => return "CEO".into(),
-        "coo" => return "COO".into(),
-        _ => {}
+    if top_role(&p.role) {
+        return p.role.to_uppercase();
     }
     if manages(p) && *p.level >= 4.0 {
         return manager_title(&p.role, *p.level);

@@ -3,17 +3,37 @@ import { say } from "../i18n/messages";
 import { useState } from "react";
 import {
   ADVISOR_AREAS,
-  advisorReport,
   type AdvisorAction,
   type AdvisorArea,
   type AdvisorFinding,
   type AdvisorReport,
   type AdvisorSeverity,
 } from "../engine/advisor";
-import { hasExecTeam } from "../engine/exec";
-import { fmt$, fmtN } from "../engine";
+import { ceoSkill, hasExecTeam, judgement } from "../engine/exec";
+import {
+  canLeadStrategy,
+  csoPay,
+  homeArea,
+  knows,
+  oldJob,
+  review,
+  REVIEW_DAYS,
+  REVIEWS,
+  reviewDays,
+  reviewFee,
+  seenReport,
+  strategist,
+  strategySkill,
+  weakAreas,
+} from "../engine/strategist";
+import { titleOf } from "../engine/people";
+import { perLang } from "../i18n/core";
+import type { GameState, Person } from "../engine/types";
+import { hire } from "./screens/Leadership";
+import { dateStr, fmt$, fmtN } from "../engine";
 import { tr, tx } from "../i18n";
 import { Av, Pill, openDeep, useDeepTab, type Props } from "./kit";
+import { openPerson } from "./face";
 import { dispatch } from "./store";
 import { CATS, MODELS } from "../engine/data/categories";
 import { INDUSTRY } from "../engine/data/industries";
@@ -38,17 +58,29 @@ function goPlace(spec?: string, product?: string) {
 }
 
 /** One area: how it's doing and who answers for it. Pressing it shows only that area. */
-function AreaTile({ r, a, on, set }: { r: AdvisorReport; a: AdvisorArea; on: boolean; set: () => void }) {
+function AreaTile({ s, r, a, on, set }: { s: GameState; r: AdvisorReport; a: AdvisorArea; on: boolean; set: () => void }) {
   const f = r.findings.filter((x) => x.area === a),
     crit = f.filter((x) => x.severity === "critical").length,
     warn = f.filter((x) => x.severity === "warn").length,
     who = r.owners[a],
-    k = crit ? "bad" : warn ? "warn" : "good";
+    cso = strategist(s),
+    looked = cso ? !weakAreas(s, cso).includes(a) : !!review(s),
+    k = crit ? "bad" : warn ? "warn" : looked ? "good" : "info";
   return (
     <button type="button" className={"advarea " + k} aria-pressed={on} onClick={set} data-advisor-area={a}>
       <span className="row between">
         <b>{tr(AREA[a].l)}</b>
-        <Pill k={k}>{crit ? tr("Critical: {{n}}", { n: crit }) : warn ? tr("Watch: {{n}}", { n: warn }) : tr("Fine")}</Pill>
+        <Pill k={k}>
+          {crit
+            ? tr("Critical: {{n}}", { n: crit })
+            : warn
+              ? tr("Watch: {{n}}", { n: warn })
+              : looked
+                ? tr("Fine")
+                : cso
+                  ? tr("Not looked at closely")
+                  : tr("Nobody is looking")}
+        </Pill>
       </span>
       <span className="row tiny mute" style={{ gap: 5 }}>
         {who ? (
@@ -121,8 +153,182 @@ function FindingCard({ f, acts }: { f: AdvisorFinding; acts: AdvisorAction[] }) 
   );
 }
 
+/** Who sells a review, in words. */
+const SELLER = perLang(
+  (): Record<string, { l: string; tip: string }> => ({
+    solo: { l: tr("A young consultant"), tip: tr("Sees the easy problems and few of the rest.") },
+    firm: { l: tr("An established firm"), tip: tr("Sees most problems, but few of the hard ones.") },
+    top: { l: tr("A top firm"), tip: tr("Misses little: also most of the hard ones, such as a market that is full.") },
+  }),
+);
+
+/** Who advises you, and the three ways to get someone. */
+function Who({ s, r }: { s: GameState; r: AdvisorReport }) {
+  const cso = strategist(s),
+    v = review(s),
+    [more, setMore] = useState(false),
+    open = more || (!cso && !v);
+  return (
+    <section className="card stack" style={{ gap: 10, marginBottom: 12 }} aria-label={tr("Who advises you")}>
+      <div className="row between wrap" style={{ gap: 10 }}>
+        {cso ? (
+          <Holder s={s} p={cso} />
+        ) : (
+          <div>
+            <h2 style={{ margin: 0 }}>{v ? tr("A consultant's report") : tr("Nobody advises you")}</h2>
+            {!v && (
+              <span className="small mute">
+                {tr("You only see what anyone would notice. The better your advisor, the more problems they find.")}
+              </span>
+            )}
+          </div>
+        )}
+        {(cso || v) && (
+          <button type="button" className="btn sm ghost" aria-expanded={open} onClick={() => setMore(!more)}>
+            {tr("Get advice")}
+          </button>
+        )}
+      </div>
+      {v && (
+        <p className="small" style={{ margin: 0 }}>
+          {tr("{{who}}, {{date}}. Problems found: {{n}}, still open: {{open}}. Good for {{days}} more days.", {
+            who: SELLER[v.kind]?.l ?? "",
+            date: dateStr(s, v.day),
+            n: v.ids.length,
+            open: v.ids.filter((id) => r.findings.some((f) => f.id === id)).length,
+            days: REVIEW_DAYS - (s.day - v.day),
+          })}
+        </p>
+      )}
+      {open && <Ways s={s} cso={!!cso} />}
+    </section>
+  );
+}
+
+function Holder({ s, p }: { s: GameState; p: Person }) {
+  const know = knows(s, p),
+    weak = weakAreas(s, p),
+    home = homeArea(s, p),
+    others = ADVISOR_AREAS.filter((a) => a !== home),
+    skill = strategySkill(s, p, others[0]);
+  return (
+    <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
+      <Av p={p} />
+      <div className="stack" style={{ gap: 3 }}>
+        <span>
+          <button type="button" className="alink" onClick={() => openPerson(p.id)}>
+            <b>{p.name}</b>
+          </button>{" "}
+          <span className="small mute">CSO</span>
+        </span>
+        <span className="small">
+          {tr("Judgement: {{word}} ({{n}}/100). Best at: {{area}}.", {
+            word: tr(judgement(skill)),
+            n: Math.max(0, Math.round(skill)),
+            area: tr(AREA[home].l),
+          })}
+        </span>
+        {know < 1 && (
+          <span className="small warn">
+            {tr("Still getting to know the company: {{n}}%. They miss more until then.", { n: Math.round(know * 100) })}
+          </span>
+        )}
+        {weak.length > 0 && (
+          <span className="small warn">
+            {tr("Likely to miss problems in: {{areas}}.", { areas: weak.map((a) => tr(AREA[a].l)).join(", ") })}
+          </span>
+        )}
+        {oldJob(s, p) && (
+          <button type="button" className="btn sm ghost" style={{ justifySelf: "start" }} onClick={() => dispatch({ t: "returnCso" })}>
+            {tr("Give them their old job back")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Ways({ s, cso }: { s: GameState; cso: boolean }) {
+  const leaders = s.people
+    .filter(canLeadStrategy)
+    .sort((a, b) => ceoSkill(b) - ceoSkill(a))
+    .slice(0, 4);
+  return (
+    <div className="adviceways">
+      <div className="stack" style={{ gap: 8 }} data-advice-way="review">
+        <b>{tr("Buy a review")}</b>
+        <span className="small mute">
+          {tr("One look at the company, {{n}} working days of a consultant's time. The report is good for three months.", {
+            n: reviewDays(s),
+          })}
+        </span>
+        {REVIEWS.map((k) => {
+          const fee = reviewFee(s, k),
+            short = !s.company || s.cash < fee;
+          return (
+            <div key={k.id} className="adviceoffer">
+              <span className="small">
+                <b>{SELLER[k.id].l}</b>
+                <br />
+                <span className="mute">{SELLER[k.id].tip}</span>
+              </span>
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={tr("Buy a review: {{who}}, {{fee}}", { who: SELLER[k.id].l, fee: fmt$(fee) })}
+                aria-disabled={short ? "true" : undefined}
+                title={short ? (s.company ? tr("Not enough cash") : tr("Register a company first (Company screen).")) : undefined}
+                onClick={() => !short && dispatch({ t: "buyReview", kind: k.id })}
+              >
+                {fmt$(fee)}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+      {!cso && (
+        <div className="stack" style={{ gap: 8 }} data-advice-way="promote">
+          <b>{tr("Promote a leader")}</b>
+          <span className="small mute">{tr("They know the company from day one. Their old job is left empty.")}</span>
+          {leaders.map((p) => (
+            <div key={p.id} className="adviceoffer">
+              <span className="small">
+                <b>{p.name}</b> <span className="mute">{titleOf(p)}</span>
+                <br />
+                <span className="mute">
+                  {tr("Judgement: {{word}} ({{n}}/100)", { word: tr(judgement(ceoSkill(p))), n: Math.round(ceoSkill(p)) })}
+                </span>
+              </span>
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={tr("Make {{name}} your CSO at {{v0}} a month", { name: p.name, v0: fmt$(csoPay(s, p)) })}
+                onClick={() => dispatch({ t: "appointCso", id: p.id })}
+              >
+                {tr("{{v0}}/mo", { v0: fmt$(csoPay(s, p)) })}
+              </button>
+            </div>
+          ))}
+          {!leaders.length && <span className="small">{tr("Nobody yet: it takes a manager or above.")}</span>}
+        </div>
+      )}
+      {!cso && (
+        <div className="stack" style={{ gap: 8 }} data-advice-way="hire">
+          <b>{tr("Hire a CSO")}</b>
+          <span className="small mute">
+            {tr("The whole job market to choose from. They need about three months to know the company, and see less until then.")}
+          </span>
+          <button type="button" className="btn sm" style={{ justifySelf: "start" }} onClick={() => hire("cso")}>
+            {tr("Post the job")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Advisor({ s }: Props) {
-  const report = advisorReport(s),
+  const report = seenReport(s),
     m = report.metrics;
   const [area, setArea] = useDeepTab<AdvisorArea | "all">("advisor", "all");
   const [all, setAll] = useState(false);
@@ -141,9 +347,7 @@ export function Advisor({ s }: Props) {
       <div className="head slim">
         <div>
           <h1>{tr("Company advisor")}</h1>
-          <span className="small mute">
-            {tr("What holds the company back today, worst first. Nothing changes until you press a button.")}
-          </span>
+          <span className="small mute">{tr("What holds the company back today, worst first, as far as your advisor can see.")}</span>
         </div>
         <button
           type="button"
@@ -156,9 +360,10 @@ export function Advisor({ s }: Props) {
         </button>
       </div>
       {why && report.actions.length > 0 && <p className="tiny mute">{why}</p>}
+      <Who s={s} r={report} />
       <div className="advareas" role="group" aria-label={tr("Areas")}>
         {ADVISOR_AREAS.map((a) => (
-          <AreaTile key={a} r={report} a={a} on={area === a} set={() => setArea(area === a ? "all" : a)} />
+          <AreaTile key={a} s={s} r={report} a={a} on={area === a} set={() => setArea(area === a ? "all" : a)} />
         ))}
       </div>
       <div className="ktiles hqkpis" style={{ marginBottom: 12 }}>
@@ -194,7 +399,9 @@ export function Advisor({ s }: Props) {
             <h2 className="good">{tr("Nothing urgent")}</h2>
             <p className="small mute" style={{ margin: 0 }}>
               {s.company
-                ? tr("No problem needs you now. Come back after a change of plans, or when a month closes.")
+                ? strategist(s) || review(s)
+                  ? tr("No problem needs you now. Come back after a change of plans, or when a month closes.")
+                  : tr("None of the problems anyone would notice. There may be others that only a strategic advisor would see.")
                 : tr("There is no company to review yet. Once it has people, clients or a product, this page says what to fix first.")}
             </p>
           </div>
@@ -206,7 +413,9 @@ export function Advisor({ s }: Props) {
         )}
         {(all || !urgent.length) && rest.map(row)}
       </section>
-      {report.products.length > 0 && (area === "all" || area === "products") && <Portfolio report={report} />}
+      {report.products.length > 0 && (strategist(s) || review(s)) && (area === "all" || area === "products") && (
+        <Portfolio report={report} />
+      )}
       <p className="tiny mute">
         {tr("Calculated from your own game with the same formulas as the simulation, all listed on the Engine screen.")}
       </p>

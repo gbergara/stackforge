@@ -42,9 +42,21 @@ pub enum Severity {
     Info,
 }
 use Severity::{Critical, Info, Warn};
+/// The part of the company a finding is about.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Area {
+    #[default]
+    Money,
+    Products,
+    Tech,
+    People,
+    Services,
+}
 
+#[derive(Clone)]
 pub struct Finding {
     pub id: String,
+    pub area: Area,
     pub severity: Severity,
 }
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -53,6 +65,7 @@ enum When {
     Next,
 }
 /// Something to do about a finding.
+#[derive(Clone)]
 struct Fix {
     id: String,
     when: When,
@@ -64,10 +77,12 @@ struct Fix {
     act: Option<Json>,
     solves: String,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Report {
     pub findings: Vec<Finding>,
     fixes: Vec<Fix>,
+    /// the area being looked at
+    area: Area,
 }
 /// A fix in plain words: id, title, detail and effect.
 fn fix(id: &str, title: FeedMessage, detail: FeedMessage, effect: FeedMessage, go: &str) -> Fix {
@@ -253,19 +268,36 @@ impl Report {
                 });
             }
         }
-        self.findings.push(Finding { id, severity });
+        let area = self.area;
+        self.findings.push(Finding { id, area, severity });
     }
     pub fn new(s: &mut GameState) -> Self {
         let load = Needs::new(s).support_load(s);
         let mut r = Self::default();
         r.money(s);
+        r.area = Area::Products;
         r.products(s);
+        r.area = Area::Tech;
         r.technology(s);
+        r.area = Area::People;
         r.people(s, &load);
+        r.area = Area::Services;
         r.services(s);
         r.fixes.sort_by_key(|f| f.when);
         r.findings.sort_by_key(|f| f.severity);
         r
+    }
+    /// The report with only some of its findings, and their fixes.
+    pub fn only(self, known: &[bool]) -> Self {
+        let keep = self.findings.into_iter().zip(known).filter(|x| *x.1);
+        let findings: Vec<Finding> = keep.map(|x| x.0).collect();
+        let mut fixes = self.fixes;
+        fixes.retain(|x| findings.iter().any(|f| f.id == x.solves));
+        Self {
+            findings,
+            fixes,
+            ..Self::default()
+        }
     }
     /// The products' problems that can't wait.
     pub fn critical(&self) -> impl Iterator<Item = &Finding> {
@@ -812,6 +844,6 @@ pub fn seat(s: &GameState, id: &str) -> &'static str {
     };
     match seat_holder(s, seat) {
         Some(p) if !is_founder(p) => seat,
-        _ => "product",
+        _ => "cso",
     }
 }

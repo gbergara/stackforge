@@ -2,7 +2,8 @@
 // and the money, and whether the live goals are on pace. Used by the executive meeting, the CEO and the Leadership screen.
 import type { GameState } from "./types";
 import { EXEC_PICK_MAX, scoreOf, type Okr, type OkrKind, type Strategy } from "./exec";
-import { advisorReport, AREA_SEAT, type AdvisorFinding, type AdvisorReport } from "./advisor";
+import { AREA_SEAT, type AdvisorFinding, type AdvisorReport } from "./advisor";
+import { seenReport } from "./strategist";
 import { dateOf, daysBetween } from "./core";
 import { runway, SAFE_MONTHS } from "./runway";
 
@@ -57,7 +58,7 @@ const twin = (k: OkrKind) => TWINS[k] ?? k;
 /** The plan to propose. Each goal is worth the problems it works on, how well it fits the focus, and giving its owner a
  * say; what another chosen goal already covers counts once. Goals are taken one by one, the most valuable first
  * (greedy maximum coverage: Nemhauser, Wolsey & Fisher 1978), and the plan stops when nothing left is worth a place. */
-export function recommended(s: GameState, props: Okr[], st: Strategy | undefined = s.exec?.strategy, r = advisorReport(s)): Okr[] {
+export function recommended(s: GameState, props: Okr[], st: Strategy | undefined = s.exec?.strategy, r = seenReport(s)): Okr[] {
   const list = problems(r),
     fit = new Map<string, number>();
   st?.kinds.forEach((k, i) => {

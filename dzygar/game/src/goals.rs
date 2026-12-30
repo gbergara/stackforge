@@ -21,6 +21,7 @@ use crate::rivals::{best_opening, leader_skill};
 use crate::rng::hash_gauss;
 use crate::staff::{my_seat, seat_holder, seat_name, seat_title};
 use crate::state::{FeedMessage, GameState, Okr, Person, Product, Step};
+use crate::strategist::strategist;
 use crate::strategy::{ceo, least_covered, months_left, per_head, quarter, top, used};
 use crate::world::{STAGES, big_money, company_size};
 
@@ -719,10 +720,11 @@ fn domains<'a>(
 /// Each executive's proposals, from the company's numbers now.
 pub fn proposals(s: &mut GameState, focus: Option<&str>) -> Vec<Okr> {
     let report = Report::new(s);
+    let seen = report.clone().seen(s, None);
     let asked = pooled(s);
     let (mut keep, advised) = {
         let s = &*s;
-        bring(s, demand(s, &asked), &report, focus)
+        bring(s, demand(s, &asked), (&report, &seen), focus)
     };
     for o in &mut keep {
         if o.kind == "heads" {
@@ -736,7 +738,7 @@ pub fn proposals(s: &mut GameState, focus: Option<&str>) -> Vec<Okr> {
 fn bring(
     s: &GameState,
     demand: Demand,
-    report: &Report,
+    (report, seen): (&Report, &Report),
     focus: Option<&str>,
 ) -> (Vec<Okr>, Option<Okr>) {
     let size = company_size(s);
@@ -798,11 +800,11 @@ fn bring(
     let matters = |o: &Okr| o.target != o.base || matches!(o.kind.as_str(), "enter" | "clientRev");
     let mut keep = meeting.out;
     keep.retain(|o| sees(o) && matters(o));
-    // [#352] what the advisor found and no chief brings a goal for: the CPO's goal, or the CEO's without one
-    let steps = report.steps(|f| keep.iter().any(|o| solves(o, f, report)));
+    // [#352] [#374] what the strategist or the last review found and no chief brings a goal for: the CSO's goal, or
+    // the CEO's
+    let steps = seen.steps(|f| keep.iter().any(|o| solves(o, f, seen)));
     let advised = (!steps.is_empty()).then(|| {
-        let chief = seat_holder(s, "product").filter(|p| !is_founder(p));
-        let who = chief.or(ceo(s)).or(me);
+        let who = strategist(s).or(ceo(s)).or(me);
         advised(steps, format!("o{day}-{count}"), who, title)
     });
     (keep, advised)

@@ -22,6 +22,7 @@ export type RoleId =
   | "lawyer"
   | "pm"
   | "coo"
+  | "cso"
   | "security"
   | "sre"
   | "dba"
@@ -931,6 +932,11 @@ export interface GameState {
   /** [M147] your outside accountant (firm kind), and the day your own paperwork ends */
   gestor?: string;
   paperUntil?: number;
+  /** [#374] the strategist's old job (to give it back), and the last review you bought: who, how good, what they saw */
+  strat?: {
+    was?: { id: string; role: RoleId; track: "ic" | "mgr"; level: number };
+    review?: { day: number; kind: string; ids: string[] };
+  };
   /** [M148] Estonian e-Residency: applied, card ready to collect */
   eres?: { applied: number; ready: number; told?: boolean };
   bank: boolean;

@@ -70,6 +70,11 @@ pub fn guide(s: &mut GameState, op: &str, goal: Option<String>) -> Reply {
 }
 /// The seat the founder keeps in the executive team; none is a seat too.
 pub fn my_seat(s: &mut GameState, seat: Option<String>) -> Reply {
+    if seat.as_deref() == Some("cso") {
+        return say(
+            "A strategic advisor has to be someone else: nobody sees their own blind spots.",
+        );
+    }
     if seat.as_deref() == Some("exec") && crate::strategy::ceo(s).is_some() {
         return say("You've hired a CEO: you can't hold that seat too.");
     }

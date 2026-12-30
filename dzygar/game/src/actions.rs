@@ -55,6 +55,7 @@ use crate::state::{
     Product, ProductPriorities, ProductStack, Sub, Team,
 };
 use crate::stocks;
+use crate::strategist;
 use crate::suits;
 use crate::sunset;
 use crate::tables::tables;
@@ -249,6 +250,13 @@ pub enum Action {
         v: bool,
     },
     AdvisorAdopt,
+    BuyReview {
+        kind: String,
+    },
+    AppointCso {
+        id: String,
+    },
+    ReturnCso,
     OkrStep {
         okr: String,
         step: String,
@@ -1186,6 +1194,9 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::ExecReplan => exec::replan(s),
         Action::ExecDelegate { v } => exec::delegate(s, v),
         Action::AdvisorAdopt => exec::adopt(s),
+        Action::BuyReview { kind } => strategist::buy_review(s, &kind),
+        Action::AppointCso { id } => strategist::appoint(s, &id),
+        Action::ReturnCso => strategist::go_back(s),
         Action::OkrStep { okr, step } => exec::do_step(s, &okr, &step),
         Action::AdvicePlay { key, act } => exec::follow_advice(s, &key, *act),
         Action::LeaseOffice { id, desks } => premises::close_deal(s, &id, false, desks, None, None),

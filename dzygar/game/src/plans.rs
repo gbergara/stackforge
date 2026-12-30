@@ -441,7 +441,7 @@ impl Plan<'_> {
         }
     }
     fn advised(&mut self) {
-        let r = Report::new(self.s);
+        let r = Report::new(self.s).seen(self.s, Some(self.o));
         let e = self.s.exec.as_ref().filter(|e| !e.held);
         let others = e.iter().flat_map(|e| &e.props);
         let others: Vec<&Okr> = others
