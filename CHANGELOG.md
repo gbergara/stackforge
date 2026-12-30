@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.150.2](https://github.com/gbergara/stackforge/compare/v0.150.1...v0.150.2) (2026-12-30)
+
+### 🐛 Fixes
+
+* **i18n:** format Spanish amounts and translate remaining screen text (fixes [#387](https://github.com/gbergara/stackforge/issues/387)) ([357325a](https://github.com/gbergara/stackforge/commit/357325a6ce4a4db833c4de48d2a275ff8a0963bd))
+
 ## [0.150.1](https://github.com/gbergara/stackforge/compare/v0.150.0...v0.150.1) (2026-12-30)
 
 ### 🐛 Fixes
