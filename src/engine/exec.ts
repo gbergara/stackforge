@@ -26,7 +26,7 @@ import { opportunities } from "./rivals";
 import { jobMarket } from "./hiring";
 import { mrr, payroll } from "./ledger";
 import { myRevenue, operatingRevenue, stageOf, stageMetrics, STAGES, fmtRev } from "./ranking";
-import { mgrTitle, logCareer } from "./people";
+import { mgrTitle, logCareer, setFounderSeat, setHasCeo } from "./people";
 import { clamp } from "./models";
 import { refPrice, bestAdRate, adChurn, ticketRate } from "./products";
 import { adbudg } from "./models";
@@ -206,6 +206,11 @@ export const founderTitle = (s: GameState): string | null => {
   const m = s.company ? mySeat(s) : null;
   return m && m !== "exec" ? "Founder & " + (SEATS.find((x) => x[0] === m)?.[1] ?? "Chair") : null;
 };
+/** Your title depends on the seat you hold and on whether there is a CEO: after anything that may change them. */
+export function syncTitles(s: GameState) {
+  setHasCeo(s.people.some((p) => p.role === "ceo"));
+  setFounderSeat(founderTitle(s));
+}
 /** An executive team exists: a hired C-level, or you holding a seat other than CEO. */
 export const hasExecTeam = (s: GameState) =>
   execs(s).length > 0 ||

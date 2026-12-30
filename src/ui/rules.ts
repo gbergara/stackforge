@@ -4,6 +4,7 @@
 import { loadDzygar, packed } from "virtual:dzygar";
 import { type Action, act, type GameState, serialize, tick } from "../engine";
 import { touchPeople } from "../engine/core";
+import { syncTitles } from "../engine/exec";
 import { renderMessage } from "../i18n/messages";
 import { columnsOf, inColumns, leaveColumns, place } from "./columns";
 
@@ -64,6 +65,7 @@ function copy(k: Kernel, s: GameState) {
     for (const [i, news] of now) update(all[name][i], news);
   }
   if (day) place(s, people, day);
+  syncTitles(s);
   touchPeople(s); // nothing worked out from the people before is reused
 }
 /** The kernel, playing this game. */

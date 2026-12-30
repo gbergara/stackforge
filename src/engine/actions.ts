@@ -30,7 +30,7 @@ import { buyCompany, mergeSub, trimSub, dueDiligence, sellSub } from "./acquisit
 import { spinOutSub, moveTeamIntoSub, dissolveOutsourcingSub, returnTeamToParent, setOutsourcing, setOutsourcingAuto } from "./outsourcing";
 import { declineRequest, endAgreement, setSeat, signRequest } from "./staffing";
 import type { Stance } from "./placements";
-import { execPick, execMeet, ceoOf, ceoRuns, setFocus, setCeoAct, runStep, founderTitle, replan, markStep, closeStaleJobs } from "./exec";
+import { execPick, execMeet, ceoOf, ceoRuns, setFocus, setCeoAct, runStep, syncTitles, replan, markStep, closeStaleJobs } from "./exec";
 import { salesNegotiate } from "./contracts";
 import { askBack } from "./boomerang";
 import { markReplaced } from "./exits";
@@ -121,7 +121,6 @@ import {
   setMentor,
   train,
   localMarket,
-  setFounderSeat,
 } from "./people";
 import { probationStats, recordReview, delegatedAsks } from "./leadership";
 import { approveHeadcount, createTeamFor, teamForRole, newDutyTeam, ensureWorksOn, closeDuplicateJobs, teamAsks } from "./leadership";
@@ -656,7 +655,7 @@ function run(s: GameState, a: Action): string {
       if (a.d === "cso") return tr("A strategic advisor has to be someone else: nobody sees their own blind spots.");
       if (a.d === "exec" && ceoOf(s)) return tr("You've hired a CEO: you can't hold that seat too.");
       s.meSeat = a.d;
-      setFounderSeat(founderTitle(s));
+      syncTitles(s);
       return "";
     }
     case "dropPerk": {

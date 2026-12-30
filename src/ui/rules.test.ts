@@ -3,6 +3,8 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, type Action, deserialize, newGame, serialize, tick, type GameState } from "../engine";
 import { fixture } from "../../scripts/perfFixture";
 import { syncSkills } from "../engine/data/skills";
+import { roleOf } from "../engine/data/people";
+import { titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { BIG, inColumns } from "./columns";
 import { changedByHand, pass, play, rulesOn, startRules } from "./rules";
@@ -123,6 +125,21 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
     changedByHand();
     play(a, { t: "speed", v: 2 });
     expect([a.day, a.speed, a.savings, b.day]).toEqual([2, 2, 12_345, 5]);
+  });
+  it("change your title as soon as you take a seat or hire a CEO (#401)", () => {
+    const s = fixture(12, 5),
+      me = s.people.find((p) => p.founder)!;
+    s.people = s.people.filter((p) => p.founder || roleOf(p.role).d !== "exec");
+    changedByHand();
+    pass(s, 1);
+    expect(titleOf(me)).toBe("Founder");
+    play(s, { t: "mySeat", d: "eng" });
+    expect([rulesOn(), titleOf(me)]).toEqual(["Dzygar", "Founder & CTO"]);
+    play(s, { t: "mySeat" } as never); // without a seat, and with a CEO, you chair the company
+    s.people[1].role = "ceo";
+    changedByHand();
+    pass(s, 1);
+    expect([rulesOn(), titleOf(me)]).toEqual(["Dzygar", "Founder & Chair"]);
   });
   it("go on in TypeScript if the kernel stops", () => {
     const s = newGame(3);

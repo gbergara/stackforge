@@ -8,8 +8,8 @@ import { legalActivity } from "./employment";
 import { orgOf, applyOrg, focusOf } from "./orgs";
 import { COLORS } from "./products";
 import { feed, uid } from "./core";
-import { employerHours, setHasCeo, setFounderSeat } from "./people";
-import { mgmtBoost, deptBoost, outputBoost, isCLevel, clevelsOutOfTeams, founderTitle } from "./exec";
+import { employerHours } from "./people";
+import { mgmtBoost, deptBoost, outputBoost, isCLevel, clevelsOutOfTeams, syncTitles } from "./exec";
 import { researchDay, techOf, rdNext, innovTime, rdSpeed } from "./research";
 // Daily work allocation.
 // 1. Each person's time is split across their team's allocations (products, contracts, new business).
@@ -638,8 +638,7 @@ export function allocateDay(s: GameState): Record<string, number> {
         t.balN = t.alloc.length;
       }
     }
-  setHasCeo(s.people.some((p) => p.role === "ceo"));
-  setFounderSeat(founderTitle(s));
+  syncTitles(s);
   clevelsOutOfTeams(s);
   const pools = new Map<string, Pool[]>();
   if (s.research?.cur || s.research?.queue?.length || (s.research?.auto !== false && (s.research?.time || s.people.some((p) => p.rd))))
