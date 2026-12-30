@@ -41,6 +41,7 @@ import { letGoHook, capacity, levelFor, core, dowIsWeekday, leadShare } from "./
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
 import { TOP_IC, TOP_MGR, LV_MIN, M_MIN } from "./data/people";
+import { internDays, INTERN_DEFAULT_DAYS } from "./data/internLaw";
 
 /** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
 function takenMsg(s: GameState, role: string, ignoreJobs = false): FeedMessage | null {
@@ -559,7 +560,7 @@ export function inboundTick(s: GameState) {
     a.potential = clamp(r.lognormal(intern ? 1.15 : 1, intern ? 0.3 : 0.15), 0.6, 2.4);
     const note = intern
       ? r.pick([
-          "Final-year student looking for a 6-month internship.",
+          "Final-year student looking for an internship.",
           "Wrote to you after reading about your products.",
           "Self-taught, building things since age twelve.",
           "Changing careers and willing to learn anything.",
@@ -650,10 +651,13 @@ export function hireInbound(
   admitHire(s, h);
   return "";
 }
-/** Internships last four months (inside the six-month caps of Spain's RD 592/2014 and France's Code de l'éducation
- *  L124-5) and end with a decision. Leave it unanswered for two weeks and they say goodbye. */
-export const INTERN_DAYS = 120;
+/** Internships last four months by default, capped by the local law where one exists (Spain RD 592/2014 and France
+ *  Code de l'éducation L124-5: up to 6 months), and end with a decision. Leave it unanswered for two weeks and they say
+ *  goodbye. An offer to stay is accepted if morale plus what they learned clears 75: otherwise they turn it down. */
+export const INTERN_DAYS = INTERN_DEFAULT_DAYS;
 const INTERN_ANSWER = 14;
+export const internGained = (p: Person) => Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
+export const internAcceptsOffer = (p: Person) => p.morale + Math.min(10, internGained(p) / 2) >= 75;
 export function internTick(s: GameState) {
   for (const p of s.people.slice()) {
     if (p.internUntil == null || s.day < p.internUntil) continue;
@@ -662,7 +666,7 @@ export function internTick(s: GameState) {
       continue;
     }
     p.internAsk = s.day;
-    const g = Object.values(p.gains).reduce((a, v) => a + v.reduce((x, y) => x + y, 0), 0);
+    const g = internGained(p);
     const offer = Math.round((marketPay(0, year(s)) * (0.9 + 0.1 * Math.min(2, p.potential ?? 1))) / 100) * 100;
     feed(
       s,
@@ -682,6 +686,18 @@ export function internTick(s: GameState) {
 export function keepIntern(s: GameState, id: string, salary: number) {
   const p = s.people.find((x) => x.id === id);
   if (!p) return;
+  if (!internAcceptsOffer(p)) {
+    feed(
+      s,
+      "bad",
+      feedMsg("{{name}} turned down your offer", { name: p.name }),
+      feedMsg("They chose to move on after the internship."),
+      undefined,
+      feedMsg("People team"),
+    );
+    letGoHook(s, p.id);
+    return;
+  }
   p.internUntil = undefined;
   p.internAsk = undefined;
   const wasI = p.salary;
@@ -977,7 +993,8 @@ export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
     seatNew(s, p);
     p.potential = a.potential;
     if (a.intern) {
-      p.internUntil = s.day + INTERN_DAYS;
+      const cc = h.mode === "remote" ? a.cc : inboundCountry(s, h.mode);
+      p.internUntil = s.day + internDays(cc);
       p.level = 0;
     }
     if (a.back) welcomeBack(s, a, p);

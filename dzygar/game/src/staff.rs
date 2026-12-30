@@ -16,6 +16,17 @@ use crate::vacations::first_name;
 
 /// Days an intern waits for an answer.
 const INTERN_ANSWER: f64 = 14.0;
+
+/// Skill points an intern gained during their internship.
+pub fn intern_gained(p: &Person) -> f64 {
+    p.gains
+        .values()
+        .fold(0.0, |a, v| a + v.iter().fold(0.0, |x, y| x + y.0))
+}
+/// Whether an intern accepts a permanent offer: how the internship went (morale and what they learned).
+pub fn intern_accepts_offer(p: &Person) -> bool {
+    *p.morale + (intern_gained(p) / 2.0).min(10.0) >= 75.0
+}
 /// A legal address and contact person in Estonia, a year, in 2015.
 const ADDRESS: f64 = 200.0;
 
@@ -74,10 +85,7 @@ pub fn interns(s: &mut GameState) {
         let base = market_pay(0.0, s.year(), false);
         let p = &mut s.people[i];
         p.intern_ask = Some(Num(day));
-        let gained = p
-            .gains
-            .values()
-            .fold(0.0, |a, v| a + v.iter().fold(0.0, |x, y| x + y.0));
+        let gained = intern_gained(p);
         let potential = p.potential.map_or(1.0, |v| v.0);
         let offer = round((base * (0.9 + 0.1 * potential.min(2.0))) / 100.0) * 100.0;
         let head = msg(

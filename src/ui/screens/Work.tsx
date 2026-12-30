@@ -16,6 +16,7 @@ import { owedBy } from "../../engine/collections";
 import { useEffect, useState } from "react";
 import { fmt$, isSolo, shortDate, year, type GameState, type Offer } from "../../engine";
 import { jobHolidays } from "../../engine/vacation";
+import { internMonths } from "../../engine/data/internLaw";
 import { netPay, salaryStr } from "../../engine/life";
 import { Flag } from "../face";
 import { CNAME } from "../../engine/data/people";
@@ -846,6 +847,11 @@ export function JobsForYou({ s }: { s: GameState }) {
                   </td>
                   <td>
                     {roleLabel(o)}
+                    {o.intern && (
+                      <div className="dim tiny">
+                        {tr("{{n}}-month internship", { n: internMonths(cityById(o.city ?? homeCityOf(s)).cc) })}
+                      </div>
+                    )}
                     {knowsYou(s, o.company) > 0 && (
                       <>
                         {" "}

@@ -3,6 +3,7 @@ import { BANK_COLOR, BANKS, bankById } from "./data/banks";
 import { knownBy, myBank, pickBank, resolveBank } from "./banks";
 import { credit, isGuaranteed, lenderById, lendersNow, loanLender, loanPayments, maxLoan, reqs } from "./finance";
 import { INTERN_DAYS, internTick, makePerson } from "./hiring";
+import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
 import { registerNow } from "./incorporation";
 import { feed } from "./core";
 import { type Action, act, newGame, tick, type GameState } from "./index";
@@ -175,6 +176,28 @@ describe("[#364/#160] internships end", () => {
     s.day = 950;
     internTick(s);
     expect(s.people).toContain(p);
+  });
+  it("uses four months and respects each country's legal cap", () => {
+    expect(INTERN_DAYS).toBe(120);
+    expect(internMonths("ES")).toBe(4);
+    expect(internDays("ES")).toBe(120);
+    expect(internMaxDays("ES")).toBe(182);
+    expect(internMaxDays("FR")).toBe(182);
+    expect(internLaw("ES")).toMatch(/592\/2014/);
+    expect(internLaw("FR")).toMatch(/L124-5/);
+    expect(internDays("ZZ")).toBe(120);
+    expect(internMaxDays("ZZ")).toBeUndefined();
+  });
+  it("an intern can turn down the permanent offer when the internship went badly", () => {
+    const { s, p } = intern();
+    p.morale = 40;
+    s.day = p.internUntil!;
+    internTick(s);
+    expect(p.internAsk).toBe(s.day);
+    act(s, { t: "keepIntern", id: p.id, salary: 1000 });
+    expect(s.people).not.toContain(p);
+    expect(s.feed.some((f) => /turned down your offer/.test(f.title))).toBe(true);
+    expect(s.feed.some((f) => /moved on/.test(f.text))).toBe(true);
   });
 });
 

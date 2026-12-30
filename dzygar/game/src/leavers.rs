@@ -517,10 +517,12 @@ pub fn let_go(s: &mut GameState, id: &str) -> String {
         regret: None,
     };
     let reason = if p.intern_until.is_some_and(|d| *s.day >= *d) {
-        msg(
-            "Their internship ended and they weren't offered a permanent job.",
-            &[],
-        )
+        let what = if crate::staff::intern_accepts_offer(p) {
+            "Their internship ended and they weren't offered a permanent job."
+        } else {
+            "Their internship ended and they moved on."
+        };
+        msg(what, &[])
     } else if early {
         msg("Let go during probation. No severance.", &[])
     } else {

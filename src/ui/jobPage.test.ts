@@ -175,6 +175,29 @@ describe("[#390] Career screen and links", () => {
     for (const tab of ["Overview", "Bank account", "Homes", "Car"]) expect(out).toContain(tab);
   });
 
+  it("[#160] shows an internship's length in the job board", () => {
+    const s = newGame(7, "mad", undefined, 2010);
+    s.jobBoard = [
+      {
+        id: "j",
+        company: "Acme",
+        ctype: "insurer",
+        role: "IT support intern",
+        lvl: 0,
+        salary: 900,
+        need: 0,
+        expires: s.day + 10,
+        remote: false,
+        intern: true,
+        track: 0,
+        city: "mad",
+      },
+    ];
+    mem.set("sf.deep.career", "jobs");
+    const html = renderToStaticMarkup(createElement(Career, { s }));
+    expect(html).toContain("4-month internship");
+  });
+
   it("sends job notices to Career's job board, which shows your job and any offer above it", () => {
     const notice: FeedItem = { id: "n", day: 0, type: "good", title: "You joined Acme", text: "" };
     expect(linkOf(employed(), notice)).toEqual({ l: "Open your job", go: "career", tabs: { career: "jobs" } });

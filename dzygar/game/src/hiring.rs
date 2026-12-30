@@ -24,6 +24,7 @@ use crate::state::{
 use crate::tables::{Provider, tables};
 use crate::visits::{away, key};
 
+/// Four months, the same as src/engine/data/internLaw.ts (ES/FR legal caps are six months, so the default stands).
 const INTERNSHIP: f64 = 120.0;
 const FREELANCE: f64 = 182.0;
 /// A recruitment agency's fee, as a part of the yearly salary.

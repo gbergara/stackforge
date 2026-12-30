@@ -166,6 +166,19 @@ pub fn mentor(s: &mut GameState, id: &str, by: &str) -> Reply {
 pub fn keep_intern(s: &mut GameState, id: &str, salary: f64) -> Reply {
     let i = person(s, id)?;
     let day = *s.day;
+    if !crate::staff::intern_accepts_offer(&s.people[i]) {
+        let name = s.people[i].name.clone();
+        feed(
+            s,
+            "bad",
+            msg("{{name}} turned down your offer", &[("name", name.into())]),
+            msg("They chose to move on after the internship.", &[]),
+            None,
+            Some(msg("People team", &[])),
+        );
+        crate::leavers::let_go(s, id);
+        return None;
+    }
     let p = &mut s.people[i];
     p.intern_until = None;
     p.intern_ask = None;

@@ -572,7 +572,7 @@ export const DOCS: Doc[] = [
     grp: "Work",
     name: "Unsolicited applications and internships",
     drives: "People who write to you asking for a job or an internship",
-    f: "job applications ~ Poisson(0.01 + rep/2500 + team/400) per weekday\ninternships ~ Poisson(0.006 + rep/5000) per weekday\nintern skill ≈ 45% of a junior's; pay 35% of junior market\nan internship lasts 120 days; without an answer in 14 more days, they leave",
+    f: "job applications ~ Poisson(0.01 + rep/2500 + team/400) per weekday\ninternships ~ Poisson(0.006 + rep/5000) per weekday\nintern skill ≈ 45% of a junior's; pay 35% of junior market\nan internship lasts 4 months (120 days), capped by the country's law where it sets one (Spain RD 592/2014 and France Code de l'éducation L124-5: up to 6 months); without an answer in 14 more days, they leave\nat the end an offer at junior market pay is accepted if morale + min(10, skill points gained ÷ 2) ≥ 75; otherwise they turn it down and move on",
     p: [["requires", "a limited company or corporation"]],
     ref: "Poisson arrival process (see Knuth's sampler). Length: inside the six-month caps of Spain's Real Decreto 592/2014 and France's Code de l'éducation, art. L124-5.",
     live: (s) => {

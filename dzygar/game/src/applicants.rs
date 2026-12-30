@@ -853,7 +853,7 @@ const INTERNS: [&str; 8] = [
     "sales",
 ];
 const INTERN_NOTES: [&str; 4] = [
-    "Final-year student looking for a 6-month internship.",
+    "Final-year student looking for an internship.",
     "Wrote to you after reading about your products.",
     "Self-taught, building things since age twelve.",
     "Changing careers and willing to learn anything.",

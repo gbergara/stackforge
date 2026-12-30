@@ -25,6 +25,7 @@ const jobPlace = (s: GameState, j: Pick<JobPost, "remote" | "office" | "from">) 
 import { financeLead } from "../../engine/budget";
 import { openDeep } from "../kit";
 import { TeamPicker } from "../TeamPicker";
+import { internLaw, internMaxDays, internMonths } from "../../engine/data/internLaw";
 import { Orgs, OrgChart, OrgHow, LeadSuggestions } from "./Orgs";
 import { isCLevel, seatOf, deptBoost, jobGoal, staleJobs } from "../../engine/exec";
 import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
@@ -2098,7 +2099,19 @@ function Hiring({ s }: { s: GameState }) {
                         <b>
                           {flag(a.cc)} {tx(a.name)}
                         </b>{" "}
-                        {a.intern ? <Pill k="acc">{tr("Internship")}</Pill> : <Pill>{roleOf(a.role).l}</Pill>}
+                        {a.intern ? (
+                          <>
+                            <Pill k="acc">{tr("Internship")}</Pill>{" "}
+                            <span className="mute small" title={internLaw(where)}>
+                              {tr("{{n}} months", { n: internMonths(where) })}
+                              {internMaxDays(where)
+                                ? ` · ${tr("max {{n}} months by law", { n: Math.round(internMaxDays(where)! / 30) })}`
+                                : ""}
+                            </span>
+                          </>
+                        ) : (
+                          <Pill>{roleOf(a.role).l}</Pill>
+                        )}
                         {a.back && (
                           <>
                             {" "}

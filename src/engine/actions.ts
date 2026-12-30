@@ -95,7 +95,17 @@ import {
   type ClientPolicy,
 } from "./contracts";
 import { applyLoan, repayLoan } from "./finance";
-import { makeOfferTo, postJob, hireBlock, interviewInbound, interviewRead, hireInbound, keepIntern, jobMarket } from "./hiring";
+import {
+  makeOfferTo,
+  postJob,
+  hireBlock,
+  interviewInbound,
+  interviewRead,
+  hireInbound,
+  keepIntern,
+  internAcceptsOffer,
+  jobMarket,
+} from "./hiring";
 import { roleOf } from "./data/people";
 import { canPay, createProduct, launch, maxPrice, startFeature } from "./products";
 import { clamp } from "./models";
@@ -1271,7 +1281,9 @@ function run(s: GameState, a: Action): string {
         s,
         p,
         p.internUntil != null && s.day >= p.internUntil
-          ? feedMsg("Their internship ended and they weren't offered a permanent job.")
+          ? internAcceptsOffer(p)
+            ? feedMsg("Their internship ended and they weren't offered a permanent job.")
+            : feedMsg("Their internship ended and they moved on.")
           : prob
             ? feedMsg("Let go during probation. No severance.")
             : feedMsg("They were let go. Severance paid: {{pay}}.", { pay: fmt$(sev) }),

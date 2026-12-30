@@ -110,6 +110,27 @@ describe("[#324] compact job board", () => {
     expect(html).not.toContain("€50");
   });
 
+  it("[#160] shows the internship length and the country's legal limit when hiring", () => {
+    const { s, j } = setup(160);
+    const a = genApp(s, j);
+    s.inbound.push({
+      ...a,
+      role: "backend",
+      intern: true,
+      exp: s.day + 21,
+      arr: s.day,
+      note: "Final-year student looking for an internship.",
+    });
+    const html = viewHiring(s);
+    expect(html).toContain("4 months");
+    expect(html).toContain("max 6 months by law");
+    expect(html).toContain("RD 592/2014");
+    setLang("es");
+    const es = viewHiring(s);
+    expect(es).toContain("4 meses");
+    expect(es).toContain("máx. 6 meses por ley");
+  });
+
   it("translates the board and detail labels in Spanish", () => {
     setLang("es");
     const { s, j } = setup(328);
