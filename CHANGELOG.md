@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.152.0](https://github.com/gbergara/stackforge/compare/v0.151.1...v0.152.0) (2026-12-30)
+
+### ✨ Features
+
+* **career:** show your job as a paper employment contract (fixes [#166](https://github.com/gbergara/stackforge/issues/166)) ([c444b57](https://github.com/gbergara/stackforge/commit/c444b575d1dda39be08215efc311b18dc7a3a860))
+
 ## [0.151.1](https://github.com/gbergara/stackforge/compare/v0.151.0...v0.151.1) (2026-12-30)
 
 ### 🐛 Fixes
