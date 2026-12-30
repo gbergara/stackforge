@@ -693,7 +693,10 @@ pub fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
         + when(turned_down(s, p), 0.03)
         + when(pay < 0.9, 0.02)
         + when(waited, 0.02);
-    let base = (if bought { 2.0 } else { 1.0 }) * hr * (if from_home { 0.67 } else { 1.0 }) * raw.min(0.35);
+    let base = (if bought { 2.0 } else { 1.0 })
+        * hr
+        * (if from_home { 0.67 } else { 1.0 })
+        * raw.min(0.35);
     crate::layoffs::quit_risk(base, crate::layoffs::quit_extra(s))
 }
 pub fn probation_days(s: &GameState, p: &Person) -> f64 {
