@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.156.0](https://github.com/gbergara/stackforge/compare/v0.155.0...v0.156.0) (2026-12-30)
+
+### ✨ Features
+
+* **leadership:** strategic advice comes from a person: buy a review, promote a leader or hire a CSO (refs [#374](https://github.com/gbergara/stackforge/issues/374)) ([ba06c95](https://github.com/gbergara/stackforge/commit/ba06c95ad35be32333e64ac71a7876b9e630808a))
+
 ## [0.155.0](https://github.com/gbergara/stackforge/compare/v0.154.0...v0.155.0) (2026-12-30)
 
 ### ✨ Features
