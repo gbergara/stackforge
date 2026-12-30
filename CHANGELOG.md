@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.150.0](https://github.com/gbergara/stackforge/compare/v0.149.2...v0.150.0) (2026-12-30)
+
+### ✨ Features
+
+* **ui:** move your job, job openings and CV to a Career screen (fixes [#390](https://github.com/gbergara/stackforge/issues/390)) ([074eafb](https://github.com/gbergara/stackforge/commit/074eafb6d00920374ded825373ec0a1474862b50))
+
 ## [0.149.2](https://github.com/gbergara/stackforge/compare/v0.149.1...v0.149.2) (2026-12-30)
 
 ### 🐛 Fixes
