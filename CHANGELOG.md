@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.155.0](https://github.com/gbergara/stackforge/compare/v0.154.0...v0.155.0) (2026-12-30)
+
+### ✨ Features
+
+* **layoffs:** base staff-cut turnover on published rates (fixes [#361](https://github.com/gbergara/stackforge/issues/361)) ([8254c74](https://github.com/gbergara/stackforge/commit/8254c74bca02cea8bb9ac79ab33dd270d374e37b))
+
 ## [0.154.0](https://github.com/gbergara/stackforge/compare/v0.153.1...v0.154.0) (2026-12-30)
 
 ### ✨ Features
