@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.153.1](https://github.com/gbergara/stackforge/compare/v0.153.0...v0.153.1) (2026-12-30)
+
+### ⚡ Performance
+
+* **engine:** no more slow weeks in a big company, and its people reach the screens as columns (refs [#388](https://github.com/gbergara/stackforge/issues/388)) ([2e396df](https://github.com/gbergara/stackforge/commit/2e396df0d3d665bd7f228c70334de9aa79fb4434))
+* **ui:** in a big company every screen draws several times faster (refs [#388](https://github.com/gbergara/stackforge/issues/388)) ([7fbfbd6](https://github.com/gbergara/stackforge/commit/7fbfbd658f42a0e8ea70fdeb8d07394909c24859))
+
 ## [0.153.0](https://github.com/gbergara/stackforge/compare/v0.152.2...v0.153.0) (2026-12-30)
 
 ### ✨ Features
