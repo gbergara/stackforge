@@ -4,6 +4,8 @@
 <script>
 const f = document.getElementById("f"), out = document.getElementById("out"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 f.onload = async () => {
+  if (!f.contentWindow.__sf) await new Promise((ok) => f.contentWindow.addEventListener("sf", ok)); // the rules start first
+  if (f.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
   const W = f.contentWindow, sf = W.__sf;
   try {
     const st = W.document.createElement("style");

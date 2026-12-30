@@ -12,7 +12,7 @@ permissions:
 jobs:
   pages:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       pages: write     # publish to GitHub Pages
@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: "26"
           cache: npm
+      - uses: ./.github/actions/rules
       - run: npm ci && npm run build
       - name: Stage stable (/) and latest (/latest/)
         env:
@@ -41,7 +42,7 @@ jobs:
               echo "Release asset $asset missing: building $stable_tag from source"
               git fetch --depth 1 origin "refs/tags/$stable_tag:refs/tags/$stable_tag"
               git worktree add "$RUNNER_TEMP/stable-src" "refs/tags/$stable_tag"
-              (cd "$RUNNER_TEMP/stable-src" && npm ci && npm run build)
+              (cd "$RUNNER_TEMP/stable-src" && npm ci && { rustup target add wasm32-unknown-unknown; npm run build:rules --if-present; } && npm run build)
               cp "$RUNNER_TEMP/stable-src/dist/index.html" "$RUNNER_TEMP/stable.html"
             fi
           fi

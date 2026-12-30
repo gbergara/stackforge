@@ -4,9 +4,14 @@
 //  - save and resume: saving and loading halfway, then playing on, ends where playing straight through does;
 //  - soak and performance budget: no day takes longer than the budget, and the state stays finite.
 // Usage: npx vite-node scripts/stability.ts [seeds=1,2] [years=45] [budgetMs=250]
-import { newGame, tick } from "../src/engine";
+import { newGame } from "../src/engine";
 import { deserialize, serialize, veteran } from "../src/engine/state";
 import type { GameState } from "../src/engine/types";
+import { pass, rulesOn, startRules } from "../src/ui/rules";
+
+// as players run it: on the Dzygar kernel, with every day copied to the screens (RULES=ts: the TypeScript rules)
+await startRules(process.env.RULES === "ts");
+console.log(`rules: ${rulesOn()}`);
 
 const seeds = (process.argv[2] ?? "1,2").split(",").map(Number),
   years = +(process.argv[3] ?? 45),
@@ -29,7 +34,7 @@ for (const seed of seeds) {
     let worst = 0;
     for (let d = 0; d < n; d++) {
       const t = performance.now();
-      tick(s);
+      pass(s, 1);
       const ms = performance.now() - t;
       if (timed && ms > worst) worst = ms;
     }
@@ -46,7 +51,10 @@ for (const seed of seeds) {
   c = deserialize(serialize(c));
   play(c, days - half);
   // the game id comes from the clock (to tell saves apart) and plays no part in the game
-  const [ha, hb, hc] = [a, b, c].map((s) => fnv(serialize({ ...s, gameId: "" })));
+  const [ha, hb, hc] = [a, b, c].map((s) => {
+    const parts = Object.entries({ ...s, gameId: "" }).sort(([x], [y]) => (x < y ? -1 : 1)); // in whatever order they came
+    return fnv(serialize(Object.fromEntries(parts) as unknown as GameState));
+  });
   const bad = nonFinite(JSON.parse(serialize(a)));
   const line = `seed ${seed}: ${years}y, day ${a.day}, ${secs.toFixed(1)}s, worst day ${worst.toFixed(0)}ms, save ${(serialize(a).length / 1e6).toFixed(2)} MB, people ${a.people.length}, cash ${Math.round(a.cash)}`;
   console.log(line);

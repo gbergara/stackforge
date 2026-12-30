@@ -29,15 +29,16 @@ export const plain = (text: string) => {
   for (const x of s.teams) for (const a of x.alloc ?? []) delete a.pct;
   return s;
 };
-export function differ(a: unknown, b: unknown, at = "s"): string | null {
+export function differ(a: unknown, b: unknown, at = "s", near = 0): string | null {
   if (a && b && typeof a === "object" && typeof b === "object") {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const d = differ((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`);
+      const d = differ((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`, near);
       if (d) return d;
     }
     return null;
   }
   if (Object.is(a, b) || (a == null && b == null)) return null;
+  if (typeof a === "number" && typeof b === "number" && Math.abs(a - b) <= near * Math.abs(a)) return null;
   if (typeof a !== "string" || typeof b !== "string") return `${at}: TypeScript ${a}, Dzygar ${b}`;
   // long texts: from just before the first letter that differs
   const from = Math.max(0, [...a].findIndex((c, i) => c !== b[i]) - 40);

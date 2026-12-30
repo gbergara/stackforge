@@ -40,8 +40,15 @@ const log: string[] = [];
 const full: string[] = [];
 let cur: GameState | null = null,
   snap: string | null = null;
+// DZYGAR=1: the same game on Dzygar, compared after every action and every day
+const duo = process.env.DZYGAR ? await import("./dzygarTwin") : null;
+// RULES=dzygar: the bot plays as the screens do, on Dzygar alone (its own shortcuts are taken into account)
+const rules = process.env.RULES === "dzygar" ? await import("../src/ui/rules") : null;
+await rules?.startRules();
+if (rules && rules.rulesOn() !== "Dzygar") throw new Error("the rules on Dzygar aren't built: npm run build:rules");
 const act = (s: GameState, a: Parameters<typeof engineAct>[1]) => {
-  const r = engineAct(s, a);
+  rules?.changedByHand();
+  const r = rules ? rules.play(s, a) : duo ? duo.both(s, a, () => engineAct(s, a) ?? "") : engineAct(s, a);
   full.push(`d${s.day} ${JSON.stringify(a)} → ${String(r ?? "").slice(0, 120)}`);
   return r;
 };
@@ -1190,8 +1197,8 @@ for (const seed of seeds) {
         const h = pick(s.relocHolds ?? []);
         if (h) act(s, { t: "relocHold", id: h.id, op: pick(["wait", "cancel"] as const) } as never);
       },
-      () => act(s, { t: "relocReview", op: "skip" } as never),
-      () => act(s, { t: "footprintReview", op: "skip" } as never),
+      () => FEATURES.cfoRelocationAdvice && act(s, { t: "relocReview", op: "skip" } as never),
+      () => FEATURES.cfoFootprintReview && act(s, { t: "footprintReview", op: "skip" } as never),
       () => act(s, { t: "applyEres" }),
       () => act(s, { t: "bankAuto" }),
       () => act(s, { t: "ipClaim", name: "Former contractor", amt: Math.round(rnd() * 5000), fight: rnd() < 0.5 } as never),
@@ -1232,7 +1239,12 @@ for (const seed of seeds) {
         `seed ${seed} day ${s.day}: ${s.savings.toFixed(0)}`,
       );
     try {
-      audited(s, "tick", seed, () => tick(s));
+      audited(s, "tick", seed, () => {
+        rules?.changedByHand();
+        if (rules) rules.pass(s, 1);
+        else if (duo) duo.both(s, null, () => (tick(s), ""));
+        else tick(s);
+      });
     } catch (e) {
       note("TICK CRASH " + (e as Error).message, `seed ${seed} day ${s.day} ${(e as Error).stack?.split("\n").slice(1, 3).join(" ")}`);
       break;
@@ -1275,9 +1287,10 @@ console.log("ISSUES:");
 if (shadow) console.log(shadow.summary());
 for (const [k, v] of issues) console.log(" ", k, "→", v);
 console.log("cash mismatches:", cashN);
+if (duo) console.log("Dzygar:", JSON.stringify(duo.twin));
 if (process.env.DUMP) {
   const fs = await import("node:fs"); // + a fresh game outside Spain: the pre-company screens (registration, Paperwork, Personal → Equipment) for the UI and axe sweeps
   fs.writeFileSync(process.env.DUMP, "window.STATES = " + JSON.stringify([serialize(newGame(7, "lis")), ...dumps]) + ";");
 }
 // STRICT=1 (CI): fail the run on any issue or cash mismatch
-if (process.env.STRICT && (issues.size || cashN)) process.exit(1);
+if (process.env.STRICT && (issues.size || cashN || duo?.twin.different)) process.exit(1);

@@ -193,12 +193,14 @@ the language (🇬🇧 English / 🇪🇸 Español). The version you're playing 
 
 ## 🛠️ For developers: run it from the source code
 
-You need [Node.js](https://nodejs.org/) 22 or newer (CI uses 26) and git.
+You need [Node.js](https://nodejs.org/) 22 or newer (CI uses 26), [Rust](https://rustup.rs) and git.
 
 ```sh
 git clone https://github.com/gbergara/stackforge.git
 cd stackforge
 npm install
+rustup target add wasm32-unknown-unknown
+npm run build:rules   # the game's rules, in Rust (a few minutes the first time)
 npm run dev        # development server with live reload, usually http://localhost:5173
 npm run play       # the built game at http://localhost:4173, as players run it
 npm run update     # git pull + npm install

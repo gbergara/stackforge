@@ -11,6 +11,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // short words are often the same in both languages or part of a name: only phrases of two words or more, or one long word
 const worth = (k) => /[a-z]/.test(k) && !/\{\{/.test(k) && (k.includes(" ") || k.length >= 9);
 f.onload = async () => {
+  if (!f.contentWindow.__sf) await new Promise((ok) => f.contentWindow.addEventListener("sf", ok)); // the rules start first
+  if (f.contentWindow.__sf.rules() !== "Dzygar") throw new Error("Dzygar didn't start");
   const W = f.contentWindow, sf = W.__sf;
   try {
     sf.lang("es"); await wait(200);

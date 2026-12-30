@@ -21,7 +21,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 
 [profile.release]
-opt-level = 3
+# "s": 0.4 MB less to download than 3 once zipped, for a day about a quarter slower
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"

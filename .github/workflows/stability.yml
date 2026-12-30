@@ -81,6 +81,8 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      - name: The rules on Dzygar (releases before them have none)
+        run: rustup target add wasm32-unknown-unknown && npm run build:rules --if-present
       - name: Lint and format (Biome)
         run: npm run check
       - run: npx tsc -p . --noEmit
@@ -106,6 +108,8 @@ jobs:
           node-version: "26"
           cache: npm
       - run: npm ci
+      - name: The rules on Dzygar (releases before them have none)
+        run: rustup target add wasm32-unknown-unknown && npm run build:rules --if-present
       - name: Bot (random, or good CEO for ceo-N)
         # "ceo-N": seed N played by the good-CEO bot (#150, search over decisions) for ceo_years; a plain number: the random bot for years
         run: |

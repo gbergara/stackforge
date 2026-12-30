@@ -96,6 +96,7 @@ pub mod rivals;
 pub mod rng;
 pub mod settings;
 pub mod severance;
+mod shown;
 pub mod skills;
 pub mod split;
 pub mod stack;

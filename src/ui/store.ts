@@ -4,7 +4,8 @@ import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, onDbReady, persist, usage, type DbSave, type DbMeta } from "./idb";
 import { useSyncExternalStore } from "react";
-import { act as engineAct, deserialize, newGame, year, serialize, tick, type Action, type GameState } from "../engine";
+import { deserialize, newGame, year, serialize, type Action, type GameState } from "../engine";
+import { changedByHand, pass, play, rulesOn, startRules } from "./rules";
 import { dow } from "../engine/core";
 import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
@@ -181,7 +182,7 @@ export function toast(text: string) {
 }
 
 export function dispatch(a: Action): string {
-  const msg = engineAct(S, a);
+  const msg = play(S, a);
   if (msg) toast(msg);
   emit();
   queueSave();
@@ -213,10 +214,10 @@ function loop(now: number) {
     let n = 0;
     while (S.acc >= 1 && n < 30) {
       S.acc -= 1;
-      tick(S);
       n++;
     }
     if (S.acc > 1) S.acc = 0.99;
+    if (n) pass(S, n);
     if (n) {
       if (S.day % 30 === 0) save(AUTO);
       emit(); // a full day changed the game state
@@ -1211,6 +1212,9 @@ export function importSave(json: string): boolean {
 
 export function boot(onReady: () => void) {
   const start = async (data: Record<string, unknown> = {}) => {
+    // the game opens at once: until the kernel is unpacked, the TypeScript rules play the same game (?ts: only those)
+    const ready = startRules(/[?&]ts\b/.test(location.search));
+    if (/[?&]debug/.test(location.search)) await ready; // the browser tests are about the kernel
     let g: GameState | null = null;
     if (typeof data.game === "string")
       try {
@@ -1247,9 +1251,12 @@ export function boot(onReady: () => void) {
     if (/[?&]debug/.test(location.search))
       Object.assign(window, {
         __sf: {
-          S: () => S,
+          S: () => {
+            changedByHand(); // the tests may
+            return S;
+          },
           days: (n: number) => {
-            for (let i = 0; i < n; i++) tick(S);
+            pass(S, n);
             emit();
           },
           act: dispatch,
@@ -1266,6 +1273,7 @@ export function boot(onReady: () => void) {
           jobTitles,
           worker: createBrowserEngineClient,
           mode: () => engineMode,
+          rules: rulesOn,
           loadWorker: (json: string) => workerLoadCheckpoint(json),
           workerDays: (n: number) => workerAdvance(n),
           workerTick: () => workerTickDay(),
@@ -1281,6 +1289,7 @@ export function boot(onReady: () => void) {
           },
         },
       });
+    if (/[?&]debug/.test(location.search)) dispatchEvent(new Event("sf")); // the browser tests wait for it
     requestAnimationFrame(loop);
     onReady();
     if (!/[?&]fresh/.test(location.search))

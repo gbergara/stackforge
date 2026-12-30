@@ -357,8 +357,13 @@ pub fn pick(s: &mut GameState, ids: &[String]) -> Option<FeedMessage> {
     if ok.is_empty() {
         return Some(is("Pick at least one."));
     }
-    let title = format!("{} executive meeting", e.q);
-    for at in 0..e.props.len() {
+    let (title, n) = (format!("{} executive meeting", e.q), e.props.len());
+    if let Some(e) = &mut s.exec {
+        // first, because what a goal measures may depend on the plan
+        e.picked.clone_from(&ok);
+        e.held = true;
+    }
+    for at in 0..n {
         let mut o = goals(s)[at].clone();
         if !ok.contains(&o.id) {
             continue;
@@ -380,10 +385,6 @@ pub fn pick(s: &mut GameState, ids: &[String]) -> Option<FeedMessage> {
         if let Some(e) = &mut s.exec {
             e.props[at] = o;
         }
-    }
-    if let Some(e) = &mut s.exec {
-        e.picked = ok;
-        e.held = true;
     }
     // [M118] the meeting mail is answered
     for f in &mut s.feed {

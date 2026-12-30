@@ -8,7 +8,7 @@ use crate::crew::is_founder;
 use crate::dayjob::personal;
 use crate::desks::{NEARLY, need, room, used};
 use crate::exec;
-use crate::feed::{Value, feed, msg, render};
+use crate::feed::{FeedText, Value, feed, list, msg, render};
 use crate::hr;
 use crate::js::{euros, round, to_places};
 use crate::json::Num;
@@ -382,24 +382,28 @@ pub fn set_clauses(s: &mut GameState, nc: f64, ip: bool, conf: bool) -> Reply {
     let law = law.get(s.head_country()).or_else(|| law.get(""));
     let nc = round(nc).min(law.map_or(0.0, |l| l.max)).max(0.0);
     let first = if nc > 0.0 {
-        render(&msg("{{n}}-month non-compete", &[("n", nc.into())]))
+        msg("{{n}}-month non-compete", &[("n", nc.into())])
     } else {
-        "no non-compete".into()
+        msg("no non-compete", &[])
     };
     let all = [
         first,
-        if ip {
-            "IP assignment"
-        } else {
-            "no IP assignment"
-        }
-        .into(),
-        if conf {
-            "confidentiality"
-        } else {
-            "no confidentiality"
-        }
-        .into(),
+        msg(
+            if ip {
+                "IP assignment"
+            } else {
+                "no IP assignment"
+            },
+            &[],
+        ),
+        msg(
+            if conf {
+                "confidentiality"
+            } else {
+                "no confidentiality"
+            },
+            &[],
+        ),
     ];
     s.job_clauses = Some(JobClauses {
         nc: Num(nc),
@@ -408,7 +412,7 @@ pub fn set_clauses(s: &mut GameState, nc: f64, ip: bool, conf: bool) -> Reply {
     });
     Some(msg(
         "New contracts: {{v0}}.",
-        &[("v0", all.join(", ").into())],
+        &[("v0", list(all.map(FeedText::from)).into())],
     ))
 }
 
@@ -435,10 +439,11 @@ pub fn error_budget(s: &mut GameState, id: &str, on: bool) -> Reply {
     }
     None
 }
-pub fn promise_uptime(s: &mut GameState, id: &str, v: f64) -> Reply {
+pub fn promise_uptime(s: &mut GameState, id: &str, v: Option<f64>) -> Reply {
     let p = s.products.iter_mut().find(|p| p.id == id)?;
-    p.slo = Some(Num(v));
+    p.slo = v.map(Num);
     let name = ("name", Value::from(p.name.as_str()));
+    let v = v.unwrap_or_default();
     Some(if v == 0.0 {
         msg("{{name}} promises no uptime.", &[name])
     } else {

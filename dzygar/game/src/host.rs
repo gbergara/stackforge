@@ -1,4 +1,6 @@
 //! The whole game on the Dzygar kernel: it owns the state, the days, the commands and the saves.
+use std::sync::Mutex;
+
 use dzygar_core::hash::CanonicalHasher;
 use dzygar_core::{Calendar, GameProfile};
 use dzygar_flow::{
@@ -15,7 +17,8 @@ use crate::feed::render;
 use crate::home::{family, founder_seat};
 use crate::learn::{learn, sync_all};
 use crate::products::{launch_ready, product_day};
-use crate::state::GameState;
+use crate::shown::Shown;
+use crate::state::{FeedMessage, GameState};
 use crate::suits::suits;
 use crate::sunset::{market_view, sunset};
 use crate::wages::wages;
@@ -41,8 +44,22 @@ const PROFILE: GameProfile = GameProfile::new(
     b"stackforge.loc.v1",
 );
 
-/// The game, and what the last action answered.
-pub struct World(pub GameState, Option<String>);
+pub struct World {
+    pub game: GameState,
+    /// what the last action answered
+    said: Option<FeedMessage>,
+    /// what the screens have been told
+    shown: Mutex<Shown>,
+}
+impl World {
+    fn new(game: GameState) -> Self {
+        Self {
+            game,
+            said: None,
+            shown: Mutex::default(),
+        }
+    }
+}
 
 /// What a command asks for.
 #[derive(Clone)]
@@ -179,8 +196,8 @@ impl RuleSet for Rules {
     }
     fn apply_command(w: &mut World, c: &Command<Order>, _: &TickCtx) -> Result<(), RejectCode> {
         match &c.action {
-            Order::Step(n) => STEPS[*n](&mut w.0),
-            Order::Act(a) => w.1 = act(&mut w.0, (**a).clone()).map(|m| render(&m)),
+            Order::Step(n) => STEPS[*n](&mut w.game),
+            Order::Act(a) => w.said = act(&mut w.game, (**a).clone()),
         }
         Ok(())
     }
@@ -188,11 +205,11 @@ impl RuleSet for Rules {
         false
     }
     fn encode_snapshot(w: &World) -> Vec<u8> {
-        serde_json::to_vec(&w.0).unwrap_or_default()
+        serde_json::to_vec(&w.game).unwrap_or_default()
     }
     fn decode_snapshot(bytes: &[u8]) -> Result<World, SimError> {
         serde_json::from_slice(bytes)
-            .map(|s| World(s, None))
+            .map(World::new)
             .map_err(|_| SimError::Unsupported("game.badSave"))
     }
 }
@@ -221,11 +238,17 @@ impl WasmGame for Rules {
         // one command a tick, so its number is the tick's: the kernel drops a number it has seen
         Ok(Command::new(0, day as u32, day, order))
     }
-    /// 0: the whole state as JSON. 1: what the last action answered.
+    /// 0: the whole state as JSON. 1: what the last action answered, in English. 2: the same as a message to translate.
+    /// 3: what changed in the state since it was last asked, for the screens.
     fn query(w: &World, kind: u32, _: &[u8]) -> Result<Vec<u8>, &'static str> {
         match kind {
             0 => Ok(Self::encode_snapshot(w)),
-            1 => Ok(w.1.clone().unwrap_or_default().into_bytes()),
+            1 => Ok(w.said.as_ref().map(render).unwrap_or_default().into_bytes()),
+            2 => serde_json::to_vec(&w.said).map_err(|_| "game.badAnswer"),
+            3 => {
+                let mut shown = w.shown.lock().map_err(|_| "game.badAnswer")?;
+                shown.changes(&w.game).map_err(|_| "game.badAnswer")
+            }
             _ => Err("game.unknownQuery"),
         }
     }

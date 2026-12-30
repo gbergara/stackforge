@@ -329,7 +329,7 @@ pub enum Action {
     },
     Slo {
         id: String,
-        v: f64,
+        v: Option<f64>,
     },
     OkrMark {
         okr: String,

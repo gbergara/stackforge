@@ -104,7 +104,7 @@ export function DecisionReview({ s, id, select }: { s: GameState; id: string; se
               if (choice != null && selectedAction) {
                 const nx = afterChoice(selectedAction);
                 dispatch({ t: "resolve", feed: id, choice });
-                if (item.done) {
+                if (s.feed.find((f) => f.id === id)?.done) {
                   if (nx) openDeep(nx.go, nx.tabs);
                   close();
                 }

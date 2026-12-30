@@ -10,14 +10,17 @@
 // Raised 2026-12-29 (6.0/2.2 MB → 7.2/2.85 MB) for the living office (refs #325): the PixiJS renderer and three WebP
 // images rendered in Blender (the sprite atlas and the title screen by night and by day, 452 kB before base64).
 // Measured 6,863,949 B raw / 2,702,358 B gzip, cold start median 1.6 s: the renderer only runs when an office is shown.
+// Raised 2026-12-30 (7.2/2.85 MB → 9.9/4.8 MB) for the rules on the Dzygar kernel (refs #321): 7 MB of WebAssembly with
+// its tables, zipped and in base64. A day of a 300-person company, copied to the screens, takes 7 ms instead of 13 in
+// Chrome, and 6 instead of 16 in Safari.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 const BUDGET = {
-  rawBytes: 7_200_000, // 7.20 MB
-  gzipBytes: 2_850_000, // 2.85 MB
+  rawBytes: 9_900_000, // 9.90 MB
+  gzipBytes: 4_800_000, // 4.80 MB
   coldStartMs: 5_000, // median at 4x CPU throttle, 3 runs (generous ceiling for shared CI runners)
 };
 

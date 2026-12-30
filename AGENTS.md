@@ -10,7 +10,7 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
   an entry with references and links to `src/engine/docs.ts` (shown on the Engine screen).
 - **History is real.** Products, prices, laws, taxes and market data match their year. Say where numbers come from.
 - **Game feel, not a website.** One-screen panels, a HUD, pop-up events, bar graphs for comparisons.
-- **The engine is pure.** `src/engine` has no UI or browser code. The UI only calls `act(s, action)` and `tick(s)`.
+- **The engine is pure.** `src/engine` has no UI or browser code. The UI only changes the game through `src/ui/rules.ts`.
 - **Old saves must keep loading.** Every new field in the game state is optional or gets a default when loaded.
   Never delete or overwrite a player's saves.
 - **Accessible.** Text meets WCAG 2.2 AA contrast (4.5:1) in both day and night themes. Every control has a
@@ -62,10 +62,17 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
 npm run check                      # lint + format (Biome), fails on any warning; `npm run format` fixes formatting
 npx tsc -p . --noEmit              # types
 npx vitest run                     # unit + integration tests
+npm run build:rules                # the rules on Dzygar (needs Rust, https://rustup.rs); again after any change in dzygar/game
 npm run build                      # dist/index.html
 npm run budget                     # single-file payload + cold-start budget (also inside npm run e2e)
 npx vite-node scripts/monkey.ts 1,2,3 4   # random-play bot: must print an empty ISSUES list and 0 cash mismatches
 ```
+
+**The rules live in two places.** The game runs them in Rust, on the Dzygar kernel (`dzygar/game/src`). `src/engine` has
+the same rules in TypeScript: the screens read the game through it, and it plays when a browser can't run WebAssembly
+or the kernel stops. A change to a rule goes into both, in the same commit. `STRICT=1 DZYGAR=1 npx vite-node
+scripts/monkey.ts 4,5 4` plays a bot's games in both and fails on any difference (CI runs it). Texts are written once,
+in English, with the same keys in both.
 
 Biome (`biome.json`) also enforces that `src/engine` never imports React or the UI. Its accessibility rules are errors:
 use a real `<button>` (`alink` looks like a link, `linkbtn` like text), a dialog's `Backdrop` from `kit.tsx`, and a
@@ -157,6 +164,8 @@ gh issue create -R gbergara/stackforge --label bug --label P1 --title "…" --bo
 | `src/engine/` | the simulation: state, daily tick, actions, every system (hiring, products, finance, markets, life…) |
 | `src/engine/data/` | game data: countries, cities, names, equipment, cars, companies |
 | `src/engine/docs.ts` | the formula reference shown in the game |
+| `dzygar/game/` | the same simulation in Rust, on the [Dzygar](https://github.com/gbergara/dzygar) kernel: what the game runs |
+| `src/ui/rules.ts` | where the screens hand actions and days to the kernel and get back what changed |
 | `src/ui/` | React screens and components; `styles.css` has both themes |
 | `src/i18n/` | the translation setup; `locales/*.json` holds one file per language |
 | `scripts/` | bots (`monkey.ts`, `sim.ts`, `report.ts`) and helpers |
