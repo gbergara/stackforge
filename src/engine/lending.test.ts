@@ -4,9 +4,11 @@ import { knownBy, myBank, pickBank, resolveBank } from "./banks";
 import { credit, isGuaranteed, lenderById, lendersNow, loanLender, loanPayments, maxLoan, reqs } from "./finance";
 import { INTERN_DAYS, internTick, makePerson } from "./hiring";
 import { registerNow } from "./incorporation";
-import { act, newGame, tick, type GameState } from "./index";
+import { feed } from "./core";
+import { type Action, act, newGame, tick, type GameState } from "./index";
 import { windUp } from "./insolvency";
 import type { Loan } from "./types";
+import { feedMsg } from "../i18n/messages";
 
 const owe = (s: GameState, lid: string, bal: number, guar?: string): Loan => {
   const l: Loan = {
@@ -174,4 +176,16 @@ describe("[#364/#160] internships end", () => {
     internTick(s);
     expect(s.people).toContain(p);
   });
+});
+
+// [#385] the statement showed your whole balance coming in and going out around the payment
+it("shows one movement for a decision paid before registering", () => {
+  const s = newGame(5, "mad", "Ana");
+  s.savings = 5000;
+  const claim: Action = { t: "ipClaim", name: "Ada", amt: 400, fight: false };
+  const f = feed(s, "decision", feedMsg("They said no."), feedMsg("They said no."), [{ label: feedMsg("Not now"), action: claim }]);
+  const n = s.ptx.length;
+  act(s, { t: "resolve", feed: f.id, choice: 0 });
+  expect(s.savings).toBe(4600);
+  expect(s.ptx.slice(n).map((x) => x.amt)).toEqual([-400]);
 });

@@ -470,6 +470,9 @@ const PERSONAL = new Set<Action["t"]>([
   "invest",
   "withdraw",
   "mySalary",
+  // [#385] these only run another action, which borrows from your account itself
+  "resolve",
+  "advicePlay",
 ]);
 setCeoAct((s, a) => act(s, a));
 setLetGoHook((s, id) => act(s, { t: "letGo", id } as never) || "");
@@ -1590,7 +1593,7 @@ function run(s: GameState, a: Action): string {
       f.answerIndex = a.choice;
       f.done = true;
       f.read = true;
-      return act(s, action);
+      return act(s, structuredClone(action)); // the question keeps what was answered, whatever the game does with it
     }
   }
 }
