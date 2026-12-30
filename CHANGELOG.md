@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.151.0](https://github.com/gbergara/stackforge/compare/v0.150.2...v0.151.0) (2026-12-30)
+
+### ✨ Features
+
+* **research:** show a logo for each technology, with a monogram fallback (fixes [#1](https://github.com/gbergara/stackforge/issues/1)) ([e43b39f](https://github.com/gbergara/stackforge/commit/e43b39fa7b888d63e2b87be95c1bb09bbce5d3e0))
+
 ## [0.150.2](https://github.com/gbergara/stackforge/compare/v0.150.1...v0.150.2) (2026-12-30)
 
 ### 🐛 Fixes
