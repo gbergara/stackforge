@@ -3,14 +3,18 @@ use serde::Deserialize;
 
 use crate::careers;
 use crate::clients::{self, city_price, day_rate};
+use crate::companies;
 use crate::crew::is_founder;
 use crate::dayjob::note_private;
 use crate::deals::{COLORS, times_sales, worth};
 use crate::employment;
+use crate::exec;
 use crate::feed::{Value, feed, msg};
 use crate::hiring::{Terms, clauses, covers, fee, invoice_rate};
+use crate::insolvency;
 use crate::js::{euros, round};
 use crate::json::{Json, Num};
+use crate::layoffs;
 use crate::leadership;
 use crate::leases;
 use crate::leavers::{self, Why, expire_decisions, first_word, forget, record};
@@ -25,10 +29,12 @@ use crate::personnel;
 use crate::posting::{Post, post_job, replaced};
 use crate::premises::{self, Search, Tenancy};
 use crate::products::{compliance, press_review, start_feature};
+use crate::relocation;
 use crate::research;
 use crate::settings;
 use crate::severance::{engaged, has_entity, office_country};
 use crate::split::{all_products, back_office};
+use crate::staffing;
 use crate::state::{
     ActivityTarget, Allocation, ClientPolicy, Feature, FeedMessage, GameState,
     GameStateAutoClients, GameStateAutoClientsNeg, GameStateEorAcc, JobClauses, MaEvent, Person,
@@ -39,7 +45,6 @@ use crate::teams;
 
 /// What a computer services firm is worth against its sales (Damodaran, January 2026).
 const SERVICES_WORTH: f64 = 1.48;
-const MERGERS: usize = 400;
 
 #[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -51,14 +56,14 @@ pub struct SalesRules {
 }
 #[derive(Clone, Deserialize)]
 pub struct NewProduct {
-    name: String,
-    cat: String,
-    model: String,
-    stack: ProductStack,
-    features: Vec<String>,
+    pub name: String,
+    pub cat: String,
+    pub model: String,
+    pub stack: ProductStack,
+    pub features: Vec<String>,
     #[serde(default)]
-    team: String,
-    industry: Option<String>,
+    pub team: String,
+    pub industry: Option<String>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -145,6 +150,94 @@ pub enum Action {
     },
     SellSub {
         id: String,
+    },
+    MergeSub {
+        id: String,
+    },
+    TrimSub {
+        id: String,
+        n: f64,
+    },
+    BuyCompany {
+        id: String,
+        #[serde(default)]
+        merge: bool,
+    },
+    SpinOut {
+        team: String,
+        name: String,
+        place: Option<String>,
+    },
+    MoveTeamToSub {
+        team: String,
+        sub: String,
+    },
+    ReturnTeam {
+        team: String,
+    },
+    DissolveSub {
+        id: String,
+    },
+    OutSubAuto {
+        id: String,
+        v: bool,
+    },
+    ArmSet(companies::Settings),
+    ArmSign {
+        id: String,
+        req: String,
+        people: Option<Vec<String>>,
+    },
+    ArmDecline {
+        id: String,
+        req: String,
+    },
+    ArmSeat {
+        id: String,
+        deal: String,
+        person: String,
+        on: bool,
+    },
+    ArmEnd {
+        id: String,
+        deal: String,
+    },
+    Layoff {
+        ids: Vec<String>,
+        #[serde(default)]
+        care: bool,
+    },
+    LayoffCancel,
+    MoveEveryone {
+        from: String,
+        to: String,
+    },
+    Relocate {
+        id: String,
+        office: String,
+        salary: f64,
+    },
+    RelocHold {
+        id: String,
+        op: String,
+        office: Option<String>,
+    },
+    ExecFocus {
+        focus: String,
+    },
+    ExecMeet,
+    ExecReplan,
+    ExecDelegate {
+        v: bool,
+    },
+    AdvisorAdopt,
+    OkrStep {
+        okr: String,
+        step: String,
+    },
+    AdvicePlay {
+        key: String,
+        act: Box<Action>,
     },
     Guide {
         op: String,
@@ -779,6 +872,38 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::ListForRent { id, ask, .. } => leases::list(s, &id, ask),
         Action::DueDiligence { id } => due_diligence(s, &id),
         Action::SellSub { id } => sell_sub(s, &id),
+        Action::MergeSub { id } => companies::merge(s, &id),
+        Action::TrimSub { id, n } => companies::trim(s, &id, n),
+        Action::BuyCompany { id, merge } => companies::buy(s, &id, merge),
+        Action::SpinOut { team, name, place } => {
+            companies::spin_out(s, &team, &name, place.as_deref())
+        }
+        Action::MoveTeamToSub { team, sub } => companies::move_team(s, &team, &sub),
+        Action::ReturnTeam { team } => companies::return_team(s, &team),
+        Action::DissolveSub { id } => companies::dissolve(s, &id),
+        Action::OutSubAuto { id, v } => companies::auto(s, &id, v),
+        Action::ArmSet(v) => companies::set(s, v),
+        Action::ArmSign { id, req, people } => staffing::sign(s, &id, &req, people.as_deref()),
+        Action::ArmDecline { id, req } => staffing::decline(s, &id, &req),
+        Action::ArmSeat {
+            id,
+            deal,
+            person,
+            on,
+        } => staffing::seat(s, &id, &deal, &person, on),
+        Action::ArmEnd { id, deal } => staffing::end(s, &id, &deal),
+        Action::Layoff { ids, care } => layoffs::announce(s, &ids, care),
+        Action::LayoffCancel => layoffs::call_off(s),
+        Action::MoveEveryone { from, to } => relocation::everyone(s, &from, &to),
+        Action::Relocate { id, office, salary } => relocation::relocate(s, &id, &office, salary),
+        Action::RelocHold { id, op, office } => relocation::settle(s, &id, &op, office.as_deref()),
+        Action::ExecFocus { focus } => exec::focus(s, &focus),
+        Action::ExecMeet => exec::meet(s),
+        Action::ExecReplan => exec::replan(s),
+        Action::ExecDelegate { v } => exec::delegate(s, v),
+        Action::AdvisorAdopt => exec::adopt(s),
+        Action::OkrStep { okr, step } => exec::do_step(s, &okr, &step),
+        Action::AdvicePlay { key, act } => exec::follow_advice(s, &key, *act),
         Action::LeaseOffice { id, desks } => premises::close_deal(s, &id, false, desks, None, None),
         Action::BuyOffice { id, down, years } => {
             premises::close_deal(s, &id, true, None, down, years)
@@ -905,7 +1030,7 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::EbPolicy { id, on } => settings::error_budget(s, &id, on),
         Action::Slo { id, v } => settings::promise_uptime(s, &id, v),
         Action::OkrMark { okr, step, v } => settings::mark_step(s, &okr, &step, v),
-        Action::ExecPick { ids } => crate::exec::pick(s, &ids),
+        Action::ExecPick { ids } => exec::pick(s, &ids),
         Action::DeclineJob => settings::decline_job(s),
         Action::NameOffice { id, name } => settings::name_office(s, &id, &name),
         Action::MakeHq { id } => settings::headquarters(s, &id),
@@ -1091,7 +1216,7 @@ fn build(t: &mut Team, id: String) {
     };
     clients::add(t, target, share);
 }
-fn create(s: &mut GameState, o: NewProduct, name: &str) -> String {
+pub fn create(s: &mut GameState, o: NewProduct, name: &str) -> String {
     let cat = category(&o.cat);
     let parts = |g: &str| tables().stack(g, o.stack.part(g));
     let skill = |g: &str| parts(g).filter(|x| x.v != "none").map(|x| x.skill.clone());
@@ -1525,22 +1650,6 @@ pub fn sub_price(s: &GameState, x: &Sub) -> f64 {
     };
     (round((value * 0.9) / 1_000.0) * 1_000.0).max(0.0)
 }
-/// Writes down a purchase or a sale.
-pub fn remember_deal(s: &mut GameState, e: MaEvent) {
-    let e = MaEvent {
-        id: s.uid("ma"),
-        day: s.day,
-        buyer: e
-            .buyer
-            .clone()
-            .or_else(|| s.company.as_ref().map(|c| c.name.clone())),
-        ..e
-    };
-    let all = s.ma_history.get_or_insert_default();
-    all.push(e);
-    let extra = all.len().saturating_sub(MERGERS);
-    all.drain(..extra);
-}
 fn sale(x: &Sub, price: f64) -> MaEvent {
     let items = x.items.as_ref();
     MaEvent {
@@ -1578,7 +1687,7 @@ fn sell_sub(s: &mut GameState, id: &str) -> Reply {
         price,
         "sold a subsidiary",
     );
-    remember_deal(s, sale(&x, price));
+    insolvency::record_deal(s, sale(&x, price));
     drop_sub(s, id);
     let head = msg("You sold {{name}}", &[("name", x.name.into())]);
     let body = msg(
@@ -1618,7 +1727,7 @@ fn sell_services(s: &mut GameState, x: &Sub, price: f64) -> Reply {
     e.heads = Some(Num(n));
     e.products = Some(Num(0.0));
     e.product_names = None;
-    remember_deal(s, e);
+    insolvency::record_deal(s, e);
     for i in people {
         let p = &s.people[i];
         let why = Why {

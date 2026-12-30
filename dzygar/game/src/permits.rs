@@ -10,7 +10,7 @@ use crate::living::Place;
 use crate::money::spend;
 use crate::relocation::granted;
 use crate::rng::fnv;
-use crate::state::{GameState, GameStateResidence, PendingHire, Permit, PermitLog};
+use crate::state::{GameState, GameStateResidence, Permit, PermitLog};
 use crate::tables::{Route, interp, tables};
 
 /// EU citizens could work in Switzerland, then without the quotas.
@@ -166,8 +166,8 @@ pub fn needed(s: &GameState, w: &Worker, dest: &str, moves: bool) -> Option<Way>
     let all = ways(s, w, dest, moves).into_iter();
     all.min_by(|a, b| cost(a).total_cmp(&cost(b)))
 }
-/// Pays the fees and asks for the permit; the hire joins when it's granted.
-pub fn start(s: &mut GameState, h: PendingHire, dest: &str, w: &Way) -> Permit {
+/// Pays the fees and asks for the permit; who it's for joins or moves when it's granted.
+pub fn start(s: &mut GameState, x: Permit, dest: &str, w: &Way) -> Permit {
     let r = w.route;
     let days = if r.need.as_deref() == Some("h1b") {
         w.days
@@ -176,9 +176,6 @@ pub fn start(s: &mut GameState, h: PendingHire, dest: &str, w: &Way) -> Permit {
     };
     let p = Permit {
         id: s.uid("wp"),
-        kind: "hire".into(),
-        name: h.a.name.clone(),
-        cc: h.a.cc.clone(),
         dest: dest.into(),
         route: r.id.clone(),
         route_name: r.name.clone(),
@@ -186,8 +183,7 @@ pub fn start(s: &mut GameState, h: PendingHire, dest: &str, w: &Way) -> Permit {
         ready: Num(*s.day + days),
         refuse: Num(w.refuse),
         fee: Num(r.fee),
-        hire: Some(h),
-        ..Permit::default()
+        ..x
     };
     if r.fee > 0.0 {
         let note = format!("{} for {}", r.name, p.name);
@@ -309,7 +305,7 @@ pub fn decided(s: &mut GameState) {
             };
             if yes(s) {
                 let pay = x.salary.unwrap_or(s.people[i].salary);
-                granted(s, i, &office, *pay);
+                granted(s, i, &office, *pay, true);
                 continue;
             }
             let note = format!("Work permit for {country} refused");

@@ -1,8 +1,10 @@
 //! Staff cuts: who suggests them, whom, and what happens (`src/engine/layoffs.ts`).
 use std::collections::{HashMap, HashSet};
 
+use indexmap::IndexMap;
 use serde_json::json;
 
+use crate::actions::Reply;
 use crate::careers::{probation_days, standings};
 use crate::crew::{is_c_level, is_founder};
 use crate::cuts::could_save;
@@ -12,10 +14,12 @@ use crate::json::{Map, Num};
 use crate::leavers::{Why, expire_decisions, first_word, forget, record};
 use crate::money::spend;
 use crate::outsourcing::employer_security;
+use crate::permits::today;
 use crate::runway::{EASY_MONTHS, SAFE_MONTHS, pace};
 use crate::severance::{employment_country, engaged, severance};
 use crate::staff::seat_holder;
-use crate::state::{GameState, LayoffRound, Person};
+use crate::state::{GameState, LayoffNotice, LayoffRound, Person};
+use crate::tables::tables;
 
 /// Months a cut has to buy to be worth suggesting.
 const WORTH: f64 = 3.0;
@@ -129,12 +133,9 @@ fn suggest(s: &GameState) -> Vec<(usize, f64)> {
 }
 
 /// The day the notice ends: they leave, with their severance, and the rest are shaken.
-fn carry_out(s: &mut GameState) {
-    let Some(plan) = s.layoff_notice.take() else {
-        return;
-    };
-    let care = plan.care == Some(true);
-    let ids: HashSet<&String> = plan.ids.iter().collect();
+fn carry_out(s: &mut GameState, ids: &[String], care: bool) -> Reply {
+    s.layoff_notice = None;
+    let ids: HashSet<&String> = ids.iter().collect();
     let of = s.people.iter().filter(|p| !is_founder(p)).count() as f64;
     let broke = pace(s, 0.0).net < 0.0;
     let going = s.people.iter().enumerate();
@@ -144,7 +145,7 @@ fn carry_out(s: &mut GameState) {
         .map(|(i, p)| (i, leave_cost(s, p, care, broke)))
         .collect();
     if going.is_empty() {
-        return;
+        return None;
     }
     let total = going.iter().fold(0.0, |a, (_, v)| a + v);
     let mut by: Map<Num> = Map::new();
@@ -209,12 +210,119 @@ fn carry_out(s: &mut GameState) {
     );
     let head = msg("{{n}} people let go", &[("n", n.into())]);
     feed(s, "bad", head, body, None, None);
+    Some(msg("{{n}} people have left.", &[("n", n.into())]))
+}
+/// Days of consultation the law asks for, for the staff cuts of a country together.
+fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
+    let own = |p: &&&Person| !matches!(engaged(s, p), "contractor" | "freelance");
+    let mut by: IndexMap<&str, f64> = IndexMap::new();
+    for p in going.iter().filter(own) {
+        *by.entry(employment_country(s, p)).or_default() += 1.0;
+    }
+    let from = &tables().permits.eea_from;
+    let mut days: Option<f64> = None;
+    for (cc, now) in by {
+        let past = |within: f64| {
+            let recent = s
+                .layoffs
+                .iter()
+                .flatten()
+                .filter(|r| *s.day - *r.d < within);
+            let there = |r: &LayoffRound| r.by.as_ref()?.get(cc).map(|v| v.0);
+            recent.fold(0.0, |a, r| a + there(r).unwrap_or(0.0))
+        };
+        let staff = s.people.iter().filter(|p| !is_founder(p));
+        let mut here = 0.0;
+        for p in staff {
+            if own(&&p) && employment_country(s, p) == cc {
+                here += 1.0;
+            }
+        }
+        if cc == "US" {
+            let (n, all) = (now + past(30.0), here + past(30.0));
+            if all >= 100.0 && n >= 50.0 && (n >= all / 3.0 || n >= 500.0) {
+                days = Some(60.0);
+            }
+            continue;
+        }
+        if cc != "GB" && from.get(cc).is_none_or(|d| today(s) < *d) {
+            continue;
+        }
+        let within = if matches!(cc, "ES" | "GB") {
+            90.0
+        } else {
+            30.0
+        };
+        let (n, all) = (now + past(within), here + past(within));
+        let least = match all {
+            _ if cc == "GB" => 20.0,
+            _ if all >= 300.0 => 30.0,
+            _ if all >= 100.0 => (all / 10.0).ceil(),
+            _ if cc == "ES" || all > 20.0 => 10.0,
+            _ => f64::INFINITY,
+        };
+        if n >= least {
+            days = Some(days.unwrap_or(0.0).max(30.0));
+        }
+    }
+    days
+}
+/// You announce staff cuts: they happen at once, or after the consultation the law asks for.
+pub fn announce(s: &mut GameState, ids: &[String], care: bool) -> Reply {
+    if s.layoff_notice.is_some() {
+        return Some(msg("Job cuts are already announced.", &[]));
+    }
+    let broke = pace(s, 0.0).net < 0.0;
+    let all = s.people.iter().filter(|p| can_go(p) && ids.contains(&p.id));
+    let going: Vec<&Person> = all.collect();
+    if going.is_empty() {
+        return Some(msg("Choose who goes first.", &[]));
+    }
+    let costs = going.iter().map(|p| leave_cost(s, p, care, broke));
+    let cost = round(costs.fold(0.0, |a, v| a + v));
+    if *s.cash < cost {
+        return Some(msg(
+            "Severance would cost {{v0}}. Your business has {{v1}}.",
+            &[("v0", euros(cost).into()), ("v1", euros(*s.cash).into())],
+        ));
+    }
+    let days = consultation(s, &going);
+    let list: Vec<String> = going.iter().map(|p| p.id.clone()).collect();
+    s.jobs.clear(); // nobody hires and lets go at the same time
+    let Some(days) = days else {
+        return carry_out(s, &list, care);
+    };
+    let n = list.len() as f64;
+    s.layoff_notice = Some(LayoffNotice {
+        ids: list,
+        care: care.then_some(true),
+        day: s.day,
+        due: Num(*s.day + days),
+    });
+    let wait = [("days", days.into())];
+    let head = msg("Job cuts announced: {{n}} people", &[("n", n.into())]);
+    let body = msg(
+        "The law asks for {{days}} days of consultation first. Everyone is waiting to hear who goes, and morale falls meanwhile.",
+        &wait,
+    );
+    feed(s, "bad", head, body, None, None);
+    Some(msg(
+        "Announced. They leave in {{days}} days, unless you call it off.",
+        &wait,
+    ))
+}
+pub fn call_off(s: &mut GameState) -> Reply {
+    s.layoff_notice.take()?;
+    let body = "Everyone keeps their job. It will take a while before they stop worrying.";
+    let head = msg("Job cuts called off", &[]);
+    feed(s, "good", head, msg(body, &[]), None, None);
+    Some(msg("Called off.", &[]))
 }
 
 pub fn layoffs(s: &mut GameState) {
     let day = *s.day;
-    if s.layoff_notice.as_ref().is_some_and(|x| day >= *x.due) {
-        carry_out(s);
+    if let Some(x) = s.layoff_notice.take_if(|x| day >= *x.due) {
+        carry_out(s, &x.ids, x.care == Some(true));
     }
     let asked = s.layoff_ask.map_or(-999.0, |d| d.0);
     if day % 30.0 != 20.0 || day - asked < 90.0 || hiring_freeze(s) {

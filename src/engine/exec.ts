@@ -1710,18 +1710,18 @@ export function refreshPlans(s: GameState, loading = false) {
  * a headcount goal nobody would propose any more → dropped (its job posts closed), replaced by that seat's new goal. */
 /** Whether a post was opened for this goal. */
 const asked = (j: JobPost, goal: FeedText) => plain(j.src).startsWith(plain(goal));
-export function reconcileGoals(s: GameState): string[] {
+export function reconcileGoals(s: GameState): FeedMessage[] {
   const e = s.exec;
   if (!e) return [];
   const fresh = proposals(s),
-    out: string[] = [];
+    out: FeedMessage[] = [];
   for (const o of e.props.filter((x) => e.picked.includes(x.id) && x.end == null)) {
     const same = fresh.find((f) => f.kind === o.kind && (f.cat ?? "") === (o.cat ?? "") && (f.seat === o.seat || f.who === o.who));
     if (same) {
       if (o.kind === "rev") continue; // [#327] a revenue goal keeps its agreed starting point and target for the quarter
       if (plain(same.title) !== plain(o.title)) {
         for (const j of s.jobs) if (asked(j, o.title)) j.src = plain(same.title) + plain(j.src).slice(plain(o.title).length);
-        out.push(`${say(o.title)} → ${say(same.title)}`);
+        out.push(feedMsg("{{a}} → {{b}}", { a: o.title, b: same.title }));
       }
       o.title = same.title;
       o.why = same.why;
@@ -1729,7 +1729,7 @@ export function reconcileGoals(s: GameState): string[] {
       if (o.kind === "heads") {
         o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)];
         const n = trimGoalPosts(s, o);
-        if (n) out.push(tr("job posts closed because the new plan doesn't need them: {{n}}", { n }));
+        if (n) out.push(feedMsg("job posts closed because the new plan doesn't need them: {{n}}", { n }));
       }
       continue;
     }
@@ -1748,19 +1748,23 @@ export function reconcileGoals(s: GameState): string[] {
     }
     out.push(
       [
-        tr('Dropped "{{title}}": the work doesn\'t ask for those people', { title: say(o.title) }),
-        ...(closed ? [tr("job posts closed: {{n}}", { n: closed })] : []),
-        ...(alt ? [tr("new goal: {{title}}", { title: say(alt.title) })] : []),
-      ].join("; "),
+        feedMsg('Dropped "{{title}}": the work doesn\'t ask for those people', { title: o.title }),
+        ...(closed ? [feedMsg("job posts closed: {{n}}", { n: closed })] : []),
+        ...(alt ? [feedMsg("new goal: {{title}}", { title: alt.title })] : []),
+      ].reduce((a, b) => feedMsg("{{a}}; {{b}}", { a, b })),
     );
   }
   return out;
+}
+function recheckNews(s: GameState, changed: FeedMessage[]) {
+  const all = changed.reduce((a, b) => feedMsg("{{a}}. {{b}}", { a, b }));
+  feed(s, "", feedMsg("Plan re-checked against today's numbers"), feedMsg("{{a}}.", { a: all }));
 }
 export function replan(s: GameState): string {
   const e = s.exec;
   if (!e?.props.length) return tr("No goals to plan yet.");
   const changed = reconcileGoals(s);
-  if (changed.length) feed(s, "", feedMsg("Plan re-checked against today's numbers"), changed.join(". ") + ".");
+  if (changed.length) recheckNews(s, changed);
   for (const o of e.props) {
     if (o.end != null) continue;
     const old = new Map((o.steps ?? []).map((x) => [x.key, x])),
@@ -3155,10 +3159,10 @@ export function fixHeadsPlans(s: GameState) {
         before = s.jobs.length;
       s.jobs = s.jobs.filter((j) => !plain(j.src).startsWith("Grow the team to") || cur.some((t) => asked(j, t)));
       if (s.jobs.length < before)
-        ch.push(tr("closed {{v0}} posts left over from earlier quarters' headcount goals", { v0: before - s.jobs.length }));
+        ch.push(feedMsg("closed {{v0}} posts left over from earlier quarters' headcount goals", { v0: before - s.jobs.length }));
     }
     if (ch.length) {
-      feed(s, "", feedMsg("Plan re-checked against today's numbers"), ch.join(". ") + ".");
+      recheckNews(s, ch);
       for (const o of s.exec.props)
         if (o.end == null && (o.kind === "heads" || !(o.steps ?? []).length))
           o.steps = [...(o.steps ?? []).filter((x) => x.done && !x.key.startsWith("job")), ...planFor(s, o)];

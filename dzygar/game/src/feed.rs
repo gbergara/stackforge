@@ -81,6 +81,7 @@ pub fn join(key: &str, all: Vec<FeedMessage>) -> Option<FeedMessage> {
     all.into_iter().reduce(pair)
 }
 
+#[derive(Clone)]
 pub struct Value(Json);
 impl From<&str> for Value {
     fn from(v: &str) -> Self {

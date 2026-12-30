@@ -5,7 +5,7 @@ import { allHandsTick } from "../src/engine/allhands";
 import { boardMonth } from "../src/engine/board";
 import { leadershipTick } from "../src/engine/leadership";
 import { permitTick } from "../src/engine/permitTick";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { act, deserialize, serialize, tick, type Action, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
@@ -405,9 +405,14 @@ for (const make of games) {
             : differ(plain(serialize(a)), plain(new TextDecoder().decode(game.query(0))));
       if (diff) {
         bad++;
+        // DUMP=folder: the game before, and after in each engine
+        if (process.env.DUMP && bad === 1)
+          for (const [k, v] of Object.entries({ before: init, ts: json(a), dzygar: game.query(0).slice() }))
+            writeFileSync(`${process.env.DUMP}/${k}.json`, v);
         if (bad <= 5) console.log(`${people} people, day ${s.day}, ${name}: ${diff}`);
         // --show: what was asked and answered
-        if (bad <= 5 && process.argv.includes("--show")) console.log(new TextDecoder().decode(what.subarray(1)).slice(0, 300), step.reply?.());
+        if (bad <= 5 && process.argv.includes("--show"))
+          console.log(new TextDecoder().decode(what.subarray(1)).slice(0, 300), step.reply?.());
       } else t.same++;
     }
   }

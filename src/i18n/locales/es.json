@@ -12034,6 +12034,8 @@
   "Back income tax": "IRPF atrasado",
   "{{n}} {{things}}": "{{n}} {{things}}",
   "{{a}}; {{b}}": "{{a}}; {{b}}",
+  "{{a}}. {{b}}": "{{a}}. {{b}}",
+  "{{a}}.": "{{a}}.",
   " {{all}}.": " {{all}}.",
   "You said no {{n}} days ago.": "Rechazaste mi solicitud hace {{n}} días.",
   "You finished {{course}}": "Has terminado {{course}}",

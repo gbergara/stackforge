@@ -334,6 +334,13 @@ pub const COLORS: [&str; 8] = [
     "#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#f2c94c", "#ff6b9e", "#8fb3ff",
 ];
 
+/// The products a company has: those it was sold with, or made from what it does.
+pub fn products_of(d: &Deal, y: f64) -> Vec<TargetProduct> {
+    match &d.items {
+        Some(all) if !all.is_empty() => all.clone(),
+        _ => with_products(d.clone(), y).items.unwrap_or_default(),
+    }
+}
 /// The products a company for sale has.
 fn with_products(mut d: Deal, y: f64) -> Deal {
     let n = d.products.max(1.0) as usize;

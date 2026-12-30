@@ -2,6 +2,7 @@
 //! (`src/engine/staffing.ts`).
 use std::collections::{HashMap, HashSet};
 
+use crate::actions::Reply;
 use crate::careers::role_label;
 use crate::clients::{know, logistic, weekend};
 use crate::contracts::{level_in, reliability, share_of};
@@ -69,6 +70,15 @@ pub fn paid_time(x: &Sub) -> Option<f64> {
     let rows = || last.clone().map(|r| (*r.b, *r.c)).chain([(*u.b, *u.c)]);
     let days = rows().fold(0.0, |a, r| a + r.1);
     (days > 0.0).then(|| rows().fold(0.0, |a, r| a + r.0) / days)
+}
+
+/// Who works for a new client.
+#[derive(Clone, Copy)]
+enum Choice<'a> {
+    /// those no project of ours needs
+    Free,
+    Best,
+    These(&'a [String]),
 }
 
 /// One outsourcing company while its day runs.
@@ -395,18 +405,22 @@ impl Arm {
         let mut best = self.sub(s).requests.clone().unwrap_or_default();
         best.sort_by(|a, b| b.rate.total_cmp(&a.rate));
         for q in best {
-            self.sign(s, q);
+            self.sign(s, q, Choice::Free);
         }
     }
-    fn sign(&mut self, s: &mut GameState, q: StaffRequest) {
-        let all = self.candidates(s, &q.role, *q.need);
-        let free = all.into_iter().filter(|(_, busy)| !busy);
-        let people: Vec<String> = free
-            .take(*q.seats as usize)
-            .map(|(i, _)| s.people[i].id.clone())
-            .collect();
+    /// Signs a request with people nobody else needs, or with those you choose. Says how many start.
+    fn sign(&mut self, s: &mut GameState, q: StaffRequest, chosen: Choice) -> usize {
+        let all = self.candidates(s, &q.role, *q.need).into_iter();
+        let all = all.map(|(i, busy)| (s.people[i].id.clone(), busy));
+        let wanted = |id: &String, busy: bool| match chosen {
+            Choice::Free => !busy,
+            Choice::Best => true,
+            Choice::These(ids) => ids.contains(id),
+        };
+        let ours = all.filter(|(id, busy)| wanted(id, *busy));
+        let people: Vec<String> = ours.take(*q.seats as usize).map(|x| x.0).collect();
         if people.is_empty() {
-            return;
+            return 0;
         }
         let (id, day) = (s.uid("ag"), s.day);
         know(s, &q.client, &q.ctype, q.big);
@@ -447,6 +461,7 @@ impl Arm {
             ],
         );
         feed(s, "good", head, body, None, None);
+        n as usize
     }
 
     /// The month's opinion of the client: the people sent against what was expected (Oliver 1980).
@@ -633,5 +648,114 @@ pub fn staffing(s: &mut GameState) {
         if first {
             arm.close_month(s);
         }
+    }
+}
+
+fn find(s: &GameState, id: &str) -> Option<usize> {
+    s.subs.iter().flatten().position(|x| x.id == id)
+}
+/// The company and one of its agreements.
+fn agreement_of(s: &GameState, sub: &str, id: &str) -> Option<(usize, usize)> {
+    let at = find(s, sub)?;
+    let mut deals = s.subs.as_ref()?[at].deals.iter().flatten();
+    Some((at, deals.position(|a| a.id == id)?))
+}
+const OVER: &str = "That agreement is over.";
+fn told(key: &str, client: &str) -> Reply {
+    Some(msg(key, &[("client", client.into())]))
+}
+/// You sign a client's request.
+pub fn sign(s: &mut GameState, sub: &str, id: &str, people: Option<&[String]>) -> Reply {
+    let all = s.subs.iter().flatten().find(|x| x.id == sub);
+    let all = all.and_then(|x| x.requests.as_ref()).into_iter().flatten();
+    let q = all.into_iter().find(|q| q.id == id).cloned();
+    let arm = find(s, sub).and_then(|at| Arm::new(s, at));
+    let (Some(q), Some(mut arm)) = (q, arm) else {
+        return Some(msg("That request is gone.", &[]));
+    };
+    let (client, seats) = (q.client.clone(), *q.seats);
+    let n = arm.sign(s, q, people.map_or(Choice::Best, Choice::These));
+    if n == 0 {
+        let name = arm.sub(s).name.clone();
+        return Some(msg(
+            "Nobody free in {{name}} fits this request.",
+            &[("name", name.into())],
+        ));
+    }
+    Some(msg(
+        "Signed {{client}}: {{n}} of {{seats}} people start today.",
+        &[
+            ("client", client.into()),
+            ("n", (n as f64).into()),
+            ("seats", seats.into()),
+        ],
+    ))
+}
+pub fn decline(s: &mut GameState, sub: &str, id: &str) -> Reply {
+    let x = s.subs.iter_mut().flatten().find(|x| x.id == sub)?;
+    x.requests.as_mut()?.retain(|q| q.id != id);
+    None
+}
+/// Sends someone to a client, or brings them back.
+pub fn seat(s: &mut GameState, sub: &str, id: &str, who: &str, on: bool) -> Reply {
+    let found = agreement_of(s, sub, id);
+    let arm = found.and_then(|(at, k)| Some((Arm::new(s, at)?, k)));
+    let Some((mut arm, k)) = arm else {
+        return Some(msg(OVER, &[]));
+    };
+    let day = s.day;
+    let a = &mut arm.deals(s)[k];
+    let client = a.client.clone();
+    if !on {
+        let before = a.people.len();
+        a.people.retain(|p| p != who);
+        if a.people.len() == before {
+            return None;
+        }
+        a.empty.get_or_insert(day);
+        return told(
+            "Their seat at {{client}} is empty: the client waits 30 days for a replacement.",
+            &client,
+        );
+    }
+    if a.people.len() as f64 >= *a.seats {
+        return told("Every seat at {{client}} is taken.", &client);
+    }
+    let (role, need) = (a.role.clone(), *a.need);
+    let all = arm.candidates(s, &role, need);
+    if !all.iter().any(|(i, _)| s.people[*i].id == who) {
+        return Some(msg(
+            "They don't fit this client's request, or they're busy at another.",
+            &[],
+        ));
+    }
+    let a = &mut arm.deals(s)[k];
+    a.people.push(who.to_owned());
+    if a.people.len() as f64 >= *a.seats {
+        a.empty = None;
+    }
+    None
+}
+/// Breaks an agreement: the client remembers.
+pub fn end(s: &mut GameState, sub: &str, id: &str) -> Reply {
+    let found = agreement_of(s, sub, id);
+    let arm = found.and_then(|(at, k)| Some((Arm::new(s, at)?, k)));
+    let Some((arm, k)) = arm else {
+        return Some(msg(OVER, &[]));
+    };
+    let a = &mut arm.deals(s)[k];
+    a.sat = Num(a.sat.min(20.0));
+    let a = arm.finish(s, k);
+    told(
+        "You ended the agreement with {{client}}. They won't forget it soon.",
+        &a.client,
+    )
+}
+pub fn end_all(s: &mut GameState, sub: &str) {
+    let x = s.subs.iter().flatten().find(|x| x.id == sub);
+    let deals = x.and_then(|x| x.deals.as_ref()).into_iter().flatten();
+    let ids: Vec<String> = deals.map(|a| a.id.clone()).collect();
+    for id in ids {
+        end(s, sub, &id);
     }
 }

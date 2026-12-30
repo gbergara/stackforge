@@ -150,6 +150,12 @@ fn scores(s: &GameState) -> Vec<(f64, Strategy)> {
     add(3.0, "scale", title, why, &kinds);
     all
 }
+/// The most urgent plan with a focus, if it fits the company today.
+pub fn focused(s: &GameState, focus: &str) -> Option<Strategy> {
+    let all = scores(s).into_iter().filter(|x| x.1.focus == focus);
+    let best = all.reduce(|a, b| if b.0 > a.0 { b } else { a });
+    best.map(|x| x.1)
+}
 /// The focus for the quarter. A hired CEO reads the numbers with noise that shrinks with their skill (bounded
 /// rationality, Simon 1955; noisy choice between options, McFadden 1974), so a weak one misreads them more often.
 pub fn strategy(s: &GameState) -> Strategy {

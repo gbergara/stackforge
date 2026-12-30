@@ -1,17 +1,31 @@
 //! People who said yes to moving and wait for a desk (`relocTick` in `src/engine/relocation.ts`).
 use serde_json::json;
 
+use crate::actions::Reply;
 use crate::careers::log_career;
+use crate::clients::logistic;
 use crate::crew::is_founder;
 use crate::desks::{NEARLY, need, room, used};
-use crate::feed::{feed, msg};
-use crate::js::{euros, round};
+use crate::fatigue::work_country;
+use crate::feed::{Value, feed, join, msg};
+use crate::js::{euros, ln, round, text};
 use crate::json::Num;
+use crate::leavers::first_word;
+use crate::living::Place;
 use crate::money::spend;
 use crate::office_advice::room_in;
 use crate::offices::name;
-use crate::state::{GameState, Office, Person, RelocHold};
+use crate::payreview::manages;
+use crate::permits::{Way, Worker, needed, start, today};
+use crate::rng::fnv;
+use crate::severance::{employment_country, has_or_awaits};
+use crate::state::{GameState, Office, Permit, Person, RelocHold};
 use crate::tables::tables;
+use crate::vacations::first_name;
+use crate::visits::is_man;
+
+/// The day the invasion of Ukraine starts.
+const WAR: f64 = 20_220_224.0;
 
 fn city_name(id: &str) -> &str {
     tables().cities.get(id).map_or(id, |c| &c.l)
@@ -101,14 +115,15 @@ pub fn complete(s: &mut GameState, i: usize, office: &str, salary: f64) {
     feed(s, "good", head, body, None, None);
 }
 
-/// A permit came through: they move, or wait for a desk while you choose what to do.
-pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64) {
+/// They move, or wait for a desk while you choose what to do. True when they moved.
+pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64, permit: bool) -> bool {
     let Some(o) = s.offices.iter().find(|o| o.id == office) else {
-        return;
+        return false;
     };
     let p = &s.people[i];
     if fits(s, p, o) {
-        return complete(s, i, office, salary);
+        complete(s, i, office, salary);
+        return true;
     }
     let from = lives_in(s, p).map_or_else(
         || tables().country_name(&p.cc).to_owned(),
@@ -135,7 +150,7 @@ pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64) {
         salary: Num(salary),
         since: s.day,
         until: Num(*s.day + 14.0),
-        permit: true,
+        permit,
         feed_id: None,
     };
     let at = if let Some(at) = at {
@@ -149,7 +164,7 @@ pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64) {
         holds.len() - 1
     };
     let Some(id) = s.reloc_holds.as_ref().map(|all| all[at].id.clone()) else {
-        return;
+        return false;
     };
     let act = |op: &str| json!({ "t": "relocHold", "id": id, "op": op });
     let mut choices = Vec::new();
@@ -164,10 +179,12 @@ pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64) {
     choices.push((more, act("wait")));
     choices.push((msg("Cancel the relocation", &[]), act("cancel")));
     let head = msg("No desk free for {{name}} in {{office}}", &v[..2]);
-    let body = msg(
-        "{{name}}'s work permit was granted, but {{office}} is full. They stay in {{from}}. You have {{days}} days to move them to another office in {{city}}, lease more space there, or wait for a desk.",
-        &v,
-    );
+    let body = if permit {
+        "{{name}}'s work permit was granted, but {{office}} is full. They stay in {{from}}. You have {{days}} days to move them to another office in {{city}}, lease more space there, or wait for a desk."
+    } else {
+        "{{name}} accepted the move, but {{office}} is full. They stay in {{from}}. You have {{days}} days to move them to another office in {{city}}, lease more space there, or wait for a desk."
+    };
+    let body = msg(body, &v);
     feed(s, "decision", head, body, Some(choices), None);
     let news = s.feed.first_mut().map(|f| {
         f.mail = Some(true);
@@ -176,6 +193,7 @@ pub fn granted(s: &mut GameState, i: usize, office: &str, salary: f64) {
     if let Some(all) = &mut s.reloc_holds {
         all[at].feed_id = news;
     }
+    false
 }
 
 pub fn relocations(s: &mut GameState) {
@@ -224,4 +242,338 @@ pub fn relocations(s: &mut GameState) {
         feed(s, "bad", head, body, None, None);
     }
     s.reloc_holds = (!keep.is_empty()).then_some(keep);
+}
+
+fn needs_move(s: &GameState, p: &Person, o: &Office) -> bool {
+    match lives_in(s, p) {
+        Some(home) => home != o.city,
+        None => tables().city_country(&o.city) != p.cc,
+    }
+}
+/// What their job pays in the city of an office.
+fn pay_there(s: &GameState, p: &Person, o: &Office) -> f64 {
+    s.market_role(Place::City(&o.city), &p.role, *p.level, manages(p))
+}
+/// The same pay against the market there as they have here.
+fn fair_offer(s: &GameState, p: &Person, o: &Office) -> f64 {
+    let now = s.local_market(p, *p.level).max(1.0);
+    (round((*p.salary * pay_there(s, p, o)) / now / 50.0) * 50.0).max(200.0)
+}
+/// Chance someone agrees to move: real pay, the city, roots and home against staying.
+fn agrees(s: &GameState, p: &Person, o: &Office, salary: f64) -> f64 {
+    let day = *s.day;
+    let now = s.local_market(p, *p.level).max(1.0);
+    let real = salary / pay_there(s, p, o).max(1.0) / (*p.salary / now);
+    let there = s.pay_level(Place::City(&o.city));
+    let pull = ln(there / s.pay_level(s.pay_place(p)).max(0.05));
+    let nature = match p.trait_.as_str() {
+        "Ambitious" => 0.6,
+        "Calm" => -0.3,
+        _ => 0.0,
+    };
+    let refused = p.reloc_no.is_some_and(|d| *d != 0.0 && day - *d < 180.0);
+    let recent = if refused { -1.0 } else { 0.0 };
+    let deep = f64::from(fnv(&format!("{}roots{}", p.id, text(*s.seed))) % 1_000) / 1_000.0;
+    let years = (day - *p.hired) / 365.0;
+    let roots = (deep * 0.7 + (years / 20.0).min(0.3)).min(1.0);
+    let (to, from) = (tables().city_country(&o.city), work_country(s, p));
+    let home = match (to == p.cc, from == p.cc) {
+        (true, false) => 2.0,
+        (false, true) => -0.6,
+        _ => 0.0,
+    };
+    let x = 0.8 + 7.0 * ln(real) + 0.6 * pull - 3.0 * roots
+        + nature
+        + recent
+        + (*p.morale - 60.0) / 40.0
+        + home;
+    logistic(x, 1.0, 0.0)
+}
+/// The permit they need to work at an office in another country.
+fn permit(s: &GameState, p: &Person, dest: &str, salary: f64) -> Option<Way> {
+    let near = |id: &str| s.offices.iter().find(|o| o.id == id);
+    let own = p.office.as_deref().and_then(near).or_else(|| near(&s.hq));
+    let remote = p.mode.as_deref() == Some("remote");
+    let own = own.filter(|_| !remote).map(|o| o.city.as_str());
+    let now = p.city.as_deref().or(own);
+    if now.map_or(p.cc.as_str(), |c| tables().city_country(c)) == dest {
+        return None;
+    }
+    let who = Worker {
+        cc: &p.cc,
+        role: &p.role,
+        salary,
+        tenure: *s.day - *p.hired,
+    };
+    needed(s, &who, dest, true)
+}
+
+/// Asks someone to move to another office: what they say, and whether it was yes.
+fn ask(s: &mut GameState, i: usize, office: &str, salary: f64) -> (bool, Reply) {
+    let no = |key: &str, v: &[(&'static str, Value)]| (false, Some(msg(key, v)));
+    let day = s.day;
+    let p = &s.people[i];
+    let Some(o) = s.offices.iter().find(|o| o.id == office) else {
+        return (false, None);
+    };
+    if is_founder(p) || !needs_move(s, p, o) {
+        return (false, None);
+    }
+    let first = Value::from(first_name(p));
+    let called = || ("v0", first.clone());
+    let label = || ("name", Value::from(name(o)));
+    let dest = tables().city_country(&o.city);
+    if today(s) >= WAR && employment_country(s, p) == "UA" && dest != "UA" && is_man(p) {
+        return no(
+            "Under martial law, men aged 18–60 can't leave Ukraine: {{v0}} can't move abroad.",
+            &[("v0", first_word(&p.name).into())],
+        );
+    }
+    let mut permits = s.permits.iter().flatten();
+    if permits.any(|x| x.pid.as_ref() == Some(&p.id)) {
+        return no("{{v0}} is already waiting for a work permit.", &[called()]);
+    }
+    if p.reloc_ask.is_some_and(|d| *d != 0.0 && *day - *d < 30.0) {
+        return no("You asked {{v0}} less than a month ago.", &[called()]);
+    }
+    if let Some(x) = o.sublet.as_ref().filter(|x| x.whole == Some(true)) {
+        let who = ("who", x.who.clone().into());
+        return no("{{name}} is let to {{who}}.", &[label(), who]);
+    }
+    if room_in(s, o) < need(p.mode.as_deref().filter(|m| *m != "remote")) - NEARLY {
+        return no("{{name}} is full.", &[label()]);
+    }
+    let employee = p.eng.as_deref().unwrap_or("employee") == "employee";
+    if employee && s.entities.is_some() && !has_or_awaits(s, dest) {
+        return no(
+            "You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.",
+            &[
+                ("v0", tables().country_name(dest).into()),
+                ("v1", first.clone()),
+            ],
+        );
+    }
+    let price = cost(s, p, o, salary);
+    if *s.cash < price {
+        return no(
+            "A relocation costs {{v0}}: not enough in the business account.",
+            &[("v0", euros(price).into())],
+        );
+    }
+    let place = city_name(&o.city).to_owned();
+    let city = || ("city", Value::from(place.as_str()));
+    let (odds, fair, label) = (agrees(s, p, o, salary), fair_offer(s, p, o), label());
+    s.people[i].reloc_ask = Some(day);
+    if !s.rng().chance(odds) {
+        let p = &mut s.people[i];
+        p.reloc_no = Some(day);
+        p.morale = Num((*p.morale - 2.0).max(1.0));
+        let note = format!("Turned down a move to {place} for {}", euros(salary));
+        log_career(s, i, "no", note, None);
+        let why = if salary < fair {
+            " for that money"
+        } else {
+            ": their life is where they are"
+        };
+        return no(
+            "{{v0}} doesn't want to move to {{city}}{{v2}}.",
+            &[called(), city(), ("v2", msg(why, &[]).into())],
+        );
+    }
+    let yes = |key: &str, v: &[(&'static str, Value)]| (true, Some(msg(key, v)));
+    // moving to a country where they can't work without a permit: the move waits for it
+    if let Some(way) = permit(s, &s.people[i], dest, salary) {
+        let p = &s.people[i];
+        let asked = Permit {
+            kind: "move".into(),
+            name: p.name.clone(),
+            cc: p.cc.clone(),
+            pid: Some(p.id.clone()),
+            office: Some(office.to_owned()),
+            salary: Some(Num(salary)),
+            ..Permit::default()
+        };
+        let x = start(s, asked, dest, &way);
+        let note = format!(
+            "Agreed to move to {place}: waiting for a permit ({})",
+            x.route_name
+        );
+        log_career(s, i, "office", note, None);
+        return yes(
+            "{{v0}} said yes. They need a permit to work in {{country}}: {{route}}, about {{days}} days.",
+            &[
+                called(),
+                ("route", msg(&x.route_name, &[]).into()),
+                ("country", tables().country_name(dest).into()),
+                ("days", (*x.ready - *day).into()),
+            ],
+        );
+    }
+    if granted(s, i, office, salary, false) {
+        return yes("{{v0}} said yes: moving to {{city}}.", &[called(), city()]);
+    }
+    yes(
+        "{{v0}} said yes, but {{name}} has no free desk right now. They stay where they are while you choose another office or arrange more space.",
+        &[called(), label],
+    )
+}
+pub fn relocate(s: &mut GameState, id: &str, office: &str, salary: f64) -> Reply {
+    let i = s.people.iter().position(|p| p.id == id)?;
+    ask(s, i, office, salary).1
+}
+
+/// Someone who agreed to move has no desk: another office, more time, or nothing after all.
+pub fn settle(s: &mut GameState, id: &str, op: &str, office: Option<&str>) -> Reply {
+    let mut holds = s.reloc_holds.iter().flatten();
+    let h = holds.find(|h| h.id == id)?.clone();
+    let i = s.people.iter().position(|p| p.id == h.pid);
+    let o = s.offices.iter().find(|o| o.id == h.office);
+    let drop = |s: &mut GameState| {
+        if let Some(all) = &mut s.reloc_holds {
+            all.retain(|x| x.id != h.id);
+        }
+        close_news(s, &h);
+    };
+    let (Some(i), Some(o)) = (i, o) else {
+        drop(s);
+        return None;
+    };
+    let who = ("name", Value::from(first_name(&s.people[i])));
+    if op == "office" {
+        let Some(o) = s.offices.iter().find(|o| Some(o.id.as_str()) == office) else {
+            return Some(msg("That office is gone.", &[]));
+        };
+        if !fits(s, &s.people[i], o) {
+            return Some(msg("{{name}} is full.", &[("name", name(o).into())]));
+        }
+        let (to, city) = (o.id.clone(), city_name(&o.city).to_owned());
+        complete(s, i, &to, *h.salary);
+        drop(s);
+        let v = [who, ("city", city.into())];
+        return Some(msg("{{name}} moves to {{city}}.", &v));
+    }
+    if op == "wait" {
+        let until = h.until.max(*s.day + 14.0);
+        let label = name(o).to_owned();
+        let mut all = s.reloc_holds.iter_mut().flatten();
+        if let Some(x) = all.find(|x| x.id == h.id) {
+            x.until = Num(until);
+        }
+        close_news(s, &h);
+        let v = [
+            who,
+            ("office", label.into()),
+            ("date", s.short_date(until).into()),
+        ];
+        return Some(msg(
+            "{{name}} keeps waiting for a desk in {{office}} until {{date}}.",
+            &v,
+        ));
+    }
+    let city = city_name(&o.city).to_owned();
+    drop(s);
+    let note = format!("Relocation to {city} cancelled: no desk free");
+    log_career(s, i, "office", note, None);
+    Some(msg(
+        "Relocation to {{city}} cancelled: {{name}} stays where they are.",
+        &[("city", city.into()), who],
+    ))
+}
+
+/// Moves everyone of an office to another in the country: those who live elsewhere are asked.
+pub fn everyone(s: &mut GameState, from: &str, to: &str) -> Reply {
+    enum Kind {
+        Desk,
+        Founder,
+        Move { cost: f64, pay: f64 },
+    }
+    let find = |id: &str| s.offices.iter().find(|o| o.id == id);
+    let (a, b) = (find(from)?.clone(), find(to)?.clone());
+    let here = |s: &GameState, p: &Person| p.office.as_ref().unwrap_or(&s.hq) == from;
+    let mut rows = Vec::new();
+    for (i, p) in s.people.iter().enumerate().filter(|(_, p)| here(s, p)) {
+        let kind = if is_founder(p) {
+            if s.home_city() == b.city {
+                Kind::Desk
+            } else {
+                Kind::Founder
+            }
+        } else if p.mode.as_deref() == Some("remote") || !needs_move(s, p, &b) {
+            Kind::Desk
+        } else {
+            let pay = p.salary.max(fair_offer(s, p, &b));
+            Kind::Move {
+                cost: cost(s, p, &b, pay),
+                pay,
+            }
+        };
+        rows.push((i, kind));
+    }
+    let country = |o: &Office| tables().city_country(&o.city);
+    if country(&a) != country(&b) {
+        return Some(msg("Pick an office in the same country.", &[]));
+    }
+    let named = |o: &Office| ("name", Value::from(o.name.as_str()));
+    if let Some(x) = b.sublet.as_ref().filter(|x| x.whole == Some(true)) {
+        let who = ("who", x.who.clone().into());
+        return Some(msg("{{name}} is let to {{who}}.", &[named(&b), who]));
+    }
+    let (mut moved, mut agreed, mut refused, mut full, mut broke) = (0.0, 0.0, 0.0, 0.0, 0.0);
+    let mut founder = false;
+    for (i, kind) in rows {
+        if matches!(kind, Kind::Founder) {
+            founder = true;
+            continue;
+        }
+        if room_in(s, &b) < need(s.people[i].mode.as_deref()) - NEARLY {
+            full += 1.0;
+            continue;
+        }
+        match kind {
+            Kind::Move { cost, .. } if *s.cash < cost => broke += 1.0,
+            Kind::Move { pay, .. } => {
+                if ask(s, i, to, pay).0 {
+                    agreed += 1.0;
+                } else {
+                    refused += 1.0;
+                }
+            }
+            _ => {
+                let was = s.people[i].office.replace(to.to_owned());
+                if was.as_deref() != Some(to) {
+                    log_career(s, i, "office", format!("Moved to {}", b.name), None);
+                    moved += 1.0;
+                }
+            }
+        }
+    }
+    let count = |n: f64, key: &str| (n > 0.0).then(|| msg(key, &[("v0", n.into())]));
+    let label = ("v1", b.name.clone().into());
+    let home = [("v0", city_name(&b.city).into())];
+    let parts = [
+        count(moved, "{{v0}} moved desks"),
+        count(agreed, "{{v0}} agreed to relocate"),
+        count(
+            refused,
+            "{{v0}} said no or were asked too recently and stay",
+        ),
+        (full > 0.0).then(|| {
+            msg(
+                "{{v0}} didn't fit ({{v1}} is full)",
+                &[("v0", full.into()), label],
+            )
+        }),
+        count(broke, "{{v0}} couldn't be paid a relocation"),
+        founder.then(|| msg("you'd need a home in {{v0}} first", &home)),
+    ];
+    let parts = join("{{a}}, {{b}}", parts.into_iter().flatten().collect());
+    let left: Value = if s.people.iter().any(|p| here(s, p)) {
+        "".into()
+    } else {
+        let key = " {{name}} is empty now: rent it out, sublet it or leave it.";
+        msg(key, &[named(&a)]).into()
+    };
+    let parts = parts.unwrap_or_else(|| msg("nobody to move", &[]));
+    let v = [named(&b), ("v1", parts.into()), ("v2", left)];
+    Some(msg("To {{name}}: {{v1}}.{{v2}}", &v))
 }

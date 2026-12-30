@@ -15,6 +15,7 @@ pub mod careers;
 pub mod clients;
 pub mod closing;
 pub mod collections;
+mod companies;
 pub mod contracts;
 pub mod crew;
 pub mod deals;

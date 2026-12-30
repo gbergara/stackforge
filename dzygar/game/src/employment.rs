@@ -92,14 +92,14 @@ fn as_eresident(s: &GameState, cc: &str) -> bool {
     let home = s.company.as_ref().and_then(|c| c.cc.as_deref());
     cc == "EE" && ready && home != Some("EE")
 }
-fn setup_cost(s: &GameState, cc: &str) -> f64 {
+pub fn setup_cost(s: &GameState, cc: &str) -> f64 {
     if as_eresident(s, cc) {
         return 465.0;
     }
     let base = 2_500.0 + 4_000.0 * best_pay(cc).clamp(0.25, 3.0);
     round((base * (1.0 - 0.4 * legal(s))) / 100.0) * 100.0
 }
-fn setup_days(s: &GameState, cc: &str) -> f64 {
+pub fn setup_days(s: &GameState, cc: &str) -> f64 {
     if as_eresident(s, cc) {
         return 11.0;
     }
@@ -119,7 +119,7 @@ fn can_open(s: &GameState, cc: &str) -> bool {
     !banned && tables().cities.rows.iter().any(|c| c.cc == cc)
 }
 /// The companies a game had before it kept a list: at home, and wherever there's an office.
-fn known_entities(s: &GameState) -> Vec<GameStateEntitie> {
+pub fn known_entities(s: &GameState) -> Vec<GameStateEntitie> {
     let home = s.company.as_ref().map(|_| s.head_country());
     let offices = s.offices.iter().map(|o| tables().city_country(&o.city));
     let mut all: Vec<GameStateEntitie> = Vec::new();

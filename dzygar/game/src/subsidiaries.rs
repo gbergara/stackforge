@@ -59,12 +59,18 @@ pub fn subsidiaries(s: &mut GameState) {
 
 /// The outsourcing company's year, as its page shows it.
 fn outsourcing_books(s: &mut GameState) {
-    let day = *s.day;
     let subs = s.subs.iter().flatten().enumerate();
-    let own: Vec<usize> = subs
-        .filter(|(_, x)| is_outsourcing(x))
-        .map(|x| x.0)
-        .collect();
+    let own = subs.filter(|(_, x)| is_outsourcing(x));
+    let own: Vec<usize> = own.map(|x| x.0).collect();
+    books(s, &own);
+}
+/// The same for one of them, after its teams change.
+pub fn refresh(s: &mut GameState, id: &str) {
+    let at = s.subs.iter().flatten().position(|x| x.id == id);
+    books(s, at.as_slice());
+}
+fn books(s: &mut GameState, own: &[usize]) {
+    let day = *s.day;
     if own.is_empty() {
         return;
     }

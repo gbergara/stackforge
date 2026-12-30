@@ -807,7 +807,7 @@ fn bring(
     });
     (keep, advised)
 }
-fn advised(
+pub fn advised(
     steps: Vec<Step>,
     id: String,
     who: Option<&Person>,

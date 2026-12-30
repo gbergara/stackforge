@@ -19,7 +19,7 @@ use crate::posting::Post;
 use crate::severance::{engaged, has_entity, has_or_awaits};
 use crate::state::{
     Applicant, CareerEv, ExitRecSnapGear, FeedMessage, GameState, GameStateEorAcc, Inbound,
-    JobClauses, JobPost, Office, PendingHire, PendingHireA, Person, Team,
+    JobClauses, JobPost, Office, PendingHire, PendingHireA, Permit, Person, Team,
 };
 use crate::tables::{Provider, tables};
 use crate::visits::{away, key};
@@ -623,7 +623,14 @@ impl From<Applicant> for PendingHireA {
 }
 /// They said yes, and wait for a work permit.
 fn wait(s: &mut GameState, h: PendingHire, dest: &str, way: &Way, left: f64) -> FeedMessage {
-    let p = permits::start(s, h, dest, way);
+    let asked = Permit {
+        kind: "hire".into(),
+        name: h.a.name.clone(),
+        cc: h.a.cc.clone(),
+        hire: Some(h),
+        ..Permit::default()
+    };
+    let p = permits::start(s, asked, dest, way);
     let facts = || -> Vec<(&str, Value)> {
         vec![
             ("name", p.name.clone().into()),
@@ -674,7 +681,7 @@ pub fn care_start(role: &str, level: f64, sales: f64) -> f64 {
 pub fn best(sk: &[Num; 4]) -> f64 {
     sk.iter().fold(f64::MIN, |a, v| a.max(v.0))
 }
-fn person(s: &mut GameState, a: &PendingHireA, role: &str, pay: f64) -> Person {
+pub fn person(s: &mut GameState, a: &PendingHireA, role: &str, pay: f64) -> Person {
     let id = s.uid("h");
     let top = best(&a.sk);
     let level = level_for(top);

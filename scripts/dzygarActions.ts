@@ -17,10 +17,15 @@ import { CITIES, cityById } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
 import { PERKS } from "../src/engine/data/gear";
 import { PROVIDERS } from "../src/engine/employment";
+import { dealsMonth } from "../src/engine/acquisitions";
+import { spinLocations } from "../src/engine/outsourcing";
+import { focusOptions, planFor, proposals, strategyOf } from "../src/engine/exec";
+import { makeRequest } from "../src/engine/staffing";
 import type { Rng } from "../src/engine/rng";
 import type { Duty, Office, RoleId } from "../src/engine/types";
 import { feed, year } from "../src/engine/core";
 import { feedMsg } from "../src/i18n/messages";
+import { scrambleExec } from "./dzygarScramble";
 
 const DUTIES: Duty[] = ["build", "support", "growth", "ops", "sre", "security", "clients", "product", "finance", "people", "legal"];
 type Make = (s: GameState, r: Rng) => Action;
@@ -195,6 +200,66 @@ const letHome = (s: GameState, r: Rng) => {
   });
   if (r.chance(0.1)) s.movedDay = s.day;
   return r.chance(0.03) ? "gone" : "pr-x";
+};
+/** an outsourcing company with clients and people of its own */
+const arm = (s: GameState, r: Rng) => {
+  const x = r.pick(s.subs!);
+  if (r.chance(0.85)) x.kind = "outsourcing";
+  if (r.chance(0.5)) x.cc ??= "ES";
+  for (const t of s.teams) if (r.chance(0.5)) t.sub = x.id;
+  for (const d of x.deals ?? []) if (r.chance(0.3)) d.people = d.people.slice(1);
+  if (x.kind === "outsourcing") while ((x.requests ??= []).length < 3) x.requests.push(makeRequest(s, x));
+  for (const q of x.requests ?? []) if (r.chance(0.5)) q.need = r.int(0, 50);
+  if (r.chance(0.3)) x.deals = [];
+  return x;
+};
+/** a team that works for clients, sometimes with something that keeps it at home */
+const clientTeam = (s: GameState, r: Rng) => {
+  const t = r.pick(s.teams);
+  if (r.chance(0.9)) t.sub = undefined;
+  if (r.chance(0.9)) t.focus = "clients";
+  if (r.chance(0.8)) t.alloc = t.alloc.filter((a) => a.target.kind !== "product");
+  if (r.chance(0.8))
+    for (const p of s.people)
+      if (t.members.includes(p.id) && !p.founder && (p.track === "mgr" || p.role === "ceo" || p.role === "coo"))
+        Object.assign(p, { track: "ic", level: Math.min(p.level, 5), role: "backend" });
+  if (r.chance(0.8)) t.members = t.members.filter((id) => !s.people.find((p) => p.id === id)?.founder);
+  for (const p of s.people) if (r.chance(0.1)) p.mode = "remote";
+  if (r.chance(0.8)) s.cash = 5e5;
+  return t;
+};
+/** a quarter's meeting with goals and steps */
+const meeting = (s: GameState, r: Rng) => {
+  scrambleExec(s, r.int(1, 1e6), 73);
+  if (r.chance(0.2)) s.exec = undefined;
+};
+const companies = (s: GameState, r: Rng) => {
+  s.world ??= undefined as never;
+  if (r.chance(0.7)) dealsMonth(s);
+  const all = s.world?.deals ?? [];
+  if (all[0] && r.chance(0.3)) all[0].firm = s.world!.firms[0]?.id;
+  for (const d of all) {
+    if (r.chance(0.3)) d.heads = r.int(1, 80);
+    if (r.chance(0.3)) d.dd = true;
+    if (r.chance(0.2)) d.items = undefined;
+    if (r.chance(0.2)) d.margin = 0.01;
+  }
+  s.cash = r.chance(0.85) ? 5e8 : 9e4;
+  return all;
+};
+/** offices people can be asked to move to */
+const elsewhere = (s: GameState, r: Rng) => {
+  premises(s, r);
+  s.offices.forEach((o, i) => {
+    if (r.chance(0.5)) o.desks += r.int(0, 200);
+    if (i && r.chance(0.5)) o.city = r.pick([s.offices[0].city, "mad", "vlc", r.pick(CITIES).id]);
+    if (r.chance(0.8)) o.sublet = undefined;
+  });
+  if (r.chance(0.5)) s.jobs = [];
+  if (r.chance(0.8)) s.cash = 5e6;
+  if (r.chance(0.7)) s.entities = undefined;
+  for (const p of s.people) if (r.chance(0.6)) p.relocAsk = undefined;
+  if (r.chance(0.6)) s.permits = undefined;
 };
 const topic = (r: Rng) => {
   const g = r.pick(Object.keys(STACKS) as StackGroup[]);
@@ -941,5 +1006,214 @@ export const ACTIONS: Record<string, Make> = {
   applyBuyPermit: (s, r) => {
     abroad(s, r);
     return own(s, r, { t: "applyBuyPermit", cc: r.chance(0.7) ? r.pick(Object.keys(BUY_RULES)) : r.pick(CITIES).cc });
+  },
+
+  // --- companies of the group, staff cuts, moving people and the quarter's plan
+  mergeSub: (s, r) => {
+    const x = r.pick(s.subs!);
+    if (r.chance(0.9)) x.kind = undefined;
+    x.heads = r.pick([1, 2, 9, 25, 80]);
+    x.products = r.int(1, 3);
+    x.city = r.pick([undefined, x.city, "Madrid", "vlc", "Berlin"]);
+    x.cc = r.pick(["ES", "ES", "DE", x.cc]);
+    x.what = r.pick(["logistics tracking", "a CRM", x.what]);
+    if (r.chance(0.3)) s.offices = [];
+    if (r.chance(0.3)) s.entities = undefined;
+    if (r.chance(0.2)) s.company = null as never;
+    return { t: "mergeSub", id: r.chance(0.03) ? "gone" : x.id };
+  },
+  trimSub: (s, r) => {
+    const x = r.pick(s.subs!);
+    if (r.chance(0.9)) x.kind = undefined;
+    x.heads = r.pick([1, 5, 40]);
+    if (r.chance(0.3)) x.rev = 9e6;
+    if (r.chance(0.7)) s.cash = 9e6;
+    return { t: "trimSub", id: r.chance(0.03) ? "gone" : x.id, n: r.pick([0, 1, 3.4, 12, 99]) };
+  },
+  buyCompany: (s, r) => {
+    const all = companies(s, r);
+    return { t: "buyCompany", id: one(r, all), ...(r.chance(0.5) ? { merge: r.chance(0.7) } : {}) };
+  },
+  spinOut: (s, r) => {
+    const t = clientTeam(s, r),
+      at = spinLocations(s, t.id);
+    return {
+      t: "spinOut",
+      team: r.chance(0.03) ? "gone" : t.id,
+      name: r.pick(["", " Delivery House ", s.company?.name ?? "x", "A name far too long to fit on the door of any company"]),
+      ...(r.chance(0.5) ? { place: r.chance(0.8) && at.length ? r.pick(at).key : "ES:nowhere" } : {}),
+    };
+  },
+  moveTeamToSub: (s, r) => {
+    const t = clientTeam(s, r),
+      x = r.pick(s.subs!);
+    if (r.chance(0.9)) x.kind = "outsourcing";
+    return { t: "moveTeamToSub", team: t.id, sub: r.chance(0.03) ? "gone" : x.id };
+  },
+  returnTeam: (s, r) => {
+    arm(s, r);
+    return { t: "returnTeam", team: one(r, s.teams) };
+  },
+  dissolveSub: (s, r) => {
+    const x = arm(s, r);
+    for (const i of s.receivables) if (r.chance(0.3)) i.sub = x.id;
+    return { t: "dissolveSub", id: x.id };
+  },
+  outSubAuto: (s, r) => ({ t: "outSubAuto", id: arm(s, r).id, v: r.chance(0.5) }),
+  armSet: (s, r) => {
+    const x = arm(s, r),
+      mine = s.teams.filter((t) => t.sub === x.id).flatMap((t) => t.members);
+    return {
+      t: "armSet",
+      id: r.chance(0.03) ? "gone" : x.id,
+      ...(r.chance(0.3) ? { name: r.pick([" New name ", " ", x.name, s.company?.name ?? "x"]) } : {}),
+      ...(r.chance(0.4) ? { color: r.pick(["#12ab9F", "red", "#12"]) } : {}),
+      ...(r.chance(0.4) ? { stance: r.pick(["value", "premium", "odd"]) as "value" } : {}),
+      ...(r.chance(0.6) ? { md: r.pick(["", ...mine, ...mine, r.pick(s.people).id]) } : {}),
+    };
+  },
+  armSign: (s, r) => {
+    const x = arm(s, r);
+    return {
+      t: "armSign",
+      id: x.id,
+      req: one(r, x.requests ?? []),
+      ...(r.chance(0.5) ? { people: some(r, s.people, 0.5).map((p) => p.id) } : {}),
+    };
+  },
+  armDecline: (s, r) => {
+    const x = arm(s, r);
+    return { t: "armDecline", id: x.id, req: one(r, x.requests ?? []) };
+  },
+  armSeat: (s, r) => {
+    const x = arm(s, r),
+      d = x.deals?.length ? r.pick(x.deals) : null,
+      on = r.chance(0.6),
+      staff = s.teams.filter((t) => t.sub === x.id).flatMap((t) => t.members);
+    if (d && r.chance(0.6)) d.need = 5;
+    const who = on ? staff : (d?.people ?? []);
+    return { t: "armSeat", id: x.id, deal: d?.id ?? "gone", person: who.length ? r.pick(who) : "gone", on };
+  },
+  armEnd: (s, r) => {
+    const x = arm(s, r);
+    return { t: "armEnd", id: x.id, deal: one(r, x.deals ?? []) };
+  },
+  layoff: (s, r) => {
+    if (r.chance(0.8)) s.layoffNotice = undefined;
+    if (r.chance(0.8)) s.cash = r.pick([1e5, 9e7]);
+    const cc = r.pick(["US", "GB", "ES", "DE", "FR"]);
+    if (r.chance(0.6)) for (const p of s.people) Object.assign(p, { mode: "remote", cc, eng: "eor" });
+    if (r.chance(0.3)) s.layoffs = [{ d: s.day - r.int(1, 99), n: 9, of: 90, by: { [cc]: r.int(1, 60) } }];
+    return {
+      t: "layoff",
+      ids: some(r, s.people, r.pick([0, 0.05, 0.2, 0.6])).map((p) => p.id),
+      ...(r.chance(0.5) ? { care: r.chance(0.6) } : {}),
+    };
+  },
+  layoffCancel: (s, r) => {
+    if (r.chance(0.7)) s.layoffNotice = { ids: [], day: s.day, due: s.day + 9 };
+    return { t: "layoffCancel" };
+  },
+  relocate: (s, r) => {
+    elsewhere(s, r);
+    const p = r.pick(s.people);
+    if (r.chance(0.2)) p.cc = "UA";
+    if (r.chance(0.3)) p.city = r.pick(CITIES).id;
+    return {
+      t: "relocate",
+      id: r.chance(0.02) ? "gone" : p.id,
+      office: one(r, s.offices),
+      salary: Math.round(p.salary * r.pick([0.6, 1, 1.4, 4])),
+    };
+  },
+  relocHold: (s, r) => {
+    elsewhere(s, r);
+    const p = r.pick(s.people),
+      o = r.pick(s.offices);
+    s.relocHolds = [
+      {
+        id: "rh-x",
+        pid: r.chance(0.05) ? "gone" : p.id,
+        office: o.id,
+        salary: 3_000,
+        since: s.day - 5,
+        until: s.day + r.int(1, 30),
+        permit: false,
+      },
+    ];
+    if (r.chance(0.5)) {
+      const f = feed(s, "decision", feedMsg("They said no."), feedMsg("They said no."), [
+        { label: feedMsg("Not now"), action: { t: "noop" } },
+      ]);
+      s.relocHolds[0].feedId = f.id;
+    }
+    return { t: "relocHold", id: "rh-x", op: r.pick(["office", "office", "wait", "cancel"] as const), office: one(r, s.offices) };
+  },
+  moveEveryone: (s, r) => {
+    elsewhere(s, r);
+    if (r.chance(0.8)) for (const o of s.offices) if (cityById(o.city).cc !== "ES") o.city = r.pick(["mad", "bcn", "vlc"]);
+    if (r.chance(0.5)) s.offices[1].desks = 900;
+    return { t: "moveEveryone", from: one(r, s.offices, 0.01), to: one(r, s.offices, 0.01) };
+  },
+  execFocus: (s, r) => {
+    meeting(s, r);
+    if (r.chance(0.8)) s.people = s.people.filter((p) => p.role !== "ceo");
+    if (s.exec && r.chance(0.8)) s.exec.held = false;
+    return { t: "execFocus", focus: r.chance(0.9) ? r.pick(focusOptions(s)).focus : "survive" };
+  },
+  execMeet: (s, r) => {
+    meeting(s, r);
+    if (r.chance(0.1)) {
+      s.people = s.people.filter((p) => p.founder);
+      s.meSeat = undefined;
+    }
+    return { t: "execMeet" };
+  },
+  execDelegate: (s, r) => {
+    meeting(s, r);
+    if (s.exec && r.chance(0.7)) s.exec.held = false;
+    return { t: "execDelegate", v: r.chance(0.8) };
+  },
+  execReplan: (s, r) => {
+    meeting(s, r);
+    if (s.exec && r.chance(0.7)) {
+      // goals agreed when the company was another
+      const now = proposals(s, strategyOf(s));
+      s.exec.props = now.length ? now : s.exec.props;
+      s.exec.picked = s.exec.props.map((o) => o.id);
+      for (const o of s.exec.props) {
+        if (r.chance(0.4)) o.title = `${typeof o.title === "string" ? o.title : o.title.key} before`;
+        if (r.chance(0.3)) o.seat = "CTO";
+        if (r.chance(0.2)) o.kind = "heads";
+        if (r.chance(0.5)) o.steps = planFor(s, o);
+        for (const st of o.steps ?? []) if (r.chance(0.3)) st.done = true;
+        for (const j of s.jobs) if (r.chance(0.2)) j.src = typeof o.title === "string" ? `${o.title} → hire` : o.title;
+      }
+      for (const j of s.jobs) if (r.chance(0.5)) j.count = r.int(1, 4);
+    }
+    return { t: "execReplan" };
+  },
+  advisorAdopt: (s, r) => {
+    meeting(s, r);
+    if (s.exec && r.chance(0.5)) s.exec.props = s.exec.props.filter((o) => o.kind !== "advisor");
+    if (s.exec && r.chance(0.5)) s.exec.picked = s.exec.props.slice(0, 5).map((o) => o.id);
+    return { t: "advisorAdopt" };
+  },
+  okrStep: (s, r) => {
+    meeting(s, r);
+    const o = r.pick((s.exec?.props ?? []).filter((x) => x.steps?.length));
+    return { t: "okrStep", okr: o?.id ?? "gone", step: one(r, o?.steps ?? []) };
+  },
+  advicePlay: (s, r) => {
+    const id = one(r, s.products);
+    if (r.chance(0.5)) s.adviceDone = { a: s.day - 300, b: s.day - 9 };
+    ready(s, r);
+    const act = r.pick([
+      () => ({ t: "price", id, price: r.pick([1, 50]) }) as Action,
+      () => ACTIONS.postJob(s, r),
+      () => ({ t: "noop" }) as Action,
+      () => ACTIONS.priorities(s, r),
+    ])();
+    return { t: "advicePlay", key: `${id}:x`, act };
   },
 };

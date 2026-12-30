@@ -1,17 +1,17 @@
 //! The executive team: the quarterly meeting, what each leader gets done every week, and the review (`execQuarter`,
 //! `execWeek` and `execMonth` in `src/engine/exec.ts`).
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
 use serde_json::json;
 
-use crate::actions::{Action, act};
+use crate::actions::{Action, Reply, act};
 use crate::advisor;
 use crate::careers::manager_title;
 use crate::crew::{is_c_level, is_founder, role_of};
 use crate::draft;
 use crate::feed::{FeedText, Value, feed, join, list, msg, render};
-use crate::goals::{fail_chance, measure, normal_at, proposals, revenue, score, shown};
+use crate::goals::{advised, fail_chance, measure, normal_at, proposals, revenue, score, shown};
 use crate::js::{round, text};
 use crate::json::{Json, Num};
 use crate::leavers::first_word;
@@ -24,9 +24,9 @@ use crate::runway::{SAFE_MONTHS, pace};
 use crate::skills::{Roles, sync};
 use crate::staff::{my_seat, seat_holder, seat_title};
 use crate::state::{
-    ExecState, ExecStateHist, ExecStateWork, FeedMessage, GameState, Okr, Person, Step,
+    ExecState, ExecStateHist, ExecStateWork, FeedMessage, GameState, JobPost, Okr, Person, Step,
 };
-use crate::strategy::{ceo, quarter, strategy};
+use crate::strategy::{ceo, focused, quarter, strategy};
 
 /// Quarters of plans kept.
 const HISTORY: usize = 16;
@@ -177,14 +177,12 @@ fn plan_text(s: &mut GameState, ids: &[String]) -> FeedText {
 }
 
 /// Carries out a step like the player would. It counts as done only if it changed something; says what happened.
-fn run_step(s: &mut GameState, goal: usize, at: usize) -> String {
+fn run_step(s: &mut GameState, goal: usize, at: usize) -> Reply {
     let find = |s: &mut GameState| -> Option<(FeedText, Step)> {
         let o = s.exec.as_mut()?.props.get_mut(goal)?;
         Some((o.title.clone(), o.steps.as_mut()?.get(at)?.clone()))
     };
-    let Some((title, mut st)) = find(s) else {
-        return String::new();
-    };
+    let (title, mut st) = find(s)?;
     if let Some(role) = st.key.strip_prefix("jobs:") {
         let mut parts = role.split(':');
         let role = parts.next().unwrap_or_default();
@@ -192,11 +190,10 @@ fn run_step(s: &mut GameState, goal: usize, at: usize) -> String {
         let want = number(parts.next()) - hired - open;
         count(&mut st, want.max(1.0));
     }
-    let act_ = st.act.clone().unwrap_or_default();
     let known: HashSet<String> = s.jobs.iter().map(|j| j.id.clone()).collect();
     let mut before = s.clone();
-    let reply = serde_json::from_value::<Action>(act_).map(|a| act(s, a));
-    let reply = reply.ok().flatten().map(|m| render(&m)).unwrap_or_default();
+    let act_ = serde_json::from_value::<Action>(st.act.clone().unwrap_or_default());
+    let reply = act_.ok().and_then(|a| act(s, a));
     // news and the plan itself don't count
     let (feed, exec) = (std::mem::take(&mut s.feed), s.exec.take());
     before.feed.clear();
@@ -215,10 +212,7 @@ fn run_step(s: &mut GameState, goal: usize, at: usize) -> String {
         st.done = Some(done);
     }
     put(s, goal, at, st);
-    if same && reply.is_empty() {
-        return "Nothing changed.".into();
-    }
-    reply
+    reply.or_else(|| same.then(|| is("Nothing changed.")))
 }
 fn count(st: &mut Step, n: f64) {
     if let Some(Json::Object(a)) = &mut st.act {
@@ -290,6 +284,7 @@ fn leaders_work(s: &mut GameState, ids: &[String]) -> ExecStateWork {
             };
             let posts = s.jobs.len();
             let why = run_step(s, goal, at);
+            let why = why.map(|m| render(&m)).unwrap_or_default();
             let more = s.jobs.len() > posts;
             let hiring = st.act.as_ref().and_then(|a| a.get("t")?.as_str()) == Some("postJob");
             posted += usize::from(hiring && more);
@@ -861,4 +856,381 @@ pub fn ceo_arrives(s: &mut GameState) {
         let ids = recommend(s);
         ceo_runs(s, &ids);
     }
+}
+
+/// You set the focus for the quarter, and the chiefs bring goals for it.
+pub fn focus(s: &mut GameState, focus: &str) -> Reply {
+    if let Some(p) = ceo(s) {
+        let v = [("name", p.name.clone().into())];
+        return Some(msg("{{name}} is the CEO and sets the focus.", &v));
+    }
+    if s.exec.as_ref().is_none_or(|e| e.held) {
+        return Some(is(
+            "The focus is set for this quarter. You can change it at the next meeting.",
+        ));
+    }
+    let Some(plan) = focused(s, focus) else {
+        return Some(is("That focus doesn't fit the company today."));
+    };
+    let kind = plan.kinds.first().cloned();
+    if let Some(e) = &mut s.exec {
+        e.strategy = Some(plan);
+    }
+    let props = proposals(s, kind.as_deref());
+    s.exec.as_mut()?.props = props;
+    None
+}
+/// Calls the quarter's meeting now.
+pub fn meet(s: &mut GameState) -> Reply {
+    if !has_team(s) {
+        return Some(is(
+            "You need at least one C-level: hire one, promote a manager to Executive, or take a seat yourself (CTO, CMO, CFO…).",
+        ));
+    }
+    let (q, day) = (quarter(s), s.day);
+    let met = |e: &ExecState| e.q == q && (e.held || !e.props.is_empty());
+    if s.exec.as_ref().is_some_and(met) {
+        return Some(is("This quarter's meeting already happened."));
+    }
+    let plan = strategy(s);
+    let props = proposals(s, plan.kinds.first().map(String::as_str));
+    let old = s.exec.take().unwrap_or_default();
+    s.exec = Some(ExecState {
+        q,
+        day,
+        props,
+        hist: old.hist,
+        strategy: Some(plan),
+        delegate: old.delegate,
+        ..ExecState::default()
+    });
+    if old.delegate == Some(true) && ceo(s).is_some() {
+        let ids = recommend(s);
+        ceo_runs(s, &ids);
+    }
+    None
+}
+/// Leaves the plan to the CEO, or takes it back.
+pub fn delegate(s: &mut GameState, on: bool) -> Reply {
+    let Some(e) = &mut s.exec else {
+        return Some(is("No executive team yet."));
+    };
+    e.delegate = Some(on);
+    if on && !e.held && !e.props.is_empty() && ceo(s).is_some() {
+        let ids = recommend(s);
+        ceo_runs(s, &ids);
+    }
+    None
+}
+/// You carry out a step of a goal.
+pub fn do_step(s: &mut GameState, goal: &str, step: &str) -> Reply {
+    let at = goals(s).iter().position(|o| o.id == goal)?;
+    let steps = goals(s)[at].steps.as_ref()?;
+    let k = steps.iter().position(|x| x.id == step)?;
+    if steps[k].act.is_none() {
+        let st = Step {
+            done: Some(true),
+            ..steps[k].clone()
+        };
+        put(s, at, k, st);
+        return None;
+    }
+    run_step(s, at, k)
+}
+/// A post asked for by a goal.
+fn asked(j: &JobPost, goal: &str) -> bool {
+    j.src
+        .as_ref()
+        .map_or_else(String::new, FeedText::plain)
+        .starts_with(goal)
+}
+/// Closes a goal's posts that its new plan doesn't need.
+fn trim_posts(s: &mut GameState, o: &Okr) -> f64 {
+    let mut want: HashMap<String, f64> = HashMap::new();
+    for x in o.steps.iter().flatten() {
+        let mut parts = x.key.split(':');
+        if parts.next() == Some("jobs") {
+            let role = parts.next().unwrap_or_default().to_owned();
+            want.insert(role, number(parts.next()));
+        }
+    }
+    let (title, mut n) = (o.title.plain(), 0.0);
+    let ids = s.jobs.iter().filter(|j| asked(j, &title));
+    let ids: Vec<(String, String)> = ids.map(|j| (j.id.clone(), j.role.clone())).collect();
+    for (id, role) in ids {
+        let left = want.get(&role).copied().unwrap_or(0.0);
+        let room = (left - progress(s, &role).0).max(0.0);
+        let Some(at) = s.jobs.iter().position(|j| j.id == id) else {
+            continue;
+        };
+        let mut count = s.jobs[at].count.map_or(1.0, |v| v.0);
+        if room == 0.0 {
+            s.jobs.remove(at);
+            n += 1.0;
+        } else if count > room {
+            s.jobs[at].count = (room > 1.0).then_some(Num(room));
+            count = room.max(1.0);
+            n += 1.0;
+        }
+        want.insert(role, (left - room.min(count)).max(0.0));
+    }
+    n
+}
+/// Goals agreed earlier follow today's numbers; those the work doesn't ask for any more make room for others.
+fn reconcile(s: &mut GameState) -> Vec<FeedMessage> {
+    let plan = s.exec.as_ref().and_then(|e| e.strategy.as_ref());
+    let focus = plan.and_then(|x| x.kinds.first().cloned());
+    let fresh = proposals(s, focus.as_deref());
+    let mut out = Vec::new();
+    let Some(e) = &s.exec else { return out };
+    let live = |o: &&Okr| e.picked.contains(&o.id) && o.end.is_none();
+    let all = e.props.iter().enumerate().filter(|(_, o)| live(o));
+    let all: Vec<usize> = all.map(|x| x.0).collect();
+    let mut dropped = 0;
+    for at in all {
+        let at = at - dropped;
+        let mut o = goals(s)[at].clone();
+        let near = |f: &&Okr| f.seat == o.seat || f.who == o.who;
+        let cat = |f: &Okr| f.cat.clone().unwrap_or_default();
+        let mut alike = fresh.iter().filter(near);
+        if let Some(now) = alike.find(|f| f.kind == o.kind && cat(f) == cat(&o)) {
+            if o.kind == "rev" {
+                continue; // [#327] a revenue goal keeps its agreed starting point and target
+            }
+            let (was, is_now) = (o.title.plain(), now.title.plain());
+            if was != is_now {
+                for j in s.jobs.iter_mut().filter(|j| asked(j, &was)) {
+                    let src = j.src.as_ref().map_or_else(String::new, FeedText::plain);
+                    j.src = Some(FeedText::Text(is_now.clone() + &src[was.len()..]));
+                }
+                let both = [("a", o.title.into()), ("b", now.title.clone().into())];
+                out.push(msg("{{a}} → {{b}}", &both));
+            }
+            o.title = now.title.clone();
+            o.why = now.why.clone();
+            o.target = now.target;
+            if o.kind == "heads" {
+                let mut steps = o.steps.take().unwrap_or_default();
+                steps.retain(|x| x.done == Some(true) && !x.key.starts_with("job"));
+                steps.extend(plan_for(s, &o));
+                o.steps = Some(steps);
+                let n = trim_posts(s, &o);
+                if n > 0.0 {
+                    let key = "job posts closed because the new plan doesn't need them: {{n}}";
+                    out.push(msg(key, &[("n", n.into())]));
+                }
+            }
+            if let Some(e) = &mut s.exec {
+                e.props[at] = o;
+            }
+            continue;
+        }
+        if o.kind != "heads" {
+            continue;
+        }
+        let title = o.title.plain();
+        let before = s.jobs.len();
+        s.jobs.retain(|j| !asked(j, &title));
+        let closed = (before - s.jobs.len()) as f64;
+        if let Some(e) = &mut s.exec {
+            e.picked.retain(|x| *x != o.id);
+            e.props.remove(at);
+            dropped += 1;
+        }
+        let new = |f: &&Okr| {
+            let taken = |x: &Okr| x.kind == f.kind && cat(x) == cat(f);
+            !goals(s).iter().any(taken)
+        };
+        let alt = fresh.iter().filter(near).find(new).cloned();
+        let gone = "Dropped \"{{title}}\": the work doesn't ask for those people";
+        let mut parts = vec![msg(gone, &[("title", o.title.clone().into())])];
+        if closed > 0.0 {
+            parts.push(msg("job posts closed: {{n}}", &[("n", closed.into())]));
+        }
+        if let Some(mut alt) = alt {
+            alt.steps = Some(plan_for(s, &alt));
+            let v = [("title", alt.title.clone().into())];
+            parts.push(msg("new goal: {{title}}", &v));
+            if let Some(e) = &mut s.exec {
+                e.picked.push(alt.id.clone());
+                e.props.push(alt);
+            }
+        }
+        out.extend(join("{{a}}; {{b}}", parts));
+    }
+    out
+}
+/// Checks the plan against today's numbers again.
+pub fn replan(s: &mut GameState) -> Reply {
+    if goals(s).is_empty() {
+        return Some(is("No goals to plan yet."));
+    }
+    let changed = join("{{a}}. {{b}}", reconcile(s));
+    if let Some(changed) = changed {
+        let head = is("Plan re-checked against today's numbers");
+        let body = msg("{{a}}.", &[("a", changed.into())]);
+        feed(s, "", head, body, None, None);
+    }
+    for at in 0..goals(s).len() {
+        let mut o = goals(s)[at].clone();
+        if o.end.is_some() {
+            continue;
+        }
+        let mut fresh = plan_for(s, &o);
+        let old = o.steps.take().unwrap_or_default();
+        let role = |x: &Step| x.key.split(':').nth(1).map(str::to_owned);
+        let job = |x: &Step| x.key.starts_with("job");
+        let roles: Vec<_> = fresh.iter().filter(|f| job(f)).map(role).collect();
+        let stays = |x: &&Step| {
+            let again = job(x) && (o.kind == "heads" || roles.contains(&role(x)));
+            x.done == Some(true) && !again && !fresh.iter().any(|f| f.key == x.key)
+        };
+        let mut steps: Vec<Step> = old.iter().filter(stays).cloned().collect();
+        for f in &mut fresh {
+            let was = old.iter().rev().find(|x| x.key == f.key);
+            f.done = was.and_then(|x| x.done);
+            f.fail = was.and_then(|x| x.fail.clone());
+        }
+        steps.append(&mut fresh);
+        o.steps = Some(steps);
+        o.extra = Some(Num(0.0));
+        if let Some(e) = &mut s.exec {
+            e.props[at] = o;
+        }
+    }
+    None
+}
+/// Puts what the advisor found first among the quarter's goals.
+pub fn adopt(s: &mut GameState) -> Reply {
+    if !has_team(s) {
+        return Some(is(
+            "Hire a C-level or take a seat first: quarterly goals need an executive team.",
+        ));
+    }
+    let day = s.day;
+    let steps = advisor::Report::new(s).steps(|_| false);
+    let cpo = seat_holder(s, "product").filter(|p| !is_founder(p));
+    let seat = if cpo.is_some() {
+        "Chief Product Officer"
+    } else {
+        "CEO"
+    };
+    let who = cpo.or_else(|| s.people.iter().find(|p| is_founder(p)));
+    let who = who.filter(|_| !steps.is_empty());
+    let Some(who) = who else {
+        return Some(is("The advisor has no priority actions for this quarter."));
+    };
+    let id = format!("adv{}", text(*day));
+    let mut goal = advised(steps, id, Some(who), |_| seat.into());
+    let q = quarter(s);
+    let e = s.exec.get_or_insert_with(|| ExecState {
+        day,
+        ..ExecState::default()
+    });
+    if e.props.is_empty() && !e.held {
+        e.q = q;
+        e.day = day;
+    }
+    let held = e.held;
+    let open = |o: &Okr| o.kind == "advisor" && o.end.is_none();
+    let known = goals(s).iter().position(open);
+    if let Some(at) = known {
+        // [#351] what you already solved stays in the goal, ticked, even though the advisor no longer lists it
+        let old = goals(s)[at].clone();
+        let mut all = Vec::new();
+        for st in old.steps.clone().into_iter().flatten() {
+            if step_done(s, &st) {
+                all.push(Step {
+                    done: Some(true),
+                    ..st
+                });
+            }
+        }
+        for st in goal.steps.take().into_iter().flatten() {
+            if !all.iter().any(|x| x.key == st.key) {
+                all.push(st);
+            }
+        }
+        goal = Okr {
+            id: old.id.clone(),
+            who: goal.who,
+            seat: goal.seat,
+            title: goal.title,
+            why: goal.why,
+            base: goal.base,
+            dir: goal.dir,
+            target: Num(all.len() as f64),
+            steps: Some(all),
+            ..old
+        };
+    } else {
+        let all = goals(s);
+        if all.iter().any(|o| o.id == goal.id) {
+            goal.id = format!("{}-{}", goal.id, all.len());
+        }
+        goal.start = held.then_some(day);
+    }
+    let id = goal.id.clone();
+    let e = s.exec.as_mut()?;
+    match known {
+        Some(at) => e.props[at] = goal,
+        None => e.props.insert(0, goal),
+    }
+    if !held {
+        return Some(is(if known.is_some() {
+            "Advisor plan refreshed for this quarter's meeting."
+        } else {
+            "Advisor plan added to this quarter's meeting."
+        }));
+    }
+    let mut dropped = None;
+    if !e.picked.contains(&id) {
+        if e.picked.len() >= MOST {
+            let ours = |o: &&Okr| e.picked.contains(&o.id) && o.end.is_none();
+            let ours = e.props.iter().filter(ours).filter(|o| o.kind != "advisor");
+            let ours: Vec<&Okr> = ours.collect();
+            let hires = ours.iter().find(|o| o.kind == "heads").or(ours.last());
+            dropped = hires.map(|o| (o.id.clone(), o.title.clone()));
+            if let Some((old, _)) = &dropped {
+                e.picked.retain(|x| x != old);
+                e.props.retain(|o| o.id != *old);
+            }
+        }
+        e.picked.push(id);
+    }
+    Some(match dropped {
+        Some((_, title)) => msg(
+            "Advisor plan added to this quarter's goals (replaced \"{{title}}\").",
+            &[("title", title.into())],
+        ),
+        None if known.is_some() => is("Advisor plan refreshed in this quarter's goals."),
+        None => is("Advisor plan added to this quarter's goals."),
+    })
+}
+/// Does what a product's market report advises; it counts as done if the game changed.
+pub fn follow_advice(s: &mut GameState, key: &str, a: Action) -> Reply {
+    let known: HashSet<String> = s.jobs.iter().map(|j| j.id.clone()).collect();
+    let mut before = s.clone();
+    let reply = act(s, a);
+    let (feed, done) = (std::mem::take(&mut s.feed), s.advice_done.take());
+    before.feed.clear();
+    before.advice_done = None;
+    before.draws = s.draws;
+    let same = before == *s;
+    (s.feed, s.advice_done) = (feed, done);
+    if same {
+        return reply.or_else(|| Some(is("Nothing changed.")));
+    }
+    let id = key.split(':').next().unwrap_or_default();
+    let product = s.products.iter().find(|p| p.id == id);
+    let name = product.map_or("a product", |p| &p.name);
+    let src = format!("Market advice on {name}");
+    for j in s.jobs.iter_mut().filter(|j| !known.contains(&j.id)) {
+        j.src = Some(FeedText::Text(src.clone()));
+    }
+    let day = s.day;
+    let all = s.advice_done.get_or_insert_default();
+    all.insert(key.to_owned(), day);
+    all.retain(|_, d| *day - **d <= 120.0);
+    reply
 }

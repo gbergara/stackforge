@@ -179,13 +179,15 @@ fn draw(p: &Person) -> f64 {
     h ^= h >> 16;
     f64::from(h) / 4_294_967_296.0
 }
-/// Whether someone can be called up.
-pub fn liable(p: &Person) -> bool {
-    let man = match p.sex.as_deref().filter(|x| !x.is_empty()) {
+pub fn is_man(p: &Person) -> bool {
+    match p.sex.as_deref().filter(|x| !x.is_empty()) {
         Some(x) => x == "m",
         None => draw(p) < MEN,
-    };
-    man && draw(p) < LIABLE / MEN
+    }
+}
+/// Whether someone can be called up.
+pub fn liable(p: &Person) -> bool {
+    is_man(p) && draw(p) < LIABLE / MEN
 }
 /// Ukraine calls up part of its reservists every year of the war; some of them work for a protected company.
 const MOBILISED: f64 = 5_000.0 / 150_000.0 / 1.72;
