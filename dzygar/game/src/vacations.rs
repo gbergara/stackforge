@@ -1,4 +1,6 @@
 //! Holidays: asked for, answered, taken or lost (`src/engine/vacation.ts`).
+use std::collections::HashMap;
+
 use serde_json::json;
 
 use crate::crew::is_founder;
@@ -114,17 +116,25 @@ pub fn answer(s: &mut GameState, i: usize, choice: &str) -> Option<FeedMessage> 
         ],
     ))
 }
+/// Where each person is in the list.
+type Places = HashMap<String, usize>;
 /// Team mates away between two days.
-fn away(s: &GameState, team: usize, id: &str, from: f64, to: f64) -> usize {
+fn away(s: &GameState, at: &Places, team: usize, id: &str, from: f64, to: f64) -> usize {
     let off = |m: &&String| {
-        let p = s.people.iter().find(|p| p.id == **m);
+        let p = at.get(*m).map(|i| &s.people[*i]);
         let v = p.filter(|p| p.id != id).and_then(|p| p.vac.as_ref());
         v.is_some_and(|v| *v.from <= to && *v.to >= from)
     };
     s.teams[team].members.iter().filter(off).count()
 }
 /// Their manager answers for you.
-fn delegated(s: &mut GameState, i: usize, team: Option<usize>, req: &ExitRecSnapVacReq) -> bool {
+fn delegated(
+    s: &mut GameState,
+    at: &Places,
+    i: usize,
+    team: Option<usize>,
+    req: &ExitRecSnapVacReq,
+) -> bool {
     let p = &s.people[i];
     if !s.delegate.vacation || is_founder(p) {
         return false;
@@ -141,7 +151,7 @@ fn delegated(s: &mut GameState, i: usize, team: Option<usize>, req: &ExitRecSnap
     let (id, name) = (p.id.clone(), first_word(&p.name));
     let crowded = team.is_some_and(|t| {
         let to = *req.from + calendar(*req.days);
-        let n = away(s, t, &id, *req.from, to) as f64;
+        let n = away(s, at, t, &id, *req.from, to) as f64;
         let mates = (s.teams[t].members.len() as f64 - 1.0).max(1.0);
         n / mates + judgement(s, lead) > 0.34
     });
@@ -225,6 +235,7 @@ pub fn vacations(s: &mut GameState) {
     let month = month as usize - 1;
     let day = *s.day;
     let weekday = (1..=5).contains(&date.weekday());
+    let mut places: Option<Places> = None;
     for i in 0..s.people.len() {
         let p = &mut s.people[i];
         if let Some(v) = p.vac.take_if(|v| day > *v.to) {
@@ -259,15 +270,27 @@ pub fn vacations(s: &mut GameState) {
         s.people[i].vac_req = Some(req.clone());
         let id = &s.people[i].id;
         let team = s.teams.iter().position(|t| t.members.contains(id));
-        if !delegated(s, i, team, &req) {
-            ask(s, i, team, &req, (5..=7).contains(&month));
+        let at = places.get_or_insert_with(|| {
+            // the first with an id, as when they're looked for one by one
+            let ids = s.people.iter().map(|p| p.id.clone());
+            ids.enumerate().rev().map(|(i, id)| (id, i)).collect()
+        });
+        if !delegated(s, at, i, team, &req) {
+            ask(s, at, i, team, &req, (5..=7).contains(&month));
         }
     }
 }
-fn ask(s: &mut GameState, i: usize, team: Option<usize>, req: &ExitRecSnapVacReq, summer: bool) {
+fn ask(
+    s: &mut GameState,
+    at: &Places,
+    i: usize,
+    team: Option<usize>,
+    req: &ExitRecSnapVacReq,
+    summer: bool,
+) {
     let p = &s.people[i];
     let (from, days) = (*req.from, *req.days);
-    let others = team.map(|t| (t, away(s, t, &p.id, from, from + calendar(days))));
+    let others = team.map(|t| (t, away(s, at, t, &p.id, from, from + calendar(days))));
     let others = match others {
         Some((t, n)) if n > 0 => msg(
             " {{away}} other{{v1}} on {{name}} will be away then too.",
@@ -306,8 +329,11 @@ fn ask(s: &mut GameState, i: usize, team: Option<usize>, req: &ExitRecSnapVacReq
     ];
     feed(s, "decision", head, body, Some(choices), None);
     // [#31] in a big company, suggest once that team leads answer
+    if s.vac_nudged == Some(true) || s.people.len() < BIG {
+        return;
+    }
     let waiting = s.people.iter().filter(|x| x.vac_req.is_some()).count();
-    if s.vac_nudged != Some(true) && s.people.len() >= BIG && waiting >= 4 {
+    if waiting >= 4 {
         s.vac_nudged = Some(true);
         let body = msg(
             "{{n}} people are waiting for an answer. Team leads can answer holiday requests for you: Team → Organization → Delegate to managers.",

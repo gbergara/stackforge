@@ -236,8 +236,15 @@ pub fn employment_month(s: &mut GameState) {
         misplaced(s);
     }
     let ids: Vec<String> = s.people.iter().map(|p| p.id.clone()).collect();
+    // someone may leave on the way, so each is looked for again: from where the one before was, which is next to them
+    let mut near = 0;
     for id in ids {
-        if let Some(i) = s.people.iter().position(|p| p.id == id && !is_founder(p)) {
+        let mut order = (near..s.people.len()).chain(0..near.min(s.people.len()));
+        let Some(i) = order.find(|i| s.people[*i].id == id) else {
+            continue;
+        };
+        near = i;
+        if !is_founder(&s.people[i]) {
             one_month(s, i);
         }
     }
