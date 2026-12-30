@@ -1,7 +1,7 @@
 import { advisorReport } from "./advisor";
 import { seatWorries } from "./planning";
 import { runway } from "./runway";
-import { feedMsg, type FeedText, say } from "../i18n/messages";
+import { feedMsg, sentencesMsg, type FeedMessage, type FeedText, say } from "../i18n/messages";
 import { numLoc, daysBetween } from "./core";
 import { tr } from "../i18n/core";
 // [M120] The quarterly all-hands: what happened in a quarter, with the numbers against the quarter before.
@@ -264,18 +264,18 @@ export function quarterReport(s: GameState, q: string): QReport {
   };
 }
 
-/** The quarter's headlines, most important first (whole sentences, translated). */
-export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] {
-  const h: [number, string][] = [];
+/** The quarter's headlines, most important first (whole sentences). */
+function headlines(_s: GameState, r: QReport, prev?: QReport): FeedMessage[] {
+  const h: [number, FeedMessage][] = [];
   const n = (v: number) => v.toLocaleString(numLoc());
   for (const x of r.acquisitions ?? []) {
     const company = _s.company?.name ?? "";
     if (x.kind === "bought")
       h.push([
         96,
-        tr("🤝 We acquired {{name}}{{what}} for {{price}}: {{heads}} people and {{n}} product{{v1}} joined the group.", {
+        feedMsg("🤝 We acquired {{name}}{{what}} for {{price}}: {{heads}} people and {{n}} product{{v1}} joined the group.", {
           name: x.name,
-          what: x.what ? tr(" ({{v0}})", { v0: x.what }) : "",
+          what: x.what ? feedMsg(" ({{v0}})", { v0: x.what }) : "",
           price: fmt$(x.price ?? 0),
           heads: x.heads ?? 0,
           n: x.products.length,
@@ -285,92 +285,95 @@ export function highlights(_s: GameState, r: QReport, prev?: QReport): string[] 
     else if (x.kind === "merged")
       h.push([
         96,
-        tr("🤝 {{name}}{{what}} merged into {{company}}: {{heads}} people and {{n}} product{{v1}} joined us.", {
+        feedMsg("🤝 {{name}}{{what}} merged into {{company}}: {{heads}} people and {{n}} product{{v1}} joined us.", {
           name: x.name,
-          what: x.what ? tr(" ({{v0}})", { v0: x.what }) : "",
-          company: company || tr("the company"),
+          what: x.what ? feedMsg(" ({{v0}})", { v0: x.what }) : "",
+          company: company || feedMsg("the company"),
           heads: x.heads ?? 0,
           n: x.products.length,
           v1: x.products.length === 1 ? "" : "s",
         }),
       ]);
-    else if (x.kind === "sold") h.push([70, tr("We sold {{name}} for {{price}}.", { name: x.name, price: fmt$(x.price ?? 0) })]);
-    else h.push([40, tr("{{name}} was wound up.", { name: x.name })]);
+    else if (x.kind === "sold") h.push([70, feedMsg("We sold {{name}} for {{price}}.", { name: x.name, price: fmt$(x.price ?? 0) })]);
+    else h.push([40, feedMsg("{{name}} was wound up.", { name: x.name })]);
   }
   for (const x of r.rounds)
     h.push([
       100,
-      tr("🎉 Raised {{inv}} in the {{round}} from {{by}}, at {{pre}} pre-money ({{pct}}% of the company).", {
+      feedMsg("🎉 Raised {{inv}} in the {{round}} from {{by}}, at {{pre}} pre-money ({{pct}}% of the company).", {
         inv: fmt$(x.inv),
-        round: tr(x.l),
+        round: feedMsg(x.l),
         by: x.by,
         pre: fmt$(x.pre),
         pct: Math.round((x.inv / (x.pre + x.inv)) * 100),
       }),
     ]);
-  for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, tr("{{name}} launched.", { name: x.name })]);
+  for (const x of r.launches.filter((l) => l.what === "launched")) h.push([90, feedMsg("{{name}} launched.", { name: x.name })]);
   for (const x of r.launches.filter((l) => l.what === "acquired"))
-    h.push([85, tr("{{name}} joined us through an acquisition.", { name: x.name })]);
+    h.push([85, feedMsg("{{name}} joined us through an acquisition.", { name: x.name })]);
   // [#222] where we work: offices bought or taken, subsidiaries registered, offices given up
   for (const x of r.places ?? []) {
-    const city = x.city ? tr(cityById(x.city).l) : "";
+    const city = x.city ? feedMsg(cityById(x.city).l) : "";
     if (x.what === "entity")
       h.push([
         82,
-        tr("We registered a subsidiary in {{country}}: we can employ people there ourselves.", { country: tr(CNAME[x.cc!] ?? x.cc!) }),
+        feedMsg("We registered a subsidiary in {{country}}: we can employ people there ourselves.", { country: CNAME[x.cc!] ?? x.cc! }),
       ]);
-    else if (x.what === "bought") h.push([78, tr("We bought an office: {{name}}, in {{city}}.", { name: x.name, city })]);
-    else if (x.what === "leased") h.push([72, tr("We moved into a new office: {{name}}, in {{city}}.", { name: x.name, city })]);
-    else if (x.what === "cowork") h.push([45, tr("We took coworking desks at {{name}}, in {{city}}.", { name: x.name, city })]);
-    else if (x.what === "sold") h.push([42, tr("We sold our office {{name}}, in {{city}}.", { name: x.name, city })]);
-    else h.push([25, tr("We gave up {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "bought") h.push([78, feedMsg("We bought an office: {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "leased") h.push([72, feedMsg("We moved into a new office: {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "cowork") h.push([45, feedMsg("We took coworking desks at {{name}}, in {{city}}.", { name: x.name, city })]);
+    else if (x.what === "sold") h.push([42, feedMsg("We sold our office {{name}}, in {{city}}.", { name: x.name, city })]);
+    else h.push([25, feedMsg("We gave up {{name}}, in {{city}}.", { name: x.name, city })]);
   }
   if (r.rankStart && r.rankEnd && r.rankEnd < r.rankStart)
-    h.push([80, tr("Up {{n}} places in the world ranking, to #{{rank}}.", { n: n(r.rankStart - r.rankEnd), rank: n(r.rankEnd) })]);
+    h.push([80, feedMsg("Up {{n}} places in the world ranking, to #{{rank}}.", { n: n(r.rankStart - r.rankEnd), rank: n(r.rankEnd) })]);
   if (r.mrrStart > 0 && r.mrrEnd > r.mrrStart * 1.1)
     h.push([
       75,
-      tr("Recurring revenue grew {{pct}}%, to {{mrr}} a month.", {
+      feedMsg("Recurring revenue grew {{pct}}%, to {{mrr}} a month.", {
         pct: Math.round((r.mrrEnd / r.mrrStart - 1) * 100),
         mrr: fmt$(r.mrrEnd),
       }),
     ]);
-  if (prev && prev.profit < 0 && r.profit > 0) h.push([70, tr("Back in profit.")]);
-  if (r.headsEnd - r.headsStart >= 3) h.push([60, tr("The team grew from {{a}} to {{b}} people.", { a: r.headsStart, b: r.headsEnd })]);
+  if (prev && prev.profit < 0 && r.profit > 0) h.push([70, feedMsg("Back in profit.")]);
+  if (r.headsEnd - r.headsStart >= 3)
+    h.push([60, feedMsg("The team grew from {{a}} to {{b}} people.", { a: r.headsStart, b: r.headsEnd })]);
   if (r.shipped.length)
     h.push([
       50,
       r.shipped.length === 1
-        ? tr("1 feature shipped: {{list}}.", { list: `${r.shipped[0].feature} (${r.shipped[0].product})` })
+        ? feedMsg("1 feature shipped: {{list}}.", { list: `${r.shipped[0].feature} (${r.shipped[0].product})` })
         : r.shipped.length <= 3
-          ? tr("{{n}} features shipped: {{list}}.", {
+          ? feedMsg("{{n}} features shipped: {{list}}.", {
               n: r.shipped.length,
               list: r.shipped.map((f) => `${f.feature} (${f.product})`).join(", "),
             })
-          : tr("{{n}} features shipped.", { n: r.shipped.length }),
+          : feedMsg("{{n}} features shipped.", { n: r.shipped.length }),
     ]);
   if (r.gigs.n)
     h.push([
       40,
       r.gigs.n === 1
-        ? tr("1 client job delivered for {{pay}}.", { pay: fmt$(r.gigs.pay) })
+        ? feedMsg("1 client job delivered for {{pay}}.", { pay: fmt$(r.gigs.pay) })
         : r.gigs.biggest
-          ? tr("{{n}} client jobs delivered for {{pay}}; the biggest for {{client}}.", {
+          ? feedMsg("{{n}} client jobs delivered for {{pay}}; the biggest for {{client}}.", {
               n: r.gigs.n,
               pay: fmt$(r.gigs.pay),
               client: r.gigs.biggest.client,
             })
-          : tr("{{n}} client jobs delivered for {{pay}}.", { n: r.gigs.n, pay: fmt$(r.gigs.pay) }),
+          : feedMsg("{{n}} client jobs delivered for {{pay}}.", { n: r.gigs.n, pay: fmt$(r.gigs.pay) }),
     ]);
-  if (r.promos.length) h.push([35, r.promos.length === 1 ? tr("1 promotion.") : tr("{{n}} promotions.", { n: r.promos.length })]);
+  if (r.promos.length) h.push([35, r.promos.length === 1 ? feedMsg("1 promotion.") : feedMsg("{{n}} promotions.", { n: r.promos.length })]);
   if (r.okrAvg != null)
-    h.push([30, tr("The executive team delivered {{pct}}% of the quarter's plan.", { pct: Math.round(r.okrAvg * 100) })]);
+    h.push([30, feedMsg("The executive team delivered {{pct}}% of the quarter's plan.", { pct: Math.round(r.okrAvg * 100) })]);
   if (r.rankStart && r.rankEnd && r.rankEnd > r.rankStart)
-    h.push([20, tr("Down {{n}} places in the world ranking.", { n: n(r.rankEnd - r.rankStart) })]);
+    h.push([20, feedMsg("Down {{n}} places in the world ranking.", { n: n(r.rankEnd - r.rankStart) })]);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
-  if (quits >= 3) h.push([15, tr("{{n}} people quit or were hired away.", { n: quits })]);
+  if (quits >= 3) h.push([15, feedMsg("{{n}} people quit or were hired away.", { n: quits })]);
   return h.sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 }
+/** The same in the player's language. */
+export const highlights = (s: GameState, r: QReport, prev?: QReport): string[] => headlines(s, r, prev).map(say);
 
 export interface QStar {
   id: string;
@@ -504,7 +507,7 @@ export function allHandsTick(s: GameState) {
   if (ks.length > 40) delete s.qStars[ks.sort()[0]];
   if (!s.people.some((p) => !p.founder)) return; // nobody to tell yet (the stars are kept anyway)
   const r = quarterReport(s, q),
-    h = highlights(s, r);
+    h = headlines(s, r).slice(0, 3);
   const medals = stars
     .filter((x, i) => stars.findIndex((y) => y.group === x.group) === i)
     .slice(0, 4)
@@ -517,7 +520,7 @@ export function allHandsTick(s: GameState) {
     feedMsg(
       "{{v0}}{{v1}}{{v2}}\n\nCompany → All hands has the numbers, products, goals, notes from each C-level and the medals. Hold it to share them with everyone: {{v3}}, morale up to +3 for everyone.",
       {
-        v0: h.slice(0, 3).join(" ") || feedMsg("A quiet quarter."),
+        v0: h.length ? sentencesMsg(h) : feedMsg("A quiet quarter."),
         v1: G.avg != null ? feedMsg(" Leadership delivered {{v0}}% of its goals.", { v0: Math.round(G.avg * 100) }) : "",
         v2: medals.length
           ? feedMsg("\n\nTop performers: {{v0}}{{v1}}.", {

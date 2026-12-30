@@ -21,7 +21,7 @@ pub struct Brief {
     modes: Option<Vec<String>>,
 }
 /// A job as asked for. A leader or advice posting it (`auto`) finds a desk, or hires remote.
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 pub struct Post {
     pub count: Option<f64>,
     #[serde(default)]
@@ -85,13 +85,13 @@ fn with_room<'a>(s: &'a GameState, mode: &str) -> Vec<&'a Office> {
     all.into_iter().map(|x| x.0).collect()
 }
 
-struct Place {
-    remote: String,
-    office: Option<String>,
-    from: Option<String>,
+pub struct Place {
+    pub remote: String,
+    pub office: Option<String>,
+    pub from: Option<String>,
 }
 /// [#298] Where an automatic post hires: a liked country's office with a desk, else remote.
-fn place(s: &GameState, mode: &str, want: Option<&str>) -> Place {
+pub fn place(s: &GameState, mode: &str, want: Option<&str>) -> Place {
     let prefs = Preferences::new(s);
     let liked = || {
         let known = |cc: &&String| tables().countries.get(cc).is_some();

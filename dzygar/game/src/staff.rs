@@ -105,7 +105,7 @@ pub fn interns(s: &mut GameState) {
 }
 
 /// The name of a seat in the executive team.
-fn seat_name(seat: &str) -> Option<&'static str> {
+pub fn seat_name(seat: &str) -> Option<&'static str> {
     Some(match seat {
         "exec" => "CEO",
         "eng" => "CTO",

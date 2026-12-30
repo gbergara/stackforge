@@ -39,7 +39,7 @@ const ROLES: [(&str, &str, f64); 7] = [
 /// Skill needed for each level.
 const NEED: [f64; 9] = [15.0, 40.0, 60.0, 80.0, 85.0, 90.0, 94.0, 97.0, 99.0];
 
-fn task_of(role: &str) -> Option<&'static str> {
+pub fn task_of(role: &str) -> Option<&'static str> {
     ROLES.iter().find(|r| r.0 == role).map(|r| r.1)
 }
 fn price_of(x: &Sub) -> f64 {
@@ -55,6 +55,20 @@ fn standing(s: &GameState, x: &Sub) -> f64 {
 }
 fn ewma(x: f64, target: f64, alpha: f64) -> f64 {
     x + alpha * (target - x)
+}
+
+/// Whether an outsourcing company has someone to send for a request.
+pub fn can_send(s: &mut GameState, at: usize, role: &str, need: f64) -> bool {
+    let arm = Arm::new(s, at);
+    arm.is_some_and(|mut a| !a.candidates(s, role, need).is_empty())
+}
+/// Share of the last three months' days its people were paid for.
+pub fn paid_time(x: &Sub) -> Option<f64> {
+    let u = x.util.as_ref()?;
+    let last = u.log[u.log.len().saturating_sub(3)..].iter();
+    let rows = || last.clone().map(|r| (*r.b, *r.c)).chain([(*u.b, *u.c)]);
+    let days = rows().fold(0.0, |a, r| a + r.1);
+    (days > 0.0).then(|| rows().fold(0.0, |a, r| a + r.0) / days)
 }
 
 /// One outsourcing company while its day runs.

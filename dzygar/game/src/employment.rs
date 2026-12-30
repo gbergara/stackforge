@@ -50,7 +50,7 @@ fn account(s: &mut GameState, id: &str) {
 }
 
 /// Chance a year that an inspector finds someone on invoices works like an employee.
-fn risk(s: &GameState, p: &Person) -> f64 {
+pub fn risk(s: &GameState, p: &Person) -> f64 {
     if !on_invoice(engaged(s, p)) {
         return 0.0;
     }

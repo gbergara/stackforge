@@ -51,7 +51,7 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 /// Company stages: name and what it means.
-const STAGES: [(&str, &str); 8] = [
+pub const STAGES: [(&str, &str); 8] = [
     ("Freelancer", "Working for clients on your own name."),
     ("Startup", "A registered company finding its market."),
     (
@@ -93,7 +93,7 @@ fn place(rank: f64) -> String {
     format!("#{}", grouped(round(rank)))
 }
 /// Revenue of the last 12 months, and its growth on the 12 before.
-fn my_revenue(s: &GameState) -> (f64, f64) {
+pub fn my_revenue(s: &GameState) -> (f64, f64) {
     let n = s.monthly.len();
     let sum = |from: usize, to: usize| {
         let all = &s.monthly[n.saturating_sub(from)..n.saturating_sub(to)];
@@ -550,12 +550,17 @@ pub fn assets(s: &GameState) -> f64 {
     });
     *s.cash + owed + owned + gear
 }
-/// The highest stage the company meets, and what it's worth on the way.
-fn stage(s: &mut GameState) {
-    let Some(c) = &s.company else {
-        return;
-    };
-    let name = c.name.clone();
+/// How big the company is.
+pub struct Size {
+    pub heads: f64,
+    pub revenue: f64,
+    value: f64,
+    countries: f64,
+    rank: f64,
+    /// the highest stage whose own test it passes
+    pub stage: usize,
+}
+pub fn company_size(s: &GameState) -> Size {
     let rows = ranking(s);
     let rank = rows.iter().find(|x| x.me).map_or(0.0, |x| x.rank);
     let (revenue, growth) = my_revenue(s);
@@ -588,7 +593,28 @@ fn stage(s: &mut GameState) {
         (revenue / 1e10).max(heads / 1e4) >= 1.0 && rank != 0.0 && 25.0 / rank >= 1.0,
         rank == 1.0,
     ];
-    let k = meets.iter().rposition(|m| *m).map_or(1, |i| i + 2);
+    let stage = if s.company.is_some() {
+        meets.iter().rposition(|m| *m).map_or(1, |i| i + 2)
+    } else {
+        0
+    };
+    Size {
+        heads,
+        revenue,
+        value,
+        countries,
+        rank,
+        stage,
+    }
+}
+/// The day the company reaches a higher stage than ever.
+fn stage(s: &mut GameState) {
+    let Some(c) = &s.company else {
+        return;
+    };
+    let name = c.name.clone();
+    let now = company_size(s);
+    let k = now.stage;
     let Some(w) = &mut s.world else {
         return;
     };
@@ -603,13 +629,13 @@ fn stage(s: &mut GameState) {
         day: s.day,
         from: Num(from),
         to: Num(k as f64),
-        heads: Num(heads),
-        rev: Num(revenue),
+        heads: Num(now.heads),
+        rev: Num(now.revenue),
         users: Num(sum(&|p| *p.users)),
         mrr: Num(sum(&|p| *p.mrr)),
-        countries: Num(countries),
-        value: Num(value),
-        rank: Num(rank),
+        countries: Num(now.countries),
+        value: Num(now.value),
+        rank: Num(now.rank),
     };
     let hist = s.stage_history.get_or_insert_default();
     hist.push(step);

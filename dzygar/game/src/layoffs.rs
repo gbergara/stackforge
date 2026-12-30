@@ -1,24 +1,21 @@
-//! Staff cuts: who suggests them, whom, and what happens (`src/engine/layoffs.ts`, `costCuts` in
-//! `src/engine/exec.ts`).
+//! Staff cuts: who suggests them, whom, and what happens (`src/engine/layoffs.ts`).
 use std::collections::{HashMap, HashSet};
 
 use serde_json::json;
 
-use crate::accounts::{hosting, month_year};
 use crate::careers::{probation_days, standings};
 use crate::crew::{is_c_level, is_founder};
-use crate::desks::occupants;
+use crate::cuts::could_save;
 use crate::feed::{feed, msg};
 use crate::js::{euros, fixed, round};
 use crate::json::{Map, Num};
 use crate::leavers::{Why, expire_decisions, first_word, forget, record};
 use crate::money::spend;
-use crate::outsourcing::{employer_security, is_outsourcing, office_monthly};
+use crate::outsourcing::employer_security;
 use crate::runway::{EASY_MONTHS, SAFE_MONTHS, pace};
 use crate::severance::{employment_country, engaged, severance};
 use crate::staff::seat_holder;
 use crate::state::{GameState, LayoffRound, Person};
-use crate::tables::tables;
 
 /// Months a cut has to buy to be worth suggesting.
 const WORTH: f64 = 3.0;
@@ -94,36 +91,6 @@ fn order(s: &GameState, broke: bool) -> Vec<(usize, f64)> {
     out
 }
 
-/// What the four biggest other savings come to: empty offices, perks and products that lose money.
-fn other_cuts(s: &GameState) -> f64 {
-    let mut all: Vec<f64> = Vec::new();
-    if s.offices.len() > 1 {
-        for o in &s.offices {
-            let full = occupants(s, o).count() as f64 / o.desks.max(1.0);
-            let cost = office_monthly(o);
-            if o.id != s.hq && !o.own && full < 0.4 && cost > 0.0 {
-                all.push(round(cost));
-            } else if o.own && full < 0.25 {
-                all.push(round(*o.desks * 150.0));
-            }
-        }
-    }
-    let perks = s.perks.iter().filter_map(|id| tables().perks.get(id));
-    all.extend(perks.map(|p| p.monthly).filter(|v| *v > 0.0));
-    let y = month_year(s);
-    for p in s.products.iter().filter(|p| p.stage != "dev") {
-        let bill = hosting(p, y);
-        if *p.mrr < bill * 0.8 && *p.users < 2_000.0 {
-            all.push(round(bill - *p.mrr));
-        }
-    }
-    let losing = s.subs.iter().flatten();
-    let losing = losing.filter(|x| !is_outsourcing(x) && *x.margin < 0.0);
-    all.extend(losing.map(|x| round((-*x.margin * *x.rev) / 12.0)));
-    all.sort_by(|a, b| b.total_cmp(a));
-    all.iter().take(4).fold(0.0, |a, v| a + v)
-}
-
 /// The fewest people whose leaving makes the money last a year, or as long as it can.
 fn suggest(s: &GameState) -> Vec<(usize, f64)> {
     let now = pace(s, 0.0);
@@ -131,7 +98,7 @@ fn suggest(s: &GameState) -> Vec<(usize, f64)> {
         return Vec::new();
     }
     let mut all = order(s, true);
-    let mut net = now.net + other_cuts(s);
+    let mut net = now.net + could_save(s);
     let mut cash = now.cash;
     let start = cash.max(0.0) / -net.min(-1e-9);
     let (mut best, mut k) = (start, 0);

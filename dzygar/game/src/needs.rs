@@ -1,17 +1,17 @@
 //! Who each team is missing, and which team a new hire belongs in (`teamNeeds` and `teamForRole` in
 //! `src/engine/leadership.ts`).
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::clients::{Desk, pay_for, policy};
 use crate::contracts::total_share;
 use crate::crew::{department, is_c_level, is_founder, role_of};
-use crate::feed::{Value, msg};
+use crate::feed::{FeedText, Value, join, msg};
 use crate::hr;
 use crate::js::{fixed, round};
 use crate::market::category;
 use crate::reliability::ops_need;
 use crate::split::{Places, Projects, all_products, covers, duties, shares, ticket_rate};
-use crate::state::{ActivityTarget, FeedMessage, GameState, Product, Team};
+use crate::state::{ActivityTarget, FeedMessage, GameState, JobPost, Product, Team};
 use crate::work::support_quality;
 
 /// Tickets a good full-time agent closes a day.
@@ -471,6 +471,208 @@ impl Needs {
             out.push(Need::new("designer", 1.5, msg(why, &[name()])));
         }
     }
+}
+
+/// What teams are missing, each need of a product once: the most urgent first.
+#[derive(Clone)]
+pub struct Ask {
+    /// which team
+    pub team: usize,
+    pub role: String,
+    pub n: f64,
+    /// the product, or `clients:` and the team
+    pub on: Option<String>,
+    pub weight: f64,
+    pub why: FeedMessage,
+}
+pub fn pooled(s: &mut GameState) -> Vec<Ask> {
+    let mut needs = Needs::new(s);
+    let mut all = Vec::new();
+    for team in 0..s.teams.len() {
+        all.extend(needs.of(s, team).into_iter().map(|x| Ask {
+            team,
+            role: x.role,
+            n: x.n.unwrap_or(1.0),
+            on: x.on,
+            weight: x.weight,
+            why: x.why,
+        }));
+    }
+    all.sort_by(|a, b| b.weight.total_cmp(&a.weight));
+    let mut seen: HashSet<(Option<String>, String)> = HashSet::new();
+    all.retain(|x| seen.insert((x.on.clone(), x.role.clone())));
+    all
+}
+/// The same, without what the open posts already cover.
+pub fn asks(s: &GameState, pooled: &[Ask]) -> Vec<Ask> {
+    let open = |j: &JobPost| j.count.map_or(1.0, |n| n.0);
+    let mut left: Vec<f64> = s.jobs.iter().map(open).collect();
+    let mut take = |n: f64, ok: &dyn Fn(&JobPost) -> bool| {
+        let mut got = 0.0;
+        for (j, left) in s.jobs.iter().zip(&mut left) {
+            if got >= n || !ok(j) {
+                continue;
+            }
+            let k = (n - got).min(*left);
+            got += k;
+            *left -= k;
+        }
+        got
+    };
+    let team = |id: &str| s.teams.iter().find(|t| t.id == id);
+    let mut out = Vec::new();
+    for x in pooled {
+        let on = |j: &JobPost| {
+            x.on.as_deref()
+                .is_some_and(|p| team(&j.team).is_some_and(|t| works_on(t, p)))
+        };
+        let loose = |j: &JobPost| x.on.is_none() || team(&j.team).is_none();
+        let mut n = x.n;
+        n -= take(n, &|j| j.role == x.role && j.team == s.teams[x.team].id);
+        n -= take(n, &|j| j.role == x.role && on(j));
+        n -= take(n, &|j| j.role == x.role && loose(j));
+        if n > 0.0 {
+            let first = |y: &&Ask| y.team == x.team && y.role == x.role;
+            let weight = pooled.iter().find(first).map_or(1.0, |y| y.weight);
+            out.push(Ask {
+                n,
+                weight,
+                ..x.clone()
+            });
+        }
+    }
+    out
+}
+/// There is more support than tickets.
+pub fn overstaffed(s: &mut GameState) -> bool {
+    Needs::new(s).enough_support(s)
+}
+/// Some product still gains from more builders.
+pub fn build_has_room(s: &GameState) -> bool {
+    let room = |p: &Product| p.stage == "dev" || (p.frozen.is_none() && !saturated(s, p));
+    s.products.iter().any(room)
+}
+
+/// [M120] People the work asks for: what team leads need, and a squad for each product being built.
+pub struct Demand {
+    pub n: f64,
+    pub why: FeedText,
+    pub roles: Vec<(String, f64)>,
+}
+pub fn demand(s: &GameState, pooled: &[Ask]) -> Demand {
+    let mut roles: Vec<(String, f64)> = Vec::new();
+    let mut why = Vec::new();
+    for x in pooled {
+        count(&mut roles, x.role.clone(), x.n);
+    }
+    let asked = roles.iter().fold(0.0, |a, x| a + x.1);
+    if asked != 0.0 {
+        why.push(msg(
+            "{{v0}} that team leads ask for",
+            &[("v0", asked.into())],
+        ));
+    }
+    let building = s.products.iter();
+    for p in building.filter(|p| p.stage == "dev" && p.frozen.is_none()) {
+        let on = s.teams.iter().filter(|t| works_on(t, &p.id));
+        let on = on.map(|t| t.members.len()).sum::<usize>() as f64;
+        let k = (6.0 - on).max(0.0);
+        if k > 0.0 {
+            let engineers = (k * 0.7).ceil();
+            count(&mut roles, "fullstack".into(), engineers);
+            count(&mut roles, "designer".into(), k - engineers);
+            why.push(msg(
+                "{{v0}} to staff {{v1}}, being built",
+                &[("v0", k.into()), ("v1", p.name.clone().into())],
+            ));
+        }
+    }
+    Demand {
+        n: roles.iter().fold(0.0, |a, x| a + x.1),
+        why: join("{{a}}, {{b}}", why).map_or_else(FeedText::default, FeedText::from),
+        roles,
+    }
+}
+
+/// [M118] A team to create before hiring someone who would have nowhere to work.
+pub struct NewTeam {
+    pub name: String,
+    pub duty: &'static str,
+    pub product: Option<String>,
+    pub why: FeedMessage,
+}
+fn duty_team(duty: &str) -> &'static str {
+    match duty {
+        "product" => "Product discovery",
+        "support" => "Support",
+        "growth" => "Growth",
+        "ops" => "Platform",
+        "sre" => "SRE",
+        "security" => "Security",
+        "clients" => "Client work",
+        "finance" => "Finance",
+        "people" => "People",
+        "legal" => "Legal",
+        _ => "Product",
+    }
+}
+pub fn new_team(
+    s: &mut GameState,
+    role: &str,
+    product: Option<&str>,
+    clients: bool,
+) -> Option<NewTeam> {
+    if s.teams.is_empty() {
+        return None;
+    }
+    let duty = if clients { "clients" } else { duty_of(role) };
+    let plain = |why: FeedMessage| {
+        Some(NewTeam {
+            name: duty_team(duty).into(),
+            duty,
+            product: None,
+            why,
+        })
+    };
+    let serves = |t: &Team| {
+        t.focus.as_deref() == Some("clients") || duties(t).iter().any(|d| d == "clients")
+    };
+    if clients && !s.teams.iter().any(serves) {
+        return plain(msg(
+            "Nobody does client work full-time: a team that only takes client jobs delivers on time and sells more.",
+            &[],
+        ));
+    }
+    if !clients && duty != "build" && !s.teams.iter().any(|t| covers(t, duty)) {
+        return plain(msg(
+            "No team has the {{duty}} duty: the new {{v1}} would have nothing to do in a team that only does other work.",
+            &[
+                ("duty", duty.into()),
+                ("v1", crate::careers::role_label(role).to_lowercase().into()),
+            ],
+        ));
+    }
+    let id = product.filter(|p| duty == "build" && !p.is_empty())?;
+    let team = team_for(s, role, Some(id), clients);
+    let t = s.teams.iter().find(|t| t.id == team)?;
+    let p = s.products.iter().find(|p| p.id == id)?;
+    if t.members.len() < 9 {
+        return None;
+    }
+    let alike = s.teams.iter().filter(|t| t.name.starts_with(&p.name));
+    Some(NewTeam {
+        name: format!("{} squad {}", p.name, alike.count() + 2),
+        duty: "build",
+        product: Some(id.to_owned()),
+        why: msg(
+            "{{name}} already has {{length}} people: past 9, meetings and coordination eat the extra hands (Scrum Guide; Brooks's law). A second team on {{v2}}.",
+            &[
+                ("name", t.name.clone().into()),
+                ("length", (t.members.len() as f64).into()),
+                ("v2", p.name.clone().into()),
+            ],
+        ),
+    })
 }
 
 /// How well recruiters keep up with the open positions.

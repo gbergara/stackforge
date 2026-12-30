@@ -41,6 +41,11 @@ impl From<FeedMessage> for FeedText {
         Self::Msg(m)
     }
 }
+impl From<String> for FeedText {
+    fn from(t: String) -> Self {
+        Self::Text(t)
+    }
+}
 impl From<&str> for FeedText {
     fn from(t: &str) -> Self {
         Self::Text(t.to_owned())
@@ -64,6 +69,12 @@ impl FeedText {
     }
 }
 
+/// Texts as a list: `{{a}}, {{b}}`.
+pub fn list(all: impl IntoIterator<Item = FeedText>) -> FeedText {
+    let pair =
+        |a: FeedText, b: FeedText| msg("{{a}}, {{b}}", &[("a", a.into()), ("b", b.into())]).into();
+    all.into_iter().reduce(pair).unwrap_or_default()
+}
 /// Several messages as one, two at a time: `{{a}}, {{b}}`.
 pub fn join(key: &str, all: Vec<FeedMessage>) -> Option<FeedMessage> {
     let pair = |a: FeedMessage, b: FeedMessage| msg(key, &[("a", a.into()), ("b", b.into())]);

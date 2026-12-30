@@ -1,8 +1,10 @@
 //! Job offers: what a candidate says, on what terms they join, and their first day (`src/engine/hiring.ts`,
 //! `src/engine/clauses.ts`, `src/engine/employment.ts`).
+use crate::applicants::applicant;
 use crate::careers::{LEVEL_BAR, title};
 use crate::crew::{department, is_c_level, is_founder, role_of};
 use crate::desks;
+use crate::exec::ceo_arrives;
 use crate::feed::{Value, feed, msg};
 use crate::js::{euros, exp, ln, pow, round};
 use crate::json::Num;
@@ -584,6 +586,38 @@ pub fn admit(s: &mut GameState, h: PendingHire, left: f64) {
         }
         desks::seat(s, &mut p, h.office.as_deref());
     }
+    let own = s.teams.iter().position(|t| t.id == h.team);
+    let team = own.unwrap_or(0);
+    let team = (!is_c_level(&p) && team < s.teams.len()).then_some(team);
+    let back = inbound && some(&a.back).is_some();
+    join(s, p, team, left, back);
+}
+/// A search firm finds a manager from outside, paid at least this. Returns their name and pay.
+pub fn hire_outside(s: &mut GameState, role: &str, level: f64, floor: f64) -> (String, f64) {
+    let post = JobPost {
+        id: "board".into(),
+        role: role.into(),
+        lvl: Num(level),
+        remote: "onsite".into(),
+        chan: "recruiter".into(),
+        mgr: Some(true),
+        posted: s.day,
+        ..JobPost::default()
+    };
+    let a = applicant(s, &post);
+    let pay = a.ask.max(floor);
+    let mut p = person(s, &a.into(), role, pay);
+    p.eng = Some("employee".into());
+    p.track = "mgr".into();
+    p.level = Num(p.level.max(level));
+    let main = s.hq.clone();
+    desks::seat(s, &mut p, Some(&main));
+    let name = p.name.clone();
+    join(s, p, None, 0.0, false);
+    (name, pay)
+}
+/// Signs their clauses and joins: a team, equipment and the news.
+fn join(s: &mut GameState, mut p: Person, team: Option<usize>, left: f64, back: bool) {
     let mut c = clauses(s);
     if *c.nc != 0.0 || c.ip || c.conf {
         if matches!(p.eng.as_deref(), Some("contractor" | "freelance")) {
@@ -591,14 +625,15 @@ pub fn admit(s: &mut GameState, h: PendingHire, left: f64) {
         }
         p.clauses = Some(c);
     }
-    let own = s.teams.iter().position(|t| t.id == h.team);
-    let team = own.unwrap_or(0);
-    let team = (!is_c_level(&p) && team < s.teams.len()).then_some(team);
     if let Some(t) = team {
         s.teams[t].members.push(p.id.clone());
     }
+    if p.role == "ceo" {
+        s.people.push(p.clone());
+        ceo_arrives(s);
+        p = s.people.pop().unwrap_or(p);
+    }
     let (cost, note) = desks::equip(s, &mut p);
-    let back = inbound && some(&a.back).is_some();
     s.people.push(p.clone());
     spend(s, "Office|Equipment", cost, note, true);
     news(s, &p, team, left, back);

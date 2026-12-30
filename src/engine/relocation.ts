@@ -167,11 +167,14 @@ function parkMove(s: GameState, p: Person, o: GameState["offices"][number], sala
   const alts = s.offices.filter((x) => x.id !== o.id && x.city === o.city && !x.sublet?.whole && roomIn(s, x) >= need - 1e-9).slice(0, 2);
   const choices: NonNullable<Parameters<typeof feed>[4]> = [
     ...alts.map((x) => ({
-      label: tr("Move to {{office}}", { office: officeName(x) }),
+      label: feedMsg("Move to {{office}}", { office: officeName(x) }),
       action: { t: "relocHold" as const, id: h.id, op: "office" as const, office: x.id },
     })),
-    { label: tr("Keep looking for {{days}} more days", { days: 14 }), action: { t: "relocHold" as const, id: h.id, op: "wait" as const } },
-    { label: tr("Cancel the relocation"), action: { t: "relocHold" as const, id: h.id, op: "cancel" as const } },
+    {
+      label: feedMsg("Keep looking for {{days}} more days", { days: 14 }),
+      action: { t: "relocHold" as const, id: h.id, op: "wait" as const },
+    },
+    { label: feedMsg("Cancel the relocation"), action: { t: "relocHold" as const, id: h.id, op: "cancel" as const } },
   ];
   const f = feed(
     s,

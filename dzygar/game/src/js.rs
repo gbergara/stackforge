@@ -107,6 +107,20 @@ pub fn fixed(x: f64, places: usize) -> String {
     let up = x.abs() + 0.1 * 10f64.powi(-(places as i32));
     format!("{}{up:.places$}", if x < 0.0 { "-" } else { "" })
 }
+/// One decimal place as `Intl.NumberFormat` does: from the number as it is written, 6.55 → 6.6 (`toFixed` gives 6.5).
+pub fn tenths(x: f64) -> (f64, u32) {
+    let shown = text(x.abs());
+    let (whole, part) = shown.split_once('.').unwrap_or((&shown, ""));
+    let digit = |i| {
+        part.chars()
+            .nth(i)
+            .and_then(|c| c.to_digit(10))
+            .unwrap_or(0)
+    };
+    let n = digit(0) + u32::from(digit(1) >= 5);
+    let whole = whole.parse::<f64>().unwrap_or_default();
+    (whole + f64::from(n / 10), n % 10)
+}
 /// `+x.toFixed(places)`.
 pub fn to_places(x: f64, places: usize) -> f64 {
     fixed(x, places).parse().unwrap_or(x)

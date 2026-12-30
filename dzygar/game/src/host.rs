@@ -20,10 +20,15 @@ use crate::suits::suits;
 use crate::sunset::{market_view, sunset};
 use crate::wages::wages;
 use crate::work::work;
-use crate::{accounts, agents, banks, budget, jobhunt, layoffs, offices, orgs, personal, world};
+use crate::{
+    accounts, agents, allhands, banks, board, budget, exec, jobhunt, layoffs, leadership, offices,
+    orgs, personal, world,
+};
 use crate::{applicants, clients, collections, contracts, offers, outsourcing, staffing, visits};
 use crate::{closing, insolvency, office_advice, privacy, relocation, retention, rivals, stalls};
-use crate::{dayjob, payreview, poach, ranking, staff, subsidiaries, unregistered, vacations};
+use crate::{
+    day, dayjob, payreview, permits, poach, ranking, staff, subsidiaries, unregistered, vacations,
+};
 use crate::{deals, employment, prop_history, property, pulse, registration, stocks, tax_returns};
 
 const PROFILE: GameProfile = GameProfile::new(
@@ -55,7 +60,7 @@ impl CanonicalState for World {
 /// One ported step of a day, run on request while the port is compared with TypeScript.
 type Step = fn(&mut GameState);
 /// By the number the comparison asks for (`scripts/dzygarParity.ts`).
-const STEPS: [Step; 70] = [
+const STEPS: [Step; 79] = [
     sync_all,
     learn,
     fatigue,
@@ -139,6 +144,15 @@ const STEPS: [Step; 70] = [
     world::world_month,
     personal::personal_day,
     agents::agents,
+    exec::latch,
+    exec::week,
+    exec::month,
+    exec::quarter_start,
+    leadership::leadership,
+    permits::decided,
+    board::board,
+    allhands::all_hands,
+    day::day,
 ];
 
 pub struct Rules;
@@ -203,7 +217,9 @@ impl WasmGame for Rules {
             &[step] if usize::from(step) < STEPS.len() => Order::Step(step.into()),
             _ => return Err("game.badCommand"),
         };
-        Ok(Command::new(0, 0, u64::from_le_bytes(*day), order))
+        let day = u64::from_le_bytes(*day);
+        // one command a tick, so its number is the tick's: the kernel drops a number it has seen
+        Ok(Command::new(0, day as u32, day, order))
     }
     /// 0: the whole state as JSON. 1: what the last action answered.
     fn query(w: &World, kind: u32, _: &[u8]) -> Result<Vec<u8>, &'static str> {

@@ -1,11 +1,16 @@
 //! [#18] Work permits: who needs one, the best way to get it, and starting it (`src/engine/permits.ts`).
+use crate::careers::log_career;
 use crate::crew::department;
+use crate::feed::{feed, msg};
+use crate::hiring::admit;
 use crate::js::{Date, ln, round, text};
 use crate::json::Num;
+use crate::leavers::first_word;
 use crate::living::Place;
 use crate::money::spend;
+use crate::relocation::granted;
 use crate::rng::fnv;
-use crate::state::{GameState, PendingHire, Permit};
+use crate::state::{GameState, GameStateResidence, PendingHire, Permit, PermitLog};
 use crate::tables::{Route, interp, tables};
 
 /// EU citizens could work in Switzerland, then without the quotas.
@@ -184,4 +189,142 @@ pub fn start(s: &mut GameState, h: PendingHire, dest: &str, w: &Way) -> Permit {
     }
     s.permits.get_or_insert_default().push(p.clone());
     p
+}
+
+/// [#104] What an authority decided, kept for Countries.
+fn log(s: &mut GameState, x: &Permit, ok: bool) {
+    let all = s.permit_log.get_or_insert_default();
+    all.push(PermitLog {
+        kind: x.kind.clone(),
+        dest: x.dest.clone(),
+        route_name: x.route_name.clone(),
+        start: x.start,
+        ready: x.ready,
+        ok,
+        decided: s.day,
+    });
+    if all.len() > 30 {
+        all.remove(0);
+    }
+}
+/// Your own permit to buy a home or to live in a country.
+fn yours(s: &mut GameState, x: &Permit, ok: bool) {
+    log(s, x, ok);
+    let stay = x.kind == "stay";
+    let v = [
+        ("country", tables().country_name(&x.dest).into()),
+        ("route", msg(&x.route_name, &[]).into()),
+    ];
+    let office = if stay {
+        "Immigration office"
+    } else {
+        "Government office"
+    };
+    let from = Some(msg(office, &[]));
+    if !ok {
+        let head = if stay {
+            "Your residence permit for {{country}} was refused"
+        } else {
+            "Your permit to buy in {{country}} was refused"
+        };
+        let body = "The {{route}} was turned down. The fees aren't refunded; you can apply again from Countries.";
+        let (head, body) = (msg(head, &v[..1]), msg(body, &v[1..]));
+        return feed(s, "bad", head, body, None, from);
+    }
+    let (head, body) = if stay {
+        let kind = x.stay.clone().unwrap_or_else(|| "self".into());
+        let nomad = kind == "nomad";
+        let right = GameStateResidence {
+            name: x.route_name.clone(),
+            kind,
+            since: s.day,
+        };
+        let all = s.residence.get_or_insert_default();
+        all.insert(x.dest.clone(), right);
+        (
+            "Your residence permit for {{country}} came through",
+            if nomad {
+                "{{route}}: you can move there now and work for employers and clients abroad, but not run a company there."
+            } else {
+                "{{route}}: you can move there now, freelance and register a company there."
+            },
+        )
+    } else {
+        let until = Num(*s.day + 365.0);
+        let all = s.buy_permits.get_or_insert_default();
+        all.insert(x.dest.clone(), until);
+        (
+            "Your permit to buy in {{country}} came through",
+            "{{route}}: you can buy a home there in the next 12 months.",
+        )
+    };
+    let (head, body) = (msg(head, &v[..1]), msg(body, &v[1..]));
+    feed(s, "good", head, body, None, from);
+}
+/// Work permits decided today: hires join, moves happen, refusals are explained. And countries joining the EU.
+pub fn decided(s: &mut GameState) {
+    let now = today(s);
+    for (cc, _) in &tables().permits.candidates {
+        if accession(s, cc) == Some(now) {
+            let head = msg(
+                "{{country}} joins the EU",
+                &[("country", tables().country_name(cc).into())],
+            );
+            let body = msg(
+                "Its citizens can work in most member states without a permit in {{years}} years (Germany and Austria after 7), and EU citizens can work there from today.",
+                &[("years", WAIT.1.into())],
+            );
+            feed(s, "", head, body, None, None);
+        }
+    }
+    let day = s.day;
+    let Some(all) = &mut s.permits else { return };
+    let due: Vec<_> = all.extract_if(.., |x| *x.ready <= *day).collect();
+    for x in due {
+        let yes = |s: &mut GameState| s.rng().chance(1.0 - *x.refuse);
+        if x.kind == "prop" || x.kind == "stay" {
+            let ok = yes(s);
+            yours(s, &x, ok);
+            continue;
+        }
+        let country = tables().country_name(&x.dest);
+        let route = || ("route", msg(&x.route_name, &[]).into());
+        let refused = |s: &mut GameState, name: &str, body| {
+            let v = [("name", name.into())];
+            let head = msg("{{name}}'s work permit was refused", &v);
+            feed(s, "bad", head, body, None, None);
+        };
+        if x.kind == "move" {
+            let i = s.people.iter().position(|p| Some(&p.id) == x.pid.as_ref());
+            let o = s.offices.iter().find(|o| Some(&o.id) == x.office.as_ref());
+            // they left, or the office is gone: nothing to do
+            let (Some(i), Some(office)) = (i, o.map(|o| o.id.clone())) else {
+                continue;
+            };
+            if yes(s) {
+                let pay = x.salary.unwrap_or(s.people[i].salary);
+                granted(s, i, &office, *pay);
+                continue;
+            }
+            let note = format!("Work permit for {country} refused");
+            log_career(s, i, "no", note, None);
+            let name = s.people[i].name.clone();
+            let v = [
+                route(),
+                ("country", country.into()),
+                ("first", first_word(&name).into()),
+            ];
+            let body = "The {{route}} for {{country}} was turned down, so {{first}} stays where they are. You paid the fees; you can try again from their card.";
+            refused(s, &name, msg(body, &v));
+            continue;
+        }
+        let Some(h) = x.hire.clone() else { continue };
+        if yes(s) {
+            admit(s, h, 0.0);
+            continue;
+        }
+        let v = [route(), ("country", country.into())];
+        let body = "The {{route}} for {{country}} was turned down, so they can't join. You could still hire them remote, from where they live.";
+        refused(s, &x.name, msg(body, &v));
+    }
 }

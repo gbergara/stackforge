@@ -124,7 +124,10 @@ fn has(p: &Product, name: &str) -> bool {
     p.features.iter().any(|f| f.name == name)
 }
 /// Rules in force that the product doesn't meet: it can't sell there.
-fn missing_rules<'a>(s: &GameState, p: &'a Product) -> impl Iterator<Item = &'static Rule> + 'a {
+pub fn missing_rules<'a>(
+    s: &GameState,
+    p: &'a Product,
+) -> impl Iterator<Item = &'static Rule> + 'a {
     let y = s.year();
     let met = |r: &Rule| {
         p.features
@@ -403,15 +406,39 @@ fn expected(s: &GameState, p: &Product) -> f64 {
     let age = p.beta_day.map_or(0.0, |d| *s.day - *d) / 365.0;
     3.0 + 0.35 * market + 1.2 * age
 }
-/// The stars a new reviewer gives today.
-fn rating_now(s: &GameState, p: &Product) -> f64 {
+/// What moves the stars a new reviewer gives today.
+fn rating_terms(s: &GameState, p: &Product) -> [(&'static str, f64); 5] {
     let gap = value(s, p) - expected(s, p);
     let quality = *p.stack_quality - 0.25 * *p.debt;
     let density = *p.bugs / (1.0 + *p.users / 2_000.0);
     let wait = 1.0 - (-*p.fx.backlog / ticket_rate(p).max(1.0) / 5.0).exp();
     let down = if *p.outage_days > 0.0 { 1.5 } else { 0.0 };
-    let x = 0.35 * gap + 0.04 * (quality - 55.0) - 0.12 * density - 1.2 * wait - down;
+    [
+        ("features", 0.35 * gap),
+        ("quality", 0.04 * (quality - 55.0)),
+        ("bugs", -0.12 * density),
+        ("support", -1.2 * wait),
+        ("outages", -down),
+    ]
+}
+fn stars(x: f64) -> f64 {
     1.0 + 4.0 * logistic(x, 1.0, -0.4)
+}
+fn rating_now(s: &GameState, p: &Product) -> f64 {
+    stars(rating_terms(s, p).iter().fold(0.0, |a, (_, v)| a + v))
+}
+/// What pulls the rating down most, and the stars it takes.
+pub fn worst_part(s: &GameState, p: &Product) -> (&'static str, f64) {
+    let all = rating_terms(s, p);
+    let x = all.iter().fold(0.0, |a, (_, v)| a + v);
+    let mut worst = ("", f64::INFINITY);
+    for (k, v) in all {
+        let takes = stars(x) - stars(x - v);
+        if takes < worst.1 {
+            worst = (k, takes);
+        }
+    }
+    worst
 }
 fn press_score(s: &GameState, p: &Product, noise: f64) -> f64 {
     let worth = value(s, p) / expected(s, p).max(1.0);
@@ -948,6 +975,13 @@ fn week(s: &mut GameState, at: usize, c: &Category) {
     }
 }
 
+/// A beta that meets what the market expects.
+pub fn good_to_launch(s: &GameState, p: &Product) -> bool {
+    let open = p.stage == "beta" && p.frozen.is_none() && p.closing.is_none();
+    let sound = || missing_rules(s, p).next().is_none() && *p.outage_days <= 0.0;
+    let good = || value(s, p) >= expected(s, p) && press_score(s, p, 0.0) >= SOLID_REVIEW;
+    open && sound() && good()
+}
 /// Says once that a beta is good enough to launch (`src/engine/launchAdvice.ts`).
 pub fn launch_ready(s: &mut GameState, at: usize) {
     let p = &s.products[at];
@@ -955,10 +989,7 @@ pub fn launch_ready(s: &mut GameState, at: usize) {
         .launch_ready_notice
         .as_ref()
         .is_some_and(|n| !n.is_empty());
-    let open = p.stage == "beta" && p.frozen.is_none() && p.closing.is_none();
-    let sound = || missing_rules(s, p).next().is_none() && *p.outage_days <= 0.0;
-    let good = || value(s, p) >= expected(s, p) && press_score(s, p, 0.0) >= SOLID_REVIEW;
-    if told || !open || !sound() || !good() {
+    if told || !good_to_launch(s, p) {
         return;
     }
     feed(

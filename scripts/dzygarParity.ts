@@ -1,8 +1,11 @@
 // [#321] Runs each ported step of a day in both engines on the same games and demands the same result, to the last
 // digit. Build first: sh scripts/build-dzygar.sh game. Then: npx vite-node scripts/dzygarParity.ts [days] [--json] [--only=text] [game.json …]
 // Saved games given as files are played on instead of the public fixtures.
+import { allHandsTick } from "../src/engine/allhands";
+import { boardMonth } from "../src/engine/board";
+import { leadershipTick } from "../src/engine/leadership";
+import { permitTick } from "../src/engine/permitTick";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { act, deserialize, serialize, tick, type Action, type GameState } from "../src/engine";
 import { CITIES } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
@@ -26,7 +29,7 @@ import { employmentMonth, freelanceNotices } from "../src/engine/employment";
 import { employmentTick } from "../src/engine/contracts";
 import { noticeTick } from "../src/engine/jobContract";
 import { inboundTick, internTick, jobsTick } from "../src/engine/hiring";
-import { founderRoleTick } from "../src/engine/exec";
+import { execMonth, execQuarter, execWeek, founderRoleTick, latchSteps } from "../src/engine/exec";
 import { vacationTick } from "../src/engine/vacation";
 import { eresTick } from "../src/engine/eresidency";
 import { autoClientsTick, contractsTick, offerMarket, receivablesTick } from "../src/engine/contracts";
@@ -67,6 +70,8 @@ import {
   scramble,
   scrambleCareers,
   scrambleClients,
+  scrambleExec,
+  scrambleLast,
   scrambleMonth,
   scrambleCompany,
   scrambleWorld,
@@ -77,25 +82,9 @@ import {
   scrambleRest,
 } from "./dzygarScramble";
 import { ACTIONS } from "./dzygarActions";
+import { differ, game, plain } from "./dzygarGame";
 import { fixture } from "./perfFixture";
 
-const web = "../dzygar/game/target/web/";
-interface Game {
-  start(init: Uint8Array): void;
-  command(bytes: Uint8Array): void;
-  advance(): Uint8Array;
-  query(kind: number): Uint8Array;
-  tick(): number;
-}
-const { loadDzygar } = (await import(/* @vite-ignore */ new URL(web + "dzygar.mjs", import.meta.url).href)) as {
-  loadDzygar(b: Uint8Array): Promise<Game>;
-};
-const game = await loadDzygar(readFileSync(fileURLToPath(new URL(web + "stackforge_game.wasm", import.meta.url))));
-// Browsers and processors disagree on the last digit of these, so for the comparison TypeScript borrows Dzygar's.
-const wasm = readFileSync(fileURLToPath(new URL(web + "stackforge_game.wasm", import.meta.url)));
-const { js_math } = (await WebAssembly.instantiate(wasm, {})).instance.exports as { js_math(k: number, a: number, b: number): number };
-const shared = ["exp", "log", "log10", "log2", "pow", "sin", "cos", "cbrt", "log1p", "asin"];
-shared.forEach((f, k) => Object.assign(Math, { [f]: (a: number, b = 0) => js_math(k, a, b) }));
 const days = Number(process.argv[2] ?? 60);
 /** --only=text: just the steps with one of these texts in their name */
 const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
@@ -137,6 +126,18 @@ const products = {
 /** the news each game made: titles and texts without their values */
 const news = (s: GameState) =>
   s.feed.filter((f) => f.day === s.day).flatMap((f) => [f.titleMsg?.key ?? "", f.textMsg?.key.slice(0, 60) ?? ""]);
+/** the goals and steps of the plan, what was done and what holds the rest */
+const plans = (s: GameState) => {
+  const key = (x: unknown) => (typeof x === "object" && x ? (x as { key: string }).key : String(x)).slice(0, 60);
+  return (s.exec?.props ?? []).flatMap((o) => [
+    `goal ${o.kind}: ${key(o.title)}`,
+    ...(o.steps ?? []).flatMap((x) => [
+      `step ${o.kind}: ${key(x.l)}`,
+      ...(x.hold ? [`hold: ${key(x.hold)}`] : []),
+      ...(x.by ? [`did: ${x.key.split(":")[0]} ${(x.act as { t: string } | undefined)?.t}`] : []),
+    ]),
+  ]);
+};
 const holidays = (s: GameState) => {
   vacationTick(s);
   eresTick(s);
@@ -211,9 +212,22 @@ const small = Object.fromEntries(
       ["The world's companies", 67, worldMonth],
       ["Your own money", 68, personalTick],
       ["Estate agencies", 69, agentsDay],
+      ["Plan steps that came true", 70, latchSteps],
+      ["What leaders get done", 71, execWeek],
+      ["Plans through the month", 72, execMonth],
+      ["The quarterly meeting", 73, execQuarter],
+      ["What leads ask for", 74, leadershipTick],
+      ["Permits decided", 75, permitTick],
+      ["Board meeting", 76, boardMonth],
+      ["All-hands", 77, allHandsTick],
     ] as const
   ).flatMap(([name, n, run]) => {
-    const step = { ts: drawing((s) => run(s)), command: () => new Uint8Array([n]), skip: same, seen: news };
+    const step = {
+      ts: drawing((s) => run(s)),
+      command: () => new Uint8Array([n]),
+      skip: same,
+      seen: n < 70 ? news : (s: GameState) => [...news(s), ...plans(s)],
+    };
     const prepare = (s: GameState, d: number) => {
       const seed = s.people.length * 1000 + d * 7 + n;
       scramble(s, seed);
@@ -229,6 +243,8 @@ const small = Object.fromEntries(
       if (n >= 63 && n < 66) scrambleCompany(s, seed, n);
       if (n >= 66) scrambleWorld(s, seed, n);
       s.people.forEach(syncSkills);
+      if (n >= 70) scrambleExec(s, seed, n);
+      if (n >= 74) scrambleLast(s, seed, n);
     };
     return [
       [name, step],
@@ -317,34 +333,26 @@ const steps: Record<string, Step> = {
     command: () => new Uint8Array([0]),
     skip: same,
   },
+  "A whole day": { ts: tick, command: () => new Uint8Array([78]), skip: same, seen: news },
+  "A whole day, anything goes": {
+    ts: tick,
+    command: () => new Uint8Array([78]),
+    skip: same,
+    seen: news,
+    prepare: (s: GameState, n: number) => {
+      const seed = s.people.length * 1000 + n;
+      scramble(s, seed);
+      scrambleProducts(s, seed);
+      s.contracts = s.contracts.filter((c) => s.clients[c.client]);
+      if (n % 3) while (dateOf(s, s.day + 1).getDate() !== 1) s.day++;
+    },
+  },
   Learning: {
     ts: learnTick,
     command: () => new Uint8Array([1]),
     skip: same,
   },
 };
-/** Two stray fields are in no type: a job keeps the name of the
- *  action that posted it, and old test games a team's `pct`. Leave those out. */
-const plain = (text: string) => {
-  const s = JSON.parse(text);
-  for (const j of s.jobs) delete j.t;
-  for (const x of s.teams) for (const a of x.alloc ?? []) delete a.pct;
-  return s;
-};
-function differ(a: unknown, b: unknown, at = "s"): string | null {
-  if (a && b && typeof a === "object" && typeof b === "object") {
-    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const d = differ((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`);
-      if (d) return d;
-    }
-    return null;
-  }
-  if (Object.is(a, b) || (a == null && b == null)) return null;
-  if (typeof a !== "string" || typeof b !== "string") return `${at}: TypeScript ${a}, Dzygar ${b}`;
-  // long texts: from just before the first letter that differs
-  const from = Math.max(0, [...a].findIndex((c, i) => c !== b[i]) - 40);
-  return `${at}: TypeScript …${a.slice(from, from + 120)}, Dzygar …${b.slice(from, from + 120)}`;
-}
 const median = (t: number[]) => t.sort((a, b) => a - b)[t.length >> 1];
 let bad = 0;
 /** what the unusual games made people do: a rule nobody reached is not compared */

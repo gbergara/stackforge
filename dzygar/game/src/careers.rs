@@ -14,7 +14,7 @@ use crate::severance::severance;
 use crate::state::{CareerEv, FeedMessage, GameState, Person};
 use crate::tables::tables;
 
-const LEVELS: [&str; 9] = [
+pub const LEVELS: [&str; 9] = [
     "Junior",
     "Regular",
     "Senior",
@@ -61,7 +61,7 @@ pub fn role_label(role: &str) -> &'static str {
 fn step(names: &[&'static str], level: f64) -> &'static str {
     names[(level.max(0.0) as usize).min(names.len() - 1)]
 }
-fn manager_title(role: &str, level: f64) -> String {
+pub fn manager_title(role: &str, level: f64) -> String {
     let titles = match (role, department(role)) {
         ("ceo", _) => return "CEO".into(),
         ("coo", _) => return "COO".into(),

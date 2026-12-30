@@ -127,7 +127,7 @@ export function maDeals(s: GameState): MaDeal[] {
   };
   for (const e of s.maHistory ?? []) {
     if (e.kind === "footprint") continue;
-    add(e.subId ?? e.targetId ?? e.targetName ?? e.id, e);
+    add(e.subId ?? e.targetId ?? e.targetName ?? e.id, { ...e }); // a copy: what is worked out below stays out of the record
   }
   // Old saves: current subsidiaries without a recorded purchase event.
   for (const sub of s.subs ?? []) {
@@ -253,7 +253,7 @@ export function maDeals(s: GameState): MaDeal[] {
       events,
     });
   }
-  return out.sort((a, b) => b.day - a.day || a.targetName.localeCompare(b.targetName));
+  return out.sort((a, b) => b.day - a.day || (a.targetName < b.targetName ? -1 : a.targetName > b.targetName ? 1 : 0));
 }
 /** Where an acquired employee came from, and the day they joined (old saves fall back to acquired day). */
 export function acquisitionSource(s: GameState, p: Person): { name?: string; day: number; dealKey?: string } | null {

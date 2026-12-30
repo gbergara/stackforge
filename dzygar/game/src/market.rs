@@ -12,6 +12,9 @@ const ELASTIC_B2B: f64 = 1.1;
 const ELASTIC_CONSUMER: f64 = 1.8;
 const PHONES: [&str; 4] = ["ios", "android", "rn", "flutter"];
 
+/// How fast more advertising drives users away.
+const AD_STEEPNESS: f64 = 0.8;
+
 pub fn category(id: &str) -> &'static Category {
     let t = tables();
     t.cats.get(id).unwrap_or(&t.cats.rows[0])
@@ -51,6 +54,10 @@ impl Product {
         };
         base * business * worth
     }
+    /// The advertising that earns the most over a user's lifetime.
+    pub fn best_ads(&self) -> f64 {
+        round((self.usual_price() / AD_STEEPNESS) * 100.0) / 100.0
+    }
     /// Buyers who can afford it at all: willingness to pay is lognormal.
     pub fn can_pay(&self) -> f64 {
         if self.ads() {
@@ -76,7 +83,7 @@ impl Product {
         if !self.ads() {
             return 1.0;
         }
-        (0.8 * (*self.price / self.usual_price() - 1.0))
+        (AD_STEEPNESS * (*self.price / self.usual_price() - 1.0))
             .exp()
             .clamp(0.6, 8.0)
     }
@@ -101,8 +108,10 @@ pub fn logistic(x: f64, k: f64, middle: f64) -> f64 {
 
 /// How fashionable a kind of product is: a wave, then a lasting level (Gartner's hype cycle).
 pub fn hype(s: &GameState, c: &Category) -> f64 {
+    hype_at(c, s.year_frac())
+}
+pub fn hype_at(c: &Category, t: f64) -> f64 {
     let [high, peak, width, lasting, k, middle] = c.hype;
-    let t = s.year_frac();
     let wave = high * (-pow(t - peak, 2.0) / (2.0 * width * width)).exp();
     0.5 + (wave + lasting * logistic(t, k, middle)) / 100.0
 }
@@ -155,17 +164,23 @@ pub fn devices(p: &Product, y: f64) -> Reach {
 
 /// How fast new things spread that year, for what the product is built on.
 pub fn spread(s: &GameState, p: &Product) -> f64 {
-    let Some(date) = s.date() else { return 1.0 };
-    let (y, m, d) = date.parts();
-    let date = y * 10_000 + m * 100 + d;
-    let part = |g| p.stack.part(g).unwrap_or_default();
-    let web = matches!(part("client"), "" | "none");
+    let y = s.year() as i64;
+    let web = matches!(p.stack.part("client"), None | Some("" | "none"));
     let bubble = web && (1999..=2002).contains(&y);
     let cycle = if bubble || y == 2008 || y == 2009 {
         demand(y as f64)
     } else {
         1.0
     };
+    cycle * platform(s, p)
+}
+/// How much the wave of the platform it's built on adds: the cloud, phones, AI.
+pub fn platform(s: &GameState, p: &Product) -> f64 {
+    let Some(date) = s.date() else { return 1.0 };
+    let (y, m, d) = date.parts();
+    let date = y * 10_000 + m * 100 + d;
+    let part = |g| p.stack.part(g).unwrap_or_default();
+    let web = matches!(part("client"), "" | "none");
     let mut platform = 1.0f64;
     let mut consider = |cat: &str| {
         let [high, peak, width, ..] = category(cat).hype;
@@ -183,7 +198,7 @@ pub fn spread(s: &GameState, p: &Product) -> f64 {
     if date >= 20_221_130 && part("backend") == "fastapi" {
         consider("ai");
     }
-    cycle * platform
+    platform
 }
 
 /// [M9] Bass (1969): people who join in a step of `dt` years.

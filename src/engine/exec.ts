@@ -7,6 +7,7 @@ import { numLoc } from "./core";
 import { tr } from "../i18n/core";
 import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
+import { syncSkills } from "./data/skills";
 import { groupSubHeads } from "./outsourcing";
 import { marketLetRent } from "./offices";
 import { fundingAdvice, nextRound } from "./funding";
@@ -1282,6 +1283,7 @@ export function execQuarter(s: GameState) {
       p.sk[k] = Math.min(100, p.sk[k] + g);
       const e = (p.gains["Quarterly reviews"] = p.gains["Quarterly reviews"] || [0, 0, 0, 0]);
       e[k] += g;
+      syncSkills(p);
     }
     const results = okrs
       .map((o) =>

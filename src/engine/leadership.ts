@@ -176,15 +176,19 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
         free = teamFreeIn(s, t.id),
         atJobs = mine.length >= lim,
         atTime = free.committed >= pol.maxShare - 0.05,
-        waiting = s.offers.filter(
-          (o) =>
-            !o.skip &&
-            teamMeetsBar(s, t.id, o).ok &&
-            gigPayFor(s, o) / Math.max(1, o.d) >= pol.minDay &&
-            o.d >= pol.minDays &&
-            o.d <= pol.maxDays,
-        ).length;
-      if ((atJobs || atTime) && waiting > 0) {
+        // the quick checks come first: who could do the work takes a look at everybody's skills
+        waiting =
+          atJobs || atTime
+            ? s.offers.filter(
+                (o) =>
+                  !o.skip &&
+                  gigPayFor(s, o) / Math.max(1, o.d) >= pol.minDay &&
+                  o.d >= pol.minDays &&
+                  o.d <= pol.maxDays &&
+                  teamMeetsBar(s, t.id, o).ok,
+              ).length
+            : 0;
+      if (waiting > 0) {
         const rem = new Map<string, number>();
         for (const c of mine)
           for (const task of c.tasks) {

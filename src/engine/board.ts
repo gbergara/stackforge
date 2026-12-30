@@ -187,7 +187,7 @@ export function boardMonth(s: GameState) {
       : feedMsg("MRR {{v0}} against a target of {{v1}} ({{v2}}). Next quarter's target: {{v3}}.", {
           v0: fmt$(now),
           v1: fmt$(t!.mrr),
-          v2: met ? tr("met") : tr("missed"),
+          v2: feedMsg(met ? "met" : "missed"),
           v3: fmt$(next),
         }),
   );

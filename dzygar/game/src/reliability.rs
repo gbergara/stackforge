@@ -42,7 +42,8 @@ pub fn ops_needed(p: &Product) -> f64 {
 fn ops_effort(p: &Product) -> f64 {
     *p.ops_avg.unwrap_or(p.gtm.ops)
 }
-fn coverage(p: &Product) -> f64 {
+/// How much of the time it needs from operations it gets, from 0 to 1.
+pub fn coverage(p: &Product) -> f64 {
     (ops_effort(p) / ops_needed(p)).min(1.0)
 }
 /// Median hours to restore service.

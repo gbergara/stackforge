@@ -332,6 +332,20 @@ fn news(s: &mut GameState, p: &Person, reason: FeedMessage, kind: &str) {
     feed(s, kind, head, body, None, Some(msg("People team", &[])));
 }
 
+/// The board lets someone go. Returns their name.
+pub fn replaced(s: &mut GameState, i: usize, reason: FeedMessage) -> String {
+    let p = &s.people[i];
+    let pay = *p.salary / s.local_market(p, *p.level).max(1.0);
+    let why = Why {
+        kind: "let go",
+        pay,
+        ..Why::default()
+    };
+    record(s, i, why);
+    let (p, _) = remove(s, i);
+    news(s, &p, reason, "bad");
+    p.name
+}
 /// Someone leaves on their own or their contract ends.
 pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
     let Some(i) = s.people.iter().position(|p| p.id == id) else {

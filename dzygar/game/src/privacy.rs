@@ -20,7 +20,7 @@ const RECORDS: f64 = 24_615.0;
 const TARGET: f64 = 10_000.0;
 
 /// How much of the security work a product needs gets done, from 0 to 1.
-fn security(p: &Product) -> f64 {
+pub fn security(p: &Product) -> f64 {
     (p.sec_avg.map_or(0.0, |v| v.0) / ops_needed(p)).min(1.0)
 }
 fn law(s: &GameState) -> &'static str {

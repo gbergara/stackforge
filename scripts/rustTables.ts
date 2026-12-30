@@ -183,7 +183,7 @@ const tables = {
   })),
   homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor, buy: h.buy })),
   cars: CARS.map((c) => ({ id: c.id, price: c.price, ev: !!c.ev, mor: c.mor })),
-  perks: PERKS.map((p) => ({ id: p.id, group: p.group, morale: p.morale, monthly: p.monthly })),
+  perks: PERKS.map((p) => ({ id: p.id, name: p.name, group: p.group, morale: p.morale, monthly: p.monthly })),
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),

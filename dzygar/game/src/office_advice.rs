@@ -2,7 +2,7 @@
 use crate::careers::role_label;
 use crate::crew::{department, is_founder};
 use crate::desks::{need, room, used, used_all};
-use crate::feed::{Value, feed, msg};
+use crate::feed::{FeedText, feed, msg};
 use crate::js::{euros, fixed, pow, round};
 use crate::leavers::first_word;
 use crate::state::{FeedMessage, GameState, Office, OfficeListing, Person};
@@ -100,18 +100,88 @@ pub fn office_rate(s: &GameState) -> f64 {
     interp(&path.to_vec(), s.year_part()) / 100.0
 }
 
+/// An office for sale that would do, and what it costs with a mortgage.
+pub struct Offer {
+    pub office: OfficeListing,
+    pub upfront: f64,
+    pub monthly: f64,
+}
+/// Where the company stands with desks.
+pub struct Desks {
+    pub short: bool,
+    /// free today, before the open posts
+    pub free: f64,
+    /// taken by the open posts
+    pub promised: f64,
+    /// more desks for the posts and the next hires
+    pub needed: f64,
+}
+impl Desks {
+    pub fn new(s: &GameState) -> Self {
+        let none = s.offices.is_empty();
+        let free = if none { 0.0 } else { total(s) - used_all(s) };
+        let left = s.offices.iter().fold(0.0, |a, o| a + room_in(s, o));
+        let promised = s.jobs.iter().fold(0.0, |a, j| {
+            a + need(Some(&j.remote)) * j.count.map_or(1.0, |c| c.0)
+        });
+        Self {
+            short: s.company.is_some() && !none && (left <= 0.0 || free < 1.0),
+            free,
+            promised,
+            needed: (promised + 4.0 - free).ceil().max(1.0),
+        }
+    }
+    /// " (2.5 already promised to open posts)"
+    pub fn posts(&self) -> FeedText {
+        if self.promised == 0.0 {
+            return "".into();
+        }
+        let n = fixed(self.promised, 1).into();
+        msg(" ({{n}} already promised to open posts)", &[("n", n)]).into()
+    }
+    /// The best office to buy for the team.
+    pub fn best(&self, s: &GameState) -> Option<Offer> {
+        let main = s.headquarters().or(s.offices.first()).map(|o| &o.city);
+        let key = |l: &OfficeListing| {
+            let fit = if *l.desks >= self.needed {
+                0.0
+            } else {
+                1_000.0 + (*l.desks - self.needed).abs()
+            };
+            let abroad = f64::from(Some(&l.city) != main);
+            [fit, abroad, *l.price / l.desks.max(1.0)]
+        };
+        let sale = s.office_market.iter();
+        let sale = sale.filter(|l| l.kind == "office" && *l.expires > *s.day);
+        let best = sale.min_by(|a, b| {
+            let (a, b) = (key(a), key(b));
+            let order = a.iter().zip(&b).map(|(x, y)| x.total_cmp(y));
+            order.fold(std::cmp::Ordering::Equal, std::cmp::Ordering::then)
+        })?;
+        let (price, down) = (*best.price, 0.4);
+        let loan = round(price * (1.0 - down));
+        Some(Offer {
+            office: best.clone(),
+            upfront: round(price * down + price * 0.1),
+            monthly: if loan == 0.0 {
+                0.0
+            } else {
+                round(annuity(loan, office_rate(s), 180.0))
+            },
+        })
+    }
+}
+/// Desks in all the offices.
+pub fn total(s: &GameState) -> f64 {
+    s.offices.iter().fold(0.0, |a, o| a + room(s, o))
+}
+
 pub fn office_advice(s: &mut GameState) {
     if s.company.is_none() {
         return;
     }
-    let desks = s.offices.iter().fold(0.0, |a, o| a + room(s, o));
-    let free = if s.offices.is_empty() {
-        0.0
-    } else {
-        desks - used_all(s)
-    };
-    let left = s.offices.iter().fold(0.0, |a, o| a + room_in(s, o));
-    if s.offices.is_empty() || (left > 0.0 && free >= 1.0) {
+    let desks = Desks::new(s);
+    if !desks.short {
         s.office_advice_at = None;
         return;
     }
@@ -119,10 +189,6 @@ pub fn office_advice(s: &mut GameState) {
         return;
     }
     s.office_advice_at = Some(s.day);
-    let posts = s.jobs.iter().fold(0.0, |a, j| {
-        a + need(Some(&j.remote)) * j.count.map_or(1.0, |c| c.0)
-    });
-    let wanted = (posts + 4.0 - free).ceil().max(1.0);
     let who = match (lead(s, "people"), lead(s, "finance")) {
         (Some(a), Some(b)) => msg(
             "{{v0}} and {{v1}}",
@@ -135,68 +201,34 @@ pub fn office_advice(s: &mut GameState) {
         (None, Some(b)) => speaker(b, "CFO"),
         (None, None) => msg("Your team", &[]),
     };
-    let main = s.headquarters().or(s.offices.first()).map(|o| &o.city);
-    let key = |l: &OfficeListing| {
-        let fit = if *l.desks >= wanted {
-            0.0
-        } else {
-            1_000.0 + (*l.desks - wanted).abs()
-        };
-        let abroad = f64::from(Some(&l.city) != main);
-        [fit, abroad, *l.price / l.desks.max(1.0)]
-    };
-    let sale = s.office_market.iter();
-    let sale = sale.filter(|l| l.kind == "office" && *l.expires > *s.day);
-    let best = sale.min_by(|a, b| {
-        let (a, b) = (key(a), key(b));
-        let order = a.iter().zip(&b).map(|(x, y)| x.total_cmp(y));
-        order.fold(std::cmp::Ordering::Equal, std::cmp::Ordering::then)
-    });
-    let option = best.map_or_else(
+    let option = desks.best(s).map_or_else(
         || {
             msg(
                 "No office is for sale right now: search the listings or lease space.",
                 &[],
             )
         },
-        |l| {
-            let price = *l.price;
-            let down = 1.0 - 0.6;
-            let loan = round(price * (1.0 - down));
-            let pay = if loan == 0.0 {
-                0.0
-            } else {
-                round(annuity(loan, office_rate(s), 180.0))
-            };
+        |x| {
             msg(
                 "Best option on the market: {{name}}, {{desks}} desks, {{price}} ({{upfront}} upfront, {{monthly}}/month).",
                 &[
-                    ("name", l.name.clone().into()),
-                    ("desks", (*l.desks).into()),
-                    ("price", euros(price).into()),
-                    ("upfront", euros(round(price * down + price * 0.1)).into()),
-                    ("monthly", euros(pay).into()),
+                    ("name", x.office.name.into()),
+                    ("desks", (*x.office.desks).into()),
+                    ("price", euros(*x.office.price).into()),
+                    ("upfront", euros(x.upfront).into()),
+                    ("monthly", euros(x.monthly).into()),
                 ],
             )
         },
     );
-    let promised: Value = if posts == 0.0 {
-        "".into()
-    } else {
-        msg(
-            " ({{n}} already promised to open posts)",
-            &[("n", fixed(posts, 1).into())],
-        )
-        .into()
-    };
     let body = msg(
         "{{who}}: {{free}} desks free for {{people}} people{{posts}}. You need about {{needed}} more desks for open roles and planned growth. {{cand}} Buy for your team to use, not as an investment. Open Company → Offices.",
         &[
             ("who", who.clone().into()),
-            ("free", free.max(0.0).into()),
+            ("free", desks.free.max(0.0).into()),
             ("people", (s.people.len() as f64).into()),
-            ("posts", promised),
-            ("needed", wanted.into()),
+            ("posts", desks.posts().into()),
+            ("needed", desks.needed.into()),
             ("cand", option.into()),
         ],
     );

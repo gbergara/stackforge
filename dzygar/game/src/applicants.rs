@@ -150,7 +150,7 @@ fn anywhere(s: &mut GameState, from: &[&'static str], home: &str) -> &'static st
     from[0]
 }
 /// Somebody who applies for a post.
-fn applicant(s: &mut GameState, j: &JobPost) -> Applicant {
+pub fn applicant(s: &mut GameState, j: &JobPost) -> Applicant {
     let y = s.year();
     let names = &tables().names;
     let avoid = Preferences::new(s).avoid;
@@ -380,7 +380,7 @@ fn hiring_manager(s: &GameState, j: &JobPost) -> Option<usize> {
     chiefs.next().and_then(|p| at(&p.id))
 }
 /// What is left of a team's salary budget a month.
-fn headroom(s: &GameState, team: &str) -> f64 {
+pub fn headroom(s: &GameState, team: &str) -> f64 {
     let budget = s.budget.as_ref().filter(|b| *b.y == s.year());
     let Some(line) = budget.and_then(|b| b.lines.get(&format!("team:{team}"))) else {
         return f64::INFINITY;

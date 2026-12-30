@@ -24,7 +24,7 @@ pub struct Pace {
     pub months: f64,
 }
 /// Pay with the employer's part, the companies that employ people for you, and your companies abroad.
-fn payroll(s: &GameState) -> f64 {
+pub fn payroll(s: &GameState) -> f64 {
     let paid =
         |p: &&crate::state::Person| !(is_founder(p) && s.company.is_none()) && p.service.is_none();
     let all = s.people.iter().filter(paid).fold(0.0, |a, p| {

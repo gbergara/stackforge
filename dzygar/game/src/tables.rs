@@ -192,6 +192,7 @@ pub struct Car {
 #[derive(Deserialize)]
 pub struct Perk {
     pub id: String,
+    pub name: String,
     pub group: String,
     pub morale: f64,
     pub monthly: f64,

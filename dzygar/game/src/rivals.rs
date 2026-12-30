@@ -8,7 +8,7 @@ use crate::founders::founder;
 use crate::hr::legal;
 use crate::js::{euros, exp, fixed, grouped, pow, round, text};
 use crate::json::Num;
-use crate::market::{adopted, attraction, hype, new_rival, years};
+use crate::market::{adopted, attraction, hype, hype_at, new_rival, years};
 use crate::rng::hash_gauss;
 use crate::staff::seat_holder;
 use crate::state::{Founder, GameState, Person, Product, Rival, Suit};
@@ -278,6 +278,76 @@ pub fn leader_skill(p: &Person) -> f64 {
     }
     let builds = matches!(department(&p.role), "eng" | "ops" | "qa");
     0.5 * *p.lead + 0.5 * p.sk[3].max(if builds { *p.sk[0] } else { *p.sk[3] })
+}
+/// A market the company could enter: what a good product would earn there a month, and how to charge for it.
+pub struct Opening {
+    pub cat: &'static Category,
+    pub rev: f64,
+    /// how much bigger the market is in two years
+    pub momentum: f64,
+    pub model: &'static str,
+}
+/// Every market open today, the best first (`opportunities` in `src/engine/rivals.ts`).
+pub fn openings(s: &GameState) -> Vec<Opening> {
+    let (now, year) = (years(s), s.year());
+    let look = |c: &'static Category| {
+        let h = hype(s, c);
+        let momentum = hype_at(c, now + 2.0) / h;
+        let rivals = s.rivals.iter().flatten();
+        let known: Vec<_> = rivals
+            .filter(|x| x.cat == c.id && x.gone.is_none())
+            .collect();
+        let theirs = if known.is_empty() {
+            let guess = round(1.0 + ((now - c.from) / 3.0) * h).clamp(1.0, 5.0);
+            guess * attraction(3.7, 1.0, c.b2b, false, 1.2)
+        } else {
+            known.iter().fold(0.0, |a, x| {
+                a + attraction(*x.rating, *x.price, c.b2b, x.model == "ads", *x.brand)
+            })
+        };
+        let mine = attraction(3.8, 1.0, c.b2b, false, 0.7 + s.rep.min(100.0) / 150.0);
+        let models: &[&'static str] = if c.b2b {
+            &["sub", "once"]
+        } else {
+            &["freemium", "ads", "sub"]
+        };
+        let worth = |id: &'static str| {
+            let m = tables().models.get(id).expect("a known way to charge");
+            let a_user = match id {
+                "once" => (m.conv * m.price) / 24.0,
+                _ => m.conv * m.price * if c.b2b && id != "ads" { 1.5 } else { 1.0 },
+            };
+            (
+                id,
+                a_user
+                    * if matches!(id, "ads" | "freemium") {
+                        m.reach
+                    } else {
+                        1.0
+                    },
+            )
+        };
+        let all = models.iter().map(|id| worth(id));
+        let best = all.reduce(|a, b| if b.1 > a.1 { b } else { a });
+        let (model, each) = best.unwrap_or(("sub", 0.0));
+        let share = mine / (mine + theirs);
+        Opening {
+            cat: c,
+            rev: c.size * h * share * 0.5 * each,
+            momentum,
+            model,
+        }
+    };
+    let cats = tables().cats.rows.iter().filter(|c| c.from <= year);
+    let mut all: Vec<Opening> = cats.map(look).collect();
+    let score = |o: &Opening| o.rev * o.momentum.clamp(0.5, 1.5);
+    all.sort_by(|a, b| score(b).total_cmp(&score(a)));
+    all
+}
+/// The best market the company isn't in yet.
+pub fn best_opening(s: &GameState) -> Option<Opening> {
+    let mine = |o: &Opening| s.products.iter().any(|p| p.cat == o.cat.id);
+    openings(s).into_iter().find(|o| !mine(o))
 }
 /// Whether to match a rival's price, as whoever leads marketing or sales sees it.
 fn advice(s: &GameState, x: &Rival, p: &Product, price: f64) -> Option<Value> {
