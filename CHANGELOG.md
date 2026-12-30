@@ -3,6 +3,31 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.149.2](https://github.com/gbergara/stackforge/compare/v0.149.1...v0.149.2) (2026-12-30)
+
+### 🐛 Fixes
+
+* **banks:** a high-street bank kept after moving to Spain gets a Spanish name (fixes [#382](https://github.com/gbergara/stackforge/issues/382)) ([952ace5](https://github.com/gbergara/stackforge/commit/952ace58bc681c564aab9f97fcb36f9be8e31777))
+* **bank:** your statement shows a decision's cost once, without your whole balance coming and going (fixes [#385](https://github.com/gbergara/stackforge/issues/385)) ([5b97516](https://github.com/gbergara/stackforge/commit/5b97516e381b946e39fdb516ff82bfed64728390))
+* **budget:** people without a team are budgeted once, not twice (fixes [#383](https://github.com/gbergara/stackforge/issues/383)) ([ac8f570](https://github.com/gbergara/stackforge/commit/ac8f5708f38cd606d8a438b03684afd7c48ad48f))
+* **exec:** what a chief executive adds is worked out from today's skill, the same after loading a save (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([e5d5f4d](https://github.com/gbergara/stackforge/commit/e5d5f4d4c5afbef42da8be79af2dba00f0b9c90a))
+* **i18n:** amounts and dates inside messages are written the way your language does, and four texts are translated (refs [#387](https://github.com/gbergara/stackforge/issues/387)) ([ef45faf](https://github.com/gbergara/stackforge/commit/ef45faf524156eae7a5ef82dd876065af6a00cb0))
+* **i18n:** the plan's reminder lists its steps, and moving to a home reads in your language (fixes [#386](https://github.com/gbergara/stackforge/issues/386)) ([508fd1e](https://github.com/gbergara/stackforge/commit/508fd1e9e62996c36f6f2583859cadf2dba0a16e))
+* **offices:** a merged company's office opens in its own city, and moving an office counts who agreed in every language (fixes [#384](https://github.com/gbergara/stackforge/issues/384)) ([8081dc6](https://github.com/gbergara/stackforge/commit/8081dc6fd1c7248ccd9917b7130d330511dc5f2a))
+
+### ⚡ Performance
+
+* **engine:** 25 more player actions on Dzygar: companies of the group, staff cuts, relocations and the quarter's plan (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([aa16d8b](https://github.com/gbergara/stackforge/commit/aa16d8b0cbb8e5b35b43a79badd5a8ba937060dd))
+* **engine:** 34 more player actions on Dzygar: registering, legal cases, client offers, invoices, your job, family and accounts (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([7633fbb](https://github.com/gbergara/stackforge/commit/7633fbb7ebcbdb212d6c5251d42e9a75627069e2))
+* **engine:** 90 more player actions on Dzygar: teams, organizations, offices, hiring, pay, training, research and entities (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([5eac15f](https://github.com/gbergara/stackforge/commit/5eac15fa96113ccd617a9cfd1c950467fb03e357))
+* **engine:** daily accounts, banks, loans and job hunting on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([94a67a2](https://github.com/gbergara/stackforge/commit/94a67a2aeb4e4bd6aa7a7f82da11f4afa3a765de))
+* **engine:** offices, homes, cars, estate agencies and moving abroad on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([a5672e5](https://github.com/gbergara/stackforge/commit/a5672e53dd6d3a6620445fcdc060475e104794af))
+* **engine:** staff cuts, offices, budget, organizations, world ranking, your own money and estate agencies on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([e80d166](https://github.com/gbergara/stackforge/commit/e80d16624a083f88e6210b1a67038a1aaf2283c5))
+* **engine:** the 22 player actions leaders' plans use, on Dzygar (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([8c414ee](https://github.com/gbergara/stackforge/commit/8c414ee6258bf8d51c76c51bfa7855bb96e3c9df))
+* **engine:** the game runs on Dzygar: the Rust rules play every day and every action (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([f504d7e](https://github.com/gbergara/stackforge/commit/f504d7efa55d55ec569f6da980d187c0f17ae064))
+* **engine:** the last player actions on Dzygar: loans, investors, the stock market, budgets, equipment, products, events and decisions (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([11ea61d](https://github.com/gbergara/stackforge/commit/11ea61dddb021c7bdbce7276e3673a40dafed7b0))
+* **engine:** the whole day runs on Dzygar: the executive team, leads' requests, permits, the board and the all-hands (refs [#321](https://github.com/gbergara/stackforge/issues/321)) ([0714886](https://github.com/gbergara/stackforge/commit/0714886cb6085e64a8cb3907b4221bde296dc78b))
+
 ## [0.149.1](https://github.com/gbergara/stackforge/compare/v0.149.0...v0.149.1) (2026-12-29)
 
 ### 🐛 Fixes
