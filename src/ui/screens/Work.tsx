@@ -37,6 +37,7 @@ import { offerEta, salesLead, clientPolicyCheck } from "../../engine/contracts";
 import { cityById, homeCityOf } from "../../engine/data/offices";
 import { openDeep } from "../kit";
 import { Av, Bar, Pill, Tabs, type Props } from "../kit";
+import { careerTabOf } from "../careerTabs";
 import { passP } from "../../engine/career";
 import { slowdown, etaAt, contractShare, penRate, PEN_CAP, teamFreeIn, jobNeeds } from "../../engine/contracts";
 import { LV, flag } from "../../engine/data/people";
@@ -612,7 +613,7 @@ function OfferCard({ s, o, def }: { s: GameState; o: Offer; def: number }) {
   );
 }
 
-/** Your current job and any job offer (Client work and Personal → Jobs for you). */
+/** Your current job and any job offer (Client work and Career → Jobs for you). */
 /** [#94] remote, or on site in the employer's city (older saves and local openings: where you live) */
 function WorkPlace({ s, remote, city }: { s: GameState; remote?: boolean; city?: string }) {
   return remote ? (
@@ -735,9 +736,9 @@ export function MyJob({ s }: { s: GameState }) {
               <button className="btn" onClick={() => dispatch({ t: "askPromotion" })}>
                 {tr("Ask for a promotion")}
               </button>
-              <button className="btn" onClick={() => openDeep("life", { life: "job" })}>
+              <a className="btn" href="#career?career=job">
                 {tr("Your contract")}
-              </button>
+              </a>
               {e.leaving != null ? (
                 <Pill k="warn">{tr("Last day {{date}}", { date: shortDate(s, e.leaving) })}</Pill>
               ) : (
@@ -777,7 +778,7 @@ export function MyJob({ s }: { s: GameState }) {
   );
 }
 
-/** Companies hiring someone like you (Personal → Jobs for you). */
+/** Companies hiring someone like you (Career → Jobs for you). */
 export function JobsForYou({ s }: { s: GameState }) {
   const me = core(s.people.find((p) => p.founder)!);
   return (
@@ -950,12 +951,12 @@ export function Work({ s }: Props) {
   const initial: WorkTab = s.contracts.length ? "active" : s.receivables.length ? "clients" : "offers";
   const [tab, setTab] = useDeepTab<WorkTab>("work", initial);
   const e = s.employment;
-  // [M120] your CV and the job board moved to Personal: old links follow them there
+  // [M120] [#390] your CV and the job board moved to Career: old links follow them there
   useEffect(() => {
-    if (tab === "jobs" || tab === "cv") {
-      setTab("offers");
-      openDeep("life", { life: tab });
-    }
+    const c = careerTabOf(tab);
+    if (!c) return;
+    setTab("offers");
+    openDeep("career", { career: c });
   }, [tab, setTab]);
   const [defShare, setDefShare] = useState(() => +(localStorage.getItem("sf.gigShare") ?? 1) || 1);
   const setDef = (v: number) => {

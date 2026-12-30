@@ -4,7 +4,6 @@ import { ageOf, birthYear, isMinor } from "../../engine/age";
 import { pitNote } from "../../engine/pit";
 import { officeName } from "../../engine/offices";
 import { tr, tx } from "../../i18n";
-import { CV, JobsForYou } from "./Work";
 import { AgentDesk } from "../agents";
 import { CarPic, HomePic } from "../pics";
 import { StatBars, scale } from "../statbars";
@@ -24,9 +23,9 @@ import { BankPicker } from "../banks";
 import { BankHead, BankProducts, OtherLenders, Statement } from "../bankAccount";
 import { AccountsCard } from "../accountsCard";
 import { extraBalance } from "../../engine/accounts";
-import { JobPage } from "../jobPage";
 import { hostingOf } from "../../engine/ledger";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { careerTabOf } from "../careerTabs";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
 import { HOMES } from "../../engine/data/life";
 import { HOME_CITY } from "../../engine/data/offices";
@@ -85,6 +84,13 @@ export function Life({ s }: Props) {
     "overview",
   );
   const tab = raw === "home" || raw === "prop" ? "homes" : raw; // old links
+  // [#390] your job, job openings and CV moved to Career: old links follow them there
+  useEffect(() => {
+    const c = careerTabOf(raw);
+    if (!c) return;
+    setTab("overview");
+    openDeep("career", { career: c });
+  }, [raw, setTab]);
   const worth = s.savings + extraBalance(s) + homeEquity(s) + carValue(s) + propEquity(s);
   const mine = lets(s);
   return (
@@ -105,9 +111,6 @@ export function Life({ s }: Props) {
           ["homes", tr("Homes{{v0}}", { v0: mine.length ? ` (${mine.length + (s.home.own ? 1 : 0)})` : "" })],
           ["car", tr("Car")],
           ...(!s.company ? [["gear", tr("Equipment")] as ["gear", string]] : []),
-          ...(s.employment ? [["job", tr("My job")] as ["job", string]] : []),
-          ["jobs", tr("Jobs for you ({{length}})", { length: s.jobBoard.length })],
-          ["cv", tr("My CV")],
         ]}
         cur={tab}
         set={setTab}
@@ -123,9 +126,6 @@ export function Life({ s }: Props) {
           ) : (
             <Upgrades s={s} part="gear" />
           ))}
-        {tab === "job" && <JobPage s={s} />}
-        {tab === "jobs" && <JobsForYou s={s} />}
-        {tab === "cv" && <CV s={s} />}
       </div>
     </>
   );

@@ -61,6 +61,7 @@ import { Countries } from "./screens/Countries";
 import { Industries } from "./screens/Industries";
 import { Engine } from "./screens/Engine";
 import { Life } from "./screens/Life";
+import { Career } from "./screens/Career";
 import { HiredHost, PersonHost } from "./person";
 import { t, useLang, lang } from "../i18n";
 import { LangPicker, ThemePicker } from "./pickers";
@@ -79,6 +80,7 @@ const SCREENS = perLang(
       ["finance", tr("Finance")],
       ["world", tr("Ranking")],
       ["life", tr("Personal")],
+      ["career", tr("Career")],
       ["countries", tr("Countries")],
       ["industries", tr("Industries")],
       ["engine", tr("Engine")],
@@ -91,7 +93,7 @@ const NAV: { l?: () => string; k: Screen[] }[] = [
   { l: () => tr("Make and sell"), k: ["work", "products", "research"] },
   { l: () => tr("Run the company"), k: ["team", "company", "finance"] },
   { l: () => tr("Outside world"), k: ["world", "countries", "industries"] },
-  { l: () => tr("You"), k: ["life", "engine"] },
+  { l: () => tr("You"), k: ["life", "career", "engine"] },
 ];
 /** the four screens always at hand on a phone; the rest are under More */
 const PHONE: Screen[] = ["overview", "mail", "products", "team"];
@@ -1014,6 +1016,7 @@ export function App() {
     company: <Company s={s} go={go} />,
     finance: <Finance s={s} go={go} />,
     life: <Life s={s} go={go} />,
+    career: <Career s={s} />,
     countries: <Countries s={s} />,
     industries: <Industries s={s} />,
     engine: <Engine s={s} go={go} />,

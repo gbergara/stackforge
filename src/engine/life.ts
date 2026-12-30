@@ -451,7 +451,7 @@ export function moveHome(
     jobCity = job && !job.remote ? (job.city ?? s.home.city ?? HOME_CITY) : null;
   if (li && jobCity && li.city !== jobCity)
     return tr(
-      "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.",
+      "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Career → Jobs for you), or take a remote one, then move.",
       { client: job!.client, city: tr(cityById(jobCity).l), to: tr(cityById(li.city).l) },
     );
   // [parents] your parents live in your hometown: an on-site job elsewhere means you can't go back to them

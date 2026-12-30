@@ -167,7 +167,7 @@ export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city = HOME_CITY
     "",
     feedMsg("January {{startYear}}. Fresh out of school.", { startYear }),
     feedMsg(
-      "No experience yet: {{v0}} saved up from summer jobs{{v1}}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Personal → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Personal → Jobs for you), take your first small gigs, and one day build something of your own.",
+      "No experience yet: {{v0}} saved up from summer jobs{{v1}}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Personal → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Career → Jobs for you), take your first small gigs, and one day build something of your own.",
       { v0: fmt$(save0), v1: city !== HOME_CITY ? ` in ${c0.l}` : "" },
     ),
   );

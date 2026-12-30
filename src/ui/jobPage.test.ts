@@ -1,11 +1,30 @@
-// [#95] Personal → My job: your job read as a contract, and resigning with the country's notice.
+// [#95] [#390] Career → My job: your job read as a contract, and resigning with the country's notice.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { act, newGame } from "../engine/index";
+import { beforeEach, describe, expect, it } from "vitest";
+import { act, newGame, type FeedItem } from "../engine/index";
 import { tick } from "../engine/tick";
 import { jobContract } from "../engine/jobContract";
+import { Career } from "./screens/Career";
+import { Life } from "./screens/Life";
+import { careerTabOf } from "./careerTabs";
 import { JobPage } from "./jobPage";
+import { linkOf } from "./links";
+
+const mem = new Map<string, string>();
+const store = {
+  getItem: (k: string) => mem.get(k) ?? null,
+  setItem: (k: string, v: string) => void mem.set(k, String(v)),
+  removeItem: (k: string) => void mem.delete(k),
+  clear: () => mem.clear(),
+  key: (i: number) => [...mem.keys()][i] ?? null,
+  get length() {
+    return mem.size;
+  },
+} as Storage;
+Object.defineProperty(globalThis, "sessionStorage", { value: store, configurable: true });
+Object.defineProperty(globalThis, "localStorage", { value: store, configurable: true });
+beforeEach(() => mem.clear());
 
 const employed = (city = "mad", y = 2010) => {
   const s = newGame(7, city, undefined, y);
@@ -60,5 +79,47 @@ describe("[#95] the job contract", () => {
     for (let i = 0; i < 200; i++) tick(s);
     expect(jobContract(s)!.notice.days).toBe(28);
     expect(jobContract(s)!.pays).toBe(12);
+  });
+});
+
+describe("[#390] Career screen and links", () => {
+  const html = (s: ReturnType<typeof newGame>) => renderToStaticMarkup(createElement(Career, { s }));
+
+  it("opens on My job when employed and on Jobs for you otherwise, with all three tabs", () => {
+    let out = html(employed());
+    expect(out).toContain('aria-selected="true">My job<');
+    for (const tab of ["Jobs for you (", "My CV"]) expect(out).toContain(tab);
+    expect(out).toContain("Employment contract");
+
+    out = html(newGame(7, "mad", undefined, 2010));
+    expect(out).toContain('aria-selected="true">Jobs for you (');
+    expect(out).not.toContain('aria-selected="true">My job<');
+  });
+
+  it("keeps deep links to My CV and the job board, and maps the old Personal tab names", () => {
+    mem.set("sf.deep.career", "cv");
+    expect(html(employed())).toContain('aria-selected="true">My CV<');
+    mem.set("sf.deep.career", "jobs");
+    expect(html(employed())).toContain('aria-selected="true">Jobs for you (');
+    expect(careerTabOf("job")).toBe("job");
+    expect(careerTabOf("jobs")).toBe("jobs");
+    expect(careerTabOf("cv")).toBe("cv");
+    expect(careerTabOf("homes")).toBeNull();
+  });
+
+  it("removes the job, job board and CV from Personal", () => {
+    const out = renderToStaticMarkup(createElement(Life, { s: employed() } as never));
+    for (const tab of ["My job", "Jobs for you", "My CV"]) expect(out).not.toContain(tab);
+    for (const tab of ["Overview", "Bank account", "Homes", "Car"]) expect(out).toContain(tab);
+  });
+
+  it("sends job notices to Career's job board, which shows your job and any offer above it", () => {
+    const notice: FeedItem = { id: "n", day: 0, type: "good", title: "You joined Acme", text: "" };
+    expect(linkOf(employed(), notice)).toEqual({ l: "Open your job", go: "career", tabs: { career: "jobs" } });
+    expect(linkOf(newGame(7, "mad", undefined, 2010), { ...notice, title: "Acme wants to hire you full time" })).toEqual({
+      l: "Open your job",
+      go: "career",
+      tabs: { career: "jobs" },
+    });
   });
 });

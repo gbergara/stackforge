@@ -251,7 +251,7 @@ export function insights(s: GameState): Insight[] {
               ? tr("You're tired (fatigue {{v0}}%): a week off resets you and lifts morale.", { v0: Math.round(f) })
               : tr("A week off resets fatigue and lifts morale for a month."),
         }),
-        go: "work",
+        go: "career:job",
       });
   }
   const pace = cashPace(s);

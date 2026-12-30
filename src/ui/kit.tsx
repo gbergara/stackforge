@@ -43,6 +43,8 @@ export const ICONS: Record<string, ReactNode> = {
   ),
   industries: <>{P("M3 21V10l6 4v-4l6 4V4h5v17zM8 17h.01M12 17h.01M16 17h.01")}</>,
 };
+// [#390] the Career screen reuses the work briefcase
+ICONS.career = ICONS.work;
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {
   return (
     <svg

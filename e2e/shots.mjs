@@ -21,6 +21,7 @@ const SCREENS = [
   "finance",
   "world",
   "life",
+  "career",
   "countries",
   "industries",
   "engine",

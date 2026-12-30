@@ -1,5 +1,5 @@
 import { TRACK_SKILLS } from "../engine/data/people";
-// [#95] Personal → My job: your job as an employment contract. What you signed, this month's payslip, what you cost
+// [#95] Career → My job: your job as an employment contract. What you signed, this month's payslip, what you cost
 // your employer, holidays and evenings, the notice to resign and what they'd owe you if they let you go, and the ladder.
 import type { GameState } from "../engine";
 import { fmt$, shortDate, year } from "../engine";
@@ -26,7 +26,7 @@ const Row = ({ l, v, sub }: { l: string; v: React.ReactNode; sub?: React.ReactNo
 export function JobPage({ s }: { s: GameState }) {
   const e = s.employment,
     c = jobContract(s);
-  if (!e || !c) return <p className="small mute">{tr("You don't have a job right now. Personal → Jobs for you lists openings.")}</p>;
+  if (!e || !c) return <p className="small mute">{tr("You don't have a job right now. Career → Jobs for you lists openings.")}</p>;
   const n = nextStep(s),
     track = e.track ?? 0,
     lvl = e.intern ? 0 : (e.lvl ?? 1),

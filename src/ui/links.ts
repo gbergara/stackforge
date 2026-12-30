@@ -41,7 +41,7 @@ export function linkOf(s: GameState, f: FeedItem): { l: string; go: string; tabs
     ) &&
     !s.people.some((p) => !p.founder && t.includes(p.name))
   )
-    return { l: tr("Open your job"), go: "life", tabs: { life: "jobs" } };
+    return { l: tr("Open your job"), go: "career", tabs: { career: "jobs" } };
   if (/request for proposal|Delivered|is late|cancelled|more days|said no|met you halfway/.test(t))
     return { l: tr("Open client work"), go: "work", tabs: { work: /request/.test(t) ? "offers" : "active" } };
   if (/^Research complete/.test(t)) return { l: tr("Open Research"), go: "research" };

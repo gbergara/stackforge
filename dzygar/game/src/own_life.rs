@@ -429,7 +429,7 @@ fn moving(s: &mut GameState, m: Move, l: Option<&HomeListing>) -> Reply {
         && l.city != at
     {
         return Some(msg(
-            "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Personal → Jobs for you), or take a remote one, then move.",
+            "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Career → Jobs for you), or take a remote one, then move.",
             &[
                 ("client", e.client.as_str().into()),
                 ("city", city_name(at).into()),

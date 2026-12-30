@@ -31,7 +31,7 @@ f.onload = async () => {
       W.localStorage.setItem("sf.theme", theme); W.document.documentElement.dataset.theme = theme;
       for (const json of states) {
         sf.load(json); await wait(150);
-        for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "countries", "industries", "engine"]) {
+        for (const sc of ["overview", "mail", "work", "products", "research", "team", "company", "finance", "world", "life", "career", "countries", "industries", "engine"]) {
           W.location.hash = "#" + sc; await wait(200); await check(`${theme} ${sc}`);
           const views = W.document.querySelector(".product-nav select");
           if (views) for (const option of [...views.options]) {

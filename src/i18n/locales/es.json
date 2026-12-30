@@ -12086,5 +12086,13 @@
   "{{event}} for {{team}}": "{{event}} para {{team}}",
   "{{person}} gets": "{{person}} recibe",
   "year": "año",
-  "years": "años"
+  "years": "años",
+  "Career → My CV, person cards, Team and Organization skill columns (#183)": "Carrera → Mi CV, fichas de persona, columnas de habilidades de Equipo y Organización (#183)",
+  "Career → My job: probation, pay and payments a year, payslip, employer cost, notice, severance": "Carrera → Mi empleo: periodo de prueba, salario y pagas al año, nómina, coste para la empresa, preaviso, indemnización",
+  "Career → Jobs for you, interviews, reviews, your CV": "Carrera → Trabajos para ti, entrevistas, evaluaciones, tu CV",
+  "Career": "Carrera",
+  "You don't have a job right now. Career → Jobs for you lists openings.": "Ahora no tienes trabajo. Carrera → Trabajos para ti muestra las ofertas.",
+  "Your career": "Tu carrera",
+  "Your job at {{client}} is on site in {{city}}: you'd have to get there from {{to}} every day. Leave the job first (Career → Jobs for you), or take a remote one, then move.": "Tu trabajo en {{client}} es presencial en {{city}}: tendrías que ir desde {{to}} cada día. Deja antes el trabajo (Carrera → Trabajos para ti) o busca uno en remoto, y luego múdate.",
+  "No experience yet: {{v0}} saved up from summer jobs{{v1}}, a phone line and no computer of your own in your old bedroom at your parents' place. First get a computer (Personal → Equipment: second-hand is fine), then teach yourself in the evenings, land an internship or a junior job (Career → Jobs for you), take your first small gigs, and one day build something of your own.": "Sin experiencia todavía: {{v0}} ahorrados de trabajos de verano{{v1}}, una línea de teléfono y ningún ordenador propio en tu antigua habitación en casa de tus padres. Primero consigue un ordenador (Personal → Equipamiento: de segunda mano vale), luego aprende por tu cuenta por las tardes, consigue unas prácticas o un trabajo junior (Carrera → Trabajos para ti), acepta tus primeros encargos pequeños y, algún día, construye algo propio."
 }
