@@ -7,7 +7,7 @@ import { perksMonthly } from "./gear";
 // Bookkeeping: every euro that moves is a transaction; revenue and expenses accrue into the
 // month's books by category; the books close on the 1st.
 import type { Books, GameState } from "./types";
-import { dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
+import { year, dateOf, feed, fmt$, MONTHS, teamOf } from "./core";
 import { channelFee, hostBill, productAnnualRevenue } from "./hosting";
 import { pushPtx, stmtAdd } from "./statement";
 const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
@@ -166,7 +166,7 @@ export const isContractor = (s: GameState, p: PLike) => !p.founder && ["contract
 export const employerSS = (s: GameState, p: PLike) => {
   if (isContractor(s, p)) return 0;
   const cc = workCountry(s, p),
-    r = ssRate(cc, dateOf(s).getFullYear());
+    r = ssRate(cc, year(s));
   if (s.itAcc != null && cc === "RU") return RU_IT_SS; // [#80]
   return s.diia != null && cc === "UA" ? diiaSS(s, p.salary ?? 0, r) : r; // [#80]
 };

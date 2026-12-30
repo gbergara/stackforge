@@ -2,6 +2,7 @@
 // sky and the hour. This is the React shell (state in, labels, zoom); officeScene.ts draws it with PixiJS.
 import { useEffect, useRef, useState } from "react";
 import type { GameState, Person } from "../engine";
+import { teamsByPerson } from "../engine/core";
 import { dow, WD, year } from "../engine";
 import { placedMap } from "../engine/placements";
 import { homeCityOf, cityById } from "../engine/data/offices";
@@ -46,6 +47,7 @@ export function sceneInput(s: GameState, officeId: string | undefined, home: boo
     crew = off
       ? s.people.filter((p) => (p.office ?? s.hq) === off.id && !isRemotePerson(s, p) && (!ours || (ours.has(p.id) && !away!.has(p.id))))
       : s.people.filter((p) => p.founder);
+  const teams = teamsByPerson(s);
   const input: SceneInput = {
     perks: s.perks,
     office: off,
@@ -60,7 +62,7 @@ export function sceneInput(s: GameState, officeId: string | undefined, home: boo
       p,
       here: livingStatus(s, p, working).atDesk,
       mood: moodOf(s, p),
-      shirt: s.teams.find((t) => t.members.includes(p.id))?.color,
+      shirt: teams.get(p.id)?.color,
     })),
     hour: local ? local.hour : clockHour(),
     working,

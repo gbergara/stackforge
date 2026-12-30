@@ -1071,8 +1071,16 @@ export interface AutoClients {
   maxJobs: number;
   neg?: { price?: boolean; time?: boolean; pay?: boolean };
 }
-export const salesLead = (s: GameState) =>
-  s.people.filter((p) => roleOf(p.role).d === "sales").sort((a, b) => sv(b, "sales") - sv(a, "sales"))[0];
+export const salesLead = (s: GameState): Person | undefined => {
+  let best: Person | undefined,
+    most = Number.NEGATIVE_INFINITY;
+  for (const p of s.people) {
+    if (roleOf(p.role).d !== "sales") continue;
+    const skill = sv(p, "sales");
+    if (skill > most) [best, most] = [p, skill];
+  }
+  return best;
+};
 export const clientTeam = (s: GameState) => s.teams.find((t) => t.focus === "clients");
 /** [M120] Every team doing client work (an organization can have several). */
 /** The parent's client teams: an outsourcing company's teams take their work from that company [#350]. */

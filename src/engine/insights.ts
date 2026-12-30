@@ -19,7 +19,7 @@ import { pcMult, pcSpeed } from "./gear";
 import type { GameState } from "./types";
 import { CATS } from "./data/categories";
 import { roleOf } from "./data/people";
-import { dateOf, fmt$, founder, teamOf, daysBetween } from "./core";
+import { dateOf, fmt$, founder, person, teamsByPerson, daysBetween } from "./core";
 import { teamLabel } from "./teamNames";
 import { jobHolidays } from "./vacation";
 import { ticketRate } from "./products";
@@ -49,6 +49,8 @@ export function unseen(s: GameState, all = insights(s)) {
   });
 }
 
+/** Names an alert gives before it says how many more there are. */
+const NAMED = 12;
 const hasRole = (s: GameState, d: string) => s.people.some((p) => roleOf(p.role).d === d);
 
 export function insights(s: GameState): Insight[] {
@@ -378,17 +380,18 @@ export function insights(s: GameState): Insight[] {
   const waits = (p: (typeof idle)[number]) => p.activities.some((a) => a.detail?.kind === "waiting");
   const waiting = idle.filter(waits),
     loose = idle.filter((p) => !waits(p));
-  const names = (ps: typeof idle) => ps.map((p) => p.name.split(" ")[0]).join(", ");
+  const teams = teamsByPerson(s);
+  const names = (ps: typeof idle) => {
+    const some = ps.slice(0, ps.length > NAMED + 1 ? NAMED : ps.length),
+      list = some.map((p) => p.name.split(" ")[0]).join(", ");
+    return some.length < ps.length ? tr("{{list}} and {{n}} more", { list, n: ps.length - some.length }) : list;
+  };
   if (waiting.length) {
     const busy = waiting.every((p) => p.activities.some((a) => a.detail?.kind === "waiting" && a.detail.busy)),
-      teams = [
-        ...new Set(
-          waiting
-            .map((p) => teamOf(s, p.id))
-            .filter((t) => !!t)
-            .map((t) => teamLabel(t!)),
-        ),
-      ].join(", ");
+      theirs = [...new Set(waiting.map((p) => teams.get(p.id)))].filter((t) => !!t).map((t) => teamLabel(t)),
+      some = theirs.slice(0, theirs.length > NAMED + 1 ? NAMED : theirs.length),
+      list = some.join(", "),
+      where = some.length < theirs.length ? tr("{{list}} and {{n}} more", { list, n: theirs.length - some.length }) : list;
     out.push({
       level: "warn",
       title:
@@ -398,11 +401,11 @@ export function insights(s: GameState): Insight[] {
       text: busy
         ? tr(
             "{{names}} ({{teams}}): colleagues already have the open tasks they could do. Plan more features, or move them to a team with more work. Idle people lose morale.",
-            { names: names(waiting), teams },
+            { names: names(waiting), teams: where },
           )
         : tr(
             "{{names}} ({{teams}}): the team's work has no open task they can do today. Plan features that need them, or move them to a team with work. Idle people lose morale.",
-            { names: names(waiting), teams },
+            { names: names(waiting), teams: where },
           ),
       go: "team",
     });
@@ -411,7 +414,7 @@ export function insights(s: GameState): Insight[] {
     out.push({
       level: "warn",
       title: loose.length === 1 ? tr("1 person has nothing to do") : tr("{{n}} people have nothing to do", { n: loose.length }),
-      text: loose.every((p) => teamOf(s, p.id))
+      text: loose.every((p) => teams.has(p.id))
         ? tr("{{names}}: their team has no work. Point the team at a product or contract. Idle people lose morale.", {
             names: names(loose),
           })
@@ -419,7 +422,7 @@ export function insights(s: GameState): Insight[] {
       go: "team",
     });
   for (const t of s.teams)
-    if (t.members.length >= 7 && !t.members.some((id) => s.people.find((p) => p.id === id)?.track === "mgr"))
+    if (t.members.length >= 7 && !t.members.some((id) => person(s, id)?.track === "mgr"))
       out.push({
         level: "tip",
         title: tr("{{name}} is big without a manager", { name: t.name }),

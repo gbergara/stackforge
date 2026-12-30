@@ -4,8 +4,12 @@ import { act, deserialize, newGame, serialize, type GameState, type Person, type
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { createProduct } from "./products";
-import { person, peopleById } from "./core";
-import { deptBoost } from "./exec";
+import { feed, peopleIn, person, peopleById } from "./core";
+import { clientPolicyActor, salesLead } from "./contracts";
+import { insights } from "./insights";
+import { leaderPlace } from "./placement";
+import { deptBoost, SEATS } from "./exec";
+import { seatStatus } from "./seatStatus";
 import { eventGlow } from "./events";
 import { menteeCounts, promote, setMentor } from "./people";
 import { assignmentOf } from "./work";
@@ -168,5 +172,53 @@ describe("[#321] engine caches and indexes", () => {
     expect(menteeCounts(s).get(mentor.id)).toBe(1); // cached read
     expect(setMentor(s, mentee.id, "")).toMatch(/no longer mentors/);
     expect(menteeCounts(s).get(mentor.id) ?? 0).toBe(0);
+  });
+});
+
+// [#388] What the screens work out every day grows with the company, not with its square. Reads are counted, so a busy
+// computer can't fail this.
+describe("[#388] a big company's screens", () => {
+  /** a company of n people in teams of eight, and how often their ids, names and roles are read */
+  function counted(n: number) {
+    const s = company(),
+      roles = ["backend", "support", "sales", "qa", "recruiter"] as const;
+    for (let i = 0; i < n; i++) hire(s, roles[i % roles.length], { name: `${["Ana", "Leo", "Eva"][i % 3]} S${i}`, activities: [] });
+    const staff = s.people.filter((p) => !p.founder);
+    s.teams = [];
+    for (let i = 0; i < staff.length; i += 8)
+      s.teams.push({ id: `t${i}`, name: `T${i}`, color: "#000", members: staff.slice(i, i + 8).map((p) => p.id), alloc: [] });
+    const f = feed(s, "", "Ana asks for a raise", "");
+    let reads = 0;
+    s.people = s.people.map(
+      (p) =>
+        new Proxy(p, {
+          get(x, k, me) {
+            if (k === "id" || k === "name" || k === "role") reads++;
+            return Reflect.get(x, k, me);
+          },
+        }),
+    );
+    const cost = (work: () => unknown) => {
+      reads = 0;
+      work();
+      return reads;
+    };
+    return {
+      alerts: cost(() => insights(s)),
+      seats: cost(() => SEATS.map(([d]) => seatStatus(s, d))),
+      about: cost(() => peopleIn(s, f)),
+      places: cost(() => s.people.map((p) => leaderPlace(s, p))),
+      sales: cost(() => [salesLead(s), clientPolicyActor(s)]),
+    };
+  }
+  it("twice the people take about twice the work", () => {
+    const [small, big] = [counted(200), counted(400)];
+    for (const k of Object.keys(small) as (keyof typeof small)[]) expect([k, big[k] / small[k] < 2.5]).toEqual([k, true]);
+  });
+  it("an alert names a dozen people and says how many more there are", () => {
+    const s = company();
+    for (let i = 0; i < 40; i++) hire(s, "backend", { name: `N${i} Q`, hours: 8, activities: [] });
+    const alert = insights(s).find((x) => x.title === "40 people have nothing to do");
+    expect(alert?.text).toMatch(/^N0, .*N11 and 28 more: put them on a team/);
   });
 });

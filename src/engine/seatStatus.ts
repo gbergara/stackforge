@@ -63,6 +63,12 @@ const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
 const domainOf = (d: string) => fam(d);
 
 export function seatStatus(s: GameState, d: string): SeatStatus {
+  const held = new Map<string, boolean>(),
+    led = (area: string) => {
+      const known = held.get(area) ?? !!seatHolder(s, area).who;
+      held.set(area, known);
+      return known;
+    };
   const h = seatHolder(s, d),
     boostPct =
       d === "exec"
@@ -77,7 +83,7 @@ export function seatStatus(s: GameState, d: string): SeatStatus {
       d === "exec"
         ? s.people.filter((p) => !p.founder).length
         : d === "coo"
-          ? s.people.filter((p) => !p.founder && !isCLevel(p) && !seatHolder(s, fanOf(p)).who).length
+          ? s.people.filter((p) => !p.founder && !isCLevel(p) && !led(fanOf(p))).length
           : s.people.filter((p) => !p.founder && !isCLevel(p) && fanOf(p) === key).length,
     facts: SeatFact[] = [];
   const push = (k: SeatFactKey, v: number, opt = false) => {

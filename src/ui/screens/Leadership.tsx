@@ -644,10 +644,11 @@ export function Leadership({ s }: { s: GameState }) {
     choosing = !!e && !e.held && e.props.length > 0,
     options = choosing && !ceo ? focusOptions(s) : [],
     seats = SEATS.map(([d]) => d),
+    needed = new Set(gaps(s).map((g) => g.d)),
     // filled seats first, then the ones a company this size needs
     order = [...seats].sort((a, b) => rank(a) - rank(b));
   function rank(d: string) {
-    return seatHolder(s, d).who ? 0 : gaps(s).some((g) => g.d === d) ? 1 : 2;
+    return seatHolder(s, d).who ? 0 : needed.has(d) ? 1 : 2;
   }
   return (
     <div className="stack" style={{ gap: 14 }}>

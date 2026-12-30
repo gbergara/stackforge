@@ -235,7 +235,7 @@ export function covers(s: GameState, pv: Provider, cc: string) {
   return RANKED().slice(0, n).includes(cc);
 }
 /** People employed through a provider (and contractors it manages). */
-export const eorHeads = (s: GameState, id: string) => s.people.filter((p) => engOf(s, p) === "eor" && p.eor === id).length;
+export const eorHeads = (s: GameState, id: string) => s.people.filter((p) => p.eor === id && engOf(s, p) === "eor").length;
 /** Fee a head a month: the list price, falling with time; volume discounts (10+: −10%, 50+: −20%); annual plan −15%. */
 export function feeOf(s: GameState, pv: Provider, heads = eorHeads(s, pv.id)) {
   const acc = s.eorAcc?.[pv.id];
@@ -246,13 +246,19 @@ export function feeOf(s: GameState, pv: Provider, heads = eorHeads(s, pv.id)) {
 }
 /** All provider fees this month: EOR heads (an annual plan bills its prepaid seats) and managed contractors. */
 export function eorMonthly(s: GameState) {
+  const employed: Record<string, number> = {},
+    managed: Record<string, number> = {};
+  for (const p of s.people) {
+    if (p.eor && engOf(s, p) === "eor") employed[p.eor] = (employed[p.eor] ?? 0) + 1;
+    if (p.cman && isB2B(s, p)) managed[p.cman] = (managed[p.cman] ?? 0) + 1;
+  }
   let v = 0;
   for (const pv of PROVIDERS) {
-    const heads = eorHeads(s, pv.id),
+    const heads = employed[pv.id] ?? 0,
       acc = s.eorAcc?.[pv.id];
     if (acc?.plan === "annual") v += feeOf(s, pv, heads) * Math.max(heads, acc.seats ?? 0);
     else v += feeOf(s, pv, heads) * heads;
-    v += s.people.filter((p) => p.cman === pv.id && isB2B(s, p)).length * pv.cm;
+    v += (managed[pv.id] ?? 0) * pv.cm;
   }
   return v;
 }

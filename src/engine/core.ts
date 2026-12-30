@@ -19,7 +19,12 @@ export function daysBetween(from: Date, to: Date): number {
   const at = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
   return Math.round((at(to) - at(from)) / 864e5);
 }
-export const year = (s: GameState, day = s.day) => dateOf(s, day).getFullYear();
+/** the last day asked about: many rules ask for each person in turn */
+let asked: { start: GameState["start"]; day: number; year: number } | undefined;
+export const year = (s: GameState, day = s.day) => {
+  if (asked?.day !== day || asked.start !== s.start) asked = { start: s.start, day, year: dateOf(s, day).getFullYear() };
+  return asked.year;
+};
 export const dow = (s: GameState, day = s.day) => dateOf(s, day).getDay();
 export const yearFrac = (s: GameState) => {
   const d = dateOf(s);
@@ -264,7 +269,9 @@ export const founder = (s: GameState) => s.people.find((p) => p.founder)!;
 // are enough to detect a stale index without touching every caller.
 type TeamIndex = { teams: Team[]; refs: Team[]; members: string[][]; lens: number[]; map: Map<string, Team> };
 const teamCache = new WeakMap<GameState, TeamIndex>();
-export const teamOf = (s: GameState, pid: string): Team | undefined => {
+export const teamOf = (s: GameState, pid: string): Team | undefined => teamsByPerson(s).get(pid);
+/** Everybody's team by their id. For many people, ask once: each time it checks that no team has changed. */
+export const teamsByPerson = (s: GameState): ReadonlyMap<string, Team> => {
   const teams = s.teams;
   let c = teamCache.get(s);
   let valid = !!c && c.teams === teams && c.teams.length === teams.length;
@@ -285,7 +292,7 @@ export const teamOf = (s: GameState, pid: string): Team | undefined => {
     c = { teams, refs, members, lens, map };
     teamCache.set(s, c);
   }
-  return c!.map.get(pid);
+  return c!.map;
 };
 export const product = (s: GameState, id: string): Product | undefined => s.products.find((p) => p.id === id);
 export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
@@ -401,13 +408,23 @@ export function peopleIn(s: GameState, f: FeedItem): Person[] {
     const a = c.action as { id?: string; person?: string; who?: string };
     for (const x of [a.id, a.person, a.who]) if (x) ids.add(x);
   }
+  const first = (p: Person) => p.name.split(" ")[0],
+    initial = f.title.charCodeAt(0),
+    alone = new Map<string, boolean>();
+  const only = (name: string) => {
+    const known = alone.get(name) ?? s.people.filter((q) => first(q) === name).length === 1;
+    alone.set(name, known);
+    return known;
+  };
   return s.people.filter(
     (p) =>
       !p.founder &&
       (ids.has(p.id) ||
         f.title.includes(p.name) ||
-        (new RegExp(`^${p.name.split(" ")[0]}\\b`).test(f.title) &&
-          s.people.filter((q) => q.name.split(" ")[0] === p.name.split(" ")[0]).length === 1)),
+        (p.name.charCodeAt(0) === initial &&
+          f.title.startsWith(first(p)) &&
+          new RegExp(`^${first(p)}\\b`).test(f.title) &&
+          only(first(p)))),
   );
 }
 
