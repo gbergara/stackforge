@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.152.1](https://github.com/gbergara/stackforge/compare/v0.152.0...v0.152.1) (2026-12-30)
+
+### ⚡ Performance
+
+* **engine:** a big company's day no longer slows down faster than it grows: 48,000 people play 19 times faster (refs [#388](https://github.com/gbergara/stackforge/issues/388)) ([2df3d0a](https://github.com/gbergara/stackforge/commit/2df3d0a3d7f7e5eac8f4114bc14b02f5937e2fb6))
+
 ## [0.152.0](https://github.com/gbergara/stackforge/compare/v0.151.1...v0.152.0) (2026-12-30)
 
 ### ✨ Features
