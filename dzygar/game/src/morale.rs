@@ -70,7 +70,7 @@ fn holidays(s: &GameState, p: &Person) -> f64 {
     }
 }
 /// People were let go, or will be soon: it fades over a year.
-fn job_cuts(s: &GameState) -> f64 {
+pub fn job_cuts(s: &GameState) -> f64 {
     let soon = if s.layoff_notice.is_some() { 15.0 } else { 0.0 };
     let cuts = s.layoffs.iter().flatten().fold(soon, |v, r| {
         let age = *s.day - *r.d;

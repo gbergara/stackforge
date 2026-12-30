@@ -688,11 +688,15 @@ pub fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
     let bought = p.acquired.is_some_and(|d| *s.day - *d < 730.0);
     let waited = next_step_ready(s, p) > 60.0;
     let when = |yes: bool, v: f64| if yes { v } else { 0.0 };
-    let base = 0.004 * exp((60.0 - *p.morale) / 9.0)
+    // [#361] job cuts feed the published downsizing turnover rate, not twice through the morale hit too
+    let cut = p.cut.map_or_else(|| morale::job_cuts(s), |v| v.0);
+    let mood = (*p.morale - cut).clamp(1.0, 100.0);
+    let raw = 0.004 * exp((60.0 - mood) / 9.0)
         + when(turned_down(s, p), 0.03)
         + when(pay < 0.9, 0.02)
         + when(waited, 0.02);
-    (if bought { 2.0 } else { 1.0 }) * hr * (if from_home { 0.67 } else { 1.0 }) * base.min(0.35)
+    let base = (if bought { 2.0 } else { 1.0 }) * hr * (if from_home { 0.67 } else { 1.0 }) * raw.min(0.35);
+    crate::layoffs::quit_risk(base, crate::layoffs::quit_extra(s))
 }
 pub fn probation_days(s: &GameState, p: &Person) -> f64 {
     let cc = crate::fatigue::work_country(s, p);
@@ -813,12 +817,17 @@ pub fn morale_and_careers(s: &mut GameState) {
     let round_now = promotion_round(s);
     attrition(s);
     let mut team = Roster::new(s);
+    let cuts = morale::job_cuts(s);
     for i in 0..s.people.len() {
         let to = morale::target(s, &team, i);
         let p = &mut s.people[i];
         *p.morale = (*p.morale + 0.01 * (to - *p.morale)).clamp(1.0, 100.0);
         if is_founder(p) {
             continue;
+        }
+        if cuts != 0.0 || p.cut.is_some() {
+            let before_cut = p.cut.map_or(cuts, |v| v.0);
+            p.cut = Some(Num(before_cut + 0.01 * (cuts - before_cut)));
         }
         let day = *s.day;
         let p = &s.people[i];

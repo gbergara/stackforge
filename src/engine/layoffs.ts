@@ -100,6 +100,29 @@ export const personCut = (s: GameState, p: Person, care = false) => ({
   cost: Math.round(leaveCost(s, p, care)),
   only: s.people.filter((x) => !x.founder && x.role === p.role).length === 1,
 });
+/** [#361] Extra annual voluntary turnover among survivors, from Trevor & Nyberg (2008), AMJ 51(2): 13.0% after
+ * downsizing 0.5% of staff, 14.1% at 2%, 14.9% at 5% and 15.5% at 10%, against 10.4% for non-downsizers. Their
+ * log-log elasticity is 0.058; the care multiplier is a game setting (fair handling buffers turnover). */
+export const layoffQuitRate = (share: number, care = false) => {
+  if (share <= 0) return 0;
+  const rate = 0.13 * Math.pow(share / 0.005, 0.058) - 0.104;
+  return Math.max(0, rate) * (care ? 0.67 : 1);
+};
+/** Annual extra quit risk from rounds still in their 12-month memory, plus an optional proposed round. Rounds combine independently. */
+export function layoffQuitAnnual(s: GameState, extra?: { share: number; care?: boolean }): number {
+  let survive = 1;
+  for (const r of s.layoffs ?? []) {
+    if (s.day - r.d >= MEMORY) continue;
+    survive *= 1 - layoffQuitRate(r.n / Math.max(1, r.of), !!r.care);
+  }
+  if (extra) survive *= 1 - layoffQuitRate(extra.share, !!extra.care);
+  return 1 - survive;
+}
+/** Raise a monthly hazard so its 12-month probability rises by `extra` over the base. */
+export function layoffQuitRisk(base: number, extra: number): number {
+  if (extra <= 0) return base;
+  return Math.min(0.99, 1 - Math.pow(Math.max(0, Math.pow(1 - base, 12) - extra), 1 / 12));
+}
 /** Morale points everyone gets back when announced cuts are called off. */
 export const cancelMorale = (s: GameState) => (s.layoffNotice ? WAITING : 0);
 /** The order a CFO would go in: whoever costs the company least to lose for each euro a month saved (Dantzig 1957: the
@@ -153,10 +176,11 @@ export function layoffPlan(s: GameState, ids: string[], care = false): LayoffPla
   let quits = 0,
     was = 0,
     is = 0;
+  const extra = { share: people.length / Math.max(1, staff.length), care };
   for (const p of stay) {
     const m = clamp(p.morale - hit, 1, 100),
       six = (h: number) => 1 - Math.pow(1 - Math.min(0.99, h), 6);
-    quits += six(quitHazard(s, { ...p, morale: m }, ret)) - six(quitHazard(s, p, ret));
+    quits += six(quitHazard(s, p, ret, extra)) - six(quitHazard(s, p, ret));
     was += Math.min(1.15, p.morale / 75);
     is += Math.min(1.15, m / 75);
   }
@@ -247,6 +271,7 @@ function carryOut(s: GameState, ids: string[], care: boolean): string {
     of = s.people.filter((p) => !p.founder).length;
   s.layoffNotice = undefined;
   if (!people.length) return "";
+  const prevCuts = layoffMorale(s);
   const by: Record<string, number> = {},
     mates = new Set<string>(),
     cost = people.map((p) => leaveCost(s, p, care)), // before anyone leaves: the law looks at today's company
@@ -263,7 +288,12 @@ function carryOut(s: GameState, ids: string[], care: boolean): string {
   for (const p of people) dropRefs(s, p);
   expireDecisions(s);
   const hit = layoffHit(people.length / Math.max(1, of), care);
-  for (const p of s.people) if (!p.founder) p.morale = clamp(p.morale - hit * 0.6 - (mates.has(p.id) ? 5 : 0), 1, 100);
+  for (const p of s.people)
+    if (!p.founder) {
+      const mate = mates.has(p.id) ? 5 : 0;
+      p.morale = clamp(p.morale - hit * 0.6 - mate, 1, 100);
+      p.cut = (p.cut ?? prevCuts) - hit * 0.6 - mate;
+    }
   (s.layoffs ??= []).push({ d: s.day, n: people.length, of, care: care || undefined, by });
   if (s.layoffs.length > 12) s.layoffs.shift();
   feed(

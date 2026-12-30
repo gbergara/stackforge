@@ -31,7 +31,7 @@ import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
 import { marketRole, payWhere, setPerf } from "./wages";
 import { severance } from "./labour";
-import { layoffMorale } from "./layoffs";
+import { layoffMorale, layoffQuitAnnual, layoffQuitRisk } from "./layoffs";
 import { holidayGlow } from "./vacation";
 import { delegatedPromotion, delegatedNotice, delegatedProbation } from "./leadership";
 import { noticeImpact, noticeImpactMsg, noticeExtraChoices } from "./noticeReview";
@@ -868,25 +868,27 @@ export function refusePromo(s: GameState, id: string): string {
   return tr("{{v0}} is disappointed.", { v0: firstName(p) });
 }
 /** [M38] Voluntary turnover as a discrete-time hazard (Allison 1982) driven by morale, pay and refused promotions. */
-export function quitHazard(s: GameState, p: Person, retention = hrRetention(s)): number {
+export function quitHazard(s: GameState, p: Person, retention = hrRetention(s), extra?: { share: number; care?: boolean }): number {
   if (p.founder || p.internUntil != null || p.notice || p.poach) return 0;
   const pay = p.salary / localMarket(s, p);
   // [M73] hybrid work cut quits by a third (Bloom, Han & Liang 2024); fully remote as well (Bloom et al. 2015)
   const wfh = p.mode === "hybrid" || p.mode === "remote" ? 0.67 : 1;
   // [M118] acquired staff leave about twice as often in their first two years (Ranft & Lord 2000; Kapoor & Lim 2007)
   const acq = p.acquired != null && s.day - p.acquired < 730 ? 2 : 1;
-  return (
+  // [#361] layoffs raise quitting through the published downsizing rates, not twice through the morale hit too
+  const morale = clamp(p.morale - (p.cut ?? layoffMorale(s)), 1, 100);
+  const base =
     acq *
     retention *
     wfh *
     Math.min(
       0.35,
-      0.004 * Math.exp((60 - p.morale) / 9) +
+      0.004 * Math.exp((60 - morale) / 9) +
         (p.refused && s.day - p.refused < 180 ? 0.03 : 0) +
         (pay < 0.9 ? 0.02 : 0) +
         (p.readySince != null && s.day - p.readySince > 60 ? 0.02 : 0),
-    )
-  );
+    );
+  return layoffQuitRisk(base, layoffQuitAnnual(s, extra));
 }
 export function retain(s: GameState, id: string, pct: number): string {
   const p = s.people.find((x) => x.id === id);
@@ -1167,9 +1169,12 @@ export function nextRound(s: GameState): string {
 export function moraleAndCareers(s: GameState) {
   const round = roundNow(s);
   attritionTick(s);
+  const cuts = layoffMorale(s);
   for (const p of s.people) {
     p.morale = clamp(ewma(p.morale, moraleTarget(s, p), 0.01), 1, 100);
     if (p.founder) continue;
+    // [#361] filtered share of morale from job cuts, so quitting can follow the published downsizing rates instead
+    if (cuts !== 0 || p.cut != null) p.cut = ewma(p.cut ?? cuts, cuts, 0.01);
     // they ask when ready, and ask again 120 days after a refusal
     const may =
       round == null ? p.readySince == null || (p.refused != null && s.day - p.refused === 120) : round >= 0 && p.askedRound !== round;

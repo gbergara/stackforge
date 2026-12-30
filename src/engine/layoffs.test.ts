@@ -4,10 +4,22 @@ import { act, deserialize, newGame, serialize, tick, type GameState, type Person
 import { registerNow } from "./incorporation";
 import { makePerson } from "./hiring";
 import { severance } from "./labour";
-import { hiringFreeze, layoffHit, layoffMorale, layoffOrder, layoffPlan, layoffRule, suggestLayoff } from "./layoffs";
+import {
+  hiringFreeze,
+  layoffHit,
+  layoffMorale,
+  layoffOrder,
+  layoffPlan,
+  layoffQuitRate,
+  layoffQuitRisk,
+  layoffRule,
+  suggestLayoff,
+} from "./layoffs";
 import { delegatedAsks } from "./leadership";
 import { toReplace } from "./exits";
 import { cashPace } from "./runway";
+import { hrRetention } from "./hr";
+import { quitHazard } from "./people";
 
 let s: GameState;
 let n = 0;
@@ -132,6 +144,58 @@ describe("[#355] what it does", () => {
     expect(delegatedAsks(s)).toEqual([]);
     s.day += 91;
     expect(hiringFreeze(s)).toBe(false);
+  });
+});
+
+describe("[#361] published downsizing turnover", () => {
+  it("extra quits match Trevor & Nyberg's reported rates, and care softens them", () => {
+    for (const [share, rate] of [
+      [0.005, 0.026],
+      [0.02, 0.037],
+      [0.05, 0.045],
+      [0.1, 0.051],
+    ] as const) {
+      expect(layoffQuitRate(share)).toBeCloseTo(rate, 3);
+      expect(1 - Math.pow(1 - layoffQuitRisk(0, layoffQuitRate(share)), 12)).toBeCloseTo(layoffQuitRate(share), 10);
+      const base = 0.02;
+      expect(1 - Math.pow(1 - layoffQuitRisk(base, layoffQuitRate(share)), 12) - (1 - Math.pow(1 - base, 12))).toBeCloseTo(
+        layoffQuitRate(share),
+        10,
+      );
+    }
+    expect(layoffQuitRate(0.05, true)).toBeCloseTo(layoffQuitRate(0.05) * 0.67, 10);
+    expect(layoffQuitRate(0)).toBe(0);
+  });
+  it("a cut adds the published monthly hazard without counting the morale hit twice, and the plan forecasts it", () => {
+    for (let i = 0; i < 198; i++) hire("backend");
+    const of = staff().length,
+      id = staff().at(-1)!.id,
+      share = 1 / of,
+      stay = staff().find((p) => p.id !== id)!,
+      h0 = quitHazard(s, stay),
+      ret = hrRetention(s),
+      plan = layoffPlan(s, [id]),
+      h1Want = layoffQuitRisk(h0, layoffQuitRate(share));
+    const six = (h: number) => 1 - Math.pow(1 - h, 6);
+    expect(ret).toBe(1);
+    expect(plan.quits).toBeCloseTo((of - 1) * (six(h1Want) - six(h0)), 6);
+    act(s, { t: "layoff", ids: [id] });
+    const p = staff().find((x) => x.id === stay.id)!,
+      h1 = quitHazard(s, p);
+    expect(h1).toBeCloseTo(h1Want, 10);
+    expect(1 - Math.pow(1 - h1, 12) - (1 - Math.pow(1 - h0, 12))).toBeCloseTo(layoffQuitRate(share), 10);
+  });
+  it("loads an old save without cut tracking and stores it on the next day", () => {
+    for (let i = 0; i < 9; i++) hire("backend");
+    act(s, { t: "layoff", ids: [staff().at(-1)!.id] });
+    const raw = JSON.parse(serialize(s));
+    for (const p of raw.people) delete p.cut;
+    const old = deserialize(JSON.stringify(raw));
+    const p = old.people.find((x) => !x.founder)!;
+    expect(p.cut).toBeUndefined();
+    expect(Number.isFinite(quitHazard(old, p))).toBe(true);
+    tick(old);
+    expect(Number.isFinite(old.people.find((x) => x.id === p.id)!.cut)).toBe(true);
   });
 });
 

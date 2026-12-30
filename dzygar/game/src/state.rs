@@ -742,6 +742,8 @@ pub struct ExitRecSnap {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub training: Option<ExitRecSnapTraining>,
     pub morale: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<Num>,
     pub fatigue: Num,
     pub salary: Num,
     pub level: Num,
@@ -1108,6 +1110,8 @@ pub struct Person {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub training: Option<ExitRecSnapTraining>,
     pub morale: Num,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<Num>,
     pub fatigue: Num,
     pub salary: Num,
     pub level: Num,

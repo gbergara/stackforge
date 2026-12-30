@@ -9,7 +9,7 @@ use crate::careers::{probation_days, standings};
 use crate::crew::{is_c_level, is_founder};
 use crate::cuts::could_save;
 use crate::feed::{feed, msg};
-use crate::js::{euros, fixed, round};
+use crate::js::{euros, fixed, pow, round};
 use crate::json::{Map, Num};
 use crate::leavers::{Why, expire_decisions, first_word, forget, record};
 use crate::money::spend;
@@ -28,6 +28,32 @@ const ROUNDS: usize = 12;
 /// Morale points everyone who stays loses.
 fn hit(share: f64, care: bool) -> f64 {
     (8.0 + 90.0 * share).min(35.0) * if care { 0.67 } else { 1.0 }
+}
+/// [#361] Extra annual voluntary turnover among survivors (Trevor & Nyberg 2008): 13.0% after 0.5% cut, 14.1% at
+/// 2%, 14.9% at 5%, 15.5% at 10%, against 10.4% for non-downsizers; elasticity 0.058, care is a game setting.
+fn quit_rate(share: f64, care: bool) -> f64 {
+    if share <= 0.0 {
+        return 0.0;
+    }
+    (0.13 * pow(share / 0.005, 0.058) - 0.104).max(0.0) * if care { 0.67 } else { 1.0 }
+}
+/// Annual extra quit risk from rounds still in their 12-month memory.
+pub fn quit_extra(s: &GameState) -> f64 {
+    let mut survive = 1.0;
+    for r in s.layoffs.iter().flatten() {
+        if *s.day - *r.d >= 365.0 {
+            continue;
+        }
+        survive *= 1.0 - quit_rate(*r.n / r.of.max(1.0), r.care == Some(true));
+    }
+    1.0 - survive
+}
+/// Raise a monthly hazard so its 12-month probability rises by `extra` over the base.
+pub fn quit_risk(base: f64, extra: f64) -> f64 {
+    if extra <= 0.0 {
+        return base;
+    }
+    (1.0 - pow((pow(1.0 - base, 12.0) - extra).max(0.0), 1.0 / 12.0)).min(0.99)
 }
 pub fn hiring_freeze(s: &GameState) -> bool {
     let recent = |r: &LayoffRound| *s.day - *r.d < 90.0;
@@ -135,6 +161,7 @@ fn suggest(s: &GameState) -> Vec<(usize, f64)> {
 /// The day the notice ends: they leave, with their severance, and the rest are shaken.
 fn carry_out(s: &mut GameState, ids: &[String], care: bool) -> Reply {
     s.layoff_notice = None;
+    let prev_cuts = crate::morale::job_cuts(s);
     let ids: HashSet<&String> = ids.iter().collect();
     let of = s.people.iter().filter(|p| !is_founder(p)).count() as f64;
     let broke = pace(s, 0.0).net < 0.0;
@@ -187,6 +214,8 @@ fn carry_out(s: &mut GameState, ids: &[String], care: bool) -> Reply {
     for p in s.people.iter_mut().filter(|p| !is_founder(p)) {
         let close = if mates.contains(&p.id) { 5.0 } else { 0.0 };
         *p.morale = (*p.morale - hit * 0.6 - close).clamp(1.0, 100.0);
+        let before = p.cut.map_or(prev_cuts, |v| v.0);
+        p.cut = Some(Num(before - hit * 0.6 - close));
     }
     let day = s.day;
     let rounds = s.layoffs.get_or_insert_default();

@@ -172,6 +172,8 @@ export interface Person {
   /** [M74] a course, conference or self-study in progress; sk = skill index trained */
   training?: { kind: "books" | "course" | "conf"; sk: number; from: number; until: number; tech?: string };
   morale: number;
+  /** [#361] filtered morale from job cuts, excluded from quit hazard because downsizing has its own turnover rate */
+  cut?: number;
   fatigue: number;
   salary: number;
   level: number;
