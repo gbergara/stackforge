@@ -551,15 +551,16 @@ export function strategyOf(s: GameState): Strategy {
 /** [M115] Management practices raise productivity (Bloom & Van Reenen 2007, QJE: better-managed firms are markedly more
  * productive; Bandiera, Hansen, Prat & Sadun 2020, JPE: "leader" CEOs raise firm productivity). Here: a hired CEO with a
  * strategy lifts everyone's output by up to +6% (skill 100), half that without an approved plan this quarter. */
-const boostCache = new WeakMap<GameState, [number, number]>();
+const boostCache = new WeakMap<GameState, { skill: number; key: number; v: number }>();
 export function mgmtBoost(s: GameState): number {
   const ceo = ceoOf(s),
     e = s.exec,
-    key = s.day * 1009 + Math.round((ceo?.sk ? ceoSkill(ceo) : -1) * 100) * 2 + (e?.held ? 1 : 0) + (e?.strategy ? 1 : 0) * 4;
+    skill = ceo?.sk ? ceoSkill(ceo) : -1, // exactly: a rounded one kept the morning's value for the day, until a reload
+    key = (e?.held ? 1 : 0) + (e?.strategy ? 2 : 0);
   const c = boostCache.get(s);
-  if (c && c[0] === key) return c[1];
+  if (c && c.skill === skill && c.key === key) return c.v;
   const v = ceo && e?.strategy ? 1 + 0.06 * (ceoSkill(ceo) / 100) * (e.held ? 1 : 0.5) : 1;
-  boostCache.set(s, [key, v]);
+  boostCache.set(s, { skill, key, v });
   return v;
 }
 const dom = (p: Person) => roleOf(p.role).d;
