@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.154.0](https://github.com/gbergara/stackforge/compare/v0.153.1...v0.154.0) (2026-12-30)
+
+### ✨ Features
+
+* **bank:** replace pay bonus with larger-client eligibility (fixes [#55](https://github.com/gbergara/stackforge/issues/55)) ([f9c9c1f](https://github.com/gbergara/stackforge/commit/f9c9c1ffd9cd96db3a73f7105f16891608417d5e))
+
 ## [0.153.1](https://github.com/gbergara/stackforge/compare/v0.153.0...v0.153.1) (2026-12-30)
 
 ### ⚡ Performance
