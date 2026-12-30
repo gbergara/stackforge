@@ -506,7 +506,9 @@ export function mergeSub(s: GameState, id: string): string {
   // [#81] its office becomes yours: leased, with the rest of the lease to run (commercial leases of about 5 years);
   // about 10 m² per desk (British Council for Offices, occupier density study 2018: ≈ 9.6 m² per workstation)
   const rT = rng(s),
-    city = (x.city && cityById(x.city) ? x.city : undefined) ?? citiesIn(x.cc ?? "")[0]?.id,
+    // [#384] a company for sale keeps the name of its city, not its id
+    there = citiesIn(x.cc ?? ""),
+    city = (x.city && cityById(x.city) ? x.city : undefined) ?? (there.find((c) => c.l === x.city) ?? there[0])?.id,
     o: Office | undefined = city
       ? {
           id: uid(s, "of"),

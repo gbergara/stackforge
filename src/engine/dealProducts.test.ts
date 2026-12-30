@@ -7,6 +7,7 @@ import { seedWorld } from "./ranking";
 import { dealItems, makeTargetProducts, targetRisks, productFromTarget } from "./dealProducts";
 import { CATS } from "./data/categories";
 import { year } from "./core";
+import { citiesIn } from "./data/offices";
 
 function setup(seed = 277) {
   const s = newGame(seed, "mad", "Buyer", 2012);
@@ -114,6 +115,19 @@ describe("[#277] target company products and due diligence", () => {
       expect(p.hist.at(-1)!.mrr).toBe(t.actual.mrr);
       expect(p.changelog).toEqual(t.history);
     }
+  });
+
+  it("[#384] opens a merged company's office in its own city, which a deal names", () => {
+    const s = setup(280);
+    const d = dealWith(s, 2);
+    const cities = citiesIn(d.cc);
+    const there = cities.at(-1)!;
+    expect(cities[0].id).not.toBe(there.id);
+    d.city = there.l;
+    s.cash = d.price + 10_000;
+    expect(act(s, { t: "buyCompany", id: d.id })).toBe("");
+    expect(act(s, { t: "mergeSub", id: s.subs!.at(-1)!.id })).toBe("");
+    expect(s.offices.at(-1)!.city).toBe(there.id);
   });
 
   it("keeps product records on a subsidiary and merges them later; old subsidiaries still work", () => {

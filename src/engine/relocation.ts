@@ -392,8 +392,10 @@ export function moveEveryone(s: GameState, from: string, to: string): string {
       broke++;
       continue;
     }
-    const m = relocate(s, p.id, to, r.sal);
-    if (/said yes/.test(m)) yes++;
+    // [#384] what changed, not the words of the answer: they are in the player's language
+    const asked = p.relocAsk;
+    relocate(s, p.id, to, r.sal);
+    if (p.relocAsk !== asked && p.relocNo !== s.day) yes++;
     else no++;
   }
   const parts = [

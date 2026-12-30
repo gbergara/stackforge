@@ -3434,8 +3434,15 @@ describe("moving a whole office", () => {
     expect(ppl.every((p) => p.office === "b")).toBe(true);
     const pl = movePlan(s, "b", "c")!;
     expect(pl.rows.filter((r) => !r.p.founder).every((r) => r.kind === "move" && r.cost > 0 && r.sal >= r.p.salary)).toBe(true);
+    // [#384] the same counts in every language
+    const es = structuredClone(s);
     const m = moveEveryone(s, "b", "c");
     expect(m).toMatch(/relocate|said no/);
+    const { setLang } = await import("../i18n/core");
+    setLang("es");
+    const inSpanish = moveEveryone(es, "b", "c");
+    setLang("en");
+    expect(inSpanish.match(/\d+/g)).toEqual(m.match(/\d+/g));
     for (const p of ppl) expect(["b", "c"]).toContain(p.office);
     expect(ppl.filter((p) => p.office === "c").every((p) => p.city === "mad")).toBe(true);
   });
