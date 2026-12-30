@@ -5,6 +5,7 @@ import { loadDzygar, packed } from "virtual:dzygar";
 import { type Action, act, type GameState, serialize, tick } from "../engine";
 import { touchPeople } from "../engine/core";
 import { renderMessage } from "../i18n/messages";
+import { columnsOf, inColumns, leaveColumns, place } from "./columns";
 
 type Kernel = Awaited<ReturnType<typeof loadDzygar>>;
 /** the whole day, among the steps the kernel can run (`STEPS` in dzygar/game/src/host.rs) */
@@ -49,7 +50,9 @@ function update(it: object, { set, gone }: News) {
 /** Brings the screens' copy up to date. Games, people and the rest stay the same objects, as when TypeScript plays. */
 function copy(k: Kernel, s: GameState) {
   // the screens keep the time of day, and the version that saves the game
-  const { game, lists } = JSON.parse(text.decode(k.query(3))) as { game: News; lists: Record<string, Rows> };
+  const [changes, day] = inColumns(s) ? columnsOf(k.query(4)) : [text.decode(k.query(3))],
+    people = s.people;
+  const { game, lists } = JSON.parse(changes) as { game: News; lists: Record<string, Rows> };
   const { acc, app } = s;
   update(s, game);
   s.acc = acc;
@@ -60,13 +63,14 @@ function copy(k: Kernel, s: GameState) {
     if (was) all[name] = was.map((i) => (i < 0 ? {} : before[i]));
     for (const [i, news] of now) update(all[name][i], news);
   }
+  if (day) place(s, people, day);
   touchPeople(s); // nothing worked out from the people before is reused
 }
 /** The kernel, playing this game. */
 function playing(s: GameState): Kernel | null {
   if (kernel && known !== s) {
     kernel.start(bytes.encode(serialize(s)));
-    kernel.query(3); // all of it: the screens have it already
+    kernel.query(inColumns(s) ? 4 : 3); // all of it: the screens have it already
     known = s;
   }
   return kernel;
@@ -74,6 +78,7 @@ function playing(s: GameState): Kernel | null {
 /** What failed is not the end of the game: the TypeScript rules go on from the screens' copy, which is untouched. */
 function giveUp(e: unknown) {
   console.error("Dzygar stopped; playing with the TypeScript rules", e);
+  if (known) leaveColumns(known);
   kernel = known = null;
 }
 

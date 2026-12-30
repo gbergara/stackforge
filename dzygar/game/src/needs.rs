@@ -20,6 +20,7 @@ pub const TICKETS_A_DAY: f64 = 40.0;
 const GOOD_ENOUGH: f64 = 4.3;
 
 /// Someone a team is missing.
+#[derive(Clone)]
 pub struct Need {
     pub role: String,
     pub weight: f64,
@@ -52,13 +53,17 @@ pub struct Load {
     pub ratio: f64,
 }
 
-/// What is worked out once for all the teams looked at in one go.
+/// What is worked out once for all the teams looked at in one go: nobody may move or change in between.
 pub struct Needs {
     desk: Desk,
     at: Places,
     given: Projects,
     /// teams with a duty on a product
     on: HashMap<(String, &'static str), Vec<usize>>,
+    /// support people of each product, in good full-timers
+    support: HashMap<usize, f64>,
+    /// people of a department with a duty on a product
+    staff: HashMap<(String, &'static str, String), f64>,
     /// there are more than enough support people
     over: Option<bool>,
     /// also ask for support people when only their split is wrong
@@ -117,6 +122,8 @@ impl Needs {
             at: Places::new(s),
             given: Projects::default(),
             on: HashMap::new(),
+            support: HashMap::new(),
+            staff: HashMap::new(),
             over: None,
             rebalance: false,
         }
@@ -125,6 +132,9 @@ impl Needs {
     pub fn support_have(&mut self, s: &mut GameState, p: usize) -> f64 {
         if *s.products[p].gtm.support > 0.0 {
             return *s.products[p].gtm.support;
+        }
+        if let Some(n) = self.support.get(&p) {
+            return *n;
         }
         let id = s.products[p].id.clone();
         let mut n = 0.0;
@@ -141,6 +151,7 @@ impl Needs {
                 n += share * quality * (*s.people[i].morale / 75.0).min(1.15);
             }
         }
+        self.support.insert(p, n);
         n
     }
     pub fn support_load(&mut self, s: &mut GameState) -> Load {
@@ -177,6 +188,10 @@ impl Needs {
     }
     /// [M83] People of a department with this duty on the product, in every team.
     fn has(&mut self, s: &GameState, p: &str, duty: &'static str, dept: &str) -> f64 {
+        let known = (p.to_owned(), duty, dept.to_owned());
+        if let Some(n) = self.staff.get(&known) {
+            return *n;
+        }
         let teams = self.on(s, p, duty).to_vec();
         let of = |t: usize| {
             let all = self.desk.crew.members(&s.teams[t]);
@@ -184,7 +199,9 @@ impl Needs {
                 .filter(|i| department(&s.people[*i].role) == dept)
                 .count()
         };
-        teams.into_iter().map(of).sum::<usize>() as f64
+        let n = teams.into_iter().map(of).sum::<usize>() as f64;
+        self.staff.insert(known, n);
+        n
     }
     /// Whether this team is the one to ask: teams with the duty by name come first.
     fn asks(&mut self, s: &GameState, t: usize, p: &str, duty: &'static str) -> bool {

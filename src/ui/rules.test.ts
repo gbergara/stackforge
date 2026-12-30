@@ -4,6 +4,7 @@ import { act, type Action, deserialize, newGame, serialize, tick, type GameState
 import { fixture } from "../../scripts/perfFixture";
 import { syncSkills } from "../engine/data/skills";
 import { setLang } from "../i18n";
+import { BIG, inColumns } from "./columns";
 import { changedByHand, pass, play, rulesOn, startRules } from "./rules";
 
 /** What a save keeps. Browsers and the kernel may disagree on the last digit of a logarithm, so numbers are rounded. */
@@ -56,6 +57,51 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
     expect(JSON.parse(serialize(often))).toEqual(JSON.parse(serialize(once)));
     expect(often.people[0]).toBe(me);
   });
+  // [#388] a big company's daily numbers come in columns, and each person reads their own
+  describe("in a big company", () => {
+    const big = serialize(fixture(BIG + 50, 5));
+    /** the same days, copied in one go by a game that is loaded again: nothing is left of the columns */
+    const fresh = (days: number) => {
+      const s = deserialize(big);
+      pass(s, days);
+      return JSON.parse(serialize(s));
+    };
+    it("keep every person exact, the same object, and safe to copy", () => {
+      const s = deserialize(big),
+        me = s.people[0],
+        other = s.people[20],
+        morale = other.morale;
+      for (let day = 0; day < 40; day += 4) pass(s, 4);
+      expect(inColumns(s)).toBe(true);
+      expect(JSON.parse(serialize(s))).toEqual(fresh(40));
+      expect([s.people[0], s.people[20]]).toEqual([me, other]);
+      expect(s.people[20]).toBe(other);
+      expect(other.morale).not.toBe(morale);
+      expect(other.skills).toBe(other.skills);
+      expect(JSON.stringify({ ...other })).toBe(JSON.stringify(other));
+      expect(structuredClone(other)).toEqual(JSON.parse(JSON.stringify(other)));
+    }, 60_000);
+    it("match the kernel's own save", () => {
+      const s = deserialize(big);
+      pass(s, 9);
+      const mine = JSON.parse(serialize(s));
+      changedByHand();
+      play(s, { t: "speed", v: s.speed });
+      expect(JSON.parse(serialize(s)).people).toEqual(mine.people);
+    }, 60_000);
+    it("leave who goes with the last numbers they had", () => {
+      const s = deserialize(big);
+      pass(s, 5);
+      const gone = s.people[30],
+        [next, was] = [s.people[31], JSON.stringify(gone)];
+      play(s, { t: "letGo", id: gone.id });
+      expect(s.people).not.toContain(gone);
+      expect(JSON.stringify(gone)).toBe(was);
+      expect(next).toBe(s.people[30]);
+      pass(s, 5);
+      expect(JSON.stringify(gone)).toBe(was);
+    }, 60_000);
+  });
   it("answer in the player's language", () => {
     setLang("es");
     const [mine] = both(start);
@@ -86,4 +132,18 @@ describe.skipIf(!packed)("the rules on Dzygar, as the screens use them", () => {
     pass(s, 3);
     expect(s.day).toBe(5);
   });
+  it("go on in TypeScript in a big company too", async () => {
+    await startRules();
+    expect(rulesOn()).toBe("Dzygar");
+    const s = fixture(BIG + 5, 6);
+    pass(s, 2);
+    const before = JSON.parse(serialize(s));
+    play(s, { t: "unheardOf" } as never);
+    expect([rulesOn(), inColumns(s)]).toEqual(["TypeScript", true]);
+    expect(JSON.parse(serialize(s)).people).toEqual(before.people);
+    const morale = s.people[40].morale;
+    pass(s, 3);
+    expect(s.day).toBe(before.day + 3);
+    expect(s.people[40].morale).not.toBe(morale);
+  }, 60_000);
 });

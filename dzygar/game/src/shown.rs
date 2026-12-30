@@ -9,11 +9,15 @@ use serde::ser::{
 };
 use serde_json::Error;
 
+use crate::columns;
+use crate::ids::mix;
 use crate::state::GameState;
 
 /// Sent row by row.
 const LISTS: [&str; 4] = ["people", "feed", "products", "teams"];
 
+/// In place of the hash of a field that is sent another way.
+const SKIPPED: u64 = 1;
 /// The hash of each field, in the order of the struct, as last sent; 0 when it wasn't there.
 type Fields = Vec<u64>;
 /// The rows of a list as last sent, with their ids.
@@ -26,16 +30,24 @@ pub struct Shown {
 }
 
 impl Shown {
+    /// The changes of a big company, where what changes for everybody every day goes apart (`columns.rs`).
+    pub fn with_columns(&mut self, s: &GameState) -> Result<Vec<u8>, Error> {
+        columns::with_people(&self.but(s, &columns::DAILY)?, &s.people)
+    }
     /// `{"game":{"set":{field:value…},"gone":[field…]},"lists":{list:rows…}}`
     pub fn changes(&mut self, s: &GameState) -> Result<Vec<u8>, Error> {
+        self.but(s, &[])
+    }
+    /// The changes without some fields of the people.
+    fn but(&mut self, s: &GameState, skip: &[&str]) -> Result<Vec<u8>, Error> {
         let mut out = br#"{"game":"#.to_vec();
         fields(s, &mut self.game, &LISTS, &mut out)?;
         out.extend_from_slice(br#","lists":{"#);
         let [people, feed, products, teams] = &mut self.lists;
-        rows("people", &s.people, |x| &x.id, people, &mut out)?;
-        rows("feed", &s.feed, |x| &x.id, feed, &mut out)?;
-        rows("products", &s.products, |x| &x.id, products, &mut out)?;
-        rows("teams", &s.teams, |x| &x.id, teams, &mut out)?;
+        rows("people", &s.people, |x| &x.id, people, skip, &mut out)?;
+        rows("feed", &s.feed, |x| &x.id, feed, &[], &mut out)?;
+        rows("products", &s.products, |x| &x.id, products, &[], &mut out)?;
+        rows("teams", &s.teams, |x| &x.id, teams, &[], &mut out)?;
         out.extend_from_slice(b"}}");
         Ok(out)
     }
@@ -48,6 +60,7 @@ fn rows<T: Serialize>(
     list: &[T],
     id: fn(&T) -> &str,
     shown: &mut Rows,
+    skip: &[&str],
     out: &mut Vec<u8>,
 ) -> Result<(), Error> {
     let start = out.len();
@@ -83,7 +96,7 @@ fn rows<T: Serialize>(
             out.push(b',');
         }
         out.extend_from_slice(format!("[{i},").as_bytes());
-        if fields(x, known, &[], out)? {
+        if fields(x, known, skip, out)? {
             out.push(b']');
             any = true;
         } else {
@@ -150,6 +163,7 @@ impl SerializeStruct for Parts<'_> {
         value: &T,
     ) -> Result<(), Error> {
         if self.skip.contains(&key) {
+            self.note(SKIPPED); // the next fields keep their places
             return Ok(());
         }
         let mut now = Hash(0);
@@ -167,7 +181,9 @@ impl SerializeStruct for Parts<'_> {
         serde_json::to_writer(&mut *self.out, value)
     }
     fn skip_field(&mut self, key: &'static str) -> Result<(), Error> {
-        if self.note(0) != 0 {
+        if self.skip.contains(&key) {
+            self.note(SKIPPED);
+        } else if self.note(0) != 0 {
             self.gone.push(key);
         }
         Ok(())
@@ -177,12 +193,12 @@ impl SerializeStruct for Parts<'_> {
     }
 }
 
-/// A value's hash, without writing it as text: the hash Firefox and the Rust compiler use for their tables (FxHash). Each
+/// A value's hash (FxHash, `ids::mix`), without writing it as text. Each
 /// step is one to one, so a single number that changes always changes it.
 struct Hash(u64);
 impl Hash {
     fn add(&mut self, x: u64) {
-        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
+        self.0 = mix(self.0, x);
     }
 }
 macro_rules! hash {

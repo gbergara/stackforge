@@ -1,5 +1,7 @@
 //! What team leads and directors ask for: people, team changes, and the posts they open themselves when you let them
 //! (`leadershipTick` in `src/engine/leadership.ts`).
+use std::collections::HashMap;
+
 use serde_json::json;
 
 use crate::applicants::headroom;
@@ -8,6 +10,7 @@ use crate::crew::{TOP_MANAGER, department, is_founder, lead_share};
 use crate::desks::Preferences;
 use crate::feed::{Value, feed, msg, render};
 use crate::hiring::{blocked, team_name};
+use crate::ids::{Places, places};
 use crate::js::{euros, grouped, pow, text};
 use crate::json::Num;
 use crate::layoffs::hiring_freeze;
@@ -38,6 +41,15 @@ fn at(s: &GameState, id: &str) -> Option<usize> {
 fn members<'a>(s: &'a GameState, t: &'a Team) -> impl Iterator<Item = (usize, &'a Person)> {
     let all = t.members.iter().filter_map(|id| at(s, id));
     all.map(|i| (i, &s.people[i]))
+}
+/// The same, when many teams are looked at.
+fn members_at<'a>(
+    s: &'a GameState,
+    at: &'a Places,
+    t: &'a Team,
+) -> impl Iterator<Item = (usize, &'a Person)> {
+    let all = t.members.iter().filter_map(|id| at.get(id));
+    all.map(|i| (*i, &s.people[*i]))
 }
 fn leads(p: &Person) -> bool {
     !is_founder(p) && lead_share(p) > 0.0
@@ -115,11 +127,12 @@ pub fn delegated(s: &mut GameState) -> usize {
         return 0;
     }
     let mut out = Vec::new();
+    let at = places(&s.people);
     for x in asked_for(s) {
         let t = &s.teams[x.team];
         let above =
             |a: &Person, b: &Person| b.level > a.level || (b.level == a.level && b.lead > a.lead);
-        let all = members(s, t).map(|m| m.1).filter(|p| leads(p));
+        let all = members_at(s, &at, t).map(|m| m.1).filter(|p| leads(p));
         let Some(lead) = all.reduce(|a, b| if above(a, b) { b } else { a }) else {
             continue;
         };
@@ -196,12 +209,25 @@ fn rebalance(s: &mut GameState) {
     }
     let mut needs = Needs::new(s);
     needs.rebalance = true;
+    let all: Vec<_> = (0..s.teams.len()).map(|t| needs.of(s, t)).collect();
+    // teams with two or more people of a role
+    let mut spare: HashMap<String, Vec<usize>> = HashMap::new();
+    let at = places(&s.people);
+    for o in 0..s.teams.len() {
+        let mut roles: Vec<&str> = members_at(s, &at, &s.teams[o])
+            .map(|(_, p)| &*p.role)
+            .collect();
+        roles.sort_unstable();
+        for same in roles.chunk_by(|a, b| a == b).filter(|x| x.len() >= 2) {
+            spare.entry(same[0].to_owned()).or_default().push(o);
+        }
+    }
     for t in 0..s.teams.len() {
-        let Some(need) = needs.of(s, t).into_iter().next() else {
+        let Some(need) = all[t].first().cloned() else {
             continue;
         };
-        for o in 0..s.teams.len() {
-            if o == t || needs.of(s, o).iter().any(|n| n.role == need.role) {
+        for &o in spare.get(&need.role).into_iter().flatten() {
+            if o == t || all[o].iter().any(|n| n.role == need.role) {
                 continue;
             }
             let same: Vec<_> = members(s, &s.teams[o])
@@ -423,15 +449,20 @@ pub fn leadership(s: &mut GameState) {
         return;
     }
     rebalance(s);
+    // what the teams ask for, until one gets something
+    let mut asked: Option<Vec<Ask>> = None;
+    let at = places(&s.people);
     for t in 0..s.teams.len() {
-        let all = members(s, &s.teams[t]).filter(|(_, p)| leads(p));
+        let all = members_at(s, &at, &s.teams[t]).filter(|(_, p)| leads(p));
         let best = all.reduce(|a, b| if b.1.lead > a.1.lead { b } else { a });
         let Some((i, lead)) = best else { continue };
         if *s.day - lead.last_ask.map_or(-99.0, |d| d.0) < PATIENCE {
             continue;
         }
         let (name, skill, level) = (lead.name.clone(), *lead.lead, *lead.level);
-        if let Some(x) = asked_for(s).into_iter().find(|x| x.team == t) {
+        let all = asked.get_or_insert_with(|| asked_for(s));
+        if let Some(x) = all.iter().find(|x| x.team == t).cloned() {
+            asked = None;
             s.people[i].last_ask = Some(s.day);
             // better leaders know when to ask for seniority
             let wanted = if skill > 60.0 { 2.0 } else { 1.0 };
@@ -443,6 +474,7 @@ pub fn leadership(s: &mut GameState) {
         }
         if level >= TOP_MANAGER - 1.0 || (level >= 4.0 && skill >= 65.0) {
             reshape(s, i, t);
+            asked = None;
         }
     }
 }

@@ -1,8 +1,8 @@
 //! How much each person gets done: hours, tiredness, morale, equipment, leadership and team size. Worked out once
 //! per step; nobody joins, leaves or changes job during one.
-use std::collections::HashMap;
 
 use crate::data::{Role, SKILLS, TASKS, task_skills};
+use crate::ids::{Places, ids, places};
 use crate::js::pow;
 use crate::json::Num;
 use crate::skills::{RoleInfo, Roles, Skills, read, sync};
@@ -41,16 +41,13 @@ impl Role {
 
 /// Who is on whose team, by position in the list of people.
 pub struct Roster {
-    at: HashMap<String, usize>,
+    at: Places,
     team: Vec<Option<usize>>,
     members: Vec<Vec<usize>>,
 }
 impl Roster {
     pub fn new(s: &GameState) -> Self {
-        let mut at = HashMap::with_capacity(s.people.len());
-        for (i, p) in s.people.iter().enumerate() {
-            at.entry(p.id.clone()).or_insert(i);
-        }
+        let at = places(&s.people);
         let mut team = vec![None; s.people.len()];
         let mut members = Vec::with_capacity(s.teams.len());
         for (t, x) in s.teams.iter().enumerate() {
@@ -65,6 +62,20 @@ impl Roster {
             members.push(known);
         }
         Self { at, team, members }
+    }
+    /// Only one person's team, for `mates`.
+    pub fn around(s: &GameState, i: usize) -> Self {
+        let mine = s.teams.iter().find(|t| t.members.contains(&s.people[i].id));
+        let members: &[String] = mine.map_or(&[], |t| &t.members);
+        let at = ids(&s.people, members.iter().map(String::as_str));
+        let known = members.iter().filter_map(|m| at.get(m.as_str()).copied());
+        let mut team = vec![None; s.people.len()];
+        team[i] = mine.map(|_| 0);
+        Self {
+            members: vec![known.collect()],
+            at: Places::default(),
+            team,
+        }
     }
     pub fn person(&self, id: &str) -> Option<usize> {
         self.at.get(id).copied()
@@ -262,7 +273,7 @@ struct Output {
 
 pub struct Crew {
     pub roles: Roles,
-    at: HashMap<String, usize>,
+    at: Places,
     team: Vec<Option<usize>>,
     people: Vec<Output>,
 }
@@ -272,10 +283,7 @@ impl Crew {
         let roles = Roles::default();
         let (era, lead) = (Era::new(s), Leadership::new(s, &roles));
         let stressed = s.money_stress();
-        let mut at = HashMap::with_capacity(s.people.len());
-        for (i, p) in s.people.iter().enumerate() {
-            at.entry(p.id.clone()).or_insert(i);
-        }
+        let at = places(&s.people);
         let output = |p: &Person| {
             let role = roles.index(&p.role);
             Output {

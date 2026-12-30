@@ -4,12 +4,13 @@
 use serde_json::json;
 
 use crate::actions::{Action, Reply, act};
-use crate::careers::{craft, performance, probation_days, role_label, title};
-use crate::crew::{Roster, is_founder};
+use crate::careers::{craft, in_department, performance, probation_days, role_label, title};
+use crate::crew::{Roster, is_c_level, is_founder};
 use crate::equipment::store;
 use crate::events;
 use crate::feed::{feed, msg};
 use crate::hr::capacity;
+use crate::ids::{Ids, ids};
 use crate::js::{euros, round};
 use crate::json::{Json, Num};
 use crate::managers::evidence;
@@ -44,9 +45,9 @@ const ABOUT_SOMEONE: [&str; 11] = [
     "replaceNotice",
 ];
 /// Why a choice can no longer be carried out.
-fn obstacle(s: &GameState, a: &Json) -> Option<&'static str> {
+fn obstacle(s: &GameState, at: &Ids, a: &Json) -> Option<&'static str> {
     let text = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or_default();
-    let someone = |id: &str| s.people.iter().find(|p| p.id == id);
+    let someone = |id: &str| at.get(id).map(|i| &s.people[*i]);
     let team = |id: &str| s.teams.iter().any(|t| t.id == id);
     let when = |bad: bool, why: &'static str| bad.then_some(why);
     let left = "The person is no longer on the team.";
@@ -94,15 +95,25 @@ fn obstacle(s: &GameState, a: &Json) -> Option<&'static str> {
         _ => None,
     }
 }
+/// Everybody the questions are about.
+fn about<'a>(asked: impl Iterator<Item = &'a FeedItem>) -> impl Iterator<Item = &'a str> {
+    asked.flat_map(|f| f.choices.iter().flatten().flat_map(|c| who(&c.action)))
+}
+fn who(a: &Json) -> impl Iterator<Item = &str> {
+    let one = ["id", "person"].into_iter().filter_map(|k| a.get(k));
+    let many = a.get("people").and_then(Json::as_array);
+    one.chain(many.into_iter().flatten())
+        .filter_map(Json::as_str)
+}
 /// Why a question makes no sense any more: every choice is impossible, or one about a person who can't do it.
-fn stale(s: &GameState, f: &FeedItem) -> Option<&'static str> {
+fn stale(s: &GameState, at: &Ids, f: &FeedItem) -> Option<&'static str> {
     let kind = |a: &Json| a.get("t").and_then(Json::as_str).map(str::to_owned);
     let real = f.choices.iter().flatten().map(|c| &c.action);
     let real: Vec<_> = real
         .filter(|a| kind(a).as_deref() != Some("noop"))
         .map(|a| {
             let personal = kind(a).is_some_and(|k| ABOUT_SOMEONE.contains(&k.as_str()));
-            (obstacle(s, a), personal)
+            (obstacle(s, at, a), personal)
         })
         .collect();
     if real.iter().all(|x| x.0.is_some()) {
@@ -127,7 +138,8 @@ pub fn resolve(s: &mut GameState, id: &str, choice: usize) -> Reply {
         return gone();
     };
     let action = c.action.clone();
-    if let Some(why) = obstacle(s, &action).or_else(|| stale(s, f)) {
+    let people = ids(&s.people, who(&action).chain(about([f].into_iter())));
+    if let Some(why) = obstacle(s, &people, &action).or_else(|| stale(s, &people, f)) {
         close(&mut s.feed[at]);
         return Some(msg(
             "That decision is no longer available: {{reason}}",
@@ -158,15 +170,23 @@ fn review_year(title: &str) -> Option<f64> {
 /// Closes open questions that no longer make sense, or are older than 45 days.
 pub fn expire_decisions(s: &mut GameState) {
     let (day, year) = (*s.day, s.year());
-    for i in 0..s.feed.len() {
-        let f = &s.feed[i];
-        if f.done == Some(true) || f.choices.as_ref().is_none_or(Vec::is_empty) {
-            continue;
-        }
+    let open = |f: &FeedItem| f.done != Some(true) && f.choices.iter().flatten().next().is_some();
+    if !s.feed.iter().any(open) {
+        return;
+    }
+    let people = ids(&s.people, about(s.feed.iter().filter(|f| open(f))));
+    // closing one changes nothing the others ask about
+    let over = |f: &FeedItem| {
         let old = day - *f.day > 45.0 || review_year(&f.title).is_some_and(|y| y < year);
-        if old || stale(s, f).is_some() {
-            close(&mut s.feed[i]);
-        }
+        old || stale(s, &people, f).is_some()
+    };
+    let all = s.feed.iter().enumerate();
+    let over: Vec<usize> = all
+        .filter(|(_, f)| open(f) && over(f))
+        .map(|(i, _)| i)
+        .collect();
+    for i in over {
+        close(&mut s.feed[i]);
     }
 }
 
@@ -403,6 +423,11 @@ pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
     // [M91] exit interview: with HR you learn what drove them out (Lee & Mitchell 1994)
     let hr = (why == "resigned")
         .then(|| {
+            // the interviewers are who is left; without them only a head or one of theirs changes that
+            let p = &s.people[i];
+            if !is_c_level(p) && !in_department(s, p, "people") {
+                return capacity(s, "people");
+            }
             let p = s.people.remove(i);
             let hr = capacity(s, "people");
             s.people.insert(i, p);
@@ -410,7 +435,7 @@ pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
         })
         .filter(|hr| hr.cap > 0.0);
     let reasons = hr.is_some().then(|| {
-        let mut all = morale::parts(s, &Roster::new(s), i);
+        let mut all = morale::parts(s, &Roster::around(s, i), i);
         all.retain(|(k, v)| *v < 0.0 && *k != "Base");
         all.sort_by(|a, b| a.1.total_cmp(&b.1));
         all.truncate(2);

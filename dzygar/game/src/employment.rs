@@ -5,6 +5,7 @@ use crate::crew::is_founder;
 use crate::feed::{Value, feed, join, msg};
 use crate::hiring::{covers, fee, fee_for, invoice_rate};
 use crate::hr::legal;
+use crate::ids::next_to;
 use crate::js::{euros, pow, round};
 use crate::json::Num;
 use crate::leavers::{depart, first_word};
@@ -236,14 +237,11 @@ pub fn employment_month(s: &mut GameState) {
         misplaced(s);
     }
     let ids: Vec<String> = s.people.iter().map(|p| p.id.clone()).collect();
-    // someone may leave on the way, so each is looked for again: from where the one before was, which is next to them
-    let mut near = 0;
+    let mut near = 0; // someone may leave on the way
     for id in ids {
-        let mut order = (near..s.people.len()).chain(0..near.min(s.people.len()));
-        let Some(i) = order.find(|i| s.people[*i].id == id) else {
+        let Some(i) = next_to(&s.people, &mut near, &id) else {
             continue;
         };
-        near = i;
         if !is_founder(&s.people[i]) {
             one_month(s, i);
         }

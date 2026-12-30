@@ -1,11 +1,10 @@
 //! Holidays: asked for, answered, taken or lost (`src/engine/vacation.ts`).
-use std::collections::HashMap;
-
 use serde_json::json;
 
 use crate::crew::is_founder;
 use crate::fatigue::work_country;
 use crate::feed::{feed, msg};
+use crate::ids::{Places, places};
 use crate::json::Num;
 use crate::leavers::first_word;
 use crate::managers::{back_office_lead, judgement, manager};
@@ -80,7 +79,12 @@ pub fn job_holidays(s: &GameState, day: f64) -> f64 {
 }
 
 pub fn close(s: &mut GameState, id: &str) {
-    close_questions(s, |a| a["t"] == "vacation" && a["id"] == id);
+    // a few fields in a row: quicker than looking each up
+    let is = |a: &crate::json::Json, k: &str, v: &str| {
+        let mut all = a.as_object().into_iter().flatten();
+        all.any(|(x, y)| x == k && y == v)
+    };
+    close_questions(s, |a| is(a, "id", id) && is(a, "t", "vacation"));
 }
 /// Answers a request: `ok`, `move` (two weeks later) or `no`. Returns what comes of it.
 pub fn answer(s: &mut GameState, i: usize, choice: &str) -> Option<FeedMessage> {
@@ -116,8 +120,6 @@ pub fn answer(s: &mut GameState, i: usize, choice: &str) -> Option<FeedMessage> 
         ],
     ))
 }
-/// Where each person is in the list.
-type Places = HashMap<String, usize>;
 /// Team mates away between two days.
 fn away(s: &GameState, at: &Places, team: usize, id: &str, from: f64, to: f64) -> usize {
     let off = |m: &&String| {
@@ -235,7 +237,7 @@ pub fn vacations(s: &mut GameState) {
     let month = month as usize - 1;
     let day = *s.day;
     let weekday = (1..=5).contains(&date.weekday());
-    let mut places: Option<Places> = None;
+    let mut at: Option<Places> = None;
     for i in 0..s.people.len() {
         let p = &mut s.people[i];
         if let Some(v) = p.vac.take_if(|v| day > *v.to) {
@@ -270,11 +272,7 @@ pub fn vacations(s: &mut GameState) {
         s.people[i].vac_req = Some(req.clone());
         let id = &s.people[i].id;
         let team = s.teams.iter().position(|t| t.members.contains(id));
-        let at = places.get_or_insert_with(|| {
-            // the first with an id, as when they're looked for one by one
-            let ids = s.people.iter().map(|p| p.id.clone());
-            ids.enumerate().rev().map(|(i, id)| (id, i)).collect()
-        });
+        let at = at.get_or_insert_with(|| places(&s.people));
         if !delegated(s, at, i, team, &req) {
             ask(s, at, i, team, &req, (5..=7).contains(&month));
         }

@@ -249,6 +249,10 @@ impl WasmGame for Rules {
                 let mut shown = w.shown.lock().map_err(|_| "game.badAnswer")?;
                 shown.changes(&w.game).map_err(|_| "game.badAnswer")
             }
+            4 => {
+                let mut shown = w.shown.lock().map_err(|_| "game.badAnswer")?;
+                shown.with_columns(&w.game).map_err(|_| "game.badAnswer")
+            }
             _ => Err("game.unknownQuery"),
         }
     }

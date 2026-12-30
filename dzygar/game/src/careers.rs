@@ -4,6 +4,7 @@ use serde_json::json;
 use crate::crew::{Roster, TOP_MANAGER, department, is_founder, lead_share, role_of};
 use crate::feed::{feed, join, msg};
 use crate::hr;
+use crate::ids::next_to;
 use crate::js::{euros, exp, ln, round};
 use crate::json::{Json, Map, Num};
 use crate::leavers::{depart, first_word, let_go};
@@ -764,8 +765,11 @@ fn attrition(s: &mut GameState) {
         return;
     }
     let mut keeps = None;
+    let mut near = 0;
     for id in ids(s, &|_| true) {
-        let Some(i) = at(s, &id) else { continue };
+        let Some(i) = next_to(&s.people, &mut near, &id) else {
+            continue;
+        };
         if over(&s.people[i]) {
             depart(s, &id, "resigned");
             keeps = None;
