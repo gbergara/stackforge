@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
 import { act, newGame, tick, deserialize, serialize } from "./index";
 import { makePerson } from "./hiring";
-import { canPay, createProduct, launch, maxPrice, priceEffect, refPrice } from "./products";
+import { canPay, createProduct, dealPace, launch, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function setup(seed: number) {
@@ -92,5 +92,41 @@ describe("[#77] prices have a market", () => {
     expect(() => {
       for (let i = 0; i < 5; i++) tick(t);
     }).not.toThrow();
+  });
+});
+
+describe("[#360] business deals have a limit", () => {
+  it("dearer contracts are fewer: a year of deals is worth one quota, whatever the price", () => {
+    const { s, p } = setup(3);
+    p.users = 0;
+    const sold = (price: number) => {
+      p.price = price;
+      return 24 * dealPace(s, p) * 25 * price * 0.8 * 12;
+    };
+    expect(sold(200)).toBeCloseTo(salesQuota(s), 0);
+    expect(sold(400)).toBeCloseTo(salesQuota(s), 0);
+    p.price = 5;
+    expect(dealPace(s, p)).toBe(1); // small deals: two a month, as always
+  });
+  it("your products share one market: a second one there finds fewer buyers, one for another industry doesn't", () => {
+    const { s, p } = setup(3);
+    p.industry = "utilities";
+    p.users = 0;
+    const fresh = dealPace(s, p);
+    p.users = seatMarket(s, p).size / 2;
+    const twin = createProduct(s, {
+      name: "Twin",
+      cat: "saas",
+      model: "sub",
+      stack: STACK,
+      features: ["Invoicing"],
+      industry: "utilities",
+    });
+    const other = createProduct(s, { name: "Other", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], industry: "retail" });
+    expect(seatMarket(s, twin).left).toBeCloseTo(0.5, 5);
+    expect(dealPace(s, p)).toBeCloseTo(fresh / 2, 5);
+    expect(seatMarket(s, other).left).toBe(1);
+    p.users *= 3;
+    expect(dealPace(s, twin)).toBe(0);
   });
 });

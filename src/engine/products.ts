@@ -17,6 +17,7 @@ import { TICKETS_PER_DAY } from "./work";
 import type { Feature, GameState, Product, Task } from "./types";
 import type { StackGroup } from "./data/tech";
 import { CATS, MODELS, MODEL_HOW, ELASTICITY, type CategoryId, type Model } from "./data/categories";
+import { marketPay } from "./data/people";
 import { STACKS } from "./data/tech";
 import { dateOf, feed, repAdd, rng, uid, year, yearFrac } from "./core";
 import { adbudg, bassStep, bayesAvg, clamp, goelOkumotoFound, kanoDelight, logistic, normCdf } from "./models";
@@ -327,6 +328,26 @@ export function productMarket(s: GameState, p: Product) {
   return { M, cat, h, rp, pr };
 }
 
+/** Seats in a typical business deal. */
+export const DEAL_SEATS = 25;
+/** [#360] A salesperson sells about 4.6 times their full pay a year in new contracts (Bridge Group 2026); full pay is
+ * twice the fixed pay (the usual 50/50 split). */
+export const QUOTA_PAY = 4.6;
+export const salesQuota = (s: GameState) => QUOTA_PAY * 2 * 12 * marketPay(1, year(s));
+/** [#360] Seats businesses could take in this product's market, and the ones your own products there already have. */
+export function seatMarket(s: GameState, p: Product) {
+  const size = CATS[p.cat].M * indMarket(s, p) * hypeFactor(s, p.cat) * platformReach(p, yearFrac(s)).reach * DEAL_SEATS,
+    sold = s.products.reduce((a, x) => a + (x.cat === p.cat && (x.industry ?? "") === (p.industry ?? "") ? x.users : 0), 0);
+  return { size, sold, left: size > 0 ? clamp(1 - sold / size, 0, 1) : 0 };
+}
+/** [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to a
+ * salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957). */
+export function dealPace(s: GameState, p: Product): number {
+  if (!CATS[p.cat].b2b) return 1;
+  const contract = DEAL_SEATS * p.price * 0.8 * 12;
+  return Math.min(1, salesQuota(s) / (24 * Math.max(1, contract))) * seatMarket(s, p).left;
+}
+
 /** One day of market and quality dynamics for a product in beta or live. */
 export function productDay(s: GameState, p: Product) {
   if (p.stage !== "dev" && !(s.rivals ?? []).some((x) => x.cat === p.cat)) seedRivals(s, p.cat);
@@ -532,13 +553,13 @@ export function productDay(s: GameState, p: Product) {
     p.paying = Math.min(p.paying, p.users);
     // [M3] sales deals: enterprise contracts for B2B, sponsorships for consumer products
     // a full-time account executive closes ≈2 business deals a month (SMB SaaS; Bridge Group AE metrics), ≈1 sponsorship for consumer products
-    const pDeal = Math.min(0.5, (cat.b2b ? 0.12 : 0.06) * p.gtm.sales * (R / 4)); // only on days someone sells
+    const pDeal = Math.min(0.5, (cat.b2b ? 0.12 : 0.06) * p.gtm.sales * (R / 4) * dealPace(s, p)); // only on days someone sells
     p.fx.deals = (p.fx.deals ?? 0) * (29 / 30) + pDeal / 30; // daily chance, a month's moving average
     // [#77] a business buys only if the price fits its budget (the same reservation prices)
     if (p.gtm.sales > 0 && r.chance(pDeal) && (!cat.b2b || r.chance(canPay(p)))) {
       p.deals++;
       if (cat.b2b) {
-        const seats = Math.round(r.lognormal(25, 0.6));
+        const seats = Math.round(r.lognormal(DEAL_SEATS, 0.6));
         p.bonusMrr += seats * p.price * 0.8;
         p.users += seats;
         feed(

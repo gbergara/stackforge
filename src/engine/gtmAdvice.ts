@@ -14,7 +14,7 @@ import { jobMarket } from "./hiring";
 import { supportHave, supportNeed } from "./leadership";
 import { hqCountry } from "./ledger";
 import { adbudg } from "./models";
-import { canPay, ticketRate } from "./products";
+import { canPay, dealPace, ticketRate } from "./products";
 import type { GameState, Person, Product } from "./types";
 import { peopleOn } from "./work";
 
@@ -41,7 +41,7 @@ export interface GtmAdvice {
 
 const pMulOf = (m: number) => 1 + adbudg(m, 0, 4, 1.4, 0.6);
 const convOf = (sa: number, b2b: boolean) => 1 + adbudg(sa, 0, b2b ? 1.5 : 0.4, 1.2, 0.8);
-const dealRate = (sa: number, R: number, b2b: boolean) => 30 * Math.min(0.5, (b2b ? 0.12 : 0.06) * sa * (R / 4));
+const dealRate = (sa: number, R: number, b2b: boolean, pace: number) => 30 * Math.min(0.5, (b2b ? 0.12 : 0.06) * sa * (R / 4) * pace);
 
 /** One person's daily effort in a department on this product: today's average per person, else a full-time 0.8. */
 function perHead(s: GameState, p: Product, d: string, total: number) {
@@ -86,8 +86,9 @@ export function gtmAdvice(s: GameState, p: Product): GtmAdvice | null {
 
   // sales: a higher paid conversion on today's customers, and more deals (seats for business products, sponsorships otherwise)
   const es = perHead(s, p, "sales", p.gtm.sales),
+    pace = dealPace(s, p), // [#360] the quota, and the buyers left
     convGain = p.model === "ads" ? 0 : p.paying * p.price * (convOf(sa + es, b2b) / convOf(sa, b2b) - 1),
-    moreDeals = (dealRate(sa + es, R, b2b) - dealRate(sa, R, b2b)) * (b2b ? canPay(p) : 1),
+    moreDeals = (dealRate(sa + es, R, b2b, pace) - dealRate(sa, R, b2b, pace)) * (b2b ? canPay(p) : 1),
     dealGain = b2b ? moreDeals * 25 * p.price * 0.8 * kept : moreDeals * 1500 * (1 + p.users / 50000);
   const sales: GtmOption = {
     role: "sales",

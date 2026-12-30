@@ -44,7 +44,18 @@ import { dateOf } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
-import { maxPrice, priceEffect, refPrice, adChurn, bestAdRate, launchEligible, ratingParts, stackOpt } from "../../engine/products";
+import {
+  maxPrice,
+  priceEffect,
+  refPrice,
+  adChurn,
+  bestAdRate,
+  launchEligible,
+  ratingParts,
+  salesQuota,
+  seatMarket,
+  stackOpt,
+} from "../../engine/products";
 import { confidence } from "../../engine/advice";
 import { launchAdvice, launchCouncil, launchPathLabel } from "../../engine/launchAdvice";
 import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
@@ -1037,6 +1048,18 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
                   { v0: Math.round(lam * 10) / 10, v1: Math.round(THETA * 100) },
                 )}
               </p>
+              {CATS[p.cat].b2b && p.stage === "live" && (
+                <p className="mute small">
+                  {tr(
+                    "Business deals: this market has room for about {{size}} seats and your products there have {{sold}}, so deals get rarer as it fills up. Dearer contracts are fewer too: a salesperson signs about {{quota}} a year at most.",
+                    {
+                      size: fmtN(Math.round(seatMarket(s, p).size)),
+                      sold: fmtN(Math.round(seatMarket(s, p).sold)),
+                      quota: fmt$(salesQuota(s)),
+                    },
+                  )}
+                </p>
+              )}
             </div>
           )}
           {tab === "sales" && <GtmAdviceCard s={s} p={p} />}

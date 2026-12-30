@@ -3,6 +3,7 @@
 use crate::feed::{feed, msg};
 use crate::js::{euros, pow, round, text, to_places};
 use crate::json::Num;
+use crate::living::market_pay;
 use crate::market::{
     Pressure, Reach, bass, channel, devices, hype, logistic, pressure, seed_rivals, spread,
 };
@@ -889,18 +890,51 @@ fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
     let p = &mut s.products[at];
     p.paying = Num(p.paying.min(*p.users));
 }
+/// Seats in a typical business deal.
+const DEAL_SEATS: f64 = 25.0;
+/// [#360] What a salesperson sells a year, in times their full pay (Bridge Group 2026).
+const QUOTA_PAY: f64 = 4.6;
+/// [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to
+/// a salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957).
+fn deal_pace(s: &GameState, p: &Product) -> f64 {
+    let c = p.category();
+    if !c.b2b {
+        return 1.0;
+    }
+    let open = missing_rules(s, p).next().is_none();
+    let industry = if open { p.industry_share() } else { 0.0 };
+    let reach = devices(p, s.year_frac()).reach;
+    let size = c.size * industry * hype(s, c) * reach * DEAL_SEATS;
+    let made_for = |x: &Product| x.industry.clone().unwrap_or_default();
+    let same = |x: &&Product| x.cat == p.cat && made_for(x) == made_for(p);
+    let sold = s
+        .products
+        .iter()
+        .filter(same)
+        .fold(0.0, |a, x| a + *x.users);
+    let left = if size > 0.0 {
+        (1.0 - sold / size).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    // full pay is twice the fixed pay
+    let quota = QUOTA_PAY * 2.0 * 12.0 * market_pay(1.0, s.year(), false);
+    let contract = DEAL_SEATS * *p.price * 0.8 * 12.0;
+    (quota / (24.0 * contract.max(1.0))).min(1.0) * left
+}
 /// Sales close a deal now and then: a company's seats, or a sponsorship.
 fn sales(s: &mut GameState, at: usize, c: &Category, stars: f64, day: &Effects) {
     let today = s.day;
+    let pace = deal_pace(s, &s.products[at]);
     let p = &mut s.products[at];
     let often = if c.b2b { 0.12 } else { 0.06 };
-    let chance = (often * *p.gtm.sales * (stars / 4.0)).min(0.5);
+    let chance = (often * *p.gtm.sales * (stars / 4.0) * pace).min(0.5);
     p.fx.deals = Num(*p.fx.deals * (29.0 / 30.0) + chance / 30.0);
     let (selling, pays) = (*p.gtm.sales > 0.0, p.can_pay());
     if selling && s.rng().chance(chance) && (!c.b2b || s.rng().chance(pays)) {
         *s.products[at].deals += 1.0;
         if c.b2b {
-            let seats = round(s.rng().lognormal(25.0, 0.6));
+            let seats = round(s.rng().lognormal(DEAL_SEATS, 0.6));
             let p = &mut s.products[at];
             let monthly = seats * *p.price * 0.8;
             *p.bonus_mrr += monthly;

@@ -2154,9 +2154,9 @@ export const DOCS: Doc[] = [
     grp: "Products",
     name: "Sales deals",
     drives: "Enterprise contracts (B2B) and sponsorships (consumer)",
-    f: "Daily deal chance = min(50%, rate × sales effort × rating / 4)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.",
+    f: "Daily deal chance = min(50%, rate × sales effort × rating / 4 × pace)\nRate = 12% for businesses or 6% for consumers. An unrated product uses 3.\nPace (businesses only; 1 for consumers) = min(1, quota ÷ (24 × contract)) × max(0, 1 − seats sold ÷ seats in the market)\nQuota = 4.6 × a salesperson's full pay a year (2 × 12 × the market pay of a Regular). Contract = 25 seats × 80% of list price × 12.\nSeats in the market = category market × industry share × hype × device reach × 25. Seats sold = users of all your products of that category and industry.\nBusiness deals also require a budget check.\nSeats = round(Lognormal(25, 0.6)) at 80% of list price.\nConsumer sponsorship = round(Lognormal(1500, 0.5) × (1 + users / 50000)) in euros.\nPaid once on the deal date. No expiry or renewal.",
     p: [],
-    ref: "Poisson arrivals thinned by win rate; lognormal deal sizes: Mitzenmacher, M. (2004). Internet Mathematics 1(2).",
+    ref: "Poisson arrivals thinned by win rate; lognormal deal sizes: Mitzenmacher, M. (2004). Internet Mathematics 1(2). Quota: The Bridge Group (2026), AE Models, Motions and Metrics (median quota 4.6 times on-target earnings). Saturation: Vidale, M. L. & Wolfe, H. B. (1957), An Operations-Research Study of Sales Response to Advertising, Operations Research 5(3).",
   },
   {
     id: "support",
@@ -2823,7 +2823,11 @@ const LINKS: Record<string, [string, string][]> = {
     ["ADBUDG and advertising response", "https://en.wikipedia.org/wiki/Advertising_elasticity_of_demand"],
     ["Little's decision calculus (1970)", "https://pubsonline.informs.org/doi/10.1287/mnsc.16.8.B466"],
   ],
-  deals: [["Sales funnel", "https://en.wikipedia.org/wiki/Purchase_funnel"]],
+  deals: [
+    ["Bridge Group: AE quotas (2026)", "https://www.bridgegroupinc.com/research/2026-ae-models-motions-metrics"],
+    ["Vidale & Wolfe (1957)", "https://doi.org/10.1287/opre.5.3.370"],
+    ["Sales funnel", "https://en.wikipedia.org/wiki/Purchase_funnel"],
+  ],
   support: [
     ["Erlang (queues)", "https://en.wikipedia.org/wiki/Erlang_(unit)"],
     ["Little's law", "https://en.wikipedia.org/wiki/Little%27s_law"],
