@@ -3,6 +3,13 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.150.1](https://github.com/gbergara/stackforge/compare/v0.150.0...v0.150.1) (2026-12-30)
+
+### 🐛 Fixes
+
+* **career:** employers pay up to the top of their range to poach you, so changing jobs no longer raises your pay without end (fixes [#389](https://github.com/gbergara/stackforge/issues/389)) ([69508ab](https://github.com/gbergara/stackforge/commit/69508abd0be5bdea39f0f65f894605db024a4883))
+* **products:** a product without a server can keep its data in local files instead of a database (fixes [#391](https://github.com/gbergara/stackforge/issues/391)) ([558bdaa](https://github.com/gbergara/stackforge/commit/558bdaa5f866f0c5c86f485023bc933dcda5ff07))
+
 ## [0.150.0](https://github.com/gbergara/stackforge/compare/v0.149.2...v0.150.0) (2026-12-30)
 
 ### ✨ Features
