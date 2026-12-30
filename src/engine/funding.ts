@@ -35,7 +35,7 @@ export const ROUNDS: RoundDef[] = [
   { k: "C", l: "Series C", inv: 40_000_000, floor: 150_000_000 },
   { k: "ipo", l: "IPO", inv: 150_000_000, floor: 800_000_000 },
 ];
-const CLIMATE: Record<number, [number, string]> = {
+export const CLIMATE: Record<number, [number, string]> = {
   1998: [0.5, kept("Venture capital is scarce outside the US, but the internet is the talk of the town.")],
   1999: [1.1, kept("Dot-com fever: investors fund anything with .com in the name.")],
   2000: [1.3, kept("The bubble's peak. Money is everywhere, until it isn't.")],
@@ -306,7 +306,7 @@ export function termSheet(s: GameState, a: "accept" | "counter" | "walk"): strin
   feed(
     s,
     "good",
-    `${o.l} closed`,
+    feedMsg("{{l}} closed", { l: feedMsg(o.l) }),
     feedMsg("+{{v0}} from {{by}}. They now own {{v2}}% of the company; you keep {{v3}}%.", {
       v0: fmt$(o.inv),
       by: o.by,

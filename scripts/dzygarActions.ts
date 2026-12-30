@@ -15,7 +15,12 @@ import { INDUSTRY, type IndustryId } from "../src/engine/data/industries";
 import { STACKS, TECH, type StackGroup } from "../src/engine/data/tech";
 import { CITIES, cityById } from "../src/engine/data/offices";
 import { syncSkills } from "../src/engine/data/skills";
-import { PERKS } from "../src/engine/data/gear";
+import { GEAR, PERKS } from "../src/engine/data/gear";
+import { EVENTS } from "../src/engine/events";
+import { lendersNow } from "../src/engine/finance";
+import { nextRound, ROUNDS } from "../src/engine/funding";
+import { usedPCs } from "../src/engine/gear";
+import { EXCHANGES, listCompany } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
 import { dealsMonth } from "../src/engine/acquisitions";
 import { spinLocations } from "../src/engine/outsourcing";
@@ -417,6 +422,90 @@ const relative = (s: GameState, r: Rng) => {
   if (r.chance(0.3)) s.home.id = "parents";
 };
 
+/** loans, money and a past good enough to borrow more, or not */
+const owing = (s: GameState, r: Rng) => {
+  ready(s, r);
+  if (r.chance(0.8)) s.creditBan = 0;
+  if (r.chance(0.7)) s.firstRevDay = s.day - r.int(100, 900);
+  if (r.chance(0.6)) for (const m of s.monthly) m.rev = m.cost * r.range(1, 3);
+  if (r.chance(0.4)) s.loanApps = [];
+  if (r.chance(0.5)) s.pbankDay = s.day - r.int(0, 400);
+  if (r.chance(0.5)) s.loans.length = Math.min(1, s.loans.length);
+  if (r.chance(0.6)) {
+    const l = r.pick(lendersNow(s));
+    const bal = r.int(500, 20_000);
+    const { kind, guar } = l;
+    const grace = l.grace ?? 0;
+    s.loans.push({
+      id: "ln-x",
+      lid: l.id,
+      lender: l.n,
+      kind,
+      guar,
+      P: bal,
+      bal,
+      apr: 7,
+      term: 24,
+      left: 20,
+      grace,
+      pmt: 90,
+      start: s.day - 90,
+      missed: 0,
+    });
+  }
+};
+const boarded = (s: GameState, r: Rng) => {
+  if (r.chance(0.4)) s.board = undefined;
+  else if (r.chance(0.7)) {
+    const seat = (k: "founder" | "investor" | "independent", i: number) => ({ n: `Member ${i}`, k });
+    const seats = [seat("founder", 0), ...[1, 2, 3].map((i) => seat(r.pick(["investor", "independent"]), i))];
+    s.board = { seats, conf: r.int(5, 95), hist: [], since: 0 };
+  }
+};
+/** a company investors may want */
+const fundable = (s: GameState, r: Rng) => {
+  boarded(s, r);
+  if (s.company) s.company.form = r.pick(["corp", "corp", "llc", "sole"]);
+  s.rounds = ROUNDS.slice(0, r.int(0, 6)).map((x) => ({
+    k: x.k,
+    l: x.l,
+    day: s.day - 90,
+    inv: x.inv,
+    pre: x.floor,
+    by: "Two local angels",
+  }));
+  if (r.chance(0.5)) s.cap = undefined;
+  if (r.chance(0.9)) [s.termSheet, s.pitchAfter] = [undefined, undefined];
+  if (r.chance(0.6) && s.products[0]) s.products[0].mrr = r.pick([9e4, 3e5, 1.2e6, 6e6]);
+  if (r.chance(0.5))
+    for (const p of s.people) if (r.chance(0.2) && !p.founder) Object.assign(p, { role: "accountant", track: "mgr", level: 5 });
+  if (r.chance(0.5)) for (const m of s.monthly) m.rev = m.cost * 3;
+  if (r.chance(0.2)) s.products.forEach((p) => (p.stage = r.pick(["dev", "beta", "live"])));
+  if (r.chance(0.1)) s.products = [];
+};
+/** a company on the stock market, most times past the lock-up */
+const listed = (s: GameState, r: Rng) => {
+  boarded(s, r);
+  rich(s, r);
+  s.cap = [
+    { n: "You", pct: r.range(0.001, 70), color: "#a98bff" },
+    { n: "Halcyon Fund", pct: 12.5, color: "#5ad49a" },
+  ];
+  if (r.chance(0.7)) s.cap.push({ n: "Public shareholders", pct: 17.5, color: "#ff8f6b" });
+  s.stock = undefined;
+  if (r.chance(0.05)) return;
+  listCompany(s, r.range(1e6, 9e8), "ES");
+  const k = s.stock as unknown as NonNullable<GameState["stock"]>;
+  if (r.chance(0.9)) k.lockUntil = s.day;
+  if (r.chance(0.4)) k.issued = [[s.day - r.int(0, 700), r.int(0, 2e7)]];
+};
+/** kit in the store */
+const spares = (s: GameState, r: Rng) => {
+  const g = r.pick(GEAR);
+  const id = r.chance(0.5) ? g.id : r.pick(s.people).gear.mon;
+  if (r.chance(0.95)) (s.spares ??= {})[id] = r.int(1, 3);
+  return id;
+};
 export const ACTIONS: Record<string, Make> = {
   price: (s, r) => ({ t: "price", id: one(r, s.products), price: r.pick([0, r.range(0.5, 200), r.range(0, 1e5)]) }),
   priorities: (s, r) => ({
@@ -1571,5 +1660,147 @@ export const ACTIONS: Record<string, Make> = {
   setRoute: (s, r) => {
     const id = accounts(s, r);
     return own(s, r, { t: "setRoute", what: r.pick(["pay", "living", "a", "home"]), id });
+  },
+  applyLoan: (s, r) => {
+    owing(s, r);
+    const l = r.pick(lendersNow(s));
+    if (r.chance(0.1)) s.loanApps.push({ id: "la-y", lid: l.id, amt: 900, term: 12, day: s.day, decide: s.day + 5, p: 0.5, apr: 7 });
+    return {
+      t: "applyLoan",
+      lid: r.chance(0.04) ? r.pick(["med", "nothing"]) : l.id,
+      amt: r.pick([l.min, l.min, r.int(l.min, l.max), l.max]),
+      term: r.chance(0.04) ? 7 : r.pick(l.terms),
+    };
+  },
+  repayLoan: (s, r) => {
+    owing(s, r);
+    return { t: "repayLoan", id: one(r, s.loans) };
+  },
+  pitch: (s, r) => {
+    fundable(s, r);
+    return { t: "pitch" };
+  },
+  termSheet: (s, r) => {
+    fundable(s, r);
+    const next = nextRound(s) ?? ROUNDS[5];
+    const by = r.pick(["Sprout Capital", "Halcyon Fund"]);
+    if (r.chance(0.95))
+      s.termSheet = { k: next.k, l: next.l, by, inv: next.inv, pre: next.floor, expires: s.day + 9, countered: r.chance(0.2) };
+    if (r.chance(0.4)) s.stock = undefined;
+    if (r.chance(0.3)) s.ipoEx = r.pick(EXCHANGES).id;
+    return { t: "termSheet", a: r.pick(["accept", "accept", "accept", "counter", "walk"]) };
+  },
+  sellShares: (s, r) => {
+    listed(s, r);
+    return { t: "sellShares", pct: r.pick([0, 0.01, 0.2, 1, 2]) };
+  },
+  buyback: (s, r) => {
+    listed(s, r);
+    return { t: "buyback", amt: r.pick([0, 1, 5_000, 90_000, s.cash]) };
+  },
+  offering: (s, r) => {
+    listed(s, r);
+    return { t: "offering", amt: r.pick([0, 1, 90_000, 1e6, 1e12]) };
+  },
+  dividend: (s, r) => {
+    listed(s, r);
+    return { t: "dividend", v: r.pick([0, 0.1, 0.33, 2]) };
+  },
+  investIndex: (s, r) => {
+    const ex = r.pick(EXCHANGES).id;
+    if (r.chance(0.5)) (s.port ??= {})[ex] = { units: r.range(0, 9), cost: r.int(0, 9_000) };
+    s.savings = r.range(0, 1e5);
+    return own(s, r, { t: "investIndex", ex, amt: r.pick([0.2, 100, 3_000, 1e7, -50, -2_000, -1e7]) });
+  },
+  setBudget: (s, r) => {
+    if (r.chance(0.3)) s.budget = undefined;
+    const lines = Object.fromEntries(
+      ["Office", "Training", "Other", `team:${r.pick(s.teams).id}`].map((k) => [k, r.pick([-5, 0, 80.6, r.int(0, 90_000)])]),
+    );
+    return { t: "setBudget", lines, ...(r.chance(0.4) ? { by: "Ada" } : {}) };
+  },
+  budgetLine: (s, r) => {
+    if (r.chance(0.7)) s.budget ??= { y: year(s), lines: { Office: 900 }, day: s.day };
+    return { t: "budgetLine", k: r.pick(["Office", "Training", "Other"]), v: r.pick([-1, 0, 900, 45.7]) };
+  },
+  buyUsed: (s, r) => {
+    rich(s, r);
+    const used = usedPCs(s).map((x) => x.g);
+    const id = one(r, r.chance(0.9) ? used : GEAR);
+    return own(s, r, { t: "buyUsed", id, ...(r.chance(0.7) ? { who: one(r, s.people) } : {}) });
+  },
+  assignSpare: (s, r) => ({ t: "assignSpare", id: spares(s, r), who: one(r, s.people) }),
+  sellSpare: (s, r) => own(s, r, { t: "sellSpare", id: spares(s, r) }),
+  buyGear: (s, r) => {
+    rich(s, r);
+    const now = GEAR.filter((g) => g.from <= year(s) && g.to >= year(s));
+    const g = r.pick(now.length && r.chance(0.9) ? now : GEAR);
+    const who = r.chance(0.2) ? "all" : one(r, s.people);
+    return own(s, r, { t: "buyGear", who, id: g.id, ...(g.cat === "mon" ? { n: r.int(1, 3) } : {}) });
+  },
+  buyPerk: (s, r) => {
+    rich(s, r);
+    if (r.chance(0.3)) s.layout = r.pick(["home", "cowork"]);
+    const id = r.chance(0.8)
+      ? one(
+          r,
+          PERKS.filter((k) => k.from <= year(s)),
+        )
+      : one(r, PERKS);
+    return own(s, r, { t: "buyPerk", id });
+  },
+  sellProduct: (s, r) => {
+    for (const p of s.products) if (r.chance(0.7)) [p.sale, p.closing] = [undefined, undefined];
+    return { t: "sellProduct", id: one(r, s.products) };
+  },
+  shutDown: (s, r) => ({ t: "shutDown", id: one(r, s.products) }),
+  acceptSale: (s, r) => {
+    boarded(s, r);
+    if (r.chance(0.2)) s.products.splice(1);
+    return { t: "acceptSale", id: one(r, s.products), price: r.pick([900, 90_000, 4e6]) };
+  },
+  migrate: (s, r) => {
+    const p = r.pick(s.products);
+    if (!p) return { t: "migrate", id: "nothing", g: "host", to: "none" };
+    if (r.chance(0.85)) p.mig = undefined;
+    const g = r.pick(["backend", "frontend", "client", "db", "host"] as StackGroup[]);
+    const o = r.pick(STACKS[g].filter((x) => x.yr <= year(s) || r.chance(0.1)));
+    if (r.chance(0.3)) (s.research ??= { prog: {}, done: [] }).done.push(`${g}:${o.v}`);
+    return { t: "migrate", id: p.id, g, to: o.v };
+  },
+  cancelMigration: (s, r) => {
+    const p = r.pick(s.products);
+    if (!p) return { t: "cancelMigration", id: "nothing" };
+    if (!p.mig && r.chance(0.8)) ACTIONS.migrate(s, r);
+    if (!p.mig && r.chance(0.8))
+      p.mig = {
+        g: "host",
+        to: STACKS.host[0].v,
+        start: s.day,
+        tasks: [{ id: "t-x", kind: "Ops", tech: null, total: 3, done: 1, who: [] }],
+      };
+    return { t: "cancelMigration", id: p.id };
+  },
+  sunsetLegacy: (s, r) => {
+    const p = r.pick(s.products);
+    if (!p) return { t: "sunsetLegacy", id: "nothing" };
+    if (r.chance(0.8)) p.legacy ??= { from: STACKS.client[0].v, start: s.day - 9, share: r.next() };
+    return { t: "sunsetLegacy", id: p.id };
+  },
+  holdEvent: (s, r) => {
+    rich(s, r);
+    const k = r.pick(EVENTS).k;
+    return own(s, r, { t: "holdEvent", k, ...(r.chance(0.6) ? { team: one(r, s.teams) } : {}) });
+  },
+  // a question about any of the other actions, already prepared
+  resolve: (s, r) => {
+    const others = Object.keys(ACTIONS).filter((k) => k !== "resolve");
+    const choices = [r.pick(others), r.pick(others)].map((k) => ({
+      label: feedMsg("Not now"),
+      action: r.chance(0.1) ? { t: "noop" } : (JSON.parse(JSON.stringify(ACTIONS[k as "noop"](s, r))) as never),
+    }));
+    const f = feed(s, "decision", feedMsg("They said no."), feedMsg("They said no."), choices as never);
+    if (r.chance(0.05)) f.done = true;
+    return { t: "resolve", feed: f.id, choice: r.chance(0.05) ? 5 : r.int(0, 1) };
   },
 };

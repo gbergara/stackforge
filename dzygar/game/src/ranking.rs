@@ -160,6 +160,10 @@ pub fn company_value(s: &GameState) -> f64 {
     if let Some(x) = &s.stock {
         return *x.price * *x.shares;
     }
+    private_value(s)
+}
+/// What investors would say it's worth, listed or not.
+pub fn private_value(s: &GameState) -> f64 {
     let monthly = s.products.iter().fold(0.0, |a, p| a + *p.mrr);
     let worth = monthly * 12.0 * multiple(s.year());
     round(worth.max(s.last_post.map_or(0.0, |v| v.0)) / 1e4) * 1e4

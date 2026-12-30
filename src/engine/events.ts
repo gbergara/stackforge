@@ -135,7 +135,7 @@ export function eventBlock(s: GameState, k: EventKind, team?: string): string {
   if (!n) return tr("Nobody to invite yet.");
   if (k === "allhands" && (s.events ?? []).some((e) => e.k === "allhands" && e.q === allHandsQ(s)))
     return tr("You already held the {{v0}} all-hands.", { v0: allHandsQ(s) });
-  if (s.cash < cost) return `Needs ${fmt$(cost)}.`;
+  if (s.cash < cost) return tr("Needs {{v0}}.", { v0: fmt$(cost) });
   return "";
 }
 export function holdEvent(s: GameState, k: EventKind, team?: string): string {
@@ -151,7 +151,7 @@ export function holdEvent(s: GameState, k: EventKind, team?: string): string {
   feed(
     s,
     "good",
-    `${d.l}${team ? ` for ${s.teams.find((t) => t.id === team)?.name}` : ""}`,
+    team ? feedMsg("{{event}} for {{team}}", { event: feedMsg(d.l), team: s.teams.find((t) => t.id === team)?.name ?? "" }) : feedMsg(d.l),
     feedMsg("{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.", { n, v1: fmt$(cost), lift: d.lift, days: d.days }),
   );
   return "";

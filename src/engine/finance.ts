@@ -190,7 +190,7 @@ export function applyLoan(s: GameState, lid: string, amt: number, term: number):
   if (s.loanApps.some((a) => a.lid === lid)) return tr("You already have an application pending at {{n}}.", { n: L.n });
   if (s.creditBan > s.day) return tr("After a default, lenders won't talk to you for a while.");
   const missing = reqs(s, L).filter((x) => !x.ok);
-  if (missing.length) return tr("{{n}} needs: {{v1}}.", { n: L.n, v1: missing.map((x) => x.label.toLowerCase()).join(", ") });
+  if (missing.length) return tr("{{n}} needs: {{v1}}.", { n: L.n, v1: missing.map((x) => tr(x.label)).join(", ") });
   if (!L.terms.includes(term)) return tr("Pick one of the terms they offer.");
   const c = credit(s),
     mx = Math.min(L.max, maxLoan(s, L, c, term));

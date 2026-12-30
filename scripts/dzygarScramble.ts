@@ -686,7 +686,25 @@ export function scrambleClients(s: GameState, seed: number, step: number) {
   // jobs: some done, some about to be, some far too late
   for (const c of s.contracts) {
     c.client = r.pick(names);
-    s.clients[c.client] ??= { ...s.clients[Object.keys(s.clients)[0]], name: c.client, sat: 80, gigs: 3 };
+    s.clients[c.client] ??= {
+      ...(s.clients[Object.keys(s.clients)[0]] ?? {
+        type: "Bank",
+        big: false,
+        paid: 0,
+        days: 0,
+        onTime: 0,
+        late: 0,
+        latePay: 0,
+        since: 0,
+        last: 0,
+        lastOffer: 0,
+        asked: 0,
+        courted: 0,
+      }),
+      name: c.client,
+      sat: 80,
+      gigs: 3,
+    };
     c.kind = r.pick(["gig", "project"]);
     c.title = r.pick(["A website", `Shop of ${c.client}`]);
     c.big = maybe(0.7, r.chance(0.5));

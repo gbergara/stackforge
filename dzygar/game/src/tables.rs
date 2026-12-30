@@ -252,6 +252,11 @@ pub struct Perk {
     pub group: String,
     pub morale: f64,
     pub monthly: f64,
+    pub from: f64,
+    pub price: f64,
+    /// home, cowork or office: the least it needs
+    pub place: String,
+    pub note: String,
 }
 /// Paid holidays by law: from which year, and how many working days.
 #[derive(Deserialize)]
@@ -333,6 +338,20 @@ pub struct Terms {
     /// the least credit score
     pub min: f64,
     pub req: Vec<String>,
+    /// what they lend, and over how many months
+    pub least: f64,
+    pub most: f64,
+    pub terms: Vec<f64>,
+    /// points over the central bank's rate
+    pub spread: f64,
+    /// days to answer
+    pub days: (f64, f64),
+    /// income has to cover the payments
+    pub dscr: bool,
+    /// at most this part of the last three months' sales
+    pub sales: f64,
+    /// money of your own for each euro
+    pub own: f64,
 }
 #[derive(Deserialize)]
 pub struct BankLoans {
@@ -630,6 +649,7 @@ struct Lists {
     online: HashMap<String, String>,
     exchanges: Vec<Exchange>,
     forming: HashMap<String, Forming>,
+    moods: Vec<String>,
     #[serde(rename = "regFees")]
     reg_fees: HashMap<String, [f64; 3]>,
     gear: Vec<Gear>,
@@ -743,6 +763,8 @@ pub struct Tables {
     pub exchanges: Vec<Exchange>,
     /// where companies are registered; without a country, for the rest
     pub forming: HashMap<String, Forming>,
+    /// what investors felt each year from 1998
+    pub moods: Vec<String>,
     /// what registering costs in 2024: sole trader, limited company, corporation
     pub reg_fees: HashMap<String, [f64; 3]>,
     pub gear: Table<Gear>,
@@ -891,6 +913,7 @@ pub fn tables() -> &'static Tables {
             exchanges: l.exchanges,
             forming: l.forming,
             reg_fees: l.reg_fees,
+            moods: l.moods,
             gear: Table::new(l.gear, |g| &g.id),
             homes: Table::new(l.homes, |h| &h.id),
             cars: Table::new(l.cars, |c| &c.id),

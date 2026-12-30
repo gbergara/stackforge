@@ -39,7 +39,7 @@ import { PIT, type Pit } from "../src/engine/data/pit";
 import { STACKS, TECH } from "../src/engine/data/tech";
 import { COST } from "../src/engine/family";
 import { TECHS } from "../src/engine/research";
-import { MULT } from "../src/engine/funding";
+import { CLIMATE, MULT } from "../src/engine/funding";
 import { SECTOR_MULT } from "../src/engine/ranking";
 import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
 import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
@@ -124,7 +124,7 @@ const byType = (all: [string, string][]) => {
   return out;
 };
 /** what matters of a loan's terms once you've asked for it */
-const terms = (l: Pick<Lender, "kind" | "guar" | "grace" | "fee" | "zMin" | "req"> & { prod?: string }) => ({
+const terms = (l: Omit<Lender, "id" | "n" | "from" | "prod"> & { prod?: string }) => ({
   prod: l.prod ?? "",
   kind: l.kind,
   guar: l.guar,
@@ -132,6 +132,14 @@ const terms = (l: Pick<Lender, "kind" | "guar" | "grace" | "fee" | "zMin" | "req
   fee: l.fee,
   min: l.zMin,
   req: l.req,
+  least: l.min,
+  most: l.max,
+  terms: l.terms,
+  spread: l.spread,
+  days: l.days,
+  dscr: l.dscr,
+  sales: l.revCap ?? 0,
+  own: l.match ?? 0,
 });
 /** the kinds of work a job title belongs to */
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
@@ -204,7 +212,17 @@ const tables = {
   })),
   homes: HOMES.map((h) => ({ id: h.id, l: h.l, m2: h.m2, share: h.share ?? 1, parents: !!h.parents, mor: h.mor, buy: h.buy })),
   cars: CARS.map((c) => ({ id: c.id, brand: c.brand, name: c.name, from: c.from, to: c.to, price: c.price, ev: !!c.ev, mor: c.mor })),
-  perks: PERKS.map((p) => ({ id: p.id, name: p.name, group: p.group, morale: p.morale, monthly: p.monthly })),
+  perks: PERKS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    group: p.group,
+    morale: p.morale,
+    monthly: p.monthly,
+    from: p.from,
+    price: p.price,
+    place: p.minLayout,
+    note: p.note,
+  })),
   noncompete: [...Object.entries(NC_LAW), ["", NC_DEFAULT] as const].map(([cc, l]) => ({ cc, max: l.max, pay: l.pay, enforce: l.enforce })),
   probation: PROBATION,
   severance: WORLD.flatMap((w) => (w.terms ? [{ cc: w.cc, notice: w.terms[0], weeks: w.terms[1], cap: w.terms[2] }] : [])),
@@ -363,6 +381,7 @@ const tables = {
     }),
   ),
   regFees: REG_FEES,
+  moods: Object.values(CLIMATE).map(([, mood]) => mood),
   permits: {
     eeaFrom: permits.EEA_FROM,
     eeaTo: permits.EEA_TO,

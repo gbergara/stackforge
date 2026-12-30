@@ -3,6 +3,7 @@
 use serde_json::json;
 
 use crate::accounts::{hosting_now, month_year, perks_monthly, rent};
+use crate::actions::Reply;
 use crate::crew::{compute_index, department, is_c_level, is_founder};
 use crate::feed::{Value, feed, join, msg};
 use crate::hiring::team_name;
@@ -675,4 +676,50 @@ pub fn budget(s: &mut GameState, month_closed: bool) {
         &[("who", d.who.into()), ("label", month.into())],
     );
     feed(s, "bad", head, body, None, None);
+}
+
+/// Sets this year's whole budget.
+pub fn set(s: &mut GameState, lines: Map<Num>, by: Option<String>) -> Reply {
+    let mut lines = lines;
+    lines.retain(|_, v| v.is_finite() && **v >= 0.0);
+    for v in lines.values_mut() {
+        **v = round(**v);
+    }
+    let y = s.year();
+    let prev = s.budget.take().filter(|b| *b.y == y);
+    let method = match &by {
+        Some(_) => Method::of(s, capacity(s, "finance").best).label(),
+        None => "set by you",
+    };
+    let (was, now) = (
+        prev.as_ref().map_or(0.0, |b| total(&b.lines)),
+        total(&lines),
+    );
+    let why = match &prev {
+        Some(_) => "Re-planned the whole budget".to_owned(),
+        None => format!("Adopted the {} budget", text(y)),
+    };
+    s.budget = Some(GameStateBudget {
+        y: Num(y),
+        lines,
+        by: by.clone(),
+        day: s.day,
+        method: Some(method.into()),
+        log: prev.map_or_else(|| Some(Vec::new()), |b| b.log),
+        rev: None,
+    });
+    log(s, "*", was, now, by.as_deref().unwrap_or("You"), why);
+    Some(msg(
+        "Budget set: {{v0}} a month.",
+        &[("v0", euros(now).into())],
+    ))
+}
+/// Changes one line of this year's budget.
+pub fn set_line(s: &mut GameState, k: &str, v: f64) -> Reply {
+    let y = s.year();
+    let b = s.budget.as_mut().filter(|b| *b.y == y && v >= 0.0)?;
+    let from = b.lines.insert(k.to_owned(), Num(round(v)));
+    let from = from.map_or(0.0, |v| *v);
+    log(s, k, from, v, "You", "Edited by hand".into());
+    None
 }

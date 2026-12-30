@@ -30,7 +30,7 @@ pub fn bug_mult(s: &GameState, p: &Product) -> f64 {
     })
 }
 
-fn is_done(s: &GameState, id: &str) -> bool {
+pub fn is_done(s: &GameState, id: &str) -> bool {
     s.research
         .as_ref()
         .is_some_and(|r| r.done.iter().any(|d| d == id))

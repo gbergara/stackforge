@@ -3,8 +3,11 @@
 //! `src/engine/actions.ts`).
 use serde_json::json;
 
+use crate::actions::{Action, Reply, act};
 use crate::careers::{craft, performance, probation_days, role_label, title};
 use crate::crew::{Roster, is_founder};
+use crate::equipment::store;
+use crate::events;
 use crate::feed::{feed, msg};
 use crate::hr::capacity;
 use crate::js::{euros, round};
@@ -40,52 +43,111 @@ const ABOUT_SOMEONE: [&str; 11] = [
     "relocate",
     "replaceNotice",
 ];
-/// Whether a choice can no longer be carried out.
-fn impossible(s: &GameState, a: &Json) -> bool {
+/// Why a choice can no longer be carried out.
+fn obstacle(s: &GameState, a: &Json) -> Option<&'static str> {
     let text = |k: &str| a.get(k).and_then(Json::as_str).unwrap_or_default();
     let someone = |id: &str| s.people.iter().find(|p| p.id == id);
     let team = |id: &str| s.teams.iter().any(|t| t.id == id);
+    let when = |bad: bool, why: &'static str| bad.then_some(why);
+    let left = "The person is no longer on the team.";
+    let taken = "That candidate is no longer available.";
     let kind = text("t");
     if ABOUT_SOMEONE.contains(&kind) {
-        return someone(text("id")).is_none_or(|p| match kind {
-            "poach" => p.poach.is_none(),
-            "keepIntern" => p.intern_until.is_none(),
-            _ => false,
-        });
+        let Some(p) = someone(text("id")) else {
+            return Some(left);
+        };
+        return match kind {
+            "poach" => when(
+                p.poach.is_none(),
+                "They are no longer considering the offer.",
+            ),
+            "keepIntern" => when(p.intern_until.is_none(), "Their internship has ended."),
+            _ => None,
+        };
     }
     match kind {
-        "hire" => {
-            let job = s.jobs.iter().find(|j| j.id == text("job"));
-            job.is_none_or(|j| !j.apps.iter().any(|x| x.id == text("app")))
-        }
-        "hireInbound" => !s.inbound.iter().any(|x| x.id == text("id")),
+        "hire" => match s.jobs.iter().find(|j| j.id == text("job")) {
+            None => Some("The job is closed."),
+            Some(j) => when(!j.apps.iter().any(|x| x.id == text("app")), taken),
+        },
+        "hireInbound" => when(!s.inbound.iter().any(|x| x.id == text("id")), taken),
         "approveHeadcount" => {
             let posted =
                 |j: &crate::state::JobPost| j.team == text("team") && j.role == text("role");
-            !team(text("team")) || s.jobs.iter().any(posted)
+            when(!team(text("team")), "The team is gone.")
+                .or_else(|| when(s.jobs.iter().any(posted), "That role is already posted."))
         }
         "createTeamFor" => {
             let people = a.get("people").and_then(Json::as_array);
             let here = |id: &Json| id.as_str().is_some_and(|id| someone(id).is_some());
-            !team(text("from")) || !people.is_some_and(|all| all.iter().any(here))
+            let any = people.is_some_and(|all| all.iter().any(here));
+            when(!team(text("from")), "The team changed.")
+                .or_else(|| when(!any, "Everyone that team was for has left."))
         }
-        "moveMember" => someone(text("person")).is_none() || !team(text("team")),
-        "termSheet" => s.term_sheet.is_none(),
-        "letOffice" => !s.offices.iter().any(|o| o.id == text("id")),
-        _ => false,
+        "moveMember" => when(someone(text("person")).is_none(), left)
+            .or_else(|| when(!team(text("team")), "The team is gone.")),
+        "termSheet" => when(s.term_sheet.is_none(), "The term sheet is gone."),
+        "letOffice" => {
+            let here = s.offices.iter().any(|o| o.id == text("id"));
+            when(!here, "The office is gone.")
+        }
+        _ => None,
     }
 }
-fn stale(s: &GameState, f: &FeedItem) -> bool {
+/// Why a question makes no sense any more: every choice is impossible, or one about a person who can't do it.
+fn stale(s: &GameState, f: &FeedItem) -> Option<&'static str> {
     let kind = |a: &Json| a.get("t").and_then(Json::as_str).map(str::to_owned);
     let real = f.choices.iter().flatten().map(|c| &c.action);
     let real: Vec<_> = real
         .filter(|a| kind(a).as_deref() != Some("noop"))
         .map(|a| {
             let personal = kind(a).is_some_and(|k| ABOUT_SOMEONE.contains(&k.as_str()));
-            (impossible(s, a), personal)
+            (obstacle(s, a), personal)
         })
         .collect();
-    !real.is_empty() && (real.iter().all(|x| x.0) || real.iter().any(|x| x.0 && x.1))
+    if real.iter().all(|x| x.0.is_some()) {
+        return real.first()?.0;
+    }
+    real.iter().filter(|x| x.1).find_map(|x| x.0)
+}
+fn close(f: &mut FeedItem) {
+    f.done = Some(true);
+    f.expired = Some(true);
+    f.read = Some(true);
+}
+/// Answers a question in the news feed, by doing what the choice says.
+pub fn resolve(s: &mut GameState, id: &str, choice: usize) -> Reply {
+    let gone = || Some(msg("That decision is no longer available.", &[]));
+    let at = s.feed.iter().position(|f| f.id == id);
+    let Some(at) = at.filter(|i| s.feed[*i].done != Some(true)) else {
+        return gone();
+    };
+    let f = &s.feed[at];
+    let Some(c) = f.choices.as_ref().and_then(|all| all.get(choice)) else {
+        return gone();
+    };
+    let action = c.action.clone();
+    if let Some(why) = obstacle(s, &action).or_else(|| stale(s, f)) {
+        close(&mut s.feed[at]);
+        return Some(msg(
+            "That decision is no longer available: {{reason}}",
+            &[("reason", msg(why, &[]).into())],
+        ));
+    }
+    let Ok(action) = serde_json::from_value::<Action>(action) else {
+        return gone();
+    };
+    if let Action::HoldEvent { k, team } = &action {
+        let block = events::block(s, k, team.as_deref());
+        if block.is_some() {
+            return block;
+        }
+    }
+    let f = &mut s.feed[at];
+    f.answer_index = Some(Num(choice as f64));
+    f.done = Some(true);
+    f.read = Some(true);
+    act(s, action)
 }
 /// The year of an annual pay review, from its title.
 fn review_year(title: &str) -> Option<f64> {
@@ -102,11 +164,8 @@ pub fn expire_decisions(s: &mut GameState) {
             continue;
         }
         let old = day - *f.day > 45.0 || review_year(&f.title).is_some_and(|y| y < year);
-        if old || stale(s, f) {
-            let f = &mut s.feed[i];
-            f.done = Some(true);
-            f.expired = Some(true);
-            f.read = Some(true);
+        if old || stale(s, f).is_some() {
+            close(&mut s.feed[i]);
         }
     }
 }
@@ -286,21 +345,8 @@ fn remove(s: &mut GameState, i: usize) -> (Person, Vec<String>) {
 /// Their kit goes back to the store; mentees, teams and organisations forget them.
 pub fn forget(s: &mut GameState, p: &Person) {
     let g = &p.gear;
-    let kit = [
-        ("pc", Some(&g.pc)),
-        ("mon", Some(&g.mon)),
-        ("desk", Some(&g.desk)),
-        ("chair", Some(&g.chair)),
-        ("per", g.per.as_ref()),
-    ];
-    for (cat, id) in kit {
-        let item = tables().gear(id.map_or("", |x| x));
-        if item.price == 0.0 || item.cat != cat {
-            continue;
-        }
-        let n = if cat == "mon" { *g.mon_n } else { 1.0 };
-        let stock = s.spares.get_or_insert_default();
-        **stock.entry(item.id.clone()).or_default() += n;
+    for cat in ["pc", "mon", "desk", "chair", "per"] {
+        store(s, g, cat);
     }
     let me = Some(&p.id);
     for x in s.people.iter_mut().filter(|x| x.mentor.as_ref() == me) {

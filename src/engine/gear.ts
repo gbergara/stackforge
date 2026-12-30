@@ -117,11 +117,11 @@ export function buyUsed(s: GameState, who: string, id: string): string {
   p.gear.pc = id;
   p.morale = clamp(p.morale + 2, 1, 100);
   return tr("{{v0}} a second-hand {{brand}} {{name}} ({{age}} {{v4}} old).", {
-    v0: p.founder ? tr("You get") : `${p.name.split(" ")[0]} gets`,
+    v0: p.founder ? tr("You get") : tr("{{person}} gets", { person: p.name.split(" ")[0] }),
     brand: u.g.brand,
     name: u.g.name,
     age: u.age,
-    v4: u.age === 1 ? "year" : "years",
+    v4: u.age === 1 ? tr("year") : tr("years"),
   });
 }
 export const perkMorale = (s: GameState) => {
@@ -199,6 +199,6 @@ export function buyPerk(s: GameState, id: string): string {
   spend(s, "Office|Perks", k.price, k.name, true);
   s.perks = s.perks.filter((x) => PERKS.find((y) => y.id === x)?.group !== k.group || k.group === "plants");
   s.perks.push(id);
-  feed(s, "good", feedMsg("New in the office: {{name}}", { name: k.name }), k.note);
+  feed(s, "good", feedMsg("New in the office: {{name}}", { name: k.name }), feedMsg(k.note));
   return "";
 }

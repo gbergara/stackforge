@@ -12077,5 +12077,10 @@
   "• {{goal}} ({{seat}}){{steps}}": "• {{goal}} ({{seat}}){{steps}}",
   "{{who}}: {{list}}.": "{{who}}: {{list}}.",
   "{{a}} → {{b}}": "{{a}} → {{b}}",
-  "{{name}}: {{l}}": "{{name}}: {{l}}"
+  "{{name}}: {{l}}": "{{name}}: {{l}}",
+  "{{l}} closed": "{{l}}: cerrada",
+  "{{event}} for {{team}}": "{{event}} para {{team}}",
+  "{{person}} gets": "{{person}} recibe",
+  "year": "año",
+  "years": "años"
 }

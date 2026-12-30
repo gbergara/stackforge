@@ -1,0 +1,163 @@
+//! Company events: lunches, offsites, parties, hackathons and the all-hands (`src/engine/events.ts`).
+use crate::actions::Reply;
+use crate::crew::is_founder;
+use crate::feed::{feed, msg};
+use crate::js::{Date, euros, pow, round, text};
+use crate::json::Num;
+use crate::money::spend;
+use crate::state::{CoEvent, GameState};
+
+pub struct Event {
+    pub k: &'static str,
+    l: &'static str,
+    /// for one team, not for everybody
+    team: bool,
+    per_head: f64,
+    /// how much it lifts morale, and for how many days
+    pub lift: f64,
+    pub days: f64,
+}
+const fn event(
+    k: &'static str,
+    l: &'static str,
+    team: bool,
+    per_head: f64,
+    lift: f64,
+    days: f64,
+) -> Event {
+    Event {
+        k,
+        l,
+        team,
+        per_head,
+        lift,
+        days,
+    }
+}
+pub const EVENTS: [Event; 5] = [
+    event("lunch", "Team lunch", true, 30.0, 3.0, 30.0),
+    event("offsite", "Team offsite", true, 300.0, 7.0, 60.0),
+    event("party", "Company party", false, 90.0, 4.0, 45.0),
+    event("hackathon", "Hackathon", false, 60.0, 3.0, 45.0),
+    event("allhands", "Quarterly all-hands", false, 10.0, 3.0, 90.0),
+];
+const KEPT: usize = 60;
+
+fn quarter(s: &GameState, day: f64) -> String {
+    let (y, m, _) = Date::new(&s.start, day).map_or((1998, 1, 1), |d| d.parts());
+    format!("{y} Q{}", (m - 1) / 3 + 1)
+}
+/// The quarter an all-hands is about: the one just closed during the first 45 days of the next.
+fn meeting_quarter(s: &GameState) -> String {
+    let day = *s.day;
+    let into = s.date().map_or(0.0, |d| {
+        let (y, m, _) = d.parts();
+        d.days_since(Date::civil(y, (m - 1) / 3 * 3 + 1, 1))
+    });
+    let back = if into < 45.0 && day > into {
+        into + 1.0
+    } else {
+        0.0
+    };
+    quarter(s, day - back)
+}
+fn invited(s: &GameState, team: Option<&str>) -> Vec<String> {
+    match team {
+        Some(id) => {
+            let t = s.teams.iter().find(|t| t.id == id);
+            t.map_or_else(Vec::new, |t| t.members.clone())
+        }
+        None => {
+            let staff = s.people.iter().filter(|p| !is_founder(p));
+            staff.map(|p| p.id.clone()).collect()
+        }
+    }
+}
+fn price(s: &GameState, e: &Event, n: f64) -> f64 {
+    round((e.per_head * pow(1.025, s.year() - 1998.0) * n) / 10.0) * 10.0
+}
+fn some(team: Option<&str>) -> Option<&str> {
+    team.filter(|t| !t.is_empty())
+}
+/// Why an event can't be held now.
+pub fn block(s: &GameState, k: &str, team: Option<&str>) -> Reply {
+    let say = |key: &str| Some(msg(key, &[]));
+    let team = some(team);
+    if s.company.is_none() {
+        return say("Register a company first.");
+    }
+    let e = EVENTS.iter().find(|e| e.k == k)?;
+    if e.team && team.is_none() {
+        return say("Pick a team.");
+    }
+    let n = invited(s, team).len() as f64;
+    if n == 0.0 {
+        return say("Nobody to invite yet.");
+    }
+    if k == "allhands" {
+        let q = meeting_quarter(s);
+        let held = |e: &CoEvent| e.k == "allhands" && e.q.as_ref() == Some(&q);
+        if s.events.iter().flatten().any(held) {
+            return Some(msg(
+                "You already held the {{v0}} all-hands.",
+                &[("v0", q.into())],
+            ));
+        }
+    }
+    let cost = price(s, e, n);
+    (*s.cash < cost).then(|| msg("Needs {{v0}}.", &[("v0", euros(cost).into())]))
+}
+/// Holds an event.
+pub fn hold(s: &mut GameState, k: &str, team: Option<&str>) -> Reply {
+    let why = block(s, k, team);
+    if why.is_some() {
+        return why;
+    }
+    let e = EVENTS.iter().find(|e| e.k == k)?;
+    let team = some(team);
+    let who = invited(s, team);
+    let n = who.len() as f64;
+    let cost = price(s, e, n);
+    let name = team.and_then(|id| s.teams.iter().find(|t| t.id == id));
+    let name = name.map(|t| t.name.clone());
+    let of = name.as_ref().map_or_else(String::new, |t| format!(": {t}"));
+    let note = format!("{}{of} ({} people)", e.l, text(n));
+    spend(s, "Office|Perks", cost, note, true);
+    let q = if k == "allhands" {
+        meeting_quarter(s)
+    } else {
+        quarter(s, *s.day)
+    };
+    let held = CoEvent {
+        id: s.uid("ev"),
+        day: s.day,
+        k: k.into(),
+        team: team.map(str::to_owned),
+        n: Num(n),
+        cost: Num(cost),
+        q: Some(q),
+        who: Some(who),
+    };
+    let all = s.events.get_or_insert_default();
+    all.push(held);
+    let extra = all.len().saturating_sub(KEPT);
+    all.drain(..extra);
+    let head = match name {
+        Some(t) => msg(
+            "{{event}} for {{team}}",
+            &[("event", msg(e.l, &[]).into()), ("team", t.into())],
+        ),
+        None => msg(e.l, &[]),
+    };
+    let body = msg(
+        "{{n}} people, {{v1}}. Morale up to +{{lift}}, fading over {{days}} days.",
+        &[
+            ("n", n.into()),
+            ("v1", euros(cost).into()),
+            ("lift", e.lift.into()),
+            ("days", e.days.into()),
+        ],
+    );
+    feed(s, "good", head, body, None, None);
+    None
+}

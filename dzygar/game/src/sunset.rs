@@ -2,10 +2,12 @@
 //! `src/engine/sunset.ts`).
 use serde_json::json;
 
-use crate::feed::{feed, msg};
+use crate::actions::Reply;
+use crate::board::{ask, decides_sale};
+use crate::feed::{Value, feed, msg};
 use crate::js::{euros, exp, fixed, ln_1p, round};
 use crate::json::{Json, Num};
-use crate::money::reputation;
+use crate::money::{earn, reputation};
 use crate::state::{GameState, GameStateRetired, Product};
 use crate::tables::tables;
 
@@ -172,4 +174,89 @@ fn offer(s: &mut GameState, at: usize) {
     ];
     let title = msg("Offer for {{name}}: {{v1}}", &[name, ("v1", shown.into())]);
     feed(s, "decision", title, body, Some(choices), None);
+}
+
+fn find(s: &GameState, id: &str) -> Option<usize> {
+    s.products.iter().position(|p| p.id == id)
+}
+/// Looks for a buyer for a product.
+pub fn sell(s: &mut GameState, id: &str) -> Reply {
+    let i = find(s, id)?;
+    let p = &s.products[i];
+    let set = |d: Option<Num>| d.is_some_and(|d| *d != 0.0);
+    if p.stage == "dev" {
+        return Some(msg(
+            "Launch it first: nobody buys a product without users.",
+            &[],
+        ));
+    }
+    if set(p.sale) || set(p.closing) {
+        return None;
+    }
+    let (name, about) = (p.name.clone(), sale_value(s, p));
+    let when = *s.day + s.rng().int(21.0, 56.0);
+    s.products[i].sale = Some(Num(when));
+    Some(msg(
+        "{{name}} is for sale. A broker is looking for buyers: expect an offer in 3–8 weeks, around {{v1}}.",
+        &[("name", name.into()), ("v1", euros(about).into())],
+    ))
+}
+/// Closes a product, at once if nobody uses it yet.
+pub fn shut_down(s: &mut GameState, id: &str) -> Reply {
+    let i = find(s, id)?;
+    let day = *s.day;
+    let p = &mut s.products[i];
+    let (name, users) = (p.name.clone(), *p.users);
+    let said = || [("name", Value::from(name.as_str()))];
+    if p.stage == "dev" {
+        remove(s, i);
+        return Some(msg("{{name}} was cancelled before launch.", &said()));
+    }
+    p.closing = Some(Num(day + 30.0));
+    p.sale = None;
+    let why = format!("Shutting down {name}");
+    reputation(s, -(0.5 + users / 4_000.0).min(4.0), why);
+    Some(msg(
+        "{{name}} closes in 30 days. Users have been told; most leave straight away. Hosting stops when it goes offline.",
+        &said(),
+    ))
+}
+/// Sells a product for what a buyer offers. [#27] The board votes on a big sale.
+pub fn accept(s: &mut GameState, id: &str, price: f64) -> Reply {
+    let i = find(s, id)?;
+    let p = &s.products[i];
+    let (name, fair) = (p.name.clone(), sale_value(s, p));
+    let named = || ("name", Value::from(name.as_str()));
+    let paid = || Value::from(euros(price));
+    if decides_sale(s, id, price)
+        && let Some((yes, no)) = ask(s, price / fair.max(1.0) - 1.0)
+        && yes < no
+    {
+        if let Some(b) = &mut s.board {
+            b.conf = Num((*b.conf - 3.0).max(0.0));
+        }
+        return Some(msg(
+            "The board voted {{v0}}–{{v1}} against selling {{name}} for {{v2}}.",
+            &[
+                ("v0", no.into()),
+                ("v1", yes.into()),
+                named(),
+                ("v2", paid()),
+            ],
+        ));
+    }
+    earn(
+        s,
+        "Other income|Product sale",
+        price,
+        &format!("Sold {name}"),
+    );
+    remove(s, i);
+    let head = msg("You sold {{name}}", &[named()]);
+    let body = msg(
+        "{{v0}} paid into the business account. Its team is free for other work.",
+        &[("v0", paid())],
+    );
+    feed(s, "good", head, body, None, None);
+    Some(msg("Sold {{name}} for {{v1}}.", &[named(), ("v1", paid())]))
 }

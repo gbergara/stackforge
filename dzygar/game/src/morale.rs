@@ -1,20 +1,13 @@
 //! What moves people's morale (`moraleParts` in `src/engine/people.ts` and the files it asks).
 use crate::careers::next_step_ready;
 use crate::crew::{Roster, compute_index, is_founder, lead_share};
+use crate::events::{EVENTS, Event};
 use crate::js::round;
 use crate::state::{GameState, Office, Person};
 use crate::tables::tables;
 
 /// All-hands medals: gold, silver and bronze.
 const MEDALS: [(&str, f64); 3] = [("🥇", 6.0), ("🥈", 5.0), ("🥉", 4.0)];
-/// Company events: how much they lift and for how many days.
-const EVENTS: [(&str, f64, f64); 5] = [
-    ("lunch", 3.0, 30.0),
-    ("offsite", 7.0, 60.0),
-    ("party", 4.0, 45.0),
-    ("hackathon", 3.0, 45.0),
-    ("allhands", 3.0, 90.0),
-];
 /// The longest an event can matter: its own effect, and people getting used to a repeated one.
 const EVENT_MEMORY: f64 = 180.0;
 
@@ -119,7 +112,7 @@ fn events(s: &GameState, p: &Person) -> f64 {
     let mine: Vec<_> = s.events.iter().flatten().filter(went).collect();
     let mut v = 0.0;
     for e in &mine {
-        let Some((_, lift, days)) = EVENTS.iter().find(|(k, ..)| *k == e.k) else {
+        let Some(Event { lift, days, .. }) = EVENTS.iter().find(|x| x.k == e.k) else {
             continue;
         };
         let age = *s.day - *e.day;

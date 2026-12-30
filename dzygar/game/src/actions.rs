@@ -1,6 +1,8 @@
 //! What the player and the leaders can do (`act` in `src/engine/actions.ts`). Each answers in a sentence, or not at all.
 use serde::Deserialize;
 
+use crate::banks;
+use crate::budget;
 use crate::careers;
 use crate::clients::{self, city_price, day_rate};
 use crate::collections;
@@ -10,14 +12,17 @@ use crate::dayjob::{self, note_private};
 use crate::deals::{COLORS, times_sales, worth};
 use crate::employment;
 use crate::ending;
+use crate::equipment;
+use crate::events;
 use crate::exec;
 use crate::feed::{Value, feed, msg};
+use crate::funding;
 use crate::hiring::{Terms, clauses, covers, fee, invoice_rate};
 use crate::home;
 use crate::insolvency;
 use crate::jobhunt;
 use crate::js::{euros, round};
-use crate::json::{Json, Num};
+use crate::json::{Json, Map, Num};
 use crate::layoffs;
 use crate::leadership;
 use crate::leases;
@@ -42,13 +47,16 @@ use crate::research;
 use crate::settings;
 use crate::severance::{engaged, has_entity, office_country};
 use crate::split::all_products;
+use crate::stack;
 use crate::staffing;
 use crate::state::{
     ActivityTarget, Allocation, ClientPolicy, CollectionsPolicy, Feature, FeedMessage, GameState,
     GameStateAutoClients, GameStateAutoClientsNeg, GameStateEorAcc, JobClauses, MaEvent, Person,
     Product, ProductPriorities, ProductStack, Sub, Team,
 };
+use crate::stocks;
 use crate::suits;
+use crate::sunset;
 use crate::tables::tables;
 use crate::tax_returns;
 use crate::teams;
@@ -771,6 +779,90 @@ pub enum Action {
         what: String,
         id: String,
     },
+    ApplyLoan {
+        lid: String,
+        amt: f64,
+        term: f64,
+    },
+    RepayLoan {
+        id: String,
+    },
+    Pitch,
+    TermSheet {
+        a: String,
+    },
+    SellShares {
+        pct: f64,
+    },
+    Buyback {
+        amt: f64,
+    },
+    Offering {
+        amt: f64,
+    },
+    Dividend {
+        v: f64,
+    },
+    InvestIndex {
+        ex: String,
+        amt: f64,
+    },
+    SetBudget {
+        lines: Map<Num>,
+        by: Option<String>,
+    },
+    BudgetLine {
+        k: String,
+        v: f64,
+    },
+    BuyUsed {
+        id: String,
+        who: Option<String>,
+    },
+    AssignSpare {
+        id: String,
+        who: String,
+    },
+    SellSpare {
+        id: String,
+    },
+    BuyGear {
+        who: String,
+        id: String,
+        n: Option<f64>,
+    },
+    BuyPerk {
+        id: String,
+    },
+    SellProduct {
+        id: String,
+    },
+    ShutDown {
+        id: String,
+    },
+    AcceptSale {
+        id: String,
+        price: f64,
+    },
+    Migrate {
+        id: String,
+        g: String,
+        to: String,
+    },
+    CancelMigration {
+        id: String,
+    },
+    SunsetLegacy {
+        id: String,
+    },
+    HoldEvent {
+        k: String,
+        team: Option<String>,
+    },
+    Resolve {
+        feed: String,
+        choice: usize,
+    },
 }
 pub type Reply = Option<FeedMessage>;
 
@@ -851,6 +943,11 @@ fn is_personal(a: &Action) -> bool {
             | Action::CloseAcct { .. }
             | Action::Transfer { .. }
             | Action::SetRoute { .. }
+            | Action::InvestIndex { .. }
+            | Action::SellShares { .. }
+            // [#385] these only run another action, which borrows from your account itself
+            | Action::Resolve { .. }
+            | Action::AdvicePlay { .. }
     )
 }
 fn lend(s: &mut GameState, a: Action, last: Option<(Num, Num)>) -> Reply {
@@ -896,6 +993,32 @@ fn settle(s: &mut GameState, gap: f64, label: &str) {
 fn run(s: &mut GameState, a: Action) -> Reply {
     match a {
         Action::Noop => None,
+        Action::ApplyLoan { lid, amt, term } => banks::apply(s, &lid, amt, term),
+        Action::RepayLoan { id } => banks::repay(s, &id),
+        Action::Pitch => funding::pitch(s),
+        Action::TermSheet { a } => funding::answer_terms(s, &a),
+        Action::SellShares { pct } => stocks::sell_mine(s, pct),
+        Action::Buyback { amt } => stocks::buy_back(s, amt),
+        Action::Offering { amt } => stocks::offering(s, amt),
+        Action::Dividend { v } => stocks::dividend(s, v),
+        Action::InvestIndex { ex, amt } => stocks::invest_index(s, &ex, amt),
+        Action::SetBudget { lines, by } => budget::set(s, lines, by),
+        Action::BudgetLine { k, v } => budget::set_line(s, &k, v),
+        Action::BuyUsed { id, who } => {
+            equipment::buy_used(s, who.as_deref().unwrap_or_default(), &id)
+        }
+        Action::AssignSpare { id, who } => equipment::spare(s, &id, Some(&who)),
+        Action::SellSpare { id } => equipment::spare(s, &id, None),
+        Action::BuyGear { who, id, n } => equipment::buy(s, &who, &id, n.unwrap_or(1.0)),
+        Action::BuyPerk { id } => equipment::buy_perk(s, &id),
+        Action::SellProduct { id } => sunset::sell(s, &id),
+        Action::ShutDown { id } => sunset::shut_down(s, &id),
+        Action::AcceptSale { id, price } => sunset::accept(s, &id, price),
+        Action::Migrate { id, g, to } => stack::migrate(s, &id, &g, &to),
+        Action::CancelMigration { id } => stack::abandon(s, &id),
+        Action::SunsetLegacy { id } => stack::end_old_version(s, &id),
+        Action::HoldEvent { k, team } => events::hold(s, &k, team.as_deref()),
+        Action::Resolve { feed, choice } => leavers::resolve(s, &feed, choice),
         Action::Register { name, form, cc } => registration::start(s, &name, &form, cc.as_deref()),
         Action::CancelRegister => registration::cancel(s),
         Action::ApplyEres => registration::apply_eresidency(s),

@@ -2,7 +2,7 @@
 //! budget and the CEO (`boardMonth` in `src/engine/board.ts`).
 use crate::closing::recurring;
 use crate::crew::{TOP_MANAGER, is_founder};
-use crate::feed::{feed, msg};
+use crate::feed::{Value, feed, msg};
 use crate::founders::full_name;
 use crate::hiring::hire_outside;
 use crate::js::{euros, pow, round};
@@ -10,11 +10,13 @@ use crate::json::Num;
 use crate::leavers::replaced;
 use crate::living::Place;
 use crate::money::spend;
+use crate::ranking::private_value;
 use crate::runway::pace;
 use crate::state::{Board, BoardHist, BoardTarget, GameState, Seat};
 use crate::strategy::ceo;
 use crate::tables::tables;
 
+const LISTED: &str = "A listed company answers to its shareholders: your board now has {{n}} seats, {{v2}} of them independent. It meets every quarter, sets a revenue target and votes on budgets, the CEO and any sale: Finance → Investors.";
 const PRICED: [&str; 4] = ["seed", "A", "B", "C"];
 /// Below these the board warns you, and may bring in a new CEO.
 const WORRIED: f64 = 45.0;
@@ -220,4 +222,90 @@ fn new_ceo(s: &mut GameState, b: &mut Board) {
         "{{name}} is your new CEO. You stay on as a founder in your own role. The search firm charged {{v2}}."
     };
     feed(s, "bad", head, msg(body, &v), None, None);
+}
+
+/// Your board, made of the founders if there wasn't one.
+fn founded(s: &mut GameState) -> Board {
+    if let Some(b) = s.board.take() {
+        return b;
+    }
+    let founders = s.people.iter().filter(|p| is_founder(p)).take(2);
+    let mut seats: Vec<_> = founders
+        .map(|p| seat(p.name.clone(), "founder", None))
+        .collect();
+    if seats.is_empty() {
+        seats.push(seat("You".into(), "founder", None));
+    }
+    Board {
+        seats,
+        conf: Num(70.0),
+        since: s.day,
+        ..Board::default()
+    }
+}
+fn count(b: &Board, k: &str) -> f64 {
+    b.seats.iter().filter(|x| x.k == k).count() as f64
+}
+/// How many sit on the board, and who for.
+fn seats(b: &Board) -> [(&'static str, Value); 4] {
+    [
+        ("n", (b.seats.len() as f64).into()),
+        ("v0", count(b, "founder").into()),
+        ("v1", count(b, "investor").into()),
+        ("v2", count(b, "independent").into()),
+    ]
+}
+/// Who joins after a round that sets a price.
+pub fn after_round(s: &mut GameState, k: &str, by: &str) {
+    if !PRICED.contains(&k) {
+        return;
+    }
+    let mut b = founded(s);
+    let name = stranger(s);
+    b.seats.push(seat(name, "investor", Some(&by.to_owned())));
+    if k == "B" || k == "C" {
+        b.seats.push(seat(stranger(s), "independent", None));
+    }
+    let body = msg(
+        "Your board now has {{n}} seats: {{v0}} founder, {{v1}} investor and {{v2}} independent. It meets every quarter, sets a revenue target and votes on budgets, the CEO and any sale or IPO: Finance → Investors.",
+        &seats(&b),
+    );
+    s.board = Some(b);
+    let head = msg("{{by}} joins your board", &[("by", by.into())]);
+    feed(s, "", head, body, None, None);
+}
+/// [#155] A listed company needs independent directors: half the board, and most of it from outside.
+pub fn at_listing(s: &mut GameState) {
+    let mut b = founded(s);
+    let before = b.seats.len();
+    let few = |b: &Board| {
+        let all = b.seats.len() as f64;
+        count(b, "independent") * 2.0 < all || all - count(b, "founder") <= all / 2.0
+    };
+    while few(&b) {
+        b.seats.push(seat(stranger(s), "independent", None));
+    }
+    let body = msg(LISTED, &seats(&b));
+    let after = b.seats.len();
+    s.board = Some(b);
+    if after == before {
+        return;
+    }
+    let head = msg("Independent directors join your board", &[]);
+    feed(s, "", head, body, None, None);
+}
+/// Whether selling a product is the board's decision: a big sale, or the last product.
+pub fn decides_sale(s: &GameState, id: &str, price: f64) -> bool {
+    let mut live = s
+        .products
+        .iter()
+        .filter(|p| p.stage != "dev" && p.closing.is_none_or(|d| *d == 0.0));
+    let last = live.next().is_some_and(|p| p.id == id) && live.next().is_none();
+    s.board.is_some() && (price >= 0.25 * private_value(s) || last)
+}
+/// The board votes on something: for and against, or nothing without a board. `more` is added to how likely each
+/// member is to agree, which starts at their confidence in you.
+pub fn ask(s: &mut GameState, more: f64) -> Option<(f64, f64)> {
+    let b = s.board.clone()?;
+    Some(vote(s, &b, *b.conf / 100.0 + more))
 }

@@ -1,14 +1,16 @@
 //! Banks, their loans and their fees (`src/engine/banks.ts`, `src/engine/finance.ts`, `src/engine/accounts.ts`,
 //! `src/engine/abroad.ts`).
+use crate::actions::Reply;
 use crate::clients::logistic;
 use crate::crew::{department, is_founder};
 use crate::dayjob::{book_other, personal};
-use crate::feed::{Value, feed, feed_by, msg};
+use crate::feed::{Value, feed, feed_by, join, msg};
 use crate::js::{euros, fixed, pow, round, text};
 use crate::json::Num;
 use crate::managers::back_office_lead;
-use crate::money::{demand, financing, reputation, spend};
-use crate::state::{GameState, Loan};
+use crate::money::{demand, financing, of_year, reputation, spend};
+use crate::own_life::too_young;
+use crate::state::{GameState, Loan, LoanApp};
 use crate::tables::{Bank, HOME_CITY, Terms, tables};
 
 /// Days with a bank before it knows you.
@@ -167,8 +169,14 @@ fn meets(s: &GameState, need: &str) -> bool {
         _ => false,
     }
 }
-/// Altman's Z'' (1995) for a private company, between -5 and 8.
-fn score(s: &GameState) -> f64 {
+/// How a lender sees your books.
+struct Books {
+    /// Altman's Z'' (1995) for a private company, between -5 and 8
+    z: f64,
+    /// income a month before interest
+    income: f64,
+}
+fn books(s: &GameState) -> Books {
     let day = *s.day;
     let value = |a: f64, x: &crate::state::GameStateAsset| {
         a + (*x.cost * (1.0 - (day - *x.day) / *x.life)).max(0.0)
@@ -201,18 +209,38 @@ fn score(s: &GameState) -> f64 {
         + 3.26 * (*s.retained / assets)
         + 6.72 * (earned / assets)
         + 1.05 * own;
-    z.clamp(-5.0, 8.0)
+    let months = last.len().max(1) as f64;
+    let income = if last.is_empty() {
+        0.0
+    } else {
+        (rev - cost) / months + interest / 12.0
+    };
+    Books {
+        z: z.clamp(-5.0, 8.0),
+        income,
+    }
+}
+/// What a lender asks for: a customer of the bank for half a year needs less history.
+fn asks(s: &GameState, l: &Lender) -> Vec<&'static str> {
+    let known = l.bank.as_ref().is_some_and(|b| knows(s, b));
+    let all = l.terms.req.iter().map(|need| match need.as_str() {
+        "hist3" if known => "",
+        "hist12" if known => "hist6",
+        "hist6" if known => "hist3",
+        "hist3" => "hist3",
+        "hist6" => "hist6",
+        "hist12" => "hist12",
+        "business" => "business",
+        "registered" => "registered",
+        "product" => "product",
+        _ => "vc",
+    });
+    all.filter(|need| !need.is_empty()).collect()
 }
 /// The chance a lender says yes.
 fn approval(s: &GameState, l: &Lender, z: f64) -> f64 {
-    let known = l.bank.as_ref().is_some_and(|b| knows(s, b));
-    let ok = |need: &String| match need.as_str() {
-        "hist3" if known => true,
-        "hist12" if known => meets(s, "hist6"),
-        "hist6" if known => meets(s, "hist3"),
-        need => meets(s, need),
-    };
-    if !l.terms.req.iter().all(ok) || *s.credit_ban > *s.day {
+    let ok = asks(s, l).into_iter().all(|need| meets(s, need));
+    if !ok || *s.credit_ban > *s.day {
         return 0.0;
     }
     let base = if l.terms.min < -50.0 {
@@ -246,7 +274,7 @@ pub fn loan_answers(s: &mut GameState) {
         let Some(l) = lender(s, &a.lid) else {
             continue;
         };
-        let z = score(s);
+        let z = books(s).z;
         let chance = approval(s, &l, z);
         if !s.rng().chance(chance) {
             let why = if z < 1.1 {
@@ -626,4 +654,177 @@ fn accounts(s: &mut GameState) {
         }
     }
     s.paccts = all;
+}
+
+/// A loan someone offers here today.
+fn on_offer(s: &GameState, id: &str) -> Option<Lender> {
+    let l = lender(s, id)?;
+    let Some(b) = &l.bank else {
+        let from = tables().lenders.iter().find(|x| x.id == id)?.from;
+        let open = matches!(id, "online" | "gov") && s.year() >= from;
+        return open.then_some(l);
+    };
+    let kind = choice(money_country(s), s.year())
+        .into_iter()
+        .find(|x| x.id == *b)?
+        .kind;
+    let all = tables().loans.iter().find(|x| x.kind == kind)?;
+    let has = all.all.iter().any(|t| t.prod == l.terms.prod);
+    Some(l).filter(|l| has && l.id == id)
+}
+fn rate(s: &GameState, l: &Lender, z: f64) -> f64 {
+    let risk = if l.terms.min < -50.0 {
+        0.0
+    } else {
+        (2.6 - z).max(0.0) * 1.2
+    };
+    (of_year(&tables().base, s.year()) + l.terms.spread + risk).max(0.5)
+}
+/// The most they'd lend you now.
+fn most(s: &GameState, l: &Lender, b: &Books, months: f64) -> f64 {
+    let t = &l.terms;
+    let kind = |id: &str| id.rsplit('/').next() == Some(&t.prod);
+    let asked = s.loan_apps.iter().map(|a| (&a.lid, *a.amt));
+    // [#366] what you already owe or asked for at any bank: lenders see it in the credit register
+    let same = if matches!(t.prod.as_str(), "biz" | "" | "other") {
+        asked
+            .filter(|(id, _)| **id != l.id)
+            .fold(0.0, |a, x| a + x.1)
+    } else {
+        let owed = s.loans.iter().map(|x| (&x.lid, *x.bal));
+        let all = owed.chain(asked).filter(|(id, _)| kind(id));
+        all.fold(0.0, |a, x| a + x.1)
+    };
+    let mut cap = t.most - same;
+    if t.dscr {
+        let (r, n) = (rate(s, l, b.z) / 1_200.0, months - t.grace);
+        let pays = s.loans.iter().fold(0.0, |a, l| a + *l.pmt);
+        let room = b.income.max(0.0) / 1.25 - pays;
+        cap = cap.min(match room {
+            v if v <= 0.0 => 0.0,
+            v if r > 0.0 => (v * (1.0 - pow(1.0 + r, -n))) / r,
+            v => v * n,
+        });
+    }
+    if t.sales > 0.0 {
+        let last = &s.monthly[s.monthly.len().saturating_sub(3)..];
+        cap = cap.min(t.sales * last.iter().fold(0.0, |a, m| a + *m.rev));
+    }
+    if t.own > 0.0 {
+        cap = cap.min(*s.cash / t.own);
+    }
+    ((cap / 500.0).floor() * 500.0).max(0.0)
+}
+/// Asks for a loan.
+pub fn apply(s: &mut GameState, id: &str, amount: f64, months: f64) -> Reply {
+    let young = too_young(s, "loan", "");
+    if young.is_some() {
+        return young;
+    }
+    let say = |key: &str| Some(msg(key, &[]));
+    let Some(l) = on_offer(s, id) else {
+        return say("Unknown lender.");
+    };
+    let name = || ("n", l.n.clone().into());
+    if s.loan_apps.iter().any(|a| a.lid == id) {
+        return Some(msg(
+            "You already have an application pending at {{n}}.",
+            &[name()],
+        ));
+    }
+    if *s.credit_ban > *s.day {
+        return say("After a default, lenders won't talk to you for a while.");
+    }
+    let missing = asks(s, &l).into_iter().filter(|need| !meets(s, need));
+    let missing = missing.map(|need| {
+        let l = match need {
+            "business" => "A limited company or corporation",
+            "registered" => "A registered business",
+            "hist12" => "12 months of income history",
+            "hist6" => "6 months of income history",
+            "hist3" => "3 months of income history",
+            "product" => "A product in development",
+            _ => "Venture-backed",
+        };
+        msg(l, &[])
+    });
+    if let Some(all) = join("{{a}}, {{b}}", missing.collect()) {
+        return Some(msg("{{n}} needs: {{v1}}.", &[name(), ("v1", all.into())]));
+    }
+    if !l.terms.terms.contains(&months) {
+        return say("Pick one of the terms they offer.");
+    }
+    let b = books(s);
+    let (least, top) = (l.terms.least, l.terms.most.min(most(s, &l, &b, months)));
+    if top < least {
+        return Some(msg(
+            "Your income doesn't support a loan from {{n}} yet (they lend from {{v1}}).",
+            &[name(), ("v1", euros(least).into())],
+        ));
+    }
+    if !(least..=top).contains(&amount) {
+        return Some(msg(
+            "Choose an amount between {{v0}} and {{v1}}.",
+            &[("v0", euros(least).into()), ("v1", euros(top).into())],
+        ));
+    }
+    let (apr, p) = (rate(s, &l, b.z), approval(s, &l, b.z));
+    let (soon, late) = l.terms.days;
+    let id = s.uid("la");
+    // your own bank already has your papers
+    let known = l.bank.as_ref().is_some_and(|b| knows(s, b));
+    let wait = if known {
+        0.0
+    } else {
+        s.rng().int(0.0, late - soon)
+    };
+    let day = *s.day;
+    s.loan_apps.push(LoanApp {
+        id,
+        lid: l.id.clone(),
+        amt: Num(amount),
+        term: Num(months),
+        day: Num(day),
+        decide: Num(day + soon + wait),
+        p: Num(p),
+        apr: Num(apr),
+    });
+    let body = msg(
+        "{{v0}} over {{term}} months. They usually answer within {{v2}} day{{v3}}.",
+        &[
+            ("v0", euros(amount).into()),
+            ("term", months.into()),
+            ("v2", late.into()),
+            ("v3", if late == 1.0 { "" } else { "s" }.into()),
+        ],
+    );
+    let head = msg("Loan application sent to {{n}}", &[name()]);
+    feed(s, "", head, body, None, None);
+    if soon + wait <= 0.0 {
+        loan_answers(s); // a card balance is decided on the spot
+    }
+    say("Application sent. You'll hear back in the news feed.")
+}
+/// Pays a loan back early, for 1% of what's left.
+pub fn repay(s: &mut GameState, id: &str) -> Reply {
+    let done = Some(msg("Loan repaid.", &[]));
+    let Some(at) = s.loans.iter().position(|l| l.id == id) else {
+        return done;
+    };
+    let l = &s.loans[at];
+    let card = l.lid.rsplit('/').next() == Some("card");
+    let (left, name) = (*l.bal, l.lender.clone());
+    let fee = if card { 0.0 } else { round(left * 0.01) };
+    if *s.cash < left + fee {
+        return Some(msg(
+            "You need {{v0}} to repay it.",
+            &[("v0", euros(left + fee).into())],
+        ));
+    }
+    let why = format!("{name}: 1% early repayment fee");
+    spend(s, "Finance|Early repayment fees", fee, why, false);
+    let why = format!("{name}: repaid early");
+    financing(s, "Financing|Loan repayment", -left, why);
+    s.loans.remove(at);
+    done
 }
