@@ -1595,6 +1595,35 @@ th.vhead > .sort-heading {
 .gitem[aria-current="true"] {
   border-color: var(--acc);
 }
+/* [#1] technology marks on Research: a small brand tile, or a monogram when the technology has no logo */
+.techlogo {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: inline-grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 5px;
+  background: #fff;
+  color: #111;
+  line-height: 1;
+}
+.techlogo svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+.techlogo.is-dark {
+  background: #111;
+  color: #fff;
+}
+.techlogo.is-mono {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font: 600 7px var(--fm);
+  letter-spacing: 0;
+}
 .gitem .brand2 {
   font: 500 11px var(--fm);
   color: var(--mute);

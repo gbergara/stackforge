@@ -5,6 +5,7 @@ import { roleOf } from "../../engine/data/people";
 import type { StackGroup } from "../../engine/data/tech";
 import { dispatch } from "../store";
 import { Pill, Tabs, useDeepTab, type Props } from "../kit";
+import { TechLogo } from "../TechLogo";
 
 /** Research: study a technology before you build on it. */
 export function Research({ s }: Props) {
@@ -212,7 +213,10 @@ export function Research({ s }: Props) {
                       return (
                         <div key={t.id} className={"gitem stack" + (!done && !can ? " faded" : "")} style={{ gap: 4 }}>
                           <div className="row between">
-                            <b className="small">{tx(t.o.l)}</b>
+                            <span className="row" style={{ gap: 6, alignItems: "center", minWidth: 0 }}>
+                              <TechLogo id={t.id} label={t.o.short} />
+                              <b className="small">{tx(t.o.l)}</b>
+                            </span>
                             {done ? (
                               <Pill k="good">{tr("researched")}</Pill>
                             ) : R.cur === t.id ? (

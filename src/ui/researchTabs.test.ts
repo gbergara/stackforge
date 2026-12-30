@@ -3,6 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
+import { TECHS } from "../engine/research";
+import { TechLogo } from "./TechLogo";
 import { Research } from "./screens/Research";
 
 const view = (tab: string, group?: string) => {
@@ -35,6 +37,21 @@ describe("[#254] research technology subtabs", () => {
     const hosting = view("tech", "host");
     expect(hosting).toContain("Serverless functions");
     expect(hosting).not.toContain(">React<");
+  });
+
+  it("[#1] gives every technology a logo or a monogram", () => {
+    for (const t of TECHS) {
+      const html = renderToStaticMarkup(createElement(TechLogo, { id: t.id, label: t.o.short }));
+      expect(html, t.id).toContain('aria-hidden="true"');
+      expect(html, t.id).toMatch(/techlogo/);
+      expect(html.includes("<svg") || html.includes("is-mono"), t.id).toBe(true);
+    }
+    const react = renderToStaticMarkup(createElement(TechLogo, { id: "frontend:react", label: "React" }));
+    expect(react).toContain("#61DAFB");
+    const vps = renderToStaticMarkup(createElement(TechLogo, { id: "host:vps", label: "VPS" }));
+    expect(vps).toContain("VP");
+    expect(vps).not.toContain("<svg");
+    expect(view("tech", "backend")).toContain('class="techlogo');
   });
 
   it("keeps Overview separate from the technology catalogue", () => {
