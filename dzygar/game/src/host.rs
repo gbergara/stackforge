@@ -11,10 +11,12 @@ use dzygar_world::CanonicalState;
 
 use crate::actions::{Action, act};
 use crate::ask;
+use crate::begin::{Start, new_game};
 use crate::careers::morale_and_careers;
 use crate::discovery::discovery;
 use crate::fatigue::fatigue;
 use crate::feed::render;
+use crate::fixtures::{Fixture, set_up};
 use crate::home::{family, founder_seat};
 use crate::learn::{learn, sync_all};
 use crate::products::{launch_ready, product_day};
@@ -49,6 +51,8 @@ pub struct World {
     pub game: GameState,
     /// what the last action answered
     said: Option<FeedMessage>,
+    /// what the last fixture made
+    made: serde_json::Value,
     /// what the screens have been told
     shown: Mutex<Shown>,
 }
@@ -57,6 +61,7 @@ impl World {
         Self {
             game,
             said: None,
+            made: serde_json::Value::Null,
             shown: Mutex::default(),
         }
     }
@@ -67,6 +72,7 @@ impl World {
 pub enum Order {
     Step(usize),
     Act(Box<Action>),
+    SetUp(Box<Fixture>),
 }
 
 impl CanonicalState for World {
@@ -199,6 +205,7 @@ impl RuleSet for Rules {
         match &c.action {
             Order::Step(n) => STEPS[*n](&mut w.game),
             Order::Act(a) => w.said = act(&mut w.game, (**a).clone()),
+            Order::SetUp(f) => w.made = set_up(&mut w.game, (**f).clone()),
         }
         Ok(())
     }
@@ -216,21 +223,30 @@ impl RuleSet for Rules {
 }
 
 impl WasmGame for Rules {
-    /// Start message: a saved game's JSON.
+    /// Start message: a saved game's JSON, or 0 and what a new one starts from.
     fn start(init: &[u8]) -> Result<(World, TickConfig), &'static str> {
-        let world = Self::decode_snapshot(init).map_err(|e| e.key())?;
+        let world = if let [0, new @ ..] = init {
+            let new: Start = serde_json::from_slice(new).map_err(|_| "game.badStart")?;
+            World::new(new_game(&new))
+        } else {
+            Self::decode_snapshot(init).map_err(|e| e.key())?
+        };
         Ok((world, Self::config(init)?))
     }
     fn config(_: &[u8]) -> Result<TickConfig, &'static str> {
         Ok(TickConfig::new(1, 1).with_profile(PROFILE))
     }
-    /// Day `u64`, then a step's `u8`, or 255 and an action in JSON.
+    /// Day `u64`, then a step's `u8`, or 255 and an action in JSON, or 254 and a fixture.
     fn command(b: &[u8]) -> Result<Command<Order>, &'static str> {
         let (day, rest) = b.split_first_chunk::<8>().ok_or("game.badCommand")?;
         let order = match rest {
             [255, action @ ..] => {
                 let action = serde_json::from_slice(action);
                 Order::Act(Box::new(action.map_err(|_| "game.badAction")?))
+            }
+            [254, fixture @ ..] => {
+                let fixture = serde_json::from_slice(fixture);
+                Order::SetUp(Box::new(fixture.map_err(|_| "game.badFixture")?))
             }
             &[step] if usize::from(step) < STEPS.len() => Order::Step(step.into()),
             _ => return Err("game.badCommand"),
@@ -241,6 +257,7 @@ impl WasmGame for Rules {
     }
     /// 0: the whole state as JSON. 1: what the last action answered, in English. 2: the same as a message to translate.
     /// 3 and 4: what changed in the state since it was last asked, for the screens. 5: a question of theirs (`ask.rs`).
+    /// 6: what the last fixture made.
     fn query(w: &World, kind: u32, args: &[u8]) -> Result<Vec<u8>, &'static str> {
         match kind {
             0 => Ok(Self::encode_snapshot(w)),
@@ -255,6 +272,7 @@ impl WasmGame for Rules {
                 shown.with_columns(&w.game).map_err(|_| "game.badAnswer")
             }
             5 => ask::answer(&w.game, args),
+            6 => serde_json::to_vec(&w.made).map_err(|_| "game.badAnswer"),
             _ => Err("game.unknownQuery"),
         }
     }

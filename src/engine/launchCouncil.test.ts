@@ -1,10 +1,7 @@
 // [#265] Cross-functional launch council: voices from real numbers, confidence, missing seats and CEO tie-break.
-import { act } from "../testPlay";
+import { act, createProduct, makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
+import type { GameState, Person, RoleId, Sk } from "./index";
 import { launchCouncil } from "./launchAdvice";
 
 const SK: Sk = [60, 60, 60, 60];

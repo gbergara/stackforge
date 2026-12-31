@@ -470,7 +470,7 @@ fn fair(loads: &[f64], people: usize) -> Option<Vec<i64>> {
     Some(out)
 }
 /// The director's monthly move: from the team with too many people to the one that lacks them.
-fn move_people(s: &mut GameState, o: &mut Org) {
+pub fn move_people(s: &mut GameState, o: &mut Org) {
     let teams = o.teams.iter().filter_map(|id| team(s, id));
     let teams: Vec<usize> = teams.filter(|t| !s.teams[*t].members.is_empty()).collect();
     if teams.len() < 2 {

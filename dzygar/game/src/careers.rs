@@ -710,7 +710,7 @@ pub fn probation_days(s: &GameState, p: &Person) -> f64 {
     round(tables().probation.get(cc).copied().unwrap_or(3.0) * 30.4)
 }
 
-fn probation_review(s: &mut GameState, i: usize) {
+pub fn probation_review(s: &mut GameState, i: usize) {
     if managers::probation(s, i, let_go) {
         return;
     }

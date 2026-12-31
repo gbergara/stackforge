@@ -1,10 +1,7 @@
-import { act, tick } from "../testPlay";
+import { act, genApp, newGame, registerNow, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { newGame } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { genApp } from "../engine/hiring";
 import { roleTools, techRank } from "../engine/data/roleTools";
 import { ROLE_OCC } from "../engine/data/skills";
 import type { RoleId } from "../engine/types";

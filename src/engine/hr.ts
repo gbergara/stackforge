@@ -2,7 +2,6 @@
 import type { GameState, Office, Person } from "./types";
 import type { Action } from "./actions";
 import { quitHazard, localMarket, perfOf, promoCase, canPromote } from "./people";
-import { dateOf } from "./core";
 import { tr } from "../i18n/core";
 import { roleOf } from "./data/people";
 import { clamp } from "./models";
@@ -209,36 +208,4 @@ export function topPerformers(s: GameState, min = 0.8): StarItem[] {
     out.push({ p, pct: pf.pct, peers: pf.peers, pay, risk, promo, why: promoCase(s, p), flags, fixes });
   }
   return out.sort((a, b) => b.pct - a.pct);
-}
-
-// [#257] Monthly People Ops retention digest: on the 1st, HR (or a manager when there is no HR) mails the
-// employees with elevated quit risk, why, and where to act. Uses the same quitHazard/peopleCare model as the
-// retention report; once per calendar month, stored in optional peopleOpsMonth so old saves load cleanly.
-type OpsItem = { p: Person; risk: number; why: string[]; fixes: string[] };
-export interface PeopleOpsDigest {
-  month: string;
-  by: Person | null;
-  items: OpsItem[];
-}
-const monthKey = (s: GameState) => {
-  const d = dateOf(s);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
-/** Who sends the digest: HR/People Ops when there is one; otherwise the most senior manager. */
-export function peopleOpsSender(s: GameState): Person | null {
-  const care = peopleCare(s);
-  if (care.by) return care.by;
-  const mgr = s.people.filter((p) => !p.founder && p.track === "mgr").sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0];
-  return mgr ?? s.people.find((p) => p.founder) ?? null;
-}
-export function peopleOpsDigest(s: GameState): PeopleOpsDigest {
-  const care = peopleCare(s);
-  return {
-    month: monthKey(s),
-    by: peopleOpsSender(s),
-    items: care.items
-      .filter((x) => x.risk >= 0.3)
-      .slice(0, 12)
-      .map((x) => ({ p: x.p, risk: x.risk, why: x.why, fixes: x.fixes.map((f) => f.l) })),
-  };
 }

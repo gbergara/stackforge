@@ -1,6 +1,7 @@
 // [#322] Deterministic save-ordering regressions: delayed autosave after a manual load, and rollback token ordering.
+import { newGame } from "../testPlay";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { newGame, serialize } from "../engine";
+import { serialize } from "../engine";
 
 const h = vi.hoisted(() => ({
   games: new Map<string, { gameId: string; day: number; name: string; at: number; who?: string; yr?: number; data: string }>(),

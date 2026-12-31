@@ -247,11 +247,6 @@ export function channelOf(p: ChannelProduct, y: number, annual = 0): ChannelInfo
     appStore,
   };
 }
-/** cost of physical media and packaging for `copies` sold, € */
-export const mediaCost = (p: ChannelProduct, y: number, copies: number, annual = 0) => {
-  const c = channelOf(p, y, annual);
-  return copies > 0 ? copies * c.boxedShare * c.mediaPerCopy : 0;
-};
 /** Trailing annual product revenue: MRR × 12 or the last twelve months in the books, whichever is higher. */
 export function productAnnualRevenue(s: GameState, p: Product): number {
   let v = 0;

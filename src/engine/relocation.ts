@@ -1,4 +1,3 @@
-import { feedMsg } from "../i18n/messages";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
 // human-capital model of migration): they move if the gain in real pay outweighs the cost of uprooting. Real pay =
 // salary relative to the local market, so a pay cut to a cheaper city can still be a fair deal. "Roots" (family,
@@ -6,7 +5,6 @@ import { feedMsg } from "../i18n/messages";
 import type { GameState, Person } from "./types";
 import { cityById } from "./data/offices";
 import { isManagement } from "./data/people";
-import { feed } from "./core";
 import { logistic } from "./models";
 import { fnv } from "./rng";
 import { marketRole, payLevel, payWhere } from "./wages";
@@ -64,34 +62,6 @@ export function relocP(s: GameState, p: Person, oid: string, salary: number) {
   const trait = p.trait === "Ambitious" ? 0.6 : p.trait === "Calm" ? -0.3 : 0;
   const recent = p.relocNo && s.day - p.relocNo < 180 ? -1 : 0;
   return logistic(0.8 + 7 * Math.log(real) + 0.6 * pull - 3 * roots(s, p) + trait + recent + (p.morale - 60) / 40 + homeTie(s, p, o.city));
-}
-
-/** You live where your home is: you can only sit in an office in that city. Fix it if offices or homes changed. */
-export function founderSeat(s: GameState) {
-  const me = s.people.find((p) => p.founder);
-  if (!me || me.mode === "remote" || !s.offices.length) return;
-  const o = s.offices.find((x) => x.id === me.office) ?? s.offices.find((x) => x.id === s.hq);
-  const home = homeCity(s);
-  if (o && o.city === home) {
-    me.office = o.id;
-    return;
-  }
-  const near = s.offices.find((x) => x.city === home);
-  if (near) {
-    me.office = near.id;
-    return;
-  }
-  me.mode = "remote";
-  s.meAutoRemote = true;
-  feed(
-    s,
-    "",
-    feedMsg("You work from home"),
-    feedMsg(
-      "You live in {{l}} and none of your offices is there. To work in an office, open one in {{v1}} or rent a home in a city where you have one (Personal → Home).",
-      { l: cityById(home).l, v1: cityById(home).l },
-    ),
-  );
 }
 
 /** Everyone at one office moves to another in the same country. Same city: they just change desks.

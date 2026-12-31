@@ -1,12 +1,9 @@
 // [#278] Automatic collections policy and the collection history are visible in Finance and Client work, translated.
-import { act, setCollectionsPolicy } from "../testPlay";
+import { act, makePerson, newGame, receivablesTick, registerNow, setCollectionsPolicy } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { collectionsAutoTick } from "../engine/collectionsPolicy";
+import type { GameState, Person, RoleId, Sk } from "../engine";
 import { setLang } from "../i18n";
 import { CollectionTimeline, CollectionsPolicyCard } from "./CollectionHistory";
 import { Finance, Invoices } from "./screens/Finance";
@@ -85,8 +82,8 @@ function hire(s: GameState, role: RoleId, name: string, extra: Partial<Person> =
 function ready(seed = 278) {
   const s = setup(seed);
   hire(s, "accountant", "Nicolae Sârbu", { track: "mgr", level: 7, lead: 90, sk: [40, 40, 90, 90] as Sk });
-  const out = collectionsAutoTick(s);
-  expect(out).toHaveLength(1);
+  receivablesTick(s);
+  expect(Object.values(s.clients).flatMap((c) => c.dunning ?? [])).toHaveLength(1);
   return s;
 }
 afterEach(() => setLang("en"));

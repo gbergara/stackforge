@@ -1,12 +1,9 @@
 // Findings from Stability run 4, seed 1: same-name teams shared a payroll line, the bank opened again and again,
 // a tiny stake showed 0.00%, and the mentoring message glued English pieces.
-import { act, setMentor, inboundTick, employmentMonth } from "../testPlay";
+import { act, employmentMonth, genApp, inboundTick, newGame, setMentor, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { uniqueTeamNames } from "./teamNames";
 import { ownPct } from "./core";
 
-import { execTaken, genApp } from "./hiring";
 import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
@@ -26,7 +23,7 @@ describe("Stability run 4 findings", () => {
   it("two teams never share a name, so each keeps its own payroll line", () => {
     const s = company();
     s.teams.push({ ...s.teams[0], id: "tA", name: "Finance", members: [] }, { ...s.teams[0], id: "tB", name: "finance", members: [] });
-    uniqueTeamNames(s);
+    tick(s);
     const names = s.teams.map((t) => t.name.toLowerCase());
     expect(new Set(names).size).toBe(names.length);
     expect(s.teams.find((t) => t.id === "tB")!.name).toBe("finance 2");
@@ -131,9 +128,6 @@ describe("Stability run 4 findings", () => {
     s.bank = true;
     s.cash = 1e6;
     s.people.push({ ...s.people[0], id: "pC", founder: false, role: "ceo", name: "Isabel Álvarez" } as never);
-    expect(execTaken(s, "ceo")).toContain("Isabel");
-    expect(execTaken(s, "coo")).toBe("");
-    expect(execTaken(s, "dev")).toBe("");
     s.inbound.push({
       ...genApp(s, {
         role: "backend",

@@ -1,12 +1,9 @@
 // [#130] Security: a skill, security engineers and teams, a CISO, and cheaper, shorter breaches.
-import { privacyMonth, proposals, tick } from "../testPlay";
+import { createProduct, makePerson, newGame, privacyMonth, proposals, registerNow, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { createProduct } from "../engine/products";
+import { deserialize, serialize } from "../engine/index";
 import { secStart } from "../engine/people";
 import { privacy } from "../engine/privacy";
 import { reliability } from "../engine/reliability";

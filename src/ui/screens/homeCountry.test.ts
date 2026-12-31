@@ -1,7 +1,7 @@
+import { newGame } from "../../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { newGame } from "../../engine";
 import { CITIES } from "../../engine/data/offices";
 import { hireCost, WAGE_COUNTRIES } from "../../engine/wages";
 import { setLang } from "../../i18n/core";

@@ -1,9 +1,9 @@
 // The job card said "Junior web developer needs Code 15": skills have had their current names since #183
 // (Programming, Operations, Databases…), and the line was glued from English pieces.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { TRACK_SKILLS } from "../engine/data/people";
 import { Work } from "./screens/Work";
 

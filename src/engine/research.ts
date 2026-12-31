@@ -1,4 +1,4 @@
-import { feedMsg, listMsg, paragraphsMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
+import { feedMsg, listMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
 // [M103] Research: your engineers study a technology before you bet a product on it.
 //  - which: any stack option from 2000 on, once it exists (historical years in data/tech.ts);
 //  - cost: 20 × 1.5^era points (eras: Web 1.0, Web 2.0, Cloud, Mobile, Data, AI), as in the prototype;
@@ -6,12 +6,11 @@ import { feedMsg, listMsg, paragraphsMsg, renderMessage, sentencesMsg, type Feed
 //    (the prototype's Code² rule; returns to skill in R&D are convex, Lotka 1926 / Price 1963);
 //  - payoff: a researched technology ships with 15% fewer latent defects (a playbook); an unresearched one in its
 //    first three years ships with 25% more (bleeding edge: Rogers 1962, innovators pay for early adoption).
-import type { GameState, Person, Product } from "./types";
-import { feed, yearFrac } from "./core";
+import type { GameState } from "./types";
+import { yearFrac } from "./core";
 import { STACKS, type StackGroup, type StackOption } from "./data/tech";
 import { roleOf } from "./data/people";
 import { CATS } from "./data/categories";
-import { labor } from "./people";
 
 export const ERAS: [string, number][] = [
   ["Web 1.0", 1995],
@@ -82,34 +81,7 @@ export const techOf = (id: string) => TECHS.find((t) => t.id === id);
 export const isDone = (s: GameState, id: string) => !!s.research?.done.includes(id);
 export const canResearch = (s: GameState, t: Tech) => t.o.yr <= Math.floor(yearFrac(s)) && !isDone(s, t.id);
 export const researchers = (s: GameState) => s.people.filter((p) => (p.rd && roleOf(p.role).d === "eng") || (p.rd && p.founder));
-/** points a day from one researcher */
-export const rdPoints = (p: Person) => 1.5 * Math.pow(p.sk[0] / 100, 2) * labor(p);
 export const rdRate = (s: GameState) => researchers(s).reduce((a, p) => a + 1.5 * Math.pow(p.sk[0] / 100, 2) * (p.hours > 0 ? 1 : 0.85), 0);
-
-/** Latent-defect multiplier for new code on a product, from its stack. */
-export function bugMul(s: GameState, p: Product) {
-  let m = 1;
-  for (const g of Object.keys(p.stack) as StackGroup[]) {
-    const v = p.stack[g];
-    if (!v || v === "none") continue;
-    const id = `${g}:${v}`,
-      o = STACKS[g].find((x) => x.v === v);
-    if (isDone(s, id)) m *= 0.85;
-    else if (o && yearFrac(s) - o.yr < 3) m *= 1.25;
-  }
-  return m;
-}
-
-/** [M121] Learning curve (Wright 1936; Argote & Epple 1990): a team that has studied a stack builds on it faster.
- *  +4% speed per researched technology in a product's stack (five layers: up to +20%). */
-export function rdSpeed(s: GameState, p: Product) {
-  let n = 0;
-  for (const g of Object.keys(p.stack) as StackGroup[]) {
-    const v = p.stack[g];
-    if (v && v !== "none" && isDone(s, `${g}:${v}`)) n++;
-  }
-  return 1 + 0.04 * n;
-}
 
 /** [M121] How much a technology matters to you now: products use it (most), it's bleeding edge under them, a product
  *  type needs it, work already started; cheaper and newer first among the rest. Higher = sooner. */
@@ -125,27 +97,6 @@ export function rdScore(s: GameState, t: Tech): number {
 }
 /** Technologies you can research now, best first. */
 export const rdCandidates = (s: GameState) => TECHS.filter((t) => canResearch(s, t)).sort((a, b) => rdScore(s, b) - rdScore(s, a));
-/** [M121] Make sure something is being researched: the queue first, then (auto, the default) the best candidate. */
-export function rdNext(s: GameState): Tech | undefined {
-  const R = (s.research ??= { prog: {}, done: [] });
-  if (R.cur && techOf(R.cur) && !isDone(s, R.cur)) return techOf(R.cur);
-  R.cur = undefined;
-  R.queue = (R.queue ?? []).filter((id) => techOf(id) && !isDone(s, id));
-  const q = R.queue.find((id) => canResearch(s, techOf(id)!));
-  if (q) {
-    R.cur = q;
-    R.queue = R.queue.filter((x) => x !== q);
-    return techOf(q);
-  }
-  if (R.auto === false) return undefined;
-  const t = rdCandidates(s)[0];
-  if (t) R.cur = t.id;
-  return t;
-}
-/** [M121] Innovation time (3M's 15% rule, 1948; Google's 20% time): a share of each engineer's week goes to research.
- *  Only while there's something to research. */
-export const innovTime = (s: GameState, p: Person) =>
-  !p.rd && (p.founder || roleOf(p.role).d === "eng") && s.research?.cur ? (s.research.time ?? 0) : 0;
 /** Points a day the whole company puts into research (full-time researchers plus innovation time). */
 export const rdRateAll = (s: GameState) =>
   rdRate(s) +
@@ -154,42 +105,3 @@ export const rdRateAll = (s: GameState) =>
         .filter((p) => !p.rd && (p.founder || roleOf(p.role).d === "eng"))
         .reduce((a, p) => a + 1.5 * Math.pow(p.sk[0] / 100, 2) * (s.research!.time ?? 0) * (p.hours > 0 ? 1 : 0.85), 0)
     : 0);
-
-/** Daily: researchers add points to the current technology. Returns the points (for their activity line). */
-export function researchDay(s: GameState, p: Person, frac = 1): number {
-  const R = s.research;
-  const t = R?.cur ? techOf(R.cur) : undefined;
-  if (!R || !t) return 0;
-  const pts = rdPoints(p) * frac;
-  R.prog[t.id] = (R.prog[t.id] ?? 0) + pts;
-  if (R.prog[t.id] >= t.cost) {
-    R.done.push(t.id);
-    delete R.prog[t.id];
-    R.cur = undefined;
-    const nx = rdNext(s);
-    const fresh = yearFrac(s) - t.o.yr < 3;
-    const users = s.products.filter((p) => p.stack[t.g] === t.o.v).map((p) => p.name);
-    const benefit = feedMsg(
-      "What you get: every feature built on {{tech}} now ships with 15% fewer hidden bugs, because your engineers have a playbook for it.",
-      { tech: t.o.l },
-    );
-    const impact = users.length
-      ? feedMsg("It helps {{products}} right away.", { products: users.join(", ") })
-      : feedMsg("None of your products use it yet: pick it in the tech stack of your next product (or move an existing one to it).");
-    const queue = nx
-      ? feedMsg("Next up: {{tech}}.", { tech: nx.o.l })
-      : R.auto === false
-        ? feedMsg("Nothing queued: pick the next one on the Research screen, or turn on automatic picks.")
-        : feedMsg("Nothing left to research for now.");
-    const details = sentencesMsg(
-      [
-        benefit,
-        fresh && feedMsg("You're ahead of most companies: it's barely out."),
-        impact,
-        feedMsg("Pick the next technology on the Research screen."),
-      ].filter((x) => x !== false),
-    );
-    feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), paragraphsMsg([purposeMsg(t), details, queue]));
-  }
-  return pts;
-}

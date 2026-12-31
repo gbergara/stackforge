@@ -1,5 +1,6 @@
+import { newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "./index";
+import { deserialize, serialize } from "./index";
 
 it.each([
   ["lis", 1900],

@@ -1,8 +1,7 @@
 // [#223] Someone on a team with no open task for them is "waiting", not without a team.
+import { newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { insights } from "./insights";
-import { registerNow } from "./incorporation";
 
 describe("[#223] the idle alert", () => {
   it("says a team member is waiting for work, not that they need a team", () => {

@@ -1,6 +1,5 @@
 import { kept, tr } from "../i18n/core";
 import { businessAssets } from "./ledger";
-import { feedMsg } from "../i18n/messages";
 import { officesOf } from "./expansion";
 import { rivalOffices } from "./founders";
 import { fmtMoney, numLoc } from "./core";
@@ -16,13 +15,11 @@ import { fmtMoney, numLoc } from "./core";
 // high-growth enterprise (>20% annualised over three years, 10+ employees at the start).
 import type { GameState } from "./types";
 import { groupSubHeads } from "./outsourcing";
-import { CATS, type CategoryId } from "./data/categories";
-import { citiesIn, cityById } from "./data/offices";
+import { CATS } from "./data/categories";
+import { cityById } from "./data/offices";
 import { MEGAS, megaTrend, type Mega } from "./data/megacorps";
-import { dateOf, feed, fmt$, year } from "./core";
-import { Rng } from "./rng";
+import { dateOf, fmt$, year } from "./core";
 import { clamp } from "./models";
-import { newRival } from "./rivals";
 
 export interface Firm {
   id: string;
@@ -221,70 +218,6 @@ const BIG_CC = [
   "BR",
   "PL",
 ];
-type R = Rng;
-function firmName(r: R, taken: Set<string>) {
-  for (let i = 0; i < 80; i++) {
-    const c = r.pick(C2),
-      n = `${r.pick(A)}${r.pick(B)}${c ? " " + c : ""}`;
-    if (!taken.has(n)) {
-      taken.add(n);
-      return n;
-    }
-  }
-  return `Firm ${taken.size}`;
-}
-const cityIn = (r: R, cc: string) => {
-  const cs = citiesIn(cc);
-  return cs.length ? r.pick(cs).l : "";
-};
-/** The league's own random stream (seeded once from the game's, without drawing from it). */
-function wrng(s: GameState) {
-  const w = s.world!;
-  w.rng ??= new Rng(((s.rng?.[0] ?? 1) ^ 0x9e3779b9 ^ s.day) >>> 0).s as [number, number, number, number];
-  return new Rng(w.rng);
-}
-const BIG = 260;
-function newFirm(s: GameState, r: R, k: number, founded: number, taken: Set<string>): Firm {
-  const cc = r.pick(BIG_CC);
-  const f: Firm = {
-    id: `w${s.world!.next++}`,
-    name: firmName(r, taken),
-    cc,
-    city: cityIn(r, cc),
-    founded,
-    rev: 0,
-    lk: Math.log(k),
-    drift: r.gauss(0, 0.02),
-    prod: 0.5 + r.next(),
-    rpe: Math.exp(r.gauss(0, 0.3)),
-  };
-  f.rev = revAtRank(s, k);
-  return f;
-}
-/** The league from scratch: the giants (stateless trend × noise) and BIG simulated large firms on the Zipf curve. */
-export function seedWorld(s: GameState) {
-  if (s.world?.v === 2) return;
-  const old = s.world;
-  s.world = {
-    v: 2,
-    firms: [],
-    next: 1,
-    rankHist: [],
-    best: 0,
-    at1: 0,
-    at1Best: 0,
-    seen: [],
-    mega: {},
-    entered: old?.entered ?? [],
-    stage: old?.stage,
-    rng: old?.rng,
-  };
-  const r = wrng(s),
-    y = year(s),
-    taken = new Set(MEGAS.map((m) => m.name));
-  for (let i = 0; i < BIG; i++)
-    s.world.firms.push(newFirm(s, r, 3 + i * 1.5 * Math.exp(r.gauss(0, 0.1)), y - Math.round(r.range(3, 40)), taken));
-}
 const megaRev = (s: GameState, m: Mega) => megaTrend(m, yfOf(s)) * Math.exp(s.world?.mega?.[m.id]?.f ?? 0);
 const growthOf = (h?: number[]) =>
   h && h.length >= 13
@@ -452,54 +385,6 @@ export function neighbours(s: GameState, rank: number, n: number, taken: Set<num
     });
   }
   return out;
-}
-
-/** Giants enter the game's markets at historical moments: as strong rivals, with their parent's name and brand. */
-const NOUN: Record<string, string> = {
-  website: "Portal",
-  saas: "Business",
-  desktop: "Office",
-  shop: "Commerce",
-  community: "Social",
-  mobile: "Apps",
-  api: "Cloud",
-  game: "Games",
-  ai: "Assistant",
-};
-export function megaEntries(s: GameState) {
-  const w = s.world!,
-    yf = yfOf(s);
-  w.entered ??= [];
-  const mine = new Set(s.products.filter((p) => p.stage !== "dev").map((p) => p.cat));
-  for (const m of MEGAS)
-    for (const [cat, at] of m.enters) {
-      const key = `${m.id}:${cat}`;
-      if (w.entered.includes(key) || yf < at || !CATS[cat as CategoryId] || CATS[cat as CategoryId].from > yf) continue;
-      if (!(s.rivals ?? []).some((x) => x.cat === cat)) continue; // markets nobody simulates yet get them when you enter (seedRivals runs first)
-      if ((s.rivals ?? []).filter((x) => x.cat === cat && x.parent && x.gone == null).length >= 2) {
-        w.entered.push(key);
-        continue;
-      } // two giants per market at most
-      w.entered.push(key);
-      const x = newRival(s, cat as CategoryId, s.day, true);
-      x.name = `${m.name.split(" ")[0]} ${NOUN[cat] ?? "Apps"}`;
-      x.parent = m.id;
-      x.brand = Math.round(clamp(1.4 + Math.log10(Math.max(1, megaTrend(m, yf) / 1e9)) * 0.6, 1.2, 3) * 100) / 100;
-      x.rating = Math.round(clamp(x.rating + 0.2, 3.4, 4.6) * 10) / 10;
-      x.users = Math.round(x.users * (yf - at < 1 ? 0.25 : 1)); // a fresh entry starts small and grows on its brand
-      s.rivals!.push(x);
-      if (mine.has(cat as CategoryId))
-        feed(
-          s,
-          "bad",
-          feedMsg("{{name}} enters {{cat}}", { name: m.name, cat: CATS[cat as CategoryId].l.toLowerCase() }),
-          feedMsg("{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.", {
-            name: x.name,
-            v1: m.name,
-            v2: fmtRev(megaRev(s, m)),
-          }),
-        );
-    }
 }
 
 /** The company just above you, the gap, and months to pass it at both growth rates. */

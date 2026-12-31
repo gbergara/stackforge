@@ -1,14 +1,11 @@
 // [#106] Banking across borders: conversion fees when your bank's currency differs from where you live or borrow, none
 // in the euro area from 2002 or with a neobank; an account at a foreign lender with its fee; Bank account shows it.
-import { tick } from "../testPlay";
+import { newGame, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
-import { abroadCosts, converts, curOf } from "../engine/abroad";
-import { lenderFor, myBank } from "../engine/banks";
-import { bankById } from "../engine/data/banks";
+import { abroadCosts, curOf } from "../engine/abroad";
 import { OtherLenders } from "./bankAccount";
 
 describe("[#106] banking across borders", () => {
@@ -20,7 +17,6 @@ describe("[#106] banking across borders", () => {
   it("a Spanish bank's card in Kraków pays the markup, charged monthly; Bank account shows it", () => {
     const s = newGame(9, "krk", undefined, 2005);
     s.pbank = "lacaixa";
-    expect(converts(myBank(s), "PL", 2005)).toBe(true);
     const c = abroadCosts(s);
     expect(c.living).toBeGreaterThan(0);
     const before = s.savings;
@@ -29,12 +25,10 @@ describe("[#106] banking across borders", () => {
     expect(s.savings).not.toBe(before);
     expect(renderToStaticMarkup(createElement(OtherLenders, { s }))).toContain("Across borders");
   });
-  it("in the euro area, or with a neobank, nothing", () => {
+  it("in the euro area, nothing", () => {
     const s = newGame(9, "par", undefined, 2005);
     s.pbank = "lacaixa";
     expect(abroadCosts(s).living).toBe(0);
-    const neo = bankById("n26");
-    if (neo) expect(converts(neo, "PL", 2020)).toBe(false);
   });
   it("a mortgage from a Polish bank comes with an account there", () => {
     const s = newGame(9, "noi", undefined, 2005);
@@ -46,7 +40,7 @@ describe("[#106] banking across borders", () => {
         value: 50000,
         paid: 10000,
         since: 0,
-        loan: { bal: 40000, rate: 0.06, pay: 250, left: 300, months: 300, bank: lenderFor(s, "PL") },
+        loan: { bal: 40000, rate: 0.06, pay: 250, left: 300, months: 300, bank: "pko" },
         tenant: null,
         vacantSince: 0,
         city: "krk",

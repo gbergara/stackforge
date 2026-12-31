@@ -1,8 +1,7 @@
-import { act } from "../../testPlay";
+import { act, newGame } from "../../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { newGame } from "../../engine";
 import { setLang } from "../../i18n/core";
 import { Engine } from "./Engine";
 

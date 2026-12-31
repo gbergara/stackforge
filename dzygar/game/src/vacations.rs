@@ -177,6 +177,17 @@ fn delegated(
     true
 }
 
+/// Somebody's request goes to whoever answers for you. Says whether they did.
+pub fn asked(s: &mut GameState, i: usize) -> bool {
+    let Some(req) = s.people[i].vac_req.clone() else {
+        return false;
+    };
+    let id = &s.people[i].id;
+    let team = s.teams.iter().position(|t| t.members.contains(id));
+    let at = places(&s.people);
+    delegated(s, &at, i, team, &req)
+}
+
 /// On 1 January, holidays start again; those not taken are lost.
 fn new_year(s: &mut GameState) {
     if s.employment.is_some() {

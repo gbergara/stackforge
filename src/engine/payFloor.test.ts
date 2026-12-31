@@ -1,6 +1,6 @@
 // [#86] developer pay in the poorest countries: a floor from GNI per capita, fitted on the surveyed countries
+import { newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./state";
 import { PAY_FIT, SURVEYED, countryPath, payFloor, payLevel } from "./wages";
 import { WORLD } from "./data/world";
 import { GNI, GNI_YEARS } from "./data/gni";

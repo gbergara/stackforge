@@ -175,7 +175,7 @@ pub fn answer(s: &mut GameState, i: usize, pay: f64) -> Option<FeedMessage> {
     ))
 }
 /// Someone's manager answers for you: worth it when keeping them is worth more than a year of the raise.
-fn delegated(s: &mut GameState, i: usize) -> bool {
+pub fn delegated(s: &mut GameState, i: usize) -> bool {
     let p = &s.people[i];
     if s.delegate.retention != Some(true) || is_founder(p) {
         return false;

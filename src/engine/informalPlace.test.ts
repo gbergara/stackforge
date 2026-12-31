@@ -1,6 +1,6 @@
 // [#119] The unregistered-freelancing limit and the fee once registered follow the country you live in.
+import { newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { informalLimit, regFee } from "./tax";
 
 describe("[#119] freelancing unregistered, by country", () => {

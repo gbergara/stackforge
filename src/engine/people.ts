@@ -13,11 +13,11 @@ import { homeCc } from "./data/offices";
 import { hrRetention } from "./hr";
 import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
-import type { Activity, CareerEv, GameState, Person, Sk } from "./types";
-import { dateOf, dateStr, dow, feed, firstName, fmt$, peopleById, peopleRevision, teamOf, touchPeople } from "./core";
+import type { GameState, Person, Sk } from "./types";
+import { dateOf, dateStr, dow, firstName, fmt$, peopleById, peopleRevision, teamOf } from "./core";
 import { clamp } from "./models";
-import { CNAME, LV, LV_MIN, MG, ROLES, TASK_W, TENURE, TOP_IC, TOP_MGR, isManagement, roleOf, topRole } from "./data/people";
-import { returnGear, gearMorale, perkMorale, learnPerk } from "./gear";
+import { CNAME, LV, LV_MIN, MG, ROLES, TENURE, TOP_IC, TOP_MGR, isManagement, roleOf, topRole } from "./data/people";
+import { gearMorale, perkMorale, learnPerk } from "./gear";
 import { income, lifeMorale, outgoings } from "./life";
 import { capacityAll, officeMorale } from "./offices";
 import { cityById } from "./data/offices";
@@ -26,7 +26,6 @@ import { marketRole, payWhere, setPerf } from "./wages";
 import { severance } from "./labour";
 import { layoffMorale, layoffQuitAnnual, layoffQuitRisk } from "./layoffs";
 import { holidayGlow } from "./vacation";
-import { noticeImpact, noticeImpactMsg, noticeExtraChoices } from "./noticeReview";
 
 export const SCHED_DAYS = {
   wk: { l: "Monday–Friday", d: [1, 2, 3, 4, 5] },
@@ -343,25 +342,6 @@ export function applicantSkills(role: string, sk: Sk, lead = 10) {
     db: dbStart(role, lv, sk[0], sk[2]),
   });
 }
-export function activityW(a: Activity): Sk {
-  if (a.w) return a.w;
-  if (a.task) return TASK_W[a.task];
-  switch (a.detail?.kind) {
-    case "sales":
-    case "prospecting":
-    case "bizdev":
-      return [0, 0, 0, 1];
-    case "marketing":
-    case "brand":
-      return [0, 0.4, 0, 0.6];
-    case "support":
-      return [0.15, 0, 0.15, 0.25];
-    case "employer":
-      return [0.8, 0, 0.1, 0.15];
-    default:
-      return [0, 0, 0, 0];
-  }
-}
 
 export function learnFactors(s: GameState, p: Person): [string, number][] {
   const t = teamOf(s, p.id),
@@ -520,37 +500,6 @@ export function seatTaken(s: GameState, p: Person): string {
     who = s.people.find((x) => x !== p && x.track === "mgr" && x.level >= TOP_MGR && mgrTitle(x.role, TOP_MGR) === t);
   return who ? tr("{{name}} is already {{t}}.", { name: who.name, t }) : "";
 }
-/** [Run 0.72.1] One holder per top title, whatever made the second one (a move to management at Executive level, an
- *  acquisition or a subsidiary merging in): the one longest in the post keeps it, the other steps down to Director
- *  (level 6) of the same department on the same pay. Runs on load and daily. */
-export function oneTopSeat(s: GameState) {
-  const by = new Map<string, Person[]>();
-  for (const p of s.people)
-    if (!p.founder && p.track === "mgr" && p.level >= TOP_MGR) {
-      const t = mgrTitle(p.role, TOP_MGR);
-      by.set(t, [...(by.get(t) ?? []), p]);
-    }
-  for (const [t, ps] of by) {
-    if (ps.length < 2) continue;
-    const [keep, ...rest] = [...ps].sort((a, b) => (a.levelSince ?? 0) - (b.levelSince ?? 0));
-    for (const p of rest) {
-      p.level = TOP_MGR - 1;
-      p.levelSince = s.day;
-      touchPeople(s);
-      logCareer(s, p, "seat", `Became ${mgrTitle(p.role, TOP_MGR - 1)}: ${keep.name} is ${t}`);
-      feed(
-        s,
-        "",
-        feedMsg("One {{t}}: {{name}}", { t, name: keep.name }),
-        feedMsg("{{other}} becomes {{title}} under {{name}}, on the same pay. A department has one head.", {
-          other: p.name,
-          title: mgrTitle(p.role, TOP_MGR - 1),
-          name: firstName(keep),
-        }),
-      );
-    }
-  }
-}
 export const nextTitle = (p: Person, track = p.track) =>
   track === "mgr" && p.level + 1 >= 3
     ? mgrTitle(p.role, Math.min(TOP_MGR, p.level + 1))
@@ -641,15 +590,6 @@ function perfEntry(s: GameState, p: Person, variant: string, valueOf: (p: Person
 export function perfOf(s: GameState, p: Person): PerfEntry | null {
   return perfEntry(s, p, "work", outputRate);
 }
-/** Expected output factor from a person's craft skill in the same form as the work model (0.3 + skill ÷ 100), so
- * probation can compare a junior with senior peers on their own scale. */
-export const productivityScale = (p: Person) => 0.3 + craft(p).v / 100;
-/** [M120] Probation calibration: output per day against peers in the same discipline, divided by each person's
- * expected skill factor (a junior is not failed for producing less than a senior). Peer spread is regularised to at
- * least 25% of the mean so tiny or near-identical peer groups never yield 0th/100th percentiles. */
-export function probationPerf(s: GameState, p: Person): PerfEntry | null {
-  return perfEntry(s, p, "probation", (x) => outputRate(x) / productivityScale(x));
-}
 /** The case a person makes for their promotion, from their actual work. */
 export const promoCase = (s: GameState, p: Person) => renderMessage(promoCaseMsg(s, p));
 export function promoCaseMsg(s: GameState, p: Person): FeedMessage {
@@ -709,42 +649,6 @@ export function quitHazard(s: GameState, p: Person, retention = hrRetention(s), 
     );
   return layoffQuitRisk(base, layoffQuitAnnual(s, extra));
 }
-/** [#181] The notice decision: why they are leaving, what depends on them, and one-click cover options. */
-export function noticeDecision(s: GameState, p: Person) {
-  const why =
-    p.refused && s.day - p.refused < 180
-      ? feedMsg("You turned down their promotion.")
-      : p.salary < 0.9 * localMarket(s, p)
-        ? feedMsg("They're paid below market ({{v0}}).", { v0: fmt$(localMarket(s, p)) })
-        : p.fatigue > 60
-          ? feedMsg("They're burned out.")
-          : feedMsg("Morale has been low.");
-  const impact = noticeImpact(s, p);
-  return feed(
-    s,
-    "decision",
-    feedMsg("{{name}} hands in their notice", { name: p.name }),
-    feedMsg("{{v0}} has another offer and leaves in 14 days. {{why}}{{impact}}", {
-      v0: titleOf(p),
-      why,
-      impact: noticeImpactMsg(impact),
-    }),
-    [
-      { label: feedMsg("Counter-offer +15%"), action: { t: "retain", id: p.id, pct: 15 } },
-      ...(eligible(p) ? [{ label: feedMsg("Promote to {{v0}}", { v0: nextTitle(p) }), action: { t: "promote", id: p.id } } as const] : []),
-      ...noticeExtraChoices(p, impact),
-      { label: feedMsg("Let them go"), action: { t: "acceptResignation", id: p.id } },
-    ],
-  );
-}
-/** [M120] A colleague leaving hurts the people who worked with them (turnover contagion: Felps et al. 2009, AMJ 52(3)):
- * their own team takes the full hit; everyone else a share that shrinks with company size (5 / headcount). */
-export function leaverShock(s: GameState, leaver: { id: string }, hit: number, teamIds?: string[]) {
-  const mates = new Set(teamIds ?? s.teams.find((t) => t.members.includes(leaver.id))?.members ?? []);
-  const n = Math.max(5, s.people.filter((x) => !x.founder).length),
-    far = (hit * 5) / n;
-  for (const x of s.people) if (!x.founder && x.id !== leaver.id) x.morale = Math.max(1, x.morale - (mates.has(x.id) ? hit : far));
-}
 /** Share of a lead's day spent leading: Team Lead 30% (still 70% hands-on), Manager 70%, Senior Manager 80%, Director 90%, Executive 95%. */
 // the founder can lead their own team too (Team Lead time), but never decides "for you" (see leadership.ts)
 export const leadShare = (p: Person) =>
@@ -771,11 +675,6 @@ export const promoAcceptP = (s: GameState, p: Person, sal: number) =>
 /** [M95] Promotion rounds (calibration cycles, as most firms run them once or twice a year): people ask only in the round's
  * month, once per round; between rounds nobody asks and waiting doesn't hurt. [] = any time (asks the day they're ready). */
 export const promoRounds = (s: GameState) => s.promoRounds ?? [2, 8];
-export function roundNow(s: GameState): number | null {
-  const r = promoRounds(s),
-    d = dateOf(s);
-  return !r.length ? null : r.includes(d.getMonth()) ? d.getFullYear() * 12 + d.getMonth() : -1;
-}
 /** The next month promotions open, as a label ("now", "Sep 2002"…). */
 export function nextRound(s: GameState): string {
   const r = promoRounds(s),
@@ -814,13 +713,6 @@ export function statusOf(s: GameState, p: Person): string {
   return activityLabel(main);
 }
 export { firstName };
-
-/** Add a line to someone's career history (and note the salary, so later pay changes are picked up). */
-export function logCareer(s: GameState, p: Person, k: CareerEv["k"], t: string, was?: number) {
-  (p.log ??= []).push({ d: s.day, k, t, sal: p.salary, ...(was != null && was !== p.salary ? { was } : {}) });
-  if (p.log.length > 200) p.log.splice(0, p.log.length - 200);
-  p.logSal = p.salary;
-}
 
 /** Market pay for this person's level (or another), where they work, on a day ([M79] job market). */
 export const localMarket = (s: GameState, p: Person, lvl = p.level, day = s.day) =>
@@ -876,18 +768,3 @@ export function workPlace(s: GameState, p: Person): { cc: string; l: string; mod
 }
 
 setPerf(perfOf);
-
-/** [#212] Whoever leaves, by any road: their mentees lose their mentor and the teams drop them. */
-export function dropRefs(s: GameState, leaver: Person) {
-  returnGear(s, leaver);
-  const id = leaver.id;
-  let changed = false;
-  for (const x of s.people)
-    if (x.mentor === id) {
-      x.mentor = undefined;
-      changed = true;
-    }
-  if (changed) touchPeople(s);
-  for (const t of s.teams) t.members = t.members.filter((m) => m !== id);
-  for (const o of s.orgs ?? []) if (o.director === id) o.director = undefined; // [#348] no stale director reference
-}

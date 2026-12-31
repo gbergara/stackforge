@@ -144,3 +144,21 @@ pub fn record_line(a: &Activity) -> Option<&'static str> {
         },
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_job_counts_by_what_was_done_on_it_and_not_by_its_name() {
+        let on = |target: &str, kind: &str| {
+            let text = format!(
+                r#"{{"target":{{"kind":"{target}","id":"x"}},"detail":{{"kind":"{kind}"}},"label":"Sales: Demo","share":1}}"#
+            );
+            record_line(&serde_json::from_str(&text).unwrap()).unwrap()
+        };
+        assert_eq!(on("product", "support"), "Customer support");
+        assert_eq!(on("contract", "account"), "Account management");
+        assert_eq!(on("contract", "task"), "Client delivery");
+    }
+}

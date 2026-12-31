@@ -1,8 +1,6 @@
-import { act } from "../testPlay";
+import { act, createProduct, newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame } from "./index";
 import { hoursToday } from "./people";
-import { createProduct } from "./products";
 import { sharesOf } from "./work";
 
 it.each([0, 0.2, 0.5])("reserves employer hours only on workdays with side share %s", (v) => {

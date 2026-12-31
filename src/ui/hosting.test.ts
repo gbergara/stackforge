@@ -1,13 +1,10 @@
 // [#99][#228] Hosting and distribution bills follow the kind of product and the year; desktop apps don't pay for web servers.
-import { act, accrueDay, productDay } from "../testPlay";
+import { accrueDay, act, createProduct, newGame, productDay, veteran } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { veteran } from "../engine/state";
 import { hostingNow, hostingOf } from "../engine/ledger";
-import { createProduct } from "../engine/products";
-import { channelOf, hostBill, isOfflineProduct, mediaCost, needsAppServers, productAnnualRevenue } from "../engine/hosting";
+import { channelOf, hostBill, isOfflineProduct, needsAppServers, productAnnualRevenue } from "../engine/hosting";
 import { migrationOptions } from "../engine/migration";
 import { HostPicker, Tech } from "./screens/Products";
 
@@ -130,7 +127,6 @@ describe("[#228] specs and costs by kind of product", () => {
     expect(g24.boxedShare).toBe(0);
     expect(g24.platformRate).toBe(0.3);
     expect(g24.feeRate).toBeCloseTo(0.3, 5);
-    expect(mediaCost({ cat: "desktop", model: "once", stack }, 1995, 10)).toBeGreaterThan(20);
   });
 
   it("a desktop licence sale books media and retail fees in the engine's books", () => {

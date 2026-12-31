@@ -1,9 +1,8 @@
 // [#94] Your job says whether it's remote or on site, and where.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
 import { MyJob } from "./screens/Work";
 

@@ -1,7 +1,6 @@
 // [#213] "At this pace" shouldn't jump: each day's work counts at that day's share, and weekends aren't slow days.
-import { contractsTick } from "../testPlay";
+import { contractsTick, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { etaAt } from "./contracts";
 import { workday } from "./people";
 import type { Contract } from "./types";

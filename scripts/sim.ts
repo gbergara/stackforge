@@ -1,8 +1,6 @@
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
+import { act, newGame, registerNow, tick, veteran } from "../src/testPlay";
 // Headless playthrough with a simple policy, printing a yearly report. Usage: npm run sim -- [seed] [years]
-import { newGame, fmt$, dateStr, type GameState } from "../src/engine";
-import { veteran } from "../src/engine/state";
+import { fmt$, dateStr, type GameState } from "../src/engine";
 import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { insights } from "../src/engine/insights";
 

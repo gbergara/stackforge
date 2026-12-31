@@ -1,13 +1,11 @@
 // [#98] The personal account is a bank statement: every euro in or out has a line, the running balance adds up,
 // and product income and hosting show before you have a company. Mortgages show among your bank products.
-import { act, tick } from "../testPlay";
+import { act, createProduct, newGame, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
-import { createProduct } from "../engine/products";
-import { accountNumber, isValidIban } from "../engine/bankAccount";
+import { accountNumber } from "../engine/bankAccount";
 import { myBank } from "../engine/banks";
 import { BankHead, BankProducts, Statement } from "./bankAccount";
 
@@ -49,7 +47,10 @@ describe("[#98] the bank statement", () => {
     expect(html).toContain("Card payments: food, phone, going out");
     const no = accountNumber(s, "ES", myBank(s));
     expect(no.label).toBe("IBAN");
-    expect(isValidIban(no.value.replace(/ /g, ""))).toBe(true);
+    // ISO 13616: the country and check digits go last, letters are 10 to 35, and the rest by 97 is 1
+    const iban = no.value.replace(/ /g, ""),
+      digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
+    expect(BigInt(digits) % 97n).toBe(1n);
     expect(renderToStaticMarkup(createElement(BankHead, { s }))).toContain(myBank(s).n);
   });
   it("lists the mortgage among your bank products", () => {
@@ -73,7 +74,6 @@ describe("[#98] the bank statement", () => {
 
 describe("[#113] a let home's month on the statement", () => {
   it("rent in, then each charge on its own line", async () => {
-    const { newGame } = await import("../engine/index");
     const { tick } = await import("../testPlay");
     const { lineText } = await import("./bankAccount");
     const s = newGame(9, "noi", undefined, 1998);

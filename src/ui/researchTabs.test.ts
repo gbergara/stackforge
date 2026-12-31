@@ -1,8 +1,8 @@
 // [#254] Research groups technologies into subtabs to cut scrolling; only the chosen group is shown.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { TECHS } from "../engine/research";
 import { TechLogo } from "./TechLogo";
 import { Research } from "./screens/Research";

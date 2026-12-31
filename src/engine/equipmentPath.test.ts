@@ -1,8 +1,7 @@
-import { act } from "../testPlay";
+import { act, newGame, registerNow } from "../testPlay";
 import { afterEach, expect, it } from "vitest";
 import { setLang } from "../i18n/core";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
+import { displayFeed } from "./feedText";
 import { insights } from "./insights";
 
 afterEach(() => {
@@ -15,7 +14,7 @@ it.each([
 ])("directs founders to the available equipment tab in %s", (lang, personal, company) => {
   setLang(lang);
   const s = newGame(7);
-  expect(s.feed.some((item) => item.text.includes(personal))).toBe(true);
+  expect(s.feed.some((item) => displayFeed(item).text.includes(personal))).toBe(true);
   function check(path: string, go: string) {
     expect(act(s, { t: "takeOffer", id: "gig", team: "t0", share: 1 })).toContain(path);
     expect(

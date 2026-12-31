@@ -42,16 +42,6 @@ export const pull = (c: string, m: string, y: number) => {
   return Number.isFinite(d) && d > 0 ? gdpBn(m, y) / Math.pow(d, THETA) : 0;
 };
 
-/** Draw a country of origin for a company competing with you in country h (u uniform in [0, 1)). */
-export function originFor(h: string, y: number, u: number): string {
-  const list = Object.keys(GEO).map((c) => [c, pull(h, c, y)] as const),
-    tot = list.reduce((a, x) => a + x[1], 0);
-  if (!tot) return h;
-  let v = u * tot;
-  for (const [c, w] of list) if ((v -= w) <= 0) return c;
-  return h;
-}
-
 /** The yearly fixed cost of an office abroad, in euros. */
 export const entryCost = (y: number) => 1e6 * Math.pow(1.025, y - 1998);
 

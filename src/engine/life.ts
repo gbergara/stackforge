@@ -9,7 +9,6 @@ import { dateOf } from "./core";
 import type { GameState } from "./types";
 import { fmt$, year } from "./core";
 import { homeCc, priceLevel } from "./data/offices";
-import { pushPtx } from "./statement";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -32,13 +31,6 @@ export function odLimit(s: GameState) {
  * Insolvency follows Spain's "second chance" law (Ley 25/2015, now TRLC 2020 arts. 486–502): the debt becomes a
  * five-year payment plan with no interest, taken from what you earn each month, and banks won't lend until it's paid. */
 export const DEBT_STEPS = { collect: 30, insolvent: 180, planMonths: 60, fee: 40 } as const;
-/** [M132] Anyone with a refused payment, a debt collector or an insolvency plan can't get a mortgage or a personal loan. */
-export const personalBan = (s: GameState) =>
-  s.pdebt && s.pdebt.step >= 1
-    ? s.pdebt.plan
-      ? "You're in a personal insolvency plan: no bank will lend to you until it's finished."
-      : "You're on the debtors' list: no bank will lend to you until your overdraft is paid."
-    : "";
 /** [M129] Yearly interest on a negative personal balance. */
 export const OVERDRAFT = 0.2;
 export const baseLiving = (s: GameState) => dailyLiving(s) + utilities(s);
@@ -78,11 +70,6 @@ export function nextPayday(s: GameState) {
 /** How Spanish job offers are stated: gross a year, with roughly what lands in your account each month. */
 export const salaryStr = (monthly: number, s?: GameState) =>
   `${fmt$(monthly * 12)} gross a year (≈ ${fmt$(netPay(monthly, s))} net a month)`;
-/** A movement in your personal account. */
-export function personal(s: GameState, amt: number, note: string) {
-  s.savings += amt;
-  pushPtx(s, { day: s.day, amt, note });
-}
 /** Saves from a short-lived version could own a shared flat: its two flatmates still pay you. */
 export const lodgers = (s: GameState) => (s.home.own && s.home.id === "room" ? 2 * rentOf(s, "room") : 0);
 /** Rent of the place you live in: the market rent for its type × its own size, area and condition. */

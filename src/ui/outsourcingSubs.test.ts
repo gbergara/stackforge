@@ -1,12 +1,8 @@
 // [#266] Engine → action → state → UI for real outsourcing subsidiaries.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { makePerson } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
-import { earn } from "../engine/ledger";
 import { outsourcingSubs } from "../engine/outsourcing";
 import { OutsourcingSubs } from "./OutsourcingSubs";
 import { Subsidiaries } from "./screens/Acquire";
@@ -63,7 +59,7 @@ describe("[#266] outsourcing UI", () => {
     const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     expect(msg).toContain("DeliveryCo");
     const x = outsourcingSubs(s)[0]!;
-    earn(s, "Client work|Invoices", 24_000, "client invoice", x.id, "Acme");
+    Object.assign(x, { rev: 24_000, earnedRev: 24_000, revLog: [{ d: s.day, amt: 24_000, client: "Acme" }] });
     html = renderToStaticMarkup(createElement(OutsourcingSubs, { s }));
     expect(html).toContain("DeliveryCo");
     expect(html).toContain("Revenue (12m)");

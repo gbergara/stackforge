@@ -1,15 +1,11 @@
 // [#335] Company advisor screen reads the deterministic report from the engine.
-import { adoptAdvisorGoal } from "../testPlay";
+import { adoptAdvisorGoal, createProduct, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { createProduct } from "../engine/products";
 import { Advisor } from "./Advisor";
 import { Leadership } from "./screens/Leadership";
 import { advisorReport } from "../engine/advisor";
-import { makePerson } from "../engine/hiring";
 
 describe("[#335] advisor screen", () => {
   it("renders the report, finding cards and portfolio tables", () => {

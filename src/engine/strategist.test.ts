@@ -1,12 +1,9 @@
 // [#374] The strategic advisor is a person: three ways to get one, and their skill decides what you see.
-import { act, executor, postJob, proposals } from "../testPlay";
+import { act, createProduct, executor, makePerson, newGame, postJob, proposals, registerNow } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "./index";
+import { deserialize, serialize } from "./index";
 import { advisorReport } from "./advisor";
 import { hasExecTeam, isCLevel, seatOf } from "./exec";
-import { makePerson } from "./hiring";
-import { registerNow } from "./incorporation";
-import { createProduct } from "./products";
 import { hardness, homeArea, isPlain, review, REVIEWS, reviewFee, seeChance, seenReport, strategist } from "./strategist";
 import type { GameState, Person, RoleId, Sk } from "./types";
 

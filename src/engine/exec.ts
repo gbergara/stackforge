@@ -14,7 +14,6 @@ import { TOP_MGR, roleOf, topRole } from "./data/people";
 import { lowest } from "./reliability";
 import { fmtRev } from "./ranking";
 import { mgrTitle, setFounderSeat, setHasCeo } from "./people";
-import { clamp } from "./models";
 
 export type OkrKind =
   | "advisor"
@@ -444,8 +443,6 @@ export const leaderSkill = (p: Person) =>
     ? ceoSkill(p)
     : 0.5 * (p.lead ?? 0) +
       0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
-/** Chance a leader's attempt at a step fails: 5% for the best, 35% for the weakest. */
-export const failChance = (skill: number) => 0.05 + 0.3 * (1 - clamp(skill, 0, 100) / 100);
 /** [#357] The seats each kind of organization works for: its director stands in for that chief, or backs them up. */
 export const ORG_SEATS: Record<string, string[]> = {
   build: ["eng"],
@@ -497,20 +494,6 @@ export function normInv(p: number): number {
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
 export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));
-/** Take C-levels out of every team (they lead departments, not squads). Returns how many moved. */
-export function clevelsOutOfTeams(s: GameState): number {
-  let n = 0;
-  for (const t of s.teams) {
-    const keep = t.members.filter((id) => {
-      const p = s.people.find((x) => x.id === id);
-      const out = !!p && isCLevel(p);
-      if (out) n++;
-      return !out;
-    });
-    t.members = keep;
-  }
-  return n;
-}
 const fam = (d: string) => (["eng", "ops", "qa"].includes(d) ? "eng" : d);
 /** [M116] Functional leadership: a C-level over a discipline lifts its people's output by up to +4% (their leadership
  * skill), the same management-practices evidence as the CEO's (Bloom & Van Reenen 2007). */

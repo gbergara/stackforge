@@ -196,6 +196,11 @@ fn closing_in(s: &mut GameState, name: &str, key: &str, mine: f64, theirs: f64) 
     feed(s, "bad", head, body, None, None);
 }
 
+/// The ranked companies, before their first month.
+pub fn begin(s: &mut GameState) {
+    let old = s.world.take();
+    s.world = Some(seed(s, old));
+}
 pub fn world_month(s: &mut GameState) {
     let old = s.world.take();
     let known = old.as_ref().is_some_and(|w| w.v.is_some_and(|v| *v == 2.0));

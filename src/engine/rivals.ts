@@ -1,5 +1,4 @@
 import { tr } from "../i18n/core";
-import { numLoc } from "./core";
 // [M102] Rivals: every product category is a market shared with competitors.
 //  - market shares from an attraction model (Cooper & Nakanishi 1988, "Market-Share Analysis"): share_i = A_i ÷ Σ A_j,
 //    A = e^(1.2·(rating − 3.5)) × (price ÷ market price)^(−elasticity) × brand;
@@ -10,11 +9,10 @@ import { numLoc } from "./core";
 //    (Klepper 1996: entry booms early in an industry's life, then a shakeout); their users follow the category's
 //    Bass adoption curve F(t) times their share.
 import type { GameState, Product } from "./types";
-import { dateOf, fmt$, rng, uid, year } from "./core";
+import { dateOf, year } from "./core";
 import { CATS, ELASTICITY, MODELS, MODEL_HOW, type CategoryId, type Model } from "./data/categories";
-import { bestAdRate, hypeAt, hypeFactor, refPrice } from "./products";
+import { hypeAt, hypeFactor, refPrice } from "./products";
 import { STACKS, type StackGroup } from "./data/tech";
-import { makeFounder } from "./founders";
 
 export interface Rival {
   id: string;
@@ -35,48 +33,7 @@ export interface Rival {
   war?: number;
   sued?: number;
 }
-
-const SYL = [
-  "zen",
-  "lum",
-  "orb",
-  "nex",
-  "vai",
-  "tro",
-  "kal",
-  "mio",
-  "pex",
-  "dra",
-  "sol",
-  "vex",
-  "qui",
-  "ral",
-  "bri",
-  "fen",
-  "gol",
-  "hap",
-  "jun",
-  "lyr",
-];
-const END = ["ly", "io", "ra", "ix", "on", "a", "us", "eo", "ify", "hub", "soft", "labs", "base", "works"];
-function rivalName(r: ReturnType<typeof rng>, taken: Set<string>) {
-  for (let i = 0; i < 50; i++) {
-    const n = r.pick(SYL) + (r.chance(0.4) ? r.pick(SYL) : "") + r.pick(END);
-    const N = n[0].toUpperCase() + n.slice(1);
-    if (!taken.has(N)) return N;
-  }
-  return "Rival " + taken.size;
-}
-const modelFor = (cat: CategoryId, r: ReturnType<typeof rng>): Model =>
-  CATS[cat].b2b ? (r.chance(0.7) ? "sub" : "once") : r.pick(["ads", "freemium", "freemium", "sub"] as Model[]);
 const yf = (s: GameState) => year(s) + dateOf(s).getMonth() / 12;
-
-/** Bass cumulative adoption of a category t years after it opened (Bass 1969). */
-export function adoption(cat: CategoryId, t: number) {
-  const { p, q } = CATS[cat],
-    e = Math.exp(-(p + q) * 12 * Math.max(0, t));
-  return (1 - e) / (1 + (q / p) * e);
-}
 export const attraction = (rating: number, priceRatio: number, b2b: boolean, ads: boolean, brand: number) =>
   Math.exp(1.2 * (rating - 3.5)) *
   (ads ? Math.pow(Math.max(0.2, priceRatio), -0.7) : Math.pow(Math.max(0.1, priceRatio), -(b2b ? ELASTICITY.b2b : ELASTICITY.consumer))) *
@@ -114,35 +71,6 @@ export function rivalPressure(s: GameState, p: Product) {
   return { mShare: me.share, churn };
 }
 
-export function newRival(s: GameState, cat: CategoryId, since: number, incumbent = false): Rival {
-  const r = rng(s),
-    model = modelFor(cat, r),
-    taken = new Set((s.rivals ?? []).map((x) => x.name).concat(s.products.map((p) => p.name)));
-  const t = yf(s) - CATS[cat].from,
-    M = CATS[cat].M * hypeFactor(s, cat);
-  return {
-    id: uid(s, "rv"),
-    name: rivalName(r, taken),
-    cat,
-    model,
-    since,
-    rating: Math.round(Math.min(4.8, Math.max(2.4, r.gauss(incumbent ? 3.7 : 3.4, 0.35))) * 10) / 10,
-    price: Math.round(r.lognormal(1, 0.18) * 100) / 100,
-    brand: Math.round(r.lognormal(incumbent ? 1.2 : 0.8, 0.35) * 100) / 100,
-    users: Math.round(incumbent ? M * adoption(cat, t) * r.range(0.1, 0.3) : M * 0.002 * r.range(0.5, 2)),
-    founder: makeFounder(s, r),
-  };
-}
-
-/** Make sure a category you enter has its incumbents: older, hotter markets have more. */
-export function seedRivals(s: GameState, cat: CategoryId) {
-  s.rivals ??= [];
-  if (s.rivals.some((x) => x.cat === cat)) return;
-  const t = yf(s) - CATS[cat].from,
-    n = Math.max(1, Math.min(5, Math.round(1 + (t / 3) * hypeFactor(s, cat))));
-  for (let i = 0; i < n; i++) s.rivals.push(newRival(s, cat, s.day - Math.round(rng(s).range(60, Math.max(90, t * 365))), true));
-}
-
 /** [M102] Who reads the market: any marketer does competitive analysis; a Marketing Manager or CMO (manager track, level 4+) advises. */
 export function marketTier(s: GameState): { tier: 0 | 1 | 2; who: string } {
   const m = s.people
@@ -150,73 +78,6 @@ export function marketTier(s: GameState): { tier: 0 | 1 | 2; who: string } {
     .sort((a, b) => (b.track === "mgr" ? b.level : 0) - (a.track === "mgr" ? a.level : 0));
   if (!m.length) return { tier: 0, who: "" };
   return { tier: m[0].track === "mgr" && m[0].level >= 4 ? 2 : 1, who: m[0].name };
-}
-
-/** Plain-language advice from the Marketing Manager or CMO, from the breakdown and the competition. */
-export function marketAdvice(s: GameState, p: Product): string[] {
-  const w = p.fx.why,
-    out: string[] = [];
-  if (!w) return out;
-  const leave = w.base + w.support + w.ads + w.rating + w.rivals,
-    net = w.gain - leave,
-    full = p.users / Math.max(1, w.M);
-  const sh = shares(s, p.cat),
-    me = sh.find((x) => x.id === p.id),
-    top = sh.filter((x) => !x.mine).sort((a, b) => b.share - a.share)[0];
-  if (net < 0 && full > 0.6)
-    out.push(
-      tr(
-        "The market is nearly full: {{v0}}% of the {{v1}} people who'd use a product like this, at your share, already do. Growth now means a new product or category, not more marketing.",
-        { v0: Math.round(full * 100), v1: Math.round(w.M).toLocaleString(numLoc()) },
-      ),
-    );
-  if (w.hype < 0.9)
-    out.push(
-      tr(
-        "Interest in {{v0}}s is past its peak (market at {{v1}}% of normal). Expect the ceiling to keep falling; milk it, don't invest heavily.",
-        { v0: CATS[p.cat].l.toLowerCase(), v1: Math.round(w.hype * 100) },
-      ),
-    );
-  if (w.support > leave * 0.2)
-    out.push(
-      tr("Slow support drives {{v0}}% of the people who leave. Another support person is the cheapest growth you can buy.", {
-        v0: Math.round((w.support / leave) * 100),
-      }),
-    );
-  if (w.ads > leave * 0.2)
-    out.push(
-      tr(
-        "The ad load drives {{v0}}% of leavers: your ad rate is ×{{v1}} the normal one. Each user is worth most over their stay at about {{v2}} a month (×1.25): set it under Pricing and costs below.",
-        { v0: Math.round((w.ads / leave) * 100), v1: (p.price / refPrice(p)).toFixed(1), v2: fmt$(bestAdRate(p)) },
-      ),
-    );
-  if (w.rivals > leave * 0.2 && top)
-    out.push(
-      tr("{{v0}} is pulling your users away ({{v1}}% of the market vs your {{v2}}%). Match their price or ship what makes yours better.", {
-        v0: top.name,
-        v1: Math.round(top.share * 100),
-        v2: Math.round((me?.share ?? 0) * 100),
-      }),
-    );
-  if (me && me.share < 0.2 && top && top.a > me.a * 2)
-    out.push(
-      tr("Buyers prefer {{v0}} by a wide margin. Rating, price and marketing all count; your rating is {{v1}}.", {
-        v0: top.name,
-        v1: (p.rating || 3).toFixed(1),
-      }),
-    );
-  if (!out.length)
-    out.push(
-      net >= 0
-        ? tr("Healthy: about {{v0}} people join a month and {{v1}} leave. Keep the rating up and the market grows with you.", {
-            v0: Math.round(w.gain),
-            v1: Math.round(leave),
-          })
-        : tr("Normal churn: even happy users drift away ({{v0}}% a month in this category). Arrivals have slowed as the market fills.", {
-            v0: (CATS[p.cat].churn * 100).toFixed(0),
-          }),
-    );
-  return out;
 }
 
 /** [M104] Market research for a new product, per category: size now, momentum (interest in two years vs now),

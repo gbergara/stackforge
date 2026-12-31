@@ -1,10 +1,8 @@
-import { feedMsg, type FeedText } from "../i18n/messages";
 import { worldOf } from "./data/world";
 // Paid holidays: 30 calendar days a year in Spain (Estatuto de los Trabajadores, art. 38) ≈ 22 working days.
 // Requests arrive as a non-homogeneous Poisson process with a seasonal intensity (peaks in August and at Christmas).
 import type { GameState, Person } from "./types";
-import { dateOf, dateStr, firstName, year, daysBetween } from "./core";
-import { clamp } from "./models";
+import { dateOf, year, daysBetween } from "./core";
 import { workPlace } from "./people";
 
 export const VAC_DAYS = 22;
@@ -36,40 +34,12 @@ export function vacAllow(s: GameState, p: Person): number {
   };
   const w = worldOf(cc);
   return T[cc] ?? (w ? (typeof w.vac === "number" ? w.vac : w.vac(y)) : VAC_DAYS);
-}
-/** Relative request intensity by month (Jan..Dec). */
-export const SEASON = [0.5, 0.5, 0.8, 1, 0.8, 1.2, 2.2, 3.5, 0.9, 0.7, 0.6, 2.0];
-const BASE = 3.2 / 250; // ≈ 3 requests a year per person on a flat calendar
+} // ≈ 3 requests a year per person on a flat calendar
 
 export const calDays = (work: number) => Math.ceil((work * 7) / 5);
 export const onVacation = (s: GameState, p: Person) => !!p.vac && s.day >= p.vac.from && s.day <= p.vac.to;
 export const vacLeft = (p: Person, s?: GameState) =>
   (s ? vacAllow(s, p) : VAC_DAYS) - (p.vacUsed ?? 0) - (p.vac ? p.vac.days : 0) - (p.vacReq ? p.vacReq.days : 0);
-
-/** [M41] daily request intensity λ(t) = base × season(month) × remaining share × (2 if tired). */
-export function vacLambda(s: GameState, p: Person) {
-  if (p.founder || p.internUntil != null || p.vac || p.vacReq || p.notice) return 0;
-  const left = vacLeft(p, s);
-  if (left < 3) return 0;
-  return BASE * SEASON[dateOf(s).getMonth()] * (left / vacAllow(s, p)) * (p.fatigue > 60 ? 2 : 1);
-}
-export function vacationAnswer(s: GameState, id: string, choice: "ok" | "move" | "no"): FeedText {
-  const p = s.people.find((x) => x.id === id);
-  if (!p?.vacReq) return "";
-  const q = p.vacReq;
-  p.vacReq = undefined;
-  closeVacMsgs(s, p.id);
-  if (choice === "no") {
-    p.morale = clamp(p.morale - 6, 1, 100);
-    return feedMsg("{{v0}} isn't happy about it.", { v0: firstName(p) });
-  }
-  if (choice === "move") {
-    q.from += 14;
-    p.morale = clamp(p.morale - 2, 1, 100);
-  }
-  p.vac = { from: q.from, to: q.from + calDays(q.days) - 1, days: q.days };
-  return feedMsg("{{v0}} is off {{v1}} – {{v2}}.", { v0: firstName(p), v1: dateStr(s, p.vac.from), v2: dateStr(s, p.vac.to) });
-}
 
 /** You can take time off too: fatigue falls fast when hours are zero (Banister). */
 /** [M61] Holidays at a job: 22 working days a year (ET art. 38), pro rata for the part of this year you're employed. */
@@ -90,15 +60,4 @@ export function holidayGlow(s: GameState, p: Person): number {
   if (p.vacEnd == null) return 0;
   const k = s.day - p.vacEnd;
   return k >= 0 && k < 30 ? Math.round(6 * (1 - k / 30)) : 0;
-}
-
-/** Mark a person's open holiday-request messages as answered (answered from the calendar, or lapsed). */
-export function closeVacMsgs(s: GameState, id: string) {
-  for (const f of s.feed)
-    if (
-      f.choices &&
-      !f.done &&
-      f.choices.some((c) => (c.action as { t: string; id?: string }).t === "vacation" && (c.action as { id?: string }).id === id)
-    )
-      f.done = true;
 }

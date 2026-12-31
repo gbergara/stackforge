@@ -429,14 +429,6 @@ export function outsourcingClients(
   );
   return { total, rows, unassigned, unassignedHistorical };
 }
-
-/** People in outsourcing subsidiaries are already in s.people; acquired subsidiaries add abstract heads on top. */
-export function subHeads(s: GameState, x: Sub): number {
-  if (!isOutsourcingSub(x)) return x.heads;
-  const ids = new Set<string>();
-  for (const t of s.teams) if (t.sub === x.id) for (const id of t.members) ids.add(id);
-  return ids.size;
-}
 /** Extra group headcount from abstract acquired subsidiaries; outsourcing teams are already in s.people. */
 export function groupSubHeads(s: GameState): number {
   return (s.subs ?? []).reduce((a, x) => a + (isOutsourcingSub(x) ? 0 : x.heads), 0);

@@ -1,10 +1,10 @@
 // [#273] Searchable grouped combobox: filtering, grouping, keyboard movement/selection and accessible markup.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine";
 import { setLang } from "../i18n";
-import { Combobox, comboEnterOption, comboMoveIndex, filterComboOptions, type ComboOption } from "./Combobox";
+import { Combobox, comboMoveIndex, filterComboOptions, type ComboOption } from "./Combobox";
 import { TeamPicker } from "./TeamPicker";
 
 const mem = new Map<string, string>();
@@ -47,9 +47,6 @@ describe("[#273] searchable grouped combobox", () => {
     expect(comboMoveIndex(opts, 0, "ArrowUp")).toBe(3);
     expect(comboMoveIndex(opts, -1, "End")).toBe(3);
     expect(comboMoveIndex(opts, 0, "Home")).toBe(0);
-    expect(comboEnterOption(opts, 2)?.value).toBe("c");
-    expect(comboEnterOption(opts, 1)?.value).toBe("a");
-    expect(comboEnterOption([], 0)).toBeUndefined();
   });
 
   it("renders accessible combobox markup with groups and current selection", () => {

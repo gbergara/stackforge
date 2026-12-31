@@ -1,6 +1,5 @@
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame } from "./index";
 import { incSteps, incTotal, registrationFunds } from "./incorporation";
 
 it("requires company funds for the full conversion fee before starting paperwork", () => {

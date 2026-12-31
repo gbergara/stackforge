@@ -1,9 +1,8 @@
 // [#312] Overview headcount follows the language like the rest of the team counters.
+import { makePerson, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { makePerson } from "../engine/hiring";
 import { setLang } from "../i18n";
 import { Overview } from "./screens/Overview";
 

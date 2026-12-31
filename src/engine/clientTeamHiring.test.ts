@@ -1,13 +1,10 @@
 // [#318] Client teams ask for headcount when their jobs/time are at the policy limit and fitting offers are waiting;
 // delegated headcount posts the job like any other team's lead does.
-import { act } from "../testPlay";
+import { act, delegatedAsks, makeOffer as makeClientOffer, makePerson, newGame, registerNow } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
-import { newGame, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { makeOffer as makeClientOffer } from "./contracts";
-import { delegatedAsks, teamAsks, teamNeeds } from "./leadership";
+import type { Sk } from "./index";
+import { teamAsks, teamNeeds } from "./leadership";
 import type { Contract, Team } from "./types";
 
 const SK: Sk = [80, 40, 40, 40];
@@ -81,9 +78,7 @@ describe("[#318] Client team headcount ask", () => {
     expect(teamAsks(s).some((x) => x.team.id === team.id)).toBe(true);
     s.delegate.headcount = true;
     s.delegate.budget = true;
-    const out = delegatedAsks(s);
-    expect(out).toHaveLength(1);
-    expect(out[0]).toContain("Client squad");
+    expect(delegatedAsks(s)).toBe(1);
     expect(s.jobs.some((j) => j.team === team.id && j.role === "backend" && plain(j.src).includes("Client squad"))).toBe(true);
   });
 

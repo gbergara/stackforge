@@ -1,9 +1,7 @@
-import { act, productDay } from "../testPlay";
+import { act, createProduct, newGame, productDay } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame } from "./index";
 import { eraReadout, industryEra, investorInterest } from "./eras";
 import { funding } from "./funding";
-import { createProduct } from "./products";
 
 const web = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function at(date: string) {

@@ -8,8 +8,7 @@ import { STACKS, type StackGroup } from "./data/tech";
 import { INDUSTRY, type IndustryId } from "./data/industries";
 import { clamp } from "./models";
 import { year } from "./core";
-import { uid } from "./core";
-import { createProduct, refPrice, stackQuality } from "./products";
+import { stackQuality } from "./products";
 
 export type TargetMetrics = {
   users: number;
@@ -304,71 +303,4 @@ export function targetRisks(s: GameState, t: TargetProduct): string[] {
   if (a.rating < 3.3) out.push("lowRating");
   if (a.growth < 0) out.push("shrinking");
   return out;
-}
-/** Build the real product from a target record when merging: names, attributes, features and weekly history stay. */
-export function productFromTarget(s: GameState, t: TargetProduct): Product {
-  const p = createProduct(s, {
-    name: t.name,
-    cat: t.cat,
-    model: t.model,
-    stack: { ...t.stack },
-    features: t.features
-      .filter((f) => f.status === "done")
-      .slice(0, 3)
-      .map((f) => f.name),
-    industry: t.industry,
-  });
-  p.color = t.color ?? p.color;
-  p.stage = t.stage;
-  p.price = t.actual.price;
-  p.conv = t.model === "ads" ? 1 : clamp(t.actual.paying / Math.max(1, t.actual.users), 0.005, 0.5);
-  p.users = t.actual.users;
-  p.paying = t.actual.paying;
-  p.mrr = t.actual.mrr;
-  p.revenue = t.actual.revenue;
-  p.stack = { ...t.stack };
-  p.stackQuality = t.actual.stackQuality;
-  p.bugs = t.actual.bugs;
-  p.latent = Math.round(t.actual.bugs * 1.4);
-  p.debt = t.actual.debt;
-  p.rating = t.actual.rating;
-  p.ratingNow = t.actual.rating;
-  p.votes = 200;
-  p.rsum = t.actual.rating * 200;
-  p.uptime = t.actual.uptime;
-  p.outageDays = 0;
-  p.features = t.features.map((f) => ({
-    id: uid(s, "ft"),
-    name: f.name,
-    status: f.status === "done" ? "done" : "todo",
-    origin: "mvp",
-    votes: f.votes,
-    shipped: f.status === "done" ? s.day - 90 : undefined,
-  }));
-  p.tasks = null;
-  p.ver = [
-    Math.max(1, Math.round(1 + t.history.filter((h) => h.kind === "release").length / 3)),
-    t.history.filter((h) => h.kind === "release").length % 10,
-    0,
-  ];
-  p.created = s.day - 365 * 3;
-  p.launchDay = s.day - (t.history.find((h) => h.kind === "launch")?.agoDays ?? 365 * 2);
-  if (t.stage === "beta") p.betaDay = s.day - 60;
-  p.acquired = s.day;
-  p.hist = t.weeks.map((w) => ({
-    d: s.day - w.agoWeeks * 7,
-    users: w.users,
-    paying: w.paying,
-    mrr: w.mrr,
-    rating: w.rating,
-    bugs: w.bugs,
-    debt: w.debt,
-    churn: w.churn,
-  }));
-  p.changelog = t.history;
-  p.fx.backlog = Math.max(0, Math.round(t.actual.backlog * 2));
-  // make sure the inherited price is the one shown on the deal card
-  const rp = refPrice(p);
-  if (!Number.isFinite(rp) || rp <= 0) p.price = Math.max(1, t.actual.price);
-  return p;
 }

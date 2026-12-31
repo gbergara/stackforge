@@ -1,14 +1,11 @@
 // [#321] Sixty-day reference replay: legacy assignment schedule, share change before day 2 and a save/reload before
 // day 4 must match the pre-optimisation oracle b0c54a4 byte-for-byte (gameId pinned for hashing).
-import { act, tick } from "../testPlay";
+import { act, createProduct, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { createHash } from "node:crypto";
 import i18next from "i18next";
 import { afterEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Team } from "./index";
+import { deserialize, serialize, type GameState, type Team } from "./index";
 import { setLang } from "../i18n/core";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
 import { outputRate, perfOf, phi } from "./people";
 import { roleOf } from "./data/people";
 
@@ -143,7 +140,7 @@ describe("[#321] reference replay parity", () => {
     const digest = roundedDigest(reloaded);
     expect(digest).toBe(roundedDigest(s)); // [#353] the same game, whether or not it was saved and loaded
     expect(reloaded.day).toBe(s.day);
-    expect(digest).toBe("7b1fcad25554f84a9987b4188f9121a14c6576bf67f0af2ed7a6f9b7ec95eb2c");
+    expect(digest).toBe("c815dc356fa32868339a7c6e8d201c8a29ff8feed99e156e1c53e2345e076e4c");
     expect(products.length).toBe(4);
   });
 

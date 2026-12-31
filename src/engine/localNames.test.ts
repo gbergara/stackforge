@@ -1,8 +1,6 @@
 // [#89] Clients and employers are named for the country you live and work in, in its language.
-import { careerTick } from "../testPlay";
+import { careerTick, makeOffer, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { makeOffer } from "./contracts";
 
 import { localFirms } from "./localNames";
 import { BIG_CLIENTS, CLIENTS } from "./data/gigs";

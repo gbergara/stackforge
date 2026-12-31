@@ -1,20 +1,16 @@
 // [#278] Finance/CFO/accountants actively work overdue invoices by a safe, player-controlled policy.
-import { act, setCollectionsPolicy, chase, remindInvoice, receivablesTick } from "../testPlay";
+import { act, chase, makePerson, newGame, receivablesTick, registerNow, remindInvoice, setCollectionsPolicy } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import {
-  collectionsActors,
-  collectionsAutoTick,
-  collectionsPolicy,
-  expectedCollectionProb,
-  financeCollectionsActor,
-  legalCollectionsActor,
-  worthAutoCollection,
-} from "./collectionsPolicy";
-import { clientCollectionEvents, allCollectionEvents } from "./collections";
+import type { GameState, Person, RoleId, Sk } from "./index";
+import { collectionsActors, collectionsPolicy, financeCollectionsActor, legalCollectionsActor } from "./collectionsPolicy";
 
+/** the day's collections; what the team did on its own */
+function autoTick(s: GameState) {
+  const seen = () => Object.values(s.clients).flatMap((c) => c.dunning ?? []);
+  const before = new Set(seen().map((e) => JSON.stringify(e)));
+  receivablesTick(s);
+  return seen().filter((e) => e.auto && ["remind", "letter", "agency", "court"].includes(e.kind) && !before.has(JSON.stringify(e)));
+}
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 278) {
   const s = newGame(seed, "mad", "Testco", 2012);
@@ -118,7 +114,7 @@ describe("[#278] automatic collections policy", () => {
     invoice(s, 20);
     expect(financeCollectionsActor(s)).toBeNull();
     expect(legalCollectionsActor(s)).toBeNull();
-    expect(collectionsAutoTick(s)).toEqual([]);
+    expect(autoTick(s)).toEqual([]);
     expect(s.receivables[0].reminded).toBeUndefined();
     const a = hire(s, "accountant", { sk: [20, 20, 30, 40] as Sk, salary: 2000 });
     expect(financeCollectionsActor(s)?.p.id).toBe(a.id);
@@ -135,29 +131,29 @@ describe("[#278] automatic collections policy", () => {
     const c = cfo(s);
     client(s, "Acme", { sat: 80 });
     const inv = invoice(s, 6, 500);
-    expect(collectionsAutoTick(s)).toEqual([]);
+    expect(autoTick(s)).toEqual([]);
     expect(inv.reminded).toBeUndefined();
     s.day++;
-    const out = collectionsAutoTick(s);
+    const out = autoTick(s);
     expect(out).toHaveLength(1);
     expect(out[0].kind).toBe("remind");
-    expect(out[0].actor).toBe(c.name);
+    expect(out[0].byName).toBe(c.name);
     expect(inv.reminded).toBe(s.day);
     expect(s.clients.Acme.sat).toBe(79);
-    const log = clientCollectionEvents(s, "Acme");
+    const log = s.clients.Acme.dunning ?? [];
     expect(log).toHaveLength(1);
     expect(log[0]).toMatchObject({ invId: inv.id, kind: "remind", auto: true, by: c.id, byName: c.name });
     expect(["paidSoon", "willCheck"]).toContain(log[0].result);
     // cooldown: no second reminder the next day
     inv.pays = s.day + 1000;
     s.day++;
-    expect(collectionsAutoTick(s)).toEqual([]);
-    expect(clientCollectionEvents(s, "Acme")).toHaveLength(1);
+    expect(autoTick(s)).toEqual([]);
+    expect(s.clients.Acme.dunning ?? []).toHaveLength(1);
     inv.pays = s.day + 1000;
     s.day += 13;
     inv.pays = s.day + 1000;
-    expect(collectionsAutoTick(s)).toHaveLength(1);
-    expect(clientCollectionEvents(s, "Acme")).toHaveLength(2);
+    expect(autoTick(s)).toHaveLength(1);
+    expect(s.clients.Acme.dunning ?? []).toHaveLength(2);
     expect(s.feed.some((f) => /collections policy/i.test(f.title))).toBe(true);
   });
 
@@ -166,13 +162,13 @@ describe("[#278] automatic collections policy", () => {
     cfo(s);
     client(s);
     const small = invoice(s, 40, 50);
-    collectionsAutoTick(s);
+    autoTick(s);
     expect(small.reminded).toBeUndefined(); // below default min €100
     setCollectionsPolicy(s, { minAmount: 0, enabled: false });
-    collectionsAutoTick(s);
+    autoTick(s);
     expect(small.reminded).toBeUndefined(); // off
     setCollectionsPolicy(s, { enabled: true, minAmount: 0 });
-    const out = collectionsAutoTick(s);
+    const out = autoTick(s);
     expect(out).toHaveLength(1);
     expect(small.reminded).toBe(s.day);
     // manual reminder still works (logs You, not automatic) and returns its normal message
@@ -180,19 +176,19 @@ describe("[#278] automatic collections policy", () => {
     s.day++;
     const msg = act(s, { t: "remindInvoice", id: inv2.id });
     expect(msg).toMatch(/Acme/);
-    const ev = clientCollectionEvents(s, "Acme").find((e) => e.invId === inv2.id)!;
+    const ev = (s.clients.Acme.dunning ?? []).find((e) => e.invId === inv2.id)!;
     expect(ev.auto).toBe(false);
     expect(ev.by).toBe(s.people.find((p) => p.founder)!.id);
     expect(ev.byName).toBe(s.people.find((p) => p.founder)!.name);
     // direct function also logs manual
     const inv3 = invoice(s, 60, 500, { id: "inv3" });
     expect(remindInvoice(s, inv3.id)).toMatch(/Acme/);
-    expect(clientCollectionEvents(s, "Acme").filter((e) => e.invId === inv3.id)).toHaveLength(1);
+    expect((s.clients.Acme.dunning ?? []).filter((e) => e.invId === inv3.id)).toHaveLength(1);
     // no finance or legal person => nothing automatic
     const s2 = setup(281);
     client(s2);
     const inv4 = invoice(s2, 40, 500);
-    expect(collectionsAutoTick(s2)).toEqual([]);
+    expect(autoTick(s2)).toEqual([]);
     expect(inv4.reminded).toBeUndefined();
   });
 
@@ -203,7 +199,7 @@ describe("[#278] automatic collections policy", () => {
     client(s, "Acme", { sat: 80 });
     const inv = invoice(s, 10, 1000);
     // default: demands off
-    collectionsAutoTick(s);
+    autoTick(s);
     expect(inv.stage).toBeUndefined();
     expect(inv.reminded).toBe(s.day);
     // opt into burofax after 7 days; next day with new unpaid invoice
@@ -211,21 +207,20 @@ describe("[#278] automatic collections policy", () => {
     s.clients.Acme.sat = 80;
     setCollectionsPolicy(s, { demandAfter: 7 });
     const inv2 = invoice(s, 8, 1000, { id: "inv2" });
-    const out = collectionsAutoTick(s);
+    const out = autoTick(s);
     const letter = out.find((x) => x.kind === "letter")!;
     expect(letter).toBeTruthy();
     expect(inv2.stage).toBe("letter");
-    expect(letter.actor).toBe(l.name); // legal counsel handles formal demands
+    expect(letter.byName).toBe(l.name); // legal counsel handles formal demands
     expect(inv2.resolve).toBeGreaterThan(s.day);
-    const ev = clientCollectionEvents(s, "Acme").find((e) => e.invId === inv2.id && e.kind === "letter")!;
+    const ev = (s.clients.Acme.dunning ?? []).find((e) => e.invId === inv2.id && e.kind === "letter")!;
     expect(ev).toMatchObject({ auto: true, by: l.id, byName: l.name, result: "sent", cost: 25 });
     expect(s.clients.Acme.sat).toBe(65);
     // bad low-value invoice: expected value gate rejects a €25 burofax
     setCollectionsPolicy(s, { minAmount: 0, demandAfter: 7 });
     client(s, "Low", { sat: 70 });
     const bad = invoice(s, 10, 50, { id: "bad", client: "Low", bad: true });
-    expect(worthAutoCollection(s, bad, "letter")).toBe(false);
-    collectionsAutoTick(s);
+    autoTick(s);
     expect(bad.stage).toBeUndefined();
     expect(bad.reminded).toBe(s.day); // reminder still sent (free)
   });
@@ -238,7 +233,7 @@ describe("[#278] automatic collections policy", () => {
     const inv = invoice(s, 40, 2000, { stage: "letter", stageDay: s.day - 35, resolve: undefined, win: false });
     setCollectionsPolicy(s, { escalateAfter: 30, escalateTo: "agency" });
     // happy client: automatic agency skipped; manual still possible
-    expect(collectionsAutoTick(s).filter((x) => x.kind === "agency")).toEqual([]);
+    expect(autoTick(s).filter((x) => x.kind === "agency")).toEqual([]);
     expect(inv.stage).toBe("letter");
     expect(chase(s, inv.id, "agency")).toMatch(/agency/i);
     expect(s.clients.Acme.sued).toBe(true);
@@ -251,24 +246,26 @@ describe("[#278] automatic collections policy", () => {
     setCollectionsPolicy(s2, { escalateAfter: 30, escalateTo: "agency" });
     // a letter still waiting for its reply window is skipped
     const waiting = invoice(s2, 45, 2000, { id: "waiting", stage: "letter", stageDay: s2.day - 2, resolve: s2.day + 5, win: true });
-    const out = collectionsAutoTick(s2);
+    const out = autoTick(s2);
     const esc = out.find((x) => x.kind === "agency" && x.invId === inv2.id)!;
     expect(esc).toBeTruthy();
-    expect(esc.actor).toBe(l.name);
+    expect(esc.byName).toBe(l.name);
     expect(inv2.stage).toBe("agency");
     expect(s2.clients.Acme.sued).toBe(true);
     expect(s2.clients.Acme.sat).toBe(0);
     expect(waiting.stage).toBe("letter"); // untouched while waiting
-    const ev = clientCollectionEvents(s2, "Acme").find((e) => e.invId === inv2.id && e.kind === "agency" && e.result === "sent")!;
+    const ev = (s2.clients.Acme.dunning ?? []).find((e) => e.invId === inv2.id && e.kind === "agency" && e.result === "sent")!;
     expect(ev).toMatchObject({ auto: true, by: l.id, byName: l.name });
-    expect(expectedCollectionProb(s2, inv2, "agency")).toBeGreaterThan(0);
     // bad invoice EV: court cost can outweigh recovery
     const s3 = setup(285);
     cfo(s3);
     client(s3, "Acme");
     const tiny = invoice(s3, 40, 30, { bad: true });
-    expect(worthAutoCollection(s3, tiny, "court")).toBe(false);
-    expect(worthAutoCollection(s3, tiny, "letter")).toBe(false);
+    for (const escalateTo of ["court", "agency"] as const) {
+      setCollectionsPolicy(s3, { minAmount: 0, demandAfter: 7, escalateAfter: 30, escalateTo });
+      autoTick(s3);
+      expect(tiny.stage).toBeUndefined();
+    }
   });
 
   it("uses the policy write-off threshold, logs write-off and payment, and keeps old saves working", () => {
@@ -280,18 +277,18 @@ describe("[#278] automatic collections policy", () => {
     expect(s.receivables.some((x) => x.id === bad.id)).toBe(true); // default 120
     setCollectionsPolicy(s, { writeOffAfter: 90 });
     bad.reminded = undefined;
-    collectionsAutoTick(s);
+    autoTick(s);
     expect(bad.reminded).toBeUndefined(); // skipped: at-risk at/after write-off
     receivablesTick(s);
     expect(s.receivables.some((x) => x.id === bad.id)).toBe(false);
-    const wo = clientCollectionEvents(s, "Acme").find((e) => e.kind === "writeOff")!;
+    const wo = (s.clients.Acme.dunning ?? []).find((e) => e.kind === "writeOff")!;
     expect(wo).toMatchObject({ auto: true, result: "writtenOff", amount: 700 });
     // paid invoice logs paid event and survives removal from receivables
     const paid = invoice(s, 2, 300, { id: "paid", pays: s.day });
     receivablesTick(s);
     expect(s.receivables.some((x) => x.id === paid.id)).toBe(false);
-    expect(clientCollectionEvents(s, "Acme").some((e) => e.invId === "paid" && e.kind === "paid" && e.result === "paid")).toBe(true);
-    expect(allCollectionEvents(s).length).toBeGreaterThanOrEqual(2);
+    expect((s.clients.Acme.dunning ?? []).some((e) => e.invId === "paid" && e.kind === "paid" && e.result === "paid")).toBe(true);
+    expect(s.clients.Acme.dunning!.length).toBeGreaterThanOrEqual(2);
     // old save: no policy and no dunning fields loads and behaves with defaults
     const old = setup(287);
     delete old.collections;
@@ -301,7 +298,7 @@ describe("[#278] automatic collections policy", () => {
     delete old.clients.Acme.dunning;
     receivablesTick(old);
     expect(inv.reminded).toBe(old.day);
-    expect(clientCollectionEvents(old, "Acme")).toHaveLength(1);
+    expect(old.clients.Acme.dunning ?? []).toHaveLength(1);
   });
 
   it("resolves collection outcomes with the original actor remembered", () => {
@@ -310,11 +307,11 @@ describe("[#278] automatic collections policy", () => {
     const l = lawyer(s);
     client(s, "Acme", { sat: 40 });
     const inv = invoice(s, 40, 1500, { stage: "letter", stageDay: s.day - 40, resolve: s.day, win: true, extra: 30 });
-    collectionsAutoTick(s);
+    autoTick(s);
     // collectionsTick resolves the burofax before drafting any new step (called inside receivablesTick)
     receivablesTick(s);
     expect(s.receivables.some((x) => x.id === inv.id)).toBe(false);
-    const rec = clientCollectionEvents(s, "Acme").find((e) => e.invId === inv.id && e.result === "recovered")!;
+    const rec = (s.clients.Acme.dunning ?? []).find((e) => e.invId === inv.id && e.result === "recovered")!;
     expect(rec).toBeTruthy();
     expect(rec.amount).toBe(1530);
     expect(rec.kind).toBe("letter");

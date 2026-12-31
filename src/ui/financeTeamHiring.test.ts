@@ -1,14 +1,12 @@
 // [#307] Finance hires default to Finance, mismatched posts rehome, and small-department probation doesn't fire normal hires.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, probationReview, registerNow, rehomeJobs } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import type { GameState, Person } from "../engine";
 import { perfOf } from "../engine/people";
 import { jobMarket } from "../engine/hiring";
-import { delegatedProbation, rehomeJobs, teamForRole } from "../engine/leadership";
+import { teamForRole } from "../engine/leadership";
 import { setLang } from "../i18n/core";
 import { JobForm } from "./screens/Team";
 
@@ -73,14 +71,7 @@ describe("[#307] Finance team keeps its people", () => {
     const pf = perfOf(s, hire)!;
     expect(pf.pct).toBeGreaterThan(0.08);
     expect(pf.pct).toBeLessThan(0.4);
-    let gone = false;
-    expect(
-      delegatedProbation(s, hire, () => {
-        gone = true;
-        return "";
-      }),
-    ).toBe(true);
-    expect(gone).toBe(false);
+    probationReview(s, hire);
     expect(s.people).toContain(hire);
     expect(s.feed[0].title).toContain("confirmed");
   });
@@ -92,12 +83,7 @@ describe("[#307] Finance team keeps its people", () => {
     accountant(s, "Boss Accountant", 1.4, 100, { ...senior, track: "mgr", level: 4, lead: 100 });
     accountant(s, "Senior Accountant", 1.4, 100, senior);
     const junior = accountant(s, "Junior Accountant", 0.67, 56, { sk: [25, 25, 25, 25] });
-    let gone = false;
-    delegatedProbation(s, junior, () => {
-      gone = true;
-      return "";
-    });
-    expect(gone).toBe(false);
+    probationReview(s, junior);
     expect(s.people).toContain(junior);
     expect(s.feed[0].title).toContain("confirmed");
   });
@@ -108,12 +94,8 @@ describe("[#307] Finance team keeps its people", () => {
     accountant(s, "Boss Accountant", 1.4, 100, { track: "mgr", level: 4, lead: 100 });
     accountant(s, "Peer Accountant", 1.4, 100);
     const bad = accountant(s, "Poor Accountant", 0.5, 56);
-    let gone = false;
-    delegatedProbation(s, bad, () => {
-      gone = true;
-      return "";
-    });
-    expect(gone).toBe(true);
+    probationReview(s, bad);
+    expect(s.people).not.toContain(bad);
     expect(s.feed[0].title).toContain("ended Poor's probation");
     expect(s.feed[0].text).toMatch(/percentile/);
   });

@@ -1,10 +1,9 @@
 // [#287] Expanded city/town coverage: search, coordinates, derived prices, maps, old saves and translations.
-import { act } from "../testPlay";
+import { act, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "../engine";
-import { registerNow } from "../engine/incorporation";
+import { deserialize, serialize } from "../engine";
 import { CITIES, cityById } from "../engine/data/offices";
 import { CITY_COORDS } from "../engine/data/cityCoords";
 import { PlacePicker, placeOfCity } from "./place";

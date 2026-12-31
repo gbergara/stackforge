@@ -20,7 +20,7 @@ describe("[#165] deleting a save slot", () => {
   it("removes only the chosen slot, and refuses the game being played", async () => {
     const store = await import("./store");
     const [[auto], [mine], [aside]] = store.SLOTS;
-    store.startNew();
+    await store.startNew();
     const playing = store.currentGameId();
     mem.set(auto, JSON.stringify({ gameId: playing, start: "1996-01-01", day: 5 }));
     mem.set(mine, JSON.stringify({ gameId: "old-game", start: "1996-01-01", day: 900 }));

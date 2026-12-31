@@ -1,17 +1,26 @@
 // [#352] Strategy, advisor, chiefs' goals and the quarter's plan work as one system.
-import { act, adoptAdvisorGoal, focusOptions, proposals, recommended, setFocus, stepDone, strategyOf, tick } from "../testPlay";
+import {
+  act,
+  adoptAdvisorGoal,
+  createProduct,
+  focusOptions,
+  makePerson,
+  newGame,
+  proposals,
+  recommended,
+  registerNow,
+  setFocus,
+  stepDone,
+  strategyOf,
+  tick,
+} from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
+import { deserialize, serialize, type GameState, type Person, type RoleId } from "./index";
 import { advisorReport } from "./advisor";
 import type { Okr } from "./exec";
 import { cantAfford, goalPace, goalSolves, planCoverage, planSize, problems, seatWorries } from "./planning";
 import { canAfford, cashPace, runway } from "./runway";
-import { projectDashboard } from "./projection";
-import { runwayMonths } from "./board";
 import { burn, mrr } from "./ledger";
 
 let s: GameState;
@@ -80,8 +89,6 @@ describe("[#352] one runway", () => {
     const m = runway(s);
     expect(m).toBeLessThan(6);
     expect(advisorReport(s).metrics.runway).toBe(m);
-    expect(runwayMonths(s)).toBeCloseTo(m, 9);
-    expect(projectDashboard(s).runway).toBe(Math.round(m * 10) / 10);
     expect(proposals(s).find((o) => o.kind === "runway")?.base).toBe(m);
     expect(canAfford(s, 1000)).toBe(false);
   });

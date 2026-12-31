@@ -1,12 +1,9 @@
 // [#270] Offline OpenStreetMap building snapshots: footprint math, deterministic building anchors, map card, fallback and translations.
+import { makeHomeListing, makeListing, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { registerNow } from "../engine/incorporation";
 import { OSM_CITIES, footprintM2, osmBuilding, pickOsmBuilding } from "../engine/data/osm";
-import { makeListing } from "../engine/offices";
-import { makeHomeListing } from "../engine/homes";
 import { deserialize, serialize } from "../engine";
 import { setLang } from "../i18n";
 import { OsmMap } from "./OsmMap";

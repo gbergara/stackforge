@@ -1,9 +1,9 @@
-import { act, macroTick } from "../testPlay";
+import { act, allocateDay, feed, macroTick, newGame, sublet, workloadShares } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "../engine";
-import { feed, mailCat } from "../engine/core";
+import { deserialize, serialize } from "../engine";
+import { mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
 import { setLang } from "../i18n/core";
 import { feedMsg, renderMessage } from "../i18n/messages";
@@ -59,12 +59,28 @@ it("retains nested translation keys from Spanish and leaves legacy strings intac
 });
 
 it("keeps a follow-up when an offer expires before the language switch", async () => {
-  const { declineOfficeOffers } = await import("../engine/offices");
   const s = newGame(7);
   const event = feed(s, "decision", feedMsg("Your bank"), feedMsg("Annual pay review {{v0}}", { v0: 1996 }), [
     { label: feedMsg("Approve"), action: { t: "letOffice", id: "office", who: "Tenant", rent: 100, years: 1 } },
   ]);
-  declineOfficeOffers(s, "office", feedMsg("{{who}} took the spare desks", { who: "Tenant" }));
+  s.offices = [
+    {
+      id: "office",
+      city: "noi",
+      kind: "office",
+      name: "Ours",
+      m2: 100,
+      desks: 10,
+      cond: 70,
+      own: true,
+      rent: 0,
+      value: 1,
+      deposit: 0,
+      since: 0,
+      loan: null,
+    },
+  ];
+  sublet(s, "office", "Tenant", 2, 100, 12, "shared", false);
   setLang("es");
   expect(displayFeed(event).text).toBe("Revisión salarial anual 1996 — Oferta rechazada: Tenant se ha quedado con los puestos libres.");
 });
@@ -81,15 +97,14 @@ it("replays dated headlines in the selected language after reload", async () => 
 });
 
 it("[#370] shows finished research and a team's split in the language chosen later", async () => {
-  const { researchDay, techOf } = await import("../engine/research");
-  const { workloadShares } = await import("../engine/work");
+  const { techOf } = await import("../engine/research");
   const { tx } = await import("../i18n/core");
   const s = newGame(7);
   s.start = "2012-01-08T12:00:00";
   const me = s.people[0];
-  Object.assign(me, { hours: 8, sk: [80, 20, 20, 20] });
+  Object.assign(me, { hours: 8, rd: true, sk: [80, 20, 20, 20] });
   s.research = { prog: { "client:android": techOf("client:android")!.cost }, done: [], cur: "client:android", auto: false };
-  researchDay(s, me);
+  allocateDay(s);
   const team = { id: "t1", name: "Web", color: "#fff", members: [me.id], alloc: [{ target: { kind: "bizdev" as const }, share: 0 }] };
   s.teams = [team];
   workloadShares(s, team);

@@ -1,10 +1,9 @@
 // [#311] CFO subsidiary review card on Company → Subsidiaries / World → Acquisitions.
+import { makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type Person, type RoleId, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import type { Person, RoleId, Sk } from "../engine";
 import { setLang } from "../i18n";
 import { Subsidiaries } from "./screens/Acquire";
 

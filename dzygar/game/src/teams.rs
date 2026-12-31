@@ -80,7 +80,7 @@ pub fn works_on(s: &mut GameState, team: &str, product: Option<&str>) {
     }
 }
 
-fn split_again(s: &mut GameState, t: usize) {
+pub fn split_again(s: &mut GameState, t: usize) {
     if s.teams[t].manual != Some(true) {
         let (mut crew, at) = (Crew::new(s), Places::new(s));
         by_workload(s, &mut crew, &at, t);

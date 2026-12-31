@@ -1,9 +1,7 @@
-import { act } from "../testPlay";
+import { act, createProduct, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { newGame } from "../engine";
-import { createProduct } from "../engine/products";
 import { ProductTeams } from "./screens/ProductTeams";
 
 it("[#237] shows planned time independently of unique active members", () => {

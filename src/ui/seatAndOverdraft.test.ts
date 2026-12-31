@@ -1,12 +1,11 @@
 // Stability run on 0.72.2: the CTO seat named the Head of Quality while a titled CTO existed; a CISO with no staff
 // was "Leading security (0 people)"; the bank card showed the overdraft's rate but not its limit.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { seatHolder } from "../engine/exec";
-import { activity, activityLabel } from "../engine/activity";
+import { activityLabel } from "../engine/activity";
 import { odLimit } from "../engine/life";
 import { fmt$ } from "../engine/core";
 import type { Person } from "../engine/types";
@@ -31,7 +30,7 @@ describe("stability run on 0.72.2", () => {
     expect(seatHolder(s, "eng").who?.id).toBe("qa1");
   });
   it("a department head with nobody in the department runs it for the whole company", () => {
-    const a = { target: { kind: "lead" }, share: 1, ...activity({ kind: "department", department: "security", count: 0 }) } as never;
+    const a = { target: { kind: "lead" }, share: 1, detail: { kind: "department", department: "security", count: 0 } } as never;
     expect(activityLabel(a)).toBe("Running security for the whole company");
   });
   it("the bank card shows how far the overdraft goes", () => {

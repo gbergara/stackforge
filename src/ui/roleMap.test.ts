@@ -1,9 +1,8 @@
 // [#132] The role map is generated from the engine's tables: what it shows is what the game does.
-import { act, createTeamFor } from "../testPlay";
+import { act, createTeamFor, makePerson, newGame, registerNow, seatNew } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { roleMatrix } from "../engine/roleMatrix";
 import { paceOn } from "../engine/work";
 import { Roles } from "./screens/Roles";
@@ -34,9 +33,7 @@ describe("[#132] role map", () => {
   });
 });
 
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { desksUsed, officeCap, seatNew } from "../engine/offices";
+import { desksUsed, officeCap } from "../engine/offices";
 describe("[#136] seating a new hire", () => {
   it("never seats them at a full desk: hybrid where half a desk is left, else remote", () => {
     const s = newGame(5, undefined, undefined, 2005);

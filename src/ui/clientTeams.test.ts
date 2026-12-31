@@ -1,9 +1,8 @@
 // [#219] Two client teams, and a salesperson: the Sales autopilot finds the team and offers no hire.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { Work } from "./screens/Work";
 
 const mem = new Map<string, string>();
@@ -20,7 +19,6 @@ const store = {
 globalThis.localStorage ??= store;
 globalThis.sessionStorage ??= store;
 globalThis.location ??= { hash: "" } as Location;
-import { setTeamFocus } from "../engine/work";
 import { clientTeams } from "../engine/contracts";
 import { upgrade } from "../engine/state";
 
@@ -33,8 +31,8 @@ describe("[#219] client teams and the Sales autopilot", () => {
   };
   it("making a second client team leaves the first one a client team", () => {
     const s = game();
-    setTeamFocus(s, s.teams[0].id, true);
-    setTeamFocus(s, "t2", true);
+    act(s, { t: "teamFocus", team: s.teams[0].id, clients: true });
+    act(s, { t: "teamFocus", team: "t2", clients: true });
     expect(s.teams[0].focus).toBe("clients");
     expect(clientTeams(s).length).toBeGreaterThanOrEqual(1);
   });

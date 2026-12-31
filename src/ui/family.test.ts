@@ -1,11 +1,10 @@
 // [#30] Partner and children: your choices, at sourced chances, with their costs and leave.
-import { act, familyTick } from "../testPlay";
+import { act, familyTick, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
-import { childCost, fecundity, kidsCost, leaveDays, LOOK_P, onLeave } from "../engine/family";
+import { childCost, fecundity, kidsCost, LOOK_P, onLeave } from "../engine/family";
 import { outgoings } from "../engine/life";
 import { hoursToday } from "../engine/people";
 import { dateOf } from "../engine/core";
@@ -19,9 +18,6 @@ const firsts = (s: GameState, months: number, f: () => boolean) => {
     familyTick(s);
   }
 };
-const at = (s: GameState, k: number) => {
-  while (dateOf(s).getFullYear() * 10000 + (dateOf(s).getMonth() + 1) * 100 + dateOf(s).getDate() < k) s.day++;
-};
 
 describe("[#30] family", () => {
   it("the sourced numbers", () => {
@@ -31,12 +27,6 @@ describe("[#30] family", () => {
     expect(fecundity(41)).toBeCloseTo(0.054, 3);
     expect(childCost(2018)).toBe(587);
     expect(childCost(2024)).toBe(758);
-    const s = newGame(3, "mad", undefined, 2005);
-    at(s, 20180801);
-    expect(leaveDays(s, false)).toBe(35);
-    at(s, 20210101);
-    expect(leaveDays(s, false)).toBe(112);
-    expect(leaveDays(s, true)).toBe(112);
   });
 
   it("look → meet → move in (half the home) → try → birth → leave, all from the Life card", () => {

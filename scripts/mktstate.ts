@@ -1,9 +1,8 @@
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
+import { act, listCompany, newGame, registerNow, tick } from "../src/testPlay";
 // Builds a sample state with a listed company and index funds, for screenshots of Finance → Markets.
 import { writeFileSync } from "node:fs";
-import { newGame, serialize } from "../src/engine";
-import { listCompany, fundamental } from "../src/engine/market";
+import { serialize } from "../src/engine";
+import { fundamental } from "../src/engine/market";
 const s = newGame(5, undefined, "Ane", 1998);
 act(s, { t: "buyUsed", id: "beige" });
 registerNow(s, "Halfbyte Labs", "corp");
@@ -19,7 +18,7 @@ s.cap = [
 ];
 s.cash = 40e6;
 s.savings = 50000;
-listCompany(s, 6e8, "ES");
+listCompany(s, 6e8);
 act(s, { t: "investIndex", ex: "nasdaq", amt: 20000 });
 for (let i = 0; i < 400; i++) {
   if (s.cash < 5e6) s.cash = 30e6;

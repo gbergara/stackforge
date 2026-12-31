@@ -1,10 +1,8 @@
 // [#79] e-Residency: apply any time from December 2014, with or without a company; it makes an Estonian OÜ quick and cheap.
-import { act } from "../testPlay";
+import { act, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
 import { entitySetupCost, entitySetupDays, ERES_SUB } from "./employment";
 import { eresReady } from "./eresidency";
 import { EresBox } from "../ui/screens/Company";

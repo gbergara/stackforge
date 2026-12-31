@@ -1,16 +1,29 @@
 // [#357] The quarter's plan gets carried out: by chiefs, by directors behind them, and never silently ignored.
 import { dateOf } from "./core";
-import { act, executor, executors, execWeek, planFor, quarterStart, runStep, stepChance, stepDone, tick } from "../testPlay";
+import {
+  act,
+  createProduct,
+  execWeek,
+  executor,
+  executors,
+  makePerson,
+  newGame,
+  planFor,
+  productDraft,
+  quarterStart,
+  registerNow,
+  runStep,
+  stepChance,
+  stepDone,
+  tick,
+} from "../testPlay";
 import { plain } from "../i18n/messages";
 import { beforeEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId } from "./index";
-import { registerNow } from "./incorporation";
-import { hiringManager, makePerson } from "./hiring";
-import { createProduct } from "./products";
+import type { GameState, Person, RoleId } from "./index";
+import { hiringManager } from "./hiring";
 import { GEAR } from "./data/gear";
 import type { Okr, Step } from "./exec";
 import { directorStatus } from "./seatStatus";
-import { productDraft } from "./productDraft";
 
 let s: GameState;
 function hire(role: RoleId, x: Partial<Person> = {}) {

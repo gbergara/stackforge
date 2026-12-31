@@ -1,11 +1,7 @@
-import { act } from "../testPlay";
+import { act, genApp, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { newGame } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { genApp } from "../engine/hiring";
-import { execTaken } from "../engine/hiring";
 import { seatHolder, seatOf } from "../engine/exec";
 import { titleOf } from "../engine/people";
 import { JobForm } from "./screens/Team";
@@ -58,7 +54,6 @@ for (const c of [
       sal: 20000,
     });
     expect(msg, msg).toContain("Job posted");
-    expect(execTaken(s, c.role, true)).toBe("");
     const j = s.jobs[0];
     const a = genApp(s, j);
     j.apps.push(a);

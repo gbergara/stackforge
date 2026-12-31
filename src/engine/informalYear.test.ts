@@ -1,7 +1,6 @@
 // [#46] The unregistered-income year starts at the year you start in, and rolls over at the first New Year.
-import { tick } from "../testPlay";
+import { newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 
 import { serialize, deserialize } from "./state";
 import { year } from "./core";

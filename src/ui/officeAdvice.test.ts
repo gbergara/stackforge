@@ -1,10 +1,9 @@
 // [#315] Office shortage card on Company → Offices, translated and actionable.
+import { makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type RoleId, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import type { GameState, RoleId, Sk } from "../engine";
 import { setLang } from "../i18n";
 import { Offices } from "./screens/Offices";
 
@@ -33,7 +32,7 @@ function setup(seed = 315): GameState {
     label: "M",
     rev: 500_000,
     cost: 300_000,
-    books: { rev: {}, exp: {}, fin: 0, capex: 0 } as never,
+    books: { rev: {}, exp: {}, fin: 0, capex: 0, days: 0 } as never,
     heads: 5,
     cash: s.cash,
     savings: 0,

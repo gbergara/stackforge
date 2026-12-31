@@ -133,8 +133,6 @@ export const HOME_CITY = "bcn";
 export const homeCityOf = (s: { home?: { city?: string } }) => s.home?.city ?? HOME_CITY;
 export const homeCc = (s: { home?: { city?: string } }) => cityById(homeCityOf(s)).cc;
 export const priceLevel = (s: { home?: { city?: string } }) => cityById(homeCityOf(s)).pay;
-/** m² per desk, including meeting rooms and kitchen (typical planning ratio 8–12). */
-export const M2_PER_DESK = 10;
 export const CONDITION = [
   { min: 0, l: "Needs work", f: 0.75 },
   { min: 55, l: "Ready to use", f: 1 },

@@ -1,11 +1,8 @@
 // [#257] Monthly People Ops warning: digest of elevated quit risk, sender, reasons, monthly cadence.
-import { peopleOpsTick } from "../testPlay";
+import { makePerson, newGame, peopleOpsTick, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "./index";
+import type { GameState, Person, RoleId, Sk } from "./index";
 import { dateOf } from "./core";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { peopleOpsDigest, peopleOpsSender } from "./hr";
 
 const SK: Sk = [20, 20, 20, 20];
 function setup(seed = 257) {
@@ -27,11 +24,6 @@ describe("[#257] monthly People Ops warning", () => {
     const s = setup();
     const p = risk(s);
     risk(s, "backend", { salary: 500 } as never);
-    const d = peopleOpsDigest(s);
-    expect(d.items.length).toBeGreaterThan(0);
-    expect(d.items[0].p.name).toBe(p.name);
-    expect(d.items[0].why.length).toBeGreaterThan(0);
-    expect(["founder", "mgr"].includes(peopleOpsSender(s)?.track ?? "missing") || !!peopleOpsSender(s)).toBe(true);
     peopleOpsTick(s);
     const mails = s.feed.filter((f) => /Monthly People Ops warning/.test(f.title));
     expect(mails).toHaveLength(1);
@@ -49,12 +41,12 @@ describe("[#257] monthly People Ops warning", () => {
     const mgr = risk(s, "backend", { track: "mgr", level: 4, lead: 80 } as never);
     mgr.morale = 85;
     mgr.salary = 9000;
-    const d = peopleOpsDigest(s);
-    expect(d.items).toHaveLength(0);
     peopleOpsTick(s);
     expect(s.feed.some((f) => /Monthly People Ops warning/.test(f.title))).toBe(false);
     const at = risk(s);
-    expect(peopleOpsSender(s)?.id).toBe(mgr.id);
-    expect(peopleOpsDigest(s).items.some((x) => x.p.id === at.id)).toBe(true);
+    s.day += 29;
+    peopleOpsTick(s);
+    const mail = s.feed.find((f) => /Monthly People Ops warning/.test(f.title))!;
+    expect(mail.text).toContain(at.name);
   });
 });

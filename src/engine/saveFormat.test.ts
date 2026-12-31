@@ -1,7 +1,7 @@
 // [#400] Which saved games load, and how one in an older format is brought up to today's.
 import { describe, expect, it } from "vitest";
-import { tick } from "../testPlay";
-import { deserialize, newGame, serialize } from "./index";
+import { newGame, tick } from "../testPlay";
+import { deserialize, serialize } from "./index";
 import { FORMAT, upgrade } from "./state";
 
 const raw = () => JSON.parse(serialize(newGame(5)));

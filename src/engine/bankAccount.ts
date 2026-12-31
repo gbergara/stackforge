@@ -45,7 +45,6 @@ const toDigits = (x: string) => [...x.toUpperCase()].map((c) => (/[A-Z]/.test(c)
 export function ibanCheck(cc: string, bban: string) {
   return String(98 - mod97(toDigits(bban + cc + "00"))).padStart(2, "0");
 }
-export const isValidIban = (iban: string) => mod97(toDigits(iban.slice(4) + iban.slice(0, 4))) === 1;
 const group = (x: string) => x.replace(/(.{4})/g, "$1 ").trim();
 
 /** your personal account's number: "IBAN ES12 2100 …" or a national number */

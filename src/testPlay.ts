@@ -3,11 +3,21 @@
 // person that a test holds stays the one in the game.
 import { game } from "../scripts/dzygarGame";
 import type { Action, GameState } from "./engine";
+import type { FeedItem, FeedType, Team } from "./engine/types";
+import type { FeedMessage, FeedText } from "./i18n/messages";
+import type { Sub } from "./engine/acquisitions";
+import type { Org } from "./engine/orgs";
+import type { CategoryId } from "./engine/data/categories";
+import type { HomeListing } from "./engine/homes";
+import type { StaffRequest } from "./engine/placements";
+import type { Form } from "./engine/registry";
+import type { Applicant, JobPost, Offer, OfficeListing, Person, Product, RoleId, Sk } from "./engine/types";
+import { HOME_CITY } from "./engine/data/offices";
 import { answerWith, ask } from "./engine/ask";
 import { rng, touchPeople } from "./engine/core";
 import { agenda, type GoalNow, type Okr, type Step, type Strategy, syncTitles } from "./engine/exec";
-import { serialize } from "./engine/state";
-import { renderMessage } from "./i18n/messages";
+import { serialize, START_YEAR } from "./engine/state";
+import { feedMsg, renderMessage } from "./i18n/messages";
 
 const text = new TextDecoder(),
   bytes = new TextEncoder();
@@ -108,6 +118,8 @@ export const sunsetTick = part(6);
 export const suitsTick = part(7);
 export const familyTick = part(8);
 export const discoveryTick = part(9);
+/** you sit only in an office where you live */
+export const founderSeat = part(11);
 export const moraleAndCareers = part(12);
 export const endingTick = part(13);
 export const freelanceNotices = part(16);
@@ -217,6 +229,120 @@ export const briefTick = part(31);
 
 /** a hired CEO calls the first meeting */
 export const ceoArrives = execMeet;
+
+/** A new game, as `newGame` in src/ui/rules.ts starts one. */
+export function newGame(seed = (Math.random() * 2 ** 31) >>> 0, city: string = HOME_CITY, name = "", year = START_YEAR): GameState {
+  known = "";
+  game.start(new Uint8Array([0, ...bytes.encode(JSON.stringify({ seed, city, name, year, id: `g${seed.toString(36)}` }))]));
+  const s = JSON.parse(text.decode(game.query(0))) as GameState;
+  game.query(3);
+  syncTitles(s);
+  known = serialize(s);
+  return s;
+}
+/** A founder with a few years behind them. */
+export function veteran(s: GameState): GameState {
+  const me = s.people.find((p) => p.founder)!;
+  s.age0 = 30; // [#30] an experienced founder is an adult
+  s.cash = 2400;
+  s.savings = 0;
+  me.salary = 1200;
+  s.hist.cash = [2400];
+  s.hist.savings = [0];
+  me.gear.pc = "beige"; // a veteran already owns a computer
+  me.sk = [42, 20, 15, 25];
+  me.techs = ["PHP", "HTML/CSS", "MySQL", "JavaScript", "Linux"];
+  me.tp = { PHP: 50, "HTML/CSS": 60, MySQL: 40, JavaScript: 30, Linux: 25 };
+  return s;
+}
+
+/** Sets a game up without playing the days that would lead there (dzygar/game/src/fixtures.rs), and gives what it made. */
+function setUp<T>(s: GameState, f: string, fields: object = {}): T {
+  send(s, new Uint8Array([254, ...bytes.encode(JSON.stringify({ f, ...fields }))]));
+  return JSON.parse(text.decode(game.query(6))) as T;
+}
+/** the company, registered on the spot */
+export const registerNow = (s: GameState, name: string, form: Form) => setUp<null>(s, "company", { name, form });
+type Draft = Pick<Product, "name" | "cat" | "model" | "stack"> & { features: string[]; industry?: string };
+export function createProduct(s: GameState, o: Draft): Product {
+  setUp(s, "product", { o });
+  return s.products[s.products.length - 1];
+}
+/** somebody to put on the team: they aren't on it yet */
+export const makePerson = (
+  s: GameState,
+  a: { name: string; cc: string; sk: Sk; techs: string[]; trait: string; lead?: number },
+  role: RoleId,
+  pay: number,
+) => setUp<Person>(s, "person", { a: { id: "", ask: pay, iv: false, ...a }, role, pay });
+/** somebody who applies for a post */
+export const genApp = (s: GameState, job: JobPost) => setUp<Applicant>(s, "applicant", { job });
+export const makeOffer = (s: GameState, kind: "gig" | "project", from?: string) =>
+  setUp<Offer | null>(s, "offer", { project: kind === "project", from });
+export const makeHomeListing = (s: GameState, city?: string) => setUp<HomeListing>(s, "home", { city });
+export const makeListing = (s: GameState, city?: string, kind?: "cowork" | "office") => setUp<OfficeListing>(s, "office", { city, kind });
+/** the ranked companies of the world, and those for sale */
+export const seedWorld = (s: GameState) => setUp<null>(s, "world");
+export const dealsMonth = (s: GameState) => setUp<null>(s, "deals");
+export const seedRivals = (s: GameState, cat: CategoryId) => setUp<null>(s, "rivals", { cat });
+export const listCompany = (s: GameState, worth: number) => setUp<null>(s, "listed", { worth });
+/** the company is closed by an administrator */
+export const windUp = (s: GameState) => setUp<null>(s, "windUp");
+export const makeRequest = (s: GameState, x: Sub) => setUp<StaffRequest>(s, "request", { sub: x.id });
+/** how many requests a working day brings it */
+export const requestRate = (s: GameState, x: Sub) => setUp<number>(s, "demand", { sub: x.id });
+const asMessage = (x: FeedText): FeedMessage => (typeof x === "string" ? feedMsg(x) : x);
+/** a message for the player */
+export function feed(
+  s: GameState,
+  kind: FeedType,
+  title: FeedText,
+  text: FeedText,
+  choices?: { label: FeedText; action: Action }[],
+  from?: FeedText,
+): FeedItem {
+  setUp(s, "news", {
+    kind,
+    title: asMessage(title),
+    text: asMessage(text),
+    choices: choices?.map((c) => [asMessage(c.label), c.action]),
+    from: from && asMessage(from),
+  });
+  return s.feed[0];
+}
+
+// Rules a day plays with others, on their own.
+export const expireDecisions = (s: GameState) => setUp<null>(s, "expire");
+/** somebody hands in their notice: the decision it asks of you */
+export function noticeDecision(s: GameState, p: Person): FeedItem {
+  setUp(s, "notice", { id: p.id });
+  return s.feed[0];
+}
+/** whether a manager answered another company's offer for you */
+export const delegatedPoach = (s: GameState, p: Person) => setUp<boolean>(s, "poached", { id: p.id });
+export const delegatedVacation = (s: GameState, p: Person) => setUp<boolean>(s, "holiday", { id: p.id });
+/** the review at the end of their probation */
+export const probationReview = (s: GameState, p: Person) => setUp<null>(s, "probation", { id: p.id });
+/** a new hire gets a desk */
+export const seatNew = (s: GameState, p: Person) => void Object.assign(p, setUp<Person>(s, "seat", { p }));
+/** your home is in another city now */
+export const afterMove = (s: GameState) => setUp<null>(s, "moved");
+export const corporateTax = (s: GameState, year: number) => setUp<null>(s, "corporateTax", { year });
+/** managers post what their teams ask for (how many posts), move people, and send posts to the right team */
+export const delegatedAsks = (s: GameState) => setUp<number>(s, "teamPosts");
+export const rebalanceTeams = (s: GameState) => setUp<null>(s, "rebalance");
+export const rehomeJobs = (s: GameState) => setUp<number>(s, "rehome");
+/** a job is over */
+export const releaseContract = (s: GameState, id: string) => setUp<null>(s, "release", { id });
+/** a team splits its time again */
+export const workloadShares = (s: GameState, t: Team) => setUp<null>(s, "reshare", { team: t.id });
+/** a director looks at the teams, and moves people */
+export const applyOrg = (s: GameState, o: Org) => setUp<null>(s, "direct", { org: o.id });
+export const staffOrg = (s: GameState, o: Org) => setUp<null>(s, "movePeople", { org: o.id });
+/** what a product manager would build in a category */
+export const productDraft = (s: GameState, cat: CategoryId) => setUp<(Draft & { team?: string }) | null>(s, "draft", { cat });
+/** everybody's day of work */
+export const allocateDay = part(3);
 
 /** What the chiefs would say, before any meeting (dzygar/game/src/ask.rs). */
 export const proposals = (s: GameState, focus = s.exec?.strategy?.kinds[0]) => ask<Okr[]>(s, { q: "proposals", focus });

@@ -1,13 +1,9 @@
 // [#36] The error-budget policy halts feature work; out-of-hours incidents page the on-call engineer.
-import { act, ebPolicyDay, reliabilityDay } from "../testPlay";
+import { act, createProduct, ebPolicyDay, makePerson, newGame, registerNow, reliabilityDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { createProduct } from "../engine/products";
 import { reliability } from "../engine/reliability";
 import { productBuckets } from "../engine/work";
 import { Reliability } from "./screens/Products";

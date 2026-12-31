@@ -1,10 +1,8 @@
 // [#226] Next hire for growth: marketer, salesperson or support first, valued in revenue against cost.
+import { createProduct, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
-import { createProduct } from "./products";
 import { gtmAdvice } from "./gtmAdvice";
 import { GtmAdviceCard } from "../ui/gtmAdviceCard";
 

@@ -62,8 +62,6 @@ export const ownerCosts = (s: GameState, p: { type: string; value: number; city?
     local = cc === "ES" ? 1 : cityById(p.city ?? HOME_CITY).pay / cityById(HOME_CITY).pay;
   return Math.round((25 + 0.25 * m2Of(p.type)) * cpi(s) * local + (rulesOf(p).tax(p.value, m2, year(s)) + p.value * 0.005) / 12);
 };
-/** Legal minimum lease the tenant can stay for, where the home is (Spain: LAU 29/1994 5 years; Ley 4/2013 3; RDL 7/2019 5). */
-export const leaseYears = (s: GameState, p: { city?: string } = {}) => rulesOf(p).lease(year(s));
 
 export const lets = (s: GameState) => (s.props ?? []) as Property[];
 export const propEquity = (s: GameState) => lets(s).reduce((a, p) => a + p.value - (p.loan?.bal ?? 0), 0);
@@ -118,18 +116,6 @@ export function propMonth(s: GameState, p: Property) {
   const interest = p.loan ? (p.loan.bal * p.loan.rate) / 12 : 0;
   const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s), p.value - (p.loan?.bal ?? 0)));
   return { rent, costs, pay: p.loan?.pay ?? 0, tax, net: rent - costs - (p.loan?.pay ?? 0) - tax };
-}
-
-/** [#114] a lease set under another country's rules (before #110): cut back to the length the home's country allows,
- * renewed in steps of it since the tenant moved in */
-export function fixLeases(s: GameState) {
-  for (const p of lets(s)) {
-    const t = p.tenant;
-    if (!t || !p.city) continue;
-    const step = 365 * rulesOf(p).lease(year(s, t.since));
-    if (t.until - t.since <= step + 5) continue;
-    t.until = t.since + step * Math.max(1, Math.ceil((s.day - t.since) / step));
-  }
 }
 /** [#114] what it costs to end a lease early by agreement: by analogy with the compensation a tenant owes for leaving
  * early (LAU art. 11: one month's rent per year left), one month's rent per year left, at least two */

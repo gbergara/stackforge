@@ -1,12 +1,9 @@
 // [#272] Seat effects and goals are visible in Leadership and All-hands. [#269] CPO/product in the org chart.
-import { act, proposals } from "../testPlay";
+import { act, createProduct, makePerson, newGame, proposals, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { createProduct } from "../engine/products";
+import type { GameState, Person, RoleId, Sk } from "../engine";
 import { setLang } from "../i18n";
 import { Leadership } from "./screens/Leadership";
 import { OrgChart, Orgs } from "./screens/Orgs";

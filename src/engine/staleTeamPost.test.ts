@@ -1,7 +1,6 @@
 // [#108] A pop-up that asks to hire for a team, answered after that team was deleted, still posts into a live team.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 
 describe("[#108] posting for a deleted team", () => {
   it("the post lands in an existing team", () => {

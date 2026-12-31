@@ -1,9 +1,7 @@
 // [#355] Staff cuts: chosen by a rule, priced by law, and paid for in morale.
-import { act, tick } from "../testPlay";
+import { act, delegatedAsks, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Person, type RoleId } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
+import { deserialize, serialize, type GameState, type Person, type RoleId } from "./index";
 import { severance } from "./labour";
 import {
   hiringFreeze,
@@ -16,7 +14,6 @@ import {
   layoffRule,
   suggestLayoff,
 } from "./layoffs";
-import { delegatedAsks } from "./leadership";
 import { toReplace } from "./exits";
 import { cashPace } from "./runway";
 import { hrRetention } from "./hr";
@@ -154,7 +151,7 @@ describe("[#355] what it does", () => {
     expect(hiringFreeze(s)).toBe(true);
     s.delegate.headcount = true;
     s.cash = 5_000_000;
-    expect(delegatedAsks(s)).toEqual([]);
+    expect(delegatedAsks(s)).toBe(0);
     s.day += 91;
     expect(hiringFreeze(s)).toBe(false);
   });

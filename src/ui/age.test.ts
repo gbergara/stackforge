@@ -1,7 +1,6 @@
 // [#30] You start at 17: until 18 leases, cars, loans and a limited company wait; a sole trader is allowed.
-import { act } from "../testPlay";
+import { act, newGame, newGame as ng } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
 import { ageOf, isMinor } from "../engine/age";
 import { firstSteps } from "../engine/guide";
@@ -31,7 +30,6 @@ import { birthYear as by } from "../engine/age";
 import { Life as LifeScreen } from "./screens/Life";
 import { createElement as ce } from "react";
 import { renderToStaticMarkup as rsm } from "react-dom/server";
-import { newGame as ng } from "../engine/index";
 it("Personal shows your name, age and birth year", () => {
   const s = ng(4, "mad");
   s.age0 = 22;

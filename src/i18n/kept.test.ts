@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import "../engine"; // registers the country names
 import { BIG_CLIENTS, CLIENTS, GIG_KINDS, PROJECT_KINDS, gigTitles } from "../engine/data/gigs";
 import { WORLD } from "../engine/data/world";
-import { en, setLang, tr, tx } from "./index";
+import { setLang, tr, tx } from "./index";
 import { KEPT } from "./kept";
 import { figures, phraseIn } from "./core";
 import { fmtRev } from "../engine/ranking";
@@ -23,7 +23,6 @@ describe("kept English sentences in Spanish", () => {
   it("translates the texts inside a message, not the names", () => {
     expect(renderMessage(feedMsg("{{v0}} shut down", { v0: "Build" }))).toBe("Build ha cerrado");
     expect(tr("{{a}} of {{b}}", { a: "your parents' place", b: "Ana" })).toBe("casa de tus padres de Ana");
-    expect(en(tx("Mortgage paid off"))).toBe("Mortgage paid off");
   });
   it("leaves Spanish and unknown texts alone", () => {
     for (const x of ["Libros y tutoriales para Ana", "The Uddin Arms", "Ana (Madrid)", "a · b", ""]) expect(tx(x)).toBe(x);

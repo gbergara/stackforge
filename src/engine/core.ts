@@ -1,9 +1,6 @@
-import { feedMsg, renderMessage, type FeedText } from "../i18n/messages";
-import { messageFields } from "./feedText";
-import { tr, en, lang, locale } from "../i18n/core";
-import { roleOf } from "./data/people";
+import { tr, lang, locale } from "../i18n/core";
 // Shared helpers: calendar, ids, feed, money. Every system imports from here.
-import type { FeedItem, FeedType, GameState, Person, Team } from "./types";
+import type { FeedItem, GameState, Person, Team } from "./types";
 import { Rng } from "./rng";
 
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -98,45 +95,6 @@ export function rng(s: GameState): Rng {
   }
   return r;
 }
-export const uid = (s: GameState, prefix: string) => prefix + (s.nextId++).toString(36);
-
-/** Important news arrives as an email too: decisions, money, people leaving, the yearly rituals. Returns the sender, or "". */
-const MAIL_RE =
-  /^New tenant in|^Your tenant in|eviction went through|executive meeting$| review: \d+% of the plan|is fighting back|^Top [\d,]+ in the world|^You are the world|: now a |enters |^Research complete|^New rival|cut its prices|raised money|pay review| hired |no match yet|budget|has left|accepted .* offer|hands in their notice|wants (you|\w+)\b|tax|loan|bank|mortgage|investor|term sheet|valuation|IPO|acquisition|property deal|has been empty|wants to rent|moved out|out of money|runway|lawsuit|court|invoice|bought|sold|paid off|you're|probation review|promotion|asks for|layoff|recession|closure|registered|is now a/i;
-export function mailOf(s: GameState, f: FeedItem): string {
-  return renderMessage(mailSender(s, f));
-}
-function mailSender(s: GameState, f: FeedItem): FeedText {
-  // routine traffic stays in the news feed and pop-ups: applications, holiday requests and approvals
-  const t = f.en ?? f.title; // [M139] match the English wording
-  if (
-    /wants to work with you|asked for an internship|asks for \d+ days off|(approved|moved) \S+'s holiday|sent a request for proposal/.test(
-      t,
-    )
-  )
-    return "";
-  if (!f.choices?.length && !MAIL_RE.test(t)) return "";
-  if (/^Estate agent/.test(t)) return feedMsg("Estate agent");
-  if (/^New tenant in|^Your tenant in|eviction went through/.test(t)) return feedMsg("Letting agent"); // [M120] your buy-to-let
-  if (/^Research complete/.test(t)) return feedMsg("R&D team");
-  if (/executive meeting$| review: \d+% of the plan| plan approved by |^The executive team worked/.test(t))
-    return feedMsg("Executive team");
-  if (/is fighting back|^Top [\d,]+ in the world|^You are the world|world.s podium|enters /.test(t)) return feedMsg("Industry news");
-  if (/^New rival|cut its prices|raised money|shipped a big release/.test(t)) return feedMsg("Market watch");
-  if (/tax|social security/i.test(t)) return feedMsg("Tax office");
-  if (/loan|bank|mortgage|credit/i.test(t)) return feedMsg("Your bank");
-  if (/investor|term sheet|valuation|IPO|round/i.test(t)) return feedMsg("Investors");
-  const first = t.split(/[ :]/)[0],
-    p = s.people.find((x) => !x.founder && (x.name.split(" ")[0] === first || t.startsWith(x.name)));
-  if (p) {
-    const r = roleOf(p.role);
-    return `${p.name} · ${p.track === "mgr" && p.level >= 3 ? "Manager" : r.l}`;
-  }
-  if (/pay review|probation|has left|notice|holiday|promotion/i.test(t)) return feedMsg("People team");
-  if (/budget|invoice|deal|empty|rent/i.test(t)) return feedMsg("Finance");
-  if (/wants|offer|proposal/i.test(t)) return feedMsg("External");
-  return "Stackforge";
-}
 /** [M120] Mail folders, from the sender and subject (rule-based, like a mail client's filters). */
 export const MAIL_CATS = ["People", "Money", "Clients", "Products", "Leadership", "Market", "Offices", "Company"] as const;
 export type MailCat = (typeof MAIL_CATS)[number];
@@ -165,59 +123,6 @@ export function mailCat(f: { from?: string; title: string; en?: string; fromEn?:
     return "People";
   if (/budget|cash|loan|tax|revenue|payroll/i.test(t)) return "Money";
   return "Company";
-}
-/** [M140] `from`: who sends it. Given, the news is always an email from them (an employer's answer, for example). */
-type FeedChoice = Omit<NonNullable<FeedItem["choices"]>[number], "label"> & { label: FeedText };
-/** [#31] From this many people, routine news is grouped instead of listed one by one. */
-export const DIGEST_AT = 25;
-/** Routine news: frequent, informative, nothing to decide (English titles). */
-const ROUTINE = [
-  /holiday request lapsed$/,
-  / wants to work with you$/,
-  / asked for an internship$/,
-  / is in public beta$/,
-  / shipped /,
-  /^Users of .* want more$/,
-  / never took \d+ days of holiday$/,
-];
-export function isRoutine(s: GameState, it: FeedItem) {
-  if (it.choices || it.mail || s.people.length < DIGEST_AT) return false;
-  const t = it.en ?? it.title;
-  return ROUTINE.some((r) => r.test(t));
-}
-
-export function feed(s: GameState, type: FeedType, title: FeedText, text: FeedText, choices?: FeedChoice[], from?: FeedText): FeedItem {
-  const it: FeedItem = {
-    id: uid(s, "f"),
-    day: s.day,
-    type,
-    ...messageFields(title, text),
-    choices: choices?.map((c) =>
-      typeof c.label === "string" ? { ...c, label: c.label } : { ...c, label: renderMessage(c.label), labelMsg: c.label },
-    ),
-  };
-  const e = it.titleMsg ? renderMessage(it.titleMsg, true) : en(it.title);
-  if (e !== it.title) it.en = e;
-  const sender = from || mailSender(s, it);
-  const m = renderMessage(sender);
-  if (m) {
-    it.mail = true;
-    it.from = m;
-    const fe = typeof sender === "object" ? renderMessage(sender, true) : en(m);
-    if (fe !== m) it.fromEn = fe;
-    if (typeof sender === "object") it.fromMsg = sender;
-  }
-  if (isRoutine(s, it)) it.quiet = true;
-  s.feed.unshift(it);
-  // keep unresolved decisions, the last 150 emails, 40 news items and 60 routine ones (#31: routine news in a big
-  // company doesn't push the rest out)
-  if (s.feed.length > 60) {
-    let mails = 0,
-      news = 0,
-      quiet = 0;
-    s.feed = s.feed.filter((f) => (f.choices && !f.done) || (f.mail && ++mails <= 150) || (f.quiet ? ++quiet <= 60 : ++news <= 40));
-  }
-  return it;
 }
 
 /** Fixed-decimal money in the player's language, with an optional compact unit (`M`, `B`): €1.20 / 1,20 €; €1.2M / 1,2 M€. */
@@ -296,95 +201,6 @@ export const teamsByPerson = (s: GameState): ReadonlyMap<string, Team> => {
 };
 export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
 export const isSolo = (s: GameState) => s.people.length === 1;
-
-/** Unanswered decisions don't wait forever: after 45 days, at the end of the year for the pay review, or at once
- * when the person, job, candidate, team or office they refer to has changed/gone. They close as "expired"
- * (nothing happens); clicking a stale choice fails with a clear message instead of applying a wrong action. */
-const PERSON_ACTS = new Set([
-  "retain",
-  "promote",
-  "acceptResignation",
-  "poach",
-  "letGo",
-  "vacation",
-  "refusePromo",
-  "keepIntern",
-  "raise",
-  "relocate",
-  "replaceNotice",
-]);
-/** Why a choice action is no longer valid ("" when valid). */
-export function actionInvalidReason(s: GameState, a: { t: string }): string {
-  const x = a as Record<string, unknown>;
-  if (PERSON_ACTS.has(a.t)) {
-    const id = typeof x.id === "string" ? x.id : "";
-    const p = s.people.find((q) => q.id === id);
-    if (!p) return tr("The person is no longer on the team.");
-    if (a.t === "poach" && !p.poach) return tr("They are no longer considering the offer.");
-    if (a.t === "keepIntern" && p.internUntil == null) return tr("Their internship has ended.");
-    return "";
-  }
-  switch (a.t) {
-    case "hire": {
-      const j = s.jobs.find((q) => q.id === x.job);
-      if (!j) return tr("The job is closed.");
-      if (!j.apps.some((q) => q.id === x.app)) return tr("That candidate is no longer available.");
-      return "";
-    }
-    case "hireInbound":
-      return s.inbound.some((q) => q.id === x.id) ? "" : tr("That candidate is no longer available.");
-    case "approveHeadcount": {
-      const t = s.teams.find((q) => q.id === x.team);
-      if (!t) return tr("The team is gone.");
-      if (s.jobs.some((j) => j.team === x.team && j.role === x.role)) return tr("That role is already posted.");
-      return "";
-    }
-    case "createTeamFor": {
-      if (!s.teams.some((t) => t.id === x.from)) return tr("The team changed.");
-      const people = Array.isArray(x.people) ? (x.people as string[]) : [];
-      if (!people.some((id) => s.people.some((p) => p.id === id))) return tr("Everyone that team was for has left.");
-      return "";
-    }
-    case "moveMember": {
-      const p = typeof x.person === "string" ? s.people.find((q) => q.id === x.person) : undefined;
-      if (!p) return tr("The person is no longer on the team.");
-      return s.teams.some((t) => t.id === x.team) ? "" : tr("The team is gone.");
-    }
-    case "termSheet":
-      return s.termSheet ? "" : tr("The term sheet is gone.");
-    case "letOffice":
-      return s.offices.some((o) => o.id === x.id) ? "" : tr("The office is gone.");
-    case "resolve":
-      // never recursive
-      return "";
-    default:
-      return "";
-  }
-}
-/** Why an open decision is stale ("" when still actionable). */
-export function decisionInvalidReason(s: GameState, f: FeedItem): string {
-  const choices = (f.choices ?? []).filter((c) => c.action.t !== "noop");
-  if (!choices.length) return "";
-  const reasons = choices.map((c) => actionInvalidReason(s, c.action));
-  if (reasons.every(Boolean)) return reasons.find(Boolean) ?? "";
-  // A decision about a person closes as soon as one of their own actions is no longer valid (they left, their
-  // internship ended, they are no longer considering an offer), even if cover options for others remain.
-  const gone = choices.findIndex((c, i) => reasons[i] && PERSON_ACTS.has(c.action.t));
-  return gone >= 0 ? reasons[gone] : "";
-}
-export function expireDecisions(s: GameState) {
-  const y = dateOf(s).getFullYear();
-  for (const f of s.feed) {
-    if (!f.choices?.length || f.done) continue;
-    const stale = decisionInvalidReason(s, f);
-    const review = /^Annual pay review (\d+)/.exec(f.title);
-    if (stale || s.day - f.day > 45 || (review && +review[1] < y)) {
-      f.done = true;
-      f.expired = true;
-      f.read = true;
-    }
-  }
-}
 
 /** The people a message is about: anyone its buttons act on, or named in its title. */
 export function peopleIn(s: GameState, f: FeedItem): Person[] {

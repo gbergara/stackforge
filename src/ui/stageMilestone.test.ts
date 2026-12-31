@@ -1,9 +1,9 @@
 // [#264] Size-stage milestone hero in the all-hands, with accessible structure and Spanish translations.
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
-import { registerNow } from "../engine/incorporation";
+import type { GameState } from "../engine";
 import { setLang } from "../i18n";
 import { AllHands } from "./screens/AllHands";
 

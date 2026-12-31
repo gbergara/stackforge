@@ -1,7 +1,6 @@
 // [#82] A company you bought abroad is a registered company there: you can employ people in that country through it.
+import { newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
 import { entities, hasEntity } from "./ledger";
 import { entitiesMonthly } from "./employment";
 import { createElement } from "react";

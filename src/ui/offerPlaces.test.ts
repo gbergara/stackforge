@@ -1,13 +1,11 @@
 // [#305] Published job posts and sublet/letting offers show the office's city and country.
-import { act, officeTick } from "../testPlay";
+import { act, newGame, officeTick, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type Office } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { officePlace } from "../engine/offices";
+import type { Office } from "../engine";
+import { displayFeed } from "../engine/feedText";
 import { setLang } from "../i18n";
-import { renderMessage } from "../i18n/messages";
 import { JobForm, Team } from "./screens/Team";
 
 const mem = new Map<string, string>();
@@ -107,8 +105,7 @@ describe("[#305] offers show where they are", () => {
   });
 
   it("desk sublet offers name the office, city and country", () => {
-    const { s, ber } = setup(306);
-    expect(renderMessage(officePlace(ber))).toBe("Berlin office · Berlin, Germany");
+    const { s } = setup(306);
     let offer = s.feed.find((f) => f.title.includes("wants to sublet"));
     for (let day = 0; day < 400 && !offer; day++) {
       s.day = day;
@@ -119,7 +116,7 @@ describe("[#305] offers show where they are", () => {
     expect(offer!.title).toContain("Berlin office · Berlin, Germany");
     expect(offer!.text).toContain("Berlin office · Berlin, Germany");
     setLang("es");
-    expect(renderMessage(officePlace(ber))).toBe("Berlin office · Berlín, Alemania");
+    expect(displayFeed(offer!).title).toContain("Berlin office · Berlín, Alemania");
   });
 
   it("whole-office letting offers name the office, city and country", () => {

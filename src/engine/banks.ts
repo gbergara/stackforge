@@ -5,7 +5,6 @@ import { BIG_CLIENTS } from "./data/gigs";
 // business banking: it moves the account to the cheapest suitable bank. Fees × the price index; see docs.ts ("banks").
 import type { GameState } from "./types";
 import { year } from "./core";
-import { tr } from "../i18n/core";
 import { hqCountry } from "./ledger";
 import { cpi } from "./life";
 import { BANKS, bankById, type Bank } from "./data/banks";
@@ -46,9 +45,6 @@ const dflt = (s: GameState, cc: string) =>
 /** [#111] who lent a mortgage: the bank recorded on it; a loan from before banks were recorded stays with your own bank */
 export const lenderOf = (s: GameState, loan: { bank?: string }, cc: string) =>
   loan.bank ? localBank(bankById(resolveBank(loan.bank, year(s)))!, cc) : myBank(s);
-/** the bank a new mortgage comes from: yours for a home in your country, the country's main bank for a home abroad
- * (banks lend on homes in their own market) */
-export const lenderFor = (s: GameState, cc: string) => (cc === homeCc(s) ? myBank(s).id : (dflt(s, cc) ?? "local"));
 export const myBank = (s: GameState) => localBank(bankById(resolveBank(s.pbank ?? dflt(s, homeCc(s)), year(s)))!, homeCc(s));
 export const bizBank = (s: GameState) =>
   localBank(bankById(resolveBank(s.bbank ?? s.pbank ?? dflt(s, hqCountry(s)), year(s)))!, hqCountry(s));
@@ -66,24 +62,3 @@ export const knownBy = (s: GameState, bank: string) =>
 /** does the company have someone to run its banking? */
 export const financeRuns = (s: GameState) =>
   !!backOfficeLead(s, "finance") || s.people.some((p) => !p.founder && roleOf(p.role).d === "finance");
-
-export function pickBank(s: GameState, who: "me" | "biz", id: string): string {
-  const b = bankById(id);
-  if (!b) return tr("Unknown bank.");
-  const cc = who === "me" ? homeCc(s) : hqCountry(s);
-  if (!banksNow(s, cc).some((x) => x.id === id)) return tr("{{n}} doesn't open accounts there this year.", { n: b.n });
-  if (who === "me") {
-    // [#117] mortgages stay with the bank that lent them: an older loan without a recorded lender keeps your old bank
-    const old = myBank(s).id;
-    for (const L of [s.home.loan, ...(s.props ?? []).map((p) => (p as { loan?: { bank?: string } | null }).loan)])
-      if (L && !L.bank) L.bank = old;
-    if (b.id !== old) s.pbankDay = s.day;
-    s.pbank = b.id;
-    return tr("Your personal account moves to {{n}}.", { n: b.n });
-  }
-  if (!s.company) return tr("Register a business first.");
-  if (b.id !== bizBank(s).id) s.bbankDay = s.day;
-  s.bbank = b.id;
-  s.bfin = false;
-  return tr("The business account moves to {{n}}.", { n: b.n });
-}

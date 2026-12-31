@@ -176,80 +176,6 @@ const unwatched = (s: GameState) => (p: Product) => !isOfflineProduct(p) && p.us
 const insecure = (s: GameState) => (p: Product) => !isOfflineProduct(p) && p.users >= 5000 && reliability(s, p).security < 0.25;
 const overdue = (s: GameState) => s.receivables.filter((i) => i.due < s.day);
 const badAdRate = (p: Product) => p.model === "ads" && p.users > 1000 && Math.abs(p.price - bestAdRate(p)) > 0.02;
-/** [#351] Is this action's problem solved? Cheap checks on the state itself, so a goal's step ticks when you fix it your own way. */
-export function advisorDone(s: GameState, id: string): boolean {
-  const prod = (pre: string) => s.products.find((q) => q.id === id.slice(pre.length)),
-    sub = (pre: string) => (s.subs ?? []).find((x) => x.id === id.slice(pre.length));
-  if (id.startsWith("industry-")) return !prod("industry-")?.industry;
-  if (id.startsWith("ad-rate-")) {
-    const p = prod("ad-rate-");
-    return !p || Math.abs(p.price - bestAdRate(p)) < 0.005;
-  }
-  if (id.startsWith("raise-price-")) {
-    const p = prod("raise-price-");
-    return !p || !lowPrice(p);
-  }
-  if (id.startsWith("pay-debt-")) {
-    const p = prod("pay-debt-");
-    return !p || !deepDebt(p) || p.priorities.debt / Math.max(0.01, p.priorities.debt + p.priorities.bugs + p.priorities.features) >= 0.3;
-  }
-  if (id.startsWith("fix-bugs-")) {
-    const p = prod("fix-bugs-");
-    return !p || !buggy(p) || p.priorities.bugs / Math.max(0.01, p.priorities.debt + p.priorities.bugs + p.priorities.features) >= 0.55;
-  }
-  if (id.startsWith("ease-build-")) {
-    const p = prod("ease-build-");
-    return !p || !isFull(s, p) || p.frozen != null || (p.focus?.build ?? 1) <= 0.5;
-  }
-  if (id.startsWith("subsidiary-")) {
-    const x = sub("subsidiary-");
-    return !x || !["sell", "trim"].includes(subsidiaryAdvice(s, x).action);
-  }
-  if (id.startsWith("arm-bench-")) {
-    const x = sub("arm-bench-");
-    return !x || (outsourcingCapacity(s, x).utilization ?? 1) >= UTIL_TARGET - 0.1 || outsourcingCapacity(s, x).bench === 0;
-  }
-  if (id.startsWith("arm-requests-")) {
-    const x = sub("arm-requests-");
-    return !x || !(x.requests ?? []).some((q) => candidatesFor(s, x, q).length);
-  }
-  if (id.startsWith("arm-director-")) {
-    const x = sub("arm-director-");
-    return !x || !!directorOf(s, x);
-  }
-  switch (id) {
-    case "track-operating-revenue": // not something you can do: goals from older saves count it as read
-      return true;
-    case "stop-cash-drain":
-      return runway(s) >= 6;
-    case "chase-invoices":
-      return overdue(s).reduce((a, i) => a + i.amt, 0) < burn(s) * 0.5;
-    case "earn-something":
-      return s.contracts.length > 0 || liveOf(s).length > 0;
-    case "close-support-posts":
-      return !s.jobs.some((j) => j.role === "support");
-    case "close-stale-jobs":
-      return staleJobs(s).length === 0;
-    case "assign-marketing":
-      return noMarketing(s).length === 0;
-    case "rebalance-support":
-      return supportLoad(s).ratio <= SUPPORT_OVER;
-    case "add-support":
-      return supportLoad(s).ratio >= SUPPORT_SHORT || s.jobs.some((j) => j.role === "support");
-    case "watch-servers":
-      return !liveOf(s).some(unwatched(s));
-    case "secure-products":
-      return !liveOf(s).some(insecure(s));
-    case "pause-feature-work":
-      return !liveOf(s).some((p) => isFull(s, p) && p.frozen == null && (p.focus?.build ?? 1) > 0.5);
-    case "fix-client-work":
-      return !s.teams.some((t) => !t.sub && t.members.length && (t.focus === "clients" || t.duties?.includes("clients")));
-    case "fund-new-products":
-      return s.products.some((p) => p.stage === "dev");
-    default:
-      return false;
-  }
-}
 
 function productRow(s: GameState, p: Product): AdvisorProduct {
   const pm = productMarket(s, p),
@@ -1319,19 +1245,4 @@ export function advisorReport(s: GameState): AdvisorReport {
     }),
   ) as Record<AdvisorArea, Person | null>;
   return { day: s.day, year: dateOf(s).getFullYear(), owners, metrics, products, categories: categoryRows, findings, actions };
-}
-
-/** [#351] The seat that carries out an advisor step: the one that owns the area, else the strategist who brought it. */
-export function advisorSeat(s: GameState, id: string): string {
-  const area: AdvisorArea = /^(chase|stop|earn|deploy)/.test(id)
-      ? "money"
-      : /^(fix-bugs|pay-debt|ease-build|watch|secure|pause)/.test(id)
-        ? "tech"
-        : /^(close|rebalance|add-support|rebuild|fix-retention)/.test(id)
-          ? "people"
-          : /^(subsidiary|arm|fix-client)/.test(id)
-            ? "services"
-            : "products",
-    h = seatHolder(s, AREA_SEAT[area]);
-  return h.who && !h.you ? AREA_SEAT[area] : "cso";
 }

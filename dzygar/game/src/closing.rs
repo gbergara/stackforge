@@ -95,7 +95,7 @@ pub fn close_month(s: &mut GameState) -> bool {
 }
 
 /// Tax on last year's profit where the company is based; losses are carried forward.
-fn corporate_tax(s: &mut GameState, y: f64) {
+pub fn corporate_tax(s: &mut GameState, y: f64) {
     if s.company.as_ref().is_none_or(|c| c.form == "sole") {
         return;
     }

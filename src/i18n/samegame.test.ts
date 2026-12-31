@@ -1,11 +1,11 @@
-import { act, proposals, tick } from "../testPlay";
+import { act, newGame, proposals, registerNow, tick } from "../testPlay";
 import { say } from "./messages";
-import { registerNow } from "../engine/incorporation";
 // [M139] The engine's messages are translated, but the game itself must not depend on the language.
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
+import type { GameState } from "../engine";
 import { setLang } from "./core";
 import { mailCat } from "../engine/core";
+import { displayFeed } from "../engine/feedText";
 
 function play(lang: string) {
   setLang(lang);
@@ -36,7 +36,10 @@ describe("[M139] the same game in every language", () => {
     expect(fp(es)).toEqual(fp(en));
     expect(es.feed.map((f) => mailCat(f))).toEqual(en.feed.map((f) => mailCat(f)));
     expect(es.feed.map((f) => (f.from ? "m" : ""))).toEqual(en.feed.map((f) => (f.from ? "m" : "")));
-    const changed = es.feed.filter((f, i) => f.title !== en.feed[i].title).length;
+    setLang("es");
+    const inSpanish = es.feed.map((f) => displayFeed(f).title);
+    setLang("en");
+    const changed = inSpanish.filter((title, i) => title !== en.feed[i].title).length;
     expect(changed).toBeGreaterThan(0);
   });
 

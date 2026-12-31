@@ -1,8 +1,8 @@
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { afterEach, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { setLang } from "../i18n/core";
-import { newGame } from "../engine";
 import { PlacePicker, placeOfCity } from "./place";
 import { searchPlaces } from "./PlaceSearch";
 

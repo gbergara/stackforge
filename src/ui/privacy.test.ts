@@ -1,11 +1,8 @@
 // [#20] Data breaches and the law of the day: none before 2000, Spain's LOPD, then the GDPR.
-import { privacyMonth } from "../testPlay";
+import { createProduct, newGame, privacyMonth, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { createProduct } from "../engine/products";
-import { registerNow } from "../engine/incorporation";
 import { privacy } from "../engine/privacy";
 import { PrivacyCard } from "./privacyCard";
 import type { GameState } from "../engine/types";

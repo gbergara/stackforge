@@ -1,13 +1,10 @@
 // [#12] Team names the game creates show in the player's language; names the player typed don't change.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n/core";
 import { renderMessage } from "../i18n/messages";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
 import { teamLabel, teamMsg } from "../engine/teamNames";
 import { PeopleList, TeamCalendar } from "./screens/TeamViews";
 

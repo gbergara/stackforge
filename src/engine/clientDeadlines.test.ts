@@ -1,9 +1,7 @@
 // [#176, #164] A team with more client work than it can finish on time: earliest deadline first, an explanation that
 // says what each job really gets, and estimates that count holidays and sick days.
-import { contractsTick } from "../testPlay";
+import { contractsTick, newGame, workloadShares } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { workloadShares } from "./work";
 import { availability } from "./contracts";
 
 const job = (id: string, dl: number, left: number) =>

@@ -1,10 +1,8 @@
 // [#254] decision-first hierarchy: Finance opens on Overview and groups secondary tabs; Team opens on a risk-first pulse.
+import { newGame, registerNow, seedWorld } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { seedWorld } from "../engine/ranking";
-import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
 import { Countries } from "./screens/Countries";

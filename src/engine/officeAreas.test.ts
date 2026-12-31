@@ -1,8 +1,7 @@
 // [#314] Office listings use real districts from DISTRICTS (Bucharest etc.), not a hard-coded English "Centre".
+import { makeListing, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState } from "./index";
-import { registerNow } from "./incorporation";
-import { makeListing } from "./offices";
+import type { GameState } from "./index";
 import { DISTRICTS } from "./data/districts";
 
 function setup(seed = 314): GameState {

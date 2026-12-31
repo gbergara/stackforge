@@ -1,14 +1,5 @@
 import type { FeedItem } from "./types";
-import { renderMessage, type FeedText } from "../i18n/messages";
-
-export function messageFields(title: FeedText, text: FeedText) {
-  return {
-    title: renderMessage(title),
-    text: renderMessage(text),
-    ...(typeof title === "string" ? {} : { titleMsg: title }),
-    ...(typeof text === "string" ? {} : { textMsg: text }),
-  };
-}
+import { renderMessage } from "../i18n/messages";
 
 /** A view only. Keep the original English routing keys even on English-created saves. */
 export function displayFeed(f: FeedItem): FeedItem {

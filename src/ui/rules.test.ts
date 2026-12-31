@@ -1,7 +1,7 @@
 import { packed } from "virtual:dzygar";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { type Action, deserialize, newGame, serialize, type GameState } from "../engine";
-import { act, tick } from "../testPlay";
+import { type Action, deserialize, serialize, type GameState } from "../engine";
+import { act, newGame, tick } from "../testPlay";
 import { fixture } from "../../scripts/perfFixture";
 import { syncSkills } from "../engine/data/skills";
 import { roleOf } from "../engine/data/people";

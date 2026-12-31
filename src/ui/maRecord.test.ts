@@ -1,17 +1,14 @@
 // [#276] Company M&A record, all-hands celebration and employee acquisition provenance UI.
-import { act } from "../testPlay";
+import { act, dealsMonth, depart, newGame, registerNow, seedWorld } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { dealsMonth, type Deal } from "../engine/acquisitions";
-import { seedWorld } from "../engine/ranking";
+import type { GameState } from "../engine";
+import type { Deal } from "../engine/acquisitions";
 import { setLang } from "../i18n";
 import { MaRecord } from "./screens/MaRecord";
 import { AllHands } from "./screens/AllHands";
 import { Career, FormerCard, PersonCard } from "./person";
-import { recordExit } from "../engine/exits";
 
 const mem = new Map<string, string>();
 const store = {
@@ -132,8 +129,7 @@ describe("[#276] M&A record and celebration UI", () => {
     const d = deal(s);
     expect(act(s, { t: "buyCompany", id: d.id, merge: true })).toBe("");
     const p = s.people.find((x) => x.acquired === s.day)!;
-    recordExit(s, p, "resigned", { pay: 1 });
-    s.people = s.people.filter((x) => x.id !== p.id);
+    depart(s, p.id);
     const e = s.exits!.at(-1)!;
     const html = renderToStaticMarkup(createElement(FormerCard, { s, e }));
     expect(html).toContain(`Joined your company as part of the ${d.name} acquisition`);

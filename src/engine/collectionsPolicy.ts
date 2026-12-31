@@ -2,14 +2,10 @@
 // the player controls. Safe defaults: only polite reminders (after 7 days, minimum €100) are automatic; formal demands,
 // court/agency escalation and write-off timing are opt-in. Every action records who did it and its outcome in the
 // customer's timeline (#271).
-import type { GameState, Person, Receivable } from "./types";
-import { feedMsg, listMsg, type FeedMessage } from "../i18n/messages";
-import { year } from "./core";
-import { feed } from "./core";
+import type { GameState, Person } from "./types";
 import { seatHolder, seatOf } from "./exec";
 import { roleOf } from "./data/people";
-import { legalCov } from "./employment";
-import { canChase, chase, courtCost, remindInvoice, type CollectionActor } from "./collections";
+import type { CollectionActor } from "./collections";
 
 export interface CollectionsPolicy {
   /** default true: automatic reminders when a finance/legal person exists; false leaves everything to the player */
@@ -94,109 +90,4 @@ export function collectionsActors(s: GameState) {
     reminder: fin ?? leg,
     escalation: leg ?? fin,
   };
-}
-
-/** Probability used by the existing collections model for a step, for the expected-value gate. */
-export function expectedCollectionProb(s: GameState, inv: Receivable, st: "letter" | "court" | "agency"): number {
-  const c = s.clients[inv.client],
-    cl = inv.cl ?? {},
-    legal = legalCov(s);
-  if (st === "letter") return Math.min(0.95, (inv.bad ? 0.3 : 0.75) + (cl.late ? 0.1 : 0) + (cl.keep ? 0.1 : 0) + 0.15 * legal);
-  if (st === "agency") return Math.min(1, (inv.bad ? 0.4 : 0.65) + (cl.keep ? 0.1 : 0));
-  if (year(s) < 2001) return Math.min(0.95, 0.7 + (cl.late ? 0.05 : 0) + 0.15 * legal);
-  // proceso monitorio: 45% pays, 35% enforcement, 20% trial (same draws as collections.ts)
-  const enforce = Math.min(0.95, 0.65 + 0.1 * legal),
-    trial = Math.min(0.95, 0.75 + (cl.late ? 0.05 : 0) + 0.15 * legal);
-  void c;
-  return 0.45 + 0.35 * enforce + 0.2 * trial;
-}
-/** Don't spend good money after bad: only auto-step when expected recovery beats the cash cost. */
-export function worthAutoCollection(s: GameState, inv: Receivable, st: "letter" | "court" | "agency"): boolean {
-  if (st === "letter") return expectedCollectionProb(s, inv, st) * inv.amt > 25;
-  if (st === "court") return expectedCollectionProb(s, inv, st) * inv.amt > Math.max(25, courtCost(s, inv));
-  return expectedCollectionProb(s, inv, "agency") * inv.amt * 0.8 > 25;
-}
-/** Keep high-satisfaction clients out of automatic court/agency (manual buttons still work). */
-function relationshipOk(s: GameState, inv: Receivable): boolean {
-  const c = s.clients[inv.client];
-  if (!c || inv.bad) return true;
-  return c.sat < 65;
-}
-
-export interface AutoCollectionResult {
-  invId: string;
-  client: string;
-  kind: "remind" | "letter" | "court" | "agency";
-  actor: string;
-  msg: string;
-}
-/** Daily: Finance/Legal work overdue invoices by the policy. Returns what was done (for tests/summary). */
-export function collectionsAutoTick(s: GameState): AutoCollectionResult[] {
-  if (!s.company) return [];
-  const pol = collectionsPolicy(s);
-  if (!pol.enabled) return [];
-  const who = collectionsActors(s);
-  if (!who.fin && !who.leg) return [];
-  const out: AutoCollectionResult[] = [];
-  for (const inv of [...s.receivables]) {
-    const over = s.day - inv.due;
-    if (over <= 0) continue;
-    if (pol.minAmount > 0 && inv.amt < pol.minAmount) continue;
-    if (inv.bad && pol.writeOffAfter > 0 && over >= pol.writeOffAfter) continue;
-    if (inv.stage === "court" || inv.stage === "agency") continue;
-    const c = s.clients[inv.client];
-    if (inv.stage === "letter") {
-      // wait for the burofax reply window; then optionally escalate if the policy says so
-      if (inv.resolve != null) continue;
-      if (pol.escalateAfter <= 0 || over < pol.escalateAfter) continue;
-      if (!relationshipOk(s, inv)) continue;
-      if (!worthAutoCollection(s, inv, pol.escalateTo)) continue;
-      const a = who.escalation;
-      if (!a || canChase(s, inv, pol.escalateTo) !== "") continue;
-      const msg = chase(s, inv.id, pol.escalateTo, a.ctx);
-      out.push({ invId: inv.id, client: inv.client, kind: pol.escalateTo, actor: a.p.name, msg });
-      continue;
-    }
-    // no stage yet: formal demand first if policy asks and it is worth it
-    if (pol.demandAfter > 0 && over >= pol.demandAfter) {
-      const a = who.escalation;
-      if (a && canChase(s, inv, "letter") === "" && worthAutoCollection(s, inv, "letter")) {
-        const msg = chase(s, inv.id, "letter", a.ctx);
-        out.push({ invId: inv.id, client: inv.client, kind: "letter", actor: a.p.name, msg });
-        continue;
-      }
-    }
-    // polite reminder (at most every 14 days; skip clients already at zero satisfaction unless at risk)
-    if (
-      pol.remindAfter >= 0 &&
-      over >= pol.remindAfter &&
-      (inv.reminded == null || s.day - inv.reminded >= 14) &&
-      (inv.bad || !c || c.sat > 5)
-    ) {
-      const a = who.reminder;
-      if (!a) continue;
-      const msg = remindInvoice(s, inv.id, a.ctx);
-      out.push({ invId: inv.id, client: inv.client, kind: "remind", actor: a.p.name, msg });
-    }
-  }
-  if (out.length) {
-    const names = [...new Set(out.map((x) => x.actor))].map((n) => n.split(" ")[0]);
-    const counts = (k: AutoCollectionResult["kind"]) => out.filter((x) => x.kind === k).length;
-    const bits: FeedMessage[] = [];
-    if (counts("remind")) bits.push(feedMsg("{{n}} reminder{{v1}}", { n: counts("remind"), v1: counts("remind") === 1 ? "" : "s" }));
-    if (counts("letter")) bits.push(feedMsg("{{n}} formal demand{{v1}}", { n: counts("letter"), v1: counts("letter") === 1 ? "" : "s" }));
-    if (counts("court")) bits.push(feedMsg("{{n}} court claim{{v1}}", { n: counts("court"), v1: counts("court") === 1 ? "" : "s" }));
-    if (counts("agency")) bits.push(feedMsg("{{n}} agency handoff{{v1}}", { n: counts("agency"), v1: counts("agency") === 1 ? "" : "s" }));
-    feed(
-      s,
-      "",
-      feedMsg("Collections policy: {{list}}", { list: listMsg(bits) }),
-      feedMsg("{{who}} worked {{n}} overdue invoice{{v1}} automatically. See Finance → Invoices for the timeline and policy.", {
-        who: names.join(" & "),
-        n: out.length,
-        v1: out.length === 1 ? "" : "s",
-      }),
-    );
-  }
-  return out;
 }

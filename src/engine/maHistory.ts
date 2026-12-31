@@ -3,7 +3,6 @@
 // what happened to each target's products, people, team and office. Older saves have no list yet: maDeals() derives a
 // minimal record from current subsidiaries, acquired products and acquired people.
 import type { GameState, Person } from "./types";
-import { uid } from "./core";
 
 export type MaRationale = "growth" | "market" | "turnaround" | "products" | "expansion";
 export interface MaEvent {
@@ -44,14 +43,6 @@ export interface MaEvent {
   employeeIds?: string[];
   teamId?: string;
   teamName?: string;
-}
-/** Append one event; capped so the save stays small. */
-export function recordMaEvent(s: GameState, e: Omit<MaEvent, "id" | "day">): MaEvent {
-  const ev: MaEvent = { ...e, id: uid(s, "ma"), day: s.day, buyer: e.buyer ?? s.company?.name };
-  const list = (s.maHistory ??= []);
-  list.push(ev);
-  if (list.length > 400) list.splice(0, list.length - 400);
-  return ev;
 }
 export function acquisitionRationale(
   s: GameState,

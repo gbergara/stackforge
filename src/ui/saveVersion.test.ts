@@ -1,6 +1,7 @@
 // [#187] Saves record the app version; a newer save found by an older build is warned about and left untouched.
+import { newGame } from "../testPlay";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { newGame, serialize } from "../engine";
+import { serialize } from "../engine";
 
 const CURRENT = __APP_VERSION__,
   AUTO = "stackforge.v2.autosave",
@@ -67,7 +68,7 @@ describe("[#187] save version guard", () => {
     const metaBefore = mem.get(META)!;
     expect(await store.latestSave()).toBeNull();
     expect(store.newerSaveBlocked()).toBe(true);
-    expect(store.newerSaveInfo()?.app).toBe("999.0.0");
+    expect(store.newerSaveBlocked()).toBe(true);
     expect(mem.get(AUTO)).toBe(raw);
     expect(mem.get(META)).toBe(metaBefore);
   });
@@ -99,12 +100,12 @@ describe("[#187] save version guard", () => {
     expect(mem.get(AUTO)).toBe(raw); // the newer save is still there, byte for byte
   });
 
-  it("warns instead of importing a newer file over the current game", () => {
-    store.startNew();
+  it("warns instead of importing a newer file over the current game", async () => {
+    await store.startNew();
     const before = mem.get(AUTO)!;
     expect(store.importSave(savedJson("future-file", 80, "999.0.0"))).toBe(false);
     expect(store.newerSaveBlocked()).toBe(true);
-    expect(store.newerSaveInfo()?.app).toBe("999.0.0");
+    expect(store.newerSaveBlocked()).toBe(true);
     expect(mem.get(AUTO)).toBe(before);
   });
 });

@@ -1,10 +1,8 @@
 // [#313] B2B sales advice distinguishes having no salespeople from having salespeople who are not on the product.
+import { createProduct, makePerson, newGame, registerNow } from "../testPlay";
 import { afterEach, describe, expect, it } from "vitest";
 import { insights } from "./insights";
-import { newGame, type GameState } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
+import type { GameState } from "./index";
 import { setLang } from "../i18n/core";
 
 function setup(seed = 313): { s: GameState; name: string } {

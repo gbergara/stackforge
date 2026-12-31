@@ -1,16 +1,11 @@
 // [#250] Security, SRE and Legal are real duties and organizations: a CISO can direct a Security team.
-import { act, autoOrgs, newOrg } from "../testPlay";
+import { act, autoOrgs, createProduct, makePerson, newGame, newOrg, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { createProduct } from "../engine/products";
-import { makePerson } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
 import { dutyOfRole, newTeamNeed, teamForRole } from "../engine/leadership";
 import { ORG_PRESETS, directorsFor, dutyLoad, orgItems } from "../engine/orgs";
 import { reliability } from "../engine/reliability";
-import { dutiesFromName } from "../engine/work";
 import { OrgChart, Orgs } from "./screens/Orgs";
 
 const mem = new Map<string, string>();
@@ -67,9 +62,6 @@ describe("[#250] Security team under a CISO", () => {
     expect(dutyOfRole("security")).toBe("security");
     expect(dutyOfRole("sre")).toBe("sre");
     expect(dutyOfRole("lawyer")).toBe("legal");
-    expect(dutiesFromName("Security")).toContain("security");
-    expect(dutiesFromName("SRE")).toContain("sre");
-    expect(dutiesFromName("Legal")).toContain("legal");
   });
 
   it("proposes a Security team when nobody covers security, then routes hires to it", () => {

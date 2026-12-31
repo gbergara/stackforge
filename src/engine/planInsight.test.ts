@@ -1,6 +1,6 @@
 // [#386] The reminder of the plan's steps that need you lists them; steps are messages, not texts, since they translate.
+import { newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame } from "./index";
 import { insights } from "./insights";
 import { feedMsg } from "../i18n/messages";
 

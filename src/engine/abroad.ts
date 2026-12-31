@@ -15,8 +15,6 @@ export const curOf = (cc: string, y: number) => {
   if (!c) return cc;
   return c.euroFrom != null && y >= c.euroFrom ? "EUR" : c.code;
 };
-/** does paying in cc from an account at bank b cost a conversion? */
-export const converts = (b: Bank, cc: string, y: number) => b.kind !== "neo" && curOf(b.cc, y) !== curOf(cc, y);
 /** accounts you hold at other banks than your own: one per foreign lender, for the repayments (unless you opened one
  * there yourself, #118) */
 export function otherAccounts(s: GameState): Bank[] {

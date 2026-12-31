@@ -1,9 +1,8 @@
 // [#173] Product catalogue text (categories, features, models, tech notes) is translated too.
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
 import { setLang, tr } from "../i18n/core";
 import { MODEL_HOW } from "../engine/data/categories";
 import { Products } from "./screens/Products";

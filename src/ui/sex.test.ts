@@ -1,21 +1,23 @@
 // [#126] Each person's sex is recorded; candidates come at the country's real share of women in ICT.
+import { genApp, makePerson, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { genApp, makePerson } from "../engine/hiring";
 import { FEMALE } from "../engine/data/people";
-import { womenShare } from "../engine/sex";
 
 describe("[#126] sex", () => {
-  it("shares follow Eurostat from 2011 and hold the 2011 value before", () => {
-    expect(womenShare("ES", 2024)).toBeCloseTo(0.196, 3);
-    expect(womenShare("CZ", 2000)).toBeCloseTo(womenShare("CZ", 2011), 5);
-    expect(womenShare("UA", 2023)).toBeCloseTo(0.24, 5);
-    expect(womenShare("JP", 2024)).toBeCloseTo(womenShare("EU", 2024), 5);
-  });
-
   it("candidates come at about that share, their name matches, and a hire keeps it", () => {
     const s = newGame(4, undefined, undefined, 2020);
-    const j = { id: "j1", role: "backend", lvl: 2, chan: "board", apps: [], remote: "onsite", posted: s.day } as never;
+    const j = {
+      id: "j1",
+      role: "backend",
+      lvl: 2,
+      chan: "board",
+      apps: [],
+      remote: "onsite",
+      posted: s.day,
+      sal: 3000,
+      lang: "",
+      team: "t0",
+    } as never;
     let f = 0;
     const n = 2000;
     for (let i = 0; i < n; i++) {

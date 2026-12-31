@@ -14,7 +14,7 @@
 //    24 March 2007, 15 days from then (Ley Orgánica 3/2007), 4 weeks from 2017, 5 from 5 July 2018, 8 from 1 April
 //    2019, 12 from 2020 and 16 from 2021 (Real Decreto-ley 6/2019). You choose whether to take it: you don't work.
 import type { GameState } from "./types";
-import { dateOf, year } from "./core";
+import { year } from "./core";
 
 export const LOOK_P = 2 * (1 - Math.pow((1 - 0.518) / (1 - 0.024), 1 / 192));
 export const FECUND0 = 0.135;
@@ -50,14 +50,6 @@ export function childCost(y: number) {
     }
   const [yl, vl] = COST[COST.length - 1];
   return vl * Math.pow(1.025, y - yl);
-}
-/** Leave for a birth in Spain, in days, for the birth parent or the other parent. */
-export function leaveDays(s: GameState, carrier: boolean) {
-  if (carrier) return 16 * 7;
-  const d = dateOf(s),
-    k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  const w = k >= 20210101 ? 16 : k >= 20200101 ? 12 : k >= 20190401 ? 8 : k >= 20180705 ? 5 : k >= 20170101 ? 4 : 0;
-  return w ? w * 7 : k >= 20070324 ? 15 : 2;
 }
 
 export interface Family {

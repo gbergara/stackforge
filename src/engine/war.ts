@@ -22,9 +22,8 @@
 //    in two waves (March and the autumn mobilisation).
 //  - IT accreditation (reopened 10 October 2022): profit tax 0% in 2022–2024 and 5% in 2025–2030 (Tax Code art. 284
 //    §1.15), employer insurance contributions 7.6% (art. 427 §2.2).
-import type { GameState, Person } from "./types";
+import type { GameState } from "./types";
 import { dateOf } from "./core";
-import { tr } from "../i18n/core";
 import { fxRate } from "./countryInfo";
 
 const ymd = (s: GameState) => {
@@ -33,9 +32,6 @@ const ymd = (s: GameState) => {
 };
 export const WAR_FROM = 20220224;
 export const DIIA_FROM = 20220208;
-export const MEN_IN_IT = 0.76;
-export const LIABLE = 150 / 307;
-export const MOBILISE_YEAR = 5000 / 150000 / 1.72;
 export const atWar = (s: GameState) => ymd(s) >= WAR_FROM;
 
 /** Ukraine's monthly minimum wage, UAH (laws on the State Budget). */
@@ -54,29 +50,6 @@ export function minWageEur(s: GameState) {
 }
 /** Diia City employer contribution as a share of this salary: 22% of the minimum wage. */
 export const diiaSS = (s: GameState, salary: number, normal: number) => Math.min(normal, (0.22 * minWageEur(s)) / Math.max(1, salary));
-
-/** A fixed draw in [0, 1) per person (FNV-1a of the id, then fmix32). */
-function draw(p: Person) {
-  let h = 2166136261;
-  for (const ch of p.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  // MurmurHash3's fmix32 finaliser spreads ids that differ in one character
-  h ^= h >>> 16;
-  h = Math.imul(h, 0x85ebca6b);
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35);
-  h ^= h >>> 16;
-  return (h >>> 0) / 2 ** 32;
-}
-/** A man (the exit ban): the recorded sex (#126); the DOU share only for someone without one. */
-export const isMan = (p: Person) => (p.sex ? p.sex === "m" : draw(p) < MEN_IN_IT);
-/** Liable for military service: men, of whom LIABLE ÷ MEN_IN_IT are liable (age, health and other exemptions). */
-export const liable = (p: Person) => isMan(p) && draw(p) < LIABLE / MEN_IN_IT;
-
-/** A move abroad from Ukraine under martial law: the reason it's blocked, or "". */
-export function exitBan(s: GameState, p: Person, from: string, to: string): string {
-  if (!atWar(s) || from !== "UA" || to === "UA" || !isMan(p)) return "";
-  return tr("Under martial law, men aged 18–60 can't leave Ukraine: {{v0}} can't move abroad.", { v0: p.name.split(" ")[0] });
-}
 /** Profit tax for an accredited IT company in Russia, or null when the normal rate applies. */
 export const ruItCit = (s: GameState, yr: number) => (s.itAcc == null ? null : yr >= 2025 ? 0.05 : yr >= 2022 ? 0 : null);
 export const RU_IT_SS = 0.076;

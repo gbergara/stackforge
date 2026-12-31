@@ -1,10 +1,5 @@
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
+import { act, createProduct, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
 // Scale test: a 300-person company for a year. Timing and invariants at the size real players reach. Bug hunting only.
-import { newGame } from "../src/engine";
-import { veteran } from "../src/engine/state";
-import { makePerson } from "../src/engine/hiring";
-import { createProduct } from "../src/engine/products";
 import { desksUsed, officeCap } from "../src/engine/offices";
 const s = veteran(newGame(+(process.argv[2] ?? 77)));
 s.savings += 3000;

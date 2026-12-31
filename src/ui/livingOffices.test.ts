@@ -1,11 +1,9 @@
 // [#267] Living offices UI: office switcher, scene, roster and remote team in English and Spanish.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Office, type Person, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import { deserialize, serialize, type GameState, type Office, type Person, type Sk } from "../engine";
 import { gearById } from "../engine/data/gear";
 import { setLang } from "../i18n";
 import { LivingOffices } from "./LivingOffices";

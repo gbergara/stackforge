@@ -464,28 +464,6 @@ const DEPT_L: Record<string, string> = {
   finance: "Finance",
   people: "People",
 };
-/** [M120] Medals saved for a closed quarter that never reached someone's history (quarters closed before the history
- * kept them): written in now, on the day the quarter closed. Returns how many. */
-export function backfillMedals(s: GameState): number {
-  let n = 0;
-  for (const [q, stars] of Object.entries(s.qStars ?? {})) {
-    const [ys, qs] = q.split(" Q"),
-      day = dayOfDate(s, new Date(+ys, (+qs - 1) * 3 + 3, 1));
-    for (const x of stars) {
-      const p = s.people.find((pp) => pp.id === x.id);
-      if (!p) continue;
-      if ((p.log ?? []).some((e) => e.k === "star" && e.t.includes(q))) continue;
-      const i = stars.filter((y) => y.group === x.group).indexOf(x);
-      const e = { d: day, k: "star" as const, t: `${MEDAL[i] ?? "★"} ${medalLabel(i, x.group)} · ${q} all-hands`, sal: p.salary };
-      const log = (p.log ??= []),
-        at = log.findIndex((z) => z.d > day);
-      if (at < 0) log.push(e);
-      else log.splice(at, 0, e);
-      n++;
-    }
-  }
-  return n;
-}
 
 export interface GoalLine {
   title: FeedText;

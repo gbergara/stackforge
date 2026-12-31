@@ -1,9 +1,9 @@
 // [#319] Opening Company → Offices (including the deep link) starts in the List view, not Cards.
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
-import { registerNow } from "../engine/incorporation";
+import type { GameState } from "../engine";
 import { setLang } from "../i18n";
 import { Offices } from "./screens/Offices";
 

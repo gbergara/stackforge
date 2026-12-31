@@ -1,8 +1,8 @@
 // [#33] The Industries reference: every industry with its share of companies, spending power and the rules of the year.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { INDUSTRIES } from "../engine/data/industries";
 import { industryRows } from "../engine/industryMap";
 import { Industries } from "./screens/Industries";

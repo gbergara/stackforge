@@ -1,10 +1,7 @@
 // [#77] A price nobody can pay brings no revenue: neither self-serve customers nor enterprise deals.
-import { act, tick, launch } from "../testPlay";
+import { act, createProduct, launch, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { registerNow } from "./incorporation";
-import { newGame } from "./index";
-import { makePerson } from "./hiring";
-import { canPay, createProduct, dealPace, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
+import { canPay, dealPace, maxPrice, priceEffect, refPrice, salesQuota, seatMarket } from "./products";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function setup(seed: number) {

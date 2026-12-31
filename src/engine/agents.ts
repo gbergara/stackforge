@@ -12,13 +12,10 @@ import { tr, kept } from "../i18n/core";
 import type { GameState } from "./types";
 import { year } from "./core";
 import { cityById } from "./data/offices";
-import { HOMES } from "./data/life";
-import { priceOf, rentOf } from "./life";
-import { homeCity, type HomeListing } from "./homes";
+import { homeCity } from "./homes";
 import { idx } from "./pit";
 import { localFirms } from "./localNames";
 import { firmLang } from "./data/localFirms";
-import type { OfficeListing } from "./types";
 
 export type AgKind = "home" | "office";
 export interface Agency {
@@ -242,46 +239,4 @@ export function canSearch(s: GameState, ag: Agency, cc: string, city?: string) {
   if (ag.reach === "city" && (!city || (city !== here.id && !s.offices.some((o) => o.city === city))))
     return tr("{{name}} only works in a city where you live or have an office: pick one.", { name: ag.name });
   return "";
-}
-
-/** The things a brief scores: price (lower is better), morale, condition, size. */
-export function attrs(s: GameState, l: HomeListing | OfficeListing, kind: AgKind, deal: "buy" | "rent" = "rent") {
-  if (kind === "home") {
-    const h = l as HomeListing,
-      t = HOMES.find((x) => x.id === h.type)!;
-    return {
-      price: h.sale ? priceOf(s, h.type) * h.f : rentOf(s, h.type) * h.fr,
-      morale: t.mor + Math.round((h.cond - 60) / 20),
-      cond: h.cond,
-      size: h.m2,
-    };
-  }
-  const o = l as OfficeListing;
-  return {
-    price: deal === "buy" ? o.price : o.kind === "cowork" ? o.rent * o.desks : o.rent,
-    morale: (o.kind === "office" ? 4 : 2) + (o.cond - 60) / 10,
-    cond: o.cond,
-    size: o.desks,
-  };
-}
-/** MAUT score of each candidate, min–max scaled across the set. */
-export function maut(xs: { price: number; morale: number; cond: number; size: number }[], w: BriefW) {
-  const keys = ["price", "morale", "cond", "size"] as const,
-    tw = keys.reduce((a, k) => a + w[k], 0) || 1;
-  const lo = Object.fromEntries(keys.map((k) => [k, Math.min(...xs.map((x) => x[k]))])),
-    hi = Object.fromEntries(keys.map((k) => [k, Math.max(...xs.map((x) => x[k]))]));
-  return xs.map(
-    (x) =>
-      keys.reduce((a, k) => {
-        const span = hi[k] - lo[k];
-        const u = span ? (x[k] - lo[k]) / span : 0.5;
-        return a + w[k] * (k === "price" ? 1 - u : u);
-      }, 0) / tw,
-  );
-}
-
-/** What the agency charges on a deal of this value (price or monthly rent). */
-export function successFee(ag: Agency, deal: "buy" | "rent", v: number) {
-  if (ag.flat) return ag.flat;
-  return Math.round(deal === "buy" ? v * ag.buyFee : v * ag.rentFee);
 }

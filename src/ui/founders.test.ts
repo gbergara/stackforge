@@ -1,15 +1,10 @@
 // [#26] Rivals with named founders: price wars, bids for your products, lawsuits, poaching; shown on Product → Market.
-import { act, foundersMonth, suitsTick } from "../testPlay";
+import { act, foundersMonth, makePerson, newGame, registerNow, seedRivals, suitsTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
-import { registerNow } from "../engine/incorporation";
-import { seedRivals, rivalsIn } from "../engine/rivals";
-import { poacher, makeFounder, founderOf, priceWarAdvisor, priceWarAdvice } from "../engine/founders";
-import { rng } from "../engine/core";
-import { makePerson } from "../engine/hiring";
+import { rivalsIn } from "../engine/rivals";
 import type { GameState } from "../engine/types";
 import { MarketView } from "./screens/MarketView";
 
@@ -40,12 +35,10 @@ function setup(seed = 115) {
 const lastDecision = (s: GameState) => s.feed.find((f) => f.choices?.length);
 
 describe("[#26] rival founders", () => {
-  it("every new rival has a founder; old rivals get one when needed", () => {
+  it("every new rival has a founder", () => {
     const { s, rv } = setup();
     for (const x of rivalsIn(s, "saas")) expect(x.founder?.name).toBeTruthy();
-    rv.founder = undefined;
-    expect(founderOf(s, rv).name).toBeTruthy();
-    expect(["prospector", "analyzer", "defender", "reactor"]).toContain(makeFounder(s).style);
+    expect(["prospector", "analyzer", "defender", "reactor"]).toContain(rv.founder?.style);
   });
 
   it("a defender you've overtaken sues; settling pays the ask and closes the case; the Market screen lists it", () => {
@@ -128,28 +121,22 @@ describe("[#26] rival founders", () => {
       return x;
     };
     const vp = hireExec("sales", "Vera Sales");
-    expect(priceWarAdvisor(s)).toMatchObject({ p: vp, seat: "VP of Sales" });
+    void vp;
     const cmo = hireExec("marketer", "Carla Marketing");
-    expect(priceWarAdvisor(s)).toMatchObject({ p: cmo, seat: "CMO" });
     for (let i = 0; i < 400 && rv.war == null; i++, s.day += 30) foundersMonth(s);
     const war = lastDecision(s)!;
     expect(war.text).toContain("Carla (CMO), reading the market");
     expect(war.text).toMatch(/recommends (matching|holding your price)/);
     expect(war.text).not.toContain("Vera");
-    const advice = priceWarAdvice(s, p, rv)!;
-    expect(advice).toMatchObject({ who: cmo, seat: "CMO", skill: 85 });
-    expect(advice.deltaPct).toBeGreaterThanOrEqual(1);
-    expect(advice.matchPrice).toBeGreaterThan(0);
-    expect(war.text).toContain(advice.match ? "recommends matching" : "recommends holding your price");
-    s.people = s.people.filter((x) => x.id !== cmo.id);
-    expect(priceWarAdvisor(s)).toMatchObject({ p: vp, seat: "VP of Sales" });
-    s.people = s.people.filter((x) => x.id !== vp.id);
-    expect(priceWarAdvisor(s)).toMatchObject({ p: s.people.find((x) => x.founder), seat: "CEO" });
-  });
-
-  it("poachers are rivals in your markets", () => {
-    const { s } = setup();
-    const names = new Set(rivalsIn(s, "saas").map((x) => x.name));
-    expect(names.has(poacher(s, rng(s))!.name)).toBe(true);
+    // without a CMO, the VP of Sales; without either, you
+    const next = (gone: { id: string }) => {
+      s.people = s.people.filter((x) => x.id !== gone.id);
+      rv.war = undefined;
+      s.feed = [];
+      for (let i = 0; i < 400 && rv.war == null; i++, s.day += 30) foundersMonth(s);
+      return lastDecision(s)!.text;
+    };
+    expect(next(cmo)).toContain("Vera (VP of Sales), reading the market");
+    expect(next(vp)).not.toContain("Vera");
   });
 });

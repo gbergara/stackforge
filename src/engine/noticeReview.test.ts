@@ -1,14 +1,9 @@
 // [#181] When someone gives notice: list what depends on them, offer one-click cover, and surface long-overdue promotions.
-import { act, tick, moraleAndCareers } from "../testPlay";
+import { act, createProduct, makePerson, moraleAndCareers, newGame, noticeDecision, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState } from "./index";
-import { registerNow } from "./incorporation";
+import type { GameState } from "./index";
 import { dateOf } from "./core";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
-import { noticeDecision } from "./people";
 import { peopleCare } from "./hr";
-import { noticeExtraChoices, noticeImpact } from "./noticeReview";
 import { displayFeed } from "./feedText";
 import type { Contract, Sk, Team } from "./types";
 
@@ -109,19 +104,6 @@ function setup(seed = 181) {
 }
 
 describe("[#181] notice review", () => {
-  it("finds sole contracts, products with no other builder, on-call duty and a person to move in", () => {
-    const { s, p, q, prod } = setup();
-    const imp = noticeImpact(s, p);
-    expect(imp.contracts).toHaveLength(1);
-    expect(imp.contracts[0].c.id).toBe("c1");
-    expect(imp.contracts[0].pct).toBe(50);
-    expect(imp.contracts[0].left).toBe(15);
-    expect(imp.products.map((x) => x.id)).toEqual([prod.id]);
-    expect(imp.onCall.map((x) => [x.p.id, x.others])).toEqual([[prod.id, 0]]);
-    expect(imp.candidate?.p.id).toBe(q.id);
-    expect(imp.targetTeam?.id).toBe("t9");
-  });
-
   it("notice message lists the dependencies and choices, and each one-click option works", () => {
     const { s, p, q, c } = setup(182);
     const f = noticeDecision(s, p);
@@ -140,9 +122,7 @@ describe("[#181] notice review", () => {
     expect(labels).toContain("Move Ada into Client squad from Platform");
     expect(labels).toContain("Post a job to replace Bence");
     expect(labels).toContain("Ask ClientCo for more time");
-    expect(noticeExtraChoices(p, noticeImpact(s, p)).map((x) => x.action.t)).toEqual(
-      expect.arrayContaining(["moveMember", "replaceNotice", "askExtension"]),
-    );
+    expect(f.choices!.map((x) => x.action.t)).toEqual(expect.arrayContaining(["moveMember", "replaceNotice", "askExtension"]));
     // ask the client for more time
     const ask = f.choices!.findIndex((x) => x.action.t === "askExtension");
     expect(act(s, { t: "resolve", feed: f.id, choice: ask })).toBeTruthy();

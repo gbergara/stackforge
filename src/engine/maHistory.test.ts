@@ -1,14 +1,10 @@
 // [#276] Permanent M&A record, old-save derivation, all-hands report/headline and employee provenance.
-import { act, tick } from "../testPlay";
+import { act, dealsMonth, makePerson, newGame, registerNow, seedWorld, tick, windUp } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type RoleId, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { dealsMonth, type Deal } from "./acquisitions";
-import { seedWorld } from "./ranking";
-import { acquisitionRationale, acquisitionSource, maDeals, recordMaEvent } from "./maHistory";
+import type { GameState, RoleId, Sk } from "./index";
+import type { Deal } from "./acquisitions";
+import { acquisitionRationale, acquisitionSource, maDeals } from "./maHistory";
 import { quarterReport, highlights, quarters } from "./allhands";
-import { windUp } from "./insolvency";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 276) {
@@ -210,7 +206,7 @@ describe("[#276] M&A record and acquisition provenance", () => {
     const d2 = deal(s);
     expect(act(s, { t: "buyCompany", id: d2.id })).toBe("");
     const subId = s.subs!.at(-1)!.id;
-    expect(windUp(s)).toMatch(/wound up/i);
+    windUp(s);
     const rec = maDeals(s).find((x) => x.key === subId)!;
     expect(rec.status).toBe("closed");
     expect(rec.events.map((e) => e.kind)).toEqual(["bought", "closed"]);
@@ -227,6 +223,6 @@ describe("[#276] M&A record and acquisition provenance", () => {
     expect(highlights(s, r).some((x) => x.includes("acquired") && x.includes(d.name))).toBe(true);
     // ticking a normal game does not throw with the record present
     for (let i = 0; i < 3; i++) tick(s);
-    expect(recordMaEvent(s, { kind: "footprint", targetName: "x" }).kind).toBe("footprint");
+    expect(s.maHistory?.some((e) => e.kind === "bought")).toBe(true);
   });
 });

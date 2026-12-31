@@ -1,8 +1,9 @@
 // [#274] Product manager and UX/UI designer are separate roles, groups and explanations in Team → Roles and Hiring.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
+import type { GameState } from "../engine";
 import { ROLES, roleOf } from "../engine/data/people";
 import { ROLE_OPTIONS } from "../engine/hiring";
 import { roleMatrix } from "../engine/roleMatrix";

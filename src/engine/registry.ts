@@ -373,15 +373,6 @@ export function companyRecord(s: GameState): CompanyRecord | null {
     hist,
   };
 }
-/** [M141] Remember where and when you registered, and each change of legal form (called by the register action). */
-export function recordRegistration(s: GameState) {
-  const c = s.company!;
-  c.cc ??= hqCountry(s);
-  c.city ??= homeCityOf(s);
-  c.regDay ??= s.day;
-  c.hist ??= [];
-  if (c.hist[c.hist.length - 1]?.form !== c.form) c.hist.push({ day: s.day, form: c.form as Form });
-}
 
 /** [M145] what the incorporation steps need to know about a country's registry in a year */
 export function regInfo(cc: string, form: Form, y: number, city: string) {

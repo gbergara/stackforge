@@ -1,12 +1,8 @@
-import { proposals, executor } from "../testPlay";
+import { createProduct, executor, makePerson, newGame, proposals, registerNow } from "../testPlay";
 // [#35] The CPO and COO seats, and exec skill shaping what they propose.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { createProduct } from "../engine/products";
 import { seatHolder, seatOf, SEATS, SEAT_INFO } from "../engine/exec";
 import { Leadership } from "./screens/Leadership";
 import type { GameState, Person, RoleId } from "../engine/types";

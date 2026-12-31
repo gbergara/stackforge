@@ -1,5 +1,4 @@
-import { INDUSTRY, type IndustryId } from "./data/industries";
-import { ensureCompliance, indMarket, indValue } from "./industry";
+import { indMarket, indValue } from "./industry";
 import { fitOf } from "./discovery";
 import { platformReach } from "./platforms";
 import { tr } from "../i18n/core";
@@ -7,16 +6,13 @@ import { rivalPressure } from "./rivals";
 // Product lifecycle: dev → beta → live, and a live product never stops changing.
 // Users ask for features, hidden defects surface as people use it, the market's expectations
 // rise, support tickets pile up, servers strain under load, and tech debt compounds.
-import type { Feature, GameState, Product, Task } from "./types";
+import type { GameState, Product } from "./types";
 import type { StackGroup } from "./data/tech";
-import { CATS, MODELS, ELASTICITY, type CategoryId, type Model } from "./data/categories";
+import { CATS, MODELS, ELASTICITY, type CategoryId } from "./data/categories";
 import { marketPay } from "./data/people";
 import { STACKS } from "./data/tech";
-import { rng, uid, year, yearFrac } from "./core";
+import { year, yearFrac } from "./core";
 import { clamp, kanoDelight, logistic, normCdf } from "./models";
-
-export const COLORS = ["#ffb547", "#a98bff", "#5fd3e6", "#ff8f6b", "#5ad49a", "#f2c94c", "#ff6b9e", "#8fb3ff"];
-const PTS: Record<string, number> = { Design: 4, Backend: 8, Frontend: 6, Mobile: 8, QA: 3, Ops: 2 };
 const KANO_HALF = 540;
 export const THETA = 0.12; // share of waiting customers who give up each day // days until a feature's delight halves
 const stageName = (p: Product) => (p.stage === "dev" ? tr("In development") : p.stage === "beta" ? tr("Beta") : tr("Live"));
@@ -32,94 +28,9 @@ export const hypeAt = ([A, tp, sd, B, k, t0]: number[], t: number) =>
   A * Math.exp(-Math.pow(t - tp, 2) / (2 * sd * sd)) + B * logistic(t, k, t0);
 export const hypeFactor = (s: GameState, cat: CategoryId) => 0.5 + hypeAt(CATS[cat].hype, yearFrac(s)) / 100;
 
-export function makeTasks(s: GameState, p: Product, f: Feature): Task[] {
-  const r = rng(s);
-  const kinds = ["Design"];
-  if (p.tech.backend) kinds.push("Backend");
-  if (p.tech.frontend) kinds.push("Frontend");
-  if (p.tech.client) kinds.push("Mobile");
-  kinds.push("QA");
-  if (p.tech.host && (f.origin === "mvp" || r.chance(0.4))) kinds.push("Ops");
-  const size = f.origin === "mvp" ? 1.2 : f.origin === "request" ? 0.9 : 1;
-  return kinds.map((k) => {
-    const total = Math.max(1.5, Math.round(r.gauss(PTS[k] * size, PTS[k] * 0.2) * 2) / 2);
-    const g: StackGroup | null =
-      k === "Backend" ? "backend" : k === "Frontend" ? "frontend" : k === "Mobile" ? "client" : k === "Ops" ? "host" : null;
-    return { id: uid(s, "t"), kind: k as Task["kind"], tech: g ? p.tech[g] : null, total, done: 0, who: [] };
-  });
-}
-
 export function stackQuality(stack: Product["stack"]): number {
   const ch = (Object.keys(stack) as StackGroup[]).map((g) => stackOpt(g, stack[g])).filter((o) => o && o.v !== "none");
   return Math.round(ch.reduce((a, o) => a + (o!.pf + o!.rl) * 5, 0) / Math.max(1, ch.length));
-}
-
-export function createProduct(
-  s: GameState,
-  o: { name: string; cat: CategoryId; model: Model; stack: Product["stack"]; features: string[]; industry?: IndustryId },
-): Product {
-  const skill = (g: StackGroup) => {
-    const x = stackOpt(g, o.stack[g]);
-    return x && x.v !== "none" ? x.skill : null;
-  };
-  const tech = { backend: skill("backend"), frontend: skill("frontend"), client: skill("client"), db: skill("db"), host: skill("host") };
-  const cost = (Object.keys(o.stack) as StackGroup[]).reduce((a, g) => a + (stackOpt(g, o.stack[g])?.cost || 0), 0);
-  const m = MODELS[o.model];
-  const cat = CATS[o.cat];
-  const p: Product = {
-    id: uid(s, "p"),
-    name: o.name,
-    cat: o.cat,
-    model: o.model,
-    price:
-      m.price * (cat.b2b && o.model !== "ads" ? 1.5 : 1) * (cat.b2b && o.industry && o.model !== "ads" ? INDUSTRY[o.industry].value : 1),
-    conv: m.conv,
-    color: COLORS[s.products.length % COLORS.length],
-    stack: o.stack,
-    tech,
-    stage: "dev",
-    created: s.day,
-    ver: [0, 1, 0],
-    features: [
-      ...o.features.map((n, i): Feature => ({ id: uid(s, "ft"), name: n, status: i ? "todo" : "wip", origin: "mvp", votes: 0 })),
-      ...cat.features
-        .filter((n) => !o.features.includes(n))
-        .map((n): Feature => ({ id: uid(s, "ft"), name: n, status: "todo", origin: "category", votes: 0 })),
-    ],
-    tasks: null,
-    priorities: { features: 0.7, bugs: 0.5, debt: 0.2 },
-    autoPick: true,
-    users: 0,
-    paying: 0,
-    mrr: 0,
-    revenue: 0,
-    bugs: 0,
-    latent: 0,
-    debt: 0,
-    stackQuality: stackQuality(o.stack),
-    rating: 0,
-    votes: 0,
-    rsum: 0,
-    ratingNow: 0,
-    uptime: 1,
-    outageDays: 0,
-    gtm: { marketing: 0, sales: 0, support: 0, ops: 0, sre: 0, sec: 0 },
-    fx: { p: 1, conv: 1, churn: 1, deals: 0, backlog: 0 },
-    hostBase: Math.max(150, cost * 120),
-    bugsFixed: 0,
-    lastNews: -99,
-    deals: 0,
-    sponsorships: [],
-    bonusMrr: 0,
-    hist: [],
-  };
-  if (cat.b2b && o.industry) {
-    p.industry = o.industry;
-    ensureCompliance(s, p);
-  }
-  p.tasks = makeTasks(s, p, p.features[0]);
-  s.products.push(p);
-  return p;
 }
 export const featurePct = (p: Product) => {
   if (!p.tasks) return 0;
@@ -127,21 +38,6 @@ export const featurePct = (p: Product) => {
     D = p.tasks.reduce((a, t) => a + t.done, 0);
   return T ? (100 * D) / T : 0;
 };
-
-/** Pick the next feature: the player's choice, else the most-wanted request, else the next planned one. */
-export function nextFeature(p: Product): Feature | undefined {
-  const todo = p.features.filter((f) => f.status === "todo");
-  const mvp = todo.find((f) => f.origin === "mvp") ?? todo.find((f) => f.origin === "compliance");
-  if (mvp) return mvp;
-  if (!p.autoPick) return undefined;
-  // [#34] tested hits first, tested duds never (you can still pick one)
-  return todo
-    .filter((f) => f.seen !== 0)
-    .sort(
-      (a, b) =>
-        (b.seen === 2 ? 1 : 0) - (a.seen === 2 ? 1 : 0) || b.votes - a.votes || +(b.origin === "request") - +(a.origin === "request"),
-    )[0];
-}
 
 export const launchEligible = (p: Product) => p.stage === "beta" && p.frozen == null && p.closing == null;
 export const SOLID_REVIEW = 6.5;

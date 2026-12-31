@@ -1,10 +1,8 @@
 // [#275] Client work intake policy: effective defaults, actor, action, autopick limits, max share and org assignment.
-import { act, autoClientsTick } from "../testPlay";
+import { act, autoClientsTick, makeOffer, makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { clientPolicy, clientPolicyActor, clientPolicyCheck, contractShare, makeOffer, teamFreeIn } from "./contracts";
+import type { GameState, Person, Sk } from "./index";
+import { clientPolicy, clientPolicyActor, clientPolicyCheck, contractShare, teamFreeIn } from "./contracts";
 import { orgOf, planOrg, type Org } from "./orgs";
 
 const SK: Sk = [55, 55, 55, 55];

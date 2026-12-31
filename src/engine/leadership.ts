@@ -1,12 +1,8 @@
 import { hiringFreeze } from "./layoffs";
 import { canAfford } from "./runway";
-import { teamMsg } from "./teamNames";
-import { feedMsg, type FeedMessage, type FeedText } from "../i18n/messages";
+import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
-import type { ProbationReview } from "./exits";
-import { craftOf } from "./people";
 import { reliability } from "./reliability";
-import { logCareer } from "./people";
 import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
 import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
@@ -15,15 +11,12 @@ import { clientPolicy, gigPayFor, teamFreeIn, teamMeetsBar } from "./contracts";
 // new teams when a team gets too big to manage or mixes unrelated jobs.
 import type { Duty, GameState, JobPost, Person, Product, RoleId, Team } from "./types";
 import { covers, allProducts, sharesOf, supportQ, TICKETS_PER_DAY } from "./work";
-import { feed, fmt$, person } from "./core";
+import { person } from "./core";
 import { CATS } from "./data/categories";
 import { roleOf } from "./data/people";
 import { productMarket, ticketRate } from "./products";
-import { hireBlock, postJob, jobMarket } from "./hiring";
-import { localMarket } from "./people";
-import { leadShare, perfOf, probationPerf } from "./people";
-import { vacationAnswer } from "./vacation";
-import { rng } from "./core";
+import { hireBlock, jobMarket } from "./hiring";
+import { leadShare, perfOf } from "./people";
 
 /** [M34] Graicunas (1933): relationships a manager handles with n direct reports. */
 export const graicunas = (n: number) => n * (Math.pow(2, n - 1) + n - 1);
@@ -325,44 +318,6 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
   const seen = new Set<string>();
   return out.sort((a, b) => b.weight - a.weight).filter((n) => !seen.has(n.role) && seen.add(n.role));
 }
-
-/** Monthly: leads ask for headcount; directors propose team changes. */
-/** [M96] Delegated: once a month the most senior manager moves one person from a team with slack to a team short of
- * that role. Their read is right with probability 0.5 + leadership/200 (the [M42] judgment idea). */
-export function rebalanceTeams(s: GameState) {
-  if (!s.delegate.rebalance) return;
-  const m = s.people
-    .filter((p) => !p.founder && leadShare(p) > 0 && p.level >= 4 && !p.notice)
-    .sort((a, b) => b.level - a.level || b.lead - a.lead)[0];
-  if (!m || !rng(s).chance(0.5 + m.lead / 200)) return;
-  const ctx = teamNeedsContext();
-  ctx.rebalance = true;
-  for (const t of s.teams) {
-    const need = teamNeeds(s, t, ctx)[0];
-    if (!need) continue;
-    for (const o of s.teams) {
-      if (o === t || teamNeeds(s, o, ctx).some((n) => n.role === need.role)) continue;
-      const same = o.members.map((id) => person(s, id)).filter((p): p is Person => !!p && p.role === need.role);
-      const mover = same.filter((p) => !p.founder && leadShare(p) === 0 && p.notice == null).sort((a, b) => a.hired - b.hired)[0];
-      if (!mover || same.length < 2) continue;
-      o.members = o.members.filter((id) => id !== mover.id);
-      t.members.push(mover.id);
-      logCareer(s, mover, "team", `Moved to ${t.name} from ${o.name} by ${m.name}`);
-      feed(
-        s,
-        "",
-        feedMsg("{{v0}} moved {{name}} to {{v2}}", { v0: m.name.split(" ")[0], name: mover.name, v2: teamMsg(t) }),
-        feedMsg("From {{name}}, which has {{length}} {{v2}}s and doesn't need them all: {{why}}. You delegated rebalancing teams.", {
-          name: o.name,
-          length: same.length,
-          v2: roleOf(need.role).l.toLowerCase(),
-          why: need.why,
-        }),
-      );
-      return;
-    }
-  }
-}
 /** [M120] A team's own lead (a manager in the team), if any. */
 export const teamLead = (s: GameState, t: Team) =>
   t.members
@@ -387,40 +342,6 @@ export function askHold(s: GameState, x: { team: Team; role: RoleId; n: number }
     return tr("{{v0}} holds it: the team's salary budget has no room (raise it, or delegate the budget)", { v0: lead.name.split(" ")[0] });
   return "";
 }
-export function delegatedAsks(s: GameState): string[] {
-  if (!s.delegate.headcount || hireBlock(s) || hiringFreeze(s)) return [];
-  const out: string[] = [];
-  for (const x of teamAsks(s)) {
-    const lead = teamLead(s, x.team);
-    if (!lead) continue;
-    const sal = jobMarket(s, { lvl: 1, remote: "hybrid", role: x.role }),
-      cost = sal * x.n * 1.3;
-    if (!canAfford(s, cost)) continue;
-    if (!s.delegate.budget && teamHeadroom(s, x.team.id) < cost) continue;
-    const err = postJob(s, {
-      role: x.role,
-      lvl: 1,
-      sal,
-      remote: "hybrid",
-      lang: "",
-      chan: "board",
-      team: x.team.id,
-      count: x.n,
-      auto: true,
-    } as never);
-    if (err) continue;
-    if (s.jobs[0]) s.jobs[0].src = feedMsg("{{team}} asked: {{why}}", { team: x.team.name, why: x.why });
-    out.push(`${lead.name.split(" ")[0]} (${x.team.name}): ${x.n} × ${roleOf(x.role).l}`);
-  }
-  if (out.length)
-    feed(
-      s,
-      "",
-      feedMsg("Your leads opened {{length}} post{{v1}}", { length: out.length, v1: out.length === 1 ? "" : "s" }),
-      feedMsg("{{v0}}. What their teams asked for, net of posts already open. You delegated headcount requests.", { v0: out.join(" · ") }),
-    );
-  return out;
-}
 
 /** Who decides for this person: the best lead on their team, or for a lead, a more senior manager. */
 export function managerOf(s: GameState, p: Person): Person | null {
@@ -431,163 +352,11 @@ export function managerOf(s: GameState, p: Person): Person | null {
   const senior = s.people.filter((x) => x !== p && !x.founder && leadShare(x) > 0 && x.level > p.level && x.level >= 4);
   return [...leads, ...senior].sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ?? null;
 }
-/** [M42] A manager's call is the right call plus noise that shrinks with leadership: σ = (100 − lead)/250. */
-const judgment = (s: GameState, m: Person) => rng(s).gauss(0, (100 - m.lead) / 250);
-
-/** Who decides a holiday request when vacation is delegated: the person's manager, else the People lead (the
- * Head of People even when teamless); the People lead's own request goes to the hired CEO. */
-export function vacationApprover(s: GameState, p: Person): Person | null {
-  if (!s.delegate.vacation || p.founder) return null;
-  let m = managerOf(s, p) ?? backOfficeLead(s, "people");
-  if (m === p) m = s.people.find((x) => x.role === "ceo" && !x.founder) ?? null;
-  return m && m !== p ? m : null;
-}
-export function delegatedVacation(s: GameState, p: Person): boolean {
-  const m = vacationApprover(s, p);
-  if (!m || !p.vacReq) return false;
-  const t = s.teams.find((x) => x.members.includes(p.id));
-  const from = p.vacReq.from,
-    to = from + Math.ceil((p.vacReq.days * 7) / 5);
-  const away = t
-    ? t.members.filter((id) => {
-        const x = person(s, id);
-        return x && x !== p && x.vac && x.vac.from <= to && x.vac.to >= from;
-      }).length
-    : 0;
-  const crowded = t ? away / Math.max(1, t.members.length - 1) + judgment(s, m) > 0.34 : false;
-  const msg = vacationAnswer(s, p.id, crowded ? "move" : "ok");
-  const names = { manager: m.name.split(" ")[0], person: p.name.split(" ")[0] };
-  feed(
-    s,
-    "",
-    crowded ? feedMsg("{{manager}} moved {{person}}'s holiday", names) : feedMsg("{{manager}} approved {{person}}'s holiday", names),
-    crowded ? feedMsg("{{message}} Too many people away at once.", { message: msg }) : msg,
-  );
-  return true;
-}
-/** [M120] Who answers resignations and outside offers when you delegate them: the person's manager, else the People lead. */
-export function retentionDecider(s: GameState, p: Person): Person | null {
-  if (!s.delegate.retention || p.founder) return null;
-  const m = managerOf(s, p) ?? backOfficeLead(s, "people");
-  return m && m !== p ? m : null;
-}
 /** [M120] What keeping someone is worth: the cost of replacing them, about 21% of a year's pay (Boushey & Glynn 2012),
  * ×2 for the top 20% (their output is hard to replace), ×0.3 for the bottom quarter. */
 export function keepValue(s: GameState, p: Person): number {
   const pct = perfOf(s, p)?.pct ?? 0.5;
   return p.salary * 12 * 0.21 * (pct >= 0.8 ? 2 : pct >= 0.5 ? 1.2 : pct < 0.25 ? 0.3 : 0.8);
-}
-/** [M120] An outside offer, delegated: match, meet halfway or let go, whichever has the best expected value
- * P(stay | counter)·(replacement cost − a year of the raise). */
-export function delegatedPoach(s: GameState, p: Person, accept: (sal: number) => number, answer: (sal: number) => FeedText): boolean {
-  const m = retentionDecider(s, p);
-  if (!m || !p.poach) return false;
-  const keep = keepValue(s, p),
-    o = p.poach,
-    half = Math.round((p.salary + o.sal) / 2 / 50) * 50,
-    j = judgment(s, m) * keep;
-  const best = [o.sal, half].map((sal) => ({ sal, ev: accept(sal) * (keep - (sal - p.salary) * 12) })).sort((a, b) => b.ev - a.ev)[0];
-  const sal = best.ev + j > 0 ? best.sal : 0,
-    f = m.name.split(" ")[0];
-  const r = answer(sal);
-  feed(
-    s,
-    sal && p.notice == null ? "good" : "",
-    feedMsg("{{f}} answered {{by}}'s offer to {{v2}}", { f, by: o.by, v2: p.name.split(" ")[0] }),
-    feedMsg("{{v0}}{{r}} Replacing them costs about {{v2}}. Delegated: resignations and offers.", {
-      v0: sal
-        ? feedMsg("Countered with {{v0}}{{v1}}. ", { v0: fmt$(sal), v1: sal === o.sal ? feedMsg(" (matched)") : feedMsg(" (halfway)") })
-        : feedMsg("Let them go: matching wasn't worth it. "),
-      r,
-      v2: fmt$(keep),
-    }),
-  );
-  return true;
-}
-/** [M120] A probation review, delegated to the manager (else the People lead). Confirm by default; end it only when
- * the new hire did no work at all, is a very poor performer (output percentile + the manager's judgment noise under
- * 0.1: the bottom tenth of their department), or is well overpaid (over 130% of the local market) while below the
- * median. */
-/** [M120] The numbers a probation review looks at. */
-export function probationStats(s: GameState, p: Person): Omit<ProbationReview, "by" | "why"> {
-  const sum = (x: Person) => Object.values(x.rec ?? {}).reduce((a: number, v) => a + (typeof v === "number" ? v : 0), 0);
-  const peers = s.people.filter((x) => x !== p && x.role === p.role && !x.founder),
-    pf = probationPerf(s, p);
-  const roleWork = peers.length
-    ? (peers.reduce((a, x) => a + sum(x) / Math.max(1, x.workDays), 0) / peers.length) * Math.max(1, p.workDays)
-    : undefined;
-  return {
-    pct: pf?.pct,
-    peers: pf ? pf.peers + 1 : undefined,
-    days: p.workDays,
-    expected: Math.round(((s.day - p.hired) * 5) / 7),
-    work: sum(p),
-    roleWork,
-    pay: p.salary / Math.max(1, localMarket(s, p)),
-    morale: Math.round(p.morale),
-    skill: Math.round(craftOf(p.role, p.sk, p.care ?? 0).v),
-  };
-}
-/** [M120] Attach the evidence to the leaver's record. */
-export function recordReview(s: GameState, id: string, r: ProbationReview) {
-  const x = [...(s.exits ?? [])].reverse().find((e) => e.id === id && e.kind === "probation");
-  if (x) x.review = r;
-}
-/** [M120] Who judges a person's work: their team's lead, else a senior manager (level 4+) of their own department,
- * else the People lead. A CMO doesn't decide a support specialist's probation. */
-export function deptDecider(s: GameState, p: Person): Person | null {
-  const t = s.teams.find((x) => x.members.includes(p.id)),
-    d = roleOf(p.role).d;
-  const lead = t ? teamLead(s, t) : null;
-  if (lead && lead !== p) return lead;
-  const head = s.people
-    .filter((x) => x !== p && !x.founder && leadShare(x) > 0 && x.level >= 4 && roleOf(x.role).d === d)
-    .sort((a, b) => b.level - a.level || b.lead - a.lead)[0];
-  return head ?? backOfficeLead(s, "people");
-}
-export function delegatedProbation(s: GameState, p: Person, letGo: () => string): boolean {
-  if (!s.delegate.probation || p.founder) return false;
-  const m = deptDecider(s, p);
-  if (!m || m === p) return false;
-  const pf = probationPerf(s, p),
-    f = m.name.split(" ")[0],
-    n = p.name.split(" ")[0],
-    st = probationStats(s, p);
-  const sum = (x: Person) => Object.values(x.rec ?? {}).reduce((a: number, v) => a + (typeof v === "number" ? v : 0), 0),
-    pay = st.pay;
-  // did nothing: hardly showed up, or recorded no work while colleagues in the same role do (roles that log no output are never judged on it)
-  const idle =
-    p.workDays < (0.25 * (s.day - p.hired) * 5) / 7 || (sum(p) <= 0 && s.people.some((x) => x !== p && x.role === p.role && sum(x) > 0));
-  // probation compares output only when the gap is material (at least 30% below peers), as well as a low percentile
-  const lowOutput = !!pf && pf.rate < pf.mean * 0.7 && pf.pct + judgment(s, m) < 0.1;
-  const why = idle
-    ? tr("did next to no work in probation")
-    : lowOutput
-      ? tr("output at the {{v0}}th percentile of {{v1}} in their department", { v0: Math.round(pf!.pct * 100), v1: pf!.peers + 1 })
-      : pf && pay > 1.3 && pf.pct < 0.2
-        ? tr("paid {{v0}}% over market with output in the bottom fifth", { v0: Math.round((pay - 1) * 100) })
-        : "";
-  const note = pf
-    ? tr("Output at the {{v0}}th percentile of {{v1}} in their department", { v0: Math.round(pf.pct * 100), v1: pf.peers + 1 })
-    : tr("Too new to compare with peers");
-  if (why) {
-    const id = p.id,
-      r = letGo();
-    recordReview(s, id, { ...st, by: m.name, why });
-    feed(
-      s,
-      "",
-      feedMsg("{{f}} ended {{n}}'s probation", { f, n }),
-      feedMsg("{{n}} {{why}}. {{r}} The evidence is in Team → Leavers. Delegated: probation reviews.", { n, why, r }),
-    );
-  } else
-    feed(
-      s,
-      "",
-      feedMsg("{{f}} confirmed {{n}} after probation", { f, n }),
-      feedMsg("{{note}}; paid {{v1}}% of market. Delegated: probation reviews.", { note, v1: Math.round(pay * 100) }),
-    );
-  return true;
 }
 
 /** [M118] The team a new hire for this role should join: one whose duties fit the role (support → support duty,
@@ -688,28 +457,6 @@ export function newTeamNeed(
       };
   }
   return null;
-}
-/** [M118] Open positions sitting in a team that doesn't do that kind of work move to one that does (your choices
- * that fit are kept). Returns how many moved. */
-export function rehomeJobs(s: GameState): number {
-  let n = 0;
-  for (const j of s.jobs ?? []) {
-    const t = s.teams.find((x) => x.id === j.team),
-      duty = dutyOfRole(j.role);
-    const fits = !!t && (t.duties?.includes(duty) || (t.focus === "clients" && (duty === "build" || duty === "growth")));
-    // a general squad ("everything") keeps engineering jobs, and other jobs only while no team specialises in them
-    const general = !!t && !t.duties?.length && t.focus !== "clients";
-    if (fits || (general && (duty === "build" || !s.teams.some((x) => x.duties?.includes(duty))))) continue;
-    const tg = t?.alloc.find((a) => a.target.kind === "product")?.target,
-      pid = tg && tg.kind === "product" ? tg.id : undefined;
-    const to = s.teams.find((x) => x.id === teamForRole(s, j.role, pid));
-    if (to && to.id !== j.team && to.duties?.includes(duty)) {
-      j.team = to.id;
-      j.brief = undefined;
-      n++;
-    }
-  }
-  return n;
 }
 
 /** [M118] Duplicate open posts: the same role (and level) for the same team. Keeps the one with the most applicants

@@ -1,11 +1,9 @@
 // [#277] Target company products: explicit records, seller claims vs due-diligence truth, merge preservation.
-import { act, mergeSub } from "../testPlay";
+import { act, dealsMonth, mergeSub, newGame, registerNow, seedWorld } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState } from "./index";
-import { registerNow } from "./incorporation";
-import { dealsMonth, type Deal } from "./acquisitions";
-import { seedWorld } from "./ranking";
-import { dealItems, makeTargetProducts, targetRisks, productFromTarget } from "./dealProducts";
+import type { GameState } from "./index";
+import type { Deal } from "./acquisitions";
+import { dealItems, makeTargetProducts, targetRisks } from "./dealProducts";
 import { CATS } from "./data/categories";
 import { year } from "./core";
 import { citiesIn } from "./data/offices";
@@ -162,16 +160,5 @@ describe("[#277] target company products and due diligence", () => {
     expect(mergeSub(s2, "sub-old")).toBe("");
     expect(s2.products.some((p) => p.name === "Oldco Core")).toBe(true);
     expect(s2.products.some((p) => p.name === "Oldco Pro")).toBe(true);
-  });
-
-  it("purchase helper exposes the same records when called directly (UI path)", () => {
-    const s = setup(282);
-    const d = dealWith(s, 1);
-    const t = d.items![0];
-    const p = productFromTarget(s, t);
-    expect(p.name).toBe(t.name);
-    expect(p.users).toBe(t.actual.users);
-    expect(p.mrr).toBe(t.actual.mrr);
-    expect(p.acquired).toBe(s.day);
   });
 });

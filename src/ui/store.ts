@@ -4,8 +4,8 @@ import { jobTitles } from "../engine/people";
 // The UI store: holds the game, runs the clock, saves, and lets React re-render on change.
 import { dbDelete, dbGet, dbMetaAll, dbOk, dbPut, onDbReady, persist, usage, type DbSave, type DbMeta } from "./idb";
 import { useSyncExternalStore } from "react";
-import { deserialize, newGame, year, serialize, type Action, type GameState } from "../engine";
-import { changedByHand, pass, play, rulesOn, startRules } from "./rules";
+import { deserialize, year, serialize, type Action, type GameState } from "../engine";
+import { changedByHand, newGame, pass, play, rulesOn, startRules } from "./rules";
 import { dow } from "../engine/core";
 import { SCHED_DAYS } from "../engine/people";
 import { downloadFile, desktop, fileAutosave, fileLatest, filesOn } from "./savefile";
@@ -51,7 +51,6 @@ export function useNewerSave(): NewerSaveInfo | null {
   return newerSave;
 }
 export const newerSaveBlocked = () => newerSave !== null;
-export const newerSaveInfo = (): NewerSaveInfo | null => newerSave;
 function noticeNewer(info: NewerSaveInfo) {
   newerSave = info;
   emit();
@@ -675,6 +674,7 @@ export function deleteSlot(key: string): boolean {
 /** Delete a game everywhere in this browser, at the player's request. If it's the game in memory, a blank one replaces
  *  it so the next autosave can't bring it back. */
 export async function deleteSaved(id: string) {
+  if (!(await startRules())) return toast(tr("Something went wrong and nothing was done. Your game is as it was: try again.")); // a new game may replace it
   const gid = id.startsWith("slot:") ? slotInfo(id.slice(5))?.gameId : id;
   if (!id.startsWith("slot:")) await dbDelete(id);
   for (const [k] of SLOTS) {
@@ -789,10 +789,12 @@ export async function loadLatest() {
   toast(tr("Loaded your game: {{v0}}, day {{v1}}.", { v0: g.company?.name ?? "freelancer", v1: g.day }));
   emit();
 }
-export function startNew(city?: string, name?: string) {
+export async function startNew(city?: string, name?: string) {
+  if (!(await startRules())) return toast(tr("Something went wrong and nothing was done. Your game is as it was: try again."));
+  const g = newGame(city, name);
   setAside(AUTO);
   autoEpoch++;
-  S = newGame(undefined, city, name);
+  S = g;
   forceGame(S.gameId);
   save(AUTO);
   toast(tr("New game: January {{v0}}. Good luck.", { v0: year(S) }));
@@ -835,9 +837,10 @@ export function boot(onReady: (canPlay: boolean) => void) {
       }
     if (!g && !/[?&]fresh/.test(location.search)) g = await latestSave();
     fresh = !g;
-    S = g || newGame();
     hadSave = !fresh;
+    if (g) S = g;
     if (!canPlay) return onReady(false);
+    if (!g) S = newGame();
     // after an update reloads the page (hot snapshot), go straight back into the game
     let back = false;
     try {

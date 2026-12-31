@@ -1,9 +1,20 @@
 // [#266] Outsourcing subsidiaries staffed by real teams, people, client contracts and their own management P&L.
-import { act, tick, contractsTick, receivablesTick, autoOutsourcingTick, mergeSub, sellSub, trimSub } from "../testPlay";
+import {
+  act,
+  applyOrg,
+  autoOutsourcingTick,
+  contractsTick,
+  makePerson,
+  mergeSub,
+  newGame,
+  receivablesTick,
+  registerNow,
+  sellSub,
+  tick,
+  trimSub,
+} from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Offer, type Person } from "./index";
-import { makePerson } from "./hiring";
-import { registerNow } from "./incorporation";
+import { deserialize, serialize, type GameState, type Offer, type Person } from "./index";
 
 import { employerSS } from "./ledger";
 import { desksUsed, officeMonthly } from "./offices";
@@ -18,13 +29,12 @@ import {
   outsourcingSubs,
   spinLocations,
   spinOutPlan,
-  subHeads,
 } from "./outsourcing";
 import { salePrice, subValue, type Sub } from "./acquisitions";
 import { subsidiaryReview } from "./subsidiaryReview";
 import { ranking } from "./ranking";
 import { toReplace, turnover } from "./exits";
-import { applyOrg, type Org } from "./orgs";
+import type { Org } from "./orgs";
 
 function setup(seed = 266) {
   const s = newGame(seed, "mad", "OutCo", 2012);
@@ -212,7 +222,6 @@ describe("[#266] outsourcing subsidiary", () => {
     team(s, "t2", "Squad Two", [c]);
     act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     const x = outsourcingSubs(s)[0]!;
-    expect(subHeads(s, x)).toBe(2);
 
     // An outsourcing arm cannot be merged or trimmed like an acquired business, nor sold before it has earned anything.
     const cfo = hire(s, "Cfo Person", "accountant");
@@ -242,7 +251,6 @@ describe("[#266] outsourcing subsidiary", () => {
 
     expect(act(s, { t: "moveTeamToSub", team: "t2", sub: x.id })).toContain("Squad Two");
     expect(s.teams.find((t) => t.id === "t2")!.sub).toBe(x.id);
-    expect(subHeads(s, x)).toBe(3);
     expect(act(s, { t: "returnTeam", team: "t2" })).toContain("returned to the parent");
     expect(s.teams.find((t) => t.id === "t2")!.sub).toBeUndefined();
     expect(act(s, { t: "returnTeam", team: "t1" })).toContain("at least one team");

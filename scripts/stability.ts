@@ -4,8 +4,8 @@
 //  - save and resume: saving and loading halfway, then playing on, ends where playing straight through does;
 //  - soak and performance budget: no day takes longer than the budget, and the state stays finite.
 // Usage: npx vite-node scripts/stability.ts [seeds=1,2] [years=45] [budgetMs=250]
-import { newGame } from "../src/engine";
-import { deserialize, serialize, veteran } from "../src/engine/state";
+import { newGame, veteran } from "../src/testPlay";
+import { deserialize, serialize } from "../src/engine/state";
 import type { GameState } from "../src/engine/types";
 import { pass, startRules } from "../src/ui/rules";
 

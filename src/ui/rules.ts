@@ -6,6 +6,8 @@ import { type Action, type GameState, serialize } from "../engine";
 import { answerWith } from "../engine/ask";
 import { touchPeople } from "../engine/core";
 import { syncTitles } from "../engine/exec";
+import { HOME_CITY } from "../engine/data/offices";
+import { START_YEAR, upgrade } from "../engine/state";
 import { tr } from "../i18n/core";
 import { renderMessage } from "../i18n/messages";
 import { columnsOf, inColumns, place } from "./columns";
@@ -25,6 +27,7 @@ let kernel: Kernel | null = null,
 /** Unpacks and starts the kernel. Says whether the game can be played: an old browser can't run it. */
 export async function startRules(): Promise<boolean> {
   if (kernel) return true;
+  if (starting) return starting;
   try {
     if (!program) {
       const zipped = Uint8Array.from(atob(packed), (c) => c.charCodeAt(0));
@@ -97,6 +100,17 @@ function restart(e: unknown) {
   starting = startRules().finally(() => {
     starting = null;
   });
+}
+
+/** A new game, just out of school in this city. */
+export function newGame(city: string = HOME_CITY, name = "", year = START_YEAR): GameState {
+  if (!kernel) throw new Error("the rules are starting again");
+  const seed = (Math.random() * 2 ** 31) >>> 0,
+    id = `g${Date.now().toString(36)}${seed.toString(36)}`;
+  kernel.start(new Uint8Array([0, ...bytes.encode(JSON.stringify({ seed, city, name, year, id }))]));
+  known = null; // it is loaded like any other game, by the first thing done in it
+  answers.clear();
+  return upgrade(JSON.parse(text.decode(kernel.query(0))));
 }
 
 /** Somebody may have changed the screens' copy: the kernel takes the game from it next time. */

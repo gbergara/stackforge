@@ -1,11 +1,6 @@
 // [#321] Repeatable public performance fixtures (no real player saves): 100–1,000-person companies.
 // Shared by the Node benchmark and the browser/Safari baseline.
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
-import { newGame } from "../src/engine";
-import { veteran } from "../src/engine/state";
-import { makePerson } from "../src/engine/hiring";
-import { createProduct } from "../src/engine/products";
+import { act, createProduct, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
 
 export const PERF_ROLES = [
   "backend",
@@ -60,9 +55,9 @@ export function fixture(people: number, seed = 77) {
       2500,
     );
     p.hired = s.day - 400;
-    s.people.push(p);
     staff.push(p);
   }
+  s.people.push(...staff); // together: the kernel takes the game again after each change by hand
   s.teams[0].members = s.people.filter((p) => p.founder).map((p) => p.id);
   for (let i = 0; i < staff.length; i += 12)
     s.teams.push({

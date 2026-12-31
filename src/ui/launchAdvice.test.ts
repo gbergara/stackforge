@@ -1,9 +1,8 @@
-import { act, tick } from "../testPlay";
+import { act, newGame, registerNow, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Person } from "../engine";
-import { registerNow } from "../engine/incorporation";
+import { deserialize, serialize, type GameState, type Person } from "../engine";
 import { launchAdvice } from "../engine/launchAdvice";
 import { confidence } from "../engine/advice";
 import { fitOf } from "../engine/discovery";

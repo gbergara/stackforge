@@ -1,13 +1,12 @@
 // [#308] Nine-step individual contributor ladder, separate management ladder, old-save migration and Company → Career paths.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
+import type { GameState } from "../engine";
 import { BAND, JOB_NEED, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../engine/data/people";
 import { isCLevel } from "../engine/exec";
-import { jobMarket, makePerson } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
+import { jobMarket } from "../engine/hiring";
 import { eligible, hasNextLevel, localMarket, titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";

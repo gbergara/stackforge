@@ -50,11 +50,6 @@ export function comboMoveIndex(options: ComboOption[], current: number, key: str
   if (key === "ArrowUp") return pos <= 0 ? enabled[enabled.length - 1] : enabled[pos - 1];
   return current;
 }
-/** What Enter selects: the active option, else the first enabled one. */
-export function comboEnterOption(options: ComboOption[], activeIndex: number): ComboOption | undefined {
-  if (activeIndex >= 0 && options[activeIndex] && !options[activeIndex].disabled) return options[activeIndex];
-  return options.find((o) => !o.disabled);
-}
 /** One combobox: type to filter; arrows/Home/End move, Enter selects, Escape closes and restores. */
 export function Combobox({
   value,

@@ -12,24 +12,15 @@
 //   healthy (2025: 66% on average).
 import type { GameState, Person, RoleId, TaskKind } from "./types";
 import type { Sub } from "./acquisitions";
-import type { Agreement, StaffRequest, Stance } from "./placements";
-import { agreementsOf, placedMap } from "./placements";
-import { hqCountry } from "./ledger";
-import { ssRate } from "./data/countries";
-import { JOB_NEED } from "./data/people";
-import { marketRole } from "./wages";
-import { levelIn } from "./career";
-import { demand } from "./macro";
-import { adbudg, clamp, logistic } from "./models";
+import type { Agreement, Stance } from "./placements";
+import { placedMap } from "./placements";
+import { logistic } from "./models";
 import { taskFit } from "./work";
-import { contractShare, pickClient } from "./contracts";
-import { peopleById, rng, uid, year } from "./core";
+import { contractShare } from "./contracts";
+import { peopleById } from "./core";
 import { tr } from "../i18n/core";
-
-export const STAFF_MARGIN = 0.255;
 /** Working days a month (≈252 a year). */
 export const BILL_DAYS = 21;
-export const PRICE_ELASTICITY = 2;
 export const UTIL_TARGET = 0.75;
 export const STANCES: Record<Stance, { l: string; f: number; tip: string }> = {
   value: { l: "Low price", f: 0.9, tip: "10% under the market: about a quarter more requests, thin margins." },
@@ -55,7 +46,6 @@ export const STAFF_ROLES: Partial<Record<RoleId, { task: TaskKind; from: number 
   mobile: { task: "Mobile", from: 2008 },
 };
 const DEVS: RoleId[] = ["backend", "frontend", "fullstack"];
-const stanceOf = (x: Sub) => STANCES[x.stance ?? "market"].f;
 /** Its own standing with clients, 0–100; a new company starts on half of the group's name. */
 export const armRep = (s: GameState, x: Sub) => x.rep ?? Math.round(s.rep * 0.5);
 
@@ -67,19 +57,6 @@ export function rosterOf(s: GameState, x: Sub): Person[] {
 /** Who runs it: the person you named, while they still work there. */
 export const directorOf = (s: GameState, x: Sub): Person | null => (x.md ? (rosterOf(s, x).find((p) => p.id === x.md) ?? null) : null);
 export const directorSkill = (p: Person) => 0.5 * (p.lead ?? 0) + 0.5 * p.sk[3];
-
-/** Price of one person-day for a role at a skill level. */
-export function billRate(s: GameState, x: Sub, role: RoleId, need: number): number {
-  const lvl = Math.max(0, levelIn(need)),
-    lo = JOB_NEED[lvl],
-    hi = JOB_NEED[lvl + 1] ?? 100,
-    up = clamp((need - lo) / Math.max(1, hi - lo), 0, 1), // between two levels the pay is interpolated
-    y = year(s),
-    pay = (cc: string, l: number) => marketRole(s, { cc }, role, Math.min(l, JOB_NEED.length - 1), s.day, true),
-    cost = (cc: string) => (pay(cc, lvl) * (1 - up) + pay(cc, lvl + 1) * up) * (1 + ssRate(cc, y)),
-    home = hqCountry(s);
-  return Math.round(((0.5 * cost(x.cc ?? home) + 0.5 * cost(home)) / (1 - STAFF_MARGIN) / BILL_DAYS) * stanceOf(x));
-}
 /** How well someone fits a role a client asks for (0–100); null when it isn't work their role does. */
 export function fitFor(p: Person, role: RoleId): number | null {
   const r = STAFF_ROLES[role];
@@ -111,52 +88,6 @@ export function candidatesFor(s: GameState, x: Sub, r: { role: RoleId; need: num
     .map((p) => ({ p, fit: fitFor(p, r.role), onProject: kept.has(p.id) }))
     .filter((c): c is { p: Person; fit: number; onProject: boolean } => c.fit != null && c.fit >= r.need * 0.9)
     .sort((a, b) => Number(a.onProject) - Number(b.onProject) || a.fit - b.fit || a.p.id.localeCompare(b.p.id));
-}
-
-/** Sales effort for the company: its own people looking for clients, and half of its director's time. */
-export function salesEffort(s: GameState, x: Sub): number {
-  const md = directorOf(s, x);
-  return (
-    rosterOf(s, x).reduce((a, p) => a + p.activities.reduce((b, q) => b + (q.detail?.kind === "bizdev" ? (q.output ?? 0) : 0), 0), 0) +
-    (md ? (0.5 * directorSkill(md)) / 100 : 0)
-  );
-}
-/** Requests expected per working day. */
-export function requestRate(s: GameState, x: Sub): number {
-  const happy = agreementsOf(x).filter((a) => a.sat >= 70).length;
-  return (
-    demand(s) *
-    (0.01 + armRep(s, x) / 1500 + adbudg(x.sales ?? salesEffort(s, x), 0, 0.2, 1.2, 1) + 0.003 * happy) *
-    Math.pow(stanceOf(x), -PRICE_ELASTICITY)
-  );
-}
-const TERMS = [3, 6, 9, 12];
-export function makeRequest(s: GameState, x: Sub): StaffRequest {
-  const r = rng(s),
-    y = year(s),
-    crew = rosterOf(s, x),
-    have = crew.map((p) => p.role),
-    roles = (Object.keys(STAFF_ROLES) as RoleId[]).filter((k) => STAFF_ROLES[k]!.from <= y),
-    role = r.weighted(roles, (k) => 1 + 3 * have.filter((h) => h === k).length),
-    big = r.chance(armRep(s, x) / 150),
-    [ctype, client] = pickClient(s, big),
-    // clients ask for the kind of people the company is known for: around what its people in that role can do
-    fits = crew.map((p) => fitFor(p, role)).filter((v): v is number => v != null),
-    known = fits.length ? fits.reduce((a, v) => a + v, 0) / fits.length : 50,
-    need = Math.round(clamp(r.gauss(known, 8), 20, 90));
-  return {
-    id: uid(s, "rq"),
-    client,
-    ctype,
-    big,
-    role,
-    seats: Math.min(6, 1 + r.poisson(armRep(s, x) / 60)),
-    need,
-    rate: billRate(s, x, role, need),
-    term: r.weighted(TERMS, (t) => ({ 3: 3, 6: 4, 9: 1, 12: 2 })[t as 3]),
-    arr: s.day,
-    exp: s.day + 21,
-  };
 }
 /** Chance the client renews at the end of the term. */
 export const renewChance = (a: Pick<Agreement, "sat">) => logistic(a.sat, 0.08, 52);

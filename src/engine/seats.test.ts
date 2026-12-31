@@ -1,10 +1,19 @@
 // [#272] Audit every C-level seat: real effects, reachable goals, visible facts. [#269] CPO and product org.
-import { act, ceoArrives, discoveryTick, executor, execWeek, proposals } from "../testPlay";
+import {
+  act,
+  allocateDay,
+  ceoArrives,
+  createProduct,
+  discoveryTick,
+  execWeek,
+  executor,
+  makePerson,
+  newGame,
+  proposals,
+  registerNow,
+} from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
-import { createProduct } from "./products";
+import { deserialize, serialize, type GameState, type Person, type RoleId, type Sk } from "./index";
 import * as X from "./exec";
 import * as O from "./orgs";
 import * as W from "./work";
@@ -127,7 +136,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     s1.teams[0].members.push(m1.id);
     s1.teams[0].alloc = [{ target: { kind: "product", id: p1.id }, share: 1 }];
     m1.hours = 8;
-    W.allocateDay(s1);
+    allocateDay(s1);
     const s2 = setup(102);
     const p2 = liveProduct(s2);
     const m2 = hire(s2, "marketer");
@@ -137,7 +146,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     hire(s2, "ceo", { sk: [10, 10, 80, 80] as Sk, lead: 80 });
     ceoArrives(s2);
     act(s2, { t: "execPick", ids: s2.exec!.props.slice(0, 3).map((o) => o.id) } as never);
-    W.allocateDay(s2);
+    allocateDay(s2);
     expect(p2.gtm.marketing).toBeGreaterThan(p1.gtm.marketing);
     expect(p2.gtm.marketing / p1.gtm.marketing).toBeCloseTo(X.mgmtBoost(s2), 5);
     void ceo;

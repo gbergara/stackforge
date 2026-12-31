@@ -1,10 +1,9 @@
 // [#248] Pulse hub UI on Company → All hands, translated and accessible.
+import { makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, afterEach } from "vitest";
-import { newGame, type GameState } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import type { GameState } from "../engine";
 import { setLang } from "../i18n";
 import { AllHands } from "./screens/AllHands";
 import { companyPulse, pulseSections } from "../engine/pulse";

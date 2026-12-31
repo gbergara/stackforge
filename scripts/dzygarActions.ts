@@ -1,4 +1,16 @@
-import { proposals, planFor, strategyOf, focusOptions } from "../src/testPlay";
+import {
+  dealsMonth,
+  feed,
+  focusOptions,
+  listCompany,
+  makeHomeListing,
+  makeListing,
+  makeOffer,
+  makeRequest,
+  planFor,
+  proposals,
+  strategyOf,
+} from "../src/testPlay";
 // [#321] One action of each kind for an unusual game, so the fuzz test (scripts/dzygarFuzz.ts) tries
 // everything the player and the leaders can do, valid or not. Makers may prepare the game for it.
 import { AGENCIES } from "../src/engine/agents";
@@ -6,8 +18,6 @@ import { BANKS } from "../src/engine/data/banks";
 import { BUY_RULES } from "../src/engine/data/propertyRules";
 import { RES_ROUTES } from "../src/engine/data/residence";
 import { CARS, HOMES } from "../src/engine/data/life";
-import { makeHomeListing } from "../src/engine/homes";
-import { makeListing } from "../src/engine/offices";
 import { residenceInfo } from "../src/engine/residence";
 import type { Action, GameState } from "../src/engine";
 import { CATS, MODELS, type CategoryId } from "../src/engine/data/categories";
@@ -20,17 +30,14 @@ import { GEAR, PERKS } from "../src/engine/data/gear";
 import { EVENTS } from "../src/engine/events";
 import { lendersNow } from "../src/engine/finance";
 import { usedPCs } from "../src/engine/gear";
-import { EXCHANGES, listCompany } from "../src/engine/market";
+import { EXCHANGES } from "../src/engine/market";
 import { PROVIDERS } from "../src/engine/employment";
-import { dealsMonth } from "../src/engine/acquisitions";
 import { spinLocations } from "../src/engine/outsourcing";
-import { makeRequest } from "../src/engine/staffing";
-import { makeOffer } from "../src/engine/contracts";
 import { banksNow } from "../src/engine/banks";
 import { openable } from "../src/engine/accounts";
 import type { Rng } from "../src/engine/rng";
 import type { Duty, Office, RoleId } from "../src/engine/types";
-import { feed, year } from "../src/engine/core";
+import { year } from "../src/engine/core";
 import { feedMsg } from "../src/i18n/messages";
 import { scrambleExec } from "./dzygarScramble";
 
@@ -501,7 +508,7 @@ const listed = (s: GameState, r: Rng) => {
   if (r.chance(0.7)) s.cap.push({ n: "Public shareholders", pct: 17.5, color: "#ff8f6b" });
   s.stock = undefined;
   if (r.chance(0.05)) return;
-  listCompany(s, r.range(1e6, 9e8), "ES");
+  listCompany(s, r.range(1e6, 9e8));
   const k = s.stock as unknown as NonNullable<GameState["stock"]>;
   if (r.chance(0.9)) k.lockUntil = s.day;
   if (r.chance(0.4)) k.issued = [[s.day - r.int(0, 700), r.int(0, 2e7)]];

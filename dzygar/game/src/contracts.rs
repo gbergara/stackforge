@@ -142,7 +142,7 @@ fn late_ahead(s: &mut GameState, i: usize, share: Option<f64>) {
 }
 
 /// Takes a finished or cancelled job off its teams.
-fn release(s: &mut GameState, id: &str) {
+pub fn release(s: &mut GameState, id: &str) {
     let at = Places::new(s);
     let mut crew = None;
     for t in 0..s.teams.len() {

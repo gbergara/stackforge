@@ -1,7 +1,6 @@
 // [#120] Clicking "Move in" again on the same day doesn't move you back and pay the movers twice.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 
 import { moversCost } from "./life";
 

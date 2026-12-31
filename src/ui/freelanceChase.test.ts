@@ -1,9 +1,8 @@
 // [#158] Before registering a business, a freelancer can still chase a client who doesn't pay: engine → action → state → UI.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { Finance } from "./screens/Finance";
 
 describe("[#158] chasing an unpaid invoice without a business", () => {

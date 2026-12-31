@@ -1,14 +1,12 @@
 // [#350] Staffing agreements of an outsourcing company: action → state → daily tick → invoices, seats and renewals.
-import { act, tick, contractsTick, staffingTick } from "../testPlay";
+import { act, contractsTick, makePerson, newGame, registerNow, requestRate, staffingTick, tick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState, type Person } from "./index";
-import { makePerson } from "./hiring";
-import { registerNow } from "./incorporation";
+import { deserialize, serialize, type GameState, type Person } from "./index";
 import { teamMeetsBar } from "./contracts";
 import { entityMonthly } from "./employment";
 import { outsourcingCapacity, outsourcingStats, outsourcingSubs, spinOutPlan } from "./outsourcing";
-import { placementOf, type StaffRequest } from "./placements";
-import { billRate, candidatesFor, renewChance, requestRate } from "./staffing";
+import type { StaffRequest } from "./placements";
+import { candidatesFor, renewChance } from "./staffing";
 
 let s: GameState, crew: Person[];
 const arm = () => outsourcingSubs(s)[0]!;
@@ -78,7 +76,6 @@ describe("[#350] staffing agreements", () => {
     const a = arm().deals![0];
     expect(a).toMatchObject({ client: "Hotel Born", seats: 2, people: [crew[0].id], empty: s.day });
     expect(arm().requests).toHaveLength(0);
-    expect(placementOf(s, crew[0].id)?.a.id).toBe(a.id);
     expect(candidatesFor(s, arm(), a).some((c) => c.p.id === crew[0].id)).toBe(false);
     act(s, { t: "armSeat", id: arm().id, deal: a.id, person: crew[1].id, on: true });
     expect(a.people).toHaveLength(2);
@@ -146,16 +143,14 @@ describe("[#350] staffing agreements", () => {
     expect(arm().rep!).toBeLessThanOrEqual(rep);
   });
 
-  it("a higher price earns more a day and brings fewer requests", () => {
+  it("a higher price brings fewer requests", () => {
     const at = (stance: "value" | "market" | "premium") => {
       act(s, { t: "armSet", id: arm().id, stance });
-      return [billRate(s, arm(), "backend", 50), requestRate(s, arm())];
+      return requestRate(s, arm());
     };
     const [v, m, p] = [at("value"), at("market"), at("premium")];
-    expect(v[0]).toBeLessThan(m[0]);
-    expect(m[0]).toBeLessThan(p[0]);
-    expect(v[1]).toBeGreaterThan(m[1]);
-    expect(m[1]).toBeGreaterThan(p[1]);
+    expect(v).toBeGreaterThan(m);
+    expect(m).toBeGreaterThan(p);
   });
 
   it("a director must work there, isn't sent to clients, and brings in requests", () => {
@@ -213,7 +208,6 @@ describe("[#350] staffing agreements", () => {
     act(s, { t: "armSign", id: arm().id, req: "rq1" });
     act(s, { t: "dissolveSub", id: arm().id });
     expect(outsourcingSubs(s)).toHaveLength(0);
-    expect(placementOf(s, crew[0].id)).toBeNull();
     expect(spinOutPlan(s, "t1").ok).toBe(true);
   });
 

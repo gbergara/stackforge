@@ -1,8 +1,7 @@
-import { priceLevel, citiesIn, cityById, homeCityOf } from "./data/offices";
+import { priceLevel, cityById, homeCityOf } from "./data/offices";
 // The job market for you: openings at companies, applications, interviews, annual reviews and promotions.
 import type { GameState, Opening } from "./types";
 import { year } from "./core";
-import { BIG_CLIENTS, CLIENTS } from "./data/gigs";
 import { JOB_NEED, TOP_IC, TRACK_SKILLS, trackSkill, jobTitle, marketPay } from "./data/people";
 import { core } from "./people";
 import { techLevel } from "./work";
@@ -16,27 +15,6 @@ export const MORE: [string, string][] = [
   ["games studio", "Pixel Norte"],
   ["media group", "Grupo Prensa Sur"],
 ];
-/** [M60] Which job you're offered follows your skills: the family is drawn with weight (skill + 5)², the level is your
- * level in that skill ± 1. With no experience (skill under the Junior bar) most openings are internships. */
-export function trackOdds(s: GameState): number[] {
-  const me = s.people.find((p) => p.founder)!,
-    // [#131] specialist families only once you have that skill (skill², no head start), SRE jobs from 2003
-    w = [...me.sk.map((v) => (v + 5) ** 2), ...[4, 5, 6].map((k) => (k === 4 && year(s) < 2003 ? 0 : trackSkill(me, k) ** 2))],
-    t = w.reduce((a, x) => a + x, 0);
-  return w.map((x) => x / t);
-}
-export const levelIn = (v: number) => JOB_NEED.reduce((a, m, i) => (v >= m ? i : a), -1);
-/** [#116] where a client is; older saves: a name from Spain's client lists is Spanish, in the Spanish city where you own a
- * home, else Spain's first city; any other client is where you live */
-export function clientPlace(s: GameState, c: { cc?: string; city?: string; name: string }): { cc: string; city: string } {
-  if (c.cc && c.city) return { cc: c.cc, city: c.city };
-  if ([...CLIENTS, ...BIG_CLIENTS].some(([, n]) => n === c.name)) {
-    const own = (s.props ?? []).map((p) => (p as { city?: string }).city).find((x) => x && cityById(x).cc === "ES");
-    return { cc: "ES", city: own ?? (cityById(homeCityOf(s)).cc === "ES" ? homeCityOf(s) : citiesIn("ES")[0].id) };
-  }
-  const h = homeCityOf(s);
-  return { cc: cityById(h).cc, city: h };
-}
 /** [#389] The top of an employer's pay range: 120% of the going rate for the level where the job is (compa-ratio 1.2). */
 export const RANGE_TOP = 1.2;
 export function rangeTop(s: GameState, o: { lvl?: number; intern?: boolean; city?: string; remote?: boolean }): number {

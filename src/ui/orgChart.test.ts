@@ -1,11 +1,9 @@
 // [#310] Org chart: CEO apex, Support under COO/CTO, compact readable layout, singular copy and old saves.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState, type Person, type RoleId, type Sk } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
+import type { GameState, Person, RoleId, Sk } from "../engine";
 import { setLang } from "../i18n";
 import { OrgChart } from "./screens/Orgs";
 import { OrgMap } from "./screens/OrgMap";

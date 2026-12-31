@@ -1,10 +1,8 @@
 // [#391] A product without a server can keep its data in local files instead of a database.
-import { act, tick } from "../testPlay";
+import { act, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine";
 import { STACKS, TECH, withDb } from "../engine/data/tech";
 import { GEAR } from "../engine/data/gear";
-import { DB_TECHS } from "../engine/people";
 import { stackAdvice } from "../engine/rivals";
 
 describe("[#391] products without a database", () => {
@@ -12,7 +10,6 @@ describe("[#391] products without a database", () => {
     expect(STACKS.db.at(-1)!.v).toBe("none");
     expect(STACKS.db[0].v).toBe("mysql");
     expect(TECH[""]).toBeUndefined();
-    expect(DB_TECHS.has("")).toBe(false);
   });
   it("choosing a backend brings a database back", () => {
     expect(withDb({ backend: "none", db: "none" }).db).toBe("none");

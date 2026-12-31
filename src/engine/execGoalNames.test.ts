@@ -1,11 +1,7 @@
-import { proposals, planFor } from "../testPlay";
+import { createProduct, makePerson, newGame, planFor, proposals, registerNow } from "../testPlay";
 // [#316] Quarterly plan goals must name the product they measure, not say "the main product".
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
-import { createProduct } from "./products";
-import { makePerson } from "./hiring";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 

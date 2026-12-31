@@ -1,10 +1,9 @@
 // Reported while playing: with overdue invoices from freelancing and then a job, Client work listed the invoices
 // but had no way to chase them (the steps lived only on Finance). Client work → Clients and invoices now has them.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 import { Work } from "./screens/Work";
 
 const mem = new Map<string, string>();

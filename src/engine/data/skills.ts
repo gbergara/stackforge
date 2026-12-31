@@ -222,45 +222,6 @@ export const skillMix = (p: Src, w: Partial<Skills>) => {
 };
 /** One skill's value. */
 export const sv = (p: Src, k: SkillId) => fresh(p)[k];
-/** Practice on named skills: each grows by rate × weight × (100 − skill)/100 (the same exponential approach to mastery
- *  as before, Newell & Rosenbloom 1981). Kept skills write their older value; families become their summaries again.
- *  Returns how much each family moved (for the "where it came from" tallies). */
-export function train(p: Person, w: Partial<Skills>, rate: number): [number, number, number, number] {
-  syncSkills(p);
-  const sx = p.skills as Skills,
-    before = [0, 1, 2, 3].map((f) => p.sk[f]);
-  const fams = new Set<number>();
-  for (const k in w) {
-    const id = k as SkillId,
-      wt = w[id] ?? 0;
-    if (!wt) continue;
-    sx[id] = Math.min(100, sx[id] + (rate * wt * (100 - sx[id])) / 100);
-    const d = SKILL_DEF[id];
-    if (d.keep) (p as unknown as Record<string, number>)[d.keep] = sx[id];
-    else fams.add(d.fam);
-  }
-  // transfer of learning (Thorndike & Woodworth 1901; Singley & Anderson 1989): practice on one skill also improves
-  // its neighbours in the family, so the family grows as fast as before, rate × W_f × (100 − family)/100 with W_f
-  // the work's weight in that family; the skill practised gets its full gain, the untrained siblings the rest
-  const im = importance(p.role);
-  for (const f of fams) {
-    const W = Object.entries(w).reduce(
-        (a, [k, x]) => a + (SKILL_DEF[k as SkillId].fam === f && !SKILL_DEF[k as SkillId].keep ? (x ?? 0) : 0),
-        0,
-      ),
-      want = Math.min(100, before[f] + (rate * W * (100 - before[f])) / 100),
-      now = familyOf(sx, p.role, f),
-      rest = CONV(f).filter((k) => !w[k]),
-      sumIm = rest.reduce((a, k) => a + im[k], 0);
-    if (want > now && sumIm > 0) {
-      const D = CONV(f).reduce((a, k) => a + (im[k] * im[k]) / topOf(im, f), 0),
-        d = ((want - now) * D) / sumIm;
-      for (const k of rest) sx[k] = Math.min(100, sx[k] + d);
-    }
-    p.sk[f] = Math.min(100, familyOf(sx, p.role, f));
-  }
-  return before.map((b, f) => p.sk[f] - b) as [number, number, number, number];
-}
 
 // ── step 4: hiring ──
 /** The skill a specialist role is hired for, kept from its own track (#130, #131, support). */

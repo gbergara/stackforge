@@ -1,14 +1,11 @@
-import { act, tick } from "../testPlay";
+import { act, boardMonth, genApp, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { deserialize, newGame, serialize, type GameState } from "../engine";
+import { deserialize, serialize, type GameState } from "../engine";
 import { dateOf, fmt$, mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
-import { genApp, makePerson } from "../engine/hiring";
-import { replaceCeo } from "../engine/board";
 import { turnover } from "../engine/exits";
-import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n/core";
 import { linkOf } from "./links";
 import { Inbox } from "./screens/Inbox";
@@ -148,9 +145,9 @@ it("records a CEO the board replaces as a departure and links to Leavers", () =>
   const old = makePerson(s, { name: "Old Ceo", cc: "ES", sk: [60, 60, 60, 60], techs: [], trait: "Calm" }, "ceo", 9000);
   old.hired = s.day - 600;
   s.people.push(old);
-  s.board = { conf: 20, seats: [], hist: [], since: 0 } as never;
+  s.board = { conf: 1, warned: 1, seats: ["a", "b", "c", "d"].map((name) => ({ n: name, k: "investor" })), hist: [], since: 0 } as never;
   const before = s.exits?.length ?? 0;
-  replaceCeo(s, { yes: 1, no: 3 });
+  boardMonth(s);
   expect(s.people.some((p) => p.id === old.id)).toBe(false);
   expect(s.exits?.length).toBe(before + 1);
   expect(s.exits?.at(-1)).toMatchObject({ id: old.id, name: old.name, kind: "let go" });

@@ -1,13 +1,11 @@
 // Buttons the random player never presses: each one must do what it says, and say so in the player's language.
 import { displayFeed } from "./feedText";
-import { act, tick } from "../testPlay";
+import { act, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { askBackP } from "./boomerang";
 import { KEPT } from "../i18n/kept";
 import { setLang, tx } from "../i18n";
-import { makePerson } from "./hiring";
-import { registerNow } from "./incorporation";
-import { newGame, type GameState } from "./index";
+import type { GameState } from "./index";
 import { carsNow, carValue } from "./life";
 
 const firm = () => {

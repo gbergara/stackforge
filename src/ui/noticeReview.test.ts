@@ -1,13 +1,9 @@
 // [#181] The notice decision appears in Inbox/Mail with what depends on the leaver and one-click cover options.
-import { act } from "../testPlay";
+import { act, createProduct, makePerson, newGame, noticeDecision, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame, type GameState } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { makePerson } from "../engine/hiring";
-import { createProduct } from "../engine/products";
-import { noticeDecision } from "../engine/people";
+import type { GameState } from "../engine";
 import { displayFeed } from "../engine/feedText";
 import { mailCat } from "../engine/core";
 import { setLang } from "../i18n";

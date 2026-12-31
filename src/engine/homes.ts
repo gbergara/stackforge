@@ -1,15 +1,10 @@
-import { officeName } from "./offices";
 import { DISTRICTS, genericAreas } from "./data/districts";
-import { pickOsmBuilding } from "./data/osm";
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import { WORLD_CITIES } from "./data/world";
 // [M77] The housing market: listings in named neighbourhoods of your city and of the cities where you have offices.
 // A listing's price and rent are the market price per m² (INE/MITMA, Spain) × its size, × the neighbourhood (hedonic
 // pricing, Rosen 1974), × its condition, × the city (relative to Barcelona, from office prices and rents).
 import type { GameState } from "./types";
-import { feed, rng, uid } from "./core";
-import { officeCap, desksUsed, deskNeed } from "./offices";
 import { HOMES } from "./data/life";
 import { HOME_CITY, cityById, condOf } from "./data/offices";
 
@@ -141,41 +136,6 @@ export function roomsOf(type: string, m2: number) {
   }
   return { rooms, baths };
 }
-export function makeHomeListing(s: GameState, city?: string): HomeListing {
-  const r = rng(s),
-    cities = homeCities(s);
-  const c = city ?? (r.chance(0.6) ? homeCity(s) : r.pick(cities));
-  const types = HOMES.filter((h) => !h.parents),
-    h = r.pick(types);
-  const [area, af] = r.pick(areasOf(c, h.id === "house"));
-  const m2 = h.id === "room" ? h.m2 : Math.round(h.m2 * r.range(0.85, 1.2));
-  const cond = Math.round(r.range(30, 95)),
-    cf = 0.8 + (0.4 * cond) / 100;
-  const sale = h.buy && (h.id === "house" ? r.chance(0.7) : r.chance(0.5));
-  // [M122] hot deals: about 1 listing in 12 is a motivated seller (estate, divorce, relocation), 8–25% under market,
-  // and goes fast (forced-sale discounts: Campbell, Giglio & Pathak 2011)
-  const hot = r.chance(0.08) ? Math.round(r.range(0.08, 0.25) * 100) / 100 : undefined;
-  const f = (m2 / (h.m2 || 1)) * af * cf * cityPriceF(c),
-    fr = (m2 / (h.m2 || 1)) * (0.6 + 0.4 * af) * cf * cityRentF(c);
-  const rb = roomsOf(h.id, m2);
-  return {
-    id: uid(s, "hl"),
-    osmId: pickOsmBuilding(c, `${h.id}:${area}:${m2}:${cond}`, "home")?.id,
-    rooms: rb.rooms,
-    baths: rb.baths,
-    type: h.id,
-    city: c,
-    area,
-    m2,
-    cond,
-    f: hot && sale ? f * (1 - hot) : f,
-    fr: hot && !sale ? fr * (1 - hot * 0.6) : fr,
-    sale,
-    expires: s.day + (hot ? r.int(7, 18) : r.int(21, 42)),
-    hot,
-    since: s.day,
-  };
-}
 export const listingLabel = (l: { type: string; area: string; m2?: number; rooms?: number; baths?: number }) => {
   const base = HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home";
   if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: tr(base), area: tr(l.area) });
@@ -191,45 +151,3 @@ export const listingLabel = (l: { type: string; area: string; m2?: number; rooms
   });
 };
 export const condLabel = (c: number) => condOf(c).l;
-/** Your home city has an office of yours: you can work there on-site or hybrid. */
-export const officeNearHome = (s: GameState) => s.offices.find((o) => o.city === homeCity(s));
-export function afterMove(s: GameState) {
-  const me = s.people.find((p) => p.founder);
-  if (!me || !s.offices.length) return "";
-  const o = officeNearHome(s);
-  if (!o) {
-    if (me.mode !== "remote") {
-      me.mode = "remote";
-      s.meAutoRemote = true;
-      feed(
-        s,
-        "",
-        feedMsg("You work remotely now"),
-        feedMsg("There's no office of yours in {{l}}, so you work from home.", { l: cityById(homeCity(s)).l }),
-      );
-    }
-    return "";
-  }
-  // [#211] the office near your new home may be full: then you work from home until a desk is free
-  if (me.office !== o.id && me.mode !== "remote" && officeCap(s, o) - desksUsed(s, o) < deskNeed(me.mode)) {
-    me.office = o.id;
-    me.mode = "remote";
-    s.meAutoRemote = true;
-    feed(
-      s,
-      "",
-      feedMsg("You work remotely now"),
-      feedMsg("{{name}} has no free desk, so you work from home until one frees up.", { name: officeName(o) }),
-    );
-    return "";
-  }
-  me.office = o.id;
-  if (me.mode === "remote" && s.meAutoRemote && officeCap(s, o) - desksUsed(s, o) >= deskNeed("onsite")) {
-    me.mode = "onsite";
-    s.meAutoRemote = false;
-    return tr(" You work at {{name}} again.", { name: officeName(o) });
-  }
-  return me.mode === "remote"
-    ? tr(" {{name}} is close: you can work there again (your card → Manage → On-site).", { name: officeName(o) })
-    : "";
-}

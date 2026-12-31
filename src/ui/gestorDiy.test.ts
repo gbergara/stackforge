@@ -1,9 +1,8 @@
 // Filing your own returns: the row says you're doing it, and shows your real chance of a mistake.
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
 import { diyErr } from "../engine/gestoria";
 import { GestorPicker } from "./gestor";
 

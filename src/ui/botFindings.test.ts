@@ -1,14 +1,10 @@
 // Things the random-play bot found in an 80-year game (#151–#155): engine → action → state → what the UI reads.
-import { act, tick, sunsetTick, makeOfferTo, reliabilityDay } from "../testPlay";
+import { act, createProduct, listCompany, makeOfferTo, newGame, registerNow, reliabilityDay, sunsetTick, tick, veteran } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { veteran } from "../engine/state";
-import { createProduct } from "../engine/products";
 
-import { registerNow } from "../engine/incorporation";
-import { fundamental, listCompany, lossDrag, offerRoom } from "../engine/market";
+import { fundamental, lossDrag, offerRoom } from "../engine/market";
 import { outsideControl } from "../engine/board";
 import { saleValue } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
@@ -24,7 +20,7 @@ function listed() {
     { n: "You", pct: 85, color: "#fff" },
     { n: "Public shareholders", pct: 15, color: "#5ad49a" },
   ];
-  listCompany(s, 2e8, "ES");
+  listCompany(s, 2e8);
   return s;
 }
 

@@ -235,13 +235,3 @@ export function calDaysFor(s: GameState, from: number, workdays: number, cc: str
   }
   return d - from;
 }
-/** Working days between two days (after `from`, up to and including `to`). */
-export function workdaysBetween(s: GameState, from: number, to: number, cc: string) {
-  let n = 0;
-  for (let d = from + 1; d <= to; d++) {
-    const x = dateOf(s, d),
-      w = x.getDay();
-    if (w !== 0 && w !== 6 && !isHoliday(cc, x)) n++;
-  }
-  return n;
-}

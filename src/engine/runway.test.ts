@@ -1,9 +1,8 @@
 // [#93] Before a company, runway is measured on your own account, not the (empty) company cash.
+import { createProduct, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { insights } from "./insights";
 import { burn, mrr } from "./ledger";
-import { createProduct } from "./products";
 
 describe("[#93] runway before a company", () => {
   it("uses your personal account", () => {

@@ -1,8 +1,7 @@
 // [#320] Batching turnover maths: one retention multiplier and each person's quit risk are the same numbers.
+import { makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type Person } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
+import type { Person } from "./index";
 import { hrRetention, peopleCare } from "./hr";
 import { quitHazard } from "./people";
 

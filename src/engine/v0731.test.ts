@@ -1,9 +1,6 @@
 // Findings from the v0.73.1 stability run: a full office after a move (#211) and people leaving without cleanup (#212).
-import { act } from "../testPlay";
+import { act, afterMove, boardMonth, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { afterMove } from "./homes";
-import { replaceCeo } from "./board";
 import { desksUsed, officeCap } from "./offices";
 
 const office = (id: string, city: string, desks: number) =>
@@ -45,8 +42,8 @@ describe("#212 whoever leaves takes no references with them", () => {
     const mentee = { ...me, id: "mentee", founder: false, role: "backend", mentor: "oldceo" };
     s.people.push(ceo as never, mentee as never);
     s.teams[0].members.push("oldceo", "mentee");
-    s.board = { conf: 20, seats: [], hist: [], since: 0 } as never;
-    replaceCeo(s, { yes: 1, no: 3 });
+    s.board = { conf: 1, warned: 1, seats: ["a", "b", "c", "d"].map((name) => ({ n: name, k: "investor" })), hist: [], since: 0 } as never;
+    boardMonth(s);
     expect(s.people.some((p) => p.id === "oldceo")).toBe(false);
     expect(s.people.find((p) => p.id === "mentee")!.mentor).toBeUndefined();
     expect(s.teams.some((t) => t.members.includes("oldceo"))).toBe(false);

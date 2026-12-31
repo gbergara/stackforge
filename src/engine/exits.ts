@@ -3,22 +3,9 @@
 // tenure, and where they went. Turnover rate = separations in a year ÷ average headcount (the BLS JOLTS
 // definition); "regretted" = they were in the top third of their department's output (perfOf).
 import type { GameState, Person } from "./types";
-import { feedMsg, type FeedText } from "../i18n/messages";
-import { dateOf, feed } from "./core";
+import { dateOf } from "./core";
 import { ROLES, TOP_IC, TOP_MGR, roleOf } from "./data/people";
-import { craftOf, titleOf } from "./people";
-
-/** Keep actual departures visible in both the HQ inbox and People mail. */
-export function departureNews(s: GameState, p: Person, reason: FeedText, type: "" | "bad" = "bad") {
-  feed(
-    s,
-    type,
-    feedMsg("{{name}} has left", { name: p.name }),
-    feedMsg("{{role}}. {{reason}}", { role: titleOf(p), reason }),
-    undefined,
-    feedMsg("People team"),
-  );
-}
+import { craftOf } from "./people";
 
 export interface ExitRec {
   d: number;
@@ -64,37 +51,6 @@ export interface ProbationReview {
   pay: number;
   morale: number;
   skill: number;
-}
-
-export function recordExit(
-  s: GameState,
-  p: Person,
-  kind: ExitRec["kind"],
-  o: { reasons?: { k: string; v: number }[]; hr?: string; pay: number; regret?: boolean },
-) {
-  const r: ExitRec = {
-    d: s.day,
-    id: p.id,
-    name: p.name,
-    role: roleOf(p.role).l,
-    level: p.level,
-    days: s.day - p.hired,
-    kind,
-    to: p.leftFor,
-    reasons: o.reasons,
-    pay: Math.round(o.pay * 100) / 100,
-    morale: Math.round(p.morale),
-    regret: o.regret,
-    hr: o.hr,
-    ...profileOf(s, p),
-    replaced: p.replacing,
-  };
-  r.snap = { ...JSON.parse(JSON.stringify({ ...p, activities: [] })), team: s.teams.find((t) => t.members.includes(p.id))?.name };
-  (s.exits ??= []).push(r);
-  if (s.exits.length > 300) s.exits.shift();
-  // keep full records for the latest 150 leavers (the save stays small)
-  const withSnap = s.exits.filter((e) => e.snap);
-  if (withSnap.length > 150) delete withSnap[0].snap;
 }
 
 /** Turnover per calendar year: separations ÷ average month-end headcount. */

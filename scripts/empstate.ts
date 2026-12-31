@@ -1,10 +1,7 @@
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
+import { act, genApp, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
 // Builds a 2021 company with staff in several countries, for screenshots of Company → Employment.
 import { writeFileSync } from "node:fs";
-import { newGame, serialize } from "../src/engine/index";
-import { makePerson, genApp } from "../src/engine/hiring";
-import { veteran } from "../src/engine/state";
+import { serialize } from "../src/engine/index";
 const s = veteran(newGame(5, "bcn", "Ane Etxeberria"));
 s.savings += 2000;
 registerNow(s, "Halfbyte Labs", "llc");

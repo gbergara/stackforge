@@ -1,4 +1,3 @@
-import { feedMsg } from "../i18n/messages";
 /**
  * [M120] Organizations: groups of teams that share one duty (Engineering builds, Support answers, Growth sells and
  * markets, Platform runs the servers, Client work delivers contracts). An organization covers everything (or the
@@ -10,13 +9,12 @@ import { feedMsg } from "../i18n/messages";
  * so teams don't bounce between products. A team left with nothing shares the item with the most load per owner.
  * Re-balanced monthly, weekly with a director, and at once when products, contracts or teams change.
  */
-import type { Duty, GameState, Person, Product, RoleId, TargetRef, TaskKind, Team } from "./types";
+import type { Duty, GameState, Person, Product, RoleId, TargetRef, Team } from "./types";
 import { ticketRate } from "./products";
-import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
+import { BACK_OFFICE, maxProducts, targetKey } from "./work";
 import { reliability } from "./reliability";
-import { feed } from "./core";
 import { TOP_MGR, roleOf } from "./data/people";
-import { logCareer, mgrTitle } from "./people";
+import { mgrTitle } from "./people";
 import { clientPolicy } from "./contracts";
 
 export interface Org {
@@ -150,115 +148,6 @@ export function planOrg(s: GameState, o: Org): Map<string, string[]> {
   return out;
 }
 
-/** Write the split into the teams' work lists (their other work, like finding clients, stays). */
-export function applyOrg(s: GameState, o: Org): number {
-  const plan = planOrg(s, o),
-    items = orgItems(s, o);
-  let moved = 0;
-  for (const id of o.teams) {
-    const t = s.teams.find((x) => x.id === id);
-    if (!t) continue;
-    const mine = [...plan.entries()].filter(([, ts]) => ts.includes(id)).map(([k]) => k);
-    const had = t.alloc.filter((a) => a.target.kind === "product" || a.target.kind === "contract");
-    const keep = t.alloc.filter((a) => !(a.target.kind === "product" || a.target.kind === "contract"));
-    const tot = mine.reduce((a, k) => a + (items.find((i) => targetKey(i.target) === k)?.load ?? 0.1), 0) || 1;
-    const next = mine.map((k) => {
-      const it = items.find((i) => targetKey(i.target) === k)!,
-        old = had.find((a) => targetKey(a.target) === k);
-      return { ...(old ?? {}), target: it.target, share: Math.max(0.05, it.load / tot), why: old?.why ?? `from ${o.name}` };
-    });
-    moved += next.filter((a) => !had.some((h) => targetKey(h.target) === targetKey(a.target))).length;
-    // [#348] keep finding-clients or other work without pushing the team's shares above 100%
-    const merged = [...next, ...keep],
-      total = merged.reduce((a, x) => a + x.share, 0);
-    t.alloc = total > 0 && Math.abs(total - 1) > 1e-9 ? merged.map((x) => ({ ...x, share: x.share / total })) : merged;
-    t.duties = [o.duty];
-    if (o.duty === "clients") t.focus = "clients";
-    else {
-      t.focus = undefined;
-      t.scope = "chosen";
-    }
-    t.assign = undefined;
-  }
-  o.day = s.day;
-  o.sig = sigOf(s, o);
-  if (o.director) nameTeams(s, o);
-  return moved;
-}
-const sigOf = (s: GameState, o: Org) =>
-  `${o.teams.join(",")}|${orgItems(s, o)
-    .map((i) => targetKey(i.target))
-    .join(",")}|${o.teams.map((id) => s.teams.find((t) => t.id === id)?.members.length ?? 0).join(",")}`;
-
-/** [M120] A director re-staffs the org's teams once a month. Each team's fair headcount is its share of the org's
- * workload, apportioned by Hamilton's largest-remainder method (at least 2 each); then people move from the most
- * over-staffed team to the most under-staffed one, picking whoever's skills fit the receiving team's work best.
- * Moves per month: 1, +1 at leadership ≥ 50, +1 at ≥ 80 (Hersey-Blanchard: skilled leaders change more at once).
- * Managers, founders and anyone moved in the last 60 days stay (Tuckman: a team needs time to form). */
-export function staffOrg(s: GameState, o: Org): string[] {
-  const teams = o.teams.map((id) => s.teams.find((t) => t.id === id)).filter((t): t is Team => !!t && t.members.length > 0);
-  if (teams.length < 2) return [];
-  const plan = planOrg(s, o),
-    items = orgItems(s, o),
-    dir = s.people.find((p) => p.id === o.director);
-  const loadOf = (t: Team) =>
-    [...plan.entries()]
-      .filter(([, ts]) => ts.includes(t.id))
-      .reduce((a, [k, ts]) => a + (items.find((i) => targetKey(i.target) === k)?.load ?? 0) / ts.length, 0);
-  const total = teams.reduce((a, t) => a + t.members.length, 0),
-    loads = BACK_OFFICE.includes(o.duty) ? teams.map(() => 1) : teams.map(loadOf),
-    L = loads.reduce((a, x) => a + x, 0);
-  if (L <= 0) return [];
-  const free = total - 2 * teams.length;
-  if (free <= 0) return [];
-  const raw = loads.map((l) => (l / L) * free),
-    fair = raw.map((x) => 2 + Math.floor(x));
-  raw
-    .map((x, i) => [x - Math.floor(x), i] as const)
-    .sort((a, b) => b[0] - a[0])
-    .slice(0, total - fair.reduce((a, x) => a + x, 0))
-    .forEach(([, i]) => fair[i]++);
-  const lead = dir?.lead ?? (dir?.role === "ceo" ? dir.sk[3] : 0),
-    budget = 1 + (lead >= 50 ? 1 : 0) + (lead >= 80 ? 1 : 0);
-  const out: string[] = [];
-  for (let k = 0; k < budget; k++) {
-    const gap = teams.map((t, i) => t.members.length - fair[i]);
-    const from = gap.indexOf(Math.max(...gap)),
-      to = gap.indexOf(Math.min(...gap));
-    if (gap[from] <= 0 || gap[to] >= 0) break;
-    const hi = teams[to],
-      lo = teams[from];
-    const kinds = new Map<TaskKind, number>();
-    for (const a of hi.alloc)
-      if (a.target.kind === "product") {
-        const p = s.products.find((x) => x.id === (a.target as { id: string }).id);
-        for (const x of p?.tasks ?? []) if (x.done < x.total) kinds.set(x.kind, (kinds.get(x.kind) ?? 0) + (x.total - x.done));
-      }
-    const fit = (q: Person) => [...kinds.entries()].reduce((a, [kd, n]) => a + n * paceOn(q, kd), 0);
-    const p = members(s, lo)
-      .filter((q) => !q.founder && q.track !== "mgr" && s.day - (q.teamDay ?? -999) >= 60)
-      .sort((a, b) => fit(b) - fit(a) || b.morale - a.morale)[0];
-    if (!p) break;
-    lo.members = lo.members.filter((id) => id !== p.id);
-    hi.members.push(p.id);
-    p.teamDay = s.day;
-    logCareer(s, p, "team", `Moved to ${hi.name} from ${lo.name} by ${dir?.name ?? "the director"}`);
-    out.push(`${p.name} → ${hi.name}`);
-    hi.assign = undefined;
-    lo.assign = undefined;
-  }
-  if (out.length) {
-    applyOrg(s, o);
-    feed(
-      s,
-      "",
-      feedMsg("{{name}}: {{v1}} moved people where the work is", { name: o.name, v1: dir?.name.split(" ")[0] ?? feedMsg("the director") }),
-      feedMsg("{{v0}}. Each team's headcount follows its share of the work.", { v0: out.join(", ") }),
-    );
-  }
-  return out;
-}
-
 /** Who can direct an organization: managers at level 4+ in a matching department, or the matching C-level. */
 export function directorsFor(s: GameState, o: Org): Person[] {
   const deps: Record<Duty, string[]> = {
@@ -278,60 +167,6 @@ export function directorsFor(s: GameState, o: Org): Person[] {
   return s.people.filter(
     (p) => !p.founder && (p.role === "ceo" || (p.track === "mgr" && p.level >= 4 && deps[o.duty].includes(roleOf(p.role).d))),
   );
-}
-
-/** [M120] A director names the teams after what they do ("AtlasBase squad", "Sproutly & Harbor support").
- * Teams you renamed yourself keep their name. */
-export function nameTeams(s: GameState, o: Org): string[] {
-  const SUF: Record<Duty, string> = {
-    build: "squad",
-    product: "product",
-    support: "support",
-    growth: "growth",
-    ops: "platform",
-    sre: "SRE",
-    security: "security",
-    clients: "client delivery",
-    finance: "finance",
-    people: "people",
-    legal: "legal",
-  };
-  const done: string[] = [],
-    used = new Set(s.teams.filter((t) => !o.teams.includes(t.id)).map((t) => t.name));
-  for (const id of o.teams) {
-    const t = s.teams.find((x) => x.id === id);
-    if (!t || t.userNamed) continue;
-    const names = t.alloc
-      .filter((a) => a.target.kind === "product")
-      .map((a) => s.products.find((p) => p.id === (a.target as { id: string }).id)?.name)
-      .filter((x): x is string => !!x);
-    let base = BACK_OFFICE.includes(o.duty)
-      ? t.name.match(/^(Team|New team|Squad)\b/i)
-        ? `${o.name} ${o.teams.indexOf(id) + 1}`
-        : t.name
-      : o.duty === "clients"
-        ? "Client delivery"
-        : !names.length
-          ? `${o.name} reserve`
-          : `${names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} & ${names[1]}` : `${names[0]} +${names.length - 1}`} ${SUF[o.duty]}`;
-    base = base.slice(0, 30);
-    let n = base,
-      i = 2;
-    while (used.has(n)) n = `${base.slice(0, 27)} ${i++}`;
-    used.add(n);
-    if (t.name !== n) {
-      done.push(`${t.name} → ${n}`);
-      t.name = n;
-    }
-  }
-  if (done.length)
-    feed(
-      s,
-      "",
-      feedMsg("{{name}}: teams renamed after their work", { name: o.name }),
-      feedMsg("{{v0}}. Rename one yourself and it keeps your name.", { v0: done.join(", ") }),
-    );
-  return done;
 }
 
 /** [M120] Which positions can direct an organization: the role to post, and the titles (Manager level 4, Executive level 7). */

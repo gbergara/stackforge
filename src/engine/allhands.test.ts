@@ -1,7 +1,6 @@
-import { allHandsTick } from "../testPlay";
+import { allHandsTick, newGame } from "../testPlay";
 import type { GameState } from "./types";
 import { it, expect } from "vitest";
-import { newGame } from "./state";
 import { deserialize, serialize } from "./state";
 import * as A from "./allhands";
 import * as E from "./events";

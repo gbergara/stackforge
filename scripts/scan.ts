@@ -1,12 +1,9 @@
-import { act, tick } from "../src/testPlay";
-import { registerNow } from "../src/engine/incorporation";
+import { act, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
 import { ranking, worldRevenue, fmtRev, fmtRank, stageOf } from "../src/engine/ranking";
 import { shares } from "../src/engine/rivals";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
-import { newGame, type GameState } from "../src/engine";
-import { veteran } from "../src/engine/state";
+import type { GameState } from "../src/engine";
 import { gigPayFor, teamMeetsBar } from "../src/engine/contracts";
-import { makePerson } from "../src/engine/hiring";
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 const ROLES = ["backend", "frontend", "support", "marketer", "sales", "ops", "designer", "fullstack"] as const;
 

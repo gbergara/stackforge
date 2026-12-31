@@ -7,12 +7,6 @@ import type { GameState } from "./types";
 import { tr } from "../i18n/core";
 
 export type Ptx = GameState["ptx"][number];
-/** the statement keeps the last few years of movements */
-export const PTX_CAP = 600;
-export function pushPtx(s: GameState, e: Ptx) {
-  s.ptx.push(e);
-  if (s.ptx.length > PTX_CAP) s.ptx.splice(0, s.ptx.length - PTX_CAP);
-}
 /** this month's buckets, not booked yet (what a bank shows as pending) */
 export const pending = (s: GameState) => Object.entries(s.stmtAcc ?? {}).filter(([, v]) => Math.abs(v) >= 0.5);
 /** names of the movements actions book, for the language files */

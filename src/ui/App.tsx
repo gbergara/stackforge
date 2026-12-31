@@ -855,7 +855,7 @@ function Menu({ close }: { close: () => void }) {
               className={"btn" + (armed ? " primary" : "")}
               onClick={() => {
                 if (armed) {
-                  startNew(city, nm);
+                  void startNew(city, nm);
                   close();
                 } else setArmed(true);
               }}

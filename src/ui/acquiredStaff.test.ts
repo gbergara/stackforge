@@ -1,11 +1,10 @@
 // [#81] A bought company's people and office: merged people keep their tenure and wait for your review; the office
 // comes with its lease; a subsidiary's staff can be cut, and its revenue and costs follow.
-import { act } from "../testPlay";
+import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { engOf, hasEntity, workCountry } from "../engine/ledger";
-import { newGame } from "../engine/index";
 
 import { onProbation, severanceOf } from "../engine/people";
 import { trimPlan } from "../engine/acquisitions";

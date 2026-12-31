@@ -1,4 +1,3 @@
-import { kept } from "../i18n/core";
 // [M114] Buying companies. A rolling market of companies for sale near your size (and, once you're big, ranked firms
 // open to offers). Price = revenue × the era's software EV/Sales × a growth factor × a control premium of ≈30%
 // (Mergerstat / Damodaran: median control premiums 25–35%). The seller knows the margin, you see a range until you pay
@@ -10,13 +9,10 @@ import { kept } from "../i18n/core";
 import type { Agreement, StaffRequest, Stance } from "./placements";
 import type { GameState, Person } from "./types";
 import { severance } from "./labour";
-import { fnv } from "./rng";
-import { dateOf, year } from "./core";
-import { Rng } from "./rng";
-import { citiesIn } from "./data/offices";
-import { psMultiple, myRevenue } from "./ranking";
+import { dateOf } from "./core";
+import { psMultiple } from "./ranking";
 import { clamp } from "./models";
-import { makeTargetProducts, type TargetProduct } from "./dealProducts";
+import type { TargetProduct } from "./dealProducts";
 import { isOutsourcingSub, outsourcingStats } from "./outsourcing";
 
 export interface Deal {
@@ -90,70 +86,6 @@ export interface Sub {
   ready?: number;
 }
 
-const NICHE = [
-  "booking software for clinics",
-  "accounting for small shops",
-  "a school management system",
-  "logistics tracking",
-  "a hotel channel manager",
-  "online forms and surveys",
-  "payroll for small firms",
-  "a property-listing site",
-  "event ticketing",
-  "a photo-sharing app",
-  "a recipe site with a big audience",
-  "a translation agency platform",
-  "fleet management",
-  "e-learning courses",
-  "a CRM for estate agents",
-  "point-of-sale software",
-  "IT consulting for banks",
-  "web agency work for retailers",
-  "a job board",
-  "a casual games studio",
-  "warehouse software",
-  "a legal-documents service",
-  "a dating app",
-  "a fitness tracking app",
-  "a newsletter platform",
-  "security audits",
-  "a parking app",
-  "a farm-management tool",
-];
-const A = [
-  "Bri",
-  "Cal",
-  "Dun",
-  "Ela",
-  "Fro",
-  "Gri",
-  "Hol",
-  "Ith",
-  "Jas",
-  "Kel",
-  "Lor",
-  "Mon",
-  "Nim",
-  "Oak",
-  "Pim",
-  "Quo",
-  "Ros",
-  "Sta",
-  "Tur",
-  "Uni",
-  "Vol",
-  "Wyn",
-  "Yar",
-  "Zan",
-];
-const B = ["ware", "tek", "ly", "io", "byte", "soft", "stack", "loop", "dock", "grid", "path", "base"];
-const CC = ["ES", "ES", "ES", "PT", "FR", "DE", "IT", "GB", "NL", "PL", "SE", "IE", "US", "US", "EE", "CZ", "RO", "AR", "MX", "BR"];
-const drng = (s: GameState) => {
-  const w = s.world!;
-  w.drng ??= new Rng(((s.rng?.[1] ?? 7) ^ 0x51ed27) >>> 0).s as [number, number, number, number];
-  return new Rng(w.drng);
-};
-
 /** Enterprise value: revenue × EV/Sales of the era × growth factor; profitable firms are worth more. */
 export function worth(s: GameState, rev: number, g: number, margin: number) {
   const d = dateOf(s),
@@ -173,72 +105,6 @@ export function servicesWorth(s: GameState, rev: number, g: number, margin: numb
 }
 export const PREMIUM = 0.3;
 export const ddCost = (d: Deal) => Math.max(5000, Math.round((d.price * 0.01) / 100) * 100);
-
-/** Monthly: deals expire, new ones arrive (3–6 open), scaled to your size; big ranked firms once you're large. */
-export function dealsMonth(s: GameState) {
-  if (!s.company || !s.world) return;
-  const w = s.world,
-    r = drng(s);
-  w.deals = (w.deals ?? []).filter((d) => d.expires > s.day);
-  const me = Math.max(80_000, myRevenue(s).ttm);
-  while (w.deals.length < 4 + (r.chance(0.5) ? 1 : 0)) {
-    const rev = Math.round((me * Math.exp(r.gauss(Math.log(0.4), 0.9))) / 1000) * 1000,
-      cc = r.pick(CC),
-      cs = citiesIn(cc);
-    const margin = clamp(r.gauss(0.08, 0.14), -0.35, 0.4),
-      g = clamp(r.gauss(0.1, 0.18), -0.3, 0.8),
-      spread = 0.08 + r.next() * 0.1;
-    const lo = margin - spread * (0.3 + r.next()),
-      hi = margin + spread * (0.3 + r.next()); // the true margin is somewhere in the range, not always the middle
-    const shown = (lo + hi) / 2; // sellers price on what they show
-    const deal: Deal = {
-      id: `d${s.day}-${w.deals.length}-${Math.floor(r.next() * 1e6)}`,
-      name: `${r.pick(A)}${r.pick(B)}`,
-      cc,
-      city: cs.length ? r.pick(cs).l : "",
-      what: r.pick(NICHE),
-      rev,
-      margin,
-      lo,
-      hi,
-      g,
-      heads: Math.max(2, Math.round(rev / (60000 * Math.pow(1.025, year(s) - 1998)))),
-      products: 1 + Math.floor(r.next() * 3),
-      price: Math.round((worth(s, rev, g, shown) * (1 + PREMIUM)) / 1000) * 1000,
-      expires: s.day + 45 + Math.floor(r.next() * 60),
-    };
-    deal.items = makeTargetProducts(s, deal);
-    deal.founded = s.day - 365 * (2 + (fnv(deal.id) % 12));
-    w.deals.push(deal);
-  }
-  // a large ranked firm open to offers, when you could almost afford one
-  const firms = w.firms.filter((f) => f.gone == null).sort((a, b) => a.rev - b.rev);
-  const small = firms[0];
-  if (small && s.cash > worth(s, small.rev, 0.1, 0.1) * 0.5 && !w.deals.some((d) => d.firm) && r.chance(0.3)) {
-    const g = 0.1,
-      margin = clamp(r.gauss(0.12, 0.08), -0.1, 0.3);
-    const deal: Deal = {
-      id: `d${s.day}-f${small.id}`,
-      name: small.name,
-      cc: small.cc,
-      city: small.city,
-      what: kept("a large software firm (ranked)"),
-      rev: small.rev,
-      margin,
-      lo: margin - 0.05,
-      hi: margin + 0.05,
-      g,
-      heads: Math.round(small.rev / 150000),
-      products: 4 + Math.floor(r.next() * 6),
-      price: Math.round((worth(s, small.rev, g, margin) * (1 + PREMIUM)) / 1e5) * 1e5,
-      expires: s.day + 60,
-      firm: small.id,
-    };
-    deal.items = makeTargetProducts(s, deal);
-    deal.founded = s.day - 365 * (14 + (fnv(deal.id) % 24));
-    w.deals.push(deal);
-  }
-}
 export const subValue = (s: GameState, x: Sub) => {
   if (isOutsourcingSub(x)) {
     const st = outsourcingStats(s, x);

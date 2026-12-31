@@ -1,20 +1,17 @@
-import { feedMsg } from "../i18n/messages";
 // [M145] Registering a company is a process (fixes #14): the real steps of the country you register in, each with
 // its fee and its wait, run one after the other. The total time follows the World Bank's Doing Business "days to
 // start a business" for that country and year (data/countries setup), split over the steps; fees add up to the
 // form's cost. A sole trader registers the same day (Spain: modelo 036/037 and RETA). Sources in docs.ts ("incorp").
 import type { GameState } from "./types";
-import { feed, year, dateStr } from "./core";
+import { year } from "./core";
 import { tr } from "../i18n/core";
-import { spend, hqCountry } from "./ledger";
-import { personal } from "./life";
+import { hqCountry } from "./ledger";
 import { FORMS, REG_FEES } from "./data/finance";
 import { idx } from "./pit";
 import { countryOf, at } from "./data/countries";
 import { worldOf } from "./data/world";
 import { homeCityOf } from "./data/offices";
-import { regInfo, recordRegistration, type Form } from "./registry";
-import { onRegister } from "./tax";
+import { regInfo, type Form } from "./registry";
 import { eresReady } from "./eresidency";
 import { gestFee, gestRegFactor, myGestor } from "./gestoria";
 
@@ -123,12 +120,6 @@ export const formLabel = (s: GameState, form: Form, cc = s.company?.cc ?? hqCoun
 /** "Gesellschaft mit beschränkter Haftung (GmbH)" → "GmbH" */
 const shortForm = (n: string) => n.match(/\(([^()]+)\)$/)?.[1] ?? n;
 export const incTotal = (st: IncStep[]) => ({ days: st.reduce((a, x) => a + x.days, 0), fee: st.reduce((a, x) => a + x.fee, 0) });
-
-function pay(s: GameState, fee: number, what: string) {
-  if (fee <= 0) return;
-  if (s.company) spend(s, "Legal & admin|Registration", fee, what);
-  else personal(s, -fee, what);
-}
 /** Start registering (inside act(): before a company the fees come from your personal account through act's loan). */
 /** where you may register: where you live, or Estonia once you're an e-resident (a company, not a sole trader) */
 export const regPlaces = (s: GameState, form: Form) => [
@@ -137,41 +128,3 @@ export const regPlaces = (s: GameState, form: Form) => [
 ];
 // Before registration act temporarily moves savings into cash. Conversions use company cash alone.
 export const registrationFunds = (s: GameState) => (s.company ? s.cash : s.cash + s.savings);
-/** Register at once (setup for tests, bots and scenarios): every step done today, fees paid. */
-export function registerNow(s: GameState, name: string, form: Form) {
-  const steps = incSteps(s, form),
-    { fee } = incTotal(steps);
-  pay(s, fee, `Registered as ${FORMS.find((f) => f.id === form)!.l}`);
-  complete(
-    s,
-    s.company?.name ?? name,
-    form,
-    steps.map((x) => ({ ...x, start: s.day, done: s.day })),
-  );
-}
-function complete(s: GameState, name: string, form: Form, steps: IncStep[], cc?: string, city?: string) {
-  const f = FORMS.find((x) => x.id === form)!;
-  if (!s.company) {
-    s.company = { name, form, founded: year(s) };
-    s.entities ??= [{ cc: hqCountry(s), kind: "hq", opened: s.day, ready: s.day }]; // [M123] your company is a legal entity at home
-    onRegister(s);
-    if (s.teams[0]?.name === "Just me") s.teams[0].name = "Founding team";
-  } else s.company.form = form;
-  if (cc && !s.company.cc) {
-    s.company.cc = cc;
-    s.company.city = city;
-  }
-  recordRegistration(s); // [M141] the company record
-  s.company.steps = steps.map((x) => ({ l: x.l, day: x.done ?? s.day, fee: x.fee }));
-  const inf = regInfo(s.company.cc ?? hqCountry(s), form, year(s), s.company.city ?? homeCityOf(s));
-  feed(
-    s,
-    "good",
-    feedMsg("{{name}} is now a {{l}}", { name: s.company.name, l: feedMsg(f.l) }),
-    form === "sole"
-      ? feedMsg("Paperwork filed. You can invoice as a business.")
-      : feedMsg("Registered on {{d}}. You can hire people now, once you have a bank account.", { d: dateStr(s) }),
-    undefined,
-    form === "sole" ? undefined : inf.registry,
-  );
-}

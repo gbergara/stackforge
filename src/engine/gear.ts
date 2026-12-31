@@ -4,7 +4,6 @@ import type { GameState, Person } from "./types";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat } from "./data/gear";
 import { dateOf, year } from "./core";
 import { clamp } from "./models";
-import { spend } from "./ledger";
 
 /** [M43] Single-thread performance growth by era (Hennessy & Patterson 2017, fig. 1.1):
  * 52%/yr to 2003, 23%/yr to 2011, 12%/yr to 2015, 3.5%/yr after. Returns the index for a year. */
@@ -46,8 +45,6 @@ export function monMult(s: GameState, p: Person) {
 /** Ergonomics points: chair + desk + peripherals ([M135] a split keyboard and a good mouse count too; Rempel et al. 1999). */
 export const ergo = (p: Person) =>
   (gearById(p.gear.chair).ergo ?? 0) + (gearById(p.gear.desk).ergo ?? 0) + (gearById(p.gear.per).ergo ?? 0);
-export const fatigueMult = (p: Person) => 1 - 0.03 * ergo(p) - (gearById(p.gear.desk).stand ? 0.03 : 0);
-export const sickMult = (p: Person) => 1 - 0.08 * ergo(p);
 /** [M47] Heat and performance (Seppänen et al. 2006): about −2% per °C above 25; July and August without AC ≈ −6%. */
 export function heatMult(s: GameState) {
   const m = dateOf(s).getMonth();
@@ -67,16 +64,6 @@ export function usedPCs(s: GameState) {
   return GEAR.filter((g) => g.cat === "pc" && g.id !== "nopc" && g.from < y && g.from >= y - 6)
     .map((g) => ({ g, price: resalePrice(s, g), age: y - g.from }))
     .sort((a, b) => a.price - b.price);
-}
-// Only physical items with a catalogue price can be returned. Count screens individually.
-function storeSlot(s: GameState, p: Person, cat: GearCat) {
-  const g = gearById(p.gear[cat]);
-  if (!g.price || g.cat !== cat) return;
-  const stock = (s.spares ??= {});
-  stock[g.id] = (stock[g.id] ?? 0) + (cat === "mon" ? p.gear.monN : 1);
-}
-export function returnGear(s: GameState, p: Person) {
-  for (const cat of ["pc", "mon", "desk", "chair", "per"] as const) storeSlot(s, p, cat);
 }
 // Same model age and retention as the second-hand shop. Never pay more than the shop charges.
 export function resalePrice(s: GameState, g: (typeof GEAR)[number]) {
@@ -119,10 +106,4 @@ export function kitFor(s: GameState) {
             : cheapest(cat, yr);
     };
   return { pc: pick("pc"), mon: pick("mon"), desk: pick("desk"), chair: pick("chair"), per: pick("per") };
-}
-export function equipNewHire(s: GameState, p: Person) {
-  const k = kitFor(s);
-  p.gear = { pc: k.pc.id, mon: k.mon.id, monN: s.kit.monN ?? 1, desk: k.desk.id, chair: k.chair.id, per: k.per.id };
-  const cost = k.pc.price + k.mon.price * p.gear.monN + k.desk.price + k.chair.price + k.per.price;
-  if (cost) spend(s, "Office|Equipment", cost, `${k.pc.brand} ${k.pc.name} and desk setup for ${p.name}`, true);
 }

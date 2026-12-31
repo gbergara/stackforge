@@ -27,23 +27,12 @@ export function clausesMatch(p: Person, t: JobClauses) {
     b = clausesFor(p, t);
   return a.nc === b.nc && !!a.ip === !!b.ip && !!a.conf === !!b.conf;
 }
-/** What a new hire signs. */
-export function signClauses(s: GameState, p: Person) {
-  const t = template(s);
-  if (t.nc || t.ip || t.conf) p.clauses = clausesFor(p, t);
-}
 
 /** How much a non-compete puts candidates off, as a share of pay (unpaid ones more). */
 export function ncPenalty(s: GameState, cc: string): number {
   const n = template(s).nc;
   if (!n) return 0;
   return (ncLaw(cc).pay > 0 ? 0.03 : 0.06) * (n / 12);
-}
-/** Poaching multiplier: an enforceable non-compete keeps rivals away. */
-export function ncShield(s: GameState, p: Person): number {
-  const n = p.clauses?.nc ?? 0;
-  if (!n) return 1;
-  return 1 - 0.6 * ncLaw(lawCc(s, p)).enforce * Math.min(1, n / 12);
 }
 /** Compensation owed when someone with a paid non-compete leaves. */
 export function ncCost(s: GameState, p: Person): number {

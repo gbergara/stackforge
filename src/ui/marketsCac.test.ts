@@ -1,9 +1,8 @@
+import { listCompany, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { homeExchange, listCompany } from "../engine/market";
+import { homeExchange } from "../engine/market";
 import { setLang } from "../i18n";
 
 import { Markets } from "./screens/Markets";
@@ -31,7 +30,7 @@ describe("[#387] Markets in Spanish", () => {
       { n: "You", pct: 85, color: "#fff" },
       { n: "Public shareholders", pct: 15, color: "#5ad49a" },
     ];
-    listCompany(s, 2e8, "ES");
+    listCompany(s, 2e8);
     const html = renderToStaticMarkup(createElement(Markets, { s }));
     expect(html).toContain("2,00\u00a0€");
     expect(html).not.toMatch(/€\s*\d/);

@@ -615,6 +615,16 @@ impl Arm {
     }
 }
 
+/// Requests an outsourcing company can expect in a working day.
+pub fn demand_for(s: &GameState, sub: &str) -> Option<f64> {
+    let at = s.subs.as_ref()?.iter().position(|x| x.id == sub)?;
+    Arm::new(s, at).map(|arm| arm.requests(s))
+}
+/// A client's request for people, as it would come one day.
+pub fn ask_for(s: &mut GameState, sub: &str) -> Option<StaffRequest> {
+    let at = s.subs.as_ref()?.iter().position(|x| x.id == sub)?;
+    Arm::new(s, at).map(|mut arm| arm.request(s))
+}
 /// A day of the staffing agreements of every outsourcing company.
 pub fn staffing(s: &mut GameState) {
     let weekday = !weekend(s);

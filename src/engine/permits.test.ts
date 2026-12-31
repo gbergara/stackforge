@@ -1,9 +1,7 @@
 // [#18] Work permits: EU free movement by real dates, transitional periods, future accessions, and the hire/move flows.
-import { act, tick, briefTick } from "../testPlay";
+import { act, briefTick, genApp, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { registerNow } from "./incorporation";
-import { newGame, serialize, deserialize, type GameState } from "./index";
-import { makePerson, genApp } from "./hiring";
+import { serialize, deserialize, type GameState } from "./index";
 import { accession, freeToWork, hireNeed, inEea, moveNeed, permitLine, permitNeed, blueMin } from "./permits";
 import { CANDIDATES } from "./data/permits";
 import { DOCS } from "./docs";

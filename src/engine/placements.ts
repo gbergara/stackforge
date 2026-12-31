@@ -53,7 +53,3 @@ export function placedMap(s: GameState): Map<string, { sub: Sub; a: Agreement }>
   for (const x of s.subs ?? []) for (const a of x.deals ?? []) for (const id of a.people) out.set(id, { sub: x, a });
   return out;
 }
-export function placementOf(s: GameState, pid: string) {
-  for (const x of s.subs ?? []) for (const a of x.deals ?? []) if (a.people.includes(pid)) return { sub: x, a };
-  return null;
-}

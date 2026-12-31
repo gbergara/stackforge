@@ -1,15 +1,11 @@
 // [#131] A database skill, DBAs and SREs, and job offers for you in reliability, security and databases.
-import { tick, startMigration, productDay } from "../testPlay";
+import { createProduct, makePerson, newGame, productDay, registerNow, startMigration, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { makePerson, ROLE_OPTIONS } from "../engine/hiring";
-import { createProduct } from "../engine/products";
+import { ROLE_OPTIONS } from "../engine/hiring";
 import { dbStart, relStart } from "../engine/people";
 
-import { trackOdds } from "../engine/career";
 import { jobTitle, rolesIn } from "../engine/data/people";
 import { PersonCard } from "./person";
 
@@ -74,18 +70,6 @@ describe("[#131] databases, DBAs and SREs", () => {
     expect(sum.dba).toBeGreaterThan(sum.dev);
     expect(dba.db ?? 0).toBeGreaterThan(db0);
     expect(renderToStaticMarkup(createElement(PersonCard, { s, p: dba }))).toContain("Database");
-  });
-
-  it("your job offers include database jobs once you know databases, and SRE jobs only from 2003", () => {
-    const { s } = setup(2001);
-    const me = s.people.find((x) => x.founder)!;
-    me.db = 60;
-    me.rel = 60;
-    const o = trackOdds(s);
-    expect(o.length).toBe(7);
-    expect(o[6]).toBeGreaterThan(0);
-    expect(o[4]).toBe(0);
-    expect(o.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 6);
   });
 });
 

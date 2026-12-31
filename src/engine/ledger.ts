@@ -1,15 +1,13 @@
 import { tr } from "../i18n/core";
-import { feedMsg } from "../i18n/messages";
 import { diiaSS, RU_IT_SS, ruItCit } from "./war";
 import { perksMonthly } from "./gear";
 // Bookkeeping: every euro that moves is a transaction; revenue and expenses accrue into the
 // month's books by category; the books close on the 1st.
-import type { Books, GameState } from "./types";
-import { year, dateOf, feed, fmt$ } from "./core";
+import type { GameState } from "./types";
+import { year, dateOf } from "./core";
 import { hostBill } from "./hosting";
-import { pushPtx } from "./statement";
 const yf = (s: GameState) => dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
-import { cuota, informalIncome } from "./tax";
+import { cuota } from "./tax";
 import { ssRate, citRate, countryOf } from "./data/countries";
 import { cityById, HOME_CITY } from "./data/offices";
 import { officesMonthly, subletIncome } from "./offices";
@@ -21,43 +19,7 @@ export function oneOffSales(s: GameState, name: string) {
     sponsors = s.books.rev["Sponsorships|" + name] ?? 0;
   return { licences, sponsors, total: licences + sponsors };
 }
-
-export const newBooks = (): Books => ({ rev: {}, exp: {}, capex: 0, fin: 0, days: 0 });
 export const sumO = (o: Record<string, number>) => Object.values(o).reduce((a, v) => a + v, 0);
-
-export function logTx(s: GameState, cat: string, amt: number, note = "", kind: "" | "capex" | "fin" | "recurring" = "") {
-  s.ledger.push({ day: s.day, cat, amt, note, kind });
-  if (s.ledger.length > 500) s.ledger.shift();
-}
-export function earn(s: GameState, cat: string, amt: number, note = "", subId = "", client = "") {
-  if (amt <= 0) return;
-  if (subId) {
-    // [#266] attribute client receipts to the outsourcing subsidiary that actually delivered the work.
-    const x = (s.subs ?? []).find((v) => v.id === subId && v.kind === "outsourcing");
-    if (x) {
-      const log = (x.revLog ??= []);
-      log.push({ d: s.day, amt, ...(client ? { client } : {}) });
-      if (log.length && log[0].d < s.day - 730) x.revLog = log.filter((e) => e.d >= s.day - 730);
-      x.earnedRev = (x.earnedRev ?? 0) + amt;
-      if (x.acct != null) x.acct += amt;
-      x.rev = (x.revLog ?? []).filter((e) => e.d > s.day - 365).reduce((a, e) => a + e.amt, 0);
-    }
-  }
-  if (s.firstRevDay == null) s.firstRevDay = s.day;
-  // no business yet: product sales and sponsors are income you should declare too
-  if (!s.company && !cat.startsWith("Client work") && /^(Licence sales|Sponsorships)\|/.test(cat))
-    informalIncome(s, (cat.startsWith("Licence") ? "online:" : "sponsor:") + cat.split("|")[1], amt);
-  // no business yet: clients pay you, into your personal account
-  if (!s.company && cat.startsWith("Client work")) {
-    s.savings += amt;
-    pushPtx(s, { day: s.day, amt, note: note || cat.split("|")[1] });
-    logTx(s, cat, amt, `${note} · to your personal account`, "fin");
-    return;
-  }
-  s.cash += amt;
-  logTx(s, cat, amt, note);
-  s.books.rev[cat] = (s.books.rev[cat] || 0) + amt;
-}
 /** [M120] A month's profit before corporate tax. Tax is paid once a year on the whole year's profit, so it would
  * otherwise turn one month into a loss; "profitable" means the business made money (profit before tax, IAS 1). */
 export const preTax = (m: GameState["monthly"][number]) => m.rev - m.cost + (m.books?.exp?.["Taxes|Corporate tax"] ?? 0);
@@ -98,16 +60,6 @@ export function profitStreak(s: GameState, max = 3) {
     else break;
   }
   return n;
-}
-export function spend(s: GameState, cat: string, amt: number, note = "", capex = false) {
-  if (amt <= 0) return;
-  s.cash -= amt;
-  logTx(s, cat, -amt, note, capex ? "capex" : "");
-  if (capex) {
-    s.books.capex += amt;
-    s.books.capexBy = { ...(s.books.capexBy ?? {}), [cat]: (s.books.capexBy?.[cat] ?? 0) + amt };
-    s.assets.push({ cost: amt, day: s.day, life: 1080 });
-  } else s.books.exp[cat] = (s.books.exp[cat] || 0) + amt;
 }
 
 export const rentNow = (s: GameState) => officesMonthly(s);
@@ -200,44 +152,6 @@ export const bookLabel = (s: GameState, c: string) => (c === SS_KEY ? ssLabel(s)
 /** the ledger lines with no other label in the code */
 export const ledgerLabels = () => [tr("Depreciation (non-cash)")];
 export const burn = (s: GameState) => payroll(s) + rentNow(s) + hostingNow(s) + perksMonthly(s) + cuota(s) - subletIncome(s);
-
-/** Close the month on the 1st. Returns true if a month closed. */
-/** [M71] Corporate income tax, once a year on the year's profit, at the headquarters country's rate (paid with the
- * year-end return; simplified to January). Sole proprietors pay personal income tax instead (not modelled here).
- * Estonia from 2000 taxes only distributed profits: nothing while you keep them in the company.
- * Spain from 2013: 15% for a new company's first two profitable years. Losses carry forward. */
-export function corporateTax(s: GameState, yr: number) {
-  if (!s.company || s.company.form === "sole") return;
-  const months = s.monthly.filter((m) => m.label.endsWith(" " + yr));
-  const profit = months.reduce((a, m) => a + preTax(m), 0) - (s.taxLoss ?? 0);
-  if (profit <= 0) {
-    s.taxLoss = -profit;
-    return;
-  }
-  s.taxLoss = 0;
-  const cc = hqCountry(s),
-    c = countryOf(cc);
-  if (c.distributed?.(yr)) {
-    feed(
-      s,
-      "",
-      feedMsg("No corporate tax in {{l}}", { l: c.l }),
-      feedMsg("{{v0}} profit in {{yr}}, kept in the company: Estonia taxes profits only when they're paid out.", { v0: fmt$(profit), yr }),
-    );
-    return;
-  }
-  let rate = citRate(cc, yr);
-  if (cc === "ES" && yr >= 2013 && (s.profitYears ?? 0) < 2) rate = 0.15;
-  s.profitYears = (s.profitYears ?? 0) + 1;
-  const tax = Math.round(profit * rate);
-  spend(s, "Taxes|Corporate tax", tax, `Corporate tax ${yr} (${c.l}, ${Math.round(rate * 100)}% of ${fmt$(profit)})`);
-  feed(
-    s,
-    "bad",
-    feedMsg("Corporate tax for {{yr}}: {{v1}}", { yr, v1: fmt$(tax) }),
-    feedMsg("{{v0}}% of {{v1}} profit, in {{l}}.", { v0: Math.round(rate * 100), v1: fmt$(profit), l: c.l }),
-  );
-}
 
 /** The asset side of Finance → Balance sheet, also used for company size. */
 export function businessAssets(s: GameState) {

@@ -1,8 +1,7 @@
-import { productDay } from "../testPlay";
+import { createProduct, newGame, productDay } from "../testPlay";
 import { expect, it } from "vitest";
-import { newGame, serialize, deserialize } from "./index";
-import { createProduct } from "./products";
-import { oneOffSales, logTx } from "./ledger";
+import { serialize, deserialize } from "./index";
+import { oneOffSales } from "./ledger";
 
 it("keeps one-time sponsorship payments by product across saves and ledger rollover", () => {
   const s = newGame(7);
@@ -24,6 +23,6 @@ it("keeps one-time sponsorship payments by product across saves and ledger rollo
   expect(payments).toEqual(s.ledger.filter((t) => t.cat === "Sponsorships|Test").map((t) => ({ day: t.day, amount: t.amt })));
   expect(oneOffSales(s, p.name).sponsors).toBe(payments[0].amount + payments[1].amount);
   expect(p.mrr).toBe(0);
-  for (let i = 0; i < 501; i++) logTx(s, "Other", 1);
+  for (let i = 0; i < 501; i++) s.ledger.push({ day: s.day, cat: "Other", amt: 1, note: "", kind: "" });
   expect(deserialize(serialize(s)).products[0].sponsorships).toEqual(payments);
 });

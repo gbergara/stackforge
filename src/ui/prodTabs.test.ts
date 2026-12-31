@@ -1,10 +1,8 @@
 // [#128] The product screen has one tab per job; each renders its own panel.
+import { createProduct, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
-import { createProduct } from "../engine/products";
 import { Products } from "./screens/Products";
 
 describe("[#128] product tabs", () => {

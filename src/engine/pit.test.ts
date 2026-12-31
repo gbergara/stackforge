@@ -1,6 +1,6 @@
 // [#23] Income tax and net pay follow the country you live in and the year, with their real rate changes.
+import { makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { personalTax, netMonthly, pitOf, hasOwnPit } from "./pit";
 import { netPay } from "./life";
 import { DOCS } from "./docs";
@@ -44,7 +44,6 @@ describe("[#23] personal income tax by country", () => {
 describe("[#23] self-employed contributions by country", async () => {
   const { selfMonthly } = await import("./pit");
   const { cuota } = await import("./tax");
-  const { registerNow } = await import("./incorporation");
   it("follow each country's scheme, its floor and start relief", () => {
     expect(selfMonthly("DE", 2024, 1000)).toBe(230); // the health-insurance floor
     expect(selfMonthly("DE", 2024, 4000)).toBeCloseTo(4000 * 0.197, -1);
@@ -65,7 +64,6 @@ describe("[#23] self-employed contributions by country", async () => {
 describe("[#23] companies and probation by country", async () => {
   const { regFee, formLabel, incSteps, incTotal } = await import("./incorporation");
   const { probationDays } = await import("./people");
-  const { makePerson } = await import("./hiring");
   it("registration fees follow the country; Spain keeps its own", () => {
     expect(regFee("ES", "llc", 2024)).toBe(500);
     expect(regFee("GB", "llc", 2024)).toBe(60);

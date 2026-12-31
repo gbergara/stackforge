@@ -1,10 +1,6 @@
 // [#220] With fixed percentages, the share you give client work survives from one client to the next.
-import { act } from "../testPlay";
+import { act, makeOffer, newGame, releaseContract } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { makeOffer } from "./contracts";
-import { addProductAlloc, releaseContract } from "./work";
-import type { Allocation } from "./types";
 
 const shareOf = (t: { alloc: { target: { kind: string }; share: number }[] }, kind: string) =>
   t.alloc.filter((a) => a.target.kind === kind).reduce((x, a) => x + a.share, 0);
@@ -75,21 +71,5 @@ describe("[#220] one share for client work as a whole", () => {
     act(s, { t: "teamJobShare", team: t.id, v: 0.3 } as never);
     expect(shareOf(t, "contract")).toBeCloseTo(1, 5);
     expect(t.alloc[0].share).toBeCloseTo(0.4, 5);
-  });
-  it("[#348] adding product work to a partial or all-zero split still adds up to 100%", () => {
-    const zero: { alloc: Allocation[] } = { alloc: [{ target: { kind: "bizdev" }, share: 0 }] };
-    addProductAlloc(zero, { kind: "product", id: "p1" });
-    expect(zero.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
-    expect(zero.alloc.find((a) => a.target.kind === "product")!.share).toBeCloseTo(1, 5);
-    const part: { alloc: Allocation[] } = {
-      alloc: [
-        { target: { kind: "bizdev" }, share: 0.34 },
-        { target: { kind: "product", id: "p1" }, share: 0.66 },
-      ],
-    };
-    addProductAlloc(part, { kind: "product", id: "p2" });
-    expect(part.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
-    expect(part.alloc.find((a) => a.target.kind === "bizdev")!.share).toBeCloseTo(0.34 * (2 / 3), 5);
-    expect(part.alloc.find((a) => a.target.kind === "product" && a.target.id === "p2")!.share).toBeCloseTo(1 / 3, 5);
   });
 });

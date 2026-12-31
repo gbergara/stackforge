@@ -1,11 +1,8 @@
 // [#324] Team → Hiring: collapsible open-positions table and job detail modal.
-import { act, postJob } from "../testPlay";
+import { act, genApp, newGame, postJob, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { genApp } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { JobDetail, Team } from "./screens/Team";
 

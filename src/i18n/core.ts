@@ -105,7 +105,6 @@ function explain(v: string): Phrase {
   const x = explained(v);
   if (phrases.size > 20000) phrases.clear();
   phrases.set(k, x);
-  if (x.out !== v) remember(x.out, v);
   return x;
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -212,24 +211,8 @@ export const t = (k: string, o?: Record<string, unknown>) => {
   const out = i18next.t(k, vals(o)) as string;
   return i18next.language !== "en" && o?.lng !== "en" ? figures(out) : out;
 };
-/** [M139] Translated text remembers its English original, so code that sorts messages by their English wording
- *  (who sent it, which folder, which button to show) works in every language. Bounded: the newest 3,000. */
-const EN = new Map<string, string>();
-function remember(out: string, english: string) {
-  EN.set(out, english);
-  if (EN.size > 3000) EN.delete(EN.keys().next().value!);
-}
-/** the same as t(), under a name no local variable uses (the codemod writes tr); records the English version */
-export function tr(k: string, o?: Record<string, unknown>): string {
-  const raw = i18next.t(k, vals(o)) as string;
-  const out = i18next.language !== "en" && o?.lng !== "en" ? figures(raw) : raw;
-  if (i18next.language !== "en" && out !== k) {
-    remember(out, i18next.t(k, { ...o, lng: "en" }) as string);
-  }
-  return out;
-}
-/** The English original of a text made by tr() (or the text itself). */
-export const en = (s: string) => EN.get(s) ?? s;
+/** the same as t(), under a name no local variable uses; scripts/i18n-keys.ts looks for both */
+export const tr: (k: string, o?: Record<string, unknown>) => string = t;
 /** Locale-aware formatting for the current language (BCP 47 tag from the locale file, e.g. es-ES). */
 export const locale = () =>
   (LOCALE_DATA[i18next.language]?._lang.locale as string | undefined) ?? (i18next.language === "en" ? "en-GB" : i18next.language);

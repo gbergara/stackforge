@@ -7,12 +7,10 @@ import { year } from "../src/engine/core";
 import { multiple } from "../src/engine/funding";
 import { mrr } from "../src/engine/ledger";
 import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
-import { registerNow } from "../src/engine/incorporation";
 import { checks } from "./invariants";
-import { listCompany, marketCap } from "../src/engine/market";
+import { marketCap } from "../src/engine/market";
 import { usedPCs } from "../src/engine/gear";
 import { burn } from "../src/engine/ledger";
-import { windUp } from "../src/engine/insolvency";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
 import { advise, playKey } from "../src/engine/advice";
@@ -20,11 +18,10 @@ import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
 import { canLeadStrategy, csoPay, review, reviewFee, REVIEWS, strategist } from "../src/engine/strategist";
 import { TOP_MGR, topRole } from "../src/engine/data/people";
 // Monkey test: random valid actions every day + invariant checks. Bug hunting only.
-import { dateStr, newGame, type Action, type GameState } from "../src/engine";
-import { act as actAhead, tick as dayAhead } from "../src/testPlay";
+import { dateStr, type Action, type GameState } from "../src/engine";
+import { act as actAhead, listCompany, makePerson, newGame, registerNow, tick as dayAhead, veteran, windUp } from "../src/testPlay";
 import { changedByHand, pass, play, startRules } from "../src/ui/rules";
-import { veteran } from "../src/engine/state";
-import { jobMarket, makePerson } from "../src/engine/hiring";
+import { jobMarket } from "../src/engine/hiring";
 import { deskNeed, roomIn } from "../src/engine/offices";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
@@ -639,7 +636,7 @@ for (const seed of seeds) {
             s.cap = s.cap.map((x) => ({ ...x, pct: x.pct * 0.85 }));
             s.cap.push({ n: "Public shareholders", pct: 15, color: "#5ad49a" });
           }
-          listCompany(s, 2e8, "ES");
+          listCompany(s, 2e8);
         }
       },
       () => {

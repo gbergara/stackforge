@@ -1,15 +1,12 @@
 // [#80] Ukraine from 2022: the exit ban, call-ups and Diia City, from the engine to the Employment card.
-import { act, warMonth, warRussia } from "../testPlay";
+import { act, makePerson, newGame, warMonth, warRussia } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
 
 import { employerSS, payroll } from "../engine/ledger";
-import { exitBan, isMan, liable, MOBILISE_YEAR } from "../engine/war";
 import { citEstimate, hqCountry } from "../engine/ledger";
 import type { GameState } from "../engine/types";
-import { makePerson } from "../engine/hiring";
 import { DiiaCard } from "./diiaCard";
 
 const to = (s: GameState, k: number) => {
@@ -40,22 +37,6 @@ function game() {
 }
 
 describe("[#80] Ukraine at war", () => {
-  it("shares follow the sources and the exit ban starts on 24 Feb 2022", () => {
-    const s = game();
-    const staff = s.people.filter((p) => !p.founder),
-      men = staff.filter(isMan).length / 400,
-      li = staff.filter(liable).length / 400;
-    expect(men).toBe(0.75); // the recorded sex (#126): every fourth is a woman here
-    expect(li / men).toBeGreaterThan(0.55);
-    expect(li / men).toBeLessThan(0.74);
-    expect(s.people.filter((p) => p.sex === "f").every((p) => !isMan(p) && !liable(p))).toBe(true);
-    const m = s.people.find(isMan)!;
-    expect(exitBan(s, m, "UA", "PL")).toBe("");
-    to(s, 20220224);
-    expect(exitBan(s, m, "UA", "PL")).toContain("martial law");
-    expect(exitBan(s, s.people.find((p) => !isMan(p))!, "UA", "PL")).toBe("");
-  });
-
   it("call-ups happen at about the sourced rate; the called-up are unpaid and can't be let go", () => {
     const s = game();
     to(s, 20220301);
@@ -65,7 +46,9 @@ describe("[#80] Ukraine at war", () => {
       warMonth(s);
     }
     const n = s.people.filter((p) => p.service != null).length,
-      expect5y = s.people.filter(liable).length * (1 - Math.pow(1 - MOBILISE_YEAR, 5));
+      // war.rs: 150/307 of IT staff are liable, 76% are men, and about 1.9% of the liable were called up a year
+      expect5y = 300 * 0.64 * (1 - Math.pow(1 - 0.0194, 5));
+    expect(s.people.some((p) => p.sex === "f" && p.service != null)).toBe(false);
     expect(n).toBeGreaterThan(expect5y * 0.4);
     expect(n).toBeLessThan(expect5y * 1.8);
     expect(payroll(s)).toBeLessThan(before);

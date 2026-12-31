@@ -1,8 +1,8 @@
 // [#78] The Countries page: data gathered from the game's own systems, local currency only in brackets after euros.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 import { countryFacts, countryRows, countrySeries, fxRate, money } from "./countryInfo";
 import { COUNTRIES } from "./data/countries";
 import { personalTax, idx } from "./pit";

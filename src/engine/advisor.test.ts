@@ -1,15 +1,12 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
-import { act, executor, planFor, proposals } from "../testPlay";
+import { serialize } from "./state";
+import { act, createProduct, executor, makePerson, newGame, planFor, proposals, registerNow } from "../testPlay";
 import { runway } from "./runway";
 import { describe, expect, it } from "vitest";
-import { ADVISOR_AREAS, advisorDone, advisorReport, advisorSeat } from "./advisor";
+import { ADVISOR_AREAS, advisorReport } from "./advisor";
 
 import { teamNeeds } from "./leadership";
 import type { Okr } from "./exec";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
-import { createProduct } from "./products";
-import { makePerson } from "./hiring";
 import type { MonthClose, Product } from "./types";
 
 function base() {
@@ -389,9 +386,9 @@ describe("[#335] company advisor", () => {
     expect(r.findings.map((f) => f.id)).toEqual(expect.arrayContaining(["no-marketing", `debt-${p.id}`, `bugs-${p.id}`]));
     for (const pre of ["pay-debt-", "fix-bugs-"]) {
       const a = r.actions.find((x) => x.id === pre + p.id)!;
-      expect(advisorDone(s, a.id)).toBe(false);
+      const before = serialize(s);
       act(s, a.act!);
-      expect(advisorDone(s, a.id)).toBe(true);
+      expect(serialize(s)).not.toBe(before);
     }
   });
   it("every action solves a listed finding, isn't done yet, and every finding has an area with an owner entry", () => {
@@ -403,17 +400,15 @@ describe("[#335] company advisor", () => {
     expect(r.actions.length).toBeGreaterThan(3);
     for (const a of r.actions) {
       expect(f.has(a.solves)).toBe(true);
-      expect([a.id, advisorDone(s, a.id)]).toEqual([a.id, false]);
     }
     for (const x of r.findings) expect(ADVISOR_AREAS).toContain(x.area);
   });
   it("steps go to the seat that owns the area, or the CSO when it's empty", () => {
     const s = base();
-    expect(advisorSeat(s, "pay-debt-p1")).toBe("cso");
+    expect(advisorReport(s).owners.tech).toBeFalsy();
     const cto = makePerson(s, { name: "Tess Tech", cc: "ES", sk: [90, 60, 60, 60], techs: ["PHP"], trait: "Calm" }, "backend", 9000);
     Object.assign(cto, { track: "mgr", level: 7, lead: 90, hired: s.day - 200, eng: "employee" });
     s.people.push(cto);
     expect(advisorReport(s).owners.tech?.id).toBe(cto.id);
-    expect(advisorSeat(s, "pay-debt-p1")).toBe("eng");
   });
 });

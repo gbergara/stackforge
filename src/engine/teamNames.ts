@@ -2,7 +2,6 @@
 // Teams the player named keep their name as typed.
 import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
-import type { GameState } from "./types";
 
 /** Default names: the first team, empty teams, and duty teams (leadership.ts DUTY_TEAM, orgs.ts). */
 const EXACT = [
@@ -69,18 +68,3 @@ export const teamNameLabels = () => [
   tr("{{base}} legal"),
   tr("{{base}} reserve"),
 ];
-
-/** [Run4] Team names are unique: payroll and budget lines are booked by name ("Salaries|Finance"), so two teams
- *  called Finance would share one line. A later duplicate becomes "Finance 2", "Finance 3"… Runs on load and daily,
- *  because teams are made and renamed in many places (new team, acquisitions, org units, splits). */
-export function uniqueTeamNames(s: GameState) {
-  const seen = new Set<string>();
-  for (const t of s.teams ?? []) {
-    let n = t.name,
-      k = 2;
-    const base = n.replace(/ \d+$/, "");
-    while (seen.has(n.toLowerCase())) n = `${base} ${k++}`;
-    t.name = n;
-    seen.add(n.toLowerCase());
-  }
-}

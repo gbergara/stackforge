@@ -1,8 +1,7 @@
 // [#194] Personal insolvency sells what you own beyond your home first, and a payment plan allows no new debt:
 // 30 days below zero (or three short instalments) and the court revokes it.
-import { lifeTick } from "../testPlay";
+import { lifeTick, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
 
 import { ensureMarket, portValue } from "./market";
 

@@ -1,11 +1,10 @@
 // [#249] Hiring candidates share one aligned card layout: identity and decisions on top, controls below.
-import { act, postJob } from "../testPlay";
+import { act, genApp, newGame, postJob, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { fmt$, newGame } from "../engine";
-import { askFor, genApp, jobCountry } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
+import { fmt$ } from "../engine";
+import { askFor, jobCountry } from "../engine/hiring";
 const mem = new Map<string, string>();
 const store = {
   getItem: (k: string) => mem.get(k) ?? null,

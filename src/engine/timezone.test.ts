@@ -1,6 +1,7 @@
 // A game has the same calendar wherever its save is opened.
+import { newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "./index";
+import { deserialize, serialize } from "./index";
 import { dateOf } from "./core";
 
 describe("the start date", () => {

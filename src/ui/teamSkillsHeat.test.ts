@@ -1,9 +1,8 @@
 // [#227] Skills compared: a heatmap, ▲ on the team's best, and the team's strengths and gaps for its duties.
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { registerNow } from "../engine/incorporation";
 import { TeamCard } from "./screens/Team";
 
 describe("[#227] skills compared", () => {

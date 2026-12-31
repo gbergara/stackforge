@@ -109,11 +109,7 @@ fn complete(s: &mut GameState, p: Incorp) {
         fee: x.fee,
     };
     c.steps = Some(p.steps.into_iter().map(step).collect());
-    let form = match p.form.as_str() {
-        "sole" => "Sole proprietor",
-        "llc" => "Limited company",
-        _ => "Corporation",
-    };
+    let form = form_name(&p.form);
     let head = msg(
         "{{name}} is now a {{l}}",
         &[
@@ -131,6 +127,31 @@ fn complete(s: &mut GameState, p: Incorp) {
         &[("d", s.day_text(*day).into())],
     );
     feed_by(s, "good", head, body, &registry(&cc, &city));
+}
+fn form_name(form: &str) -> &'static str {
+    match form {
+        "sole" => "Sole proprietor",
+        "llc" => "Limited company",
+        _ => "Corporation",
+    }
+}
+/// The company, with its paperwork done and paid today: for tests, which don't wait for it.
+pub fn register_now(s: &mut GameState, name: &str, form: &str) {
+    let (cc, city) = (s.head_country().to_owned(), s.home_city().to_owned());
+    let mut steps = paperwork(s, form, &cc, &city);
+    for x in &mut steps {
+        (x.start, x.done) = (Some(s.day), Some(s.day));
+    }
+    let fee = steps.iter().fold(0.0, |a, x| a + *x.fee);
+    pay(s, fee, format!("Registered as {}", form_name(form)));
+    let p = Incorp {
+        name: name.into(),
+        form: form.into(),
+        start: s.day,
+        steps,
+        ..Incorp::default()
+    };
+    complete(s, p);
 }
 /// How a country registers companies.
 fn forming(cc: &str) -> &'static Forming {

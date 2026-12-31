@@ -1,9 +1,8 @@
-import { act, tick } from "../testPlay";
+import { act, newGame, registerNow, tick } from "../testPlay";
 import { expect, it } from "vitest";
-import { deserialize, newGame, serialize } from "./index";
+import { deserialize, serialize } from "./index";
 import { firstSteps } from "./guide";
 import { usedPCs } from "./gear";
-import { registerNow } from "./incorporation";
 
 it("advances on purchase and actual learning, not on opening a screen", () => {
   const s = newGame(7);

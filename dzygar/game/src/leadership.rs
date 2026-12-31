@@ -192,7 +192,7 @@ pub fn delegated(s: &mut GameState) -> usize {
 }
 /// [M96] Once a month the most senior manager moves one person from a team with slack to one short of that role. Their
 /// read is right with probability 0.5 + leadership/200.
-fn rebalance(s: &mut GameState) {
+pub fn rebalance(s: &mut GameState) {
     if s.delegate.rebalance != Some(true) {
         return;
     }

@@ -1,4 +1,5 @@
 // [#173] Engine entries are dynamic data: their labels, formulas and references must be covered by translations.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
@@ -7,7 +8,6 @@ import { usedKeys } from "../../scripts/i18n-keys";
 import { LOCALE_DATA, setLang } from "../i18n/core";
 import { splitRefs } from "./refs";
 import { Engine } from "./screens/Engine";
-import { newGame } from "../engine";
 
 const docKeys = (d: (typeof DOCS)[number]) => [
   d.grp,

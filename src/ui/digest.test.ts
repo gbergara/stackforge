@@ -1,15 +1,15 @@
 // [#31] Less noise at scale: routine news is grouped in a big company and never pushes other news out.
+import { feed, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { DIGEST_AT, feed } from "../engine/core";
+const DIGEST_AT = 25; // people
 import { feedMsg } from "../i18n/messages";
 import { Inbox } from "./screens/Inbox";
 
 const staff = (n: number) => {
   const s = newGame(3, undefined, undefined, 2005);
-  for (let i = 0; i < n; i++) s.people.push({ id: `p${i}`, name: `P ${i}` } as never);
+  for (let i = 0; i < n; i++) s.people.push({ ...s.people[0], founder: undefined, role: "backend", id: `p${i}`, name: `P ${i}` });
   return s;
 };
 

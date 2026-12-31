@@ -231,7 +231,7 @@ fn move_blocked(s: &GameState, to: &str) -> Reply {
     })
 }
 /// The office you go to after a move, or home if there's none near.
-fn after_move(s: &mut GameState) -> Reply {
+pub fn after_move(s: &mut GameState) -> Reply {
     let me = s.founder()?;
     if s.offices.is_empty() {
         return None;

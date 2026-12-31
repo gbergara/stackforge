@@ -121,15 +121,6 @@ export const isManagement = (track: string | undefined, level: number) => track 
 const at = (a: number[], i: number, max: number) => a[Math.max(0, Math.min(max, i))] ?? 0;
 export const bandFor = (lvl: number, mgr = false) => (mgr ? at(M_BAND, lvl, TOP_MGR) : at(BAND, lvl, TOP_IC));
 export const paySdFor = (lvl: number, mgr = false) => (mgr ? at(M_PAY_SD, lvl, TOP_MGR) : at(PAY_SD, lvl, TOP_IC));
-/** One person's pay draw: log-normal around the level's pay, plus the odd surprise (5% stars asking +25–50%, 5% bargains at 70–85%). */
-export function payDraw(
-  r: { gauss: (m: number, s: number) => number; chance: (p: number) => boolean; range: (a: number, b: number) => number },
-  lvl: number,
-  mgr = false,
-) {
-  const base = Math.exp(r.gauss(0, paySdFor(lvl, mgr)));
-  return base * (r.chance(0.05) ? r.range(1.25, 1.5) : r.chance(0.05) ? r.range(0.7, 0.85) : 1);
-}
 /** Typical days at a level before the next step (the old Principal cadence stays at its migrated level). */
 export const TENURE = [180, 365, 540, 730, 1095, 1095, 1460, 1825];
 /** Typical monthly salary for a level: €950 for a Junior in 1998, rising ≈1.8% a year (INE Encuesta de Estructura Salarial trend). */
@@ -229,26 +220,6 @@ export function jobTitle(track: number, lvl: number, intern: boolean, yr: number
   ];
   return T[track][Math.min(TOP_IC, lvl)];
 }
-/** What a day job trains, by family (Code, Design, Ops, Sales). */
-/** What you practise at a day job: languages and tools by family and era (each company uses one of them). */
-export function jobTech(track: number, yr: number, company: string): string | null {
-  let h = 0;
-  for (const ch of company) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const opts = [
-    yr < 2004
-      ? ["PHP", "Java", "Visual Basic", "Perl"]
-      : yr < 2012
-        ? ["Java", "PHP", "C#", "JavaScript"]
-        : ["JavaScript", "Java", "Python", "C#"],
-    ["HTML/CSS"],
-    ["Linux"],
-    [],
-    ["Linux"],
-    ["Linux"],
-    yr < 2012 ? ["Oracle", "MySQL"] : ["PostgreSQL", "MySQL", "Oracle"],
-  ][track];
-  return opts.length ? opts[h % opts.length] : null;
-}
 export const JOB_W: [number, number, number, number][] = [
   [0.8, 0, 0.1, 0.15],
   [0.1, 0.85, 0, 0.1],
@@ -265,19 +236,6 @@ export const trackSkill = (p: { sk: number[]; rel?: number; sec?: number; db?: n
   track < 4 ? p.sk[track] : [p.rel ?? 0, p.sec ?? 0, p.db ?? 0][track - 4];
 export const marketPay = (lvl: number, yr: number, mgr = false) =>
   Math.round((950 * bandFor(lvl, mgr) * Math.pow(1.018, yr - 1998)) / 50) * 50;
-
-export const TRAITS = [
-  "Fast learner",
-  "Night owl",
-  "Pragmatic",
-  "Perfectionist",
-  "Mentor",
-  "Eager",
-  "Calm",
-  "Ambitious",
-  "Detail-oriented",
-  "Charismatic",
-];
 export const NAMES: Record<string, [string[], string[]]> = {
   ES: [
     ["Lucía", "Pablo", "Marta", "Diego", "Laura", "Javier"],
@@ -391,8 +349,7 @@ export const CNAME: Record<string, string> = {
   RO: "Romania",
   MX: "Mexico",
 };
-keepCountries(CNAME); // [#365] translated wherever a text names a country
-export const HQ = "ES";
+keepCountries(CNAME);
 export const flag = (cc: string) => String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0)));
 
 /** [id, label, posting cost, applicant rate per day, skill bonus] */
@@ -437,44 +394,6 @@ export const POOL: Record<string, number> = {
   NG: 1,
   ...Object.fromEntries(WORLD.map((w) => [w.cc, w.pool])),
 };
-
-/** Women's surnames in languages that inflect them: Kamiński → Kamińska, Novák → Nováková, Ivanov → Ivanova, Kazlauskas → Kazlauskienė. */
-export function femaleSurname(cc: string, x: string): string {
-  switch (cc) {
-    case "PL":
-      return x.replace(/(sk|ck|dzk)i$/, "$1a");
-    case "CZ":
-    case "SK":
-      return /ý$/.test(x) ? x.replace(/ý$/, "á") : /ová$|á$/.test(x) ? x : /a$/.test(x) ? x.replace(/a$/, "ová") : x + "ová";
-    case "LT":
-      return x.replace(/(ius|as|is|us)$/, "ienė");
-    case "LV":
-      return x.replace(/š$/, "a").replace(/ons$/, "one").replace(/s$/, "a");
-    case "MK":
-      return x.replace(/ski$/, "ska");
-    case "IS":
-      return x.replace(/sson$/, "sdóttir");
-    case "TM":
-      return x.replace(/(ýew|ow|ew)$/, "$1a");
-    case "BG":
-    case "RU":
-    case "KZ":
-    case "UZ":
-    case "KG":
-    case "BY":
-    case "AZ":
-    case "TJ":
-      return /(ov|ev|in)$/.test(x) ? x + "a" : x;
-    case "UA":
-      return x.replace(/skyi$/, "ska").replace(/(ov|ev|in)$/, "$1a");
-    case "GR":
-      return x.replace(/os$/, "ou").replace(/is$/, "i").replace(/as$/, "a");
-    default:
-      return x;
-  }
-}
-/** A full name with the surname agreeing with the first name. */
-export const fullName = (cc: string, first: string, last: string) => `${first} ${FEMALE.has(first) ? femaleSurname(cc, last) : last}`;
 
 /** [M120] Side skills: work outside a developer's own role, at a slower pace (a share of their normal output on it).
  * Transfer of learning (Thorndike & Woodworth 1901): the closer the work, the more of the skill carries over. Mobile

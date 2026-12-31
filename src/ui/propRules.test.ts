@@ -1,9 +1,9 @@
 // [#110] A home's running costs, rent tax and lease follow the country it stands in.
+import { newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
-import { ownerCosts, propMonth, leaseYears, type Property } from "../engine/property";
+import { ownerCosts, propMonth, type Property } from "../engine/property";
 import { propRules } from "../engine/data/propRules";
 import { cpi } from "../engine/life";
 import { HOMES } from "../engine/data/life";
@@ -34,8 +34,6 @@ describe("[#110] property rules by country", () => {
     expect(propRules("PL").tax(33000, 71, 2005)).toBeLessThan(20);
     expect(propRules("ES").tax(33000, 71, 2005)).toBeCloseTo(132);
     expect(propMonth(s, flat("krk")).tax).toBe(Math.round(255 * 0.085));
-    expect(leaseYears(s, { city: "krk" })).toBe(1);
-    expect(leaseYears(s, { city: "noi" })).toBe(5);
   });
   it("the card names the costs the country's way", () => {
     const s = newGame(9, "noi", undefined, 2005);

@@ -140,7 +140,7 @@ export function Landing({ pickers }: { pickers: React.ReactNode }) {
             style={{ gap: 14 }}
             onSubmit={(e) => {
               e.preventDefault();
-              startNew(city, name.trim() || undefined);
+              void startNew(city, name.trim() || undefined);
             }}
           >
             <label className="stack" style={{ gap: 4 }}>

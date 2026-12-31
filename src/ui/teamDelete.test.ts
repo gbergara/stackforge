@@ -1,11 +1,8 @@
 // Deleting a team leaves its people employed with no team; the Teams tab announces them and links to assign them.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
-import { newGame } from "../engine";
-import { makePerson } from "../engine/hiring";
-import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { Team as TeamScreen, TeamCard } from "./screens/Team";
 

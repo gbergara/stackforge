@@ -1,9 +1,6 @@
 // [#251] Stale decisions expire when their target changes/gone, and resolving a stale choice fails gracefully.
-import { act } from "../testPlay";
+import { act, expireDecisions, feed, genApp, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { registerNow } from "./incorporation";
-import { feed, expireDecisions, decisionInvalidReason } from "./core";
 import { feedMsg } from "../i18n/messages";
 
 function setup(seed = 251) {
@@ -17,15 +14,16 @@ function setup(seed = 251) {
 describe("[#251] stale decisions", () => {
   it("expires a recruiter candidate decision once the job is closed or candidate gone", () => {
     const s = setup();
-    const job = { id: "j1", role: "backend", lvl: 2, apps: [{ id: "a1", name: "Ana" }] } as never;
-    s.jobs = [job];
+    act(s, { t: "postJob", role: "backend", lvl: 2, sal: 3000, remote: "remote", lang: "", chan: "board", team: "t0" });
+    const job = s.jobs[0];
+    job.apps = [{ ...genApp(s, job), id: "a1", name: "Ana" }];
     const f = feed(s, "decision", feedMsg("Recruiter asks about Ana"), feedMsg("Offer?"), [
-      { label: feedMsg("Offer €3000"), action: { t: "hire", job: "j1", app: "a1", salary: 3000 } },
+      { label: feedMsg("Offer €3000"), action: { t: "hire", job: job.id, app: "a1", salary: 3000 } },
       { label: feedMsg("No, stay within budget"), action: { t: "noop" } },
     ]);
-    expect(decisionInvalidReason(s, f)).toBe("");
+    expireDecisions(s);
+    expect(f.done).toBeUndefined();
     s.jobs = [];
-    expect(decisionInvalidReason(s, f)).toMatch(/job is closed/i);
     expireDecisions(s);
     expect(f.done).toBe(true);
     expect(f.expired).toBe(true);

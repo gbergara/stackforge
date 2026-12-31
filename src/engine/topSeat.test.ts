@@ -1,9 +1,7 @@
 // Stability run on 0.72.1: two or three CTOs (via a move to management, an acquisition or a merger) and
 // "Marc now mentors Marc".
-import { act, setMentor } from "../testPlay";
+import { act, newGame, setMentor } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame } from "./index";
-import { mgrTitle, oneTopSeat } from "./people";
 import type { Person } from "./types";
 
 const company = () => {
@@ -26,18 +24,6 @@ const exec = (s: ReturnType<typeof company>, id: string, since: number) =>
   }) as unknown as Person;
 
 describe("one holder per top title", () => {
-  it("keeps the one longest in the post; the others become Director on the same pay", () => {
-    const s = company();
-    const a = exec(s, "pA", 100),
-      b = exec(s, "pB", 50),
-      c = exec(s, "pC", 300);
-    const pay = (a.salary = 9000);
-    s.people.push(a, b, c);
-    oneTopSeat(s);
-    expect([a.level, b.level, c.level]).toEqual([6, 7, 6]);
-    expect(a.salary).toBe(pay);
-    expect(s.feed.some((f) => f.title === `One ${mgrTitle("backend", 7)}: Person pB`)).toBe(true);
-  });
   it("a mentor and mentee with the same first name are told apart", () => {
     const s = company();
     const m = { ...exec(s, "pM", 0), track: "ic", level: 4, name: "Marc Vidal", sk: [99, 99, 99, 99] } as Person,

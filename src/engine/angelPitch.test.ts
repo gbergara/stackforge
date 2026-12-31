@@ -1,10 +1,8 @@
-import { act } from "../testPlay";
+import { act, createProduct, newGame, registerNow } from "../testPlay";
 import { expect, it } from "vitest";
-import { type GameState, newGame } from "./index";
+import type { GameState } from "./index";
 import { plain } from "../i18n/messages";
 import { funding } from "./funding";
-import { registerNow } from "./incorporation";
-import { createProduct } from "./products";
 
 const pitch = (s: GameState) => funding(s).next!.odds;
 function setup(seed = 7) {

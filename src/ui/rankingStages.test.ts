@@ -1,9 +1,8 @@
+import { newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
-import { newGame, serialize, deserialize } from "../engine";
-import { registerNow } from "../engine/incorporation";
-import { newBooks } from "../engine/ledger";
+import { serialize, deserialize } from "../engine";
 import { stageMetrics, stageOf, type RankRow } from "../engine/ranking";
 import { setLang } from "../i18n";
 import { Path } from "./screens/World";
@@ -34,7 +33,13 @@ function fixture(year = 2005) {
   return { s, row, stage, screen };
 }
 const history = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({ label: String(i), heads: 10, rev: 100000, cost: 0, books: newBooks() }));
+  Array.from({ length: n }, (_, i) => ({
+    label: String(i),
+    heads: 10,
+    rev: 100000,
+    cost: 0,
+    books: { rev: {}, exp: {}, capex: 0, fin: 0, days: 0 },
+  }));
 it("[#387] shows stage requirements and amounts in Spanish", () => {
   setLang("es");
   const { row, screen } = fixture();

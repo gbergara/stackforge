@@ -400,12 +400,6 @@ export function legalCov(s: GameState) {
 }
 /** Who can handle employment paperwork: HR (a recruiter) or Legal. */
 export const hrCan = (s: GameState) => s.people.some((p) => p.role === "recruiter" || p.role === "lawyer");
-/** What the legal team is doing today (their activity line). */
-export function legalActivity(s: GameState) {
-  const b2b = s.people.filter((p) => isB2B(s, p)).length,
-    pend = (s.entities ?? []).filter((e) => e.ready > s.day).length;
-  return { kind: "legal", pending: pend, contractors: b2b } as const;
-}
 
 /** Contractors at real risk, for alerts. */
 export const atRisk = (s: GameState) => s.people.filter((p) => !p.founder && riskOf(s, p) >= 0.08);

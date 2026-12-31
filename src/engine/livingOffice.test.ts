@@ -1,9 +1,7 @@
 // [#267] Living offices: local time/sky, presence classification, per-office summary and remote grouping.
-import { act } from "../testPlay";
+import { act, makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { newGame, type GameState, type Office, type Person, type Sk } from "./index";
-import { registerNow } from "./incorporation";
-import { makePerson } from "./hiring";
+import type { GameState, Office, Person, Sk } from "./index";
 import { dow } from "./core";
 import {
   cityOffset,

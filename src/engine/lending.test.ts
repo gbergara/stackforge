@@ -1,14 +1,10 @@
-import { act, tick, loanPayments, internTick } from "../testPlay";
+import { act, feed, internTick, loanPayments, makePerson, newGame, registerNow, tick, windUp } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { BANK_COLOR, BANKS, bankById } from "./data/banks";
-import { knownBy, myBank, pickBank, resolveBank } from "./banks";
+import { knownBy, myBank, resolveBank } from "./banks";
 import { credit, isGuaranteed, lenderById, lendersNow, loanLender, maxLoan, reqs } from "./finance";
-import { INTERN_DAYS, makePerson } from "./hiring";
 import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
-import { registerNow } from "./incorporation";
-import { feed } from "./core";
-import { type Action, newGame, type GameState } from "./index";
-import { windUp } from "./insolvency";
+import type { Action, GameState } from "./index";
 import type { Loan } from "./types";
 import { feedMsg } from "../i18n/messages";
 
@@ -98,11 +94,11 @@ describe("[#366] banks lend", () => {
     expect(knownBy(s, home)).toBe(true);
     const need = (id: string) => reqs(s, lenderById(s, `${id}/biz`)!).map((r) => r.label);
     expect(need(home)).not.toEqual(need("cajamadrid")); // two savings banks: only one knows you
-    pickBank(s, "me", "cajamadrid");
+    act(s, { t: "pickBank", who: "me", id: "cajamadrid" });
     expect(knownBy(s, "cajamadrid")).toBe(false);
     s.day += 180;
     expect(knownBy(s, "cajamadrid")).toBe(true);
-    pickBank(s, "me", "cajamadrid"); // choosing the same bank again changes nothing
+    act(s, { t: "pickBank", who: "me", id: "cajamadrid" }); // choosing the same bank again changes nothing
     expect(knownBy(s, "cajamadrid")).toBe(true);
   });
   it("ten banks don't mean ten times the credit", () => {
@@ -157,7 +153,6 @@ describe("[#364/#160] internships end", () => {
   };
   it("asks once, then says goodbye after two weeks without an answer", () => {
     const { s, p } = intern();
-    expect(INTERN_DAYS).toBeLessThanOrEqual(183);
     for (let i = 0; i < 10; i++) tick(s);
     const asks = () => s.feed.filter((f) => f.choices?.some((c) => c.action.t === "keepIntern")).length;
     expect(asks()).toBe(1);
@@ -179,7 +174,6 @@ describe("[#364/#160] internships end", () => {
     expect(s.people).toContain(p);
   });
   it("uses four months and respects each country's legal cap", () => {
-    expect(INTERN_DAYS).toBe(120);
     expect(internMonths("ES")).toBe(4);
     expect(internDays("ES")).toBe(120);
     expect(internMaxDays("ES")).toBe(182);

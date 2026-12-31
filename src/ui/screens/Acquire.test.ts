@@ -1,10 +1,7 @@
-import { act } from "../../testPlay";
+import { act, dealsMonth, newGame, seedWorld } from "../../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { newGame } from "../../engine";
-import { dealsMonth } from "../../engine/acquisitions";
-import { seedWorld } from "../../engine/ranking";
 import { Acquire } from "./Acquire";
 
 it("rounds growth and margins before choosing a sign, including after due diligence", () => {

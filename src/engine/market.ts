@@ -1,5 +1,3 @@
-import { daysBetween } from "./core";
-import { feedMsg } from "../i18n/messages";
 import { kept } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
@@ -17,10 +15,9 @@ import { kept } from "../i18n/core";
 //  - Selling your own shares waits for the 180-day lock-up (standard in IPO underwriting agreements) and pays tax
 //    on the gain; buybacks and new share issues change everyone's stake in proportion.
 import type { GameState } from "./types";
-import { dateOf, feed, fmt$, year } from "./core";
+import { dateOf, year } from "./core";
 import { mrr, preTax } from "./ledger";
 import { multiple } from "./funding";
-import { boardAtListing } from "./board";
 
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
 export interface Exchange {
@@ -312,21 +309,6 @@ export const fundamental = (s: GameState) =>
   s.stock
     ? Math.max(0.01, (mrr(s) * 12 * multiple(s) - lossDrag(s) + s.cash - s.loans.reduce((a, l) => a + l.bal, 0)) / s.stock.shares)
     : 0;
-/** Revenue of the last full quarter (three closed months). */
-const qRev = (s: GameState) => s.monthly.slice(-3).reduce((a, x) => a + (x.rev ?? 0), 0);
-/** Results come out on about the 25th of the month after a quarter ends (Jan, Apr, Jul, Oct). */
-export function nextEarnDay(s: GameState, from: number) {
-  const t0 = +new Date(s.start),
-    d = new Date(t0 + from * 864e5);
-  for (let m = d.getMonth(), y = d.getFullYear(), i = 0; i < 6; i++, m++) {
-    const q = new Date(y, m, 25);
-    if (q.getMonth() % 3 === 0) {
-      const day = daysBetween(new Date(t0), q);
-      if (day > from) return day;
-    }
-  }
-  return from + 91;
-}
 export const LOCKUP = 180;
 /** [#91] Euronext's members, and the year each joined: Paris, Amsterdam and Brussels merged in September 2000; Lisbon
  * 2002, Dublin 2018, Oslo 2019, Milan 2021 (Euronext, "History"). */
@@ -334,43 +316,6 @@ const EURONEXT: Record<string, number> = { FR: 0, NL: 2000, BE: 2000, PT: 2002, 
 /** Where a company lists by default: its home market (Euronext for its members, from the year they joined), or NASDAQ. */
 export const homeExchange = (cc: string, y = 9999): ExId =>
   cc === "ES" ? "ibex" : cc === "DE" ? "dax" : cc === "GB" ? "ftse" : (EURONEXT[cc] ?? 9999) <= y ? "cac" : "nasdaq";
-export const tickerOf = (name: string) =>
-  name
-    .replace(/[^A-Za-z]/g, "")
-    .toUpperCase()
-    .slice(0, 4)
-    .padEnd(3, "X");
-/** The IPO: shares start at the round's post-money value ÷ 100M shares. */
-export function listCompany(s: GameState, post: number, cc: string) {
-  ensureMarket(s);
-  const ex = s.ipoEx ?? homeExchange(cc, year(s)),
-    shares = 100_000_000,
-    price = +(post / shares).toFixed(2);
-  s.stock = {
-    ex,
-    ticker: tickerOf(s.company?.name ?? "SFG"),
-    shares,
-    price,
-    ipoDay: s.day,
-    ipoPrice: price,
-    lockUntil: s.day + LOCKUP,
-    hist: [[s.day, price]],
-    div: 0,
-    nextEarn: nextEarnDay(s, s.day + 30),
-    prevQRev: qRev(s),
-  };
-  boardAtListing(s); // [#155]
-  const e = exById(ex);
-  feed(
-    s,
-    "good",
-    feedMsg("{{ticker}} starts trading on the {{name}}", { ticker: s.stock.ticker, name: e.name }),
-    feedMsg(
-      "{{v0}} a share, a market value of {{v1}}. You can't sell your own shares for {{LOCKUP}} days (the lock-up). Finance → Markets.",
-      { v0: fmt$(price), v1: fmt$(post), LOCKUP },
-    ),
-  );
-}
 export const marketCap = (s: GameState) => (s.stock ? s.stock.price * s.stock.shares : 0);
 export const myStakeValue = (s: GameState) => (marketCap(s) * (s.cap?.[0]?.pct ?? 0)) / 100;
 /** [#152] New shares a listed company can still issue this year without a full prospectus: under 20% of the shares

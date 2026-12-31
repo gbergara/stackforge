@@ -2,13 +2,11 @@ import { tr } from "../i18n/core";
 import { idx, personalTax, selfMonthly, selfScheme } from "./pit";
 import { ssRate } from "./data/countries";
 import { fxRate } from "./countryInfo";
-import { feedMsg } from "../i18n/messages";
 import { homeCc } from "./data/offices";
 // Self-employment in Spain: RETA social security, the minimum-wage "habitual activity" threshold,
 // Modelo 347 cross-checks, and what happens if you're caught (or come forward). [M55]
 import type { GameState } from "./types";
-import { feed, fmt$, year, dateOf } from "./core";
-import { spend } from "./ledger";
+import { year } from "./core";
 
 /** Spanish minimum wage (SMI), € per month, paid 14 times a year (BOE royal decrees). */
 export const SMI: Record<number, number> = {
@@ -140,46 +138,6 @@ export function selfFallback(cc: string, y: number, monthlyPay: number): number 
   const minBase = baseMin(y) * (idx(cc, y) / idx("ES", y));
   return Math.round(ssRate(cc, y) * Math.max(monthlyPay, minBase));
 }
-
-/** Record client income earned while unregistered. */
-export function informalIncome(s: GameState, client: string, amt: number) {
-  if (s.company) return;
-  roll(s);
-  const f = s.informal,
-    lim = informalLimit(f.yr, homeCc(s)),
-    before = f.inc;
-  f.inc += amt;
-  f.by[client] = (f.by[client] || 0) + amt;
-  if (f.inc > lim) f.untaxed += f.inc - Math.max(lim, before);
-  if (before <= lim * 0.75 && f.inc > lim * 0.75 && f.inc <= lim)
-    feed(
-      s,
-      "",
-      feedMsg("Nearly a habitual freelancer"),
-      feedMsg(
-        "You've invoiced {{v0}} unregistered this year. Above {{v1}} (the yearly minimum wage) the law says you must register as self-employed.",
-        { v0: fmt$(f.inc), v1: fmt$(lim) },
-      ),
-    );
-  if (before <= lim && f.inc > lim)
-    feed(
-      s,
-      "bad",
-      feedMsg("You should be registered now"),
-      feedMsg(
-        "{{v0}} this year is over the {{v1}} limit. Every month unregistered builds up social security you owe. Register in Company. Coming forward costs a 10% surcharge; getting caught costs far more.",
-        { v0: fmt$(f.inc), v1: fmt$(lim) },
-      ),
-    );
-}
-function roll(s: GameState) {
-  const y = year(s);
-  if (s.informal.yr !== y) {
-    s.informal.yr = y;
-    s.informal.inc = 0;
-    s.informal.by = {};
-  }
-}
 /** Who tells Hacienda about you: business clients over €3,005 a year (Modelo 347). Product sales to consumers aren't
  * reported, except through platforms from 2023 (DAC7, Ley 13/2023: app stores and marketplaces report sellers over 30 sales or €2,000). */
 export const onlineIncome = (s: GameState) =>
@@ -201,41 +159,3 @@ export const backBill = (s: GameState, surcharge: number, penalty: number) => {
   const irpf = Math.round(s.informal.untaxed * tr0 * (1 + (penalty || surcharge)));
   return { ss, irpf, total: ss + irpf };
 };
-function settle(s: GameState, surcharge: number, penalty: number, why: string) {
-  const b = backBill(s, surcharge, penalty);
-  if (b.ss)
-    spend(
-      s,
-      "Taxes|Back social security",
-      b.ss,
-      `${s.informal.owed.toFixed(1)} months of ${homeCc(s) === "ES" ? "RETA" : (selfScheme(homeCc(s), year(s))?.sch.name ?? "self-employed contributions")} + ${Math.round(surcharge * 100)}% ${why}`,
-    );
-  if (b.irpf)
-    spend(
-      s,
-      "Taxes|Back income tax",
-      b.irpf,
-      `Tax on ${fmt$(s.informal.untaxed)} undeclared${penalty ? ` + ${Math.round(penalty * 100)}% penalty` : ` + ${Math.round(surcharge * 100)}% late surcharge`}`,
-    );
-  s.informal.owed = 0;
-  s.informal.untaxed = 0;
-  return b;
-}
-/** Called when you register: come forward voluntarily if you owe anything. */
-export function onRegister(s: GameState) {
-  s.regDay = s.day;
-  if (s.informal.owed > 0 || s.informal.untaxed > 0) {
-    s.noPlana = true;
-    const b = settle(s, 0.1, 0, "late-registration surcharge");
-    feed(
-      s,
-      "",
-      feedMsg("Back payments settled"),
-      feedMsg(
-        "You registered late, so you paid {{v0}} of back social security and tax with a 10% surcharge. No penalty for coming forward, but no new-registrant discount either.",
-        { v0: fmt$(b.total) },
-      ),
-    );
-  }
-  void dateOf;
-}
