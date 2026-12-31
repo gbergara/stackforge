@@ -1,5 +1,5 @@
 // [#36] The error-budget policy halts feature work; out-of-hours incidents page the on-call engineer.
-import { act } from "../testPlay";
+import { act, ebPolicyDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,7 +8,7 @@ import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
-import { ebPolicyDay, OFF_HOURS, pageAtNight, pages, rota } from "../engine/reliability";
+import { OFF_HOURS, pageAtNight, pages, rota } from "../engine/reliability";
 import { productBuckets } from "../engine/work";
 import { fnv } from "../engine/rng";
 import { Reliability } from "./screens/Products";
@@ -42,7 +42,7 @@ describe("[#36] error-budget policy and on-call", () => {
     const { s, p, dev } = setup();
     expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(true);
     p.incidents = [{ d: s.day - 3, h: 5, users: 5000, cause: "a bad deploy" }];
-    ebPolicyDay(s, p);
+    ebPolicyDay(s);
     expect(p.ebHalt).toBe(s.day);
     const b = productBuckets(p, dev);
     expect(b.some(([k]) => k === "F")).toBe(false);
@@ -50,13 +50,13 @@ describe("[#36] error-budget policy and on-call", () => {
     expect(s.feed.some((f) => /feature releases stop/.test(JSON.stringify(f.title)))).toBe(true);
     expect(renderToStaticMarkup(createElement(Reliability, { s, p }))).toContain("Feature releases stopped");
     s.day += 31;
-    ebPolicyDay(s, p);
+    ebPolicyDay(s);
     expect(p.ebHalt).toBeUndefined();
     s.day -= 31;
-    ebPolicyDay(s, p);
+    ebPolicyDay(s);
     expect(p.ebHalt).toBeDefined();
     act(s, { t: "ebPolicy", id: p.id, on: false });
-    ebPolicyDay(s, p);
+    ebPolicyDay(s);
     expect(p.ebHalt).toBeUndefined();
     expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(true);
   });

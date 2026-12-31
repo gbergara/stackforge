@@ -1,6 +1,7 @@
+import { productDay } from "../testPlay";
 import { expect, it } from "vitest";
 import { newGame, serialize, deserialize } from "./index";
-import { createProduct, productDay } from "./products";
+import { createProduct } from "./products";
 import { oneOffSales, logTx } from "./ledger";
 
 it("keeps one-time sponsorship payments by product across saves and ledger rollover", () => {
@@ -16,7 +17,7 @@ it("keeps one-time sponsorship payments by product across saves and ledger rollo
   for (let i = 0; i < 60 && p.deals < 2; i++) {
     s.day++;
     p.gtm.sales = 100;
-    productDay(s, p);
+    productDay(s);
   }
   expect(p.deals).toBe(2);
   const payments = p.sponsorships!;

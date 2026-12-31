@@ -297,20 +297,6 @@ export const teamsByPerson = (s: GameState): ReadonlyMap<string, Team> => {
 export const firstName = (p: Person) => (p.founder ? "You" : p.name.split(" ")[0]);
 export const isSolo = (s: GameState) => s.people.length === 1;
 
-/** Change reputation and record why. Repeated reasons within 30 days are merged into one line. */
-export function repAdd(s: GameState, d: number, why: string) {
-  if (!d) return;
-  const before = s.rep;
-  s.rep = Math.max(0, Math.min(100, s.rep + d));
-  const real = s.rep - before;
-  const last = s.repLog.find((e) => e.why === why && s.day - e.day < 30);
-  if (last) last.d += real;
-  else {
-    s.repLog.push({ day: s.day, d: real, why });
-    if (s.repLog.length > 300) s.repLog.shift();
-  }
-}
-
 /** Unanswered decisions don't wait forever: after 45 days, at the end of the year for the pay review, or at once
  * when the person, job, candidate, team or office they refer to has changed/gone. They close as "expired"
  * (nothing happens); clicking a stale choice fails with a clear message instead of applying a wrong action. */

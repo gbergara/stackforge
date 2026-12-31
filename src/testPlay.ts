@@ -192,3 +192,13 @@ export const rivalsMonth = part(41);
 export const lifeTick = personalTick;
 export const propertyTick = personalTick;
 export const homeMarketTick = personalTick;
+
+/** the day of every product: users, outages, the error budget, an older version, sponsors */
+export const productDay = productDays;
+export const reliabilityDay = productDays;
+export const ebPolicyDay = productDays;
+export const legacyDay = productDays;
+/** what your accountant and your estate agent notice about your property */
+export const propertyTips = part(53);
+/** meetings, and what a delegated manager answers: goals, posts, pay, holidays */
+export const briefTick = part(31);

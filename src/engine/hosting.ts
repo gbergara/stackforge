@@ -247,9 +247,6 @@ export function channelOf(p: ChannelProduct, y: number, annual = 0): ChannelInfo
     appStore,
   };
 }
-/** channel + store commissions on an amount of revenue (monthly or per sale), € */
-export const channelFee = (p: ChannelProduct, y: number, revenue: number, annual = 0) =>
-  revenue > 0 ? revenue * channelOf(p, y, annual).feeRate : 0;
 /** cost of physical media and packaging for `copies` sold, € */
 export const mediaCost = (p: ChannelProduct, y: number, copies: number, annual = 0) => {
   const c = channelOf(p, y, annual);

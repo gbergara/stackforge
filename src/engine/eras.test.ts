@@ -1,9 +1,9 @@
-import { act } from "../testPlay";
+import { act, productDay } from "../testPlay";
 import { expect, it } from "vitest";
 import { newGame } from "./index";
 import { eraReadout, industryEra, investorInterest } from "./eras";
 import { climate, pitchOdds } from "./funding";
-import { createProduct, productDay } from "./products";
+import { createProduct } from "./products";
 
 const web = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
 function at(date: string) {
@@ -47,7 +47,7 @@ it("changes the acquisition breakdown and avoids stacking overlapping platform b
     const s = at("2010-07-01");
     const p = createProduct(s, { name: "Ledger", cat: "saas", model: "sub", stack: { ...web, host }, features: ["Invoicing"] });
     p.stage = "live";
-    productDay(s, p);
+    productDay(s);
     return p.fx.why!.gain;
   }
   expect(simulate("cloud")).toBeGreaterThan(simulate("closet"));

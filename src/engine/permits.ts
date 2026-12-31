@@ -2,9 +2,8 @@ import { tr } from "../i18n/core";
 // [#18] Work permits: who may work where without one (EU/EEA free movement by real dates, Switzerland, the Nordic union,
 // the Common Travel Area, Brexit, future accessions), and the best permit route for a hire or a move when one is needed.
 // Rules only: the waiting list itself (s.permits) is resolved by permitTick in permitTick.ts.
-import type { GameState, Permit, Person } from "./types";
-import { spend } from "./ledger";
-import { dateOf, fmt$, rng, uid } from "./core";
+import type { GameState, Person } from "./types";
+import { dateOf, fmt$ } from "./core";
 import { fnv } from "./rng";
 import { roleOf } from "./data/people";
 import { cityById } from "./data/offices";
@@ -191,29 +190,6 @@ export const permitLabels = () => [
   tr("Global Talent Stream"),
   tr("Intra-company transferee permit"),
 ];
-
-/** Start a permit: the employer pays the fees now; the decision comes after the route's processing time. */
-export function startPermit(
-  s: GameState,
-  x: Omit<Permit, "id" | "start" | "ready" | "refuse" | "fee" | "route" | "routeName">,
-  o: RouteOffer,
-): Permit {
-  const r = rng(s),
-    days = o.route.need === "h1b" ? o.days : Math.round(r.range(o.route.days[0], o.route.days[1]));
-  const pm: Permit = {
-    ...x,
-    id: uid(s, "wp"),
-    start: s.day,
-    ready: s.day + days,
-    refuse: o.refuse,
-    fee: o.fee,
-    route: o.route.id,
-    routeName: o.route.name,
-  };
-  if (o.fee) spend(s, "Recruiting|Work permits", o.fee, `${o.route.name} for ${x.name}`);
-  (s.permits ??= []).push(pm);
-  return pm;
-}
 
 /** [#18] What a candidate would need to come and work in `dest` (null: nothing; remote hires never need one). Interns
  * come on study or exchange schemes, so they don't count here. */

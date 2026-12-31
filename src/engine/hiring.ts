@@ -2,35 +2,22 @@ import { officeName } from "./offices";
 import { firstNameFor, sexOfName, womenShare } from "./sex";
 import { ncPenalty, signClauses } from "./clauses";
 import { teamMsg } from "./teamNames";
-import { hireNeed, startPermit, type RouteOffer } from "./permits";
-import { feedMsg, listMsg, renderMessage, type FeedMessage } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { tr } from "../i18n/core";
-import { engOptions, b2bPremium, hrCan, type Eng } from "./employment";
+import type { Eng } from "./employment";
 import { CONTINENT_OF } from "./data/atlas/parse";
-import { ceoArrives, isCLevel, seatHolder } from "./exec";
-import { welcomeBack } from "./boomerang";
+import { ceoArrives, seatHolder } from "./exec";
 import { homeCc } from "./data/offices";
 import { mgrTitle } from "./people";
 import { hqCountry } from "./ledger";
-import { deptCap, recruiterFor, officeSkill } from "./hr";
+import { deptCap } from "./hr";
 // Hiring: job posts attract applicants (Poisson), interviews reveal skill, offers are accepted
 import { marketRole, payLevel, rolePay } from "./wages";
 // with a logistic probability in offered pay ÷ asking pay.
 import { careStart, relStart, secStart, dbStart, craftOf, postTitle, titleOf } from "./people";
-import {
-  autoHirePlacement,
-  defaultHireOffice,
-  deskNeed,
-  desksUsedAll,
-  hiringPrefs,
-  seatNew,
-  roomIn,
-  officesWithRoom,
-  officeCap,
-  desksUsed,
-} from "./offices";
+import { autoHirePlacement, defaultHireOffice, deskNeed, desksUsedAll, hiringPrefs, seatNew, roomIn, officesWithRoom } from "./offices";
 import type { Applicant, GameState, Inbound, JobPost, Person, RoleId, Sk, Team } from "./types";
-import { CHANNELS, CNAME, HQ, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, topRole, POOL, fullName } from "./data/people";
+import { CHANNELS, HQ, NAMES, ROLES, TRAITS, marketPay, payDraw, roleOf, topRole, POOL, fullName } from "./data/people";
 import { roleTools } from "./data/roleTools";
 import { STACKS, TECH, type StackGroup } from "./data/tech";
 import { feed, fmt$, rng, uid, year } from "./core";
@@ -41,7 +28,7 @@ import { capacity, levelFor, core, leadShare } from "./people";
 import { teamHeadroom } from "./budget";
 import { cityById } from "./data/offices";
 import { TOP_IC, TOP_MGR, LV_MIN, M_MIN } from "./data/people";
-import { internDays, INTERN_DEFAULT_DAYS } from "./data/internLaw";
+import { INTERN_DEFAULT_DAYS } from "./data/internLaw";
 
 /** [Run4] One CEO and one COO: an executive role can't be hired while someone holds it or a post for it is open. */
 function takenMsg(s: GameState, role: string, ignoreJobs = false): FeedMessage | null {
@@ -335,11 +322,6 @@ export function hiringCeiling(s: GameState, j: JobPost): number {
   }
   return Math.round(cap / 50) * 50;
 }
-/** [M120] Free desks a hire can use now in the post's office (people on the books, not other open posts). */
-export const freeDesks = (s: GameState, j: JobPost) => {
-  const o = s.offices.find((x) => x.id === (j.office ?? s.hq));
-  return o && !o.sublet?.whole ? officeCap(s, o) - desksUsed(s, o) : 0;
-};
 /** [M120] The skill bar for a level, in the skill the role is judged on: support staff on Support, which starts at
  * 25 + 12 × level (a Mid ≈ 37, a Senior ≈ 49); everyone else 90% of the level's minimum (mixed roles like full-stack
  * blend in a weaker skill). Less 3 points: an interviewer's read is noisy. */
@@ -371,136 +353,6 @@ export function delegateBriefs(s: GameState) {
       j.brief.minSk = hireBar(j.role, j.lvl, !!j.mgr);
       j.brief.maxSal = hiringCeiling(s, j) || j.sal;
     }
-}
-export function briefTick(s: GameState) {
-  // [M120] interview rounds twice a week (Monday and Thursday)
-  if (s.day % 7 !== 4 && s.day % 7 !== 1) return;
-  delegateBriefs(s);
-  const hr = deptCap(s, "people");
-  for (const j of [...s.jobs]) {
-    const b = j.brief;
-    const mgr = b?.by ? s.people.find((p) => p.id === b.by) : undefined;
-    if (!b || (!hr.cap && !mgr)) continue;
-    // [M120] a manager interviews with their leadership as the read of people (σ = 15 × (1 − leadership/100))
-    const rec = mgr ? undefined : recruiterFor(s, j),
-      r = rng(s),
-      sd = 15 * (1 - (mgr ? (mgr.lead ?? 40) / 100 : rec ? officeSkill(rec) : hr.best)),
-      where = jobCountry(s, j),
-      first = (mgr?.name ?? rec?.name ?? hr.who).split(" ")[0];
-    const modes = b.modes?.length ? b.modes : [j.remote];
-    const seen = j.apps.map((a) => {
-      interviewRead(s, a); // [#140]
-      const real = craftOf(j.role, a.sk, careStart(j.role, levelFor(a.sk.reduce((m, v) => Math.max(m, v), 0)), a.sk[3])).v;
-      // the recruiter offers the allowed mode they like best: the cheapest to sign
-      const mode = modes
-        .slice()
-        .sort((x, y) => askFor(s, a, x, true, where) - askFor(s, a, y, true, where) || (x === j.remote ? -1 : 1))[0];
-      return { a, est: real + r.gauss(0, sd), mode, ask: askFor(s, a, mode, true, where) };
-    });
-    const fit = seen.filter((x) => x.est >= b.minSk).sort((x, y) => y.est - x.est);
-    // [M120] offer every fitting candidate within the ceiling, best first, until the post's openings are filled
-    const hired: { name: string; line: FeedMessage }[] = [];
-    for (const ok of fit.filter((x) => x.ask <= b.maxSal)) {
-      if (!s.jobs.includes(j)) break;
-      // a manager checks there's a desk for them and the team's budget still takes the post
-      if (mgr) {
-        const desk = ok.mode === "remote" || freeDesks(s, j) >= deskNeed(ok.mode) - 1e-9,
-          budget = hiringCeiling(s, j) > 0;
-        if (!desk || !budget) {
-          if (!b.held) {
-            b.held = true;
-            feed(
-              s,
-              "",
-              feedMsg("{{first}} is holding the {{v1}} hire", { first, v1: postTitle(j.role, j.lvl, j.mgr) }),
-              feedMsg("{{name}} fits (skill about {{v1}}, {{v2}}/month), but {{v3}}. {{first}} will hire once that's sorted.", {
-                name: ok.a.name,
-                v1: Math.round(ok.est),
-                v2: fmt$(ok.ask),
-                v3: !desk
-                  ? feedMsg("there's no free desk at {{v0}}: lease more desks or allow remote on the post", {
-                      v0: s.offices.find((o) => o.id === (j.office ?? s.hq))?.name ?? feedMsg("the office"),
-                    })
-                  : feedMsg("{{v0}}'s salary budget is used up: raise it in Finance → Budget", {
-                      v0: s.teams.find((t) => t.id === j.team)?.name ?? feedMsg("the team"),
-                    }),
-                first,
-              }),
-            );
-          }
-          break;
-        }
-        b.held = undefined;
-      }
-      // [M120] their own number (where they'd work), not the post's figure: a remote hire from a cheaper market
-      // shouldn't be paid the HQ rate, nor a Mid the Senior rate the post was budgeted at
-      const sal = Math.min(b.maxSal, ok.ask);
-      let msg = offerTo(s, j.id, ok.a.id, sal, ok.mode),
-        paid = sal;
-      // they name a counter within the ceiling: accept it on the spot
-      if (msg && ok.a.counter && ok.a.counter <= b.maxSal && s.jobs.includes(j) && j.apps.includes(ok.a)) {
-        paid = ok.a.counter;
-        msg = offerTo(s, j.id, ok.a.id, paid, ok.mode);
-      }
-      if (msg === "")
-        hired.push({
-          name: ok.a.name,
-          line: feedMsg("{{name}} (skill about {{v1}}, {{v2}}/month)", { name: ok.a.name, v1: Math.round(ok.est), v2: fmt$(paid) }),
-        });
-      else if (msg) feed(s, "", feedMsg("{{first}}: {{text}}", { first, text: msg }), "");
-    }
-    if (hired.length)
-      feed(
-        s,
-        "good",
-        hired.length === 1
-          ? feedMsg("{{first}} hired {{name}}", { first, name: hired[0].name })
-          : feedMsg("{{first}} hired {{n}} people", { first, n: hired.length }),
-        feedMsg("For the {{v0}} job {{v1}}: {{v2}}. Bar: {{minSk}}, ceiling {{v4}}/month.", {
-          v0: postTitle(j.role, j.lvl, j.mgr),
-          v1: mgr ? feedMsg("(delegated hiring)") : feedMsg("you handed over"),
-          v2: listMsg(hired.map((h) => h.line)),
-          minSk: b.minSk,
-          v4: fmt$(b.maxSal),
-        }),
-      );
-    for (const x of fit.filter((y) => y.ask > b.maxSal && !y.a.flagged && !mgr).slice(0, 1)) {
-      // managers stay inside the ceiling
-      x.a.flagged = true;
-      feed(
-        s,
-        "decision",
-        feedMsg("{{first}} asks about {{name}}", { first, name: x.a.name }),
-        feedMsg(
-          "Strong for the {{v0}} job: skill about {{v1}} by {{first}}'s read (your bar: {{minSk}}), but wants {{v4}}/month, above your maximum of {{v5}}.",
-          { v0: postTitle(j.role, j.lvl, j.mgr), v1: Math.round(x.est), first, minSk: b.minSk, v4: fmt$(x.ask), v5: fmt$(b.maxSal) },
-        ),
-        [
-          {
-            label: feedMsg("Offer {{v0}}, {{mode}}", { v0: fmt$(x.ask), mode: x.mode }),
-            action: { t: "hire", job: j.id, app: x.a.id, salary: x.ask, mode: x.mode },
-          },
-          { label: feedMsg("No, stay within budget"), action: { t: "noop" } },
-        ],
-      );
-    }
-    if (!fit.length && !b.told && s.day - b.day > 45) {
-      b.told = true;
-      const best = seen.sort((x, y) => y.est - x.est)[0];
-      feed(
-        s,
-        "",
-        feedMsg("{{first}}: no match yet for {{v1}}", { first, v1: postTitle(j.role, j.lvl, j.mgr) }),
-        feedMsg("{{length}} interviewed in {{v1}} days{{v2}}. Lower the bar, raise the salary, or wait.", {
-          length: seen.length,
-          v1: s.day - b.day,
-          v2: best
-            ? feedMsg("; the strongest was about {{v0}} against your bar of {{minSk}}", { v0: Math.round(best.est), minSk: b.minSk })
-            : "",
-        }),
-      );
-    }
-  }
 }
 
 // ---------- people who come to you: unsolicited applications and internships ----------
@@ -630,98 +482,6 @@ export function acceptP(
   const feel = sal / (1 + ncPenalty(s, where ?? hqCountry(s)));
   return 1 / (1 + Math.exp(-(14 * Math.log(feel / outside) + other)));
 }
-/** After a refusal they may name a number (Raiffa: the reservation price leaks in a counter).
- *  The counter is the same displayed ask for this mode and country, never above it; matching it is final. */
-function declined(
-  s: GameState,
-  a: Applicant,
-  sal: number,
-  remote: JobPost["remote"],
-  where: string | undefined,
-  drop: () => void,
-): FeedMessage {
-  if (!a.counter) {
-    const want = askFor(s, a, remote, knowsAsk(a), where);
-    if (want > sal) {
-      a.counter = want;
-      return feedMsg("{{v0}} turned down {{v1}}, but would sign for {{v2}}.", { v0: a.name.split(" ")[0], v1: fmt$(sal), v2: fmt$(want) });
-    }
-  }
-  drop();
-  return feedMsg("{{v0}} declined and took another job.", { v0: a.name.split(" ")[0] });
-}
-function offerTo(
-  s: GameState,
-  jobId: string,
-  appId: string,
-  salary?: number,
-  mode?: JobPost["remote"],
-  eng?: Eng,
-  provider?: string,
-): FeedMessage | string {
-  const r = rng(s);
-  const j0 = s.jobs.find((x) => x.id === jobId),
-    a = j0?.apps.find((x) => x.id === appId);
-  if (!j0 || !a) return "";
-  const j = { ...j0, remote: mode ?? j0.remote }; // the work mode you offer them (negotiable, per candidate)
-  const why = blockMsg(s, j.remote);
-  if (why) return why;
-  const sal = Math.round(salary ?? j.sal);
-  // a floor relative to the market where they'd work (a sanity check, not a legal minimum wage): 40% of the median
-  const floor = Math.max(50, Math.round((jobMarket(s, { ...j, from: j.remote === "remote" ? a.cc : j.from }) * 0.4) / 50) * 50);
-  if (!(sal >= floor)) return feedMsg("Offer at least {{v0}} a month.", { v0: fmt$(floor) });
-  // [M123] the legal way you take them on: employee (needs your entity there), EOR, contractor or freelancer
-  const of = s.offices.find((o) => o.id === j.office) ?? s.offices.find((o) => o.id === s.hq),
-    offCc = of ? cityById(of.city).cc : undefined;
-  const opts = engOptions(s, a.cc, j.remote, sal, offCc);
-  const dflt = (["employee", ...(s.delegate.employment && hrCan(s) ? ["eor"] : []), "contractor"] as Eng[]).find(
-    (k) => opts.find((o) => o.eng === k)?.ok,
-  )!;
-  const e = eng ?? dflt,
-    opt = opts.find((o) => o.eng === e)!;
-  if (!opt.ok) return opt.why;
-  const wcc = j.remote === "remote" ? a.cc : (offCc ?? hqCountry(s)),
-    where = jobCountry(s, j),
-    // the displayed offer is base salary; contractors and freelancers invoice their rate with their own social security
-    paid = e === "contractor" || e === "freelance" ? Math.round(sal * b2bPremium(wcc, year(s), e)) : sal;
-  // they've named their number after turning you down: the same or less again is a no, without a second roll
-  const taken = takenMsg(s, j.role, true); // [Run4] the post was open, but someone holds the seat by now
-  if (taken) return taken;
-  if (a.counter && sal < a.counter)
-    return feedMsg("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
-  if (!r.chance(acceptP(s, a, sal, j.remote, true, where)))
-    return declined(s, a, sal, j.remote, where, () => {
-      j0.apps = j0.apps.filter((x) => x !== a);
-    });
-  if (j.chan === "recruiter") spend(s, "Recruiting|Recruiter fees", Math.round(j.sal * 12 * 0.15), `Recruiter fee for hiring ${a.name}`);
-  // [M119] a post for several people stays open until the last one is filled
-  const left = (j0.count ?? 1) - 1;
-  if (left > 0) {
-    j0.count = left > 1 ? left : undefined;
-    j0.apps = j0.apps.filter((x) => x !== a);
-  } else s.jobs = s.jobs.filter((x) => x !== j0);
-  const h: PendingHire = {
-    src: "offer",
-    a,
-    role: j.role,
-    sal: paid,
-    eng: e,
-    provider: e === "eor" ? (provider ?? opt.provider) : undefined,
-    mode: j.remote,
-    mgr: j.mgr,
-    lvl: j.lvl,
-    office: j.office,
-    team: j.team,
-  };
-  // [#18] coming to live and work here from a country without free movement: they join when the permit is granted
-  {
-    const dest = workCc(s, j.office),
-      need = hireNeed(s, a, j.role, sal, j.remote, dest);
-    if (need) return waitForPermit(s, h, dest, need, left);
-  }
-  admitHire(s, h, left);
-  return "";
-}
 /** [#18] The country an on-site or hybrid hire would live in: the job's office, else headquarters. */
 export const workCc = (s: GameState, office?: string) => {
   const o = s.offices.find((x) => x.id === office) ?? s.offices.find((x) => x.id === s.hq);
@@ -740,23 +500,6 @@ export interface PendingHire {
   lvl?: number;
   office?: string;
   team: string;
-}
-function waitForPermit(s: GameState, h: PendingHire, dest: string, need: RouteOffer, left = 0): FeedMessage {
-  const pm = startPermit(s, { kind: "hire", name: h.a.name, cc: h.a.cc, dest, hire: h }, need);
-  const v = { name: h.a.name, route: { key: pm.routeName }, days: pm.ready - s.day, country: CNAME[dest] ?? dest };
-  feed(
-    s,
-    "good",
-    feedMsg("{{name}} accepted: waiting for a work permit", { name: h.a.name }),
-    feedMsg(
-      "{{v0}}{{name}} needs a permit to work in {{country}}: {{route}}. The decision takes about {{days}} days; they join the day it's granted. Team → Hiring shows it.",
-      {
-        ...v,
-        v0: left > 0 ? feedMsg("{{left}} more to hire on this post. ", { left }) : "",
-      },
-    ),
-  );
-  return feedMsg("{{name}} said yes. They need a permit first: {{route}}, about {{days}} days.", v);
 }
 function hireNews(s: GameState, p: Person, team?: Team, left = 0, returning = false) {
   const details = {
@@ -787,55 +530,6 @@ export function admitDirect(s: GameState, p: Person, lvl: number) {
   if (p.role === "ceo") ceoArrives(s);
   equipNewHire(s, p);
   hireNews(s, p);
-}
-/** Take someone on: their card, desk, team, equipment, and the news. */
-export function admitHire(s: GameState, h: PendingHire, left = 0): Person {
-  const a = h.a as Inbound,
-    p = makePerson(s, a, h.role, h.sal);
-  if (h.src === "inbound") {
-    p.mode = h.mode === "onsite" ? undefined : h.mode;
-    if (h.eng) {
-      p.eng = h.eng;
-      if (h.eng === "eor") {
-        p.eor = h.provider;
-        s.eorAcc ??= {};
-        s.eorAcc[p.eor!] ??= { since: s.day, plan: "monthly" };
-      }
-      if (h.eng === "freelance") p.until = s.day + 182;
-    }
-    seatNew(s, p);
-    p.potential = a.potential;
-    if (a.intern) {
-      const cc = h.mode === "remote" ? a.cc : inboundCountry(s, h.mode);
-      p.internUntil = s.day + internDays(cc);
-      p.level = 0;
-    }
-    if (a.back) welcomeBack(s, a, p);
-  } else {
-    const e = h.eng ?? "employee";
-    p.eng = e;
-    if (e === "eor") {
-      p.eor = h.provider;
-      s.eorAcc ??= {};
-      s.eorAcc[p.eor!] ??= { since: s.day, plan: "monthly" };
-    }
-    if (e === "freelance") p.until = s.day + 182;
-    p.mode = h.mode === "onsite" ? undefined : h.mode;
-    if (h.mgr && (h.lvl ?? 0) >= 3) {
-      p.track = "mgr";
-      p.level = h.lvl!; // management hires enter at the post's level (Team Lead 3, Manager 4, Senior Manager 5, Director 6)
-      p.levelSince = s.day;
-    }
-    seatNew(s, p, h.office);
-  }
-  signClauses(s, p);
-  s.people.push(p);
-  if (p.role === "ceo") ceoArrives(s);
-  const team = isCLevel(p) ? undefined : (s.teams.find((x) => x.id === h.team) ?? s.teams[0]);
-  team?.members.push(p.id);
-  equipNewHire(s, p);
-  hireNews(s, p, team, left, h.src === "inbound" && !!a.back);
-  return p;
 }
 export const ROLE_OPTIONS = ROLES.filter((r) => r.id !== "founder");
 

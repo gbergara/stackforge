@@ -2,7 +2,7 @@
 // (Workplace Trends & Kronos 2015 boomerang survey); they're known quantities, productive sooner, and ask for more than
 // they used to earn (Swider, Liu, Harris & Gardner 2017, "Employees on the rebound", J. Applied Psychology).
 // Monthly hazard of them reaching out ≈ 0.6% (≈ 13% within two years), higher if they left on good terms.
-import type { GameState, Inbound } from "./types";
+import type { GameState } from "./types";
 import type { ExitRec } from "./exits";
 import { clamp } from "./models";
 
@@ -17,23 +17,4 @@ export function askBackP(s: GameState, e: ExitRec) {
     fired = e.kind === "let go" ? 0.3 : 1;
   const settling = months < 3 ? 0.4 : 1; // just started somewhere new
   return clamp(0.45 * terms * fired * settling * Math.exp(-months / 48), 0.02, 0.8);
-}
-const away = (s: GameState, e: ExitRec) => {
-  const m = Math.round((s.day - e.d) / 30);
-  return m >= 18 ? `${(m / 12).toFixed(1)} years` : `${m} months`;
-};
-/** When a returner is hired: link the records and continue their career log. */
-export function welcomeBack(s: GameState, a: Inbound, p: import("./types").Person) {
-  const e = (s.exits ?? []).find((x) => key(x) === a.back);
-  if (!e?.snap) return;
-  e.back = s.day;
-  p.id = e.id; // same person: their face, history and record
-  p.log = [
-    ...(e.snap.log ?? []),
-    { d: s.day, k: "stay", t: `Came back after ${away(s, e)}${e.to ? ` at ${e.to}` : ""}`, sal: p.salary, was: e.snap.salary },
-  ];
-  p.paid = e.snap.paid;
-  p.potential = e.snap.potential;
-  if (a.lvl != null) p.level = a.lvl;
-  p.morale = 88;
 }

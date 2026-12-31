@@ -6,12 +6,6 @@ export const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a
 /** [M5] Logistic function (Verhulst 1838). */
 export const logistic = (x: number, k = 1, x0 = 0) => 1 / (1 + Math.exp(-k * (x - x0)));
 
-/** [M6] Bass diffusion (Bass 1969): one forward-Euler step of dN/dt = (p + q·N/M)(M − N). */
-export const bassStep = (N: number, M: number, p: number, q: number, dt: number) => (N >= M ? 0 : (p + (q * N) / M) * (M - N) * dt);
-
-/** [M8] Bayesian average: shrink the observed mean R (v votes) toward a prior C with weight m. */
-export const bayesAvg = (R: number, v: number, C: number, m: number) => (v * R + m * C) / (v + m);
-
 /** [M10] Brooks's law: communication channels in a group of n people. */
 export const channels = (n: number) => (n * (n - 1)) / 2;
 
@@ -132,12 +126,6 @@ export const pvAnnuity = (pmt: number, r: number, n: number) => (r > 0 ? (pmt * 
  */
 export const adbudg = (x: number, lo: number, hi: number, c: number, d: number) =>
   lo + ((hi - lo) * Math.pow(Math.max(0, x), c)) / (d + Math.pow(Math.max(0, x), c));
-
-/**
- * [M23] Goel–Okumoto NHPP (1979): expected share of a product's latent defects found in a
- * period of exposure t at detection rate b is 1 − e^(−b·t).
- */
-export const goelOkumotoFound = (latent: number, b: number, t: number) => latent * (1 - Math.exp(-b * t));
 
 /** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
 export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);

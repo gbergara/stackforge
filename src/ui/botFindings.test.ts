@@ -1,5 +1,5 @@
 // Things the random-play bot found in an 80-year game (#151–#155): engine → action → state → what the UI reads.
-import { act, tick, sunsetTick, makeOfferTo } from "../testPlay";
+import { act, tick, sunsetTick, makeOfferTo, reliabilityDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -13,8 +13,6 @@ import { outsideControl } from "../engine/board";
 import { saleValue } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
 import { Finance } from "./screens/Finance";
-
-import { reliabilityDay } from "../engine/reliability";
 
 function listed() {
   const s = veteran(newGame(5, "mad"));
@@ -117,7 +115,7 @@ describe("bot findings", () => {
     for (let i = 0; i < 4000 && !p.incidents?.length; i++) {
       s.day++;
       p.users = 40_000;
-      reliabilityDay(s, p);
+      reliabilityDay(s);
     }
     const inc = p.incidents![0],
       msg = JSON.stringify(s.feed.filter((f) => f.day === inc.d));

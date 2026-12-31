@@ -37,6 +37,9 @@ import {
   newOrg,
   propertyTick,
   leaseOffice,
+  briefTick,
+  propertyTips,
+  reliabilityDay,
 } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { recommended } from "./planning";
@@ -3973,7 +3976,7 @@ describe("property history", () => {
 
 describe("work-mode negotiation", () => {
   it("a candidate is cheaper in the mode they want, offers carry the mode, and the recruiter uses allowed modes", async () => {
-    const { askFor, prefFit, briefTick } = await import("./hiring");
+    const { askFor, prefFit } = await import("./hiring");
     const s = newGame98(108);
     company(s, 400000);
     const a = {
@@ -4152,7 +4155,6 @@ describe("exit interviews", () => {
 
 describe("property tips", () => {
   it("the accountant flags an empty office that gained value; the agent flags a rental that gained", async () => {
-    const { propertyTips } = await import("./valuation");
     const { makeListing } = await import("./offices");
     const s = newGame98(113);
     company(s, 5000000);
@@ -4645,7 +4647,7 @@ describe("ops suggestions after outages", () => {
     // force an incident today
     let asked = false;
     for (let i = 0; i < 4000 && !asked; i++) {
-      R.reliabilityDay(s, pr);
+      reliabilityDay(s);
       asked = s.feed.some((f) => /need someone on call/.test(f.title));
     }
     expect(asked).toBe(true);
@@ -6731,8 +6733,7 @@ describe("budget log and delegated revisions (M120)", () => {
       apps: [],
     } as never);
     s.delegate.budget = true;
-    const done = B.reviseBudget(s);
-    expect(done.length).toBeGreaterThan(0);
+    for (let d = 0; d < 65 && s.budget!.log!.at(-1)!.by === "You"; d++) tick(s); // when the month closes
     expect(s.budget!.lines["team:" + s.teams[0].id]).toBeGreaterThan(B.teamPayroll(s, s.teams[0].id) + 2500);
     expect(s.budget!.log!.at(-1)!.by).not.toBe("You");
   });
@@ -6786,7 +6787,7 @@ describe("delegated hiring pace (M120)", () => {
     s.delegate.hiring = true;
     const before = s.people.length;
     while (s.day % 7 !== 1 && s.day % 7 !== 4) s.day++;
-    H.briefTick(s);
+    briefTick(s);
     expect(s.people.length - before).toBeGreaterThanOrEqual(2);
   });
 });

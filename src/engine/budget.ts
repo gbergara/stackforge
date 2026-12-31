@@ -1,14 +1,13 @@
-import { EASY_MONTHS, runway } from "./runway";
-import { feedMsg, listMsg, renderMessage, type FeedMessage } from "../i18n/messages";
+import { feedMsg, renderMessage, type FeedMessage } from "../i18n/messages";
 import { teamMsg } from "./teamNames";
-import { kept, tr } from "../i18n/core";
+import { tr } from "../i18n/core";
 import { isCLevel } from "./exec";
 import { suggestedBudget } from "./payreview";
 import { backOfficeLead } from "./leadership";
 // [M93] Department budgets: your accountant drafts a monthly budget per line, then tracks actual spend against it
 // (variance analysis, Horngren et al.); the draft starts from the current run rate (incremental budgeting, Wildavsky 1964).
 import type { Books, GameState } from "./types";
-import { dateOf, feed, fmt$ } from "./core";
+import { dateOf } from "./core";
 import { employerSS, hostingNow, hqCountry, rentNow } from "./ledger";
 import { roleOf } from "./data/people";
 import { kitFor, pcSpeed, perksMonthly } from "./gear";
@@ -16,7 +15,7 @@ import { deptCap, valuationSd } from "./hr";
 import { financeTier } from "./forecast";
 import { ssRate } from "./data/countries";
 import { FEATURES } from "./features";
-import { columnTeamPayroll, workforceMappingFor, workforceTeamPayroll } from "./workforceCutover";
+import { columnTeamPayroll, workforceTeamPayroll } from "./workforceCutover";
 import type { WorkforceMapping } from "./workforceAdapter";
 const FIXED = ["Recruiting", "Office", "Equipment", "Infrastructure", "Training", "Legal & admin", "Finance", "Other"] as const;
 /** Purchases (capex) that a budget covers: machines and desks, office perks, renovations. Not deposits or buying property. */
@@ -41,7 +40,6 @@ export function lineMsg(s: GameState, k: string): FeedMessage {
 export const lineLabel = (s: GameState, k: string) => renderMessage(lineMsg(s, k));
 /** The names of the lines, listed so the language files get them. */
 export const lineLabels = () => [tr("No team · salaries"), tr("Leadership (C-levels) · salaries"), tr("Old team"), tr("{{v0}} · salaries")];
-const dotted = (all: FeedMessage[]) => all.reduce((a, b) => feedMsg("{{a}} · {{b}}", { a, b }));
 /** Which line an expense category belongs to; null for what you don't budget (taxes, your living costs). */
 export function lineOfCat(s: GameState, cat: string): string | null {
   const [top, sub] = cat.split("|");
@@ -158,9 +156,6 @@ function referenceTeamPayroll(s: GameState, team: string) {
   const t = s.teams.find((x) => x.id === team);
   return s.people.filter((p) => t?.members.includes(p.id)).reduce((a, p) => a + p.salary * (p.founder ? 1 : 1 + employerSS(s, p)), 0);
 }
-function teamPayrollWith(s: GameState, team: string, mapping: WorkforceMapping | null) {
-  return mapping ? workforceTeamPayroll(s, mapping, team) : referenceTeamPayroll(s, team);
-}
 /** A team's monthly payroll today, with employer social security. */
 export function teamPayroll(s: GameState, team: string) {
   return FEATURES.workforceCutover ? columnTeamPayroll(s, team) : referenceTeamPayroll(s, team);
@@ -171,20 +166,6 @@ export function teamHeadroom(s: GameState, team: string, mapping: WorkforceMappi
   if (!b || b.lines[k] == null) return Infinity;
   return b.lines[k] - (mapping ? workforceTeamPayroll(s, mapping, team) : teamPayroll(s, team));
 }
-/** [M120] Record a budget change (kept for the year, newest last). */
-export function logBudget(s: GameState, k: string, from: number, to: number, by: string, why: string) {
-  const b = s.budget;
-  if (!b || Math.round(from) === Math.round(to)) return;
-  b.log = [...(b.log ?? []), { day: s.day, k, from: Math.round(from), to: Math.round(to), by, why }].slice(-200);
-}
-export function setBudgetLine(s: GameState, k: string, v: number, by = "You", why = "Edited by hand"): string {
-  const b = budgetNow(s);
-  if (!b || !(v >= 0)) return "";
-  const from = b.lines[k] ?? 0;
-  b.lines[k] = Math.round(v);
-  logBudget(s, k, from, v, by, why);
-  return "";
-}
 /** [M120] Who looks after the budget: the Finance team's lead, else your most senior accountant (or finance C-level). */
 export function financeLead(s: GameState) {
   return (
@@ -194,92 +175,4 @@ export function financeLead(s: GameState) {
       .sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ??
     null
   );
-}
-/** [M120] Delegated monthly re-forecast (rolling forecast: Hope & Fraser 2003, Beyond Budgeting). After each close the
- * finance lead: raises a team's salary line to payroll + its open posts (with employer social security); raises any
- * other line running more than 10% (and €300) over to last month × 1.05; releases lines that spent under 60% three
- * months running down to their highest month × 1.1. Raises only while 12 months of runway survive them (or you're
- * profitable after them). Every change is logged with the reason. */
-export function reviseBudget(s: GameState) {
-  const b = budgetNow(s),
-    fl = financeLead(s);
-  if (!s.delegate.budget || !b || !fl) return [];
-  const mk = s.monthly.length;
-  if (b.rev === mk) return [];
-  b.rev = mk;
-  const mapping = FEATURES.workforceCutover ? workforceMappingFor(s) : null,
-    who = fl.name,
-    f = fl.name.split(" ")[0],
-    ms = s.monthly
-      .filter((m) => m.label.endsWith(" " + b.y))
-      .slice(-3)
-      .map((m) => actualOf(s, m.books)),
-    last = ms[ms.length - 1];
-  const want: { k: string; to: number; why: string }[] = [];
-  for (const t of s.teams) {
-    const k = "team:" + t.id,
-      cur = b.lines[k];
-    if (cur == null) continue;
-    const posts = s.jobs.filter((j) => j.team === t.id),
-      postsCost = posts.reduce((a, j) => a + j.sal * (j.count ?? 1) * (1 + employerSS(s, { office: j.office, mode: j.remote })), 0);
-    const payroll = teamPayrollWith(s, t.id, mapping),
-      need = Math.ceil((payroll + postsCost) / 50) * 50;
-    const n = posts.reduce((a, j) => a + (j.count ?? 1), 0);
-    if (need > cur)
-      want.push({
-        k,
-        to: need,
-        why: `payroll ${fmt$(payroll)}${n === 1 ? " + 1 open post" : n ? ` + ${n} open posts` : ""} no longer fits`,
-      });
-  }
-  if (last)
-    for (const [k, v] of Object.entries(b.lines)) {
-      if (k.startsWith("team:") || want.some((w) => w.k === k)) continue;
-      const a = last[k] ?? 0;
-      if (a > v * 1.1 && a - v > 300)
-        want.push({
-          k,
-          to: Math.ceil((a * 1.05) / 50) * 50,
-          why: `spent ${fmt$(a)} last month, ${Math.round((a / Math.max(1, v) - 1) * 100)}% over`,
-        });
-      else if (ms.length >= 3 && v > 500 && ms.every((m) => (m[k] ?? 0) < v * 0.6))
-        want.push({
-          k,
-          to: Math.ceil((Math.max(...ms.map((m) => m[k] ?? 0)) * 1.1) / 50) * 50,
-          why: kept("under 60% spent three months running: released"),
-        });
-    }
-  const up = want.filter((w) => w.to > (b.lines[w.k] ?? 0)).reduce((a, w) => a + w.to - (b.lines[w.k] ?? 0), 0);
-  const ok = runway(s, up) >= EASY_MONTHS;
-  const done: FeedMessage[] = [],
-    held: FeedMessage[] = [];
-  for (const w of want) {
-    const from = b.lines[w.k] ?? 0;
-    if (w.to > from && !ok) {
-      held.push(feedMsg("{{line}} (+{{v}})", { line: lineMsg(s, w.k), v: fmt$(w.to - from) }));
-      continue;
-    }
-    setBudgetLine(s, w.k, w.to, who, w.why);
-    done.push(feedMsg("{{line}} {{a}} → {{b}}", { line: lineMsg(s, w.k), a: fmt$(from), b: fmt$(w.to) }));
-  }
-  if (done.length)
-    feed(
-      s,
-      "",
-      feedMsg("{{f}} revised the budget", { f }),
-      feedMsg("{{v0}}{{v1}}. Each change and its reason is in Finance → Budget. You delegated the budget.", {
-        v0: dotted(done.slice(0, 5)),
-        v1: done.length > 5 ? feedMsg(" · and {{v0}} more", { v0: done.length - 5 }) : "",
-      }),
-    );
-  if (held.length)
-    feed(
-      s,
-      "bad",
-      feedMsg("{{f}} held back budget increases", { f }),
-      feedMsg("{{v0}}: raising them would leave less than 12 months of runway. Raise them yourself in Finance → Budget if you want to.", {
-        v0: listMsg(held.slice(0, 4)),
-      }),
-    );
-  return done;
 }

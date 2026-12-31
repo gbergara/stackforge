@@ -1,12 +1,12 @@
 // [#125] Old versions after an app rewrite: users move over at the old client's pace, the old codebase brings bugs,
 // and switching it off after notice makes some of the rest leave.
-import { act } from "../testPlay";
+import { act, legacyDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
-import { LEGACY_CHURN, LEGACY_NOTICE, legacyDay, legacyRate, startLegacy } from "../engine/oldVersion";
+import { LEGACY_CHURN, LEGACY_NOTICE, legacyRate, startLegacy } from "../engine/oldVersion";
 import { createProduct } from "../engine/products";
 import { DOCS } from "../engine/docs";
 import { Tech } from "./screens/Products";
@@ -32,7 +32,7 @@ describe("[#125] old versions after a rewrite", () => {
     expect((1 - legacyRate("win32")) ** (18 * 30.44)).toBeCloseTo(0.912, 3);
     const { s, p } = game("ios");
     startLegacy(s, p, "ios");
-    for (let d = 0; d < 7; d++) legacyDay(s, p);
+    for (let d = 0; d < 7; d++) legacyDay(s);
     expect(p.legacy!.share).toBeCloseTo(0.5, 2);
   });
   it("web apps have no old version", () => {
@@ -51,9 +51,12 @@ describe("[#125] old versions after a rewrite", () => {
     const users = p.users,
       left = p.users * p.legacy!.share;
     s.day = p.legacy!.off!;
-    legacyDay(s, p);
+    legacyDay(s);
     expect(p.legacy).toBeUndefined();
-    expect(users - p.users).toBe(Math.round(left * LEGACY_CHURN));
+    // those who leave with the old version, and the day's ordinary churn
+    const gone = Math.round(left * LEGACY_CHURN);
+    expect(users - p.users).toBeGreaterThanOrEqual(gone);
+    expect(users - p.users).toBeLessThan(gone * 1.1);
     expect(DOCS.some((d) => d.id === "oldversion")).toBe(true);
   });
 });
