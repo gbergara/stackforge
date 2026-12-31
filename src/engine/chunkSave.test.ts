@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   CHUNK_SAVE_FORMAT,
   importChunkArchive,
-  legacyJsonOf,
-  legacyJsonSnapshot,
   exportChunkArchive,
   readChunkSnapshot,
   sha256Hex,
@@ -214,25 +212,11 @@ describe("[#321] chunked saves", () => {
     expect(await sink.getManifest("bad")).toBeNull();
   });
 
-  it("imports old JSON saves byte-exact and rejects damaged manifests or chunks", async () => {
+  it("rejects damaged manifests or chunks", async () => {
     const backend = new MemoryBackend();
-    const json = JSON.stringify({ gameId: "old", day: 77, name: "Viejo", text: "ñ€", nested: [1, 2, 3] });
-    const legacy = legacyJsonSnapshot(json, "old", 77, { name: "Viejo", yr: 1996, app: "0.100.0" });
-    const res = await writeChunkSnapshot(backend, legacy);
-    expect(res.manifest.entries).toEqual([{ key: "legacy/json", hash: await sha256Hex(bytes(json)), bytes: bytes(json).byteLength }]);
-    const loaded = await readChunkSnapshot(backend, "old");
-    expect(legacyJsonOf(loaded!.snapshot)).toBe(json);
-
-    // Re-export/import keeps the legacy text intact.
-    const copy = new MemoryBackend();
-    const frames: Uint8Array[] = [];
-    for await (const f of exportChunkArchive(backend, "old")) frames.push(f);
-    async function* once() {
-      for (const f of frames) yield f;
-    }
-    await importChunkArchive(once(), copy, { gameId: "old-copy" });
-    expect(legacyJsonOf((await readChunkSnapshot(copy, "old-copy"))!.snapshot)).toBe(json);
-    expect(() => legacyJsonOf(snapshot("x", 0, { other: "x" }))).toThrow(/legacy JSON/);
+    const json = "ñ€";
+    const res = await writeChunkSnapshot(backend, snapshot("old", 77, { text: json }));
+    expect(res.manifest.entries).toEqual([{ key: "text", hash: await sha256Hex(bytes(json)), bytes: bytes(json).byteLength }]);
 
     // Tampering with the manifest checksum or chunk bytes is detected on read.
     const manifest = (await backend.getManifest("old"))!;

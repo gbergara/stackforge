@@ -3,7 +3,6 @@
 // the next revision; interrupted writes leave orphan chunks that no committed manifest references. Reads verify the
 // manifest checksum and every chunk hash before returning data, so a damaged or incomplete save never loads silently.
 export const CHUNK_SAVE_FORMAT = "stackforge.chunks/1";
-export const LEGACY_JSON_CHUNK = "legacy/json";
 
 export type ChunkMetaValue = string | number | boolean | null;
 export type ChunkMeta = Record<string, ChunkMetaValue>;
@@ -219,18 +218,6 @@ export async function readChunkSnapshot(backend: ChunkBackend, gameId: string): 
     chunks[entry.key] = bytes;
   }
   return { manifest, snapshot: { gameId, day: manifest.day, meta: { ...manifest.meta }, chunks } };
-}
-
-/** Wrap an old JSON save as a single legacy chunk; the existing deserializer can later import it unchanged. */
-export function legacyJsonSnapshot(json: string, gameId: string, day: number, meta: ChunkMeta = {}): ChunkSnapshot {
-  return { gameId, day, meta, chunks: { [LEGACY_JSON_CHUNK]: encoder.encode(json) } };
-}
-
-/** Recover the exact legacy JSON text from an imported snapshot. */
-export function legacyJsonOf(snapshot: ChunkSnapshot): string {
-  const bytes = snapshot.chunks[LEGACY_JSON_CHUNK];
-  if (!bytes) throw new Error("Snapshot has no legacy JSON chunk");
-  return decoder.decode(bytes);
 }
 
 // Streamed archive: frame = kind(1 byte) | length(u32 LE) | payload. Kind 0 = manifest JSON, kind 1 = chunk:

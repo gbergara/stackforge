@@ -84,14 +84,6 @@ export interface WorkforceColumns {
   office: Uint32Array;
 }
 
-export interface WorkforceTotals {
-  count: number;
-  salary: number;
-  byRole: Map<number, Bucket>;
-  byTeam: Map<number, Bucket>;
-  byOffice: Map<number, Bucket>;
-}
-
 export const WORKFORCE_CHUNK = 4096;
 export const WORKFORCE_SKILLS = 13;
 export const WORKFORCE_FAMILY_SKILLS = 4;
@@ -1059,11 +1051,3 @@ export class Workforce {
     if (b.count === 0) map.delete(code);
   }
 }
-
-export const workforceTotals = (w: Workforce): WorkforceTotals => ({
-  count: w.count,
-  salary: w.totalSalary,
-  byRole: w.buckets("role"),
-  byTeam: w.buckets("team"),
-  byOffice: w.buckets("office"),
-});

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { FEATURES } from "./features";
-import { CodeDictionary, WORKFORCE_SKILLS, Workforce, workforceTotals } from "./workforce";
+import { CodeDictionary, WORKFORCE_SKILLS, Workforce } from "./workforce";
 import { instantiateRustWorkforce } from "./workforceRust";
 
 describe("[#321] columnar workforce", () => {
@@ -80,11 +80,6 @@ describe("[#321] columnar workforce", () => {
     expect(scan.count).toBe(expected.size);
     expect(scan.salary).toBe([...expected.values()].reduce((a, x) => a + x.salary, 0));
     expect(w.reconcile()).toEqual({ ok: true, errors: [] });
-    const totals = workforceTotals(w);
-    expect(totals.count).toBe(expected.size);
-    expect(totals.byTeam).toEqual(w.scan("team"));
-    expect(totals.byRole).toEqual(w.scan("role"));
-    expect(totals.byOffice).toEqual(w.scan("office"));
   });
 
   it("accepts 32-bit team codes and keeps fractional or unsafe salaries out", () => {

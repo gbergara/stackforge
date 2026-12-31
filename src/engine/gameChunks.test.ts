@@ -2,14 +2,8 @@
 // delta write one changed column chunk, restore deep-equal and old JSON import via the existing deserializer.
 import { describe, expect, it } from "vitest";
 import { fixture } from "../../scripts/perfFixture";
-import { deserialize, serialize } from "./index";
-import {
-  gameStateFromChunkSnapshot,
-  gameStateToChunkSnapshot,
-  legacyGameJsonToChunkSnapshot,
-  GAME_CORE_CHUNK,
-  GAME_PEOPLE_SIDE_CHUNK,
-} from "./gameChunks";
+import { serialize } from "./index";
+import { gameStateFromChunkSnapshot, gameStateToChunkSnapshot, GAME_CORE_CHUNK, GAME_PEOPLE_SIDE_CHUNK } from "./gameChunks";
 import { readChunkSnapshot, writeChunkSnapshot, type ChunkBackend, type ChunkManifest } from "./chunkSave";
 
 class MemoryBackend implements ChunkBackend {
@@ -98,17 +92,5 @@ describe("[#321] GameState chunk snapshots", () => {
     expect(delta.manifest.entries.find((e) => e.key === ("c1.salary" as string) || e.key.endsWith(".salary"))?.hash).toBeDefined();
     const loaded = await readChunkSnapshot(backend, s.gameId);
     expect(stateJson(gameStateFromChunkSnapshot(loaded!.snapshot))).toEqual(stateJson(s));
-  });
-
-  it("imports an old JSON save through deserialize and round-trips it through chunk storage", async () => {
-    const s = fixture(30),
-      legacyJson = serialize(s),
-      upgraded = deserialize(legacyJson);
-    const snap = legacyGameJsonToChunkSnapshot(legacyJson, { name: "Old", yr: 1996 });
-    expect(stateJson(gameStateFromChunkSnapshot(snap))).toEqual(stateJson(upgraded));
-    const backend = new MemoryBackend();
-    await writeChunkSnapshot(backend, snap);
-    const loaded = await readChunkSnapshot(backend, snap.gameId);
-    expect(stateJson(gameStateFromChunkSnapshot(loaded!.snapshot))).toEqual(stateJson(upgraded));
   });
 });

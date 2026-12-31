@@ -1,7 +1,6 @@
 // [#321] Stage 3 prototype: bridge an existing GameState JSON save into chunked storage. Hot workforce columns live
 // in Workforce chunks; the remaining state (teams, contracts, history, non-hot person fields) stays exact in side
 // chunks. Restoring rebuilds the exact GameState for the existing JSON/deserializer path. Not wired into store saves.
-import { deserialize } from "./state";
 import type { GameState, Person } from "./types";
 import { SKILL_IDS } from "./data/skills";
 import { workforceFromGame } from "./workforceAdapter";
@@ -114,9 +113,4 @@ export function gameStateFromChunkSnapshot(snapshot: Pick<ChunkSnapshot, "chunks
     people.push(person);
   }
   return { ...core, people };
-}
-
-/** Import an old JSON save (through the existing upgrader) into a chunked snapshot. */
-export function legacyGameJsonToChunkSnapshot(json: string, meta?: ChunkSnapshot["meta"]): ChunkSnapshot {
-  return gameStateToChunkSnapshot(deserialize(json), meta ? { meta } : {});
 }
