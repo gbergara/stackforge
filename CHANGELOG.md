@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.160.0](https://github.com/gbergara/stackforge/compare/v0.159.6...v0.160.0) (2026-12-31)
+
+### ✨ Features
+
+* **vacation:** choose how many days off and book them at once (fixes [#407](https://github.com/gbergara/stackforge/issues/407)) ([f40a973](https://github.com/gbergara/stackforge/commit/f40a97329daff471551a948acf403d511fedaecc))
+
 ## [0.159.6](https://github.com/gbergara/stackforge/compare/v0.159.5...v0.159.6) (2026-12-31)
 
 ### 🐛 Fixes
