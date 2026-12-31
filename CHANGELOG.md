@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.0](https://github.com/gbergara/stackforge/compare/v0.158.0...v0.159.0) (2026-12-31)
+
+### ✨ Features
+
+* **layoffs:** exact UK and Spanish notices, plus China, India, Korea and Russia (fixes [#362](https://github.com/gbergara/stackforge/issues/362)) ([8d12ce6](https://github.com/gbergara/stackforge/commit/8d12ce626602e652c45435ce7a35399b07092e0b))
+
 ## [0.158.0](https://github.com/gbergara/stackforge/compare/v0.157.0...v0.158.0) (2026-12-31)
 
 ### ✨ Features
