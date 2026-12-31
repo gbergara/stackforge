@@ -1,4 +1,3 @@
-import { runway } from "../engine/runway";
 import { Hints } from "./kit";
 import { DecisionInbox } from "./DecisionInbox";
 import { tr, perLang, tx } from "../i18n";
@@ -17,7 +16,7 @@ import { weekday } from "../engine/core";
 import { launchEligible } from "../engine/products";
 import { mrr } from "../engine/ledger";
 import { insights } from "../engine/insights";
-import { monthEnd } from "../engine/forecast";
+import { money } from "../engine/forecast";
 import { dbGames, loadDb, storageUsage, askPersist, deleteSaved, deleteSlot, toLanding, currentGameId } from "./store";
 import { onDbReady, type DbMeta } from "./idb";
 import {
@@ -165,7 +164,8 @@ function Top({
   const h = clockHour(),
     d = dateOf(s),
     q = Math.floor(d.getMonth() / 3) + 1;
-  const left = runway(s);
+  const now = money(s),
+    left = now.months ?? Number.POSITIVE_INFINITY;
   const due = fileBackupDue();
   const prev = s.hist.cash[Math.max(0, s.hist.cash.length - 31)] ?? s.cash;
   return (
@@ -234,7 +234,7 @@ function Top({
               </b>
             </div>
             {(() => {
-              const m = monthEnd(s);
+              const m = now.month;
               return (
                 <a
                   className="tstat"

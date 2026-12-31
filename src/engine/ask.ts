@@ -18,8 +18,16 @@ export type Question =
         | "seats"
         | "firstSteps"
         | "quarters"
-        | "deals";
+        | "deals"
+        | "money"
+        | "budget"
+        | "lending"
+        | "league";
     }
+  | { q: "forecast"; months: number }
+  | { q: "loanQuote"; id: string; amount: number; months: number }
+  | { q: "rankAt"; revenue: number }
+  | { q: "rivalOffices"; id: string }
   | { q: "news"; days: number }
   | { q: "allHands"; quarter: string }
   | { q: "teamFor"; role: RoleId; product?: string; clients: boolean }

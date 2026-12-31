@@ -5,7 +5,7 @@ import { dateOf } from "./core";
 import { clamp } from "./models";
 import { employerSS, isContractor, workCountry } from "./ledger";
 import { severance } from "./labour";
-import { cashPace, EASY_MONTHS } from "./runway";
+import { EASY_MONTHS, money } from "./forecast";
 import { ceoOf, costCuts, isCLevel, seatHolder } from "./exec";
 import { keepValue } from "./leadership";
 import { onProbation, quitHazard } from "./people";
@@ -89,7 +89,7 @@ export const layoffPool = (s: GameState) =>
   s.people.filter((p) => !p.founder && !isCLevel(p) && !p.notice && p.service == null && p.internUntil == null);
 const saves = (s: GameState, p: Person) => p.salary * (1 + employerSS(s, p));
 const leaveCost = (s: GameState, p: Person, care: boolean) =>
-  severance(s, p, onProbation(s, p), cashPace(s).net < 0).amt + (care ? p.salary : 0);
+  severance(s, p, onProbation(s, p), money(s).net < 0).amt + (care ? p.salary : 0);
 
 /** One person's line in the plan. */
 export const personCut = (s: GameState, p: Person, care = false) => ({
@@ -161,7 +161,7 @@ export interface LayoffPlan {
 export function layoffPlan(s: GameState, ids: string[], care = false): LayoffPlan {
   const pick = new Set(ids),
     people = layoffPool(s).filter((p) => pick.has(p.id)),
-    pace = cashPace(s),
+    pace = money(s),
     other = otherCuts(s),
     save = people.reduce((a, p) => a + saves(s, p), 0),
     cost = Math.round(people.reduce((a, p) => a + leaveCost(s, p, care), 0)),
@@ -186,7 +186,7 @@ export function layoffPlan(s: GameState, ids: string[], care = false): LayoffPla
     saves: Math.round(save),
     other,
     cost,
-    now: pace.months,
+    now: pace.months ?? Infinity,
     after: net >= 0 ? (pace.cash > cost ? Infinity : 0) : Math.max(0, pace.cash - cost) / -net,
     hit: Math.round(hit),
     quits,
@@ -206,7 +206,7 @@ export const WORTH = 3;
 export function suggestLayoff(s: GameState, care = false): string[] {
   const order = layoffOrder(s, care),
     max = Math.floor(order.length / 2),
-    pace = cashPace(s);
+    pace = money(s);
   if (pace.net >= 0) return [];
   let net = pace.net + otherCuts(s),
     cash = pace.cash;
@@ -233,6 +233,6 @@ export function cutsBy(s: GameState): Person | null {
 }
 /** Is it time to talk about it? Under a year of money and shrinking, with staff to consider. */
 export const cutsOnTable = (s: GameState) => {
-  const pace = cashPace(s);
-  return !!s.company && pace.net < 0 && pace.months < EASY_MONTHS && layoffPool(s).length > 1;
+  const pace = money(s);
+  return !!s.company && pace.net < 0 && (pace.months ?? Infinity) < EASY_MONTHS && layoffPool(s).length > 1;
 };

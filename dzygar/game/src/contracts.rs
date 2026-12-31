@@ -72,6 +72,10 @@ pub fn total_share(all: &[Allocation]) -> f64 {
         v => v,
     }
 }
+/// How much of a job is done, in percent.
+pub fn percent(c: &Contract) -> f64 {
+    (100.0 * done(c)) / total(c).max(0.01)
+}
 fn done(c: &Contract) -> f64 {
     c.tasks.iter().fold(0.0, |a, t| a + *t.done)
 }

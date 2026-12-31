@@ -51,8 +51,6 @@ export const bizBank = (s: GameState) =>
 /** personal overdraft rate a year, set by your bank */
 export const odRate = (s: GameState) => myBank(s)?.od ?? 0.2;
 export const bankFee = (s: GameState, b: Bank, biz: boolean) => Math.round((biz ? b.biz : b.fee) * cpi(s) * 100) / 100;
-/** The country your money is in: the company's, or yours before you have one. */
-export const moneyCc = (s: GameState) => (s.company ? hqCountry(s) : homeCc(s));
 /** [#366] Days with an account before the bank knows you. */
 export const KNOW_DAYS = 180;
 /** [#366] Does this bank know you? It has held your personal or business account for half a year. */

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { afterChoice, linkOf } from "./links";
 import { deserialize, serialize } from "../engine";
-import { lenderById } from "../engine/finance";
+import { lendersNow } from "../engine/finance";
 import { myBank } from "../engine/banks";
 import { DecisionInbox, DecisionReview } from "./DecisionInbox";
 import { Mail } from "./screens/Mail";
@@ -58,7 +58,8 @@ it("[#244] forwards an accepted all-hands decision to the all-hands page", () =>
 it("[#173] separates application eligibility, approval and liability", () => {
   const s = newGame(173);
   registerNow(s, "Testco", "llc");
-  const card = (id: string) => renderToStaticMarkup(createElement(LenderCard, { s, L: lenderById(s, `${myBank(s).id}/${id}`)! }));
+  const card = (id: string) =>
+    renderToStaticMarkup(createElement(LenderCard, { s, L: lendersNow(s).find((L) => L.id === `${myBank(s).id}/${id}`)! }));
   expect(card("biz")).toContain("You personally guarantee this business loan.");
   expect(card("card")).toContain("Eligible to apply");
   expect(card("card")).toContain("You are personally liable for this debt.");

@@ -1,9 +1,11 @@
 //! The yearly budget: proposing it, revising it each month and warning when a line runs over
 //! (`src/engine/budget.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::accounts::{hosting_now, month_year, perks_monthly, rent};
 use crate::actions::Reply;
+use crate::careers::role_label;
 use crate::crew::{compute_index, department, is_c_level, is_founder};
 use crate::feed::{Value, feed, join, msg};
 use crate::hiring::team_name;
@@ -11,6 +13,7 @@ use crate::hr::capacity;
 use crate::js::{euros, round, text};
 use crate::json::{Map, Num};
 use crate::leavers::first_word;
+use crate::living::Place;
 use crate::managers::back_office_lead;
 use crate::outsourcing::{employer_security, security_for, security_rate};
 use crate::payreview::suggested_budget;
@@ -166,7 +169,8 @@ pub fn tier(s: &GameState) -> usize {
         1
     }
 }
-#[derive(PartialEq, Clone, Copy)]
+#[derive(PartialEq, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
 enum Method {
     Copied,
     Average,
@@ -222,7 +226,17 @@ fn kit(s: &GameState, cat: &str) -> &'static Gear {
     cheapest.or_else(|| ours().next()).unwrap_or(&gear.rows[0])
 }
 /// What the open posts' equipment and the oldest machines will cost.
-fn equipment(s: &GameState) -> f64 {
+#[derive(Serialize)]
+struct Kits {
+    /// open posts, and what each new hire's equipment costs
+    hires: f64,
+    kit: f64,
+    /// machines due for replacement, and the price of a new one
+    old: f64,
+    pc: f64,
+    total: f64,
+}
+fn equipment(s: &GameState) -> Kits {
     let pc = kit(s, "pc").price;
     let screens = s.kit.mon_n.map_or(1.0, |n| n.0);
     let set = pc + kit(s, "mon").price * screens + kit(s, "desk").price + kit(s, "chair").price;
@@ -232,7 +246,14 @@ fn equipment(s: &GameState) -> f64 {
         (compute_index(g.from) * g.cls) / now < 0.4
     };
     let old = s.people.iter().filter(slow).count() as f64;
-    s.jobs.len() as f64 * set + old * pc
+    let hires = s.jobs.len() as f64;
+    Kits {
+        hires,
+        kit: set,
+        old,
+        pc,
+        total: hires * set + old * pc,
+    }
 }
 
 struct Proposal {
@@ -281,7 +302,7 @@ fn propose(s: &GameState) -> Option<Proposal> {
             "Infrastructure" => hosting_now(s).max(avg),
             "Recruiting" if tier >= 2 => avg.max(s.jobs.len() as f64 * 150.0),
             "Recruiting" => avg.max(0.0),
-            "Equipment" if method == Method::Plan => (avg * 0.5).max(equipment(s) / 12.0),
+            "Equipment" if method == Method::Plan => (avg * 0.5).max(equipment(s).total / 12.0),
             _ => avg,
         };
         // payroll is known to the euro (rounded up); only the estimated lines carry the accountant's error
@@ -380,7 +401,7 @@ fn archive(s: &mut GameState) {
     let extra = all.len().saturating_sub(20);
     all.drain(..extra);
 }
-fn finance_lead(s: &GameState) -> Option<&Person> {
+pub fn finance_lead(s: &GameState) -> Option<&Person> {
     back_office_lead(s, "finance").or_else(|| {
         let all = s.people.iter();
         let all = all.filter(|p| !is_founder(p) && department(&p.role) == "finance");
@@ -722,4 +743,156 @@ pub fn set_line(s: &mut GameState, k: &str, v: f64) -> Reply {
     let from = from.map_or(0.0, |v| *v);
     log(s, k, from, v, "You", "Edited by hand".into());
     None
+}
+
+/// A line of the budget page, in euros a month.
+#[derive(Serialize)]
+struct Line {
+    k: String,
+    budget: f64,
+    /// spent in the last closed month, so far this month, and in this year's closed months
+    last: f64,
+    now: f64,
+    year: f64,
+    /// room for new pay in a team, or what is left of the month
+    left: f64,
+    note: FeedMessage,
+}
+#[derive(Serialize)]
+struct Draft {
+    lines: Map<Num>,
+    who: String,
+}
+#[derive(Serialize)]
+pub struct Page {
+    /// the best accountant, and their skill from 0 to 1
+    who: String,
+    skill: f64,
+    /// how they work it out, and how far off they usually are
+    method: Method,
+    how: FeedMessage,
+    error: f64,
+    /// what they would budget now
+    draft: Option<Draft>,
+    lines: Vec<Line>,
+    /// each closed month of the year, all lines together
+    months: Vec<f64>,
+    kits: Kits,
+    /// who could run it for you
+    lead: Option<String>,
+}
+/// What a team's line leaves for new people.
+fn room(s: &GameState, team: &str, free: f64) -> FeedMessage {
+    let team = s.teams.iter().find(|t| t.id == team);
+    let inside = |p: &&Person| !is_founder(p) && team.is_some_and(|t| t.members.contains(&p.id));
+    let staff: Vec<&Person> = s.people.iter().filter(inside).collect();
+    let count = |role: &str| staff.iter().filter(|p| p.role == role).count();
+    let usual = staff.iter().map(|p| p.role.as_str());
+    let usual = usual.reduce(|a, b| if count(b) > count(a) { b } else { a });
+    let role = usual.unwrap_or("fullstack");
+    // someone with some experience where this team works, with that country's social security
+    let first = staff.first().copied();
+    let like = first.or_else(|| s.people.iter().find(|p| is_founder(p)));
+    let place = like.map_or(Place::Country("ES"), |p| s.pay_place(p));
+    let extra = first.map_or(0.3, |p| employer_security(s, p));
+    let hire = s.market_role(place, role, 1.0, false) * (1.0 + extra);
+    let n = (free / hire).floor();
+    if n >= 1.0 {
+        return msg(
+            "room for ~{{v0}} Regular {{v1}}{{v2}} (~{{v3}}/mo each)",
+            &[
+                ("v0", n.into()),
+                ("v1", role_label(role).to_lowercase().into()),
+                ("v2", if n > 1.0 { "s" } else { "" }.into()),
+                ("v3", euros(hire).into()),
+            ],
+        );
+    }
+    let key = if free >= 0.0 {
+        "full: no room for a hire"
+    } else {
+        "over: payroll above budget"
+    };
+    msg(key, &[])
+}
+/// The budget page, or nothing without anyone in finance.
+pub fn page(s: &GameState) -> Option<Page> {
+    let best = capacity(s, "finance");
+    if best.cap == 0.0 {
+        return None;
+    }
+    let y = s.year();
+    let ours = s.budget.as_ref().filter(|b| *b.y == y);
+    let draft = propose(s);
+    let none = Map::new();
+    let set = ours.map(|b| &b.lines);
+    let set = set.or(draft.as_ref().map(|d| &d.lines)).unwrap_or(&none);
+    let books = Actual::new(s);
+    let label = format!(" {}", text(y));
+    let closed = s.monthly.iter().filter(|m| m.label.ends_with(&label));
+    let closed: Vec<Map<Num>> = closed.map(|m| books.of(s, &m.books)).collect();
+    let last = s.monthly.last().map(|m| books.of(s, &m.books));
+    let now = books.of(s, &s.books);
+    let at = |all: &Map<Num>, k: &str| all.get(k).map_or(0.0, |v| v.0);
+    let mut keys = lines(s);
+    for k in ours.iter().flat_map(|b| b.lines.keys()) {
+        if !keys.contains(k) {
+            keys.push(k.clone());
+        }
+    }
+    let line = |k: String| {
+        let (budget, now) = (at(set, &k), at(&now, &k));
+        let year = closed.iter().fold(0.0, |a, m| a + at(m, &k));
+        let (left, note) = match k.strip_prefix("team:") {
+            Some(team) => {
+                let free = budget - team_pay(s, team);
+                (free, room(s, team, free))
+            }
+            None => {
+                let rest = budget * 12.0 - year - now;
+                let params = [("v0", euros(rest).into()), ("y", y.into())];
+                (budget - now, msg("{{v0}} left for {{y}}", &params))
+            }
+        };
+        Line {
+            budget,
+            last: last.as_ref().map_or(0.0, |m| at(m, &k)),
+            now,
+            year,
+            left,
+            note,
+            k,
+        }
+    };
+    let method = Method::of(s, best.best);
+    Some(Page {
+        lines: keys.into_iter().map(line).collect(),
+        months: closed.iter().map(total).collect(),
+        kits: equipment(s),
+        lead: finance_lead(s).map(|p| p.id.clone()),
+        who: best.who,
+        skill: best.best,
+        method,
+        how: msg(method.label(), &[]),
+        error: estimate_error(best.best),
+        draft: draft.map(|d| Draft {
+            lines: d.lines,
+            who: d.who,
+        }),
+    })
+}
+/// A team's pay a month today, with the employer's social security.
+fn team_pay(s: &GameState, team: &str) -> f64 {
+    let Some(t) = s.teams.iter().find(|t| t.id == team) else {
+        return 0.0;
+    };
+    let inside = s.people.iter().filter(|p| t.members.contains(&p.id));
+    inside.fold(0.0, |a, p| {
+        let security = if is_founder(p) {
+            0.0
+        } else {
+            employer_security(s, p)
+        };
+        a + *p.salary * (1.0 + security)
+    })
 }

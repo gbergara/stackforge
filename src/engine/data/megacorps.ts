@@ -337,20 +337,3 @@ export const MEGAS: Mega[] = [
     ],
   },
 ];
-
-/** A giant's trend revenue (€) this year: log-linear between arc points; 0 before it exists. */
-export function megaTrend(m: Mega, yf: number): number {
-  if (yf < m.founded) return 0;
-  const a = m.arc;
-  if (yf <= a[0][0]) return a[0][1] * 1e9 * Math.min(1, Math.max(0.05, yf - m.founded + 1) / Math.max(1, a[0][0] - m.founded + 1));
-  for (let i = 1; i < a.length; i++)
-    if (yf < a[i][0]) {
-      const [x0, v0] = a[i - 1],
-        [x1, v1] = a[i],
-        t = (yf - x0) / (x1 - x0);
-      return Math.exp(Math.log(v0) + (Math.log(v1) - Math.log(v0)) * t) * 1e9;
-    }
-  const [xl, vl] = a[a.length - 1],
-    [xp, vp] = a[a.length - 2];
-  return vl * 1e9 * Math.pow(vl / vp, Math.min(4, (yf - xl) / (xl - xp)) * 0.5); // beyond the arc: half the last growth rate
-}

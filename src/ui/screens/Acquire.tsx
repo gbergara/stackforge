@@ -7,7 +7,8 @@ import { useState } from "react";
 import { ddCost, subValue, worth, PREMIUM, MERGE_MAX, trimPlan, type Sub } from "../../engine/acquisitions";
 import { severanceOf, titleOf } from "../../engine/people";
 import { openPerson } from "../face";
-import { fmtRev, rankAtRev, myRevenue, fmtRank } from "../../engine/ranking";
+import { fmtRev, rankAtRev, fmtRank } from "../../engine/ranking";
+import { money } from "../../engine/forecast";
 import { CardModal, Pill, openDeep } from "../kit";
 import { DealProductDetail, DealProductsList } from "../DealProducts";
 import { dealItems } from "../../engine/dealProducts";
@@ -23,7 +24,7 @@ function pc(v: number) {
 
 export function Acquire({ s }: { s: GameState }) {
   const deals = s.world?.deals ?? [],
-    my = myRevenue(s).ttm;
+    my = money(s).sales.ttm;
   const [dealProd, setDealProd] = useState<{ dealId: string; prodId: string } | null>(null);
   const openDeal = dealProd ? s.world?.deals?.find((x) => x.id === dealProd.dealId) : undefined;
   const openProd = openDeal ? dealItems(s, openDeal).find((t) => t.id === dealProd?.prodId) : undefined;

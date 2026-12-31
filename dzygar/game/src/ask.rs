@@ -3,12 +3,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::advisor::Report;
+use crate::founders::Offices;
 use crate::funding::funding;
 use crate::json::Num;
+use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, cuts, exec, first_steps, goals, ma_history, plans, privacy, product_advice, pulse,
-    quarter, reliability, seats, strategist, strategy, team_page,
+    alerts, banks, budget, cuts, exec, first_steps, forecast, goals, league, ma_history, plans,
+    privacy, product_advice, pulse, quarter, reliability, seats, strategist, strategy, team_page,
 };
 
 #[derive(Deserialize)]
@@ -45,6 +47,32 @@ enum Question {
     /// the company's good news of the last days
     News {
         days: Num,
+    },
+    /// the money at a glance: this month, how long it lasts, sales and who looks after it
+    Money,
+    /// the money ahead, for some months
+    Forecast {
+        months: Num,
+    },
+    /// the yearly budget, line by line
+    Budget,
+    /// your credit, who lends, and who you owe
+    Lending,
+    /// what a loan would cost
+    LoanQuote {
+        id: String,
+        amount: Num,
+        months: Num,
+    },
+    /// the world's software companies and your place among them
+    League,
+    /// the place in the world of a yearly revenue
+    RankAt {
+        revenue: Num,
+    },
+    /// the countries where a rival has offices
+    RivalOffices {
+        id: String,
     },
     /// the names of every quarter so far
     Quarters,
@@ -103,6 +131,18 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Seats => json(&seats::seats(&mut s.clone())),
         Question::FirstSteps => json(&first_steps::first_steps(s)),
         Question::News { days } => json(&pulse::news(s, *days)),
+        Question::Money => json(&forecast::money(s)),
+        Question::Forecast { months } => json(&forecast::forecast(s, *months as usize)),
+        Question::Budget => json(&budget::page(s)),
+        Question::Lending => json(&banks::lending(s)),
+        Question::LoanQuote { id, amount, months } => json(&banks::quote(s, &id, *amount, *months)),
+        Question::League => json(&league::league(s)),
+        Question::RankAt { revenue } => json(&rank_at(year_month(s), *revenue)),
+        Question::RivalOffices { id } => {
+            let rival = s.rivals.iter().flatten().find(|x| x.id == id);
+            let mut all = Offices::new(s.year());
+            json(&rival.map(|x| league::rival_offices(s, x, &mut all)))
+        }
         Question::Quarters => json(&quarter::quarters(s)),
         Question::AllHands { quarter } => json(&quarter::page(&mut s.clone(), &quarter)),
         Question::Deals => json(&ma_history::deals(s)),

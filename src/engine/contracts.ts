@@ -40,10 +40,7 @@ export const TRAIT_LABEL: Record<string, Record<string, string>> = {
   pay: { clockwork: "Pays like clockwork", slow: "Slow payer" },
 };
 export const TRAIT_GOOD = new Set(["generous", "patient", "happy", "flex", "clockwork"]);
-const RELIAB = { clockwork: 0.98, normal: 0.85, slow: 0.6 };
 export const knowsClient = (s: GameState, n: string) => !!s.clients[n];
-export const reliability = (s: GameState, n: string) =>
-  clamp(RELIAB[profile(s, n).pay] + ((fnv(n + "r" + s.seed) % 100) / 100 - 0.5) * 0.06, 0.5, 0.99);
 
 /** Offer arrival rates per weekday. Gigs: reputation and prospecting. Projects: a company with a team, driven by sales effort. */
 export const gigLambda = (s: GameState) =>

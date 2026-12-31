@@ -1,5 +1,6 @@
 import { say } from "../../i18n/messages";
-import { cashPace } from "../../engine/runway";
+import { money } from "../../engine/forecast";
+import { debtService } from "../../engine/finance";
 import { Staffing } from "./Staffing";
 import { firstSteps } from "../../engine/guide";
 import { dispatch } from "../store";
@@ -59,9 +60,9 @@ function Tile({ l, v, sub, c, data }: { l: string; v: React.ReactNode; sub?: str
 export function Overview({ s, go }: Props) {
   const [tab, setTab] = useDeepTab<"office" | "today" | "money" | "moves">("hq", "office");
   const stalled = s.products.filter((p) => p.mig && s.day - (p.mig.moved ?? p.mig.start) >= 21).length;
-  const pace = cashPace(s),
+  const pace = money(s),
     net = pace.net,
-    left = pace.months;
+    left = pace.months ?? Number.POSITIVE_INFINITY;
   const ins = insights(s);
   const staff = s.people.filter((p) => !p.founder);
   const morale = Math.round(
@@ -344,7 +345,7 @@ export function Overview({ s, go }: Props) {
                   [tr("Rent"), -rentNow(s)],
                   [tr("Hosting"), -hostingNow(s)],
                   [tr("Client work and other income (3-month average)"), pace.earned],
-                  [tr("Loan payments"), -pace.debt],
+                  [tr("Loan payments"), -debtService(s)],
                 ]
                   .filter((x) => x[1])
                   .map(([l, v]) => (

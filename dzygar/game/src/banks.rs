@@ -1,5 +1,7 @@
 //! Banks, their loans and their fees (`src/engine/banks.ts`, `src/engine/finance.ts`, `src/engine/accounts.ts`,
 //! `src/engine/abroad.ts`).
+use serde::Serialize;
+
 use crate::actions::Reply;
 use crate::clients::logistic;
 use crate::crew::{department, is_founder};
@@ -10,7 +12,7 @@ use crate::json::Num;
 use crate::managers::back_office_lead;
 use crate::money::{demand, financing, of_year, reputation, spend};
 use crate::own_life::too_young;
-use crate::state::{GameState, Loan, LoanApp};
+use crate::state::{FeedMessage, GameState, Loan, LoanApp};
 use crate::tables::{Bank, HOME_CITY, Terms, tables};
 
 /// Days with a bank before it knows you.
@@ -724,6 +726,18 @@ fn most(s: &GameState, l: &Lender, b: &Books, months: f64) -> f64 {
     }
     ((cap / 500.0).floor() * 500.0).max(0.0)
 }
+/// What a lender asks for, in words.
+fn need_label(need: &str) -> &'static str {
+    match need {
+        "business" => "A limited company or corporation",
+        "registered" => "A registered business",
+        "hist12" => "12 months of income history",
+        "hist6" => "6 months of income history",
+        "hist3" => "3 months of income history",
+        "product" => "A product in development",
+        _ => "Venture-backed",
+    }
+}
 /// Asks for a loan.
 pub fn apply(s: &mut GameState, id: &str, amount: f64, months: f64) -> Reply {
     let young = too_young(s, "loan", "");
@@ -745,18 +759,7 @@ pub fn apply(s: &mut GameState, id: &str, amount: f64, months: f64) -> Reply {
         return say("After a default, lenders won't talk to you for a while.");
     }
     let missing = asks(s, &l).into_iter().filter(|need| !meets(s, need));
-    let missing = missing.map(|need| {
-        let l = match need {
-            "business" => "A limited company or corporation",
-            "registered" => "A registered business",
-            "hist12" => "12 months of income history",
-            "hist6" => "6 months of income history",
-            "hist3" => "3 months of income history",
-            "product" => "A product in development",
-            _ => "Venture-backed",
-        };
-        msg(l, &[])
-    });
+    let missing = missing.map(|need| msg(need_label(need), &[]));
     if let Some(all) = join("{{a}}, {{b}}", missing.collect()) {
         return Some(msg("{{n}} needs: {{v1}}.", &[name(), ("v1", all.into())]));
     }
@@ -836,4 +839,210 @@ pub fn repay(s: &mut GameState, id: &str) -> Reply {
     financing(s, "Financing|Loan repayment", -left, why);
     s.loans.remove(at);
     done
+}
+
+/// How lenders see you.
+#[derive(Serialize)]
+struct Credit {
+    /// Altman's Z'', and what it means
+    z: f64,
+    zone: &'static str,
+    /// income a month before interest
+    income: f64,
+}
+#[derive(Serialize)]
+struct Asked {
+    label: FeedMessage,
+    ok: bool,
+}
+/// What one lender asks and gives.
+#[derive(Serialize)]
+struct Offer {
+    id: String,
+    n: String,
+    bank: Option<String>,
+    /// its terms are in the table of this kind of bank ("" for lenders that aren't banks)
+    kind: String,
+    prod: String,
+    /// it has had your account for half a year
+    known: bool,
+    needs: Vec<Asked>,
+    /// for its longest loan
+    cap: f64,
+    ok: bool,
+    /// real cost a year, fees included
+    eff: f64,
+}
+#[derive(Serialize)]
+struct Owed {
+    id: String,
+    /// who it is owed to now: banks merge and change their names
+    lender: String,
+    /// you answer for it yourself
+    yours: bool,
+}
+#[derive(Serialize)]
+pub struct Lending {
+    credit: Credit,
+    lenders: Vec<Offer>,
+    loans: Vec<Owed>,
+}
+/// What a loan pays each month: interest alone at first, then the same amount every month.
+fn schedule(amount: f64, apr: f64, months: f64, grace: f64) -> Vec<f64> {
+    let rate = apr / 1_200.0;
+    let mut left = amount;
+    let month = |m: usize| {
+        let interest = left * rate;
+        let pay = if m as f64 <= grace {
+            interest
+        } else {
+            annuity(left, rate, months - m as f64 + 1.0)
+        };
+        left -= pay - interest;
+        pay
+    };
+    (1..=months as usize).map(month).collect()
+}
+/// [M21] The real yearly cost: the rate that makes the payments worth what you got, found by halving.
+fn real_rate(amount: f64, pays: &[f64], fee: f64) -> f64 {
+    let got = amount * (1.0 - fee);
+    let over = |i: f64| {
+        let worth = |(a, k): (f64, i32), p: &f64| (a + p / pow(1.0 + i, f64::from(k)), k + 1);
+        got - pays.iter().fold((0.0, 1), worth).0
+    };
+    let (mut low, mut high) = (0.0, 0.2);
+    let at_low = over(low);
+    for _ in 0..60 {
+        let mid = (low + high) / 2.0;
+        if (over(mid) < 0.0) == (at_low < 0.0) {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    (pow(1.0 + (low + high) / 2.0, 12.0) - 1.0) * 100.0
+}
+/// Everyone who lends here today.
+fn all_lenders(s: &GameState) -> Vec<(Lender, String)> {
+    let mut ids: Vec<(String, String)> = Vec::new();
+    for b in choice(money_country(s), s.year()) {
+        let all = tables().loans.iter().find(|x| x.kind == b.kind);
+        let all = all.iter().flat_map(|x| &x.all);
+        ids.extend(all.map(|t| (format!("{}/{}", b.id, t.prod), b.kind.clone())));
+    }
+    ids.extend(
+        tables()
+            .lenders
+            .iter()
+            .map(|l| (l.id.clone(), String::new())),
+    );
+    let open = ids.into_iter();
+    open.filter_map(|(id, kind)| Some((on_offer(s, &id)?, kind)))
+        .collect()
+}
+fn offer(s: &GameState, l: Lender, kind: String, b: &Books) -> Offer {
+    let needs = asks(s, &l).into_iter();
+    let needs: Vec<Asked> = needs
+        .map(|need| Asked {
+            label: msg(need_label(need), &[]),
+            ok: meets(s, need),
+        })
+        .collect();
+    let t = &l.terms;
+    let months = t.terms.last().copied().unwrap_or_default();
+    let cap = t.most.min(most(s, &l, b, months));
+    let ok = *s.credit_ban <= *s.day && cap >= t.least && needs.iter().all(|n| n.ok);
+    let amount = t.least.max(cap.min(10_000.0));
+    let pays = schedule(amount, rate(s, &l, b.z), months, t.grace);
+    Offer {
+        eff: real_rate(amount, &pays, t.fee),
+        known: l.bank.as_ref().is_some_and(|b| knows(s, b)),
+        prod: t.prod.clone(),
+        id: l.id,
+        n: l.n,
+        bank: l.bank,
+        kind,
+        needs,
+        cap,
+        ok,
+    }
+}
+pub fn lending(s: &GameState) -> Lending {
+    let b = books(s);
+    let sole = s.company.as_ref().is_none_or(|c| c.form == "sole");
+    let yours = |l: &Loan| {
+        let old = tables().lenders.iter().find(|x| x.id == l.lid);
+        let signed = l.guar.as_deref().or(old.map(|x| x.terms.guar.as_str()));
+        // Código Civil art. 1911: trading as yourself, you answer with all you have
+        sole || matches!(
+            signed,
+            Some(
+                "Personal guarantee from you" | "Personal guarantee" | "You are personally liable"
+            )
+        )
+    };
+    let owed = |l: &Loan| Owed {
+        id: l.id.clone(),
+        lender: Some(&l.lid)
+            .filter(|id| id.contains('/'))
+            .and_then(|id| lender(s, id))
+            .map_or_else(|| l.lender.clone(), |x| x.n),
+        yours: yours(l),
+    };
+    let all = all_lenders(s).into_iter();
+    Lending {
+        lenders: all.map(|(l, kind)| offer(s, l, kind, &b)).collect(),
+        loans: s.loans.iter().map(owed).collect(),
+        credit: Credit {
+            zone: match b.z {
+                z if z > 2.6 => "Safe",
+                z if z > 1.1 => "Grey zone",
+                _ => "Distress",
+            },
+            z: b.z,
+            income: b.income,
+        },
+    }
+}
+/// The cheapest loan you could ask for today: for the company, or else for yourself.
+pub fn best_lender(s: &GameState) -> Option<String> {
+    let all = lending(s).lenders.into_iter();
+    let all = all.filter(|x| x.ok && x.prod != "card");
+    let best = all.min_by(|a, b| {
+        let own = |x: &Offer| x.prod == "pers";
+        own(a).cmp(&own(b)).then(a.eff.total_cmp(&b.eff))
+    });
+    best.map(|x| x.n)
+}
+/// What a loan from one of them would cost.
+#[derive(Serialize)]
+pub struct Quote {
+    apr: f64,
+    eff: f64,
+    /// each month: while it's interest alone, and after
+    first: f64,
+    later: f64,
+    /// interest and fees in all
+    cost: f64,
+    /// the chance they say yes
+    p: f64,
+    /// the most they'd lend over this term
+    cap: f64,
+}
+pub fn quote(s: &GameState, id: &str, amount: f64, months: f64) -> Option<Quote> {
+    let l = lender(s, id)?;
+    let (b, t) = (books(s), &l.terms);
+    let apr = rate(s, &l, b.z);
+    let pays = schedule(amount, apr, months, t.grace);
+    let total = pays.iter().fold(0.0, |a, p| a + p);
+    let first = pays.first().copied().unwrap_or_default();
+    Some(Quote {
+        apr,
+        eff: real_rate(amount, &pays, t.fee),
+        first,
+        later: pays.get(t.grace as usize).copied().unwrap_or(first),
+        cost: total - amount + amount * t.fee,
+        p: approval(s, &l, b.z),
+        cap: t.most.min(most(s, &l, &b, months)),
+    })
 }

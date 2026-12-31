@@ -16,20 +16,12 @@
 // Defending costs €15,000 + 4% of the claim (1998 euros, +2.5% a year), paid up front; the loser pays the winner's costs,
 // at most a third of the claim (Spain's Ley de Enjuiciamiento Civil, art. 394). No answer in 30 days: judgement in default.
 import type { GameState, Tx } from "./types";
-import { year } from "./core";
 import { tr } from "../i18n/core";
 import type { Rival } from "./rivals";
-import { officesOf } from "./expansion";
-import { rivalRev } from "./ranking";
+import { ask } from "./ask";
 
-/** [#123] The countries where a rival has offices: home first; from its users a year ago (Uppsala: step by step). */
-export function rivalOffices(s: GameState, x: Rival): string[] {
-  const cc = x.founder?.cc;
-  if (!cc) return [];
-  const h = x.hist ?? [],
-    old = h.find((e) => e[0] >= s.day - 365)?.[1] ?? x.users;
-  return officesOf(cc, rivalRev({ ...x, users: old }), year(s));
-}
+/** [#123] The countries where a rival has offices: home first. */
+export const rivalOffices = (s: GameState, x: Rival) => ask<string[]>(s, { q: "rivalOffices", id: x.id });
 
 export type Style = "prospector" | "analyzer" | "defender" | "reactor";
 export const styleLabels = (): Record<Style, string> => ({

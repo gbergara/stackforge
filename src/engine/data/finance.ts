@@ -289,15 +289,6 @@ export const LENDERS: Lender[] = [
     req: ["business", "product"],
   },
 ];
-export const REQ_LABEL: Record<ReqKey, string> = {
-  business: "A limited company or corporation",
-  registered: "A registered business",
-  hist12: "12 months of income history",
-  hist6: "6 months of income history",
-  hist3: "3 months of income history",
-  product: "A product in development",
-  vc: "Venture-backed",
-};
 
 export const FORMS = [
   { id: "sole", l: "Sole proprietor", cost: 50, note: "Cheapest and fastest, but your savings are on the line. Can't hire employees." },

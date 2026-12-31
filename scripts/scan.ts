@@ -1,5 +1,5 @@
 import { act, makePerson, newGame, registerNow, tick, veteran } from "../src/testPlay";
-import { ranking, worldRevenue, fmtRev, fmtRank, stageOf } from "../src/engine/ranking";
+import { league, fmtRev, fmtRank, STAGES } from "../src/engine/ranking";
 import { shares } from "../src/engine/rivals";
 // Bug sweep: long headless games checking the whole state for NaN/Infinity, negatives and broken references.
 import type { GameState } from "../src/engine";
@@ -115,15 +115,15 @@ for (const seed of process.argv[2] ? process.argv[2].split(",").map(Number) : [1
     }
     for (const f of s.feed) if (f.choices && !f.done && s.day - f.day > 3) act(s, { t: "resolve", feed: f.id, choice: 0 } as never);
     if (d % 1095 === 0 && s.world) {
-      const rows = ranking(s),
+      const { rows, world, stage } = league(s),
         me = rows.find((x) => x.me);
       console.log(
-        `  world ${new Date(+new Date(1998, 0, 1) + s.day * 864e5).getFullYear()}: ${fmtRev(worldRevenue(s))}; top ${rows
+        `  world ${new Date(+new Date(1998, 0, 1) + s.day * 864e5).getFullYear()}: ${fmtRev(world)}; top ${rows
           .slice(0, 4)
           .map((x) => `${x.name} ${fmtRev(x.rev)} ${x.heads}p`)
           .join(
             ", ",
-          )}; #10 ${fmtRev(rows[9].rev)}, #100 ${fmtRev(rows[99].rev)}, #250 ${fmtRev(rows[249]?.rev ?? 0)}; me ${me ? fmtRank(me.rank) + " " + fmtRev(me.rev) + " " + stageOf(s).l : "-"}; megas in markets ${(
+          )}; #10 ${fmtRev(rows[9].rev)}, #100 ${fmtRev(rows[99].rev)}, #250 ${fmtRev(rows[249]?.rev ?? 0)}; me ${me ? fmtRank(me.rank) + " " + fmtRev(me.rev) + " " + STAGES[stage].l : "-"}; megas in markets ${(
           s.rivals ?? []
         )
           .filter((x) => x.parent)

@@ -450,8 +450,11 @@ pub struct Giant {
     pub id: String,
     pub name: String,
     pub cc: String,
+    pub city: String,
     pub founded: f64,
     pub arc: Path,
+    /// revenue per employee, in thousands of euros
+    pub rpe: f64,
     /// markets it enters, and when
     pub enters: Vec<(String, f64)>,
 }

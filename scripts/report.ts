@@ -5,7 +5,8 @@ import { writeFileSync } from "node:fs";
 import { dateStr, type GameState } from "../src/engine";
 import { gigPayFor, offerEta, teamMeetsBar } from "../src/engine/contracts";
 import { usedPCs } from "../src/engine/gear";
-import { myRevenue, rankAtRev } from "../src/engine/ranking";
+import { rankAtRev } from "../src/engine/ranking";
+import { money } from "../src/engine/forecast";
 import type { RoleId } from "../src/engine/types";
 
 const years = +(process.argv[2] || 10),
@@ -166,7 +167,7 @@ function play(seed: number, strat: "solo" | "grow" | "job"): Run {
     if (s.feed[0] && s.feed[0] !== f0 && (s.feed[0].type === "bad" || s.feed[0].type === "good") && run.events.length < 400)
       ev(s.feed[0].type, s.feed[0].title);
     if (s.day % 30 === 0) {
-      const rev = myRevenue(s).ttm;
+      const rev = money(s).sales.ttm;
       run.snaps.push({
         d: dateStr(s),
         y: 1998 + s.day / 365,

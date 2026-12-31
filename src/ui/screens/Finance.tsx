@@ -1,5 +1,4 @@
 import { say } from "../../i18n/messages";
-import { cashPace } from "../../engine/runway";
 import { dateLoc, dateOf, ownPct } from "../../engine/core";
 import { investorInterest } from "../../engine/eras";
 import { CompanyHistory } from "./CompanyHistory";
@@ -15,10 +14,9 @@ import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { PendingLine } from "../bankAccount";
 import { owedTotal } from "../../engine/contracts";
 import { businessAssets, funds, pendingCash, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
-import { credit, debt, debtService, isGuaranteed, lendersNow, loanLender, loanOffer, loanQuote, maxLoan, reqs } from "../../engine/finance";
-import { baseRate, type Lender } from "../../engine/data/finance";
-import { advice, financeTier, monthEnd, projection, unitEconomics } from "../../engine/forecast";
-import { knownBy } from "../../engine/banks";
+import { debt, debtService, lendersNow, lending, loanQuote, type LenderOffer } from "../../engine/finance";
+import { baseRate } from "../../engine/data/finance";
+import { financeTier, forecast, money } from "../../engine/forecast";
 import { perksMonthly } from "../../engine/gear";
 import { cuota } from "../../engine/tax";
 import { subletIncome } from "../../engine/offices";
@@ -31,8 +29,6 @@ import { Av, CardModal, Chart, Kpi, Pill, Tabs, openDeep, type Props } from "../
 import { suitForTx } from "../../engine/founders";
 import { SuitReport } from "../SuitReport";
 import { Markets } from "./Markets";
-import { expectPay } from "../../engine/forecast";
-import { myRevenue, operatingRevenue } from "../../engine/ranking";
 import { funding } from "../../engine/funding";
 import { canChase, courtCost, courtName } from "../../engine/collections";
 import { CollectionHistoryByCustomer, CollectionTimeline, CollectionsOverviewCard, CollectionsPolicyCard } from "../CollectionHistory";
@@ -157,7 +153,7 @@ function LoanMarket({ s }: { s: GameState }) {
   const [pick, setPick] = useState("");
   const list = lendersNow(s)
     .filter((L) => L.prod === prod)
-    .map((L) => ({ L, o: loanOffer(s, L), known: !!L.bank && knownBy(s, L.bank) }))
+    .map((L) => ({ L, o: L.offer, known: L.offer.known }))
     .sort((a, b) => Number(b.o.ok) - Number(a.o.ok) || Number(b.known) - Number(a.known) || a.o.eff - b.o.eff);
   const sel = list.find((x) => x.L.id === pick) ?? list[0];
   return (
@@ -247,13 +243,12 @@ function LoanMarket({ s }: { s: GameState }) {
   );
 }
 /** One lender. The form keeps its own state, so the Apply click is never lost to a re-render (the prototype's bug). */
-export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
-  const c = credit(s);
+export function LenderCard({ s, L }: { s: GameState; L: LenderOffer }) {
   const [term, setTerm] = useState(L.terms[0]);
-  const cap = Math.min(L.max, maxLoan(s, L, c, term));
   const [amt, setAmt] = useState(L.min);
-  const q = loanQuote(s, L, c, Math.max(L.min, amt), term);
-  const rq = reqs(s, L),
+  const q = loanQuote(s, L.id, Math.max(L.min, amt), term),
+    cap = q.cap;
+  const rq = L.offer.needs,
     banned = s.creditBan > s.day,
     ok = !banned && rq.every((x) => x.ok) && cap >= L.min,
     valid = amt >= L.min && amt <= cap,
@@ -272,8 +267,8 @@ export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
       </div>
       <div className="reqs">
         {rq.map((r) => (
-          <Pill key={r.label} k={r.ok ? "good" : "bad"}>
-            {r.ok ? "✓" : "✗"} {tx(r.label)}
+          <Pill key={r.label.key} k={r.ok ? "good" : "bad"}>
+            {r.ok ? "✓" : "✗"} {say(r.label)}
           </Pill>
         ))}
         {L.dscr && (
@@ -322,7 +317,7 @@ export function LenderCard({ s, L }: { s: GameState; L: Lender }) {
           <span className="mute">{tr("Monthly")}</span> <b className="num">{fmt$(q.later)}</b>
         </span>
         <span>
-          <span className="mute">{tr("Total cost")}</span> <b className="num">{fmt$(q.totalCost)}</b>
+          <span className="mute">{tr("Total cost")}</span> <b className="num">{fmt$(q.cost)}</b>
         </span>
         <span>
           <span className="mute">{tr("Estimated approval chance")}</span> <b className="num">{ok && valid ? odds : "—"}</b>
@@ -366,11 +361,8 @@ const sg = (n: number) => (Math.round(n) === 0 ? "±" : n > 0 ? "+" : "−") + f
 
 function Forecast({ s }: { s: GameState }) {
   const tier = financeTier(s),
-    me = monthEnd(s),
-    pj = projection(s),
-    adv = advice(s);
+    { month: me, ahead: pj, advice: adv, units: ue } = forecast(s);
   const last = pj.rows[pj.rows.length - 1];
-  const ue = tier >= 2 ? unitEconomics(s) : [];
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="grid g2">
@@ -563,7 +555,7 @@ function Forecast({ s }: { s: GameState }) {
               {adv.map((a, i) => (
                 <div key={i} className={"alert " + (a.level === "good" ? "tip" : a.level)}>
                   <div>
-                    <p style={{ margin: 0 }}>{tx(a.text)}</p>
+                    <p style={{ margin: 0 }}>{say(a.text)}</p>
                   </div>
                 </div>
               ))}
@@ -627,8 +619,8 @@ function Forecast({ s }: { s: GameState }) {
                 </thead>
                 <tbody>
                   {ue.map((u) => (
-                    <tr key={u.p.id}>
-                      <td>{tx(u.p.name)}</td>
+                    <tr key={u.id}>
+                      <td>{tx(s.products.find((p) => p.id === u.id)?.name ?? "")}</td>
                       <td data-sort={u.arpu} className="r num">
                         {fmt$(u.arpu)}
                       </td>
@@ -641,7 +633,7 @@ function Forecast({ s }: { s: GameState }) {
                       <td className={"r num " + (u.ratio && u.ratio < 1 ? "bad" : u.ratio >= 3 ? "good" : "")}>
                         {u.gtmCost ? u.ratio.toFixed(1) + "×" : "—"}
                       </td>
-                      <td className="r num">{Number.isFinite(u.payback) && u.gtmCost ? `${u.payback.toFixed(1)} mo` : "—"}</td>
+                      <td className="r num">{u.payback != null && u.gtmCost ? `${u.payback.toFixed(1)} mo` : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -713,7 +705,7 @@ function FinanceBody({ s, go }: Props) {
   const tab: FinanceTab = rawTab === "books" ? "pnl" : rawTab === "funding" ? "eq" : FIN_TABS.includes(rawTab) ? rawTab : "fc";
   const [caseId, setCaseId] = useState("");
   const selectedCase = caseId ? (s.suits ?? []).find((x) => x.id === caseId) : undefined;
-  const c = credit(s);
+  const { credit: c, loans: owed } = lending(s);
   const last = s.monthly[s.monthly.length - 1];
   return (
     <>
@@ -887,7 +879,7 @@ function FinanceBody({ s, go }: Props) {
             />
             <Kpi l={tr("Base rate")} v={`${baseRate(year(s)).toFixed(2)}%`} sub={tr("central bank, {{v0}}", { v0: year(s) })} />
             <Kpi l={tr("Debt")} v={fmt$(debt(s))} sub={tr("{{cost}}/month", { cost: fmt$(debtService(s)) })} />
-            <Kpi l={tr("Operating income")} v={fmt$(c.noi)} sub={tr("per month, last 12 months")} />
+            <Kpi l={tr("Operating income")} v={fmt$(c.income)} sub={tr("per month, last 12 months")} />
           </div>
           {s.loans.length > 0 && (
             <div className="card pad0 scroll">
@@ -907,10 +899,10 @@ function FinanceBody({ s, go }: Props) {
                   {s.loans.map((l) => (
                     <tr key={l.id}>
                       <td>
-                        <b>{loanLender(s, l)}</b>
+                        <b>{tx(owed.find((x) => x.id === l.id)?.lender ?? l.lender)}</b>
                         <div className="dim tiny">
                           {tx(l.kind)}
-                          {s.company && isGuaranteed(s, l) && ` · ${tr("you answer for it yourself")}`}
+                          {s.company && owed.find((x) => x.id === l.id)?.yours && ` · ${tr("you answer for it yourself")}`}
                         </div>
                       </td>
                       <td data-sort={l.P} className="r num">
@@ -958,6 +950,7 @@ function FinanceBody({ s, go }: Props) {
 }
 
 export function Invoices({ s }: { s: GameState }) {
+  const { expected } = forecast(s);
   const list = s.receivables.slice().sort((a, b) => a.due - b.due);
   const late = list.filter((i) => s.day > i.due);
   return (
@@ -990,7 +983,7 @@ export function Invoices({ s }: { s: GameState }) {
             {list.map((i) => {
               const c = s.clients[i.client],
                 over = s.day - i.due,
-                exp = Math.round(expectPay(s, i));
+                exp = Math.round(expected[s.receivables.indexOf(i)]);
               return (
                 <tr key={i.id}>
                   <td>
@@ -1653,10 +1646,10 @@ function Balance({ s }: { s: GameState }) {
       {/* [M118] the numbers the leadership goals are measured on */}
       {(() => {
         const m = mrr(s),
-          pace = cashPace(s),
+          pace = money(s),
           byP = s.products.filter((p) => p.mrr > 0).sort((a, b) => b.mrr - a.mrr),
-          ttm = myRevenue(s).ttm,
-          op = operatingRevenue(s),
+          ttm = pace.sales.ttm,
+          op = pace.sales.operating,
           prof = profitStreak(s);
         return (
           <div className="grid g4">
@@ -1686,7 +1679,7 @@ function Balance({ s }: { s: GameState }) {
             />
             <Kpi
               l={tr("Runway")}
-              v={pace.months === Infinity ? "∞" : tr("{{n}} mo", { n: pace.months.toFixed(1) })}
+              v={pace.months == null ? "∞" : tr("{{n}} mo", { n: pace.months.toFixed(1) })}
               sub={
                 pace.net >= 0
                   ? tr("income beats costs by {{v1}} a month, client work included", { v1: fmt$(Math.round(pace.net)) })

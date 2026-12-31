@@ -2,7 +2,7 @@ import { act, feed, internTick, loanPayments, makePerson, newGame, registerNow, 
 import { describe, expect, it } from "vitest";
 import { BANK_COLOR, BANKS, bankById } from "./data/banks";
 import { knownBy, myBank, resolveBank } from "./banks";
-import { credit, isGuaranteed, lenderById, lendersNow, loanLender, maxLoan, reqs } from "./finance";
+import { lendersNow, lending, loanQuote } from "./finance";
 import { internDays, internLaw, internMaxDays, internMonths } from "./data/internLaw";
 import type { Action, GameState } from "./index";
 import type { Loan } from "./types";
@@ -33,6 +33,7 @@ const at = (y: number) => {
   s.start = `${y}-01-08T12:00:00`;
   return s;
 };
+const owed = (s: GameState, id: string) => lending(s).loans.find((l) => l.id === id)!;
 
 describe("[#364] loans you answer for", () => {
   it("a freelancer's loan is paid from their own account", () => {
@@ -59,7 +60,7 @@ describe("[#364] loans you answer for", () => {
     const s = newGame(5, "mad");
     registerNow(s, "Testco", "sole");
     owe(s, "gov", 90000, "None (subordinated to banks)");
-    expect(isGuaranteed(s, s.loans[0])).toBe(true);
+    expect(owed(s, s.loans[0].id).yours).toBe(true);
     windUp(s);
     expect(s.loans).toHaveLength(1);
   });
@@ -92,7 +93,10 @@ describe("[#366] banks lend", () => {
     expect(knownBy(s, home)).toBe(false);
     s.day = 200;
     expect(knownBy(s, home)).toBe(true);
-    const need = (id: string) => reqs(s, lenderById(s, `${id}/biz`)!).map((r) => r.label);
+    const need = (id: string) =>
+      lendersNow(s)
+        .find((L) => L.id === `${id}/biz`)!
+        .offer.needs.map((r) => r.label.key);
     expect(need(home)).not.toEqual(need("cajamadrid")); // two savings banks: only one knows you
     act(s, { t: "pickBank", who: "me", id: "cajamadrid" });
     expect(knownBy(s, "cajamadrid")).toBe(false);
@@ -103,7 +107,7 @@ describe("[#366] banks lend", () => {
   });
   it("ten banks don't mean ten times the credit", () => {
     const s = at(1996),
-      card = (id: string) => maxLoan(s, lenderById(s, `${id}/card`)!, credit(s), 12);
+      card = (id: string) => loanQuote(s, `${id}/card`, 500, 12).cap;
     expect(card("bankinter")).toBe(5000);
     owe(s, "bbv/card", 3000);
     expect(card("bankinter")).toBe(2000);
@@ -113,9 +117,9 @@ describe("[#366] banks lend", () => {
   it("a loan follows its bank through a merger", () => {
     const s = at(2020),
       l = owe(s, "cajamadrid/biz", 1000);
-    expect(loanLender(s, l)).toBe("Bankia");
+    expect(owed(s, l.id).lender).toBe("Bankia");
     s.start = "2023-01-08T12:00:00";
-    expect(loanLender(s, l)).toBe("CaixaBank");
+    expect(owed(s, l.id).lender).toBe("CaixaBank");
     loanPayments(s);
     expect(l.lender).toBe("CaixaBank");
   });

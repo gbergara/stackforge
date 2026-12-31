@@ -19,6 +19,8 @@ const EARNED: [&str; 4] = [
 const RUNNING: [&str; 3] = ["Products|", "Finance|Bank fees", "Legal & admin|Accountant"];
 
 pub struct Pace {
+    /// a month from client work, sponsors, licences and companies you own
+    pub earned: f64,
     pub cash: f64,
     pub net: f64,
     pub months: f64,
@@ -68,5 +70,10 @@ pub fn pace(s: &GameState, extra: f64) -> Pace {
     } else {
         cash.max(0.0) / -net
     };
-    Pace { cash, net, months }
+    Pace {
+        earned,
+        cash,
+        net,
+        months,
+    }
 }

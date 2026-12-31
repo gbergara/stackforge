@@ -21,7 +21,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type RoleId } from "./index";
 import type { Okr } from "./exec";
 import { goalPace, planSize, problems, seatWorries } from "./planning";
-import { canAfford, cashPace, runway } from "./runway";
+import { money, runway } from "./forecast";
 import { burn, mrr } from "./ledger";
 
 let s: GameState;
@@ -83,7 +83,7 @@ describe("[#352] one runway", () => {
         bal: 9000,
       } as never,
     ];
-    const pace = cashPace(s);
+    const pace = money(s);
     expect(pace.earned).toBe(6000); // not the asset sale
     expect(pace.net).toBeCloseTo(mrr(s) + 6000 - burn(s) - 1000, 5);
     s.people[0].salary += 20_000; // a cost shows at once
@@ -91,7 +91,6 @@ describe("[#352] one runway", () => {
     expect(m).toBeLessThan(6);
     expect(advisorReport(s).metrics.runway).toBe(m);
     expect(proposals(s).find((o) => o.kind === "runway")?.base).toBe(m);
-    expect(canAfford(s, 1000)).toBe(false);
   });
 });
 

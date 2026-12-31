@@ -102,7 +102,8 @@ import { eligible, leadShare, perfOf, quitHazard } from "./people";
 import { teamOverhead } from "./work";
 import { managerOf } from "./leadership";
 import { newTeamNeed, teamAsks, teamForRole, teamNeeds, teamPage } from "./teamPage";
-import { financeTier, monthEnd, projection, advice, unitEconomics } from "./forecast";
+import { financeTier, forecast, money } from "./forecast";
+import { budgetPage, lineOf } from "./budget";
 import { VAC_DAYS } from "./vacation";
 import { dateOf, year } from "./core";
 import type { Books, Person, RoleId, Sk } from "./types";
@@ -733,7 +734,7 @@ describe("finance: forecast, accountant, CFO", () => {
     s.offers = [];
     s.contracts = [];
     s.receivables = [];
-    const est = monthEnd(s).net;
+    const est = money(s).month.net;
     while (dateOf(s).getDate() !== 1) {
       s.offers = [];
       tick(s);
@@ -746,7 +747,7 @@ describe("finance: forecast, accountant, CFO", () => {
     const s = newGame98(52);
     company(s, 5000);
     for (let i = 0; i < 4; i++) hire(s, "backend");
-    expect(projection(s).outDate).not.toBeNull();
+    expect(forecast(s).ahead.outDate).not.toBeNull();
   });
   it("an accountant unlocks advice and chases late invoices; a CFO adds unit economics", () => {
     const run = (withAcc: boolean) => {
@@ -773,16 +774,16 @@ describe("finance: forecast, accountant, CFO", () => {
     const no = run(false),
       yes = run(true);
     expect(financeTier(no)).toBe(0);
-    expect(advice(no)).toEqual([]);
+    expect(forecast(no).advice).toEqual([]);
     expect(financeTier(yes)).toBe(1);
-    expect(advice(yes).length).toBeGreaterThan(0);
+    expect(forecast(yes).advice.length).toBeGreaterThan(0);
     expect(yes.receivables.length).toBeLessThan(no.receivables.length);
     const acc = yes.people.find((p) => p.role === "accountant")!;
     acc.track = "mgr";
     acc.level = 4;
     expect(financeTier(yes)).toBe(2);
     tick(yes);
-    expect(unitEconomics(yes).length).toBe(1);
+    expect(forecast(yes).units.length).toBe(1);
   });
 });
 
@@ -1524,12 +1525,11 @@ describe("beginner hardware gigs finish", () => {
 });
 describe("month forecast is about cash", () => {
   it("depreciation doesn't count as money going out", async () => {
-    const { monthEnd } = await import("./forecast");
     const s = freshGame(350, undefined, undefined, 1998);
     s.assets.push({ cost: 1200, day: 0, life: 365 * 3 });
     for (let i = 0; i < 20; i++) step(s);
     expect(s.books.exp["Office|Depreciation (non-cash)"]).toBeGreaterThan(0);
-    expect(monthEnd(s).net).toBeCloseTo(0, 5);
+    expect(money(s).month.net).toBeCloseTo(0, 5);
   });
 });
 describe("personal and work accounts", () => {
@@ -1585,12 +1585,11 @@ describe("personal and work accounts", () => {
     expect(act(s, { t: "withdraw", amt: 100 })).toMatch(/salary/);
   });
   it("without a business, paying yourself is a transfer and never overdraws the work account", async () => {
-    const { monthEnd } = await import("./forecast");
     const s = freshGame(362, undefined, undefined, 1998);
     act(s, { t: "mySalary", v: 1200 });
     for (let i = 0; i < 20; i++) step(s);
     expect(s.cash).toBeGreaterThanOrEqual(0);
-    expect(monthEnd(s).net).toBeCloseTo(0, 5);
+    expect(money(s).month.net).toBeCloseTo(0, 5);
   });
 });
 describe("job openings ask for technologies", () => {
@@ -3403,13 +3402,13 @@ describe("recruiters, HR and the property desk", () => {
 
 describe("department budgets", () => {
   it("the accountant drafts a budget, flags overspending, and leads respect it", async () => {
-    const { proposeBudget, actualOf, teamHeadroom, budgetNow } = await import("./budget");
+    const { budgetNow } = await import("./budget");
     const s = veteran(freshGame(79, undefined, undefined, 1998));
     company(s, 900000);
     act(s, { t: "cowork" });
     act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
     for (let i = 0; i < 4; i++) hire(s, "backend");
-    expect(proposeBudget(s)).toBeNull();
+    expect(budgetPage(s)).toBeNull();
     hire(s, "accountant", "t0", [20, 20, 70, 85]);
     for (let d = 0; d < 70; d++) {
       for (const x of s.people) {
@@ -3418,14 +3417,13 @@ describe("department budgets", () => {
       }
       tick(s);
     }
-    const p = proposeBudget(s)!;
+    const p = budgetPage(s)!.draft!;
     expect(p.lines["team:t0"]).toBeGreaterThan(4 * 3000);
-    const last = s.monthly[s.monthly.length - 1],
-      a = actualOf(s, last.books);
-    expect(Math.abs(a["team:t0"] - p.lines["team:t0"]) / p.lines["team:t0"]).toBeLessThan(0.3);
+    const spent = lineOf(budgetPage(s), "team:t0")!.last;
+    expect(Math.abs(spent - p.lines["team:t0"]) / p.lines["team:t0"]).toBeLessThan(0.3);
     act(s, { t: "setBudget", lines: { ...p.lines, "team:t0": Math.round(p.lines["team:t0"] * 0.6) }, by: p.who });
     expect(budgetNow(s)).not.toBeNull();
-    expect(teamHeadroom(s, "t0")).toBeLessThan(0);
+    expect(lineOf(budgetPage(s), "team:t0")!.left).toBeLessThan(0);
     for (let d = 0; d < 40; d++) {
       for (const x of s.people) {
         x.notice = undefined;
@@ -3819,15 +3817,18 @@ describe("moving the HQ title", () => {
 
 describe("budget drafts", () => {
   it("never budget a team below what it already earns", async () => {
-    const { proposeBudget, teamPayroll } = await import("./budget");
     for (const seed of [96, 97, 98]) {
       const s = newGame98(seed);
       company(s, 200000);
       hire(s, "accountant", undefined, [20, 20, 20, 20] as never);
       hire(s, "backend");
       hire(s, "support");
-      const p = proposeBudget(s)!;
-      for (const t of s.teams) expect(p.lines["team:" + t.id]).toBeGreaterThanOrEqual(teamPayroll(s, t.id) - 0.5);
+      const p = budgetPage(s)!.draft!;
+      for (const t of s.teams) {
+        const l = lineOf(budgetPage(s), "team:" + t.id)!;
+        expect(l.budget).toBe(p.lines[l.k]);
+        expect(l.left).toBeGreaterThanOrEqual(-0.5); // the budget minus today's payroll
+      }
     }
   });
 });
@@ -3901,13 +3902,12 @@ describe("handing jobs to recruiters", () => {
 describe("budget history, equipment and accountant skill", () => {
   it("equipment purchases count on the Equipment line; the year is filed in January; skill picks the method", async () => {
     const { tick } = await import("../testPlay");
-    const { actualOf, budgetMethod, proposeBudget } = await import("./budget");
     const s = newGame98(102);
     company(s, 300000);
     const acc = hire(s, "accountant", undefined, [10, 10, 10, 10] as never);
-    expect(budgetMethod(s).k).toBe("naive");
+    expect(budgetPage(s)!.method).toBe("copied");
     acc.sk = [40, 40, 90, 90] as never;
-    expect(budgetMethod(s).k).not.toBe("naive");
+    expect(budgetPage(s)!.method).not.toBe("copied");
     act(s, { t: "bank" });
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "remote", lang: "", chan: "board", team: "t0" });
     const j = s.jobs[0],
@@ -3915,9 +3915,9 @@ describe("budget history, equipment and accountant skill", () => {
     dev.ask = 1000;
     j.apps.push(dev);
     act(s, { t: "hire", job: j.id, app: dev.id, salary: 9000 });
-    expect(actualOf(s, s.books).Equipment ?? 0).toBeGreaterThan(0); // the new hire's kit
-    expect(proposeBudget(s)!.lines).toHaveProperty("Equipment");
-    act(s, { t: "setBudget", lines: proposeBudget(s)!.lines, by: acc.name });
+    expect(lineOf(budgetPage(s), "Equipment")!.now).toBeGreaterThan(0); // the new hire's kit
+    expect(budgetPage(s)!.draft!.lines).toHaveProperty("Equipment");
+    act(s, { t: "setBudget", lines: budgetPage(s)!.draft!.lines, by: acc.name });
     const y = year(s);
     while (year(s) === y) {
       for (const x of s.people) {
@@ -4022,7 +4022,6 @@ describe("leads balance the work", () => {
 
 describe("forecast sees January", () => {
   it("books corporate tax on a profitable year and the pay review's raises", async () => {
-    const { projection } = await import("./forecast");
     const s = newGame98(106);
     company(s, 300000);
     hire(s, "backend");
@@ -4038,7 +4037,7 @@ describe("forecast sees January", () => {
       mrr: 0,
       debt: 0,
     } as never);
-    const pj = projection(s, 13);
+    const pj = forecast(s, 13).ahead;
     const jan = pj.rows.find((r) => r.tax);
     expect(jan).toBeTruthy();
     expect(jan!.tax!).toBeGreaterThan(5000);
@@ -4195,12 +4194,10 @@ describe("relocation targets", () => {
 
 describe("damped forecast and inbound work mode", () => {
   it("subscription growth fades in the projection; inbound hires can be remote", async () => {
-    const { projection } = await import("./forecast");
-
     const s = newGame98(111);
     company(s, 300000);
     s.hist.mrr = Array.from({ length: 360 }, (_, i) => 1000 + i * 30);
-    const pj = projection(s, 12);
+    const pj = forecast(s).ahead;
     const g1 = pj.rows[1].rev - pj.rows[0].rev,
       g11 = pj.rows[11].rev - pj.rows[10].rev;
     expect(g11).toBeLessThan(g1);
@@ -4894,7 +4891,7 @@ describe("world ranking", () => {
       expect(rows[i - 1].rev).toBeGreaterThanOrEqual(rows[i].rev);
       expect(rows[i].rank).toBeGreaterThan(rows[i - 1].rank);
     }
-    expect(rows[0].mega).toBeTruthy();
+    expect(rows[0].giant).toBe(true);
     expect(rows[0].rev).toBeGreaterThan(1e10); // a giant leads with €10B+
     const me = rows.find((x) => x.me)!;
     expect(me.rev).toBeCloseTo(
@@ -4905,38 +4902,9 @@ describe("world ranking", () => {
     expect(Math.abs(Math.log(R.rankAtRev(s, me.rev) / me.rank))).toBeLessThan(0.2); // the tail rank follows Zipf
     expect(s.world!.rankHist.at(-1)![1]).toBe(me.rank);
     expect(R.stageOf(s).k).toBeGreaterThanOrEqual(1);
-    const nb = R.neighbours(s, me.rank, 3, new Set([me.rank]));
-    expect(nb.length).toBe(6);
+    const nb = R.league(s).around;
+    expect(nb.length).toBe(10);
     expect(nb.every((x) => x.synth && x.rank !== me.rank)).toBe(true);
-  });
-  it("stages follow the EU size bands", async () => {
-    const R = await import("./ranking");
-    const base = {
-      heads: 3,
-      rev: 1e5,
-      g3: 0,
-      startHeads: 10,
-      months: 48,
-      assets: 0,
-      year: 2005,
-      value: 0,
-      countries: 1,
-      rank: 50000,
-      public: false,
-      company: true,
-    };
-    const st = (m: Partial<typeof base>) => {
-      const s = newGame98(1);
-      s.company = { name: "X", form: "llc", founded: 1998 };
-      return R.stageOf(s, { ...base, ...m }).k;
-    };
-    expect(st({})).toBe(1);
-    expect(st({ heads: 12, g3: 0.25 })).toBe(2);
-    expect(st({ rev: 1.2e7 })).toBe(1);
-    expect(st({ rev: 1.2e7, assets: 1.1e7 })).toBe(3);
-    expect(st({ heads: 300 })).toBe(4);
-    expect(st({ heads: 1500, countries: 4 })).toBe(5);
-    expect(st({ heads: 1500, countries: 2 })).toBe(4);
   });
   it("giants enter markets you're in as strong rivals, at most two per market", async () => {
     const s = newGame98(356);
@@ -5037,13 +5005,12 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
   };
 
   it("excludes one-off asset sales from the target; a sale rolling out of TTM does not reset progress", async () => {
-    const R = await import("./ranking");
     const s = newGame98(327);
     company(s, 500_000);
     fillMonths(s);
     s.monthly[0] = month("M0", 100_000, 7_360_000) as never;
-    expect(R.myRevenue(s).ttm).toBeCloseTo(8_560_000);
-    expect(R.operatingRevenue(s)).toBeCloseTo(1_200_000);
+    expect(money(s).sales.ttm).toBeCloseTo(8_560_000);
+    expect(money(s).sales.operating).toBeCloseTo(1_200_000);
     const rev = proposals(s).find((o) => o.kind === "rev")!;
     expect(rev.revBasis).toBe("operating");
     expect(rev.base).toBeCloseTo(1_200_000);
@@ -5055,8 +5022,8 @@ describe("[#327] revenue goals use operating revenue and keep baseline, target a
     // next month: the sale leaves the 12-month window, ordinary revenue rises to €200k
     s.monthly.shift();
     s.monthly.push(month("M12", 200_000) as never);
-    expect(R.myRevenue(s).ttm).toBeCloseTo(1_300_000);
-    expect(R.operatingRevenue(s)).toBeCloseTo(1_300_000);
+    expect(money(s).sales.ttm).toBeCloseTo(1_300_000);
+    expect(money(s).sales.operating).toBeCloseTo(1_300_000);
     expect(measure(s, rev)).toBeCloseTo(1_300_000);
     expect(scoreOf(s, rev)).toBeCloseTo((1_300_000 - 1_200_000) / (1_380_000 - 1_200_000), 6);
   });
@@ -5216,9 +5183,10 @@ describe("C-levels sit in Leadership, not in teams", () => {
     expect(X.deptBoost(s, dev)).toBeCloseTo(1 + (0.04 * cto.lead) / 100, 9);
     expect(X.deptBoost(s, cto)).toBe(1);
     // salaries go to the Leadership line
-    const { budgetLines } = await import("./budget");
-    expect(budgetLines(s)).toContain("leadership");
-    expect(budgetLines(s)).not.toContain("unassigned");
+    hire(s, "accountant", "t0");
+    const lines = budgetPage(s)!.lines.map((l) => l.k);
+    expect(lines).toContain("leadership");
+    expect(lines).not.toContain("unassigned");
   });
 });
 
@@ -6747,7 +6715,6 @@ describe("delegated hiring takes over at once (M120)", () => {
 
 describe("budget log and delegated revisions (M120)", () => {
   it("logs edits and the finance lead lifts a team line to cover its open posts", async () => {
-    const B = await import("./budget");
     const s = newGame98(421);
     company(s, 5_000_000);
     hire(s, "accountant", "t0", [30, 30, 60, 30]);
@@ -6769,7 +6736,7 @@ describe("budget log and delegated revisions (M120)", () => {
     } as never);
     s.delegate.budget = true;
     for (let d = 0; d < 65 && s.budget!.log!.at(-1)!.by === "You"; d++) tick(s); // when the month closes
-    expect(s.budget!.lines["team:" + s.teams[0].id]).toBeGreaterThan(B.teamPayroll(s, s.teams[0].id) + 2500);
+    expect(lineOf(budgetPage(s), "team:" + s.teams[0].id)!.left).toBeGreaterThan(2500);
     expect(s.budget!.log!.at(-1)!.by).not.toBe("You");
   });
   it("a delegated failed probation keeps the evidence in the leaver's record", async () => {

@@ -9,7 +9,7 @@ import type { GameState } from "./types";
 import { rng, founder, fmt$ } from "./core";
 import { CATS } from "./data/categories";
 import { hypeFactor, ratingNow, ticketRate, THETA, expectedFeatures, deliveredValue } from "./products";
-import { credit } from "./finance";
+import { lending } from "./finance";
 import { gigLambda, projectLambda } from "./contracts";
 import { effOf, learnSpeed } from "./people";
 import { inboundLambda } from "./hiring";
@@ -20,9 +20,8 @@ import { demand, gdpAt } from "./macro";
 import { livingCost } from "./people";
 import { passP } from "./career";
 import { TOP_MGR } from "./data/people";
-import { financeTier, holt, monthEnd, projection } from "./forecast";
+import { financeTier, forecast } from "./forecast";
 import { quitHazard, perfOf } from "./people";
-import { monthly as _m } from "./docs_helpers";
 
 export interface Doc {
   id: string;
@@ -2057,9 +2056,8 @@ export const DOCS: Doc[] = [
     ],
     ref: "Holt, C. C. (1957, repr. 2004). Forecasting seasonals and trends by exponentially weighted moving averages. Int. J. Forecasting 20(1). Gardner, E. S. & McKenzie, E. (1985). Forecasting trends in time series. Management Science 31(10); damped trend did best in the M3 competition (Makridakis & Hibon 2000).",
     live: (s) => {
-      const m = monthEnd(s),
-        p = projection(s);
-      const values = { net: (m.net >= 0 ? "+" : "") + Math.round(m.net), trend: holt(_m(s.hist.mrr)).T.toFixed(0) };
+      const { month: m, ahead: p } = forecast(s);
+      const values = { net: (m.net >= 0 ? "+" : "") + Math.round(m.net), trend: p.trend.toFixed(0) };
       return p.outDate
         ? tr("this month {{net}} · subs trend {{trend}}/mo · runs out {{date}}", { ...values, date: p.outDate })
         : tr("this month {{net}} · subs trend {{trend}}/mo", values);
@@ -2509,7 +2507,7 @@ export const DOCS: Doc[] = [
     p: [["rate", "base rate + spread + 1.2 × max(0, 2.6 − Z'')"]],
     ref: "Altman, E. I. (1968). J. Finance 23(4); Z'' version for private non-manufacturing firms (1983, 2000).",
     live: (s) => {
-      const c = credit(s);
+      const c = lending(s).credit;
       return `Z'' = ${c.z.toFixed(2)} (${c.zone})`;
     },
   },
@@ -2540,8 +2538,7 @@ export const DOCS: Doc[] = [
     p: [],
     ref: "Standard bank underwriting ratio (DSCR ≥ 1.25).",
     live: (s) => {
-      const c = credit(s);
-      return `operating income ${fmt$(c.noi)}/mo`;
+      return `operating income ${fmt$(lending(s).credit.income)}/mo`;
     },
   },
 ];

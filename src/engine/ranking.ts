@@ -1,26 +1,12 @@
+// [M111, M112] The world's software companies, your rank among them, and your company's stage. Dzygar works them out
+// (dzygar/game/src/ranking.rs, world.rs, league.rs); here, the names of the stages and how figures are written.
+import { ask } from "./ask";
 import { kept, tr } from "../i18n/core";
-import { businessAssets } from "./ledger";
-import { officesOf } from "./expansion";
-import { rivalOffices } from "./founders";
-import { fmtMoney, numLoc } from "./core";
-// [M111, M112] The world's software companies, your rank among them, and your company's stage.
-// Industry size: software + IT services worldwide by year (Gartner IT spending; OECD IT Outlook).
-// The giants: fictional megacorps on the revenue arcs of real archetypes (data/megacorps.ts), with noise and momentum.
-// Below them: Zipf's law for firm size (Axtell 2001, Science 293: exponent ≈ 1). A few hundred large firms are simulated
-// one by one; the long tail (hundreds of thousands of firms) is the Zipf curve itself, so any revenue maps to a rank.
-// Growth of the simulated firms: Gibrat's law (proportionate random growth) with volatility falling with size
-// (Stanley et al. 1996, Nature 379), momentum (AR(1) drift), and a weak pull back to the Zipf curve; firms that fall
-// out of the top few hundred are replaced by risers. Market value: revenue × the era's software EV/Sales (Damodaran).
-// Stages: the EU SME definition (96/280/EC, then 2003/361/EC from 2005) and the OECD-Eurostat
-// high-growth enterprise (>20% annualised over three years, 10+ employees at the start).
+import type { FeedMessage } from "../i18n/messages";
+import { fmt$, fmtMoney, numLoc } from "./core";
 import type { GameState } from "./types";
-import { groupSubHeads } from "./outsourcing";
-import { CATS } from "./data/categories";
-import { cityById } from "./data/offices";
-import { MEGAS, megaTrend, type Mega } from "./data/megacorps";
-import { dateOf, fmt$, year } from "./core";
-import { clamp } from "./models";
 
+/** A large firm of the world, as the game keeps it. */
 export interface Firm {
   id: string;
   name: string;
@@ -50,35 +36,47 @@ export interface RankRow {
   users: number;
   value: number;
   growth: number;
-  me?: boolean;
-  rival?: string;
-  mega?: string;
-  synth?: boolean;
+  me: boolean;
+  /** the market where it competes with you */
+  rival: string | null;
+  giant: boolean;
+  /** one of the many small firms, sized by Zipf's law instead of simulated */
+  synth: boolean;
   /** [#123] countries with an office, home first */
-  offices?: string[];
+  offices: string[];
 }
+/** Something a stage asks for. A rank is better the lower it is. */
+export interface StageNeed {
+  label: FeedMessage;
+  now: number;
+  target: number;
+  kind: "count" | "money" | "part" | "rank" | "yes";
+  strict: boolean;
+  met: boolean;
+}
+export interface League {
+  /** everyone simulated, by revenue */
+  rows: RankRow[];
+  /** the small firms around your place */
+  around: RankRow[];
+  /** above you, or right below when you are first; months to pass them, null when you don't gain on them */
+  chase: { next: RankRow | null; gap: number; months: number | null } | null;
+  /** yearly sales of the industry, and what its firms are worth against theirs */
+  world: number;
+  multiple: number;
+  stage: number;
+  /** what the next stage asks for */
+  needs: StageNeed[];
+  /** growth a year over three years */
+  growth: { jobs: number | null; sales: number | null };
+  value: number;
+  public: boolean;
+}
+export const league = (s: GameState) => ask<League>(s, { q: "league" });
+export const ranking = (s: GameState) => league(s).rows;
+/** The place in the world of a yearly revenue. */
+export const rankAtRev = (s: GameState, revenue: number) => ask<number>(s, { q: "rankAt", revenue });
 
-/** The world software and IT-services industry, € billions a year (Gartner IT spending: software + IT services;
- * OECD Information Technology Outlook): ≈ €330B in 1998, €750B in 2008, €1.6T in 2024. */
-const WORLD_B: [number, number][] = [
-  [1998, 330],
-  [2000, 420],
-  [2001, 410],
-  [2003, 430],
-  [2005, 520],
-  [2008, 750],
-  [2009, 720],
-  [2012, 900],
-  [2015, 1000],
-  [2019, 1250],
-  [2021, 1400],
-  [2024, 1600],
-  [2026, 1750],
-];
-const yfOf = (s: GameState) => {
-  const d = dateOf(s);
-  return d.getFullYear() + d.getMonth() / 12;
-};
 const lerp = (t: [number, number][], y: number) => {
   if (y <= t[0][0]) return t[0][1];
   for (let i = 1; i < t.length; i++)
@@ -89,24 +87,6 @@ const lerp = (t: [number, number][], y: number) => {
     }
   return t[t.length - 1][1];
 };
-export const worldRevenue = (s: GameState) => lerp(WORLD_B, yfOf(s)) * 1e9;
-/** Below the giants, the k-th firm makes A·k^−α (Zipf; Axtell 2001: α ≈ 1). */
-export const ALPHA = 1.05;
-export const zipfA = (s: GameState) => 0.035 * worldRevenue(s);
-export const revAtRank = (s: GameState, k: number) => zipfA(s) * Math.pow(Math.max(1, k), -ALPHA);
-/** [M122] How many software firms exist (Eurostat SBS + US Census SUSB, scaled to the world: ≈0.6M in 1998 → ≈2M by 2024). */
-export const FIRMS: [number, number][] = [
-  [1998, 600000],
-  [2008, 1100000],
-  [2016, 1600000],
-  [2024, 2000000],
-  [2030, 2300000],
-];
-export const firmCount = (s: GameState) => lerp(FIRMS, yfOf(s));
-/** A revenue's place in the Zipf tail; below the smallest firm there is no lower place than last. */
-export const rankAtRev = (s: GameState, rev: number) => Math.min(firmCount(s), Math.pow(zipfA(s) / Math.max(1, rev), 1 / ALPHA));
-/** Revenue per employee of an established software firm: ≈ €150k in 1998, rising ≈2.5% a year (annual reports). */
-export const revPerHead = (y: number) => 150000 * Math.pow(1.025, y - 1998);
 /** Software EV/Sales by era (Damodaran): the dot-com bubble, its crash, 2008, the cheap-money peak of 2021. */
 export const SECTOR_MULT: [number, number][] = [
   [1998, 6],
@@ -127,279 +107,9 @@ export const SECTOR_MULT: [number, number][] = [
   [2024, 7],
 ];
 export const psMultiple = (yf: number) => lerp(SECTOR_MULT, yf);
-const valueOf = (s: GameState, rev: number, growth: number) => rev * psMultiple(yfOf(s)) * clamp(1 + 2.5 * growth, 0.5, 3);
 export const fmtRev = (v: number) =>
   v >= 1e9 ? fmtMoney(v / 1e9, v >= 1e11 ? 0 : 1, "B") : v >= 1e6 ? fmtMoney(v / 1e6, 1, "M") : fmt$(Math.round(v));
 export const fmtRank = (k: number) => `#${Math.round(k).toLocaleString(numLoc())}`;
-
-const A = [
-  "Ver",
-  "Nor",
-  "Tal",
-  "Quan",
-  "Ori",
-  "Sil",
-  "Del",
-  "Mar",
-  "Cor",
-  "Hal",
-  "Ast",
-  "Bel",
-  "Cyr",
-  "Dyn",
-  "Eri",
-  "Fal",
-  "Gal",
-  "Hel",
-  "Ion",
-  "Kor",
-  "Lux",
-  "Mer",
-  "Nov",
-  "Ost",
-  "Pal",
-  "Rho",
-  "Sev",
-  "Tor",
-  "Ulm",
-  "Vel",
-  "Wex",
-  "Xen",
-  "Yor",
-  "Zed",
-  "Ard",
-  "Bri",
-  "Cal",
-  "Dor",
-  "Esk",
-  "Fyn",
-];
-const B = ["ant", "ex", "ion", "ara", "ica", "ent", "ova", "is", "on", "ix", "ia", "um", "ora", "eon", "ys"];
-const C2 = [
-  "Systems",
-  "Software",
-  "Technologies",
-  "Group",
-  "Labs",
-  "Digital",
-  "Solutions",
-  "Networks",
-  "Data",
-  "Computing",
-  "Consulting",
-  "",
-  "",
-  "",
-];
-const BIG_CC = [
-  "US",
-  "US",
-  "US",
-  "US",
-  "US",
-  "US",
-  "DE",
-  "GB",
-  "JP",
-  "FR",
-  "IN",
-  "IN",
-  "IL",
-  "SE",
-  "NL",
-  "CA",
-  "KR",
-  "ES",
-  "IE",
-  "CN",
-  "CN",
-  "FI",
-  "CH",
-  "BR",
-  "PL",
-];
-const megaRev = (s: GameState, m: Mega) => megaTrend(m, yfOf(s)) * Math.exp(s.world?.mega?.[m.id]?.f ?? 0);
-const growthOf = (h?: number[]) =>
-  h && h.length >= 13
-    ? h[h.length - 1] / Math.max(1, h[h.length - 13]) - 1
-    : h && h.length >= 2
-      ? Math.pow(h[h.length - 1] / Math.max(1, h[0]), 12 / (h.length - 1)) - 1
-      : 0;
-
-/** Your trailing-12-month revenue and growth on the 12 months before. */
-export function myRevenue(s: GameState) {
-  const m = s.monthly,
-    ttm = m.slice(-12).reduce((a, x) => a + x.rev, 0),
-    prev = m.slice(-24, -12).reduce((a, x) => a + x.rev, 0);
-  return { ttm, growth: prev > 0 && m.length >= 24 ? ttm / prev - 1 : 0 };
-}
-/** [#327] Operating revenue over the last 12 closed months: all revenue except one-off asset sales (subsidiary
- * disposals). Under IFRS 5 / IAS 1, disposal proceeds are not operating revenue; growth goals use this so a
- * single sale doesn't inflate the base and target when it rolls out of the 12-month window. */
-export function operatingRevenue(s: GameState) {
-  let total = 0;
-  for (const m of s.monthly.slice(-12)) {
-    const oneOff = Object.entries(m.books?.rev ?? {}).reduce((a, [k, v]) => a + (k.startsWith("Asset sales|") ? v : 0), 0);
-    total += m.rev - oneOff;
-  }
-  return total;
-}
-/** OECD-Eurostat (2007). Compare two month-end counts 36 months apart.
- * Turnover needs two full 12-month totals ending on those same dates. */
-export function growth3(s: GameState) {
-  const m = s.monthly,
-    start = m.at(-37)?.heads,
-    end = m.at(-1)?.heads;
-  // The ten-employee threshold governs eligibility, not the measured growth rate.
-  const jobs = start && start > 0 && end != null ? Math.cbrt(end / start) - 1 : null;
-  const base = m.length >= 48 ? m.slice(-48, -36).reduce((a, x) => a + x.rev, 0) : 0;
-  const sales = base > 0 ? Math.cbrt(myRevenue(s).ttm / base) - 1 : null;
-  return { jobs, sales, best: jobs == null ? sales : sales == null ? jobs : Math.max(jobs, sales) };
-}
-export const rivalRev = (x: NonNullable<GameState["rivals"]>[number]) =>
-  x.users * x.price * (x.model === "ads" ? 1 : x.model === "once" ? 0.08 * 0.15 : x.model === "freemium" ? 0.03 : 0.05) * 12;
-
-/** The league table: giants, large firms, independent market rivals and you, each with a world rank. */
-export function ranking(s: GameState): RankRow[] {
-  const y = year(s),
-    yf = yfOf(s),
-    rows: RankRow[] = [];
-  for (const m of MEGAS) {
-    const rev = megaRev(s, m);
-    if (rev < 1e5) continue;
-    const g = megaTrend(m, yf) / Math.max(1, megaTrend(m, yf - 1)) - 1;
-    const kids = (s.rivals ?? []).filter((x) => x.parent === m.id && x.gone == null);
-    rows.push({
-      id: m.id,
-      rank: 0,
-      name: m.name,
-      cc: m.cc,
-      city: m.city,
-      founded: m.founded,
-      rev,
-      heads: Math.max(5, Math.round(rev / (m.rpe * 1000 * Math.pow(1.02, y - 1998)))),
-      products: 8 + Math.round(Math.log10(rev / 1e8) * 6) + kids.length,
-      users: Math.round(rev / 25),
-      value: valueOf(s, rev, g),
-      growth: g,
-      mega: m.what,
-      offices: officesOf(m.cc, megaTrend(m, yf - 1), y),
-    });
-  }
-  for (const f of s.world?.firms ?? [])
-    if (f.gone == null) {
-      const g = growthOf(f.hist);
-      rows.push({
-        id: f.id,
-        rank: 0,
-        name: f.name,
-        cc: f.cc,
-        city: f.city,
-        founded: f.founded,
-        rev: f.rev,
-        heads: Math.max(10, Math.round(f.rev / (revPerHead(y) * f.rpe))),
-        products: Math.max(1, Math.round((1 + 2 * Math.log10(Math.max(1, f.rev / 1e6))) * f.prod)),
-        users: Math.round(f.rev / 40),
-        value: valueOf(s, f.rev, g),
-        growth: g,
-        offices: officesOf(f.cc, f.hist?.[0] ?? f.rev, y),
-      });
-    }
-  for (const x of (s.rivals ?? []).filter((v) => v.gone == null && !v.parent)) {
-    const rev = rivalRev(x);
-    if (rev < 1e4) continue;
-    const g = x.hist && x.hist.length > 12 ? x.hist[x.hist.length - 1][1] / Math.max(1, x.hist[x.hist.length - 13][1]) - 1 : 0;
-    rows.push({
-      id: x.id,
-      rank: 0,
-      name: x.name,
-      cc: x.founder?.cc ?? "",
-      city: "",
-      founded: year(s, x.since),
-      rev,
-      heads: Math.max(2, Math.round(rev / (revPerHead(y) * 0.6))),
-      products: 1,
-      users: x.users,
-      value: valueOf(s, rev, g),
-      growth: g,
-      rival: CATS[x.cat].l,
-      offices: rivalOffices(s, x),
-    });
-  }
-  if (s.company) {
-    const { ttm, growth } = myRevenue(s),
-      subs = s.subs ?? [];
-    rows.push({
-      id: "me",
-      rank: 0,
-      name: s.company.name,
-      cc: s.people.find((p) => p.founder)?.cc ?? "ES",
-      city: s.hq ? (cityById(s.offices.find((o) => o.id === s.hq)?.city ?? "")?.l ?? "") : "",
-      founded: s.company.founded ?? y,
-      rev: ttm,
-      heads: s.people.length + groupSubHeads(s),
-      products: s.products.filter((p) => p.stage !== "dev").length + subs.reduce((a, x) => a + x.products, 0),
-      users: Math.round(s.products.reduce((a, p) => a + p.users, 0)),
-      value: valueOf(s, ttm, growth),
-      growth,
-      me: true,
-      offices: [...new Set(s.offices.map((o) => cityById(o.city).cc))],
-    });
-  }
-  rows.sort((a, b) => b.rev - a.rev);
-  // ranks: the simulated firms are the top; below the smallest of them, the Zipf tail says how many firms are ahead
-  const floor = Math.min(...(s.world?.firms ?? []).filter((f) => f.gone == null).map((f) => f.rev), Infinity);
-  rows.forEach((x, i) => {
-    x.rank = x.rev >= floor ? i + 1 : Math.max(i + 1, Math.round(rankAtRev(s, x.rev)), (rows[i - 1]?.rank ?? 0) + 1);
-  });
-  return rows;
-}
-/** Companies of the tail around a rank (not simulated one by one: named and sized from the Zipf curve). */
-export function neighbours(s: GameState, rank: number, n: number, taken: Set<number>): RankRow[] {
-  const out: RankRow[] = [],
-    y = year(s);
-  for (let k = Math.max(1, rank - n); k <= rank + n; k++) {
-    if (taken.has(k)) continue;
-    let h = (k * 2654435761) >>> 0;
-    const nx = () => {
-      h = (Math.imul(h ^ (h >>> 15), 2246822519) + 0x9e3779b9) >>> 0;
-      return h / 4294967296;
-    };
-    const cc = BIG_CC[Math.floor(nx() * BIG_CC.length)],
-      rev = revAtRank(s, k),
-      c = C2[Math.floor(nx() * C2.length)];
-    out.push({
-      id: `z${k}`,
-      rank: k,
-      name: `${A[Math.floor(nx() * A.length)]}${B[Math.floor(nx() * B.length)]}${c ? " " + c : ""}`,
-      cc,
-      city: "",
-      founded: y - 1 - Math.floor(nx() * 15),
-      rev,
-      heads: Math.max(1, Math.round(rev / (revPerHead(y) * 0.5))),
-      products: 1 + Math.floor(nx() * 3),
-      users: Math.round(rev / 30),
-      value: valueOf(s, rev, 0.1),
-      growth: nx() * 0.4 - 0.1,
-      synth: true,
-    });
-  }
-  return out;
-}
-
-/** The company just above you, the gap, and months to pass it at both growth rates. */
-export function chase(s: GameState, rows = ranking(s)) {
-  const i = rows.findIndex((x) => x.me);
-  if (i < 0) return null;
-  const me = rows[i];
-  if (me.rank === 1) return { rank: 1, me, next: rows[1], lead: me.rev - (rows[1]?.rev ?? 0) };
-  const up = rows[i - 1] && rows[i - 1].rank === me.rank - 1 ? rows[i - 1] : neighbours(s, me.rank - 1, 0, new Set())[0];
-  const gap = up.rev - me.rev,
-    gm = Math.log(1 + Math.max(-0.9, me.growth)) / 12,
-    gu = Math.log(1 + Math.max(-0.9, up.synth ? 0.08 : up.growth)) / 12;
-  const months = gm > gu && me.rev > 0 ? Math.log(up.rev / Math.max(1, me.rev)) / (gm - gu) : Infinity;
-  return { rank: me.rank, me, up, gap, months, top: rows[0] };
-}
 
 /** Milestones: [key in world.seen, label]. Ranks are positive, years held at #1 negative. */
 export const MILESTONES: [number, string][] = [
@@ -414,62 +124,22 @@ export const MILESTONES: [number, string][] = [
   [-10, "#1 for 10 years"],
 ];
 
-// ── Company stages ──────────────────────────────────────────────────────────────────────────────────────────────
-type Requirement = [label: string, value: number, target: number, format: (v: number) => string, strict?: boolean];
-export const meetsTarget = (value: number, target: number, strict = false) => (strict ? value > target : value >= target);
 export interface Stage {
   k: number;
   id: string;
   l: string;
   d: string;
-  need: (m: StageM) => Requirement[];
+  /** the staff limit, or both money limits */
   staffOrBoth?: boolean;
 }
-export interface StageM {
-  heads: number;
-  rev: number;
-  g3: number | null;
-  startHeads?: number;
-  months: number;
-  assets: number;
-  year: number;
-  value: number;
-  countries: number;
-  rank: number;
-  public: boolean;
-  company: boolean;
-}
-const n0 = (v: number) => Math.round(v).toLocaleString(numLoc()),
-  pc = (v: number) => `${Math.round(v * 100)}%`;
-/** An enterprise leaves the smaller band at its staff limit or when BOTH financial ceilings are exceeded.
- * Ranking uses current headcount and assets and trailing turnover, not a legal SME determination. */
-function sizeNeeds(m: StageM, staff: 50 | 250): Requirement[] {
-  const [sales, assets] = staff === 50 ? (m.year < 2005 ? [7, 5] : [10, 10]) : m.year < 2005 ? [40, 27] : [50, 43];
-  return [
-    [tr("Staff"), m.heads, staff, n0],
-    [tr("Annual revenue"), m.rev, sales * 1e6, fmtRev, true],
-    [tr("Total assets"), m.assets, assets * 1e6, fmtRev, true],
-  ];
-}
 export const STAGES: Stage[] = [
-  { k: 0, id: "freelancer", l: "Freelancer", d: "Working for clients on your own name.", need: () => [] },
-  {
-    k: 1,
-    id: "startup",
-    l: "Startup",
-    d: kept("A registered company finding its market."),
-    need: (m) => [["Register a business", m.company ? 1 : 0, 1, (v) => (v ? "done" : "not yet")]],
-  },
+  { k: 0, id: "freelancer", l: "Freelancer", d: "Working for clients on your own name." },
+  { k: 1, id: "startup", l: "Startup", d: kept("A registered company finding its market.") },
   {
     k: 2,
     id: "scaleup",
     l: "Scale-up",
     d: kept("Revenue or employment grew more than 20% a year over three years, starting with at least 10 employees."),
-    need: (m) => [
-      [tr("Months of growth history"), Math.max(0, m.months - 1), 36, n0],
-      [tr("Employees three years ago"), m.startHeads ?? 0, 10, m.startHeads == null ? (v) => (v === 0 ? "—" : n0(v)) : n0],
-      [tr("Annualized growth over three years"), m.g3 ?? 0, 0.2, pc, true],
-    ],
   },
   {
     k: 3,
@@ -477,7 +147,6 @@ export const STAGES: Stage[] = [
     l: "Mid-size company",
     d: kept("At least 50 staff or both financial limits for small companies exceeded."),
     staffOrBoth: true,
-    need: (m) => sizeNeeds(m, 50),
   },
   {
     k: 4,
@@ -485,75 +154,19 @@ export const STAGES: Stage[] = [
     l: "Corporation",
     d: kept("At least 250 staff or both financial limits for medium-sized companies exceeded."),
     staffOrBoth: true,
-    need: (m) => sizeNeeds(m, 250),
   },
   {
     k: 5,
     id: "multi",
     l: "Multinational",
     d: kept("A corporation working across borders: 1,000+ staff or €500M revenue, in 3+ countries."),
-    need: (m) => [
-      ["1,000 staff or €500M revenue", Math.max(m.heads / 1000, m.rev / 5e8), 1, pc],
-      ["Offices in 3 countries", m.countries, 3, n0],
-    ],
   },
-  {
-    k: 6,
-    id: "mega",
-    l: "Megacorp",
-    d: kept("One of the giants: €10B+ revenue or 10,000+ staff, in the world's top 25."),
-    need: (m) => [
-      ["€10B revenue or 10,000 staff", Math.max(m.rev / 1e10, m.heads / 1e4), 1, pc],
-      ["World top 25", m.rank ? 25 / m.rank : 0, 1, () => (m.rank ? fmtRank(m.rank) : "–")],
-    ],
-  },
-  {
-    k: 7,
-    id: "number1",
-    l: "World #1",
-    d: "The biggest software company in the world. Then: stay there.",
-    need: (m) => [["World #1", m.rank === 1 ? 1 : 0, 1, () => (m.rank ? fmtRank(m.rank) : "–")]],
-  },
+  { k: 6, id: "mega", l: "Megacorp", d: kept("One of the giants: €10B+ revenue or 10,000+ staff, in the world's top 25.") },
+  { k: 7, id: "number1", l: "World #1", d: "The biggest software company in the world. Then: stay there." },
 ];
-export const BADGES = (m: StageM) =>
-  [
-    ["Unicorn", m.value >= 1e9, "Valued at €1B or more"],
-    ["Public company", m.public, "Listed on a stock exchange"],
-    ["Decacorn", m.value >= 1e10, "Valued at €10B or more"],
-  ] as [string, boolean, string][];
-export const badgeLabels = () => [
-  tr("Unicorn"),
-  tr("Public company"),
-  tr("Decacorn"),
-  tr("Valued at €1B or more"),
-  tr("Listed on a stock exchange"),
-  tr("Valued at €10B or more"),
+export const stageOf = (s: GameState): Stage => STAGES[league(s).stage];
+export const badges = (x: League): [string, boolean, string][] => [
+  [tr("Unicorn"), x.value >= 1e9, tr("Valued at €1B or more")],
+  [tr("Public company"), x.public, tr("Listed on a stock exchange")],
+  [tr("Decacorn"), x.value >= 1e10, tr("Valued at €10B or more")],
 ];
-export function stageMetrics(s: GameState, rows = ranking(s)): StageM {
-  const me = rows.find((x) => x.me);
-  return {
-    heads: me?.heads ?? s.people.length,
-    rev: me?.rev ?? 0,
-    g3: growth3(s).best,
-    startHeads: s.monthly.at(-37)?.heads,
-    months: s.monthly.length,
-    year: year(s),
-    assets: businessAssets(s).total,
-    value: me?.value ?? 0,
-    countries: new Set(s.offices.map((o) => cityById(o.city)?.cc)).size,
-    rank: me?.rank ?? 0,
-    public: (s.cap ?? []).some((c) => c.n === "Public shareholders"),
-    company: !!s.company,
-  };
-}
-const passes = (st: Stage, m: StageM) => {
-  const met = st.need(m).map(([, v, g, , strict]) => meetsTarget(v, g, strict));
-  return st.staffOrBoth ? met[0] || (met[1] && met[2]) : met.every(Boolean);
-};
-/** The highest stage whose own test passes now (a big company with flat sales is a corporation, not a scale-up). */
-export function stageOf(s: GameState, m = stageMetrics(s)): Stage {
-  if (!m.company) return STAGES[0];
-  let cur = STAGES[1];
-  for (const st of STAGES.slice(2)) if (passes(st, m)) cur = st;
-  return cur;
-}

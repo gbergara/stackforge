@@ -3,7 +3,7 @@
 use crate::feed::{feed, msg};
 use crate::js::{euros, exp, grouped, ln, pow, round};
 use crate::json::Num;
-use crate::state::{GameState, GameStateSaleCo, Rival};
+use crate::state::{Firm, GameState, GameStateSaleCo, Rival};
 use crate::sunset::multiple;
 use crate::tables::{Giant, tables};
 
@@ -79,13 +79,29 @@ pub fn rival_revenue(x: &Rival, users: f64) -> f64 {
 
 /// What the largest firm earns by Zipf's law.
 fn largest(y: f64) -> f64 {
-    0.035 * (line(&WORLD, y) * 1e9)
+    0.035 * world_at(y)
+}
+/// Yearly sales of the whole industry.
+pub fn world_at(y: f64) -> f64 {
+    line(&WORLD, y) * 1e9
+}
+/// The place of a revenue among the small firms; there is no lower place than last.
+pub fn rank_at(y: f64, revenue: f64) -> f64 {
+    pow(largest(y) / revenue.max(1.0), 1.0 / ZIPF).min(line(&FIRMS, y))
 }
 pub fn revenue_at(y: f64, rank: f64) -> f64 {
     largest(y) * pow(rank.max(1.0), -ZIPF)
 }
 
+#[derive(Clone, Copy)]
+pub enum Who<'a> {
+    Giant(&'static Giant),
+    Firm(&'a Firm),
+    Rival(&'a Rival),
+    You,
+}
 pub struct Row<'a> {
+    pub who: Who<'a>,
     pub id: &'a str,
     pub name: &'a str,
     pub revenue: f64,
@@ -98,13 +114,14 @@ pub struct Row<'a> {
 pub fn ranking(s: &GameState) -> Vec<Row<'_>> {
     let y = year_month(s);
     let mut rows = Vec::new();
-    let mut add = |id, name, revenue, rival| {
+    let mut add = |who, id, name, revenue| {
         rows.push(Row {
+            who,
             id,
             name,
             revenue,
             me: id == "me",
-            rival,
+            rival: matches!(who, Who::Rival(_)),
             rank: 0.0,
         });
     };
@@ -113,42 +130,35 @@ pub fn ranking(s: &GameState) -> Vec<Row<'_>> {
         let now = world.and_then(|w| w.mega.as_ref()?.get(&g.id));
         let revenue = giant_revenue(g, y) * exp(now.map_or(0.0, |m| *m.f));
         if revenue >= 1e5 {
-            add(g.id.as_str(), g.name.as_str(), revenue, false);
+            add(Who::Giant(g), g.id.as_str(), g.name.as_str(), revenue);
         }
     }
     let firms = || world.into_iter().flat_map(|w| &w.firms);
     for f in firms().filter(|f| f.gone.is_none()) {
-        add(&f.id, &f.name, *f.rev, false);
+        add(Who::Firm(f), &f.id, &f.name, *f.rev);
     }
     for x in s.rivals.iter().flatten() {
         let revenue = rival_revenue(x, *x.users);
         let own = x.parent.as_ref().is_none_or(String::is_empty);
         if x.gone.is_none() && own && revenue >= 1e4 {
-            add(&x.id, &x.name, revenue, true);
+            add(Who::Rival(x), &x.id, &x.name, revenue);
         }
     }
     if let Some(c) = &s.company {
         let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
-        add(
-            "me",
-            &c.name,
-            last.iter().fold(0.0, |a, m| a + *m.rev),
-            false,
-        );
+        let revenue = last.iter().fold(0.0, |a, m| a + *m.rev);
+        add(Who::You, "me", &c.name, revenue);
     }
     rows.sort_by(|a, b| b.revenue.total_cmp(&a.revenue));
     let floor = firms().filter(|f| f.gone.is_none());
     let floor = floor.fold(f64::INFINITY, |a, f| a.min(*f.rev));
-    let largest = largest(y);
-    let most = line(&FIRMS, y);
     let mut before = 0.0;
     for (i, x) in rows.iter_mut().enumerate() {
         let place = i as f64 + 1.0;
         x.rank = if x.revenue >= floor {
             place
         } else {
-            let zipf = pow(largest / x.revenue.max(1.0), 1.0 / ZIPF).min(most);
-            place.max(round(zipf)).max(before + 1.0)
+            place.max(round(rank_at(y, x.revenue))).max(before + 1.0)
         };
         before = x.rank;
     }

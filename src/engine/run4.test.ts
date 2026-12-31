@@ -7,7 +7,7 @@ import { ownPct } from "./core";
 import { topRole } from "./data/people";
 import { CITIES } from "./data/offices";
 import { localBank } from "./banks";
-import { proposeBudget } from "./budget";
+import { budgetPage } from "./budget";
 import { BANKS } from "./data/banks";
 
 const company = (city = "mad") => {
@@ -81,7 +81,7 @@ describe("Stability run 4 findings", () => {
         salary,
         hired: s.day,
       } as never);
-    const lines = () => proposeBudget(s)?.lines ?? {};
+    const lines = () => budgetPage(s)?.draft?.lines ?? {};
     hire("pStaff", "accountant", 2_000);
     const alone = lines().unassigned;
     expect(alone).toBeGreaterThan(0);

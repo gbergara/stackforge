@@ -135,7 +135,8 @@ describe("[#254] Finance and Team hierarchy", () => {
       amt: 900,
       due: 150,
       pays: 900,
-      sent: 120,
+      issued: 120,
+      bad: false,
     } as never);
     const html = renderToStaticMarkup(createElement(Work, { s } as never));
     expect(html).toContain('aria-selected="true">Clients and invoices<');

@@ -2,7 +2,7 @@ import { say } from "../../i18n/messages";
 import { SortableTable } from "../SortableTable";
 import type { AdvisorFinding } from "../../engine/advisor";
 import { cantAfford, goalPace, planCoverage, planSize, problems, seatWorries, solvedBy } from "../../engine/planning";
-import { runway } from "../../engine/runway";
+import { runway } from "../../engine/forecast";
 import { tr, tx } from "../../i18n";
 import { fmtK, person } from "../../engine/core";
 import { monthWhy } from "../../engine/ledger";

@@ -87,8 +87,6 @@ function hungarianRows(C: ArrayLike<number>[]): number[] {
 
 /** [M19] Annuity: fixed payment that repays P over n periods at rate r per period. */
 export const annuity = (P: number, r: number, n: number) => (n <= 0 ? P : r > 0 ? (P * r) / (1 - Math.pow(1 + r, -n)) : P / n);
-/** Present value of an annuity of `pmt` for n periods at rate r. */
-export const pvAnnuity = (pmt: number, r: number, n: number) => (r > 0 ? (pmt * (1 - Math.pow(1 + r, -n))) / r : pmt * n);
 
 /**
  * [M22] ADBUDG response curve (Little 1970): response to effort x with diminishing returns.
@@ -99,9 +97,6 @@ export const adbudg = (x: number, lo: number, hi: number, c: number, d: number) 
 
 /** [M24] Kano decay: a feature's delight fades toward "expected" with half-life h (days). */
 export const kanoDelight = (ageDays: number, halfLife: number) => Math.pow(0.5, ageDays / halfLife);
-
-/** [M20] Altman Z''-score for private non-manufacturing firms (Altman 1983/2000). */
-export const altmanZ2 = (x1: number, x2: number, x3: number, x4: number) => 6.56 * x1 + 3.26 * x2 + 6.72 * x3 + 1.05 * x4;
 
 /** Standard normal CDF Φ(z), Abramowitz & Stegun (1964) 7.1.26 (|error| < 1.5e-7). */
 export function normCdf(z: number): number {

@@ -1,9 +1,9 @@
-import { newGame, registerNow } from "../testPlay";
+import { act, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
 import { serialize, deserialize } from "../engine";
-import { stageMetrics, stageOf, type RankRow } from "../engine/ranking";
+import { league, stageOf } from "../engine/ranking";
 import { setLang } from "../i18n";
 import { Path } from "./screens/World";
 
@@ -13,24 +13,19 @@ function fixture(year = 2005) {
   const s = newGame(233, "mad", undefined, year);
   registerNow(s, "Testco", "llc");
   s.cash = 0;
-  const row: RankRow = {
-    id: "me",
-    me: true,
-    name: "Testco",
-    founded: year,
-    cc: "ES",
-    city: "mad",
-    rank: 900,
-    heads: 22,
-    rev: 3e6,
-    value: 0,
-    products: 1,
-    users: 1,
-    growth: 0,
+  delete s.cashAcc;
+  const me = s.people[0];
+  const staff = (n: number) => {
+    s.people = [me, ...Array.from({ length: n - 1 }, (_, i) => ({ ...me, id: `e${i}`, founder: false }))];
   };
-  const stage = () => stageOf(s, stageMetrics(s, [row])).id;
-  const screen = () => renderToStaticMarkup(createElement(Path, { s, rows: [row] }));
-  return { s, row, stage, screen };
+  /** sales of the last year, in one month */
+  const sales = (rev: number) => {
+    s.monthly = [{ ...history(1)[0], rev }];
+  };
+  staff(22);
+  const stage = () => stageOf(s).id;
+  const screen = () => renderToStaticMarkup(createElement(Path, { s, x: league(s) }));
+  return { s, staff, sales, stage, screen };
 }
 const history = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -38,12 +33,13 @@ const history = (n: number) =>
     heads: 10,
     rev: 100000,
     cost: 0,
+    cash: 0,
     books: { rev: {}, exp: {}, capex: 0, fin: 0, days: 0 },
   }));
 it("[#387] shows stage requirements and amounts in Spanish", () => {
   setLang("es");
-  const { row, screen } = fixture();
-  row.heads = 300;
+  const { staff, screen } = fixture();
+  staff(300);
   const html = screen();
   expect(html).toContain("1.000 empleados o 500 M€ de ingresos");
   expect(html).toContain("Oficinas en 3 países");
@@ -66,7 +62,7 @@ it("requires three years of growth and ten employees at the start, even with €
   expect(stage()).toBe("startup");
   delete s.monthly[0].heads;
   const loaded = deserialize(serialize(s));
-  expect(stageOf(loaded, stageMetrics(loaded, [])).id).toBe("startup");
+  expect(stageOf(loaded).id).toBe("startup");
 });
 it("compares two full revenue years and requires strictly more than 20% CAGR", () => {
   const { s, stage } = fixture();
@@ -82,27 +78,34 @@ it.each([
   [2004, 7, 5, 40, 27],
   [2005, 10, 10, 50, 43],
 ])("applies the %i headcount or both strict financial limits", (yr, smallRev, smallAssets, mediumRev, mediumAssets) => {
-  const { s, row, stage } = fixture(yr);
-  row.heads = 49;
-  row.rev = smallRev * 1e6 + 1;
+  const { s, staff, sales, stage } = fixture(yr);
+  staff(49);
+  sales(smallRev * 1e6 + 1);
   s.cash = smallAssets * 1e6;
   expect(stage()).toBe("startup");
   s.cash++;
-  row.rev--;
+  sales(smallRev * 1e6);
   expect(stage()).toBe("startup");
-  row.rev++;
+  sales(smallRev * 1e6 + 1);
   expect(stage()).toBe("sme");
-  row.rev = mediumRev * 1e6 + 1;
+  sales(mediumRev * 1e6 + 1);
   s.cash = mediumAssets * 1e6;
   expect(stage()).toBe("sme");
   s.assets.push({ day: s.day, cost: 100, life: 100 });
   expect(stage()).toBe("corp");
-  row.rev = 0;
+  sales(0);
   s.cash = 0;
-  row.heads = 50;
+  staff(50);
   expect(stage()).toBe("sme");
-  row.heads = 249;
+  staff(249);
   expect(stage()).toBe("sme");
-  row.heads = 250;
+  staff(250);
   expect(stage()).toBe("corp");
+  staff(1500);
+  expect(stage()).toBe("corp"); // only one country
+  s.cash = 900_000;
+  act(s, { t: "bank" });
+  act(s, { t: "cowork" });
+  s.offices = ["mad", "par", "ber"].map((city, i) => ({ ...s.offices[0], id: `o${i}`, city }));
+  expect(stage()).toBe("multi");
 });

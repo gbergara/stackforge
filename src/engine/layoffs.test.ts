@@ -15,7 +15,7 @@ import {
   suggestLayoff,
 } from "./layoffs";
 import { toReplace } from "./exits";
-import { cashPace } from "./runway";
+import { runway } from "./forecast";
 import { hrRetention } from "./hr";
 import { quitHazard } from "./people";
 import { CITIES } from "./data/offices";
@@ -84,7 +84,7 @@ describe("[#355] the plan", () => {
       plan = layoffPlan(s, ids);
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.length).toBeLessThanOrEqual(Math.floor(order.length / 2));
-    expect(plan.after).toBeGreaterThanOrEqual(cashPace(s).months + 3);
+    expect(plan.after).toBeGreaterThanOrEqual(runway(s) + 3);
     expect(plan.cost).toBeGreaterThan(0);
     expect(plan.quits).toBeGreaterThan(0);
     expect(plan.output).toBeLessThan(1);
@@ -96,7 +96,7 @@ describe("[#355] the plan", () => {
     const all = layoffOrder(s)
       .slice(0, 6)
       .map((p) => p.id);
-    expect(layoffPlan(s, all).after).toBeLessThan(cashPace(s).months);
+    expect(layoffPlan(s, all).after).toBeLessThan(runway(s));
   });
   it("Spain prices a dismissal for economic reasons below an unfair one", () => {
     const p = hire("backend", { hired: s.day - 365 * 6 });

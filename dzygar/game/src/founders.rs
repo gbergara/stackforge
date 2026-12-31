@@ -1,5 +1,6 @@
 //! Founders of rival companies, and where they come from (`src/engine/founders.ts`, `src/engine/expansion.ts`).
 use core::f64::consts::PI;
+use std::collections::HashMap;
 
 use crate::js::pow;
 use crate::state::{Founder, GameState};
@@ -42,8 +43,26 @@ pub fn economy(g: &Geo, y: f64) -> f64 {
     *last
 }
 
+/// How much each market pulls a company from `from` (Tinbergen 1962).
+fn pull(from: &Geo, to: &Geo, y: f64) -> f64 {
+    let d = distance(from, to);
+    if d > 0.0 {
+        economy(to, y) / pow(d, DISTANCE)
+    } else {
+        0.0
+    }
+}
+/// What an office abroad costs a year.
+fn entry(y: f64) -> f64 {
+    1e6 * pow(1.025, y - 1998.0)
+}
+/// What a company sells in another country for each euro at home. Borders cost ten times the trade (Anderson & van
+/// Wincoop 2003, after McCallum 1995).
+fn abroad(from: &Geo, to: &Geo, home: f64, y: f64) -> f64 {
+    pull(from, to, y) / (10.0 * home)
+}
 /// Whether a company from one country has an office in another: it opens one where sales would pay for it
-/// (Melitz 2003 with the gravity model). Borders cost ten times the trade (McCallum 1995).
+/// (Melitz 2003 with the gravity model).
 pub fn has_office(from: &str, to: &str, revenue: f64, y: f64) -> bool {
     if from == to {
         return true;
@@ -52,36 +71,58 @@ pub fn has_office(from: &str, to: &str, revenue: f64, y: f64) -> bool {
     let (Some(a), Some(b)) = (geo(from), geo(to)) else {
         return false;
     };
-    let pull = |to: &Geo| {
-        let d = distance(a, to);
-        if d > 0.0 {
-            economy(to, y) / pow(d, DISTANCE)
-        } else {
-            0.0
+    let home = pull(a, a, y);
+    home != 0.0 && revenue > 0.0 && revenue * abroad(a, b, home, y) >= entry(y)
+}
+/// The countries where companies have offices in a year. It keeps the markets of each home country, best first.
+pub struct Offices {
+    y: f64,
+    markets: HashMap<String, Vec<(&'static str, f64)>>,
+}
+impl Offices {
+    pub fn new(y: f64) -> Self {
+        Self {
+            y,
+            markets: HashMap::new(),
         }
-    };
-    let home = pull(a);
-    let fee = 1e6 * pow(1.025, y - 1998.0);
-    home != 0.0 && revenue > 0.0 && revenue * (pull(b) / (10.0 * home)) >= fee
+    }
+    /// Home first.
+    pub fn of(&mut self, from: &str, revenue: f64) -> Vec<String> {
+        let y = self.y;
+        let mut out = vec![from.to_owned()];
+        if revenue.is_nan() || revenue <= 0.0 {
+            return out;
+        }
+        let markets = self.markets.entry(from.to_owned()).or_insert_with(|| {
+            let Some(a) = tables().geo.get(from) else {
+                return Vec::new();
+            };
+            let home = pull(a, a, y);
+            if home == 0.0 {
+                return Vec::new();
+            }
+            let others = tables().geo.rows.iter().filter(|g| g.cc != from);
+            let mut all: Vec<_> = others
+                .map(|g| (g.cc.as_str(), abroad(a, g, home, y)))
+                .collect();
+            all.sort_by(|a, b| b.1.total_cmp(&a.1));
+            all
+        });
+        let open = markets.iter().take_while(|m| revenue * m.1 >= entry(y));
+        out.extend(open.map(|m| m.0.to_owned()));
+        out
+    }
 }
 /// A country someone in `home` deals with: large and near ones more often. `u` is a random number under 1.
 pub fn origin(home: &str, y: f64, u: f64) -> &str {
     let Some(from) = tables().geo.get(home) else {
         return home;
     };
-    let pull = |to: &Geo| {
-        let d = distance(from, to);
-        if d > 0.0 {
-            economy(to, y) / pow(d, DISTANCE)
-        } else {
-            0.0
-        }
-    };
     let all: Vec<(&'static str, f64)> = tables()
         .geo
         .rows
         .iter()
-        .map(|g| (g.cc.as_str(), pull(g)))
+        .map(|g| (g.cc.as_str(), pull(from, g, y)))
         .collect();
     let total = all.iter().fold(0.0, |a, x| a + x.1);
     if total == 0.0 {

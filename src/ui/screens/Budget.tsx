@@ -2,22 +2,8 @@ import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
 import { useState } from "react";
 import { fmt$, year, shortDate, type GameState } from "../../engine";
-import {
-  actualOf,
-  budgetLines,
-  budgetMethod,
-  budgetNow,
-  budgetTotal,
-  equipmentPlan,
-  lineLabel,
-  proposeBudget,
-  teamPayroll,
-  financeLead,
-} from "../../engine/budget";
-import type { MonthClose } from "../../engine/types";
-import { roleOf } from "../../engine/data/people";
-import { marketRole, payWhere } from "../../engine/wages";
-import { employerSS } from "../../engine/ledger";
+import { budgetNow, budgetPage, budgetTotal, lineLabel, type BudgetLine, type BudgetPage } from "../../engine/budget";
+import { say } from "../../i18n/messages";
 import { deptCap, hrCov, hrRetention, recruitCov } from "../../engine/hr";
 import { financeTier } from "../../engine/forecast";
 import { Bar, Chart, Kpi } from "../kit";
@@ -26,11 +12,10 @@ import { dispatch } from "../store";
 /** [M93] Budget vs actual per line: last closed month, this month's pace, and the year so far. */
 export function BudgetView({ s }: { s: GameState }) {
   const b = budgetNow(s),
-    fin = deptCap(s, "finance"),
-    prop = proposeBudget(s),
+    page = budgetPage(s),
     y = year(s);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  if (!fin.cap)
+  if (!page)
     return (
       <div className="locked">
         <b>{tr("Budgets need an accountant.")}</b>{" "}
@@ -39,53 +24,18 @@ export function BudgetView({ s }: { s: GameState }) {
         )}
       </div>
     );
-  const months = s.monthly.filter((m) => m.label.endsWith(" " + y)),
-    last = s.monthly[s.monthly.length - 1];
-  const lastA = last ? actualOf(s, last.books) : {},
-    nowA = actualOf(s, s.books),
+  const { draft: prop, lines: all, months } = page,
+    last = s.monthly[s.monthly.length - 1],
     days = Math.max(1, s.books.days);
-  const ytd: Record<string, number> = {};
-  for (const m of months) for (const [k, v] of Object.entries(actualOf(s, m.books))) ytd[k] = (ytd[k] ?? 0) + v;
-  const keys = [...new Set([...budgetLines(s), ...Object.keys(b?.lines ?? {})])];
-  const lines = b?.lines ?? prop?.lines ?? {},
-    tot = budgetTotal({ lines });
-  const lastTot = keys.reduce((a, k) => a + (lastA[k] ?? 0), 0),
-    ytdTot = keys.reduce((a, k) => a + (ytd[k] ?? 0), 0),
+  const sum = (f: (l: BudgetLine) => number) => all.reduce((a, l) => a + f(l), 0);
+  const tot = sum((l) => l.budget),
+    lastTot = sum((l) => l.last),
+    ytdTot = sum((l) => l.year),
     ytdBud = tot * months.length;
-  // what's left: a team line is a monthly payroll ceiling, so its room is what new hires could cost; other lines are spent month by month
-  const left = (k: string) => {
-    const bud = lines[k] ?? 0;
-    if (k.startsWith("team:")) {
-      const t = s.teams.find((x) => "team:" + x.id === k),
-        free = bud - teamPayroll(s, k.slice(5));
-      const ms = s.people.filter((p) => t?.members.includes(p.id) && !p.founder),
-        roles = ms.map((p) => p.role),
-        role = roles.sort((a, c) => roles.filter((r) => r === c).length - roles.filter((r) => r === a).length)[0] ?? "fullstack";
-      // a Regular where this team works (its first member's office or country), with that country's employer social security
-      const ref = ms[0] ?? s.people.find((p) => p.founder),
-        hire = marketRole(s, ref ? payWhere(s, ref) : { cc: "ES" }, role, 1) * (1 + (ref && !ref.founder ? employerSS(s, ref) : 0.3));
-      return {
-        v: free,
-        sub:
-          free >= hire
-            ? tr("room for ~{{v0}} Regular {{v1}}{{v2}} (~{{v3}}/mo each)", {
-                v0: Math.floor(free / hire),
-                v1: roleOf(role).l.toLowerCase(),
-                v2: Math.floor(free / hire) > 1 ? "s" : "",
-                v3: fmt$(hire),
-              })
-            : free >= 0
-              ? tr("full: no room for a hire")
-              : tr("over: payroll above budget"),
-        unit: "/mo",
-      };
-    }
-    const spentNow = nowA[k] ?? 0,
-      yearLeft = bud * 12 - (ytd[k] ?? 0) - spentNow;
-    return { v: bud - spentNow, sub: tr("{{v0}} left for {{y}}", { v0: fmt$(yearLeft), y }), unit: tr(" this month") };
-  };
-  const teamFree = keys.filter((k) => k.startsWith("team:")).reduce((a, k) => a + Math.max(0, left(k).v), 0);
-  const yearLeftAll = b ? tot * 12 - ytdTot - keys.reduce((a, k) => a + (nowA[k] ?? 0), 0) : 0;
+  // a team line is a monthly payroll ceiling, so its room is what new hires could cost; other lines are spent month by month
+  const isTeam = (l: BudgetLine) => l.k.startsWith("team:"),
+    teamFree = sum((l) => (isTeam(l) ? Math.max(0, l.left) : 0)),
+    yearLeftAll = b ? tot * 12 - ytdTot - sum((l) => l.now) : 0;
   const save = (k: string) => {
     const v = +(edit[k] ?? "");
     if (b && Number.isFinite(v) && v >= 0) dispatch({ t: "budgetLine", k, v });
@@ -98,7 +48,7 @@ export function BudgetView({ s }: { s: GameState }) {
   return (
     <div className="stack" style={{ gap: 14 }}>
       {(() => {
-        const fl = financeLead(s);
+        const fl = s.people.find((p) => p.id === page.lead);
         return (
           <div className="card row between" style={{ gap: 10, flexWrap: "wrap" }}>
             <div>
@@ -126,7 +76,7 @@ export function BudgetView({ s }: { s: GameState }) {
       })()}
       <div className="kpis">
         <Kpi
-          l={b ? `${y} budget` : tr("{{who}}'s draft for {{y}}", { who: fin.who, y })}
+          l={b ? `${y} budget` : tr("{{who}}'s draft for {{y}}", { who: page.who, y })}
           v={`${fmt$(tot)}/mo`}
           sub={b ? tr("set {{v0}}", { v0: b.by ? `with ${b.by}` : "by you" }) : tr("not adopted yet")}
         />
@@ -166,10 +116,10 @@ export function BudgetView({ s }: { s: GameState }) {
       {!b && prop && (
         <div className="alert tip">
           <div>
-            <b>{tr("{{who}} drafted a {{y}} budget", { who: fin.who, y })}</b>
+            <b>{tr("{{who}} drafted a {{y}} budget", { who: page.who, y })}</b>
             <p>
               {tr("Payroll, rent and hosting as they are today; the rest by {{method}}. Taxes and your own living costs aren't budgeted.", {
-                method: prop.method,
+                method: say(page.how),
               })}
             </p>
           </div>
@@ -199,13 +149,11 @@ export function BudgetView({ s }: { s: GameState }) {
             </tr>
           </thead>
           <tbody>
-            {keys
-              .filter((k) => (lines[k] ?? 0) > 0 || (lastA[k] ?? 0) > 0 || (nowA[k] ?? 0) > 0)
-              .map((k) => {
-                const bud = lines[k] ?? 0,
-                  la = lastA[k] ?? 0,
-                  pace = ((nowA[k] ?? 0) / days) * 30.4,
-                  yt = ytd[k] ?? 0,
+            {all
+              .filter((l) => l.budget > 0 || l.last > 0 || l.now > 0)
+              .map((l) => {
+                const { k, budget: bud, last: la, year: yt } = l,
+                  pace = (l.now / days) * 30.4,
                   yb = bud * months.length,
                   v = yb ? yt / yb - 1 : 0;
                 return (
@@ -247,20 +195,17 @@ export function BudgetView({ s }: { s: GameState }) {
                       {b && months.length && yb ? `${v > 0 ? "+" : ""}${Math.round(v * 100)}%` : "—"}
                     </td>
                     <td className="r">
-                      {(() => {
-                        const l = left(k);
-                        return bud ? (
-                          <>
-                            <b className={"num " + (l.v < 0 ? "bad" : "good")}>
-                              {fmt$(l.v)}
-                              {l.unit === "/mo" ? "/mo" : ""}
-                            </b>
-                            <div className="dim tiny">{l.sub}</div>
-                          </>
-                        ) : (
-                          <span className="dim">—</span>
-                        );
-                      })()}
+                      {bud ? (
+                        <>
+                          <b className={"num " + (l.left < 0 ? "bad" : "good")}>
+                            {fmt$(l.left)}
+                            {isTeam(l) ? "/mo" : ""}
+                          </b>
+                          <div className="dim tiny">{say(l.note)}</div>
+                        </>
+                      ) : (
+                        <span className="dim">—</span>
+                      )}
                     </td>
                   </tr>
                 );
@@ -275,15 +220,15 @@ export function BudgetView({ s }: { s: GameState }) {
           </button>
           <span className="dim tiny">
             {tr("The bar is this month's spending pace; the full bar is 150% of budget. {{who}}'s estimates are within ±{{v1}}%.", {
-              who: fin.who,
-              v1: Math.round((0.04 + 0.14 * (1 - fin.best)) * 50),
+              who: page.who,
+              v1: Math.round(page.error * 50),
             })}
           </span>
         </div>
       )}
       <Changes s={s} />
-      <Method s={s} />
-      <YearChart s={s} lines={lines} months={months} />
+      <Method page={page} />
+      <YearChart s={s} tot={tot} act={months} />
       <History s={s} />
     </div>
   );
@@ -445,17 +390,14 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
 }
 
 /** How the accountant built the numbers, and how far off that usually is. */
-function Method({ s }: { s: GameState }) {
-  const fin = deptCap(s, "finance"),
-    m = budgetMethod(s),
-    eq = equipmentPlan(s);
-  if (!fin.cap) return null;
+function Method({ page }: { page: BudgetPage }) {
+  const { method, kits: eq } = page;
   const tip =
-    m.k === "naive"
+    method === "copied"
       ? tr(
           "Copies last month: a big purchase or a quiet month throws the whole year off. A more skilled accountant (or a Finance Manager) averages and plans.",
         )
-      : m.k === "avg"
+      : method === "average"
         ? tr(
             "Averages the last three months: steadier, but misses what's coming. A strong accountant or a Finance Manager also books planned hires, kit and replacements.",
           )
@@ -463,12 +405,12 @@ function Method({ s }: { s: GameState }) {
   return (
     <div className="card small stack" style={{ gap: 4 }}>
       <div>
-        <b>{tr("How {{who}} drafts", { who: fin.who })}</b>{" "}
+        <b>{tr("How {{who}} drafts", { who: page.who })}</b>{" "}
         <span className="mute">
           {tr("· skill {{v0}} · method: {{l}} · estimates usually within ±{{v2}}%", {
-            v0: Math.round(fin.best * 100),
-            l: m.l,
-            v2: Math.round(m.sd * 50),
+            v0: Math.round(page.skill * 100),
+            l: say(page.how),
+            v2: Math.round(page.error * 50),
           })}
         </span>
       </div>
@@ -477,7 +419,7 @@ function Method({ s }: { s: GameState }) {
         {tr(
           "Equipment plan{{v0}}: {{hires}} open job{{v2}} × {{v3}} kit + {{old}} machine{{v5}} below 40% of today's speed × {{v6}} = {{v7}} this year ({{v8}}/mo).",
           {
-            v0: m.k === "plan" ? "" : tr(" (a planner would book this)"),
+            v0: method === "plan" ? "" : tr(" (a planner would book this)"),
             hires: eq.hires,
             v2: eq.hires === 1 ? "" : "s",
             v3: fmt$(eq.kit),
@@ -494,13 +436,12 @@ function Method({ s }: { s: GameState }) {
 }
 
 /** This year month by month: budget against what was spent. */
-function YearChart({ s, lines, months }: { s: GameState; lines: Record<string, number>; months: MonthClose[] }) {
-  const tot = budgetTotal({ lines });
-  if (!months.length || !tot) return null;
-  const act = months.map((m) => Object.values(actualOf(s, m.books)).reduce((a, v) => a + v, 0));
+function YearChart({ s, tot, act }: { s: GameState; tot: number; act: number[] }) {
+  if (!act.length || !tot) return null;
+  const month = (i: number) => s.monthly.at(i - act.length)?.label.split(" ")[0] ?? "";
   let cb = 0,
     ca = 0;
-  const cumB = months.map(() => (cb += tot)),
+  const cumB = act.map(() => (cb += tot)),
     cumA = act.map((v) => (ca += v));
   return (
     <div className="grid g2" style={{ gap: 14 }}>
@@ -512,10 +453,10 @@ function YearChart({ s, lines, months }: { s: GameState; lines: Record<string, n
         <Chart
           series={[
             { v: act, c: "var(--acc)", name: tr("Spent"), area: true },
-            { v: months.map(() => tot), c: "var(--info)", name: tr("Budget"), dash: true },
+            { v: act.map(() => tot), c: "var(--info)", name: tr("Budget"), dash: true },
           ]}
           fmt={fmt$}
-          xl={(i) => months[i]?.label.split(" ")[0] ?? ""}
+          xl={month}
           zero
         />
       </div>
@@ -532,7 +473,7 @@ function YearChart({ s, lines, months }: { s: GameState; lines: Record<string, n
             { v: cumB, c: "var(--info)", name: tr("Budget so far"), dash: true },
           ]}
           fmt={fmt$}
-          xl={(i) => months[i]?.label.split(" ")[0] ?? ""}
+          xl={month}
           zero
         />
       </div>

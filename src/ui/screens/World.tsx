@@ -4,25 +4,9 @@ import { numLoc } from "../../engine/core";
 import { tr, perLang, tx } from "../../i18n";
 // [M111, M112] World ranking: your path from startup to megacorp, the league table, and the race for #1.
 import { useMemo, useState } from "react";
-import { dateOf, type GameState } from "../../engine";
+import type { GameState } from "../../engine";
 import { mrr } from "../../engine/ledger";
-import {
-  ranking,
-  chase,
-  neighbours,
-  fmtRev,
-  fmtRank,
-  MILESTONES,
-  psMultiple,
-  worldRevenue,
-  STAGES,
-  BADGES,
-  meetsTarget,
-  growth3,
-  stageMetrics,
-  stageOf,
-  type RankRow,
-} from "../../engine/ranking";
+import { badges, fmtRank, fmtRev, league, MILESTONES, STAGES, type League, type RankRow, type StageNeed } from "../../engine/ranking";
 import { MEGAS } from "../../engine/data/megacorps";
 import { CATS } from "../../engine/data/categories";
 import { Bar, Chart, Kpi, Pill, Seg, CardModal, Tabs, useDeepTab, type Props } from "../kit";
@@ -71,10 +55,19 @@ function Move({ now, was }: { now: number; was?: number }) {
   );
 }
 
-function GrowthProgress({ s }: { s: GameState }) {
+/** How a stage's target is written, and how far along you are. */
+function figure(n: StageNeed, v: number) {
+  if (n.kind === "money") return fmtRev(v);
+  if (n.kind === "part") return `${Math.round(v * 100)}%`;
+  if (n.kind === "rank") return v ? fmtRank(v) : "–";
+  if (n.kind === "yes") return v ? tr("done") : tr("not yet");
+  return Math.round(v).toLocaleString(numLoc());
+}
+const reach = (n: StageNeed) => (n.kind === "rank" ? (n.now ? n.target / n.now : 0) : n.now / n.target);
+
+function GrowthProgress({ s, jobs, sales }: { s: GameState } & League["growth"]) {
   const start = s.monthly.at(-37),
-    end = s.monthly.at(-1),
-    { jobs, sales } = growth3(s);
+    end = s.monthly.at(-1);
   const rate = (v: number) => (v * 100).toLocaleString(numLoc(), { maximumFractionDigits: 2 });
   return (
     <div className="stack small" style={{ gap: 6 }}>
@@ -112,9 +105,8 @@ function GrowthProgress({ s }: { s: GameState }) {
 }
 
 /** Freelancer → Startup → Scale-up → Mid-size → Corporation → Multinational → Megacorp → World #1. */
-export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
-  const m = stageMetrics(s, rows),
-    cur = stageOf(s, m),
+export function Path({ s, x }: { s: GameState; x: League }) {
+  const cur = STAGES[x.stage],
     next = STAGES[cur.k + 1],
     peak = s.world?.stage ?? cur.k;
   return (
@@ -127,10 +119,10 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
           </a>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          {BADGES(m).map(([l, ok, t]) => (
-            <Pill key={l} k={ok ? "good" : ""} title={tx(t)}>
+          {badges(x).map(([l, ok, t]) => (
+            <Pill key={l} k={ok ? "good" : ""} title={t}>
               {ok ? "★ " : ""}
-              {tx(l)}
+              {l}
             </Pill>
           ))}
         </div>
@@ -171,18 +163,18 @@ export function Path({ s, rows }: { s: GameState; rows: RankRow[] }) {
             {next.staffOrBoth ? tr(" (meet the staff target or exceed both financial limits)") : ""}
           </div>
           {next.id === "scaleup" ? (
-            <GrowthProgress s={s} />
+            <GrowthProgress s={s} {...x.growth} />
           ) : (
-            next.need(m).map(([l, v, g, f, strict]) => (
-              <div key={l} className="row small" style={{ gap: 10 }}>
-                <span style={{ minWidth: 240 }}>{tx(l)}</span>
+            x.needs.map((n) => (
+              <div key={n.label.key} className="row small" style={{ gap: 10 }}>
+                <span style={{ minWidth: 240 }}>{say(n.label)}</span>
                 <div style={{ flex: 1, maxWidth: 320 }}>
-                  <Bar v={Math.max(0, Math.min(100, (v / g) * 100))} c={meetsTarget(v, g, strict) ? "var(--good)" : "var(--acc)"} />
+                  <Bar v={Math.max(0, Math.min(100, reach(n) * 100))} c={n.met ? "var(--good)" : "var(--acc)"} />
                 </div>
                 <span className="num mute">
-                  {meetsTarget(v, g, strict) ? "✓ " : ""}
-                  {f(v)} / {strict ? "> " : ""}
-                  {f(g)}
+                  {n.met ? "✓ " : ""}
+                  {figure(n, n.now)} / {n.strict ? "> " : ""}
+                  {figure(n, n.target)}
                 </span>
               </div>
             ))
@@ -201,7 +193,8 @@ export function World({ s, go }: Props) {
   const [open, setOpen] = useState<RankRow | null>(null);
   const [tab, setTab] = useDeepTab<"league" | "buy" | "legacy">("world", "league");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the game state is one object changed in place (store.ts), so the memo is keyed on fields that change; the day, the firms and the months closed
-  const rows = useMemo(() => ranking(s), [s.day, s.world?.firms.length, s.monthly.length]);
+  const all = useMemo(() => league(s), [s.day, s.world?.firms.length, s.monthly.length]);
+  const rows = all.rows;
   if (!s.company || !w)
     return (
       <>
@@ -228,7 +221,8 @@ export function World({ s, go }: Props) {
     rank = me.rank,
     myCc = me.cc;
   const myCats = new Set(s.products.filter((p) => p.stage !== "dev").map((p) => p.cat));
-  const ch = chase(s, rows),
+  const ch = all.chase,
+    ahead = ch?.next,
     lastM = w.rankHist.length > 1 ? w.rankHist[w.rankHist.length - 2][1] : 0,
     y0 = w.ly?.me;
   const fightOf = (id: string) => {
@@ -240,7 +234,7 @@ export function World({ s, go }: Props) {
   const sortBy = (xs: RankRow[]) => (metric === "rev" ? xs : [...xs].sort((a, b) => b[metric] - a[metric]));
   let list: (RankRow | null)[];
   if (view === "top") list = sortBy(rows.filter((x) => x.rank <= 100 || x.me));
-  else if (view === "giants") list = sortBy(rows.filter((x) => x.mega || x.me));
+  else if (view === "giants") list = sortBy(rows.filter((x) => x.giant || x.me));
   else if (view === "country") list = sortBy(rows.filter((x) => x.cc === myCc));
   else if (view === "markets")
     list = sortBy(
@@ -248,15 +242,13 @@ export function World({ s, go }: Props) {
         (x) =>
           x.me ||
           (x.rival && [...myCats].some((c) => CATS[c].l === x.rival)) ||
-          (x.mega && (s.rivals ?? []).some((r) => r.parent === x.id && myCats.has(r.cat) && r.gone == null)),
+          (x.giant && (s.rivals ?? []).some((r) => r.parent === x.id && myCats.has(r.cat) && r.gone == null)),
       ),
     );
   else {
     const top = rows.slice(0, 5),
       around = rows.filter((x) => Math.abs(x.rank - rank) <= 5);
-    const taken = new Set(around.map((x) => x.rank)),
-      syn = rank > 300 ? neighbours(s, rank, 5, taken) : [];
-    const near = [...around, ...syn].sort((a, b) => a.rank - b.rank);
+    const near = [...around, ...all.around].sort((a, b) => a.rank - b.rank);
     list = near[0] && near[0].rank > 6 ? [...top, null, ...near] : [...rows.slice(0, Math.max(10, rank + 5))];
   }
 
@@ -264,7 +256,6 @@ export function World({ s, go }: Props) {
     tp = (w.top ?? []).slice(-160);
   const done = new Set(w.seen),
     reached = (k: number) => (k > 0 ? (w.best && w.best <= k) || done.has(k) : done.has(k));
-  const yf = dateOf(s).getFullYear() + dateOf(s).getMonth() / 12;
 
   return (
     <>
@@ -275,8 +266,8 @@ export function World({ s, go }: Props) {
         </div>
         <div className="row small mute">
           {tr("World industry {{v0}} a year · software valued at {{v1}}× sales", {
-            v0: fmtRev(worldRevenue(s)),
-            v1: psMultiple(yf).toFixed(1),
+            v0: fmtRev(all.world),
+            v1: all.multiple.toFixed(1),
           })}
         </div>
       </div>
@@ -348,15 +339,15 @@ export function World({ s, go }: Props) {
               </div>
             </div>
             <div className="card stack" style={{ gap: 8 }}>
-              {ch && ch.rank === 1 && "next" in ch ? (
+              {ch && rank === 1 ? (
                 <>
                   <h3>{tr("Defend #1")}</h3>
-                  {ch.next ? (
+                  {ahead ? (
                     <p className="small">
-                      {tr("Closest challenger:")} <b>{tx(ch.next.name)}</b>{" "}
-                      {tr("with {{v0}} ({{v1}} a year). Your lead:", { v0: fmtRev(ch.next.rev), v1: fmtG(ch.next.growth) })}{" "}
-                      <b>{fmtRev(ch.lead)}</b>.{" "}
-                      {ch.next.growth > me.growth ? (
+                      {tr("Closest challenger:")} <b>{tx(ahead.name)}</b>{" "}
+                      {tr("with {{v0}} ({{v1}} a year). Your lead:", { v0: fmtRev(ahead.rev), v1: fmtG(ahead.growth) })}{" "}
+                      <b>{fmtRev(ch.gap)}</b>.{" "}
+                      {ahead.growth > me.growth ? (
                         <span className="bad">{tr("They grow faster than you.")}</span>
                       ) : (
                         <span className="good">{tr("You grow faster: the lead widens.")}</span>
@@ -364,20 +355,20 @@ export function World({ s, go }: Props) {
                     </p>
                   ) : null}
                 </>
-              ) : ch && "up" in ch && ch.up ? (
+              ) : ch && ahead ? (
                 <>
                   <h3>{tr("Next to pass")}</h3>
                   <p className="small">
                     <b>
-                      {fmtRank(ch.up.rank)} {tx(ch.up.name)}
+                      {fmtRank(ahead.rank)} {tx(ahead.name)}
                     </b>{" "}
-                    {ch.up.cc && <Flag cc={ch.up.cc} />}
-                    {ch.up.rival ? <> {tr("· your rival in {{rival}}", { rival: ch.up.rival })}</> : null}
-                    {tr(": {{v0}} a year.", { v0: fmtRev(ch.up.rev) })}
+                    {ahead.cc && <Flag cc={ahead.cc} />}
+                    {ahead.rival ? <> {tr("· your rival in {{rival}}", { rival: ahead.rival })}</> : null}
+                    {tr(": {{v0}} a year.", { v0: fmtRev(ahead.rev) })}
                   </p>
                   <p className="small">
                     {tr("Gap:")} <b>{fmtRev(ch.gap)}</b>.{" "}
-                    {Number.isFinite(ch.months) ? (
+                    {ch.months != null ? (
                       <span className="good">
                         {tr("At today's growth you pass them in ≈{{v0}} months.", { v0: Math.max(1, Math.round(ch.months)) })}
                       </span>
@@ -385,7 +376,7 @@ export function World({ s, go }: Props) {
                       <span className="warn">{tr("You're not catching up yet: grow revenue faster than ≈8% a year.")}</span>
                     )}
                   </p>
-                  {fightOf(ch.up.id) && <p className="small bad">{tr("They're fighting back for a while: price cuts and marketing.")}</p>}
+                  {fightOf(ahead.id) && <p className="small bad">{tr("They're fighting back for a while: price cuts and marketing.")}</p>}
                   {(() => {
                     const t100 = rows.find((x) => x.rank === 100),
                       t1 = rows[0];
@@ -410,7 +401,7 @@ export function World({ s, go }: Props) {
             </div>
           </div>
 
-          <Path s={s} rows={rows} />
+          <Path s={s} x={all} />
           <p
             className="small mute"
             style={{ margin: "0 0 6px" }}
@@ -557,8 +548,8 @@ export function World({ s, go }: Props) {
                             {x.cc && <Flag cc={x.cc} />}
                             <span>{tx(x.name)}</span>
                             {x.me && <Pill k="good">{tr("You")}</Pill>}
-                            {x.mega && (
-                              <Pill k="info" title={tx(x.mega)}>
+                            {x.giant && (
+                              <Pill k="info" title={tx(MEGAS.find((m) => m.id === x.id)?.what ?? "")}>
                                 {tr("giant")}
                               </Pill>
                             )}

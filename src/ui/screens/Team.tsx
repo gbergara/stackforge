@@ -22,7 +22,7 @@ const jobPlace = (s: GameState, j: Pick<JobPost, "remote" | "office" | "from">) 
   const c = cityById(o.city);
   return tr("{{office}} · {{city}}, {{country}}", { office: officeName(o), city: tx(c.l), country: countryLabel(c.cc) });
 };
-import { financeLead } from "../../engine/budget";
+import { budgetPage } from "../../engine/budget";
 import { openDeep } from "../kit";
 import { TeamPicker } from "../TeamPicker";
 import { internLaw, internMaxDays, internMonths } from "../../engine/data/internLaw";
@@ -852,7 +852,7 @@ function Teams({ s }: { s: GameState }) {
                     ),
                     !leads.length,
                   ],
-                  ["budget", tr("Budget: yearly plan and monthly revisions (Finance lead or senior accountant)"), !financeLead(s)],
+                  ["budget", tr("Budget: yearly plan and monthly revisions (Finance lead or senior accountant)"), !budgetPage(s)?.lead],
                   ["payreview", tr("Annual pay review (People team lead)"), !backOfficeLead(s, "people")],
                   [
                     "rebalance",

@@ -6,7 +6,7 @@ use crate::js::{MONTHS, euros, fixed, round, text};
 use crate::json::{Map, Num};
 use crate::money::{log, of_year, spend};
 use crate::state::{Books, GameState, MonthClose};
-use crate::tables::tables;
+use crate::tables::{EmployerRate, tables};
 
 /// Months kept in the books: twenty years.
 const MONTHS_KEPT: usize = 240;
@@ -117,6 +117,23 @@ pub fn close_month(s: &mut GameState) -> bool {
     true
 }
 
+fn tax_law(cc: &str) -> &'static EmployerRate {
+    let all = &tables().employers;
+    let law = all.get(cc).or_else(|| all.get("ES"));
+    law.expect("Spain is listed")
+}
+/// The part of its profits a company pays that year, after some years in profit. None: nothing until it pays them out.
+pub fn tax_rate(cc: &str, y: f64, good_years: f64) -> Option<f64> {
+    let law = tax_law(cc);
+    if law.kept.is_some_and(|from| y >= from) {
+        return None;
+    }
+    if cc == "ES" && y >= 2013.0 && good_years < 2.0 {
+        return Some(0.15);
+    }
+    let now = law.cit.iter().rev().find(|(from, _)| y >= *from);
+    Some(now.unwrap_or(&law.cit[0]).1 / 100.0)
+}
 /// Tax on last year's profit where the company is based; losses are carried forward.
 pub fn corporate_tax(s: &mut GameState, y: f64) {
     if s.company.as_ref().is_none_or(|c| c.form == "sole") {
@@ -135,10 +152,9 @@ pub fn corporate_tax(s: &mut GameState, y: f64) {
     }
     s.tax_loss = Some(Num(0.0));
     let cc = s.head_country();
-    let all = &tables().employers;
-    let law = all.get(cc).or_else(|| all.get("ES"));
-    let law = law.expect("Spain is listed");
-    if law.kept.is_some_and(|from| y >= from) {
+    let law = tax_law(cc);
+    let good_years = s.profit_years.map_or(0.0, |v| v.0);
+    let Some(rate) = tax_rate(cc, y, good_years) else {
         let head = msg("No corporate tax in {{l}}", &[("l", law.l.as_str().into())]);
         let body = msg(
             "{{v0}} profit in {{yr}}, kept in the company: Estonia taxes profits only when they're paid out.",
@@ -146,13 +162,7 @@ pub fn corporate_tax(s: &mut GameState, y: f64) {
         );
         feed(s, "", head, body, None, None);
         return;
-    }
-    let now = law.cit.iter().rev().find(|(from, _)| y >= *from);
-    let mut rate = now.unwrap_or(&law.cit[0]).1 / 100.0;
-    let good_years = s.profit_years.map_or(0.0, |v| v.0);
-    if cc == "ES" && y >= 2013.0 && good_years < 2.0 {
-        rate = 0.15;
-    }
+    };
     s.profit_years = Some(Num(good_years + 1.0));
     let tax = round(profit * rate);
     let shown = round(rate * 100.0);

@@ -2,14 +2,18 @@
 //! place among them (`worldMonth` in `src/engine/ranking.ts`).
 use std::collections::HashSet;
 
+use serde::Serialize;
+
 use crate::feed::{feed, msg};
 use crate::js::{euros, exp, fixed, grouped, ln, pow, round};
 use crate::json::{Map, Num};
 use crate::market::new_rival;
 use crate::outsourcing::is_outsourcing;
-use crate::ranking::{ZIPF, giant_revenue, ranking, revenue_at, year_month};
+use crate::ranking::{ZIPF, giant_revenue, ranking, revenue_at, world_at, year_month};
 use crate::rng::Rng;
-use crate::state::{Firm, GameState, GameStateStageHistory, GameStateWorld, GameStateWorldMega};
+use crate::state::{
+    FeedMessage, Firm, GameState, GameStateStageHistory, GameStateWorld, GameStateWorldMega,
+};
 use crate::tables::{City, Giant, interp, tables};
 
 const A: [&str; 40] = [
@@ -104,6 +108,21 @@ pub fn my_revenue(s: &GameState) -> (f64, f64) {
     (now, if known { now / before - 1.0 } else { 0.0 })
 }
 
+/// A country and a name for a firm nobody simulates. `next` gives numbers under 1.
+pub fn firm_brand(next: &mut impl FnMut() -> f64) -> (&'static str, String) {
+    fn one<'a>(all: &[&'a str], u: f64) -> &'a str {
+        all[(u * all.len() as f64) as usize]
+    }
+    let cc = one(&FROM, next());
+    let kind = one(&KIND, next());
+    let name = format!("{}{}", one(&A, next()), one(&B, next()));
+    let name = if kind.is_empty() {
+        name
+    } else {
+        format!("{name} {kind}")
+    };
+    (cc, name)
+}
 fn firm_name(r: &mut Rng, taken: &mut HashSet<String>) -> String {
     for _ in 0..80 {
         let kind = r.pick(&KIND).copied().unwrap_or_default();
@@ -524,24 +543,37 @@ fn climb(s: &mut GameState, before: f64, rank: f64, past: &[String]) {
     feed(s, "good", head, body, None, None);
 }
 
-/// Yearly growth over three years, of staff or sales, whichever is higher (OECD and Eurostat 2007).
-fn three_years(s: &GameState) -> f64 {
-    let (m, n) = (&s.monthly, s.monthly.len());
-    let heads = |back: usize| m.get(n.wrapping_sub(back)).and_then(|x| x.heads);
-    let grown = |a: f64, b: f64| (b / a).cbrt() - 1.0;
-    let jobs = match (heads(37), heads(1)) {
-        (Some(a), Some(b)) if *a > 0.0 => Some(grown(*a, *b)),
-        _ => None,
-    };
-    let base = if n >= 48 {
-        m[n - 48..n - 36].iter().fold(0.0, |a, x| a + *x.rev)
-    } else {
-        0.0
-    };
-    let sales = (base > 0.0).then(|| grown(base, my_revenue(s).0));
-    match (jobs, sales) {
-        (Some(a), Some(b)) => a.max(b),
-        (a, b) => a.or(b).unwrap_or(0.0),
+/// Yearly growth over three years, of staff and sales (OECD and Eurostat 2007).
+#[derive(Serialize)]
+pub struct Growth {
+    /// between two month ends 36 months apart
+    jobs: Option<f64>,
+    /// between two full years that end on those same dates
+    sales: Option<f64>,
+}
+impl Growth {
+    pub fn of(s: &GameState) -> Self {
+        let (m, n) = (&s.monthly, s.monthly.len());
+        let heads = |back: usize| m.get(n.wrapping_sub(back)).and_then(|x| x.heads);
+        let grown = |a: f64, b: f64| (b / a).cbrt() - 1.0;
+        let jobs = match (heads(37), heads(1)) {
+            (Some(a), Some(b)) if *a > 0.0 => Some(grown(*a, *b)),
+            _ => None,
+        };
+        let base = if n >= 48 {
+            m[n - 48..n - 36].iter().fold(0.0, |a, x| a + *x.rev)
+        } else {
+            0.0
+        };
+        let sales = (base > 0.0).then(|| grown(base, my_revenue(s).0));
+        Self { jobs, sales }
+    }
+    /// whichever is higher
+    fn best(&self) -> f64 {
+        match (self.jobs, self.sales) {
+            (Some(a), Some(b)) => a.max(b),
+            (a, b) => a.or(b).unwrap_or(0.0),
+        }
     }
 }
 /// Money, unpaid invoices, offices and equipment.
@@ -559,58 +591,160 @@ pub fn assets(s: &GameState) -> f64 {
 pub struct Size {
     pub heads: f64,
     pub revenue: f64,
-    value: f64,
+    pub value: f64,
     countries: f64,
     rank: f64,
+    assets: f64,
     /// the highest stage whose own test it passes
     pub stage: usize,
+}
+/// Everyone who works for you, in companies you bought too.
+pub fn all_heads(s: &GameState) -> f64 {
+    let subs = s.subs.iter().flatten().filter(|x| !is_outsourcing(x));
+    s.people.len() as f64 + subs.fold(0.0, |a, x| a + *x.heads)
+}
+/// What a software company is worth: its revenue by the multiple of the time, more if it grows.
+pub fn value(s: &GameState, revenue: f64, growth: f64) -> f64 {
+    let multiple = interp(&tables().sector, year_month(s));
+    revenue * multiple * (1.0 + 2.5 * growth).clamp(0.5, 3.0)
+}
+/// Yearly sales of all software companies.
+pub fn world_sales(s: &GameState) -> f64 {
+    world_at(year_month(s))
+}
+#[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Measure {
+    Count,
+    Money,
+    Part,
+    /// a place in the world: 1 is the best
+    Rank,
+    /// done or not
+    Yes,
+}
+/// Something a stage asks for.
+#[derive(Serialize)]
+pub struct Need {
+    label: FeedMessage,
+    now: f64,
+    target: f64,
+    kind: Measure,
+    /// more than the target, not just as much
+    strict: bool,
+    met: bool,
+}
+impl Need {
+    fn new(label: &str, now: f64, target: f64, kind: Measure) -> Self {
+        let met = if kind == Measure::Rank {
+            now != 0.0 && now <= target
+        } else {
+            now >= target
+        };
+        Self {
+            label: msg(label, &[]),
+            now,
+            target,
+            kind,
+            strict: false,
+            met,
+        }
+    }
+    fn above(label: &str, now: f64, target: f64, kind: Measure) -> Self {
+        Self {
+            strict: true,
+            met: now > target,
+            ..Self::new(label, now, target, kind)
+        }
+    }
+}
+/// What a stage asks for. The EU's size bands (96/280/EC, 2003/361/EC) end at their staff limit, or when both money
+/// limits are exceeded.
+pub fn needs(s: &GameState, x: &Size, stage: usize) -> Vec<Need> {
+    use Measure::{Count, Money, Part, Rank, Yes};
+    let old = s.year() < 2_005.0;
+    let band = |staff: f64, sales: f64, assets: f64| {
+        vec![
+            Need::new("Staff", x.heads, staff, Count),
+            Need::above("Annual revenue", x.revenue, sales * 1e6, Money),
+            Need::above("Total assets", x.assets, assets * 1e6, Money),
+        ]
+    };
+    match stage {
+        1 => {
+            let done = f64::from(u8::from(s.company.is_some()));
+            vec![Need::new("Register a business", done, 1.0, Yes)]
+        }
+        2 => {
+            let months = s.monthly.len();
+            let began = s.monthly.get(months.wrapping_sub(37)).and_then(|m| m.heads);
+            let history = months.saturating_sub(1) as f64;
+            let began = began.map_or(0.0, |v| v.0);
+            let growth = Growth::of(s).best();
+            vec![
+                Need::new("Months of growth history", history, 36.0, Count),
+                Need::new("Employees three years ago", began, 10.0, Count),
+                Need::above("Annualized growth over three years", growth, 0.2, Part),
+            ]
+        }
+        3 if old => band(50.0, 7.0, 5.0),
+        3 => band(50.0, 10.0, 10.0),
+        4 if old => band(250.0, 40.0, 27.0),
+        4 => band(250.0, 50.0, 43.0),
+        5 => {
+            let size = (x.heads / 1_000.0).max(x.revenue / 5e8);
+            vec![
+                Need::new("1,000 staff or €500M revenue", size, 1.0, Part),
+                Need::new("Offices in 3 countries", x.countries, 3.0, Count),
+            ]
+        }
+        6 => {
+            let size = (x.revenue / 1e10).max(x.heads / 1e4);
+            vec![
+                Need::new("€10B revenue or 10,000 staff", size, 1.0, Part),
+                Need::new("World top 25", x.rank, 25.0, Rank),
+            ]
+        }
+        7 => vec![Need::new("World #1", x.rank, 1.0, Rank)],
+        _ => Vec::new(),
+    }
+}
+/// Staff, or both of the money limits.
+fn in_band(stage: usize) -> bool {
+    matches!(stage, 3 | 4)
 }
 pub fn company_size(s: &GameState) -> Size {
     let rows = ranking(s);
     let rank = rows.iter().find(|x| x.me).map_or(0.0, |x| x.rank);
     let (revenue, growth) = my_revenue(s);
-    let subs = s.subs.iter().flatten().filter(|x| !is_outsourcing(x));
-    let heads = s.people.len() as f64 + subs.fold(0.0, |a, x| a + *x.heads);
-    let value =
-        revenue * interp(&tables().sector, year_month(s)) * (1.0 + 2.5 * growth).clamp(0.5, 3.0);
     let places: HashSet<&str> = s
         .offices
         .iter()
         .map(|o| tables().city_country(&o.city))
         .collect();
-    let countries = places.len() as f64;
-    let (months, old) = (s.monthly.len(), s.year() < 2_005.0);
-    let began = s.monthly.get(months.wrapping_sub(37)).and_then(|m| m.heads);
-    let total = assets(s);
-    let size = |staff: f64, sales: f64, all: f64| {
-        heads >= staff || (revenue > sales * 1e6 && total > all * 1e6)
-    };
-    let (small, medium) = if old {
-        ((7.0, 5.0), (40.0, 27.0))
-    } else {
-        ((10.0, 10.0), (50.0, 43.0))
-    };
-    let meets = [
-        months >= 37 && began.is_some_and(|n| *n >= 10.0) && three_years(s) > 0.2,
-        size(50.0, small.0, small.1),
-        size(250.0, medium.0, medium.1),
-        (heads / 1_000.0).max(revenue / 5e8) >= 1.0 && countries >= 3.0,
-        (revenue / 1e10).max(heads / 1e4) >= 1.0 && rank != 0.0 && 25.0 / rank >= 1.0,
-        rank == 1.0,
-    ];
-    let stage = if s.company.is_some() {
-        meets.iter().rposition(|m| *m).map_or(1, |i| i + 2)
-    } else {
-        0
-    };
-    Size {
-        heads,
+    let mut size = Size {
+        heads: all_heads(s),
         revenue,
-        value,
-        countries,
+        value: value(s, revenue, growth),
+        countries: places.len() as f64,
         rank,
-        stage,
+        assets: assets(s),
+        stage: 0,
+    };
+    if s.company.is_some() {
+        let passes = |k: &usize| {
+            let all = needs(s, &size, *k);
+            let met = |i: usize| all[i].met;
+            let rest = 1..all.len();
+            if in_band(*k) {
+                met(0) || rest.into_iter().all(met)
+            } else {
+                all.iter().all(|n| n.met)
+            }
+        };
+        size.stage = (2..STAGES.len()).rev().find(passes).unwrap_or(1);
     }
+    size
 }
 /// The day the company reaches a higher stage than ever.
 fn stage(s: &mut GameState) {

@@ -1,7 +1,7 @@
 // [#335] Deterministic company advisor: portfolio ceilings, one-off roll-off, resource allocation and no-network advice.
 import { serialize } from "./state";
 import { act, advisorReport, createProduct, executor, makePerson, newGame, planFor, proposals, registerNow } from "../testPlay";
-import { runway } from "./runway";
+import { runway } from "./forecast";
 import { describe, expect, it } from "vitest";
 
 import { teamNeeds } from "./teamPage";

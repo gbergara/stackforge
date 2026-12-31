@@ -21,7 +21,7 @@ import { newTeamNeed, teamForRole } from "./teamPage";
 
 import { seatStatus } from "./seatStatus";
 import { legalCov, riskOf } from "./employment";
-import { financeTier, advice } from "./forecast";
+import { financeTier, forecast } from "./forecast";
 import { hrCov, hrRetention, deptCap } from "./hr";
 import { salesLead } from "./contracts";
 import { marketReading } from "./productAdvice";
@@ -247,12 +247,12 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const p = liveProduct(s, 2000);
     void p;
     expect(financeTier(s)).toBe(0);
-    expect(advice(s)).toEqual([]);
+    expect(forecast(s).advice).toEqual([]);
     const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk });
     expect(X.seatHolder(s, "finance").who?.id).toBe(cfo.id);
     expect(financeTier(s)).toBe(2);
     expect(deptCap(s, "finance").cap).toBeGreaterThan(0);
-    expect(advice(s).length).toBeGreaterThan(0);
+    expect(forecast(s).advice.length).toBeGreaterThan(0);
     expect(seatStatus(s, "finance").facts.find((f) => f.k === "financeTier")?.v).toBe(2);
     const r = openSeatProposal(
       () => {
