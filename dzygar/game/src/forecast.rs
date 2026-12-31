@@ -148,7 +148,6 @@ fn projection(s: &GameState, months: usize) -> Option<Projection> {
 
     // [M71] corporate tax falls due in January on last year's profit; [M85] January's pay review lifts payroll
     let taxed = s.company.as_ref().is_some_and(|c| c.form != "sole");
-    let cc = s.head_country();
     let mut year = today.year();
     let this_year = format!(" {year}");
     let sum = |all: &crate::json::Map<Num>| all.values().fold(0.0, |a, v| a + **v);
@@ -185,7 +184,7 @@ fn projection(s: &GameState, months: usize) -> Option<Projection> {
         let day = today.plus(k as i64 * 30);
         let mut tax = 0.0;
         if day.year() > year {
-            let rate = tax_rate(cc, year as f64, good_years);
+            let rate = tax_rate(s, year as f64, good_years);
             if let Some(rate) = rate.filter(|_| taxed && profit > 0.0) {
                 tax = profit * rate;
                 good_years += 1.0;

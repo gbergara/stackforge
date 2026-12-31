@@ -117,13 +117,18 @@ pub fn close_month(s: &mut GameState) -> bool {
     true
 }
 
-fn tax_law(cc: &str) -> &'static EmployerRate {
+pub fn tax_law(cc: &str) -> &'static EmployerRate {
     let all = &tables().employers;
     let law = all.get(cc).or_else(|| all.get("ES"));
     law.expect("Spain is listed")
 }
 /// The part of its profits a company pays that year, after some years in profit. None: nothing until it pays them out.
-pub fn tax_rate(cc: &str, y: f64, good_years: f64) -> Option<f64> {
+pub fn tax_rate(s: &GameState, y: f64, good_years: f64) -> Option<f64> {
+    let cc = s.head_country();
+    // Tax Code art. 284 §1.15: accredited software companies
+    if cc == "RU" && s.it_acc.is_some() && y >= 2022.0 {
+        return Some(if y >= 2025.0 { 0.05 } else { 0.0 });
+    }
     let law = tax_law(cc);
     if law.kept.is_some_and(|from| y >= from) {
         return None;
@@ -154,7 +159,7 @@ pub fn corporate_tax(s: &mut GameState, y: f64) {
     let cc = s.head_country();
     let law = tax_law(cc);
     let good_years = s.profit_years.map_or(0.0, |v| v.0);
-    let Some(rate) = tax_rate(cc, y, good_years) else {
+    let Some(rate) = tax_rate(s, y, good_years) else {
         let head = msg("No corporate tax in {{l}}", &[("l", law.l.as_str().into())]);
         let body = msg(
             "{{v0}} profit in {{yr}}, kept in the company: Estonia taxes profits only when they're paid out.",
@@ -173,7 +178,9 @@ pub fn corporate_tax(s: &mut GameState, y: f64) {
         text(shown),
         euros(profit)
     );
-    spend(s, CORPORATE_TAX, tax, note, false);
+    if tax > 0.0 {
+        spend(s, CORPORATE_TAX, tax, note, false);
+    }
     let head = msg(
         "Corporate tax for {{yr}}: {{v1}}",
         &[("yr", y.into()), ("v1", euros(tax).into())],
