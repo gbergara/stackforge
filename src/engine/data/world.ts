@@ -11,7 +11,6 @@ import { ASIA } from "./atlas/asia";
 import { AFRICA } from "./atlas/africa";
 import { AMERICAS } from "./atlas/americas";
 
-type Add = (label: string, v: number) => void;
 export interface WorldCountry {
   cc: string;
   l: string;
@@ -26,9 +25,7 @@ export interface WorldCountry {
   names: [string[], string[], string[]];
   /** statutory paid holiday, working days */
   vac: number | ((y: number) => number);
-  /** severance + notice in lieu; returns the law's name. m = monthly pay, d = daily pay, yrs = years worked */
-  sev: (yrs: number, m: number, d: number, y: number, add: Add) => string;
-  /** the same as numbers, where that says it all: months of notice, weeks of pay per year worked, most months */
+  /** notice and severance where numbers say it all (the other laws are in dzygar/game/src/severance.rs): months of notice, weeks of pay per year worked, most months */
   terms?: [number, number, number];
   /** public holidays: "M-D" fixed dates, Easter codes (GF, EM, AS, WM, CC, HT, CM, CT; O-prefix = Orthodox), nth weekday "2Mon-1" / "LMon-5"; [from, to] years */
   hol: (string | [string, number, number?])[];
@@ -47,7 +44,6 @@ export interface WorldCity {
   areas?: [string, number][];
 }
 
-const wk = (yrs: number, n: number) => n * 7 * yrs; // n weeks per year, in days
 export const WORLD: WorldCountry[] = [
   {
     cc: "NL",
@@ -83,14 +79,6 @@ export const WORLD: WorldCountry[] = [
       ["de Jong", "Jansen", "Visser", "Bakker"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, y, add) => {
-      add("Notice paid in lieu", (yrs < 5 ? 1 : yrs < 10 ? 2 : yrs < 15 ? 3 : 4) * m);
-      add(
-        y >= 2015 ? "Transition payment: a third of a month per year (2015)" : "Court formula: about a month per year",
-        (y >= 2015 ? 1 / 3 : 1) * m * yrs,
-      );
-      return "Dutch Civil Code (Burgerlijk Wetboek)";
-    },
     hol: ["1-1", "GF", "EM", ["4-30", 1998, 2013], ["4-27", 2014], ["5-5", 1998], "AS", "WM", "12-25", "12-26"],
   },
   {
@@ -131,15 +119,6 @@ export const WORLD: WorldCountry[] = [
       ["Murphy", "Kelly", "Byrne", "Walsh"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, y, add) => {
-      add("Notice paid in lieu", (yrs < 2 ? 0.25 : yrs < 5 ? 0.5 : yrs < 10 ? 1 : 1.5) * m);
-      if (yrs >= 2)
-        add(
-          `Statutory redundancy: 2 weeks per year${y < 2012 ? " + 1 week" : ""}, capped at €600/week`,
-          Math.min(600, (m * 12) / 52) * (2 * yrs + (y < 2012 ? 1 : 0)),
-        );
-      return "Redundancy Payments Acts";
-    },
     hol: ["1-1", ["2-1", 2023], "3-17", "EM", "1Mon-5", "1Mon-6", "1Mon-8", "LMon-10", "12-25", "12-26"],
   },
   {
@@ -173,15 +152,6 @@ export const WORLD: WorldCountry[] = [
       ["Peeters", "Janssens", "Maes", "Dubois"],
     ],
     vac: 20,
-    sev: (yrs, m, d, y, add) => {
-      add(
-        y >= 2014
-          ? "Notice paid in lieu (2014 single status: weeks by seniority)"
-          : "Notice paid in lieu (Claeys formula: 3 months per 5 years)",
-        y >= 2014 ? wk(1, Math.min(62, 3 * yrs + 3)) * d : 3 * Math.max(1, Math.ceil(yrs / 5)) * m,
-      );
-      return "Belgian employment law";
-    },
     hol: ["1-1", "EM", "5-1", "AS", "WM", "7-21", "8-15", "11-1", "11-11", "12-25"],
   },
   {
@@ -212,11 +182,6 @@ export const WORLD: WorldCountry[] = [
       ["Müller", "Meier", "Keller", "Weber"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 1 ? 1 : yrs < 10 ? 2 : 3) * m);
-      if (yrs >= 20) add("Severance after 20 years (over 50s)", 2 * m);
-      return "Swiss Code of Obligations";
-    },
     hol: ["1-1", "1-2", "GF", "EM", "AS", "WM", "8-1", "12-25", "12-26"],
   },
   {
@@ -255,11 +220,6 @@ export const WORLD: WorldCountry[] = [
       ["Gruber", "Huber", "Wagner", "Pichler"],
     ],
     vac: 25,
-    sev: (yrs, m, _d, y, add) => {
-      add("Notice paid in lieu", (yrs < 2 ? 1.5 : yrs < 5 ? 2 : yrs < 15 ? 3 : 4) * m);
-      if (y < 2003 && yrs >= 3) add("Old Abfertigung", (yrs < 5 ? 2 : yrs < 10 ? 3 : yrs < 15 ? 4 : yrs < 20 ? 6 : 9) * m);
-      return "Austrian employment law (AngG)";
-    },
     hol: ["1-1", "1-6", "EM", "5-1", "AS", "WM", "CC", "8-15", "10-26", "11-1", "12-8", "12-25", "12-26"],
   },
   {
@@ -294,13 +254,6 @@ export const WORLD: WorldCountry[] = [
       ["Andersson", "Johansson", "Karlsson", "Nilsson"],
     ],
     vac: 25,
-    sev: (yrs, m, _d, _y, add) => {
-      add(
-        "Notice paid in lieu (LAS: 1–6 months by tenure)",
-        (yrs < 2 ? 1 : yrs < 4 ? 2 : yrs < 6 ? 3 : yrs < 8 ? 4 : yrs < 10 ? 5 : 6) * m,
-      );
-      return "Swedish Employment Protection Act (LAS)";
-    },
     hol: ["1-1", "1-6", "GF", "EM", "5-1", "AS", ["WM", 1998, 2004], ["6-6", 2005], "6-24", "12-24", "12-25", "12-26", "12-31"],
   },
   {
@@ -337,11 +290,6 @@ export const WORLD: WorldCountry[] = [
       ["Nielsen", "Jensen", "Hansen", "Pedersen"],
     ],
     vac: 25,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu (Salaried Employees Act)", (yrs < 0.5 ? 1 : yrs < 3 ? 3 : yrs < 6 ? 4 : yrs < 9 ? 5 : 6) * m);
-      if (yrs >= 12) add("Severance after 12+ years", (yrs >= 18 ? 3 : yrs >= 15 ? 2 : 1) * m);
-      return "Danish Salaried Employees Act (Funktionærloven)";
-    },
     hol: ["1-1", "HT", "GF", "EM", ["GF+26", 1998, 2023], "AS", "WM", "12-25", "12-26"],
   },
   {
@@ -375,10 +323,6 @@ export const WORLD: WorldCountry[] = [
       ["Hansen", "Johansen", "Olsen", "Larsen"],
     ],
     vac: 21,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 5 ? 1 : yrs < 10 ? 2 : 3) * m);
-      return "Norwegian Working Environment Act";
-    },
     hol: ["1-1", "HT", "GF", "EM", "5-1", "5-17", "AS", "WM", "12-25", "12-26"],
   },
   {
@@ -413,10 +357,6 @@ export const WORLD: WorldCountry[] = [
       ["Korhonen", "Virtanen", "Mäkinen", "Nieminen"],
     ],
     vac: 25,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu (14 days to 6 months)", (yrs < 1 ? 0.5 : yrs < 4 ? 1 : yrs < 8 ? 2 : yrs < 12 ? 4 : 6) * m);
-      return "Finnish Employment Contracts Act";
-    },
     hol: ["1-1", "1-6", "GF", "EM", "5-1", "AS", "6-20", "6-21", "11-1", "12-6", "12-24", "12-25", "12-26"],
   },
   {
@@ -456,11 +396,6 @@ export const WORLD: WorldCountry[] = [
       ["Novák", "Svoboda", "Dvořák", "Černý"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", 2 * m);
-      add("Severance (1–3 months by tenure)", (yrs < 1 ? 1 : yrs < 2 ? 2 : 3) * m);
-      return "Czech Labour Code";
-    },
     hol: ["1-1", ["GF", 2016], "EM", "5-1", "5-8", "7-5", "7-6", "9-28", "10-28", "11-17", "12-24", "12-25", "12-26"],
   },
   {
@@ -498,11 +433,6 @@ export const WORLD: WorldCountry[] = [
       ["Nagy", "Kovács", "Tóth", "Szabó"],
     ],
     vac: 21,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 3 ? 1 : yrs < 5 ? 1.2 : yrs < 8 ? 1.5 : 2) * m);
-      if (yrs >= 3) add("Severance (1–6 months after 3+ years)", (yrs < 5 ? 1 : yrs < 10 ? 2 : yrs < 15 ? 3 : yrs < 20 ? 4 : 5) * m);
-      return "Hungarian Labour Code";
-    },
     hol: ["1-1", "3-15", ["GF", 2017], "EM", "5-1", "WM", "8-20", "10-23", "11-1", "12-25", "12-26"],
   },
   {
@@ -540,14 +470,6 @@ export const WORLD: WorldCountry[] = [
       ["Kazlauskas", "Jankauskas", "Petrauskas", "Stankevičius"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, y, add) => {
-      add("Notice paid in lieu", (yrs < 1 ? 0.5 : 1) * m);
-      add(
-        y >= 2017 ? "Severance: 2 months (2017 Labour Code)" : "Severance: 1–6 months by tenure",
-        y >= 2017 ? 2 * m : (yrs < 1 ? 1 : yrs < 5 ? 2 : yrs < 10 ? 3 : 5) * m,
-      );
-      return "Lithuanian Labour Code";
-    },
     hol: ["1-1", "2-16", "3-11", "EM", "5-1", "6-24", "7-6", "8-15", "11-1", ["11-2", 2020], "12-24", "12-25", "12-26"],
   },
   {
@@ -586,11 +508,6 @@ export const WORLD: WorldCountry[] = [
       ["Bērziņš", "Kalniņš", "Ozoliņš", "Jansons"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", 1 * m);
-      add("Severance (1–4 months by tenure)", (yrs < 5 ? 1 : yrs < 10 ? 2 : yrs < 20 ? 3 : 4) * m);
-      return "Latvian Labour Law";
-    },
     hol: ["1-1", "GF", "EM", "5-1", "5-4", "6-23", "6-24", "11-18", "12-24", "12-25", "12-26", "12-31"],
   },
   {
@@ -628,11 +545,6 @@ export const WORLD: WorldCountry[] = [
       ["Ivanov", "Georgiev", "Dimitrov", "Petrov"],
     ],
     vac: 20,
-    sev: (_yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu (30 days)", m);
-      add("Unemployment compensation (1 month)", m);
-      return "Bulgarian Labour Code";
-    },
     hol: ["1-1", "3-3", "OGF", "OEM", "5-1", "5-6", "5-24", "9-6", "9-22", "12-24", "12-25", "12-26"],
   },
   {
@@ -667,10 +579,6 @@ export const WORLD: WorldCountry[] = [
       ["Jovanović", "Petrović", "Nikolić", "Marković"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Severance: a third of a month per year", (m * yrs) / 3);
-      return "Serbian Labour Law";
-    },
     hol: ["1-1", "1-2", "1-7", "2-15", "2-16", "OGF", "OEM", "5-1", "5-2", "11-11"],
   },
   {
@@ -703,11 +611,6 @@ export const WORLD: WorldCountry[] = [
       ["Horvat", "Kovačević", "Babić", "Marić"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 1 ? 0.5 : yrs < 2 ? 1 : yrs < 5 ? 1.5 : yrs < 10 ? 2 : 3) * m);
-      if (yrs >= 2) add("Severance: a third of a month per year (max 6)", Math.min(6, yrs / 3) * m);
-      return "Croatian Labour Act";
-    },
     hol: [
       "1-1",
       "1-6",
@@ -764,13 +667,6 @@ export const WORLD: WorldCountry[] = [
       ["Papadopoulos", "Georgiou", "Nikolaou", "Ioannou"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, y, add) => {
-      add(
-        y >= 2012 ? "Severance (2012 reform: up to 12 months)" : "Severance (up to 24 months)",
-        Math.min(y >= 2012 ? 12 : 24, Math.max(1, yrs)) * m,
-      );
-      return "Greek labour law";
-    },
     hol: ["1-1", "1-6", "OCM", "3-25", "OGF", "OEM", "5-1", "OWM", "8-15", "10-28", "12-25", "12-26"],
   },
   {
@@ -817,11 +713,6 @@ export const WORLD: WorldCountry[] = [
       ["Yılmaz", "Kaya", "Demir", "Şahin"],
     ],
     vac: 14,
-    sev: (yrs, _m, d, _y, add) => {
-      add("Notice paid in lieu (2–8 weeks)", wk(1, yrs < 0.5 ? 2 : yrs < 1.5 ? 4 : yrs < 3 ? 6 : 8) * d);
-      if (yrs >= 1) add("Kıdem: 30 days' pay per year", 30 * d * yrs);
-      return "Turkish Labour Law No. 4857";
-    },
     hol: ["1-1", "4-23", "5-1", "5-19", ["7-15", 2017], "8-30", "10-29"],
   },
   {
@@ -866,11 +757,6 @@ export const WORLD: WorldCountry[] = [
       ["Cohen", "Levi", "Mizrahi", "Peretz"],
     ],
     vac: (y) => (y >= 2017 ? 12 : 10),
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 1 ? 0.5 : 1) * m);
-      if (yrs >= 1) add("Severance: one month per year", m * yrs);
-      return "Israeli Severance Pay Law";
-    },
     hol: [],
   },
   {
@@ -907,7 +793,6 @@ export const WORLD: WorldCountry[] = [
       ["Smith", "Johnson", "Brown", "Miller"],
     ],
     vac: 10,
-    sev: () => "at-will employment (no statutory notice or severance)",
     hol: ["1-1", "3Mon-1", "3Mon-2", "LMon-5", ["6-19", 2021], "7-4", "1Mon-9", "2Mon-10", "11-11", "4Thu-11", "12-25"],
   },
   {
@@ -941,10 +826,6 @@ export const WORLD: WorldCountry[] = [
       ["Tremblay", "Martin", "Roy", "Wilson"],
     ],
     vac: 10,
-    sev: (yrs, _m, d, _y, add) => {
-      add("Notice paid in lieu: 1 week per year (max 8)", wk(1, Math.max(1, Math.min(8, Math.floor(yrs)))) * d);
-      return "Ontario Employment Standards Act";
-    },
     hol: ["1-1", ["3Mon-2", 2008], "GF", "LMon-5*", "7-1", "1Mon-8", "1Mon-9", "2Mon-10", "12-25", "12-26"],
   },
   {
@@ -984,10 +865,6 @@ export const WORLD: WorldCountry[] = [
       ["Rodríguez", "Gómez", "Restrepo", "Vargas"],
     ],
     vac: 15,
-    sev: (yrs, _m, d, _y, add) => {
-      add("Unjust dismissal: 30 days, then 20 days per extra year", yrs < 1 ? 30 * d : (30 + 20 * (yrs - 1)) * d);
-      return "Colombian Labour Code";
-    },
     hol: ["1-1", "2Mon-1", "HT", "GF", "5-1", "7-20", "8-7", "12-8", "12-25"],
   },
   {
@@ -1025,11 +902,6 @@ export const WORLD: WorldCountry[] = [
       ["Muñoz", "Rojas", "Contreras", "Silva"],
     ],
     vac: 15,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", m);
-      if (yrs >= 1) add("One month per year (max 11)", Math.min(11, Math.floor(yrs)) * m);
-      return "Chilean Labour Code";
-    },
     hol: ["1-1", "GF", "5-1", "5-21", "6-29", "7-16", "8-15", "9-18", "9-19", "10-12", "11-1", "12-8", "12-25"],
   },
   {
@@ -1058,10 +930,6 @@ export const WORLD: WorldCountry[] = [
       ["Pereira", "Rodríguez", "Fernández", "Sosa"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("One month per year (max 6)", Math.min(6, Math.max(1, Math.ceil(yrs))) * m);
-      return "Uruguayan labour law";
-    },
     hol: ["1-1", "1-6", "CM", "CT", "HT", "GF", "5-1", "7-18", "8-25", "12-25"],
   },
   {
@@ -1094,11 +962,6 @@ export const WORLD: WorldCountry[] = [
       ["Santos", "Reyes", "Cruz", "Bautista"],
     ],
     vac: 5,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice (30 days)", m);
-      add("Redundancy: one month per year", Math.max(1, Math.ceil(yrs)) * m);
-      return "Philippine Labor Code";
-    },
     hol: ["1-1", "HT", "GF", "4-9", "5-1", "6-12", "LMon-8", "11-30", "12-25", "12-30"],
   },
   {
@@ -1134,11 +997,6 @@ export const WORLD: WorldCountry[] = [
       ["Nguyễn", "Trần", "Lê", "Phạm"],
     ],
     vac: 12,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice (30–45 days)", 1.5 * m);
-      add("Job-loss allowance: one month per year (min 2)", Math.max(2, yrs) * m);
-      return "Vietnamese Labour Code";
-    },
     hol: ["1-1", "4-30", "5-1", "9-2"],
   },
   {
@@ -1178,10 +1036,6 @@ export const WORLD: WorldCountry[] = [
       ["Tan", "Lim", "Lee", "Ng"],
     ],
     vac: 7,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 2 ? 0.25 : yrs < 5 ? 0.5 : 1) * m);
-      return "Singapore Employment Act";
-    },
     hol: ["1-1", "GF", "5-1", "8-9", "12-25"],
   },
   {
@@ -1218,11 +1072,6 @@ export const WORLD: WorldCountry[] = [
       ["Satō", "Suzuki", "Takahashi", "Tanaka"],
     ],
     vac: 10,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu (30 days)", m);
-      add("Settlement customary to avoid an unfair-dismissal claim", Math.min(12, 3 + yrs) * m * 0.5);
-      return "Japanese Labour Standards Act";
-    },
     hol: [
       "1-1",
       "2Mon-1",
@@ -1280,36 +1129,6 @@ export const WORLD: WorldCountry[] = [
       ["Smith", "Jones", "Williams", "Nguyen"],
     ],
     vac: 20,
-    sev: (yrs, _m, d, y, add) => {
-      add("Notice paid in lieu (1–4 weeks)", wk(1, yrs < 1 ? 1 : yrs < 3 ? 2 : yrs < 5 ? 3 : 4) * d);
-      if (yrs >= 1 && y >= 2010)
-        add(
-          "Redundancy pay (NES scale, 4–16 weeks)",
-          wk(
-            1,
-            yrs < 2
-              ? 4
-              : yrs < 3
-                ? 6
-                : yrs < 4
-                  ? 7
-                  : yrs < 5
-                    ? 8
-                    : yrs < 6
-                      ? 10
-                      : yrs < 7
-                        ? 11
-                        : yrs < 8
-                          ? 13
-                          : yrs < 9
-                            ? 14
-                            : yrs < 10
-                              ? 16
-                              : 12,
-          ) * d,
-        );
-      return "Fair Work Act (National Employment Standards)";
-    },
     hol: ["1-1", "1-26", "GF", "EM", "4-25", "2Mon-6", "12-25", "12-26"],
   },
   {
@@ -1342,11 +1161,6 @@ export const WORLD: WorldCountry[] = [
       ["Nkosi", "Botha", "Dlamini", "van der Merwe"],
     ],
     vac: 15,
-    sev: (yrs, _m, d, _y, add) => {
-      add("Notice paid in lieu (1–4 weeks)", wk(1, yrs < 0.5 ? 1 : yrs < 1 ? 2 : 4) * d);
-      add("Severance: one week per year", wk(yrs, 1) * d);
-      return "Basic Conditions of Employment Act";
-    },
     hol: ["1-1", "3-21", "GF", "EM", "4-27", "5-1", "6-16", "8-9", "9-24", "12-16", "12-25", "12-26"],
   },
   {
@@ -1374,11 +1188,6 @@ export const WORLD: WorldCountry[] = [
       ["Mwangi", "Odhiambo", "Kiprop", "Njoroge"],
     ],
     vac: 21,
-    sev: (yrs, m, d, _y, add) => {
-      add("Notice paid in lieu", m);
-      add("Redundancy: 15 days per year", 15 * d * Math.max(1, yrs));
-      return "Kenyan Employment Act";
-    },
     hol: ["1-1", "GF", "EM", "5-1", "6-1", ["10-10", 2018], "10-20", "12-12", "12-25", "12-26"],
   },
   {
@@ -1413,11 +1222,6 @@ export const WORLD: WorldCountry[] = [
       ["Hassan", "Mostafa", "Ibrahim", "Mahmoud"],
     ],
     vac: 21,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu", (yrs < 10 ? 2 : 3) * m);
-      add("Compensation: two months per year (unfair dismissal)", 2 * m * Math.max(1, yrs));
-      return "Egyptian Labour Law 12/2003";
-    },
     hol: ["1-7", "1-25", "4-25", "5-1", "6-30", "7-23", "10-6"],
   },
   {
@@ -1449,15 +1253,6 @@ export const WORLD: WorldCountry[] = [
       ["Al Mansouri", "Al Hashimi", "Haddad", "Khoury"],
     ],
     vac: 22,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice paid in lieu (30 days)", m);
-      if (yrs >= 1)
-        add(
-          "End-of-service gratuity: 21 days per year (30 after 5)",
-          (21 * Math.min(5, yrs) + 30 * Math.max(0, yrs - 5)) * ((m * 12) / 365),
-        );
-      return "UAE Labour Law";
-    },
     hol: ["1-1", "12-2", "12-3"],
   },
   // [M120] Moldova and Central Asia. Tax: KPMG/PwC worldwide tax summaries and national tax codes; set-up: World Bank Doing
@@ -1508,11 +1303,6 @@ export const WORLD: WorldCountry[] = [
       ["Rusu", "Ceban", "Ciobanu", "Popa"],
     ],
     vac: 20,
-    sev: (yrs, m, _d, _y, add) => {
-      add("Notice: two months", 2 * m);
-      add("Severance: a week's pay per year worked", ((m * 12) / 52) * Math.max(1, yrs));
-      return "Moldovan Labour Code (2003), arts. 184–186";
-    },
     hol: ["1-1", "1-7", "1-8", "3-8", "OEM", "5-1", "5-9", "8-27", "8-31", ["12-25", 2013]],
   },
   {
@@ -1553,11 +1343,6 @@ export const WORLD: WorldCountry[] = [
       ["Akhmetov", "Omarov", "Iskakov", "Sultanov"],
     ],
     vac: 17,
-    sev: (_yrs, m, _d, _y, add) => {
-      add("Notice: one month", m);
-      add("Redundancy: a month's pay", m);
-      return "Labour Code of Kazakhstan (2015), art. 131";
-    },
     hol: [
       "1-1",
       "1-2",
@@ -1624,11 +1409,6 @@ export const WORLD: WorldCountry[] = [
       ["Karimov", "Rakhimov", "Yusupov", "Tursunov"],
     ],
     vac: 15,
-    sev: (_yrs, m, _d, _y, add) => {
-      add("Notice: two months", 2 * m);
-      add("Severance: at least a month's pay", m);
-      return "Labour Code of Uzbekistan (1995), art. 109";
-    },
     hol: ["1-1", "1-14", "3-8", "3-21", "5-9", "9-1", "10-1", "12-8"],
   },
   {
@@ -1666,11 +1446,6 @@ export const WORLD: WorldCountry[] = [
       ["Asanov", "Osmonov", "Kadyrov", "Akmatov"],
     ],
     vac: 20,
-    sev: (_yrs, m, _d, _y, add) => {
-      add("Notice: one month", m);
-      add("Severance: a month's pay", m);
-      return "Labour Code of Kyrgyzstan (2004)";
-    },
     hol: ["1-1", "1-7", "2-23", "3-8", "3-21", ["4-7", 2016], "5-1", "5-5", "5-9", "8-31", ["11-7", 2017], ["11-8", 2017]],
   },
 ];

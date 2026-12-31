@@ -108,7 +108,7 @@ describe("[#183] step 4: hiring, teams and mentoring use the named skills", () =
   });
   it("an interviewed applicant shows the ad's skills, from the skills they'd bring", async () => {
     const { applicantSkills } = await import("../engine/people");
-    const sx = applicantSkills("qa", [60, 10, 40, 10]);
+    const sx = applicantSkills(newGame(4, "mad"), "qa", [60, 10, 40, 10]);
     expect(familyOf(sx, "qa", 0)).toBeCloseTo(60, 9);
     expect(sx.test).toBeGreaterThan(0);
   });

@@ -1,5 +1,6 @@
 // [#321] Engine caches must stay exact across same-day changes, roster edits and save reloads.
-import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor } from "../testPlay";
+import { MENTOR_TIME } from "./people";
+import { act, alerts, createProduct, feed, makePerson, newGame, promote, registerNow, setMentor, hoursDay } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type Sk } from "./index";
 import { peopleIn, person, peopleById } from "./core";
@@ -7,7 +8,6 @@ import { clientPolicyActor, salesLead } from "./contracts";
 import { leaderPlace } from "./placement";
 import { deptBoost } from "./exec";
 import { eventGlow } from "./events";
-import { menteeCounts } from "./people";
 import { assignmentOf } from "./work";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -158,16 +158,20 @@ describe("[#321] engine caches and indexes", () => {
     it.assign!.day -= 7;
     expect(assignmentOf(imported, it)).not.toBe(importedMap2);
   });
-  it("updates cached mentee counts on mentor changes and removals", () => {
+  it("time for mentees comes off the mentor's day, and goes back when it ends", () => {
     const s = company(325);
     const mentor = hire(s, "backend", { level: 4, track: "ic", sk: [95, 40, 40, 40] });
     const mentee = hire(s, "backend", { level: 1, track: "ic", sk: [20, 20, 20, 20], mentor: undefined });
-    expect(menteeCounts(s).get(mentor.id) ?? 0).toBe(0);
+    s.day = 1; // a Tuesday
+    const mentees = () => {
+      hoursDay(s);
+      return Math.round((1 - mentor.hours / s.sched.hours) / MENTOR_TIME);
+    };
+    expect(mentees()).toBe(0);
     expect(setMentor(s, mentee.id, mentor.id)).toMatch(/mentors/);
-    expect(menteeCounts(s).get(mentor.id)).toBe(1);
-    expect(menteeCounts(s).get(mentor.id)).toBe(1); // cached read
+    expect(mentees()).toBe(1);
     expect(setMentor(s, mentee.id, "")).toMatch(/no longer mentors/);
-    expect(menteeCounts(s).get(mentor.id) ?? 0).toBe(0);
+    expect(mentees()).toBe(0);
   });
 });
 

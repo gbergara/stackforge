@@ -11,14 +11,12 @@ import { leaderPlace } from "../../engine/placement";
 import { useState } from "react";
 import { dateOf, fmt$, shortDate, year, type GameState, type Person, type Team } from "../../engine";
 import { CNAME, roleOf } from "../../engine/data/people";
-import { deptScores } from "../../engine/allhands";
-import { eligible, quitHazard, statusOf, titleOf, workPlace } from "../../engine/people";
+import { staff, statusText, titleOf, workPlace } from "../../engine/people";
 import { calDays, onVacation, vacAllow, vacLeft } from "../../engine/vacation";
 import { holidayName, onHoliday } from "../../engine/holidays";
 import { marketRole, payWhere, percentileIn } from "../../engine/wages";
 import { isManagement } from "../../engine/data/people";
 import { orgOf } from "../../engine/orgs";
-import { hrRetention } from "../../engine/hr";
 import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
 import { Av, CardModal, Pill } from "../kit";
@@ -107,18 +105,18 @@ export function PeopleList({ s }: { s: GameState }) {
     [page, setPage] = useState(1),
     [move, setMove] = useState("");
   // Precompute everything the columns, filters, sort and rows need once per render (300 people: big difference).
-  const retention = hrRetention(s),
-    perf = deptScores(s),
+  const now = staff(s),
     teamByPerson = new Map<string, Team>();
   for (const t of s.teams) for (const id of t.members) if (!teamByPerson.has(id)) teamByPerson.set(id, t);
-  const rows: PRow[] = s.people.map((p) => {
-    const t = teamByPerson.get(p.id),
+  const rows: PRow[] = s.people.map((p, i) => {
+    const x = now[i],
+      t = teamByPerson.get(p.id),
       leader = leaderPlace(s, p) ?? "",
       role = roleOf(p.role),
       w = workPlace(s, p),
       mgr = isManagement(p.track, p.level),
       med = p.founder ? 0 : marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr),
-      risk = p.founder ? 0 : 1 - Math.pow(1 - quitHazard(s, p, retention), 12);
+      risk = x.risk;
     return {
       p,
       t,
@@ -129,13 +127,13 @@ export function PeopleList({ s }: { s: GameState }) {
       whereL: tx(w.l.replace(/^.*, /, "")),
       med,
       pos: p.founder ? -1 : percentileIn(p.salary, med, p.level, mgr),
-      pf: perf.get(p.id)?.pct ?? -1,
+      pf: x.pct ?? -1,
       rk: risk,
-      st: statusOf(s, p),
+      st: statusText(s, p, x),
       vac: vacLeft(p, s),
       allow: vacAllow(s, p),
       search: `${tx(p.name)} ${titleOf(p)} ${Object.keys(p.tp).join(" ")}`.toLowerCase(),
-      eligible: !p.founder && eligible(p),
+      eligible: x.eligible,
       away: onVacation(s, p) || p.sick > 0,
     };
   });

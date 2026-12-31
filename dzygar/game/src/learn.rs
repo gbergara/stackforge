@@ -2,7 +2,7 @@
 use crate::careers::log_career;
 use crate::crew::{Roster, is_founder};
 use crate::data::{
-    DB_TECHS, LEARN_R, MENTOR_TIME, TEACHING, TECH_K, duty_skills, schedule_days, task_families,
+    DB_TECHS, MENTOR_TIME, TEACHING, TECH_K, duty_skills, schedule_days, task_families,
     task_skills, training,
 };
 use crate::feed::{feed, msg};
@@ -12,6 +12,9 @@ use crate::leavers::first_word;
 use crate::morale;
 use crate::skills::{Roles, read, sync, train};
 use crate::state::{Activity, ActivityDetail, ActivityTarget, GameState, Person};
+
+/// Skill learned a day by someone with none, at a usual pace (Thurstone 1919).
+const LEARN_R: f64 = 0.12;
 
 /// The founder's own money, which changes how well they learn.
 struct Money {
@@ -146,6 +149,15 @@ fn practise_tool(p: &mut Person, tool: &str, rate: f64) {
 fn grow(v: Option<Num>, rate: f64) -> Option<Num> {
     let v = v.map_or(0.0, |v| v.0);
     Some(Num((v + (rate * (100.0 - v)) / 100.0).min(100.0)))
+}
+
+/// How fast one person learns now.
+pub fn learning_speed(s: &GameState, i: usize) -> f64 {
+    let money = Money {
+        living_cost: s.living_cost(),
+        stress: s.money_stress(),
+    };
+    speed(s, &Index::new(s), i, &money)
 }
 
 /// One day of learning by doing.

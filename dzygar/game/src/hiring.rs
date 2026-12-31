@@ -17,10 +17,12 @@ use crate::outsourcing::security_rate;
 use crate::permits::{self, Way, Worker};
 use crate::posting::Post;
 use crate::severance::{engaged, has_entity, has_or_awaits};
+use crate::skills::{Roles, sync};
 use crate::staff::top_role;
 use crate::state::{
-    Applicant, CareerEv, ExitRecSnapGear, FeedMessage, GameState, GameStateEorAcc, Inbound,
-    JobClauses, JobPost, Office, PendingHire, PendingHireA, Permit, Person, Team,
+    Applicant, CareerEv, ExitRecSnapGear, ExitRecSnapSkills, FeedMessage, GameState,
+    GameStateEorAcc, Inbound, JobClauses, JobPost, Office, PendingHire, PendingHireA, Permit,
+    Person, Team,
 };
 use crate::tables::{Provider, tables};
 use crate::visits::{away, key};
@@ -680,6 +682,46 @@ pub fn care_start(role: &str, level: f64, sales: f64) -> f64 {
         4.0 + sales * 0.25
     })
 }
+/// Reliability, security and database skills someone starts with.
+pub fn starts(role: &str, level: f64, code: f64, ops: f64) -> [f64; 3] {
+    let dept = department(role);
+    let tech = matches!(dept, "eng" | "ops" | "qa" | "founder");
+    let rel = match dept {
+        _ if role == "sre" => 40.0 + level * 10.0,
+        "ops" => 20.0 + level * 10.0,
+        "eng" | "qa" | "founder" => 0.2 * ops,
+        _ => 0.0,
+    };
+    let sec = match dept {
+        "security" => 20.0 + level * 10.0,
+        _ if tech => 0.1 * (code + ops),
+        _ => 0.0,
+    };
+    let db = match role {
+        "dba" => 30.0 + level * 10.0,
+        _ if tech => 0.25 * (code + ops),
+        _ => 0.0,
+    };
+    [rel, sec, db].map(round)
+}
+/// The thirteen skills an applicant would bring on their first day.
+pub fn first_day_skills(role: &str, sk: [Num; 4], lead: f64) -> ExitRecSnapSkills {
+    let level = level_for(best(&sk));
+    let [rel, sec, db] = starts(role, level, *sk[0], *sk[2]).map(|v| Some(Num(v)));
+    let mut p = Person {
+        role: role.into(),
+        sk,
+        lead: Num(lead),
+        care: Some(Num(care_start(role, level, *sk[3]))),
+        rel,
+        sec,
+        db,
+        ..Person::default()
+    };
+    let roles = Roles::default();
+    sync(&mut p, roles.get(roles.index(role)));
+    p.skills.unwrap_or_default()
+}
 pub fn best(sk: &[Num; 4]) -> f64 {
     sk.iter().fold(f64::MIN, |a, v| a.max(v.0))
 }
@@ -688,25 +730,8 @@ pub fn person(s: &mut GameState, a: &PendingHireA, role: &str, pay: f64) -> Pers
     let top = best(&a.sk);
     let level = level_for(top);
     let [code, _, ops, sales] = a.sk.map(|v| v.0);
-    let dept = department(role);
-    let tech = matches!(dept, "eng" | "ops" | "qa" | "founder");
     let care = care_start(role, level, sales);
-    let rel = match dept {
-        _ if role == "sre" => 40.0 + level * 10.0,
-        "ops" => round(20.0 + level * 10.0),
-        "eng" | "qa" | "founder" => round(0.2 * ops),
-        _ => 0.0,
-    };
-    let sec = match dept {
-        "security" => round(20.0 + level * 10.0),
-        _ if tech => round(0.1 * (code + ops)),
-        _ => 0.0,
-    };
-    let db = match role {
-        "dba" => round(30.0 + level * 10.0),
-        _ if tech => round(0.25 * (code + ops)),
-        _ => 0.0,
-    };
+    let [rel, sec, db] = starts(role, level, code, ops);
     let tp = a.tp.clone().unwrap_or_else(|| {
         let known = |i: usize| round((top * if i > 0 { 0.75 } else { 0.95 }).max(20.0));
         let all = a.techs.iter().enumerate();

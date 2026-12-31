@@ -53,8 +53,6 @@ export function heatMult(s: GameState) {
   return 0.94;
 }
 export const gearOutput = (s: GameState, p: Person) => (p.gear.pc === "nopc" ? 0 : pcMult(s, p) * monMult(s, p) * heatMult(s));
-/** [M128] Nobody on the team has a computer: no client work or product until you buy one. */
-export const noComputer = (s: GameState) => s.people.every((p) => p.gear.pc === "nopc");
 /** [M128] Second-hand computers: older models resold, priced by declining-balance depreciation (≈38% a year,
  *  in line with laptop resale studies and the 3-year life in tax tables), at least €60. Their speed is their launch year's. */
 export const USED_RATE = 0.62;
@@ -79,11 +77,7 @@ export const perkMorale = (s: GameState) => {
   }
   return Object.values(best).reduce((a, b) => a + b, 0);
 };
-/** Nice gear people notice: up to +4 morale. */
-export const gearMorale = (s: GameState, p: Person) =>
-  clamp(2 * (pcMult(s, p) - 1) * 25 + ergo(p) * 0.5 + (p.gear.monN > 1 ? 1 : 0), -4, 4);
 export const perksMonthly = (s: GameState) => s.perks.reduce((a, id) => a + (PERKS.find((x) => x.id === id)?.monthly ?? 0), 0);
-export const learnPerk = (s: GameState) => (s.perks.includes("library") ? 1.05 : 1);
 
 export function cheapest(cat: GearCat, yr: number) {
   return gearInYear(cat, yr).sort((a, b) => a.price - b.price)[0] ?? GEAR.find((g) => g.cat === cat)!;

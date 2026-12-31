@@ -63,7 +63,16 @@ describe("[#23] self-employed contributions by country", async () => {
 
 describe("[#23] companies and probation by country", async () => {
   const { regFee, formLabel, incSteps, incTotal } = await import("./incorporation");
-  const { probationDays } = await import("./people");
+  const { staffRow } = await import("./people");
+  /** the days before and after which someone stops being on probation */
+  const ends = (s: ReturnType<typeof newGame>, p: ReturnType<typeof makePerson>, days: number) => {
+    s.people.push(p);
+    s.day = 400;
+    return [days - 1, days].map((d) => {
+      p.hired = s.day - d;
+      return staffRow(s, p.id).probation;
+    });
+  };
   it("registration fees follow the country; Spain keeps its own", () => {
     expect(regFee("ES", "llc", 2024)).toBe(500);
     expect(regFee("GB", "llc", 2024)).toBe(60);
@@ -79,9 +88,9 @@ describe("[#23] companies and probation by country", async () => {
   it("probation lasts as long as the law where they work allows", () => {
     const s = newGame(4, "bcn", undefined, 2024);
     const p = makePerson(s, { name: "Ana Test", cc: "ES", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
-    expect(probationDays(s, p)).toBe(182); // Spain: 6 months for qualified technical staff (ET art. 14)
+    expect(ends(s, p, 182)).toEqual([true, false]); // Spain: 6 months for qualified technical staff (ET art. 14)
     const n = newGame(4, "ams", undefined, 2024),
       q = makePerson(n, { name: "Jan Test", cc: "NL", sk: [50, 50, 50, 50], techs: [], trait: "Calm" }, "backend", 3000);
-    expect(probationDays(n, q)).toBe(61); // Netherlands: 2 months
+    expect(ends(n, q, 61)).toEqual([true, false]); // Netherlands: 2 months
   });
 });

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fmt$, year, shortDate, type GameState } from "../../engine";
 import { budgetNow, budgetPage, budgetTotal, lineLabel, type BudgetLine, type BudgetPage } from "../../engine/budget";
 import { say } from "../../i18n/messages";
-import { deptCap, hrCov, hrRetention, recruitCov } from "../../engine/hr";
+import { backOffice } from "../../engine/hr";
 import { financeTier } from "../../engine/forecast";
 import { Bar, Chart, Kpi } from "../kit";
 import { dispatch } from "../store";
@@ -289,7 +289,8 @@ function Changes({ s }: { s: GameState }) {
 }
 /** What your accountants or recruiters do for you, with today's numbers. Without them: what you'd get. */
 export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people" }) {
-  const c = deptCap(s, d),
+  const all = backOffice(s),
+    c = all[d],
     n = s.people.filter((p) => p.role === (d === "finance" ? "accountant" : "recruiter")).length;
   const tier = financeTier(s);
   const rows: [string, string, boolean][] =
@@ -335,7 +336,7 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
           [
             tr("Sourcing"),
             tr("{{v0}}% coverage of {{v1}} open roles: up to +80% applicants", {
-              v0: Math.round(recruitCov(s) * 100),
+              v0: Math.round(all.recruiting.coverage * 100),
               v1: s.jobs.reduce((q, j) => q + (j.count ?? 1), 0),
             }),
             true,
@@ -343,7 +344,7 @@ export function BackOfficeCard({ s, d }: { s: GameState; d: "finance" | "people"
           [tr("Screening"), tr("Meets two candidates and sends you the stronger (✓ screened)"), true],
           [
             tr("Retention"),
-            tr("HR covers {{v0}}% of staff: quits ×{{v1}}", { v0: Math.round(hrCov(s) * 100), v1: hrRetention(s).toFixed(2) }),
+            tr("HR covers {{v0}}% of staff: quits ×{{v1}}", { v0: Math.round(all.hr * 100), v1: all.keeps.toFixed(2) }),
             true,
           ],
           [tr("Probation reviews"), tr("10 days before probation ends, with output and the cost of letting go"), true],

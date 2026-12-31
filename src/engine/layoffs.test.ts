@@ -2,22 +2,10 @@
 import { act, delegatedAsks, makePerson, newGame, registerNow, tick } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person, type RoleId } from "./index";
-import { severance } from "./labour";
-import {
-  hiringFreeze,
-  layoffHit,
-  layoffMorale,
-  layoffOrder,
-  layoffPlan,
-  layoffQuitRate,
-  layoffQuitRisk,
-  layoffRule,
-  suggestLayoff,
-} from "./layoffs";
+import { cutsDue, layoffPlan } from "./layoffs";
 import { toReplace } from "./exits";
 import { runway } from "./forecast";
-import { hrRetention } from "./hr";
-import { quitHazard } from "./people";
+import { personCard, staffRow } from "./people";
 import { CITIES } from "./data/offices";
 
 let s: GameState;
@@ -28,6 +16,14 @@ function hire(role: RoleId = "backend", x: Partial<Person> = {}) {
   s.people.push(p);
   return p;
 }
+/** everyone who could go, from the least costly to lose */
+const layoffOrder = (x: GameState) => layoffPlan(x).order.map((o) => x.people.find((p) => p.id === o.id)!);
+const layoffRule = (x: GameState, who: Person[]) =>
+  layoffPlan(
+    x,
+    who.map((p) => p.id),
+  ).rule;
+const layoffMorale = (x: GameState) => cutsDue(x).mood;
 const staff = () => s.people.filter((p) => !p.founder);
 /** three closed months of client income, so the company loses money without being hopeless */
 const income = (amt: number) => {
@@ -80,8 +76,8 @@ describe("[#355] the plan", () => {
     expect(order.map((p) => p.id)).not.toContain(cto.id);
     expect(order.some((p) => p.founder)).toBe(false);
     expect(order.at(-1)!.id).toBe(only.id);
-    const ids = suggestLayoff(s),
-      plan = layoffPlan(s, ids);
+    const plan = layoffPlan(s),
+      { ids } = plan;
     expect(ids.length).toBeGreaterThan(0);
     expect(ids.length).toBeLessThanOrEqual(Math.floor(order.length / 2));
     expect(plan.after).toBeGreaterThanOrEqual(runway(s) + 3);
@@ -92,7 +88,7 @@ describe("[#355] the plan", () => {
   it("suggests nobody when a cut buys under three months", () => {
     for (let i = 0; i < 12; i++) hire("backend", { hired: s.day - 365 * 12 });
     s.cash = 45_000;
-    expect(suggestLayoff(s)).toEqual([]);
+    expect(layoffPlan(s).ids).toEqual([]);
     const all = layoffOrder(s)
       .slice(0, 6)
       .map((p) => p.id);
@@ -100,7 +96,8 @@ describe("[#355] the plan", () => {
   });
   it("Spain prices a dismissal for economic reasons below an unfair one", () => {
     const p = hire("backend", { hired: s.day - 365 * 6 });
-    expect(severance(s, p, false, true).amt).toBeLessThan(severance(s, p, false).amt);
+    s.cash = 5_000; // losing money: an economic reason
+    expect(layoffPlan(s, [p.id]).cost).toBeLessThan(personCard(s, p.id).severance.amt);
   });
 });
 
@@ -112,7 +109,7 @@ describe("[#355] what it does", () => {
         .slice(0, 3)
         .map((p) => p.id),
       cash = s.cash,
-      cost = layoffPlan(s, ids).cost,
+      { cost, hit } = layoffPlan(s, ids),
       before = mean();
     act(s, { t: "layoff", ids });
     act(twin, { t: "layoff", ids, care: true });
@@ -123,11 +120,13 @@ describe("[#355] what it does", () => {
     expect(kind.reduce((a, p) => a + p.morale, 0) / kind.length).toBeGreaterThan(mean());
     expect(layoffMorale(twin)).toBeGreaterThan(layoffMorale(s));
     const first = layoffMorale(s);
-    expect(first).toBeCloseTo(-layoffHit(3 / 9), 5);
+    expect(Math.round(first)).toBe(-hit);
     s.day += 180;
     expect(layoffMorale(s)).toBeGreaterThan(first);
-    act(s, { t: "layoff", ids: [layoffOrder(s)[0].id] });
-    expect(layoffMorale(s)).toBeLessThan(-layoffHit(1 / 6));
+    const again = [layoffOrder(s)[0].id],
+      more = layoffPlan(s, again).hit;
+    act(s, { t: "layoff", ids: again });
+    expect(layoffMorale(s)).toBeLessThan(-more);
     s.day += 400;
     expect(layoffMorale(s)).toBeCloseTo(0, 9);
   });
@@ -148,52 +147,25 @@ describe("[#355] what it does", () => {
     act(s, { t: "layoff", ids: [layoffOrder(s)[0].id] });
     expect(s.jobs).toHaveLength(0);
     expect(toReplace(s)).toHaveLength(0);
-    expect(hiringFreeze(s)).toBe(true);
     s.delegate.headcount = true;
     s.cash = 5_000_000;
     expect(delegatedAsks(s)).toBe(0);
-    s.day += 91;
-    expect(hiringFreeze(s)).toBe(false);
   });
 });
 
 describe("[#361] published downsizing turnover", () => {
-  it("extra quits match Trevor & Nyberg's reported rates, and care softens them", () => {
-    for (const [share, rate] of [
-      [0.005, 0.026],
-      [0.02, 0.037],
-      [0.05, 0.045],
-      [0.1, 0.051],
-    ] as const) {
-      expect(layoffQuitRate(share)).toBeCloseTo(rate, 3);
-      expect(1 - Math.pow(1 - layoffQuitRisk(0, layoffQuitRate(share)), 12)).toBeCloseTo(layoffQuitRate(share), 10);
-      const base = 0.02;
-      expect(1 - Math.pow(1 - layoffQuitRisk(base, layoffQuitRate(share)), 12) - (1 - Math.pow(1 - base, 12))).toBeCloseTo(
-        layoffQuitRate(share),
-        10,
-      );
-    }
-    expect(layoffQuitRate(0.05, true)).toBeCloseTo(layoffQuitRate(0.05) * 0.67, 10);
-    expect(layoffQuitRate(0)).toBe(0);
-  });
   it("a cut adds the published monthly hazard without counting the morale hit twice, and the plan forecasts it", () => {
     for (let i = 0; i < 198; i++) hire("backend");
     const of = staff().length,
       id = staff().at(-1)!.id,
-      share = 1 / of,
       stay = staff().find((p) => p.id !== id)!,
-      h0 = quitHazard(s, stay),
-      ret = hrRetention(s),
-      plan = layoffPlan(s, [id]),
-      h1Want = layoffQuitRisk(h0, layoffQuitRate(share));
-    const six = (h: number) => 1 - Math.pow(1 - h, 6);
-    expect(ret).toBe(1);
-    expect(plan.quits).toBeCloseTo((of - 1) * (six(h1Want) - six(h0)), 6);
+      r0 = staffRow(s, stay.id).risk,
+      plan = layoffPlan(s, [id]);
     act(s, { t: "layoff", ids: [id] });
-    const p = staff().find((x) => x.id === stay.id)!,
-      h1 = quitHazard(s, p);
-    expect(h1).toBeCloseTo(h1Want, 10);
-    expect(1 - Math.pow(1 - h1, 12) - (1 - Math.pow(1 - h0, 12))).toBeCloseTo(layoffQuitRate(share), 10);
+    const r1 = staffRow(s, stay.id).risk;
+    expect(r1 - r0).toBeCloseTo(0.026, 3); // Trevor & Nyberg (2008): cutting 0.5% adds 2.6 points a year
+    const half = (year: number) => 1 - Math.sqrt(1 - year);
+    expect(plan.quits).toBeCloseTo((of - 1) * (half(r1) - half(r0)), 6);
   });
   it("loads an old save without cut tracking and stores it on the next day", () => {
     for (let i = 0; i < 9; i++) hire("backend");
@@ -203,7 +175,7 @@ describe("[#361] published downsizing turnover", () => {
     const old = deserialize(JSON.stringify(raw));
     const p = old.people.find((x) => !x.founder)!;
     expect(p.cut).toBeUndefined();
-    expect(Number.isFinite(quitHazard(old, p))).toBe(true);
+    expect(Number.isFinite(staffRow(old, p.id).risk)).toBe(true);
     tick(old);
     expect(Number.isFinite(old.people.find((x) => x.id === p.id)!.cut)).toBe(true);
   });

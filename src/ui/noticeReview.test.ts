@@ -1,4 +1,3 @@
-// [#181] The notice decision appears in Inbox/Mail with what depends on the leaver and one-click cover options.
 import { act, createProduct, makePerson, newGame, noticeDecision, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

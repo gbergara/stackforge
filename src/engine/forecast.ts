@@ -32,8 +32,6 @@ export const money = (s: GameState) => ask<Money>(s, { q: "money" });
 export const financeTier = (s: GameState) => money(s).tier;
 /** Months until the money runs out at today's pace (Infinity when it doesn't). */
 export const runway = (s: GameState) => money(s).months ?? Number.POSITIVE_INFINITY;
-/** Below this, money deserves a goal of its own. */
-export const EASY_MONTHS = 12;
 
 interface MonthAhead {
   label: string;

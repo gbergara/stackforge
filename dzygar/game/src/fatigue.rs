@@ -11,7 +11,7 @@ use crate::state::{GameState, Person};
 use crate::tables::{HOME_CITY, tables};
 
 /// Days a day's effort takes to wear off (Banister's impulse-response model).
-const TAU: f64 = 7.0;
+pub const TAU: f64 = 7.0;
 
 /// [M5] Banister (1975): yesterday's load decays, today's is added.
 pub fn banister(before: f64, load: f64, tau: f64) -> f64 {
@@ -56,7 +56,7 @@ pub fn work_country<'a>(s: &'a GameState, p: &'a Person) -> &'a str {
     office.map_or("", |o| city(&o.city))
 }
 
-struct Day {
+pub struct Day {
     works: bool,
     weekday: bool,
     today: Today,
@@ -64,7 +64,11 @@ struct Day {
 }
 
 impl Day {
-    fn new(s: &GameState) -> Option<Self> {
+    /// A public holiday where someone works, on a day their company would.
+    pub fn holiday(&mut self, s: &GameState, p: &Person) -> bool {
+        p.founder != Some(true) && self.today.holiday(work_country(s, p))
+    }
+    pub fn new(s: &GameState) -> Option<Self> {
         let date = s.date()?;
         let mut mentees = HashMap::new();
         for m in s.people.iter().filter_map(|p| p.mentor.as_ref()) {
@@ -80,7 +84,7 @@ impl Day {
         })
     }
 
-    fn hours(&mut self, s: &GameState, p: &Person) -> f64 {
+    pub fn hours(&mut self, s: &GameState, p: &Person) -> f64 {
         let (day, founder) = (*s.day, p.founder == Some(true));
         let within = |from: Num, to: Num| day >= *from && day <= *to;
         let family = s.family.as_ref().and_then(|f| f.leave.as_ref());

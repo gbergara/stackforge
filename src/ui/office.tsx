@@ -7,7 +7,7 @@ import { dow, WD, year } from "../engine";
 import { placedMap } from "../engine/placements";
 import { homeCityOf, cityById } from "../engine/data/offices";
 import { isRemotePerson, livingStatus, officeLocalTime, officeTenant } from "../engine/livingOffice";
-import { eligible, titleOf, workday } from "../engine/people";
+import { staffRow, titleOf, workday } from "../engine/people";
 import { tr } from "../i18n";
 import { Icon } from "./kit";
 import type { OfficeScene, SceneInput } from "./officeScene";
@@ -26,7 +26,7 @@ export function moodOf(s: GameState, p: Person): string {
   if (p.notice) return "Interviewing elsewhere";
   if (p.fatigue > 70) return "Burnout risk";
   if (p.activities.length && p.activities.every((a) => !a.target)) return "Stuck";
-  if (p.readySince != null && eligible(p)) return "Wants promotion";
+  if (p.readySince != null && staffRow(s, p.id).eligible) return "Wants promotion";
   if (!p.founder && s.day - p.hired < 15) return "Onboarding";
   return p.morale >= 70 ? "Flow" : "";
 }

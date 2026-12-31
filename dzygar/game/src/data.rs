@@ -22,7 +22,6 @@ pub const KEEP: [Option<usize>; 13] = [
     None,
     None,
 ];
-pub const LEARN_R: f64 = 0.12;
 pub const TECH_K: f64 = 0.0115;
 pub const MENTOR_TIME: f64 = 0.1;
 pub const TEACHING: &str = "Teaching yourself";

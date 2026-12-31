@@ -4,13 +4,16 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize } from "../engine/index";
-import { secStart } from "../engine/people";
+import { ask } from "../engine/ask";
 import { privacy } from "../engine/privacy";
 import { reliability } from "../engine/reliability";
 import { seatHolder, seatOf } from "../engine/exec";
 import { SecurityCard } from "./privacyCard";
 import { PersonCard } from "./person";
 
+/** starting reliability, security and database skill of a Regular hire */
+const starts = (role: string, prog: number, ops: number) =>
+  ask<[rel: number, sec: number, db: number]>(newGame(1), { q: "starts", role, level: 2, sk: [prog, 0, ops, 0] });
 function setup() {
   const s = newGame(13, undefined, undefined, 2019);
   s.savings += 2000;
@@ -34,9 +37,9 @@ function setup() {
 
 describe("[#130] security", () => {
   it("security engineers start with the skill; developers a little; others none", () => {
-    expect(secStart("security", 2, 60, 60)).toBe(40);
-    expect(secStart("backend", 2, 70, 30)).toBe(10);
-    expect(secStart("marketer", 2, 70, 30)).toBe(0);
+    expect(starts("security", 60, 60)[1]).toBe(40);
+    expect(starts("backend", 70, 30)[1]).toBe(10);
+    expect(starts("marketer", 70, 30)[1]).toBe(0);
   });
 
   it("a Security team works on the product, learns, and makes a breach cheaper and shorter (IBM 2023)", () => {

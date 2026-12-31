@@ -3,7 +3,7 @@ import { tr, perLang, tx } from "../../i18n";
 import { openPerson } from "../face";
 import { shortDate, year, type GameState } from "../../engine";
 import { exitReasons, turnover } from "../../engine/exits";
-import { deptCap } from "../../engine/hr";
+import { backOffice } from "../../engine/hr";
 import { Chart, Kpi, Pill, openDeep } from "../kit";
 import { replaceExit } from "./Team";
 
@@ -22,7 +22,7 @@ export function Leavers({ s }: { s: GameState }) {
   const ex = (s.exits ?? []).slice().reverse(),
     tv = turnover(s),
     why = exitReasons(s),
-    hr = deptCap(s, "people");
+    hr = backOffice(s).people;
   const cur = tv[tv.length - 1];
   if (!ex.length)
     return (

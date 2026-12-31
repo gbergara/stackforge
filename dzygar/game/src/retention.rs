@@ -3,8 +3,9 @@ use crate::careers::{quit_chance, role_label};
 use crate::crew::{department, is_founder};
 use crate::feed::{Value, feed, join, msg};
 use crate::hr::keeps;
-use crate::js::{pow, round, text};
-use crate::state::{GameState, Person};
+use crate::js::{pow, round};
+use crate::people_page::case;
+use crate::state::{FeedMessage, GameState, Person};
 
 /// Chance of leaving within a year that gets someone in the warning, and one that makes it urgent.
 const AT_RISK: f64 = 0.3;
@@ -19,57 +20,21 @@ fn first_max<'a>(
     let better = |a: (f64, f64), b: (f64, f64)| a.0 > b.0 || (a.0 == b.0 && a.1 > b.1);
     all.reduce(|a, b| if better(key(b), key(a)) { b } else { a })
 }
-/// Who signs it: someone in People, the most senior manager, or you.
-fn sender(s: &GameState) -> Option<&Person> {
+/// Who heads People: its most senior manager, or the most senior of them.
+pub fn head(s: &GameState) -> Option<&Person> {
     let level = |p: &Person| (*p.level, 0.0);
     let people = || s.people.iter().filter(|p| department(&p.role) == "people");
+    first_max(people().filter(|p| p.track == "mgr"), level).or_else(|| first_max(people(), level))
+}
+/// Who signs it: someone in People, the most senior manager, or you.
+fn sender(s: &GameState) -> Option<&Person> {
     let managers = s
         .people
         .iter()
         .filter(|p| !is_founder(p) && p.track == "mgr");
-    first_max(people().filter(|p| p.track == "mgr"), level)
-        .or_else(|| first_max(people(), level))
+    head(s)
         .or_else(|| first_max(managers, |p| (*p.level, *p.lead)))
         .or_else(|| s.people.iter().find(|p| is_founder(p)))
-}
-
-/// Why someone may leave, and what would help.
-fn case(s: &GameState, p: &Person) -> (Vec<String>, Vec<String>) {
-    let (mut why, mut help) = (Vec::new(), Vec::new());
-    let since = |d: Option<crate::json::Num>| d.map(|d| *s.day - *d);
-    let pay = *p.salary / s.local_market(p, *p.level);
-    if *p.morale < 55.0 {
-        why.push(format!("low morale ({})", text(round(*p.morale))));
-    }
-    if pay < 0.9 {
-        let more = (((1.0 / pay - 1.0) * 100.0).ceil() + 1.0).min(50.0);
-        let under = round((1.0 - pay) * 100.0);
-        why.push(format!("paid {}% under market", text(under)));
-        help.push(format!("Raise {}% to market", text(more)));
-    }
-    if let Some(days) = since(p.ready_since).filter(|d| *d > 60.0) {
-        why.push(format!("ready for promotion for {} days", text(days)));
-        help.push("Promote".into());
-    }
-    let refused = p.refused.filter(|d| **d != 0.0);
-    if since(refused).is_some_and(|d| d < 180.0) {
-        why.push("you turned down their promotion".into());
-    }
-    if since(p.acquired).is_some_and(|d| d < 730.0) {
-        why.push("joined through an acquisition (they leave twice as often at first)".into());
-    }
-    if *p.fatigue > 60.0 {
-        why.push(format!("exhausted (fatigue {})", text(round(*p.fatigue))));
-    }
-    if p.mode.as_deref().unwrap_or("onsite") == "onsite" && *p.morale < 60.0 {
-        why.push("works on-site every day".into());
-        help.push("Offer hybrid".into());
-    }
-    if *p.morale < 55.0 && help.is_empty() {
-        help.push("Perks".into());
-    }
-    help.push("Open their card".into());
-    (why, help)
 }
 
 /// On the 1st: a list of who may leave within a year, and why.
@@ -98,14 +63,19 @@ pub fn warning(s: &mut GameState) {
     let line = |(p, risk): &(&Person, f64)| {
         let (why, mut help) = case(s, p);
         help.truncate(2);
-        let help = msg(". Help: {{list}}", &[("list", help.join("; ").into())]);
+        let list = |all: Vec<FeedMessage>| {
+            let all = join("{{a}}; {{b}}", all);
+            all.map_or_else(|| "".into(), Value::from)
+        };
+        let help = list(help.into_iter().map(|x| x.l).collect());
+        let help = msg(". Help: {{list}}", &[("list", help)]);
         msg(
             "{{name}} ({{role}}): {{pct}}% risk — {{reasons}}{{fixes}}",
             &[
                 ("name", p.name.clone().into()),
                 ("role", role_label(&p.role).into()),
                 ("pct", round(risk * 100.0).into()),
-                ("reasons", why.join("; ").into()),
+                ("reasons", list(why)),
                 ("fixes", help.into()),
             ],
         )

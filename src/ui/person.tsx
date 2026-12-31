@@ -1,3 +1,4 @@
+import { say } from "../i18n/messages";
 import { officeName } from "../engine/offices";
 import { NO_CLAUSES, clauseText, clausesMatch, ncCost, template } from "../engine/clauses";
 import { teamLabel } from "../engine/teamNames";
@@ -18,31 +19,18 @@ import { SkillRows, skillsOf } from "./skills";
 import { LEAD_MIN, nextRound, joinedTitle } from "../engine/people";
 import {
   localMarket,
-  moraleParts,
-  moraleTarget,
-  severanceInfo,
+  offerOdds,
+  personCard,
+  staffRow,
   workPlace,
   MAX_MENTEES,
   TRAINING,
-  craft,
-  promoAcceptP,
-  promoWant,
-  barFor,
-  canLeadTrack,
-  hasNextLevel,
-  maxLevel,
   core,
-  eligible,
-  learnSpeed,
   nextTitle,
-  onProbation,
-  perfOf,
-  promoCase,
-  quitHazard,
-  severanceOf,
-  statusOf,
+  statusText,
   titleOf,
 } from "../engine/people";
+import { severanceLines } from "../engine/labour";
 import { dispatch } from "./store";
 import { RaiseButton } from "./RaiseButton";
 import { ToolOptions } from "./ToolOptions";
@@ -294,8 +282,8 @@ function AcquisitionNote({ s, p }: { s: GameState; p: Person }) {
 
 export function PersonCard({ s, p }: { s: GameState; p: Person }) {
   const t = teamOf(s, p.id),
-    perf = perfOf(s, p),
-    bar = !p.founder && hasNextLevel(p) ? barFor(p, p.level + 1) : null;
+    x = personCard(s, p.id),
+    { perf, next: bar } = x;
   const techs = Object.keys({ ...Object.fromEntries(p.techs.map((x) => [x, 1])), ...p.tp })
     .map((k) => [k, techLevel(p, k)] as [string, number])
     .filter((x) => x[1] > 0)
@@ -350,7 +338,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             </div>
           )}
           <div className="row" style={{ gap: 6 }}>
-            <Pill>{statusOf(s, p)}</Pill>
+            <Pill>{statusText(s, p, x)}</Pill>
             <Pill k="info">{p.trait}</Pill>
             {p.notice != null && (
               <>
@@ -374,7 +362,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
                 )}
               </>
             )}
-            {!p.founder && eligible(p) && <Pill k="warn">{tr("Ready for {{v0}}", { v0: nextTitle(p) })}</Pill>}
+            {x.eligible && <Pill k="warn">{tr("Ready for {{v0}}", { v0: nextTitle(p) })}</Pill>}
             {p.internUntil != null && <Pill k="violet">{tr("Intern")}</Pill>}
           </div>
         </div>
@@ -475,7 +463,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       </div>
       <div className="grid g2" style={{ alignItems: "start" }}>
         <section className="stack" style={{ gap: 8 }}>
-          <div className="eyebrow">{tr("Skills · learns ×{{v0}}", { v0: learnSpeed(s, p).toFixed(2) })}</div>
+          <div className="eyebrow">{tr("Skills · learns ×{{v0}}", { v0: x.learns.toFixed(2) })}</div>
           <SkillRows p={p} color={(k) => (plotted.length ? (plotted.find((x) => x.k === k)?.c ?? "var(--mute)") : undefined)} />
           {histDays.length > 2 && (
             <Chart
@@ -488,11 +476,16 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
             <p className="small mute">
               {tr("Next:")} <b>{nextTitle(p)}</b>{" "}
               {tr("needs {{k}} {{need}} (now {{v2}}{{v3}}).{{v4}}", {
-                k: bar.k,
+                k: say(bar.k),
                 need: bar.need,
                 v2: Math.round(bar.v),
-                v3: bar.mix ? ` = ${bar.mix}` : "",
-                v4: perf ? tr(" Output in the top {{v0}}% of {{peers}} peers.", { v0: 100 - perf.pct, peers: perf.peers }) : "",
+                v3: bar.mix ? ` = ${say(bar.mix)}` : "",
+                v4: perf
+                  ? tr(" Output in the top {{v0}}% of {{peers}} peers.", {
+                      v0: Math.max(1, Math.round((1 - perf.pct) * 100)),
+                      peers: perf.peers,
+                    })
+                  : "",
               })}
             </p>
           )}
@@ -532,7 +525,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
               </div>
             ))
           ) : (
-            <span className="mute small">{statusOf(s, p)}</span>
+            <span className="mute small">{statusText(s, p, x)}</span>
           )}
         </section>
       </div>
@@ -602,7 +595,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
               )}
               <div className="row between small">
                 <span className="mute">{tr("Risk of leaving this year")}</span>
-                <span className="num">{Math.round(100 * (1 - Math.pow(1 - quitHazard(s, p), 12)))}%</span>
+                <span className="num">{Math.round(100 * x.risk)}%</span>
               </div>
             </>
           )}
@@ -683,11 +676,11 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
     [offer, setOffer] = useState<number | null>(null);
   const of = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq),
     where = p.mode === "remote" ? tx(CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
-  const mkt = localMarket(s, p),
+  const x = personCard(s, p.id),
+    mkt = x.market,
     gap = p.salary / Math.max(1, mkt) - 1;
-  const next = p.internUntil == null && hasNextLevel(p) ? barFor(p, p.level + 1) : null,
-    sev = severanceOf(s, p),
-    prob = onProbation(s, p);
+  const { next, severance, probation: prob } = x,
+    sev = severance.amt;
   return (
     <section className="card stack" style={{ gap: 10, background: "var(--panel2)" }}>
       <div className="eyebrow">{tr("Manage {{v0}}", { v0: p.name.split(" ")[0] })}</div>
@@ -740,7 +733,7 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
             tr("interns get an offer at the end of the internship")
           ) : !next ? (
             tr("at the top of the ladder")
-          ) : eligible(p) ? (
+          ) : x.eligible ? (
             <>
               <b className="good">{tr("ready for {{v0}}", { v0: nextTitle(p) })}</b>
               {p.readySince == null && nextRound(s) !== "now" ? (
@@ -749,8 +742,13 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
             </>
           ) : (
             <>
-              {tr("{{v0}} needs {{k}} {{need}} (now {{v3}})", { v0: nextTitle(p), k: next.k, need: next.need, v3: Math.round(next.v) })}
-              {next.mix && <span className="dim tiny"> · {next.mix}</span>}
+              {tr("{{v0}} needs {{k}} {{need}} (now {{v3}})", {
+                v0: nextTitle(p),
+                k: say(next.k),
+                need: next.need,
+                v3: Math.round(next.v),
+              })}
+              {next.mix && <span className="dim tiny"> · {say(next.mix)}</span>}
             </>
           )}
         </span>
@@ -758,10 +756,10 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
           {next && (
             <button
               className="btn sm primary"
-              disabled={!eligible(p)}
-              title={eligible(p) ? promoCase(s, p) : tr("Not ready yet: promoting too early hurts their output and the team's trust")}
+              disabled={!x.eligible}
+              title={x.case ? say(x.case) : tr("Not ready yet: promoting too early hurts their output and the team's trust")}
               onClick={() => {
-                setOffer(promoWant(s, p));
+                setOffer(x.want);
               }}
             >
               {tr("Promote to {{v0}}…", { v0: nextTitle(p) })}
@@ -770,9 +768,9 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
           {p.track === "ic" && p.internUntil == null && (
             <button
               className="btn sm"
-              disabled={!canLeadTrack(p)}
+              disabled={!x.canLead}
               title={
-                canLeadTrack(p)
+                x.canLead
                   ? tr("Moves them to the management track: Team Lead, then Manager, then Director or C-level")
                   : tr(
                       "Team Lead needs Senior level (now {{v0}}) and leadership {{v1}} (now {{v2}}). Leadership grows with seniority, mentoring and leading.",
@@ -782,18 +780,17 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
               onClick={() => dispatch({ t: "toManagement", id: p.id })}
             >
               {tr("Make Team Lead{{v0}}", {
-                v0: canLeadTrack(p) ? "" : tr(" · needs {{v0}}", { v0: p.level < 2 ? tr("Senior") : `leadership ${LEAD_MIN[3]}` }),
+                v0: x.canLead ? "" : tr(" · needs {{v0}}", { v0: p.level < 2 ? tr("Senior") : `leadership ${LEAD_MIN[3]}` }),
               })}
             </button>
           )}
         </div>
       </div>
       {offer != null &&
-        eligible(p) &&
+        x.eligible &&
         (() => {
-          const want = promoWant(s, p),
-            nm = localMarket(s, p, Math.min(maxLevel(p), p.level + 1)),
-            pa = promoAcceptP(s, p, offer),
+          const { want, nextMarket: nm } = x,
+            pa = offerOdds(s, p.id, offer),
             pct = Math.round((offer / p.salary - 1) * 100);
           return (
             <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line)", paddingTop: 8 }}>
@@ -858,15 +855,11 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
           {prob ? (
             tr("On probation: no severance, no notice.")
           ) : (
-            <span title={severanceInfo(s, p).parts.join("\n")}>
+            <span title={severanceLines(severance).join("\n")}>
               {tr("Letting them go costs {{v0}} under {{law}}{{v2}}.", {
                 v0: fmt$(sev),
-                law: tx(severanceInfo(s, p).law),
-                v2: severanceInfo(s, p).parts.length
-                  ? ` (${severanceInfo(s, p)
-                      .parts.map((x) => x.split(":")[0].toLowerCase())
-                      .join(" + ")})`
-                  : "",
+                law: say(severance.law),
+                v2: severance.parts.length ? ` (${severance.parts.map(([l]) => say(l).split(":")[0].toLowerCase()).join(" + ")})` : "",
               })}
             </span>
           )}{" "}
@@ -891,10 +884,8 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
 /** [M74] Mentoring and training. */
 function Grow({ s, p }: { s: GameState; p: Person }) {
   const [tool, setTool] = useState("");
-  const [sk, setSk] = useState(() => {
-    const r = craft(p);
-    return Math.max(0, ["Programming", "Design", "Operations", "Sales", "Customer service"].indexOf(r.k.split(" & ")[0]));
-  });
+  const craft = (m: Person) => staffRow(s, m.id).craft;
+  const [sk, setSk] = useState(() => Math.max(0, ["Programming", "Design", "Operations", "Sales"].indexOf(craft(p).k.key)));
   const mine = craft(p).v,
     mentor = s.people.find((x) => x.id === p.mentor),
     mentees = s.people.filter((x) => x.mentor === p.id);
@@ -931,7 +922,7 @@ function Grow({ s, p }: { s: GameState; p: Person }) {
               <option key={m.id} value={m.id}>
                 {tr("{{v0}} · {{k}} {{v2}} · gives 10% of their time", {
                   v0: m.founder ? tr("You") : m.name,
-                  k: craft(m).k,
+                  k: say(craft(m).k),
                   v2: Math.round(craft(m).v),
                 })}
               </option>
@@ -1074,7 +1065,7 @@ export function Career({ s, p, end }: { s: GameState; p: Person; end?: number })
         {!p.founder && !gone && (
           <div>
             <span>{tr("Market for {{v0}}", { v0: titleOf(p).split(" ")[0] })}</span>
-            <b>{tr("{{v0}}/mo", { v0: fmt$(localMarket(s, p)) })}</b>
+            <b>{tr("{{v0}}/mo", { v0: fmt$(staffRow(s, p.id).market) })}</b>
           </div>
         )}
         <div>
@@ -1277,7 +1268,7 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
           <div className="row between">
             <span>
               {tr("Market for their level in {{l}}:", { l: cityById(o.city).l })} <b className="num">{fmt$(there)}</b>{" "}
-              <span className="dim">{tr("(where they are now: {{v0}})", { v0: fmt$(localMarket(s, p)) })}</span>
+              <span className="dim">{tr("(where they are now: {{v0}})", { v0: fmt$(staffRow(s, p.id).market) })}</span>
             </span>
             <span className="dim tiny">{tr("same position vs market: {{v0}}", { v0: fmt$(fair) })}</span>
           </div>
@@ -1341,11 +1332,10 @@ function Relocate({ s, p }: { s: GameState; p: Person }) {
 
 /** Why morale is what it is: the parts of its target, where it's heading, and its history. */
 function MoralePanel({ s, p }: { s: GameState; p: Person }) {
-  const parts = moraleParts(s, p),
+  const { parts, target } = personCard(s, p.id).morale,
     base = parts.find((x) => x.k === "Base"),
     rest = parts.filter((x) => x !== base).sort((a, b) => a.v - b.v);
-  const target = moraleTarget(s, p),
-    now = p.morale,
+  const now = p.morale,
     recent = now - target;
   const mh = p.mh ?? [],
     max = Math.max(10, ...rest.map((x) => Math.abs(x.v)));
@@ -1359,7 +1349,7 @@ function MoralePanel({ s, p }: { s: GameState; p: Person }) {
             <b className="num">{Math.round(base?.v ?? 0)}</b>
           </div>
           {rest.map((x) => (
-            <div key={x.k} className="row small" style={{ gap: 8 }} title={tx(x.tip)}>
+            <div key={x.k} className="row small" style={{ gap: 8 }} title={x.tip ? say(x.tip) : undefined}>
               <span style={{ width: 150, flex: "none" }}>{tr(x.k)}</span>
               <div style={{ flex: 1, position: "relative", height: 12 }}>
                 <i

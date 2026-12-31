@@ -4,11 +4,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ROLE_OPTIONS } from "../engine/hiring";
-import { dbStart, relStart } from "../engine/people";
+import { ask } from "../engine/ask";
 
 import { jobTitle, rolesIn } from "../engine/data/people";
 import { PersonCard } from "./person";
 
+/** starting reliability, security and database skill of a Regular hire */
+const starts = (role: string, prog: number, ops: number) =>
+  ask<[rel: number, sec: number, db: number]>(newGame(1), { q: "starts", role, level: 2, sk: [prog, 0, ops, 0] });
 function setup(y = 2019) {
   const s = newGame(13, undefined, undefined, y);
   s.savings += 2000;
@@ -42,10 +45,10 @@ function setup(y = 2019) {
 
 describe("[#131] databases, DBAs and SREs", () => {
   it("DBAs and SREs start with their skill; the SRE job exists from 2003", () => {
-    expect(dbStart("dba", 2, 40, 70)).toBe(50);
-    expect(dbStart("backend", 2, 70, 30)).toBe(25);
-    expect(dbStart("marketer", 2, 70, 30)).toBe(0);
-    expect(relStart("sre", 2, 60)).toBe(60);
+    expect(starts("dba", 40, 70)[2]).toBe(50);
+    expect(starts("backend", 70, 30)[2]).toBe(25);
+    expect(starts("marketer", 70, 30)[2]).toBe(0);
+    expect(starts("sre", 0, 60)[0]).toBe(60);
     expect(rolesIn(ROLE_OPTIONS, 1999).some((r) => r.id === "sre")).toBe(false);
     expect(rolesIn(ROLE_OPTIONS, 2005).some((r) => r.id === "sre")).toBe(true);
     expect(jobTitle(6, 1, false, 2018)).toBe("Database reliability engineer");

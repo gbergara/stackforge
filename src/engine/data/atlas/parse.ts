@@ -78,17 +78,6 @@ export function parseCountries(raw: string): { countries: WorldCountry[]; cities
       notes: () => (note ? note.split(";").map((x) => x.trim()) : []),
       names: [w.split(","), m.split(","), sur.split(",")],
       terms: [nm || 0, wpy || 0, cap || 0],
-      sev: (yrs, mo, _d, _y, add) => {
-        if (nm) add(nm === 1 ? "Notice: one month" : `Notice: ${nm} months`, nm * mo);
-        if (wpy) {
-          const v = ((mo * 12) / 52) * wpy * Math.max(1, yrs);
-          add(
-            `Severance: ${wpy === 1 ? "a week" : `${wpy} weeks`} of pay per year worked${cap ? ` (up to ${cap} months)` : ""}`,
-            cap ? Math.min(v, cap * mo) : v,
-          );
-        }
-        return `${l}: labour code`;
-      },
       hol: hol.trim().split(/\s+/).filter(Boolean),
     });
     cities.push(...cityList(cc, cs));

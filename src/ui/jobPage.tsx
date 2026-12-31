@@ -1,3 +1,5 @@
+import { severanceLines } from "../engine/labour";
+import { say } from "../i18n/messages";
 import { TRACK_SKILLS } from "../engine/data/people";
 // [#95] Career → My job: your job as an employment contract. What you signed, this month's payslip, what you cost
 // your employer, holidays and evenings, the notice to resign and what they'd owe you if they let you go, and the ladder.
@@ -167,8 +169,14 @@ export function JobPage({ s }: { s: GameState }) {
           />
           <Row
             l={tr("If they let you go")}
-            v={c.severance.amt ? fmt$(c.severance.amt) : tr("Nothing")}
-            sub={c.severance.parts.length ? c.severance.parts.join(" · ") : tx(c.severance.law)}
+            v={c.severance?.amt ? fmt$(c.severance.amt) : tr("Nothing")}
+            sub={
+              !c.severance
+                ? tr("On probation: no notice, no severance")
+                : c.severance.parts.length
+                  ? severanceLines(c.severance).join(" · ")
+                  : say(c.severance.law)
+            }
           />
           <Row l={tr("Unused holidays")} v={tr("{{n}} days, paid out when you leave", { n: c.holidays.left })} />
           <p className="small mute" style={{ margin: 0 }}>

@@ -7,7 +7,7 @@ import type { GameState } from "../engine";
 import { BAND, JOB_NEED, LV, LV_MIN, MG, TENURE, TOP_IC, TOP_MGR, jobTitle, marketPay } from "../engine/data/people";
 import { isCLevel } from "../engine/exec";
 import { jobMarket } from "../engine/hiring";
-import { eligible, hasNextLevel, localMarket, titleOf } from "../engine/people";
+import { hasNextLevel, localMarket, staffRow, titleOf } from "../engine/people";
 import { setLang } from "../i18n";
 import { Company } from "./screens/Company";
 import { CareerPaths } from "./screens/CareerPaths";
@@ -94,7 +94,7 @@ describe("[#308] career levels", () => {
   it("promotes through the top IC levels, stops at Fellow, and never turns a top IC into a C-level by moving to management", () => {
     const s = company();
     const p = dev(s, "Ada Principal", 4);
-    expect(eligible(p)).toBe(true);
+    expect(staffRow(s, p.id).eligible).toBe(true);
     expect(act(s, { t: "promote", id: p.id })).toBe("");
     expect(p.level).toBe(5);
     expect(titleOf(p)).toBe("Principal Backend dev");
@@ -103,7 +103,7 @@ describe("[#308] career levels", () => {
     p.level = 8;
     expect(titleOf(p)).toBe("Fellow Backend dev");
     expect(hasNextLevel(p)).toBe(false);
-    expect(eligible(p)).toBe(false);
+    expect(staffRow(s, p.id).eligible).toBe(false);
     act(s, { t: "promote", id: p.id });
     expect(p.level).toBe(8);
 
@@ -129,7 +129,7 @@ describe("[#308] career levels", () => {
     m.lead = 100;
     const titles = [titleOf(m)];
     for (let lvl = 5; lvl <= 7; lvl++) {
-      expect(eligible(m)).toBe(true);
+      expect(staffRow(s, m.id).eligible).toBe(true);
       expect(isCLevel(m)).toBe(false);
       expect(act(s, { t: "promote", id: m.id })).toBe("");
       expect(m.level).toBe(lvl);

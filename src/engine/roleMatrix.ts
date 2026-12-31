@@ -1,9 +1,9 @@
 // [#132] What each role can do, at what pace, and what limits it: generated from the engine's own tables (ROLES, SIDE,
 // the starting-skill functions, rolePay) so the Roles diagram can't drift from the code. No formula of its own.
 import { ROLES, SIDE, rolesIn, type Role } from "./data/people";
-import { dbStart, relStart, secStart } from "./people";
+import { ask } from "./ask";
 import { rolePay } from "./wages";
-import type { TaskKind } from "./types";
+import type { GameState, Sk, TaskKind } from "./types";
 
 export const MATRIX_TASKS: TaskKind[] = ["Backend", "Frontend", "Mobile", "Design", "QA", "Bugfix", "Refactor", "Ops", "Run"];
 /** work paced by a skill of its own: reliability (SRE), security, database */
@@ -35,7 +35,7 @@ export interface MatrixRow {
    * relative to a specialist: rate ∝ 0.3 + skill/100 */
   spec: { rel: number; sec: number; db: number };
 }
-const typical = (r: Role) => r.w.map((w) => Math.round(30 + 40 * w)); // a Regular's skills: 30 + 40 × the role's weight
+const typical = (r: Role) => r.w.map((w) => Math.round(30 + 40 * w)) as Sk; // a Regular's skills: 30 + 40 × the role's weight
 /** roles that keep a product running when there's nothing to build (work.ts productBuckets: engineers, QA, design) */
 const IDLE_HELPERS = ["eng", "qa", "design"];
 export function cellFor(r: Role, k: TaskKind): Cell {
@@ -51,12 +51,13 @@ export function cellFor(r: Role, k: TaskKind): Cell {
   if (r.d === "eng") return { pace: 0.5, how: "orphan" };
   return { pace: 0, how: "none" };
 }
-export function roleMatrix(y: number): MatrixRow[] {
+export function roleMatrix(s: GameState, y: number): MatrixRow[] {
   return rolesIn(
     ROLES.filter((r) => r.id !== "founder"),
     y,
   ).map((r) => {
-    const sk = typical(r);
+    const sk = typical(r),
+      starts = ask<[rel: number, sec: number, db: number]>(s, { q: "starts", role: r.id, level: 2, sk });
     return {
       id: r.id,
       l: r.l,
@@ -66,7 +67,7 @@ export function roleMatrix(y: number): MatrixRow[] {
       tasks: Object.fromEntries(MATRIX_TASKS.map((k) => [k, cellFor(r, k)])),
       more: Object.fromEntries([
         ...MATRIX_SPEC.map((k, i) => {
-          const v = [relStart(r.id, 2, sk[2]), secStart(r.id, 2, sk[0], sk[2]), dbStart(r.id, 2, sk[0], sk[2])][i];
+          const v = starts[i];
           const mine =
             (i === 0 && r.id === "sre") || (i === 1 && r.d === "security") || (i === 2 && r.id === "dba") || (i === 0 && r.d === "ops");
           const pace = v ? specPace(v) * (i === 2 && r.id !== "dba" ? 0.5 : 1) : 0;
@@ -79,7 +80,7 @@ export function roleMatrix(y: number): MatrixRow[] {
           return [k, (idle ? { pace: 1, how: "idle" } : { pace: 0, how: "none" }) as Cell];
         }),
       ]),
-      spec: { rel: relStart(r.id, 2, sk[2]), sec: secStart(r.id, 2, sk[0], sk[2]), db: dbStart(r.id, 2, sk[0], sk[2]) },
+      spec: { rel: starts[0], sec: starts[1], db: starts[2] },
     };
   });
 }

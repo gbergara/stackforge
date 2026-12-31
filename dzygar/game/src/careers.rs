@@ -46,12 +46,12 @@ pub fn level_name(level: f64) -> &'static str {
 /// The skill each level asks for.
 pub const LEVEL_BAR: [f64; 9] = [1.0, 40.0, 60.0, 80.0, 85.0, 90.0, 94.0, 97.0, 99.0];
 /// The leadership each management level asks for.
-const LEAD_BAR: [f64; 8] = [0.0, 0.0, 0.0, 40.0, 60.0, 70.0, 80.0, 90.0];
+pub const LEAD_BAR: [f64; 8] = [0.0, 0.0, 0.0, 40.0, 60.0, 70.0, 80.0, 90.0];
 /// Days in a level before the next.
 const TENURE: [f64; 8] = [180.0, 365.0, 540.0, 730.0, 1095.0, 1095.0, 1460.0, 1825.0];
 /// Lines of a work record that count things, not days.
 const COUNTERS: [&str; 3] = ["Bugs fixed", "Features shipped", "Contracts delivered"];
-const CRAFTS: [&str; 4] = ["Programming", "Design", "Operations", "Sales"];
+pub const CRAFTS: [&str; 4] = ["Programming", "Design", "Operations", "Sales"];
 /// Days before someone asks again after a no.
 const ASK_AGAIN: f64 = 120.0;
 
@@ -203,12 +203,12 @@ pub fn craft(p: &Person) -> (String, f64) {
         .map_or(label, |end| &label[..label.len() - end.len()]);
     (format!("{short} skill"), v)
 }
-struct Bar {
-    what: String,
-    has: f64,
-    need: f64,
+pub struct Bar {
+    pub what: String,
+    pub has: f64,
+    pub need: f64,
 }
-fn bar(p: &Person, level: f64) -> Bar {
+pub fn bar(p: &Person, level: f64) -> Bar {
     if manages(p) && level >= 3.0 {
         return Bar {
             what: "Leadership".into(),
@@ -220,7 +220,7 @@ fn bar(p: &Person, level: f64) -> Bar {
     let need = LEVEL_BAR[level.min(TOP_LEVEL) as usize];
     Bar { what, has, need }
 }
-fn top_level(p: &Person) -> f64 {
+pub fn top_level(p: &Person) -> f64 {
     if manages(p) { TOP_MANAGER } else { TOP_LEVEL }
 }
 /// Good enough for the next level.
@@ -236,7 +236,7 @@ pub fn next_step_ready(s: &GameState, p: &Person) -> f64 {
     p.ready_since.map_or(0.0, |d| *s.day - *d)
 }
 /// Who already holds the top job this promotion leads to.
-fn seat_taken<'a>(s: &'a GameState, p: &Person) -> Option<(&'a Person, String)> {
+pub fn seat_taken<'a>(s: &'a GameState, p: &Person) -> Option<(&'a Person, String)> {
     if !manages(p) || *p.level + 1.0 < TOP_MANAGER {
         return None;
     }
@@ -249,7 +249,7 @@ fn seat_taken<'a>(s: &'a GameState, p: &Person) -> Option<(&'a Person, String)> 
     };
     s.people.iter().find(holds).map(|x| (x, t.clone()))
 }
-fn can_promote(s: &GameState, p: &Person) -> bool {
+pub fn can_promote(s: &GameState, p: &Person) -> bool {
     let tenure = TENURE[(*p.level as usize).min(TENURE.len() - 1)];
     eligible(p) && *s.day - *p.level_since >= tenure && seat_taken(s, p).is_none()
 }
@@ -367,7 +367,7 @@ pub fn log_career(s: &mut GameState, i: usize, k: &str, t: String, was: Option<f
     p.log_sal = Some(sal);
 }
 
-fn promotion_case(s: &GameState, p: &Person) -> FeedMessage {
+pub fn promotion_case(s: &GameState, p: &Person) -> FeedMessage {
     let counts = |k: &str| COUNTERS.contains(&k);
     let mut work: Vec<_> = p.rec.iter().filter(|(k, _)| !counts(k)).collect();
     work.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
@@ -460,12 +460,23 @@ pub fn refuse_promotion(s: &mut GameState, i: usize) {
     *p.morale = (*p.morale - if good { 14.0 } else { 7.0 }).clamp(1.0, 100.0);
 }
 /// What someone asks for the next level: at least 10% more, and half the way to its market pay.
-fn wanted_pay(s: &GameState, p: &Person) -> f64 {
+pub fn wanted_pay(s: &GameState, p: &Person) -> f64 {
     let market = s.local_market(p, (*p.level + 1.0).min(top_level(p)));
     let pay = *p.salary;
     let ambitious = if p.trait_ == "Ambitious" { 1.05 } else { 1.0 };
     let want = (pay * 1.1).max(pay + 0.5 * (0.9 * market - pay)) * ambitious;
     round(want.min(pay * 1.4) / 50.0) * 50.0
+}
+/// The chance someone takes a promotion at a pay: sure at what they asked for, about 88% at just under ([M36]).
+pub fn accepts(s: &GameState, p: &Person, pay: f64) -> f64 {
+    let want = wanted_pay(s, p);
+    if pay < *p.salary {
+        return 0.0;
+    }
+    if pay >= want || p.counter.is_some_and(|c| pay >= *c) {
+        return 1.0;
+    }
+    1.0 / (1.0 + exp(-(14.0 * ln(pay / want.max(1.0)) + 2.0)))
 }
 /// Promotes someone one level at the pay they ask for, if they are ready and the job is free.
 pub fn promote(s: &mut GameState, i: usize) {
@@ -498,12 +509,9 @@ pub fn promote_as(
     if pay < before {
         return Some(msg("A promotion can't come with a pay cut.", &[]));
     }
-    let named = p.counter.is_some_and(|c| pay >= *c);
-    if salary.is_some() && pay < want && !named {
-        let odds = 1.0 / (1.0 + exp(-(14.0 * ln(pay / want.max(1.0)) + 2.0)));
-        if !s.rng().chance(odds) {
-            return Some(wants_more(s, i, track, pay, want));
-        }
+    let odds = accepts(s, p, pay);
+    if odds < 1.0 && !s.rng().chance(odds) {
+        return Some(wants_more(s, i, track, pay, want));
     }
     close_promotion_questions(s, &id);
     let day = s.day;
@@ -682,6 +690,15 @@ pub fn retain(s: &mut GameState, i: usize, pct: f64) -> FeedMessage {
 
 /// Chance of quitting this month (see the Engine screen).
 pub fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
+    let base = quit_base(s, p, hr);
+    if base > 0.0 {
+        crate::layoffs::quit_risk(base, crate::layoffs::quit_extra(s))
+    } else {
+        0.0
+    }
+}
+/// The same before counting what past job cuts do to it: none for whoever can't resign (you, interns, people leaving).
+pub fn quit_base(s: &GameState, p: &Person, hr: f64) -> f64 {
     let leaving = p.notice.is_some_and(|d| *d != 0.0) || p.poach.is_some();
     if is_founder(p) || p.intern_until.is_some() || leaving {
         return 0.0;
@@ -699,11 +716,7 @@ pub fn quit_chance(s: &GameState, p: &Person, hr: f64) -> f64 {
         + when(turned_down(s, p), 0.03)
         + when(pay < 0.9, 0.02)
         + when(waited, 0.02);
-    let base = (if bought { 2.0 } else { 1.0 })
-        * hr
-        * (if from_home { 0.67 } else { 1.0 })
-        * raw.min(0.35);
-    crate::layoffs::quit_risk(base, crate::layoffs::quit_extra(s))
+    (if bought { 2.0 } else { 1.0 }) * hr * (if from_home { 0.67 } else { 1.0 }) * raw.min(0.35)
 }
 pub fn probation_days(s: &GameState, p: &Person) -> f64 {
     let cc = crate::fatigue::work_country(s, p);

@@ -13,8 +13,6 @@ import { KEPT, KEPT_EXACT } from "../src/i18n/kept";
 import { INDUSTRY } from "../src/engine/data/industries";
 import { DOCS } from "../src/engine/docs";
 import { splitRefs } from "../src/ui/refs";
-/** [#365] severance law and its parts, by country: `add("Notice paid in lieu", …)` and the name of the law */
-const SEV = /labour\.ts$|data\/world\.ts$/;
 export function usedKeys(): Set<string> {
   const keys = new Set<string>([...KEPT, ...KEPT_EXACT]);
   for (const k of [...GIG_KINDS, ...PROJECT_KINDS]) {
@@ -77,10 +75,7 @@ export function usedKeys(): Set<string> {
       f.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
     );
     const v = (n: ts.Node) => {
-      if (
-        ts.isCallExpression(n) &&
-        (/^(t|tr|feedMsg|kept)$/.test(n.expression.getText()) || (n.expression.getText() === "add" && SEV.test(f)))
-      ) {
+      if (ts.isCallExpression(n) && /^(t|tr|feedMsg|kept)$/.test(n.expression.getText())) {
         const a = n.arguments[0];
         if (a && (ts.isStringLiteral(a) || ts.isNoSubstitutionTemplateLiteral(a))) keys.add(a.text);
       }
@@ -91,8 +86,6 @@ export function usedKeys(): Set<string> {
         const m = /^([A-Z][A-Za-z &]+)\|([A-Z][^|\n]+[^|\s])$/.exec(n.text);
         if (m) for (const k of m.slice(1)) keys.add(k);
       }
-      if (SEV.test(f) && ts.isStringLiteral(n) && / (?:[Ll]aw|Code|Act|CLT)\b/.test(n.text) && !ts.isImportDeclaration(n.parent))
-        keys.add(n.text);
       ts.forEachChild(n, v);
     };
     v(sf);

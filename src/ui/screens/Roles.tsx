@@ -485,7 +485,7 @@ const howLabels = () => ({
 const bin = (pace: number) => (pace <= 0 ? 0 : pace < 0.4 ? 1 : pace < 0.7 ? 2 : pace < 0.9 ? 3 : 4);
 function RoleMatrix({ s }: { s: GameState }) {
   const y = year(s);
-  const all = roleMatrix(y);
+  const all = roleMatrix(s, y);
   const cols: { k: string; g: string; cell: (r: MatrixRow) => Cell }[] = [
     ...MATRIX_TASKS.map((k) => ({ k: k as string, g: tr("Delivery tasks"), cell: (r: MatrixRow) => r.tasks[k] })),
     ...MATRIX_SPEC.map((k) => ({ k: k as string, g: tr("Skill-paced work"), cell: (r: MatrixRow) => r.more[k] })),

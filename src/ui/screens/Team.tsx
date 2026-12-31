@@ -32,7 +32,7 @@ import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
 import { Leavers } from "./Leavers";
 import { useDeepTab, Kpi } from "../kit";
 import { DaysOff } from "../DaysOff";
-import { deptCap, recruiterFor, peopleCare, topPerformers, recruitingAdvice } from "../../engine/hr";
+import { backOffice, peopleCare, raiseIn, topPerformers } from "../../engine/hr";
 import { Roles } from "./Roles";
 import { BackOfficeCard } from "./Budget";
 import { JobMarket } from "./JobMarket";
@@ -70,7 +70,7 @@ import {
   hireBar,
   workCc,
 } from "../../engine/hiring";
-import { mgrTitle, moraleParts, moraleTarget, postTitle, workPlace, nextRound, promoRounds } from "../../engine/people";
+import { mgrTitle, paces, personCard, postTitle, workPlace, nextRound, promoRounds, staffRow } from "../../engine/people";
 import { backOfficeLead } from "../../engine/leadership";
 import { person } from "../../engine/core";
 import { teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
@@ -78,26 +78,7 @@ import { teamFreeIn } from "../../engine/contracts";
 import { vacLeft, vacAllow } from "../../engine/vacation";
 import { applicantSkills, leadShare } from "../../engine/people";
 import { adSkills, SKILL_DEF } from "../../engine/data/skills";
-import {
-  core,
-  effOf,
-  onProbation,
-  SCHED_DAYS,
-  severanceOf,
-  statusOf,
-  steadyF,
-  titleOf,
-  SUSTAIN,
-  eligible,
-  nextTitle,
-  canLeadTrack,
-  perfOf,
-  promoCase,
-  quitHazard,
-  barFor,
-  LEAD_MIN,
-  hasNextLevel,
-} from "../../engine/people";
+import { core, SCHED_DAYS, statusText, titleOf, SUSTAIN, nextTitle, LEAD_MIN } from "../../engine/people";
 import { DUTIES, teamOverhead, buildsOnly } from "../../engine/work";
 import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
 import { Flag, openPerson } from "../face";
@@ -116,9 +97,10 @@ export const targetName = (s: GameState, t: TargetRef) =>
 const sameT = (a: TargetRef, b: TargetRef) => JSON.stringify(a) === JSON.stringify(b);
 
 function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
-  const pf = perfOf(s, p),
-    b = hasNextLevel(p) ? barFor(p, p.level + 1) : null,
-    q = quitHazard(s, p);
+  const c = personCard(s, p.id),
+    pf = c.perf,
+    b = c.next,
+    q = 1 - Math.pow(1 - c.risk, 1 / 12);
   const rows = Object.entries(p.rec).sort((x, y) => y[1] - x[1]);
   return (
     <div className="stack" style={{ gap: 8, padding: "4px 0 8px" }}>
@@ -130,8 +112,8 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
         {b && (
           <span>
             <span className="mute">{tr("Next: {{v0}}", { v0: nextTitle(p) })}</span>{" "}
-            <b className="num" title={b.mix}>
-              {b.k} {Math.floor(b.v)}/{b.need}
+            <b className="num" title={b.mix ? say(b.mix) : undefined}>
+              {say(b.k)} {Math.floor(b.v)}/{b.need}
             </b>
           </span>
         )}
@@ -172,9 +154,9 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
       ) : (
         <span className="mute small">{tr("Nothing yet.")}</span>
       )}
-      {!p.founder && eligible(p) && (
+      {c.case && (
         <p className="small" style={{ margin: 0 }}>
-          <b>{tr("Their case:")}</b> <span className="mute">{promoCase(s, p)}</span>
+          <b>{tr("Their case:")}</b> <span className="mute">{say(c.case)}</span>
         </p>
       )}
     </div>
@@ -202,7 +184,8 @@ function People({ s }: { s: GameState }) {
       <Pager page={curPage} pages={pages} from={from} to={to} total={s.people.length} onPage={goPage} />
       <div className="ptiles">
         {shown.map((p) => {
-          const t = s.teams.find((x) => x.members.includes(p.id));
+          const t = s.teams.find((x) => x.members.includes(p.id)),
+            c = personCard(s, p.id);
           const techs = Object.entries(p.tp)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 6);
@@ -228,7 +211,7 @@ function People({ s }: { s: GameState }) {
                     {titleOf(p)}
                     {p.internUntil != null
                       ? tr(" · {{v0}}d left", { v0: Math.max(0, p.internUntil - s.day) })
-                      : onProbation(s, p)
+                      : c.probation
                         ? tr(" · probation")
                         : ""}
                   </div>
@@ -242,7 +225,7 @@ function People({ s }: { s: GameState }) {
                   {fmt$(p.salary)}
                 </span>
               </div>
-              {(p.notice || (p.readySince != null && eligible(p))) && (
+              {(p.notice || (p.readySince != null && c.eligible)) && (
                 <div>
                   {p.notice ? (
                     <Pill k="bad">{tr("Leaving in {{v0}}d", { v0: p.notice - s.day })}</Pill>
@@ -251,7 +234,7 @@ function People({ s }: { s: GameState }) {
                   )}
                 </div>
               )}
-              <div className="small mute ell">{statusOf(s, p)}</div>
+              <div className="small mute ell">{statusText(s, p, c)}</div>
               <div className="stack" style={{ gap: 4 }}>
                 <SkillRows p={p} sm />
               </div>
@@ -268,8 +251,8 @@ function People({ s }: { s: GameState }) {
                   className="mini"
                   title={tr("Morale {{current}}, heading to {{target}}\n{{factors}}", {
                     current: Math.round(p.morale),
-                    target: Math.round(moraleTarget(s, p)),
-                    factors: moraleParts(s, p)
+                    target: Math.round(c.morale.target),
+                    factors: c.morale.parts
                       .filter((q) => q.k !== "Base")
                       .sort((q, r) => Math.abs(r.v) - Math.abs(q.v))
                       .slice(0, 4)
@@ -293,10 +276,10 @@ function People({ s }: { s: GameState }) {
                 <button className="btn sm" onClick={() => openPerson(p.id)}>
                   {p.founder ? tr("Card") : tr("Card · salary · promote")}
                 </button>
-                {!p.founder && eligible(p) && (
+                {c.case && (
                   <button
                     className="btn sm primary"
-                    title={tr("{{v0}} Opens the card to agree the salary.", { v0: promoCase(s, p) })}
+                    title={tr("{{v0}} Opens the card to agree the salary.", { v0: say(c.case) })}
                     onClick={() => openPerson(p.id)}
                   >
                     {tr("Promote to {{v0}}…", { v0: nextTitle(p) })}
@@ -328,7 +311,7 @@ function People({ s }: { s: GameState }) {
                   )}
                   {!p.founder && (
                     <div className="row" style={{ gap: 4 }}>
-                      {canLeadTrack(p) && (
+                      {c.canLead && (
                         <button
                           className="btn sm"
                           onClick={() => dispatch({ t: "toManagement", id: p.id })}
@@ -347,9 +330,7 @@ function People({ s }: { s: GameState }) {
                           } else setArmed(p.id);
                         }}
                       >
-                        {armed === p.id
-                          ? tr("Confirm{{v0}}", { v0: severanceOf(s, p) ? ` · ${fmt$(severanceOf(s, p))}` : "" })
-                          : tr("Let go")}
+                        {armed === p.id ? tr("Confirm{{v0}}", { v0: c.severance.amt ? ` · ${fmt$(c.severance.amt)}` : "" }) : tr("Let go")}
                       </button>
                     </div>
                   )}
@@ -999,7 +980,7 @@ function mgrPositions(s: GameState): { v: string; l: string; taken?: string }[] 
 
 /** Who handles a job's applicants: you, or your recruiter within a brief. */
 function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
-  const hr = deptCap(s, "people"),
+  const { people: hr, recruiting } = backOffice(s),
     [edit, setEdit] = useState(false),
     [minSk, setMinSk] = useState(j.brief?.minSk ?? hireBar(j.role, j.lvl, !!j.mgr)),
     [maxSal, setMaxSal] = useState(j.brief?.maxSal ?? Math.round((j.sal * 1.1) / 50) * 50),
@@ -1017,7 +998,7 @@ function BriefLine({ s, j }: { s: GameState; j: JobPost }) {
         {tr("No team lead: you choose who to hire.")}
       </div>
     ) : null;
-  const who = (bym?.name ?? recruiterFor(s, { rec: j.rec })?.name ?? hr.who).split(" ")[0];
+  const who = (bym?.name ?? recruiting.posts.find(([id]) => id === j.id)?.[1] ?? hr.who).split(" ")[0];
   if (edit)
     return (
       <div className="row small" style={{ gap: 6, alignItems: "center", marginTop: 4 }}>
@@ -1172,7 +1153,7 @@ function JobApplicants({ s, j }: { s: GameState; j: JobPost }) {
                     {/* [#183] an interview shows the three skills the ad asks for */}
                     {a.iv
                       ? (() => {
-                          const sx = applicantSkills(j.role, a.sk, a.lead);
+                          const sx = applicantSkills(s, j.role, a.sk, a.lead);
                           return adSkills(j.role, roleOf(j.role).w)
                             .map((k) => `${tr(SKILL_DEF[k].l)} ${Math.round(sx[k])}`)
                             .join(" · ");
@@ -1310,7 +1291,7 @@ function PromoRounds({ s }: { s: GameState }) {
       [tr("Quarterly"), [0, 3, 6, 9]],
     ];
   const kind = !cur.length ? 0 : cur.length === 1 ? 1 : cur.length === 2 ? 2 : cur.length === 4 && cur.join() === "0,3,6,9" ? 3 : -1;
-  const waiting = s.people.filter((p) => !p.founder && eligible(p) && p.readySince == null).length;
+  const waiting = s.people.filter((p) => p.readySince == null && staffRow(s, p.id).eligible).length;
   return (
     <div className="card stack" style={{ gap: 8 }}>
       <div className="cardh">
@@ -1423,7 +1404,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
       sal: jobMarket(s, { lvl, remote, role, office: office || undefined }),
       remote,
       lang: pre?.lang ?? "",
-      chan: deptCap(s, "people").cap ? "inhouse" : "board",
+      chan: backOffice(s).people.cap ? "inhouse" : "board",
       from: "",
     };
   });
@@ -1439,7 +1420,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
       setF((x) => ({ ...x, office: ok[0].id, sal: jobMarket(s, { ...x, office: ok[0].id }) }));
   }, [f.remote, f.office]);
   const [count, setCount] = useState(1);
-  const hr = deptCap(s, "people"),
+  const { people: hr, recruiting } = backOffice(s),
     [hand, setHand] = useState(!!hr.cap),
     [minSk, setMinSk] = useState(pre?.minSk ?? 0),
     [maxSal, setMaxSal] = useState(0),
@@ -1675,7 +1656,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
           <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={hand} onChange={(e) => setHand(e.target.checked)} />{" "}
             {tr("Hand it to {{v0}} (your least busy recruiter): they interview, hire the best who meets", {
-              v0: (recruiterFor(s, {})?.name ?? hr.who).split(" ")[0],
+              v0: (recruiting.next ?? hr.who).split(" ")[0],
             })}
           </label>
           {hand && (
@@ -1976,7 +1957,7 @@ function HiringCountries({ s }: { s: GameState }) {
 
 /** [#301] Recruiting workload and advice to add a recruiter when hiring outgrows the people team. */
 function RecruitingCapacity({ s, onHire }: { s: GameState; onHire: () => void }) {
-  const a = recruitingAdvice(s);
+  const a = backOffice(s).recruiting;
   if (!a.openings) return null;
   return (
     <div className="card stack" style={{ gap: 8 }}>
@@ -2417,13 +2398,7 @@ function Hiring({ s }: { s: GameState }) {
 }
 
 function Schedule({ s }: { s: GameState }) {
-  const rows = (Object.keys(SCHED_DAYS) as (keyof typeof SCHED_DAYS)[]).flatMap((dk) =>
-    [6, 8, 10, 12].map((h) => {
-      const F = steadyF(h, SCHED_DAYS[dk].d.length),
-        e = effOf(F);
-      return { dk, h, F, e, out: (SCHED_DAYS[dk].d.length * h * e) / 40 };
-    }),
-  );
+  const rows = paces(s).map((x) => ({ dk: x.days, h: x.hours, F: x.fatigue, e: x.output, out: x.week }));
   return (
     <div className="grid g2">
       <div className="card stack">
@@ -2494,7 +2469,7 @@ function Schedule({ s }: { s: GameState }) {
 function TeamPulse({ s, go }: { s: GameState; go: (tab: string) => void }) {
   const care = peopleCare(s);
   const risk = care.items.filter((x) => x.risk >= 0.3),
-    under = care.items.filter((x) => x.fixes.some((f) => f.l.startsWith("Raise"))),
+    under = care.items.filter((x) => raiseIn(x.fixes)),
     leaving = s.people.filter((p) => p.notice),
     openRoles = s.jobs.reduce((n, j) => n + (j.count ?? 1), 0),
     morale = Math.round(care.morale);
@@ -2535,7 +2510,7 @@ function TeamPulse({ s, go }: { s: GameState; go: (tab: string) => void }) {
                   <span style={{ minWidth: 0 }}>
                     <b>{tx(p.name)}</b> <span className="mute">· {titleOf(p)}</span>
                     <span className="dim tiny" style={{ display: "block" }}>
-                      {why.slice(0, 2).join(" · ")}
+                      {why.slice(0, 2).map(say).join(" · ")}
                     </span>
                   </span>
                 </span>
@@ -3277,9 +3252,10 @@ function PeopleCare({ s }: { s: GameState }) {
     [msg, setMsg] = useState(""),
     [all, setAll] = useState(false);
   const xs = all ? r.items : r.items.slice(0, 15),
-    who = r.by ? `${tx(r.by.name)} (${titleOf(r.by)})` : null;
+    head = s.people.find((p) => p.id === r.by),
+    who = head ? `${head.name} (${titleOf(head)})` : null;
   const lvl = (x: number) => (x >= 0.5 ? "var(--bad)" : x >= 0.3 ? "var(--warn)" : "var(--mute, #999)");
-  const under = r.items.filter((x) => x.fixes.some((f) => f.l.startsWith("Raise")));
+  const under = r.items.filter((x) => raiseIn(x.fixes));
   return (
     <div className="stack" style={{ gap: 14 }}>
       <div className="card stack" style={{ gap: 6 }}>
@@ -3312,8 +3288,7 @@ function PeopleCare({ s }: { s: GameState }) {
               className="btn sm"
               onClick={() => {
                 for (const x of under) {
-                  const f = x.fixes.find((y) => y.l.startsWith("Raise"))!;
-                  dispatch(f.act as never);
+                  dispatch({ t: "raise", id: x.id, pct: raiseIn(x.fixes)! });
                 }
                 setMsg(tr("Raised {{v0}} people to market.", { v0: under.length }));
               }}
@@ -3322,14 +3297,7 @@ function PeopleCare({ s }: { s: GameState }) {
             </button>
             <span className="tiny mute">
               {tr("+{{v0}}/month", {
-                v0: fmt$(
-                  Math.round(
-                    under.reduce(
-                      (a, x) => a + x.p.salary * ((x.fixes.find((y) => y.l.startsWith("Raise"))!.act as { pct: number }).pct / 100),
-                      0,
-                    ),
-                  ),
-                ),
+                v0: fmt$(Math.round(under.reduce((a, x) => a + x.p.salary * (raiseIn(x.fixes)! / 100), 0))),
               })}
             </span>
           </div>
@@ -3358,7 +3326,7 @@ function PeopleCare({ s }: { s: GameState }) {
                 <Av p={x.p} />
                 <div style={{ minWidth: 0 }}>
                   <b>{tx(x.p.name)}</b> <span className="mute">· {titleOf(x.p)}</span>
-                  <div className="tiny mute">{x.why.map(tx).join(" · ") || tr("low morale")}</div>
+                  <div className="tiny mute">{x.why.map(say).join(" · ") || tr("low morale")}</div>
                 </div>
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -3371,19 +3339,19 @@ function PeopleCare({ s }: { s: GameState }) {
                 </b>
                 {x.fixes.map((f) =>
                   f.act?.t === "raise" ? (
-                    <RaiseButton key={f.l} id={x.p.id} pct={f.act.pct} salary={x.p.salary} label={tx(f.l)} />
+                    <RaiseButton key={f.kind} id={x.id} pct={f.act.pct} salary={x.p.salary} label={say(f.l)} />
                   ) : (
                     <button
-                      key={f.l}
-                      className={"btn sm" + (f.open ? " ghost" : "")}
+                      key={f.kind}
+                      className={"btn sm" + (f.kind === "card" ? " ghost" : "")}
                       onClick={() => {
-                        if ((f as { go?: boolean }).go) openDeep("company", { company: "perks" });
-                        else if (f.open) openPerson(x.p.id);
+                        if (f.kind === "perks") openDeep("company", { company: "perks" });
+                        else if (f.kind === "card") openPerson(x.p.id);
                         else
-                          setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: tx(f.l), v1: x.p.name.split(" ")[0] }));
+                          setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: say(f.l), v1: x.p.name.split(" ")[0] }));
                       }}
                     >
-                      {tx(f.l)}
+                      {say(f.l)}
                     </button>
                   ),
                 )}
@@ -3520,7 +3488,7 @@ function TopPerformers({ s }: { s: GameState }) {
                   </div>
                   {x.flags.length > 0 && (
                     <div className="tiny" style={{ color: "var(--warn)" }}>
-                      {x.flags.join(" · ")}
+                      {x.flags.map(say).join(" · ")}
                     </div>
                   )}
                 </div>
@@ -3550,16 +3518,16 @@ function TopPerformers({ s }: { s: GameState }) {
                 </div>
                 {x.fixes.map((f) =>
                   f.act?.t === "raise" ? (
-                    <RaiseButton key={f.l} id={x.p.id} pct={f.act.pct} salary={x.p.salary} label={tx(f.l)} />
+                    <RaiseButton key={f.kind} id={x.id} pct={f.act.pct} salary={x.p.salary} label={say(f.l)} />
                   ) : (
                     <button
-                      key={f.l}
+                      key={f.kind}
                       className="btn sm"
                       onClick={() =>
-                        setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: tx(f.l), v1: x.p.name.split(" ")[0] }))
+                        setMsg(dispatch(f.act as never) || tr("{{v0}}: done for {{v1}}.", { v0: say(f.l), v1: x.p.name.split(" ")[0] }))
                       }
                     >
-                      {tx(f.l)}
+                      {say(f.l)}
                     </button>
                   ),
                 )}

@@ -1,7 +1,7 @@
 // [#400] Asking the rules on Dzygar what a screen shows: odds, estimates, advice (dzygar/game/src/ask.rs). Nothing in the
 // game changes. Who answers is plugged in: the game's kernel (src/ui/rules.ts), or the tests' (src/testPlay.ts).
 import type { Okr } from "./exec";
-import type { GameState, RoleId } from "./types";
+import type { GameState, RoleId, Sk } from "./types";
 
 export type Question =
   | {
@@ -22,8 +22,20 @@ export type Question =
         | "money"
         | "budget"
         | "lending"
-        | "league";
+        | "league"
+        | "staff"
+        | "care"
+        | "stars"
+        | "backOffice"
+        | "paces"
+        | "cutsDue";
     }
+  | { q: "person" | "asking"; id: string }
+  | { q: "offerOdds"; id: string; salary: number }
+  | { q: "applicantSkills"; role: string; sk: Sk; lead: number }
+  | { q: "starts"; role: string; level: number; sk: Sk }
+  | { q: "cutPlan"; ids?: string[]; care: boolean }
+  | { q: "severance"; cc: string; salary: number; years: number }
   | { q: "forecast"; months: number }
   | { q: "loanQuote"; id: string; amount: number; months: number }
   | { q: "rankAt"; revenue: number }

@@ -318,29 +318,37 @@ pub fn recruiting(s: &GameState) -> f64 {
 fn office_skill(p: &Person) -> f64 {
     (0.7 * *p.sk[3] + 0.3 * *p.sk[2]) / 100.0
 }
-/// The recruiter who runs a post: theirs already, or the least busy.
-fn recruiter(s: &mut GameState, at: usize) -> Option<usize> {
+/// The recruiter who runs a post: theirs already, or the least busy. Without a post, the least busy.
+pub fn recruiter_for(s: &GameState, j: Option<&JobPost>) -> Option<usize> {
     let day = *s.day;
-    let j = &s.jobs[at];
     let works = |p: &Person| p.notice.is_none_or(|d| *d == 0.0 || *d > day);
     let all = s.people.iter().enumerate();
     let all: Vec<_> = all
         .filter(|(_, p)| role_of(&p.role).dept == "people" && works(p))
         .collect();
-    if let Some((i, _)) = all.iter().find(|(_, p)| Some(&p.id) == j.rec.as_ref()) {
+    if let Some((i, _)) = all
+        .iter()
+        .find(|(_, p)| j.is_some_and(|j| Some(&p.id) == j.rec.as_ref()))
+    {
         return Some(*i);
     }
     let load = |p: &Person| {
-        let others = s.jobs.iter().filter(|x| x.id != j.id && x.brief.is_some());
+        let others = s
+            .jobs
+            .iter()
+            .filter(|x| j.is_none_or(|j| x.id != j.id) && x.brief.is_some());
         let n = others.filter(|x| x.rec.as_ref() == Some(&p.id)).count() as f64;
         n / ((0.3 + 0.7 * office_skill(p)) * 12.0)
     };
-    let (i, p) = *all.iter().min_by(|(_, a), (_, b)| {
+    let least = all.iter().min_by(|(_, a), (_, b)| {
         let better = || office_skill(b).total_cmp(&office_skill(a));
         load(a).total_cmp(&load(b)).then_with(better)
-    })?;
-    let id = p.id.clone();
-    s.jobs[at].rec = Some(id);
+    });
+    least.map(|(i, _)| *i)
+}
+fn recruiter(s: &mut GameState, at: usize) -> Option<usize> {
+    let i = recruiter_for(s, Some(&s.jobs[at]))?;
+    s.jobs[at].rec = Some(s.people[i].id.clone());
     Some(i)
 }
 

@@ -19,9 +19,8 @@ import { CNAME, POOL } from "./data/people";
 import { citiesIn } from "./data/offices";
 import { engOf, hasEntity, hqCountry, workCountry } from "./ledger";
 import { managerOf } from "./leadership";
-import { deptCap } from "./hr";
+import { backOffice } from "./hr";
 import { leadShare } from "./people";
-import { clamp } from "./models";
 
 export type Eng = "employee" | "contractor" | "freelance" | "eor";
 export const ENG_L: Record<Eng, string> = {
@@ -390,14 +389,7 @@ export function exposureOf(s: GameState, p: Person) {
 
 /** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms).
  *  Good counsel matters: the best lawyer's skill scales the team's effective coverage. */
-export function legalCov(s: GameState) {
-  const n = s.people.filter((p) => !p.founder).length,
-    d = deptCap(s, "legal");
-  if (!n || !d.cap) return 0;
-  const coverage = clamp((d.cap * 150) / Math.max(10, n), 0, 1),
-    quality = 0.5 + 0.5 * d.best;
-  return coverage * quality;
-}
+export const legalCov = (s: GameState) => backOffice(s).cover;
 /** Who can handle employment paperwork: HR (a recruiter) or Legal. */
 export const hrCan = (s: GameState) => s.people.some((p) => p.role === "recruiter" || p.role === "lawyer");
 

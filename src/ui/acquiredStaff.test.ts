@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { engOf, hasEntity, workCountry } from "../engine/ledger";
 
-import { onProbation, severanceOf } from "../engine/people";
+import { personCard, staffRow } from "../engine/people";
 import { trimPlan } from "../engine/acquisitions";
 import { Subsidiaries } from "./screens/Acquire";
 
@@ -65,8 +65,8 @@ describe("[#81] acquisitions: people and offices", () => {
     expect(o.leaseTo! - s.day).toBeGreaterThan(300);
     const them = s.people.filter((p) => p.acquired === s.day);
     expect(them).toHaveLength(12);
-    expect(them.every((p) => p.office === o.id && !onProbation(s, p))).toBe(true);
-    expect(severanceOf(s, them[1])).toBeGreaterThan(0);
+    expect(them.every((p) => p.office === o.id && !staffRow(s, p.id).probation)).toBe(true);
+    expect(personCard(s, them[1].id).severance.amt).toBeGreaterThan(0);
     let html = renderToStaticMarkup(createElement(Subsidiaries, { s }));
     expect(html).toContain("People who came with an acquisition");
     expect(html).toContain(them[1].name);

@@ -12281,5 +12281,13 @@
   "Days off": "Días libres",
   "Book days off": "Reservar días libres",
   "Up to {{max}} working days": "Hasta {{max}} días laborables",
-  "Between 1 and {{max}} working days.": "Entre 1 y {{max}} días laborables."
+  "Between 1 and {{max}} working days.": "Entre 1 y {{max}} días laborables.",
+  "{{role}} skill": "Habilidad de {{role}}",
+  "low morale ({{n}})": "moral baja ({{n}})",
+  "Raise {{n}}% to market": "Subir un {{n}}% hasta el mercado",
+  "Promote": "Ascender",
+  "exhausted (fatigue {{n}})": "agotamiento (fatiga {{n}})",
+  "Severance: {{n}} weeks' pay per year worked": "Indemnización: {{n}} semanas de sueldo por año trabajado",
+  "{{rule}} (up to {{n}} months)": "{{rule}} (hasta {{n}} meses)",
+  "{{country}}: labour code": "{{country}}: código laboral"
 }

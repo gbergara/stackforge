@@ -1,12 +1,11 @@
 // [#30] Partner and children: your choices, at sourced chances, with their costs and leave.
-import { act, familyTick, newGame } from "../testPlay";
+import { act, familyTick, newGame, hoursDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { childCost, fecundity, kidsCost, LOOK_P, onLeave } from "../engine/family";
 import { outgoings } from "../engine/life";
-import { hoursToday } from "../engine/people";
 import { dateOf } from "../engine/core";
 import { FamilyCard } from "./familyCard";
 import type { GameState } from "../engine/types";
@@ -50,7 +49,8 @@ describe("[#30] family", () => {
     expect(kidsCost(s)).toBeGreaterThan(0);
     act(s, { t: "family", a: "takeLeave" });
     expect(onLeave(s)).toBe(true);
-    expect(hoursToday(s, s.people.find((p) => p.founder)!)).toBe(0);
+    hoursDay(s);
+    expect(s.people.find((p) => p.founder)!.hours).toBe(0);
     const html = renderToStaticMarkup(createElement(FamilyCard, { s }));
     expect(html).toContain("On leave until");
     expect(html).toContain("born");

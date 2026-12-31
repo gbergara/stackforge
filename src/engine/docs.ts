@@ -3,7 +3,7 @@ import { eraReadout } from "./eras";
 import { tr } from "../i18n/core";
 import { ranking, fmtRev, fmtRank, stageOf } from "./ranking";
 import { budgetNow, budgetTotal } from "./budget";
-import { deptCap, hrCov, hrRetention, recruitCov, valuationSd } from "./hr";
+import { backOffice } from "./hr";
 // The Engine screen: every model the simulation uses, with formula, parameters, source and a live readout.
 import type { GameState } from "./types";
 import { rng, founder, fmt$ } from "./core";
@@ -11,7 +11,7 @@ import { CATS } from "./data/categories";
 import { hypeFactor, ratingNow, ticketRate, THETA, expectedFeatures, deliveredValue } from "./products";
 import { lending } from "./finance";
 import { gigLambda, projectLambda } from "./contracts";
-import { effOf, learnSpeed } from "./people";
+import { personCard, rested, staffRow } from "./people";
 import { inboundLambda } from "./hiring";
 import { graicunas } from "./leadership";
 import { advisor } from "./advisor";
@@ -21,7 +21,6 @@ import { livingCost } from "./people";
 import { passP } from "./career";
 import { TOP_MGR } from "./data/people";
 import { financeTier, forecast } from "./forecast";
-import { quitHazard, perfOf } from "./people";
 
 export interface Doc {
   id: string;
@@ -541,7 +540,7 @@ export const DOCS: Doc[] = [
       ["sick", "P = 2% per 10 points of F over 60"],
     ],
     ref: "Banister, E. W. et al. (1975). A systems model of training. Aust. J. Sports Med. 7. Pencavel, J. (2014). The productivity of working hours. Economic Journal 125.",
-    live: (s) => `you: F = ${founder(s).fatigue.toFixed(0)}, efficiency ${(effOf(founder(s).fatigue) * 100).toFixed(0)}%`,
+    live: (s) => `you: F = ${founder(s).fatigue.toFixed(0)}, efficiency ${(rested(founder(s).fatigue) * 100).toFixed(0)}%`,
   },
   {
     id: "learn",
@@ -554,7 +553,7 @@ export const DOCS: Doc[] = [
       ["m", "morale/80 × fast learner 1.4 × mentor 1.3 × manager 0.5"],
     ],
     ref: "Thurstone, L. L. (1919). The learning curve equation. Psychological Monographs 26(3).",
-    live: (s) => `your learning speed ×${learnSpeed(s, founder(s)).toFixed(2)}`,
+    live: (s) => `your learning speed ×${personCard(s, founder(s).id).learns.toFixed(2)}`,
   },
   {
     id: "morale",
@@ -641,8 +640,8 @@ export const DOCS: Doc[] = [
         .filter((p) => !p.founder)
         .slice(0, 3)
         .map((p) => {
-          const x = perfOf(s, p);
-          return `${p.name.split(" ")[0]} ${x ? "P" + Math.round(x.pct * 100) : "—"}`;
+          const { pct } = staffRow(s, p.id);
+          return `${p.name.split(" ")[0]} ${pct != null ? "P" + Math.round(pct * 100) : "—"}`;
         })
         .join(" · ") || "no employees",
   },
@@ -658,7 +657,7 @@ export const DOCS: Doc[] = [
       s.people
         .filter((p) => !p.founder)
         .slice(0, 4)
-        .map((p) => `${p.name.split(" ")[0]} ${(quitHazard(s, p) * 100).toFixed(1)}%/mo`)
+        .map((p) => `${p.name.split(" ")[0]} ${(staffRow(s, p.id).risk * 100).toFixed(0)}%/year`)
         .join(" · ") || "no employees",
   },
   {
@@ -1423,9 +1422,9 @@ export const DOCS: Doc[] = [
     p: [],
     ref: "Brogden (1949), When testing pays off; Schmidt & Hunter (1998), The validity and utility of selection methods in personnel psychology, Psychological Bulletin 124(2); Bauer (2010), Onboarding new employees, SHRM Foundation; Bloomberg BNA HR department benchmarks (HR staff ≈ 1.4–1.7 per 100 employees); Lee & Mitchell (1994), An alternative approach: the unfolding model of voluntary employee turnover, Academy of Management Review 19(1).",
     live: (s) => {
-      const c = deptCap(s, "people");
+      const { people: c, recruiting, hr, keeps } = backOffice(s);
       return c.cap
-        ? `capacity ${c.cap.toFixed(2)} · recruiting coverage ${Math.round(recruitCov(s) * 100)}% · HR coverage ${Math.round(hrCov(s) * 100)}% · quits ×${hrRetention(s).toFixed(2)}`
+        ? `capacity ${c.cap.toFixed(2)} · recruiting coverage ${Math.round(recruiting.coverage * 100)}% · HR coverage ${Math.round(hr * 100)}% · quits ×${keeps.toFixed(2)}`
         : "no recruiter: you hire and look after people yourself";
     },
   },
@@ -1722,9 +1721,9 @@ export const DOCS: Doc[] = [
     p: [],
     ref: "Campbell, Giglio & Pathak (2011), Forced sales and house prices, American Economic Review 101(5); Crosby, Lavers & Murdoch (1998), Property valuation variation and the margin of error in the UK, Journal of Property Research 15(4); Wheaton & Torto (1988).",
     live: (s) => {
-      const c = deptCap(s, "finance");
+      const { finance: c, error } = backOffice(s);
       return c.cap
-        ? `${c.who} leads it · capacity ${c.cap.toFixed(2)} · valuation error ±${Math.round(valuationSd(c.best) * 100)}% · deal chance ${Math.round(Math.min(0.45, 0.1 * c.cap) * 100)}%/week`
+        ? `${c.who} leads it · capacity ${c.cap.toFixed(2)} · valuation error ±${Math.round(error * 100)}% · deal chance ${Math.round(Math.min(0.45, 0.1 * c.cap) * 100)}%/week`
         : "no accountant: no deals, no advice";
     },
   },

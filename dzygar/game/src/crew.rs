@@ -105,13 +105,15 @@ pub fn lead_share(p: &Person) -> f64 {
     let by_level = [0.0, 0.0, 0.0, 0.3, 0.7, 0.8, 0.9, 0.95];
     by_level.get(*p.level as usize).copied().unwrap_or(0.0)
 }
+/// [M17] What tiredness leaves of a day's work (Pencavel 2014).
+pub fn rested(fatigue: f64) -> f64 {
+    if fatigue <= SUSTAIN {
+        return 1.0;
+    }
+    (1.0 - (fatigue - SUSTAIN) / 100.0).max(0.55)
+}
 fn labor(p: &Person) -> f64 {
-    let tired = if *p.fatigue <= SUSTAIN {
-        1.0
-    } else {
-        (1.0 - (*p.fatigue - SUSTAIN) / 100.0).max(0.55)
-    };
-    (*p.hours / 8.0) * tired
+    (*p.hours / 8.0) * rested(*p.fatigue)
 }
 /// Engineering, infrastructure and quality answer to one head.
 pub fn family(dept: &str) -> &str {

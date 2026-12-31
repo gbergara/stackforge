@@ -6,7 +6,7 @@ import { TICKETS_PER_DAY } from "./work";
 import { person } from "./core";
 import { roleOf } from "./data/people";
 import { ticketRate } from "./products";
-import { leadShare, perfOf } from "./people";
+import { leadShare } from "./people";
 
 /** [M34] Graicunas (1933): relationships a manager handles with n direct reports. */
 export const graicunas = (n: number) => n * (Math.pow(2, n - 1) + n - 1);
@@ -39,10 +39,4 @@ export function managerOf(s: GameState, p: Person): Person | null {
   );
   const senior = s.people.filter((x) => x !== p && !x.founder && leadShare(x) > 0 && x.level > p.level && x.level >= 4);
   return [...leads, ...senior].sort((a, b) => b.level - a.level || b.lead - a.lead)[0] ?? null;
-}
-/** [M120] What keeping someone is worth: the cost of replacing them, about 21% of a year's pay (Boushey & Glynn 2012),
- * ×2 for the top 20% (their output is hard to replace), ×0.3 for the bottom quarter. */
-export function keepValue(s: GameState, p: Person): number {
-  const pct = perfOf(s, p)?.pct ?? 0.5;
-  return p.salary * 12 * 0.21 * (pct >= 0.8 ? 2 : pct >= 0.5 ? 1.2 : pct < 0.25 ? 0.3 : 0.8);
 }

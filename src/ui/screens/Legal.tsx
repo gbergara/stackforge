@@ -1,7 +1,7 @@
 // [#253] Company → Legal: the in-house team, its effects, lawsuits, client collections and legal costs.
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState } from "../../engine";
-import { deptCap } from "../../engine/hr";
+import { backOffice } from "../../engine/hr";
 import { atRisk, legalCov, riskOf } from "../../engine/employment";
 import { suitForTx } from "../../engine/founders";
 import { clausesMatch, clauseText, template } from "../../engine/clauses";
@@ -39,7 +39,7 @@ const LEGAL_CATS = [
 export function Legal({ s }: { s: GameState }) {
   const [caseId, setCaseId] = useState("");
   const cov = legalCov(s),
-    d = deptCap(s, "legal"),
+    d = backOffice(s).legal,
     lawyers = s.people.filter((p) => roleOf(p.role).d === "legal"),
     risky = atRisk(s)
       .slice()

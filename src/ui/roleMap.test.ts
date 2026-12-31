@@ -9,7 +9,7 @@ import { Roles } from "./screens/Roles";
 
 describe("[#132] role map", () => {
   it("each delivery cell is the pace the work code uses", () => {
-    const rows = roleMatrix(2010);
+    const rows = roleMatrix(newGame(3), 2010);
     for (const r of rows)
       for (const [k, c] of Object.entries(r.tasks)) {
         const real = paceOn({ role: r.id, founder: false } as never, k as never);
@@ -20,7 +20,7 @@ describe("[#132] role map", () => {
     expect(dba.tasks.Backend).toEqual({ pace: 0.5, how: "side" });
     expect(dba.more.Database.how).toBe("own");
     expect(rows.some((r) => r.id === "sre")).toBe(true);
-    expect(roleMatrix(1999).some((r) => r.id === "sre")).toBe(false);
+    expect(roleMatrix(newGame(3), 1999).some((r) => r.id === "sre")).toBe(false);
   });
 
   it("the Roles screen shows the map with every role", () => {

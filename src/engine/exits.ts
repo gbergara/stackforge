@@ -5,7 +5,7 @@
 import type { GameState, Person } from "./types";
 import { dateOf } from "./core";
 import { ROLES, TOP_IC, TOP_MGR, roleOf } from "./data/people";
-import { craftOf } from "./people";
+import { staffRow } from "./people";
 
 export interface ExitRec {
   d: number;
@@ -29,7 +29,7 @@ export interface ExitRec {
   office?: string;
   tech?: string;
   salary?: number;
-  replaced?: boolean /** their skill in the role (craftOf) */;
+  replaced?: boolean /** their skill in the role  */;
   skill?: number;
   /** their record as it was on their last day (career log, pay, skills, technologies), for the former-employee card */
   /** the person as they left, with the name of their team */
@@ -116,7 +116,7 @@ const profileOf = (s: GameState, p: Person) => ({
   office: p.office,
   tech: Object.entries(p.tp ?? {}).sort((a, b) => b[1] - a[1])[0]?.[0],
   salary: p.salary,
-  skill: Math.round(craftOf(p.role, p.sk, p.care).v),
+  skill: Math.round(staffRow(s, p.id).craft.v),
 });
 /** [M100] Who to replace, for the Hiring panel: people serving their notice (soonest first; `d` = their last day),
  * then leavers of the last 12 months not yet replaced (newest first; not those let go on probation). */

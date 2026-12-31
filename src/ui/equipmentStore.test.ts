@@ -5,7 +5,8 @@ import { afterEach, expect, it } from "vitest";
 import { serialize, deserialize } from "../engine";
 
 import { gearInYear } from "../engine/data/gear";
-import { ergo, gearMorale, gearOutput, monMult, pcMult, pcSpeed, usedPCs } from "../engine/gear";
+import { personCard } from "../engine/people";
+import { ergo, gearOutput, monMult, pcMult, pcSpeed, usedPCs } from "../engine/gear";
 import { setLang } from "../i18n/core";
 import { gearStats, Upgrades } from "./screens/Company";
 
@@ -106,8 +107,10 @@ it("[#284] labels equipment terms and numbers consistently with the engine formu
   expect(html).not.toContain("adds up computer, screen, desk and chair");
   expect(ergo(p)).toBeGreaterThan(0);
   // a point of ergonomics is worth 0.5 gear morale, as the explanation says
-  const noErgo = { ...p, gear: { ...p.gear, chair: "kchair" } };
-  expect(gearMorale(s, p) - gearMorale(s, noErgo)).toBeCloseTo(0.5 * (chair.ergo ?? 0), 5);
+  const comfort = () => personCard(s, p.id).morale.parts.find((x) => x.k === "Equipment")?.v ?? 0,
+    withChair = comfort();
+  p.gear = { ...p.gear, chair: "kchair" };
+  expect(withChair - comfort()).toBeCloseTo(0.5 * (chair.ergo ?? 0), 5);
 
   setLang("es");
   const es = renderToStaticMarkup(createElement(Upgrades, { s, part: "gear" }));

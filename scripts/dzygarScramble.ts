@@ -12,7 +12,8 @@ import { accession, ymd } from "../src/engine/permits";
 import { CANDIDATES } from "../src/engine/data/permits";
 import { teamAsks } from "../src/engine/teamPage";
 import { feedMsg, type FeedText } from "../src/i18n/messages";
-import { probationDays } from "../src/engine/people";
+import { workPlace } from "../src/engine/people";
+import { probation } from "../src/engine/data/probation";
 import { marketRole, payWhere } from "../src/engine/wages";
 import { dayRate } from "../src/engine/data/gigs";
 import { CARS, HOMES } from "../src/engine/data/life";
@@ -469,7 +470,7 @@ export function scrambleCareers(s: GameState, seed: number) {
     if (p.track === "mgr") p.level = Math.min(7, p.level);
     p.morale = r.pick([r.range(2, 30), r.range(30, 95)]);
     p.salary = r.int(20, 300) * 50;
-    p.hired = r.chance(0.3) ? day - probationDays(s, p) + 10 : ago(9_000);
+    p.hired = r.chance(0.3) ? day - Math.round(probation(workPlace(s, p).cc) * 30.4) + 10 : ago(9_000);
     p.notice = maybe(0.1, day + r.int(-1, 9));
     p.internUntil = maybe(0.05, day + r.int(-9, 60));
     p.service = maybe(0.03, day - 9);

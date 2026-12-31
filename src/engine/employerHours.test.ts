@@ -1,11 +1,10 @@
-import { act, createProduct, newGame } from "../testPlay";
+import { act, createProduct, hoursDay, newGame } from "../testPlay";
 import { expect, it } from "vitest";
-import { hoursToday } from "./people";
 import { sharesOf } from "./work";
 
 it.each([0, 0.2, 0.5])("reserves employer hours only on workdays with side share %s", (v) => {
   const s = newGame(7);
-  s.start = new Date(1996, 0, 1).toISOString();
+  s.start = "1996-01-01T12:00:00";
   const founder = s.people.find((p) => p.founder)!;
   const product = createProduct(s, {
     name: "Ledger",
@@ -20,7 +19,7 @@ it.each([0, 0.2, 0.5])("reserves employer hours only on workdays with side share
   // Tuesday, New Year's Day, Saturday and Sunday.
   for (const day of [1, 0, 5, 6]) {
     s.day = day;
-    founder.hours = hoursToday(s, founder);
+    hoursDay(s);
     const shares = sharesOf(s, founder);
     const hours = (kind: string) => founder.hours * (shares.find((x) => x.target.kind === kind)?.share ?? 0);
     expect(hours("employer")).toBeCloseTo(day === 1 ? 8 : 0);

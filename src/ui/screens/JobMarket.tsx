@@ -12,8 +12,7 @@ import { CNAME, LV, isManagement, roleOf } from "../../engine/data/people";
 import { cityById, homeCc } from "../../engine/data/offices";
 import { ssRate } from "../../engine/data/countries";
 import { ROLE_OPTIONS } from "../../engine/hiring";
-import { moraleParts, quitHazard, titleOf, workPlace } from "../../engine/people";
-import { hrRetention } from "../../engine/hr";
+import { personCard, staffRow, titleOf, workPlace } from "../../engine/people";
 import { MERIT, WAGE_COUNTRIES, bandOf, forecast, heat, hireCost, marketRole, meritPlan, payWhere, percentileIn } from "../../engine/wages";
 import { Chart, Pill, Tabs } from "../kit";
 import { Flag, openPerson } from "../face";
@@ -42,8 +41,7 @@ type Row = { p: Person; med: number; pc: number; gap: number; risk: number };
 
 export function JobMarket({ s }: { s: GameState }) {
   const [tab, setTab] = useDeepTab<"overview" | "markets" | "planner" | "where">("jobmarket", "overview");
-  const staff = s.people.filter((p) => !p.founder),
-    retention = hrRetention(s);
+  const staff = s.people.filter((p) => !p.founder);
   const rows: Row[] = staff.map((p) => {
     const mgr = isManagement(p.track, p.level),
       med = marketRole(s, payWhere(s, p), p.role, p.level, s.day, false, mgr);
@@ -52,7 +50,7 @@ export function JobMarket({ s }: { s: GameState }) {
       med,
       pc: percentileIn(p.salary, med, p.level, mgr),
       gap: p.salary / Math.max(1, med) - 1,
-      risk: 1 - Math.pow(1 - quitHazard(s, p, retention), 12),
+      risk: staffRow(s, p.id).risk,
     };
   });
   return (
@@ -330,8 +328,8 @@ function Insights({ s, rows }: { s: GameState; rows: Row[] }) {
   const out: { k: string; t: string }[] = [];
   for (const r of [...rows].sort((a, b) => b.risk - a.risk).slice(0, 3))
     if (r.risk > 0.15) {
-      const drag = moraleParts(s, r.p)
-        .filter((x) => x.k !== "Base")
+      const drag = personCard(s, r.p.id)
+        .morale.parts.filter((x) => x.k !== "Base")
         .sort((a, b) => a.v - b.v)[0];
       out.push({
         k: "bad",

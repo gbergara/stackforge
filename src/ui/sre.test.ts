@@ -3,12 +3,15 @@ import { createProduct, makePerson, newGame, registerNow, tick } from "../testPl
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { relStart } from "../engine/people";
+import { ask } from "../engine/ask";
 import { reliability } from "../engine/reliability";
 import { dutyBuckets, productBuckets } from "../engine/work";
 import { Reliability } from "./screens/Products";
 import { PersonCard } from "./person";
 
+/** starting reliability, security and database skill of a Regular hire */
+const starts = (role: string, prog: number, ops: number) =>
+  ask<[rel: number, sec: number, db: number]>(newGame(1), { q: "starts", role, level: 2, sk: [prog, 0, ops, 0] });
 function setup() {
   const s = newGame(12, undefined, undefined, 2012);
   s.savings += 2000;
@@ -32,9 +35,9 @@ function setup() {
 
 describe("[#129] SRE", () => {
   it("ops engineers start with reliability skill; developers with a little; others none", () => {
-    expect(relStart("ops", 2, 70)).toBe(40);
-    expect(relStart("backend", 2, 40)).toBe(8);
-    expect(relStart("marketer", 2, 40)).toBe(0);
+    expect(starts("ops", 0, 70)[0]).toBe(40);
+    expect(starts("backend", 0, 40)[0]).toBe(8);
+    expect(starts("marketer", 0, 40)[0]).toBe(0);
     const { ops, dev } = setup();
     expect(ops.rel).toBeGreaterThan(dev.rel ?? 0);
   });

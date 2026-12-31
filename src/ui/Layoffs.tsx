@@ -1,28 +1,29 @@
 // [#355] Staff cuts: what they save, what they cost and what they do to the people who stay, before you decide.
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { fmt$, type GameState } from "../engine";
 import { roleOf } from "../engine/data/people";
-import { cancelMorale, cutsBy, cutsOnTable, layoffMorale, layoffOrder, layoffPlan, personCut, suggestLayoff } from "../engine/layoffs";
+import { cutsDue, layoffPlan } from "../engine/layoffs";
+import { person } from "../engine/core";
 import { CNAME } from "../engine/data/people";
 import { seatOf } from "../engine/exec";
 import { tr, tx } from "../i18n";
 import { Av, CardModal, Pill } from "./kit";
 import { dispatch } from "./store";
 
-const months = (m: number) => (m === Infinity ? "∞" : m > 120 ? tr("10+ yrs") : tr("{{n}} mo", { n: m.toFixed(1) }));
-const tone = (m: number) => (m < 6 ? "bad" : m < 12 ? "warn" : "good");
+const months = (m: number | null) => (m == null ? "∞" : m > 120 ? tr("10+ yrs") : tr("{{n}} mo", { n: m.toFixed(1) }));
+const tone = (m: number | null) => (m == null ? "good" : m < 6 ? "bad" : m < 12 ? "warn" : "good");
 
 export function Cuts({ s, close }: { s: GameState; close: () => void }) {
   const [care, setCare] = useState(true),
-    [ids, setIds] = useState(() => suggestLayoff(s, true)),
+    [ids, setIds] = useState(() => layoffPlan(s, undefined, true).ids),
     [all, setAll] = useState(false),
     [armed, setArmed] = useState(false),
-    order = useMemo(() => layoffOrder(s, care), [s, s.day, care]),
     plan = layoffPlan(s, ids, care),
-    by = cutsBy(s),
+    { order } = plan,
+    by = plan.by ? person(s, plan.by) : null,
     shown = all ? order : order.slice(0, Math.max(12, ids.length + 4)),
     broke = s.cash < plan.cost,
-    n = plan.people.length;
+    n = order.filter((x) => ids.includes(x.id)).length;
   return (
     <CardModal title={tr("Staff cuts")} close={close} wide>
       <div className="stack cuts" style={{ gap: 14 }}>
@@ -56,7 +57,7 @@ export function Cuts({ s, close }: { s: GameState; close: () => void }) {
             <dd className="bad">−{plan.hit}</dd>
           </div>
         </dl>
-        {plan.after <= plan.now && plan.now < 12 && (
+        {plan.now != null && plan.now < 12 && plan.after != null && plan.after <= plan.now && (
           <p className="small bad">
             {n
               ? tr(
@@ -90,27 +91,29 @@ export function Cuts({ s, close }: { s: GameState; close: () => void }) {
         </label>
         <fieldset className="cutlist">
           <legend className="small">{tr("Who goes: {{n}} chosen", { n })}</legend>
-          {shown.map((p) => {
-            const c = personCut(s, p, care);
+          {shown.map((c) => {
+            const p = person(s, c.id);
             return (
-              <label key={p.id} className="cutrow small">
-                <input
-                  type="checkbox"
-                  checked={ids.includes(p.id)}
-                  onChange={() => {
-                    setArmed(false);
-                    setIds(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id]);
-                  }}
-                />
-                <Av p={p} plain />
-                <span className="cutname">
-                  <b>{p.name}</b>
-                  <small className="mute">{tx(roleOf(p.role).l)}</small>
-                </span>
-                {c.only && <Pill k="warn">{tr("the only one in this role")}</Pill>}
-                <span className="num good">{tr("−{{v0}}/mo", { v0: fmt$(c.saves) })}</span>
-                <span className="num mute">{tr("{{v0}} once", { v0: fmt$(c.cost) })}</span>
-              </label>
+              p && (
+                <label key={p.id} className="cutrow small">
+                  <input
+                    type="checkbox"
+                    checked={ids.includes(p.id)}
+                    onChange={() => {
+                      setArmed(false);
+                      setIds(ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id]);
+                    }}
+                  />
+                  <Av p={p} plain />
+                  <span className="cutname">
+                    <b>{p.name}</b>
+                    <small className="mute">{tx(roleOf(p.role).l)}</small>
+                  </span>
+                  {c.only && <Pill k="warn">{tr("the only one in this role")}</Pill>}
+                  <span className="num good">{tr("−{{v0}}/mo", { v0: fmt$(c.saves) })}</span>
+                  <span className="num mute">{tr("{{v0}} once", { v0: fmt$(c.cost) })}</span>
+                </label>
+              )
             );
           })}
         </fieldset>
@@ -158,7 +161,9 @@ export function Cuts({ s, close }: { s: GameState; close: () => void }) {
 /** On Leadership: cuts to consider, cuts announced, or the mood after a round. */
 export function CutsCard({ s, open }: { s: GameState; open: () => void }) {
   const w = s.layoffNotice,
-    mood = Math.round(layoffMorale(s)),
+    cuts = cutsDue(s),
+    mood = Math.round(cuts.mood),
+    back = Math.round(cuts.back),
     last = s.layoffs?.at(-1);
   if (w)
     return (
@@ -173,11 +178,11 @@ export function CutsCard({ s, open }: { s: GameState; open: () => void }) {
           </div>
         </div>
         <button type="button" className="btn sm" onClick={() => dispatch({ t: "layoffCancel" })}>
-          {tr("Call it off (morale {{v0}})", { v0: cancelMorale(s) >= 0 ? "+" + cancelMorale(s) : cancelMorale(s) })}
+          {tr("Call it off (morale {{v0}})", { v0: "+" + back })}
         </button>
       </div>
     );
-  if (!cutsOnTable(s) && !mood) return null;
+  if (!cuts.due && !mood) return null;
   return (
     <div className="card row between wrap" style={{ gap: 10 }}>
       <div>
@@ -192,7 +197,7 @@ export function CutsCard({ s, open }: { s: GameState; open: () => void }) {
             : tr("More income or other cuts come first. Letting people go is the last resort: it hits morale hard.")}
         </div>
       </div>
-      {cutsOnTable(s) && (
+      {cuts.due && (
         <button type="button" className="btn sm ghost" onClick={open}>
           {tr("Look at staff cuts")}
         </button>

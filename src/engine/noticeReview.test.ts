@@ -1,4 +1,5 @@
 // [#181] When someone gives notice: list what depends on them, offer one-click cover, and surface long-overdue promotions.
+import { say } from "../i18n/messages";
 import { act, createProduct, makePerson, moraleAndCareers, newGame, noticeDecision, registerNow, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState } from "./index";
@@ -164,7 +165,7 @@ describe("[#181] notice review", () => {
     p.notice = undefined;
     const item = peopleCare(s).items.find((x) => x.p.id === p.id);
     expect(item).toBeTruthy();
-    expect(item!.why.join(" ")).toContain("ready for promotion for 1138 days");
+    expect(item!.why.map(say).join(" ")).toContain("ready for promotion for 1138 days");
     expect(item!.fixes.some((f) => f.act?.t === "promote")).toBe(true);
     // next promotion round they ask again even if the earlier request was not refused or answered
     s.promoRounds = [dateOf(s).getMonth()];

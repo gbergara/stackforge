@@ -60,10 +60,3 @@ export const MAX_DAYS_OFF = 10;
 export function daysOffMax(s: GameState): number {
   return s.employment ? Math.min(MAX_DAYS_OFF, Math.max(0, Math.floor(jobHolidays(s).left))) : MAX_DAYS_OFF;
 }
-/** [M61] Rest and morale: a holiday lifts morale while it lasts, and the glow fades over about a month (de Bloom et al. 2009). */
-export function holidayGlow(s: GameState, p: Person): number {
-  if (onVacation(s, p)) return 8;
-  if (p.vacEnd == null) return 0;
-  const k = s.day - p.vacEnd;
-  return k >= 0 && k < 30 ? Math.round(6 * (1 - k / 30)) : 0;
-}

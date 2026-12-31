@@ -2,17 +2,20 @@
 use std::collections::{HashMap, HashSet};
 
 use indexmap::IndexMap;
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::Reply;
-use crate::careers::{probation_days, standings};
+use crate::careers::{probation_days, quit_base, standings};
 use crate::crew::{is_c_level, is_founder};
 use crate::cuts::could_save;
 use crate::feed::{feed, msg};
+use crate::hr::keeps;
 use crate::js::{euros, fixed, pow, round};
 use crate::json::{Map, Num};
 use crate::leavers::{Why, expire_decisions, first_word, forget, record};
 use crate::money::spend;
+use crate::morale;
 use crate::outsourcing::employer_security;
 use crate::permits::today;
 use crate::runway::{EASY_MONTHS, SAFE_MONTHS, pace};
@@ -37,7 +40,10 @@ fn quit_rate(share: f64, care: bool) -> f64 {
     }
     (0.13 * pow(share / 0.005, 0.058) - 0.104).max(0.0) * if care { 0.67 } else { 1.0 }
 }
-/// Annual extra quit risk from rounds still in their 12-month memory.
+/// Annual extra quit risk from past rounds, plus one more of a share of the staff.
+fn quit_after(s: &GameState, share: f64, care: bool) -> f64 {
+    1.0 - (1.0 - quit_extra(s)) * (1.0 - quit_rate(share, care))
+}
 pub fn quit_extra(s: &GameState) -> f64 {
     let mut survive = 1.0;
     for r in s.layoffs.iter().flatten() {
@@ -73,7 +79,7 @@ fn leave_cost(s: &GameState, p: &Person, care: bool, broke: bool) -> f64 {
 }
 
 /// Who would go first: the least useful for what they cost, and never lightly the last one of a role.
-fn order(s: &GameState, broke: bool) -> Vec<(usize, f64)> {
+fn order(s: &GameState, broke: bool, care: bool) -> Vec<(usize, f64)> {
     struct Row {
         i: usize,
         keep: f64,
@@ -95,7 +101,7 @@ fn order(s: &GameState, broke: bool) -> Vec<(usize, f64)> {
         Row {
             i,
             keep: *p.salary * 12.0 * 0.21 * worth,
-            cost: leave_cost(s, p, false, broke),
+            cost: leave_cost(s, p, care, broke),
             month: saves(s, p).max(1.0),
         }
     };
@@ -122,12 +128,12 @@ fn order(s: &GameState, broke: bool) -> Vec<(usize, f64)> {
 }
 
 /// The fewest people whose leaving makes the money last a year, or as long as it can.
-fn suggest(s: &GameState) -> Vec<(usize, f64)> {
+fn suggest(s: &GameState, care: bool) -> Vec<(usize, f64)> {
     let now = pace(s, 0.0);
     if now.net >= 0.0 {
         return Vec::new();
     }
-    let mut all = order(s, true);
+    let mut all = order(s, true, care);
     let mut net = now.net + could_save(s);
     let mut cash = now.cash;
     let start = cash.max(0.0) / -net.min(-1e-9);
@@ -241,9 +247,17 @@ fn carry_out(s: &mut GameState, ids: &[String], care: bool) -> Reply {
     feed(s, "bad", head, body, None, None);
     Some(msg("{{n}} people have left.", &[("n", n.into())]))
 }
+/// A consultation the law asks for before letting so many people go.
+#[derive(Serialize)]
+pub struct Rule {
+    cc: String,
+    n: f64,
+    staff: f64,
+    days: f64,
+}
 /// Days of consultation the law asks for, for the staff cuts of a country together. Rules outside the EU/EEA, UK
 /// and US come from `tables().dismissals` (`src/engine/data/dismissals.ts`).
-fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
+fn consultation(s: &GameState, going: &[&Person]) -> Option<Rule> {
     let own = |p: &&&Person| !matches!(engaged(s, p), "contractor" | "freelance");
     let mut by: IndexMap<&str, f64> = IndexMap::new();
     for p in going.iter().filter(own) {
@@ -251,7 +265,13 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
     }
     let from = &tables().permits.eea_from;
     let day = today(s);
-    let mut days: Option<f64> = None;
+    let mut rule: Option<Rule> = None;
+    let mut asks = |cc: &str, n: f64, staff: f64, days: f64| {
+        if rule.as_ref().is_none_or(|r| days > r.days) {
+            let cc = cc.to_owned();
+            rule = Some(Rule { cc, n, staff, days });
+        }
+    };
     for (cc, now) in by {
         let past = |within: f64| {
             let recent = s
@@ -272,7 +292,7 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
         if cc == "US" {
             let (n, all) = (now + past(30.0), here + past(30.0));
             if all >= 100.0 && n >= 50.0 && (n >= all / 3.0 || n >= 500.0) {
-                days = Some(60.0);
+                asks(cc, n, all, 60.0);
             }
             continue;
         }
@@ -284,7 +304,7 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
                 } else {
                     30.0
                 };
-                days = Some(days.unwrap_or(0.0).max(wait));
+                asks(cc, n, here + past(90.0), wait);
             }
             continue;
         }
@@ -301,7 +321,7 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
                 f64::INFINITY
             };
             if n >= least {
-                days = Some(days.unwrap_or(0.0).max(30.0));
+                asks(cc, n, all, 30.0);
             }
             continue;
         }
@@ -325,11 +345,11 @@ fn consultation(s: &GameState, going: &[&Person]) -> Option<f64> {
                 }
             };
             if hit {
-                days = Some(days.unwrap_or(0.0).max(r.days));
+                asks(cc, n, all, r.days);
             }
         }
     }
-    days
+    rule
 }
 /// You announce staff cuts: they happen at once, or after the consultation the law asks for.
 pub fn announce(s: &mut GameState, ids: &[String], care: bool) -> Reply {
@@ -353,7 +373,7 @@ pub fn announce(s: &mut GameState, ids: &[String], care: bool) -> Reply {
     let days = consultation(s, &going);
     let list: Vec<String> = going.iter().map(|p| p.id.clone()).collect();
     s.jobs.clear(); // nobody hires and lets go at the same time
-    let Some(days) = days else {
+    let Some(Rule { days, .. }) = days else {
         return carry_out(s, &list, care);
     };
     let n = list.len() as f64;
@@ -383,6 +403,131 @@ pub fn call_off(s: &mut GameState) -> Reply {
     Some(msg("Called off.", &[]))
 }
 
+/// Someone who could go.
+#[derive(Serialize)]
+struct Cut {
+    id: String,
+    /// a month, and once
+    saves: f64,
+    cost: f64,
+    /// nobody else does their job
+    only: bool,
+}
+/// Staff cuts to look at: who, and what they would do.
+#[derive(Serialize)]
+pub struct Plan {
+    /// who put it together: finance or the CEO, if you have them
+    by: Option<String>,
+    /// from the least costly to lose
+    order: Vec<Cut>,
+    ids: Vec<String>,
+    /// saved a month by the people, and by cuts that cost nobody their job
+    saves: f64,
+    other: f64,
+    /// paid once
+    cost: f64,
+    /// months the money lasts, before and after; none: it doesn't run out
+    now: Option<f64>,
+    after: Option<f64>,
+    /// morale points everyone who stays loses
+    hit: f64,
+    /// more people expected to quit within six months
+    quits: f64,
+    /// what those who stay get done, against today
+    output: f64,
+    rule: Option<Rule>,
+}
+/// A plan for the people chosen, or for those it would suggest itself.
+pub fn plan(s: &GameState, ids: Option<Vec<String>>, care: bool) -> Plan {
+    let now = pace(s, 0.0);
+    let broke = now.net < 0.0;
+    let ids = ids.unwrap_or_else(|| {
+        let all = suggest(s, care).into_iter();
+        all.map(|(i, _)| s.people[i].id.clone()).collect()
+    });
+    let staff: Vec<&Person> = s.people.iter().filter(|p| !is_founder(p)).collect();
+    let goes = |p: &Person| can_go(p) && ids.contains(&p.id);
+    let (going, stay): (Vec<&Person>, Vec<&Person>) = staff.iter().partition(|p| goes(p));
+    let save = going.iter().fold(0.0, |a, p| a + saves(s, p));
+    let cost = |a, p: &&Person| a + leave_cost(s, p, care, broke);
+    let cost = round(going.iter().fold(0.0, cost));
+    let other = could_save(s);
+    let net = now.net + save + other;
+    let after = if net < 0.0 {
+        (now.cash - cost).max(0.0) / -net
+    } else if now.cash > cost {
+        f64::INFINITY
+    } else {
+        0.0
+    };
+    let share = going.len() as f64 / (staff.len() as f64).max(1.0);
+    let hit = if going.is_empty() {
+        0.0
+    } else {
+        hit(share, care)
+    };
+    let (kept, before, later) = (keeps(s), quit_extra(s), quit_after(s, share, care));
+    let half_year = |risk: f64| 1.0 - pow(1.0 - risk.min(0.99), 6.0);
+    let (mut quits, mut was, mut is) = (0.0, 0.0, 0.0);
+    for p in &stay {
+        let base = quit_base(s, p, kept);
+        if base > 0.0 {
+            quits += half_year(quit_risk(base, later)) - half_year(quit_risk(base, before));
+        }
+        was += (*p.morale / 75.0).min(1.15);
+        is += ((*p.morale - hit).clamp(1.0, 100.0) / 75.0).min(1.15);
+    }
+    let cut = |(i, cost): (usize, f64)| {
+        let p = &s.people[i];
+        Cut {
+            id: p.id.clone(),
+            saves: round(saves(s, p)),
+            cost: round(cost),
+            only: staff.iter().filter(|x| x.role == p.role).count() == 1,
+        }
+    };
+    let finite = |m: f64| m.is_finite().then_some(m);
+    Plan {
+        by: proposer(s).map(|p| p.id.clone()),
+        order: order(s, broke, care).into_iter().map(cut).collect(),
+        saves: round(save),
+        other,
+        cost,
+        now: finite(now.months),
+        after: finite(after),
+        hit: round(hit),
+        quits,
+        output: if was > 0.0 { is / was } else { 1.0 },
+        rule: consultation(s, &going),
+        ids,
+    }
+}
+/// Finance, or a hired CEO.
+fn proposer(s: &GameState) -> Option<&Person> {
+    let cfo = seat_holder(s, "finance").filter(|p| !is_founder(p));
+    cfo.or_else(|| s.people.iter().find(|p| p.role == "ceo" && !is_founder(p)))
+}
+/// Where staff cuts stand: whether it is time to talk about them, and what they do to morale today.
+#[derive(Serialize)]
+pub struct Cuts {
+    due: bool,
+    mood: f64,
+    /// morale points back if announced cuts are called off
+    back: f64,
+}
+pub fn cuts(s: &GameState) -> Cuts {
+    let now = pace(s, 0.0);
+    let staff = s.people.iter().filter(|p| can_go(p)).count();
+    let mood = morale::job_cuts(s);
+    let mut calm = s.clone();
+    calm.layoff_notice = None;
+    Cuts {
+        due: s.company.is_some() && now.net < 0.0 && now.months < EASY_MONTHS && staff > 1,
+        mood,
+        back: morale::job_cuts(&calm) - mood,
+    }
+}
+
 pub fn layoffs(s: &mut GameState) {
     let day = *s.day;
     if let Some(x) = s.layoff_notice.take_if(|x| day >= *x.due) {
@@ -392,9 +537,7 @@ pub fn layoffs(s: &mut GameState) {
     if day % 30.0 != 20.0 || day - asked < 90.0 || hiring_freeze(s) {
         return;
     }
-    let cfo = seat_holder(s, "finance").filter(|p| !is_founder(p));
-    let ceo = || s.people.iter().find(|p| p.role == "ceo" && !is_founder(p));
-    let Some(by) = cfo.or_else(ceo).map(|p| first_word(&p.name)) else {
+    let Some(by) = proposer(s).map(|p| first_word(&p.name)) else {
         return;
     };
     let now = pace(s, 0.0);
@@ -402,7 +545,7 @@ pub fn layoffs(s: &mut GameState) {
     if s.company.is_none() || now.net >= 0.0 || now.months >= SAFE_MONTHS || staff < 2 {
         return;
     }
-    let who = suggest(s);
+    let who = suggest(s, false);
     if who.is_empty() {
         return;
     }
@@ -438,4 +581,23 @@ pub fn layoffs(s: &mut GameState) {
     }
     choices.push((msg("Not now", &[]), json!({ "t": "noop" })));
     feed(s, "decision", head, body, Some(choices), None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Trevor & Nyberg (2008), and care that softens it.
+    #[test]
+    fn extra_quits_match_the_published_rates() {
+        let year = |h: f64| 1.0 - pow(1.0 - h, 12.0);
+        for (share, rate) in [(0.005, 0.026), (0.02, 0.037), (0.05, 0.045), (0.1, 0.051)] {
+            let extra = quit_rate(share, false);
+            assert!((extra - rate).abs() < 0.0005, "{share}: {extra}");
+            assert!((year(quit_risk(0.0, extra)) - extra).abs() < 1e-10);
+            assert!((year(quit_risk(0.02, extra)) - year(0.02) - extra).abs() < 1e-10);
+        }
+        assert!((quit_rate(0.05, true) - quit_rate(0.05, false) * 0.67).abs() < 1e-10);
+        assert_eq!(quit_rate(0.0, false), 0.0);
+    }
 }

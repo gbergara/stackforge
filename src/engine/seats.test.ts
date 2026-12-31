@@ -22,7 +22,7 @@ import { newTeamNeed, teamForRole } from "./teamPage";
 import { seatStatus } from "./seatStatus";
 import { legalCov, riskOf } from "./employment";
 import { financeTier, forecast } from "./forecast";
-import { hrCov, hrRetention, deptCap } from "./hr";
+import { backOffice } from "./hr";
 import { salesLead } from "./contracts";
 import { marketReading } from "./productAdvice";
 import { reliability } from "./reliability";
@@ -251,7 +251,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 80, 90] as Sk });
     expect(X.seatHolder(s, "finance").who?.id).toBe(cfo.id);
     expect(financeTier(s)).toBe(2);
-    expect(deptCap(s, "finance").cap).toBeGreaterThan(0);
+    expect(backOffice(s).finance.cap).toBeGreaterThan(0);
     expect(forecast(s).advice.length).toBeGreaterThan(0);
     expect(seatStatus(s, "finance").facts.find((f) => f.k === "financeTier")?.v).toBe(2);
     const r = openSeatProposal(
@@ -269,11 +269,11 @@ describe("[#272] C-level seats have real, visible effects", () => {
 
   it("Head of People: counts as HR capacity, improves retention, and proposes pay goals", () => {
     const s = setup(150);
-    expect(hrCov(s)).toBe(0);
+    expect(backOffice(s).hr).toBe(0);
     const chro = hire(s, "recruiter", { track: "mgr", level: 7, lead: 100, sk: [40, 40, 60, 90] as Sk });
     expect(X.seatHolder(s, "people").who?.id).toBe(chro.id);
-    expect(hrCov(s)).toBeGreaterThan(0);
-    expect(hrRetention(s)).toBeLessThan(1);
+    expect(backOffice(s).hr).toBeGreaterThan(0);
+    expect(backOffice(s).keeps).toBeLessThan(1);
     expect(seatStatus(s, "people").facts.find((f) => f.k === "hrCoverage")?.v).toBeGreaterThan(0);
     const r = openSeatProposal(
       () => {

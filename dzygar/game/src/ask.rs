@@ -9,8 +9,9 @@ use crate::json::Num;
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, banks, budget, cuts, exec, first_steps, forecast, goals, league, ma_history, plans,
-    privacy, product_advice, pulse, quarter, reliability, seats, strategist, strategy, team_page,
+    alerts, banks, budget, cuts, exec, first_steps, forecast, goals, hiring, layoffs, league,
+    ma_history, offices, people_page, plans, privacy, product_advice, pulse, quarter, reliability,
+    seats, severance, strategist, strategy, team_page,
 };
 
 #[derive(Deserialize)]
@@ -80,6 +81,53 @@ enum Question {
     AllHands {
         quarter: String,
     },
+    /// everyone at the company: what they are doing, their risk of leaving and how they compare
+    Staff,
+    /// all about one person
+    Person {
+        id: String,
+    },
+    /// the chance someone takes a promotion at a pay
+    OfferOdds {
+        id: String,
+        salary: Num,
+    },
+    /// who may leave, why, and what would help
+    Care,
+    /// who does the most work
+    Stars,
+    /// what People, Finance and Legal can take on
+    BackOffice,
+    /// what each way of working does to people
+    Paces,
+    /// the thirteen skills of an applicant
+    ApplicantSkills {
+        role: String,
+        sk: [Num; 4],
+        lead: Num,
+    },
+    /// reliability, security and database skills of a role on a first day, for a level and its four skills
+    Starts {
+        role: String,
+        level: Num,
+        sk: [Num; 4],
+    },
+    /// whether to talk about staff cuts, and the plan for some people or the one it suggests
+    CutsDue,
+    CutPlan {
+        ids: Option<Vec<String>>,
+        care: bool,
+    },
+    /// what the law of a country asks for when someone goes
+    Severance {
+        cc: String,
+        salary: Num,
+        years: Num,
+    },
+    /// the rent finance would ask for an office
+    Asking {
+        id: String,
+    },
     /// every company bought, merged, sold or closed
     Deals,
     /// the team someone hired for a role would join
@@ -145,6 +193,25 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         }
         Question::Quarters => json(&quarter::quarters(s)),
         Question::AllHands { quarter } => json(&quarter::page(&mut s.clone(), &quarter)),
+        Question::Staff => json(&people_page::staff(s)),
+        Question::Person { id } => json(&people_page::card(s, &id)),
+        Question::OfferOdds { id, salary } => json(&people_page::offer_odds(s, &id, *salary)),
+        Question::Care => json(&people_page::care(s)),
+        Question::Stars => json(&people_page::stars(s)),
+        Question::BackOffice => json(&people_page::back_office(s)),
+        Question::Paces => json(&people_page::paces()),
+        Question::ApplicantSkills { role, sk, lead } => {
+            json(&hiring::first_day_skills(&role, sk, *lead))
+        }
+        Question::Starts { role, level, sk } => {
+            json(&hiring::starts(&role, *level, *sk[0], *sk[2]))
+        }
+        Question::CutsDue => json(&layoffs::cuts(s)),
+        Question::CutPlan { ids, care } => json(&layoffs::plan(s, ids, care)),
+        Question::Severance { cc, salary, years } => {
+            json(&severance::by_law(s, &cc, *salary, *years, false))
+        }
+        Question::Asking { id } => json(&offices::asking(s, &id)),
         Question::Deals => json(&ma_history::deals(s)),
         Question::Teams => json(&team_page::teams(&mut s.clone())),
         Question::TeamFor {

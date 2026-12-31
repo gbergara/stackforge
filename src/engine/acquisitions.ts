@@ -7,7 +7,7 @@
 // 70–90% fail to meet expectations). Growth then follows Gibrat (proportionate random growth with momentum).
 // Goodwill is amortised over 10 years (Spain's PGC since 2016).
 import type { Agreement, StaffRequest, Stance } from "./placements";
-import type { GameState, Person } from "./types";
+import type { GameState } from "./types";
 import { severance } from "./labour";
 import { dateOf } from "./core";
 import { psMultiple } from "./ranking";
@@ -128,11 +128,7 @@ const avgPay = (x: Sub) => (x.rev * (1 - x.margin) * STAFF_SHARE) / Math.max(1, 
 export function trimPlan(s: GameState, x: Sub, n: number) {
   n = Math.max(0, Math.min(x.heads - 1, Math.round(n)));
   const k = (x.heads - n) / x.heads,
-    one = severance(
-      s,
-      { salary: avgPay(x), hired: s.day - 3 * 365, cc: x.cc ?? "ES", eng: "eor", founder: false, mode: "remote" } as unknown as Person,
-      false,
-    ).amt,
+    one = severance(s, x.cc ?? "ES", avgPay(x), 3).amt,
     rev = x.rev * Math.pow(k, LABOUR_ELASTICITY),
     cost = x.rev * (1 - x.margin) * (STAFF_SHARE * k + (1 - STAFF_SHARE) * (rev / Math.max(1, x.rev)));
   return { n, cost: Math.round(one * n), rev, margin: clamp(1 - cost / Math.max(1, rev), -0.5, 0.6), k };

@@ -113,6 +113,8 @@ const part =
   (n: number) =>
   (s: GameState): void =>
     void send(s, new Uint8Array([n]));
+/** the hours everyone works today, and how tired they get */
+export const hoursDay = part(2);
 export const learnTick = part(1);
 /** the day of every product */
 export const productDays = part(4);

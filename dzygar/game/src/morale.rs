@@ -143,10 +143,22 @@ impl GameState {
     }
 }
 
+/// Months since someone's last raise or promotion.
+pub fn since_raise(s: &GameState, p: &Person) -> f64 {
+    let day = *s.day;
+    let log = p.log.as_deref().unwrap_or_default();
+    let raised = |e: &&crate::state::CareerEv| {
+        (e.k == "pay" && *e.sal > e.was.map_or(0.0, |w| *w)) || e.k == "promo"
+    };
+    let known = if log.is_empty() { day - 365.0 } else { -1e9 };
+    let raises = log.iter().filter(raised);
+    let last = raises.fold(p.hired.max(known), |a, e| a.max(*e.d));
+    (day - last) / 30.4
+}
+
 /// Everything that moves someone's morale now, by name. `team` is theirs, from the roster.
 pub fn parts(s: &GameState, team: &Roster, i: usize) -> Vec<(&'static str, f64)> {
     let p = &s.people[i];
-    let day = *s.day;
     let mut out = Vec::with_capacity(12);
     let mut add = |k: &'static str, v: f64| {
         if v.abs() >= 0.05 {
@@ -165,16 +177,7 @@ pub fn parts(s: &GameState, team: &Roster, i: usize) -> Vec<(&'static str, f64)>
         let gap = *p.salary / s.local_market(p, *p.level).max(1.0) - 1.0;
         add("Pay vs market", 40.0 * gap);
         // [M85] after 18 months without a raise, each further 6 months costs 2 (Adams 1963, equity theory)
-        let log = p.log.as_deref().unwrap_or_default();
-        let raised = |e: &&crate::state::CareerEv| {
-            (e.k == "pay" && *e.sal > e.was.map_or(0.0, |w| *w)) || e.k == "promo"
-        };
-        let known = if log.is_empty() { day - 365.0 } else { -1e9 };
-        let last = log
-            .iter()
-            .filter(raised)
-            .fold(p.hired.max(known), |a, e| a.max(*e.d));
-        let stale = (day - last) / 30.4;
+        let stale = since_raise(s, p);
         if stale > 18.0 {
             let costs = (2.0 * ((stale - 18.0) / 6.0).ceil()).min(8.0);
             add(

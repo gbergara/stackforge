@@ -2,11 +2,11 @@
 import { makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { Person } from "./index";
-import { hrRetention, peopleCare } from "./hr";
-import { quitHazard } from "./people";
+import { peopleCare } from "./hr";
+import { staff } from "./people";
 
 describe("[#320] batched quit risk", () => {
-  it("accepts a precomputed retention multiplier and peopleCare sums the same risks", () => {
+  it("peopleCare sums everyone's own risk", () => {
     const s = newGame(320, "mad", "PerfCo", 2012);
     s.savings += 2000;
     registerNow(s, "PerfCo", "llc");
@@ -20,9 +20,7 @@ describe("[#320] batched quit risk", () => {
       p.hired = s.day - 100;
       s.people.push(p);
     }
-    const retention = hrRetention(s);
-    for (const p of s.people) expect(quitHazard(s, p, retention)).toBeCloseTo(quitHazard(s, p), 12);
-    const direct = s.people.filter((p) => !p.founder).reduce((a, p) => a + 1 - Math.pow(1 - quitHazard(s, p), 12), 0);
+    const direct = staff(s).reduce((a, x) => a + x.risk, 0);
     expect(peopleCare(s).leavers).toBeCloseTo(direct, 10);
   });
 });

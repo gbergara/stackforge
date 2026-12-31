@@ -59,7 +59,7 @@ describe("[#95] the job contract", () => {
     const c = jobContract(s)!;
     expect(c.onProb).toBe(false);
     expect(c.notice.days).toBe(15);
-    expect(c.severance.amt).toBeGreaterThan(0);
+    expect(c.severance!.amt).toBeGreaterThan(0);
     act(s, { t: "resign" });
     expect(s.employment?.leaving).toBe(s.day + 15);
     for (let i = 0; i < 14; i++) tick(s);

@@ -1,4 +1,4 @@
-import type { GameState, Person } from "./types";
+import type { GameState } from "./types";
 import { year } from "./core";
 import { cityById, homeCityOf } from "./data/offices";
 import { probation } from "./data/probation";
@@ -26,7 +26,7 @@ export function jobContract(s: GameState) {
     pays = paysAYear(cc);
   const notice = resignNotice(cc, yrs);
   // what they'd owe you if they let you go: the severance law for someone in your seat
-  const sev = severance(s, { salary: e.salary, hired: e.since, cc, eng: "eor", founder: false } as unknown as Person, onProb);
+  const sev = onProb ? null : severance(s, cc, e.salary, yrs);
   return {
     cc,
     city: city.l,

@@ -5,7 +5,7 @@ import { dispatch } from "../store";
 import { fmt$, shortDate, type GameState } from "../../engine";
 import { useState } from "react";
 import { ddCost, subValue, worth, PREMIUM, MERGE_MAX, trimPlan, type Sub } from "../../engine/acquisitions";
-import { severanceOf, titleOf } from "../../engine/people";
+import { personCard, titleOf } from "../../engine/people";
 import { openPerson } from "../face";
 import { fmtRev, rankAtRev, fmtRank } from "../../engine/ranking";
 import { money } from "../../engine/forecast";
@@ -263,13 +263,13 @@ function AcquiredStaff({ s }: { s: GameState }) {
               </td>
               <td className="r num">{fmt$(p.salary)}</td>
               <td className="r num">{Math.round(p.morale)}</td>
-              <td className="r num">{fmt$(severanceOf(s, p))}</td>
+              <td className="r num">{fmt$(personCard(s, p.id).severance.amt)}</td>
               <td className="row" style={{ gap: 4 }}>
                 <button className="btn sm" onClick={() => dispatch({ t: "keepAcquired", id: p.id })}>
                   {tr("Keep")}
                 </button>
                 <button className="btn sm ghost" onClick={() => dispatch({ t: "letGo", id: p.id })}>
-                  {tr("Let go · {{v0}}", { v0: fmt$(severanceOf(s, p)) })}
+                  {tr("Let go · {{v0}}", { v0: fmt$(personCard(s, p.id).severance.amt) })}
                 </button>
               </td>
             </tr>

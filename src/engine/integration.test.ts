@@ -80,6 +80,7 @@ import {
   windUp,
   workloadShares,
   worldMonth,
+  hoursDay,
 } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { companyRecord } from "./registry";
@@ -95,10 +96,10 @@ import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { acceptP } from "./hiring";
-import { probationDays } from "./people";
 import { gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO, funds } from "./ledger";
-import { eligible, leadShare, perfOf, quitHazard } from "./people";
+import { leadShare, offerOdds, personCard, staffRow, statusText } from "./people";
+import { say as said } from "../i18n/messages";
 import { teamOverhead } from "./work";
 import { managerOf } from "./leadership";
 import { newTeamNeed, teamAsks, teamForRole, teamNeeds, teamPage } from "./teamPage";
@@ -436,10 +437,10 @@ describe("work record → promotion requests → resignations", () => {
     a.notice = undefined;
     a.poach = undefined; // only the refusal is under test
     const m0 = a.morale,
-      h0 = quitHazard(s, a);
+      h0 = staffRow(s, a.id).risk;
     act(s, { t: "resolve", feed: ask!.id, choice: ask!.choices!.length - 1 }); // "Not now"
     expect(a.morale).toBeLessThan(m0);
-    expect(quitHazard(s, a)).toBeGreaterThan(h0);
+    expect(staffRow(s, a.id).risk).toBeGreaterThan(h0);
     expect(a.level).toBe(1);
   });
   it("you can promote early, and promotion resets the record and raises pay", () => {
@@ -447,7 +448,7 @@ describe("work record → promotion requests → resignations", () => {
     a.level = 1;
     a.levelSince = s.day;
     days(s, 30);
-    expect(eligible(a)).toBe(true);
+    expect(staffRow(s, a.id).eligible).toBe(true);
     const sal = a.salary;
     act(s, { t: "promote", id: a.id });
     expect(a.level).toBe(2);
@@ -472,7 +473,7 @@ describe("work record → promotion requests → resignations", () => {
   it("calibration ranks a stronger engineer above weaker peers", () => {
     const { s, a } = shop();
     days(s, 90);
-    expect(perfOf(s, a)!.pct).toBeGreaterThan(0.5);
+    expect(personCard(s, a.id).perf!.pct).toBeGreaterThan(0.5);
   });
 });
 
@@ -712,11 +713,11 @@ describe("recruiting capacity advice (#301)", () => {
         posted: s.day,
         apps: [],
       } as never);
-    const a = H.recruitingAdvice(s);
-    expect(a).toMatchObject({ open: 4, openings: 4, recruiters: 1, short: true });
+    const a = H.backOffice(s).recruiting;
+    expect(a).toMatchObject({ openings: 4, recruiters: 1, short: true });
     expect(teamNeeds(s, ppl).some((n) => n.role === "recruiter" && /open position/.test(plain(n.why)))).toBe(true);
     hire(s, "recruiter", ppl.id, [20, 20, 60, 70]);
-    expect(H.recruitingAdvice(s).short).toBe(false);
+    expect(H.backOffice(s).recruiting.short).toBe(false);
     expect(teamNeeds(s, ppl).some((n) => n.role === "recruiter")).toBe(false);
   });
 });
@@ -824,7 +825,7 @@ describe("client work end to end", () => {
 });
 
 import { pcMult, gearOutput, computeIndex } from "./gear";
-import { livingCost, moneyStress, learnSpeed } from "./people";
+import { livingCost, moneyStress } from "./people";
 import { passP } from "./career";
 import { demand } from "./macro";
 import { priceEffect } from "./products";
@@ -875,11 +876,11 @@ describe("your salary and savings", () => {
     expect(s.cash).toBeCloseTo(cash + 1000, 0);
     act(s, { t: "mySalary", v: 50 });
     s.savings = 300;
-    const l0 = learnSpeed(s, s.people[0]);
+    const l0 = personCard(s, s.people[0].id).learns;
     let i = 0;
     while (!moneyStress(s) && i++ < 400) tick(s);
     expect(moneyStress(s)).toBe(true);
-    expect(learnSpeed(s, s.people[0])).toBeLessThan(l0);
+    expect(personCard(s, s.people[0].id).learns).toBeLessThan(l0);
     expect(livingCost(s)).toBeGreaterThanOrEqual(150); // at your parents'
   });
 });
@@ -1161,10 +1162,8 @@ describe("your private life", () => {
     expect(carValue(s)).toBeLessThan(17000 * 0.75);
   });
 });
-function founderMorale(s: GameState) {
-  return founderPayMoraleX(s);
-}
-import { founderPayMorale as founderPayMoraleX } from "./people";
+/** what your income, home and car do to your morale */
+const founderMorale = (s: GameState) => personCard(s, s.people[0].id).morale.parts.find((x) => x.k === "Your income and life")?.v ?? 0;
 
 describe("acknowledging alerts", () => {
   it("an opened alert hides even as its numbers change, and returns after 30 days", () => {
@@ -1842,7 +1841,7 @@ describe("net pay", () => {
   });
 });
 import { lets, letLoanFor } from "./property";
-import { usedPCs, noComputer, ergo, kitFor } from "./gear";
+import { usedPCs, ergo, kitFor } from "./gear";
 import { gearInYear } from "./data/gear";
 import { gdpAt } from "./macro";
 import { carsNow, odLimit, DEBT_STEPS } from "./life";
@@ -2213,20 +2212,18 @@ describe("after client work ends", () => {
 });
 describe("promotion bars follow the role", () => {
   it("a full-stack dev is judged on Code and Design, not on a higher Sales skill", async () => {
-    const { barFor } = await import("./people");
     const s = newGame98(970);
-    const p = { ...s.people[0], founder: false, role: "fullstack", sk: [13, 9, 15, 21], level: 1, track: "ic" } as never as Parameters<
-      typeof barFor
-    >[0];
-    const b = barFor(p, 2);
-    expect(b.k).toBe("Full-stack skill");
-    expect(b.mix).toMatch(/80% Programming .* \+ 20% Design/);
+    const p = makePerson(s, { name: "Fay S", cc: "ES", sk: [13, 9, 15, 21], techs: [], trait: "Calm" }, "fullstack", 2000);
+    p.level = 1;
+    s.people.push(p);
+    const b = personCard(s, p.id).next!;
+    expect(said(b.k)).toBe("Full-stack skill");
+    expect(said(b.mix!)).toMatch(/80% Programming .* \+ 20% Design/);
     expect(b.v).toBeCloseTo(0.8 * 13 + 0.2 * 9, 5);
   });
 });
 describe("negotiating a promotion raise", () => {
   it("their number is usually accepted; a lowball is often turned down with a counter you can then accept", async () => {
-    const { promoWant, promoAcceptP } = await import("./people");
     let declined = 0;
     for (let k = 0; k < 30; k++) {
       const s = newGame98(980 + k);
@@ -2245,10 +2242,10 @@ describe("negotiating a promotion raise", () => {
       };
       s.people.push(p);
       s.teams[0].members.push("e1");
-      const want = promoWant(s, p);
+      const { want } = personCard(s, p.id);
       expect(want).toBeGreaterThanOrEqual(1350 * 1.1);
       expect(want).toBeLessThanOrEqual(1350 * 1.4);
-      expect(promoAcceptP(s, p, want)).toBeGreaterThan(0.85);
+      expect(offerOdds(s, p.id, want)).toBeGreaterThan(0.85);
       expect(act(s, { t: "promote", id: "e1", salary: 1200 })).toMatch(/pay cut/);
       act(s, { t: "promote", id: "e1", salary: 1350 });
       if (p.level === 1) {
@@ -2829,7 +2826,7 @@ describe("client deadlines by workload", () => {
 });
 describe("market pay is local", () => {
   it("someone in Kraków at the local rate is not 'underpaid' against Barcelona", async () => {
-    const { localMarket, quitHazard } = await import("./people");
+    const { localMarket } = await import("./people");
     const s = newGame98(2200);
     s.offices = [
       {
@@ -2856,9 +2853,9 @@ describe("market pay is local", () => {
     p.salary = localMarket(s, p);
     const { marketPay } = await import("./data/people");
     expect(localMarket(s, p)).toBeLessThan(marketPay(p.level, 1998) * 0.9);
-    const h = quitHazard(s, p);
+    const h = staffRow(s, p.id).risk;
     p.salary = Math.round(p.salary * 0.8);
-    expect(quitHazard(s, p)).toBeGreaterThan(h);
+    expect(staffRow(s, p.id).risk).toBeGreaterThan(h);
     p.mode = "remote";
     expect(localMarket(s, p)).toBeGreaterThan(0);
   });
@@ -2922,7 +2919,6 @@ describe("pay follows where people work", () => {
 describe("asking price means yes", () => {
   it("offering an interviewed candidate their number, or a counter, is always accepted; same for promotions", async () => {
     const { acceptP, askFor } = await import("./hiring");
-    const { promoAcceptP, promoWant } = await import("./people");
     const s = newGame98(2400);
     company(s);
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "t0" });
@@ -2936,17 +2932,16 @@ describe("asking price means yes", () => {
     }
     const p = hire(s, "backend");
     p.level = 1;
-    expect(promoAcceptP(s, p, Math.round(promoWant(s, p) / 50) * 50)).toBe(1);
+    expect(offerOdds(s, p.id, personCard(s, p.id).want)).toBe(1);
   });
   it("severance follows the country where they work", async () => {
-    const { severanceInfo } = await import("./people");
     const s = newGame98(2401);
     company(s);
     const p = hire(s, "backend");
     p.hired = s.day - 3 * 365;
     p.salary = 2000;
-    const es = severanceInfo(s, p);
-    expect(es.law).toMatch(/Spanish/);
+    const es = personCard(s, p.id).severance;
+    expect(said(es.law)).toMatch(/Spanish/);
     s.offices.push({
       id: "k",
       city: "krk",
@@ -2962,8 +2957,8 @@ describe("asking price means yes", () => {
       since: 0,
     } as never);
     p.office = "k";
-    const pl = severanceInfo(s, p);
-    expect(pl.law).toMatch(/Polish/);
+    const pl = personCard(s, p.id).severance;
+    expect(said(pl.law)).toMatch(/Polish/);
     expect(pl.amt).toBe(3 * 2000); // 3 months' notice after 3 years, no severance in a small firm
   });
   it("relocation: a fair offer is more likely accepted than a pay cut, and the founder sits only where they live", async () => {
@@ -3146,15 +3141,14 @@ describe("calendar and pay review", () => {
     expect(ps[0].morale).toBeLessThan(m);
   });
   it("two years without a raise weighs on morale", async () => {
-    const { moraleParts } = await import("./people");
     const s = newGame98(2605);
     company(s);
     const p = hire(s, "backend");
     p.hired = s.day - 800;
     p.log = [{ d: s.day - 800, k: "team", t: "joined", sal: p.salary }];
-    expect(moraleParts(s, p).some((x) => x.k === "No raise in a while" && x.v < 0)).toBe(true);
+    expect(personCard(s, p.id).morale.parts.some((x) => x.k === "No raise in a while" && x.v < 0)).toBe(true);
     act(s, { t: "raise", id: p.id, pct: 5 });
-    expect(moraleParts(s, p).some((x) => x.k === "No raise in a while")).toBe(false);
+    expect(personCard(s, p.id).morale.parts.some((x) => x.k === "No raise in a while")).toBe(false);
   });
 });
 describe("the wider world", () => {
@@ -3184,7 +3178,7 @@ describe("the wider world", () => {
       p.cc = w.cc;
       p.mode = "onsite";
       p.office = undefined as never;
-      const sev = severance(s, p, false);
+      const sev = severance(s, w.cc, p.salary, 900 / 365);
       expect(Number.isFinite(sev.amt), w.cc).toBe(true);
       for (const y of [1998, 2010, 2024]) for (const k of holidaysIn(w.cc, y).keys()) expect(k, w.cc + y).toMatch(/^\d{1,2}-\d{1,2}$/);
     }
@@ -3204,7 +3198,6 @@ describe("the wider world", () => {
     expect(holidaysIn("UA", 2023).size).toBe(0); // martial law
   });
   it("employees don't work on public holidays where they work", async () => {
-    const { hoursToday } = await import("./people");
     const s = newGame98(2701);
     company(s);
     const p = hire(s, "backend");
@@ -3216,7 +3209,8 @@ describe("the wider world", () => {
     )
       s.day++;
     const d = new Date(new Date(s.start).getTime() + s.day * 864e5).getDay();
-    if (d !== 0 && d !== 6) expect(hoursToday(s, p)).toBe(0); // Immaculate Conception, Spain
+    hoursDay(s);
+    if (d !== 0 && d !== 6) expect(p.hours).toBe(0); // Immaculate Conception, Spain
   });
 });
 describe("offers from rivals and protected time", () => {
@@ -3367,15 +3361,17 @@ describe("recruiters, HR and the property desk", () => {
       q = a.s.people.find((x) => x.role === "backend")!;
     p.morale = q.morale = 40;
     p.salary = q.salary = 2000;
-    expect(quitHazard(b.s, p)).toBeLessThan(quitHazard(a.s, q));
+    expect(staffRow(b.s, p.id).risk).toBeLessThan(staffRow(a.s, q.id).risk);
     expect(b.s.people.find((x) => x.role === "recruiter")!.activities[0]?.label ?? "").toMatch(/Recruiting|HR/);
   });
   it("an accountant finds property deals and suggests an asking rent", async () => {
-    const { suggestAsk } = await import("./hr");
-    const { marketLetRent, letWaitWeeks } = await import("./offices");
+    const { asking } = await import("./hr");
+    const { marketLetRent } = await import("./offices");
     const s = veteran(freshGame(78, undefined, undefined, 1998));
     company(s, 900000);
-    expect(suggestAsk(s, { id: "x", city: "bcn", m2: 100, cond: 70 } as never, 1000, () => 10)).toBeNull();
+    const o = { id: "o1", city: "bcn", name: "Flat", m2: 120, desks: 12, cond: 75, kind: "office", own: true, rent: 0, value: 200_000, deposit: 0, since: 0, loan: null } as never as GameState["offices"][number]; // biome-ignore format: one line
+    s.offices.push(o);
+    expect(asking(s, o.id)).toBeNull();
     hire(s, "accountant", "t0", [20, 20, 70, 85]);
     let deals = 0;
     for (let d = 0; d < 800; d++) {
@@ -3391,9 +3387,8 @@ describe("recruiters, HR and the property desk", () => {
     }
     expect(deals).toBeGreaterThanOrEqual(2);
     expect(s.feed.some((f) => /found a property deal/.test(f.title))).toBe(true);
-    const o = { id: "o1", city: "bcn", m2: 120, cond: 75, kind: "office", own: true } as never;
     const mk = marketLetRent(s, o),
-      adv = suggestAsk(s, o, mk, (x) => letWaitWeeks(s, o, x))!;
+      adv = asking(s, o.id)!;
     expect(adv.ask).toBeGreaterThan(mk * 0.7);
     expect(adv.ask).toBeLessThan(mk * 1.4);
     expect(adv.who).toMatch(/^P/);
@@ -3443,7 +3438,7 @@ describe("HR reviews", () => {
     act(s, { t: "setDesks", id: s.offices[0].id, n: 12 });
     hire(s, "recruiter", "t0", [20, 20, 70, 80]);
     const p = hire(s, "backend");
-    p.hired = s.day - (probationDays(s, p) - 11); // [#23] Spain: 6 months for qualified staff
+    p.hired = s.day - (182 - 11); // [#23] Spain: 6 months for qualified staff
     for (let d = 0; d < 3; d++) tick(s);
     expect(s.feed.some((f) => f.title === `Probation review: ${p.name}` && f.choices?.some((c) => c.action.t === "letGo"))).toBe(true);
     const q = hire(s, "frontend");
@@ -3599,13 +3594,12 @@ describe("empty offices", () => {
 
 describe("status of a new hire", () => {
   it("someone hired today shows as onboarding, not off", async () => {
-    const { statusOf } = await import("./people");
     const s = newGame98(87);
     company(s);
     while (![1, 2, 3, 4, 5].includes(dateOf(s).getDay())) tick(s);
     const p = makePerson(s, { name: "Kasia K", cc: "ES", sk: [10, 60, 10, 30], techs: [], trait: "Calm" }, "designer", 2000);
     s.people.push(p);
-    expect(statusOf(s, p)).toMatch(/Onboarding|Public holiday/);
+    expect(statusText(s, p, staffRow(s, p.id))).toMatch(/Onboarding|Public holiday/);
   });
 });
 
@@ -5339,7 +5333,6 @@ describe("growth plans when the basics are fine", () => {
 describe("merging an acquired company", () => {
   it("buy and merge: products go live with revenue near the firm's, people join a team, acquired staff quit twice as often", async () => {
     const A = await import("./acquisitions");
-    const P = await import("./people");
     const s = newGame98(369);
     company(s, 3_000_000);
     createProduct(s, { name: "Core", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5367,9 +5360,10 @@ describe("merging an acquired company", () => {
     expect(added.every((p) => p.stage === "live")).toBe(true);
     const x = s.people.at(-1)!;
     expect(x.acquired).toBe(s.day);
-    const h1 = P.quitHazard(s, x);
+    const month = () => 1 - Math.pow(1 - staffRow(s, x.id).risk, 1 / 12);
+    const h1 = month();
     x.acquired = s.day - 800;
-    expect(P.quitHazard(s, x)).toBeCloseTo(h1 / 2, 6);
+    expect(month()).toBeCloseTo(h1 / 2, 6);
     for (let i = 0; i < 20; i++) tick(s);
     expect(added.every((p) => Number.isFinite(p.users) && Number.isFinite(p.mrr))).toBe(true);
   });
@@ -6373,19 +6367,22 @@ describe("handed-over jobs spread over recruiters (M120)", () => {
       ({
         id,
         role: "backend",
+        lvl: 1,
         sal: 4000,
         remote: "remote",
+        lang: "",
+        chan: "board",
         team: "t0",
-        day: s.day,
+        posted: s.day,
         apps: [],
         brief: { minSk: 30, maxSal: 5000, day: s.day },
       }) as never;
     s.jobs.push(mk("x1"), mk("x2"), mk("x3"));
-    for (const j of s.jobs) H.recruiterFor(s, j as never);
-    const owners = s.jobs.map((j) => j.rec);
-    expect(owners).toContain(a.id);
-    expect(owners).toContain(b.id);
-    expect(H.recruiterFor(s, s.jobs[0] as never)?.id).toBe(owners[0]);
+    const names = [a, b].map((x) => s.people.find((p) => p.id === x.id)!.name),
+      owners = () => H.backOffice(s).recruiting.posts.map(([, who]) => who);
+    s.jobs[0].rec = a.id; // the first has it in hand, so the other two go to whoever has less to do
+    expect(owners()[0]).toBe(names[0]);
+    expect(new Set(owners())).toEqual(new Set(names));
   });
 });
 
@@ -6469,13 +6466,13 @@ describe("Head of People retention report (M120)", () => {
     p.morale = 40;
     const r = H.peopleCare(s),
       it = r.items.find((x) => x.p.id === p.id)!;
-    expect(it.why.join(" ")).toMatch(/under market/);
-    const f = it.fixes.find((x) => x.l.startsWith("Raise"))!;
-    act(s, f.act as never);
+    expect(it.why.map(said).join(" ")).toMatch(/under market/);
+    act(s, { t: "raise", id: p.id, pct: H.raiseIn(it.fixes)! });
     expect(
       H.peopleCare(s)
         .items.find((x) => x.p.id === p.id)
-        ?.why.join(" ") ?? "",
+        ?.why.map(said)
+        .join(" ") ?? "",
     ).not.toMatch(/under market/);
   });
 });
@@ -6495,7 +6492,7 @@ describe("top performers (M120)", () => {
     ps[4].salary = Math.round(P.localMarket(s, ps[4]) * 0.8);
     const xs = H.topPerformers(s);
     expect(xs[0].p.id).toBe(ps[4].id);
-    expect(xs[0].fixes.some((f) => f.l.startsWith("Raise"))).toBe(true);
+    expect(H.raiseIn(xs[0].fixes)).toBeGreaterThan(0);
   });
 });
 
@@ -6758,10 +6755,6 @@ describe("budget log and delegated revisions (M120)", () => {
 
 describe("delegated hiring pace (M120)", () => {
   it("support bar is reachable and a lead fills several openings in one round", async () => {
-    const H = await import("./hiring"),
-      { careStart } = await import("./people");
-    expect(H.hireBar("support", 1)).toBeLessThanOrEqual(careStart("support", 1, 0));
-    expect(H.hireBar("support", 2)).toBeLessThanOrEqual(careStart("support", 2, 0));
     const s = newGame98(424);
     company(s, 5_000_000);
     hire(s, "support", "t0", [30, 30, 40, 50], { track: "mgr", level: 3, lead: 95 });
@@ -6911,7 +6904,7 @@ describe("quarter medals in the career log (M120)", () => {
     company(s, 900_000);
     for (let i = 0; i < 6; i++)
       hire(s, "backend", "t0", [40 + i * 8, 20, 20, 20], { workDays: 100, rec: { Backend: 100 * (1 + i * i) } } as never);
-    const stars = H.topPerformers(s, 0.8);
+    const stars = H.topPerformers(s);
     while (
       !(
         new Date(s.start).getTime() &&
@@ -7091,16 +7084,15 @@ describe("home portfolio (M120)", () => {
 
 describe("insolvency (M120)", () => {
   it("late wages hurt morale, two month-ends below zero start the clock, and the deadline winds the company up", async () => {
-    const P = await import("./people");
     const s = newGame98(437);
     company(s, 10_000);
     const a = hire(s, "backend"),
       b = hire(s, "support");
-    const before = P.moraleTarget(s, a);
+    const before = personCard(s, a.id).morale.target;
     s.cash = -50_000;
     insolvencyMonth(s);
     expect(s.insolv?.late).toBe(1);
-    expect(P.moraleTarget(s, a)).toBeLessThan(before - 10);
+    expect(personCard(s, a.id).morale.target).toBeLessThan(before - 10);
     insolvencyMonth(s);
     expect(s.insolv?.deadline).toBe(s.day + 61);
     const savings = s.savings;
@@ -7174,20 +7166,19 @@ describe("your title over time (M120)", () => {
 
 describe("recognition (M120)", () => {
   it("a medal lifts morale, gold most, fading over the quarter", async () => {
-    const { recognitionMorale } = await import("./allhands");
-    const P = await import("./people");
+    const medal = (id: string) => personCard(s, id).morale.parts.find((x) => x.k === "Recognition")?.v ?? 0;
     const s = newGame98(445);
     company(s, 1e6);
     const a = hire(s, "backend"),
       b = hire(s, "backend");
-    const t0 = P.moraleTarget(s, a);
+    const t0 = personCard(s, a.id).morale.target;
     a.log = [{ d: s.day, k: "star", t: "🥇 Top 1 in Product · 2003 Q1 all-hands", sal: 1 }];
     b.log = [{ d: s.day, k: "star", t: "🥉 Top 3 in Product · 2003 Q1 all-hands", sal: 1 }];
-    expect(recognitionMorale(s, a)).toBeCloseTo(6);
-    expect(recognitionMorale(s, b)).toBeCloseTo(4);
-    expect(P.moraleTarget(s, a)).toBeGreaterThan(t0);
+    expect(medal(a.id)).toBeCloseTo(6);
+    expect(medal(b.id)).toBeCloseTo(4);
+    expect(personCard(s, a.id).morale.target).toBeGreaterThan(t0);
     s.day += 91;
-    expect(recognitionMorale(s, a)).toBe(0);
+    expect(medal(a.id)).toBe(0);
   });
 });
 
@@ -7562,7 +7553,6 @@ describe("[M128] you start without a computer", () => {
       lap = used.find((u) => u.g.form === "laptop")!;
     expect(act(s, { t: "buyUsed", id: lap.g.id })).toMatch(/second-hand/);
     expect(sav - s.savings).toBe(lap.price);
-    expect(G.noComputer(s)).toBe(false);
     expect(act(s, { t: "takeOffer", id: o.id, team: "t0", share: 1 })).not.toMatch(/need a computer/);
   });
 });
@@ -7577,7 +7567,7 @@ describe("[M131] the game starts in 1996", () => {
     expect(used.length).toBeGreaterThan(1);
     const pc = [...used].sort((a, b) => a.price - b.price)[0];
     expect(act(s, { t: "buyUsed", id: pc.g.id })).not.toMatch(/can't|need/i);
-    expect(noComputer(s)).toBe(false);
+    expect(s.people[0].gear?.pc).toBe(pc.g.id);
     // new machines and cars of the year are on sale
     expect(gearInYear("pc", 1996).map((g) => g.id)).toContain("pres4110");
     expect(carsNow(s).length).toBeGreaterThan(2);

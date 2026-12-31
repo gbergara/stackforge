@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { activity } from "../src/engine/activity";
 import { JOB_W, ROLES, SIDE, TASK_W, bandFor } from "../src/engine/data/people";
 import { DUTY_SK, SKILL_DEF, SKILL_IDS, TASK_SK, adSkills, importance, type SkillId } from "../src/engine/data/skills";
-import { DB_TECHS, LEARN_R, MENTOR_TIME, SCHED_DAYS, TRAINING } from "../src/engine/people";
+import { MENTOR_TIME, SCHED_DAYS, TRAINING } from "../src/engine/people";
+import { STACKS } from "../src/engine/data/tech";
 import { TECH_K } from "../src/engine/work";
 
 const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n)),
@@ -30,11 +31,10 @@ pub const SKILLS: [&str; ${SKILL_IDS.length}] = [${SKILL_IDS.map(str).join(", ")
 pub const FAMILY: [usize; ${SKILL_IDS.length}] = [${SKILL_IDS.map((k) => SKILL_DEF[k].fam).join(", ")}];
 /// The older value a skill is a copy of: 0 care, 1 lead, 2 rel, 3 sec, 4 db.
 pub const KEEP: [Option<usize>; ${SKILL_IDS.length}] = [${SKILL_IDS.map((k) => (SKILL_DEF[k].keep ? `Some(${KEPT.indexOf(SKILL_DEF[k].keep!)})` : "None")).join(", ")}];
-pub const LEARN_R: f64 = ${f(LEARN_R)};
 pub const TECH_K: f64 = ${f(TECH_K)};
 pub const MENTOR_TIME: f64 = ${f(MENTOR_TIME)};
 pub const TEACHING: &str = ${str(activity({ kind: "teaching" }).label)};
-pub const DB_TECHS: &[&str] = &[${[...DB_TECHS].map(str).join(", ")}];
+pub const DB_TECHS: &[&str] = &[${[...STACKS.db.filter((o) => o.v !== "none").map((o) => o.skill), "SQL"].map(str).join(", ")}];
 /// Kinds of task, numbered in this order everywhere.
 pub const TASKS: [&str; ${TASKS.length}] = [${TASKS.map(str).join(", ")}];
 /// Pay by level, for specialists and for managers.

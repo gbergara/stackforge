@@ -13,7 +13,7 @@ import { officeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
 import { movePlan } from "../../engine/relocation";
 import { CNAME } from "../../engine/data/people";
-import { suggestAsk } from "../../engine/hr";
+import { asking } from "../../engine/hr";
 import { payLevel } from "../../engine/wages";
 import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState, type Office, type OfficeListing } from "../../engine";
@@ -872,7 +872,7 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
   const a = ask || mk,
     wk = letWaitWeeks(s, o, a),
     cost = officeMonthly(s, o),
-    adv = suggestAsk(s, o, mk, (x) => letWaitWeeks(s, o, x));
+    adv = asking(s, o.id);
   if (!open)
     return (
       <div className="row small" style={{ gap: 8 }}>

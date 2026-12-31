@@ -154,8 +154,8 @@ export function countryFacts(s: GameState, cc: string, y = year(s)) {
       vac: vacAllow(s, probe(s, cc, dev, 3)),
       /** letting a regular developer go after 1, 3 and 10 years */
       sev: [1, 3, 10].map((yrs) => {
-        const v = severance(s, probe(s, cc, dev, yrs), false);
-        return { yrs, amt: Math.round(v.amt), law: v.law, months: v.amt / dev };
+        const v = severance(s, cc, dev, yrs);
+        return { yrs, amt: v.amt, law: v.law, months: v.amt / dev };
       }),
       nc: ncLaw(cc),
       firm: firm(s),

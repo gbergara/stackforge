@@ -1,3 +1,4 @@
+import { say } from "../../i18n/messages";
 import { SKILL_BAR, skillsOf } from "../skills";
 import { teamLabel } from "../../engine/teamNames";
 import { SortableTable } from "../SortableTable";
@@ -12,7 +13,7 @@ import { Av, CardModal } from "../kit";
 import { openPerson } from "../face";
 import { useState } from "react";
 import { BACK_OFFICE, targetKey } from "../../engine/work";
-import { titleOf, craft } from "../../engine/people";
+import { staffRow, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
 import { ClientPolicyCard } from "../ClientPolicy";
 import { OrgMap } from "./OrgMap";
@@ -782,6 +783,7 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
   const [k, setK] = useState<number | "lead" | "morale" | "name" | "job">("job"),
     [d, setD] = useState<1 | -1>(-1);
   const ps = ids.map((id) => s.people.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
+  const craft = (p: (typeof ps)[number]) => staffRow(s, p.id).craft;
   const val = (p: (typeof ps)[number]) =>
     k === "name" ? 0 : k === "lead" ? (p.lead ?? 0) : k === "morale" ? p.morale : k === "job" ? craft(p).v : skOf(p)[k];
   const sg = d === -1 ? 1 : -1,
@@ -866,10 +868,10 @@ function TeamPeople({ s, ids, close }: { s: GameState; ids: string[]; close: () 
                     {p.founder ? tr("Founder") : titleOf(p)}
                   </div>
                 </td>
-                <td title={craft(p).mix ?? craft(p).k}>
+                <td title={say(craft(p).mix ?? craft(p).k)}>
                   {bar(craft(p).v, JOB_C)}
                   <div className="tiny dim" style={{ marginTop: -2 }}>
-                    {craft(p).k}
+                    {say(craft(p).k)}
                   </div>
                 </td>
                 {skOf(p).map((v, i) => (

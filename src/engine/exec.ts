@@ -519,8 +519,6 @@ export function deptBoost(s: GameState, p: Person): number {
   }
   return c.map[fam(roleOf(p.role).d)] ?? c.rest;
 }
-/** [M116] What a person's output is multiplied by: the hired CEO's management boost and their department head's boost. */
-export const outputBoost = (s: GameState, p: Person) => mgmtBoost(s) * deptBoost(s, p);
 
 /** Savings that cost nobody their job, the biggest first. */
 export const costCuts = (s: GameState) => ask<Omit<Step, "id">[]>(s, { q: "cuts" });

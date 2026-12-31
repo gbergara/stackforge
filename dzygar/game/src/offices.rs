@@ -1,4 +1,5 @@
 //! The office market, tenants and empty offices (`officeTick` in `src/engine/offices.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::actions::Reply;
@@ -501,6 +502,20 @@ fn suggest_ask(s: &GameState, o: &Office, market: f64, best: f64) -> f64 {
         f += 0.01;
     }
     round((top * (1.0 + hash_part(&o.id) * estimate_error(best) * 0.6)) / 50.0) * 50.0
+}
+/// The rent finance would ask for an office, and who says so.
+#[derive(Serialize)]
+pub struct Asking {
+    ask: f64,
+    who: String,
+}
+pub fn asking(s: &GameState, id: &str) -> Option<Asking> {
+    let o = s.offices.iter().find(|o| o.id == id)?;
+    let d = capacity(s, "finance");
+    (d.cap > 0.0).then(|| Asking {
+        ask: suggest_ask(s, o, rent_for(s, o), d.best),
+        who: d.who,
+    })
 }
 /// Finance watches empty offices: after a month they bring it up, then every quarter.
 fn empty(s: &mut GameState, i: usize) {
