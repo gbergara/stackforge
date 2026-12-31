@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.1](https://github.com/gbergara/stackforge/compare/v0.159.0...v0.159.1) (2026-12-31)
+
+### 🐛 Fixes
+
+* **privacy:** the Security screen names the data protection authority, not Spain's, under the GDPR (refs [#400](https://github.com/gbergara/stackforge/issues/400)) ([16d7f59](https://github.com/gbergara/stackforge/commit/16d7f5955ae0db9ec68e4d4dff215fd84e2fe103))
+
 ## [0.159.0](https://github.com/gbergara/stackforge/compare/v0.158.0...v0.159.0) (2026-12-31)
 
 ### ✨ Features
