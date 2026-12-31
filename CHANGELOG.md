@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.161.0](https://github.com/gbergara/stackforge/compare/v0.160.0...v0.161.0) (2026-12-31)
+
+### ✨ Features
+
+* **team:** highlight the team lead and warn on several managers (fixes [#408](https://github.com/gbergara/stackforge/issues/408)) ([9fe4f6c](https://github.com/gbergara/stackforge/commit/9fe4f6c4c383444daafe15f74e5a2353ab2d2a96))
+
 ## [0.160.0](https://github.com/gbergara/stackforge/compare/v0.159.6...v0.160.0) (2026-12-31)
 
 ### ✨ Features
