@@ -93,6 +93,7 @@ pub mod planning;
 pub mod poach;
 pub mod privacy;
 mod private_accounts;
+pub mod product_advice;
 pub mod products;
 pub mod ranking;
 pub mod reliability;

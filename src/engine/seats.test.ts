@@ -24,7 +24,7 @@ import { legalCov, riskOf } from "./employment";
 import { financeTier, advice } from "./forecast";
 import { hrCov, hrRetention, deptCap } from "./hr";
 import { salesLead } from "./contracts";
-import { advisor } from "./advice";
+import { marketReading } from "./productAdvice";
 import { reliability } from "./reliability";
 import { execNotes, quarterReport, quarters } from "./allhands";
 import type { Feature, Product } from "./types";
@@ -189,7 +189,8 @@ describe("[#272] C-level seats have real, visible effects", () => {
     onProduct(s, p, marketer);
     const cmo = hire(s, "marketer", { track: "mgr", level: 7, lead: 100, sk: [40, 70, 40, 70] as Sk });
     expect(X.seatHolder(s, "marketing").who?.id).toBe(cmo.id);
-    expect(advisor(s)?.p.id).toBe(cmo.id); // CMO reads the market even with no managers below
+    p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 1, base: 10, support: 0, ads: 0, rating: 0, rivals: 0 };
+    expect(marketReading(s, p)?.who).toBe(cmo.id); // CMO reads the market even with no managers below
     expect(X.deptBoost(s, marketer)).toBeCloseTo(1.04, 9);
     expect(seatStatus(s, "marketing").boostPct).toBe(4);
     const r = openSeatProposal(

@@ -12264,5 +12264,18 @@
   "Pending this month (booked on the 1st)": "Pendiente este mes (se carga el día 1)",
   "Pending this month": "Pendiente este mes",
   "booked on the 1st": "se carga el día 1",
-  "Total until the company closed": "Total hasta el cierre de la empresa"
+  "Total until the company closed": "Total hasta el cierre de la empresa",
+  "Support priority High on {{v0}}": "Prioridad de soporte alta en {{v0}}",
+  "Development priority High on {{v0}}": "Prioridad de desarrollo alta en {{v0}}",
+  "Marketing priority High on {{v0}}": "Prioridad de marketing alta en {{v0}}",
+  "Post a support job": "Publicar una oferta de soporte",
+  "Post a QA job": "Publicar una oferta de QA",
+  "Post a marketer job": "Publicar una oferta de marketing",
+  "Give a team the support duty": "Dar a un equipo la tarea de soporte",
+  "Set the ad rate to {{v0}}": "Poner la tarifa publicitaria en {{v0}}",
+  "Price {{name}} at {{v0}}": "Poner {{name}} a {{v0}}",
+  "Price at {{v0}}": "Poner el precio en {{v0}}",
+  "Features first (70%)": "Primero las funciones (70 %)",
+  "Bugs first (50%)": "Primero los fallos (50 %)",
+  "Resume development on {{v0}}": "Reanudar el desarrollo de {{v0}}"
 }

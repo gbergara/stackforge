@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { SortableTable } from "../SortableTable";
 import { tr, tx } from "../../i18n";
-import { advise, confidence, playDone, playKey, playCovered, ADVICE_DAYS } from "../../engine/advice";
+import { confidence, marketReading } from "../../engine/productAdvice";
 import { seatOf } from "../../engine/exec";
 import { shortDate } from "../../engine";
 import { openDeep } from "../kit";
@@ -19,7 +19,8 @@ import { refPrice } from "../../engine/products";
 import { Chart, Pill, Tabs } from "../kit";
 import { Flag, Flags } from "../face";
 import { platformReach, shiftApplies } from "../../engine/platforms";
-import { yearFrac } from "../../engine/core";
+import { person, yearFrac } from "../../engine/core";
+import { say } from "../../i18n/messages";
 import { rivalOffices, styleLabels, styleWhat } from "../../engine/founders";
 import { SuitActions, SuitReport } from "../SuitReport";
 
@@ -265,11 +266,12 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                   })()}
                 </div>
                 {(() => {
-                  const A = advise(s, p);
-                  return A ? (
+                  const A = marketReading(s, p),
+                    who = A && person(s, A.who);
+                  return A && who ? (
                     <div className="stack" style={{ gap: 6 }}>
                       <b className="small">
-                        {A.who.founder ? tr("You (CMO)") : `${A.who.name.split(" ")[0]} (${seatOf(A.who, s) ?? tr("marketing lead")})`}{" "}
+                        {who.founder ? tr("You (CMO)") : `${who.name.split(" ")[0]} (${seatOf(who, s) ?? tr("marketing lead")})`}{" "}
                         {tr("recommends")}{" "}
                         <span className="tiny dim" style={{ fontWeight: 400 }}>
                           {tr("· {{v0}} (skill {{v1}}): a weaker lead misreads why users leave more often, and their numbers are rougher", {
@@ -281,20 +283,19 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                       {A.items.map((a, i) => (
                         <div key={i} className="alert tip">
                           <div style={{ width: "100%" }}>
-                            <p style={{ margin: 0 }}>{tx(a.text)}</p>
+                            <p style={{ margin: 0 }}>{say(a.text)}</p>
                             {a.plays.length > 0 && (
                               <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: "wrap" }}>
                                 {a.plays.map((x) => {
-                                  const d = x.act ? playDone(s, p, x) : null,
-                                    cov = playCovered(s, p, x);
+                                  const cov = x.covered;
                                   if (cov)
                                     return (
                                       <span
-                                        key={x.l}
+                                        key={x.key}
                                         className="tiny good"
                                         title={tr("Already true in your company now, so there's nothing to click")}
                                       >
-                                        ✓ {tx(cov.text)}
+                                        ✓ {say(cov.text)}
                                         {cov.go && (
                                           <>
                                             {" "}
@@ -303,7 +304,7 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                               type="button"
                                               className="alink"
                                               onClick={() => {
-                                                openDeep(cov.go![0], cov.go![1] ?? {});
+                                                openDeep(cov.go![0], cov.go![1]);
                                               }}
                                             >
                                               {tr("open")}
@@ -312,34 +313,32 @@ export function MarketView({ s, p }: { s: GameState; p: Product }) {
                                         )}
                                       </span>
                                     );
-                                  return d != null ? (
+                                  return x.done != null && x.again != null ? (
                                     <span
-                                      key={x.l}
+                                      key={x.key}
                                       className="tiny good"
                                       title={tr(
                                         "The marketing lead looks again on {{v0}}: if it's still a problem, the advice comes back",
                                         {
-                                          v0: shortDate(s, d + ADVICE_DAYS),
+                                          v0: shortDate(s, x.again),
                                         },
                                       )}
                                     >
                                       {tr("✓ {{v0}} · done {{v1}}, re-checked {{v2}}", {
-                                        v0: x.l.replace(/^Post an? /, "Posted a "),
-                                        v1: shortDate(s, d),
-                                        v2: shortDate(s, d + ADVICE_DAYS),
+                                        v0: say(x.l),
+                                        v1: shortDate(s, x.done),
+                                        v2: shortDate(s, x.again),
                                       })}
                                     </span>
                                   ) : (
                                     <button
-                                      key={x.l}
+                                      key={x.key}
                                       className={"btn sm" + (x.act ? " primary" : "")}
                                       onClick={() =>
-                                        x.act
-                                          ? dispatch({ t: "advicePlay", key: playKey(p, x), act: x.act })
-                                          : openDeep(x.go![0], x.go![1] ?? {})
+                                        x.act ? dispatch({ t: "advicePlay", key: x.key, act: x.act }) : openDeep(x.go![0], x.go![1])
                                       }
                                     >
-                                      {tx(x.l)}
+                                      {say(x.l)}
                                     </button>
                                   );
                                 })}

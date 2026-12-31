@@ -341,15 +341,6 @@ export const seatInfoLabels = () => [
   ),
   tr("Recruiting and HR coverage stay thin, and turnover and pay gaps go unnoticed until people quit."),
 ];
-/** A deterministic standard-normal draw from a key (Box–Muller on a 32-bit hash): no game RNG consumed. */
-export function hashGauss(key: string) {
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  const u1 = (((h >>> 0) % 1e6) + 0.5) / 1e6;
-  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
-  const u2 = (((h >>> 0) % 1e6) + 0.5) / 1e6;
-  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-}
 /** What the quarterly meeting starts from: the focuses that fit the company, most urgent first, and the plan to propose. */
 export const agenda = (s: GameState) => ask<{ focus: Strategy[]; recommended: string[] }>(s, { q: "agenda" });
 

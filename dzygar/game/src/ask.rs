@@ -5,7 +5,9 @@ use serde::{Deserialize, Serialize};
 use crate::advisor::Report;
 use crate::funding::funding;
 use crate::state::{GameState, Okr};
-use crate::{alerts, cuts, exec, goals, plans, privacy, reliability, strategist, strategy};
+use crate::{
+    alerts, cuts, exec, goals, plans, privacy, product_advice, reliability, strategist, strategy,
+};
 
 #[derive(Deserialize)]
 #[serde(tag = "q", rename_all = "camelCase")]
@@ -22,6 +24,16 @@ enum Question {
     Agenda,
     /// what needs you now
     Alerts,
+    /// a product: whether to launch it, why users come and go, and who to hire for it
+    Launch {
+        id: String,
+    },
+    Market {
+        id: String,
+    },
+    NextHire {
+        id: String,
+    },
     /// savings that cost nobody their job
     Cuts,
     /// what holds the company back, as far as your advisor sees
@@ -32,11 +44,17 @@ enum Question {
     /// the focus the CEO would set
     Strategy,
     /// the goals they would bring; a focus is the kind of goal it asks for
-    Proposals { focus: Option<String> },
+    Proposals {
+        focus: Option<String>,
+    },
     /// the steps to a goal
-    Steps { goal: Box<Okr> },
+    Steps {
+        goal: Box<Okr>,
+    },
     /// how any goal and its steps are going
-    Goal { goal: Box<Okr> },
+    Goal {
+        goal: Box<Okr>,
+    },
 }
 
 fn json(x: &impl Serialize) -> Result<Vec<u8>, &'static str> {
@@ -52,6 +70,9 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Goals => json(&exec::progress_now(&mut s.clone())),
         Question::Agenda => json(&exec::agenda(&mut s.clone())),
         Question::Alerts => json(&alerts::alerts(s)),
+        Question::Launch { id } => json(&product_advice::launch(s, &id)),
+        Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),
+        Question::NextHire { id } => json(&product_advice::next_hire(&mut s.clone(), &id)),
         Question::Cuts => json(&cuts::cost_cuts(s)),
         Question::Advisor => {
             let report = Report::new(&mut s.clone()).seen(s, None);

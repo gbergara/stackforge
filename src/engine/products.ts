@@ -40,13 +40,6 @@ export const featurePct = (p: Product) => {
 };
 
 export const launchEligible = (p: Product) => p.stage === "beta" && p.frozen == null && p.closing == null;
-export const SOLID_REVIEW = 6.5;
-
-/** Projected press score without review noise, unless an actual review supplies a draw. */
-export function pressScore(s: GameState, p: Product, noise = 0) {
-  const value = deliveredValue(s, p) / Math.max(1, expectedFeatures(s, p));
-  return clamp(Math.round((2 * ratingNow(s, p).r + 2.5 * Math.min(1.3, value) + noise) * 10) / 10, 1, 10);
-}
 
 /** Features the market expects by now: grows with the category's age and the product's age. */
 export function expectedFeatures(s: GameState, p: Product): number {

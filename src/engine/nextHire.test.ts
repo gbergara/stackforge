@@ -3,7 +3,8 @@ import { createProduct, newGame, registerNow } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { gtmAdvice } from "./gtmAdvice";
+import { nextHire } from "./productAdvice";
+import { say } from "../i18n/messages";
 import { GtmAdviceCard } from "../ui/gtmAdviceCard";
 
 const live = (b2b: boolean) => {
@@ -29,36 +30,37 @@ describe("[#226] next hire for growth", () => {
   it("for a consumer product with the market wide open, recommends a marketer, and the card offers the job", () => {
     const { s, p } = live(false);
     p.fx.why!.inn = 2000; // a wide-open market: plenty of people still to hear of it
-    const a = gtmAdvice(s, p)!;
+    const a = nextHire(s, p)!;
     const mkt = a.opts.find((o) => o.role === "marketer")!,
       sales = a.opts.find((o) => o.role === "sales")!;
     expect(mkt.gain).toBeGreaterThan(sales.gain);
     expect(a.pick).toBe("marketer");
-    expect(a.why).toContain("Another marketer");
+    expect(say(a.why)).toContain("Another marketer");
     const html = renderToStaticMarkup(createElement(GtmAdviceCard, { s, p }));
     expect(html).toContain("Next hire for growth");
     expect(html).toContain("Post a job: Marketer");
   });
   it("for a business product whose deals are flowing, another salesperson's deals are worth more", () => {
     const { s, p } = live(true);
-    const a = gtmAdvice(s, p)!;
+    const a = nextHire(s, p)!;
     expect(a.pick).toBe("sales");
-    expect(a.opts.find((o) => o.role === "sales")!.users).toBeGreaterThan(0); // seats from deals
+    const sales = a.opts.find((o) => o.role === "sales")!;
+    expect(sales.gain).toBeGreaterThan(sales.cost);
   });
   it("past its share of the market, marketing adds nothing and the advice says why", () => {
     const { s, p } = live(true);
     p.fx.why!.M = 2000;
     p.fx.why!.inn = 0;
-    const a = gtmAdvice(s, p)!;
+    const a = nextHire(s, p)!;
     expect(a.opts.find((o) => o.role === "marketer")!.gain).toBe(0);
-    expect(a.why).toContain("share of the market");
+    expect(say(a.why)).toContain("share of the market");
   });
   it("support first when customers wait and tickets outrun the team", () => {
     const { s, p } = live(true);
     p.users = 40000;
     p.fx.backlog = 200;
     p.fx.churn = 1.4;
-    expect(gtmAdvice(s, p)!.pick).toBe("support");
+    expect(nextHire(s, p)!.pick).toBe("support");
   });
   it("does not recommend more support when effective support capacity already covers the tickets", () => {
     const { s, p } = live(true);
@@ -66,6 +68,6 @@ describe("[#226] next hire for growth", () => {
     p.fx.backlog = 200;
     p.fx.churn = 1.4;
     p.gtm.support = 20;
-    expect(gtmAdvice(s, p)!.pick).not.toBe("support");
+    expect(nextHire(s, p)!.pick).not.toBe("support");
   });
 });

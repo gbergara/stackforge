@@ -13,7 +13,7 @@ import { usedPCs } from "../src/engine/gear";
 import { burn, funds } from "../src/engine/ledger";
 import { TECHS } from "../src/engine/research";
 import { openable } from "../src/engine/accounts";
-import { advise, playKey } from "../src/engine/advice";
+import { marketReading } from "../src/engine/productAdvice";
 import { ceoOf, ceoSkill, hasExecTeam, mySeat } from "../src/engine/exec";
 import { advisor } from "../src/engine/advisor";
 import { marketRole } from "../src/engine/wages";
@@ -983,9 +983,9 @@ for (const seed of seeds) {
       },
       () => {
         const p = pick(s.products),
-          ad = p ? advise(s, p) : null,
-          play = pick((ad?.items ?? []).flatMap((i) => i.plays).filter((x) => x.act && x.k));
-        if (p && play?.act && play.k) act(s, { t: "advicePlay", key: playKey(p, play), act: play.act } as never);
+          ad = p ? marketReading(s, p) : null,
+          play = pick((ad?.items ?? []).flatMap((i) => i.plays).filter((x) => x.act));
+        if (play?.act) act(s, { t: "advicePlay", key: play.key, act: play.act } as never);
       },
       () => act(s, { t: "execMeet" }),
       () => {

@@ -3,8 +3,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person } from "../engine";
-import { launchAdvice } from "../engine/launchAdvice";
-import { confidence } from "../engine/advice";
+import { person } from "../engine/core";
+import { confidence, launchAdvice } from "../engine/productAdvice";
 import { fitOf } from "../engine/discovery";
 import { setLang } from "../i18n";
 import { linkOf } from "./links";
@@ -85,9 +85,9 @@ it("[#246] notifies once when beta work meets launch metrics, and its linked pro
   tick(reloaded);
   tick(reloaded);
   expect(notices(reloaded)).toHaveLength(0);
-  const recommendation = launchAdvice(reloaded, reloaded.products[0]);
+  const recommendation = launchAdvice(reloaded, reloaded.products[0]).ready;
   expect(recommendation?.next).toBe("launch");
-  if (!recommendation || !("act" in recommendation.play)) throw new Error("Missing recommended launch action");
+  if (!recommendation?.play.act) throw new Error("Missing recommended launch action");
   act(reloaded, recommendation.play.act);
   expect(reloaded.products[0]).toMatchObject({ stage: "live", ver: [1, 0, 0], launchDay: reloaded.day });
   expect(products(reloaded)).not.toContain("Launch readiness");
@@ -98,15 +98,15 @@ it("[#246] recommends fixing bugs with the relevant executive and respects chang
   leader(s, "Product Lead", "pm", 90);
   leader(s, "Tech Lead", "backend", 45);
   finish();
-  expect(launchAdvice(s, p)?.by?.name).toBe("Product Lead");
+  expect(person(s, launchAdvice(s, p).ready?.by ?? "")?.name).toBe("Product Lead");
   p.bugs = 100;
   finishUsefulFeature();
   expect(notices(s)).toHaveLength(0);
-  const recommendation = launchAdvice(s, p);
-  expect(recommendation).toMatchObject({ next: "quality", by: { name: "Tech Lead" } });
+  const recommendation = launchAdvice(s, p).ready;
+  expect(recommendation).toMatchObject({ next: "quality", by: "Tech Lead" });
   expect(confidence(recommendation?.skill ?? 0)).toBe("a hunch");
   expect(products(s)).toContain("Raise bug-fix priority");
-  if (!recommendation || !("act" in recommendation.play)) throw new Error("Missing recommended bug-fix action");
+  if (!recommendation?.play.act) throw new Error("Missing recommended bug-fix action");
   act(s, recommendation.play.act);
   expect(p.priorities.bugs).toBe(1);
 
@@ -120,7 +120,7 @@ it("[#246] recommends fixing bugs with the relevant executive and respects chang
   act(s, { t: "freeze", id: p.id, on: false });
   tick(s);
   expect(notices(s)).toHaveLength(1);
-  expect(launchAdvice(s, p)?.next).toBe("launch");
+  expect(launchAdvice(s, p).ready?.next).toBe("launch");
 
   setLang("es");
   try {

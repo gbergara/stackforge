@@ -20,7 +20,7 @@ import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { fmt$, fmtK, fmtMoney, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
-import { dateOf } from "../../engine/core";
+import { dateOf, person } from "../../engine/core";
 import { oneOffSales, employerSS } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
@@ -36,8 +36,7 @@ import {
   seatMarket,
   stackOpt,
 } from "../../engine/products";
-import { confidence } from "../../engine/advice";
-import { launchAdvice, launchCouncil, launchPathLabel } from "../../engine/launchAdvice";
+import { confidence, launchAdvice, launchPathLabel } from "../../engine/productAdvice";
 import { migrationOptions, migrationSize, qualityWith, shipped } from "../../engine/migration";
 import { needsDb, STACKS, type StackGroup, withDb } from "../../engine/data/tech";
 import {
@@ -370,7 +369,8 @@ type PTab = "now" | "teams" | "backlog" | "rating" | "quality" | "reliability" |
 function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
   const [selectedTab, setTab] = useDeepTab<PTab>("prodtab", "now");
   const navId = useId();
-  const launch = launchAdvice(s, p);
+  const { ready: launch, council } = launchAdvice(s, p),
+    launchBy = launch?.by ? person(s, launch.by) : undefined;
   const [allChanges, setAllChanges] = useState(false);
   const lam = ticketRate(p),
     wait = p.fx.backlog / Math.max(0.1, lam);
@@ -519,93 +519,88 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
         <section className="card stack">
           <div className="cardh">
             <h3>{tr("Launch readiness")}</h3>
-            {launch.by && launch.skill != null && (
+            {launchBy && launch.skill != null && (
               <span className="small mute">
-                {tr("{{name}} recommends ({{conf}})", { name: launch.by.name, conf: tr(confidence(launch.skill)) })}
+                {tr("{{name}} recommends ({{conf}})", { name: launchBy.name, conf: tr(confidence(launch.skill)) })}
               </span>
             )}
           </div>
-          <p className="small">{launch.why}</p>
+          <p className="small">{say(launch.why)}</p>
           <div>
             <button
               className={launch.next === "launch" ? "btn primary" : "btn"}
-              onClick={() => ("act" in launch.play ? dispatch(launch.play.act) : setTab(launch.play.tab))}
+              onClick={() => (launch.play.act ? dispatch(launch.play.act) : setTab(launch.play.tab!))}
             >
-              {launch.play.l}
+              {say(launch.play.l)}
             </button>
           </div>
         </section>
       )}
-      {p.stage === "beta" &&
-        (() => {
-          const council = launchCouncil(s, p);
-          if (!council) return null;
-          return (
-            <section className="card stack" data-launch-council="">
-              <div className="cardh">
-                <h3>{tr("Launch council")}</h3>
-                <span className="small mute">
-                  {tr("Council leans: {{path}} · {{agree}}/{{total}} agree", {
-                    path: launchPathLabel(council.path),
-                    agree: council.agree,
-                    total: council.total,
-                  })}
-                </span>
-              </div>
-              <div className="small">
-                <b>{council.conflict ? tr("There is disagreement.") : tr("The advisers agree.")}</b> {council.ceoNote}
-              </div>
-              <div className="grid g2">
-                {council.voices.map((v) => (
-                  <div key={v.domain} className="gitem stack" style={{ gap: 3 }}>
-                    <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
-                      <b>
-                        {v.seat}
-                        {v.who ? ` · ${v.you ? tr("You") : tx(v.who.name)}` : ""}
-                      </b>
-                      <Pill k={v.confidence === "confident" ? "good" : v.confidence === "a hunch" ? "warn" : ""}>{tr(v.confidence)}</Pill>
-                    </div>
-                    <span className="small">
-                      <b>{launchPathLabel(v.path)}</b> — {v.why}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {council.missing.length > 0 && (
-                <span className="tiny mute">
-                  {tr("No adviser for: {{list}} (missing seats still get a default view).", { list: council.missing.join(", ") })}
-                </span>
-              )}
-              <div className="stack" style={{ gap: 6 }}>
-                <b className="small">{tr("Choose a path")}</b>
-                <div className="grid g2">
-                  {council.choices.map((c) => (
-                    <div
-                      key={c.path}
-                      className="gitem stack"
-                      style={{ gap: 4, borderColor: c.path === council.path ? "var(--acc)" : undefined }}
-                    >
-                      <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
-                        <b>{c.label}</b>
-                        {c.path === council.path && <Pill k="acc">{tr("Recommended")}</Pill>}
-                      </div>
-                      <span className="tiny mute">{c.tradeoff}</span>
-                      <div>
-                        <button
-                          type="button"
-                          className={"btn sm" + (c.path === council.path ? " primary" : "")}
-                          onClick={() => ("act" in c.play ? dispatch(c.play.act) : setTab(c.play.tab))}
-                        >
-                          {c.play.l}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+      {council && (
+        <section className="card stack" data-launch-council="">
+          <div className="cardh">
+            <h3>{tr("Launch council")}</h3>
+            <span className="small mute">
+              {tr("Council leans: {{path}} · {{agree}}/{{total}} agree", {
+                path: launchPathLabel(council.path),
+                agree: council.agree,
+                total: council.total,
+              })}
+            </span>
+          </div>
+          <div className="small">
+            <b>{council.conflict ? tr("There is disagreement.") : tr("The advisers agree.")}</b> {say(council.ceoNote)}
+          </div>
+          <div className="grid g2">
+            {council.voices.map((v) => (
+              <div key={v.domain} className="gitem stack" style={{ gap: 3 }}>
+                <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <b>
+                    {v.seat}
+                    {` · ${v.you ? tr("You") : tx(person(s, v.who)?.name ?? "")}`}
+                  </b>
+                  <Pill k={v.skill >= 75 ? "good" : v.skill < 50 ? "warn" : ""}>{tr(confidence(v.skill))}</Pill>
                 </div>
+                <span className="small">
+                  <b>{launchPathLabel(v.path)}</b> — {say(v.why)}
+                </span>
               </div>
-            </section>
-          );
-        })()}
+            ))}
+          </div>
+          {council.missing.length > 0 && (
+            <span className="tiny mute">
+              {tr("No adviser for: {{list}} (missing seats still get a default view).", { list: council.missing.join(", ") })}
+            </span>
+          )}
+          <div className="stack" style={{ gap: 6 }}>
+            <b className="small">{tr("Choose a path")}</b>
+            <div className="grid g2">
+              {council.choices.map((c) => (
+                <div
+                  key={c.path}
+                  className="gitem stack"
+                  style={{ gap: 4, borderColor: c.path === council.path ? "var(--acc)" : undefined }}
+                >
+                  <div className="row between" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <b>{launchPathLabel(c.path)}</b>
+                    {c.path === council.path && <Pill k="acc">{tr("Recommended")}</Pill>}
+                  </div>
+                  <span className="tiny mute">{say(c.tradeoff)}</span>
+                  <div>
+                    <button
+                      type="button"
+                      className={"btn sm" + (c.path === council.path ? " primary" : "")}
+                      onClick={() => (c.play.act ? dispatch(c.play.act) : setTab(c.play.tab!))}
+                    >
+                      {say(c.play.l)}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
       <section className="card product-summary stack">
         <div className="cardh">
           <h3>{tr("Product summary")}</h3>

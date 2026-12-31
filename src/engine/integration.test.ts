@@ -5373,7 +5373,7 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     expect(stepDone(s, other)).toBe(true);
   });
   it("market advice comes with action buttons; a weak advisor's reading is noisier", async () => {
-    const A = await import("./advice");
+    const A = await import("./productAdvice");
     const s = newGame98(371);
     company(s, 400_000);
     createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5382,14 +5382,14 @@ describe("leaders carry out their own steps, with skill-based failure; advice wi
     p.users = 18000;
     p.price = 1;
     p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 1, base: 10, support: 30, ads: 0, rating: 0, rivals: 2 };
-    expect(A.advise(s, p)).toBe(null); // nobody to advise
+    expect(A.marketReading(s, p)).toBe(null); // nobody to advise
     const m = hire(s, "marketer", "t0", [30, 40, 40, 95]);
     m.track = "mgr";
     m.level = 7;
     m.lead = 95;
-    const adv = A.advise(s, p)!;
+    const adv = A.marketReading(s, p)!;
     expect(adv.items.some((i) => i.plays.some((x) => x.act))).toBe(true);
-    expect(adv.items.some((i) => /support/i.test(i.text))).toBe(true);
+    expect(adv.items.some((i) => /support/i.test(i.text.key))).toBe(true);
     expect(A.confidence(adv.skill)).toBe("confident");
   });
 });
@@ -5399,7 +5399,7 @@ function refPriceOf(p: { model: string; cat: string }) {
 
 describe("market advice actions are remembered", () => {
   it("a click marks it done; failures don't; it comes back for a fresh look after 30 days", async () => {
-    const A = await import("./advice");
+    const A = await import("./productAdvice");
     const s = newGame98(372);
     company(s, 400_000);
     createProduct(s, { name: "Harbor", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
@@ -5411,18 +5411,22 @@ describe("market advice actions are remembered", () => {
     m.track = "mgr";
     m.level = 7;
     m.lead = 95;
-    const play = A.advise(s, p)!
+    const play = A.marketReading(s, p)!
       .items.flatMap((i) => i.plays)
-      .find((x) => x.k === "job-support")!;
-    expect(A.playDone(s, p, play)).toBe(null);
-    expect(act(s, { t: "advicePlay", key: A.playKey(p, play), act: { t: "buyCompany", id: "none" } } as never)).not.toBe(""); // fails → not marked
-    expect(A.playDone(s, p, play)).toBe(null);
+      .find((x) => x.key.endsWith(":job-support"))!;
+    const done = () =>
+      A.marketReading(s, p)!
+        .items.flatMap((i) => i.plays)
+        .find((x) => x.key === play.key)!.done;
+    expect(done()).toBe(null);
+    expect(act(s, { t: "advicePlay", key: play.key, act: { t: "buyCompany", id: "none" } } as never)).not.toBe(""); // fails → not marked
+    expect(done()).toBe(null);
     const nJobs = s.jobs.length;
-    act(s, { t: "advicePlay", key: A.playKey(p, play), act: play.act } as never);
+    act(s, { t: "advicePlay", key: play.key, act: play.act } as never);
     expect(s.jobs.length).toBe(nJobs + 1);
-    expect(A.playDone(s, p, play)).toBe(s.day);
-    s.day += A.ADVICE_DAYS;
-    expect(A.playDone(s, p, play)).toBe(null);
+    expect(done()).toBe(s.day);
+    s.day += 30;
+    expect(done()).toBe(null);
   });
 });
 
@@ -5558,17 +5562,23 @@ describe("freezing a product frees its development teams", () => {
 
 describe("market advice knows what's already done", () => {
   it("a job play is covered by an open post or a fresh hire; freeze by a frozen product", async () => {
-    const A = await import("./advice");
+    const A = await import("./productAdvice");
     const s = newGame98(378);
     company(s, 500_000);
     const p = createProduct(s, { name: "Delta", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
-    const play = { l: "Post a marketer job", act: { t: "postJob", role: "marketer" } as never };
-    expect(A.playCovered(s, p, play)).toBeNull();
+    p.stage = "live";
+    p.fx.why = { gain: 100, M: 1e6, share: 0.1, hype: 0.5, base: 10, support: 0, ads: 0, rating: 0, rivals: 0 };
+    act(s, { t: "mySeat", d: "marketing" } as never);
+    const covered = (k: string) =>
+      A.marketReading(s, p)!
+        .items.flatMap((x) => x.plays)
+        .find((x) => x.key.endsWith(`:${k}`))!.covered;
+    expect(covered("job-marketer")).toBeNull();
     hire(s, "marketer", "t0", [60, 40, 40, 60], { hired: s.day - 5 });
-    expect(A.playCovered(s, p, play)?.text).toMatch(/joined as marketer/);
-    expect(A.playCovered(s, p, { l: "f", act: { t: "freeze", id: p.id, on: true } as never })).toBeNull();
+    expect(covered("job-marketer")?.text.key).toMatch(/joined as/);
+    expect(covered("freeze")).toBeNull();
     p.frozen = s.day;
-    expect(A.playCovered(s, p, { l: "f", act: { t: "freeze", id: p.id, on: true } as never })?.text).toMatch(/frozen/);
+    expect(covered("freeze")?.text.key).toMatch(/frozen/);
   });
 });
 
@@ -6098,17 +6108,25 @@ describe("funding advice (M120)", () => {
 });
 
 describe("advice tunes product priorities (M120)", () => {
-  it("a support play sets Support High and is then covered; frozen products get no development plays", async () => {
-    const A = await import("./advice");
+  it("a support play sets Support High and isn't offered again; frozen products get no development plays", async () => {
+    const A = await import("./productAdvice");
     const s = newGame98(396);
     company(s, 900_000);
     const p = createProduct(s, { name: "AdvP", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
-    const play = { k: "focus-support", l: "Support priority High", act: { t: "prodFocus", id: p.id, duty: "support", v: 2 } as never };
-    expect(A.playCovered(s, p, play)).toBeNull();
-    act(s, { t: "prodFocus", id: p.id, duty: "support", v: 2 } as never);
-    expect(A.playCovered(s, p, play)?.text).toMatch(/already High/);
+    p.stage = "live";
+    p.fx.why = { gain: 10, M: 1e6, share: 0.1, hype: 1, base: 10, support: 30, ads: 0, rating: 30, rivals: 0 };
+    act(s, { t: "mySeat", d: "marketing" } as never);
+    const plays = () => A.marketReading(s, p)!.items.flatMap((x) => x.plays.map((q) => q.key.split(":")[1]));
+    const high = A.marketReading(s, p)!
+      .items.flatMap((x) => x.plays)
+      .find((x) => x.key.endsWith(":focus-support"))!;
+    act(s, { t: "advicePlay", key: high.key, act: high.act! });
+    expect(p.focus?.support).toBe(2);
+    expect(plays()).not.toContain("focus-support");
+    expect(plays()).toContain("focus-build");
     p.frozen = s.day;
-    expect(A.playCovered(s, p, { l: "r", act: { t: "freeze", id: p.id, on: false } as never })).toBeNull();
+    expect(plays()).not.toContain("focus-build");
+    expect(plays()).toContain("unfreeze");
   });
 });
 

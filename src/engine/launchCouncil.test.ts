@@ -2,7 +2,10 @@
 import { act, createProduct, makePerson, newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState, Person, RoleId, Sk } from "./index";
-import { launchCouncil } from "./launchAdvice";
+import { confidence, launchAdvice } from "./productAdvice";
+import { say } from "../i18n/messages";
+
+const launchCouncil = (s: GameState, p: GameState["products"][number]) => launchAdvice(s, p).council;
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 265) {
@@ -63,12 +66,12 @@ describe("[#265] launch council", () => {
     expect(c.voices.some((v) => v.seat === "Support")).toBe(true);
     expect(c.voices.some((v) => v.seat === "CEO" && v.path === c.path)).toBe(true);
     for (const v of c.voices) {
-      expect(["confident", "fairly sure", "a hunch"]).toContain(v.confidence);
-      expect(v.why.length).toBeGreaterThan(5);
+      expect(["confident", "fairly sure", "a hunch"]).toContain(confidence(v.skill));
+      expect(say(v.why).length).toBeGreaterThan(5);
     }
     expect(c.choices.map((x) => x.path)).toEqual(["polish", "launch", "develop", "quality", "gtm"]);
     expect(c.choices.find((x) => x.path === "launch")?.play).toHaveProperty("act");
-    expect(c.ceoNote.length).toBeGreaterThan(10);
+    expect(say(c.ceoNote).length).toBeGreaterThan(10);
   });
 
   it("flags conflicts when bugs or debt make the CTO recommend quality, and records missing seats gracefully", () => {

@@ -24,7 +24,7 @@ const GIVE_UP: f64 = 0.12;
 /// Days until a feature delights half as much (Kano 1984).
 const DELIGHT_HALF: f64 = 540.0;
 /// A press review from here on is a good one.
-const SOLID_REVIEW: f64 = 6.5;
+pub const SOLID_REVIEW: f64 = 6.5;
 /// Weeks of history kept: ten years.
 const WEEKS: usize = 520;
 
@@ -392,7 +392,7 @@ pub fn fit(p: &Product, f: &Feature) -> f64 {
     }
 }
 /// What its features are worth to users now.
-fn value(s: &GameState, p: &Product) -> f64 {
+pub fn value(s: &GameState, p: &Product) -> f64 {
     p.features
         .iter()
         .filter(|f| f.status == "done")
@@ -402,7 +402,7 @@ fn value(s: &GameState, p: &Product) -> f64 {
         })
 }
 /// What the market expects of a product like this by now.
-fn expected(s: &GameState, p: &Product) -> f64 {
+pub fn expected(s: &GameState, p: &Product) -> f64 {
     let market = (s.year_frac() - p.category().from).max(0.0);
     let age = p.beta_day.map_or(0.0, |d| *s.day - *d) / 365.0;
     3.0 + 0.35 * market + 1.2 * age
@@ -441,7 +441,7 @@ pub fn worst_part(s: &GameState, p: &Product) -> (&'static str, f64) {
     }
     worst
 }
-fn press_score(s: &GameState, p: &Product, noise: f64) -> f64 {
+pub fn press_score(s: &GameState, p: &Product, noise: f64) -> f64 {
     let worth = value(s, p) / expected(s, p).max(1.0);
     let score = 2.0 * rating_now(s, p) + 2.5 * worth.min(1.3) + noise;
     (round(score * 10.0) / 10.0).clamp(1.0, 10.0)
@@ -891,12 +891,12 @@ fn income(s: &mut GameState, at: usize, gain: f64, day: &Effects) {
     p.paying = Num(p.paying.min(*p.users));
 }
 /// Seats in a typical business deal.
-const DEAL_SEATS: f64 = 25.0;
+pub const DEAL_SEATS: f64 = 25.0;
 /// [#360] What a salesperson sells a year, in times their full pay (Bridge Group 2026).
 const QUOTA_PAY: f64 = 4.6;
 /// [#360] How often sales close a business deal, against two small ones a month each: bigger contracts are fewer, up to
 /// a salesperson's quota, and a market already sold to has fewer buyers left (Vidale & Wolfe 1957).
-fn deal_pace(s: &GameState, p: &Product) -> f64 {
+pub fn deal_pace(s: &GameState, p: &Product) -> f64 {
     let c = p.category();
     if !c.b2b {
         return 1.0;
@@ -922,13 +922,17 @@ fn deal_pace(s: &GameState, p: &Product) -> f64 {
     let contract = DEAL_SEATS * *p.price * 0.8 * 12.0;
     (quota / (24.0 * contract.max(1.0))).min(1.0) * left
 }
+/// How likely sales close a deal on a day.
+pub fn deal_chance(c: &Category, effort: f64, stars: f64, pace: f64) -> f64 {
+    let often = if c.b2b { 0.12 } else { 0.06 };
+    (often * effort * (stars / 4.0) * pace).min(0.5)
+}
 /// Sales close a deal now and then: a company's seats, or a sponsorship.
 fn sales(s: &mut GameState, at: usize, c: &Category, stars: f64, day: &Effects) {
     let today = s.day;
     let pace = deal_pace(s, &s.products[at]);
     let p = &mut s.products[at];
-    let often = if c.b2b { 0.12 } else { 0.06 };
-    let chance = (often * *p.gtm.sales * (stars / 4.0) * pace).min(0.5);
+    let chance = deal_chance(c, *p.gtm.sales, stars, pace);
     p.fx.deals = Num(*p.fx.deals * (29.0 / 30.0) + chance / 30.0);
     let (selling, pays) = (*p.gtm.sales > 0.0, p.can_pay());
     if selling && s.rng().chance(chance) && (!c.b2b || s.rng().chance(pays)) {

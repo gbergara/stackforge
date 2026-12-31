@@ -8,7 +8,9 @@ export type Question =
   // what the chiefs would say before a meeting, for the tests and the bots
   | { q: "strategy" | "everything" }
   | { q: "proposals"; focus?: string }
-  | { q: "steps" | "goal"; goal: Okr };
+  | { q: "steps" | "goal"; goal: Okr }
+  // about a product
+  | { q: "launch" | "market" | "nextHire"; id: string };
 type Answerer = (s: GameState, question: string) => unknown;
 
 let answerer: Answerer = () => {
