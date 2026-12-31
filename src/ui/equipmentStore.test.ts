@@ -1,9 +1,9 @@
-import { act } from "../testPlay";
+import { act, depart } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
 import { newGame, serialize, deserialize } from "../engine";
-import { depart } from "../engine/people";
+
 import { gearInYear } from "../engine/data/gear";
 import { ergo, fatigueMult, gearMorale, gearOutput, monMult, pcMult, pcSpeed, sickMult, usedPCs } from "../engine/gear";
 import { setLang } from "../i18n/core";
@@ -38,7 +38,7 @@ it("upgrades one row, stores both screens, reassigns one and sells the other onc
   expect(s.cash - cash).toBe(48);
   expect(s.books.rev["Office|Equipment sale"]).toBe(48);
   expect(render()).toContain("Storeroom (0)");
-  depart(s, other.id, "resigned");
+  depart(s, other.id);
   expect(s.spares).toEqual({ crt15: 2 });
 });
 it("stores replaced used computers, skips placeholders and swaps the existing PC back into stock", () => {

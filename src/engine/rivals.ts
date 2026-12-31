@@ -1,5 +1,4 @@
 import { tr } from "../i18n/core";
-import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { numLoc } from "./core";
 // [M102] Rivals: every product category is a market shared with competitors.
 //  - market shares from an attraction model (Cooper & Nakanishi 1988, "Market-Share Analysis"): share_i = A_i ÷ Σ A_j,
@@ -11,7 +10,7 @@ import { numLoc } from "./core";
 //    (Klepper 1996: entry booms early in an industry's life, then a shakeout); their users follow the category's
 //    Bass adoption curve F(t) times their share.
 import type { GameState, Product } from "./types";
-import { dateOf, feed, fmt$, rng, uid, year } from "./core";
+import { dateOf, fmt$, rng, uid, year } from "./core";
 import { CATS, ELASTICITY, MODELS, MODEL_HOW, type CategoryId, type Model } from "./data/categories";
 import { bestAdRate, hypeAt, hypeFactor, refPrice } from "./products";
 import { STACKS, type StackGroup } from "./data/tech";
@@ -142,113 +141,6 @@ export function seedRivals(s: GameState, cat: CategoryId) {
   const t = yf(s) - CATS[cat].from,
     n = Math.max(1, Math.min(5, Math.round(1 + (t / 3) * hypeFactor(s, cat))));
   for (let i = 0; i < n; i++) s.rivals.push(newRival(s, cat, s.day - Math.round(rng(s).range(60, Math.max(90, t * 365))), true));
-}
-
-/** Monthly: rivals grow toward their share of the adopted market, enter, cut prices, ship, raise money, leave. */
-export function rivalsMonth(s: GameState) {
-  if (!s.rivals?.length) return;
-  const r = rng(s),
-    mine = new Set(s.products.filter((p) => p.stage !== "dev").map((p) => p.cat));
-  const cats = [...new Set(s.rivals.filter((x) => x.gone == null).map((x) => x.cat))];
-  const news = (cat: CategoryId, kind: "" | "bad" | "good", t: FeedMessage, b: FeedMessage) => {
-    if (mine.has(cat)) feed(s, kind, t, b);
-  };
-  for (const cat of cats) {
-    const sh = shares(s, cat),
-      M = CATS[cat].M * hypeFactor(s, cat),
-      F = adoption(cat, yf(s) - CATS[cat].from);
-    const ours = s.products
-      .filter((p) => p.cat === cat)
-      .map((p) => p.name)
-      .join(", ");
-    for (const x of rivalsIn(s, cat)) {
-      const me = sh.find((y) => y.id === x.id)!;
-      x.users = Math.max(0, Math.round(x.users + (M * F * me.share - x.users) * 0.1));
-      (x.hist ??= []).push([s.day, x.users]);
-      if (x.hist.length > 120) x.hist.shift();
-      // everything fades back toward the market norm: quality toward 3.6, price cuts get reversed, a marketing burst wears off
-      x.rating = Math.round(Math.min(4.9, Math.max(1.5, x.rating + 0.04 * (3.6 - x.rating) + r.gauss(0, 0.04))) * 100) / 100;
-      x.price = Math.round((x.price + 0.04 * (1 - x.price)) * 100) / 100;
-      x.brand = Math.round(Math.min(3, x.brand + 0.04 * (1 - x.brand)) * 100) / 100;
-      if (r.chance(0.02)) {
-        x.price = Math.round(x.price * 0.8 * 100) / 100;
-        news(
-          cat,
-          "bad",
-          feedMsg("{{v0}} cut its prices by 20%", { v0: x.name }),
-          feedMsg("A rival to {{v0}}. Cheaper rivals pull price-sensitive users away; {{v1}}.", {
-            v0: ours,
-            v1: CATS[cat].b2b
-              ? feedMsg("business buyers care less about price than consumers")
-              : feedMsg("consumers switch quickly on price"),
-          }),
-        );
-      } else if (r.chance(0.03)) {
-        x.rating = Math.min(4.9, x.rating + 0.3);
-        news(
-          cat,
-          "bad",
-          feedMsg("{{v0}} shipped a big release", { v0: x.name }),
-          feedMsg("Their rating rose to {{v0}}. Users compare: keep {{v1}} better than theirs.", { v0: x.rating.toFixed(1), v1: ours }),
-        );
-      } else if (r.chance(0.015 * hypeFactor(s, cat))) {
-        x.brand = Math.round(x.brand * 1.4 * 100) / 100;
-        news(
-          cat,
-          "bad",
-          feedMsg("{{v0}} raised money", { v0: x.name }),
-          feedMsg("{{v0}} from investors: expect them on every billboard. Their marketing pull is up 40%.", {
-            v0: fmt$(Math.round((r.range(0.5, 6) * 1e6) / 1e5) * 1e5),
-          }),
-        );
-      }
-      // shakeout: the smallest leave, or are bought by a bigger rival
-      if (me.share < 0.03 && s.day - x.since > 365 && r.chance(0.08)) {
-        const big = rivalsIn(s, cat)
-          .filter((y) => y !== x)
-          .sort((a, b) => b.users - a.users)[0];
-        x.gone = s.day;
-        if (big && r.chance(0.5)) {
-          x.fate = `bought by ${big.name}`;
-          big.users += Math.round(x.users * 0.5);
-          news(
-            cat,
-            "good",
-            feedMsg("{{v0}} bought {{v1}}", { v0: big.name, v1: x.name }),
-            feedMsg("One fewer rival for {{v0}}, but {{v1}} is bigger now.", { v0: ours, v1: big.name }),
-          );
-        } else {
-          x.fate = "shut down";
-          news(
-            cat,
-            "good",
-            feedMsg("{{v0}} shut down", { v0: x.name }),
-            feedMsg("A rival to {{v0}} closed. Its {{v1}} users are looking for a new home.", {
-              v0: ours,
-              v1: Math.round(x.users).toLocaleString(numLoc()),
-            }),
-          );
-        }
-      }
-    }
-    // entry: Poisson, more when the category is hot and growing (Klepper 1996)
-    if (rivalsIn(s, cat).length < 8 && r.chance(Math.min(0.25, 0.04 * hypeFactor(s, cat) * (1 + (1 - F) * 2)))) {
-      const n = newRival(s, cat, s.day);
-      s.rivals.push(n);
-      news(
-        cat,
-        "",
-        feedMsg("New rival: {{v0}}", { v0: n.name }),
-        feedMsg("A new {{v0}} competing with {{v1}}: rated {{v2}}, priced {{v3}} the market.", {
-          v0: CATS[cat].l.toLowerCase(),
-          v1: ours,
-          v2: n.rating.toFixed(1),
-          v3: n.price < 0.95 ? "below" : n.price > 1.05 ? "above" : "at",
-        }),
-      );
-    }
-  }
-  if (s.rivals.length > 80) s.rivals = s.rivals.filter((x) => x.gone == null || s.day - x.gone < 730);
 }
 
 /** [M102] Who reads the market: any marketer does competitive analysis; a Marketing Manager or CMO (manager track, level 4+) advises. */

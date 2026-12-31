@@ -1,20 +1,15 @@
 import { feedMsg, renderMessage, type FeedMessage, type FeedText } from "../i18n/messages";
 import { kept, tr } from "../i18n/core";
-import { hasEntity } from "./ledger";
 import { CNAME } from "./data/people";
 import { POOL } from "./data/people";
-import { ensureEntity } from "./employment";
-import { livesIn, needsMove } from "./relocation";
 // [M58] The office market: listings to rent or buy, branches, renovations and subletting.
 import type { Person, GameState, Office, OfficeListing } from "./types";
-import { person, feed, fmt$, rng, uid, year } from "./core";
+import { person, fmt$, rng, uid, year } from "./core";
 import { CITIES, HOME_CITY, M2_PER_DESK, REAL_SPACES, citiesIn, cityById, condOf } from "./data/offices";
 import { interp } from "./data/life";
 import { annuity } from "./life";
-import { homeCity } from "./homes";
 import { pickOsmBuilding } from "./data/osm";
 import { cityAreas } from "./data/districts";
-import { spend } from "./ledger";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
 export const cycle = (s: GameState, city: string) => interp(cityById(city).cycle, yf(s));
@@ -45,35 +40,6 @@ export function rebalanceSeats(s: GameState): string[] {
     }
   }
   return moved;
-}
-/** [M120] Your first office: people move in while it has desks (you first, then on-site, then hybrid); whoever
- * doesn't fit keeps working from home, as they did, now as remote. */
-export function moveInFirst(s: GameState, o: Office) {
-  const order = [...s.people].sort((a, b) => (b.founder ? 1 : 0) - (a.founder ? 1 : 0) || deskNeed(b.mode) - deskNeed(a.mode));
-  for (const p of order) p.office = undefined;
-  const left: string[] = [];
-  for (const p of order) {
-    p.office = o.id;
-    if (p.founder || officeCap(s, o) - desksUsed(s, o) >= -1e-9) continue;
-    p.mode = "remote";
-    (p.log ??= []).push({ d: s.day, k: "mode", t: "Now works remote (no desk for them yet)", sal: p.salary });
-    left.push(p.name);
-  }
-  if (left.length)
-    feed(
-      s,
-      "",
-      feedMsg("{{length}} {{v1}} working from home", {
-        length: left.length,
-        v1: left.length === 1 ? feedMsg("person keeps") : feedMsg("people keep"),
-      }),
-      feedMsg("{{name}} has room for {{v1}}. {{v2}}{{v3}} work remote until you have desks for them (their card → Works).", {
-        name: o.name,
-        v1: officeCap(s, o),
-        v2: left.slice(0, 6).join(", "),
-        v3: left.length > 6 ? feedMsg(" and {{v0}} more", { v0: left.length - 6 }) : "",
-      }),
-    );
 }
 /** [#298] Where automatic hiring looks: preferred countries first, avoided countries skipped. */
 export function hiringPrefs(s: GameState): { prefer: string[]; avoid: string[] } {
@@ -178,12 +144,6 @@ export function officeMorale(s: GameState, pid: string) {
   const reno = o.renoUntil && s.day < o.renoUntil ? -3 : 0;
   const m = (o.kind === "cowork" ? 2 : 4) + Math.round((o.cond - 60) / 10) + reno;
   return p?.mode === "hybrid" ? Math.round(m / 2) : m;
-}
-/** Keep the old three-stage layout (used by the office view and perks) in step with the HQ. */
-export function syncLayout(s: GameState) {
-  const h = hq(s);
-  s.layout = !h ? "home" : h.kind === "cowork" ? "cowork" : "office";
-  if (h) s.hq = h.id;
 }
 
 // ---------- listings ----------
@@ -338,88 +298,6 @@ export function declineOfficeOffers(s: GameState, id: string, why: FeedText) {
       f.text = renderMessage(f.textMsg);
     }
 }
-export function letOffice(s: GameState, id: string, who: string, rent: number, years: number, kind?: string): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o) return "";
-  for (const f of s.feed)
-    if (f.choices && !f.done && f.choices.some((c) => c.action.t === "letOffice" && (c.action as { id: string }).id === id)) f.done = true;
-  const why = whyCantLet(s, o);
-  if (why) return why;
-  o.letting = undefined;
-  const flex = o.sublet?.flex ? o.sublet : undefined; // month-to-month desk tenants leave, as agreed
-  o.sublet = { who, desks: o.desks, rent, until: s.day + Math.round(years * 365), whole: true, kind, since: s.day };
-  if (flex)
-    feed(
-      s,
-      "",
-      feedMsg("{{who}} moved out", { who: flex.who }),
-      feedMsg("They rented desks at {{name}} month to month while you looked for a tenant. {{who}} takes the whole office now.", {
-        name: o.name,
-        who,
-      }),
-    );
-  declineOfficeOffers(s, id, feedMsg("{{office}} is let whole to {{who}}", { office: o.name, who }));
-  return tr("{{who}} rents {{name}}: +{{v2}} a month for {{years}} years.", { who, name: o.name, v2: fmt$(rent), years });
-}
-/** End a sublet. Breaking a whole-office lease early costs three months' rent. */
-export function endSublet(s: GameState, id: string): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o?.sublet) return "";
-  if (o.sublet.whole) {
-    const fee = o.sublet.rent * 3;
-    if (s.cash < fee) return tr("Breaking the lease costs {{v0}} (three months' rent).", { v0: fmt$(fee) });
-    spend(s, "Office|Lease break", fee, `Ended ${o.sublet.who}'s lease early`);
-    o.sublet = undefined;
-    return tr("Lease ended: {{v0}} paid to the tenant. {{name}} is yours to use again.", { v0: fmt$(fee), name: o.name });
-  }
-  o.sublet = undefined;
-  return tr("The tenant is out.");
-}
-
-// ---------- actions ----------
-export function leaseOffice(s: GameState, id: string, desks?: number): string {
-  const l = s.officeMarket.find((x) => x.id === id);
-  if (!l) return tr("That listing is gone.");
-  if (!s.bank) return tr("Open a business bank account first.");
-  const n = l.kind === "cowork" ? Math.max(1, Math.min(l.desks, desks ?? l.desks)) : l.desks;
-  const monthly = l.kind === "cowork" ? n * l.rent : l.rent;
-  const deposit = l.kind === "cowork" ? 0 : monthly * 2; // commercial leases: 2 months (LAU art. 36)
-  if (s.cash < deposit + monthly)
-    return tr("You need {{v0}}: {{v1}}the first month.", { v0: fmt$(deposit + monthly), v1: deposit ? tr("a 2-month deposit and ") : "" });
-  if (deposit) spend(s, "Office|Deposits", deposit, `Deposit: ${l.name}`, true);
-  const o: Office = {
-    id: uid(s, "of"),
-    osmId: l.osmId,
-    city: l.city,
-    kind: l.kind,
-    name: l.name,
-    m2: l.m2,
-    desks: n,
-    maxDesks: l.kind === "cowork" ? Math.max(l.desks, 12) : undefined,
-    cond: l.cond,
-    own: false,
-    rent: l.rent,
-    value: 0,
-    deposit,
-    since: s.day,
-    loan: null,
-  };
-  s.offices.push(o);
-  s.officeMarket = s.officeMarket.filter((x) => x !== l);
-  if (s.offices.length === 1) {
-    s.hq = o.id;
-    moveInFirst(s, o);
-  }
-  syncLayout(s);
-  const reg = ensureEntity(s, cityById(o.city).cc); // [M123] an office abroad needs a local company to employ people there
-  return tr("{{name}} is yours from today: {{n}} desks, {{v2}} a month.{{v3}}{{ent}}", {
-    name: o.name,
-    n,
-    v2: fmt$(monthly),
-    v3: s.offices.length > 1 ? tr(" Assign people to it on the Company screen.") : "",
-    ent: reg ? ` ${renderMessage(reg)}` : "",
-  });
-}
 /** Commercial mortgage: at least 40% down, 5–20 years; the bank wants the payment under 40% of monthly revenue. */
 export const OFFICE_LTV = 0.6;
 export function officeLoanFor(s: GameState, l: { price: number }, down = 0.4, years = 15) {
@@ -463,98 +341,12 @@ export const RENO = {
 } as const;
 export const renoCost = (s: GameState, o: Office, k: keyof typeof RENO) =>
   Math.round((o.m2 * RENO[k].perM2 * Math.pow(1.025, yf(s) - 1998)) / 100) * 100;
-export function sublet(
-  s: GameState,
-  id: string,
-  who: string,
-  desks: number,
-  rent: number,
-  months: number,
-  kind?: string,
-  flex?: boolean,
-): string {
-  const o = s.offices.find((x) => x.id === id);
-  if (!o) return "";
-  if (o.sublet) return tr("{{name}} already has a tenant ({{who}}).", { name: o.name, who: o.sublet.who });
-  // [#153] coworking desks are a membership, not a lease: they can't be sublet (the operator's terms forbid it)
-  if (o.kind !== "office") return tr("Coworking desks can't be sublet: the membership is yours alone.");
-  if (desks < 1 || officeCap(s, o) - desksUsed(s, o) < desks) return tr("You no longer have that many spare desks.");
-  // a tenant pays at most the city's going rate for a desk, never more than the market
-  rent = Math.max(0, Math.min(rent, desks * deskRent(s, o.city)));
-  o.sublet = { who, desks, rent, until: s.day + Math.round(months * 30.4), kind, since: s.day, flex: flex || undefined };
-  if (!flex) declineOfficeOffers(s, id, feedMsg("{{who}} took the spare desks", { who }));
-  return tr("{{who}} moves in: +{{v1}} a month.{{v2}}", {
-    who,
-    v1: fmt$(rent),
-    v2: flex ? tr(" Month to month: they leave when a long-term tenant signs, and the search goes on.") : "",
-  });
-}
-export function assignOffice(s: GameState, pid: string, oid: string): string {
-  const p = s.people.find((x) => x.id === pid),
-    o = s.offices.find((x) => x.id === oid);
-  if (!p || !o) return "";
-  if (p.founder && o.city !== homeCity(s))
-    return tr(
-      "You live in {{l}}: to work at {{name}}, rent or buy a home in {{v2}} first (Personal → Home lists places in every city where you have an office).",
-      { l: cityById(homeCity(s)).l, name: o.name, v2: cityById(o.city).l },
-    );
-  if (!p.founder && needsMove(s, p, o.id))
-    return tr("{{v0}} lives {{v1}}: working at {{name}} means relocating. Offer it from their card (Manage → Relocate).", {
-      v0: p.name.split(" ")[0],
-      v1: livesIn(s, p) ? `in ${cityById(livesIn(s, p)!).l}` : "elsewhere",
-      name: o.name,
-    });
-  // [M123] an employee can only work from a country where you have an entity (or one being registered)
-  {
-    const occ = cityById(o.city).cc;
-    if (!p.founder && (p.eng ?? "employee") === "employee" && p.mode !== "remote" && s.entities && !hasEntity(s, occ, false))
-      return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", {
-        v0: CNAME[occ] ?? occ,
-        v1: p.name.split(" ")[0],
-      });
-  }
-  // you putting yourself in an office means you come in: a remote founder becomes on-site (if there's a desk)
-  const comeIn = p.founder && (p.mode ?? "onsite") === "remote";
-  if ((p.office !== o.id || comeIn) && officeCap(s, o) - desksUsed(s, o) < deskNeed(comeIn ? "onsite" : p.mode))
-    return tr("{{name}} is full.", { name: o.name });
-  p.office = o.id;
-  if (comeIn) {
-    p.mode = "onsite";
-    s.meAutoRemote = false;
-  }
-  return tr("{{v0}} now {{v1}} at {{name}}.", {
-    v0: p.founder ? tr("You") : p.name.split(" ")[0],
-    v1: p.founder ? "work" : "works",
-    name: o.name,
-  });
-}
 
 /** [M94] A commercial agent's search fee: about one month's rent of a 50 m² office there (a fixed retainer; success fees are the landlord's). */
 export const agentFee = (s: GameState, cc: string, city?: string) => {
   const cs = city ? [cityById(city)] : citiesIn(cc);
   return cs.length ? Math.max(150, Math.round((50 * Math.min(...cs.map((c) => rentM2(s, c.id)))) / 50) * 50) : 0;
 };
-export function agentSearch(s: GameState, cc: string, city: string | undefined, kind: "office" | "cowork" | undefined): string {
-  if (!s.company) return tr("Register a company first.");
-  if (!s.bank) return tr("Open a business bank account first.");
-  const cs = city ? [cityById(city)] : citiesIn(cc);
-  if (!cs.length) return "";
-  const fee = agentFee(s, cc, city);
-  if (s.cash < fee) return tr("The agent wants {{v0}} upfront.", { v0: fmt$(fee) });
-  if (s.officeMarket.filter((l) => l.agent).length >= 6) return tr("Your agents are still showing you the last ones.");
-  spend(s, "Office|Agent fees", fee, `Office search in ${city ? cityById(city).l : cs[0].cc}`);
-  const r = rng(s);
-  for (let i = 0; i < 3; i++) {
-    const l = makeListing(s, r.pick(cs).id, kind ?? (r.chance(0.8) ? "office" : "cowork"));
-    l.agent = true;
-    l.expires = s.day + r.int(30, 60);
-    s.officeMarket.push(l);
-  }
-  return tr("The agent found 3 places in {{v0}} for {{v1}}.", {
-    v0: city ? cityById(city).l : cs.length === 1 ? cs[0].l : cs.map((c) => c.l).join(", "),
-    v1: fmt$(fee),
-  });
-}
 
 /** Desks already promised by pending work-permit moves and hires for this office. A pending move keeps the
  * person at their old office until the permit is granted, so without this reservation several offers could

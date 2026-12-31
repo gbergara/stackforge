@@ -3,7 +3,6 @@ import { toSkills } from "./data/skills";
 import { probation } from "./data/probation";
 import { onLeave } from "./family";
 import { officeName } from "./offices";
-import { clausesOnExit } from "./clauses";
 import { feedMsg, listMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
 import { activityLabel } from "./activity";
 import { tr } from "../i18n/core";
@@ -11,9 +10,6 @@ import { recognitionMorale } from "./allhands";
 import { lateWagesMorale } from "./insolvency";
 import { eventGlow } from "./events";
 import { homeCc } from "./data/offices";
-import { departureNews, recordExit } from "./exits";
-import { expireDecisions } from "./core";
-import { deptCapWithout } from "./hr";
 import { hrRetention } from "./hr";
 import { isHoliday, onHoliday, holidayName } from "./holidays";
 // People: schedule and fatigue, learning by doing, morale and the career ladder.
@@ -712,50 +708,6 @@ export function quitHazard(s: GameState, p: Person, retention = hrRetention(s), 
         (p.readySince != null && s.day - p.readySince > 60 ? 0.02 : 0),
     );
   return layoffQuitRisk(base, layoffQuitAnnual(s, extra));
-}
-export function depart(s: GameState, id: string, why: string): string {
-  const p = s.people.find((x) => x.id === id);
-  if (!p || p.founder) return "";
-  // [M91] exit interview: with HR you learn what really drove them out (Lee & Mitchell 1994: most quits follow a "shock" or a slow build-up)
-  const hr = why === "resigned" ? deptCapWithout(s, p) : null;
-  const reasons = hr?.cap
-    ? moraleParts(s, p, false)
-        .filter((x) => x.v < 0 && x.k !== "Base")
-        .sort((a, b) => a.v - b.v)
-        .slice(0, 2)
-        .map((x) => ({ k: x.k, v: Math.round(x.v) }))
-    : [];
-  const pay = p.salary / Math.max(1, localMarket(s, p)),
-    pf = perfOf(s, p);
-  const kind: "contract ended" | "poached" | "resigned" = why === "contract ended" ? "contract ended" : p.leftFor ? "poached" : "resigned";
-  recordExit(s, p, kind, {
-    reasons: hr?.cap ? reasons : undefined,
-    hr: hr?.cap ? hr.who : undefined,
-    pay,
-    regret: !!pf && pf.pct >= 0.67,
-  });
-  const [first, second] = reasons.map(({ k, v }) => feedMsg("{{factor}} ({{impact}})", { factor: feedMsg(k), impact: v }));
-  const exit = first
-    ? feedMsg(" Exit interview with {{interviewer}}: {{factors}}{{pay}}.", {
-        interviewer: hr?.who,
-        factors: second ? feedMsg("{{first}} and {{second}}", { first, second }) : first,
-        pay: pay < 0.9 ? feedMsg("; pay was {{pct}}% below market", { pct: Math.round((1 - pay) * 100) }) : "",
-      })
-    : "";
-  const reason =
-    why === "contract ended"
-      ? feedMsg("Their contract ended.")
-      : p.leftFor
-        ? feedMsg("They took a job with {{company}}.", { company: p.leftFor })
-        : feedMsg("They resigned.");
-  clausesOnExit(s, p, p.leftFor); // [#19]
-  s.people = s.people.filter((x) => x !== p);
-  expireDecisions(s); // their open questions close at once
-  const mates = s.teams.find((t) => t.members.includes(p.id))?.members.slice() ?? []; // before they leave the team
-  dropRefs(s, p); // mentees lose their mentor; the teams drop them
-  leaverShock(s, p, 3, mates);
-  departureNews(s, p, feedMsg("{{reason}} Their work is now on the rest of the team.{{exit}}", { reason, exit }));
-  return tr("{{v0}} has left.", { v0: firstName(p) });
 }
 /** [#181] The notice decision: why they are leaving, what depends on them, and one-click cover options. */
 export function noticeDecision(s: GameState, p: Person) {

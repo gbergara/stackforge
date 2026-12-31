@@ -1,8 +1,9 @@
 // [#194] Personal insolvency sells what you own beyond your home first, and a payment plan allows no new debt:
 // 30 days below zero (or three short instalments) and the court revokes it.
+import { lifeTick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { newGame } from "./index";
-import { lifeTick } from "./life";
+
 import { ensureMarket, portValue } from "./market";
 
 const debtor = () => {
@@ -53,7 +54,7 @@ describe("[#215] a court-ordered sale takes only what the debt needs", () => {
       value,
       paid: value,
       since: 0,
-      loan: loan ? { bal: loan, rate: 0.03, pay: 500, months: 300 } : null,
+      loan: loan ? { bal: loan, rate: 0.03, pay: 500, left: 300, months: 300 } : null,
       tenant: null,
       vacantSince: 0,
     }) as never;

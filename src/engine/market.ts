@@ -1,6 +1,6 @@
 import { daysBetween } from "./core";
 import { feedMsg } from "../i18n/messages";
-import { tr, kept } from "../i18n/core";
+import { kept } from "../i18n/core";
 // [M134] Stock markets: four exchanges and their indices, your listed shares after the IPO, quarterly results,
 // and investing your own savings in index funds.
 //  - Index paths: each index passes through its real year-end close (approximate, from the exchanges' published
@@ -21,7 +21,6 @@ import { dateOf, feed, fmt$, year } from "./core";
 import { mrr, preTax } from "./ledger";
 import { multiple } from "./funding";
 import { boardAtListing } from "./board";
-import { personal } from "./life";
 
 export type ExId = "nasdaq" | "ibex" | "dax" | "ftse" | "cac";
 export interface Exchange {
@@ -328,9 +327,6 @@ export function nextEarnDay(s: GameState, from: number) {
   }
   return from + 91;
 }
-/** Tax on what you take out: Spain's savings income rate, ≈21% (IRPF base del ahorro, 19–23% over these years). */
-export const DIV_TAX = 0.21,
-  GAIN_TAX = 0.21;
 export const LOCKUP = 180;
 /** [#91] Euronext's members, and the year each joined: Paris, Amsterdam and Brussels merged in September 2000; Lisbon
  * 2002, Dublin 2018, Oslo 2019, Milan 2021 (Euronext, "History"). */
@@ -385,36 +381,6 @@ export function offerRoom(s: GameState) {
   const used = (k.issued ?? []).filter(([d]) => d > s.day - 365).reduce((a, [, n]) => a + n, 0),
     shares = Math.max(0, Math.floor(0.2 * (k.shares - used) - used));
   return { shares, cash: Math.round(Math.min(shares * k.price * 0.95, marketCap(s) * 0.25)) };
-}
-/** [M134] Your own money in index funds: units bought and sold at the day's index level (a 0.5% fee each way). */
-export function investIndex(s: GameState, ex: ExId, amt: number): string {
-  const m = ensureMarket(s),
-    e = exById(ex);
-  if (year(s) < e.from) return tr("{{index}} doesn't exist yet.", { index: e.index });
-  if (Math.abs(amt) < 1) return tr("Enter an amount.");
-  s.port ??= {};
-  const p = (s.port[ex] ??= { units: 0, cost: 0 });
-  if (amt > 0) {
-    if (amt > s.savings) return tr("Your account has {{v0}}.", { v0: fmt$(s.savings) });
-    const units = (amt * 0.995) / m.lvl[ex];
-    p.units += units;
-    p.cost += amt;
-    personal(s, -amt, `Bought an ${e.index} index fund`);
-    return tr("Invested {{v0}} in the {{index}}.", { v0: fmt$(amt), index: e.index });
-  }
-  const want = -amt,
-    value = p.units * m.lvl[ex];
-  if (value <= 0) return tr("You have nothing in that fund.");
-  const sell = Math.min(want, value),
-    part = sell / value,
-    cost = p.cost * part,
-    gain = Math.max(0, sell - cost);
-  const net = Math.round(sell * 0.995 - gain * GAIN_TAX);
-  p.units -= p.units * part;
-  p.cost -= cost;
-  if (p.units < 1e-9) delete s.port[ex];
-  personal(s, net, `Sold ${e.index} fund units${gain > 0 ? ` (after tax on ${fmt$(Math.round(gain))} gain)` : ""}`);
-  return tr("Sold {{v0}} of the {{index}} fund: {{v2}} after fees and tax.", { v0: fmt$(Math.round(sell)), index: e.index, v2: fmt$(net) });
 }
 export const portValue = (s: GameState) =>
   Object.entries(s.port ?? {}).reduce((a, [ex, p]) => a + p.units * (s.mkt?.lvl[ex as ExId] ?? 0), 0);

@@ -18,6 +18,26 @@ import {
   allHandsTick,
   insolvencyMonth,
   insolvencyDay,
+  launch,
+  homeMarketTick,
+  answerPoach,
+  poachTick,
+  letOffice,
+  endSublet,
+  agentSearch,
+  moveEveryone,
+  makeOfferTo,
+  relocate,
+  hireInbound,
+  depart,
+  rivalsMonth,
+  setResearch,
+  setRd,
+  sublet,
+  assignOffice,
+  newOrg,
+  propertyTick,
+  leaseOffice,
 } from "../testPlay";
 import { plain } from "../i18n/messages";
 import { recommended } from "./planning";
@@ -38,7 +58,7 @@ import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { makePerson, genApp, acceptP } from "./hiring";
 import { probationDays } from "./people";
-import { createProduct, launch } from "./products";
+import { createProduct } from "./products";
 import { makeOffer, gigPayFor, teamMeetsBar } from "./contracts";
 import { sumO } from "./ledger";
 import { eligible, leadShare, perfOf, quitHazard } from "./people";
@@ -2562,7 +2582,6 @@ describe("ending a product", () => {
 });
 describe("housing listings and office mortgages", () => {
   it("listings carry area, size and condition into the price; renting one moves you there", async () => {
-    const { homeMarketTick } = await import("./homes");
     const s = newGame98(1700);
     s.savings = 5e5;
     for (let i = 0; i < 14; i++) {
@@ -3140,7 +3159,6 @@ describe("the wider world", () => {
 });
 describe("offers from rivals and protected time", () => {
   it("matching an outside offer keeps them more often than letting them go; no answer means they leave", async () => {
-    const { answerPoach, poachTick } = await import("./poach");
     const s = newGame98(2702);
     company(s);
     const p = hire(s, "backend");
@@ -3213,7 +3231,7 @@ describe("raise planner", () => {
 });
 describe("renting out an office you own", () => {
   it("needs it empty and not HQ; a tenant offer turns into a lease with monthly income; breaking it costs 3 months", async () => {
-    const { whyCantLet, letOffice, marketLetRent, endSublet, subletIncome } = await import("./offices");
+    const { whyCantLet, marketLetRent, subletIncome } = await import("./offices");
     const s = newGame98(2800);
     company(s, 4e5);
     s.offices.push({
@@ -3435,7 +3453,7 @@ describe("back-office teams", () => {
 
 describe("office search by country", () => {
   it("an agent finds listings in the country you ask for; Kharkiv exists and fell in 2022", async () => {
-    const { agentSearch, agentFee, rentM2 } = await import("./offices");
+    const { agentFee, rentM2 } = await import("./offices");
     const s = newGame98(83);
     company(s, 300000);
     const n = s.officeMarket.length,
@@ -3457,7 +3475,7 @@ describe("office search by country", () => {
 
 describe("moving a whole office", () => {
   it("moves everyone to another office: desks in the same city, relocation offers in another", async () => {
-    const { moveEveryone, movePlan } = await import("./relocation");
+    const { movePlan } = await import("./relocation");
     const s = newGame98(84);
     company(s, 900000);
     const mk = (id: string, city: string) =>
@@ -4048,7 +4066,7 @@ describe("property history", () => {
 
 describe("work-mode negotiation", () => {
   it("a candidate is cheaper in the mode they want, offers carry the mode, and the recruiter uses allowed modes", async () => {
-    const { askFor, prefFit, makeOfferTo, briefTick } = await import("./hiring");
+    const { askFor, prefFit, briefTick } = await import("./hiring");
     const s = newGame98(108);
     company(s, 400000);
     const a = {
@@ -4140,7 +4158,6 @@ describe("property valuation factors", () => {
 
 describe("relocation targets", () => {
   it("can't relocate someone into an office let to a tenant", async () => {
-    const { relocate } = await import("./relocation");
     const s = newGame98(110);
     company(s, 900000);
     const p = hire(s, "backend");
@@ -4155,6 +4172,8 @@ describe("relocation targets", () => {
       own: true,
       rent: 0,
       value: 400000,
+      deposit: 0,
+      since: 0,
       loan: null,
       sublet: { who: "Acme", desks: 20, rent: 3000, until: s.day + 700, whole: true },
     } as never as import("./types").Office;
@@ -4166,7 +4185,7 @@ describe("relocation targets", () => {
 describe("damped forecast and inbound work mode", () => {
   it("subscription growth fades in the projection; inbound hires can be remote", async () => {
     const { projection } = await import("./forecast");
-    const { hireInbound } = await import("./hiring");
+
     const s = newGame98(111);
     company(s, 300000);
     s.hist.mrr = Array.from({ length: 360 }, (_, i) => 1000 + i * 30);
@@ -4199,7 +4218,6 @@ describe("damped forecast and inbound work mode", () => {
 
 describe("exit interviews", () => {
   it("records quits with reasons when HR exists, poaching destination, let-go, and turnover", async () => {
-    const { depart } = await import("./people");
     const { exitReasons, turnover } = await import("./exits");
     const s = newGame98(112);
     company(s, 400000);
@@ -4209,9 +4227,9 @@ describe("exit interviews", () => {
       c = hire(s, "support");
     a.salary = 500;
     a.morale = 20;
-    depart(s, a.id, "resigned");
+    depart(s, a.id);
     b.leftFor = "Datalia";
-    depart(s, b.id, "resigned");
+    depart(s, b.id);
     act(s, { t: "letGo", id: c.id });
     const ex = s.exits!;
     expect(ex.map((x) => x.kind)).toEqual(["resigned", "poached", ex[2].kind]);
@@ -4283,7 +4301,7 @@ describe("starting country", () => {
 
 describe("rivals", () => {
   it("a category gets incumbents, shares sum to 1, a better product wins share, and a marketer unlocks analysis", async () => {
-    const { seedRivals, shares, rivalPressure, marketTier, rivalsMonth, marketAdvice } = await import("./rivals");
+    const { seedRivals, shares, rivalPressure, marketTier, marketAdvice } = await import("./rivals");
     const { tick } = await import("../testPlay");
     const s = newGame98(115);
     company(s, 500000);
@@ -4319,7 +4337,7 @@ describe("rivals", () => {
 
 describe("research", () => {
   it("an engineer on R&D finishes a technology, which then lowers bugs on products using it", async () => {
-    const { setResearch, setRd, bugMul, TECHS } = await import("./research");
+    const { bugMul, TECHS } = await import("./research");
     const { tick } = await import("../testPlay");
     const s = newGame98(116);
     company(s, 500000);
@@ -4689,9 +4707,9 @@ describe("desks month to month while an office is listed", () => {
     for (const p of s.people) if (p.office === o.id) p.office = s.hq;
     listForRent(s, o.id, O.marketLetRent(s, o));
     expect(o.letting).toBeTruthy();
-    expect(O.sublet(s, o.id, "Moss Films", 2, 300, 36, "a video production crew", true)).toMatch(/month to month/i);
+    expect(sublet(s, o.id, "Moss Films", 2, 300, 36, "a video production crew", true)).toMatch(/month to month/i);
     expect(O.whyCantLet(s, o)).toBe("");
-    expect(O.letOffice(s, o.id, "Kestrel Pay", 2000, 3)).toMatch(/Kestrel/);
+    expect(letOffice(s, o.id, "Kestrel Pay", 2000, 3)).toMatch(/Kestrel/);
     expect(o.sublet?.whole).toBe(true);
     expect(s.feed.some((f) => /Moss Films moved out/.test(f.title))).toBe(true);
   });
@@ -5153,7 +5171,6 @@ describe("buying companies", () => {
 
 describe("founder back in the office", () => {
   it("picking yourself into an office makes you on-site; moving next to an office undoes an automatic remote", async () => {
-    const { assignOffice } = await import("./offices");
     const { afterMove } = await import("./homes");
     const s = newGame98(360);
     company(s, 500_000);
@@ -6169,12 +6186,11 @@ describe("organizations (M120)", () => {
     expect(t.alloc.reduce((a, x) => a + x.share, 0)).toBeCloseTo(1, 5);
   });
   it("[#348] removing a director clears the organization's directorship at once", async () => {
-    const O = await import("./orgs");
     const s = newGame98(398);
     company(s, 900_000);
     const d = hire(s, "backend");
     Object.assign(d, { track: "mgr", level: 4, lead: 80 });
-    O.newOrg(s, "build");
+    newOrg(s, "build");
     const o = s.orgs![0];
     o.teams = [s.teams[0].id];
     o.director = d.id;
@@ -6365,7 +6381,7 @@ describe("headcount follows the work; directors staff teams (M120)", () => {
     for (const t of s.teams) t.members = t.members.filter((id) => !ids.includes(id));
     t0.members.push(...ids.slice(0, 1));
     tB.members.push(...ids.slice(1));
-    O.newOrg(s, "build");
+    newOrg(s, "build");
     const o = s.orgs![0];
     o.teams = [t0.id, tB.id];
     const plan = O.planOrg(s, o);
@@ -6391,7 +6407,7 @@ describe("directors: a CEO can direct; teams named after their work (M120)", () 
     p.stage = "live";
     for (let i = 0; i < 4; i++) hire(s, "backend");
     const ceo = hire(s, "ceo" as never, "t0", undefined, { lead: 70 } as never) as unknown as { id: string };
-    O.newOrg(s, "build");
+    newOrg(s, "build");
     const o = s.orgs![0];
     o.teams = [s.teams[0].id];
     expect(O.directorsFor(s, o).some((x) => x.id === ceo.id)).toBe(true);
@@ -6557,7 +6573,7 @@ describe("Head of People can direct People Ops (M120)", () => {
     const s = newGame98(409);
     company(s, 900_000);
     const h = hire(s, "recruiter", "t0", undefined, { track: "mgr", level: 7, lead: 60 } as never) as unknown as { id: string };
-    O.newOrg(s, "people");
+    newOrg(s, "people");
     const o = s.orgs!.find((x) => x.duty === "people")!;
     expect(O.directorsFor(s, o).some((p) => p.id === h.id)).toBe(true);
   });
@@ -6759,7 +6775,7 @@ describe("tenants (M120)", () => {
     ];
     for (let i = 0; i < 179; i++) {
       s.day++;
-      P.propertyTick(s);
+      propertyTick(s);
     }
     const t = P.lets(s)[0].tenant;
     expect(t === null ? "gone" : t.arrears ? "arrears" : "stays").not.toBe("gone");
@@ -7149,6 +7165,10 @@ describe("office capacity (M120 hunt)", () => {
         ...(s.officeMarket?.[0] ?? {}),
         id: "L1",
         kind: "office",
+        area: "Center",
+        price: 0,
+        sale: false,
+        expires: s.day + 30,
         desks: 8,
         rent: 1000,
         m2: 80,
@@ -7158,7 +7178,7 @@ describe("office capacity (M120 hunt)", () => {
       } as never,
     ];
     s.bank = true;
-    expect(O.leaseOffice(s, "L1")).toMatch(/yours/);
+    expect(leaseOffice(s, "L1")).toMatch(/yours/);
     const o = s.offices[0];
     expect(O.desksUsed(s, o)).toBeLessThanOrEqual(O.officeCap(s, o) + 1e-9);
     expect(s.people.filter((p) => p.mode === "remote").length).toBeGreaterThanOrEqual(3);
@@ -7182,13 +7202,12 @@ describe("C-levels outside teams (M120)", () => {
 
 describe("home portfolio (M120)", () => {
   const setup = async () => {
-    const H = await import("./homes");
     const s = newGame98(436);
     s.savings = 2_000_000;
     s.company = null as never;
     for (let d = 0; d < 400 && (s.homeMarket ?? []).filter((x) => x.sale && x.type !== "room").length < 2; d++) {
       s.day++;
-      H.homeMarketTick(s);
+      homeMarketTick(s);
     }
     const l = (s.homeMarket ?? []).find((x) => x.sale && x.type !== "room");
     expect(l).toBeTruthy();
@@ -7202,13 +7221,13 @@ describe("home portfolio (M120)", () => {
     const p = P.lets(s)[0];
     for (let d = 0; d < 200; d++) {
       s.day++;
-      P.propertyTick(s);
+      propertyTick(s);
     }
     expect(p.tenant).toBeNull();
     act(s, { t: "letProp", id: p.id } as never);
     for (let d = 0; d < 400 && !p.tenant; d++) {
       s.day++;
-      P.propertyTick(s);
+      propertyTick(s);
     }
     expect(p.tenant).not.toBeNull();
   });
@@ -7220,17 +7239,17 @@ describe("home portfolio (M120)", () => {
     const p = P.lets(s)[0];
     for (let d = 0; d < 400 && !p.tenant; d++) {
       s.day++;
-      P.propertyTick(s);
+      propertyTick(s);
     }
     expect(p.tenant).not.toBeNull();
     expect(act(s, { t: "stopLetting", id: p.id } as never)).toMatch(/lease ends/);
     const until = p.tenant!.until;
     s.day = until - 40;
-    P.propertyTick(s);
+    propertyTick(s);
     expect(p.tenant).not.toBeNull();
     for (let d = 0; d < 120 && p.tenant; d++) {
       s.day++;
-      P.propertyTick(s);
+      propertyTick(s);
     }
     expect(p.tenant).toBeNull();
     expect(P.isLet(p)).toBe(false);

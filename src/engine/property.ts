@@ -1,17 +1,13 @@
-import { acctTx, routed } from "./accounts";
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 // [M63] Buy to let. Homes follow the market (INE/MITMA price per m²); tenants arrive and leave as Poisson events,
 // a few stop paying; rent income is taxed after the housing-rental reduction (Ley 46/2002, Ley 35/2006 art. 23.2).
 import type { GameState } from "./types";
-import { dateOf, dateStr, feed, fmt$, rng, year } from "./core";
+import { fmt$, year } from "./core";
 import { HOMES } from "./data/life";
 import { roomsOf } from "./homes";
-import { homeValue } from "./valuation";
 import { HOME_CITY, cityById } from "./data/offices";
 import { propRules } from "./data/propRules";
-import { pushPtx } from "./statement";
-import { annuity, income, mortRate, personal, priceOf, rentOf } from "./life";
+import { annuity, income, mortRate, priceOf, rentOf } from "./life";
 
 export interface Property {
   id: string;
@@ -115,26 +111,6 @@ export const label = (p: Property) => {
     baths = p.baths ?? rb.baths;
   return `${home} · ${rooms} rooms · ${baths} baths · ${p.m2} m² in ${p.area}`;
 };
-/** What selling a property brings: price less ≈3% costs, less the mortgage and 19% tax on the gain. */
-export function letSale(p: Property) {
-  const gross = Math.round(p.value * 0.97),
-    gain = Math.max(0, gross - p.paid * (1 + BUY_COSTS)),
-    cgt = Math.round(gain * 0.19);
-  return { gross, cgt, net: gross - (p.loan?.bal ?? 0) - cgt };
-}
-export function sellLet(s: GameState, id: string): string {
-  const p = lets(s).find((x) => x.id === id);
-  if (!p) return "";
-  const { gross, cgt, net } = letSale(p);
-  s.props = lets(s).filter((x) => x !== p);
-  personal(s, net, `Sold ${label(p)}${cgt ? ` (${fmt$(cgt)} capital gains tax)` : ""}`);
-  return tr("Sold for {{v0}} after fees{{v1}}{{v2}}: {{v3}} to you.", {
-    v0: fmt$(gross),
-    v1: p.loan ? tr(", mortgage repaid") : "",
-    v2: cgt ? tr(", {{v0}} tax on the gain", { v0: fmt$(cgt) }) : "",
-    v3: fmt$(net),
-  });
-}
 /** Monthly result of one property (rent − costs − mortgage − tax), what lands in your account. */
 export function propMonth(s: GameState, p: Property) {
   const rent = p.tenant && !p.tenant.arrears ? p.tenant.rent : 0,
@@ -142,138 +118,6 @@ export function propMonth(s: GameState, p: Property) {
   const interest = p.loan ? (p.loan.bal * p.loan.rate) / 12 : 0;
   const tax = Math.round(rulesOf(p).rentTax(rent, rent - costs - interest, year(s), p.value - (p.loan?.bal ?? 0)));
   return { rent, costs, pay: p.loan?.pay ?? 0, tax, net: rent - costs - (p.loan?.pay ?? 0) - tax };
-}
-export function propertyTick(s: GameState) {
-  if (!lets(s).length) return;
-  const r = rng(s),
-    first = dateOf(s).getDate() === 1;
-  for (const p of lets(s)) {
-    p.value = homeValue(s, p, p.tenant).value;
-    const t = p.tenant;
-    if (!t && !isLet(p)) {
-      /* kept empty */
-    } else if (!t) {
-      // a tenant every ~25 days on average (Poisson), faster when rents are low relative to the market
-      if (r.chance(1 / 25)) {
-        const rent = Math.round((marketRent(s, p.type) * (p.fr ?? 1) * r.lognormal(1, 0.06)) / 5) * 5;
-        p.tenant = { rent, until: s.day + 365 * leaseYears(s, p), arrears: 0, since: s.day };
-        feed(
-          s,
-          "good",
-          feedMsg("New tenant in your {{v0}}", { v0: label(p) }),
-          feedMsg("{{v0}} a month, after {{v1}} days empty. They can stay up to {{v2}} years.", {
-            v0: fmt$(rent),
-            v1: s.day - p.vacantSince,
-            v2: leaseYears(s, p),
-          }),
-        );
-      }
-    } else {
-      // tenants leave ≈ every 3 years on average; ≈2%/yr stop paying (impago) for a few months.
-      // [M120] LAU 29/1994 art. 11 (2013 text): a tenant may leave only after 6 months, giving 30 days' notice
-      if (t.out != null) {
-        if (s.day >= t.out && !t.arrears) {
-          p.tenant = null;
-          p.vacantSince = s.day;
-          if (p.noRenew) {
-            p.use = "empty";
-            p.noRenew = false;
-          }
-          feed(
-            s,
-            "",
-            feedMsg("Your tenant in {{area}} moved out", { area: p.area }),
-            feedMsg("The {{v0}} is empty after {{v1}} months. Finding the next tenant usually takes 3–5 weeks.", {
-              v0: label(p),
-              v1: Math.round((s.day - t.since) / 30),
-            }),
-          );
-        }
-      } else if (s.day - t.since >= 180 && (s.day >= t.until ? r.chance(0.5) : r.chance(1 / (3 * 365)))) {
-        t.out = s.day + 30;
-        feed(
-          s,
-          "",
-          feedMsg("Your tenant in {{area}} gave notice", { area: p.area }),
-          feedMsg("They move out in 30 days, after {{v0}} months. The rent keeps coming until then.", {
-            v0: Math.round((s.day - t.since) / 30),
-          }),
-        );
-      }
-      if (p.tenant && !t.arrears && r.chance(0.02 / 365)) {
-        t.arrears = r.int(3, 9);
-        feed(
-          s,
-          "bad",
-          feedMsg("Your tenant in {{area}} stopped paying", { area: p.area }),
-          feedMsg("Eviction takes months. Expect about {{arrears}} months without rent.", { arrears: t.arrears }),
-        );
-      }
-      if (p.tenant && s.day >= t.until - 30 && t.out == null && p.noRenew) {
-        t.out = Math.max(s.day, t.until);
-        feed(
-          s,
-          "",
-          feedMsg("Your tenant in {{area}} is moving out", { area: p.area }),
-          feedMsg("You didn't renew the lease: they leave on {{v0}}.", {
-            v0: dateStr(s, t.out),
-          }),
-        );
-      }
-      if (p.tenant && s.day >= t.until && t.out == null) {
-        t.until = s.day + 365;
-        t.rent = Math.max(t.rent, Math.round((marketRent(s, p.type) * (p.fr ?? 1)) / 5) * 5);
-      }
-    }
-    if (first && s.day > 0) {
-      const m = propMonth(s, p);
-      if (p.tenant?.arrears) {
-        p.tenant.arrears--;
-        if (!p.tenant.arrears) {
-          p.tenant = null;
-          p.vacantSince = s.day;
-          feed(
-            s,
-            "",
-            feedMsg("{{area}}: the eviction went through", { area: p.area }),
-            feedMsg("The flat is empty again. The unpaid rent is gone."),
-          );
-        }
-      }
-      if (p.loan) {
-        const L = p.loan,
-          i = (L.bal * L.rate) / 12;
-        L.left--;
-        L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - i));
-        if (L.bal <= 0) {
-          p.loan = null;
-          feed(
-            s,
-            "good",
-            feedMsg("{{area}}: mortgage paid off", { area: p.area }),
-            feedMsg("Every euro of rent is yours now (after costs and tax)."),
-          );
-        }
-      }
-      // [#113] like a real statement: the tenant's rent in, then each charge on its own line
-      const home = label(p);
-      for (const [k, v] of [
-        ["rent", m.rent],
-        ["pcost", -m.costs],
-        ["pmort", -m.pay],
-        ["ptax", -m.tax],
-      ] as const)
-        if (v) {
-          // [#118] the account you chose for this home, unless it can't cover a charge
-          const A = routed(s, p.id);
-          if (A && (v > 0 || A.bal >= -v)) acctTx(s, A, v, home, k);
-          else {
-            s.savings += v;
-            pushPtx(s, { day: s.day, amt: v, note: home, k });
-          }
-        }
-    }
-  }
 }
 
 /** [#114] a lease set under another country's rules (before #110): cut back to the length the home's country allows,

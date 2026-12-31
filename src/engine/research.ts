@@ -1,5 +1,4 @@
 import { feedMsg, listMsg, paragraphsMsg, renderMessage, sentencesMsg, type FeedMessage } from "../i18n/messages";
-import { tr } from "../i18n/core";
 // [M103] Research: your engineers study a technology before you bet a product on it.
 //  - which: any stack option from 2000 on, once it exists (historical years in data/tech.ts);
 //  - cost: 20 × 1.5^era points (eras: Web 1.0, Web 2.0, Cloud, Mobile, Data, AI), as in the prototype;
@@ -193,34 +192,4 @@ export function researchDay(s: GameState, p: Person, frac = 1): number {
     feed(s, "good", feedMsg("Research complete: {{l}}", { l: t.o.l }), paragraphsMsg([purposeMsg(t), details, queue]));
   }
   return pts;
-}
-
-export function setResearch(s: GameState, id?: string): string {
-  s.research ??= { prog: {}, done: [] };
-  if (!id) {
-    s.research.cur = undefined;
-    return tr("Research paused. Progress is kept.");
-  }
-  const t = techOf(id);
-  if (!t) return "";
-  if (isDone(s, id)) return tr("{{l}} is already researched.", { l: t.o.l });
-  if (!canResearch(s, t)) return tr("{{l}} doesn't exist until {{yr}}.", { l: t.o.l, yr: t.o.yr });
-  if (s.research.cur && s.research.cur !== id && !isDone(s, s.research.cur))
-    s.research.queue = [s.research.cur, ...(s.research.queue ?? []).filter((x) => x !== s.research!.cur)];
-  s.research.cur = id;
-  s.research.queue = (s.research.queue ?? []).filter((x) => x !== id);
-  return researchers(s).length || s.research.time
-    ? tr("Researching {{l}}.", { l: t.o.l })
-    : tr("Researching {{l}}. Put an engineer on R&D to make progress.", { l: t.o.l });
-}
-export function setRd(s: GameState, pid: string, on: boolean): string {
-  const p = s.people.find((x) => x.id === pid);
-  if (!p) return "";
-  if (on && !p.founder && roleOf(p.role).d !== "eng") return tr("Only engineers can do research.");
-  p.rd = on || undefined;
-  return on
-    ? tr("{{v0}} now works on R&D full-time.", { v0: p.name.split(" ")[0] })
-    : p.founder
-      ? tr("You're back on regular work.")
-      : tr("{{v0}} is back on regular work.", { v0: p.name.split(" ")[0] });
 }

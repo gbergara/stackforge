@@ -166,3 +166,29 @@ export const setBudget = does("setBudget", "lines", "by");
 export const setBudgetLine = does("budgetLine", "k", "v");
 export const listForRent = does("listForRent", "id", "ask");
 export const promote = does("promote", "id", "track", "salary");
+export const agentSearch = does("agentSearch", "cc", "city", "kind");
+export const assignOffice = does("assignOffice", "person", "office");
+export const endSublet = does("endSublet", "id");
+export const leaseOffice = does("leaseOffice", "id", "desks");
+export const sublet = does("sublet", "office", "who", "desks", "rent", "months", "kind", "flex");
+export const letOffice = does("letOffice", "id", "who", "rent", "years", "kind");
+export const moveEveryone = does("moveEveryone", "from", "to");
+export const relocate = does("relocate", "id", "office", "salary");
+export const newOrg = does("newOrg", "duty");
+export const answerPoach = does("poach", "id", "sal");
+export const setRd = does("setRd", "id", "on");
+export const setResearch = does("research", "id");
+export const hireInbound = does("hireInbound", "id", "team", "salary", "mode", "eng", "provider");
+export const makeOfferTo = does("hire", "job", "app", "salary", "mode", "eng", "provider");
+/** someone who handed in their notice leaves today */
+export const depart = does("acceptResignation", "id");
+export const launch = (s: GameState, p: { id: string }): string => act(s, { t: "launch", id: p.id } as Action);
+export const postJob = (s: GameState, post: object): string => act(s, { t: "postJob", ...post } as Action);
+
+/** Parts of the day that hold more than one rule. */
+export const poachTick = part(15);
+export const macroTick = part(36);
+export const rivalsMonth = part(41);
+export const lifeTick = personalTick;
+export const propertyTick = personalTick;
+export const homeMarketTick = personalTick;

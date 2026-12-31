@@ -2,7 +2,7 @@ import { feedMsg, type FeedMessage } from "../i18n/messages";
 // The economy around you: Spain's real GDP growth by year drives demand for client work, jobs and credit,
 // and dated headlines mark the eras (dot-com, euro coins, iPhone, Lehman, COVID, ChatGPT).
 import type { GameState } from "./types";
-import { dateOf, feed, year } from "./core";
+import { year } from "./core";
 
 /** Real GDP growth, Spain, % (INE / World Bank). */
 export const GDP: Record<number, number> = {
@@ -99,21 +99,3 @@ export const NEWS: [string, FeedMessage, FeedMessage][] = [
   ],
   ["2022-11-30", feedMsg("ChatGPT is released"), feedMsg("AI products are suddenly what everyone wants.")],
 ];
-export function macroTick(s: GameState) {
-  const d = dateOf(s),
-    k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  for (const [day, t, x] of NEWS) if (day === k) feed(s, "", t, x);
-  if (d.getMonth() === 0 && d.getDate() === 2) {
-    const g = gdpAt(d.getFullYear());
-    feed(
-      s,
-      g < 0 ? "bad" : "",
-      feedMsg("The economy in {{v0}}: {{v1}}{{v2}}%", { v0: d.getFullYear(), v1: g > 0 ? "+" : "", v2: g.toFixed(1) }),
-      g < 0
-        ? feedMsg("Recession. Expect fewer gigs and tougher banks.")
-        : g > 4
-          ? feedMsg("Booming. Clients are spending.")
-          : feedMsg("Steady growth."),
-    );
-  }
-}

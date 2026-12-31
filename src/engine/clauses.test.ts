@@ -1,12 +1,12 @@
 // [#19] Contract clauses: template → new hires → poaching, offers, departures, IP claims.
-import { act, tick } from "../testPlay";
+import { act, tick, depart } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import { registerNow } from "./incorporation";
 import { newGame, serialize, deserialize, type GameState } from "./index";
 import { makePerson, genApp, acceptP } from "./hiring";
 import { ncCost, ncShield, template } from "./clauses";
 import { poachHazard } from "./poach";
-import { depart } from "./people";
+
 import { DOCS } from "./docs";
 
 function company(s: GameState, cash = 900000) {
@@ -57,7 +57,7 @@ describe("[#19] contract clauses", () => {
     expect(acceptP(s, c, c.ask * 0.95, "onsite")).toBeLessThan(p0);
     expect(ncCost(s, b)).toBe(Math.round(1200 * 0.4 * 12)); // Spain: 40% of pay for each month
     const cash = s.cash;
-    depart(s, b.id, "resigned");
+    depart(s, b.id);
     expect(cash - s.cash).toBe(ncCost(s, { ...b }));
     expect(s.feed.some((f) => /Non-compete/.test(typeof f.title === "string" ? f.title : (f.titleMsg?.key ?? "")))).toBe(true);
   });
@@ -78,7 +78,7 @@ describe("[#19] contract clauses", () => {
     let claimed = false;
     for (let i = 0; i < 40 && !claimed; i++) {
       const k = staff(s, { eng: "contractor", salary: 3000 });
-      depart(s, k.id, "resigned");
+      depart(s, k.id);
       claimed = s.feed.some((f) => f.choices?.some((c) => c.action.t === "ipClaim") && !f.done);
     }
     expect(claimed).toBe(true);

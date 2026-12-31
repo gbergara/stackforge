@@ -518,59 +518,6 @@ export function interviewRead(s: GameState, a: { iv?: boolean; signal?: number; 
 }
 export const inboundCountry = (s: GameState, mode: JobPost["remote"]) =>
   workCc(s, mode === "remote" ? undefined : defaultHireOffice(s, mode));
-/** Take someone on from the inbound list; salary is the base they sign for, paid at the contractor rate when B2B. */
-export function hireInbound(
-  s: GameState,
-  id: string,
-  team: string,
-  salary?: number,
-  mode: JobPost["remote"] = "onsite",
-  eng?: Eng,
-  provider?: string,
-): string {
-  const a = s.inbound.find((x) => x.id === id);
-  if (!a) return "";
-  const why = hireBlock(s, mode) || execTaken(s, a.role);
-  if (why) return why;
-  const sal = Math.round(salary ?? a.ask),
-    where = inboundCountry(s, mode),
-    off = s.offices.find((o) => o.id === defaultHireOffice(s, mode)),
-    offCc = off ? cityById(off.city).cc : undefined,
-    opts = engOptions(s, a.cc, mode, sal, offCc),
-    e = eng ?? opts.find((o) => o.ok)?.eng ?? "contractor",
-    opt = opts.find((o) => o.eng === e)!;
-  if (!opt.ok) return opt.why;
-  const wcc = mode === "remote" ? a.cc : (offCc ?? hqCountry(s)),
-    paid = e === "contractor" || e === "freelance" ? Math.round(sal * b2bPremium(wcc, year(s), e)) : sal;
-  if (a.counter && sal < a.counter)
-    return tr("{{v0}} already turned that down: they'd sign for {{v1}}.", { v0: a.name.split(" ")[0], v1: fmt$(a.counter) });
-  // they came to you, so they want the job: a smaller outside option; matching their counter or ask always succeeds
-  const ap = acceptP(s, a, sal, mode, true, where);
-  if (ap < 1 && !rng(s).chance(Math.min(0.99, ap + 0.15)))
-    return say(
-      declined(s, a, sal, mode, where, () => {
-        s.inbound = s.inbound.filter((x) => x !== a);
-      }),
-    );
-  s.inbound = s.inbound.filter((x) => x !== a);
-  const h: PendingHire = {
-    src: "inbound",
-    a,
-    role: a.role,
-    sal: paid,
-    eng: e,
-    provider: e === "eor" ? (provider ?? opt.provider) : undefined,
-    mode,
-    team,
-  };
-  // [#18] people who'd move here from a country without free movement join when their permit is granted
-  {
-    const need = hireNeed(s, a, a.role, paid, mode, where);
-    if (need) return say(waitForPermit(s, h, where, need));
-  }
-  admitHire(s, h);
-  return "";
-}
 /** Internships last four months by default, capped by the local law where one exists (Spain RD 592/2014 and France
  *  Code de l'éducation L124-5: up to 6 months), and end with a decision. Leave it unanswered for two weeks and they say
  *  goodbye. An offer to stay is accepted if morale plus what they learned clears 75: otherwise they turn it down. */
@@ -775,8 +722,6 @@ function offerTo(
   admitHire(s, h, left);
   return "";
 }
-/** Offer someone a job: empty when they join, else what happened. */
-export const makeOfferTo = (...a: Parameters<typeof offerTo>): string => renderMessage(offerTo(...a));
 /** [#18] The country an on-site or hybrid hire would live in: the job's office, else headquarters. */
 export const workCc = (s: GameState, office?: string) => {
   const o = s.offices.find((x) => x.id === office) ?? s.offices.find((x) => x.id === s.hq);

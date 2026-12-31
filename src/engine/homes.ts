@@ -176,17 +176,6 @@ export function makeHomeListing(s: GameState, city?: string): HomeListing {
     since: s.day,
   };
 }
-/** Weekly: new listings arrive (Poisson ≈ 3/week), old ones go. Keeps at least a few on the market. */
-export function homeMarketTick(s: GameState) {
-  s.homeMarket = (s.homeMarket ?? []).filter((l) => l.expires > s.day && (homeCities(s).includes(l.city) || !!l.via));
-  if (s.day % 7 !== 0 && s.homeMarket.length >= 4) return;
-  const r = rng(s),
-    n = Math.max(4 - s.homeMarket.length, s.day % 7 === 0 ? r.poisson(3) : 0);
-  for (let i = 0; i < n && s.homeMarket.length < 12; i++) s.homeMarket.push(makeHomeListing(s));
-  // at least one listing in each office city
-  for (const c of homeCities(s))
-    if (!s.homeMarket.some((l) => l.city === c) && s.homeMarket.length < 14) s.homeMarket.push(makeHomeListing(s, c));
-}
 export const listingLabel = (l: { type: string; area: string; m2?: number; rooms?: number; baths?: number }) => {
   const base = HOMES.find((h) => h.id === l.type)?.l.split(",")[0] ?? "Home";
   if (!l.m2 || l.type === "room") return tr("{{home}} in {{area}}", { home: tr(base), area: tr(l.area) });

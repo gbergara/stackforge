@@ -1,24 +1,18 @@
-import { workCountry } from "./ledger";
-import { exitBan } from "./war";
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
 // [M80] Relocating people between cities. Moving is an investment decision for the employee (Sjaastad 1962, the
 // human-capital model of migration): they move if the gain in real pay outweighs the cost of uprooting. Real pay =
 // salary relative to the local market, so a pay cut to a cheaper city can still be a fair deal. "Roots" (family,
 // friends, a partner's job) vary by person and grow with the years they've lived there (Mincer 1978, family migration).
-import type { GameState, Person, RelocHold } from "./types";
+import type { GameState, Person } from "./types";
 import { cityById } from "./data/offices";
-import { CNAME, isManagement } from "./data/people";
-import { hasEntity } from "./ledger";
-import { feed, firstName, fmt$, rng, uid } from "./core";
+import { isManagement } from "./data/people";
+import { feed } from "./core";
 import { logistic } from "./models";
 import { fnv } from "./rng";
 import { marketRole, payLevel, payWhere } from "./wages";
-import { localMarket, logCareer, workPlace } from "./people";
-import { deskNeed, desksUsed, officeCap, officeName, roomIn } from "./offices";
-import { spend } from "./ledger";
+import { localMarket, workPlace } from "./people";
+import { deskNeed, roomIn } from "./offices";
 import { homeCity } from "./homes";
-import { moveNeed, permitFor, startPermit } from "./permits";
 
 /** The city someone lives in: set when they relocate; otherwise their office's city (on-site/hybrid). Remote: none known. */
 export function livesIn(s: GameState, p: Person): string | null {
@@ -72,158 +66,6 @@ export function relocP(s: GameState, p: Person, oid: string, salary: number) {
   return logistic(0.8 + 7 * Math.log(real) + 0.6 * pull - 3 * roots(s, p) + trait + recent + (p.morale - 60) / 40 + homeTie(s, p, o.city));
 }
 
-export function relocate(s: GameState, pid: string, oid: string, salary: number): string {
-  const p = s.people.find((x) => x.id === pid),
-    o = s.offices.find((x) => x.id === oid);
-  if (!p || !o || p.founder) return "";
-  if (!needsMove(s, p, oid)) return "";
-  {
-    const ban = exitBan(s, p, workCountry(s, p), cityById(o.city).cc); // [#80]
-    if (ban) return ban;
-  }
-  if (permitFor(s, p.id)) return tr("{{v0}} is already waiting for a work permit.", { v0: firstName(p) });
-  if (p.relocAsk && s.day - p.relocAsk < 30) return tr("You asked {{v0}} less than a month ago.", { v0: firstName(p) });
-  if (o.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: officeName(o), who: o.sublet.who });
-  if (roomIn(s, o) < deskNeed(p.mode === "remote" ? "onsite" : p.mode) - 1e-9) return tr("{{name}} is full.", { name: officeName(o) });
-  {
-    const cc = cityById(o.city).cc;
-    if ((p.eng ?? "employee") === "employee" && s.entities && !hasEntity(s, cc, false))
-      return tr("You have no legal entity in {{v0}} to employ {{v1}} there. Company → Employment: register one first.", {
-        v0: CNAME[cc] ?? cc,
-        v1: firstName(p),
-      });
-  } // [M123]
-  const cost = relocCost(s, p, oid, salary);
-  if (s.cash < cost) return tr("A relocation costs {{v0}}: not enough in the business account.", { v0: fmt$(cost) });
-  p.relocAsk = s.day;
-  const city = cityById(o.city).l;
-  if (!rng(s).chance(relocP(s, p, oid, salary))) {
-    p.relocNo = s.day;
-    p.morale = Math.max(1, p.morale - 2);
-    logCareer(s, p, "no", `Turned down a move to ${city} for ${fmt$(salary)}`);
-    return tr("{{v0}} doesn't want to move to {{city}}{{v2}}.", {
-      v0: firstName(p),
-      city,
-      v2: salary < fairOffer(s, p, oid) ? tr(" for that money") : tr(": their life is where they are"),
-    });
-  }
-  // [#18] moving to a country where they can't work without a permit: the move waits for it
-  {
-    const dest = cityById(o.city).cc,
-      need = moveNeed(s, p, dest, salary);
-    if (need) {
-      const pm = startPermit(s, { kind: "move", name: p.name, cc: p.cc, dest, pid: p.id, office: o.id, salary }, need);
-      logCareer(s, p, "office", `Agreed to move to ${city}: waiting for a permit (${pm.routeName})`);
-      return tr("{{v0}} said yes. They need a permit to work in {{country}}: {{route}}, about {{days}} days.", {
-        v0: firstName(p),
-        route: tr(pm.routeName),
-        country: CNAME[dest] ?? dest,
-        days: pm.ready - s.day,
-      });
-    }
-  }
-  if (tryCompleteMove(s, p, o.id, salary)) return tr("{{v0}} said yes: moving to {{city}}.", { v0: firstName(p), city });
-  return tr(
-    "{{v0}} said yes, but {{name}} has no free desk right now. They stay where they are while you choose another office or arrange more space.",
-    {
-      v0: firstName(p),
-      name: officeName(o),
-    },
-  );
-}
-/** Does this office have a physical free desk for this move? (Pending permits are not a lock.) */
-export function moveFits(s: GameState, p: Person, o: GameState["offices"][number]) {
-  const need = deskNeed(p.mode === "remote" ? "onsite" : p.mode);
-  return !o.sublet?.whole && officeCap(s, o) - desksUsed(s, o) >= need - 1e-9;
-}
-
-/** A move was accepted (immediately or when its permit came through) but the office is full: hold it and
- * let the player choose another office, arrange space in the city, or cancel. */
-function parkMove(s: GameState, p: Person, o: GameState["offices"][number], salary: number, permit: boolean): RelocHold {
-  const from = livesIn(s, p),
-    city = cityById(o.city).l,
-    until = s.day + 14,
-    need = deskNeed(p.mode === "remote" ? "onsite" : p.mode);
-  let h = (s.relocHolds ??= []).find((x) => x.pid === p.id);
-  if (!h) {
-    h = { id: uid(s, "rh"), pid: p.id, office: o.id, salary, since: s.day, until, permit };
-    s.relocHolds.push(h);
-  } else {
-    h.office = o.id;
-    h.salary = salary;
-    h.since = s.day;
-    h.until = until;
-    h.permit = permit;
-  }
-  const alts = s.offices.filter((x) => x.id !== o.id && x.city === o.city && !x.sublet?.whole && roomIn(s, x) >= need - 1e-9).slice(0, 2);
-  const choices: NonNullable<Parameters<typeof feed>[4]> = [
-    ...alts.map((x) => ({
-      label: feedMsg("Move to {{office}}", { office: officeName(x) }),
-      action: { t: "relocHold" as const, id: h.id, op: "office" as const, office: x.id },
-    })),
-    {
-      label: feedMsg("Keep looking for {{days}} more days", { days: 14 }),
-      action: { t: "relocHold" as const, id: h.id, op: "wait" as const },
-    },
-    { label: feedMsg("Cancel the relocation"), action: { t: "relocHold" as const, id: h.id, op: "cancel" as const } },
-  ];
-  const f = feed(
-    s,
-    "decision",
-    feedMsg("No desk free for {{name}} in {{office}}", { name: p.name, office: officeName(o) }),
-    feedMsg(
-      permit
-        ? "{{name}}'s work permit was granted, but {{office}} is full. They stay in {{from}}. You have {{days}} days to move them to another office in {{city}}, lease more space there, or wait for a desk."
-        : "{{name}} accepted the move, but {{office}} is full. They stay in {{from}}. You have {{days}} days to move them to another office in {{city}}, lease more space there, or wait for a desk.",
-      {
-        name: p.name,
-        office: officeName(o),
-        from: from ? cityById(from).l : (CNAME[p.cc] ?? p.cc),
-        city,
-        days: 14,
-      },
-    ),
-    choices,
-  );
-  f.mail = true;
-  h.feedId = f.id;
-  return h;
-}
-
-/** Try to complete a move; if the office is full, hold it and ask the player what to do. */
-export function tryCompleteMove(s: GameState, p: Person, oid: string, salary: number, permit = false): boolean {
-  const o = s.offices.find((x) => x.id === oid);
-  if (!o) return false;
-  if (!moveFits(s, p, o)) {
-    parkMove(s, p, o, salary, permit);
-    return false;
-  }
-  completeMove(s, p, o.id, salary);
-  return true;
-}
-
-/** The move itself: the package, new pay, desk and city. Only called once the destination has a free desk. */
-export function completeMove(s: GameState, p: Person, oid: string, salary: number) {
-  const o = s.offices.find((x) => x.id === oid)!,
-    city = cityById(o.city).l,
-    cost = relocCost(s, p, oid, salary);
-  const was = p.salary,
-    from = livesIn(s, p);
-  spend(s, "Recruiting|Relocation", cost, `${p.name} relocates to ${city}`);
-  p.salary = Math.round(salary / 50) * 50;
-  p.city = o.city;
-  if (p.mode === "remote") p.mode = "onsite";
-  p.office = o.id;
-  p.morale = Math.min(100, p.morale + 4);
-  logCareer(s, p, "office", `Relocated${from ? ` from ${cityById(from).l}` : ""} to ${city}`, was);
-  feed(
-    s,
-    "good",
-    feedMsg("{{name}} moves to {{city}}", { name: p.name, city }),
-    feedMsg("New salary {{v0}}/month (was {{v1}}). Relocation package: {{v2}}.", { v0: fmt$(p.salary), v1: fmt$(was), v2: fmt$(cost) }),
-  );
-}
-
 /** You live where your home is: you can only sit in an office in that city. Fix it if offices or homes changed. */
 export function founderSeat(s: GameState) {
   const me = s.people.find((p) => p.founder);
@@ -272,59 +114,4 @@ export function movePlan(s: GameState, from: string, to: string) {
     free: roomIn(s, b),
     need: rows.filter((r) => r.kind !== "founder").reduce((t, r) => t + deskNeed(r.p.mode), 0),
   };
-}
-export function moveEveryone(s: GameState, from: string, to: string): string {
-  const pl = movePlan(s, from, to);
-  if (!pl) return "";
-  if (cityById(pl.a.city).cc !== cityById(pl.b.city).cc) return tr("Pick an office in the same country.");
-  if (pl.b.sublet?.whole) return tr("{{name}} is let to {{who}}.", { name: pl.b.name, who: pl.b.sublet.who });
-  let moved = 0,
-    yes = 0,
-    no = 0,
-    full = 0,
-    broke = 0,
-    founder = false;
-  for (const r of pl.rows) {
-    const p = r.p;
-    if (r.kind === "founder") {
-      founder = true;
-      continue;
-    }
-    if (roomIn(s, pl.b) < deskNeed(p.mode === "remote" ? "remote" : p.mode) - 1e-9) {
-      full++;
-      continue;
-    }
-    if (r.kind === "desk") {
-      const was = p.office;
-      p.office = to;
-      if (was !== to) {
-        logCareer(s, p, "office", `Moved to ${pl.b.name}`);
-        moved++;
-      }
-      continue;
-    }
-    if (s.cash < r.cost) {
-      broke++;
-      continue;
-    }
-    // [#384] what changed, not the words of the answer: they are in the player's language
-    const asked = p.relocAsk;
-    relocate(s, p.id, to, r.sal);
-    if (p.relocAsk !== asked && p.relocNo !== s.day) yes++;
-    else no++;
-  }
-  const parts = [
-    moved && tr("{{v0}} moved desks", { v0: moved }),
-    yes && tr("{{v0}} agreed to relocate", { v0: yes }),
-    no && tr("{{v0}} said no or were asked too recently and stay", { v0: no }),
-    full && tr("{{v0}} didn't fit ({{v1}} is full)", { v0: full, v1: pl.b.name }),
-    broke && tr("{{v0}} couldn't be paid a relocation", { v0: broke }),
-    founder && tr("you'd need a home in {{v0}} first", { v0: cityById(pl.b.city).l }),
-  ].filter(Boolean);
-  const left = s.people.filter((p) => (p.office ?? s.hq) === from).length;
-  return tr("To {{name}}: {{v1}}.{{v2}}", {
-    name: pl.b.name,
-    v1: parts.join(", ") || tr("nobody to move"),
-    v2: left ? "" : tr(" {{name}} is empty now: rent it out, sublet it or leave it.", { name: pl.a.name }),
-  });
 }

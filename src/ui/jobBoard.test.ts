@@ -1,10 +1,10 @@
 // [#324] Team → Hiring: collapsible open-positions table and job detail modal.
-import { act } from "../testPlay";
+import { act, postJob } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import { newGame } from "../engine";
-import { genApp, postJob } from "../engine/hiring";
+import { genApp } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
 import { setLang } from "../i18n";
 import { JobDetail, Team } from "./screens/Team";
@@ -30,7 +30,7 @@ function setup(seed = 324) {
   registerNow(s, "JobsCo", "llc");
   s.cash = 300_000;
   act(s, { t: "bank" });
-  expect(postJob(s, { role: "backend", lvl: 2, sal: 3500, remote: "remote", lang: "", chan: "board", team: s.teams[0].id })).toBe("");
+  postJob(s, { role: "backend", lvl: 2, sal: 3500, remote: "remote", lang: "", chan: "board", team: s.teams[0].id });
   const j = s.jobs[0],
     a = genApp(s, j);
   a.screened = true;

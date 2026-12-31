@@ -1,4 +1,4 @@
-import { act } from "../testPlay";
+import { act, macroTick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it } from "vitest";
@@ -70,7 +70,6 @@ it("keeps a follow-up when an offer expires before the language switch", async (
 });
 
 it("replays dated headlines in the selected language after reload", async () => {
-  const { macroTick } = await import("../engine/macro");
   const s = newGame(7);
   s.start = new Date(1999, 0, 1, 12).toISOString();
   macroTick(s);

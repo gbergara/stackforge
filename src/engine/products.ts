@@ -215,22 +215,6 @@ function shipFeature(s: GameState, p: Product, pts: number) {
 
 export const launchEligible = (p: Product) => p.stage === "beta" && p.frozen == null && p.closing == null;
 
-export function launch(s: GameState, p: Product) {
-  if (!launchEligible(p)) return;
-  p.stage = "live";
-  p.launchDay = s.day;
-  p.ver = [1, 0, 0];
-  p.users = Math.round(p.users * 1.3);
-  repAdd(s, 2, `Launched ${p.name} 1.0`);
-  feed(
-    s,
-    "good",
-    feedMsg("{{name}} 1.0 is live", { name: p.name }),
-    feedMsg("Paying users from today. {{note}}", { note: MODELS[p.model].note }),
-  );
-  pressReview(s, p);
-}
-
 /** Review outlets by era (fictional). */
 const OUTLETS: [number, string][] = [
   [1990, kept("PC Semana magazine")],

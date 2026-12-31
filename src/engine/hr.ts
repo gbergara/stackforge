@@ -27,11 +27,6 @@ export function deptCap(s: GameState, d: "people" | "finance" | "legal") {
   }
   return { cap, best, who };
 }
-
-/** HR capacity not counting someone (a recruiter doesn't run their own exit interview). */
-export function deptCapWithout(s: GameState, x: Person) {
-  return deptCap({ ...s, people: s.people.filter((p) => p !== x) }, "people");
-}
 /** [M91] Recruiting coverage, 0–1: a recruiter runs about a dozen open roles at a time (SHRM/Bersin talent-acquisition benchmarks). */
 export function recruitCov(s: GameState) {
   const open = s.jobs.length;

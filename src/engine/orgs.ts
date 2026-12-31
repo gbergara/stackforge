@@ -1,5 +1,4 @@
 import { feedMsg } from "../i18n/messages";
-import { tr } from "../i18n/core";
 /**
  * [M120] Organizations: groups of teams that share one duty (Engineering builds, Support answers, Growth sells and
  * markets, Platform runs the servers, Client work delivers contracts). An organization covers everything (or the
@@ -285,19 +284,6 @@ export function directorsFor(s: GameState, o: Org): Person[] {
   return s.people.filter(
     (p) => !p.founder && (p.role === "ceo" || (p.track === "mgr" && p.level >= 4 && deps[o.duty].includes(roleOf(p.role).d))),
   );
-}
-
-export function newOrg(s: GameState, duty: Duty, name?: string): string {
-  if ((s.orgs ?? []).some((o) => o.duty === duty)) return tr("There's already an organization for that.");
-  const o: Org = {
-    id: uid(s, "org"),
-    name: name ?? ORG_PRESETS.find((x) => x[0] === duty)?.[1] ?? "Organization",
-    duty,
-    teams: [],
-    scope: "all",
-  };
-  (s.orgs ??= []).push(o);
-  return "";
 }
 /** [M120] Does a team belong in this organization? Client teams in client work; others by their first duty (no duty = building). */
 export const orgFits = (o: Org, t: Team) =>

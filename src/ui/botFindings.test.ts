@@ -1,5 +1,5 @@
 // Things the random-play bot found in an 80-year game (#151–#155): engine → action → state → what the UI reads.
-import { act, tick, sunsetTick } from "../testPlay";
+import { act, tick, sunsetTick, makeOfferTo } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ import { outsideControl } from "../engine/board";
 import { saleValue } from "../engine/sunset";
 import { Markets } from "./screens/Markets";
 import { Finance } from "./screens/Finance";
-import { makeOfferTo } from "../engine/hiring";
+
 import { reliabilityDay } from "../engine/reliability";
 
 function listed() {

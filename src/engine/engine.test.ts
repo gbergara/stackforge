@@ -1,4 +1,4 @@
-import { act, tick, contractsTick, stallMonth, startMigration, receivablesTick } from "../testPlay";
+import { act, tick, contractsTick, stallMonth, startMigration, receivablesTick, launch } from "../testPlay";
 import { myBank } from "./banks";
 import { allocateDay } from "./work";
 import { registerNow } from "./incorporation";
@@ -8,7 +8,7 @@ import { veteran } from "./state";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { hungarian, hungarianSlots, annuity, bisect } from "./models";
 import { makePerson } from "./hiring";
-import { createProduct, launch } from "./products";
+import { createProduct } from "./products";
 import { makeOffer } from "./contracts";
 import { windUp } from "./insolvency";
 import { breachCost } from "./privacy";

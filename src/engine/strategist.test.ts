@@ -1,5 +1,5 @@
 // [#374] The strategic advisor is a person: three ways to get one, and their skill decides what you see.
-import { act } from "../testPlay";
+import { act, postJob } from "../testPlay";
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, newGame, serialize } from "./index";
 import { advisorReport } from "./advisor";
@@ -9,7 +9,6 @@ import { registerNow } from "./incorporation";
 import { createProduct } from "./products";
 import { hardness, homeArea, isPlain, review, REVIEWS, reviewFee, seeChance, seenReport, strategist } from "./strategist";
 import type { GameState, Person, RoleId, Sk } from "./types";
-import { postJob } from "./hiring";
 
 let s: GameState;
 function hire(role: RoleId, x: Partial<Person> = {}) {

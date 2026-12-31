@@ -1,23 +1,15 @@
-import { acctFlow, acctTx, routed } from "./accounts";
 import { kidsCost, partnerShare } from "./family";
 import { netMonthly } from "./pit";
-import { feedMsg } from "../i18n/messages";
-import { lenderOf, odRate } from "./banks";
+import { lenderOf } from "./banks";
 import { propRules } from "./data/propRules";
 import { dateLoc } from "./core";
 import { tr } from "../i18n/core";
 // [M56] Your private finances: a personal account, a home to rent or buy, a car.
 import { dateOf } from "./core";
 import type { GameState } from "./types";
-import { feed, fmt$, year } from "./core";
-import { jobHolidays } from "./vacation";
-import { letSale, lets, propertyTick, sellLet } from "./property";
-import { investIndex, type ExId } from "./market";
-import { homeMarketTick } from "./homes";
-import { homeValue } from "./valuation";
-import { cycle } from "./offices";
-import { HOME_CITY, homeCc, priceLevel } from "./data/offices";
-import { pushPtx, stmtAdd } from "./statement";
+import { fmt$, year } from "./core";
+import { homeCc, priceLevel } from "./data/offices";
+import { pushPtx } from "./statement";
 import { HOMES, CARS, RENT_M2, PRICE_M2, MORT_RATE, interp, carById } from "./data/life";
 
 const yf = (s: GameState) => year(s) + (s.day % 365) / 365;
@@ -40,144 +32,6 @@ export function odLimit(s: GameState) {
  * Insolvency follows Spain's "second chance" law (Ley 25/2015, now TRLC 2020 arts. 486–502): the debt becomes a
  * five-year payment plan with no interest, taken from what you earn each month, and banks won't lend until it's paid. */
 export const DEBT_STEPS = { collect: 30, insolvent: 180, planMonths: 60, fee: 40 } as const;
-function debtDay(s: GameState) {
-  const d = s.pdebt;
-  if (d?.plan) {
-    // [#194] no overdraft during the plan: 30 days below zero, or three instalments short, and the court revokes it
-    // (TRLC art. 499: revocation when the debtor doesn't keep to the plan); the whole remaining debt comes back
-    if (s.savings < 0) d.plan.neg ??= s.day;
-    else d.plan.neg = undefined;
-    if ((d.plan.neg != null && s.day - d.plan.neg >= DEBT_STEPS.collect) || (d.plan.missed ?? 0) >= 3) {
-      const left = d.plan.left;
-      s.savings -= left;
-      s.pdebt = { since: s.day, step: 1 };
-      feed(
-        s,
-        "bad",
-        feedMsg("The court revoked your payment plan"),
-        feedMsg("You didn't keep to it: the {{v0}} still owed is due again, and a debt collector is chasing you.", { v0: fmt$(left) }),
-      );
-      s.people[0].morale = Math.max(0, s.people[0].morale - 12);
-      return;
-    }
-    // the plan: a monthly instalment on the 1st, from money you have; what's left is written off at the end (exoneración del pasivo)
-    if (dateOf(s).getDate() === 1) {
-      const due = Math.min(d.plan.left, d.plan.monthly),
-        pay = Math.min(due, Math.max(0, s.savings));
-      if (pay < due - 0.5) d.plan.missed = (d.plan.missed ?? 0) + 1;
-      s.savings -= pay;
-      d.plan.left -= pay;
-      d.plan.months--;
-      if (d.plan.left <= 0.5 || d.plan.months <= 0) {
-        const off = Math.max(0, d.plan.left);
-        feed(
-          s,
-          "good",
-          feedMsg("Your payment plan is finished"),
-          feedMsg("{{v0}}You start again with a clean record. Banks will lend to you again.", {
-            v0: off > 1 ? feedMsg("The court wrote off the last {{v0}}. ", { v0: fmt$(off) }) : "",
-          }),
-        );
-        s.pdebt = undefined;
-      }
-    }
-    return;
-  }
-  const L = odLimit(s);
-  if (s.savings >= -L) {
-    if (d) {
-      feed(s, "good", feedMsg("Your account is back within its limit"), feedMsg("The bank stops chasing you."));
-      s.pdebt = undefined;
-    }
-    return;
-  }
-  if (!d) {
-    s.pdebt = { since: s.day, step: 0 };
-    feed(
-      s,
-      "bad",
-      feedMsg("Your bank refused a payment"),
-      feedMsg(
-        "You're {{v0}} past your {{v1}} overdraft limit. Card payments and direct debits bounce from now on. Get back within the limit in {{collect}} days, or the bank passes the debt to a collection agency.",
-        { v0: fmt$(-s.savings - L), v1: fmt$(L), collect: DEBT_STEPS.collect },
-      ),
-    );
-    s.people[0].morale = Math.max(0, s.people[0].morale - 5);
-    return;
-  }
-  const age = s.day - d.since;
-  if (d.step === 0 && age >= DEBT_STEPS.collect) {
-    d.step = 1;
-    s.savings -= DEBT_STEPS.fee * cpi(s);
-    feed(
-      s,
-      "bad",
-      feedMsg("A debt collector is chasing you"),
-      feedMsg(
-        "Your bank sold the overdraft to a collection agency, and you're on the debtors' list (ASNEF): no mortgage or loan until it's paid. They add their fees. If it's still unpaid by day {{insolvent}}, you'll have to declare personal insolvency.",
-        { insolvent: DEBT_STEPS.insolvent },
-      ),
-    );
-    s.people[0].morale = Math.max(0, s.people[0].morale - 8);
-  } else if (d.step === 1 && age >= DEBT_STEPS.insolvent) {
-    // [#194, #215] before insolvency, the creditor's court order sells only enough of what you own beyond your home to
-    // pay the debt (LEC art. 584: nothing worth far more than the debt; art. 592: money and funds first, property last)
-    const before = s.savings;
-    seizeFor(s);
-    const raised = Math.round(s.savings - before);
-    if (s.savings >= 0) {
-      feed(
-        s,
-        "bad",
-        feedMsg("The court sold your assets"),
-        feedMsg("Your property and investments raised {{v0}}: the debt is paid, and {{v1}} is left for you.", {
-          v0: fmt$(raised),
-          v1: fmt$(s.savings),
-        }),
-      );
-      s.pdebt = undefined;
-      return;
-    }
-    if (raised > 0)
-      feed(
-        s,
-        "bad",
-        feedMsg("The court sold your assets"),
-        feedMsg("Your property and investments raised {{v0}} towards the debt.", { v0: fmt$(raised) }),
-      );
-    const debt = -s.savings;
-    d.step = 2;
-    d.plan = { left: debt, monthly: Math.ceil(debt / DEBT_STEPS.planMonths), months: DEBT_STEPS.planMonths };
-    s.savings = 0;
-    feed(
-      s,
-      "bad",
-      feedMsg("You declared personal insolvency"),
-      feedMsg(
-        "Under the second-chance law the court froze your {{v0}} of debt: no more interest, and a five-year plan of {{v1}} a month from what you earn. What's left after five years is written off. Until then, no bank will lend to you.",
-        { v0: fmt$(debt), v1: fmt$(d.plan.monthly) },
-      ),
-    );
-    s.people[0].morale = Math.max(0, s.people[0].morale - 12);
-  } else if (d.step >= 1 && dateOf(s).getDate() === 1) s.savings -= DEBT_STEPS.fee * cpi(s);
-}
-/** [#215] A court-ordered sale for a debt, in the order of LEC art. 592: index funds first, then property you don't live
- *  in. Of the properties, the one bringing least that still covers what's owed; if none does, the one bringing most,
- *  and again. Stops as soon as the account is back at zero. */
-export function seizeFor(s: GameState) {
-  for (let k = 0; k < 3 && s.savings < 0; k++)
-    for (const ex of Object.keys(s.port ?? {})) if (s.savings < 0) investIndex(s, ex as ExId, -Math.ceil(-s.savings * 1.05) - 10);
-  while (s.savings < 0) {
-    const owed = -s.savings,
-      ps = lets(s)
-        .map((p) => ({ p, net: letSale(p).net }))
-        .filter((x) => x.net > 0);
-    if (!ps.length) break;
-    const cover = ps.filter((x) => x.net >= owed).sort((a, b) => a.net - b.net)[0];
-    const pick = cover ?? ps.sort((a, b) => b.net - a.net)[0];
-    sellLet(s, pick.p.id);
-  }
-}
 /** [M132] Anyone with a refused payment, a debt collector or an insolvency plan can't get a mortgage or a personal loan. */
 export const personalBan = (s: GameState) =>
   s.pdebt && s.pdebt.step >= 1
@@ -197,7 +51,6 @@ export const rentOf = (s: GameState, id: string) => {
   if (h.parents) return 0;
   return Math.round((h.m2 * interp(RENT_M2, yf(s)) * (h.share ?? 1)) / 5) * 5;
 };
-const drift0 = (s: GameState, city?: string) => (city ? cycle(s, city) / cycle(s, HOME_CITY) : 1);
 export const priceOf = (s: GameState, id: string) => {
   const h = HOMES.find((x) => x.id === id)!;
   return Math.round((h.m2 * interp(PRICE_M2, yf(s))) / 500) * 500;
@@ -230,20 +83,6 @@ export function personal(s: GameState, amt: number, note: string) {
   s.savings += amt;
   pushPtx(s, { day: s.day, amt, note });
 }
-/** Salary from a job is paid monthly (Spanish nómina): on the 1st for the month before, and pro rata when you leave. */
-export function payday(s: GameState, final = false) {
-  const e = s.employment;
-  if (!e || (!(e.accrued! > 0) && !final)) return;
-  // leaving: unused holidays are paid out (finiquito)
-  const unused = final ? jobHolidays(s).left : 0,
-    hp = Math.round((unused * netPay(e.salary, s)) / 22);
-  const v = Math.round(e.accrued!) + hp;
-  e.accrued = 0;
-  const note = final ? `Final pay from ${e.client}${unused ? ` (incl. ${unused} unused holiday days)` : ""}` : `Salary from ${e.client}`,
-    P = routed(s, "pay"); // [#118]
-  if (P) acctTx(s, P, v, note);
-  else personal(s, v, note);
-}
 /** Saves from a short-lived version could own a shared flat: its two flatmates still pay you. */
 export const lodgers = (s: GameState) => (s.home.own && s.home.id === "room" ? 2 * rentOf(s, "room") : 0);
 /** Rent of the place you live in: the market rent for its type × its own size, area and condition. */
@@ -266,75 +105,6 @@ export const lifeMorale = (s: GameState) =>
   (s.home.cond != null ? Math.round((s.home.cond - 60) / 20) : 0) +
   (s.car ? (carById(s.car.id)?.mor ?? 0) : 0) +
   (s.home.own ? 1 : 0);
-
-/** Daily: income in, costs out, the mortgage amortises at month end, the house tracks the market. */
-export function lifeTick(s: GameState) {
-  const day = 12 / 365;
-  // your pay from the business is a daily transfer; a job's salary builds up until payday
-  // [#98] each flow into its statement bucket
-  const pay = s.company ? (s.people.find((p) => p.founder)?.salary ?? 0) * day : (s.today.drawn ?? 0);
-  // [#118] your pay into the account you chose; living costs from the account you chose, while it can cover them
-  const P = s.company ? routed(s, "pay") : undefined,
-    out = outgoings(s) * day,
-    L = routed(s, "living"),
-    paid = L && L.bal >= out ? L : undefined;
-  s.savings += (P ? 0 : pay) - (paid ? 0 : out);
-  if (P) acctFlow(P, "pay", pay);
-  else if (s.company) stmtAdd(s, "pay", pay);
-  for (const [k, v] of [
-    ["living", dailyLiving(s)],
-    ["utilities", utilities(s)],
-    ["housing", housingCost(s)],
-    ["car", carCost(s)],
-    ["kids", kidsCost(s)],
-    ["partner", -partnerShare(s, housingCost(s))],
-  ] as const)
-    if (paid) acctFlow(paid, k, -v * day);
-    else stmtAdd(s, k, -v * day);
-  // payday on the 1st for the month before; each day of the month earns salary / days in that month
-  if (dateOf(s).getDate() === 1) payday(s);
-  // [M129] an overdrawn personal account is revolving credit: daily interest at ≈20% a year (Banco de España,
-  // average rate on revolving card credit; overdrafts are capped at 2.5× the legal rate under Ley 16/2011)
-  if (s.savings < 0 && !s.pdebt?.plan) {
-    const i = -s.savings * (odRate(s) / 365);
-    s.savings -= i; /* [M146] your bank's rate */
-    stmtAdd(s, "od", -i);
-    s.odInt = (s.odInt ?? 0) + i;
-  }
-  debtDay(s);
-  propertyTick(s);
-  homeMarketTick(s);
-  if (s.employment) {
-    const d = dateOf(s);
-    s.employment.accrued =
-      (s.employment.accrued ?? 0) + netPay(s.employment.salary, s) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-  }
-  const h = s.home;
-  if (h.own) {
-    h.value = homeValue(s, { ...h, type: h.id }).value;
-    h.cyc0 ??= drift0(s, h.city);
-    if (h.loan && s.day % 30 === 0) {
-      const L = h.loan,
-        interest = (L.bal * L.rate) / 12;
-      L.left--;
-      L.bal = L.left <= 0 ? 0 : Math.max(0, L.bal - (L.pay - interest));
-      if (L.bal <= 0) {
-        h.loan = null;
-        feed(
-          s,
-          "good",
-          feedMsg("Mortgage paid off"),
-          feedMsg("{{months}} payments later, the {{v1}} is all yours. No more monthly payment.", {
-            months: L.months,
-            v1: HOMES.find((x) => x.id === h.id)?.l.toLowerCase(),
-          }),
-        );
-      }
-    }
-  }
-  s.hist.savings.push(Math.round(s.savings));
-  if (s.hist.savings.length > 180) s.hist.savings.shift();
-}
 
 export const TERMS = [10, 15, 20, 25, 30];
 /** down = share of the price you pay yourself: at least 1 − LTV (20%), up to 100% (cash, no mortgage). */

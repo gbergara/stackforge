@@ -1,15 +1,6 @@
-// [#19] Contract clauses: non-compete, IP assignment and confidentiality. You set a template; new hires sign it.
-// - Non-compete: rivals are less keen to hire someone who can't join them (poaching falls with how enforceable it is);
-//   candidates treat it as a pay cut (a compensating differential, Rosen 1986); where the law requires it, you pay
-//   compensation when they leave (lump sum = salary × legal share × months).
-// - IP assignment: employees' code is the company's by law (Spain LPI art. 97.4, Germany UrhG §69b, US "work made for
-//   hire"), but a contractor keeps the copyright without a written assignment: when one leaves, they may claim it.
-// - Confidentiality: without it, someone leaving for a rival can take your know-how with them.
-import { feedMsg } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { JobClauses, GameState, Person } from "./types";
-import { feed, firstName, fmt$, rng } from "./core";
-import { spend, hqCountry } from "./ledger";
+import { hqCountry } from "./ledger";
 import { ncLaw } from "./data/clauses";
 import { cityById } from "./data/offices";
 
@@ -59,54 +50,4 @@ export function ncCost(s: GameState, p: Person): number {
   const n = p.clauses?.nc ?? 0,
     law = ncLaw(lawCc(s, p));
   return n && law.pay ? Math.round(p.salary * law.pay * Math.min(n, law.max)) : 0;
-}
-
-/** On departure: pay the non-compete, and the risks of missing clauses. `rival` = they left for another company. */
-export function clausesOnExit(s: GameState, p: Person, rival?: string) {
-  const c = p.clauses ?? NO_CLAUSES,
-    r = rng(s);
-  const owed = ncCost(s, p);
-  if (owed) {
-    spend(s, "Salaries|Non-compete", owed, `Non-compete compensation for ${p.name}`);
-    feed(
-      s,
-      "",
-      feedMsg("Non-compete: {{name}}", { name: p.name }),
-      feedMsg("They can't work for a competitor for {{n}} months. The law makes you pay for that: {{v}}.", { n: c.nc, v: fmt$(owed) }),
-    );
-  }
-  // a contractor without an IP assignment owns what they wrote (Spain LPI art. 51; US 17 U.S.C. §201(b) needs a writing)
-  if (notEmployee(p) && !c.ip && s.products.length && r.chance(0.25)) {
-    const amt = Math.round((p.salary * r.range(2, 5)) / 100) * 100;
-    feed(
-      s,
-      "decision",
-      feedMsg("{{name}} claims the code they wrote", { name: p.name }),
-      feedMsg(
-        "Their contract had no IP assignment, so they say the copyright on their work is still theirs. They'll sign it over for {{amt}}, or you can fight it in court.",
-        { amt: fmt$(amt) },
-      ),
-      [
-        { label: feedMsg("Pay {{amt}}", { amt: fmt$(amt) }), action: { t: "ipClaim", name: p.name, amt, fight: false } },
-        { label: feedMsg("Fight it"), action: { t: "ipClaim", name: p.name, amt, fight: true } },
-      ],
-    );
-  }
-  // without confidentiality, a rival learns what you're building
-  if (rival && !c.conf && s.products.length && r.chance(0.3)) {
-    const pr = [...s.products].sort((a, b) => b.users - a.users)[0];
-    if (pr.users > 0) {
-      const lost = Math.round(pr.users * 0.03);
-      pr.users -= lost;
-      feed(
-        s,
-        "bad",
-        feedMsg("{{rival}} launches something familiar", { rival }),
-        feedMsg(
-          "{{v0}} had no confidentiality clause and took what they knew of {{product}} to {{rival}}. Some users try the copy: −{{lost}}.",
-          { v0: firstName(p), product: pr.name, rival, lost },
-        ),
-      );
-    }
-  }
 }

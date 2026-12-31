@@ -1,4 +1,3 @@
-import { feedMsg, type FeedMessage } from "../i18n/messages";
 import { tr, kept } from "../i18n/core";
 // [M123] Employing people legally, country by country.
 //  - You can employ people yourself only where you have a legal entity: your company's own country (the headquarters)
@@ -17,8 +16,8 @@ import type { GameState, Person } from "./types";
 import { fmt$, year } from "./core";
 import { at, countryOf, ssRate } from "./data/countries";
 import { CNAME, POOL } from "./data/people";
-import { CITIES, citiesIn } from "./data/offices";
-import { baseEntities, engOf, hasEntity, hqCountry, spend, workCountry } from "./ledger";
+import { citiesIn } from "./data/offices";
+import { engOf, hasEntity, hqCountry, workCountry } from "./ledger";
 import { managerOf } from "./leadership";
 import { deptCap } from "./hr";
 import { leadShare } from "./people";
@@ -387,29 +386,6 @@ export function exposureOf(s: GameState, p: Person) {
   const cc = workCountry(s, p),
     months = Math.min(48, Math.max(1, (s.day - p.hired) / 30.4));
   return Math.round(p.salary * ssRate(cc, year(s)) * months * (1.3 - 0.25 * legalCov(s))); // counsel negotiates the fine down
-}
-const hasCities = (cc: string) => CITIES.some((c) => c.cc === cc);
-const canOpen = (s: GameState, cc: string) => hasCities(cc) && !SANCTIONED(cc, year(s));
-/** pays for the paperwork and starts it */
-function registerEntity(s: GameState, cc: string, cost: number): FeedMessage {
-  spend(s, "Admin|Entity set-up", cost, `Registering a subsidiary in ${CNAME[cc] ?? cc}`);
-  const days = entitySetupDays(s, cc);
-  s.entities!.push({ cc, kind: "sub", opened: s.day, ready: s.day + days });
-  return feedMsg("Registering your {{v0}} subsidiary: about {{days}} days, then {{v2}} a month to keep it.", {
-    v0: CNAME[cc] ?? cc,
-    days,
-    v2: fmt$(entityMonthly(cc)),
-  });
-}
-/** Make sure there's an entity in a country you're opening an office in (registered on the spot, if you can afford it). */
-export function ensureEntity(s: GameState, cc: string): FeedMessage | null {
-  if (!s.company || hasEntity(s, cc, false)) return null;
-  if (!s.entities) s.entities = baseEntities(s).map((e) => ({ ...e }));
-  if (hasEntity(s, cc, false)) return null;
-  // [#380] nothing can be registered under sanctions, or where the game has no city
-  if (!canOpen(s, cc)) return null;
-  const cost = entitySetupCost(cc, s);
-  return s.cash < cost ? null : registerEntity(s, cc, cost);
 }
 
 /** [M124] Legal coverage, 0–1: about one in-house lawyer per 150 staff (ACC benchmarks: ≈0.5–1 per 100 at tech firms).

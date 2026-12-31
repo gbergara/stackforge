@@ -13,12 +13,6 @@ export function pushPtx(s: GameState, e: Ptx) {
   s.ptx.push(e);
   if (s.ptx.length > PTX_CAP) s.ptx.splice(0, s.ptx.length - PTX_CAP);
 }
-/** add to this month's bucket ("living", "host|donostin.eus", …) */
-export function stmtAdd(s: GameState, key: string, amt: number) {
-  if (!amt) return;
-  const b = (s.stmtAcc ??= {});
-  b[key] = (b[key] ?? 0) + amt;
-}
 /** this month's buckets, not booked yet (what a bank shows as pending) */
 export const pending = (s: GameState) => Object.entries(s.stmtAcc ?? {}).filter(([, v]) => Math.abs(v) >= 0.5);
 /** names of the movements actions book, for the language files */
