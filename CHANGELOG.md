@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.5](https://github.com/gbergara/stackforge/compare/v0.159.4...v0.159.5) (2026-12-31)
+
+### 🐛 Fixes
+
+* **life:** your account's balance only moves when a movement is booked (fixes [#405](https://github.com/gbergara/stackforge/issues/405)) ([f5f138c](https://github.com/gbergara/stackforge/commit/f5f138c514b542c01a900b565531e47420007330))
+
 ## [0.159.4](https://github.com/gbergara/stackforge/compare/v0.159.3...v0.159.4) (2026-12-31)
 
 ### ⚡ Performance

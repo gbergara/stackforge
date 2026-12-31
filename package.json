@@ -1,7 +1,7 @@
 {
   "name": "stackforge",
   "private": true,
-  "version": "0.159.4",
+  "version": "0.159.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
