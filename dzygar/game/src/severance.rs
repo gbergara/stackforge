@@ -85,13 +85,11 @@ pub fn severance(s: &GameState, p: &Person, probation: bool, economic: bool) -> 
     if !is_founder(p) && matches!(engaged(s, p), "contractor" | "freelance") {
         return m;
     }
-    let d = (m * 12.0) / 365.0;
     let yrs = ((*s.day - *p.hired) / 365.0).max(0.0);
     let parts = owed(
         employment_country(s, p),
         yrs,
         m,
-        d,
         s.year(),
         crate::permits::today(s),
         s.people.len(),
@@ -105,8 +103,9 @@ pub fn severance(s: &GameState, p: &Person, probation: bool, economic: bool) -> 
     )
 }
 
-/// The parts owed: a month's pay `m`, a day's `d`, after some years in a company of `staff` people.
-fn owed(cc: &str, yrs: f64, m: f64, d: f64, y: f64, today: f64, staff: usize, economic: bool) -> Vec<f64> {
+/// The parts owed on a month's pay `m`, after some years in a company of `staff` people.
+fn owed(cc: &str, yrs: f64, m: f64, y: f64, today: f64, staff: usize, economic: bool) -> Vec<f64> {
+    let d = (m * 12.0) / 365.0;
     let steps = |all: &[(f64, f64)], after: f64| by_years(yrs, all, after);
     match cc {
         "ES" if economic => vec![
