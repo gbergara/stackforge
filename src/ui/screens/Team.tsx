@@ -31,6 +31,7 @@ import { isCLevel, seatOf, deptBoost, jobGoal, staleJobs } from "../../engine/ex
 import { replacementOf, toReplace, type ExitRec } from "../../engine/exits";
 import { Leavers } from "./Leavers";
 import { useDeepTab, Kpi } from "../kit";
+import { DaysOff } from "../DaysOff";
 import { deptCap, recruiterFor, peopleCare, topPerformers, recruitingAdvice } from "../../engine/hr";
 import { Roles } from "./Roles";
 import { BackOfficeCard } from "./Budget";
@@ -2456,19 +2457,12 @@ function Schedule({ s }: { s: GameState }) {
         </label>
         <div className="lbl">{tr("Your holidays")}</div>
         <div className="row">
-          {s.people[0].vac ? (
-            <span className="small">{tr("Booked: {{days}} working days", { days: s.people[0].vac.days })}</span>
-          ) : (
-            <>
-              <button className="btn sm" onClick={() => dispatch({ t: "myVacation", days: 5 })}>
-                {tr("Take a week off")}
-              </button>
-              <button className="btn sm" onClick={() => dispatch({ t: "myVacation", days: 10 })}>
-                {tr("Take two weeks off")}
-              </button>
-            </>
-          )}
-          <span className="dim small">{tr("Fatigue {{v0}} · rest brings it down fast", { v0: Math.round(s.people[0].fatigue) })}</span>
+          <DaysOff s={s} />
+          <span className="dim small">
+            {tr("Fatigue {{v0}} · rest brings it down fast", {
+              v0: Math.round((s.people.find((p) => p.founder) ?? s.people[0]).fatigue),
+            })}
+          </span>
         </div>
         <p className="mute small">
           {tr("Past a sustainable load (fatigue {{SUSTAIN}}), every hour produces less, people get sick, and morale drops.", { SUSTAIN })}

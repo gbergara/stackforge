@@ -711,6 +711,8 @@ struct Lists {
     geo: Vec<Geo>,
     names: Vec<Names>,
     female: Vec<String>,
+    #[serde(rename = "daysOffMax")]
+    days_off_max: f64,
 }
 
 /// A list with the position of each id; like JavaScript's `find`, the first of two equal ids wins.
@@ -838,6 +840,8 @@ pub struct Tables {
     pub geo: Table<Geo>,
     pub names: Table<Names>,
     pub female: HashSet<String>,
+    /// most working days off you can book at once
+    pub days_off_max: f64,
 }
 
 pub const HOME_CITY: &str = "bcn";
@@ -969,6 +973,7 @@ pub fn tables() -> &'static Tables {
             geo: Table::new(l.geo, |g| &g.cc),
             names: Table::new(l.names, |n| &n.cc),
             female: l.female.into_iter().collect(),
+            days_off_max: l.days_off_max,
         }
     })
 }

@@ -54,6 +54,12 @@ export function jobHolidays(s: GameState) {
   const total = Math.round((VAC_DAYS * yearDays) / 365);
   return { total, left: Math.max(0, total - (p.vacUsed ?? 0) - (p.vac ? p.vac.days : 0)) };
 }
+/** [#407] Most working days off you can book at once: two weeks. */
+export const MAX_DAYS_OFF = 10;
+/** [#407] How many working days off you can book right now: up to two weeks, and no more than the days left at a job. */
+export function daysOffMax(s: GameState): number {
+  return s.employment ? Math.min(MAX_DAYS_OFF, Math.max(0, Math.floor(jobHolidays(s).left))) : MAX_DAYS_OFF;
+}
 /** [M61] Rest and morale: a holiday lifts morale while it lasts, and the glow fades over about a month (de Bloom et al. 2009). */
 export function holidayGlow(s: GameState, p: Person): number {
   if (onVacation(s, p)) return 8;

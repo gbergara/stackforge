@@ -16,6 +16,7 @@ import { owedBy } from "../../engine/collections";
 import { useEffect, useState } from "react";
 import { fmt$, isSolo, shortDate, year, type GameState, type Offer } from "../../engine";
 import { jobHolidays } from "../../engine/vacation";
+import { DaysOff } from "../DaysOff";
 import { internMonths } from "../../engine/data/internLaw";
 import { netPay, salaryStr } from "../../engine/life";
 import { Flag } from "../face";
@@ -639,33 +640,9 @@ export function JobTime({ s }: { s: GameState }) {
             <span className="mute">{tr("Holidays")}</span>
             <b className="num">{tr("{{left}} of {{total}} days left", { left: h.left, total: h.total })}</b>
             <span className="dim">{tr("· fatigue {{v0}}%", { v0: Math.round(me.fatigue) })}</span>
-            {me.vac ? (
-              <Pill k="info">
-                {tr("{{v0}}: {{days}} day{{v2}}, back {{v3}}", {
-                  v0: s.day >= me.vac.from ? tr("On holiday") : tr("Booked"),
-                  days: me.vac.days,
-                  v2: me.vac.days === 1 ? "" : "s",
-                  v3: shortDate(s, me.vac.to + 1),
-                })}
-              </Pill>
-            ) : (
-              <span className="row" style={{ gap: 4, marginLeft: "auto" }}>
-                {[
-                  [1, tr("A day off")],
-                  [5, tr("A week")],
-                  [10, tr("Two weeks")],
-                ].map(([d, l]) => (
-                  <button
-                    key={d}
-                    className="btn sm"
-                    disabled={h.left < (d as number)}
-                    onClick={() => dispatch({ t: "myVacation", days: d as number })}
-                  >
-                    {l}
-                  </button>
-                ))}
-              </span>
-            )}
+            <span style={{ marginLeft: "auto" }}>
+              <DaysOff s={s} />
+            </span>
           </div>
         );
       })()}

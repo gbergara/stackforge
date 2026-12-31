@@ -957,7 +957,7 @@ export const ACTIONS: Record<string, Make> = {
   },
   myVacation: (s, r) => {
     if (r.chance(0.7)) s.people.find((x) => x.founder)!.vac = undefined;
-    return { t: "myVacation", days: r.pick([1, 5, 10, 40]) };
+    return { t: "myVacation", days: r.pick([0, 1, 4, 5, 10, 11, 40]) };
   },
   closure: (s, r) => {
     for (const p of s.people) if (r.chance(0.3)) p.vacUsed = r.int(10, 25);

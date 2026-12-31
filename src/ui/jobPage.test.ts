@@ -1,5 +1,5 @@
 // [#95] [#390] Career → My job: your job read as a contract, and resigning with the country's notice.
-import { act, newGame, tick } from "../testPlay";
+import { act, newGame, registerNow, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -8,11 +8,15 @@ import type { FeedItem } from "../engine/index";
 import { jobContract } from "../engine/jobContract";
 import { contractType } from "../engine/data/contractLaw";
 import { setLang } from "../i18n/core";
+import { tr } from "../i18n";
 import { Career } from "./screens/Career";
 import { Life } from "./screens/Life";
 import { careerTabOf } from "./careerTabs";
 import { JobPage } from "./jobPage";
 import { linkOf } from "./links";
+import { jobHolidays } from "../engine/vacation";
+import { Team as TeamScreen } from "./screens/Team";
+import { TeamCalendar } from "./screens/TeamViews";
 
 const mem = new Map<string, string>();
 const store = {
@@ -207,5 +211,57 @@ describe("[#390] Career screen and links", () => {
       go: "career",
       tabs: { career: "jobs" },
     });
+  });
+});
+
+describe("[#407] choosing how many days off to book", () => {
+  afterEach(() => setLang("en"));
+  it("shows a labelled numeric input capped at the days left in the job card, then the booking", () => {
+    const s = employed(),
+      me = s.people.find((p) => p.founder)!;
+    me.vacUsed = jobHolidays(s).total - 4;
+    let html = renderToStaticMarkup(createElement(JobPage, { s }));
+    expect(html).toContain("Days off");
+    expect(html).toContain('type="number"');
+    expect(html).toContain('min="1"');
+    expect(html).toContain('max="4"');
+    expect(html).toContain('step="1"');
+    expect(html).toContain('value="4"');
+    expect(html).toContain("Book days off");
+    expect(html).toContain("Up to 4 working days");
+    expect(html).toContain('aria-invalid="false"');
+    act(s, { t: "myVacation", days: 4 });
+    html = renderToStaticMarkup(createElement(JobPage, { s }));
+    expect(html).toContain("Booked: 4 days");
+    expect(html).not.toContain("Book days off");
+    expect(renderToStaticMarkup(createElement(TeamCalendar, { s })).match(/: on holiday/g) ?? []).toHaveLength(6);
+  });
+  it("shows the same control in Team → Schedule and says so when no days are left", () => {
+    const s = newGame(11, "mad", undefined, 2010);
+    s.savings += 2000;
+    registerNow(s, "ScheduleCo", "llc");
+    s.cash = 50_000;
+    mem.set("sf.deep.team", "schedule");
+    let html = renderToStaticMarkup(createElement(TeamScreen, { s, go: () => {} } as never));
+    expect(html).toContain("Your holidays");
+    expect(html).toContain('type="number"');
+    expect(html).toContain('max="10"');
+    expect(html).toContain("Book days off");
+    mem.clear();
+    const j = employed();
+    const me = j.people.find((p) => p.founder)!;
+    me.vacUsed = jobHolidays(j).total;
+    html = renderToStaticMarkup(createElement(JobPage, { s: j }));
+    expect(html).toContain("No holidays left this year.");
+    expect(html).not.toContain("Book days off");
+  });
+  it("translates the control and its validation in Spanish", () => {
+    const s = employed(),
+      me = s.people.find((p) => p.founder)!;
+    me.vacUsed = jobHolidays(s).total - 4;
+    setLang("es");
+    const html = renderToStaticMarkup(createElement(JobPage, { s }));
+    for (const t of ["Días libres", "Reservar días libres", "Hasta 4 días laborables"]) expect(html).toContain(t);
+    expect(tr("Between 1 and {{max}} working days.", { max: 4 })).toBe("Entre 1 y 4 días laborables.");
   });
 });

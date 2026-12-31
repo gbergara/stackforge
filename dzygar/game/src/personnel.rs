@@ -266,6 +266,13 @@ pub fn my_holiday(s: &mut GameState, days: f64) -> Reply {
     if s.people[me].vac.is_some() {
         return Some(msg("You already have time off booked.", &[]));
     }
+    let max = tables().days_off_max;
+    if !days.is_finite() || days.fract() != 0.0 || !(1.0..=max).contains(&days) {
+        return Some(msg(
+            "Between 1 and {{max}} working days.",
+            &[("max", max.into())],
+        ));
+    }
     let plural: Value = if days == 1.0 { "" } else { "s" }.into();
     let reply = if let Some(e) = &s.employment {
         let left = vacations::job_holidays(s, *s.day);

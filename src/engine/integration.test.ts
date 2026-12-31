@@ -1697,7 +1697,7 @@ describe("holidays at your job", () => {
     const me = s.people[0],
       f0 = me.fatigue,
       m0 = me.morale;
-    expect(act(s, { t: "myVacation", days: 30 })).toMatch(/left/);
+    expect(act(s, { t: "myVacation", days: 30 })).toMatch(/Between 1 and 10 working days/);
     expect(act(s, { t: "myVacation", days: 5 })).toMatch(/approved/);
     for (let i = 0; i < 8; i++) step(s);
     expect(me.fatigue).toBeLessThan(f0);
@@ -1707,6 +1707,73 @@ describe("holidays at your job", () => {
     act(s, { t: "quitJob" });
     const fin = s.ptx[s.ptx.length - 1];
     expect(fin.note).toMatch(new RegExp(`${left} unused holiday`));
+  });
+  const employed = (seed: number) => {
+    const s = freshGame(seed, undefined, undefined, 1998);
+    s.jobOffer = {
+      id: "jo",
+      client: "Kubo Labs",
+      ctype: "startup",
+      salary: 1320,
+      expires: 99,
+      sideShare: 0,
+      lvl: 0,
+      track: 0,
+      role: "Junior web developer",
+    };
+    act(s, { t: "acceptJob" });
+    return s;
+  };
+  it("[#407] books all 4 remaining days at once, starting tomorrow", async () => {
+    const { jobHolidays } = await import("./vacation");
+    const s = employed(401),
+      me = s.people.find((p) => p.founder)!,
+      from = s.day + 1;
+    me.vacUsed = jobHolidays(s).total - 4;
+    expect(jobHolidays(s).left).toBe(4);
+    expect(act(s, { t: "myVacation", days: 5 })).toMatch(/You have 4 days of holiday left/);
+    expect(me.vac).toBeUndefined();
+    expect(act(s, { t: "myVacation", days: 4 })).toMatch(/approved 4 days off from tomorrow/);
+    expect(me.vac).toEqual({ from, to: s.day + Math.ceil((4 * 7) / 5), days: 4 });
+    expect(jobHolidays(s).left).toBe(0);
+    expect(act(s, { t: "myVacation", days: 1 })).toMatch(/already have time off booked/);
+  });
+  it("[#407] refuses 0, negative, fractional and more than 10 or the days left, with translated messages", async () => {
+    const { jobHolidays } = await import("./vacation");
+    const { setLang } = await import("../i18n/core");
+    const s = employed(402),
+      me = s.people.find((p) => p.founder)!;
+    me.vacUsed = jobHolidays(s).total - 4;
+    for (const days of [0, -1, 1.5, 11]) {
+      expect(act(s, { t: "myVacation", days })).toContain("Between 1 and 10 working days");
+      expect(me.vac).toBeUndefined();
+    }
+    expect(act(s, { t: "myVacation", days: 7 })).toMatch(/You have 4 days of holiday left/);
+    me.vacUsed = jobHolidays(s).total - 10;
+    try {
+      setLang("es");
+      expect(act(s, { t: "myVacation", days: 0 })).toBe("Entre 1 y 10 días laborables.");
+      expect(act(s, { t: "myVacation", days: 11 })).toBe("Entre 1 y 10 días laborables.");
+      expect(act(s, { t: "myVacation", days: 5 })).toMatch(/Kubo Labs.*aprobó 5 días/);
+    } finally {
+      setLang("en");
+    }
+  });
+  it("[#407] an unemployed founder can book up to 10 working days at once too", () => {
+    const s = freshGame(403, undefined, undefined, 1998),
+      me = s.people.find((p) => p.founder)!;
+    expect(act(s, { t: "myVacation", days: 11 })).toContain("Between 1 and 10 working days");
+    expect(me.vac).toBeUndefined();
+    expect(act(s, { t: "myVacation", days: 10 })).toMatch(/Out of office from tomorrow for 10 working days/);
+    expect(me.vac).toEqual({ from: s.day + 1, to: s.day + Math.ceil((10 * 7) / 5), days: 10 });
+  });
+  it("[#407] refuses a day when no holidays are left", async () => {
+    const { jobHolidays } = await import("./vacation");
+    const s = employed(404),
+      me = s.people.find((p) => p.founder)!;
+    me.vacUsed = jobHolidays(s).total;
+    expect(act(s, { t: "myVacation", days: 1 })).toMatch(/No holidays left this year/);
+    expect(me.vac).toBeUndefined();
   });
 });
 describe("job board while employed", () => {
