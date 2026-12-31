@@ -630,6 +630,7 @@ pub fn to_management(s: &mut GameState, i: usize) -> Option<FeedMessage> {
     }
     let before = *p.salary;
     let day = s.day;
+    let pid = p.id.clone();
     let p = &mut s.people[i];
     p.track = "mgr".into();
     if *p.level < 3.0 {
@@ -653,6 +654,9 @@ pub fn to_management(s: &mut GameState, i: usize) -> Option<FeedMessage> {
         &[],
     );
     feed(s, "good", head, body, None, None);
+    if let Some(t) = s.teams.iter().position(|t| t.members.contains(&pid)) {
+        crate::leadership::warn_extra_managers(s, t);
+    }
     None
 }
 pub fn cant_lead() -> Option<FeedMessage> {

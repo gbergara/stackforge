@@ -1,8 +1,10 @@
 import { useRef, useState } from "react";
 import { fmt$ } from "../../engine";
 import { migrationStaff } from "../../engine/work";
+import { isTeamManager, otherManagers } from "../../engine/teamPage";
 import { tr } from "../../i18n";
 import { openDeep, type Props } from "../kit";
+import { ManagerWarning } from "../ManagerWarning";
 import { dispatch } from "../store";
 import { targetName } from "./Team";
 
@@ -43,7 +45,8 @@ function Move({ s, product }: Pick<Props, "s"> & { product: Props["s"]["products
   const current = options.filter((o) => o.team === o.from);
   const choices = options.filter((o) => o.team !== o.from);
   const key = (o: (typeof choices)[number]) => JSON.stringify([o.p.id, o.team.id]);
-  const selected = choices.find((o) => key(o) === id);
+  const selected = choices.find((o) => key(o) === id),
+    clash = !!selected && s.speed === 0 && isTeamManager(selected.p) && otherManagers(s, selected.team.id, selected.p.id).length > 0;
   const work = (list: (typeof options)[number]["before"]) =>
     list.map((a) => tr("{{work}} ({{pct}}%)", { work: targetName(s, a.target), pct: Math.round(a.share * 100) })).join(", ") || tr("None");
   return (
@@ -97,17 +100,31 @@ function Move({ s, product }: Pick<Props, "s"> & { product: Props["s"]["products
                 {tr("Current work · {{team}} · {{work}}", { team: selected.from?.name ?? tr("None"), work: work(selected.before) })}
               </div>
               <div>{tr("Projected work · {{team}} · {{work}}", { team: selected.team.name, work: work(selected.after) })}</div>
-              <button
-                type="button"
-                disabled={s.speed !== 0}
-                onClick={() => {
-                  dispatch({ t: "moveMember", person: selected.p.id, team: selected.team.id });
-                  set("");
-                  heading.current?.focus();
-                }}
-              >
-                {s.speed ? tr("Pause to transfer") : tr("Move {{name}} to {{team}}", { name: selected.p.name, team: selected.team.name })}
-              </button>
+              {clash ? (
+                <ManagerWarning
+                  s={s}
+                  team={selected.team.id}
+                  person={selected.p.id}
+                  onConfirm={() => {
+                    dispatch({ t: "moveMember", person: selected.p.id, team: selected.team.id });
+                    set("");
+                    heading.current?.focus();
+                  }}
+                  onCancel={() => set("")}
+                />
+              ) : (
+                <button
+                  type="button"
+                  disabled={s.speed !== 0}
+                  onClick={() => {
+                    dispatch({ t: "moveMember", person: selected.p.id, team: selected.team.id });
+                    set("");
+                    heading.current?.focus();
+                  }}
+                >
+                  {s.speed ? tr("Pause to transfer") : tr("Move {{name}} to {{team}}", { name: selected.p.name, team: selected.team.name })}
+                </button>
+              )}
             </div>
           )}
         </>

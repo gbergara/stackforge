@@ -61,13 +61,14 @@ import { candidate, hiring, terms } from "../../engine/jobMarket";
 import { mgrTitle, paces, personCard, postTitle, workPlace, nextRound, promoRounds, staffRow } from "../../engine/people";
 import { backOfficeLead } from "../../engine/leadership";
 import { person } from "../../engine/core";
-import { teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
+import { isTeamManager, otherManagers, teamAsks, teamForRole, teamNeeds, teamPage, teamState } from "../../engine/teamPage";
 import { teamFreeIn } from "../../engine/contracts";
 import { applicantSkills, leadShare } from "../../engine/people";
 import { adSkills, SKILL_DEF } from "../../engine/data/skills";
 import { core, SCHED_DAYS, statusText, titleOf, SUSTAIN, nextTitle, LEAD_MIN } from "../../engine/people";
 import { DUTIES, teamOverhead, buildsOnly } from "../../engine/work";
-import { Av, Bar, CardModal, Pill, Tabs, type Props } from "../kit";
+import { Av, Bar, CardModal, LeadAv, Pill, Tabs, type Props } from "../kit";
+import { ManagerWarning } from "../ManagerWarning";
 import { Flag, openPerson } from "../face";
 import { techRank } from "../../engine/data/roleTools";
 import { dispatch } from "../store";
@@ -152,7 +153,8 @@ function Record({ s, p }: { s: GameState; p: GameState["people"][number] }) {
 
 const CARD_PAGE = 24;
 function People({ s }: { s: GameState }) {
-  const [armed, setArmed] = useState("");
+  const [armed, setArmed] = useState(""),
+    [pending, setPending] = useState<{ kind: "move" | "lead"; person: string; team: string } | null>(null);
   const [open, setOpen] = useState(""),
     [page, setPage] = useState(1);
   const pages = Math.max(1, Math.ceil(s.people.length / CARD_PAGE)),
@@ -275,7 +277,10 @@ function People({ s }: { s: GameState }) {
                 <button
                   className="btn sm ghost"
                   style={{ marginLeft: "auto" }}
-                  onClick={() => setOpen(open === p.id ? "" : p.id)}
+                  onClick={() => {
+                    setOpen(open === p.id ? "" : p.id);
+                    setPending(null);
+                  }}
                   aria-expanded={open === p.id}
                   aria-label={tr("More for {{name}}", { name: p.name })}
                 >
@@ -293,7 +298,26 @@ function People({ s }: { s: GameState }) {
                       s={s}
                       label={tr("Team of {{name}}", { name: p.name })}
                       value={t?.id ?? ""}
-                      onChange={(v) => dispatch({ t: "moveMember", person: p.id, team: v })}
+                      onChange={(v) => {
+                        if (v && v !== (t?.id ?? "") && isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                          setPending({ kind: "move", person: p.id, team: v });
+                          return;
+                        }
+                        setPending(null);
+                        dispatch({ t: "moveMember", person: p.id, team: v });
+                      }}
+                    />
+                  )}
+                  {pending?.person === p.id && pending.kind === "move" && (
+                    <ManagerWarning
+                      s={s}
+                      team={pending.team}
+                      person={p.id}
+                      onConfirm={() => {
+                        dispatch({ t: "moveMember", person: p.id, team: pending.team });
+                        setPending(null);
+                      }}
+                      onCancel={() => setPending(null)}
                     />
                   )}
                   {!p.founder && (
@@ -301,7 +325,13 @@ function People({ s }: { s: GameState }) {
                       {c.canLead && (
                         <button
                           className="btn sm"
-                          onClick={() => dispatch({ t: "toManagement", id: p.id })}
+                          onClick={() => {
+                            if (t && otherManagers(s, t.id, p.id).length) {
+                              setPending({ kind: "lead", person: p.id, team: t.id });
+                              return;
+                            }
+                            dispatch({ t: "toManagement", id: p.id });
+                          }}
                           title={tr("Moves them to the management track")}
                         >
                           {tr("Make Team Lead")}
@@ -320,6 +350,18 @@ function People({ s }: { s: GameState }) {
                         {armed === p.id ? tr("Confirm{{v0}}", { v0: c.severance.amt ? ` · ${fmt$(c.severance.amt)}` : "" }) : tr("Let go")}
                       </button>
                     </div>
+                  )}
+                  {pending?.person === p.id && pending.kind === "lead" && (
+                    <ManagerWarning
+                      s={s}
+                      team={pending.team}
+                      person={p.id}
+                      onConfirm={() => {
+                        dispatch({ t: "toManagement", id: p.id });
+                        setPending(null);
+                      }}
+                      onCancel={() => setPending(null)}
+                    />
                   )}
                   {!p.founder && <Record s={s} p={p} />}
                 </div>
@@ -1397,13 +1439,29 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     [hand, setHand] = useState(!!hr.cap),
     [minSk, setMinSk] = useState(pre?.minSk ?? 0),
     [maxSal, setMaxSal] = useState(0),
-    [also, setAlso] = useState<JobPost["remote"][]>([]);
+    [also, setAlso] = useState<JobPost["remote"][]>([]),
+    [jobArmed, setJobArmed] = useState(false);
   const bar = minSk || terms(s, { ...f, lvl: f.mgr ? Math.max(2, f.lvl - 1) : f.lvl }).bar,
     cap = maxSal || Math.round((f.sal * 1.1) / 50) * 50;
   const mk = terms(s, { lvl: f.lvl, remote: "onsite", role: f.role, office: f.office || undefined }).pay,
     mkFrom = terms(s, f).pay,
     d = Math.round((f.sal / mkFrom - 1) * 100),
-    ch = CHANNELS.find((c) => c[0] === f.chan)!;
+    ch = CHANNELS.find((c) => c[0] === f.chan)!,
+    clash = f.mgr && s.teams.some((t) => t.id === team) ? otherManagers(s, team) : [],
+    postJob = () => {
+      const m = dispatch({
+        t: "postJob",
+        ...f,
+        team,
+        count: f.mgr ? 1 : count,
+        replaces: pre?.replaces,
+        from: f.from || undefined,
+        mgr: f.mgr || undefined,
+        office: f.office || undefined,
+        brief: hand && hr.cap ? { minSk: bar, maxSal: cap, modes: also.filter((m) => m !== f.remote) } : undefined,
+      });
+      if (/posted/.test(m)) close();
+    };
   return (
     <div className="card stack">
       <h3>{pre?.who ? tr("Replace {{who}}", { who: pre.who }) : tr("Post a job")}</h3>
@@ -1438,6 +1496,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
                 mgr = !!l,
                 lvl = mgr ? +l : f.mgr ? 1 : f.lvl;
               setF({ ...f, role, mgr, lvl, lang: role === f.role ? f.lang : "", sal: terms(s, { ...f, role, lvl }).pay });
+              setJobArmed(false);
             }}
           >
             {JOB_GROUPS.map(([g, ds]) => {
@@ -1488,7 +1547,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
             </select>
           </div>
         )}
-        {!(f.mgr && f.lvl >= TOP_MGR) && (
+        {!f.mgr && (
           <div className="field">
             <label htmlFor="jn">{tr("How many")}</label>
             <input
@@ -1593,7 +1652,16 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
         </div>
         <div className="field">
           <label htmlFor="jt">{tr("Team")}</label>
-          <TeamPicker s={s} id="jt" label={tr("Team")} value={team} onChange={setPickedTeam} />
+          <TeamPicker
+            s={s}
+            id="jt"
+            label={tr("Team")}
+            value={team}
+            onChange={(v) => {
+              setPickedTeam(v);
+              setJobArmed(false);
+            }}
+          />
         </div>
         <div className="field">
           <label htmlFor="jg">{tr("Must know")}</label>
@@ -1604,6 +1672,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
         </div>
       </div>
       <WorkModes cur={f.remote} yr={yr} pick={(m) => setF({ ...f, remote: m })} />
+      {clash.length > 0 && <ManagerWarning s={s} team={team} />}
       <p className="small mute">
         {tr("Market rate for a {{v0}} {{l}} in {{yr}}:", { v0: LV[f.lvl], l: roleOf(f.role).l, yr })} <b className="num">{fmt$(mk)}</b>
         /month
@@ -1674,28 +1743,25 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
         </p>
       )}
       <div className="row">
-        <button
-          className="btn primary"
-          onClick={() => {
-            const m = dispatch({
-              t: "postJob",
-              ...f,
-              team,
-              count: f.mgr && f.lvl >= TOP_MGR ? 1 : count,
-              replaces: pre?.replaces,
-              from: f.from || undefined,
-              mgr: f.mgr || undefined,
-              office: f.office || undefined,
-              brief: hand && hr.cap ? { minSk: bar, maxSal: cap, modes: also.filter((m) => m !== f.remote) } : undefined,
-            });
-            if (/posted/.test(m)) close();
-          }}
-        >
-          {tr("Post the job")}
-        </button>
-        <button className="btn ghost" onClick={close}>
-          {tr("Cancel")}
-        </button>
+        {clash.length > 0 && jobArmed ? (
+          <>
+            <button className="btn primary" onClick={postJob}>
+              {tr("Post anyway")}
+            </button>
+            <button className="btn ghost" onClick={() => setJobArmed(false)}>
+              {tr("Cancel")}
+            </button>
+          </>
+        ) : (
+          <>
+            <button className="btn primary" onClick={() => (clash.length > 0 ? setJobArmed(true) : postJob())}>
+              {tr("Post the job")}
+            </button>
+            <button className="btn ghost" onClick={close}>
+              {tr("Cancel")}
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -2871,7 +2937,10 @@ function TeamSkills({ ms, duties }: { ms: Person[]; duties?: string[] }) {
 
 export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const ms = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean);
+  const ms = t.members.map((id) => s.people.find((p) => p.id === id)!).filter(Boolean),
+    st = teamState(s, t.id),
+    extra = st.managers.filter((m) => m.id !== st.lead),
+    leadPerson = st.lead ? s.people.find((p) => p.id === st.lead) : undefined;
   const canDelete = !t.sub || s.teams.filter((x) => x.sub === t.sub).length > 1;
   return (
     <div className="card stack" style={{ boxShadow: "none", border: 0, padding: 0 }}>
@@ -2903,13 +2972,32 @@ export function TeamCard({ s, t }: { s: GameState; t: TeamT }) {
       )}
       <div className="row" style={{ gap: 6 }}>
         {ms.map((p) => (
-          <span key={p.id} className="pill" style={{ paddingLeft: 3 }}>
-            <Av p={p} />
+          <span key={p.id} className={"pill" + (p.id === st.lead ? " lead-pill" : "")} style={{ paddingLeft: 3 }}>
+            {p.id === st.lead ? <LeadAv p={p} /> : <Av p={p} />}
             {p.founder ? tr("You") : p.name.split(" ")[0]} · {p.founder ? tr("Founder") : titleOf(p)}
           </span>
         ))}
         {!ms.length && <span className="mute small">{tr("No members. Move people here from People.")}</span>}
       </div>
+      {extra.length > 0 && (
+        <div className="alert warn small manager-warning" data-extra-managers="">
+          <div className="stack" style={{ gap: 4 }}>
+            <b>{tr("More than one manager on this team")}</b>
+            {leadPerson && <span>{tr("{{name}} is the active lead. Only the lead runs the team.", { name: leadPerson.name })}</span>}
+            {extra.map((m) => {
+              const p = s.people.find((x) => x.id === m.id);
+              return p ? (
+                <span key={m.id}>
+                  {tr("{{name}} is an extra manager: {{pct}}% of their time is spent leading.", {
+                    name: p.name,
+                    pct: Math.round(m.share * 100),
+                  })}
+                </span>
+              ) : null;
+            })}
+          </div>
+        </div>
+      )}
       <AddMember s={s} t={t} />
       {ms.length > 0 && <TeamSkills ms={ms} duties={t.duties} />}
       <DutyPicker s={s} t={t} />
@@ -3013,7 +3101,13 @@ function TeamList({ s }: { s: GameState }) {
             {s.teams.map((x) => {
               const ms = x.members.map((id) => s.people.find((p) => p.id === id)).filter(Boolean) as Person[],
                 tot = x.alloc.reduce((a, q) => a + q.share, 0) || 1,
-                nd = teamNeeds(s, x);
+                nd = teamNeeds(s, x),
+                st = teamState(s, x.id),
+                leadP = ms.find((p) => p.id === st.lead),
+                shownMs =
+                  leadP && !ms.slice(0, 8).some((p) => p.id === leadP.id)
+                    ? [leadP, ...ms.filter((p) => p.id !== leadP.id).slice(0, 7)]
+                    : ms.slice(0, 8);
               return (
                 <tr
                   key={x.id}
@@ -3029,15 +3123,19 @@ function TeamList({ s }: { s: GameState }) {
                         {tr("Outsourcing: {{name}}", { name: tx(s.subs.find((sub) => sub.id === x.sub)!.name) })}
                       </div>
                     ) : null}
+                    {st.managers.length > 1 && <div className="tiny warn">{tr("More than one manager")}</div>}
                   </td>
                   <td>
                     <div className="row" style={{ gap: 2, flexWrap: "nowrap" }}>
-                      {ms.slice(0, 8).map((p) => (
-                        <span key={p.id} title={`${p.founder ? tr("You") : p.name} · ${p.founder ? tr("Founder") : titleOf(p)}`}>
-                          <Av p={p} />
+                      {shownMs.map((p) => (
+                        <span
+                          key={p.id}
+                          title={`${p.founder ? tr("You") : p.name} · ${p.founder ? tr("Founder") : titleOf(p)}${p.id === st.lead ? ` · ${tr("Lead")}` : ""}`}
+                        >
+                          {p.id === st.lead ? <LeadAv p={p} /> : <Av p={p} />}
                         </span>
                       ))}
-                      {ms.length > 8 && <span className="dim small">+{ms.length - 8}</span>}
+                      {ms.length > shownMs.length && <span className="dim small">+{ms.length - shownMs.length}</span>}
                       {!ms.length && <span className="warn small">{tr("nobody")}</span>}
                     </div>
                   </td>

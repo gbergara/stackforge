@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::ids::places;
-use crate::leadership::{asked_for, lead_of, on_hold};
+use crate::leadership::{asked_for, lead_of, managers_of, on_hold};
 use crate::needs::{Needs, new_team, team_for};
 use crate::personnel::duplicates;
 use crate::state::{FeedMessage, GameState};
@@ -20,7 +20,13 @@ pub struct Teams {
 struct TeamState {
     id: String,
     lead: Option<String>,
+    managers: Vec<TeamManager>,
     needs: Vec<TeamNeed>,
+}
+#[derive(Serialize)]
+struct TeamManager {
+    id: String,
+    share: f64,
 }
 #[derive(Serialize)]
 struct TeamNeed {
@@ -54,14 +60,27 @@ pub fn teams(s: &mut GameState) -> Teams {
         .collect();
     let at = places(&s.people);
     let lead = |t: usize| lead_of(s, &at, &s.teams[t]);
+    let managers = |t: usize| {
+        let all = managers_of(s, &at, &s.teams[t]);
+        all.into_iter()
+            .map(|(p, share)| TeamManager {
+                id: p.id.clone(),
+                share,
+            })
+            .collect::<Vec<_>>()
+    };
     Teams {
         teams: missing
             .into_iter()
             .enumerate()
-            .map(|(t, needs)| TeamState {
-                id: s.teams[t].id.clone(),
-                lead: lead(t).map(|p| p.id.clone()),
-                needs,
+            .map(|(t, needs)| {
+                let managers = managers(t);
+                TeamState {
+                    id: s.teams[t].id.clone(),
+                    lead: managers.first().map(|m| m.id.clone()),
+                    managers,
+                    needs,
+                }
             })
             .collect(),
         asks: asked

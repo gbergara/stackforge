@@ -9,12 +9,13 @@ import type { Duty, GameState } from "../../engine";
 import { dispatch } from "../store";
 import { ORG_PRESETS, directorsFor, planOrg, orgItems, directorTitles, teamLoads, leadSuggestions } from "../../engine/orgs";
 import type { ReactNode } from "react";
-import { Av, CardModal } from "../kit";
+import { Av, CardModal, LeadAv } from "../kit";
 import { openPerson } from "../face";
 import { useState } from "react";
 import { BACK_OFFICE, targetKey } from "../../engine/work";
 import { staffRow, titleOf } from "../../engine/people";
 import { seatOf } from "../../engine/exec";
+import { teamState } from "../../engine/teamPage";
 import { ClientPolicyCard } from "../ClientPolicy";
 import { OrgMap } from "./OrgMap";
 
@@ -304,13 +305,10 @@ export function OrgChart({ s }: { s: GameState }) {
     free = s.teams.filter((t) => t.members.length && !orgs.some((o) => o.teams.includes(t.id)));
   const founderSeat = me ? (seatOf(me, s) ?? titleOf(me) ?? tr("Founder")) : tr("Founder"),
     founderLabel = founderSeat === "CEO" ? tr("CEO & Founder") : tr(founderSeat);
-  // [M120] a team's lead: its own manager, not the org's director who happens to sit in it (they lead only if nobody else does)
+  // Dzygar picks the team's lead; the org chart only shows it.
   const leadOf = (t: GameState["teams"][number]) => {
-    const dir = (s.orgs ?? []).find((o) => o.teams.includes(t.id))?.director;
-    const ms = t.members
-      .map((id) => s.people.find((p) => p.id === id))
-      .filter((p): p is NonNullable<typeof p> => !!p && p.track === "mgr" && p.level >= 3);
-    return ms.filter((p) => p.id !== dir).sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ?? ms[0];
+    const id = teamState(s, t.id).lead;
+    return id ? s.people.find((p) => p.id === id) : undefined;
   };
   const prods = (t: GameState["teams"][number]) =>
     t.alloc
@@ -335,7 +333,7 @@ export function OrgChart({ s }: { s: GameState }) {
           <b>{teamLabel(t)}</b> <span className="num mute">{t.members.length} 👤</span>
         </span>
         <span className="org-team-lead">
-          {l && <Av p={l} plain />}
+          {l && <LeadAv p={l} plain badge={false} />}
           <span className="tiny mute" style={{ whiteSpace: "normal" }}>
             {l
               ? tr("Lead: {{name}}", { name: l.name })

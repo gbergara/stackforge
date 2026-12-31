@@ -19,7 +19,8 @@ import type { Org } from "../../engine/orgs";
 import { leadSuggestions, teamLoads } from "../../engine/orgs";
 import { teamLabel } from "../../engine/teamNames";
 import { tr, tx, useLang } from "../../i18n";
-import { Av } from "../kit";
+import { Av, LeadAv } from "../kit";
+import { teamState } from "../../engine/teamPage";
 import { orgChartGroups } from "./orgChartModel";
 
 const ROOT_W = 320,
@@ -266,7 +267,7 @@ function OrgMapNodeCard({ data }: NodeProps<OrgMapNode>) {
                 <span className="num mute">{t.count}</span>
               </span>
               <span className="org-map-team-sub tiny mute">
-                {t.leadPerson && <Av p={t.leadPerson} plain />}
+                {t.leadPerson && <LeadAv p={t.leadPerson} plain badge={false} />}
                 <span className="org-map-team-subtxt">{t.lead}</span>
               </span>
             </button>
@@ -284,11 +285,8 @@ function teamChipInfo(
   r: { ratio: number } | undefined,
   suggestions: Map<string, { pick?: Person } | undefined>,
 ): TeamChip {
-  const ms = t.members
-      .map((id) => s.people.find((p) => p.id === id))
-      .filter((p): p is NonNullable<typeof p> => !!p && p.track === "mgr" && p.level >= 3),
-    dir = s.orgs?.find((o) => o.teams.includes(t.id))?.director,
-    lead = ms.filter((p) => p.id !== dir).sort((a, b) => b.level - a.level || (b.lead ?? 0) - (a.lead ?? 0))[0] ?? ms[0],
+  const leadId = teamState(s, t.id).lead,
+    lead = leadId ? s.people.find((p) => p.id === leadId) : undefined,
     g = lead ? undefined : suggestions.get(t.id),
     prods = t.alloc
       .filter((a) => a.target.kind === "product")

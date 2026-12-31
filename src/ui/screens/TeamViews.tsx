@@ -18,6 +18,8 @@ import { DUTIES, allProducts } from "../../engine/work";
 import type { Duty } from "../../engine/types";
 import { Av, CardModal, Pill } from "../kit";
 import { TeamPicker } from "../TeamPicker";
+import { ManagerWarning } from "../ManagerWarning";
+import { isTeamManager, otherManagers } from "../../engine/teamPage";
 import { Flag, openPerson } from "../face";
 import { dispatch } from "../store";
 
@@ -100,7 +102,9 @@ export function PeopleList({ s }: { s: GameState }) {
   const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: "risk", d: -1 }),
     [sel, setSel] = useState<string[]>([]),
     [page, setPage] = useState(1),
-    [move, setMove] = useState("");
+    [move, setMove] = useState(""),
+    [bulkPending, setBulkPending] = useState(""),
+    [movePending, setMovePending] = useState("");
   // Precompute everything the columns, filters, sort and rows need once per render (300 people: big difference).
   const now = staff(s),
     teamByPerson = new Map<string, Team>();
@@ -286,8 +290,20 @@ export function PeopleList({ s }: { s: GameState }) {
             value=""
             onChange={(v) => {
               if (!v) return;
-              for (const id of sel)
-                if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: v === "-" ? "" : v });
+              const target = v === "-" ? "" : v,
+                ids = sel.filter((id) => !isCLevel(s.people.find((x) => x.id === id)!)),
+                managers = target
+                  ? ids.filter((id) => {
+                      const p = s.people.find((x) => x.id === id);
+                      return p && isTeamManager(p);
+                    })
+                  : [];
+              if (target && managers.length && otherManagers(s, target).some((m) => !ids.includes(m.id))) {
+                setBulkPending(target);
+                return;
+              }
+              setBulkPending("");
+              for (const id of ids) dispatch({ t: "moveMember", person: id, team: target });
               setSel([]);
             }}
             style={{ width: 220 }}
@@ -303,9 +319,29 @@ export function PeopleList({ s }: { s: GameState }) {
               { value: "-", label: tr("No team"), group: tr("No team") },
             ]}
           />
-          <button className="btn sm ghost" onClick={() => setSel([])}>
+          <button
+            className="btn sm ghost"
+            onClick={() => {
+              setSel([]);
+              setBulkPending("");
+            }}
+          >
             {tr("Clear")}
           </button>
+          {bulkPending && (
+            <ManagerWarning
+              s={s}
+              team={bulkPending}
+              exclude={sel}
+              onConfirm={() => {
+                for (const id of sel)
+                  if (!isCLevel(s.people.find((x) => x.id === id)!)) dispatch({ t: "moveMember", person: id, team: bulkPending });
+                setSel([]);
+                setBulkPending("");
+              }}
+              onCancel={() => setBulkPending("")}
+            />
+          )}
         </div>
       )}
       <Pager
@@ -415,7 +451,10 @@ export function PeopleList({ s }: { s: GameState }) {
                           paddingLeft: 6,
                           color: t ? undefined : "var(--warn)",
                         }}
-                        onClick={() => setMove(p.id)}
+                        onClick={() => {
+                          setMove(p.id);
+                          setMovePending("");
+                        }}
                       >
                         {t ? tx(t.name) : tr("No team")}
                       </button>
@@ -470,17 +509,41 @@ export function PeopleList({ s }: { s: GameState }) {
           if (!p) return null;
           const t = teamByPerson.get(p.id);
           return (
-            <CardModal title={tr("Move {{name}} to a team", { name: p.name })} close={() => setMove("")}>
+            <CardModal
+              title={tr("Move {{name}} to a team", { name: p.name })}
+              close={() => {
+                setMove("");
+                setMovePending("");
+              }}
+            >
               <div className="stack" style={{ gap: 10 }}>
                 <TeamPicker
                   s={s}
                   label={tr("Team of {{name}}", { name: p.name })}
-                  value={t?.id ?? ""}
+                  value={movePending || (t?.id ?? "")}
                   onChange={(v) => {
+                    if (v && v !== (t?.id ?? "") && isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                      setMovePending(v);
+                      return;
+                    }
+                    setMovePending("");
                     dispatch({ t: "moveMember", person: p.id, team: v });
                     setMove("");
                   }}
                 />
+                {movePending && (
+                  <ManagerWarning
+                    s={s}
+                    team={movePending}
+                    person={p.id}
+                    onConfirm={() => {
+                      dispatch({ t: "moveMember", person: p.id, team: movePending });
+                      setMove("");
+                      setMovePending("");
+                    }}
+                    onCancel={() => setMovePending("")}
+                  />
+                )}
                 <span className="small mute">{tr("Moving someone between teams doesn't change their pay or role.")}</span>
               </div>
             </CardModal>
@@ -982,7 +1045,8 @@ function Closure({ s }: { s: GameState }) {
 
 /** Teams tab: everyone without a team, with a notification and a link to see and assign them. */
 export function Unassigned({ s }: { s: GameState }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    [pending, setPending] = useState<{ person: string; team: string } | null>(null);
   const free = s.people.filter((p) => !leaderPlace(s, p) && !s.teams.some((t) => t.members.includes(p.id)));
   if (!free.length) return null;
   return (
@@ -1001,33 +1065,52 @@ export function Unassigned({ s }: { s: GameState }) {
       {open && (
         <div className="stack" style={{ gap: 6 }} data-unassigned-list="">
           {free.map((p) => (
-            <div
-              key={p.id}
-              className="row between"
-              style={{ gap: 8, flexWrap: "wrap", background: "var(--panel2)", borderRadius: 8, padding: "4px 8px" }}
-            >
-              <button type="button" className="linkbtn row" style={{ gap: 6, minWidth: 0 }} onClick={() => openPerson(p.id)}>
-                <Av p={p} plain />
-                <span>
-                  <b>{p.founder ? tr("You") : p.name}</b> <span className="mute small">{p.founder ? tr("Founder") : titleOf(p)}</span>
-                </span>
-              </button>
-              <select
-                aria-label={tr("Team for {{name}}", { name: p.name })}
-                value=""
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v) dispatch({ t: "moveMember", person: p.id, team: v });
-                }}
-                style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}
+            <div key={p.id} className="stack" style={{ gap: 4 }}>
+              <div
+                className="row between"
+                style={{ gap: 8, flexWrap: "wrap", background: "var(--panel2)", borderRadius: 8, padding: "4px 8px" }}
               >
-                <option value="">{tr("Add to…")}</option>
-                {s.teams.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {teamLabel(t)}
-                  </option>
-                ))}
-              </select>
+                <button type="button" className="linkbtn row" style={{ gap: 6, minWidth: 0 }} onClick={() => openPerson(p.id)}>
+                  <Av p={p} plain />
+                  <span>
+                    <b>{p.founder ? tr("You") : p.name}</b> <span className="mute small">{p.founder ? tr("Founder") : titleOf(p)}</span>
+                  </span>
+                </button>
+                <select
+                  aria-label={tr("Team for {{name}}", { name: p.name })}
+                  value={pending?.person === p.id ? pending.team : ""}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (!v) return;
+                    if (isTeamManager(p) && otherManagers(s, v, p.id).length) {
+                      setPending({ person: p.id, team: v });
+                      return;
+                    }
+                    setPending(null);
+                    dispatch({ t: "moveMember", person: p.id, team: v });
+                  }}
+                  style={{ width: "auto", padding: "2px 6px", minHeight: 0 }}
+                >
+                  <option value="">{tr("Add to…")}</option>
+                  {s.teams.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {teamLabel(t)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {pending?.person === p.id && (
+                <ManagerWarning
+                  s={s}
+                  team={pending.team}
+                  person={p.id}
+                  onConfirm={() => {
+                    dispatch({ t: "moveMember", person: p.id, team: pending.team });
+                    setPending(null);
+                  }}
+                  onCancel={() => setPending(null)}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -1037,6 +1120,7 @@ export function Unassigned({ s }: { s: GameState }) {
 }
 /** On a team card: add anyone from another team or from nowhere. */
 export function AddMember({ s, t }: { s: GameState; t: Team }) {
+  const [pending, setPending] = useState("");
   const others = s.people.filter((p) => !t.members.includes(p.id) && !isCLevel(p));
   if (!others.length) return null;
   const teamName = (p: Person) => {
@@ -1053,13 +1137,36 @@ export function AddMember({ s, t }: { s: GameState; t: Team }) {
       color: s.teams.find((x) => x.members.includes(p.id))?.color,
     }));
   return (
-    <Combobox
-      label={tr("Add someone to {{name}}", { name: teamLabel(t) })}
-      value=""
-      onChange={(v) => v && dispatch({ t: "moveMember", person: v, team: t.id })}
-      placeholder={tr("+ Add person to {{name}}…", { name: teamLabel(t) })}
-      options={opts}
-      stacked
-    />
+    <div className="stack" style={{ gap: 6 }}>
+      <Combobox
+        label={tr("Add someone to {{name}}", { name: teamLabel(t) })}
+        value=""
+        onChange={(v) => {
+          if (!v) return;
+          const p = s.people.find((x) => x.id === v);
+          if (p && isTeamManager(p) && otherManagers(s, t.id, p.id).length) {
+            setPending(v);
+            return;
+          }
+          setPending("");
+          dispatch({ t: "moveMember", person: v, team: t.id });
+        }}
+        placeholder={tr("+ Add person to {{name}}…", { name: teamLabel(t) })}
+        options={opts}
+        stacked
+      />
+      {pending && (
+        <ManagerWarning
+          s={s}
+          team={t.id}
+          person={pending}
+          onConfirm={() => {
+            dispatch({ t: "moveMember", person: pending, team: t.id });
+            setPending("");
+          }}
+          onCancel={() => setPending("")}
+        />
+      )}
+    </div>
   );
 }

@@ -446,6 +446,10 @@ pub fn move_member(s: &mut GameState, who: &str, to: &str) -> Reply {
         let note = format!("Moved to {}{from}", s.teams[t].name);
         log_career(s, i, "team", note, None);
     }
+    let manager = i.is_some_and(|i| crate::leadership::is_manager(&s.people[i]));
+    if was != Some(t) && manager {
+        crate::leadership::warn_extra_managers(s, t);
+    }
     None
 }
 fn on_jobs(a: &Allocation) -> bool {

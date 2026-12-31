@@ -221,7 +221,7 @@ pub fn post_job(s: &mut GameState, mut o: Post) -> Result<(), FeedMessage> {
         return Err(why);
     }
     let manager = o.mgr == Some(true);
-    let single = (manager && o.lvl >= TOP_MANAGER) || top_role(&o.role);
+    let single = (manager && o.lvl >= 3.0) || top_role(&o.role);
     let n = if single {
         1.0
     } else {

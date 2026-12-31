@@ -385,7 +385,7 @@
   "Holidays left": "Vacaciones restantes",
   "{{v0}} of {{v1}} days": "{{v0}} de {{v1}} días",
   "Skills · learns ×{{v0}}": "Habilidades · aprende ×{{v0}}",
-  "Lead": "Liderar",
+  "Lead": "Líder",
   "Customer support: grows by answering customers; makes support faster": "Atención al cliente: crece respondiendo a clientes; hace el soporte más rápido",
   "Next:": "Siguiente:",
   "needs {{k}} {{need}} (now {{v2}}{{v3}}).{{v4}}": "necesita {{k}} {{need}} (ahora {{v2}}{{v3}}).{{v4}}",
@@ -12289,5 +12289,16 @@
   "exhausted (fatigue {{n}})": "agotamiento (fatiga {{n}})",
   "Severance: {{n}} weeks' pay per year worked": "Indemnización: {{n}} semanas de sueldo por año trabajado",
   "{{rule}} (up to {{n}} months)": "{{rule}} (hasta {{n}} meses)",
-  "{{country}}: labour code": "{{country}}: código laboral"
+  "{{country}}: labour code": "{{country}}: código laboral",
+  "{{team}} already has a manager: {{name}}. A second manager is allowed, but only one leads the team; the others still spend their share of the day leading.": "{{team}} ya tiene un mánager: {{name}}. Se permite un segundo mánager, pero solo uno dirige al equipo; los demás siguen dedicando su parte del día a liderar.",
+  "someone": "alguien",
+  "Confirm anyway": "Confirmar de todos modos",
+  "Post anyway": "Publicar de todos modos",
+  "More than one manager on this team": "Más de un mánager en este equipo",
+  "More than one manager": "Más de un mánager",
+  "{{name}} is the active lead. Only the lead runs the team.": "{{name}} es el responsable activo. Solo el responsable dirige al equipo.",
+  "{{name}} is an extra manager: {{pct}}% of their time is spent leading.": "{{name}} es un mánager extra: dedica el {{pct}}% de su tiempo a liderar.",
+  "{{team}} has more than one manager": "{{team}} tiene más de un mánager",
+  "{{name}} ({{pct}}% leading)": "{{name}} ({{pct}}% liderando)",
+  "{{lead}} leads the team. Also managing it: {{extra}}. Only the lead runs it; the others still spend their share of the day leading.": "{{lead}} dirige al equipo. También lo gestionan: {{extra}}. Solo el responsable lo dirige; los demás siguen dedicando su parte del día a liderar."
 }

@@ -1939,6 +1939,34 @@ h1 {
 .av.click:hover {
   box-shadow: 0 0 0 2px var(--acc);
 }
+.av.lead {
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.lead-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.lead-tag {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  background: var(--acc-soft);
+  color: color-mix(in srgb, var(--acc) 80%, var(--ink));
+  border: 1px solid color-mix(in srgb, var(--acc) 35%, var(--line));
+}
+.org-team-lead .lead-tag,
+.org-map-team-sub .lead-tag {
+  font-size: 8px;
+  padding: 0 3px;
+}
 .av.xl {
   width: 84px;
   height: 84px;

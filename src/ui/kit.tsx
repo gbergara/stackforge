@@ -80,6 +80,7 @@ export function Av({
   xl,
   shirt,
   plain,
+  lead,
   className = "",
 }: {
   p: Pick<Person, "name" | "founder"> & { id?: string; morale?: number };
@@ -87,10 +88,19 @@ export function Av({
   xl?: boolean;
   shirt?: string;
   plain?: boolean;
+  /** highlight the team lead with a ring (always paired with visible text, never colour alone) */
+  lead?: boolean;
   className?: string;
 }) {
   const bg = p.founder ? "var(--acc)" : AVC[fnv(p.name) % AVC.length];
-  const cls = ("av face" + (lg ? " lg" : "") + (xl ? " xl" : "") + (p.id ? " click" : "") + (className ? " " + className : "")).trim();
+  const cls = (
+    "av face" +
+    (lg ? " lg" : "") +
+    (xl ? " xl" : "") +
+    (lead ? " lead" : "") +
+    (p.id ? " click" : "") +
+    (className ? " " + className : "")
+  ).trim();
   const inner = <Face name={p.name} morale={p.morale} shirt={shirt} />;
   return p.id && p.morale != null && !plain ? (
     <button
@@ -108,6 +118,32 @@ export function Av({
   ) : (
     <span className={cls} style={{ background: bg }} title={plain ? undefined : p.name} aria-hidden={plain || undefined}>
       {inner}
+    </span>
+  );
+}
+
+/** A team lead's avatar: a ring plus a visible `Lead` badge (unless the surrounding text already says it). */
+export function LeadAv({
+  p,
+  lg,
+  xl,
+  shirt,
+  plain,
+  badge = true,
+  className = "",
+}: {
+  p: Pick<Person, "name" | "founder"> & { id?: string; morale?: number };
+  lg?: boolean;
+  xl?: boolean;
+  shirt?: string;
+  plain?: boolean;
+  badge?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={"lead-mark" + (className ? " " + className : "")}>
+      <Av p={p} lg={lg} xl={xl} shirt={shirt} plain={plain} lead />
+      {badge && <span className="lead-tag">{tr("Lead")}</span>}
     </span>
   );
 }

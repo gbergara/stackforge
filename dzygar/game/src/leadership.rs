@@ -8,7 +8,7 @@ use crate::applicants::headroom;
 use crate::careers::{LEVELS, log_career, role_label, title};
 use crate::crew::{TOP_MANAGER, department, is_founder, lead_share};
 use crate::desks::Preferences;
-use crate::feed::{Value, feed, msg, render};
+use crate::feed::{Value, feed, join, msg, render};
 use crate::hiring::{blocked, team_name};
 use crate::ids::{Places, places};
 use crate::js::{euros, grouped, pow, text};
@@ -53,6 +53,24 @@ fn members_at<'a>(
 }
 fn leads(p: &Person) -> bool {
     !is_founder(p) && lead_share(p) > 0.0
+}
+/// Whether someone is a team manager (not the founder leading their own team).
+pub fn is_manager(p: &Person) -> bool {
+    leads(p)
+}
+/// Every manager on a team, ordered as Dzygar picks its lead: level first, then leadership; team order breaks ties.
+pub fn managers_of<'a>(s: &'a GameState, at: &'a Places, t: &'a Team) -> Vec<(&'a Person, f64)> {
+    let mut all: Vec<_> = members_at(s, at, t)
+        .map(|m| m.1)
+        .filter(|p| leads(p))
+        .map(|p| (p, lead_share(p)))
+        .collect();
+    all.sort_by(|a, b| {
+        b.0.level
+            .total_cmp(&a.0.level)
+            .then_with(|| b.0.lead.total_cmp(&a.0.lead))
+    });
+    all
 }
 /// Relationships a lead juggles in a team of n (Graicunas 1933).
 fn graicunas(n: f64) -> f64 {
@@ -122,10 +140,40 @@ fn close_covered(s: &mut GameState) {
 }
 /// [M120] A team's own lead, if it has one.
 pub fn lead_of<'a>(s: &'a GameState, at: &'a Places, t: &'a Team) -> Option<&'a Person> {
-    let above =
-        |a: &Person, b: &Person| b.level > a.level || (b.level == a.level && b.lead > a.lead);
-    let all = members_at(s, at, t).map(|m| m.1).filter(|p| leads(p));
-    all.reduce(|a, b| if above(a, b) { b } else { a })
+    managers_of(s, at, t).into_iter().next().map(|m| m.0)
+}
+/// Warns when a team has more than one manager, naming its lead and every extra manager with the share of the day they
+/// spend leading.
+pub fn warn_extra_managers(s: &mut GameState, t: usize) {
+    let at = places(&s.people);
+    let all = managers_of(s, &at, &s.teams[t]);
+    if all.len() < 2 {
+        return;
+    }
+    let (lead, extra) = (&all[0], &all[1..]);
+    let list: Vec<FeedMessage> = extra
+        .iter()
+        .map(|(p, share)| {
+            msg(
+                "{{name}} ({{pct}}% leading)",
+                &[
+                    ("name", p.name.clone().into()),
+                    ("pct", (share * 100.0).round().into()),
+                ],
+            )
+        })
+        .collect();
+    let extra = join("{{a}}, {{b}}", list).unwrap_or_else(|| msg("", &[]));
+    let team = team_name(&s.teams[t]);
+    let head = msg("{{team}} has more than one manager", &[("team", team)]);
+    let body = msg(
+        "{{lead}} leads the team. Also managing it: {{extra}}. Only the lead runs it; the others still spend their share of the day leading.",
+        &[
+            ("lead", lead.0.name.clone().into()),
+            ("extra", extra.into()),
+        ],
+    );
+    feed(s, "bad", head, body, None, None);
 }
 /// Why the lead doesn't spend on what their team asks for.
 fn no_money(s: &GameState, x: &Ask, lead: &Person) -> Option<FeedMessage> {

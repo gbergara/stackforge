@@ -1,7 +1,8 @@
 // What each team is missing, what it asks for, and where a new hire would join. Dzygar works it out
 // (dzygar/game/src/team_page.rs).
 import { ask } from "./ask";
-import type { Duty, GameState, RoleId } from "./types";
+import { leadShare } from "./people";
+import type { Duty, GameState, Person, RoleId } from "./types";
 import type { FeedMessage } from "../i18n/messages";
 
 interface Need {
@@ -14,8 +15,21 @@ export interface TeamAsk extends Need {
   /** why the team's lead doesn't post it; null when they will at the next weekly round */
   hold: FeedMessage | null;
 }
+export interface TeamManager {
+  id: string;
+  /** share of the day spent leading, 0–1 */
+  share: number;
+}
+export interface TeamState {
+  id: string;
+  /** the active lead: the first manager, ranked by level then leadership */
+  lead: string | null;
+  /** every manager on the team, the active lead first */
+  managers: TeamManager[];
+  needs: Need[];
+}
 export interface TeamPage {
-  teams: { id: string; lead: string | null; needs: Need[] }[];
+  teams: TeamState[];
   /** net of the posts already open, the most urgent first */
   asks: TeamAsk[];
   /** posts that repeat another one */
@@ -25,6 +39,11 @@ export const teamPage = (s: GameState) => ask<TeamPage>(s, { q: "teams" });
 export const teamState = (s: GameState, id: string) => teamPage(s).teams.find((t) => t.id === id)!;
 export const teamNeeds = (s: GameState, t: { id: string }) => teamState(s, t.id).needs;
 export const teamAsks = (s: GameState) => teamPage(s).asks;
+/** Whether someone is a team manager in Dzygar's terms (a founder leading their own team is not one of them). */
+export const isTeamManager = (p: Person) => !p.founder && leadShare(p) > 0;
+/** Managers already on a team, besides the person being added there. */
+export const otherManagers = (s: GameState, team: string, personId?: string) =>
+  teamState(s, team).managers.filter((m) => m.id !== personId);
 
 interface Place {
   team: string;

@@ -10,6 +10,7 @@ use crate::exec::ceo_arrives;
 use crate::feed::{Value, feed, msg};
 use crate::js::{euros, exp, ln, pow, round};
 use crate::json::Num;
+use crate::leadership::{is_manager, warn_extra_managers};
 use crate::leavers::first_word;
 use crate::living::Place;
 use crate::money::spend;
@@ -977,6 +978,9 @@ fn join(s: &mut GameState, mut p: Person, team: Option<usize>, left: f64, back: 
     s.people.push(p.clone());
     spend(s, "Office|Equipment", cost, note, true);
     news(s, &p, team, left, back);
+    if let Some(t) = team.filter(|_| is_manager(&p)) {
+        warn_extra_managers(s, t);
+    }
 }
 fn news(s: &mut GameState, p: &Person, team: Option<usize>, left: f64, back: bool) {
     let head = if back {

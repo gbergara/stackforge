@@ -8,6 +8,8 @@ import { leaderPlace } from "../engine/placement";
 import { askBackP, canReturn } from "../engine/boomerang";
 import type { ExitRec } from "../engine/exits";
 import { openDeep } from "./kit";
+import { ManagerWarning } from "./ManagerWarning";
+import { otherManagers } from "../engine/teamPage";
 import { toReplace } from "../engine/exits";
 import { replaceExit } from "./screens/Team";
 import { BackOfficeCard } from "./screens/Budget";
@@ -659,7 +661,8 @@ function MyWork({ s, p }: { s: GameState; p: Person }) {
 }
 function Manage({ s, p }: { s: GameState; p: Person }) {
   const [armed, setArmed] = useState(false),
-    [offer, setOffer] = useState<number | null>(null);
+    [offer, setOffer] = useState<number | null>(null),
+    [confirmLead, setConfirmLead] = useState(false);
   const of = s.offices.find((x) => x.id === p.office) ?? s.offices.find((x) => x.id === s.hq),
     where = p.mode === "remote" ? tx(CNAME[p.cc] ?? p.cc) : of ? cityById(of.city).l : tr("Spain");
   const x = personCard(s, p.id),
@@ -763,7 +766,14 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
                       { v0: LV[p.level], v1: LEAD_MIN[3], v2: Math.round(p.lead) },
                     )
               }
-              onClick={() => dispatch({ t: "toManagement", id: p.id })}
+              onClick={() => {
+                const t = teamOf(s, p.id);
+                if (t && otherManagers(s, t.id, p.id).length) {
+                  setConfirmLead(true);
+                  return;
+                }
+                dispatch({ t: "toManagement", id: p.id });
+              }}
             >
               {tr("Make Team Lead{{v0}}", {
                 v0: x.canLead ? "" : tr(" · needs {{v0}}", { v0: p.level < 2 ? tr("Senior") : `leadership ${LEAD_MIN[3]}` }),
@@ -772,6 +782,22 @@ function Manage({ s, p }: { s: GameState; p: Person }) {
           )}
         </div>
       </div>
+      {confirmLead &&
+        (() => {
+          const t = teamOf(s, p.id);
+          return t ? (
+            <ManagerWarning
+              s={s}
+              team={t.id}
+              person={p.id}
+              onConfirm={() => {
+                dispatch({ t: "toManagement", id: p.id });
+                setConfirmLead(false);
+              }}
+              onCancel={() => setConfirmLead(false)}
+            />
+          ) : null;
+        })()}
       {offer != null &&
         x.eligible &&
         (() => {
