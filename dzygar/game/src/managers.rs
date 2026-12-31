@@ -142,7 +142,7 @@ pub fn notice(s: &mut GameState, i: usize, stays: f64) -> bool {
         feed(s, kind, head, body, None, None);
         return true;
     }
-    let r = depart(s, &id, "resigned");
+    let r = depart(s, &id, "resigned").unwrap_or_default();
     let head = msg("{{f}} accepted {{n}}'s resignation", &names());
     let body = msg(
         "{{r}} A counter-offer wasn't worth it: replacing them costs about {{v1}}, the raise more. Delegated: resignations and offers.",
@@ -183,7 +183,7 @@ pub fn evidence(s: &GameState, p: &Person) -> ProbationReview {
 pub fn probation(
     s: &mut GameState,
     i: usize,
-    let_go: impl FnOnce(&mut GameState, &str) -> String,
+    let_go: impl FnOnce(&mut GameState, &str) -> crate::actions::Reply,
 ) -> bool {
     let p = &s.people[i];
     if s.delegate.probation != Some(true) || is_founder(p) {
@@ -248,7 +248,7 @@ pub fn probation(
         feed(s, "", head, body, None, None);
         return true;
     };
-    let r = let_go(s, &id);
+    let r = let_go(s, &id).unwrap_or_default();
     review.by = by;
     review.why.clone_from(&why);
     record_review(s, &id, review);

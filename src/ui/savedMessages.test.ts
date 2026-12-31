@@ -6,7 +6,7 @@ import { deserialize, newGame, serialize } from "../engine";
 import { feed, mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
 import { setLang } from "../i18n/core";
-import { feedMsg } from "../i18n/messages";
+import { feedMsg, renderMessage } from "../i18n/messages";
 import { Inbox } from "./screens/Inbox";
 import { Mail } from "./screens/Mail";
 
@@ -104,4 +104,15 @@ it("[#370] shows finished research and a team's split in the language chosen lat
   expect(tx(why)).toBe("buscando clientes");
   expect(tx("40% keeps the deadline")).toBe("el 40% mantiene el plazo");
   expect(tx("features · the move · bugs")).toBe("funciones · la mudanza · errores");
+});
+
+it("[#402] the rules answer in the player's language", () => {
+  const s = newGame(7);
+  s.people.push({ ...structuredClone(s.people[0]), id: "e1", name: "Ana Ruiz", founder: false, role: "backend", eng: "employee" });
+  s.teams[0].members.push("e1");
+  setLang("es");
+  expect(act(s, { t: "myName", v: "Leo" })).toBe("Eres Leo.");
+  expect(act(s, { t: "letGo", id: "e1" })).toBe("Ana se ha ido.");
+  // a client's answer has its values already in it
+  expect(renderMessage({ key: "“We can give you 5 more days, not more.”" })).toBe("«Podemos darte 5 días más, no más.»");
 });

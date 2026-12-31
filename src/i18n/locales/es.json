@@ -3648,6 +3648,8 @@
   "You overtook {{v0}}{{v1}}": "Has adelantado a {{v0}}{{v1}}",
   "Now {{v0}} in the world by revenue.": "Ahora {{v0}} del mundo por ingresos.",
   "{{name}} took the #1 spot": "{{name}} se quedó con el n.º 1",
+  "You're {{name}}.": "Eres {{name}}.",
+  "{{role}}: {{why}}": "{{role}}: {{why}}",
   "You're {{v0}} now. Win it back.": "Ahora eres {{v0}}. Recupéralo.",
   "{{name}} launches with {{v1}}'s brand and money behind it ({{v2}} a year). Expect pressure on price and users.": "{{name}} se lanza con la marca y el dinero de {{v1}} detrás ({{v2}} al año). Espera presión en precio y usuarios.",
   "{{v0}}: now a {{v1}}": "{{v0}}: ahora una {{v1}}",
@@ -5870,6 +5872,8 @@
   "Man": "Hombre",
   "You're under 18: you can't sign a lease or buy a home on your own yet.": "Tienes menos de 18 años: todavía no puedes firmar un alquiler ni comprar una vivienda por tu cuenta.",
   "You're under 18: you can't get a driving licence yet.": "Tienes menos de 18 años: todavía no puedes sacarte el carné de conducir.",
+  "You're in a personal insolvency plan: no bank will lend to you until it's finished.": "Estás en un plan de insolvencia personal: ningún banco te prestará hasta que termine.",
+  "You're on the debtors' list: no bank will lend to you until your overdraft is paid.": "Estás en la lista de morosos: ningún banco te prestará hasta que pagues tu descubierto.",
   "You're under 18: banks don't lend to minors.": "Tienes menos de 18 años: los bancos no prestan a menores.",
   "You're under 18: you can't be a company's director yet. You can register as a sole trader with your parents' consent.": "Tienes menos de 18 años: todavía no puedes ser administrador de una sociedad. Puedes darte de alta como autónomo con el consentimiento de tus padres.",
   "Under 18: leases, loans, a car and running a company wait until you come of age.": "Menor de 18: el alquiler, los préstamos, el coche y dirigir una sociedad esperan a tu mayoría de edad.",
@@ -12216,5 +12220,11 @@
   "The strategic advisor: looks at the whole company, says what holds it back and in which order to fix it.": "El asesor estratégico: mira toda la empresa, dice qué la frena y en qué orden arreglarlo.",
   "Fills Company → Advisor and brings one plan to the quarterly meeting. Skill decides how much they see: a weak one misses most of the hard problems. Sharper in the area they come from; someone hired from outside needs three months to know the company.": "Llena Empresa → Asesor y lleva un plan a la reunión trimestral. Su habilidad decide cuánto ve: a uno flojo se le escapa la mayoría de los problemas difíciles. Ve mejor el área de la que viene; quien llega de fuera necesita tres meses para conocer la empresa.",
   "The advisor only warns about what anyone would notice, unless you buy a review from a consultant.": "El asesor solo avisa de lo que vería cualquiera, salvo que compres una revisión a un consultor.",
-  "Working out what comes next": "Piensa qué viene después"
+  "Working out what comes next": "Piensa qué viene después",
+  "Something went wrong and nothing was done. Your game is as it was: try again.": "Algo ha fallado y no se ha hecho nada. Tu partida está como estaba: inténtalo otra vez.",
+  "This day couldn't be played, so the game is paused. Nothing is lost. If it happens again, export your save (Game menu) and report it.": "No se ha podido jugar este día, así que la partida está en pausa. No se ha perdido nada. Si vuelve a pasar, exporta tu partida (Menú de la partida) y avísanos.",
+  "Your browser is too old for Stackforge": "Tu navegador es demasiado antiguo para Stackforge",
+  "The game needs Chrome or Edge 91, Firefox 113, Safari 16.4, or anything newer. Update your browser and open this page again.": "El juego necesita Chrome o Edge 91, Firefox 113, Safari 16.4 o una versión más nueva. Actualiza el navegador y vuelve a abrir esta página.",
+  "Your saved game is safe in this browser. To play it on another one, download it here and import it there (Game menu).": "Tu partida guardada está a salvo en este navegador. Para jugarla en otro, descárgala aquí e impórtala allí (Menú de la partida).",
+  "Download your save": "Descargar tu partida"
 }

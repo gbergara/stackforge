@@ -19,7 +19,11 @@ export const paragraphsMsg = (all: FeedMessage[]) => all.reduce((a, b) => feedMs
 
 export function renderMessage(message: FeedText, english = false): string {
   if (typeof message === "string") return message;
-  if (!message.params) return english ? message.key : tr(message.key);
+  if (!message.params) {
+    if (english) return message.key;
+    const out = tr(message.key);
+    return out === message.key ? tx(out) : out; // a sentence with its values already in it: what a client answered
+  }
   const values = Object.entries(message.params).map(([k, v]) => [
     k,
     v && typeof v === "object" ? renderMessage(v, english) : typeof v === "string" && !english ? phraseIn(v) : v,

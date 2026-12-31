@@ -1,4 +1,4 @@
-//! What the player and the leaders can do (`act` in `src/engine/actions.ts`). Each answers in a sentence, or not at all.
+//! What the player and the leaders can do. Each answers in a sentence, or not at all.
 use serde::Deserialize;
 
 use crate::banks;
@@ -1289,7 +1289,7 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::Retain { id, pct } => {
             let i = s.people.iter().position(|p| p.id == id)?;
             s.people[i].notice.filter(|d| **d != 0.0)?;
-            settings::told(careers::retain(s, i, pct))
+            Some(careers::retain(s, i, pct))
         }
         Action::AskBack { id } => crate::visits::ask_back(s, &id),
         Action::Research { id } => research::study_now(s, id.as_deref()),
@@ -1331,8 +1331,8 @@ fn run(s: &mut GameState, a: Action) -> Reply {
         Action::MakeHq { id } => settings::headquarters(s, &id),
         Action::AssignOffice { person, office } => settings::assign_office(s, &person, &office),
         Action::WorkMode { id, mode } => settings::work_mode(s, &id, &mode),
-        Action::LetGo { id } => settings::told(leavers::let_go(s, &id)),
-        Action::AcceptResignation { id } => settings::told(leavers::depart(s, &id, "resigned")),
+        Action::LetGo { id } => leavers::let_go(s, &id),
+        Action::AcceptResignation { id } => leavers::depart(s, &id, "resigned"),
         Action::NewOrg { duty } => orgs::create(s, &duty),
         Action::OrgTeam { org, team, on } => orgs::put(s, &org, &team, on),
         Action::OrgScope { org, scope } => orgs::set_scope(s, &org, scope),

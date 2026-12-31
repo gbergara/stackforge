@@ -1,6 +1,5 @@
 //! People leaving: the record kept of them, their contract's clauses, and what it does to the rest
-//! (`depart` in `src/engine/people.ts`, `src/engine/exits.ts`, `src/engine/clauses.ts`, `letGo` in
-//! `src/engine/actions.ts`).
+//! (`depart` in `src/engine/people.ts`, `src/engine/exits.ts`, `src/engine/clauses.ts`).
 use serde_json::json;
 
 use crate::actions::{Action, Reply, act};
@@ -413,12 +412,10 @@ pub fn replaced(s: &mut GameState, i: usize, reason: FeedMessage) -> String {
     p.name
 }
 /// Someone leaves on their own or their contract ends.
-pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
-    let Some(i) = s.people.iter().position(|p| p.id == id) else {
-        return String::new();
-    };
+pub fn depart(s: &mut GameState, id: &str, why: &str) -> Reply {
+    let i = s.people.iter().position(|p| p.id == id)?;
     if is_founder(&s.people[i]) {
-        return String::new();
+        return None;
     }
     // [M91] exit interview: with HR you learn what drove them out (Lee & Mitchell 1994)
     let hr = (why == "resigned")
@@ -480,7 +477,10 @@ pub fn depart(s: &mut GameState, id: &str, why: &str) -> String {
         &[("reason", reason.into()), ("exit", interview)],
     );
     news(s, &p, body, "bad");
-    format!("{} has left.", first_word(&p.name))
+    Some(msg(
+        "{{v0}} has left.",
+        &[("v0", first_word(&p.name).into())],
+    ))
 }
 /// What the exit interview found out.
 fn interview(who: Option<&str>, reasons: Option<&[ExitRecReason]>, pay: f64) -> crate::feed::Value {
@@ -519,17 +519,18 @@ fn interview(who: Option<&str>, reasons: Option<&[ExitRecReason]>, pay: f64) -> 
 }
 
 /// You, or a manager for you, let someone go: severance by law, and none in probation.
-pub fn let_go(s: &mut GameState, id: &str) -> String {
-    let Some(i) = s.people.iter().position(|p| p.id == id) else {
-        return String::new();
-    };
+pub fn let_go(s: &mut GameState, id: &str) -> Reply {
+    let i = s.people.iter().position(|p| p.id == id)?;
     let p = &s.people[i];
     if is_founder(p) {
-        return String::new();
+        return None;
     }
     let name = first_word(&p.name);
     if p.service.is_some() {
-        return format!("{name} is serving in the armed forces: by law he can't be dismissed.");
+        return Some(msg(
+            "{{v0}} is serving in the armed forces: by law he can't be dismissed.",
+            &[("v0", name.into())],
+        ));
     }
     let early = p.intern_until.is_some() || *s.day - *p.hired < probation_days(s, p);
     let owed = severance(s, p, early, false);
@@ -565,5 +566,5 @@ pub fn let_go(s: &mut GameState, id: &str) -> String {
     let (p, mates) = remove(s, i);
     shock(s, &mates, if early { 1.0 } else { 5.0 });
     news(s, &p, reason, if early { "" } else { "bad" });
-    format!("{name} has left.")
+    Some(msg("{{v0}} has left.", &[("v0", name.into())]))
 }

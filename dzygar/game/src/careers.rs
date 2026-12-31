@@ -655,13 +655,16 @@ pub fn cant_lead() -> Option<FeedMessage> {
 }
 
 /// A counter-offer to someone who handed in their notice. Returns what they say.
-pub fn retain(s: &mut GameState, i: usize, pct: f64) -> String {
+pub fn retain(s: &mut GameState, i: usize, pct: f64) -> FeedMessage {
     let p = &s.people[i];
     let less = if turned_down(s, p) { 0.25 } else { 0.0 };
     let stays = 0.35 + pct / 40.0 - less;
     let name = first_word(&p.name);
     if !s.rng().chance(stays.clamp(0.05, 0.9)) {
-        return format!("{name} thanks you, but is leaving anyway.");
+        return msg(
+            "{{v0}} thanks you, but is leaving anyway.",
+            &[("v0", name.into())],
+        );
     }
     let before = *s.people[i].salary;
     let pay = round((before * (1.0 + pct / 100.0)) / 50.0) * 50.0;
@@ -671,7 +674,10 @@ pub fn retain(s: &mut GameState, i: usize, pct: f64) -> String {
     let p = &mut s.people[i];
     p.notice = None;
     *p.morale = (*p.morale + 15.0).clamp(1.0, 100.0);
-    format!("{name} stays, for {} a month.", euros(pay))
+    msg(
+        "{{v0}} stays, for {{v1}} a month.",
+        &[("v0", name.into()), ("v1", euros(pay).into())],
+    )
 }
 
 /// Chance of quitting this month (see the Engine screen).

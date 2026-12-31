@@ -1,4 +1,4 @@
-//! What the player decides about how the company runs: seats, delegation, posts, mail (`src/engine/actions.ts`).
+//! What the player decides about how the company runs: seats, delegation, posts, mail.
 use serde::Deserialize;
 
 use crate::actions::Reply;
@@ -8,7 +8,7 @@ use crate::crew::is_founder;
 use crate::dayjob::personal;
 use crate::desks::{NEARLY, need, room, used};
 use crate::exec;
-use crate::feed::{FeedText, Value, feed, list, msg, render};
+use crate::feed::{FeedText, Value, feed, join, list, msg};
 use crate::hr;
 use crate::js::{euros, round, to_places};
 use crate::json::Num;
@@ -250,7 +250,13 @@ pub fn post_asks(s: &mut GameState, team: Option<&str>, role: Option<&str>) -> R
             ..Post::default()
         };
         if let Err(why) = post_job(s, post) {
-            wrong.push(format!("{label}: {}", render(&why)));
+            let what = msg(
+                "{{role}}: {{why}}",
+                &[("role", label.into()), ("why", why.into())],
+            );
+            if !wrong.contains(&what) {
+                wrong.push(what);
+            }
             continue;
         }
         posted = true;
@@ -260,7 +266,7 @@ pub fn post_asks(s: &mut GameState, team: Option<&str>, role: Option<&str>) -> R
         }
     }
     match (wrong.is_empty(), posted) {
-        (false, _) => say(&wrong.join(" ")),
+        (false, _) => join("{{a}} {{b}}", wrong),
         (true, true) => None,
         _ => say("Nothing to post."),
     }
@@ -330,7 +336,7 @@ pub fn acknowledge(s: &mut GameState, key: String, level: String) -> Reply {
 pub fn my_name(s: &mut GameState, v: &str) -> Reply {
     let v = clip(v.trim(), 40);
     let me = s.founder().filter(|_| !v.is_empty())?;
-    let reply = say(&format!("You're {v}."));
+    let reply = Some(msg("You're {{name}}.", &[("name", v.as_str().into())]));
     s.people[me].name = v;
     reply
 }
