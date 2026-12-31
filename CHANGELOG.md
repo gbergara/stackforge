@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.158.0](https://github.com/gbergara/stackforge/compare/v0.157.0...v0.158.0) (2026-12-31)
+
+### ✨ Features
+
+* **saves:** saves have a format number, and conversions for games before v0.156 are gone (refs [#400](https://github.com/gbergara/stackforge/issues/400)) ([5510a5c](https://github.com/gbergara/stackforge/commit/5510a5c1ceffe4021367aa1b8dab6d99a32f8f03))
+
 ## [0.157.0](https://github.com/gbergara/stackforge/compare/v0.156.1...v0.157.0) (2026-12-31)
 
 ### ✨ Features
