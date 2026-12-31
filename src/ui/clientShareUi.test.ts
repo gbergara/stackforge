@@ -27,7 +27,23 @@ describe("[#220] the team card of a client team on fixed percentages", () => {
     const t = s.teams[0];
     act(s, { t: "teamDuties", team: t.id, duties: ["clients"] } as never);
     act(s, { t: "teamMode", team: t.id, manual: true } as never);
-    s.contracts.push({ id: "c1", title: "Shop", client: "Grupo Almacenes Sol", tech: null, start: s.day, dl: 30, tasks: [] } as never);
+    s.contracts.push({
+      id: "c1",
+      key: "shop",
+      kind: "project",
+      ctype: "shop",
+      title: "Shop",
+      client: "Grupo Almacenes Sol",
+      tech: null,
+      start: s.day,
+      dl: 30,
+      pay: 1000,
+      dep: 0,
+      paidDep: 0,
+      net: 0,
+      rep: 0,
+      tasks: [],
+    } as never);
     t.alloc = [
       { target: { kind: "bizdev" }, share: 0.1 },
       { target: { kind: "contract", id: "c1" }, share: 0.9 },

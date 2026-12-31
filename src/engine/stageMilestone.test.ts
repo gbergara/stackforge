@@ -3,7 +3,7 @@ import { act, makePerson, newGame, registerNow, seedWorld, worldMonth } from "..
 import { describe, expect, it } from "vitest";
 import type { GameState, Person, Sk } from "./index";
 import { STAGES } from "./ranking";
-import { quarterReport, quarters } from "./allhands";
+import { allHands, quarters } from "./allhands";
 import { companyPulse } from "./pulse";
 
 const SK: Sk = [60, 60, 60, 60];
@@ -46,15 +46,15 @@ describe("[#264] size-stage transitions", () => {
     addStaff(s, 50);
     worldMonth(s);
     const q = quarters(s)[0];
-    const r = quarterReport(s, q)!;
-    expect(r.stageTransitions?.length).toBeGreaterThanOrEqual(1);
-    expect(r.stageTransitions![0].to).toBe(s.world!.stage);
-    const pulse = companyPulse(s, 45);
+    const r = allHands(s, q).report;
+    expect(r.stageTransitions.length).toBeGreaterThanOrEqual(1);
+    expect(r.stageTransitions[0].to).toBe(s.world!.stage);
+    const pulse = companyPulse(s, 45).items;
     expect(pulse.some((x) => x.kind === "stage")).toBe(true);
     // old save without history still loads and is a quiet quarter
     const old = JSON.parse(JSON.stringify(s));
     delete old.stageHistory;
-    const r2 = quarterReport(old, q)!;
+    const r2 = allHands(old, q).report;
     expect(Array.isArray(r2.stageTransitions)).toBe(true);
     expect(r2.stageTransitions).toHaveLength(0);
   });

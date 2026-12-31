@@ -154,7 +154,7 @@ function explained(v: string): Phrase {
 }
 /** A value inside a message: a phrase is translated, a name (starts with a capital, one word) stays as it is. */
 export const phraseIn = (v: string) => figures(/ |^[a-z]|^You$/.test(v) || COUNTRY[v] ? phrase(v) : v);
-/** [#321, #387] The rules on Dzygar write amounts and dates in English inside a message ("€1,650", "€1.2M", "12,000", "Jan 05"):
+/** [#321, #387] The rules on Dzygar write amounts and dates in English inside a message ("€1,650", "€1.2M", "12,000", "1.5M", "Jan 05"):
  *  shown the way the player's language writes them. */
 export function figures(v: string): string {
   if (i18next.language === "en" || !/\d/.test(v)) return v;
@@ -169,6 +169,7 @@ export function figures(v: string): string {
       first ? `€${show(n)}${unit}` : `${show(n)}\u00a0${unit}€`,
     )
     .replace(/(?<![\d.,])[1-9]\d{0,2}(,\d{3})+(?![\d,])/g, show)
+    .replace(/^\d+\.\d(?=M$)/, show)
     .replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d\d)(?:, (\d{4}))?\b/g, showDate);
 }
 /** The values of a message, with the texts among them translated. */

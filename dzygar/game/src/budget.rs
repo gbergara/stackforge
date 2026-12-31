@@ -151,7 +151,7 @@ pub fn hash_part(key: &str) -> f64 {
     (f64::from(fnv(key)) / 4_294_967_296.0) * 2.0 - 1.0
 }
 /// 0 without finance staff, 2 with a finance manager.
-fn tier(s: &GameState) -> usize {
+pub fn tier(s: &GameState) -> usize {
     let mut all = s
         .people
         .iter()

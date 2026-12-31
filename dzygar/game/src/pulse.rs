@@ -1,7 +1,9 @@
-//! The company's month in good news: people, products, money and medals (`src/engine/pulse.ts`).
+//! The company's good news: people, products, money and medals. By mail once a month, and on the all-hands page.
+use serde::Serialize;
+
 use crate::careers::title;
 use crate::crew::is_founder;
-use crate::feed::{Value, feed, join, msg};
+use crate::feed::{FeedText, Value, feed, join, msg};
 use crate::hiring::team_name;
 use crate::js::{euros, text};
 use crate::json::Num;
@@ -21,7 +23,8 @@ const STAGES: [&str; 8] = [
     "World #1",
 ];
 /// The kinds of news, the most important first.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
 enum Kind {
     Stage,
     Acquisition,
@@ -78,12 +81,18 @@ const COUNTED: [Kind; 10] = [
     Kind::Event,
     Kind::Stage,
 ];
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct Item {
     id: String,
     day: f64,
     kind: Kind,
+    icon: &'static str,
     title: FeedMessage,
-    detail: Value,
+    detail: FeedText,
+    /// what it is about, when a click can open it
+    person_id: Option<String>,
+    product_id: Option<String>,
 }
 struct Pulse {
     from: f64,
@@ -103,16 +112,30 @@ impl Pulse {
         day: f64,
         id: String,
         title: FeedMessage,
-        detail: impl Into<Value>,
+        detail: impl Into<FeedText>,
     ) {
         let detail = detail.into();
         self.items.push(Item {
             id,
             day,
             kind,
+            icon: kind.icon(),
             title,
             detail,
+            person_id: None,
+            product_id: None,
         });
+    }
+    /// The last news is about someone.
+    fn about(&mut self, person: &str) {
+        if let Some(x) = self.items.last_mut() {
+            x.person_id = Some(person.to_owned());
+        }
+    }
+    fn about_product(&mut self, product: &str) {
+        if let Some(x) = self.items.last_mut() {
+            x.product_id = Some(product.to_owned());
+        }
     }
 }
 
@@ -164,6 +187,7 @@ fn people(s: &GameState, out: &mut Pulse) {
         let id = format!("join-{}-{}", p.id, text(*p.hired));
         let head = named("{{name}} joined", "name", p.name.clone());
         out.add(Kind::Join, *p.hired, id, head, detail);
+        out.about(&p.id);
     }
     for p in &s.people {
         for e in p.log.iter().flatten() {
@@ -171,6 +195,7 @@ fn people(s: &GameState, out: &mut Pulse) {
                 let id = format!("promo-{}-{}-{}", p.id, text(*e.d), e.k);
                 let head = named("{{name}} was promoted", "name", p.name.clone());
                 out.add(Kind::Promotion, *e.d, id, head, e.t.clone());
+                out.about(&p.id);
             }
         }
     }
@@ -194,6 +219,7 @@ fn people(s: &GameState, out: &mut Pulse) {
         );
         let id = format!("tenure-{}-{}", p.id, text(years));
         out.add(Kind::Tenure, day, id, head, detail);
+        out.about(&p.id);
     }
 }
 
@@ -204,6 +230,7 @@ fn business(s: &GameState, out: &mut Pulse) {
             let head = named("{{product}} launched 1.0", "product", p.name.clone());
             let detail = msg("The product is live and charging customers", &[]);
             out.add(Kind::Launch, d, id, head, detail);
+            out.about_product(&p.id);
         }
         if let Some(d) = out.when(p.beta_day) {
             let id = format!("beta-{}-{}", p.id, text(d));
@@ -214,6 +241,7 @@ fn business(s: &GameState, out: &mut Pulse) {
             );
             let detail = msg("Early users are trying it for free", &[]);
             out.add(Kind::Launch, d, id, head, detail);
+            out.about_product(&p.id);
         }
     }
     for r in s.rounds.iter().flatten() {
@@ -302,6 +330,7 @@ fn wins(s: &GameState, out: &mut Pulse) {
                 head,
                 detail,
             );
+            out.about(&x.id);
         }
     }
     let on_time = s.gig_hist.iter().filter(|g| out.has(*g.day) && !g.late);
@@ -363,18 +392,15 @@ fn wins(s: &GameState, out: &mut Pulse) {
     }
 }
 
-/// On the 1st: the best of the last 30 days, by mail.
-pub fn pulse(s: &mut GameState) {
-    let Some((y, m, 1)) = s.date().map(|d| d.parts()) else {
-        return;
-    };
-    let month = format!("{y}-{m:02}");
-    if s.company.is_none() || s.pulse_month.as_ref() == Some(&month) {
-        return;
-    }
-    s.pulse_month = Some(month);
+/// The best news of the last days, the newest first, and a line that sums it up.
+#[derive(Serialize)]
+pub struct News {
+    headline: FeedMessage,
+    items: Vec<Item>,
+}
+pub fn news(s: &GameState, days: f64) -> News {
     let mut all = Pulse {
-        from: *s.day - DAYS,
+        from: *s.day - days,
         to: *s.day,
         items: Vec::new(),
     };
@@ -389,10 +415,6 @@ pub fn pulse(s: &mut GameState) {
             .then_with(|| a.id.cmp(&b.id))
     });
     items.truncate(SHOWN);
-    if items.is_empty() {
-        return;
-    }
-    let n = items.len() as f64;
     let count = |k: Kind| {
         let n = items.iter().filter(|x| x.kind == k).count() as f64;
         let (key, many) = k.count();
@@ -405,17 +427,37 @@ pub fn pulse(s: &mut GameState) {
         "{{a}} · {{b}}",
         COUNTED.into_iter().filter_map(count).collect(),
     );
+    News {
+        headline: headline.unwrap_or_else(|| msg("A quiet spell: keep building.", &[])),
+        items,
+    }
+}
+
+/// On the 1st: the best of the last 30 days, by mail.
+pub fn pulse(s: &mut GameState) {
+    let Some((y, m, 1)) = s.date().map(|d| d.parts()) else {
+        return;
+    };
+    let month = format!("{y}-{m:02}");
+    if s.company.is_none() || s.pulse_month.as_ref() == Some(&month) {
+        return;
+    }
+    s.pulse_month = Some(month);
+    let News { headline, items } = news(s, DAYS);
+    if items.is_empty() {
+        return;
+    }
+    let n = items.len() as f64;
     let line = |x: Item| {
         msg(
             "• {{icon}} {{title}} — {{detail}}",
             &[
-                ("icon", x.kind.icon().into()),
+                ("icon", x.icon.into()),
                 ("title", x.title.into()),
-                ("detail", x.detail),
+                ("detail", x.detail.into()),
             ],
         )
     };
-    let headline = headline.unwrap_or_else(|| msg("A quiet spell: keep building.", &[]));
     let top = join(
         "{{a}}\n{{b}}",
         items.into_iter().take(4).map(line).collect(),

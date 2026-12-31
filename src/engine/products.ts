@@ -2,7 +2,6 @@ import { indMarket, indValue } from "./industry";
 import { fitOf } from "./discovery";
 import { platformReach } from "./platforms";
 import { tr } from "../i18n/core";
-import { rivalPressure } from "./rivals";
 // Product lifecycle: dev → beta → live, and a live product never stops changing.
 // Users ask for features, hidden defects surface as people use it, the market's expectations
 // rise, support tickets pile up, servers strain under load, and tech debt compounds.
@@ -78,17 +77,6 @@ export function ratingParts(s: GameState, p: Product) {
 }
 /** support tickets per day: from users, more when buggy */
 export const ticketRate = (p: Product) => (p.users / 400) * (1 + p.bugs / 25);
-
-/** A product's share-based demand ceiling: category market × industry share × hype × our share × platform reach. */
-export function productMarket(s: GameState, p: Product) {
-  const cat = CATS[p.cat],
-    h = hypeFactor(s, p.cat),
-    rp = rivalPressure(s, p), // [M102] rivals share the market and pull users away
-    pr = platformReach(p, yearFrac(s)); // [#28] only the people on the devices it runs on
-  // [#33] one industry: its share of the buyers, none while a rule there isn't met
-  const M = cat.M * indMarket(s, p) * h * rp.mShare * pr.reach * (p.stage === "beta" ? 0.25 : 1);
-  return { M, cat, h, rp, pr };
-}
 
 /** Seats in a typical business deal. */
 export const DEAL_SEATS = 25;

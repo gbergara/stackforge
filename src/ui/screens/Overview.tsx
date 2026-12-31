@@ -405,8 +405,8 @@ function FirstHour({ s }: Pick<Props, "s">) {
       </div>
       <Bar v={(100 * completed) / total} />
       <div aria-live="polite">
-        <b>{next?.title ?? (completed === total ? tr("All six goals complete!") : tr("Only skipped goals remain."))}</b>
-        {next && <div className="small mute">{next.detail}</div>}
+        <b>{next ? say(next.title) : completed === total ? tr("All six goals complete!") : tr("Only skipped goals remain.")}</b>
+        {next && <div className="small mute">{say(next.detail)}</div>}
       </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
         {next && (
@@ -415,7 +415,7 @@ function FirstHour({ s }: Pick<Props, "s">) {
               className="btn primary sm"
               onClick={() => openDeep(next.screen, next.tab ? { [next.screen]: next.tab } : {}, next.id === "product" ? "new" : undefined)}
             >
-              {next.button}
+              {say(next.button)}
             </button>
             <button className="btn sm" onClick={() => dispatch({ t: "guide", op: "skip", goal: next.id })}>
               {tr("Skip goal")}

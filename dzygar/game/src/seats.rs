@@ -1,0 +1,202 @@
+//! [#272] What each C-level seat and each organization's director does for the company right now: the lift to their
+//! department's output, how many people it covers, and the numbers the seat moves.
+use serde::Serialize;
+
+use crate::applicants::recruiting;
+use crate::budget::tier;
+use crate::crew::{Leadership, department, family, is_c_level, is_founder};
+use crate::exec::{coo_for, director, org_seats, step_now};
+use crate::goals::{ideas_tested, least_secure, product_managers};
+use crate::hr::{coverage, legal};
+use crate::js::round;
+use crate::leavers::first_word;
+use crate::plans::at_risk;
+use crate::rivals::openings;
+use crate::staff::{SEATS, seat_holder, seat_name};
+use crate::state::{GameState, Person, Product, Step};
+use crate::strategy::least_covered;
+
+#[derive(Serialize)]
+struct Fact {
+    k: &'static str,
+    v: f64,
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Seat {
+    d: &'static str,
+    boost_pct: f64,
+    facts: Vec<Fact>,
+}
+/// [#357] One organization's director at work: who they stand behind, their teams, and their part of the plan.
+#[derive(Serialize)]
+struct Director {
+    org: String,
+    name: String,
+    who: Option<String>,
+    /// the chief's title for that area, and whether that chief exists
+    seat: &'static str,
+    chief: bool,
+    teams: usize,
+    people: usize,
+    /// steps of the plan they own or back up, still open; and done by them
+    open: usize,
+    done: usize,
+}
+#[derive(Serialize)]
+pub struct Seats {
+    seats: Vec<Seat>,
+    directors: Vec<Director>,
+}
+
+/// To a tenth.
+fn tenth(x: f64) -> f64 {
+    round(x * 10.0) / 10.0
+}
+fn boost(s: &GameState, d: &str, who: Option<&Person>) -> f64 {
+    let lead = who.map_or(0.0, |p| *p.lead);
+    match d {
+        "exec" => tenth((Leadership::for_company(s) - 1.0) * 100.0),
+        "cso" => 0.0,
+        "coo" => tenth(0.02 * lead),
+        _ => tenth(0.04 * lead),
+    }
+}
+fn is_manager_of(s: &GameState, p: &Product) -> bool {
+    s.people.iter().any(|x| {
+        let team = || s.teams.iter().find(|t| t.members.contains(&x.id));
+        x.role == "pm"
+            && !is_c_level(x)
+            && team().is_some_and(|t| {
+                let on = |a: &crate::state::Allocation| {
+                    a.target.kind == "product" && a.target.id.as_ref() == Some(&p.id)
+                };
+                t.alloc.iter().any(on)
+            })
+    })
+}
+fn facts(s: &GameState, d: &'static str) -> Vec<Fact> {
+    let hired = || s.people.iter().filter(|p| !is_founder(p));
+    let of = |p: &Person| family(department(&p.role));
+    let staff = match d {
+        "exec" => hired().count() as f64,
+        "coo" => {
+            let alone = |p: &&Person| !is_c_level(p) && seat_holder(s, of(p)).is_none();
+            hired().filter(alone).count() as f64
+        }
+        "product" => product_managers(s),
+        "cso" => return Vec::new(),
+        _ => {
+            let theirs = |p: &&Person| !is_c_level(p) && of(p) == family(d);
+            hired().filter(theirs).count() as f64
+        }
+    };
+    let mut all = vec![("staff", staff)];
+    let pct = |x: f64| round(x * 100.0);
+    match d {
+        "eng" => {
+            let bugs = s.products.iter().fold(0.0, |a, p| a + *p.bugs);
+            all.push(("openBugs", round(bugs)));
+            all.push(("minCoverage", pct(least_covered(s))));
+        }
+        "marketing" => {
+            let live = s.products.iter().filter(|p| p.stage != "dev");
+            all.push(("users", round(live.map(|p| *p.users).fold(0.0, f64::max))));
+            let new = |o: &crate::rivals::Opening| s.products.iter().all(|p| p.cat != o.cat.id);
+            let open = openings(s).into_iter().filter(new).count();
+            all.push(("openMarkets", open as f64));
+        }
+        "sales" => {
+            let late = s.gig_hist.iter().filter(|g| *s.day - *g.day < 91.0);
+            all.push(("clientRevenue", round(late.fold(0.0, |a, g| a + *g.pay))));
+        }
+        "finance" => all.push(("financeTier", tier(s) as f64)),
+        "people" => {
+            all.push(("hrCoverage", pct(coverage(s))));
+            all.push(("recruitCoverage", pct(recruiting(s))));
+        }
+        "legal" => {
+            let suits = s.suits.iter().flatten().filter(|x| x.done.is_none());
+            all.push(("legalCoverage", pct(legal(s))));
+            all.push(("atRiskContractors", at_risk(s).count() as f64));
+            all.push(("openCases", suits.count() as f64));
+        }
+        "product" => {
+            let alone = s.products.iter().filter(|p| !is_manager_of(s, p)).count();
+            all.push(("ideasTested", ideas_tested(s)));
+            all.push(("uncoveredProducts", alone as f64));
+        }
+        "security" => {
+            all.push(("securityMaturity", least_secure(s)));
+            all.push(("breaches", s.breaches.iter().flatten().count() as f64));
+        }
+        "coo" => {
+            let now = s.exec.as_ref().map_or("", |e| &e.q);
+            let w = coo_for(s, now);
+            let empty = |x: &&(&str, f64)| {
+                x.0 != "exec" && s.people.len() as f64 >= x.1 && seat_holder(s, x.0).is_none()
+            };
+            all.push(("pendingSteps", w.pending as f64));
+            all.push(("doneSteps", w.done as f64));
+            all.push(("emptySeats", SEATS.iter().filter(empty).count() as f64));
+        }
+        _ => {}
+    }
+    all.into_iter().map(|(k, v)| Fact { k, v }).collect()
+}
+fn directors(s: &mut GameState) -> Vec<Director> {
+    let steps: Vec<Step> = match &s.exec {
+        Some(e) if e.held => {
+            let picked = e.props.iter().filter(|o| e.picked.contains(&o.id));
+            picked
+                .flat_map(|o| o.steps.iter().flatten().cloned())
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    let steps: Vec<_> = steps.into_iter().map(|st| (step_now(s, &st), st)).collect();
+    let orgs = s.orgs.iter().flatten().filter(|o| !o.teams.is_empty());
+    orgs.map(|o| {
+        let seats = org_seats(&o.duty);
+        let who = s.people.iter().find(|p| Some(&p.id) == o.director.as_ref());
+        let acts = who.filter(|p| {
+            let mut all = seats.iter();
+            all.any(|d| director(s, d).is_some_and(|x| x.id == p.id))
+        });
+        let count = |ok: &dyn Fn(&Person, &(crate::exec::StepNow, Step)) -> bool| {
+            acts.map_or(0, |p| steps.iter().filter(|x| ok(p, x)).count())
+        };
+        let teams = s.teams.iter().filter(|t| o.teams.contains(&t.id));
+        let mut people: Vec<&String> = teams.flat_map(|t| &t.members).collect();
+        people.sort();
+        people.dedup();
+        Director {
+            org: o.id.clone(),
+            name: o.name.clone(),
+            who: who.map(|p| p.id.clone()),
+            seat: seats.first().and_then(|d| seat_name(d)).unwrap_or("CEO"),
+            chief: seats.iter().any(|d| seat_holder(s, d).is_some()),
+            teams: o.teams.len(),
+            people: people.len(),
+            open: count(&|p, (now, _)| now.waits_for(&p.id)),
+            done: count(&|p, (_, st)| {
+                let by = format!("{} (", first_word(&p.name));
+                st.done == Some(true) && st.by.as_ref().is_some_and(|b| b.starts_with(&by))
+            }),
+        }
+    })
+    .collect()
+}
+pub fn seats(s: &mut GameState) -> Seats {
+    Seats {
+        seats: SEATS
+            .iter()
+            .map(|&(d, _)| Seat {
+                d,
+                boost_pct: boost(s, d, seat_holder(s, d)),
+                facts: facts(s, d),
+            })
+            .collect(),
+        directors: directors(s),
+    }
+}

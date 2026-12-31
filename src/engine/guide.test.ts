@@ -31,7 +31,7 @@ it("advances on purchase and actual learning, not on opening a screen", () => {
   s.bank = true;
   expect(firstSteps(s).next).toMatchObject({ id: "hire", screen: "team", tab: "hiring" });
   s.people.push({ ...s.people[0], founder: false, id: "staff" });
-  expect(firstSteps(s)).toMatchObject({ completed: 6, next: undefined });
+  expect(firstSteps(s)).toMatchObject({ completed: 6, next: null });
 });
 
 it("resumes a hidden guide on an older save without counting skips as achievements", () => {

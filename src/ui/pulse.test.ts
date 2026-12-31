@@ -69,7 +69,7 @@ describe("[#248] company pulse hub", () => {
 
   it("groups moments into slides with sections and previous/next navigation", () => {
     const s = setup();
-    expect(pulseSections(companyPulse(s, 30)).map((x) => x.kind)).toEqual(["join", "tenure", "promotion"]);
+    expect(pulseSections(companyPulse(s, 30).items).map((x) => x.kind)).toEqual(["join", "tenure", "promotion"]);
     const html = renderToStaticMarkup(createElement(AllHands, { s, go: () => {} } as never));
     expect(html).toContain('data-pulse-slide="join"');
     expect(html).toContain("Section 1 of 3");

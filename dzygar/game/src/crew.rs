@@ -219,16 +219,19 @@ fn founder_seat<'a>(s: &'a GameState, roles: &Roles) -> Option<&'a str> {
 }
 
 impl Leadership {
-    pub fn new(s: &GameState, roles: &Roles) -> Self {
+    /// [M115] What a hired chief executive with a strategy adds to everyone's output, half of it before the plan is set.
+    pub fn for_company(s: &GameState) -> f64 {
         let ceo = s.people.iter().find(|p| p.role == "ceo" && !is_founder(p));
         let exec = s.exec.as_ref().filter(|e| e.strategy.is_some());
-        let company = match (ceo, exec) {
+        match (ceo, exec) {
             (Some(p), Some(e)) => {
                 let skill = 0.6 * *p.sk[3] + 0.4 * *p.sk[2];
                 1.0 + 0.06 * (skill / 100.0) * if e.held { 1.0 } else { 0.5 }
             }
             _ => 1.0,
-        };
+        }
+    }
+    pub fn new(s: &GameState, roles: &Roles) -> Self {
         let mut departments: Vec<(&'static str, f64)> = Vec::new();
         let mut raise = |dept: &'static str, lead: f64| {
             let v = 1.0 + (0.04 * lead) / 100.0;
@@ -250,7 +253,7 @@ impl Leadership {
         }
         let coo = heads().find(|p| p.role == "coo");
         Self {
-            company,
+            company: Self::for_company(s),
             departments,
             rest: coo.map_or(1.0, |p| 1.0 + (0.02 * *p.lead) / 100.0),
         }

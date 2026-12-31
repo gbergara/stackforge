@@ -4,7 +4,7 @@ import type { AdvisorFinding } from "../../engine/advisor";
 import { cantAfford, goalPace, planCoverage, planSize, problems, seatWorries, solvedBy } from "../../engine/planning";
 import { runway } from "../../engine/runway";
 import { tr, tx } from "../../i18n";
-import { fmtK } from "../../engine/core";
+import { fmtK, person } from "../../engine/core";
 import { monthWhy } from "../../engine/ledger";
 // [M113] Leadership: your C-levels, the quarterly executive meeting, the quarter's OKRs and past reviews.
 import { useState } from "react";
@@ -66,8 +66,6 @@ function seatFactLabel(f: SeatFact): string {
       return tr("{{n}} contractors at risk", { n: f.v });
     case "openCases":
       return tr("{{n}} open lawsuits", { n: f.v });
-    case "productManagers":
-      return tr("{{n}} product managers", { n: f.v });
     case "ideasTested":
       return tr("{{n}} ideas tested", { n: f.v });
     case "uncoveredProducts":
@@ -204,42 +202,45 @@ function Directors({ s }: { s: GameState }) {
         <span className="small mute">{tr("They do the plan's steps when there is no chief, and try again when a chief fails.")}</span>
       </div>
       <div className="seats">
-        {list.map((d) => (
-          <div key={d.org} className={"gitem stack seatcard" + (d.who ? "" : " free")} style={{ gap: 6 }}>
-            <div className="row" style={{ gap: 8 }}>
-              {d.who ? <Av p={d.who} /> : <span className="seatfree" aria-hidden="true" />}
-              <div>
-                <b>{tx(d.name)}</b>
-                <div className="tiny mute">{d.who ? d.who.name : tr("No director")}</div>
+        {list.map((d) => {
+          const who = person(s, d.who ?? "");
+          return (
+            <div key={d.org} className={"gitem stack seatcard" + (who ? "" : " free")} style={{ gap: 6 }}>
+              <div className="row" style={{ gap: 8 }}>
+                {who ? <Av p={who} /> : <span className="seatfree" aria-hidden="true" />}
+                <div>
+                  <b>{tx(d.name)}</b>
+                  <div className="tiny mute">{who ? who.name : tr("No director")}</div>
+                </div>
               </div>
+              <span className="tiny mute">{tr("Teams: {{n}} · people: {{m}}", { n: d.teams, m: d.people })}</span>
+              {who ? (
+                <>
+                  <span className="small">
+                    {d.chief
+                      ? tr("Backs up the {{seat}}", { seat: d.seat })
+                      : tr("Does the {{seat}}'s steps: that seat is empty", { seat: d.seat })}
+                  </span>
+                  <span className="tiny mute">{tr("Plan steps: {{open}} open, {{done}} done", { open: d.open, done: d.done })}</span>
+                </>
+              ) : (
+                <>
+                  <span className="tiny warn">
+                    {tr(
+                      "Work is shared out monthly instead of weekly, nobody moves people between its teams, and no one backs up the {{seat}}.",
+                      {
+                        seat: d.seat,
+                      },
+                    )}
+                  </span>
+                  <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "orgs" })}>
+                    {tr("Choose a director")}
+                  </button>
+                </>
+              )}
             </div>
-            <span className="tiny mute">{tr("Teams: {{n}} · people: {{m}}", { n: d.teams, m: d.people })}</span>
-            {d.who ? (
-              <>
-                <span className="small">
-                  {d.chief
-                    ? tr("Backs up the {{seat}}", { seat: d.seat })
-                    : tr("Does the {{seat}}'s steps: that seat is empty", { seat: d.seat })}
-                </span>
-                <span className="tiny mute">{tr("Plan steps: {{open}} open, {{done}} done", { open: d.open, done: d.done })}</span>
-              </>
-            ) : (
-              <>
-                <span className="tiny warn">
-                  {tr(
-                    "Work is shared out monthly instead of weekly, nobody moves people between its teams, and no one backs up the {{seat}}.",
-                    {
-                      seat: d.seat,
-                    },
-                  )}
-                </span>
-                <button type="button" className="btn sm ghost" onClick={() => openDeep("team", { team: "orgs" })}>
-                  {tr("Choose a director")}
-                </button>
-              </>
-            )}
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

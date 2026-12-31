@@ -4,7 +4,24 @@ import type { Okr } from "./exec";
 import type { GameState, RoleId } from "./types";
 
 export type Question =
-  | { q: "funding" | "reliability" | "privacy" | "goals" | "agenda" | "cuts" | "advisor" | "alerts" | "teams" }
+  | {
+      q:
+        | "funding"
+        | "reliability"
+        | "privacy"
+        | "goals"
+        | "agenda"
+        | "cuts"
+        | "advisor"
+        | "alerts"
+        | "teams"
+        | "seats"
+        | "firstSteps"
+        | "quarters"
+        | "deals";
+    }
+  | { q: "news"; days: number }
+  | { q: "allHands"; quarter: string }
   | { q: "teamFor"; role: RoleId; product?: string; clients: boolean }
   // what the chiefs would say before a meeting, for the tests and the bots
   | { q: "strategy" | "everything" }

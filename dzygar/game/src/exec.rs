@@ -92,16 +92,25 @@ fn step_seat(key: &str) -> &'static str {
         _ => "you",
     }
 }
+/// [#357] The seats each kind of organization works for: its director stands in for that chief, or backs them up.
+pub fn org_seats(duty: &str) -> &'static [&'static str] {
+    match duty {
+        "build" | "ops" | "sre" => &["eng"],
+        "growth" => &["marketing", "sales"],
+        "clients" => &["sales"],
+        "security" => &["security"],
+        "product" => &["product"],
+        "support" => &["support"],
+        "finance" => &["finance"],
+        "people" => &["people"],
+        "legal" => &["legal"],
+        _ => &[],
+    }
+}
 /// [#357] The hired director of an organization that works for a seat.
-fn director<'a>(s: &'a GameState, seat: &str) -> Option<&'a Person> {
-    let works = |duty: &str| match duty {
-        "build" | "ops" | "sre" => seat == "eng",
-        "growth" => seat == "marketing" || seat == "sales",
-        "clients" => seat == "sales",
-        "security" | "product" | "support" | "finance" | "people" | "legal" => seat == duty,
-        _ => false,
-    };
-    let orgs = s.orgs.iter().flatten().filter(|o| works(&o.duty));
+pub fn director<'a>(s: &'a GameState, seat: &str) -> Option<&'a Person> {
+    let orgs = s.orgs.iter().flatten();
+    let orgs = orgs.filter(|o| org_seats(&o.duty).contains(&seat));
     let all = orgs.filter_map(|o| {
         let id = o.director.as_ref()?;
         s.people.iter().find(|p| p.id == *id)
@@ -1257,6 +1266,10 @@ impl StepNow {
     pub fn yours(&self) -> bool {
         !self.done && self.who.is_empty()
     }
+    /// someone owns it or stands behind its owner, and it isn't done yet
+    pub fn waits_for(&self, id: &str) -> bool {
+        !self.done && self.who.iter().take(2).any(|w| w == id)
+    }
 }
 #[derive(Serialize)]
 pub struct GoalNow {
@@ -1269,11 +1282,11 @@ pub struct GoalNow {
 }
 /// What the COO carries for the others: steps waiting on their desk, and done by them.
 #[derive(Default, Serialize)]
-struct CooWork {
-    pending: usize,
-    done: usize,
+pub struct CooWork {
+    pub pending: usize,
+    pub done: usize,
     /// empty seats those steps belong to
-    seats: usize,
+    pub seats: usize,
 }
 /// How the quarter's goals are going.
 #[derive(Serialize)]
@@ -1282,8 +1295,6 @@ pub struct Progress {
     goals: Vec<GoalNow>,
     /// open posts this quarter's plan doesn't ask for
     stale: Vec<String>,
-    /// by quarter, the current one under its own name
-    coo: IndexMap<String, CooWork>,
     /// goals a plan should carry today
     size: usize,
     /// each seat's most pressing finding
@@ -1328,6 +1339,22 @@ fn coo_work(s: &GameState, okrs: &[&Okr]) -> CooWork {
     out.seats = seats.len();
     out
 }
+/// The same for a quarter by its name.
+pub fn coo_for(s: &GameState, q: &str) -> CooWork {
+    let Some(e) = &s.exec else {
+        return CooWork::default();
+    };
+    let past = e.hist.iter().rfind(|h| h.q == q);
+    let okrs: Vec<&Okr> = match past {
+        Some(h) => h.okrs.iter().collect(),
+        None if e.q == q => {
+            let live = |o: &&Okr| !e.held || e.picked.contains(&o.id);
+            e.props.iter().filter(live).collect()
+        }
+        None => Vec::new(),
+    };
+    coo_work(s, &okrs)
+}
 pub fn goal_now(s: &mut GameState, o: &Okr) -> GoalNow {
     let seen = Report::new(s).seen(s, None);
     goal_in(s, o, &seen)
@@ -1348,20 +1375,9 @@ pub fn progress_now(s: &mut GameState) -> Progress {
     let all = goals(s).to_vec();
     let seen = Report::new(s).seen(s, None);
     let all = all.iter().map(|o| goal_in(s, o, &seen)).collect();
-    let mut coo = IndexMap::new();
-    if let Some(e) = &s.exec {
-        for h in &e.hist {
-            let okrs: Vec<&Okr> = h.okrs.iter().collect();
-            coo.insert(h.q.clone(), coo_work(s, &okrs));
-        }
-        let live = |o: &&Okr| !e.held || e.picked.contains(&o.id);
-        let okrs: Vec<&Okr> = e.props.iter().filter(live).collect();
-        coo.entry(e.q.clone()).or_insert_with(|| coo_work(s, &okrs));
-    }
     Progress {
         goals: all,
         stale: crate::actions::stale_jobs(s),
-        coo,
         size: size(s),
         worries: worries(&seen),
     }

@@ -9,9 +9,8 @@ import { tr } from "../i18n/core";
 // Morale: being heard matters a little: participative decisions raise satisfaction modestly (Wagner 1994, meta-analysis).
 import type { JobPost, GameState, Person } from "./types";
 import type { Action } from "./actions";
-import { peopleRevision, person, teamOf } from "./core";
+import { peopleRevision, person } from "./core";
 import { TOP_MGR, roleOf, topRole } from "./data/people";
-import { lowest } from "./reliability";
 import { fmtRev } from "./ranking";
 import { mgrTitle, setFounderSeat, setHasCeo } from "./people";
 
@@ -383,7 +382,6 @@ export interface GoalNow {
 interface Progress {
   goals: GoalNow[];
   stale: string[];
-  coo: Record<string, { pending: number; done: number; seats: number }>;
   /** goals a plan should carry today */
   size: number;
   /** each seat's most pressing finding */
@@ -403,17 +401,8 @@ export const stepsNow = (s: GameState, o: Okr) => {
     who: now[i].who.map((id) => person(s, id)!),
   }));
 };
-/** Product managers doing discovery: people with the PM role, not a C-level holding the CPO seat. */
-export const productManagers = (s: GameState) => s.people.filter((p) => p.role === "pm" && !isCLevel(p)).length;
-/** True when at least one non-executive PM works on that product's team. */
-export function pmCovers(s: GameState, p: { id: string }): boolean {
-  return s.people.some(
-    (x) =>
-      x.role === "pm" && !isCLevel(x) && teamOf(s, x.id)?.alloc.some((a) => a.target.kind === "product" && a.target.id === p.id) === true,
-  );
-}
 /** How a goal's number is shown, as a message. */
-export const okrValue = (o: Okr, v: number): FeedText =>
+export const okrValue = (o: { kind: string }, v: number): FeedText =>
   o.kind === "advisor"
     ? String(Math.round(v))
     : o.kind === "raise"
@@ -435,7 +424,7 @@ export const okrValue = (o: Okr, v: number): FeedText =>
                   ? feedMsg("yes")
                   : feedMsg("no")
                 : Math.round(v).toLocaleString(numLoc());
-export const fmtOkr = (o: Okr, v: number) => say(okrValue(o, v));
+export const fmtOkr = (o: { kind: string }, v: number) => say(okrValue(o, v));
 
 /** [M117] The CEO works through the plan's steps it may take on its own; some fail (skill). */
 /** A leader's skill at getting things done in their seat (0–100): leadership and the craft of the seat. */
@@ -444,35 +433,6 @@ export const leaderSkill = (p: Person) =>
     ? ceoSkill(p)
     : 0.5 * (p.lead ?? 0) +
       0.5 * Math.max(p.sk[3], roleOf(p.role).d === "eng" || roleOf(p.role).d === "ops" || roleOf(p.role).d === "qa" ? p.sk[0] : p.sk[3]);
-/** [#357] The seats each kind of organization works for: its director stands in for that chief, or backs them up. */
-export const ORG_SEATS: Record<string, string[]> = {
-  build: ["eng"],
-  ops: ["eng"],
-  sre: ["eng"],
-  security: ["security"],
-  product: ["product"],
-  growth: ["marketing", "sales"],
-  support: ["support"],
-  clients: ["sales"],
-  finance: ["finance"],
-  people: ["people"],
-  legal: ["legal"],
-};
-/** The hired director of an organization that works for a seat. A chief who also directs one doesn't count twice. */
-export function directorOf(s: GameState, seat: string): Person | null {
-  for (const o of s.orgs ?? []) {
-    if (!o.director || !ORG_SEATS[o.duty]?.includes(seat)) continue;
-    const p = s.people.find((x) => x.id === o.director);
-    if (p && !p.founder && !isCLevel(p)) return p;
-  }
-  return null;
-}
-/** [#130] the security maturity of the least secure live product, 0–1 */
-export const secFloor = (s: GameState) => lowest(s, "security");
-/** ideas product managers have tested so far, across products */
-export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
-/** What the COO carries for the others in a quarter's plan: steps waiting on their desk, and done by them. */
-export const cooWork = (s: GameState, q = s.exec?.q ?? "") => progress(s).coo[q] ?? { pending: 0, done: 0, seats: 0 };
 
 /** [M116] C-levels sit in Leadership, not in a delivery team: the CEO, and Executive-level managers (7: CTO, CMO, CFO, VP of Sales…). */
 export const isCLevel = (p: Person) => !p.founder && (topRole(p.role) || (p.track === "mgr" && p.level >= TOP_MGR));

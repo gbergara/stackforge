@@ -73,7 +73,7 @@ pub struct Finding {
     pub id: String,
     pub area: Area,
     pub severity: Severity,
-    title: FeedMessage,
+    pub title: FeedMessage,
     detail: FeedMessage,
     evidence: Vec<Evidence>,
     /// screen and tab

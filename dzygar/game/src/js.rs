@@ -145,6 +145,17 @@ pub fn euros(n: f64) -> String {
     format!("{sign}€{}", grouped(r))
 }
 
+/// A count in few letters: 9,512, 25k or 3.4M.
+pub fn compact(n: f64) -> String {
+    if n >= 1e6 {
+        format!("{}M", fixed(n / 1e6, 1))
+    } else if n >= 1e4 {
+        format!("{}k", text(round(n / 1e3)))
+    } else {
+        grouped(round(n))
+    }
+}
+
 // Real calls, never worked out by the compiler: its maths can end in another digit than the game's.
 /// `Math.pow`.
 #[inline(never)]

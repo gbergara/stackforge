@@ -26,7 +26,7 @@ import { hrCov, hrRetention, deptCap } from "./hr";
 import { salesLead } from "./contracts";
 import { marketReading } from "./productAdvice";
 import { reliability } from "./reliability";
-import { execNotes, quarterReport, quarters } from "./allhands";
+import { allHands, quarters } from "./allhands";
 import type { Feature, Product } from "./types";
 
 const STACK = { backend: "php", frontend: "ssr", client: "none", db: "mysql", host: "closet" };
@@ -449,7 +449,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       hist: [],
     };
     expect(executor(s, st)?.id).toBe(coo.id); // no CMO: the COO carries the empty seat's step
-    expect(X.cooWork(s).pending).toBe(1);
+    expect(seatStatus(s, "coo").facts.find((f) => f.k === "pendingSteps")?.v).toBe(1);
     for (let i = 0; i < 10 && !st.done; i++) {
       s.day++;
       s.exec!.day = s.day - 7;
@@ -457,7 +457,6 @@ describe("[#272] C-level seats have real, visible effects", () => {
     }
     expect(st.done).toBe(true);
     expect(st.by).toContain("(COO)");
-    expect(X.cooWork(s).done).toBe(1);
     expect(seatStatus(s, "coo").facts.find((f) => f.k === "doneSteps")?.v).toBe(1);
     const r = openSeatProposal(
       () => {
@@ -515,8 +514,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
       ["cso", { sk: [60, 60, 90, 90] as Sk }],
     ];
     for (const [r, extra] of seats) hire(s, r, extra);
-    const r = quarterReport(s, quarters(s)[0]);
-    const notes = execNotes(s, r);
+    const { notes } = allHands(s, quarters(s)[0]);
     expect(notes.length).toBe(X.SEATS.length);
     for (const n of notes) {
       expect(n.who, n.seat).toBeTruthy();

@@ -3,6 +3,7 @@ import type { GameState } from "./types";
 import { it, expect } from "vitest";
 import { deserialize, serialize } from "./state";
 import * as A from "./allhands";
+import { plain } from "../i18n/messages";
 import * as E from "./events";
 /** These tests are written for a 1998 start: their day offsets count from it. The 1996 start has its own test. */
 const newGame98 = (seed?: number, city?: string, name?: string) => newGame(seed, city, name, 1998);
@@ -10,12 +11,10 @@ it("edge: no company, empty history, old save", () => {
   const s = newGame98(9);
   const q = A.quarters(s);
   expect(q.length).toBe(1);
-  const r = A.quarterReport(s, q[0]);
-  expect(r.rev).toBe(0);
-  A.highlights(s, r);
-  A.execNotes(s, r);
-  A.quarterGoals(s, q[0]);
-  A.starsByGroup(s);
+  const page = A.allHands(s, q[0]);
+  expect(page.report.rev).toBe(0);
+  expect(page.prev).toBeNull();
+  expect(page.stars).toEqual([]);
   expect(E.eventBlock(s, "party")).toMatch(/company/i);
   const old = JSON.parse(serialize(s));
   delete old.events;
@@ -28,7 +27,7 @@ it("edge: no company, empty history, old save", () => {
     allHandsTick(t);
   }
   // a quarter label far in the past (before the game) must not crash
-  A.quarterReport(t, "1990 Q1");
+  expect(A.allHands(t, "1990 Q1").headlines).toEqual([]);
 });
 
 it("each C-level's note lists their own goals (matched by owner, not title)", async () => {
@@ -62,8 +61,7 @@ it("each C-level's note lists their own goals (matched by owner, not title)", as
     held: true,
     hist: [],
   };
-  const r = A.quarterReport(s, q);
-  const n = A.execNotes(s, r).find((x) => x.d === "finance");
-  expect(n?.who?.id).toBe("cfo1");
-  expect(n!.lines.join(" ")).toMatch(/Cut the burn/);
+  const n = A.allHands(s, q).notes.find((x) => x.d === "finance");
+  expect(n?.who).toBe("cfo1");
+  expect(n!.lines.map(plain).join(" ")).toMatch(/Cut the burn/);
 });

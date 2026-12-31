@@ -7,20 +7,11 @@ import { tr, tx } from "../../i18n";
 import { useState, type ReactNode } from "react";
 import { fmt$, fmtK, fmtN, year, type GameState } from "../../engine";
 import { dispatch } from "../store";
-import {
-  quarters,
-  quarterReport,
-  highlights,
-  starsByGroup,
-  quarterGoals,
-  execNotes,
-  MEDAL,
-  medalLabel,
-  topPct,
-  type QReport,
-} from "../../engine/allhands";
+import { allHands, quarters, MEDAL, medalLabel, topPct, type QReport } from "../../engine/allhands";
+import { fmtOkr, SEAT_INFO } from "../../engine/exec";
+import { person as personOf } from "../../engine/core";
 import { EVENTS, allHandsQ, eventBlock, eventCost, eventGlow, type EventKind } from "../../engine/events";
-import { companyPulse, pulseSections, pulseSummary, type PulseKind } from "../../engine/pulse";
+import { companyPulse, pulseSections, type PulseKind } from "../../engine/pulse";
 import { shortDate } from "../../engine/core";
 import { CNAME } from "../../engine/data/people";
 import { cityById } from "../../engine/data/offices";
@@ -102,9 +93,8 @@ const PULSE_LABEL: Record<PulseKind, string> = {
 function PulseHub({ s }: { s: GameState }) {
   const [days, setDays] = useState<30 | 90>(30);
   const [active, setActive] = useState<PulseKind | null>(null);
-  const sum = pulseSummary(s, days);
-  const items = companyPulse(s, days);
-  const sections = pulseSections(items);
+  const news = companyPulse(s, days);
+  const sections = pulseSections(news.items);
   const current = sections.find((x) => x.kind === active) ?? sections[0];
   const idx = current ? sections.findIndex((x) => x.kind === current.kind) : 0;
   const go = (delta: number) => {
@@ -117,7 +107,7 @@ function PulseHub({ s }: { s: GameState }) {
         <div>
           <div className="eyebrow">{tr("Between all-hands")}</div>
           <h3 style={{ margin: "2px 0 0" }}>{tr("Company pulse")}</h3>
-          <span className="small mute">{sum.headline}</span>
+          <span className="small mute">{say(news.headline)}</span>
         </div>
         <div className="seg" role="group" aria-label={tr("Pulse period")}>
           {([30, 90] as const).map((d) => (
@@ -179,8 +169,8 @@ function PulseHub({ s }: { s: GameState }) {
                       {x.icon}
                     </span>
                     <div className="stack" style={{ gap: 2, minWidth: 0, flex: 1 }}>
-                      <b>{x.title}</b>
-                      <span className="small muted">{tx(x.detail)}</span>
+                      <b>{say(x.title)}</b>
+                      <span className="small muted">{say(x.detail)}</span>
                       <span className="tiny muted">{shortDate(s, x.day)}</span>
                     </div>
                     {p && (
@@ -189,7 +179,7 @@ function PulseHub({ s }: { s: GameState }) {
                       </button>
                     )}
                     {!p && x.productId && (
-                      <button type="button" className="btn sm ghost" onClick={() => openDeep("products", {}, x.productId)}>
+                      <button type="button" className="btn sm ghost" onClick={() => openDeep("products", {}, x.productId!)}>
                         {tr("Open")}
                       </button>
                     )}
@@ -212,18 +202,14 @@ export function AllHands({ s }: Props) {
   const qs = quarters(s);
   const [q, setQ] = useState(qs.includes(allHandsQ(s)) ? allHandsQ(s) : qs[0]);
   const [team, setTeam] = useState(s.teams[0]?.id ?? "");
-  const r = quarterReport(s, q),
-    pi = qs.indexOf(q),
-    prev = qs[pi + 1] ? quarterReport(s, qs[pi + 1]) : undefined;
+  const { report: r, prev, headlines, goals: G, notes, stars } = allHands(s, q),
+    pi = qs.indexOf(q);
   const subHeads = groupSubHeads(s);
-  const heads = highlights(s, r, prev),
-    G = quarterGoals(s, q),
-    notes = execNotes(s, r, prev);
-  const stars = r.live ? starsByGroup(s) : (s.qStars?.[q] ?? []);
   const groups = [...new Set(stars.map((x) => x.group))];
   const person = (id: string) => s.people.find((p) => p.id === id);
   const held = (s.events ?? []).find((e) => e.k === "allhands" && e.q === q);
   const quits = r.leavers.filter((l) => l.kind === "resigned" || l.kind === "poached").length;
+  const me = s.people.find((p) => p.founder)?.id;
   const staff = s.people.filter((p) => !p.founder);
   const glow = staff.length ? staff.reduce((a, p) => a + eventGlow(s, p), 0) / staff.length : 0;
   const recent = (s.events ?? []).slice(-6).reverse();
@@ -272,7 +258,7 @@ export function AllHands({ s }: Props) {
         </div>
       </section>
 
-      {(r.stageTransitions ?? []).map((t) => {
+      {r.stageTransitions.map((t) => {
         const from = STAGES[t.from],
           to = STAGES[t.to],
           teams = s.teams.filter((x) => x.members.length),
@@ -381,7 +367,7 @@ export function AllHands({ s }: Props) {
           </div>
         </section>
       ))}
-      {(r.acquisitions ?? [])
+      {r.acquisitions
         .filter((a) => a.kind === "bought" || a.kind === "merged")
         .map((a) => {
           const rationale =
@@ -533,10 +519,10 @@ export function AllHands({ s }: Props) {
       <div className="grid g2">
         <section className="card stack" style={{ alignContent: "start" }}>
           <h3>{tr("Headlines")}</h3>
-          {heads.length ? (
+          {headlines.length ? (
             <ol className="ahheads">
-              {heads.slice(0, 7).map((h, i) => (
-                <li key={i}>{h}</li>
+              {headlines.slice(0, 7).map((h, i) => (
+                <li key={i}>{say(h)}</li>
               ))}
             </ol>
           ) : (
@@ -626,11 +612,11 @@ export function AllHands({ s }: Props) {
             <span className="mute">{tr("No launches or shipped features.")}</span>
           )}
           {/* [#222] where we work: offices and subsidiaries this quarter */}
-          {(r.places ?? []).length > 0 && (
+          {r.places.length > 0 && (
             <>
               <h3>{tr("Where we work")}</h3>
               <ul className="ahtl">
-                {(r.places ?? [])
+                {r.places
                   .slice()
                   .reverse()
                   .map((x, i) => {
@@ -679,7 +665,7 @@ export function AllHands({ s }: Props) {
                   <span>
                     <b>{say(g.title)}</b>{" "}
                     <span className="mute">
-                      · {g.seat} · {g.who}
+                      · {g.seat} · {g.whoId === me ? tr("You") : (g.who ?? tr("Former colleague"))}
                     </span>
                   </span>
                   <b style={{ color: g.pct >= 0.7 ? "var(--good)" : g.pct >= 0.4 ? "var(--warn)" : "var(--bad)" }}>
@@ -697,15 +683,15 @@ export function AllHands({ s }: Props) {
                 <div className="row between small mute">
                   <span>
                     {tr("from {{base}} → {{v1}} {{now}} · target {{target}}", {
-                      base: g.base,
+                      base: fmtOkr(g, g.base),
                       v1: g.done ? tr("ended at") : "now",
-                      now: g.now,
-                      target: g.target,
+                      now: fmtOkr(g, g.now),
+                      target: fmtOkr(g, g.target),
                     })}
                   </span>
                   {g.steps[1] > 0 && <span>{tr("{{v0}}/{{v1}} steps", { v0: g.steps[0], v1: g.steps[1] })}</span>}
                 </div>
-                {g.note && <span className="small mute">{tx(g.note)}</span>}
+                {g.note && <span className="small mute">{say(g.note)}</span>}
               </div>
             ))
           ) : (
@@ -723,30 +709,33 @@ export function AllHands({ s }: Props) {
             <span className="small mute">{tr("each seat on its own scope")}</span>
           </div>
           <div className="ahnotes">
-            {notes.map((n) => (
-              <div key={n.d} className={"ahnote" + (n.who ? "" : " empty")}>
-                <div className="row" style={{ gap: 8 }}>
-                  {n.who ? <Av p={n.who} /> : <span className="ahvac">?</span>}
-                  <div className="stack" style={{ gap: 0 }}>
-                    <b>{n.who ? (n.you ? tr("You") : n.who.name) : tr("Seat empty")}</b>
-                    <small className="mute">
-                      {n.seat}
-                      {n.you ? tr(" (you hold it)") : ""}
-                    </small>
+            {notes.map((n) => {
+              const who = n.who ? personOf(s, n.who) : null;
+              return (
+                <div key={n.d} className={"ahnote" + (who ? "" : " empty")}>
+                  <div className="row" style={{ gap: 8 }}>
+                    {who ? <Av p={who} /> : <span className="ahvac">?</span>}
+                    <div className="stack" style={{ gap: 0 }}>
+                      <b>{who ? (n.you ? tr("You") : who.name) : tr("Seat empty")}</b>
+                      <small className="mute">
+                        {n.seat}
+                        {n.you ? tr(" (you hold it)") : ""}
+                      </small>
+                    </div>
                   </div>
+                  <small className="mute">{tx(SEAT_INFO[n.d].is)}</small>
+                  {who ? (
+                    <div className="ahquote">
+                      {n.lines.map((l, i) => (
+                        <p key={i}>{say(l)}</p>
+                      ))}
+                    </div>
+                  ) : (
+                    <small className="warn">{tx(SEAT_INFO[n.d].lack)}</small>
+                  )}
                 </div>
-                <small className="mute">{tx(n.scope)}</small>
-                {n.who ? (
-                  <div className="ahquote">
-                    {n.lines.map((l, i) => (
-                      <p key={i}>{l}</p>
-                    ))}
-                  </div>
-                ) : (
-                  <small className="warn">{tx(n.lack)}</small>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}

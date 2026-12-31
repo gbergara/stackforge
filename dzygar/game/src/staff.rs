@@ -116,6 +116,20 @@ pub fn interns(s: &mut GameState) {
 pub fn top_role(role: &str) -> bool {
     matches!(role, "ceo" | "coo" | "cso")
 }
+/// The executive team's seats, and how many people a company usually has when it fills each.
+pub const SEATS: [(&str, f64); 11] = [
+    ("exec", 15.0),
+    ("eng", 8.0),
+    ("marketing", 12.0),
+    ("sales", 12.0),
+    ("finance", 20.0),
+    ("people", 30.0),
+    ("legal", 60.0),
+    ("product", 25.0),
+    ("coo", 40.0),
+    ("security", 50.0),
+    ("cso", 40.0),
+];
 /// The name of a seat in the executive team.
 pub fn seat_name(seat: &str) -> Option<&'static str> {
     Some(match seat {

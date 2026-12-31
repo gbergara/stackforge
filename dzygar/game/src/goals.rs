@@ -77,16 +77,16 @@ fn profits(s: &GameState) -> f64 {
     last.take_while(|m| before_tax(m) > 0.0).count() as f64
 }
 /// Security of the least secure product, in %.
-fn least_secure(s: &GameState) -> f64 {
+pub fn least_secure(s: &GameState) -> f64 {
     let least = used(s).map(security).reduce(f64::min);
     round(least.unwrap_or(1.0) * 100.0)
 }
-fn ideas_tested(s: &GameState) -> f64 {
+pub fn ideas_tested(s: &GameState) -> f64 {
     let all = s.products.iter().flat_map(|p| &p.features);
     all.filter(|f| f.seen.is_some()).count() as f64
 }
 /// Product managers doing discovery, without the chief.
-fn product_managers(s: &GameState) -> f64 {
+pub fn product_managers(s: &GameState) -> f64 {
     let all = s.people.iter().filter(|p| p.role == "pm" && !is_c_level(p));
     all.count() as f64
 }

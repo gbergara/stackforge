@@ -3,6 +3,7 @@ import { act, newGame, newGame as ng } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
 import { ageOf, isMinor } from "../engine/age";
+import { plain } from "../i18n/messages";
 import { firstSteps } from "../engine/guide";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -15,7 +16,7 @@ describe("[#30] coming of age", () => {
     expect(isMinor(s)).toBe(true);
     s.guide = { ...(s.guide ?? {}), skipped: ["computer", "learn", "gig"] } as never;
     expect(firstSteps(s).next?.id).toBe("register");
-    expect(firstSteps(s).next?.detail).toContain("sole trader");
+    expect(plain(firstSteps(s).next?.detail)).toContain("sole trader");
     expect(act(s, { t: "buyCar", id: "x" } as never)).toContain("under 18");
     expect(act(s, { t: "register", name: "Teenco", form: "llc" } as never)).toContain("under 18");
     expect(act(s, { t: "register", name: "Teenco", form: "sole" } as never)).not.toContain("under 18");

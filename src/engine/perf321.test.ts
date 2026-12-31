@@ -5,8 +5,7 @@ import { deserialize, serialize, type GameState, type Person, type Sk } from "./
 import { peopleIn, person, peopleById } from "./core";
 import { clientPolicyActor, salesLead } from "./contracts";
 import { leaderPlace } from "./placement";
-import { deptBoost, SEATS } from "./exec";
-import { seatStatus } from "./seatStatus";
+import { deptBoost } from "./exec";
 import { eventGlow } from "./events";
 import { menteeCounts } from "./people";
 import { assignmentOf } from "./work";
@@ -202,7 +201,6 @@ describe("[#388] a big company's screens", () => {
     };
     return {
       alerts: cost(() => alerts(s)),
-      seats: cost(() => SEATS.map(([d]) => seatStatus(s, d))),
       about: cost(() => peopleIn(s, f)),
       places: cost(() => s.people.map((p) => leaderPlace(s, p))),
       sales: cost(() => [salesLead(s), clientPolicyActor(s)]),

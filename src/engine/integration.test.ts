@@ -6917,14 +6917,12 @@ describe("events and all-hands (M120)", () => {
     s.day = 40;
     hire(s, "backend", "t0", [50, 20, 20, 20], { hired: 40 });
     const q = A.quarters(s)[0],
-      r = A.quarterReport(s, q);
+      { report: r, goals } = A.allHands(s, q);
     expect(r.live).toBe(true);
     expect(r.hires.length).toBeGreaterThan(0);
     expect(act(s, { t: "holdEvent", k: "allhands" } as never)).toBe("");
     expect(act(s, { t: "holdEvent", k: "allhands" } as never)).toMatch(/already/);
-    expect(A.highlights(s, r).length).toBeGreaterThanOrEqual(0);
-    expect(Array.isArray(A.execNotes(s, r))).toBe(true);
-    expect(A.quarterGoals(s, q).goals).toEqual([]);
+    expect(goals.goals).toEqual([]);
   });
   it("a departure hits the leaver's team hard and a big company barely", async () => {
     const s = newGame98(429);
@@ -6999,9 +6997,9 @@ describe("all-hands funding rounds (M120)", () => {
     company(s, 900_000);
     s.day = 40;
     s.rounds = [{ k: "c", l: "Series C", day: 35, inv: 40e6, pre: 97.5e6, by: "Fund X" }];
-    const r = A.quarterReport(s, A.quarters(s)[0]);
-    expect(r.rounds.length).toBe(1);
-    expect(A.highlights(s, r)[0]).toMatch(/Series C/);
+    const { report, headlines } = A.allHands(s, A.quarters(s)[0]);
+    expect(report.rounds.length).toBe(1);
+    expect(plain(headlines[0])).toMatch(/Series C/);
   });
 });
 
@@ -7236,7 +7234,7 @@ describe("medals: top 3 per organization, all in the history (M120)", () => {
       p.workDays = 100;
       p.rec = { "Platform work": 50 + i * 30 };
     });
-    const stars = A.starsByGroup(s).filter((x) => x.group === "Operations");
+    const stars = A.allHands(s, A.quarters(s)[0]).stars.filter((x) => x.group === "Operations");
     expect(stars.length).toBe(3);
     expect(stars[0].id).toBe(ops[3].id);
   });

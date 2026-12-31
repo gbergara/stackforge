@@ -85,6 +85,7 @@ describe("in English nothing changes", () => {
     expect(flat(phraseIn("€1,650"))).toBe("1650 €");
     expect(flat(phraseIn("+€12,345 and −€1.2M"))).toBe("+12.345 € and −1,2 M€");
     expect(flat(phraseIn("€12k"))).toBe("12 k€");
+    expect(phraseIn("1.5M")).toBe("1,5M");
     expect(phraseIn("12,000")).toBe("12.000");
     expect(phraseIn("Jan 05, 1996")).toBe("05 ene 1996");
     expect(phraseIn("Jan 05")).toBe("05 ene");

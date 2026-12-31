@@ -4,10 +4,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::advisor::Report;
 use crate::funding::funding;
+use crate::json::Num;
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, cuts, exec, goals, plans, privacy, product_advice, reliability, strategist, strategy,
-    team_page,
+    alerts, cuts, exec, first_steps, goals, ma_history, plans, privacy, product_advice, pulse,
+    quarter, reliability, seats, strategist, strategy, team_page,
 };
 
 #[derive(Deserialize)]
@@ -37,6 +38,22 @@ enum Question {
     },
     /// every team: its lead, who it is missing and what it asks for
     Teams,
+    /// the executive seats and the directors at work
+    Seats,
+    /// the first-hour guide
+    FirstSteps,
+    /// the company's good news of the last days
+    News {
+        days: Num,
+    },
+    /// the names of every quarter so far
+    Quarters,
+    /// a quarter's all-hands page
+    AllHands {
+        quarter: String,
+    },
+    /// every company bought, merged, sold or closed
+    Deals,
     /// the team someone hired for a role would join
     TeamFor {
         role: String,
@@ -83,6 +100,12 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
         Question::Launch { id } => json(&product_advice::launch(s, &id)),
         Question::Market { id } => json(&product_advice::reading(&mut s.clone(), &id)),
         Question::NextHire { id } => json(&product_advice::next_hire(&mut s.clone(), &id)),
+        Question::Seats => json(&seats::seats(&mut s.clone())),
+        Question::FirstSteps => json(&first_steps::first_steps(s)),
+        Question::News { days } => json(&pulse::news(s, *days)),
+        Question::Quarters => json(&quarter::quarters(s)),
+        Question::AllHands { quarter } => json(&quarter::page(&mut s.clone(), &quarter)),
+        Question::Deals => json(&ma_history::deals(s)),
         Question::Teams => json(&team_page::teams(&mut s.clone())),
         Question::TeamFor {
             role,

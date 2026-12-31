@@ -95,7 +95,7 @@ describe("[#357] directors carry the plan", () => {
     buildOrg(d);
     plan(goal([bugs()], "bugs"));
     expect(executor(s, bugs())?.id).toBe(d.id);
-    expect(directorStatus(s)[0]).toMatchObject({ who: d, chief: false, open: 1, done: 0, seat: "CTO" });
+    expect(directorStatus(s)[0]).toMatchObject({ who: d.id, chief: false, open: 1, done: 0, seat: "CTO" });
     weeks(6);
     expect(s.products[0].priorities.bugs).toBe(0.6);
     expect(directorStatus(s)[0]).toMatchObject({ open: 0, done: 1 });

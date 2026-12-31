@@ -2,7 +2,8 @@
 import { act, createProduct, makePerson, newGame, pulseTick, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
 import type { GameState, RoleId, Sk } from "./index";
-import { companyPulse, pulseSummary } from "./pulse";
+import { plain } from "../i18n/messages";
+import { companyPulse } from "./pulse";
 import { dateOf } from "./core";
 import { joinedTitle, titleOf } from "./people";
 
@@ -39,7 +40,7 @@ describe("[#248] company pulse and celebration hub", () => {
     prod.stage = "live";
     prod.launchDay = s.day - 3;
     s.rounds = [{ k: "seed", l: "Seed", day: s.day - 5, inv: 100_000, pre: 400_000, by: "Fund" }] as never;
-    s.qStars = { "2013 Q4": [{ id: p.id, name: p.name, role: "backend", group: "Engineering", pct: 0.99, peers: 5 }] } as never;
+    s.qStars = { "2013 Q4": [{ id: p.id, name: p.name, role: "backend", group: "Engineering", pct: 0.99, peers: 5, why: "" }] } as never;
     s.gigHist = [
       {
         title: "Site",
@@ -60,21 +61,20 @@ describe("[#248] company pulse and celebration hub", () => {
     s.events = [{ id: "e1", day: s.day - 1, k: "party", n: 4, cost: 360, who: [] }] as never;
     s.teams[0].members.push(p.id, older.id);
     s.orgs = [{ id: "org1", name: "Engineering", duty: "build", teams: [s.teams[0].id], scope: "all" }];
-    const items = companyPulse(s, 30);
+    const { headline, items } = companyPulse(s, 30);
     const join = items.find((x) => x.kind === "join" && x.personId === p.id)!;
-    expect(join.detail).toContain(joinedTitle(p));
-    expect(join.detail).toContain("Founding team (Engineering)");
-    expect(join.detail).toContain("welcome to the team");
+    expect(plain(join.detail)).toContain(joinedTitle(p));
+    expect(plain(join.detail)).toContain("Founding team (Engineering)");
+    expect(plain(join.detail)).toContain("welcome to the team");
     const anniv = items.find((x) => x.kind === "tenure" && x.personId === older.id)!;
-    expect(anniv.detail).toContain(titleOf(older));
-    expect(anniv.detail).toContain("Founding team (Engineering)");
-    expect(anniv.detail).not.toMatch(/(^|· )backend( ·|$)/);
+    expect(plain(anniv.detail)).toContain(titleOf(older));
+    expect(plain(anniv.detail)).toContain("Founding team (Engineering)");
+    expect(plain(anniv.detail)).not.toMatch(/(^|· )backend( ·|$)/);
     const kinds = new Set(items.map((x) => x.kind));
     for (const k of ["join", "promotion", "tenure", "launch", "funding", "medal", "client", "event"])
       expect(kinds.has(k as never), k).toBe(true);
-    const sum = pulseSummary(s, 30);
-    expect(sum.items.length).toBeGreaterThanOrEqual(8);
-    expect(sum.headline).toMatch(/joined|launch|client/);
+    expect(items.length).toBeGreaterThanOrEqual(8);
+    expect(plain(headline)).toMatch(/joined|launch|client/);
   });
   it("sends one monthly pulse mail on the 1st only when there is something to celebrate", () => {
     const s = setup(249);

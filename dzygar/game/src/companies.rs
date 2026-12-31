@@ -175,7 +175,7 @@ fn for_sale(x: &Sub) -> Deal {
     }
 }
 /// Why a company buys another.
-fn reason(
+pub fn reason(
     s: &GameState,
     margin: f64,
     g: f64,

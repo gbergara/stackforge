@@ -56,6 +56,3 @@ export interface Reliability {
 }
 const reports = (s: GameState) => ask<Reliability[]>(s, { q: "reliability" });
 export const reliability = (s: GameState, p: Product) => reports(s).find((r) => r.id === p.id)!;
-/** The product out in the world with the least of something, from 0 to 1; 1 with none. */
-export const lowest = (s: GameState, what: "cover" | "security") =>
-  Math.min(1, ...reports(s).flatMap((r, i) => (s.products[i].stage === "dev" ? [] : r[what])));

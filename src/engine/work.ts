@@ -263,8 +263,6 @@ export function nextJobShare(t: Team): number | null {
 /** [M67] Share of a top agent's pace someone answers tickets at: 0.3 for anyone, up to 1.0 with full support skill
  * (support 70%, sales 15%, code and ops 7.5% each). A top specialist answers 40 tickets a day (TICKETS_PER_DAY). */
 export const TICKETS_PER_DAY = 40;
-export const supportQ = (p: { care?: number; sk: number[] }) =>
-  0.3 + 0.7 * Math.min(1, (0.7 * (p.care ?? 0) + 0.15 * p.sk[3] + 0.075 * p.sk[0] + 0.075 * p.sk[2]) / 100);
 
 /** [M83] Team duties. A team covers any mix of: building (features, bugs, debt), support (tickets), growth (marketing
  * and sales), ops (servers) and client work. No duties = a general squad that does everything on its products.

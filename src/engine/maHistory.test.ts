@@ -3,8 +3,9 @@ import { act, dealsMonth, makePerson, newGame, registerNow, seedWorld, tick, win
 import { describe, expect, it } from "vitest";
 import type { GameState, RoleId, Sk } from "./index";
 import type { Deal } from "./acquisitions";
-import { acquisitionRationale, acquisitionSource, maDeals } from "./maHistory";
-import { quarterReport, highlights, quarters } from "./allhands";
+import { acquisitionSource, maDeals } from "./maHistory";
+import { plain } from "../i18n/messages";
+import { allHands, quarters } from "./allhands";
 
 const SK: Sk = [60, 60, 60, 60];
 function setup(seed = 276) {
@@ -42,7 +43,7 @@ describe("[#276] M&A record and acquisition provenance", () => {
     expect(rec.price).toBe(d.price);
     expect(rec.status).toBe("subsidiary");
     expect(rec.productNames).toEqual(d.items!.map((t) => t.name));
-    expect(rec.rationale).toBe(acquisitionRationale(s, d));
+    expect(rec.rationale).toBeTruthy();
     expect(["growth", "market", "turnaround", "products", "expansion"]).toContain(rec.rationale);
     expect(rec.events.map((e) => e.kind)).toEqual(["bought"]);
     expect(act(s, { t: "mergeSub", id: sub.id })).toBe("");
@@ -174,16 +175,16 @@ describe("[#276] M&A record and acquisition provenance", () => {
     s.products = [];
     expect(act(s, { t: "buyCompany", id: d.id, merge: true })).toBe("");
     const q = quarters(s)[0];
-    const r = quarterReport(s, q)!;
+    const { report: r, headlines } = allHands(s, q);
     expect(r.acquisitions).toHaveLength(1);
-    const a = r.acquisitions![0];
+    const a = r.acquisitions[0];
     expect(a.name).toBe(d.name);
     expect(a.kind).toBe("merged");
     expect(a.products).toEqual(d.items!.map((t) => t.name));
     expect(a.price).toBe(d.price);
     expect(a.heads).toBe(d.heads);
     expect(a.rationale).toBeTruthy();
-    const h = highlights(s, r);
+    const h = headlines.map(plain);
     expect(h.some((x) => x.includes(d.name) && /merged|adquir|🤝/.test(x))).toBe(true);
   });
 
@@ -218,9 +219,9 @@ describe("[#276] M&A record and acquisition provenance", () => {
     const d = deal(s);
     s.cash = d.price + 10_000;
     expect(act(s, { t: "buyCompany", id: d.id })).toBe("");
-    const r = quarterReport(s, quarters(s)[0])!;
-    expect(r.acquisitions?.some((a) => a.name === d.name && a.kind === "bought")).toBe(true);
-    expect(highlights(s, r).some((x) => x.includes("acquired") && x.includes(d.name))).toBe(true);
+    const { report: r, headlines } = allHands(s, quarters(s)[0]);
+    expect(r.acquisitions.some((a) => a.name === d.name && a.kind === "bought")).toBe(true);
+    expect(headlines.map(plain).some((x) => x.includes("acquired") && x.includes(d.name))).toBe(true);
     // ticking a normal game does not throw with the record present
     for (let i = 0; i < 3; i++) tick(s);
     expect(s.maHistory?.some((e) => e.kind === "bought")).toBe(true);
