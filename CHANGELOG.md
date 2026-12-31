@@ -3,6 +3,12 @@
 What changed in each release of Stackforge, newest first. Written automatically from the
 commit messages on each push to `main` (see "Commits and releases" in `README.md`).
 
+## [0.159.6](https://github.com/gbergara/stackforge/compare/v0.159.5...v0.159.6) (2026-12-31)
+
+### 🐛 Fixes
+
+* **finance:** the company's balance only moves when a movement is booked (fixes [#406](https://github.com/gbergara/stackforge/issues/406)) ([a06a44e](https://github.com/gbergara/stackforge/commit/a06a44e4ea207d4e21c90a64d3aa49ea99baf8d4))
+
 ## [0.159.5](https://github.com/gbergara/stackforge/compare/v0.159.4...v0.159.5) (2026-12-31)
 
 ### 🐛 Fixes
