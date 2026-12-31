@@ -13,7 +13,7 @@ import { feedMsg } from "../i18n/messages";
 import type { Duty, GameState, Person, Product, RoleId, TargetRef, TaskKind, Team } from "./types";
 import { ticketRate } from "./products";
 import { BACK_OFFICE, maxProducts, paceOn, targetKey } from "./work";
-import { opsNeedEffort } from "./reliability";
+import { reliability } from "./reliability";
 import { feed } from "./core";
 import { TOP_MGR, roleOf } from "./data/people";
 import { logCareer, mgrTitle } from "./people";
@@ -50,7 +50,7 @@ export const ORG_PRESETS: [Duty, string][] = [
 export const orgOf = (s: GameState, t: Team) => (s.orgs ?? []).find((o) => o.teams.includes(t.id));
 
 /** Workload of one product for a duty (the same measures the teams' own time split uses). */
-export function dutyLoad(p: Product, d: Duty): number {
+export function dutyLoad(s: GameState, p: Product, d: Duty): number {
   const live = p.stage !== "dev";
   if (d === "build") {
     const feat =
@@ -66,7 +66,7 @@ export function dutyLoad(p: Product, d: Duty): number {
   if (d === "ops") return live ? Math.min(1.5, 0.1 + p.users / 20000) : 0;
   if (d === "growth") return p.stage === "live" ? 0.5 + Math.min(1, p.users / 10000) : 0;
   // Both maturity measures already use on-call effort as their baseline.
-  if (d === "security" || d === "sre") return live ? opsNeedEffort(p) : 0;
+  if (d === "security" || d === "sre") return live ? reliability(s, p).needed : 0;
   return 0;
 }
 
@@ -87,7 +87,7 @@ export function orgItems(s: GameState, o: Org): { target: TargetRef; load: numbe
         !(o.duty === "build" && p.frozen != null) &&
         (o.duty === "build" || o.duty === "product" || p.stage !== "dev"),
     )
-    .map((p) => ({ target: { kind: "product", id: p.id } as TargetRef, load: dutyLoad(p, o.duty) * focusOf(p, o.duty) }));
+    .map((p) => ({ target: { kind: "product", id: p.id } as TargetRef, load: dutyLoad(s, p, o.duty) * focusOf(p, o.duty) }));
 }
 
 /** [M120] A product's priority for a duty (growth = the average of marketing and sales). */

@@ -1,4 +1,5 @@
 //! Keeping products running: outages, error budgets, on-call and service credits (`src/engine/reliability.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::crew::{department, is_founder};
@@ -7,6 +8,7 @@ use crate::js::{euros, fixed, grouped, pow, round, text, to_places};
 use crate::json::Num;
 use crate::market::needs_servers;
 use crate::money::{reputation, spend};
+use crate::privacy::{days_to_contain, security};
 use crate::rng::fnv;
 use crate::state::{FeedMessage, GameState, Incident, Person, Product};
 use crate::tables::tables;
@@ -50,22 +52,26 @@ pub fn coverage(p: &Product) -> f64 {
 fn restore_time(p: &Product) -> f64 {
     0.6 + 8.5 * pow(1.0 - coverage(p), 1.5)
 }
+/// How much of the reliability work it needs gets done, from 0 to 1.
+fn sre(p: &Product) -> f64 {
+    (p.sre_avg.map_or(0.0, |v| *v) / ops_needed(p)).min(1.0)
+}
+/// Share of releases that cause trouble.
+fn releases_fail(p: &Product) -> f64 {
+    FAILS_LOW - (FAILS_LOW - FAILS_ELITE) * sre(p)
+}
 /// Chance of an outage today: load on the servers (a queue, M/M/1), debt and fresh releases.
-fn fail_rate(s: &GameState, p: &Product) -> f64 {
+fn fail_rate(s: &GameState, p: &Product, host: Option<&str>) -> f64 {
     if !needs_servers(p) {
         return 0.0;
     }
-    let host = tables()
-        .stack("host", p.stack.part("host"))
-        .map_or(5.0, |o| o.rl);
+    let host = tables().stack("host", host).map_or(5.0, |o| o.rl);
     let load = ((*p.users / 15_000.0 + 0.05) / (0.25 + *p.gtm.ops + host / 20.0)).min(0.95);
     let just = |f: &crate::state::Feature| {
         f.status == "done" && f.shipped.is_some_and(|d| *s.day - *d <= 3.0)
     };
     let release = if p.features.iter().any(just) {
-        let care = (p.sre_avg.map_or(0.0, |v| *v) / ops_needed(p)).min(1.0);
-        let fails = FAILS_LOW - (FAILS_LOW - FAILS_ELITE) * care;
-        1.0 + (0.5 * fails) / FAILS_LOW
+        1.0 + (0.5 * releases_fail(p)) / FAILS_LOW
     } else {
         1.0
     };
@@ -82,6 +88,7 @@ pub fn availability(s: &GameState, p: &Product, days: f64) -> f64 {
     let live = days.min(since).max(1.0);
     1.0 - hours_down(s, p, live) / (live * 24.0)
 }
+#[derive(Serialize)]
 struct Budget {
     hours: f64,
     used: f64,
@@ -183,11 +190,20 @@ fn rota(s: &GameState, p: &Product) -> Vec<usize> {
     all.sort_by(|&a, &b| s.people[a].id.cmp(&s.people[b].id));
     all
 }
+/// An outage of this product on a day falls out of office hours: always the same answer.
+fn at_night(id: &str, day: f64) -> bool {
+    f64::from(fnv(&format!("{id}:{}:night", text(day)))) / 4_294_967_296.0 < OFF_HOURS
+}
+/// How much of a database outage's usual length is left, with the best database skill on call.
+fn database_help(s: &GameState, p: &Product) -> f64 {
+    let skill = rota(s, p).into_iter();
+    let skill = skill.map(|i| s.people[i].db.map_or(0.0, |v| *v));
+    ((0.3 + 0.15) / (0.3 + skill.fold(0.0, f64::max) / 100.0)).min(1.0)
+}
 /// Out of hours, whoever is on call this week is woken up and gets tired.
 fn page_at_night(s: &mut GameState, at: usize, h: f64) -> Option<usize> {
     let p = &s.products[at];
-    let moment = f64::from(fnv(&format!("{}:{}:night", p.id, text(*s.day)))) / 4_294_967_296.0;
-    if moment >= OFF_HOURS {
+    if !at_night(&p.id, *s.day) {
         return None;
     }
     let on_call = rota(s, p);
@@ -259,6 +275,85 @@ pub fn ops_need(s: &GameState, p: &Product) -> Option<FeedMessage> {
             &[name(), ("v1", round(*p.users / 1_000.0).into()), nums],
         )
     })
+}
+
+/// How reliable and how safe a product is, for the screens.
+#[derive(Serialize)]
+pub struct Report<'a> {
+    id: &'a str,
+    /// the uptime it promises, 0 for none
+    promise: f64,
+    /// uptime in the last 30 days and 12 months, and hours down in the year
+    month: f64,
+    year: f64,
+    down: f64,
+    budget: Option<Budget>,
+    /// days between outages
+    between: Option<f64>,
+    /// typical hours to restore it now
+    restore: f64,
+    /// outages expected a month, where it is and on each host
+    risk: f64,
+    hosts: Vec<(&'static str, f64)>,
+    /// effort from operations, what it needs, and how much of it that covers
+    effort: f64,
+    needed: f64,
+    cover: f64,
+    /// why it needs more people on operations
+    need: Option<FeedMessage>,
+    sre: f64,
+    fails: f64,
+    /// who is on call, by id, and their pages at night in 30 days
+    rota: Vec<&'a str>,
+    nights: Vec<(&'a str, f64)>,
+    /// security maturity, and days to find and contain a breach
+    security: f64,
+    contain: f64,
+}
+pub fn reports(s: &GameState) -> Vec<Report<'_>> {
+    s.products.iter().map(|p| report(s, p)).collect()
+}
+fn report<'a>(s: &'a GameState, p: &'a Product) -> Report<'a> {
+    let all = p.incidents.as_deref().unwrap_or_default();
+    let between = match all {
+        [first, .., last] => Some((*last.d - *first.d) / (all.len() - 1) as f64),
+        _ => None,
+    };
+    let mut nights: Vec<(&str, f64)> = Vec::new();
+    for i in all.iter().filter(|i| *s.day - *i.d < 30.0) {
+        let Some(who) = i.night.as_deref() else {
+            continue;
+        };
+        match nights.iter_mut().find(|x| x.0 == who) {
+            Some(x) => x.1 += 1.0,
+            None => nights.push((who, 1.0)),
+        }
+    }
+    let month = |host: Option<&str>| fail_rate(s, p, host) * 30.0;
+    let hosts = tables().stacks.iter().filter(|o| o.g == "host");
+    let on_call = rota(s, p).into_iter();
+    Report {
+        id: &p.id,
+        promise: promise(p),
+        month: availability(s, p, 30.0),
+        year: availability(s, p, 365.0),
+        down: hours_down(s, p, 365.0),
+        budget: error_budget(s, p),
+        between,
+        restore: restore_time(p),
+        risk: month(p.stack.part("host")),
+        hosts: hosts.map(|o| (o.v.as_str(), month(Some(&o.v)))).collect(),
+        effort: ops_effort(p),
+        needed: ops_needed(p),
+        cover: coverage(p),
+        need: ops_need(s, p),
+        sre: sre(p),
+        fails: releases_fail(p),
+        rota: on_call.map(|i| s.people[i].id.as_str()).collect(),
+        nights,
+        security: security(p),
+        contain: days_to_contain(p),
+    }
 }
 
 /// Who speaks for engineering: the most senior engineer, or all of them.
@@ -381,7 +476,7 @@ pub fn reliability(s: &mut GameState, at: usize) {
     if *p.outage_days > 0.0 {
         *p.outage_days -= 1.0;
     }
-    let chance = fail_rate(s, &s.products[at]);
+    let chance = fail_rate(s, &s.products[at], s.products[at].stack.part("host"));
     if s.rng().chance(chance) {
         outage(s, at);
     }
@@ -410,12 +505,7 @@ fn outage(s: &mut GameState, at: usize) {
     let mut h = s.rng().lognormal(median, 0.8).clamp(0.1, 72.0);
     let cause = causes[s.rng().index(causes.len())];
     if cause == DATABASE {
-        let knows = rota(s, &s.products[at]);
-        let best = knows
-            .iter()
-            .map(|&i| s.people[i].db.map_or(0.0, |v| *v))
-            .fold(0.0, f64::max);
-        h = (h * ((0.3 + 0.15) / (0.3 + best / 100.0)).min(1.0)).max(0.1);
+        h = (h * database_help(s, &s.products[at])).max(0.1);
     }
     let day = s.day;
     let night = page_at_night(s, at, h);
@@ -543,4 +633,39 @@ pub fn service_credits(s: &mut GameState, at: usize) {
         None,
         None,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{Activity, ActivityTarget};
+
+    #[test]
+    fn three_in_four_outages_are_out_of_hours() {
+        let nights = (0..2_000).filter(|d| at_night("p1", f64::from(*d))).count();
+        assert!((nights as f64 / 2_000.0 - OFF_HOURS).abs() < 0.05);
+    }
+
+    #[test]
+    fn a_database_expert_on_call_shortens_its_outages() {
+        let mut s = GameState::default();
+        let p = Product {
+            id: "p1".into(),
+            ..Default::default()
+        };
+        assert_eq!(database_help(&s, &p), 1.0);
+        s.people.push(Person {
+            db: Some(Num(80.0)),
+            activities: vec![Activity {
+                target: Some(ActivityTarget {
+                    kind: "product".into(),
+                    id: Some("p1".into()),
+                }),
+                task: Some("Run".into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
+        assert!((database_help(&s, &p) - 0.45 / 1.1).abs() < 1e-9);
+    }
 }

@@ -1,16 +1,16 @@
 // [#130] Security: a skill, security engineers and teams, a CISO, and cheaper, shorter breaches.
-import { tick } from "../testPlay";
+import { privacyMonth, tick } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { newGame } from "../engine/index";
+import { deserialize, newGame, serialize } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
 import { secStart } from "../engine/people";
-import { breach, breachDays, perRecord, SEC_SAVE, secLevel } from "../engine/privacy";
+import { privacy } from "../engine/privacy";
+import { reliability } from "../engine/reliability";
 import { proposals, seatHolder, seatOf } from "../engine/exec";
-import { year } from "../engine/core";
 import { SecurityCard } from "./privacyCard";
 import { PersonCard } from "./person";
 
@@ -44,7 +44,7 @@ describe("[#130] security", () => {
 
   it("a Security team works on the product, learns, and makes a breach cheaper and shorter (IBM 2023)", () => {
     const { s, p, sec, dev } = setup();
-    expect(breachDays(p)).toBe(277);
+    expect(reliability(s, p).contain).toBe(277);
     const t = s.teams[0];
     t.duties = ["security"];
     t.members.push(sec.id, dev.id);
@@ -53,14 +53,22 @@ describe("[#130] security", () => {
     for (let i = 0; i < 60 || !dev.hours; i++) tick(s);
     expect(dev.activities.some((a) => a.detail?.kind === "sec")).toBe(true);
     expect(dev.sec ?? 0).toBeGreaterThan(sec0);
-    expect(secLevel(p)).toBeGreaterThan(0);
+    expect(reliability(s, p).security).toBeGreaterThan(0);
+    p.users = 50_000;
+    p.stage = "live";
+    s.breaches = [];
+    const weak = deserialize(serialize(s));
+    weak.products.find((x) => x.id === p.id)!.secAvg = 0;
     p.secAvg = 99;
-    expect(breachDays(p)).toBe(169);
-    const before = s.breaches?.length ?? 0;
-    breach(s, p, 1000);
-    const b = s.breaches![before];
-    expect(b.cost).toBe(Math.round(1000 * perRecord(year(s), 1000) * (1 - SEC_SAVE)));
-    expect(b.days).toBe(169);
+    expect(reliability(s, p).contain).toBe(169);
+    // the same leak, with and without the security work
+    const [b, bad] = [s, weak].map((x) => {
+      while (!x.breaches?.length) privacyMonth(x);
+      return x.breaches[0];
+    });
+    expect(b.records).toBe(bad.records);
+    expect(b.cost / bad.cost).toBeCloseTo(1 - privacy(s).saves, 2);
+    expect([b.days, bad.days]).toEqual([169, 277]);
     expect(renderToStaticMarkup(createElement(SecurityCard, { s, p }))).toContain("Security maturity 100%");
     expect(renderToStaticMarkup(createElement(PersonCard, { s, p: dev }))).toContain("Security");
   });

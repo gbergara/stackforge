@@ -1,4 +1,6 @@
 //! Data breaches: how often, what they cost, and the fine (`src/engine/privacy.ts`).
+use serde::Serialize;
+
 use crate::feed::{feed, msg};
 use crate::js::{euros, exp, grouped, pow, round, text};
 use crate::json::Num;
@@ -22,6 +24,40 @@ const TARGET: f64 = 10_000.0;
 /// How much of the security work a product needs gets done, from 0 to 1.
 pub fn security(p: &Product) -> f64 {
     (p.sec_avg.map_or(0.0, |v| v.0) / ops_needed(p)).min(1.0)
+}
+/// Days to find and contain a breach of this product.
+pub fn days_to_contain(p: &Product) -> f64 {
+    round(LIFECYCLE - FASTER * security(p))
+}
+/// Chance of a breach in a month.
+fn chance() -> f64 {
+    1.0 - pow(1.0 - TWO_YEARS, 1.0 / 24.0)
+}
+/// [#172] What a breach costs in a year, in euros: against its records on a log-log scale (Verizon DBIR 2015), in
+/// dollars of 2015.
+fn breach_cost(records: f64, y: f64) -> f64 {
+    let dollars = 25_450.0 * pow(records.max(1.0) / 100.0, 0.4235) * pow(1.025, y - 2_015.0);
+    dollars / exchange("US", y).unwrap_or(1.1)
+}
+/// Data protection, for the screens.
+#[derive(Serialize)]
+pub struct Privacy {
+    law: &'static str,
+    /// what a breach would be fined today
+    fine: f64,
+    /// chance of one in a month, with users enough
+    chance: f64,
+    /// share of a breach's cost that mature security saves
+    saves: f64,
+}
+pub fn shown(s: &GameState) -> Privacy {
+    let law = law(s);
+    Privacy {
+        law,
+        fine: fine(s, law),
+        chance: chance(),
+        saves: SECURITY_SAVES,
+    }
 }
 fn law(s: &GameState) -> &'static str {
     let day = today(s);
@@ -71,7 +107,7 @@ pub fn privacy(s: &mut GameState) {
     let Some(first) = all.first().copied() else {
         return;
     };
-    if !s.rng().chance(1.0 - pow(1.0 - TWO_YEARS, 1.0 / 24.0)) {
+    if !s.rng().chance(chance()) {
         return;
     }
     let total = all.iter().fold(0.0, |a, x| a + x.1);
@@ -87,11 +123,8 @@ pub fn privacy(s: &mut GameState) {
 fn breach(s: &mut GameState, at: usize, records: f64) {
     let y = s.year();
     let p = &s.products[at];
-    let (level, name) = (security(p), p.name.clone());
-    // [#172] cost against records on a log-log scale (Verizon DBIR 2015), in dollars of 2015
-    let dollars = 25_450.0 * pow(records.max(1.0) / 100.0, 0.4235) * pow(1.025, y - 2_015.0);
-    let cost = dollars / exchange("US", y).unwrap_or(1.1);
-    let cost = round(cost * (1.0 - SECURITY_SAVES * level));
+    let (days, name) = (days_to_contain(p), p.name.clone());
+    let cost = round(breach_cost(records, y) * (1.0 - SECURITY_SAVES * security(p)));
     let law = law(s);
     let fine = fine(s, law);
     let note = format!("Data breach at {name}: {} records", text(records));
@@ -107,7 +140,7 @@ fn breach(s: &mut GameState, at: usize, records: f64) {
         cost: Num(cost),
         fine: Num(fine),
         law: law.into(),
-        days: Some(Num(round(LIFECYCLE - FASTER * level))),
+        days: Some(Num(days)),
     });
     let mut params = vec![("v0", grouped(records).into()), ("v1", euros(cost).into())];
     if law != "none" {
@@ -126,4 +159,21 @@ fn breach(s: &mut GameState, at: usize, records: f64) {
     };
     let head = msg("Data breach at {{name}}", &[("name", name.into())]);
     feed(s, "bad", head, msg(body, &params), None, None);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_breach_costs_less_a_record_the_bigger_it_is() {
+        let cost = |records| breach_cost(records, 2_015.0);
+        assert!((cost(1_000.0) / cost(100.0) - 2.65).abs() < 0.05);
+        assert!(cost(100_000.0) / 100_000.0 < cost(1_000.0) / 1_000.0);
+    }
+
+    #[test]
+    fn breaches_come_at_the_published_rate() {
+        assert!((1.0 - pow(1.0 - chance(), 24.0) - TWO_YEARS).abs() < 1e-9);
+    }
 }

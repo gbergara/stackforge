@@ -5,7 +5,6 @@ import { officeName } from "./offices";
 import { type FeedMessage, type FeedText, feedMsg, listMsg, plain, say } from "../i18n/messages";
 import { numLoc } from "./core";
 import { tr } from "../i18n/core";
-import { secLevel } from "./privacy";
 import { profitStreak } from "./ledger";
 import { groupSubHeads } from "./outsourcing";
 import { marketLetRent } from "./offices";
@@ -20,7 +19,7 @@ import type { Action } from "./actions";
 import { dateOf, feed, fmt$, peopleRevision, teamOf } from "./core";
 import { TOP_MGR, roleOf, topRole } from "./data/people";
 import { CATS, type CategoryId } from "./data/categories";
-import { opsCover } from "./reliability";
+import { lowest } from "./reliability";
 import { opportunities } from "./rivals";
 import { jobMarket } from "./hiring";
 import { mrr, payroll } from "./ledger";
@@ -404,7 +403,7 @@ function focusScores(s: GameState): [number, () => Strategy][] {
     op = opportunities(s).find((o) => !mine.has(o.cat));
   const myRev = myRevenue(s).ttm,
     deal = (s.world?.deals ?? []).find((d) => d.price < s.cash * 0.5 && d.g > 0);
-  const low = live.length ? Math.min(...live.map(opsCover)) : 1,
+  const low = lowest(s, "cover"),
     buggy = live.some((p) => p.bugs > 25);
   const mk = (focus: Strategy["focus"], title: FeedText, why: FeedText, kinds: OkrKind[]): Strategy => ({
     focus,
@@ -582,10 +581,8 @@ export function measure(s: GameState, o: Okr): number {
       return p?.bugs ?? 0;
     case "rating":
       return p?.rating ?? 0;
-    case "cover": {
-      const live = s.products.filter((x) => x.stage !== "dev");
-      return live.length ? Math.min(...live.map(opsCover)) : 1;
-    }
+    case "cover":
+      return lowest(s, "cover");
     case "rev":
       return o.revBasis === "operating" ? operatingRevenue(s) : myRevenue(s).ttm;
     case "mrr":
@@ -795,7 +792,7 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
             act: { t: "priorities", id: buggy.id, bugs: 0.6, features: 0.3, debt: 0.1 } as never,
             actL: feedMsg("Set {{v0}} to bugs first", { v0: buggy.name }),
           });
-        const low = live.length ? Math.min(...live.map(opsCover)) : 1;
+        const low = lowest(s, "cover");
         if (live.length && low < 0.7)
           add(x, {
             title: feedMsg("On-call coverage of 70% on every live product"),
@@ -1086,7 +1083,7 @@ export function proposals(s: GameState, focus: Strategy | undefined = s.exec?.st
           m = stageMetrics(s),
           rpe = m.rev / Math.max(1, m.heads),
           bench = rpeBench(s),
-          low = live.length ? Math.min(...live.map(opsCover)) : 1;
+          low = lowest(s, "cover");
         if (live.length && low < 0.7)
           add(x, {
             title: feedMsg("On-call coverage of 70% on every live product"),
@@ -1449,10 +1446,7 @@ function stepHold(s: GameState, okrs: Okr[], o: Okr, st: Step, jobs: number): Fe
   return undefined;
 }
 /** [#130] the security maturity of the least secure live product, 0–1 */
-export const secFloor = (s: GameState) => {
-  const live = s.products.filter((p) => p.stage !== "dev");
-  return live.length ? Math.min(...live.map(secLevel)) : 1;
-};
+export const secFloor = (s: GameState) => lowest(s, "security");
 /** ideas product managers have tested so far, across products */
 export const testedCount = (s: GameState) => s.products.reduce((a, p) => a + p.features.filter((f) => f.seen != null).length, 0);
 /** What the COO is carrying for empty seats: plan steps waiting on their desk, done by them, and how many seats they cover. */

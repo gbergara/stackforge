@@ -5,7 +5,7 @@ import { feedMsg, type FeedMessage, type FeedText } from "../i18n/messages";
 import { tr } from "../i18n/core";
 import type { ProbationReview } from "./exits";
 import { craftOf } from "./people";
-import { opsNeedMsg } from "./reliability";
+import { reliability } from "./reliability";
 import { logCareer } from "./people";
 import { deptCap, hrCov, recruitingAdvice } from "./hr";
 import { teamHeadroom } from "./budget";
@@ -284,7 +284,7 @@ export function teamNeeds(s: GameState, t: Team, ctx: TeamNeedsContext = teamNee
       if (mine(p.id, "growth") && p.stage === "live" && CATS[p.cat].b2b && !has(p.id, "growth", "sales"))
         out.push({ role: "sales", weight: 2, why: feedMsg("{{name}} sells to businesses and nobody is selling it", { name: p.name }) });
       {
-        const need = opsNeedMsg(s, p);
+        const { need } = reliability(s, p);
         if (mine(p.id, "ops") && (need || (p.users > 5000 && !has(p.id, "ops", "ops"))))
           out.push({
             role: "ops",

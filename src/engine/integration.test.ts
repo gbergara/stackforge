@@ -4482,20 +4482,21 @@ describe("reliability", () => {
     pr.users = 20000;
     pr.mrr = 10000;
     pr.gtm.ops = 0;
-    const slow = R.mttrMedian(pr);
+    const slow = R.reliability(s, pr).restore;
     pr.gtm.ops = 5;
-    const fast = R.mttrMedian(pr);
+    const fast = R.reliability(s, pr).restore;
     expect(slow).toBeGreaterThan(8);
     expect(fast).toBeLessThan(1);
-    expect(R.sloOf(pr)).toBe(0.995); // B2B default
+    expect(R.reliability(s, pr).promise).toBe(0.995); // B2B default
     pr.launchDay = s.day - 60;
     pr.incidents = [{ d: s.day - 10, h: 20, users: 20000, cause: "test" }];
-    expect(R.availability(s, pr, 30)).toBeCloseTo(1 - 20 / 720, 3);
+    expect(R.reliability(s, pr).month).toBeCloseTo(1 - 20 / 720, 3);
     while (new Date(+dateOf(s)).getDate() !== 1) tick(s);
     pr.incidents = [{ d: s.day - 5, h: 20, users: 20000, cause: "test" }];
     pr.mrr = 10000;
+    pr.stage = "live";
     const cash = s.cash;
-    R.slaMonth(s, pr);
+    reliabilityDay(s);
     expect(cash - s.cash).toBeGreaterThan(0);
     expect(s.feed.some((f) => /missed its SLA/.test(f.title))).toBe(true);
     void p;
@@ -4643,7 +4644,7 @@ describe("ops suggestions after outages", () => {
     pr.users = 3000;
     pr.gtm.ops = 0;
     pr.incidents = [{ d: s.day - 3, h: 6, users: 3000, cause: "test" }];
-    expect(R.opsNeed(s, pr)).toMatch(/down/);
+    expect(plain(R.reliability(s, pr).need)).toMatch(/down/);
     // force an incident today
     let asked = false;
     for (let i = 0; i < 4000 && !asked; i++) {
@@ -4738,8 +4739,8 @@ describe("four ops for four products", () => {
     }
     for (let i = 0; i < 30; i++) tick(s);
     for (const p of s.products.filter((x) => x.stage === "live")) {
-      expect(R.opsCover(p), `${p.name} coverage`).toBeGreaterThanOrEqual(0.7);
-      expect(R.opsNeed(s, p)).toBe("");
+      expect(R.reliability(s, p).cover, `${p.name} coverage`).toBeGreaterThanOrEqual(0.7);
+      expect(R.reliability(s, p).need).toBeNull();
     }
   });
 });
@@ -6041,9 +6042,9 @@ describe("organizations (M120)", () => {
     const s = newGame98(392);
     company(s, 3_000_000);
     const p = createProduct(s, { name: "F1", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"] } as never);
-    const before = O.dutyLoad(p, "build") * O.focusOf(p, "build");
+    const before = O.dutyLoad(s, p, "build") * O.focusOf(p, "build");
     act(s, { t: "prodFocus", id: p.id, duty: "build", v: 2 } as never);
-    expect(O.dutyLoad(p, "build") * O.focusOf(p, "build")).toBeCloseTo(before * 2);
+    expect(O.dutyLoad(s, p, "build") * O.focusOf(p, "build")).toBeCloseTo(before * 2);
     act(s, { t: "newDutyTeam", name: "Support", duties: ["support"] } as never);
     hire(s, "support", s.teams.find((t) => t.name === "Support")!.id);
     act(s, { t: "autoOrgs" } as never);
@@ -6567,9 +6568,12 @@ describe("team asks net of open posts (M120)", () => {
         id: "jx",
         role: ask.role,
         sal: 3000,
-        mode: "hybrid",
+        lvl: 2,
+        remote: "hybrid",
+        lang: "",
+        chan: "community",
         team: "",
-        day: s.day,
+        posted: s.day,
         apps: [],
         src: "t",
         count: ask.n,

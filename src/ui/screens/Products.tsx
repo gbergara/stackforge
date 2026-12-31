@@ -12,28 +12,8 @@ import { eraReadout } from "../../engine/eras";
 import { SortableTable } from "../SortableTable";
 import { tr, perLang, tx } from "../../i18n";
 import { FocusRow } from "./Orgs";
-import {
-  opsEffort,
-  opsNeedEffort,
-  opsNeed,
-  SLOS,
-  availability,
-  downHours,
-  errorBudget,
-  failRate,
-  fmtH,
-  mtbfDays,
-  mttrMedian,
-  opsCover,
-  sloL,
-  sloOf,
-  ebPolicyOn,
-  cfrOf,
-  sreLevel,
-  pages,
-  ROTA_MIN,
-  rota,
-} from "../../engine/reliability";
+import { say } from "../../i18n/messages";
+import { fmtH, reliability, ROTA_MIN, SLOS, sloL } from "../../engine/reliability";
 import { rivalsIn } from "../../engine/rivals";
 import { hashParam, openDeep, setHashParam, useDeepTab } from "../kit";
 import { PrivacyCard, SecurityCard } from "../privacyCard";
@@ -1352,10 +1332,11 @@ export function HostPicker({
   setTo: (v: string) => void;
 }) {
   const yr = year(s) + dateOf(s).getMonth() / 12;
+  const risk = new Map(reliability(s, p).hosts);
   const rows = [{ v: p.stack.host ?? "", l: stackOpt("host", p.stack.host ?? "")?.l ?? "", rl: 0 }, ...opts].map((o) => ({
     ...o,
     bill: hostBill(p, yr, o.v).total,
-    out: failRate(s, { ...p, stack: { ...p.stack, host: o.v } }) * 30,
+    out: risk.get(o.v) ?? 0,
     cur: o.v === p.stack.host,
   }));
   const offline = isOfflineProduct(p),
@@ -1578,7 +1559,7 @@ function Quality({ s, p, setTab }: { s: GameState; p: Product; go: Props["go"]; 
     }),
     bugs: tr("{{v0}} open · {{v1}} per 2,000 users", { v0: Math.round(p.bugs), v1: n.density.toFixed(1) }),
     support: tr("{{v0}}% of the worst", { v0: Math.round(n.waitPen * 100) }),
-    outages: p.outageDays > 0 ? tr("an outage right now") : tr("{{v0}}% up in 30 days", { v0: (availability(s, p, 30) * 100).toFixed(2) }),
+    outages: p.outageDays > 0 ? tr("an outage right now") : tr("{{v0}}% up in 30 days", { v0: (reliability(s, p).month * 100).toFixed(2) }),
   };
   const lever: Record<string, [string, () => void] | null> = {
     features: [tr("Backlog"), () => setTab("backlog")],
@@ -2392,14 +2373,10 @@ function EndOf({ s, p }: { s: GameState; p: Product }) {
 /** [M106] Reliability: availability, incidents, MTTR/MTBF, the SLA you promise and its error budget. */
 export function Reliability({ s, p }: { s: GameState; p: Product }) {
   const inc = p.incidents ?? [],
-    slo = sloOf(p),
-    eb = errorBudget(s, p),
+    r = reliability(s, p),
+    { promise: slo, budget: eb, cover, month: a30, between: mtbf } = r,
     b2b = CATS[p.cat].b2b;
-  const a30 = availability(s, p, 30),
-    a365 = availability(s, p, 365),
-    mttr = inc.length ? inc.reduce((x, i) => x + i.h, 0) / inc.length : null,
-    mtbf = mtbfDays(p),
-    cover = opsCover(p);
+  const mttr = inc.length ? inc.reduce((x, i) => x + i.h, 0) / inc.length : null;
   const nines = (a: number) => (a >= 0.999995 ? "100%" : `${(a * 100).toFixed(a > 0.999 ? 3 : 2)}%`);
   const platform = s.teams.find((t) => t.duties?.includes("ops"));
   return (
@@ -2417,22 +2394,22 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
           c={slo && a30 < slo ? "var(--bad)" : "var(--good)"}
           sub={slo ? tr("promise {{v0}}", { v0: sloL(slo) }) : tr("no SLA")}
         />
-        <Kpi l={tr("Uptime, 12 months")} v={nines(a365)} sub={tr("{{v0}} down", { v0: fmtH(downHours(s, p, 365)) })} />
+        <Kpi l={tr("Uptime, 12 months")} v={nines(r.year)} sub={tr("{{v0}} down", { v0: fmtH(r.down) })} />
         <Kpi
           l={tr("Time to restore (MTTR)")}
           v={mttr != null ? fmtH(mttr) : "—"}
-          sub={tr("typical now ≈ {{v0}}", { v0: fmtH(mttrMedian(p)) })}
+          sub={tr("typical now ≈ {{v0}}", { v0: fmtH(r.restore) })}
         />
         <Kpi
           l={tr("Between incidents (MTBF)")}
           v={mtbf != null ? tr("{{n}} days", { n: Math.round(mtbf) }) : "—"}
-          sub={tr("risk now ≈ {{v0}}/month", { v0: (failRate(s, p) * 30).toFixed(2) })}
+          sub={tr("risk now ≈ {{v0}}/month", { v0: r.risk.toFixed(2) })}
         />
         <Kpi
           l={tr("On-call coverage")}
           v={`${Math.round(cover * 100)}%`}
           c={cover < 0.3 ? "var(--bad)" : cover < 0.7 ? "var(--warn)" : "var(--good)"}
-          sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: opsEffort(p).toFixed(2), v1: opsNeedEffort(p).toFixed(2) })}
+          sub={tr("ops effort {{v0}} of {{v1}} needed", { v0: r.effort.toFixed(2), v1: r.needed.toFixed(2) })}
         />
       </div>
       {(() => {
@@ -2456,7 +2433,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
           </div>
         );
       })()}
-      {opsNeed(s, p) && (
+      {r.need && (
         <div className="alert warn">
           <div style={{ width: "100%" }}>
             <div className="row between">
@@ -2481,7 +2458,7 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
                 </button>
               )}
             </div>
-            <p style={{ margin: 0 }}>{opsNeed(s, p)}.</p>
+            <p style={{ margin: 0 }}>{say(r.need)}.</p>
             {!s.company && (
               <p className="small mute" style={{ margin: "4px 0 0" }}>
                 {tr(
@@ -2496,19 +2473,19 @@ export function Reliability({ s, p }: { s: GameState; p: Product }) {
         <div className="stack" style={{ gap: 3 }}>
           <div className="row between small">
             <span>
-              {tr("Error budget this month:")} <b>{fmtH(Math.max(0, eb.left))}</b> {tr("left of {{v0}}", { v0: fmtH(eb.budget) })}
+              {tr("Error budget this month:")} <b>{fmtH(Math.max(0, eb.left))}</b> {tr("left of {{v0}}", { v0: fmtH(eb.hours) })}
             </span>
             <span className={eb.left < 0 ? "bad" : "mute"}>
               {eb.left < 0
                 ? tr("spent: credits are likely, ship carefully")
-                : tr("{{v0}}% used", { v0: Math.round((eb.used / eb.budget) * 100) })}
+                : tr("{{v0}}% used", { v0: Math.round((eb.used / eb.hours) * 100) })}
             </span>
           </div>
           <div className="pbar">
             <i
               style={{
-                width: `${Math.min(100, (eb.used / eb.budget) * 100)}%`,
-                background: eb.left < 0 ? "var(--bad)" : eb.used / eb.budget > 0.7 ? "var(--warn)" : "var(--good)",
+                width: `${Math.min(100, (eb.used / eb.hours) * 100)}%`,
+                background: eb.left < 0 ? "var(--bad)" : eb.used / eb.hours > 0.7 ? "var(--warn)" : "var(--good)",
               }}
             />
           </div>
@@ -2586,10 +2563,8 @@ function OnCall({ s, p }: { s: GameState; p: Product }) {
         .map((x) => x.name.split(" ")[0]),
     ),
   ];
-  const r = rota(s, p),
-    pg = pages(s, p),
-    n = [...pg.values()].reduce((a, x) => a + x, 0),
-    eb = errorBudget(s, p);
+  const { rota: r, nights, budget: eb, sre: level, fails } = reliability(s, p),
+    n = nights.reduce((a, [, k]) => a + k, 0);
   return (
     <div className="stack small" style={{ gap: 4 }}>
       {p.ebHalt != null && (
@@ -2604,7 +2579,11 @@ function OnCall({ s, p }: { s: GameState; p: Product }) {
       )}
       {eb && (
         <label className="row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={ebPolicyOn(p)} onChange={(e) => dispatch({ t: "ebPolicy", id: p.id, on: e.target.checked })} />
+          <input
+            type="checkbox"
+            checked={p.ebPolicy !== false}
+            onChange={(e) => dispatch({ t: "ebPolicy", id: p.id, on: e.target.checked })}
+          />
           {tr("Error-budget policy: stop feature releases while the budget is spent")}
         </label>
       )}
@@ -2612,7 +2591,7 @@ function OnCall({ s, p }: { s: GameState; p: Product }) {
         <span>
           {tr(
             "SRE maturity {{v0}}%: about {{v1}}% of releases cause trouble (DORA: about half with no reliability engineering, 7.5% at the best). Doing SRE work: {{v2}}. An SRE team (Team → duties) does it on every live product.",
-            { v0: Math.round(sreLevel(p) * 100), v1: Math.round(cfrOf(p) * 100), v2: sre.length ? sre.join(", ") : tr("nobody") },
+            { v0: Math.round(level * 100), v1: Math.round(fails * 100), v2: sre.length ? sre.join(", ") : tr("nobody") },
           )}
         </span>
       )}
@@ -2624,7 +2603,7 @@ function OnCall({ s, p }: { s: GameState; p: Product }) {
               v0: r.length,
               v1: n,
               v2: n
-                ? ` (${[...pg.entries()].map(([id, k]) => `${s.people.find((x) => x.id === id)?.name.split(" ")[0] ?? "?"} ${k}`).join(", ")})`
+                ? ` (${nights.map(([id, k]) => `${s.people.find((x) => x.id === id)?.name.split(" ")[0] ?? "?"} ${k}`).join(", ")})`
                 : "",
               v3: ROTA_MIN,
             },

@@ -1,5 +1,5 @@
 // [#36] The error-budget policy halts feature work; out-of-hours incidents page the on-call engineer.
-import { act, ebPolicyDay } from "../testPlay";
+import { act, ebPolicyDay, reliabilityDay } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -8,9 +8,8 @@ import { newGame } from "../engine/index";
 import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
-import { OFF_HOURS, pageAtNight, pages, rota } from "../engine/reliability";
+import { reliability } from "../engine/reliability";
 import { productBuckets } from "../engine/work";
-import { fnv } from "../engine/rng";
 import { Reliability } from "./screens/Products";
 
 function setup() {
@@ -61,18 +60,19 @@ describe("[#36] error-budget policy and on-call", () => {
     expect(productBuckets(p, dev).some(([k]) => k === "F")).toBe(true);
   });
 
-  it("about 3 in 4 incidents fall out of hours and tire the on-call engineer; the panel shows the rota", () => {
+  it("an outage out of hours tires the on-call engineer; the panel shows the rota", () => {
     const { s, p, ops } = setup();
-    expect(rota(s, p).map((x) => x.id)).toEqual([ops.id]);
-    let night = 0;
-    for (let d = 0; d < 2000; d++) if ((fnv(`${p.id}:${d}:night`) >>> 0) / 2 ** 32 < OFF_HOURS) night++;
-    expect(night / 2000).toBeCloseTo(128 / 168, 1);
-    while ((fnv(`${p.id}:${s.day}:night`) >>> 0) / 2 ** 32 >= OFF_HOURS) s.day++;
+    expect(reliability(s, p).rota).toEqual([ops.id]);
+    // an outage out of hours wakes them up
     const f0 = ops.fatigue;
-    expect(pageAtNight(s, p, 3)?.id).toBe(ops.id);
-    expect(ops.fatigue).toBeCloseTo(f0 + 3, 5);
+    for (let d = 0; d < 6000 && !p.incidents?.some((i) => i.night); d++) {
+      s.day++;
+      reliabilityDay(s);
+    }
+    expect(p.incidents?.at(-1)?.night).toBe(ops.id);
+    expect(ops.fatigue).toBeCloseTo(f0 + Math.min(12, p.incidents!.at(-1)!.h), 0);
     p.incidents = [{ d: s.day, h: 3, users: 5000, cause: "a full disk", night: ops.id }];
-    expect(pages(s, p).get(ops.id)).toBe(1);
+    expect(reliability(s, p).nights).toEqual([[ops.id, 1]]);
     const html = renderToStaticMarkup(createElement(Reliability, { s, p }));
     expect(html).toContain("People on call: 1");
     expect(html).toContain("Olga 1");

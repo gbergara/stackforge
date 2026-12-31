@@ -10,7 +10,7 @@ import { stepDone, executor, staleJobs } from "./exec";
 import { spreadThin } from "./work";
 import { funding } from "./funding";
 import { directorsFor } from "./orgs";
-import { opsNeed } from "./reliability";
+import { reliability } from "./reliability";
 import { hrCov, recruitingAdvice } from "./hr";
 import { livingCost } from "./people";
 import { pcMult, pcSpeed } from "./gear";
@@ -340,7 +340,7 @@ export function insights(s: GameState): Insight[] {
         go: "products",
       });
     {
-      const need = opsNeed(s, p);
+      const need = say(reliability(s, p).need);
       if (need)
         out.push({
           level: "warn",

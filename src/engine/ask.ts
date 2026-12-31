@@ -2,7 +2,7 @@
 // game changes. Who answers is plugged in: the game's kernel (src/ui/rules.ts), or the tests' (src/testPlay.ts).
 import type { GameState } from "./types";
 
-export type Question = { q: "funding" };
+export type Question = { q: "funding" | "reliability" | "privacy" };
 type Answerer = (s: GameState, question: string) => unknown;
 
 let answerer: Answerer = () => {

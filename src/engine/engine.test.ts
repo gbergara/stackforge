@@ -11,7 +11,6 @@ import { makePerson } from "./hiring";
 import { createProduct } from "./products";
 import { makeOffer } from "./contracts";
 import { windUp } from "./insolvency";
-import { breachCost } from "./privacy";
 
 import { roleOf } from "./data/people";
 import type { RoleId } from "./types";
@@ -386,12 +385,6 @@ describe("bot findings, seed 5", () => {
     s.day = p.created + 40;
     stallMonth(s);
     expect(s.feed.some((f) => /Nobody looks after Orphan/.test(JSON.stringify(f)))).toBe(true);
-  });
-  it("[#172] a breach's cost grows slower than its size (Verizon DBIR 2015)", () => {
-    const y = 2015,
-      k = (r: number) => breachCost(r, y) * (breachCost(100, y) > 0 ? 1 : 0);
-    expect(Math.round((k(1000) / k(100)) * 100) / 100).toBeCloseTo(2.65, 1);
-    expect(k(100_000) / 100_000).toBeLessThan(k(1000) / 1000);
   });
   it("a liquidated company's products keep what they earned on record", () => {
     const s = newGame98(11);

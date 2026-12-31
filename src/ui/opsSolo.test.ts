@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { newGame } from "../engine/index";
 
 import { createProduct } from "../engine/products";
-import { opsCover } from "../engine/reliability";
+import { reliability } from "../engine/reliability";
 import { paceOn } from "../engine/work";
 import { SIDE } from "../engine/data/people";
 import { migrationSize, resizeHostMove } from "../engine/migration";
@@ -40,7 +40,7 @@ describe("[#101] doing the operations yourself", () => {
     const a = solo(),
       b = solo(0.5);
     expect(b.p.priorities.ops).toBe(0.5);
-    expect(opsCover(b.p)).toBeGreaterThan(opsCover(a.p) * 2);
+    expect(reliability(b.s, b.p).cover).toBeGreaterThan(reliability(a.s, a.p).cover * 2);
   });
   it("with no company you can move the hosting yourself", () => {
     const { s, p } = solo();

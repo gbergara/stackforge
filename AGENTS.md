@@ -69,6 +69,7 @@ starting in any of 321 cities (Spain is the default). TypeScript + Vite + React,
 npm run check                      # lint + format (Biome), fails on any warning; `npm run format` fixes formatting
 npx tsc -p . --noEmit              # types
 npx vitest run                     # unit + integration tests
+npm run check:rules                # after any change in dzygar/game: its format, lint and tests
 npm run build:rules                # the rules on Dzygar (needs Rust, https://rustup.rs); again after any change in dzygar/game
 npm run build                      # dist/index.html
 npm run budget                     # single-file payload + cold-start budget (also inside npm run e2e)

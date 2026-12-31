@@ -16,7 +16,7 @@ import { financeTier, advice } from "./forecast";
 import { hrCov, hrRetention, deptCap } from "./hr";
 import { salesLead } from "./contracts";
 import { advisor } from "./advice";
-import { secLevel } from "./privacy";
+import { reliability } from "./reliability";
 import { execNotes, quarterReport, quarters } from "./allhands";
 import type { Feature, Product } from "./types";
 
@@ -472,7 +472,7 @@ describe("[#272] C-level seats have real, visible effects", () => {
     expect(X.seatHolder(s, "security").who?.id).toBe(ciso.id);
     expect(X.deptBoost(s, sec)).toBeCloseTo(1.04, 9);
     expect(W.rate(s, sec, 50)).toBeCloseTo(before * 1.04, 9);
-    expect(secLevel(p)).toBe(0);
+    expect(reliability(s, p).security).toBe(0);
     expect(seatStatus(s, "security").boostPct).toBe(4);
     expect(seatStatus(s, "security").facts.find((f) => f.k === "securityMaturity")?.v).toBe(0);
     const r = openSeatProposal(
@@ -587,7 +587,7 @@ describe("[#269] CPO has a product organization and product managers under them"
     const plan = O.planOrg(s, org);
     expect(plan.size).toBe(2); // both products assigned to the product team
     for (const ts of plan.values()) expect(ts).toContain(pteam.id);
-    expect(O.dutyLoad(p1, "product")).toBeGreaterThan(0);
+    expect(O.dutyLoad(s, p1, "product")).toBeGreaterThan(0);
     expect(O.orgItems(s, org).some((x) => x.target.kind === "product" && x.target.id === p1.id)).toBe(true);
     // PMs in the product team test ideas for its products
     discoveryTick(s);

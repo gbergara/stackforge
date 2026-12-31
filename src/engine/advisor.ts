@@ -22,9 +22,8 @@ import type { Action } from "./actions";
 import { groupSubHeads, isOutsourcingSub, outsourcingCapacity, outsourcingClients, outsourcingStats } from "./outsourcing";
 import { UTIL_TARGET, candidatesFor, directorOf } from "./staffing";
 import { agreementsOf } from "./placements";
-import { opsCover } from "./reliability";
+import { reliability } from "./reliability";
 import { isOfflineProduct } from "./hosting";
-import { secLevel } from "./privacy";
 import { opportunities } from "./rivals";
 
 export type AdvisorSeverity = "critical" | "warn" | "info" | "good";
@@ -178,8 +177,8 @@ const noMarketing = (s: GameState) => liveOf(s).filter((p) => p.gtm.marketing <=
 const lowPrice = (p: Product) => p.model !== "ads" && p.price > 0 && p.price < refPrice(p) * PRICE_LOW;
 const deepDebt = (p: Product) => p.frozen == null && p.debt >= DEBT_HIGH;
 const buggy = (p: Product) => p.frozen == null && p.bugs > 15 && p.ratingNow < 3.8;
-const unwatched = (p: Product) => !isOfflineProduct(p) && p.users >= 1000 && opsCover(p) < 0.5;
-const insecure = (p: Product) => !isOfflineProduct(p) && p.users >= 5000 && secLevel(p) < 0.25;
+const unwatched = (s: GameState) => (p: Product) => !isOfflineProduct(p) && p.users >= 1000 && reliability(s, p).cover < 0.5;
+const insecure = (s: GameState) => (p: Product) => !isOfflineProduct(p) && p.users >= 5000 && reliability(s, p).security < 0.25;
 const overdue = (s: GameState) => s.receivables.filter((i) => i.due < s.day);
 const badAdRate = (p: Product) => p.model === "ads" && p.users > 1000 && Math.abs(p.price - bestAdRate(p)) > 0.02;
 /** [#351] Is this action's problem solved? Cheap checks on the state itself, so a goal's step ticks when you fix it your own way. */
@@ -243,9 +242,9 @@ export function advisorDone(s: GameState, id: string): boolean {
     case "add-support":
       return supportLoad(s).ratio >= SUPPORT_SHORT || s.jobs.some((j) => j.role === "support");
     case "watch-servers":
-      return !liveOf(s).some(unwatched);
+      return !liveOf(s).some(unwatched(s));
     case "secure-products":
-      return !liveOf(s).some(insecure);
+      return !liveOf(s).some(insecure(s));
     case "pause-feature-work":
       return !liveOf(s).some((p) => isFull(s, p) && p.frozen == null && (p.focus?.build ?? 1) > 0.5);
     case "fix-client-work":
@@ -844,7 +843,7 @@ export function advisorReport(s: GameState): AdvisorReport {
         act: { t: "priorities", id: q.id, debt: 0.4, features: 0.3, bugs: 0.3 } as Action,
       },
     );
-  const dark = live.filter(unwatched);
+  const dark = live.filter(unwatched(s));
   if (dark.length)
     add(
       {
@@ -853,7 +852,9 @@ export function advisorReport(s: GameState): AdvisorReport {
         severity: "warn",
         title: tr("Nobody watches the servers of {{list}}", { list: names(dark) }),
         detail: tr("With so little ops time an outage is noticed late: hours of downtime instead of minutes."),
-        evidence: dark.slice(0, 5).map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(opsCover(p) * 100) }) })),
+        evidence: dark
+          .slice(0, 5)
+          .map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(reliability(s, p).cover * 100) }) })),
         go: "team:teams",
       },
       {
@@ -865,7 +866,7 @@ export function advisorReport(s: GameState): AdvisorReport {
         go: "team:teams",
       },
     );
-  const weak = live.filter(insecure);
+  const weak = live.filter(insecure(s));
   if (weak.length)
     add(
       {
@@ -876,7 +877,9 @@ export function advisorReport(s: GameState): AdvisorReport {
         detail: tr("{{n}} people trust you with their data. A breach takes longer to find and costs more when nobody works on security.", {
           n: weak.reduce((a, p) => a + Math.round(p.users), 0).toLocaleString(),
         }),
-        evidence: weak.slice(0, 5).map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(secLevel(p) * 100) }) })),
+        evidence: weak
+          .slice(0, 5)
+          .map((p) => ({ label: p.name, value: tr("{{p}}% covered", { p: Math.round(reliability(s, p).security * 100) }) })),
         go: "team:teams",
       },
       {

@@ -9,7 +9,7 @@ import { makePerson } from "../engine/hiring";
 import { registerNow } from "../engine/incorporation";
 import { dutyOfRole, newTeamNeed, teamForRole } from "../engine/leadership";
 import { ORG_PRESETS, directorsFor, dutyLoad, orgItems } from "../engine/orgs";
-import { opsNeedEffort } from "../engine/reliability";
+import { reliability } from "../engine/reliability";
 import { dutiesFromName } from "../engine/work";
 import { OrgChart, Orgs } from "./screens/Orgs";
 
@@ -104,8 +104,8 @@ describe("[#250] Security team under a CISO", () => {
     expect(o.director).toBe(ciso.id);
     expect(o.teams).toContain(sec.id);
     expect(sec.alloc.some((a) => a.target.kind === "product" && (a.target as { id: string }).id === p.id)).toBe(true);
-    expect(dutyLoad(p, "security")).toBe(opsNeedEffort(p));
-    expect(dutyLoad(p, "sre")).toBe(opsNeedEffort(p));
+    expect(dutyLoad(s, p, "security")).toBe(reliability(s, p).needed);
+    expect(dutyLoad(s, p, "sre")).toBe(reliability(s, p).needed);
     // The browser check verifies the chart's parent/child hierarchy.
     const orgHtml = renderToStaticMarkup(createElement(Orgs, { s }));
     expect(orgHtml).toContain(ciso.name);

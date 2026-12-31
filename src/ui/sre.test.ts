@@ -8,7 +8,7 @@ import { registerNow } from "../engine/incorporation";
 import { makePerson } from "../engine/hiring";
 import { createProduct } from "../engine/products";
 import { relStart } from "../engine/people";
-import { CFR_ELITE, CFR_LOW, cfrOf, sreLevel } from "../engine/reliability";
+import { reliability } from "../engine/reliability";
 import { dutyBuckets, productBuckets } from "../engine/work";
 import { Reliability } from "./screens/Products";
 import { PersonCard } from "./person";
@@ -45,7 +45,7 @@ describe("[#129] SRE", () => {
 
   it("an SRE team works on the product, learns, and its maturity cuts failed releases toward DORA's elite band", () => {
     const { s, p, ops, dev } = setup();
-    expect(cfrOf(p)).toBeCloseTo(CFR_LOW, 5);
+    expect(reliability(s, p).fails).toBeCloseTo(0.53, 5);
     expect(dutyBuckets([["F", 1]], ["sre"]).map(([k]) => k)).toEqual(["SRE"]);
     const t = s.teams[0];
     t.duties = ["sre"];
@@ -55,10 +55,10 @@ describe("[#129] SRE", () => {
     for (let i = 0; i < 60 || !dev.hours; i++) tick(s);
     expect(dev.activities.some((a) => a.detail?.kind === "sre")).toBe(true);
     expect(dev.rel ?? 0).toBeGreaterThan(rel0);
-    expect(sreLevel(p)).toBeGreaterThan(0);
-    expect(cfrOf(p)).toBeLessThan(CFR_LOW);
+    expect(reliability(s, p).sre).toBeGreaterThan(0);
+    expect(reliability(s, p).fails).toBeLessThan(0.53);
     p.sreAvg = 99;
-    expect(cfrOf(p)).toBeCloseTo(CFR_ELITE, 5);
+    expect(reliability(s, p).fails).toBeCloseTo(0.075, 5);
     const html = renderToStaticMarkup(createElement(Reliability, { s, p }));
     expect(html).toContain("SRE maturity 100%");
     expect(renderToStaticMarkup(createElement(PersonCard, { s, p: dev }))).toContain("Reliability");

@@ -22,6 +22,7 @@
     "perf:rust": "vite-node scripts/workforceRustBench.ts --rust",
     "perf:rust:random": "vite-node scripts/workforceRustRandom.ts --rust",
     "perf:rust:store": "vite-node scripts/workforceStoreRustBench.ts --rust",
+    "check:rules": "cd dzygar/game && cargo fmt --check && cargo clippy -q --all-targets -- -D warnings && cargo test -q",
     "build:rules": "sh scripts/build-dzygar.sh game",
     "perf:dzygar": "vite-node scripts/dzygarBench.ts",
     "fuzz:rules": "vite-node scripts/dzygarFuzz.ts",

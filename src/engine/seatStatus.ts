@@ -17,7 +17,7 @@ import {
   secFloor,
   testedCount,
 } from "./exec";
-import { opsCover } from "./reliability";
+import { lowest } from "./reliability";
 import { opportunities } from "./rivals";
 import { hrCov, recruitCov } from "./hr";
 import { atRisk, legalCov } from "./employment";
@@ -95,7 +95,7 @@ export function seatStatus(s: GameState, d: string): SeatStatus {
   } else if (d === "eng") {
     push("staff", staff);
     push("openBugs", Math.round(s.products.reduce((a, p) => a + p.bugs, 0)));
-    push("minCoverage", live.length ? Math.round(Math.min(...live.map(opsCover)) * 100) : 100);
+    push("minCoverage", Math.round(lowest(s, "cover") * 100));
   } else if (d === "marketing") {
     push("staff", staff);
     const top = [...live].sort((a, b) => b.users - a.users)[0];

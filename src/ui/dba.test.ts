@@ -9,7 +9,6 @@ import { makePerson, ROLE_OPTIONS } from "../engine/hiring";
 import { createProduct } from "../engine/products";
 import { dbStart, relStart } from "../engine/people";
 
-import { dbFix } from "../engine/reliability";
 import { trackOdds } from "../engine/career";
 import { jobTitle, rolesIn } from "../engine/data/people";
 import { PersonCard } from "./person";
@@ -75,14 +74,6 @@ describe("[#131] databases, DBAs and SREs", () => {
     expect(sum.dba).toBeGreaterThan(sum.dev);
     expect(dba.db ?? 0).toBeGreaterThan(db0);
     expect(renderToStaticMarkup(createElement(PersonCard, { s, p: dba }))).toContain("Database");
-  });
-
-  it("a DBA on call shortens a database outage; nobody makes it longer", () => {
-    const { s, p, dba } = setup();
-    expect(dbFix(s, p)).toBe(1);
-    dba.activities = [{ target: { kind: "product", id: p.id }, task: "Run", share: 1 } as never];
-    dba.db = 80;
-    expect(dbFix(s, p)).toBeCloseTo(0.45 / 1.1, 3);
   });
 
   it("your job offers include database jobs once you know databases, and SRE jobs only from 2003", () => {
