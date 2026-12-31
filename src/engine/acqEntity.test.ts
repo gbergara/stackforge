@@ -1,8 +1,8 @@
 // [#82] A company you bought abroad is a registered company there: you can employ people in that country through it.
 import { newGame, registerNow } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { entities, hasEntity } from "./ledger";
-import { entitiesMonthly } from "./employment";
+import { employment, hasEntity } from "./employment";
+import { books } from "./ledger";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Employment } from "../ui/screens/Employment";
@@ -13,7 +13,7 @@ describe("[#82] acquired subsidiaries are legal entities", () => {
     s.savings += 50000;
     registerNow(s, "Testco", "llc");
     expect(hasEntity(s, "DE")).toBe(false);
-    const upkeep = entitiesMonthly(s);
+    const upkeep = books(s).entities;
     s.subs = [
       {
         id: "sub1",
@@ -30,8 +30,8 @@ describe("[#82] acquired subsidiaries are legal entities", () => {
       },
     ];
     expect(hasEntity(s, "DE")).toBe(true);
-    expect(entities(s).find((e) => e.cc === "DE")?.acq).toBe("Berlinware");
-    expect(entitiesMonthly(s)).toBe(upkeep);
+    expect(employment(s).entities.find((e) => e.cc === "DE")?.acq).toBe("Berlinware");
+    expect(books(s).entities).toBe(upkeep);
     expect((s.entities ?? []).some((e) => e.cc === "DE")).toBe(false);
     expect(renderToStaticMarkup(createElement(Employment, { s } as never))).toContain("Bought: Berlinware");
   });

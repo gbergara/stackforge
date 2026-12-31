@@ -94,11 +94,10 @@ import {
 } from "../testPlay";
 import { plain, say } from "../i18n/messages";
 import { companyRecord } from "./registry";
-import { incSteps, incTotal } from "./incorporation";
+import { registering } from "./incorporation";
 import { bizBank, financeRuns, myBank, odRate } from "./banks";
 import { diyDays, firmsNow } from "./gestoria";
-import { eresReady, runAbroad, taxHome } from "./eresidency";
-import { regPlaces } from "./incorporation";
+import { runAbroad, taxHome } from "./eresidency";
 import { CITIES, cityById } from "./data/offices";
 // Integration tests: each system is driven through the real daily tick and the same actions the UI sends,
 // and checked against the systems it is supposed to feed.
@@ -106,7 +105,7 @@ import { describe, expect, it } from "vitest";
 import { serialize, deserialize, type GameState } from "./index";
 const newGame = (seed?: number, city?: string, name?: string, y?: number) => veteran(freshGame(seed, city, name, y));
 import { clientWork, fitOf, jobQuote, jobView, moreTime, offerView } from "./clientWork";
-import { sumO, funds } from "./ledger";
+import { books, sumO, funds } from "./ledger";
 import { leadShare, offerOdds, personCard, staffRow, statusText } from "./people";
 import { say as said } from "../i18n/messages";
 import { managerOf } from "./leadership";
@@ -329,7 +328,7 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     return a;
   };
   it("accepts the displayed ask for employee, EOR, contractor and freelancer, and stores the contractor rate", async () => {
-    const { b2bPremium } = await import("./employment");
+    const { engOptions } = await import("./employment");
     for (const [eng, cc] of [
       ["employee", "ES"],
       ["eor", "PL"],
@@ -345,7 +344,7 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
       expect(act(s, { t: "hire", job: j.id, app: a.id, salary: ask, mode: "remote", eng })).toBe("");
       const p = s.people.at(-1)!;
       expect(p.eng).toBe(eng);
-      const rate = Math.round(ask * b2bPremium(cc, year(s), eng as never));
+      const rate = engOptions(s, cc, "remote", ask).find((o) => o.eng === eng)!.cost;
       expect(p.salary).toBe(eng === "contractor" || eng === "freelance" ? rate : ask);
     }
   });
@@ -376,7 +375,7 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     expect(reloaded.jobs).toHaveLength(0);
   });
   it("inbound offers use the same basis, honour the chosen engagement, and matching the counter succeeds", async () => {
-    const { b2bPremium } = await import("./employment");
+    const { engOptions } = await import("./employment");
     const s = newGame98(2853);
     company(s, 500000);
     s.day = 365 * 23;
@@ -385,7 +384,7 @@ describe("[#285] one salary basis for displayed asks, counters and acceptance", 
     expect(act(s, { t: "hireInbound", id: a1.id, team: "t0", salary: ask1, mode: "remote", eng: "contractor" })).toBe("");
     const p1 = s.people.at(-1)!;
     expect(p1.eng).toBe("contractor");
-    expect(p1.salary).toBe(Math.round(ask1 * b2bPremium("PL", year(s), "contractor")));
+    expect(p1.salary).toBe(engOptions(s, "PL", "remote", ask1).find((o) => o.eng === "contractor")!.cost);
     const a2 = inboundFor(s, "in-eor", "PL"),
       ask2 = reply(s, a2, "remote").ask;
     expect(act(s, { t: "hireInbound", id: a2.id, team: "t0", salary: ask2, mode: "remote", eng: "eor" })).toBe("");
@@ -825,7 +824,7 @@ describe("client work end to end", () => {
   });
 });
 
-import { pcMult, gearOutput, computeIndex } from "./gear";
+import { deskOf, equipment, usedPCs } from "./gear";
 import { livingCost, moneyStress } from "./people";
 import { demand } from "./macro";
 import { priceEffect } from "./products";
@@ -835,13 +834,12 @@ describe("equipment and perks", () => {
     const s = newGame98(81);
     company(s);
     const me = s.people[0];
-    const m0 = pcMult(s, me);
+    const m0 = deskOf(s, me).pc;
     s.day += 5 * 365 + 30; // five years on (2003), the same machine is relatively slower
-    expect(pcMult(s, me)).toBeLessThan(m0);
-    expect(computeIndex(2003)).toBeGreaterThan(computeIndex(1998) * 7);
-    const before = gearOutput(s, me);
+    expect(deskOf(s, me).pc).toBeLessThan(m0);
+    const before = deskOf(s, me).output;
     expect(act(s, { t: "buyGear", who: "me", id: "dim4600" })).toMatch(/get/);
-    expect(gearOutput(s, me)).toBeGreaterThan(before);
+    expect(deskOf(s, me).output).toBeGreaterThan(before);
     act(s, { t: "setKit", cat: "pc", id: "t40" });
     act(s, { t: "postJob", role: "backend", lvl: 1, sal: 3000, remote: "hybrid", lang: "", chan: "board", team: "t0" });
     const j = s.jobs[0],
@@ -973,7 +971,6 @@ describe("unassigned client work", () => {
   });
 });
 
-import { informalLimit, cuota, fullCuota, inspectLambda } from "./tax";
 describe("registering as self-employed", () => {
   const unregisteredGig = (s: GameState, client: string, pay: number) => {
     const o = makeOffer(s, "gig")!;
@@ -992,12 +989,12 @@ describe("registering as self-employed", () => {
     unregisteredGig(s, "A", 1000);
     expect(s.informal.inc).toBeGreaterThan(0);
     expect(s.informal.owed).toBe(0);
-    s.informal.inc = informalLimit(1998) - 10;
+    s.informal.inc = registering(s).informal.limit - 10;
     unregisteredGig(s, "B", 4000);
     expect(s.informal.untaxed).toBeGreaterThan(0);
     days(s, 30);
     expect(s.informal.owed).toBeGreaterThan(0.5);
-    expect(inspectLambda(s)).toBeGreaterThan(0.5);
+    expect(registering(s).informal.risk).toBeGreaterThan(0.39); // a client who reports it adds 0.45 inspections a year
   });
   it("big clients won't hire you unregistered", () => {
     const s = newGame98(94);
@@ -1041,12 +1038,14 @@ describe("registering as self-employed", () => {
     const s = newGame98(95);
     s.informal.owed = 6;
     s.informal.untaxed = 3000;
-    const cash = s.cash + s.savings;
+    const cash = s.cash + s.savings,
+      { fee, owed } = registering(s).informal;
     act(s, { t: "register", name: "Me", form: "sole" });
     const paid = cash - s.cash - s.savings - 50;
-    expect(paid).toBeCloseTo(6 * fullCuota(1998) * 1.1 + 3000 * 0.2 * 1.1, -1);
+    expect(paid).toBe(owed);
+    expect(paid).toBeCloseTo(6 * fee * 1.1 + 3000 * 0.2 * 1.1, -1);
     expect(s.informal.owed).toBe(0);
-    expect(cuota(s)).toBe(fullCuota(1998));
+    expect(books(s).own).toBe(fee);
     const before = s.cash;
     days(s, 30);
     expect(s.ledger.some((t) => /RETA/.test(t.cat)) || before - s.cash > 0).toBe(true);
@@ -1055,9 +1054,10 @@ describe("registering as self-employed", () => {
     const s = newGame98(96);
     s.day = 365 * 16; // 2014
     act(s, { t: "register", name: "Me", form: "sole" });
-    expect(cuota(s)).toBe(50);
+    expect(books(s).own).toBe(50);
+    expect(registering(s).informal.start).toEqual([50, 6]);
     s.day += 200;
-    expect(cuota(s)).toBe(fullCuota(2014));
+    expect(books(s).own).toBe(registering(s).informal.fee);
   });
   it("sooner or later the inspector comes, and it costs more than coming forward", () => {
     const s = newGame98(97);
@@ -1832,7 +1832,6 @@ describe("net pay", () => {
   });
 });
 import { lets, letLoanFor } from "./property";
-import { usedPCs, ergo, kitFor } from "./gear";
 import { gearInYear } from "./data/gear";
 import { gdpAt } from "./macro";
 import { carsNow, odLimit, DEBT_STEPS } from "./life";
@@ -1959,7 +1958,6 @@ describe("holiday reminders", () => {
 });
 describe("selling a product without registering", () => {
   it("subscription income counts toward the limit, but consumers don't report you before 2023", async () => {
-    const { reported, informalLimit } = await import("./tax");
     const s = freshGame(470, undefined, undefined, 1998);
     const p = createProduct(s, { name: "Tinyapp", cat: "saas", model: "sub", stack: STACK, features: ["Invoicing"], team: "t0" } as never);
     p.mrr = 1500;
@@ -1968,9 +1966,9 @@ describe("selling a product without registering", () => {
       step(s);
     }
     expect(s.informal.by["online:Tinyapp"]).toBeGreaterThan(1500 * 6);
-    expect(s.informal.inc).toBeGreaterThan(informalLimit(1998));
+    expect(s.informal.inc).toBeGreaterThan(registering(s).informal.limit);
     expect(s.informal.owed).toBeGreaterThan(0);
-    expect(reported(s)).toBe(0);
+    expect(registering(s).informal.risk).toBeCloseTo(1 - Math.exp(-0.1)); // only the random inspections
   });
 });
 describe("registering after a job", () => {
@@ -2327,11 +2325,12 @@ describe("venture funding", () => {
 });
 describe("countries", () => {
   it("employer social security follows the office's country, and Estonia doesn't tax kept profits", async () => {
-    const { employerSS } = await import("./ledger");
+    const { contractOf } = await import("./employment");
+    const rate = (p: Person) => contractOf({ ...s, people: [...s.people, p] }, p).rate;
     const s = newGame98(1100);
     registerNow(s, "Me", "llc");
     const p = { ...JSON.parse(JSON.stringify(s.people[0])), id: "u1", founder: false, office: undefined };
-    expect(employerSS(s, p)).toBeCloseTo(0.3);
+    expect(rate(p)).toBeCloseTo(0.3);
     s.offices.push({
       id: "oT",
       city: "tll",
@@ -2348,7 +2347,7 @@ describe("countries", () => {
       loan: null,
     });
     s.hq = "oT";
-    expect(employerSS(s, p)).toBeCloseTo(0.33);
+    expect(rate(p)).toBeCloseTo(0.33);
     s.day += 365 * 3;
     s.monthly = Array.from({ length: 12 }, (_, i) => ({ label: `M${i} ${year(s)}`, rev: 10000, cost: 5000, books: s.books }));
     const cash = s.cash;
@@ -2408,10 +2407,7 @@ describe("teams split time by workload", () => {
 });
 describe("desks, work modes, mentoring and training", () => {
   it("remote hires need no desk, hybrid half", async () => {
-    const { deskNeed, desksUsed } = await import("./offices");
-    expect(deskNeed("remote")).toBe(0);
-    expect(deskNeed("hybrid")).toBe(0.5);
-    expect(deskNeed(undefined)).toBe(1);
+    const { desksUsed } = await import("./offices");
     const s = newGame98(1300);
     s.offices = [
       {
@@ -2501,14 +2497,14 @@ describe("recurring result is steady", () => {
 });
 describe("contractors, executives and feature versions", () => {
   it("a remote person abroad is a contractor with no employer tax; on-site pays the office country's rate", async () => {
-    const { employerSS, isContractor } = await import("./ledger");
+    const { contractOf } = await import("./employment");
     const s = newGame98(1500);
     const a = makePerson(s, { name: "Taras Bondarenko", cc: "UA", sk: [50, 5, 5, 5], techs: [], trait: "Steady" }, "backend", 1200);
     a.mode = "remote";
-    expect(isContractor(s, a)).toBe(true);
-    expect(employerSS(s, a)).toBe(0);
+    s.people.push(a);
+    expect(contractOf(s, a)).toMatchObject({ eng: "contractor", rate: 0 });
     a.mode = undefined;
-    expect(employerSS(s, a)).toBeGreaterThan(0.2);
+    expect(contractOf(s, a).rate).toBeGreaterThan(0.2);
   });
   it("a management post hires onto the management track with a C-level title", async () => {
     const { postTitle, mgrTitle } = await import("./people");
@@ -4124,7 +4120,9 @@ describe("work-mode negotiation", () => {
 
 describe("property valuation factors", () => {
   it("an office's estimate moves with condition and a tenant's rent; a rental's with its tenant", async () => {
-    const { officeValue, homeValue } = await import("./valuation");
+    const { homeWorth } = await import("./valuation"),
+      { officeNow } = await import("./offices"),
+      worth = () => officeNow(s, o).worth!;
     const s = newGame98(109);
     company(s, 5000000);
     const l = makeListing(s, "bcn", "office");
@@ -4132,21 +4130,26 @@ describe("property valuation factors", () => {
     act(s, { t: "buyOffice", id: l.id, down: 1 } as never);
     const o = s.offices.find((x) => x.name === l.name)!;
     o.cond = 90;
-    const good = officeValue(s, o).value;
+    const good = worth().value;
     o.cond = 30;
-    const poor = officeValue(s, o).value;
+    const poor = worth().value;
     expect(good).toBeGreaterThan(poor);
     o.sublet = { who: "Acme", desks: o.desks, rent: 50000, until: s.day + 700, whole: true } as never;
-    expect(officeValue(s, o).value).toBeGreaterThan(poor);
+    expect(worth().value).toBeGreaterThan(poor);
     expect(
-      officeValue(s, o)
-        .parts.map((p) => p.l)
+      worth()
+        .parts.map((p) => plain(p.l))
         .join(),
     ).toMatch(/Let to Acme/);
-    const h = { type: "flat", since: s.day - 365 * 5 };
-    const vacant = homeValue(s, h, null).value,
-      let_ = homeValue(s, h, { arrears: 0 }).value,
-      bad = homeValue(s, h, { arrears: 3 }).value;
+    const flat = { id: "h1", type: "flat", area: "", value: 0, paid: 0, since: s.day - 365 * 5, loan: null, vacantSince: 0 };
+    const lived = (tenant: object | null) => {
+      s.props = [{ ...flat, tenant } as never];
+      return homeWorth(s, "h1")!.value;
+    };
+    const who = { name: "Ana", rent: 500, until: s.day + 300, since: 0 };
+    const vacant = lived(null),
+      let_ = lived({ ...who, arrears: 0 }),
+      bad = lived({ ...who, arrears: 3 });
     expect(vacant).toBeGreaterThan(let_);
     expect(let_).toBeGreaterThan(bad);
   });
@@ -4212,7 +4215,7 @@ describe("damped forecast and inbound work mode", () => {
 
 describe("exit interviews", () => {
   it("records quits with reasons when HR exists, poaching destination, let-go, and turnover", async () => {
-    const { exitReasons, turnover } = await import("./exits");
+    const { leavers } = await import("./exits");
     const s = newGame98(112);
     company(s, 400000);
     hire(s, "recruiter");
@@ -4229,11 +4232,11 @@ describe("exit interviews", () => {
     expect(ex.map((x) => x.kind)).toEqual(["resigned", "poached", ex[2].kind]);
     expect(["let go", "probation"]).toContain(ex[2].kind);
     expect(ex[0].reasons?.length).toBeGreaterThan(0);
-    const w = exitReasons(s);
+    const { why: w, years } = leavers(s);
     expect(w.quits).toBe(2);
     expect(w.to[0][0]).toBe("Datalia");
     expect(w.underpaid).toBeGreaterThanOrEqual(1);
-    expect(turnover(s).at(-1)!.left).toBe(3);
+    expect(years.at(-1)!.left).toBe(3);
   });
 });
 
@@ -6224,9 +6227,9 @@ describe("profitable months ignore the yearly corporate tax (M120)", () => {
     const m = (rev: number, cost: number, tax = 0) =>
       ({ label: "x", rev, cost, books: { rev: {}, exp: tax ? { "Taxes|Corporate tax": tax } : {}, capex: 0, fin: 0, days: 30 } }) as never;
     s.monthly = [m(100, 120), m(100, 150, 80), m(100, 90), m(100, 80)];
-    expect(L.profitStreak(s)).toBe(3);
+    expect(L.books(s).streak).toBe(3);
     s.monthly.push(m(100, 130));
-    expect(L.profitStreak(s)).toBe(0);
+    expect(L.books(s).streak).toBe(0);
   });
 });
 
@@ -7344,7 +7347,7 @@ describe("[M123] employing people legally", () => {
     return act(s, { t: "hire", job: j.id, app: a.id, salary: Math.max(6000, Math.round(a.ask * 2)), eng });
   };
   it("you can employ only where you have an entity; elsewhere EOR, contractor or freelancer", async () => {
-    const { eorMonthly } = await import("./employment");
+    const { books } = await import("./ledger");
     const s = newGame98(61);
     company(s);
     s.day = 365 * 23; // 2021: EOR platforms exist
@@ -7355,7 +7358,7 @@ describe("[M123] employing people legally", () => {
     expect(p.eng).toBe("eor");
     expect(p.eor).toBeTruthy();
     expect(s.feed.length >= 0 && s.people.filter((x) => x.eng === "eor").length).toBe(1);
-    expect(eorMonthly(s)).toBeGreaterThan(300);
+    expect(books(s).providers).toBeGreaterThan(300);
     expect(remoteHire(s, "PL", "contractor")).toBe("");
     expect(s.people[s.people.length - 1].eng).toBe("contractor");
     expect(remoteHire(s, "ES", "employee")).toBe(""); // home country: your own entity
@@ -7375,7 +7378,7 @@ describe("[M123] employing people legally", () => {
     expect(p.eor).toBeUndefined();
   });
   it("a long-standing contractor in a strict country can be ruled a disguised employee: back pay and a proper contract", async () => {
-    const { riskOf, exposureOf } = await import("./employment");
+    const { contractOf } = await import("./employment");
     const s = newGame98(63);
     company(s, 900000);
     s.day = 365 * 23;
@@ -7383,8 +7386,8 @@ describe("[M123] employing people legally", () => {
     const p = s.people[s.people.length - 1];
     p.hired = s.day - 365 * 4;
     p.mode = "hybrid";
-    expect(riskOf(s, p)).toBeGreaterThan(0.2);
-    expect(exposureOf(s, p)).toBeGreaterThan(p.salary * 10);
+    expect(contractOf(s, p).risk).toBeGreaterThan(0.2);
+    expect(contractOf(s, p).exposure).toBeGreaterThan(p.salary * 10);
     let hit = false;
     for (let i = 0; i < 5000 && !hit; i++) {
       p.notice = undefined;
@@ -7436,17 +7439,16 @@ describe("[M124] the legal department", () => {
     act(s, { t: "hire", job: j.id, app: a.id, salary: 6000, eng: "contractor" });
     const c = s.people[s.people.length - 1];
     c.hired = s.day - 800;
-    const r0 = E.riskOf(s, c),
-      cost0 = E.entitySetupCost("DE", s),
-      d0 = E.entitySetupDays(s, "DE");
+    const r0 = E.contractOf(s, c).risk,
+      before = E.abroad(s, "DE");
     const l = hire(s, "lawyer");
     tick(s);
     expect(l.activities[0]?.label).toMatch(/^Legal:/);
     expect(E.legalCov(s)).toBeGreaterThan(0);
-    expect(E.riskOf(s, c)).toBeLessThan(r0);
-    expect(E.entitySetupCost("DE", s)).toBeLessThan(cost0);
-    expect(E.entitySetupDays(s, "DE")).toBeLessThan(d0);
-    expect(E.hrCan(s)).toBe(true);
+    expect(E.contractOf(s, c).risk).toBeLessThan(r0);
+    expect(E.abroad(s, "DE").cost).toBeLessThan(before.cost);
+    expect(E.abroad(s, "DE").days).toBeLessThan(before.days);
+    expect(E.employment(s).handled).toBe(true);
   });
 });
 
@@ -7707,14 +7709,14 @@ describe("[M135] peripherals", () => {
     const s = newGame(31, undefined, undefined, 1998);
     const me = s.people[0];
     delete me.gear.per; // an old save
-    const e0 = ergo(me);
+    const e0 = deskOf(s, me).comfort;
     s.cash = 5000;
     s.savings = 5000;
     act(s, { t: "buyGear", who: me.id, id: "msnat" });
     expect(me.gear.per).toBe("msnat");
-    expect(ergo(me)).toBe(e0 + 1);
+    expect(deskOf(s, me).comfort).toBe(e0 + 1);
     act(s, { t: "setKit", cat: "per", id: "msnat" });
-    expect(kitFor(s).per.id).toBe("msnat");
+    expect(equipment(s).kit.per).toBe("msnat");
   });
 });
 
@@ -7808,7 +7810,7 @@ describe("[M145] registering a company is a process (fixes #14)", () => {
     expect(r).toMatch(/Steps: \d+/);
     expect(s.company).toBeNull();
     expect(s.incorp?.steps.map((x) => x.id)).toEqual(["name", "bank", "deed", "tax", "itp", "registry", "ss"]);
-    const tot = incTotal(s.incorp!.steps);
+    const tot = s.incorp!.steps.reduce((a, x) => ({ days: a.days + x.days, fee: a.fee + x.fee }), { days: 0, fee: 0 });
     expect(tot.days).toBe(45);
     expect(tot.fee).toBe(500 + 30); // FORMS cost + 1% of 500.000 pesetas (€3,005)
     expect(act(s, { t: "register", name: "Again", form: "llc" })).toMatch(/under way/);
@@ -7834,7 +7836,7 @@ describe("[M145] registering a company is a process (fixes #14)", () => {
   });
   it("Portugal's Empresa na Hora (2005) registers in a day", () => {
     const s = newGame(147, "lis", undefined, 2006);
-    expect(incTotal(incSteps(s, "llc", "PT")).days).toBe(1);
+    expect(registering(s).paths.PT.llc.days).toBe(1);
   });
 });
 
@@ -7915,11 +7917,11 @@ describe("[M148] e-Residency and an Estonian company run from Spain (fixes #17)"
     s2.savings = 5000;
     act(s2, { t: "applyEres" });
     expect(s2.eres).toBeTruthy();
-    expect(eresReady(s2)).toBe(false);
-    expect(regPlaces(s2, "llc")).toEqual(["ES"]);
+    expect(registering(s2).card).toBe(false);
+    expect(registering(s2).places).toEqual(["ES"]);
     for (let i = 0; i < 40; i++) tick(s2);
-    expect(eresReady(s2)).toBe(true);
-    expect(regPlaces(s2, "llc")).toEqual(["ES", "EE"]);
+    expect(registering(s2).card).toBe(true);
+    expect(registering(s2).places).toEqual(["ES", "EE"]);
     expect(s2.feed.some((f) => f.from?.startsWith("e-Residency"))).toBe(true);
   });
   it("an OÜ registered online is recorded in Estonia, but taxed in Spain where it's run", () => {

@@ -722,9 +722,13 @@ pub fn quit_base(s: &GameState, p: &Person, hr: f64) -> f64 {
         + when(waited, 0.02);
     (if bought { 2.0 } else { 1.0 }) * hr * (if from_home { 0.67 } else { 1.0 }) * raw.min(0.35)
 }
+/// Months of probation in a country.
+pub fn probation_in(cc: &str) -> f64 {
+    tables().probation.get(cc).copied().unwrap_or(3.0)
+}
 pub fn probation_days(s: &GameState, p: &Person) -> f64 {
     let cc = crate::fatigue::work_country(s, p);
-    round(tables().probation.get(cc).copied().unwrap_or(3.0) * 30.4)
+    round(probation_in(cc) * 30.4)
 }
 
 pub fn probation_review(s: &mut GameState, i: usize) {

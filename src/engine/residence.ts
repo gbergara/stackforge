@@ -6,7 +6,7 @@ import { cityById, homeCc, homeCityOf } from "./data/offices";
 import { GENERIC_SELF, RES_ROUTES, type ResRoute, type Stay } from "./data/residence";
 import { freeToWork, inEea, ymd } from "./permits";
 import { idx } from "./pit";
-import { covers, providersNow } from "./employment";
+import { abroad } from "./employment";
 
 /** the founder's citizenship: the country they started in */
 export const citizenship = (s: GameState) => s.people.find((p) => p.founder)?.cc ?? "ES";
@@ -78,7 +78,7 @@ export function moveBlock(s: GameState, dest: string): string {
       },
     );
   // a remote job abroad: your employer keeps you on through an employer of record, if one covers that country yet
-  if (e?.remote && cityById(e.city ?? homeCityOf(s)).cc !== dest && !providersNow(s).some((pv) => covers(s, pv, dest)))
+  if (e?.remote && cityById(e.city ?? homeCityOf(s)).cc !== dest && !abroad(s, dest).by.length)
     return tr(
       "{{company}} can't employ you in {{country}}: no employer-of-record service covers it yet. Quit the job first (Work → Quit the job).",
       {

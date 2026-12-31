@@ -3,7 +3,7 @@ import { execPick, makePerson, newGame, officeAdviceTick, proposals, recommended
 import { plain } from "../i18n/messages";
 import { describe, expect, it } from "vitest";
 import type { GameState, Person, RoleId, Sk } from "./index";
-import { officeShortage } from "./officeAdvice";
+import { officePage } from "./offices";
 import { EXEC_PICK_MAX, type Okr } from "./exec";
 
 const SK: Sk = [60, 60, 60, 60];
@@ -73,15 +73,13 @@ function hire(s: GameState, role: RoleId, extra: Partial<Person> = {}, name = `P
 describe("[#315] office shortage advice", () => {
   it("flags a full office, names People and Finance, and recommends a real office to buy for the team", () => {
     const s = setup();
-    const peopleLead = hire(s, "recruiter", { track: "mgr", level: 7, lead: 90 }, "People Lead");
-    const cfo = hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Lead");
-    const a = officeShortage(s);
-    expect(a.short).toBe(true);
+    hire(s, "recruiter", { track: "mgr", level: 7, lead: 90 }, "People Lead");
+    hire(s, "accountant", { track: "mgr", level: 7, lead: 90 }, "Cfo Lead");
+    const a = officePage(s).advice!;
     expect(a.free).toBe(0);
-    expect(a.peopleLead?.id).toBe(peopleLead.id);
-    expect(a.cfo?.id).toBe(cfo.id);
-    expect(a.candidates[0]?.listing.id).toBe("buy-1");
-    expect(a.candidates[0]?.upfront).toBeGreaterThan(0);
+    expect(plain(a.who)).toBe("People (Head of People) and Cfo (CFO)");
+    expect(a.options[0]?.id).toBe("buy-1");
+    expect(a.options[0]?.upfront).toBeGreaterThan(0);
   });
 
   it("sends an office-space mail with a 90-day cooldown and resets when the shortage clears", () => {

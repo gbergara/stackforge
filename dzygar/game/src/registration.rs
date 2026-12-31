@@ -168,17 +168,21 @@ fn since(all: &Path, y: f64) -> f64 {
     now.unwrap_or(&all[0]).1
 }
 
+/// What registering costs: a sole trader, a limited company or a corporation.
+pub fn fee(i: usize, cc: &str, y: f64) -> f64 {
+    let usual = [50.0, 500.0, 1_800.0][i];
+    match tables().reg_fees.get(cc) {
+        _ if cc == "ES" => usual,
+        Some(own) => round((own[i] * pay_index(cc, y)) / pay_index(cc, 2024.0)),
+        None => round((usual * pay_index(cc, y)) / pay_index("ES", y)),
+    }
+}
 /// [M145] The paperwork of a country, step by step: days, and part of the fee.
 fn paperwork(s: &GameState, form: &str, cc: &str, city: &str) -> Vec<IncStep> {
     let (y, spain, changes) = (s.year(), cc == "ES", s.company.is_some());
     let i = ["sole", "llc", "corp"].iter().position(|f| *f == form);
     let i = i.unwrap_or(2);
-    let usual = [50.0, 500.0, 1_800.0][i];
-    let fee = match tables().reg_fees.get(cc) {
-        _ if spain => usual,
-        Some(own) => round((own[i] * pay_index(cc, y)) / pay_index(cc, 2024.0)),
-        None => round((usual * pay_index(cc, y)) / pay_index("ES", y)),
-    };
+    let fee = fee(i, cc, y);
     let step = |id: &str, l: String, days: f64, fee: f64| IncStep {
         id: id.into(),
         l,
@@ -261,6 +265,30 @@ fn paperwork(s: &GameState, form: &str, cc: &str, city: &str) -> Vec<IncStep> {
 fn say(key: &str) -> Reply {
     Some(msg(key, &[]))
 }
+/// Whether your e-residency card has arrived.
+pub fn has_card(s: &GameState) -> bool {
+    s.eres.as_ref().is_some_and(|e| *s.day >= *e.ready)
+}
+/// Whether you may register a company in Estonia from elsewhere.
+pub fn estonia(s: &GameState) -> bool {
+    has_card(s) && s.head_country() != "EE" && s.company.is_none()
+}
+/// What a company there would be registered in: yours, or Tallinn.
+fn city_in(s: &GameState, cc: &str) -> String {
+    if cc != s.head_country() && cc == "EE" {
+        "tll".to_owned()
+    } else {
+        s.home_city().to_owned()
+    }
+}
+/// The steps to become some kind of company in a country, with their days and fees.
+pub fn steps(s: &GameState, form: &str, cc: &str) -> Vec<IncStep> {
+    paperwork(s, form, cc, &city_in(s, cc))
+}
+/// Money that can pay for it: before a company, yours too.
+pub fn funds(s: &GameState) -> f64 {
+    *s.cash + if s.company.is_some() { 0.0 } else { *s.savings }
+}
 /// Starts registering a company, or changing the form of yours.
 pub fn start(s: &mut GameState, name: &str, form: &str, at: Option<&str>) -> Reply {
     let home = s.head_country();
@@ -285,10 +313,8 @@ pub fn start(s: &mut GameState, name: &str, form: &str, at: Option<&str>) -> Rep
         );
     }
     let day = s.day;
-    let ready = s.eres.as_ref().is_some_and(|e| *day >= *e.ready);
-    let estonia = ready && form != "sole" && home != "EE" && s.company.is_none();
     let cc = match at {
-        Some("EE") if estonia => "EE",
+        Some("EE") if form != "sole" && estonia(s) => "EE",
         Some(v) if v != home => return say("You can't register there yet."),
         _ => home,
     };
@@ -301,17 +327,13 @@ pub fn start(s: &mut GameState, name: &str, form: &str, at: Option<&str>) -> Rep
             &[("country", country.into())],
         ));
     }
-    let city = if cc != home && cc == "EE" {
-        "tll".to_owned()
-    } else {
-        s.home_city().to_owned()
-    };
+    let city = city_in(s, cc);
     let mut steps = paperwork(s, form, cc, &city);
     let (days, fee) = steps
         .iter()
         .fold((0.0, 0.0), |(d, f), x| (d + *x.days, f + *x.fee));
     let conv = s.company.is_some();
-    let funds = *s.cash + if conv { 0.0 } else { *s.savings };
+    let funds = funds(s);
     if funds < fee {
         return Some(msg(
             "You need {{v0}}; you have {{v1}}",
@@ -371,8 +393,20 @@ pub fn cancel(s: &mut GameState) -> Reply {
 }
 
 /// Estonia's e-Residency: a digital identity to run a company there from abroad.
+pub fn card_fee(y: f64) -> f64 {
+    match y {
+        2024.0.. => 150.0,
+        2021.0.. => 120.0,
+        2017.0.. => 100.0,
+        _ => 50.0,
+    }
+}
+/// Estonia's e-Residency has begun.
+pub fn cards_exist(s: &GameState) -> bool {
+    today(s) >= 20_141_201.0
+}
 pub fn apply_eresidency(s: &mut GameState) -> Reply {
-    if today(s) < 20_141_201.0 {
+    if !cards_exist(s) {
         return say("Estonia's e-Residency opens on 1 December 2014.");
     }
     let day = *s.day;
@@ -386,12 +420,7 @@ pub fn apply_eresidency(s: &mut GameState) -> Reply {
     if s.head_country() == "EE" {
         return say("You live in Estonia: you can register a company there directly.");
     }
-    let fee = match s.year() {
-        2024.0.. => 150.0,
-        2021.0.. => 120.0,
-        2017.0.. => 100.0,
-        _ => 50.0,
-    };
+    let fee = card_fee(s.year());
     if *s.savings < fee {
         let fee = format!("€{}", text(fee));
         return Some(msg("The state fee is {{v}}.", &[("v", fee.into())]));

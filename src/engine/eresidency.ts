@@ -5,21 +5,10 @@
 // in Estonia. A company is taxed where it's effectively managed (OECD Model Tax Convention art. 4(3); Spain: Ley
 // 27/2014 del Impuesto sobre Sociedades art. 8), so an OÜ run from your flat in Spain pays Spanish corporate tax.
 import type { GameState } from "./types";
-import { dateOf, year } from "./core";
 import { hqCountry } from "./ledger";
 
-const LAUNCH = new Date(Date.UTC(2014, 11, 1));
-const FEE: [number, number][] = [
-  [2014, 50],
-  [2017, 100],
-  [2021, 120],
-  [2024, 150],
-];
-export const eresFee = (s: GameState) => FEE.reduce((v, [y, f]) => (year(s) >= y ? f : v), FEE[0][1]);
 /** contact person + legal address service, € a year (typical service-provider packages) */
 export const ADDRESS_FEE = 200;
-export const eresOpen = (s: GameState) => +dateOf(s) >= +LAUNCH;
-export const eresReady = (s: GameState) => !!s.eres && s.day >= s.eres.ready;
 /** Is the company registered somewhere other than where it's run (and so taxed)? */
 export const taxHome = (s: GameState) => hqCountry(s);
 export const runAbroad = (s: GameState) => !!s.company?.cc && s.company.cc !== hqCountry(s);

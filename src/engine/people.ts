@@ -11,7 +11,6 @@ import type { GameState, Person, Sk } from "./types";
 import { dateOf, dow, firstName } from "./core";
 import { CNAME, LV, MG, ROLES, TOP_IC, TOP_MGR, roleOf, topRole } from "./data/people";
 import { income, outgoings } from "./life";
-import { capacityAll } from "./offices";
 import { cityById } from "./data/offices";
 import { homeCity } from "./homes";
 
@@ -249,7 +248,6 @@ export function nextRound(s: GameState): string {
   return "now";
 }
 
-export const capacity = (s: GameState) => capacityAll(s);
 export { firstName };
 
 /** On holiday today. */

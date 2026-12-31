@@ -13,14 +13,11 @@ import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState } from "../../engine";
 import { PendingLine } from "../bankAccount";
 import { owedTotal } from "../../engine/clientWork";
-import { businessAssets, funds, pendingCash, sumO, profitStreak, bookLabel, ssLabel } from "../../engine/ledger";
+import { books, funds, mrr, pendingCash, sumO, bookLabel, ssLabel } from "../../engine/ledger";
 import { debt, debtService, lendersNow, lending, loanQuote, type LenderOffer } from "../../engine/finance";
 import { baseRate } from "../../engine/data/finance";
 import { financeTier, forecast, money } from "../../engine/forecast";
-import { perksMonthly } from "../../engine/gear";
-import { cuota } from "../../engine/tax";
-import { subletIncome } from "../../engine/offices";
-import { burn, citEstimate, employerSS, hostingNow, isContractor, mrr, payroll, rentNow, workCountry } from "../../engine/ledger";
+import { abroad, employment } from "../../engine/employment";
 import { countryOf } from "../../engine/data/countries";
 import { CITIES } from "../../engine/data/offices";
 import { Flag } from "../face";
@@ -424,12 +421,12 @@ function Forecast({ s }: { s: GameState }) {
           {(
             [
               [tr("Recurring revenue"), mrr(s)],
-              [tr("Salaries and employer tax"), -payroll(s)],
-              [tr("Rent"), -rentNow(s)],
-              [tr("Hosting"), -hostingNow(s)],
-              [tr("Perks"), -perksMonthly(s)],
-              [tr("Your own social security"), -cuota(s)],
-              [tr("Sublet income"), subletIncome(s)],
+              [tr("Salaries and employer tax"), -books(s).payroll],
+              [tr("Rent"), -books(s).rent],
+              [tr("Hosting"), -books(s).hosting],
+              [tr("Perks"), -books(s).perks],
+              [tr("Your own social security"), -books(s).own],
+              [tr("Sublet income"), books(s).sublets],
               [tr("Loan payments"), -s.loans.reduce((a, l) => a + l.pmt, 0)],
             ] as [string, number][]
           )
@@ -455,8 +452,8 @@ function Forecast({ s }: { s: GameState }) {
             ))}
           <div className="row between" style={{ borderTop: "1px solid var(--line)", paddingTop: 8 }}>
             <b>{tr("Recurring result")}</b>
-            <b className={"num " + (mrr(s) - burn(s) >= 0 ? "good" : "bad")}>
-              {sg(mrr(s) - burn(s) - s.loans.reduce((a, l) => a + l.pmt, 0))}
+            <b className={"num " + (mrr(s) - books(s).burn >= 0 ? "good" : "bad")}>
+              {sg(mrr(s) - books(s).burn - s.loans.reduce((a, l) => a + l.pmt, 0))}
             </b>
           </div>
           <p className="mute small">
@@ -522,13 +519,13 @@ function Forecast({ s }: { s: GameState }) {
           const own = s.offices.filter((o) => o.own),
             mort = own.reduce((a, o) => a + (o.loan?.pay ?? 0), 0),
             upkeep = own.reduce((a, o) => a + Math.round((o.value * 0.006) / 12), 0),
-            rent = rentNow(s) - mort - upkeep;
+            rent = books(s).rent - mort - upkeep;
           return (
             <p className="mute small" style={{ margin: 0 }}>
               {tr(
                 "Out each month: people {{v0}} · rent {{v1}}{{v2}} · hosting {{v3}} · perks {{v4}}{{v5}}{{v6}}{{v7}}. This is the company account: homes and rentals you own personally go through your own account (Life).",
                 {
-                  v0: fmt$(payroll(s)),
+                  v0: fmt$(books(s).payroll),
                   v1: fmt$(rent),
                   v2: own.length
                     ? tr(" · owned offices {{v0}} (mortgage {{v1}}, upkeep {{v2}})", {
@@ -537,10 +534,10 @@ function Forecast({ s }: { s: GameState }) {
                         v2: fmt$(upkeep),
                       })
                     : "",
-                  v3: fmt$(hostingNow(s)),
-                  v4: fmt$(perksMonthly(s)),
-                  v5: cuota(s) ? tr(" · {{v1}} {{v0}}", { v1: ssLabel(s), v0: fmt$(cuota(s)) }) : "",
-                  v6: subletIncome(s) ? tr(" − tenants {{v0}}", { v0: fmt$(subletIncome(s)) }) : "",
+                  v3: fmt$(books(s).hosting),
+                  v4: fmt$(books(s).perks),
+                  v5: books(s).own ? tr(" · {{v1}} {{v0}}", { v1: ssLabel(s), v0: fmt$(books(s).own) }) : "",
+                  v6: books(s).sublets ? tr(" − tenants {{v0}}", { v0: fmt$(books(s).sublets) }) : "",
                   v7: s.loans.length ? tr(" · loans {{v0}}", { v0: fmt$(s.loans.reduce((a, l) => a + l.pmt, 0)) }) : "",
                 },
               )}
@@ -1368,16 +1365,18 @@ function Investors({ s }: { s: GameState }) {
 function Payroll({ s }: { s: GameState }) {
   const tier = financeTier(s);
   const staff = s.people.filter((p) => !(p.founder && !s.company));
+  const contracts = employment(s).staff;
   const rows = staff.map((p) => {
-    const con = isContractor(s, p),
-      cc = con ? p.cc : workCountry(s, p),
-      ss = p.founder ? 0 : employerSS(s, p);
+    const { eng, cc: work, rate } = contracts[p.id],
+      con = !p.founder && (eng === "contractor" || eng === "freelance"),
+      cc = con ? p.cc : work,
+      ss = p.founder ? 0 : rate;
     return { p, con, cc, ss, ssEur: p.salary * ss, tot: p.salary * (1 + ss) };
   });
   const by = new Map<string, { n: number; gross: number; ss: number; rate: number }>();
   for (const r of rows) {
     const k = r.con ? "contractors" : r.cc;
-    const e = by.get(k) ?? { n: 0, gross: 0, ss: 0, rate: r.con ? 0 : r.p.founder ? employerSS(s, { office: r.p.office }) : r.ss };
+    const e = by.get(k) ?? { n: 0, gross: 0, ss: 0, rate: r.con ? 0 : contracts[r.p.id].rate };
     e.n++;
     e.gross += r.p.salary;
     e.ss += r.ssEur;
@@ -1510,14 +1509,14 @@ function Payroll({ s }: { s: GameState }) {
       )}
       {tier === 2 &&
         (() => {
-          const c = citEstimate(s),
+          const c = books(s).tax,
             offs = [...new Set(s.offices.map((o) => o.city))];
           const opts = offs
             .map((city) => {
               const ci = CITIES.find((x) => x.id === city)!;
               const office = s.offices.find((o) => o.city === city)!.id,
                 pay = terms(s, { role: "backend", lvl: 1, remote: "onsite", office }).pay,
-                ss = employerSS(s, { office });
+                ss = abroad(s, ci.cc).security;
               return { ci, pay, ss, tot: pay * (1 + ss) };
             })
             .sort((a, b) => a.tot - b.tot);
@@ -1583,10 +1582,10 @@ function Balance({ s }: { s: GameState }) {
   const [range, setRange] = useState<"d" | "all">("all");
   const M = s.monthly,
     yr = year(s);
-  const { recv, owned, gear, total: A } = businessAssets(s);
+  const { recv, owned, gear, total: A } = books(s).assets;
   const loans = s.loans.reduce((a, l) => a + l.bal, 0),
     morts = s.offices.reduce((a, o) => a + (o.loan?.bal ?? 0), 0),
-    tax = s.company ? citEstimate(s).tax : 0;
+    tax = s.company ? books(s).tax.tax : 0;
   const L = loans + morts + tax,
     E = A - L;
   const line = (l: string, v: number, hint?: string) => (
@@ -1651,7 +1650,7 @@ function Balance({ s }: { s: GameState }) {
           byP = s.products.filter((p) => p.mrr > 0).sort((a, b) => b.mrr - a.mrr),
           ttm = pace.sales.ttm,
           op = pace.sales.operating,
-          prof = profitStreak(s);
+          prof = books(s).streak;
         return (
           <div className="grid g4">
             <Kpi

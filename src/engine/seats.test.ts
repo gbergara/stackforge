@@ -20,7 +20,7 @@ import * as O from "./orgs";
 import { newTeamNeed, teamForRole } from "./teamPage";
 
 import { seatStatus } from "./seatStatus";
-import { legalCov, riskOf } from "./employment";
+import { contractOf, legalCov } from "./employment";
 import { financeTier, forecast } from "./forecast";
 import { backOffice } from "./hr";
 import { clientWork } from "./clientWork";
@@ -295,13 +295,13 @@ describe("[#272] C-level seats have real, visible effects", () => {
   it("General Counsel: provides legal coverage, lowers contractor risk, and proposes legal goals", () => {
     const s = setup(160);
     const contractor = hire(s, "backend", { eng: "contractor", mode: "remote", hired: s.day - 800, salary: 3000 });
-    const risk0 = riskOf(s, contractor);
+    const risk0 = contractOf(s, contractor).risk;
     expect(legalCov(s)).toBe(0);
     expect(risk0).toBeGreaterThan(0);
     const gc = hire(s, "lawyer", { track: "mgr", level: 7, lead: 100, sk: [0, 0, 0, 0] as Sk });
     expect(X.seatHolder(s, "legal").who?.id).toBe(gc.id);
     expect(legalCov(s)).toBeGreaterThan(0);
-    expect(riskOf(s, contractor)).toBeLessThan(risk0);
+    expect(contractOf(s, contractor).risk).toBeLessThan(risk0);
     expect(seatStatus(s, "legal").facts.find((f) => f.k === "legalCoverage")?.v).toBeGreaterThan(0);
     const r = openSeatProposal(
       () => {

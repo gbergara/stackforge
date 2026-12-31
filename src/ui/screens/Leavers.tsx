@@ -2,7 +2,7 @@ import { SortableTable } from "../SortableTable";
 import { tr, perLang, tx } from "../../i18n";
 import { openPerson } from "../face";
 import { shortDate, year, type GameState } from "../../engine";
-import { exitReasons, turnover } from "../../engine/exits";
+import { leavers } from "../../engine/exits";
 import { backOffice } from "../../engine/hr";
 import { Chart, Kpi, Pill, openDeep } from "../kit";
 import { replaceExit } from "./Team";
@@ -20,8 +20,7 @@ const yrs = (d: number) => (d >= 365 ? `${(d / 365).toFixed(1)} yr` : `${Math.ro
 /** Team → Leavers: who left, why, and how fast people turn over. */
 export function Leavers({ s }: { s: GameState }) {
   const ex = (s.exits ?? []).slice().reverse(),
-    tv = turnover(s),
-    why = exitReasons(s),
+    { years: tv, why } = leavers(s),
     hr = backOffice(s).people;
   const cur = tv[tv.length - 1];
   if (!ex.length)

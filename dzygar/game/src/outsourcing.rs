@@ -15,7 +15,7 @@ use crate::tables::tables;
 const RUSSIAN_IT: f64 = 0.076;
 
 /// Ukraine's minimum wage in euros.
-fn ukrainian_minimum(s: &GameState) -> f64 {
+pub fn ukrainian_minimum(s: &GameState) -> f64 {
     let wages = [
         (20_220_101, 6_500.0),
         (20_221_001, 6_700.0),
@@ -61,11 +61,15 @@ fn desk_need(p: &Person) -> f64 {
         _ => 1.0,
     }
 }
+/// Property tax and upkeep of an office you own, a month.
+pub fn upkeep(o: &Office) -> f64 {
+    round((*o.value * 0.006) / 12.0)
+}
 /// Rent, or the mortgage with property tax and upkeep.
 pub fn office_monthly(o: &Office) -> f64 {
     if o.own {
         let loan = o.loan.as_ref().map_or(0.0, |l| l.pay.0);
-        return loan + round((*o.value * 0.006) / 12.0);
+        return loan + upkeep(o);
     }
     if o.kind == "cowork" {
         *o.desks * *o.rent

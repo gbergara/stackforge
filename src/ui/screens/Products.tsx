@@ -20,8 +20,8 @@ import { PrivacyCard, SecurityCard } from "../privacyCard";
 import { MarketResearch, MarketView, StackAdvice } from "./MarketView";
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { fmt$, fmtK, fmtMoney, fmtN, shortDate, year, type GameState, type Product } from "../../engine";
-import { dateOf, person } from "../../engine/core";
-import { oneOffSales, employerSS } from "../../engine/ledger";
+import { person } from "../../engine/core";
+import { books, oneOffSales } from "../../engine/ledger";
 import { saleValue } from "../../engine/sunset";
 import { CATS, MODELS, MODEL_HOW, type CategoryId, type Model } from "../../engine/data/categories";
 import {
@@ -51,8 +51,7 @@ import {
   verStr,
   hypeFactor,
 } from "../../engine/products";
-import { hostingOf } from "../../engine/ledger";
-import { appStoreProduct, channelOf, hostBill, isOfflineProduct, perUserCost, productAnnualRevenue } from "../../engine/hosting";
+import { hosting } from "../../engine/hosting";
 import { supportNeed } from "../../engine/leadership";
 import { peopleOn } from "../../engine/work";
 import { Av, Bar, Chart, Kpi, Pill, Stars, Tabs, type Props } from "../kit";
@@ -105,9 +104,9 @@ function Designer({ s, done }: { s: GameState; done: (id?: string) => void }) {
     model,
     features: feats.map((name) => ({ id: name, name, status: "done" as const, origin: "mvp" as const, votes: 0 })),
   };
-  const host = hostBill(preview, year(s)).total;
-  const previewAppStore = appStoreProduct(preview, year(s));
-  const previewOffline = isOfflineProduct(preview);
+  const { bill, offline: previewOffline, channel } = hosting(s, preview, year(s)),
+    host = bill.total,
+    previewAppStore = channel.appStore;
   const bars: [string, number, string][] = [
     [tr("Dev speed"), avg("sp") * 10 - feats.length * 4 - gaps.length * 6, "var(--info)"],
     [tr("Performance"), avg("pf") * 10, "var(--violet)"],
@@ -1103,12 +1102,10 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               )}
               <div className="row between small">
                 <span className="mute">{tr("Hosting")}</span>
-                <span className="num">{tr("{{v0}}/mo", { v0: fmt$(hostingOf(p, s)) })}</span>
+                <span className="num">{tr("{{v0}}/mo", { v0: fmt$(books(s).hosts[p.id]) })}</span>
               </div>
               {(() => {
-                const yr = year(s) + dateOf(s).getMonth() / 12,
-                  ch = channelOf(p, yr, productAnnualRevenue(s, p)),
-                  fee = p.mrr > 0 ? p.mrr * ch.feeRate : 0;
+                const fee = hosting(s, p).channel.kept;
                 return fee > 0 ? (
                   <div className="row between small">
                     <span className="mute">{tr("Store and platform fees")}</span>
@@ -1118,11 +1115,9 @@ function Detail({ s, p, go }: { s: GameState; p: Product; go: Props["go"] }) {
               })()}
               {p.model === "ads" &&
                 (() => {
-                  const yr = year(s) + dateOf(s).getMonth() / 12,
-                    pu = perUserCost(p, yr),
-                    fixed = hostBill({ ...p, users: 0 }, yr).total,
+                  const { perUser: pu, fixed } = hosting(s, p),
                     per = p.price - pu,
-                    cost = teamCostOf(s, p.id) + fixed,
+                    cost = books(s).crews[p.id] + fixed,
                     be = per > 0 ? cost / per : Infinity;
                   return (
                     <div
@@ -1326,21 +1321,19 @@ export function HostPicker({
   to: string;
   setTo: (v: string) => void;
 }) {
-  const yr = year(s) + dateOf(s).getMonth() / 12;
+  const { options, offline, channel } = hosting(s, p);
   const risk = new Map(reliability(s, p).hosts);
   const rows = [{ v: p.stack.host ?? "", l: stackOpt("host", p.stack.host ?? "")?.l ?? "", rl: 0 }, ...opts].map((o) => ({
     ...o,
-    bill: hostBill(p, yr, o.v).total,
+    bill: options[o.v] ?? options.shared,
     out: risk.get(o.v) ?? 0,
     cur: o.v === p.stack.host,
   }));
-  const offline = isOfflineProduct(p),
-    appStore = appStoreProduct(p, yr);
   return (
     <div className="scroll">
       {offline && (
         <p className="small mute" style={{ marginBottom: 8 }}>
-          {appStore
+          {channel.appStore
             ? tr("Distributed by app stores: there are no servers to host.")
             : tr("Runs on the customer's device: this only pays for the download and update site.")}
         </p>
@@ -1657,10 +1650,7 @@ function LegacyPanel({ s, p }: { s: GameState; p: Product }) {
   );
 }
 function HostCosts({ s, p }: { s: GameState; p: Product }) {
-  const yr = year(s) + dateOf(s).getMonth() / 12;
-  const bill = hostBill(p, yr);
-  const ch = channelOf(p, yr, productAnnualRevenue(s, p));
-  const feeNow = p.mrr > 0 ? p.mrr * ch.feeRate : 0;
+  const { bill, channel: ch } = hosting(s, p);
   const rows: [string, string][] = [];
   if (bill.mode === "hosted") {
     if (p.stack.host === "serverless") rows.push([tr("Serverless base"), fmt$(bill.base)]);
@@ -1678,26 +1668,26 @@ function HostCosts({ s, p }: { s: GameState; p: Product }) {
   if (bill.mode === "none") notes.push(tr("No servers: it runs on the customer's device; the app store distributes it."));
   else if (bill.mode === "distribution") notes.push(tr("No app servers: it runs on the customer's device."));
   if (ch.appStore) {
-    if (ch.platformRate === 0) notes.push(tr("Ads sold directly: no app store fee."));
-    else notes.push(tr("App store fee ({{rate}}%)", { rate: Math.round(ch.platformRate * 100) }));
+    if (ch.platform === 0) notes.push(tr("Ads sold directly: no app store fee."));
+    else notes.push(tr("App store fee ({{rate}}%)", { rate: Math.round(ch.platform * 100) }));
   } else if (p.cat === "game") {
-    if (ch.boxedShare > 0.001)
+    if (ch.boxed > 0.001)
       notes.push(
         tr("Boxed retail: {{share}}% of copies · {{retail}}% retail cut + {{media}} per box", {
-          share: Math.round(ch.boxedShare * 100),
-          retail: Math.round(ch.retailRate * 100),
-          media: fmt$(ch.mediaPerCopy),
+          share: Math.round(ch.boxed * 100),
+          retail: Math.round(ch.retail * 100),
+          media: fmt$(ch.media),
         }),
       );
-    if (ch.platformRate > 0) notes.push(tr("Digital platform fee ({{rate}}%)", { rate: Math.round(ch.platformRate * 100) }));
-    if (ch.feeRate === 0) notes.push(tr("Direct sales: no store fee."));
+    if (ch.platform > 0) notes.push(tr("Digital platform fee ({{rate}}%)", { rate: Math.round(ch.platform * 100) }));
+    if (ch.fee === 0) notes.push(tr("Direct sales: no store fee."));
   } else if (p.cat === "desktop") {
-    if (ch.boxedShare > 0.001)
+    if (ch.boxed > 0.001)
       notes.push(
         tr("Boxed retail: {{share}}% of copies · {{retail}}% retail cut + {{media}} per box", {
-          share: Math.round(ch.boxedShare * 100),
-          retail: Math.round(ch.retailRate * 100),
-          media: fmt$(ch.mediaPerCopy),
+          share: Math.round(ch.boxed * 100),
+          retail: Math.round(ch.retail * 100),
+          media: fmt$(ch.media),
         }),
       );
     else if (p.model === "once") notes.push(tr("Direct downloads: no store fee."));
@@ -1724,10 +1714,10 @@ function HostCosts({ s, p }: { s: GameState; p: Product }) {
           {n}
         </div>
       ))}
-      {feeNow > 0 && (
+      {ch.kept > 0 && (
         <div className="row between small">
           <span className="mute">{tr("Store fees on current revenue")}</span>
-          <span className="num">−{tr("{{v0}}/mo", { v0: fmt$(feeNow) })}</span>
+          <span className="num">−{tr("{{v0}}/mo", { v0: fmt$(ch.kept) })}</span>
         </div>
       )}
     </div>
@@ -2047,21 +2037,6 @@ function History({ s, p }: { s: GameState; p: Product }) {
   );
 }
 
-/** Monthly people cost each product carries: every team's payroll (with employer tax) split by its time shares. */
-function teamCostOf(s: GameState, pid: string) {
-  let c = 0;
-  for (const t of s.teams) {
-    const a = t.alloc.find((x) => x.target.kind === "product" && x.target.id === pid);
-    if (!a) continue;
-    const tot = t.alloc.reduce((q, x) => q + x.share, 0) || 1;
-    const pay = t.members.reduce((q, id) => {
-      const m = s.people.find((x) => x.id === id);
-      return q + (!m || (m.founder && !s.company) ? 0 : m.salary * (m.founder ? 1 : 1 + employerSS(s, m)));
-    }, 0);
-    c += (pay * a.share) / tot;
-  }
-  return c;
-}
 /** All products together: totals, a breakdown per product and combined charts. */
 function productReceipts(s: GameState) {
   const names = [...new Set(s.products.map((p) => p.name))];
@@ -2093,8 +2068,8 @@ function Portfolio({ s, pick }: { s: GameState; pick: (id: string) => void }) {
   const tickets = live.reduce((a, x) => a + (x.users / 400) * (1 + x.bugs / 25), 0),
     bugs = P.reduce((a, x) => a + x.bugs, 0);
   const rows = P.map((x) => {
-    const host = hostingOf(x, s),
-      team = teamCostOf(s, x.id),
+    const host = books(s).hosts[x.id],
+      team = books(s).crews[x.id],
       rev = x.mrr;
     return { x, host, team, rev, net: rev - host - team };
   });

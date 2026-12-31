@@ -122,3 +122,21 @@ export function cityAreas(city: string, cc: string, streets?: Record<string, str
   const named = DISTRICTS[city]?.map(([n]) => n) ?? streets?.[city];
   return named?.length ? named : genericAreas(cc).map(([n]) => n);
 }
+const STREETS: Record<string, string[]> = {
+  iev: ["Podil", "Pechersk", "Lukianivka", "Poznyaky"],
+  lwo: ["Old Town", "Pidzamche", "Halytskyi"],
+  hrk: ["Centre", "Nauky Avenue", "Pushkinska", "Kholodna Hora"],
+  bcn: ["Poblenou", "Eixample", "Gràcia", "22@", "Sants"],
+  mad: ["Chamberí", "Salamanca", "Malasaña", "Castellana"],
+  vlc: ["Ruzafa", "El Carmen", "Benimaclet"],
+  lis: ["Chiado", "Alcântara", "Marvila"],
+  ber: ["Kreuzberg", "Mitte", "Friedrichshain"],
+  lon: ["Shoreditch", "Soho", "King's Cross"],
+  par: ["Le Marais", "Sentier", "Bastille"],
+  krk: ["Kazimierz", "Zabłocie"],
+  blr: ["Koramangala", "Indiranagar", "Whitefield"],
+  mex: ["Roma Norte", "Polanco", "Condesa"],
+  bue: ["Palermo", "San Telmo", "Puerto Madero"],
+};
+/** [#314] Neighbourhood names for an office listing: real districts first, then curated streets, then localized generic areas. */
+export const listingAreas = (city: string, cc: string) => cityAreas(city, cc, STREETS);

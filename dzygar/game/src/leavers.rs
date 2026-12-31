@@ -197,8 +197,8 @@ pub struct Why {
     pub pay: f64,
     pub regret: Option<bool>,
 }
-pub fn record(s: &mut GameState, i: usize, why: Why) {
-    let p = &s.people[i];
+/// Someone's record if they left today, before knowing why.
+pub fn file_of(s: &GameState, p: &Person) -> ExitRec {
     let team = s.teams.iter().find(|t| t.members.contains(&p.id));
     let mut best: Option<(&String, f64)> = None;
     for (k, v) in &p.tp {
@@ -206,6 +206,28 @@ pub fn record(s: &mut GameState, i: usize, why: Why) {
             best = Some((k, v.0));
         }
     }
+    ExitRec {
+        d: s.day,
+        id: p.id.clone(),
+        name: p.name.clone(),
+        role: role_label(&p.role).into(),
+        level: p.level,
+        days: Num(*s.day - *p.hired),
+        morale: Num(round(*p.morale)),
+        rid: Some(p.role.clone()),
+        track: Some(p.track.clone()),
+        team: team.map(|t| t.id.clone()),
+        mode: p.mode.clone(),
+        office: p.office.clone(),
+        tech: best.map(|(k, _)| k.clone()),
+        salary: Some(p.salary),
+        skill: Some(Num(round(craft(p).1))),
+        ..ExitRec::default()
+    }
+}
+pub fn record(s: &mut GameState, i: usize, why: Why) {
+    let p = &s.people[i];
+    let team = s.teams.iter().find(|t| t.members.contains(&p.id));
     // their whole file, as they were on the last day
     let mut file = p.clone();
     file.activities = Vec::new();
@@ -215,32 +237,15 @@ pub fn record(s: &mut GameState, i: usize, why: Why) {
         ..x
     });
     let exit = ExitRec {
-        d: s.day,
-        id: p.id.clone(),
-        name: p.name.clone(),
-        role: role_label(&p.role).into(),
-        level: p.level,
-        days: Num(*s.day - *p.hired),
         kind: why.kind.into(),
         to: p.left_for.clone(),
         reasons: why.reasons,
         pay: Num(round(why.pay * 100.0) / 100.0),
-        morale: Num(round(*p.morale)),
         regret: why.regret,
         hr: why.hr,
-        rid: Some(p.role.clone()),
-        track: Some(p.track.clone()),
-        team: team.map(|t| t.id.clone()),
-        mode: p.mode.clone(),
-        office: p.office.clone(),
-        tech: best.map(|(k, _)| k.clone()),
-        salary: Some(p.salary),
         replaced: p.replacing,
-        skill: Some(Num(round(craft(p).1))),
         snap,
-        asked: None,
-        back: None,
-        review: None,
+        ..file_of(s, p)
     };
     let exits = s.exits.get_or_insert_default();
     exits.push(exit);

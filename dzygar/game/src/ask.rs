@@ -13,10 +13,11 @@ use crate::permits::{self, Worker};
 use crate::ranking::{rank_at, year_month};
 use crate::state::{GameState, Okr};
 use crate::{
-    alerts, banks, budget, client_page, clients, companies, cuts, exec, first_steps, forecast,
-    goals, group_page, hiring, job_market, layoffs, league, ma_history, movers, my_job, offices,
-    orgs, payreview, people_page, plans, privacy, product_advice, pulse, quarter, reliability,
-    relocation, seats, severance, strategist, strategy, team_page, vacations,
+    alerts, banks, books_page, budget, client_page, clients, companies, cuts, employment_page,
+    equipment_page, exec, first_steps, forecast, goals, group_page, hiring, hosting, job_market,
+    layoffs, league, ma_history, movers, my_job, office_page, offices, orgs, payreview,
+    people_page, plans, privacy, product_advice, pulse, quarter, registration_page, reliability,
+    relocation, seats, severance, strategist, strategy, team_page, turnover, vacations,
 };
 
 #[derive(Deserialize)]
@@ -259,6 +260,50 @@ enum Question {
     Cuts,
     /// what holds the company back, as far as your advisor sees
     Advisor,
+    /// the offices: desks, costs, letting and the ones on the market; what those for sale cost with a mortgage;
+    /// and the weeks a tenant takes at a rent
+    Offices,
+    ToBuy {
+        down: Num,
+        years: Num,
+    },
+    LetWait {
+        id: String,
+        ask: Num,
+    },
+    /// office prices in every city
+    CityPrices,
+    /// what a home you let is worth, or your own
+    HomeWorth {
+        id: Option<String>,
+    },
+    /// how everyone is employed, your companies abroad and the ones that employ people for you
+    Employment,
+    /// a month's running costs, what the company owns, its tax and why the last months went as they did
+    Books,
+    /// what running and selling a product costs, in some year and for some yearly sales
+    Hosting {
+        product: hosting::Sold,
+        year: Option<Num>,
+        annual: Option<Num>,
+    },
+    /// everyone's equipment, what's in the shop does, and what new people get
+    Equipment,
+    /// where and how to register a company, and what working without one has built up
+    Registering,
+    /// who left, why, and who still has to be replaced
+    Leavers,
+    /// employing people in a country
+    Abroad {
+        cc: String,
+    },
+    /// the ways to take someone on, for where they live and how they'd work
+    Ways {
+        cc: String,
+        mode: String,
+        salary: Num,
+        office: Option<String>,
+    },
     /// all of it, for the tests
     Everything,
     // What the chiefs would say, for the tests and the bots (`src/testPlay.ts`); the game shows it once a meeting is held.
@@ -400,6 +445,39 @@ pub fn answer(s: &GameState, question: &[u8]) -> Result<Vec<u8>, &'static str> {
             &role,
             product.as_deref(),
             clients,
+        )),
+        Question::Offices => json(&office_page::page(s)),
+        Question::ToBuy { down, years } => json(&office_page::to_buy(s, *down, *years)),
+        Question::LetWait { id, ask } => json(&office_page::weeks(s, &id, *ask)),
+        Question::CityPrices => json(&office_page::city_prices(s)),
+        Question::HomeWorth { id } => json(&office_page::home_worth(s, id.as_deref())),
+        Question::Employment => json(&employment_page::page(s)),
+        Question::Books => json(&books_page::page(s)),
+        Question::Hosting {
+            product,
+            year,
+            annual,
+        } => json(&hosting::costs(
+            s,
+            product,
+            year.map(|y| *y),
+            annual.map(|v| *v),
+        )),
+        Question::Equipment => json(&equipment_page::page(s)),
+        Question::Registering => json(&registration_page::page(s)),
+        Question::Leavers => json(&turnover::page(s)),
+        Question::Abroad { cc } => json(&employment_page::abroad(s, &cc)),
+        Question::Ways {
+            cc,
+            mode,
+            salary,
+            office,
+        } => json(&employment_page::ways(
+            s,
+            &cc,
+            &mode,
+            *salary,
+            office.as_deref(),
         )),
         Question::Cuts => json(&cuts::cost_cuts(s)),
         Question::Advisor => {

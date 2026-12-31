@@ -1,5 +1,6 @@
 //! Homes you let out, and what offices are worth at the end of a month (`src/engine/property.ts`,
 //! `src/engine/data/propRules.ts`, `src/engine/valuation.ts`, `officeMonthEnd` in `src/engine/offices.ts`).
+use serde::Serialize;
 use serde_json::json;
 
 use crate::feed::{Value, feed, msg};
@@ -9,7 +10,8 @@ use crate::json::Num;
 use crate::leavers::first_word;
 use crate::living::tax_rate;
 use crate::money::exchange;
-use crate::state::{GameState, Office, Property};
+use crate::offices::city_price;
+use crate::state::{FeedMessage, GameState, Office, Property};
 use crate::tables::{HOME_CITY, interp, tables};
 
 /// Days before the same advice comes again.
@@ -206,26 +208,68 @@ pub fn condition(cond: f64) -> (&'static str, f64) {
         _ => ("Needs work", 0.75),
     }
 }
+/// What a building is worth, from the market price of its size and area and what changes it.
+#[derive(Serialize)]
+pub struct Estimate {
+    pub value: f64,
+    base: f64,
+    parts: Vec<Part>,
+}
+#[derive(Serialize)]
+pub struct Part {
+    l: FeedMessage,
+    f: f64,
+    why: FeedMessage,
+}
+pub fn part(l: FeedMessage, f: f64, why: FeedMessage) -> Part {
+    Part { l, f, why }
+}
+impl Estimate {
+    pub fn new(base: f64, parts: Vec<Part>) -> Self {
+        let value = parts.iter().fold(base, |a, p| a * p.f);
+        Self {
+            value: round(value / 500.0) * 500.0,
+            base,
+            parts,
+        }
+    }
+}
+/// What investors ask of an office's rent a year.
+const YIELD: f64 = 0.07;
 /// What an office is worth: its size at the city's price, its condition, its tenant and its own ups and downs.
-fn office_value(s: &GameState, o: &Office) -> f64 {
-    let t = tables();
-    let square = t
-        .cities
-        .get(&o.city)
-        .map_or(0.0, |c| c.price * interp(&t.cycles[c.cycle], s.year_part()));
-    let base = *o.m2 * square;
-    let state = condition(*o.cond).1;
-    let mut value = base * state;
+pub fn estimate(s: &GameState, o: &Office) -> Estimate {
+    let square = tables().cities.get(&o.city);
+    let base = *o.m2 * square.map_or(0.0, |c| city_price(s, c));
+    let (state, f) = condition(*o.cond);
+    let mut parts = vec![part(
+        msg("Condition: {{v}}", &[("v", msg(state, &[]).into())]),
+        f,
+        msg(
+            "{{v0}}/100; wears ≈3 points a year, renovate to restore",
+            &[("v0", round(*o.cond).into())],
+        ),
+    )];
     if let Some(x) = o.sublet.as_ref().filter(|x| x.whole == Some(true)) {
-        // investors pay for the income, at a 7% yield
-        let income = (*x.rent * 12.0) / 0.07;
-        let market = base * state;
-        value *= (0.5 + (0.5 * income) / market).clamp(0.8, 1.3);
+        let year = *x.rent * 12.0;
+        let income = year / YIELD;
+        parts.push(part(
+            msg("Let to {{v0}}", &[("v0", x.who.clone().into())]),
+            (0.5 + (0.5 * income) / (base * f)).clamp(0.8, 1.3),
+            msg(
+                "investors pay for the income: {{v0}}k a year at a {{v1}}% yield is worth {{v2}}k",
+                &[
+                    ("v0", round(year / 1_000.0).into()),
+                    ("v1", round(YIELD * 100.0).into()),
+                    ("v2", round(income / 1_000.0).into()),
+                ],
+            ),
+        ));
     }
     if let Some(own) = o.idio.filter(|x| **x != 0.0) {
-        value *= exp(*own);
+        let why = "its own ups and downs around the city index (Case & Shiller 1987)";
+        parts.push(part(msg("This building", &[]), exp(*own), msg(why, &[])));
     }
-    round(value / 500.0) * 500.0
+    Estimate::new(base, parts)
 }
 
 /// The end of a month for what you own: prices move, someone suggests selling, and office mortgages go down.
@@ -237,7 +281,7 @@ pub fn offices_month(s: &mut GameState) {
         if !s.offices[i].own {
             continue;
         }
-        let value = office_value(s, &s.offices[i]);
+        let value = estimate(s, &s.offices[i]).value;
         let o = &mut s.offices[i];
         o.value = Num(value);
         let Some(l) = &mut o.loan else {

@@ -1,6 +1,6 @@
 //! Renting, buying, doing up and subletting offices, and estate agencies' searches (`src/engine/offices.ts`,
 //! `src/engine/agents.ts`, `src/engine/extensions.ts`).
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::actions::Reply;
 use crate::careers::log_career;
@@ -200,6 +200,46 @@ fn from_listing(s: &GameState, l: &OfficeListing) -> Office {
         ..Office::default()
     }
 }
+/// What buying an office at a price means: the loan, its payment, what you pay first, and whether the bank agrees.
+#[derive(Serialize)]
+pub struct Mortgage {
+    pub loan: f64,
+    pub rate: f64,
+    pub pay: f64,
+    pub upfront: f64,
+    pub down: f64,
+    pub why: Option<FeedMessage>,
+}
+pub fn mortgage(s: &GameState, price: f64, down: f64, years: f64) -> Mortgage {
+    let down = down.clamp(1.0 - LENDS, 1.0);
+    let loan = round(price * (1.0 - down));
+    let rate = office_rate(s);
+    let pay = if loan == 0.0 {
+        0.0
+    } else {
+        round(annuity(loan, rate, years * 12.0))
+    };
+    let last = &s.monthly[s.monthly.len().saturating_sub(3)..];
+    let sales = last.iter().fold(0.0, |a, m| a + *m.rev) / last.len().max(1) as f64;
+    let why = (loan != 0.0 && pay > sales * 0.4).then(|| {
+        msg(
+            "The bank wants the payment ({{v0}}) under 40% of monthly revenue ({{v1}}).",
+            &[
+                ("v0", euros(pay).into()),
+                ("v1", euros(round(sales)).into()),
+            ],
+        )
+    });
+    Mortgage {
+        loan,
+        rate,
+        pay,
+        // about 10% of taxes and notary
+        upfront: round(price * down + price * 0.1),
+        down,
+        why,
+    }
+}
 pub fn buy(s: &mut GameState, id: &str, down: Option<f64>, years: Option<f64>) -> Reply {
     let l = s.office_market.iter().find(|x| x.id == id).cloned();
     let Some(l) = l.filter(|l| l.kind == "office") else {
@@ -209,26 +249,17 @@ pub fn buy(s: &mut GameState, id: &str, down: Option<f64>, years: Option<f64>) -
         return say("Only a limited company can buy property.");
     }
     let (down, years) = (down.unwrap_or(0.4), years.unwrap_or(15.0));
-    let down = down.clamp(1.0 - LENDS, 1.0);
     let price = *l.price;
-    let loan = round(price * (1.0 - down));
-    let rate = office_rate(s);
-    let pay = if loan == 0.0 {
-        0.0
-    } else {
-        round(annuity(loan, rate, years * 12.0))
-    };
-    let upfront = round(price * down + price * 0.1);
-    let last = &s.monthly[s.monthly.len().saturating_sub(3)..];
-    let sales = last.iter().fold(0.0, |a, m| a + *m.rev) / last.len().max(1) as f64;
-    if loan != 0.0 && pay > sales * 0.4 {
-        return Some(msg(
-            "The bank wants the payment ({{v0}}) under 40% of monthly revenue ({{v1}}).",
-            &[
-                ("v0", euros(pay).into()),
-                ("v1", euros(round(sales)).into()),
-            ],
-        ));
+    let Mortgage {
+        loan,
+        rate,
+        pay,
+        upfront,
+        down,
+        why,
+    } = mortgage(s, price, down, years);
+    if why.is_some() {
+        return why;
     }
     let part = || ("v1", Value::from(round(down * 100.0)));
     if *s.cash < upfront {
@@ -609,16 +640,41 @@ pub fn set_desks(s: &mut GameState, id: &str, n: f64) -> Reply {
         ],
     ))
 }
+/// Works an office can have done: by square metre at 1998 prices, the days they take and the condition they leave.
+pub struct Works {
+    pub kind: &'static str,
+    pub label: &'static str,
+    per: f64,
+    pub days: f64,
+    pub to: f64,
+}
+pub const WORKS: [Works; 2] = [
+    Works {
+        kind: "light",
+        label: "Refresh: paint, lights, furniture",
+        per: 120.0,
+        days: 21.0,
+        to: 75.0,
+    },
+    Works {
+        kind: "full",
+        label: "Full renovation: floors, AC, acoustics",
+        per: 380.0,
+        days: 60.0,
+        to: 95.0,
+    },
+];
+pub fn works_cost(s: &GameState, o: &Office, w: &Works) -> f64 {
+    let prices = pow(1.025, s.year_part() - 1998.0);
+    round((*o.m2 * w.per * prices) / 100.0) * 100.0
+}
 pub fn renovate(s: &mut GameState, id: &str, kind: &str) -> Reply {
     let at = find(s, id).filter(|i| s.offices[*i].kind != "cowork");
     let Some(at) = at else {
         return say("You can't renovate a coworking space.");
     };
-    let (label, per, days, to) = match kind {
-        "light" => ("Refresh: paint, lights, furniture", 120.0, 21.0, 75.0),
-        "full" => ("Full renovation: floors, AC, acoustics", 380.0, 60.0, 95.0),
-        _ => return None,
-    };
+    let w = WORKS.iter().find(|w| w.kind == kind)?;
+    let (label, days, to) = (w.label, w.days, w.to);
     let o = &s.offices[at];
     if o.reno_until.is_some_and(|d| *d != 0.0 && *s.day < *d) {
         return say("The builders are already in.");
@@ -626,8 +682,7 @@ pub fn renovate(s: &mut GameState, id: &str, kind: &str) -> Reply {
     if *o.cond >= to {
         return say("It's already in better shape than that.");
     }
-    let prices = pow(1.025, s.year_part() - 1998.0);
-    let cost = round((*o.m2 * per * prices) / 100.0) * 100.0;
+    let cost = works_cost(s, o, w);
     if *s.cash < cost {
         return Some(msg("It costs {{v0}}.", &[("v0", euros(cost).into())]));
     }

@@ -4,7 +4,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Office, Person } from "../engine";
-import { defaultHireOffice, hiringPrefs } from "../engine/offices";
+import { officePage } from "../engine/offices";
 import { setLang } from "../i18n";
 import { JobForm, Team } from "./screens/Team";
 
@@ -71,13 +71,13 @@ describe("[#298] hiring-country preferences UI", () => {
     expect(html).toContain("Hiring preference for Germany");
     expect(html).toMatch(/Hiring preference for Germany[\s\S]*?aria-pressed="true">Prefer/);
     expect(html).toMatch(/Hiring preference for Spain[\s\S]*?aria-pressed="true">Avoid/);
-    expect(hiringPrefs(s)).toEqual({ prefer: ["DE"], avoid: ["ES"] });
+    expect(officePage(s)).toMatchObject({ prefer: ["DE"], avoid: ["ES"] });
   });
 
   it("defaults the job form to a preferred office with room", () => {
     const { s, ber } = setup(299);
     act(s, { t: "hiringPref", cc: "DE", pref: "prefer" });
-    expect(defaultHireOffice(s, "hybrid")).toBe(ber.id);
+    expect(officePage(s).hire.hybrid).toBe(ber.id);
     const html = renderToStaticMarkup(createElement(JobForm, { s, close: () => {} }));
     expect(html).toContain('value="of-ber" selected=""');
   });

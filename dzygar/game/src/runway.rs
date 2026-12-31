@@ -27,18 +27,17 @@ pub struct Pace {
 }
 /// Pay with the employer's part, the companies that employ people for you, and your companies abroad.
 pub fn payroll(s: &GameState) -> f64 {
-    let paid =
-        |p: &&crate::state::Person| !(is_founder(p) && s.company.is_none()) && p.service.is_none();
-    let all = s.people.iter().filter(paid).fold(0.0, |a, p| {
-        let own = is_founder(p);
-        a + *p.salary
-            * if own {
-                1.0
-            } else {
-                1.0 + employer_security(s, p)
-            }
-    });
+    let all = s.people.iter().fold(0.0, |a, p| a + cost_of(s, p));
     all + providers(s) + entities(s)
+}
+/// Someone's pay a month, with the employer's part.
+pub fn cost_of(s: &GameState, p: &crate::state::Person) -> f64 {
+    let own = is_founder(p);
+    if (own && s.company.is_none()) || p.service.is_some() {
+        return 0.0;
+    }
+    let extra = if own { 0.0 } else { employer_security(s, p) };
+    *p.salary * (1.0 + extra)
 }
 pub fn burn(s: &GameState) -> f64 {
     payroll(s) + rent(s) + hosting_now(s) + perks_monthly(s) + self_employed(s) - sublets(s)

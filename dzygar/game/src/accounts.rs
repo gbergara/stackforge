@@ -2,6 +2,8 @@
 //! `src/engine/tax.ts`).
 use std::collections::HashMap;
 
+use serde::Serialize;
+
 use crate::careers::log_career;
 use crate::crew::{is_c_level, is_founder};
 use crate::dayjob::pending;
@@ -49,11 +51,31 @@ fn cost(s: &mut GameState, cat: &str, v: f64) {
     }
 }
 
+/// What running a product costs a month.
+#[derive(Clone, Default, Serialize)]
+pub struct Bill {
+    /// "hosted" on servers, only a "distribution" site for downloads, or "none"
+    pub mode: &'static str,
+    pub servers: f64,
+    pub base: f64,
+    pub traffic: f64,
+    pub gb: f64,
+    pub licence: f64,
+    pub ai: f64,
+    pub requests: f64,
+    /// running code on demand
+    pub serverless: f64,
+    pub total: f64,
+}
 /// What a product's hosting costs a month: servers, traffic, licences, AI and requests.
 pub fn hosting(p: &Product, y: f64) -> f64 {
     if p.stage == "dev" {
         return 0.0;
     }
+    bill(p, y).total
+}
+/// The same, line by line, for one that isn't out yet too.
+pub fn bill(p: &Product, y: f64) -> Bill {
     let h = &tables().hosting;
     let users = p.users.max(0.0);
     let kind = p.stack.host.as_deref().filter(|k| h.base.contains_key(*k));
@@ -71,29 +93,39 @@ pub fn hosting(p: &Product, y: f64) -> f64 {
         (users * size * (1.0 - interp(boxed, y))) / 1_024.0
     });
     if !needs_servers(p) {
-        return if in_app_store(p, y) {
-            0.0
-        } else {
-            round(base + downloads * gigabyte)
+        if in_app_store(p, y) {
+            return Bill {
+                mode: "none",
+                ..Bill::default()
+            };
+        }
+        let traffic = downloads * gigabyte;
+        return Bill {
+            mode: "distribution",
+            base,
+            traffic,
+            gb: downloads,
+            total: round(base + traffic),
+            ..Bill::default()
         };
     }
     let pages = match cat {
         "desktop" => 30.0,
         _ => h.pages.get(cat).copied().unwrap_or(30.0),
     };
-    let traffic = (users * pages * geometric(&h.page, y)) / 1_024.0 + downloads;
+    let gb = (users * pages * geometric(&h.page, y)) / 1_024.0 + downloads;
     let mut servers = (users / (SERVER * pow(2.0, (y - 1_995.0) / 3.0)))
         .ceil()
         .max(1.0);
     if kind == "closet" {
         // more lines into the office
-        servers = servers.max((traffic / geometric(&h.line, y)).ceil());
+        servers = servers.max((gb / geometric(&h.line, y)).ceil());
     }
     let demand = kind == "serverless";
-    let running = if demand { base } else { servers * base };
+    let base = if demand { base } else { servers * base };
     let licences = [&p.stack.backend, &p.stack.db].into_iter().flatten();
     let licences = licences.filter_map(|v| h.licence.get(v));
-    let licences = licences.fold(0.0, |a, t| a + geometric(t, y) * servers);
+    let licence = licences.fold(0.0, |a, t| a + geometric(t, y) * servers);
     let ai = if cat == "ai" && y >= 2_023.0 {
         users * geometric(&h.ai, y)
     } else {
@@ -101,12 +133,24 @@ pub fn hosting(p: &Product, y: f64) -> f64 {
     };
     let calls = h.calls.get(cat);
     let requests = calls.map_or(0.0, |n| (users * n * geometric(&h.request, y)) / 1e6);
-    let code = if demand { users * ON_DEMAND } else { 0.0 };
-    round(running + traffic * gigabyte + licences + (ai + requests + code))
+    let serverless = if demand { users * ON_DEMAND } else { 0.0 };
+    let traffic = gb * gigabyte;
+    Bill {
+        mode: "hosted",
+        servers,
+        base,
+        traffic,
+        gb,
+        licence,
+        ai,
+        requests,
+        serverless,
+        total: round(base + traffic + licence + (ai + requests + serverless)),
+    }
 }
 
 /// The part stores and shops keep of what a product earns.
-fn commission(p: &Product, y: f64, annual: f64) -> f64 {
+pub fn commission(p: &Product, y: f64, annual: f64) -> f64 {
     let (once, ads) = (p.model == "once", p.model == "ads");
     if ads && (p.cat == "game" || in_app_store(p, y)) {
         return 0.0;
@@ -118,7 +162,7 @@ fn commission(p: &Product, y: f64, annual: f64) -> f64 {
     }
 }
 /// What a product sells in a year: twelve times this month, or the last twelve in the books if that's more.
-fn yearly_sales(s: &GameState, p: &Product) -> f64 {
+pub fn yearly_sales(s: &GameState, p: &Product) -> f64 {
     let last = &s.monthly[s.monthly.len().saturating_sub(12)..];
     let all = last.iter().map(|m| &m.books.rev).chain([&s.books.rev]);
     let own = |k: &str| k.split('|').nth(1) == Some(&p.name);
@@ -126,6 +170,25 @@ fn yearly_sales(s: &GameState, p: &Product) -> f64 {
     sold.fold(0.0, |a, (_, v)| a + **v).max(*p.mrr * 12.0)
 }
 
+/// What new self-employed pay a month in Spain, and for how many months: Ley 11/2013, Ley 6/2017, RDL 13/2022.
+pub fn flat_start(y: f64) -> Option<(f64, f64)> {
+    match y {
+        2023.0.. => Some((80.0, 12.0)),
+        2019.0.. => Some((60.0, 12.0)),
+        2018.0.. => Some((50.0, 12.0)),
+        2013.0.. => Some((50.0, 6.0)),
+        _ => None,
+    }
+}
+/// The cheaper start you're on, with the months left.
+pub fn starting(s: &GameState) -> Option<(f64, f64)> {
+    let day = s
+        .reg_day
+        .filter(|_| !s.no_plana && s.home_country() == "ES")?;
+    let (flat, most) = flat_start(Date::new(&s.start, *day)?.year() as f64)?;
+    let left = most - (*s.day - *day) / 30.4;
+    (left > 0.0).then_some((flat, left))
+}
 /// What the self-employed pay a month, with the cheaper start of new ones.
 pub fn self_employed(s: &GameState) -> f64 {
     if s.company.is_none() {
@@ -134,19 +197,8 @@ pub fn self_employed(s: &GameState) -> f64 {
     let (cc, y) = (s.home_country(), s.year());
     let new = s.reg_day.filter(|_| !s.no_plana);
     let months = new.map_or(f64::INFINITY, |d| (*s.day - *d) / 30.4);
-    if cc == "ES" {
-        let year = new.and_then(|d| Date::new(&s.start, *d));
-        // Ley 11/2013, Ley 6/2017, RDL 13/2022
-        let (flat, most) = match year.map_or(0, |d| d.year()) {
-            ..2013 => (0.0, 0.0),
-            2013..2018 => (50.0, 6.0),
-            2018 => (50.0, 12.0),
-            2019..2023 => (60.0, 12.0),
-            _ => (80.0, 12.0),
-        };
-        if new.is_some_and(|d| *s.day - *d < most * 30.4) {
-            return flat;
-        }
+    if let Some((flat, _)) = starting(s) {
+        return flat;
     } else if let Some((x, k)) = scheme(cc, y)
         && let Some((most, flat)) = x.start
         && months < most

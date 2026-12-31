@@ -67,16 +67,23 @@ pub fn cycle(s: &GameState, c: &City) -> f64 {
 pub fn desk_rent(s: &GameState, c: &City) -> f64 {
     round((c.desk * cycle(s, c)) / 5.0) * 5.0
 }
+/// A square metre of office this month, rented and bought.
+pub fn city_rent(s: &GameState, c: &City) -> f64 {
+    c.rent * cycle(s, c)
+}
+pub fn city_price(s: &GameState, c: &City) -> f64 {
+    c.price * cycle(s, c)
+}
 /// What an office would let for a month.
 pub fn market_rent(s: &GameState, at: &str, m2: f64, cond: f64) -> f64 {
     let c = city(at);
-    round((c.rent * cycle(s, c) * m2 * condition(cond).1) / 50.0) * 50.0
+    round((city_rent(s, c) * m2 * condition(cond).1) / 50.0) * 50.0
 }
-fn rent_for(s: &GameState, o: &Office) -> f64 {
+pub fn rent_for(s: &GameState, o: &Office) -> f64 {
     market_rent(s, &o.city, *o.m2, *o.cond)
 }
 /// Weeks until a tenant comes, asking this much: far longer above the market.
-fn wait(s: &GameState, o: &Office, ask: f64) -> f64 {
+pub fn wait(s: &GameState, o: &Office, ask: f64) -> f64 {
     let hurry = cycle(s, city(&o.city)).min(1.4);
     1.0 / (0.1 * pow(ask / rent_for(s, o), -5.0) * hurry).min(0.6)
 }

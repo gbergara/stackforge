@@ -2,8 +2,10 @@
 // card, and asks a month and a week before a contract ends.
 import { act, freelanceNotices, newGame } from "../testPlay";
 import { describe, expect, it } from "vitest";
-import { atRisk, riskWhy } from "./employment";
+import { say } from "../i18n/messages";
+import { atRisk, contractOf } from "./employment";
 
+const why = ({ s, f }: ReturnType<typeof withFreelancer>) => contractOf(s, f).why.map(say).join(" ");
 const withFreelancer = (years: number) => {
   const s = newGame(1, "mad");
   act(s, { t: "register", name: "Testco", form: "llc" } as never);
@@ -17,11 +19,10 @@ const withFreelancer = (years: number) => {
 
 describe("[#221] freelancers and inspections", () => {
   it("after a year the reasons say it: freelancing only for you, renewed again and again", () => {
-    const { s, f } = withFreelancer(2);
-    const why = riskWhy(s, f);
-    expect(why.join(" ")).toContain("renewed again and again");
-    expect(why.join(" ")).toContain("over a year");
-    expect(riskWhy(withFreelancer(0.3).s, withFreelancer(0.3).f).join(" ")).toContain("under a year");
+    const long = why(withFreelancer(2));
+    expect(long).toContain("renewed again and again");
+    expect(long).toContain("over a year");
+    expect(why(withFreelancer(0.3))).toContain("under a year");
   });
   it("a month before the end, a mail asks: renew or let it end", () => {
     const { s } = withFreelancer(0.5);

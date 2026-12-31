@@ -2,11 +2,11 @@
 //! `src/engine/property.ts`, `homeValue` in `src/engine/valuation.ts`).
 use crate::dayjob::{book_kind, note_kind};
 use crate::feed::{feed, msg};
-use crate::js::{euros, exp, round, text};
+use crate::js::{euros, exp, fixed, round, text};
 use crate::json::Num;
 use crate::offices::{city, cycle, osm};
-use crate::property::{label, month, rooms_of};
-use crate::state::{GameState, HomeListing, Property, PropertyTenant};
+use crate::property::{Estimate, label, month, part, rooms_of};
+use crate::state::{GameState, GameStateHome, HomeListing, Property, PropertyTenant};
 use crate::tables::{HOME_CITY, Home, interp, tables};
 
 /// A square metre to buy in Spain, by year.
@@ -43,27 +43,78 @@ pub struct Worth<'a> {
     /// whether a tenant lives there, and pays
     pub tenant: Option<bool>,
 }
-pub fn value(s: &GameState, h: &Worth) -> f64 {
-    let mut v = price(s, h.kind) * h.f.map_or(1.0, |f| f.0);
+/// Your own home, and one you let.
+pub fn worth_of_home(h: &GameStateHome) -> Worth<'_> {
+    Worth {
+        kind: &h.id,
+        city: h.city.as_deref(),
+        f: h.f,
+        cyc0: h.cyc0,
+        since: Some(h.since),
+        idio: h.idio,
+        tenant: None,
+    }
+}
+pub fn worth_of_let(p: &Property) -> Worth<'_> {
+    Worth {
+        kind: &p.type_,
+        city: p.city.as_deref(),
+        f: p.f,
+        cyc0: p.cyc0,
+        since: Some(p.since),
+        idio: p.idio,
+        tenant: p.tenant.as_ref().map(|t| *t.arrears == 0.0),
+    }
+}
+pub fn estimate(s: &GameState, h: &Worth) -> Estimate {
+    let mut parts = Vec::new();
     let now = drift(s, h.city);
     let then = h.cyc0.map_or(now, |c| c.0);
-    if h.city.is_some_and(|c| !c.is_empty()) && (now / then - 1.0).abs() > 0.001 {
-        v *= now / then;
+    if let Some(at) = h.city.filter(|c| !c.is_empty())
+        && (now / then - 1.0).abs() > 0.001
+    {
+        let name = msg(&city(at).l, &[]);
+        let why = "the city's property cycle against Spain's since you bought";
+        parts.push(part(
+            msg("{{city}} market", &[("city", name.into())]),
+            now / then,
+            msg(why, &[]),
+        ));
     }
-    // about 1% a year of wear (Harding, Rosenthal & Sirmans 2007)
     let years = ((*s.day - h.since.map_or(*s.day, |d| d.0)) / 365.0).max(0.0);
     if years >= 0.5 {
-        v *= (1.0 - 0.01 * years).max(0.85);
+        parts.push(part(
+            msg("Wear and age", &[]),
+            (1.0 - 0.01 * years).max(0.85),
+            msg(
+                "{{v0}} years: ≈1% a year (Harding, Rosenthal & Sirmans 2007)",
+                &[("v0", fixed(years, 1).into())],
+            ),
+        ));
     }
-    v *= match h.tenant {
-        Some(true) => 0.93,
-        Some(false) => 0.85,
-        None => 1.0,
-    };
+    let tenant = h.tenant.map(|pays| {
+        if pays {
+            (
+                "Sitting tenant",
+                0.93,
+                "a buyer can't move in until the lease ends",
+            )
+        } else {
+            ("Tenant not paying", 0.85, "buyers price in a slow eviction")
+        }
+    });
+    if let Some((l, f, why)) = tenant {
+        parts.push(part(msg(l, &[]), f, msg(why, &[])));
+    }
     if let Some(own) = h.idio.filter(|x| **x != 0.0) {
-        v *= exp(*own);
+        let why = "its own ups and downs around the index (Case & Shiller 1987)";
+        parts.push(part(msg("This street", &[]), exp(*own), msg(why, &[])));
     }
-    round(v / 500.0) * 500.0
+    let base = price(s, h.kind) * h.f.map_or(1.0, |f| f.0);
+    Estimate::new(base, parts)
+}
+pub fn value(s: &GameState, h: &Worth) -> f64 {
+    estimate(s, h).value
 }
 
 fn areas(at: &str, house: bool) -> Vec<(&'static str, f64)> {
@@ -204,19 +255,9 @@ pub fn lets(s: &mut GameState) {
         return;
     };
     for p in &mut all {
-        let tenant = p.tenant.as_ref().map(|t| *t.arrears == 0.0);
         let now = drift(s, p.city.as_deref());
         p.cyc0.get_or_insert(Num(now));
-        let worth = Worth {
-            kind: &p.type_,
-            city: p.city.as_deref(),
-            f: p.f,
-            cyc0: p.cyc0,
-            since: Some(p.since),
-            idio: p.idio,
-            tenant,
-        };
-        p.value = Num(value(s, &worth));
+        p.value = Num(value(s, &worth_of_let(p)));
         if p.tenant.is_some() {
             living_there(s, p);
         } else if p.use_.as_deref().is_none_or(|u| u == "let") && s.rng().chance(1.0 / 25.0) {

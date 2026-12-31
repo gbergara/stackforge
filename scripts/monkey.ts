@@ -31,7 +31,7 @@ import {
 } from "../src/testPlay";
 import { changedByHand, pass, play, startRules } from "../src/ui/rules";
 import { terms } from "../src/engine/jobMarket";
-import { deskNeed, roomIn } from "../src/engine/offices";
+import { officeNow } from "../src/engine/offices";
 import { serialize, deserialize } from "../src/engine/state";
 import { desksUsed, officeCap } from "../src/engine/offices";
 import { GEAR, PERKS } from "../src/engine/data/gear";
@@ -173,7 +173,7 @@ type Act = (s: GameState, a: never) => unknown;
  *  remote when it doesn't: don't post a job the game will refuse. */
 const deskMode = (s: GameState) => {
   const hq = s.offices.find((o) => o.id === s.hq);
-  return !s.offices.length || (hq && roomIn(s, hq) >= deskNeed("hybrid")) ? "hybrid" : "remote";
+  return !s.offices.length || (hq && officeNow(s, hq).fits.includes("hybrid")) ? "hybrid" : "remote";
 };
 function ceoRoutine(s: GameState, d: number, A: Act) {
   // after a wind-up, start again: a new company from the founder's savings, as a player would

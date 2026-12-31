@@ -72,7 +72,7 @@ pub fn contracts_to_update(s: &GameState) -> f64 {
     s.people.iter().filter(old).count() as f64
 }
 /// Closed months in profit, counting back from the last, up to three.
-fn profits(s: &GameState) -> f64 {
+pub fn good_months(s: &GameState) -> f64 {
     let last = s.monthly.iter().rev().take(3);
     last.take_while(|m| before_tax(m) > 0.0).count() as f64
 }
@@ -127,7 +127,7 @@ pub fn measure(s: &mut GameState, o: &Okr) -> f64 {
         "rev" => crate::world::my_revenue(s).0,
         "mrr" => recurring(s),
         "runway" => months_left(s),
-        "profit" => profits(s),
+        "profit" => good_months(s),
         "heads" => company_size(s).heads,
         "rpe" => {
             let now = company_size(s);
@@ -415,7 +415,7 @@ impl Meeting<'_> {
         }
         self.add(goal(
             "profit",
-            profits(s),
+            good_months(s),
             3.0,
             is("Three profitable months in a row"),
             is(

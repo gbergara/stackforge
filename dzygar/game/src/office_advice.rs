@@ -1,11 +1,14 @@
 //! When desks run out, the heads of People and Finance suggest an office (`src/engine/officeAdvice.ts`).
+use serde::Serialize;
+
 use crate::careers::role_label;
 use crate::crew::{department, is_founder};
-use crate::desks::{need, room, used, used_all};
+use crate::desks::{need, room, used_all};
 use crate::feed::{FeedText, feed, msg};
-use crate::js::{euros, fixed, pow, round};
+use crate::js::{euros, fixed, pow};
 use crate::leavers::first_word;
-use crate::state::{FeedMessage, GameState, Office, OfficeListing, Person};
+use crate::premises::mortgage;
+use crate::state::{FeedMessage, GameState, OfficeListing, Person};
 use crate::tables::interp;
 
 /// The top of the managers' ladder.
@@ -45,37 +48,6 @@ fn speaker(p: &Person, title: &str) -> FeedMessage {
     )
 }
 
-/// Desks kept for people on their way: moves and hires waiting for a permit.
-fn pending(s: &GameState, o: &Office) -> f64 {
-    let mut n = 0.0;
-    for x in s.permits.iter().flatten() {
-        if x.kind == "move" && x.office.as_ref() == Some(&o.id) {
-            let p = s.people.iter().find(|p| Some(&p.id) == x.pid.as_ref());
-            n += p.map_or(0.0, |p| need(p.mode.as_deref().filter(|m| *m != "remote")));
-        } else if x.kind == "hire"
-            && let Some(h) = &x.hire
-            && h.office.as_ref().unwrap_or(&s.hq) == &o.id
-        {
-            n += need(Some(&h.mode));
-        }
-    }
-    n
-}
-/// Desks left in an office after open posts and people on their way.
-pub fn room_in(s: &GameState, o: &Office) -> f64 {
-    if o.sublet.as_ref().is_some_and(|x| x.whole == Some(true)) {
-        return 0.0;
-    }
-    let here = s
-        .jobs
-        .iter()
-        .filter(|j| j.office.as_ref().unwrap_or(&s.hq) == &o.id);
-    let posts = here.fold(0.0, |a, j| {
-        a + need(Some(&j.remote)) * j.count.map_or(1.0, |c| c.0)
-    });
-    room(s, o) - used(s, o) - posts - pending(s, o)
-}
-
 /// Equal monthly payments for a loan.
 pub fn annuity(amount: f64, yearly: f64, months: f64) -> f64 {
     let r = yearly / 12.0;
@@ -101,10 +73,17 @@ pub fn office_rate(s: &GameState) -> f64 {
 }
 
 /// An office for sale that would do, and what it costs with a mortgage.
+#[derive(Serialize)]
 pub struct Offer {
+    #[serde(rename = "id", serialize_with = "id_of")]
     pub office: OfficeListing,
     pub upfront: f64,
     pub monthly: f64,
+    /// why the bank won't lend for it
+    why: Option<FeedMessage>,
+}
+fn id_of<S: serde::Serializer>(l: &OfficeListing, out: S) -> Result<S::Ok, S::Error> {
+    out.serialize_str(&l.id)
 }
 /// Where the company stands with desks.
 pub struct Desks {
@@ -120,7 +99,10 @@ impl Desks {
     pub fn new(s: &GameState) -> Self {
         let none = s.offices.is_empty();
         let free = if none { 0.0 } else { total(s) - used_all(s) };
-        let left = s.offices.iter().fold(0.0, |a, o| a + room_in(s, o));
+        let left = s
+            .offices
+            .iter()
+            .fold(0.0, |a, o| a + crate::posting::room(s, o));
         let promised = s.jobs.iter().fold(0.0, |a, j| {
             a + need(Some(&j.remote)) * j.count.map_or(1.0, |c| c.0)
         });
@@ -139,8 +121,8 @@ impl Desks {
         let n = fixed(self.promised, 1).into();
         msg(" ({{n}} already promised to open posts)", &[("n", n)]).into()
     }
-    /// The best office to buy for the team.
-    pub fn best(&self, s: &GameState) -> Option<Offer> {
+    /// The offices to buy for the team, the best first.
+    fn options(&self, s: &GameState, n: usize) -> Vec<Offer> {
         let main = s.headquarters().or(s.offices.first()).map(|o| &o.city);
         let key = |l: &OfficeListing| {
             let fit = if *l.desks >= self.needed {
@@ -153,27 +135,60 @@ impl Desks {
         };
         let sale = s.office_market.iter();
         let sale = sale.filter(|l| l.kind == "office" && *l.expires > *s.day);
-        let best = sale.min_by(|a, b| {
-            let (a, b) = (key(a), key(b));
-            let order = a.iter().zip(&b).map(|(x, y)| x.total_cmp(y));
+        let mut sale: Vec<_> = sale.map(|l| (key(l), l)).collect();
+        sale.sort_by(|(a, _), (b, _)| {
+            let order = a.iter().zip(b).map(|(x, y)| x.total_cmp(y));
             order.fold(std::cmp::Ordering::Equal, std::cmp::Ordering::then)
-        })?;
-        let (price, down) = (*best.price, 0.4);
-        let loan = round(price * (1.0 - down));
-        Some(Offer {
-            office: best.clone(),
-            upfront: round(price * down + price * 0.1),
-            monthly: if loan == 0.0 {
-                0.0
-            } else {
-                round(annuity(loan, office_rate(s), 180.0))
-            },
-        })
+        });
+        let offer = |l: &OfficeListing| {
+            let m = mortgage(s, *l.price, 0.4, 15.0);
+            Offer {
+                office: l.clone(),
+                upfront: m.upfront,
+                monthly: m.pay,
+                why: m.why,
+            }
+        };
+        sale.into_iter().take(n).map(|(_, l)| offer(l)).collect()
+    }
+    pub fn best(&self, s: &GameState) -> Option<Offer> {
+        self.options(s, 1).pop()
     }
 }
 /// Desks in all the offices.
 pub fn total(s: &GameState) -> f64 {
     s.offices.iter().fold(0.0, |a, o| a + room(s, o))
+}
+
+/// What the heads of People and Finance say when desks run out.
+#[derive(Serialize)]
+pub struct Advice {
+    who: Option<FeedMessage>,
+    free: f64,
+    posts: FeedText,
+    needed: f64,
+    options: Vec<Offer>,
+}
+pub fn advice(s: &GameState, desks: &Desks) -> Option<Advice> {
+    desks.short.then(|| Advice {
+        who: speakers(s),
+        free: desks.free.max(0.0),
+        posts: desks.posts(),
+        needed: desks.needed,
+        options: desks.options(s, 3),
+    })
+}
+/// The heads of People and Finance, or whoever does it best there.
+fn speakers(s: &GameState) -> Option<FeedMessage> {
+    let people = lead(s, "people").map(|p| speaker(p, "Head of People"));
+    let finance = lead(s, "finance").map(|p| speaker(p, "CFO"));
+    match (people, finance) {
+        (Some(a), Some(b)) => Some(msg(
+            "{{v0}} and {{v1}}",
+            &[("v0", a.into()), ("v1", b.into())],
+        )),
+        (a, b) => a.or(b),
+    }
 }
 
 pub fn office_advice(s: &mut GameState) {
@@ -189,18 +204,7 @@ pub fn office_advice(s: &mut GameState) {
         return;
     }
     s.office_advice_at = Some(s.day);
-    let who = match (lead(s, "people"), lead(s, "finance")) {
-        (Some(a), Some(b)) => msg(
-            "{{v0}} and {{v1}}",
-            &[
-                ("v0", speaker(a, "Head of People").into()),
-                ("v1", speaker(b, "CFO").into()),
-            ],
-        ),
-        (Some(a), None) => speaker(a, "Head of People"),
-        (None, Some(b)) => speaker(b, "CFO"),
-        (None, None) => msg("Your team", &[]),
-    };
+    let who = speakers(s).unwrap_or_else(|| msg("Your team", &[]));
     let option = desks.best(s).map_or_else(
         || {
             msg(

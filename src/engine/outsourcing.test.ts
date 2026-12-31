@@ -16,15 +16,15 @@ import {
 import { describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Offer, type Person } from "./index";
 
-import { employerSS } from "./ledger";
+import { contractOf } from "./employment";
 import { desksUsed, officeMonthly } from "./offices";
-import { entitySetupCost } from "./employment";
+import { abroad } from "./employment";
 import { armOf, companies, spinOuts } from "./group";
 import { groupSubHeads, isOutsourcingSub, outsourcingSubs } from "./outsourcing";
 import type { Sub } from "./acquisitions";
 import { say } from "../i18n/messages";
 import { ranking } from "./ranking";
-import { toReplace, turnover } from "./exits";
+import { leavers, toReplace } from "./exits";
 import type { Org } from "./orgs";
 
 /** Whether a team could become a company of its own: undefined when it isn't a client team, else what stops it. */
@@ -115,7 +115,7 @@ describe("[#266] outsourcing subsidiary", () => {
     team(s, "t1", "Client Squad", [a, b]);
     s.offers.push(offer());
     expect(act(s, { t: "takeOffer", id: "test-offer", team: "t1", share: 1 })).toContain("Contract signed");
-    const cost = entitySetupCost("ES", s),
+    const cost = abroad(s, "ES").cost,
       cash = s.cash;
     const msg = act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     expect(msg).toContain("DeliveryCo");
@@ -159,7 +159,7 @@ describe("[#266] outsourcing subsidiary", () => {
     const s = setup();
     const [a, b] = [hire(s, "Ana Dev", "backend", 3000), hire(s, "Boss Dev", "frontend", 4000)];
     team(s, "t1", "Client Squad", [a, b]);
-    const cost = entitySetupCost("ES", s),
+    const cost = abroad(s, "ES").cost,
       cash = s.cash;
     act(s, { t: "spinOut", team: "t1", name: "DeliveryCo" });
     const x = outsourcingSubs(s)[0]!;
@@ -172,7 +172,7 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(st.revenue).toBe(5000);
     expect(x.earnedRev).toBe(5000);
     expect(st.heads).toBe(2);
-    expect(st.payroll).toBeCloseTo(3000 * (1 + employerSS(s, a)) + 4000 * (1 + employerSS(s, b)), 2);
+    expect(st.payroll).toBeCloseTo(3000 * (1 + contractOf(s, a).rate) + 4000 * (1 + contractOf(s, b).rate), 2);
     // the founder shares the HQ office, so the subsidiary is allocated the desks its people occupy
     const founder = s.people.find((p) => p.founder)!;
     founder.office = "of0";
@@ -299,7 +299,7 @@ describe("[#266] outsourcing subsidiary", () => {
     c.office = "of0";
     const locs = spin(s, "t1")!.places;
     expect(locs.map((l) => `${l.cc}:${l.city}`)).toEqual(expect.arrayContaining(["ES:mad", "PT:lis", "EE:tll"]));
-    expect(locs.find((l) => l.key === "PT:lis")).toMatchObject({ members: 1, cost: entitySetupCost("PT", s) });
+    expect(locs.find((l) => l.key === "PT:lis")).toMatchObject({ members: 1, cost: abroad(s, "PT").cost });
     expect(act(s, { t: "spinOut", team: "t1", name: "Berlin", place: "DE:ber" })).toContain("can't start there");
     const msg = act(s, { t: "spinOut", team: "t1", name: "Lisbon Delivery", place: "PT:lis" });
     expect(msg).toContain("Lisbon Delivery");
@@ -397,7 +397,7 @@ describe("[#266] outsourcing subsidiary", () => {
     expect(outsourcingSubs(s)).toHaveLength(0);
     expect(s.receivables.find((r) => r.id === "i1")!.sub).toBeUndefined();
     expect(s.exits!.filter((e) => e.kind === "sold")).toHaveLength(3);
-    expect(turnover(s).every((y) => y.left === 0)).toBe(true); // they didn't quit
+    expect(leavers(s).years.every((y) => y.left === 0)).toBe(true); // they didn't quit
     expect(toReplace(s)).toHaveLength(0);
     for (let i = 0; i < 40; i++) tick(s); // the game goes on without dangling references
     const back = deserialize(serialize(s));

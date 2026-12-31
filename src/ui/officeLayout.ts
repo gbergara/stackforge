@@ -2,7 +2,7 @@
 // No drawing here (see officeScene.ts), so it can be tested without a browser. Coordinates are floor tiles: +x runs
 // right-down on screen, +y left-down; sprite names are the ones rendered by art/atlas.py.
 import type { GameState, Office } from "../engine";
-import { officeSceneShape } from "../engine/livingOffice";
+import { officeSceneShape } from "./livingOffice";
 
 export type V = [number, number];
 export interface Desk {

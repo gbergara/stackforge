@@ -57,7 +57,7 @@ fn cheer(p: &mut Person, by: f64) {
     p.morale = Num((*p.morale + by).clamp(1.0, 100.0));
 }
 /// What a used one sells for.
-fn resale(s: &GameState, g: &Gear) -> f64 {
+pub fn resale(s: &GameState, g: &Gear) -> f64 {
     let age = (s.year() - g.from).max(1.0);
     let value = g.price * pow(KEEPS, age);
     if g.cat == "pc" {
@@ -66,11 +66,14 @@ fn resale(s: &GameState, g: &Gear) -> f64 {
         round(value).max(1.0)
     }
 }
-/// Buys someone a second-hand computer: one to six years old.
+/// Whether someone sells one second-hand: computers one to six years old.
+pub fn on_offer(g: &Gear, y: f64) -> bool {
+    g.cat == "pc" && g.id != "nopc" && g.from < y && g.from >= y - 6.0
+}
+/// Buys someone a second-hand computer.
 pub fn buy_used(s: &mut GameState, who: &str, id: &str) -> Reply {
     let y = s.year();
-    let used = |g: &&Gear| g.cat == "pc" && g.id != "nopc" && g.from < y && g.from >= y - 6.0;
-    let Some(g) = tables().gear.get(id).filter(used) else {
+    let Some(g) = tables().gear.get(id).filter(|g| on_offer(g, y)) else {
         return say("Nobody is selling one of those right now.");
     };
     let i = s.people.iter().position(|p| p.id == who);

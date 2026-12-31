@@ -12,12 +12,13 @@ use crate::leavers::{depart, first_word};
 use crate::managers::manager;
 use crate::money::spend;
 use crate::outsourcing::{best_pay, entity_monthly, security_rate};
+use crate::registration::has_card;
 use crate::severance::{employment_country, engaged, has_entity, has_or_awaits, office_country};
 use crate::state::{FeedMessage, GameState, GameStateEntitie, GameStateEorAcc, Person};
 use crate::tables::{Provider, tables};
 
 /// The highest risk a year of being taken for an employee that HR lets pass.
-const RISKY: f64 = 0.08;
+pub const RISKY: f64 = 0.08;
 const HALF_YEAR: f64 = 182.0;
 
 /// Whether Legal or People can handle contracts.
@@ -51,34 +52,103 @@ fn account(s: &mut GameState, id: &str) {
     });
 }
 
-/// Chance a year that an inspector finds someone on invoices works like an employee.
-pub fn risk(s: &GameState, p: &Person) -> f64 {
-    if !on_invoice(engaged(s, p)) {
-        return 0.0;
-    }
-    let (cc, y) = (employment_country(s, p), s.year());
-    let laws = tables().strict.get(cc);
-    let strict = laws.map_or(0.35, |t| {
+/// How closely a country's inspectors look at people on invoices, from 0 to 1.
+pub fn strictness(cc: &str, y: f64) -> f64 {
+    tables().strict.get(cc).map_or(0.35, |t| {
         let now = t.iter().rev().find(|(from, _)| y >= *from);
         now.unwrap_or(&t[0]).1
-    });
-    let years = (*s.day - *p.hired) / 365.0;
-    let reports = |x: &Person| x.id != p.id && manager(s, x).is_some_and(|m| m.id == p.id);
-    let manages = p.track == "mgr" || (is_lead(p) && s.people.iter().any(reports));
-    let or = |yes: bool, k: f64| if yes { k } else { 1.0 };
-    let mut r = 0.1
-        * strict
-        * or(years > 1.0, 1.5)
-        * or(years > 3.0, 1.4)
-        * or(manages, 2.0)
-        * or(p.mode.as_deref() != Some("remote"), 2.2);
-    if engaged(s, p) == "freelance" && years < 1.0 {
-        r *= 0.2;
+    })
+}
+/// What an inspector sees of someone on invoices.
+pub struct Contract<'a> {
+    cc: &'a str,
+    strict: f64,
+    years: f64,
+    freelance: bool,
+    /// leads others, works on site, and has their paperwork run by a provider
+    manages: bool,
+    on_site: bool,
+    platform: bool,
+    legal: f64,
+}
+impl<'a> Contract<'a> {
+    pub fn new(s: &'a GameState, p: &'a Person) -> Option<Self> {
+        let kind = engaged(s, p);
+        if !on_invoice(kind) {
+            return None;
+        }
+        let cc = employment_country(s, p);
+        let reports = |x: &Person| x.id != p.id && manager(s, x).is_some_and(|m| m.id == p.id);
+        Some(Self {
+            cc,
+            strict: strictness(cc, s.year()),
+            years: (*s.day - *p.hired) / 365.0,
+            freelance: kind == "freelance",
+            manages: p.track == "mgr" || (is_lead(p) && s.people.iter().any(reports)),
+            on_site: p.mode.as_deref() != Some("remote"),
+            platform: p.cman.as_ref().is_some_and(|c| !c.is_empty()),
+            legal: legal(s),
+        })
     }
-    if p.cman.as_ref().is_some_and(|c| !c.is_empty()) {
-        r *= 0.6;
+    /// Chance a year that an inspector finds they work like an employee.
+    pub fn risk(&self) -> f64 {
+        let or = |yes: bool, k: f64| if yes { k } else { 1.0 };
+        let mut r = 0.1
+            * self.strict
+            * or(self.years > 1.0, 1.5)
+            * or(self.years > 3.0, 1.4)
+            * or(self.manages, 2.0)
+            * or(self.on_site, 2.2);
+        if self.freelance && self.years < 1.0 {
+            r *= 0.2;
+        }
+        if self.platform {
+            r *= 0.6;
+        }
+        (r * (1.0 - 0.5 * self.legal)).min(0.6)
     }
-    (r * (1.0 - 0.5 * legal(s))).min(0.6)
+    /// What makes it so.
+    pub fn why(&self) -> Vec<FeedMessage> {
+        let mut out = vec![match (self.freelance, self.years < 1.0) {
+            (true, true) => "a short freelance contract (under a year) looks like real freelancing",
+            (true, false) => {
+                "freelancing only for you for over a year, renewed again and again: that looks like a job"
+            }
+            _ => "a contractor working only for you",
+        }];
+        if self.years > 3.0 {
+            out.push("with you for over three years");
+        } else if self.years > 1.0 {
+            out.push("with you for over a year");
+        }
+        if self.manages {
+            out.push("manages people, like an employee would");
+        }
+        if self.on_site {
+            out.push("works at your office, on your hours");
+        }
+        let mut out: Vec<_> = out.into_iter().map(|k| msg(k, &[])).collect();
+        if self.strict >= 0.7 {
+            let country = msg(tables().country_name(self.cc), &[]);
+            out.push(msg(
+                "{{country}} inspects disguised employment strictly",
+                &[("country", country.into())],
+            ));
+        }
+        if self.platform {
+            out.push(msg("contractor-management platform: lower risk", &[]));
+        }
+        if self.legal > 0.0 {
+            out.push(msg(
+                "your legal counsel keeps the paperwork clean: lower risk",
+                &[],
+            ));
+        }
+        out
+    }
+}
+pub fn risk(s: &GameState, p: &Person) -> f64 {
+    Contract::new(s, p).map_or(0.0, |c| c.risk())
 }
 /// What it costs then: social security for the months worked, and a fine.
 pub fn exposure(s: &GameState, p: &Person) -> f64 {
@@ -87,22 +157,23 @@ pub fn exposure(s: &GameState, p: &Person) -> f64 {
     round(*p.salary * rate * months * (1.3 - 0.25 * legal(s)))
 }
 
-/// Registering a company in Estonia as an e-resident is cheap and quick.
+/// Registering a company in Estonia as an e-resident is cheap and quick: the state's fee with a year of legal address, and
+/// days.
+pub const ONLINE: (f64, f64) = (465.0, 11.0);
 fn as_eresident(s: &GameState, cc: &str) -> bool {
-    let ready = s.eres.as_ref().is_some_and(|e| *s.day >= *e.ready);
     let home = s.company.as_ref().and_then(|c| c.cc.as_deref());
-    cc == "EE" && ready && home != Some("EE")
+    cc == "EE" && has_card(s) && home != Some("EE")
 }
 pub fn setup_cost(s: &GameState, cc: &str) -> f64 {
     if as_eresident(s, cc) {
-        return 465.0;
+        return ONLINE.0;
     }
     let base = 2_500.0 + 4_000.0 * best_pay(cc).clamp(0.25, 3.0);
     round((base * (1.0 - 0.4 * legal(s))) / 100.0) * 100.0
 }
 pub fn setup_days(s: &GameState, cc: &str) -> f64 {
     if as_eresident(s, cc) {
-        return 11.0;
+        return ONLINE.1;
     }
     let (all, y) = (&tables().employers, s.year());
     let law = all.get(cc).or_else(|| all.get("ES")).map(|c| &c.setup);
@@ -112,7 +183,7 @@ pub fn setup_days(s: &GameState, cc: &str) -> f64 {
     });
     round((days + 35.0) * (1.0 - 0.3 * legal(s)))
 }
-fn can_open(s: &GameState, cc: &str) -> bool {
+pub fn can_open(s: &GameState, cc: &str) -> bool {
     let y = s.year();
     let banned = matches!(cc, "KP" | "IR" | "SY" | "CU")
         || (y >= 2_022.0 && matches!(cc, "RU" | "BY"))

@@ -4,7 +4,7 @@ import { act, newGame } from "../testPlay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { engOf, hasEntity, workCountry } from "../engine/ledger";
+import { contractOf, hasEntity } from "../engine/employment";
 
 import { personCard, staffRow } from "../engine/people";
 import { trimPlan } from "../engine/group";
@@ -85,9 +85,9 @@ describe("[#81] acquisitions: people and offices", () => {
     act(s, { t: "mergeSub", id: "sub1" });
     expect((s.subs ?? []).some((x) => x.id === "sub1")).toBe(false);
     expect(hasEntity(s, "PT", false)).toBe(true);
-    const them = s.people.filter((p) => p.acquired === s.day && engOf(s, p) === "employee");
+    const them = s.people.filter((p) => p.acquired === s.day && contractOf(s, p).eng === "employee");
     expect(them.length).toBeGreaterThan(0);
-    for (const p of them) expect(hasEntity(s, workCountry(s, p), false)).toBe(true);
+    for (const p of them) expect(hasEntity(s, contractOf(s, p).cc, false)).toBe(true);
   });
   it("leaving the office before its lease ends costs three months' rent", () => {
     const s = owner();

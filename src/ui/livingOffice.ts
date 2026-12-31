@@ -3,13 +3,13 @@
 // enough for sky, daylight and "are they at their desks", not a clock for appointments. Presence uses the existing
 // engine states (sick, holiday, armed service, training away, notice, work mode and schedule); no new save fields.
 import { tr } from "../i18n/core";
-import type { GameState, Office, Person } from "./types";
-import { CNAME } from "./data/people";
-import { CITY_COORDS } from "./data/cityCoords";
-import { citiesIn } from "./data/offices";
-import { dow } from "./core";
-import { onVacation } from "./people";
-import { SCHED_DAYS } from "./people";
+import type { GameState, Office, Person } from "../engine/types";
+import { CNAME } from "../engine/data/people";
+import { CITY_COORDS } from "../engine/data/cityCoords";
+import { citiesIn } from "../engine/data/offices";
+import { dow } from "../engine/core";
+import { onVacation } from "../engine/people";
+import { SCHED_DAYS } from "../engine/people";
 
 /** Tenant desks in an office: sublet desks (or the whole office when let). */
 export interface OfficeTenant {

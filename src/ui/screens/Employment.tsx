@@ -11,32 +11,9 @@ import type { JobClauses } from "../../engine/types";
 import type { GameState } from "../../engine";
 import { fmt$, year } from "../../engine";
 import { dateStr } from "../../engine/core";
-import {
-  ENG_L,
-  PROVIDERS,
-  atRisk,
-  covers,
-  eorHeads,
-  entityMonthly,
-  entitySetupCost,
-  entitySetupDays,
-  exposureOf,
-  feeOf,
-  hrCan,
-  legalCov,
-  probation,
-  providerById,
-  providersNow,
-  riskOf,
-  riskWhy,
-  strictness,
-  b2bPremium,
-  type Eng,
-} from "../../engine/employment";
-import { engOf, entities, hasEntity, workCountry } from "../../engine/ledger";
-import { ssRate } from "../../engine/data/countries";
+import { ENG_L, PROVIDERS, abroad, employment, providerById, type Eng } from "../../engine/employment";
+import { say } from "../../i18n/messages";
 import { CNAME, flag } from "../../engine/data/people";
-import { CITIES } from "../../engine/data/offices";
 import { dispatch } from "../store";
 import { Pill, inkOn } from "../kit";
 import { StatBars, scale } from "../statbars";
@@ -44,7 +21,6 @@ import { PlacePicker, type Place } from "../place";
 
 const nm = (cc: string) => CNAME[cc] ?? cc;
 const ENG_K: Record<Eng, string> = { employee: "good", eor: "info", contractor: "warn", freelance: "" };
-const strictL = (x: number) => (x >= 0.7 ? "strict" : x >= 0.45 ? tr("fairly strict") : "relaxed");
 
 /** [#19] The clauses new hires sign, and what the law where you're based says about them. */
 export function ClausesCard({ s }: { s: GameState }) {
@@ -115,14 +91,17 @@ export function ClausesCard({ s }: { s: GameState }) {
 }
 export function Employment({ s }: { s: GameState }) {
   const y = year(s),
-    ents = entities(s),
+    { entities: ents, staff: contracts, services, offered, handled, legal } = employment(s),
+    feeOf = (id?: string) => services.find((x) => x.id === id)?.fee ?? 0,
+    on = PROVIDERS.filter((pv) => pv.from <= y),
     staff = s.people.filter((p) => !p.founder);
   const [pl, setPl] = useState<Place>({});
   const by: Record<Eng, number> = { employee: 0, eor: 0, contractor: 0, freelance: 0 };
-  for (const p of staff) by[engOf(s, p)]++;
-  const risky = atRisk(s),
-    exposure = risky.reduce((a, p) => a + exposureOf(s, p), 0);
-  const cc = pl.cc;
+  for (const p of staff) by[contracts[p.id].eng]++;
+  const risky = staff.filter((p) => contracts[p.id].risky),
+    exposure = risky.reduce((a, p) => a + contracts[p.id].exposure, 0);
+  const cc = pl.cc,
+    there = cc ? abroad(s, cc) : null;
   return (
     <div className="stack" style={{ gap: 14 }}>
       <DiiaCard s={s} />
@@ -144,11 +123,11 @@ export function Employment({ s }: { s: GameState }) {
                   })()
                 : k === "eor"
                   ? tr("{{v0}}/mo in provider fees", {
-                      v0: fmt$(staff.filter((p) => engOf(s, p) === "eor").reduce((a, p) => a + feeOf(s, providerById(p.eor)!), 0)),
+                      v0: fmt$(staff.filter((p) => contracts[p.id].eng === "eor").reduce((a, p) => a + feeOf(p.eor), 0)),
                     })
                   : (() => {
                       // [#221] each card counts its own people at risk
-                      const n = risky.filter((p) => engOf(s, p) === k).length;
+                      const n = risky.filter((p) => contracts[p.id].eng === k).length;
                       return k === "contractor"
                         ? tr("{{length}} at risk of an inspection", { length: n })
                         : n
@@ -171,8 +150,8 @@ export function Employment({ s }: { s: GameState }) {
             <ul className="small" style={{ margin: "4px 0", paddingLeft: 18 }}>
               {risky.map((p) => (
                 <li key={p.id}>
-                  <b>{tx(p.name)}</b> ({tx(ENG_L[engOf(s, p)])}, {tr("{{v0}}%/yr", { v0: (riskOf(s, p) * 100).toFixed(1) })}):{" "}
-                  {riskWhy(s, p).join("; ")}
+                  <b>{tx(p.name)}</b> ({tx(ENG_L[contracts[p.id].eng])}, {tr("{{v0}}%/yr", { v0: (contracts[p.id].risk * 100).toFixed(1) })}
+                  ): {contracts[p.id].why.map(say).join("; ")}
                 </li>
               ))}
             </ul>
@@ -181,7 +160,7 @@ export function Employment({ s }: { s: GameState }) {
                 "If inspectors rule that, you'd owe about {{v0}} in back social security and fines. Move them to a proper contract below{{v1}}.",
                 {
                   v0: fmt$(exposure),
-                  v1: hrCan(s) ? (legalCov(s) > 0 ? tr(", or let Legal handle it") : tr(", or let HR handle it")) : "",
+                  v1: handled ? (legal > 0 ? tr(", or let Legal handle it") : tr(", or let HR handle it")) : "",
                 },
               )}
             </p>
@@ -190,16 +169,16 @@ export function Employment({ s }: { s: GameState }) {
       )}
       <label
         className="row small"
-        style={{ gap: 6, opacity: hrCan(s) ? 1 : 0.55 }}
-        title={hrCan(s) ? "" : tr("Hire a recruiter (HR) or a lawyer (Legal) first")}
+        style={{ gap: 6, opacity: handled ? 1 : 0.55 }}
+        title={handled ? "" : tr("Hire a recruiter (HR) or a lawyer (Legal) first")}
       >
         <input
           type="checkbox"
-          disabled={!hrCan(s)}
+          disabled={!handled}
           checked={!!s.delegate.employment}
           onChange={(e) => dispatch({ t: "delegate", key: "employment", v: e.target.checked })}
         />
-        {legalCov(s) > 0
+        {legal > 0
           ? tr(
               "Legal handles employment: renews freelancers, moves risky contractors to EOR or your own entity, moves EOR staff to your entity when you have one, and buys annual plans when they pay off. Contract clauses are set in Company → Legal.",
             )
@@ -225,8 +204,7 @@ export function Employment({ s }: { s: GameState }) {
             </thead>
             <tbody>
               {ents.map((e) => {
-                const n = staff.filter((p) => engOf(s, p) === "employee" && workCountry(s, p) === e.cc).length,
-                  ready = e.ready <= s.day;
+                const ready = e.ready <= s.day;
                 return (
                   <tr key={e.cc}>
                     <td>
@@ -243,9 +221,9 @@ export function Employment({ s }: { s: GameState }) {
                         <Pill k="warn">{tr("Setting up · {{v0}} days", { v0: e.ready - s.day })}</Pill>
                       )}
                     </td>
-                    <td className="r num">{n}</td>
+                    <td className="r num">{e.staff}</td>
                     <td className="r num" title={e.acq ? tr("Its running costs are in its own results") : undefined}>
-                      {e.kind === "hq" || e.acq ? "—" : fmt$(entityMonthly(e.cc))}
+                      {e.upkeep == null ? "—" : fmt$(e.upkeep)}
                     </td>
                     <td className="r">
                       {e.kind === "sub" && !e.acq && (
@@ -263,7 +241,8 @@ export function Employment({ s }: { s: GameState }) {
             <b>{tr("Register a subsidiary")}</b>
             <PlacePicker value={pl} onChange={(p) => setPl({ cont: p.cont, cc: p.cc })} />
             {cc &&
-              (hasEntity(s, cc, false) ? (
+              there &&
+              (there.have ? (
                 <span className="mute">{tr("You already have an entity in {{v0}}.", { v0: nm(cc) })}</span>
               ) : (
                 <div className="lfbox stack" style={{ gap: 3 }}>
@@ -274,50 +253,50 @@ export function Employment({ s }: { s: GameState }) {
                     stats={[
                       {
                         l: "Set-up",
-                        v: scale(entitySetupCost(cc, s), 1500, 14500),
-                        txt: fmt$(entitySetupCost(cc, s)),
+                        v: scale(there.cost, 1500, 14500),
+                        txt: fmt$(there.cost),
                         good: false,
                         tip: tr("Lawyers, notary, registration and capital paperwork, once"),
                       },
                       {
                         l: tr("Takes"),
-                        v: scale(entitySetupDays(s, cc), 20, 160),
-                        txt: `≈${entitySetupDays(s, cc)} days`,
+                        v: scale(there.days, 20, 160),
+                        txt: `≈${there.days} days`,
                         good: false,
                         tip: tr("Until you can employ people there"),
                       },
                       {
                         l: tr("Upkeep"),
-                        v: scale(entityMonthly(cc), 200, 1700),
-                        txt: `${fmt$(entityMonthly(cc))}/mo`,
+                        v: scale(there.upkeep, 200, 1700),
+                        txt: `${fmt$(there.upkeep)}/mo`,
                         good: false,
                         tip: tr("Local accounting, payroll, filings and a registered address"),
                       },
                       {
                         l: "Employer SS",
-                        v: scale(ssRate(cc, y), 0, 0.45),
-                        txt: `${Math.round(ssRate(cc, y) * 100)}%`,
+                        v: scale(there.security, 0, 0.45),
+                        txt: `${Math.round(there.security * 100)}%`,
                         good: false,
                         tip: tr("Social security you pay on top of each salary there"),
                       },
                       {
                         l: tr("Probation"),
-                        v: scale(probation(cc), 1, 6),
-                        txt: `${probation(cc)} months`,
+                        v: scale(there.probation, 1, 6),
+                        txt: `${there.probation} months`,
                         good: true,
                         tip: tr("How long a new hire can be let go easily"),
                       },
                       {
                         l: tr("Strictness"),
-                        v: strictness(cc, y),
-                        txt: strictL(strictness(cc, y)),
+                        v: there.strict,
+                        txt: say(there.called),
                         good: false,
                         tip: tr("How hard inspectors look at contractors who are really employees"),
                       },
                       {
                         l: tr("EOR cover"),
-                        v: scale(providersNow(s).filter((p) => covers(s, p, cc)).length, 0, PROVIDERS.length),
-                        txt: `${providersNow(s).filter((p) => covers(s, p, cc)).length} providers`,
+                        v: scale(there.by.length, 0, PROVIDERS.length),
+                        txt: `${there.by.length} providers`,
                         good: true,
                         tip: tr("The alternative: employ through a provider instead"),
                       },
@@ -326,7 +305,7 @@ export function Employment({ s }: { s: GameState }) {
                   <div>
                     <button
                       className="btn sm primary"
-                      disabled={!s.company || s.cash < entitySetupCost(cc, s)}
+                      disabled={!s.company || !there.open || s.cash < there.cost}
                       onClick={() => dispatch({ t: "openEntity", cc })}
                     >
                       {tr("Register in {{v0}}", { v0: nm(cc) })}
@@ -348,10 +327,9 @@ export function Employment({ s }: { s: GameState }) {
             <span className="mute small">{tr("they employ people for you, anywhere they cover")}</span>
           </div>
           {PROVIDERS.map((pv) => {
-            const on = pv.from <= y,
-              acc = s.eorAcc?.[pv.id],
-              n = eorHeads(s, pv.id),
-              cov = CITIES.length ? [...new Set(CITIES.map((c) => c.cc))].filter((c) => covers(s, pv, c)).length : 0;
+            const { on, heads: n, countries: cov, fee } = services.find((x) => x.id === pv.id)!,
+              fees = services.filter((x) => x.on).map((x) => x.fee),
+              acc = s.eorAcc?.[pv.id];
             return (
               <div key={pv.id} className={"eorrow" + (on ? "" : " faded")} title={tx(pv.note)}>
                 <span className="eorlogo" style={{ background: pv.color, color: inkOn(pv.color) }}>
@@ -378,12 +356,8 @@ export function Employment({ s }: { s: GameState }) {
                       stats={[
                         {
                           l: "Fee",
-                          v: scale(
-                            feeOf(s, pv),
-                            Math.min(...providersNow(s).map((x) => feeOf(s, x))) * 0.8,
-                            Math.max(...providersNow(s).map((x) => feeOf(s, x))),
-                          ),
-                          txt: `${fmt$(feeOf(s, pv))}/person`,
+                          v: scale(fee, Math.min(...fees) * 0.8, Math.max(...fees)),
+                          txt: `${fmt$(fee)}/person`,
                           good: false,
                           tip: tr("A month, per person employed through them (volume and annual discounts included)"),
                         },
@@ -472,12 +446,8 @@ export function Employment({ s }: { s: GameState }) {
             </thead>
             <tbody>
               {staff.map((p) => {
-                const e = engOf(s, p),
-                  wc = workCountry(s, p),
-                  rk = riskOf(s, p),
-                  base = e === "contractor" || e === "freelance" ? p.salary : p.salary * (1 + ssRate(wc, y)),
-                  fee = e === "eor" ? feeOf(s, providerById(p.eor)!) : 0;
-                const cc0 = p.mode === "remote" ? p.cc : wc;
+                const { eng: e, cc: wc, at: cc0, risk: rk, risky, cost, exposure, why } = contracts[p.id],
+                  ways = offered[cc0];
                 return (
                   <tr key={p.id}>
                     <td>
@@ -500,13 +470,13 @@ export function Employment({ s }: { s: GameState }) {
                         </span>
                       )}
                     </td>
-                    <td className="r num">{fmt$(Math.round(base + fee))}</td>
+                    <td className="r num">{fmt$(cost)}</td>
                     <td className="r">
                       {e === "contractor" || e === "freelance" ? (
                         <span
-                          className={rk >= 0.08 ? "warn" : "mute"}
-                          title={`${tr("If ruled an employee: ≈{{v0}}", { v0: fmt$(exposureOf(s, p)) })}\n${riskWhy(s, p)
-                            .map((w) => `• ${w}`)
+                          className={risky ? "warn" : "mute"}
+                          title={`${tr("If ruled an employee: ≈{{v0}}", { v0: fmt$(exposure) })}\n${why
+                            .map((w) => `• ${say(w)}`)
                             .join("\n")}`}
                         >
                           {tr("{{v0}}%/yr", { v0: (rk * 100).toFixed(1) })}
@@ -530,21 +500,19 @@ export function Employment({ s }: { s: GameState }) {
                         >
                           <option value="">{tr("Change…")}</option>
                           {e !== "employee" && (
-                            <option value="employee" disabled={!hasEntity(s, cc0)}>
-                              {tr("Employee{{v0}}", { v0: hasEntity(s, cc0) ? "" : tr(" (no {{v0}} entity)", { v0: nm(cc0) }) })}
+                            <option value="employee" disabled={!ways.own}>
+                              {tr("Employee{{v0}}", { v0: ways.own ? "" : tr(" (no {{v0}} entity)", { v0: nm(cc0) }) })}
                             </option>
                           )}
-                          {providersNow(s)
-                            .filter((pv) => covers(s, pv, cc0) && !(e === "eor" && p.eor === pv.id))
+                          {on
+                            .filter((pv) => ways.by.includes(pv.id) && !(e === "eor" && p.eor === pv.id))
                             .map((pv) => (
-                              <option key={pv.id} value={`eor:${pv.id}`} disabled={hasEntity(s, cc0)}>
-                                {tr("EOR · {{name}} ({{v1}}/mo)", { name: pv.name, v1: fmt$(feeOf(s, pv)) })}
+                              <option key={pv.id} value={`eor:${pv.id}`} disabled={ways.own}>
+                                {tr("EOR · {{name}} ({{v1}}/mo)", { name: pv.name, v1: fmt$(feeOf(pv.id)) })}
                               </option>
                             ))}
                           {e !== "contractor" && (
-                            <option value="contractor">
-                              {tr("Contractor (rate ×{{v0}})", { v0: b2bPremium(cc0, y, "contractor").toFixed(2) })}
-                            </option>
+                            <option value="contractor">{tr("Contractor (rate ×{{v0}})", { v0: ways.contractor.toFixed(2) })}</option>
                           )}
                           {e !== "freelance" && <option value="freelance">{tr("Freelancer, 6 months")}</option>}
                         </select>
@@ -553,7 +521,7 @@ export function Employment({ s }: { s: GameState }) {
                             {tr("Renew")}
                           </button>
                         )}
-                        {e === "contractor" && providersNow(s).some((pv) => pv.cm) && (
+                        {e === "contractor" && on.some((pv) => pv.cm) && (
                           <select
                             aria-label={tr("Contractor paperwork")}
                             value={p.cman ?? ""}
@@ -562,7 +530,7 @@ export function Employment({ s }: { s: GameState }) {
                             title={tr("Compliant contracts and invoicing through a provider: lower inspection risk")}
                           >
                             <option value="">{tr("Own contract")}</option>
-                            {providersNow(s)
+                            {on
                               .filter((pv) => pv.cm)
                               .map((pv) => (
                                 <option key={pv.id} value={pv.id}>

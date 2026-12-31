@@ -2,7 +2,7 @@
 // fast-check model-based test (src/engine/fuzz.test.ts).
 import type { GameState } from "../src/engine";
 import { providerById } from "../src/engine/employment";
-import { hasEntity, workCountry } from "../src/engine/ledger";
+import { contractOf, hasEntity } from "../src/engine/employment";
 import { desksUsed, officeCap } from "../src/engine/offices";
 
 export function bad(o: unknown, path: string, out: string[]) {
@@ -38,8 +38,8 @@ export function checks(s: GameState): string[] {
     if (p.eng === "eor" && !providerById(p.eor)) out.push("EOR person without a provider");
     if (p.eng !== "eor" && p.eor) out.push("non-EOR person keeps a provider");
     if (p.eng === "freelance" && p.until == null) out.push("freelancer without an end date");
-    if (p.eng === "employee" && s.entities && !hasEntity(s, workCountry(s, p), false))
-      out.push(`employee in ${workCountry(s, p)} with no entity`);
+    if (p.eng === "employee" && s.entities && !hasEntity(s, contractOf(s, p).cc, false))
+      out.push(`employee in ${contractOf(s, p).cc} with no entity`);
   }
   if (s.entities && new Set(s.entities.map((e) => e.cc)).size !== s.entities.length) out.push("duplicate entity");
   if (s.company && s.entities && !s.entities.some((e) => e.kind === "hq")) out.push("no HQ entity");

@@ -4,7 +4,7 @@ import { act, makeHomeListing, newGame, tick } from "../testPlay";
 import { describe, expect, it } from "vitest";
 
 import { myBank } from "./banks";
-import { cuota, fullCuota } from "./tax";
+import { books } from "./ledger";
 import { homeExchange } from "./market";
 import { homeCc } from "./data/offices";
 
@@ -23,7 +23,7 @@ describe("[#91] playing outside Spain", () => {
       for (let i = 0; i < 365; i++) tick(s);
       expect(Number.isFinite(s.cash)).toBe(true);
       expect(Number.isFinite(s.savings)).toBe(true);
-      if (s.company) expect(cuota(s)).not.toBe(fullCuota(2011));
+      if (s.company) expect(books(s).own).not.toBe(261); // what Spain charged in 2011
     });
   it("French companies list on Euronext Paris", () => expect(homeExchange("FR", 2010)).toBe("cac"));
 });

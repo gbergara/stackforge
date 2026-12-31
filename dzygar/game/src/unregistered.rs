@@ -9,7 +9,7 @@ use crate::state::{GameState, GameStateCompany, GameStateEntitie};
 use crate::tables::{SelfScheme, interp, tables};
 
 /// Clients report what they pay someone above this in a year (form 347).
-const REPORTED: f64 = 3_005.06;
+pub const REPORTED: f64 = 3_005.06;
 /// The year the schemes' amounts are written in.
 const SCHEME_YEAR: f64 = 2_024.0;
 
@@ -18,6 +18,13 @@ pub fn scheme(cc: &str, y: f64) -> Option<(&'static SelfScheme, f64)> {
     let list = &tables().self_employed.get(cc)?.all;
     let now = list.iter().rev().find(|x| x.from <= y).unwrap_or(&list[0]);
     Some((now, pay_index(cc, y) / pay_index(cc, SCHEME_YEAR)))
+}
+pub fn scheme_name(cc: &str, y: f64) -> &'static str {
+    match scheme(cc, y) {
+        _ if cc == "ES" => "RETA",
+        Some((x, _)) => &x.name,
+        None => "self-employed contributions",
+    }
 }
 /// A month's full contribution for someone who earns that much.
 pub fn contribution(cc: &str, y: f64, monthly: f64) -> f64 {
@@ -101,11 +108,7 @@ pub fn settle(s: &mut GameState, surcharge: f64, penalty: f64, why: &str) -> f64
     let (contributions, tax) = back_bill(s, surcharge, penalty);
     let percent = |x: f64| text(round(x * 100.0));
     if contributions != 0.0 {
-        let name = if cc == "ES" {
-            "RETA"
-        } else {
-            scheme(cc, y).map_or("self-employed contributions", |x| &x.0.name)
-        };
+        let name = scheme_name(cc, y);
         let note = format!(
             "{} months of {name} + {}% {why}",
             fixed(owed, 1),

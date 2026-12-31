@@ -9,7 +9,6 @@ import { agencyById } from "../../engine/agents";
 import { PlacePicker, inPlace, placeLabel, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
-import { officeValue } from "../../engine/valuation";
 import { useDeepTab } from "../kit";
 import { moveAll } from "../../engine/relocation";
 import { CNAME } from "../../engine/data/people";
@@ -19,20 +18,18 @@ import { useState } from "react";
 import { fmt$, fmtK, shortDate, year, type GameState, type Office, type OfficeListing } from "../../engine";
 import { CITIES, cityById, condOf, homeCityOf } from "../../engine/data/offices";
 import { homeCity } from "../../engine/homes";
+import { say } from "../../i18n/messages";
 import {
-  RENO,
   deskRent,
   letWaitWeeks,
-  marketLetRent,
   whyCantLet,
-  desksUsed,
   hq,
   occupants,
-  officeCap,
-  officeLoanFor,
   officeMonthly,
-  officeMorale,
-  renoCost,
+  officeMortgages,
+  officeNow,
+  officePage,
+  priceM2,
   rentM2,
 } from "../../engine/offices";
 import { Av, Bar, CardModal, Pill, Tabs } from "../kit";
@@ -47,9 +44,9 @@ const flagOf = (city: string) => <Flag cc={cityById(city).cc} />;
 
 export function Mine({ s, o }: { s: GameState; o: Office }) {
   const [armed, setArmed] = useState(false);
-  const ppl = occupants(s, o),
-    cap = officeCap(s, o),
-    used = desksUsed(s, o),
+  const now = officeNow(s, o),
+    { desks: cap, used, monthly, morale } = now,
+    ppl = occupants(s, o),
     nH = ppl.filter((p) => p.mode === "hybrid").length,
     nR = ppl.filter((p) => p.mode === "remote").length,
     reno = o.renoUntil && s.day < o.renoUntil;
@@ -90,10 +87,10 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           </div>
         </div>
         <div className="stack" style={{ gap: 2, alignItems: "flex-end" }}>
-          <b className="num">{tr("{{v0}}/mo", { v0: fmt$(officeMonthly(s, o) - (o.sublet?.rent ?? 0)) })}</b>
+          <b className="num">{tr("{{v0}}/mo", { v0: fmt$(monthly - (o.sublet?.rent ?? 0)) })}</b>
           <span className="dim tiny">
             {tr("total")}
-            {ppl.length ? tr(" · {{v0}} per person", { v0: fmt$((officeMonthly(s, o) - (o.sublet?.rent ?? 0)) / ppl.length) }) : ""}
+            {ppl.length ? tr(" · {{v0}} per person", { v0: fmt$((monthly - (o.sublet?.rent ?? 0)) / ppl.length) }) : ""}
           </span>
         </div>
       </div>
@@ -127,10 +124,8 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           {o.renoUntil && s.day < o.renoUntil ? tr(" · half closed for works") : ""}
         </span>
         <Pill k="info">
-          {tr("morale")} {officeMorale(s, ppl[0]?.id ?? "") >= 0 ? "+" : ""}
-          {o.kind === "cowork" ? 2 : 4}
-          {o.cond >= 60 ? "+" : ""}
-          {Math.round((o.cond - 60) / 10)}
+          {tr("morale")} {morale >= 0 ? "+" : ""}
+          {morale}
         </Pill>
         {reno && <Pill k="warn">{tr("Builders in until {{v0}}", { v0: shortDate(s, o.renoUntil!) })}</Pill>}
         {o.own && <Pill k="good">{tr("Worth {{v0}}", { v0: fmtK(o.value) })}</Pill>}
@@ -210,7 +205,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
             )}
             <div className="row between small">
               <span className="mute">{tr("Property tax and upkeep")}</span>
-              <span className="num">{fmt$(Math.round((o.value * 0.006) / 12))}</span>
+              <span className="num">{fmt$(now.upkeep)}</span>
             </div>
           </>
         ) : (
@@ -233,13 +228,13 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
         )}
         <div className="row between small" style={{ borderTop: "1px solid var(--line)", paddingTop: 4 }}>
           <b>{tr("Every month")}</b>
-          <b className="num">{fmt$(officeMonthly(s, o) - (o.sublet?.rent ?? 0))}</b>
+          <b className="num">{fmt$(monthly - (o.sublet?.rent ?? 0))}</b>
         </div>
       </div>
       {o.loan && <OfficeLoan s={s} o={o} />}
       <MoveAll s={s} o={o} />
       {o.kind === "office" && <LetOut s={s} o={o} />}
-      {o.own && <ValueBox val={officeValue(s, o)} />}
+      {now.worth && <ValueBox val={now.worth} />}
       <PropHistory s={s} id={"o:" + o.id} />
       {o.sublet && !o.sublet.whole && (
         <div className="alert tip">
@@ -286,19 +281,19 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
           </>
         )}
         {o.kind === "office" &&
-          (Object.keys(RENO) as (keyof typeof RENO)[]).map((k) => (
+          now.works.map(({ kind: k, l, days, to, cost }) => (
             <button
               key={k}
               className="btn sm"
-              disabled={!!reno || o.cond >= RENO[k].to || s.cash < renoCost(s, o, k) || (!o.own && k === "full")}
+              disabled={!!reno || o.cond >= to || s.cash < cost || (!o.own && k === "full")}
               title={tr("{{l}}. {{days}} days with half the desks.{{v2}}", {
-                l: RENO[k].l,
-                days: RENO[k].days,
+                l: say(l),
+                days,
                 v2: !o.own && k === "full" ? tr(" Needs the landlord: only for owned offices.") : "",
               })}
               onClick={() => dispatch({ t: "renovate", id: o.id, k })}
             >
-              {k === "light" ? tr("Refresh") : tr("Renovate")} · {fmtK(renoCost(s, o, k))}
+              {k === "light" ? tr("Refresh") : tr("Renovate")} · {fmtK(cost)}
             </button>
           ))}
         {s.hq !== o.id && (
@@ -355,7 +350,7 @@ export function Mine({ s, o }: { s: GameState; o: Office }) {
 
 function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: number; years: number }) {
   const c = cityById(l.city),
-    m = l.kind === "office" ? officeLoanFor(s, l, down / 100, years) : null;
+    m = l.kind === "office" ? officeMortgages(s, down / 100, years)[l.id] : null;
   const monthly = l.kind === "cowork" ? l.rent : l.rent;
   return (
     <article className="gitem" style={{ display: "grid", gap: 6 }}>
@@ -408,9 +403,8 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
         </div>
       )}
       {(() => {
-        const mkt = l.kind === "cowork" ? deskRent(s, l.city) : l.m2 * rentM2(s, l.city),
-          r = l.rent / Math.max(1, mkt),
-          mor = (l.kind === "office" ? 4 : 2) + (l.cond - 60) / 10;
+        const { usual, morale: mor } = officePage(s).listings[l.id],
+          r = l.rent / Math.max(1, usual);
         return (
           <StatBars
             compact
@@ -432,7 +426,7 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
               {
                 l: tr("Morale"),
                 v: scale(mor, -2, 8),
-                txt: `${mor >= 0 ? "+" : ""}${mor.toFixed(0)}`,
+                txt: `${mor >= 0 ? "+" : ""}${mor}`,
                 good: true,
                 tip: tr("What working here does to people's morale (own office +4, coworking +2, ±1 per 10 points of condition)"),
               },
@@ -482,9 +476,9 @@ function Listing({ s, l, down, years }: { s: GameState; l: OfficeListing; down: 
         {m && (
           <button
             className="btn sm primary"
-            disabled={(m.loan > 0 && !m.ok) || s.cash < m.upfront || !s.company || s.company.form === "sole"}
+            disabled={!!m.why || s.cash < m.upfront || !s.company || s.company.form === "sole"}
             title={
-              m.why ||
+              (m.why && say(m.why)) ||
               tr("{{down}}% down + ≈10% taxes: {{v1}}{{v2}}", {
                 down,
                 v1: fmt$(m.upfront),
@@ -547,8 +541,8 @@ export function Offices({ s }: { s: GameState }) {
       {tab === "mine" &&
         s.offices.length > 0 &&
         (() => {
-          const tot = s.offices.reduce((a, o) => a + officeMonthly(s, o) - (o.sublet?.rent ?? 0), 0),
-            desks = s.offices.reduce((a, o) => a + officeCap(s, o), 0);
+          const { offices, desks } = officePage(s),
+            tot = offices.reduce((a, o) => a + o.monthly, 0) - s.offices.reduce((a, o) => a + (o.sublet?.rent ?? 0), 0);
           return (
             <div className="row small" style={{ gap: 16 }}>
               <span>
@@ -700,7 +694,7 @@ export function Offices({ s }: { s: GameState }) {
                     {flagOf(c.id)} {tx(c.l)}
                   </td>
                   <td className="r num">{rentM2(s, c.id).toFixed(1)}</td>
-                  <td className="r num">{fmt$(Math.round(c.price * (rentM2(s, c.id) / c.rent)))}</td>
+                  <td className="r num">{fmt$(Math.round(priceM2(s, c.id)))}</td>
                   <td className="r num">{fmt$(deskRent(s, c.id))}</td>
                   <td className="r num">{Math.round(c.pay * 100)}%</td>
                 </tr>
@@ -785,7 +779,7 @@ function OfficeLoan({ s, o }: { s: GameState; o: Office }) {
 
 /** [M90] Rent out an office you own, whole. */
 function LetOut({ s, o }: { s: GameState; o: Office }) {
-  const mk = marketLetRent(s, o),
+  const { market: mk, wait } = officeNow(s, o),
     [ask, setAsk] = useState(0),
     [open, setOpen] = useState(false),
     why = whyCantLet(s, o),
@@ -848,11 +842,11 @@ function LetOut({ s, o }: { s: GameState; o: Office }) {
             {sub
               ? tr(
                   "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a subtenant at this price. Offers arrive in the inbox.",
-                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(letWaitWeeks(s, o, o.letting.ask)) },
+                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(wait!) },
                 )
               : tr(
                   "Listed {{v0}} weeks ago · market ≈ {{v1}} · typically {{v2}} weeks to find a tenant at this price. Offers arrive in the inbox.",
-                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(letWaitWeeks(s, o, o.letting.ask)) },
+                  { v0: Math.round((s.day - o.letting.since) / 7), v1: fmt$(mk), v2: Math.round(wait!) },
                 )}
           </p>
         </div>
@@ -993,10 +987,9 @@ function OfficeList({ s }: { s: GameState }) {
           </thead>
           <tbody>
             {s.offices.map((x) => {
-              const cap = officeCap(s, x),
-                used = desksUsed(s, x),
+              const { desks: cap, used, monthly } = officeNow(s, x),
                 ppl = occupants(s, x),
-                net = officeMonthly(s, x) - (x.sublet?.rent ?? 0);
+                net = monthly - (x.sublet?.rent ?? 0);
               const st = x.sublet?.whole ? (
                 <Pill k="good">{x.own ? tr("Let to {{who}}", { who: x.sublet.who }) : tr("Sublet to {{who}}", { who: x.sublet.who })}</Pill>
               ) : x.letting ? (
@@ -1135,7 +1128,7 @@ function MoveAll({ s, o }: { s: GameState; o: Office }) {
               {tr("{{name}} · {{l}} · {{v2}} desks free", {
                 name: officeName(x),
                 l: cityById(x.city).l,
-                v2: Math.max(0, Math.floor(officeCap(s, x) - desksUsed(s, x))),
+                v2: Math.max(0, Math.floor(officeNow(s, x).desks - officeNow(s, x).used)),
               })}
             </option>
           ))}

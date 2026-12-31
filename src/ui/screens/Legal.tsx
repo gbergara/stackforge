@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { fmt$, shortDate, year, type GameState } from "../../engine";
 import { backOffice } from "../../engine/hr";
-import { atRisk, legalCov, riskOf } from "../../engine/employment";
+import { employment } from "../../engine/employment";
 import { suitForTx } from "../../engine/founders";
 import { clausesMatch, clauseText, template } from "../../engine/clauses";
 import { roleOf } from "../../engine/data/people";
@@ -38,12 +38,10 @@ const LEGAL_CATS = [
 
 export function Legal({ s }: { s: GameState }) {
   const [caseId, setCaseId] = useState("");
-  const cov = legalCov(s),
+  const { legal: cov, staff: contracts } = employment(s),
     d = backOffice(s).legal,
     lawyers = s.people.filter((p) => roleOf(p.role).d === "legal"),
-    risky = atRisk(s)
-      .slice()
-      .sort((a, b) => riskOf(s, b) - riskOf(s, a)),
+    risky = s.people.filter((p) => contracts[p.id].risky).sort((a, b) => contracts[b.id].risk - contracts[a.id].risk),
     cases = (s.suits ?? []).slice().sort((a, b) => (a.done == null ? 0 : 1) - (b.done == null ? 0 : 1) || b.filed - a.filed),
     charges = s.ledger
       .map((t, i) => ({ t, i }))
@@ -186,7 +184,7 @@ export function Legal({ s }: { s: GameState }) {
                   <span>
                     {p.name} <span className="mute">· {roleOf(p.role).l}</span>
                   </span>
-                  <span className="num warn">{Math.round(riskOf(s, p) * 100)}%</span>
+                  <span className="num warn">{Math.round(contracts[p.id].risk * 100)}%</span>
                 </div>
               ))}
             </div>

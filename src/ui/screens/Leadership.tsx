@@ -5,7 +5,7 @@ import { cantAfford, goalPace, planCoverage, planSize, problems, seatWorries, so
 import { runway } from "../../engine/forecast";
 import { tr, tx } from "../../i18n";
 import { fmtK, person } from "../../engine/core";
-import { monthWhy } from "../../engine/ledger";
+import { books } from "../../engine/ledger";
 // [M113] Leadership: your C-levels, the quarterly executive meeting, the quarter's OKRs and past reviews.
 import { useState } from "react";
 import { dispatch } from "../store";
@@ -476,28 +476,23 @@ function LiveGoal({ s, o }: { s: GameState; o: Okr }) {
       </div>
       {o.kind === "profit" && (
         <div className="tiny stack" style={{ gap: 2 }}>
-          {s.monthly
-            .slice(-3)
-            .reverse()
-            .map((m) => {
-              const x = monthWhy(m);
-              return (
-                <div key={m.label}>
-                  <span className={x.profit > 0 ? "good" : "bad"}>
-                    {x.profit > 0 ? "✓" : "✗"} {tx(x.label)}: {x.profit >= 0 ? "+" : "−"}
-                    {fmtK(Math.abs(x.profit))}
+          {books(s).months.map((x) => {
+            return (
+              <div key={x.label}>
+                <span className={x.profit > 0 ? "good" : "bad"}>
+                  {x.profit > 0 ? "✓" : "✗"} {tx(x.label)}: {x.profit >= 0 ? "+" : "−"}
+                  {fmtK(Math.abs(x.profit))}
+                </span>
+                {x.profit <= 0 && x.oneOff > 0 && (
+                  <span className="mute">
+                    {" "}
+                    {tr("· one-offs {{v0}} (", { v0: fmtK(x.oneOff) })}
+                    {x.top.map(([l, v]) => `${tx(l)} ${fmtK(v)}`).join(", ")}){x.without > 0 ? tr(": without them it was profitable") : ""}
                   </span>
-                  {x.profit <= 0 && x.oneOff > 0 && (
-                    <span className="mute">
-                      {" "}
-                      {tr("· one-offs {{v0}} (", { v0: fmtK(x.oneOff) })}
-                      {x.top.map(([l, v]) => `${tx(l)} ${fmtK(v)}`).join(", ")})
-                      {x.without > 0 ? tr(": without them it was profitable") : ""}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       <details open={p.k === "behind"}>

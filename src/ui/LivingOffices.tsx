@@ -7,12 +7,11 @@ import { Office } from "./office";
 import { officeName } from "../engine/offices";
 import { CNAME } from "../engine/data/people";
 import { cityById, homeCityOf } from "../engine/data/offices";
-import { livingStatus, officeLocalTime, officeSceneShape, officeSummary, remoteGroups, utcLabel } from "../engine/livingOffice";
-import type { PresenceKind, PresenceTone } from "../engine/livingOffice";
+import { livingStatus, officeLocalTime, officeSceneShape, officeSummary, remoteGroups, utcLabel } from "./livingOffice";
+import type { PresenceKind, PresenceTone } from "./livingOffice";
 import { titleOf } from "../engine/people";
 import { gearById, PERKS } from "../engine/data/gear";
-import { engOf } from "../engine/ledger";
-import { ENG_L } from "../engine/employment";
+import { contractOf, ENG_L } from "../engine/employment";
 import { fmt$ } from "../engine";
 import type { GameState, Office as OfficeRec, Person } from "../engine";
 
@@ -73,7 +72,7 @@ function PersonRow({
   const team = s.teams.find((t) => t.members.includes(p.id));
   const name = p.founder ? tr("You") : p.name;
   const gear = gearLine(p);
-  const eng = engOf(s, p);
+  const eng = contractOf(s, p).eng;
   const engTag = eng === "employee" ? null : eng === "eor" ? tr("EOR") : tx(ENG_L[eng]);
   return (
     <button

@@ -38,7 +38,7 @@ import { JobMarket } from "./JobMarket";
 import { AddMember, DutyPicker, Pager, PeopleList, TeamCalendar, Unassigned } from "./TeamViews";
 import { targetKey } from "../../engine/work";
 import { Fragment, useEffect, useState } from "react";
-import { roomIn, officesWithRoom, deskNeed, capacityAll, desksUsedAll, hiringPrefs, defaultHireOffice } from "../../engine/offices";
+import { officePage, officeNow, officesWithRoom } from "../../engine/offices";
 import {
   teamOf,
   fmt$,
@@ -466,7 +466,7 @@ function OfferBox({
             ))}
           </div>
         )}
-        <button className="btn sm primary offerbox-go" onClick={() => onOffer(sal, remote, eng, opt?.provider)}>
+        <button className="btn sm primary offerbox-go" onClick={() => onOffer(sal, remote, eng, opt?.provider ?? undefined)}>
           {label}
         </button>
       </div>
@@ -475,19 +475,25 @@ function OfferBox({
           <span className="mute">{tr("Hire as")}</span>
           <div className="seg" role="group" aria-label={tr("How to employ {{name}}", { name: a.name })}>
             {opts.map((o) => (
-              <button key={o.eng} disabled={!o.ok} aria-pressed={eng === o.eng} title={o.ok ? o.note : o.why} onClick={() => setEng(o.eng)}>
+              <button
+                key={o.eng}
+                disabled={!o.ok}
+                aria-pressed={eng === o.eng}
+                title={say(o.ok ? o.note : o.why)}
+                onClick={() => setEng(o.eng)}
+              >
                 {o.eng === "eor" ? tr("EOR") : tx(ENG_L[o.eng])}
               </button>
             ))}
           </div>
           {opt && (
-            <span className="tiny mute" title={tx(opt.note)}>
+            <span className="tiny mute" title={say(opt.note)}>
               {tr("costs you")} <b className="num">{fmt$(opt.cost)}</b>
               {tr("/mo")}
               {opt.eng === "contractor" || opt.eng === "freelance" ? tr(" (their rate includes their own social security)") : ""}
             </span>
           )}
-          {opts[0] && !opts[0].ok && <span className="tiny dim">{opts[0].why}</span>}
+          {opts[0] && !opts[0].ok && <span className="tiny dim">{say(opts[0].why)}</span>}
         </div>
       )}
       {need && (
@@ -1413,7 +1419,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     const role = pre?.role ?? "backend",
       lvl = pre?.lvl ?? 1,
       remote = pre?.remote ?? "hybrid",
-      office = (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : defaultHireOffice(s, remote)) || s.hq || "";
+      office = (pre?.office && s.offices.some((o) => o.id === pre.office) ? pre.office : officePage(s).hire[remote]) || s.hq || "";
     // the offer follows the office the hire lands in: a full HQ must not price a Kyiv desk at Barcelona pay
     return {
       office,
@@ -1435,7 +1441,7 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
     if (f.remote === "remote") return;
     const cur = s.offices.find((o) => o.id === f.office);
     const ok = officesWithRoom(s, f.remote);
-    if ((!cur || roomIn(s, cur) < deskNeed(f.remote) - 1e-9) && ok.length && ok[0].id !== f.office)
+    if ((!cur || !officeNow(s, cur).fits.includes(f.remote)) && ok.length && ok[0].id !== f.office)
       setF((x) => ({ ...x, office: ok[0].id, sal: terms(s, { ...x, office: ok[0].id }).pay }));
   }, [f.remote, f.office]);
   const [count, setCount] = useState(1);
@@ -1618,8 +1624,8 @@ export function JobForm({ s, close }: { s: GameState; close: () => void }) {
               {s.offices
                 .filter((o) => !o.sublet?.whole)
                 .map((o) => {
-                  const r = roomIn(s, o),
-                    ok = f.remote === "remote" || r >= deskNeed(f.remote) - 1e-9;
+                  const { left: r, fits } = officeNow(s, o),
+                    ok = f.remote === "remote" || fits.includes(f.remote);
                   return (
                     <option key={o.id} value={o.id} disabled={!ok}>
                       {tx(officeName(o))} · {tx(cityById(o.city).l)}, {countryLabel(cityById(o.city).cc)}
@@ -1829,8 +1835,7 @@ function ReplaceList({ s, open }: { s: GameState; open: () => void }) {
 function SubletDesks({ s }: { s: GameState }) {
   const subs = s.offices.filter((o) => o.sublet);
   if (!subs.length) return null;
-  const free = capacityAll(s) - desksUsedAll(s);
-  const want = s.jobs.reduce((a, j) => a + (j.remote === "remote" ? 0 : deskNeed(j.remote) * (j.count ?? 1)), 0);
+  const { free, promised: want } = officePage(s);
   if (free >= Math.max(1, want) - 1e-9) return null;
   return (
     <div className="alert warn">
@@ -1914,8 +1919,8 @@ export function RelocHolds({ s }: { s: GameState }) {
         const p = s.people.find((x) => x.id === h.pid),
           o = s.offices.find((x) => x.id === h.office);
         if (!p || !o) return null;
-        const need = deskNeed(p.mode === "remote" ? "onsite" : p.mode),
-          alts = s.offices.filter((x) => x.id !== o.id && x.city === o.city && !x.sublet?.whole && roomIn(s, x) >= need - 1e-9).slice(0, 3);
+        const mode = p.mode === "hybrid" ? "hybrid" : "onsite",
+          alts = s.offices.filter((x) => x.id !== o.id && x.city === o.city && officeNow(s, x).fits.includes(mode)).slice(0, 3);
         return (
           <div key={h.id} className="stack" style={{ gap: 6, borderTop: "1px solid var(--line)", paddingTop: 6 }}>
             <div className="row between small" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -1953,7 +1958,7 @@ export function RelocHolds({ s }: { s: GameState }) {
 }
 /** [#298] Country hiring preferences: marked countries steer automatic posts and inbound hires. */
 function HiringCountries({ s }: { s: GameState }) {
-  const prefs = hiringPrefs(s);
+  const prefs = officePage(s);
   if (!s.offices.length && !prefs.prefer.length && !prefs.avoid.length) return null;
   const ccs = [...new Set([...s.offices.map((o) => cityById(o.city).cc), ...s.people.map((p) => p.cc), ...prefs.prefer, ...prefs.avoid])]
     .filter((cc) => !!cc && !!CNAME[cc])
@@ -2199,7 +2204,7 @@ function Hiring({ s }: { s: GameState }) {
                       base={ask}
                       label={a.intern ? tr("Offer internship") : tr("Make offer")}
                       negotiate
-                      offCc={offCcOf(s, defaultHireOffice(s, mode))}
+                      offCc={offCcOf(s, officePage(s).hire[mode] ?? s.hq)}
                       onModeChange={(m) => setInModes((x) => ({ ...x, [a.id]: m }))}
                       onOffer={(sal, mode, eng, provider) =>
                         dispatch({ t: "hireInbound", id: a.id, team: team || teamForRole(s, a.role), salary: sal, mode, eng, provider })

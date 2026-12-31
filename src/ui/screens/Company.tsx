@@ -9,9 +9,8 @@ import { MaRecord } from "./MaRecord";
 import { Legal } from "./Legal";
 import { BankPicker } from "../banks";
 import { GestorPicker } from "../gestor";
-import { incSteps, incTotal, registrationFunds, regPlaces } from "../../engine/incorporation";
-import { ADDRESS_FEE, eresFee, eresOpen, eresReady } from "../../engine/eresidency";
-import { ERES_SUB } from "../../engine/employment";
+import { registering } from "../../engine/incorporation";
+import { ADDRESS_FEE } from "../../engine/eresidency";
 import { dateStr } from "../../engine/core";
 import { tr, perLang, tx } from "../../i18n";
 import { AllHands } from "./AllHands";
@@ -29,29 +28,15 @@ import { FORMS, LAYOUTS } from "../../engine/data/finance";
 import { hiring } from "../../engine/jobMarket";
 import { Pill, Tabs, Av, type Props } from "../kit";
 import { GEAR, PERKS, gearById, gearInYear, type GearCat, type Gear } from "../../engine/data/gear";
-import {
-  resalePrice,
-  usedPCs,
-  gearOutput,
-  kitFor,
-  monMult,
-  pcMult,
-  pcMultSpeed,
-  pcSpeed,
-  ergo,
-  perkMorale,
-  perksMonthly,
-  LAYOUT_ORDER,
-} from "../../engine/gear";
+import { equipment, usedPCs, LAYOUT_ORDER } from "../../engine/gear";
 import { year, type GameState, type Person } from "../../engine";
 import { dispatch } from "../store";
 import { Offices } from "./Offices";
-import { hqCountry, ssLabel } from "../../engine/ledger";
+import { books, hqCountry, ssLabel } from "../../engine/ledger";
 import { flag } from "../../engine/data/people";
-import { capacity } from "../../engine/people";
+import { officePage } from "../../engine/offices";
 /** Before you register, work things are paid from your personal account. */
 const fundsOf = (s: import("../../engine").GameState) => (s.company ? s.cash : s.savings);
-import { informalLimit, regFee, fullCuota, plana, backBill, cuota, inspectLambda, M347 } from "../../engine/tax";
 
 const CATS: [GearCat, string][] = perLang(() => [
   ["pc", tr("Computers")],
@@ -65,6 +50,7 @@ export function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: 
   const avg = (f: (p: Person) => number) => (ppl.length ? ppl.reduce((t, p) => t + f(p), 0) / ppl.length : 0);
   const vs = (d: number, unit = "%") =>
     Math.round(d) === 0 ? tr("same as now") : tr("{{v0}}{{v1}}{{unit}}", { v0: d > 0 ? "+" : "−", v1: Math.abs(Math.round(d)), unit });
+  const { items, people } = equipment(s);
   const price: Stat = {
     l: tr("Price"),
     v: scale(g.price * (cat === "mon" ? n : 1), pLo * 0.8, pHi * (cat === "mon" ? n : 1)),
@@ -73,8 +59,8 @@ export function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: 
     tip: tr("Each, against the others on sale this year"),
   };
   if (cat === "pc") {
-    const v = pcSpeed(s, g.id),
-      d = (pcMultSpeed(v) - avg((p) => pcMult(s, p))) * 100;
+    const { speed: v, output } = items[g.id],
+      d = (output[0] - avg((p) => people[p.id].pc)) * 100;
     return [
       price,
       {
@@ -104,8 +90,8 @@ export function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: 
     ];
   }
   if (cat === "mon") {
-    const m = (p: Person) => monMult(s, { ...p, gear: { ...p.gear, mon: g.id, monN: n } }),
-      d = (avg(m) - avg((p) => monMult(s, p))) * 100;
+    const factor = items[g.id].output[n - 1],
+      d = (factor - avg((p) => people[p.id].screen)) * 100;
     return [
       price,
       {
@@ -117,8 +103,8 @@ export function gearStats(s: GameState, g: Gear, ppl: Person[], n: number, cat: 
       },
       {
         l: tr("Output factor"),
-        v: scale(avg(m), 0.94, 1.1),
-        txt: `×${avg(m).toFixed(2)}`,
+        v: scale(factor, 0.94, 1.1),
+        txt: `×${factor.toFixed(2)}`,
         good: true,
         tip: tr(
           "Absolute screen factor on work per day against the era's typical screen: ×(1 + 0.04·log₂(area ÷ typical area)), clamped 0.94–1.10 (Czerwinski et al. 2003). Not a change against the screens you use now.",
@@ -191,7 +177,7 @@ function SpareRow({ s, g, count }: { s: GameState; g: Gear; count: number }) {
         {tr("Assign")}
       </button>
       <button className="btn sm" onClick={() => dispatch({ t: "sellSpare", id: g.id })}>
-        {tr("Sell · {{v0}}", { v0: fmt$(resalePrice(s, g)) })}
+        {tr("Sell · {{v0}}", { v0: fmt$(equipment(s).resale[g.id]) })}
       </button>
     </div>
   );
@@ -209,7 +195,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
     .sort((a, b) => a.from - b.from)
     .slice(0, 3);
   const ppl = who === "all" ? s.people : s.people.filter((p) => p.id === who);
-  const kit = kitFor(s);
+  const { kit, people: desks, morale, monthly, items: facts } = equipment(s);
   const pLo = Math.min(...items.map((g) => g.price)),
     pHi = Math.max(...items.map((g) => g.price));
   return (
@@ -235,7 +221,8 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
               </thead>
               <tbody>
                 {s.people.map((p) => {
-                  const c = gearById(p.gear.pc),
+                  const desk = desks[p.id],
+                    c = gearById(p.gear.pc),
                     m = gearById(p.gear.mon);
                   return (
                     <tr key={p.id}>
@@ -248,14 +235,14 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                       <td className="small">
                         {c.brand} {tx(c.name)}
                         <div
-                          className={"tiny " + (pcSpeed(s, p.gear.pc) < 0.5 ? "bad" : "dim")}
+                          className={"tiny " + (desk.speed < 0.5 ? "bad" : "dim")}
                           title={tr(
                             "Speed is against this year's standard new machine. The output factor includes the computer only, before screen and heat.",
                           )}
                         >
                           {tr("Speed {{v0}}% of this year's standard · output ×{{v1}}", {
-                            v0: Math.round(pcSpeed(s, p.gear.pc) * 100),
-                            v1: pcMultSpeed(pcSpeed(s, p.gear.pc)).toFixed(2),
+                            v0: Math.round(desk.speed * 100),
+                            v1: desk.pc.toFixed(2),
                           })}
                         </div>
                       </td>
@@ -271,17 +258,17 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                             "Desk, chair and peripherals add ergonomics. They slow fatigue by 3% per point, cut sick-day odds by 8% per point and add morale; they do not change the output factor.",
                           )}
                         >
-                          {tr("ergonomics {{v0}}/8", { v0: ergo(p) })}
+                          {tr("ergonomics {{v0}}/8", { v0: desk.comfort })}
                         </div>
                       </td>
                       <td
-                        data-sort={gearOutput(s, p)}
-                        className={"r num " + (gearOutput(s, p) < 0.95 ? "bad" : gearOutput(s, p) > 1.03 ? "good" : "")}
+                        data-sort={desk.output}
+                        className={"r num " + (desk.output < 0.95 ? "bad" : desk.output > 1.03 ? "good" : "")}
                         title={tr(
                           "Output factor = computer × screen × heat. Desk, chair and peripherals are not included: they affect fatigue, sick days and morale.",
                         )}
                       >
-                        {tr("×{{v0}}", { v0: gearOutput(s, p).toFixed(2) })}
+                        {tr("×{{v0}}", { v0: desk.output.toFixed(2) })}
                       </td>
                       <td>
                         <button
@@ -347,7 +334,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                   <div
                     key={g.id}
                     className="gitem"
-                    aria-current={kit[cat].id === g.id}
+                    aria-current={kit[cat] === g.id}
                     style={{ display: "flex", flexDirection: "column", gap: 6 }}
                   >
                     <GearPic g={g} size={72} />
@@ -369,7 +356,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                         {owned ? tr("Owned") : tr("Buy{{v0}} · {{v1}}", { v0: count > 1 ? ` ×${count}` : "", v1: fmt$(cost) })}
                       </button>
                       <div className="gslot">
-                        {kit[cat].id === g.id ? (
+                        {kit[cat] === g.id ? (
                           <Pill k="acc">{tr("standard kit for new hires")}</Pill>
                         ) : (
                           <button
@@ -394,10 +381,10 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
                 </div>
                 <div className="gear">
                   {usedPCs(s).map(({ g, price, age }) => {
-                    const v = pcSpeed(s, g.id),
+                    const { speed: v, output } = facts[g.id],
                       tgt = who === "all" ? s.people.find((p) => p.founder)! : s.people.find((p) => p.id === who)!,
                       // the same Output as a new machine's card, for the one person it's for
-                      d = (pcMultSpeed(v) - pcMultSpeed(pcSpeed(s, tgt.gear.pc))) * 100;
+                      d = (output[0] - desks[tgt.id].pc) * 100;
                     return (
                       <div key={g.id} className="gitem" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                         <GearPic g={g} size={64} />
@@ -484,10 +471,10 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
             </p>
             <span className="mute small">
               {cat === "pc"
-                ? tr("Your computer output factor: ×{{v0}}.", { v0: pcMult(s, s.people[0]).toFixed(2) })
+                ? tr("Your computer output factor: ×{{v0}}.", { v0: desks[s.people[0].id].pc.toFixed(2) })
                 : cat === "mon"
-                  ? tr("Your screen output factor: ×{{v0}}.", { v0: monMult(s, s.people[0]).toFixed(2) })
-                  : tr("Your ergonomics: {{v0}}/8.", { v0: ergo(s.people[0]) })}
+                  ? tr("Your screen output factor: ×{{v0}}.", { v0: desks[s.people[0].id].screen.toFixed(2) })
+                  : tr("Your ergonomics: {{v0}}/8.", { v0: desks[s.people[0].id].comfort })}
             </span>
           </div>
         </>
@@ -496,9 +483,7 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
         <div className="card stack">
           <div className="cardh">
             <h3>{tr("Office perks")}</h3>
-            <span className="mute small">
-              {tr("morale +{{v0}} · {{v1}}/month running costs", { v0: perkMorale(s), v1: fmt$(perksMonthly(s)) })}
-            </span>
+            <span className="mute small">{tr("morale +{{v0}} · {{v1}}/month running costs", { v0: morale, v1: fmt$(monthly) })}</span>
           </div>
           <div className="gear">
             {PERKS.filter((k) => k.from <= yr).map((k) => {
@@ -554,15 +539,11 @@ export function Upgrades({ s, part }: { s: GameState; part: "gear" | "perks" }) 
   );
 }
 
-const y0 = (s: GameState) => year(s);
 function TaxBox({ s }: { s: GameState }) {
   const y = year(s),
     cc = homeCc(s),
-    lim = informalLimit(y, cc),
     f = s.informal,
-    pl = s.informal.owed > 0 || cc !== "ES" ? null : plana(y),
-    fee = regFee(s),
-    bill = backBill(s, 0.1, 0);
+    { limit: lim, owed, told, from, risk, scheme, fee, start } = registering(s).informal;
   return (
     <div className="stack small" style={{ gap: 6 }}>
       <span className="mute">
@@ -593,19 +574,19 @@ function TaxBox({ s }: { s: GameState }) {
           }}
         />
       </div>
-      {bill.total > 0 && (
+      {owed > 0 && (
         <div className="alert bad">
           <div>
-            <b>{tr("You owe {{v0}} if you register now", { v0: fmt$(bill.total) })}</b>
+            <b>{tr("You owe {{v0}} if you register now", { v0: fmt$(owed) })}</b>
             <p>
               {tr(
                 "{{v0}} months of social security plus tax on {{v1}}, with a 10% surcharge. {{length}} clients have paid you over {{v3}} and will report it to Hacienda: inspection risk ≈{{v4}}% a year. If caught: 20% surcharge and a 50% tax penalty.",
                 {
                   v0: f.owed.toFixed(1),
                   v1: fmt$(f.untaxed),
-                  length: Object.values(f.by).filter((v) => v > M347).length,
-                  v3: fmt$(M347),
-                  v4: Math.round(100 * (1 - Math.exp(-inspectLambda(s)))),
+                  length: told,
+                  v3: fmt$(from),
+                  v4: Math.round(100 * risk),
                 },
               )}
             </p>
@@ -613,14 +594,14 @@ function TaxBox({ s }: { s: GameState }) {
         </div>
       )}
       <span className="mute">
-        {tr("Once registered you pay self-employed social security ({{scheme}}):", { scheme: fee.name })}{" "}
-        {pl ? (
+        {tr("Once registered you pay self-employed social security ({{scheme}}):", { scheme: tx(scheme) })}{" "}
+        {start ? (
           <>
-            <b>{tr("{{cost}}/month", { cost: fmt$(pl.fee) })}</b>{" "}
-            {tr("for {{months}} months (new-registrant flat rate), then", { months: pl.months })}{" "}
+            <b>{tr("{{cost}}/month", { cost: fmt$(start[0]) })}</b>{" "}
+            {tr("for {{months}} months (new-registrant flat rate), then", { months: start[1] })}{" "}
           </>
         ) : null}
-        <b>{tr("{{v}}/month", { v: fmt$(fee.v) })}</b>.
+        <b>{tr("{{v}}/month", { v: fmt$(fee) })}</b>.
       </span>
     </div>
   );
@@ -630,14 +611,14 @@ function TaxBox({ s }: { s: GameState }) {
 export function EresBox({ s }: { s: GameState }) {
   if (hqCountry(s) === "EE") return null;
   // [#79] before it existed: say when it comes
-  if (!eresOpen(s))
+  const { card: ready, cardFee, online } = registering(s);
+  if (cardFee == null)
     return (
       <p className="small mute" style={{ marginTop: 6 }}>
         {tr("Estonia's e-Residency opens on 1 December 2014: then you can run an Estonian company online from anywhere.")}
       </p>
     );
-  const ready = eresReady(s),
-    co = !!s.company;
+  const co = !!s.company;
   return (
     <details className="small" style={{ marginTop: 6 }}>
       <summary>
@@ -654,7 +635,7 @@ export function EresBox({ s }: { s: GameState }) {
           <span className="mute">
             {tr(
               "An Estonian digital ID lets you open an Estonian company (OÜ) online alongside yours, in about {{days}} days for {{fee}} (state fee and a year of legal address), instead of a local setup through lawyers: then you can employ people in Estonia, or bill EU clients from an EU company. It's still taxed where it's managed from.",
-              { days: ERES_SUB.days, fee: fmt$(ERES_SUB.fee) },
+              { days: online[1], fee: fmt$(online[0]) },
             )}
             {ready ? " " + tr("Open it in Company → Employment → Your legal entities.") : ""}
           </span>
@@ -673,7 +654,7 @@ export function EresBox({ s }: { s: GameState }) {
         )}
         {!s.eres && (
           <button className="btn sm" style={{ alignSelf: "flex-start" }} onClick={() => dispatch({ t: "applyEres" })}>
-            {tr("Apply ({{v}} state fee)", { v: fmt$(eresFee(s)) })}
+            {tr("Apply ({{v}} state fee)", { v: fmt$(cardFee) })}
           </button>
         )}
       </div>
@@ -750,7 +731,9 @@ export function Company({ s, go }: Props) {
   const [raw, setRaw] = useDeepTab<CompanyTab>("company", s.company ? "lead" : "paper");
   const tab = s.company ? (ALL.includes(raw) ? raw : "paper") : "paper";
   const [name, setName] = useState(s.company?.name ?? "Halfbyte Labs");
-  const [where, setWhere] = useState(hqCountry(s));
+  const reg = registering(s),
+    [at, setWhere] = useState(hqCountry(s)),
+    where = reg.places.includes(at) ? at : reg.places[0];
   const fi = FORMS.findIndex((f) => f.id === s.company?.form);
   return (
     <>
@@ -761,7 +744,7 @@ export function Company({ s, go }: Props) {
               ? tr("{{length}} {{v1}} · {{v2}} desks", {
                   length: s.offices.length,
                   v1: s.offices.length === 1 ? tr("office") : tr("offices"),
-                  v2: capacity(s),
+                  v2: officePage(s).desks,
                 })
               : tr("Working from home")}
           </div>
@@ -847,12 +830,12 @@ export function Company({ s, go }: Props) {
                   <label htmlFor="cname">{tr("Company name")}</label>
                   <input id="cname" type="text" maxLength={28} value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                {regPlaces(s, "llc").length > 1 && (
+                {reg.places.length > 1 && (
                   <div className="field">
                     <label htmlFor="ccreg">{tr("Register in")}</label>
-                    <PlaceSearch allowed={regPlaces(s, "llc")} pick={(cc) => setWhere(cc)} />
+                    <PlaceSearch allowed={reg.places} pick={(cc) => setWhere(cc)} />
                     <select id="ccreg" value={where} onChange={(e) => setWhere(e.target.value)}>
-                      {regPlaces(s, "llc").map((c) => (
+                      {reg.places.map((c) => (
                         <option key={c} value={c}>
                           {flag(c)} {regionName(c)}
                           {c === "EE" ? ` · ${tr("e-Residency")}` : ""}
@@ -869,24 +852,14 @@ export function Company({ s, go }: Props) {
                 <div className="stack" style={{ padding: "0 0 12px 38px" }}>
                   {FORMS.map((f, i) => {
                     if (i <= fi) return null;
-                    const st = incSteps(
-                        s,
-                        f.id,
-                        f.id !== "sole" && where === "EE" ? "EE" : undefined,
-                        f.id !== "sole" && where === "EE" ? "tll" : undefined,
-                      ),
-                      { days, fee } = incTotal(st);
+                    const { days, fee, steps: st } = reg.paths[f.id === "sole" ? reg.places[0] : where][f.id];
                     return (
                       <button
                         key={f.id}
                         className="btn"
                         style={{ justifyContent: "space-between", whiteSpace: "normal", textAlign: "left" }}
-                        disabled={registrationFunds(s) < fee}
-                        title={
-                          registrationFunds(s) < fee
-                            ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(registrationFunds(s)) })
-                            : undefined
-                        }
+                        disabled={reg.funds < fee}
+                        title={reg.funds < fee ? tr("You need {{v0}}; you have {{v1}}", { v0: fmt$(fee), v1: fmt$(reg.funds) }) : undefined}
                         onClick={() => dispatch({ t: "register", name, form: f.id, cc: f.id === "sole" ? undefined : where })}
                       >
                         <span>
@@ -913,13 +886,8 @@ export function Company({ s, go }: Props) {
                 <span className="small mute" style={{ padding: "0 0 10px 38px" }}>
                   {tr("{{v2}}: {{v0}}/month{{v1}}.", {
                     v2: ssLabel(s),
-                    v0: fmt$(cuota(s)),
-                    v1:
-                      s.regDay != null && cuota(s) < fullCuota(y0(s))
-                        ? tr(", flat rate until {{v0}} more months", {
-                            v0: Math.ceil(((plana(year(s, s.regDay))?.months ?? 0) * 30.4 - (s.day - s.regDay)) / 30),
-                          })
-                        : "",
+                    v0: fmt$(books(s).own),
+                    v1: reg.flat != null ? tr(", flat rate until {{v0}} more months", { v0: Math.ceil(reg.flat) }) : "",
                   })}
                 </span>
               )}

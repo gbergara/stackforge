@@ -2,16 +2,19 @@
 import { tr } from "../i18n";
 import { fmt$, type GameState } from "../engine";
 import { dateOf, dateStr } from "../engine/core";
-import { atWar, DIIA_FROM, minWageEur } from "../engine/war";
+import { employment } from "../engine/employment";
 import { dispatch } from "./store";
+
+/** 24 February 2022 */
+const WAR = 20220224;
 
 export function DiiaCard({ s }: { s: GameState }) {
   const d = dateOf(s),
     k = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   const has = (cc: string) => s.company?.cc === cc || (s.entities ?? []).some((e) => e.cc === cc);
   const away = s.people.filter((p) => p.service != null);
-  if (has("RU") && k >= 20220224) return <RuCard s={s} away={away} />;
-  if (!has("UA") || k < DIIA_FROM) return null;
+  if (has("RU") && k >= WAR) return <RuCard s={s} away={away} />;
+  if (!has("UA") || k < 20220208) return null;
   return (
     <div className="card stack" style={{ gap: 6 }}>
       <h3>{tr("Ukraine: Diia City")}</h3>
@@ -19,7 +22,7 @@ export function DiiaCard({ s }: { s: GameState }) {
         {tr(
           "A special regime for IT companies: the employer's 22% social contribution is paid on the minimum wage ({{v0}} a month) instead of on each salary.",
           {
-            v0: fmt$(minWageEur(s)),
+            v0: fmt$(employment(s).minimumUA),
           },
         )}
       </p>
@@ -30,7 +33,7 @@ export function DiiaCard({ s }: { s: GameState }) {
           {tr("Join Diia City")}
         </button>
       )}
-      {atWar(s) && (
+      {k >= WAR && (
         <p className="small mute">
           {tr(
             "Martial law: men aged 18–60 can't leave Ukraine, and staff may be called up. Residents may reserve up to half of their liable staff.",

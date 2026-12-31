@@ -6,7 +6,7 @@ import { teamsByPerson } from "../engine/core";
 import { dow, WD, year } from "../engine";
 import { placedMap } from "../engine/placements";
 import { homeCityOf, cityById } from "../engine/data/offices";
-import { isRemotePerson, livingStatus, officeLocalTime, officeTenant } from "../engine/livingOffice";
+import { isRemotePerson, livingStatus, officeLocalTime, officeTenant } from "./livingOffice";
 import { staffRow, titleOf, workday } from "../engine/people";
 import { tr } from "../i18n";
 import { Icon } from "./kit";

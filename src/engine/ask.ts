@@ -33,6 +33,13 @@ export type Question =
         | "backOffice"
         | "paces"
         | "cutsDue"
+        | "offices"
+        | "cityPrices"
+        | "employment"
+        | "books"
+        | "equipment"
+        | "registering"
+        | "leavers"
         | "pay"
         | "hiring"
         | "myJob"
@@ -42,6 +49,12 @@ export type Question =
   | { q: "jobQuote"; id: string; team: string; share: number }
   | { q: "moreTime"; id: string; days: number }
   | { q: "movers"; id: string }
+  | { q: "toBuy"; down: number; years: number }
+  | { q: "letWait"; id: string; ask: number }
+  | { q: "homeWorth"; id?: string }
+  | { q: "abroad"; cc: string }
+  | { q: "hosting"; product: object; year?: number; annual?: number }
+  | { q: "ways"; cc: string; mode: string; salary: number; office?: string }
   | { q: "trim"; id: string; n: number }
   | { q: "raises"; budget: number; edits: Record<string, number> }
   | { q: "raise"; id: string; pct: number }

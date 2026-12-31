@@ -5,7 +5,7 @@ import { afterEach, expect, it } from "vitest";
 import { deserialize, serialize, type GameState } from "../engine";
 import { dateOf, fmt$, mailCat } from "../engine/core";
 import { displayFeed } from "../engine/feedText";
-import { turnover } from "../engine/exits";
+import { leavers as leaversPage } from "../engine/exits";
 import { setLang } from "../i18n/core";
 import { linkOf } from "./links";
 import { Inbox } from "./screens/Inbox";
@@ -128,7 +128,7 @@ it("reports an expired freelance contract as the reason for leaving", () => {
   tick(s);
   expect(s.people).not.toContain(p);
   expect(s.exits?.at(-1)).toMatchObject({ id: p.id, kind: "contract ended" });
-  expect(turnover(s).at(-1)?.quit).toBe(0);
+  expect(leaversPage(s).years.at(-1)?.quit).toBe(0);
   const departure = s.feed.find((f) => f.title === `${p.name} has left`)!;
   expect(departure).toMatchObject({ mail: true, from: "People team" });
   expect(departure.text).toContain("Their contract ended.");

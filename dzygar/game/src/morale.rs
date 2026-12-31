@@ -3,7 +3,7 @@ use crate::careers::next_step_ready;
 use crate::crew::{Roster, is_founder, lead_share, pc_output, pc_speed};
 use crate::events::{EVENTS, Event};
 use crate::js::round;
-use crate::state::{GameState, Office, Person};
+use crate::state::{ExitRecSnapGear, GameState, Office, Person};
 use crate::tables::tables;
 
 /// All-hands medals: gold, silver and bronze.
@@ -11,6 +11,12 @@ const MEDALS: [(&str, f64); 3] = [("🥇", 6.0), ("🥈", 5.0), ("🥉", 4.0)];
 /// The longest an event can matter: its own effect, and people getting used to a repeated one.
 const EVENT_MEMORY: f64 = 180.0;
 
+/// What working at an office does: more in your own, by its condition, and less with builders in.
+pub fn from_office(s: &GameState, o: &Office) -> f64 {
+    let works = o.reno_until.is_some_and(|d| *d != 0.0 && *s.day < *d);
+    let usual = if o.kind == "cowork" { 2.0 } else { 4.0 };
+    usual + round((*o.cond - 60.0) / 10.0) - if works { 3.0 } else { 0.0 }
+}
 fn office(s: &GameState, p: &Person) -> f64 {
     let id = p.office.as_ref().unwrap_or(&s.hq);
     let own = s.offices.iter().find(|o| o.id == *id);
@@ -21,27 +27,27 @@ fn office(s: &GameState, p: &Person) -> f64 {
     if mode == Some("remote") {
         return 0.0;
     }
-    let works = o.reno_until.is_some_and(|d| *d != 0.0 && *s.day < *d);
-    let m = if o.kind == "cowork" { 2.0 } else { 4.0 } + round((*o.cond - 60.0) / 10.0)
-        - if works { 3.0 } else { 0.0 };
+    let m = from_office(s, o);
     if mode == Some("hybrid") {
         round(m / 2.0)
     } else {
         m
     }
 }
-fn equipment(s: &GameState, p: &Person) -> f64 {
+/// Points of ergonomics of a chair, a desk and what's on it (Rempel et al. 1999).
+pub fn comfort(g: &ExitRecSnapGear) -> f64 {
     let t = tables();
+    t.gear(&g.chair).ergo + t.gear(&g.desk).ergo + t.gear(g.per.as_deref().unwrap_or_default()).ergo
+}
+fn equipment(s: &GameState, p: &Person) -> f64 {
     let g = &p.gear;
     let output = pc_output(pc_speed(s, &g.pc));
-    let ergo = t.gear(&g.chair).ergo
-        + t.gear(&g.desk).ergo
-        + t.gear(g.per.as_deref().unwrap_or_default()).ergo;
+    let ergo = comfort(g);
     let screens = if *g.mon_n > 1.0 { 1.0 } else { 0.0 };
     (2.0 * (output - 1.0) * 25.0 + ergo * 0.5 + screens).clamp(-4.0, 4.0)
 }
 /// The best perk of each group.
-fn perks(s: &GameState) -> f64 {
+pub fn perks(s: &GameState) -> f64 {
     let mut best: Vec<(&str, f64)> = Vec::new();
     for k in s.perks.iter().filter_map(|id| tables().perks.get(id)) {
         match best.iter_mut().find(|(g, _)| *g == k.group) {

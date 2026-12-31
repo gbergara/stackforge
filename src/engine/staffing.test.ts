@@ -3,7 +3,7 @@ import { act, contractsTick, makePerson, newGame, registerNow, requestRate, staf
 import { beforeEach, describe, expect, it } from "vitest";
 import { deserialize, serialize, type GameState, type Person } from "./index";
 import { fitOf } from "./clientWork";
-import { entityMonthly } from "./employment";
+import { abroad } from "./employment";
 import { armOf, spinOuts } from "./group";
 import { outsourcingSubs } from "./outsourcing";
 import type { StaffRequest } from "./placements";
@@ -177,7 +177,7 @@ describe("[#350] staffing agreements", () => {
 
   it("pays the upkeep of its legal entity and shows it in its P&L", () => {
     const st = seen();
-    expect(st.entity).toBe(entityMonthly("ES"));
+    expect(st.entity).toBe(abroad(s, "ES").upkeep);
     expect(st.cost).toBeCloseTo(st.payroll + st.office + st.entity, 6);
   });
 

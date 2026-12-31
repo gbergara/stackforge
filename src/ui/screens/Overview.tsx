@@ -7,13 +7,12 @@ import { dispatch } from "../store";
 import { Bar, openDeep, useDeepTab } from "../kit";
 import { tr, tx } from "../../i18n";
 import { fmt$, fmtK, fmtN } from "../../engine";
-import { oneOffSales, mrr, payroll, rentNow, hostingNow, ssLabel } from "../../engine/ledger";
+import { books, oneOffSales, mrr, ssLabel } from "../../engine/ledger";
 import { insights } from "../../engine/insights";
 import { displayFeed } from "../../engine/feedText";
 import { fmtOkr, goalNow } from "../../engine/exec";
 import { owedTotal } from "../../engine/clientWork";
 import { stageLabel, verStr } from "../../engine/products";
-import { cuota } from "../../engine/tax";
 import { Chart, Pill, Tabs, type Props } from "../kit";
 import { Attention, Inbox } from "./Inbox";
 import { Office } from "../office";
@@ -340,10 +339,10 @@ export function Overview({ s, go }: Props) {
                 <div className="eyebrow">{tr("Every month")}</div>
                 {[
                   [tr("Recurring revenue"), mrr(s)],
-                  [s.people.length > 1 ? tr("Salaries (incl. yours)") : tr("Your pay"), -payroll(s)],
-                  [ssLabel(s), -cuota(s)],
-                  [tr("Rent"), -rentNow(s)],
-                  [tr("Hosting"), -hostingNow(s)],
+                  [s.people.length > 1 ? tr("Salaries (incl. yours)") : tr("Your pay"), -books(s).payroll],
+                  [ssLabel(s), -books(s).own],
+                  [tr("Rent"), -books(s).rent],
+                  [tr("Hosting"), -books(s).hosting],
                   [tr("Client work and other income (3-month average)"), pace.earned],
                   [tr("Loan payments"), -debtService(s)],
                 ]

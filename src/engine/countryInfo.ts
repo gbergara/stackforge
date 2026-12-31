@@ -8,9 +8,8 @@ import { citiesIn } from "./data/offices";
 import { CONTINENT_OF, type Continent } from "./data/atlas/parse";
 import { CURRENCIES, type Cur } from "./data/currency";
 import { personalTax, selfMonthly, selfScheme, idx } from "./pit";
-import { regFee } from "./incorporation";
 import { regInfo, type Form } from "./registry";
-import { entityMonthly, probation } from "./employment";
+import { abroad } from "./employment";
 import { severance } from "./labour";
 import { ncLaw } from "./data/clauses";
 import { inEea, permitRoutes } from "./permits";
@@ -105,6 +104,7 @@ const at = (t: [number, number][], y: number) => t.reduce((v, [yr, x]) => (y >= 
 /** the full profile of one country in year y */
 export function countryFacts(s: GameState, cc: string, y = year(s)) {
   const c = countryOf(cc),
+    there = abroad(s, cc),
     dev = idx(cc, y),
     cities = citiesIn(cc);
   const pay = [0.5, 1, 2].map((k) => Math.round((dev * k) / 50) * 50);
@@ -135,15 +135,15 @@ export function countryFacts(s: GameState, cc: string, y = year(s)) {
       self: { name: scheme?.sch.name ?? null, monthly: cc === "ES" ? null : selfMonthly(cc, y, dev) },
     },
     company: {
-      forms: FORMS3.map((f) => {
+      forms: FORMS3.map((f, i) => {
         const r = regInfo(cc, f, y, cities[0]?.id ?? "");
-        return { form: f, local: r.formName, fee: regFee(cc, f, y), capital: r.capital, notary: r.notary, known: r.known };
+        return { form: f, local: r.formName, fee: there.forms[i], capital: r.capital, notary: r.notary, known: r.known };
       }),
       setup: at(c.setup, y),
-      entity: entityMonthly(cc),
+      entity: there.upkeep,
     },
     employment: {
-      probation: probation(cc),
+      probation: there.probation,
       vac: vacLaw(s, cc, 3),
       /** letting a regular developer go after 1, 3 and 10 years */
       sev: [1, 3, 10].map((yrs) => {

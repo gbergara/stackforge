@@ -15,7 +15,7 @@ import { personCard, rested, staffRow } from "./people";
 import { hiring } from "./jobMarket";
 import { graicunas } from "./leadership";
 import { advisor } from "./advisor";
-import { pcSpeed } from "./gear";
+import { deskOf } from "./gear";
 import { demand, gdpAt } from "./macro";
 import { livingCost } from "./people";
 import { chances } from "./career";
@@ -699,7 +699,7 @@ export const DOCS: Doc[] = [
     f: "compute index I(y): ×1.52/yr to 2003, ×1.23 to 2011, ×1.12 to 2015, ×1.035 after\nspeed = I(launch year) × class ÷ I(today)\noutput × (1 + 0.06·log₂ speed), clamped 0.82–1.08",
     p: [["class", "netbook .25 · Pentium tower .35 · M1 Pro 2.1"]],
     ref: "Hennessy, J. & Patterson, D. (2017). Computer Architecture: A Quantitative Approach, 6th ed., fig. 1.1. Doherty, W. J. & Thadani, A. J. (1982). The economic value of rapid response time. IBM.",
-    live: (s) => `your ${s.people[0].gear.pc}: speed ×${pcSpeed(s, s.people[0].gear.pc).toFixed(2)} vs a new machine`,
+    live: (s) => `your ${s.people[0].gear.pc}: speed ×${deskOf(s, s.people[0]).speed.toFixed(2)} vs a new machine`,
   },
   {
     id: "screens",

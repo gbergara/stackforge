@@ -43,7 +43,7 @@ describe("[#23] personal income tax by country", () => {
 
 describe("[#23] self-employed contributions by country", async () => {
   const { selfMonthly } = await import("./pit");
-  const { cuota } = await import("./tax");
+  const { books } = await import("./ledger");
   it("follow each country's scheme, its floor and start relief", () => {
     expect(selfMonthly("DE", 2024, 1000)).toBe(230); // the health-insurance floor
     expect(selfMonthly("DE", 2024, 4000)).toBeCloseTo(4000 * 0.197, -1);
@@ -57,12 +57,13 @@ describe("[#23] self-employed contributions by country", async () => {
     s.savings += 5000;
     registerNow(s, "Testco", "sole");
     s.people[0].salary = 4000;
-    expect(cuota(s)).toBe(selfMonthly("DE", 2024, 4000, 0));
+    expect(books(s).own).toBe(selfMonthly("DE", 2024, 4000, 0));
   });
 });
 
 describe("[#23] companies and probation by country", async () => {
-  const { regFee, formLabel, incSteps, incTotal } = await import("./incorporation");
+  const { formLabel, registering } = await import("./incorporation");
+  const { abroad } = await import("./employment");
   const { staffRow } = await import("./people");
   /** the days before and after which someone stops being on probation */
   const ends = (s: ReturnType<typeof newGame>, p: ReturnType<typeof makePerson>, days: number) => {
@@ -74,12 +75,13 @@ describe("[#23] companies and probation by country", async () => {
     });
   };
   it("registration fees follow the country; Spain keeps its own", () => {
-    expect(regFee("ES", "llc", 2024)).toBe(500);
-    expect(regFee("GB", "llc", 2024)).toBe(60);
-    expect(regFee("IT", "llc", 2024)).toBe(2000);
-    expect(regFee("DE", "llc", 2010)).toBeLessThan(800); // 2024 euros moved back with German pay
-    const s = newGame(4, "lon", undefined, 2024);
-    expect(incTotal(incSteps(s, "llc", "GB", "lon")).fee).toBeLessThan(incTotal(incSteps(s, "llc", "ES", "bcn")).fee);
+    const s = newGame(4, "lon", undefined, 2024),
+      fee = (g: typeof s, cc: string) => abroad(g, cc).forms[1];
+    expect(fee(s, "ES")).toBe(500);
+    expect(fee(s, "GB")).toBe(60);
+    expect(fee(s, "IT")).toBe(2000);
+    expect(fee(newGame(4, "lon", undefined, 2010), "DE")).toBeLessThan(800); // 2024 euros moved back with German pay
+    expect(registering(s).paths.GB.llc.fee).toBe(60);
   });
   it("the legal form shows its local name", () => {
     expect(formLabel(newGame(4, "ber", undefined, 2024), "llc", "DE")).toBe("Limited company (GmbH)");

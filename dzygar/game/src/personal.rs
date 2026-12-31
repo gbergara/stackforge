@@ -3,7 +3,7 @@
 use crate::banks::yours;
 use crate::dayjob::{payday, pending, personal};
 use crate::feed::{feed, msg};
-use crate::homes::{Worth, drift, home_market, lets, value};
+use crate::homes::{drift, home_market, lets, value, worth_of_home};
 use crate::js::{Date, euros, round};
 use crate::json::Num;
 use crate::living::net_monthly;
@@ -111,16 +111,7 @@ fn own_home(s: &mut GameState) {
         return;
     }
     let h = &s.home;
-    let worth = Worth {
-        kind: &h.id,
-        city: h.city.as_deref(),
-        f: h.f,
-        cyc0: h.cyc0,
-        since: Some(h.since),
-        idio: h.idio,
-        tenant: None,
-    };
-    let (now, cycle) = (value(s, &worth), drift(s, h.city.as_deref()));
+    let (now, cycle) = (value(s, &worth_of_home(h)), drift(s, h.city.as_deref()));
     let month = *s.day % 30.0 == 0.0;
     let h = &mut s.home;
     h.value = Num(now);

@@ -576,16 +576,28 @@ impl Growth {
         }
     }
 }
-/// Money, unpaid invoices, offices and equipment.
-pub fn assets(s: &GameState) -> f64 {
-    let owed = s.receivables.iter().filter(|i| !i.bad);
-    let owed = owed.fold(0.0, |a, i| a + *i.amt);
+/// What the company has: unpaid invoices, offices, equipment, and all of it with its money.
+#[derive(Serialize)]
+pub struct Assets {
+    recv: f64,
+    owned: f64,
+    gear: f64,
+    total: f64,
+}
+pub fn owned(s: &GameState) -> Assets {
+    let recv = s.receivables.iter().filter(|i| !i.bad);
+    let recv = recv.fold(0.0, |a, i| a + *i.amt);
     let owned = s.offices.iter().filter(|o| o.own);
     let owned = owned.fold(0.0, |a, o| a + *o.value);
     let gear = s.assets.iter().fold(0.0, |a, x| {
         a + (*x.cost * (1.0 - (*s.day - *x.day) / *x.life)).max(0.0)
     });
-    s.funds() + owed + owned + gear
+    Assets {
+        recv,
+        owned,
+        gear,
+        total: s.funds() + recv + owned + gear,
+    }
 }
 /// How big the company is.
 pub struct Size {
@@ -728,7 +740,7 @@ pub fn company_size(s: &GameState) -> Size {
         value: value(s, revenue, growth),
         countries: places.len() as f64,
         rank,
-        assets: assets(s),
+        assets: owned(s).total,
         stage: 0,
     };
     if s.company.is_some() {

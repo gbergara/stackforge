@@ -72,5 +72,3 @@ export const diyDays = (s: GameState, kind: "p" | "y") => {
 };
 /** the chance you get a return wrong yourself: 25% × (1 − your finance skill) */
 export const diyErr = (s: GameState) => 0.25 * (1 - (s.people.find((p) => p.founder)?.sk[3] ?? 30) / 100);
-/** registering through an accountant is faster (incorporation uses this) */
-export const gestRegFactor = (s: GameState) => myGestor(s)?.reg ?? 1;

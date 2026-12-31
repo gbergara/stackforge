@@ -16,14 +16,14 @@ import { PlacePicker, inPlace, type Place } from "../place";
 import { MarketViews, sortView, type MarketView } from "../marketview";
 // [M120] Life: your money, the homes you own (like offices: buy, then live in, let or keep), the market, your car.
 import { PropArchive, PropHistory, ValueBox } from "./PropHistory";
-import { homeValue } from "../../engine/valuation";
+import { homeWorth } from "../../engine/valuation";
 import { openDeep, useDeepTab } from "../kit";
 import { Upgrades } from "./Company";
 import { BankPicker } from "../banks";
 import { BankHead, BankProducts, OtherLenders, PendingNote, Statement } from "../bankAccount";
 import { AccountsCard } from "../accountsCard";
 import { extraBalance } from "../../engine/accounts";
-import { hostingOf } from "../../engine/ledger";
+import { books } from "../../engine/ledger";
 import { useEffect, useState, type ReactNode } from "react";
 import { careerTabOf } from "../careerTabs";
 import { fmt$, fmtK, shortDate, year } from "../../engine";
@@ -456,7 +456,7 @@ function Account({ s }: { s: GameState }) {
               .map((p) => (
                 <div key={p.id} className="row between small">
                   <span className="mute">{tr("{{name}}: income less hosting", { name: p.name })}</span>
-                  <span className="num">{sg(Math.round(p.mrr - hostingOf(p, s)))}</span>
+                  <span className="num">{sg(Math.round(p.mrr - books(s).hosts[p.id]))}</span>
                 </div>
               ))}
           {lets(s).map((p) => {
@@ -706,7 +706,7 @@ function MyHome({ s }: { s: GameState }) {
       </div>
       {more && (
         <>
-          <ValueBox val={homeValue(s, { ...s.home, type: s.home.id })} />
+          <ValueBox val={homeWorth(s)!} />
           <PropHistory s={s} id={`h:${s.home.id}:${s.home.since}`} />
         </>
       )}
@@ -873,7 +873,7 @@ function PropCard({ s, p }: { s: GameState; p: Property }) {
       {repay && p.loan && myMortgages(s).find((x) => x.id === p.id) && <MortgagePay s={s} m={myMortgages(s).find((x) => x.id === p.id)!} />}
       {more && (
         <>
-          <ValueBox val={homeValue(s, p, p.tenant)} paid={p.paid || undefined} />
+          <ValueBox val={homeWorth(s, p.id)!} paid={p.paid || undefined} />
           <PropHistory s={s} id={"p:" + p.id} />
         </>
       )}

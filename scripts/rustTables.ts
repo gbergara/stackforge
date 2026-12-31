@@ -11,7 +11,7 @@ import { OSM_CITIES, osmPool } from "../src/engine/data/osm";
 import { AGENCIES, agencyById, localAgency } from "../src/engine/agents";
 import { HOUSE_AREAS, areasOf } from "../src/engine/homes";
 import { genericAreas } from "../src/engine/data/districts";
-import { listingAreas } from "../src/engine/offices";
+import { listingAreas } from "../src/engine/data/districts";
 import { CATS, MODELS, MODEL_HOW } from "../src/engine/data/categories";
 import { CURRENCIES } from "../src/engine/data/currency";
 import { NC_DEFAULT, NC_LAW } from "../src/engine/data/clauses";
@@ -43,7 +43,7 @@ import { TECHS } from "../src/engine/research";
 import { MULT } from "../src/engine/funding";
 import { SECTOR_MULT } from "../src/engine/ranking";
 import { GDP, NEWS, TECH as TECH_MOOD } from "../src/engine/macro";
-import { BASE as SELF_BASE, SMI } from "../src/engine/tax";
+import { BASE as SELF_BASE, SMI } from "../src/engine/data/selfEmployed";
 import { SELF } from "../src/engine/data/selfemp";
 import { SKILL_DEF } from "../src/engine/data/skills";
 import { BASE, PATH } from "../src/engine/data/wagePaths";
@@ -146,7 +146,7 @@ const terms = (l: Omit<Lender, "id" | "n" | "from" | "prod"> & { prod?: string }
 const TRACKS = [0, 1, 2, 3, 4, 5, 6];
 const cycles = [...new Set(CITIES.map((c) => JSON.stringify(c.cycle)))];
 const ownAreas = (c: (typeof CITIES)[number]) =>
-  listingAreas(c.id).join() !==
+  listingAreas(c.id, c.cc).join() !==
   genericAreas(c.cc)
     .map(([n]) => n)
     .join();
@@ -157,7 +157,7 @@ const tables = {
   cities: CITIES.map((c) => [c.id, c.l, c.cc, c.pay, c.price, cycles.indexOf(JSON.stringify(c.cycle)), c.rent, c.desk]),
   /** office prices against 2019, by year: most cities share one */
   cycles: cycles.map((c) => JSON.parse(c)),
-  areas: Object.fromEntries(CITIES.filter(ownAreas).map((c) => [c.id, listingAreas(c.id)])),
+  areas: Object.fromEntries(CITIES.filter(ownAreas).map((c) => [c.id, listingAreas(c.id, c.cc)])),
   genericAreas: Object.fromEntries([...new Set(CITIES.map((c) => c.cc))].map((cc) => [cc, genericAreas(cc).map(([n]) => n)])),
   osmOffices: Object.fromEntries(Object.keys(OSM_CITIES).map((id) => [id, osmPool(id).map((b) => b.id)])),
   osmHomes: Object.fromEntries(Object.keys(OSM_CITIES).map((id) => [id, osmPool(id, "home").map((b) => b.id)])),

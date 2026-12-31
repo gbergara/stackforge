@@ -3,7 +3,8 @@ import { useState } from "react";
 import { fmt$, shortDate, year, type GameState } from "../../engine";
 import type { PropRec } from "../../engine/prophist";
 import { Chart } from "../kit";
-import type { Val } from "../../engine/valuation";
+import { say } from "../../i18n/messages";
+import type { Estimate } from "../../engine/valuation";
 
 const pct = (c: number) => {
   const v = Math.abs(c) * 100;
@@ -98,7 +99,7 @@ export function PropArchive({ s, kinds }: { s: GameState; kinds: PropRec["kind"]
 }
 
 /** Today's estimate, with the factors behind it. */
-export function ValueBox({ val, paid }: { val: Val; paid?: number }) {
+export function ValueBox({ val, paid }: { val: Estimate; paid?: number }) {
   const [open, setOpen] = useState(false);
   const ch = paid ? val.value / paid - 1 : 0;
   return (
@@ -120,9 +121,9 @@ export function ValueBox({ val, paid }: { val: Val; paid?: number }) {
             <span className="num">{fmt$(val.base)}</span>
           </div>
           {val.parts.map((p) => (
-            <div key={p.l} className="row between" title={tx(p.why)}>
+            <div key={p.l.key} className="row between" title={say(p.why)}>
               <span className="mute">
-                {tx(p.l)} <span className="dim">· {tx(p.why)}</span>
+                {say(p.l)} <span className="dim">· {say(p.why)}</span>
               </span>
               <span className={"num " + (p.f >= 1 ? "good" : "bad")}>×{p.f.toFixed(2)}</span>
             </div>

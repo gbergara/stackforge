@@ -149,13 +149,13 @@ pub fn compute_index(y: f64) -> f64 {
 }
 
 /// The year's machines and screens, to compare a person's with.
-struct Era {
+pub struct Era {
     compute: f64,
     screen: f64,
     heat: f64,
 }
 impl Era {
-    fn new(s: &GameState) -> Self {
+    pub fn new(s: &GameState) -> Self {
         let (year, month, _) = s.date().map_or((1996, 1, 1), |d| d.parts());
         let y = year as f64;
         let inches: f64 = match year {
@@ -178,16 +178,19 @@ impl Era {
         }
     }
     /// [M44] [M45] [M47] Response time, screen area and heat.
-    fn output(&self, p: &Person) -> f64 {
+    pub fn output(&self, p: &Person) -> f64 {
         if p.gear.pc == "nopc" {
             return 0.0;
         }
-        let (pc, mon) = (tables().gear(&p.gear.pc), tables().gear(&p.gear.mon));
+        let pc = tables().gear(&p.gear.pc);
         let speed = (compute_index(pc.from) * pc.cls) / self.compute;
-        let area = mon.inch * mon.inch * *p.gear.mon_n * if mon.crt { 0.85 } else { 1.0 };
-        (1.0 + 0.06 * speed.log2()).clamp(0.82, 1.08)
-            * (1.0 + 0.04 * (area / self.screen).log2()).clamp(0.94, 1.1)
-            * self.heat
+        pc_output(speed) * self.screens(&p.gear.mon, *p.gear.mon_n) * self.heat
+    }
+    /// Screen area and output (Czerwinski et al. 2003).
+    pub fn screens(&self, id: &str, n: f64) -> f64 {
+        let mon = tables().gear(id);
+        let area = mon.inch * mon.inch * n * if mon.crt { 0.85 } else { 1.0 };
+        (1.0 + 0.04 * (area / self.screen).log2()).clamp(0.94, 1.1)
     }
 }
 

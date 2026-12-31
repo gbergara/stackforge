@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { countryFacts, countryRows, countrySeries, fxRate, money } from "./countryInfo";
 import { COUNTRIES } from "./data/countries";
 import { personalTax, idx } from "./pit";
-import { regFee } from "./incorporation";
+import { abroad } from "./employment";
 import { Countries, tint } from "../ui/screens/Countries";
 
 describe("[#78] local currency", () => {
@@ -40,7 +40,7 @@ describe("[#78] country facts come from the systems that use them", () => {
   it("a profile has taxes, companies, employment, permits and cities", () => {
     const f = countryFacts(s, "DE");
     expect(f.company.forms[1].local).toMatch(/GmbH/);
-    expect(f.company.forms[1].fee).toBe(regFee("DE", "llc", 2024));
+    expect(f.company.forms[1].fee).toBe(abroad(s, "DE").forms[1]);
     expect(f.employment.probation).toBe(6);
     expect(f.permits.eu).toBe(true);
     expect(f.permits.routes.length).toBeGreaterThan(0);

@@ -434,7 +434,7 @@ pub fn take_in(s: &mut GameState, id: &str, team: String, terms: Terms) -> Optio
     None
 }
 /// Where someone new sits when nobody says.
-fn usual_office<'a>(s: &'a GameState, mode: &str) -> Option<&'a Office> {
+pub fn usual_office<'a>(s: &'a GameState, mode: &str) -> Option<&'a Office> {
     let by = |id: &str| s.offices.iter().find(|o| o.id == id);
     if let Some(id) = crate::posting::place(s, mode, None).office {
         return by(&id);
@@ -564,6 +564,14 @@ impl Terms {
             }
         }
     }
+}
+/// Why someone can't be taken on this way in a country.
+pub fn refused(s: &GameState, eng: &str, cc: &str) -> Option<FeedMessage> {
+    let terms = Terms {
+        eng: Some(eng.into()),
+        ..Terms::default()
+    };
+    terms.engagement(s, cc).err()
 }
 pub fn offer_as(s: &mut GameState, id: &str, who: &str, terms: Terms) -> Result<(), FeedMessage> {
     let Some(j) = s.jobs.iter().find(|j| j.id == id).cloned() else {

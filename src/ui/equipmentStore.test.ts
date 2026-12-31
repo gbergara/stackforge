@@ -6,7 +6,7 @@ import { serialize, deserialize } from "../engine";
 
 import { gearInYear } from "../engine/data/gear";
 import { personCard } from "../engine/people";
-import { ergo, gearOutput, monMult, pcMult, pcSpeed, usedPCs } from "../engine/gear";
+import { deskOf, equipment, usedPCs } from "../engine/gear";
 import { setLang } from "../i18n/core";
 import { gearStats, Upgrades } from "./screens/Company";
 
@@ -70,9 +70,9 @@ it("[#284] labels equipment terms and numbers consistently with the engine formu
   // computer: Speed is against this year's standard; Output vs now is against the selected people's current machines
   const pc = pcs[1],
     ps = stats(pc, "pc", 1000, 3000);
-  expect(ps.Speed.txt).toBe(`${Math.round(pcSpeed(s, pc.id) * 100)}%`);
+  expect(ps.Speed.txt).toBe(`${Math.round(equipment(s).items[pc.id].speed * 100)}%`);
   expect(ps.Speed.tip).toContain("Doherty");
-  const pcD = (pcMult(s, { ...p, gear: { ...p.gear, pc: pc.id } }) - pcMult(s, p)) * 100,
+  const pcD = (equipment(s).items[pc.id].output[0] - deskOf(s, p).pc) * 100,
     pcTxt = Math.round(pcD) === 0 ? "same as now" : `${pcD > 0 ? "+" : "−"}${Math.abs(Math.round(pcD))}%`;
   expect(ps["Output vs now"].txt).toBe(pcTxt);
   expect(ps["Output vs now"].tip).toContain("computer alone");
@@ -80,10 +80,10 @@ it("[#284] labels equipment terms and numbers consistently with the engine formu
   // monitor: absolute Output factor and separate Output vs now
   const mon = mons[1],
     ms = stats(mon, "mon", 200, 1800),
-    monFactor = monMult(s, { ...p, gear: { ...p.gear, mon: mon.id } });
+    monFactor = equipment(s).items[mon.id].output[0];
   expect(ms["Output factor"].txt).toBe(`×${monFactor.toFixed(2)}`);
   expect(ms["Output factor"].tip).toContain("Czerwinski");
-  const monD = (monFactor - monMult(s, p)) * 100,
+  const monD = (monFactor - deskOf(s, p).screen) * 100,
     monTxt = Math.round(monD) === 0 ? "same as now" : `${monD > 0 ? "+" : "−"}${Math.abs(Math.round(monD))}%`;
   expect(ms["Output vs now"].txt).toBe(monTxt);
   expect(ms["Output factor"].tip).toContain("Not a change");
@@ -103,9 +103,9 @@ it("[#284] labels equipment terms and numbers consistently with the engine formu
   expect(html).toContain("Desk · chair · peripherals");
   expect(html).toContain("Speed is 100% for a standard new machine");
   expect(html).toContain("Output vs now");
-  expect(html).toContain(`×${gearOutput(s, p).toFixed(2)}`);
+  expect(html).toContain(`×${deskOf(s, p).output.toFixed(2)}`);
   expect(html).not.toContain("adds up computer, screen, desk and chair");
-  expect(ergo(p)).toBeGreaterThan(0);
+  expect(deskOf(s, p).comfort).toBeGreaterThan(0);
   // a point of ergonomics is worth 0.5 gear morale, as the explanation says
   const comfort = () => personCard(s, p.id).morale.parts.find((x) => x.k === "Equipment")?.v ?? 0,
     withChair = comfort();

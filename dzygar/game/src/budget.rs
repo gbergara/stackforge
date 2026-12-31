@@ -196,13 +196,14 @@ impl Method {
 }
 
 /// The equipment new people get: what you chose, or the cheapest on sale.
-fn kit(s: &GameState, cat: &str) -> &'static Gear {
+pub fn kit(s: &GameState, cat: &str) -> &'static Gear {
     let y = s.year();
     let k = &s.kit;
     let chosen = match cat {
         "pc" => &k.pc,
         "mon" => &k.mon,
         "desk" => &k.desk,
+        "per" => &k.per,
         _ => &k.chair,
     };
     let gear = &tables().gear;

@@ -26,7 +26,7 @@ import { RaiseButton } from "./RaiseButton";
 import { ToolOptions } from "./ToolOptions";
 import { techRank } from "../engine/data/roleTools";
 import { gearById } from "../engine/data/gear";
-import { gearOutput } from "../engine/gear";
+import { deskOf } from "../engine/gear";
 import { HOMES, carById } from "../engine/data/life";
 import { income, outgoings } from "../engine/life";
 import { Av, Backdrop, Bar, Chart, Pill } from "./kit";
@@ -515,7 +515,7 @@ export function PersonCard({ s, p }: { s: GameState; p: Person }) {
       </div>
       <div className="grid g2" style={{ alignItems: "start" }}>
         <section className="stack" style={{ gap: 6 }}>
-          <div className="eyebrow">{tr("Equipment · output ×{{v0}}", { v0: gearOutput(s, p).toFixed(2) })}</div>
+          <div className="eyebrow">{tr("Equipment · output ×{{v0}}", { v0: deskOf(s, p).output.toFixed(2) })}</div>
           {[
             [tr("Computer"), g.pc],
             [tr("Screen"), g.mon],

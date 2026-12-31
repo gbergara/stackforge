@@ -1,19 +1,13 @@
-// [M145] Registering a company is a process (fixes #14): the real steps of the country you register in, each with
-// its fee and its wait, run one after the other. The total time follows the World Bank's Doing Business "days to
-// start a business" for that country and year (data/countries setup), split over the steps; fees add up to the
-// form's cost. A sole trader registers the same day (Spain: modelo 036/037 and RETA). Sources in docs.ts ("incorp").
-import type { GameState } from "./types";
-import { year } from "./core";
+// [M145] Registering a company, on Dzygar (dzygar/game/src/registration.rs, registration_page.rs): the real steps of the
+// country you register in, one after the other, each with its fee and its wait. Sources in docs.ts ("incorp").
 import { tr } from "../i18n/core";
-import { hqCountry } from "./ledger";
-import { FORMS, REG_FEES } from "./data/finance";
-import { idx } from "./pit";
-import { countryOf, at } from "./data/countries";
-import { worldOf } from "./data/world";
+import { ask } from "./ask";
+import { year } from "./core";
+import { FORMS } from "./data/finance";
 import { homeCityOf } from "./data/offices";
+import { hqCountry } from "./ledger";
 import { regInfo, type Form } from "./registry";
-import { eresReady } from "./eresidency";
-import { gestFee, gestRegFactor, myGestor } from "./gestoria";
+import type { GameState } from "./types";
 
 export interface IncStep {
   id: string;
@@ -33,82 +27,40 @@ export interface Incorp {
   conv?: boolean;
 }
 
-/** days a new company takes in a country and year (Doing Business); corporations ×1.3, conversions ×0.6 */
-export const setupDays = (cc: string, y: number) => at((worldOf(cc) ?? countryOf(cc)).setup, y);
-/** [M145] The steps to register (or convert) a company, in order, with days and fees. */
-export function incSteps(s: GameState, form: Form, cc = hqCountry(s), city = homeCityOf(s), conv = !!s.company): IncStep[] {
-  const y = year(s),
-    cost = regFee(cc, form, y),
-    inf = regInfo(cc, form, y, city);
-  if (form === "sole")
-    return [
-      {
-        id: "tax",
-        l:
-          cc === "ES"
-            ? tr("Register as self-employed: modelo 036 at the Agencia Tributaria and RETA at Social Security")
-            : tr("Register as self-employed with the tax office"),
-        days: 0,
-        fee: cost,
-      },
-    ];
-  const total = Math.max(1, Math.round(setupDays(cc, y) * (form === "corp" ? 1.3 : 1) * (conv ? 0.6 : 1) * gestRegFactor(s)));
-  const es = cc === "ES",
-    cap = inf.capital,
-    eurCap = cap ? (cap.eur ?? (cap.cur === "EUR" ? cap.amt : 0)) : 0;
-  // share of the days, share of the fee
-  const raw: [string, string, number, number][] = conv
-    ? [
-        ["deed", inf.notary ? tr("Sign the change of legal form before a notary") : tr("File the change of legal form"), 0.3, 0.55],
-        ["registry", tr("Registration at the {{r}}", { r: inf.registry }), 0.7, 0.45],
-      ]
-    : [
-        ["name", es ? tr("Name certificate from the Registro Mercantil Central") : tr("Check and reserve the name"), 0.1, 0.03],
-        ...(eurCap > 0 ? [["bank", tr("Deposit the share capital at a bank"), 0.05, 0] as [string, string, number, number]] : []),
-        ["deed", inf.notary ? tr("Sign the {{d}} before a notary", { d: inf.deed }) : tr("Sign the {{d}}", { d: inf.deed }), 0.15, 0.45],
-        ["tax", es ? tr("Tax ID (NIF) and modelo 036 at the Agencia Tributaria") : tr("Get the company's tax ID"), 0.1, 0],
-        // Spain: 1% capital duty (ITP-AJD, operaciones societarias) until Real Decreto-ley 13/2010 exempted new companies (3 Dec 2010)
-        ...(es && y < 2011 && eurCap > 0
-          ? [["itp", tr("Pay the 1% capital duty (ITP-AJD)"), 0.05, 0] as [string, string, number, number]]
-          : []),
-        ["registry", tr("Registration at the {{r}}", { r: inf.registry }), 0.45, 0.4],
-        [
-          "ss",
-          es ? tr("Register as an employer with Social Security (TGSS)") : tr("Register as an employer with social security"),
-          0.1,
-          0.12,
-        ],
-      ];
-  if (cc === "EE" && cc !== hqCountry(s) && !conv)
-    raw.splice(1, 0, ["address", tr("Contract a contact person and legal address in Estonia"), 0.2, 0.2]);
-  const dsum = raw.reduce((a, x) => a + x[2], 0),
-    fsum = raw.reduce((a, x) => a + x[3], 0);
-  let acc = 0,
-    prev = 0;
-  return raw.map(([id, l, ds, fs]) => {
-    acc += ds / dsum;
-    const end = Math.round(acc * total),
-      days = end - prev;
-    prev = end;
-    return {
-      id,
-      l,
-      days,
-      fee:
-        id === "itp"
-          ? Math.round(eurCap * 0.01)
-          : Math.round((cost * fs) / fsum) + (id === "deed" && myGestor(s) ? gestFee(s, myGestor(s)!, "reg") : 0),
-    };
-  });
+export interface RegisteringPage {
+  /** where a company can be registered (Estonia too, once you're an e-resident), and the paperwork by legal form */
+  places: string[];
+  paths: Record<string, Record<Form, { days: number; fee: number; steps: IncStep[] }>>;
+  /** money that can pay for it: before a company, yours too */
+  funds: number;
+  /** freelancing without a company */
+  informal: {
+    /** what you may earn a year */
+    limit: number;
+    /** what registering now would cost for the time before */
+    owed: number;
+    /** clients who report what they paid you, and the yearly sum above which they do */
+    told: number;
+    from: number;
+    /** chance of an inspection in a year */
+    risk: number;
+    /** what the self-employed pay a month; and a cheaper start, with its months */
+    scheme: string;
+    fee: number;
+    start: [number, number] | null;
+  };
+  /** months left of the cheaper start, once registered */
+  flat: number | null;
+  /** Estonia's e-Residency: whether you have it, and what the card costs once it exists */
+  card: boolean;
+  cardFee: number | null;
+  /** a company there with it: its cost and days */
+  online: [number, number];
 }
-/** [#23] Registration fees by country and year (data/finance.ts REG_FEES): 2024 euros moved with local pay; Spain as before. */
-export function regFee(cc: string, form: Form, y: number): number {
-  const i = form === "sole" ? 0 : form === "llc" ? 1 : 2,
-    es = FORMS[i].cost;
-  if (cc === "ES") return es;
-  const own = REG_FEES[cc];
-  return Math.round(own ? (own[i] * idx(cc, y)) / idx(cc, 2024) : (es * idx(cc, y)) / idx("ES", y));
-}
+export const registering = (s: GameState) => ask<RegisteringPage>(s, { q: "registering" });
+/** the names of the self-employed schemes that aren't a country's own word */
+export const schemeLabels = () => [tr("self-employed contributions")];
+
 /** [#23] "Limited company (GmbH)": the kind of company, and its local name where you register. */
 export const formLabel = (s: GameState, form: Form, cc = s.company?.cc ?? hqCountry(s)) =>
   form === "sole"
@@ -119,12 +71,3 @@ export const formLabel = (s: GameState, form: Form, cc = s.company?.cc ?? hqCoun
       });
 /** "Gesellschaft mit beschränkter Haftung (GmbH)" → "GmbH" */
 const shortForm = (n: string) => n.match(/\(([^()]+)\)$/)?.[1] ?? n;
-export const incTotal = (st: IncStep[]) => ({ days: st.reduce((a, x) => a + x.days, 0), fee: st.reduce((a, x) => a + x.fee, 0) });
-/** Start registering (inside act(): before a company the fees come from your personal account through act's loan). */
-/** where you may register: where you live, or Estonia once you're an e-resident (a company, not a sole trader) */
-export const regPlaces = (s: GameState, form: Form) => [
-  hqCountry(s),
-  ...(eresReady(s) && form !== "sole" && hqCountry(s) !== "EE" && !s.company ? ["EE"] : []),
-];
-// Before registration act temporarily moves savings into cash. Conversions use company cash alone.
-export const registrationFunds = (s: GameState) => (s.company ? s.cash : s.cash + s.savings);
